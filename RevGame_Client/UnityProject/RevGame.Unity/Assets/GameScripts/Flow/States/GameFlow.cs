@@ -23,30 +23,35 @@ namespace RevGame.Flow
         private readonly Dictionary<GameScreen, FlowState> _states = new Dictionary<GameScreen, FlowState>();
         /// <summary>已通过解锁检查的目标章节，从1开始；直到战斗域交割时才用于BeginCampaign。</summary>
         private int _chapter = 1;
-        /// <summary>编辑器结束 Play，原生 Player 退出应用，网页 Player 把退出请求交给运行它的页面。</summary>
+        /// <summary>编辑器结束 Play，原生 Player 退出应用。网页先提交待保存设置与积分，再由页面确认存档写回并退出。</summary>
         public static void RequestQuit()
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #elif UNITY_WEBGL
-            // 网页持久化由浏览器接力。存储被拒时也要向页面交付退出请求。
+            // 退出按钮在大厅。先提交尚在合并窗口内的常驻数据，再交给网页完成持久化。
             try
             {
+                RevServices.Get<GameAudioSettings>()?.Save();
+                RevServices.Get<IScoreProgress>()?.Flush();
                 UnityEngine.PlayerPrefs.Save();
             }
-            finally
+            catch (Exception error)
             {
-                RequestBrowserQuit();
+                RevLog.Exception(error, "退出前提交网页存档失败", "RevGame");
+                RequestBrowserQuit(0);
+                return;
             }
+            RequestBrowserQuit(1);
 #else
             UnityEngine.Application.Quit();
 #endif
         }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        /// <summary>向当前 Unity 画布提交退出请求，由网页模板清理 Player 并结束游戏标签页。</summary>
+        /// <summary>把退出前的业务提交结果交给当前网页。1 表示可结束 Player 并确认写回，0 表示本轮提交失败。</summary>
         [DllImport("__Internal", EntryPoint = "RevGame_RequestBrowserQuit")]
-        private static extern void RequestBrowserQuit();
+        private static extern void RequestBrowserQuit(int savePrepared);
 #endif
 
         /// <summary>当前 FSM 业务屏幕，可能早于首屏就绪。完整交付可等待 LatestSceneHandoff。</summary>

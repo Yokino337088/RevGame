@@ -3,11 +3,50 @@ mergeInto(LibraryManager.library, {
     // 唯一的网页 Key 控件只在 Agent 面板打开时存活，生命周期与 Unity 面板配对。
     $RevGameAgentKey: { input: null },
 
-    // 让当前 Wasm 点击回调先返回，退出逻辑从下一次浏览器任务开始。
-    RevGame_RequestBrowserQuit: function () {
+    RevGame_RequestBrowserQuit__deps: ["$FS"],
+    // 把最后一次存档写回交给宿主页。页面在 Player 停止之后调用此回调。
+    RevGame_RequestBrowserQuit: function (savePrepared) {
         var canvas = Module.canvas;
+
+        // Unity 退出会清除自动同步的定时器。等待在途事务后，再把虚拟文件系统里的最后一批改动写进 IndexedDB。
+        function flushSaves() {
+            return new Promise(function (resolve, reject) {
+                var pollTimer;
+                var deadline = setTimeout(function () {
+                    clearTimeout(pollTimer);
+                    reject(new Error("浏览器存档写回超时"));
+                }, 5000);
+
+                // IndexedDB 的回调确认本轮事务完成，失败由退出页面处理。
+                function completed(error) {
+                    clearTimeout(deadline);
+                    if (error) {
+                        reject(error);
+                    } else {
+                        resolve();
+                    }
+                }
+
+                // 先等已有写回结束。重试也走这里，避免与尚未完成的事务重叠。
+                function flushWhenIdle() {
+                    if (FS.syncFSRequests > 0) {
+                        pollTimer = setTimeout(flushWhenIdle, 25);
+                        return;
+                    }
+                    try {
+                        FS.syncfs(false, completed);
+                    } catch (error) {
+                        completed(error);
+                    }
+                }
+
+                flushWhenIdle();
+            });
+        }
+
+        // 让当前 Wasm 点击回调先返回，退出逻辑从下一次浏览器任务开始。
         setTimeout(function () {
-            canvas.dispatchEvent(new Event("revgame:quit"));
+            canvas.dispatchEvent(new CustomEvent("revgame:quit", { detail: savePrepared ? flushSaves : null }));
         }, 0);
     },
 

@@ -36,7 +36,7 @@
 ## 决斗内核与退出
 
 - `RevGame_Client/RevGameCore/BuildWebGL.py` 使用当前 Unity 的 Windows WebGL 工具链，从同一 C++17 真源产出 `Assets/Plugins/RevGameCore/WebGL/libRevGameCore.a`，用 Node 执行内核现有 FIFO 与检查点测试。WebGL 的 `DuelCorePipe` 经 `__Internal` 解析六个 `GameCore_*` 符号。Editor、桌面与服务端仍各取自己的库。核对归档、IL2CPP 跨语言调用与真实对局入口。
-- 大厅的「我不玩了」沿 `GameFlow.RequestQuit`。WebGL 把退出请求从 `RevGameBrowser.jslib` 交给模板，通过当前实例 `Quit()` 清理，再请求关闭标签页。浏览器拒绝关闭普通标签页时导航到只显示「已退出游戏」的页面状态，卸载旧 Player。验证直接加载、退出、受限回退和重新进入。
+- 大厅的「我不玩了」沿 `GameFlow.RequestQuit`。先提交待保存的设置和积分。模板通过当前实例的 `Quit()` 收尾，再由 `RevGameBrowser.jslib` 等待已有的文件同步，并把最后的存档写入浏览器 IndexedDB。确认写入后才关页或显示「已保存并退出游戏」。同步失败时保留重试入口。按同一来源和目录验证旧档、设置、无尽续档与退出后重新进入。
 - 编译命令、跨语言接口和退出链详见 [WebGL 原生插件与 P/Invoke 复盘](../../../../RevGame_Client/文档/安卓构建踩坑报告/WebGL原生插件与PInvoke踩坑复盘_2026-11-21.html)。
 
 ## 网页 Agent Key
