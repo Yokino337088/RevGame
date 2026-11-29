@@ -11,6 +11,7 @@ on:
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core/**'
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll'
+      - 'RevGame_Client/RevGameCore/**'
   workflow_dispatch:
 
 permissions:
@@ -18,12 +19,25 @@ permissions:
 
 jobs:
   publish:
-    name: 服务端 Windows x64 自包含包
-    runs-on: windows-2022
+    name: 服务端 ${{ matrix.platform }} 自包含包
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            rid: win-x64
+            runner: windows-2022
+            artifact_path: revgame-server/
+          - platform: Linux x64
+            rid: linux-x64
+            runner: ubuntu-22.04
+            artifact_path: RevGame-Server-linux-x64.tar.gz
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
       SERVER_PROJECT: RevGame_Server/RevGame.Server/Server/Main/Main.csproj
       PROBE_PROJECT: RevGame_Server/RevGame.Server/Tools/GoRelayProbe/GoRelayProbe.csproj
+      SERVER_RID: ${{ matrix.rid }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,8 +51,31 @@ jobs:
         shell: pwsh
         run: |
           # Fantasy 启动时从磁盘加载 Hotfix.dll 和 PDB，完整目录保留这些文件。
-          dotnet publish $env:SERVER_PROJECT -c Release -r win-x64 --self-contained true `
+          dotnet publish $env:SERVER_PROJECT -c Release -r $env:SERVER_RID --self-contained true `
             -p:PublishSingleFile=false -p:PublishTrimmed=false -o "$env:RUNNER_TEMP/revgame-server"
+
+      - name: 构建和验证 Linux 原生决斗库
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # 原生库使用与本次服务端相同提交中的 C++ 源码，先跑原生 ABI 和规则回归。
+          native="$RUNNER_TEMP/revgame-core"
+          cmake -S RevGame_Client/RevGameCore -B "$native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$native" --parallel
+          ctest --test-dir "$native" --output-on-failure --no-tests=error
+          cp "$native/libRevGameCore.so" "$RUNNER_TEMP/revgame-server/"
+
+      - name: 生成并重新解压 Linux 部署包
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # tar 保存 Main 的可执行位。冒烟验证使用从上传用归档解出的文件。
+          archive="$RUNNER_TEMP/RevGame-Server-linux-x64.tar.gz"
+          extracted="$RUNNER_TEMP/revgame-server-check"
+          tar -czf "$archive" -C "$RUNNER_TEMP" revgame-server
+          mkdir "$extracted"
+          tar -xzf "$archive" -C "$extracted"
+          test -x "$extracted/revgame-server/Main"
 
       - name: 验证包内运行时和真实 KCP 对局
         shell: pwsh
@@ -46,12 +83,24 @@ jobs:
         run: |
           $package = Join-Path $env:RUNNER_TEMP 'revgame-server'
           $probe = Join-Path $env:RUNNER_TEMP 'revgame-server-probe'
+          if ($IsLinux) {
+            $package = Join-Path $env:RUNNER_TEMP 'revgame-server-check/revgame-server'
+            $appHost = 'Main'
+            $duelLibrary = 'libRevGameCore.so'
+            $runtimeLibraries = 'libhostfxr.so', 'libhostpolicy.so', 'libcoreclr.so'
+          }
+          else {
+            $appHost = 'Main.exe'
+            $duelLibrary = 'RevGameCore.dll'
+            $runtimeLibraries = 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll'
+          }
           $runtime = Get-Content (Join-Path $package 'Main.runtimeconfig.json') -Raw | ConvertFrom-Json
           $frameworks = $runtime.runtimeOptions.includedFrameworks.name
           if ('Microsoft.NETCore.App' -notin $frameworks -or 'Microsoft.AspNetCore.App' -notin $frameworks) {
             throw '发布结果缺少自包含 .NET 或 ASP.NET Core 运行时。'
           }
-          foreach ($file in 'Main.exe', 'Fantasy.config', 'Hotfix.dll', 'Hotfix.pdb', 'RevGameCore.dll', 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll') {
+          $requiredFiles = @($appHost, 'Fantasy.config', 'Hotfix.dll', 'Hotfix.pdb', $duelLibrary) + $runtimeLibraries
+          foreach ($file in $requiredFiles) {
             if (!(Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
               throw "发布目录缺少 $file"
             }
@@ -59,6 +108,8 @@ jobs:
 
           dotnet build $env:PROBE_PROJECT -c Release -o $probe
           if ($LASTEXITCODE -ne 0) { throw "联机探针编译失败，退出码 $LASTEXITCODE" }
+          # 两个探针客户端也运行原生决斗副本，与服务端回传的权威帧指纹对账。
+          Copy-Item -LiteralPath (Join-Path $package $duelLibrary) -Destination $probe
 
           # 探针用自己的单场景配置和内网端口，发布目录保留可直接部署的原始配置。
           [xml]$config = Get-Content (Join-Path $package 'Fantasy.config') -Raw
@@ -80,8 +131,18 @@ jobs:
           $stdout = Join-Path $env:RUNNER_TEMP 'revgame-server.stdout.log'
           $stderr = Join-Path $env:RUNNER_TEMP 'revgame-server.stderr.log'
           # 直接运行包内 apphost，以 Release 模式等待 Gate 和四个 Battle 就绪后再连探针。
-          $server = Start-Process -FilePath (Join-Path $package 'Main.exe') -ArgumentList '--m', 'Release', '--pid', '1' `
-            -WorkingDirectory $package -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
+          $emptyDotnetRoot = Join-Path $env:RUNNER_TEMP 'no-global-dotnet'
+          $launch = @{
+            FilePath = Join-Path $package $appHost
+            ArgumentList = '--m', 'Release', '--pid', '1'
+            WorkingDirectory = $package
+            RedirectStandardOutput = $stdout
+            RedirectStandardError = $stderr
+            Environment = @{ DOTNET_ROOT = $emptyDotnetRoot; DOTNET_ROOT_X64 = $emptyDotnetRoot }
+            PassThru = $true
+          }
+          if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
+          $server = Start-Process @launch
           try {
             $deadline = (Get-Date).AddSeconds(30)
             while (!(Select-String -LiteralPath $stdout -SimpleMatch 'Startup Complete SceneCount:5' -Quiet)) {
@@ -101,6 +162,6 @@ jobs:
       - name: 上传服务端构建产物
         uses: actions/upload-artifact@v6
         with:
-          name: RevGame-Server-win-x64-${{ github.sha }}
-          path: ${{ runner.temp }}/revgame-server/
+          name: RevGame-Server-${{ matrix.rid }}-${{ github.sha }}
+          path: ${{ runner.temp }}/${{ matrix.artifact_path }}
           if-no-files-found: error

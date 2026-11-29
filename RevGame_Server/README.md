@@ -12,13 +12,23 @@
 
 `main` 收到涉及服务端、联机探针、共享棋规或决斗依赖的推送时，[RevGame 服务端出包](../.github/workflows/revgame-server-publish.yml)会自动构建。也可以在 GitHub 的 **Actions** 页面进入同名工作流，用 **Run workflow** 选分支出包。
 
-工作流使用包内程序验证 KCP 围棋与决斗，成功后在该次运行的 **Artifacts** 区下载 `RevGame-Server-win-x64-<提交 SHA>`。在 Windows x64 服务器解压完整目录，按部署环境检查 `Fantasy.config` 中的地址和端口。包内已含 .NET 10 和 ASP.NET Core 运行时，目标机器无需安装 .NET SDK 或运行时。
+工作流在 Windows x64 和 Linux x64 分别用包内程序验证 KCP 围棋与决斗。成功后在该次运行的 **Artifacts** 区下载对应平台的产物。两种包都包含 .NET 10 和 ASP.NET Core 运行时，目标机器无需安装 .NET SDK 或运行时。
+
+Windows 下载 `RevGame-Server-win-x64-<提交 SHA>`，解压完整目录后启动。
 
 ```powershell
 .\Main.exe --m Release --pid 1
 ```
 
-默认配置启动一个 Gate 和四个 GoBattle。`Hotfix.dll`、`Hotfix.pdb`、`Fantasy.config` 和 `RevGameCore.dll` 都应与 `Main.exe` 一起部署。
+Linux 下载 `RevGame-Server-linux-x64-<提交 SHA>`，打开 GitHub 的 ZIP 外层后，使用其中的 `.tar.gz` 保留 `Main` 的执行权限。云端在 Ubuntu 22.04 x64 验证，运行需要系统自带的 glibc、ICU、OpenSSL 等常规库。
+
+```bash
+tar -xzf RevGame-Server-linux-x64.tar.gz
+cd revgame-server
+./Main --m Release --pid 1
+```
+
+按部署环境检查 `Fantasy.config` 中的地址和端口。默认配置启动一个 Gate 和四个 GoBattle。请一起部署配置、`Hotfix.dll`、`Hotfix.pdb` 和对应平台的原生库。Windows 包使用 `RevGameCore.dll`，Linux 包使用云端从同一提交编译的 `libRevGameCore.so`。
 
 ---
 
