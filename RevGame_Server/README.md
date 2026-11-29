@@ -41,7 +41,22 @@ cd revgame-server
 ./Main --m Release --pid 1
 ```
 
-按部署环境检查 `Fantasy.config` 中的地址和端口。默认配置启动一个 Gate 和四个 GoBattle。请一起部署配置、`Hotfix.dll`、`Hotfix.pdb` 和对应平台的原生库。Windows 包使用 `RevGameCore.dll`，Linux 包使用云端从同一提交编译的 `libRevGameCore.so`。
+默认配置启动一个 Gate 和四个 GoBattle。请一起部署配置、`Hotfix.dll`、`Hotfix.pdb` 和对应平台的原生库。Windows 包使用 `RevGameCore.dll`，Linux 包使用云端从同一提交编译的 `libRevGameCore.so`。
+
+### 云服务器网络
+
+发布包的 Gate 默认在 `0.0.0.0:20000` 监听 KCP。云安全组和系统防火墙允许玩家来源访问 **UDP 20000** 后，玩家在九路围棋的「服务器对战」填 `云服务器公网 IPv4 或域名:20000`。同机 Gate 和 Battle 的 TCP `11002–11006` 只监听 `127.0.0.1`。
+
+`Fantasy.config` 的 `outerIP="auto"` 默认公布服务端网卡的 IPv4。公网地址由云平台 NAT 映射时，可以在启动前通过 `REVGAME_PUBLIC_HOST` 指定云控制台给出的公网 IPv4 或域名，值只填主机部分。下面用文档示例 IP 展示启动方式，部署时替换成实际地址。玩家手动填地址即可连接，此变量用于让服务端公布同一个地址。
+
+```powershell
+$env:REVGAME_PUBLIC_HOST = '203.0.113.10'
+.\Main.exe --m Release --pid 1
+```
+
+```bash
+REVGAME_PUBLIC_HOST=203.0.113.10 ./Main --m Release --pid 1
+```
 
 ---
 

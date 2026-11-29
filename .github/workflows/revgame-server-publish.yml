@@ -78,7 +78,7 @@ jobs:
           tar -xzf "$archive" -C "$extracted"
           test -x "$extracted/revgame-server/Main"
 
-      - name: 验证包内运行时和真实 KCP 对局
+      - name: 验证网卡监听和真实 KCP 对局
         shell: pwsh
         timeout-minutes: 4
         run: |
@@ -116,7 +116,8 @@ jobs:
           [xml]$config = Get-Content (Join-Path $package 'Fantasy.config') -Raw
           $scenes = $config.fantasy.server.scenes
           $gate = $scenes.scene | Where-Object sceneTypeString -eq 'Gate'
-          $env:REVGO_LOAD_ENDPOINT = "127.0.0.1:$($gate.outerPort)"
+          $gatePort = $gate.outerPort
+          $innerPorts = @($scenes.scene | ForEach-Object innerPort)
           foreach ($scene in @($scenes.scene)) {
             if ($scene -ne $gate) { [void]$scenes.RemoveChild($scene) }
           }
@@ -139,7 +140,7 @@ jobs:
             WorkingDirectory = $package
             RedirectStandardOutput = $stdout
             RedirectStandardError = $stderr
-            Environment = @{ DOTNET_ROOT = $emptyDotnetRoot; DOTNET_ROOT_X64 = $emptyDotnetRoot }
+            Environment = @{ DOTNET_ROOT = $emptyDotnetRoot; DOTNET_ROOT_X64 = $emptyDotnetRoot; REVGAME_PUBLIC_HOST = $null }
             PassThru = $true
           }
           if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
@@ -152,6 +153,23 @@ jobs:
               Start-Sleep -Milliseconds 200
             }
 
+            # 按启动日志公布的实际网卡 IPv4 连接，回环绑定或泄露内部 TCP 端口都应阻止发布。
+            $endpointReport = Select-String -LiteralPath $stdout -Pattern 'Machine 1 advertised host: ([0-9.]+)$' | Select-Object -Last 1
+            if (!$endpointReport) { throw '服务端未公布自动识别的 IPv4。' }
+            $gateAddress = [ipaddress]::Parse($endpointReport.Matches[0].Groups[1].Value)
+            if ([ipaddress]::IsLoopback($gateAddress) -or $gateAddress.Equals([ipaddress]::Any)) {
+              throw "本轮必须经网卡 IPv4 验收，实际为 $gateAddress。"
+            }
+            if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Outer KCPServer Listen 0.0.0.0:$gatePort" -Quiet)) {
+              throw 'Gate 未在全部 IPv4 网卡监听 KCP。'
+            }
+            foreach ($port in $innerPorts) {
+              if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Inner TCPServer Listen 127.0.0.1:$port" -Quiet)) {
+                throw "内部 TCP 端口 $port 未绑定回环地址。"
+              }
+            }
+            $env:REVGO_LOAD_ENDPOINT = "${gateAddress}:$gatePort"
+            Write-Output "KCP validation via $env:REVGO_LOAD_ENDPOINT"
             dotnet (Join-Path $probe 'GoRelayProbe.dll') --m Develop
             if ($LASTEXITCODE -ne 0) { throw "围棋和决斗的 KCP 验证失败，退出码 $LASTEXITCODE" }
           }
@@ -221,7 +239,9 @@ jobs:
           - Linux 解压 `.tar.gz`，进入 `revgame-server` 后运行 `./Main --m Release --pid 1`。
           - `SHA256SUMS.txt` 包含两份下载包的校验值。
 
-          两个平台均用发布包完成了真实 KCP 围棋与决斗验证。
+          Gate 默认在所有 IPv4 网卡监听 UDP 20000。云服务器安全组和系统防火墙放行该端口后，玩家在客户端填写服务器公网 IPv4 或域名加 `:20000`。可在启动时设置 `REVGAME_PUBLIC_HOST`，指定服务端公布的地址。Gate 和 Battle 的内部 TCP 端口只监听回环。
+
+          两个平台均通过服务端的非回环网卡地址完成了真实 KCP 围棋与决斗验证。
           NOTES
           printf '\n[构建和对局验证记录](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md
           # GitHub CLI 先创建草稿并上传全部附件，成功后再公开版本。
