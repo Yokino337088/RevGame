@@ -8,19 +8,32 @@
 - 玩法见 [`../RevGame_Client/策划案/玩法拓展策划案.html`](../RevGame_Client/策划案/玩法拓展策划案.html)；
 - 项目第一目的仍是验证 [Revolution](https://github.com/Yokino337088/Revolution) 框架可行性（见根目录 README）。
 
-## GitHub Actions 服务端出包
+## 服务端版本与下载
+
+[GitHub Releases](https://github.com/Yokino337088/RevGame/releases) 提供正式服务端包。推送 `server-v主版本.次版本.修订版本` 形式的标签（例如 `server-v0.2.0`），会从该提交构建 Windows x64 和 Linux x64。两个平台都通过真实 KCP 围棋与决斗验证后，工作流才发布该版本。
+
+```bash
+git tag -a server-v0.2.0 -m "RevGame Server v0.2.0"
+git push origin refs/tags/server-v0.2.0
+```
+
+每个 Release 提供 `RevGame-Server-win-x64.zip`、`RevGame-Server-linux-x64.tar.gz` 和 `SHA256SUMS.txt`。版本页面和附件链接可用于长期下载与部署回溯。
+
+### GitHub Actions 临时出包
 
 `main` 收到涉及服务端、联机探针、共享棋规或决斗依赖的推送时，[RevGame 服务端出包](../.github/workflows/revgame-server-publish.yml)会自动构建。也可以在 GitHub 的 **Actions** 页面进入同名工作流，用 **Run workflow** 选分支出包。
 
-工作流在 Windows x64 和 Linux x64 分别用包内程序验证 KCP 围棋与决斗。成功后在该次运行的 **Artifacts** 区下载对应平台的产物。两种包都包含 .NET 10 和 ASP.NET Core 运行时，目标机器无需安装 .NET SDK 或运行时。
+分支推送和手动构建的包可在该次运行的 **Artifacts** 区下载。正式包与临时包都包含 .NET 10 和 ASP.NET Core 运行时，目标机器无需安装 .NET SDK 或运行时。
 
-Windows 下载 `RevGame-Server-win-x64-<提交 SHA>`，解压完整目录后启动。
+### 启动服务端
+
+Windows 解压完整 ZIP 后，从解压目录启动。
 
 ```powershell
 .\Main.exe --m Release --pid 1
 ```
 
-Linux 下载 `RevGame-Server-linux-x64-<提交 SHA>`，打开 GitHub 的 ZIP 外层后，使用其中的 `.tar.gz` 保留 `Main` 的执行权限。云端在 Ubuntu 22.04 x64 验证，运行需要系统自带的 glibc、ICU、OpenSSL 等常规库。
+Linux 使用 `.tar.gz` 保留 `Main` 的执行权限。正式版本可直接下载 `.tar.gz`，Actions 临时产物需先打开 ZIP 外层。云端在 Ubuntu 22.04 x64 验证，运行需要系统自带的 glibc、ICU、OpenSSL 等常规库。
 
 ```bash
 tar -xzf RevGame-Server-linux-x64.tar.gz

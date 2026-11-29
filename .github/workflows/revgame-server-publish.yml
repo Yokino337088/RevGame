@@ -3,6 +3,7 @@ name: RevGame 服务端出包
 on:
   push:
     branches: [main]
+    tags: ['server-v[0-9]+.[0-9]+.[0-9]+']
     paths:
       - '.github/workflows/revgame-server-publish.yml'
       - 'RevGame_Server/RevGame.Server/Server/**'
@@ -165,3 +166,64 @@ jobs:
           name: RevGame-Server-${{ matrix.rid }}-${{ github.sha }}
           path: ${{ runner.temp }}/${{ matrix.artifact_path }}
           if-no-files-found: error
+
+  release:
+    name: 发布服务端 GitHub Release
+    needs: publish
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    concurrency:
+      group: revgame-server-release-${{ github.ref }}
+    permissions:
+      contents: write
+    steps:
+      # 只有两个矩阵任务均通过 KCP 验收并上传产物，才下载本轮同一提交的两份包。
+      - name: 下载 Windows 验收产物
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: RevGame-Server-win-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/revgame-release/windows
+
+      - name: 下载 Linux 验收产物
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: RevGame-Server-linux-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/revgame-release
+
+      - name: 准备正式附件和 SHA-256
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/revgame-release"
+          test -s windows/Main.exe
+          test -s RevGame-Server-linux-x64.tar.gz
+          # Windows 压缩本轮验收过的目录，Linux 直接使用已经解包验收过的归档。
+          (cd windows && zip -q -r ../RevGame-Server-win-x64.zip .)
+          sha256sum RevGame-Server-win-x64.zip RevGame-Server-linux-x64.tar.gz > SHA256SUMS.txt
+
+      - name: 发布两份服务端包
+        shell: bash
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/revgame-release"
+          # 确认远端标签仍指向经过验收的提交，避免标签变动后发错包。
+          tagged_commit=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+            echo '::error::远端标签与本次构建提交不一致。'
+            exit 1
+          fi
+          cat > release-notes.md <<'NOTES'
+          Windows x64 和 Linux x64 自包含服务端包，均自带 .NET 10、ASP.NET Core 和对应平台的原生决斗库。
+
+          - Windows 解压 ZIP 后运行 `Main.exe --m Release --pid 1`。
+          - Linux 解压 `.tar.gz`，进入 `revgame-server` 后运行 `./Main --m Release --pid 1`。
+          - `SHA256SUMS.txt` 包含两份下载包的校验值。
+
+          两个平台均用发布包完成了真实 KCP 围棋与决斗验证。
+          NOTES
+          printf '\n[构建和对局验证记录](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md
+          # GitHub CLI 先创建草稿并上传全部附件，成功后再公开版本。
+          gh release create "$GITHUB_REF_NAME" RevGame-Server-win-x64.zip RevGame-Server-linux-x64.tar.gz SHA256SUMS.txt \
+            --verify-tag --latest --title "RevGame Server ${GITHUB_REF_NAME#server-}" --notes-file release-notes.md
