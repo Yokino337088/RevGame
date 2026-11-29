@@ -17,7 +17,7 @@
     .panel p:last-child { margin-bottom: 0; }
     progress { width: 100%; height: 10px; accent-color: #81c19a; }
     a { color: #e1cb92; }
-    #restart { min-height: 44px; padding: 8px 24px; border: 1px solid #bdab79; border-radius: 9px; background: #e9d39b; color: #1a3029; font: inherit; font-weight: 700; cursor: pointer; }
+    #restart, #retry-save { min-height: 44px; padding: 8px 24px; border: 1px solid #bdab79; border-radius: 9px; background: #e9d39b; color: #1a3029; font: inherit; font-weight: 700; cursor: pointer; }
     #exit { z-index: 3; background: #172620; }
     #fullscreen { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); border: 1px solid #ab996e; border-radius: 8px; padding: 7px 13px; color: #fcf4de; background: #22352de8; cursor: pointer; }
     #game:fullscreen #fullscreen { display: none; }
@@ -47,6 +47,7 @@
     <div id="exit" role="status" hidden>
       <div class="panel">
         <p id="exit-text">正在退出游戏…</p>
+        <button id="retry-save" type="button" hidden>重试保存并退出</button>
         <button id="restart" type="button" hidden>重新进入</button>
       </div>
     </div>
@@ -69,6 +70,9 @@
       }
 
       const pageUrl = new URL(location.href);
+      const exit = document.querySelector("#exit");
+      const exitText = document.querySelector("#exit-text");
+      const retrySave = document.querySelector("#retry-save");
       const restart = document.querySelector("#restart");
       restart.addEventListener("click", () => {
         pageUrl.searchParams.delete("exit");
@@ -78,43 +82,99 @@
       // 普通标签页拒绝脚本关闭时，导航到只显示已退出的状态，卸载整个旧 Player。
       if (pageUrl.searchParams.get("exit") === "1") {
         canvas.hidden = true;
-        document.querySelector("#exit").hidden = false;
-        document.querySelector("#exit-text").textContent = "已退出游戏";
+        exit.hidden = false;
+        exitText.textContent = "已保存并退出游戏";
         restart.hidden = false;
         return;
       }
 
       let unityInstance = null;
       let quitting = false;
+      // 保存失败时复用这次 Unity 退出操作，避免重复结束同一个 Player。
+      let playerQuit = null;
+      // 由当前 Player 提供。等待 Unity 停止后，再确认最后一次浏览器写回。
+      let flushExitSaves = null;
 
-      // 退出有独立的结束状态，浏览器保留当前标签页时也不会再自动加载 Player。
+      // 先收齐 Unity 退出时的写入，再等 IndexedDB 完成。失败时保留页面和写回入口。
       async function quitGame() {
-        if (quitting) {
+        if (quitting || !unityInstance || !flushExitSaves) {
           return;
         }
         quitting = true;
-        document.querySelector("#exit").hidden = false;
+        exit.hidden = false;
+        retrySave.hidden = true;
+        exitText.textContent = "正在保存游戏进度…";
         let timeout;
         try {
-          if (unityInstance) {
-            const limit = new Promise(resolve => { timeout = setTimeout(resolve, 1500); });
-            await Promise.race([unityInstance.Quit(), limit]);
-          }
+          playerQuit ??= unityInstance.Quit();
+          const limit = new Promise((_, reject) => {
+            timeout = setTimeout(() => reject(new Error("游戏退出清理超时")), 1500);
+          });
+          await Promise.race([playerQuit, limit]);
+          clearTimeout(timeout);
+          await flushExitSaves();
         } catch (error) {
-          console.warn("Unity Player 退出清理失败", error);
+          console.warn("退出时未能确认网页存档", error);
+          exitText.textContent = "游戏进度还未确认保存，请重试。";
+          retrySave.hidden = false;
+          quitting = false;
+          return;
         } finally {
           clearTimeout(timeout);
-          window.close();
-          setTimeout(() => {
-            if (!window.closed) {
-              pageUrl.searchParams.set("exit", "1");
-              location.replace(pageUrl.href);
-            }
-          }, 100);
+        }
+
+        window.close();
+        setTimeout(() => {
+          if (!window.closed) {
+            pageUrl.searchParams.set("exit", "1");
+            location.replace(pageUrl.href);
+          }
+        }, 100);
+      }
+
+      retrySave.addEventListener("click", quitGame);
+      canvas.addEventListener("revgame:quit", (event) => {
+        if (typeof event.detail !== "function") {
+          showBanner("保存游戏进度失败，请再点一次退出。", "warning");
+          return;
+        }
+        flushExitSaves = event.detail;
+        quitGame();
+      });
+
+      // WebGL 的 GPU 像素预算。CSS 画布铺满视口，高 DPI 和全屏也遵守独立的绘制上限。
+      const defaultPixelBudget = 1600 * 900;
+      let renderPixelBudget = defaultPixelBudget;
+
+      // 由网页控制绘制缓冲，保持宽高比例。只响应视口变化，同尺寸不重建缓冲。
+      function resizeRenderTarget() {
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (width === 0 || height === 0) {
+          return;
+        }
+        const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(renderPixelBudget / (width * height)));
+        const renderWidth = Math.max(1, Math.floor(width * scale));
+        const renderHeight = Math.max(1, Math.floor(height * scale));
+        if (canvas.width !== renderWidth || canvas.height !== renderHeight) {
+          canvas.width = renderWidth;
+          canvas.height = renderHeight;
         }
       }
 
-      canvas.addEventListener("revgame:quit", quitGame);
+      resizeRenderTarget();
+      window.addEventListener("resize", resizeRenderTarget);
+
+      // Unity 只发送已选档位。页面保留 CSS 大小和输入坐标，在下一张浏览器帧至多重建一次缓冲。
+      canvas.addEventListener("revgame:pixel-budget", event => {
+        const requested = event.detail === 0 ? defaultPixelBudget : event.detail;
+        if ((requested !== 1280 * 720 && requested !== defaultPixelBudget && requested !== 1920 * 1080)
+            || requested === renderPixelBudget) {
+          return;
+        }
+        renderPixelBudget = requested;
+        requestAnimationFrame(resizeRenderTarget);
+      });
 
       // 在真实点击回调内请求浏览器全屏。浏览器拒绝时画布继续铺满视口，按钮保留再次进入的入口。
       function enterFullscreen() {
@@ -128,6 +188,7 @@
 
       fullscreen.addEventListener("click", enterFullscreen);
       document.addEventListener("fullscreenchange", () => {
+        resizeRenderTarget();
         fullscreen.hidden = Boolean(document.fullscreenElement) || !document.fullscreenEnabled;
       });
 
@@ -150,7 +211,7 @@
       }
 
       const buildUrl = "Build/";
-      const streamingAssetsUrl = "StreamingAssets/6d4eb320222cf94b";
+      const streamingAssetsUrl = "StreamingAssets/4825ad3d251b6ffc";
       const contentVersioned = /^StreamingAssets\/[a-f0-9]{16}$/.test(streamingAssetsUrl);
       const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", location.href);
       const buildRoot = new URL(buildUrl, location.href);
@@ -198,20 +259,26 @@
         }
       }
 
+      // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
       const config = {
-        dataUrl: buildUrl + "Web.data?v=32294102143f8305",
-        frameworkUrl: buildUrl + "Web.framework.js?v=04f70c7c3ec4a435",
-        codeUrl: buildUrl + "Web.wasm?v=cdd98e9b565e7abb",
+        matchWebGLToCanvasSize: false,
+        dataUrl: buildUrl + "RevGame.data?v=3f9a7a47f6cb0920",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=9656bdfaa4dde9c5",
+        codeUrl: buildUrl + "RevGame.wasm?v=08aad805fc66cfd0",
         streamingAssetsUrl,
         cacheControl,
         companyName: "DefaultCompany",
-        productName: "RevGame.Unity",
+        productName: "围棋大作战",
         productVersion: "1.0",
         showBanner,
       };
+      // 测试包可由测试链接显式启用框架桥，普通打开网页仍按玩家入口启动。
+      if (config.productName === "围棋大作战test" && new URLSearchParams(location.search).get("revAutomation") === "1") {
+        canvas.setAttribute("data-rev-automation", "enabled");
+      }
       status.hidden = false;
       const loader = document.createElement("script");
-      loader.src = buildUrl + "Web.loader.js?v=75083a3271c601c2";
+      loader.src = buildUrl + "RevGame.loader.js?v=75083a3271c601c2";
       loader.onerror = () => showFailure("无法读取 WebGL 加载器。");
       loader.onload = () => {
         createUnityInstance(canvas, config, (fraction) => {
