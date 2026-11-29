@@ -8,6 +8,18 @@
 - 玩法见 [`../RevGame_Client/策划案/玩法拓展策划案.html`](../RevGame_Client/策划案/玩法拓展策划案.html)；
 - 项目第一目的仍是验证 [Revolution](https://github.com/Yokino337088/Revolution) 框架可行性（见根目录 README）。
 
+## GitHub Actions 服务端出包
+
+`main` 收到涉及服务端、联机探针、共享棋规或决斗依赖的推送时，[RevGame 服务端出包](../.github/workflows/revgame-server-publish.yml)会自动构建。也可以在 GitHub 的 **Actions** 页面进入同名工作流，用 **Run workflow** 选分支出包。
+
+工作流使用包内程序验证 KCP 围棋与决斗，成功后在该次运行的 **Artifacts** 区下载 `RevGame-Server-win-x64-<提交 SHA>`。在 Windows x64 服务器解压完整目录，按部署环境检查 `Fantasy.config` 中的地址和端口。包内已含 .NET 10 和 ASP.NET Core 运行时，目标机器无需安装 .NET SDK 或运行时。
+
+```powershell
+.\Main.exe --m Release --pid 1
+```
+
+默认配置启动一个 Gate 和四个 GoBattle。`Hotfix.dll`、`Hotfix.pdb`、`Fantasy.config` 和 `RevGameCore.dll` 都应与 `Main.exe` 一起部署。
+
 ---
 
 ## 🚀 一键部署开发环境（新同事先跑这个）
