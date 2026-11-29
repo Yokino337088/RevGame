@@ -190,11 +190,10 @@ namespace RevGame.Flow
             await RevServices.GetRequired<View.GameSpriteAtlasService>().PreloadAsync(new[] { "UIMenus" });
             RevSound.Preload("Place");
         }
-        /// <summary>按发行入口决定是否自动播放序章和教学。浏览器从大厅开始，主动回看仍走正式剧情入口。</summary>
+        /// <summary>测试包和普通网页版直接留在大厅。手动重播仍使用同一套剧情，首次进度不被自动补写。</summary>
         private void BeginIntroduction()
         {
-            // 浏览器首屏开放选关，不调用完成剧情的存档写入。
-            if (Consts.WebContentOpenByDefault)
+            if (Consts.ContentOpenByDefault)
             {
                 return;
             }
@@ -230,12 +229,12 @@ namespace RevGame.Flow
                 SwitchFromButtonAsync(GameScreen.Battle);
             });
         }
-        /// <summary>准备事件同步锁输入和计时，异步等背景/过场交付后展示；同章普通回合不重播。</summary>
+        /// <summary>正式流程在章节首回合交付对白。测试包进入准备页时直接交还操作，剧情仍可用 GM 点播。</summary>
         private void OnStoryPrepare(int round)
         {
             var battle = RevServices.GetRequired<IBattleService>();
 
-            if (IsTutorialActive || round != 1 || battle.Chapter == _presentedChapter)
+            if (Consts.IsTestPlayer || IsTutorialActive || round != 1 || battle.Chapter == _presentedChapter)
             {
                 return;
             }

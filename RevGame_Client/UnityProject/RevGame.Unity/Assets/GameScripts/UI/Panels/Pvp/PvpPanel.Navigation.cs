@@ -107,6 +107,7 @@ namespace RevGame.Pvp
             if (lan != null && Menu == "Lan")
             {
                 MountInvitation(lan.transform);
+                lan.StartListeningIfAllowed();
             }
             return true;
         }

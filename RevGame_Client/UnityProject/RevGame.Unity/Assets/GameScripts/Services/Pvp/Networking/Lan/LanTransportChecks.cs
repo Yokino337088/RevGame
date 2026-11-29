@@ -18,6 +18,8 @@ namespace RevGame.Pvp.Networking
         private LanPeerTransport _host;
         private LanPeerTransport _guest;
         private double _deadline;
+        /// <summary>白方下一次主动广播前，黑方必须已经通过定向回复看见它。</summary>
+        private double _replyDeadline;
         private int _step;
         private bool _guestClosed;
         private bool _hostSawDisconnect;
@@ -33,6 +35,7 @@ namespace RevGame.Pvp.Networking
             _options = options;
         }
 
+        /// <summary>先让白方搜索一轮，再启动黑方，模拟黑方没收到白方广播的情况。</summary>
         public bool Start(out string reason)
         {
             if (_host != null || Complete)
@@ -41,11 +44,21 @@ namespace RevGame.Pvp.Networking
                 return false;
             }
             _host = new LanPeerTransport(_options);
-            _guest = new LanPeerTransport(_options);
+            var guestOptions = new LanPeerOptions(_options.DiscoveryPort, _options.AnnounceSeconds + _options.PeerExpirySeconds,
+                _options.AnnounceSeconds + 2 * _options.PeerExpirySeconds, _options.InvitationTimeoutSeconds,
+                _options.ConnectTimeoutSeconds, _options.LoopbackOnly);
+            _guest = new LanPeerTransport(guestOptions);
             _host.PayloadReceived += message => _hostReceived.Add(message);
             _guest.PayloadReceived += message => _guestReceived.Add(message);
             _host.Disconnected += message => _hostSawDisconnect = true;
-            if (!_host.StartDiscovery("局域网测试黑方", out reason) || !_guest.StartDiscovery("局域网测试白方", out reason))
+            if (!_guest.StartDiscovery("局域网测试白方", out reason))
+            {
+                Fail(reason);
+                return false;
+            }
+            _replyDeadline = Now + _options.PeerExpirySeconds;
+            _guest.Poll();
+            if (!_host.StartDiscovery("局域网测试黑方", out reason))
             {
                 Fail(reason);
                 return false;
@@ -56,6 +69,7 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
+        /// <summary>在同一主线程轮询真实端口，并让缺少主动端定向回复的版本在下一次广播之前失败。</summary>
         public void Tick()
         {
             if (Complete || _host == null)
@@ -66,6 +80,11 @@ namespace RevGame.Pvp.Networking
             if (!_guestClosed)
             {
                 _guest.Poll();
+            }
+            if (_step == 0 && Now >= _replyDeadline)
+            {
+                Fail("双搜索端没有在白方第二次广播前完成定向发现。");
+                return;
             }
             if (Now >= _deadline)
             {

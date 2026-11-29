@@ -16,6 +16,9 @@ namespace RevGame.Pvp
         /// <summary>玩家是否允许在前台大厅被同网棋友发现。</summary>
         internal static bool LobbyLanAllowed => PlayerPrefs.GetInt(LobbyLanPermissionKey, 0) == 1;
 
+        /// <summary>大厅监听和局域网页共用玩家上一次明确保存的昵称。</summary>
+        internal static string LobbyLanNickname => PlayerPrefs.GetString(LobbyLanNameKey, "棋友");
+
         /// <summary>尚未决定的来访邀请。大厅只读取这一个有票据校验的请求。</summary>
         internal LanPeerInfo LobbyLanInvitation => _lobbyLan?.IncomingInvitation;
 
@@ -40,7 +43,7 @@ namespace RevGame.Pvp
             var options = new LanPeerOptions(config.discoveryPort, config.announceSeconds, config.peerExpirySeconds,
                 config.invitationTimeoutSeconds, config.connectTimeoutSeconds);
             var listener = new LanPeerTransport(options);
-            if (listener.StartDiscovery(PlayerPrefs.GetString(LobbyLanNameKey, "棋友"), out string reason, listenOnly: true))
+            if (listener.StartDiscovery(LobbyLanNickname, out string reason, listenOnly: true))
             {
                 _lobbyLan = listener;
             }
@@ -79,7 +82,7 @@ namespace RevGame.Pvp
         internal bool AdoptLobbyLanInvitation(LanPeerTransport listener)
         {
             Mode = PvpConnectionMode.Lan;
-            Nickname = PlayerPrefs.GetString(LobbyLanNameKey, "棋友");
+            Nickname = LobbyLanNickname;
             AttachLan(listener);
             if (!listener.ReplyInvitation(true, out string reason))
             {

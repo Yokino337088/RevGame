@@ -26,11 +26,18 @@ namespace RevGame.Pvp.Networking
         private const int MaxPayloadBytes = 8192;
         private const int MaxWireBytes = 16384;
         private const int MaxPeers = 64;
+        /// <summary>为多网卡设备保留最近见过的路线，同时限制发现端口收到的不同地址数量。</summary>
+        private const int MaxObservedEndpoints = MaxPeers * 4;
         private const int MaxPacketsPerPoll = 32;
         private const int MaxQueuedMessages = 32;
 
         private readonly LanPeerOptions _options;
         private readonly List<LanPeerInfo> _peers = new List<LanPeerInfo>();
+        /// <summary>按设备、本次来源 IP 和控制端口记录发现时间，供邀请校验；一台设备仍只显示一行。</summary>
+        private readonly Dictionary<(string Id, IPAddress Address, int Port), double> _observedEndpoints =
+            new Dictionary<(string, IPAddress, int), double>();
+        /// <summary>清理路线时先收集过期键，避免枚举字典时修改它。</summary>
+        private readonly List<(string Id, IPAddress Address, int Port)> _expiredEndpoints = new List<(string, IPAddress, int)>();
         private readonly List<IPEndPoint> _broadcasts = new List<IPEndPoint>();
         private readonly Queue<byte[]> _outbox = new Queue<byte[]>();
         private readonly byte[] _udpBuffer = new byte[MaxDatagramBytes];
@@ -46,7 +53,7 @@ namespace RevGame.Pvp.Networking
         private string _rejectedTicket;
         private double _rejectedUntil;
         private double _nextAnnounce;
-        /// <summary>大厅只回复主动搜索者，空闲时不周期广播。</summary>
+        /// <summary>大厅和空闲局域网页可被发现。只有按下搜索后才主动广播。</summary>
         private bool _listenOnly;
         private double _nextInvite;
         private double _deadline;
@@ -62,6 +69,8 @@ namespace RevGame.Pvp.Networking
         public bool IsConnected { get; private set; }
         public bool IsHost { get; private set; }
         public bool IsDiscovering => _control != null && !_disposed;
+        /// <summary>是否正在主动广播和展示搜索结果。被动接收者仍保持同一个控制端口。</summary>
+        public bool IsSearching => IsDiscovering && !_listenOnly;
         public string Status { get; private set; } = "尚未搜索局域网设备";
         public string LastError { get; private set; } = string.Empty;
         public int LocalControlPort => _control == null ? 0 : ((IPEndPoint)_control.LocalEndPoint).Port;
@@ -124,13 +133,53 @@ namespace RevGame.Pvp.Networking
 #endif
         }
 
-        /// <summary>按随机设备 Id 邀请已发现玩家；不能向任意输入地址偷偷建立连接。</summary>
+        /// <summary>当前监听切为主动搜索，沿用已公布的设备身份和控制端口，让对方现有列表里的邀请仍能送到。</summary>
+        internal bool StartSearching(string displayName, out string reason)
+        {
+            try
+            {
+                RefreshBroadcasts();
+            }
+            catch (Exception error) when (error is SocketException || error is NetworkInformationException || error is NotSupportedException)
+            {
+                reason = "无法刷新局域网搜索：" + error.Message;
+                return false;
+            }
+            _name = SanitizeName(displayName);
+            _listenOnly = false;
+            _nextAnnounce = 0;
+            if (_expectedPeer == null)
+            {
+                Status = "正在搜索同一局域网内的玩家";
+                LastError = string.Empty;
+            }
+            Changed?.Invoke();
+            reason = string.Empty;
+            return true;
+        }
+
+        /// <summary>按设备 Id 取当前仍有效的发现路线。忙碌、邀请进行中和记录过期分别提示。</summary>
         public bool Invite(string peerId, out string reason)
         {
-            LanPeerInfo peer = _peers.Find(item => item.Id == peerId);
-            if (!IsDiscovering || _expectedPeer != null || IsConnected || peer == null || peer.Busy)
+            if (!IsSearching)
             {
-                reason = "设备已离线、正在对局，或当前已有邀请。请刷新列表后再试。";
+                reason = "请先开始搜索局域网设备。";
+                return false;
+            }
+            if (_expectedPeer != null || IsConnected)
+            {
+                reason = "已有邀请或对局正在进行。";
+                return false;
+            }
+            LanPeerInfo peer = _peers.Find(item => item.Id == peerId);
+            if (peer == null || Now - peer.SeenAt > _options.PeerExpirySeconds)
+            {
+                reason = "这台设备的发现记录已过期，请等它重新出现在列表里。";
+                return false;
+            }
+            if (peer.Busy)
+            {
+                reason = "对方正在处理邀请或对局。";
                 return false;
             }
             if (!OpenDriver(true, null, 0, out reason))
@@ -246,11 +295,7 @@ namespace RevGame.Pvp.Networking
                     Broadcast();
                 }
                 _nextAnnounce = now + _options.AnnounceSeconds;
-                bool removed = _peers.RemoveAll(peer => now - peer.SeenAt > _options.PeerExpirySeconds) > 0;
-                if (removed)
-                {
-                    Changed?.Invoke();
-                }
+                ExpireDiscovery(now);
             }
             if (_expectedPeer != null && !IsConnected && now >= _deadline)
             {
@@ -284,6 +329,7 @@ namespace RevGame.Pvp.Networking
             ResetConnection("已离开局域网", false);
             CloseSockets();
             _peers.Clear();
+            _observedEndpoints.Clear();
             _broadcasts.Clear();
         }
 

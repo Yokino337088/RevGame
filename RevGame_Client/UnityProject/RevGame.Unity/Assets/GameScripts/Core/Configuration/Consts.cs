@@ -27,6 +27,22 @@ namespace RevGame.Core
         // ---------------- 关卡结构（与选关界面的章节按钮数量绑定） ----------------
         /// <summary>总共 6 章。选关界面按这个数量创建章节按钮；ChapterConfig 的行数必须与它一致（启动时校验）。</summary>
         public const int ChapterCount = 6;
+        /// <summary>独立测试包由出包流程启用自动化编译标记。编辑器保留进度回归所需的原始门禁。</summary>
+        public static bool IsTestPlayer
+        {
+            get
+            {
+#if !UNITY_EDITOR && (DEVELOPMENT_BUILD || REV_AUTOMATION)
+                return true;
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>测试包与普通网页版开放可玩内容。各模块读取此权限，真实通关、领取和已读记录照常保存。</summary>
+        public static bool ContentOpenByDefault => IsTestPlayer || WebContentOpenByDefault;
+
         /// <summary>浏览器发行包允许直接访问章前被锁的内容。编辑器、桌面和小游戏仍使用各自的玩家进度。</summary>
         public static bool WebContentOpenByDefault
         {

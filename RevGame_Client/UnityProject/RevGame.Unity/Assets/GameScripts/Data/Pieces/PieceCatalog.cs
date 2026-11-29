@@ -102,7 +102,7 @@ namespace RevGame.Data
             var set = new HashSet<PieceKind>();
             foreach (PieceKind kind in snapshot.PieceOrder)
             {
-                if (Consts.WebContentOpenByDefault || snapshot.Pieces[kind].UnlockedAtStart)
+                if (Consts.ContentOpenByDefault || snapshot.Pieces[kind].UnlockedAtStart)
                 {
                     set.Add(kind);
                 }

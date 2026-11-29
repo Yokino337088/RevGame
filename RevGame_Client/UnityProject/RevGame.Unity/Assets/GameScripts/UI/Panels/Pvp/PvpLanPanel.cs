@@ -86,7 +86,7 @@ namespace RevGame.Pvp
             _shownSearchStatus = null;
             _presenceAllowed = PvpService.LobbyLanAllowed;
             RefreshPresenceLabel();
-            _nickname.text = string.IsNullOrEmpty(Service.Nickname) ? "棋友" : Service.Nickname;
+            _nickname.text = _presenceAllowed || string.IsNullOrEmpty(Service.Nickname) ? PvpService.LobbyLanNickname : Service.Nickname;
             _devices = new RevUIVirtualList<PeerRow>(_scroll, _template, RowHeight, peer => peer.Id, BindPeer);
             RevTimer.Every(.2f, RefreshView, domain: RevTimeDomain.Unscaled, owner: this);
         }
@@ -117,13 +117,31 @@ namespace RevGame.Pvp
             Service.StartLan(_nickname.text);
         }
 
-        /// <summary>允许或撤回同网大厅可见性，授权只由这个明确的玩家动作写入。</summary>
+        /// <summary>页面交接完成后启用接收；若从大厅转交了邀请，沿用原来处理该邀请的监听。</summary>
+        internal void StartListeningIfAllowed()
+        {
+            if (_presenceAllowed && Service.Lan?.IsDiscovering != true)
+            {
+                Service.StartLan(_nickname.text, loopbackOnly: false, listenOnly: true);
+            }
+        }
+
+        /// <summary>切换空闲时的接收授权。主动搜索仍使用本轮发现会话，退出页面后结束。</summary>
         [RevButtonClick("presence")]
         private void ToggleLobbyPresence()
         {
             _presenceAllowed = !_presenceAllowed;
             PvpService.SetLobbyLanPermission(_presenceAllowed, _nickname.text);
             RefreshPresenceLabel();
+            if (_presenceAllowed)
+            {
+                StartListeningIfAllowed();
+            }
+            else if (Service.Lan?.IsSearching != true && Service.Lan?.IsConnected != true)
+            {
+                Service.LeaveRoom();
+            }
+            RefreshView();
         }
 
         /// <summary>切换授权后一次更新按钮文案。</summary>
@@ -131,7 +149,7 @@ namespace RevGame.Pvp
         {
             if (_presenceLabel != null)
             {
-                _presenceLabel.text = _presenceAllowed ? "撤回大厅接收邀请权限" : "允许大厅接收邀请";
+                _presenceLabel.text = _presenceAllowed ? "撤回空闲接收邀请权限" : "允许空闲时接收邀请";
             }
         }
 
@@ -162,13 +180,13 @@ namespace RevGame.Pvp
             }
 #endif
             LanPeerTransport lan = Service.Lan;
-            IReadOnlyList<LanPeerInfo> peers = lan?.Peers;
+            IReadOnlyList<LanPeerInfo> peers = lan?.IsSearching == true ? lan.Peers : null;
             int count = peers?.Count ?? 0;
-            string searchStatus = lan?.Status;
+            string searchStatus = lan == null ? null : Service.Status;
             if (_shownPeerCount != count || _shownSearchStatus != searchStatus)
             {
-                _state.text = lan == null ? "开启权限后，同网棋友可在大厅找到你"
-                    : count == 0 ? "可发现已授权接收邀请的同网棋友\n" + searchStatus
+                _state.text = lan == null ? "点击搜索查看同网设备，或开启空闲接收邀请"
+                    : count == 0 ? searchStatus
                     : "已发现 " + count + " 台设备 · 点击发送邀请\n" + searchStatus;
                 _shownPeerCount = count;
                 _shownSearchStatus = searchStatus;
@@ -202,7 +220,7 @@ namespace RevGame.Pvp
             RectTransform root = row.Root;
             root.name = "device" + row.Index;
             Button button = root.GetComponent<Button>();
-            root.Find("name").GetComponent<Text>().text = peer.Name + (peer.Busy ? "  ·  对局中" : "  ·  点击邀请");
+            root.Find("name").GetComponent<Text>().text = peer.Name + (peer.Busy ? "  ·  忙碌" : "  ·  点击邀请");
             root.Find("detail").GetComponent<Text>().text = peer.Device + "  /  " + peer.Model + "\n" + peer.Address;
             button.interactable = !peer.Busy;
             int version = row.BindingVersion;

@@ -46,5 +46,7 @@ namespace RevGame.Pvp.Networking
         public int ControlPort { get; internal set; }
         public bool Busy { get; internal set; }
         internal double SeenAt;
+        /// <summary>当前展示路线已经给本机发过定向回复，普通广播仅在换路或过期时替代它。</summary>
+        internal bool HasDirectedReply;
     }
 }

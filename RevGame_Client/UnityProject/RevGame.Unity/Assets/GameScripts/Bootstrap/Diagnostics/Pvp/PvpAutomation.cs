@@ -174,14 +174,14 @@ namespace RevGame.Pvp
             }, owner: Owner);
 
             const string nicknameSchema = "{\"type\":\"object\",\"properties\":{\"nickname\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":24}},\"required\":[\"nickname\"],\"additionalProperties\":false}";
-            RevRuntimeAutomation.Register("pvp.lan", "正式进入局域网发现页；关闭原连接后搜索同网设备", nicknameSchema, json =>
+            RevRuntimeAutomation.Register("pvp.lan", "沿玩家入口开始或刷新同网设备搜索", nicknameSchema, json =>
             {
                 if (!Ready(out string reason))
                 {
                     return Result(false, reason);
                 }
                 Service.StartLan(JsonUtility.FromJson<NicknameArgs>(json).nickname);
-                bool accepted = Service.Lan != null && Service.Lan.IsDiscovering;
+                bool accepted = Service.Lan?.IsSearching == true;
                 return Result(accepted, accepted ? string.Empty : Service.Status);
             }, owner: Owner);
             const string peerSchema = "{\"type\":\"object\",\"properties\":{\"peerid\":{\"type\":\"string\",\"minLength\":32,\"maxLength\":32}},\"required\":[\"peerid\"],\"additionalProperties\":false}";

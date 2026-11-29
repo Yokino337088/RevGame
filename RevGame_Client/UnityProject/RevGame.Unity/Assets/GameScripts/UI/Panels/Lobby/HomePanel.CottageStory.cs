@@ -29,7 +29,7 @@ namespace RevGame.UI
             _cottageStory.onClick.AddListener(OpenCottageStory);
             _cottageStoryBadge = entry.Find("Unread");
             _cottageStoryTip = transform.Find("CottageStoryTip")?.GetComponent<CanvasGroup>();
-            if (Consts.WebContentOpenByDefault)
+            if (Consts.ContentOpenByDefault)
             {
                 CreateBrowserStoryButton("btnReplayOpening", "回看序章", 1, () => RevServices.GetRequired<GameFlow>().ReplayOpeningStory());
                 CreateBrowserStoryButton("btnReplayTutorial", "重玩教学", 2, () => RevServices.GetRequired<GameFlow>().ReplayTutorial());

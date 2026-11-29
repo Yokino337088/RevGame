@@ -1,0 +1,232 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+using System.Collections.Generic;
+using RevGame.Core;
+using RevGame.Flow;
+using RevGame.Pvp;
+using RevGame.Pvp.Networking;
+using RevGame.Services;
+using Revolution;
+using UnityEngine;
+
+namespace RevGame.Bootstrap
+{
+    /// <summary>补齐运行时测试面板的游戏模式入口。自动化与 GM 共用玩家业务路径和参数校验。</summary>
+    public static partial class GameGmCommands
+    {
+        /// <summary>登记对战、无尽和测试包诊断指令。所有名称由启动宿主统一注销。</summary>
+        private static void RegisterModeCommands()
+        {
+            RegisterPvpModeCommands();
+            RegisterEndlessModeCommands();
+            RegisterCommand("测试包/开放状态", "读取测试标记、远征章节、插画位图和续篇开放情况", _ => ContentAccessState());
+            RegisterCommand("测试包/性能面板", "显示或隐藏游戏内帧率和性能面板", args =>
+                InvokeTestAction("game.performance.panel", new Dictionary<string, object> { ["visible"] = args.Bool(0, true) }),
+                RevGMArg.Bool("显示", true));
+            RegisterAction("测试包/设备状态", "读取实际设备、战斗画质预算与显示状态", "game.device-optimization.state");
+            RegisterAction("测试包/性能状态", "读取开发测试负载和资源交接现状", "game.performance.state");
+            RegisterCommand("画面/窗口状态", "读取窗口或屏幕像素、全屏和切换状态", _ => DisplayState());
+            RegisterCommand("画面/设置全屏", "在支持的桌面包切换全屏或窗口，稍后查看窗口状态", args =>
+            {
+                if (!GameDisplaySettings.Available)
+                {
+                    throw new RevGMUsageException("窗口模式切换只在桌面独立包可用。");
+                }
+                RevServices.GetRequired<GameDisplaySettings>().SetFullscreen(args.Bool(0, true));
+                return DisplayState();
+            }, RevGMArg.Bool("全屏", true));
+        }
+
+        /// <summary>联机从页面入口完成搜索、邀请和棋局操作。涉及两个设备时使用双方真实回执。</summary>
+        private static void RegisterPvpModeCommands()
+        {
+            RegisterCommand("围棋对战/本地双人", "从大厅或空闲围棋菜单打开本地双人棋盘", _ => OpenPvpMode("Local"));
+            RegisterCommand("围棋对战/人机", "从大厅或空闲围棋菜单打开人机棋盘", _ => OpenPvpMode("Computer"));
+            RegisterCommand("围棋对战/局域网", "打开局域网发现页面，等待页面交付后可以搜索设备", _ => OpenPvpMode("Lan"));
+            RegisterCommand("围棋对战/服务器", "打开服务器连接页面，等待页面交付后可以填写地址", _ => OpenPvpMode("Server"));
+            RegisterAction("围棋对战/状态", "查看当前页面、对局阶段、联机状态、棋谱序号和指纹", "pvp.state");
+            RegisterCommand("围棋对战/搜索设备", "在局域网页使用指定昵称开始主动搜索", args =>
+            {
+                if (!RevUI.IsOpen<PvpLanPanel>())
+                {
+                    throw new RevGMUsageException("请先打开局域网页，等待过场结束。");
+                }
+                return InvokeTestAction("pvp.lan", new Dictionary<string, object> { ["nickname"] = args.Str(0, "棋友") });
+            }, RevGMArg.Str("昵称", "棋友"));
+            RegisterCommand("围棋对战/附近设备", "列出当前找到的设备和可用于邀请的序号及设备 ID", _ => ListLanDevices());
+            RegisterCommand("围棋对战/邀请设备", "用当前设备序号或完整 ID 发起邀请，需对方确认", args =>
+                InviteLanDevice(args.Str(0)), RevGMArg.Str("序号或设备ID"));
+            RegisterCommand("围棋对战/处理邀请", "接受或拒绝当前局域网来访邀请", args =>
+                InvokeTestAction("pvp.accept", new Dictionary<string, object> { ["accept"] = args.Bool(0, true) }),
+                RevGMArg.Bool("接受", true));
+            RegisterAction("围棋对战/取消邀请", "取消当前待处理邀请，保留搜索会话", "pvp.cancel-invite");
+            RegisterAction("围棋对战/联机回归", "在围棋场景启动隔离双端 UDP 和 UTP 检查", "pvp.lan-check-begin");
+            RegisterAction("围棋对战/联机回归状态", "查看双端发现、邀请、传输与清理结果", "pvp.lan-check-state");
+            RegisterCommand("围棋对战/连接服务器", "用主机名或 IPv4 加端口连真实服务器，之后查连接状态", args =>
+                InvokeTestAction("pvp.connect", new Dictionary<string, object> { ["endpoint"] = args.Str(0), ["nickname"] = args.Str(1, "棋友") }),
+                RevGMArg.Str("服务器地址"), RevGMArg.Str("昵称", "棋友"));
+            RegisterAction("围棋对战/匹配", "已连接时开始匹配，排队中再次执行为取消", "pvp.match");
+            RegisterCommand("围棋对战/落点", "提交一手九路棋，横纵坐标从 0 到 8", args =>
+                PlayPvpAction("Play", args.Int(0), args.Int(1)), RevGMArg.IntRequired("横坐标"), RevGMArg.IntRequired("纵坐标"));
+            RegisterCommand("围棋对战/停一手", "提交当前席位停一手", _ => PlayPvpAction("Pass"));
+            RegisterCommand("围棋对战/标记死子", "数子时切换指定棋块的死活标记，坐标从 0 到 8", args =>
+                PlayPvpAction("ToggleDead", args.Int(0), args.Int(1)), RevGMArg.IntRequired("横坐标"), RevGMArg.IntRequired("纵坐标"));
+            RegisterCommand("围棋对战/确认数子", "确认当前数子结果，按双方规则结算", _ => PlayPvpAction("ConfirmScore"));
+            RegisterCommand("围棋对战/恢复落子", "退出数子并根据规则重新开始落子", _ => PlayPvpAction("Resume"));
+            RegisterCommand("围棋对战/认输", "用当前席位认输并结算，执行前需确认", _ => PlayPvpAction("Resign"), RevGMFlags.HighRisk);
+            RegisterAction("围棋对战/托管调用轨迹", "查看托管请求耗时和返回类别，结果不含凭据", "pvp.agent-trace");
+            RegisterAction("围棋对战/关闭托管", "关闭当前席位的托管并移除本局测试替身", "pvp.agent-off");
+            RegisterAction("围棋对战/挑战决斗", "按正常劣势条件提交决斗挑战", "pvp.duel-challenge");
+            RegisterAction("围棋对战/决斗状态", "查看选角、就绪、帧同步和决斗状态", "pvp.duel-state");
+        }
+
+        /// <summary>无尽测试覆盖建局、整备、开战、升级、进化、存档和结算，沿用真实阶段和消耗条件。</summary>
+        private static void RegisterEndlessModeCommands()
+        {
+            RegisterCommand("无尽/选择棋阵测试局", "从大厅开隔离局，棋阵 0 弩雨、1 炎环、2 守眼", args =>
+                InvokeTestAction("endless.enter", new Dictionary<string, object> { ["formation"] = args.Int(0) }), RevGMArg.Int("棋阵", 0));
+            RegisterAction("无尽/状态", "读取无尽的阶段、时间、手牌、升级、存档与资源摘要", "endless.state");
+            RegisterAction("无尽/开始迎战", "从当前整备阶段进入战斗", "endless.start");
+            RegisterAction("无尽/暂停或继续", "执行玩家暂停或恢复", "endless.pause");
+            RegisterAction("无尽/慢速改阵", "走玩家本分钟的慢速改阵入口", "endless.rearrange");
+            RegisterEndlessChoice("无尽/选牌", "选择手牌栏从 0 起的编号", "endless.card");
+            RegisterEndlessChoice("无尽/选择升级", "选择当前升级候选从 0 起的编号", "endless.choose");
+            RegisterEndlessChoice("无尽/进化", "按编号选择配方，满足条件才消耗核心", "endless.evolve");
+            RegisterCommand("无尽/落点", "点击无尽棋盘，横纵坐标从 0 到 8", args =>
+                InvokeTestAction("endless.cell", new Dictionary<string, object> { ["x"] = args.Int(0), ["y"] = args.Int(1) }),
+                RevGMArg.IntRequired("横坐标"), RevGMArg.IntRequired("纵坐标"));
+            RegisterAction("无尽/存档返回", "完整保存当前隔离测试局并返回大厅，可用继续测试局恢复", "endless.save-exit");
+            RegisterCommand("无尽/立即结算", "结束当前无尽局并交给正常结算，执行前需确认",
+                _ => InvokeTestAction("endless.finish"), RevGMFlags.HighRisk);
+            RegisterCommand("无尽/压力生怪", "向隔离测试局提交指定敌人数量，正常游玩局拒绝", args =>
+                InvokeTestAction("endless.stress", new Dictionary<string, object> { ["enemies"] = args.Int(0) }), RevGMArg.Int("敌人数", 128));
+        }
+
+        /// <summary>复用无尽各选项的既有编号参数。</summary>
+        private static void RegisterEndlessChoice(string command, string description, string action)
+        {
+            RegisterCommand(command, description, args =>
+                InvokeTestAction(action, new Dictionary<string, object> { ["index"] = args.Int(0) }), RevGMArg.IntRequired("编号"));
+        }
+
+        /// <summary>为无参的业务动作登记 GM 说明。</summary>
+        private static void RegisterAction(string command, string description, string action)
+        {
+            RegisterCommand(command, description, _ => InvokeTestAction(action));
+        }
+
+        /// <summary>本地调用已有运行期动作和参数验证，保留业务拒绝的原因。无需为面板启动网络自动化服务。</summary>
+        private static string InvokeTestAction(string action, Dictionary<string, object> arguments = null)
+        {
+            object result = RevRuntimeAutomation.Invoke(action, arguments == null ? "{}" : RevAutomationJson.Write(arguments));
+            if (result is Dictionary<string, object> fields && fields.TryGetValue("accepted", out object accepted) && accepted is false)
+            {
+                fields.TryGetValue("reason", out object reason);
+                fields.TryGetValue("status", out object status);
+                string message = reason as string;
+                if (string.IsNullOrEmpty(message))
+                {
+                    message = status as string;
+                }
+                throw new RevGMUsageException(string.IsNullOrEmpty(message) ? "当前场景或阶段无法执行。" : message);
+            }
+            return RevAutomationJson.Write(result);
+        }
+
+        /// <summary>开局走玩家菜单和 GameFlow，在活跃棋局或排队时要求先正常退房。</summary>
+        private static string OpenPvpMode(string mode)
+        {
+            var flow = RevServices.GetRequired<GameFlow>();
+            if (flow.Screen == GameScreen.Home && flow.EnterPvp(mode))
+            {
+                return "已接受，等待过场完成后再操作。";
+            }
+            var panel = RevUI.Get<PvpPanel>();
+            var service = RevServices.GetRequired<PvpService>();
+            if (flow.Screen == GameScreen.Pvp && !flow.IsGameplayBlocked && panel != null && panel.Menu == "Entry" &&
+                service.Core == null && !service.Queued)
+            {
+                panel.ShowDestination(mode);
+                return "已提交模式请求，请查看对战状态。";
+            }
+            throw new RevGMUsageException("请从大厅或空闲围棋模式菜单选择对战方式。");
+        }
+
+        /// <summary>读取正在搜索的设备列表，以玩家看到的当前顺序显示序号。</summary>
+        private static IReadOnlyList<LanPeerInfo> ReadLanDevices()
+        {
+            LanPeerTransport lan = RevServices.GetRequired<PvpService>().Lan;
+            if (lan?.IsSearching != true)
+            {
+                throw new RevGMUsageException("请先在局域网页开始搜索。");
+            }
+            return lan.Peers;
+        }
+
+        /// <summary>设备名字便于人工辨认，完整 ID 供精确邀请使用。</summary>
+        private static string ListLanDevices()
+        {
+            IReadOnlyList<LanPeerInfo> peers = ReadLanDevices();
+            if (peers.Count == 0)
+            {
+                return "暂时没有找到同网设备。";
+            }
+            var lines = new System.Text.StringBuilder();
+            for (int i = 0; i < peers.Count; i++)
+            {
+                LanPeerInfo peer = peers[i];
+                lines.Append(i + 1).Append("  ").Append(peer.Name).Append("  ·  ").Append(peer.DeviceModel)
+                    .Append(peer.Busy ? "  ·  忙碌" : "  ·  可邀请").AppendLine().AppendLine(peer.Id);
+            }
+            return lines.ToString();
+        }
+
+        /// <summary>用当前列表序号或完整 ID 选择设备，实际权限、繁忙和超时由邀请业务检查。</summary>
+        private static string InviteLanDevice(string device)
+        {
+            IReadOnlyList<LanPeerInfo> peers = ReadLanDevices();
+            if (int.TryParse(device, out int number))
+            {
+                if (number < 1 || number > peers.Count)
+                {
+                    throw new RevGMUsageException("设备序号已变化，请重新查看附近设备。");
+                }
+                device = peers[number - 1].Id;
+            }
+            return InvokeTestAction("pvp.invite", new Dictionary<string, object> { ["peerid"] = device });
+        }
+
+        /// <summary>九路棋动作走同一命令链。无坐标的动作按规则传入 -1。</summary>
+        private static string PlayPvpAction(string kind, int x = -1, int y = -1)
+        {
+            return InvokeTestAction("pvp.action", new Dictionary<string, object> { ["kind"] = kind, ["x"] = x, ["y"] = y });
+        }
+
+        /// <summary>把实际模块的权限和真实通关位一起回传，用于区分开放和存档进度。</summary>
+        private static string ContentAccessState()
+        {
+            var progress = RevServices.GetRequired<YayaMemoryProgress>();
+            return RevAutomationJson.Write(new Dictionary<string, object>
+            {
+                ["testPlayer"] = Consts.IsTestPlayer,
+                ["openedByDefault"] = Consts.ContentOpenByDefault,
+                ["unlockedChapter"] = RevServices.GetRequired<IBattleService>().UnlockedChapter,
+                ["unlockedMemories"] = progress.Unlocked,
+                ["clearedMemories"] = progress.Cleared,
+                ["cottageUnlocked"] = progress.IsCottageStoryUnlocked,
+                ["pvpTutorialPrompt"] = RevServices.GetRequired<GameFlow>().ShouldPromptPvpTutorial
+            });
+        }
+
+        /// <summary>返回实际屏幕尺寸和窗口设置能力。窗口切换还在等待确认时会显示 switching。</summary>
+        private static string DisplayState()
+        {
+            var display = RevServices.GetRequired<GameDisplaySettings>();
+            return RevAutomationJson.Write(new Dictionary<string, object>
+            {
+                ["available"] = GameDisplaySettings.Available, ["width"] = Screen.width, ["height"] = Screen.height,
+                ["fullscreen"] = Screen.fullScreen, ["switching"] = display.Switching
+            });
+        }
+    }
+}
+#endif

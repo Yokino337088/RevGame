@@ -136,6 +136,8 @@ namespace RevGame.Bootstrap
             YayaReactionAutomation.Register();
             RevGame.Endless.EndlessAutomation.Register();
             RevGame.Pvp.PvpAutomation.Register();
+            RevServices.Register<GameGmPanelLauncher, GameGmPanelLauncher>(owner: this);
+            RevServices.GetRequired<GameGmPanelLauncher>();
             // 诊断服务与启动宿主同寿命；正式包不注册，内部非开发包用显式REV_AUTOMATION。
             RevServices.Register<RevGame.Automation.GamePerformanceMonitor, RevGame.Automation.GamePerformanceMonitor>(owner: this);
             RevServices.GetRequired<RevGame.Automation.GamePerformanceMonitor>();
@@ -194,6 +196,7 @@ namespace RevGame.Bootstrap
             // 必须先停测试再退出游戏域：测试可能还按着按钮，不能对已销毁的旧面板补发松手/点击。
             RevRuntimeAutomation.Unregister("game.device-optimization.state");
             RevRuntimeAutomation.Unregister("game.device-optimization.android-pixels");
+            RevServices.Unregister<GameGmPanelLauncher>();
             RevServices.Unregister<RevGame.Automation.GamePlayerPerformanceSession>();
             RevServices.Unregister<RevGame.Automation.GamePerformanceMonitor>();
             GameGmCommands.UnregisterAll();

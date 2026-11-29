@@ -33,8 +33,8 @@ namespace RevGame.Flow
         /// <summary>接受请求和实际完成分开；所有UI/GM只走此入口，防止连点创建两条连接或场景加载链。</summary>
         public string PvpDestination { get; private set; } = "Entry";
 
-        /// <summary>大厅只在九路教学尚未明确跳过或完成时询问玩家。</summary>
-        public bool ShouldPromptPvpTutorial => !RevServices.GetRequired<StoryProgress>().PvpTutorialResolved;
+        /// <summary>正式流程在首次九路教学未处理时询问玩家。测试包直接开放模式选择，也保留手动教学入口。</summary>
+        public bool ShouldPromptPvpTutorial => !Consts.IsTestPlayer && !RevServices.GetRequired<StoryProgress>().PvpTutorialResolved;
 
         /// <summary>玩家选择直接进入对战方式时记录选择，普通模式由原菜单启动。</summary>
         public void SkipPvpTutorial()

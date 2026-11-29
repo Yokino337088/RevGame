@@ -36,6 +36,7 @@ namespace RevGame.Bootstrap
                 RegisterPlayerActions();
                 RegisterStoryCommands();
                 RegisterPvpTutorialCommands();
+                RegisterModeCommands();
                 RegisterGalCommands();
                 RegisterYayaMemoryCommands();
                 RegisterYayaReactionCommands();
@@ -573,11 +574,18 @@ namespace RevGame.Bootstrap
         /// <summary>本文件所有命令统一经过此处；重复名立即失败，参数契约仍交给框架验证。</summary>
         internal static void RegisterCommand(string name, string description, System.Func<RevGMArgs, string> handler, params RevGMArg[] args)
         {
+            RegisterCommand(name, description, handler, RevGMFlags.None, args);
+        }
+
+        /// <summary>主动结算等带后果的操作也加入同一账本，面板和 RevMCP 读取同一份确认标记。</summary>
+        private static void RegisterCommand(string name, string description, System.Func<RevGMArgs, string> handler,
+            RevGMFlags flags, params RevGMArg[] args)
+        {
             if (Registered.Contains(name))
             {
                 throw new System.InvalidOperationException("重复GM：" + name);
             }
-            RevGM.Register(name, description, handler, args);
+            RevGM.Register(name, description, handler, flags, args);
             Registered.Add(name);
         }
 #if UNITY_EDITOR

@@ -295,9 +295,23 @@ namespace RevGame.Pvp
             }
         }
 
-        // 玩家入口使用所有可用网卡发现同网设备。
+        /// <summary>开始或刷新主动搜索，优先复用当前局域网监听，保持已公布过的身份和端口。</summary>
         public void StartLan(string nickname)
         {
+            if (Lan?.IsDiscovering == true)
+            {
+                string name = CleanName(nickname);
+                if (Lan.StartSearching(name, out string reason))
+                {
+                    Nickname = name;
+                }
+                else
+                {
+                    Status = reason;
+                    Revision++;
+                }
+                return;
+            }
             StartLan(nickname, loopbackOnly: false);
         }
 
@@ -345,6 +359,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>提交邀请。即时拒绝也更新同一份界面状态，避免保留上一条搜索提示。</summary>
         public bool Invite(string peerId)
         {
             string reason = "请先搜索局域网设备";
@@ -352,6 +367,7 @@ namespace RevGame.Pvp
             if (!accepted)
             {
                 Status = reason;
+                Revision++;
             }
             return accepted;
         }

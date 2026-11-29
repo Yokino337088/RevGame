@@ -162,7 +162,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>按发现协议校验端点和票据。仅在收到广播查询时向搜索者回复自己的大厅可见状态。</summary>
+        /// <summary>收到广播查询时向搜索者单独回复。两端都主动搜索时也回复，定向回复本身不触发回包。</summary>
         private void HandleDatagram(DiscoveryPacket packet, IPEndPoint remote)
         {
             if (packet == null || packet.magic != Magic || packet.version != ProtocolVersion || packet.id == LocalId ||
@@ -177,11 +177,12 @@ namespace RevGame.Pvp.Networking
                 {
                     return;
                 }
-                LanPeerInfo discovered = ObservePeer(packet, remote);
-                if (_listenOnly && broadcast && discovered != null)
+                LanPeerInfo discovered = ObservePeer(packet, remote, directed: !broadcast);
+                if (broadcast && discovered != null)
                 {
-                    // 定向回复的目标字段不为空，两个接收者不会互相回包。
-                    SendControl("hello", discovered, string.Empty);
+                    // 用本次查询的实际来源回信。列表可能已选择了对方另一张网卡，不能用那条路线回复这一个查询。
+                    byte[] reply = _utf8.GetBytes(JsonUtility.ToJson(MakePacket("hello", packet.id, string.Empty)));
+                    SendDatagram(reply, remote);
                 }
                 return;
             }
@@ -190,22 +191,29 @@ namespace RevGame.Pvp.Networking
                 return;
             }
             string remoteAddress = remote.Address.ToString();
-            LanPeerInfo peer = _peers.Find(item => item.Id == packet.id && item.Address == remoteAddress && item.ControlPort == remote.Port);
-            // 搜索列表可能刚收到同一设备另一张网卡的广播；已接受邀请始终以当时冻结的端点校验控制包。
-            if (_expectedPeer != null && _expectedPeer.Id == packet.id && _expectedPeer.Address == remoteAddress && _expectedPeer.ControlPort == remote.Port)
-            {
-                peer = _expectedPeer;
-            }
-            if (peer == null)
-            {
-                return;
-            }
+            bool matchesInvitation = _expectedPeer != null && _expectedPeer.Id == packet.id &&
+                _expectedPeer.Address == remoteAddress && _expectedPeer.ControlPort == remote.Port;
             if (packet.kind == "invite")
             {
-                HandleInvitation(packet, peer);
+                if (matchesInvitation)
+                {
+                    HandleInvitation(packet, _expectedPeer);
+                }
+                else if (_observedEndpoints.TryGetValue((packet.id, remote.Address, remote.Port), out double seen) &&
+                    Now - seen <= _options.PeerExpirySeconds)
+                {
+                    LanPeerInfo peer = _peers.Find(item => item.Id == packet.id);
+                    if (peer != null)
+                    {
+                        LanPeerInfo route = CopyPeer(peer);
+                        route.Address = remoteAddress;
+                        route.ControlPort = remote.Port;
+                        HandleInvitation(packet, route);
+                    }
+                }
                 return;
             }
-            if (_expectedPeer == null || packet.id != _expectedPeer.Id || packet.ticket != _ticket)
+            if (!matchesInvitation || packet.ticket != _ticket)
             {
                 return;
             }
@@ -223,10 +231,16 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>返回已更新的设备记录。列表到上限时忽略新设备，避免过多报文引起增长。</summary>
-        private LanPeerInfo ObservePeer(DiscoveryPacket packet, IPEndPoint remote)
+        /// <summary>记下新鲜来源用于收邀请。搜索行优先选择收过定向回复的路线，防止稍晚的广播改写邀请地址。</summary>
+        private LanPeerInfo ObservePeer(DiscoveryPacket packet, IPEndPoint remote, bool directed)
         {
             LanPeerInfo peer = _peers.Find(item => item.Id == packet.id);
+            double now = Now;
+            var endpoint = (packet.id, remote.Address, remote.Port);
+            if (_observedEndpoints.Count >= MaxObservedEndpoints && !_observedEndpoints.ContainsKey(endpoint))
+            {
+                return null;
+            }
             if (peer == null)
             {
                 if (_peers.Count >= MaxPeers)
@@ -236,8 +250,19 @@ namespace RevGame.Pvp.Networking
                 peer = new LanPeerInfo { Id = packet.id };
                 _peers.Add(peer);
             }
-            string name = SanitizeName(packet.name);
+            _observedEndpoints[endpoint] = now;
             string address = remote.Address.ToString();
+            if (peer.HasDirectedReply && now - peer.SeenAt <= _options.PeerExpirySeconds && !directed &&
+                (peer.Address != address || peer.ControlPort != remote.Port))
+            {
+                return peer;
+            }
+            if (peer.Address != address || peer.ControlPort != remote.Port)
+            {
+                peer.HasDirectedReply = false;
+            }
+            peer.HasDirectedReply |= directed;
+            string name = SanitizeName(packet.name);
             string deviceName = SanitizeName(packet.deviceName);
             string deviceModel = SanitizeName(packet.deviceModel);
             bool changed = peer.Name != name || peer.DeviceName != deviceName || peer.DeviceModel != deviceModel || peer.Address != address || peer.ControlPort != remote.Port || peer.Busy != packet.busy;
@@ -247,7 +272,7 @@ namespace RevGame.Pvp.Networking
             peer.Address = address;
             peer.ControlPort = remote.Port;
             peer.Busy = packet.busy;
-            peer.SeenAt = Now;
+            peer.SeenAt = now;
             if (changed)
             {
                 Changed?.Invoke();
@@ -255,6 +280,28 @@ namespace RevGame.Pvp.Networking
             return peer;
         }
 
+        /// <summary>收回过期的发现路线和设备行；正在办理的邀请继续使用它已经冻结的路线。</summary>
+        private void ExpireDiscovery(double now)
+        {
+            foreach (var entry in _observedEndpoints)
+            {
+                if (now - entry.Value > _options.PeerExpirySeconds)
+                {
+                    _expiredEndpoints.Add(entry.Key);
+                }
+            }
+            foreach (var endpoint in _expiredEndpoints)
+            {
+                _observedEndpoints.Remove(endpoint);
+            }
+            _expiredEndpoints.Clear();
+            if (_peers.RemoveAll(peer => now - peer.SeenAt > _options.PeerExpirySeconds) > 0)
+            {
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>保存一条来访邀请，按同一票据处理重发，连接双方仍需完成原有的 UTP 校验。</summary>
         private void HandleInvitation(DiscoveryPacket packet, LanPeerInfo peer)
         {
             if (packet.transportPort < 1 || packet.transportPort > 65535)
@@ -268,7 +315,8 @@ namespace RevGame.Pvp.Networking
             }
             if (_expectedPeer != null)
             {
-                if (_ticket == packet.ticket && _expectedPeer.Id == peer.Id)
+                if (_ticket == packet.ticket && _expectedPeer.Id == peer.Id &&
+                    _expectedPeer.Address == peer.Address && _expectedPeer.ControlPort == peer.ControlPort)
                 {
                     if (_acceptedInvitation || IsConnected)
                     {
