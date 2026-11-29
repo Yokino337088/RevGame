@@ -1,10 +1,10 @@
 ﻿{
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-11-28 21:43:45",
+  "buildTime": "2026-11-29 17:46:27",
   "integrityVersion": 1,
-  "mainSha256": "138dd6b97bae075ba7a085c57d138ef3d68dba99f42d8a05ab83265a34933068",
-  "mainManifestSha256": "b18426f455a9f1b2fffe3e53462c45cde658be96ea14f02085444d263016ead8",
+  "mainSha256": "23037b39f373d13c834c870197d8b10ef45c216011e89d396e5a32e128ca395b",
+  "mainManifestSha256": "bb912b523bd6534ed84b12fd9c902c7e8df824a8870c92b9cbb5442977bf51f8",
   "bundles": [
     { "name": "atlas_boardstatus", "size": 278310, "hash": "19e2054106d9ab918c736600ef8193b8", "sha256": "24c127262958f1bc39f69b62d140506a98ff8714803df8601cf9fb4db043f409", "manifestSha256": "d7f234443dd7ae3b9c6d366d19ab8c2728af6be1644efa6a09f72767daa0cee4" },
     { "name": "atlas_bosschapter01frames", "size": 381779, "hash": "904a01ce38164185b7914b9b7393c884", "sha256": "c18a1f871f40397dcad3f8048b5b13b212ea90967f25e056283ecbca418b44e3", "manifestSha256": "4f3be0e0bea92e88311ed68201d1433a8fca809a6b28ebbac8f9a9adce6197bf" },
@@ -70,7 +70,7 @@
     { "name": "audio_boss_chapter06", "size": 152001, "hash": "6f40dd57fa4b05010b94395d2fb6f51a", "sha256": "88a8d0a1e44556b8de4606e6cd33163f9e10a36b7695299dff0c73f944da4bb8", "manifestSha256": "56074b3e15befcf488f603fa9455f2cce902b96dc2e6d5e1928daf331f707d12" },
     { "name": "audio_boss_common", "size": 34434, "hash": "7e9a8e4da1f3eab282b44adc8ceac012", "sha256": "5a616d375415fe42acc9886a41f38ffce095548406e354b0182472316588b108", "manifestSha256": "25aff2ed2e2385006fab80432a89c84e50a57e77e4ecd62f6ef1041fa3fa6dcf" },
     { "name": "audio_endless", "size": 36313, "hash": "b7806d3e465494c386f73032ee566e6a", "sha256": "27cd1c0d77f9db296dc07cf891d964726c045f48bb3fdd8264dbcfccae3635ba", "manifestSha256": "09d12117e6c88c40f479a3a798c40efd627a729e63b7bc782b38c6925b1369c8" },
-    { "name": "audio_helper", "size": 67700, "hash": "e39750755bb22c919192cd614e372c8d", "sha256": "ce4708910fc43160401d09aeddb84ac23db8996b951c016bc8fde52bb8ca2edd", "manifestSha256": "d4d4f8ada767906653d0dc29caef6c08d093753708dd553acefc8f2a2b22f1c9" },
+    { "name": "audio_helper", "size": 40704, "hash": "bfb7a3e164a73f8e77adb9d4fcae82f4", "sha256": "01ab19dc09d1b3bcff285ea127eaad1c996924692c60ab09af3c40f9b734babd", "manifestSha256": "c4eeab1b181bc07879473a43f54dea495dc407cda3086c42fd279fe4d156a0a6" },
     { "name": "audio_pvp", "size": 47461, "hash": "d241e48d3682ef350d98f0032a19be4a", "sha256": "acf4b12d171d74ef3cca8b117bb59eb75092db017ebd9d90c48c88436bba2212", "manifestSha256": "69dcd5826f2412ceddafd196f13615fb33823def8f06a5622e6f8b1bb6f7c9f7" },
     { "name": "audio_sfx", "size": 97029, "hash": "a9000c3d307e5c45dfe2f00c3fdce061", "sha256": "0097f7ae52f3e56db479644c84a6f04ccb0ebca1336fb5e9099056461cd5421d", "manifestSha256": "e008260fa241a9d3c3e80afe2250cf088a0722c70ad5ca18c15c376db922af44" },
     { "name": "background_chapter01_tutorial", "size": 825268, "hash": "2df047395d140a721a1e0fa6d6e9c9a7", "sha256": "ff6fc48b60d3874970a8b9943627c6ef0b4365c776a54dbf9f5f9fc0b49e5b60", "manifestSha256": "96c480310688002a44df6c1b418ddc06ebaa85d316197bdfb27e6230167832ae" },
