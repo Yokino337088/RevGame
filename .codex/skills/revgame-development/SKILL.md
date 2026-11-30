@@ -1,9 +1,11 @@
 ---
 name: revgame-development
-description: RevGame 玩法、UI、资源和验收的项目入口。按改动范围选择专题。
+description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器事务、真机或项目验收，选择对应规范与实际入口。
 ---
 
 # RevGame 项目开发
+
+用户可以直接描述需求、画面现象或验收目标。按现在要做的事选主技能，跨编辑、原生 AB、真机、性能或 Wiki 时再接相应专题。所有阶段按本项目的工具、资源与交付约定。 [技能联动表](../revolution-workflow/SKILL.md)
 
 以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，再按 [项目地图](references/project-map.md) 找状态所有者。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。
 

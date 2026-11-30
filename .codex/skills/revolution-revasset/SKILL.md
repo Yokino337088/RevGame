@@ -1,9 +1,11 @@
 ---
 name: revolution-revasset
-description: 为 Revolution Unity 项目选择、配置和验收可选 RevAsset 后端。用于地址采集、原生 AB 分包与变体、共享依赖、首包按标签、RevCLI 打包、签名热更新、缓存修复、版本激活与回退。
+description: 在项目已使用或用户明确评估 Revolution.RevAsset 时，用于后端选择、地址采集、依赖与变体、首包、签名热更新、校验、激活和退回。常规原生 AB 与现有资源装配使用框架或编辑器技能。
 ---
 
 # RevAsset
+
+编辑器分包和实际 Player 验证沿 [技能联动表](../revolution-workflow/SKILL.md) 接续。只有目标使用或明确评估 RevAsset 时才加载此专题。
 
 先确认项目同时安装 Revolution 框架和 `Revolution.RevAsset` 扩展。用 `revasset.status` 核对工程选择、模拟模式和目标平台。业务沿用 `RevResManager`、RevUI、RevPool、RevSound、RevScope 与预加载入口。资源逻辑地址由项目规则和编译时生成的目录决定。
 

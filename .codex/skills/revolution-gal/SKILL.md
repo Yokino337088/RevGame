@@ -1,9 +1,11 @@
 ---
 name: revolution-gal
-description: 用自然语言、RevCLI 和 Unity 工作台制作、编辑与验收 Revolution.Gal 视觉小说。适用于快速创建和回归剧情、节点增删改查、录入或导出数据、自定义界面及背景材质。项目原有 StoryBook 和普通游戏过场沿其现有入口。
+description: 制作、编辑、验收 Revolution.Gal 视觉小说、剧情节点图、分支、表情背景、自定义 Gal UI 和宿主接入。通过 RevCLI 或现有工作台制作并验证。原有 StoryBook 和普通游戏过场沿项目入口。
 ---
 
 # Revolution.Gal
+
+场景编辑、宿主接入和剧情回归可分别用编辑器、框架和业务自动化技能。参见 [技能联动表](../revolution-workflow/SKILL.md)。
 
 宿主接入与回归先参考 [RevGame 的故事、Gal 和素材实践](../revolution-framework/references/revgame-content.md#剧情与教学)。对照项目实际场景入口、宿主动线、资产与会话所有者。以目标故事节点、分支、保存策略和素材路径适配。
 

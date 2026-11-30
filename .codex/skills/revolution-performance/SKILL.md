@@ -5,6 +5,8 @@ description: 编写、修改、审查 Revolution Unity 项目的战斗、AI、�
 
 # Revolution 性能优化
 
+性能目标涉及技能特效、真实 Play 或安卓连接时，按 [技能联动表](../revolution-workflow/SKILL.md) 衔接技术美术、同负载验收和真机接线。
+
 先按 [RevGame 全链路索引](../revolution-framework/references/revgame-practice-map.md) 找对应阶段，再按 [性能与设备证据](../revolution-framework/references/revgame-delivery.md#性能与目标设备) 区分逻辑、呈现、加载/清理、Editor 与 Player。按目标项目的实际工作量、设备、采样与质量形成结论。
 
 将需求落实为**定位瓶颈 → 减少重复工作 → 保持规则与画面 → 同输入复测 → 明确收益与剩余问题**。目标是当前项目与设备约束下可验证的最优实现；技能不提供未经测量的“极致”、零GC、固定加速倍数或帧率保证。

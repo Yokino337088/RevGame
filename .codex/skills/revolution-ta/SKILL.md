@@ -5,6 +5,8 @@ description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收
 
 # Revolution-TA · Unity 技术美术
 
+做画面时按实际需求衔接 RevCLI 编辑、资源归属、目标设备和性能预算。阶段选择见 [技能联动表](../revolution-workflow/SKILL.md)。
+
 先读 [RevGame 资源与画面实践](../revolution-framework/references/revgame-content.md#资源与包怎么交付) 和命中的 [RevGame 具体案例](references/revgame-cases.md)。用目标工程真实 Shader、管线、导入设置、图集和实际输出选择方案。核对材质、帧、输入与池回收的边界。
 
 从玩家看到的画面出发，把美术目标落实到 Shader、材质、纹理、调用者和目标平台。先做出可验证的最小改动，再用正式入口确认画面、资源加载与退出收尾。

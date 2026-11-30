@@ -1,9 +1,11 @@
 ---
 name: revolution-android-testing
-description: 用 USB ADB 连接 Unity Android 测试 APK 与 Revolution RevMCP，执行真实设备业务、性能与清理验证，并合并 Unity Test Framework 的独立结果。适用于安卓实包、真机热态、ADB 身份错配及测试接线排查。
+description: 在安卓手机上安装、连接和验证 Unity 测试 APK，按实际设备通过 ADB 或现有 runtimeEndpoint 接入 RevMCP。适合真机业务、热态性能、应用身份错配和测试接线排查。只制作 APK 用项目出包或编辑器技能。
 ---
 
 # Revolution Android 真机测试
+
+按实际设备核对安装、连接、业务断言和机型指标。需要同时做低端机性能、业务验证或写复盘时查 [技能联动表](../revolution-workflow/SKILL.md)。
 
 以 [Revolution.Android README](https://github.com/Yokino337088/Revolution/blob/main/Revolution.Android/README.md) 为使用契约。源仓库运行 `Revolution.Android/rev_android.py`。Codex 插件提供并排的 `tools/Revolution.Android`、`Revolution.RevCLI` 与 `Revolution.RevMCP`。
 

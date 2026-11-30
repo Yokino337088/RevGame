@@ -5,6 +5,8 @@ description: This guide applies to development and code review for Fantasy / Fan
 
 # Fantasy-net
 
+Unity 宿主确实使用 Revolution 时，从 [技能联动表](../revolution-workflow/SKILL.md) 接到框架、编辑器或自动化。纯 Fantasy 服务端改动沿本技能的真实编译与联机验证。
+
 Fantasy is a high-performance C# distributed game server framework based on ECS architecture, using `FTask` for async operations.
 
 ## Core Principles

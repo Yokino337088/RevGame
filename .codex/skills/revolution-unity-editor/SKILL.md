@@ -5,6 +5,8 @@ description: 用 Revolution RevCLI 操作 Unity 编辑器、场景、脚本挂�
 
 # Revolution Unity 编辑器操作
 
+从代码装配、资源制作过渡到 Play 时，按 [技能联动表](../revolution-workflow/SKILL.md) 选择业务自动化和目标设备专题。实际通道以项目规则为准。
+
 RevGame 的编辑器操作必须使用项目 RevCLI，已在线的目标用 live，包括进入和退出 Play。Play 的业务及 UI 测试必须由项目 RevMCP 执行。该项目不使用自写 Python 测试驱动。
 
 编辑器制作与排错先参考 [RevGame 真实作者流程](../revolution-framework/references/revgame-content.md) 和 [交付证据](../revolution-framework/references/revgame-delivery.md)。从正式加载入口反查 Prefab、产物、依赖、GUID、构建目标和复位手续，按当前工程授权和实际注册动作执行。

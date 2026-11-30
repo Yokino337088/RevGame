@@ -26,4 +26,4 @@
 1. 用 RevCLI `--mode live` 做场景、对象、资源、导表、Shader、编译、构建和 Play 开关。读取真实登记和回执，联接只用于启动和构建。
 2. 用项目 RevMCP `rev_discover` 找当前 Edit/Play 可用的接口。Play 业务用真实 `rev_call` 或带断言与 `finally` 的 `rev_run`。测试记录实际状态、错误和清理。
 3. 禁止 AI 自写 Python 脚本驱动 Play 或自行拼运行时 HTTP、Hub 工单。现有 RevCLI、RevMCP、字体和 RevPolicy 的入口按各自职责执行。编辑态规范检查和 .NET 离线规则回归各有本身的门禁。
-4. 配置 RevGame Codex 插件后，启动、恢复和用户提交时会再次注入规则。同步工具钩子检查可识别的渠道用法。Codex 的插件钩子生效前需要按客户端流程审核信任。 [Codex 钩子规范](https://learn.chatgpt.com/docs/hooks)
+4. RevGame 插件在会话启动和恢复时补充规则，每次提交请求时按需求给出相关技能入口。编辑器和 Play 继续使用项目指定通道，同步工具钩子检查可识别的渠道用法。插件钩子须按 Codex 客户端流程审核信任。 [技能联动表](../../revolution-workflow/SKILL.md) · [Codex 钩子规范](https://learn.chatgpt.com/docs/hooks)

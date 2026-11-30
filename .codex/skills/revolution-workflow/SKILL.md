@@ -1,0 +1,28 @@
+---
+name: revolution-workflow
+description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并联动技能，适用于没有点名技能、只描述现象或同时涉及业务实现、编辑器制作、技术美术、真机、性能、Fantasy、Gal、RevAsset 或 Wiki 的需求。
+---
+
+# Revolution 技能联动
+
+从用户要达成的结果和目标工程入手。先读目标的项目约定，确认已安装的框架、可选扩展、真实入口、平台及授权。用户点名合适的技能时优先用它，用户排除的技能或动作按要求跳过。
+
+用下表选择负责当前工作的一个主技能。需要制作、验收或写复盘时，再打开对应技能和它需要的参考。若一句需求自然包含多个工作阶段，沿编写、装配、实际验证和交付的顺序衔接。新事实改变问题归属时再切换。已有职责清楚的任务可以直接打开相应技能。
+
+| 用户想做的事 | 对应技能与下阶段 |
+| --- | --- |
+| 加玩法、UI、场景交接、存档、服务和运行时数据 | 从 [框架开发](../revolution-framework/SKILL.md) 找门面和所有者。需要 Unity 制作时转编辑器，需要玩家路径验收时转业务自动化 |
+| 摆场景、绑组件、改 Prefab、导表、编译或打包 | 用 [Unity 编辑器](../revolution-unity-editor/SKILL.md) 和 RevCLI。原生 AB 的资源归属配合框架分包专题。进入 Play 后按项目的测试通道 |
+| 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |
+| 低端机卡顿、掉帧、显存、GC、启动或逐帧开销 | 用 [性能优化](../revolution-performance/SKILL.md) 定义固定负载和指标。真实业务采样配合自动化，安卓 App 真机连接另读安卓技能 |
+| 安卓手机跑 APK、ADB 身份、授权或 runtimeEndpoint | 先用 [安卓真机测试](../revolution-android-testing/SKILL.md) 核对设备、包和连接，再用业务自动化及性能技能。只制作 APK 时走项目出包或编辑器技能 |
+| 进 Play 验功能、复现缺陷、实测截图或跨步骤验收 | 用 [AI 自动化](../revolution-ai-automation/SKILL.md) 确认入口、断言和清理，定位后再按根因转业务、编辑器或 TA。回归沿同一路径 |
+| 维护已存在的 RevCLI GM scenario、循环预热与采样 | 用 [旧场景测试](../revolution-automation-tester/SKILL.md) 理解现有计划。跨 UI、独立 Player 的业务计划走 AI 自动化，RevGame 的 Play 一律用 RevMCP |
+| 写视觉小说、Gal 节点、主题或会话接入 | 用 [Gal](../revolution-gal/SKILL.md)，需要编辑和流程回归时分别转编辑器和 AI 自动化。若需求只涉及既有 StoryBook，沿项目现有剧情入口 |
+| 接入 Fantasy 协议、服务器、Scene、Session 或 FTask | 用 [Fantasy](../fantasy-net/SKILL.md)。宿主确实启用 Revolution 联动时再读框架接入和实际自动化专题 |
+| 调整已用的 RevAsset 后端，或明确评估它 | 用 [RevAsset](../revolution-revasset/SKILL.md) 确认扩展、目录、发布和退回的契约。普通 AB 沿原生 AB 链 |
+| 发布攻坚、技术方案、测试复盘或维护 Wiki 目录 | 用 [Wiki](../revolution-wiki/SKILL.md) 沿项目目录写给读者。先拿对应技能产出的实际证据，按本轮授权发布 |
+
+在 RevGame 工程内先读根 AGENTS.md 和 `.codex/skills/revgame-development/SKILL.md`。项目的编辑渠道、测试隔离、资源和构建门禁比通用配方优先。
+
+同名技能优先读取目标项目已维护的副本。相对链接所在技能未随安装提供时，从 Codex 可用技能里按名称查找，或在实际已安装的同版本源码中找入口。技能指引影响做法，进入 Play、发布、推送、下载安装等动作仍按用户原有授权和工程规则。

@@ -8,7 +8,9 @@
 
 插件的 Unity MCP 需要 PATH 上的 Python 3.10+，例如 Windows 上通过 `python --version` 确认。先用 `rev_bind` 绑定 `RevGame_Client/UnityProject/RevGame.Unity` 的绝对路径，再用 `rev_discover` 查询实时注册。已有同工程的常驻 RevMCP 可直接复用。做场景、Prefab、导表或构建时使用项目 RevCLI。只有实际调用并核对断言与清理，才能记录业务通过。
 
-在 RevGame 会话中，两个插件只由 RevGame Hook 注入一条规则入口提示。完整重编译、规范检查和验收流程由根 `AGENTS.md` 与 [项目验收细则](skills/revgame-development/references/project-acceptance.md) 维护。
+说清要做的事即可开始。例如“修 Boss 特效，在安卓真机上跑一遍并写 Wiki”，会按需联动技术美术、真机接线、业务验证和 Wiki。需要采指标时再用性能技能。点名技能、排除扩展和限制动作以本轮请求为准。 [技能联动表](skills/revolution-workflow/SKILL.md)
+
+RevGame 会话由项目插件统一补充本轮的技能候选，优先链接项目内 `.codex/skills`。编辑器操作用 RevCLI，Play 业务验证用 RevMCP。保留根 `AGENTS.md` 的编译、资源和交付门禁。 [项目验收细则](skills/revgame-development/references/project-acceptance.md)
 
 小范围 AB 更新走 `ab build-incremental` → `ab check-map` → `ab publish-incremental`。三步都显式指定同一平台并核对回执。项目分包、图集检查和命令示例见 [Unity 与资源迭代](skills/revgame-development/references/unity-and-assets.md)。
 
@@ -43,6 +45,6 @@ GitHub Actions 使用 `--format github` 生成原生注解。PR 的 **Checks →
 
 ## 同步来源
 
-通用技能基线来自 Revolution 的 `skill` 发布提交 `0ac0d40`。框架的多画幅 UI 约定同步自 `skill` 发布提交 `a5717c1`。`revolution-wiki` 同步自 `skill` 发布提交 `10c535f`。Codex 插件市场清单固定到 `codex-plugin` 发布 `e4435b0`。RevGame 专用技能由本仓库维护。
+通用技能基线来自 Revolution 的 `skill` 发布提交 `0ac0d40`。框架的多画幅 UI 约定同步自 `skill` 发布提交 `a5717c1`。`revolution-wiki` 同步自 `skill` 发布提交 `10c535f`。本轮技能联动来自 Revolution `e1279a7`。项目市场固定到其官方 `codex-plugin` 发布 `911cc08`，对应 Revolution `0.9.33` 和 RevGame `0.1.15`。RevGame 专用技能由本仓库维护。
 
 `tools/RevPolicy` 是 Revolution 插件检查器的源码副本。`tools/RevPolicy/SOURCE.txt` 记录来源提交。更新时从同一个 Revolution 提交同步检查器及框架技能，保留项目自己的 `.codex/rev-policy.json`。插件目录的 Git 来源也固定到已验证的提交。

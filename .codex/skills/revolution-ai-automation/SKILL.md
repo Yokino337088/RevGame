@@ -5,6 +5,8 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 
 # Revolution AI 自动化
 
+复现前读项目验收规则，出现证据后按根因进入框架、TA 或性能专题。多阶段和设备任务使用 [技能联动表](../revolution-workflow/SKILL.md)。
+
 在 RevGame 中遵循仓库根 AGENTS.md 的渠道门禁。编辑器操作用 RevCLI，Play 业务测试必须用项目 RevMCP 的发现、调用或计划入口。下文框架通用的通道选择适用于其它工程。RevGame 的测试过程禁止自写 Python 驱动或直接拼运行时工单。
 
 先从 [RevGame 交付与真实验收索引](../revolution-framework/references/revgame-delivery.md) 选择与目标相近的业务，再读它的正式入口、可观察状态及清理。把方法适配到实际注册表、数据隔离与真实输入，按本轮后置和错误日志出结果。

@@ -4,6 +4,7 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 
 - 编写和修改 Unity 源码时，在原始 RevGame Git 工作区操作。英文目录联接用于启动编辑器和打包。
 - Codex 在 RevGame 直接使用已有的 `main` 分支进行本仓库任务。不要为任务新建 Git 分支。
+- 根据用户要达成的结果自动选择本轮技能。涉及多个阶段时按 [技能联动表](.codex/skills/revolution-workflow/SKILL.md) 读取适用入口。用户点名、排除和授权按本轮要求处理。
 - 开工先用 [代码搜索库](.codex/skills/revgame-development/references/code-knowledge.md) 定位模块所有者、符号与注册入口，再查相关源码和实际能力。按 [项目 Skill](.codex/skills/revgame-development/SKILL.md) 选专题，保留已有工作区及暂存改动。
 - 改动前查 [项目规范知识库](.codex/skills/revgame-development/references/policy-knowledge.md)。其中汇总脚本选址、生成文件来源、编辑器代码、资源、性能和交付门禁的正式入口。
 - 新增场景、页面命令和启动依赖优先沿用 [业务自动交付契约](.codex/skills/revolution-framework/references/automatic-delivery.md)。项目提供实际玩法许可、首屏、提交点、快照和恢复策略。第一章交接与存档回归可复用 [真实 AB 交付计划](tools/automation/first-chapter-delivery.json)。
