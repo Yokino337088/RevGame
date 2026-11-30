@@ -2,7 +2,7 @@
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
   "outputSha256": "97c02b4a212a322f454f34683640d15bcf96b5658ef9c65e6fbf07e019f6bb6c",
-  "inputDigest": "7ef8a57a7fc1e775e42aad238259b5b8058bb80128dd9ce60dd8670982559652",
+  "inputDigest": "3b19e8225ef49f2afe3faf280005c6d3a10948ad430802dd70ef599d91208fbd",
   "originalBytes": 17002248,
   "outputBytes": 879688,
   "characterCount": 1957,
@@ -3017,7 +3017,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/AssemblyInfo.cs",
-      "sha256": "15f48a8c1de0f5fc68906e897ba2fb72cf31107eb53fb95ba842525418896a2b"
+      "sha256": "2fdbb5a73c055019aaa49133d0439665f5157a27eade6234ec8c3d1ba324946a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Contracts/IBattleService.cs",
