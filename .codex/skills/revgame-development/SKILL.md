@@ -12,7 +12,8 @@ description: RevGame 玩法、UI、资源和验收的项目入口。按改动范
 | 任务 | 读取入口 |
 | --- | --- |
 | Revolution.Gal 章节背景、面板布局、剧情编辑、路线回归和自定义界面 | [Gal Skill](../revolution-gal/SKILL.md)。用户自有界面走 Gal 会话和宿主现有流程。项目既有 StoryBook 沿原入口。 |
-| 玩法、UI、流程或战斗 | [框架 Skill](../revolution-framework/SKILL.md) 的命中专题及 [项目契约](references/project-contracts.md)。玩法意图查 [六章策划案](../../../RevGame_Client/策划案/玩法拓展策划案.html) 或 [无尽策划案](../../../RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html)。 |
+| UI 页面、弹层和 HUD | 动手前先判断谁负责打开、谁持有状态、谁负责回收。按 [Panel 和 Part 选型](../revolution-framework/references/ui-and-layering.md#panel-和-part-怎么选) 查设置的 `Create`、无尽暂停的 `Attach`，再按 [项目 UI 契约](references/project-contracts.md) 实施。 |
+| 玩法、流程或战斗 | [框架 Skill](../revolution-framework/SKILL.md) 的命中专题及 [项目契约](references/project-contracts.md)。玩法意图查 [六章策划案](../../../RevGame_Client/策划案/玩法拓展策划案.html) 或 [无尽策划案](../../../RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html)。 |
 | 切场、域内异步、UI 命令、配置或存档的自动交付 | [框架契约](../revolution-framework/references/automatic-delivery.md) · [RevGame 实际接入](references/automatic-delivery.md) |
 | Shader、材质、纹理、特效或渲染排错 | [Revolution-TA](../revolution-ta/SKILL.md)。按场景选 [Shader 索引](../revolution-ta/references/revgame-catalog.md)、现有制作配方及目标画面验收。 |
 | 配置表、场景、Prefab、资源或 AB | [Unity 与资源迭代](references/unity-and-assets.md)。按需查 [编辑器 Skill](../revolution-unity-editor/SKILL.md) 和 [增量 AB 配方](../revolution-unity-editor/references/incremental-ab.md)。 |

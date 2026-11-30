@@ -154,19 +154,31 @@ content.Configure(RevUIAdaptiveLayoutMode.FitDesignFrame, new Vector2(1920f, 108
 
 - `KeepAlive` 在同一有效域内复用，取出时走 `OnReuse` 重置状态。每种面板受 `MaxCachedPanels` 限制，整池受 `MaxIdlePanels` 限制。退域、低内存和额度验证见 [域内面板缓存](large-ui.md#域内面板缓存)。
 - `RevUICacheMode`：`Unspecified / DestroyOnClose / KeepAlive`…
-- **`RevUI.Back()` 只关"最晚打开、且 `InBackStack = true`"的面板**；飘字 / 常驻 HUD 一律 `InBackStack = false`。
+- `RevUI.Back()` 按页面打开顺序倒查，优先让候选面板中活跃的 Part 处理。没有 Part 消费时，按 `InBackStack` 决定是否关闭面板。
 - `ExclusiveGroup`（特性参数）= 同组交割（背包页签这类）。候选通过首屏准备后接管输入，旧页才关闭。开窗追踪、虚拟列表和弹窗使用见 [大型 UI 实现与验收](large-ui.md)。
 - 关闭优先级：面板自己的 `RequestClose()`（可被拦截，例如"有未保存内容"）→ `CloseSelf()`。
 
 ## 4. Part / 宿主
 
-| 类型 | 怎么用 | 什么时候用 |
-|---|---|---|
-| 节点级 Part | 不加特性，用 `[RevBind]` / `GetComponent` 拿 | 只是把节点上的组件包一层内聚逻辑，零加载 |
-| 预制体 Part | 类上加 `[RevUIPart(root, name)]`，`RevUIPart.Create<T>(host, parent, onCreated)` | 可跨面板复用的界面块（弹窗、列表项） |
+### Panel 和 Part 怎么选
 
-- 面板即宿主：`PartRoot => transform`、`IsHostOpened`、`RequestClose`、`NotifyPartChanged`。
-- Part 状态变化 → 通过宿主通知（`IRevUIPartHost.NotifyPartChanged`），**不要**让 Part 直接找别的面板。
+新增、拆分或改造界面前，先在方案中答完三问。
+
+1. **谁负责打开和返回？** 由流程独立打开、需要自己的层级或返回行为，用 `RevUIPanel`。由现有页面决定何时显示、随当前页面收尾，用 `RevUIPart`。布局大小和弹窗样式由展示需要决定。
+2. **谁持有状态？** 先找负责设置、对局或存档的实际业务服务。宿主把展示数据交给 Part，或让 Part 订阅共享服务的只读模型。Part 持有这次显示的控件、动画和订阅。按钮意图可以用 `NotifyHost()` 交给宿主的 `OnPartChanged`，由宿主结合业务状态决定动作。
+3. **谁负责回收？** 写清用户关闭、宿主退场、异步加载未完成时各由谁收尾。宿主关闭时框架撤销在途创建并通知已装配的 Part。Part 在 `OnPartClose` 清理自己登记的订阅和动画。按需弹层可用 `ReleaseOnHostClose` 随宿主归还实例与资源，并用 `OnPartBack()` 优先消费返回。
+
+| Part 从哪里来 | 装配入口 | 使用条件 |
+| --- | --- | --- |
+| 独立预制体 | `[RevUIPart(root, name)]` + `RevUIPart.Create<T>(host, parent, onCreated)` | 已打开的宿主按需加载，适合跨页面复用。`parent` 可用宿主默认挂点，异步回调交付有效实例后再推进宿主流程。宿主变化时按当前页面重新判断结果。 |
+| 宿主已有节点 | `RevUIPart.Attach<T>(this, node)` | 在宿主 `OnBindView` 就地装配实际子节点，适合复用现有控件。节点上若已序列化 Part，可用 `[RevBind]` 绑定。需要重复显示时由宿主决定何时传数据和隐藏。 |
+
+#### RevGame 参考案例
+
+- **设置用 `Create`。** `GameFlow.OpenAudioSettings` 为首页、选关或战斗选择当前宿主。`AudioSettingsPart.OnPartOpen` 先从 `GameAudioSettings.Model` 取得只读数据并接上通知，再渲染当前音量。点击和拖动回到设置服务。关闭解绑、停动画并请求保存，宿主退场归还这次加载的预制体引用。 [打开入口](https://github.com/Yokino337088/RevGame/blob/9b770cd050d4b04c411d6997c6273ba1a166d638/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.AudioSettings.cs#L22) · [设置 Part](https://github.com/Yokino337088/RevGame/blob/9b770cd050d4b04c411d6997c6273ba1a166d638/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/AudioSettingsPart.cs#L62)
+- **无尽暂停用 `Attach`。** `EndlessHudPanel.OnBindView` 就地装配已存在的 `modal` 节点。HUD 用 `Present` 交付当前阶段的标题和选项，Part 用 `NotifyHost()` 转发点击。继续时隐藏内容，暂停和结算共用控件；保存、确认与回大厅沿宿主和服务的业务流程执行。 [HUD 装配](https://github.com/Yokino337088/RevGame/blob/9b770cd050d4b04c411d6997c6273ba1a166d638/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessHudPanel.cs#L149) · [无尽弹层 Part](https://github.com/Yokino337088/RevGame/blob/9b770cd050d4b04c411d6997c6273ba1a166d638/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessRunModalPart.cs#L65)
+
+验收走真实页面入口，检查初次打开的数据、按钮实际提交结果、返回落点、关闭后再开以及宿主退场。涉及预制体或首次加载时，在目标资源模式下复跑。 [RevUI 使用说明](https://yokino337088.github.io/Revolution/UI系统/UI系统使用说明.html#panel-part) · [RevGame 选型与实测](https://github.com/Yokino337088/RevGame/wiki/Panel和Part怎么选-以RevGame设置和无尽暂停为例)
 
 ## 5. 分层：要不要做 System / BusinessLogic？（结论：不做）
 
