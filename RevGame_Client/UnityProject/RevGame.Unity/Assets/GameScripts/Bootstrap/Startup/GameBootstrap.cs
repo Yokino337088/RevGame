@@ -83,13 +83,18 @@ namespace RevGame.Bootstrap
             //
             // 【owner: this 的作用】把这批服务登记在 GameBootstrap 名下；
             //   OnDestroy 里一行 RevServices.UnregisterAllOf(this) 会按相反顺序全部注销，
-            //   其中“容器创建”的实例会被 Dispose —— 所以 GameAudioSettings 才实现了 IDisposable。
+            //   其中“容器创建”的实例会被 Dispose。RevModel 的长寿命实例由这些服务回收。
             // ================================================================
             // 纯本地进度存档（按位标记开场/教学是否看完），没有替换需求，用类做键即可；无参构造供容器创建。
             RevServices.Register<StoryProgress, StoryProgress>(owner: this);
             RevServices.Register<YayaMemoryProgress, YayaMemoryProgress>(owner: this);
-            // 玩家音量偏好：全项目一份、要跨战斗常驻；它实现 IDisposable，注销时由容器负责释放。
+            // 音量跨战斗常驻。隔离 Play 使用相同业务入口和声音总线，但从内存模型读取和写入。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            RevServices.Register<GameAudioSettings>(_ => RevServices.GetRequired<StoryProgress>().IsIsolated
+                ? GameAudioSettings.CreateIsolated() : new GameAudioSettings(), owner: this);
+#else
             RevServices.Register<GameAudioSettings, GameAudioSettings>(owner: this);
+#endif
             // 在任何BGM请求之前应用玩家已保存音量；此服务是全局寿命，不随战斗退场丢失。
             // 注意 Register<TService, TImpl>() 是“懒创建”：不在这里取一次，构造函数就不会执行，音量也就不会应用。
             RevServices.GetRequired<GameAudioSettings>();

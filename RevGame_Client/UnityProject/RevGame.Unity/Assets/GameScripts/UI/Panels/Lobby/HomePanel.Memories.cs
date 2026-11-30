@@ -27,7 +27,8 @@ namespace RevGame.UI
         {
             _spokenUnread = 0;
             _memoryLobby = FindObjectOfType<LobbySceneView>();
-            RevEvent.AddEventListener(YayaMemoryProgress.Changed, OnMemoryProgressChanged, owner: this);
+            var memory = CreateStateBinding(RevServices.GetRequired<YayaMemoryProgress>().Model);
+            memory.Bind(flags => flags, _ => OnMemoryProgressChanged());
             RefreshMemoryEntry(true);
             RefreshCottageStoryEntry();
             OpenLobbyLanAsync().Forget();
@@ -109,6 +110,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>在收藏位图完成提交后更新入口标识，不另起一次入场语音。</summary>
         private void OnMemoryProgressChanged()
         {
             RefreshMemoryEntry(false);

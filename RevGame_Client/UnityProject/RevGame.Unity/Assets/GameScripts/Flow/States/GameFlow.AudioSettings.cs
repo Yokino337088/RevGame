@@ -1,4 +1,3 @@
-using RevGame.Services;
 using RevGame.UI;
 using Revolution;
 
@@ -28,12 +27,12 @@ namespace RevGame.Flow
             OpenAudioSettingsAsync();
             return true;
         }
+        /// <summary>等待 RevUI 完成交割。声音面板打开后读取当前模型，退场中的请求会关闭。</summary>
         private async void OpenAudioSettingsAsync()
         {
             try
             {
-                AudioSettingsFrame frame = RevServices.GetRequired<GameAudioSettings>().Snapshot();
-                AudioSettingsPanel panel = await RevUI.OpenAsync<AudioSettingsPanel, AudioSettingsFrame>(frame);
+                AudioSettingsPanel panel = await RevUI.OpenAsync<AudioSettingsPanel>();
 
                 if (panel == null)
                 {
@@ -49,7 +48,10 @@ namespace RevGame.Flow
                 LastError = "声音设置打开失败：" + error.Message;
                 RevLog.Exception(error, "声音设置打开失败", "RevGame");
             }
-            finally { _audioSettingsOpening = false; }
+            finally
+            {
+                _audioSettingsOpening = false;
+            }
         }
     }
 }

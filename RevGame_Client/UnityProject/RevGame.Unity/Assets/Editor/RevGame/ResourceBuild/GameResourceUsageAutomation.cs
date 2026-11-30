@@ -47,6 +47,21 @@ namespace RevGame.Editor
             type.GetMethod("Begin").Invoke(null, null);
             return new PlayCheckOperation(result);
         }
+        /// <summary>独立验证积分正式存储接线，使用临时键并在结束时清理。</summary>
+        [RevAutomationAction("game.score.persistence", Environment = "edit", Keys = new string[0], Description = "核对积分旧键格式、延迟标脏、检查点与释放保存")]
+        public static object ScorePersistence(RevAutomationRequest request)
+        {
+            Type type = Type.GetType("RevGame.Editor.GameScoreChecks, Assembly-CSharp-Editor", true);
+            try
+            {
+                return new Result { text = (string)type.GetMethod("VerifyLocalPersistence").Invoke(null, null) };
+            }
+            catch (TargetInvocationException error)
+            {
+                throw error.InnerException ?? error;
+            }
+        }
+
         [RevAutomationAction("game.score.rules", Environment = "edit", Keys = new string[0], Description = "验证真实计分、永久累计隔离、10回合与60局初始布局")]
         public static object ScoreRules(RevAutomationRequest request)
         {

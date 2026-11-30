@@ -9,6 +9,8 @@ namespace Revolution
     {
         /// <summary>业务提供的保存动作。失败应抛异常，成功表示快照已提交。</summary>
         private readonly Action _save;
+        /// <summary>生命周期和后续计时器复用同一委托，重复标脏无需再创建委托。</summary>
+        private readonly Action _automaticFlush;
         /// <summary>首次改动到合并刷新的非缩放秒数。</summary>
         private readonly float _delay;
         /// <summary>登记的延迟刷新，释放时停止。</summary>
@@ -29,24 +31,31 @@ namespace Revolution
                 throw new ArgumentOutOfRangeException(nameof(delaySeconds));
             }
             _delay = delaySeconds;
+            _automaticFlush = FlushAutomatically;
             if (flushOnPause)
             {
-                RevEvent.AddEventListener(RevAppLifecycle.Paused, FlushAutomatically, owner: this);
-                RevEvent.AddEventListener(RevAppLifecycle.Quitting, FlushAutomatically, owner: this);
+                RevEvent.AddEventListener(RevAppLifecycle.Paused, _automaticFlush, owner: this);
+                RevEvent.AddEventListener(RevAppLifecycle.Quitting, _automaticFlush, owner: this);
             }
         }
 
         /// <summary>声明当前数据变动。多个同窗口修改由同一次刷新持久化。</summary>
         public void MarkDirty()
         {
+            MarkDirty(schedule: true);
+        }
+
+        /// <summary>登记写入需求。显式检查点和即时提交共用标脏状态，声明时可省去延时计时器。</summary>
+        internal void MarkDirty(bool schedule)
+        {
             if (_closed)
             {
                 throw new ObjectDisposedException(nameof(RevSaveCheckpoint));
             }
             _dirty = true;
-            if (!_timer.IsAlive)
+            if (schedule && !_timer.IsAlive)
             {
-                _timer = RevTimer.After(_delay, FlushAutomatically, RevTimeDomain.Unscaled, this);
+                _timer = RevTimer.After(_delay, _automaticFlush, RevTimeDomain.Unscaled, this);
                 if (_timer.IsEmpty)
                 {
                     // 计时器满载时直接提交本次变更，避免把即时保存悄悄降为仅在切后台才保存。
@@ -81,7 +90,7 @@ namespace Revolution
         }
 
         /// <summary>自动触发时记录保存失败，保留待保存内容给下一次显式检查点。</summary>
-        private void FlushAutomatically()
+        internal void FlushAutomatically()
         {
             try
             {

@@ -20,11 +20,19 @@ namespace Revolution
         private readonly RevScopedOperations<bool> _commands = new RevScopedOperations<bool>();
         /// <summary>本次打开的绑定是否已经回收。</summary>
         private bool _closed;
+        /// <summary>RevModel 重载建立的观察登记。关闭开始时先断开，避免后续提交触碰旧控件。</summary>
+        private RevModelSubscription _modelSubscription;
 
         /// <summary>由面板创建并按打开代次持有。</summary>
         internal RevUIStateBinding(Func<T> snapshot)
         {
             _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
+        }
+
+        /// <summary>接收面板创建时建立的模型观察，归本轮绑定所有。</summary>
+        internal void AttachModelSubscription(RevModelSubscription subscription)
+        {
+            _modelSubscription = subscription;
         }
 
         /// <summary>登记字段投影。首次和字段值变化时写入目标控件。</summary>
@@ -164,6 +172,8 @@ namespace Revolution
                 return;
             }
             _closed = true;
+            _modelSubscription.Dispose();
+            _modelSubscription = default;
             RevEvent.RemoveAllByOwner(this);
             _commands.Dispose();
             for (int i = _detach.Count - 1; i >= 0; i--)

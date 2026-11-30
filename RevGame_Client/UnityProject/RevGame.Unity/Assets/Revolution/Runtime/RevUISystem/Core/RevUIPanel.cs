@@ -109,6 +109,14 @@ namespace Revolution
             return binding;
         }
 
+        /// <summary>在 OnOpen 接入一个 RevModel 视图。数据提交后自动刷新已绑定字段，关闭时自动取消观察。</summary>
+        protected RevUIStateBinding<T> CreateStateBinding<T>(RevModelView<T> model) where T : unmanaged, IEquatable<T>
+        {
+            RevUIStateBinding<T> binding = CreateStateBinding(model.Read);
+            binding.AttachModelSubscription(model.Subscribe(binding.Refresh));
+            return binding;
+        }
+
         /// <summary>切断本代监听和异步命令。回调可能重入，先交出列表再逐项处置。</summary>
         private void ReleaseOpenBindings()
         {

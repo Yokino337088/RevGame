@@ -124,25 +124,37 @@ namespace RevGame.Editor
                 File.WriteAllText(Output + "/play.txt", outcome);
             }
         }
-        /// <summary>使用本轮专属测试键检验原生存储往返，finally仅清本次创建的键，不读写玩家生产键。</summary>
-        private static void VerifyLocalPersistence()
+        /// <summary>在隔离键中预置旧档，验证模型恢复、合并标脏、拒绝旧值、显式及释放保存。</summary>
+        public static string VerifyLocalPersistence()
         {
             string key = "RevGame.Score.Verification." + Guid.NewGuid().ToString("N");
             try
             {
+                // 直接写入旧版长整数文本，验证恢复与旧版本兼容，再测同一轮的提交和刷盘。
+                PlayerPrefs.SetString(key, "1234567890123");
                 using (var first = new ScoreProgressStore(key))
                 {
-                    first.Record(1234567890123L);
+                    Require(first.Total == 1234567890123L, "积分模型恢复旧的64位字符串");
+                    first.Record(1234567890223L);
+                    first.Record(1234567890323L);
+                    first.Record(1);
+                    Require(first.Total == 1234567890323L, "最新累计可读，迟到旧值被拒绝");
+                    Require(PlayerPrefs.GetString(key) == "1234567890123", "合并窗口里只更新内存值");
                     first.Flush();
+                    Require(PlayerPrefs.GetString(key) == "1234567890323", "显式检查点保存最后一次增长");
+                    first.Record(1234567890423L);
                 }
                 using (var second = new ScoreProgressStore(key))
                 {
-                    Require(second.Total == 1234567890123L, "本地存储重建恢复64位永久总积分");
-                    second.Record(1);
-                    Require(second.Total == 1234567890123L, "迟到旧总量不能覆盖新存档");
+                    Require(second.Total == 1234567890423L, "释放提交待存增长，下次构造恢复最新总分");
                 }
+                return "旧格式恢复、延迟窗口、拒绝旧值、主动检查点和释放保存均通过";
             }
-            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
         }
         /// <summary>同一高生命棋盘，不截图、不推进AI；采样的是编辑器渲染帧，不冒充低端机帧率或GPU耗时。</summary>
         private static async RevTask MeasureRendering(BattleService battle, BoardView board, BattleHudPanel hud)

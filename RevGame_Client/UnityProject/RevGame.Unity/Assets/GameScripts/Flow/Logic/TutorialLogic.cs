@@ -1,3 +1,4 @@
+using System;
 using RevGame.Board;
 using RevGame.Core;
 using RevGame.Services;
@@ -7,58 +8,80 @@ using static RevGame.Core.TutorialBoardLayout;
 
 namespace RevGame.Flow
 {
-    /// <summary>五个实操步骤；每步只有正式业务动作成功并符合后置条件后才前进。</summary>
+    /// <summary>实操的五步顺序。正式业务成功且满足后置条件才前进。</summary>
     public enum TutorialStep
     {
-        SelectCard, SealLiberty, SelectAlly, MoveAlly, Ready
+        /// <summary>选中指定的第一张手牌。</summary>
+        SelectCard,
+        /// <summary>落子封住敌方最后一口气。</summary>
+        SealLiberty,
+        /// <summary>选定指定己方棋子。</summary>
+        SelectAlly,
+        /// <summary>移动己方棋子到目标位置。</summary>
+        MoveAlly,
+        /// <summary>实操完成，可以点击开战。</summary>
+        Ready
     }
-    /// <summary>与战斗共用域和唯一棋盘。此Logic只约束教学顺序，不创建棋子、扣手牌或另算围棋规则。</summary>
+
+    /// <summary>与战斗共用域和唯一棋盘。此 Logic 约束教学顺序，教学状态随本次战斗域自动回收。</summary>
     [RevLogic(GameDomain.Battle)]
     public sealed class TutorialLogic : RevLogicBase
     {
-        public TutorialStep Step
+        /// <summary>一次教学状态提交。步骤与拒绝提示同批更新，消费者只看到一份一致状态。</summary>
+        private readonly struct Progress : IEquatable<Progress>
         {
-            get; private set;
+            /// <summary>当前允许玩家进行的教学步骤。</summary>
+            public readonly TutorialStep Step;
+
+            /// <summary>本次步骤收到过错误输入，需要显示纠正提示。</summary>
+            public readonly bool Rejected;
+
+            /// <summary>建立一份当前步骤和提示状态。</summary>
+            public Progress(TutorialStep step, bool rejected = false)
+            {
+                Step = step;
+                Rejected = rejected;
+            }
+
+            /// <summary>步骤与提示都相同的写入无需刷新。</summary>
+            public bool Equals(Progress other)
+            {
+                return Step == other.Step && Rejected == other.Rejected;
+            }
         }
+
+        /// <summary>域内教学状态的唯一写侧，开始实操时创建。</summary>
+        private RevModelStore<Progress> _progress;
+
+        /// <summary>交给输入门禁、提示界面和自动化读取的当前步骤。</summary>
+        public TutorialStep Step => _progress.Read().Step;
+
+        /// <summary>最近一次拒绝对应的提示文案。正式动作推进后清除。</summary>
         public string LastError
         {
-            get; private set;
-        }
-        private IBattleService Battle
-        {
             get
             {
-                return RevServices.GetRequired<IBattleService>();
+                Progress state = _progress.Read();
+                return state.Rejected ? HintFor(state.Step) : string.Empty;
             }
         }
-        public BoardModel Board
-        {
-            get
-            {
-                return Battle.Board;
-            }
-        }
-        public bool Active
-        {
-            get
-            {
-                return RevServices.GetRequired<GameFlow>().IsTutorialActive;
-            }
-        }
-        public int EnemyLiberties
-        {
-            get
-            {
-                return Board.GetPiece(EnemyPosition)?.Liberties ?? -1;
-            }
-        }
-        public bool EnemyLocked
-        {
-            get
-            {
-                return Board.GetPiece(EnemyPosition)?.IsLocked == true;
-            }
-        }
+
+        /// <summary>按现有规则入口取得战斗服务及真实棋盘。</summary>
+        private IBattleService Battle => RevServices.GetRequired<IBattleService>();
+
+        /// <summary>教学使用本次战斗的棋盘，移动和落子始终走原规则。</summary>
+        public BoardModel Board => Battle.Board;
+
+        /// <summary>教学门禁只在 GameFlow 的正式实操阶段生效。</summary>
+        public bool Active => RevServices.GetRequired<GameFlow>().IsTutorialActive;
+
+        /// <summary>实际敌棋剩余气数，棋子已离场时返回 -1。</summary>
+        public int EnemyLiberties => Board.GetPiece(EnemyPosition)?.Liberties ?? -1;
+
+        /// <summary>读真实棋盘判断指定敌子是否被围锁。</summary>
+        public bool EnemyLocked => Board.GetPiece(EnemyPosition)?.IsLocked == true;
+
+        /// <summary>落子、选中及移动步骤的合法目标格，由教程布局给出。</summary>
         public BoardPos Target
         {
             get
@@ -66,14 +89,17 @@ namespace RevGame.Flow
                 return Step == TutorialStep.SealLiberty ? SealPosition : Step == TutorialStep.SelectAlly ? AllyPosition : MovePosition;
             }
         }
+
+        /// <summary>进局时在实际战斗域内创建步骤模型。同名域重入会从选牌重新开始。</summary>
         protected override void OnStart()
         {
-            Step = TutorialStep.SelectCard;
+            _progress = RevModel.CreateScoped(new Progress(TutorialStep.SelectCard), RevScope.Get(GameDomain.Battle));
         }
-        /// <summary>选牌步骤唯一允许的手牌编号，其他步骤和空手牌返回 0。面板与输入门禁共用。</summary>
+
+        /// <summary>选牌时唯一允许的手牌编号，其他步骤或空手牌返回 0，面板和输入门禁共用。</summary>
         internal int SelectableCardId => Step == TutorialStep.SelectCard && Battle.Hand.Count > 0 ? Battle.Hand[0].Id : 0;
 
-        /// <summary>核对教学要求的真实手牌编号，点错时把本步提示送到教学浮层。</summary>
+        /// <summary>检查真实手牌编号。非法动作保留当前步骤并发布提示。</summary>
         public bool AllowCard(int id)
         {
             if (!Active)
@@ -82,6 +108,8 @@ namespace RevGame.Flow
             }
             return id != 0 && id == SelectableCardId || Reject();
         }
+
+        /// <summary>只在当前步骤有棋盘动作时接受目标格。其它操作交给正常战斗流程。</summary>
         public bool AllowCell(BoardPos pos)
         {
             if (!Active)
@@ -90,10 +118,21 @@ namespace RevGame.Flow
             }
             return Step != TutorialStep.SelectCard && Step != TutorialStep.Ready && pos.Equals(Target) || Reject();
         }
-        /// <summary>拒绝教学之外的动作，立即显示这一步可用的目标；成功推进时由 Observe 清除。</summary>
+
+        /// <summary>登记本步错误提示，重复点错时不产生多余重绘。</summary>
         private bool Reject()
         {
-            string hint = Step switch
+            if (_progress.Set(new Progress(Step, rejected: true)))
+            {
+                RevUI.Get<TutorialPanel>()?.RefreshView();
+            }
+            return false;
+        }
+
+        /// <summary>根据当前步骤选择固定提示，不为失败动作生成新的字符串。</summary>
+        private static string HintFor(TutorialStep step)
+        {
+            return step switch
             {
                 TutorialStep.SelectCard => "先点最左边高亮的剑士牌。",
                 TutorialStep.SealLiberty => "把剑士放到敌人下方高亮的空格。",
@@ -101,51 +140,48 @@ namespace RevGame.Flow
                 TutorialStep.MoveAlly => "再点高亮空格，把选中的棋子移过去。",
                 _ => "点击高亮的开战按钮继续。"
             };
-            if (LastError != hint)
-            {
-                LastError = hint;
-                RevUI.Get<TutorialPanel>()?.RefreshView();
-            }
-            return false;
         }
-        /// <summary>正式服务已完成提交才读取结果；事件刷新发生在提交中途，所以不能用事件数量来冒充动作成功。</summary>
+
+        /// <summary>正式动作结束后读取真实棋面并提交教学步骤。选中事件在提交后发布给其它战斗界面。</summary>
         public void Observe()
         {
             if (!Active)
             {
                 return;
             }
-            if (Step == TutorialStep.SelectCard && Battle.SelectedCardId != 0)
+
+            TutorialStep next = Step;
+            if (next == TutorialStep.SelectCard && Battle.SelectedCardId != 0)
             {
-                Step = TutorialStep.SealLiberty;
+                next = TutorialStep.SealLiberty;
             }
-            else
+            else if (next == TutorialStep.SealLiberty && EnemyLocked && Board.GetPiece(SealPosition)?.Side == GameSide.Player)
+            {
+                next = TutorialStep.SelectAlly;
+            }
+            else if (next == TutorialStep.SelectAlly && Battle.SelectedPieceId == Board.GetPiece(AllyPosition)?.Id)
+            {
+                next = TutorialStep.MoveAlly;
+            }
+            else if (next == TutorialStep.MoveAlly && Board.GetPiece(AllyPosition) == null &&
+                Board.GetPiece(MovePosition)?.Side == GameSide.Player && EnemyLiberties == 1)
+            {
+                next = TutorialStep.Ready;
+            }
 
-                if (Step == TutorialStep.SealLiberty && EnemyLocked && Board.GetPiece(SealPosition)?.Side == GameSide.Player)
-                {
-                    Step = TutorialStep.SelectAlly;
-                }
-                else
-
-                    if (Step == TutorialStep.SelectAlly && Battle.SelectedPieceId == Board.GetPiece(AllyPosition)?.Id)
-                    {
-                        Step = TutorialStep.MoveAlly;
-                    }
-                    else
-
-                        if (Step == TutorialStep.MoveAlly && Board.GetPiece(AllyPosition) == null && Board.GetPiece(MovePosition)?.Side == GameSide.Player && EnemyLiberties == 1)
-                        {
-                            Step = TutorialStep.Ready;
-                        }
-            LastError = string.Empty;
+            // 先一起交付新步骤和清空后的提示，再沿旧顺序刷新选中态和引导层。
+            _progress.Set(new Progress(next));
             RevEvent.DispatchEvent(Events.SelectionChanged);
             RevUI.Get<TutorialPanel>()?.RefreshView();
         }
-        // 自动化与鼠标共用BattleLogic，不能直接写模型制造成功。
+
+        /// <summary>自动化和玩家共用 BattleLogic 选牌。没有真实手牌时拒绝。</summary>
         public bool SelectCard()
         {
             return Battle.Hand.Count > 0 && RevLogic.Get<BattleLogic>().SelectCard(Battle.Hand[0].Id);
         }
+
+        /// <summary>把坐标交给玩家共用的棋盘点击入口，返回实际执行结果。</summary>
         public bool ClickCell(int x, int y)
         {
             return RevLogic.Get<BattleLogic>().ClickBoard(new BoardPos(x, y));

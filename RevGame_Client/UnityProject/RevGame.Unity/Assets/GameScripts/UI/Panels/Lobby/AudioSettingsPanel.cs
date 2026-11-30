@@ -1,4 +1,3 @@
-// 设置面板展示 BGM 与桌面显示偏好，两个服务分别持有实际状态与存档。
 using DG.Tweening;
 using RevGame.Services;
 using Revolution;
@@ -7,122 +6,158 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>设置面板把声音模型投影到控件，用户操作统一转交设置服务。</summary>
     [RevUIPanel("UI/Panel/Settings", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose, Mask = RevUIMaskMode.ClickBlock)]
-    public sealed class AudioSettingsPanel : RevUIPanel<AudioSettingsFrame>
+    public sealed class AudioSettingsPanel : RevUIPanel
     {
+        /// <summary>外部改音量时滑杆追到新值的非缩放秒数。</summary>
         private const float VolumeTransitionSeconds = .16f;
-        /// <summary>实际UGUI滑杆范围0～1，刷新用无通知赋值；输入通过RevSliderChanged转交服务。</summary>
+
+        /// <summary>实际 UGUI 滑杆范围 0～1，程序写入时不重新发送输入。</summary>
         [RevBind] private Slider _sldBgm;
-        /// <summary>静音仅影响BGM分类，保持滑杆的原偏好值。</summary>
+
+        /// <summary>静音开关只控制 BGM，原音量继续在滑杆显示。</summary>
         [RevBind] private Toggle _tglMute;
-        /// <summary>玩家可读的0～100%数值，不直接参与声音计算。</summary>
+
+        /// <summary>面板上显示给玩家的 0～100% 数值。</summary>
         [RevBind] private Text _volumeText;
-        // 显示控制仅在桌面 Player 可见，两个按钮从实际窗口状态更新选中态。
+
+        /// <summary>仅支持桌面窗口模式时显示这一组按钮。</summary>
         [RevBind("displayModes")] private GameObject _displayModes;
-        [RevBind("displayModes/btnWindowed")] private UnityEngine.UI.Button _btnWindowed;
-        [RevBind("displayModes/btnFullscreen")] private UnityEngine.UI.Button _btnFullscreen;
+
+        /// <summary>切回窗口模式的控件，切换在途期间不可用。</summary>
+        [RevBind("displayModes/btnWindowed")] private Button _btnWindowed;
+
+        /// <summary>切到无边框全屏的控件，切换在途期间不可用。</summary>
+        [RevBind("displayModes/btnFullscreen")] private Button _btnFullscreen;
+
+        /// <summary>当前滑杆追赶动画。手动输入、重新显示值和关窗都会先停止它。</summary>
         private Tween _volumeTween;
 
+        /// <summary>首屏直接落值，打开后才允许外部设置变化播放动画。</summary>
+        private bool _animateVolume;
+
+        /// <summary>首次装配适配移动安全区，并根据平台显示桌面窗口设置组。</summary>
         protected override void OnBindView()
         {
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "veil");
+            GameMobileLayout.EnableSafePanel(transform, "veil");
             _displayModes.SetActive(GameDisplaySettings.Available);
         }
+
+        /// <summary>本轮打开读取最新音量并按字段订阅。面板在关窗或交割取消时先解绑模型。</summary>
         protected override void OnOpen()
         {
-            // 关闭会清理owner监听；每次打开重新订阅，不能只在首次装配订阅。
-            RevEvent.AddEventListener<AudioSettingsFrame>(GameAudioSettings.ChangedEvent, OnSettingsChanged, owner: this);
+            _animateVolume = false;
+            var binding = CreateStateBinding(RevServices.GetRequired<GameAudioSettings>().Model);
+            binding.Bind(frame => frame.Volume, RenderVolume);
+            binding.Bind(frame => frame.Muted, RenderMute);
+            binding.Refresh();
+            _animateVolume = true;
+
             RevEvent.AddEventListener(GameDisplaySettings.ChangedEvent, RefreshDisplay, owner: this);
             RefreshDisplay();
         }
-        private void OnSettingsChanged(AudioSettingsFrame frame)
+
+        /// <summary>音量字段变化时更新百分比与滑杆。玩家直接拖动时，手柄已由 UGUI 落位。</summary>
+        private void RenderVolume(float volume)
         {
-            SetData(frame);
-        }
-        protected override void OnRefreshView()
-        {
-            if (Data == null)
-            {
-                return;
-            }
-            // 滑杆输入已由 UGUI 同步到手柄和填充。外部改值才缓动，且每帧只更新显示。
             _volumeTween?.Kill();
             _volumeTween = null;
-            if (!Mathf.Approximately(_sldBgm.value, Data.Volume))
+            if (!Mathf.Approximately(_sldBgm.value, volume))
             {
-                if (State == RevUIPanelState.Opened)
+                if (_animateVolume)
                 {
-                    _volumeTween = DOTween.To(() => _sldBgm.value, _sldBgm.SetValueWithoutNotify, Data.Volume, VolumeTransitionSeconds)
+                    _volumeTween = DOTween.To(() => _sldBgm.value, _sldBgm.SetValueWithoutNotify, volume, VolumeTransitionSeconds)
                         .SetEase(Ease.OutCubic).SetUpdate(true).SetRecyclable(false);
                 }
                 else
                 {
-                    _sldBgm.SetValueWithoutNotify(Data.Volume);
+                    _sldBgm.SetValueWithoutNotify(volume);
                 }
             }
-            _tglMute.SetIsOnWithoutNotify(Data.Muted);
-            _volumeText.text = Mathf.RoundToInt(Data.Volume * 100f) + "%";
+            _volumeText.text = Mathf.RoundToInt(volume * 100f) + "%";
         }
+
+        /// <summary>写入模型里的选中态，避免程序变动再次触发玩家输入。</summary>
+        private void RenderMute(bool muted)
+        {
+            _tglMute.SetIsOnWithoutNotify(muted);
+        }
+
+        /// <summary>玩家拖动滑杆时接管表现，并通过业务写侧更新音量。</summary>
         [RevSliderChanged("sldBgm")]
         private void OnBgm(float value)
         {
-            // 玩家开始移动滑杆时接管显示，音量和百分比继续即时更新。
             _volumeTween?.Kill();
             _volumeTween = null;
             RevServices.GetRequired<GameAudioSettings>().SetVolume(value);
         }
+
+        /// <summary>玩家设置静音，交给业务保留原音量偏好。</summary>
         [RevToggleChanged("tglMute")]
         private void OnMute(bool value)
         {
             RevServices.GetRequired<GameAudioSettings>().SetMuted(value);
         }
+
+        /// <summary>一次业务指令恢复音量和静音默认值。</summary>
         [RevButtonClick("btnDefault")]
         private void OnDefault()
         {
             RevServices.GetRequired<GameAudioSettings>().RestoreDefault();
         }
+
+        /// <summary>使用正常关窗流程结束这轮设置。</summary>
         [RevButtonClick("btnClose")]
         private void OnCloseClick()
         {
             CloseSelf();
         }
+
+        /// <summary>按操作系统已确认的模式和切换状态更新两个按钮。</summary>
         private void RefreshDisplay()
         {
             if (!GameDisplaySettings.Available)
             {
                 return;
             }
-            GameDisplaySettings display = RevServices.GetRequired<GameDisplaySettings>();
+            var display = RevServices.GetRequired<GameDisplaySettings>();
             _btnWindowed.interactable = !display.Switching && display.Fullscreen;
             _btnFullscreen.interactable = !display.Switching && !display.Fullscreen;
         }
+
+        /// <summary>请求切换到窗口模式，等待实际平台确认。</summary>
         [RevButtonClick("btnWindowed")]
         private void OnWindowed()
         {
             RevServices.GetRequired<GameDisplaySettings>().SetFullscreen(false);
         }
+
+        /// <summary>请求无边框全屏，等待实际平台确认。</summary>
         [RevButtonClick("btnFullscreen")]
         private void OnFullscreen()
         {
             RevServices.GetRequired<GameDisplaySettings>().SetFullscreen(true);
         }
+
+        /// <summary>模型观察已由面板框架解绑。随后停动画并显式提交设置检查点。</summary>
         protected override void OnClose()
         {
             _volumeTween?.Kill();
             _volumeTween = null;
             RevEvent.RemoveAllByOwner(this);
-            GameAudioSettings settings = RevServices.Get<GameAudioSettings>();
 
-            if (settings != null)
-            {
-                settings.Save();
-            }
+            RevServices.Get<GameAudioSettings>()?.Save();
             RevServices.Get<GameDisplaySettings>()?.Save();
         }
+
+        /// <summary>按已有设置页淡入时长播放动画。</summary>
         protected override void PlayOpenTransition(System.Action onDone)
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeIn, .12f, onDone, owner: this);
         }
+
+        /// <summary>按已有设置页收起动画完成交割。</summary>
         protected override void PlayCloseTransition(System.Action onDone)
         {
             RevUIAnim.Play(this, RevUIAnimPreset.PopOut, .1f, onDone, owner: this);
