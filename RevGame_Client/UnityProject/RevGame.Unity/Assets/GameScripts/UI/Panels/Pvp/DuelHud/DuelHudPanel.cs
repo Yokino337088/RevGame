@@ -27,7 +27,7 @@ namespace RevGame.UI
 
     /// <summary>决斗界面由 RevUI 管理，控件通过特性绑定，输入交给当前决斗视图合并。</summary>
     [RevUIPanel("UI/Panel/Pvp/DuelHud", RevUILayer.Normal, InBackStack = false, CacheMode = RevUICacheMode.DestroyOnClose)]
-    public sealed class DuelHudPanel : RevUIPanel<DuelHudData>
+    public sealed partial class DuelHudPanel : RevUIPanel<DuelHudData>
     {
         // 两席共用专用图集中的待机、专注、微笑、受击、倒地差分，GameFlow 持有图集租约。
         [SerializeField] internal Sprite[] YayaPortraits;
@@ -73,7 +73,7 @@ namespace RevGame.UI
         // 首次确认名称或名称改变时更新对应标签。
         private (string black, string white) _names;
 
-        /// <summary>绑定横屏安全框和本平台的键盘图例，控件布局来自预制体。</summary>
+        /// <summary>复用结算素材装配回放按钮，再绑定横屏安全框与键盘图例。</summary>
         protected override void OnBindView()
         {
             // 现有边框有透明描边。结算淡入时用同组暗幕挡住外侧擂台，保留原有立绘、文案和按钮。
@@ -81,6 +81,7 @@ namespace RevGame.UI
             veil.transform.SetParent(_result.transform, false);
             veil.transform.SetAsFirstSibling();
             veil.GetComponent<Image>().color = new Color(.055f, .032f, .046f);
+            BindReplayActions();
             GameMobileLayout.EnableDuelHud((RectTransform)transform);
             KeyboardGuide.SetActive(!UnityEngine.Device.Application.isMobilePlatform);
         }

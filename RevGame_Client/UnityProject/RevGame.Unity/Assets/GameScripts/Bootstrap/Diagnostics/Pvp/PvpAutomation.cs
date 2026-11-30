@@ -239,6 +239,7 @@ namespace RevGame.Pvp
         /// <summary>Bootstrap销毁时对称注销；先清理夹具，再撤掉能力，避免异常退出后静态检查继续占端口。</summary>
         public static void Unregister()
         {
+            ReleaseDuelReplayCheck();
             ClearUiScaleChecks();
             StopRoomSnapshotFixture();
             _kcpOpponent?.Dispose();

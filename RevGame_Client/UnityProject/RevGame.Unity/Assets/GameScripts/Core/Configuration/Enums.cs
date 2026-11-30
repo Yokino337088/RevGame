@@ -16,7 +16,9 @@ namespace RevGame.Core
         /// <summary>独立九路围棋：黑白标准规则，不启用单机技能或成长。</summary>
         Pvp,
         /// <summary>独立视觉小说。离开大厅场景后才加载剧情界面与音频。</summary>
-        Gal
+        Gal,
+        /// <summary>独立原生决斗回放，拥有自己的播放域与只读画面。</summary>
+        DuelReplay
     }
 
     /// <summary>

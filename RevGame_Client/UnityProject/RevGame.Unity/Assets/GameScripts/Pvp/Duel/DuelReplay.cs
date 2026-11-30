@@ -53,7 +53,7 @@ namespace RevGame.Pvp.Duel
         // 文件末尾的 32 位校验和长度。
         private const int FooterBytes = sizeof(uint);
         // 一次录像导入最多一小时的帧记录，限制文件分配。对局本身可继续执行。
-        private const int MaxRecordedFrames = 60 * 60 * 1000 / DuelConfig.FrameMs;
+        internal const int MaxRecordedFrames = 60 * 60 * 1000 / DuelConfig.FrameMs;
         // 不加 BOM，并拒绝非法 UTF-8，保证同一局号能产生同一开局种子。
         private static readonly Encoding IdEncoding = new UTF8Encoding(false, true);
         // 由创建者转移所有权。类不暴露数组，存档和回放可读同一份数据。
@@ -75,6 +75,9 @@ namespace RevGame.Pvp.Duel
         public DuelRole SecondRole { get; }
         // 录像记录条数，也等于最后一个连续帧号。
         public int FrameCount => _frames.Length;
+
+        /// <summary>末帧的完整指纹。空流没有可校验的终局。</summary>
+        internal int LastHash => FrameCount == 0 ? 0 : _frames[FrameCount - 1].Hash;
 
         // 导出独立的小端录像字节。调用方决定是否落盘，内核不访问文件系统。
         public byte[] Serialize()
@@ -192,14 +195,25 @@ namespace RevGame.Pvp.Duel
             for (int i = cursor; i < FrameCount; i++)
             {
                 // 从恢复帧的下一帧开始。重新执行输入才能验证命中，直接复制显示快照不能证明恢复正确。
-                DuelReplayFrame expected = _frames[i];
-                target.Append(expected.Frame, expected.Packed);
-                DuelSnapshot actual = target.Snapshot;
-                if (actual.Hash != expected.Hash || actual.FirstHit != expected.FirstHit || actual.SecondHit != expected.SecondHit)
-                {
-                    throw new InvalidDataException("决斗录像在逻辑帧 " + expected.Frame + " 分歧。");
-                }
-                onFrame?.Invoke(actual);
+                Step(target);
+                onFrame?.Invoke(target.Snapshot);
+            }
+        }
+
+        /// <summary>推进隔离实例的下一条连续记录，输出指纹与两席命中全部一致才允许落屏。</summary>
+        internal void Step(DuelCorePipe target)
+        {
+            int cursor = target.Snapshot.Frame;
+            if (cursor < 0 || cursor >= FrameCount)
+            {
+                throw new InvalidDataException("决斗回放游标超出帧流");
+            }
+            DuelReplayFrame expected = _frames[cursor];
+            target.Append(expected.Frame, expected.Packed);
+            DuelSnapshot actual = target.Snapshot;
+            if (actual.Hash != expected.Hash || actual.FirstHit != expected.FirstHit || actual.SecondHit != expected.SecondHit)
+            {
+                throw new InvalidDataException("决斗录像在逻辑帧 " + expected.Frame + " 分歧。");
             }
         }
 

@@ -425,9 +425,16 @@ namespace RevGame.Pvp
                 if (_duelAuthority.TrySealLocalFrame(_duelIntent, ComputerDuelInput(), now, out int packed))
                 {
                     AcceptDuelFrame(next, packed);
-                    if (DuelSnapshot.Result != 0 && DuelSnapshot.Hash != _duelAuthority.Snapshot.Hash)
+                    if (DuelSnapshot.Result != 0)
                     {
-                        SetDuelError("决斗同帧指纹不一致。");
+                        if (DuelSnapshot.Hash != _duelAuthority.Snapshot.Hash || DuelSnapshot.Result != _duelAuthority.Snapshot.Result)
+                        {
+                            SetDuelError("决斗同帧指纹不一致。");
+                        }
+                        else
+                        {
+                            MarkReplayTerminal();
+                        }
                     }
                 }
             }
@@ -625,10 +632,16 @@ namespace RevGame.Pvp
                     AcceptDuelFrame(reply.afterFrame + i + 1, reply.frames[i]);
                 }
                 // 平时只交换稀疏样本。终局输出另核对一次，确认结果与权威一致。
-                if (DuelSnapshot.Result != 0 && DuelSnapshot.Frame == reply.afterFrame + reply.frames.Length &&
-                    (DuelSnapshot.Result != reply.result || DuelSnapshot.Hash != reply.finalHash))
+                if (DuelSnapshot.Result != 0 && DuelSnapshot.Frame == reply.afterFrame + reply.frames.Length)
                 {
-                    DuelError = "决斗同帧指纹不一致。";
+                    if (DuelSnapshot.Result != reply.result || DuelSnapshot.Hash != reply.finalHash)
+                    {
+                        DuelError = "决斗同帧指纹不一致。";
+                    }
+                    else
+                    {
+                        MarkReplayTerminal();
+                    }
                 }
             }
             catch (Exception error)
@@ -647,6 +660,10 @@ namespace RevGame.Pvp
             }
             DuelSnapshot before = _duelPipe.Snapshot;
             _duelPipe.Append(frame, packed);
+            if (_acceptedReplayFrames.Count < DuelReplay.MaxRecordedFrames)
+            {
+                _acceptedReplayFrames.Add(new DuelReplayFrame(packed, _duelPipe.Snapshot));
+            }
             _duelLastPacked = packed;
             DuelDisplay.Record(_duelPipe.Snapshot);
             DuelPreviousSnapshot = before;
@@ -758,6 +775,8 @@ namespace RevGame.Pvp
             DuelHashCorruptFrameForCheck = 0;
             DuelComputerAiPaused = false;
 #endif
+            _replayInfo = null;
+            _acceptedReplayFrames.Clear();
             DuelPreviousSnapshot = default;
             DuelDisplay.Reset();
             _duelComputer.Reset();

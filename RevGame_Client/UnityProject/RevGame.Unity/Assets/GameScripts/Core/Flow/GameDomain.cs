@@ -25,5 +25,7 @@ namespace RevGame.Core
         public const string Pvp = "RevGame.Pvp";
         /// <summary>视觉小说面板、剧情会话和媒体归属的独立生命周期。</summary>
         public const string Gal = "RevGame.Gal";
+        /// <summary>离线决斗回放的播放实例与 HUD 同寿命。</summary>
+        public const string DuelReplay = "RevGame.DuelReplay";
     }
 }

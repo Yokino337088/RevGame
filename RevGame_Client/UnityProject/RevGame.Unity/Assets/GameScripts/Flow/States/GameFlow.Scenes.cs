@@ -263,7 +263,8 @@ namespace RevGame.Flow
         private async RevTask SwitchSceneAsync(GameScreen target)
         {
             bool enteringBattle = target == GameScreen.Battle;
-            string sceneName = enteringBattle ? BattleSceneName : StartSceneName;
+            bool enteringReplay = target == GameScreen.DuelReplay;
+            string sceneName = enteringReplay ? DuelSceneName : enteringBattle ? BattleSceneName : StartSceneName;
             // 战场多数加载帧用来创建对象，给这段留出足够的百分比；返营仍沿用原来的阶段区间。
             float preloadStart = enteringBattle ? 0.13f : 0.18f;
             float sceneLoadStart = enteringBattle ? 0.33f : 0.42f;
@@ -272,6 +273,7 @@ namespace RevGame.Flow
             float firstFrameStart = enteringBattle ? 0.86f : 0.78f;
             var warmup = new SceneResourceWarmup();
             GamePresentation presentation = null;
+            RevGame.View.PvpDuelView replayView = null;
             var plan = new RevSceneHandoffPlan
             {
                 TargetScene = sceneName,
@@ -281,7 +283,7 @@ namespace RevGame.Flow
                 Cover = async handoff =>
                 {
                     // 接单就重置本次诊断进度。面板需要异步创建，等待期间不能暴露上一趟的 100%。
-                    string covering = enteringBattle ? "正在展开战场…" : "正在返回营地…";
+                    string covering = enteringReplay ? "正在准备决斗回放…" : enteringBattle ? "正在展开战场…" : "正在返回营地…";
                     Report(0f, covering);
                     if (enteringBattle)
                     {
@@ -305,6 +307,15 @@ namespace RevGame.Flow
                         await RevServices.GetRequired<RevGame.Pvp.PvpService>().LeaveAsync();
                         ThrowIfDisposed();
                     }
+                    if (Screen == GameScreen.DuelReplay)
+                    {
+                        CloseDuelHud();
+                    }
+                    if (enteringReplay)
+                    {
+                        Report(preloadStart, "正在准备回放擂台…");
+                        return;
+                    }
                     if (!_startupComplete)
                     {
                         await LoadStartupDataAsync();
@@ -321,7 +332,8 @@ namespace RevGame.Flow
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                     CheckDevelopmentFailure("before-scene");
 #endif
-                    if (RevScene.CurrentName != handoff.TargetScene)
+                    // 从决斗结算进入回放也需要全新擂台，避免沿用原局的动画和显示游标。
+                    if (enteringReplay || RevScene.CurrentName != handoff.TargetScene)
                     {
                         // 先归还旧战斗视图，域仍由业务提交后退出。失败期间保持过场遮挡。
                         UnityEngine.Object.FindObjectOfType<GamePresentation>()?.SuspendBattle();
@@ -341,6 +353,15 @@ namespace RevGame.Flow
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                     CheckDevelopmentFailure("after-scene");
 #endif
+                    if (enteringReplay)
+                    {
+                        replayView = UnityEngine.Object.FindObjectOfType<RevGame.View.PvpDuelView>();
+                        if (replayView == null)
+                        {
+                            throw new InvalidOperationException("决斗回放场景缺少显示组件");
+                        }
+                        return;
+                    }
                     var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
                     foreach (GameObject root in scene.GetRootGameObjects())
                     {
@@ -371,6 +392,11 @@ namespace RevGame.Flow
                 },
                 WaitReady = async _ =>
                 {
+                    if (enteringReplay)
+                    {
+                        await PrepareDuelReplayAsync(replayView);
+                        return;
+                    }
                     await presentation.WaitUntilReadyAsync(target,
                         value => Report(Mathf.Lerp(firstFrameStart, 0.98f, value), enteringBattle ? "正在铺开棋盘与手牌…" : "正在布置营地…"));
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
@@ -389,7 +415,7 @@ namespace RevGame.Flow
                 },
                 Reveal = async _ =>
                 {
-                    Report(1f, enteringBattle ? "战场已就绪" : "营地已就绪");
+                    Report(1f, enteringReplay ? "回放已就绪" : enteringBattle ? "战场已就绪" : "营地已就绪");
                     await _loading.FadeOutAsync();
                     ThrowIfDisposed();
                 },
@@ -406,6 +432,14 @@ namespace RevGame.Flow
                 },
                 BeforePublish = (handoff, status) =>
                 {
+                    if (enteringReplay)
+                    {
+                        _pendingDuelReplay = null;
+                        if (status != RevSceneHandoffStatus.Succeeded)
+                        {
+                            CloseDuelHud();
+                        }
+                    }
                     if (ReferenceEquals(_activeWarmup, warmup))
                     {
                         _activeWarmup = null;

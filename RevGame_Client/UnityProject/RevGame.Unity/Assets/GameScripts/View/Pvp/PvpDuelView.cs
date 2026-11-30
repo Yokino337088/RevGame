@@ -18,6 +18,16 @@ namespace RevGame.View
         public Image Second;
         // GameFlow 在专用 RevUI 面板就绪后交给当前场景，离场时自动失效。
         internal DuelHudPanel HudPanel { get; private set; }
+        /// <summary>回放域持有的独立播放器，实战期间为空。</summary>
+        private DuelReplayPlayer _replay;
+        /// <summary>供 HUD 屏蔽实战操作和回放保存。</summary>
+        internal bool IsReplay => _replay != null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>回放实际执行到的最后一张已校验帧。</summary>
+        internal DuelSnapshot ReplaySnapshotForCheck => _replay?.VerifiedSnapshot ?? default;
+        /// <summary>真实播放错误，空串表示已执行部分通过核对。</summary>
+        internal string ReplayErrorForCheck => _replay?.Error ?? "";
+#endif
         // 单局复用数据容器，权威快照或连接、头像发生变化时才提交给面板。
         private readonly DuelHudData _hudData = new DuelHudData();
         // 最近一条输入提示，定时清掉后统一在 LateUpdate 落屏。
@@ -88,6 +98,14 @@ namespace RevGame.View
             Effects.Prepare();
         }
 
+        /// <summary>使用实战的场景表现与 HUD，播放域独立回收原生实例。</summary>
+        internal void AttachReplay(DuelHudPanel hud, DuelReplayPlayer replay)
+        {
+            _replay = replay;
+            AttachHud(hud);
+            hud.ConfigureReplay();
+        }
+
         // 失焦和切后台由 Revolution 统一去重，按住的触控和预测在同一处归零。
         private void OnEnable()
         {
@@ -134,7 +152,10 @@ namespace RevGame.View
             }
             _clickedJump = false;
             _clickedAction = 0;
-            RevServices.Get<PvpService>()?.ClearDuelUnsealedInput();
+            if (!IsReplay)
+            {
+                RevServices.Get<PvpService>()?.ClearDuelUnsealedInput();
+            }
         }
 
         // 交给统一 GameFlow 退房和换场景。
@@ -144,6 +165,7 @@ namespace RevGame.View
         }
 
         // 每个表现帧采样键盘及触摸，交给业务服务缓存到下一逻辑帧。
+        /// <summary>实战采集输入，回放只推进独立播放器与退出操作。</summary>
         private void Update()
         {
             // 编辑器的 Game 视图和主窗口焦点分离，RevUI 仍可能收到有效触点。
@@ -153,7 +175,18 @@ namespace RevGame.View
             }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                ReturnHome();
+                if (!HudPanel.CloseReplayLibrary())
+                {
+                    ReturnHome();
+                }
+            }
+            if (IsReplay)
+            {
+                if (!RevServices.GetRequired<GameFlow>().IsTransitioning)
+                {
+                    _replay.Tick(Time.unscaledDeltaTime);
+                }
+                return;
             }
             var service = RevServices.GetRequired<PvpService>();
             if (service.DuelSnapshot.Result != 0)
@@ -220,14 +253,17 @@ namespace RevGame.View
         }
 
         // 在独立播放时钟上取样。到包可以批量推进原生世界，画面仍按相邻已确认帧插值。
+        /// <summary>从实战或回放显示环采样，再使用同一套演员、效果与 HUD 绘制。</summary>
         private void LateUpdate()
         {
             if (HudPanel == null || HudPanel.ResultVisible)
             {
                 return;
             }
-            var service = RevServices.GetRequired<PvpService>();
-            if (!service.DuelDisplay.Sample(Time.unscaledDeltaTime, service.Mode != PvpConnectionMode.Local,
+            var service = IsReplay ? null : RevServices.GetRequired<PvpService>();
+            DuelPlayback display = _replay?.Display ?? service.DuelDisplay;
+            bool networked = service != null && service.Mode != PvpConnectionMode.Local;
+            if (!display.Sample(Time.unscaledDeltaTime, networked,
                 out DuelSnapshot view, out DuelSnapshot next, out float fraction))
             {
                 return;
@@ -237,7 +273,7 @@ namespace RevGame.View
             if (next.Frame == view.Frame && view.Frame > 0 && view.Result == 0)
             {
                 // 到达连续上界时位置停在最后一帧，姿态继续沿用已确认的运动，避免每次等包都切回待机。
-                DuelSnapshot previous = service.DuelDisplay.Get(view.Frame - 1);
+                DuelSnapshot previous = display.Get(view.Frame - 1);
                 firstMove = view.FirstX.CompareTo(previous.FirstX);
                 secondMove = view.SecondX.CompareTo(previous.SecondX);
             }
@@ -253,7 +289,7 @@ namespace RevGame.View
             // 白方的贴图和屏幕坐标使用同一插值高度，起跳与触地不会错开一帧。
             int secondAltitude = Mathf.RoundToInt(Mathf.Lerp(view.SecondY, next.SecondY, fraction));
             // 只替换自己这一席的运动表现。下方血量、出招、命中特效和结果继续消费原来的权威播放头。
-            if (service.Mode != PvpConnectionMode.Local)
+            if (networked)
             {
                 if (service.MySide == GoSide.Black)
                 {
@@ -270,7 +306,7 @@ namespace RevGame.View
                 // 正常跨帧时依序消费特效；重连或长停顿后只保留最近四帧的短时表现。
                 for (int frame = Mathf.Max(_seenFrame + 1, view.Frame - 3); frame <= view.Frame; frame++)
                 {
-                    PaintDuelEvents(service.DuelDisplay.Get(frame), frame > 0 ? service.DuelDisplay.Get(frame - 1) : default);
+                    PaintDuelEvents(display.Get(frame), frame > 0 ? display.Get(frame - 1) : default);
                 }
                 _seenFrame = view.Frame;
             }
@@ -292,7 +328,7 @@ namespace RevGame.View
             SecondAnimator.ObserveSprite(Second.sprite);
 #endif
             PaintHud(service, view, newFrame, firstMove, secondMove);
-            if (view.Result != 0 && service.DuelError.Length == 0)
+            if (view.Result != 0 && (_replay?.Error ?? service.DuelError).Length == 0)
             {
                 double now = Time.unscaledTimeAsDouble;
                 if (_resultAt == 0)
@@ -302,7 +338,7 @@ namespace RevGame.View
                 }
                 if (now >= _resultAt)
                 {
-                    HudPanel.ShowResult(view.Result, service.MySide);
+                    HudPanel.ShowResult(view.Result, IsReplay ? (GoSide)_replay.Info.seat : service.MySide);
                 }
             }
         }
@@ -310,9 +346,13 @@ namespace RevGame.View
         // 两席用同一张鸦鸦表情表。只在权威播放帧或可见反馈改变时提交 HUD。
         private void PaintHud(PvpService service, DuelSnapshot frame, bool newFrame, int firstMove, int secondMove)
         {
-            bool disconnected = service.Mode != PvpConnectionMode.Local && !service.Connected;
+            GoSide side = IsReplay ? (GoSide)_replay.Info.seat : service.MySide;
+            string blackName = _replay?.Info.black ?? service.BlackName;
+            string whiteName = _replay?.Info.white ?? service.WhiteName;
+            bool disconnected = service != null && service.Mode != PvpConnectionMode.Local && !service.Connected;
             bool reconnect = disconnected && service.Mode == PvpConnectionMode.Server && service.DuelReconnectAvailable;
-            string banner = service.DuelError.Length != 0 ? service.DuelError :
+            string banner = IsReplay ? (_replay.Error.Length != 0 ? "回放中止：" + _replay.Error : "决斗回放") :
+                service.DuelError.Length != 0 ? service.DuelError :
                 disconnected ? "连接中断 · 决斗等待同步" :
                 !service.DuelBothReady ? "等待双方进入决斗场" :
                 frame.Result == 0 ? (frame.Frame < 18 ? "开打！" : "") :
@@ -320,16 +360,16 @@ namespace RevGame.View
             int black = YayaExpression(frame.FirstAction, frame.FirstHealth, frame.FirstStun, frame.FirstY, firstMove != 0, FirstAnimator);
             int white = YayaExpression(frame.SecondAction, frame.SecondHealth, frame.SecondStun, frame.SecondY, secondMove != 0, SecondAnimator);
             if (!newFrame && _hudData.Banner == banner && _hudData.Feedback == _inputFeedback &&
-                _hudData.Seat == service.MySide && _hudData.CanReconnect == reconnect &&
-                _hudData.BlackName == service.BlackName && _hudData.WhiteName == service.WhiteName &&
+                _hudData.Seat == side && _hudData.CanReconnect == reconnect &&
+                _hudData.BlackName == blackName && _hudData.WhiteName == whiteName &&
                 _hudData.BlackExpression == black && _hudData.WhiteExpression == white)
             {
                 return;
             }
             _hudData.Frame = frame;
-            _hudData.Seat = service.MySide;
-            _hudData.BlackName = service.BlackName;
-            _hudData.WhiteName = service.WhiteName;
+            _hudData.Seat = side;
+            _hudData.BlackName = blackName;
+            _hudData.WhiteName = whiteName;
             _hudData.BlackExpression = black;
             _hudData.WhiteExpression = white;
             _hudData.CanReconnect = reconnect;

@@ -270,6 +270,7 @@ namespace RevGame.Flow
                 string domain = _screen switch
                 {
                     GameScreen.Pvp => GameDomain.Pvp,
+                    GameScreen.DuelReplay => GameDomain.DuelReplay,
                     GameScreen.Endless => GameDomain.Endless,
                     GameScreen.Battle => GameDomain.Battle,
                     GameScreen.Gal => GameDomain.Gal,

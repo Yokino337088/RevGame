@@ -55,6 +55,7 @@ namespace RevGame.Pvp
         private static void RegisterDuelAutomation()
         {
             RegisterDuelHudAutomation();
+            RegisterDuelReplayCheck();
             RegisterDuelPreparationAutomation();
             RevGM.Register(ComputerDuelGm, "从大厅或本地人机棋局重开测试局，构造劣势后挑战电脑", _ => BeginComputerDuel());
             RevGM.Register("围棋对战/决斗双方无敌", "本地人机决斗专用。1 双方免伤，0 恢复伤害", SetDuelNoDamage, RevGMArg.Int("开关", 1));
