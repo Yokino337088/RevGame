@@ -167,14 +167,14 @@ namespace RevGame.Endless
             cardArrow.Retract();
             RefreshView();
         }
-        /// <summary>外部补牌/模态页/关闭会使旧手势失效；在下一帧撤销，避免误消费新槽位中的牌。</summary>
+        /// <summary>外部补牌、模态 Part 显示或关页会使旧手势失效。下一帧撤销，避免误消费新槽位中的牌。</summary>
         private void LateUpdate()
         {
             if (_dragIndex < 0 && _dragSuppressClick && Time.frameCount > _suppressUntil)
             {
                 _dragSuppressClick = false;
             }
-            if (_dragIndex >= 0 && (_modalShown || !_opening || Service.Run == null || _dragIndex >= Service.Run.hand.Count || Service.Run.hand[_dragIndex] != _dragKind || Service.CardPlaySerial != _dragPlaySerial))
+            if (_dragIndex >= 0 && (!_opening || _runModal.IsVisible || Service.Run == null || _dragIndex >= Service.Run.hand.Count || Service.Run.hand[_dragIndex] != _dragKind || Service.CardPlaySerial != _dragPlaySerial))
             {
                 CancelCardDrag();
             }

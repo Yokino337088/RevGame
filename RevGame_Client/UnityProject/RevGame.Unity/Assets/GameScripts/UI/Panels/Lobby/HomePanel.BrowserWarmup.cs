@@ -12,10 +12,9 @@ namespace RevGame.UI
     /// <summary>普通浏览器的大厅入口资源准备。由首页打开时登记，租约归本次大厅域。</summary>
     public sealed partial class HomePanel
     {
-        /// <summary>大厅静置时优先准备的三个入口，按轻量设置、对战、无尽的成本顺序执行。</summary>
+        /// <summary>设置 Part 预热后准备的两个独立入口，按对战、无尽的成本顺序执行。</summary>
         private static readonly Type[] BrowserEntryPanels =
         {
-            typeof(AudioSettingsPanel),
             typeof(PvpEntryPanel),
             typeof(EndlessEntryPanel)
         };
@@ -23,7 +22,7 @@ namespace RevGame.UI
         /// <summary>同一个大厅域已经发过的预热任务，面板重开时只启动下一代域的任务。</summary>
         private RevScopeHandle _browserWarmupDomain;
 
-        /// <summary>大厅装配时登记浏览器入口准备。前台点击仍沿用面板原有的加载和就绪条件。</summary>
+        /// <summary>大厅装配时登记浏览器入口准备。前台加载继续使用 Part 和面板各自的元数据。</summary>
         private void QueueBrowserEntryWarmup()
         {
 #if !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
@@ -43,7 +42,7 @@ namespace RevGame.UI
 #endif
         }
 
-        /// <summary>等大厅揭幕并获得可交互的一段空闲时间，再逐项读取资源。离开大厅后停止继续排队。</summary>
+        /// <summary>等大厅揭幕并开始可交互后，先预热设置 Part，再准备独立入口。退域后取消后续请求。</summary>
         private async RevTask WarmBrowserEntriesAsync(RevScopeHandle domain, GameFlow flow)
         {
             // OnOpen 发生在开场动画内。每次稍晚检查，给首帧、加载遮罩和玩家操作先让路。
@@ -62,7 +61,12 @@ namespace RevGame.UI
             }
             while (!CanWarmBrowserEntry(domain, flow));
 
-            // 资源路径取自同一个 RevUI 元数据，用真实 AB 依赖和缓存合并前台打开与后台预热。
+            // 设置 Part 与前台创建共用原资源键，场景域结束时归还浏览器预热租约。
+            RevUIPartMeta settings = RevUIPartMeta.Resolve(typeof(AudioSettingsPart));
+            await HoldBrowserEntryAsync(domain, settings.Root, settings.Name, typeof(GameObject), RevResGroup.UI);
+            await RevTask.Yield();
+
+            // 面板资源路径仍取各自元数据，与前台打开复用同一个缓存。
             foreach (Type panel in BrowserEntryPanels)
             {
                 if (!CanWarmBrowserEntry(domain, flow))

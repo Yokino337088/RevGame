@@ -753,15 +753,24 @@ namespace Revolution
             return panel != null && Close(panel) ? cancelled + 1 : cancelled;
         }
 
-        /// <summary>返回：关掉"最晚打开、且参与返回栈"的那个面板</summary>
+        /// <summary>由最晚打开且参与返回栈的面板交付返回。它的活跃 Part 可以先消费。</summary>
         public bool Back()
         {
             for (int i = _openOrder.Count - 1; i >= 0; i--)
             {
                 RevUIPanel panel = _openOrder[i];
-                if (panel.Meta == null || !panel.Meta.InBackStack) continue;
-                if (panel.Layer == RevUILayer.Toast) continue;         // 提示层不参与返回
-                return Close(panel);
+                if (panel.Meta == null || panel.Layer == RevUILayer.Toast)
+                {
+                    continue;
+                }
+                if (panel.TryBackToPart())
+                {
+                    return true;
+                }
+                if (panel.Meta.InBackStack)
+                {
+                    return Close(panel);
+                }
             }
 
             return false;

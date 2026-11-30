@@ -1,3 +1,7 @@
+using System;
+using RevGame.Core;
+using RevGame.Endless;
+using RevGame.Pvp;
 using RevGame.UI;
 using Revolution;
 
@@ -5,53 +9,79 @@ namespace RevGame.Flow
 {
     public sealed partial class GameFlow
     {
-        /// <summary>首次设置加载也暂停玩法；不改Time.timeScale，菜单与淡入仍能运行。</summary>
+        /// <summary>设置从首次资源请求开始阻止玩法输入，直到宿主完成装配或撤销。</summary>
         private bool _audioSettingsOpening;
-        /// <summary>设置正在加载或可见时屏蔽战斗推进与棋盘输入，关闭后自动恢复。</summary>
-        public bool IsAudioSettingsVisible
-        {
-            get
-            {
-                return _audioSettingsOpening || RevUI.IsOpen<AudioSettingsPanel>();
-            }
-        }
-        /// <summary>首页/选关/战斗按钮统一入口；阻止重入，异步首次加载结束后再交付设置面板。</summary>
+
+        /// <summary>本次设置的运行实例，由当前页面的 RevUI 生命周期回收。</summary>
+        private AudioSettingsPart _audioSettingsPart;
+
+        /// <summary>设置打开、收起或加载期间禁止新的场景和战斗操作。</summary>
+        public bool IsAudioSettingsVisible => _audioSettingsOpening || (_audioSettingsPart != null && _audioSettingsPart.IsOpened);
+
+        /// <summary>首页、选关、战斗和 GM 使用同一入口。由当前可见页面承载设置。</summary>
         public bool OpenAudioSettings()
         {
-            if (IsGameplayBlocked || Screen == Core.GameScreen.Exit || _disposed)
+            if (IsGameplayBlocked || _disposed)
             {
                 LastError = "当前流程暂不能打开设置";
                 return false;
             }
+
+            RevUIPanel host = GetAudioSettingsHost();
+            if (host == null || !host.IsOpened || host.IsCovered)
+            {
+                LastError = "当前页面暂不能承载设置";
+                return false;
+            }
+
             _audioSettingsOpening = true;
-            OpenAudioSettingsAsync();
-            return true;
-        }
-        /// <summary>等待 RevUI 完成交割。声音面板打开后读取当前模型，退场中的请求会关闭。</summary>
-        private async void OpenAudioSettingsAsync()
-        {
             try
             {
-                AudioSettingsPanel panel = await RevUI.OpenAsync<AudioSettingsPanel>();
-
-                if (panel == null)
-                {
-                    throw new System.InvalidOperationException("声音设置面板加载失败");
-                }
-                if (_disposed)
-                {
-                    RevUI.Close<AudioSettingsPanel>();
-                }
+                RevUIPart.Create<AudioSettingsPart>(host, part => FinishOpeningAudioSettings(host, part));
+                return true;
             }
-            catch (System.Exception error)
-            {
-                LastError = "声音设置打开失败：" + error.Message;
-                RevLog.Exception(error, "声音设置打开失败", "RevGame");
-            }
-            finally
+            catch (Exception error)
             {
                 _audioSettingsOpening = false;
+                LastError = "声音设置打开失败：" + error.Message;
+                RevLog.Exception(error, "声音设置打开失败", "RevGame");
+                return false;
             }
+        }
+
+        /// <summary>选当前页面。战斗准备栏在 HUD 上方，因此准备阶段由准备栏承载模态设置。</summary>
+        private RevUIPanel GetAudioSettingsHost()
+        {
+            return Screen switch
+            {
+                GameScreen.Home => RevUI.Get<HomePanel>(),
+                GameScreen.LevelSelect => RevUI.Get<LevelSelectPanel>(),
+                GameScreen.Battle => RevUI.IsOpen<PreparePanel>() ? (RevUIPanel)RevUI.Get<PreparePanel>() : RevUI.Get<BattleHudPanel>(),
+                GameScreen.Endless => RevUI.Get<EndlessHudPanel>(),
+                GameScreen.Pvp => (RevUIPanel)RevUI.Get<DuelHudPanel>() ?? RevUI.Get<PvpPanel>(),
+                _ => null
+            };
+        }
+
+        /// <summary>只发布仍归当前页面的结果。宿主关闭时框架交付空值，解除流程门禁。</summary>
+        private void FinishOpeningAudioSettings(RevUIPanel host, AudioSettingsPart part)
+        {
+            _audioSettingsOpening = false;
+            if (_disposed || host == null || !host.IsOpened || !ReferenceEquals(host, GetAudioSettingsHost()))
+            {
+                if (part != null)
+                {
+                    part.ClosePart();
+                }
+                return;
+            }
+            if (part == null || !part.IsOpened)
+            {
+                LastError = "声音设置子界面加载失败";
+                RevLog.Error(LastError, "RevGame");
+                return;
+            }
+            _audioSettingsPart = part;
         }
     }
 }

@@ -1,0 +1,205 @@
+using DG.Tweening;
+using Revolution;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RevGame.Endless
+{
+    /// <summary>三个固定位置及两个附加按钮的点击意图，由 HUD 按当前业务阶段消费。</summary>
+    internal enum EndlessModalCommand
+    {
+        /// <summary>左侧选项，对应现有业务序号 0。</summary>
+        Left = 0,
+        /// <summary>中间选项，对应现有业务序号 1。</summary>
+        Middle = 1,
+        /// <summary>右侧选项，对应现有业务序号 2。</summary>
+        Right = 2,
+        /// <summary>暂停页的关闭或返回，对应继续本局。</summary>
+        Resume,
+        /// <summary>尝试重抽升级候选。</summary>
+        Reroll
+    }
+
+    /// <summary>无尽 HUD 内的共用内容。暂停、升级、事件、巡回和结算共用现有节点与动效。</summary>
+    internal sealed class EndlessRunModalPart : RevUIPart
+    {
+        /// <summary>由 HUD 选好的阶段标题或状态说明。</summary>
+        [RevBind("title")] private Text _title;
+
+        /// <summary>左侧选项，也会被 HUD 用作确认弹层的样式来源。</summary>
+        [RevBind("choice0")] private Button _left;
+
+        /// <summary>中间选项，也会被 HUD 用作返回确认的样式来源。</summary>
+        [RevBind("choice1")] private Button _middle;
+
+        /// <summary>右侧选项，也会被 HUD 用作结束确认的样式来源。</summary>
+        [RevBind("choice2")] private Button _right;
+
+        /// <summary>左侧按钮的运行时文案。</summary>
+        [RevBind("choice0/label")] private Text _leftText;
+
+        /// <summary>中间按钮的运行时文案。</summary>
+        [RevBind("choice1/label")] private Text _middleText;
+
+        /// <summary>右侧按钮的运行时文案。</summary>
+        [RevBind("choice2/label")] private Text _rightText;
+
+        /// <summary>仅在升级且剩余重抽次数时显示。</summary>
+        [RevBind("reroll")] private GameObject _reroll;
+
+        /// <summary>仅暂停页允许关闭按钮和框架返回键。</summary>
+        [RevBind("modalClose")] private GameObject _close;
+
+        /// <summary>宿主本轮要求显示弹层。HUD 框架打开与实际业务显示分别维护。</summary>
+        public bool IsVisible { get; private set; }
+
+        /// <summary>最近一次同步通知宿主的玩家意图。</summary>
+        public EndlessModalCommand RequestedCommand { get; private set; }
+
+        /// <summary>现有 HUD 预制体已经提供全部控件，框架在 Attach 时完成绑定。</summary>
+        protected override void OnBindView()
+        {
+        }
+
+        /// <summary>框架打开宿主时也会激活子节点。没有业务内容时立即恢复隐藏。</summary>
+        protected override void OnPartOpen()
+        {
+            gameObject.SetActive(IsVisible);
+        }
+
+        /// <summary>绘制一次由 HUD 完整决定的内容。空选项隐藏，并保留三键原有位置。</summary>
+        public void Present(string title, string left, string middle, string right, bool reroll, bool canResume)
+        {
+            bool wasVisible = IsVisible;
+            IsVisible = true;
+            gameObject.SetActive(true);
+            if (!wasVisible)
+            {
+                RevUIAnim.PopIn((RectTransform)transform, .32f, null, this);
+            }
+
+            // 先铺上内容并启用目标按钮，再开始各自的动画。空选项保持隐藏。
+            _title.text = title;
+            PresentChoice(_left, _leftText, left, 0);
+            PresentChoice(_middle, _middleText, middle, 1);
+            PresentChoice(_right, _rightText, right, 2);
+            _reroll.SetActive(reroll);
+            _close.SetActive(canResume);
+        }
+
+        /// <summary>一个选项只在有内容时参与显示和点击。动画间隔沿用原 HUD。</summary>
+        private static void PresentChoice(Button button, Text label, string text, int index)
+        {
+            Transform target = button.transform;
+            target.DOKill(false);
+            if (text == null)
+            {
+                target.localScale = Vector3.one;
+                button.gameObject.SetActive(false);
+                return;
+            }
+            label.text = text;
+            button.gameObject.SetActive(true);
+            target.localScale = Vector3.zero;
+            target.DOScale(1f, .3f).SetDelay(.08f + index * .07f).SetEase(Ease.OutBack).SetUpdate(true);
+        }
+
+        /// <summary>阶段变化时隐藏内容并还原动画，供同一 HUD 下一次展现其它业务。</summary>
+        public void Hide()
+        {
+            if (IsVisible)
+            {
+                IsVisible = false;
+                RevUIAnim.StopAllOf(this);
+                transform.localScale = Vector3.one;
+                ResetChoice(_left);
+                ResetChoice(_middle);
+                ResetChoice(_right);
+            }
+            if (gameObject.activeSelf)
+            {
+                gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>停止单个选项尚未结束的动画，下一次打开以完整尺寸开始。</summary>
+        private static void ResetChoice(Button button)
+        {
+            Transform target = button.transform;
+            target.DOKill(false);
+            target.localScale = Vector3.one;
+        }
+
+        /// <summary>宿主退场、回池或重开时不会延续上一局的弹层。</summary>
+        protected override void OnPartClose()
+        {
+            Hide();
+        }
+
+        /// <summary>暂停使用同一个继续入口。必须作出选择的弹层拦住返回，保留宿主和业务状态。</summary>
+        protected override bool OnPartBack()
+        {
+            if (!IsVisible)
+            {
+                return false;
+            }
+            if (_close.activeSelf)
+            {
+                Send(EndlessModalCommand.Resume);
+            }
+            return true;
+        }
+
+        /// <summary>给 HUD 的结算警告复用旧的中间选项样式。</summary>
+        public Button MiddleStyle => _middle;
+
+        /// <summary>给 HUD 的结束确认复用旧的右侧选项样式。</summary>
+        public Button RightStyle => _right;
+
+        /// <summary>通知当前宿主处理意图，Part 自身不改变对局、存档或切场。</summary>
+        private void Send(EndlessModalCommand command)
+        {
+            if (!IsVisible)
+            {
+                return;
+            }
+            RequestedCommand = command;
+            NotifyHost();
+        }
+
+        /// <summary>转发玩家选择的左侧选项。</summary>
+        [RevButtonClick("choice0")]
+        private void ChooseLeft()
+        {
+            Send(EndlessModalCommand.Left);
+        }
+
+        /// <summary>转发玩家选择的中间选项。</summary>
+        [RevButtonClick("choice1")]
+        private void ChooseMiddle()
+        {
+            Send(EndlessModalCommand.Middle);
+        }
+
+        /// <summary>转发玩家选择的右侧选项。</summary>
+        [RevButtonClick("choice2")]
+        private void ChooseRight()
+        {
+            Send(EndlessModalCommand.Right);
+        }
+
+        /// <summary>转发暂停页关闭请求。</summary>
+        [RevButtonClick("modalClose")]
+        private void Resume()
+        {
+            Send(EndlessModalCommand.Resume);
+        }
+
+        /// <summary>转发升级候选重抽请求。</summary>
+        [RevButtonClick("reroll")]
+        private void Reroll()
+        {
+            Send(EndlessModalCommand.Reroll);
+        }
+    }
+}

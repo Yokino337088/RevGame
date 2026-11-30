@@ -43,11 +43,11 @@ namespace RevGame.Endless
         [RevBind("start/label")] private Text _startLabel;
         [RevBind("level/label")] private Text _level;
         [RevBind("xpTrack/xpFill")] private RectTransform _xpFill;
+        /// <summary>现有预制体上的共用弹层节点。装配时把它交给节点级 Part。</summary>
         [RevBind("modal")] private GameObject _modal;
-        [RevBind("modal/title")] private Text _modalTitle;
-        [RevBind("modal/reroll")] private GameObject _reroll;
-        /// <summary>弹窗右上角的圆形叉：只在暂停页出现，点了等于“继续战斗”。</summary>
-        [RevBind("modal/modalClose")] private GameObject _modalClose;
+
+        /// <summary>本 HUD 装配的模态内容，承接暂停、升级、事件、巡回和结算。</summary>
+        private EndlessRunModalPart _runModal;
         /// <summary>右上角横幅：自动获得的升级 / 自动处理的事件用它弹一句话，2.8 秒后自己收起，不打断战斗。</summary>
         [RevBind("banner")] private GameObject _banner;
         [RevBind("banner/text")] private Text _bannerText;
@@ -79,11 +79,10 @@ namespace RevGame.Endless
         private readonly GameObject[] _cards = new GameObject[4];
         private readonly Image[] _cardImages = new Image[4], _cardIcons = new Image[4];
         private readonly Text[] _cardNames = new Text[4];
-        /// <summary>弹窗里的三个大选项。只有两个选项时用左右两张（0 和 2），只有一个时用中间（1）。</summary>
-        private readonly GameObject[] _choices = new GameObject[3];
         /// <summary>结束或离开未保存结算的确认，随本局 HUD 清理。</summary>
         private GameConfirmation _runConfirmation;
-        private readonly Text[] _choiceTexts = new Text[3];
+
+        /// <summary>复用暂停摘要的字符缓冲，只在模态状态变化时拼接。</summary>
         private readonly StringBuilder _text = new StringBuilder(256);
         private EndlessArena _arena;
         private bool _opening;
@@ -94,7 +93,7 @@ namespace RevGame.Endless
         /// <summary>面板已处理的拒绝序号，打开新局时以当前服务状态为起点。</summary>
         private int _seenRejectionSerial;
         /// <summary>上一次刷新看到的状态，只用来判断“变化了没有”以触发动画。</summary>
-        private bool _modalShown, _bossShown, _startShown, _tipShown;
+        private bool _bossShown, _startShown, _tipShown;
         private int _shownLevel, _shownCards = -1, _shownSelected = -1, _shownKills;
         /// <summary>暂停等模态状态的落屏输入。状态相同直接返回，避免反复拼装祝福和选项说明。</summary>
         private (EndlessPhase phase, int first, int second, int third, int eventKind, int circuit, int rerolls,
@@ -107,7 +106,7 @@ namespace RevGame.Endless
         private Tween _heartTween, _xpTween, _bossTween;
         /// <summary>开战按钮的呼吸动画（RevUIAnim.Breathe），按钮隐藏时停止。</summary>
         private RevUIAnimHandle _startBreath;
-        private RectTransform _top, _modalRect, _levelRect, _tipRect, _bossRect, _startRect;
+        private RectTransform _top, _levelRect, _tipRect, _bossRect, _startRect;
         private static readonly Color DimCard = new Color(.72f, .70f, .68f);
         private static readonly string[] BreakthroughNames =
         {
@@ -138,6 +137,7 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .15f, onDone, owner: this);
         }
+        /// <summary>绑定安全区、手牌和现有模态节点。子 Part 持有模态控件与动画。</summary>
         protected override void OnBindView()
         {
             // 顶部状态和底部手牌分别使用对应安全边缘，中间棋盘与弹窗按设计框布局。
@@ -148,7 +148,7 @@ namespace RevGame.Endless
                 bottomNodes: new[] { "bottom", "tip", "start" });
             _heartImage = _heartFill.GetComponent<Image>();
             _top = (RectTransform)transform.Find("top");
-            _modalRect = (RectTransform)_modal.transform;
+            _runModal = RevUIPart.Attach<EndlessRunModalPart>(this, _modal);
             _levelRect = (RectTransform)transform.Find("level");
             _tipRect = (RectTransform)_tip.transform;
             _bossRect = (RectTransform)_boss.transform;
@@ -163,12 +163,6 @@ namespace RevGame.Endless
                 _cardNames[i] = card.Find("label").GetComponent<Text>();
             }
             BindCardDrag();
-            for (int i = 0; i < _choices.Length; i++)
-            {
-                Transform choice = transform.Find("modal/choice" + i);
-                _choices[i] = choice.gameObject;
-                _choiceTexts[i] = choice.Find("label").GetComponent<Text>();
-            }
         }
         /// <summary>打开新一轮 HUD 并开始观察本轮提示。旧局的拒绝在新开时不再播放。</summary>
         protected override void OnOpen()
@@ -492,25 +486,18 @@ namespace RevGame.Endless
         private void RefreshModal(EndlessRun run)
         {
             bool modal = run.phase == EndlessPhase.Upgrade || run.phase == EndlessPhase.Event || run.phase == EndlessPhase.Circuit || run.phase == EndlessPhase.Paused || run.phase == EndlessPhase.Result;
-            Show(_modal, modal);
             if (!modal)
             {
-                _modalShown = false;
+                _runModal.Hide();
                 return;
             }
             var stamp = (run.phase, run.choices[0], run.choices[1], run.choices[2], run.eventKind, run.circuit,
                 run.rerolls, run.level, run.score, run.kills + run.invaderKills, run.bossKills,
                 Service.RunSavePending, Service.RecordSavePending, run.scoreStopped);
-            if (_modalShown && _modalStamp.Equals(stamp))
+            if (_runModal.IsVisible && _modalStamp.Equals(stamp))
             {
                 return;
             }
-            if (!_modalShown)
-            {
-                RevUIAnim.PopIn(_modalRect, .32f, null, this);
-            }
-            PopChoices();
-            _modalShown = true;
             _modalStamp = stamp;
             string left = null, middle = null, right = null, title;
             if (run.phase == EndlessPhase.Upgrade)
@@ -571,20 +558,9 @@ namespace RevGame.Endless
                 }
                 middle = "返回大厅";
             }
-            Set(_modalTitle, title);
-            SetChoice(0, left);
-            SetChoice(1, middle);
-            SetChoice(2, right);
-            Show(_reroll, run.phase == EndlessPhase.Upgrade && run.rerolls > 0);
-            Show(_modalClose, run.phase == EndlessPhase.Paused);
-        }
-        private void SetChoice(int index, string text)
-        {
-            Show(_choices[index], text != null);
-            if (text != null)
-            {
-                Set(_choiceTexts[index], text);
-            }
+            _runModal.Present(title, left, middle, right,
+                reroll: run.phase == EndlessPhase.Upgrade && run.rerolls > 0,
+                canResume: run.phase == EndlessPhase.Paused);
         }
         /// <summary>把已有的祝福拼成一行，放在暂停页。战斗时不占屏幕，想看的时候暂停看。</summary>
         private string BuildSummary(EndlessRun run)
@@ -661,7 +637,7 @@ namespace RevGame.Endless
         private void ConfirmFinish()
         {
             EndlessRun run = Service.Run;
-            _runConfirmation = new GameConfirmation(_choices[2].GetComponent<Button>(), "结算并结束本局？",
+            _runConfirmation = new GameConfirmation(_runModal.RightStyle, "结算并结束本局？",
                 "结算后会保留本局战绩，此局将无法继续。", "结算本局", "取消", () =>
                 {
                     if (ReferenceEquals(Service.Run, run) && run.phase == EndlessPhase.Paused)
@@ -682,7 +658,7 @@ namespace RevGame.Endless
                 return;
             }
             EndlessRun run = Service.Run;
-            _runConfirmation = new GameConfirmation(_choices[1].GetComponent<Button>(), "结算尚未保存完整",
+            _runConfirmation = new GameConfirmation(_runModal.MiddleStyle, "结算尚未保存完整",
                 "现在返回大厅，可能无法在大厅查看本次完整战绩。", "返回大厅", "留在本页", () =>
                 {
                     if (ReferenceEquals(Service.Run, run) && run.phase == EndlessPhase.Result)
@@ -719,30 +695,31 @@ namespace RevGame.Endless
             Service.Pause();
             RefreshView();
         }
-        [RevButtonClick("modal/choice0")] private void Choice0()
+        /// <summary>将 Part 的同步按钮意图交回现有业务入口。确认在途时保留当前阶段。</summary>
+        protected override void OnPartChanged(RevUIPart part)
         {
-            Choice(0);
-        }
-        [RevButtonClick("modal/choice1")] private void Choice1()
-        {
-            Choice(1);
-        }
-        [RevButtonClick("modal/choice2")] private void Choice2()
-        {
-            Choice(2);
-        }
-        [RevButtonClick("modal/modalClose")] private void CloseModal()
-        {
-            // 暂停页的叉 = 继续战斗；其它弹窗不显示这个叉（必须做出选择）。
-            if (_runConfirmation?.IsOpen != true && Service.Run.phase == EndlessPhase.Paused)
+            if (!ReferenceEquals(part, _runModal) || _runConfirmation?.IsOpen == true)
             {
-                Service.Pause();
+                return;
             }
-            RefreshView();
-        }
-        [RevButtonClick("modal/reroll")] private void Reroll()
-        {
-            Service.Reroll();
+
+            switch (_runModal.RequestedCommand)
+            {
+                case EndlessModalCommand.Left:
+                case EndlessModalCommand.Middle:
+                case EndlessModalCommand.Right:
+                    Choice((int)_runModal.RequestedCommand);
+                    return;
+                case EndlessModalCommand.Resume:
+                    if (Service.Run.phase == EndlessPhase.Paused)
+                    {
+                        Service.Pause();
+                    }
+                    break;
+                case EndlessModalCommand.Reroll:
+                    Service.Reroll();
+                    break;
+            }
             RefreshView();
         }
         [RevButtonClick("bottom/card0")] private void Card0()
@@ -760,20 +737,6 @@ namespace RevGame.Endless
         [RevButtonClick("bottom/card3")] private void Card3()
         {
             Card(3);
-        }
-        /// <summary>
-        /// 三张选项错开 0.07 秒依次从 0 回弹放大（BossIntroPanel 同款 OutBack）。
-        /// 这里用 DOTween 而不是 RevUIAnim：RevUIAnim 会把第一次播放时的缩放记成“原始大小”，先缩到 0 再播会被记成 0。
-        /// </summary>
-        private void PopChoices()
-        {
-            for (int i = 0; i < _choices.Length; i++)
-            {
-                Transform choice = _choices[i].transform;
-                choice.DOKill(false);
-                choice.localScale = Vector3.zero;
-                choice.DOScale(1f, .3f).SetDelay(.08f + i * .07f).SetEase(Ease.OutBack).SetUpdate(true);
-            }
         }
         private void BossBarArrived()
         {
@@ -833,7 +796,8 @@ namespace RevGame.Endless
         /// <summary>打开/关闭时清空“上次看到的状态”，停掉动画并还原尺寸，面板复用时不会带着上一局的缩放或位置。</summary>
         private void ResetAnimationState()
         {
-            _modalShown = _bossShown = _startShown = _tipShown = false;
+            _runModal.Hide();
+            _bossShown = _startShown = _tipShown = false;
             _bannerSerial = Service.BannerSerial;
             _bannerUntil = 0;
             _banner.SetActive(false);
@@ -858,7 +822,7 @@ namespace RevGame.Endless
             RevUIAnim.StopAllOf(this);
             RectTransform[] animated =
             {
-                _top, _modalRect, _levelRect, _tipRect, _bossRect, _startRect
+                _top, _levelRect, _tipRect, _bossRect, _startRect
             };
             for (int i = 0; i < animated.Length; i++)
             {
@@ -870,11 +834,6 @@ namespace RevGame.Endless
             {
                 _cards[i].transform.DOKill(true);
                 _cards[i].transform.localScale = Vector3.one;
-            }
-            for (int i = 0; i < _choices.Length; i++)
-            {
-                _choices[i].transform.DOKill(true);
-                _choices[i].transform.localScale = Vector3.one;
             }
         }
         /// <summary>退出时先关闭确认遮挡，再停止输入、计时和持有的棋盘表现。</summary>

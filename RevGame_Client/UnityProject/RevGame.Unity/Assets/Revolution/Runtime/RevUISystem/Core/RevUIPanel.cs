@@ -615,6 +615,7 @@ namespace Revolution
             ++LifetimeVersion;
             ReleaseOpenBindings();
             RevUIPart.CancelCreates(this);
+            CloseParts();
 
             RevUIPart[] parts = GetComponentsInChildren<RevUIPart>(true);
             for (int i = 0; i < parts.Length; i++) RevUIAnim.StopAllOf(parts[i]);
@@ -640,10 +641,35 @@ namespace Revolution
             for (int i = 0; i < parts.Length; i++) parts[i].InternalOpen();
         }
 
+        /// <summary>关闭本次面板的所有 Part，由组件决定保留实例还是销毁并归还资源。</summary>
         private void CloseParts()
         {
             RevUIPart[] parts = GetComponentsInChildren<RevUIPart>(true);
-            for (int i = 0; i < parts.Length; i++) parts[i].InternalClose();
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i] != null)
+                {
+                    parts[i].CloseForHost();
+                }
+            }
+        }
+
+        /// <summary>从后放置的活跃子视图开始尝试返回。子视图消费后保留整个面板。</summary>
+        internal bool TryBackToPart()
+        {
+            if (!IsOpened)
+            {
+                return false;
+            }
+            RevUIPart[] parts = GetComponentsInChildren<RevUIPart>();
+            for (int i = parts.Length - 1; i >= 0; i--)
+            {
+                if (parts[i] != null && ReferenceEquals(parts[i].Host, this) && parts[i].TryHandleBack())
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // ============================================================

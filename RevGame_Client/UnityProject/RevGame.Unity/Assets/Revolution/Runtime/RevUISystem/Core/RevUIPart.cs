@@ -132,6 +132,15 @@ namespace Revolution
         /// <summary>通知宿主"我这儿变了"（宿主在 OnPartChanged 里决定怎么协调）</summary>
         protected void NotifyHost() => Host?.NotifyPartChanged(this);
 
+        /// <summary>宿主关闭时是否立即销毁本实例并归还资源。按需打开的弹层可以开启，节点级 Part 默认跟随宿主复用。</summary>
+        protected virtual bool ReleaseOnHostClose => false;
+
+        /// <summary>宿主接受返回请求时，活跃的 Part 可以先处理。返回 true 表示保留宿主面板。</summary>
+        protected virtual bool OnPartBack()
+        {
+            return false;
+        }
+
         // ============================================================
         // 交互回调（与面板同名同款：不想写绑定字段就用节点名分发）
         // ============================================================
@@ -167,6 +176,39 @@ namespace Revolution
         // ============================================================
         // 创建 / 销毁（预制体 Part 用）
         // ============================================================
+
+        /// <summary>
+        /// 将节点级 Part 装到面板已有的子节点上，同节点重复调用会复用同类型组件。
+        /// 通常在宿主 OnBindView 调用，框架随宿主打开和关闭。已打开的宿主会立即交付 Part。
+        /// </summary>
+        public static T Attach<T>(RevUIPanel host, GameObject node) where T : RevUIPart
+        {
+            if (host == null || node == null || node == host.gameObject || !node.transform.IsChildOf(host.transform))
+            {
+                throw new ArgumentException("节点级 Part 必须挂在有效宿主面板的子节点上。");
+            }
+            if (host.State == RevUIPanelState.Closing || RevUIPartMeta.Resolve(typeof(T)).IsPrefab)
+            {
+                throw new InvalidOperationException("关闭中的面板不能装配 Part，独立预制体请使用 Create。");
+            }
+
+            // 节点和组件由宿主回收。保持同一实例和既有控件绑定，避免重入重复监听。
+            T part = node.GetComponent<T>();
+            if (part == null)
+            {
+                part = node.AddComponent<T>();
+            }
+            if (part.Host != null && !ReferenceEquals(part.Host, host))
+            {
+                throw new InvalidOperationException("已绑定的 Part 不能转交其他宿主。");
+            }
+            part.InternalInit(host);
+            if (part != null && host.IsOpened)
+            {
+                part.InternalOpen();
+            }
+            return part;
+        }
 
         /// <summary>
         /// 在宿主里创建（或复用）一个**预制体 Part**。
@@ -381,6 +423,23 @@ namespace Revolution
             RevUIAnim.StopAllOf(this);                     // 与面板一致：关闭时不留以 Part 为 owner 的残余动画
             RevUILog.Guard($"{GetType().Name}.OnPartClose", OnPartClose);
             RevEvent.RemoveAllByOwner(this);               // 一行防泄漏（同面板）
+        }
+
+        /// <summary>关闭宿主持有的 Part。按需弹层可声明关宿主时同时归还资源。</summary>
+        internal void CloseForHost()
+        {
+            if (IsOpened && ReleaseOnHostClose)
+            {
+                ClosePart();
+                return;
+            }
+            InternalClose();
+        }
+
+        /// <summary>只有属于本次打开且正在显示的 Part 可以消耗返回请求。</summary>
+        internal bool TryHandleBack()
+        {
+            return IsOpened && isActiveAndEnabled && OnPartBack();
         }
 
         private void ReleaseHeldResource()
