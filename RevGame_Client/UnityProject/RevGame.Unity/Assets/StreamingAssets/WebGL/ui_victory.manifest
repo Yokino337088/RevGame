@@ -3,13 +3,13 @@ CRC: 64906019
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: d33f91c07c61d83530c3a0611ff878cc
+    Hash: b5dd80d6ccdc675e953a6f5505341c2a
   TypeTreeHash:
     serializedVersion: 2
     Hash: 0a7d63393e7199bebe20d8523fd656fd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d33f91c07c61d83530c3a0611ff878cc
+    Hash: b5dd80d6ccdc675e953a6f5505341c2a
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -51,6 +51,6 @@ Assets:
 - Assets/GameRes/UI/Panel/Victory/BossVictoryPanel.prefab
 - Assets/GameRes/UI/Panel/Victory/BossIntroPanel.prefab
 Dependencies:
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui"

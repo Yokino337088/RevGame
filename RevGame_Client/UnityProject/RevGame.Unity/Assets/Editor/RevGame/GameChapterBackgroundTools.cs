@@ -457,12 +457,16 @@ namespace RevGame.Editor
             }
             Require(string.IsNullOrEmpty(presentation.BackgroundLoadError), "背景交接成功且无错误");
         }
+        /// <summary>验证第一章用原图集地址加载新版宽屏原画和星光 Shader。</summary>
         private static void CheckTutorial(GamePresentation presentation)
         {
-            Require(presentation.BackgroundChapter == 1 && presentation.BackgroundTextureName == OriginalBackgroundName, "第一章仍使用原图");
+            Require(presentation.BackgroundChapter == 1 && presentation.BackgroundTextureName == OriginalBackgroundName, "星落小径保持第一章图集地址");
             Require(presentation.BackgroundRenderer.sprite != null, "第一章图集Sprite可画");
+            Rect artwork = presentation.BackgroundRenderer.sprite.rect;
+            Require(Mathf.Abs(artwork.width / artwork.height - 16f / 9f) < .02f, "星落小径为宽屏原画");
             Material material = presentation.BackgroundRenderer.sharedMaterial;
-            Require(material != null && material.name == "ArcaneScene" && material.shader.name == "RevGame/Background/Chapter01_Tutorial", "第一章保留原材质参数并使用专用Shader");
+            Require(material != null && material.name == "ArcaneScene" && material.shader.name == "RevGame/Background/Chapter01_Tutorial"
+                && material.HasProperty("_MistColor"), "第一章使用星落小径星光材质");
 
             if (RevResBootstrap.UseABInEditor)
             {

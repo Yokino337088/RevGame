@@ -111,7 +111,7 @@ namespace RevGame.Services
             }
             return BeginCampaignAtRound(chapter, 1);
         }
-        /// <summary>普通入口与开发Boss直达共享战役重置；回合号来自关卡配置，不另造测试敌阵或胜负规则。</summary>
+        /// <summary>普通入口与开发章回直达共享战役重置。敌阵、手牌与胜负沿用真实配置。</summary>
         private bool BeginCampaignAtRound(int chapter, int round)
         {
             if (LevelCatalog.GetRound(chapter, round) == null)
@@ -136,26 +136,32 @@ namespace RevGame.Services
             return StartRound(chapter, round);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>开发专用：不要求前章解锁，按该章真实Boss回合开新战役；不写通关/奖励存档。</summary>
+        /// <summary>开发版 Boss 测试与原有规则检查共用的第十回合开局入口。</summary>
         public bool BeginBossCampaignForDevelopment(int chapter)
         {
-            // 先校验章号，拒绝时不能清掉当前棋盘、增益或手牌。
-            if (chapter < 1 || chapter > Consts.ChapterCount)
-            {
-                return Reject("Boss章节只允许1～" + Consts.ChapterCount);
-            }
-            var target = LevelCatalog.GetRound(chapter, Balance.BossRoundIndex);
+            return BeginCampaignRoundForDevelopment(chapter, Balance.BossRoundIndex);
+        }
 
-            if (target == null || !target.IsBoss)
+        /// <summary>开发专用：新 Battle 域按章回重开战役并清旧强化，进入时不发通关或奖励。</summary>
+        internal bool BeginCampaignRoundForDevelopment(int chapter, int round)
+        {
+            // 先校验目标和强化的归属，失败时保留当前盘面。
+            if (chapter < 1 || chapter > Consts.ChapterCount || round < 1 || round > Balance.BossRoundIndex)
             {
-                return Reject("目标章节缺少Boss回合配置");
+                return Reject("章回超出配置范围");
+            }
+            var target = LevelCatalog.GetRound(chapter, round);
+
+            if (target == null || (round == Balance.BossRoundIndex && !target.IsBoss))
+            {
+                return Reject("目标章回缺少有效配置");
             }
             if (_automationBoostOwner != null && _automationBoostOwner != this)
             {
                 return Reject("另一份自动化仍持有战斗增益，请先结束该测试");
             }
             ClearAutomationBoost(this);
-            return BeginCampaignAtRound(chapter, Balance.BossRoundIndex);
+            return BeginCampaignAtRound(chapter, round);
         }
 #endif
 

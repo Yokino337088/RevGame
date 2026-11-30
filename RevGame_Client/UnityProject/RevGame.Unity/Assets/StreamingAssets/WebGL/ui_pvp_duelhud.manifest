@@ -3,13 +3,13 @@ CRC: 3078402778
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 936bb2ccd6f27f4275c455a0a1d764b6
+    Hash: bf2b3efc722e53547ec775b811c9e563
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 597ff65b0b5805584ce760352a2e73fd
+    Hash: cfc015c6dae34171c01fd94c55a5c879
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 936bb2ccd6f27f4275c455a0a1d764b6
+    Hash: bf2b3efc722e53547ec775b811c9e563
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -27,9 +27,9 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 242baf7c9a3f443d837348322dce77cb, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -62,8 +62,8 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_duelhud
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pvpdefeat
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_duelhud"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pvpdefeat"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk"

@@ -161,7 +161,11 @@ namespace RevGame.Editor
                 AssetDatabase.CreateAsset(material, path);
                 material.SetFloat("_Strength", strength);
                 material.SetFloat("_Speed", speed);
-                material.SetFloat("_ArtBlend", artBlend);
+                // 第一章现为独立原画和星光。仍用漩涡混合的材质才设置旧属性。
+                if (shader.FindPropertyIndex("_ArtBlend") >= 0)
+                {
+                    material.SetFloat("_ArtBlend", artBlend);
+                }
             }
             // 已有资产保留用户调好的强度和速度；只核对Shader归属，不每次执行都重置美术调参。
             material.shader = shader;

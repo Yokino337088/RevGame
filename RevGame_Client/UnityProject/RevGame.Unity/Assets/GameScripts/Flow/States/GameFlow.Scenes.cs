@@ -168,7 +168,7 @@ namespace RevGame.Flow
             get
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-                if (_bossDevelopmentEntering)
+                if (_roundDevelopmentEntering)
                 {
                     return true;
                 }

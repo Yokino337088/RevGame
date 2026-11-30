@@ -3,13 +3,13 @@ CRC: 2625783246
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 99e1fe6279230e1a200cb189eb5de3f7
+    Hash: 64fb8eb5dd8241f20812f5112219e492
   TypeTreeHash:
     serializedVersion: 2
     Hash: 16a24302a63592c9439dc87edf47fbf7
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 99e1fe6279230e1a200cb189eb5de3f7
+    Hash: 64fb8eb5dd8241f20812f5112219e492
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -69,8 +69,8 @@ Assets:
 - Assets/GameRes/UI/Panel/LevelSelectPanel.prefab
 - Assets/GameRes/UI/Panel/HomePanel.prefab
 Dependencies:
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_background
-- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_background"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui"

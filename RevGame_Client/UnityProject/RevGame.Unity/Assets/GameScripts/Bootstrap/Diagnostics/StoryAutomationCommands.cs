@@ -41,6 +41,17 @@ namespace RevGame.Bootstrap
             }, owner: Owner);
 #endif
             RevRuntimeAutomation.Register("story.state", "查询剧情、教学与隔离进度", Empty, _ => State(), readOnly: true, owner: Owner);
+            const string roundSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1},\"round\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"chapter\",\"round\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("campaign.round.ready", "只读指定章回的真实准备状态，可等待 ready=true", roundSchema, json =>
+            {
+                var args = JsonUtility.FromJson<CampaignRoundArgs>(json);
+                return GameGmCommands.CampaignRoundReadiness(args.chapter, args.round);
+            }, readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("campaign.board", "只读当前章回、计时、手牌和活棋的结构化数据", Empty, _ =>
+                GameGmCommands.CampaignBoardState(), readOnly: true, owner: Owner);
+            const string cardSchema = "{\"type\":\"object\",\"properties\":{\"cardId\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"cardId\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("campaign.card.legal", "从真实准备规则查询这张牌所有可用格，不改选牌状态", cardSchema, json =>
+                GameGmCommands.CampaignLegalCells(JsonUtility.FromJson<CampaignCardArgs>(json).cardId), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("yaya.portrait-bundles", "只读鸦鸦差分的图集租约与实际已加载 AB", Empty, _ =>
                 RevServices.GetRequired<RevGame.View.GameSpriteAtlasService>().PortraitSnapshot(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("story.next", "直接推进到下一句，玩家点击效果通过 ui.click 验证", Empty, _ => new Dictionary<string, object> { ["accepted"] = RevServices.GetRequired<GameFlow>().AdvanceStory() }, owner: Owner);
@@ -82,6 +93,24 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("tutorial.finish", "完成实操后进入第一章", Empty, _ => Accepted(RevServices.GetRequired<GameFlow>().CompleteTutorial()), owner: Owner);
             RevRuntimeAutomation.Register("story.preview", "原地预览对白与篇章背景，不更改战役或存档", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"additionalProperties\":false}", json =>
                 Accepted(RevServices.GetRequired<GameFlow>().PreviewStoryForTest(JsonUtility.FromJson<PreviewArgs>(json).id)), owner: Owner);
+        }
+
+        /// <summary>查准备界面时的章回预期，数据来自 RevMCP 参数。</summary>
+        [System.Serializable]
+        private sealed class CampaignRoundArgs
+        {
+            /// <summary>章号从 1 起，实际范围按当前关卡配置。</summary>
+            public int chapter;
+            /// <summary>章内回合从 1 起，包括 Boss 回合。</summary>
+            public int round;
+        }
+
+        /// <summary>合法格查询只接收当前手牌槽的稳定编号。</summary>
+        [System.Serializable]
+        private sealed class CampaignCardArgs
+        {
+            /// <summary>手牌的唯一编号，打出或换牌后旧编号不再生效。</summary>
+            public int cardId;
         }
         public static void Unregister()
         {

@@ -358,8 +358,12 @@ namespace RevGame.Services
             {
                 return EyeStones > 0 && CanCompleteEye(pos);
             }
-            HandCard card = _hand.Find(SelectedCardId);
+            return CanPlayPreparationCardAt(_hand.Find(SelectedCardId), pos);
+        }
 
+        /// <summary>对已知的手牌执行同一套无副作用预检。选中牌高亮和开发态指定编号查询共用规则。</summary>
+        private bool CanPlayPreparationCardAt(HandCard card, BoardPos pos)
+        {
             if (card == null || CardsRemaining <= 0)
             {
                 return false;
@@ -371,6 +375,13 @@ namespace RevGame.Services
             int size = PieceCatalog.PlayerBodySize(card.Star);
             return _board.CanFit(pos, size, GameSide.Player, respectEnemyEyes: false);
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>编辑器和测试包用此入口查询一张手牌的合法格，查询过程不会选牌。</summary>
+        internal bool CanPlayTestCardAt(int cardId, BoardPos pos)
+        {
+            return Phase == GamePhase.Prepare && CanPlayPreparationCardAt(_hand.Find(cardId), pos);
+        }
+#endif
         /// <summary>先完整校验，再落子和扣牌；失败时手牌、额度、棋盘都保持原样。</summary>
         public bool TryPlayCard(int cardId, BoardPos pos)
         {

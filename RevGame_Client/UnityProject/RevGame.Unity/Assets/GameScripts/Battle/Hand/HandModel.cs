@@ -74,6 +74,22 @@ namespace RevGame.Battle
             HandCard card = Find(id);
             return card != null && _cards.Remove(card);
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>在同一个手牌槽替换为指定图鉴牌。产生新编号，使已缓存的旧操作不能误用新牌。</summary>
+        internal HandCard ReplaceForDevelopment(int id, PieceKind kind, StarTier star)
+        {
+            for (int index = 0; index < _cards.Count; index++)
+            {
+                if (_cards[index].Id == id)
+                {
+                    var card = new HandCard(_nextId++, kind, star);
+                    _cards[index] = card;
+                    return card;
+                }
+            }
+            return null;
+        }
+#endif
         internal void Clear()
         {
             _cards.Clear();

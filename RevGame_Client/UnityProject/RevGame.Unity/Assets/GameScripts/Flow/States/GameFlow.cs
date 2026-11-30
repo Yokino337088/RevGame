@@ -114,7 +114,7 @@ namespace RevGame.Flow
             _presentedChapter = 0;
             FinalBossStoryShown = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            _bossDevelopmentStartPending = false;
+            _developmentRoundPending = 0;
 #endif
             _chapter = chapter;
             // 在启动异步流程前占用互斥，按钮与 GM 连点只能产生同一个交接句柄。
@@ -308,10 +308,12 @@ namespace RevGame.Flow
                     var battle = RevServices.GetRequired<IBattleService>();
                     bool started;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-                    // 只有开发包能走这条分支：GM 可以让这一场直接以指定章节的 Boss 战开局，正式包一律正常开章。
-                    bool bossStart = _owner._bossDevelopmentStartPending;
-                    _owner._bossDevelopmentStartPending = false;
-                    started = bossStart ? ((BattleService)battle).BeginBossCampaignForDevelopment(_owner._chapter) : battle.BeginCampaign(_owner._chapter);
+                    // 新 Battle 域只消费一次开发回合号，零仍正常开章。初始化在表现和计时启动之前。
+                    int developmentRound = _owner._developmentRoundPending;
+                    _owner._developmentRoundPending = 0;
+                    started = developmentRound > 0
+                        ? ((BattleService)battle).BeginCampaignRoundForDevelopment(_owner._chapter, developmentRound)
+                        : battle.BeginCampaign(_owner._chapter);
 
 #else
                     started = battle.BeginCampaign(_owner._chapter);

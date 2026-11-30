@@ -44,7 +44,7 @@ Material:
     - _PixelFilter: 745
     - _PreviewTime: -1
     - _Rainbow: 0
-    - _Speed: 0.51
+    - _Speed: 0.48
     - _SpinAmount: 0.3
     - _SpinRotation: -2
     - _Stencil: 0
@@ -52,13 +52,14 @@ Material:
     - _StencilOp: 0
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
-    - _Strength: 1
+    - _Strength: 0.9
     - _SwirlScale: 30
     - _UseUIAlphaClip: 0
     m_Colors:
     - _ArtUvRect: {r: 0, g: 0, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _GlowColor: {r: 1, g: 0.8, b: 0.37999994, a: 1}
+    - _GlowColor: {r: 1, g: 0.86, b: 0.94, a: 1}
+    - _MistColor: {r: 0.54, g: 0.49, b: 0.91, a: 1}
     - _SwirlColorA: {r: 0.78616345, g: 0.21013789, b: 0.5605673, a: 1}
     - _SwirlColorB: {r: 0.45999992, g: 0.19999996, b: 0.62, a: 1}
     - _SwirlColorC: {r: 0.27245748, g: 0.45757678, b: 0.70440245, a: 1}

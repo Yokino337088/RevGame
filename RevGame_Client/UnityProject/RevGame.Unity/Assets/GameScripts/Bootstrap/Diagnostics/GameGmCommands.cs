@@ -112,6 +112,8 @@ namespace RevGame.Bootstrap
                     return text.ToString();
                 });
                 RegisterBossChapterCommands();
+                RegisterCampaignTestingCommands();
+                RegisterCampaignTacticsCommands();
                 RegisterCommand("RevGame/声音设置", "打开玩家声音设置面板，accepted表示已接受异步加载", args =>
                 {
                     if (!RevServices.GetRequired<GameFlow>().OpenAudioSettings())
@@ -635,21 +637,25 @@ namespace RevGame.Bootstrap
                 }
                 return "accepted";
             });
+
+        }
+        /// <summary>Editor测试宿主不进入正式构建；只允许这里列出的固定方法，不接受任意反射目标。</summary>
+        private static string AgentBalanceCall(string method, params object[] arguments)
+        {
+            var type = Type.GetType("RevGame.Editor.GameBalanceAgentSession, Assembly-CSharp-Editor", true);
+            return (string)type.GetMethod(method).Invoke(null, arguments);
+        }
+#endif
+
+        /// <summary>Editor 与测试包共用的战术操作，均使用真实手牌和换位规则。</summary>
+        private static void RegisterCampaignTacticsCommands()
+        {
             RegisterCommand("RevGame/战术布阵", "隔离测试：balanced/ranged/frontline策略用真实手牌部署，保留正常阵容规模，不加属性", args =>
             {
-                var battle = RequireBattle();
+                RequireIsolatedCampaignTest();
+                IBattleService battle = RequireCampaignPreparation();
                 string strategy = args.Str(0, "balanced");
-
-                if (!RevServices.GetRequired<StoryProgress>().IsIsolated || battle.Phase != GamePhase.Prepare
-                    || RevServices.GetRequired<GameFlow>().IsGameplayBlocked)
-                {
-                    throw new RevGMUsageException("需要隔离测试且准备已交付");
-                }
-                if (strategy != "balanced" && strategy != "ranged" && strategy != "frontline")
-                {
-                    throw new RevGMUsageException("未知布阵策略");
-                }
-                int played = 0, preference = strategy == "ranged" ? 1 : strategy == "frontline" ? -1 : 0;
+                int played = 0, preference = TestStrategy(strategy);
                 for (int n = 0; n < 6; n++)
                 {
                     int alive = 0;
@@ -692,13 +698,6 @@ namespace RevGame.Bootstrap
                 return from + "->" + to;
             });
         }
-        /// <summary>Editor测试宿主不进入正式构建；只允许这里列出的固定方法，不接受任意反射目标。</summary>
-        private static string AgentBalanceCall(string method, params object[] arguments)
-        {
-            var type = Type.GetType("RevGame.Editor.GameBalanceAgentSession, Assembly-CSharp-Editor", true);
-            return (string)type.GetMethod(method).Invoke(null, arguments);
-        }
-#endif
 
         /// <summary>真实玩家按钮覆盖：使用与点击GM相同的EventSystem链，保留遮罩、翻牌、禁用与阶段拒绝。</summary>
         private static string ClickPlayerButton(string path)

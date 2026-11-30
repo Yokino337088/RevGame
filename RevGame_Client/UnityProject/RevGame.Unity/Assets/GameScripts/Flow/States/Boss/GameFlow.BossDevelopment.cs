@@ -1,4 +1,4 @@
-// 六章Boss直达属于开发流程入口，不直接改场景或手牌；复用GameFlow的场景交割与BattleService真实配置。
+// 六章章回直达属于开发流程入口，复用 GameFlow 场景交割和 BattleService 真实配置。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using RevGame.Core;
 using RevGame.Data;
@@ -9,7 +9,6 @@ namespace RevGame.Flow
 {
     public sealed partial class GameFlow
     {
-#if UNITY_EDITOR
         /// <summary>只允许在隔离测试首页设置固定种子，避免测试配置影响正式存档或已开始的关卡。</summary>
         public void SetBalanceTestSeed(int seed)
         {
@@ -19,29 +18,33 @@ namespace RevGame.Flow
             }
             ((BattleService)RevServices.GetRequired<IBattleService>()).SetBalanceTestSeed(seed);
         }
-#endif
-
         /// <summary>开发启动装配提供自动化运行状态，流程只读取状态以避免两类测试入口争用。</summary>
         internal System.Func<bool> IsAutomationRunningForDevelopment { get; set; }
 
-        /// <summary>跨“旧战斗→首页→目标Boss”的整次请求互斥；两个内部过场之间也不能被另一条GM抢入。</summary>
-        private bool _bossDevelopmentEntering;
-        /// <summary>只在下一次Battle域交割消费；普通开局、失败和退出都清掉，不能污染后续正式战役。</summary>
-        private bool _bossDevelopmentStartPending;
-        /// <summary>整次直达请求是否仍在运行，供只读GM等待；不表示Boss已经开战。</summary>
+        /// <summary>直达期间阻止其它操作抢入，范围包括从旧战场退出和进入目标战场。</summary>
+        private bool _roundDevelopmentEntering;
+        /// <summary>待 Battle 域消费的开发回合号。零表示普通开章，消费、失败或普通开章时清零。</summary>
+        private int _developmentRoundPending;
+        /// <summary>供已发布的 Boss 就绪指令查询共用的直达状态。为真表示仍在交割。</summary>
         public bool IsBossDevelopmentEntering
         {
             get
             {
-                return _bossDevelopmentEntering;
+                return _roundDevelopmentEntering;
             }
         }
-        /// <summary>一次调用接受目标章请求。允许跳过剧情，但只取消展示，不伪造首次剧情/教学完成。</summary>
+        /// <summary>原 Boss GM 保留直达能力。接受请求后调用方等待棋盘和演出就绪。</summary>
         public bool EnterBossChapterForDevelopment(int chapter)
         {
-            if (_disposed || IsTransitioning || _bossDevelopmentEntering || IsAudioSettingsVisible || _loading != null)
+            return EnterChapterRoundForDevelopment(chapter, Balance.BossRoundIndex);
+        }
+
+        /// <summary>按真实配置进入指定章回。接单后重开测试战役，保留首通与教学的原始存档状态。</summary>
+        internal bool EnterChapterRoundForDevelopment(int chapter, int round)
+        {
+            if (_disposed || IsTransitioning || _roundDevelopmentEntering || IsAudioSettingsVisible || _loading != null)
             {
-                LastError = "请等待当前过场完成或关闭设置后再进入Boss关卡";
+                LastError = "请等待当前过场完成或关闭设置后再进入目标章回";
                 return false;
             }
             if (!_startupComplete || !GameConfig.IsLoaded || Screen == GameScreen.Exit)
@@ -49,9 +52,9 @@ namespace RevGame.Flow
                 LastError = "请先等待游戏完成启动";
                 return false;
             }
-            if (chapter < 1 || chapter > Consts.ChapterCount)
+            if (chapter < 1 || chapter > Consts.ChapterCount || round < 1 || round > Balance.BossRoundIndex)
             {
-                LastError = "Boss章节只允许1～" + Consts.ChapterCount;
+                LastError = "章回超出配置范围";
                 return false;
             }
             if (IsAutomationRunningForDevelopment?.Invoke() == true)
@@ -59,26 +62,28 @@ namespace RevGame.Flow
                 LastError = "自动化流程仍在运行，请先停止它";
                 return false;
             }
-            if (LevelCatalog.GetRound(chapter, Balance.BossRoundIndex)?.IsBoss != true)
+            var target = LevelCatalog.GetRound(chapter, round);
+            if (target == null || (round == Balance.BossRoundIndex && !target.IsBoss))
             {
-                LastError = "该章没有有效Boss回合配置";
+                LastError = "目标章回没有有效配置";
                 return false;
             }
+            // 只取消过场展示，随后由正式场景流程关闭旧域并清理资源。
             CancelStory();
             CancelBossVictory();
             CancelBossIntro();
             FinalBossStoryShown = false;
             IsTutorialActive = false;
             _tutorialReplay = false;
-            _bossDevelopmentEntering = true;
-            _bossDevelopmentStartPending = false;
+            _roundDevelopmentEntering = true;
+            _developmentRoundPending = 0;
             LastError = string.Empty;
             IsTransitioning = true;
-            EnterBossChapterAsync(chapter);
+            EnterChapterRoundAsync(chapter, round);
             return true;
         }
-        /// <summary>当前已是Battle时先正常退场，确保同一个FSM状态也会重新OnEnter，不直接重初始化框架。</summary>
-        private async void EnterBossChapterAsync(int chapter)
+        /// <summary>已经在战场时先正常退场，再由新 Battle 域消费回合号。失败或退出时归还互斥状态。</summary>
+        private async void EnterChapterRoundAsync(int chapter, int round)
         {
             try
             {
@@ -94,7 +99,7 @@ namespace RevGame.Flow
 
                 _chapter = chapter;
                 _presentedChapter = chapter;
-                _bossDevelopmentStartPending = true;
+                _developmentRoundPending = round;
                 IsTransitioning = true;
                 await SwitchSceneAsync(GameScreen.Battle);
             }
@@ -102,14 +107,14 @@ namespace RevGame.Flow
             {
                 if (!_disposed)
                 {
-                    LastError = "Boss关卡进入失败：" + error.Message;
-                    RevLog.Exception(error, "Boss直达流程未完成", "RevGame");
+                    LastError = "章回进入失败：" + error.Message;
+                    RevLog.Exception(error, "章回直达流程未完成", "RevGame");
                 }
             }
             finally
             {
-                _bossDevelopmentStartPending = false;
-                _bossDevelopmentEntering = false;
+                _developmentRoundPending = 0;
+                _roundDevelopmentEntering = false;
 
                 if (!_disposed)
                 {
