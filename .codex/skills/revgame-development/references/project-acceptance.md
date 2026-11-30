@@ -9,18 +9,16 @@
 - 材质、Shader、资产与 `.meta`、GUID、框架快照更新和部分 C# 规则可以自动检查。 PR 还会以 main 为基线检查脚本位置、原生库路径、各平台 AB 清单与文件摘要、新的外部插件和包来源。GitHub 日志中的 REV120 到 REV124 分别指向脚本、Shader、原生库、StreamingAssets 和第三方依赖。面板职责、中文注释质量、资源寿命与实际画面仍按本文件及当前专题验收。安装和诊断见 [Codex 插件与规范检查](../../../README.md)。
 - 交付代码前，按 [新手注释守则](code-and-comments.md) 核对实际改动中的声明和方法内关键实现。补齐遗漏、过期和不准确的注释。自动检查器通过后仍需完成这一步。
 
-## 编辑器自动化调用方式（2026-10-23 实测）
+## RevCLI 编辑器操作
 
-- 用户要求优先采用更快的通道。已有常驻MCP连接或需要连续多次操作时，优先复用同一个RevMCP stdio会话；只有一两条临时编辑器命令时，优先 `Revolution.RevCLI/rev.py --project <工程> --mode live call <真实动作ID>`，省去常驻服务的启动/握手成本。
-- 不再逐条启动 `rev_mcp.py ... call editor ...` 作为常规调用方式：本次状态查询/AB扫描中，其耗时高于直接CLI和常驻MCP。短命令优先合并在一次工具调用或现有pipeline中，避免重复启动、重复读大清单；Unity资产修改、构建、Play仍串行执行。
-- 会话首次使用、编译/域重载后按技能重新发现真实能力；不能为了速度跳过参数校验、业务断言、错误检查、资源依赖门禁或收尾。已有编辑器只用live，不另启batch Unity。
-- 测量范围是调用通道开销；AB构建本体仍调用同一套Unity/Revolution工具，不能宣称切换CLI/MCP会同比缩短打包时间。数据与边界见 `RevGame_Client/文档/进度同步/CLI与MCP速度对比-2026-10-23.md`。
+- 用 `Revolution.RevCLI/rev.py --project <工程> --mode live` 完成编辑器查询、修改、AB、导表、编译、Console、构建和 Play 开关。通过 `commands --live` 检查已登记的真实编辑动作。
+- 短命令可用现有 pipeline 合并。Unity 资产修改、构建和 Play 切换仍需串行。已有编辑器用 live，参数校验、资源依赖、编译错误和收尾都检查。
 
-## RevMCP连接与调用展示（2026-10-31用户要求）
+## RevMCP Play 业务验收
 
-- 后续游戏测试优先使用 `RevGame_Client/UnityProject/Revolution.RevMCP`，显式连接 `RevGame_Client/UnityProject/RevGame.Unity`，连续操作复用同一个常驻 stdio 会话。此要求优先于上述少量命令优先直接CLI的旧约定。
+- Play 业务测试必须使用本项目 `RevGame_Client/UnityProject/Revolution.RevMCP` 或绑定到同一工程的 Revolution 插件。Player 端额外核对真实 `runtime.json` 对应的 Build ID 和设备。禁止自写 Python 操控 Play、直接连接运行时服务或用 RevCLI 的游戏调用替代业务验收。
 - 先连接并执行真实 `rev_discover`；首次连接及编译/域重载后重新发现，再按运行期注册表通过 `rev_call` 调用完整GM名称。带断言与清理的测试计划使用 `rev_run`。
-- 在对话中明确展示实际 `rev_discover`、`rev_call`、`rev_run` 的调用顺序、关键参数、目的与结果。未执行的工具必须标明未执行，不能把直接CLI或Python Hub调用冒充MCP工具调用。
+- 在对话中展示实际的 `rev_discover`、`rev_call`、`rev_run` 顺序、关键参数、目的与结果。官方 RevMCP 的 `run -` 可以接收内联计划。已有的规范检查、字体、构建与离线规则命令各自验证本身的职责。
 - 连接成功不等于GM已注册或测试通过；编辑模式缺少运行期GM时如实说明。工具调用成功仍需核对业务断言与清理结果。
 
 ## 功能完整性与缺陷修复闭环

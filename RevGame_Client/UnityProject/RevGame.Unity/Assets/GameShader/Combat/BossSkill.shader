@@ -37,7 +37,7 @@ Shader "RevGame/Combat/BossSkill"
         [PerRendererData] _Shape ("预警形状 0圆 1方", Float) = 0
         [PerRendererData] _Additive ("叠加程度 0正常 1纯发光", Range(0,1)) = 0.6
         [PerRendererData] _FxUV ("当前Sprite在图集中的UV矩形", Vector) = (0,0,1,1)
-        [PerRendererData] _SkillPattern ("招式轮廓、密度、推进、宽度", Vector) = (0,0,0,0)
+        [PerRendererData] _SkillPattern ("招式轮廓、密度、推进、带阶段的宽度", Vector) = (0,0,0,0)
         [MaterialToggle] PixelSnap ("Pixel snap", Float) = 0
         [HideInInspector] _RendererColor ("RendererColor", Color) = (1,1,1,1)
         [HideInInspector] _Flip ("Flip", Vector) = (1,1,1,1)
@@ -122,7 +122,8 @@ Shader "RevGame/Combat/BossSkill"
                 float motif = _SkillPattern.x;
                 float detail = max(1.0, _SkillPattern.y);
                 float travel = (t - .45) * _SkillPattern.z;
-                float width = .025 + _SkillPattern.w * .12;
+                float character = abs(_SkillPattern.w);
+                float width = .032 + character * .139;
                 float edgeFade = saturate((1.0 - extent) * 7.0);
                 float radius = length(p);
                 half contour;
@@ -179,14 +180,14 @@ Shader "RevGame/Combat/BossSkill"
                 else if (motif < 8.5)
                 {
                     // 以折线画雷或断层，再用细侧线表明断裂方向。
-                    float twist = (TriangleRamp(p.x * detail + travel) - .5) * (.24 + _SkillPattern.w * .3);
+                    float twist = (TriangleRamp(p.x * detail + travel) - .5) * (.24 + character * .3);
                     contour = SoftBand(p.y - twist, width) * saturate((.93 - q.x) * 3.5);
                     contour += .44 * SoftBand(p.y + twist + .18, width * .55);
                 }
                 else if (motif < 9.5)
                 {
                     // 真实方向由世界几何给出，图形里的数道水浪或雪崩波峰沿纵轴推进。
-                    float crest = p.y + q.x * q.x * (.14 + _SkillPattern.w * .36) - travel;
+                    float crest = p.y + q.x * q.x * (.14 + character * .36) - travel;
                     contour = SoftBand(TriangleRamp(crest * detail * .55), width * 2.0) * saturate((.94 - q.x) * 3.7);
                 }
                 else if (motif < 10.5)
@@ -239,17 +240,27 @@ Shader "RevGame/Combat/BossSkill"
             // 格片只在当前格内给一个压缩的边缘冲击。全招的细节交给单独的主形态片。
             float4 SkillSignature(float2 p, float t)
             {
-                float envelope = smoothstep(0, .07, t) * (1 - smoothstep(.68, 1, t));
+                // 命中用短促的白热内芯和较慢的冷却尾段。蓄力保留有色暗沿，不在出招之前闪白。
+                float envelope = smoothstep(0, .045, t) * (1 - smoothstep(.61, 1, t));
+                half impact = step(.001, _SkillPattern.w) * saturate(1.0 - abs(t - .095) * 8.6);
                 [branch] if (_Shape > .5 && _Shape < 1.5)
                 {
-                    float extent = max(abs(p.x), abs(p.y));
-                    half border = SoftBand(extent - lerp(.42, .91, t), .23);
-                    return float4(_Tint.rgb * (1.0 + border * .43), border * envelope * .8);
+                    float2 q = abs(p);
+                    float extent = max(q.x, q.y) + min(q.x, q.y) * .18;
+                    half border = SoftBand(extent - lerp(.36, .91, t), .22);
+                    half crest = border * border;
+                    float3 rgb = _Tint.rgb * (.17 + crest * 1.24) + crest * impact * .49;
+                    return float4(rgb, saturate(border * 1.24) * envelope * .74);
                 }
 
                 half contour = SkillContour(p, t);
-                float4 effect = float4(lerp(_Tint.rgb * .25, _Tint.rgb * 1.43 + .26, contour),
-                    contour * envelope);
+                // 外圈偏暗，轮廓内沿由主题色逐级过渡到高亮能量芯；使用同一个距离结果完成合成。
+                half crest = saturate((contour - .28) * 1.56);
+                half energy = crest * crest;
+                float3 theme = _Tint.rgb * (.12 + crest * 1.64);
+                float3 inner = lerp(_Tint.rgb, float3(1.0, .96, .9), .55 + impact * .38);
+                float4 effect = float4(theme + inner * energy * (.28 + impact * .81),
+                    saturate(contour * (1.18 + impact * .31)) * envelope);
                 // 黑洞保留可遮住棋盘的小暗视界，危险格仍独立指示实际命中范围。
                 [branch] if (_Shape > 1.5)
                 {

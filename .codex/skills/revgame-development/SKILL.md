@@ -5,12 +5,13 @@ description: RevGame 玩法、UI、资源和验收的项目入口。按改动范
 
 # RevGame 项目开发
 
-以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。需要找源码或同类入口时查 [项目地图](references/project-map.md)。只加载当前命中的专题。纯 Skill 或文档修改用链接、导出和相关工具测试验收。
+以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，再按 [项目地图](references/project-map.md) 找状态所有者。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。
 
-日常 Unity 开发使用 Revolution 工具链。编辑器操作、资源、编译和 Console 走 RevCLI，实际玩法与 UI 回归走 RevMCP。通道缺项优先修复连接或补受控接线。桌面控制仅用于用户另行明确要求的任务。 [编译与验收细则](references/project-acceptance.md)
+Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用项目 RevMCP，执行真实发现、动作、断言及清理。禁止 AI 新写 Python 脚本驱动 Play 或直接调用运行时协议。已有 RevCLI、RevMCP、RevPolicy、导表与字体工具沿用正式入口。通道缺项优先修复连接或补受控接线。 [编译与验收细则](references/project-acceptance.md)
 
 | 任务 | 读取入口 |
 | --- | --- |
+| 代码检索、模块选址、项目规范与插件钩子 | [代码搜索库](references/code-knowledge.md) · [项目规范知识库](references/policy-knowledge.md) |
 | Revolution.Gal 章节背景、面板布局、剧情编辑、路线回归和自定义界面 | [Gal Skill](../revolution-gal/SKILL.md)。用户自有界面走 Gal 会话和宿主现有流程。项目既有 StoryBook 沿原入口。 |
 | UI 页面、弹层和 HUD | 动手前先判断谁负责打开、谁持有状态、谁负责回收。按 [Panel 和 Part 选型](../revolution-framework/references/ui-and-layering.md#panel-和-part-怎么选) 查设置的 `Create`、无尽暂停的 `Attach`，再按 [项目 UI 契约](references/project-contracts.md) 实施。 |
 | 玩法、流程或战斗 | [框架 Skill](../revolution-framework/SKILL.md) 的命中专题及 [项目契约](references/project-contracts.md)。玩法意图查 [六章策划案](../../../RevGame_Client/策划案/玩法拓展策划案.html) 或 [无尽策划案](../../../RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html)。 |

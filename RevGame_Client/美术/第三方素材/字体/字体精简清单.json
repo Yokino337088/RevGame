@@ -2,7 +2,7 @@
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
   "outputSha256": "97c02b4a212a322f454f34683640d15bcf96b5658ef9c65e6fbf07e019f6bb6c",
-  "inputDigest": "3b19e8225ef49f2afe3faf280005c6d3a10948ad430802dd70ef599d91208fbd",
+  "inputDigest": "721c7653392f25f373f7236477e1fef65204bbde7f4eeb9fac514af9460bc3ce",
   "originalBytes": 17002248,
   "outputBytes": 879688,
   "characterCount": 1957,
@@ -2633,7 +2633,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs",
-      "sha256": "24166f803ce3095ac45c90751be90b4c9a3c770850831c9ed6884d77ff21b662"
+      "sha256": "09041222442465b275db9cb0ab470582ced4553b8c721a29805ce2cb19968d1a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryPresentationPreview.cs",
@@ -3709,11 +3709,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/BoardView.BackgroundDepth.cs",
-      "sha256": "8f9ed60c253dd831d1f3761226ca8ebb49b04b48cbed5cb6b78724790f9cc9d1"
+      "sha256": "c69d9f88af8a4beb2358d833cd272be0f54fe7e4c2ee35660247d37907a2ac3e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/BoardView.cs",
-      "sha256": "e54fe5d975655a4bb1523032036063c5e35b10bbf02dbae146dfb0bd57d71057"
+      "sha256": "563236a6b49db2117a9d64fec754804f1908f71ea9c2a57b3e319f872be8977b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Boss/BoardView.BossArt.cs",
@@ -3737,7 +3737,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Cells/BoardCellView.cs",
-      "sha256": "b55757ab8ae7cec5446e1dde425b6a0f0679f3f2351572a84d20e73b870763a3"
+      "sha256": "195f8c041fb603e3132a302d8ce8521822c1d50685060b8d5a7bf770cc893d4e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Cells/BoardCellView.Magic.cs",
@@ -3745,7 +3745,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Cells/BoardCellView.Victory.cs",
-      "sha256": "c7c16c34ea2f21025d6639940b9569f637ae7c32c115a7d3e166b4cad24296ee"
+      "sha256": "801973db851e7b36b2e63a5ac5c784c77539180c49176b7bc4c1a4b7ccac5f3a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Feedback/BoardView.CampaignProbe.cs",
@@ -3797,7 +3797,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.cs",
-      "sha256": "bed3c5870293da70056a477d64fc6357f2b1fd9997480f5b53966fd16efb6033"
+      "sha256": "31efd0092ea9aacc6ed329620fc01ad366a48fcf011ffb6a3d5c12de19ccab16"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.Exclusive.cs",

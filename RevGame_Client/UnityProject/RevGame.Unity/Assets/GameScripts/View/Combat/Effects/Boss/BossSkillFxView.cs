@@ -271,6 +271,11 @@ namespace RevGame.View
             _onFinished = onFinished;
             _sequence = DOTween.Sequence();
             _skillPattern = BossSkillVisualStyle.For(info.Kind);
+            // 宽度的符号传递蓄力/命中阶段，共用同一个参数块，不增加每片写入次数。
+            if (telegraph)
+            {
+                _skillPattern.w = -_skillPattern.w;
+            }
             Vector3 center = Center(info.Origin, info.OriginSize);
             _pivot.position = center;
             Color tint = SkillTint(info.Kind, info.Enraged);

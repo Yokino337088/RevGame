@@ -10,6 +10,23 @@ namespace RevGame.View
         private bool _victoryWaveActive;
         private bool _victorySourceWasEnabled;
         private MaterialPropertyBlock _victorySurfaceProperties;
+        /// <summary>建棋盘时绑定的宿主。格面第一次离地和最后落回各通知一次，回池时清除。</summary>
+        private BoardView _surfaceMotionOwner;
+
+        /// <summary>将格层起落交给当前棋盘计数。重复绑定同一棋盘时沿用已有计数。</summary>
+        internal void BindSurfaceMotionOwner(BoardView owner)
+        {
+            if (_surfaceMotionOwner == owner)
+            {
+                return;
+            }
+            if (_victoryWaveActive)
+            {
+                _surfaceMotionOwner?.OnCellSurfaceLiftChanged(false);
+                owner?.OnCellSurfaceLiftChanged(true);
+            }
+            _surfaceMotionOwner = owner;
+        }
         /// <summary>每格准备一套波浪容器。预热只分配组件和缓存，实际波浪才绑定会显示的精灵和材质。</summary>
         private void EnsureVictoryVisuals()
         {
@@ -82,6 +99,8 @@ namespace RevGame.View
                     _victorySurface.sharedMaterial = null;
                     _victorySurface.SetPropertyBlock(null);
                 }
+                // 恢复真实底格后才允许静止深度遮罩回来，避免中间采到相机底色。
+                _surfaceMotionOwner?.OnCellSurfaceLiftChanged(false);
                 return;
             }
             if (starting)
@@ -109,6 +128,8 @@ namespace RevGame.View
                 _victorySurface.SetPropertyBlock(_victorySurfaceProperties);
                 _victorySurface.sortingLayerID = _victorySource.sortingLayerID;
                 _victorySurface.sortingOrder = _victorySource.sortingOrder;
+                // 旧深度网格固定在地面，实格离地之前先暂停它。
+                _surfaceMotionOwner?.OnCellSurfaceLiftChanged(true);
                 _victorySurface.enabled = _victorySourceWasEnabled;
                 _victorySource.enabled = false;
                 _victoryWaveActive = true;

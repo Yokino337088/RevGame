@@ -2,7 +2,10 @@
 
 RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Client/UnityProject/RevGame.Unity`。业务使用框架公开门面，异步用 `RevTask`，资源用逻辑路径。`Assets/Revolution` 是导出快照，框架修改回 Revolution 源仓库。
 
-- 开工查相关源码和实际注册能力。按 [项目 Skill](.codex/skills/revgame-development/SKILL.md) 选当前专题，保留已有工作区及暂存改动。
+- 编写和修改 Unity 源码时，在原始 RevGame Git 工作区操作。英文目录联接用于启动编辑器和打包。
+- Codex 在 RevGame 直接使用已有的 `main` 分支进行本仓库任务。不要为任务新建 Git 分支。
+- 开工先用 [代码搜索库](.codex/skills/revgame-development/references/code-knowledge.md) 定位模块所有者、符号与注册入口，再查相关源码和实际能力。按 [项目 Skill](.codex/skills/revgame-development/SKILL.md) 选专题，保留已有工作区及暂存改动。
+- 改动前查 [项目规范知识库](.codex/skills/revgame-development/references/policy-knowledge.md)。其中汇总脚本选址、生成文件来源、编辑器代码、资源、性能和交付门禁的正式入口。
 - 新增场景、页面命令和启动依赖优先沿用 [业务自动交付契约](.codex/skills/revolution-framework/references/automatic-delivery.md)。项目提供实际玩法许可、首屏、提交点、快照和恢复策略。第一章交接与存档回归可复用 [真实 AB 交付计划](tools/automation/first-chapter-delivery.json)。
 - 新增或修改手写代码时，按 [新手注释守则](.codex/skills/revgame-development/references/code-and-comments.md) 在类型和接口、字段和属性、方法和回调旁逐项写中文注释。关键实现写清原因、顺序、边界和收尾。简单行为一句话，复杂契约分段说明。交付前核对实际 diff 和新文件，方法体有改动时也检查声明注释。
 - 类、方法、属性和 `if` / `else if` / `else` 的大括号各占一行，方法参数与左括号同一行。移动 Unity 资产保留原 `.meta` 和 GUID。
@@ -16,7 +19,7 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 - 开发验收默认在 Unity Editor Play 完成。需要交付独立测试包或正式包时，优先使用 [GitHub GameCI 出包流程](.codex/skills/revgame-development/references/gameci-build-delivery.md)。本机手动打包主要用于排查特定工具链问题。确需在本机验证独立 Player 时走 RevCLI，新测试包统一输出到仓库根目录 `打包测试(不入库)/` 下的任务子目录。
 - 云端 Unity 构建按用户当次要求手动触发。Windows、Android 和 WebGL 分别使用对应的测试包或正式包入口。WebGL 构建先交付 Actions 产物，网页发布走现有发布流程。普通 push 和 PR 照常跑 RevGame 规范检查。目标为 `main` 的 PR 还要通过云端 `Unity 脚本编译`。出包使用所选提交里已生成的目标平台 `StreamingAssets` AB，构建前核对清单与 SHA-256，上传前核对同一批包内字节。资源更新后先生成并提交目标 AB。交付时核对远端提交、Build ID、包内资源和可下载产物。
 - 安卓普通远征以真实选关、手牌、战斗回合和 Boss 为主验收。低端机平均至少 45 FPS，整帧 P95 严格低于 40 ms，优先争取低于 35 ms。81 棋和其他固定压力用于容量、峰值和回归。
-- 游戏测试优先常驻项目 RevMCP。首次连接和域重载后执行 `rev_discover`，用真实 `rev_call` 或带断言和清理的 `rev_run`，报告实际动作及结果。Editor 已在线时用 live。详见 [验收与证据细则](.codex/skills/revgame-development/references/project-acceptance.md)。
+- Unity 编辑器操作必须使用项目 RevCLI，在线实例用 `--mode live`。场景、资源、导表、Shader、编译、编辑态设置、构建和进入/退出 Play 都走这条渠道。进入 Play 后的业务自动化必须使用项目 RevMCP。首次连接或域重载后执行 `rev_discover`，再用真实 `rev_call` 或带断言及 `finally` 清理的 `rev_run`。禁止 AI 自写 Python 脚本驱动 Play、直接发运行时工单或替代 RevMCP。项目已有 RevCLI、RevMCP、RevPolicy、字体和资源工具按各自正式入口运行。详见 [验收与证据细则](.codex/skills/revgame-development/references/project-acceptance.md)。
 - `.codex/skills` 和项目协作说明入库。确需另存的机器证据留 `.codex/work`，禁止 ZIP 与 Profiler 原始录制。Unity 缓存、生成工程文件、外部 AB 和安装包按 `.gitignore` 排除。
 - 自动化默认在对话汇报。计划和响应优先走内存，确需临时工单时放系统临时目录或项目忽略目录，消费后立即永久删除。`RevGame_Client/UnityProject/Revolution.RevMCP/results/` 禁止运行输出。
 - 用户明确要求才生成自动化测试报告。用 `reportDirectory` 写入用户指定的项目文档路径。只要求出报告时设 `report: true`，优先沿用 `RevGame_Client/文档/AI自动化测试报告/`。正式报告只保留 HTML 和必要截图/GIF。

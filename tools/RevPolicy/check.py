@@ -338,6 +338,25 @@ def print_diagnostic(issue, github):
         print(f"{location}: {issue.code} {single_line(issue.message)}")
 
 
+def check_play_drivers(snapshot, changes):
+    """只限制新增的自写 Play 驱动。官方 RevMCP/RevCLI 快照、数据脚本与既有检查继续运行。"""
+    bridge = re.compile(rb"(?m)^[ \t]*(?:from|import)[ \t]+(?:revmcp\.backends|revautomation\.(?:client|memory_transport))\b")
+    http = re.compile(rb"(?m)^[ \t]*(?:from|import)[ \t]+(?:urllib|requests|httpx|http\.client)\b")
+    snapshot_paths = ("/Revolution.RevMCP/", "/Revolution.RevCLI/", "/Revolution.Android/")
+    for before, after in changes:
+        if not after or not after.endswith(".py") or any(path in "/" + after for path in snapshot_paths):
+            continue
+        new = snapshot.read(after)
+        old = snapshot.read(before, old=True) if before else b""
+        imports = bridge.search(new)
+        direct_http = http.search(new) and b"runtime.json" in new and (b'"/call"' in new or b"'/call'" in new)
+        if imports is not None and bridge.search(old) is None:
+            yield Diagnostic(after, "REV130", "使用项目 RevMCP 的内联计划验收 Play，移除自写 Python 运行时驱动。",
+                             new.count(b"\n", 0, imports.start()) + 1)
+        elif direct_http and not (http.search(old) and b"runtime.json" in old and (b'"/call"' in old or b"'/call'" in old)):
+            yield Diagnostic(after, "REV130", "Play 测试使用 RevMCP 发现、调用和断言，不直接拼运行时 HTTP。")
+
+
 def main():
     """统一给终端、Git hook 与 CI 返回可定位的诊断和退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -369,6 +388,7 @@ def main():
         errors = check_assets(snapshot, policy, assets, changes) | check_vendor(snapshot, policy, assets, changes)
         errors.update(Diagnostic(*finding) for finding in inspect_layout(snapshot, project.as_posix(), changes))
         errors.update(check_code(snapshot, policy, assets, changes))
+        errors.update(check_play_drivers(snapshot, changes))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"无法完成规范检查：{exc}", file=sys.stderr)
         return 2

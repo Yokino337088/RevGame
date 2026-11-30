@@ -35,8 +35,13 @@ internal static class Program
     };
 
     // 从调用方接收 Git 快照，输出其中新增的 C# 违规。
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Length > 0)
+        {
+            CodeSearch.Run(args, Symbols);
+            return;
+        }
         var request = JsonSerializer.Deserialize<Request>(Console.In.ReadToEnd())
             ?? throw new InvalidOperationException("缺少 C# 检查请求。");
         var diagnostics = new List<Diagnostic>();

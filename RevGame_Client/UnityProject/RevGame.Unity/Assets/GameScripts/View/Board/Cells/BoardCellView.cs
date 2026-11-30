@@ -375,10 +375,12 @@ namespace RevGame.View
         {
             // 实际位置由 Bind 设置，出池时不要读取上一局的服务。
         }
+        /// <summary>复位格子和所有表现，并解除当前棋盘的输入及格面起落回调。</summary>
         public void OnPoolReturn()
         {
             ClearBossTile();
             SetVictoryWave(1);
+            BindSurfaceMotionOwner(null);
             CancelHazardWave();
             RestoreSurface();
             // ★ 委托会引用棋盘宿主，回池时必须摘掉，否则旧场景仍可能被保留在内存中。

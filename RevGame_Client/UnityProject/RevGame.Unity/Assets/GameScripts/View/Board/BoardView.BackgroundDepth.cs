@@ -36,6 +36,21 @@ namespace RevGame.View
 
         /// <summary>胜利演出移动可见格层，暂时交给正常背景绘制，恢复静止格面再打开。</summary>
         private bool _backgroundDepthSuspended;
+        /// <summary>当前实际离开静止位置的格面数。只在每格开始、复位时更新。</summary>
+        private int _liftedSurfaces;
+        /// <summary>供开发态检查格面离地与深度遮罩的同帧关系。</summary>
+        internal bool HasLiftedSurfaces => _liftedSurfaces > 0;
+
+        /// <summary>首格离地停用旧深度，最后一格恢复后再根据剧情、胜利和退场状态恢复。</summary>
+        internal void OnCellSurfaceLiftChanged(bool lifted)
+        {
+            int before = _liftedSurfaces;
+            _liftedSurfaces = Mathf.Max(0, before + (lifted ? 1 : -1));
+            if (before == 0 || _liftedSurfaces == 0)
+            {
+                SetBackgroundDepthAttached(!_backgroundDepthSuspended);
+            }
+        }
 
         /// <summary>背景交接完成后绑定真实相机。给不符合正交前向约束的场景传空，保留原来渲染。</summary>
         internal void BindBackgroundDepth(Camera camera, float backgroundPlane)
@@ -75,7 +90,8 @@ namespace RevGame.View
             try
             {
                 // 租约先交给棋盘。等待时遇到退场，释放只按原租约所属的那一代进行。
-                while (ReferenceEquals(lease, _backgroundDepthLease) && lease.Handle.IsLoading)
+                while (ReferenceEquals(lease, _backgroundDepthLease) && (lease.Handle.IsLoading || HasLiftedSurfaces
+                    || StoryPresentationHidden || _backgroundDepthSuspended))
                 {
                     await RevTask.Yield();
                 }
@@ -193,10 +209,10 @@ namespace RevGame.View
             return world;
         }
 
-        /// <summary>登记时同时检查剧情。CommandBuffer 的 DrawMesh 绕过层剔除，剧情中连迟到的资源装配也不能挂回。</summary>
+        /// <summary>登记时检查剧情与格面位置。旧深度网格只覆盖静止棋盘，格面离地或剧情中都暂停。</summary>
         private void SetBackgroundDepthAttached(bool attached)
         {
-            attached = attached && !StoryPresentationHidden;
+            attached = attached && !_released && !StoryPresentationHidden && !HasLiftedSurfaces;
             if (attached == _backgroundDepthAttached || _backgroundDepthCamera == null || _backgroundDepthCommand == null)
             {
                 return;

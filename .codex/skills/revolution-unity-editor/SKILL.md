@@ -5,16 +5,18 @@ description: 用 Revolution RevCLI 操作 Unity 编辑器、场景、脚本挂�
 
 # Revolution Unity 编辑器操作
 
+RevGame 的编辑器操作必须使用项目 RevCLI，已在线的目标用 live，包括进入和退出 Play。Play 的业务及 UI 测试必须由项目 RevMCP 执行。该项目不使用自写 Python 测试驱动。
+
 编辑器制作与排错先参考 [RevGame 真实作者流程](../revolution-framework/references/revgame-content.md) 和 [交付证据](../revolution-framework/references/revgame-delivery.md)。从正式加载入口反查 Prefab、产物、依赖、GUID、构建目标和复位手续，按当前工程授权和实际注册动作执行。
 
 把编辑器制作、资源检查、编译、Console、打包和运行期验收落实为可验证的操作。日常 Unity 开发使用 **Revolution 工具链**，通过 RevCLI 操作编辑器，通过 RevMCP 执行实际业务回归。能力缺失时先修复连接或补齐已授权的受控入口。桌面控制仅用于用户另行明确要求的任务。
 
-## 通道规则（CLI 优先，MCP 可选）
+## 通道规则
 
 | 任务 | 通道 |
 |---|---|
 | 场景/对象/组件/变换、UI、Prefab、资源、设置、编译、Console、Test Runner、构建和工具链 | **RevCLI** |
-| 轻量运行时操作：调一两条 GM、点一下 UI、读一次状态、截一张图确认 | **RevCLI** `runtime start` → `game gm` / `game call` |
+| 轻量运行时操作：调一两条 GM、点一下 UI、读一次状态、截一张图确认 | RevGame 用 **RevMCP**。其他没有此项目约定的工程可用 RevCLI |
 | 重量级测试：长流程、多步断言、必须清理、要带截图和 GIF 的 HTML 报告 | **RevMCP** `rev_run`，按 `revolution-ai-automation` 执行 |
 
 长流程、跨帧等待、多步断言或失败清理适合用 RevMCP 计划。日常验收直接返回结果。用户明确要求时，才按用户指定路径或项目已有文档目录导出报告。默认通过内存传计划和回执，必需的临时工单消费后立即永久删除。详见 [通道和交付选择](../revolution-ai-automation/references/channel-choice.md)。
@@ -55,7 +57,7 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 | 从 JSON 新建 Prefab | `prefab.compose` → `prefab.inspect`，无需在业务场景搭临时物体 |
 | 导表、打 AB、出包 | `excel.*` / `ab.*`，整包用 `ship` |
 | 增量构建与替换 AB | `ab build-incremental` → `ab check-map` → `ab publish-incremental`，显式指定同一平台 |
-| Play 中调 GM、点 UI、看状态 | `editor play` → `runtime start` → `game gms` 查 → `game gm <名称> 参数...` → `editor stop` |
+| Play 中调 GM、点 UI、看状态 | RevCLI 负责 `editor play`、`runtime start` 和 `editor stop`。RevGame 的中间业务操作由 RevMCP 发现并执行 |
 | 不知道有没有某能力 | `commands --query <关键词>`，不要读 `commands.json` 全文 |
 
 多步互不依赖的同步动作用 `call batch.call`，有顺序依赖用 `pipeline`。
