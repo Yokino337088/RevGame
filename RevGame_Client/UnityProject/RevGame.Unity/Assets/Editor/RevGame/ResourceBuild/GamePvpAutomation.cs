@@ -96,11 +96,20 @@ namespace RevGame.Editor
                 throw new InvalidOperationException(error.InnerException?.ToString() ?? error.ToString());
             }
         }
-        /// <summary>从 RevCLI 调用四张菜单的固定制作配方，避免连带重建场景或对局 HUD。</summary>
-        [RevAutomationAction("game.pvp.menus", Environment = "edit", Keys = new string[0], Description = "重制四张对战菜单的漩涡背景与布局")]
+        /// <summary>从 RevCLI 调用菜单和回放档案配方，避免连带重建场景或对局 HUD。</summary>
+        [RevAutomationAction("game.pvp.menus", Environment = "edit", Keys = new string[0], Description = "重制对战菜单与回放档案")]
         public static object Menus(RevAutomationRequest request)
         {
             return new Result { text = (string)Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true).GetMethod("BuildMenus").Invoke(null, null) };
+        }
+
+        /// <summary>只保存玩家对战入口和回放档案两张预制体，保留其余菜单和场景。</summary>
+        [RevAutomationAction("game.pvp.replay-ui-assets", Environment = "edit", Keys = new string[0],
+            Description = "保存围棋教学与回放入口、回放档案预制体")]
+        public static object ReplayUiAssets(RevAutomationRequest request)
+        {
+            return Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("BuildReplayUiAssets").Invoke(null, null);
         }
 
         [RevAutomationAction("game.pvp.agent-assets", Environment = "edit", Keys = new string[0], Description = "制作Agent设置与对局开关，保留现有Prefab GUID")]

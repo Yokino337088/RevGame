@@ -386,10 +386,13 @@ Art/UI/PvpDuelPrep/DuelMeter|atlas_duelprep|DuelMeter
 Art/UI/PvpDuelPrep/DuelPlate|atlas_duelprep|DuelPlate
 Art/UI/PvpDuelPrep/DuelSigil|atlas_duelprep|DuelSigil
 Art/UI/PvpDuelPrep/DuelYaya|atlas_duelprep|DuelYaya
+Art/UI/PvpDuelReplay/DuelReplayArchivePlate|atlas_duelreplay|DuelReplayArchivePlate
 Art/UI/PvpMenu/PvpAgentButton|atlas_uibattle|PvpAgentButton
 Art/UI/PvpMenu/PvpBackButton|atlas_uibattle|PvpBackButton
 Art/UI/PvpMenu/PvpComputerButton|atlas_uibattle|PvpComputerButton
 Art/UI/PvpMenu/PvpDuelChallenge|atlas_uibattle|PvpDuelChallenge
+Art/UI/PvpMenu/PvpDuelReplayButton|atlas_uibattle|PvpDuelReplayButton
+Art/UI/PvpMenu/PvpGoTutorialButton|atlas_uibattle|PvpGoTutorialButton
 Art/UI/PvpMenu/PvpLanButton|atlas_uibattle|PvpLanButton
 Art/UI/PvpMenu/PvpLocalButton|atlas_uibattle|PvpLocalButton
 Art/UI/PvpMenu/PvpMatchButton|atlas_uibattle|PvpMatchButton
@@ -432,6 +435,7 @@ Atlases/CottageLivingAtlas|atlas_cottagelivingatlas|CottageLivingAtlas
 Atlases/CottageMagicPOVAtlas|atlas_cottagemagicpovatlas|CottageMagicPOVAtlas
 Atlases/DuelHud|atlas_duelhud|DuelHud
 Atlases/DuelPrep|atlas_duelprep|DuelPrep
+Atlases/DuelReplay|atlas_duelreplay|DuelReplay
 Atlases/EndlessCardArrow|atlas_endlesscardarrow|EndlessCardArrow
 Atlases/EndlessHeartEye|atlas_endlesshearteye|EndlessHeartEye
 Atlases/EndlessMenu|atlas_endlessmenu|EndlessMenu
@@ -804,6 +808,7 @@ UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel|ui_project_open_source|Project
 UI/Panel/Pvp/DuelHud/DuelHudPanel|ui_pvp_duelhud|DuelHudPanel
 UI/Panel/Pvp/DuelPrep/DuelLoadingPanel|ui_pvp_duelprep|DuelLoadingPanel
 UI/Panel/Pvp/DuelPrep/DuelSelectPanel|ui_pvp_duelprep|DuelSelectPanel
+UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart|ui_pvp_duelreplay|DuelReplayLibraryPart
 UI/Panel/Pvp/Menu/PvpAgentSettingsPanel|ui_pvp|PvpAgentSettingsPanel
 UI/Panel/Pvp/Menu/PvpEntryPanel|ui_pvp|PvpEntryPanel
 UI/Panel/Pvp/Menu/PvpLanPanel|ui_pvp|PvpLanPanel

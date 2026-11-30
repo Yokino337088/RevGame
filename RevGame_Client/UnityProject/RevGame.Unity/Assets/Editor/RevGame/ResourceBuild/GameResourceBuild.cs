@@ -32,6 +32,8 @@ namespace RevGame.Editor
             { "UI/Panel/Victory", "ui_victory" },
             { "UI/Panel/Endless", "ui_endless" }, { "Endless", "endless_arena" },
             { "UI/Panel/Pvp", "ui_pvp" }, { "UI/Panel/Pvp/DuelPrep", "ui_pvp_duelprep" },
+            // 档案由两个宿主按需打开，单独分包以免入口菜单预载大底图。
+            { "UI/Panel/Pvp/DuelReplay", "ui_pvp_duelreplay" },
             { "UI/Panel/Pvp/DuelHud", "ui_pvp_duelhud" }, { "Pvp", "pvp_arena" },
             { "Characters/Yaya", "character_yaya" },
             { "Characters/Yaya/Reaction", "yaya_reaction" }, { "Config/Yaya", "config_yaya" },

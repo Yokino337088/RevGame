@@ -16,7 +16,7 @@ namespace RevGame.UI
         /// <summary>结算保存成功、等待确认或失败的实际结果。</summary>
         private Text _replayStatus;
 
-        /// <summary>从原结算返回按钮复用同套素材，不新增贴图和 AB 依赖。</summary>
+        /// <summary>装配结算的保存与查看动作，档案预制体等玩家打开时才加载。</summary>
         private void BindReplayActions()
         {
             Transform result = _result.transform;
@@ -30,9 +30,17 @@ namespace RevGame.UI
                 max.x + .015f, y0, max.x + .184f, y1, SaveReplay);
             _openReplayLibrary = PvpTutorialControls.Button("DuelReplays", back, result, "决斗对局回放",
                 max.x + .197f, y0, max.x + .371f, y1, OpenReplayLibrary);
-            Font font = back.GetComponentInChildren<Text>(true).font;
-            _replayStatus = DuelReplayLibraryPart.AddLabel("ReplayStatus", result, font, "", new Color(1f, .94f, .77f),
-                26, min.x, y0 - .065f, max.x + .38f, y0 - .010f);
+            _replayStatus = PvpTutorialControls.Rect("ReplayStatus", result,
+                min.x, y0 - .065f, max.x + .38f, y0 - .010f).gameObject.AddComponent<Text>();
+            _replayStatus.font = back.GetComponentInChildren<Text>(true).font;
+            _replayStatus.color = new Color(1f, .94f, .77f);
+            _replayStatus.fontSize = 26;
+            _replayStatus.alignment = TextAnchor.MiddleCenter;
+            _replayStatus.resizeTextForBestFit = true;
+            _replayStatus.resizeTextMinSize = 15;
+            _replayStatus.resizeTextMaxSize = 26;
+            _replayStatus.supportRichText = false;
+            _replayStatus.raycastTarget = false;
         }
 
         /// <summary>玩家在真实结算上确认为本机写档，失败可以重试。</summary>
@@ -57,22 +65,21 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>回放列表是一块独立显示内容，跟随结算 HUD 回收。</summary>
+        /// <summary>打开与大厅共用的档案预制体，由结算 HUD 持有并回收。</summary>
         private void OpenReplayLibrary()
         {
-            DuelReplayLibraryPart.Open(this, _result.transform.Find("Backdrop").GetComponent<Image>(),
-                _openReplayLibrary, dark: true);
+            DuelReplayLibraryPart.Open(this);
         }
 
         /// <summary>键盘返回优先关闭列表，保留当前结算。</summary>
         internal bool CloseReplayLibrary()
         {
             var part = FindPart<DuelReplayLibraryPart>();
-            if (part == null || !part.gameObject.activeSelf)
+            if (part == null || !part.IsOpened)
             {
                 return false;
             }
-            part.Hide();
+            part.ClosePart();
             return true;
         }
 

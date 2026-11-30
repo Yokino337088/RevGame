@@ -3,13 +3,13 @@ CRC: 581361458
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1d4839025e4fc26554232d43c2de9d35
+    Hash: 22593ccfec5b6881c28dce29bbb2bb39
   TypeTreeHash:
     serializedVersion: 2
     Hash: 597ff65b0b5805584ce760352a2e73fd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1d4839025e4fc26554232d43c2de9d35
+    Hash: 22593ccfec5b6881c28dce29bbb2bb39
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -62,8 +62,8 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

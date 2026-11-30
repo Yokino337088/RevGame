@@ -105,6 +105,7 @@ namespace Revolution
         public const string Art_UI_PvpDuelHud_Controls = "Art/UI/PvpDuelHud/Controls/";
         public const string Art_UI_PvpDuelHud_Portrait = "Art/UI/PvpDuelHud/Portrait/";
         public const string Art_UI_PvpDuelPrep = "Art/UI/PvpDuelPrep/";
+        public const string Art_UI_PvpDuelReplay = "Art/UI/PvpDuelReplay/";
         public const string Art_UI_PvpMenu = "Art/UI/PvpMenu/";
         public const string Art_UI_YayaMemories = "Art/UI/YayaMemories/";
         public const string Atlases = "Atlases/";
@@ -184,6 +185,7 @@ namespace Revolution
         public const string UI_Panel_Pvp = "UI/Panel/Pvp/";
         public const string UI_Panel_Pvp_DuelHud = "UI/Panel/Pvp/DuelHud/";
         public const string UI_Panel_Pvp_DuelPrep = "UI/Panel/Pvp/DuelPrep/";
+        public const string UI_Panel_Pvp_DuelReplay = "UI/Panel/Pvp/DuelReplay/";
         public const string UI_Panel_Pvp_Menu = "UI/Panel/Pvp/Menu/";
         public const string UI_Panel_Settings = "UI/Panel/Settings/";
         public const string UI_Panel_Story = "UI/Panel/Story/";

@@ -3,13 +3,13 @@ CRC: 3253581174
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 9507aa5521fb7c4485da8e1465bc37e8
+    Hash: c550170a5e7a228af7f559aad11ea0fc
   TypeTreeHash:
     serializedVersion: 2
     Hash: 25f64134424e9ae8f881d0042e69ef3b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 9507aa5521fb7c4485da8e1465bc37e8
+    Hash: c550170a5e7a228af7f559aad11ea0fc
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -56,6 +56,6 @@ Assets:
 - Assets/GameRes/Effects/Combat/BossSkillFx.prefab
 - Assets/GameRes/Effects/Combat/ScoreSpark.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_combatframes"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_combat"
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_combatframes
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_combat

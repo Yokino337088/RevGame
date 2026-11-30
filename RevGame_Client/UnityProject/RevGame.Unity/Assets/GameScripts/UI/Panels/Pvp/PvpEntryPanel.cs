@@ -21,14 +21,10 @@ namespace RevGame.Pvp
 
         /// <summary>入口的转场接单锁，防止连点打开两个页面。</summary>
         private bool _entering;
-        /// <summary>首次询问时隐藏的普通模式与设置按钮。</summary>
+        /// <summary>首次询问时隐藏的四种对战和底部操作。</summary>
         private GameObject[] _modeButtons;
         /// <summary>教学确认窗与入口面板同寿命。</summary>
         private GameObject _tutorialChoice;
-        /// <summary>在常规模式菜单保留的教学入口。</summary>
-        private Button _tutorialReplay;
-        /// <summary>四选一入口底部的本地决斗回放入口。</summary>
-        private Button _duelReplays;
         [RevButtonClick("agentSettings")]
         private void AgentSettings()
         {
@@ -64,7 +60,7 @@ namespace RevGame.Pvp
             ShowTutorialChoice(flow.Screen == GameScreen.Home && flow.ShouldPromptPvpTutorial);
         }
 
-        /// <summary>从既有菜单底板、字体及按钮拼装提示窗。各按钮只注册一次。</summary>
+        /// <summary>装配首次教学提示，登记普通菜单中随提示一起隐藏的已制作按钮。</summary>
         private void BindTutorialChoice()
         {
             RectTransform veil = PvpTutorialControls.Rect("tutorialChoice", transform, 0, 0, 1, 1);
@@ -86,17 +82,13 @@ namespace RevGame.Pvp
             PvpTutorialControls.Button("tutorialBeginner", computer, popup, "跟鸦鸦学", .25f, .43f, .75f, .56f, OpenTutorial);
             PvpTutorialControls.Button("tutorialExpert", local, popup, "直接选对战方式", .25f, .28f, .75f, .41f, ChooseExpert);
             PvpTutorialControls.Button("tutorialLater", back, popup, "返回大厅", .37f, .13f, .63f, .24f, Back);
-            // 把原来的三组通用操作和回放并排，在安全框内使用同套按钮图。
+            // 返回仍沿用对战菜单底栏的位置，其余入口已在预制体中排好。
             PvpTutorialControls.SetRect((RectTransform)back.transform, .075f, .085f, .235f, .171f);
-            PvpTutorialControls.SetRect((RectTransform)transform.Find("agentSettings"), .49f, .085f, .686f, .171f);
-            _tutorialReplay = PvpTutorialControls.Button("tutorialReplay", back, transform,
-                "围棋教学", .265f, .085f, .461f, .171f, OpenTutorial);
-            _duelReplays = PvpTutorialControls.Button("duelReplays", back, transform,
-                "决斗对局回放", .715f, .085f, .925f, .171f, OpenReplayLibrary);
             _modeButtons = new[]
             {
                 transform.Find("server").gameObject, transform.Find("lan").gameObject,
-                computer.gameObject, local.gameObject, transform.Find("agentSettings").gameObject, back.gameObject
+                computer.gameObject, local.gameObject, transform.Find("agentSettings").gameObject, back.gameObject,
+                transform.Find("tutorialReplay").gameObject, transform.Find("duelReplays").gameObject
             };
             _tutorialChoice.SetActive(false);
         }
@@ -108,8 +100,6 @@ namespace RevGame.Pvp
             {
                 button.SetActive(!visible);
             }
-            _tutorialReplay.gameObject.SetActive(!visible);
-            _duelReplays.gameObject.SetActive(!visible);
             _tutorialChoice.SetActive(visible);
             if (visible)
             {
@@ -117,10 +107,11 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>在玩家对战菜单复用底板和按钮，随菜单打开本机回放库。</summary>
+        /// <summary>从玩家对战菜单打开独立美术的本机回放库，关闭后回到当前菜单。</summary>
+        [RevButtonClick("duelReplays")]
         private void OpenReplayLibrary()
         {
-            DuelReplayLibraryPart.Open(this, transform.Find("background").GetComponent<Image>(), _duelReplays, dark: false);
+            DuelReplayLibraryPart.Open(this);
         }
 
         /// <summary>记录直接进入对战菜单的选择，之后仍可点围棋教学。</summary>
@@ -135,6 +126,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>将入口交给开场剧情，接单后关闭菜单。拒绝时保留原菜单供玩家重试。</summary>
+        [RevButtonClick("tutorialReplay")]
         private void OpenTutorial()
         {
             if (_entering)

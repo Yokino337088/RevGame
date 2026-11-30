@@ -204,6 +204,10 @@ namespace RevGame.Editor
             {
                 return "DuelHud";
             }
+            if (path.Contains("/Art/UI/PvpDuelReplay/"))
+            {
+                return "DuelReplay";
+            }
             if (path.Contains("/Art/UI/PvpDuelPrep/"))
             {
                 return "DuelPrep";

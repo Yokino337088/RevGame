@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1725583191
+CRC: 3522423640
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 8b29320bacb0758e3a08e4329d4e6dc1
+    Hash: e28f24c72a066ef6e9734ee4d931ee82
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 8b29320bacb0758e3a08e4329d4e6dc1
+    Hash: e28f24c72a066ef6e9734ee4d931ee82
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -27,6 +27,8 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/PvpDuelChallenge.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpBackButton.png
 - Assets/GameRes/Art/UI/UI_Pvp_imgBK.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpGoTutorialButton.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpDuelReplayButton.png
 - Assets/GameRes/Art/UI/UI_Game_imgEnemyMobility.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpTextInput.png
 - Assets/GameRes/Art/UI/UI_roleItem_roleItem.png

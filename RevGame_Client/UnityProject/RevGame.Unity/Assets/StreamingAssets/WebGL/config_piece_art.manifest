@@ -3,13 +3,13 @@ CRC: 1387643462
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7f6b7e02bf7facebececacfdd17e1d8b
+    Hash: ce790c712d8104350bd70116a6ae64ea
   TypeTreeHash:
     serializedVersion: 2
     Hash: a8c457481b61cf5016aa4a58c9d17a73
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7f6b7e02bf7facebececacfdd17e1d8b
+    Hash: ce790c712d8104350bd70116a6ae64ea
 HashAppended: 0
 ClassTypes:
 - Class: 114
@@ -24,5 +24,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Config/Art/PieceArt.asset
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pieceframes"
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus
+- G:/RevRoot/RevGame-ReplayArtBuild-01a22a35/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pieceframes

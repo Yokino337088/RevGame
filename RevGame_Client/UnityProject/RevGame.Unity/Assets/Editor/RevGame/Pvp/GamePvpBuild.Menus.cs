@@ -15,7 +15,7 @@ namespace RevGame.Editor
         /// <summary>联机操作和设备列表共用的浅色长按钮，左右圆端由切片保留。</summary>
         private const string MenuActionSprite = "PvpMenu/PvpMatchButton";
 
-        /// <summary>仅重新制作四张对战菜单，保留 Prefab GUID 和控件绑定路径。可在编辑态单独运行。</summary>
+        /// <summary>重新制作对战菜单和回放档案，保留 Prefab GUID 和控件绑定路径。可在编辑态单独运行。</summary>
         public static string BuildMenus()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -26,34 +26,17 @@ namespace RevGame.Editor
             BuildStandardMenus();
             BuildAgentMenu();
             AssetDatabase.SaveAssets();
-            return "已更新对战入口、服务器、局域网和 Agent 设置面板";
+            return "已更新对战入口、服务器、局域网、Agent 设置和回放档案";
         }
 
-        /// <summary>制作入口、服务器和局域网三张常规菜单，供完整构建和菜单增量构建共用。</summary>
+        /// <summary>制作常规菜单和回放档案，供完整构建和菜单增量构建共用。</summary>
         private static void BuildStandardMenus()
         {
             System.IO.Directory.CreateDirectory("Assets/GameRes/UI/Panel/Pvp/Menu");
             SetBorder("UI_Pvp_imgBK", new Vector4(150, 100, 100, 100));
             SetBorder("UI_achieveItem_imgBK", new Vector4(24, 12, 24, 12));
             ConfigureMenuSlices();
-            // 控件坐标先以底板为局部设计框，保存时映射回面板根以保留现有绑定。
-            Menu("PvpEntryPanel", typeof(PvpEntryPanel), root =>
-            {
-                Label("heading", root, "玩家对战", .19f, .82f, .81f, .94f, 43, true);
-                Label("subtitle", root, "选择一种方式，与棋友相遇", .16f, .74f, .84f, .82f, 25, true);
-                string[] names = { "server", "lan", "computer", "local" };
-                string[] labels = { "服务器匹配", "局域网联机", "本地人机对局", "本地双人对局" };
-                string[] art = { "PvpServerButton", "PvpLanButton", "PvpComputerButton", "PvpLocalButton" };
-                for (int i = 0; i < names.Length; i++)
-                {
-                    float y = .61f - i * .125f;
-                    Button choice = Button(names[i], root, labels[i], .24f, y, .76f, y + .105f, 30, "PvpMenu/" + art[i], .08f);
-                    ((Image)choice.targetGraphic).preserveAspect = true;
-                }
-                // 右下棋子插画占据边缘，设置按钮沿底部左移并保留原宽度。
-                Button agent = Button("agentSettings", root, "Agent设置", .60f, .06f, .81f, .15f, 25, "PvpMenu/PvpAgentButton", .12f);
-                ((Image)agent.targetGraphic).preserveAspect = true;
-            });
+            BuildEntryAndReplay();
             Menu("PvpServerPanel", typeof(PvpServerPanel), root =>
             {
                 Label("heading", root, "服务器匹配", .2f, .8f, .8f, .91f, 44, true);
