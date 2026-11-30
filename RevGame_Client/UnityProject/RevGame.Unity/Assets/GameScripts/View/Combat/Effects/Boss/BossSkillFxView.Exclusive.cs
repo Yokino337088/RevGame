@@ -61,15 +61,13 @@ namespace RevGame.View
                     }
                     else
                     {
-                        int tile = Take(glow, (FxMode)(10 + theme), tint, .15f, GroundOrder + 1);
-                        Place(tile, Center(pos, 1), _cellSize * 1.1f);
-                        _sequence.Insert(0f, _renderers[tile].transform.DOPunchScale(Vector3.one * .15f, .45f, 4));
+                        CreateStyledImpactCell(glow, (FxMode)(10 + theme), tint, Center(pos, 1), GroundOrder + 1);
                     }
                 }
             }
             // 先登记同图集和参数的格片，再独立构建中心主形态与光束。
             TweenTileProgress(duration);
-            // 中心主形态负责远读：紫色吸积盘、日冕、蓝色涡流、沼泽旋口、冰晶、金色法印。
+            // 中心轮廓以具体招式为准。同章的吸积盘、星芒、封印等不会再共用一种主轮廓。
             int core = Take(glow, (FxMode)(10 + theme), tint, .25f, ImpactOrder);
 
             // 黑洞中心使用不透明暗视界；仅主形态启用，格面仍保留可读的紫色危险标记。
@@ -81,7 +79,6 @@ namespace RevGame.View
             float diameter = info.Kind == BossSkillKind.StarStorm ? (info.Index + 1) * 2f
                 : info.Kind == BossSkillKind.GlacialAegis ? Consts.BoardSize : def.Radius * 2f + 2f;
             Place(core, center, diameter * _cellSize);
-            _sequence.Insert(0f, _renderers[core].transform.DORotate(new Vector3(0, 0, theme == 5 ? 45 : 160), duration, RotateMode.LocalAxisAdd));
             _sequence.Insert(0f, _renderers[core].transform.DOScale(_renderers[core].transform.localScale * (warning ? .8f : 1.25f), duration).SetEase(Ease.OutCubic));
             TweenProgress(core, warning ? .12f : 0f, warning ? .5f : 1f, duration);
 

@@ -151,6 +151,10 @@ namespace RevGame.View
         private static readonly int ShapeId = Shader.PropertyToID("_Shape");
         private static readonly int AdditiveId = Shader.PropertyToID("_Additive");
         private static readonly int FxUvId = Shader.PropertyToID("_FxUV");
+        /// <summary>每次借出的技能使用一组固定图案参数，由共用提交块带给世界片。</summary>
+        private static readonly int SkillPatternId = Shader.PropertyToID("_SkillPattern");
+        /// <summary>本次 Boss 技能的轮廓、密度和节奏。归池清零，避免能量炸弹沿用上一招。</summary>
+        private Vector4 _skillPattern;
 
         /// <summary>所有片的父节点：放在技能中心，旋转它就能让激光/刀光整体环绕 Boss 转动。</summary>
         private Transform _pivot;
@@ -250,6 +254,7 @@ namespace RevGame.View
             _sequence = null;
             previous?.Kill(false);
             _onFinished = null;
+            _skillPattern = Vector4.zero;
             ResetSlots();
         }
         /// <summary>
@@ -265,6 +270,7 @@ namespace RevGame.View
             _boardOrigin = boardOrigin;
             _onFinished = onFinished;
             _sequence = DOTween.Sequence();
+            _skillPattern = BossSkillVisualStyle.For(info.Kind);
             Vector3 center = Center(info.Origin, info.OriginSize);
             _pivot.position = center;
             Color tint = SkillTint(info.Kind, info.Enraged);
@@ -303,7 +309,7 @@ namespace RevGame.View
             }
             SubmitInitialSlots();
         }
-        /// <summary>预警逐格调用与伤害完全相同的几何函数；命中后使用各技能独立外部素材、主色和Shader模式。</summary>
+        /// <summary>通用扩展技能沿实际几何放格片，命中图案有自己的轮廓，整批共用进度。</summary>
         private float BuildPattern(BossSkillInfo info, bool warning, Color tint)
         {
             var plan = new BossSkillPlan { Kind = info.Kind, A = info.A, B = info.B, C = info.C };
@@ -336,11 +342,9 @@ namespace RevGame.View
                     }
                     else
                     {
-                        // 使用FullRect光晕网格承载九种独立程序图形；旧小粒子素材的透明区不再裁掉法纹。
+                        // 用原有整片网格承载程序图形，格片由 Shader 内缩放，不给每格创建 Tween。
                         FxMode mode = (FxMode)((int)FxMode.Meteor + spriteIndex);
-                        int slot = Take(glow != null ? glow : art, mode, tint, 0.12f, ImpactOrder);
-                        Place(slot, Center(pos, 1), _cellSize * 1.3f);
-                        _sequence.Insert(0f, _renderers[slot].transform.DOScale(_renderers[slot].transform.localScale * 1.18f, duration).SetEase(Ease.OutBack));
+                        CreateStyledImpactCell(glow != null ? glow : art, mode, tint, Center(pos, 1), ImpactOrder);
                     }
                 }
             }
@@ -780,6 +784,10 @@ namespace RevGame.View
             _block.SetColor(TintId, _tints[index]);
             _block.SetFloat(ShapeId, _shapes[index]);
             _block.SetFloat(AdditiveId, _additive[index]);
+            if (_skillPattern.x > 0f)
+            {
+                _block.SetVector(SkillPatternId, _skillPattern);
+            }
             return true;
         }
         /// <summary>把片放到世界坐标 world，并缩放到 worldSize 宽（贴图原始尺寸不同也能对齐格子）。</summary>
@@ -814,18 +822,28 @@ namespace RevGame.View
         {
             TweenProgress(CreateZone(world, worldSize, shape, tint), 0f, 1f, duration);
         }
-        /// <summary>建立一个危险区格片并插入弹出变换，调用方用独立或共享时间轨推进 Shader 进度。</summary>
+        /// <summary>建立危险格。Boss 的格片只由共用 Shader 进度变化，能量炸弹保留原来的弹入动画。</summary>
         private int CreateZone(Vector3 world, float worldSize, float shape, Color tint)
         {
             int slot = Take(glow, FxMode.Telegraph, tint, 0.15f, GroundOrder);
             _shapes[slot] = shape;
             Place(slot, world, worldSize);
-            // 出现时轻微弹一下，让“危险区刚出现”这个瞬间更醒目。
-            Transform t = _renderers[slot].transform;
-            Vector3 target = t.localScale;
-            t.localScale = target * 0.85f;
-            _sequence.Insert(0f, t.DOScale(target, 0.2f).SetEase(Ease.OutBack));
+            if (_skillPattern.x == 0f)
+            {
+                Transform t = _renderers[slot].transform;
+                Vector3 target = t.localScale;
+                t.localScale = target * 0.85f;
+                _sequence.Insert(0f, t.DOScale(target, 0.2f).SetEase(Ease.OutBack));
+            }
             return slot;
+        }
+
+        /// <summary>格片只在实际命中的格子内着色。按同一模式连续建立，随后统一登记一条进度轨。</summary>
+        private void CreateStyledImpactCell(Sprite sprite, FxMode mode, Color tint, Vector3 center, int order)
+        {
+            int slot = Take(sprite, mode, tint, .12f, order);
+            _shapes[slot] = 1f;
+            Place(slot, center, _cellSize * .98f);
         }
         /// <summary>一圈冲击波：进度 0→1 时圆环由内向外扩散并变细变淡。</summary>
         private void Shockwave(Vector3 world, float worldSize, Color tint, float duration, float delay = 0f)

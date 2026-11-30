@@ -275,6 +275,7 @@ namespace RevGame.Bootstrap
                 ["playerCount"] = battle.PlayerPieces.Count,
                 ["enemyCount"] = battle.EnemyPieces.Count,
                 ["boardHiddenByStory"] = boardHiddenByStory,
+                ["boardDepthAttached"] = boardView != null && boardView.BackgroundDepthAttached,
                 ["loadedCells"] = boardView == null ? 0 : boardView.CellCount,
                 ["loadedPieces"] = boardView == null ? 0 : boardView.PieceCount,
                 ["renderedCells"] = boardView == null || boardHiddenByStory ? 0 : boardView.CellCount,

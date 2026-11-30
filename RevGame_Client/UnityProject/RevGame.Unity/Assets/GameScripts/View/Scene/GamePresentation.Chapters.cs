@@ -261,19 +261,17 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>提交当前背景的显式采样纹理和表现参数。第一章绑定图集纹理，后续章绑定独立原画。</summary>
         private void UploadChapterStyle()
         {
             if (_backgroundProperties == null)
             {
                 _backgroundProperties = new MaterialPropertyBlock();
             }
-            // 独立 Texture2D 不参与图集；显式设置 _ChapterTex，规避 SpriteRenderer 覆盖 _MainTex 的平台差异。
+            // 世界 SpriteRenderer 的 _MainTex 由内部绘制批次管理。使用项目显式纹理属性，避免取到白色默认纹理。
             _backgroundProperties.Clear();
-
-            if (_activeBackgroundChapter > 1)
-            {
-                _backgroundProperties.SetTexture(ChapterTextureId, _currentBackground.Texture);
-            }
+            Texture2D artTexture = _activeBackgroundChapter == 1 ? _currentBackground.Sprite.texture : _currentBackground.Texture;
+            _backgroundProperties.SetTexture(ChapterTextureId, artTexture);
             // Shader/速度/颜色等由当前独立材质决定；参数块只持有场景时钟、图片与棋盘布局。
             _backgroundProperties.SetFloat(EffectTimeId, Time.unscaledTime);
             _backgroundProperties.SetFloat("_BoardProtection", backgroundBoardProtection);

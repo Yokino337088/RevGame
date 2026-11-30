@@ -40,6 +40,23 @@ namespace RevGame.Editor
         private static Result _result = new Result();
         private static bool _cancel;
         private static readonly object ObserverOwner = new object();
+
+        /// <summary>验证技能表每个枚举都有专属的 GPU 参数和规范的取值，避免遗漏时退回同一个默认效果。</summary>
+        public static string AuditVisualStyles()
+        {
+            var used = new HashSet<Vector4>();
+            foreach (BossSkillKind kind in Enum.GetValues(typeof(BossSkillKind)))
+            {
+                Vector4 value = BossSkillVisualStyle.For(kind);
+                if (value.x < 1f || value.x > 15f || value.y < 1f || value.y > 6f || Mathf.Abs(value.z) > 1f
+                    || value.w < 0f || value.w > 1f || !used.Add(value))
+                {
+                    throw new InvalidOperationException("Boss 技能缺少独立视觉参数或参数越界：" + kind);
+                }
+            }
+            return "Boss 实际技能枚举全部有独立视觉参数，共 " + used.Count + " 种。";
+        }
+
         public static string State()
         {
             return JsonUtility.ToJson(_result);

@@ -334,6 +334,7 @@ namespace RevGame.Editor
         {
             BeginCheck();
         }
+        /// <summary>从正式入口验收六章背景，第一章同时检查剧情后真正绘制的世界像素。</summary>
         public static async void BeginCheck()
         {
             if (!Application.isPlaying || _checking)
@@ -361,6 +362,14 @@ namespace RevGame.Editor
                 CheckChapterReferences(1);
                 await CheckLoadedChapterBundlesAsync(1);
                 ScreenCapture.CaptureScreenshot(directory + "/Chapter1-Game.png");
+                // 剧情和战斗各自绑定绘制纹理。给剧情截图留一帧，再进入棋盘验世界背景。
+                await RevTask.Yield();
+                if (flow.IsStoryPlaying)
+                {
+                    Require(flow.SkipStory(), "通过玩家共用入口结束第一章剧情");
+                    await RevTask.Yield();
+                }
+                CheckTutorialPixels(presentation, directory);
                 BattleService battle = (BattleService)RevServices.GetRequired<IBattleService>();
                 // 连续变更在同帧发生，不等待旧图回调；验证已取消请求不能覆盖第一章或多减引用。
                 Require(battle.StartRound(2, 1) && battle.StartRound(4, 1) && battle.StartRound(3, 1) && battle.StartRound(1, 1), "冷加载时快速换章并取消");
@@ -440,6 +449,16 @@ namespace RevGame.Editor
                 _checking = false;
             }
         }
+        /// <summary>固定两个时间并只画世界背景，检查实际原画和环境、星光动画是否生效。</summary>
+        private static void CheckTutorialPixels(GamePresentation presentation, string directory)
+        {
+            Color32[] first = RenderFrame(presentation, 0f, 960, 540, directory + "/Chapter1-A.png");
+            Color32[] second = RenderFrame(presentation, 4f, 960, 540, directory + "/Chapter1-B.png");
+            double brightness = Brightness(first);
+            Require(brightness > .12 && brightness < .90, "星落小径战斗实际绘制出原画");
+            Require(Difference(first, second) > .00005, "星落小径的环境光与星点随时间产生像素变化");
+        }
+
         private static async RevTask WaitForBackgroundAsync(GamePresentation presentation)
         {
             float deadline = Time.realtimeSinceStartup + 30f;

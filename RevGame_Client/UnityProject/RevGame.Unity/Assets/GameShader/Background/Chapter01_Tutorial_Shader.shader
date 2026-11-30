@@ -4,8 +4,9 @@ Shader "RevGame/Background/Chapter01_Tutorial"
 {
     Properties
     {
-        // SpriteRenderer 或剧情 RawImage 传入的图集。
-        [PerRendererData] _MainTex ("章节原画图集", 2D) = "white" {}
+        // RawImage 保留标准 _MainTex 接口。场景与剧情都显式向 _ChapterTex 绑定实际图集。
+        [PerRendererData] _MainTex ("UI 原画输入", 2D) = "white" {}
+        [NoScaleOffset] _ChapterTex ("章节原画图集", 2D) = "white" {}
         // 顶点色与材质色共同控制场景和剧情里的淡入淡出。
         _Color ("整体颜色", Color) = (1,1,1,1)
         // 0 只显示原画，1 使用完整但克制的光效。
@@ -72,7 +73,7 @@ Shader "RevGame/Background/Chapter01_Tutorial"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-            sampler2D _MainTex;
+            sampler2D _ChapterTex;
             fixed4 _Color, _TextureSampleAdd, _GlowColor, _MistColor;
             float4 _ArtUvRect, _ClipRect;
             float _EffectTime, _PreviewTime, _Speed;
@@ -116,7 +117,7 @@ Shader "RevGame/Background/Chapter01_Tutorial"
             // 保留原画细节和蒙版。星光随林缘往中央淡出，大片棋盘区域跳过星点计算。
             fixed4 Frag(Varyings input) : SV_Target
             {
-                fixed4 color = (tex2D(_MainTex, input.artUv.xy) + _TextureSampleAdd) * input.color;
+                fixed4 color = (tex2D(_ChapterTex, input.artUv.xy) + _TextureSampleAdd) * input.color;
                 float2 localUv = input.artUv.zw;
                 half2 edgeDistance = min(localUv, 1 - localUv);
                 half edge = 1 - smoothstep(.07h, .24h, min(edgeDistance.x, edgeDistance.y));

@@ -37,6 +37,7 @@ Shader "RevGame/Combat/BossSkill"
         [PerRendererData] _Shape ("预警形状 0圆 1方", Float) = 0
         [PerRendererData] _Additive ("叠加程度 0正常 1纯发光", Range(0,1)) = 0.6
         [PerRendererData] _FxUV ("当前Sprite在图集中的UV矩形", Vector) = (0,0,1,1)
+        [PerRendererData] _SkillPattern ("招式轮廓、密度、推进、宽度", Vector) = (0,0,0,0)
         [MaterialToggle] PixelSnap ("Pixel snap", Float) = 0
         [HideInInspector] _RendererColor ("RendererColor", Color) = (1,1,1,1)
         [HideInInspector] _Flip ("Flip", Vector) = (1,1,1,1)
@@ -71,6 +72,8 @@ Shader "RevGame/Combat/BossSkill"
             float _Additive;
             float _Intensity, _Contrast, _OutlineWidth;
             float4 _FxUV;
+            // 由一次技能租约写入：轮廓、密度、推进速度、宽度。
+            float4 _SkillPattern;
 
             // ---------------- 噪声工具（不依赖额外贴图，不增加采样） ----------------
             float Hash(float2 p)
@@ -96,6 +99,167 @@ Shader "RevGame/Combat/BossSkill"
                 return Noise(p) * 0.65 + Noise(p * 2.7 + 13.1) * 0.35;
             }
 
+            // 软轮廓与周期折线是所有轮廓共用的便宜构件。
+            half SoftBand(float distance, float width)
+            {
+                return saturate(1.0 - abs(distance) / width);
+            }
+
+            half TriangleRamp(float value)
+            {
+                return 1.0 - abs(frac(value) * 2.0 - 1.0);
+            }
+
+            // 每像素只计算当前招式的轮廓。不读贴图、没有多层噪声和极角。
+            half SkillContour(float2 p, float t)
+            {
+                float2 q = abs(p);
+                float extent = max(q.x, q.y);
+                [branch] if (extent >= 1.0)
+                {
+                    return 0;
+                }
+                float motif = _SkillPattern.x;
+                float detail = max(1.0, _SkillPattern.y);
+                float travel = (t - .45) * _SkillPattern.z;
+                float width = .025 + _SkillPattern.w * .12;
+                float edgeFade = saturate((1.0 - extent) * 7.0);
+                float radius = length(p);
+                half contour;
+                [branch] if (motif < 1.5)
+                {
+                    // 单边刀弧，外张的斩弧和向里卷的水弧使用同一条径向距离。
+                    contour = SoftBand(radius - .58 - travel * .76, width) * saturate((p.x + .28) * 2.5);
+                    contour += SoftBand(radius - .38 - travel * .62, width * .5) * saturate((p.y + .2) * detail);
+                }
+                else if (motif < 2.5)
+                {
+                    // 窄轨或多道枪，沿横向扫过。尾端只延伸到本片范围。
+                    float axis = p.x - travel * .48;
+                    half stripe = detail < 1.5 ? SoftBand(p.y, width)
+                        : SoftBand(TriangleRamp((p.y + .5) * detail * .53), width * 1.22);
+                    contour = stripe * saturate((.94 - abs(axis)) * 2.4) * (.3 + .7 * saturate(axis * 1.8 + .65));
+                }
+                else if (motif < 3.5)
+                {
+                    // 错位坠落的棱片，上尖下宽。不同密度有不同的碎星、冰雹、疫种读法。
+                    float position = (p.x + .55) * detail * .66;
+                    float shard = abs(frac(position) - .5);
+                    float fall = p.y + travel + frac(floor(position) * .37) * .62 - .28;
+                    contour = saturate((.42 - abs(fall)) * 3.8) * saturate((width * 1.8 - shard * (.65 + abs(fall) * 1.7)) * 8.0);
+                }
+                else if (motif < 4.5)
+                {
+                    // 单环、泡沫和碎裂熔岩环按密度分段推进。
+                    contour = SoftBand(TriangleRamp(radius * detail * .72 - travel), width * 2.3)
+                        * saturate((.99 - radius) * 6.0) * (.55 + .45 * TriangleRamp((p.x - p.y) * detail * 1.2));
+                }
+                else if (motif < 5.5)
+                {
+                    // 捕获型的暗核沿外圈向里收束，弱化中央以露出棋子。
+                    float horizon = .44 + travel * .48;
+                    float bend = .11 * p.x * p.y * detail;
+                    contour = SoftBand(radius - horizon + bend, width) * (.5 + .5 * saturate(p.x * 4.0 + .45));
+                    contour += .52 * SoftBand(radius - horizon - .21, width * .58);
+                }
+                else if (motif < 6.5)
+                {
+                    // 烙印先亮周边，再亮内部正交刻度；不同宽度保留外形大小区别。
+                    float octagon = extent + min(q.x, q.y) * .43;
+                    contour = SoftBand(octagon - .66 - travel * .2, width);
+                    contour += SoftBand(octagon - .43, width * .6) * (.4 + .6 * TriangleRamp((p.x + p.y) * detail));
+                }
+                else if (motif < 7.5)
+                {
+                    // 十字技能的实体光核和沿四臂依次点亮的刻度。
+                    float arm = min(q.x, q.y);
+                    contour = SoftBand(arm, width * 1.16) * saturate((.92 - extent) * 7.0);
+                    contour *= .48 + .52 * TriangleRamp(extent * detail * 1.2 - travel);
+                }
+                else if (motif < 8.5)
+                {
+                    // 以折线画雷或断层，再用细侧线表明断裂方向。
+                    float twist = (TriangleRamp(p.x * detail + travel) - .5) * (.24 + _SkillPattern.w * .3);
+                    contour = SoftBand(p.y - twist, width) * saturate((.93 - q.x) * 3.5);
+                    contour += .44 * SoftBand(p.y + twist + .18, width * .55);
+                }
+                else if (motif < 9.5)
+                {
+                    // 真实方向由世界几何给出，图形里的数道水浪或雪崩波峰沿纵轴推进。
+                    float crest = p.y + q.x * q.x * (.14 + _SkillPattern.w * .36) - travel;
+                    contour = SoftBand(TriangleRamp(crest * detail * .55), width * 2.0) * saturate((.94 - q.x) * 3.7);
+                }
+                else if (motif < 10.5)
+                {
+                    // 潮牢和冰笼有从两侧靠拢的栅栏，中间仍可见危险格。
+                    float frame = .68 + travel * .33;
+                    contour = SoftBand(extent - frame, width);
+                    contour += SoftBand(TriangleRamp(p.x * detail), width * 1.6)
+                        * saturate((frame - q.y) * 6.0) * .7;
+                }
+                else if (motif < 11.5)
+                {
+                    // 火羽或裁决扇面从一端张开。密度与张角分别可控。
+                    float open = saturate((p.y - travel * .55) * .63 + .55);
+                    half fan = SoftBand(TriangleRamp(p.x * detail / (.48 + open)), width * 1.56);
+                    contour = fan * saturate((open - q.x) * 3.1) * saturate((.91 - p.y) * 4.5) * open;
+                }
+                else if (motif < 12.5)
+                {
+                    // 分瓣轮廓从火蕊或疫种往外开，瓣的转折直接从两个局部轴得到。
+                    float petals = saturate(abs(p.x * p.y) * detail * 2.6);
+                    contour = SoftBand(radius - .42 - travel * .64 - petals * .20, width);
+                    contour += .62 * SoftBand(radius - .30 - travel * .4, width * .64);
+                }
+                else if (motif < 13.5)
+                {
+                    // 直枝、斜枝交替，星芒和冰晶用不同宽度与脉冲。
+                    float diagonal = min(abs(p.x + p.y * .58), abs(p.x - p.y * .58));
+                    float stem = detail < 2.5 ? min(q.x, q.y) : min(q.x, diagonal * .8);
+                    contour = SoftBand(stem, width) * saturate((.86 - radius) * 2.5);
+                    contour *= .32 + .68 * TriangleRamp(radius * detail - travel);
+                }
+                else if (motif < 14.5)
+                {
+                    // 推进的格线与外框，格子只在棋阵主形态里出现。
+                    float2 bars = abs(frac(p * detail * .56 + travel) - .5);
+                    contour = SoftBand(min(bars.x, bars.y), width) * saturate((.74 - extent) * 7.0);
+                    contour += SoftBand(extent - .76, width * .75);
+                }
+                else
+                {
+                    // 成对尖齿从上下向中央压近。布在另一侧的锯齿保有可区分的方向。
+                    float tooth = TriangleRamp((p.x + .5) * detail * .62);
+                    contour = SoftBand(q.y - (.31 + travel * .37 + tooth * .29), width * 1.4)
+                        * saturate((.89 - q.x) * 5.0);
+                }
+                return saturate(contour) * edgeFade;
+            }
+
+            // 格片只在当前格内给一个压缩的边缘冲击。全招的细节交给单独的主形态片。
+            float4 SkillSignature(float2 p, float t)
+            {
+                float envelope = smoothstep(0, .07, t) * (1 - smoothstep(.68, 1, t));
+                [branch] if (_Shape > .5 && _Shape < 1.5)
+                {
+                    float extent = max(abs(p.x), abs(p.y));
+                    half border = SoftBand(extent - lerp(.42, .91, t), .23);
+                    return float4(_Tint.rgb * (1.0 + border * .43), border * envelope * .8);
+                }
+
+                half contour = SkillContour(p, t);
+                float4 effect = float4(lerp(_Tint.rgb * .25, _Tint.rgb * 1.43 + .26, contour),
+                    contour * envelope);
+                // 黑洞保留可遮住棋盘的小暗视界，危险格仍独立指示实际命中范围。
+                [branch] if (_Shape > 1.5)
+                {
+                    float core = 1 - smoothstep(.21, .38, length(p));
+                    effect.rgb = lerp(effect.rgb, float3(.008, .004, .025), core);
+                    effect.a = max(effect.a, core * envelope);
+                }
+                return effect;
+            }
+
             // ---------------- 0 预警区域 ----------------
             // 内部：低透明度填充 + 斜向流动警示纹；边缘：亮描边；进度越高，脉冲越快越亮。
             float4 Telegraph(float2 p, float t)
@@ -106,7 +270,12 @@ Shader "RevGame/Combat/BossSkill"
                 // 从中心向外“充能”的填充：t=1 时铺满整个区域，玩家一眼看出还剩多久。
                 float charge = step(dist, t) * inside;
                 float stripes = step(0.5, frac((p.x + p.y) * 3.0 - _Time.y * 1.6));
-                float pulse = 0.55 + 0.45 * sin(_Time.y * lerp(6.0, 22.0, t));
+                // 只在预警的内部画招式的简短印记，边沿和真实覆盖仍按原判定显示。
+                [branch] if (_SkillPattern.x > 0.0 && max(abs(p.x), abs(p.y)) < .48)
+                {
+                    stripes = SkillContour(p * 2.12, t);
+                }
+                float pulse = 0.55 + 0.45 * TriangleRamp(t * lerp(2.0, 3.2, abs(_SkillPattern.z)));
                 float alpha = inside * 0.3 + charge * 0.14 + stripes * inside * 0.1 + edge * (0.65 + 0.3 * pulse);
                 // 深色铺底保持棋子仍可见，粗亮边负责远读；冰雪/金色/星空棋盘都有清晰轮廓。
                 float3 rgb = lerp(_Tint.rgb * 0.16, _Tint.rgb * (1.2 + pulse * 0.45), saturate(edge + stripes * 0.26));
@@ -327,7 +496,15 @@ Shader "RevGame/Combat/BossSkill"
                 }
                 else if (_Mode < 1.5)
                 {
-                    fx = Shockwave(p, t);
+                    // 狂暴和其它 Boss 冲击波沿本招轮廓扩散，能量炸弹保留圆环。
+                    [branch] if (_SkillPattern.x > 0.0)
+                    {
+                        fx = SkillSignature(p, t);
+                    }
+                    else
+                    {
+                        fx = Shockwave(p, t);
+                    }
                 }
                 else if (_Mode < 2.5)
                 {
@@ -367,43 +544,13 @@ Shader "RevGame/Combat/BossSkill"
                     float3 shell = lerp(float3(0.055, 0.08, 0.13), _Tint.rgb, scan * 0.65 + crack * 0.45);
                     fx = float4(shell + _Tint.rgb * crack * 0.5, source.a);
                 }
-                else if (_Mode < 15.5)
+                else if (_Mode < 15.5 || _SkillPattern.x > 0.0)
                 {
-                    // 10至15为六章专属程序化场：无需散图Texture，所有图案在Sprite局部坐标生成。
-                    float r=length(p), angle=atan2(p.y,p.x);
-                    float envelope=smoothstep(0,.08,t)*(1-smoothstep(.82,1,t));
-                    float edge=1-smoothstep(.85,1,r);
-                    float energy=0;
-                    [branch] if (_Mode < 10.5) // 星空：旋臂、星点、暗色视界与发亮吸积环。
-                    {
-                        float arms=pow(saturate(.5+.5*sin(angle*5+r*18-_Time.y*5)),5);
-                        float disk=exp(-abs(r-.45)*18);
-                        float stars=pow(Hash(floor(p*22)),35)*edge;
-                        energy=(arms*.65+disk+stars)*smoothstep(.18,.29,r);
-                    }
-                    else if (_Mode < 11.5) // 太阳：扭曲日冕、放射性火舌。
-                    { energy=pow(saturate(1-r),2)+pow(saturate(.5+.5*sin(angle*14+Fbm(p*5+_Time.y)*6)),3)*exp(-abs(r-.64)*8); }
-                    else if (_Mode < 12.5) // 水流：连续螺旋泡沫与外缘浪花。
-                    { energy=pow(saturate(.5+.5*sin(r*29-angle*3+_Time.y*7)),6)*edge+exp(-abs(r-.8)*35)*.7; }
-                    else if (_Mode < 13.5) // 沼泽：黏稠涡纹和冒泡裂隙，中心保持深色。
-                    { energy=(pow(Fbm(p*7+_Time.y*.5),3)*1.8+exp(-abs(r-.7)*18)) * smoothstep(.12,.4,r)*edge; }
-                    else if (_Mode < 14.5) // 冰晶：六向晶枝和破裂冰壳。
-                    { energy=pow(saturate(.5+.5*cos(angle*6)),18)*edge+exp(-abs(r-.7)*30)+pow(saturate(1-abs(Fbm(p*12)-.5)*20),3)*edge*.45; }
-                    else // 圣域：同心法印、十字圣纹、角向刻度。
-                    { energy=exp(-abs(r-.75)*45)+exp(-abs(r-.5)*50)+pow(saturate(1-min(abs(p.x),abs(p.y))*14),3)*edge+pow(saturate(cos(angle*24)),16)*exp(-abs(r-.68)*35); }
-                    float3 dark=_Tint.rgb*.08;
-                    fx=float4(lerp(dark,_Tint.rgb*1.8+energy*.3,saturate(energy)),saturate(energy*.8+edge*.22)*envelope);
-                    // 黑洞独立暗核：遮住棋盘才能读成陷落，而不是另一团紫色光晕。
-                    if (_Mode < 10.5 && _Shape > 1.5)
-                    {
-                        float horizon = 1-smoothstep(.28,.38,r);
-                        fx.rgb = lerp(fx.rgb, float3(.006,.002,.018), horizon);
-                        fx.a = max(fx.a, horizon * envelope);
-                    }
+                    fx = SkillSignature(p, t);
                 }
                 else
                 {
-                    fx = CommonPattern(p,t);
+                    fx = CommonPattern(p, t);
                 }
                 fx.a *= _Tint.a * input.color.a;
                 // 高亮芯与深轮廓在同一个Pass内合成；降低浅色棋盘透过量，避免“亮色相加后完全看不见”。

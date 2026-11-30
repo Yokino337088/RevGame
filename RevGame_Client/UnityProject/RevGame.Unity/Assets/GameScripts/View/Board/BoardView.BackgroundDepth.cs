@@ -31,6 +31,8 @@ namespace RevGame.View
 
         /// <summary>记录命令是否已挂在相机，重复演出回调不会重复登记。</summary>
         private bool _backgroundDepthAttached;
+        /// <summary>实际是否已在相机登记，供剧情回归区分普通格子剔除和独立深度绘制。</summary>
+        internal bool BackgroundDepthAttached => _backgroundDepthAttached;
 
         /// <summary>胜利演出移动可见格层，暂时交给正常背景绘制，恢复静止格面再打开。</summary>
         private bool _backgroundDepthSuspended;
@@ -191,9 +193,10 @@ namespace RevGame.View
             return world;
         }
 
-        /// <summary>只对当前拥有的相机和命令修改登记，胜利演出期间按原顺序完整渲染。</summary>
+        /// <summary>登记时同时检查剧情。CommandBuffer 的 DrawMesh 绕过层剔除，剧情中连迟到的资源装配也不能挂回。</summary>
         private void SetBackgroundDepthAttached(bool attached)
         {
+            attached = attached && !StoryPresentationHidden;
             if (attached == _backgroundDepthAttached || _backgroundDepthCamera == null || _backgroundDepthCommand == null)
             {
                 return;

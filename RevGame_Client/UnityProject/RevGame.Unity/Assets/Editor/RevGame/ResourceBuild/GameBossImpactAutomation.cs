@@ -10,6 +10,14 @@ namespace RevGame.Editor
         [Serializable] private sealed class Options { public int first = 1, last = 6, fromSkill = 0, toSkill = 17; public bool extended = true; }
         [Serializable] private sealed class Result { public string text; }
 
+        /// <summary>检查所有实际枚举都有完整的表现配置，调用固定项目入口。</summary>
+        [RevAutomationAction("game.boss-impact.visual-audit", Environment = "edit", Keys = new string[0],
+            Description = "检查全部 Boss 技能各有有效且不同的视觉参数")]
+        public static object Audit(RevAutomationRequest request)
+        {
+            return Invoke("AuditVisualStyles", null);
+        }
+
         [RevAutomationAction("game.boss-impact.begin", Environment = "play", Keys = new[] { "first", "last", "extended", "fromSkill", "toSkill" }, Description = "高生命隔离靶場逐招真实Boss技能/音频/镜头/棋格Play验收")]
         public static object Begin(RevAutomationRequest request)
         {

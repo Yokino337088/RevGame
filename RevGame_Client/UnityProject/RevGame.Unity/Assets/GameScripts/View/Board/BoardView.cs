@@ -74,10 +74,24 @@ namespace RevGame.View
             get; private set;
         }
         private bool _cellsReady;
-        /// <summary>表现相机当前因剧情剔除棋盘。就绪、模型与资源生命周期仍沿正常流程，省略不可见的逐帧反馈。</summary>
+        /// <summary>当前由剧情隐藏棋盘。只随可见性边界写入，动态反馈和独立的深度遮罩都读取它。</summary>
+        private bool _storyPresentationHidden;
+        /// <summary>剧情剔除棋盘时同时移除不受相机剔除遮罩控制的深度命令，关闭剧情后按原有胜利波浪状态恢复。</summary>
         internal bool StoryPresentationHidden
         {
-            get; set;
+            get
+            {
+                return _storyPresentationHidden;
+            }
+            set
+            {
+                if (_storyPresentationHidden == value)
+                {
+                    return;
+                }
+                _storyPresentationHidden = value;
+                SetBackgroundDepthAttached(!_backgroundDepthSuspended);
+            }
         }
 
         public bool IsReady

@@ -16,7 +16,6 @@ namespace RevGame.View
         {
             BossSkillDef def = BossSkillCatalog.Get(info.Kind);
             int theme = BossSkillCatalog.ThemeChapter(info.Kind) - 1;
-            bool special = BossSkillCatalog.IsSpecial(info.Kind);
             Color tint = ExclusiveTint(info.Kind);
             float duration = warning ? info.Windup + (def.Count - 1) * def.Interval : Mathf.Max(1.05f, def.Duration);
             Vector3 focus = Center(info.A, 1);
@@ -48,33 +47,22 @@ namespace RevGame.View
                     }
                     else
                     {
-                        int tile = Take(glow, (FxMode)(10 + theme), tint, .18f, GroundOrder + 1);
-                        Place(tile, position, _cellSize * 1.18f);
-                        _sequence.Insert(0f, _renderers[tile].transform.DOPunchScale(Vector3.one * .32f, .5f, 5));
+                        CreateStyledImpactCell(glow, (FxMode)(10 + theme), tint, position, GroundOrder + 1);
                     }
                 }
             }
             // 格片共享进度结束登记，中心与外环按自己的节奏分别提交。
             TweenTileProgress(duration);
-            // 两层反向旋转与快速膨胀形成“大招”轮廓。颜色与几何不同，避免每招只换名称。
-            float diameter = Mathf.Max(3f, def.Radius * 2f + 2f) * _cellSize;
+            // 主形态在原有池片上画。全盘威胁由真实格面表达，装饰轮廓只覆盖必要面积。
+            float diameter = Mathf.Clamp(def.Radius * 2f + 2f, 3f, Consts.BoardSize * .72f) * _cellSize;
             int core = Take(glow, (FxMode)(10 + theme), tint, .18f, ImpactOrder);
-            Place(core, focus, diameter * (warning ? .65f : 1.2f));
-            _sequence.Insert(0f, _renderers[core].transform.DORotate(new Vector3(0f, 0f, (info.Index % 2 == 0 ? 1 : -1) * 240f), duration, RotateMode.LocalAxisAdd));
-            _sequence.Insert(0f, _renderers[core].transform.DOScale(_renderers[core].transform.localScale * (warning ? 1.25f : 1.55f), duration).SetEase(Ease.OutExpo));
+            Place(core, focus, diameter * (warning ? .72f : 1f));
+            _sequence.Insert(0f, _renderers[core].transform.DOScale(_renderers[core].transform.localScale * (warning ? 1.1f : 1.18f), duration).SetEase(Ease.OutCubic));
             TweenProgress(core, warning ? .12f : 0f, warning ? .55f : 1f, duration);
-            int corona = Take(ring, FxMode.Shockwave, tint, .12f, ImpactOrder - 1);
-            Place(corona, focus, diameter * .45f);
-            _sequence.Insert(0f, _renderers[corona].transform.DOScale(_renderers[corona].transform.localScale * (warning ? 1.8f : 3.4f), warning ? duration : .7f).SetEase(Ease.OutExpo));
-            TweenProgress(corona, 0f, warning ? .5f : 1f, warning ? duration : .9f);
 
-            if (!warning)
+            if (!warning && BossSkillVisualStyle.UsesTrajectory(_skillPattern))
             {
-                int flash = Take(star, FxMode.Sprite, Color.white, .08f, ImpactOrder + 2);
-                Place(flash, focus, diameter * .65f);
-                _sequence.Insert(0f, _renderers[flash].transform.DOScale(_renderers[flash].transform.localScale * 1.8f, .16f).SetEase(Ease.OutExpo));
-                TweenProgress(flash, 0f, 1f, .4f);
-                // 能量从主将射向锁定落点，三条线有界；它只是轨迹，不扩大地面命中集合。
+                // 有方向的招式保留轨迹，面状技能不叠通用闪光或全屏波纹。
                 Vector3 origin = Center(info.Origin, info.OriginSize);
                 PatternBeam(origin, Center(info.A, 1), tint, .7f);
 
@@ -85,10 +73,6 @@ namespace RevGame.View
                 if (info.C != info.A && info.C != info.B)
                 {
                     PatternBeam(origin, Center(info.C, 1), tint, .6f);
-                }
-                if (special)
-                {
-                    Shockwave(focus, diameter * 1.5f, tint, .9f);
                 }
             }
 

@@ -35,7 +35,7 @@ namespace RevGame.View
             private set;
         }
         /// <summary>当前背景 Shader 的原画采样属性，准备与视觉验收都用此属性确认实际纹理。</summary>
-        public string TextureProperty => Chapter == 1 || Chapter == StoryBook.PvpBackgroundChapter ? "_MainTex" : "_ChapterTex";
+        public string TextureProperty => Chapter == StoryBook.PvpBackgroundChapter ? "_MainTex" : "_ChapterTex";
 
         /// <summary>选用正式大厅和九路棋盘已有材质的逻辑路径，独立背景无需创建场景对象。</summary>
         private static (string Root, string Name) StandaloneMaterial(int chapter)
@@ -124,15 +124,15 @@ namespace RevGame.View
             _image.texture = texture;
             _image.uvRect = new Rect(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y);
             _chapterMaterial = new Material(source);
-            // SpriteRenderer 的属性块不会带到 UI。第二章起 Shader 从 _ChapterTex 采样，第一章从 _MainTex 采样图集。
+            // SpriteRenderer 的属性块不会带到 UI，剧情材质副本需要自己绑定 Shader 实际采样的纹理。
             _chapterMaterial.SetTexture("_MainTex", texture);
+            _chapterMaterial.SetTexture("_ChapterTex", texture);
             if (chapter == 1)
             {
                 _chapterMaterial.SetVector("_ArtUvRect", new Vector4(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y));
             }
             else
             {
-                _chapterMaterial.SetTexture("_ChapterTex", texture);
                 _chapterMaterial.SetFloat("_Aspect", _sourceAspect);
                 _chapterMaterial.SetFloat("_Transition", 1);
                 _chapterMaterial.SetFloat("_PreviewTime", -1);

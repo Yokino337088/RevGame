@@ -1,12 +1,12 @@
 {
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
-  "outputSha256": "35aae1b4136796e5e1a8149325d64dae5a21390930e434846d7a0b5667a3c346",
-  "inputDigest": "4edba4b93bdcc4508325f1bd5266c3456f3e9f30a930166e9abaf9d3c27bd573",
+  "outputSha256": "97c02b4a212a322f454f34683640d15bcf96b5658ef9c65e6fbf07e019f6bb6c",
+  "inputDigest": "7ef8a57a7fc1e775e42aad238259b5b8058bb80128dd9ce60dd8670982559652",
   "originalBytes": 17002248,
-  "outputBytes": 876636,
-  "characterCount": 1953,
-  "glyphCount": 3856,
+  "outputBytes": 879688,
+  "characterCount": 1957,
+  "glyphCount": 3866,
   "codepoints": [
     32,
     33,
@@ -1065,6 +1065,7 @@
     26512,
     26522,
     26524,
+    26525,
     26538,
     26550,
     26564,
@@ -1093,6 +1094,7 @@
     26742,
     26816,
     26827,
+    26865,
     26885,
     26970,
     27010,
@@ -1290,6 +1292,7 @@
     29677,
     29699,
     29702,
+    29923,
     29983,
     29992,
     30001,
@@ -1942,6 +1945,7 @@
     40723,
     40736,
     40784,
+    40831,
     40836,
     40857,
     65281,
@@ -2629,7 +2633,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs",
-      "sha256": "3f78c63842eac07a7cc3558637f2ca6ecfbbed00db7b841e400c1b9a783eaba4"
+      "sha256": "24166f803ce3095ac45c90751be90b4c9a3c770850831c9ed6884d77ff21b662"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryPresentationPreview.cs",
@@ -3705,11 +3709,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/BoardView.BackgroundDepth.cs",
-      "sha256": "2ccf80c9831307992ca0d25865915728c7f9be85b8e9b6cc924355cfb286699f"
+      "sha256": "8f9ed60c253dd831d1f3761226ca8ebb49b04b48cbed5cb6b78724790f9cc9d1"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/BoardView.cs",
-      "sha256": "4d90494dd82d5e661ea11d5d456123e5dc766c2d743ed218824bdf8bc5543883"
+      "sha256": "e54fe5d975655a4bb1523032036063c5e35b10bbf02dbae146dfb0bd57d71057"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Boss/BoardView.BossArt.cs",
@@ -3793,15 +3797,19 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.cs",
-      "sha256": "dc37e3efa643ef929b6329d8240e9a742c608f072f97f8de9419100a9dc6f4ce"
+      "sha256": "bed3c5870293da70056a477d64fc6357f2b1fd9997480f5b53966fd16efb6033"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.Exclusive.cs",
-      "sha256": "c62bbe94682966eb21c6236e593ea05245d2c971af0e955afab758df8b2aa5f2"
+      "sha256": "a283099f3ace8e7c7943ddca4e7480e554dd2923415519eb8d76b1fda9d704c1"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.Expanded.cs",
-      "sha256": "9f5c088245b25e8369b1704e3c980ccbf00d69497d39b2891d606b674e21cff9"
+      "sha256": "6f7051183d176c9a74bb7e62c4f51688cc351bf27eda880bcf63824ef016b62f"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillVisualStyle.cs",
+      "sha256": "7e97c70ba0f62ded6f2fc77e33df5470249fd97a6aa2b958f08dfe58ee4cf8f4"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/FeedbackProjection.cs",
@@ -4001,7 +4009,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.Chapters.cs",
-      "sha256": "1dac62b4a7167e12aff7cb20fcfd96ccfa3a619041bf2334fdae3edd97503438"
+      "sha256": "55099d2c3905e3320f9b7622cb1605c4ff1fc4c3a465bb42eb79c5a25aab680e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.cs",
@@ -4017,7 +4025,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/StoryBackdrop.cs",
-      "sha256": "63890d90be2a9dc5edffa927c4d85e6cbd9769936a89efe59dc2928ec15ea3ba"
+      "sha256": "cf762a8312a83b418f54ad5ac95778949770dee5cf5ac11f3d9684c75f998599"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Text/GameTextConfig.cs",
