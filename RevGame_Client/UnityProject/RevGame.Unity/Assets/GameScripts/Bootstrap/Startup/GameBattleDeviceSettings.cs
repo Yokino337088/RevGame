@@ -440,7 +440,7 @@ namespace RevGame.Bootstrap
                 Screen.width == _webAcceptedSize.x && Screen.height == _webAcceptedSize.y;
         }
 
-        /// <summary>明显低于普通局目标时可早一窗试降。比较期间维持帧率请求与画质下限，回退用已验证尺寸。</summary>
+        /// <summary>明显低于普通局目标时可早一窗试降。低端远征可比较较小画布，仍按实际尺寸和收益保留或回退。</summary>
         private bool ObserveAndroidPixels(GameBattleDevicePlan plan, int stage, float seconds, int frames, int late)
         {
             int minimumShortSide = AndroidShortSide(plan, stage);
@@ -465,8 +465,10 @@ namespace RevGame.Bootstrap
 
             // 请求至少 50 FPS 时，普通局首窗已明显低于验收线就试一次像素对照，无收益仍按原规则归还画质。
             bool severe = plan.AndroidFrameRate >= 50 && _slowWindows == 1 && GameAndroidBattlePixelTrial.IsSevereWindow(seconds, frames, late);
+            bool economy = plan.Tier == GameBattleDeviceTier.Economy;
+            // 1280×800 等小画布上的低端远征也会持续掉帧。达到同一慢帧门槛后开放对照，再由实际结果决定画质。
             if ((_slowWindows >= 2 || severe) && _androidPixels.TryBegin(AndroidBattleScene(), minimumShortSide,
-                plan.Tier == GameBattleDeviceTier.Economy, seconds / frames, (float)late / frames))
+                economy, seconds / frames, (float)late / frames, allowCompactViewport: economy && stage > 0))
             {
                 _lastDecision = "android-pixel-trial";
                 DiscardEvidence();

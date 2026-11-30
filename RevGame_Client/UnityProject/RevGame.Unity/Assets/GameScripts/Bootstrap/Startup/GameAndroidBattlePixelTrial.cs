@@ -62,11 +62,12 @@ namespace RevGame.Bootstrap
             return frames >= 24 && frames < seconds * 45f && late >= (frames + 3) / 4;
         }
 
-        /// <summary>把高像素画布的候选对齐 Vulkan 可用档位。画质短边下限向上取档，返回 1 表示原生。</summary>
-        internal static float CandidateScale(int width, int height, float scale = .75f, int minimumShortSide = 800)
+        /// <summary>把候选对齐 Vulkan 档位。低端远征达到慢帧试档条件后也可比较较小画布，短边下限仍向上取档。返回 1 表示原生。</summary>
+        internal static float CandidateScale(int width, int height, float scale = .75f, int minimumShortSide = 800,
+            bool allowCompactViewport = false)
         {
             int shortSide = Math.Min(width, height);
-            if (shortSide <= minimumShortSide || (long)width * height < 2_000_000L)
+            if (shortSide <= minimumShortSide || (!allowCompactViewport && (long)width * height < 2_000_000L))
             {
                 return 1f;
             }
@@ -89,8 +90,9 @@ namespace RevGame.Bootstrap
             return after <= before * .92f || (after <= before * 1.02f && tailImproved);
         }
 
-        /// <summary>同一交火阶段按顺序试档。重绘制章节已保留 0.60 档且仍有尾部压力时，才允许试 0.55。</summary>
-        public bool TryBegin(string scene, int minimumShortSide, bool economy, float secondsPerFrame, float lateShare)
+        /// <summary>调用方确认交火达到慢帧门槛后按顺序试档，可允许低端远征比较较小画布。保留 0.60 档且仍有尾部压力时才试 0.55。</summary>
+        public bool TryBegin(string scene, int minimumShortSide, bool economy, float secondsPerFrame, float lateShare,
+            bool allowCompactViewport)
         {
             // 未满足资格的候选先保留。以后升温或战况变化仍能在已验证比例上继续试。
             int count = 2;
@@ -105,7 +107,7 @@ namespace RevGame.Bootstrap
             while (_nextCandidate < count)
             {
                 float preferred = Candidates[_nextCandidate++];
-                if (TryScale(scene, preferred, ShortSideFor(preferred, minimumShortSide)))
+                if (TryScale(scene, preferred, ShortSideFor(preferred, minimumShortSide), allowCompactViewport))
                 {
                     _beforeSecondsPerFrame = secondsPerFrame;
                     _beforeLateShare = lateShare;
@@ -192,16 +194,17 @@ namespace RevGame.Bootstrap
             _retainedScale = 1f;
         }
 
-        /// <summary>隔离测试切换单一像素变量。显式 deepEconomy 选择 0.55，失败表示相机不支持本次请求。</summary>
+        /// <summary>隔离测试切换单一像素变量。显式省电档也可测试较小画布，按短边对齐实际档位。失败表示相机不能应用这次请求。</summary>
         public bool SetForComparison(string scene, bool reduced, bool economy = false, bool deepEconomy = false)
         {
             Reset();
             if (reduced && deepEconomy)
             {
-                return TryScale(scene, DeepEconomyScale, DeepEconomyShortSide);
+                return TryScale(scene, DeepEconomyScale, DeepEconomyShortSide, allowCompactViewport: true);
             }
             // 既有脚本省略 economy 时继续用 0.75 倍对照，从而保持已发布数据的测试口径。
-            return !reduced || TryScale(scene, economy ? EconomyScale : .75f, economy ? EconomyShortSide : 800);
+            return !reduced || TryScale(scene, economy ? EconomyScale : .75f, economy ? EconomyShortSide : 800,
+                allowCompactViewport: economy);
         }
 
         /// <summary>只有低于 0.60 的额外试档能使用更小的短边下限。常规档仍按已有画质下限验证。</summary>
@@ -228,8 +231,8 @@ namespace RevGame.Bootstrap
             };
         }
 
-        /// <summary>接管指定场景的直接显示正交相机，或者在已持有的相机上继续试较低档。</summary>
-        private bool TryScale(string scene, float preferredScale, int minimumShortSide)
+        /// <summary>校验指定场景的直出相机、像素资格与短边，接管成功才修改缩放。已持有的相机可继续试较低档。</summary>
+        private bool TryScale(string scene, float preferredScale, int minimumShortSide, bool allowCompactViewport)
         {
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Vulkan || GraphicsSettings.currentRenderPipeline != null)
             {
@@ -261,7 +264,7 @@ namespace RevGame.Bootstrap
                 return false;
             }
 
-            float scale = CandidateScale(width, height, preferredScale, minimumShortSide);
+            float scale = CandidateScale(width, height, preferredScale, minimumShortSide, allowCompactViewport);
             if (scale >= _requestedScale - .01f)
             {
                 return false;
