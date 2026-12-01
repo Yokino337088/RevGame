@@ -22,15 +22,16 @@ import uuid
 from revautomation.client import RevClient, RevError, RevCancelled, read_json
 from revautomation.cli import editor_outcome, validate_action
 from .schema import validate, check_schema, object_schema
-from .activity import Activity
+from .activity import Activity, safe_text
 from .reporting import check_output_path, workspace_for
-from revautomation import memory_transport, player
+from revautomation import frame, memory_transport, player
 from revautomation.media import consume_runtime_capture, MAX_PNG_BYTES
 
 
 class RuntimeClient:
     """读取 Unity 产生的凭据连接一个 session；不自动重试已提交的变更。"""
-    def __init__(self, endpoint_file, timeout=120):
+    def __init__(self, endpoint_file, timeout=120, activity_context=None):
+        """绑定本机端点。安卓接线器用可选上下文显示实际 MCP 工具与计划步骤。"""
         self.endpoint_file, self.timeout = Path(endpoint_file), timeout
         self.endpoint = read_json(self.endpoint_file)
         url = urllib.parse.urlsplit(self.endpoint["url"])
@@ -39,12 +40,26 @@ class RuntimeClient:
         if self.endpoint.get("protocol") != 1 or not self.endpoint.get("token") or not self.endpoint.get("sessionId"):
             raise RevError("Invalid runtime endpoint file")
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        # 元数据只用于声明支持的接线器，普通 Unity Player 继续使用原有 HTTP 协议。
+        self.activity_context = activity_context or {}
 
     def request(self, method, path, data=None, *, png=False):
         """发送同一会话的请求。截图单独读固定大小的二进制流，其余结果仍用 JSON。"""
         body = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8") if data is not None else None
-        req = urllib.request.Request(self.endpoint["url"].rstrip("/") + path, body, method=method,
-            headers={"Authorization": "Bearer " + self.endpoint["token"], "X-Rev-Session": self.endpoint["sessionId"], "Content-Type": "application/json"})
+        headers = {"Authorization": "Bearer " + self.endpoint["token"], "X-Rev-Session": self.endpoint["sessionId"],
+                   "Content-Type": "application/json"}
+        if method == "POST" and path == "/call" and self.endpoint.get("companionActivity") is True:
+            metadata = {name: self.activity_context[key][:64] for name, key in (
+                ("tool", "mcpTool"), ("plan", "plan"), ("phase", "phase"), ("step", "step"))
+                if isinstance(self.activity_context.get(key), str)}
+            if metadata:
+                headers["X-Rev-MCP"] = urllib.parse.quote(
+                    json.dumps(metadata, ensure_ascii=False, separators=(",", ":")), errors="replace")
+            # 分开承载意图，保留老接线器对既有 MCP 上下文头的读取能力。
+            intent = self.activity_context.get("intent")
+            if isinstance(data, dict) and data.get("action") == "gm.exec" and isinstance(intent, str) and intent.strip():
+                headers["X-Rev-Intent"] = urllib.parse.quote(safe_text(intent.strip(), 256), safe="", errors="replace")
+        req = urllib.request.Request(self.endpoint["url"].rstrip("/") + path, body, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=min(5, self.timeout)) as response:
                 raw = response.read((MAX_PNG_BYTES if png else 24 * 1024 * 1024) + 1)
@@ -58,6 +73,7 @@ class RuntimeClient:
             raise RevError(f"Runtime HTTP {exc.code}: {message}") from None
 
     def call(self, action, payload=None, confirm=False, cancel=None):
+        """提交一次动作，等待或取消同一工单，领到结果后按端点协议确认。"""
         # POST 只接单，后续 GET 才读取最终结果。取消时 DELETE 同一个 id，
         # 不重新 POST 一个新 id；否则网络抖动可能让业务动作执行两次。
         if cancel is not None and cancel.is_set():
@@ -65,7 +81,8 @@ class RuntimeClient:
         request_id = uuid.uuid4().hex
         memory = self.endpoint.get("memoryJobs", False)
         body = dict(id=request_id, action=action, payload=payload or {}, confirm=confirm, timeoutSeconds=min(self.timeout, 3600))
-        if memory:
+        # 手机和电脑的壁钟可能有偏差。Android 端点继续 ACK，作业期限从手机收件时算。
+        if memory and self.endpoint.get("relativeDeadlines") is not True:
             body["deadlineUtc"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=min(self.timeout, 3600))).isoformat()
         self.request("POST", "/call", body)
         started = time.monotonic()
@@ -250,7 +267,7 @@ class Hub:
         if cancel is not None and cancel.is_set():
             raise RevCancelled("Capability lookup cancelled")
         if target == "cli":
-            return dict(success=True, actions=player.specs() + external_specs(self.external_manifest), commands=[], unavailable=[])
+            return dict(success=True, actions=player.specs() + frame.specs() + external_specs(self.external_manifest), commands=[], unavailable=[])
         if target != "editor":
             return self.discover(cancel)
         key = self._editor_key()
@@ -265,8 +282,9 @@ class Hub:
         return result
 
     def game_call(self, action, arguments, confirm=False, cancel=None):
+        """向已绑定的 Player 或 Editor 转交动作，并保留实际 MCP 来源。"""
         if self.runtime_endpoint:
-            runtime = RuntimeClient(self.runtime_endpoint, self.timeout)
+            runtime = RuntimeClient(self.runtime_endpoint, self.timeout, getattr(self.activity.context, "values", {}))
             project = runtime.endpoint.get("project")
             if self.editor and project and Path(project).resolve() != self.editor.project:
                 raise RevError("Runtime endpoint belongs to another Unity project")
@@ -277,11 +295,30 @@ class Hub:
             return self.editor.call(action, arguments, confirm, cancel=cancel)
         return self.editor.call("runtime.call", {"runtimeAction": action, "argumentsJson": json.dumps(arguments, ensure_ascii=False)}, confirm, cancel=cancel)
 
+    def report_android_plan(self, result):
+        """向安卓接线器补充实际入口、断言和收尾状态，旁路失败不修改测试结果。"""
+        if not self.runtime_endpoint:
+            return
+        try:
+            runtime = RuntimeClient(self.runtime_endpoint, min(2, self.timeout))
+            if runtime.endpoint.get("companionActivity") is not True:
+                return
+            steps = result.get("steps", [])
+            cleanup = result.get("cleanup", [])
+            failed = next((row.get("response", row) for row in [*steps, *cleanup]
+                           if row.get("response", row).get("success") is False or row.get("error")), {})
+            tool = getattr(self.activity.context, "values", {}).get("mcpTool", "")
+            runtime.request("POST", "/mcp/activity", {"name": result.get("name", ""), "success": result.get("success") is True,
+                            "tool": tool, "steps": len(steps), "cleanup": len(cleanup),
+                            "failure": failed.get("error") or result.get("error") or failed.get("message") or ""})
+        except (OSError, RevError, ValueError, TypeError, AttributeError):
+            pass
+
     def discover(self, cancel=None, editor_only=False):
         self._editor_catalog = None
         # 编辑模式没有游戏能力时仍可返回 Editor 能力，并把缺项放进 unavailable。
         # 不能拿 commands.json 里的离线说明冒充目标工程已经安装的工具。
-        result = dict(success=True, actions=player.specs(), commands=[], unavailable=[])
+        result = dict(success=True, actions=player.specs() + frame.specs(), commands=[], unavailable=[])
         if self.editor:
             try:
                 response = self.editor.call("editor.capabilities", {}, cancel=cancel)
@@ -360,6 +397,8 @@ class Hub:
         if target == "cli":
             if action in ("player.launch", "player.status", "player.stop"):
                 return player.execute(action, arguments, cancel)
+            if action in ("frame.inspect", "frame.compare"):
+                return frame.execute(action, arguments, cancel)
             return call_external(spec, arguments, confirm, cancel)
         raise RevError("Unknown target")
 

@@ -20,6 +20,10 @@ Agent 启动命令：`python <rev_mcp.py绝对路径> --project <Unity工程绝�
 
 CLI 目录默认取同级 `Revolution.RevCLI`；若放在别处用 `--cli-root` 指定（改名前的 `--automation-root` 仍可用）。
 
+## 技术美术
+
+在已绑定的 Unity 中发现 `target: editor`、`query: ta.`。用 `ta.render` 收原始画面，`ta.bake` 保存工程资产，`ta.profile` 计时，`ta.frame-events` 查实际绘制事件。 [技术美术能力](https://github.com/Yokino337088/Revolution/wiki/技术美术能力)
+
 ## 产物路径规则
 
 - **默认返回本次响应。** 在 MCP 用 `structuredContent` 查看结果，需更多细节时传 `full: true`。CLI 可用 `--full`。用 `run -` 将计划从标准输入传入，必要临时工单在领取结果后立即永久删除。旧 `--reports` 仅保留启动兼容。`Revolution.RevMCP/results/` 及其别名禁止写入。

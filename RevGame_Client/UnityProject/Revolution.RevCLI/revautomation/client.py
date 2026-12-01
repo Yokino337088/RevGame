@@ -154,10 +154,13 @@ def consume_editor_image(response, work, action):
     if not isinstance(image, dict) or not isinstance(image.get("path"), str):
         return
     source = Path(image["path"])
-    if action == "scene.capture":
+    if action in ("scene.capture", "ta.render"):
         name = source.name
-        if name != "scene-capture.png" and not re.fullmatch(r"scene-capture-[0-9a-f]{32}\.png", name):
-            response.update(success=False, error="CaptureReadFailed", message="场景截图文件名不属于本次工单")
+        # 离屏预览同样限定在本工单内，只接受 Unity 为对应动作生成的文件名。
+        prefix = "scene-capture" if action == "scene.capture" else "ta-render"
+        legacy_scene = action == "scene.capture" and name == "scene-capture.png"
+        if not legacy_scene and not re.fullmatch(prefix + r"-[0-9a-f]{32}\.png", name):
+            response.update(success=False, error="CaptureReadFailed", message="截图文件名不属于本次工单")
             return
         expected = work / name
     else:
@@ -199,16 +202,16 @@ def consume_editor_result(response, work, action, report_dir=None):
     """领取终态后清理动作专用的临时文件，跨域重载期间由 Unity 继续使用。"""
     if action == "scenario.run":
         return consume_scenario(response, work, report_dir)
-    if action in ("scene.capture", "runtime.screenshot", "runtime.call") and response.get("success"):
+    if action in ("scene.capture", "ta.render", "runtime.screenshot", "runtime.call") and response.get("success"):
         consume_editor_image(response, work, action)
     data = response.get("data")
     names, field, scratch = (), None, work
     if action == "batch.call" and isinstance(data, dict):
         # 同一批可能有多张图，每一张先交付给调用方，再永久删除对应临时文件。
         for step in data.get("results", []):
-            if step.get("action") == "scene.capture" and step.get("dataJson"):
-                image_result = {"data": json.loads(step["dataJson"]), "success": step.get("success")}
-                consume_editor_image(image_result, work, "scene.capture")
+            if step.get("action") in ("scene.capture", "ta.render") and step.get("success") and step.get("dataJson"):
+                image_result = {"data": json.loads(step["dataJson"]), "success": True}
+                consume_editor_image(image_result, work, step["action"])
                 step["dataJson"] = json.dumps(image_result["data"], ensure_ascii=False)
                 error = image_result.get("jobCleanupError") or image_result.get("message")
                 if error:
@@ -222,7 +225,7 @@ def consume_editor_result(response, work, action, report_dir=None):
         if isinstance(test_id, str) and re.fullmatch(r"[a-f0-9]{32}", test_id):
             scratch = work.parent / test_id
             names, field = ("tests-started", "tests-result.json", "tests-result.json.tmp"), "resultPath"
-    if names or action in ("scene.capture", "batch.call"):
+    if names or action in ("scene.capture", "ta.render", "batch.call"):
         cleanup_error = clean_job_files(scratch, names)
         if cleanup_error:
             response["jobCleanupError"] = cleanup_error

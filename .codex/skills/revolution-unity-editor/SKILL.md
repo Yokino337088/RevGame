@@ -30,6 +30,7 @@ RevGame 的编辑器操作必须使用项目 RevCLI，已在线的目标用 live
 ## 临时文件用完即删
 
 - 日常查询、UI、GM 和计划直接读取本次响应。AI 使用内联参数或标准输入传计划，需要临时输入文件时放系统临时目录，最后一次读取后在 `finally` 永久删除自己创建的文件。
+- 手工从 `Revolution.Tools/技术美术/Shader 烘焙` 预览和导出；AI 用 `commands --query ta.` 确认在线动作，再用 `ta` 命令族检查、离屏渲染或烘焙。计时和帧事件走跨帧工单。 [技术美术参数与边界](../revolution-ta/references/editor-tools.md)
 - `<Unity 工程>/Library/RevolutionAutomation/jobs`、`activity` 和 `screenshots` 由工具管理。把 JSON、截图、GIF 和报告的正式导出放在用户明确指定的位置。项目已有正式文档目录时按项目规范选择。
 - 临时截图和兼容工单交付后立即删除。取消、失败也执行收尾，原动作仍在跑时先等终态。窗口关闭时停止活动采集，活动文件供实时窗口读取，读完即删。
 - 升级 Unity 桥、RevCLI 和 RevMCP 后重启常驻工具。检查遗留占用用 `storage.status`，用 `storage.prune` 默认预览，`dryRun=false` 应用工具识别的回收。

@@ -8,8 +8,10 @@ using UnityEngine;
 
 namespace Revolution.Editor
 {
+    /// <summary>以真实菜单和动作注册核对人工与自动化的配对，供发布检查。</summary>
     public static class RevAutomationCoverage
     {
+        /// <summary>读取当前菜单与动作目录，输出每个菜单已接线的真实能力。</summary>
         [RevAutomationAction("editor.coverage", Environment = "either", Keys = new string[0], Description = "核对实际 Revolution.Tools 菜单与 CLI 动作的接线，列出未覆盖入口")]
         public static object Inspect(RevAutomationRequest request)
         {
@@ -23,6 +25,7 @@ namespace Revolution.Editor
                 string menu = attr.menuItem;
                 string[] prefixes = menu switch
                 {
+                    RevTaWindow.MenuPath => new[] { "ta." },
                     "Revolution.Tools/AI/RevMCP 控制台" => new[] { "runtime.start", "runtime.stop", "runtime.capabilities", "editor.activity" },
                     "Revolution.Tools/Demo/生成 UI 演示预制体（全部）" => new[] { "demo.ui-prefabs" },
                     "Revolution.Tools/GM 指令面板 %#g" => new[] { "gm." },

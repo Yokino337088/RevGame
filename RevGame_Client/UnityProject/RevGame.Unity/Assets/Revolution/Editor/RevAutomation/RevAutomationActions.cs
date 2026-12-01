@@ -441,14 +441,14 @@ namespace Revolution.Editor
         /// <summary>
         /// 打开一个编辑器工具窗口（注意：**只是打开窗口**，不是"点菜单里的任意按钮"）。
         /// 为什么限制这么死：菜单项可能弹出确认对话框，脚本调用会卡在弹窗上永远不返回，
-        /// 所以只允许白名单里的 6 个工具窗口，其余路径一律报错。
+        /// 所以只允许白名单里的工具窗口，其余路径一律报错。
         /// </summary>
 
         private static object ExecuteMenu(string path)
         {
             if (Application.isBatchMode) { throw new InvalidOperationException("菜单窗口需要在线编辑器；无人值守请使用对应的有结果动作"); }
             var allowed = new[] { "Revolution.Tools/资源/RevAB 打包工具", "Revolution.Tools/资源/RevAB 分包浏览", "Revolution.Tools/GM 指令面板",
-                "Revolution.Tools/UI/面板代码生成器", "Revolution.Tools/配置表/导表工具", "Revolution.Tools/热更新/热更清单窗口", "Revolution.Tools/平台/包体大小预测", "Revolution.Tools/AI/RevMCP 控制台" };
+                "Revolution.Tools/UI/面板代码生成器", "Revolution.Tools/配置表/导表工具", "Revolution.Tools/热更新/热更清单窗口", "Revolution.Tools/平台/包体大小预测", "Revolution.Tools/AI/RevMCP 控制台", RevTaWindow.MenuPath };
             if (!allowed.Contains(path)) { throw new ArgumentException("editor.menu 仅负责打开工具窗口；执行生成/删除请使用明确的 CLI 动作，避免阻塞确认对话框"); }
             if (!EditorApplication.ExecuteMenuItem(path)) { throw new InvalidOperationException("菜单未执行：" + path); }
             return new RevAutomationText("已打开：" + path);

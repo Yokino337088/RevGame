@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace Revolution
 {
-    internal static class RevRuntimeTools
+    internal static partial class RevRuntimeTools
     {
         [Serializable] private sealed class TextResult { public string text; }
         [Serializable] private sealed class Options
@@ -53,19 +53,18 @@ namespace Revolution
             RevRuntimeAutomation.Register("ui.input", "填写 UGUI/TMP 输入框；submit 触发 onEndEdit", Schema(TargetProperties + ",\"text\":{\"type\":\"string\"},\"submit\":{\"type\":\"boolean\"}"), Input);
             RevRuntimeAutomation.Register("ui.back", "RevUI.Back 返回上一界面", Empty, Back);
             RevRuntimeAutomation.Register("ui.close", "RevUI.Close 关闭指定面板", Schema(TargetProperties), Close);
-            RevRuntimeAutomation.Register("runtime.screenshot", "等待画面渲染结束，返回消费后回收的临时 PNG", Empty, _ => RevRuntimeScreenshot.StartCapture(), true);
+            RevRuntimeAutomation.Register("runtime.screenshot", "在指定帧间隔后截取实际画面，随帧返回镜头和渲染上下文",
+                RevAutomationJson.Write(RevAutomationContract.Describe(typeof(RevScreenshotInput))),
+                json => RevRuntimeScreenshot.StartCapture(JsonUtility.FromJson<RevScreenshotInput>(json)), true);
+            RevRuntimeAutomation.Register("render.inspect", "检查实际相机、渲染器、共享材质、贴图及 UGUI Sprite 的绑定",
+                RevAutomationJson.Write(RevAutomationContract.Describe(typeof(RevRenderInspectInput))),
+                json => RevRenderInspection.Inspect(JsonUtility.FromJson<RevRenderInspectInput>(json)), true);
             RevRuntimeAutomation.Register("runtime.ping", "运行实例身份", Empty, _ => new TextResult { text = Application.productName + " / " + Application.platform }, true);
+            RegisterGestures();
             RevRuntimeAutomation.RegisterPerformance();
             RevRuntimeAutomation.Register("runtime.logs", "最近 128 条运行日志及本局累计 Error/Exception 数", Empty, _ => RevRuntimeAutomation.RecentLogs(), true);
         }
         [Serializable] private sealed class PanelInfo { public string id, key, state, layer; public bool covered; }
-        [Serializable] private sealed class RuntimeState
-        {
-            public string scene, scopes, services, ui;
-            public int frame, timerCount, errorCount;
-            public float timeScale;
-            public PanelInfo[] panels;
-        }
         [Serializable] private sealed class UIElement
         {
             public string id, path, type, text;
@@ -91,12 +90,21 @@ namespace Revolution
             public UIHit[] hits;
         }
 
+        /// <summary>保留现有游戏状态字段，并附上用于核对游戏时钟和图形环境的渲染上下文。</summary>
         public static object State(string json)
         {
-            return new RuntimeState { scene = SceneManager.GetActiveScene().path, frame = Time.frameCount, timeScale = Time.timeScale,
-                timerCount = RevTimer.Count, errorCount = RevRuntimeAutomation.ErrorCount, scopes = RevScope.Dump(), services = RevServices.Dump(), ui = RevUI.DumpStats(),
-                panels = Objects().SelectMany(go => go.GetComponents<RevUIPanel>()).Select(panel => new PanelInfo
-                { id = Identity(panel.gameObject), key = panel.PanelKey, state = panel.State.ToString(), layer = panel.Layer.ToString(), covered = panel.IsCovered }).ToArray() };
+            return new Dictionary<string, object>
+            {
+                ["scene"] = SceneManager.GetActiveScene().path, ["frame"] = Time.frameCount, ["timeScale"] = Time.timeScale,
+                ["timerCount"] = RevTimer.Count, ["errorCount"] = RevRuntimeAutomation.ErrorCount,
+                ["scopes"] = RevScope.Dump(), ["services"] = RevServices.Dump(), ["ui"] = RevUI.DumpStats(),
+                ["render"] = RevRenderInspection.FrameContext(),
+                ["panels"] = Objects().SelectMany(go => go.GetComponents<RevUIPanel>()).Select(panel => new PanelInfo
+                {
+                    id = Identity(panel.gameObject), key = panel.PanelKey, state = panel.State.ToString(),
+                    layer = panel.Layer.ToString(), covered = panel.IsCovered
+                }).ToArray()
+            };
         }
 
         private static string TextOf(GameObject go)

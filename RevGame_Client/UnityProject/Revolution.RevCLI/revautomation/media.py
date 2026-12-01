@@ -20,6 +20,8 @@ from .storage import check_revmcp_output_path
 
 # 单帧的限制与 Unity 截图动作一致，客户端拒绝超限或不完整的响应。
 MAX_PNG_BYTES = 8 * 1024 * 1024
+MAX_PNG_PIXELS = 4096 * 4096
+_MAX_PNG_FILE_BYTES = MAX_PNG_PIXELS * 4 + 1024 * 1024
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -73,38 +75,57 @@ def read_png(source):
     返回 (width, height, rows)；rows 是每行 bytes，RGB 三通道。
     遇到不支持的类型直接抛错——宁可明确失败，也不要产出一张糊图。
     """
-    raw = source if isinstance(source, bytes) else Path(source).read_bytes()
-    if not raw.startswith(_PNG_SIGNATURE):
-        raise ValueError("无法读取 PNG 画面")
-
-    pos = 8
-    width = height = bit_depth = color_type = interlace = None
+    raw = png_bytes(source, _MAX_PNG_FILE_BYTES)
+    pos = len(_PNG_SIGNATURE)
+    header = None
     idat = bytearray()
-    while pos < len(raw):
-        length = struct.unpack(">I", raw[pos:pos + 4])[0]
-        kind = raw[pos + 4:pos + 8]
-        data = raw[pos + 8:pos + 8 + length]
-        pos += 12 + length
-        if kind == b"IHDR":
-            width, height, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", data)
+    ended = False
+    while pos + 12 <= len(raw):
+        length, kind = struct.unpack_from(">I4s", raw, pos)
+        end = pos + 12 + length
+        if end > len(raw):
+            raise ValueError("PNG 数据块不完整")
+        data = raw[pos + 8:end - 4]
+        checksum = struct.unpack_from(">I", raw, end - 4)[0]
+        if zlib.crc32(data, zlib.crc32(kind)) != checksum:
+            raise ValueError("PNG 数据块校验失败")
+        if header is None:
+            if kind != b"IHDR" or length != 13:
+                raise ValueError("PNG 缺少有效的文件头")
+            header = struct.unpack(">IIBBBBB", data)
         elif kind == b"IDAT":
             idat += data
         elif kind == b"IEND":
+            ended = length == 0 and end == len(raw)
             break
+        pos = end
+    if not ended or not idat:
+        raise ValueError("PNG 缺少完整的像素数据")
 
-    if bit_depth != 8 or interlace != 0 or color_type not in (2, 6):
-        raise ValueError("只支持 8 位非隔行 RGB/RGBA PNG：bit=%s type=%s interlace=%s"
-                         % (bit_depth, color_type, interlace))
+    width, height, bit_depth, color_type, compression, filtering, interlace = header
+    if not 1 <= max(width, height) <= 8192 or min(width, height) < 1 or width * height > MAX_PNG_PIXELS:
+        raise ValueError("PNG 画面尺寸超出限制")
+    if bit_depth != 8 or interlace or compression or filtering or color_type not in (2, 6):
+        raise ValueError("只支持 8 位非隔行 RGB/RGBA PNG")
 
     channels = 3 if color_type == 2 else 4
     stride = width * channels
-    pixels = zlib.decompress(bytes(idat))
+    expected_size = (stride + 1) * height
+    inflater = zlib.decompressobj()
+    try:
+        pixels = inflater.decompress(idat, expected_size + 1)
+    except zlib.error as error:
+        raise ValueError("PNG 像素压缩流无效") from error
+    if len(pixels) != expected_size or not inflater.eof or inflater.unused_data:
+        raise ValueError("PNG 像素数据长度与文件头不符")
     rows = []
     prev = bytearray(stride)
     idx = 0
     for _ in range(height):
         ftype = pixels[idx]
         idx += 1
+        if ftype > 4:
+            raise ValueError("PNG 行过滤器无效")
         line = bytearray(pixels[idx:idx + stride])
         idx += stride
         if ftype == 1:
@@ -126,19 +147,20 @@ def read_png(source):
             rows.append(bytes(line))
         else:  # RGBA：丢掉 alpha，重建 RGB 行（截图不需要透明通道）
             rgb = bytearray(width * 3)
-            for x in range(width):
-                rgb[x * 3:x * 3 + 3] = line[x * 4:x * 4 + 3]
+            for channel in range(3):
+                rgb[channel::3] = line[channel::4]
             rows.append(bytes(rgb))
         prev = line
     return width, height, rows
 
 
-def fit_rows(width, height, rows, max_width):
-    """按最近邻缩到 max_width 以内；动图不需要原分辨率，缩小后体积可控。"""
-    if max_width <= 0 or width <= max_width:
+def fit_rows(width, height, rows, max_width, max_height=0):
+    """用最近邻缩放预览，保留原图宽高比，避免扩大输入。"""
+    scale = max(1, width / max_width if max_width > 0 else 1,
+                height / max_height if max_height > 0 else 1)
+    if scale == 1:
         return width, height, rows
-    scale = width / float(max_width)
-    new_w = max_width
+    new_w = max(1, int(round(width / scale)))
     new_h = max(1, int(round(height / scale)))
     out = []
     for y in range(new_h):
@@ -151,19 +173,35 @@ def fit_rows(width, height, rows, max_width):
     return new_w, new_h, out
 
 
+def encode_rgb_png(width, height, rows):
+    """把 RGB 行无损编码成 PNG。帧差图与截图预览共用此编码器。"""
+    filtered = bytearray()
+    for row in rows:
+        filtered += b"\x00" + row
+    data = bytearray(_PNG_SIGNATURE)
+    for kind, content in ((b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)),
+                          (b"IDAT", zlib.compress(filtered)), (b"IEND", b"")):
+        data += struct.pack(">I", len(content)) + kind + content + struct.pack(">I", zlib.crc32(kind + content))
+    return bytes(data)
+
+
 def write_png_preview(source, target, max_width=1280):
     """把已领取的 PNG 缩放，写到显式证据路径。"""
     target = check_revmcp_output_path(target)
     width, height, rows = fit_rows(*read_png(source), max_width)
-    # 相邻像素之差更易压缩。PNG 的 Sub 过滤无损，图像颜色仍与缩放后的 RGB 一致。
-    filtered = bytearray()
-    for row in rows:
-        filtered += b"\x01" + row[:3] + bytes((row[i] - row[i - 3]) & 255 for i in range(3, len(row)))
-    data = bytearray(b"\x89PNG\r\n\x1a\n")
-    for kind, content in ((b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)),
-                          (b"IDAT", zlib.compress(filtered)), (b"IEND", b"")):
-        data += struct.pack(">I", len(content)) + kind + content + struct.pack(">I", zlib.crc32(kind + content))
-    target.write_bytes(data)
+    target.write_bytes(encode_rgb_png(width, height, rows))
+
+
+def png_bytes(source, max_bytes=MAX_PNG_BYTES):
+    """读取前约束体积。Unity 传输与离线原图可使用不同的上限。"""
+    if isinstance(source, bytes):
+        raw = source
+    else:
+        with Path(source).open("rb") as stream:
+            raw = stream.read(max_bytes + 1)
+    if len(raw) > max_bytes or not raw.startswith(_PNG_SIGNATURE):
+        raise ValueError("无法读取 PNG 画面或文件超过大小上限")
+    return raw
 
 
 def quantize_rows(width, height, rows):

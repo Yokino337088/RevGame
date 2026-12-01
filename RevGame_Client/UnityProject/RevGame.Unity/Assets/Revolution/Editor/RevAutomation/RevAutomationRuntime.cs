@@ -108,13 +108,30 @@ namespace Revolution.Editor
         [RevAutomationAction("ui.raycast", Environment = "play", Keys = new[] { "id", "objectPath", "scene", "screenPoint", "offset", "limit" },
             Description = "只读查询实际 EventSystem 射线命中顺序及点击接收者")]
         public static object Raycast(RevAutomationRequest request) => Invoke(request);
+        [RevAutomationAction("ui.drag", Environment = "play", InputType = typeof(RevUIDragInput),
+            Description = "从 EventSystem 实际命中点按 Unity 帧拖动 UI")]
+        /// <summary>转交与开发版 Player 相同的拖动操作，并跟随该次 Play 取消。</summary>
+        public static object Drag(RevAutomationRequest request) => Invoke(request);
+
+        [RevAutomationAction("ui.scroll", Environment = "play", InputType = typeof(RevUIScrollInput),
+            Description = "向当前命中的 UGUI 路径投递滚轮事件")]
+        /// <summary>转交同一运行期滚轮实现。</summary>
+        public static object Scroll(RevAutomationRequest request) => Invoke(request);
         [RevAutomationAction("ui.input", Environment = "play", Keys = new[] { "id", "objectPath", "scene", "text", "submit" }, Description = "填写 UGUI/TMP 输入框，触发公开文本变更事件")]
         public static object Input(RevAutomationRequest request) => Invoke(request);
         [RevAutomationAction("ui.back", Environment = "play", Keys = new string[0], Description = "调用框架 RevUI.Back 返回上一层界面")]
         public static object Back(RevAutomationRequest request) => Invoke(request);
         [RevAutomationAction("ui.close", Environment = "play", Keys = new[] { "id", "objectPath", "scene" }, Description = "经 RevUI.Close 关闭指定框架面板")]
         public static object Close(RevAutomationRequest request) => Invoke(request);
-        [RevAutomationAction("runtime.screenshot", Environment = "play", Keys = new string[0], Description = "游戏帧绘制完成后捕获临时 PNG，调用端领取后回收")]
+        [RevAutomationAction("runtime.screenshot", Environment = "play", ReadOnly = true, InputType = typeof(RevScreenshotInput),
+            Description = "等待指定实际帧并捕获游戏 PNG，返回同帧镜头和渲染上下文")]
+        /// <summary>使用运行期同一帧末捕获，包含 Screen Space Overlay 界面。</summary>
         public static object Screenshot(RevAutomationRequest request) => Invoke(request);
+
+        [RevAutomationAction("render.inspect", Environment = "either", ReadOnly = true, InputType = typeof(RevRenderInspectInput),
+            Description = "读取真实相机、渲染器、共享材质、贴图和 UGUI Sprite 绑定")]
+        /// <summary>编辑和运行模式复用同一只读诊断，不切换场景或创建材质。</summary>
+        public static object InspectRender(RevAutomationRequest request) =>
+            RevRenderInspection.Inspect(JsonUtility.FromJson<RevRenderInspectInput>(request.payloadJson ?? "{}"));
     }
 }

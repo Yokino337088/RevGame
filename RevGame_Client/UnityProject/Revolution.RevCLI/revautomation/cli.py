@@ -11,7 +11,7 @@ import time
 
 from .client import RevClient, RevError, atomic_json, read_json
 from .errors import RevCompilationError
-from .media import capture_source, write_gif
+from .media import capture_source, png_bytes, write_gif
 from .report import export_evidence, export_report
 from .storage import check_revmcp_output_path
 from .summary import compact_json, summarize
@@ -62,6 +62,8 @@ def _build_parser():
     shipping.add_argument("--target", help="如 StandaloneWindows64 / Android；不给则用当前平台")
     shipping.add_argument("--excel", choices=("none", "full", "data"), default="none", help="导表方式；full 会生成代码并等待编译")
     shipping.add_argument("--no-ab", action="store_true", help="跳过 AB 打包")
+    shipping.add_argument("--revasset-version", default="local", help="选用 RevAsset 时的首包显示版本")
+    shipping.add_argument("--revasset-revision", type=int, default=1, help="选用 RevAsset 时的首包发布序号")
     shipping.add_argument("--player", type=Path, help="Player 输出的完整路径，必须在新建空目录下；不给则不构建 Player")
     shipping.add_argument("--backend", choices=("current", "mono", "il2cpp"), default="current")
     shipping.add_argument("--development", action="store_true")
@@ -95,6 +97,13 @@ def _build_parser():
     call.add_argument("--json", type=Path, help="动作参数 JSON 文件")
     call.add_argument("--set", action="append", default=[], metavar="KEY=JSON")
     call.add_argument("--detach", action="store_true", help="提交到在线 Editor 后立即返回工单 ID")
+    external = sub.add_parser("external", help="发现与执行显式配置的外部工具，复用 RevMCP 清单")
+    external.add_argument("--manifest", type=Path, required=True, help="经信任的外部工具 JSON 清单")
+    external_ops = external.add_subparsers(dest="operation", required=True)
+    external_ops.add_parser("discover", help="列出已配置外部能力")
+    external_call = external_ops.add_parser("call", help="向固定能力传递 JSON 输入")
+    external_call.add_argument("action")
+    external_call.add_argument("--json", help="参数 JSON 文件，- 表示标准输入")
     report = sub.add_parser("report", help="从 scenario 结果生成 JSON/CSV/HTML")
     report.add_argument("result", type=Path)
     report.add_argument("--directory", type=Path, required=True)
@@ -103,6 +112,15 @@ def _build_parser():
     gif.add_argument("--out", type=Path, required=True)
     gif.add_argument("--delay", type=int, default=120, help="每帧停留毫秒")
     gif.add_argument("--max-width", type=int, default=640)
+    frame_ops = sub.add_parser("frame", help="离线验收原分辨率 PNG").add_subparsers(dest="operation", required=True)
+    for operation in ("inspect", "compare"):
+        command = frame_ops.add_parser(operation)
+        command.add_argument("reference", type=Path, help="原始 PNG 或保存的截图 JSON 回执")
+        command.add_argument("--rect", nargs=4, type=int, metavar=("X", "Y", "W", "H"))
+        if operation == "compare":
+            command.add_argument("candidate", type=Path, help="待对照的 PNG 或截图 JSON 回执")
+            command.add_argument("--threshold", type=int, default=0, help="像素任一通道差超过阈值则计为变化")
+            command.add_argument("--diff", type=Path, help="显式保存差异热图 PNG")
     capture = sub.add_parser("capture", help="连续抓 N 帧并合成 GIF（需要 Unity 在 Play 中）")
     capture.add_argument("--out", type=Path, required=True, help="输出的 .gif 路径")
     capture.add_argument("--frames", type=int, default=12)
@@ -179,12 +197,33 @@ def _build_parser():
                     action.add_argument("--bundle", help="给 SO 或 Prefab 设置目标 AB 名")
                 if operation in ("story.import", "story.generate", "ui.create"):
                     action.add_argument("--overwrite", action="store_true", help="允许覆盖指定的 Gal 资产")
-            if family == "ui" and operation in ("layout", "raycast"):
+            if (family == "ui" and operation in ("layout", "raycast", "drag", "scroll")) or (family, operation) == ("render", "inspect"):
                 action.add_argument("--object-path", help="精确层级路径，或用 --id 指定对象")
                 action.add_argument("--scene", help="重名场景对象的场景路径")
             if family == "ui" and operation == "raycast":
                 action.add_argument("--screen-x", type=float)
                 action.add_argument("--screen-y", type=float)
+            if family == "ui" and operation in ("drag", "scroll"):
+                action.add_argument("--screen-point", nargs=2, type=float, metavar=("X", "Y"))
+            if (family, operation) == ("ui", "drag"):
+                action.add_argument("--end-point", nargs=2, type=float, metavar=("X", "Y"))
+                action.add_argument("--frames", type=int, help="插值到拖动终点使用的 Unity 帧数")
+            if (family, operation) == ("ui", "scroll"):
+                action.add_argument("--delta", nargs=2, type=float, metavar=("X", "Y"))
+            if (family, operation) == ("render", "inspect"):
+                action.add_argument("--camera", help="相机 ID 或完整层级路径")
+                action.add_argument("--include-inactive", action="store_true", default=None)
+            if (family, operation) == ("runtime", "screenshot"):
+                action.add_argument("--after-frames", type=int)
+                action.add_argument("--timeout-seconds", type=float)
+            if (family, operation) in (("runtime", "screenshot"), ("scene", "capture"), ("ta", "render")):
+                action.add_argument("--save", type=Path, help="保存收到的原始 PNG 到本地")
+            if (family, operation) == ("scene", "capture"):
+                action.add_argument("--view", choices=("iso", "top", "front", "side", "camera", "sceneview"))
+                action.add_argument("--object-path")
+                action.add_argument("--scene")
+                action.add_argument("--width", type=int)
+                action.add_argument("--height", type=int)
             if (family, operation) in (("gameobject", "find"), ("scene", "hierarchy")):
                 action.add_argument("--scene")
                 action.add_argument("--tag", help="已注册 Tag 名称")
@@ -208,8 +247,17 @@ def _build_parser():
                 action.add_argument("--" + flag)
             for flag in ("offset", "limit", "index"):
                 action.add_argument("--" + flag, type=int)
-            if family in ("ab", "hot", "build", "platform"):
+            if family in ("ab", "hot", "build", "platform") or (family, operation) == ("revasset", "build"):
                 action.add_argument("--target", help="如 StandaloneWindows64 / Android / WebGL")
+            if (family, operation) == ("revasset", "build"):
+                action.add_argument("--version", help="显示给玩家和发行人员的内容版本")
+                action.add_argument("--revision", type=int, help="每次内容发布递增的序号")
+                action.add_argument("--builtin", action=argparse.BooleanOptionalAction, default=None, help="是否准备 Player 首包")
+                action.add_argument("--signing-key-path", help="项目资产外的本地 RSA XML 私钥")
+            if (family, operation) == ("revasset", "rule"):
+                action.add_argument("--packing", choices=("NativeOrFolder", "Together", "ByFolder", "ByAsset", "Exclude"))
+                action.add_argument("--bundle")
+                action.add_argument("--tag", dest="revasset_tags", action="append")
             if family == "build" and operation == "player":
                 action.add_argument("--backend", choices=("current", "mono", "il2cpp"))
                 action.add_argument("--development", action="store_true", default=None)
@@ -250,9 +298,19 @@ def payload_of(args):
     for attr, key in (("backend", "backend"), ("development", "development"), ("automation", "automation"), ("frame_timing", "frameTiming"), ("command", "command"), ("scene", "scene"), ("path", "path"), ("target", "target"),
                       ("source", "sources"), ("prefab", "prefab"), ("class_name", "className"),
                       ("name_space", "nameSpace"), ("output_folder", "outputFolder"), ("test_mode", "mode"), ("script", "script"), ("base_class", "baseClass"), ("object_path", "objectPath"),
+                      ("screen_point", "screenPoint"), ("end_point", "endPoint"), ("delta", "delta"), ("frames", "frames"),
+                      ("after_frames", "afterFrames"), ("timeout_seconds", "timeoutSeconds"),
+                      ("camera", "camera"), ("include_inactive", "includeInactive"),
+                      ("view", "view"), ("width", "width"), ("height", "height"),
                       *((key, key) for key in ("id", "query", "type", "name", "destination", "parent", "property", "text", "value", "kind", "offset", "limit", "index", "severity", "tag", "layer"))):
         value = getattr(args, attr, None)
         if value is not None:
+            data[key] = value
+    for attr, key in (("version", "version"), ("revision", "revision"), ("builtin", "builtin"),
+                      ("signing_key_path", "signingKeyPath"), ("packing", "packing"), ("bundle", "bundle"),
+                      ("revasset_tags", "tags")):
+        value = getattr(args, attr, None)
+        if getattr(args, "family", None) == "revasset" and value is not None:
             data[key] = value
     for key, attr in (("dataOnly", "data_only"), ("force", "force"), ("validateOnly", "validate_only")):
         if getattr(args, attr, False):
@@ -399,6 +457,22 @@ def validate_action(action, payload, allow_refs=False):
                     continue
                 if type(coordinate) not in (int, float) or abs(coordinate) > 3.4028234663852886e38 or not math.isfinite(coordinate):
                     raise RevError(f"{key} 必须为 Single 范围内的有限数字。")
+    if action in ("ui.drag", "ui.scroll"):
+        required = "endPoint" if action == "ui.drag" else "delta"
+        for field in ("screenPoint", required):
+            if field == "screenPoint" and field not in payload:
+                continue
+            pair = payload.get(field)
+            if unresolved(pair):
+                continue
+            if not isinstance(pair, list) or len(pair) != 2 or any(
+                    not unresolved(value) and (type(value) not in (int, float) or not -1e7 <= value <= 1e7)
+                    for value in pair):
+                raise RevError(f"{field} 需要两个有限数字，绝对值不超过 1e7。")
+    if action == "runtime.screenshot" and "timeoutSeconds" in payload:
+        seconds = payload["timeoutSeconds"]
+        if not unresolved(seconds) and (type(seconds) not in (int, float) or not .1 <= seconds <= 60):
+            raise RevError("timeoutSeconds 必须在 0.1 到 60 之间。")
     if action == "gameobject.primitive":
         primitive = payload.get("type")
         if not unresolved(primitive) and primitive not in ("Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Quad"):
@@ -438,6 +512,13 @@ def validate_action(action, payload, allow_refs=False):
         nodes = payload.get("nodes")
         if not unresolved(nodes) and (not isinstance(nodes, list) or not nodes):
             raise RevError("scene.compose 需要非空 nodes 数组；节点字段见 commands --action scene.compose。")
+    if action == "prefab.compose":
+        nodes = payload.get("nodes")
+        if not unresolved(nodes) and (not isinstance(nodes, list) or len(nodes) != 1):
+            raise RevError("prefab.compose 需要只含一个根节点的 nodes 数组。")
+        path = payload.get("path")
+        if not unresolved(path) and (not isinstance(path, str) or not path.startswith("Assets/") or not path.lower().endswith(".prefab")):
+            raise RevError("prefab.compose 的 path 需要 Assets 下的新 .prefab 路径。")
     if action == "scene.capture":
         view = payload.get("view", "iso")
         if not unresolved(view) and view not in ("iso", "top", "front", "side", "camera", "sceneview"):
@@ -587,6 +668,67 @@ def invoke_action(client, action, payload, confirm, report_dir=None, progress=pr
     return editor_outcome(action, response)
 
 
+def run_external(args):
+    """只在显式选用外部能力时加载随工具链附带的 RevMCP。清单控制可执行文件，调用者只提供 JSON。"""
+    mcp_root = ROOT.parent / "Revolution.RevMCP"
+    if not (mcp_root / "revmcp/backends.py").is_file():
+        raise RevError("外部工具需要同版 Revolution.RevMCP 目录。")
+    sys.path.insert(0, str(mcp_root))
+    try:
+        from revmcp.backends import call_external, external_specs
+    finally:
+        sys.path.pop(0)
+
+    specs = external_specs(args.manifest)
+    if args.operation == "discover":
+        fields = ("id", "description", "inputSchema", "readOnly", "confirm", "target")
+        return {"success": True, "actions": [{key: item[key] for key in fields if key in item} for item in specs]}
+    spec = next((item for item in specs if item["id"] == args.action), None)
+    if spec is None:
+        raise RevError("未登记的外部能力：" + args.action)
+    payload = json.load(sys.stdin.buffer) if args.json == "-" else read_json(Path(args.json)) if args.json else {}
+    return call_external(spec, payload, args.confirm, None)
+
+
+def _frame_input(path):
+    """从原始 PNG 或截图回执解出画面。回执内相对路径以该文件所在目录为基准。"""
+    if path.suffix.lower() != ".json":
+        return dict(path=str(path))
+    image = read_json(path)
+    if isinstance(image, dict) and "success" in image:
+        image = image.get("data") if image["success"] else None
+    if not isinstance(image, dict):
+        raise RevError(f"没有可用的截图回执：{path}")
+    if isinstance(image.get("path"), str) and image["path"]:
+        image["path"] = str(path.parent / image["path"])
+    return image
+
+
+def run_frame(args):
+    """离线原图验收走和 RevMCP 共用的 PNG 分析。"""
+    from . import frame
+    inputs = [args.reference]
+    if args.operation == "compare":
+        inputs.append(args.candidate)
+    images = [_frame_input(path) for path in inputs]
+    sources = {path.resolve() for path in inputs}
+    for image in images:
+        if isinstance(image.get("path"), str) and image["path"]:
+            sources.add(Path(image["path"]).resolve())
+    diff_path = getattr(args, "diff", None)
+    output = check_revmcp_output_path(diff_path) if diff_path else None
+    if (output and output == args.output) or sources.intersection({output, args.output}):
+        raise RevError("图像、回执和分析结果需要各自的文件路径。")
+    if args.operation == "inspect":
+        return frame.execute("frame.inspect", dict(image=images[0], rect=args.rect))
+    result = frame.execute("frame.compare", dict(reference=images[0], candidate=images[1],
+                                                rect=args.rect, threshold=args.threshold, heatmap=output is not None))
+    if output:
+        output.write_bytes(capture_source(result["data"].pop("heatmap")))
+        result["data"]["heatmapPath"] = str(output)
+    return result
+
+
 def main(argv=None):
     """分发 CLI 动作并输出 JSON。只有命令行明确指定的导出路径才会落盘。"""
     raw = list(sys.argv[1:] if argv is None else argv)
@@ -617,6 +759,8 @@ def main(argv=None):
         elif args.family == "doctor":
             from . import connect as linking
             result = linking.inspect(args.project, args.unity, args.timeout)
+        elif args.family == "external":
+            result = run_external(args)
         elif args.family == "contract":
             from .contracts import audit
             manifest = read_json(ROOT / "commands.json")
@@ -646,7 +790,8 @@ def main(argv=None):
                 smoke = ship.smoke_runner(ROOT.parent / "Revolution.RevMCP/rev_mcp.py", client.project, read_json(args.verify_plan), client.timeout)
             result = ship.run(client, args.target, args.excel, not args.no_ab, args.player, args.backend, args.development,
                               args.automation, args.frame_timing, args.confirm, args.force, args.skip_invalid, quiet,
-                              verified=args.verified or smoke is not None, smoke=smoke)
+                              verified=args.verified or smoke is not None, smoke=smoke, discover_resource_backend=True,
+                              revasset_version=args.revasset_version, revasset_revision=args.revasset_revision)
         elif args.family == "game":
             from . import game
             payload = None
@@ -674,7 +819,9 @@ def main(argv=None):
                 if result.get("success"):
                     result = result["data"]
             else:
+                from . import frame
                 result = read_json(ROOT / "commands.json")
+                result["actions"].extend(dict(spec, environment="client") for spec in frame.specs())
             if args.action:
                 found = [item for item in result.get("actions", []) if item["id"] == args.action]
                 if not found:
@@ -686,6 +833,8 @@ def main(argv=None):
                 result = dict(success=True, total=len(found), actions=found)
         elif args.family == "report":
             result = export_report(args.result, args.directory)
+        elif args.family == "frame":
+            result = run_frame(args)
         elif args.family == "gif":
             result = dict(success=True, **write_gif(args.frames, args.out, args.delay, args.max_width))
         elif args.family == "evidence":
@@ -723,8 +872,20 @@ def main(argv=None):
                 if action == "scenario.run" and args.mode == "batch":
                     raise RevError("scenario.run 需要 Play 中的在线编辑器。先 editor launch，再 editor play。")
                 validate_action(action, payload)
+                image_output = getattr(args, "save", None)
+                if image_output:
+                    if args.detach:
+                        raise RevError("--save 需要等待截图工单完成。")
+                    image_output = check_revmcp_output_path(image_output)
+                    if args.output == image_output:
+                        raise RevError("PNG 与 JSON 输出路径不能相同。")
                 result = invoke_action(client, action, payload, args.confirm, getattr(args, "report_dir", None), progress,
                                        detach=getattr(args, "detach", False))
+                if image_output and result.get("success"):
+                    data = result["data"]
+                    image_output.write_bytes(png_bytes(capture_source(data)))
+                    data.pop("base64", None)
+                    data["path"] = str(image_output)
                 if action == "gal.story.export" and getattr(args, "out", None) and result.get("success"):
                     document = (result.get("data") or {}).get("document")
                     if not document:

@@ -9,6 +9,198 @@
     "play": "图形编辑器中未暂停的 Play"
   },
   "actions": [
+    {
+      "id": "revasset.status",
+      "description": "查询项目资源后端、模拟模式、内容包与分包规则",
+      "environment": "either",
+      "keys": [],
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "revasset.select",
+      "description": "选择 RevAsset 或框架自带资源后端",
+      "environment": "edit",
+      "keys": [
+        "enabled",
+        "simulation"
+      ],
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "simulation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "revasset.configure",
+      "description": "设置资源根、包名、兼容代号、首包标签与热更新频道",
+      "environment": "edit",
+      "keys": [
+        "addressRoot",
+        "package",
+        "compatibility",
+        "channel",
+        "publicKey",
+        "builtinTags"
+      ],
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "addressRoot": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "compatibility": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "builtinTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "revasset.rule",
+      "description": "保存或更新单条资源采集、地址和分包规则",
+      "environment": "edit",
+      "keys": [
+        "path",
+        "packing",
+        "bundle",
+        "variant",
+        "address",
+        "tags"
+      ],
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "packing": {
+            "type": "string"
+          },
+          "bundle": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "path",
+          "packing"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "revasset.plan",
+      "description": "预览资源采集、包归属、地址、标签与隐式共享依赖",
+      "environment": "edit",
+      "keys": [
+        "offset",
+        "limit"
+      ],
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "revasset.build",
+      "description": "使用原生 AB 构建并准备首包或签名频道",
+      "environment": "edit",
+      "keys": [
+        "version",
+        "revision",
+        "target",
+        "builtin",
+        "destination",
+        "signingKeyPath"
+      ],
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "target": {
+            "type": "string"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "signingKeyPath": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "revision"
+        ],
+        "additionalProperties": false
+      }
+    },
     {"id":"gal.story.create","keys":["path","id","title","bundle"],"description":"创建 Revolution.Gal 剧情 SO 模板","environment":"edit","readOnly":false},
     {"id":"gal.story.quickstart","keys":["path","id","title","bundle","checkOnly"],"description":"根据现存资源根创建或重新打开两条路线的入门剧情 SO","environment":"edit","readOnly":false},
     {"id":"gal.story.generate","keys":["document","path","bundle","checkOnly","overwrite"],"description":"校验剧情 JSON，按剧情 ID 生成 SO 并回传逻辑路径和 AB 名","environment":"edit","readOnly":false},
@@ -652,6 +844,98 @@
       "readOnly": true
     },
     {
+      "id": "ui.drag",
+      "keys": [
+        "id",
+        "objectPath",
+        "scene",
+        "screenPoint",
+        "endPoint",
+        "frames"
+      ],
+      "description": "校验 UGUI 命中与遮挡，跨帧注入真实的拖动和释放事件",
+      "environment": "play",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "objectPath": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "screenPoint": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "endPoint": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "endPoint"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "ui.scroll",
+      "keys": [
+        "id",
+        "objectPath",
+        "scene",
+        "screenPoint",
+        "delta"
+      ],
+      "description": "向命中的 UGUI 滚动接收者投递滚轮事件",
+      "environment": "play",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "objectPath": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "screenPoint": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "delta": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "delta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "ui.click",
       "keys": [
         "id",
@@ -691,9 +975,28 @@
     },
     {
       "id": "runtime.screenshot",
-      "keys": [],
-      "description": "游戏帧绘制完成后捕获临时 PNG，调用端领取后回收",
-      "environment": "play"
+      "keys": [
+        "afterFrames",
+        "timeoutSeconds"
+      ],
+      "description": "按指定帧等待绘制完成后领取 PNG，同时记录渲染上下文与相机",
+      "environment": "play",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "afterFrames": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "timeoutSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
     },
     {
       "id": "scene.list",
@@ -1212,6 +1515,15 @@
       "environment": "edit"
     },
     {
+      "id": "prefab.compose",
+      "keys": [
+        "path",
+        "nodes"
+      ],
+      "description": "从单根 JSON 对象树直接创建新 Prefab，复用 scene.compose 节点与同批引用，不改现有场景或覆盖资产",
+      "environment": "edit"
+    },
+    {
       "id": "prefab.apply",
       "keys": [
         "id",
@@ -1435,6 +1747,57 @@
       "description": "用一份 JSON 一次建好对象树：节点可写 name、primitive/prefab/ui、position/eulerAngles/localScale、rect、active/layer/tag/isStatic、components（type 或 script 路径 + properties）、children；属性值写 \"@相对路径\" 可引用同批节点。先预检，任何失败都销毁本次创建的全部对象，整批一次 Undo",
       "environment": "edit",
       "readOnly": false
+    },
+    {
+      "id": "render.inspect",
+      "keys": [
+        "id",
+        "objectPath",
+        "scene",
+        "camera",
+        "kind",
+        "includeInactive",
+        "offset",
+        "limit"
+      ],
+      "description": "读取相机、Renderer 共享材质、Shader、贴图及 UGUI Sprite 绑定",
+      "environment": "either",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "objectPath": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "camera": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "includeInactive": {
+            "type": "boolean"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
     },
     {
       "id": "scene.capture",
@@ -1818,10 +2181,584 @@
       "description": "按源文件体积列出最大的资源，可限定某个包，用于定位包体热点",
       "environment": "edit",
       "readOnly": true
+    },
+    {
+      "id": "ta.bake",
+      "description": "将 Shader 或材质的指定 Pass 烘焙为 Assets 下 PNG，支持单帧或有边距的循环动画图集",
+      "environment": "edit",
+      "keys": [
+        "columns",
+        "duration",
+        "frames",
+        "height",
+        "inputTexture",
+        "linear",
+        "output",
+        "overwrite",
+        "padding",
+        "pass",
+        "source",
+        "textureProperty",
+        "time",
+        "timeProperty",
+        "width"
+      ],
+      "confirm": true,
+      "resumesAfterReload": false,
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "duration": {
+            "type": "number"
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "inputTexture": {
+            "type": "string"
+          },
+          "linear": {
+            "type": "boolean"
+          },
+          "output": {
+            "type": "string"
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "padding": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "pass": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "source": {
+            "type": "string"
+          },
+          "textureProperty": {
+            "type": "string"
+          },
+          "time": {
+            "type": "number"
+          },
+          "timeProperty": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "output",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "fileBytes": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "frameHeight": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "frameStep": {
+            "type": "number"
+          },
+          "frameWidth": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "output": {
+            "type": "string"
+          },
+          "padding": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "srgb": {
+            "type": "boolean"
+          },
+          "startTime": {
+            "type": "number"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "columns",
+          "fileBytes",
+          "frameHeight",
+          "frameStep",
+          "frameWidth",
+          "frames",
+          "height",
+          "output",
+          "padding",
+          "rows",
+          "srgb",
+          "startTime",
+          "width"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "ta.frame-events",
+      "description": "在 Editor Play 抓取本地 Game 视图的 Frame Debugger 事件及类型统计，结束后恢复播放状态",
+      "environment": "live",
+      "keys": [
+        "limit",
+        "offset"
+      ],
+      "confirm": true,
+      "resumesAfterReload": false,
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "count",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "objectName": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "index",
+                "kind",
+                "objectName",
+                "scope"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "graphicsApi": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counts",
+          "events",
+          "graphicsApi",
+          "offset",
+          "playing",
+          "total",
+          "truncated"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "ta.inspect",
+      "description": "检查 Shader 或材质的 Pass、关键字、当前图形 API 支持情况和 Shader 编译消息",
+      "environment": "either",
+      "keys": [
+        "source"
+      ],
+      "confirm": false,
+      "resumesAfterReload": false,
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "ta.profile",
+      "description": "用 Windows DX11 的 GPU 时间戳测离屏 Shader Pass，可做同尺寸 A/B，返回样本数和毫秒 P50/P95",
+      "environment": "edit",
+      "keys": [
+        "comparePass",
+        "compareSource",
+        "draws",
+        "height",
+        "inputTexture",
+        "linear",
+        "pass",
+        "samples",
+        "source",
+        "textureProperty",
+        "time",
+        "timeProperty",
+        "warmup",
+        "width"
+      ],
+      "confirm": false,
+      "resumesAfterReload": false,
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comparePass": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "compareSource": {
+            "type": "string"
+          },
+          "draws": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "inputTexture": {
+            "type": "string"
+          },
+          "linear": {
+            "type": "boolean"
+          },
+          "pass": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "source": {
+            "type": "string"
+          },
+          "textureProperty": {
+            "type": "string"
+          },
+          "time": {
+            "type": "number"
+          },
+          "timeProperty": {
+            "type": "string"
+          },
+          "warmup": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "object",
+            "properties": {
+              "medianMs": {
+                "type": "number"
+              },
+              "p95Ms": {
+                "type": "number"
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "samples": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "medianMs",
+              "p95Ms",
+              "pass",
+              "samples",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "b": {
+            "type": "object",
+            "properties": {
+              "medianMs": {
+                "type": "number"
+              },
+              "p95Ms": {
+                "type": "number"
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "samples": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "medianMs",
+              "p95Ms",
+              "pass",
+              "samples",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "clock": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "draws": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "graphicsApi": {
+            "type": "string"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "message": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "a",
+          "available",
+          "b",
+          "clock",
+          "device",
+          "draws",
+          "graphicsApi",
+          "height",
+          "message",
+          "width"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "ta.render",
+      "description": "在独立 UV 平面离屏渲染 Shader Pass，返回实际 PNG，不编辑场景或原材质",
+      "environment": "edit",
+      "keys": [
+        "height",
+        "inputTexture",
+        "linear",
+        "pass",
+        "source",
+        "textureProperty",
+        "time",
+        "timeProperty",
+        "width"
+      ],
+      "confirm": false,
+      "resumesAfterReload": false,
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "height": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "inputTexture": {
+            "type": "string"
+          },
+          "linear": {
+            "type": "boolean"
+          },
+          "pass": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "source": {
+            "type": "string"
+          },
+          "textureProperty": {
+            "type": "string"
+          },
+          "time": {
+            "type": "number"
+          },
+          "timeProperty": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      }
     }
   ],
   "contractVersion": 1,
   "parameterTypes": {
+    "endPoint": "array",
+    "delta": "array",
+    "frames": "int",
+    "camera": "string",
+    "afterFrames": "int",
+    "timeoutSeconds": "float",
     "theme": "string",
     "searchFolder": "string",
     "screenPoint": "array",
@@ -1945,7 +2882,20 @@
     "operations": "string[]",
     "redirect": "string",
     "expectedHash": "string",
-    "font": "string"
+    "font": "string",
+    "version": "string",
+    "revision": "int",
+    "builtin": "bool",
+    "signingKeyPath": "string",
+    "addressRoot": "string",
+    "builtinTags": "string[]",
+    "compatibility": "string",
+    "publicKey": "string",
+    "address": "string",
+    "packing": "string",
+    "tags": "string[]",
+    "variant": "string",
+    "simulation": "bool"
   },
   "configFields": {
     "ab": [

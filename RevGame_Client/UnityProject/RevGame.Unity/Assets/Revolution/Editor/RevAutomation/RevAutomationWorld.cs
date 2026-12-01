@@ -473,11 +473,13 @@ namespace Revolution.Editor
                     break;
                 default: throw new ArgumentException("view 必须为 iso/top/front/side/camera/sceneview");
             }
-            RenderTexture target = RenderTexture.GetTemporary(p.width, p.height, 24, RenderTextureFormat.ARGB32);
+            RenderTexture target = null;
+            Texture2D image = null;
             RenderTexture previousTarget = camera.targetTexture, previousActive = RenderTexture.active;
-            var image = new Texture2D(p.width, p.height, TextureFormat.RGB24, false);
             try
             {
+                target = RenderTexture.GetTemporary(p.width, p.height, 24, RenderTextureFormat.ARGB32);
+                image = new Texture2D(p.width, p.height, TextureFormat.RGB24, false);
                 camera.targetTexture = target;
                 camera.Render();
                 RenderTexture.active = target;
@@ -497,6 +499,8 @@ namespace Revolution.Editor
                 {
                     ["path"] = path, ["bytes"] = png.Length, ["mimeType"] = "image/png", ["view"] = p.view, ["camera"] = camera.name,
                     ["width"] = p.width, ["height"] = p.height, ["renderers"] = renderers.Length,
+                    ["captureKind"] = "camera", ["frame"] = Time.frameCount,
+                    ["context"] = RevRenderInspection.FrameContext(), ["cameras"] = new[] { RevRenderInspection.CameraInfo(camera) },
                     ["limitation"] = "只含相机渲染内容，不含 Screen Space Overlay UI；画面需配合玩法断言"
                 };
             }
@@ -504,8 +508,8 @@ namespace Revolution.Editor
             {
                 camera.targetTexture = previousTarget;
                 RenderTexture.active = previousActive;
-                RenderTexture.ReleaseTemporary(target);
-                Object.DestroyImmediate(image);
+                if (target != null) { RenderTexture.ReleaseTemporary(target); }
+                if (image != null) { Object.DestroyImmediate(image); }
                 if (temporary != null) { Object.DestroyImmediate(temporary); }
             }
         }
