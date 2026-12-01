@@ -3,13 +3,13 @@ CRC: 2213197464
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5ebf683b12a58cc5c62c9ad1468b4d6c
+    Hash: 546bec621d5ef3307a2abf70d3a593d8
   TypeTreeHash:
     serializedVersion: 2
     Hash: 480002fb8384dc0d2ca320a887d53748
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5ebf683b12a58cc5c62c9ad1468b4d6c
+    Hash: 546bec621d5ef3307a2abf70d3a593d8
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -54,6 +54,6 @@ Assets:
 - Assets/GameRes/Pieces/Helper/BattleHelper.prefab
 - Assets/GameShader/Helper/HelperGoldReflect_Shader.shader
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_helperframes"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_helperframes
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

@@ -16,6 +16,8 @@ namespace RevGame.View
         private static readonly int SwampEddyDensity = Shader.PropertyToID("_EddyDensity");
         /// <summary>第四章环境气泡出现比例，零让片元着色器跳过气泡分支。</summary>
         private static readonly int SwampBubbleDensity = Shader.PropertyToID("_BubbleDensity");
+        /// <summary>第四章实战只编译在场使用的格面装饰。旧包没有此关键字时仍保留原有零值配置。</summary>
+        private const string SwampBaseSurfaceKeyword = "REVGAME_SWAMP_BOARD_BASE";
         /// <summary>当前 81 格共用的材质。通常来自资源包，第四章使用本棋盘的实例。</summary>
         private Material _surfaceMaterial;
         /// <summary>仅第四章持有的一份运行时材质，格子解绑后随棋盘销毁。</summary>
@@ -91,6 +93,11 @@ namespace RevGame.View
                     nextOwned.SetFloat(SwampMudHighlightStrength, 0f);
                     nextOwned.SetFloat(SwampEddyDensity, 0f);
                     nextOwned.SetFloat(SwampBubbleDensity, 0f);
+                    var baseSurface = material.shader.keywordSpace.FindKeyword(SwampBaseSurfaceKeyword);
+                    if (baseSurface.isValid)
+                    {
+                        nextOwned.EnableKeyword(baseSurface);
+                    }
                 }
                 previousName = _surfaceName;
                 previousOwned = _ownedSurfaceMaterial;

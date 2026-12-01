@@ -64,7 +64,9 @@ namespace RevGame.Bootstrap
             {
                 "game.device-optimization.android-pixels",
                 "game.performance.background",
+                "game.performance.background-flow",
                 "game.performance.background-visibility",
+                "game.performance.board-visibility",
                 "game.performance.cleanup",
                 "game.performance.panel-state",
                 "game.performance.prepare",

@@ -7,6 +7,13 @@ namespace RevGame.View
     /// <summary>一份章节背景的资源租约，由战斗场景或独立剧情面板持有。第一章走图集，其余章走原画纹理。</summary>
     internal sealed class ChapterBackgroundLease : IDisposable
     {
+        /// <summary>第四章水流网格的横向分段。只为平滑流场细分，泥纹和原画仍逐像素计算。</summary>
+        private const int SwampFlowColumns = 32;
+        /// <summary>和横向 32 段配合，使 16:9 原画上的纵向采样密度足以跟住回旋。</summary>
+        private const int SwampFlowRows = 24;
+        /// <summary>世界渲染器的顶点水流属性。旧材质没有此属性，仍使用普通四角 Sprite。</summary>
+        internal static readonly int SwampVertexFlowId = Shader.PropertyToID("_SwampVertexFlow");
+
         private readonly string _materialName;
         private readonly string _shaderName;
         /// <summary>背景原画纹理的具名引用。第一章用图集时为空。</summary>
@@ -34,6 +41,12 @@ namespace RevGame.View
             private set;
         }
         public Material Material
+        {
+            get;
+            private set;
+        }
+        /// <summary>本租约的世界 Sprite 已有供第四章顶点流场插值使用的细分网格。</summary>
+        public bool HasSwampFlowGrid
         {
             get;
             private set;
@@ -135,15 +148,54 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>战斗 SpriteRenderer 需要完整矩形 Sprite。剧情 RawImage 可直接采样原画，只有第一章需要读取图集 Sprite。</summary>
-        public Sprite GetRendererSprite()
+        /// <summary>为战斗创建全矩形 Sprite。第四章只有在渲染器和包内 Shader 都支持时才细分。</summary>
+        public Sprite GetRendererSprite(bool useSwampFlowGrid)
         {
             if (Sprite == null)
             {
                 Sprite = UnityEngine.Sprite.Create(Texture, new Rect(0, 0, Texture.width, Texture.height), new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect);
                 Sprite.name = Name;
+                if (useSwampFlowGrid && Material.HasProperty(SwampVertexFlowId))
+                {
+                    ApplySwampFlowGrid(Sprite);
+                    HasSwampFlowGrid = true;
+                }
             }
             return Sprite;
+        }
+
+        /// <summary>构建带完整原画 UV 的四章水流网格。Unity 接管几何，当前章节 Sprite 退场时一并释放。</summary>
+        private static void ApplySwampFlowGrid(Sprite sprite)
+        {
+            int stride = SwampFlowColumns + 1;
+            var vertices = new Vector2[stride * (SwampFlowRows + 1)];
+            var indices = new ushort[SwampFlowColumns * SwampFlowRows * 6];
+            Vector2 step = new Vector2(sprite.rect.width / SwampFlowColumns, sprite.rect.height / SwampFlowRows);
+            // OverrideGeometry 读取 Sprite 矩形内的像素坐标，并从坐标还原 UV。四边仍覆盖整张原画。
+            for (int row = 0; row <= SwampFlowRows; row++)
+            {
+                for (int column = 0; column <= SwampFlowColumns; column++)
+                {
+                    vertices[row * stride + column] = new Vector2(column * step.x, row * step.y);
+                }
+            }
+
+            // 每个小矩形共享四个角。统一对角线并保留原矩形绕序，边界的水流连续插值。
+            int index = 0;
+            for (int row = 0; row < SwampFlowRows; row++)
+            {
+                for (int column = 0; column < SwampFlowColumns; column++)
+                {
+                    int bottomLeft = row * stride + column;
+                    indices[index++] = (ushort)bottomLeft;
+                    indices[index++] = (ushort)(bottomLeft + stride);
+                    indices[index++] = (ushort)(bottomLeft + 1);
+                    indices[index++] = (ushort)(bottomLeft + 1);
+                    indices[index++] = (ushort)(bottomLeft + stride);
+                    indices[index++] = (ushort)(bottomLeft + stride + 1);
+                }
+            }
+            sprite.OverrideGeometry(vertices, indices);
         }
 
         /// <summary>幂等归还。调用方先清除可见对象引用，取消后晚到的图集 Sprite 由原请求销毁。</summary>
@@ -159,6 +211,7 @@ namespace RevGame.View
                 UnityEngine.Object.Destroy(Sprite);
             }
             Sprite = null;
+            HasSwampFlowGrid = false;
             Texture = null;
             Material = null;
             _textureLease?.Dispose();

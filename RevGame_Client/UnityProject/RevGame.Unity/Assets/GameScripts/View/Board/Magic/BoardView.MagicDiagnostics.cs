@@ -7,8 +7,49 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>棋盘格面开发诊断。停绘只作用于已登记的格面，其他显示和规则由当前战斗继续维护。</summary>
     public sealed partial class BoardView
     {
+        /// <summary>临时停绘已显示的格面，记录实际改动的 Renderer，供隔离测试在清理时逐个恢复。</summary>
+        internal void SuppressSurfaceDraws(List<SpriteRenderer> suppressed)
+        {
+            foreach (BoardCellView cell in _cells)
+            {
+                SpriteRenderer surface = cell.SurfaceRenderer;
+                if (surface != null && surface.enabled && surface.gameObject.activeInHierarchy && !surface.forceRenderingOff)
+                {
+                    surface.forceRenderingOff = true;
+                    suppressed.Add(surface);
+                }
+            }
+        }
+
+        /// <summary>记录参与对照的格面数和深度预通道。近战、格芯以外的提示和遮挡命令各自继续运行。</summary>
+        internal object SurfaceDrawSnapshot()
+        {
+            int surfaces = 0;
+            int visibleSurfaces = 0;
+            foreach (BoardCellView cell in _cells)
+            {
+                SpriteRenderer surface = cell.SurfaceRenderer;
+                if (surface != null && surface.enabled && surface.gameObject.activeInHierarchy)
+                {
+                    surfaces++;
+                    if (!surface.forceRenderingOff)
+                    {
+                        visibleSurfaces++;
+                    }
+                }
+            }
+            return new Dictionary<string, object>
+            {
+                ["chapter"] = SurfaceChapter,
+                ["surfaces"] = surfaces,
+                ["visibleSurfaces"] = visibleSurfaces,
+                ["depthAttached"] = BackgroundDepthAttached
+            };
+        }
+
         /// <summary>开发态读取实际格面材质、第四章光斑开关、棋盘提示和资源引用。</summary>
         public object MagicSnapshot()
         {
@@ -79,6 +120,7 @@ namespace RevGame.View
                     ? (object)(_surfaceMaterial.GetFloat("_RimStrength") * _surfaceMaterial.GetFloat("_Strength")) : null,
                 ["swampEddyDensity"] = SurfaceChapter == 4 && _surfaceMaterial != null ? (object)_surfaceMaterial.GetFloat(SwampEddyDensity) : null,
                 ["swampBubbleDensity"] = SurfaceChapter == 4 && _surfaceMaterial != null ? (object)_surfaceMaterial.GetFloat(SwampBubbleDensity) : null,
+                ["swampBaseSurface"] = SurfaceChapter == 4 && _surfaceMaterial != null && _surfaceMaterial.IsKeywordEnabled(SwampBaseSurfaceKeyword),
                 ["animatedCells"] = animatedCells,
                 ["cellRenderers"] = renderers,
                 ["highlights"] = highlights,

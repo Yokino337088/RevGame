@@ -28,6 +28,12 @@ namespace RevGame.Automation
         private int _initialEnemies;
         /// <summary>仅由隔离停绘对照借用的背景节点。退出、失败或恢复可见时归还。</summary>
         private SpriteRenderer _diagnosticBackground;
+        /// <summary>被测试切换过水流参数的场景。只恢复本次测试借用的实例。</summary>
+        private GamePresentation _diagnosticSwampFlow;
+        /// <summary>当前停绘对照所用棋盘，用于识别重复命令和换场。</summary>
+        private BoardView _diagnosticBoard;
+        /// <summary>本次实际设为强制停绘的格面。原来关闭的格面不进入清理名单。</summary>
+        private readonly List<SpriteRenderer> _suppressedBoardSurfaces = new List<SpriteRenderer>();
 
         private readonly object _loadOwner = new object();
 
@@ -63,7 +69,16 @@ namespace RevGame.Automation
                 _ => BackgroundState(FindBackground()), true, owner: this);
             const string visibility = "{\"type\":\"object\",\"properties\":{\"visible\":{\"type\":\"boolean\"}},\"required\":[\"visible\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("game.performance.background-visibility", "仅隔离交火对照停绘背景；退场还原",
-                visibility, json => SetBackgroundVisibility(JsonUtility.FromJson<BackgroundVisibility>(json).visible), owner: this);
+                visibility, json => SetBackgroundVisibility(JsonUtility.FromJson<RenderVisibility>(json).visible), owner: this);
+            const string swampFlow = "{\"type\":\"object\",\"properties\":{\"vertex\":{\"type\":\"boolean\"},\"previewSeconds\":{\"type\":\"number\",\"minimum\":-1}},\"required\":[\"vertex\",\"previewSeconds\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.performance.background-flow", "隔离第四章对照顶点/片元水流。预览秒数为 -1 时照常播放",
+                swampFlow, json =>
+                {
+                    SwampFlowOptions p = JsonUtility.FromJson<SwampFlowOptions>(json);
+                    return SetSwampFlow(p.vertex, p.previewSeconds);
+                }, owner: this);
+            RevRuntimeAutomation.Register("game.performance.board-visibility", "仅隔离交火停绘棋盘格面，保持背景深度、提示和棋子；退场还原",
+                visibility, json => SetBoardVisibility(JsonUtility.FromJson<RenderVisibility>(json).visible), owner: this);
             RevRuntimeAutomation.Register("game.performance.cleanup", "取消维持负载并经GameFlow返回首页；等待state.cleaned", empty, _ =>
             {
                 Cleanup(++_version).Forget();
@@ -71,12 +86,22 @@ namespace RevGame.Automation
             }, owner: this);
         }
 
-        /// <summary>隔离归因请求。只改变背景 Renderer 是否提交绘制。</summary>
+        /// <summary>隔离归因请求。只改变目标渲染层是否提交绘制。</summary>
         [Serializable]
-        private sealed class BackgroundVisibility
+        private sealed class RenderVisibility
         {
-            /// <summary>真表示恢复背景，假表示暂时停绘。</summary>
+            /// <summary>真表示恢复该层，假表示暂时停绘。</summary>
             public bool visible;
+        }
+
+        /// <summary>隔离的第四章水流选择，允许两张截图使用同一个渲染时间。</summary>
+        [Serializable]
+        private sealed class SwampFlowOptions
+        {
+            /// <summary>真使用实际网格的顶点水流，假在每个片元实时计算水流。</summary>
+            public bool vertex;
+            /// <summary>冻结渲染时钟的秒数。-1 让背景按现有场景时钟播放。</summary>
+            public float previewSeconds;
         }
 
         /// <summary>普通复测请求。牌数受真实手牌和本轮额度约束，不直接生成棋子。</summary>
@@ -260,11 +285,17 @@ namespace RevGame.Automation
             }
 
             Rect artwork = sprite.rect;
+            bool supportsVertexFlow = renderer.sharedMaterial != null
+                && renderer.sharedMaterial.HasProperty(ChapterBackgroundLease.SwampVertexFlowId);
+            var properties = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(properties);
             return new Dictionary<string, object>
             {
                 ["available"] = true,
                 ["visible"] = renderer.enabled,
                 ["shader"] = renderer.sharedMaterial?.shader.name,
+                ["vertices"] = sprite.vertices.Length,
+                ["swampVertexFlow"] = supportsVertexFlow && properties.GetFloat(ChapterBackgroundLease.SwampVertexFlowId) > .5f,
                 ["spriteWidth"] = artwork.width,
                 ["spriteHeight"] = artwork.height,
                 ["textureWidth"] = texture.width,
@@ -276,17 +307,22 @@ namespace RevGame.Automation
             };
         }
 
-        /// <summary>同一隔离战斗中临时停绘背景。工作量和材质继续由原场景服务持有。</summary>
-        private object SetBackgroundVisibility(bool visible)
+        /// <summary>只允许在已就绪的隔离远征交火内变更渲染对照。其他状态直接拒绝。</summary>
+        private void RequireRenderIsolation()
         {
             GameFlow flow = RevServices.GetRequired<GameFlow>();
             if (_stage != "ready" || !RevServices.GetRequired<StoryProgress>().IsIsolated
                 || flow.Screen != GameScreen.Battle || flow.IsTransitioning
                 || RevServices.GetRequired<IBattleService>().Phase != GamePhase.Battle)
             {
-                throw new InvalidOperationException("背景对照需要已就绪的隔离远征交火");
+                throw new InvalidOperationException("渲染对照需要已就绪的隔离远征交火");
             }
+        }
 
+        /// <summary>同一隔离战斗中临时停绘背景。工作量和材质继续由原场景服务持有。</summary>
+        private object SetBackgroundVisibility(bool visible)
+        {
+            RequireRenderIsolation();
             SpriteRenderer renderer = FindBackground();
             if (renderer == null || renderer.sprite == null)
             {
@@ -322,6 +358,68 @@ namespace RevGame.Automation
             _diagnosticBackground = null;
         }
 
+        /// <summary>切换当前实际背景的水流计算，只对第四章世界 Sprite 生效，并返回真实参数状态。</summary>
+        private object SetSwampFlow(bool vertex, float previewSeconds)
+        {
+            RequireRenderIsolation();
+            GamePresentation presentation = UnityEngine.Object.FindObjectOfType<GamePresentation>();
+            if (_diagnosticSwampFlow != presentation)
+            {
+                RestoreDiagnosticSwampFlow();
+            }
+            if (presentation == null || !presentation.TrySetSwampFlowForDiagnostics(vertex, previewSeconds))
+            {
+                throw new InvalidOperationException("第四章的世界背景水流网格未就绪");
+            }
+            _diagnosticSwampFlow = presentation;
+            return BackgroundState(presentation.BackgroundRenderer);
+        }
+
+        /// <summary>恢复本次借用的渲染器到顶点水流和正常时钟。已交接或销毁的场景跳过写入。</summary>
+        private void RestoreDiagnosticSwampFlow()
+        {
+            if (_diagnosticSwampFlow != null)
+            {
+                _diagnosticSwampFlow.TrySetSwampFlowForDiagnostics(true, -1f);
+            }
+            _diagnosticSwampFlow = null;
+        }
+
+        /// <summary>只停绘 SpriteRenderer 格面本身，保留深度预通道与所有其他棋盘渲染，返回实际格数。</summary>
+        private object SetBoardVisibility(bool visible)
+        {
+            RequireRenderIsolation();
+            BoardView board = UnityEngine.Object.FindObjectOfType<BoardView>();
+            if (board == null || !board.IsReady)
+            {
+                throw new InvalidOperationException("当前棋盘格面未就绪");
+            }
+            if (visible || _diagnosticBoard != board)
+            {
+                RestoreDiagnosticBoard();
+            }
+            if (!visible && _diagnosticBoard == null)
+            {
+                _diagnosticBoard = board;
+                board.SuppressSurfaceDraws(_suppressedBoardSurfaces);
+            }
+            return board.SurfaceDrawSnapshot();
+        }
+
+        /// <summary>仅恢复本次强制停绘的格面，并清空列表，防止下一章沿用旧对象。</summary>
+        private void RestoreDiagnosticBoard()
+        {
+            foreach (SpriteRenderer surface in _suppressedBoardSurfaces)
+            {
+                if (surface != null)
+                {
+                    surface.forceRenderingOff = false;
+                }
+            }
+            _suppressedBoardSurfaces.Clear();
+            _diagnosticBoard = null;
+        }
+
         private void Sustain()
         {
             ((BattleService)RevServices.GetRequired<IBattleService>()).SustainPerformanceScenario();
@@ -331,6 +429,8 @@ namespace RevGame.Automation
         private void ReleaseLoad()
         {
             RestoreDiagnosticBackground();
+            RestoreDiagnosticSwampFlow();
+            RestoreDiagnosticBoard();
             RevTimer.CancelAllOf(_loadOwner);
             RevEvent.RemoveAllByOwner(_loadOwner);
         }

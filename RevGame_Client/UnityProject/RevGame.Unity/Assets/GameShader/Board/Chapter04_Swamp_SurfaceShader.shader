@@ -25,26 +25,38 @@ _Origin("棋盘原点",Float)=-5.175
 [HideInInspector] _PreviewTime("验收固定时间",Float)=-1 } SubShader { Tags { "Queue"="Transparent" "RenderType"="Transparent" "CanUseSpriteAtlas"="True" } Cull Off Lighting Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha Pass { CGPROGRAM
 #pragma vertex vert
 #pragma fragment frag
+#pragma multi_compile_local_fragment _ REVGAME_SWAMP_BOARD_BASE
 #include "BoardMagicCommon.cginc"
 float _MudStrength, _MudContrast, _FlowSpeed, _FlowWarp, _PatternScale;
 float _EddyStrength, _EddyDensity, _BubbleStrength, _BubbleDensity, _BubbleSpeed, _BubbleSize, _RimStrength;
+// 普通战斗的遮挡和提示需要原贴图 alpha、格线、泥面起伏与 Boss 格纹。完整材质预览还可绘制泥涡和气泡。
 fixed4 frag(v2f i):SV_Target {
- float2 p=tileLocal(i.world); float2 id=tileId(i.world); float t=clockTime();
+ float2 p=tileLocal(i.world); float t=clockTime();
  // 图案密度只缩放泥流坐标，不改变棋格坐标，避免调材质时落子位置和格边发生偏移。
  float2 w=i.world*_PatternScale; float flowTime=t*_FlowSpeed;
  float swirl=sin(w.y*2.4-flowTime*.42)*_FlowWarp;
  float mud=sin(w.x*4.1+swirl*2+flowTime*.55)+sin(w.y*4.6-w.x*1.6-flowTime*.33)*.55;
- float vein=power4(saturate(mud*.46+.32));
- float2 center=float2(sin(flowTime*.2+id.y),cos(flowTime*.24+id.x))*.12;
- float seed=hash21(id); float age=frac(t*_BubbleSpeed*.12+seed);
- // 泥涡只偶尔出现；连续弯曲的缓慢明暗带才是沼泽的主要运动。
- // seed是格子固定种子，本格没有泥涡/气泡时先跳昂贵length/sin，图案密度和有效格公式不变。
- float eddy=0;
- [branch] if (seed >= 1-_EddyDensity) { eddy=thin(length(p-center)-(.17+.03*sin(flowTime*.8)),.006); }
- float2 bubbleAt=float2(seed*.6-.3,-.34+age*.72);
- float bubble=0;
- [branch] if (seed >= 1-_BubbleDensity) { bubble=thin(length(p-bubbleAt)-(.025+age*.035)*_BubbleSize,.005)*sin(age*3.14159); }
- float light=innerMask(p)*(vein*_MudStrength+eddy*_EddyStrength+bubble*_BubbleStrength)+rim(p)*_RimStrength;
+ float light=rim(p)*_RimStrength;
+ #if !defined(REVGAME_SWAMP_BOARD_BASE)
+     // 战斗实例早已将三项环境装饰关为零。编译实战变体时整段剔除，省去每像素的种子和分支。
+     float2 id=tileId(i.world);
+     float seed=hash21(id);
+     float eddy=0;
+     [branch] if (seed >= 1-_EddyDensity)
+     {
+         float2 center=float2(sin(flowTime*.2+id.y),cos(flowTime*.24+id.x))*.12;
+         eddy=thin(length(p-center)-(.17+.03*sin(flowTime*.8)),.006);
+     }
+     float bubble=0;
+     [branch] if (seed >= 1-_BubbleDensity)
+     {
+         float age=frac(t*_BubbleSpeed*.12+seed);
+         float2 bubbleAt=float2(seed*.6-.3,-.34+age*.72);
+         bubble=thin(length(p-bubbleAt)-(.025+age*.035)*_BubbleSize,.005)*sin(age*3.14159);
+     }
+     float vein=power4(saturate(mud*.46+.32));
+     light+=innerMask(p)*(vein*_MudStrength+eddy*_EddyStrength+bubble*_BubbleStrength);
+ #endif
  return finishTileShaded(i,light,mud*_MudContrast);
 }
 ENDCG } } }

@@ -204,7 +204,10 @@ namespace RevGame.View
                 {
                     throw new InvalidOperationException(_backgroundError);
                 }
-                Sprite sprite = lease.GetRendererSprite();
+                // 第四章停绘对照来自安卓设备，网格只在安卓交付。编辑器用同一条路径验收。
+                bool useSwampFlowGrid = chapter == 4 && backgroundRenderer.drawMode == SpriteDrawMode.Simple
+                    && (Application.isEditor || Application.platform == RuntimePlatform.Android);
+                Sprite sprite = lease.GetRendererSprite(useSwampFlowGrid);
                 // 先让 Renderer 与参数块指向新图，再销毁旧 Sprite、Release 旧图；不能在渲染器还持有它时卸包。
                 ChapterBackgroundLease oldLease = _currentBackground;
                 _currentBackground = lease;
@@ -277,6 +280,11 @@ namespace RevGame.View
             _backgroundProperties.SetFloat("_BoardProtection", backgroundBoardProtection);
             _backgroundProperties.SetFloat("_Aspect", _currentBackground.Sprite.rect.width / _currentBackground.Sprite.rect.height);
             _backgroundProperties.SetFloat(PreviewTimeId, -1f);
+            if (_currentBackground.HasSwampFlowGrid)
+            {
+                // 标记放在世界渲染器的参数块。剧情 RawImage 使用原材质默认值，照常按像素算水流。
+                _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, 1f);
+            }
             backgroundRenderer.SetPropertyBlock(_backgroundProperties);
             _lastBackgroundUv = Vector4.zero;
 
@@ -334,6 +342,21 @@ namespace RevGame.View
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         private float _previewBackgroundStrength = -1f;
+
+        /// <summary>在已装配的第四章世界背景切换水流计算位置。场景已交接时返回 false；负时间跟随场景时钟。</summary>
+        internal bool TrySetSwampFlowForDiagnostics(bool vertex, float previewSeconds)
+        {
+            if (_currentBackground?.HasSwampFlowGrid != true || _backgroundProperties == null || backgroundRenderer == null)
+            {
+                return false;
+            }
+            // 两条路径共用同一 Sprite、相机和材质，仅改当前 Renderer 的参数。退出时按租约收尾。
+            _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, vertex ? 1f : 0f);
+            _backgroundProperties.SetFloat(PreviewTimeId, previewSeconds);
+            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            return true;
+        }
+
         // 固定渲染时间仅用于两帧 GPU 像素差异验收，不修改战斗计时、章节或存档。
         public void SetBackgroundPreviewStrength(float strength)
         {

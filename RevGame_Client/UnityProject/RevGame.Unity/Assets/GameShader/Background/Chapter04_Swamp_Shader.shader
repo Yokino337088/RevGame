@@ -32,6 +32,7 @@ Shader "RevGame/Background/Chapter04_Swamp"
         [HideInInspector] _EffectTime ("场景时钟", Float) = -1
         [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
         [HideInInspector] _Transition ("入场进度", Float) = 1
+        [PerRendererData] [HideInInspector] _SwampVertexFlow ("世界 Sprite 的细分流场", Float) = 0
     }
     SubShader
     {
@@ -41,7 +42,7 @@ Shader "RevGame/Background/Chapter04_Swamp"
         {
             CGPROGRAM
             #pragma target 3.0
-            #pragma vertex ChapterVert
+            #pragma vertex SwampVert
             #pragma fragment SwampFrag
             #include "ChapterBackgroundCommon.cginc"
             float _Viscosity, _BubbleSize, _BubbleStrength, _MudDepth, _FlowDistance, _GasStrength, _GasHeight;
@@ -50,6 +51,23 @@ Shader "RevGame/Background/Chapter04_Swamp"
             sampler2D _FlowNoise;
             // 材质构建入口绑定贴图后设1；0保持旧算法回退。这是美术资源就绪标志，不影响战斗规则。
             float _UseFlowNoise;
+            // 只有铺有细分网格的世界 Sprite 设为 1。剧情矩形及旧渲染入口沿用逐像素流场。
+            float _SwampVertexFlow;
+
+            // 平滑流场只需两路插值。原画坐标与屏幕坐标仍用 float，供纹理导数和棋盘保护使用。
+            struct SwampVaryings
+            {
+                // 相机裁剪空间位置，用于原有遮挡测试。
+                float4 position : SV_POSITION;
+                // 未扭曲的整张原画坐标，供稳定的纹理导数和泥面区域测试。
+                float2 uv : TEXCOORD0;
+                // 投影到屏幕后的坐标，供棋盘可读性保护。
+                float4 screen : TEXCOORD1;
+                // SpriteRenderer 或剧情 UI 提交的顶点色。
+                fixed4 color : COLOR;
+                // 两个方向的平滑水流，按当前 Sprite 的三角形插值。
+                half2 current : TEXCOORD2;
+            };
 
             // 独立小纹理将周期噪声插值交给GPU采样；无纹理旧AB保留原hash函数作为可见失败回退。
             float SwampNoise(float2 p)
@@ -67,12 +85,30 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 return float2(-d.y, d.x) * exp(-dot(d, d) * 5.5) * spin;
             }
 
+            // 大范围的回旋水流。世界 Sprite 每个网格角计算一次；没有细分的入口直接在片元采样。
             float2 SwampCurrent(float2 p, float time)
             {
                 float2 q = p * 3.0;
                 q += float2(sin(q.y * 1.7 + time * 0.28), cos(q.x * 1.4 - time * 0.21)) * 0.65;
                 float2 drift = float2(sin(q.y + time * 0.23), cos(q.x - time * 0.17)) * 0.28;
                 return drift + SwampVortex(p, float2(-0.48, 0.16), 2.8) + SwampVortex(p, float2(0.48, -0.20), -2.5);
+            }
+
+            // 沿用章节顶点变换，再为世界网格补上平滑水流。格点之间由 GPU 按三角形插值。
+            SwampVaryings SwampVert(ChapterVertex input)
+            {
+                ChapterFragment chapter = ChapterVert(input);
+                SwampVaryings output;
+                output.position = chapter.position;
+                output.uv = chapter.uv;
+                output.screen = chapter.screen;
+                output.color = chapter.color;
+                output.current = 0;
+                [branch] if (_SwampVertexFlow > 0.5)
+                {
+                    output.current = SwampCurrent(ChapterPlane(input.uv), ChapterClock());
+                }
+                return output;
             }
 
             // 排气口使用连续画面坐标而非取整格子，雾扩散时不会在格边被切出方形接缝。
@@ -133,16 +169,26 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 return vent;
             }
 
-            fixed4 SwampFrag(ChapterFragment input) : SV_Target
+            // 细泥纹、高光、原画和雾保留逐像素精度，只复用可平滑插值的大范围水流。
+            fixed4 SwampFrag(SwampVaryings input) : SV_Target
             {
+                ChapterFragment chapter;
+                chapter.position = input.position;
+                chapter.uv = input.uv;
+                chapter.screen = input.screen;
+                chapter.color = input.color;
                 float2 uv = input.uv;
                 float2 p = ChapterPlane(uv);
                 float time = ChapterClock();
-                float amount = ChapterAmount(input);
+                float amount = ChapterAmount(chapter);
                 float2 waterEdge = min(uv - _WaterRegion.xy, _WaterRegion.xy + _WaterRegion.zw - uv);
                 float mud = smoothstep(0.0, 0.035, min(waterEdge.x, waterEdge.y));
                 float effect = amount * mud;
-                float2 current = SwampCurrent(p, time);
+                float2 current = input.current;
+                [branch] if (_SwampVertexFlow <= 0.5)
+                {
+                    current = SwampCurrent(p, time);
+                }
                 // 双相采样交接权重，不积累UV，也不会周期性跳回原位。
                 float phase = frac(time * 0.085);
                 float phaseB = frac(phase + 0.5);
@@ -187,7 +233,7 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 float3 poison = _GasColor.rgb * (0.42 + fog * 0.48);
                 color = lerp(color, poison, min(gas, 0.68));
                 color += _GasColor.rgb * vent.z * _GasStrength * effect * 0.12;
-                return ChapterOutput(color, input, amount);
+                return ChapterOutput(color, chapter, amount);
             }
             ENDCG
         }

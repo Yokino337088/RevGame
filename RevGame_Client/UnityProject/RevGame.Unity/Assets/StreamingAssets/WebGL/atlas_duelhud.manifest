@@ -1,22 +1,20 @@
 ManifestFileVersion: 0
-CRC: 3756344967
+CRC: 3071194996
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5f41274e828e47e73e3b13864291cb09
+    Hash: c6a023d48bf47622c2f803a32d94ce3c
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 033fafe2c9f6c610c3a734393882fd4c
+    Hash: 2d8df09e698f722ada1caa03d3413830
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5f41274e828e47e73e3b13864291cb09
+    Hash: c6a023d48bf47622c2f803a32d94ce3c
 HashAppended: 0
 ClassTypes:
 - Class: 28
   Script: {instanceID: 0}
 - Class: 213
-  Script: {instanceID: 0}
-- Class: 687078895
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
@@ -34,7 +32,6 @@ Assets:
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_23.png
 - Assets/GameRes/Art/UI/PvpDuelHud/DuelVictoryArt.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/SmallFrame.png
-- Assets/GameRes/Atlases/DuelHud.spriteatlasv2
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Ring.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/PortraitFrame.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Talon.png
