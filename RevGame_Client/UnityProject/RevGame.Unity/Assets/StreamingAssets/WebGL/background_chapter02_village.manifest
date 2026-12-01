@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3643352482
+CRC: 4165638332
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 3006944565e11a44cd529d6fee1bf4be
+    Hash: 0756c704c76fc408eff8eda6f9f4db12
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 3006944565e11a44cd529d6fee1bf4be
+    Hash: 0756c704c76fc408eff8eda6f9f4db12
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -22,6 +22,7 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Board/Chapter02_Village_Surface.mat
 - Assets/GameShader/Background/Chapter02_Village_Shader.shader
+- Assets/GameRes/ChapterBackground/Chapter02_Village_MotionBake.png
 - Assets/GameRes/ChapterBackground/Chapter02_Village.png
 - Assets/GameShader/Board/Chapter02_Village_SurfaceShader.shader
 - Assets/GameRes/Material/Background/Chapter02_Village_Material.mat

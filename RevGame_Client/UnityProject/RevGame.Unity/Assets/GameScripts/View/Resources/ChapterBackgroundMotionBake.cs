@@ -5,6 +5,8 @@ namespace RevGame.View
     /// <summary>章节动效图集的制作和加载约定。尺寸与 ChapterBakedMotion.cginc 内的寻址一致。</summary>
     public static class ChapterBackgroundMotionBake
     {
+        /// <summary>第一章的原画标识。原画由教程 Sprite Atlas 提供，动效图由同章材质绑定。</summary>
+        public const string TutorialArtwork = "SceneBackdrop_0fc7e394";
         /// <summary>在原画逻辑名后追加的后缀，同章材质引用这张线性数据图。</summary>
         public const string Suffix = "_MotionBake";
         /// <summary>每帧有效像素宽，高频原画由另外的现有纹理提供。</summary>

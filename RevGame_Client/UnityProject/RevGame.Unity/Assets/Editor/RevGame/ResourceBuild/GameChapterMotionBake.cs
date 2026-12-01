@@ -16,10 +16,11 @@ namespace RevGame.Editor
         private const string ArtRoot = "Assets/GameRes/ChapterBackground/";
         /// <summary>每章独立材质是烘焙实际使用的参数源。</summary>
         private const string MaterialRoot = "Assets/GameRes/Material/Background/";
-        /// <summary>章节序号转资产名。第一、二章用于开销参照，其余是预烘候选。</summary>
+        /// <summary>章节序号转资产名。第一章的源图和世界渲染使用同一个图集内标识。</summary>
         private static readonly string[] ArtNames =
         {
-            "SceneBackdrop_0fc7e394", "Chapter02_Village", "Chapter03_Lake", "Chapter04_Swamp", "Chapter05_Ice", "Chapter06_Temple"
+            ChapterBackgroundMotionBake.TutorialArtwork, "Chapter02_Village", "Chapter03_Lake",
+            "Chapter04_Swamp", "Chapter05_Ice", "Chapter06_Temple"
         };
 
         /// <summary>一次生成的每章编码情况，颜色差越界按通道累计。</summary>
@@ -82,21 +83,21 @@ namespace RevGame.Editor
         [Serializable]
         private sealed class Options
         {
-            /// <summary>目标章编号，单章生成只接受 3～6。</summary>
+            /// <summary>目标章编号。0 是六章，1～6 是指定章。</summary>
             public int chapter;
         }
 
         /// <summary>执行显式生成工单。每章完整编码后再导入和绑定，不保存场景或修改原画。</summary>
         [RevAutomationAction("game.background-bake.generate", Environment = "edit", Keys = new[] { "chapter" },
-            Description = "从真实 Shader 生成章节动效图集。chapter=0 生成三至六章")]
+            Description = "从真实 Shader 生成章节动效图集。chapter=0 生成六章")]
         public static object Generate(RevAutomationRequest request)
         {
             int chapter = JsonUtility.FromJson<Options>(request.payloadJson)?.chapter ?? 0;
-            if (chapter != 0 && (chapter < 3 || chapter > 6))
+            if (chapter < 0 || chapter > 6)
             {
                 throw new ArgumentOutOfRangeException(nameof(chapter));
             }
-            int first = chapter == 0 ? 3 : chapter;
+            int first = chapter == 0 ? 1 : chapter;
             int last = chapter == 0 ? 6 : chapter;
             var receipts = new BakeReceipt[last - first + 1];
             for (int current = first; current <= last; current++)
@@ -107,7 +108,7 @@ namespace RevGame.Editor
             return new BakeReport { chapters = receipts };
         }
 
-        /// <summary>依次测同一章的实时结果和图集结果。一、二章只测原 Shader。</summary>
+        /// <summary>依次测同一章的实时结果和图集结果。旧材质缺图集时只测实时路径。</summary>
         [RevAutomationAction("game.background-bake.measure", Environment = "edit", Keys = new[] { "chapter" },
             Description = "对照高像素 Shader 批次时间与循环画面误差。chapter=0 测六章")]
         public static object Measure(RevAutomationRequest request)
@@ -143,7 +144,7 @@ namespace RevGame.Editor
             var atlasPixels = new Color32[atlasWidth * atlasHeight];
             var data = new Color32[width * height];
             int clipped = 0;
-            bool bakeFields = chapter == 3 || chapter == 5;
+            bool bakeFields = chapter <= 3 || chapter == 5;
             using (var preview = new BackgroundPreview(width, height, 1, 1))
             {
                 MaterialPropertyBlock input = PreviewProperties(source, art, chapter, false);
@@ -154,7 +155,7 @@ namespace RevGame.Editor
                     throw new InvalidOperationException("离屏渲染没有写入背景中心：" + ArtNames[chapter - 1]);
                 }
                 input.SetFloat("_Strength", 1f);
-                // 湖泊、冰雪直接采数据通道。沼泽、神殿才需要相对原画编码有符号色差。
+                // 林间和村落采 RGB 光场，湖泊和冰雪采独立数据。沼泽、神殿以原画为基准编码色差。
                 Color[] reference = bakeFields ? null : neutral;
                 for (int index = 0; index < columns * rows; index++)
                 {
@@ -245,6 +246,10 @@ namespace RevGame.Editor
             var properties = new MaterialPropertyBlock();
             properties.SetTexture("_ChapterTex", art);
             properties.SetFloat("_PreviewTime", ChapterBackgroundMotionBake.SourceStart);
+            if (source.HasProperty("_MotionBakeEnabled"))
+            {
+                properties.SetFloat("_MotionBakeEnabled", 0f);
+            }
             if (chapter == 1)
             {
                 properties.SetVector("_ArtUvRect", new Vector4(0, 0, 1, 1));
@@ -253,10 +258,6 @@ namespace RevGame.Editor
             properties.SetFloat("_Aspect", (float)art.width / art.height);
             properties.SetFloat("_BoardProtection", 0f);
             properties.SetFloat("_Transition", 1f);
-            if (source.HasProperty("_MotionBakeEnabled"))
-            {
-                properties.SetFloat("_MotionBakeEnabled", 0f);
-            }
             if (chapter == 4)
             {
                 properties.SetFloat("_SwampVertexFlow", vertexFlow ? 1f : 0f);

@@ -22,6 +22,9 @@ Shader "RevGame/Background/Chapter02_Village"
         [HideInInspector] _EffectTime ("场景时钟", Float) = -1
         [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
         [HideInInspector] _Transition ("入场进度", Float) = 1
+        [HideInInspector] _MotionBake ("村落预烘光场", 2D) = "black" {}
+        [HideInInspector] _MotionBakeSpeed ("烘焙时的材质速度", Float) = 1
+        [PerRendererData] [HideInInspector] _MotionBakeEnabled ("世界背景启用预烘焙", Float) = 0
     }
     SubShader
     {
@@ -34,6 +37,7 @@ Shader "RevGame/Background/Chapter02_Village"
             #pragma vertex ChapterVert
             #pragma fragment VillageFrag
             #include "ChapterBackgroundCommon.cginc"
+            #include "ChapterBakedMotion.cginc"
             float _Daylight, _RibbonWidth;
             float4 _DreamColor;
 
@@ -50,6 +54,20 @@ Shader "RevGame/Background/Chapter02_Village"
                 return (core + halo) * step(h, _Particles * 0.7) * (0.6 + 0.4 * sin(time * 1.2 + h * 25.0));
             }
 
+            // 用与原画无关的 RGB 光场保存光带、暖光和萤火。全局强度与棋盘保护留给实时混合。
+            float3 VillageLight(float2 uv, float2 p, float time, float ground)
+            {
+                float ribbonPhase = p.y * 9.0 + sin(p.x * 4.0 + time * 0.45) * 1.5 - time * 0.65;
+                float ribbons = pow(saturate(1.0 - abs(sin(ribbonPhase)) / max(_RibbonWidth, 0.05)), 2.0);
+                float colorPhase = sin(p.x * 2.5 + time * 0.3) * 0.5 + 0.5;
+                float3 dream = lerp(_Secondary.rgb, _DreamColor.rgb, colorPhase);
+                float rayAxis = uv.x + (1.0 - uv.y) * 0.48 + sin(time * 0.3) * 0.035;
+                float rays = pow(saturate(sin(rayAxis * 19.0) * 0.5 + 0.5), 9.0) * smoothstep(0.15, 0.95, uv.y);
+                float motes = VillageFireflies(p, time);
+                return dream * ribbons * (0.04 + ground * 0.06) + _Accent.rgb * (rays * 0.13 + motes * 0.55);
+            }
+
+            // 草地仍在高清图上沿原来的坐标微动。预烘只替代叠加光场的逐像素计算。
             fixed4 VillageFrag(ChapterFragment input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -59,19 +77,25 @@ Shader "RevGame/Background/Chapter02_Village"
                 // 原图四周是房屋与树冠。仅开阔草地接受轻微呼吸位移，建筑保持稳定。
                 float ground = smoothstep(0.12, 0.3, uv.x) * (1.0 - smoothstep(0.7, 0.88, uv.x));
                 ground *= smoothstep(0.08, 0.27, uv.y) * (1.0 - smoothstep(0.7, 0.88, uv.y));
+                [branch] if (_MotionBakeEnabled > 1.5)
+                {
+                    return fixed4(VillageLight(uv, p, time, ground), 1.0);
+                }
                 float wind = sin(p.y * 5.0 + time * 0.7) * cos(p.x * 3.0 - time * 0.45);
                 float2 warp = float2(wind, sin(p.x * 5.0 + time * 0.45) * 0.35) * _Distortion * ground;
                 float3 art = ChapterArt(uv, warp, amount);
-                float ribbonPhase = p.y * 9.0 + sin(p.x * 4.0 + time * 0.45) * 1.5 - time * 0.65;
-                float ribbons = pow(saturate(1.0 - abs(sin(ribbonPhase)) / max(_RibbonWidth, 0.05)), 2.0);
-                float colorPhase = sin(p.x * 2.5 + time * 0.3) * 0.5 + 0.5;
-                float3 dream = lerp(_Secondary.rgb, _DreamColor.rgb, colorPhase);
-                float rayAxis = uv.x + (1.0 - uv.y) * 0.48 + sin(time * 0.3) * 0.035;
-                float rays = pow(saturate(sin(rayAxis * 19.0) * 0.5 + 0.5), 9.0) * smoothstep(0.15, 0.95, uv.y);
-                float motes = VillageFireflies(p, time);
+                float3 light;
+                [branch] if (_MotionBakeEnabled > 0.5)
+                {
+                    light = ChapterMotionSample(uv).rgb;
+                }
+                else
+                {
+                    light = VillageLight(uv, p, time, ground);
+                }
                 // 日照抬高中间调，保持明朗；柔和彩光叠加在原画上，不把整屏染暗紫。
                 float3 color = art + (1.0 - art) * _Daylight * amount;
-                color += (dream * ribbons * (0.04 + ground * 0.06) + _Accent.rgb * (rays * 0.13 + motes * 0.55)) * _Glow * amount;
+                color += light * _Glow * amount;
                 return ChapterOutput(color, input, amount);
             }
             ENDCG

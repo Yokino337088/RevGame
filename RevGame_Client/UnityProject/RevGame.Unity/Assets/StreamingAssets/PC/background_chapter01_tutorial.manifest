@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3049447604
+CRC: 245710602
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a658684748c3a67de6208de6326f6af4
+    Hash: 58d94cb579103bd46c779c68467563e7
   TypeTreeHash:
     serializedVersion: 2
     Hash: 10a2a251079648f5a522e399a53d2bcc
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a658684748c3a67de6208de6326f6af4
+    Hash: 58d94cb579103bd46c779c68467563e7
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -28,6 +28,7 @@ Assets:
 - Assets/GameRes/Material/Helper/HelperChapter01.mat
 - Assets/GameRes/Material/Background/ArcaneScene.mat
 - Assets/GameShader/Helper/HelperChapter01_Shader.shader
+- Assets/GameRes/ChapterBackground/SceneBackdrop_0fc7e394_MotionBake.png
 - Assets/GameRes/ChapterBackground/SceneBackdrop_0fc7e394.png
 - Assets/GameRes/Atlases/SceneBackdrop_0fc7e394Atlas.spriteatlasv2
 - Assets/GameShader/Board/Chapter01_Tutorial_SurfaceShader.shader

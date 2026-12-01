@@ -31,6 +31,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MotionBake:
+        m_Texture: {fileID: 2800000, guid: e2bc6c905fcbab24dabbfee12f38386d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Aspect: 1.7777778
@@ -39,6 +43,8 @@ Material:
     - _Distortion: 0.01
     - _EffectTime: -1
     - _Glow: 1.5
+    - _MotionBakeEnabled: 0
+    - _MotionBakeSpeed: 1.57
     - _Particles: 0.59
     - _PreviewTime: -1
     - _RibbonWidth: 0.8

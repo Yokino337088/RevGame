@@ -134,7 +134,7 @@ namespace RevGame.View
             switch (chapter)
             {
                 case 1:
-                    return new ChapterBackgroundStyle("SceneBackdrop_0fc7e394")
+                    return new ChapterBackgroundStyle(ChapterBackgroundMotionBake.TutorialArtwork)
                     {
                         materialName = "ArcaneScene",
                         shaderName = "RevGame/Background/Chapter01_Tutorial"
@@ -325,8 +325,16 @@ namespace RevGame.View
         {
             Material material = _currentBackground?.Material;
             Texture2D motion = ChapterBackgroundMotionBake.GetAtlas(material);
-            return motion != null && _currentBackground.Texture != null
-                && material.GetTexture(ChapterTextureId) == _currentBackground.Texture ? motion : null;
+            if (motion == null || !string.Equals(motion.name, _currentBackground.Name + ChapterBackgroundMotionBake.Suffix, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            // 第一章原画已在图集页中，不能用原材质纹理对象做相等判断。以章节原画名和实际就绪 Sprite 配对。
+            if (_activeBackgroundChapter == 1)
+            {
+                return _currentBackground.Sprite != null ? motion : null;
+            }
+            return _currentBackground.Texture != null && material.GetTexture(ChapterTextureId) == _currentBackground.Texture ? motion : null;
         }
 
         /// <summary>先清 Renderer 再归还章节材质，动效图随持有它的原材质一起释放。</summary>

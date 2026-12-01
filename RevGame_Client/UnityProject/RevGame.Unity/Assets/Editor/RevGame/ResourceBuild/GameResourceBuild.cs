@@ -161,7 +161,8 @@ namespace RevGame.Editor
                     {
                         // 只给图集分配同章包。它由原材质引用，不另生成背景入口。
                         string sourceName = artName.Substring(0, artName.Length - motionSuffix.Length);
-                        desired[path] = "background_" + sourceName.ToLowerInvariant();
+                        desired[path] = sourceName == RevGame.View.ChapterBackgroundMotionBake.TutorialArtwork
+                            ? "background_chapter01_tutorial" : "background_" + sourceName.ToLowerInvariant();
                         continue;
                     }
                     string bundle = "background_" + artName.ToLowerInvariant();
