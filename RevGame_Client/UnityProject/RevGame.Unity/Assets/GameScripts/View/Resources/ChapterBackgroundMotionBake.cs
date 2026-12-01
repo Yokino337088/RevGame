@@ -1,3 +1,4 @@
+using RevGame.Core;
 using UnityEngine;
 
 namespace RevGame.View
@@ -38,6 +39,28 @@ namespace RevGame.View
             var atlas = material.GetTexture(AtlasId) as Texture2D;
             return atlas != null && atlas.width == Columns * (FrameWidth + 2 * Padding)
                 && atlas.height == Rows * (FrameHeight + 2 * Padding) && atlas.mipmapCount == 1 ? atlas : null;
+        }
+
+        /// <summary>场景入场时为真正的 Player 选择光场图集。先验目标格式，再确认设备能按压缩格式采样。</summary>
+        public static bool ShouldUseInWorld(RuntimePlatform platform, GameBattleDeviceTier tier, Texture2D atlas)
+        {
+            if (atlas == null)
+            {
+                return false;
+            }
+
+            TextureFormat format = atlas.format;
+            bool dxt = format == TextureFormat.DXT1 || format == TextureFormat.DXT5;
+            bool etc2 = format == TextureFormat.ETC2_RGB || format == TextureFormat.ETC2_RGBA8;
+            // 浏览器缺压缩扩展时，Unity 可能将图集展开。它仍是有效资产，但走原 Shader 更符合纹理读取预算。
+            bool formatMatchesPlatform = platform switch
+            {
+                RuntimePlatform.WindowsPlayer => format == TextureFormat.BC7 || dxt,
+                RuntimePlatform.WebGLPlayer => dxt || etc2,
+                RuntimePlatform.Android => tier == GameBattleDeviceTier.Economy && etc2,
+                _ => false
+            };
+            return formatMatchesPlatform && SystemInfo.SupportsTextureFormat(format);
         }
     }
 }

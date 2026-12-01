@@ -288,10 +288,9 @@ namespace RevGame.View
                 _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, 1f);
             }
             Texture2D motion = GetCurrentMotionAtlas();
-            // 只在安卓低档且实际加载 ETC2 压缩图时用预烘效果。其它档位和旧资源继续走原路径。
-            _defaultBakedBackground = Application.platform == RuntimePlatform.Android
-                && GameBattleDevicePolicy.Current.Tier == GameBattleDeviceTier.Economy
-                && motion != null && (motion.format == TextureFormat.ETC2_RGB || motion.format == TextureFormat.ETC2_RGBA8);
+            // 入场选定本章的默认路径，复用同一材质、排序和原画。格式不合适时保留实时效果。
+            _defaultBakedBackground = ChapterBackgroundMotionBake.ShouldUseInWorld(
+                Application.platform, GameBattleDevicePolicy.Current.Tier, motion);
             if (motion != null)
             {
                 _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, _defaultBakedBackground ? 1f : 0f);
