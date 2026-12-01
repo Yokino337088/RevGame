@@ -31,6 +31,7 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 | 域内自动归属、预加载保留、退场诊断 | [域所有权和自动回收](references/domain-lifetime.md) |
 | UI 预制体、面板、屏幕适配与动画 | [UI 与分层](references/ui-and-layering.md) · [多画幅自适应布局](references/ui-and-layering.md#多画幅自适应布局) |
 | 页面交割、域内面板缓存、虚拟列表、弹窗调度 | [大型 UI 实现与验收](references/large-ui.md) |
+| C# 状态驱动 Shader 参数、共材质隔离、回池复位 | [RevShader 开发规范](references/revshader.md) |
 | Shader、材质、纹理与着色问题 | [Revolution-TA](../revolution-ta/SKILL.md)，按管线、采样方式和目标平台选制作或排错流程 |
 | 资源、分包与 Editor Play 粉屏 | [资源和 AB](references/resource-and-ab.md)，平台误选看 §2.1 |
 | RevAsset 后端、分包规则与签名发版 | [RevAsset](../revolution-revasset/SKILL.md)，先查询实际项目装配的后端 |

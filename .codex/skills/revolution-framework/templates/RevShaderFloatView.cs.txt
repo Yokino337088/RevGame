@@ -1,0 +1,67 @@
+// ============================================================
+// RevShaderFloatView.cs —— 让一个Renderer的Float属性随项目状态变化。
+//
+// 使用前把属性名换成当前Shader的Float或Range字段。游戏自己的模型
+// 继续由业务宿主持有。视图在启用时接管绘制参数，停用时归还。
+// ============================================================
+
+using Revolution;
+using UnityEngine;
+
+/// <summary>一个Unity视图只写自己的Renderer。业务既可以主动设置，也可以交给只读模型。</summary>
+public sealed class RevShaderFloatView : MonoBehaviour
+{
+    /// <summary>使用目标Shader的Renderer。由Prefab实例绑定。</summary>
+    [SerializeField] private Renderer target;
+
+    /// <summary>在Shader的Properties声明的名字。每次启用时解析一次。</summary>
+    [SerializeField] private string property = "_Cutoff";
+
+    /// <summary>本次可用期独占的参数写入权。停用后为null。</summary>
+    private RevShaderBinding _binding;
+
+    /// <summary>缓存的属性ID。只在当前进程有效。</summary>
+    private int _propertyId;
+
+    /// <summary>读取已有覆盖，准备在停用时还原。</summary>
+    private void OnEnable()
+    {
+        _propertyId = RevShader.Id(property);
+        _binding = RevShader.Bind(target);
+    }
+
+    /// <summary>表现输入直接使用一个数值。停止此前绑定的模型，以本次输入为准。</summary>
+    public void SetValue(float value)
+    {
+        if (_binding == null)
+        {
+            return;
+        }
+
+        _binding.StopFollowing();
+        WriteValue(_binding.Parameters, value);
+        _binding.Apply();
+    }
+
+    /// <summary>由现有业务宿主在启用后交付只读视图，立即刷新初值。</summary>
+    public void Follow(RevModelView<float> model)
+    {
+        if (_binding != null)
+        {
+            _binding.Follow(model, WriteValue);
+        }
+    }
+
+    /// <summary>把0到1的业务量映射到当前示例的裁切参数，可按实际Shader改单位。</summary>
+    private void WriteValue(RevShaderBlock block, float value)
+    {
+        block.SetFloat(_propertyId, Mathf.Clamp01(value));
+    }
+
+    /// <summary>先解除模型通知，再恢复绘制参数。池对象再次启用会建立新的绑定。</summary>
+    private void OnDisable()
+    {
+        _binding?.Dispose();
+        _binding = null;
+    }
+}

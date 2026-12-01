@@ -16,6 +16,7 @@ description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收
 
 | 当前工作 | 读取入口 |
 |---|---|
+| C# 状态改变 Shader 参数、共享材质隔离或回池 | [RevShader 参数绑定](../revolution-framework/references/revshader.md) |
 | 新增 Shader、调整材质或复用一个视觉效果 | [Shader 与材质制作](references/shader-and-material.md) |
 | 卡通光照分带、描边、线框、素描或排线 | [风格化着色](references/stylized-shading.md) |
 | 地表与岩壁分层、三平面投影、高度混合或去平铺 | [地表分层与三平面投影](references/layered-surface-materials.md) |

@@ -53,6 +53,10 @@
 
 更多准确入口、资源选址和跨端路径见 [状态所有者与项目地图](project-map.md)。需要区分规则、编辑工具、导出快照或生成资源时，配合 [项目规范知识库](policy-knowledge.md)。
 
+## 世界和剧情的 Shader 参数
+
+远征世界背景由 `View/Scene/GamePresentation.Chapters.cs` 订阅现有进回合事件。按当前章节资源合同填写 `RevShaderBlock` 后集中提交，退场先清 Renderer 和本地缓冲，再释放 AB 租约。剧情 `View/Scene/StoryBackdrop.cs` 通过 `RevShader.OwnMaterial` 管理 RawImage 的专用材质，关闭先解绑再释放。参数名、默认值和单位跟随现有项目 Shader。 [框架参数规范](../../revolution-framework/references/revshader.md)
+
 ## 当前各源码目录
 
 下表列出实际含 C# 的目录，包括只有程序集入口的根目录。对照上表选修改边界，按 `-Mode folders` 核对工作区新增、改名或移动的目录。

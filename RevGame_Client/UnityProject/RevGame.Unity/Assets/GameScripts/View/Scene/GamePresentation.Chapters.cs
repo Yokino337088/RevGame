@@ -98,11 +98,26 @@ namespace RevGame.View
         private float _backgroundArrivalTime;
         private Vector3 _originalBackgroundScale;
         private Vector3 _originalBackgroundPosition;
-        private static readonly int EffectTimeId = Shader.PropertyToID("_EffectTime");
-        private static readonly int TransitionId = Shader.PropertyToID("_Transition");
-        private static readonly int BoardRectId = Shader.PropertyToID("_BoardRect");
-        private static readonly int ChapterTextureId = Shader.PropertyToID("_ChapterTex");
-        private static readonly int PreviewTimeId = Shader.PropertyToID("_PreviewTime");
+        /// <summary>世界背景的非缩放秒数，表现层每帧填写。</summary>
+        private static readonly int EffectTimeId = RevShader.Id("_EffectTime");
+        /// <summary>章节交接后从0到1增长的入场量。</summary>
+        private static readonly int TransitionId = RevShader.Id("_Transition");
+        /// <summary>当前画幅中归一化的棋盘矩形。</summary>
+        private static readonly int BoardRectId = RevShader.Id("_BoardRect");
+        /// <summary>Shader实际采样的章节原画或图集页。</summary>
+        private static readonly int ChapterTextureId = RevShader.Id("_ChapterTex");
+        /// <summary>固定验收时间。负数让Shader继续用原时钟。</summary>
+        private static readonly int PreviewTimeId = RevShader.Id("_PreviewTime");
+        /// <summary>控制棋盘下方的背景对比范围。</summary>
+        private static readonly int BoardProtectionId = RevShader.Id("_BoardProtection");
+        /// <summary>原画宽高比，材质按此矫正坐标。</summary>
+        private static readonly int AspectId = RevShader.Id("_Aspect");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>用于同口径画面对照的动效强度。</summary>
+        private static readonly int StrengthId = RevShader.Id("_Strength");
+        /// <summary>用于同口径画面对照的播放速度。</summary>
+        private static readonly int SpeedId = RevShader.Id("_Speed");
+#endif
         /// <summary>当前章入场选定的动效路径。对照结束恢复此值，整局不会因短窗抖动频繁切换。</summary>
         private bool _defaultBakedBackground;
 
@@ -271,7 +286,7 @@ namespace RevGame.View
         {
             if (_backgroundProperties == null)
             {
-                _backgroundProperties = new MaterialPropertyBlock();
+                _backgroundProperties = new RevShaderBlock();
             }
             // 世界 SpriteRenderer 的 _MainTex 由内部绘制批次管理。使用项目显式纹理属性，避免取到白色默认纹理。
             _backgroundProperties.Clear();
@@ -279,8 +294,8 @@ namespace RevGame.View
             _backgroundProperties.SetTexture(ChapterTextureId, artTexture);
             // Shader/速度/颜色等由当前独立材质决定；参数块只持有场景时钟、图片与棋盘布局。
             _backgroundProperties.SetFloat(EffectTimeId, Time.unscaledTime);
-            _backgroundProperties.SetFloat("_BoardProtection", backgroundBoardProtection);
-            _backgroundProperties.SetFloat("_Aspect", _currentBackground.Sprite.rect.width / _currentBackground.Sprite.rect.height);
+            _backgroundProperties.SetFloat(BoardProtectionId, backgroundBoardProtection);
+            _backgroundProperties.SetFloat(AspectId, _currentBackground.Sprite.rect.width / _currentBackground.Sprite.rect.height);
             _backgroundProperties.SetFloat(PreviewTimeId, -1f);
             if (_currentBackground.HasSwampFlowGrid)
             {
@@ -295,7 +310,7 @@ namespace RevGame.View
             {
                 _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, _defaultBakedBackground ? 1f : 0f);
             }
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ApplyTo(backgroundRenderer);
             _lastBackgroundUv = Vector4.zero;
 
             if (_activeBackgroundChapter == 1)
@@ -304,6 +319,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>在已有表现帧中提交本帧时间、入场量与棋盘矩形。继续复用同一块缓冲并集中提交。</summary>
         private void UpdateChapterFrame(GameBattleLayout.Regions areas, Vector2 screenSize)
         {
             if (_currentBackground == null)
@@ -312,12 +328,12 @@ namespace RevGame.View
             }
             _backgroundProperties.SetFloat(EffectTimeId, Time.unscaledTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            _backgroundProperties.SetFloat("_Strength", _previewBackgroundStrength >= 0f ? _previewBackgroundStrength : _currentBackground.Material.GetFloat("_Strength"));
+            _backgroundProperties.SetFloat(StrengthId, _previewBackgroundStrength >= 0f ? _previewBackgroundStrength : _currentBackground.Material.GetFloat(StrengthId));
 #endif
             _backgroundProperties.SetFloat(TransitionId, Mathf.Clamp01((Time.unscaledTime - _backgroundArrivalTime) / Mathf.Max(0.1f, backgroundArrivalSeconds)));
             Rect board = areas.Board;
             _backgroundProperties.SetVector(BoardRectId, new Vector4(board.x / screenSize.x, board.y / screenSize.y, board.width / screenSize.x, board.height / screenSize.y));
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ApplyTo(backgroundRenderer);
         }
         /// <summary>借用已由章节材质加载的动效图。自定义原画若与烘焙输入不同，则不能套用原章颜色差。</summary>
         private Texture2D GetCurrentMotionAtlas()
@@ -345,8 +361,10 @@ namespace RevGame.View
                 backgroundRenderer.sharedMaterial = _originalBackgroundMaterial;
                 backgroundRenderer.transform.localScale = _originalBackgroundScale;
                 backgroundRenderer.transform.position = _originalBackgroundPosition;
-                backgroundRenderer.SetPropertyBlock(null);
+                RevShader.ClearOverrides(backgroundRenderer);
             }
+            // 参数缓冲也借着原图。先清除绘制与本地缓存的引用，再归还章节资源。
+            _backgroundProperties?.Clear();
             _currentBackground?.Dispose();
             _currentBackground = null;
             _activeBackgroundChapter = 0;
@@ -386,7 +404,7 @@ namespace RevGame.View
             }
             _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, vertex ? 1f : 0f);
             _backgroundProperties.SetFloat(PreviewTimeId, previewSeconds);
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ApplyTo(backgroundRenderer);
             return true;
         }
 
@@ -404,7 +422,7 @@ namespace RevGame.View
             {
                 _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, 1f);
             }
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ApplyTo(backgroundRenderer);
             return true;
         }
 
@@ -422,15 +440,17 @@ namespace RevGame.View
         {
             _previewBackgroundStrength = strength;
         }
+        /// <summary>为预览提交一个速度。负值恢复材质默认值，章节已离场时保持原样。</summary>
         public void SetBackgroundPreviewSpeed(float speed)
         {
             if (_currentBackground == null || _backgroundProperties == null)
             {
                 return;
             }
-            _backgroundProperties.SetFloat("_Speed", speed >= 0f ? speed : _currentBackground.Material.GetFloat("_Speed"));
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.SetFloat(SpeedId, speed >= 0f ? speed : _currentBackground.Material.GetFloat(SpeedId));
+            _backgroundProperties.ApplyTo(backgroundRenderer);
         }
+        /// <summary>冻结预览用的Shader时间。负值恢复场景时钟，只在当前章节已装配时提交。</summary>
         public void SetBackgroundPreviewTime(float seconds)
         {
             if (_backgroundProperties == null)
@@ -438,7 +458,7 @@ namespace RevGame.View
                 return;
             }
             _backgroundProperties.SetFloat(PreviewTimeId, seconds);
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ApplyTo(backgroundRenderer);
         }
 #endif
     }

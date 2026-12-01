@@ -10,7 +10,7 @@
         "source": "git-subdir",
         "url": "https://github.com/Yokino337088/Revolution.git",
         "path": "./Plugin/revolution",
-        "sha": "e3b64b169ac295b20f02806a7cd1662dcdc9fc6c"
+        "sha": "44ced65a296d572307b9b061756d216d8c0bd256"
       },
       "policy": {
         "installation": "INSTALLED_BY_DEFAULT",

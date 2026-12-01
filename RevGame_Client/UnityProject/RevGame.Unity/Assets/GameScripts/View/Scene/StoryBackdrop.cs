@@ -18,8 +18,8 @@ namespace RevGame.View
         private RevResHandle _standaloneMaterial;
         private ChapterBackgroundLease _chapterLease;
         private int _generation;
-        /// <summary>章节背景单面板材质副本，只复制一次以承接SpriteRenderer参数；关闭销毁，不逐帧或逐棋子克隆。</summary>
-        private Material _chapterMaterial;
+        /// <summary>剧情面板持有的材质租约，装配时从借用模板复制一次，关闭RawImage引用后归还。</summary>
+        private RevShaderMaterial _chapterMaterial;
         /// <summary>原图完整UV与宽高比，用于等比裁切铺满；窗口改变只调整UV，不重新加载资源。</summary>
         private Rect _sourceUv;
         private float _sourceAspect;
@@ -123,29 +123,30 @@ namespace RevGame.View
             _sourceAspect = sprite == null ? (float)texture.width / texture.height : sprite.rect.width / sprite.rect.height;
             _image.texture = texture;
             _image.uvRect = new Rect(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y);
-            _chapterMaterial = new Material(source);
+            _chapterMaterial = RevShader.OwnMaterial(source);
+            Material chapterMaterial = _chapterMaterial.Material;
             // SpriteRenderer 的属性块不会带到 UI，剧情材质副本需要自己绑定 Shader 实际采样的纹理。
-            _chapterMaterial.SetTexture("_MainTex", texture);
-            _chapterMaterial.SetTexture("_ChapterTex", texture);
+            chapterMaterial.SetTexture("_MainTex", texture);
+            chapterMaterial.SetTexture("_ChapterTex", texture);
             if (chapter == 1)
             {
-                _chapterMaterial.SetVector("_ArtUvRect", new Vector4(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y));
+                chapterMaterial.SetVector("_ArtUvRect", new Vector4(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y));
             }
             else
             {
-                _chapterMaterial.SetFloat("_Aspect", _sourceAspect);
-                _chapterMaterial.SetFloat("_Transition", 1);
-                _chapterMaterial.SetFloat("_PreviewTime", -1);
+                chapterMaterial.SetFloat("_Aspect", _sourceAspect);
+                chapterMaterial.SetFloat("_Transition", 1);
+                chapterMaterial.SetFloat("_PreviewTime", -1);
             }
-            if (_chapterMaterial.HasProperty("_BoardProtection"))
+            if (chapterMaterial.HasProperty("_BoardProtection"))
             {
-                _chapterMaterial.SetFloat("_BoardProtection", 0);
+                chapterMaterial.SetFloat("_BoardProtection", 0);
             }
-            if (_chapterMaterial.HasProperty("_EffectTime"))
+            if (chapterMaterial.HasProperty("_EffectTime"))
             {
-                _chapterMaterial.SetFloat("_EffectTime", -1);
+                chapterMaterial.SetFloat("_EffectTime", -1);
             }
-            _image.material = _chapterMaterial;
+            _image.material = chapterMaterial;
         }
         /// <summary>根据实际可绘制区域裁切原图，剧情换屏时保持画面比例。</summary>
         private void FitCrop()
@@ -177,11 +178,8 @@ namespace RevGame.View
                 RevResManager.Release(root, name, RevResLifetime.Manual);
                 _standaloneMaterial = null;
             }
-            if (_chapterMaterial != null)
-            {
-                Destroy(_chapterMaterial);
-                _chapterMaterial = null;
-            }
+            _chapterMaterial?.Dispose();
+            _chapterMaterial = null;
             _chapterLease?.Dispose();
             _chapterLease = null;
         }

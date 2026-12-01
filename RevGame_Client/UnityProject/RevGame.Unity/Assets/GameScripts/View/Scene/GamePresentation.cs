@@ -53,9 +53,10 @@ namespace RevGame.View
         private string _backgroundError;
         private Material _originalBackgroundMaterial;
         /// <summary>背景只有一张，允许独立参数块；棋子/弹道仍共享参数以保留合批。</summary>
-        private MaterialPropertyBlock _backgroundProperties;
+        private RevShaderBlock _backgroundProperties;
         private Vector4 _lastBackgroundUv;
-        private static readonly int ArtUvRectId = Shader.PropertyToID("_ArtUvRect");
+        /// <summary>实际图集页中的原画像素区域。启动时缓存Shader属性编号。</summary>
+        private static readonly int ArtUvRectId = RevShader.Id("_ArtUvRect");
         /// <summary>当前场景的剧情状态来源。只在装配时取得，渲染前直接读取是否播放。</summary>
         private GameFlow _storyFlow;
         /// <summary>TagManager 中只给剧情背景使用的相机层。负数表示本场景未接入此表现。</summary>
@@ -265,12 +266,12 @@ namespace RevGame.View
             }
             if (_backgroundProperties == null)
             {
-                _backgroundProperties = new MaterialPropertyBlock();
+                _backgroundProperties = new RevShaderBlock();
             }
             _lastBackgroundUv = rect;
-            backgroundRenderer.GetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ReadFrom(backgroundRenderer);
             _backgroundProperties.SetVector(ArtUvRectId, rect);
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.ApplyTo(backgroundRenderer);
         }
         private void OnScreen(GameScreen screen)
         {
