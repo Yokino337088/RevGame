@@ -5,6 +5,12 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 
 # Revolution 框架开发
 
+## 最高开发规范
+
+**每个需求都要先想清楚怎么测，并为游戏中可执行的行为预留 GM 可调用的测试接口。** 动手前列出本次要验证的主流程、失败或拒绝、取消及重入等相关用例，写清前置条件、真实操作、通过条件和清理方式。已有接口能覆盖就复用，缺项在实现需求时一并补齐。
+
+GM 通过 `RevGM.Register` 接入玩家共用的业务入口。异步结果和结构化状态可用 `RevRuntimeAutomation.Register` 提供只读查询。测试接口只在开发或项目授权的测试环境开放。交付前从目标实例发现并执行实际注册的能力，断言业务结果，再按用例复位。文档、Skill 等改动按交付物验证。 [设计验收与预留 GM 接口](references/automation-integration.md#2-开发前先写验收契约)
+
 需要编辑器装配、性能预算或真业务回归时，从 [技能联动表](../revolution-workflow/SKILL.md) 进入对应阶段。业务状态与资源所有权沿当前工程已有契约。
 
 先读 [RevGame 工程实践索引](references/revgame-practice-map.md) 中与当前任务相近的真实路径。用项目自己的目标版本、规则、平台和资源归属决定适配。涉及切场、UI 命令、初始化、保存和跨帧所有权时，优先用 [业务自动交付契约](references/automatic-delivery.md) 接现有框架能力。
@@ -52,7 +58,7 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 - 完成功能后，凡改动会影响 Unity 脚本编译，最后一次写入后必须在目标编辑器主动完整重编译并验证通过，再进入 Play 或交付。已有 Play 先结束本次测试并退出；用户正在进行的对局需先交接。按 [编辑器技能](../revolution-unity-editor/SKILL.md) 核对本次编译工单。
 
 - 项目有 `.codex/rev-policy.json` 时，通过项目入口检查本次 diff，按文件行号和规则 ID 修复。长任务恢复时重读项目 `AGENTS.md` 与当前专题。插件与规范检查见 [项目规范检查](references/project-policy.md)。
-- 玩法、跨帧场景、资源和设备各按实际目标验收。关键业务在开发态留受控 GM 或 `RevRuntimeAutomation` 入口，复用玩家路径，核对成功、拒绝和退出。真实自动化先发现，按断言和清理判结果。见 [RevGame 交付实践](references/revgame-ai-workflow.md)。
+- 玩法、跨帧场景、资源和设备各按实际目标验收。对照设计时的用例核对 GM 入口是否齐备、玩家业务结果能否断言、结束后能否复位。见 [RevGame 交付实践](references/revgame-ai-workflow.md)。
 - UI 布局改动核对基准画幅及项目支持的较宽、较窄或带内缩的画幅。在正式入口确认控件落在所属区域、文字实际绘制、点按命中。验收口径见 [排查文字与越界](references/ui-and-layering.md#排查文字与越界)。
 - 功能验收和修 Bug 使用 [缺陷闭环](../revolution-ai-automation/references/defect-closure.md)。按需求明确覆盖，失败用实测和当前源码定位。任务包含修复时落实最小改动，并用原失败断言与受影响的回归确认结果。
 - 开发态工具临时文件在最后一次读取后删除。日常调试通过结果和实时活动视图查证，正式导出按用户指定路径。详见 [自动化临时文件规则](../revolution-ai-automation/SKILL.md#临时文件用完即删)。

@@ -11,7 +11,7 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 
 | 用户想做的事 | 对应技能与下阶段 |
 | --- | --- |
-| 加玩法、UI、场景交接、存档、服务和运行时数据 | 从 [框架开发](../revolution-framework/SKILL.md) 找门面和所有者。需要 Unity 制作时转编辑器，需要玩家路径验收时转业务自动化 |
+| 加玩法、UI、场景交接、存档、服务和运行时数据 | 开工先按 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范) 列验收用例并预留 GM 测试接口，再选门面和所有者。Unity 制作用编辑器技能，玩家路径验收用 AI 自动化技能 |
 | 摆场景、绑组件、改 Prefab、导表、编译或打包 | 用 [Unity 编辑器](../revolution-unity-editor/SKILL.md) 和 RevCLI。原生 AB 的资源归属配合框架分包专题。进入 Play 后按项目的测试通道 |
 | 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |
 | 低端机卡顿、掉帧、显存、GC、启动或逐帧开销 | 用 [性能优化](../revolution-performance/SKILL.md) 定义固定负载和指标。真实业务采样配合自动化，安卓 App 真机连接另读安卓技能 |

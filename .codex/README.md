@@ -12,6 +12,8 @@
 
 RevGame 会话由项目插件统一补充本轮的技能候选，优先链接项目内 `.codex/skills`。编辑器操作用 RevCLI，Play 业务验证用 RevMCP。保留根 `AGENTS.md` 的编译、资源和交付门禁。 [项目验收细则](skills/revgame-development/references/project-acceptance.md)
 
+开发功能从设计验收开始。用例写清前置条件、GM 可调用的真实动作、通过条件和清理方式。测试接口缺项随需求一起实现。 [框架 Skill 最高开发规范](skills/revolution-framework/SKILL.md#最高开发规范)
+
 小范围 AB 更新走 `ab build-incremental` → `ab check-map` → `ab publish-incremental`。三步都显式指定同一平台并核对回执。项目分包、图集检查和命令示例见 [Unity 与资源迭代](skills/revgame-development/references/unity-and-assets.md)。
 
 RevCLI 默认返回摘要。长结果的 `detailsPath` 指向完整 JSON，可用全局 `--output <文件>` 指定证据路径，或用 `--full` 查看完整终端输出。RevMCP 从 `structuredContent` 取回执，详细证据在 `reportPath`。需要完整回执时传 `full: true`。验收计划的断言、跨步骤引用和清理使用完整数据。
@@ -45,6 +47,6 @@ GitHub Actions 使用 `--format github` 生成原生注解。PR 的 **Checks →
 
 ## 同步来源
 
-通用技能基线来自 Revolution 的 `skill` 发布提交 `0ac0d40`。框架的多画幅 UI 约定同步自 `skill` 发布提交 `a5717c1`。`revolution-wiki` 同步自 `skill` 发布提交 `10c535f`。本轮技能联动来自 Revolution `e1279a7`。项目市场固定到其官方 `codex-plugin` 发布 `911cc08`，对应 Revolution `0.9.33` 和 RevGame `0.1.15`。RevGame 专用技能由本仓库维护。
+通用技能基线来自 Revolution 的 `skill` 发布提交 `0ac0d40`。框架的多画幅 UI 约定同步自 `skill` 发布提交 `a5717c1`。`revolution-wiki` 同步自 `skill` 发布提交 `10c535f`。技能联动来自 Revolution `e1279a7`。需求设计与 GM 测试规范来自 Revolution `ee991b9`，对应 `skill` 发布 `292bfd6`。项目市场固定到官方 `codex-plugin` 发布 `39dabfa`，对应 Revolution `0.9.34` 和 RevGame `0.1.16`。RevGame 专用技能由本仓库维护。
 
 `tools/RevPolicy` 是 Revolution 插件检查器的源码副本。`tools/RevPolicy/SOURCE.txt` 记录来源提交。更新时从同一个 Revolution 提交同步检查器及框架技能，保留项目自己的 `.codex/rev-policy.json`。插件目录的 Git 来源也固定到已验证的提交。

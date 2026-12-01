@@ -4,6 +4,8 @@
 
 ## 技术铁律（写代码必须遵守）
 
+**先设计验收，再写业务。** 每个需求先列用例、通过条件和清理方式，为可执行行为预留 GM 可调用的接口。实现时复用玩家真实入口，补齐缺少的动作、只读查询和复位。 [框架 Skill 最高开发规范](../SKILL.md#最高开发规范)
+
 1. **使用公开入口**：业务使用各模块门面，以及 `RevScope` / `RevLogic`、公开 FSM 类型与状态基类；不直接创建内部内核、反射绕开契约或直接读资源文件。
 2. **失败必带原因**：资源看 `handle.ErrorReason`，GM 看 `RevGMResult.Message`，热更看 `result.Error` / `LastError`；Android AB 问题同时查 `RevLog` 的 `Res` 标签。业务拒绝给出明确原因。
 3. **先确定生命周期归属**：对象级用显式 owner + 对应清理；域级可用活动 `RevScope` 兜底 + `Exit`；Logic 用基类携带自身 owner 的 `After/Every/Listen`。显式 owner 优先，不能假设有域就能收走所有对象。匿名 lambda 需要保存同一委托或按 owner/域清理；资源取用与释放仍须配对。

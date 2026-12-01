@@ -36,6 +36,8 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 
 ## 把目标变成可执行验证
 
+做功能需求时，开工就把每个验收用例对应到真实动作、可用的 GM 接口和可观察结果。缺少的准备、触发、只读查询或清理接口随需求一起实现。 [框架 Skill 最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 采用 [业务自动交付契约](../revolution-framework/references/automatic-delivery.md) 的工具校验和重复性能计划。发布前核对当前工程的真实动作及 Schema。连续压力测量由同一 `rev_run` 计划负责每轮造局、条件与复位。
 
 把每项需求对应到“前置状态 → 玩家共用入口 → 精确业务后置 → 失败边界 → 每轮复位/整场收尾”。GM 必须用完整注册名；参数 `arg0/arg1` 来自实时 schema。UI 先 `ui.dump` 再用当次 id 点击，域重载或切场景后重新获取 id。
