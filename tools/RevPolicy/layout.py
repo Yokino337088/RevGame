@@ -12,8 +12,9 @@ SCRIPTS = {".cs", ".asmdef", ".asmref"}
 SHADERS = {".shader", ".compute", ".shadergraph", ".shadersubgraph", ".hlsl", ".cginc", ".glslinc", ".raytrace"}
 # Unity 可加载的原生或托管库与插件容器。
 LIBRARIES = {".dll", ".so", ".dylib", ".a", ".lib", ".bundle", ".framework", ".aar", ".jar", ".jslib", ".jspre", ".wasm", ".winmd"}
-# 现有决斗内核及其浏览器桥，仅可写到项目实际使用的导入路径。
+# 第一方决斗库、浏览器桥与 Revolution 官方框架快照的 Windows 编辑器计时库，各用固定导入路径。
 NATIVE_PATHS = {
+    "Revolution/Editor/RevTechnicalArt/Plugins/RevolutionTaGpuD3D11.dll",
     "Plugins/RevGameCore/x86_64/RevGameCore.dll",
     "Plugins/RevGameCore/WebGL/libRevGameCore.a",
     "Plugins/RevGameCore/WebGL/RevGameBrowser.jslib",

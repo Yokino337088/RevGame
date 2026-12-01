@@ -81,6 +81,14 @@ class LayoutTests(unittest.TestCase):
                          (ASSETS + "GameRes/Shaders/Wrong.compute", "REV121"),
                          (ASSETS + "Plugins/RevGameCore/arm64/RevGameCore.dll", "REV122")}.issubset(findings))
 
+    def test_framework_gpu_probe_is_only_allowed_at_its_editor_path(self):
+        """官方框架计时库及其元数据仅可同步到编辑器目录。"""
+        filename = "RevolutionTaGpuD3D11.dll"
+        editor = ASSETS + "Revolution/Editor/RevTechnicalArt/Plugins/" + filename
+        wrong = ASSETS + "Revolution/Runtime/Plugins/" + filename
+        files = {editor: b"first party", editor + ".meta": b"editor", wrong: b"first party", wrong + ".meta": b"player"}
+        self.assertEqual(report({}, files), {(wrong, "REV122"), (wrong + ".meta", "REV122")})
+
     def test_editor_assembly_cannot_appear_in_runtime(self):
         """即使 asmdef 目录名称普通，显式的 Editor 目标也归入 Editor。"""
         path = ASSETS + "GameScripts/Tools/Tool.asmdef"
