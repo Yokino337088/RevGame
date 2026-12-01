@@ -19,6 +19,17 @@
 
 用 `rg --files` 找文件，用 `rg -n` 查调用者、动态拼接注册名或 Prefab/配置引用。静态动作索引包含直接写出的 GM、运行期 action 与编辑器属性注册。进 Play 后以 `rev_discover` 发现的实时注册为准。
 
+## 用 GM 跑项目测试
+
+在开发态 Play 按 F10 或三指打开游戏内 GM 面板，搜完整指令名。AI 先用 RevMCP 的 `rev_discover` 查 `target: "gm"`，再按同名指令调用。既有指令沿用原名称。补登记的各玩法动作按 `测试/玩法组/原动作 ID` 命名，例如 `测试/远征/campaign.card.legal`。面板按顺序填写参数，AI 按实时签名填写 `arg0` 等字段。可选尾参可省略，中间可选参数用 `~` 跳过，数值用半角格式，开关用 `true` 或 `false`。完整清单见 `Bootstrap/Diagnostics/GameGmCommands.TestActions.cs`。跨帧指令接单后通过 `测试/跨帧状态` 核对 `done`、`success` 与 `result`。需要取消时执行 `测试/取消跨帧`，再等状态完成。
+
+决斗回放用隔离 Play。进入 Play 前用项目 RevCLI 执行 `call game.story.test-arm --set flags=3`。整轮结束后退出 Play，再执行 `call game.story.test-disarm`。
+
+1. 执行 `围棋对战/决斗回放测试准备` 选本轮独立存档，再执行 `围棋对战/本地人机决斗`。新指令均无参数。
+2. 在真实结算上点「保存决斗回放」，通过 `围棋对战/决斗回放测试状态` 核对 `count`、`savedFrame`、`savedResult` 和 `savedHash`。
+3. 点「决斗对局回放」中的记录，播完再执行同一条状态指令，比较 `frame`、`result` 和 `hash`，核对 `error`。
+4. 用结算的返回键或 `围棋对战/返回大厅` 回大厅，等状态显示 `screen=Home`、`transitioning=false`，执行 `围棋对战/决斗回放测试清理`。清理成功后状态显示 `isolated=false`、`count=0`。
+
 ## 目录、模块和修改位置
 
 | 目录 | 模块与修改入口 | 改动边界 |

@@ -561,9 +561,10 @@ namespace RevGame.Bootstrap
             }
             throw new RevGMUsageException("没有符合条件的手牌或合法落点");
         }
-        /// <summary>唯一注销入口；跟随注册实际成功的名称清理，新增Boss/输入命令不再漏记手写列表。</summary>
+        /// <summary>先取消由 GM 发起的跨帧测试，再释放真实输入和所有已经登记的命令。</summary>
         public static void UnregisterAll()
         {
+            ReleaseTestOperation();
             Pointer.Release(false);
             foreach (string name in Registered)
             {

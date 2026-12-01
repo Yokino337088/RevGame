@@ -110,10 +110,13 @@ namespace RevGame.Pvp
         {
             RevTimer.CancelAllOf(this);
         }
-        /// <summary>释放面板时移除首次绑定的地址编辑监听。</summary>
+        /// <summary>已绑定过输入框才需要退订，资源回收测试也会销毁尚未装配的面板实例。</summary>
         protected override void OnRelease()
         {
-            _endpoint.onValueChanged.RemoveListener(ClearAddressError);
+            if (_endpoint != null)
+            {
+                _endpoint.onValueChanged.RemoveListener(ClearAddressError);
+            }
         }
     }
 }

@@ -79,7 +79,7 @@ namespace RevGame.Bootstrap
             RegisterAction("围棋对战/决斗状态", "查看选角、就绪、帧同步和决斗状态", "pvp.duel-state");
         }
 
-        /// <summary>无尽测试覆盖建局、整备、开战、升级、进化、存档和结算，沿用真实阶段和消耗条件。</summary>
+        /// <summary>无尽测试沿用真实阶段和消耗条件，压力命令也能选择后台检查点对照。</summary>
         private static void RegisterEndlessModeCommands()
         {
             RegisterCommand("无尽/选择棋阵测试局", "从大厅开隔离局，棋阵 0 弩雨、1 炎环、2 守眼", args =>
@@ -97,8 +97,12 @@ namespace RevGame.Bootstrap
             RegisterAction("无尽/存档返回", "完整保存当前隔离测试局并返回大厅，可用继续测试局恢复", "endless.save-exit");
             RegisterCommand("无尽/立即结算", "结束当前无尽局并交给正常结算，执行前需确认",
                 _ => InvokeTestAction("endless.finish"), RevGMFlags.HighRisk);
-            RegisterCommand("无尽/压力生怪", "向隔离测试局提交指定敌人数量，正常游玩局拒绝", args =>
-                InvokeTestAction("endless.stress", new Dictionary<string, object> { ["enemies"] = args.Int(0) }), RevGMArg.Int("敌人数", 128));
+            RegisterCommand("无尽/压力生怪", "向隔离测试局提交指定敌人数量，可对照后台内存检查点", args =>
+                InvokeTestAction("endless.stress", new Dictionary<string, object>
+                {
+                    ["enemies"] = args.Int(0),
+                    ["backgroundCheckpoints"] = args.Bool(1)
+                }), RevGMArg.Int("敌人数", 128), RevGMArg.Bool("后台检查点"));
         }
 
         /// <summary>复用无尽各选项的既有编号参数。</summary>
@@ -114,10 +118,19 @@ namespace RevGame.Bootstrap
             RegisterCommand(command, description, _ => InvokeTestAction(action));
         }
 
-        /// <summary>本地调用已有运行期动作和参数验证，保留业务拒绝的原因。无需为面板启动网络自动化服务。</summary>
-        private static string InvokeTestAction(string action, Dictionary<string, object> arguments = null)
+        /// <summary>本地调用已登记的运行期动作，复用参数校验与业务拒绝。跨帧动作由 GM 跟踪完成。</summary>
+        private static string InvokeTestAction(string action, Dictionary<string, object> arguments = null, bool confirm = false)
         {
-            object result = RevRuntimeAutomation.Invoke(action, arguments == null ? "{}" : RevAutomationJson.Write(arguments));
+            if (IsTestOperation(action) && _testOperation != null)
+            {
+                throw new RevGMUsageException("已有跨帧测试，请等待出结果或取消后重试。");
+            }
+            int errorsBefore = RevRuntimeAutomation.ErrorCount;
+            object result = RevRuntimeAutomation.Invoke(action, arguments == null ? "{}" : RevAutomationJson.Write(arguments), confirm);
+            if (result is RevRuntimeOperation operation)
+            {
+                return TrackTestOperation(action, operation, errorsBefore);
+            }
             if (result is Dictionary<string, object> fields && fields.TryGetValue("accepted", out object accepted) && accepted is false)
             {
                 fields.TryGetValue("reason", out object reason);

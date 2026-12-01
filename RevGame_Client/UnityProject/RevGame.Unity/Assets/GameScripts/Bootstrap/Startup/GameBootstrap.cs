@@ -163,7 +163,7 @@ namespace RevGame.Bootstrap
             public bool deepEconomy;
         }
 #endif
-        /// <summary>先用框架资源门面异步读导表数据，再开放主界面；首次真机加载不依赖编辑器直读。</summary>
+        /// <summary>启动读表与首页交接。在流程登记自身动作后补齐开发态 GM 指令。</summary>
         private async void Start()
         {
             if (!_ownsServices)
@@ -179,8 +179,12 @@ namespace RevGame.Bootstrap
                 {
                     return;
                 }
-                //到这里真正开始去启动游戏的流程
-                await RevServices.GetRequired<GameFlow>().StartAsync();
+                RevTask startup = RevServices.GetRequired<GameFlow>().StartAsync();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                // StartAsync 的同步阶段先登记续篇和场景交接，再等待首屏。此时全部项目动作才可用于补 GM。
+                GameGmCommands.RegisterTestActionCommands();
+#endif
+                await startup;
             }
             catch (System.Exception error)
             {
