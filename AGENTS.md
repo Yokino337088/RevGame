@@ -23,5 +23,5 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 - 安卓普通远征以真实选关、手牌、战斗回合和 Boss 为主验收。低端机平均至少 45 FPS，整帧 P95 严格低于 40 ms，优先争取低于 35 ms。81 棋和其他固定压力用于容量、峰值和回归。
 - Unity 编辑器操作必须使用项目 RevCLI，在线实例用 `--mode live`。场景、资源、导表、Shader、编译、编辑态设置、构建和进入/退出 Play 都走这条渠道。进入 Play 后的业务自动化必须使用项目 RevMCP。首次连接或域重载后执行 `rev_discover`，再用真实 `rev_call` 或带断言及 `finally` 清理的 `rev_run`。禁止 AI 自写 Python 脚本驱动 Play、直接发运行时工单或替代 RevMCP。项目已有 RevCLI、RevMCP、RevPolicy、字体和资源工具按各自正式入口运行。详见 [验收与证据细则](.codex/skills/revgame-development/references/project-acceptance.md)。
 - `.codex/skills` 和项目协作说明入库。确需另存的机器证据留 `.codex/work`，禁止 ZIP 与 Profiler 原始录制。Unity 缓存、生成工程文件、外部 AB 和安装包按 `.gitignore` 排除。
-- 自动化默认在对话汇报。计划和响应优先走内存，确需临时工单时放系统临时目录或项目忽略目录，消费后立即永久删除。`RevGame_Client/UnityProject/Revolution.RevMCP/results/` 禁止运行输出。
+- 自动化默认在对话汇报。功能涉及进游戏验收时截取关键真实画面，交付回复直接展示截图，写明改动和图中对应的实测结果。需要保留的截图放 `.codex/work`。计划和响应优先走内存，确需临时工单时放系统临时目录或项目忽略目录，消费后立即永久删除。`RevGame_Client/UnityProject/Revolution.RevMCP/results/` 禁止运行输出。
 - 用户明确要求才生成自动化测试报告。用 `reportDirectory` 写入用户指定的项目文档路径。只要求出报告时设 `report: true`，优先沿用 `RevGame_Client/文档/AI自动化测试报告/`。正式报告只保留 HTML 和必要截图/GIF。

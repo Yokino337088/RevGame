@@ -33,7 +33,7 @@
 - 工具只在 Unity 工程的 `Library/RevolutionAutomation/jobs`、`activity`、`screenshots` 和 `detached-jobs` 暂存当前操作。收到结果后由消费者清理文件。实时活动窗口只在开启期间采集，读取即删。异常退出遗留可用 `storage.status` 检查，再用 `storage.prune` 预览与回收。
 
 - 优先使用内联计划、内存回执和标准输入。确需临时工单时，保存在系统临时目录或 `.codex/work/`，最后一次读取后立即永久删除本次生成的文件。`RevGame_Client/UnityProject/Revolution.RevMCP/results/` 禁止写入运行产物。
-- 自动化默认在对话汇报实测、断言、失败和清理结果。只有用户明确要求报告时才生成文件。指定路径用 `reportDirectory`，只要求报告时用 `report: true` 发现已有的 `RevGame_Client/文档/AI自动化测试报告/`。导出后核对 `evidencePath`。
+- 自动化默认在对话汇报实测、断言、失败和清理结果。进游戏验收时，等主路径关键状态落屏后用 RevMCP 抓图，在交付回复直接展示本轮截图和对应结论。用户明确要求 HTML 报告时，指定路径用 `reportDirectory`，只要求报告时用 `report: true` 发现已有的 `RevGame_Client/文档/AI自动化测试报告/`。导出后核对 `evidencePath`。
 - 文档目录只保留 HTML 与必要截图/GIF。禁止生成 ZIP，确需另存的采样数据放 `.codex/work/`。
 - 2026-10-28用户更新：`.codex/skills/` 与项目协作说明需要入库；`.codex/work/` 原始测试证据、依赖缓存以及本机配置/凭据继续忽略，不提交。
 - 2026-10-29用户更新：后续性能测试不导出 Profiler 录制数据（如 `.raw` / `.data` / 内存快照），不自动调用 `SaveProfile`；报告仅保留必要的性能摘要、结论与截图/GIF。

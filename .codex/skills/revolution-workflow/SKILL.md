@@ -16,7 +16,7 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 | 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |
 | 低端机卡顿、掉帧、显存、GC、启动或逐帧开销 | 用 [性能优化](../revolution-performance/SKILL.md) 定义固定负载和指标。真实业务采样配合自动化，安卓 App 真机连接另读安卓技能 |
 | 安卓手机跑 APK、ADB 身份、授权或 runtimeEndpoint | 先用 [安卓真机测试](../revolution-android-testing/SKILL.md) 核对设备、包和连接，再用业务自动化及性能技能。只制作 APK 时走项目出包或编辑器技能 |
-| 进 Play 验功能、复现缺陷、实测截图或跨步骤验收 | 用 [AI 自动化](../revolution-ai-automation/SKILL.md) 确认入口、断言和清理，定位后再按根因转业务、编辑器或 TA。回归沿同一路径 |
+| 进 Play 验功能、复现缺陷、实测截图或跨步骤验收 | 用 [AI 自动化](../revolution-ai-automation/SKILL.md) 确认入口、断言和清理。功能验收抓取关键真实画面，交付时在对话展示截图、改动和结果 |
 | 维护已存在的 RevCLI GM scenario、循环预热与采样 | 用 [旧场景测试](../revolution-automation-tester/SKILL.md) 理解现有计划。跨 UI、独立 Player 的业务计划走 AI 自动化，RevGame 的 Play 一律用 RevMCP |
 | 写视觉小说、Gal 节点、主题或会话接入 | 用 [Gal](../revolution-gal/SKILL.md)，需要编辑和流程回归时分别转编辑器和 AI 自动化。若需求只涉及既有 StoryBook，沿项目现有剧情入口 |
 | 接入 Fantasy 协议、服务器、Scene、Session 或 FTask | 用 [Fantasy](../fantasy-net/SKILL.md)。宿主确实启用 Revolution 联动时再读框架接入和实际自动化专题 |

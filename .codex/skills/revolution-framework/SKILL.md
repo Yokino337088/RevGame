@@ -13,6 +13,8 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 
 命令只在开发或项目授权的测试环境开放。异步结果和结构化状态可通过 `RevRuntimeAutomation.Register` 补充只读查询。交付前核对目标实例的实际注册和用户入口，调用命令并断言业务结果，再按用例复位。文档、Skill 等改动按交付物验证。 [设计验收与交付 GM 指令](references/automation-integration.md#2-开发前先写验收契约)
 
+**功能需要进游戏进行自动化验收时，必须截取关键的真实画面，并在交付回复中直接展示截图。** 在测试达到对应结果、画面稳定后，用目标实例的 `runtime.screenshot` 或项目正式截图入口取证。回复写清做了哪些改动、实际验证了哪些结果，并为每张图标明用例和图中可核对的内容。业务条件继续用状态断言核对。 [自动化验收证据](../revolution-ai-automation/SKILL.md#正式业务测试的报告与证据)
+
 需要编辑器装配、性能预算或真业务回归时，从 [技能联动表](../revolution-workflow/SKILL.md) 进入对应阶段。业务状态与资源所有权沿当前工程已有契约。
 
 先读 [RevGame 工程实践索引](references/revgame-practice-map.md) 中与当前任务相近的真实路径。用项目自己的目标版本、规则、平台和资源归属决定适配。涉及切场、UI 命令、初始化、保存和跨帧所有权时，优先用 [业务自动交付契约](references/automatic-delivery.md) 接现有框架能力。

@@ -16,7 +16,7 @@ namespace RevGame.UI
         /// <summary>结算保存成功、等待确认或失败的实际结果。</summary>
         private Text _replayStatus;
 
-        /// <summary>装配结算的保存与查看动作，档案预制体等玩家打开时才加载。</summary>
+        /// <summary>胜败结算共用左上纵列，返回、保存、回放及保存提示都留在立绘左侧。</summary>
         private void BindReplayActions()
         {
             Transform result = _result.transform;
@@ -24,14 +24,17 @@ namespace RevGame.UI
             var native = (RectTransform)back.transform;
             Vector2 min = native.anchorMin;
             Vector2 max = native.anchorMax;
-            float y0 = min.y;
-            float y1 = max.y;
+            // 保留预制体给出的上、左边距和按钮高度，整列宽度留在两张立绘的安全范围内。
+            float right = min.x + .148f;
+            float stride = max.y - min.y + .012f;
+            float libraryBottom = min.y - 2f * stride;
+            PvpTutorialControls.SetRect(native, min.x, min.y, right, max.y);
             _saveReplay = PvpTutorialControls.Button("SaveDuelReplay", back, result, "保存决斗回放",
-                max.x + .015f, y0, max.x + .184f, y1, SaveReplay);
+                min.x, min.y - stride, right, max.y - stride, SaveReplay);
             _openReplayLibrary = PvpTutorialControls.Button("DuelReplays", back, result, "决斗对局回放",
-                max.x + .197f, y0, max.x + .371f, y1, OpenReplayLibrary);
+                min.x, libraryBottom, right, max.y - 2f * stride, OpenReplayLibrary);
             _replayStatus = PvpTutorialControls.Rect("ReplayStatus", result,
-                min.x, y0 - .065f, max.x + .38f, y0 - .010f).gameObject.AddComponent<Text>();
+                min.x, libraryBottom - .062f, right, libraryBottom - .010f).gameObject.AddComponent<Text>();
             _replayStatus.font = back.GetComponentInChildren<Text>(true).font;
             _replayStatus.color = new Color(1f, .94f, .77f);
             _replayStatus.fontSize = 26;
