@@ -35,6 +35,9 @@ Shader "RevGame/Background/Chapter05_Ice"
         [HideInInspector] _EffectTime ("场景时钟", Float) = -1
         [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
         [HideInInspector] _Transition ("入场进度", Float) = 1
+        [HideInInspector] _MotionBake ("安卓世界背景动效图集", 2D) = "black" {}
+        [HideInInspector] _MotionBakeSpeed ("烘焙时的材质速度", Float) = 1
+        [PerRendererData] [HideInInspector] _MotionBakeEnabled ("世界背景启用预烘焙", Float) = 0
     }
     SubShader
     {
@@ -47,6 +50,7 @@ Shader "RevGame/Background/Chapter05_Ice"
             #pragma vertex ChapterVert
             #pragma fragment IceFrag
             #include "ChapterBackgroundCommon.cginc"
+            #include "ChapterBakedMotion.cginc"
             float _SnowWind, _Frost, _ColdTone;
             // 全部为美术表现参数，单位/范围见Properties；不影响攻防、AI或战斗时间，不放策划数值表。
             float _IceFlow, _IceDepth, _IceCracks, _IceScale, _IceCoverage, _ColdBreath;
@@ -103,11 +107,37 @@ Shader "RevGame/Background/Chapter05_Ice"
                 return snow * step(h, _Particles * 0.82) * (0.72 + h * 0.28);
             }
 
+            // 采集不依赖原画的低频雾、斜向光带和三层雪。RGB 用作三路独立的线性数据。
+            float3 IceAmbient(float2 p, float time)
+            {
+                float fog = ChapterNoise(p * float2(3.0, 5.5) + float2(-time * 0.12, time * 0.055));
+                float sweep = pow(saturate(0.5 + 0.5 * sin(p.x * 2.8 + p.y * 1.5 - time * 0.55)), 6.0);
+                float farSnow = IceSnow(p, time * 0.55, 36.0, 0.65, 0.055, 2.1);
+                float middleSnow = IceSnow(p, time, 23.0, 0.9, 0.068, 7.7);
+                float nearSnow = IceSnow(p + 3.7, time, 13.0, 1.15, 0.085, 19.2);
+                return float3(fog, sweep, (farSnow * 0.25 + middleSnow * 0.45 + nearSnow * 0.65) / 1.35);
+            }
+
+            // 冰晶的数据场和真实折射继续定位原画边缘，寒雾、光带和雪点可从图集读回。
             fixed4 IceFrag(ChapterFragment input) : SV_Target
             {
                 float2 uv = input.uv;
                 float2 p = ChapterPlane(uv);
                 float time = ChapterClock();
+                float3 ambient;
+                [branch] if (_MotionBakeEnabled > 0.5 && _MotionBakeEnabled < 1.5)
+                {
+                    ambient = ChapterMotionSample(uv).rgb;
+                }
+                else
+                {
+                    ambient = IceAmbient(p, time);
+                    // 离屏制作只采动态环境，冷色、冰裂与折射仍由高清画面求值。
+                    [branch] if (_MotionBakeEnabled > 1.5)
+                    {
+                        return float4(ambient, 1.0);
+                    }
+                }
                 float amount = ChapterAmount(input);
                 float2 margin = min(uv, 1.0 - uv);
                 float edgeDistance = min(margin.x, margin.y);
@@ -115,7 +145,6 @@ Shader "RevGame/Background/Chapter05_Ice"
                 // ① 固定表层，流动内层。低频两轴偏移让原画像隔着厚冰缓慢呼吸；幅度是UV比例，不是世界米数。
                 // ChapterArt会在屏幕边缘把偏移收敛到0并限制采样范围，横屏顶满时不会拉出黑边/留白。
                 float grain = ChapterNoise(p * 9.0);
-                float fog = ChapterNoise(p * float2(3.0, 5.5) + float2(-time * 0.12, time * 0.055));
                 float2 flow = float2(sin(p.y * 5.2 + time * 0.65) + sin(p.x * 3.7 - time * 0.41) * 0.45,
                     cos(p.x * 4.3 + time * 0.48) + sin(p.y * 3.3 - time * 0.37) * 0.4);
                 // 固定冰胞不随时间变化，每像素九次中心查询属于重复工作。
@@ -148,9 +177,10 @@ Shader "RevGame/Background/Chapter05_Ice"
                 float frostEdge = 1.0 - smoothstep(0.015, 0.19 + grain * 0.12, edgeDistance);
                 float frost = frostEdge * _Frost;
                 // 寒潮使用宽缓的波带，持续移动而非突然闪白；表面仍保留原画手绘轮廓。
+                float fog = ambient.r;
                 float breath = 0.5 + 0.5 * sin(time * 0.72 - p.x * 3.1 + p.y * 2.2 + fog * 2.0);
                 float coldWave = smoothstep(0.4, 0.95, breath) * _ColdBreath;
-                float sweep = pow(saturate(0.5 + 0.5 * sin(p.x * 2.8 + p.y * 1.5 - time * 0.55)), 6.0);
+                float sweep = ambient.g;
                 float originalCracks = smoothstep(0.62, 0.94, min(art.r, min(art.g, art.b)));
 
                 // ③ 先压低暖色并加深冰层，再叠加冷色反光；不要靠全屏加白制造“冰封”，否则雪地会过曝。
@@ -167,10 +197,7 @@ Shader "RevGame/Background/Chapter05_Ice"
                 float frostCrystal = frost * (0.25 + rim * 0.55 + grain * 0.2);
                 color = lerp(color, _Accent.rgb * 0.88, frostCrystal * amount * 0.42);
                 color += _Secondary.rgb * fog * coldWave * amount * 0.075;
-                float farSnow = IceSnow(p, time * 0.55, 36.0, 0.65, 0.055, 2.1);
-                float middleSnow = IceSnow(p, time, 23.0, 0.9, 0.068, 7.7);
-                float nearSnow = IceSnow(p + 3.7, time, 13.0, 1.15, 0.085, 19.2);
-                color += _Accent.rgb * (farSnow * 0.25 + middleSnow * 0.45 + nearSnow * 0.65
+                color += _Accent.rgb * (ambient.b * 1.35
                     + sweep * originalCracks * 0.12) * _Glow * amount;
                 return ChapterOutput(color, input, amount);
             }

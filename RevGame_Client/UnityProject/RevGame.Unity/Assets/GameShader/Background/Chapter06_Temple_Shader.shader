@@ -28,6 +28,9 @@ Shader "RevGame/Background/Chapter06_Temple"
         [HideInInspector] _EffectTime ("场景时钟", Float) = -1
         [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
         [HideInInspector] _Transition ("入场进度", Float) = 1
+        [HideInInspector] _MotionBake ("安卓世界背景动效图集", 2D) = "black" {}
+        [HideInInspector] _MotionBakeSpeed ("烘焙时的材质速度", Float) = 1
+        [PerRendererData] [HideInInspector] _MotionBakeEnabled ("世界背景启用预烘焙", Float) = 0
     }
     SubShader
     {
@@ -40,6 +43,7 @@ Shader "RevGame/Background/Chapter06_Temple"
             #pragma vertex ChapterVert
             #pragma fragment TempleFrag
             #include "ChapterBackgroundCommon.cginc"
+            #include "ChapterBakedMotion.cginc"
             float4 _Focus, _RuneColor, _LightOrigin;
             float _RingRadius, _GodRays, _RuneStrength, _HaloStrength, _DustStrength;
 
@@ -57,8 +61,14 @@ Shader "RevGame/Background/Chapter06_Temple"
                 return TempleLine(radius - edge, 0.0011);
             }
 
+            // 神殿的原画没有折射，低频圣光可以直接叠在原尺寸采样上。
             fixed4 TempleFrag(ChapterFragment input) : SV_Target
             {
+                // 世界渲染器借用颜色差图集时，只采样原画和相邻两帧动效。
+                [branch] if (_MotionBakeEnabled > 0.5)
+                {
+                    return ChapterBakedMotion(input, float4(0, 0, 1, 1), 0.5);
+                }
                 float2 uv = input.uv;
                 float2 p = (uv - _Focus.xy) * float2(_Aspect, 1.05);
                 float radius = max(length(p), 0.0001);

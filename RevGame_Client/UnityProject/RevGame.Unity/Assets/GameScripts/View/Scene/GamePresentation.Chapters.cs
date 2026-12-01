@@ -103,6 +103,8 @@ namespace RevGame.View
         private static readonly int BoardRectId = Shader.PropertyToID("_BoardRect");
         private static readonly int ChapterTextureId = Shader.PropertyToID("_ChapterTex");
         private static readonly int PreviewTimeId = Shader.PropertyToID("_PreviewTime");
+        /// <summary>当前章入场选定的动效路径。对照结束恢复此值，整局不会因短窗抖动频繁切换。</summary>
+        private bool _defaultBakedBackground;
 
         private void InitializeChapterBackground()
         {
@@ -285,6 +287,15 @@ namespace RevGame.View
                 // 标记放在世界渲染器的参数块。剧情 RawImage 使用原材质默认值，照常按像素算水流。
                 _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, 1f);
             }
+            Texture2D motion = GetCurrentMotionAtlas();
+            // 只在安卓低档且实际加载 ETC2 压缩图时用预烘效果。其它档位和旧资源继续走原路径。
+            _defaultBakedBackground = Application.platform == RuntimePlatform.Android
+                && GameBattleDevicePolicy.Current.Tier == GameBattleDeviceTier.Economy
+                && motion != null && (motion.format == TextureFormat.ETC2_RGB || motion.format == TextureFormat.ETC2_RGBA8);
+            if (motion != null)
+            {
+                _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, _defaultBakedBackground ? 1f : 0f);
+            }
             backgroundRenderer.SetPropertyBlock(_backgroundProperties);
             _lastBackgroundUv = Vector4.zero;
 
@@ -309,6 +320,16 @@ namespace RevGame.View
             _backgroundProperties.SetVector(BoardRectId, new Vector4(board.x / screenSize.x, board.y / screenSize.y, board.width / screenSize.x, board.height / screenSize.y));
             backgroundRenderer.SetPropertyBlock(_backgroundProperties);
         }
+        /// <summary>借用已由章节材质加载的动效图。自定义原画若与烘焙输入不同，则不能套用原章颜色差。</summary>
+        private Texture2D GetCurrentMotionAtlas()
+        {
+            Material material = _currentBackground?.Material;
+            Texture2D motion = ChapterBackgroundMotionBake.GetAtlas(material);
+            return motion != null && _currentBackground.Texture != null
+                && material.GetTexture(ChapterTextureId) == _currentBackground.Texture ? motion : null;
+        }
+
+        /// <summary>先清 Renderer 再归还章节材质，动效图随持有它的原材质一起释放。</summary>
         private void RestoreOriginalBackground()
         {
             if (backgroundRenderer != null)
@@ -324,6 +345,7 @@ namespace RevGame.View
             _activeBackgroundChapter = 0;
             _lastBackgroundUv = Vector4.zero;
             _backgroundProperties = null;
+            _defaultBakedBackground = false;
         }
         private void DisposeChapterBackground()
         {
@@ -351,10 +373,41 @@ namespace RevGame.View
                 return false;
             }
             // 两条路径共用同一 Sprite、相机和材质，仅改当前 Renderer 的参数。退出时按租约收尾。
+            if (GetCurrentMotionAtlas() != null)
+            {
+                _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, 0f);
+            }
             _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, vertex ? 1f : 0f);
             _backgroundProperties.SetFloat(PreviewTimeId, previewSeconds);
             backgroundRenderer.SetPropertyBlock(_backgroundProperties);
             return true;
+        }
+
+        /// <summary>在已绑定烘焙图的当前世界背景切换路径。预览秒为负时恢复运行时的画面时钟。</summary>
+        internal bool TrySetBackgroundBakeForDiagnostics(bool enabled, float previewSeconds)
+        {
+            if (GetCurrentMotionAtlas() == null || _backgroundProperties == null || backgroundRenderer == null)
+            {
+                return false;
+            }
+            _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, enabled ? 1f : 0f);
+            _backgroundProperties.SetFloat(PreviewTimeId, previewSeconds);
+            // 两种模式比较时使用同一份正式世界背景。第四章的实时对照保留上一轮顶点水流优化。
+            if (_currentBackground.HasSwampFlowGrid)
+            {
+                _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, 1f);
+            }
+            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            return true;
+        }
+
+        /// <summary>隔离测试归还表现参数。章节已销毁时直接返回，不能改写下一场景。</summary>
+        internal void RestoreBackgroundDiagnostics()
+        {
+            if (!TrySetBackgroundBakeForDiagnostics(_defaultBakedBackground, -1f))
+            {
+                TrySetSwampFlowForDiagnostics(true, -1f);
+            }
         }
 
         // 固定渲染时间仅用于两帧 GPU 像素差异验收，不修改战斗计时、章节或存档。

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2085068386
+CRC: 3558087906
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 69c46d863bbc626f62ef646edf51e154
+    Hash: 04d1defb3ee593c3f006fca60c8fc44c
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 69c46d863bbc626f62ef646edf51e154
+    Hash: 04d1defb3ee593c3f006fca60c8fc44c
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -21,6 +21,7 @@ ClassTypes:
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/ChapterBackground/Chapter05_Ice.png
+- Assets/GameRes/ChapterBackground/Chapter05_Ice_MotionBake.png
 - Assets/GameShader/Helper/HelperChapter05_Shader.shader
 - Assets/GameRes/Material/Board/Chapter05_Ice_Surface.mat
 - Assets/GameRes/ChapterBackground/Chapter05_IceField.png

@@ -155,9 +155,18 @@ namespace RevGame.Editor
                         desired[path] = "background_temple_shared";
                         continue;
                     }
-                    string bundle = "background_" + Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                    string artName = Path.GetFileNameWithoutExtension(path);
+                    const string motionSuffix = RevGame.View.ChapterBackgroundMotionBake.Suffix;
+                    if (artName.EndsWith(motionSuffix, StringComparison.Ordinal))
+                    {
+                        // 只给图集分配同章包。它由原材质引用，不另生成背景入口。
+                        string sourceName = artName.Substring(0, artName.Length - motionSuffix.Length);
+                        desired[path] = "background_" + sourceName.ToLowerInvariant();
+                        continue;
+                    }
+                    string bundle = "background_" + artName.ToLowerInvariant();
                     desired[path] = bundle;
-                    string materialPath = "Assets/GameRes/Material/Background/" + Path.GetFileNameWithoutExtension(path) + "_Material.mat";
+                    string materialPath = "Assets/GameRes/Material/Background/" + artName + "_Material.mat";
                     AssetImporter materialImporter = AssetImporter.GetAtPath(materialPath);
 
                     if (materialImporter == null)

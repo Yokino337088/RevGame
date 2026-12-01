@@ -28,8 +28,8 @@ namespace RevGame.Automation
         private int _initialEnemies;
         /// <summary>仅由隔离停绘对照借用的背景节点。退出、失败或恢复可见时归还。</summary>
         private SpriteRenderer _diagnosticBackground;
-        /// <summary>被测试切换过水流参数的场景。只恢复本次测试借用的实例。</summary>
-        private GamePresentation _diagnosticSwampFlow;
+        /// <summary>被测试切换过动效路径的场景。只恢复本次测试借用的实例。</summary>
+        private GamePresentation _diagnosticBackgroundPath;
         /// <summary>当前停绘对照所用棋盘，用于识别重复命令和换场。</summary>
         private BoardView _diagnosticBoard;
         /// <summary>本次实际设为强制停绘的格面。原来关闭的格面不进入清理名单。</summary>
@@ -77,6 +77,13 @@ namespace RevGame.Automation
                     SwampFlowOptions p = JsonUtility.FromJson<SwampFlowOptions>(json);
                     return SetSwampFlow(p.vertex, p.previewSeconds);
                 }, owner: this);
+            const string backgroundBake = "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"previewSeconds\":{\"type\":\"number\",\"minimum\":-1,\"maximum\":600}},\"required\":[\"enabled\",\"previewSeconds\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.performance.background-bake", "在隔离交火切换实时/预烘背景。预览秒数 -1 表示继续播放",
+                backgroundBake, json =>
+                {
+                    BackgroundBakeOptions p = JsonUtility.FromJson<BackgroundBakeOptions>(json);
+                    return SetBackgroundBake(p.enabled, p.previewSeconds);
+                }, owner: this);
             RevRuntimeAutomation.Register("game.performance.board-visibility", "仅隔离交火停绘棋盘格面，保持背景深度、提示和棋子；退场还原",
                 visibility, json => SetBoardVisibility(JsonUtility.FromJson<RenderVisibility>(json).visible), owner: this);
             RevRuntimeAutomation.Register("game.performance.cleanup", "取消维持负载并经GameFlow返回首页；等待state.cleaned", empty, _ =>
@@ -101,6 +108,16 @@ namespace RevGame.Automation
             /// <summary>真使用实际网格的顶点水流，假在每个片元实时计算水流。</summary>
             public bool vertex;
             /// <summary>冻结渲染时钟的秒数。-1 让背景按现有场景时钟播放。</summary>
+            public float previewSeconds;
+        }
+
+        /// <summary>背景烘焙对照可冻结同一秒，仅改画面，不修改战斗时钟。</summary>
+        [Serializable]
+        private sealed class BackgroundBakeOptions
+        {
+            /// <summary>真表示使用图集，假表示使用已经启用的实时优化。</summary>
+            public bool enabled;
+            /// <summary>非负秒数用于截图。-1 让两条路径继续播放。</summary>
             public float previewSeconds;
         }
 
@@ -287,15 +304,23 @@ namespace RevGame.Automation
             Rect artwork = sprite.rect;
             bool supportsVertexFlow = renderer.sharedMaterial != null
                 && renderer.sharedMaterial.HasProperty(ChapterBackgroundLease.SwampVertexFlowId);
+            Texture2D motion = ChapterBackgroundMotionBake.GetAtlas(renderer.sharedMaterial);
             var properties = new MaterialPropertyBlock();
             renderer.GetPropertyBlock(properties);
+            bool baked = motion != null && properties.GetFloat(ChapterBackgroundMotionBake.EnabledId) > .5f;
             return new Dictionary<string, object>
             {
                 ["available"] = true,
                 ["visible"] = renderer.enabled,
                 ["shader"] = renderer.sharedMaterial?.shader.name,
                 ["vertices"] = sprite.vertices.Length,
-                ["swampVertexFlow"] = supportsVertexFlow && properties.GetFloat(ChapterBackgroundLease.SwampVertexFlowId) > .5f,
+                ["swampVertexFlow"] = !baked && supportsVertexFlow && properties.GetFloat(ChapterBackgroundLease.SwampVertexFlowId) > .5f,
+                ["bakeAvailable"] = motion != null,
+                ["bakeEnabled"] = baked,
+                ["bakeFormat"] = motion == null ? "" : motion.format.ToString(),
+                ["bakeWidth"] = motion == null ? 0 : motion.width,
+                ["bakeHeight"] = motion == null ? 0 : motion.height,
+                ["bakeTextureBytes"] = motion == null ? 0 : UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(motion),
                 ["spriteWidth"] = artwork.width,
                 ["spriteHeight"] = artwork.height,
                 ["textureWidth"] = texture.width,
@@ -363,26 +388,43 @@ namespace RevGame.Automation
         {
             RequireRenderIsolation();
             GamePresentation presentation = UnityEngine.Object.FindObjectOfType<GamePresentation>();
-            if (_diagnosticSwampFlow != presentation)
+            if (_diagnosticBackgroundPath != presentation)
             {
-                RestoreDiagnosticSwampFlow();
+                RestoreDiagnosticBackgroundPath();
             }
             if (presentation == null || !presentation.TrySetSwampFlowForDiagnostics(vertex, previewSeconds))
             {
                 throw new InvalidOperationException("第四章的世界背景水流网格未就绪");
             }
-            _diagnosticSwampFlow = presentation;
+            _diagnosticBackgroundPath = presentation;
             return BackgroundState(presentation.BackgroundRenderer);
         }
 
-        /// <summary>恢复本次借用的渲染器到顶点水流和正常时钟。已交接或销毁的场景跳过写入。</summary>
-        private void RestoreDiagnosticSwampFlow()
+        /// <summary>同一隔离交火切换烘焙路径并回读实际纹理和默认画面。缺图或旧包时拒绝。</summary>
+        private object SetBackgroundBake(bool enabled, float previewSeconds)
         {
-            if (_diagnosticSwampFlow != null)
+            RequireRenderIsolation();
+            GamePresentation presentation = UnityEngine.Object.FindObjectOfType<GamePresentation>();
+            if (_diagnosticBackgroundPath != presentation)
             {
-                _diagnosticSwampFlow.TrySetSwampFlowForDiagnostics(true, -1f);
+                RestoreDiagnosticBackgroundPath();
             }
-            _diagnosticSwampFlow = null;
+            if (presentation == null || !presentation.TrySetBackgroundBakeForDiagnostics(enabled, previewSeconds))
+            {
+                throw new InvalidOperationException("当前章节没有适用的世界背景烘焙图集");
+            }
+            _diagnosticBackgroundPath = presentation;
+            return BackgroundState(presentation.BackgroundRenderer);
+        }
+
+        /// <summary>恢复本次借用的渲染器到入场路径和正常时钟。已交接或销毁的场景跳过写入。</summary>
+        private void RestoreDiagnosticBackgroundPath()
+        {
+            if (_diagnosticBackgroundPath != null)
+            {
+                _diagnosticBackgroundPath.RestoreBackgroundDiagnostics();
+            }
+            _diagnosticBackgroundPath = null;
         }
 
         /// <summary>只停绘 SpriteRenderer 格面本身，保留深度预通道与所有其他棋盘渲染，返回实际格数。</summary>
@@ -429,7 +471,7 @@ namespace RevGame.Automation
         private void ReleaseLoad()
         {
             RestoreDiagnosticBackground();
-            RestoreDiagnosticSwampFlow();
+            RestoreDiagnosticBackgroundPath();
             RestoreDiagnosticBoard();
             RevTimer.CancelAllOf(_loadOwner);
             RevEvent.RemoveAllByOwner(_loadOwner);

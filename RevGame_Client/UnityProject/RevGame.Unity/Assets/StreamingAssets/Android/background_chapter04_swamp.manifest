@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 201507864
+CRC: 1002783827
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a0ab08f6467c69dfb8caa0bad490a6bb
+    Hash: a6bb65ed5d2c537ed608f1e8fb75c7da
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a0ab08f6467c69dfb8caa0bad490a6bb
+    Hash: a6bb65ed5d2c537ed608f1e8fb75c7da
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -28,4 +28,5 @@ Assets:
 - Assets/GameRes/Material/Background/Chapter04_Swamp_Material.mat
 - Assets/GameRes/ChapterBackground/Chapter04_Swamp.png
 - Assets/GameShader/Board/Chapter04_Swamp_SurfaceShader.shader
+- Assets/GameRes/ChapterBackground/Chapter04_Swamp_MotionBake.png
 Dependencies: []

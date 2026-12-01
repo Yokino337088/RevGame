@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4134340719
+CRC: 2332326441
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 2bc0cb12394981e9230cff396d24004c
+    Hash: b79c64d0001e7c4245a8c03670384c69
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 2bc0cb12394981e9230cff396d24004c
+    Hash: b79c64d0001e7c4245a8c03670384c69
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -23,6 +23,7 @@ Assets:
 - Assets/GameRes/Material/Board/Chapter06_Temple_Surface.mat
 - Assets/GameShader/Helper/HelperChapter06_Shader.shader
 - Assets/GameShader/Background/Chapter06_Temple_Shader.shader
+- Assets/GameRes/ChapterBackground/Chapter06_Temple_MotionBake.png
 - Assets/GameRes/Material/Background/Chapter06_Temple_Material.mat
 - Assets/GameRes/Material/Helper/HelperChapter06.mat
 - Assets/GameRes/ChapterBackground/Chapter06_Temple.png

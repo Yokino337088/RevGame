@@ -32,6 +32,9 @@ Shader "RevGame/Background/Chapter04_Swamp"
         [HideInInspector] _EffectTime ("场景时钟", Float) = -1
         [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
         [HideInInspector] _Transition ("入场进度", Float) = 1
+        [HideInInspector] _MotionBake ("安卓世界背景动效图集", 2D) = "black" {}
+        [HideInInspector] _MotionBakeSpeed ("烘焙时的材质速度", Float) = 1
+        [PerRendererData] [HideInInspector] _MotionBakeEnabled ("世界背景启用预烘焙", Float) = 0
         [PerRendererData] [HideInInspector] _SwampVertexFlow ("世界 Sprite 的细分流场", Float) = 0
     }
     SubShader
@@ -45,6 +48,7 @@ Shader "RevGame/Background/Chapter04_Swamp"
             #pragma vertex SwampVert
             #pragma fragment SwampFrag
             #include "ChapterBackgroundCommon.cginc"
+            #include "ChapterBakedMotion.cginc"
             float _Viscosity, _BubbleSize, _BubbleStrength, _MudDepth, _FlowDistance, _GasStrength, _GasHeight;
             float4 _WaterRegion, _ArtUVRect, _GasColor;
             // GPU专用周期噪声数据纹理，随第四章AB加载；不是Sprite，不进入图集，不新增全屏绘制层。
@@ -104,7 +108,7 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 output.screen = chapter.screen;
                 output.color = chapter.color;
                 output.current = 0;
-                [branch] if (_SwampVertexFlow > 0.5)
+                [branch] if (_SwampVertexFlow > 0.5 && _MotionBakeEnabled <= 0.5)
                 {
                     output.current = SwampCurrent(ChapterPlane(input.uv), ChapterClock());
                 }
@@ -177,6 +181,11 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 chapter.uv = input.uv;
                 chapter.screen = input.screen;
                 chapter.color = input.color;
+                // 预烘路径在水流、排气口和雾的逐像素计算之前返回。
+                [branch] if (_MotionBakeEnabled > 0.5)
+                {
+                    return ChapterBakedMotion(chapter, _ArtUVRect, 1.5);
+                }
                 float2 uv = input.uv;
                 float2 p = ChapterPlane(uv);
                 float time = ChapterClock();

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3940846647
+CRC: 2502978460
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 29045de2982f1d06bdc26e163ba34c94
+    Hash: 19b48d280c709b1590633e17098159f1
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 29045de2982f1d06bdc26e163ba34c94
+    Hash: 19b48d280c709b1590633e17098159f1
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -25,6 +25,7 @@ Assets:
 - Assets/GameRes/Material/Board/Chapter03_Lake_Surface.mat
 - Assets/GameRes/Material/Helper/HelperChapter03.mat
 - Assets/GameShader/Helper/HelperChapter03_Shader.shader
+- Assets/GameRes/ChapterBackground/Chapter03_Lake_MotionBake.png
 - Assets/GameShader/Board/Chapter03_Lake_SurfaceShader.shader
 - Assets/GameRes/Material/Background/Chapter03_Lake_Material.mat
 Dependencies: []

@@ -35,6 +35,9 @@ Shader "RevGame/Background/Chapter03_Lake"
         [HideInInspector] _EffectTime ("场景时钟", Float) = -1
         [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
         [HideInInspector] _Transition ("入场进度", Float) = 1
+        [HideInInspector] _MotionBake ("安卓世界背景动效图集", 2D) = "black" {}
+        [HideInInspector] _MotionBakeSpeed ("烘焙时的材质速度", Float) = 1
+        [PerRendererData] [HideInInspector] _MotionBakeEnabled ("世界背景启用预烘焙", Float) = 0
     }
     SubShader
     {
@@ -47,6 +50,7 @@ Shader "RevGame/Background/Chapter03_Lake"
             #pragma vertex ChapterVert
             #pragma fragment LakeFrag
             #include "ChapterBackgroundCommon.cginc"
+            #include "ChapterBakedMotion.cginc"
             float _ReflectionStrength, _ReflectionStretch;
             // 纯美术表现参数：不影响棋子规则/数值，保存在材质Inspector，不进入策划战斗Excel。
             float _WaveHeight, _FlowDistance, _RippleStrength, _SpecularStrength, _SpecularPower, _Caustics;
@@ -78,6 +82,7 @@ Shader "RevGame/Background/Chapter03_Lake"
                 return float4(gradient, saturate(wave), saturate(-wave));
             }
 
+            // 湖面烘焙波面坡度和余波强度，双相位折射依旧从高清原画取色。
             fixed4 LakeFrag(ChapterFragment input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -88,17 +93,34 @@ Shader "RevGame/Background/Chapter03_Lake"
                 float water = smoothstep(0.0, 0.045, min(distanceToWaterEdge.x, distanceToWaterEdge.y));
                 float effect = amount * water;
 
-                // ① 远处长波、近处碎波交叉叠加。所有常量是表现用空间频率，不是玩法数值。
-                float2 slope = 0;
-                LakeWave(p, float2(0.94, 0.342), 13.0, 0.018, 1.10, time, slope);
-                LakeWave(p, float2(-0.53, 0.848), 23.0, 0.009, 1.65, time, slope);
-                LakeWave(p, float2(0.29, 0.957), 47.0, 0.0035, 2.1, time, slope);
-                LakeWave(p, float2(-0.81, 0.586), 89.0, 0.0016, 2.7, time, slope);
-                slope *= _WaveHeight;
-                float4 ripple = LakeRipple(p, float2(-0.56, 0.23), time, 0.08)
-                    + LakeRipple(p, float2(0.56, -0.23), time, 0.42)
-                    + LakeRipple(p, float2(0.25, 0.34), time, 0.74);
-                slope += ripple.xy * _RippleStrength;
+                // ① 用 RG 保存两轴坡度，BA 保存正侧和背侧的余波强度。
+                float2 slope;
+                float2 rippleLight;
+                [branch] if (_MotionBakeEnabled > 0.5 && _MotionBakeEnabled < 1.5)
+                {
+                    float4 waves = ChapterMotionSample(uv);
+                    slope = (waves.rg - 0.5) * 4.0;
+                    rippleLight = waves.ba * 3.0;
+                }
+                else
+                {
+                    slope = 0;
+                    LakeWave(p, float2(0.94, 0.342), 13.0, 0.018, 1.10, time, slope);
+                    LakeWave(p, float2(-0.53, 0.848), 23.0, 0.009, 1.65, time, slope);
+                    LakeWave(p, float2(0.29, 0.957), 47.0, 0.0035, 2.1, time, slope);
+                    LakeWave(p, float2(-0.81, 0.586), 89.0, 0.0016, 2.7, time, slope);
+                    slope *= _WaveHeight;
+                    float4 ripple = LakeRipple(p, float2(-0.56, 0.23), time, 0.08)
+                        + LakeRipple(p, float2(0.56, -0.23), time, 0.42)
+                        + LakeRipple(p, float2(0.25, 0.34), time, 0.74);
+                    slope += ripple.xy * _RippleStrength;
+                    rippleLight = ripple.zw;
+                    // 模式 2 只用于离屏制作，读取实际波面数据，不经过色彩混合。
+                    [branch] if (_MotionBakeEnabled > 1.5)
+                    {
+                        return float4(saturate(slope * 0.25 + 0.5), saturate(rippleLight / 3.0));
+                    }
+                }
                 float3 normal = normalize(float3(-slope.x, -slope.y, 1.0));
 
                 // ② 两套错开半周期的流动UV交叉淡入淡出；一套重置时另一套正好完全可见。
@@ -138,8 +160,8 @@ Shader "RevGame/Background/Chapter03_Lake"
                     + sin(q.y * 1.1 + cos(q.x * 0.65 - time * 0.4) * 1.6);
                 float caustic = pow(saturate(1.0 - abs(cells) * 1.5), 5.0);
                 color += _Secondary.rgb * caustic * _Caustics * _Glow * effect * 0.16;
-                color += _Accent.rgb * ripple.z * _RippleStrength * _Glow * effect * 0.075;
-                color *= 1.0 - ripple.w * _RippleStrength * effect * 0.06;
+                color += _Accent.rgb * rippleLight.x * _RippleStrength * _Glow * effect * 0.075;
+                color *= 1.0 - rippleLight.y * _RippleStrength * effect * 0.06;
                 color += _Accent.rgb * pow(saturate(caustic * specular), 2.0) * sunLane * _Particles * effect * 0.25;
                 return ChapterOutput(color, input, amount);
             }
