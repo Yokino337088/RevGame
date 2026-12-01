@@ -1,17 +1,15 @@
 ---
 name: revolution-ta
-description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收 Shader、材质、纹理和渲染特效。用于 ShaderLab/HLSL/CG、Shader Graph、Sprite 图集 UV、UI 遮罩、材质与 AB 依赖、变体和粉屏、移动端渲染及 GPU 性能。RevGame 提供完整 Shader 实践与实际缺陷案例。
+description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收 Shader、材质、纹理和渲染特效。涵盖 ShaderLab/HLSL、Shader Graph、风格化与地表分层、校色、法线和 Shader 动效烘焙、贴花与体积、透明合成、图集与距离场、画面闪烁与 TAA、VAT 与 VFX Graph、植被 LOD、GPU 驱动、AB 变体及移动端性能。
 ---
 
 # Revolution-TA · Unity 技术美术
 
 做画面时按实际需求衔接 RevCLI 编辑、资源归属、目标设备和性能预算。阶段选择见 [技能联动表](../revolution-workflow/SKILL.md)。
 
-先读 [RevGame 资源与画面实践](../revolution-framework/references/revgame-content.md#资源与包怎么交付) 和命中的 [RevGame 具体案例](references/revgame-cases.md)。用目标工程真实 Shader、管线、导入设置、图集和实际输出选择方案。核对材质、帧、输入与池回收的边界。
-
 从玩家看到的画面出发，把美术目标落实到 Shader、材质、纹理、调用者和目标平台。先做出可验证的最小改动，再用正式入口确认画面、资源加载与退出收尾。
 
-1. 读目标项目的 `AGENTS.md` 和相关代码。确认 Unity 版本、实际渲染管线、活动质量档和目标设备图形 API。涉及 AB 时记录 Editor/Player、资源模式及实际主包来源。
+1. 读目标项目的 `AGENTS.md` 和相关代码。确认 Unity 版本、实际渲染管线、活动质量档和目标设备图形 API。涉及 AB 时记录 Editor/Player、资源模式及实际主包来源。RevGame 任务先查 [资源与画面实践](../revolution-framework/references/revgame-content.md#资源与包怎么交付) 和命中的 [实际案例](references/revgame-cases.md)。
 2. 顺着 `Renderer`、`Graphic` 或自定义绘制入口查材质，核对 Shader 声明、纹理类型、Pass、混合方式、UV 空间、属性设置者和释放方。先找可以复用的正式资产和制作配方。
 3. 按需求选下表的一到两个参考。写代码时遵循 [新手注释规范](../revolution-framework/references/code-style.md#3-面向新手的中文注释是交付门禁)，Shader 属性和方法旁写清单位、通道、坐标系、顺序与兼容边界。交付前逐项核对 diff。
 4. 使用目标工程真实注册的工具。只读检查先发现 `material.inspect`、`asset.importer`、`atlas.inspect` 等动作。编辑器制作、分包构建和真实 Play 分别沿 [编辑器工作流](../revolution-unity-editor/SKILL.md) 和 [验收工作流](../revolution-ai-automation/SKILL.md) 执行。
@@ -19,6 +17,21 @@ description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收
 | 当前工作 | 读取入口 |
 |---|---|
 | 新增 Shader、调整材质或复用一个视觉效果 | [Shader 与材质制作](references/shader-and-material.md) |
+| 卡通光照分带、描边、线框、素描或排线 | [风格化着色](references/stylized-shading.md) |
+| 地表与岩壁分层、三平面投影、高度混合或去平铺 | [地表分层与三平面投影](references/layered-surface-materials.md) |
+| 高低模法线烘焙、镜像 UV、切线与法线接缝 | [高低模法线烘焙与切线](references/normal-map-baking.md) |
+| 美术工具与 Unity 校色、HDRI、色调映射或光照贴图 | [外观校准与光照烘焙](references/lookdev-and-baking.md) |
+| 全屏背景或持续 Shader 动效预烘、图集循环、动态光场与折射取样 | [Shader 动效图集烘焙](references/shader-motion-baking.md) |
+| 相机后处理、场景深度、程序化图形、烟雾或流体 | [相机空间与程序化效果](references/camera-and-procedural-effects.md) |
+| 远处高光闪烁、特效爬边、TAA 拖影或运动向量错位 | [材质抗闪烁与时间抗锯齿](references/material-aliasing-and-taa.md) |
+| 相交透明网格、粒子层叠或评估 OIT | [透明合成与 OIT](references/transparency-and-oit.md) |
+| 地面标记、贴合网格、投影贴花或接收面串色 | [网格贴花与屏幕空间投影](references/decals-and-surface-projection.md) |
+| 局部雾、体积光、云层、低分辨率漏雾或历史拖影 | [体积雾、云与重投影](references/volumetric-effects.md) |
+| 顶点动画烘焙、大量同类动画、角色表面发射粒子 | [VAT 与蒙皮表面特效](references/vertex-animation-and-mesh-vfx.md) |
+| 距离场图标、缩小后镂空消失、压缩后遮罩串色 | [距离场与纹理处理](references/distance-fields-and-texture-processing.md) |
+| 植被风动、远景网格 LOD 或多视角替身 | [植被与远景 LOD](references/vegetation-and-impostors.md) |
+| 实例提交瓶颈、BRG、间接绘制、Hi-Z 遮挡或可见列表 | [实例提交与 GPU 遮挡裁剪](references/gpu-driven-rendering.md) |
+| 贴图通道打包、材质面板、预览与批量导入 | [材质与贴图制作工具](references/material-authoring-tools.md) |
 | RevGame 开发，查资产目录、真实消费者、图集与 AB 归属 | [RevGame 接入与交付](references/revgame-integration.md) |
 | 找 RevGame 现有 Shader、关键参数和制作位置 | [RevGame Shader 全量索引](references/revgame-catalog.md) |
 | 粉屏、白图、UV 串图、透明排序、漏变体或掉帧 | [诊断和画面验收](references/diagnosis-and-verification.md) |

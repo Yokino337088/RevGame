@@ -13,6 +13,8 @@ description: 编写、修改、审查 Revolution Unity 项目的战斗、AI、�
 
 以 [RevGame 实践与来源](references/revgame-practice.md) 为例，从性能 Wiki 的通用、设备和平台索引找到可复用做法，读取对应实测条件。实际步长、容量、入口和通过标准读取目标项目。
 
+主验收从真实玩家入口开始，按实际策略、回合、交火、技能和交接分别采样。固定峰值用来定位吞吐与极端场景。按实际路径、工作量和图形后端解释每组结果。 [普通游玩与端侧复测](references/ordinary-play-performance.md)
+
 固定负载可以通过 [RevMCP 性能批次](../revolution-framework/references/automatic-delivery.md#自动验收与性能对比) 预热、重复并比较回执。指标从每轮真实结果提取，按路径、工作量与设备口径核对。
 
 ## 写性能敏感代码时
@@ -51,6 +53,7 @@ description: 编写、修改、审查 Revolution Unity 项目的战斗、AI、�
 | 固定步、位移跳格、快照插值、CPU 与 GPU 显示路径 | [逻辑帧与表现帧](references/frame-presentation.md) |
 | HUD/Layout/TextMesh、飘字/弹道队列、Tween/闭包/回池 | [UI与反馈](references/ui-feedback.md) |
 | GPU/透明过绘/合批、动态网格有效范围与提交、局部 Shader | [GPU与绘制](references/gpu-rendering.md) |
+| 大面积背景或持续 Shader 动效，将片元计算换成预烘纹理 | [动效预烘焙的开销与复测](references/gpu-rendering.md#动效预烘焙的开销与复测) |
 | 制作或修改 Shader、材质、纹理与视觉表现 | [Revolution-TA](../revolution-ta/SKILL.md) |
 | 图集V2/AB/音频/状态按需、首屏白图/加载/内存增长 | [资源与生命周期](references/resources-lifecycle.md) |
 | 回归/报告/百分比/失败/取消/安装与交付 | [验证](references/verification.md) |
