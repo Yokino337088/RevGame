@@ -24,10 +24,38 @@ namespace RevGame.View
         public const float SourceStart = 8f;
         /// <summary>每 6 秒循环一次，材质仍按其制作时速度解算原特效。</summary>
         public const float LoopSeconds = 6f;
+        /// <summary>网页色差图保留线性字节，在导入时色差图缩到此宽度以控制驻留与缓存压力。</summary>
+        public const int WebDeltaWidth = 1024;
         /// <summary>材质持有图集引用，与章节原画和 Shader 进入同一个资源包。</summary>
         private static readonly int AtlasId = Shader.PropertyToID("_MotionBake");
         /// <summary>只写到世界渲染器的属性块。共享材质默认使用原 Shader 路径。</summary>
         public static readonly int EnabledId = Shader.PropertyToID("_MotionBakeEnabled");
+
+        /// <summary>第 4、6 章存有符号颜色差。其他章存光场、波形或光照参数。</summary>
+        public static bool UsesSignedColorDelta(int chapter)
+        {
+            return chapter == 4 || chapter == 6;
+        }
+
+        /// <summary>图集按比例缩小时仍使用同一套归一化坐标。网页色差图留出一像素高度舍入余量。</summary>
+        public static bool IsAtlasLayout(Texture2D atlas)
+        {
+            if (atlas == null || atlas.mipmapCount != 1)
+            {
+                return false;
+            }
+
+            int width = Columns * (FrameWidth + 2 * Padding);
+            int height = Rows * (FrameHeight + 2 * Padding);
+            return (atlas.width == width && atlas.height == height) || IsWebDeltaLayout(atlas, width, height);
+        }
+
+        /// <summary>网页色差图用逐通道线性字节保留细小颜色变化。完整尺寸的源图按比例导入。</summary>
+        private static bool IsWebDeltaLayout(Texture2D atlas, int sourceWidth, int sourceHeight)
+        {
+            return atlas.format == TextureFormat.RGBA32 && atlas.width == WebDeltaWidth
+                && Mathf.Abs(atlas.height * sourceWidth - sourceHeight * WebDeltaWidth) <= sourceWidth;
+        }
 
         /// <summary>只认已经绑定且尺寸符合合同的图集。旧版材质、默认黑图或缺失资源都返回空。</summary>
         public static Texture2D GetAtlas(Material material)
@@ -37,12 +65,11 @@ namespace RevGame.View
                 return null;
             }
             var atlas = material.GetTexture(AtlasId) as Texture2D;
-            return atlas != null && atlas.width == Columns * (FrameWidth + 2 * Padding)
-                && atlas.height == Rows * (FrameHeight + 2 * Padding) && atlas.mipmapCount == 1 ? atlas : null;
+            return IsAtlasLayout(atlas) ? atlas : null;
         }
 
-        /// <summary>场景入场时为真正的 Player 选择光场图集。先验目标格式，再确认设备能按压缩格式采样。</summary>
-        public static bool ShouldUseInWorld(RuntimePlatform platform, GameBattleDeviceTier tier, Texture2D atlas)
+        /// <summary>场景入场时选择图集路径。网页色差使用专用线性图，其他预烘路径核对实际压缩格式。</summary>
+        public static bool ShouldUseInWorld(RuntimePlatform platform, GameBattleDeviceTier tier, int chapter, Texture2D atlas)
         {
             if (atlas == null)
             {
@@ -52,10 +79,12 @@ namespace RevGame.View
             TextureFormat format = atlas.format;
             bool dxt = format == TextureFormat.DXT1 || format == TextureFormat.DXT5;
             bool etc2 = format == TextureFormat.ETC2_RGB || format == TextureFormat.ETC2_RGBA8;
-            // 浏览器缺压缩扩展时，Unity 可能将图集展开。它仍是有效资产，但走原 Shader 更符合纹理读取预算。
+            // 网页上 DXT 色块会直接叠进原画的雾和光。色差只认专用的缩小线性图，旧包自动走原 Shader。
             bool formatMatchesPlatform = platform switch
             {
                 RuntimePlatform.WindowsPlayer => format == TextureFormat.BC7 || dxt,
+                RuntimePlatform.WebGLPlayer when UsesSignedColorDelta(chapter) => IsWebDeltaLayout(atlas,
+                    Columns * (FrameWidth + 2 * Padding), Rows * (FrameHeight + 2 * Padding)),
                 RuntimePlatform.WebGLPlayer => dxt || etc2,
                 RuntimePlatform.Android => tier == GameBattleDeviceTier.Economy && etc2,
                 _ => false

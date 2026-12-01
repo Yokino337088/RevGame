@@ -85,14 +85,17 @@ namespace RevGame.Editor
         {
             /// <summary>目标章编号。0 是六章，1～6 是指定章。</summary>
             public int chapter;
+            /// <summary>为已烘图刷新平台导入规格。保留源 PNG 和对应材质的烘焙时钟。</summary>
+            public bool reimportOnly;
         }
 
         /// <summary>执行显式生成工单。每章完整编码后再导入和绑定，不保存场景或修改原画。</summary>
-        [RevAutomationAction("game.background-bake.generate", Environment = "edit", Keys = new[] { "chapter" },
-            Description = "从真实 Shader 生成章节动效图集。chapter=0 生成六章")]
+        [RevAutomationAction("game.background-bake.generate", Environment = "edit", Keys = new[] { "chapter", "reimportOnly" },
+            Description = "从真实 Shader 生成章节动效图集。chapter=0 生成六章，reimportOnly 只更新已有图集导入规格")]
         public static object Generate(RevAutomationRequest request)
         {
-            int chapter = JsonUtility.FromJson<Options>(request.payloadJson)?.chapter ?? 0;
+            Options options = JsonUtility.FromJson<Options>(request.payloadJson) ?? new Options();
+            int chapter = options.chapter;
             if (chapter < 0 || chapter > 6)
             {
                 throw new ArgumentOutOfRangeException(nameof(chapter));
@@ -102,7 +105,7 @@ namespace RevGame.Editor
             var receipts = new BakeReceipt[last - first + 1];
             for (int current = first; current <= last; current++)
             {
-                receipts[current - first] = Bake(current);
+                receipts[current - first] = options.reimportOnly ? ReimportExisting(current) : Bake(current);
             }
             AssetDatabase.SaveAssets();
             return new BakeReport { chapters = receipts };
@@ -144,7 +147,7 @@ namespace RevGame.Editor
             var atlasPixels = new Color32[atlasWidth * atlasHeight];
             var data = new Color32[width * height];
             int clipped = 0;
-            bool bakeFields = chapter <= 3 || chapter == 5;
+            bool bakeFields = !ChapterBackgroundMotionBake.UsesSignedColorDelta(chapter);
             using (var preview = new BackgroundPreview(width, height, 1, 1))
             {
                 MaterialPropertyBlock input = PreviewProperties(source, art, chapter, false);
@@ -192,9 +195,28 @@ namespace RevGame.Editor
                     }
                 }
             }
-            string path = ArtRoot + ArtNames[chapter - 1] + ChapterBackgroundMotionBake.Suffix + ".png";
-            ImportAndBind(path, atlasWidth, atlasHeight, atlasPixels, source, art, chapter == 3);
+            string path = AtlasPath(chapter);
+            ImportAndBind(path, atlasWidth, atlasHeight, atlasPixels, source, art, chapter);
             return new BakeReceipt { chapter = chapter, width = atlasWidth, height = atlasHeight, path = path, clippedChannels = clipped };
+        }
+
+        /// <summary>同章始终写回原图集地址，既有材质和包名可继续引用。</summary>
+        private static string AtlasPath(int chapter)
+        {
+            return ArtRoot + ArtNames[chapter - 1] + ChapterBackgroundMotionBake.Suffix + ".png";
+        }
+
+        /// <summary>只重新导入已有且实际绑定的图集，适用于平台规格变化。原动画和材质时钟继续使用已生成的数据。</summary>
+        private static BakeReceipt ReimportExisting(int chapter)
+        {
+            Material source = LoadMaterial(chapter, out Texture2D art);
+            string path = AtlasPath(chapter);
+            if (!source.HasProperty("_MotionBake") || AssetDatabase.GetAssetPath(source.GetTexture("_MotionBake")) != path)
+            {
+                throw new InvalidOperationException("请先生成并绑定章节动效图：" + path);
+            }
+            Texture2D motion = ConfigureImporter(path, ChapterBundle(source, art, path), chapter);
+            return new BakeReceipt { chapter = chapter, width = motion.width, height = motion.height, path = path };
         }
 
         /// <summary>从实际 Shader 取一帧可存储的动效数据。没有原画参考时用模式 2 输出标准化数据。</summary>
@@ -265,8 +287,8 @@ namespace RevGame.Editor
             return properties;
         }
 
-        /// <summary>只复用原章同包的导入名。数据图以线性、无 Mip 和关闭 Read/Write 方式加载。</summary>
-        private static void ImportAndBind(string path, int width, int height, Color32[] pixels, Material source, Texture2D art, bool useAlphaChannel)
+        /// <summary>核对原画与材质真实包名，派生图沿这份归属，避免图集跨章重复加载。</summary>
+        private static string ChapterBundle(Material source, Texture2D art, string path)
         {
             string artPath = AssetDatabase.GetAssetPath(art);
             string bundle = AssetImporter.GetAtPath(artPath)?.assetBundleName;
@@ -274,12 +296,19 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("烘焙前请核对原画和材质归在同一章包：" + path);
             }
+            return bundle;
+        }
+
+        /// <summary>只在写完新图并通过导入检查后更新材质采样与速度，保住源图的编辑和资源寿命。</summary>
+        private static void ImportAndBind(string path, int width, int height, Color32[] pixels, Material source, Texture2D art, int chapter)
+        {
+            string bundle = ChapterBundle(source, art, path);
             var existing = AssetDatabase.LoadMainAssetAtPath(path);
             if (existing != null && !(existing is Texture2D))
             {
                 throw new InvalidOperationException("烘焙目标已被其它资源使用：" + path);
             }
-            var png = new Texture2D(width, height, useAlphaChannel ? TextureFormat.RGBA32 : TextureFormat.RGB24, false, true);
+            var png = new Texture2D(width, height, chapter == 3 ? TextureFormat.RGBA32 : TextureFormat.RGB24, false, true);
             string pending = path + "." + Guid.NewGuid().ToString("N") + ".bake-tmp";
             try
             {
@@ -305,6 +334,16 @@ namespace RevGame.Editor
                 }
             }
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            Texture2D motion = ConfigureImporter(path, bundle, chapter);
+            source.SetTexture("_MotionBake", motion);
+            source.SetFloat("_MotionBakeSpeed", source.GetFloat("_Speed"));
+            EditorUtility.SetDirty(source);
+        }
+
+        /// <summary>导入线性动效纹理。网页色差保留每通道精度，并按比例缩图限制常驻字节。</summary>
+        private static Texture2D ConfigureImporter(string path, string bundle, int chapter)
+        {
+            bool useAlphaChannel = chapter == 3;
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = false;
@@ -330,15 +369,21 @@ namespace RevGame.Editor
                 name = "Standalone", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.BC7,
                 compressionQuality = 100
             });
+            if (ChapterBackgroundMotionBake.UsesSignedColorDelta(chapter))
+            {
+                importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = "WebGL", overridden = true, maxTextureSize = ChapterBackgroundMotionBake.WebDeltaWidth,
+                    format = TextureImporterFormat.RGBA32, resizeAlgorithm = TextureResizeAlgorithm.Bilinear
+                });
+            }
             importer.SaveAndReimport();
             Texture2D motion = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (motion == null || motion.width != width || motion.height != height)
+            if (!ChapterBackgroundMotionBake.IsAtlasLayout(motion))
             {
                 throw new InvalidOperationException("导入的动效图集尺寸异常：" + path);
             }
-            source.SetTexture("_MotionBake", motion);
-            source.SetFloat("_MotionBakeSpeed", source.GetFloat("_Speed"));
-            EditorUtility.SetDirty(source);
+            return motion;
         }
 
         /// <summary>测暖机后的同尺寸批次。第四章两条路都提交同一网格，隔离片元计算的变化。</summary>

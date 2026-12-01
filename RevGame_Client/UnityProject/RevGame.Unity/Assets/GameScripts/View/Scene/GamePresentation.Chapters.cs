@@ -290,7 +290,7 @@ namespace RevGame.View
             Texture2D motion = GetCurrentMotionAtlas();
             // 入场选定本章的默认路径，复用同一材质、排序和原画。格式不合适时保留实时效果。
             _defaultBakedBackground = ChapterBackgroundMotionBake.ShouldUseInWorld(
-                Application.platform, GameBattleDevicePolicy.Current.Tier, motion);
+                Application.platform, GameBattleDevicePolicy.Current.Tier, _activeBackgroundChapter, motion);
             if (motion != null)
             {
                 _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, _defaultBakedBackground ? 1f : 0f);
