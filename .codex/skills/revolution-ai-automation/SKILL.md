@@ -36,7 +36,7 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 
 ## 把目标变成可执行验证
 
-做功能需求时，开工就把每个验收用例对应到真实动作、可用的 GM 接口和可观察结果。缺少的准备、触发、只读查询或清理接口随需求一起实现。 [框架 Skill 最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+做功能需求时，开工就把每个验收用例对应到测试接口、GM 指令和可观察结果。缺少的接口随需求实现，同时注册调用这些接口的 GM 指令，供用户和 AI 执行。验收时核对用户调用方式，并由 AI 发现和执行实际指令。 [框架 Skill 最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
 
 采用 [业务自动交付契约](../revolution-framework/references/automatic-delivery.md) 的工具校验和重复性能计划。发布前核对当前工程的真实动作及 Schema。连续压力测量由同一 `rev_run` 计划负责每轮造局、条件与复位。
 

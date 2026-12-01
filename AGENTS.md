@@ -5,7 +5,7 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 - 编写和修改 Unity 源码时，在原始 RevGame Git 工作区操作。英文目录联接用于启动编辑器和打包。
 - Codex 在 RevGame 直接使用已有的 `main` 分支进行本仓库任务。不要为任务新建 Git 分支。
 - 根据用户要达成的结果自动选择本轮技能。涉及多个阶段时按 [技能联动表](.codex/skills/revolution-workflow/SKILL.md) 读取适用入口。用户点名、排除和授权按本轮要求处理。
-- 每个需求开工前先确定验收用例、通过条件和清理方式。为可执行行为预留 GM 可调用的测试接口，复用玩家共用的业务入口，缺项随实现补齐。用项目 RevMCP 运行实际能力并断言业务结果。 [框架 Skill 最高开发规范](.codex/skills/revolution-framework/SKILL.md#最高开发规范)
+- 每个需求开工前先确定验收用例、通过条件和清理方式。可执行需求交付测试接口及调用这些接口的 GM 指令，供用户通过 GM 面板、AI 通过项目 RevMCP 调用同名指令。按实际注册和业务结果验收。 [框架 Skill 最高开发规范](.codex/skills/revolution-framework/SKILL.md#最高开发规范)
 - 开工先用 [代码搜索库](.codex/skills/revgame-development/references/code-knowledge.md) 定位模块所有者、符号与注册入口，再查相关源码和实际能力。按 [项目 Skill](.codex/skills/revgame-development/SKILL.md) 选专题，保留已有工作区及暂存改动。
 - 改动前查 [项目规范知识库](.codex/skills/revgame-development/references/policy-knowledge.md)。其中汇总脚本选址、生成文件来源、编辑器代码、资源、性能和交付门禁的正式入口。
 - 新增场景、页面命令和启动依赖优先沿用 [业务自动交付契约](.codex/skills/revolution-framework/references/automatic-delivery.md)。项目提供实际玩法许可、首屏、提交点、快照和恢复策略。第一章交接与存档回归可复用 [真实 AB 交付计划](tools/automation/first-chapter-delivery.json)。

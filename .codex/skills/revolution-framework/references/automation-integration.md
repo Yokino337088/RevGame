@@ -20,16 +20,16 @@
 |---|---|---|---|---|
 | 落子 | 隔离对局进入准备阶段，手牌和落点可控 | GM 准备对局，点棋盘或通过 GM 调用玩家共用的落子服务 | 查询占格、扣牌和额度变化 | 验证非法落点后手牌和额度仍为原值，结束隔离对局 |
 
-测试入口随本次需求实现。GM 使用玩家共用的 Service、Logic 或流程入口。UI 用例走实际输入，GM 可负责准备、查询和复位。按用例需要补最小接口。
+测试接口和 GM 指令随本次需求交付。接口复用玩家共用的 Service、Logic 或流程入口。指令处理函数调用对应接口。UI 用例走实际输入，GM 可负责准备、查询和复位。
 
 1. **准备。** 安全造局或选择已有测试数据，隔离进度、存档和外部依赖。
-2. **触发。** 用 `RevGM.Register` 注册可按完整名称调用的命令，写清参数、范围、前置条件和拒绝原因。
+2. **注册指令。** 在项目登记 GM 的位置调用 `RevGM.Register` 或现有的等价封装，为缺少的动作、查询或复位提供指令。用 `RevGMArg` 声明参数，处理函数从 `RevGMArgs` 取值，核对前置条件，调用测试接口，回传结果或明确的拒绝原因。命令登记后能在项目 GM 面板或控制台中供用户调用，也能供 AI 从 RevMCP 的 `gm` 注册表查找。
 3. **观察。** 用只读查询暴露可断言的业务状态。异步命令先回执接单，终态由查询报告。需要结构化字段或轮询时用 `RevRuntimeAutomation.Register` 登记实际 Schema 和 `readOnly`。
 4. **验证与清理。** 为各用例写明状态变化和失败后的原值。安排幂等复位，在测试中途失败时也能归还本次对象、监听、计时器和资源。
 
 注册限定 `UNITY_EDITOR || DEVELOPMENT_BUILD` 或项目明确授权的测试环境。由对应的模块或域负责成对注册与注销。针对纯文档、Skill 等交付物，直接验证内容、引用和分发结果。
 
-RevGame 的远征验收可在隔离会话中调用 `RevGame/跳转章回`，再轮询只读的 `campaign.round.ready`。前者回执请求已接单，后者确认指定章回确实完成准备。 [GM 入口](https://github.com/Yokino337088/RevGame/blob/47e3035ebbfafda93c869f652065f454943b144f/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.CampaignTesting.cs) · [状态查询](https://github.com/Yokino337088/RevGame/blob/47e3035ebbfafda93c869f652065f454943b144f/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs)
+RevGame 的 `CampaignRoundReadiness` 是实际查询接口。`RevGame/章回就绪` 的 GM 处理函数调用它。用户可在 Unity Play 的「Revolution.Tools → GM 指令面板」输入 `RevGame/章回就绪 1 1`。AI 先通过 RevMCP 的 `rev_discover` 发现同名指令，再按注册参数调用。隔离测试调用 `RevGame/跳转章回` 收到 `accepted` 后，还可轮询共用该查询的结构化动作 `campaign.round.ready`，确认目标章回已经就绪。 [GM 注册与查询接口](https://github.com/Yokino337088/RevGame/blob/47e3035ebbfafda93c869f652065f454943b144f/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.CampaignTesting.cs) · [结构化查询](https://github.com/Yokino337088/RevGame/blob/47e3035ebbfafda93c869f652065f454943b144f/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs)
 
 ## 3. 开发完成后实际跑，不只交命令
 
@@ -38,8 +38,8 @@ RevGame 的远征验收可在隔离会话中调用 `RevGame/跳转章回`，再�
 1. 定位目标 Unity 工程、`Revolution.RevCLI/rev.py`、`commands.json` 和真实启动场景。始终显式传 `--project`，不能默认测框架 Demo。
 2. 查询 `doctor`、`editor status`，记录原始Play/场景状态；编译中有界等待，未保存场景不得擅自覆盖，不另开占用工程。
 3. Editor 游戏回归用未暂停图形 Play、`--mode live`；已有工程的资产操作也走live，不另启batch Unity。独立开发版 Player 用 runtime endpoint。资产变更退出Play后做，等待导表/编译完成再开Play。
-4. 用 `rev_discover` 查询目标实例的 `gm` 和 `game` 注册表，确认本次用例的命令、查询和参数在运行期可用。
-5. 用 `rev_call` 核对单步，或用 `rev_run` 把前置、真实动作、状态断言和 `finally` 清理连起来。维护已有 GM 循环时沿项目的 `scenario validate` 和 `scenario run`。
+4. 用 `rev_discover` 查询目标实例的 `gm` 和 `game` 注册表，核对指令和参数。确认用户的 GM 入口能找到并执行同名指令，交付完整命令名、用途、参数、前置条件、返回语义和调用示例。
+5. 用 `rev_call` 按完整名称调用指令，或用 `rev_run` 把前置、真实动作、状态断言和 `finally` 清理连起来。维护已有 GM 循环时沿项目的 `scenario validate` 和 `scenario run`。
 6. 回合间使用 `cleanup`，全场用 `teardown`。`setup`只执行一次，重复测试不能复用已被消耗的数据。
 7. 同一实例串行执行；RevMCP 可调用运行时日志、UGUI 与截图。旧 scenario 执行期间不能并发停止Play或改场景。
 8. 按原始状态和安全清理契约收尾，保留失败证据，禁止自动无限重试或降低断言门槛。
