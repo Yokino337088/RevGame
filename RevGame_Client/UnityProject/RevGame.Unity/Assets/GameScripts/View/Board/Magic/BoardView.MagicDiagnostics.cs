@@ -24,7 +24,23 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>记录参与对照的格面数和深度预通道。近战、格芯以外的提示和遮挡命令各自继续运行。</summary>
+        /// <summary>用同一份实际格面重建沼泽遮挡，供隔离局在旧格芯与扩展范围间切换。演出中或深度未绑定时拒绝。</summary>
+        internal bool TrySetExpandedBackgroundDepthForDiagnostics(bool expanded)
+        {
+            if (SurfaceChapter != 4 || !BackgroundDepthAttached || _backgroundDepthLease == null)
+            {
+                return false;
+            }
+
+            if (_backgroundDepthExpanded != expanded
+                && !TryReplaceBackgroundDepthDraw(_backgroundDepthLease.Handle.Content as Material, expanded))
+            {
+                return false;
+            }
+            return _backgroundDepthExpanded == expanded && BackgroundDepthAttached;
+        }
+
+        /// <summary>记录参与对照的格面数、当前深度范围和合并网格顶点数，区分停绘颜色与重建遮挡。</summary>
         internal object SurfaceDrawSnapshot()
         {
             int surfaces = 0;
@@ -46,7 +62,9 @@ namespace RevGame.View
                 ["chapter"] = SurfaceChapter,
                 ["surfaces"] = surfaces,
                 ["visibleSurfaces"] = visibleSurfaces,
-                ["depthAttached"] = BackgroundDepthAttached
+                ["depthAttached"] = BackgroundDepthAttached,
+                ["depthExpanded"] = _backgroundDepthExpanded,
+                ["depthVertices"] = _backgroundDepthMesh == null ? 0 : _backgroundDepthMesh.vertexCount
             };
         }
 

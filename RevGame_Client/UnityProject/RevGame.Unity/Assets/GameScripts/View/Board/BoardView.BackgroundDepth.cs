@@ -14,6 +14,9 @@ namespace RevGame.View
         /// <summary>在格芯内再收 3%，使切片边界、细缝和相邻透明区继续由原背景渲染。</summary>
         private const float BackgroundDepthInset = 0.03f;
 
+        /// <summary>沼泽无切片边框的格面只在实际图集边缘内留半个 texel。透明采样仍交给深度 Shader。</summary>
+        private const float SwampBackgroundDepthTexelInset = 0.5f;
+
         /// <summary>接收预通道的 Built-in 正交相机；只给显式绑定的章节相机提交。</summary>
         private Camera _backgroundDepthCamera;
 
@@ -23,7 +26,7 @@ namespace RevGame.View
         /// <summary>深度材质的当前租约，离场或失效时先摘命令再归还。</summary>
         private RevResLease _backgroundDepthLease;
 
-        /// <summary>所有 Sliced 格芯合并为一个 Mesh。顶点生成一次，镜头移动不重算棋盘几何。</summary>
+        /// <summary>所有 Sliced 格面的可用遮挡区合并成一个 Mesh。生成后镜头移动只重投影，不重算几何。</summary>
         private Mesh _backgroundDepthMesh;
 
         /// <summary>相机在普通不透明绘制前执行的单条命令。由本棋盘创建并回收。</summary>
@@ -33,6 +36,9 @@ namespace RevGame.View
         private bool _backgroundDepthAttached;
         /// <summary>实际是否已在相机登记，供剧情回归区分普通格子剔除和独立深度绘制。</summary>
         internal bool BackgroundDepthAttached => _backgroundDepthAttached;
+
+        /// <summary>当前合并网格是否采用第四章的半 texel 留边，由网格重建与释放更新。</summary>
+        private bool _backgroundDepthExpanded;
 
         /// <summary>胜利演出移动可见格层，暂时交给正常背景绘制，恢复静止格面再打开。</summary>
         private bool _backgroundDepthSuspended;
@@ -100,19 +106,7 @@ namespace RevGame.View
                     return;
                 }
 
-                Material material = lease.Handle.Content as Material;
-                if (material == null || !material.shader.isSupported || !TryBuildBackgroundDepthMesh(out Texture texture))
-                {
-                    return;
-                }
-
-                // 单次提交。全屏背景在 Background 队列，所以必须在 ForwardOpaque 前执行。
-                var properties = new MaterialPropertyBlock();
-                properties.SetTexture("_MainTex", texture);
-                _backgroundDepthCommand = new CommandBuffer { name = "RevGame Board Background Depth" };
-                _backgroundDepthCommand.DrawMesh(_backgroundDepthMesh, Matrix4x4.identity, material, 0, 0, properties);
-                SetBackgroundDepthAttached(!_backgroundDepthSuspended);
-                prepared = true;
+                prepared = TryReplaceBackgroundDepthDraw(lease.Handle.Content as Material, allowExpansion: true);
             }
             finally
             {
@@ -123,10 +117,44 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>只采纳同一批静止 Sliced 格芯。读取真实局部内框与图集 UV，透明或未知格式仍走完整背景。</summary>
-        private bool TryBuildBackgroundDepthMesh(out Texture texture)
+        /// <summary>录好新的单次绘制后才摘除旧命令。新网格无法生成时保留已有遮挡。</summary>
+        private bool TryReplaceBackgroundDepthDraw(Material material, bool allowExpansion)
         {
+            if (material == null || !material.shader.isSupported
+                || !TryBuildBackgroundDepthMesh(allowExpansion, out Mesh mesh, out Texture texture, out bool expanded))
+            {
+                return false;
+            }
+
+            // 背景在 Background 队列。命令仍在 ForwardOpaque 之前提交，格面共用一笔深度绘制。
+            var command = new CommandBuffer { name = "RevGame Board Background Depth" };
+            try
+            {
+                var properties = new MaterialPropertyBlock();
+                properties.SetTexture("_MainTex", texture);
+                command.DrawMesh(mesh, Matrix4x4.identity, material, 0, 0, properties);
+            }
+            catch
+            {
+                command.Release();
+                Destroy(mesh);
+                throw;
+            }
+
+            ClearBackgroundDepthDraw();
+            _backgroundDepthMesh = mesh;
+            _backgroundDepthCommand = command;
+            _backgroundDepthExpanded = expanded;
+            SetBackgroundDepthAttached(!_backgroundDepthSuspended);
+            return true;
+        }
+
+        /// <summary>只采纳同一批静止 Sliced 格面。旧范围保留切片格的安全内框，沼泽无边框时按实际图集尺寸计算。</summary>
+        private bool TryBuildBackgroundDepthMesh(bool allowExpansion, out Mesh mesh, out Texture texture, out bool expanded)
+        {
+            mesh = null;
             texture = null;
+            expanded = false;
             if (_cells.Count == 0)
             {
                 return false;
@@ -148,6 +176,20 @@ namespace RevGame.View
             // 内芯坐标不含九宫格边框。Sprite 的 border 是源像素，除以 PPU 后才能与局部 bounds 相减。
             Vector4 border = sprite.border / sprite.pixelsPerUnit;
             Vector4 uv = DataUtility.GetInnerUV(sprite);
+            float insetX = BackgroundDepthInset, insetY = BackgroundDepthInset;
+            if (allowExpansion && SurfaceChapter == 4 && sprite.border == Vector4.zero)
+            {
+                // 无切片边框的格面是线性拉伸的一张图。用运行时纹理的 UV 跨度换算 texel，适配图集缩放。
+                float texelsX = (uv.z - uv.x) * texture.width;
+                float texelsY = (uv.w - uv.y) * texture.height;
+                if (texelsX * insetX > SwampBackgroundDepthTexelInset && texelsY * insetY > SwampBackgroundDepthTexelInset)
+                {
+                    insetX = SwampBackgroundDepthTexelInset / texelsX;
+                    insetY = SwampBackgroundDepthTexelInset / texelsY;
+                    expanded = true;
+                }
+            }
+
             var vertices = new Vector3[_cells.Count * 4];
             var texcoords = new Vector2[vertices.Length];
             var indices = new int[_cells.Count * 6];
@@ -172,11 +214,11 @@ namespace RevGame.View
                     return false;
                 }
 
-                // 同时内缩几何与 UV，仍采样同一个原图位置，避免一圈深度边缘伸到切片接缝上。
-                float lx = Mathf.Lerp(left, right, BackgroundDepthInset), rx = Mathf.Lerp(right, left, BackgroundDepthInset);
-                float by = Mathf.Lerp(bottom, top, BackgroundDepthInset), ty = Mathf.Lerp(top, bottom, BackgroundDepthInset);
-                float u0 = Mathf.Lerp(uv.x, uv.z, BackgroundDepthInset), u1 = Mathf.Lerp(uv.z, uv.x, BackgroundDepthInset);
-                float v0 = Mathf.Lerp(uv.y, uv.w, BackgroundDepthInset), v1 = Mathf.Lerp(uv.w, uv.y, BackgroundDepthInset);
+                // 几何与 UV 同比例内缩，深度 Pass 仍逐点确认完全不透明，格缝和软角保留背景。
+                float lx = Mathf.Lerp(left, right, insetX), rx = Mathf.Lerp(right, left, insetX);
+                float by = Mathf.Lerp(bottom, top, insetY), ty = Mathf.Lerp(top, bottom, insetY);
+                float u0 = Mathf.Lerp(uv.x, uv.z, insetX), u1 = Mathf.Lerp(uv.z, uv.x, insetX);
+                float v0 = Mathf.Lerp(uv.y, uv.w, insetY), v1 = Mathf.Lerp(uv.w, uv.y, insetY);
                 Transform pose = renderer.transform;
                 int slot = cell * 4;
                 vertices[slot] = DepthVertex(pose, lx, by);
@@ -196,8 +238,8 @@ namespace RevGame.View
                 indices[triangle + 5] = slot + 3;
             }
 
-            _backgroundDepthMesh = new Mesh { name = "RevGame Board Depth Cores", vertices = vertices, uv = texcoords, triangles = indices };
-            _backgroundDepthMesh.UploadMeshData(true);
+            mesh = new Mesh { name = "RevGame Board Depth Coverage", vertices = vertices, uv = texcoords, triangles = indices };
+            mesh.UploadMeshData(true);
             return true;
         }
 
@@ -228,10 +270,12 @@ namespace RevGame.View
             _backgroundDepthAttached = attached;
         }
 
-        /// <summary>棋盘失效时先使命令不再运行，再释放网格和资源租约，旧续体只会结束。</summary>
-        private void ReleaseBackgroundDepth()
+        /// <summary>替换或释放时先摘命令，再销毁旧网格。此时相机和材质租约仍由棋盘持有。</summary>
+        private void ClearBackgroundDepthDraw()
         {
             SetBackgroundDepthAttached(false);
+            _backgroundDepthAttached = false;
+            _backgroundDepthExpanded = false;
             _backgroundDepthCommand?.Release();
             _backgroundDepthCommand = null;
             if (_backgroundDepthMesh != null)
@@ -239,10 +283,15 @@ namespace RevGame.View
                 Destroy(_backgroundDepthMesh);
                 _backgroundDepthMesh = null;
             }
+        }
+
+        /// <summary>棋盘失效时先清绘制，再归还相机绑定和材质租约，迟到续体只能结束。</summary>
+        private void ReleaseBackgroundDepth()
+        {
+            ClearBackgroundDepthDraw();
             _backgroundDepthCamera = null;
             _backgroundDepthLease?.Dispose();
             _backgroundDepthLease = null;
-            _backgroundDepthAttached = false;
         }
     }
 }
