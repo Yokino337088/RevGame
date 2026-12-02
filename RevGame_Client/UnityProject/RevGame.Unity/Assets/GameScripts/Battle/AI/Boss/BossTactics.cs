@@ -1,17 +1,8 @@
 // ============================================================
-// BossTactics.cs —— Boss 技能的“纯算法”：评估局面、给每个技能打分、算出目标点。
+// BossTactics.cs —— 读取章节列表的当前招式，并为本次预警锁定坐标。
 //
-// 【它在 Boss AI 里的位置】
-// · BossAI.cs     ：装配并驱动 RevHeavyFSM，不做决策；
-// · BossStates.cs ：每个状态“什么时候蓄力、什么时候命中、命中后做什么”；
-// · 本文件        ：回答“现在放哪个技能最划算、打哪里”，只读棋盘，不改任何数据。
-// 拆开的好处：调权重不会碰到状态流转，改状态流转也不会碰到评分。
-//
-// 【评分思路（新手可以照着改）】
-// 每个技能先算一个“局面分”（这一招此刻能打到多少人、值不值），再乘以表里的 Weight。
-// 通用技能与本章专属分开轮换：每完成表里规定的通用次数，就给专属一次优先窗口。
-// 组内先选使用次数最少的合法技能，再比较评分；既不会让全盘弹幕霸屏，也不会饿死专属技能。
-// 上一次刚用过的技能分数减半，避免 Boss 连放同一招让战斗单调。
+// BossStates 只在完整收招后推进。这里检查当前招式的独立冷却，再走原有目标规则。
+// 没有合法目标时仍返回空放计划，保留演出与时间，实际状态不会扣血或附加控制。
 //
 // 【几何约定】
 // 棋子的 Pos 是身体左下角，Size 是边长（Boss 可能 2×2 / 3×3）。
@@ -39,107 +30,45 @@ namespace RevGame.Battle
         public BoardPos A;
         public BoardPos B;
         public BoardPos C;
-        /// <summary>评分（仅调试/测试读取）。</summary>
+        /// <summary>既有目标算法使用的局面分，供调试读取。施法顺序由章节配置决定。</summary>
         public float Score;
+        /// <summary>标准循环的主动技能标记。只有自然施法收招才消耗顺位。</summary>
+        public bool IsRotationCast;
+        /// <summary>规划时没有合法效果。仍播预警、施法与音效，由状态机跳过伤害和棋盘写入。</summary>
+        public bool EmptyCast;
     }
-    // Boss的同步计划算法：只返回坐标计划，技能状态负责后续预警/命中。
-    // 本次优化只去掉临时目标名单和仅为Count创建的List，不改评分、冷却和技能轮换规则。
+    /// <summary>为 Boss 的章节循环安排下一招，并共用现有的目标几何。方法只读真实棋盘。</summary>
     public static class BossTactics
     {
-        /// <summary>重复使用上一招时的相对评分权重；只影响同组候选打分，不是策划战斗数值。</summary>
-        private const float RepeatPenalty = 0.5f;
-
-        /// <summary>枚举目录只建立一次。选招是热路径，不能每次 Enum.GetValues 再分配一份数组。</summary>
-        private static readonly BossSkillKind[] AllKinds = (BossSkillKind[])Enum.GetValues(typeof(BossSkillKind));
-
-        /// <summary>
-        /// 从已解锁、冷却结束且拥有合法目标的招式中选计划。
-        /// 通用与专属各自轮换，专属不再与本章六个主动通用招争用同一张次数排行榜。
-        /// </summary>
-        /// <param name="readyAt">每招冷却结束的模拟秒数；大于 now 的技能绝不允许抢占专属窗口。</param>
-        /// <param name="last">上一次完成的技能；专属补轮时仍插入通用招，避免连放两个专属压住玩家。</param>
-        /// <param name="plan">选中的不可变预警计划；返回 false 时没有可释放招式。</param>
-        /// <param name="useCounts">本 Boss 实际开始释放的次数；只读，真实进入状态后才由宿主增加。</param>
-        public static bool TryChoose(BoardModel board, Piece boss, int chapter, int intelligence, float[] readyAt, float now, BossSkillKind? last, out BossSkillPlan plan, int[] useCounts = null)
-        {
-            int commonCasts = 0;
-            int exclusiveCasts = 0;
-
-            if (useCounts != null)
-            {
-                foreach (BossSkillKind kind in AllKinds)
-                {
-                    BossSkillDef def = BossSkillCatalog.Get(kind);
-
-                    // 狂暴是血线事件，不占“通用技能已放几招”的名额；其它章节专属也不能串入本章计数。
-                    if (def.Weight <= 0 || !BossSkillCatalog.IsUnlocked(kind, chapter))
-                    {
-                        continue;
-                    }
-                    if (def.ExclusiveChapter == chapter)
-                    {
-                        exclusiveCasts += useCounts[(int)kind];
-                    }
-                    else
-                    {
-                        commonCasts += useCounts[(int)kind];
-                    }
-                }
-            }
-
-            // 只从真实施法次数推导配额，省去第二份容易在重开/取消时漏清的调度状态。
-            // 专属暂时没有合法目标或仍冷却时，下面回退通用；配额保留，下次合法时仍能轮到它。
-            bool lastWasExclusive = last.HasValue && BossSkillCatalog.Get(last.Value).ExclusiveChapter == chapter;
-            bool preferExclusive = commonCasts >= (exclusiveCasts + 1) * Balance.BossCommonSkillsPerExclusive && !lastWasExclusive;
-
-            if (TryChooseGroup(board, boss, chapter, intelligence, readyAt, now, last, useCounts, preferExclusive, out plan))
-            {
-                return true;
-            }
-            // 回退仍走同一套冷却、解锁与目标检查；没有可释放技能时交给 Idle 做普通攻击。
-            return TryChooseGroup(board, boss, chapter, intelligence, readyAt, now, last, useCounts, !preferExclusive, out plan);
-        }
-        /// <summary>
-        /// 在一个组内轮换。次数少的合法技能优先，同次数再按战术评分选择；严格大于才替换同分候选，固定输入可复现。
-        /// exclusive=true 只看本章专属；false 只看通用主动技能，狂暴永远由血线触发。
-        /// </summary>
-        private static bool TryChooseGroup(BoardModel board, Piece boss, int chapter, int intelligence, float[] readyAt, float now,
-            BossSkillKind? last, int[] useCounts, bool exclusive, out BossSkillPlan plan)
+        /// <summary>读取本章列表当前项。招式仍在冷却或游标无效时返回 false，宿主保持游标和普通行动。</summary>
+        public static bool TryChoose(BoardModel board, Piece boss, int chapter, int intelligence, float[] readyAt, float now, int nextSkillIndex, out BossSkillPlan plan)
         {
             plan = default;
-            int leastUsed = int.MaxValue;
-            bool found = false;
-            float best = 0f;
-            foreach (BossSkillKind kind in AllKinds)
+            IReadOnlyList<BossSkillKind> rotation = BossSkillCatalog.RotationFor(chapter);
+            if (nextSkillIndex < 0 || nextSkillIndex >= rotation.Count)
             {
-                BossSkillDef def = BossSkillCatalog.Get(kind);
+                return false;
+            }
 
-                if (def.Weight <= 0 || !BossSkillCatalog.IsUnlocked(kind, chapter) || readyAt[(int)kind] > now
-                    || (def.ExclusiveChapter == chapter) != exclusive)
-                {
-                    continue;
-                }
-                if (!TryPlan(board, boss, kind, intelligence, out BossSkillPlan candidate))
-                {
-                    continue;
-                }
-                candidate.Score *= def.Weight;
+            BossSkillKind kind = rotation[nextSkillIndex];
+            if (readyAt[(int)kind] > now)
+            {
+                return false;
+            }
 
-                if (last.HasValue && last.Value == kind)
+            // 目标规则拒绝时也完成一轮施法。空放沿用原始坐标计划，远程点名改向远端，避免准星落在 Boss 身上。
+            if (!TryPlan(board, boss, kind, intelligence, out plan))
+            {
+                plan.EmptyCast = true;
+                if (kind == BossSkillKind.Snipe || kind == BossSkillKind.Bombard)
                 {
-                    candidate.Score *= RepeatPenalty;
-                }
-                int used = useCounts == null ? 0 : useCounts[(int)kind];
-
-                if (used < leastUsed || (used == leastUsed && candidate.Score > best))
-                {
-                    leastUsed = used;
-                    best = candidate.Score;
-                    plan = candidate;
-                    found = true;
+                    var far = new BoardPos(boss.Pos.X < board.Size / 2 ? board.Size - 1 : 0,
+                        boss.Pos.Y < board.Size / 2 ? board.Size - 1 : 0);
+                    plan.A = plan.B = plan.C = far;
                 }
             }
-            return found;
+            plan.IsRotationCast = true;
+            return true;
         }
         /// <summary>
         /// 计算某个技能此刻的目标与局面分。返回 false 表示“这招现在放了也打不到人”。

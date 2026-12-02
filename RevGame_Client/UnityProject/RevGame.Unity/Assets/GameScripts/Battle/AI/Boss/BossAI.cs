@@ -119,15 +119,15 @@ namespace RevGame.Battle
         {
             get;
         }
-        /// <summary>本局各技能开始施放的次数；通用/专属据此分组轮换，回合结束随宿主清理。</summary>
+        /// <summary>本局各技能开始施放的次数，供巡游方向和开发检查读取。回合结束随宿主清理。</summary>
         int[] SkillUseCounts
         {
             get;
         }
         /// <summary>专属技能提交，仍由服务统一处理扣血、控制与占格。</summary>
         void ExclusiveHit(BossSkillInfo info);
-        /// <summary>上一次使用的技能，用于“避免连放同一招”。</summary>
-        BossSkillKind? LastSkill
+        /// <summary>下一个章节主动技能在配置列表中的下标。新 Boss 从零开始，只在主动技能完整收招时推进。</summary>
+        int NextSkillIndex
         {
             get; set;
         }

@@ -8,7 +8,7 @@ namespace RevGame.Editor
     {
         [Serializable] private sealed class Result { public string text; }
 
-        [RevAutomationAction("game.boss-feedback.audit", Environment = "edit", Keys = new string[0], Description = "Boss三十招声音映射、材质参数、真实命中震动筛选审计")]
+        [RevAutomationAction("game.boss-feedback.audit", Environment = "edit", Keys = new string[0], Description = "六章61条Boss声音映射、材质参数、真实命中震动筛选审计")]
         public static object Audit(RevAutomationRequest request)
         {
             return Invoke("Audit");

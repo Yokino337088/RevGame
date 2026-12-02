@@ -65,7 +65,8 @@ namespace RevGame.Services
             {
                 _service.ApplyExclusiveHit(Boss, info);
             }
-            public BossSkillKind? LastSkill
+            /// <summary>只属于本次生成的主将。退出回合时随宿主丢弃，创建新主将自动从第一招开始。</summary>
+            public int NextSkillIndex
             {
                 get; set;
             }

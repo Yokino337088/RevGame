@@ -16,7 +16,7 @@ namespace RevGame.Editor
             public string text;
         }
 
-        [RevAutomationAction("game.boss-support.rules", Environment = "edit", Keys = new string[0], Description = "正式配置下检查最后单棋保护与六章Boss分组轮换、独立冷却、撤销清理；不运行180回合")]
+        [RevAutomationAction("game.boss-support.rules", Environment = "edit", Keys = new string[0], Description = "正式配置下检查最后单棋保护、六章Boss顺序循环、独立冷却、狂暴插入与清理")]
         public static object Rules(RevAutomationRequest request)
         {
             try

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3500420635
+CRC: 990948646
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6bc0bb474650328c66310dad59eab59a
+    Hash: 9cdbbbe09fcabe7ed13b80fa1a5dd257
   TypeTreeHash:
     serializedVersion: 2
     Hash: 7671c0f845eb590f07a761c296a72239
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6bc0bb474650328c66310dad59eab59a
+    Hash: 9cdbbbe09fcabe7ed13b80fa1a5dd257
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -61,6 +61,5 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart.prefab
 Dependencies:
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_duelreplay
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk

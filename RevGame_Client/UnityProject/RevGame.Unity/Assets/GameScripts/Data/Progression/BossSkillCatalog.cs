@@ -6,11 +6,11 @@
 // 写死在状态类里，每调一次都要改代码重新编译；放进表里，改完导表即可生效。
 //
 // 难度怎么随章节提升（第一章最温和，第六章最难）：
-// 1) 解锁：UnlockChapter ≤ 当前章节的技能才会被 Boss 使用，每章固定六个主动通用和四个专属，不向后继承；
+// 1) 解锁：每章固定六个主动通用和四个专属，按 BossSkillConfig 行序循环，不向后继承；
 // 2) 冷却：冷却 × (1 − (章节−1) × Boss.CooldownPerChapter)，章节越高放技能越频繁；
 // 3) 伤害：倍率 × (1 + (章节−1) × Boss.PowerPerChapter)，章节越高每一击越痛；
 // 4) 狂暴：只有解锁了 Enrage 的章节，Boss 残血时才会狂暴并进一步缩短冷却。
-// 这里只做数值换算，不决定“现在放哪个技能”——那由 BossTactics 评分、BossStates 执行。
+// 此处发布技能列表和数值。BossStates 管循环进度，BossTactics 为当前招式锁定目标。
 // ============================================================
 using System.Collections.Generic;
 using RevGame.Core;
@@ -41,7 +41,7 @@ namespace RevGame.Data
         {
             get; internal set;
         }
-        /// <summary>挑选权重；0 = 只能由条件触发（狂暴）。</summary>
+        /// <summary>保留表里的技能权重字段。狂暴为 0，主动招式的施法顺序由表的行序决定。</summary>
         public int Weight
         {
             get; internal set;
@@ -104,6 +104,7 @@ namespace RevGame.Data
             get; internal set;
         }
     }
+    /// <summary>读取已验证的 Boss 配置，供调度、命中与表现共用。</summary>
     public static class BossSkillCatalog
     {
         /// <summary>新增几何招式使用独立执行器；枚举范围是接线结构，不是策划数值。</summary>
@@ -133,6 +134,11 @@ namespace RevGame.Data
             BossSkillDef def = Get(kind);
             return kind == BossSkillKind.Enrage || (def.ExclusiveChapter == 0 ? chapter == def.UnlockChapter : chapter == def.ExclusiveChapter);
         }
+        /// <summary>返回有效章号的十招只读列表，顺序与策划表一致。血线狂暴由状态机另行触发。</summary>
+        public static IReadOnlyList<BossSkillKind> RotationFor(int chapter)
+        {
+            return GameConfig.Current.BossSkillRotations[chapter - 1];
+        }
         /// <summary>
         /// 换算后的冷却：章节越高越短，狂暴后再乘一次系数。
         /// 最少保留 0.5 秒，避免策划把系数填得过大时技能每个模拟步都触发。
@@ -159,6 +165,7 @@ namespace RevGame.Data
         internal static void Build(GameConfigTables tables, ConfigSnapshot snapshot, List<string> problems)
         {
             var keys = new List<string>();
+            var rowOrder = new List<BossSkillDef>();
             foreach (BossSkillConfig row in tables.BossSkills.All)
             {
                 keys.Add(row.Skill);
@@ -227,14 +234,14 @@ namespace RevGame.Data
                 }
                 if (kind != BossSkillKind.Enrage && row.Weight == 0)
                 {
-                    problems.Add(where + " 的 Weight = 0 会让技能永远不被使用；只有 Enrage 允许为 0");
+                    problems.Add(where + " 的 Weight 必须为正；只有 Enrage 允许为 0");
                     ok = false;
                 }
                 if (!ok)
                 {
                     continue;
                 }
-                snapshot.BossSkills[kind] = new BossSkillDef
+                var definition = new BossSkillDef
                 {
                     Kind = kind,
                     Name = row.Name.Trim(),
@@ -253,13 +260,16 @@ namespace RevGame.Data
                     AttackFactor = row.AttackFactor,
                     SpeedFactor = row.SpeedFactor,
                 };
+                snapshot.BossSkills[kind] = definition;
+                rowOrder.Add(definition);
             }
             GameConfig.CheckCoverage<BossSkillKind>(keys, "BossSkillConfig", problems);
-            // 数量是六章技能池的交付契约，避免策划错填章节后静默少招或串章。
+            // 按实际表行序建循环。目录字典只负责查定义，不能依赖它的枚举顺序。
             for (int chapter = 1; chapter <= Consts.ChapterCount; chapter++)
             {
                 int common = 0, special = 0;
-                foreach (BossSkillDef def in snapshot.BossSkills.Values)
+                var rotation = new List<BossSkillKind>(10);
+                foreach (BossSkillDef def in rowOrder)
                 {
                     if (def.Kind == BossSkillKind.Enrage)
                     {
@@ -268,14 +278,15 @@ namespace RevGame.Data
                     if (def.ExclusiveChapter == chapter)
                     {
                         special++;
+                        rotation.Add(def.Kind);
                     }
-                    else
-
-                        if (def.ExclusiveChapter == 0 && def.UnlockChapter == chapter)
-                        {
-                            common++;
-                        }
+                    else if (def.ExclusiveChapter == 0 && def.UnlockChapter == chapter)
+                    {
+                        common++;
+                        rotation.Add(def.Kind);
+                    }
                 }
+                snapshot.BossSkillRotations[chapter - 1] = rotation.AsReadOnly();
 
                 if (common != 6 || special != 4)
                 {

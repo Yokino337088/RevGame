@@ -18,6 +18,7 @@ namespace RevGame.Bootstrap
                 "board.magic.eye-fixture",
                 "board.magic.state",
                 "campaign.board",
+                "campaign.boss-rotation",
                 "campaign.card.legal",
                 "campaign.fire-check",
                 "campaign.fire-check-state",
@@ -324,7 +325,7 @@ namespace RevGame.Bootstrap
         /// <summary>标记需要等待多个帧的已审核动作，避免同时启动两份由 GM 持有的跨帧测试。</summary>
         private static bool IsTestOperation(string action)
         {
-            return action is "game.scope-check" or "lobby.yaya-idle-cycle" or "pvp.ui-handoff-check" or "pvp.ui-list-compare";
+            return action is "campaign.boss-rotation" or "game.scope-check" or "lobby.yaya-idle-cycle" or "pvp.ui-handoff-check" or "pvp.ui-list-compare";
         }
 
         /// <summary>GM 先回执接单，后续帧追踪同一个操作及从接单开始新增的错误。</summary>

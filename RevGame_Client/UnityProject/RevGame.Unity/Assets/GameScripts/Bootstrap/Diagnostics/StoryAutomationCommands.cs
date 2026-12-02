@@ -26,6 +26,8 @@ namespace RevGame.Bootstrap
                 return board == null ? null : board.MagicSnapshot();
             }, readOnly: true, owner: Owner);
 #if UNITY_EDITOR
+            RevRuntimeAutomation.Register("campaign.boss-rotation", "隔离Boss准备回合：在真实开战后验收本章十招、声音及下一圈首招",
+                Empty, _ => new BossRotationPlayCheck(), owner: Owner);
             // 回归章间交接时只缩短击杀过程。伤害、胜负、收尾剧情和领奖仍走正式链路。
             RevRuntimeAutomation.Register("story.boss-last-hit-fixture", "仅隔离Play：在Boss战中提交真实最后一击", Empty, _ =>
                 Accepted(((BattleService)RevServices.GetRequired<IBattleService>()).DefeatBossForVictoryCheck()), owner: Owner);

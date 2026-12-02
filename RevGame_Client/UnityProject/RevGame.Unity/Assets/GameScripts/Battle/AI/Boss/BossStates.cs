@@ -4,7 +4,7 @@
 // 【和另外几个文件的分工】
 // · BossAI.cs      ：注册状态、喂时间、释放，不写决策；
 // · 本文件         ：每个状态“现在该做什么”；
-// · BossTactics.cs ：纯算法，回答“放哪招、打哪里”；
+// · BossTactics.cs ：读取章节列表的当前项，算出预警和命中位置；
 // · 服务宿主       ：扣血、瞬移、回血、召唤、广播（统一伤害公式与事件）。
 //
 // 【所有技能共用的三段节奏】（BossSkillState 基类实现，子类只写“命中时做什么”）
@@ -71,6 +71,7 @@ namespace RevGame.Battle
         public BossIdleState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
         public override BossAIState StateType => BossAIState.Idle;
 
+        /// <summary>模拟步先处理狂暴，再计划当前列表项。该招冷却时维持普攻，保留原本的施法顺位。</summary>
         public override void OnUpdate(float seconds)
         {
             if (StopIfOver())
@@ -89,14 +90,14 @@ namespace RevGame.Battle
                 ChangeTo(BossAIState.Enrage, "生命跌破狂暴阈值");
                 return;
             }
-            // ② 公共间隔到了才挑技能：BossTactics 会过滤掉未解锁、冷却中、打不到人的技能。
+            // ② 公共间隔到了只检查队首。冷却中的招式保留位置，当前局面无法生效时仍完整空放一次。
             BossSkillPlan plan;
 
             if (Owner.Elapsed >= Owner.NextSkillAt
-                && BossTactics.TryChoose(Owner.Board, boss, Owner.Chapter, Owner.Intelligence, Owner.SkillReadyAt, Owner.Elapsed, Owner.LastSkill, out plan, Owner.SkillUseCounts))
+                && BossTactics.TryChoose(Owner.Board, boss, Owner.Chapter, Owner.Intelligence, Owner.SkillReadyAt, Owner.Elapsed, Owner.NextSkillIndex, out plan))
             {
                 Owner.PendingPlan = plan;
-                ChangeTo(BossAI.StateOf(plan.Kind), "选择技能 " + plan.Kind + "（评分 " + plan.Score.ToString("0.#") + "）");
+                ChangeTo(BossAI.StateOf(plan.Kind), "循环释放 " + plan.Kind);
                 return;
             }
             // ③ 没有技能可放：普通攻击/靠近。只有待机时才积攒攻击进度——放技能期间不会“偷偷攒普攻”。
@@ -233,7 +234,10 @@ namespace RevGame.Battle
                 return;
             }
             Owner.SkillUseCounts[(int)Kind]++;
-            OnPlanned();
+            if (!Plan.EmptyCast)
+            {
+                OnPlanned();
+            }
             Piece boss = Owner.Boss;
             Info = new BossSkillInfo(boss.Id, Kind, boss.Pos, boss.Size, Plan.A, Plan.B, Plan.C, Def.Radius, Def.Windup, 0, Def.Count, Owner.Enraged);
             Owner.Announce(Info, true);
@@ -242,6 +246,7 @@ namespace RevGame.Battle
         protected virtual void OnPlanned()
         {
         }
+        /// <summary>按模拟时间提交实际分段并广播画面。空放保留预警和演出，合法计划才应用业务效果。</summary>
         public override void OnUpdate(float seconds)
         {
             if (StopIfOver())
@@ -260,7 +265,10 @@ namespace RevGame.Battle
             {
                 int index = _hits;
                 _hits++;
-                Hit(index);
+                if (!Plan.EmptyCast)
+                {
+                    Hit(index);
+                }
                 // 先结算再广播：表现层收到命中事件时，伤害数字与死亡已经发生，二者在画面上同步。
                 Owner.Announce(Info.WithIndex(index), false);
 
@@ -282,12 +290,17 @@ namespace RevGame.Battle
         /// <summary>
         /// 收招：记录本技能冷却与公共间隔，然后回 Idle。
         /// 冷却在“结束时”才开始算，而不是开始时：长技能不会一放完就能马上再放。
+        /// 只有标准循环的完整收招消耗顺位，狂暴、GM 指定和未放完的技能不会移动游标。
         /// </summary>
         private void Finish()
         {
             Owner.SkillReadyAt[(int)Kind] = Owner.Elapsed + BossSkillCatalog.CooldownFor(Kind, Owner.Chapter, Owner.Enraged);
             Owner.NextSkillAt = Owner.Elapsed + Balance.BossSkillGapSeconds;
-            Owner.LastSkill = Kind;
+            if (Plan.IsRotationCast)
+            {
+                int count = BossSkillCatalog.RotationFor(Owner.Chapter).Count;
+                Owner.NextSkillIndex = (Owner.NextSkillIndex + 1) % count;
+            }
             ChangeTo(BossAIState.Idle, Kind + " 收招");
         }
         /// <summary>对名单里的每颗棋子造成一次技能伤害。名单是自己的副本，扣血导致死亡移除也不影响遍历。</summary>

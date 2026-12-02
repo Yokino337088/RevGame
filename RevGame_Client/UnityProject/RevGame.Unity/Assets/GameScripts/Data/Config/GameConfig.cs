@@ -80,6 +80,8 @@ namespace RevGame.Data
         public readonly Dictionary<BoostKind, BoostRule> Boosts = new Dictionary<BoostKind, BoostRule>();
         /// <summary>Boss 技能定义，每个 BossSkillKind 恰好一项。</summary>
         public readonly Dictionary<BossSkillKind, BossSkillDef> BossSkills = new Dictionary<BossSkillKind, BossSkillDef>();
+        /// <summary>以章号减一为下标，按策划表行序存放该章十招。构建配置时一次生成，实战只读。</summary>
+        public readonly IReadOnlyList<BossSkillKind>[] BossSkillRotations = new IReadOnlyList<BossSkillKind>[Consts.ChapterCount];
         public BalanceValues Balance;
     }
     /// <summary>棋子外形的 1★ 模板（来自 PieceConfig）。</summary>
