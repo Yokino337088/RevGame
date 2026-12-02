@@ -16,6 +16,7 @@ internal static class BossRegression
     /// <summary>一个模拟小步（与正式战斗相同的固定步长）。</summary>
     private static float Step => Balance.BattleSimulationStepSeconds;
 
+    /// <summary>执行 Boss 离线用例，返回通过的断言数及完成的规则场景数。首条失败会中断调用。</summary>
     public static int Run(out int scenarios)
     {
         _assertions = 0;
@@ -30,7 +31,8 @@ internal static class BossRegression
         scenarios++;
         VerifyBulletRingIsGlobal();
         scenarios++;
-        VerifyChapterOneNeverUsesLockedSkills();
+        // 复用六章轮转验收。队首冷却时应等待，每次收招后才会推进顺位。
+        Console.WriteLine(BattleService.VerifyBossPacingRules(Assert));
         scenarios++;
         VerifyEnrageOnce();
         scenarios++;
@@ -81,11 +83,11 @@ internal static class BossRegression
         }
         finally { spawn.StopEnemyAI(); }
     }
-    /// <summary>章节越高：技能越多、冷却越短、伤害越高；第六章拥有全部技能。</summary>
+    /// <summary>验证各章技能名额和归属，以及冷却、伤害的章节倍率。</summary>
     private static void VerifyChapterDifficulty()
     {
-        int previous = -1;
-        for (int chapter = 1; chapter <= 6; chapter++)
+        // 每章独立读取自己的主动技能，血线狂暴另算一招。
+        for (int chapter = 1; chapter <= Consts.ChapterCount; chapter++)
         {
             int unlocked = 0;
             foreach (BossSkillKind kind in Enum.GetValues(typeof(BossSkillKind)))
@@ -95,12 +97,12 @@ internal static class BossRegression
                     unlocked++;
                 }
             }
-            Assert(unlocked >= previous, "第" + chapter + "章解锁技能数不能少于上一章");
-            previous = unlocked;
+            Assert(unlocked == 11, "第" + chapter + "章有十个主动技能和独立狂暴，实际可用技能数为" + unlocked);
         }
-        Assert(previous == 11, "每章6主动通用加4专属及独立狂暴");
         Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.Cleave, 1) && BossSkillCatalog.IsUnlocked(BossSkillKind.Snipe, 1), "第一章至少有横扫与狙击");
-        Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.LaserSpin, 5) && !BossSkillCatalog.IsUnlocked(BossSkillKind.StarStorm, 6), "通用技能首章可用，专属技能不串章");
+        Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.LaserSpin, 5) && !BossSkillCatalog.IsUnlocked(BossSkillKind.LaserSpin, 1), "天光回旋归第五章");
+        Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.StarStorm, 1) && !BossSkillCatalog.IsUnlocked(BossSkillKind.StarStorm, 6), "星辰风暴归第一章");
+        // 比较同一技能的倍率公式，避免不同章节的技能原始数值影响断言。
         foreach (BossSkillKind kind in new[] { BossSkillKind.Cleave, BossSkillKind.Snipe })
         {
             Assert(BossSkillCatalog.CooldownFor(kind, 6, false) < BossSkillCatalog.CooldownFor(kind, 1, false), kind + " 第六章冷却更短");
@@ -318,26 +320,7 @@ internal static class BossRegression
             }
         }
     }
-    /// <summary>即使局面最适合弹幕/激光（多人围在身边），第一章也只能从已解锁技能里选。</summary>
-    private static void VerifyChapterOneNeverUsesLockedSkills()
-    {
-        BattleService battle = BattleService.CreateBossRegressionFixture(1);
-        Piece boss = battle.AddRegressionBoss(new BoardPos(3, 3), 2);
-        foreach (BoardPos pos in new[] { new BoardPos(2, 3), new BoardPos(5, 4), new BoardPos(3, 1), new BoardPos(4, 6), new BoardPos(0, 0) })
-        {
-            battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, pos, 1000f);
-        }
-        battle.RefreshRegressionGoState();
-        var ready = new float[Enum.GetValues(typeof(BossSkillKind)).Length];
-        BossSkillPlan plan;
-        Assert(BossTactics.TryChoose(battle.Board, boss, 1, 1, ready, 0f, null, out plan), "第一章有可用技能");
-        Assert(BossSkillCatalog.IsUnlocked(plan.Kind, 1), "第一章选中的技能必须已解锁");
-        Assert(BossTactics.TryChoose(battle.Board, boss, 6, 4, ready, 0f, null, out plan) && plan.Kind != BossSkillKind.Enrage, "第六章同样局面会选出非狂暴技能");
-        ready[(int)plan.Kind] = 99f;
-        BossSkillPlan second;
-        Assert(BossTactics.TryChoose(battle.Board, boss, 6, 4, ready, 0f, null, out second) && second.Kind != plan.Kind, "冷却中的技能不会被再次选中");
-    }
-    /// <summary>第四章起残血自动狂暴，且整场只触发一次；第一章残血不会狂暴。</summary>
+    /// <summary>第一章和第四章开局降到狂暴血线后，各自整场只触发一次狂暴。</summary>
     private static void VerifyEnrageOnce()
     {
         foreach (int chapter in new[] { 1, 4 })
