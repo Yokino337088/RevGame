@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "id": "lantern-observatory",
+  "title": "星灯观测员",
+  "purpose": "首镜建立剪影，第二镜展示装甲冷暖反射，待机镜保留完整身形与旋转空间。",
+  "fps": 30,
+  "durationFrames": 180,
+  "idleStartFrame": 120,
+  "burstFrame": 42,
+  "seed": 1729,
+  "actorScale": 1,
+  "actorPrefab": "",
+  "animationClip": "",
+  "musicClip": "",
+  "cueClip": "",
+  "cueFrame": 42,
+  "background": {
+    "r": 0.026,
+    "g": 0.046,
+    "b": 0.086,
+    "a": 1
+  },
+  "bodyColor": {
+    "r": 0.12,
+    "g": 0.32,
+    "b": 0.38,
+    "a": 1
+  },
+  "accentColor": {
+    "r": 0.4,
+    "g": 0.86,
+    "b": 1,
+    "a": 1
+  },
+  "shots": [
+    {
+      "name": "建立场景",
+      "start": 0,
+      "end": 42,
+      "from": {
+        "yaw": -28,
+        "pitch": 12,
+        "distance": 6.5,
+        "fov": 40,
+        "lookHeight": 1.1
+      },
+      "to": {
+        "yaw": -9,
+        "pitch": 9,
+        "distance": 5.4,
+        "fov": 38,
+        "lookHeight": 1.18
+      },
+      "keyLight": 1.05,
+      "accent": 0.3
+    },
+    {
+      "name": "展示特写",
+      "start": 42,
+      "end": 120,
+      "from": {
+        "yaw": 20,
+        "pitch": 6,
+        "distance": 3.6,
+        "fov": 34,
+        "lookHeight": 1.52
+      },
+      "to": {
+        "yaw": -12,
+        "pitch": 8,
+        "distance": 4.85,
+        "fov": 36,
+        "lookHeight": 1.18
+      },
+      "keyLight": 1.65,
+      "accent": 1
+    },
+    {
+      "name": "循环待机",
+      "start": 120,
+      "end": 180,
+      "from": {
+        "yaw": -8,
+        "pitch": 10,
+        "distance": 5.8,
+        "fov": 37,
+        "lookHeight": 1.16
+      },
+      "to": {
+        "yaw": -8,
+        "pitch": 10,
+        "distance": 5.8,
+        "fov": 37,
+        "lookHeight": 1.16
+      },
+      "keyLight": 1.22,
+      "accent": 0.5
+    }
+  ],
+  "capture": {
+    "width": 960,
+    "height": 540,
+    "frames": [
+      0,
+      54,
+      135
+    ]
+  }
+}

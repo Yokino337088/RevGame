@@ -1,0 +1,444 @@
+// ============================================================
+// RevShowcase.cs —— 角色展示的镜头、动作、灯光、粒子和声音共用帧时钟。
+// 同一套采样用于玩家播放与开发态验收。暂停取帧只改变展示自己的状态。
+// ============================================================
+
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Revolution.Demo.Showcase
+{
+    /// <summary>已生成场景的表现宿主，管理音源、展示时钟和 Renderer 参数的寿命。</summary>
+    [DisallowMultipleComponent]
+    public sealed class RevShowcase : MonoBehaviour
+    {
+        /// <summary>取样指令的完整命令名。</summary>
+        public const string SeekCommand = "TA/展示采样";
+        /// <summary>状态验收指令的完整命令名。</summary>
+        public const string CheckCommand = "TA/展示验收";
+        /// <summary>待机转动指令的完整命令名。</summary>
+        public const string OrbitCommand = "TA/展示转动";
+        /// <summary>恢复正常自动播放的完整命令名。</summary>
+        public const string ReplayCommand = "TA/展示重播";
+
+        /// <summary>发光 Shader 的 Renderer 参数编号。</summary>
+        private static readonly int StrengthId = RevShader.Id("_Strength");
+        /// <summary>生成器绑定的方案。</summary>
+        [SerializeField] private RevShowcaseRecipe _recipe;
+        /// <summary>此展示唯一的输出相机。</summary>
+        [SerializeField] private Camera _camera;
+        /// <summary>可绕竖轴转动的角色根，镜头和背景位于其外。</summary>
+        [SerializeField] private Transform _turntable;
+        /// <summary>动作片段作用的角色实例。</summary>
+        [SerializeField] private GameObject _model;
+        /// <summary>可选的角色动作。</summary>
+        [SerializeField] private AnimationClip _clip;
+        /// <summary>用于切换灯光状态的主光。</summary>
+        [SerializeField] private Light _key;
+        /// <summary>发光特效 Renderer，参数写入使用 RevShader。</summary>
+        [SerializeField] private Renderer _accent;
+        /// <summary>只由此宿主启动和取样的粒子根。</summary>
+        [SerializeField] private ParticleSystem _particles;
+        /// <summary>可选的配乐音源。</summary>
+        [SerializeField] private AudioSource _music;
+        /// <summary>可选的入场音效音源。</summary>
+        [SerializeField] private AudioSource _cue;
+
+        /// <summary>当前展示持有的发光参数写入权。</summary>
+        private RevShaderBinding _binding;
+        /// <summary>当前镜头的演出帧。</summary>
+        private int _frame;
+        /// <summary>当前执行的镜头。</summary>
+        private RevShowcaseShot _shot;
+        /// <summary>当前用户转台偏角，单位为度。</summary>
+        private float _orbit;
+        /// <summary>已提交给 Shader 的强度。负值表示尚未提交。</summary>
+        private float _strength = -1f;
+        /// <summary>为真的取样状态由调用者推进。</summary>
+        private bool _manual;
+        /// <summary>选择音频时钟时为真。</summary>
+        private bool _useDsp;
+        /// <summary>所选播放时钟上的开始秒数。</summary>
+        private double _origin;
+#if ENABLE_LEGACY_INPUT_MANAGER
+        /// <summary>上一采样时是否正按着拖动。由展示场景自身使用。</summary>
+        private bool _dragging;
+        /// <summary>拖动中记录的上一横坐标，单位为屏幕像素。</summary>
+        private float _pointerX;
+#endif
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>只有登记者可卸载本次 GM，防止覆盖同时启用的另一处展示。</summary>
+        private static RevShowcase _automationOwner;
+        /// <summary>仅在按需检查时抓取真实 Renderer 覆盖值。</summary>
+        private MaterialPropertyBlock _probe;
+#endif
+
+        /// <summary>是否可以转动角色。切换镜头时相机拥有机位。</summary>
+        public bool CanOrbit => _frame >= _recipe.idleStartFrame;
+        /// <summary>生成的场景保存此标识，验收用它确认加载了方案。</summary>
+        public string ShowcaseId => _recipe.id;
+
+        /// <summary>由生成器在保存场景前设置一次组件引用。播放中以这些引用为所有权边界。</summary>
+        public void Configure(RevShowcaseRecipe recipe, Camera camera, Transform turntable, GameObject model, AnimationClip clip,
+            Light key, ParticleSystem particles, AudioSource music, AudioSource cue)
+        {
+            _recipe = recipe;
+            _camera = camera;
+            _turntable = turntable;
+            _model = model;
+            _clip = clip;
+            _key = key;
+            _particles = particles;
+            _accent = particles.GetComponent<ParticleSystemRenderer>();
+            _music = music;
+            _cue = cue;
+        }
+
+        /// <summary>进入 Play 后接管本展示的着色参数并开始播放。</summary>
+        private void OnEnable()
+        {
+            if (!Application.isPlaying || _recipe == null)
+            {
+                return;
+            }
+            _binding = RevShader.Bind(_accent);
+            _strength = -1f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            RegisterAutomation();
+#endif
+            Replay();
+        }
+
+        /// <summary>卸载时先解除命令、止声和清粒子，再归还着色参数。</summary>
+        private void OnDisable()
+        {
+            if (_binding == null)
+            {
+                return;
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            UnregisterAutomation();
+#endif
+            StopAudio();
+            _particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _binding.Dispose();
+            _binding = null;
+        }
+
+        /// <summary>从统一时钟确定当前帧。正常播放只在帧变更时更新画面。</summary>
+        private void Update()
+        {
+            if (_manual || _binding == null)
+            {
+                return;
+            }
+            double now = _useDsp ? AudioSettings.dspTime : Time.unscaledTimeAsDouble;
+            long frame = (long)Math.Max(0, (now - _origin) * _recipe.fps);
+            if (frame >= _recipe.durationFrames)
+            {
+                frame = _recipe.idleStartFrame + (frame - _recipe.durationFrames) % (_recipe.durationFrames - _recipe.idleStartFrame);
+            }
+            if (_frame != frame)
+            {
+                if (_frame < _recipe.burstFrame && frame >= _recipe.burstFrame && frame < _recipe.idleStartFrame)
+                {
+                    _particles.Play(false);
+                }
+                Sample((int)frame);
+            }
+#if ENABLE_LEGACY_INPUT_MANAGER
+            UpdateOrbitPointer();
+#endif
+        }
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        /// <summary>场景自身支持鼠标和单指拖动。手动验收期间由调用者持有转台。</summary>
+        private void UpdateOrbitPointer()
+        {
+            bool pressed = Input.GetMouseButton(0);
+            float x = Input.mousePosition.x;
+            if (Input.touchCount > 0)
+            {
+                Touch touch = Input.GetTouch(0);
+                pressed = touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled;
+                if (touch.phase == TouchPhase.Began)
+                {
+                    _dragging = false;
+                }
+                x = touch.position.x;
+            }
+            bool drag = CanOrbit && pressed;
+            if (drag && _dragging)
+            {
+                TryOrbit((x - _pointerX) * .26f);
+            }
+            _dragging = drag;
+            _pointerX = x;
+        }
+#endif
+
+        /// <summary>开始一轮正常入场。音频设备可用时，演出和声部共享同一个 DSP 起点。</summary>
+        public void Replay()
+        {
+            StopAudio();
+            _particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _particles.randomSeed = unchecked((uint)_recipe.seed);
+            _manual = false;
+            _orbit = 0f;
+#if ENABLE_LEGACY_INPUT_MANAGER
+            _dragging = false;
+#endif
+            _useDsp = (_music || _cue) && AudioSettings.outputSampleRate > 0;
+            _origin = _useDsp ? AudioSettings.dspTime + 0.08 : Time.unscaledTimeAsDouble;
+            if (_useDsp)
+            {
+                if (_music)
+                {
+                    _music.PlayScheduled(_origin);
+                }
+                if (_cue)
+                {
+                    _cue.PlayScheduled(_origin + (double)_recipe.cueFrame / _recipe.fps);
+                }
+            }
+            Sample(0);
+            if (_recipe.burstFrame == 0)
+            {
+                _particles.Play(false);
+            }
+        }
+
+        /// <summary>暂停时钟并定位到合法帧。非法帧在修改音源与表现前被拒绝。</summary>
+        public void Seek(int frame)
+        {
+            RequireFrame(frame);
+            _manual = true;
+            StopAudio();
+            Sample(frame);
+            _particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _particles.randomSeed = unchecked((uint)_recipe.seed);
+            if (frame >= _recipe.burstFrame)
+            {
+                // 给首帧一个仿真步发射粒子。低帧率分镜的单帧可能比粒子寿命长。
+                float firstStep = Mathf.Max(Time.fixedDeltaTime, Mathf.Min(1f / _recipe.fps, 1f / 30f));
+                float seconds = (float)(frame - _recipe.burstFrame) / _recipe.fps + firstStep;
+                _particles.Simulate(seconds, false, true, true);
+            }
+        }
+
+        /// <summary>待机时改变角色的绕轴偏角。镜头、光源和背景位置不参与转台。</summary>
+        public bool TryOrbit(float degrees)
+        {
+            if (!CanOrbit || float.IsNaN(degrees) || float.IsInfinity(degrees))
+            {
+                return false;
+            }
+            _orbit = Mathf.Repeat(_orbit + Mathf.Repeat(degrees, 360f), 360f);
+            _turntable.localRotation = Quaternion.Euler(0f, _orbit, 0f);
+            return true;
+        }
+
+        /// <summary>校验统一的帧范围，失败时保留当前展示。</summary>
+        private void RequireFrame(int frame)
+        {
+            if (frame < 0 || frame >= _recipe.durationFrames)
+            {
+                throw new ArgumentOutOfRangeException(nameof(frame), $"有效帧为 0 至 {_recipe.durationFrames - 1}。");
+            }
+        }
+
+        /// <summary>定位实际镜头、写入相机与灯光。每个镜头只在自己的区间内插值。</summary>
+        private void Sample(int frame)
+        {
+            _frame = frame;
+            foreach (RevShowcaseShot shot in _recipe.shots)
+            {
+                if (frame < shot.end)
+                {
+                    _shot = shot;
+                    break;
+                }
+            }
+            float t = (_frame - _shot.start) / (float)Mathf.Max(1, _shot.end - _shot.start - 1);
+            t = Mathf.SmoothStep(0f, 1f, t);
+            RevShowcaseLens first = _shot.from;
+            RevShowcaseLens last = _shot.to;
+            Vector3 target = Vector3.up * Mathf.Lerp(first.lookHeight, last.lookHeight, t);
+            Quaternion angle = Quaternion.Euler(Mathf.Lerp(first.pitch, last.pitch, t), Mathf.LerpAngle(first.yaw, last.yaw, t), 0f);
+            _camera.transform.position = target + angle * Vector3.back * Mathf.Lerp(first.distance, last.distance, t);
+            _camera.transform.LookAt(target);
+            _camera.fieldOfView = Mathf.Lerp(first.fov, last.fov, t);
+            _turntable.localRotation = Quaternion.Euler(0f, _orbit, 0f);
+            if (_clip && _clip.length > 0f)
+            {
+                float time = (float)frame / _recipe.fps;
+                _clip.SampleAnimation(_model, _clip.isLooping ? Mathf.Repeat(time, _clip.length) : Mathf.Min(time, _clip.length));
+            }
+            _key.intensity = _shot.keyLight;
+            if (_strength != _shot.accent)
+            {
+                _binding.Parameters.SetFloat(StrengthId, _shot.accent);
+                _binding.Apply();
+                _strength = _shot.accent;
+            }
+        }
+
+        /// <summary>停止当前拥有的声部。随后可以重播或留在手动取样状态。</summary>
+        private void StopAudio()
+        {
+            if (_music)
+            {
+                _music.Stop();
+            }
+            if (_cue)
+            {
+                _cue.Stop();
+            }
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>离屏捕获输入使用有界像素尺寸，调用前须完成手动取样。</summary>
+        [Serializable]
+        public sealed class CaptureInput
+        {
+            /// <summary>输出宽度，单位为像素。</summary>
+            public int width;
+            /// <summary>输出高度，单位为像素。</summary>
+            public int height;
+        }
+
+        /// <summary>以当前展示对象为 owner 登记测试入口，返回值与玩家入口共享状态。</summary>
+        private void RegisterAutomation()
+        {
+            if (_automationOwner)
+            {
+                throw new InvalidOperationException("已存在使用展示验收命令的活动场景。");
+            }
+            _automationOwner = this;
+            RevGM.Register(SeekCommand, "保持指定帧用于抓图", args =>
+            {
+                try
+                {
+                    Seek(args.Int(0));
+                }
+                catch (ArgumentOutOfRangeException error)
+                {
+                    throw new RevGMUsageException(error.Message);
+                }
+                return $"frame {_frame}";
+            }, RevGMArg.IntRequired("帧"));
+            RevGM.Register(CheckCommand, "验收实际相机和当前 Shader 参数", args => CheckFrame(args.Int(0)), RevGMArg.IntRequired("帧"));
+            RevGM.Register(OrbitCommand, "在待机镜转动角色", args =>
+            {
+                if (!TryOrbit(args.Float(0)))
+                {
+                    throw new RevGMUsageException("当前尚未进入可旋转的待机。");
+                }
+                return "orbit";
+            }, RevGMArg.Float("角度"));
+            RevGM.Register(ReplayCommand, "恢复入场自动播放", _ =>
+            {
+                Replay();
+                return "replayed";
+            });
+            RevRuntimeAutomation.Register("ta.showcase.state", "读取当前实际相机、粒子和材质覆盖", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
+                _ => State(), readOnly: true, owner: this);
+            const string sizeSchema = "{\"type\":\"object\",\"properties\":{\"width\":{\"type\":\"integer\",\"minimum\":16,\"maximum\":1920},"
+                + "\"height\":{\"type\":\"integer\",\"minimum\":16,\"maximum\":1080}},\"required\":[\"width\",\"height\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("ta.showcase.capture", "从已定帧的展示相机取真实画面", sizeSchema,
+                json => Capture(JsonUtility.FromJson<CaptureInput>(json)), owner: this);
+        }
+
+        /// <summary>仅清理当前实例登记的命令和查询。</summary>
+        private void UnregisterAutomation()
+        {
+            if (_automationOwner != this)
+            {
+                return;
+            }
+            RevGM.Unregister(SeekCommand);
+            RevGM.Unregister(CheckCommand);
+            RevGM.Unregister(OrbitCommand);
+            RevGM.Unregister(ReplayCommand);
+            RevRuntimeAutomation.UnregisterAllOf(this);
+            _automationOwner = null;
+        }
+
+        /// <summary>检查当前真正生效的帧和材质覆盖。错误编号或未就绪时返回业务失败。</summary>
+        private string CheckFrame(int frame)
+        {
+            _probe ??= new MaterialPropertyBlock();
+            _accent.GetPropertyBlock(_probe);
+            if (!_manual || frame != _frame || !_camera.isActiveAndEnabled || !_accent.sharedMaterial.shader.isSupported
+                || !Mathf.Approximately(_probe.GetFloat(StrengthId), _shot.accent))
+            {
+                throw new RevGMUsageException("当前帧、相机或 Shader 参数尚未就绪。");
+            }
+            return $"ready {frame}";
+        }
+
+        /// <summary>保存当前真实状态用于断言。相机元信息单独放入抓帧回执。</summary>
+        private Dictionary<string, object> State()
+        {
+            _probe ??= new MaterialPropertyBlock();
+            _accent.GetPropertyBlock(_probe);
+            Vector3 cameraPosition = _camera.transform.position;
+            return new Dictionary<string, object>
+            {
+                ["id"] = _recipe.id, ["scene"] = gameObject.scene.path, ["frame"] = _frame, ["fps"] = _recipe.fps,
+                ["shot"] = _shot.name, ["manual"] = _manual, ["idle"] = CanOrbit, ["orbit"] = _orbit, ["fov"] = _camera.fieldOfView,
+                ["actorYaw"] = _turntable.localEulerAngles.y, ["strength"] = _probe.GetFloat(StrengthId), ["particles"] = _particles.particleCount,
+                ["clock"] = _useDsp ? "dsp" : "unscaled", ["cameraPosition"] = new[] { cameraPosition.x, cameraPosition.y, cameraPosition.z }
+            };
+        }
+
+        /// <summary>渲染当前 Play 相机并返回 PNG。临时纹理与相机原设置在失败和成功时都归还。</summary>
+        private Dictionary<string, object> Capture(CaptureInput input)
+        {
+            if (!_manual || input.width < 16 || input.height < 16 || input.width > 1920 || input.height > 1080
+                || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            {
+                throw new InvalidOperationException("请先定帧，使用有效图形设备及不超过 1920×1080 的尺寸。");
+            }
+
+            RenderTexture active = RenderTexture.active;
+            RenderTexture previous = _camera.targetTexture;
+            float aspect = _camera.aspect;
+            RenderTexture target = RenderTexture.GetTemporary(input.width, input.height, 24, RenderTextureFormat.ARGB32);
+            Texture2D pixels = null;
+            try
+            {
+                _camera.targetTexture = target;
+                _camera.aspect = (float)input.width / input.height;
+                _camera.Render();
+                RenderTexture.active = target;
+                pixels = new Texture2D(input.width, input.height, TextureFormat.RGB24, false);
+                pixels.ReadPixels(new Rect(0, 0, input.width, input.height), 0, 0);
+                byte[] png = pixels.EncodeToPNG();
+                var receipt = new Dictionary<string, object>
+                {
+                    ["mimeType"] = "image/png", ["base64"] = Convert.ToBase64String(png), ["bytes"] = png.Length,
+                    ["width"] = input.width, ["height"] = input.height, ["captureKind"] = "camera",
+                    ["context"] = RevRenderInspection.FrameContext(), ["cameras"] = new[] { RevRenderInspection.CameraInfo(_camera) },
+                    ["showcase"] = State()
+                };
+                return receipt;
+            }
+            finally
+            {
+                _camera.targetTexture = previous;
+                _camera.aspect = aspect;
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(target);
+                if (pixels)
+                {
+                    Destroy(pixels);
+                }
+            }
+        }
+#endif
+    }
+}

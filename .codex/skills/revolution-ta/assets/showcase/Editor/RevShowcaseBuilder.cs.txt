@@ -1,0 +1,419 @@
+// ============================================================
+// RevShowcaseBuilder.cs —— 由一份方案生成可继续编辑的 Unity 场景。
+// 场景和材质有明确的输出目录。已有场景和用户资产留在各自的所有者手里。
+// ============================================================
+
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Revolution.Editor;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace Revolution.Demo.Showcase
+{
+    /// <summary>在 Editor 中把独立展示方案转换成可播放的场景。</summary>
+    public static class RevShowcaseBuilder
+    {
+        /// <summary>本项目的发光 Shader 名称，用于给粒子创建材质。</summary>
+        private const string AccentShaderName = "Revolution/TA/Showcase Accent";
+
+        /// <summary>同一请求携带方案和生成目录，由工具通过 JSON 传入。</summary>
+        [Serializable]
+        public sealed class BuildInput
+        {
+            /// <summary>包含镜头和素材路径的方案正文。</summary>
+            public string recipeJson;
+            /// <summary>已存在的 Assets 子目录，生成器以标识建子目录。</summary>
+            public string parent;
+        }
+
+        /// <summary>可用于打开玩家场景的构建回执。</summary>
+        [Serializable]
+        public sealed class BuildReceipt
+        {
+            /// <summary>构建的方案标识。</summary>
+            public string id;
+            /// <summary>工程相对场景路径。</summary>
+            public string scene;
+            /// <summary>生成材质与场景的目录。</summary>
+            public string folder;
+            /// <summary>场景绑定的镜头数。</summary>
+            public int shots;
+        }
+
+        /// <summary>通过编辑器注册能力生成场景。在预检完成前不写入项目。</summary>
+        [RevAutomationAction("ta.showcase.build", Environment = "edit", Confirm = true, InputType = typeof(BuildInput),
+            OutputType = typeof(BuildReceipt), Description = "从已验证的展示方案生成可编辑的场景和材质")]
+        public static object BuildFromRequest(RevAutomationRequest request)
+        {
+            var input = JsonUtility.FromJson<BuildInput>(request.payloadJson);
+            var recipe = JsonUtility.FromJson<RevShowcaseRecipe>(input.recipeJson);
+            return Build(recipe, input.parent);
+        }
+
+        /// <summary>构建单个完整场景。成功时绑定固定路径，失败时归还生成器拥有的产物与活动场景。</summary>
+        public static BuildReceipt Build(RevShowcaseRecipe recipe, string parent)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                throw new InvalidOperationException("生成展示场景需要稳定的编辑态。");
+            }
+            Validate(recipe);
+            Scene previous = SceneManager.GetActiveScene();
+            // 独占的批处理工程可能刚从空目录打开。在线会话要保住已打开的场景。
+            bool newBatchProject = Application.isBatchMode && SceneManager.sceneCount == 1
+                && string.IsNullOrEmpty(previous.path) && !previous.isDirty;
+            if (!newBatchProject && Enumerable.Range(0, SceneManager.sceneCount).Any(index => string.IsNullOrEmpty(SceneManager.GetSceneAt(index).path)))
+            {
+                throw new InvalidOperationException("当前有未经保存命名的场景。请使用已保存的独立场景或专用批处理工程。");
+            }
+            if (string.IsNullOrEmpty(parent) || !(parent == "Assets" || parent.StartsWith("Assets/", StringComparison.Ordinal))
+                || parent.Split('/').Any(part => part == ".." || part == "." || part == "") || parent.Contains('\\')
+                || !AssetDatabase.IsValidFolder(parent))
+            {
+                throw new ArgumentException("生成目录的父路径必须是工程内已存在的 Assets 目录。");
+            }
+
+            GameObject prefab = LoadOptional<GameObject>(recipe.actorPrefab);
+            AnimationClip clip = LoadOptional<AnimationClip>(recipe.animationClip);
+            AudioClip music = LoadOptional<AudioClip>(recipe.musicClip);
+            AudioClip cue = LoadOptional<AudioClip>(recipe.cueClip);
+            if (clip && !prefab)
+            {
+                throw new ArgumentException("接入动作片段时需指定对应的角色 Prefab。");
+            }
+
+            Shader litShader = FindLitShader();
+            Shader accentShader = Shader.Find(AccentShaderName);
+            if (!litShader || !accentShader || !litShader.isSupported || !accentShader.isSupported
+                || ShaderUtil.ShaderHasError(litShader) || ShaderUtil.ShaderHasError(accentShader))
+            {
+                throw new InvalidOperationException("当前管线的基础材质或发光 Shader 尚未通过导入。");
+            }
+
+            string folder = $"{parent}/{recipe.id}";
+            if (AssetDatabase.IsValidFolder(folder) || AssetDatabase.LoadMainAssetAtPath(folder))
+            {
+                throw new InvalidOperationException("输出已存在。请选择新的标识保存一份草稿。");
+            }
+            string folderGuid = AssetDatabase.CreateFolder(parent, recipe.id);
+            if (string.IsNullOrEmpty(folderGuid) || AssetDatabase.GUIDToAssetPath(folderGuid) != folder)
+            {
+                throw new InvalidOperationException("创建输出目录失败。");
+            }
+
+            Scene scene = default;
+            bool saved = false;
+            try
+            {
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, newBatchProject ? NewSceneMode.Single : NewSceneMode.Additive);
+                SceneManager.SetActiveScene(scene);
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = new Color(.25f, .30f, .39f);
+                RenderSettings.skybox = null;
+
+                Material body = CreateMaterial(litShader, recipe.bodyColor, .68f, .67f, $"{folder}/Armor.mat");
+                Material trim = CreateMaterial(litShader, new Color(.72f, .43f, .22f), .45f, .56f, $"{folder}/Trim.mat");
+                Material stage = CreateMaterial(litShader, new Color(.045f, .081f, .12f), .2f, .32f, $"{folder}/Stage.mat");
+                var glow = new Material(accentShader) { name = "Showcase Accent" };
+                glow.SetColor("_Tint", recipe.accentColor);
+                AssetDatabase.CreateAsset(glow, $"{folder}/Accent.mat");
+
+                var root = new GameObject("Showcase");
+                Transform rig = Child(root.transform, "Turntable");
+                GameObject model = prefab ? PrefabUtility.InstantiatePrefab(prefab, rig) as GameObject : MakeActor(rig, body, trim);
+                model.transform.localScale *= recipe.actorScale;
+                if (clip)
+                {
+                    foreach (Animator animator in model.GetComponentsInChildren<Animator>(true))
+                    {
+                        animator.enabled = false;
+                    }
+                    foreach (Animation animation in model.GetComponentsInChildren<Animation>(true))
+                    {
+                        animation.enabled = false;
+                    }
+                }
+
+                MakeStage(root.transform, stage, trim);
+                Camera camera = Child(root.transform, "Showcase Camera").gameObject.AddComponent<Camera>();
+                camera.gameObject.tag = "MainCamera";
+                camera.gameObject.AddComponent<AudioListener>();
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = recipe.background;
+                camera.nearClipPlane = .05f;
+                camera.farClipPlane = 70f;
+                camera.transform.position = new Vector3(0f, 2.35f, -6f);
+                camera.transform.LookAt(Vector3.up * 1.12f);
+                Light key = MakeLight(root.transform, "Key", new Vector3(31, -28, 0), new Color(1f, .87f, .75f), 1.15f);
+                key.shadows = LightShadows.Soft;
+                MakeLight(root.transform, "Fill", new Vector3(14, 45, 0), new Color(.55f, .78f, 1f), .52f);
+                MakeLight(root.transform, "Rim", new Vector3(35, 163, 0), new Color(.36f, .91f, 1f), 1.2f);
+                ParticleSystem particles = MakeBurst(root.transform, glow, recipe.seed);
+
+                var showcase = root.AddComponent<RevShowcase>();
+                MonoScript script = MonoScript.FromMonoBehaviour(showcase);
+                if (!script || script.GetClass() != typeof(RevShowcase))
+                {
+                    throw new InvalidOperationException("展示组件的 MonoScript 尚未正确导入。");
+                }
+                AudioSource musicSource = MakeAudio(root, music);
+                AudioSource cueSource = MakeAudio(root, cue);
+                showcase.Configure(recipe, camera, rig, model, clip, key, particles, musicSource, cueSource);
+
+                string scenePath = $"{folder}/Showcase.unity";
+                if (!EditorSceneManager.SaveScene(scene, scenePath))
+                {
+                    throw new InvalidOperationException("场景保存失败。");
+                }
+                saved = true;
+                return new BuildReceipt { id = recipe.id, scene = scenePath, folder = folder, shots = recipe.shots.Length };
+            }
+            finally
+            {
+                if (previous.IsValid() && previous.isLoaded)
+                {
+                    SceneManager.SetActiveScene(previous);
+                }
+                if (!newBatchProject && scene.IsValid() && scene.isLoaded)
+                {
+                    EditorSceneManager.CloseScene(scene, true);
+                }
+                if (!saved && AssetDatabase.GUIDToAssetPath(folderGuid) == folder)
+                {
+                    // 只归还这个请求创建的目录。
+                    AssetDatabase.DeleteAsset(folder);
+                }
+            }
+        }
+
+        /// <summary>核对时间轴和值域。每个镜头完整覆盖自己的帧，待机边界正好切镜。</summary>
+        private static void Validate(RevShowcaseRecipe recipe)
+        {
+            if (recipe == null || recipe.version != 1 || string.IsNullOrEmpty(recipe.id)
+                || !Regex.IsMatch(recipe.id, "^[a-z][a-z0-9-]{0,47}$") || string.IsNullOrWhiteSpace(recipe.title)
+                || recipe.fps < 1 || recipe.fps > 120 || recipe.durationFrames < 2 || recipe.durationFrames > 12000
+                || recipe.idleStartFrame < 1 || recipe.idleStartFrame >= recipe.durationFrames || recipe.burstFrame < 0
+                || recipe.burstFrame >= recipe.idleStartFrame || recipe.cueFrame < 0 || recipe.cueFrame >= recipe.idleStartFrame
+                || recipe.seed <= 0 || !InRange(recipe.actorScale, .01f, 100f)
+                || recipe.shots == null || recipe.shots.Length < 2 || recipe.shots.Length > 32)
+            {
+                throw new ArgumentException("展示方案标识、时钟或帧范围无效。");
+            }
+
+            int next = 0;
+            bool idleCut = false;
+            foreach (RevShowcaseShot shot in recipe.shots)
+            {
+                if (shot == null || string.IsNullOrWhiteSpace(shot.name) || shot.start != next || shot.end <= shot.start
+                    || shot.end > recipe.durationFrames || !InRange(shot.keyLight, 0f, 8f) || !InRange(shot.accent, 0f, 2f)
+                    || !LensValid(shot.from) || !LensValid(shot.to))
+                {
+                    throw new ArgumentException($"镜头配置在帧 {next} 缺失、重叠或超出可用范围。");
+                }
+                next = shot.end;
+                idleCut |= shot.start == recipe.idleStartFrame;
+            }
+            if (next != recipe.durationFrames || !idleCut)
+            {
+                throw new ArgumentException("镜头需覆盖全部时间轴，并包含独立的待机镜。");
+            }
+        }
+
+        /// <summary>比较闭区间并拒绝 NaN 和无穷值。</summary>
+        private static bool InRange(float value, float min, float max) => value >= min && value <= max;
+
+        /// <summary>检查米和度的可用区间，避免相机与关注点重合。</summary>
+        private static bool LensValid(RevShowcaseLens lens) => lens != null && InRange(lens.yaw, -360f, 360f)
+            && InRange(lens.pitch, -75f, 75f) && InRange(lens.distance, .2f, 60f) && InRange(lens.lookHeight, -10f, 20f)
+            && InRange(lens.fov, 15f, 100f);
+
+        /// <summary>通过真实 Unity 资产路径装配可选资源。空路径正常，非空缺件在生成前拒绝。</summary>
+        private static T LoadOptional<T>(string path) where T : Object
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return null;
+            }
+            if (!path.StartsWith("Assets/", StringComparison.Ordinal) || path.Contains('\\')
+                || path.Split('/').Any(part => part == ".." || part == "." || part == ""))
+            {
+                throw new ArgumentException($"资源路径需要指向当前工程的 Assets。{path}");
+            }
+            var value = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (!value || (value is GameObject && !path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ArgumentException($"没有找到所需的 {typeof(T).Name}。{path}");
+            }
+            return value;
+        }
+
+        /// <summary>按已启用管线取对应的 Lit Shader。定制管线可在项目中替换此入口。</summary>
+        private static Shader FindLitShader()
+        {
+            var pipeline = GraphicsSettings.currentRenderPipeline;
+            if (!pipeline)
+            {
+                return Shader.Find("Standard");
+            }
+            string name = pipeline.GetType().Name;
+            if (name == "UniversalRenderPipelineAsset")
+            {
+                return Shader.Find("Universal Render Pipeline/Lit");
+            }
+            if (name == "HDRenderPipelineAsset")
+            {
+                return Shader.Find("HDRP/Lit");
+            }
+            throw new InvalidOperationException("请在项目接线中给当前定制管线选择 Lit Shader。");
+        }
+
+        /// <summary>创建场景私有材质。只写当前 Lit Shader 支持的参数。</summary>
+        private static Material CreateMaterial(Shader shader, Color color, float metal, float smoothness, string path)
+        {
+            var material = new Material(shader) { name = System.IO.Path.GetFileNameWithoutExtension(path) };
+            material.SetColor(material.HasProperty("_BaseColor") ? "_BaseColor" : "_Color", color);
+            if (material.HasProperty("_Metallic"))
+            {
+                material.SetFloat("_Metallic", metal);
+            }
+            if (material.HasProperty("_Smoothness"))
+            {
+                material.SetFloat("_Smoothness", smoothness);
+            }
+            if (material.HasProperty("_Glossiness"))
+            {
+                material.SetFloat("_Glossiness", smoothness);
+            }
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        /// <summary>创建属于当前根的子对象，保留本地坐标和单位。</summary>
+        private static Transform Child(Transform parent, string name)
+        {
+            var child = new GameObject(name).transform;
+            child.SetParent(parent, false);
+            return child;
+        }
+
+        /// <summary>给示例舞台摆放几何体。移除默认碰撞体，整个示例只负责展示。</summary>
+        private static GameObject Shape(Transform parent, PrimitiveType type, string name, Vector3 position, Vector3 scale, Material material)
+        {
+            GameObject instance = GameObject.CreatePrimitive(type);
+            instance.name = name;
+            instance.transform.SetParent(parent, false);
+            instance.transform.localPosition = position;
+            instance.transform.localScale = scale;
+            instance.GetComponent<Renderer>().sharedMaterial = material;
+            Object.DestroyImmediate(instance.GetComponent<Collider>());
+            return instance;
+        }
+
+        /// <summary>没有外部 Prefab 时搭出观测员的装甲剪影，保留可替换的独立角色根。</summary>
+        private static GameObject MakeActor(Transform parent, Material body, Material trim)
+        {
+            Transform actor = Child(parent, "Observatory Guard");
+            Shape(actor, PrimitiveType.Capsule, "Torso", new Vector3(0, 1.26f, 0), new Vector3(.65f, .49f, .45f), body);
+            Shape(actor, PrimitiveType.Sphere, "Helmet", new Vector3(0, 1.90f, 0), new Vector3(.48f, .53f, .46f), body);
+            Shape(actor, PrimitiveType.Cube, "Faceplate", new Vector3(0, 1.91f, -.21f), new Vector3(.36f, .11f, .075f), trim);
+            Shape(actor, PrimitiveType.Cylinder, "Chest Lens", new Vector3(0, 1.35f, -.258f), new Vector3(.27f, .04f, .27f), trim)
+                .transform.localRotation = Quaternion.Euler(90, 0, 0);
+            Shape(actor, PrimitiveType.Cube, "Belt", new Vector3(0, .97f, 0), new Vector3(.58f, .13f, .45f), trim);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Shape(actor, PrimitiveType.Sphere, "Pauldron", new Vector3(side * .41f, 1.48f, .04f), new Vector3(.35f, .28f, .41f), trim);
+                Shape(actor, PrimitiveType.Capsule, "Arm", new Vector3(side * .52f, 1.18f, -.015f), new Vector3(.23f, .36f, .25f), body)
+                    .transform.localRotation = Quaternion.Euler(-17, 0, side * 17);
+                Shape(actor, PrimitiveType.Capsule, "Leg", new Vector3(side * .19f, .54f, 0), new Vector3(.29f, .43f, .27f), body);
+                Shape(actor, PrimitiveType.Cube, "Boot", new Vector3(side * .22f, .18f, -.09f), new Vector3(.31f, .17f, .47f), trim);
+                Shape(actor, PrimitiveType.Cube, "Back fin", new Vector3(side * .37f, 1.42f, .28f), new Vector3(.19f, 1.05f, .095f), body)
+                    .transform.localRotation = Quaternion.Euler(6, 0, side * -21);
+            }
+            return actor.gameObject;
+        }
+
+        /// <summary>布置地面、底座和远景轮廓。切换角色时舞台保持稳定。</summary>
+        private static void MakeStage(Transform parent, Material baseMaterial, Material trim)
+        {
+            Transform stage = Child(parent, "Observatory Stage");
+            Shape(stage, PrimitiveType.Cube, "Floor", new Vector3(0, -.23f, 1.9f), new Vector3(21, .2f, 18), baseMaterial);
+            Shape(stage, PrimitiveType.Cylinder, "Platform", new Vector3(0, -.04f, 0), new Vector3(3.05f, .14f, 3.05f), baseMaterial);
+            Shape(stage, PrimitiveType.Cylinder, "Platform Band", new Vector3(0, .025f, 0), new Vector3(2.95f, .026f, 2.95f), trim);
+            Shape(stage, PrimitiveType.Cylinder, "Platform Top", new Vector3(0, .07f, 0), new Vector3(2.82f, .025f, 2.82f), baseMaterial);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Shape(stage, PrimitiveType.Cube, "Outer column", new Vector3(side * 2.3f, 1.25f, 2.35f), new Vector3(.54f, 2.8f, .54f), baseMaterial);
+                Shape(stage, PrimitiveType.Cube, "Column inlay", new Vector3(side * 2.3f, 1.63f, 2.05f), new Vector3(.10f, 1.55f, .08f), trim);
+                Shape(stage, PrimitiveType.Cube, "Distant pillar", new Vector3(side * 3.7f, 1.7f, 4.65f), new Vector3(.75f, 3.8f, .75f), baseMaterial);
+            }
+        }
+
+        /// <summary>方向光使用独立对象，角色拖动时保持舞台方向。</summary>
+        private static Light MakeLight(Transform parent, string name, Vector3 angle, Color color, float intensity)
+        {
+            Transform node = Child(parent, name);
+            node.rotation = Quaternion.Euler(angle);
+            var light = node.gameObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = color;
+            light.intensity = intensity;
+            return light;
+        }
+
+        /// <summary>配置一个有界、可重播的粒子发射器。入场时刻由展示宿主决定。</summary>
+        private static ParticleSystem MakeBurst(Transform parent, Material material, int seed)
+        {
+            Transform node = Child(parent, "Lantern Sparks");
+            node.localPosition = new Vector3(0f, 1.16f, .05f);
+            ParticleSystem particles = node.gameObject.AddComponent<ParticleSystem>();
+            var main = particles.main;
+            main.duration = 2f;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.65f, 1.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(.4f, 1.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.024f, .064f);
+            main.maxParticles = 72;
+            var shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 1.12f;
+            shape.rotation = new Vector3(90, 0, 0);
+            var emission = particles.emission;
+            emission.rateOverTime = 0;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)48) });
+            particles.useAutoRandomSeed = false;
+            particles.randomSeed = (uint)seed;
+            // 以生命期顶点 Alpha 淡出，保留配方颜色和 Renderer 实际发光参数。
+            var color = particles.colorOverLifetime;
+            color.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(.9f, 0f), new GradientAlphaKey(1f, .2f), new GradientAlphaKey(0f, 1f) });
+            color.color = new ParticleSystem.MinMaxGradient(gradient);
+            var renderer = node.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            return particles;
+        }
+
+        /// <summary>只有配置真实音频时才建立音源。场景的宿主和该音源共用寿命。</summary>
+        private static AudioSource MakeAudio(GameObject root, AudioClip clip)
+        {
+            if (!clip)
+            {
+                return null;
+            }
+            var source = root.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            return source;
+        }
+    }
+}

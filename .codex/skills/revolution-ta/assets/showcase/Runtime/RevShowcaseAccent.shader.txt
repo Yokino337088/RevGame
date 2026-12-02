@@ -1,0 +1,60 @@
+// 用顶点色做透明特效，强度由展示时钟驱动。RGB 为发光贡献，Alpha 保存粒子淡出。
+Shader "Revolution/TA/Showcase Accent"
+{
+    Properties
+    {
+        _Tint ("淡出颜色", Color) = (0.4, 0.86, 1, 0.85)
+        _Strength ("发光强度", Range(0, 2)) = 0.5
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" }
+        Pass
+        {
+            Name "Additive"
+            Blend SrcAlpha One
+            ZWrite Off
+            Cull Off
+
+            CGPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "UnityCG.cginc"
+
+            // 方案颜色按 Unity 的材质颜色属性解释，强度由 Renderer 覆盖。
+            float4 _Tint;
+            float _Strength;
+
+            // 输入顶点色包含粒子系统的生命期 Alpha。
+            struct Attributes
+            {
+                float4 position : POSITION;
+                fixed4 color : COLOR;
+            };
+
+            // 传递裁剪空间位置和插值后的粒子颜色。
+            struct Varyings
+            {
+                float4 position : SV_POSITION;
+                fixed4 color : COLOR;
+            };
+
+            // 保留真实深度，让角色可遮挡身后的发光粒子。
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                output.position = UnityObjectToClipPos(input.position);
+                output.color = input.color;
+                return output;
+            }
+
+            // Alpha 只影响本次叠加的贡献，场景颜色留在目标缓冲。
+            half4 Frag(Varyings input) : SV_Target
+            {
+                return half4(input.color.rgb * _Tint.rgb * _Strength, input.color.a * _Tint.a);
+            }
+            ENDCG
+        }
+    }
+    Fallback Off
+}

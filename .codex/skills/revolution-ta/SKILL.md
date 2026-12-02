@@ -1,6 +1,6 @@
 ---
 name: revolution-ta
-description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收 Shader、材质、纹理和渲染特效。涵盖 ShaderLab/HLSL、Shader Graph、风格化与地表分层、校色、法线和 Shader 动效烘焙、贴花与体积、透明合成、图集与距离场、画面闪烁与 TAA、VAT 与 VFX Graph、植被 LOD、GPU 驱动、AB 变体及移动端性能。
+description: 在 Unity 与 Revolution 项目中从零设计和制作角色展示、入场和待机，并按参考移植和验收镜头、灯光、Shader、材质、纹理与渲染特效。涵盖 ShaderLab/HLSL、Shader Graph、风格化与地表分层、校色、法线和 Shader 动效烘焙、贴花与体积、透明合成、图集与距离场、画面闪烁与 TAA、VAT 与 VFX Graph、植被 LOD、GPU 驱动、AB 变体及移动端性能。
 ---
 
 # Revolution-TA · Unity 技术美术
@@ -16,6 +16,8 @@ description: 在 Unity 与 Revolution 项目中设计、实现、调试和验收
 
 | 当前工作 | 读取入口 |
 |---|---|
+| 设计或复刻角色展示、分镜、过场、灯光、声音与待机 | [角色展示的设计与移植](references/showcase-production.md) |
+| 安装模板、自动生成场景、GM 取样与同机位对拍 | [展示工具的生成与验收](references/showcase-automation.md) |
 | C# 状态改变 Shader 参数、共享材质隔离或回池 | [RevShader 参数绑定](../revolution-framework/references/revshader.md) |
 | 新增 Shader、调整材质或复用一个视觉效果 | [Shader 与材质制作](references/shader-and-material.md) |
 | 卡通光照分带、描边、线框、素描或排线 | [风格化着色](references/stylized-shading.md) |

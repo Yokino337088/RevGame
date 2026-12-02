@@ -1,0 +1,8 @@
+{
+  "name": "RevShowcase.Runtime",
+  "rootNamespace": "Revolution.Demo.Showcase",
+  "references": [
+    "Revolution.Runtime"
+  ],
+  "autoReferenced": true
+}

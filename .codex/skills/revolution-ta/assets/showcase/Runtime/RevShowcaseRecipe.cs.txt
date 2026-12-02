@@ -1,0 +1,87 @@
+// RevShowcaseRecipe.cs —— 供编辑器生成和运行时取样共同读取的演出数据。
+
+using System;
+using UnityEngine;
+
+namespace Revolution.Demo.Showcase
+{
+    /// <summary>可由 JSON 导入的展示方案。时间区间右侧开区间，角度单位为度，距离单位为米。</summary>
+    [Serializable]
+    public sealed class RevShowcaseRecipe
+    {
+        /// <summary>方案格式版本。</summary>
+        public int version;
+        /// <summary>生成目录与验收使用的唯一标识。</summary>
+        public string id;
+        /// <summary>场景标题。</summary>
+        public string title;
+        /// <summary>设计意图，随场景保存供复盘。</summary>
+        public string purpose;
+        /// <summary>每秒包含的演出帧数。</summary>
+        public int fps;
+        /// <summary>时间轴的结束帧，不包含该帧。</summary>
+        public int durationFrames;
+        /// <summary>进入循环待机的边界帧。</summary>
+        public int idleStartFrame;
+        /// <summary>单次粒子发射的帧。</summary>
+        public int burstFrame;
+        /// <summary>发射器重播和取帧共用的非零种子。</summary>
+        public int seed;
+        /// <summary>角色模型相对于舞台的尺寸倍率。</summary>
+        public float actorScale;
+        /// <summary>可选角色 Prefab 的工程内资源路径。</summary>
+        public string actorPrefab;
+        /// <summary>可选动作片段的工程内资源路径。</summary>
+        public string animationClip;
+        /// <summary>可选配乐的工程内资源路径。</summary>
+        public string musicClip;
+        /// <summary>可选音效的工程内资源路径。</summary>
+        public string cueClip;
+        /// <summary>音效相对于首帧的延迟帧。</summary>
+        public int cueFrame;
+        /// <summary>相机清屏颜色。</summary>
+        public Color background;
+        /// <summary>默认模型的装甲颜色。</summary>
+        public Color bodyColor;
+        /// <summary>发光标记与粒子的颜色。</summary>
+        public Color accentColor;
+        /// <summary>按帧排列的连续镜头。</summary>
+        public RevShowcaseShot[] shots;
+    }
+
+    /// <summary>一个镜头内的镜头端点和灯光参数。切镜发生在下一个镜头的首帧。</summary>
+    [Serializable]
+    public sealed class RevShowcaseShot
+    {
+        /// <summary>镜头名，帧回执和方案共用。</summary>
+        public string name;
+        /// <summary>包含的首帧。</summary>
+        public int start;
+        /// <summary>不包含的结束帧。</summary>
+        public int end;
+        /// <summary>镜头起点。</summary>
+        public RevShowcaseLens from;
+        /// <summary>镜头最后一帧的构图。</summary>
+        public RevShowcaseLens to;
+        /// <summary>该镜头的主光强度。</summary>
+        public float keyLight;
+        /// <summary>该镜头的发光 Shader 强度。</summary>
+        public float accent;
+    }
+
+    /// <summary>以舞台原点为参考的取景配置。</summary>
+    [Serializable]
+    public sealed class RevShowcaseLens
+    {
+        /// <summary>绕舞台向上的轴旋转的角度。</summary>
+        public float yaw;
+        /// <summary>相机抬升角。</summary>
+        public float pitch;
+        /// <summary>相机至关注点的距离。</summary>
+        public float distance;
+        /// <summary>垂直视场角。</summary>
+        public float fov;
+        /// <summary>关注点相对于舞台底面的高度。</summary>
+        public float lookHeight;
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "RevShowcase.Editor",
+  "rootNamespace": "Revolution.Demo.Showcase",
+  "references": [
+    "Revolution.Editor",
+    "Revolution.Runtime",
+    "RevShowcase.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}
