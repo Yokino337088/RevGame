@@ -1,6 +1,6 @@
 # 全链路开发配方
 
-AI 从一句话需求做到可运行包的完整路径。所有命令都是 `<python> Revolution.RevCLI/rev.py --project <工程> ...`，下文省略这段前缀。
+AI 从一句话需求做到验证和提交的路径。所有命令都是 `<python> Revolution.RevCLI/rev.py --project <工程> ...`，下文省略这段前缀。
 
 **传参统一用 JSON 文件**：`--json` 的值是文件路径，不是 JSON 文本。把参数写进文件，再 `call <动作> --json <文件>`，中文和嵌套对象都不会被 shell 改坏。下文写的 `<参数>` 都是这个文件的内容。
 
@@ -11,7 +11,7 @@ AI 从一句话需求做到可运行包的完整路径。所有命令都是 `<py
 3. 搭场景：`scene new` → `scene compose` → `scene capture` 看结果 → `scene save`。
 4. 做资产：材质、动画、Prefab、UI。
 5. 验证：`editor play` → 读回或 GM → `editor stop`。
-6. 出包：`ship`。
+6. 交付：验收通过后按授权直接提交并推送。本轮生成的目标平台新版 AB 和清单随改动推送，游戏出包由用户在 GitHub Actions 手动启动。
 
 每一步都读回断言。写脚本成功不等于编译通过，编译通过不等于挂上了，挂上了不等于在运行。
 
@@ -156,7 +156,7 @@ clip.create → clip.curve → animator.create → animator.parameter → animat
 
 ## 一键打整包
 
-从用户当前打开的目标工程运行。先用 `editor status` 核对同一工程，Android 出包前按 [Android 构建与验包](android-build-and-verification.md) 隔离其他平台 AB。
+本机生成 Player 按用户本轮明确委托执行。从用户当前打开的目标工程运行，先用 `editor status` 核对同一工程。Android 出包前按 [Android 构建与验包](android-build-and-verification.md) 隔离其他平台 AB。
 
 ```text
 rev.py --project <当前工程绝对路径> --mode live ship --target StandaloneWindows64 --excel full --player <空目录>/Game.exe --backend il2cpp

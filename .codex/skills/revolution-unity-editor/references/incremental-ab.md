@@ -1,5 +1,7 @@
 # RevCLI 增量构建与发布 AB
 
+本轮交付目标需要更新 AB 时使用本配方。新版目标平台 AB 与对应源码、源资产、资源映射和构建清单一并校验、提交并推送，供所选提交的云端构建使用。游戏测试包或正式包由用户在 GitHub Actions 手动生成。 [框架最高开发规范](../../revolution-framework/SKILL.md#最高开发规范)
+
 使用 Python 3.10+。下例把 `<工程>` 替换为目标 Unity 工程路径，把平台替换为实际 BuildTarget。Windows Editor 的 AB 验收使用 `StandaloneWindows64`，Android 发布使用 `Android`。每个平台独立执行整条流程。
 
 ```powershell

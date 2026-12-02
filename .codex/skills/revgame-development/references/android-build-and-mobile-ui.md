@@ -4,7 +4,7 @@
 
 ## 构建与交付
 
-交付安卓测试包和正式包优先使用 [GitHub GameCI](gameci-build-delivery.md)。下列本机步骤用于环境排查及明确需要本机 Player 的验证。
+安卓测试包和正式包由用户在 [GitHub GameCI](gameci-build-delivery.md) 手动生成。本轮需要刷新 Android AB 时，随对应改动推送新版资源包和清单。下列本地 Player 和 APK 构建步骤按用户本轮明确委托执行。
 
 - 在原始 RevGame Git 工作区编写和修改 Unity 源码。Windows 英文目录联接可用于启动编辑器和打包。这两个入口共用工程文件和 `Library`。2026-11-24 的前台出包同时通过英文入口启动 Unity 安装和工程，随后用 RevCLI `--mode live` 核对编辑态与 Android 目标。RevMCP 可通过同一工程联接绑定，绑定后先发现实际能力。
 - 出包预检放在隔离 AB 和提交工单之前。2026-11-24 的再次构建中，SDK 33、Build Tools 34.0.0 和 Platform Tools 32.0.0 均已安装，Unity 仍在联网运行 `sdkmanager --list`。按 [SDK 清单和 Gradle 缓存预检](../../revolution-unity-editor/references/android-build-and-verification.md) 查实际工具和缓存。离线构建先验证本机 SDK 与 Gradle，再从英文安装及工程联接启动同一工程。最新一轮实际拿到 Unity `Succeeded`，0 错误、12 条警告。

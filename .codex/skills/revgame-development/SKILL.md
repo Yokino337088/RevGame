@@ -7,6 +7,14 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 用户可以直接描述需求、画面现象或验收目标。按现在要做的事选主技能，跨编辑、原生 AB、真机、性能或 Wiki 时再接相应专题。所有阶段按本项目的工具、资源与交付约定。 [技能联动表](../revolution-workflow/SKILL.md)
 
+## 最高交付规范
+
+**验收通过后直接推送，游戏出包由用户在 GitHub Actions 手动启动。** 完成本轮约定的验收和仓库检查后，按已有授权提交并推送。编辑器导入、脚本编译和 Play 属于开发验收。本地生成游戏测试包或正式包，以及代用户触发游戏出包流水线，仅在用户本轮明确委托对应动作时执行。推送触发的常规 CI 检查照常运行。
+
+**新版目标平台 AB 必须随本次改动一起推送。** 本轮交付的平台需要更新资源包时，按项目流程生成并校验该平台的 AssetBundle（AB）。将新版 AB、对应的资源映射和构建清单，与对应的源码和源资产一并提交推送。核对各自的构建目标、依赖和 SHA-256。依赖入库 AB 的云端出包从所选提交读取该平台的资源包。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范)
+
+## 开发与验收入口
+
 以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，再按 [项目地图](references/project-map.md) 找状态所有者。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。
 
 每个需求先设计验收。明确正常操作、拒绝和退出重入等相关用例，再查现有 GM 和测试接口能否覆盖。缺项随需求实现，通过现有注册入口补齐调用测试接口的 GM 指令。记录完整命令名、参数、前置条件、返回语义和执行示例，供用户和 AI 调用。测试夹具使用隔离数据并沿真实服务或流程入口执行。 [框架 Skill 最高开发规范](../revolution-framework/SKILL.md#最高开发规范) · [项目验收细则](references/project-acceptance.md#功能完整性与缺陷修复闭环)
@@ -24,7 +32,7 @@ Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用�
 | Shader、材质、纹理、特效或渲染排错 | [Revolution-TA](../revolution-ta/SKILL.md)。按场景选 [Shader 索引](../revolution-ta/references/revgame-catalog.md)、现有制作配方及目标画面验收。 |
 | 配置表、场景、Prefab、资源或 AB | [Unity 与资源迭代](references/unity-and-assets.md)。按需查 [编辑器 Skill](../revolution-unity-editor/SKILL.md) 和 [增量 AB 配方](../revolution-unity-editor/references/incremental-ab.md)。 |
 | Android ARM64 出包、SDK 与 Gradle 预检、包名与手机验包 | [Android 出包和真机回归](references/android-build-and-mobile-ui.md) |
-| 交付 Android／Windows 试用包或正式包 | [GitHub GameCI 出包和验包](references/gameci-build-delivery.md)。日常在 Editor 验收，交付包优先使用已选提交的云端流程 |
+| 交付 Android、Windows 或 WebGL 测试包或正式包 | 用户在 [GitHub GameCI 出包入口](references/gameci-build-delivery.md) 手动启动，AI 按本轮明确委托处理对应的打包动作 |
 | Play 验收、修 Bug、交付测试包 | [验收范围与交付](references/validation-and-delivery.md) 和命中的 [项目验收细则](references/project-acceptance.md)。缺陷闭环走 [自动化 Skill](../revolution-ai-automation/SKILL.md)。 |
 | WebGL 面板首开、画布、首次特效、慢帧、飘字或背景遮挡 | [官方 WebGL 性能专题](../revolution-performance/references/webgl-performance.md) · [RevGame 入口与验收](references/web-and-gpu-performance.md)。按目标设备核对真实 AB、画面、帧间隔和反馈等待。 |
 | Windows Editor、独立包或安卓真机性能 | [Windows](../revolution-performance/references/windows-performance.md) · [安卓](../revolution-performance/references/android-performance.md)。从相应平台的实包、帧间隔和退出快照核对条件。通用做法见 [CPU、GPU 与内存](../revolution-performance/references/common-performance.md)。 |

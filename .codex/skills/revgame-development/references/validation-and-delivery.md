@@ -9,7 +9,7 @@
 | 技能/文档/目录索引 | 内容、链接存在、路径/版本准确、技能校验器；移动资产检查 GUID | Unity 编译、Play 或业务已通过 |
 | 六章纯规则、伤害、缓存、AI | 可用的既有 `RevGame_Client/Tests/CombatAttackRegression` 或对应规则检查；正常与拒绝前后状态 | 离线通过不代表图形、AB、真机性能通过 |
 | 玩家业务入口、成长、暂停/保存 | 真实入口的正常与拒绝路径；受影响状态、资源/库存变化、退出/重入 | true/accepted、日志无报错不能代替业务后置 |
-| UI/Prefab/场景/图集/Shader/字体/音频 | Unity 编译与字段读回；真实画面与绑定；资源变更冷 AB，首开与重入；动态效果 GIF | Editor 直读与单帧图不代表冷加载/动态/目标平台通过 |
+| UI/Prefab/场景/图集/Shader/字体/音频 | Unity 编译与字段读回、真实画面与绑定、首开与重入。按本轮范围检查动态画面及目标 AB 冷启动 | Editor 直读与单帧图不代表冷加载/动态/目标平台通过 |
 | 流程与资源交割 | `IsTransitioning=false`、Screen/真实场景一致、面板/棋子可画；取消/失败清理 | EnterBattle/EnterEndless/ReturnHome 返回 true 只表示请求接受 |
 | 无尽独有规则 | 独立 seed 与 isolated 局，棋心/成长/波次/存档对应断言；涉及共用模型时加远征回归 | 无尽策划建议值不是验收阈值，工作区实现不是已推送能力 |
 | 九路围棋、联机和外部 Agent | 先核对棋规和拒绝无副作用；联机用真实连接验证双方已接受序号、指纹、终局、重连和清理。真实 Agent 单列合法性、超时与回退 | HTTP 200、单端动作成功或同机探针不能证明双端一致、真机或跨设备可用 |
@@ -22,7 +22,7 @@
 
 **Unity 制作/导表/构建优先 RevCLI；实际游戏 GM/UI/跨帧回归按当前 AGENTS 优先 RevMCP。** 这项项目约束覆盖通用技能“轻量游戏测试默认 CLI”的示例。用户本次明确指定其它通道时按用户要求，同时保留断言、等待和清理。
 
-验收默认在 Unity Editor Play 完成。明确需要交付测试包或验证独立 Player 行为时，将新包输出到仓库根的 `打包测试(不入库)/<任务名>/`。选择构建或增量更新方式时查阅[项目验收细则](project-acceptance.md#unity-play-与测试包交付)。
+验收默认在 Unity Editor Play 完成，通过后按授权直接推送。新版目标平台 AB 和清单随改动提交。用户手动启动 GitHub Actions 出包，本轮明确委托本机出包时，新包输出到 `打包测试(不入库)/<任务名>/`。使用现有 Player 或 AB 验收时核对版本与资源是否覆盖本次改动。 [项目验收细则](project-acceptance.md#unity-play-与测试包交付)
 
 1. 目标为 `RevGame_Client/UnityProject/RevGame.Unity`，MCP 入口为相邻 `Revolution.RevMCP/rev_mcp.py`。有现存连接时复用；否则按联动技能连接一份常驻 stdio，不逐条重启短命服务。若先需恢复编辑器连接，使用 RevCLI connect。
 2. 执行真实 `rev_discover`。使用本次工具 schema 支持的 query/target 筛选，不凭离线清单或源码属性推定运行期注册。编辑态缺 GM 如实报告；启动 Play 后及编译/重载后重新发现。
