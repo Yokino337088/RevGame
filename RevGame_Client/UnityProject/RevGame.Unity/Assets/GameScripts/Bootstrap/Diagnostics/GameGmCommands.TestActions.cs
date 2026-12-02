@@ -90,6 +90,7 @@ namespace RevGame.Bootstrap
             {
                 "lobby.presentation-preview",
                 "lobby.yaya-state",
+                "lobby.yaya-idle-cycle",
             }),
             ("对照验收", new[]
             {
@@ -323,7 +324,7 @@ namespace RevGame.Bootstrap
         /// <summary>标记需要等待多个帧的已审核动作，避免同时启动两份由 GM 持有的跨帧测试。</summary>
         private static bool IsTestOperation(string action)
         {
-            return action is "game.scope-check" or "pvp.ui-handoff-check" or "pvp.ui-list-compare";
+            return action is "game.scope-check" or "lobby.yaya-idle-cycle" or "pvp.ui-handoff-check" or "pvp.ui-list-compare";
         }
 
         /// <summary>GM 先回执接单，后续帧追踪同一个操作及从接单开始新增的错误。</summary>

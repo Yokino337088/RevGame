@@ -73,6 +73,8 @@ namespace RevGame.Bootstrap
             }, readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("ui.mobile-panels", "只读当前面板的安全设计框和全屏遮罩覆盖", Empty, _ => RevGame.UI.GameMobileLayout.InspectMobilePanels(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-state", "只读StartScene实际场景对象、背景遮罩、待机与HomePanel无旧背景", Empty, _ => LobbySnapshot(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("lobby.yaya-idle-cycle", "在真实大厅逐帧验收鸦鸦的三次待机循环，返回帧间隔和接缝",
+                Empty, _ => new LobbyYayaIdleCycleCheck(), owner: Owner);
 #if UNITY_EDITOR
             const string portraitSchema = "{\"type\":\"object\",\"properties\":{\"fixture\":{\"type\":\"string\",\"enum\":[\"none\",\"episode\",\"line\",\"default\"]}},\"required\":[\"fixture\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("story.presentation-preview", "隔离Play修改立绘配置并调用正式播放，cleanup恢复", portraitSchema, json => StoryPresentationPreview.Portrait(JsonUtility.FromJson<PresentationArgs>(json).fixture), owner: Owner);

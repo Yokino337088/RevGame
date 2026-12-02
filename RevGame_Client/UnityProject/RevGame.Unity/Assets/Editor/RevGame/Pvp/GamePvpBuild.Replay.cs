@@ -110,7 +110,7 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>搭好用于虚拟列表的滚动视口和离屏模板，首行从视口上缘开始排列。</summary>
+        /// <summary>搭好回放滚动视口和纸底模板。两行文字在底图中央排列，行间距由虚拟列表统一控制。</summary>
         private static void BuildReplayRows(Transform card)
         {
             RectTransform area = Rect("Replays", card, .11f, .22f, .89f, .80f);
@@ -122,16 +122,21 @@ namespace RevGame.Editor
             scroll.viewport.gameObject.AddComponent<RectMask2D>();
             scroll.content = Rect("Content", scroll.viewport, 0, 1, 1, 1);
             scroll.content.pivot = new Vector2(.5f, 1f);
-            Button row = Button("Row", scroll.content, "", 0, 1, 1, 1, 28, MenuActionSprite);
-            var rowRect = (RectTransform)row.transform;
-            rowRect.pivot = new Vector2(.5f, 1f);
-            rowRect.sizeDelta = new Vector2(0, 78f);
-            FitMenuSlices((Image)row.targetGraphic, rowRect.sizeDelta.y);
-            Text caption = row.GetComponentInChildren<Text>(true);
+            // 用户给的纸底已有共享 Sprite 和切片边界。留出行间距并让文字区域两侧等宽。
+            RectTransform row = Rect("Row", scroll.content, 0, 1, 1, 1);
+            row.pivot = new Vector2(.5f, 1f);
+            row.sizeDelta = new Vector2(0, DuelReplayLibraryPart.RowHeight - 8f);
+            Image image = Plate(row, "UI_achieveItem_imgBK", Color.white, true);
+            FitMenuSlices(image, row.sizeDelta.y);
+            row.gameObject.AddComponent<Button>().targetGraphic = image;
+
+            Text caption = Label("label", row, "", .05f, .09f, .95f, .91f, 30, true);
             caption.supportRichText = false;
             caption.resizeTextForBestFit = true;
             caption.resizeTextMinSize = 18;
-            caption.resizeTextMaxSize = 28;
+            caption.resizeTextMaxSize = 30;
+            caption.verticalOverflow = VerticalWrapMode.Truncate;
+            caption.lineSpacing = 1.08f;
             row.gameObject.SetActive(false);
         }
     }

@@ -241,6 +241,15 @@ namespace RevGame.View
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>借用当前实际播放的大厅 Animator 和绘制者，仅供逐帧检查，离开大厅后调用方应结束采样。</summary>
+        internal bool TryGetYayaIdleForCheck(out Animator animator, out SpriteRenderer renderer)
+        {
+            animator = yayaAnimator;
+            renderer = yayaRenderer;
+            return Ready && animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null
+                && renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy;
+        }
+
         /// <summary>返回实际绘制的立绘边界，供自动化核对 UI 覆盖和安全区。</summary>
         internal bool TryGetYayaScreenBounds(out Rect rect)
         {

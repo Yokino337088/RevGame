@@ -5,6 +5,7 @@ using System.IO;
 using RevGame.Core;
 using RevGame.Pvp.Duel;
 using RevGame.Services;
+using RevGame.UI;
 using RevGame.View;
 using Revolution;
 using UnityEngine;
@@ -30,7 +31,7 @@ namespace RevGame.Pvp
                     DuelReplayStore.TestDirectory ??= Path.Combine(Application.temporaryCachePath, ReplayCheckFolderPrefix + Guid.NewGuid().ToString("N"));
                     return Result(true, "已选择隔离存档");
                 }, owner: Owner);
-            RevRuntimeAutomation.Register("pvp.duel-replay-state", "只读实际存档头和播放到的已校验帧",
+            RevRuntimeAutomation.Register("pvp.duel-replay-state", "只读实际存档头、显示的列表行和播放到的已校验帧",
                 Empty, _ =>
                 {
                     var view = UnityEngine.Object.FindObjectOfType<PvpDuelView>();
@@ -49,7 +50,8 @@ namespace RevGame.Pvp
                         ["hash"] = view?.ReplaySnapshotForCheck.Hash ?? 0,
                         ["error"] = view?.ReplayErrorForCheck ?? "",
                         ["resultVisible"] = view?.HudPanel?.ResultVisible ?? false,
-                        ["canSave"] = Service.CanSaveDuelReplay
+                        ["canSave"] = Service.CanSaveDuelReplay,
+                        ["archive"] = UnityEngine.Object.FindObjectOfType<DuelReplayLibraryPart>()?.RowsSnapshotForCheck()
                     };
                 }, readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-replay-test-cleanup", "回到空闲大厅后清理本轮隔离录像；可重复调用",

@@ -1,4 +1,7 @@
 using System;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+using System.Collections.Generic;
+#endif
 using System.Globalization;
 using RevGame.Flow;
 using RevGame.Pvp;
@@ -15,12 +18,14 @@ namespace RevGame.UI
     public sealed class DuelReplayLibraryPart : RevUIPart
     {
         /// <summary>按参考设计框的像素定义一行，占用高度也用于滚轮步长。</summary>
-        private const float RowHeight = 84f;
+        public const float RowHeight = 104f;
         /// <summary>本次打开使用的虚拟列表，关闭时释放行与监听。</summary>
         private RevUIVirtualList<DuelReplayInfo> _rows;
         /// <summary>档案图集只在本次打开时持有，等真实图集就绪后才显示纸面。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _archiveAtlas;
-        /// <summary>安全设计框。独立图集未就绪时只显示宿主遮罩。</summary>
+        /// <summary>纸底使用共享菜单图集。档案可从决斗结算打开，独立持有本次所需图集。</summary>
+        private GameSpriteAtlasService.ScopedAtlasLease _rowAtlas;
+        /// <summary>安全设计框。档案与纸底图集未就绪时只显示宿主遮罩。</summary>
         [RevBind("SafeFrame")] private GameObject _frame;
         /// <summary>预制体中的滚动区域，视口不覆盖标题、关闭按钮和档案插画。</summary>
         [RevBind("SafeFrame/Card/Replays")] private ScrollRect _scroll;
@@ -49,7 +54,7 @@ namespace RevGame.UI
             _scroll.scrollSensitivity = RowHeight;
         }
 
-        /// <summary>先挡住宿主输入，等档案独立图集就绪后再首次显示内容。</summary>
+        /// <summary>先挡住宿主输入，等档案和列表纸底图集就绪后再首次显示内容。</summary>
         protected override void OnPartOpen()
         {
             transform.SetAsLastSibling();
@@ -57,16 +62,20 @@ namespace RevGame.UI
             RevealArchiveAsync().Forget();
         }
 
-        /// <summary>确认图集可绘制后再显示纸面与列表。等待期间关闭会归还租约，迟到结果直接丢弃。</summary>
+        /// <summary>确认两份图集都可绘制后再显示列表。用本次租约识别生命周期，关闭后的结果不会改写重开的档案。</summary>
         private async RevTask RevealArchiveAsync()
         {
+            GameSpriteAtlasService.ScopedAtlasLease archiveAtlas = null;
             try
             {
-                _archiveAtlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas("DuelReplay");
-                await _archiveAtlas.WaitReadyAsync();
+                var atlasService = RevServices.GetRequired<GameSpriteAtlasService>();
+                archiveAtlas = _archiveAtlas = atlasService.AcquireScopedAtlas("DuelReplay");
+                var rowAtlas = _rowAtlas = atlasService.AcquireScopedAtlas("UIMenus");
+                await archiveAtlas.WaitReadyAsync();
+                await rowAtlas.WaitReadyAsync();
                 // 即使图集命中缓存，也等框架本轮打开与首次刷新完成，再绘制一次列表。
                 await RevTask.Yield();
-                if (this == null || !IsOpened)
+                if (this == null || !IsOpened || !ReferenceEquals(_archiveAtlas, archiveAtlas))
                 {
                     return;
                 }
@@ -75,7 +84,7 @@ namespace RevGame.UI
             }
             catch (Exception error)
             {
-                if (this != null && IsOpened)
+                if (this != null && IsOpened && ReferenceEquals(_archiveAtlas, archiveAtlas))
                 {
                     ClosePart();
                     RevLog.Exception(error, "回放列表加载失败", "Pvp");
@@ -104,7 +113,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>一行可换绑多条记录。回收前解绑对应点击，按稳定文件编号发起播放。</summary>
+        /// <summary>两行分别列出时间、胜负、时长与对局双方。回收前解绑点击，按稳定文件编号发起播放。</summary>
         private Action Bind(RevUIVirtualRow row, DuelReplayInfo item)
         {
             var button = row.Root.GetComponent<Button>();
@@ -112,7 +121,8 @@ namespace RevGame.UI
             var duration = TimeSpan.FromMilliseconds((long)item.frames * DuelConfig.FrameMs);
             button.GetComponentInChildren<Text>(true).text =
                 date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "    " + item.Outcome + "    " +
-                duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) + "    " + item.black + " / " + item.white;
+                duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) + "\n" +
+                ReplayPlayerLabel(item.black, "黑方") + "    对阵    " + ReplayPlayerLabel(item.white, "白方");
             int binding = row.BindingVersion;
             UnityEngine.Events.UnityAction click = () =>
             {
@@ -123,6 +133,23 @@ namespace RevGame.UI
             };
             button.onClick.AddListener(click);
             return () => button.onClick.RemoveListener(click);
+        }
+
+        /// <summary>保留原录像称呼和黑白方顺序。过长昵称完整保留在档案里，列表只显示一行并按文本元素省略。</summary>
+        private static string ReplayPlayerLabel(string name, string fallback)
+        {
+            const int visibleCharacters = 20;
+            string label = name.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+            if (label.Length == 0)
+            {
+                return fallback;
+            }
+            if (label.Length <= visibleCharacters)
+            {
+                return label;
+            }
+            int[] characters = StringInfo.ParseCombiningCharacters(label);
+            return characters.Length <= visibleCharacters ? label : label.Substring(0, characters[visibleCharacters - 1]) + "…";
         }
 
         /// <summary>只向 GameFlow 提交文件键，读取失败留在当前列表。</summary>
@@ -144,13 +171,52 @@ namespace RevGame.UI
             ClosePart();
         }
 
-        /// <summary>按钮关闭、播放切场和宿主退场共用同一条行与监听回收路径。</summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>从已显示的真实行读回纸底、文字与居中状态，用于隔离回放验收。</summary>
+        internal object RowsSnapshotForCheck()
+        {
+            var snapshot = new Dictionary<string, object> { ["ready"] = IsOpened && _frame.activeInHierarchy, ["visibleRows"] = 0 };
+            if (!IsOpened || !_frame.activeInHierarchy)
+            {
+                return snapshot;
+            }
+
+            int visibleRows = 0;
+            foreach (Transform row in _scroll.content)
+            {
+                if (!row.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (visibleRows++ == 0)
+                {
+                    var surface = row.GetComponent<Button>().targetGraphic as Image;
+                    Text label = row.GetComponentInChildren<Text>();
+                    RectTransform rect = label.rectTransform;
+                    snapshot["sprite"] = surface.sprite == null ? "" : surface.sprite.name;
+                    snapshot["packed"] = surface.sprite != null && surface.sprite.packed;
+                    snapshot["sliced"] = surface.type == Image.Type.Sliced;
+                    snapshot["centered"] = label.alignment == TextAnchor.MiddleCenter
+                        && Mathf.Abs(rect.anchorMin.x + rect.anchorMax.x - 1f) < .001f
+                        && Mathf.Abs(rect.anchorMin.y + rect.anchorMax.y - 1f) < .001f;
+                    snapshot["caption"] = label.text;
+                }
+            }
+            snapshot["visibleRows"] = visibleRows;
+            return snapshot;
+        }
+#endif
+
+        /// <summary>关闭时先回收所有虚拟行，再归还档案和共享纸底图集。</summary>
         protected override void OnPartClose()
         {
             _rows?.Dispose();
             _rows = null;
             _archiveAtlas?.Dispose();
             _archiveAtlas = null;
+            _rowAtlas?.Dispose();
+            _rowAtlas = null;
         }
 
         /// <summary>返回优先关闭当前列表。</summary>
