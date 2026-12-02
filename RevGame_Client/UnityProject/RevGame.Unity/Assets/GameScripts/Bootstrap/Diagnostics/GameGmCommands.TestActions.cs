@@ -66,6 +66,7 @@ namespace RevGame.Bootstrap
                 "game.performance.background",
                 "game.performance.background-bake",
                 "game.performance.background-flow",
+                "game.performance.background-occlusion",
                 "game.performance.background-visibility",
                 "game.performance.board-visibility",
                 "game.performance.swamp-occlusion",

@@ -24,14 +24,24 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>用同一份实际格面重建沼泽遮挡，供隔离局在旧格芯与扩展范围间切换。演出中或深度未绑定时拒绝。</summary>
-        internal bool TrySetExpandedBackgroundDepthForDiagnostics(bool expanded)
+        /// <summary>隔离实战在发布前后两种遮挡之间切换。未绑定深度或格面正在演出时拒绝。</summary>
+        internal bool TrySetBackgroundOcclusionForDiagnostics(bool expanded)
         {
-            if (SurfaceChapter != 4 || !BackgroundDepthAttached || _backgroundDepthLease == null)
+            if (_backgroundDepthCommand == null || _backgroundDepthCamera == null || _backgroundDepthLease == null
+                || _released || StoryPresentationHidden || HasLiftedSurfaces || _backgroundDepthSuspended)
             {
                 return false;
             }
 
+            // 第一章历史基线没有预通道。复用当前网格，只切相机挂接，确保画面对照使用同一背景材质。
+            if (SurfaceChapter == 1)
+            {
+                _backgroundDepthDiagnosticDisabled = !expanded;
+                SetBackgroundDepthAttached(true);
+                return BackgroundDepthAttached == expanded;
+            }
+
+            // 其余章节原先就有格芯遮挡。两个模式都保留同一次深度绘制。
             if (_backgroundDepthExpanded != expanded
                 && !TryReplaceBackgroundDepthDraw(_backgroundDepthLease.Handle.Content as Material, expanded))
             {

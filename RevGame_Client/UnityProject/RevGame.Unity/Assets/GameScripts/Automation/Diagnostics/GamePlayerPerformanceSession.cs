@@ -32,7 +32,7 @@ namespace RevGame.Automation
         private GamePresentation _diagnosticBackgroundPath;
         /// <summary>当前停绘对照所用棋盘，用于识别重复命令和换场。</summary>
         private BoardView _diagnosticBoard;
-        /// <summary>被本次隔离对照切回旧格芯的第四章棋盘，退出前尽量恢复默认扩展。</summary>
+        /// <summary>被本次隔离对照切回旧遮挡方式的棋盘，退出前归还当章默认模式。</summary>
         private BoardView _diagnosticOcclusionBoard;
         /// <summary>本次实际设为强制停绘的格面。原来关闭的格面不进入清理名单。</summary>
         private readonly List<SpriteRenderer> _suppressedBoardSurfaces = new List<SpriteRenderer>();
@@ -88,9 +88,11 @@ namespace RevGame.Automation
                 }, owner: this);
             RevRuntimeAutomation.Register("game.performance.board-visibility", "仅隔离交火停绘棋盘格面，保持背景深度、提示和棋子；退场还原",
                 visibility, json => SetBoardVisibility(JsonUtility.FromJson<RenderVisibility>(json).visible), owner: this);
+            const string occlusion = "{\"type\":\"object\",\"properties\":{\"expanded\":{\"type\":\"boolean\"}},\"required\":[\"expanded\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.performance.background-occlusion", "隔离当前章切换棋盘遮挡。true 用默认范围，false 恢复该章旧方式",
+                occlusion, json => SetBackgroundOcclusion(JsonUtility.FromJson<BackgroundOcclusionOptions>(json).expanded), owner: this);
             RevRuntimeAutomation.Register("game.performance.swamp-occlusion", "隔离第四章比较旧格芯和扩展遮挡；true 为默认扩展，false 为旧格芯",
-                "{\"type\":\"object\",\"properties\":{\"expanded\":{\"type\":\"boolean\"}},\"required\":[\"expanded\"],\"additionalProperties\":false}",
-                json => SetSwampOcclusion(JsonUtility.FromJson<SwampOcclusionOptions>(json).expanded), owner: this);
+                occlusion, json => SetBackgroundOcclusion(JsonUtility.FromJson<BackgroundOcclusionOptions>(json).expanded, swampOnly: true), owner: this);
             RevRuntimeAutomation.Register("game.performance.cleanup", "取消维持负载并经GameFlow返回首页；等待state.cleaned", empty, _ =>
             {
                 Cleanup(++_version).Forget();
@@ -106,11 +108,11 @@ namespace RevGame.Automation
             public bool visible;
         }
 
-        /// <summary>隔离第四章的遮挡范围选项。两种模式共用真实图集和同一深度 Shader。</summary>
+        /// <summary>隔离远征的遮挡对照。遮挡使用当前实际图集和章节相机。</summary>
         [Serializable]
-        private sealed class SwampOcclusionOptions
+        private sealed class BackgroundOcclusionOptions
         {
-            /// <summary>真使用默认扩展，假仅使用旧格芯，便于只切一个变量做对照。</summary>
+            /// <summary>真恢复当章默认遮挡，假回到当章旧方式。第一章的旧方式会暂时摘下预通道。</summary>
             public bool expanded;
         }
 
@@ -476,7 +478,7 @@ namespace RevGame.Automation
         }
 
         /// <summary>只在隔离交火切换真实遮挡几何，并回读已经挂载的状态。</summary>
-        private object SetSwampOcclusion(bool expanded)
+        private object SetBackgroundOcclusion(bool expanded, bool swampOnly = false)
         {
             RequireRenderIsolation();
             BoardView board = UnityEngine.Object.FindObjectOfType<BoardView>();
@@ -484,9 +486,9 @@ namespace RevGame.Automation
             {
                 RestoreDiagnosticOcclusion();
             }
-            if (board == null || !board.TrySetExpandedBackgroundDepthForDiagnostics(expanded))
+            if (board == null || (swampOnly && board.SurfaceChapter != 4) || !board.TrySetBackgroundOcclusionForDiagnostics(expanded))
             {
-                throw new InvalidOperationException("第四章静止棋盘的遮挡范围不可用");
+                throw new InvalidOperationException("当前静止棋盘的遮挡对照不可用");
             }
             _diagnosticOcclusionBoard = expanded ? null : board;
             return board.SurfaceDrawSnapshot();
@@ -497,7 +499,7 @@ namespace RevGame.Automation
         {
             if (_diagnosticOcclusionBoard != null)
             {
-                _diagnosticOcclusionBoard.TrySetExpandedBackgroundDepthForDiagnostics(true);
+                _diagnosticOcclusionBoard.TrySetBackgroundOcclusionForDiagnostics(true);
                 _diagnosticOcclusionBoard = null;
             }
         }

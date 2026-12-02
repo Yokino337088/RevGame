@@ -7,6 +7,7 @@ using RevGame.Services;
 using RevGame.UI;
 using Revolution;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace RevGame.View
 {
@@ -51,6 +52,9 @@ namespace RevGame.View
         [Range(0.1f, 2f)][SerializeField] private float backgroundArrivalSeconds = 0.85f;
 
         public const string ChapterBackgroundRoot = "ChapterBackground";
+
+        /// <summary>第一章世界与剧情共用的 Shader 名称，用于限定已验证的深度路径。</summary>
+        private const string FirstChapterBackgroundShader = "RevGame/Background/Chapter01_Tutorial";
         /// <summary>只在场景装配时借棋盘组件；准备门禁高频读取不反复GetComponent。</summary>
         private BoardView _backgroundBoard;
         public bool IsChapterBackgroundReady
@@ -152,7 +156,7 @@ namespace RevGame.View
                     return new ChapterBackgroundStyle(ChapterBackgroundMotionBake.TutorialArtwork)
                     {
                         materialName = "ArcaneScene",
-                        shaderName = "RevGame/Background/Chapter01_Tutorial"
+                        shaderName = FirstChapterBackgroundShader
                     };
                 case 2:
                     return new ChapterBackgroundStyle("Chapter02_Village");
@@ -241,8 +245,10 @@ namespace RevGame.View
                 _backgroundArrivalTime = Time.unscaledTime;
                 UploadChapterStyle();
                 FitCamera();
-                // 仅第 2～6 章的世界背景明确启用深度比较。第 1 章与 UI 共用原 Shader。
-                _backgroundBoard?.BindBackgroundDepth(chapter > 1 ? boardCamera : null, backgroundRenderer.transform.position.z);
+                // 第 2～6 章显式声明 LEqual。第一章借用 uGUI 的深度状态，只在已验证的 DX11 世界相机挂接。
+                bool useBoardDepth = chapter > 1 || (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11
+                    && lease.Material.shader.name == FirstChapterBackgroundShader);
+                _backgroundBoard?.BindBackgroundDepth(useBoardDepth ? boardCamera : null, backgroundRenderer.transform.position.z);
                 oldLease?.Dispose();
 
                 // 新Renderer已接管，等旧Sprite的Destroy落地后再清理零引用包。

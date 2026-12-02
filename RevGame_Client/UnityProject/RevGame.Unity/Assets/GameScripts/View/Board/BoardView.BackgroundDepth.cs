@@ -14,8 +14,8 @@ namespace RevGame.View
         /// <summary>在格芯内再收 3%，使切片边界、细缝和相邻透明区继续由原背景渲染。</summary>
         private const float BackgroundDepthInset = 0.03f;
 
-        /// <summary>沼泽无切片边框的格面只在实际图集边缘内留半个 texel。透明采样仍交给深度 Shader。</summary>
-        private const float SwampBackgroundDepthTexelInset = 0.5f;
+        /// <summary>没有切片边框的格面只在实际图集边缘内留半个 texel。深度 Shader 仍确认像素完全不透明。</summary>
+        private const float ExpandedBackgroundDepthTexelInset = 0.5f;
 
         /// <summary>接收预通道的 Built-in 正交相机；只给显式绑定的章节相机提交。</summary>
         private Camera _backgroundDepthCamera;
@@ -37,8 +37,13 @@ namespace RevGame.View
         /// <summary>实际是否已在相机登记，供剧情回归区分普通格子剔除和独立深度绘制。</summary>
         internal bool BackgroundDepthAttached => _backgroundDepthAttached;
 
-        /// <summary>当前合并网格是否采用第四章的半 texel 留边，由网格重建与释放更新。</summary>
+        /// <summary>当前合并网格是否采用半 texel 留边，由网格重建与释放更新。</summary>
         private bool _backgroundDepthExpanded;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>隔离第一章对照临时关闭遮挡。挂接时继续遵守该开关，场景释放时清零。</summary>
+        private bool _backgroundDepthDiagnosticDisabled;
+#endif
 
         /// <summary>胜利演出移动可见格层，暂时交给正常背景绘制，恢复静止格面再打开。</summary>
         private bool _backgroundDepthSuspended;
@@ -149,7 +154,7 @@ namespace RevGame.View
             return true;
         }
 
-        /// <summary>只采纳同一批静止 Sliced 格面。旧范围保留切片格的安全内框，沼泽无边框时按实际图集尺寸计算。</summary>
+        /// <summary>只采纳同一批静止 Sliced 格面。带切片的格面使用安全内框，无边框时按实际图集尺寸扩展。</summary>
         private bool TryBuildBackgroundDepthMesh(bool allowExpansion, out Mesh mesh, out Texture texture, out bool expanded)
         {
             mesh = null;
@@ -177,15 +182,15 @@ namespace RevGame.View
             Vector4 border = sprite.border / sprite.pixelsPerUnit;
             Vector4 uv = DataUtility.GetInnerUV(sprite);
             float insetX = BackgroundDepthInset, insetY = BackgroundDepthInset;
-            if (allowExpansion && SurfaceChapter == 4 && sprite.border == Vector4.zero)
+            if (allowExpansion && sprite.border == Vector4.zero)
             {
                 // 无切片边框的格面是线性拉伸的一张图。用运行时纹理的 UV 跨度换算 texel，适配图集缩放。
                 float texelsX = (uv.z - uv.x) * texture.width;
                 float texelsY = (uv.w - uv.y) * texture.height;
-                if (texelsX * insetX > SwampBackgroundDepthTexelInset && texelsY * insetY > SwampBackgroundDepthTexelInset)
+                if (texelsX * insetX > ExpandedBackgroundDepthTexelInset && texelsY * insetY > ExpandedBackgroundDepthTexelInset)
                 {
-                    insetX = SwampBackgroundDepthTexelInset / texelsX;
-                    insetY = SwampBackgroundDepthTexelInset / texelsY;
+                    insetX = ExpandedBackgroundDepthTexelInset / texelsX;
+                    insetY = ExpandedBackgroundDepthTexelInset / texelsY;
                     expanded = true;
                 }
             }
@@ -255,6 +260,9 @@ namespace RevGame.View
         private void SetBackgroundDepthAttached(bool attached)
         {
             attached = attached && !_released && !StoryPresentationHidden && !HasLiftedSurfaces;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            attached = attached && !_backgroundDepthDiagnosticDisabled;
+#endif
             if (attached == _backgroundDepthAttached || _backgroundDepthCamera == null || _backgroundDepthCommand == null)
             {
                 return;
@@ -290,6 +298,9 @@ namespace RevGame.View
         {
             ClearBackgroundDepthDraw();
             _backgroundDepthCamera = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _backgroundDepthDiagnosticDisabled = false;
+#endif
             _backgroundDepthLease?.Dispose();
             _backgroundDepthLease = null;
         }
