@@ -7,7 +7,14 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/revgame-release-checks.yml
+
   android:
+    needs: checks
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
     with:
       platform: android

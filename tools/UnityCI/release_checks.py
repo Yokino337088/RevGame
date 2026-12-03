@@ -1,0 +1,122 @@
+"""查询正式出包提交已有的 GitHub Actions 回执。只有所需检查全绿才放行。"""
+
+from dataclasses import dataclass
+import json
+import os
+import re
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+
+# 工作流文件名和任务名对应 main 的常规 push 检查。手动 Android 缓存任务不在其中。
+REQUIRED = {
+    "revgame-policy.yml": ("revgame-policy", "offline-rules", "duel-prediction"),
+    "revgame-gameci-personal-smoke.yml": ("Unity 脚本编译",),
+}
+# Actions 列表 API 的最大分页条数，保留重跑前已经成功的任务记录。
+PAGE_SIZE = 100
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """门禁摘要中的一项回执，失败时链接指到对应任务、运行或工作流。"""
+
+    # 预期任务名，或整个工作流还未完成时的文件名。
+    name: str
+    # success 是唯一可用于放行的状态。其它值用于说明阻断原因。
+    status: str
+    # GitHub 上可查看此项的链接。
+    url: str
+
+
+def github_get(path, api_url, token):
+    """通过 GET 读取一个 JSON 页面，访问失败时让调用者终止发布。"""
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    with urlopen(Request(f"{api_url}{path}", headers=headers), timeout=15) as response:
+        return json.load(response)
+
+
+def latest_jobs(fetch, actions, workflow_run, sha):
+    """按任务保留本次运行最近的执行。只重跑失败任务时，沿用同一运行里未重跑的任务结果。"""
+    latest = {}
+    page = 1
+    while True:
+        response = fetch(f"{actions}/runs/{workflow_run}/jobs?filter=all&per_page={PAGE_SIZE}&page={page}")
+        jobs = response["jobs"]
+        for job in jobs:
+            if job["head_sha"] != sha or job["run_id"] != workflow_run:
+                continue
+            name = job["name"]
+            previous = latest.get(name)
+            if previous is None or (job["run_attempt"], job["id"]) > (previous["run_attempt"], previous["id"]):
+                latest[name] = job
+        if len(jobs) < PAGE_SIZE:
+            return latest
+        page += 1
+
+
+def read_checks(fetch, repository, sha, server_url):
+    """查询指定提交在 main 的两条 push 流水线，汇总每个正式出包前置检查。"""
+    actions = f"/repos/{repository}/actions"
+    site = f"{server_url}/{repository}/actions"
+    filters = urlencode({"branch": "main", "event": "push", "head_sha": sha, "per_page": 1})
+    results = []
+    for workflow, required_jobs in REQUIRED.items():
+        response = fetch(f"{actions}/workflows/{workflow}/runs?{filters}")
+        runs = response["workflow_runs"]
+        if not runs:
+            results.append(CheckResult(workflow, "未找到该提交的 main push 检查", f"{site}/workflows/{workflow}"))
+            continue
+
+        # 避免同名 PR 任务、手动预热任务或另一个提交的绿灯被采信。
+        run = runs[0]
+        if (run["head_sha"], run["head_branch"], run["event"]) != (sha, "main", "push"):
+            results.append(CheckResult(workflow, "运行与目标提交或触发来源不符", f"{site}/workflows/{workflow}"))
+            continue
+        run_url = f"{site}/runs/{run['id']}"
+        if run["status"] != "completed":
+            results.append(CheckResult(workflow, run["status"], run_url))
+            continue
+        if run["conclusion"] != "success":
+            results.append(CheckResult(workflow, run["conclusion"] or "未报告结论", run_url))
+
+        # 工作流可以在有任务被跳过时得到 success，仍需逐项核对指定任务。
+        jobs = latest_jobs(fetch, actions, run["id"], sha)
+        for name in required_jobs:
+            job = jobs.get(name)
+            if job is None:
+                results.append(CheckResult(name, "缺少任务结果", run_url))
+                continue
+            status = (job["conclusion"] or "未报告结论") if job["status"] == "completed" else job["status"]
+            results.append(CheckResult(name, status, f"{run_url}/job/{job['id']}"))
+    return results
+
+
+def main():
+    """读取本次出包上下文，写入 Actions 摘要并用退出码控制后续任务。"""
+    repository = os.environ["GITHUB_REPOSITORY"]
+    sha = os.environ["GITHUB_SHA"]
+    if re.fullmatch(r"[0-9a-f]{40}", sha) is None:
+        raise ValueError("正式出包检查需要完整提交 SHA。")
+    api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    token = os.environ.get("GH_TOKEN")
+    results = read_checks(lambda path: github_get(path, api, token), repository, sha, server)
+    report = f"### 正式出包前已有的 CI 回执\n\n提交 `{sha}`\n\n"
+    for result in results:
+        report += f"- [{result.name}]({result.url}) · {result.status}\n"
+    print(report)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write(report)
+    if any(result.status != "success" for result in results):
+        print("::error title=正式出包等待 CI 全绿::请打开摘要中的检查链接，确认同一提交的全部检查成功后重试。")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

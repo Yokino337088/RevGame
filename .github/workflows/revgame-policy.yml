@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: 验包工具和已有 CI 门禁回归
+        run: python -B -m unittest discover -s tools/UnityCI -p 'test_release*.py'
       - name: 检查 Codex 插件市场清单
         run: |
           python - <<'PY'
@@ -72,6 +74,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
       - name: 原生决斗预测回归
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
+      - name: 围棋服务、读秒、棋力和 Agent 离线回归
+        run: dotnet run --project tools/PvpServiceChecks/PvpServiceChecks.csproj -c Release

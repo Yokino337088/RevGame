@@ -1,0 +1,7 @@
+{
+  "name": "revgame-webgl-preview",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

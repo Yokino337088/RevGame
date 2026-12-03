@@ -3,6 +3,7 @@
 #pragma warning disable CS0067
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Revolution
 {
@@ -46,6 +47,11 @@ namespace Revolution
 
 namespace UnityEngine
 {
+    /// <summary>供正式服务捕获 Unity 存储异常。离线内存槽没有底层存储失败。</summary>
+    internal sealed class PlayerPrefsException : Exception
+    {
+    }
+
     /// <summary>离线断言不推进 Unity 帧，房间快照仍可用业务版本识别同帧提交。</summary>
     internal static class Time
     {
@@ -152,6 +158,7 @@ namespace RevGame.Pvp
 
 namespace RevGame.Pvp.Networking
 {
+    /// <summary>离线回归的协议替身。由夹具提供消息和状态，运行期间没有网络连接。</summary>
     public sealed class FantasyGoTransport : IDisposable
     {
         public static FantasyGoTransport Latest;
@@ -182,11 +189,40 @@ namespace RevGame.Pvp.Networking
 #endif
         public event Action<string> Error;
         public event Action<string> RequestRejected;
-        public void Connect(string endpoint, string nickname, string rules, string kind, string token, bool allowNewIdentity = false)
+
+        /// <summary>按正式传输的地址格式拆出主机与端口，离线夹具只解析文本，不进行 DNS 查询。</summary>
+        internal static bool TryParseEndpoint(string endpoint, out string host, out int port)
+        {
+            host = string.Empty;
+            port = 0;
+            string value = (endpoint ?? string.Empty).Trim();
+            int separator = value.LastIndexOf(':');
+            if (separator <= 0 || separator > 254 ||
+                !ushort.TryParse(value.Substring(separator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out ushort parsedPort) ||
+                parsedPort == 0)
+            {
+                return false;
+            }
+
+            // 保留 IPv6 方括号，与正式传输重新组装地址时的行为一致。
+            string candidate = value.Substring(0, separator);
+            UriHostNameType hostType = Uri.CheckHostName(candidate);
+            if (hostType != UriHostNameType.Dns && hostType != UriHostNameType.IPv4 &&
+                !(hostType == UriHostNameType.IPv6 && candidate[0] == '[' && candidate[candidate.Length - 1] == ']'))
+            {
+                return false;
+            }
+            host = candidate;
+            port = parsedPort;
+            return true;
+        }
+
+        /// <summary>接住已拆分的端点和登录参数，记录离线断言需要的身份状态。</summary>
+        internal void Connect(string host, int port, string nickname, string rulesJson, string matchKind = "rookie", string resumeToken = "", bool allowNewIdentity = false)
         {
             Latest = this;
             Connected = true;
-            SubmittedToken = token;
+            SubmittedToken = resumeToken;
             AllowsNewIdentity = allowNewIdentity;
         }
         public int SubmittedRating;
@@ -237,6 +273,7 @@ namespace RevGame.Pvp.Networking
         public string Id, Name, Address;
         public bool Busy;
     }
+    /// <summary>离线回归的局域网替身。发现与邀请保留拒绝语义，实际 UDP 行为由联机验收覆盖。</summary>
     public sealed class LanPeerTransport : IDisposable
     {
         public event Action<bool> Connected;
@@ -244,6 +281,8 @@ namespace RevGame.Pvp.Networking
         public event Action<string> Disconnected;
         public event Action Changed;
         public bool IsConnected;
+        /// <summary>离线测试没有 UDP 发现通道，始终处于未开启状态。</summary>
+        public bool IsDiscovering => false;
         /// <summary>离线桩没有 UDP 数据，始终没有收到邀请。</summary>
         public LanPeerInfo IncomingInvitation => null;
         public string Status;
@@ -255,6 +294,11 @@ namespace RevGame.Pvp.Networking
         {
             reason = "stub";
             return false;
+        }
+        /// <summary>沿用离线发现的拒绝回执，供服务层搜索入口链接。</summary>
+        internal bool StartSearching(string displayName, out string reason)
+        {
+            return StartDiscovery(displayName, out reason);
         }
         public bool Invite(string id, out string reason)
         {

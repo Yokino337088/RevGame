@@ -1,0 +1,82 @@
+"""用本地回执夹具验证正式出包的 CI 判断，不访问 GitHub 或触发运行。"""
+
+import unittest
+from urllib.parse import parse_qs, urlsplit
+
+from release_checks import REQUIRED, read_checks
+
+
+# 固定的目标提交，用于区分其他提交、在途运行和历史尝试。
+SHA = "a" * 40
+# 夹具仓库名，摘要 URL 与 API 查询使用同一个仓库。
+REPO = "owner/RevGame"
+
+
+class ReleaseChecksTests(unittest.TestCase):
+    """按 GitHub 的运行和任务响应结构提供可变夹具，覆盖门禁的通过和拒绝条件。"""
+
+    def setUp(self):
+        """每个用例从两条完整的绿色 push 运行开始。"""
+        self.runs = {}
+        self.jobs = {}
+        for run_id, (workflow, names) in enumerate(REQUIRED.items(), 1):
+            self.runs[workflow] = [{"id": run_id, "head_sha": SHA, "head_branch": "main", "event": "push",
+                                    "status": "completed", "conclusion": "success"}]
+            self.jobs[run_id] = [self.job(run_id, name, run_id * 10 + index) for index, name in enumerate(names)]
+
+    @staticmethod
+    def job(run_id, name, job_id, attempt=1, conclusion="success"):
+        """生成同一提交的一个已完成任务，可指定它属于第几次重跑。"""
+        return {"id": job_id, "run_id": run_id, "name": name, "head_sha": SHA, "run_attempt": attempt,
+                "status": "completed", "conclusion": conclusion}
+
+    def read(self):
+        """拦下只读查询，验证它以目标 SHA、main 和 push 事件筛选，返回夹具结果。"""
+        def fetch(url):
+            """根据工作流文件名或运行号返回对应的 GitHub JSON 形状。"""
+            parsed = urlsplit(url)
+            *_, kind, identifier, endpoint = parsed.path.split("/")
+            if kind == "workflows":
+                self.assertEqual(parse_qs(parsed.query), {"head_sha": [SHA], "branch": ["main"], "event": ["push"], "per_page": ["1"]})
+                return {"workflow_runs": self.runs[identifier]}
+            self.assertEqual((kind, endpoint), ("runs", "jobs"))
+            self.assertEqual(parse_qs(parsed.query)["filter"], ["all"])
+            return {"jobs": self.jobs[int(identifier)]}
+
+        return read_checks(fetch, REPO, SHA, "https://github.com")
+
+    def test_all_green(self):
+        """每个预期任务都已成功时返回四个绿色任务链接。"""
+        results = self.read()
+        self.assertEqual([item.status for item in results], ["success"] * 4)
+        self.assertTrue(all("/job/" in item.url for item in results))
+
+    def test_missing_pending_or_foreign_run(self):
+        """缺少记录、等待编译和别的 SHA 都不会获得放行。"""
+        policy = self.runs["revgame-policy.yml"]
+        original = policy[0]
+        for candidate in ([], [dict(original, status="in_progress")], [dict(original, head_sha="b" * 40)],
+                          [dict(original, event="workflow_dispatch")], [dict(original, head_branch="fork")]):
+            with self.subTest(candidate=candidate):
+                self.runs["revgame-policy.yml"] = candidate
+                self.assertNotEqual(self.read()[0].status, "success")
+
+    def test_workflow_error_with_green_jobs(self):
+        """整体流水线失败时保留运行链接，即使已结束的几个任务仍是绿色。"""
+        self.runs["revgame-policy.yml"][0]["conclusion"] = "failure"
+        self.assertEqual(self.read()[0].status, "failure")
+
+    def test_skipped_and_missing_jobs(self):
+        """整体成功并不能跳过规定任务，缺任务和 skipped 都会阻断。"""
+        self.jobs[1].pop()
+        self.jobs[2][0]["conclusion"] = "skipped"
+        results = {item.name: item.status for item in self.read()}
+        self.assertEqual(results["duel-prediction"], "缺少任务结果")
+        self.assertEqual(results["Unity 脚本编译"], "skipped")
+
+    def test_partial_retries(self):
+        """同一运行的重跑覆盖旧结论，同时保留同轮未重跑的成功任务。"""
+        self.jobs[1].insert(0, self.job(1, "offline-rules", 100, attempt=2, conclusion="failure"))
+        self.assertEqual({item.name: item.status for item in self.read()}["offline-rules"], "failure")
+        self.jobs[1].insert(0, self.job(1, "offline-rules", 101, attempt=3))
+        self.assertEqual([item.status for item in self.read()], ["success"] * 4)
