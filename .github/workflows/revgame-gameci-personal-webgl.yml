@@ -82,8 +82,14 @@ jobs:
           # 确认本站仍从这个分支的根目录发布，再改线上分支。
           settings=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '[.build_type, .source.branch, .source.path, .html_url] | @tsv')
           IFS=$'\t' read -r build_type branch folder site_url <<< "$settings"
-          if [[ "$build_type" != legacy || "$branch" != gh-pages || "$folder" != / || "$site_url" != https://* ]]; then
+          if [[ "$build_type" != legacy || "$branch" != gh-pages || "$folder" != / ]]; then
             echo '::error::请核对 Settings → Pages 的发布来源为 gh-pages 的 /(root)。'
+            exit 1
+          fi
+          # Unity WebGL 按网址所在目录选存档位置。域名或 /RevGame/ 路径变化时先停在推送之前。
+          site_url="${site_url%/}/"
+          if [[ "$site_url" != 'https://yokino337088.github.io/RevGame/' ]]; then
+            echo '::error::试玩网址已变化，请先核对浏览器存档的访问地址。'
             exit 1
           fi
 
@@ -94,8 +100,8 @@ jobs:
             exit 1
           fi
 
-          # 替换网页程序和模板，叠加本轮 AB，保留已有版本的资源地址。
-          git rm -rq --ignore-unmatch -- Build TemplateData
+          # 整套替换网页文件，移除旧程序、模板和各旧版 AB。浏览器 IndexedDB 独立于这些托管文件。
+          git rm -rq --ignore-unmatch -- Build TemplateData StreamingAssets
           cp -R -- "$RUNNER_TEMP/revgame-pages-ready/." .
           git add -A
           if ! git diff --cached --quiet; then
@@ -105,7 +111,7 @@ jobs:
               -m "RevGame-WebGL-Run: $GITHUB_RUN_NUMBER"
             git push origin HEAD:refs/heads/gh-pages
           fi
-          printf 'commit=%s\nsite_url=%s\n' "$(git rev-parse HEAD)" "${site_url%/}/" >> "$GITHUB_OUTPUT"
+          printf 'commit=%s\nsite_url=%s\n' "$(git rev-parse HEAD)" "$site_url" >> "$GITHUB_OUTPUT"
 
       - name: 请求 Pages 构建并等待分支提交上线
         working-directory: pages-branch
