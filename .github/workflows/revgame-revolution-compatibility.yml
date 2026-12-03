@@ -1,0 +1,53 @@
+name: 验证 RevGame 所用 Revolution 的 Unity 兼容性
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt'
+      - '.github/workflows/revgame-revolution-compatibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: 从已安装发行包定位 Revolution 源码
+    if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: /RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: resolve
+        name: 校验发行包锚点及其导出的源码提交
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          anchor='RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt'
+          package=$(sed -nE 's/^commit[[:blank:]]*=[[:blank:]]*([0-9a-f]{40})[[:space:]]*$/\1/p' "$anchor")
+          test -n "$package"
+          message=$(gh api "repos/Yokino337088/Revolution/commits/$package" --jq .commit.message)
+          source=$(printf '%s\n' "$message" | sed -nE 's/.*（源 ([0-9a-f]{7,40})）.*/\1/p')
+          test -n "$source"
+          sha=$(gh api "repos/Yokino337088/Revolution/commits/$source" --jq .sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          printf 'Revolution package `%s` 来自源码 `%s`。\n' "$package" "$sha" >> "$GITHUB_STEP_SUMMARY"
+
+  import:
+    name: 发行框架的干净工程导入检查
+    needs: source
+    uses: Yokino337088/Revolution/.github/workflows/unity-package-compatibility.yml@f2a42c225e95e07eb95a727a02a8cc115b5a0bd5
+    with:
+      source: ${{ needs.source.outputs.sha }}
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}

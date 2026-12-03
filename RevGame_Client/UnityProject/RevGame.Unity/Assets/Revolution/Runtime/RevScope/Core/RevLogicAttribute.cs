@@ -15,7 +15,7 @@
 // 【为什么要声明域，而不是调用方传】
 //   谁启动这个 Logic 是不确定的（可能是流程脚本、可能是另一个 Logic、可能是 GM 命令），
 //   但"它该跟着谁生灭"是 Logic 自己的属性。写在类上，调用方就不可能传错域 ——
-//   这是王者 CBusinessLogic 用 BusinessLogicPropertiesAttribute 声明 Scope 的同一个思路。
+//   这是参考设计 CBusinessLogic 用 BusinessLogicPropertiesAttribute 声明 Scope 的同一个思路。
 //
 // 【声明了域但域没开会怎样】Start 会明确报错（"它声明属于域「Battle」，但这个域现在没有打开"）并返回 null，
 //   而不是悄悄挂到别的域上 —— 挂错了域，要么早早被误关，要么永远不被关。

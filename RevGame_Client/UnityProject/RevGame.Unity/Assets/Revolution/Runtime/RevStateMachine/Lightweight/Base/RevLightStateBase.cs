@@ -4,7 +4,7 @@
 // 位置：Runtime\RevStateMachine\Lightweight\Base\
 //
 // 【设计来源】
-//   王者①的 BaseState / ③的 BaseStackState：全部回调给空实现，
+//   参考设计①的 BaseState / ③的 BaseStackState：全部回调给空实现，
 //   业务状态继承后只 override 关心的（比如只管 Enter/Exit，不管 Suspend/Resume）。
 // ============================================================
 namespace Revolution

@@ -4,8 +4,8 @@
 // 位置：Runtime\RevStateMachine\Lightweight\Interfaces\
 //
 // 【设计来源】
-//   对齐王者 tweenplayer 的 IState（OnEnter / OnExit / OnUpdate 三段式）。
-//   王者四套状态机里真正"每套都有"的回调就这三个，所以它是轻量级状态机的最小契约。
+//   对齐参考设计 tweenplayer 的 IState（OnEnter / OnExit / OnUpdate 三段式）。
+//   参考设计四套状态机里真正"每套都有"的回调就这三个，所以它是轻量级状态机的最小契约。
 //
 // 【为什么接口要按能力拆开】
 //   栈语义（被压住 / 重新露出）在 RevILightStackState 里扩展；

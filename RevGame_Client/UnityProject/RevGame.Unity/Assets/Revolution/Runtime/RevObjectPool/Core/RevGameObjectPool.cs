@@ -3,7 +3,7 @@
 //
 // 位置：Runtime\ObjectPool\Core\
 //
-// 【用 prefab 作 Key】（王者 CGameObjectPool 的做法）
+// 【用 prefab 作 Key】
 //   同一个 prefab 造出来的实例共用一条池。键用 prefab 的实例 ID（int），
 //   而不是旧框架的"对象名字符串"——名字会被改（instance 带 "(Clone)"、业务改名字），
 //   一旦对不上，旧框架的 poolDic[obj.name] 直接抛 KeyNotFound，
@@ -20,7 +20,7 @@
 //   归还后挂到池节点（DontDestroyOnLoad 下），好处：
 //     · 不污染业务层级（否则"已经归还的对象"还挂在 UI 节点下，布局/射线都可能扫到它）；
 //     · 切场景不会把池里的对象一起带走。
-//   王者为了省一点开销在正式包不挂父节点，这里选择始终挂 —— 一次 SetParent
+//   参考设计为了省一点开销在正式包不挂父节点，这里选择始终挂 —— 一次 SetParent
 //   相对 Instantiate/Destroy 的开销可以忽略，换来的是层级干净、行为可预期。
 // ============================================================
 using UnityEngine;

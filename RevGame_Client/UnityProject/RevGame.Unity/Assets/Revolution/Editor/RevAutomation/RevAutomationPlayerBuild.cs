@@ -34,6 +34,12 @@ namespace Revolution.Editor
             var p = JsonUtility.FromJson<Options>(request.payloadJson);
             BuildTarget target = RevAutomationActions.Target(p.target);
             BuildTargetGroup group = BuildPipeline.GetBuildTargetGroup(target);
+#if UNITY_6000_0_OR_NEWER
+            // Unity 6 的 PlayerSettings 按命名目标读写。构建支持检查仍使用 BuildTargetGroup。
+            var settingsTarget = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(group);
+#else
+            var settingsTarget = group;
+#endif
             if (target != EditorUserBuildSettings.activeBuildTarget)
             {
                 throw new InvalidOperationException("请先build.target并等待平台切换完成");
@@ -51,7 +57,7 @@ namespace Revolution.Editor
             {
                 throw new InvalidOperationException("需要有效且启用的Build Settings场景");
             }
-            ScriptingImplementation before = PlayerSettings.GetScriptingBackend(group);
+            ScriptingImplementation before = PlayerSettings.GetScriptingBackend(settingsTarget);
             ScriptingImplementation backend = before;
             switch (p.backend)
             {
@@ -67,7 +73,7 @@ namespace Revolution.Editor
             bool timingBefore = PlayerSettings.enableFrameTimingStats;
             bool androidAutomation = target == BuildTarget.Android && (p.automation || p.development);
             bool internetBefore = androidAutomation && PlayerSettings.Android.forceInternetPermission;
-            var compilerBefore = PlayerSettings.GetIl2CppCompilerConfiguration(group);
+            var compilerBefore = PlayerSettings.GetIl2CppCompilerConfiguration(settingsTarget);
             // Unity WebGL 自带 Python 在 Windows 中文环境可能按 GBK 读取 LLVM 的 UTF-8 输出。
             // 改动只作用于此 Editor 的构建子进程，进程退出或构建结束后都不会残留到系统环境。
             bool webGlUtf8 = target == BuildTarget.WebGL && Application.platform == RuntimePlatform.WindowsEditor;
@@ -78,7 +84,7 @@ namespace Revolution.Editor
                 {
                     Environment.SetEnvironmentVariable("PYTHONUTF8", "1");
                 }
-                PlayerSettings.SetScriptingBackend(group, backend);
+                PlayerSettings.SetScriptingBackend(settingsTarget, backend);
                 PlayerSettings.enableFrameTimingStats = p.frameTiming;
                 if (androidAutomation)
                 {
@@ -87,7 +93,7 @@ namespace Revolution.Editor
                 }
                 if (backend == ScriptingImplementation.IL2CPP)
                 {
-                    PlayerSettings.SetIl2CppCompilerConfiguration(group, Il2CppCompilerConfiguration.Release);
+                    PlayerSettings.SetIl2CppCompilerConfiguration(settingsTarget, Il2CppCompilerConfiguration.Release);
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 // extraScriptingDefines只作用于这一次构建，不把测试宏残留到项目的正式发布设置中。
@@ -123,13 +129,13 @@ namespace Revolution.Editor
                 {
                     Environment.SetEnvironmentVariable("PYTHONUTF8", oldPythonUtf8);
                 }
-                PlayerSettings.SetScriptingBackend(group, before);
+                PlayerSettings.SetScriptingBackend(settingsTarget, before);
                 PlayerSettings.enableFrameTimingStats = timingBefore;
                 if (androidAutomation)
                 {
                     PlayerSettings.Android.forceInternetPermission = internetBefore;
                 }
-                PlayerSettings.SetIl2CppCompilerConfiguration(group, compilerBefore);
+                PlayerSettings.SetIl2CppCompilerConfiguration(settingsTarget, compilerBefore);
                 // BuildPipeline会保存临时设置；只恢复内存值还不够，必须把还原后的设置落盘。
                 AssetDatabase.SaveAssets();
             }

@@ -143,6 +143,7 @@ namespace Revolution.Editor
             mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd")
         };
 
+        /// <summary>按控件类型创建可继续布置的对象。EventSystem 和运行时使用同一输入模块选择。</summary>
         internal static GameObject BuildUi(string kind)
         {
             switch (kind)
@@ -151,7 +152,10 @@ namespace Revolution.Editor
                     var canvas = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
                     canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
                     return canvas;
-                case "EventSystem": return new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                case "EventSystem":
+                    var eventSystem = new GameObject("EventSystem", typeof(EventSystem));
+                    RevUIRoot.AddInputModule(eventSystem);
+                    return eventSystem;
                 case "Panel": return DefaultControls.CreatePanel(UiResources());
                 case "Image": return DefaultControls.CreateImage(UiResources());
                 case "RawImage": return DefaultControls.CreateRawImage(UiResources());

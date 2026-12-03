@@ -5,7 +5,7 @@
 //
 // 【它是什么】
 //   原框架（唐老师框架）StateMachine<TStateType, TFSMObj> 的全面重构。
-//   保留"状态枚举 + 行为接口"的泛型设计，砍掉臃肿部分，吸收王者四套状态机的设计哲学。
+//   保留"状态枚举 + 行为接口"的泛型设计，砍掉臃肿部分，吸收参考设计四套状态机的设计哲学。
 //   面向：战斗场景的怪物 AI / Boss AI，以及步骤多、要严格时序的重量级业务。
 //
 // 【保留了原框架的什么（骨架）】
@@ -21,17 +21,17 @@
 //     诊断日志 [Conditional("UNITY_EDITOR")]（正式包零开销）；
 //   · 状态历史只存枚举 —— 改为带"原因 + 时刻"的结构体记录（见下）。
 //
-// 【吸收了王者的什么】
+// 【框架实现要点】
 //   · 事务式异步切换（④ HLOD FSM<T>）：ChangeStateAsync 先 await 旧状态 PrepareExitAsync，
 //     再 await 新状态 PrepareEnterAsync，双方都准备完才交割 —— 切换可跨任意多帧，
 //     绝不会出现"资源还没到就切过去了"的半切换；快速连切只保留最新目标（旧请求被 Cancel，
-//     对应王者④"跳过中间态"）；同步的 ChangeState 则用于"必须马上切"的场合；
+//     对应参考设计④"跳过中间态"）；同步的 ChangeState 则用于"必须马上切"的场合；
 //   · 异步用本框架的 RevTask 表达（状态里直接 await 资源加载 / 延迟 / 动画完成），
 //     调度交给 RevTaskScheduler，不再自己造一套轮询式就绪检查；
 //   · 状态计时（②③）：StateTime，交割时清零；
 //   · 防重入（②③）：回调里再切状态 → DEBUG 抛异常，Release 记 Error 并拒绝；
 //   · 切换原因 reason（⑤实战痛点）：ChangeState(target, reason)，历史与事件都带它 ——
-//     王者 2024 年才补上的能力："AI 为什么突然切走了"有地方查；
+//     参考设计 2024 年才补上的能力："AI 为什么突然切走了"有地方查；
 //   · 事件解耦（⑤）：StateChanged 事件，其他系统订阅响应，而不是状态机主动去找它们；
 //   · 异常隔离（与本框架 UI 系统同款哲学）：DEBUG 让异常直接抛（尽早发现），
 //     Release 捕获记 Error（真机上一个状态的 bug 不拖垮整台状态机）。
@@ -107,7 +107,7 @@ namespace Revolution
 
         /// <summary>
         /// 诊断日志（注册、切换流水）：<c>[Conditional("UNITY_EDITOR")]</c> 让它在正式包里被编译器<b>完全移除</b>
-        /// （连参数求值都不发生）—— 王者"调试代码零开销"的做法，不需要运行时开关。
+        /// （连参数求值都不发生）—— 参考设计"调试代码零开销"的做法，不需要运行时开关。
         /// </summary>
         [Conditional("UNITY_EDITOR")]
         public static void Debug(string message) => Write("[RevHeavyFSM][诊断] " + message, isError: false);
@@ -187,7 +187,7 @@ namespace Revolution
 
         /// <summary>
         /// 在途异步切换的目标枚举（仅 <see cref="IsTransitioning"/> 时有意义）。
-        /// 可做"异常退出分支判断"（对应王者 tarState 的思路：离开时知道"本来要去哪"）。
+        /// 可做"异常退出分支判断"。
         /// </summary>
         public TStateEnum? PendingStateType => _pending != null ? _pending.StateType : (TStateEnum?)null;
 
@@ -294,7 +294,7 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 异步切换（事务式，吸收王者④）：await 旧状态 PrepareExitAsync → await 新状态 PrepareEnterAsync → 交割。
+        /// 异步切换：await 旧状态 PrepareExitAsync → await 新状态 PrepareEnterAsync → 交割。
         /// <para>可跨任意多帧；交割前当前状态照常运行。在途时再发起一次 → 旧的作废，只保留最新目标。
         /// 双方都没 override Prepare（默认直接完成）时同步完成、不分配对象。</para>
         /// </summary>

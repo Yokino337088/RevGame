@@ -153,7 +153,7 @@ namespace Revolution
         /// 开一个作用域：<b>共享</b>根容器的 Singleton，<b>各持一份</b> Scoped 服务；释放作用域即释放它持有的服务。
         /// <para>典型用法：<c>using (var battle = Services.CreateScope()) { ... }</c></para>
         /// <para>★ 作用域<b>不再嵌套</b>（一层就够）：并发多轮请建多个平行作用域，而不是作用域里再套作用域 ——
-        /// 对应王者"生命周期越短的依赖越应该跟着作用域走，而不是挂全局"的原则，但刻意去掉了它无限制嵌套的空间。</para>
+        /// 对应参考设计"生命周期越短的依赖越应该跟着作用域走，而不是挂全局"的原则，但刻意去掉了它无限制嵌套的空间。</para>
         /// </summary>
         public RevServiceLocator CreateScope()
         {
@@ -236,7 +236,7 @@ namespace Revolution
             EnsureUsable();
 
             // ⓪ 循环依赖：这个类型"正在创建 / 初始化中"，却又被别人取用 → 报错并打印依赖链
-            //    （王者靠"先入表再 Init"把这个环放过去了，代价是别人拿到一个半初始化的实例；这里明确拦下）
+            //
             List<Type> creating = _root._creating;
             if (creating.Count > 0 && creating.Contains(type))
                 throw new InvalidOperationException(
@@ -253,7 +253,7 @@ namespace Revolution
                 return null;
             }
 
-            // ③ Scoped：只能在作用域里取（根没有"一轮"的语义 —— 这条守卫对应王者"World 级服务被挂成全局单例"的经典事故）
+            // ③ Scoped：只能在作用域里取
             if (descriptor.Lifetime == RevServiceLifetime.Scoped)
             {
                 if (_parent == null)
@@ -271,7 +271,7 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 创建并登记一个实例：<b>先入表、再 OnInit</b>（王者这个不变量是为了避免 Init 内部又去创建而打转），
+        /// 创建并登记一个实例：<b>先入表、再 OnInit</b>，
         /// 但我们补上了它缺的一半：<b>创建或 OnInit 失败就回滚</b>，绝不把半初始化的实例留在容器里。
         /// </summary>
         private object CreateInto(RevServiceRegistry registry, RevServiceDescriptor descriptor, RevServiceLocator owner)

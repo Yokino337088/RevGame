@@ -46,16 +46,25 @@ namespace Revolution
 
             RevInput.WorldPointerOverUI = PointerOverUI;
 
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
             RevInputCore core = RevInput.Core;
             if (core.Poll == null)
             {
                 var device = new RevInputUnityDevice();
-                core.Poll = device.Poll;
-                core.ResetDeviceState = device.ResetForNewSession;
-                core.SourceName = device.Name;
-                core.AxisProvider = device.ReadAxis;
-                RevInputLog.V("[RevInput] 采集口已接上：" + device.Name);
+                InstallDevice(device.Name, device.Poll, device.ResetForNewSession, device.ReadAxis);
             }
+#endif
+        }
+
+        /// <summary>把宿主启用的设备接到同一帧快照。新输入适配器通过独立程序集接入。</summary>
+        internal static void InstallDevice(string name, System.Action<RevInputSnapshot> poll, System.Action reset, System.Func<string, float> readAxis)
+        {
+            RevInputCore core = RevInput.Core;
+            core.Poll = poll;
+            core.ResetDeviceState = reset;
+            core.SourceName = name;
+            core.AxisProvider = readAxis;
+            RevInputLog.V("[RevInput] 采集口已接上：" + name);
         }
 
         /// <summary>

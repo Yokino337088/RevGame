@@ -1,6 +1,6 @@
 // RevGMArgs.cs —— 取参数（带默认值、带人话错误）
 //
-// 【为什么要有它】王者那套是业务自己写 `SmartConvert<int>(args[0])`：解析失败抛的是 TypeConverter 的英文异常，
+// 【为什么要有它】旧式实现是业务自己写 `SmartConvert<int>(args[0])`：解析失败抛的是 TypeConverter 的英文异常，
 //   而且"缺参数"和"类型不对"要等到业务代码里才暴露。这里把取参数收成一行，并且**错误信息直接给人看**：
 //     var count = args.Int(0, 1000);   // 没传就是 1000；传了 "abc" → 抛「参数「数量」应该是整数，实际收到 "abc"」
 //
@@ -94,7 +94,7 @@ namespace Revolution
             if (declared == null || declared.Length == 0) return null;      // 没写参数说明 → 不做校验
 
             if (items.Length > declared.Length)
-                return $"参数多了 {items.Length - declared.Length} 个（本命令最多接受 {declared.Length} 个参数；多个词请用引号括起来，例如 \"王者 荣耀\"）";
+                return $"参数多了 {items.Length - declared.Length} 个（本命令最多接受 {declared.Length} 个参数；多个词请用引号括起来，例如 \"青山 白云\"）";
 
             for (int i = 0; i < declared.Length; i++)
             {

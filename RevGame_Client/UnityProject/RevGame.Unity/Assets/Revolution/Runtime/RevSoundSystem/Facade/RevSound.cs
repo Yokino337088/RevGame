@@ -269,7 +269,7 @@ namespace Revolution
 
         /// <summary>
         /// 开一个作用域：块内播的声音可以一键停掉（<c>using (var s = RevSound.OpenScope()) { s.Play(...); }</c>）。
-        /// <para>对应王者"生命周期即作用域"：把"什么时候该收声"从散落各处的 Stop 变成一块边界。</para>
+        /// <para>对应参考设计"生命周期即作用域"：把"什么时候该收声"从散落各处的 Stop 变成一块边界。</para>
         /// </summary>
         public static RevSoundScope OpenScope() => new RevSoundScope(Core);
     }
@@ -277,7 +277,7 @@ namespace Revolution
     /// <summary>
     /// 播放策略（可选）：业务规则"该不该播"的门面钩子。
     /// <para>例如：战斗中不播大厅语音、低配机禁掉某些音效、某活动期间只放活动音。</para>
-    /// <para>内核不知道任何业务规则（对应王者"策略可插拔、内核无知"），只在这里问一句。</para>
+    /// <para>内核不知道任何业务规则，只在这里问一句。</para>
     /// </summary>
     public interface IRevSoundPolicy
     {

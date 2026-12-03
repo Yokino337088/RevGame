@@ -22,7 +22,7 @@
 //   派发时是按索引遍历监听者列表的，回调里如果直接把节点从列表里摘掉，
 //   下标会整体错位（漏调用 / 越界）。所以派发过程中只把节点标记为"已弃用"，
 //   等派发深度归零后再统一清理。
-//   这样整个派发过程零复制、零分配 —— 这是王者 CEventHandler.m_isAbandon 的做法。
+//   这样整个派发过程零复制、零分配 —— 这是参考设计 CEventHandler.m_isAbandon 的做法。
 //
 // 【对象池】
 //   AddEventListener / RemoveEventListener 的调用频率可能很高（UI 反复开关会走 OnEnable/OnDisable），

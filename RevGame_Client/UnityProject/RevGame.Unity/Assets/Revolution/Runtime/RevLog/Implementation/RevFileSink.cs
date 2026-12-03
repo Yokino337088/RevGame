@@ -3,13 +3,13 @@
 //
 // 位置：Runtime\RevLog\Implementation\
 //
-// 【为什么要异步】文件 I/O 是毫秒级的，绝不能出现在游戏帧里。做法是王者的那一套：
+// 【为什么要异步】文件 I/O 是毫秒级的，绝不能出现在游戏帧里。做法是参考设计的那一套：
 //   主线程只入队（一次 List.Add，微秒级）→ 后台线程（Lowest 优先级）消费并写盘。
 //
-// 【★ 比王者原版多做的三件事】
+// 【★ 比旧式实现多做的三件事】
 //   ① 入队的是**条目**不是格式化好的字符串 —— 格式化在后台线程做，
-//      所以主线程连 ToString 的分配都不产生（王者是把格式化放在锁里做的）；
-//   ② **单文件大小上限**：写满就轮转（王者只有"份数"上限，size 参数在文档里失传）；
+//      所以主线程连 ToString 的分配都不产生；
+//   ② **单文件大小上限**：写满就轮转；
 //   ③ 目录不可写 / 写法失败 → 不是静默降级，而是**明确报到 RevLog.SinkErrors**（失能可见）。
 //
 // 【行为约定】
@@ -216,7 +216,7 @@ namespace Revolution
         {
             if (_writer == null) return;
 
-            // ★ 单文件大小上限：写满就轮转（王者原版缺的就是这条）
+            // ★ 单文件大小上限：写满就轮转
             if (_written >= _sizeLimit) Rotate();
 
             _writer.WriteLine(text);
@@ -306,7 +306,7 @@ namespace Revolution
             }
             catch (Exception e)
             {
-                // ★ 明确报出来：日志系统失能必须有人知道（王者原版这里是静默的）
+                // ★ 明确报出来：日志系统失能必须有人知道
                 //   走 ReportSinkError → 计入 RevLog.SinkErrors，业务能查到"日志在丢"
                 RevLog.ReportSinkError($"日志目录不可写，文件通道已禁用：{_directory}（{e.Message}）");
                 return false;

@@ -75,7 +75,7 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 一行绑定"事件 → 序列"（对应王者 listenEventActions 的用法）。
+        /// 一行绑定"事件 → 序列"。
         /// <code>runner.BindEvents&lt;MyEvent&gt;(bus, mySequence, evt =&gt; evt.Id);</code>
         /// </summary>
         /// <param name="runner">执行引擎</param>

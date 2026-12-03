@@ -268,13 +268,14 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 给 EventSystem 挂输入模块：优先新输入系统，退回旧版。返回值只用于日志（用得是哪个）。
+        /// 给 EventSystem 挂宿主启用的输入模块。返回值说明最终配置，也供编辑器创建控件时复用。
         ///
         /// ★ 为什么用反射而不是直接写类型：新输入系统是**可选包**，
         ///   直接 <c>using UnityEngine.InputSystem</c> 会让"没装这个包的工程"编译不过。
         /// </summary>
-        private static string AddInputModule(GameObject go)
+        internal static string AddInputModule(GameObject go)
         {
+#if ENABLE_INPUT_SYSTEM
             Type modern = FindType("UnityEngine.InputSystem.UI.InputSystemUIInputModule", "Unity.InputSystem");
             if (modern != null)
             {
@@ -283,24 +284,26 @@ namespace Revolution
                     // ★ AddComponent 就够了：该模块会在自己的 OnEnable 里自动分配 DefaultInputActions
                     //   （官方文档原话：programmatically added → automatically receive the default actions as part of its OnEnable）
                     if (go.AddComponent(modern) != null)
+                    {
                         return "InputSystemUIInputModule（新输入系统，已自动分配默认操作）";
+                    }
                 }
                 catch (Exception e)
                 {
-                    RevUILog.Warning($"挂 InputSystemUIInputModule 失败（{e.GetType().Name}）→ 退回旧版输入模块。");
+                    RevUILog.Warning($"挂 InputSystemUIInputModule 失败（{e.GetType().Name}）。");
                 }
             }
 
-            go.AddComponent<StandaloneInputModule>();
-
-#if !ENABLE_LEGACY_INPUT_MANAGER
-            RevUILog.Warning(
-                "工程没有启用旧版 Input（Active Input Handling = Input System Package (New)），" +
-                "也没找到新输入系统的 UI 模块 —— 这个 EventSystem 会每帧抛异常、UI 点不动。二选一：" +
-                "① Player Settings → Active Input Handling 改成 Both / Input Manager (Old)；" +
-                "② 自己摆一个带 InputSystemUIInputModule 的 EventSystem，并把 RevUISetting.AutoCreateEventSystem 关掉。");
 #endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER || !ENABLE_INPUT_SYSTEM
+            go.AddComponent<StandaloneInputModule>();
             return "StandaloneInputModule（旧版 Input）";
+#else
+            // 新输入独占时，旧模块一启用就会持续调用禁用的 Input Manager。
+            RevUILog.Warning("当前工程启用了新输入系统，请核对 InputSystemUIInputModule 已正确安装。");
+            return "缺少已启用的 UI 输入模块";
+#endif
         }
 
         /// <summary>

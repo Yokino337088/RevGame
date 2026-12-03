@@ -38,7 +38,7 @@ namespace Revolution
     /// </summary>
     public static class RevGM
     {
-        /// <summary>约定的"成功"返回值（命令返回它或返回别的文本都算成功）—— 保留王者的这个约定，因为它够直白</summary>
+        /// <summary>约定的"成功"返回值（命令返回它或返回别的文本都算成功）—— 这个返回值方便脚本和调用方识别成功</summary>
         public const string Done = "done";
 
         private static readonly RevGMRegistry Registry = new RevGMRegistry();
@@ -129,7 +129,7 @@ namespace Revolution
             }
             catch (Exception e)
             {
-                // 真 bug：把类型 + 消息 + 首个堆栈行给出来（不做静默失败 —— 王者那套的老毛病是"点了没反应"）
+                // 真 bug：把类型 + 消息 + 首个堆栈行给出来
                 return RevGMResult.Fail(
                     $"执行「{command.Name}」时抛异常：{e.GetType().Name}: {e.Message}{FirstStackLine(e)}",
                     ElapsedMs(startTicks));

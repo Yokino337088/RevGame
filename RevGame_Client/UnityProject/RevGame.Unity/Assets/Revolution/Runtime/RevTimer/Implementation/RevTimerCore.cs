@@ -7,7 +7,7 @@
 //   realtimeSinceStartup），所以这个文件能在普通 .NET 工程里直接跑断言（本模块就是这么验的）；
 //   读表、判到期、回调隔离、回收全部与引擎无关。
 //
-// 【每帧做四件事（王者那套的简化版，但每条都留着）】
+// 【每帧做四件事】
 //   ① 累加 GameTime / RealTime（框架自己给业务读的"从进游戏到现在过了多久"）；
 //   ② 线性扫槽位：按时间域过滤 → 累积（或比绝对时刻）→ 到期就排进"待触发"清单；
 //   ③ **先收集后执行**：清单收集完再依次回调 → 回调里 Stop/新建计时器都安全（旧框架在这里必炸：
@@ -20,7 +20,7 @@
 //   interval=0 风暴是踩过的坑：创建时忘传间隔 → 每 100ms 疯狂回调，还没人拦）。
 //
 // 【★ 异常隔离】单个回调抛异常 → 只影响它自己（后续计时器照跑），异常走注入的 OnException 出口 +
-//   Failed(CallbackThrew) 事件；**不自动终止该计时器**（与王者一致：循环计时器出错后下轮继续触发，
+//   Failed(CallbackThrew) 事件；**不自动终止该计时器**（与参考设计一致：循环计时器出错后下轮继续触发，
 //   但每一次都会被明确上报，不会像旧框架那样"异步循环 faulted 后整个系统静默死亡"）。
 // ============================================================
 using System;
@@ -253,7 +253,7 @@ namespace Revolution
         private static bool IsValidSeconds(double seconds)
             => !double.IsNaN(seconds) && !double.IsInfinity(seconds) && seconds >= 0d;
 
-        // ==================== 驱动（两个入口，对齐王者的 Update / UpdateLogic）====================
+        // ==================== 驱动====================
 
         /// <summary>渲染帧驱动：推进 Scaled / Unscaled / Server 三个域（宿主每帧调）。</summary>
         internal void Tick(float scaledDelta, float unscaledDelta, double realtimeSinceStartup)
@@ -302,7 +302,7 @@ namespace Revolution
             }
         }
 
-        /// <summary>逻辑帧驱动：只推进 Fixed 域（对齐王者的 UpdateLogic —— 60fps 与 30fps 手机的 CD 推进一致）。</summary>
+        /// <summary>逻辑帧驱动：只推进 Fixed 域。</summary>
         internal void TickFixed(float fixedDelta)
         {
             if (Paused) return;
@@ -527,7 +527,7 @@ namespace Revolution
 
         /// <summary>
         /// 停掉某个 owner 的全部计时器（一行防泄漏：随对象销毁时调它）。
-        /// ★ owner 是**显式参数**，不像王者那样反射委托的 Target —— 闭包/静态方法/多委托都不会漏。
+        /// ★ owner 是**显式参数**，不像参考设计那样反射委托的 Target —— 闭包/静态方法/多委托都不会漏。
         /// </summary>
         internal int CancelAllOf(object owner)
         {

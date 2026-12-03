@@ -9,11 +9,11 @@
 //   需要"记住来路"（UI 界面栈）请用同目录的 RevLightStackFSM<T>；
 //   怪物 AI / Boss AI 等重量业务请用 Heavyweight 目录的 RevHeavyFSM（枚举 + 行为接口）。
 //
-// 【吸收了王者的什么】
+// 【框架实现要点】
 //   · 泛型类型安全（②③）：状态用泛型类，不用字符串名注册 —— 拼错在编译期就拦住；
 //   · StateTime 状态计时（②③）："进入本状态多久了"，切换时自动清零；
 //   · 防重入（②③）：在 OnEnter/OnExit 回调里再切状态 → 立刻抛异常。
-//     王者只在 DEBUG 抛；这里 Release 也抛 —— 嵌套切换是程序错误不是运行时状况，
+//     参考设计只在 DEBUG 抛；这里 Release 也抛 —— 嵌套切换是程序错误不是运行时状况，
 //     轻量业务"错了就该立刻发现"，不该带病继续跑；
 //   · 异步切换（④事务式）：用本框架的 RevTask 表达 —— 状态实现 RevILightAsyncState 后，
 //     ChangeToAsync 会 await 双方的 Prepare，准备完毕才交割（详见下面"两种切换"）；
@@ -42,7 +42,7 @@
 //
 // 【异步切换的三条规则】
 //   ① 只保留最新目标：在途时再发起一次，旧的那次立刻作废（token 被 Cancel，
-//      业务可借此中断在途加载），只有最新的请求会交割 —— 与王者④"跳过中间态"一致；
+//      业务可借此中断在途加载），只有最新的请求会交割 —— 只交割最新的请求；
 //   ② 交割前当前（旧）状态仍是激活状态：继续被 Update 驱动，游戏不会"卡在中间"；
 //   ③ await 结束后请用 CurrentState / IsTransitioning 确认是否真的切过去了 ——
 //      被更新的请求取代、或被 CancelAsyncTransition() 取消时，状态保持不变、任务正常完成（不抛异常）。
@@ -57,7 +57,7 @@ namespace Revolution
 {
     /// <summary>
     /// 轻量级泛型单状态机：任何时刻只有一个激活状态。
-    /// <para>用法：业务在自己的 MonoBehaviour.Update 里每帧调 <see cref="Update"/>（与王者用法一致）。</para>
+    /// <para>用法：业务在自己的 MonoBehaviour.Update 里每帧调 <see cref="Update"/>。</para>
     /// </summary>
     /// <typeparam name="T">状态类型（编译期类型安全）</typeparam>
     /// <example>
@@ -91,7 +91,7 @@ namespace Revolution
         public bool IsTransitioning { get; private set; }
 
         /// <summary>
-        /// 异步切换的目标状态（对应王者①的 tarState：知道"本来要去哪"）。
+        /// 异步切换的目标状态。
         /// <para>旧状态在 OnExit 里读它，就能区分"正常离开"与"异常离开"（LoadingState 的真实用法）。</para>
         /// </summary>
         public T PendingState => _pending;

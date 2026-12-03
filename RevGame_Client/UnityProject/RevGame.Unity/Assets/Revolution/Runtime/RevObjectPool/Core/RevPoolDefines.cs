@@ -17,7 +17,7 @@
 //   HitRate（命中率）= 从池里复用 ÷ 总请求数，它是判断"池开得合不合适"的唯一指标：
 //     · 接近 100% → 池大小合适（甚至偏小，可以调大上限）
 //     · 很低      → 池白占内存（调小上限，或者这个对象根本不该池化）
-//   王者把这类统计上报到灯塔；这里做成一份随时能打印的快照。
+//   参考设计把这类统计上报到灯塔；这里做成一份随时能打印的快照。
 //
 // 【ActiveCount 与 Recycling 分开统计】
 //   ActiveCount 由引用相等的活动实例集合跟踪，只包含当前借出的对象；归还后立刻移出，
@@ -189,7 +189,7 @@ namespace Revolution
 
         /// <summary>
         /// 调试日志：<c>[Conditional("UNITY_EDITOR")]</c> 让它在正式包里被编译器**完全移除**
-        /// （连参数求值都不发生）。这是王者"调试代码零开销"的做法。
+        /// （连参数求值都不发生）。这是参考设计"调试代码零开销"的做法。
         /// </summary>
         [Conditional("UNITY_EDITOR")]
         public static void Debug(string message) => Write("[RevPool][调试] " + message);

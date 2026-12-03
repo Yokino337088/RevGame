@@ -1,7 +1,7 @@
 // RevSoundAssets.cs —— 资源层：音效片段（接 RevResourceSystem）+ 播放器（接 RevObjectPool）
 //
 // 【为什么单独一层】"怎么拿到 clip、怎么复用 AudioSource"是内核里唯一与资源系统/对象池打交道的地方，
-//   收在一个文件里 → 换资源后端、换池实现都只改这里（对应王者"策略可插拔、内核无知"）。
+//   收在一个文件里 → 换资源后端、换池实现都只改这里。
 //
 // 【只用异步加载，绝不用同步】RevResourceSystem 的同步 Load 在"某个异步加载正在路上"时会给你一个 Content == null
 //   的句柄（真坑），而 WebGL/小游戏同步加载直接失败。所以本层**只调 LoadAsync**，首次播放晚一点出声是可以接受的。

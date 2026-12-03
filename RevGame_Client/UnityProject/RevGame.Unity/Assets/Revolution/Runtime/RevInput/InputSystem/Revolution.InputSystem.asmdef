@@ -1,0 +1,7 @@
+{
+    "name": "Revolution.InputSystem",
+    "rootNamespace": "Revolution",
+    "references": ["Revolution.Runtime", "Unity.InputSystem"],
+    "defineConstraints": ["REV_HAS_INPUT_SYSTEM", "ENABLE_INPUT_SYSTEM", "!ENABLE_LEGACY_INPUT_MANAGER"],
+    "versionDefines": [{"name": "com.unity.inputsystem", "expression": "1.0.0", "define": "REV_HAS_INPUT_SYSTEM"}]
+}

@@ -3,7 +3,8 @@
     "rootNamespace": "Revolution.Editor",
     "references": [
         "Revolution.Runtime",
-        "Revolution.Generation"
+        "Revolution.Generation",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

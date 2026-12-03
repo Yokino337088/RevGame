@@ -19,7 +19,7 @@ namespace Revolution.Editor
     /// <summary>压缩方式（直接对应 Unity 的 BuildAssetBundleOptions）</summary>
     public enum ABCompressMode
     {
-        /// <summary>块压缩：加载快、体积中等 —— 推荐，王者同款</summary>
+        /// <summary>块压缩：加载快、体积中等 —— 推荐，常用选择</summary>
         LZ4,
         /// <summary>整体压缩：体积最小、首次加载最慢 —— 适合首包/下载包</summary>
         LZMA,

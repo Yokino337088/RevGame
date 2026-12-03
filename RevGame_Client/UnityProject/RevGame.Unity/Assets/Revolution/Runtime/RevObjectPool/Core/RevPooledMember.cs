@@ -5,7 +5,7 @@
 //
 // 【它解决两件事】
 //   ① 归还时不用查全局表：拿到对象就能知道它属于哪个池（读自己的 PoolId）。
-//      王者用 CPooledGameObjectScript 干这件事，这里同理。
+//      参考设计用 CPooledGameObjectScript 干这件事，这里同理。
 //      （另一条路是维护"实例 ID → 池"的全局字典，代价是外部销毁时会留脏记录，
 //        而且每个归还都要查一次字典。）
 //   ② 替业务缓存 IRevPoolable 组件：取出/归还时自动回调 OnPoolGet / OnPoolReturn，

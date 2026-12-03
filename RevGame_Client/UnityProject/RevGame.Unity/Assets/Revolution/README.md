@@ -2,7 +2,7 @@
 
 **Unity 游戏框架本体** —— 框架的全部代码都在这个目录里（`git clone` / 子模块 / UPM 三种装法都指向它）
 
-[![Unity](https://img.shields.io/badge/Unity-2022.3%2B-blue.svg?style=flat-square)](https://unity.com/)
+[![Unity](https://img.shields.io/badge/Unity-2021.3%2B-blue.svg?style=flat-square)](https://unity.com/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](https://github.com/Yokino337088/Revolution/blob/main/LICENSE)
 [![Modules](https://img.shields.io/badge/Runtime%20模块-16%20个-brightgreen.svg?style=flat-square)](https://github.com/Yokino337088/Revolution)
 
@@ -48,7 +48,15 @@ git clone -b hotupdate https://github.com/Yokino337088/Revolution.git Assets/Rev
 详细方案（可行性、平台核实、存储选型、决策与分期、两张踩坑清单）见 `Revolution.Document/热更新/RevHotUpdate技术方案.md`；
 怎么用见《RevHotUpdate 使用说明》，设计论证见《RevHotUpdate 架构解析》。
 
-## 📦 三种安装方式
+## 安装与版本覆盖
+
+发行包面向 **Unity 2021.3 LTS 及更高版本**，API Compatibility Level 使用 .NET Standard 2.1。UPM 安装会解析框架使用的 Unity 官方 uGUI 依赖。通过 `Assets` 复制的工程也应安装 `com.unity.ugui`，Unity 默认项目通常已带这项依赖。可选扩展在同一工程中使用相同版本的框架本体。
+
+宿主继续使用自己的输入设置。旧 Input Manager 或 Both 模式沿用已有 `RevKey`、按键和命名轴绑定。只开启新 Input System 时自动使用可选适配程序集，支持键鼠、标准手柄和触摸；默认兼容 `Horizontal`、`Vertical`、`Mouse X`、`Mouse Y`、`Mouse ScrollWheel`。自定义旧命名轴和非标准手柄编号要按宿主输入配置适配。
+
+导入验证使用不含示例资源的独立项目，涵盖 `Assets` 和 UPM 安装以及两种输入后端。示例工程固定版本、实际平台构建模块和出包使用的 AB 按各自环境核对。
+
+### 📦 三种安装方式
 
 | 方式 | 命令 / 操作 | 框架落在哪 |
 |---|---|---|
@@ -62,14 +70,14 @@ git clone -b hotupdate https://github.com/Yokino337088/Revolution.git Assets/Rev
 
 | 原因 | 说明 |
 |---|---|
-| `Resources` 生效 | 框架自带 `Resources/ResourceSystem/ResMap.txt` 与两个 UI 预制体；Unity 的 `Resources.Load` 只保证加载**工程 `Assets` 下**的 `Resources` 文件夹 —— 装在 `Packages/` 里不保证（框架对此有降级：Canvas 会用代码建、缺 ResMap 时编辑器直读照常工作） |
+| 工程资源便于管理 | 框架含默认 UI 预制体与压缩资源映射。项目有自定义 AB 和映射时，在工程内维护资源与生成物更直观。 |
 | 生成物可写 | `Generation/RevResPath.cs`、`RevSoundSystem/Generated/RevSoundPath.cs` 是打包工具生成的常量；包目录只读，UPM 装法下工具会**跳过生成并提示** |
 | 可以直接改 | 想改框架代码、加日志、裁模块，在 `Assets/` 下随手就能改 |
 
 ### 方式③（UPM）的两个注意点
 
-1. 包在 `Packages/` 下 → 上面两条限制生效（`Resources` 不保证、生成物跳过）；**要用完整能力请用方式①②**；
-2. 包目录是只读缓存 → 想改代码请先 **Embed**（Package Manager → 右键包 → Embed），或改用方式①②。
+1. UPM 安装可加载包自带的默认 `Resources`。Git 包缓存中的代码随版本更新。需要按自己的资源结构重新生成框架内的常量时，使用 `Assets` 安装方式。
+2. 自定义资源、项目配置生成物和各平台 AB 随宿主工程管理。通过 RevCLI 连接时可以识别 UPM 声明，实际能力以启动后的编辑器回执为准。
 
 ## ✅ 装完后的三步
 

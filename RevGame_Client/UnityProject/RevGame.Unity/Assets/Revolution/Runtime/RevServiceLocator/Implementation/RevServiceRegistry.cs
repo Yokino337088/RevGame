@@ -53,7 +53,7 @@ namespace Revolution
             _creationOrder.Add(instance);
 
             // 能力探测：实现了 RevITickable 就自动进 Tick 列表
-            // （对应王者"注册后按接口自动挂到帧更新通道"的精华，但挂钩子的范围收敛在"这个容器"里）
+            //
             if (instance is RevITickable tickable) { _tickables.Add(tickable); _tickDirty = true; }
 
             if (!ownsInstance) _ownedFlags[instance] = false;

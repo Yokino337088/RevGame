@@ -98,13 +98,9 @@
        ★ 不想手工判断？用菜单「Revolution.Tools/平台/生成 IL2CPP 裁剪保护 (link.xml)」——
          它会扫你工程里的代码用到了哪些原生模块，自动把对应条目写进 Assets/link.xml。 -->
 
-  <!-- ===== 可选：新输入系统 =====
-       若你的工程装了 Input System 包、且代码里没有直接引用 InputSystemUIInputModule
-       （即完全靠 RevUIRoot 的反射查找装配 EventSystem），请把下面两行取消注释。
-       没装这个包时保持注释状态即可（避免解析不到程序集）。 -->
-  <!--
-  <assembly fullname="Unity.InputSystem">
+  <!-- 新输入包中的键名和用反射自动添加的 UI 模块只在宿主实际安装时保留。 -->
+  <assembly fullname="Unity.InputSystem" ignoreIfMissing="1">
+    <type fullname="UnityEngine.InputSystem.Key" preserve="all"/>
     <type fullname="UnityEngine.InputSystem.UI.InputSystemUIInputModule" preserve="all"/>
   </assembly>
-  -->
 </linker>

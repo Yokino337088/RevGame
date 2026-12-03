@@ -9,16 +9,16 @@
 //   · abstract StateType：每个状态声明自己对应哪个枚举值；
 //   · ChangeState / CanChangeState / GetOtherState 等便捷方法（改名更短的 ChangeTo / CanChangeTo / GetState）。
 //
-// 【改了什么（对齐王者 + 去臃肿）】
+// 【改了什么】
 //   · 生命周期命名：EnterState/QuitState/UpdateState → OnEnter/OnExit/OnUpdate
-//     （对齐王者命名与 C# 事件惯例）；
-//   · 三个回调从 abstract 改为 virtual 空实现 —— 只 override 关心的（王者 BaseState 的做法），
+//     ；
+//   · 三个回调从 abstract 改为 virtual 空实现 —— 只 override 关心的，
 //     不用给每个状态硬写三个方法；
-//   · 驱动回调带 deltaTime 参数（王者②③的做法）：不再让状态自己读 Time.deltaTime，
+//   · 驱动回调带 deltaTime 参数：不再让状态自己读 Time.deltaTime，
 //     方便测试、也方便做暂停/慢动作；
 //   · 砍掉分层状态机相关（ParentState / ChildStateMachine / GetRootStateMachine）；
 //
-// 【新增：事务式异步切换（吸收王者④，用 RevTask 表达）】
+// 【新增：事务式异步切换】
 //   PrepareExitAsync / PrepareEnterAsync 默认直接返回 RevTask.Completed（= 同步切换，零成本，
 //   连 await 挂起点都不会产生）。需要"等收尾动画播完才准走""等资源加载好才准进"的状态
 //   override 它，把等待写成真正的异步流程即可：
@@ -81,7 +81,7 @@ namespace Revolution
         /// <summary>LateUpdate（仅当前激活状态被调）—— 相机跟随、表现纠偏放这里</summary>
         public virtual void OnLateUpdate(float deltaTime) { }
 
-        // ── 事务式异步准备（吸收王者④；默认直接完成 = 同步切换）──
+        // ── 事务式异步准备──
 
         /// <summary>
         /// 退出前的准备（默认直接完成）：await 完成之前，状态机不会交割、本状态仍是激活状态。

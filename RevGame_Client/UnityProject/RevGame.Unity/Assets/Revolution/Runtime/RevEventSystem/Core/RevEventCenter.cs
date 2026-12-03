@@ -8,7 +8,7 @@
 //   统一走静态门面 RevEvent（RevEvent.AddEventListener / DispatchEvent / RemoveEventListener）。
 //
 // 【为什么是 string 事件名】
-//   王者用 ulong 事件 ID（自动生成的 EventID.cs），因为它有几千个事件、要求极致性能；
+//   参考设计用 ulong 事件 ID（自动生成的 EventID.cs），因为它有几千个事件、要求极致性能；
 //   但代价是"ID 必须从生成器拿"，业务想临时加一个事件要改生成器。
 //   这里选择 string：
 //     · 业务自己在业务层定义静态常量（GameEventId.HeroSkinAdd = "Hero.Skin.Add"），

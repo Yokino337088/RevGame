@@ -50,8 +50,19 @@ def _toolchain():
 
 
 def bridge_installed(project: Path) -> bool:
+    """识别 Assets、嵌入包和 UPM 声明。实际可用状态由在线能力发现确认。"""
     known = project / "Assets/Revolution/Editor/RevAutomation/RevAutomationBridge.cs"
-    return known.is_file() or any((project / "Assets").rglob("RevAutomationBridge.cs"))
+    packages = project / "Packages"
+    package = "com.yokino.revolution"
+    embedded = packages / package / "Editor/RevAutomation/RevAutomationBridge.cs"
+    try:
+        manifest = read_json(packages / "manifest.json")
+    except (OSError, ValueError):
+        manifest = None
+    dependencies = manifest.get("dependencies") if isinstance(manifest, dict) else None
+    return (known.is_file() or embedded.is_file()
+            or (isinstance(dependencies, dict) and package in dependencies)
+            or any((project / "Assets").rglob("RevAutomationBridge.cs")))
 
 
 def inspect(project, unity=None, timeout=120.0) -> dict:
@@ -66,8 +77,8 @@ def inspect(project, unity=None, timeout=120.0) -> dict:
     if not valid:
         return dict(success=False, project=str(project), steps=steps, state="invalid-project")
     installed = bridge_installed(project)
-    steps.append(_step("bridge-code", installed, "工程内含 RevAutomation 桥接代码" if installed else "工程没有 RevAutomation 桥接代码",
-                       None if installed else "先把 Assets/Revolution 装进工程，只复制 Python 不会生效"))
+    steps.append(_step("bridge-code", installed, "已识别 RevAutomation 源码或 UPM 包声明" if installed else "工程没有 RevAutomation 桥接代码",
+                       None if installed else "先将框架装入 Assets/Revolution 或通过 UPM 导入"))
     version_file = project / "ProjectSettings/ProjectVersion.txt"
     steps.append(_step("project-version", True, "存在" if version_file.is_file() else "缺失（该文件不入库，首次打开 Unity 后生成）"))
     client = RevClient(project, "live", unity, timeout)

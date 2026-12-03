@@ -7,13 +7,13 @@
 //   需要"记住来路"的轻量业务：UI 界面栈（主界面 → 背包 → 设置弹窗，逐级返回）、
 //   输入模式切换、多步流程的中途暂离。栈顶 = 当前激活状态，只有栈顶被 Update 驱动。
 //
-// 【吸收了王者的什么】
+// 【框架实现要点】
 //   · 栈语义（①③，四套状态机的"灵魂"）：Push 时旧栈顶 OnSuspend（被压住、不销毁），
 //     Pop 时新栈顶 OnResume（重新露出）—— 普通 switch 式状态机表达不了这个；
 //   · 泛型类型安全 + StateTime 计时 + 防重入（③）；
 //   · tarState → TargetState（①⑤实战）：Change 的目标状态持久保留，
 //     旧状态 OnExit 里能读到"我要切去哪"，做"异常退出分支判断"
-//     （王者 LoadingState 的真实用法：不是去战斗 → 兜底释放战斗资源）；
+//     ；
 //   · Change 替换栈顶（①的 ChangeState）：栈深不变的"替换"；
 //   · 事件 StatePushed / StatePopped（⑤实战解耦模式）。
 //
@@ -35,7 +35,7 @@
 //     · 注册与直接传实例可以混用：Pop() 弹出的是实例本身，任何来源都一样。
 //
 // 【为什么不支持异步切换】
-//   王者也没有"栈 + 异步"的组合：Push/Pop 是结构性变化，异步交割的语义在栈上并不清晰。
+//   参考设计也没有"栈 + 异步"的组合：Push/Pop 是结构性变化，异步交割的语义在栈上并不清晰。
 //   需要"等资源就绪再切"的业务，请用 RevLightFSM<T>（await ChangeToAsync）
 //   或重量级 RevHeavyFSM（await ChangeStateAsync）—— 它们用 RevTask 表达异步准备。
 //   本机只做同步的栈操作。
@@ -107,7 +107,7 @@ namespace Revolution
         public float StateTime => _stateTime;
 
         /// <summary>
-        /// 最近一次 <see cref="Change"/> 的目标状态（对应王者①的 tarState，Change 后持久保留）。
+        /// 最近一次 <see cref="Change"/> 的目标状态。
         /// 旧状态在 OnExit 里读它，就能区分"正常离开"与"异常离开"。
         /// <para>注意：状态类本身不持有状态机引用，需要读它的状态请让业务在构造状态时把状态机传进去。</para>
         /// </summary>
@@ -169,7 +169,7 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 替换栈顶（栈深不变）：旧栈顶 OnExit → 新状态 OnEnter。对应王者①的 ChangeState。
+        /// 替换栈顶（栈深不变）：旧栈顶 OnExit → 新状态 OnEnter。对应参考设计①的 ChangeState。
         /// <para>会先写 <see cref="TargetState"/> 再调旧状态的 OnExit —— 旧状态能读到"要去哪"。</para>
         /// </summary>
         /// <exception cref="InvalidOperationException">在状态回调里调用时抛出（防重入）</exception>
@@ -205,7 +205,7 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 清空栈：逐层 OnExit（<b>不</b>触发 OnResume，对应王者①的 Clear）。
+        /// 清空栈：逐层 OnExit。
         /// <para>与"逐层 Pop"的区别：Pop 会一路触发各层的 OnResume（模拟"逐级返回"），Clear 是直接清场。</para>
         /// </summary>
         /// <exception cref="InvalidOperationException">在状态回调里调用时抛出（防重入）</exception>
@@ -322,7 +322,7 @@ namespace Revolution
 
         // ── 防重入 ─────────────────────────────────────────────
         // 在 OnEnter/OnExit/OnSuspend/OnResume 里再改变栈 = 程序错误，立刻抛。
-        // 王者只在 DEBUG 抛；这里 Release 也抛（与 RevLightFSM 同一原则：错了就该立刻发现）。
+        // 参考设计只在 DEBUG 抛；这里 Release 也抛（与 RevLightFSM 同一原则：错了就该立刻发现）。
         private void BeginTransition(string op)
         {
             if (_duringTransition)

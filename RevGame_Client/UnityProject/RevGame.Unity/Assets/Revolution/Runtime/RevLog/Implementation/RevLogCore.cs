@@ -6,13 +6,13 @@
 // 【一条日志在这里走完四步】
 //   ① 过滤：级别阈值 + tag 静音表（两者都是运行期可改的"开关"）
 //   ② 重复抑制：和上一条**完全相同**（级别+tag+消息）的连续日志只累计，
-//      等出现不同的日志时补一条"重复 N 次" —— 刷屏的根治办法（王者原版承认这块是空白）
+//      等出现不同的日志时补一条"重复 N 次" —— 刷屏的根治办法
 //   ③ 留底：写进定长环形缓冲（内存有硬顶，随时可 Dump 现场）
 //   ④ 派发：逐个 Sink 输出；**单个 Sink 抛异常绝不影响其他 Sink，也绝不传染给调用方**
 //
 // 【★ 观测系统的故障不许传导】所有 Sink 调用都包在 try/catch 里；
 //   失败会累计到 SinkErrors 并在**第一次**失败时喊一声（不静默、也不刷屏）——
-//   王者原版"目录没权限就静默降级、日志系统失能无人知晓"是个真实的坑，这里补上。
+//   旧式实现"目录没权限就静默降级、日志系统失能无人知晓"是个真实的坑，这里补上。
 //
 // 【为什么按"级别契约"采堆栈】堆栈是微秒到毫秒级的东西；Error 及以上才采（见 RevLogDefines）。
 // ============================================================
@@ -44,7 +44,7 @@ namespace Revolution
         /// <summary>没有 Sink 时的兜底输出（默认标准错误；Unity 下由钩子接管到 Debug）。</summary>
         internal Action<string> Fallback = message => Console.Error.WriteLine(message);
 
-        /// <summary>异常上报出口（默认不接 = 不上报；王者把 CrashSight 硬编码在门面里，这里拆成可插拔）。</summary>
+        /// <summary>异常上报出口。</summary>
         internal Action<Exception, string> OnReport;
         private bool _reporting;
 

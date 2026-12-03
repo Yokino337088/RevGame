@@ -31,7 +31,7 @@
 //
 // 【出了问题看 Console】步骤抛异常、等待超时、收尾出错都会打日志（tag = ActionSequence），写明哪条序列、第几步。
 //
-// 完整教程：Revolution.Document\动作序列\（使用说明 = 上手；使用指南 = 设计与王者真实场景对照）
+// 完整教程：Revolution.Document\动作序列\（使用说明 = 上手；使用指南 = 设计与完整演示场景对照）
 
 namespace Revolution
 {

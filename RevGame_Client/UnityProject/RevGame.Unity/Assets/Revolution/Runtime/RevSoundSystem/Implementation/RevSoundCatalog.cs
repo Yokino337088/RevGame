@@ -4,8 +4,8 @@
 //       RevSound.Register("ui_click", "UI/Button/click", kind: RevSoundKind.Ui, volume: 0.8f);
 //       RevSound.Play("ui_click");        // 代码只认这个逻辑名，磁盘怎么整理都不用改调用点
 //
-// 【对标王者的哪条哲学】"元数据驱动：代码不认识任何具体的音效名，只认识 ID 和表"。
-//   王者的表是二进制（SoundBankInfoSet.bytes，由工具生成）；这里是一张**代码注册的小表** ——
+// 【设计原则】"元数据驱动：代码不认识任何具体的音效名，只认识 ID 和表"。
+//   参考设计的表是二进制（SoundBankInfoSet.bytes，由工具生成）；这里是一张**代码注册的小表** ——
 //   代价是"表与代码不同步"换成了"表就是代码"（可 diff、可 Code Review、无加载/解析成本）。
 //
 // 【解析规则（就三条）】

@@ -1,7 +1,7 @@
 {
     "name": "Revolution.Runtime",
     "rootNamespace": "Revolution",
-    "references": [],
+    "references": ["UnityEngine.UI"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

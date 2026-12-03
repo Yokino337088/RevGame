@@ -4,7 +4,7 @@
 // 位置：Runtime\RevTimer\Support\
 //
 // 【它解决什么】循环计时器忘了停 = 永久泄漏 + 回调打到已销毁对象（旧框架的经典事故）。
-//   王者为此专门做了一整套"域（Bank）+ 一行批量回收"的纪律。这里的等价物就是一个 using：
+//   参考设计为此专门做了一整套"域（Bank）+ 一行批量回收"的纪律。这里的等价物就是一个 using：
 //
 //   <code>
 //   using (var scope = RevTimer.OpenScope())

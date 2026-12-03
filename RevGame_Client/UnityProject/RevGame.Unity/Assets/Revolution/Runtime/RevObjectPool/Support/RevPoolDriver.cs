@@ -4,7 +4,7 @@
 // 位置：Runtime\ObjectPool\Support\
 //
 // 【它只做两件事】
-//   ① 每帧推进"延迟回收"（RevPool.Tick）—— 延迟回收需要有人数帧，王者靠引擎主循环，
+//   ① 每帧推进"延迟回收"（RevPool.Tick）—— 延迟回收需要有人数帧，参考设计靠引擎主循环，
 //      这边用一个常驻 MonoBehaviour 顶上（不用协程、不用 RevTask，成本最低）。
 //   ② 提供池根节点 [RevObjectPool]：所有池节点挂在它下面，再往下的空闲实例都处于失活状态。
 //      根节点 DontDestroyOnLoad —— 切场景不会把池里的对象连带销毁。
