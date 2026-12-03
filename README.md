@@ -6,6 +6,8 @@
 
 RevGame 是用 Unity 制作的围棋主题游戏，也是 Revolution 框架的实际业务验证工程。项目把玩法、跨平台交付和自动化验收放在同一条开发流程里。想先玩可以直接打开上面的试玩页，想看实现和实测可以从 Wiki 进入。 [RevGame Wiki](https://github.com/Yokino337088/RevGame/wiki)
 
+**项目使用许可。** RevGame 依本许可发布的原创内容仅供非商业学习。商用须事先获得相关权利人的书面授权。二次创作须注明原作者 **Yokino337088** 和原仓库地址，并保留所用内容已有的署名。 [查看完整许可](LICENSE)
+
 <a name="why-revgame"></a>
 
 ## 🧭 为什么要做 RevGame？
