@@ -29,6 +29,8 @@
 
 ## 一次出全平台包并附到 Releases
 
-在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。同一个提交先经过正式包门禁，再运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。WebGL 正式成品会运行 Chromium 首屏观察。八份包齐全后，发布任务创建或继续本轮草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明中有源码 SHA、Build ID 和本次 Actions 链接。官方试玩站更新使用 WebGL 正式包入口。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml)
+在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。同一个提交先经过正式包门禁，再并行运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。Chromium 首屏观察只等待 WebGL 正式成品。八份包齐全后，发布任务创建或继续本轮草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明中有源码 SHA、Build ID 和本次 Actions 链接。官方试玩站更新使用 WebGL 正式包入口。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml)
+
+首轮总出包用时 47 分 26 秒。当时所有测试包都等待正式包完成，关键路径经过 Windows 正式包和 WebGL 测试包。拆除这层等待后，以同轮实际作业时长重排，估算约 25 分钟。新的 GameCI 检出范围只含 Unity 工程与验包工具。两种包型共用平台资源导入缓存，各自复用同包型的 Bee 增量对象。实际总用时从新运行的门禁开始量到 Release 公开，同时记录排队、拉镜像和缓存用时。 [47 分 26 秒的实际运行](https://github.com/Yokino337088/RevGame/actions/runs/47109127767)
 
 2026-11-28 的安卓测试包先核对提交中的 241 个目标清单文件。下载后由构建报告、APK 的 ARM64 IL2CPP、包内 AB 与 SHA-256 再次闭环。Windows 本地清单文本与云端文件的换行差异，通过已提交的原始内容得到确认。 [实际 GameCI 验包](https://github.com/Yokino337088/RevGame/actions/runs/46143115278) · [安卓测试与布局](android-build-and-mobile-ui.md)

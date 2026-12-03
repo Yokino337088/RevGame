@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows, android, webgl]
+        platform: [windows, android]
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
     with:
       platform: ${{ matrix.platform }}
@@ -37,10 +37,22 @@ jobs:
       REVGAME_ANDROID_KEY_ALIAS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
       REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
+  official-webgl:
+    name: 正式包 webgl
+    needs: checks
+    uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    with:
+      platform: webgl
+      test_package: false
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
   tests:
     name: 测试包 ${{ matrix.platform }}
-    # 同一目标的 GameCI 共享导入缓存与运行组，先正式、后测试。
-    needs: official
+    # 验包仍区分正式与测试，它们在独立托管机器上从同一个提交构建。
+    needs: checks
     strategy:
       fail-fast: false
       matrix:
@@ -63,16 +75,17 @@ jobs:
     uses: ./.github/workflows/revgame-server-package.yml
 
   browser-smoke:
-    needs: official
+    needs: official-webgl
     uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
 
   publish:
     name: 核对八份成品并公开一条 Release
-    needs: [official, tests, server, browser-smoke]
+    needs: [official, official-webgl, tests, server, browser-smoke]
     # 保留首屏任务现有观察口径，实际构建和包体验收必须全数成功。
     if: >-
       github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !cancelled() &&
-      needs.official.result == 'success' && needs.tests.result == 'success' && needs.server.result == 'success'
+      needs.official.result == 'success' && needs.official-webgl.result == 'success' &&
+      needs.tests.result == 'success' && needs.server.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
