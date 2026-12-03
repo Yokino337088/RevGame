@@ -5,15 +5,19 @@ on:
     branches: [main]
     paths:
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt'
-      - '.github/workflows/revgame-revolution-compatibility.yml'
   workflow_dispatch:
+    inputs:
+      source:
+        description: 可填待同步的 Revolution 源码完整 SHA，留空时验当前安装包
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   source:
-    name: 从已安装发行包定位 Revolution 源码
+    name: 定位待检查的 Revolution 源码
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -29,7 +33,17 @@ jobs:
         name: 校验发行包锚点及其导出的源码提交
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_OVERRIDE: ${{ inputs.source }}
         run: |
+          # 框架开发可在同步前用同一矩阵验证候选。自动运行始终以已入库的安装锚点为准。
+          if [[ -n "$SOURCE_OVERRIDE" ]]; then
+            [[ "$SOURCE_OVERRIDE" =~ ^[0-9a-f]{40}$ ]]
+            sha=$(gh api "repos/Yokino337088/Revolution/commits/$SOURCE_OVERRIDE" --jq .sha)
+            [[ "$sha" == "$SOURCE_OVERRIDE" ]]
+            printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+            printf '本轮检查待同步的 Revolution 源码 `%s`。\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           anchor='RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt'
           package=$(sed -nE 's/^commit[[:blank:]]*=[[:blank:]]*([0-9a-f]{40})[[:space:]]*$/\1/p' "$anchor")
           test -n "$package"
