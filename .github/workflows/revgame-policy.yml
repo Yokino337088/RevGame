@@ -5,6 +5,8 @@ on:
     branches: [main]
   push:
     branches: [main]
+  repository_dispatch:
+    types: [revgame-native-synced]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +15,7 @@ permissions:
 jobs:
   revgame-policy:
     name: revgame-policy
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +61,7 @@ jobs:
             python tools/RevPolicy/check.py --base "$BASE_SHA" --format github
           fi
   offline-rules:
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +73,7 @@ jobs:
       - name: 围棋规则回归
         run: dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
   duel-prediction:
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

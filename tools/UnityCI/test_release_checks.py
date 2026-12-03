@@ -18,6 +18,7 @@ class ReleaseChecksTests(unittest.TestCase):
     def setUp(self):
         """每个用例从两条完整的绿色 push 运行开始。"""
         self.runs = {}
+        self.dispatch_runs = {}
         self.jobs = {}
         for run_id, (workflow, names) in enumerate(REQUIRED.items(), 1):
             self.runs[workflow] = [{"id": run_id, "head_sha": SHA, "head_branch": "main", "event": "push",
@@ -37,8 +38,12 @@ class ReleaseChecksTests(unittest.TestCase):
             parsed = urlsplit(url)
             *_, kind, identifier, endpoint = parsed.path.split("/")
             if kind == "workflows":
-                self.assertEqual(parse_qs(parsed.query), {"head_sha": [SHA], "branch": ["main"], "event": ["push"], "per_page": ["1"]})
-                return {"workflow_runs": self.runs[identifier]}
+                filters = parse_qs(parsed.query)
+                event = filters.pop("event")
+                self.assertEqual(filters, {"head_sha": [SHA], "branch": ["main"], "per_page": ["1"]})
+                self.assertIn(event, (["push"], ["repository_dispatch"]))
+                matching = self.runs if event == ["push"] else self.dispatch_runs
+                return {"workflow_runs": matching.get(identifier, [])}
             self.assertEqual((kind, endpoint), ("runs", "jobs"))
             self.assertEqual(parse_qs(parsed.query)["filter"], ["all"])
             return {"jobs": self.jobs[int(identifier)]}
@@ -64,6 +69,16 @@ class ReleaseChecksTests(unittest.TestCase):
     def test_workflow_error_with_green_jobs(self):
         """整体流水线失败时保留运行链接，即使已结束的几个任务仍是绿色。"""
         self.runs["revgame-policy.yml"][0]["conclusion"] = "failure"
+        self.assertEqual(self.read()[0].status, "failure")
+
+    def test_uses_native_sync_dispatch_only_without_push(self):
+        """由机器人写回的提交可用补跑 CI；真实 push 的红灯仍优先。"""
+        workflow = "revgame-policy.yml"
+        original = self.runs[workflow][0]
+        self.dispatch_runs[workflow] = [dict(original, event="repository_dispatch")]
+        self.runs[workflow] = []
+        self.assertEqual([item.status for item in self.read()], ["success"] * 4)
+        self.runs[workflow] = [dict(original, conclusion="failure")]
         self.assertEqual(self.read()[0].status, "failure")
 
     def test_skipped_and_missing_jobs(self):

@@ -1,0 +1,174 @@
+name: RevGame 服务端双平台构建与验收
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: 服务端 ${{ matrix.platform }} 自包含包
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            rid: win-x64
+            runner: windows-2022
+            artifact_path: revgame-server/
+          - platform: Linux x64
+            rid: linux-x64
+            runner: ubuntu-22.04
+            artifact_path: RevGame-Server-linux-x64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      SERVER_PROJECT: RevGame_Server/RevGame.Server/Server/Main/Main.csproj
+      PROBE_PROJECT: RevGame_Server/RevGame.Server/Tools/GoRelayProbe/GoRelayProbe.csproj
+      SERVER_RID: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 发布服务端和 .NET 10 运行时
+        shell: pwsh
+        run: |
+          # Fantasy 启动时从磁盘加载 Hotfix.dll 和 PDB，完整目录保留这些文件。
+          dotnet publish $env:SERVER_PROJECT -c Release -r $env:SERVER_RID --self-contained true `
+            -p:PublishSingleFile=false -p:PublishTrimmed=false -o "$env:RUNNER_TEMP/revgame-server"
+
+      - name: 构建和验证 Linux 原生决斗库
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # 原生库使用与本次服务端相同提交中的 C++ 源码，先跑原生 ABI 和规则回归。
+          native="$RUNNER_TEMP/revgame-core"
+          cmake -S RevGame_Client/RevGameCore -B "$native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$native" --parallel
+          ctest --test-dir "$native" --output-on-failure --no-tests=error
+          cp "$native/libRevGameCore.so" "$RUNNER_TEMP/revgame-server/"
+
+      - name: 生成并重新解压 Linux 部署包
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # tar 保存 Main 的可执行位。冒烟验证使用从上传用归档解出的文件。
+          archive="$RUNNER_TEMP/RevGame-Server-linux-x64.tar.gz"
+          extracted="$RUNNER_TEMP/revgame-server-check"
+          tar -czf "$archive" -C "$RUNNER_TEMP" revgame-server
+          mkdir "$extracted"
+          tar -xzf "$archive" -C "$extracted"
+          test -x "$extracted/revgame-server/Main"
+
+      - name: 验证网卡监听和真实 KCP 对局
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'revgame-server'
+          $probe = Join-Path $env:RUNNER_TEMP 'revgame-server-probe'
+          if ($IsLinux) {
+            $package = Join-Path $env:RUNNER_TEMP 'revgame-server-check/revgame-server'
+            $appHost = 'Main'
+            $duelLibrary = 'libRevGameCore.so'
+            $runtimeLibraries = 'libhostfxr.so', 'libhostpolicy.so', 'libcoreclr.so'
+          }
+          else {
+            $appHost = 'Main.exe'
+            $duelLibrary = 'RevGameCore.dll'
+            $runtimeLibraries = 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll'
+          }
+          $runtime = Get-Content (Join-Path $package 'Main.runtimeconfig.json') -Raw | ConvertFrom-Json
+          $frameworks = $runtime.runtimeOptions.includedFrameworks.name
+          if ('Microsoft.NETCore.App' -notin $frameworks -or 'Microsoft.AspNetCore.App' -notin $frameworks) {
+            throw '发布结果缺少自包含 .NET 或 ASP.NET Core 运行时。'
+          }
+          $requiredFiles = @($appHost, 'Fantasy.config', 'Hotfix.dll', 'Hotfix.pdb', $duelLibrary) + $runtimeLibraries
+          foreach ($file in $requiredFiles) {
+            if (!(Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
+              throw "发布目录缺少 $file"
+            }
+          }
+
+          dotnet build $env:PROBE_PROJECT -c Release -o $probe
+          if ($LASTEXITCODE -ne 0) { throw "联机探针编译失败，退出码 $LASTEXITCODE" }
+          # 两个探针客户端也运行原生决斗副本，与服务端回传的权威帧指纹对账。
+          Copy-Item -LiteralPath (Join-Path $package $duelLibrary) -Destination $probe
+
+          # 探针用自己的单场景配置和内网端口，发布目录保留可直接部署的原始配置。
+          [xml]$config = Get-Content (Join-Path $package 'Fantasy.config') -Raw
+          $scenes = $config.fantasy.server.scenes
+          $gate = $scenes.scene | Where-Object sceneTypeString -eq 'Gate'
+          $gatePort = $gate.outerPort
+          $innerPorts = @($scenes.scene | ForEach-Object innerPort)
+          foreach ($scene in @($scenes.scene)) {
+            if ($scene -ne $gate) { [void]$scenes.RemoveChild($scene) }
+          }
+          $gate.networkProtocol = ''
+          $gate.outerPort = '0'
+          $gate.innerPort = '21102'
+          $config.Save((Join-Path $probe 'Fantasy.config'))
+          $env:REVGO_LOAD_PLAYERS = '4'
+          $env:REVGO_LOAD_BUCKETS = '1'
+          $env:REVGO_LOAD_TURNS = '30'
+          $env:REVGO_LOAD_DUEL_ROOMS = '1'
+
+          $stdout = Join-Path $env:RUNNER_TEMP 'revgame-server.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'revgame-server.stderr.log'
+          # 直接运行包内 apphost，以 Release 模式等待 Gate 和四个 Battle 就绪后再连探针。
+          $emptyDotnetRoot = Join-Path $env:RUNNER_TEMP 'no-global-dotnet'
+          $launch = @{
+            FilePath = Join-Path $package $appHost
+            ArgumentList = '--m', 'Release', '--pid', '1'
+            WorkingDirectory = $package
+            RedirectStandardOutput = $stdout
+            RedirectStandardError = $stderr
+            Environment = @{ DOTNET_ROOT = $emptyDotnetRoot; DOTNET_ROOT_X64 = $emptyDotnetRoot; REVGAME_PUBLIC_HOST = $null }
+            PassThru = $true
+          }
+          if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
+          $server = Start-Process @launch
+          try {
+            $deadline = (Get-Date).AddSeconds(30)
+            while (!(Select-String -LiteralPath $stdout -SimpleMatch 'Startup Complete SceneCount:5' -Quiet)) {
+              if ($server.HasExited) { throw "服务端提前退出，退出码 $($server.ExitCode)" }
+              if ((Get-Date) -ge $deadline) { throw '等待 Gate 和四个 Battle 启动超时。' }
+              Start-Sleep -Milliseconds 200
+            }
+
+            # 按启动日志公布的实际网卡 IPv4 连接，回环绑定或泄露内部 TCP 端口都应阻止发布。
+            $endpointReport = Select-String -LiteralPath $stdout -Pattern 'Machine 1 advertised host: ([0-9.]+)$' | Select-Object -Last 1
+            if (!$endpointReport) { throw '服务端未公布自动识别的 IPv4。' }
+            $gateAddress = [ipaddress]::Parse($endpointReport.Matches[0].Groups[1].Value)
+            if ([ipaddress]::IsLoopback($gateAddress) -or $gateAddress.Equals([ipaddress]::Any)) {
+              throw "本轮必须经网卡 IPv4 验收，实际为 $gateAddress。"
+            }
+            if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Outer KCPServer Listen 0.0.0.0:$gatePort" -Quiet)) {
+              throw 'Gate 未在全部 IPv4 网卡监听 KCP。'
+            }
+            foreach ($port in $innerPorts) {
+              if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Inner TCPServer Listen 127.0.0.1:$port" -Quiet)) {
+                throw "内部 TCP 端口 $port 未绑定回环地址。"
+              }
+            }
+            $env:REVGO_LOAD_ENDPOINT = "${gateAddress}:$gatePort"
+            Write-Output "KCP validation via $env:REVGO_LOAD_ENDPOINT"
+            dotnet (Join-Path $probe 'GoRelayProbe.dll') --m Develop
+            if ($LASTEXITCODE -ne 0) { throw "围棋和决斗的 KCP 验证失败，退出码 $LASTEXITCODE" }
+          }
+          finally {
+            if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
+            Get-Content -LiteralPath $stdout, $stderr
+          }
+
+      - name: 上传服务端构建产物
+        uses: actions/upload-artifact@v6
+        with:
+          name: RevGame-Server-${{ matrix.rid }}-${{ github.sha }}
+          path: ${{ runner.temp }}/${{ matrix.artifact_path }}
+          if-no-files-found: error

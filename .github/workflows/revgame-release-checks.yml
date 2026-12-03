@@ -16,11 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: tools/UnityCI
+          sparse-checkout: |
+            /tools/UnityCI/
+            /RevGame_Client/RevGameCore/WindowsBuild.json
+            /RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - name: 确认当前提交已含匹配的 Windows 决斗库
+        run: python -B tools/UnityCI/native_windows.py check
       - name: 核对同一提交的规范、离线规则、决斗及 Unity 编译
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,160 @@
+"""把同轮已验收的客户端和服务端产物整理成一份 Release，并回读远端附件摘要。"""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from native_windows import PLUGIN, RECEIPT, ROOT
+
+
+# 与共用 GameCI 工作流的 Unity 构建目标一一对应。
+TARGETS = {"windows": "StandaloneWindows64", "android": "Android", "webgl": "WebGL"}
+# GitHub Releases 要求单个附件小于 2 GiB。
+MAX_ASSET_SIZE = 2 * 1024**3
+
+
+def sha256(path):
+    """流式摘要文件，避免把大包全读进内存。"""
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def require_files(root, *names):
+    """检查包入口和构建报告确实存在且非空。"""
+    for name in names:
+        path = root / name
+        if not path.is_file() or path.stat().st_size == 0:
+            raise ValueError(f"{root.name} 缺少 {name}")
+
+
+def zip_folder(root, destination):
+    """在压缩包根保持玩家原有启动结构，兼容 UTF-8 路径及大文件。"""
+    with ZipFile(destination, "x", ZIP_DEFLATED, compresslevel=3) as archive:
+        for file in sorted(root.rglob("*")):
+            if file.is_symlink():
+                raise ValueError(f"出包产物不允许链接：{file}")
+            if file.is_file():
+                archive.write(file, file.relative_to(root).as_posix())
+
+
+def require_core(binary, expected):
+    """核对下载的 Windows 客户端或服务端确实带上同一提交的 DLL。"""
+    if sha256(binary) != expected:
+        raise ValueError(f"Windows 包的决斗内核与当前提交不一致：{binary}")
+
+
+def client_asset(artifacts, output, sha, platform, test, dll_hash):
+    """检查 IL2CPP 构建报告和包型。Android 上传 APK，其它客户端保留成品目录结构。"""
+    flavor = "test" if test else "release"
+    artifact = artifacts / f"RevGame-gameci-{platform}{'-test' if test else ''}-il2cpp-{sha}"
+    require_files(artifact, "rev-build.json")
+    report = json.loads((artifact / "rev-build.json").read_text(encoding="utf-8-sig"))
+    if (report["result"] != "Succeeded" or report["errors"] != 0 or report["target"] != TARGETS[platform]
+            or report["backend"] != "IL2CPP" or report["development"] is not False
+            or report["automation"] is not test or report["frameTiming"] is not test
+            or re.fullmatch(r"[0-9a-fA-F]{32}", report["buildId"]) is None):
+        raise ValueError(f"{artifact.name} 的平台、正式或测试身份与构建回执不符。")
+
+    name = f"RevGame-{platform}-{flavor}"
+    if platform == "android":
+        require_files(artifact, "RevGame.apk")
+        destination = output / (name + ".apk")
+        shutil.copyfile(artifact / "RevGame.apk", destination)
+    else:
+        if platform == "windows":
+            core = "RevGame_Data/Plugins/x86_64/RevGameCore.dll"
+            require_files(artifact, "RevGame.exe", "GameAssembly.dll", core)
+            require_core(artifact / core, dll_hash)
+        else:
+            require_files(artifact, "RevGame/index.html", "RevGame/StreamingAssets/WebGL/BuildManifest.json")
+        destination = output / (name + ".zip")
+        zip_folder(artifact, destination)
+
+    return {"name": destination.name, "platform": platform, "kind": flavor,
+            "buildId": report["buildId"], "unityVersion": report["unityVersion"]}
+
+
+def server_assets(artifacts, output, sha, dll_hash):
+    """整理服务端矩阵的两个验收产物，Linux 保留原归档和可执行位。"""
+    windows = artifacts / f"RevGame-Server-win-x64-{sha}"
+    linux = artifacts / f"RevGame-Server-linux-x64-{sha}"
+    require_files(windows, "Main.exe", "Fantasy.config", "Hotfix.dll", "RevGameCore.dll")
+    require_core(windows / "RevGameCore.dll", dll_hash)
+    zip_folder(windows, output / "RevGame-Server-win-x64.zip")
+    linux_name = "RevGame-Server-linux-x64.tar.gz"
+    require_files(linux, linux_name)
+    shutil.copyfile(linux / linux_name, output / linux_name)
+    return [{"name": "RevGame-Server-win-x64.zip", "platform": "win-x64", "kind": "server"},
+            {"name": linux_name, "platform": "linux-x64", "kind": "server"}]
+
+
+def prepare(artifacts, output, sha, run_url, native):
+    """准备八个下载包、附件摘要和人可读的 Release 说明。任一缺失时，后续无发布权限操作。"""
+    if re.fullmatch(r"[0-9a-f]{40}", sha) is None:
+        raise ValueError("总发布需要使用本轮的完整提交 SHA。")
+    output.mkdir()
+    dll_hash = native["files"][PLUGIN]
+    packages = [client_asset(artifacts, output, sha, platform, test, dll_hash)
+                for platform in TARGETS for test in (False, True)]
+    packages.extend(server_assets(artifacts, output, sha, dll_hash))
+    for package in packages:
+        file = output / package["name"]
+        size = file.stat().st_size
+        if not 0 < size < MAX_ASSET_SIZE:
+            raise ValueError(f"附件为空或超出 Releases 单文件限制：{file.name}")
+        package.update(sizeBytes=size, sha256=sha256(file))
+    manifest = {"sourceCommit": sha, "runUrl": run_url, "nativeWindows": native, "packages": packages}
+    metadata = output / "release-manifest.json"
+    metadata.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    checksums = [f"{package['sha256']}  {package['name']}" for package in packages]
+    checksums.append(f"{sha256(metadata)}  {metadata.name}")
+    (output / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8", newline="\n")
+    notes = [f"源码提交 `{sha}`", "", f"[本轮构建与验收]({run_url})", "",
+             "| 下载附件 | 包型 | Unity Build ID |", "| --- | --- | --- |"]
+    kinds = {"release": "正式包", "test": "测试包", "server": "自包含服务端"}
+    notes.extend(f"| `{package['name']}` | {kinds[package['kind']]} | {package.get('buildId', '由服务端验收记录标识')} |"
+                 for package in packages)
+    notes.extend(["", "Windows 客户端解压后运行 RevGame.exe。Android 下载对应的 APK。",
+                  "WebGL 解压后从 HTTP 静态服务启动 RevGame/index.html。",
+                  "服务端解压后，在目录中运行 Main.exe --m Release --pid 1 或 ./Main --m Release --pid 1。",
+                  "下载后可使用 SHA256SUMS.txt 核对文件。", ""])
+    (output / "release-notes.md").write_text("\n".join(notes), encoding="utf-8")
+
+
+def verify_remote(output, uploaded):
+    """在公开前回读所有附件的摘要和大小。缺失、额外或未上传完的文件会阻断公开。"""
+    expected = {file.name: (file.stat().st_size, "sha256:" + sha256(file))
+                for file in output.iterdir() if file.name != "release-notes.md"}
+    remote = json.loads(uploaded.read_text(encoding="utf-8"))
+    actual = {file["name"]: (file["size"], file["digest"]) for file in remote if file["state"] == "uploaded"}
+    if actual != expected or len(remote) != len(expected):
+        raise ValueError("GitHub Release 附件集合、大小或 SHA-256 与本轮验收不一致。")
+
+
+def main():
+    """通过 Actions 环境绑定本轮提交，命令只操作明确指定的下载及输出目录。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    packaging = commands.add_parser("prepare")
+    packaging.add_argument("artifacts", type=Path)
+    packaging.add_argument("output", type=Path)
+    verifying = commands.add_parser("verify")
+    verifying.add_argument("output", type=Path)
+    verifying.add_argument("uploaded", type=Path)
+    args = parser.parse_args()
+    if args.action == "prepare":
+        repo_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+        run_url = f"{repo_url}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+        native = json.loads((ROOT / RECEIPT).read_text(encoding="utf-8"))
+        prepare(args.artifacts, args.output, os.environ["GITHUB_SHA"], run_url, native)
+    else:
+        verify_remote(args.output, args.uploaded)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,162 @@
+name: RevGame 决斗内核同步 Windows DLL
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: 核对主分支内核输入与现有 DLL
+    if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.scan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            /tools/UnityCI/
+            /RevGame_Client/RevGameCore/WindowsBuild.json
+            /RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - id: scan
+        name: 扫描 C++、生成器和决斗配置摘要
+        run: python -B tools/UnityCI/native_windows.py scan
+
+  windows:
+    name: 编译 Windows x64 DLL 并验证 C# 桥
+    needs: detect
+    if: needs.detect.outputs.needed == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: 生成两端配置并执行 CMake 回归
+        env:
+          PYTHONUTF8: '1'
+        shell: pwsh
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'revgame-core'
+          python -B RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -S RevGame_Client/RevGameCore -B $build -G 'Visual Studio 17 2022' -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build $build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir $build -C Release --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dll = Join-Path $build 'Release/RevGameCore.dll'
+          Copy-Item -LiteralPath $dll -Destination 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll'
+          dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/UnityCI/native_windows.py stage (Join-Path $env:RUNNER_TEMP 'revgame-native-candidate') $dll (Join-Path $build 'Release/RevGameCoreChecks.exe')
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v6
+        with:
+          name: RevGameCore-Windows-${{ github.sha }}
+          path: ${{ runner.temp }}/revgame-native-candidate/
+          if-no-files-found: error
+          retention-days: 3
+
+  linux:
+    name: Linux 回放指纹对照
+    needs: detect
+    if: needs.detect.outputs.needed == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: 用同一提交生成并执行原生回归
+        run: |
+          build="$RUNNER_TEMP/revgame-core"
+          python -B RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
+          cmake -S RevGame_Client/RevGameCore -B "$build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$build" --parallel
+          ctest --test-dir "$build" --output-on-failure --no-tests=error
+          python -B tools/UnityCI/native_windows.py replay "$build/RevGameCoreChecks" "$RUNNER_TEMP/linux-replay.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: RevGameCore-Linux-Replay-${{ github.sha }}
+          path: ${{ runner.temp }}/linux-replay.txt
+          if-no-files-found: error
+          retention-days: 3
+
+  sync:
+    name: 将验证通过的 DLL 回写 main
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: revgame-native-windows-main-write
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: RevGameCore-Windows-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: RevGameCore-Linux-Replay-${{ github.sha }}
+          path: ${{ runner.temp }}/linux
+      - name: 核对当前 main、提交固定文件并补跑新提交的常规 CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if python -B tools/UnityCI/native_windows.py check; then
+            # 失败步骤重跑时，先前的推送可能已成功。这时只补发同一提交的 CI 事件。
+            previous_run=$(git log -1 --format='%(trailers:key=RevGameCore-Run,valueonly)')
+            if [[ "$previous_run" != "$GITHUB_RUN_ID" ]]; then
+              echo 'main 已有匹配当前源码的 Windows DLL。'
+              exit 0
+            fi
+          else
+            # 安装前会重新以当前 main 核对真源和两个平台的录像。普通推送保护最后一步的并发更新。
+            python -B tools/UnityCI/native_windows.py install "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/linux/linux-replay.txt"
+            git add -- RevGame_Client/RevGameCore/WindowsBuild.json RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h \
+              RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs \
+              RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+            python -B tools/RevPolicy/check.py --staged
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m '同步 Windows x64 决斗内核' -m "RevGameCore-Source: $GITHUB_SHA" -m "RevGameCore-Run: $GITHUB_RUN_ID"
+            git push origin HEAD:refs/heads/main
+          fi
+          synced=$(git rev-parse HEAD)
+          gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-native-synced -F "client_payload[sha]=$synced"
+          printf 'Windows DLL 已同步至 `%s`，已请求常规 CI 检查该提交。\n' "$synced" >> "$GITHUB_STEP_SUMMARY"

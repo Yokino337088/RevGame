@@ -5,6 +5,8 @@ on:
     branches: ['**']
   pull_request:
     branches: [main]
+  repository_dispatch:
+    types: [revgame-native-synced]
   workflow_dispatch:
     inputs:
       target:
@@ -18,7 +20,7 @@ permissions:
 
 concurrency:
   # 每次分支推送有独立的运行组，连续推送也会分别编译。
-  group: revgame-unity-compile-${{ github.event_name == 'push' && github.run_id || github.event.pull_request.number || 'manual' }}
+  group: revgame-unity-compile-${{ (github.event_name == 'push' || github.event_name == 'repository_dispatch') && github.run_id || github.event.pull_request.number || 'manual' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -28,6 +30,7 @@ jobs:
       github.repository == 'Yokino337088/RevGame' &&
       (github.event_name == 'pull_request' ||
       (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'repository_dispatch' && github.event.client_payload.sha == github.sha) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'android-cache'))
     runs-on: ubuntu-22.04
     timeout-minutes: 55

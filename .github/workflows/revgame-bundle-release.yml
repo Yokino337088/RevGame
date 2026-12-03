@@ -1,0 +1,107 @@
+name: RevGame 全平台总出包并发布到 Releases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revgame-bundle-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/revgame-release-checks.yml
+
+  official:
+    name: 正式包 ${{ matrix.platform }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows, android, webgl]
+    uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    with:
+      platform: ${{ matrix.platform }}
+      test_package: false
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      REVGAME_ANDROID_KEYSTORE_B64: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+      REVGAME_ANDROID_STORE_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+      REVGAME_ANDROID_KEY_ALIAS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+      REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+
+  tests:
+    name: 测试包 ${{ matrix.platform }}
+    # 同一目标的 GameCI 共享导入缓存与运行组，先正式、后测试。
+    needs: official
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows, android, webgl]
+    uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    with:
+      platform: ${{ matrix.platform }}
+      test_package: true
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      REVGAME_ANDROID_KEYSTORE_B64: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+      REVGAME_ANDROID_STORE_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+      REVGAME_ANDROID_KEY_ALIAS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+      REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+
+  server:
+    needs: checks
+    uses: ./.github/workflows/revgame-server-package.yml
+
+  browser-smoke:
+    needs: official
+    uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
+
+  publish:
+    name: 核对八份成品并公开一条 Release
+    needs: [official, tests, server, browser-smoke]
+    # 保留首屏任务现有观察口径，实际构建和包体验收必须全数成功。
+    if: >-
+      github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !cancelled() &&
+      needs.official.result == 'success' && needs.tests.result == 'success' && needs.server.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            /tools/UnityCI/
+            /RevGame_Client/RevGameCore/WindowsBuild.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: 下载同一运行、同一提交的六份客户端包
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: RevGame-gameci-*-il2cpp-${{ github.sha }}
+          path: ${{ runner.temp }}/revgame-bundle-input
+      - name: 下载同一运行、同一提交的两份服务端包
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: RevGame-Server-*-${{ github.sha }}
+          path: ${{ runner.temp }}/revgame-bundle-input
+      - name: 验收附件并生成下载摘要
+        run: python -B tools/UnityCI/release_bundle.py prepare "$RUNNER_TEMP/revgame-bundle-input" "$RUNNER_TEMP/revgame-release-files"
+      - name: 上传草稿、回读摘要并发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/UnityCI/publish_bundle.sh "$RUNNER_TEMP/revgame-release-files"

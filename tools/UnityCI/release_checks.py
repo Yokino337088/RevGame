@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
-# 工作流文件名和任务名对应 main 的常规 push 检查。手动 Android 缓存任务不在其中。
+# 工作流和任务名对应 main 的推送及决斗库同步后的常规检查。手动缓存预热不在其中。
 REQUIRED = {
     "revgame-policy.yml": ("revgame-policy", "offline-rules", "duel-prediction"),
     "revgame-gameci-personal-smoke.yml": ("Unity 脚本编译",),
@@ -58,21 +58,24 @@ def latest_jobs(fetch, actions, workflow_run, sha):
 
 
 def read_checks(fetch, repository, sha, server_url):
-    """查询指定提交在 main 的两条 push 流水线，汇总每个正式出包前置检查。"""
+    """汇总指定提交已有的常规 CI。若没有 push 记录，再查 DLL 同步后显式补跑的 CI。"""
     actions = f"/repos/{repository}/actions"
     site = f"{server_url}/{repository}/actions"
-    filters = urlencode({"branch": "main", "event": "push", "head_sha": sha, "per_page": 1})
     results = []
     for workflow, required_jobs in REQUIRED.items():
-        response = fetch(f"{actions}/workflows/{workflow}/runs?{filters}")
-        runs = response["workflow_runs"]
+        for event in ("push", "repository_dispatch"):
+            filters = urlencode({"branch": "main", "event": event, "head_sha": sha, "per_page": 1})
+            response = fetch(f"{actions}/workflows/{workflow}/runs?{filters}")
+            runs = response["workflow_runs"]
+            if runs:
+                break
         if not runs:
-            results.append(CheckResult(workflow, "未找到该提交的 main push 检查", f"{site}/workflows/{workflow}"))
+            results.append(CheckResult(workflow, "未找到该提交的 main 常规检查", f"{site}/workflows/{workflow}"))
             continue
 
         # 避免同名 PR 任务、手动预热任务或另一个提交的绿灯被采信。
         run = runs[0]
-        if (run["head_sha"], run["head_branch"], run["event"]) != (sha, "main", "push"):
+        if (run["head_sha"], run["head_branch"], run["event"]) != (sha, "main", event):
             results.append(CheckResult(workflow, "运行与目标提交或触发来源不符", f"{site}/workflows/{workflow}"))
             continue
         run_url = f"{site}/runs/{run['id']}"

@@ -19,8 +19,16 @@
 3. 发布下载链接前核对产物名、构建报告、Build ID、Unity、脚本后端、目标架构和测试能力。Android 同时检查实际应用 ID 与签名。WebGL 核对 `index.html` 引用的构建文件、Wasm 和网页启动配置里的产品名。核对下载产物摘要。跨 Windows 本地检出和云端时，清单 JSON 可能出现 CRLF/LF 差异，对照选定提交的 Git 文件，再逐项比较 AB 文件的实际字节。
 4. 把测试运行时的 Build ID 与构建报告对应，再进入隔离真机或独立 Player 测试。Editor、桌面独立包、安卓和浏览器各自报告。需要长期保存的证据遵循项目验收目录约定。
 
-三个 GameCI 正式包入口在启动 Unity 前，用本轮提交的完整 SHA 查询 `main` 推送已有的规范、离线规则、决斗预测和 Unity 脚本编译结果。两条原有流水线和指定任务全部成功才开始正式出包。检查失败、仍在运行或缺少结果时，打开该门禁的 Actions 摘要查看对应链接，确认同一提交的常规 CI 通过后重试正式包。[正式包 CI 门禁](../../../../.github/workflows/revgame-release-checks.yml)
+三个 GameCI 正式包入口在启动 Unity 前，确认本轮提交已有匹配源码的 Windows 决斗库，再用完整 SHA 查询 `main` 已有的规范、离线规则、决斗预测和 Unity 脚本编译结果。普通提交使用 push 回执，DLL 机器人提交使用同步完成后显式启动的常规 CI。检查失败、仍在运行或缺少结果时，打开门禁摘要查看对应链接，确认同一提交的常规 CI 通过后重试正式包。[正式包 CI 门禁](../../../../.github/workflows/revgame-release-checks.yml)
 
 常规规范检查同时运行验包和发布门禁的工具测试。Windows 决斗回归后会运行围棋服务离线测试，覆盖读秒、状态、Agent 和战术搜索。联机和 Player 的实际行为仍走各自的验收入口。[常规规范检查](../../../../.github/workflows/revgame-policy.yml)
+
+## 同步 Windows 决斗内核
+
+每次推送 `main` 时，内核同步工作流对 C++ 文件、CMake、生成器和配置数据取 Git 指纹。摘要匹配时结束检查。需要刷新时，生成两端配置、分别用 MSVC 和 Linux C++ 编译并跑 CTest，再比较同一段 128 帧录像的滚动摘要。Windows 继续用新 DLL 验证 C# 桥。写入步骤重新核对当前 `main`，正常推送 `Plugins/RevGameCore/x86_64/RevGameCore.dll`、必要的生成配置和 `WindowsBuild.json`。在 Actions 可手动重试内核同步，原生构建和正式 Player 出包各有入口。 [Windows 内核同步](../../../../.github/workflows/revgame-native-windows.yml)
+
+## 一次出全平台包并附到 Releases
+
+在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。同一个提交先经过正式包门禁，再运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。WebGL 正式成品会运行 Chromium 首屏观察。八份包齐全后，发布任务创建或继续本轮草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明中有源码 SHA、Build ID 和本次 Actions 链接。官方试玩站更新使用 WebGL 正式包入口。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml)
 
 2026-11-28 的安卓测试包先核对提交中的 241 个目标清单文件。下载后由构建报告、APK 的 ARM64 IL2CPP、包内 AB 与 SHA-256 再次闭环。Windows 本地清单文本与云端文件的换行差异，通过已提交的原始内容得到确认。 [实际 GameCI 验包](https://github.com/Yokino337088/RevGame/actions/runs/46143115278) · [安卓测试与布局](android-build-and-mobile-ui.md)

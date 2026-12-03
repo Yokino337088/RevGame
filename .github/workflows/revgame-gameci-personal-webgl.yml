@@ -30,54 +30,8 @@ jobs:
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
   browser-smoke:
-    name: Chromium 首屏检查（观察）
     needs: webgl
-    if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    # 先积累正式流水线在托管 Runner 上的结果。网页发布任务会独立执行原有格式与完整性校验。
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          sparse-checkout: tools/WebGLPreview
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          package-manager-cache: false
-      - name: 下载本轮已验包的正式成品
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: RevGame-gameci-webgl-il2cpp-${{ github.sha }}
-          path: ${{ runner.temp }}/revgame-webgl-artifact
-      - name: 转换成 GitHub Pages 静态文件
-        run: node tools/WebGLPreview/prepare-github-pages.mjs "$RUNNER_TEMP/revgame-webgl-artifact/RevGame" "$RUNNER_TEMP/revgame-pages-preview"
-      - name: 安装锁定的 Chromium 测试工具
-        working-directory: tools/WebGLPreview
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          ./node_modules/.bin/playwright install --with-deps --only-shell chromium
-      - name: 在试玩子路径验证浏览器首屏
-        id: smoke
-        run: node tools/WebGLPreview/smoke-github-pages.mjs "$RUNNER_TEMP/revgame-pages-preview" "$RUNNER_TEMP/revgame-webgl-first-screen.png"
-      - name: 保留浏览器画面
-        if: ${{ !cancelled() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure') }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: RevGame-WebGL-Chromium-${{ github.sha }}
-          path: ${{ runner.temp }}/revgame-webgl-first-screen.png
-          if-no-files-found: ignore
-          retention-days: 3
-      - name: 写入首屏检查摘要
-        if: ${{ !cancelled() }}
-        env:
-          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
-        run: |
-          printf '### Chromium 首屏检查（观察）\n\n- 提交 `%s`\n- 步骤结论 `%s`\n' "$GITHUB_SHA" "${SMOKE_OUTCOME:-未运行}" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$SMOKE_OUTCOME" != success ]]; then
-            echo '::warning title=WebGL 首屏检查未通过::打开观察任务的日志和可用截图查看启动失败原因。'
-          fi
+    uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
 
   publish-pages:
     name: 发布到 GitHub Pages

@@ -455,10 +455,26 @@ void CheckDoubleJumpHeight(const StartWords& settings)
 int main()
 {
     CheckMathAndRandom();
+    // 先验证当前策划配置能通过生产开局入口。后面的固定回放仍使用原来的沙盒数值，
+    // 这样允许独立调整 JSON 数值，同时保留对跳跃、伤害和检查点旧行为的明确断言。
+    StartWords configured{WireVersion, 1};
+    std::copy(DefaultDuelSettings.begin(), DefaultDuelSettings.end(), configured.begin() + 2);
+    const auto configuredStart = Encode(configured);
+    auto configuredWorld = GameCore_Create();
+    Check(GameCore_Write(configuredWorld, configuredStart.data(), int(configuredStart.size())) == 1);
+    GameCore_Destroy(configuredWorld);
+
+    // 这组记录对应既有 128 帧回归的配置。协议字数变化时必须一起升级夹具。
+    constexpr int32_t replayRules[] = {
+        300, 4500, 140, 0, 1700, 100, 1, 12, 50, 9, 1568, 3, 8, 0, 15, 2520, 4, 12, 16, 32, 3360, 7, 20, 55,
+        540, 68, 480, 18, 2016, 5, 14, 20, 10, 1680, 3, 8, 0, 13, 1859, 4, 11, 0, 4, 8, 0, 15, 5, 12, 420, 12,
+        21, 16, 210, 0, 6, 13, 100, 6, 4, 9, 110, 15, 5, 11, 150, 14, 1523, 2856, 3528, 2296, 1635, 1770
+    };
+    static_assert(sizeof(replayRules) / sizeof(replayRules[0]) == ConfigWords);
     auto first = GameCore_Create();
     auto second = GameCore_Create();
     StartWords settings{WireVersion, 1};
-    std::copy(DefaultDuelSettings.begin(), DefaultDuelSettings.end(), settings.begin() + 2);
+    std::copy(replayRules, replayRules + ConfigWords, settings.begin() + 2);
     settings[5] = 1200;
     settings[ConfigWords + 2] = 42;
     settings[ConfigWords + 3] = -123;
@@ -493,11 +509,17 @@ int main()
     // 两个环的容量是固定的。第 129 帧遇到背压后保留原包，消费完再提交。
     Check(GameCore_Write(first, excess.data(), int(excess.size())) == 0);
     Check(GameCore_Read(first, left.data(), 1) == -1);
+    // 对完整显示快照逐帧滚动摘要，发布流程会比较 Windows 和 Linux 重播结果。
+    uint32_t replayFingerprint = 2166136261u;
     for (int frame = 1; frame <= 128; ++frame)
     {
         Check(GameCore_Read(first, left.data(), int(left.size())) == int(left.size()));
         Check(GameCore_Read(second, right.data(), int(right.size())) == int(right.size()));
         Check(left == right && left[0] == frame);
+        for (uint8_t byte : left)
+        {
+            replayFingerprint = (replayFingerprint ^ byte) * 16777619u;
+        }
         // 字节偏移 68 对应黑方高度的低位；首帧跳跃不能仍然贴地。
         if (frame == 1)
         {
@@ -545,5 +567,6 @@ int main()
     }
     GameCore_Destroy(duel);
     GameCore_Destroy(mirror);
+    std::printf("RevGameCore replay fingerprint: %08x\n", static_cast<unsigned int>(replayFingerprint));
     std::puts("RevGameCore deterministic FIFO checks passed");
 }
