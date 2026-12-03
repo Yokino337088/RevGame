@@ -32,7 +32,7 @@ namespace Revolution.Editor
             public bool prepared;
         }
 
-        /// <summary>进入 Play 前设置原生 16:9 画布。采集后先退出 Play，再恢复原 Game View。</summary>
+        /// <summary>在 2022.2 及以上设置原生 16:9 画布。采集后先退出 Play，再恢复原 Game View。</summary>
         [RevAutomationAction("editor.wiki-view", Description = "准备或恢复 1920×1080 原生 Game View；省略 mode 读取尺寸",
             Environment = "edit", InputType = typeof(Input), OutputType = typeof(Result))]
         public static object Configure(RevAutomationRequest request)
@@ -43,6 +43,7 @@ namespace Revolution.Editor
             {
                 throw new ArgumentException("mode 只接受 read、prepare 或 restore");
             }
+#if UNITY_2022_2_OR_NEWER
             if (mode != "read")
             {
                 // 只作用于同一主 Game View；器件模拟器用自己的屏幕语义。
@@ -85,6 +86,10 @@ namespace Revolution.Editor
             }
             PlayModeWindow.GetRenderingResolution(out uint width, out uint height);
             return new Result { width = (int)width, height = (int)height, prepared = SessionState.GetInt(PreviousSize, -1) >= 0 };
+#else
+            // 旧版仍可用普通画面采集，固定分辨率预设需要公开 PlayModeWindow 接口。
+            throw new NotSupportedException("固定分辨率 Game View 预设控制需要 Unity 2022.2 或更高版本。");
+#endif
         }
     }
 }

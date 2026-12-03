@@ -40,6 +40,9 @@ jobs:
             [[ "$SOURCE_OVERRIDE" =~ ^[0-9a-f]{40}$ ]]
             sha=$(gh api "repos/Yokino337088/Revolution/commits/$SOURCE_OVERRIDE" --jq .sha)
             [[ "$sha" == "$SOURCE_OVERRIDE" ]]
+            # Unity 授权只交给 Revolution 主分支已经接纳的代码。
+            status=$(gh api "repos/Yokino337088/Revolution/compare/$sha...main" --jq .status)
+            [[ "$status" == identical || "$status" == ahead ]]
             printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
             printf '本轮检查待同步的 Revolution 源码 `%s`。\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
             exit 0

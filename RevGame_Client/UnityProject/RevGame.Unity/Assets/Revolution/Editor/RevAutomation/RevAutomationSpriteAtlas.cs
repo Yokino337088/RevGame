@@ -34,11 +34,13 @@ namespace Revolution.Editor
             return Save(request, false);
         }
 
+        /// <summary>核对目标与完整成员后写入图集；导入结果不一致时恢复原资产。</summary>
         private static object Save(RevAutomationRequest request, bool create)
         {
             string path = AtlasPath(request, true);
-            if (EditorSettings.spritePackerMode != SpritePackerMode.SpriteAtlasV2 &&
-                EditorSettings.spritePackerMode != SpritePackerMode.SpriteAtlasV2Build)
+            SpritePackerMode mode = EditorSettings.spritePackerMode;
+            // 2021.3 只有 V2 模式。以名称识别后续的仅构建模式，避免直接引用旧引擎不存在的枚举值。
+            if (mode != SpritePackerMode.SpriteAtlasV2 && mode.ToString() != "SpriteAtlasV2Build")
             {
                 throw new InvalidOperationException("工程需要启用 Sprite Atlas V2。该动作不会修改全局打包模式。");
             }
@@ -155,6 +157,7 @@ namespace Revolution.Editor
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
         }
 
+        /// <summary>读取真实的 V2 源资产及导入对象。图集无效时给出错误，调用端不会据此覆盖成员。</summary>
         private static object Describe(string path, out SpriteAtlas atlas, out Object[] members)
         {
             atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(path);
@@ -168,7 +171,7 @@ namespace Revolution.Editor
                 ["path"] = AssetDatabase.GetAssetPath(atlas),
                 ["guid"] = AssetDatabase.AssetPathToGUID(path),
                 ["isVariant"] = atlas.isVariant,
-                ["includeInBuild"] = importer.includeInBuild,
+                ["includeInBuild"] = ReadIncludeInBuild(path, importer),
                 ["packables"] = members.Select(item => item == null ? null : new Dictionary<string, object>
                 {
                     ["path"] = AssetDatabase.GetAssetPath(item),
@@ -176,6 +179,28 @@ namespace Revolution.Editor
                     ["type"] = item.GetType().Name
                 }).ToArray()
             };
+        }
+
+        /// <summary>按编辑器版本读取是否随包构建。旧引擎从临时 V2 源对象读取，用完立即释放。</summary>
+        private static bool ReadIncludeInBuild(string path, SpriteAtlasImporter importer)
+        {
+#if UNITY_2022_1_OR_NEWER
+            return importer.includeInBuild;
+#else
+            SpriteAtlasAsset source = SpriteAtlasAsset.Load(path);
+            if (source == null)
+            {
+                throw new InvalidOperationException("无法读取 Sprite Atlas V2 源资产：" + path);
+            }
+            try
+            {
+                return source.IsIncludeInBuild();
+            }
+            finally
+            {
+                Object.DestroyImmediate(source);
+            }
+#endif
         }
     }
 }
