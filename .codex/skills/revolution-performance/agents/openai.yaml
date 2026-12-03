@@ -1,4 +1,4 @@
 interface:
   display_name: "Revolution 性能优化"
-  short_description: "设计与优化战斗、密集表现和资源热路径，核对 CPU、GPU、内存与缓存"
-  default_prompt: "使用 $revolution-performance 检查本次热路径的 CPU、GPU、内存和缓存成本，复用 RevGame 实践并在同负载下验证规则、画面和收益。"
+  short_description: "从玩家卡住的操作定位瓶颈，按玩法、设备与平台选择改法并用完整画面复测"
+  default_prompt: "使用 $revolution-performance 在我的目标设备上复现卡顿，设计一次只改一项的对照，按这个游戏的玩法和画质要求验证改后的帧间隔、操作反馈与游戏结果。"

@@ -10,7 +10,7 @@
 
 | Wiki 路线 | 官方技能的可复用做法 |
 | --- | --- |
-| [压测导论](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96%E5%AF%BC%E8%AE%BA) · [战斗慢帧与反馈](https://github.com/Yokino337088/RevGame/wiki/%E6%88%98%E6%96%9709-%E6%80%8E%E6%A0%B7%E6%9F%A5%E6%85%A2%E5%B8%A7%E5%92%8C%E8%BF%9F%E5%88%B0%E5%8F%8D%E9%A6%88) | [测量](measurement.md) 用固定工作量、轻量窗口、同帧归因及交互延迟。 [验证](verification.md) 记录异常轮、缺测及实际退出。 |
+| [性能优化导论](https://github.com/Yokino337088/RevGame/wiki/%F0%9F%A7%AD-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96%E5%AF%BC%E8%AE%BA) · [战斗慢帧与反馈](https://github.com/Yokino337088/RevGame/wiki/%E6%88%98%E6%96%9709-%E6%80%8E%E6%A0%B7%E6%9F%A5%E6%85%A2%E5%B8%A7%E5%92%8C%E8%BF%9F%E5%88%B0%E5%8F%8D%E9%A6%88) | 用[卡顿调查方法](performance-investigation.md)把问题换成目标游戏的输入、负载和反馈终点，再按[测量](measurement.md)定位和[验证](verification.md)复测。 |
 | [通用 CPU](https://github.com/Yokino337088/RevGame/wiki/CPU-%E5%B0%91%E5%81%9A%E9%87%8D%E5%A4%8D%E8%AE%A1%E7%AE%97) · [棋子外观、技能格与 UI](https://github.com/Yokino337088/RevGame/wiki/%E6%88%98%E6%96%97%E8%A1%A8%E7%8E%B0%E4%B8%8E%E7%95%8C%E9%9D%A2) | [CPU 与缓存](cpu-cache.md) 保留实时输入和业务顺序。 [UI 与反馈](ui-feedback.md) 按实际显示变化提交，覆盖池代次、活动清单、有界请求槽及跨面板复位。 |
 | [通用 GPU](https://github.com/Yokino337088/RevGame/wiki/GPU-%E5%B0%91%E7%94%BB%E7%9C%8B%E4%B8%8D%E5%88%B0%E7%9A%84%E4%B8%9C%E8%A5%BF) · [棋盘遮挡](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%A3%8B%E7%9B%98%E9%81%AE%E6%8C%A1%E8%83%8C%E6%99%AFGPU%E4%BC%98%E5%8C%96%E5%AE%9E%E8%B7%B5) | [GPU 与绘制](gpu-rendering.md) 量真实不透明覆盖、透明顺序、动态网格有效范围与提交。 |
 | [通用内存](https://github.com/Yokino337088/RevGame/wiki/%E5%86%85%E5%AD%98-%E6%9F%A5%E6%B8%85%E8%B0%81%E5%80%9F%E8%B0%81%E8%BF%98) | [资源与生命周期](resources-lifecycle.md) 对照相同 AB 根和冷暖峰值，追资产与池的持有者，再看退场稳态。 |
@@ -18,6 +18,12 @@
 | [Windows 优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-Windows%E4%BC%98%E5%8C%96) | [Windows 证据](windows-performance.md) 核对实际适配器、帧节奏与显示提交，分开 Editor 与实包。 |
 | [安卓优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E5%AE%89%E5%8D%93%E4%BC%98%E5%8C%96) · [安卓 USB 接入](https://github.com/Yokino337088/RevGame/wiki/%E6%89%8B%E6%9C%BA%E6%8F%92%E7%BA%BF%E5%90%8E%E6%80%8E%E4%B9%88%E6%8E%A5%E8%BF%9B%E6%80%A7%E8%83%BD%E5%8E%8B%E6%B5%8B) | [安卓证据](android-performance.md) 用实际包、持续热态、帧率分频、恢复设置与退场内存口径。通过已安装的 `revolution-android-testing` 发现和连接目标设备。 |
 | [Web 端优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-web%E7%AB%AF%E4%BC%98%E5%8C%96) · [WebGL 页内测量](https://github.com/Yokino337088/RevGame/wiki/%E7%BD%91%E9%A1%B5%E5%8D%A1%E9%A1%BF%E6%80%8E%E4%B9%88%E8%87%AA%E5%8A%A8%E6%8B%86%E5%BC%80%E6%B5%8B) | [WebGL 证据](webgl-performance.md) 按首开、首次效果、持续交火和反馈分别量。保留画布档位失败回退与回调内外证据。 |
+
+## 跨章找到背景之后，怎样判断改动有用
+
+- **先找嫌疑，再隔离。** 华为 BZC-W00 旧安卓包的六章普通交火共 60 个有效窗。第一章开场我方 4 枚、敌方 6 枚已经只有 22.23 FPS。同章的另一个归因局用防御辅助维持交火，按开、关、关、开切背景。最后两窗都为我方 5 枚、敌方 9 枚，背景从停绘恢复，整帧 P95 从 23.26 拉长到 55.82 ms。有效 GPU 帧时样本为 0，结论落在整层绘制。 [华为旧包逐窗数据](https://github.com/Yokino337088/RevGame/wiki/标准安卓低端机性能测试)
+- **把原画、动态效果和目标平台带回验收。** 预先算好光雾或坡度，用实时与预烘两路显示同一份背景。Edge 的第四章 DXT 试包、RTX 4060、1280×720，预烘两窗 59.65–59.75 FPS，整帧 P95 为 16.90–17.00 ms。实时两窗为 16.90–17.10 ms，区间重叠。另将沼泽色差图换成小尺寸 RGBA32 以改善色块。华为新版的收益要核实前后两版包身份，在同一台手机上用相同战况比较完整画面。 [章节背景的试包、画质和复测记录](https://github.com/Yokino337088/RevGame/wiki/章节背景和棋盘的渲染优化)
+- **局部省时后再问玩家少等了多久。** 九路、远征、无尽三条正常路径分别核对棋谱、出手命中与守军选区。同样的远征固定 81 棋打到第 40 个规则步，各版均为 981 次出手、2,908 次命中，整帧尾部仍有波动。按原结果保留局部收益与未改善的玩家指标，接着量首击到伤害字的等待。 [算法与整帧对照](https://github.com/Yokino337088/RevGame/wiki/算法优化-同一局在Unity里到底快了多少) · [首次伤害反馈的分段定位](https://github.com/Yokino337088/RevGame/wiki/算法优化-远征81棋的长帧和首条伤害字)
 
 ## 2026-11-23 设备与远征表现的正负样本
 
