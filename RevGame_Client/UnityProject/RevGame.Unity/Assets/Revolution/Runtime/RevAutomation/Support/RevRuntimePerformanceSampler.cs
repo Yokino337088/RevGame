@@ -26,6 +26,7 @@ namespace Revolution
         private ProfilerRecorder[] _recorders;
         private int _cursor, _count, _errorStart;
         private double _previous, _start, _warmUntil, _lastGpu = -1;
+        /// <summary>最近一次计入的原生计时样本标识。零表示没有可用于去重的时间戳。</summary>
         private ulong _stamp;
         private double[] _frames, _gpu, _sums;
         private int[] _valid;
@@ -98,12 +99,21 @@ namespace Revolution
             _cursor = (_cursor + 1) % _rolling.Length;
             _count = Math.Min(_count + 1, _rolling.Length);
             FrameTimingManager.CaptureFrameTimings();
-            bool newTiming = FrameTimingManager.GetLatestTimings(1, _timings) > 0 && _timings[0].frameStartTimestamp != _stamp;
+            ulong stamp = 0;
+            if (FrameTimingManager.GetLatestTimings(1, _timings) > 0)
+            {
+#if UNITY_2022_1_OR_NEWER
+                stamp = _timings[0].frameStartTimestamp;
+#else
+                // Unity 2021.3 没有帧开始时间戳，用同一帧调用 Present 的原生时间戳去重。
+                stamp = _timings[0].cpuTimePresentCalled;
+#endif
+            }
             bool invalidGpu = false;
             _lastGpu = -1;
-            if (newTiming)
+            if (stamp != 0 && stamp != _stamp)
             {
-                _stamp = _timings[0].frameStartTimestamp;
+                _stamp = stamp;
                 // GPU 帧不可能比游戏自启动以来经过的毫秒数更长。部分安卓虚拟驱动返回了时间戳量级的正数。
                 double gpuMs = _timings[0].gpuFrameTime;
                 invalidGpu = double.IsNaN(gpuMs) || double.IsInfinity(gpuMs) || gpuMs > now * 1000;
