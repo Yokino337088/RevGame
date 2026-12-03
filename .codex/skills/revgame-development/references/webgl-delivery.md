@@ -5,7 +5,7 @@
 - WebGL 测试包和正式包由用户从已推送的 `main` 手动触发，分别进入 [WebGL 测试包入口](../../../../.github/workflows/revgame-gameci-test-webgl.yml) 和 [WebGL 正式包入口](../../../../.github/workflows/revgame-gameci-personal-webgl.yml)。“围棋大作战test”测试包启用自动化宏和帧时采样，“围棋大作战”正式包使用正式配置。两者都使用 IL2CPP 及选定提交的 `Assets/StreamingAssets/WebGL`。
 - 测试包按普通网址打开可走玩家入口。需要用页内框架测试桥时，在隔离测试网址加 `?revAutomation=1`，等画布发布自动化接口后再发现实际能力。 [框架 WebGL 测试桥](../../revolution-framework/references/webgl-delivery.md)
 - Actions 上传包内的 `rev-build.json` 与 `RevGame/` 网页目录。通过静态 HTTP 服务打开 `RevGame/index.html`，Brotli 文件按实际文件类型及 `Content-Encoding` 配置。两种包并行试跑时使用不同来源地址，按地址隔离浏览器存档。
-- Actions 的成品可用于内测或交给网页发布流程。验收先核对 Build ID、目标资源摘要和浏览器实际画面，再走本页 GitHub Pages 部署。构建流程见 [GameCI 出包](gameci-build-delivery.md)。
+- 正式包验包并上传成品后，同一条工作流自动更新 GitHub Pages 试玩站。测试包留在 Actions 的 Artifacts 中供内测。核对 Build ID、目标资源摘要和浏览器实际画面。 [GameCI 出包](gameci-build-delivery.md)
 
 ## 本地资源生成和工具链排查
 
@@ -32,8 +32,10 @@
 ## GitHub Pages 发布
 
 - 发布仓库为 `Yokino337088/RevGame`，公开入口为 [GitHub Pages](https://yokino337088.github.io/RevGame/)。`main` 维护 README 入口、Unity 模板和转换脚本。Pages 发布来源为 `gh-pages` 根目录。
-- 从已验证的 `Publish/Web` 运行 `node tools/WebGLPreview/prepare-github-pages.mjs <Web 源目录> <新的暂存目录>`。附带的 WebGL AB 先校验内容再按摘要落到 `StreamingAssets/<版号>/WebGL`。入口使用同一版本目录，Unity 对这部分内容采用 `immutable` 缓存。初次进入一版时低优先级预下载 7 个必要包，分批预热使用已有交接和资源租约。用相同网络条件核对首屏请求是否与引擎启动重叠，分别量冷启动和 HTTP 缓存清理后的 AB 传输量。见 [GitHub Pages 部署实战](../../../../RevGame_Client/文档/安卓构建踩坑报告/GitHubPages部署WebGL实战指南_2026-11-21.html)。
-- 上传中断时回读远端引用，保留原有发布提交。经代理的 Git HTTP 上传无法收尾时，使用发布指南中对当前命令生效的参数重试同一提交。确认 GitHub Pages 实际返回新版 HTML 及资源后再报告生效。
+- 用户在 `main` 上手动启动 WebGL 正式包。构建与验包完成后，「发布到 GitHub Pages」下载同一次运行的正式成品，替换 `gh-pages` 上的网页入口、`Build/` 和模板，保留已有的资源版号。它以普通推送更新该分支，然后用 `pages: write` 权限显式请求 Pages 构建。等 `gh-pages` 提交的构建通过，再比对试玩网址返回的首页与本版资源清单。运行摘要给出试玩网址、源码提交、Build ID 和网页分支提交。 [WebGL 正式包入口](../../../../.github/workflows/revgame-gameci-personal-webgl.yml) · [Pages 构建接口](https://docs.github.com/en/rest/pages/pages#request-a-github-pages-build)
+- 正式成品已上传而发布任务失败时，先按失败步骤查分支推送、Pages 构建或公网回读。产物仍在保留期内且站点尚未发布更新一轮时，可以在这条运行记录中选择 **Re-run failed jobs**。发布任务会从当前 `gh-pages` 取站点，文件相同则复用分支提交。确认线上校验通过后再交接。 [Wiki 发布步骤](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA-GitHubPages%E9%83%A8%E7%BD%B2WebGL#auto-publish)
+- 需要手动整理成品时，运行 `node tools/WebGLPreview/prepare-github-pages.mjs <Web 源目录> <新的暂存目录>`。附带的 WebGL AB 先校验内容再按摘要落到 `StreamingAssets/<版号>/WebGL`。入口使用同一版本目录，Unity 对这部分内容采用 `immutable` 缓存。初次进入一版时低优先级预下载 7 个必要包，分批预热使用已有交接和资源租约。用相同网络条件核对首屏请求是否与引擎启动重叠，分别量冷启动和 HTTP 缓存清理后的 AB 传输量。 [GitHub Pages 部署实战](../../../../RevGame_Client/文档/安卓构建踩坑报告/GitHubPages部署WebGL实战指南_2026-11-21.html)
+- 手动上传中断时回读远端引用。经代理的 Git HTTP 上传无法收尾时，使用发布指南中对当前命令生效的参数重试同一提交。按同样方法核对公开地址返回的首页和本版资源文件。
 
 ## 决斗内核与退出
 
