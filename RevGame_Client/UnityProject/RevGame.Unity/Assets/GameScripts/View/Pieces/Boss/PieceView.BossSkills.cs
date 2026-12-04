@@ -83,6 +83,12 @@ namespace RevGame.View
             }
 
             Texture2D texture = sprite.texture;
+            // AB 刚读入时，精灵对象可能先于图集像素就绪。保留待提交状态，等实际页绑定后再写材质。
+            if (texture == null)
+            {
+                InvalidateBossShaderSubmission();
+                return;
+            }
             if (ReferenceEquals(_submittedBossSprite, sprite) && ReferenceEquals(_submittedBossTexture, texture)
                 && _submittedBossCharge == _bossCharge && _submittedBossIce == _bossIce && _submittedBossTint.Equals(_bossTint)
                 && _submittedStroke == _bossStroke)
@@ -134,7 +140,8 @@ namespace RevGame.View
             _visualProperties?.SetVector(SurfaceTileId, Vector4.zero);
             _visualProperties?.SetTexture("_StageFields", Texture2D.grayTexture);
             _visualProperties?.SetFloat("_BossElement", 0);
-            ApplyBossShader();
+            // 本入口只在回池时调用，随后由收尾统一清空 Renderer，无需为退租的帧再提交一次。
+            InvalidateBossShaderSubmission();
         }
 
         /// <summary>从施法者正在绘制的身体取武器位置，缩放、扑击与换格都沿用同一个精灵变换。</summary>
