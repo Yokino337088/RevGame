@@ -3,13 +3,13 @@ CRC: 1567349185
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 4bc5ce5fd86c11286d92f4a7ad2baa34
+    Hash: 8d33dc1e462f81cf6329589393a2655d
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 4bc5ce5fd86c11286d92f4a7ad2baa34
+    Hash: 8d33dc1e462f81cf6329589393a2655d
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -20,4 +20,4 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Background/ArcaneBackdrop.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders

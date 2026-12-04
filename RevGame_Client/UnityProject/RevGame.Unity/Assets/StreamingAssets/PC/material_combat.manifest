@@ -41,4 +41,4 @@ Assets:
 - Assets/GameRes/Material/Combat/ArcherArrowTrail.mat
 - Assets/GameRes/Material/Combat/ElementalWaterImpact.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

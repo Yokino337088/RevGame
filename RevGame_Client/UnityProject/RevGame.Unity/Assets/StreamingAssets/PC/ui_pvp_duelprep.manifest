@@ -3,13 +3,13 @@ CRC: 3168835555
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7669254c3ebad6cec3976739f33a365c
+    Hash: 7e66aa2bdadd19284d02b4754dec0da1
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 3c8f72f33f2454c670d03b9362e36b8b
+    Hash: d80ea68f22657823f1dbca781421c5e4
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7669254c3ebad6cec3976739f33a365c
+    Hash: 7e66aa2bdadd19284d02b4754dec0da1
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -19,17 +19,17 @@ ClassTypes:
 - Class: 48
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: e116022c1aba856438f16120b03e4037, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 63e786abc8b0ac0449f3cdc19ef1eb56, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 785461a78d706a546bc7a8287ffc32b3, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -67,6 +67,6 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab
 - Assets/GameRes/Material/UI/PvpDuelPrep/DuelSigil.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelprep
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelprep
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

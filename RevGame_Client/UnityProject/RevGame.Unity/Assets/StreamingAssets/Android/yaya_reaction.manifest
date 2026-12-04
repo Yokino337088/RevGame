@@ -3,13 +3,13 @@ CRC: 3942255940
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b9b0c7a50efcfc8e934505ea493ba0ad
+    Hash: cd15157659ff2d22bfbe13983b1336ed
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 3bb72d0c45611a9c493e0b688c5cccd2
+    Hash: 86f4c5205cc57df140352c8fbf88c1cd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: b9b0c7a50efcfc8e934505ea493ba0ad
+    Hash: cd15157659ff2d22bfbe13983b1336ed
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -21,11 +21,11 @@ ClassTypes:
 - Class: 48
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: 6797f9bdd44e5d84c8248e67a89c1bae, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 6797f9bdd44e5d84c8248e67a89c1bae, type: 3}
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -50,5 +50,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Characters/Yaya/Reaction/YayaReaction.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
