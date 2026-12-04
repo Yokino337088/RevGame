@@ -186,6 +186,14 @@ namespace RevGame.View
         private int _tileSlots;
         /// <summary>本次播放的时间轴；回池时 Kill(false)，不会触发完成回调。</summary>
         private Sequence _sequence;
+        /// <summary>代表招式首击借用的全屏环境片；负一表示当前租约没有这张片。</summary>
+        private int _skySlot = -1;
+        /// <summary>全屏片正在显示的远征章节，回池后清零，供真实施法验收读取。</summary>
+        private int _skyChapter;
+        /// <summary>截图所在相机中的真实武器发射点。全屏涟漪从这个点向外传播。</summary>
+        private Vector4 _surgeOrigin;
+        /// <summary>章节环境材质的战斗模式只由这一个片启用。</summary>
+        private static readonly int BattleSurgeId = Shader.PropertyToID("_BattleSurge");
         private Action<BossSkillFxView> _onFinished;
 
 
@@ -270,7 +278,8 @@ namespace RevGame.View
         /// <param name="boardOrigin">当前棋盘的原点偏移。</param>
         /// <param name="chapter">远征主将的实际章节，无尽模式使用默认零。</param>
         /// <param name="muzzle">释放瞬间武器在世界中的位置。未提供时保留原技能几何。</param>
-        public void Play(BossSkillInfo info, bool telegraph, Action<BossSkillFxView> onFinished, float cellSize = Consts.CellSize, float boardOrigin = Consts.BoardOriginOffset, int chapter = 0, Vector3? muzzle = null)
+        /// <param name="sky">当前章的环境材质。只有代表技能首段使用它，租约仍归所属章节。</param>
+        public void Play(BossSkillInfo info, bool telegraph, Action<BossSkillFxView> onFinished, float cellSize = Consts.CellSize, float boardOrigin = Consts.BoardOriginOffset, int chapter = 0, Vector3? muzzle = null, Material sky = null)
         {
             OnPoolReturn();
             _cellSize = cellSize;
@@ -299,10 +308,56 @@ namespace RevGame.View
                     TweenProgress(wake, 0, 1, Mathf.Min(.36f, lifetime));
                 }
             }
+            if (!telegraph && info.Index == 0 && sky != null && _used < MaxSlots && HasElementSurge(info.Kind))
+            {
+                AddElementSurge(sky, chapter, muzzle ?? center, Mathf.Min(lifetime, .68f));
+            }
             SubmitInitialSlots();
             // 用一个空回调把总时长“撑住”：所有片的动画都在 lifetime 内结束，最后统一回池。
             _sequence.InsertCallback(lifetime, Finish);
         }
+
+        /// <summary>六章代表招式在首击带动环境；极寒囚笼与冰封终焉共用冰原反应。</summary>
+        private static bool HasElementSurge(BossSkillKind kind)
+        {
+            return kind == BossSkillKind.StarStorm || kind == BossSkillKind.SolarFlare || kind == BossSkillKind.TidalSurge
+                || kind == BossSkillKind.SwampMaw || kind == BossSkillKind.FrozenPrison || kind == BossSkillKind.GlacialAegis
+                || kind == BossSkillKind.DivineCross;
+        }
+
+        /// <summary>一个池化网格覆盖正交相机视口。危险格、棋子与 HUD 绘制在它之上；一轮多段命中只启用一次。</summary>
+        private void AddElementSurge(Material sky, int chapter, Vector3 source, float duration)
+        {
+            Camera camera = Camera.main;
+            if (camera == null || !camera.orthographic || glow == null)
+            {
+                return;
+            }
+            _skySlot = Take(glow, FxMode.Sprite, Color.white, 0f, GroundOrder - 1);
+            _skyChapter = chapter;
+            Vector3 viewport = camera.WorldToViewportPoint(source);
+            _surgeOrigin = new Vector4(viewport.x, viewport.y, 0f, 0f);
+            SpriteRenderer renderer = _renderers[_skySlot];
+            renderer.sharedMaterial = sky;
+            Transform layer = renderer.transform;
+            layer.SetParent(transform, false);
+            Vector3 location = camera.transform.position;
+            layer.position = new Vector3(location.x, location.y, 0);
+            layer.rotation = camera.transform.rotation;
+            Vector2 artSize = glow.bounds.size;
+            float height = camera.orthographicSize * 2.6f;
+            layer.localScale = new Vector3(height * camera.aspect / artSize.x, height / artSize.y, 1);
+            TweenProgress(_skySlot, 0, 1, duration);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>只在该章真实全屏片已经出图、活跃且绘制顺序低于危险格时报告命中。</summary>
+        public bool ShowsElementSurge(int chapter)
+        {
+            return _skySlot >= 0 && _skyChapter == chapter && _renderers[_skySlot].isVisible
+                && _renderers[_skySlot].sortingOrder < GroundOrder && _progress[_skySlot] > .07f && _progress[_skySlot] < .88f;
+        }
+#endif
         /// <summary>能量炸弹只播动画；真实爆炸命中由规则事件另行通知，Tween取消不会漏结算或补伤害。</summary>
         public void PlayEnergyBomb(EnergyBombInfo info, bool warning, Action<BossSkillFxView> onFinished)
         {
@@ -786,6 +841,14 @@ namespace RevGame.View
         /// </summary>
         private bool PrepareBlock(int index)
         {
+            if (index == _skySlot)
+            {
+                _block.Clear();
+                _block.SetFloat(ProgressId, _progress[index]);
+                _block.SetFloat(BattleSurgeId, 1f);
+                _block.SetVector("_BattleOrigin", _surgeOrigin);
+                return true;
+            }
             int bindingVersion = GameSpriteAtlasService.BindingVersion;
             if (_bindingVersions[index] != bindingVersion)
             {
@@ -946,6 +1009,15 @@ namespace RevGame.View
         /// <summary>隐藏所有片并复位 pivot；回池与重新播放前都会调用。</summary>
         private void ResetSlots()
         {
+            if (_skySlot >= 0)
+            {
+                _renderers[_skySlot].enabled = false;
+                _renderers[_skySlot].sharedMaterial = material;
+                _renderers[_skySlot].transform.SetParent(_pivot, false);
+                _skySlot = -1;
+                _skyChapter = 0;
+                _surgeOrigin = Vector4.zero;
+            }
             int used = Mathf.Min(_used, _createdSlots);
             _used = 0;
             _tileSlots = 0;

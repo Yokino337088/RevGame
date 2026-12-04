@@ -132,6 +132,8 @@ namespace RevGame.View
             _bossStroke = Vector4.zero;
             _visualProperties?.SetTexture("_ShowcaseMap", Texture2D.grayTexture);
             _visualProperties?.SetVector(SurfaceTileId, Vector4.zero);
+            _visualProperties?.SetTexture("_StageFields", Texture2D.grayTexture);
+            _visualProperties?.SetFloat("_BossElement", 0);
             ApplyBossShader();
         }
 

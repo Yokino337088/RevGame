@@ -20,6 +20,8 @@ Shader "RevGame/Pieces/ArcanePiece"
         [PerRendererData] _ShowcaseMap ("当前主将原画表面页", 2D) = "gray" {}
         [PerRendererData] _SurfaceTile ("当前帧的表面矩形", Vector) = (0,0,0,0)
         [PerRendererData] _BossStroke ("武器挂点、方向、蓄力阶段", Vector) = (0,0,0,0)
+        [PerRendererData] _StageFields ("当前章节元素场", 2D) = "black" {}
+        [PerRendererData] _BossElement ("当前章节", Float) = 0
         [PerRendererData] _BossIce ("冻结冰壳", Range(0,1)) = 0
         [PerRendererData] _BossTint ("章节技能主色", Color) = (0.5,0.3,1,1)
         [PerRendererData] _EyeGarrison ("驻眼阵营：0关闭1玩家2敌方", Float) = 0
@@ -51,6 +53,8 @@ Shader "RevGame/Pieces/ArcanePiece"
             #pragma multi_compile _ ETC1_EXTERNAL_ALPHA
             #include "UnitySprites.cginc"
             #include "../BossDeath/BossShowcaseInk.cginc"
+            #include "../BossDeath/BossCinematicFields.cginc"
+            float _BossElement;
             float4 _BossStroke;
             fixed4 _GlowColor;
             fixed4 _ArcaneColor;
@@ -211,6 +215,10 @@ Shader "RevGame/Pieces/ArcanePiece"
                     half3 key = lerp(_BossTint.rgb, half3(1,.95,.83), .33);
                     source.rgb = RelightBoss(source.rgb,field,lamp,key,release);
                     source.rgb += key*release*(field.b*(.32+sweep*.66)+sweep*.11);
+                    if (_BossElement > .5)
+                    {
+                        source.rgb += ElementOnBody(_BossElement,localUV,field,t,key)*release*.76;
+                    }
                     half facet = (1-abs(BossSurfaceNormal(field).x))*.25 + field.b*.40;
                     source.rgb = lerp(source.rgb, source.rgb*.53 + half3(.20,.50,.68)*(.40+facet), _BossIce*.76);
                 }

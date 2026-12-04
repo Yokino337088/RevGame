@@ -9,6 +9,10 @@ Shader "RevGame/BossDeath/Chapter03_Water"
  [PerRendererData] _Arrival ("独立入场时间轴",Float)=0
  _ShowcaseMap ("八帧原画浮雕与武器遮罩",2D)="gray"{}
  [PerRendererData] _SurfaceTile ("帧在表面数据页中的范围",Vector)=(.125,.1666667,0,0)
+ _StageFields ("六章元素光场",2D)="black"{}
+ [PerRendererData] _BattleSurge ("战斗首击全屏环境",Float)=0
+ [PerRendererData] _BattleOrigin ("真实武器在视口的位置",Vector)=(.5,.5,0,0)
+ [PerRendererData] _Montage ("实镜、遮镜强度、擦镜进度、切点",Vector)=(1,0,0,0)
  [PerRendererData] _StageScenery ("本章场景原画",2D)="black"{}
  [PerRendererData] _SceneryRect ("场景图集矩形",Vector)=(0,0,0,0)
  [PerRendererData] _ShellScale ("舞台与原画的比例",Float)=1

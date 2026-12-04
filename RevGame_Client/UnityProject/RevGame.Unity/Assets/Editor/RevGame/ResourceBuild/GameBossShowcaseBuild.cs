@@ -11,6 +11,8 @@ namespace RevGame.Editor
     {
         /// <summary>由原画生成器烘焙的八列六行 RGBA 表面页；沿用原 GUID 以便已有章节材质升级。</summary>
         public const string MaskPath = "Assets/GameRes/Material/Combat/BossShowcaseMasks.png";
+        /// <summary>六种全屏元素的独立 RGB/A 场，每章一格，随同一个轻量数据包加载。</summary>
+        public const string FieldPath = "Assets/GameRes/Material/Combat/BossCinematicFields.png";
         /// <summary>独立小包没有下游依赖，单章可复用，同时避免加载其他章节的原画。</summary>
         public const string MaskBundle = "boss_showcase_masks";
 
@@ -24,29 +26,8 @@ namespace RevGame.Editor
         /// <summary>首次制作和重新制作主将材质共用此配方，材质从零创建时也会重新连接表面数据。</summary>
         public static string ConfigureMaterials()
         {
-            TextureImporter importer = AssetImporter.GetAtPath(MaskPath) as TextureImporter;
-            if (importer == null)
-            {
-                throw new InvalidOperationException("缺少六章表面页，先运行 tools/boss-showcase-masks.py 并刷新导入");
-            }
-            importer.textureType = TextureImporterType.Default;
-            importer.textureShape = TextureImporterShape.Texture2D;
-            importer.sRGBTexture = false;
-            importer.alphaIsTransparency = false;
-            importer.mipmapEnabled = false;
-            importer.isReadable = false;
-            importer.npotScale = TextureImporterNPOTScale.None;
-            importer.filterMode = FilterMode.Bilinear;
-            importer.wrapMode = TextureWrapMode.Clamp;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = 1024;
-            importer.assetBundleName = MaskBundle;
-            importer.SaveAndReimport();
-            Texture2D mask = AssetDatabase.LoadAssetAtPath<Texture2D>(MaskPath);
-            if (mask == null || mask.width != 1024 || mask.height != 768)
-            {
-                throw new InvalidOperationException("角色数据页应为六行八列，每张原帧对应 128 × 128 像素");
-            }
+            Texture2D mask = PrepareField(MaskPath, 1024, 768);
+            Texture2D fields = PrepareField(FieldPath, 1152, 768);
             string[] materials = Directory.GetFiles("Assets/GameRes/Material/BossDeath", "Chapter*.mat");
             if (materials.Length != 12)
             {
@@ -54,7 +35,7 @@ namespace RevGame.Editor
             }
             foreach (string path in materials)
             {
-                Bind(path.Replace('\\', '/'), mask);
+                Bind(path.Replace('\\', '/'), mask, fields);
             }
             // 旧版在独立施法片上画纹章；清理 Shader 已撤掉的槽位，避免普通地面预警也加载角色表面页。
             Material effect = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Combat/BossSkill.mat");
@@ -72,7 +53,36 @@ namespace RevGame.Editor
                 AssetDatabase.SaveAssetIfDirty(effect);
             }
             PrepareHud();
-            return "六章 48 帧角色表面与武器分区已装配，特写期间可淡出三组战斗读数";
+            return "六章 48 帧角色表面、六种全屏元素场和十二份章节材质已装配";
+        }
+
+        /// <summary>两张图分别保留角色法线和高频光场。关闭 sRGB、透明扩边和缩放，保持通道原值。</summary>
+        private static Texture2D PrepareField(string path, int width, int height)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                throw new InvalidOperationException("舞台数据图未导入 " + path);
+            }
+            importer.textureType = TextureImporterType.Default;
+            importer.textureShape = TextureImporterShape.Texture2D;
+            importer.sRGBTexture = false;
+            importer.alphaIsTransparency = false;
+            importer.mipmapEnabled = false;
+            importer.isReadable = false;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.maxTextureSize = Mathf.NextPowerOfTwo(width);
+            importer.assetBundleName = MaskBundle;
+            importer.SaveAndReimport();
+            Texture2D image = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (image == null || image.width != width || image.height != height)
+            {
+                throw new InvalidOperationException("舞台数据图尺寸不符 " + path);
+            }
+            return image;
         }
 
         /// <summary>给现有 HUD 的非交互读数加淡出通道，正式预制体保存一次，重复制作不改 GUID 或按钮。</summary>
@@ -108,16 +118,17 @@ namespace RevGame.Editor
         }
 
         /// <summary>先核对 Shader 通道再写入材质，重跑时跳过相同引用。</summary>
-        private static void Bind(string path, Texture2D mask)
+        private static void Bind(string path, Texture2D mask, Texture2D fields)
         {
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null || !material.HasProperty("_ShowcaseMap") || ShaderUtil.ShaderHasError(material.shader))
+            if (material == null || !material.HasProperty("_ShowcaseMap") || !material.HasProperty("_StageFields") || ShaderUtil.ShaderHasError(material.shader))
             {
                 throw new InvalidOperationException("主将表面 Shader 未就绪 " + path);
             }
-            if (material.GetTexture("_ShowcaseMap") != mask)
+            if (material.GetTexture("_ShowcaseMap") != mask || material.GetTexture("_StageFields") != fields)
             {
                 material.SetTexture("_ShowcaseMap", mask);
+                material.SetTexture("_StageFields", fields);
                 EditorUtility.SetDirty(material);
                 AssetDatabase.SaveAssetIfDirty(material);
             }

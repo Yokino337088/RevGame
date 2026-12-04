@@ -20,7 +20,7 @@ namespace RevGame.Bootstrap
         {
             /// <summary>要检查的远征章节，一至六。</summary>
             public int chapter = 1;
-            /// <summary>零为就绪，一为施法，二为入场，三为退场。</summary>
+            /// <summary>零为就绪，一为武器蓄力，二为入场，三为退场，四为代表技能的全屏余波。</summary>
             public int stage = 0;
         }
 
@@ -28,9 +28,9 @@ namespace RevGame.Bootstrap
         private static string InspectShowcase(int chapter, int stage)
         {
             ValidateBossChapter(chapter);
-            if (stage < 0 || stage > 3)
+            if (stage < 0 || stage > 4)
             {
-                throw new RevGMUsageException("演出阶段只允许 0～3");
+                throw new RevGMUsageException("演出阶段只允许 0～4");
             }
             GameFlow flow = RevServices.GetRequired<GameFlow>();
             if (stage == 0 && (flow.IsTransitioning || flow.IsBossIntroPlaying || flow.IsBossVictoryPlaying))
@@ -54,19 +54,19 @@ namespace RevGame.Bootstrap
                 var shot = BoardView.ReadPortraitFrame(chapter);
                 return string.Join(" ", System.Linq.Enumerable.Select(shot, field => field.Key + "=" + field.Value));
             }, RevGMArg.Int("章节", 1));
-            const string querySchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6},\"stage\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":3}},\"required\":[\"chapter\",\"stage\"],\"additionalProperties\":false}";
+            const string querySchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6},\"stage\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4}},\"required\":[\"chapter\",\"stage\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("game.boss.showcase-state", "只读原画、表面数据、真实演出中段和武器蓄力", querySchema, json =>
             {
                 ShowcaseQuery query = JsonUtility.FromJson<ShowcaseQuery>(json);
                 return new System.Collections.Generic.Dictionary<string, object> { ["value"] = InspectShowcase(query.chapter, query.stage) };
             }, readOnly: true, owner: Registered);
-            RegisterCommand("RevGame/Boss演出核验", "读取当前章节的原画、武器表面、轮换与攻击数值。0核验准备，1等真实施法，2等入场，3等退场", args =>
+            RegisterCommand("RevGame/Boss演出核验", "读取当前章节的原画、武器表面、轮换与攻击数值。0核验准备，1等武器蓄力，2等入场，3等退场，4等代表技全屏环境", args =>
             {
                 int chapter = args.Int(0);
                 int stage = args.Int(1, 0);
                 if (args.Count > 2)
                 {
-                    throw new RevGMUsageException("用法：RevGame/Boss演出核验 章节号 阶段（0～3）");
+                    throw new RevGMUsageException("用法：RevGame/Boss演出核验 章节号 阶段（0～4）");
                 }
                 return InspectShowcase(chapter, stage);
             }, RevGMArg.Int("章节", 1), RevGMArg.Int("阶段", 0));

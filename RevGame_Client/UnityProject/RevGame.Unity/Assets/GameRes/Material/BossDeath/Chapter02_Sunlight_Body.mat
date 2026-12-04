@@ -35,20 +35,33 @@ Material:
         m_Texture: {fileID: 2800000, guid: 11281d44c7899f64399c0449b40f9561, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _StageFields:
+        m_Texture: {fileID: 2800000, guid: f79ece3895b53e841a809621daaad50e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StageScenery:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Arrival: 0
+    - _BattleSurge: 0
     - _Detail: 12
     - _EnableExternalAlpha: 0
     - _Intensity: 1.4
     - _Overlay: 0
     - _Progress: 0
     - _RimWidth: 0.03
+    - _ShellScale: 1
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Flip: {r: 1, g: 1, b: 1, a: 1}
     - _FrameUV: {r: 0, g: 0, b: 1, a: 1}
+    - _Montage: {r: 1, g: 0, b: 0, a: 0}
     - _Primary: {r: 1, g: 0.69, b: 0.17, a: 1}
     - _RendererColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SceneryRect: {r: 0, g: 0, b: 0, a: 0}
     - _Secondary: {r: 1, g: 0.98, b: 0.72, a: 1}
+    - _SurfaceTile: {r: 0.125, g: 0.1666667, b: 0, a: 0}
   m_BuildTextureStacks: []

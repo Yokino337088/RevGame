@@ -12,45 +12,61 @@ namespace RevGame.View
             public readonly float Time;
             /// <summary>角色中心的横纵偏移、正交半径倍率和以度计的横滚。</summary>
             public readonly Vector4 Pose;
+            /// <summary>此键是新镜头的第一帧；进入之前保持上一镜的尾构图。</summary>
+            public readonly bool CutIn;
 
             /// <summary>同时记录机位、景别和倾角，让武器动作在镜头停顿时落下。</summary>
-            public Key(float time, float x, float y, float zoom, float roll)
+            public Key(float time, float x, float y, float zoom, float roll, bool cutIn = false)
             {
                 Time = time;
                 Pose = new Vector4(x, y, zoom, roll);
+                CutIn = cutIn;
             }
         }
 
         /// <summary>入场按章独立分镜。固定机位之间的小间隔是重音，重复构图是给玩家看清角色的停顿。</summary>
         private static readonly Key[][] Entries =
         {
-            // 星剑：从银刃左上沿剑锋滑至护手，反打面部，再把披风纳入全身。
-            new[] { new Key(0,-.52f,.53f,.67f,-13), new Key(.24f,-.34f,.22f,.60f,-9), new Key(.44f,.19f,-.09f,.75f,5), new Key(.62f,.08f,.10f,.77f,1), new Key(1,0,0,1.03f,0) },
-            // 林弓：贴箭头横移到拉弦手，在放弦点反冲，短驻后拉全弓。
-            new[] { new Key(0,-.58f,.09f,.64f,-3), new Key(.30f,.37f,.12f,.66f,3), new Key(.43f,.40f,.13f,.61f,4), new Key(.52f,-.17f,.10f,.91f,-4), new Key(.73f,-.09f,.06f,.95f,-1), new Key(1,0,0,1.06f,0) },
-            // 镜湖：围绕杖心水晶走一段椭圆。先看杖的左侧反光，再绕到帽檐和眼睛。
-            new[] { new Key(0,-.40f,.40f,.70f,-8), new Key(.24f,-.42f,-.17f,.80f,-15), new Key(.50f,.09f,-.26f,.90f,-2), new Key(.75f,.25f,.16f,.83f,8), new Key(1,.02f,.02f,1.03f,0) },
-            // 沼泽：沿低位刀背潜行，越过交刃时短甩镜，落在面罩双眼后停稳。
-            new[] { new Key(0,.48f,-.30f,.62f,11), new Key(.28f,.28f,-.24f,.62f,8), new Key(.38f,-.35f,.06f,.77f,-10), new Key(.54f,-.08f,.21f,.70f,-3), new Key(.73f,-.08f,.21f,.70f,-3), new Key(1,0,0,.99f,0) },
-            // 冰盾：从盾脚沿盾脊仰移到角冠，盾砸地时机位短落一次，保持重量感。
-            new[] { new Key(0,-.36f,-.44f,.65f,-3), new Key(.34f,-.29f,.10f,.79f,-3), new Key(.53f,.08f,.35f,.76f,1), new Key(.64f,.03f,-.06f,.89f,-2), new Key(.74f,.01f,.03f,.93f,0), new Key(1,0,0,1.09f,0) },
-            // 圣殿：杖心在画幅左缘点亮，沿叶冠抬升，绕回中轴并垂直退到全身。
-            new[] { new Key(0,-.41f,.34f,.61f,1), new Key(.24f,-.31f,.52f,.69f,4), new Key(.50f,.17f,.38f,.79f,7), new Key(.72f,.05f,.04f,.86f,0), new Key(1,0,-.03f,1.12f,0) }
+            // 星河全景沿星流进入，星迹擦镜切到剑尖，斩过镜头后反打披风与脸。
+            new[] { new Key(0,.42f,.24f,1.53f,-4), new Key(.16f,.20f,.13f,1.27f,-8),
+                new Key(.22f,-.55f,.49f,.56f,-15,true), new Key(.39f,-.28f,.21f,.66f,-6), new Key(.48f,.07f,.05f,.79f,4),
+                new Key(.56f,.25f,-.11f,1.04f,8,true), new Key(.74f,.04f,.10f,.83f,1), new Key(1,0,0,1.03f,0) },
+            // 太阳逆光建立空间，匹配到弓环；弦满时切到箭头对侧，冲击后留完整剪影。
+            new[] { new Key(0,.53f,.32f,1.46f,1), new Key(.17f,.32f,.26f,1.19f,4),
+                new Key(.24f,.36f,.11f,.61f,6,true), new Key(.40f,.42f,.11f,.58f,4), new Key(.49f,-.48f,.12f,.64f,-8,true),
+                new Key(.61f,-.13f,-.02f,.95f,-3), new Key(.77f,.03f,.07f,.88f,0), new Key(1,0,0,1.06f,0) },
+            // 先贴着水面看倒影。水线越过镜头后切到杖心，绕水眼半周，再切回岸上的全身。
+            new[] { new Key(0,.04f,-.53f,1.37f,4), new Key(.16f,-.14f,-.42f,1.17f,8),
+                new Key(.23f,-.42f,.40f,.67f,-12,true), new Key(.39f,-.48f,-.05f,.79f,-17), new Key(.51f,-.12f,-.27f,.90f,-5),
+                new Key(.64f,.22f,.19f,.80f,9,true), new Key(.80f,.09f,.13f,.88f,3), new Key(1,.02f,.02f,1.03f,0) },
+            // 先隔泥雾见低位剪影，刀背跟拍后以交刃遮镜；切入眼部，再从另一侧揭开沼泽。
+            new[] { new Key(0,-.40f,-.33f,1.44f,-4), new Key(.13f,-.28f,-.36f,1.16f,-2),
+                new Key(.19f,.50f,-.29f,.60f,12,true), new Key(.31f,.28f,-.25f,.61f,8), new Key(.40f,-.31f,.20f,.65f,-10,true),
+                new Key(.56f,-.06f,.19f,.72f,-3), new Key(.71f,.22f,-.05f,1.10f,3,true), new Key(1,0,0,.99f,0) },
+            // 极地地平线、盾脚、角冠三个高度。裂冰遮住切点，随后盾击让镜头短落一拍。
+            new[] { new Key(0,.27f,.45f,1.56f,0), new Key(.16f,.12f,.35f,1.27f,0),
+                new Key(.23f,-.35f,-.45f,.60f,-5,true), new Key(.43f,-.29f,.14f,.75f,-3), new Key(.55f,.11f,.34f,.74f,2,true),
+                new Key(.65f,.02f,-.10f,.94f,-3), new Key(.77f,.01f,.06f,.95f,1), new Key(1,0,0,1.09f,0) },
+            // 对称圣堂远景切彩窗投影，再近看杖心与叶冠，最后沿中轴缓慢退镜。
+            new[] { new Key(0,0,.58f,1.58f,0), new Key(.12f,0,.31f,1.42f,0),
+                new Key(.19f,.42f,.12f,.95f,8,true), new Key(.31f,.17f,.30f,.81f,5),
+                new Key(.40f,-.43f,.40f,.57f,-3,true), new Key(.52f,-.31f,.51f,.69f,3),
+                new Key(.65f,0,.14f,.85f,0,true), new Key(.81f,0,.05f,.91f,0), new Key(1,0,-.03f,1.12f,0) }
         };
 
         /// <summary>离场从完整主将出发，分别追随断刃、落箭、漩心、泥线、冰屑和杖心余光。</summary>
         private static readonly Key[][] Exits =
         {
-            new[] { new Key(0,0,0,.97f,0), new Key(.23f,-.21f,.20f,.75f,4), new Key(.55f,-.35f,.34f,.90f,-6), new Key(1,.05f,-.06f,1.30f,-2) },
-            new[] { new Key(0,0,0,.97f,0), new Key(.29f,.14f,.06f,.80f,0), new Key(.57f,-.32f,-.14f,.98f,-7), new Key(1,-.16f,-.28f,1.30f,-4) },
-            new[] { new Key(0,0,0,1.01f,0), new Key(.33f,.24f,-.11f,.87f,7), new Key(.69f,-.10f,-.30f,1.10f,12), new Key(1,-.07f,-.16f,1.37f,1) },
-            new[] { new Key(0,0,0,.97f,0), new Key(.23f,0,.13f,.78f,-2), new Key(.53f,.16f,-.18f,.91f,4), new Key(1,.06f,-.43f,1.18f,0) },
-            new[] { new Key(0,0,0,1.02f,0), new Key(.34f,-.31f,.04f,.76f,-3), new Key(.54f,-.19f,-.09f,.82f,5), new Key(1,.17f,-.20f,1.37f,1) },
-            new[] { new Key(0,0,0,1.06f,0), new Key(.34f,.04f,.16f,.91f,0), new Key(.70f,-.34f,.32f,.75f,-4), new Key(1,-.24f,.49f,1.24f,0) }
+            new[] { new Key(0,0,0,.99f,0), new Key(.20f,-.23f,.19f,.76f,4), new Key(.32f,.23f,-.13f,.72f,-6,true), new Key(.51f,-.28f,.30f,.87f,-10), new Key(.68f,.11f,.03f,1.35f,3,true), new Key(1,.04f,-.06f,1.42f,0) },
+            new[] { new Key(0,0,0,1.02f,0), new Key(.23f,.18f,.07f,.79f,0), new Key(.34f,-.39f,.12f,.77f,5,true), new Key(.46f,-.29f,-.12f,.90f,0), new Key(.61f,.10f,-.25f,1.28f,-6,true), new Key(1,-.16f,-.28f,1.36f,-2) },
+            new[] { new Key(0,0,0,1.01f,0), new Key(.23f,.21f,.08f,.84f,7), new Key(.34f,-.25f,-.28f,.79f,-12,true), new Key(.52f,.13f,-.25f,.97f,9), new Key(.68f,0,-.44f,1.34f,0,true), new Key(1,-.07f,-.16f,1.39f,0) },
+            new[] { new Key(0,0,0,.98f,0), new Key(.20f,-.04f,.15f,.78f,-2), new Key(.30f,.26f,-.25f,.74f,8,true), new Key(.52f,-.12f,-.34f,.94f,-3), new Key(.66f,.04f,-.45f,1.25f,0,true), new Key(1,.07f,-.31f,1.30f,0) },
+            new[] { new Key(0,0,0,1.04f,0), new Key(.24f,-.29f,.08f,.78f,-3), new Key(.36f,.20f,.27f,.72f,4,true), new Key(.50f,.09f,-.14f,.87f,5), new Key(.64f,-.17f,-.24f,1.32f,-3,true), new Key(1,.12f,-.20f,1.40f,0) },
+            new[] { new Key(0,0,0,1.06f,0), new Key(.22f,.07f,.21f,.86f,2), new Key(.31f,.26f,-.25f,1.20f,5,true), new Key(.49f,.16f,.08f,1.02f,2), new Key(.61f,-.42f,.39f,.66f,-3,true), new Key(.82f,-.28f,.49f,.91f,-1), new Key(1,-.16f,.45f,1.28f,0) }
         };
 
         /// <summary>每章入场的拍长与退场配置独立，短甩镜与从容的升镜不会被同一时长拉平。</summary>
-        private static readonly float[] EntrySeconds = { 3.05f, 2.9f, 3.55f, 2.75f, 3.35f, 3.65f };
+        private static readonly float[] EntrySeconds = { 3.85f, 3.65f, 4.12f, 3.45f, 3.95f, 4.28f };
 
         /// <summary>根据章节取得正式入场时长，单位为真实秒。</summary>
         internal static float Duration(int chapter) => EntrySeconds[chapter - 1];
@@ -66,7 +82,7 @@ namespace RevGame.View
         internal static Vector2 Weapon(int chapter) => WeaponAnchors[chapter - 1];
 
         /// <summary>武器实际发力的分镜序号，与本章取景关键帧使用同一进度。</summary>
-        private static readonly int[] ContactKeys = { 2, 3, 2, 2, 3, 2 };
+        private static readonly int[] ContactKeys = { 4, 4, 4, 4, 5, 5 };
         /// <summary>已由战斗场景登记的六个入场音色，从本章技能音效复用。</summary>
         private static readonly string[] EntryContacts = { "Boss_AstralShards", "Boss_SolarSpears", "Boss_TidalSurge", "Boss_HydraFangs", "Boss_IceFault", "Boss_HaloPulse" };
         /// <summary>各章材质瓦解的落点音色，声音随独立退场轨触发。</summary>
@@ -76,18 +92,51 @@ namespace RevGame.View
         internal static string ContactAt(int chapter, bool exiting, float time)
         {
             int index = chapter - 1;
-            Key key = exiting ? Exits[index][2] : Entries[index][ContactKeys[index]];
+            Key key = exiting ? Exits[index][3] : Entries[index][ContactKeys[index]];
             return time < key.Time ? null : (exiting ? ExitContacts : EntryContacts)[index];
         }
 
-        /// <summary>在两个相邻节拍之间平滑过渡；各章的取景路径、停顿和离场方向分别编排。</summary>
+        /// <summary>X 是当前实镜序号，Y 是遮镜强度，Z 是擦过画面的进度，W 是下一处或最近切点的编号。</summary>
+        internal static Vector4 Montage(int chapter, bool exiting, float time)
+        {
+            Key[] track = (exiting ? Exits : Entries)[chapter - 1];
+            int shot = 1, cut = 0, closest = 0;
+            float distance = 2f;
+            foreach (Key key in track)
+            {
+                if (!key.CutIn)
+                {
+                    continue;
+                }
+                cut++;
+                float delta = time - key.Time;
+                if (delta >= 0)
+                {
+                    shot++;
+                }
+                if (Mathf.Abs(delta) < Mathf.Abs(distance))
+                {
+                    distance = delta;
+                    closest = cut;
+                }
+            }
+            const float halfWidth = .055f;
+            float mix = Mathf.Clamp01(1f - Mathf.Abs(distance) / halfWidth);
+            return new Vector4(shot, mix * mix * (3f - 2f * mix), Mathf.Clamp01(.5f + distance / (2f * halfWidth)), closest);
+        }
+
+        /// <summary>同镜内插值到动作点。跨镜在编排时刻直接取新机位，两端不连成一段长推镜。</summary>
         internal static Vector4 Sample(int chapter, bool exiting, float time)
         {
             Key[] track = (exiting ? Exits : Entries)[chapter - 1];
             for (int i = 1; i < track.Length; i++)
             {
-                if (time <= track[i].Time)
+                if (time < track[i].Time)
                 {
+                    if (track[i].CutIn)
+                    {
+                        return track[i - 1].Pose;
+                    }
                     float local = Mathf.InverseLerp(track[i - 1].Time, track[i].Time, time);
                     return Vector4.LerpUnclamped(track[i - 1].Pose, track[i].Pose, local * local * (3f - 2f * local));
                 }

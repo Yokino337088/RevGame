@@ -165,6 +165,7 @@ namespace RevGame.Editor
                     && p != GameResourceBuild.LoadingPortalBackdrop
                     // 主将材质按八列六行的完整坐标读取逐帧表面数据；只将普通 Sprite 编入图集。
                     && p != GameBossShowcaseBuild.MaskPath
+                    && p != GameBossShowcaseBuild.FieldPath
                     // 收藏的各层与书本纸面以全画幅UV采样，由独立包加载。
                     && !p.StartsWith("Assets/GameRes/YayaMemories/", StringComparison.Ordinal)
                     && !p.StartsWith("Assets/GameRes/UI/Panel/YayaMemories/Book/", StringComparison.Ordinal)

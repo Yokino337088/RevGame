@@ -42,7 +42,8 @@ namespace RevGame.View
             var result = new System.Collections.Generic.Dictionary<string, object>
             {
                 ["chapter"] = chapter, ["stage"] = "board", ["entryBeat"] = 0, ["exitBeat"] = 0,
-                ["progress"] = 0f, ["sourceFrame"] = 0, ["surfaceMatches"] = false
+                ["progress"] = 0f, ["sourceFrame"] = 0, ["surfaceMatches"] = false, ["fieldBound"] = false,
+                ["shot"] = 0, ["entryShot"] = 0, ["exitShot"] = 0
             };
             BoardView board = FindObjectOfType<BoardView>();
             GamePresentation presentation = FindObjectOfType<GamePresentation>();
@@ -59,6 +60,9 @@ namespace RevGame.View
                 result["y"] = pos.y;
                 result["size"] = camera.orthographicSize;
                 result["roll"] = Mathf.DeltaAngle(0, camera.transform.eulerAngles.z);
+                result["observedCuts"] = presentation.ObservedPortraitCuts;
+                result["lastPositionAndSizeJump"] = presentation.LastPortraitJump;
+                result["lastRollJump"] = presentation.LastPortraitRollJump;
             }
             return result;
         }
@@ -82,10 +86,23 @@ namespace RevGame.View
             Material body = _bossArt.DeathMaterial;
             Material aura = _bossArt.DeathAuraMaterial;
             Texture mask = body != null && body.HasProperty("_ShowcaseMap") ? body.GetTexture("_ShowcaseMap") : null;
+            Texture fields = body != null && body.HasProperty("_StageFields") ? body.GetTexture("_StageFields") : null;
             if (mask == null || mask.name != "BossShowcaseMasks" || mask.width != 1024 || mask.height != 768
-                || aura == null || aura.GetTexture("_ShowcaseMap") != mask || !body.shader.isSupported || !aura.shader.isSupported)
+                || fields == null || fields.width != 1152 || fields.height != 768 || aura == null || aura.GetTexture("_StageFields") != fields
+                || aura.GetTexture("_ShowcaseMap") != mask || !body.shader.isSupported || !aura.shader.isSupported)
             {
                 throw new System.InvalidOperationException("当前主将原画、武器遮罩或八帧表面数据尚未正确装配");
+            }
+            if (stage == 4)
+            {
+                foreach (BossSkillFxView effect in _bossFx)
+                {
+                    if (effect.ShowsElementSurge(chapter))
+                    {
+                        return "surge";
+                    }
+                }
+                return "waiting";
             }
             if (stage == 1)
             {

@@ -26,6 +26,8 @@ namespace RevGame.View
         private static readonly int SurfaceTileId = Shader.PropertyToID("_SurfaceTile");
         /// <summary>只读章节材质持有的线性表面页，离场后随原章节资源租约释放。</summary>
         private Texture _bossSurfaceMap;
+        /// <summary>六章舞台的原创元素场，由当前章节材质持有；技能借用到该次回池。</summary>
+        private Texture _bossElementFields;
         /// <summary>演出期间借当前章已经加载的场景原画，归池前释放视图引用。</summary>
         private Texture _portraitScenery;
         /// <summary>原画在章节纹理中的范围，第一章使用 Sprite Atlas 时必须约束采样。</summary>
@@ -67,6 +69,11 @@ namespace RevGame.View
             result["stage"] = _bossArriving ? "entry" : "exit";
             result[_bossArriving ? "entryBeat" : "exitBeat"] = beat;
             result["progress"] = t;
+            Vector4 edit = _bossDeathProperties.GetVector("_Montage");
+            result["shot"] = (int)edit.x;
+            result[_bossArriving ? "entryShot" : "exitShot"] = (int)edit.x;
+            result["cutWeight"] = edit.y;
+            result["fieldBound"] = _bossElementFields != null && bodyRenderer.sharedMaterial.GetTexture("_StageFields") == _bossElementFields;
             result["chapterScenery"] = _portraitScenery != null;
             result["sourceFrame"] = frame + 1;
             result["surfaceMatches"] = frame >= 0 && bodyRenderer.sharedMaterial.GetTexture("_ShowcaseMap") == _bossSurfaceMap
@@ -248,6 +255,7 @@ namespace RevGame.View
             _bossDeathProperties.SetFloat(ArrivalId, _bossArriving ? 1f : 0f);
             _bossDeathProperties.SetFloat("_Progress", time);
             _bossDeathProperties.SetFloat("_ShellScale", PortraitRoomScale);
+            _bossDeathProperties.SetVector("_Montage", BossPortraitShot.Montage(_bossArt.Chapter, !_bossArriving, time));
             _bossDeathProperties.SetVector(SurfaceTileId, SurfaceRect(frame, index));
             if (_portraitScenery != null)
             {

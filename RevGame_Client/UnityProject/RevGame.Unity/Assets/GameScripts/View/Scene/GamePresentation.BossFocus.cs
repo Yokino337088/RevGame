@@ -17,12 +17,34 @@ namespace RevGame.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>取样接口读取实际出图相机；镜头位置、尺寸与横滚都以本帧提交的值为准。</summary>
         internal Camera PortraitCamera => boardCamera;
+        /// <summary>这轮相机实际跨过的剪接点数，开始新的入场或退场时清零。</summary>
+        internal int ObservedPortraitCuts { get; private set; }
+        /// <summary>最近一次切镜前后，实绘相机的世界位置与正交半径变化量之和。</summary>
+        internal float LastPortraitJump { get; private set; }
+        /// <summary>最近一次切镜前后的真实横滚差，以度计。</summary>
+        internal float LastPortraitRollJump { get; private set; }
+        /// <summary>上一帧取景的实镜编号，只有编号变更时比较实测机位。</summary>
+        private int _measuredPortraitShot;
 #endif
 
         /// <summary>从宽景移向主将，入场在原画显现时归中，退场在碎裂后抽远。变化由主时间轴驱动。</summary>
         public void SetBossFocus(Vector3 position, int bodySize, float blend, int chapter, float progress, bool exiting)
         {
             Vector4 shot = BossPortraitShot.Sample(chapter, exiting, progress);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            Camera measured = boardCamera;
+            Vector3 previous = measured == null ? Vector3.zero : measured.transform.position;
+            float previousSize = measured == null ? 0f : measured.orthographicSize;
+            float previousRoll = measured == null ? 0f : measured.transform.eulerAngles.z;
+            int shotNumber = (int)BossPortraitShot.Montage(chapter, exiting, progress).x;
+            if (!_ownsPortraitRotation)
+            {
+                _measuredPortraitShot = 0;
+                ObservedPortraitCuts = 0;
+                LastPortraitJump = 0;
+                LastPortraitRollJump = 0;
+            }
+#endif
             float size = Mathf.Max(1.25f, bodySize * .83f);
             _bossFocusPosition = position + new Vector3(shot.x, shot.y, 0) * size;
             _bossFocusSize = size * shot.z;
@@ -39,6 +61,18 @@ namespace RevGame.View
                 _portraitHud.SetPortraitBlend(_bossFocusBlend);
             }
             FitCamera();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            if (measured != null && _measuredPortraitShot > 0 && shotNumber > _measuredPortraitShot)
+            {
+                LastPortraitJump = Vector3.Distance(previous, measured.transform.position) + Mathf.Abs(previousSize - measured.orthographicSize);
+                LastPortraitRollJump = Mathf.Abs(Mathf.DeltaAngle(previousRoll, measured.transform.eulerAngles.z));
+                if (LastPortraitJump > .05f || LastPortraitRollJump > 2f)
+                {
+                    ObservedPortraitCuts++;
+                }
+            }
+            _measuredPortraitShot = shotNumber;
+#endif
         }
         /// <summary>从已叠加震动的基础姿态计算本帧特写。调用者统一提交结果，避免同一帧先写基础姿态再覆盖。</summary>
         private void ApplyBossFocus(ref Vector3 position, ref float size)

@@ -256,6 +256,11 @@ namespace RevGame.View
             {
                 _visualProperties.SetTexture("_ShowcaseMap", _bossSurfaceMap);
                 _visualProperties.SetVector(SurfaceTileId, SurfaceRect(sprite, _frameIndex));
+                if (_bossElementFields != null)
+                {
+                    _visualProperties.SetTexture("_StageFields", _bossElementFields);
+                    _visualProperties.SetFloat("_BossElement", _bossArt.Chapter);
+                }
             }
         }
         /// <summary>DOTween 的写入端：0~1 进度只属于此棋子，最后一帧已无火，再清理参数不会跳色。</summary>

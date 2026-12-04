@@ -184,7 +184,7 @@ namespace RevGame.View
                     return;
                 }
                 _bossFx.Add(fx);
-                fx.Play(info, telegraph, OnBossFxFinished, chapter: BossArtChapter, muzzle: muzzle);
+                fx.Play(info, telegraph, OnBossFxFinished, chapter: BossArtChapter, muzzle: muzzle, sky: _bossArt == null ? null : _bossArt.DeathAuraMaterial);
             }, _viewRoot);
         }
         /// <summary>动画完整播完才会走到这里；中途回池用 Kill(false)，不会重复回池。</summary>

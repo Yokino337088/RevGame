@@ -1,8 +1,11 @@
 // 章节编号为编译期常量，入场、退场各有独立的取样轨迹、材质变化和节拍。输出使用预乘 Alpha。
 #include "BossShowcaseInk.cginc"
-float _Arrival, _ShellScale;
+#include "BossCinematicFields.cginc"
+float _Arrival, _ShellScale, _BattleSurge;
+float4 _Montage;
 sampler2D _StageScenery;
 float4 _SceneryRect;
+float4 _BattleOrigin;
 #if SHOWCASE_CHAPTER == 6
 // 沿用第六章材质上的灯宽、范围与强度，控制神殿后方天光，主将脸上由原画表面接光。
 float _BeamWidth, _BeamGlowWidth, _BeamBrightness, _BeamLength, _AuraScale;
@@ -140,7 +143,7 @@ float ExitOrder(float2 uv, half4 s)
 #endif
 }
 
-half4 ArrivalBody(v2f i,float2 uv,float t)
+half4 ArrivalBody(v2f i,float2 uv,float2 screen,float t)
 {
     float2 q=ArrivalCoordinates(uv,t);
     half4 art=PortraitSource(i,q);
@@ -156,11 +159,14 @@ half4 ArrivalBody(v2f i,float2 uv,float t)
     half3 original=RelightBoss(art.rgb,s,lamp,key,Envelope(t));
     half3 dark=art.rgb*.31+key*(.035+.12*s.b);
     half3 color=lerp(dark,original,awake)+key*edge*(.10+s.b*.63)*first*clamp(_Intensity,.6,1.7);
+    color+=ElementOnBody(SHOWCASE_CHAPTER,q,s,t,key)*Envelope(t)*.63;
+    half cover=StageWipe(SHOWCASE_CHAPTER,screen,_Montage);
+    color=lerp(color,color*.36+key*(.09+s.b*.28),cover*.67);
     half a=art.a*lerp(silhouette,1,awake);
     return half4(color*a,a);
 }
 
-half4 ExitBody(v2f i,float2 uv,float t)
+half4 ExitBody(v2f i,float2 uv,float2 screen,float t)
 {
     float2 q=ExitCoordinates(uv,t);
     half4 art=PortraitSource(i,q);
@@ -183,14 +189,18 @@ half4 ExitBody(v2f i,float2 uv,float t)
     color=lerp(color,color*.40,smoothstep(.16,.66,t)*(1-s.b));
 #endif
     color+=lerp(key,_Secondary.rgb,.16)*seam*(.24+s.b*.55);
+    color+=ElementOnBody(SHOWCASE_CHAPTER,q,s,t,key)*Envelope(t)*(.22+seam*.61);
+    color=lerp(color,color*.43+key*(.08+s.b*.18),StageWipe(SHOWCASE_CHAPTER,screen,_Montage)*.64);
     half a=art.a*keep*(1-smoothstep(.94,1,t));
     return half4(color*a,a);
 }
 
 // 近景取战斗现场已经载入的章节原画，留出远景运动。坡面、涟漪、泥水、雪与天光都在角色背后。
-half3 StageLandscape(float2 p,float t,bool entering,half3 key)
+half3 StageLandscape(float2 p,float2 screen,float t,bool entering,half3 key)
 {
-    float2 q=float2(.5,.48)+p*float2(.20,.29);
+    StageField element=ElementStage(SHOWCASE_CHAPTER,screen,p,t,_Montage,entering);
+    // 景别改变时远处地平线只轻微跟随镜头。宽景保留边缘的屋顶、岸线和柱廊。
+    float2 q=lerp(float2(.5,.50)+(screen-.5)*float2(.96,.91),float2(.5,.48)+p*float2(.25,.33),.23);
     float foot=p.y+.38;
     half air=0;
 #if SHOWCASE_CHAPTER == 1
@@ -217,18 +227,21 @@ half3 StageLandscape(float2 p,float t,bool entering,half3 key)
     air=(1-smoothstep(aperture*.15,aperture,shaft))*saturate(_BeamBrightness*.28)*.18
         *smoothstep(-.65,-.65+max(.2,_BeamLength),p.y);
 #endif
-    float2 uv=_SceneryRect.xy + clamp(q,.008,.992)*_SceneryRect.zw;
+    float2 uv=_SceneryRect.xy + clamp(q+element.warp,.008,.992)*_SceneryRect.zw;
     half3 painting=tex2D(_StageScenery,uv).rgb;
     half value=dot(painting,half3(.29,.57,.14));
     half exposure=.72-smoothstep(.32,1.8,length(p*float2(.67,1)))*.38;
     half contact=exp2(-p.x*p.x*12-foot*foot*180)*.50;
-    return lerp(value*(.33+key*.58),painting,.79)*exposure*(1-contact)+lerp(key,_Primary.rgb,.25)*air*Envelope(t);
+    half3 landscape=lerp(value*(.33+key*.58),painting,.79)*exposure;
+    landscape=lerp(landscape,element.color,saturate(element.density));
+    landscape=lerp(landscape,element.color*.68+key*.11,element.front*.73);
+    return landscape*(1-contact)+lerp(key,_Primary.rgb,.25)*air*Envelope(t);
 }
 
 // 近角色的尾光取原画轮廓和武器，背景按真实场景租约取样。两者由同一入退场时钟驱动。
-half4 PortraitRoom(v2f i,float2 p,float t,bool entering)
+half4 PortraitRoom(v2f i,float2 p,float2 screen,float t,bool entering)
 {
-    half env=smoothstep(0,.19,t)*(1-smoothstep(.87,1,t));
+    half env=smoothstep(0,.10,t)*(1-smoothstep(.87,1,t));
     float2 direction=normalize(WeaponPivot()-.5);
     half offAxis=saturate(dot(p,direction)*.42+.50);
     half vignette=smoothstep(.25,1.75,length(p*float2(.72,1.0)));
@@ -238,7 +251,21 @@ half4 PortraitRoom(v2f i,float2 p,float t,bool entering)
     if (_SceneryRect.z > 0)
     {
         room=env;
-        base=StageLandscape(p,t,entering,key)*room;
+        base=StageLandscape(p,screen,t,entering,key)*room;
+#if SHOWCASE_CHAPTER == 3
+        // 水线以下只映当前角色的真实帧，受同一水流扭曲。卷进漩心后倒影也散去。
+        if (p.y < -.31 && abs(p.x)<.72 && p.y> -1.14)
+        {
+            half4 water=FieldTile(3,p*float2(1.2,2.8)+float2(t*.17,-t*.23));
+            float2 reflected=float2(.5+p.x,-.16-p.y)+(water.rg-.5)*float2(.12,.057);
+            float2 pose=entering?ArrivalCoordinates(reflected,t):ExitCoordinates(reflected,t);
+            half4 image=PortraitSource(i,pose);
+            half shore=smoothstep(.0,.10,-.31-p.y)*(1-smoothstep(.64,1.10,-p.y));
+            half light=entering ? smoothstep(0,.15,t) : 1-smoothstep(.40,.81,t);
+            half mirror=image.a*shore*(.29+.23*water.b)*light;
+            base=lerp(base,(image.rgb*half3(.48,.76,.89)+key*.09)*room,mirror);
+        }
+#endif
     }
     if(max(abs(p.x),abs(p.y))>.72 || env<.001) return half4(base,room);
     float2 q=p+.5;
@@ -271,8 +298,30 @@ half4 PortraitRoom(v2f i,float2 p,float t,bool entering)
 fixed4 ShowcaseFrag(v2f i) : SV_Target
 {
     float t=saturate(_Progress);
+    float2 screen=StageScreenUV(i.vertex);
+    if (_BattleSurge > .5)
+    {
+        // 正式技能镜头保持可操控。只在代表招式首击渲染这一小段，中心留出走位和危险格。
+        float2 p=(screen-.5)*float2(_ScreenParams.x/max(1,_ScreenParams.y),1);
+        StageField element=ElementStage(SHOWCASE_CHAPTER,screen,p,t,float4(1,0,0,0),false);
+        half envelope=smoothstep(0,.12,t)*(1-smoothstep(.38,1,t));
+        half edge=smoothstep(.19,.94,length(p*float2(.88,1.18)));
+        float2 distanceUV=(screen-_BattleOrigin.xy)*float2(_ScreenParams.x/max(1,_ScreenParams.y),1);
+        float travel=length(distanceUV);
+#if SHOWCASE_CHAPTER == 3 || SHOWCASE_CHAPTER == 4
+        travel=length(distanceUV*float2(.81,1.35));
+#elif SHOWCASE_CHAPTER == 5
+        travel=max(abs(distanceUV.y),abs(distanceUV.x)*.866+abs(distanceUV.y)*.5);
+#elif SHOWCASE_CHAPTER == 6
+        travel=abs(distanceUV.x)+abs(distanceUV.y);
+#endif
+        half shock=1-smoothstep(.013,.076,abs(travel-lerp(.04,1.90,t)));
+        element.color+=KeyColor()*shock*.54;
+        half alpha=saturate(element.density*(.25+.63*edge)+shock*.21)*envelope;
+        return half4(element.color*alpha,alpha);
+    }
     float2 uv=DeathLocal(i.texcoord);
-    if (_Overlay>.5) return PortraitRoom(i,(uv-.5)*_ShellScale,t,_Arrival>.5);
-    if (_Arrival>.5) return ArrivalBody(i,uv,t);
-    return ExitBody(i,uv,t);
+    if (_Overlay>.5) return PortraitRoom(i,(uv-.5)*_ShellScale,screen,t,_Arrival>.5);
+    if (_Arrival>.5) return ArrivalBody(i,uv,screen,t);
+    return ExitBody(i,uv,screen,t);
 }

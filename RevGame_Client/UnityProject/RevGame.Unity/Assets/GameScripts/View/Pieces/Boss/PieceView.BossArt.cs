@@ -32,6 +32,7 @@ namespace RevGame.View
             art.Validate(art.Chapter);
             _bossArt = art;
             _bossSurfaceMap = art.DeathMaterial.GetTexture("_ShowcaseMap");
+            _bossElementFields = art.DeathMaterial.GetTexture("_StageFields");
             _normalBodyScale = _bodyRestScale;
             _bodyRestScale = _normalBodyScale * art.BodyScale;
 
@@ -101,8 +102,11 @@ namespace RevGame.View
             }
             _bossArt = null;
             _bossSurfaceMap = null;
+            _bossElementFields = null;
             _visualProperties?.SetVector(SurfaceTileId, Vector4.zero);
             _visualProperties?.SetTexture("_ShowcaseMap", Texture2D.grayTexture);
+            _visualProperties?.SetTexture("_StageFields", Texture2D.grayTexture);
+            _visualProperties?.SetFloat("_BossElement", 0);
             _bodyRestScale = _normalBodyScale;
 
             if (bodyRenderer != null)
