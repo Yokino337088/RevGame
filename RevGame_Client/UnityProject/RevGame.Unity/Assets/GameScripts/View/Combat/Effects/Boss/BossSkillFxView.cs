@@ -54,6 +54,8 @@ namespace RevGame.View
             Ice = 22,
             Gravity = 23,
             Doom = 24,
+            /// <summary>施法者的章节纹章。只占一个独立片，格片从不进入此模式。</summary>
+            ChapterCrest = 25,
         }
         [Header("能量巨大：炸弹轮廓素材（Lorc CC BY 3.0）")]
         [SerializeField] private Sprite energyBomb;
@@ -186,6 +188,23 @@ namespace RevGame.View
         private Sequence _sequence;
         private Action<BossSkillFxView> _onFinished;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取当前可见的施法片、章节、进度与纹章引用，复用池中的旧片不能算本次播放。</summary>
+        public bool ShowsChapterCrest(int chapter, Texture mask)
+        {
+            int count = Mathf.Min(_used, _createdSlots);
+            for (int i = 0; i < count; i++)
+            {
+                if (_modes[i] == FxMode.ChapterCrest && _shapes[i] == chapter && _progress[i] > .04f && _progress[i] < .9f
+                    && _renderers[i].isVisible && material.GetTexture("_ShowcaseMap") == mask)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+#endif
+
         /// <summary>Awake只建容器；90个子Renderer交给过场分帧预热，避免第一发技能同步创建整个特效组。</summary>
         private void Awake()
         {
@@ -263,7 +282,10 @@ namespace RevGame.View
         /// <param name="info">技能快照（坐标与段数都来自服务，不会是过期对象）。</param>
         /// <param name="telegraph">true = 蓄力预警；false = 第 info.Index 段命中。</param>
         /// <param name="onFinished">动画完整播完时回调，由 BoardView 负责回池。</param>
-        public void Play(BossSkillInfo info, bool telegraph, Action<BossSkillFxView> onFinished, float cellSize = Consts.CellSize, float boardOrigin = Consts.BoardOriginOffset)
+        /// <param name="cellSize">当前棋盘每格的世界宽度。</param>
+        /// <param name="boardOrigin">当前棋盘的原点偏移。</param>
+        /// <param name="chapter">远征主将的实际章节，无尽模式使用默认零。</param>
+        public void Play(BossSkillInfo info, bool telegraph, Action<BossSkillFxView> onFinished, float cellSize = Consts.CellSize, float boardOrigin = Consts.BoardOriginOffset, int chapter = 0)
         {
             OnPoolReturn();
             _cellSize = cellSize;
@@ -280,6 +302,15 @@ namespace RevGame.View
             _pivot.position = center;
             Color tint = SkillTint(info.Kind, info.Enraged);
             float lifetime = telegraph ? BuildTelegraph(info, center, tint) : BuildCast(info, center, tint);
+            if (chapter >= 1 && chapter <= Consts.ChapterCount && info.Index == 0 && _used < MaxSlots)
+            {
+                // 纹章标明谁在施法；所有命中格已先从规则快照分配完，多段攻击只在首击回响一次。
+                int crest = Take(glow, FxMode.ChapterCrest, ExclusiveTint(info.Kind), .12f, ImpactOrder - 2);
+                _shapes[crest] = chapter;
+                Place(crest, center, (info.OriginSize + 1.12f) * _cellSize);
+                float beat = telegraph ? Mathf.Min(info.Windup, lifetime) : Mathf.Min(.46f, lifetime);
+                TweenProgress(crest, 0f, 1f, beat);
+            }
             SubmitInitialSlots();
             // 用一个空回调把总时长“撑住”：所有片的动画都在 lifetime 内结束，最后统一回池。
             _sequence.InsertCallback(lifetime, Finish);

@@ -114,20 +114,25 @@ namespace RevGame.Flow
         private async RevTask IntroFocusAsync()
         {
             BossIntroStage = "focus";
-            await IntroTweenAsync(.4f, t => _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, Mathf.SmoothStep(0, 1, t)));
+            await IntroTweenAsync(.4f, t => _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, Mathf.SmoothStep(0, 1, t), _introInfo.Chapter, 0f, false));
         }
+        /// <summary>纹章、原画受光和镜头沿同一条非缩放时间轴收束到正面定格。</summary>
         private async RevTask IntroRevealAsync()
         {
             BossIntroStage = "reveal";
             _introSound = RevSound.Play("BossEntrance", volume: .55f);
-            await IntroTweenAsync(_introBoard.BossIntroSeconds, t => _introBoard.SetBossIntroProgress(t));
+            await IntroTweenAsync(_introBoard.BossIntroSeconds, t =>
+            {
+                _introBoard.SetBossIntroProgress(t);
+                _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, 1f, _introInfo.Chapter, t, false);
+            });
             _introBoard.EndBossIntroVisual();
         }
         /// <summary>等待镜头Tween结束并归零后再开弹幕，避免横幅挡住Boss特写；取消仍由finally归位。</summary>
         private async RevTask IntroReturnCameraAsync()
         {
             BossIntroStage = "return-camera";
-            await IntroTweenAsync(.45f, t => _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, 1 - Mathf.SmoothStep(0, 1, t)));
+            await IntroTweenAsync(.45f, t => _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, 1 - Mathf.SmoothStep(0, 1, t), _introInfo.Chapter, 1f, false));
             _introPresentation.ClearBossFocus();
         }
         private async RevTask IntroAnnounceAsync()

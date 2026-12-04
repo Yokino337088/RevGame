@@ -958,7 +958,7 @@ namespace RevGame.Services
                 {
                     // 主将独立耐久：普通敌兵调参不再决定全部Boss节奏；只在出生时计算，不修改共享图鉴。
                     float scale = hpScale * Balance.BossHpMultiplier * (1f + (def.Chapter - 1) * Balance.BossHpGrowthPerChapter);
-                    // 主将厚血与低单发伤害独立配置；沿用实例AttackScale，普攻/技能/AI预测自然使用同一份数值。
+                    // 主将耐久与攻击倍率分别从表读取；普攻、倍率技能与预测共用出生时的实例攻击值。
                     plan.Add(new Piece(_nextPieceId + plan.Count, bossDef, GameSide.Enemy, boss.BodySizes[0], true, true, scale, attackScale * Balance.BossAttackMultiplier));
                 }
             }

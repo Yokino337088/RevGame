@@ -36,6 +36,52 @@ namespace RevGame.View
             }
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取在场主将实际租用的章节原画、两个材质和十招轮换。可单独等待真实施法片被绘制。</summary>
+        public string InspectBossShowcase(int chapter, int stage)
+        {
+            if (_bossArt == null || _bossArt.Chapter != chapter)
+            {
+                return "waiting";
+            }
+            if (stage == 2 || stage == 3)
+            {
+                PieceView portrait = stage == 2 ? _introBoss : _victoryBoss;
+                return portrait != null && portrait.AtShowcaseBeat(stage == 2) ? "portrait" : "waiting";
+            }
+            if (!AreBossViewsReady(chapter))
+            {
+                return "waiting";
+            }
+            Material body = _bossArt.DeathMaterial;
+            Material aura = _bossArt.DeathAuraMaterial;
+            Texture mask = body != null && body.HasProperty("_ShowcaseMap") ? body.GetTexture("_ShowcaseMap") : null;
+            if (mask == null || mask.name != "BossShowcaseMasks" || mask.width != 576 || mask.height != 384
+                || aura == null || aura.GetTexture("_ShowcaseMap") != mask || !body.shader.isSupported || !aura.shader.isSupported)
+            {
+                throw new System.InvalidOperationException("当前主将的原画或纹章材质尚未正确装配");
+            }
+            if (stage == 1)
+            {
+                foreach (BossSkillFxView fx in _bossFx)
+                {
+                    if (fx.ShowsChapterCrest(chapter, mask))
+                    {
+                        return "casting";
+                    }
+                }
+                return "waiting";
+            }
+            var rotation = RevGame.Data.BossSkillCatalog.RotationFor(chapter);
+            foreach (var kind in rotation)
+            {
+                if (BossSkillVisualStyle.For(kind).x <= 0)
+                {
+                    throw new System.InvalidOperationException("技能缺少轮廓 " + kind);
+                }
+            }
+            return $"chapter={chapter},frames={_bossArt.Frames.Length},skills={rotation.Count},boss={RevGame.Data.Balance.BossAttackMultiplier:0.###},helper={RevGame.Data.Balance.HelperBaseDamage:0.###},interval={RevGame.Data.Balance.HelperBaseInterval:0.###}";
+        }
+
         /// <summary>只读真实模型与视图绑定，验证该章全部Boss出现且8帧正确；没有Boss时不能空集合冒充就绪。</summary>
         public bool AreBossViewsReady(int chapter)
         {

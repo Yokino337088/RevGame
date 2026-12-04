@@ -163,6 +163,8 @@ namespace RevGame.Editor
                     && !p.StartsWith("Assets/GameRes/Lobby/", StringComparison.Ordinal)
                     // Loading RawImage 以等比裁切的图像 UV 采样独立原画，仅进 ui_loading。
                     && p != GameResourceBuild.LoadingPortalBackdrop
+                    // 施法和角色 Shader 用三列两行的完整坐标读取线性纹章；只将普通 Sprite 编入图集。
+                    && p != GameBossShowcaseBuild.MaskPath
                     // 收藏的各层与书本纸面以全画幅UV采样，由独立包加载。
                     && !p.StartsWith("Assets/GameRes/YayaMemories/", StringComparison.Ordinal)
                     && !p.StartsWith("Assets/GameRes/UI/Panel/YayaMemories/Book/", StringComparison.Ordinal)

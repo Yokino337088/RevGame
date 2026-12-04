@@ -10,6 +10,10 @@ namespace RevGame.View
         private SpriteRenderer _bossDeathAura;
         private MaterialPropertyBlock _bossDeathProperties;
         private bool _bossDeathActive;
+        /// <summary>同一个原画视图分别播放到场和离场时间轴，归还共享材质时清零。</summary>
+        private bool _bossArriving;
+        /// <summary>每帧只改同一个参数块中的阶段，不创建材质实例。</summary>
+        private static readonly int ArrivalId = Shader.PropertyToID("_Arrival");
         /// <summary>首次演出缓存附属渲染层；出生末尾还原其可见状态，死亡回池不重新点亮血条/底座。</summary>
         private SpriteRenderer[] _bossDecorations;
         private bool[] _bossDecorationEnabled;
@@ -25,6 +29,18 @@ namespace RevGame.View
                 return _bossDeathActive;
             }
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取原画材质刚提交的进度，只在角色与纹章同时可见的中段允许验收取帧。</summary>
+        public bool AtShowcaseBeat(bool arriving)
+        {
+            if (!_bossDeathActive || _bossArriving != arriving || _bossDeathAura == null || !_bossDeathAura.enabled)
+            {
+                return false;
+            }
+            float progress = _bossDeathProperties.GetFloat("_Progress");
+            return progress >= .42f && progress < .64f;
+        }
+#endif
         /// <summary>致死瞬间保留当前帧和旧材质，停止移动/换帧；由棋盘持有直到演出结束后回池。</summary>
         public void HoldBossDefeat()
         {
@@ -117,7 +133,7 @@ namespace RevGame.View
                 return bodyRenderer != null && bodyRenderer.sprite != null && bodyRenderer.sprite.texture != null;
             }
         }
-        /// <summary>出生直接复用死亡Shader，进度从1逆播到0，停用换帧避免同一进度的噪声跳帧。</summary>
+        /// <summary>冻结当前原画帧，在身后展开本章纹章，再用定向轮廓光从剪影显出原色。</summary>
         public void BeginBossBirth()
         {
             if (_bossDeathActive)
@@ -125,7 +141,10 @@ namespace RevGame.View
                 return;
             }
             BeginBossDeath();
-            SetBossDeathProgress(1);
+            _bossArriving = true;
+            _bossDeathAura.sortingOrder = bodyRenderer.sortingOrder - 1;
+            _bossDeathAura.transform.localScale = bodyRenderer.transform.localScale * 1.62f;
+            SetBossDeathProgress(0);
         }
         /// <summary>入场结束仍是活棋，恢复共享材质与计时监听；死亡则由回池清理，绝不能恢复死亡对象。</summary>
         public void FinishBossBirth()
@@ -172,6 +191,7 @@ namespace RevGame.View
             }
             Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(bodyRenderer.sprite);
             _bossDeathProperties.Clear();
+            _bossDeathProperties.SetFloat(ArrivalId, _bossArriving ? 1f : 0f);
             _bossDeathProperties.SetFloat("_Progress", Mathf.Clamp01(progress));
             _bossDeathProperties.SetVector("_FrameUV", new Vector4(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y));
             _bossDeathProperties.SetTexture("_MainTex", bodyRenderer.sprite.texture);
@@ -192,6 +212,7 @@ namespace RevGame.View
                 bodyRenderer.sprite = frame;
             }
             _bossDeathActive = false;
+            _bossArriving = false;
             _bossRestMaterial = null;
             _bossHeld = false;
 

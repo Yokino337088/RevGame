@@ -566,6 +566,7 @@ namespace RevGame.Bootstrap
         {
             ReleaseTestOperation();
             Pointer.Release(false);
+            RevRuntimeAutomation.UnregisterAllOf(Registered);
             foreach (string name in Registered)
             {
                 RevGM.Unregister(name);

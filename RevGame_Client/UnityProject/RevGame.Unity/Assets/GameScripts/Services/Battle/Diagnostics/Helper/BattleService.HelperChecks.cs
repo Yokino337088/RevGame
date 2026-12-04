@@ -142,17 +142,19 @@ namespace RevGame.Services
                 battle.AddHelperCheckPiece(GameSide.Player, PieceKind.Shield, new BoardPos(2, 0));
                 battle.AddHelperCheckPiece(GameSide.Player, PieceKind.Shield, new BoardPos(4, 0));
                 battle.IsBossRound = true;
-                var boss = new Piece(battle._nextPieceId++, PieceCatalog.Get(PieceKind.Shield, StarTier.One), GameSide.Enemy, 1, true, true);
+                // 主将回合实际使用优先远程的风暴武器。让靶子足够耐打，以便检查命中后的目标。
+                var boss = new Piece(battle._nextPieceId++, PieceCatalog.Get(PieceKind.Archer, StarTier.One), GameSide.Enemy, 1, true, true, hpScale: 1000f);
                 battle._board.Place(boss, new BoardPos(6, 6));
                 battle._enemyPieces.Add(boss);
                 battle.ResetHelperRound();
                 battle.SetHelperTarget(enemy.Id);
                 battle.TickHelper(Balance.BattleSimulationStepSeconds);
-                check(battle.Helper.TargetId == boss.Id, "Boss回合主将优先于玩家指定普通目标");
+                check(battle.HelperStormActive && boss.Hp < boss.MaxHp && battle.Helper.TargetId == boss.Id, "Boss风暴实际击中远程主将并覆盖普通集火目标");
                 battle._board.Remove(boss);
                 battle._enemyPieces.Remove(boss);
+                battle.IsBossRound = false;
                 battle.TickHelper(Balance.BattleSimulationStepSeconds);
-                check(battle.Helper.TargetId == enemy.Id, "Boss消失后恢复玩家指定目标");
+                check(!battle.HelperStormActive && battle.Helper.TargetId == enemy.Id, "回到普通武器后恢复玩家指定目标");
                 var host = new HelperOwner(battle);
                 // 构造拥挤输入只测试服务动作；帮手不占格，即便81格全满也能从盘外输出。
                 for (int y = 0; y < 6; y++)
@@ -205,7 +207,8 @@ namespace RevGame.Services
                 battle.Round = 1;
                 battle.IsBossRound = false;
                 battle.Phase = GamePhase.Battle;
-                player = battle.AddHelperCheckPiece(GameSide.Player, PieceKind.Archer, new BoardPos(2, 2));
+                // 放大测试弓手的基础攻击，让 15% 共鸣能跨过最终整数减伤的取整台阶。
+                player = battle.AddHelperCheckPiece(GameSide.Player, PieceKind.Archer, new BoardPos(2, 2), attackScale: 10f);
                 Piece melee = battle.AddHelperCheckPiece(GameSide.Player, PieceKind.Swordman, new BoardPos(0, 0));
                 enemy = battle.AddHelperCheckPiece(GameSide.Enemy, PieceKind.Shield, new BoardPos(5, 5));
                 battle.RefreshGoState();
@@ -240,9 +243,9 @@ namespace RevGame.Services
             finally { battle.StopEnemyAI(); RevEvent.RemoveAllByOwner(owner); }
         }
         /// <summary>测试输入明确占格后才入名单，血攻仍读真实表。只用于独立Editor/控制台夹具。</summary>
-        private Piece AddHelperCheckPiece(GameSide side, PieceKind kind, BoardPos position)
+        private Piece AddHelperCheckPiece(GameSide side, PieceKind kind, BoardPos position, float attackScale = 1f)
         {
-            var piece = new Piece(_nextPieceId++, PieceCatalog.Get(kind, StarTier.One), side, 1);
+            var piece = new Piece(_nextPieceId++, PieceCatalog.Get(kind, StarTier.One), side, 1, attackScale: attackScale);
 
             if (!_board.Place(piece, position, respectEnemyEyes: false))
             {
@@ -264,10 +267,11 @@ namespace RevGame.Services
             int boss = SampleHelperCadence(true, out bossDamage, out bossInterval);
             check(Math.Abs(normalInterval / bossInterval - (1f + Balance.HelperBossSpeedBonus)) < .001f,
                 "Boss帮手配置攻速倍率实际作用于弹幕间隔，不影响普通回合");
-            check(boss >= normal * (1f + Balance.HelperBossSpeedBonus) - 2,
-                "四十模拟秒真实弹幕次数达到Boss攻速目标，允许首末固定步误差");
+            check(normal > 0 && Math.Abs(boss - normal * (1f + Balance.HelperBossSpeedBonus)) <= 2,
+                $"四十模拟秒普通弹幕 {normal} 轮，单独启用主将攻速后 {boss} 轮");
             check(bossDamage <= normalDamage && bossDamage >= 1, "Boss加密弹幕的单发伤害受独立倍率限制，不随频率翻倍");
         }
+        /// <summary>单测普通武器的两种速度。实战 Boss 回合优先进入风暴，其完整分支由风暴和治疗回归验收。</summary>
         private static int SampleHelperCadence(bool bossRound, out int firstDamage, out float interval)
         {
             var sample = new BattleService(false, 782);
@@ -287,6 +291,7 @@ namespace RevGame.Services
                 sample._enemyPieces.Add(target);
                 sample.RefreshGoState();
                 sample.ResetHelperRound();
+                sample._helperTargetId = target.Id;
                 sample._helperNextMove = float.MaxValue;
                 sample.CombatScore = 100000;
                 interval = sample.HelperShotInterval;
@@ -307,7 +312,7 @@ namespace RevGame.Services
                 for (float t = 0; t < 40f; t += Balance.BattleSimulationStepSeconds)
                 {
                     sample._battleElapsed = t;
-                    sample.TickHelper(Balance.BattleSimulationStepSeconds);
+                    sample._helperAI.Tick(Balance.BattleSimulationStepSeconds);
                 }
                 firstDamage = damage;
                 return shots;

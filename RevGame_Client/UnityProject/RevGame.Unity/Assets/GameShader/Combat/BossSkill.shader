@@ -28,7 +28,8 @@ Shader "RevGame/Combat/BossSkill"
     {
         [PerRendererData] _MainTex ("特效贴图（图集页）", 2D) = "white" {}
         _Color ("整体颜色", Color) = (1,1,1,1)
-        [PerRendererData] _Mode ("效果模式 0~24", Float) = 4
+        [PerRendererData] _Mode ("效果模式 0~25", Float) = 4
+        _ShowcaseMap ("六章施法纹章分层", 2D) = "black" {}
         _Intensity ("能量亮度（不依赖Bloom）", Range(0.5,3)) = 1.65
         _Contrast ("暗色轮廓强度（浅色棋盘可读性）", Range(0,1)) = 0.8
         _OutlineWidth ("法纹与冲击环粗度", Range(0.05,0.24)) = 0.13
@@ -74,6 +75,7 @@ Shader "RevGame/Combat/BossSkill"
             float4 _FxUV;
             // 由一次技能租约写入：轮廓、密度、推进速度、宽度。
             float4 _SkillPattern;
+            #include "../BossDeath/BossShowcaseInk.cginc"
 
             // ---------------- 噪声工具（不依赖额外贴图，不增加采样） ----------------
             float Hash(float2 p)
@@ -261,6 +263,11 @@ Shader "RevGame/Combat/BossSkill"
                 float3 inner = lerp(_Tint.rgb, float3(1.0, .96, .9), .55 + impact * .38);
                 float4 effect = float4(theme + inner * energy * (.28 + impact * .81),
                     saturate(contour * (1.18 + impact * .31)) * envelope);
+                // 明暗分界沿本招的运动方向穿过材质；只在主冲击轮廓内着色，格片保持原预算。
+                float plane = dot(p, float2(.62 * sign(_SkillPattern.z), .78));
+                half blade = saturate(1 - abs(plane - lerp(-.82, .86, t)) * (6 + _SkillPattern.y * .32));
+                effect.rgb *= lerp(.68, 1.13, smoothstep(-.24, .32, plane));
+                effect.rgb += inner * blade * crest * (.35 + impact * .57);
                 // 黑洞保留可遮住棋盘的小暗视界，危险格仍独立指示实际命中范围。
                 [branch] if (_Shape > 1.5)
                 {
@@ -554,6 +561,18 @@ Shader "RevGame/Combat/BossSkill"
                     float crack = pow(saturate(1.0 - abs(Fbm(p * 5.0 + _Time.y) - 0.5) * 12.0), 3.0);
                     float3 shell = lerp(float3(0.055, 0.08, 0.13), _Tint.rgb, scan * 0.65 + crack * 0.45);
                     fx = float4(shell + _Tint.rgb * crack * 0.5, source.a);
+                }
+                else if (_Mode > 24.5)
+                {
+                    bool warning = _SkillPattern.w < 0;
+                    float beat = warning ? smoothstep(0, 1, t) : 1 - (1 - t) * (1 - t);
+                    float2 crestUV = p * (warning ? lerp(.79, 1.03, beat) : lerp(1.05, .73, beat));
+                    // 招式控制收束方向和扫光速度。明线划过之后留暗边，玩家仍能读出主将身体。
+                    crestUV.x += crestUV.y * _SkillPattern.z * (1 - beat) * .13;
+                    half4 ink = ShowcaseInk(crestUV * .5 + .5, _Shape);
+                    half glint = saturate(1 - abs(dot(crestUV, float2(.58, .70)) - lerp(-.85, .85, beat)) * 3.7);
+                    fx = ShowcaseMetal(ink, _Tint.rgb, lerp(_Tint.rgb, float3(1,.95,.83), .83), glint);
+                    fx.a *= smoothstep(0, warning ? .22 : .045, t) * (1 - smoothstep(warning ? .78 : .32, 1, t));
                 }
                 else if (_Mode < 15.5 || _SkillPattern.x > 0.0)
                 {

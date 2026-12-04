@@ -6,6 +6,8 @@ Shader "RevGame/BossDeath/Chapter01_Stardust"
  [PerRendererData] _MainTex ("当前Boss帧",2D)="white"{}
  [PerRendererData] _FrameUV ("帧图集矩形",Vector)=(0,0,1,1)
  [PerRendererData] _Progress ("死亡演出进度",Range(0,1))=0
+ [PerRendererData] _Arrival ("独立入场时间轴",Float)=0
+ _ShowcaseMap ("六章纹章分层",2D)="black"{}
  _Overlay ("外部魔法光晕",Float)=0
  _Intensity ("特效强度",Range(0,3))=1.4
  _Detail ("噪声/纹理密度",Range(2,32))=12
@@ -24,7 +26,7 @@ Shader "RevGame/BossDeath/Chapter01_Stardust"
  CGPROGRAM
  #pragma target 3.0
  #pragma vertex SpriteVert
- #pragma fragment Frag
+ #pragma fragment ShowcaseFrag
  #pragma multi_compile _ ETC1_EXTERNAL_ALPHA
  #include "BossDeathCommon.cginc"
  fixed4 Frag(v2f i):SV_Target {
@@ -51,6 +53,8 @@ float3 color=lerp(source.rgb,moved,.8*envelope)+stardust*envelope*_Intensity;
 return DeathFinish(color,source.a*keep);
 
  }
+ #define SHOWCASE_CHAPTER 1
+ #include "BossShowcaseStage.cginc"
  ENDCG
  }
  }

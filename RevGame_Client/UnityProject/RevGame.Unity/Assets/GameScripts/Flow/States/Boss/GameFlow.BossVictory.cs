@@ -103,14 +103,19 @@ namespace RevGame.Flow
             }
             // 轻慢动作只比当前速度慢30%；镜头Tween使用非缩放时间，避免拉近/拉回被倍率再次拖慢。
             Time.timeScale = _victoryOldTimeScale * .7f;
-            await VictoryTweenAsync(.4f, value => _victoryPresentation.SetBossFocus(VictoryCenter, _victoryInfo.BodySize, Mathf.SmoothStep(0, 1, value)));
+            await VictoryTweenAsync(.4f, value => _victoryPresentation.SetBossFocus(VictoryCenter, _victoryInfo.BodySize, Mathf.SmoothStep(0, 1, value), _victoryInfo.Chapter, 0f, true));
         }
+        /// <summary>主将瓦解时按本章取景方向逐渐拉开，先交还棋子，再接棋盘波浪。</summary>
         private async RevTask VictoryDeathAsync()
         {
             BossVictoryStage = "death";
             _victoryBoard.BeginVictoryDeath(_victoryInfo);
             _victorySound = RevSound.Play("BossExit", volume: .5f);
-            await VictoryTweenAsync(_victoryBoard.VictoryDeathSeconds, value => _victoryBoard.SetVictoryDeathProgress(value));
+            await VictoryTweenAsync(_victoryBoard.VictoryDeathSeconds, value =>
+            {
+                _victoryBoard.SetVictoryDeathProgress(value);
+                _victoryPresentation.SetBossFocus(VictoryCenter, _victoryInfo.BodySize, 1f, _victoryInfo.Chapter, value, true);
+            });
             _victoryBoard.ReleaseVictoryBoss();
             Time.timeScale = _victoryOldTimeScale;
         }
@@ -119,7 +124,7 @@ namespace RevGame.Flow
             BossVictoryStage = "wave";
             await VictoryTweenAsync(1.7f, value =>
             {
-                _victoryPresentation.SetBossFocus(VictoryCenter, _victoryInfo.BodySize, 1f - Mathf.SmoothStep(0, 1, Mathf.Clamp01(value * 4)));
+                _victoryPresentation.SetBossFocus(VictoryCenter, _victoryInfo.BodySize, 1f - Mathf.SmoothStep(0, 1, Mathf.Clamp01(value * 4)), _victoryInfo.Chapter, 1f, true);
                 _victoryBoard.SetVictoryBoardWave(value, VictoryCenter);
             });
             _victoryBoard.ClearVictoryBoardWave();

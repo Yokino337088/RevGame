@@ -106,7 +106,7 @@ namespace RevGame.Services
 
             if (_battleElapsed >= _stormMissileAt)
             {
-                _stormMissileAt = _battleElapsed + Balance.HelperStormMissileSeconds / HelperStormSpeedFactor;
+                _stormMissileAt = NextHelperFireTime(_stormMissileAt, Balance.HelperStormMissileSeconds / HelperStormSpeedFactor);
                 BoardPos impact = target.Pos;
                 CollectStormTargets();
                 for (int index = 0; index < _stormTargets.Count; index++)
@@ -130,7 +130,7 @@ namespace RevGame.Services
             }
             if (_battleElapsed >= _stormJellyAt)
             {
-                _stormJellyAt = _battleElapsed + Balance.HelperStormJellySeconds / HelperStormSpeedFactor;
+                _stormJellyAt = NextHelperFireTime(_stormJellyAt, Balance.HelperStormJellySeconds / HelperStormSpeedFactor);
                 CollectStormTargets();
                 int count = _stormTargets.Count;
                 for (int i = 0; i < Balance.HelperStormJellyCount && count > 0 && Phase == GamePhase.Battle; i++)
@@ -159,9 +159,13 @@ namespace RevGame.Services
             }
             if (_battleElapsed >= _stormBeamAt)
             {
-                _stormBeamAt = _battleElapsed + Balance.HelperStormBeamCooldown / HelperStormSpeedFactor;
+                // 加速后的下一束可能接在上一束末尾，连续照射要保留尚未结算的一点以下伤害。
+                if (_battleElapsed >= _stormBeamUntil)
+                {
+                    _stormBeamRemainder = 0;
+                }
+                _stormBeamAt = NextHelperFireTime(_stormBeamAt, Balance.HelperStormBeamCooldown / HelperStormSpeedFactor);
                 _stormBeamUntil = _battleElapsed + Balance.HelperStormBeamSeconds;
-                _stormBeamRemainder = 0;
             }
             if (_battleElapsed >= _stormBeamUntil)
             {

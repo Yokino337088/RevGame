@@ -6,11 +6,23 @@ namespace RevGame.View
     {
         private Vector3 _bossFocusPosition;
         private float _bossFocusSize, _bossFocusBlend;
-        /// <summary>特写作为正常相机布局的最后一层，不用DOZoom/DOMove与FitCamera竞争同一个Transform。</summary>
-        public void SetBossFocus(Vector3 position, int bodySize, float blend)
+        /// <summary>六章镜头的横移、升降和镜头远近，以原画尺寸为单位。顺序为星剑、日翼、潮眼、双牙、冰冠、圣门。</summary>
+        private static readonly Vector3[] ChapterShots =
         {
-            _bossFocusPosition = position;
-            _bossFocusSize = Mathf.Max(1.25f, bodySize * .83f);
+            new Vector3(-.21f, -.12f, .88f), new Vector3(.02f, -.24f, .95f),
+            new Vector3(.23f, -.04f, 1.02f), new Vector3(-.27f, .07f, .88f),
+            new Vector3(.05f, .23f, 1.03f), new Vector3(0f, -.28f, 1.10f)
+        };
+
+        /// <summary>从宽景移向主将，入场在原画显现时归中，退场在碎裂后抽远。变化由主时间轴驱动。</summary>
+        public void SetBossFocus(Vector3 position, int bodySize, float blend, int chapter, float progress, bool exiting)
+        {
+            Vector3 shot = ChapterShots[chapter - 1];
+            float travel = Mathf.SmoothStep(0f, 1f, progress);
+            float drift = exiting ? -travel * .75f : 1f - travel;
+            float size = Mathf.Max(1.25f, bodySize * .83f);
+            _bossFocusPosition = position + new Vector3(shot.x, shot.y, 0) * (drift * size);
+            _bossFocusSize = size * (exiting ? Mathf.Lerp(shot.z, 1.23f, travel) : Mathf.Lerp(1.16f, shot.z, travel));
             _bossFocusBlend = Mathf.Clamp01(blend);
             FitCamera();
         }

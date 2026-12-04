@@ -23,11 +23,12 @@ namespace RevGame.View
             _introBoss = view;
             view.BeginBossBirth();
         }
+        /// <summary>主将入场从纹章初亮向原画定格正向播放，和镜头共用进度。</summary>
         public void SetBossIntroProgress(float progress)
         {
             if (_introBoss != null)
             {
-                _introBoss.SetBossDeathProgress(1 - Mathf.Clamp01(progress));
+                _introBoss.SetBossDeathProgress(Mathf.Clamp01(progress));
             }
         }
         public void EndBossIntroVisual()
@@ -64,7 +65,7 @@ namespace RevGame.View
                 cell.SetVictoryWave(Mathf.Asin(Mathf.Clamp(height, 0, .999f)) / Mathf.PI);
             }
         }
-        /// <summary>Boss开局首先隐藏主将，正式序列取到视图后再逆播。等待资源期间不闪出完整Boss。</summary>
+        /// <summary>Boss开局先隐藏主将，正式序列取到视图后才显影。等待资源期间不闪出完整原画。</summary>
         private void PrimeBossIntro(PieceView view)
         {
             if (!view.IsKingVisual || view.BossAppearanceChapter == 0)

@@ -355,7 +355,8 @@ namespace RevGame.Data
             // 用户要求从100提高到125；范围门禁允许后续调试，但仍拒绝非有限值与负生命倍率。
             v.BossHpMultiplier = r.Float("Boss.HpMultiplier", 1f, 200f);
             v.BossCommonSkillsPerExclusive = r.Int("Boss.CommonSkillsPerExclusive", 1, 10);
-            v.BossAttackMultiplier = r.Float("Boss.AttackMultiplier", 0.01f, 1f);
+            // 主将倍率既可压低也可强化攻击，普通棋与百分比环境效果各走自己的计算。
+            v.BossAttackMultiplier = r.Float("Boss.AttackMultiplier", 0.01f, 10f);
             v.BossPercentDamageScale = r.Float("Boss.PercentDamageScale", 0.01f, 1f);
             v.BossFirstSkillSeconds = r.Float("Boss.FirstSkillSeconds", 0f, 120f);
             v.BossSkillGapSeconds = r.Float("Boss.SkillGapSeconds", 0f, 60f);

@@ -14,9 +14,52 @@ namespace RevGame.Bootstrap
     {
         private static readonly string[] BossChapterLabels = { "第一章", "第二章", "第三章", "第四章", "第五章", "第六章" };
 
+        /// <summary>只读查询同一个章节的准备、施法或入退场取帧窗口。</summary>
+        [System.Serializable]
+        private sealed class ShowcaseQuery
+        {
+            /// <summary>要检查的远征章节，一至六。</summary>
+            public int chapter = 1;
+            /// <summary>零为就绪，一为施法，二为入场，三为退场。</summary>
+            public int stage = 0;
+        }
+
+        /// <summary>GM 与只读 RevMCP 共用同一检查入口，轮询期间只读取实际业务和视图。</summary>
+        private static string InspectShowcase(int chapter, int stage)
+        {
+            ValidateBossChapter(chapter);
+            if (stage < 0 || stage > 3)
+            {
+                throw new RevGMUsageException("演出阶段只允许 0～3");
+            }
+            GameFlow flow = RevServices.GetRequired<GameFlow>();
+            if (stage == 0 && (flow.IsTransitioning || flow.IsBossIntroPlaying || flow.IsBossVictoryPlaying))
+            {
+                return "waiting";
+            }
+            BoardView board = Object.FindObjectOfType<BoardView>();
+            return board == null ? "waiting" : board.InspectBossShowcase(chapter, stage);
+        }
+
         /// <summary>RegisterAll唯一调用，全部名称归同一注册账本；正式发布不编译这些入口。</summary>
         private static void RegisterBossChapterCommands()
         {
+            const string querySchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6},\"stage\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":3}},\"required\":[\"chapter\",\"stage\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.boss.showcase-state", "只读原画、纹章、真实演出中段和施法片", querySchema, json =>
+            {
+                ShowcaseQuery query = JsonUtility.FromJson<ShowcaseQuery>(json);
+                return new System.Collections.Generic.Dictionary<string, object> { ["value"] = InspectShowcase(query.chapter, query.stage) };
+            }, readOnly: true, owner: Registered);
+            RegisterCommand("RevGame/Boss演出核验", "读取当前章节的原画、纹章、轮换与攻击数值。0核验准备，1等真实施法，2等入场，3等退场", args =>
+            {
+                int chapter = args.Int(0);
+                int stage = args.Int(1, 0);
+                if (args.Count > 2)
+                {
+                    throw new RevGMUsageException("用法：RevGame/Boss演出核验 章节号 阶段（0～3）");
+                }
+                return InspectShowcase(chapter, stage);
+            }, RevGMArg.Int("章节", 1), RevGMArg.Int("阶段", 0));
             RegisterCommand("RevGame/Boss出场测试", "重播当前活主将出场特写/出生/弹幕/舞动，阶段生命积分不变；accepted后查演出状态", args =>
             {
                 if (args.Count != 0)

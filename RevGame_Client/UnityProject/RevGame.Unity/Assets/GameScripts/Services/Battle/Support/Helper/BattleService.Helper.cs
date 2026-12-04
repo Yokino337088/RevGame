@@ -36,6 +36,12 @@ namespace RevGame.Services
         public float HelperShotInterval => Math.Max(Balance.HelperMinInterval,
             Balance.HelperBaseInterval / (1f + HelperTier * Balance.HelperDamageGrowth))
             / (IsBossRound ? 1f + Balance.HelperBossSpeedBonus : 1f);
+
+        /// <summary>已到期的武器以原截止时刻续算，保留固定步误差；长时间缺目标或能源时最多带回一步。</summary>
+        private float NextHelperFireTime(float previous, float interval)
+        {
+            return Math.Max(previous, _battleElapsed - Balance.BattleSimulationStepSeconds) + interval;
+        }
         /// <summary>
         /// 帮手每档的攻击成长等比传给远程普攻，实时读当前章成绩。扣能源不降档，换章/重开才清零。
         /// 乘数独立作用于普攻，不能把炸弹/区域伤害也放大；既有阵容火力递减仍生效。
@@ -268,8 +274,7 @@ namespace RevGame.Services
                     return;
                 }
                 // 保留固定步的微小超时，避免“每次从当前时刻重新计时”吃掉高攻速；缺分时不积攒无限追发。
-                _service._helperNextShot = Math.Max(_service._helperNextShot,
-                    _service._battleElapsed - Balance.BattleSimulationStepSeconds) + _service.HelperShotInterval;
+                _service._helperNextShot = _service.NextHelperFireTime(_service._helperNextShot, _service.HelperShotInterval);
                 BoardPos position = target.Pos;
                 for (int i = 0; i < count && target.IsAlive; i++)
                 {
@@ -291,7 +296,7 @@ namespace RevGame.Services
                 if (!BeamRunning)
                 {
                     _service._helperBeamUntil = _service._battleElapsed + Balance.HelperBeamSeconds;
-                    _service._helperNextBeam = _service._battleElapsed + Balance.HelperBeamCooldown;
+                    _service._helperNextBeam = _service.NextHelperFireTime(_service._helperNextBeam, Balance.HelperBeamCooldown);
                 }
                 if (!_service.SpendCombatScore(BeamCost))
                 {
