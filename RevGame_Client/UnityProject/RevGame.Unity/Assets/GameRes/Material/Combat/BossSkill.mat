@@ -35,6 +35,8 @@ Material:
     m_Floats:
     - PixelSnap: 0
     - _Additive: 0.6
+    - _BoardImpactStrength: 1.08
+    - _BoardTiles: 0
     - _Contrast: 0.8
     - _EnableExternalAlpha: 0
     - _Intensity: 1.65

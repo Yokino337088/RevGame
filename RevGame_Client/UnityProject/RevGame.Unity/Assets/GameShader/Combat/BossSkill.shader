@@ -18,8 +18,7 @@
 //   7 彩色激光  ：保留主色光芯，避免红/黄激光在浅色棋盘上被白芯冲淡
 //   8 暗红魔法球：实心球壳、能量裂纹与流动符文光环，圆图只提供网格
 //
-// 【坐标】图集里的 UV 不是 0~1：每片的 _FxUV 记录当前 Sprite 在图集中的矩形，
-// 先换算回“这张图自己的 0~1 局部坐标”，程序化效果才不会采到隔壁的图。
+// 【坐标】Sprite 用 _FxUV 换算图集矩形。批量格面直接送局部 UV，顶点色 RG 存格距和相位。
 // 【混合】预乘透明度（与项目其他 Sprite Shader 一致）；_Additive=1 时 alpha 输出 0，表现为纯叠加发光。
 // ============================================================
 Shader "RevGame/Combat/BossSkill"
@@ -38,6 +37,8 @@ Shader "RevGame/Combat/BossSkill"
         [PerRendererData] _Additive ("叠加程度 0正常 1纯发光", Range(0,1)) = 0.6
         [PerRendererData] _FxUV ("当前Sprite在图集中的UV矩形", Vector) = (0,0,1,1)
         [PerRendererData] _SkillPattern ("招式轮廓、密度、推进、带阶段的宽度", Vector) = (0,0,0,0)
+        [PerRendererData] _BoardTiles ("棋盘格面网格", Float) = 0
+        _BoardImpactStrength ("棋盘与章元素的冲击强度", Range(0,1.25)) = 1
         [MaterialToggle] PixelSnap ("Pixel snap", Float) = 0
         [HideInInspector] _RendererColor ("RendererColor", Color) = (1,1,1,1)
         [HideInInspector] _Flip ("Flip", Vector) = (1,1,1,1)
@@ -74,6 +75,8 @@ Shader "RevGame/Combat/BossSkill"
             float4 _FxUV;
             // 由一次技能租约写入：轮廓、密度、推进速度、宽度。
             float4 _SkillPattern;
+            // 仅批量格面进入无采样分支。强度由正式材质为格面和章元素共用。
+            float _BoardTiles, _BoardImpactStrength;
 
             // ---------------- 噪声工具（不依赖额外贴图，不增加采样） ----------------
             float Hash(float2 p)
@@ -108,6 +111,83 @@ Shader "RevGame/Combat/BossSkill"
             half TriangleRamp(float value)
             {
                 return 1.0 - abs(frac(value) * 2.0 - 1.0);
+            }
+
+            // 一格中的轮廓始终在规则边界内。顶点红通道是距落点的归一化格距，绿通道给同一格固定相位。
+            // 危险预警全程有稳定暗底和亮角；命中仅让亮边逐格传播，低亮余韵让出棋子轮廓。
+            float4 BoardTile(float2 p, float2 phase, float t)
+            {
+                float2 q = abs(p);
+                float extent = max(q.x, q.y);
+                float edge = SoftBand(extent - .84, .106);
+                float corners = smoothstep(.46, .75, min(q.x, q.y));
+                float mask = 1 - smoothstep(.9, .99, extent);
+                float3 ink = _Tint.rgb * float3(.10, .085, .14);
+                float3 bright = lerp(_Tint.rgb, float3(.88, .96, 1.0), .48);
+                [branch] if (_Mode < .5)
+                {
+                    float scan = SoftBand(p.y - lerp(-.88, .88, saturate(t * 1.24 - phase.x * .24)), .19) * mask;
+                    float stripes = TriangleRamp((p.x + p.y) * 1.65 + phase.y);
+                    float outline = edge * (.27 + corners * .73);
+                    float3 color = lerp(ink, bright, saturate(outline * .84 + scan * .37 + stripes * .052));
+                    float opacity = mask * (.24 + .13 * scan) + outline * (.53 + t * .24);
+                    return float4(color, saturate(opacity));
+                }
+
+                float local = saturate(t - phase.x * .18);
+                float flash = smoothstep(0, .06, local) * (1 - smoothstep(.17, .48, local));
+                float tail = smoothstep(0, .14, local) * (1 - smoothstep(.6, 1, t));
+                float front = SoftBand(q.x + q.y * .56 - lerp(.1, 1.22, saturate(local * 2.65)), .16);
+                float embers = SoftBand(q.x + q.y * .44 - (.37 + phase.y * .21), .091);
+                float heat = saturate((front * .72 + edge * (.23 + .58 * corners)) * flash * _BoardImpactStrength);
+                float3 color = lerp(ink + _Tint.rgb * tail * .19, bright * 1.43, heat);
+                return float4(color, saturate(heat * .86 + (edge * .23 + embers * .19 + mask * .055) * tail));
+            }
+
+            // 中心爆发只占原主形态的一片。每章使用自己的几何纹样，内部叠色，避免再画一张重叠的大冲击波。
+            // p 为主形态的 -1～1 局部坐标，r 为长度，travel 把命中前半段的进度归一化。
+            float ChapterCrest(float2 p, float r, float travel)
+            {
+                float2 q = abs(p);
+                [branch] if (_Mode < 10.5)
+                {
+                    // 星辉从剑锋裂成十字光刺，斜向星屑跟着扩散。
+                    float shards = SoftBand(min(q.x + q.y * .12, q.y + q.x * .12), .1);
+                    float diagonal = SoftBand(abs(p.x + p.y) - .16 - travel * .46, .071);
+                    return max(shards * SoftBand(r - (.2 + travel * .62), .31), diagonal * .64 * (1 - r));
+                }
+                [branch] if (_Mode < 11.5)
+                {
+                    // 日冕是一道暖色弧边，方位与间隔给火羽留出明暗交替。
+                    float rays = TriangleRamp(p.x * 4.5 + q.y * .92);
+                    return SoftBand(r - (.26 + travel * .58), .24) * (.38 + rays * .62);
+                }
+                [branch] if (_Mode < 12.5)
+                {
+                    // 水锋从近端卷过，折线给单一波面两道不同速度的浪脊。
+                    float crest = p.y + q.x * q.x * .37 + TriangleRamp(p.x * 4.5) * .10;
+                    float head = lerp(-.56, .76, travel);
+                    return max(SoftBand(crest - head, .15), SoftBand(crest - head + .22, .075) * .58);
+                }
+                [branch] if (_Mode < 13.5)
+                {
+                    // 两侧的毒牙向中心闭合，每排尖齿带一圈被挤开的荧光泥。
+                    float fang = q.y + TriangleRamp((p.x + .63) * 4.2) * .3;
+                    float edge = SoftBand(fang - lerp(.81, .27, travel), .15);
+                    return edge * (1 - smoothstep(.65, 1, q.x));
+                }
+                [branch] if (_Mode < 14.5)
+                {
+                    // 冰层沿折裂的中轴打开，斜面锋一强一弱，读起来像破冰而不是水纹。
+                    float fracture = min(abs(p.x + p.y * .55), abs(p.x - p.y * .55));
+                    float shard = SoftBand(fracture - TriangleRamp(p.y * 3.2) * .14, .093);
+                    return shard * SoftBand(r - (.17 + travel * .62), .33);
+                }
+
+                // 圣堂裁决先亮水平和垂直轴，菱形刻度随后显露。
+                float cross = SoftBand(min(q.x, q.y), .115) * (1 - smoothstep(.38 + travel * .25, .98, r));
+                float seal = SoftBand(q.x + q.y - (.38 + travel * .62), .083);
+                return max(cross, seal * (.32 + TriangleRamp((p.x - p.y) * 4.0) * .68));
             }
 
             // 每像素只计算当前招式的轮廓。不读贴图、没有多层噪声和极角。
@@ -266,6 +346,16 @@ Shader "RevGame/Combat/BossSkill"
                 half blade = saturate(1 - abs(plane - lerp(-.82, .86, t)) * (6 + _SkillPattern.y * .32));
                 effect.rgb *= lerp(.68, 1.13, smoothstep(-.24, .32, plane));
                 effect.rgb += inner * blade * crest * (.35 + impact * .57);
+                // 蓄力延续招式原轮廓，只有实际命中的章元素才打出一道亮峰。
+                [branch] if (_Mode >= 9.5 && _Mode < 15.5 && _SkillPattern.w > 0 && t < .48)
+                {
+                    float r = length(p);
+                    float spark = ChapterCrest(p, r, saturate(t * 2.9));
+                    float burst = smoothstep(0, .042, t) * (1 - smoothstep(.15, .48, t));
+                    spark = saturate(spark * burst * (1 - smoothstep(.79, .99, r)) * _BoardImpactStrength);
+                    effect.rgb = lerp(effect.rgb, lerp(_Tint.rgb * 1.32, float3(1.0, .97, .89) * 1.56, spark), spark);
+                    effect.a = max(effect.a, spark * .92);
+                }
                 // 黑洞保留可遮住棋盘的小暗视界，危险格仍独立指示实际命中范围。
                 [branch] if (_Shape > 1.5)
                 {
@@ -496,6 +586,16 @@ Shader "RevGame/Combat/BossSkill"
 
             float4 FragBossSkill(v2f input) : SV_Target
             {
+                // 先走批量格面的轻分支。没有 Sprite 纹理、噪声和屏幕采样，取样坐标只来自当前格。
+                [branch] if (_BoardTiles > .5)
+                {
+                    float4 tile = BoardTile(input.texcoord * 2.0 - 1.0, input.color.rg, saturate(_Progress));
+                    tile.a *= _Tint.a;
+                    tile.rgb *= tile.a;
+                    tile.a *= 1 - _Additive;
+                    return tile;
+                }
+
                 // 程序化圆环/场不使用原图像素；仅需要素材alpha/颜色的模式才采图。
                 float4 source = 0;
                 [branch] if ((_Mode > 1.5 && _Mode < 4.5) || (_Mode > 6.5 && _Mode < 7.5) || (_Mode > 8.5 && _Mode < 9.5))

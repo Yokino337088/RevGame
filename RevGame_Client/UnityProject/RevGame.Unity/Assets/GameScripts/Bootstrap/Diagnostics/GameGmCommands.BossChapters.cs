@@ -44,6 +44,15 @@ namespace RevGame.Bootstrap
         /// <summary>RegisterAll唯一调用，全部名称归同一注册账本；正式发布不编译这些入口。</summary>
         private static void RegisterBossChapterCommands()
         {
+            const string boardFxSchema = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.boss.board-fx", "只读预警和命中格数、网格批次及当前材质版本", boardFxSchema,
+                _ => BoardView.ReadBossBoardEffects(), readOnly: true, owner: Registered);
+            RegisterCommand("RevGame/Boss棋盘特效状态", "查看实际预警格、命中格、批次和新版材质；返回大厅后应为零", _ =>
+            {
+                var state = BoardView.ReadBossBoardEffects();
+                return string.Join(" ", System.Linq.Enumerable.Select(state, field => field.Key + "=" + field.Value));
+            });
+
             const string portraitSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6}},\"required\":[\"chapter\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("game.boss.portrait-frame", "读实际运镜、原画帧与武器表面绑定", portraitSchema,
                 json => BoardView.ReadPortraitFrame(JsonUtility.FromJson<ShowcaseQuery>(json).chapter), readOnly: true, owner: Registered);

@@ -1,6 +1,5 @@
 // 专属技能使用已有图集的光晕网格承载程序化图案。无外部贴图依赖、无材质克隆，仍按池对象整体回收。
 using DG.Tweening;
-using RevGame.Battle;
 using RevGame.Core;
 using RevGame.Data;
 using UnityEngine;
@@ -27,7 +26,7 @@ namespace RevGame.View
                     return new Color(1f, .79f, .16f);
             }
         }
-        /// <summary>所有格子只从业务几何取集合，同一段共用进度。黑洞持续到返场，圣域持续到减益结束。</summary>
+        /// <summary>专属招式将精确范围交给棋盘网格，中心图案与极短的爆发同片合成。</summary>
         private float BuildExclusive(BossSkillInfo info, bool warning)
         {
             BossSkillDef def = BossSkillCatalog.Get(info.Kind);
@@ -36,39 +35,10 @@ namespace RevGame.View
             float duration = warning ? info.Windup : Mathf.Max(.85f, def.Duration);
             BoardPos focus = info.Kind == BossSkillKind.SunBrand ? (info.Index % 3 == 0 ? info.A : info.Index % 3 == 1 ? info.B : info.C) : info.A;
             Vector3 center = Center(focus, 1);
-            for (int y = 0; y < Consts.BoardSize; y++)
-            {
-                for (int x = 0; x < Consts.BoardSize; x++)
-                {
-                    var pos = new BoardPos(x, y);
-                    bool hit = false;
-                    for (int index = warning ? 0 : info.Index; index < (warning ? info.Count : info.Index + 1); index++)
-                    {
-                        if (BossExclusiveGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, index, pos))
-                        {
-                            hit = true;
-                            break;
-                        }
-                    }
-
-                    if (!hit)
-                    {
-                        continue;
-                    }
-                    if (warning)
-                    {
-                        CreateZone(Center(pos, 1), _cellSize * .94f, 1f, tint);
-                    }
-                    else
-                    {
-                        CreateStyledImpactCell(glow, (FxMode)(10 + theme), tint, Center(pos, 1), GroundOrder + 1);
-                    }
-                }
-            }
-            // 先登记同图集和参数的格片，再独立构建中心主形态与光束。
-            TweenTileProgress(duration);
+            FxMode mode = (FxMode)(10 + theme);
+            BuildTileBatch(info, warning, mode, tint, focus, warning ? GroundOrder : GroundOrder + 1, duration);
             // 中心轮廓以具体招式为准。同章的吸积盘、星芒、封印等不会再共用一种主轮廓。
-            int core = Take(glow, (FxMode)(10 + theme), tint, .25f, ImpactOrder);
+            int core = Take(glow, mode, tint, .25f, ImpactOrder);
 
             // 黑洞中心使用不透明暗视界；仅主形态启用，格面仍保留可读的紫色危险标记。
             if (info.Kind == BossSkillKind.BlackHole)
@@ -90,10 +60,6 @@ namespace RevGame.View
             {
                 PatternBeam(Center(new BoardPos(0, info.A.Y), 1), Center(new BoardPos(Consts.BoardSize - 1, info.A.Y), 1), tint, .8f);
                 PatternBeam(Center(new BoardPos(info.A.X, 0), 1), Center(new BoardPos(info.A.X, Consts.BoardSize - 1), 1), tint, .8f);
-            }
-            if (!warning && info.Kind != BossSkillKind.BlackHole && info.Kind != BossSkillKind.SwampMaw)
-            {
-                Shockwave(center, diameter * _cellSize, tint, .8f);
             }
             return duration;
         }

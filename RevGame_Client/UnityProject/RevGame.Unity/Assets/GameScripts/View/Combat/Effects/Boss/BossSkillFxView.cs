@@ -7,10 +7,10 @@
 // 本类绝不读写血量、占格，也不保存 Piece 引用——快照里只有坐标和编号。
 //
 // 【怎么画】
-// · 一个池对象内部预先建好 MaxSlots 个子 SpriteRenderer（过场中分帧创建，之后反复复用）；
+// · 一个池对象有一张固定容量的棋盘网格，独立形态使用过场分帧预建的 SpriteRenderer；
 // · 每个“片”共享同一个材质 BossSkill.mat，通过 MaterialPropertyBlock 设置自己的
 //   模式（_Mode）、进度（_Progress）、颜色（_Tint）——不克隆材质；
-// · DOTween 负责时间轴：缩放、移动、旋转、淡出，以及把进度从 0 推到 1。同段格片共享一条进度轨。
+// · DOTween 负责缩放、移动、旋转和淡出。同一批格面共享一次提交，片元偏移由棋盘格距提供。
 //
 // 【和框架的关系】
 // RevPool 负责创建/复用（[RevPoolPrefab]），IRevPoolable 的 OnPoolReturn 里 Kill 动画、隐藏所有片，
@@ -115,9 +115,8 @@ namespace RevGame.View
         [Tooltip("用于多种技能命中或施放瞬间的闪光，迅速放大再淡出。可替换为居中的星芒 / 闪光 Sprite，显示时使用白色。")]
         [SerializeField] private Sprite star;
 
-        /// <summary>结构容量：支持表格上限 32 发子弹与额外中心光，避免静默裁掉表内配置的弹幕数量。</summary>
-        // 新技能可预警整盘81格；容量为格数+中心装饰，不在播放中动态扩容。
-        private const int MaxSlots = 90;
+        /// <summary>独立片容量覆盖表内最多 32 发弹幕并留出四片装饰。八十一格的容量归格面网格。</summary>
+        private const int MaxSlots = 36;
 
         /// <summary>表现飞行终点越过屏幕最远角；不参与技能合法性和伤害判定。</summary>
         private float FullScreenTravelDistance(Vector3 center)
@@ -165,7 +164,7 @@ namespace RevGame.View
         private FxMode[] _modes;
         /// <summary>各片的 Shader 颜色，本次租约由 Take 设定。</summary>
         private Color[] _tints;
-        /// <summary>Shader 的当前动画进度。连续同材质格片由第零片代表，独立片各自保存当前值。</summary>
+        /// <summary>独立形态当前在 Shader 中的播放进度。</summary>
         private float[] _progress;
         /// <summary>圆形、方形或技能专用外形，构建时间轴时由调用处选定。</summary>
         private float[] _shapes;
@@ -173,7 +172,7 @@ namespace RevGame.View
         private float[] _additive;
         /// <summary>写参数用的临时块，全对象复用一个，不在动画每帧分配。</summary>
         private MaterialPropertyBlock _block;
-        /// <summary>独立片或共享格片首片的实际纹理页，归还本次格片时清除引用。</summary>
+        /// <summary>独立片的实际纹理页，归池时清除本次的引用。</summary>
         private Texture[] _textures;
         /// <summary>实际纹理页上的精灵矩形，换精灵或图集绑定版本时重新取得。</summary>
         private Vector4[] _uvs;
@@ -182,8 +181,6 @@ namespace RevGame.View
         private int _createdSlots;
         /// <summary>已经分配出去的片数；每次播放从 0 开始重新分配。</summary>
         private int _used;
-        /// <summary>当前技能起始处连续共用同一纹理、参数和进度的格片数。纯装饰从这个区间之后开始。</summary>
-        private int _tileSlots;
         /// <summary>本次播放的时间轴；回池时 Kill(false)，不会触发完成回调。</summary>
         private Sequence _sequence;
         /// <summary>代表招式首击借用的全屏环境片；负一表示当前租约没有这张片。</summary>
@@ -197,7 +194,7 @@ namespace RevGame.View
         private Action<BossSkillFxView> _onFinished;
 
 
-        /// <summary>Awake只建容器；90个子Renderer交给过场分帧预热，避免第一发技能同步创建整个特效组。</summary>
+        /// <summary>创建固定网格和缓存。独立 SpriteRenderer 交给过场分帧预热，避免首发时同步创建整组。</summary>
         private void Awake()
         {
             _block = new MaterialPropertyBlock();
@@ -212,6 +209,7 @@ namespace RevGame.View
             _textures = new Texture[MaxSlots];
             _uvs = new Vector4[MaxSlots];
             _bindingVersions = new int[MaxSlots];
+            CreateTileBatch();
         }
         /// <summary>
         /// 过场持有本池租约时调用，每批至多 6 片并在 3 毫秒预算后让帧。
@@ -388,48 +386,23 @@ namespace RevGame.View
             }
             SubmitInitialSlots();
         }
-        /// <summary>通用扩展技能沿实际几何放格片，命中图案有自己的轮廓，整批共用进度。</summary>
+        /// <summary>通用扩展技能用真实格面范围批量绘制预警和命中，线形招式另保留原光束。</summary>
         private float BuildPattern(BossSkillInfo info, bool warning, Color tint)
         {
-            var plan = new BossSkillPlan { Kind = info.Kind, A = info.A, B = info.B, C = info.C };
             float duration = warning ? info.Windup + Mathf.Max(0, info.Count - 1) * BossSkillCatalog.Get(info.Kind).Interval : 0.72f;
-            int spriteIndex = (int)info.Kind - 9;
-            Sprite art = extendedSprites != null && spriteIndex < extendedSprites.Length ? extendedSprites[spriteIndex] : glow;
-            for (int y = 0; y < Consts.BoardSize; y++)
-            {
-                for (int x = 0; x < Consts.BoardSize; x++)
-                {
-                    BoardPos pos = new BoardPos(x, y);
-                    bool affected = false;
-                    int from = warning ? 0 : info.Index, to = warning ? info.Count : info.Index + 1;
-                    for (int index = from; index < to; index++)
-                    {
-                        if (BossPatternGeometry.Contains(info.Kind, info.Origin, info.OriginSize, plan, info.Radius, index, pos))
-                        {
-                            affected = true;
-                            break;
-                        }
-                    }
-
-                    if (!affected)
-                    {
-                        continue;
-                    }
-                    if (warning)
-                    {
-                        CreateZone(Center(pos, 1), _cellSize * 0.94f, 1f, tint);
-                    }
-                    else
-                    {
-                        // 用原有整片网格承载程序图形，格片由 Shader 内缩放，不给每格创建 Tween。
-                        FxMode mode = (FxMode)((int)FxMode.Meteor + spriteIndex);
-                        CreateStyledImpactCell(glow != null ? glow : art, mode, tint, Center(pos, 1), ImpactOrder);
-                    }
-                }
-            }
-            TweenTileProgress(duration);
+            int spriteIndex = (int)info.Kind - (int)BossSkillKind.MeteorShower;
+            FxMode mode = FxMode.Meteor + spriteIndex;
+            BuildTileBatch(info, warning, mode, tint, info.A, warning ? GroundOrder : GroundOrder + 1, duration);
             if (!warning)
             {
+                // 通用扩展技有各自的已入库图案。短印记与命中同起，落点边界仍由低层格面表达。
+                Sprite art = extendedSprites != null && spriteIndex < extendedSprites.Length ? extendedSprites[spriteIndex] : null;
+                if (art != null)
+                {
+                    int mark = Take(art, FxMode.Sprite, tint, .36f, ImpactOrder);
+                    Place(mark, Center(info.A, 1), Mathf.Clamp(info.Radius + 1.2f, 1.5f, 3.2f) * _cellSize);
+                    TweenProgress(mark, 0f, 1f, .38f);
+                }
                 BuildPatternBeams(info, tint, duration);
             }
             return duration;
@@ -813,15 +786,11 @@ namespace RevGame.View
             _additive[index] = additive;
             return index;
         }
-        /// <summary>同步完成整招构建后提交首帧。格片共用一份块，初值不同的中心光、光束等单独提交。</summary>
+        /// <summary>同步完成整招构建后提交独立片首帧，棋盘网格在上传有效范围时已提交。</summary>
         private void SubmitInitialSlots()
         {
-            if (_tileSlots > 0)
-            {
-                SubmitTileProgress();
-            }
             int used = Mathf.Min(_used, _createdSlots);
-            for (int index = _tileSlots; index < used; index++)
+            for (int index = 0; index < used; index++)
             {
                 SubmitSlot(index);
             }
@@ -909,7 +878,7 @@ namespace RevGame.View
         {
             TweenProgress(CreateZone(world, worldSize, shape, tint), 0f, 1f, duration);
         }
-        /// <summary>建立危险格。Boss 的格片只由共用 Shader 进度变化，能量炸弹保留原来的弹入动画。</summary>
+        /// <summary>建立整块预警形状。能量炸弹保留原来的弹入动画。</summary>
         private int CreateZone(Vector3 world, float worldSize, float shape, Color tint)
         {
             int slot = Take(glow, FxMode.Telegraph, tint, 0.15f, GroundOrder);
@@ -925,13 +894,6 @@ namespace RevGame.View
             return slot;
         }
 
-        /// <summary>格片只在实际命中的格子内着色。按同一模式连续建立，随后统一登记一条进度轨。</summary>
-        private void CreateStyledImpactCell(Sprite sprite, FxMode mode, Color tint, Vector3 center, int order)
-        {
-            int slot = Take(sprite, mode, tint, .12f, order);
-            _shapes[slot] = 1f;
-            Place(slot, center, _cellSize * .98f);
-        }
         /// <summary>一圈冲击波：进度 0→1 时圆环由内向外扩散并变细变淡。</summary>
         private void Shockwave(Vector3 world, float worldSize, Color tint, float duration, float delay = 0f)
         {
@@ -968,36 +930,6 @@ namespace RevGame.View
                 SubmitSlot(index);
             }, to, Mathf.Max(0.01f, duration)).SetEase(Ease.Linear));
         }
-        /// <summary>接在逐格构建之后、独立装饰之前。所有已建格片都使用同纹理、同样式和同一条 0 到 1 的时间轨。</summary>
-        private void TweenTileProgress(float duration)
-        {
-            _tileSlots = Mathf.Min(_used, _createdSlots);
-            if (_tileSlots == 0)
-            {
-                return;
-            }
-            _sequence.Insert(0f, DOTween.To(() => _progress[0], value =>
-            {
-                if (_progress[0] == value && _bindingVersions[0] == GameSpriteAtlasService.BindingVersion)
-                {
-                    return;
-                }
-                _progress[0] = value;
-                SubmitTileProgress();
-            }, 1f, Mathf.Max(0.01f, duration)).SetEase(Ease.Linear));
-        }
-        /// <summary>使用首格真实图集绑定和共同进度准备一次参数，再按原顺序提交给各格的 Renderer。</summary>
-        private void SubmitTileProgress()
-        {
-            if (!PrepareBlock(0))
-            {
-                return;
-            }
-            for (int index = 0; index < _tileSlots; index++)
-            {
-                _renderers[index].SetPropertyBlock(_block);
-            }
-        }
         /// <summary>完成回调先摘除本次时间轴与回调引用，再交给调用者回池，避免回池时重复触发。</summary>
         private void Finish()
         {
@@ -1006,9 +938,10 @@ namespace RevGame.View
             _sequence = null;
             callback?.Invoke(this);
         }
-        /// <summary>隐藏所有片并复位 pivot；回池与重新播放前都会调用。</summary>
+        /// <summary>撤掉网格和独立片、清理外部材质绑定并复位 pivot。回池和重播共用此顺序。</summary>
         private void ResetSlots()
         {
+            ResetTiles();
             if (_skySlot >= 0)
             {
                 _renderers[_skySlot].enabled = false;
@@ -1020,7 +953,6 @@ namespace RevGame.View
             }
             int used = Mathf.Min(_used, _createdSlots);
             _used = 0;
-            _tileSlots = 0;
 
             if (_renderers == null)
             {
@@ -1030,7 +962,7 @@ namespace RevGame.View
             {
                 _pivot.localRotation = Quaternion.identity;
             }
-            // 炸弹实际只用2~3片；不能每次取池/播放/回池都清90片。只清本次真正借出的槽。
+            // 炸弹实际只用两三片。只清本次真正借出的槽，空闲的片留待下一次播放。
             for (int i = 0; i < used; i++)
             {
                 SpriteRenderer renderer = _renderers[i];

@@ -108,7 +108,7 @@ namespace RevGame.Flow
         /// </summary>
         public async RevTask WarmBattlePoolsAsync(Action<float> progress)
         {
-            // 普通实例约占本阶段四分之一的分帧工作，余下主要用于创建十组特效里的渲染节点。
+            // 普通实例约占本阶段四分之一。余下工作为十组技能准备网格，并分帧创建独立装饰。
             const float regularPortion = 0.25f;
             const int feedbackEnd = 24 + BoardView.MaxFloatingTexts + BoardView.MaxProjectiles + BoardView.MaxMeleeEffects;
             const int regularEnd = feedbackEnd + UI.BattleHudPanel.MaxScoreSparks + 2;

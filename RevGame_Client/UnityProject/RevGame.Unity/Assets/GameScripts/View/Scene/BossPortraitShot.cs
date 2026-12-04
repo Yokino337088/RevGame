@@ -29,29 +29,29 @@ namespace RevGame.View
         {
             // 星河全景沿星流进入，星迹擦镜切到剑尖，斩过镜头后反打披风与脸。
             new[] { new Key(0,.42f,.24f,1.53f,-4), new Key(.16f,.20f,.13f,1.27f,-8),
-                new Key(.22f,-.55f,.49f,.56f,-15,true), new Key(.39f,-.28f,.21f,.66f,-6), new Key(.48f,.07f,.05f,.79f,4),
-                new Key(.56f,.25f,-.11f,1.04f,8,true), new Key(.74f,.04f,.10f,.83f,1), new Key(1,0,0,1.03f,0) },
+                new Key(.24f,-.55f,.49f,.56f,-15,true), new Key(.39f,-.28f,.21f,.66f,-6), new Key(.48f,.07f,.05f,.79f,4),
+                new Key(.58f,.25f,-.11f,1.04f,8,true), new Key(.74f,.04f,.10f,.83f,1), new Key(1,0,0,1.03f,0) },
             // 太阳逆光建立空间，匹配到弓环；弦满时切到箭头对侧，冲击后留完整剪影。
             new[] { new Key(0,.53f,.32f,1.46f,1), new Key(.17f,.32f,.26f,1.19f,4),
-                new Key(.24f,.36f,.11f,.61f,6,true), new Key(.40f,.42f,.11f,.58f,4), new Key(.49f,-.48f,.12f,.64f,-8,true),
+                new Key(.25f,.36f,.11f,.61f,6,true), new Key(.40f,.42f,.11f,.58f,4), new Key(.52f,-.48f,.12f,.64f,-8,true),
                 new Key(.61f,-.13f,-.02f,.95f,-3), new Key(.77f,.03f,.07f,.88f,0), new Key(1,0,0,1.06f,0) },
             // 先贴着水面看倒影。水线越过镜头后切到杖心，绕水眼半周，再切回岸上的全身。
             new[] { new Key(0,.04f,-.53f,1.37f,4), new Key(.16f,-.14f,-.42f,1.17f,8),
-                new Key(.23f,-.42f,.40f,.67f,-12,true), new Key(.39f,-.48f,-.05f,.79f,-17), new Key(.51f,-.12f,-.27f,.90f,-5),
-                new Key(.64f,.22f,.19f,.80f,9,true), new Key(.80f,.09f,.13f,.88f,3), new Key(1,.02f,.02f,1.03f,0) },
+                new Key(.25f,-.42f,.40f,.67f,-12,true), new Key(.39f,-.48f,-.05f,.79f,-17), new Key(.51f,-.12f,-.27f,.90f,-5),
+                new Key(.66f,.22f,.19f,.80f,9,true), new Key(.80f,.09f,.13f,.88f,3), new Key(1,.02f,.02f,1.03f,0) },
             // 先隔泥雾见低位剪影，刀背跟拍后以交刃遮镜；切入眼部，再从另一侧揭开沼泽。
             new[] { new Key(0,-.40f,-.33f,1.44f,-4), new Key(.13f,-.28f,-.36f,1.16f,-2),
-                new Key(.19f,.50f,-.29f,.60f,12,true), new Key(.31f,.28f,-.25f,.61f,8), new Key(.40f,-.31f,.20f,.65f,-10,true),
-                new Key(.56f,-.06f,.19f,.72f,-3), new Key(.71f,.22f,-.05f,1.10f,3,true), new Key(1,0,0,.99f,0) },
+                new Key(.21f,.50f,-.29f,.60f,12,true), new Key(.31f,.28f,-.25f,.61f,8), new Key(.43f,-.31f,.20f,.65f,-10,true),
+                new Key(.56f,-.06f,.19f,.72f,-3), new Key(.73f,.22f,-.05f,1.10f,3,true), new Key(1,0,0,.99f,0) },
             // 极地地平线、盾脚、角冠三个高度。裂冰遮住切点，随后盾击让镜头短落一拍。
             new[] { new Key(0,.27f,.45f,1.56f,0), new Key(.16f,.12f,.35f,1.27f,0),
-                new Key(.23f,-.35f,-.45f,.60f,-5,true), new Key(.43f,-.29f,.14f,.75f,-3), new Key(.55f,.11f,.34f,.74f,2,true),
+                new Key(.25f,-.35f,-.45f,.60f,-5,true), new Key(.43f,-.29f,.14f,.75f,-3), new Key(.57f,.11f,.34f,.74f,2,true),
                 new Key(.65f,.02f,-.10f,.94f,-3), new Key(.77f,.01f,.06f,.95f,1), new Key(1,0,0,1.09f,0) },
             // 对称圣堂远景切彩窗投影，再近看杖心与叶冠，最后沿中轴缓慢退镜。
             new[] { new Key(0,0,.58f,1.58f,0), new Key(.12f,0,.31f,1.42f,0),
-                new Key(.19f,.42f,.12f,.95f,8,true), new Key(.31f,.17f,.30f,.81f,5),
-                new Key(.40f,-.43f,.40f,.57f,-3,true), new Key(.52f,-.31f,.51f,.69f,3),
-                new Key(.65f,0,.14f,.85f,0,true), new Key(.81f,0,.05f,.91f,0), new Key(1,0,-.03f,1.12f,0) }
+                new Key(.21f,.42f,.12f,.95f,8,true), new Key(.31f,.17f,.30f,.81f,5),
+                new Key(.43f,-.43f,.40f,.57f,-3,true), new Key(.52f,-.31f,.51f,.69f,3),
+                new Key(.67f,0,.14f,.85f,0,true), new Key(.81f,0,.05f,.91f,0), new Key(1,0,-.03f,1.12f,0) }
         };
 
         /// <summary>离场从完整主将出发，分别追随断刃、落箭、漩心、泥线、冰屑和杖心余光。</summary>
@@ -65,8 +65,8 @@ namespace RevGame.View
             new[] { new Key(0,0,0,1.06f,0), new Key(.22f,.07f,.21f,.86f,2), new Key(.31f,.26f,-.25f,1.20f,5,true), new Key(.49f,.16f,.08f,1.02f,2), new Key(.61f,-.42f,.39f,.66f,-3,true), new Key(.82f,-.28f,.49f,.91f,-1), new Key(1,-.16f,.45f,1.28f,0) }
         };
 
-        /// <summary>每章入场的拍长与退场配置独立，短甩镜与从容的升镜不会被同一时长拉平。</summary>
-        private static readonly float[] EntrySeconds = { 3.85f, 3.65f, 4.12f, 3.45f, 3.95f, 4.28f };
+        /// <summary>只为每章入场特写留出约三分之一秒的读画时间。动作和武器接光仍走原共用时钟。</summary>
+        private static readonly float[] EntrySeconds = { 4.17f, 3.97f, 4.46f, 3.79f, 4.27f, 4.62f };
 
         /// <summary>根据章节取得正式入场时长，单位为真实秒。</summary>
         internal static float Duration(int chapter) => EntrySeconds[chapter - 1];
@@ -120,7 +120,8 @@ namespace RevGame.View
                     closest = cut;
                 }
             }
-            const float halfWidth = .055f;
+            // 入场遮镜略多留几帧。退场仍使用自己原有的切换宽度。
+            float halfWidth = exiting ? .055f : .061f;
             float mix = Mathf.Clamp01(1f - Mathf.Abs(distance) / halfWidth);
             return new Vector4(shot, mix * mix * (3f - 2f * mix), Mathf.Clamp01(.5f + distance / (2f * halfWidth)), closest);
         }

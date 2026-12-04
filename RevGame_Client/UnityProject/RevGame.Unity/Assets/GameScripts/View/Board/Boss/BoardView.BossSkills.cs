@@ -18,13 +18,61 @@ namespace RevGame.View
     {
         /// <summary>正在播放的 Boss 技能特效；换回合/退出时逐个回池，避免旧技能残影留在新回合。</summary>
         private readonly HashSet<BossSkillFxView> _bossFx = new HashSet<BossSkillFxView>();
-        /// <summary>表现预算含异步预约；更频繁施法不能让持续特效无限堆积。最多8组，每组已有90片固定容量。</summary>
+        /// <summary>表现预算含异步预约。最多八组，每组一张格面网格和固定容量的独立装饰。</summary>
         private const int MaxBossFxGroups = 8;
         /// <summary>过场预热容量，覆盖8组Boss和炸弹预警/落地重叠；不是减少技能或伤害数量的玩法参数。</summary>
         public const int BossFxWarmCount = MaxBossFxGroups + 2;
         private int _pendingBossFx;
         /// <summary>当前在场的 Boss 特效数量（编辑器验收读取）。</summary>
         public int ActiveBossFxCount => _bossFx.Count;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>从当前租约读取真实格面提交。退场后调用可检查有没有留下上个战场的网格。</summary>
+        internal static Dictionary<string, object> ReadBossBoardEffects()
+        {
+            BoardView board = FindObjectOfType<BoardView>();
+            int warnings = 0, impacts = 0, batches = 0, updated = 0, maxBatchCells = 0;
+            if (board != null)
+            {
+                foreach (BossSkillFxView effect in board._bossFx)
+                {
+                    int count = effect == null ? 0 : effect.RenderedTileCount;
+                    if (count == 0)
+                    {
+                        continue;
+                    }
+
+                    batches++;
+                    maxBatchCells = Mathf.Max(maxBatchCells, count);
+                    if (effect.IsTileWarning)
+                    {
+                        warnings += count;
+                    }
+                    else
+                    {
+                        impacts += count;
+                    }
+                    if (effect.HasBoardImpactShader)
+                    {
+                        updated++;
+                    }
+                }
+            }
+            return new Dictionary<string, object>
+            {
+                ["chapter"] = board == null ? 0 : board.BossArtChapter,
+                ["groups"] = board == null ? 0 : board.ActiveBossFxCount,
+                ["warningCells"] = warnings,
+                ["impactCells"] = impacts,
+                ["tileBatches"] = batches,
+                ["updatedShaderBatches"] = updated,
+                ["maxBatchCells"] = maxBatchCells,
+                ["hasWarning"] = warnings > 0,
+                ["hasImpact"] = impacts > 0,
+                ["renderingUpdatedShader"] = batches > 0 && batches == updated
+            };
+        }
+#endif
 
         /// <summary>订阅 Boss 技能事件；在 OnEnable 里与其他事件一起注册，owner 释放时自动解绑。</summary>
         private void ListenBossSkills()
