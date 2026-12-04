@@ -67,8 +67,10 @@ namespace RevGame.Endless
             Check(!display.Read(0).active, "清盘后没有旧身份");
 
             var batch = new EndlessQuadBatch(1, "测试外围敌人顶点流", gpuCapable: true);
+            EndlessQuadBatch bar = null;
             try
             {
+                bar = new EndlessQuadBatch(1, "测试共用上传缓冲的血条", gpuCapable: true, upload: batch.Upload);
                 batch.Write(0, Vector2.zero, new Vector2(4, 6), .5f, .5f, 0, new Vector4(.25f, 0, .75f, 1), new Color(0, 1, 0, .5f));
                 batch.Submit(1, blend: 0, appearanceChanged: true);
                 batch.Submit(1, blend: .5f);
@@ -84,6 +86,14 @@ namespace RevGame.Endless
                     + new Vector2(endpoint.z, endpoint.w);
                 Check(reconstructed == new Vector2(1.5f, 2.5f) && batch.Mesh.colors[0].a == .5f
                     && batch.LastPositionBytes == 112, "GPU 端点布局复用外观并重建与 CPU 相同的中点四角");
+                // 血条覆盖提交草稿后，两份原生网格的坐标、端点和外观仍各自独立。
+                bar.Write(0, new Vector2(10, 12), new Vector2(14, 18), .25f, .125f, -.6f, Vector4.one, Color.red);
+                bar.Submit(1, appearanceChanged: true, onGpu: true);
+                var bodyEndpoints = new List<Vector4>(4);
+                batch.Mesh.GetUVs(1, bodyEndpoints);
+                Check(ReferenceEquals(batch.Upload, bar.Upload) && batch.Mesh.vertices[0] == origin
+                    && bodyEndpoints[0] == endpoint && bar.Mesh.vertices[0] == new Vector3(10, 12, -.6f)
+                    && bar.Mesh.colors[0] == Color.red, "共享数组不串改两批原生数据");
                 batch.Submit(1, blend: .5f, onGpu: true);
                 Check(batch.LastPositionBytes == 0 && batch.LastAppearanceBytes == 0, "相同快照的 GPU 中间帧不上传顶点");
                 batch.Submit(1, blend: .5f);
@@ -94,6 +104,7 @@ namespace RevGame.Endless
             }
             finally
             {
+                UnityEngine.Object.Destroy(bar?.Mesh);
                 UnityEngine.Object.Destroy(batch.Mesh);
             }
             return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed };

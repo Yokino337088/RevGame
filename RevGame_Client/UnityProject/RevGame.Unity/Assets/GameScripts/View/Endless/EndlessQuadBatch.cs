@@ -11,6 +11,25 @@ namespace RevGame.Endless
     /// <summary>无尽外围身体和血条共用的批次。使用 CPU 位置或 GPU 端点，回池清绘制范围，竞技场销毁 Mesh。</summary>
     internal sealed class EndlessQuadBatch
     {
+        /// <summary>主线程提交时临时展开四角。身体和血条依次把数据复制进各自的 Mesh，可共用这份草稿。</summary>
+        internal sealed class UploadBuffer
+        {
+            /// <summary>流 0 的四角或起点，提交完成后即可由另一批覆盖。</summary>
+            internal readonly Vector3[] Positions;
+            /// <summary>高档设备才有流 2 的端点草稿。两批读同一份容量，各自拥有原生顶点。</summary>
+            internal readonly Vector4[] GpuEndpoints;
+
+            /// <summary>按本局总槽位一次准备，整个在场期间不会重新扩容。</summary>
+            internal UploadBuffer(int capacity, bool gpuCapable)
+            {
+                Positions = new Vector3[capacity * 4];
+                if (gpuCapable)
+                {
+                    GpuEndpoints = new Vector4[Positions.Length];
+                }
+            }
+        }
+
         /// <summary>按绘制顺序存的一枚方块。只在新样本或绘制归属变化时更新。</summary>
         private struct QuadMotion
         {
@@ -56,7 +75,7 @@ namespace RevGame.Endless
         /// <summary>延续外围网格原有的保守包围盒，包含出生路线、盘外移动、棋盘及血条高度。</summary>
         internal static readonly Bounds ArenaBounds = new Bounds(new Vector3(4, 4, 0), new Vector3(40, 40, 10));
 
-        /// <summary>按最大并发预分配的局部坐标缓冲，单位格。</summary>
+        /// <summary>提交时复用的局部坐标缓冲，单位格。竞技场让两个批次共享同一份草稿。</summary>
         private readonly Vector3[] _positions;
         /// <summary>已紧凑排列的位移数据。普通表现帧无需查询槽身份、血量、材质或大小。</summary>
         private readonly QuadMotion[] _motion;
@@ -65,6 +84,8 @@ namespace RevGame.Endless
 
         /// <summary>可选流 2，每顶点保存目标中心 XY 和相对中心的四角偏移 ZW，单位格。低能力设备不分配。</summary>
         private readonly Vector4[] _gpuEndpoints;
+        /// <summary>交给同一竞技场的血条批次。队列、外观和网格仍归各批自己持有。</summary>
+        internal UploadBuffer Upload { get; }
 
         /// <summary>上一批的位置含义是否为 GPU 起点。路径切换时强制重写，避免把中心按四角绘制。</summary>
         private bool _submittedOnGpu;
@@ -104,16 +125,18 @@ namespace RevGame.Endless
         }
 
         /// <summary>初始化固定容量缓冲。只有设备和实际材质都允许时预留端点流，索引始终使用 16 位原有布局。</summary>
-        internal EndlessQuadBatch(int capacity, string name, bool gpuCapable = false)
+        internal EndlessQuadBatch(int capacity, string name, bool gpuCapable = false, UploadBuffer upload = null)
         {
             ushort[] indices = CreateIndices(capacity);
-            _positions = new Vector3[capacity * 4];
+            Upload = upload ?? new UploadBuffer(capacity, gpuCapable);
+            _positions = Upload.Positions;
+            _gpuEndpoints = gpuCapable ? Upload.GpuEndpoints : null;
+            if (_positions.Length != capacity * 4 || (gpuCapable && _gpuEndpoints == null))
+            {
+                throw new ArgumentException("共用提交缓冲与外围网格容量或布局不一致", nameof(upload));
+            }
             _motion = new QuadMotion[capacity];
             _appearance = new Appearance[capacity * 4];
-            if (gpuCapable)
-            {
-                _gpuEndpoints = new Vector4[capacity * 4];
-            }
             Mesh = new Mesh { name = name };
             try
             {
@@ -201,6 +224,7 @@ namespace RevGame.Endless
                         WritePosition(quad, position.x, position.y, motion.Extent.x, motion.Extent.y, motion.Z);
                     }
                 }
+                // 数组在此调用中复制进本 Mesh。下一批覆盖共用数组前，本批已完成全部位置提交。
                 Mesh.SetVertexBufferData(_positions, 0, 0, count * 4, stream: 0, flags: MeshUpdateFlags.DontRecalculateBounds);
 #if REV_HORDE_RENDER_CHECKS
                 LastPositionBytes = count * (PositionBytesPerQuad + (onGpu ? EndpointsBytesPerQuad : 0));

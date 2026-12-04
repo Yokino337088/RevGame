@@ -106,7 +106,7 @@ namespace RevGame.Flow
         /// 每帧最多2个，且单批累计超过3毫秒就主动让帧。浏览器还在过场中准备首次交火会用的着色程序。
         /// 进度为 0~1，普通实例按完成数报告，Boss 特效按各组内的渲染节点批次报告。
         /// </summary>
-        public async RevTask WarmBattlePoolsAsync(Action<float> progress)
+        public async RevTask WarmBattlePoolsAsync(int chapter, Action<float> progress)
         {
             // 普通实例约占本阶段四分之一。余下工作为十组技能准备网格，并分帧创建独立装饰。
             const float regularPortion = 0.25f;
@@ -114,6 +114,7 @@ namespace RevGame.Flow
             const int regularEnd = feedbackEnd + UI.BattleHudPanel.MaxScoreSparks + 2;
             // 8组Boss预算加炸弹预警/落地的2组余量；资源预加载不等于实例已创建，必须同时持有全部租约。
             const int count = regularEnd + BoardView.BossFxWarmCount;
+            int skillSlots = BossSkillFxView.WarmSlotCountForChapter(chapter);
             float sliceStart = Time.realtimeSinceStartup;
             try
             {
@@ -185,7 +186,8 @@ namespace RevGame.Flow
                         // 组内每批实际创建后立即折算到全阶段，消除直到整组结束才跳一次的读条停顿。
                         Action<float> reportSlots = value => progress?.Invoke(
                             Mathf.Lerp(regularPortion, 1f, (completedGroups + value) / BoardView.BossFxWarmCount));
-                        await skill.WarmSlotsAsync(() => _disposed, reportSlots);
+                        // 所有预留组都按本章的最大单组需求预建，战斗中任意租约都能播放本章招式。
+                        await skill.WarmSlotsAsync(skillSlots, () => _disposed, reportSlots);
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
                         if (i == regularEnd)
                         {

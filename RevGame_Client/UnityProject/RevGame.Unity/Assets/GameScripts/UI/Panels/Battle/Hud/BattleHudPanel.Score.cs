@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using DG.Tweening;
 using RevGame.Core;
@@ -18,6 +19,8 @@ namespace RevGame.UI
         // GPU/内存表现预算，非玩法上限。超额只合并飞星，积分已在服务入账。
         public const int MaxScoreSparks = 12;
         private readonly HashSet<ScoreSparkView> _scoreSparks = new HashSet<ScoreSparkView>();
+        /// <summary>完成后摘除飞星，HUD 实例复用同一个回调。</summary>
+        private Action<ScoreSparkView> _scoreSparkFinished;
         private int _scoreGeneration, _scoreLoading, _scoreLane, _scoreRound = -1, _scoreChapter = -1;
         private Tween _scorePulse;
         private long _pendingVisualGain;
@@ -25,8 +28,10 @@ namespace RevGame.UI
         public int ActiveScoreSparks => _scoreSparks.Count;
         public bool ScoreIsRolling => roundReel != null && roundReel.IsRolling;
 
+        /// <summary>开始接收本次 HUD 的真实得分事件，重置轮次与租约代次。</summary>
         private void OpenScore()
         {
+            _scoreSparkFinished ??= OnScoreSparkFinished;
             _scoreRound = _scoreChapter = -1;
             _scoreGeneration++;
             RevEvent.AddEventListener<ScoreGrantedInfo>(Events.ScoreGranted, OnScoreGranted, owner: this);
@@ -62,6 +67,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>显示已入账的分数。先按预算占一个名额，再同步取已预热的飞星或发起冷加载。</summary>
         private void OnScoreGranted(ScoreGrantedInfo info)
         {
             _pendingVisualGain = _pendingVisualGain > long.MaxValue - info.Added ? long.MaxValue : _pendingVisualGain + info.Added;
@@ -87,28 +93,46 @@ namespace RevGame.UI
             {
                 int generation = _scoreGeneration, lane = _scoreLane++;
                 _scoreLoading++;
-                GamePoolRequests.GetAsync<ScoreSparkView>(spark =>
+                if (GamePoolRequests.TryGetReady<ScoreSparkView>(out ScoreSparkView spark, _noticeRoot))
                 {
-                    if (generation != _scoreGeneration || _noticeClosed)
-                    {
-                        if (spark != null)
-                        {
-                            RevPool.Return(spark, 0);
-                        }
-                        return;
-                    }
-                    _scoreLoading--;
-
-                    if (spark == null)
-                    {
-                        RevLog.Warn("积分飞星加载失败，分数已入账", "RevGame");
-                        return;
-                    }
-                    _scoreSparks.Add(spark);
-                    spark.Fly(start, end, info.Critical, lane, OnScoreSparkFinished);
-                }, _noticeRoot);
+                    PresentScoreSpark(spark, start, end, info.Critical, lane, generation);
+                }
+                else
+                {
+                    LoadScoreSpark(start, end, info.Critical, lane, generation);
+                }
             }
         }
+
+        /// <summary>资源未就绪时才创建保存本次像素坐标和租约代次的回调。</summary>
+        private void LoadScoreSpark(Vector2 start, Vector2 end, bool critical, int lane, int generation)
+        {
+            GamePoolRequests.GetAsync<ScoreSparkView>(
+                spark => PresentScoreSpark(spark, start, end, critical, lane, generation), _noticeRoot);
+        }
+
+        /// <summary>两条取池路径共用同一交付点。退出后到手的飞星只归还，本代交付才释放预约。</summary>
+        private void PresentScoreSpark(ScoreSparkView spark, Vector2 start, Vector2 end, bool critical, int lane, int generation)
+        {
+            if (generation != _scoreGeneration || _noticeClosed)
+            {
+                if (spark != null)
+                {
+                    RevPool.Return(spark, 0);
+                }
+                return;
+            }
+            _scoreLoading--;
+            if (spark == null)
+            {
+                RevLog.Warn("积分飞星加载失败，分数已入账", "RevGame");
+                return;
+            }
+            _scoreSparks.Add(spark);
+            spark.Fly(start, end, critical, lane, _scoreSparkFinished);
+        }
+
+        /// <summary>飞星自然结束时移出本面板活动名单，下次真实得分可以复用名额。</summary>
         private void OnScoreSparkFinished(ScoreSparkView spark)
         {
             _scoreSparks.Remove(spark);

@@ -310,7 +310,7 @@ namespace RevGame.View
             float right = column.xMax - Margin;
             float bottom = column.yMin + Margin;
             float top = column.yMax - Margin;
-            float scale = Mathf.Min(1f, (right - left) / preferred.width, (top - bottom) / preferred.height);
+            float scale = Mathf.Min(1f, Mathf.Min((right - left) / preferred.width, (top - bottom) / preferred.height));
             if (scale <= 0f)
             {
                 area = default;
@@ -367,7 +367,11 @@ namespace RevGame.View
             }
             foreach (Graphic graphic in _graphics)
             {
-                if (graphic == null || !graphic.isActiveAndEnabled || graphic.GetComponentInParent<YayaReactionView>() != null || !(graphic is Text) && graphic.GetComponent<Selectable>() == null)
+                if (graphic == null || !graphic.isActiveAndEnabled || !(graphic is Text) && !graphic.TryGetComponent<Selectable>(out _))
+                {
+                    continue;
+                }
+                if (graphic.TryGetComponent<YayaReactionView>(out _))
                 {
                     continue;
                 }
@@ -382,10 +386,16 @@ namespace RevGame.View
                 Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, _corners[2]);
                 Rect rect = Rect.MinMaxRect(a.x / _camera.pixelWidth, a.y / _camera.pixelHeight, b.x / _camera.pixelWidth, b.y / _camera.pixelHeight);
                 // 积分滚筒的上下数字会移出裁剪窗口。只用实际可画的矩形检查遮挡，不能让隐藏数字挤走或收回立绘。
+                bool belongsToReaction = false;
                 for (Transform parent = graphic.transform.parent; parent != null; parent = parent.parent)
                 {
-                    RectMask2D mask = parent.GetComponent<RectMask2D>();
-                    if (mask == null || !mask.isActiveAndEnabled)
+                    if (parent.TryGetComponent<YayaReactionView>(out _))
+                    {
+                        belongsToReaction = true;
+                        break;
+                    }
+                    // 大多数父节点没有裁剪组件。TryGetComponent 在 Editor 失败时也不分配，仍逐层读取实时裁剪。
+                    if (!parent.TryGetComponent(out RectMask2D mask) || !mask.isActiveAndEnabled)
                     {
                         continue;
                     }
@@ -395,7 +405,7 @@ namespace RevGame.View
                     rect = Rect.MinMaxRect(Mathf.Max(rect.xMin, maskLow.x / _camera.pixelWidth), Mathf.Max(rect.yMin, maskLow.y / _camera.pixelHeight),
                         Mathf.Min(rect.xMax, maskHigh.x / _camera.pixelWidth), Mathf.Min(rect.yMax, maskHigh.y / _camera.pixelHeight));
                 }
-                if (rect.width <= 0 || rect.height <= 0)
+                if (belongsToReaction || rect.width <= 0 || rect.height <= 0)
                 {
                     continue;
                 }
@@ -425,8 +435,10 @@ namespace RevGame.View
                         return true;
                     }
                 }
-                foreach (var actor in service.Units)
+                var units = service.Units;
+                for (int index = 0; index < units.Count; index++)
                 {
+                    var actor = units[index];
                     if (!actor.Outside || !actor.Piece.IsAlive)
                     {
                         continue;
@@ -447,6 +459,7 @@ namespace RevGame.View
         {
             _generation++;
             _loading = false;
+            _graphics = Array.Empty<Graphic>();
             if (_view != null)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -469,7 +482,6 @@ namespace RevGame.View
         {
             _session = false;
             Hide();
-            _graphics = Array.Empty<Graphic>();
             RevPool.DestroyPool<YayaReactionView>();
         }
         /// <summary>场景真正销毁的兜底，EndSession允许重复调用，不多还资源引用。</summary>

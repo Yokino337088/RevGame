@@ -801,7 +801,7 @@ namespace RevGame.View
         /// <summary>预算预约成功后再取池对象；多个真实攻击口号错开播放，仍不更改任何模型伤害。</summary>
         private void ShowAttackText(PieceAttackInfo attack)
         {
-            BattleText config = GameTextConfig.Require("Attack_" + attack.Kind);
+            BattleText config = GameTextConfig.Attack(attack.Kind);
             Vector3 position = attack.Position.ToWorldPosition(Consts.CellSize, Consts.BoardOriginOffset);
             position += new Vector3(attack.Size - 1, attack.Size - 1, 0f) * Consts.CellSize * 0.5f;
             int generation = _effectGeneration;

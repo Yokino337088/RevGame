@@ -126,7 +126,7 @@ namespace RevGame.Endless
                     return;
                 }
                 // 持续时间与冲击倍率借用该棋种攻击口号在 BattleText 表里的配置，和六章口号同一节奏。
-                BattleText attack = GameTextConfig.Require("Attack_" + hit.sourceKind);
+                BattleText attack = GameTextConfig.Attack(hit.sourceKind);
                 text = new BattleText
                 {
                     Id = "EndlessCombo_" + id, Text = row.Name + "！", ColorHex = row.ColorHex, FontSize = row.FontSize,

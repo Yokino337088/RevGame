@@ -248,13 +248,13 @@ namespace RevGame.Endless
         {
             try
             {
-                return new EndlessQuadBatch(count, name, gpuCapable);
+                return new EndlessQuadBatch(count, name, gpuCapable, _hordeBatch?.Upload);
             }
             catch (Exception error) when (gpuCapable)
             {
                 ReleaseHordeGpuMaterials();
                 RevLog.Warn("无尽显卡端点缓冲装配失败，回退到原顶点路径：" + error.Message, "Endless");
-                return new EndlessQuadBatch(count, name);
+                return new EndlessQuadBatch(count, name, upload: _hordeBatch?.Upload);
             }
         }
 

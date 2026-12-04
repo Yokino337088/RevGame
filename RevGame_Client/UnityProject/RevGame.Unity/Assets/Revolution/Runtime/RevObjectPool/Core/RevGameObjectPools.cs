@@ -36,6 +36,8 @@ namespace Revolution
     internal static class RevGameObjectPools
     {
         private static readonly Dictionary<int, RevGameObjectPool> _byPoolId = new Dictionary<int, RevGameObjectPool>(32);
+        /// <summary>驱动读取的池表。池成员变化才失效，单个池的借还不会重建它。</summary>
+        private static RevGameObjectPool[] _tickSnapshot;
         /// <summary>按域与 prefab 实例查池。两个域可同时使用相同 prefab。</summary>
         private static readonly Dictionary<(RevScopeHandle scope, int id), RevGameObjectPool> _byPrefabId =
             new Dictionary<(RevScopeHandle scope, int id), RevGameObjectPool>(32);
@@ -225,13 +227,24 @@ namespace Revolution
         // ==================== 驱动 ====================
 
         /// <summary>推进延迟回收和借出对象的低频存活清扫（由 <see cref="RevPoolDriver"/> 每帧调用）。返回推进了几条池。</summary>
+        /// <summary>推进当前登记的池。借还回调可能增删池，本帧仍安全遍历开始时看到的名单。</summary>
         internal static int Tick()
         {
-            if (_byPoolId.Count == 0) return 0;
+            if (_byPoolId.Count == 0)
+            {
+                return 0;
+            }
+
+            // 只在名单变化时创建新数组。回调摘掉缓存引用也不会覆盖当前循环持有的数组。
+            if (_tickSnapshot == null)
+            {
+                _tickSnapshot = new RevGameObjectPool[_byPoolId.Count];
+                _byPoolId.Values.CopyTo(_tickSnapshot, 0);
+            }
 
             int count = 0;
-            List<RevGameObjectPool> pools = Snapshot();
-            for (int i = 0; i < pools.Count; i++)
+            RevGameObjectPool[] pools = _tickSnapshot;
+            for (int i = 0; i < pools.Length; i++)
             {
                 RevGameObjectPool pool = pools[i];
                 // 即使从未使用延迟归还，场景卸载也可能销毁借出的对象，需要让核心计数到清扫间隔。
@@ -376,6 +389,7 @@ namespace Revolution
             List<RevGameObjectPool> pools = Snapshot();
 
             _byPoolId.Clear();
+            _tickSnapshot = null;
             _byPrefabId.Clear();
             _byKey.Clear();
             _byScope.Clear();
@@ -527,6 +541,7 @@ namespace Revolution
         private static void Index(RevGameObjectPool pool)
         {
             _byPoolId[pool.PoolId] = pool;
+            _tickSnapshot = null;
             RevScopeHandle scope = pool.Scope;
             if (pool.PrefabInstanceId != 0)
             {
@@ -551,6 +566,7 @@ namespace Revolution
         private static void Unindex(RevGameObjectPool pool)
         {
             _byPoolId.Remove(pool.PoolId);
+            _tickSnapshot = null;
             RevScopeHandle scope = pool.Scope;
             var prefabKey = (scope, pool.PrefabInstanceId);
             if (pool.PrefabInstanceId != 0 && _byPrefabId.TryGetValue(prefabKey, out RevGameObjectPool indexed) &&

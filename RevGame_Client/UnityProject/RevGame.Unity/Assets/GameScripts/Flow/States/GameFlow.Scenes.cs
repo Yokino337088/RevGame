@@ -384,7 +384,7 @@ namespace RevGame.Flow
                     Change(target, publish: !enteringBattle);
                     if (enteringBattle)
                     {
-                        await warmup.WarmBattlePoolsAsync(
+                        await warmup.WarmBattlePoolsAsync(RevServices.GetRequired<IBattleService>().Chapter,
                             value => Report(Mathf.Lerp(scenePrepared, firstFrameStart, value), "正在集结棋子与魔法…"));
                         ThrowIfDisposed();
                         PublishScreenChanged();

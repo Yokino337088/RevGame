@@ -3,6 +3,7 @@
 // partial 只是把同一个服务按职责拆文件，不是另一份服务或单例。
 // 奖励先生成后消费；只有「选择成功」才会开下一章，重复点击不能重复领奖。
 // ============================================================
+using System;
 using System.Collections.Generic;
 using RevGame.Board;
 using RevGame.Core;
@@ -381,12 +382,18 @@ namespace RevGame.Services
         /// 同职业在场数量达到门槛后的攻击加成（按配置档位计算）。
         /// 只作数值加成，不改变棋子本身属性，因此换职业/死亡后会自动回落。
         /// </summary>
+        /// <summary>按棋盘当前占格统计本方职业，同一套门槛供伤害和 HUD 查询。</summary>
         private float ClassBonus(GameSide side)
         {
-            int[] counts = new int[4];
-            foreach (Piece piece in _board.GetPiecesOf(side))
+            // 棋盘名单保持原占格语义，连同尚未移除的棋子。计数只活到本次查询，不分配快照列表或数组。
+            Span<int> counts = stackalloc int[4];
+            counts.Clear();
+            foreach (Piece piece in _board.Pieces)
             {
-                counts[(int)piece.Def.Class]++;
+                if (piece.Side == side)
+                {
+                    counts[(int)piece.Def.Class]++;
+                }
             }
             float bonus = 0f;
             foreach (int count in counts)

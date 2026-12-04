@@ -100,19 +100,29 @@ namespace Revolution
         public static Action<string> Sink;
 
         /// <summary>告警（用法可疑但还能跑：重复注册、移除当前状态…）</summary>
-        public static void Warning(string message) => Write("[RevHeavyFSM] " + message, isError: false);
+        public static void Warning(string message) => Write("[RevHeavyFSM] " + message, RevLogLevel.Warn);
 
         /// <summary>错误（用法错误，必须修：状态未注册、回调里切状态…）</summary>
-        public static void Error(string message) => Write("[RevHeavyFSM][错误] " + message, isError: true);
+        public static void Error(string message) => Write("[RevHeavyFSM][错误] " + message, RevLogLevel.Error);
+
+        /// <summary>调用方在拼接诊断文本前检查。自定义出口存在时继续收到诊断。</summary>
+        internal static bool DebugEnabled => Sink != null || RevLog.IsEnabled(RevLogLevel.Debug, "StateMachine");
 
         /// <summary>
         /// 诊断日志（注册、切换流水）：<c>[Conditional("UNITY_EDITOR")]</c> 让它在正式包里被编译器<b>完全移除</b>
-        /// （连参数求值都不发生）—— 参考设计"调试代码零开销"的做法，不需要运行时开关。
+        /// （连参数求值都不发生）。Editor 按统一日志级别和 StateMachine 标签选择是否输出。
         /// </summary>
         [Conditional("UNITY_EDITOR")]
-        public static void Debug(string message) => Write("[RevHeavyFSM][诊断] " + message, isError: false);
+        public static void Debug(string message)
+        {
+            if (DebugEnabled)
+            {
+                Write("[RevHeavyFSM][诊断] " + message, RevLogLevel.Debug);
+            }
+        }
 
-        private static void Write(string message, bool isError)
+        /// <summary>自定义出口优先。出口异常时记录原因，再按实际级别回到统一日志。</summary>
+        private static void Write(string message, RevLogLevel level)
         {
             Action<string> sink = Sink;
             if (sink != null)
@@ -122,8 +132,7 @@ namespace Revolution
             }
 
             // 没被业务接管时走框架日志系统（以前是直接 Debug —— 业务改不了、也不算"统一出口"）
-            if (isError) RevLog.Error(message, "StateMachine");
-            else RevLog.Warn(message, "StateMachine");
+            RevLog.Log(level, message, "StateMachine");
         }
     }
 
@@ -345,21 +354,21 @@ namespace Revolution
         {
             if (!IsEnabled || _current == null) return;
             _stateTime += deltaTime;
-            Guard(() => _current.OnUpdate(deltaTime), $"{_current.GetType().Name}.OnUpdate");
+            RunCallback(_current, StateCallback.OnUpdate, deltaTime);
         }
 
         /// <summary>固定步长驱动（移动/寻路等物理逻辑）</summary>
         public void FixedUpdateState(float fixedDeltaTime)
         {
             if (!IsEnabled || _current == null) return;
-            Guard(() => _current.OnFixedUpdate(fixedDeltaTime), $"{_current.GetType().Name}.OnFixedUpdate");
+            RunCallback(_current, StateCallback.OnFixedUpdate, fixedDeltaTime);
         }
 
         /// <summary>LateUpdate 驱动（相机跟随/表现纠偏）</summary>
         public void LateUpdateState(float deltaTime)
         {
             if (!IsEnabled || _current == null) return;
-            Guard(() => _current.OnLateUpdate(deltaTime), $"{_current.GetType().Name}.OnLateUpdate");
+            RunCallback(_current, StateCallback.OnLateUpdate, deltaTime);
         }
 
         // ============================================================
@@ -480,7 +489,7 @@ namespace Revolution
                 if (_current != null)
                 {
                     PrevStateType = _current.StateType;
-                    Guard(_current.OnExit, $"{_current.GetType().Name}.OnExit");   // ① 旧状态退出
+                    RunCallback(_current, StateCallback.OnExit);                    // ① 旧状态退出
                 }
 
                 _current = target;                                                 // ② 交割
@@ -488,7 +497,7 @@ namespace Revolution
                 CurrentStateType = target.StateType;
                 _stateTime = 0f;
 
-                Guard(target.OnEnter, $"{target.GetType().Name}.OnEnter");         // ③ 新状态进入
+                RunCallback(target, StateCallback.OnEnter);                         // ③ 新状态进入
             }
             finally
             {
@@ -496,7 +505,12 @@ namespace Revolution
             }
 
             RecordHistory(from, target.StateType, reason);                                // ④ 历史
-            RevHeavyFSMLog.Debug(new RevHeavyFSMTransition<TStateEnum>(from, target.StateType, reason).ToString());
+#if UNITY_EDITOR
+            if (RevHeavyFSMLog.DebugEnabled)
+            {
+                RevHeavyFSMLog.Debug(new RevHeavyFSMTransition<TStateEnum>(from, target.StateType, reason).ToString());
+            }
+#endif
             Action<TStateEnum, TStateEnum, string> listeners = StateChanged;
             TStateEnum entered = target.StateType;
             if (listeners != null)
@@ -517,7 +531,7 @@ namespace Revolution
             _duringTransition = true;
             try
             {
-                Guard(_current.OnExit, $"{_current.GetType().Name}.OnExit");
+                RunCallback(_current, StateCallback.OnExit);
             }
             finally
             {
@@ -558,24 +572,59 @@ namespace Revolution
             while (_history.Count > _maxHistorySize) _history.Dequeue();
         }
 
-        /// <summary>
-        /// 状态回调的异常隔离：
-        /// DEBUG 直接抛（尽早发现 bug）；Release 捕获记 Error（真机上一个状态的 bug 不拖垮整台机器）。
-        /// </summary>
-        private static void Guard(Action callback, string where)
+        /// <summary>标明状态回调入口。异常时使用同名日志标签，正常调用只传这个值和当前状态。</summary>
+        private enum StateCallback
+        {
+            /// <summary>新状态完成交割后进入。</summary>
+            OnEnter,
+            /// <summary>交割或清理前退出旧状态。</summary>
+            OnExit,
+            /// <summary>按普通时间步推进。</summary>
+            OnUpdate,
+            /// <summary>按固定时间步推进。</summary>
+            OnFixedUpdate,
+            /// <summary>按迟更新步推进。</summary>
+            OnLateUpdate
+        }
+
+        /// <summary>直接调用当前状态，不为每个逻辑步创建委托和诊断字符串。DEBUG 保留原异常，Release 按原约定记录错误。</summary>
+        private static void RunCallback(RevHeavyFSMState<TStateEnum, TOwner> state, StateCallback callback, float seconds = 0)
         {
 #if DEBUG
-            callback();
+            InvokeCallback(state, callback, seconds);
 #else
             try
             {
-                callback();
+                InvokeCallback(state, callback, seconds);
             }
             catch (Exception e)
             {
-                RevHeavyFSMLog.Error($"{where} 抛异常：{e}");
+                RevHeavyFSMLog.Error($"{state.GetType().Name}.{callback} 抛异常：{e}");
             }
 #endif
+        }
+
+        /// <summary>按调用阶段执行一次虚方法。进入和退出阶段不消耗传入的时间。</summary>
+        private static void InvokeCallback(RevHeavyFSMState<TStateEnum, TOwner> state, StateCallback callback, float seconds)
+        {
+            switch (callback)
+            {
+                case StateCallback.OnEnter:
+                    state.OnEnter();
+                    break;
+                case StateCallback.OnExit:
+                    state.OnExit();
+                    break;
+                case StateCallback.OnUpdate:
+                    state.OnUpdate(seconds);
+                    break;
+                case StateCallback.OnFixedUpdate:
+                    state.OnFixedUpdate(seconds);
+                    break;
+                case StateCallback.OnLateUpdate:
+                    state.OnLateUpdate(seconds);
+                    break;
+            }
         }
     }
 }

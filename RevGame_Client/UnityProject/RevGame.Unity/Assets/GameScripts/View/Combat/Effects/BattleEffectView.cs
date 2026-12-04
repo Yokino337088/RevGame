@@ -101,7 +101,7 @@ namespace RevGame.View
             AddBrowserGlyphs(groups, GameTextConfig.Damage(BattleDamageKind.HelperBeam, GameSide.Enemy));
             foreach (PieceKind kind in System.Enum.GetValues(typeof(PieceKind)))
             {
-                AddBrowserGlyphs(groups, GameTextConfig.Require("Attack_" + kind));
+                AddBrowserGlyphs(groups, GameTextConfig.Attack(kind));
             }
 
             // 一批最多十六个字符。一个原生字体调用无法拆开，因此在每次同步申请前让出读条的一帧。

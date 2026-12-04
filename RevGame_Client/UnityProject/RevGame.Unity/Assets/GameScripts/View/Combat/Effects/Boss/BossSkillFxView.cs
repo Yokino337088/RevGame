@@ -117,6 +117,23 @@ namespace RevGame.View
 
         /// <summary>独立片容量覆盖表内最多 32 发弹幕并留出四片装饰。八十一格的容量归格面网格。</summary>
         private const int MaxSlots = 36;
+        /// <summary>没有环形弹幕时预留十片，覆盖六道激光、星芒、武器尾迹与环境冲击。</summary>
+        private const int RegularWarmSlots = 10;
+
+        /// <summary>用本章实际招式决定每组预热规模。弹幕的发数与技能快照读取同一份表。</summary>
+        internal static int WarmSlotCountForChapter(int chapter)
+        {
+            if (chapter < 1 || chapter > Consts.ChapterCount)
+            {
+                return MaxSlots;
+            }
+            if (!BossSkillCatalog.IsUnlocked(BossSkillKind.BulletRing, chapter))
+            {
+                return RegularWarmSlots;
+            }
+            int bullets = Mathf.Min(BossSkillCatalog.Get(BossSkillKind.BulletRing).Count, MaxSlots - 4);
+            return Mathf.Max(RegularWarmSlots, bullets + 3);
+        }
 
         /// <summary>表现飞行终点越过屏幕最远角；不参与技能合法性和伤害判定。</summary>
         private float FullScreenTravelDistance(Vector3 center)
@@ -215,23 +232,23 @@ namespace RevGame.View
         /// 过场持有本池租约时调用，每批至多 6 片并在 3 毫秒预算后让帧。
         /// 每批结束报告本组已创建渲染节点的比例 0~1。取消时抛出，由持有租约的过场负责归还实例。
         /// </summary>
-        public async RevTask WarmSlotsAsync(Func<bool> cancelled, Action<float> progress)
+        public async RevTask WarmSlotsAsync(int slotCount, Func<bool> cancelled, Action<float> progress)
         {
-            while (_createdSlots < MaxSlots)
+            while (_createdSlots < slotCount)
             {
                 if (this == null || cancelled())
                 {
                     throw new OperationCanceledException("技能特效分帧预热已取消");
                 }
                 double start = Time.realtimeSinceStartupAsDouble;
-                int limit = Mathf.Min(MaxSlots, _createdSlots + 6);
+                int limit = Mathf.Min(slotCount, _createdSlots + 6);
                 do
                 {
                     CreateSlot();
                 } while (_createdSlots < limit && Time.realtimeSinceStartupAsDouble - start < .003);
 
                 // 创建完成才记账，下一帧可以先把进度绘到遮挡上，再继续下一批。
-                progress?.Invoke(_createdSlots / (float)MaxSlots);
+                progress?.Invoke(_createdSlots / (float)slotCount);
                 await RevTask.Yield();
             }
         }

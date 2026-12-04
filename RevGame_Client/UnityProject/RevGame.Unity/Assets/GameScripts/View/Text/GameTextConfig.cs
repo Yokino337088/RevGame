@@ -2,6 +2,8 @@
 // GameTextConfig.cs —— 读取框架已加载的导表结果，不负责加载资源。
 // Excel 是文案/动画参数的真源；禁止在表现脚本再维护一份同名文案，避免改表不生效。
 // ============================================================
+using System;
+using System.Globalization;
 using Revolution;
 using UnityEngine;
 
@@ -17,6 +19,8 @@ namespace RevGame.View
         private static readonly System.Collections.Generic.Dictionary<string, Color> Colors = new System.Collections.Generic.Dictionary<string, Color>();
         // 技能伤害类型→配置行，省掉每次拼接配置Id；普通伤害仍按阵营区分受击/输出文案。
         private static readonly System.Collections.Generic.Dictionary<Core.BattleDamageKind, BattleText> DamageRows = new System.Collections.Generic.Dictionary<Core.BattleDamageKind, BattleText>();
+        /// <summary>按棋种保存攻击口号配置。热路径不再把枚举装箱和拼接成行编号。</summary>
+        private static readonly System.Collections.Generic.Dictionary<Core.PieceKind, BattleText> AttackRows = new System.Collections.Generic.Dictionary<Core.PieceKind, BattleText>();
         // 有界缓存常见伤害文案，整场最多128种；表切换立即清空，不能让长战斗收集无限数字字符串。
         // 一个缓存键由“文案行Id+显示数字”组成：同样100伤害，暴击和普通行可以有不同文字，不能只按数字缓存。
         private struct DamageTextKey : System.IEquatable<DamageTextKey>
@@ -66,6 +70,7 @@ namespace RevGame.View
             _cachedTable = null;
             Colors.Clear();
             DamageRows.Clear();
+            AttackRows.Clear();
             DamageTextCache.Clear();
             System.Array.Clear(DamageTextSlots, 0, DamageTextSlots.Length);
             _damageTextCursor = 0;
@@ -84,6 +89,7 @@ namespace RevGame.View
             _cachedTable = table;
             Colors.Clear();
             DamageRows.Clear();
+            AttackRows.Clear();
             DamageTextCache.Clear();
             System.Array.Clear(DamageTextSlots, 0, DamageTextSlots.Length);
             _damageTextCursor = 0;
@@ -119,11 +125,14 @@ namespace RevGame.View
             }
             DamageBuilder.Clear();
             string template = row.Text;
+            // 正文仍交给 TextMesh 保存。数字使用栈上空间，多个占位符共用一次转换，省去每个占位符的 long 装箱。
+            Span<char> digits = stackalloc char[20];
+            key.Number.TryFormat(digits, out int length, provider: CultureInfo.InvariantCulture);
             int start = 0, token;
             while ((token = template.IndexOf("{damage}", start, System.StringComparison.Ordinal)) >= 0)
             {
                 // Append原串的一段，不先Substring创建中间字符串；支持同文案出现多个占位符。
-                DamageBuilder.Append(template, start, token - start).AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0}", key.Number);
+                DamageBuilder.Append(template, start, token - start).Append(digits.Slice(0, length));
                 start = token + 8;
             }
             DamageBuilder.Append(template, start, template.Length - start);
@@ -132,6 +141,18 @@ namespace RevGame.View
             DamageTextCache[key] = content;
             return content;
         }
+        /// <summary>根据棋种读取已校验的攻击口号。换表时清除旧行，缺失仍沿用导表错误。</summary>
+        public static BattleText Attack(Core.PieceKind kind)
+        {
+            EnsureCache();
+            if (!AttackRows.TryGetValue(kind, out BattleText row))
+            {
+                row = Require("Attack_" + kind);
+                AttackRows.Add(kind, row);
+            }
+            return row;
+        }
+
         // 把类型与阵营映射到已校验配置行；只缓存与类型有关的技能行，普通输出/受击仍分别选择。
         public static BattleText Damage(Core.BattleDamageKind kind, Core.GameSide side)
         {
@@ -180,7 +201,7 @@ namespace RevGame.View
         {
             foreach (Core.PieceKind kind in System.Enum.GetValues(typeof(Core.PieceKind)))
             {
-                Require("Attack_" + kind);
+                Attack(kind);
             }
             Require("Upgrade_2");
             Require("Upgrade_3");
