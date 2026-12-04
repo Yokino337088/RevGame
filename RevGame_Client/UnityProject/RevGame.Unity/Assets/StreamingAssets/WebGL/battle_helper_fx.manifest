@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3231346652
+CRC: 317771538
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1b5bb692432d12f3f8cf3611925e5ffc
+    Hash: d5c6a38cd7457d9f41be63fd730516c6
   TypeTreeHash:
     serializedVersion: 2
     Hash: 93548e323c9d8fa2b49e76068961a801
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1b5bb692432d12f3f8cf3611925e5ffc
+    Hash: d5c6a38cd7457d9f41be63fd730516c6
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -64,4 +64,4 @@ Assets:
 - Assets/GameShader/Helper/HelperRune_Shader.shader
 - Assets/GameRes/Effects/Helper/HelperAttack.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_helperstormframes
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_helperstormframes

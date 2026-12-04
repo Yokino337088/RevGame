@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 618701238
+CRC: 2364733873
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 05d39e7d8b27f12e4cc5555d7a771a0d
+    Hash: 3fedfb03dfa6f131ecff12673ab73e6a
   TypeTreeHash:
     serializedVersion: 2
-    Hash: d80ea68f22657823f1dbca781421c5e4
+    Hash: 3c8f72f33f2454c670d03b9362e36b8b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 05d39e7d8b27f12e4cc5555d7a771a0d
+    Hash: 3fedfb03dfa6f131ecff12673ab73e6a
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -19,17 +19,17 @@ ClassTypes:
 - Class: 48
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: e116022c1aba856438f16120b03e4037, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 63e786abc8b0ac0449f3cdc19ef1eb56, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 785461a78d706a546bc7a8287ffc32b3, type: 3}
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: e116022c1aba856438f16120b03e4037, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 63e786abc8b0ac0449f3cdc19ef1eb56, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 785461a78d706a546bc7a8287ffc32b3, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -67,6 +67,6 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab
 - Assets/GameRes/Material/UI/PvpDuelPrep/DuelSigil.mat
 Dependencies:
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelprep
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelprep
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders

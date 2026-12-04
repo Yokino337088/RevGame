@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 572411727
+CRC: 3572171324
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -20,4 +20,4 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Pieces/ArcanePiece.mat
 Dependencies:
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

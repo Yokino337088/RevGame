@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 313118627
+CRC: 3064508208
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: d8017c1a465052788d066ef69d4e6675
+    Hash: 462931adae33332ba7ef17f5d2c000c9
   TypeTreeHash:
     serializedVersion: 2
-    Hash: fdcb0ec8a8fb1ae5ca3fd8eef69a7648
+    Hash: 480002fb8384dc0d2ca320a887d53748
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d8017c1a465052788d066ef69d4e6675
+    Hash: 462931adae33332ba7ef17f5d2c000c9
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -21,13 +21,13 @@ ClassTypes:
 - Class: 48
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 15ae06e7400e5db46a8c92425017de42, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: 15ae06e7400e5db46a8c92425017de42, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -54,6 +54,6 @@ Assets:
 - Assets/GameRes/Pieces/Helper/BattleHelper.prefab
 - Assets/GameShader/Helper/HelperGoldReflect_Shader.shader
 Dependencies:
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_helperframes
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_helperframes
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

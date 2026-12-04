@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2213197464
+CRC: 2643760118
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 3f12c8c3bb4a615dd00431f02e51ebcd
+    Hash: 64b7928b16d3205ff992ca8121d8cdb4
   TypeTreeHash:
     serializedVersion: 2
-    Hash: fdcb0ec8a8fb1ae5ca3fd8eef69a7648
+    Hash: 480002fb8384dc0d2ca320a887d53748
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 3f12c8c3bb4a615dd00431f02e51ebcd
+    Hash: 64b7928b16d3205ff992ca8121d8cdb4
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -21,13 +21,13 @@ ClassTypes:
 - Class: 48
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 15ae06e7400e5db46a8c92425017de42, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: 15ae06e7400e5db46a8c92425017de42, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -54,6 +54,6 @@ Assets:
 - Assets/GameRes/Pieces/Helper/BattleHelper.prefab
 - Assets/GameShader/Helper/HelperGoldReflect_Shader.shader
 Dependencies:
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_helperframes
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_helperframes
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

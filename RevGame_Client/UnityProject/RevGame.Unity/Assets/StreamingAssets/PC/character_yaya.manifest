@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2422571791
+CRC: 1063694509
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -36,4 +36,4 @@ Assets:
 - Assets/GameRes/Characters/Yaya/YayaIdle24Controller.controller
 - Assets/GameRes/Characters/Yaya/YayaIdle24Clip.anim
 Dependencies:
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_yayaidle24
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_yayaidle24

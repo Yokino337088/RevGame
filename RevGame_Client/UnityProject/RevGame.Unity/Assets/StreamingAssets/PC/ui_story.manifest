@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3612209138
+CRC: 1292543134
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 77f737e99d5251fdcc16e135437b4d66
+    Hash: 3a1b7b362c2a50705999ecfcde808c8f
   TypeTreeHash:
     serializedVersion: 2
-    Hash: c3eff98c362d61792ac05d678f1ca42f
+    Hash: 04fae7d4296ce5553a1666ae42066650
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 77f737e99d5251fdcc16e135437b4d66
+    Hash: 3a1b7b362c2a50705999ecfcde808c8f
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -17,21 +17,21 @@ ClassTypes:
 - Class: 21
   Script: {instanceID: 0}
 - Class: 114
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 1486929e0348668459a52e23613edfdb, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 95e0c33babbc69f45a084e9ab2d84c0e, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: b795a3946d049284d98daf7c81aeb4f7, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: cb48f4b48a144d54883ab06b9b3a8537, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: b795a3946d049284d98daf7c81aeb4f7, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: cb48f4b48a144d54883ab06b9b3a8537, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1486929e0348668459a52e23613edfdb, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 95e0c33babbc69f45a084e9ab2d84c0e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -65,6 +65,6 @@ Assets:
 - Assets/GameRes/UI/Panel/Story/TutorialPanel.prefab
 - Assets/GameRes/UI/Panel/Story/StoryPanel.prefab
 Dependencies:
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/RevGame-ABProof-20261204/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
