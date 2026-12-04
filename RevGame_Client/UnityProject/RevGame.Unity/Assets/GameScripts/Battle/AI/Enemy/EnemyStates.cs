@@ -163,10 +163,8 @@ namespace RevGame.Battle
                     else
                     {
                         // 4) 有合法目标就接敌；没有则等独立移动冷却，冷却到了才推进。
-                        //    查询使用服务提供的复用缓冲，返回的坐标只在本小步有效。
-                        MoveRules.GetAttackTargets(Owner.Board, actor, Targets);
-
-                        if (Targets.Count > 0)
+                        //    感知只需要布尔值。真正出手时仍重新查询有序目标，处理前一击造成的死亡或位移。
+                        if (MoveRules.HasAttackTargets(Owner.Board, actor, Targets))
                         {
                             next = EnemyAIState.Attack;
                             reason = "发现合法攻击目标";

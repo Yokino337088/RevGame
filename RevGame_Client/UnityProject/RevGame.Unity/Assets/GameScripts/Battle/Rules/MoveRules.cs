@@ -148,6 +148,12 @@ namespace RevGame.Battle
             }
             result.Clear();
         }
+
+        /// <summary>状态感知只判断有没有合法目标。在场棋不写调用方缓冲，临时棋沿用原几何查询。</summary>
+        internal static bool HasAttackTargets(BoardModel board, Piece piece, List<BoardPos> scratch)
+        {
+            return board != null && piece != null && board.HasAttackTargets(piece, scratch);
+        }
         /// <summary>未缓存版本只计算几何；目标Hp变化的威胁评分仍由调用者实时计算，缓存不冻结选敌。</summary>
         // 原几何算法保留为独立内部函数：缓存未命中就调用它，离线回归也以它作为对照。
         // 这里输出有序目标坐标，最终伤害/威胁评分在结算层完成；缓存不能冻结实时生命值。

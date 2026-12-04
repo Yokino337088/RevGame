@@ -171,16 +171,34 @@ namespace RevGame.Board
             }
             return n;
         }
-        // 输入actor必须来自当前盘，result由调用者预留并独占。未入盘临时棋走原计算，避免相同Id覆盖实棋缓存。
-        // 命中后也复制坐标到result，调用者可排序或删候选，但不能改到缓存本体。
+        /// <summary>将有序射界复制到调用方的缓冲。未入盘棋直接计算，避免相同编号覆盖实棋缓存。</summary>
         internal void ReadAttackTargets(Piece actor, List<BoardPos> result)
         {
-            // 临时尚未入盘棋子不可污染Id缓存，供布阵评分等兼容查询使用。
             if (FindPiece(actor.Id) != actor)
             {
                 MoveRules.CalculateAttackTargets(this, actor, result);
                 return;
             }
+            // 实际选敌仍可排序或删候选，不会修改棋盘自己的缓存。
+            AttackEntry entry = ReadAttackEntry(actor);
+            result.Clear();
+            result.AddRange(entry.Cells);
+        }
+
+        /// <summary>判断是否存在合法目标。在场棋只读缓存计数，未入盘棋才借调用方缓冲计算。</summary>
+        internal bool HasAttackTargets(Piece actor, List<BoardPos> scratch)
+        {
+            if (FindPiece(actor.Id) != actor)
+            {
+                MoveRules.CalculateAttackTargets(this, actor, scratch);
+                return scratch.Count != 0;
+            }
+            return ReadAttackEntry(actor).Cells.Count != 0;
+        }
+
+        /// <summary>取得已验证属于本盘的棋子射界。两种查询共用版本、资格、射程和排序规则。</summary>
+        private AttackEntry ReadAttackEntry(Piece actor)
+        {
             if (!_attackCache.TryGetValue(actor.Id, out AttackEntry entry))
             {
                 entry = _freeAttackEntries.Count > 0 ? _freeAttackEntries.Pop() : new AttackEntry();
@@ -210,9 +228,7 @@ namespace RevGame.Board
                 entry.Range = range;
                 entry.EnemyRange = enemyRange;
             }
-            // 步骤3：清结果的旧内容，复用它已分配的容量，再复制有序坐标。Clear不会把List容量释放。
-            result.Clear();
-            result.AddRange(entry.Cells);
+            return entry;
         }
         /// <summary>每张源棋盘持有独立的深试盘与列表。同步分组试走时，第二组可借用自己的缓冲，收齐结果后才归还。</summary>
         // 单张源棋盘的同步试算工具箱：深试盘、棋子副本和多个职责缓冲。

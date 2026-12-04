@@ -775,8 +775,9 @@ namespace RevGame.Endless
                 return;
             }
 
-            // 新样本仍按原槽序检查身份和出生名额，避免批次紧凑化改变表现优先级。
-            for (int i = 0; i < length; i++)
+            // 只略过既无活动敌人、也没借出出生视图的尾部。仍按原槽序释放名额，保留低位和高位的先后关系。
+            int end = _hordePresentation.BirthCheckEnd(_liveHordeBirthSlots);
+            for (int i = 0; i < end; i++)
             {
                 ref readonly EndlessHorde h = ref _hordePresentation.Read(i);
                 if (!h.active)

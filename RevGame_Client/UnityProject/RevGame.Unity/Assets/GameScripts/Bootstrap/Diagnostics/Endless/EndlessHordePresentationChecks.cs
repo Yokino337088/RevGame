@@ -66,6 +66,7 @@ namespace RevGame.Endless
             display.Capture(world, run, .6);
             Check(!display.Read(0).active, "清盘后没有旧身份");
 
+            object sparse = CheckSparseCapture(Check);
             var batch = new EndlessQuadBatch(1, "测试外围敌人顶点流", gpuCapable: true);
             EndlessQuadBatch bar = null;
             try
@@ -107,7 +108,54 @@ namespace RevGame.Endless
                 UnityEngine.Object.Destroy(bar?.Mesh);
                 UnityEngine.Object.Destroy(batch.Mesh);
             }
-            return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed };
+            return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed, ["sparse"] = sparse };
+        }
+
+        /// <summary>用完整容量核对紧凑活动名单、尾部旧租约和跨快照槽复用，报告需处理的槽数。</summary>
+        private static object CheckSparseCapture(Action<bool, string> check)
+        {
+            const int capacity = 1024;
+            const int packed = 120;
+            const int tail = capacity - 1;
+            var world = new EndlessHordeComponents(capacity);
+            var run = new EndlessRun { phase = EndlessPhase.Fighting };
+            var display = new EndlessHordePresentation(capacity, .1f);
+            for (int slot = 0; slot < packed; slot++)
+            {
+                world[slot] = new EndlessHorde { active = true, id = slot + 1, x = slot, hp = 1, maxHp = 1 };
+            }
+            display.Capture(world, run, 0);
+            int packedEnd = display.BirthCheckEnd(Array.Empty<int>());
+            check(packedEnd == packed && display.Read(packed - 1).active && !display.Read(tail).active, "紧凑活动槽跳过空的出生检查尾部");
+            int leaseEnd = display.BirthCheckEnd(new[] { 3, tail, 2 });
+            check(leaseEnd == capacity, "尾部仍有旧出生视图时必须保留到该槽的顺序");
+
+            world[tail] = new EndlessHorde { active = true, id = 2001, x = 3 };
+            run.seconds = .1f;
+            display.Capture(world, run, .1);
+            check(display.Read(tail).id == 2001 && display.BirthCheckEnd(Array.Empty<int>()) == capacity, "高位有活动敌人时不能被截断");
+            // 用相同身份先缺席一张快照，再重新出现。即使逻辑实体代次未变，也必须放弃旧补间。
+            var reused = world[tail];
+            reused.active = false;
+            world[tail] = reused;
+            run.seconds = .2f;
+            display.Capture(world, run, .2);
+            check(!display.Read(tail).active && display.BirthCheckEnd(Array.Empty<int>()) == packed, "消失槽不再读取到上张快照");
+            reused.active = true;
+            reused.x = 9;
+            world[tail] = reused;
+            run.seconds = .3f;
+            display.Capture(world, run, .3);
+            check(display.Read(tail).id == 2001 && display.Position(tail, display.Blend(.3)).x == 9, "缺席后重现直接对齐，不能接续旧位置");
+            display.Reset();
+            check(!display.Read(tail).active && display.BirthCheckEnd(Array.Empty<int>()) == 0, "回池使上一局数据不可读");
+            check(display.Capture(world, new EndlessRun { phase = EndlessPhase.Fighting }, 0)
+                && display.Read(tail).active && display.Position(tail, 0).x == 9, "新局清零时钟后正确接入活动槽");
+            return new Dictionary<string, object>
+            {
+                ["capacity"] = capacity, ["active"] = packed,
+                ["packedBirthChecks"] = packedEnd, ["tailLeaseBirthChecks"] = leaseEnd
+            };
         }
     }
 }

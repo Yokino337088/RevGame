@@ -64,6 +64,7 @@ namespace RevGame.Bootstrap
             ("性能", new[]
             {
                 "game.device-optimization.android-pixels",
+                "game.performance.attack-presence-check",
                 "game.performance.background",
                 "game.performance.background-bake",
                 "game.performance.background-flow",
