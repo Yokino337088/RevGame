@@ -1,11 +1,14 @@
 """检测主分支待补建的资源包，并验收、汇集同一提交的三端 AB。"""
 
 import argparse
+import gzip
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 
 import gameci_release
@@ -17,10 +20,15 @@ TARGETS = {platform: target for _, target, platform in gameci_release.GAMECI_TAR
 # 流水线以仓库中 GameRes 的树和根目录 .meta 识别本轮资源版本。
 ASSETS = release.PROJECT.relative_to(release.REPO) / "Assets"
 RESOURCE_INPUTS = ((ASSETS / "GameRes").as_posix(), (ASSETS / "GameRes.meta").as_posix())
+READABLE_MAP = "Revolution/Editor/RevResourceSystem/ResMap.txt"
+PACKED_MAP = "Revolution/Resources/ResourceSystem/ResMapPacked.bytes"
+# 按框架 RevResMapCodec 的 RVMP v1 读回可移植内容。gzip 自身的 OS 标记因构建环境而异。
+MAP_HEADER = struct.Struct("<4siii32s")
+MAX_MAP_TEXT_BYTES = 32 * 1024 * 1024
 # 仅提交框架生成的公共映射与路径常量，源素材和导入设置由开发者提交。
 GENERATED = (
-    "Revolution/Editor/RevResourceSystem/ResMap.txt",
-    "Revolution/Resources/ResourceSystem/ResMapPacked.bytes",
+    READABLE_MAP,
+    PACKED_MAP,
     "Revolution/Generation/RevResPath.cs",
     "Revolution/Runtime/RevSoundSystem/Generated/RevSoundPath.cs",
 )
@@ -151,6 +159,28 @@ def stage(repo, platform, candidate):
     print(f"{platform} 已核对 {len(files)} 份清单文件及配对 .meta。")
 
 
+def canonical_text(data):
+    """按 RevResMapCodec 统一 BOM 与换行，使用规范的文本比较跨系统输出。"""
+    return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def verify_packed_map(path, expected_text):
+    """验框架压缩副本的长度、格式、摘要和解压正文，再与公共映射逐字节比较。"""
+    packed_size = path.stat().st_size
+    if not MAP_HEADER.size < packed_size <= MAP_HEADER.size + MAX_MAP_TEXT_BYTES + 65536:
+        raise ValueError(f"压缩资源映射大小无效：{path}")
+    packed = path.read_bytes()
+    magic, version, text_size, compressed_size, digest = MAP_HEADER.unpack_from(packed)
+    payload = packed[MAP_HEADER.size:]
+    if (magic != b"RVMP" or version != 1 or not 0 < text_size <= MAX_MAP_TEXT_BYTES
+            or len(payload) != compressed_size or hashlib.sha256(payload).digest() != digest):
+        raise ValueError(f"压缩资源映射格式、长度或摘要无效：{path}")
+    with gzip.GzipFile(fileobj=BytesIO(payload)) as stream:
+        contents = stream.read(text_size + 1)
+    if len(contents) != text_size or contents != expected_text:
+        raise ValueError(f"压缩资源映射与公共资源映射正文不一致：{path}")
+
+
 def install(repo, artifacts, source):
     """先验齐三个同源候选与公共映射，再只替换 Git 发布检出的对应路径。"""
     if git(repo, "rev-parse", "HEAD").decode().strip() != source:
@@ -166,16 +196,13 @@ def install(repo, artifacts, source):
         if manifest.get(INPUT_FIELD) != expected_input:
             raise ValueError(f"{platform} 的 GameRes 版本与当前提交不一致。")
     shared = candidates["PC"]
-    for relative in GENERATED:
-        sample = checked_file(shared, shared / relative).read_bytes()
-        for candidate in candidates.values():
-            data = checked_file(candidate, candidate / relative).read_bytes()
-            if relative.endswith((".txt", ".cs")):
-                data, expected = data.replace(b"\r\n", b"\n"), sample.replace(b"\r\n", b"\n")
-            else:
-                expected = sample
-            if data != expected:
+    text_outputs = {relative: canonical_text(checked_file(shared, shared / relative).read_bytes())
+                    for relative in GENERATED if relative != PACKED_MAP}
+    for candidate in candidates.values():
+        for relative, expected in text_outputs.items():
+            if canonical_text(checked_file(candidate, candidate / relative).read_bytes()) != expected:
                 raise ValueError(f"三端公共资源映射或路径常量不一致：{relative}")
+        verify_packed_map(checked_file(candidate, candidate / PACKED_MAP), text_outputs[READABLE_MAP])
 
     # 发布只在 Actions 专用检出执行。整端换包同时清除已废弃的旧包。
     assets = repo / ASSETS

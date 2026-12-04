@@ -1,5 +1,7 @@
 """用临时 Git 仓库验证自动补包的检测、三端汇集与失败边界。"""
 
+import gzip
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -103,10 +105,11 @@ class AssetBundleSyncTests(unittest.TestCase):
         """模拟 Unity 刚完成发布，验收只有三端同源、公共映射一致时才允许整批替换。"""
         source = ab.git(self.repo, "rev-parse", "HEAD").decode().strip()
         fingerprint = ab.resource_input(self.repo)
+        map_text = b"ui/card|ui|card\n"
         for relative in ab.GENERATED:
             path = self.assets / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"mapping\n")
+            path.write_bytes(self.pack_map(map_text, 0) if relative == ab.PACKED_MAP else map_text)
         candidates = {}
         for platform in ab.TARGETS:
             self.write_platform(self.streaming, platform, b"new pack")
@@ -118,8 +121,9 @@ class AssetBundleSyncTests(unittest.TestCase):
             ab.stage(self.repo, platform, candidate)
             candidates[platform] = candidate
 
-        # Windows 和 Linux 的可读文件允许使用各自换行，运行时映射须字节一致。
-        (candidates["PC"] / ab.GENERATED[0]).write_bytes(b"mapping\r\n")
+        # 压缩头和可读文件换行可以不同，解压后须为同一份实际映射。
+        (candidates["PC"] / ab.READABLE_MAP).write_bytes(map_text.replace(b"\n", b"\r\n"))
+        (candidates["PC"] / ab.PACKED_MAP).write_bytes(self.pack_map(map_text, 1))
         receipt = candidates["WebGL"] / ab.SOURCE_FILE
         receipt.write_bytes(b"different commit\n")
         old_bundle = self.streaming / "PC/obsolete"
@@ -128,12 +132,17 @@ class AssetBundleSyncTests(unittest.TestCase):
             ab.install(self.repo, self.artifacts, source)
         self.assertTrue(old_bundle.exists())
         receipt.write_text(source, encoding="utf-8")
-        binary_map = candidates["Android"] / ab.GENERATED[1]
-        binary_map.write_bytes(b"different map")
-        with self.assertRaisesRegex(ValueError, "公共资源映射或路径常量不一致"):
+        binary_map = candidates["Android"] / ab.PACKED_MAP
+        binary_map.write_bytes(self.pack_map(b"ui/other|ui|other\n", 0))
+        with self.assertRaisesRegex(ValueError, "压缩资源映射与公共资源映射正文不一致"):
             ab.install(self.repo, self.artifacts, source)
         self.assertTrue(old_bundle.exists())
-        binary_map.write_bytes(b"mapping\n")
+        packed = self.pack_map(map_text, 0)
+        binary_map.write_bytes(packed[:-1] + bytes((packed[-1] ^ 1,)))
+        with self.assertRaisesRegex(ValueError, "压缩资源映射格式、长度或摘要无效"):
+            ab.install(self.repo, self.artifacts, source)
+        self.assertTrue(old_bundle.exists())
+        binary_map.write_bytes(packed)
         ab.install(self.repo, self.artifacts, source)
         self.assertFalse(old_bundle.exists())
         self.assertEqual(ab.missing_platforms(self.repo), [])
@@ -141,6 +150,12 @@ class AssetBundleSyncTests(unittest.TestCase):
             manifest = json.loads((self.streaming / platform / "BuildManifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest[ab.INPUT_FIELD], fingerprint)
         self.assertFalse(ab.git(self.repo, "diff", "--cached", "--name-only", "--", *ab.RESOURCE_INPUTS))
+
+    @staticmethod
+    def pack_map(contents, mtime):
+        """按运行时映射格式组装测试数据，时间字段用于模拟不同的 gzip 封装。"""
+        compressed = gzip.compress(contents, mtime=mtime)
+        return ab.MAP_HEADER.pack(b"RVMP", 1, len(contents), len(compressed), hashlib.sha256(compressed).digest()) + compressed
 
 
 if __name__ == "__main__":
