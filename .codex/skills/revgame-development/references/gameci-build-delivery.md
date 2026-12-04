@@ -29,6 +29,8 @@
 
 发现一个平台缺包就从同一个源码提交构建三端。GameCI 复用 Revolution 的 AB 构建、映射检查和发布入口，并保留 RevGame 的图集归属、章节依赖、字体和音频校验。发布任务汇齐三个平台后核对 SHA-256、`.meta`、公共映射和 RevPolicy，再一次提交到 `main`。构建期间 `main` 前进会重新检查新提交。手动运行时保持 `publish` 未勾选可验收一次三端构建，勾选才会尝试回写。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
 
+AB 任务按实际提交的 GameRes 文案检查字形覆盖，再在 Unity 内核对字库摘要、导入结果和清单中的字形。新增文案报告缺字时，运行项目的 `python tools/font-subset.py` 并提交新字库与清单后再补包。
+
 需要继续出 Player 时，等三端补包提交的常规 CI 通过，再从 `main` 选对应的测试包或正式包工作流。刚推送资源与 AB 同步完成之间，Actions 里的检出仍可能指向只有新资源的提交。
 
 ## 同步 Windows 决斗内核

@@ -374,7 +374,8 @@ namespace RevGame.Editor
             }
 
             // 使用提交中的资源制作结果。平台构建共享映射、章节依赖及音频预算检查。
-            GameFontSubsetBuild.Validate();
+            GameResourceUsage.ValidateAssetLayout();
+            Debug.Log(GameFontSubsetBuild.ValidateAssetBundleFont());
             Debug.Log(ValidateAndGenerate(target, removeUnusedNames: false));
             Debug.Log(BuildPrepared(target));
             RevAutomationActions.Execute(new RevAutomationRequest

@@ -99,10 +99,16 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity
+            RevGame_Client/美术/第三方素材/字体
             tools/UnityCI
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - name: 检查已入库字库覆盖 GameRes 文案
+        run: |
+          python -m pip install -r tools/font-subset-requirements.txt
+          python -B tools/font-subset.py --check-resources
+
       - name: 准备云端编辑器与目标目录
         run: python -B tools/UnityCI/release_asset_bundles.py prepare ${{ matrix.platform }}
       - name: 运行 RevGame 资源构建与 Revolution AB 发布
@@ -128,6 +134,7 @@ jobs:
           name: RevGame-AB-${{ matrix.platform }}-${{ needs.detect.outputs.source }}
           path: ${{ runner.temp }}/ab-candidate
           compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 3
 

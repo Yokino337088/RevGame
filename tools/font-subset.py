@@ -52,13 +52,14 @@ def unescape(text):
     return re.sub(r"\\(?:u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|x[0-9a-fA-F]{2,4})", replace, text)
 
 
-def collect():
+def collect(files=None):
+    """完整制作时检查全部输入，资源包预检可以只扫描需要交付的素材。"""
     all_chars = set(chr(n) for n in range(32, 127))
     required = set(all_chars)
     records = []
     # 词法跳过C#注释，区分真正的字符串和注释中的装饰符号；字符串仍保守收集插值表达式。
     tokens = re.compile(r'//[^\n]*|/\*.*?\*/|(?:\$@|@\$|@)"(?:[^"]|"")*"|\$?"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
-    for path in inputs():
+    for path in inputs() if files is None else files:
         raw = path.read_bytes()
         # Windows 检出可能把文本转为 CRLF。与 Unity 的构建门禁统一按 LF 计算文本哈希，Excel 原样校验。
         if path.suffix != ".xlsx":
@@ -80,10 +81,28 @@ def collect():
     return all_chars, required, records
 
 
+def check_resource_coverage():
+    """用同一套字符提取规则确认已提交字库覆盖 GameRes 中可显示的文字。"""
+    root = ASSETS / "GameRes"
+    files = [path for path in inputs() if path.is_relative_to(root)]
+    _, required, _ = collect(files)
+    with TTFont(TARGET) as font:
+        missing = sorted({ord(character) for character in required} - font.getBestCmap().keys())
+    if missing:
+        raise RuntimeError("GameRes 新增字符未进入字库，请先运行 python tools/font-subset.py 并提交产物："
+                           + ", ".join(f"U+{point:04X}" for point in missing))
+    print(json.dumps({"success": True, "requiredResourceCharacters": len(required), "files": len(files)}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--check-resources", action="store_true", help="检查 GameRes 文案是否被当前运行时字库覆盖")
     args = parser.parse_args()
+    if args.check_resources:
+        check_resource_coverage()
+        return
     original = SOURCE.read_bytes()
     font = TTFont(SOURCE, recalcTimestamp=False)
     cmap = font.getBestCmap()
