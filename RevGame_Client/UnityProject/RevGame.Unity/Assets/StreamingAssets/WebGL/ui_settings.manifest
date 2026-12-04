@@ -1,33 +1,33 @@
 ManifestFileVersion: 0
-CRC: 2365330631
+CRC: 108645168
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b30f81780bda0e1b0811cc9bff07ad13
+    Hash: 1d2c8b4278f0c695fbe511132b44632f
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 4d8b2890878d1af2b2d6a13aba2be5c2
+    Hash: d30d872dcc07280979398fffc0d21e69
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: b30f81780bda0e1b0811cc9bff07ad13
+    Hash: 1d2c8b4278f0c695fbe511132b44632f
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  Script: {fileID: 11500000, guid: 9085046f02f69544eb97fd06b6048fe2, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 9085046f02f69544eb97fd06b6048fe2, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7b4e7149d7ed4d569ef1514841227a3d, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -64,6 +64,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk

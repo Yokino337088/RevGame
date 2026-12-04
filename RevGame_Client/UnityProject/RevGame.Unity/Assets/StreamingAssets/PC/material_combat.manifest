@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2222180045
+CRC: 1870174073
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -41,4 +41,4 @@ Assets:
 - Assets/GameRes/Material/Combat/ArcherArrowTrail.mat
 - Assets/GameRes/Material/Combat/ElementalWaterImpact.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

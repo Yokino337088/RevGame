@@ -1,5 +1,5 @@
 // 死亡沼泽：借用湖泊的双相流动采样，以缓慢回旋、厚泥褶皱、鼓泡和腐败毒瘴表达高黏度。
-// 液面高光随坡度变化，毒气从鼓泡位置升起；单Pass、两次原画采样，不增加粒子对象、RT或运行时材质。
+// 保留两路原画回流、九处鼓泡和湿泥反光。毒气共用一次噪声采样，少数气团沿外侧泡口升起。
 Shader "RevGame/Background/Chapter04_Swamp"
 {
     Properties
@@ -17,9 +17,9 @@ Shader "RevGame/Background/Chapter04_Swamp"
         _Particles ("腐泡与排气口密度", Range(0,1)) = 0.65
         _Viscosity ("厚泥褶皱强度", Range(0.3,2)) = 1.65
         _BubbleSize ("腐泡最大半径（格内）", Range(0.06,0.3)) = 0.24
-        _BubbleStrength ("鼓泡与破裂强度", Range(0,2)) = 1.2
+        _BubbleStrength ("鼓泡与破裂强度", Range(0,2)) = 1.3
         _MudDepth ("褶皱与泡坑深度", Range(0,0.6)) = 0.32
-        _GasStrength ("腐烂毒瘴浓度", Range(0,2)) = 1.25
+        _GasStrength ("毒雾混合强度", Range(0,2)) = 0.84
         _GasHeight ("毒气升腾高度（画面比例）", Range(0.02,0.3)) = 0.18
         _GasColor ("黄绿腐败毒气", Color) = (0.52,0.65,0.16,1)
         _WaterRegion ("泥面区域 xy起点 zw尺寸", Vector) = (0,0,1,1)
@@ -78,8 +78,16 @@ Shader "RevGame/Background/Chapter04_Swamp"
             {
                 // 把反复算hash/插值的噪声换成现有数据采样。p/64是周期映射，纹理Repeat在导入配方中保证。
                 // 该噪声是固定种子生成的另一种近似场，外观存在细微差别；不能承诺像素相同或目标GPU提升百分比。
-                [branch] if (_UseFlowNoise > 0.5) { return tex2D(_FlowNoise,p/64.0).r; }
-                return ChapterNoise(p);
+                float noise;
+                [branch] if (_UseFlowNoise > 0.5)
+                {
+                    noise = tex2D(_FlowNoise, p / 64.0).r;
+                }
+                else
+                {
+                    noise = ChapterNoise(p);
+                }
+                return noise;
             }
 
             // 衰减让漩涡只拖拽附近泥水；反向回旋避免整张原画匀速平移。
@@ -115,62 +123,59 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 return output;
             }
 
-            // 排气口使用连续画面坐标而非取整格子，雾扩散时不会在格边被切出方形接缝。
-            // 固定种子错峰循环：鼓起→破裂→毒气上升→消散；返回泡膜/凹坑/毒气/余波。
-            // 移动 Vulkan 上，同一个口在整帧共用生命周期权重，只计算当前有颜色贡献的阶段。
-            float4 SwampVent(float2 p, float2 center, float time, float seed, float curl)
+            // 泥面上的气泡在连续平面坐标错峰鼓起和破裂，返回泡膜光、泡坑、余波。
+            // 毒雾单独绘制之后，只有接近泡口的像素需要开方、算泡膜和余波。
+            float3 SwampBubble(float2 p, float2 center, float time, float seed)
             {
-                // 排气为局部效果：远离覆盖区时尾部贡献低于8位颜色一阶，不应执行全部exp/归一化。
-                // 冒泡/破裂范围小于0.16；毒气最宽0.105、高0.165，再为0.07卷曲和回流留余量。
-                // 分支对邻近像素连续，减少全屏九倍计算；材质密度关闭的口也直接跳过。
-                // 先做便宜的覆盖判断，再做exp/normalize等昂贵数学。九个口仍都存在，只跳过本像素几乎不受影响的口。
-                // 边界是按当前美术效果范围留余量的近似裁剪，不是每个硬件都保证更快；需要实际GPU复测。
-                float2 delta = p - center;
-                [branch] if (seed > _Particles || abs(delta.x) > 0.31 || delta.y < -0.27 || delta.y > _GasHeight + 0.29)
-                { return 0; }
+                float2 d = (p - center) * float2(1.0, 1.45);
+                float radiusSquared = dot(d, d);
+                float3 bubble = 0;
+                // 泡膜最大半径 0.069，破裂余波再外扩 0.085。留到 0.20 时两者的尾部已低于 8 位颜色一阶。
+                [branch] if (seed <= _Particles && radiusSquared <= 0.20 * 0.20)
+                {
+                    float age = frac(time * 0.14 + seed);
+                    float grow = smoothstep(0.0, 0.62, age);
+                    float alive = smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.60, 0.70, age));
+                    float burstLife = smoothstep(0.62, 0.70, age) * (1.0 - smoothstep(0.74, 1.0, age));
+                    float radius = sqrt(max(radiusSquared, 0.000001));
+                    float size = 0.009 + grow * _BubbleSize * 0.20;
+
+                    // 同一泡口的生命周期在整个绘制内一致。保留淡入淡出，只跳过权重恰好为零的阶段。
+                    [branch] if (alive > 0.0)
+                    {
+                        float edge = exp(-abs(radius - size) * 290.0);
+                        float lighting = saturate(dot(d / radius, float2(-0.6, 0.8)) * 0.5 + 0.5);
+                        float2 capDelta = d - float2(-size * 0.32, size * 0.36);
+                        float cap = exp(-dot(capDelta, capDelta) / max(size * size * 0.12, 0.00001));
+                        bubble.x = (edge * (0.08 + lighting * 0.65) + cap * 0.32) * alive;
+                        bubble.y = (1.0 - smoothstep(size * 0.4, size, radius)) * alive;
+                    }
+
+                    [branch] if (burstLife > 0.0)
+                    {
+                        float burstAge = saturate((age - 0.63) / 0.37);
+                        bubble.z = exp(-abs(radius - size - burstAge * 0.085) * 230.0) * burstLife;
+                    }
+                }
+                return bubble;
+            }
+
+            // 三个外侧泡口沿用原有的错峰时钟。气团边缘为有限范围的椭圆羽化，共用低雾的噪声取样。
+            float SwampWisp(float2 p, float2 vent, float time, float seed, float fog)
+            {
                 float age = frac(time * 0.14 + seed);
-                float grow = smoothstep(0.0, 0.62, age);
-                float alive = smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.60, 0.70, age));
-                float burstLife = smoothstep(0.62, 0.70, age) * (1.0 - smoothstep(0.74, 1.0, age));
-                float gasLife = smoothstep(0.48, 0.65, age) * (1.0 - smoothstep(0.82, 1.0, age));
-                float2 d = delta * float2(1.0, 1.45);
-                float radius = max(length(d), 0.001);
-                float size = 0.009 + grow * _BubbleSize * 0.20;
-                float4 vent = 0;
-
-                // 以原公式的精确零权重决定是否跳过。淡入淡出和阶段重叠仍完整参与混合。
-                #if defined(SHADER_API_MOBILE) && defined(SHADER_API_VULKAN)
-                [branch] if (alive > 0.0)
-                #endif
+                float wisp = 0.0;
+                [branch] if (seed <= _Particles && age > 0.48)
                 {
-                    float edge = exp(-abs(radius - size) * 290.0);
-                    float lighting = saturate(dot(d / radius, float2(-0.6, 0.8)) * 0.5 + 0.5);
-                    float2 capDelta = d - float2(-size * 0.32, size * 0.36);
-                    float cap = exp(-dot(capDelta, capDelta) / max(size * size * 0.12, 0.00001));
-                    vent.x = (edge * (0.08 + lighting * 0.65) + cap * 0.32) * alive;
-                    vent.y = (1.0 - smoothstep(size * 0.4, size, radius)) * alive;
+                    // _GasHeight 按画面高度计，随气团上升放大轮廓，横向只加少量卷曲。
+                    float rise = (age - 0.48) / 0.52;
+                    float2 center = vent + float2((fog - 0.5) * rise * 0.05, rise * _GasHeight);
+                    float2 ellipse = (p - center) * float2(16.0, 12.0) * lerp(1.25, 0.55, rise);
+                    float edge = saturate(1.0 - dot(ellipse, ellipse));
+                    float life = smoothstep(0.48, 0.65, age) * (1.0 - smoothstep(0.80, 1.0, age));
+                    wisp = edge * edge * life;
                 }
-
-                #if defined(SHADER_API_MOBILE) && defined(SHADER_API_VULKAN)
-                [branch] if (burstLife > 0.0)
-                #endif
-                {
-                    float burstAge = saturate((age - 0.63) / 0.37);
-                    vent.w = exp(-abs(radius - size - burstAge * 0.085) * 230.0) * burstLife;
-                }
-
-                // 气柱向上走并逐渐变宽，噪声卷出边缘。权重为零时可省去三角函数和指数。
-                #if defined(SHADER_API_MOBILE) && defined(SHADER_API_VULKAN)
-                [branch] if (gasLife > 0.0)
-                #endif
-                {
-                    float gasAge = saturate((age - 0.48) / 0.52);
-                    float2 plume = delta - float2(sin(time * 0.6 + seed * 20.0) * gasAge * 0.04, gasAge * _GasHeight);
-                    plume.x += (curl - 0.5) * 0.06;
-                    float2 spread = plume / float2(0.025 + gasAge * 0.08, 0.045 + gasAge * 0.12);
-                    vent.z = exp(-dot(spread, spread) * 2.0) * gasLife * (0.55 + curl * 0.65);
-                }
-                return vent;
+                return wisp;
             }
 
             // 细泥纹、高光、原画和雾保留逐像素精度，只复用可平滑插值的大范围水流。
@@ -198,10 +203,11 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 {
                     current = SwampCurrent(p, time);
                 }
-                // 双相采样交接权重，不积累UV，也不会周期性跳回原位。
+                // 双相采样平滑交接。原画在相位换回和交接中点都保持位移及混合的连续性。
                 float phase = frac(time * 0.085);
                 float phaseB = frac(phase + 0.5);
                 float weight = 1.0 - abs(phase * 2.0 - 1.0);
+                weight = weight * weight * (3.0 - 2.0 * weight);
                 float2 folded = p * float2(12.0, 18.0) + current * (3.0 * _Viscosity);
                 float foldA = folded.x + sin(folded.y * 0.6 - time * 0.35) * 2.2;
                 float foldB = folded.y * 0.7 + sin(folded.x * 0.55 + time * 0.23) * 1.8;
@@ -219,29 +225,34 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 float3 film = lerp(_Accent.rgb, _Secondary.rgb, oily);
                 float3 color = lerp(art, art * float3(0.68, 0.82, 0.47), effect * (0.2 + oily * 0.30) * _MudDepth);
                 color *= 1.0 - saturate(-folds * 0.7 + 0.2) * _MudDepth * effect;
-                color += film * (specular * 0.30 + ridge * 0.17) * _Glow * effect;
-                // 固定九处排气口，无动态数组/循环搜索；连续噪声在所有气柱间共享。
-                float curl = SwampNoise(p * float2(18.0, 22.0) + float2(sin(p.y * 10.0) * 0.5, -time * 0.65));
+                // 用已有的油膜噪声区分亮暗泥脊，湿亮留在泥褶上。
+                float wetRidge = ridge * lerp(0.8, 1.18, oily);
+                color += film * (specular * 0.27 + wetRidge * 0.20) * _Glow * effect;
+                // 九处泡口仍各自鼓起和破裂，少量回流让余波跟着泥面走。
                 float2 ventUV = p + current * 0.006;
-                float4 vent = SwampVent(ventUV, float2(-0.66, 0.25), time, 0.08, curl)
-                    + SwampVent(ventUV, float2(0.66, 0.24), time, 0.23, curl)
-                    + SwampVent(ventUV, float2(-0.68, -0.25), time, 0.39, curl)
-                    + SwampVent(ventUV, float2(0.64, -0.28), time, 0.52, curl)
-                    + SwampVent(ventUV, float2(-0.34, 0.01), time, 0.17, curl)
-                    + SwampVent(ventUV, float2(0.38, 0.02), time, 0.61, curl)
-                    + SwampVent(ventUV, float2(-0.23, -0.36), time, 0.32, curl)
-                    + SwampVent(ventUV, float2(0.23, 0.35), time, 0.46, curl)
-                    + SwampVent(ventUV, float2(0.10, -0.20), time, 0.04, curl);
-                color *= 1.0 - vent.y * _MudDepth * _BubbleStrength * effect;
-                color += (_Accent.rgb * vent.x * 0.50 + _Secondary.rgb * vent.w * 0.24) * _BubbleStrength * _Glow * effect;
-                // 低伏毒雾保留透明间隙；局部排气更亮，形成前后层次。
-                float2 fogUV = p * float2(3.0, 5.0) + float2(sin(p.y * 4.0 + time * 0.2) * 0.6, -time * 0.24);
-                float fog = SwampNoise(fogUV) * 0.65 + SwampNoise(fogUV * 2.1 + time * 0.11) * 0.35;
-                float banks = smoothstep(0.42, 0.78, fog);
-                float gas = saturate((banks * 0.21 + vent.z * 0.85) * _GasStrength * effect);
-                float3 poison = _GasColor.rgb * (0.42 + fog * 0.48);
-                color = lerp(color, poison, min(gas, 0.68));
-                color += _GasColor.rgb * vent.z * _GasStrength * effect * 0.12;
+                float3 bubbles = SwampBubble(ventUV, float2(-0.66, 0.25), time, 0.08)
+                    + SwampBubble(ventUV, float2(0.66, 0.24), time, 0.23)
+                    + SwampBubble(ventUV, float2(-0.68, -0.25), time, 0.39)
+                    + SwampBubble(ventUV, float2(0.64, -0.28), time, 0.52)
+                    + SwampBubble(ventUV, float2(-0.34, 0.01), time, 0.17)
+                    + SwampBubble(ventUV, float2(0.38, 0.02), time, 0.61)
+                    + SwampBubble(ventUV, float2(-0.23, -0.36), time, 0.32)
+                    + SwampBubble(ventUV, float2(0.23, 0.35), time, 0.46)
+                    + SwampBubble(ventUV, float2(0.10, -0.20), time, 0.04);
+                color *= 1.0 - bubbles.y * _MudDepth * _BubbleStrength * effect;
+                color += (_Accent.rgb * bubbles.x * 0.50 + _Secondary.rgb * bubbles.z * 0.26) * _BubbleStrength * _Glow * effect;
+                // 低雾和三股局部上升的气团共用一次取样，混合保留原画泥纹和棋盘边缘可读性。
+                [branch] if (_GasStrength > 0.0)
+                {
+                    float2 fogUV = p * float2(3.2, 5.8) + current * 0.65 + float2(0.0, -time * 0.22);
+                    float fog = SwampNoise(fogUV);
+                    float banks = smoothstep(0.38, 0.76, fog);
+                    float wisps = SwampWisp(ventUV, float2(-0.68, -0.25), time, 0.39, fog)
+                        + SwampWisp(ventUV, float2(0.64, -0.28), time, 0.52, fog)
+                        + SwampWisp(ventUV, float2(0.66, 0.24), time, 0.23, fog);
+                    float gas = min((banks * 0.18 + wisps * 0.72) * _GasStrength * effect, 0.52);
+                    color = lerp(color, _GasColor.rgb * (0.46 + fog * 0.44), gas);
+                }
                 return ChapterOutput(color, chapter, amount);
             }
             ENDCG

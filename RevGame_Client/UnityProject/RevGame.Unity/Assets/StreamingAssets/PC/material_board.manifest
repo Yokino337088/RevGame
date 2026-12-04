@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1110181699
+CRC: 617153234
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -21,4 +21,4 @@ Assets:
 - Assets/GameRes/Material/Board/PlacementMagic.mat
 - Assets/GameRes/Material/Board/BackgroundDepthMask.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

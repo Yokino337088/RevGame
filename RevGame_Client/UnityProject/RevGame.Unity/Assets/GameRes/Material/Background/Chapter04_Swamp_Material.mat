@@ -44,12 +44,12 @@ Material:
     - _Aspect: 1.7777778
     - _BoardProtection: 0.72
     - _BubbleSize: 0.24
-    - _BubbleStrength: 1.2
+    - _BubbleStrength: 1.3
     - _Distortion: 0.018
     - _EffectTime: -1
     - _FlowDistance: 0.085
     - _GasHeight: 0.18
-    - _GasStrength: 1.25
+    - _GasStrength: 0.84
     - _Glow: 1.05
     - _MotionBakeEnabled: 0
     - _MotionBakeSpeed: 0.72

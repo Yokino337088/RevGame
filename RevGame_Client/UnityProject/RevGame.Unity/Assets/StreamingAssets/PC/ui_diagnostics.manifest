@@ -1,25 +1,25 @@
 ManifestFileVersion: 0
-CRC: 1028928449
+CRC: 1028600912
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1c0134876cc56b3fcbd811012494aee5
+    Hash: 2fd099d0f1d484d32de5f4085902fbe7
   TypeTreeHash:
     serializedVersion: 2
-    Hash: c9c10430237b07113e9c15597518836a
+    Hash: e2173cec0e117552f3a6a4c890b3b5a0
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1c0134876cc56b3fcbd811012494aee5
+    Hash: 2fd099d0f1d484d32de5f4085902fbe7
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 6f2ec6e23ed34d6d8ec36bba6f8b8130, type: 3}
 - Class: 115
@@ -52,4 +52,4 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Diagnostics/PerformanceMonitorPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

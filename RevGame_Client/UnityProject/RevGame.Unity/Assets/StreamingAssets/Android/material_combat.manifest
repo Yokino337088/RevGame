@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1191998964
+CRC: 2398546430
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7fb704ebf3f0cf7e0c68edff541e8476
+    Hash: 7514a60a2781a0ac039d5230057ea9f3
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7fb704ebf3f0cf7e0c68edff541e8476
+    Hash: 7514a60a2781a0ac039d5230057ea9f3
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -41,4 +41,4 @@ Assets:
 - Assets/GameRes/Material/Combat/ArcherArrowTrail.mat
 - Assets/GameRes/Material/Combat/ElementalWaterImpact.mat
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
