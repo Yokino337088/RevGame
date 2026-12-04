@@ -11,10 +11,11 @@ namespace RevGame.View
         {
             get
             {
-                return _introBoss == null ? 3.2f : _introBoss.BossDeathSeconds;
+                return _introBoss == null ? 3.2f : BossPortraitShot.Duration(_introBoss.BossAppearanceChapter);
             }
         }
-        public void BeginBossIntro(BossDefeatedInfo info)
+        /// <summary>借真实主将和本章场景原画开始入场，等待期间已隐藏的活棋继续同一场演出。</summary>
+        public void BeginBossIntro(BossDefeatedInfo info, GamePresentation presentation = null)
         {
             if (!_pieces.TryGetValue(info.BossId, out PieceView view))
             {
@@ -22,13 +23,14 @@ namespace RevGame.View
             }
             _introBoss = view;
             view.BeginBossBirth();
+            presentation?.BindPortraitScenery(view, info.Chapter);
         }
-        /// <summary>主将入场从纹章初亮向原画定格正向播放，和镜头共用进度。</summary>
+        /// <summary>主将从武器接光向原画定格正向播放，和镜头共用进度。</summary>
         public void SetBossIntroProgress(float progress)
         {
             if (_introBoss != null)
             {
-                _introBoss.SetBossDeathProgress(Mathf.Clamp01(progress));
+                _introBoss.SetPortraitProgress(Mathf.Clamp01(progress));
             }
         }
         public void EndBossIntroVisual()

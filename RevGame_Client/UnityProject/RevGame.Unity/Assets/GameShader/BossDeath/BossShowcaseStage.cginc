@@ -1,114 +1,278 @@
-// 每章在引入本文件之前指定 SHOWCASE_CHAPTER。方向场在编译时选定，不逐像素遍历六套效果。
+// 章节编号为编译期常量，入场、退场各有独立的取样轨迹、材质变化和节拍。输出使用预乘 Alpha。
 #include "BossShowcaseInk.cginc"
-float _Arrival;
+float _Arrival, _ShellScale;
+sampler2D _StageScenery;
+float4 _SceneryRect;
+#if SHOWCASE_CHAPTER == 6
+// 沿用第六章材质上的灯宽、范围与强度，控制神殿后方天光，主将脸上由原画表面接光。
+float _BeamWidth, _BeamGlowWidth, _BeamBrightness, _BeamLength, _AuraScale;
+#endif
 
-float ShowcaseFront(float2 p)
+// 反查的是原角色帧，域外必须透明。被位移的像素携带自己的 RGB、轮廓与法线一起走。
+half4 PortraitSource(v2f i, float2 q)
+{
+    half4 c = SampleSpriteTexture(_FrameUV.xy + clamp(q, .001, .999) * _FrameUV.zw) * i.color;
+    c.a *= step(max(abs(q.x-.5), abs(q.y-.5)), .5);
+    return c;
+}
+
+half3 KeyColor()
 {
 #if SHOWCASE_CHAPTER == 1
-    return .5 + dot(p, float2(.58, .64));                      // 斜剑沿断轨划开
+    return half3(.66,.78,1);
 #elif SHOWCASE_CHAPTER == 2
-    return .12 + abs(p.x) * 1.35 + (p.y + .5) * .18;           // 从胸口向两侧展翼
+    return half3(1,.65,.22);
 #elif SHOWCASE_CHAPTER == 3
-    return .78 - length(p) * 1.18 + .07 * sin(p.y * 12 + p.x * 8); // 浪沿弧形向心收卷
+    return half3(.23,.90,1);
 #elif SHOWCASE_CHAPTER == 4
-    return .44 - p.y * .68 + abs(p.x + p.y * .26) * .39;       // 双牙错位、自上咬合
+    return half3(.49,.95,.36);
 #elif SHOWCASE_CHAPTER == 5
-    return .46 + p.y * .77 + abs(frac(p.x * 4.2 + .5) - .5) * .23; // 五棱自下结晶
+    return half3(.52,.84,1);
 #else
-    return .08 + abs(p.x) * 1.08 + (.5 - p.y) * .28;          // 尖拱从中轴向两侧开门
+    return half3(1,.83,.41);
 #endif
 }
 
-// 掠过金属的边光单独配色。沼泽身体沿用泥褐色，毒牙的反光则偏青绿。
-half3 ShowcaseRim()
+float2 WeaponPivot()
 {
 #if SHOWCASE_CHAPTER == 1
-    return half3(.74, .85, 1);
+    return float2(.15,.68);
 #elif SHOWCASE_CHAPTER == 2
-    return half3(1, .84, .43);
+    return float2(.18,.57);
 #elif SHOWCASE_CHAPTER == 3
-    return half3(.44, 1, .91);
+    return float2(.19,.77);
 #elif SHOWCASE_CHAPTER == 4
-    return half3(.66, 1, .30);
+    return float2(.47,.33);
 #elif SHOWCASE_CHAPTER == 5
-    return half3(.75, .95, 1);
+    return float2(.27,.46);
 #else
-    return half3(1, .93, .70);
+    return float2(.20,.81);
 #endif
 }
 
-// 退场沿各自的材质运动：剑刃错轨、落羽、回潮、毒牙下沉、冰柱错层、圣门两分。
-float2 ShowcaseBreak(float2 p, float release, float front)
+// 逆向取样只用于还原原画坐标。这里的 t 始终正向走，武器先发力，再带动角色落位。
+float2 ArrivalCoordinates(float2 uv, float t)
+{
+    float left = 1 - smoothstep(.02,.77,t);
+#if SHOWCASE_CHAPTER == 1
+    return uv - float2(-.20,.15)*left - float2(.065,-.024)*sin(3.14159*t)*left*(uv.y-.24);
+#elif SHOWCASE_CHAPTER == 2
+    float draw = sin(3.14159*saturate(t/.52)) * .12;
+    float recoil = sin(3.14159*saturate((t-.46)/.25)) * .046;
+    return uv + float2(.15*left + draw*(1-saturate(abs(uv.y-.5)*2)) - recoil, .035*left);
+#elif SHOWCASE_CHAPTER == 3
+    float2 p = uv-WeaponPivot();
+    return WeaponPivot()+DeathRotate(p, left*(.19-length(p)*.28)) + float2(sin(uv.y*18-t*9)*.026,.10)*left;
+#elif SHOWCASE_CHAPTER == 4
+    float sweep = smoothstep(.19,.43,t) - smoothstep(.44,.65,t);
+    return uv + float2((.24-.36*smoothstep(.25,.70,uv.y))*left + .10*sweep*(uv.y-.46), .052*left);
+#elif SHOWCASE_CHAPTER == 5
+    float strike = sin(3.14159*saturate((t-.47)/.23));
+    return float2((uv.x-.5)/(1+.058*strike)+.5, (uv.y-.12)/(1-.09*strike)+.12+.20*left);
+#else
+    float2 pivot = WeaponPivot();
+    float2 p = uv-pivot;
+    return pivot + float2(p.x/(1-left*.26)-left*.12*p.y,p.y+left*.08);
+#endif
+}
+
+// 退场有物质运动。断刃横错、羽片落下、水体回卷、泥面下沉、盾片坠落、叶片上浮。
+float2 ExitCoordinates(float2 uv, float t)
+{
+    float drift = smoothstep(.14,1,t);
+    float2 p=uv-.5;
+#if SHOWCASE_CHAPTER == 1
+    float band = floor((p.x*.62+p.y)*12);
+    return uv - float2(.28,.17)*(frac(band*.618+.34)-.23)*drift;
+#elif SHOWCASE_CHAPTER == 2
+    float feather = floor((p.x*.48+p.y)*9);
+    return uv + float2((frac(feather*.618)-.44)*.28, .12+frac(feather*.414)*.27)*drift;
+#elif SHOWCASE_CHAPTER == 3
+    float2 drain = float2(.51,.36);
+    p = (uv-drain)/lerp(1,.24,drift);
+    return drain + DeathRotate(p, drift*(2.6-saturate(length(p))*1.8));
+#elif SHOWCASE_CHAPTER == 4
+    return uv + float2(sin(uv.y*19+t*7)*.027*drift,drift*.40);
+#elif SHOWCASE_CHAPTER == 5
+    float2 tile=floor(float2(uv.x*6.8+uv.y*1.9,uv.y*5));
+    float seed=DeathHash(tile);
+    return uv+float2((seed-.46)*.24, (.07+.48*seed)*drift)*drift;
+#else
+    float leaf=floor((uv.x+uv.y*.33)*11);
+    return uv-float2(sin(leaf*2.4+drift*2)*.15,.10+.31*frac(leaf*.618))*drift;
+#endif
+}
+
+float ArrivalOrder(float2 uv, half4 surface)
+{
+    float2 p=uv-WeaponPivot();
+#if SHOWCASE_CHAPTER == 1
+    float order=.36 + p.x*.66 - p.y*.40;
+#elif SHOWCASE_CHAPTER == 2
+    float order=.13+abs(p.y)*.42+p.x*.88;
+#elif SHOWCASE_CHAPTER == 3
+    float order=length(p*float2(.85,1.12))*.89 + sin(p.y*17+p.x*8)*.044;
+#elif SHOWCASE_CHAPTER == 4
+    float order=.11+abs(p.y)*1.2+abs(p.x)*.38+sin(p.x*8)*.09;
+#elif SHOWCASE_CHAPTER == 5
+    float order=.18+uv.y*.66+.11*abs(frac(uv.x*3+uv.y*.6)-.5);
+#else
+    float order=.06+length(p*float2(1.05,.79))*.94;
+#endif
+    return saturate(order-surface.b*.19);
+}
+
+float ExitOrder(float2 uv, half4 s)
 {
 #if SHOWCASE_CHAPTER == 1
-    return p + sign(p.x - p.y) * float2(.12, -.10) * release;
+    return saturate(.20+uv.y*.30+(1-uv.x)*.18+DeathNoise(uv*18)*.36+s.b*.15);
 #elif SHOWCASE_CHAPTER == 2
-    return p + float2(sign(p.x) * .06, .16 * abs(p.x) + .08 * front) * release;
+    return saturate(.12+uv.y*.54+frac(floor((uv.x*.5+uv.y)*11)*.618)*.28+s.b*.10);
 #elif SHOWCASE_CHAPTER == 3
-    return DeathRotate(p, release * (1.4 - length(p) * 2));
+    return saturate(1-length((uv-float2(.51,.36))*float2(1,.90))*.96);
 #elif SHOWCASE_CHAPTER == 4
-    return p + float2(-sign(p.x) * .08, .17 + .08 * p.x) * release;
+    return saturate(.03+uv.y*.86+sin(uv.x*18)*.028+DeathNoise(uv*9)*.12);
 #elif SHOWCASE_CHAPTER == 5
-    return p + float2(sign(p.x) * .07, frac(floor((p.x + .5) * 7) * .618) * .24) * release;
+    float2 tile=floor(float2(uv.x*6.8+uv.y*1.9,uv.y*5));
+    return saturate(.10+DeathHash(tile)*.51+uv.y*.27+s.b*.13);
 #else
-    return p - float2(sign(p.x) * .19, .04 * front) * release;
+    return saturate(.20+uv.y*.28+(1-uv.x)*.12+s.b*.34+DeathNoise(uv*10)*.16);
 #endif
+}
+
+half4 ArrivalBody(v2f i,float2 uv,float t)
+{
+    float2 q=ArrivalCoordinates(uv,t);
+    half4 art=PortraitSource(i,q);
+    half4 s=BossSurfaceData(q);
+    float travel=lerp(-.18,1.15,smoothstep(.035,.75,t));
+    float field=ArrivalOrder(q,s);
+    half awake=smoothstep(field-.065,field+.065,travel);
+    half edge=1-smoothstep(.012,.045+_RimWidth,abs(field-travel));
+    half first=smoothstep(.035,.23,t);
+    half silhouette=first*.73;
+    half3 key=KeyColor();
+    half3 lamp=normalize(float3(lerp(-.90,.67,t),.65-t*.36,.43));
+    half3 original=RelightBoss(art.rgb,s,lamp,key,Envelope(t));
+    half3 dark=art.rgb*.31+key*(.035+.12*s.b);
+    half3 color=lerp(dark,original,awake)+key*edge*(.10+s.b*.63)*first*clamp(_Intensity,.6,1.7);
+    half a=art.a*lerp(silhouette,1,awake);
+    return half4(color*a,a);
+}
+
+half4 ExitBody(v2f i,float2 uv,float t)
+{
+    float2 q=ExitCoordinates(uv,t);
+    half4 art=PortraitSource(i,q);
+    half4 s=BossSurfaceData(q);
+    float order=ExitOrder(q,s);
+    float destroy=lerp(-.16,1.19,smoothstep(.12,.98,t));
+    half keep=smoothstep(destroy-.028,destroy+.042,order);
+    half seam=(1-smoothstep(.018,.09,abs(order-destroy)))*Envelope(t);
+    half3 key=KeyColor();
+    half3 color=RelightBoss(art.rgb,s,normalize(float3(.75-t,.30,.45)),key,Envelope(t));
+#if SHOWCASE_CHAPTER == 3
+    color=lerp(color, key*(.25+.63*dot(art.rgb,half3(.29,.57,.14))), smoothstep(.22,.88,t)*.55);
+#elif SHOWCASE_CHAPTER == 4
+    half wet=saturate(1-abs(q.y-destroy)*3)*Envelope(t);
+    color=lerp(color,color*half3(.43,.55,.31),wet*.67);
+#elif SHOWCASE_CHAPTER == 5
+    half frost=smoothstep(.02,.33,t)*(1-smoothstep(.68,.96,t));
+    color=lerp(color,half3(.30,.53,.68)+art.rgb*.29,frost*(.23+s.b*.59));
+#elif SHOWCASE_CHAPTER == 6
+    color=lerp(color,color*.40,smoothstep(.16,.66,t)*(1-s.b));
+#endif
+    color+=lerp(key,_Secondary.rgb,.16)*seam*(.24+s.b*.55);
+    half a=art.a*keep*(1-smoothstep(.94,1,t));
+    return half4(color*a,a);
+}
+
+// 近景取战斗现场已经载入的章节原画，留出远景运动。坡面、涟漪、泥水、雪与天光都在角色背后。
+half3 StageLandscape(float2 p,float t,bool entering,half3 key)
+{
+    float2 q=float2(.5,.48)+p*float2(.20,.29);
+    float foot=p.y+.38;
+    half air=0;
+#if SHOWCASE_CHAPTER == 1
+    air=(1-smoothstep(.014,.11,abs(p.y-p.x*.56-.38+t*.35)))*.16;
+#elif SHOWCASE_CHAPTER == 2
+    air=smoothstep(.70,.97,sin(p.x*3.8+p.y*1.9+t*.85))*.12;
+#elif SHOWCASE_CHAPTER == 3
+    q.x+=sin(q.y*34-t*5)*.005;
+    air=(1-smoothstep(.012,.048,abs(frac(length(float2(p.x,foot*3))*2.4-t*1.7)-.5)))*exp2(-abs(foot)*8)*.32;
+#elif SHOWCASE_CHAPTER == 4
+    q.x+=sin(q.y*24+t*4)*.004;
+    float pool=length(float2(p.x,(foot+(entering?0:t*.15))*3.3));
+    float crest=pool-lerp(.12,.83,t)+.022*sin(p.x*16+t*2);
+    float ripple=(1-smoothstep(.004,.028,abs(crest)))+.44*(1-smoothstep(.005,.019,abs(crest+.064)));
+    float broken=smoothstep(.27,.78,DeathNoise(p*float2(7,13)+t*.32));
+    // 波峰主要扭动泥水原画，只在迎光的断弧上留下微小反射。
+    q.y+=ripple*broken*.013*Envelope(t);
+    air=ripple*broken*exp2(-abs(foot)*5)*.13;
+#elif SHOWCASE_CHAPTER == 5
+    air=(1-smoothstep(.01,.10,abs(foot+.045*sin(p.x*11))))*exp2(-abs(abs(p.x)-t*.84)*5)*.43;
+#else
+    float aperture=max(.025,_BeamWidth)+max(.03,_BeamGlowWidth);
+    float shaft=abs(frac((p.x+p.y*.14-t*.065)/max(.5,_AuraScale))-.5);
+    air=(1-smoothstep(aperture*.15,aperture,shaft))*saturate(_BeamBrightness*.28)*.18
+        *smoothstep(-.65,-.65+max(.2,_BeamLength),p.y);
+#endif
+    float2 uv=_SceneryRect.xy + clamp(q,.008,.992)*_SceneryRect.zw;
+    half3 painting=tex2D(_StageScenery,uv).rgb;
+    half value=dot(painting,half3(.29,.57,.14));
+    half exposure=.72-smoothstep(.32,1.8,length(p*float2(.67,1)))*.38;
+    half contact=exp2(-p.x*p.x*12-foot*foot*180)*.50;
+    return lerp(value*(.33+key*.58),painting,.79)*exposure*(1-contact)+lerp(key,_Primary.rgb,.25)*air*Envelope(t);
+}
+
+// 近角色的尾光取原画轮廓和武器，背景按真实场景租约取样。两者由同一入退场时钟驱动。
+half4 PortraitRoom(v2f i,float2 p,float t,bool entering)
+{
+    half env=smoothstep(0,.19,t)*(1-smoothstep(.87,1,t));
+    float2 direction=normalize(WeaponPivot()-.5);
+    half offAxis=saturate(dot(p,direction)*.42+.50);
+    half vignette=smoothstep(.25,1.75,length(p*float2(.72,1.0)));
+    half room=env*(.28+.36*vignette);
+    half3 key=KeyColor();
+    half3 base=lerp(half3(.028,.030,.065),key*.13,offAxis*.70)*(room);
+    if (_SceneryRect.z > 0)
+    {
+        room=env;
+        base=StageLandscape(p,t,entering,key)*room;
+    }
+    if(max(abs(p.x),abs(p.y))>.72 || env<.001) return half4(base,room);
+    float2 q=p+.5;
+    float2 sampleUV=entering ? ArrivalCoordinates(q,t) : ExitCoordinates(q,t);
+    float2 flow=entering ? direction : -direction;
+#if SHOWCASE_CHAPTER == 3
+    flow=float2(-p.y,p.x)*1.8;
+#elif SHOWCASE_CHAPTER == 4
+    flow=entering ? float2(1,.16) : float2(.18,-1);
+#elif SHOWCASE_CHAPTER == 5
+    flow=entering ? float2(.15,1) : float2(.32,-1);
+#elif SHOWCASE_CHAPTER == 6
+    flow=float2(sin(p.y*6+t*3)*.46,1);
+#endif
+    float phase=entering ? sin(3.14159*saturate(t/.78)) : smoothstep(.11,.83,t);
+    float2 trailUV=sampleUV-flow*phase*(.038+.035*sin(p.y*17+t*5));
+    half4 field=BossSurfaceData(trailUV);
+    half inside=1-smoothstep(.455,.497,max(abs(trailUV.x-.5),abs(trailUV.y-.5)));
+    half band=1-smoothstep(.055,.19,abs(field.a-.52));
+    half3 pigment=PortraitSource(i,trailUV).rgb;
+    half grain=smoothstep(.35,.76,DeathNoise(trailUV*(22+_Detail)-flow*t*4));
+    // 只让正在接光或断开的武器边缘留下尾迹。已经沉没的半边身体不会在空气中留一整圈空壳。
+    float boundary=entering ? ArrivalOrder(trailUV,field)-lerp(-.18,1.15,smoothstep(.035,.75,t))
+                            : ExitOrder(trailUV,field)-lerp(-.16,1.19,smoothstep(.12,.98,t));
+    half activeEdge=1-smoothstep(.035,.23,abs(boundary));
+    half wake=band*inside*env*phase*activeEdge*(.055+field.b*.56)*(.24+.76*grain);
+    return half4(base*(1-wake)+lerp(pigment,key,.72)*wake,room+wake*(1-room));
 }
 
 fixed4 ShowcaseFrag(v2f i) : SV_Target
 {
-    float t = saturate(_Progress);
-    float2 uv = DeathLocal(i.texcoord);
-    float2 p = uv - .5;
-    half front = saturate(ShowcaseFront(p));
-    if (_Arrival > .5)
-    {
-        // 先让纹章亮边，再写出角色剪影，最后移开侧光，让本来的立绘完整定格。
-        if (_Overlay > .5)
-        {
-            half opening = smoothstep(0, .38, t);
-            half4 ink = ShowcaseInk(p * lerp(1.23, .91, opening) + .5, SHOWCASE_CHAPTER);
-            half sweep = smoothstep(front - .10, front + .10, t * 2.3);
-            half3 pigment = lerp(_Primary.rgb, ShowcaseRim(), .22);
-            half4 metal = ShowcaseMetal(ink, pigment, ShowcaseRim(), 1 - saturate(abs(front - t * 1.6) * 3));
-            half alpha = metal.a * sweep * smoothstep(0, .14, t) * (1 - smoothstep(.58, .92, t));
-            // 局部逆光在主将身后压低棋盘的亮度，镜头归中时自行消退。
-            half backlight = (1 - smoothstep(.10, .46, length(p * float2(.88, 1.08)))) * Envelope(t) * .35;
-            return half4(metal.rgb * alpha + pigment * .045 * backlight * (1 - alpha), alpha + backlight * (1 - alpha));
-        }
-        half4 source = DeathSource(i);
-        half travel = lerp(-.18, 1.18, smoothstep(.12, .83, t));
-        half coverage = smoothstep(front - .045, front + .045, travel);
-        half bevel = 1 - smoothstep(.015, .12, abs(front - travel));
-        half restored = smoothstep(.07, .40, travel - front);
-        half3 silhouette = lerp(source.rgb * .23 + _Primary.rgb * .10, source.rgb, restored);
-        half3 color = silhouette + lerp(_Primary.rgb, ShowcaseRim(), bevel) * (bevel * .63);
-        // 还未受光的半边保留可读的原画剪影，再用边光写出衣冠，不把身体硬切成一条矩形。
-        half outline = smoothstep(.13, .32, t) * (1 - smoothstep(.67, .86, t)) * .75;
-        half alpha = source.a * lerp(outline, 1, coverage);
-        return half4(color * alpha, alpha);
-    }
-    // 退场保留六章原本不同的物质消散：原画先裂、纹章后碎。末帧必须全透明才能交还旧视图。
-    fixed4 result = Frag(i);
-    if (t <= 0 || t >= 1)
-    {
-        return result;
-    }
-    if (_Overlay > .5)
-    {
-        half release = smoothstep(.20, .92, t);
-        float2 fragmentUV = ShowcaseBreak(p * lerp(1.22, .81, release), release * release, front);
-        half4 ink = ShowcaseInk(fragmentUV + .5, SHOWCASE_CHAPTER);
-        half4 metal = ShowcaseMetal(ink, lerp(_Primary.rgb, ShowcaseRim(), .17), ShowcaseRim(), 1 - saturate(abs(front - t) * 4));
-        half broken = smoothstep(t - .27, t - .02, front);
-        half alpha = metal.a * smoothstep(.10, .35, t) * (1 - smoothstep(.68, .98, t)) * broken * .88;
-        result.rgb += metal.rgb * alpha * (1 - result.a);
-        result.a += alpha * (1 - result.a);
-    }
-    else
-    {
-        half incision = (1 - smoothstep(.015, .055, abs(front - t * 1.55))) * Envelope(t);
-        result.rgb += _Secondary.rgb * (incision * .56 * result.a);
-    }
-    return result;
+    float t=saturate(_Progress);
+    float2 uv=DeathLocal(i.texcoord);
+    if (_Overlay>.5) return PortraitRoom(i,(uv-.5)*_ShellScale,t,_Arrival>.5);
+    if (_Arrival>.5) return ArrivalBody(i,uv,t);
+    return ExitBody(i,uv,t);
 }

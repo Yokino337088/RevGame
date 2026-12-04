@@ -2110,6 +2110,7 @@ GameObject:
   - component: {fileID: 6012967295451983418}
   - component: {fileID: 7493560543975638162}
   - component: {fileID: 3377095755943787566}
+  - component: {fileID: 1824938694071623640}
   m_Layer: 0
   m_Name: infoPlate
   m_TagString: Untagged
@@ -2198,6 +2199,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!225 &1824938694071623640
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2735494163498747781}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &2771907853056341184
 GameObject:
   m_ObjectHideFlags: 0
@@ -5627,6 +5640,7 @@ GameObject:
   - component: {fileID: 15748672757600005}
   - component: {fileID: 501897396969569044}
   - component: {fileID: 1977046396204607060}
+  - component: {fileID: 5721543250552034262}
   m_Layer: 0
   m_Name: roundText
   m_TagString: Untagged
@@ -5710,6 +5724,18 @@ MonoBehaviour:
   m_EffectColor: {r: 1, g: 0.98, b: 0.9, a: 0.65}
   m_EffectDistance: {x: 0.45, y: -0.45}
   m_UseGraphicAlpha: 1
+--- !u!225 &5721543250552034262
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6467338185177272438}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &6532110581503022668
 GameObject:
   m_ObjectHideFlags: 0
@@ -5959,6 +5985,7 @@ GameObject:
   - component: {fileID: 4755970978261643709}
   - component: {fileID: 589246294694485036}
   - component: {fileID: 6264462626998768424}
+  - component: {fileID: 4215750981330365561}
   m_Layer: 0
   m_Name: scoreFrame
   m_TagString: Untagged
@@ -6055,6 +6082,18 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!225 &4215750981330365561
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6750525398646805055}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &6857951442760488810
 GameObject:
   m_ObjectHideFlags: 0

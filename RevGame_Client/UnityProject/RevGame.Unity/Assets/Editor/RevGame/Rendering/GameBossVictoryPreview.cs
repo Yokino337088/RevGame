@@ -129,6 +129,7 @@ namespace RevGame.Editor
                     require(Difference(beforeHold, afterHold) < 100, "主将保留前后贴图颜色不改变，不出现白色剪影");
                     view.BeginBossDeath();
                     Color32[] start = null, end = null;
+                    Color32[] exitMiddle = null;
                     bool changed = false;
                     string prefix = "Chapter" + chapter.ToString("D2");
                     for (int frame = 0; frame <= 20; frame++)
@@ -150,6 +151,10 @@ namespace RevGame.Editor
                         {
                             end = pixels;
                         }
+                        if (frame == 10)
+                        {
+                            exitMiddle = pixels;
+                        }
                     }
                     require(changed, "死亡GPU像素动态变化");
                     require(NonBackground(start, camera.backgroundColor) > 1000, "死亡起始可见真实Boss");
@@ -166,7 +171,7 @@ namespace RevGame.Editor
                     view.BeginBossBirth();
                     for (int frame = 0; frame <= 20; frame++)
                     {
-                        view.SetBossDeathProgress(1 - frame / 20f);
+                        view.SetPortraitProgress(frame / 20f);
                         Color32[] pixels = Capture(camera, target, readback, prefix + "-Birth-" + frame.ToString("D2") + ".png");
 
                         if (frame == 0)
@@ -175,7 +180,11 @@ namespace RevGame.Editor
                         }
                         if (frame == 20)
                         {
-                            require(NonBackground(pixels, camera.backgroundColor) > 1000, "逆向出生还原Boss");
+                            require(NonBackground(pixels, camera.backgroundColor) > 1000, "入场末帧还原主将原画");
+                        }
+                        if (frame == 10)
+                        {
+                            require(DifferentOnBody(beforeHold, pixels, exitMiddle), "同一固定机位入退场中点在主将轮廓内有实质差异");
                         }
                     }
                     view.FinishBossBirth();
@@ -334,7 +343,7 @@ namespace RevGame.Editor
                     animation.Kill(false);
                     UnityEngine.Object.DestroyImmediate(obj);
                 }
-                File.WriteAllText(Folder + "/result.txt", checks + "条真实PC AB/GPU断言通过；六章死亡/逆向出生/回池、81格波浪/舞动/碰撞归位、两种弹幕绑定/动画/积分。未运行正式Play或真机。");
+                File.WriteAllText(Folder + "/result.txt", checks + "条真实PC AB/GPU断言通过；六章解体/正向入场/回池、81格波浪/舞动/碰撞归位、两种弹幕绑定/动画/积分。未运行正式Play或真机。");
                 return checks + "条真实PC AB/GPU断言通过；" + Path.GetFullPath(Folder);
             }
             finally
@@ -419,6 +428,28 @@ namespace RevGame.Editor
             }
             return count;
         }
+        /// <summary>只统计原画实际覆盖的身体像素。即使换了场景底色，倒放同一演出也无法通过。</summary>
+        private static bool DifferentOnBody(Color32[] resting, Color32[] entering, Color32[] exiting)
+        {
+            int covered = 0, changed = 0;
+            Color32 clear = resting[0];
+            for (int i = 0; i < resting.Length; i++)
+            {
+                Color32 body = resting[i];
+                if (Math.Abs(body.r - clear.r) + Math.Abs(body.g - clear.g) + Math.Abs(body.b - clear.b) < 24)
+                {
+                    continue;
+                }
+                covered++;
+                Color32 a = entering[i], b = exiting[i];
+                if (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b) > 32)
+                {
+                    changed++;
+                }
+            }
+            return covered > 1000 && changed > covered / 8;
+        }
+
         private static int NonBackground(Color32[] pixels, Color background)
         {
             // 实际背景像素读第一格；色空间转换不能用CPU线性色硬猜GPU背景值。

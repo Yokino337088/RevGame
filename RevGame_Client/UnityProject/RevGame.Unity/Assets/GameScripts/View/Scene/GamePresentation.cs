@@ -202,6 +202,14 @@ namespace RevGame.View
             float cameraSize = _layoutCameraSize;
             // 在 C# 值上先叠震动再做特写。减少原生 Transform 写入，同时保留演出顺序。
             ApplyBossFocus(ref cameraPosition, ref cameraSize);
+            if (_ownsPortraitRotation)
+            {
+                Quaternion rotation = _beforePortraitRotation * Quaternion.Euler(0f, 0f, _portraitRoll);
+                if (cameraTransform.rotation != rotation)
+                {
+                    cameraTransform.rotation = rotation;
+                }
+            }
             if (!cameraPosition.Equals(previousPosition))
             {
                 cameraTransform.position = cameraPosition;
@@ -234,7 +242,18 @@ namespace RevGame.View
                     // 取宽、高需要的缩放中较大的一个，保证填满窗口；多出来的部分由相机自然裁掉。
                     Bounds spriteBounds = background.bounds;
                     float height = cameraSize * 2f;
-                    float scale = Mathf.Max(height * aspect / spriteBounds.size.x, height / spriteBounds.size.y) * 1.02f;
+                    float width = height * aspect;
+                    float coverHeight = height;
+                    if (Mathf.Abs(_portraitRoll) > .001f)
+                    {
+                        // 相机绕视轴倾斜，背景留在世界坐标。外接矩形保证超宽屏的角也有原画。
+                        float angle = _portraitRoll * Mathf.Deg2Rad;
+                        float cos = Mathf.Abs(Mathf.Cos(angle));
+                        float sin = Mathf.Abs(Mathf.Sin(angle));
+                        coverHeight = height * cos + width * sin;
+                        width = width * cos + height * sin;
+                    }
+                    float scale = Mathf.Max(width / spriteBounds.size.x, coverHeight / spriteBounds.size.y) * 1.02f;
                     Transform backdrop = backgroundRenderer.transform;
                     Vector3 targetScale = Vector3.one * scale;
                     if (!targetScale.Equals(backdrop.localScale))

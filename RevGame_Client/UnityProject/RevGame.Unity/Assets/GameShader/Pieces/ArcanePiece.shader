@@ -17,6 +17,9 @@ Shader "RevGame/Pieces/ArcanePiece"
         [PerRendererData] _Birth ("落子身体燃烧进度（首尾均无火）", Range(0,1)) = 0
         [PerRendererData] _Storm ("升级雷暴进度", Range(0,1)) = 0
         [PerRendererData] _BossCharge ("章节技能身体涌能", Range(0,1)) = 0
+        [PerRendererData] _ShowcaseMap ("当前主将原画表面页", 2D) = "gray" {}
+        [PerRendererData] _SurfaceTile ("当前帧的表面矩形", Vector) = (0,0,0,0)
+        [PerRendererData] _BossStroke ("武器挂点、方向、蓄力阶段", Vector) = (0,0,0,0)
         [PerRendererData] _BossIce ("冻结冰壳", Range(0,1)) = 0
         [PerRendererData] _BossTint ("章节技能主色", Color) = (0.5,0.3,1,1)
         [PerRendererData] _EyeGarrison ("驻眼阵营：0关闭1玩家2敌方", Float) = 0
@@ -47,6 +50,8 @@ Shader "RevGame/Pieces/ArcanePiece"
             #pragma multi_compile _ PIXELSNAP_ON
             #pragma multi_compile _ ETC1_EXTERNAL_ALPHA
             #include "UnitySprites.cginc"
+            #include "../BossDeath/BossShowcaseInk.cginc"
+            float4 _BossStroke;
             fixed4 _GlowColor;
             fixed4 _ArcaneColor;
             half _Strength;
@@ -193,14 +198,30 @@ Shader "RevGame/Pieces/ArcanePiece"
                     source.rgb = lerp(source.rgb, aura * (0.35 + lightness * 0.65), 0.32 + pulse * 0.12);
                     source.rgb = lerp(source.rgb, lerp(aura, crest, orbit), bands * (0.58 + pulse * 0.22));
                 }
-                // 章节施法在原轮廓内生成螺旋能量和冰晶裂纹，图集UV随当前动画帧更新。
-                if (_BossCharge > 0 || _BossIce > 0)
+                // 施法灯沿武器的真实分区与浮雕扫过。其它棋子不采表面数据，也不承担这段光照。
+                if ((_BossCharge > 0 || _BossIce > 0) && _SurfaceTile.x > 0)
                 {
+                    half4 field = BossSurfaceData(localUV);
+                    float t = 1 - _BossCharge;
+                    float radius = length((localUV - _BossStroke.xy)*float2(.91,1));
+                    float front = _BossStroke.w > .5 ? lerp(.82,.02,t) : lerp(0,.86,t);
+                    half sweep = 1 - smoothstep(.025,.15,abs(radius-front));
+                    half release = _BossStroke.w > .5 ? sin(t*3.14159) : _BossCharge;
+                    half3 lamp = normalize(float3(lerp(-.7,.8,t)*_BossStroke.z,.58,.42));
+                    half3 key = lerp(_BossTint.rgb, half3(1,.95,.83), .33);
+                    source.rgb = RelightBoss(source.rgb,field,lamp,key,release);
+                    source.rgb += key*release*(field.b*(.32+sweep*.66)+sweep*.11);
+                    half facet = (1-abs(BossSurfaceNormal(field).x))*.25 + field.b*.40;
+                    source.rgb = lerp(source.rgb, source.rgb*.53 + half3(.20,.50,.68)*(.40+facet), _BossIce*.76);
+                }
+                else if (_BossCharge > 0 || _BossIce > 0)
+                {
+                    // 无尽领主和普通受冻棋子沿用原来的身体效果，这类棋子没有远征章节表面页。
                     float2 p = localUV - .5;
-                    half spiral = pow(saturate(.5 + .5 * sin(atan2(p.y,p.x) * 5 - length(p) * 25 + _Time.y * 9)), 4);
-                    half shard = pow(saturate(1 - abs(frac((p.x + p.y) * 8) - .5) * 12), 2);
-                    source.rgb = lerp(source.rgb, _BossTint.rgb * (.6 + spiral * 1.8), _BossCharge * .7);
-                    source.rgb = lerp(source.rgb, half3(.2,.7,1) + shard * .8, _BossIce * .72);
+                    half spiral = pow(saturate(.5+.5*sin(atan2(p.y,p.x)*5-length(p)*25+_Time.y*9)),4);
+                    half shard = pow(saturate(1-abs(frac((p.x+p.y)*8)-.5)*12),2);
+                    source.rgb = lerp(source.rgb,_BossTint.rgb*(.6+spiral*1.8),_BossCharge*.7);
+                    source.rgb = lerp(source.rgb,half3(.2,.7,1)+shard*.8,_BossIce*.72);
                 }
                 // 无尽拖牌/升级在原图轮廓内提亮，0为其它模式原样；不扩大轮廓或增加Pass。
                 if (_CardHighlight > 0)

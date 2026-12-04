@@ -113,7 +113,7 @@ namespace RevGame.Editor
                 desired[path] = Groups[i, 1];
             }
             GameGalResourceBuild.Configure(desired, config.resRoot);
-            // 六章出场、退场和施法都引用同一小张线性数据图，重算包标记时保留其独立归属。
+            // 六章出场、退场和施法都引用同一份逐帧表面数据，重算包标记时保留其独立归属。
             desired[GameBossShowcaseBuild.MaskPath] = GameBossShowcaseBuild.MaskBundle;
             // 收藏书和翻页材质共用小包。每章原画与纹理形成独立包，不由大厅或封面隐式加载。
             desired["Assets/GameShader/YayaMemories/YayaBookPaper.shader"] = "ui_yaya_memories";

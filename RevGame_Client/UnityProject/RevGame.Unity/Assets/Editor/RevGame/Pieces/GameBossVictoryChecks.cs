@@ -48,7 +48,7 @@ namespace RevGame.Editor
                 require(victory.StepCount == 5 && victory.FinallySteps.Count == 1, "正式击败序列五步与finally契约");
                 var intro = (RevSequenceDefinition)typeof(GameFlow).GetField("BossIntroSequence", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 require(intro.StepCount == 5 && intro.FinallySteps.Count == 1, "正式入场五步与finally契约");
-                require(intro.Steps[2].Name == "章节纹章显影" && intro.Steps[3].Name == "镜头完整拉回" && intro.Steps[4].Name == "闪烁登场与棋盘舞动", "入场显影、拉回镜头和棋盘舞动依次完成");
+                require(intro.Steps[2].Name == "武器接光与主将落位" && intro.Steps[3].Name == "镜头完整拉回" && intro.Steps[4].Name == "闪烁登场与棋盘舞动", "武器接光、拉回镜头和棋盘舞动依次完成");
                 // 固定节点验收真实框架顺序、源互斥和中断finally；不假装已跑正式Play演出。
                 var order = new List<string>();
                 object source = new object();

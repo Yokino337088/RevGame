@@ -36,6 +36,33 @@ namespace RevGame.View
             }
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>在原棋盘采集当前分镜，未进入指定章时返回等待状态。</summary>
+        public static System.Collections.Generic.Dictionary<string, object> ReadPortraitFrame(int chapter)
+        {
+            var result = new System.Collections.Generic.Dictionary<string, object>
+            {
+                ["chapter"] = chapter, ["stage"] = "board", ["entryBeat"] = 0, ["exitBeat"] = 0,
+                ["progress"] = 0f, ["sourceFrame"] = 0, ["surfaceMatches"] = false
+            };
+            BoardView board = FindObjectOfType<BoardView>();
+            GamePresentation presentation = FindObjectOfType<GamePresentation>();
+            if (board != null && board.BossArtChapter == chapter)
+            {
+                PieceView view = board._introBoss != null ? board._introBoss : board._victoryBoss;
+                view?.ReadPortraitFrame(result);
+            }
+            Camera camera = presentation == null ? null : presentation.PortraitCamera;
+            if (camera != null)
+            {
+                Vector3 pos = camera.transform.position;
+                result["x"] = pos.x;
+                result["y"] = pos.y;
+                result["size"] = camera.orthographicSize;
+                result["roll"] = Mathf.DeltaAngle(0, camera.transform.eulerAngles.z);
+            }
+            return result;
+        }
+
         /// <summary>读取在场主将实际租用的章节原画、两个材质和十招轮换。可单独等待真实施法片被绘制。</summary>
         public string InspectBossShowcase(int chapter, int stage)
         {
@@ -55,16 +82,16 @@ namespace RevGame.View
             Material body = _bossArt.DeathMaterial;
             Material aura = _bossArt.DeathAuraMaterial;
             Texture mask = body != null && body.HasProperty("_ShowcaseMap") ? body.GetTexture("_ShowcaseMap") : null;
-            if (mask == null || mask.name != "BossShowcaseMasks" || mask.width != 576 || mask.height != 384
+            if (mask == null || mask.name != "BossShowcaseMasks" || mask.width != 1024 || mask.height != 768
                 || aura == null || aura.GetTexture("_ShowcaseMap") != mask || !body.shader.isSupported || !aura.shader.isSupported)
             {
-                throw new System.InvalidOperationException("当前主将的原画或纹章材质尚未正确装配");
+                throw new System.InvalidOperationException("当前主将原画、武器遮罩或八帧表面数据尚未正确装配");
             }
             if (stage == 1)
             {
-                foreach (BossSkillFxView fx in _bossFx)
+                foreach (PieceView view in _pieces.Values)
                 {
-                    if (fx.ShowsChapterCrest(chapter, mask))
+                    if (view != null && view.BossAppearanceChapter == chapter && view.CastingOnSurface(mask))
                     {
                         return "casting";
                     }

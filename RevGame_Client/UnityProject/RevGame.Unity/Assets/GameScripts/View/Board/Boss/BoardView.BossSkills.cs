@@ -43,9 +43,6 @@ namespace RevGame.View
             if (_pieces.TryGetValue(info.BossId, out PieceView boss))
             {
                 boss.PlayAttackPulse();
-            }
-            if (BossSkillCatalog.IsSpecial(info.Kind) && boss != null)
-            {
                 boss.PlayBossCharge(info.Kind, info.Windup);
             }
             SpawnBossFx(info, true);
@@ -70,12 +67,9 @@ namespace RevGame.View
                 }
                 boss.PlayAttackPulse();
             }
-            if (BossSkillCatalog.IsSpecial(info.Kind))
+            if (info.Index == 0 && boss != null)
             {
-                if (boss != null)
-                {
-                    boss.PlayBossCharge(info.Kind, .6f, windingUp: false);
-                }
+                boss.PlayBossCharge(info.Kind, .46f, windingUp: false);
             }
 
             PlayBossBoardWave(info);
@@ -166,6 +160,12 @@ namespace RevGame.View
                 return;
             }
             int generation = _effectGeneration;
+            // 只采事件发生时的武器挂点。异步池回调晚到时也不能把弹道起点拖到主将的新位置。
+            Vector3? muzzle = null;
+            if (!telegraph && info.Index == 0 && _pieces.TryGetValue(info.BossId, out PieceView caster))
+            {
+                muzzle = caster.BossWeaponPosition();
+            }
             _pendingBossFx++;
             GamePoolRequests.GetAsync<BossSkillFxView>(fx =>
             {
@@ -184,7 +184,7 @@ namespace RevGame.View
                     return;
                 }
                 _bossFx.Add(fx);
-                fx.Play(info, telegraph, OnBossFxFinished, chapter: BossArtChapter);
+                fx.Play(info, telegraph, OnBossFxFinished, chapter: BossArtChapter, muzzle: muzzle);
             }, _viewRoot);
         }
         /// <summary>动画完整播完才会走到这里；中途回池用 Kill(false)，不会重复回池。</summary>

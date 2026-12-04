@@ -32,6 +32,8 @@ namespace RevGame.Flow
         private Tween _victoryTween;
         /// <summary>本次演出独有的声音句柄；取消只停止自己，不能停止其它业务音效。</summary>
         private RevSoundHandle _victorySound;
+        /// <summary>本章解体重音的独立句柄，取消时不影响场景已登记的其它技能声音。</summary>
+        private RevSoundHandle _victoryContact;
         private float _victoryOldTimeScale;
         private int _victoryVersion;
         /// <summary>只有本演出启动的剧情才由取消收尾关闭，避免误关其它开发预览。</summary>
@@ -109,12 +111,18 @@ namespace RevGame.Flow
         private async RevTask VictoryDeathAsync()
         {
             BossVictoryStage = "death";
-            _victoryBoard.BeginVictoryDeath(_victoryInfo);
-            _victorySound = RevSound.Play("BossExit", volume: .5f);
+            _victoryBoard.BeginVictoryDeath(_victoryInfo, _victoryPresentation);
+            _victorySound = RevSound.Play("BossExit", volume: .33f);
+            bool sounded = false;
             await VictoryTweenAsync(_victoryBoard.VictoryDeathSeconds, value =>
             {
                 _victoryBoard.SetVictoryDeathProgress(value);
                 _victoryPresentation.SetBossFocus(VictoryCenter, _victoryInfo.BodySize, 1f, _victoryInfo.Chapter, value, true);
+                if (!sounded && BossPortraitShot.ContactAt(_victoryInfo.Chapter, true, value) is string cue)
+                {
+                    sounded = true;
+                    _victoryContact = RevSound.Play(cue, volume: .34f);
+                }
             });
             _victoryBoard.ReleaseVictoryBoss();
             Time.timeScale = _victoryOldTimeScale;
@@ -223,6 +231,8 @@ namespace RevGame.Flow
             _victoryTween?.Kill(false);
             _victoryTween = null;
             RevSound.Stop(_victorySound);
+            RevSound.Stop(_victoryContact);
+            _victoryContact = default;
             _victorySound = default;
             RevSound.Unload("BossExit");
             Time.timeScale = _victoryOldTimeScale;

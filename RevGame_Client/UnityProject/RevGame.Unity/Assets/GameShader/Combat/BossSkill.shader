@@ -29,7 +29,6 @@ Shader "RevGame/Combat/BossSkill"
         [PerRendererData] _MainTex ("特效贴图（图集页）", 2D) = "white" {}
         _Color ("整体颜色", Color) = (1,1,1,1)
         [PerRendererData] _Mode ("效果模式 0~25", Float) = 4
-        _ShowcaseMap ("六章施法纹章分层", 2D) = "black" {}
         _Intensity ("能量亮度（不依赖Bloom）", Range(0.5,3)) = 1.65
         _Contrast ("暗色轮廓强度（浅色棋盘可读性）", Range(0,1)) = 0.8
         _OutlineWidth ("法纹与冲击环粗度", Range(0.05,0.24)) = 0.13
@@ -75,7 +74,6 @@ Shader "RevGame/Combat/BossSkill"
             float4 _FxUV;
             // 由一次技能租约写入：轮廓、密度、推进速度、宽度。
             float4 _SkillPattern;
-            #include "../BossDeath/BossShowcaseInk.cginc"
 
             // ---------------- 噪声工具（不依赖额外贴图，不增加采样） ----------------
             float Hash(float2 p)
@@ -564,15 +562,21 @@ Shader "RevGame/Combat/BossSkill"
                 }
                 else if (_Mode > 24.5)
                 {
-                    bool warning = _SkillPattern.w < 0;
-                    float beat = warning ? smoothstep(0, 1, t) : 1 - (1 - t) * (1 - t);
-                    float2 crestUV = p * (warning ? lerp(.79, 1.03, beat) : lerp(1.05, .73, beat));
-                    // 招式控制收束方向和扫光速度。明线划过之后留暗边，玩家仍能读出主将身体。
-                    crestUV.x += crestUV.y * _SkillPattern.z * (1 - beat) * .13;
-                    half4 ink = ShowcaseInk(crestUV * .5 + .5, _Shape);
-                    half glint = saturate(1 - abs(dot(crestUV, float2(.58, .70)) - lerp(-.85, .85, beat)) * 3.7);
-                    fx = ShowcaseMetal(ink, _Tint.rgb, lerp(_Tint.rgb, float3(1,.95,.83), .83), glint);
-                    fx.a *= smoothstep(0, warning ? .22 : .045, t) * (1 - smoothstep(warning ? .78 : .32, 1, t));
+                    // 横向坐标从武器实际位置向外增长。形状只在这段短轨迹中变化。
+                    float head = lerp(.08, 1.05, sqrt(t));
+                    float width = (1-smoothstep(.15,1,uv.x))*.44+.07;
+                    float bend = 0;
+                    if (_Shape < 1.5) bend = sin(uv.x*2.9)*.22;
+                    else if (_Shape < 2.5) width *= .48;
+                    else if (_Shape < 3.5) bend = sin(uv.x*8-t*5)*.32;
+                    else if (_Shape < 4.5) bend = sign(p.y)*sin(uv.x*3.14)*.39;
+                    else if (_Shape < 5.5) bend = (frac(uv.x*3.2)-.5)*.30;
+                    else bend = sin(uv.x*6.3+t*4)*.24;
+                    half spine = 1-smoothstep(0,width,abs(p.y-bend));
+                    half span = smoothstep(-.04,.12,uv.x)*(1-smoothstep(head-.10,head,uv.x));
+                    half heat = spine*spine;
+                    fx = float4(lerp(_Tint.rgb*.45,lerp(_Tint.rgb,float3(1,.96,.88),.70),heat),
+                        spine*span*(1-smoothstep(.35,1,t)));
                 }
                 else if (_Mode < 15.5 || _SkillPattern.x > 0.0)
                 {

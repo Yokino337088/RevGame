@@ -14,6 +14,29 @@ namespace RevGame.View
         private bool _bossArriving;
         /// <summary>每帧只改同一个参数块中的阶段，不创建材质实例。</summary>
         private static readonly int ArrivalId = Shader.PropertyToID("_Arrival");
+        /// <summary>演出开始时真正显示的帧和排序。退场预演、取消与复用都交还这一份状态。</summary>
+        private Sprite _portraitRestFrame;
+        /// <summary>原画在本章八帧中的起点，进度驱动的换帧不会改写普通待机时钟。</summary>
+        private int _portraitFirstFrame;
+        /// <summary>特写期间主将位于棋盘与其它棋子之前，退出后恢复原本的遮挡次序。</summary>
+        private int _portraitRestOrder;
+        /// <summary>舞台网格覆盖横屏特写，Shader 只在身体附近读取轮廓，外围只画环境色。</summary>
+        private const float PortraitRoomScale = 12f;
+        /// <summary>身体表面数据页在 8 列 6 行中的当前矩形。</summary>
+        private static readonly int SurfaceTileId = Shader.PropertyToID("_SurfaceTile");
+        /// <summary>只读章节材质持有的线性表面页，离场后随原章节资源租约释放。</summary>
+        private Texture _bossSurfaceMap;
+        /// <summary>演出期间借当前章已经加载的场景原画，归池前释放视图引用。</summary>
+        private Texture _portraitScenery;
+        /// <summary>原画在章节纹理中的范围，第一章使用 Sprite Atlas 时必须约束采样。</summary>
+        private Vector4 _portraitSceneryRect;
+
+        /// <summary>只记录当前对局的借用引用，表面光照每帧与这个场景使用同一束主题色。</summary>
+        internal void BindPortraitScenery(Texture texture, Vector4 rect)
+        {
+            _portraitScenery = texture;
+            _portraitSceneryRect = rect;
+        }
         /// <summary>首次演出缓存附属渲染层；出生末尾还原其可见状态，死亡回池不重新点亮血条/底座。</summary>
         private SpriteRenderer[] _bossDecorations;
         private bool[] _bossDecorationEnabled;
@@ -30,7 +53,28 @@ namespace RevGame.View
             }
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>读取原画材质刚提交的进度，只在角色与纹章同时可见的中段允许验收取帧。</summary>
+        /// <summary>把实际提交给身体的时钟、角色原帧与数据页绑定写入取样回执。</summary>
+        internal void ReadPortraitFrame(System.Collections.Generic.Dictionary<string, object> result)
+        {
+            if (!_bossDeathActive || bodyRenderer == null)
+            {
+                return;
+            }
+            float t = _bossDeathProperties.GetFloat("_Progress");
+            int beat = t >= .10f && t <= .28f ? 1 : t >= .40f && t <= .57f ? 2 : t >= .71f && t <= .88f ? 3 : 0;
+            int frame = System.Array.IndexOf(_bossArt.Frames, bodyRenderer.sprite);
+            Vector4 tile = _bossDeathProperties.GetVector(SurfaceTileId);
+            result["stage"] = _bossArriving ? "entry" : "exit";
+            result[_bossArriving ? "entryBeat" : "exitBeat"] = beat;
+            result["progress"] = t;
+            result["chapterScenery"] = _portraitScenery != null;
+            result["sourceFrame"] = frame + 1;
+            result["surfaceMatches"] = frame >= 0 && bodyRenderer.sharedMaterial.GetTexture("_ShowcaseMap") == _bossSurfaceMap
+                && _bossSurfaceMap != null && tile == SurfaceRect(bodyRenderer.sprite, frame)
+                && _bossDeathAura.sortingOrder < bodyRenderer.sortingOrder;
+        }
+
+        /// <summary>读取原画材质刚提交的进度，在原画变形与舞台光同时可见的中段允许取帧。</summary>
         public bool AtShowcaseBeat(bool arriving)
         {
             if (!_bossDeathActive || _bossArriving != arriving || _bossDeathAura == null || !_bossDeathAura.enabled)
@@ -73,8 +117,14 @@ namespace RevGame.View
                 renderer.enabled = false;
             }
         }
-        /// <summary>图集UV随当前帧绑定，材质直接借章节共享资产，所有进度写参数块，不访问renderer.material。</summary>
+        /// <summary>以当前活帧作为击败首帧，向前播放物质破碎和镜头跟随。</summary>
         public void BeginBossDeath()
+        {
+            BeginPortrait(false);
+        }
+
+        /// <summary>入场和离场共用资源借还。各自的镜头、原画变形和遮罩按独立时间轨计算。</summary>
+        private void BeginPortrait(bool arriving)
         {
             if (_bossDeathActive)
             {
@@ -91,6 +141,11 @@ namespace RevGame.View
             }
             // 棋盘在致死事实时已Hold；不要再次保存全false的附属层状态，出生也复用此停止入口。
             HoldBossDefeat();
+            _bossArriving = arriving;
+            _portraitRestFrame = bodyRenderer.sprite;
+            _portraitFirstFrame = Mathf.Max(0, System.Array.IndexOf(_bossArt.Frames, _portraitRestFrame));
+            _portraitRestOrder = bodyRenderer.sortingOrder;
+            bodyRenderer.sortingOrder = Mathf.Max(120, _portraitRestOrder);
             _bossRestMaterial = bodyRenderer.sharedMaterial;
             bodyRenderer.sharedMaterial = _bossArt.DeathMaterial;
             _bossDeathProperties ??= new MaterialPropertyBlock();
@@ -105,19 +160,11 @@ namespace RevGame.View
             _bossDeathAura.sprite = bodyRenderer.sprite;
             _bossDeathAura.sharedMaterial = _bossArt.DeathAuraMaterial;
             _bossDeathAura.sortingLayerID = bodyRenderer.sortingLayerID;
-            _bossDeathAura.sortingOrder = bodyRenderer.sortingOrder + 1;
+            _bossDeathAura.sortingOrder = bodyRenderer.sortingOrder - 1;
             _bossDeathAura.transform.localPosition = bodyRenderer.transform.localPosition;
-            // 外层最多略超出身体；第五章雪花与身体同尺寸，由Shader控制22%透明度。
-            float auraScale = _bossArt.Chapter == 5 ? 1f : 1.12f;
-
-            // 第六章可在专属材质配置圣光范围；只在演出开始读一次，不克隆材质或改变Boss占格。
-            if (_bossArt.DeathAuraMaterial.HasProperty("_AuraScale"))
-            {
-                auraScale = Mathf.Clamp(_bossArt.DeathAuraMaterial.GetFloat("_AuraScale"), 1f, 2.5f);
-            }
-            _bossDeathAura.transform.localScale = bodyRenderer.transform.localScale * auraScale;
-            _bossDeathAura.enabled = true;
-            SetBossDeathProgress(0);
+            _bossDeathAura.transform.localRotation = bodyRenderer.transform.localRotation;
+            _bossDeathAura.transform.localScale = bodyRenderer.transform.localScale * PortraitRoomScale;
+            SetPortraitProgress(0);
         }
         public float BossDeathSeconds
         {
@@ -133,18 +180,10 @@ namespace RevGame.View
                 return bodyRenderer != null && bodyRenderer.sprite != null && bodyRenderer.sprite.texture != null;
             }
         }
-        /// <summary>冻结当前原画帧，在身后展开本章纹章，再用定向轮廓光从剪影显出原色。</summary>
+        /// <summary>从本章武器的接光面开始显形，前进到正常待机的原画位置。</summary>
         public void BeginBossBirth()
         {
-            if (_bossDeathActive)
-            {
-                return;
-            }
-            BeginBossDeath();
-            _bossArriving = true;
-            _bossDeathAura.sortingOrder = bodyRenderer.sortingOrder - 1;
-            _bossDeathAura.transform.localScale = bodyRenderer.transform.localScale * 1.62f;
-            SetBossDeathProgress(0);
+            BeginPortrait(true);
         }
         /// <summary>入场结束仍是活棋，恢复共享材质与计时监听；死亡则由回池清理，绝不能恢复死亡对象。</summary>
         public void FinishBossBirth()
@@ -182,21 +221,52 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>纯视觉进度0～1来自非缩放演出时间；body与外部光晕共享同一时间轴。</summary>
+        /// <summary>保留原有退场调用入口，击败序列按正向实际时间推进。</summary>
         public void SetBossDeathProgress(float progress)
+        {
+            SetPortraitProgress(progress);
+        }
+
+        /// <summary>按正向时间提交这一拍的角色帧、武器浮雕和场景。入场与退场分别选用自己的材质轨。</summary>
+        public void SetPortraitProgress(float progress)
         {
             if (!_bossDeathActive || bodyRenderer == null)
             {
                 return;
             }
-            Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(bodyRenderer.sprite);
+            float time = Mathf.Clamp01(progress);
+            int stride = _bossArriving ? Mathf.RoundToInt(Mathf.Sin(time * Mathf.PI) * 6f) : Mathf.FloorToInt(time * 6f);
+            int index = 7 - Mathf.Abs((_portraitFirstFrame + stride) % 14 - 7);
+            Sprite frame = _bossArt.Frames[index];
+            if (bodyRenderer.sprite != frame)
+            {
+                bodyRenderer.sprite = frame;
+                _bossDeathAura.sprite = frame;
+            }
+            Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(frame);
             _bossDeathProperties.Clear();
             _bossDeathProperties.SetFloat(ArrivalId, _bossArriving ? 1f : 0f);
-            _bossDeathProperties.SetFloat("_Progress", Mathf.Clamp01(progress));
+            _bossDeathProperties.SetFloat("_Progress", time);
+            _bossDeathProperties.SetFloat("_ShellScale", PortraitRoomScale);
+            _bossDeathProperties.SetVector(SurfaceTileId, SurfaceRect(frame, index));
+            if (_portraitScenery != null)
+            {
+                _bossDeathProperties.SetTexture("_StageScenery", _portraitScenery);
+                _bossDeathProperties.SetVector("_SceneryRect", _portraitSceneryRect);
+            }
+            _bossDeathAura.enabled = time > .001f && time < .999f;
             _bossDeathProperties.SetVector("_FrameUV", new Vector4(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y));
             _bossDeathProperties.SetTexture("_MainTex", bodyRenderer.sprite.texture);
             bodyRenderer.SetPropertyBlock(_bossDeathProperties);
             _bossDeathAura.SetPropertyBlock(_bossDeathProperties);
+        }
+        /// <summary>把精灵图集有效矩形映回原画坐标后，再定位数据页。八帧分别拥有自己的武器遮罩。</summary>
+        private Vector4 SurfaceRect(Sprite frame, int index)
+        {
+            Vector4 pad = UnityEngine.Sprites.DataUtility.GetPadding(frame);
+            Vector2 size = frame.rect.size;
+            return new Vector4((1f - (pad.x + pad.z) / size.x) / 8f, (1f - (pad.y + pad.w) / size.y) / 6f,
+                (index + pad.x / size.x) / 8f, (6 - _bossArt.Chapter + pad.y / size.y) / 6f);
         }
         /// <summary>正常结束与取消共用；回池恢复原材质，清掉动态帧和引用，后续普通棋子不带死亡Shader。</summary>
         private void ClearBossDeath()
@@ -204,16 +274,20 @@ namespace RevGame.View
             if (_bossDeathActive && bodyRenderer != null)
             {
                 bodyRenderer.sharedMaterial = _bossRestMaterial;
+                bodyRenderer.sortingOrder = _portraitRestOrder;
                 bodyRenderer.SetPropertyBlock(null);
                 InvalidateBossShaderSubmission();
                 // 清掉Boss参数块后无条件重新绑定同帧，让Unity重建Atlas采样；取消/出生末帧也不能白闪。
-                Sprite frame = bodyRenderer.sprite;
+                Sprite frame = _portraitRestFrame;
                 bodyRenderer.sprite = null;
                 bodyRenderer.sprite = frame;
             }
             _bossDeathActive = false;
             _bossArriving = false;
             _bossRestMaterial = null;
+            _portraitRestFrame = null;
+            _portraitScenery = null;
+            _bossDeathProperties?.Clear();
             _bossHeld = false;
 
             if (_bossDeathAura != null)

@@ -44,13 +44,23 @@ namespace RevGame.Bootstrap
         /// <summary>RegisterAll唯一调用，全部名称归同一注册账本；正式发布不编译这些入口。</summary>
         private static void RegisterBossChapterCommands()
         {
+            const string portraitSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6}},\"required\":[\"chapter\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.boss.portrait-frame", "读实际运镜、原画帧与武器表面绑定", portraitSchema,
+                json => BoardView.ReadPortraitFrame(JsonUtility.FromJson<ShowcaseQuery>(json).chapter), readOnly: true, owner: Registered);
+            RegisterCommand("RevGame/Boss分镜取样", "读取本章入退场的实际位置、景别、横滚、原画帧和表面绑定", args =>
+            {
+                int chapter = args.Int(0, 1);
+                ValidateBossChapter(chapter);
+                var shot = BoardView.ReadPortraitFrame(chapter);
+                return string.Join(" ", System.Linq.Enumerable.Select(shot, field => field.Key + "=" + field.Value));
+            }, RevGMArg.Int("章节", 1));
             const string querySchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6},\"stage\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":3}},\"required\":[\"chapter\",\"stage\"],\"additionalProperties\":false}";
-            RevRuntimeAutomation.Register("game.boss.showcase-state", "只读原画、纹章、真实演出中段和施法片", querySchema, json =>
+            RevRuntimeAutomation.Register("game.boss.showcase-state", "只读原画、表面数据、真实演出中段和武器蓄力", querySchema, json =>
             {
                 ShowcaseQuery query = JsonUtility.FromJson<ShowcaseQuery>(json);
                 return new System.Collections.Generic.Dictionary<string, object> { ["value"] = InspectShowcase(query.chapter, query.stage) };
             }, readOnly: true, owner: Registered);
-            RegisterCommand("RevGame/Boss演出核验", "读取当前章节的原画、纹章、轮换与攻击数值。0核验准备，1等真实施法，2等入场，3等退场", args =>
+            RegisterCommand("RevGame/Boss演出核验", "读取当前章节的原画、武器表面、轮换与攻击数值。0核验准备，1等真实施法，2等入场，3等退场", args =>
             {
                 int chapter = args.Int(0);
                 int stage = args.Int(1, 0);

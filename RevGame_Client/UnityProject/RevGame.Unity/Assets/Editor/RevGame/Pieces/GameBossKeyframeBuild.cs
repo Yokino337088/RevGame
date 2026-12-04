@@ -11,6 +11,8 @@ namespace RevGame.Editor
     public static class GameBossKeyframeBuild
     {
         private static readonly string[] Roles = { "Swordman", "Archer", "MageWater", "Assassin", "Shield", "Priest" };
+        /// <summary>每帧完整原画宽高与每世界单位像素数一致。放大镜头增加细节，棋盘上的世界尺寸保持一致。</summary>
+        private const int NativeFrameSize = 640;
         /// <summary>只写Boss独立美术配置，普通PieceArtConfig不引用新帧，避免进入战斗时六章全加载。</summary>
         public static string Configure()
         {
@@ -38,7 +40,7 @@ namespace RevGame.Editor
                     }
                     importer.textureType = TextureImporterType.Sprite;
                     importer.spriteImportMode = SpriteImportMode.Single;
-                    importer.spritePixelsPerUnit = 384f;
+                    importer.spritePixelsPerUnit = NativeFrameSize;
                     importer.spritePivot = new Vector2(.5f, .5f);
                     var spriteSettings = new TextureImporterSettings();
                     importer.ReadTextureSettings(spriteSettings);
@@ -50,7 +52,7 @@ namespace RevGame.Editor
                     importer.mipmapEnabled = false;
                     importer.isReadable = false;
                     importer.alphaIsTransparency = true;
-                    importer.maxTextureSize = 512;
+                    importer.maxTextureSize = 1024;
                     importer.SaveAndReimport();
                     frames[frame] = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 }
@@ -73,7 +75,7 @@ namespace RevGame.Editor
                 EditorUtility.SetDirty(config);
                 AssetDatabase.SaveAssetIfDirty(config);
             }
-            return "六章Boss各8张关键帧已装配；384px、统一中心、往返播放，普通棋子配置不变";
+            return "六章各八张 640px 原生关键帧已装配，原画共用同一中心和单位尺寸";
         }
         public static string Check()
         {
@@ -98,7 +100,8 @@ namespace RevGame.Editor
                     string framePath = AssetDatabase.GetAssetPath(sprite);
                     string expected = "atlas_" + BossChapterArtConfig.AtlasName(chapter).ToLowerInvariant();
 
-                    if (AssetDatabase.GetImplicitAssetBundleName(framePath) != expected || Mathf.Abs(sprite.pixelsPerUnit - 384) > .001f)
+                    if (AssetDatabase.GetImplicitAssetBundleName(framePath) != expected || Mathf.Abs(sprite.pixelsPerUnit - NativeFrameSize) > .001f
+                        || sprite.rect.width != NativeFrameSize || sprite.rect.height != NativeFrameSize)
                     {
                         throw new InvalidOperationException("Boss帧分包/尺寸异常：" + framePath);
                     }

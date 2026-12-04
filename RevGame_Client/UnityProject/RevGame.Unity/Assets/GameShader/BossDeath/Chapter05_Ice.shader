@@ -7,7 +7,11 @@ Shader "RevGame/BossDeath/Chapter05_Ice"
  [PerRendererData] _FrameUV ("帧图集矩形",Vector)=(0,0,1,1)
  [PerRendererData] _Progress ("死亡演出进度",Range(0,1))=0
  [PerRendererData] _Arrival ("独立入场时间轴",Float)=0
- _ShowcaseMap ("六章纹章分层",2D)="black"{}
+ _ShowcaseMap ("八帧原画浮雕与武器遮罩",2D)="gray"{}
+ [PerRendererData] _SurfaceTile ("帧在表面数据页中的范围",Vector)=(.125,.1666667,0,0)
+ [PerRendererData] _StageScenery ("本章场景原画",2D)="black"{}
+ [PerRendererData] _SceneryRect ("场景图集矩形",Vector)=(0,0,0,0)
+ [PerRendererData] _ShellScale ("舞台与原画的比例",Float)=1
  _Overlay ("外部魔法光晕",Float)=0
  _Intensity ("特效强度",Range(0,3))=1.4
  _Detail ("噪声/纹理密度",Range(2,32))=12
@@ -29,30 +33,6 @@ Shader "RevGame/BossDeath/Chapter05_Ice"
  #pragma fragment ShowcaseFrag
  #pragma multi_compile _ ETC1_EXTERNAL_ALPHA
  #include "BossDeathCommon.cginc"
- fixed4 Frag(v2f i):SV_Target {
- float2 uv=DeathLocal(i.texcoord);float2 p=uv-.5;float t=saturate(_Progress);fixed4 source=DeathSource(i);
-// 退场按t正向冻结，登场按t逆向融冰；同一表面进度保证不是一层雪花贴片冒充冰壳。
-float envelope=Envelope(t);
-float frostNoise=DeathNoise(uv*_Detail);
-float meltFront=uv.y*.62+frostNoise*.23;
-float ice=smoothstep(meltFront-.10,meltFront+.10,t*1.35);
-float cracks=pow(saturate(1-abs(sin(uv.x*29+sin(uv.y*15)*3))),12);
-float facets=.45+.55*DeathNoise(floor(uv*13));
-float keep=1-smoothstep(.80,1,t);
-if(_Overlay>.5)
-{
- // 雪花维持同体型和22%透明度；视觉冲击来自身体冰壳融化，不再把大雪花压在脸上。
- float snow=Snowflake(p*.8);
- return DeathOverlay(lerp(_Primary.rgb,_Secondary.rgb,.45),snow*envelope*.22,uv);
-}
-// 冰壳带冷蓝折射、晶面和细裂纹；仍保留原图45%的色彩细节，不画不透明白色覆盖片。
-float3 frozen=source.rgb*.45+lerp(_Primary.rgb*.65,_Secondary.rgb*.9,facets)*.55;
-float3 color=lerp(source.rgb,frozen,ice*.90);
-float thawEdge=exp(-abs(meltFront-t*1.35)*24)*envelope;
-color+=_Secondary.rgb*(cracks*ice*.16+thawEdge*.32)*envelope;
-return DeathFinish(color,source.a*keep);
-
- }
  #define SHOWCASE_CHAPTER 5
  #include "BossShowcaseStage.cginc"
  ENDCG

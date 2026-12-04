@@ -31,6 +31,7 @@ namespace RevGame.View
             }
             art.Validate(art.Chapter);
             _bossArt = art;
+            _bossSurfaceMap = art.DeathMaterial.GetTexture("_ShowcaseMap");
             _normalBodyScale = _bodyRestScale;
             _bodyRestScale = _normalBodyScale * art.BodyScale;
 
@@ -99,6 +100,9 @@ namespace RevGame.View
                 return;
             }
             _bossArt = null;
+            _bossSurfaceMap = null;
+            _visualProperties?.SetVector(SurfaceTileId, Vector4.zero);
+            _visualProperties?.SetTexture("_ShowcaseMap", Texture2D.grayTexture);
             _bodyRestScale = _normalBodyScale;
 
             if (bodyRenderer != null)

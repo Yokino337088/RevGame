@@ -62,10 +62,12 @@ namespace RevGame.View
             _victoryBossPreview = true;
             view.HoldBossDefeat();
         }
-        public void BeginVictoryDeath(BossDefeatedInfo info)
+        /// <summary>胜利与预览共用本章环境和独立退场轨，已结算的棋子只借视图到离场结束。</summary>
+        public void BeginVictoryDeath(BossDefeatedInfo info, GamePresentation presentation = null)
         {
             PrepareVictoryBoss(info);
             _victoryBoss.BeginBossDeath();
+            presentation?.BindPortraitScenery(_victoryBoss, info.Chapter);
         }
         public void SetVictoryDeathProgress(float value)
         {

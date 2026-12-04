@@ -6,24 +6,38 @@ namespace RevGame.View
     {
         private Vector3 _bossFocusPosition;
         private float _bossFocusSize, _bossFocusBlend;
-        /// <summary>六章镜头的横移、升降和镜头远近，以原画尺寸为单位。顺序为星剑、日翼、潮眼、双牙、冰冠、圣门。</summary>
-        private static readonly Vector3[] ChapterShots =
-        {
-            new Vector3(-.21f, -.12f, .88f), new Vector3(.02f, -.24f, .95f),
-            new Vector3(.23f, -.04f, 1.02f), new Vector3(-.27f, .07f, .88f),
-            new Vector3(.05f, .23f, 1.03f), new Vector3(0f, -.28f, 1.10f)
-        };
+        /// <summary>本次镜头接手前的世界旋转，用于在结束、中断或换场时精确还原。</summary>
+        private Quaternion _beforePortraitRotation;
+        /// <summary>只有演出持有镜头时才写横滚，普通对局继续使用原机位。</summary>
+        private bool _ownsPortraitRotation;
+        /// <summary>本帧实际横滚角，背景按它计算覆盖范围，避免旋转时露出黑角。</summary>
+        private float _portraitRoll;
+        /// <summary>当前相机接管的战斗读数组，结束时恢复原透明度。</summary>
+        private RevGame.UI.BattleHudPanel _portraitHud;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>取样接口读取实际出图相机；镜头位置、尺寸与横滚都以本帧提交的值为准。</summary>
+        internal Camera PortraitCamera => boardCamera;
+#endif
 
         /// <summary>从宽景移向主将，入场在原画显现时归中，退场在碎裂后抽远。变化由主时间轴驱动。</summary>
         public void SetBossFocus(Vector3 position, int bodySize, float blend, int chapter, float progress, bool exiting)
         {
-            Vector3 shot = ChapterShots[chapter - 1];
-            float travel = Mathf.SmoothStep(0f, 1f, progress);
-            float drift = exiting ? -travel * .75f : 1f - travel;
+            Vector4 shot = BossPortraitShot.Sample(chapter, exiting, progress);
             float size = Mathf.Max(1.25f, bodySize * .83f);
-            _bossFocusPosition = position + new Vector3(shot.x, shot.y, 0) * (drift * size);
-            _bossFocusSize = size * (exiting ? Mathf.Lerp(shot.z, 1.23f, travel) : Mathf.Lerp(1.16f, shot.z, travel));
+            _bossFocusPosition = position + new Vector3(shot.x, shot.y, 0) * size;
+            _bossFocusSize = size * shot.z;
             _bossFocusBlend = Mathf.Clamp01(blend);
+            if (!_ownsPortraitRotation && boardCamera != null)
+            {
+                _beforePortraitRotation = boardCamera.transform.rotation;
+                _portraitHud = Revolution.RevUI.Get<RevGame.UI.BattleHudPanel>();
+                _ownsPortraitRotation = true;
+            }
+            _portraitRoll = shot.w * _bossFocusBlend;
+            if (_portraitHud != null)
+            {
+                _portraitHud.SetPortraitBlend(_bossFocusBlend);
+            }
             FitCamera();
         }
         /// <summary>从已叠加震动的基础姿态计算本帧特写。调用者统一提交结果，避免同一帧先写基础姿态再覆盖。</summary>
@@ -45,9 +59,21 @@ namespace RevGame.View
                 return _bossFocusBlend <= 0f;
             }
         }
+        /// <summary>交还世界旋转，立即重算原棋盘的布局。重复清理不改动其它相机的姿态。</summary>
         public void ClearBossFocus()
         {
             _bossFocusBlend = 0;
+            _portraitRoll = 0;
+            if (_ownsPortraitRotation && boardCamera != null)
+            {
+                boardCamera.transform.rotation = _beforePortraitRotation;
+            }
+            _ownsPortraitRotation = false;
+            if (_portraitHud != null)
+            {
+                _portraitHud.SetPortraitBlend(0f);
+                _portraitHud = null;
+            }
 
             if (boardCamera != null)
             {

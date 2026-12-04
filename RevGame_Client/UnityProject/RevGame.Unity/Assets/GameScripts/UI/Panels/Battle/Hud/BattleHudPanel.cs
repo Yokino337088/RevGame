@@ -23,6 +23,45 @@ namespace RevGame.UI
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal, CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed partial class BattleHudPanel : RevUIPanel
     {
+        /// <summary>特写收起回合、积分、增益读数，返回和设置按钮仍归原按钮处理。</summary>
+        private CanvasGroup[] _portraitReadouts;
+        /// <summary>进镜之前各组的真实透明度。退出和取消都还原这三个值。</summary>
+        private readonly float[] _readoutStartAlpha = new float[3];
+        /// <summary>记录本轮分镜是否已接管读数的可见度。</summary>
+        private bool _portraitReadoutsHeld;
+
+        /// <summary>跟随镜头拉近淡出大块战斗读数，拉回原位时交还，保留各控件自己的启用状态。</summary>
+        public void SetPortraitBlend(float blend)
+        {
+            if (!_portraitReadoutsHeld && blend <= 0)
+            {
+                return;
+            }
+            if (_portraitReadouts == null)
+            {
+                _portraitReadouts = new[] { transform.Find("infoPlate")?.GetComponent<CanvasGroup>(),
+                    transform.Find("scoreFrame")?.GetComponent<CanvasGroup>(), _roundText?.GetComponent<CanvasGroup>() };
+            }
+            for (int i = 0; i < _portraitReadouts.Length; i++)
+            {
+                CanvasGroup readout = _portraitReadouts[i];
+                if (readout == null)
+                {
+                    continue;
+                }
+                if (!_portraitReadoutsHeld)
+                {
+                    _readoutStartAlpha[i] = readout.alpha;
+                }
+                float alpha = _readoutStartAlpha[i] * (1 - blend);
+                if (readout.alpha != alpha)
+                {
+                    readout.alpha = alpha;
+                }
+            }
+            _portraitReadoutsHeld = blend > 0f;
+        }
+
         [RevButtonClick("btnSettings")]
         private void OnSettings()
         {

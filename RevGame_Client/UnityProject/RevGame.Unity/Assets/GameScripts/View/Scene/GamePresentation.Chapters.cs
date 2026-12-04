@@ -287,6 +287,25 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>把当前章节已经载入的原画借给特写舞台。第一章取图集矩形，其余章使用独立原图。</summary>
+        internal void BindPortraitScenery(PieceView actor, int chapter)
+        {
+            if (actor == null || _currentBackground == null || chapter != _activeBackgroundChapter)
+            {
+                return;
+            }
+            Sprite sprite = _currentBackground.Sprite;
+            Vector4 rect = new Vector4(0, 0, 1, 1);
+            Texture2D texture = _currentBackground.Texture;
+            if (chapter == 1)
+            {
+                Vector4 outer = UnityEngine.Sprites.DataUtility.GetOuterUV(sprite);
+                rect = new Vector4(outer.x, outer.y, outer.z - outer.x, outer.w - outer.y);
+                texture = sprite.texture;
+            }
+            actor.BindPortraitScenery(texture, rect);
+        }
+
         /// <summary>提交当前背景的显式采样纹理和表现参数。第一章绑定图集纹理，后续章绑定独立原画。</summary>
         private void UploadChapterStyle()
         {

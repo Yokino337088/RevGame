@@ -1,4 +1,4 @@
-// Boss入场仍由唯一GameFlow编排：准备UI暂隐→就绪→特写→逆向显现→登场弹幕/棋盘舞动→还原。
+// Boss 入场沿本章武器、材质和相机节拍前进；结束后交还准备 UI、棋盘与正常镜头。
 using System;
 using DG.Tweening;
 using RevGame.Core;
@@ -16,7 +16,7 @@ namespace RevGame.Flow
         private static readonly RevSequenceDefinition BossIntroSequence = RevSequence.Create("Boss回合入场", RevSequenceConcurrency.RejectPerSource)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroReadyAsync(), "等待真实棋盘与场景", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroFocusAsync(), "主将特写", cancelOnFailure: true)
-            .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroRevealAsync(), "章节纹章显影", cancelOnFailure: true)
+            .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroRevealAsync(), "武器接光与主将落位", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroReturnCameraAsync(), "镜头完整拉回", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroAnnounceAsync(), "闪烁登场与棋盘舞动", cancelOnFailure: true)
             .Finally(f => f.Do("恢复准备UI与镜头", ctx => ctx.SourceAs<GameFlow>().CleanupBossIntro()))
@@ -30,6 +30,8 @@ namespace RevGame.Flow
         private Tween _introTween;
         /// <summary>本次演出独有的声音句柄；取消只停止自己，不能停止其它业务音效。</summary>
         private RevSoundHandle _introSound;
+        /// <summary>武器接光一拍的短音，结束或跳出时仅停止本次借用的声部。</summary>
+        private RevSoundHandle _introContact;
         /// <summary>版本归本流程；晚到的UI/资源不得显示上一场入场。时间不改Time.timeScale，准备Logic由门禁暂停。</summary>
         private int _introVersion;
         public bool IsBossIntroPlaying
@@ -102,7 +104,7 @@ namespace RevGame.Flow
                 throw new InvalidOperationException("入场没有真实主将");
             }
             SetPrepareHidden(true);
-            _introBoard.BeginBossIntro(_introInfo);
+            _introBoard.BeginBossIntro(_introInfo, _introPresentation);
         }
         private Vector3 IntroCenter
         {
@@ -116,15 +118,21 @@ namespace RevGame.Flow
             BossIntroStage = "focus";
             await IntroTweenAsync(.4f, t => _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, Mathf.SmoothStep(0, 1, t), _introInfo.Chapter, 0f, false));
         }
-        /// <summary>纹章、原画受光和镜头沿同一条非缩放时间轴收束到正面定格。</summary>
+        /// <summary>武器、角色原帧和分镜沿同一条非缩放时间轴收束到正面定格。</summary>
         private async RevTask IntroRevealAsync()
         {
             BossIntroStage = "reveal";
-            _introSound = RevSound.Play("BossEntrance", volume: .55f);
+            _introSound = RevSound.Play("BossEntrance", volume: .36f);
+            bool sounded = false;
             await IntroTweenAsync(_introBoard.BossIntroSeconds, t =>
             {
                 _introBoard.SetBossIntroProgress(t);
                 _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, 1f, _introInfo.Chapter, t, false);
+                if (!sounded && BossPortraitShot.ContactAt(_introInfo.Chapter, false, t) is string cue)
+                {
+                    sounded = true;
+                    _introContact = RevSound.Play(cue, volume: .38f);
+                }
             });
             _introBoard.EndBossIntroVisual();
         }
@@ -219,6 +227,8 @@ namespace RevGame.Flow
             _introTween = null;
             // 取消/换场先停声音再释放，迟到的加载由RevSound处理，不影响战斗其它音效。
             RevSound.Stop(_introSound);
+            RevSound.Stop(_introContact);
+            _introContact = default;
             _introSound = default;
             RevSound.Unload("BossEntrance");
 

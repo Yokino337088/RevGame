@@ -252,6 +252,11 @@ namespace RevGame.View
             // 棋子就只剩一个白色剪影。这里显式把当前帧的图集纹理写进去，shader 才能对序列帧真实采样。
             _visualProperties.SetTexture(MainTexId, sprite.texture);
             _visualProperties.SetVector(DissolveUvId, new Vector4(outer.x, outer.y, outer.z - outer.x, outer.w - outer.y));
+            if (_bossArt != null && _bossSurfaceMap != null && (_bossCharge > 0f || _bossIce > 0f))
+            {
+                _visualProperties.SetTexture("_ShowcaseMap", _bossSurfaceMap);
+                _visualProperties.SetVector(SurfaceTileId, SurfaceRect(sprite, _frameIndex));
+            }
         }
         /// <summary>DOTween 的写入端：0~1 进度只属于此棋子，最后一帧已无火，再清理参数不会跳色。</summary>
         private void SetBirthProgress(float value)

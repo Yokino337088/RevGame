@@ -8,6 +8,10 @@ namespace RevGame.View
     {
         private Tween _bossCastTween, _bossSinkTween;
         private float _bossCharge, _bossIce;
+        /// <summary>武器局部挂点、招式推进方向和蓄力/命中阶段，共用身体参数块保存。</summary>
+        private Vector4 _bossStroke;
+        /// <summary>参数块写入的导光方向与阶段，避免连续两招开始状态碰巧相同而漏提交。</summary>
+        private Vector4 _submittedStroke;
         private Color _bossTint;
         private bool _bossSunk;
         private Vector3 _bossRootScale;
@@ -28,10 +32,12 @@ namespace RevGame.View
         public bool BossHiddenVisual => _bossSunk;
         public float BossIceVisual => _bossIce;
 
-        /// <summary>专属招式的身体涌能随章节变色；冰封终焉保持冰壳直到真实爆炸事件到达。</summary>
+        /// <summary>主将从原画上的武器聚光。命中改为释放轨，冰封终焉在爆炸前保留冰壳。</summary>
         public void PlayBossCharge(BossSkillKind kind, float seconds, bool windingUp = true)
         {
             _bossCastTween?.Kill(false);
+            Vector2 anchor = _bossArt == null ? Vector2.zero : BossPortraitShot.Weapon(_bossArt.Chapter);
+            _bossStroke = new Vector4(anchor.x, anchor.y, BossSkillVisualStyle.For(kind).z, windingUp ? 1f : 0f);
             _bossTint = BossSkillFxView.ExclusiveTint(kind);
             _bossIce = windingUp && kind == BossSkillKind.GlacialAegis ? 1f : 0f;
             _bossCharge = 1f;
@@ -78,7 +84,8 @@ namespace RevGame.View
 
             Texture2D texture = sprite.texture;
             if (ReferenceEquals(_submittedBossSprite, sprite) && ReferenceEquals(_submittedBossTexture, texture)
-                && _submittedBossCharge == _bossCharge && _submittedBossIce == _bossIce && _submittedBossTint.Equals(_bossTint))
+                && _submittedBossCharge == _bossCharge && _submittedBossIce == _bossIce && _submittedBossTint.Equals(_bossTint)
+                && _submittedStroke == _bossStroke)
             {
                 return;
             }
@@ -87,6 +94,7 @@ namespace RevGame.View
             _visualProperties.SetFloat("_BossCharge", _bossCharge);
             _visualProperties.SetFloat("_BossIce", _bossIce);
             _visualProperties.SetColor("_BossTint", _bossTint);
+            _visualProperties.SetVector("_BossStroke", _bossStroke);
             bodyRenderer.SetPropertyBlock(_visualProperties);
             // 先提交再记录，避免图集或其它表现重绑后误认为渲染器仍持有旧的参数。
             _submittedBossSprite = sprite;
@@ -94,6 +102,7 @@ namespace RevGame.View
             _submittedBossCharge = _bossCharge;
             _submittedBossIce = _bossIce;
             _submittedBossTint = _bossTint;
+            _submittedStroke = _bossStroke;
 #if UNITY_EDITOR
             BossShaderWrites++;
 #endif
@@ -120,7 +129,31 @@ namespace RevGame.View
             _bossSunk = false;
             _bossCharge = 0f;
             _bossIce = 0f;
+            _bossStroke = Vector4.zero;
+            _visualProperties?.SetTexture("_ShowcaseMap", Texture2D.grayTexture);
+            _visualProperties?.SetVector(SurfaceTileId, Vector4.zero);
             ApplyBossShader();
         }
+
+        /// <summary>从施法者正在绘制的身体取武器位置，缩放、扑击与换格都沿用同一个精灵变换。</summary>
+        public Vector3 BossWeaponPosition()
+        {
+            if (_bossArt == null || bodyRenderer == null || bodyRenderer.sprite == null)
+            {
+                return transform.position;
+            }
+            Vector2 uv = BossPortraitShot.Weapon(_bossArt.Chapter);
+            Sprite sprite = bodyRenderer.sprite;
+            Vector2 local = (Vector2.Scale(uv, sprite.rect.size) - sprite.pivot) / sprite.pixelsPerUnit;
+            return bodyRenderer.transform.TransformPoint(local);
+        }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>核对真正在屏幕上参与施法的角色帧、线性页与蓄力时间，取帧不创建新特效。</summary>
+        public bool CastingOnSurface(Texture page)
+        {
+            return !_bossDeathActive && _bossCharge > .035f && _bossCharge < .98f && bodyRenderer.isVisible
+                && _visualProperties.GetTexture("_ShowcaseMap") == page && _visualProperties.GetVector(SurfaceTileId).x > 0;
+        }
+#endif
     }
 }
