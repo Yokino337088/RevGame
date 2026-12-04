@@ -142,9 +142,9 @@ namespace RevGame.Editor
         }
         /// <summary>
         /// 构建后按音乐总时长预算包体，避免增加歌曲后仅看总MB误判；短效用每秒与最低包预算兼顾容器开销。
-        /// 音乐上限96kbps加32KB包头，短效32kbps加32KB；这是交付预算不是编码码率，超标必须复核用途/听感。
+        /// Windows 和 Android 沿用 Vorbis 的每秒预算。WebGL 使用 AAC，根据已入库包和 GameCI 实测单独核对体积。
         /// </summary>
-        public static string ValidateBundleBudget(string directory)
+        public static string ValidateBundleBudget(string directory, BuildTarget target = BuildTarget.StandaloneWindows64)
         {
             var seconds = new Dictionary<string, float>(StringComparer.Ordinal);
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -161,6 +161,10 @@ namespace RevGame.Editor
                 counts.TryGetValue(bundle, out int count);
                 counts[bundle] = count + 1;
             }
+            // WebGL 已入库音乐扣除开销后最高约 15,936 B/s，WebGL 短效最高约 4,801 B/s。
+            // 保留少量编码器波动余量，同时继续按实际时长限制每个包。
+            int musicBytesPerSecond = target == BuildTarget.WebGL ? 16500 : 12000;
+            int effectBytesPerSecond = target == BuildTarget.WebGL ? 6000 : 4000;
             long bytes = 0;
             foreach (var entry in seconds)
             {
@@ -171,10 +175,11 @@ namespace RevGame.Editor
                 }
                 long actual = new FileInfo(file).Length;
                 // 多段短音效各有编码头/对齐成本；每段额外4KB预算，不能把几十段声音当成一条连续流估算。
-                long budget = 32768L + counts[entry.Key]*4096L + (long)Math.Ceiling(entry.Value * (entry.Key.StartsWith("audio_bgm", StringComparison.Ordinal) ? 12000 : 4000));
+                int bytesPerSecond = entry.Key.StartsWith("audio_bgm", StringComparison.Ordinal) ? musicBytesPerSecond : effectBytesPerSecond;
+                long budget = 32768L + counts[entry.Key] * 4096L + (long)Math.Ceiling(entry.Value * bytesPerSecond);
                 if (actual > budget)
                 {
-                    throw new InvalidOperationException("音频包超预算：" + entry.Key + "，实际" + actual + "B，上限" + budget + "B，请检查压缩/声道/资源归属");
+                    throw new InvalidOperationException(target + " 音频包超预算：" + entry.Key + "，实际" + actual + "B，上限" + budget + "B，请检查压缩/声道/资源归属");
                 }
                 bytes += actual;
             }
@@ -187,7 +192,7 @@ namespace RevGame.Editor
             return new Dictionary<string, object>
             {
                 ["pc"] = ValidateBundleBudget(Path.GetFullPath("AssetBundles/PC")),
-                ["android"] = ValidateBundleBudget(Path.GetFullPath("AssetBundles/Android"))
+                ["android"] = ValidateBundleBudget(Path.GetFullPath("AssetBundles/Android"), BuildTarget.Android)
             };
         }
     }

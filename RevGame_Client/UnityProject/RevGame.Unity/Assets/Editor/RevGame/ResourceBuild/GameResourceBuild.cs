@@ -351,9 +351,9 @@ namespace RevGame.Editor
             }
             ValidateChapterBundleClosure(built.manifest.raw);
             PruneObsoleteBundles(built);
-            GameAudioCompressionBuild.ValidateBundleBudget(Path.GetFullPath(built.outputDir));
+            string audioReport = GameAudioCompressionBuild.ValidateBundleBudget(Path.GetFullPath(built.outputDir), target);
             ABManifestWriter.WriteBuildManifest(built);
-            return target + "：" + built.manifest.allBundles.Length + "个包；六章背景包依赖为0，其它包不引用背景包 → " + Path.GetFullPath(built.outputDir);
+            return target + "：" + built.manifest.allBundles.Length + "个包；六章背景包依赖为0，其它包不引用背景包；" + audioReport + " → " + Path.GetFullPath(built.outputDir);
         }
 
         /// <summary>供 GameCI 在独立检出中用已提交的资源和导入设置补建一个平台，并沿 RevAB 发布入口生成可入库的成品。</summary>

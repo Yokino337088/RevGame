@@ -111,6 +111,30 @@ jobs:
 
       - name: 准备云端编辑器与目标目录
         run: python -B tools/UnityCI/release_asset_bundles.py prepare ${{ matrix.platform }}
+      - name: 选择与正式出包兼容的 Unity 导入缓存
+        id: import-cache
+        shell: pwsh
+        env:
+          AB_CACHE_PLATFORM: ${{ matrix.platform == 'PC' && 'windows' || matrix.platform == 'Android' && 'android' || 'webgl' }}
+          AB_EDITOR_IMAGE: ${{ matrix.image }}
+          AB_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
+        run: |
+          $assets = git rev-parse HEAD:RevGame_Client/UnityProject/RevGame.Unity/Assets
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          $image = ($env:AB_EDITOR_IMAGE -split '@sha256:')[-1]
+          $prefix = "revgame-import-v2-$($env:RUNNER_OS)-$($env:RUNNER_ARCH)-$($env:AB_CACHE_PLATFORM)-$image-$($env:AB_IMPORT_COMPATIBILITY)-"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @("key=$prefix$assets-ab", "prefix=$prefix")
+      - uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: |
+            RevGame_Client/UnityProject/RevGame.Unity/Library/Artifacts
+            RevGame_Client/UnityProject/RevGame.Unity/Library/ArtifactDB
+            RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
+          key: ${{ steps.import-cache.outputs.key }}
+          restore-keys: ${{ steps.import-cache.outputs.prefix }}
       - name: 运行 RevGame 资源构建与 Revolution AB 发布
         uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
         env:
