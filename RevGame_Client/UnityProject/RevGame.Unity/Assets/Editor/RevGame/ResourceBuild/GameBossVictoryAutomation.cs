@@ -14,7 +14,7 @@ namespace RevGame.Editor
         public static object Preview(RevAutomationRequest request) { return Call("GameBossVictoryPreview", "Run"); }
         [RevAutomationAction("game.boss-victory.play-begin", Environment = "play", Keys = new string[0], Description = "隔离存档六章真实入场/击败/剧情/取消验收，started后只读查询")]
         public static object PlayBegin(RevAutomationRequest request) { return Call("GameBossVictoryPlayChecks", "Begin"); }
-        [RevAutomationAction("game.boss-victory.play-state", Environment = "play", Keys = new string[0], Description = "只读完整Play演出验收：running/passed/failed")]
+        [RevAutomationAction("game.boss-victory.play-state", Environment = "play", Keys = new string[0], ReadOnly = true, Description = "只读完整Play演出验收：running/passed/failed")]
         public static object PlayState(RevAutomationRequest request) { return Call("GameBossVictoryPlayChecks", "State"); }
         private static object Call(string typeName, string method)
         {

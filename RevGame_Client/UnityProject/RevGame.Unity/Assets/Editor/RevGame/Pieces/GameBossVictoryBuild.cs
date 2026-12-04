@@ -77,7 +77,7 @@ namespace RevGame.Editor
             book.Validate();
             EditorUtility.SetDirty(book);
             AssetDatabase.SaveAssetIfDirty(book);
-            return "六个死亡Shader/十二共享材质、胜利积分预制体和六章收尾SO已装配；保留已有参数/剧情/场景";
+            return "胜利积分预制体和六章收尾剧情已经装配。" + GameBossShowcaseBuild.ConfigureMaterials();
         }
         private static Material Material(string name, Shader shader, bool aura, int chapter)
         {

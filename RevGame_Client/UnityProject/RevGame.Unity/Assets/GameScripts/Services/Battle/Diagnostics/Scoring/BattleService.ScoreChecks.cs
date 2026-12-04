@@ -70,6 +70,15 @@ namespace RevGame.Services
                 // 真实普攻抽样测试，不给随机逻辑偷偷开100%暴击；固定种子保证可重复。
                 check(service.StartRound(1, 1), "重开挑战仍保留永久积分");
                 service.StopEnemyAI();
+                // 重开后上一回合的弓手已离盘；在当前盘面放入相邻射手和高生命靶，确保每次采样都真实出手。
+                service._board.Reset();
+                service._playerPieces.Clear();
+                service._enemyPieces.Clear();
+                player = service.AddHelperCheckPiece(GameSide.Player, PieceKind.Archer, new BoardPos(3, 3));
+                victim = new Piece(service._nextPieceId++, PieceCatalog.Get(PieceKind.Shield, StarTier.One), GameSide.Enemy, hpScale: 1000f);
+                check(service._board.Place(victim, new BoardPos(3, 4)), "重开后的暴击取样靶成功占格");
+                service._enemyPieces.Add(victim);
+                service.RefreshGoState();
                 service.Phase = GamePhase.Battle;
                 int critical = 0, normal = 0;
                 RevEvent.AddEventListener<BattleHitInfo>(Events.BattleHit, hit =>
@@ -83,7 +92,6 @@ namespace RevGame.Services
                         normal++;
                     }
                 }, owner: owner);
-                victim = service._enemyPieces[0];
                 for (int i = 0; i < 100; i++)
                 {
                     victim.Heal(victim.MaxHp);

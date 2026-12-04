@@ -18,6 +18,12 @@ namespace RevGame.Editor
         [RevAutomationAction("game.boss.showcase-configure", Environment = "edit", Keys = new string[0], Description = "装配六章入退场与技能的线性纹章和材质")]
         public static object Configure(RevAutomationRequest request)
         {
+            return new RevAutomationActions.RevAutomationText(ConfigureMaterials());
+        }
+
+        /// <summary>首次制作和重新制作主将材质共用此配方，材质从零创建时也会重新连接纹章。</summary>
+        public static string ConfigureMaterials()
+        {
             TextureImporter importer = AssetImporter.GetAtPath(MaskPath) as TextureImporter;
             if (importer == null)
             {
@@ -50,7 +56,7 @@ namespace RevGame.Editor
                 Bind(path.Replace('\\', '/'), mask);
             }
             Bind("Assets/GameRes/Material/Combat/BossSkill.mat", mask);
-            return new RevAutomationActions.RevAutomationText("六章十二份入退场材质和一份技能材质共享 576 × 384 线性纹章");
+            return "六章十二份入退场材质和一份技能材质共享 576 × 384 线性纹章";
         }
 
         /// <summary>先核对 Shader 通道再写入材质，重跑时跳过相同引用。</summary>

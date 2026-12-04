@@ -16,7 +16,7 @@ namespace RevGame.Flow
         private static readonly RevSequenceDefinition BossIntroSequence = RevSequence.Create("Boss回合入场", RevSequenceConcurrency.RejectPerSource)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroReadyAsync(), "等待真实棋盘与场景", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroFocusAsync(), "主将特写", cancelOnFailure: true)
-            .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroRevealAsync(), "逆向死亡显现", cancelOnFailure: true)
+            .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroRevealAsync(), "章节纹章显影", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroReturnCameraAsync(), "镜头完整拉回", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().IntroAnnounceAsync(), "闪烁登场与棋盘舞动", cancelOnFailure: true)
             .Finally(f => f.Do("恢复准备UI与镜头", ctx => ctx.SourceAs<GameFlow>().CleanupBossIntro()))

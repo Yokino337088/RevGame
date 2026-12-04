@@ -38,7 +38,9 @@ namespace RevGame.Editor
                 book.Validate();
                 for (int chapter = 1; chapter <= 6; chapter++)
                 {
-                    require(book.Find("boss_after_" + chapter).Lines.Length >= 3, "六章SO收尾文案");
+                    // 每章对白按正式剧本长短播放，核对可播放内容以及退场交接的背景章节。
+                    StoryBook.Episode ending = book.Find("boss_after_" + chapter);
+                    require(ending.Lines.Length > 0 && ending.BackgroundChapter == chapter, "六章胜后对白接回各自背景");
                 }
                 FieldInfo blueprint = typeof(GameFlow).GetField("BossVictorySequence", BindingFlags.NonPublic | BindingFlags.Static);
                 require(blueprint != null && blueprint.GetValue(null) is RevSequenceDefinition, "正式演出使用缓存RevSequence蓝图");
@@ -46,7 +48,7 @@ namespace RevGame.Editor
                 require(victory.StepCount == 5 && victory.FinallySteps.Count == 1, "正式击败序列五步与finally契约");
                 var intro = (RevSequenceDefinition)typeof(GameFlow).GetField("BossIntroSequence", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 require(intro.StepCount == 5 && intro.FinallySteps.Count == 1, "正式入场五步与finally契约");
-                require(intro.Steps[2].Name == "逆向死亡显现" && intro.Steps[3].Name == "镜头完整拉回" && intro.Steps[4].Name == "闪烁登场与棋盘舞动", "入场逆播/弹幕/舞动编排顺序");
+                require(intro.Steps[2].Name == "章节纹章显影" && intro.Steps[3].Name == "镜头完整拉回" && intro.Steps[4].Name == "闪烁登场与棋盘舞动", "入场显影、拉回镜头和棋盘舞动依次完成");
                 // 固定节点验收真实框架顺序、源互斥和中断finally；不假装已跑正式Play演出。
                 var order = new List<string>();
                 object source = new object();
