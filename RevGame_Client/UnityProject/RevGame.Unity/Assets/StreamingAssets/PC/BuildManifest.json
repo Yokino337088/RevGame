@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-04 09:44:08",
+  "buildTime": "2026-12-04 10:22:01",
   "integrityVersion": 1,
-  "mainSha256": "ea0910721c24d8fa7503a0b344f3702ed9f47bdafab3ac7a3e767879b40be437",
-  "mainManifestSha256": "4d3493545e97eb11893749c621fb615222cba909081f9a0d1d1edb2162615142",
+  "mainSha256": "45a6bb52b8e4a2ecd0b23818aa2f32b0df061460329e6cb5742aadac462faffd",
+  "mainManifestSha256": "ffde884281d65b511ba656fec3e7a59ca579bd863414461d5ba4443a764f9b0f",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -15,45 +15,45 @@
     },
     {
       "name": "atlas_bosschapter01frames",
-      "size": 882252,
-      "hash": "6eff64a32517757e82ad3f97f61dfd78",
-      "sha256": "21b6749c1ffcc470cffb6ea427450719610f8a001d3c78b4b8114ecf438d7101",
-      "manifestSha256": "49b1dbc4ae60e141104e453bd16e0d943880907c2f40214ff44b884226e34be4"
+      "size": 884878,
+      "hash": "6fc581928988db08ee7e594261e187aa",
+      "sha256": "db35e15360e3d84a6de673221b2bcb729b8e7baa4407aa8f8b4b151990e1bed0",
+      "manifestSha256": "b32cbc6e49c1a87225ec4506e1720b74e86a8cd53e9765ae3a1ad64195e1a361"
     },
     {
       "name": "atlas_bosschapter02frames",
-      "size": 983550,
-      "hash": "085d0f264048b8b919a20fe0602f8d2e",
-      "sha256": "650717605ea57f961f7694684526af4aeeb68a9058264385df6a477bcdc518b5",
-      "manifestSha256": "4590f82e85b7969e136cac50c5185fe073f120180668f5bc29eebac3fe326e1a"
+      "size": 988616,
+      "hash": "9a0be85c8c1273a6d9337af2cf92572f",
+      "sha256": "848b9ec392973a2f75cab6a43ace5ad65f03a03f3708556540e4bd4774076dd3",
+      "manifestSha256": "1b2447faa26f601614130669429c806011e8dc04e00ebbbbdce1918f01cfc563"
     },
     {
       "name": "atlas_bosschapter03frames",
-      "size": 927455,
-      "hash": "c3868b03c2032c522a1e1ad6edccfd49",
-      "sha256": "70af973c2579159181a46c7840981b32cd498aa8517399f668a73a2d4849df59",
-      "manifestSha256": "f093672e12fb4d699626fccef00507c16160fc540756bdfcb3359a070b0e53f1"
+      "size": 931406,
+      "hash": "d45d571ec42fae9b17c586717463f921",
+      "sha256": "809a6c0e43c5ac47721843e42e272fb88b5972ed212ba3995664ceb845469e34",
+      "manifestSha256": "65f0556ea6c7cfc63aea4cbeff2bccd6668004accfc8e179f0a6b941b6c7b1c7"
     },
     {
       "name": "atlas_bosschapter04frames",
-      "size": 893540,
-      "hash": "0411d014c6b4f5a5b4ab03f673a0691d",
-      "sha256": "055038c008ed5164bfe5f464074ebb6d7e85f87ddfe75c5235acfe8011ed44da",
-      "manifestSha256": "a7361cad1047d9d3bae4c969bbbd7120805dddcdc330ab5ab9b1b875aa19c916"
+      "size": 896455,
+      "hash": "230ba761e67f694e69814823beef0303",
+      "sha256": "db29d007fc0e14561ca87d6816e3075bc6108a8a756747f867a0470dc7074c08",
+      "manifestSha256": "958f10a77a2786b47ef614cb3d0d9cb1c250facd8f6009e83cefb603a78c91ae"
     },
     {
       "name": "atlas_bosschapter05frames",
-      "size": 939182,
-      "hash": "7c7708b123ae7910a712e47ad7e5f1cc",
-      "sha256": "6d72b786ea4a6ab01c90b528d5c3e70b98df1dd59efacca766df4fbba6d1fb15",
-      "manifestSha256": "4752df866fd39e8e7f46c8b38f392d01ac4a1f67480a8c7c5100021a3ab54bbd"
+      "size": 941412,
+      "hash": "846d06832202919ea196c34e72bac4bb",
+      "sha256": "0ccd4d2a7ae0bf581bebc5e9800ff15923e285ab81fed87ee6af492fe94e9f5e",
+      "manifestSha256": "2c5541920094c9ca030f21513fddbf670bec7dc0b914c374e43e00f1a325a1a6"
     },
     {
       "name": "atlas_bosschapter06frames",
-      "size": 1008305,
-      "hash": "f6e706038accc91c707fe4873b97806f",
-      "sha256": "6eeb470daae79ee85c94930c626bd79535b9537eda7ca1c20a543db949ed1ebf",
-      "manifestSha256": "3f828d7560a88a94b5150c44afc2703e4817064bf1dc25d5e43bd935783ef144"
+      "size": 1010046,
+      "hash": "1410976b2cdb07ff590a8d85281febe4",
+      "sha256": "b38b87d7b01617e1dcd7a02efc6233c4d8048a47963bb2de9f1983f3076fe874",
+      "manifestSha256": "5535c4edebd6a6566976c0dee5a6005d405f0b591be98cdb34027a48a15d178e"
     },
     {
       "name": "atlas_combatframes",
@@ -575,10 +575,10 @@
     },
     {
       "name": "boss_showcase_masks",
-      "size": 1667905,
-      "hash": "4eb6361220532ba3260608479062fa58",
-      "sha256": "8b060f315184da37b10e76acfa4a186bbb25a899b3a86d0186201e9b929c9f86",
-      "manifestSha256": "de758629fadc59dc2ba657f442fc77836410fa822f3a4d3f5e469f1d4db3450a"
+      "size": 4326760,
+      "hash": "df3f8713f9500ff2b4428431fb16ad38",
+      "sha256": "1615b63a4a5afa658c580b50f3a01e179d20a61d8412b122d21e2a1f19c87d12",
+      "manifestSha256": "798cca513e07cf2ef310f24ba2165177826af2056e97d41c50ae0d2ba44a1e0b"
     },
     {
       "name": "character_yaya",
@@ -680,10 +680,10 @@
     },
     {
       "name": "material_pieces",
-      "size": 2609,
+      "size": 2630,
       "hash": "9124b495171a8f00154fff2e82865eb0",
-      "sha256": "f0962df6ad82ad03f29868ec7c3709b30fc6fab2b5fe8f5cbb5b9e909940ce71",
-      "manifestSha256": "7e06ebfa92266dbbc8aa3ac661d20635e77a86228eada1480cc277758f156650"
+      "sha256": "32df5919fd3d0c81080f932665cfbb84908b560237d6e6357d27340d55fc724f",
+      "manifestSha256": "eb2cd8ec5db414db93d5df2bc90d88ec794157a36f65cb83ed69b8636d29a073"
     },
     {
       "name": "material_ui",
@@ -701,10 +701,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 136227,
-      "hash": "56e459685a896df99a47f13974f8935f",
-      "sha256": "6f6f6caab1e4edc4c3dbb3341edac55ef8dbd8d9f8805a0be11d114e2d8f5654",
-      "manifestSha256": "2d7f9518cf962385167f7e67a7d75a349b6dcead3734528e8c3f2421f48022b4"
+      "size": 136721,
+      "hash": "0d219fdd812ceb3a58d2148c2425798f",
+      "sha256": "fff6e0265ef4c8e33e31b7c7a2a7cc150a2433459d46eae5d6948320bc382c63",
+      "manifestSha256": "84e970cc91669e45ce6298bd1c5bcce969803c5dd3c9b5ef3409ae649d112bf7"
     },
     {
       "name": "ui_chapters_shared",
@@ -861,5 +861,5 @@
       "manifestSha256": "e3559fb8ecb7ab544b672999d5bb18e3688f78b6c2e3216a97b48bca5931122a"
     }
   ],
-  "revGameResourceInput": "e353c312252dd9a87c3edfe5ffc4904ace766e7200ee800d3dc4ee83e380e1d3"
+  "revGameResourceInput": "a13c590a33c5256b1e2a3f44acd843f85c1407fea8c576470cb341ca1564ac58"
 }

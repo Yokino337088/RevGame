@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2634650968
+CRC: 3607972794
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6e5373eed45e12a8adabb8b416cf48c4
+    Hash: d835de919d1c7530a104be2e80f8a548
   TypeTreeHash:
     serializedVersion: 2
     Hash: 2612ac43db082a73502ee80f2eceb73f
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6e5373eed45e12a8adabb8b416cf48c4
+    Hash: d835de919d1c7530a104be2e80f8a548
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -17,4 +17,5 @@ ClassTypes:
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Combat/BossShowcaseMasks.png
+- Assets/GameRes/Material/Combat/BossCinematicFields.png
 Dependencies: []
