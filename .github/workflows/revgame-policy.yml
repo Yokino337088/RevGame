@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   repository_dispatch:
-    types: [revgame-native-synced]
+    types: [revgame-native-synced, revgame-ab-synced]
   workflow_dispatch:
 
 permissions:

@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   repository_dispatch:
-    types: [revgame-native-synced]
+    types: [revgame-native-synced, revgame-ab-synced]
   workflow_dispatch:
     inputs:
       target:

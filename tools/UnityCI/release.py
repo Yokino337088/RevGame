@@ -108,8 +108,8 @@ def file_hash(path):
         return sha256(stream)
 
 
-def bundle_inventory(streaming, target, platform):
-    """按本次构建清单逐一核对源 AB，记录之后要在 Player 内验收的字节。"""
+def bundle_manifest_inventory(streaming, target, platform):
+    """从指定平台的构建清单取得合法文件名和预期摘要，供构建与验包共用。"""
     folder = streaming / platform
     manifest_path = folder / "BuildManifest.json"
     data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
@@ -127,7 +127,13 @@ def bundle_inventory(streaming, target, platform):
             raise ValueError("AB 清单包含异常的资源名")
         expected[name] = row["sha256"]
         expected[name + ".manifest"] = row["manifestSha256"]
+    return data, expected
 
+
+def bundle_inventory(streaming, target, platform):
+    """按本次构建清单逐一核对实际 AB，记录之后要在 Player 内验收的字节。"""
+    folder = streaming / platform
+    _, expected = bundle_manifest_inventory(streaming, target, platform)
     actual = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*")
               if path.is_file() and not path.name.endswith(".meta")}
     if actual.keys() != expected.keys():

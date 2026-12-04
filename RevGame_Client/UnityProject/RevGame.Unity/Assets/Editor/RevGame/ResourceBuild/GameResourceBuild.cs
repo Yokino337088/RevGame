@@ -291,13 +291,22 @@ namespace RevGame.Editor
             // 图集必须在目录默认打标之后执行：源图和图集归同一个包，不能被粗目录标记覆盖。
             GameSpriteAtlasBuild.Configure();
             GameStoryPortraitBuild.Configure();
+            return ValidateAndGenerate(BuildTarget.Android, removeUnusedNames: true);
+        }
+
+        /// <summary>检查实际图集归属、资源标记、目标 Shader 与依赖，再生成运行时映射和路径常量。</summary>
+        private static string ValidateAndGenerate(BuildTarget target, bool removeUnusedNames)
+        {
             string atlasReport = GameSpriteAtlasBuild.Validate();
             string usageReport = GameResourceUsage.Validate();
-            AssetDatabase.RemoveUnusedAssetBundleNames();
-            AssetDatabase.SaveAssets();
+            if (removeUnusedNames)
+            {
+                AssetDatabase.RemoveUnusedAssetBundleNames();
+                AssetDatabase.SaveAssets();
+            }
             ABCollectResult collect = ABCollector.Collect();
             ABValidateResult validation = ABValidator.Validate(collect);
-            ABValidator.ValidateAndroidShaders(collect, validation, BuildTarget.Android);
+            ABValidator.ValidateAndroidShaders(collect, validation, target);
 
             if (!validation.CanBuild)
             {
@@ -313,7 +322,7 @@ namespace RevGame.Editor
             ABResPathGenerator.Generate();
             ABSoundPathGenerator.Generate();
             AssetDatabase.SaveAssets();
-            return count + "条映射，" + validation.bundleCount + "个包，" + atlasReport + "；" + usageReport + "；隐式重复/循环/漏标/重名/Android Shader错误均0条";
+            return count + "条映射，" + validation.bundleCount + "个包，" + atlasReport + "；" + usageReport + "；隐式重复/循环/漏标/重名或目标 Shader 错误均0条";
         }
         /// <summary>项目侧幂等打标；不改框架，不关闭漏标/重复依赖校验。</summary>
         internal static void SetBundleIfChanged(AssetImporter importer, string bundle)
@@ -328,6 +337,12 @@ namespace RevGame.Editor
         public static string Build(BuildTarget target)
         {
             Configure();
+            return BuildPrepared(target);
+        }
+
+        /// <summary>使用已校验的资源归属构建目标 AB，复核章节依赖、音频预算并写出文件摘要。</summary>
+        private static string BuildPrepared(BuildTarget target)
+        {
             ABBuildResult built = ABBuilderCore.Build(target);
 
             if (!built.success)
@@ -339,6 +354,38 @@ namespace RevGame.Editor
             GameAudioCompressionBuild.ValidateBundleBudget(Path.GetFullPath(built.outputDir));
             ABManifestWriter.WriteBuildManifest(built);
             return target + "：" + built.manifest.allBundles.Length + "个包；六章背景包依赖为0，其它包不引用背景包 → " + Path.GetFullPath(built.outputDir);
+        }
+
+        /// <summary>供 GameCI 在独立检出中用已提交的资源和导入设置补建一个平台，并沿 RevAB 发布入口生成可入库的成品。</summary>
+        public static void BuildForCi()
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            int flag = Array.IndexOf(arguments, "-revGameAbTarget");
+            BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
+            if (!Application.isBatchMode || EditorUtility.scriptCompilationFailed || flag < 0 || flag + 1 >= arguments.Length
+                || arguments[flag + 1] != target.ToString()
+                || (target != BuildTarget.StandaloneWindows64 && target != BuildTarget.Android && target != BuildTarget.WebGL))
+            {
+                throw new InvalidOperationException("云端 AB 需要已完成编译、且与请求一致的 Windows、Android 或 WebGL 编辑器目标。");
+            }
+            if (ABBuildConfig.Instance.markMode != ABMarkMode.ScanExisting)
+            {
+                throw new InvalidOperationException("云端 AB 使用已入库的项目分包标记，请先提交 RevGame 的资源配置。");
+            }
+
+            // 使用提交中的资源制作结果。平台构建共享映射、章节依赖及音频预算检查。
+            GameFontSubsetBuild.Validate();
+            Debug.Log(ValidateAndGenerate(target, removeUnusedNames: false));
+            Debug.Log(BuildPrepared(target));
+            RevAutomationActions.Execute(new RevAutomationRequest
+            {
+                action = "ab.check-map",
+                payloadJson = "{\"target\":\"" + target + "\"}"
+            });
+
+            // 框架负责清单校验、增量复制与回滚，完成导入后宿主再核对配对的 .meta。
+            Debug.Log(ABBuilderCore.PublishToAssets(target).ToString());
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
         /// <summary>查真正构建出来的Manifest，而非仅看编辑器标记，防止图集/材质隐式把其它章节一起带入。</summary>
         private static void ValidateChapterBundleClosure(AssetBundleManifest manifest)

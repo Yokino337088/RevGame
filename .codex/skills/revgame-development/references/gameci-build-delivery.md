@@ -19,9 +19,17 @@
 3. 发布下载链接前核对产物名、构建报告、Build ID、Unity、脚本后端、目标架构和测试能力。Android 同时检查实际应用 ID 与签名。WebGL 核对 `index.html` 引用的构建文件、Wasm 和网页启动配置里的产品名。核对下载产物摘要。跨 Windows 本地检出和云端时，清单 JSON 可能出现 CRLF/LF 差异，对照选定提交的 Git 文件，再逐项比较 AB 文件的实际字节。
 4. 把测试运行时的 Build ID 与构建报告对应，再进入隔离真机或独立 Player 测试。Editor、桌面独立包、安卓和浏览器各自报告。需要长期保存的证据遵循项目验收目录约定。
 
-三个 GameCI 正式包入口在启动 Unity 前，确认本轮提交已有匹配源码的 Windows 决斗库，再用完整 SHA 查询 `main` 已有的规范、离线规则、决斗预测和 Unity 脚本编译结果。普通提交使用 push 回执，DLL 机器人提交使用同步完成后显式启动的常规 CI。检查失败、仍在运行或缺少结果时，打开门禁摘要查看对应链接，确认同一提交的常规 CI 通过后重试正式包。[正式包 CI 门禁](../../../../.github/workflows/revgame-release-checks.yml)
+三个 GameCI 正式包入口在启动 Unity 前，确认本轮提交已有匹配源码的 Windows 决斗库，再用完整 SHA 查询 `main` 已有的规范、离线规则、决斗预测和 Unity 脚本编译结果。普通提交使用 push 回执，DLL 和 AB 的机器人提交使用同步完成后显式启动的常规 CI。检查失败、仍在运行或缺少结果时，打开门禁摘要查看对应链接，确认同一提交的常规 CI 通过后重试正式包。[正式包 CI 门禁](../../../../.github/workflows/revgame-release-checks.yml)
 
 常规规范检查同时运行验包和发布门禁的工具测试。Windows 决斗回归后会运行围棋服务离线测试，覆盖读秒、状态、Agent 和战术搜索。联机和 Player 的实际行为仍走各自的验收入口。[常规规范检查](../../../../.github/workflows/revgame-policy.yml)
+
+## GameRes 推送后自动补齐三端 AB
+
+`main` 推送后，检查最近一次 `Assets/GameRes` 和目录 `.meta` 的变化，以及 `StreamingAssets/{PC,Android,WebGL}` 的包、清单与摘要。自动生成的清单记录资源输入指纹。旧清单用最新资源变更前后的实际包文件辅助判断，只有清单或 `.meta` 变化不算换包。
+
+发现一个平台缺包就从同一个源码提交构建三端。GameCI 复用 Revolution 的 AB 构建、映射检查和发布入口，并保留 RevGame 的图集归属、章节依赖、字体和音频校验。发布任务汇齐三个平台后核对 SHA-256、`.meta`、公共映射和 RevPolicy，再一次提交到 `main`。构建期间 `main` 前进会重新检查新提交。手动运行时保持 `publish` 未勾选可验收一次三端构建，勾选才会尝试回写。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
+
+需要继续出 Player 时，等三端补包提交的常规 CI 通过，再从 `main` 选对应的测试包或正式包工作流。刚推送资源与 AB 同步完成之间，Actions 里的检出仍可能指向只有新资源的提交。
 
 ## 同步 Windows 决斗内核
 

@@ -1,0 +1,199 @@
+name: RevGame 自动补齐三端资源包
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [revgame-native-synced, revgame-ab-recheck]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 将本轮验证通过的三个平台资源包提交到 main
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # 每轮重新检查当前 main，合并等待中的多次推送也不会漏掉资源变更。
+  group: revgame-asset-bundles-${{ github.event_name == 'workflow_dispatch' && !inputs.publish && 'verify' || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: 检查 main 的资源与三端清单
+    if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.scan.outputs.source }}
+      needed: ${{ steps.scan.outputs.needed }}
+      missing: ${{ steps.scan.outputs.missing }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets
+            tools/UnityCI
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: 判断缺包平台并固定构建提交
+        id: scan
+        run: python -B tools/UnityCI/release_asset_bundles.py scan ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+
+  build:
+    name: 构建 ${{ matrix.platform }} 资源包
+    needs: detect
+    if: needs.detect.outputs.needed == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: PC
+            target: StandaloneWindows64
+            runner: windows-2022
+            image: unityci/editor@sha256:b3be4bb2ac15241bf932efa0f5d00d2f93f41afadc74a4b07656985fb7113ea2
+          - platform: Android
+            target: Android
+            runner: ubuntu-22.04
+            image: unityci/editor@sha256:509ad2bbc977d029a9c8d642f1b6cc10f42e2d66e307befa73ebe359a3db58a9
+          - platform: WebGL
+            target: WebGL
+            runner: ubuntu-22.04
+            image: unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: 显示本轮待补平台
+        env:
+          MISSING: ${{ needs.detect.outputs.missing }}
+          SOURCE: ${{ needs.detect.outputs.source }}
+        shell: bash
+        run: printf '触发补建的平台 %s，三端共同源码 %s\n' "$MISSING" "$SOURCE"
+      - name: 等待 Windows 容器服务就绪
+        if: matrix.platform == 'PC'
+        shell: pwsh
+        run: |
+          $deadline = [DateTime]::UtcNow.AddSeconds(90)
+          do {
+            $service = Get-Service -Name docker -ErrorAction Stop
+            if ($service.Status -eq 'Stopped') {
+              Start-Service -Name docker -ErrorAction SilentlyContinue
+            }
+            $dockerOs = docker version --format '{{.Server.Os}}' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $dockerOs -eq 'windows') {
+              return
+            }
+            Start-Sleep -Seconds 5
+          } while ([DateTime]::UtcNow -lt $deadline)
+          throw "Windows Docker 服务未就绪，最后一次服务状态为 $($service.Status)。"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.detect.outputs.source }}
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Client/UnityProject/RevGame.Unity
+            tools/UnityCI
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: 准备云端编辑器与目标目录
+        run: python -B tools/UnityCI/release_asset_bundles.py prepare ${{ matrix.platform }}
+      - name: 运行 RevGame 资源构建与 Revolution AB 发布
+        uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2022.3.15f1
+          projectPath: RevGame_Client/UnityProject/RevGame.Unity
+          targetPlatform: ${{ matrix.target }}
+          customImage: ${{ matrix.image }}
+          buildMethod: RevGame.Editor.GameResourceBuild.BuildForCi
+          customParameters: -revGameAbTarget ${{ matrix.target }}
+          versioning: None
+          allowDirtyBuild: true
+      - name: 收集本平台清单、AB 与资源映射
+        shell: pwsh
+        run: python -B tools/UnityCI/release_asset_bundles.py stage ${{ matrix.platform }} (Join-Path $env:RUNNER_TEMP 'ab-candidate')
+      - uses: actions/upload-artifact@v6
+        with:
+          name: RevGame-AB-${{ matrix.platform }}-${{ needs.detect.outputs.source }}
+          path: ${{ runner.temp }}/ab-candidate
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: 验收三端并回写 main
+    needs: [detect, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SOURCE: ${{ needs.detect.outputs.source }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.detect.outputs.source }}
+          persist-credentials: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+          sparse-checkout: |
+            RevGame_Client/UnityProject/RevGame.Unity
+            tools/UnityCI
+            tools/RevPolicy
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: RevGame-AB-*-${{ needs.detect.outputs.source }}
+          path: ${{ runner.temp }}/revgame-ab
+      - name: 汇齐同版 AB 并运行 RevPolicy
+        run: |
+          python -B tools/UnityCI/release_asset_bundles.py install "$RUNNER_TEMP/revgame-ab" "$SOURCE"
+          python -B tools/RevPolicy/check.py --staged --format github
+      - name: 推送三端资源包并通知常规 CI
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          current_main() {
+            git ls-remote --exit-code origin refs/heads/main | cut -f 1
+          }
+          recheck() {
+            echo 'main 已有新提交，重新检测后再决定是否补建。'
+            gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-ab-recheck
+          }
+          current=$(current_main)
+          if [[ "$current" != "$SOURCE" ]]; then
+            recheck
+            exit 0
+          fi
+          if git diff --cached --quiet; then
+            echo '三端成品已在 main 中。'
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m '自动补齐 RevGame 三端资源包' -m "RevGame-AB-Source: $SOURCE"
+          synced=$(git rev-parse HEAD)
+          # 普通推送只允许快进。处理检查之后、提交推送之前 main 又前进的情况。
+          if ! git push origin HEAD:refs/heads/main; then
+            current=$(current_main)
+            if [[ "$current" == "$SOURCE" ]]; then
+              exit 1
+            fi
+            if [[ "$current" != "$synced" ]]; then
+              recheck
+              exit 0
+            fi
+          fi
+          gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-ab-synced -F "client_payload[sha]=$synced"
