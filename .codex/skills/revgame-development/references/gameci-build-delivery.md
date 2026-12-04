@@ -1,6 +1,6 @@
 # 用 GitHub GameCI 交付 Unity 包
 
-日常在在线 Editor 完成功能、画面和规则验收，通过后按授权直接提交并推送。**本轮生成的新版目标平台 AB 和清单随对应改动一并推送。** 测试包和正式包由用户在 GitHub Actions 选定提交后手动生成。本机 Player 出包和代触发游戏流水线按本轮明确委托执行。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
+在原始 RevGame Unity 工程完成功能、画面和规则验收后，按授权推送本轮源码、源资产及配套 `.meta`。**新版 AB 由 GitHub Actions 构建、校验并回写 `main`。** 测试包和正式包由用户在 GitHub Actions 选定提交后手动生成。本机 Player 出包和代触发游戏出包按本轮明确委托执行。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
 
 ## 选择入口
 
@@ -14,7 +14,7 @@
 
 ## 从提交验到最终下载包
 
-1. 推送已验的源码与资产，以及本轮生成的目标平台 AB、相应的映射和清单。按平台核对 `Assets/StreamingAssets/<平台>` 里发布的文件与 SHA-256。现有 GameCI 构建 Player 时直接使用所选提交里的该平台 AB。交付范围内需刷新的平台先备齐匹配资源再交接。
+1. 推送已验的源码与源资产。涉及新版 AB 时，等三端 Actions 验收和回写完成，并核对 `Assets/StreamingAssets/<平台>` 里的资源版本、构建清单和 SHA-256。GameCI 使用所选提交里的目标平台 AB，从包含已核对回写的提交出包。
 2. 由用户手动启动目标分支对应的工作流。验包时确认运行记录的 `head_sha` 与选择的提交一致，核对构建、验包和上传的终态。上传前检查 APK 或 Player 内同一批目标 AB 的字节，并排除其他平台的包。
 3. 发布下载链接前核对产物名、构建报告、Build ID、Unity、脚本后端、目标架构和测试能力。Android 同时检查实际应用 ID 与签名。WebGL 核对 `index.html` 引用的构建文件、Wasm 和网页启动配置里的产品名。核对下载产物摘要。跨 Windows 本地检出和云端时，清单 JSON 可能出现 CRLF/LF 差异，对照选定提交的 Git 文件，再逐项比较 AB 文件的实际字节。
 4. 把测试运行时的 Build ID 与构建报告对应，再进入隔离真机或独立 Player 测试。Editor、桌面独立包、安卓和浏览器各自报告。需要长期保存的证据遵循项目验收目录约定。
@@ -25,9 +25,14 @@
 
 ## GameRes 推送后自动补齐三端 AB
 
-`main` 推送后，检查最近一次 `Assets/GameRes` 和目录 `.meta` 的变化，以及 `StreamingAssets/{PC,Android,WebGL}` 的包、清单与摘要。自动生成的清单记录资源输入指纹。旧清单用最新资源变更前后的实际包文件辅助判断，只有清单或 `.meta` 变化不算换包。
+1. **在原工程制作与验收。** RevCLI `--mode live` 负责编辑、导入、项目资源预检、编译和进出 Play，RevMCP 负责 Play 业务断言与清理。禁止为打 AB 另开 Unity 工程、复制工程或使用临时检出。现有包尚未包含本轮变更时，开发期画面和绑定验收可以沿用项目的 Editor 直读模式，结束后恢复测试前的模式。
+2. **先推源码与源资源。** 只暂存本次需要交付的源码、源资产及配套 `.meta`，包括本次编译依赖的生成源码。AB、构建清单和发布用资源映射由 Actions 生成并回写。保留工作区中其它改动，提交前运行 RevPolicy `--staged`。
+3. **从 Actions 跟到回写。** 推送 `main` 后，「RevGame 自动补齐三端资源包」核对 `Assets/GameRes`、`Assets/GameRes.meta` 与 `Assets/StreamingAssets/{PC,Android,WebGL}`。任一平台缺包、损坏或版本落后时，用检测任务锁定的同一源码提交构建 Windows、Android、WebGL。已齐备时校验结束。云端合验三端后，机器人将 AB、清单、资源映射和配套 `.meta` 一次提交到 `main`。
+4. **看实际发布结果。** 检查三端构建、`汇齐同版 AB 并运行 RevPolicy`、`推送三端资源包并通知常规 CI` 的结果。用回写提交的 `RevGame-AB-Source` 核对检测任务锁定的源码，并确认该源码包含本轮变更，回写后 `main` 中三端产物齐全。构建期间 `main` 前进时跟到重新检测和实际回写，有失败先查日志，修复源头或重试失败任务。后续需要真 AB 的验收用对应回写产物在原工程执行。
 
-发现一个平台缺包就从同一个源码提交构建三端。GameCI 复用 Revolution 的 AB 构建、映射检查和发布入口，并保留 RevGame 的图集归属、章节依赖、字体和音频校验。发布任务汇齐三个平台后核对 SHA-256、`.meta`、公共映射和 RevPolicy，再一次提交到 `main`。构建期间 `main` 前进会重新检查新提交。手动运行时保持 `publish` 未勾选可验收一次三端构建，勾选才会尝试回写。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
+自动检测的资源指纹覆盖 `GameRes` 和它的目录 `.meta`。旧清单用最近一次资源变更前后的实际包协助判断。仅修改 `GameShader` 等指纹范围外的输入且确实需要更新 AB 时，推送后在同一条工作流对 `main` 运行 `publish=true`，由云端构建合验并回写。`publish=false` 用于只跑构建验证。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
+
+GameCI 复用 Revolution 的 AB 构建、映射检查和发布入口，并保留 RevGame 的图集归属、章节依赖、字体和音频校验。发布任务核对三端的构建目标、依赖、SHA-256、`.meta`、公共映射和 RevPolicy。
 
 AB 任务按实际提交的 GameRes 文案检查字形覆盖，再在 Unity 内核对字库摘要、导入结果和清单中的字形。新增文案报告缺字时，运行项目的 `python tools/font-subset.py` 并提交新字库与清单后再补包。
 

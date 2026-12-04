@@ -27,7 +27,7 @@
 - 在 Editor 用 `asset.import-plan` 提供已导入候选的逻辑路径和当前显式 BuildTarget。读取文件和导入设置、候选 GUID、包名、图集打包项和依赖哈希。只有唯一同用途候选时建议复用；歧义由项目确认归属。正式配置遵循 RevAB 与项目资源校验入口。
 - 游戏动作可用 `RevRuntimeAutomation.Register<TInput,TOutput>`，Editor 扩展动作可在 `RevAutomationAction` 声明 `InputType`、`OutputType` 和 `ReadOnly`。DTO 由可序列化公有字段构成，可省略字段使用 `RevAutomationOptional`。读取类型化合同后仍要通过实际环境、confirm 和业务规则检查。旧动作继续兼容已发布的清单。
 - `rev.py contract` 校验离线命令键及类型，`contract --live` 核对实际编辑器注册并返回项目身份、清单与在线契约哈希。核对插件与项目工具主版本，编译重载后重新发现动作。
-- `ship --verified --target StandaloneWindows64` 串行导表、刷新、完整重编、同工单诊断核对、增量 AB 构建、映射校验与发布。可用 `--verify-plan` 在 Player 构建前运行显式 RevMCP 业务计划。每步有构建 ID 和实际 Unity 工单。失败后按其工单状态选择继续节点，变更动作按显式授权逐步恢复。测试包输出遵循项目地址规则。
+- `ship --verified --target StandaloneWindows64` 串行导表、刷新、完整重编、同工单诊断核对、增量 AB 构建、映射校验与发布。RevGame 使用 [云端回写的目标 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)，在原工程执行这类验收或获授权的本机 Player 构建时加 `--no-ab`。可用 `--verify-plan` 运行显式 RevMCP 业务计划。每步有构建 ID 和实际 Unity 工单。失败后按其工单状态选择继续节点，变更动作按显式授权逐步恢复。测试包输出遵循项目地址规则。
 
 ## 自动验收与性能对比
 

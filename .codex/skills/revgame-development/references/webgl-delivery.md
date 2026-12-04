@@ -7,13 +7,13 @@
 - Actions 上传包内的 `rev-build.json` 与 `RevGame/` 网页目录。通过静态 HTTP 服务打开 `RevGame/index.html`，Brotli 文件按实际文件类型及 `Content-Encoding` 配置。两种包并行试跑时使用不同来源地址，按地址隔离浏览器存档。
 - 正式包验包并上传成品后，同一条工作流自动更新 GitHub Pages 试玩站。测试包留在 Actions 的 Artifacts 中供内测。核对 Build ID、目标资源摘要和浏览器实际画面。 [GameCI 出包](gameci-build-delivery.md)
 
-## 本地资源生成和工具链排查
+## 本机 Player 工具链排查
 
-本轮需要刷新 WebGL AB 时，使用下列资源步骤，并把新版 AB 和清单随改动推送。本地 WebGL Player 构建按用户本轮明确委托执行。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
+需要更新 WebGL AB 时，推送本轮源码与源资产后等 [三端资源包的云端合验与回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。下列 WebGL Player 构建步骤用于用户本轮明确委托的本机排查。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
 
 1. 用工程相邻的 `Revolution.RevCLI/rev.py`，显式指定 `RevGame_Client/UnityProject/RevGame.Unity` 的绝对路径。查 `editor status`、`build targets` 与 `build settings`，记下开始的目标。切到 WebGL 后等编辑器稳定。
    切平台的内存工单在域重载后若回读 `JobNotFound`，先查实际活动目标和编译状态。目标已正确时继续原流程。
-2. 同一目标执行 `ab build-incremental --target WebGL`、`ab check-map --target WebGL`、`ab publish-incremental --target WebGL`。核对 `Assets/StreamingAssets/WebGL/WebGL`、`BuildManifest.json` 及目标 AB。项目早期的 `game.background.build` 主要用于 PC 和 Android，网页采用框架注册的 WebGL AB 入口。
+2. 使用对应回写提交中的 WebGL AB，核对 `Assets/StreamingAssets/WebGL/WebGL`、`BuildManifest.json`、映射与文件摘要。
 3. 确需排查本机 Player 工具链时，用 `build player --target WebGL --backend il2cpp --path <暂存目录>/Web --detach` 生成内部验证包。记录工单 ID 后跟踪 `job <id> --wait`。客户端超时后查询原工单与产物旁的 `rev-build.json`。中文 Windows 上若 Emscripten 日志先报 GBK 解码错误，核对框架的 `PYTHONUTF8` 补丁和运行 Editor 的实际进程环境。内存工单若报 `target-started` 路径缺失，查已安装框架版本。见 [Revolution WebGL 参考](../../revolution-framework/references/webgl-delivery.md)。
 4. 在暂存区核对产物与项目依赖，再按任务需要交接。2026-11-21 的原包同时复制了 PC 和 Android 资源，最终交付只取 WebGL 资源。发布文件与源包按清单和摘要核验。构建结束后恢复动手前记录的活动目标，以 `build settings` 回读为准。
 

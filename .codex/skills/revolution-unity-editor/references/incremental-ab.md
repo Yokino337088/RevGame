@@ -1,6 +1,6 @@
 # RevCLI 增量构建与发布 AB
 
-本轮交付目标需要更新 AB 时使用本配方。新版目标平台 AB 与对应源码、源资产、资源映射和构建清单一并校验、提交并推送，供所选提交的云端构建使用。游戏测试包或正式包由用户在 GitHub Actions 手动生成。 [框架最高开发规范](../../revolution-framework/SKILL.md#最高开发规范)
+本配方记录采用本地构建的工程如何执行增量命令和读取回执。RevGame 在原工程编辑与验收，推送本轮源码、源资源及配套 `.meta`，由 [GitHub Actions 构建合验并回写三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。禁止为打 RevGame 的 AB 另开 Unity 工程、复制工程或使用临时检出。
 
 使用 Python 3.10+。下例把 `<工程>` 替换为目标 Unity 工程路径，把平台替换为实际 BuildTarget。Windows Editor 的 AB 验收使用 `StandaloneWindows64`，Android 发布使用 `Android`。每个平台独立执行整条流程。
 
@@ -32,7 +32,7 @@ py -3 Revolution.RevCLI/rev.py --project "<工程>" --mode live --timeout 180 ab
 
 构建失败、超时或返回结果未知时，先核对原工单与 Unity 状态，确认完成状态后决定下一步。发布因未完成、平台不符、缺少完整性信息或 SHA-256 不匹配而被拒绝时，针对正确平台重建完整产物，再检查映射、发布。已有成功产物且只是目标文件暂时被占用时，确认回滚结果，释放占用后单独重试发布。
 
-正式发版、修改依赖外部环境的自定义构建回调，或出现异常画面时，设置 `forceRebuild=true` 并走 `ab.build`，再检查映射、发布及在目标平台验收。比较增量耗时时，单独记录已触发全量回退的样本。
+采用本地 AB 发布的工程在正式发版、修改依赖外部环境的自定义构建回调，或出现异常画面时，设置 `forceRebuild=true` 并走 `ab.build`，再检查映射、发布及在目标平台验收。比较增量耗时时，单独记录已触发全量回退的样本。
 
 ## Codex 插件调用
 

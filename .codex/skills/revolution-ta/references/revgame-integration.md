@@ -31,5 +31,5 @@
 
 - RevGame 的编辑器工具与 Unity 工程相邻。先用 `rev_discover` 或 RevCLI 的 `commands --live` 查签名。基线在线实例可见 `material.inspect`、`material.create`、`material.clone` 和 `material.set`。先检查源路径和当前值，再执行需要的写入。背景可查 `game.background.audit`，局内检测先确认对应 Play 动作。
 - 变更包归属或图集布局时运行项目的 `game.resources.configure`，内容改动核对 `game.resources.validate` 和实际依赖。检查有无漏标、重名、循环、隐式重复、图集重复覆盖以及 Shader 或材质未正确归属。记录实时回执，保持目标包与映射匹配。
-- 小范围包更新按同一显式目标执行 `ab.build-incremental` → `ab.check-map` → `ab.publish-incremental`。需要同步多个目标时逐目标构建和检查。若 `rebuildReason` 非空，记录全量回退。比较真实包字节，源文件统计单独记录。 [增量构建](../../revolution-unity-editor/references/incremental-ab.md)
+- 在原工程完成资源制作与画面验收后，推送本轮 Shader、材质、贴图等源码与源资产及配套 `.meta`。在 [GitHub Actions 合验并回写三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) 后核对实际包字节，源文件统计单独记录。
 - Windows Editor 真 AB 使用项目的 PC 包，示例目标 `StandaloneWindows64`。Android Player 验收用 Android 包及实际设备 API。在当前编辑器完成导入，最后一次影响编译的写入后执行完整重编译并确认工单，再从正式入口冷启动。资源和编译门禁、Player 画面与设备表现分别记实。改代码或资产执行 RevGame 的 `python tools/RevPolicy/check.py`，提交前查暂存区。

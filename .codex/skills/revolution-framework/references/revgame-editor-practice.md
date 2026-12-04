@@ -49,15 +49,7 @@ python $revCli --project $gameProject --mode live call game.helper.rules
 python $revCli --project $gameProject --mode live call game.resources.configure
 ```
 
-构建与参数调用推荐UTF-8 JSON文件，避免PowerShell字符串引号吞掉：
-
-```json
-{"target":"PC"}
-```
-
-```powershell
-python $revCli --project $gameProject --mode live call game.background.build --json <本次临时目录>/build-pc.json
-```
+资源预检和开发验收通过后，首推本轮源码、源资产和配套 `.meta`。后续使用 [GitHub Actions 合验并回写的三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。给编辑器动作传嵌套参数时使用 UTF-8 JSON 文件。
 
 导表仍调用框架真实 `excel.export`。需要显式配置源列表时用 JSON 文件：
 

@@ -7,7 +7,7 @@ description: 用 Revolution RevCLI 操作 Unity 编辑器、场景、脚本挂�
 
 从代码装配、资源制作过渡到 Play 时，按 [技能联动表](../revolution-workflow/SKILL.md) 选择业务自动化和目标设备专题。实际通道以项目规则为准。
 
-RevGame 的编辑器操作必须使用项目 RevCLI，已在线的目标用 live，包括进入和退出 Play。Play 的业务及 UI 测试必须由项目 RevMCP 执行。该项目不使用自写 Python 测试驱动。
+RevGame 在原始 Unity 工程编辑和验收。编辑器操作必须使用项目 RevCLI，已在线的目标用 `--mode live`，包括进入和退出 Play。Play 的业务及 UI 测试必须由项目 RevMCP 执行。该项目不使用自写 Python 测试驱动。
 
 编辑器制作与排错先参考 [RevGame 真实作者流程](../revolution-framework/references/revgame-content.md) 和 [交付证据](../revolution-framework/references/revgame-delivery.md)。从正式加载入口反查 Prefab、产物、依赖、GUID、构建目标和复位手续，按当前工程授权和实际注册动作执行。
 
@@ -58,8 +58,8 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 | 写脚本、挂脚本 | `script.create` → `editor wait` → `script.attach`，或写进 compose 的 `components` |
 | UI 面板、Prefab、材质、动画 | `ui.create` / `prefab.*` / `material.*` / `clip.*` `animator.*` |
 | 从 JSON 新建 Prefab | `prefab.compose` → `prefab.inspect`，无需在业务场景搭临时物体 |
-| 导表、打 AB、出包 | `excel.*` / `ab.*`，整包用 `ship` |
-| 增量构建与替换 AB | `ab build-incremental` → `ab check-map` → `ab publish-incremental`，显式指定同一平台 |
+| 导表、用户明确委托的本机 Player 构建 | `excel.*` / `build player`。RevGame 用 `ship` 构建 Player 时加 `--no-ab`，沿用云端回写的目标 AB |
+| RevGame 的 AB 构建与回写 | 原工程预检后推本轮源码与源资产，跟到 [GitHub Actions 三端合验和回写](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) |
 | Play 中调 GM、点 UI、看状态 | RevCLI 负责 `editor play`、`runtime start` 和 `editor stop`。RevGame 的中间业务操作由 RevMCP 发现并执行 |
 | 不知道有没有某能力 | `commands --query <关键词>`，不要读 `commands.json` 全文 |
 
@@ -67,7 +67,7 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 
 ## 增量构建与发布 AB
 
-本轮需要刷新目标平台 AB 时，执行 [增量 AB 配方](references/incremental-ab.md)。用同一目标构建、检查并发布，新版 AB、资源映射和构建清单随对应改动一起推送。已有合格产物时可单独发布。
+RevGame 的新版 AB 由 GitHub Actions 构建和回写，本地编辑、预检和业务验收都在原工程进行。禁止为打 AB 另开 Unity 工程、复制工程或使用临时检出。[增量 AB 配方](references/incremental-ab.md) 介绍通用的编辑器本地命令和回执。采用本地构建的项目对同一目标执行构建、映射检查和发布。
 
 ## 本机 Player 出包
 

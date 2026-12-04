@@ -43,7 +43,7 @@ $buildEnv = @{
 
 ## 2. AB、宽屏与签名
 
-- 用当前编辑器检查 Android 的主清单、映射、依赖和发布文件哈希。需要更新时按项目规则依次执行 `ab.build-incremental`、`ab.check-map` 和 `ab.publish-incremental`，三步用同一目标。
+- 用当前编辑器检查 Android 的主清单、映射、依赖和发布文件哈希。RevGame 的新版 AB 取自 [GitHub Actions 回写](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。采用本地 AB 构建的项目按同一目标依次执行 `ab.build-incremental`、`ab.check-map` 和 `ab.publish-incremental`。
 - 打 Player 前核对 `Assets/StreamingAssets`。将确认属于 PC、WebGL、iOS 等其他平台的 AB 目录和同名 `.meta` 成对移到当前工程内的 Git 忽略目录，记录原路径与暂存路径。公共 StreamingAssets 和 Android AB 留在原位置。刷新当前 Editor 后再提交构建。收到构建结束回执或确认 Unity 已退出该次构建后，将隔离文件按原路径恢复并再次刷新。CLI 等待超时须先确认 Unity 实际状态。
 - 解包核对 `assets/Android/` 的平台主包、构建清单与实际条目，检查包内其他平台的 AB 目录是否为零。按需要核对文件 SHA-256、依赖和原生 ABI。Git 检出的文本 `.manifest` 若有换行差异，记录 LF 归一化后的文本比较。发布校验、APK 文件比对和二进制 AB 哈希按实际字节验证。APK 大小按 AB、原生库、Player 数据拆分。
 - 设计分辨率与 Android 窗口分开。宽屏回归核对合并清单的 launcher、横屏、resizeable 及固定宽高比的旧 Activity，再用 Game 和 Device Simulator 检查 UI。真机检查窗口尺寸、系统栏和可点性。三种证据分别出结论。

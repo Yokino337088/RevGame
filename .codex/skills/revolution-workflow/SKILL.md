@@ -24,6 +24,6 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 | 调整已用的 RevAsset 后端，或明确评估它 | 用 [RevAsset](../revolution-revasset/SKILL.md) 确认扩展、目录、发布和退回的契约。普通 AB 沿原生 AB 链 |
 | 发布攻坚、技术方案、测试复盘或维护 Wiki 目录 | 用 [Wiki](../revolution-wiki/SKILL.md) 沿项目目录写给读者。先拿对应技能产出的实际证据，按本轮授权发布 |
 
-在 RevGame 工程内先读根 AGENTS.md 和 `.codex/skills/revgame-development/SKILL.md`。项目的编辑渠道、测试隔离、资源和构建门禁比通用配方优先。
+在 RevGame 工程内先读根 AGENTS.md 和 `.codex/skills/revgame-development/SKILL.md`。项目的编辑渠道、测试隔离、资源和构建门禁比通用配方优先。RevGame 的编辑和验收使用原工程，AB 交付转到 [GitHub Actions 构建和回写](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。
 
 同名技能优先读取目标项目已维护的副本。相对链接所在技能未随安装提供时，从 Codex 可用技能里按名称查找，或在实际已安装的同版本源码中找入口。技能指引影响做法，进入 Play、发布、推送、下载安装等动作仍按用户原有授权和工程规则。

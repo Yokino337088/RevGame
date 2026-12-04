@@ -66,7 +66,7 @@ $taskPython = (& py -3 -c "import sys; print(sys.executable)")
 
 ## 资源与 AB 完整链
 
-按本轮范围完成资源预检和 Editor 验收。有覆盖本次改动的现有目标 AB 时可复用并冷启动。需要更新本轮交付目标的 AB 时，生成对应平台的新版资源包，核对同批文件后与对应源码和资产一起提交推送。交接注明本轮验证的资源模式和已更新的平台。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
+在原始 RevGame Unity 工程完成资源预检和 Editor 验收。现有目标 AB 覆盖本次改动时可直接用于冷启动，需要新版 AB 时先推本轮源码与源资产，等 GitHub Actions 校验、构建并回写三端。交接注明实际使用的资源模式、Actions 运行和回写提交。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
 
 导入前在 AssetDatabase 和 `Assets/GameRes` 核对已有资产的路径、GUID、逻辑路径、导入规格和包归属。候选文件改名或重新编码时，按需要比较 SHA-256 或解码后的内容。已有资产能满足用途时，各模块直接引用原资产或其逻辑路径。只补缺少的内容。只有实际需要不同的切片、采样或格式产物时才引入独立变体，并记录消费者和包体影响。清理重复副本前，先迁移 Prefab、SO、剧情配置或生成器的引用，再确认旧 GUID 和逻辑路径已无使用者。
 
@@ -75,8 +75,8 @@ $taskPython = (& py -3 -c "import sys; print(sys.executable)")
 3. **按寿命分包。** 同一资源在同一目标平台只归一个 AB。跨模块沿用原包或按生命周期明确归入一个共享包，消费包通过实际依赖复用。排查未显式归包的纹理、材质等依赖是否被 Unity 分别嵌入多个包。大厅、章节共享、章节专属、无尽面板/图/材质各有生命周期。序列帧、共享 Shader 与字体显式归属，章节 Shader 采样图独立按章加载。只将实际使用并应当交付的图片纳入 AB。
 4. **导表和文案联动。** `RevGame_Client/配置表/*.xlsx` → 实际 `excel.*` → `GameScripts/Generated` 与 `GameRes/Data` → `GameConfig` / `EndlessConfig` 校验；不得手改生成表顶替源 Excel。涉及文本/字库范围按 `GameFontSubsetBuild` 更新并验证，避免缺字。
 5. **构建前门禁。** 先发现 `game.resources.audit`、`game.resources.configure` 和 `game.resources.validate` 的真实注册。分包或图集布局改动后重新配置，构建前验证漏标、隐式重复、循环依赖、图集唯一覆盖与源图同包、Shader 和字体。门禁失败先修源头。
-6. **增量更新本轮目标平台。** 需要构建并发布时，按同一显式目标沿 RevCLI 执行 `ab build-incremental`、`ab check-map`、`ab publish-incremental`。每步成功后再继续。核对同批包内容、依赖、`ResMap`、构建清单和 SHA-256，发布后读取实际替换数量。Windows Editor 的 AB 使用 `StandaloneWindows64`，其他平台按任务的交付目标选择。入库推送后确认远端所选提交包含本轮新版。 [增量 AB 配方](../../revolution-unity-editor/references/incremental-ab.md)
-7. **按验收范围验证真实资源。** 包含真实 AB 验收时，冷启动含本次改动的目标包，检查新增 Prefab、图集页面、背景 UV、透明边、九宫格、动画、字体、第一次打开和重复进出。仅做 Editor 直读时，记录该模式及已覆盖的画面与绑定。核对引用、图集和队列归还情况。入口见 `GameSceneTransitionChecks`、`game.resources.play-check` 和 [验收指引](validation-and-delivery.md)。
+6. **跟踪云端 AB 回写。** 原工程预检通过后，推送本轮源码、源资产和配套 `.meta`。确认 GitHub Actions 的 Windows、Android 和 WebGL 成品来自同一版输入，合验通过且实际回写 `main`。检查回写提交里的三端清单、SHA-256 与资源映射。 [GameCI AB 回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
+7. **按验收范围验证真实资源。** 需要验证新版真 AB 时，等回写后在原工程冷启动，Windows Editor 用 PC 包，Player 用对应平台。检查新增 Prefab、图集页面、背景 UV、透明边、九宫格、动画、字体、首次打开和重复进出。只做 Editor 直读时，记录该模式及已覆盖的画面与绑定。核对引用、图集和队列归还情况。入口见 `GameSceneTransitionChecks`、`game.resources.play-check` 和 [验收指引](validation-and-delivery.md)。
 
 ### Gal 接入 RevGame
 

@@ -22,7 +22,7 @@
 
 **Unity 制作/导表/构建优先 RevCLI；实际游戏 GM/UI/跨帧回归按当前 AGENTS 优先 RevMCP。** 这项项目约束覆盖通用技能“轻量游戏测试默认 CLI”的示例。用户本次明确指定其它通道时按用户要求，同时保留断言、等待和清理。
 
-验收默认在 Unity Editor Play 完成，通过后按授权直接推送。新版目标平台 AB 和清单随改动提交。用户手动启动 GitHub Actions 出包，本轮明确委托本机出包时，新包输出到 `打包测试(不入库)/<任务名>/`。使用现有 Player 或 AB 验收时核对版本与资源是否覆盖本次改动。 [项目验收细则](project-acceptance.md#unity-play-与测试包交付)
+开发验收在原始 RevGame Unity 工程完成，通过后按授权推送本次源码与源资源。需要新版 AB 时，跟到 [GitHub Actions 三端回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)，再按本轮范围用实际回写的包复验。用户手动启动 GitHub Actions 出游戏包，本轮明确委托本机 Player 出包时，新包输出到 `打包测试(不入库)/<任务名>/`。使用现有 Player 或 AB 验收时核对版本与资源是否覆盖本次改动。 [项目验收细则](project-acceptance.md#unity-play-与测试包交付)
 
 1. 目标为 `RevGame_Client/UnityProject/RevGame.Unity`，MCP 入口为相邻 `Revolution.RevMCP/rev_mcp.py`。有现存连接时复用；否则按联动技能连接一份常驻 stdio，不逐条重启短命服务。若先需恢复编辑器连接，使用 RevCLI connect。
 2. 执行真实 `rev_discover`。使用本次工具 schema 支持的 query/target 筛选，不凭离线清单或源码属性推定运行期注册。编辑态缺 GM 如实报告；启动 Play 后及编译/重载后重新发现。

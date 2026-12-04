@@ -11,7 +11,7 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 **验收通过后直接推送，游戏出包由用户在 GitHub Actions 手动启动。** 完成本轮约定的验收和仓库检查后，按已有授权提交并推送。编辑器导入、脚本编译和 Play 属于开发验收。本地生成游戏测试包或正式包，以及代用户触发游戏出包流水线，仅在用户本轮明确委托对应动作时执行。推送触发的常规 CI 检查照常运行。
 
-**新版目标平台 AB 必须随本次改动一起推送。** 本轮交付的平台需要更新资源包时，按项目流程生成并校验该平台的 AssetBundle（AB）。将新版 AB、对应的资源映射和构建清单，与对应的源码和源资产一并提交推送。核对各自的构建目标、依赖和 SHA-256。依赖入库 AB 的云端出包从所选提交读取该平台的资源包。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范)
+**原工程编辑验收，GitHub Actions 构建并回写三端 AB。** 在原始 RevGame Unity 工程用 RevCLI 和 RevMCP 完成开发验收。禁止为打 AB 另开 Unity 工程、复制工程或创建临时检出。资源改动首推只包含本次源码、源资源和配套 `.meta`。从 `main` 的「RevGame 自动补齐三端资源包」跟到 Windows、Android、WebGL 同版构建、合验和机器人回写。需要真 AB 的验收使用回写产物在原工程复验。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范) · [Action 跟踪与验包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 ## 开发与验收入口
 
@@ -30,7 +30,7 @@ Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用�
 | 切场、域内异步、UI 命令、配置或存档的自动交付 | [框架契约](../revolution-framework/references/automatic-delivery.md) · [RevGame 实际接入](references/automatic-delivery.md) |
 | 世界背景、剧情面板等表现代码要提交 Shader 参数 | [RevShader 开发规范与模板](../revolution-framework/references/revshader.md)。战斗背景见 `GamePresentation.Chapters`，剧情材质归属见 `StoryBackdrop`。 |
 | Shader、材质、纹理、特效或渲染排错 | [Revolution-TA](../revolution-ta/SKILL.md)。按场景选 [Shader 索引](../revolution-ta/references/revgame-catalog.md)、现有制作配方及目标画面验收。 |
-| 配置表、场景、Prefab、资源或 AB | [Unity 与资源迭代](references/unity-and-assets.md)。按需查 [编辑器 Skill](../revolution-unity-editor/SKILL.md) 和 [增量 AB 配方](../revolution-unity-editor/references/incremental-ab.md)。 |
+| 配置表、场景、Prefab、资源或 AB | 原工程制作和预检走 [Unity 与资源迭代](references/unity-and-assets.md) 与 [编辑器 Skill](../revolution-unity-editor/SKILL.md)，三端 AB 交付走 [GitHub Actions 回写](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。 |
 | Android ARM64 出包、SDK 与 Gradle 预检、包名与手机验包 | [Android 出包和真机回归](references/android-build-and-mobile-ui.md) |
 | 交付 Android、Windows 或 WebGL 测试包或正式包 | 用户在 [GitHub GameCI 出包入口](references/gameci-build-delivery.md) 手动启动，AI 按本轮明确委托处理对应的打包动作 |
 | Play 验收、修 Bug、交付测试包 | [验收范围与交付](references/validation-and-delivery.md) 和命中的 [项目验收细则](references/project-acceptance.md)。缺陷闭环走 [自动化 Skill](../revolution-ai-automation/SKILL.md)。 |
