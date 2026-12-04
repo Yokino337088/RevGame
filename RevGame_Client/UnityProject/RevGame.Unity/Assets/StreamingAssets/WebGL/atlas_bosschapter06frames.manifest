@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3297679284
+CRC: 2993997219
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 28d652e7e5f6e4908dd8cc3694af8e8e
+    Hash: 96f1e8151387543bfdd32440126c682a
   TypeTreeHash:
     serializedVersion: 2
     Hash: ce98e64ab3d485de470e8215c0110b8c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 28d652e7e5f6e4908dd8cc3694af8e8e
+    Hash: 96f1e8151387543bfdd32440126c682a
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -41,4 +41,5 @@ Assets:
 - Assets/GameRes/Art/Boss/Chapter06_Priest/Boss06_Priest_Idle_07.png
 - Assets/GameRes/Art/Boss/Chapter06_Priest/Boss06_Priest_Idle_02.png
 - Assets/GameRes/Art/Boss/Chapter06_Priest/Boss06_Priest_Idle_06.png
-Dependencies: []
+Dependencies:
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/boss_showcase_masks

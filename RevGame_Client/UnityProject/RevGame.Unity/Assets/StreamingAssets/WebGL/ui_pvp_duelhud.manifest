@@ -1,35 +1,35 @@
 ManifestFileVersion: 0
-CRC: 3078402778
+CRC: 1122888941
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 936bb2ccd6f27f4275c455a0a1d764b6
+    Hash: 1de954ecbb79104382a633534b7d6bc9
   TypeTreeHash:
     serializedVersion: 2
-    Hash: c1f4b295987d5e0f35f3f21b271046a5
+    Hash: 597ff65b0b5805584ce760352a2e73fd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 936bb2ccd6f27f4275c455a0a1d764b6
+    Hash: 1de954ecbb79104382a633534b7d6bc9
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 60dd734684e9449f9ddcab55be290118, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 242baf7c9a3f443d837348322dce77cb, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 5c613936a74b4e1399f188ebd4bd5bf8, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: 5c613936a74b4e1399f188ebd4bd5bf8, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 60dd734684e9449f9ddcab55be290118, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 242baf7c9a3f443d837348322dce77cb, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -62,8 +62,8 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_duelhud
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pvpdefeat
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_duelhud
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pvpdefeat
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk

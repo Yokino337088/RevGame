@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1937991255
+CRC: 2640614112
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6960d372af7632cc898e38ccda5af73a
+    Hash: 0a222234189efb23bf1a25ded54c5e92
   TypeTreeHash:
     serializedVersion: 2
     Hash: 1a6e6df4c68eda0efa33cf89ab3bb76f
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6960d372af7632cc898e38ccda5af73a
+    Hash: 0a222234189efb23bf1a25ded54c5e92
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -36,4 +36,4 @@ Assets:
 - Assets/GameRes/Characters/Yaya/YayaIdle24Controller.controller
 - Assets/GameRes/Characters/Yaya/YayaIdle24Clip.anim
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_yayaidle24
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_yayaidle24

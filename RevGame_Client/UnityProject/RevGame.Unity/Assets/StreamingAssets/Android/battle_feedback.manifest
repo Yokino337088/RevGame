@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 667524876
+CRC: 4122081029
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 012f78e384b0fb49e9c2520e35e36e12
+    Hash: d622f673b5330b3940c1fa0571c297fa
   TypeTreeHash:
     serializedVersion: 2
-    Hash: d89e209f6b305be611189ba0206583e6
+    Hash: 23b0fa1010ead55092532df06fed9904
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 012f78e384b0fb49e9c2520e35e36e12
+    Hash: d622f673b5330b3940c1fa0571c297fa
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -25,13 +25,13 @@ ClassTypes:
 - Class: 102
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 52ca6d6ce2c2f924b8ba7ba532786f8a, type: 3}
+  Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: aa1dd300069341c788a09ccd507de05e, type: 3}
+  Script: {fileID: 11500000, guid: 52ca6d6ce2c2f924b8ba7ba532786f8a, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 9d6a33d802449a140ae99f0e795c51b0, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  Script: {fileID: 11500000, guid: aa1dd300069341c788a09ccd507de05e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -56,6 +56,6 @@ Assets:
 - Assets/GameRes/Effects/Combat/BossSkillFx.prefab
 - Assets/GameRes/Effects/Combat/ScoreSpark.prefab
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_combatframes
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_combat
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_combatframes
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_combat

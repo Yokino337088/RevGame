@@ -1,0 +1,20 @@
+ManifestFileVersion: 0
+CRC: 2660386695
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: ca2149eeccd4fffbeb8a6036507ba1e7
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 2612ac43db082a73502ee80f2eceb73f
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: ca2149eeccd4fffbeb8a6036507ba1e7
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Material/Combat/BossShowcaseMasks.png
+Dependencies: []

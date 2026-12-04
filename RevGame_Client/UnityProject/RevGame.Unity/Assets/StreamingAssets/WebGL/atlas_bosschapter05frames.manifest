@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 539183733
+CRC: 948197042
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 45222e8c7a686e1c284ca5ddb4df6bba
+    Hash: ec92356b9e82adb4c0e29e07afba8868
   TypeTreeHash:
     serializedVersion: 2
     Hash: ce98e64ab3d485de470e8215c0110b8c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 45222e8c7a686e1c284ca5ddb4df6bba
+    Hash: ec92356b9e82adb4c0e29e07afba8868
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -41,4 +41,5 @@ Assets:
 - Assets/GameRes/Atlases/BossChapter05Frames.spriteatlasv2
 - Assets/GameRes/Art/Boss/Chapter05_Shield/Boss05_Shield_Idle_05.png
 - Assets/GameRes/Art/Boss/Chapter05_Shield/Boss05_Shield_Idle_03.png
-Dependencies: []
+Dependencies:
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/boss_showcase_masks

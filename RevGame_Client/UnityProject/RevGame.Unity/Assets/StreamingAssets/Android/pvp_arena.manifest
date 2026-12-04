@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 416237381
+CRC: 1653467935
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b1000f9916c72a4e3211cf98c350be28
+    Hash: d89000ce5aed9345c69a54d1a291c480
   TypeTreeHash:
     serializedVersion: 2
     Hash: e22bb644f6d17c755039684c9be8c752
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: b1000f9916c72a4e3211cf98c350be28
+    Hash: d89000ce5aed9345c69a54d1a291c480
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -40,6 +40,6 @@ Assets:
 - Assets/GameRes/Material/Pvp/Board/PvpIvoryBoard.mat
 - Assets/GameRes/Pvp/PvpBoardView.prefab
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders

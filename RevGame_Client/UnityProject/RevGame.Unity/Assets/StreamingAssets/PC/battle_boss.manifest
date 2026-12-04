@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 121776341
+CRC: 2320819011
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -26,5 +26,5 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Pieces/Boss/BossPieceView.prefab
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_pieces
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_pieces

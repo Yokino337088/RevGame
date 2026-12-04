@@ -1,33 +1,33 @@
 ManifestFileVersion: 0
-CRC: 4168682278
+CRC: 1079724745
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: c9b101be688c0537a335b9d8ce51ee59
+    Hash: 1fd6cf2f9cd8f6468041368409b4901c
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 3a1bfc1eba6f651b84390fe1ec7801e7
+    Hash: 7671c0f845eb590f07a761c296a72239
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: c9b101be688c0537a335b9d8ce51ee59
+    Hash: 1fd6cf2f9cd8f6468041368409b4901c
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: 11ed196a8bd846cab0155b98c2038dd2, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: b74ac0a7fdc34de3ba0e52cfd06a8143, type: 3}
+  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 1aa08ab6e0800fa44ae55d278d1423e3, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  Script: {fileID: 11500000, guid: b74ac0a7fdc34de3ba0e52cfd06a8143, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 11ed196a8bd846cab0155b98c2038dd2, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -60,6 +60,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart.prefab
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelreplay
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelreplay
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

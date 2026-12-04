@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3984679148
+CRC: 1901500683
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 82ec360f4c583ce8298fe66ea1e08b08
+    Hash: e5aafc0b26254d5eb1a108cfbcd4a749
   TypeTreeHash:
     serializedVersion: 2
     Hash: ce98e64ab3d485de470e8215c0110b8c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 82ec360f4c583ce8298fe66ea1e08b08
+    Hash: e5aafc0b26254d5eb1a108cfbcd4a749
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -41,4 +41,5 @@ Assets:
 - Assets/GameShader/BossDeath/Chapter03_Water.shader
 - Assets/GameRes/Material/BossDeath/Chapter03_Water_Body.mat
 - Assets/GameRes/Config/Boss/BossChapter03.asset
-Dependencies: []
+Dependencies:
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/boss_showcase_masks

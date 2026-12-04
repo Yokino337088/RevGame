@@ -735,6 +735,7 @@ Material/Cards/CardGleam|material_cards|CardGleam
 Material/Combat/ArcherArrowBody|material_combat|ArcherArrowBody
 Material/Combat/ArcherArrowTrail|material_combat|ArcherArrowTrail
 Material/Combat/AssassinSlash|material_combat|AssassinSlash
+Material/Combat/BossShowcaseMasks|boss_showcase_masks|BossShowcaseMasks
 Material/Combat/BossSkill|material_combat|BossSkill
 Material/Combat/CrossbowBoltBody|material_combat|CrossbowBoltBody
 Material/Combat/CrossbowBoltTrail|material_combat|CrossbowBoltTrail

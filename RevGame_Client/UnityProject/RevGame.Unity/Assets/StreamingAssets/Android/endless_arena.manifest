@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1905360350
+CRC: 1235861208
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: affb84fb8443d18dfd890841d3acb100
+    Hash: 714529e09071bb3a9e4df7f4e3cac7cc
   TypeTreeHash:
     serializedVersion: 2
-    Hash: bf658d33513e890970b72fb173be8f06
+    Hash: 954e7c6f6b6818bdf057bda6360d95b5
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: affb84fb8443d18dfd890841d3acb100
+    Hash: 714529e09071bb3a9e4df7f4e3cac7cc
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -29,9 +29,9 @@ ClassTypes:
 - Class: 48
   Script: {instanceID: 0}
 - Class: 114
-  Script: {fileID: 11500000, guid: f5905d7344959e04384104fddd750e5f, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 2a78887e3114a70498fc2804083b0fb4, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: f5905d7344959e04384104fddd750e5f, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 212
@@ -56,9 +56,9 @@ Assets:
 - Assets/GameRes/Endless/Textures/EndlessThrustBlade.png
 - Assets/GameRes/Material/Endless/EndlessCardUpgrade.mat
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_endlesshearteye
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/config_piece_art
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_board
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_endlesshearteye
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/config_piece_art
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_board
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders

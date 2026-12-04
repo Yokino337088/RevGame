@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1387643462
+CRC: 3951927561
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: ce790c712d8104350bd70116a6ae64ea
+    Hash: 7f6b7e02bf7facebececacfdd17e1d8b
   TypeTreeHash:
     serializedVersion: 2
     Hash: a8c457481b61cf5016aa4a58c9d17a73
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: ce790c712d8104350bd70116a6ae64ea
+    Hash: 7f6b7e02bf7facebececacfdd17e1d8b
 HashAppended: 0
 ClassTypes:
 - Class: 114
@@ -24,5 +24,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Config/Art/PieceArt.asset
 Dependencies:
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus
-- G:/RevRoot/RGSwampAB/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pieceframes
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_pieceframes
