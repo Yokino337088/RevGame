@@ -574,12 +574,128 @@ namespace RevGame.Endless
                     s.Run.seconds = V("MinuteSeconds") * 12;
                     Check(s.WaveDensityScale() > 1 && s.WaveSpeedScale() > 1, "后续波次增加出生数量和现存敌人移速", passed);
                 }
-                return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed.Count, ["checks"] = passed };
+                object deathIndex = CheckHordeDeathIndex(passed);
+                return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed.Count, ["checks"] = passed, ["deathIndex"] = deathIndex };
             }
             finally
             {
                 _isolatedSave = previousSave;
             }
+        }
+
+        /// <summary>核对外围待死亡槽在写入、跨字查询、恢复和真实连锁结算后的状态，并测无死亡查询成本。</summary>
+        private static object CheckHordeDeathIndex(List<string> passed)
+        {
+            var slots = new EndlessHordeComponents(1024);
+            slots[2] = TestDeathTarget(2, 0, 0);
+            slots[63] = TestDeathTarget(63, 0, 0);
+            slots[64] = TestDeathTarget(64, 0, 0);
+            slots[1023] = TestDeathTarget(1023, 0, 0);
+            Check(slots.FindNextDefeated(0) == 2 && slots.FindNextDefeated(3) == 63
+                && slots.FindNextDefeated(64) == 64 && slots.FindNextDefeated(65) == 1023
+                && slots.FindNextDefeated(1024) == -1, "跨64槽边界按升序查询", passed);
+            slots[63] = TestDeathTarget(63, 0, 1);
+            slots[64] = default;
+            Check(slots.FindNextDefeated(3) == 1023, "恢复生命或直接移除时删除待死亡标记", passed);
+            EndlessHorde[] saved = slots.Export();
+            slots.Clear();
+            Check(slots.FindNextDefeated(0) == -1, "清池撤销全部待死亡槽", passed);
+            slots.Import(saved);
+            Check(slots.FindNextDefeated(0) == 2 && slots.FindNextDefeated(3) == 1023, "读档仍通过组件写入重建索引", passed);
+            slots[2] = TestDeathTarget(4000, 0, 1);
+            Check(slots.FindNextDefeated(0) == 1023, "槽复用不继承旧死亡", passed);
+
+            using (var service = new EndlessService())
+            {
+                service.Begin(0, 0, 1103, isolated: true, deferFirstSave: true);
+                service.Run.evolved[1] = true;
+                float step = Mathf.Sqrt(V("AreaLimit")) * .75f;
+                // 高位起爆点先杀同轮的更高位，其余两个低位隔代连锁。距离只覆盖相邻目标。
+                service.Horde[200] = TestDeathTarget(4200, 0, 0, burning: true);
+                service.Horde[900] = TestDeathTarget(4900, 0, 1);
+                service.Horde[120] = TestDeathTarget(4120, step, 1, burning: true);
+                service.Horde[40] = TestDeathTarget(4040, 2 * step, 1);
+                int before = service.DeathSerial;
+                int kills = service.Run.kills;
+                service.ResolveDeaths();
+                int[] order = { 4200, 4900, 4120, 4040 };
+                Check(service.DeathSerial == before + order.Length && service.Run.kills == kills + order.Length
+                    && service.Horde.FindNextDefeated(0) == -1, "正式三轮连锁结算产生四份奖励回执", passed);
+                for (int i = 0; i < order.Length; i++)
+                {
+                    int serial = before + i + 1;
+                    Check(service.DeathReceipts[serial % service.DeathReceipts.Length].id == order[i], "原槽序死亡与奖励顺序，第" + (i + 1) + "笔", passed);
+                }
+            }
+
+            slots.Clear();
+            for (int i = 0; i < 120; i++)
+            {
+                slots[i] = TestDeathTarget(i + 5000, 0, 1);
+            }
+            const int ticks = 2000;
+            var scan = new double[5];
+            var indexed = new double[5];
+            MeasureEmptyDeathReads(slots, 32, useIndex: false);
+            MeasureEmptyDeathReads(slots, 32, useIndex: true);
+            for (int round = 0; round < scan.Length; round++)
+            {
+                // 稳定不死亡的同一池反向交替，局部测量排除击杀奖励、表现和存档。
+                if ((round & 1) == 0)
+                {
+                    scan[round] = MeasureEmptyDeathReads(slots, ticks, useIndex: false);
+                    indexed[round] = MeasureEmptyDeathReads(slots, ticks, useIndex: true);
+                }
+                else
+                {
+                    indexed[round] = MeasureEmptyDeathReads(slots, ticks, useIndex: true);
+                    scan[round] = MeasureEmptyDeathReads(slots, ticks, useIndex: false);
+                }
+            }
+            Array.Sort(scan);
+            Array.Sort(indexed);
+            return new Dictionary<string, object>
+            {
+                ["ticks"] = ticks, ["poolCapacity"] = slots.Length, ["active"] = slots.ActiveCount,
+                ["scanMs"] = scan[2], ["indexedMs"] = indexed[2]
+            };
+        }
+
+        /// <summary>制造指定槽的固定显示无关数据，使用低生命让真实爆炸能够穿过多代目标。</summary>
+        private static EndlessHorde TestDeathTarget(int id, float x, float hp, bool burning = false)
+        {
+            return new EndlessHorde { active = true, id = id, x = x, hp = hp, maxHp = 1, burnUntil = burning ? 10 : 0, burnDamage = 1000 };
+        }
+
+        /// <summary>重复查询同一组全部存活的敌人。旧版保留三轮槽扫描，新版复用生产索引的空队列出口。</summary>
+        private static double MeasureEmptyDeathReads(EndlessHordeComponents slots, int count, bool useIndex)
+        {
+            int found = 0;
+            long start = Stopwatch.GetTimestamp();
+            for (int step = 0; step < count; step++)
+            {
+                if (useIndex)
+                {
+                    found += slots.FindNextDefeated(0) >= 0 ? 1 : 0;
+                    continue;
+                }
+                for (int round = 0; round < 3; round++)
+                {
+                    for (int slot = 0; slot < slots.Length; slot++)
+                    {
+                        if (slots[slot].active && slots[slot].hp <= 0)
+                        {
+                            found++;
+                        }
+                    }
+                }
+            }
+            double elapsed = (Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency;
+            if (found != 0)
+            {
+                throw new InvalidOperationException("无死亡基准不应找到待结算敌人");
+            }
+            return elapsed;
         }
 
         /// <summary>隔离压力局沿正式出生入口造敌，并可开启内存档的后台编码。返回值只表示造局完成。</summary>

@@ -70,6 +70,7 @@ namespace RevGame.Bootstrap
                 "game.performance.background-occlusion",
                 "game.performance.background-visibility",
                 "game.performance.board-visibility",
+                "game.performance.class-cache-check",
                 "game.performance.swamp-occlusion",
                 "game.performance.cleanup",
                 "game.performance.panel-state",

@@ -67,6 +67,11 @@ namespace RevGame.Automation
                 return StartPreparation(p.chapter, 0, p.cards);
             }, owner: this);
             RevRuntimeAutomation.Register("game.performance.state", "只读夹具就绪、实际棋数/攻击、首页回收", empty, _ => State(), true, owner: this);
+#if UNITY_EDITOR
+            // 纯内存棋盘，与当前战局隔离，只把职业规则断言和局部对照回传。
+            RevRuntimeAutomation.Register("game.performance.class-cache-check", "独立48棋核对职业统计失效和稳定查询耗时",
+                empty, _ => BattleService.CheckClassRosterCache(), owner: this);
+#endif
             RevRuntimeAutomation.Register("game.performance.background", "只读当前章节背景的实际纹理、图集和显示状态", empty,
                 _ => BackgroundState(FindBackground()), true, owner: this);
             const string visibility = "{\"type\":\"object\",\"properties\":{\"visible\":{\"type\":\"boolean\"}},\"required\":[\"visible\"],\"additionalProperties\":false}";

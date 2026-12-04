@@ -378,23 +378,32 @@ namespace RevGame.Services
             }
             return pool[_random.Next(pool.Count)];
         }
-        /// <summary>
-        /// 同职业在场数量达到门槛后的攻击加成（按配置档位计算）。
-        /// 只作数值加成，不改变棋子本身属性，因此换职业/死亡后会自动回落。
-        /// </summary>
-        /// <summary>按棋盘当前占格统计本方职业，同一套门槛供伤害和 HUD 查询。</summary>
+        /// <summary>职业编号从守卫到刺客连续排列，每方各有四个计数槽。</summary>
+        private const int ClassCount = (int)PieceClass.Assassin + 1;
+        /// <summary>服务独占的双方职业计数。只保存数值，不持有棋子或图鉴。</summary>
+        private readonly int[] _classCounts = new int[2 * ClassCount];
+        /// <summary>计数对应的棋盘成员版本。武器、生命和移位变化沿用已有计数。</summary>
+        private int _classRosterVersion = -1;
+
+        /// <summary>伤害和 HUD 共用职业加成。仅在成员变化后重数棋子，门槛与比例仍读取当前配置。</summary>
         private float ClassBonus(GameSide side)
         {
-            // 棋盘名单保持原占格语义，连同尚未移除的棋子。计数只活到本次查询，不分配快照列表或数组。
-            Span<int> counts = stackalloc int[4];
-            counts.Clear();
-            foreach (Piece piece in _board.Pieces)
+            if (_classRosterVersion != _board.RosterVersion)
             {
-                if (piece.Side == side)
+                // 棋盘名单保持原占格口径。尚未移除的棋子仍计入，尺寸大于一格的棋也只计一次。
+                Array.Clear(_classCounts, 0, _classCounts.Length);
+                foreach (Piece piece in _board.Pieces)
                 {
-                    counts[(int)piece.Def.Class]++;
+                    _classCounts[(int)piece.Side * ClassCount + (int)piece.Def.Class]++;
                 }
+                _classRosterVersion = _board.RosterVersion;
             }
+            return ResolveClassBonus(_classCounts.AsSpan((int)side * ClassCount, ClassCount));
+        }
+
+        /// <summary>以相同职业顺序逐项累加达标加成，保持原浮点顺序。缓存只覆盖人数，数值表热更新后直接生效。</summary>
+        private static float ResolveClassBonus(ReadOnlySpan<int> counts)
+        {
             float bonus = 0f;
             foreach (int count in counts)
             {

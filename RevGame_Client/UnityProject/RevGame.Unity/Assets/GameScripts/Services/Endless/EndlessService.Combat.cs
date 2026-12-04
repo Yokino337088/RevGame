@@ -466,18 +466,23 @@ namespace RevGame.Endless
             var def = BossSkillCatalog.Get(kind);
             return BossExpandedGeometry.Contains(kind, boss.SkillA, boss.SkillB, boss.SkillC, def.Radius, boss.SkillStage, new BoardPos(x, y));
         }
+        /// <summary>提交外围敌人死亡、连锁与盘内棋子退场。外围仍按槽号结算，每步最多三轮。</summary>
         internal void ResolveDeaths()
         {
             // 主攻击加两代爆炸最多三轮；先耗尽本步死亡链，再允许存档和升级弹窗。
             for (int generation = 0; generation < 3; generation++)
             {
-                for (int i = 0; i < Horde.Length; i++)
+                int slot = Horde.FindNextDefeated(0);
+                if (slot < 0)
                 {
-                    if (Horde[i].active && Horde[i].hp <= 0)
-                    {
-                        KillHorde(i);
-                    }
+                    break;
                 }
+                // 击杀可能写入新的待死亡槽。高位仍归当前轮，已经走过的低位留给下一轮。
+                do
+                {
+                    KillHorde(slot);
+                    slot = Horde.FindNextDefeated(slot + 1);
+                } while (slot >= 0);
             }
             for (int i = Units.Count - 1; i >= 0; i--)
             {

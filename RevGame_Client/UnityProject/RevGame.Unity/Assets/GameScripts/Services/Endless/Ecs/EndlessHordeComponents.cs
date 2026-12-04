@@ -14,6 +14,12 @@ namespace RevGame.Endless
         public readonly Vector2[] Positions;
         /// <summary>生命组件。x为当前生命，y为上限，伤害只由无尽服务提交。</summary>
         private readonly Vector2[] _health;
+        /// <summary>每个字覆盖 64 个槽号。置位表示敌人仍在场且生命已到零，等待按槽号结算。</summary>
+        private readonly ulong[] _defeatedWords;
+        /// <summary>待结算槽的数量。通常一整步没有死亡，此时直接跳过扫描。</summary>
+        private int _defeatedCount;
+        /// <summary>ulong 能保存的槽位标记数，与世界总容量无关。</summary>
+        private const int SlotsPerDeathWord = 64;
         /// <summary>冷组件保存身份、状态时钟和奖励标签，位置/生命字段以独立组件为准。</summary>
         private readonly EndlessHorde[] _state;
         /// <summary>实体槽代次；同一槽死后再出生时递增，旧引用不能命中新实体。</summary>
@@ -67,6 +73,7 @@ namespace RevGame.Endless
         {
             Positions = new Vector2[capacity];
             _health = new Vector2[capacity];
+            _defeatedWords = new ulong[(capacity + SlotsPerDeathWord - 1) / SlotsPerDeathWord];
             _state = new EndlessHorde[capacity];
             _generation = new int[capacity];
             _positionCuts = new int[capacity];
@@ -88,11 +95,12 @@ namespace RevGame.Endless
             }
             set
             {
-                if (_state[slot].active != value.active || Positions[slot].x != value.x || Positions[slot].y != value.y)
+                bool activationChanged = _state[slot].active != value.active;
+                if (activationChanged || Positions[slot].x != value.x || Positions[slot].y != value.y)
                 {
                     SpatialVersion++;
                 }
-                if (_state[slot].active != value.active)
+                if (activationChanged)
                 {
                     _activeDirty = true;
                     _birthOrderDirty = true;
@@ -106,11 +114,66 @@ namespace RevGame.Endless
                     _generation[slot]++;
                     _birthOrderDirty = true;
                 }
+                // 只有生命或活动变化会影响死亡索引；普通移动仍只提交位置和表现版本。
+                if (activationChanged || _health[slot].x != value.hp)
+                {
+                    UpdateDefeatedSlot(slot, value.active && value.hp <= 0);
+                }
                 Positions[slot] = new Vector2(value.x, value.y);
                 _health[slot] = new Vector2(value.hp, value.maxHp);
                 _state[slot] = value;
                 PresentationVersion++;
             }
+        }
+
+        /// <summary>写回敌人前对照上次标记，负责伤害、恢复、移除和槽位复用的同一份索引。</summary>
+        private void UpdateDefeatedSlot(int slot, bool defeated)
+        {
+            bool wasDefeated = _state[slot].active && _health[slot].x <= 0;
+            if (wasDefeated == defeated)
+            {
+                return;
+            }
+            int word = slot / SlotsPerDeathWord;
+            ulong bit = 1UL << (slot % SlotsPerDeathWord);
+            if (defeated)
+            {
+                _defeatedWords[word] |= bit;
+                _defeatedCount++;
+            }
+            else
+            {
+                _defeatedWords[word] &= ~bit;
+                _defeatedCount--;
+            }
+        }
+
+        /// <summary>从给定非负槽号起，返回当前第一个待结算槽。查询始终读最新写回，没有结果返回 -1。</summary>
+        internal int FindNextDefeated(int firstSlot)
+        {
+            if (_defeatedCount == 0 || firstSlot >= Length)
+            {
+                return -1;
+            }
+            int word = firstSlot / SlotsPerDeathWord;
+            int offset = firstSlot % SlotsPerDeathWord;
+            ulong remaining = _defeatedWords[word] >> offset;
+            // 略过整组空槽。首组已通过右移排除调用者刚刚走过的低位槽。
+            while (remaining == 0)
+            {
+                if (++word == _defeatedWords.Length)
+                {
+                    return -1;
+                }
+                offset = 0;
+                remaining = _defeatedWords[word];
+            }
+            while ((remaining & 1UL) == 0)
+            {
+                remaining >>= 1;
+                offset++;
+            }
+            return word * SlotsPerDeathWord + offset;
         }
         public bool IsAlive(int slot)
         {
@@ -193,6 +256,8 @@ namespace RevGame.Endless
             Array.Clear(_state, 0, Length);
             Array.Clear(Positions, 0, Length);
             Array.Clear(_health, 0, Length);
+            Array.Clear(_defeatedWords, 0, _defeatedWords.Length);
+            _defeatedCount = 0;
             Array.Clear(_positionCuts, 0, Length);
             for (int i = 0; i < Length; i++)
             {

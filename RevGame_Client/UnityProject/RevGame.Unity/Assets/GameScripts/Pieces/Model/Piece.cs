@@ -276,7 +276,7 @@ namespace RevGame.Pieces
             {
                 throw new System.InvalidOperationException("快照身份不一致，不能复用");
             }
-            Def = source.Def;
+            ReplaceDefinition(source.Def);
             _maxHp = source._maxHp;
             _baseMaxHp = source._baseMaxHp;
             _roundHealthScale = source._roundHealthScale;
@@ -321,11 +321,23 @@ namespace RevGame.Pieces
             float ratio = HpRatio;
             // ★ 先保存比例，再换最大生命。残血升级仍保留伤势，不能无意变成免费满血。
             float growth = (float)_baseMaxHp / Def.MaxHp;
-            Def = next;
+            ReplaceDefinition(next);
             _baseMaxHp = System.Math.Max(1, (int)(next.MaxHp * growth));
             _maxHp = System.Math.Max(1, (int)(_baseMaxHp * _roundHealthScale));
             Hp = System.Math.Max(1, (int)(_maxHp * ratio));
             return true;
+        }
+
+        /// <summary>替换只读图鉴。只有在场棋子的职业变化才使棋盘成员统计失效。</summary>
+        private void ReplaceDefinition(PieceDef definition)
+        {
+            Board.BoardModel board = QueryBoard;
+            bool classChanged = board != null && Def.Class != definition.Class;
+            Def = definition;
+            if (classChanged)
+            {
+                board.OccupantClassChanged();
+            }
         }
         /// <summary>每轮生命加成以基础值重算，而非反复相乘；换轮移除后不会越滚越大。</summary>
         internal void SetRoundHealthScale(float scale)

@@ -4,6 +4,8 @@
 // ============================================================
 #if UNITY_EDITOR || REVGAME_OFFLINE_TESTS
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using RevGame.Core;
 using RevGame.Data;
 using RevGame.Pieces;
@@ -11,6 +13,115 @@ namespace RevGame.Services
 {
     public sealed partial class BattleService
     {
+        /// <summary>在独立 48 棋盘核对职业缓存失效边界，并返回同棋盘原扫描与生产查询的局部 CPU 中位数。</summary>
+        public static object CheckClassRosterCache()
+        {
+            var service = new BattleService(false, 742);
+            var board = service._board;
+            int passed = 0;
+            void Check(bool condition, string detail)
+            {
+                if (!condition)
+                {
+                    throw new InvalidOperationException(detail);
+                }
+                passed++;
+            }
+
+            // 每方各 24 棋。每次结果都与独立的旧逐棋统计比较，不依赖固定导表倍率。
+            Piece first = null;
+            PieceKind[] kinds = { PieceKind.Shield, PieceKind.MageWater, PieceKind.Archer, PieceKind.Assassin };
+            for (int i = 0; i < 48; i++)
+            {
+                var piece = new Piece(i + 1, PieceCatalog.Get(kinds[i % kinds.Length], StarTier.One), (GameSide)(i / 24));
+                Check(board.Place(piece, new BoardPos(i % 9, i / 9), respectEnemyEyes: false), "固定棋阵应可装配");
+                if (i == 0)
+                {
+                    first = piece;
+                }
+            }
+            Check(service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player)
+                && service.ClassBonus(GameSide.Enemy) == service.ScanClassBonus(GameSide.Enemy), "双方职业计数逐一一致");
+            int version = board.RosterVersion;
+            Check(board.Move(first, new BoardPos(0, 8), respectEnemyEyes: false)
+                && board.RosterVersion == version && service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player), "纯移位保留计数");
+            Check(!board.Place(first, new BoardPos(1, 8)) && board.RosterVersion == version, "拒绝重复入盘不会使缓存失效");
+            Check(first.UpgradeInPlace() && service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player), "原位升星的计数仍与实时名单一致");
+
+            // 实际快照覆盖入口可以换职业。先用不同图鉴覆盖同一身份，再检查本次改动没有伪造占格版本。
+            int topology = board.TopologyVersion;
+            int beforeClassChange = board.RosterVersion;
+            var replacement = new Piece(first.Id, PieceCatalog.Get(PieceKind.Assassin, StarTier.One), GameSide.Player);
+            replacement.Pos = first.Pos;
+            first.CopySnapshotState(replacement);
+            Check(board.RosterVersion > beforeClassChange && board.TopologyVersion == topology
+                && service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player), "占格不变时换职业仍会失效");
+            int beforeDeath = board.RosterVersion;
+            first.TakeDamage(int.MaxValue);
+            Check(board.RosterVersion == beforeDeath && service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player), "死亡尚未撤格仍沿用原在场口径");
+            Check(board.Remove(first) && service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player), "撤去占格后统计更新");
+            Check(board.Place(replacement, new BoardPos(0, 8), respectEnemyEyes: false)
+                && service.ClassBonus(GameSide.Player) == service.ScanClassBonus(GameSide.Player), "新棋补位能进统计");
+
+            const int queries = 20000;
+            var oldRuns = new double[5];
+            var newRuns = new double[5];
+            MeasureClassReads(service.ScanClassBonus, 100);
+            MeasureClassReads(service.ClassBonus, 100);
+            for (int round = 0; round < oldRuns.Length; round++)
+            {
+                // 正反交替执行，缓解 JIT 与宿主负载漂移。每轮都查询同一份不变的内存盘面。
+                if ((round & 1) == 0)
+                {
+                    oldRuns[round] = MeasureClassReads(service.ScanClassBonus, queries);
+                    newRuns[round] = MeasureClassReads(service.ClassBonus, queries);
+                }
+                else
+                {
+                    newRuns[round] = MeasureClassReads(service.ClassBonus, queries);
+                    oldRuns[round] = MeasureClassReads(service.ScanClassBonus, queries);
+                }
+            }
+            Array.Sort(oldRuns);
+            Array.Sort(newRuns);
+            board.Reset();
+            Check(service.ClassBonus(GameSide.Player) == 0 && service.ClassBonus(GameSide.Enemy) == 0, "清盘同时撤销双方计数");
+            return new Dictionary<string, object>
+            {
+                ["success"] = true, ["passed"] = passed, ["queries"] = queries,
+                ["boardPieces"] = 48, ["scanMs"] = oldRuns[2], ["cachedMs"] = newRuns[2]
+            };
+        }
+
+        /// <summary>诊断专用的旧版逐棋扫描。计数方式保持旧实现，门槛运算与生产共用。</summary>
+        private float ScanClassBonus(GameSide side)
+        {
+            Span<int> counts = stackalloc int[ClassCount];
+            counts.Clear();
+            foreach (Piece piece in _board.Pieces)
+            {
+                if (piece.Side == side)
+                {
+                    counts[(int)piece.Def.Class]++;
+                }
+            }
+            return ResolveClassBonus(counts);
+        }
+
+        /// <summary>同一入口交替访问双方，保留查询结果，返回本轮局部耗时毫秒。</summary>
+        private static double MeasureClassReads(Func<GameSide, float> read, int count)
+        {
+            float sum = 0;
+            long start = Stopwatch.GetTimestamp();
+            for (int i = 0; i < count; i++)
+            {
+                sum += read((GameSide)(i & 1));
+            }
+            double elapsed = (Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency;
+            GC.KeepAlive(sum);
+            return elapsed;
+        }
+
         /// <summary>固定造局比较文案/积分、生死失效与数量阈值；失败由调用方立即抛出原因。</summary>
         public static void VerifyPresentationCaches(Action<bool, string> check)
         {

@@ -45,6 +45,17 @@ namespace RevGame.Board
         {
             get; private set;
         }
+        /// <summary>在场成员或职业发生变化时递增。纯移位、生命变化和无效落子不影响职业统计。</summary>
+        internal int RosterVersion
+        {
+            get; private set;
+        }
+
+        /// <summary>在场棋子换职业时通知统计失效。该棋仍占原格，射界与占格各沿自身规则更新。</summary>
+        internal void OccupantClassChanged()
+        {
+            RosterVersion++;
+        }
         // 每张棋盘独占草稿区，AI快照不能和实战共用，否则试算会覆盖实战的遍历状态。
         internal readonly GoRules.Workspace RuleWorkspace;
         internal Dictionary<BoardPos, Piece>.ValueCollection Pieces => _piecesByPos.Values;
@@ -108,6 +119,7 @@ namespace RevGame.Board
             _piecesById.Clear();
             ClearQueryCache();
             TopologyVersion++;
+            RosterVersion++;
             for (int y = 0; y < _size; y++)
             {
                 for (int x = 0; x < _size; x++)
@@ -143,6 +155,17 @@ namespace RevGame.Board
         /// <summary>落子。成功返回 true；越界或已被占返回 false（**并且不改任何状态**）。</summary>
         public bool Place(Piece piece, BoardPos pos, bool respectEnemyEyes = true)
         {
+            if (!PlaceOccupant(piece, pos, respectEnemyEyes))
+            {
+                return false;
+            }
+            RosterVersion++;
+            return true;
+        }
+
+        /// <summary>提交一次实际占格和索引写入。调用者负责区分新成员进入和现有棋子的移位。</summary>
+        private bool PlaceOccupant(Piece piece, BoardPos pos, bool respectEnemyEyes)
+        {
             if (piece == null || _piecesById.ContainsKey(piece.Id) || !CanFit(pos, piece.Size, piece.Side, respectEnemyEyes: respectEnemyEyes))
             {
                 return false;
@@ -167,6 +190,17 @@ namespace RevGame.Board
         }
         /// <summary>把棋子从棋盘上拿走（死亡/收回手牌）。成功返回 true。</summary>
         public bool Remove(Piece piece)
+        {
+            if (!RemoveOccupant(piece))
+            {
+                return false;
+            }
+            RosterVersion++;
+            return true;
+        }
+
+        /// <summary>收回占格、身份和查询项。移位时执行同样的占格收尾，成员版本由外层提交。</summary>
+        private bool RemoveOccupant(Piece piece)
         {
             if (piece == null)
             {
@@ -196,7 +230,7 @@ namespace RevGame.Board
             TopologyVersion++;
             return true;
         }
-        /// <summary>移动棋子（目标格必须为空）。成功返回 true。</summary>
+        /// <summary>移动棋子。提交成功后仍是原成员。若移出后目标异常拒绝，成员版本必须反映缺少该棋。</summary>
         public bool Move(Piece piece, BoardPos to, bool respectEnemyEyes = true)
         {
             if (piece == null)
@@ -219,8 +253,13 @@ namespace RevGame.Board
                 return true;
             }
             // ★ 先把完整目标区域检查完，再整体搬移，不能先搬第一格、失败后留下半个身体。
-            Remove(piece);
-            return Place(piece, to, respectEnemyEyes);
+            RemoveOccupant(piece);
+            if (PlaceOccupant(piece, to, respectEnemyEyes))
+            {
+                return true;
+            }
+            RosterVersion++;
+            return false;
         }
         /// <summary>检查整个占格；移动时忽略自己，离线预检也可显式忽略待替换对象。原位升星不改变占格。</summary>
         public bool CanFit(BoardPos pos, int size, GameSide side, Piece ignore = null, HashSet<Piece> consumed = null, bool respectEnemyEyes = true)
