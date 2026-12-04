@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2346116885
+CRC: 2105384388
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -126,7 +126,6 @@ AssetBundleManifest:
       Name: material_combat
       Dependencies:
         Dependency_0: shared_shaders
-        Dependency_1: boss_showcase_masks
     Info_34:
       Name: ui_lobby
       Dependencies:

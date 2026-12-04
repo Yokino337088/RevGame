@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 4215345382
+CRC: 171673016
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -260,7 +260,6 @@ AssetBundleManifest:
       Name: material_combat
       Dependencies:
         Dependency_0: shared_shaders
-        Dependency_1: boss_showcase_masks
     Info_71:
       Name: atlas_cottagegoodnightcgatlas
       Dependencies: {}

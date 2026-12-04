@@ -1,20 +1,18 @@
 ManifestFileVersion: 0
-CRC: 1355658307
+CRC: 2222180045
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: ffef988a6f58c387411f35942bab6b31
+    Hash: 9d346d1e7ad2e8bb21db75856296b89a
   TypeTreeHash:
     serializedVersion: 2
-    Hash: b30fce1a9ad74efb72be6c308c56e365
+    Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: ffef988a6f58c387411f35942bab6b31
+    Hash: 9d346d1e7ad2e8bb21db75856296b89a
 HashAppended: 0
 ClassTypes:
 - Class: 21
-  Script: {instanceID: 0}
-- Class: 28
   Script: {instanceID: 0}
 - Class: 48
   Script: {instanceID: 0}
@@ -43,5 +41,4 @@ Assets:
 - Assets/GameRes/Material/Combat/ArcherArrowTrail.mat
 - Assets/GameRes/Material/Combat/ElementalWaterImpact.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/boss_showcase_masks
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3466973901
+CRC: 296697808
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -100,7 +100,6 @@ AssetBundleManifest:
       Name: material_combat
       Dependencies:
         Dependency_0: shared_shaders
-        Dependency_1: boss_showcase_masks
     Info_28:
       Name: atlas_yayastoryjourney
       Dependencies: {}
