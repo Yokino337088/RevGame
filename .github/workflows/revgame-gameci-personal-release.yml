@@ -153,13 +153,16 @@ jobs:
           restore-keys: revgame-bee-v1-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
 
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
+        id: player-build
+        # Android Player 首次失败交给下方判定，允许重试的启动崩溃以重试步骤的结果为准。
+        continue-on-error: ${{ inputs.platform == 'android' && !inputs.import_only }}
         # 固定支持 Node.js 24 的 GameCI v5.0.1 发布提交，各平台各自使用实际编辑器模块。
-        uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
-        env:
+        uses: &unity-builder game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
+        env: &unity-license
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
+        with: &player-build-inputs
           unityVersion: 2022.3.15f1
           projectPath: RevGame_Client/UnityProject/RevGame.Unity
           targetPlatform: ${{ env.REVGAME_BUILD_TARGET }}
@@ -175,6 +178,32 @@ jobs:
           androidKeystorePass: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
           androidKeyaliasName: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
           androidKeyaliasPass: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+
+      - name: 判定 Android Player 是否可重试
+        id: android-build-retry
+        if: ${{ inputs.platform == 'android' && !inputs.import_only && steps.player-build.outcome == 'failure' }}
+        shell: bash
+        env:
+          ENGINE_EXIT_CODE: ${{ steps.player-build.outputs.engineExitCode }}
+        run: |
+          # Unity 的 Linux Mono 启动崩溃（UUM-145761）会以 SIGABRT 退出，GameCI 报告 134。
+          if [[ "$ENGINE_EXIT_CODE" != '134' ]]; then
+            echo "::error::首次 Android 构建失败，GameCI 引擎退出码 ${ENGINE_EXIT_CODE:-未提供}。请查看首次构建日志。"
+            exit 1
+          fi
+          # 启动崩溃发生在产物生成之前。确保验包只看到重试生成的 APK 和回执。
+          if [[ -e build/Android/RevGame.apk || -e build/Android/rev-build.json ]]; then
+            echo "::error::Android 构建已有产物时退出 134，请查看首次构建日志。"
+            exit 1
+          fi
+          echo "::warning::Android Unity 编辑器在生成产物前退出 134，从相同配置重新启动一次。"
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+
+      - name: Unity 提前退出后重试 Android Player
+        if: steps.android-build-retry.outputs.enabled == 'true'
+        uses: *unity-builder
+        env: *unity-license
+        with: *player-build-inputs
 
       - name: 核对本轮导入回执和资产缓存
         if: inputs.import_only
