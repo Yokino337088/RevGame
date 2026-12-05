@@ -257,37 +257,102 @@ flowchart TD
 
 ## 🏁 本地开始
 
-```bash
+### 📥 第一步，先装 Git，再把项目拉到电脑
+
+🔎 Git 是把 GitHub 上的项目下载到电脑的工具。Windows 打开 PowerShell，先运行下面这一行。看到 `git version ...` 就可以继续。提示找不到 `git` 时，先安装 Git for Windows，安装完成后关掉旧窗口，重新打开 PowerShell 再查一次。 [Git for Windows 官方安装页](https://git-scm.com/install/windows) · [macOS 和 Linux 的 Git 下载入口](https://git-scm.com/downloads/)
+
+~~~powershell
+git --version
+~~~
+
+📁 在你想存放项目的文件夹打开 PowerShell，再执行：
+
+~~~powershell
 git clone https://github.com/Yokino337088/RevGame.git
 cd RevGame
-```
+~~~
 
-1. 🛠️ 用 **Unity `2022.3.15f1c1`** 打开 `RevGame_Client/UnityProject/RevGame.Unity`，等导入和脚本编译完成。
-2. 🎮 打开 `Assets/Scenes/StartScene.unity` 进入 Play，沿序章、教学和首页走到目标玩法。
-3. 📦 开发阶段可用编辑器直读资源。验证首帧白图、图集晚绑定或退场归还时，用真实 PC AB（游戏资源包）从冷启动走正式入口。🌍 安卓与网页实包用各自目标的 AB。 [资源迭代与验证](.codex/skills/revgame-development/references/unity-and-assets.md)
+📦 下载完成后，打开 `RevGame` 文件夹，能看到 `README.md`、`RevGame_Client` 和 `RevGame_Server`。这个文件夹就是下面说的**仓库根目录**。
+
+🤖 想让 AI 代劳，在 Codex 中打开你打算存放项目的文件夹，把下面这段话发给它：
+
+> 帮我把 RevGame 拉到当前文件夹。先用 `git --version` 检查这台电脑是否装了 Git。如果没装，把 Git 官方安装页给我，等我装好再继续。Git 可以用以后，从 `https://github.com/Yokino337088/RevGame.git` 克隆到 `RevGame` 子目录。完成后告诉我项目完整路径、当前分支和提交号。如果已经有同名目录，先核对它是哪个仓库、有没有本地改动，再告诉我结果。
+
+### 🛠️ 第二步，用 Unity Hub 打开游戏工程
+
+🎯 **推荐 Unity 2022.3.15f1。** 国际版可选 `2022.3.15f1`，使用国内 Unity 的同学可选同一版本的国内构建。本项目开发和验收用的是国内构建 `2022.3.15f1c1`。 [Unity 2022.3.15f1 官方下载](https://unity.com/releases/editor/whats-new/2022.3.15f1)
+
+🧪 已经装了高于 2021.3 的 Unity，可以先用手边的版本打开，再按下文跑一遍冒烟。兼容矩阵检查的是 Revolution 框架导入，RevGame 整个工程以能导入、编译和通过冒烟为准。第一次装编辑器，直接选推荐版最省事。 [框架兼容检查](.github/workflows/revgame-revolution-compatibility.yml) · [Unity 项目升级说明](https://docs.unity3d.com/Manual/upgrade-project.html)
+
+1. 📂 在 Unity Hub 的项目列表选择从磁盘添加，选中 `RevGame/RevGame_Client/UnityProject/RevGame.Unity`。进对目录时，里面能看到 `Assets`、`Packages` 和 `ProjectSettings`。
+2. ⏳ 第一次打开要等资源导入和脚本编译。Unity 底部的进度结束后，先看 Console（控制台）有没有红色编译错误。
+3. 🎮 在 Project 面板打开 `Assets/Scenes/StartScene.unity`。想自己看看，可以按 Play 从序章、教学或大厅继续。想马上让 AI 验一遍，就留在编辑态，接着做下面的冒烟。
+
+<a name="editor-smoke-test"></a>
 
 ## 🔍 自动化怎么验
 
-🔌 在 Codex 中打开仓库根目录，通过项目插件市场启用 `RevGame` 与 `Revolution`。项目市场清单固定了它们对应的发布提交。🧰 使用其它 MCP 客户端时，按 RevMCP 的配置样例指定工程和工具的绝对路径。第一次可以先让 AI 查询目标编辑器与命令，再尝试上面的第一章练习。 [项目插件清单](.agents/plugins/marketplace.json) · [插件安装与连接说明](https://github.com/Yokino337088/Revolution/blob/main/Plugin/README.md) · [RevMCP 使用说明](RevGame_Client/UnityProject/Revolution.RevMCP/README.md)
+### 🖥️ 先在 Unity 编辑器跑一次冒烟
 
-⌨️ 需要命令行时，使用 **Python 3.10+**，在仓库根目录运行下列命令。🔌 在线能力查询需要打开目标 Unity 编辑器。
+🧪 **冒烟就是先用最短的一条玩家路线，确认游戏和测试工具都跑得起来。** 第一次只走「大厅 → 远征第一章 → 落一颗棋 → 回大厅」。
 
-```powershell
-$gameProject = "RevGame_Client/UnityProject/RevGame.Unity"
-$revCli = "RevGame_Client/UnityProject/Revolution.RevCLI/rev.py"
+🔌 电脑要有 **Python 3.10+**。在 Codex 打开 `RevGame` 仓库根目录，通过项目插件市场启用 **RevGame** 和 **Revolution**。RevCLI 管 Unity 编辑器、编译和进出 Play，RevMCP 负责在游戏运行以后读状态、点界面和核对结果。 [安装 Python](https://www.python.org/downloads/) · [项目插件清单](.agents/plugins/marketplace.json) · [插件安装与连接说明](https://github.com/Yokino337088/Revolution/blob/main/Plugin/README.md) · [RevMCP 使用说明](RevGame_Client/UnityProject/Revolution.RevMCP/README.md)
+
+🤖 Unity 打开后，把这段话发给 AI：
+
+> 请给当前 RevGame 跑一次 Unity 编辑器冒烟。找到原工程 `RevGame_Client/UnityProject/RevGame.Unity`，用项目里的 RevCLI 连接这个 Unity 编辑器，先确认工程路径、编辑器状态和编译结果，再用 `--mode live` 从 `Assets/Scenes/StartScene.unity` 进入隔离 Play。启动或复用项目 RevMCP，用 `rev_bind` 绑定同一工程，再用 `rev_discover` 查实际可用的动作。用 `rev_run` 从大厅点进远征第一章，等棋盘和手牌就绪，用真实点击和指针输入选牌并落到合法空格。检查目标格确实有棋，手牌恰好少一张。无论成功还是失败，都用 `finally` 回大厅，核对本轮新增错误，然后退出本次隔离 Play，恢复测试前的设置。最后告诉我实际工程、牌数前后值、落点、清理结果和第一处失败。
+
+✅ **看到这些才算跑通。** 当前场景确实进过第一章，目标格有棋，手牌少一张，最后回到了大厅。连接失败先查工程路径，进不了 Play 先看第一条编译错误，能进关却下不了棋就查准备界面和手牌是否真的就绪。 [可照抄的 AI 测试步骤](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-06-%E6%80%8E%E6%A0%B7%E8%AE%A9-Agent-%E7%94%A8-RevMCP-%E5%92%8C-RevGM-%E6%B5%8B%E6%B8%B8%E6%88%8F) · [新手练习的命令和判据](#learning-path)
+
+⌨️ 想自己看连接回执，先用 `python --version` 确认版本，再从 `RevGame` 根目录运行下面的命令。Unity 原工程要保持打开。Windows 上如果 `python` 指向旧版本，但 `py -3 --version` 显示 3.10 或更新版，可以把下面的 `python` 换成 `py -3`。
+
+~~~powershell
+$gameProject = (Resolve-Path 'RevGame_Client/UnityProject/RevGame.Unity').Path
+$revCli = 'RevGame_Client/UnityProject/Revolution.RevCLI/rev.py'
+$revMcp = 'RevGame_Client/UnityProject/Revolution.RevMCP/rev_mcp.py'
 
 python $revCli --project $gameProject doctor
-python $revCli --project $gameProject --mode live commands --live
-# 熟悉某一类能力时，可以再按关键字筛选。
-python $revCli --project $gameProject --mode live commands --live --query excel
-```
+python $revCli --project $gameProject --mode live connect --no-launch
+python $revCli --project $gameProject --mode live editor status
+python $revMcp --project $gameProject discover
+~~~
 
-🧪 想先查规则，可以用 **.NET 10 SDK** 执行远征和九路围棋的离线回归。📋 控制台用真实源码和导表核对规则，画面、按钮命中和跨场景交接再用 Play 验。 [离线回归实战](https://github.com/Yokino337088/RevGame/wiki/%E8%BF%9C%E5%BE%81%E5%9B%9E%E5%BD%92%E5%AE%9E%E6%88%98-%E4%BB%8EGitHub-Actions%E7%BA%A2%E7%81%AF%E6%9F%A5%E5%88%B0%E8%A7%84%E5%88%99)
+📦 第一次验证规则和按钮，编辑器可直读资源。专门验首帧白图、图集晚绑定或退场释放时，用实际 PC AB（游戏资源包）从冷启动复测。到安卓或网页时使用本平台的资源。 [资源迭代与验证](.codex/skills/revgame-development/references/unity-and-assets.md)
 
-```powershell
+<a name="android-smoke-test"></a>
+
+### 📱 再到安卓手机跑一次远征冒烟
+
+📦 **手机上要装两个 App，一个负责接线，一个才是游戏。**
+
+| 装什么 | 从哪里拿 |
+| --- | --- |
+| 🔌 **Revolution 测试台**（Android 8.0 或以上） | 仓库的 `RevGame_Client/UnityProject/Revolution.Android/Android_APP/dist/Revolution-Android-Test-Companion.apk`。把这个文件传到手机，点开按 Android 系统提示安装。 [仓库里的测试台 APK](RevGame_Client/UnityProject/Revolution.Android/Android_APP/dist/Revolution-Android-Test-Companion.apk) |
+| 🎮 **围棋大作战测试包** | 打开 RevGame Releases，展开对应版本的下载附件（Assets），选 **`RevGame-android-test.apk`**。这份游戏包带 AI 测试入口。维护者也可以从仓库的 Android 测试包流水线构建对应提交。 [下载游戏测试包](https://github.com/Yokino337088/RevGame/releases) · [Android 测试包流水线](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-test-android.yml) |
+
+1. 🖥️ **电脑开接线服务。** 让电脑和手机连同一局域网。Windows 打开 `RevGame/RevGame_Client/UnityProject/Revolution.Android/Android_APP`，双击 **`start-test-service.cmd`**，保持窗口开着。首次运行可能会安装脚本的 Python 依赖。窗口会显示电脑的局域网地址、端口和配对提示。从仓库根目录也可以运行下面这一行。
+
+   ~~~powershell
+   & '.\RevGame_Client\UnityProject\Revolution.Android\Android_APP\start-test-service.cmd'
+   ~~~
+
+2. 📲 **手机点连接电脑。** 打开「Revolution 测试台」，选刚安好的围棋大作战测试包，勾上「请求隔离测试存档」，在「局域网 HTTPS」填电脑窗口显示的地址和端口，默认端口是 `18767`。首次连接按提示核对指纹，填电脑窗口显示的八位配对码。这条路线走 Wi-Fi 局域网，可以拔掉 USB。
+3. 🎮 **从测试台启动测试游戏。** 如果游戏已经开着，先正常退出，再回测试台点「启动测试游戏」。游戏保持在手机前台，等电脑窗口打印本轮的 **`runtime.json` 完整路径**。把路径交给同一台电脑上的 AI，文件本身留在本机。 [安卓测试台安装、接线和故障排查](RevGame_Client/UnityProject/Revolution.Android/Android_APP/README.md)
+
+🤖 拿到路径后，把占位文字换成电脑窗口打印的实际地址，再把这段话发给 AI：
+
+> 请在已经接线的安卓真机上跑一次 RevGame 远征冒烟。电脑窗口打印的 runtime.json 路径是「粘贴实际路径」。用当前 RevGame 的 `RevGame.Unity` 绝对路径和这个 `runtimeEndpoint` 执行 `rev_bind`，再用 `rev_discover` 找手机实际开放的动作。先核对目标是 Android 测试包，记录包名和 Build ID，确认测试进度已隔离。用 `rev_run` 在手机上从大厅进远征第一章，等棋盘和手牌就绪，走玩家的触屏输入落一颗棋。读回目标格和前后手牌数，核对棋子落在指定格、手牌少一张、这一轮没有新增运行错误。最后用 `finally` 让手机退回大厅，把实际设备、版本、落点、失败项和清理回执发给我。
+
+✅ **看到这些才算真机通过。** 手机上确实出现第一章棋盘，落了一颗棋，手牌少一张，最后回到大厅。只连上测试台时继续等游戏发布 `runtime.json`。手机连不上电脑时，先核对是否同一网段、是否填了脚本显示的地址，以及系统防火墙是否允许这个服务在当前专用网络接入。 [不同设备怎样核对测试结果](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-08-%E6%80%8E%E6%A0%B7%E5%9C%A8%E4%B8%8D%E5%90%8C%E8%AE%BE%E5%A4%87%E4%B8%8A%E6%8A%8A%E7%BB%93%E6%9E%9C%E6%B5%8B%E5%87%86)
+
+### 📋 只想先验规则时
+
+🧪 在仓库根目录用 **.NET 10 SDK** 执行远征和九路围棋的离线回归。它们用真实源码和导表核对规则。画面、按钮命中和跨场景交接用上面的 Play 冒烟验收。 [远征离线回归实战](https://github.com/Yokino337088/RevGame/wiki/%E8%BF%9C%E5%BE%81%E5%9B%9E%E5%BD%92%E5%AE%9E%E6%88%98-%E4%BB%8EGitHub-Actions%E7%BA%A2%E7%81%AF%E6%9F%A5%E5%88%B0%E8%A7%84%E5%88%99)
+
+~~~powershell
 dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
 dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
-```
+~~~
 
 ## 📁 代码与资料从哪儿找
 
