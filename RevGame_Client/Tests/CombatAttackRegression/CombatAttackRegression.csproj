@@ -32,6 +32,8 @@
     <Compile Include="$(GameAssets)/Revolution/Runtime/RevEventSystem/Facade/*.cs" />
     <Compile Include="$(GameAssets)/Revolution/Runtime/RevEventSystem/Core/*.cs" />
     <Compile Include="$(GameAssets)/Revolution/Runtime/RevSingleton/RevSingleton.cs" />
+    <!-- 状态机通过统一日志接口传入级别，离线宿主直接使用框架的纯 C# 定义。 -->
+    <Compile Include="$(GameAssets)/Revolution/Runtime/RevLog/Core/RevLogDefines.cs" />
     <Compile Include="$(GameAssets)/Revolution/Runtime/RevStateMachine/Heavyweight/*.cs" />
     <Compile Include="$(GameAssets)/Revolution/Runtime/RevTask/RevTask.cs" />
     <Compile Include="$(GameAssets)/Revolution/Runtime/RevTask/RevCancellation.cs" />
