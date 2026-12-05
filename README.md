@@ -6,7 +6,7 @@
 
 🎲 RevGame 是用 Unity 制作的围棋主题游戏，也是 Revolution 框架的实际业务验证工程。项目把玩法、跨平台交付和自动化验收放在同一条开发流程里。📚 想先玩可以直接打开上面的试玩页，想看实现和实测可以从 Wiki 进入。 [RevGame Wiki](https://github.com/Yokino337088/RevGame/wiki)
 
-[📊 性能优化实战](#performance-practice) · [🤖 看 Revolution 的 AI 自动化工作流](#ai-automation) · [☁️ 了解 GitHub Actions 流水线](#github-actions) · [🏁 本地上手](#getting-started)
+[🤖 看 Revolution 的 AI 自动化工作流](#ai-automation) · [📊 性能优化实战](#performance-practice) · [☁️ 了解 GitHub Actions 流水线](#github-actions) · [🏁 本地上手](#getting-started)
 
 📜 **项目使用许可。** RevGame 依本许可发布的原创内容仅供非商业学习。🖊️ 商用须事先获得相关权利人的书面授权。✍️ 二次创作须注明原作者 **Yokino337088** 和原仓库地址，并保留所用内容已有的署名。 [查看完整许可](LICENSE)
 
@@ -43,9 +43,60 @@
 | 👾 **无尽模式** | 面对持续敌潮，在选址、守点与升级之间作取舍。大量敌人的移动、显示和回收也用来验证框架在长时间压力下的表现。 [无尽模式策划案](RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html) |
 | 🤝 **九路围棋与决斗** | 本地人机用九路围棋规则推进，对局可以进入选角和原生决斗。🌐 仓库内的联机实现包含棋力匹配、房间分配、断线恢复和服务端确认决斗帧，部署依赖对应服务器。 [对战玩法](RevGame_Client/策划案/九路围棋PvP策划案_2026-10-26.html) · [WebGL 人机与决斗验证](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA-WebGL%E5%8E%9F%E7%94%9F%E6%8F%92%E4%BB%B6%E4%B8%8EPInvoke) · [联机部署与压测](RevGame_Server/RevGame.Server/Config/README.md) |
 
-<a name="performance-practice"></a>
+<a name="ai-automation"></a>
 
-## 性能优化不能够陷入教条主义的陷阱
+## 🧩 RevGame 怎样验证 Revolution
+
+🃏 假设要调整远征第一章的准备回合。📋 数据要从策划表里读，玩家要从大厅进战场，手牌出现后能落棋，返回后还能重新进入。🧪 RevGame 用同一套公开入口把这件事从修改走到验收。**每一步都要知道改哪一层、用哪个工具、看见什么才算过。** [AI 自动化工作流总论](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81%E6%80%BB%E8%AE%BA)
+
+```mermaid
+flowchart TD
+    Need["需求与可验收的结果"] --> Design["按仓库规范选框架入口<br/>确定界面、规则与资源的归属"]
+    Design --> Edit["RevCLI 在目标 Unity 工程编辑、导表、编译"]
+    Edit --> Play["RevMCP 连接 Play 中的游戏<br/>RevGM 准备测试局，输入工具执行玩家操作"]
+    Play --> Verify["断言真实状态，返回大厅并核对清理"]
+    Verify --> CI["提交后由 GitHub Actions 检查<br/>按需回写资源、手动构建并验包"]
+```
+
+### 1. 先让 AI 按同一套架构写代码
+
+🏗️ Revolution 为 Unity 提供一套已经接好常用能力的运行时代码架构。界面、场景、资源、事件、异步和对象复用都有公开入口。🔧 新功能先复用这些入口，再填项目自己的规则。♟️ 拿第一章来说，选关按钮提交进入请求，`GameFlow` 管从大厅到战场再返回的流程，`BattleService` 管落棋、伤害和胜负，界面通过 `RevUI` 打开并显示结果。✅ **谁能改变业务状态，在源码里有明确的负责人。** [界面和业务各管什么](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8403-%E7%95%8C%E9%9D%A2%E5%92%8C%E4%B8%9A%E5%8A%A1%E5%90%84%E7%AE%A1%E4%BB%80%E4%B9%88) · [RevGame 项目架构](RevGame_Client/文档/架构/RevGame项目架构与Revolution框架讲解.html)
+
+- 🚪 **跨场景有统一的收尾方式。** `RevScope` 是一段玩法的工作范围。🧹 战斗的监听、任务和资源按归属登记，退出时一起收尾。⏳ `RevTask` 负责跨帧等待，流程可以等资源和界面具备条件再交给玩家。✅ 第一章的退场验收会核对回大厅、旧域关闭和相关资源引用释放。 [新功能怎样接成可验收的流程](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-07-%E6%80%8E%E6%A0%B7%E6%8A%8A%E6%96%B0%E5%8A%9F%E8%83%BD%E6%8E%A5%E6%88%90%E5%8F%AF%E9%AA%8C%E6%94%B6%E7%9A%84%E6%B5%81%E7%A8%8B)
+- 📦 **资源和棋子走现成入口。** `RevResManager` 按稳定的逻辑名找资源，平台和包的实际位置由映射处理。♻️ `RevPool` 负责借还可复用的棋子和特效对象。换一章时，游戏规则仍由同一个业务入口提交，界面与特效按各自职责展示。 [资源迭代与真实 AB 验收](.codex/skills/revgame-development/references/unity-and-assets.md)
+- 📝 **把约定写进仓库的检查。** `AGENTS.md` 规定目录、框架门面和验收要求。📚 Skill（给 AI 用的专题操作指南）指到真实源码和命令。🤖 Codex 插件提供对应技能和工具，启用的会话钩子会在开工时给出项目入口。`RevPolicy`（项目代码与资产检查器）检查规则能识别的脚本位置、资源调用、`.meta` 和变更，提交钩子查暂存内容，GitHub Actions 按工作流再查一次。 [AI 怎样按项目规矩写代码](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-01-%E6%80%8E%E6%A0%B7%E8%AE%A9-AI-%E6%8C%89%E9%A1%B9%E7%9B%AE%E8%A7%84%E7%9F%A9%E5%86%99%E4%BB%A3%E7%A0%81) · [项目约定](AGENTS.md)
+
+🎯 这样，接到“让第一章多一张手牌”的需求时，AI 有可查的配置、准备回合和显示入口。代码该写在哪一层由项目定，手牌数正确与否由运行时断言来验。🧩 项目里 `Assets/Revolution` 是已导入的框架版本。🔧 通用能力需要调整时，在 Revolution 源仓库修复并验证，再按项目流程同步回来。🛠️ 这样的分工也可用于其他 Unity 游戏，玩法规则仍由各项目负责。 [Revolution 框架](https://github.com/Yokino337088/Revolution) · [RevGame 工程实践索引](https://github.com/Yokino337088/Revolution/blob/main/Skills/revolution-framework/references/revgame-practice-map.md)
+
+### 2. RevCLI 让 AI 操作真正的 Unity 编辑器
+
+🛠️ **RevCLI 是在终端向目标 Unity 编辑器发指令的工具。** 开发者可以让 AI 查询当前场景、检查预制体（可在多个场景复用的对象模板）、设置组件属性、绑定资源、刷新和编译。🎮 RevGame 在原有工程里用 `--mode live` 操作。🖱️ 比如调整大厅按钮时，AI 可以先读实际的对象路径和组件，再提交修改，随后读回属性和保存结果。🔎 脚本有改动时，依次刷新、等待导入、主动重编、等待，再核对这次编译的请求 ID 和错误。 [怎样让 AI 操作 Unity 编辑器](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-02-%E6%80%8E%E6%A0%B7%E8%AE%A9-AI-%E6%93%8D%E4%BD%9C-Unity-%E7%BC%96%E8%BE%91%E5%99%A8) · [RevCLI 命令说明](RevGame_Client/UnityProject/Revolution.RevCLI/README.md)
+
+| 常见工作 | RevCLI 可以代办什么 | 做完看哪里 |
+| --- | --- | --- |
+| 🧱 编辑场景、预制体和组件 | 查现有对象和组件，改配置、接引用、保存和检查 | 读回项目里的实际对象、组件字段、保存结果和编译回执。 |
+| 📋 策划改了 Excel | 用 `excel check`、`excel preview` 和 `excel plan` 检查源工作簿、输出目录、字段与新增或移除项，确认后用 `excel export` 导出类型和游戏数据，只改数值时可用 `excel export --data-only` | 看导表回执和生成差异，再用真实配置装配与玩法结果核对。 |
+| 📦 调整图集或 AB | 查资源归属与依赖。框架提供同平台的 `ab build-incremental`、`ab check-map`、`ab publish-incremental`，用于构建、核对映射和同步资源产物 | 看目标平台、映射、依赖和构建清单，再让游戏用目标平台的包冷启动。 |
+
+📦 **AB 是 AssetBundle，把图、声音、配置等资源按目标平台装起来给游戏读取。** RevCLI 提供导表和 AB 工具。☁️ RevGame 的日常资源交付在原工程验收源文件，推送源码、资源和配套 `.meta` 后，由 GitHub Actions 校验并按需构建三端 AB，再把发布映射、清单与配套文件回写。🧪 要验真实 AB 时，用回写的那一版资源复测。🎮 独立游戏包由用户在 Actions 的对应入口手动启动。 [导表、AB 与构建教程](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-04-%E6%80%8E%E6%A0%B7%E8%87%AA%E5%8A%A8%E5%AF%BC%E8%A1%A8%E6%89%93%E5%8C%85%E5%92%8C%E6%9E%84%E5%BB%BA) · [RevGame 的 AB 回写约定](AGENTS.md#最高交付规范)
+
+### 3. RevMCP 和 RevGM 让 AI 进游戏验收
+
+🎮 **RevMCP 是 AI 发现和调用当前游戏能力的接口，RevGM 是游戏注册开发调试命令的入口。** 例如「无尽/进入测试局」用现有游戏流程准备固定种子的隔离局，`endless.state` 可以读是否进局、切换是否结束、是否使用隔离数据。🤝 开发者通过 GM 面板，AI 通过 RevMCP，都能调用同名命令。🧪 新功能需要测试接口时，先找能复用的真实业务入口，再登记测试动作和可查的结果。 [怎样用 RevMCP 和 RevGM 测游戏](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-06-%E6%80%8E%E6%A0%B7%E8%AE%A9-Agent-%E7%94%A8-RevMCP-%E5%92%8C-RevGM-%E6%B5%8B%E6%B8%B8%E6%88%8F) · [RevMCP 命令与计划](RevGame_Client/UnityProject/Revolution.RevMCP/README.md)
+
+1. 🔌 **连到这一局。** 用 `rev_bind` 指定工程绝对路径，用 RevCLI 进入 Play（在 Unity 编辑器里运行游戏），再用 `rev_discover` 找当前游戏实际开放的命令、输入和查询。📦 独立测试包使用其运行时桥连接实际实例。重编译或换实例后重新发现能力。
+2. 🎮 **准备现场，执行玩家动作。** 需要固定章节或存档时，先用对应的 RevGM 入口准备隔离局。🖱️ 验按钮时，通过 `ui.dump` 找当时的控件，再用 `ui.click` 走 Unity 的界面事件。♟️ 测试落棋时沿项目的指针输入和棋盘交互入口推进。准备测试局和验证玩家操作各自都有回执。 [实际指针输入实现](RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Automation/Input/GamePointerInput.cs)
+3. 🔍 **每一步按实测判定。** 例如进第一章后，要查场景稳定、棋盘就绪、手牌和准备界面出现。♟️ 点一张牌并落子后，要查实际占格和手牌数。`rev_call` 适合查一个动作，`rev_run` 可以把步骤串起来，用 `until` 轮询只读状态直到就绪，再用 `expect` 检查字段。⏱️ 已接单和已就绪是两个有各自证据的时刻。 [怎样让回归测试真的会判卷](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7)
+4. 🧹 **退出后再核对一次。** 在计划的 `finally` 里恢复大厅和本次测试设置，检查实际场景和资源归属。🔁 失败也跑收尾，下一轮才能从干净的现场复测。📋 第一章已有计划可参考真实 AB 下的首屏、场景往返、域退出与存档恢复。 [第一章交付计划](tools/automation/first-chapter-delivery.json) · [验收和清理细则](.codex/skills/revgame-development/references/project-acceptance.md)
+
+💬 想第一次让 AI 跑一条完整路线，可以把这句话交给它。
+
+> 在 RevGame 原 Unity 工程的隔离 Play 局里，从大厅走玩家入口到第一章。等棋盘和手牌出现，使用真实输入落一张合法手牌，核对目标格和剩余手牌数量。最后返回大厅并验证清理。请记录运行的真实入口、实际回执，以及第一处失败发生在哪一步。
+
+<a name="performance-practice"></a>
+<a name="性能优化不能够陷入教条主义的陷阱"></a>
+
+## 📊 性能优化不能够陷入教条主义的陷阱
 
 🗣️ **作者原话**
 
@@ -105,56 +156,6 @@
 | 🖥️ **Windows** | 有 Editor 诊断，以及 Mono 和 IL2CPP 独立包的实测。2026-10-31，Iris Xe、D3D11、1920 × 1080 窗口、默认 VSync=1，IL2CPP 版六章 81 棋每段热身 5 秒、实采至少 30 秒，平均 **59.86～59.93 FPS**，P95 **18.09～18.23 ms**。🗒️ 原记录同时保留了 48 棋变成 50 棋的失败样本。 [Windows 优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-Windows%E4%BC%98%E5%8C%96) |
 | 📱 **安卓** | 已有 IL2CPP ARM64 的 APK（安卓安装包）构建、签名和验包记录。宽屏 **1.0.1 Release 为 70.93 MiB**，对应当时的资源版本。🧪 现有真机反馈来自旧版，最终包的热态帧率和多轮退场内存仍需在目标机复测。 [安卓优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E5%AE%89%E5%8D%93%E4%BC%98%E5%8C%96) · [安卓构建复盘](RevGame_Client/文档/安卓构建踩坑报告/安卓构建踩坑复盘_2026-11-08.html) |
 | 🌐 **WebGL** | GitHub Pages 提供网页试玩。可按需要查面板首开、真实绘制尺寸、首次特效与飘字的对照。 [Web 端优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-web%E7%AB%AF%E4%BC%98%E5%8C%96) · [网页发布过程](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA-GitHubPages%E9%83%A8%E7%BD%B2WebGL) |
-
-<a name="ai-automation"></a>
-
-## 🧩 RevGame 怎样验证 Revolution
-
-🃏 假设要调整远征第一章的准备回合。📋 数据要从策划表里读，玩家要从大厅进战场，手牌出现后能落棋，返回后还能重新进入。🧪 RevGame 用同一套公开入口把这件事从修改走到验收。**每一步都要知道改哪一层、用哪个工具、看见什么才算过。** [AI 自动化工作流总论](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81%E6%80%BB%E8%AE%BA)
-
-```mermaid
-flowchart TD
-    Need["需求与可验收的结果"] --> Design["按仓库规范选框架入口<br/>确定界面、规则与资源的归属"]
-    Design --> Edit["RevCLI 在目标 Unity 工程编辑、导表、编译"]
-    Edit --> Play["RevMCP 连接 Play 中的游戏<br/>RevGM 准备测试局，输入工具执行玩家操作"]
-    Play --> Verify["断言真实状态，返回大厅并核对清理"]
-    Verify --> CI["提交后由 GitHub Actions 检查<br/>按需回写资源、手动构建并验包"]
-```
-
-### 1. 先让 AI 按同一套架构写代码
-
-🏗️ Revolution 为 Unity 提供一套已经接好常用能力的运行时代码架构。界面、场景、资源、事件、异步和对象复用都有公开入口。🔧 新功能先复用这些入口，再填项目自己的规则。♟️ 拿第一章来说，选关按钮提交进入请求，`GameFlow` 管从大厅到战场再返回的流程，`BattleService` 管落棋、伤害和胜负，界面通过 `RevUI` 打开并显示结果。✅ **谁能改变业务状态，在源码里有明确的负责人。** [界面和业务各管什么](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8403-%E7%95%8C%E9%9D%A2%E5%92%8C%E4%B8%9A%E5%8A%A1%E5%90%84%E7%AE%A1%E4%BB%80%E4%B9%88) · [RevGame 项目架构](RevGame_Client/文档/架构/RevGame项目架构与Revolution框架讲解.html)
-
-- 🚪 **跨场景有统一的收尾方式。** `RevScope` 是一段玩法的工作范围。🧹 战斗的监听、任务和资源按归属登记，退出时一起收尾。⏳ `RevTask` 负责跨帧等待，流程可以等资源和界面具备条件再交给玩家。✅ 第一章的退场验收会核对回大厅、旧域关闭和相关资源引用释放。 [新功能怎样接成可验收的流程](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-07-%E6%80%8E%E6%A0%B7%E6%8A%8A%E6%96%B0%E5%8A%9F%E8%83%BD%E6%8E%A5%E6%88%90%E5%8F%AF%E9%AA%8C%E6%94%B6%E7%9A%84%E6%B5%81%E7%A8%8B)
-- 📦 **资源和棋子走现成入口。** `RevResManager` 按稳定的逻辑名找资源，平台和包的实际位置由映射处理。♻️ `RevPool` 负责借还可复用的棋子和特效对象。换一章时，游戏规则仍由同一个业务入口提交，界面与特效按各自职责展示。 [资源迭代与真实 AB 验收](.codex/skills/revgame-development/references/unity-and-assets.md)
-- 📝 **把约定写进仓库的检查。** `AGENTS.md` 规定目录、框架门面和验收要求。📚 Skill（给 AI 用的专题操作指南）指到真实源码和命令。🤖 Codex 插件提供对应技能和工具，启用的会话钩子会在开工时给出项目入口。`RevPolicy`（项目代码与资产检查器）检查规则能识别的脚本位置、资源调用、`.meta` 和变更，提交钩子查暂存内容，GitHub Actions 按工作流再查一次。 [AI 怎样按项目规矩写代码](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-01-%E6%80%8E%E6%A0%B7%E8%AE%A9-AI-%E6%8C%89%E9%A1%B9%E7%9B%AE%E8%A7%84%E7%9F%A9%E5%86%99%E4%BB%A3%E7%A0%81) · [项目约定](AGENTS.md)
-
-🎯 这样，接到“让第一章多一张手牌”的需求时，AI 有可查的配置、准备回合和显示入口。代码该写在哪一层由项目定，手牌数正确与否由运行时断言来验。🧩 项目里 `Assets/Revolution` 是已导入的框架版本。🔧 通用能力需要调整时，在 Revolution 源仓库修复并验证，再按项目流程同步回来。🛠️ 这样的分工也可用于其他 Unity 游戏，玩法规则仍由各项目负责。 [Revolution 框架](https://github.com/Yokino337088/Revolution) · [RevGame 工程实践索引](https://github.com/Yokino337088/Revolution/blob/main/Skills/revolution-framework/references/revgame-practice-map.md)
-
-### 2. RevCLI 让 AI 操作真正的 Unity 编辑器
-
-🛠️ **RevCLI 是在终端向目标 Unity 编辑器发指令的工具。** 开发者可以让 AI 查询当前场景、检查预制体（可在多个场景复用的对象模板）、设置组件属性、绑定资源、刷新和编译。🎮 RevGame 在原有工程里用 `--mode live` 操作。🖱️ 比如调整大厅按钮时，AI 可以先读实际的对象路径和组件，再提交修改，随后读回属性和保存结果。🔎 脚本有改动时，依次刷新、等待导入、主动重编、等待，再核对这次编译的请求 ID 和错误。 [怎样让 AI 操作 Unity 编辑器](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-02-%E6%80%8E%E6%A0%B7%E8%AE%A9-AI-%E6%93%8D%E4%BD%9C-Unity-%E7%BC%96%E8%BE%91%E5%99%A8) · [RevCLI 命令说明](RevGame_Client/UnityProject/Revolution.RevCLI/README.md)
-
-| 常见工作 | RevCLI 可以代办什么 | 做完看哪里 |
-| --- | --- | --- |
-| 🧱 编辑场景、预制体和组件 | 查现有对象和组件，改配置、接引用、保存和检查 | 读回项目里的实际对象、组件字段、保存结果和编译回执。 |
-| 📋 策划改了 Excel | 用 `excel check`、`excel preview` 和 `excel plan` 检查源工作簿、输出目录、字段与新增或移除项，确认后用 `excel export` 导出类型和游戏数据，只改数值时可用 `excel export --data-only` | 看导表回执和生成差异，再用真实配置装配与玩法结果核对。 |
-| 📦 调整图集或 AB | 查资源归属与依赖。框架提供同平台的 `ab build-incremental`、`ab check-map`、`ab publish-incremental`，用于构建、核对映射和同步资源产物 | 看目标平台、映射、依赖和构建清单，再让游戏用目标平台的包冷启动。 |
-
-📦 **AB 是 AssetBundle，把图、声音、配置等资源按目标平台装起来给游戏读取。** RevCLI 提供导表和 AB 工具。☁️ RevGame 的日常资源交付在原工程验收源文件，推送源码、资源和配套 `.meta` 后，由 GitHub Actions 校验并按需构建三端 AB，再把发布映射、清单与配套文件回写。🧪 要验真实 AB 时，用回写的那一版资源复测。🎮 独立游戏包由用户在 Actions 的对应入口手动启动。 [导表、AB 与构建教程](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-04-%E6%80%8E%E6%A0%B7%E8%87%AA%E5%8A%A8%E5%AF%BC%E8%A1%A8%E6%89%93%E5%8C%85%E5%92%8C%E6%9E%84%E5%BB%BA) · [RevGame 的 AB 回写约定](AGENTS.md#最高交付规范)
-
-### 3. RevMCP 和 RevGM 让 AI 进游戏验收
-
-🎮 **RevMCP 是 AI 发现和调用当前游戏能力的接口，RevGM 是游戏注册开发调试命令的入口。** 例如「无尽/进入测试局」用现有游戏流程准备固定种子的隔离局，`endless.state` 可以读是否进局、切换是否结束、是否使用隔离数据。🤝 开发者通过 GM 面板，AI 通过 RevMCP，都能调用同名命令。🧪 新功能需要测试接口时，先找能复用的真实业务入口，再登记测试动作和可查的结果。 [怎样用 RevMCP 和 RevGM 测游戏](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-06-%E6%80%8E%E6%A0%B7%E8%AE%A9-Agent-%E7%94%A8-RevMCP-%E5%92%8C-RevGM-%E6%B5%8B%E6%B8%B8%E6%88%8F) · [RevMCP 命令与计划](RevGame_Client/UnityProject/Revolution.RevMCP/README.md)
-
-1. 🔌 **连到这一局。** 用 `rev_bind` 指定工程绝对路径，用 RevCLI 进入 Play（在 Unity 编辑器里运行游戏），再用 `rev_discover` 找当前游戏实际开放的命令、输入和查询。📦 独立测试包使用其运行时桥连接实际实例。重编译或换实例后重新发现能力。
-2. 🎮 **准备现场，执行玩家动作。** 需要固定章节或存档时，先用对应的 RevGM 入口准备隔离局。🖱️ 验按钮时，通过 `ui.dump` 找当时的控件，再用 `ui.click` 走 Unity 的界面事件。♟️ 测试落棋时沿项目的指针输入和棋盘交互入口推进。准备测试局和验证玩家操作各自都有回执。 [实际指针输入实现](RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Automation/Input/GamePointerInput.cs)
-3. 🔍 **每一步按实测判定。** 例如进第一章后，要查场景稳定、棋盘就绪、手牌和准备界面出现。♟️ 点一张牌并落子后，要查实际占格和手牌数。`rev_call` 适合查一个动作，`rev_run` 可以把步骤串起来，用 `until` 轮询只读状态直到就绪，再用 `expect` 检查字段。⏱️ 已接单和已就绪是两个有各自证据的时刻。 [怎样让回归测试真的会判卷](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7)
-4. 🧹 **退出后再核对一次。** 在计划的 `finally` 里恢复大厅和本次测试设置，检查实际场景和资源归属。🔁 失败也跑收尾，下一轮才能从干净的现场复测。📋 第一章已有计划可参考真实 AB 下的首屏、场景往返、域退出与存档恢复。 [第一章交付计划](tools/automation/first-chapter-delivery.json) · [验收和清理细则](.codex/skills/revgame-development/references/project-acceptance.md)
-
-💬 想第一次让 AI 跑一条完整路线，可以把这句话交给它。
-
-> 在 RevGame 原 Unity 工程的隔离 Play 局里，从大厅走玩家入口到第一章。等棋盘和手牌出现，使用真实输入落一张合法手牌，核对目标格和剩余手牌数量。最后返回大厅并验证清理。请记录运行的真实入口、实际回执，以及第一处失败发生在哪一步。
 
 <a name="github-actions"></a>
 
