@@ -46,7 +46,9 @@ AB 任务按实际提交的 GameRes 文案检查字形覆盖，再在 Unity 内�
 
 ## 一次出全平台包并附到 Releases
 
-在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。同一个提交先经过正式包门禁，再并行运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。Chromium 首屏观察只等待 WebGL 正式成品。八份包齐全后，发布任务创建或继续本轮草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明中有源码 SHA、Build ID 和本次 Actions 链接。官方试玩站更新使用 WebGL 正式包入口。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml)
+在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。通过正式包门禁后，先把 `revgame-bundle-<运行编号>` 标签固定到本轮源码，再并行运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。Chromium 首屏观察只等待 WebGL 正式成品。八份包齐全后，发布任务复用本轮标签创建或继续草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明和清单记录源码 SHA、Build ID 和本次 Actions 链接。官方试玩站更新使用 WebGL 正式包入口。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml)
+
+发布日志出现 `Resource not accessible by integration` 时，先看当前令牌的 `Contents` 权限、本轮标签的实际提交，以及请求有没有显式设置 `target_commitish`。构建期间 `main` 可能前进，其中的工作流变化会让 GitHub 对显式历史目标检查额外权限。已验收成品仍在原运行且未过期时，核对同一运行、同一 SHA 和实际标签，再恢复最终发布任务。发布脚本会再次回读远端附件摘要。 [Release API 的标签和权限规则](https://docs.github.com/en/rest/releases/releases#create-a-release)
 
 首轮总出包用时 47 分 26 秒。当时所有测试包都等待正式包完成，关键路径经过 Windows 正式包和 WebGL 测试包。拆除这层等待后，以同轮实际作业时长重排，估算约 25 分钟。新的 GameCI 检出范围只含 Unity 工程与验包工具。两种包型共用平台资源导入缓存，各自复用同包型的 Bee 增量对象。实际总用时从新运行的门禁开始量到 Release 公开，同时记录排队、拉镜像和缓存用时。 [47 分 26 秒的实际运行](https://github.com/Yokino337088/RevGame/actions/runs/47109127767)
 

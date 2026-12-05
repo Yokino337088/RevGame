@@ -1,7 +1,10 @@
 """用小型模拟附件覆盖总发布的完整性、包型和远端摘要检查。"""
 
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
@@ -14,6 +17,89 @@ from release_bundle import TARGETS, prepare, sha256, verify_remote
 COMMIT = "a" * 40
 # 两个 Windows 客户端和 Windows 服务端都应携带这份内核字节。
 CORE_BYTES = b"test dll from exact commit"
+# 发布脚本在 GitHub 的 Linux runner 上执行，本机也可用 Git Bash 跑相同用例。
+BASH = shutil.which("bash")
+
+
+@unittest.skipUnless(BASH, "需要 Bash 才能执行发布脚本")
+class BundleTagTests(unittest.TestCase):
+    """用本轮标签、另一个提交的标签和缺失标签检查发布入口。"""
+
+    def setUp(self):
+        """将 Git 和 GitHub 请求替换成隔离的标签记录。"""
+        context = TemporaryDirectory()
+        self.addCleanup(context.cleanup)
+        root = Path(context.name).resolve()
+        self.tag = "revgame-bundle-123"
+        self.refs = root / "refs.txt"
+        self.calls = root / "calls.txt"
+        self.env = {
+            **os.environ,
+            "GITHUB_RUN_ID": "123",
+            "GITHUB_RUN_NUMBER": "4",
+            "GITHUB_SHA": COMMIT,
+            "GH_REPO": "owner/repo",
+            "RUNNER_TEMP": root.as_posix(),
+            "TEST_REFS": self.refs.as_posix(),
+            "TEST_CALLS": self.calls.as_posix(),
+        }
+
+    def run_publish(self, argument):
+        """执行真实发布脚本，仅拦截用例会访问的远端命令。"""
+        stub = """
+git() {
+  if [[ -f "$TEST_REFS" ]]; then
+    cat "$TEST_REFS"
+  fi
+}
+gh() {
+  printf '%s\\n' "$*" >> "$TEST_CALLS"
+  if [[ "$1" == api ]]; then
+    printf '%s\\trefs/tags/revgame-bundle-123\\n' "$GITHUB_SHA" > "$TEST_REFS"
+    return 0
+  fi
+  if [[ "$1 $2" == 'release view' ]]; then
+    return 1
+  fi
+  return 42
+}
+source "$1" "$2"
+"""
+        script = Path(__file__).with_name("publish_bundle.sh").resolve()
+        return subprocess.run([BASH, "-c", stub, "--", script.as_posix(), argument], env=self.env,
+                              capture_output=True, encoding="utf-8", timeout=15)
+
+    def test_reserves_tag_once(self):
+        """重复准备沿用已固定的同一提交，GitHub 只收到一次创建请求。"""
+        for _ in range(2):
+            result = self.run_publish("--prepare-tag")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(COMMIT, self.refs.read_text(encoding="utf-8"))
+        self.assertEqual(len(self.calls.read_text(encoding="utf-8").splitlines()), 1)
+
+    def test_rejects_tag_pointing_to_another_commit(self):
+        """标签已存在且源码不符时失败，原标签保持原样。"""
+        old_ref = "b" * 40 + f"\trefs/tags/{self.tag}\n"
+        self.refs.write_text(old_ref, encoding="utf-8")
+        result = self.run_publish("--prepare-tag")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.refs.read_text(encoding="utf-8"), old_ref)
+        self.assertFalse(self.calls.exists())
+
+    def test_publish_requires_tag_before_creating_release(self):
+        """发布阶段缺标签时停止，避免向 Releases 请求隐式创建历史标签。"""
+        result = self.run_publish("artifacts")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.calls.exists())
+
+    def test_creates_draft_using_anchored_tag(self):
+        """草稿创建应要求标签存在，API 参数不再携带旧提交目标。"""
+        self.refs.write_text(f"{COMMIT}\trefs/tags/{self.tag}\n", encoding="utf-8")
+        result = self.run_publish("artifacts")
+        self.assertEqual(result.returncode, 42, result.stdout + result.stderr)
+        create = self.calls.read_text(encoding="utf-8").splitlines()[-1]
+        self.assertIn(f"release create {self.tag} --draft --verify-tag", create)
+        self.assertNotIn("--target", create)
 
 
 class BundleReleaseTests(unittest.TestCase):

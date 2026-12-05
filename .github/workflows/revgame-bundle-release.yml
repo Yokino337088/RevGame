@@ -17,9 +17,28 @@ jobs:
       contents: read
     uses: ./.github/workflows/revgame-release-checks.yml
 
+  prepare-release-tag:
+    name: 固定本轮出包源码的 Release 标签
+    needs: checks
+    if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tools/UnityCI
+          persist-credentials: false
+      - name: 在并行构建前创建并核对标签
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/UnityCI/publish_bundle.sh --prepare-tag
+
   official:
     name: 正式包 ${{ matrix.platform }}
-    needs: checks
+    needs: prepare-release-tag
     strategy:
       fail-fast: false
       matrix:
@@ -39,7 +58,7 @@ jobs:
 
   official-webgl:
     name: 正式包 webgl
-    needs: checks
+    needs: prepare-release-tag
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
     with:
       platform: webgl
@@ -52,7 +71,7 @@ jobs:
   tests:
     name: 测试包 ${{ matrix.platform }}
     # 验包仍区分正式与测试，它们在独立托管机器上从同一个提交构建。
-    needs: checks
+    needs: prepare-release-tag
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +90,7 @@ jobs:
       REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
   server:
-    needs: checks
+    needs: prepare-release-tag
     uses: ./.github/workflows/revgame-server-package.yml
 
   browser-smoke:
