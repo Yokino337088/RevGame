@@ -6,7 +6,7 @@
 
 🎲 RevGame 是用 Unity 制作的围棋主题游戏，也是 Revolution 框架的实际业务验证工程。项目把玩法、跨平台交付和自动化验收放在同一条开发流程里。📚 想先玩可以直接打开上面的试玩页，想看实现和实测可以从 Wiki 进入。 [RevGame Wiki](https://github.com/Yokino337088/RevGame/wiki)
 
-[🤖 看 Revolution 的 AI 自动化工作流](#ai-automation) · [📊 性能优化实战](#performance-practice) · [☁️ 了解 GitHub Actions 流水线](#github-actions) · [🏁 本地上手](#getting-started)
+[🤖 看 Revolution 的 AI 自动化工作流](#ai-automation) · [📊 性能优化实战](#performance-practice) · [☁️ 了解 GitHub Actions 流水线](#github-actions) · [🧰 技术广度](#technical-breadth) · [🏁 本地上手](#getting-started)
 
 📜 **项目使用许可。** RevGame 依本许可发布的原创内容仅供非商业学习。🖊️ 商用须事先获得相关权利人的书面授权。✍️ 二次创作须注明原作者 **Yokino337088** 和原仓库地址，并保留所用内容已有的署名。 [查看完整许可](LICENSE)
 
@@ -174,6 +174,43 @@ flowchart TD
 | 🚀 [服务端出包](.github/workflows/revgame-server-publish.yml) 和 [全平台总出包](.github/workflows/revgame-bundle-release.yml) | 服务端复用[双平台构建与验收](.github/workflows/revgame-server-package.yml)，生成 Windows、Linux 自包含包，符合条件的服务端标签触发发布。全平台入口由用户手动启动，按同一提交并行构建三端正式包、三端测试包和双平台服务端包，核验通过后汇集到一个 Release。 [服务端出包到发布](https://github.com/Yokino337088/RevGame/wiki/%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%80%8E%E6%A0%B7%E4%BB%8E%E5%87%BA%E5%8C%85%E8%B5%B0%E5%88%B0%E6%AD%A3%E5%BC%8F%E5%8F%91%E5%B8%83) |
 
 🧰 **值得把这些工作写进 Actions，是因为步骤和项目一起进入版本管理。** 新成员可以从仓库了解构建条件，定位失败时能看到哪一步失败、用的是哪一个提交。⚙️ 独立的平台任务可以并行，耗时的资源导入和 IL2CPP（把 C# 转成原生代码的构建后端）也可以按兼容条件复用缓存。✅ 发布前再核对该提交的检查结果与成品里的真实资源、签名和应用身份。🎯 这样开发者能把时间用在规则、手感和排查首个错误上，团队也有统一的复现与交付入口。 [用 GitHub Actions 做持续集成](https://docs.github.com/en/actions/get-started/understand-github-actions) · [完整工作流索引与排错](.codex/skills/revgame-development/references/github-actions.md)
+
+<a name="technical-breadth"></a>
+
+## 🧰 技术广度非常重要
+
+🗣️ **作者原话**
+
+> 在AI时代，只当螺丝钉是很危险的，所以技术广度和深度就显得非常的重要了，开发者掌握的技术越多，那能够做出的成果也就越多；开发者掌握的技术越深，那能够做出的产品也就越精致，而RevGame这个开源项目正是帮助各位同志提升技术广度和深度的最佳选择，这个项目涵盖了游戏开发当中所有一定会用到的技术栈，包括客户端、服务端、性能优化、帧同步、技术美术、AI自动化工作流、AI自动化测试、流水线自动构建等等，通过这个项目的学习，我相信各位同志一定能够有巨量的收获
+
+### 🤖 为什么到了 AI 时代，广度和深度都更重要
+
+🎮 AI 能帮你起草界面、整理数据、调用 Unity 编辑器，也能替你反复按同一套步骤测试。改代码变快之后，**开发者要更快说清楚玩家在哪一步遇到了问题、哪一层该改、改完看见什么才算过。** 🧪 这些条件说清楚，AI 才能从一次提交一路查到玩家实际运行的游戏。 [RevGame 的 AI 自动化工作流](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81%E6%80%BB%E8%AE%BA)
+
+🧭 **广度让你追得完一件事。** 策划把关卡奖励改了，编辑器结算给的是新数字，安卓测试包里却还是旧数字。📦 这时可以请 AI 查三样东西。第一，Excel 导出的游戏数据是不是新值。第二，安卓 AB（游戏资源包）里装的是哪一份数据。第三，手机启动后读的是哪一版资源。🎯 找到在哪一步开始对不上，就能把改动派给具体的配置、打包或加载环节。 [从 Excel、导表一路查到运行结果](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-04-%E6%80%8E%E6%A0%B7%E8%87%AA%E5%8A%A8%E5%AF%BC%E8%A1%A8%E6%89%93%E5%8C%85%E5%92%8C%E6%9E%84%E5%BB%BA)
+
+🔬 **深度让你判得准一件事。** 联机决斗中，服务器已经确认收到攻击输入，角色还可能处在硬直（受击后暂时不能出招的状态），要等条件满足再执行。📨 客户端需要纠正预测时，会从双方认可的状态重新计算接下来的动作。要是只看「输入已确认」就把排队的攻击清掉，重算之后这一招可能丢了。🧪 RevGame 分别记录已确认的输入和仍在等待的动作，并用待执行攻击、回滚重演、重复回包和重连续跑的用例来验。深挖到这一步，才能写出一条会抓到漏招的测试。 [输入已确认，为什么招式还会等待](https://github.com/Yokino337088/RevGame/wiki/%E5%B8%A7%E5%90%8C%E6%AD%A510-%E8%BE%93%E5%85%A5%E5%B7%B2%E7%A1%AE%E8%AE%A4%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8B%9B%E5%BC%8F%E8%BF%98%E4%BC%9A%E7%AD%89%E5%BE%85)
+
+🛠️ 把两种能力用在一起，可以从玩家看到的结果反查到负责的代码，再把关键规则写成 AI 能反复执行的测试。例如把「继续游戏能打开」拆成「主档可用时恢复到 120 分，主档损坏时回到有效备份的 80 分，棋子、手牌和随机状态也要对得上」。💾 这就是 RevGame 无尽坏档恢复里可以直接读到的一组用例，测试在独立临时目录里跑。 [无尽主存档坏了怎样继续](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E5%AE%9E%E6%88%9806-%E6%97%A0%E5%B0%BD%E4%B8%BB%E5%AD%98%E6%A1%A3%E5%9D%8F%E4%BA%86%E6%80%8E%E6%A0%B7%E7%BB%A7%E7%BB%AD)
+
+### 🗺️ RevGame 里有哪些技术可以顺着学
+
+| 想学什么 | 在 RevGame 里能看到它解决什么问题 |
+| --- | --- |
+| 🧩 **Unity、C# 与客户端架构** | 从大厅、剧情到棋盘，`GameFlow` 组织场景交接，界面接输入和显示结果，战斗服务处理出手与结算。顺着一次进场，就能追到哪个对象负责流程、哪个对象持有数据。 [从启动到进入一局](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8402-%E4%BB%8E%E5%90%AF%E5%8A%A8%E5%88%B0%E8%BF%9B%E5%85%A5%E4%B8%80%E5%B1%80) |
+| 🌐 **.NET、Fantasy 服务端与帧同步** | 服务端安排匹配和房间，校验消息及棋局。实时决斗沿编号的逻辑帧提交输入，客户端先做预测，拿到权威结果后按已确认的状态修正并重演。 [服务端入门](https://github.com/Yokino337088/RevGame/wiki/%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%80%BB%E8%AE%BA) · [帧同步入门](https://github.com/Yokino337088/RevGame/wiki/%E5%B8%A7%E5%90%8C%E6%AD%A5%E6%80%BB%E8%AE%BA) |
+| ⚙️ **C# 调 C++ 与跨平台原生构建** | C# 按固定接口调用 `RevGameCore`。同一份 C++ 决斗源码编成 Windows DLL、Android 共享库，WebGL 版本在打包时链接进 WebAssembly（浏览器可以运行的编译结果）。 [同一个决斗内核怎样进三种包](https://github.com/Yokino337088/RevGame/wiki/%E8%B7%A8%E5%B9%B3%E5%8F%B006-%E5%90%8C%E4%B8%80%E4%B8%AA%E5%86%B3%E6%96%97%E5%86%85%E6%A0%B8%E6%80%8E%E6%A0%B7%E8%BF%9B%E4%B8%89%E7%A7%8D%E5%8C%85) |
+| ♟️ **棋盘算法与九路人机** | 让电脑先在临时棋盘试合法落点，再看对手可能怎样回应，按规则和评分选一手。可以从里面学到候选排序、同分时的稳定顺序，以及怎样把试算留在临时盘里。 [人机怎样试几手再选点](https://github.com/Yokino337088/RevGame/wiki/%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95-%E4%BA%BA%E6%9C%BA%E6%80%8E%E6%A0%B7%E8%AF%95%E5%87%A0%E6%89%8B%E5%86%8D%E9%80%89%E7%82%B9) |
+| 📋 **游戏数据与资源生产** | 策划写 Excel，导表生成 C# 类型和游戏数据。图片、图集等资产通过逻辑路径定位，再按目标平台收进资源包。调数值和换素材各自有可检查的产物。 [自动导表与打包](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-04-%E6%80%8E%E6%A0%B7%E8%87%AA%E5%8A%A8%E5%AF%BC%E8%A1%A8%E6%89%93%E5%8C%85%E5%92%8C%E6%9E%84%E5%BB%BA) · [资源怎样到玩家设备](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8408-%E8%B5%84%E6%BA%90%E4%BB%8E%E7%BE%8E%E6%9C%AF%E7%9B%AE%E5%BD%95%E5%88%B0%E7%8E%A9%E5%AE%B6%E8%AE%BE%E5%A4%87) |
+| 💾 **本地存档、坏档恢复与平台适配** | 无尽续档在 Windows 和安卓走游戏的数据目录，网页版走浏览器的 IndexedDB（网站可以使用的本地数据库）。主档提交前读回检查，恢复时可读取有效备份。 [存档怎样写到三端](https://github.com/Yokino337088/RevGame/wiki/%E8%B7%A8%E5%B9%B3%E5%8F%B001-%E5%AD%98%E6%A1%A3%E6%80%8E%E6%A0%B7%E5%86%99%E5%88%B0%E4%B8%89%E7%AB%AF) · [坏档恢复的实测](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E5%AE%9E%E6%88%9806-%E6%97%A0%E5%B0%BD%E4%B8%BB%E5%AD%98%E6%A1%A3%E5%9D%8F%E4%BA%86%E6%80%8E%E6%A0%B7%E7%BB%A7%E7%BB%AD) |
+| 🎬 **技术美术与性能诊断** | Boss 演出用 Revolution 动作序列排镜头、位移与特效，再把棋盘交还给玩法。做完用真实设备检查帧间隔、反馈和内存，决定哪些位置值得下功夫。 [Boss 演出实战](https://github.com/Yokino337088/RevGame/wiki/Boss%E5%87%BA%E5%9C%BA%E5%92%8C%E9%80%80%E5%9C%BA%E5%AE%9E%E6%88%98-%E7%94%A8Revolution%E5%8A%A8%E4%BD%9C%E5%BA%8F%E5%88%97%E6%8A%8A%E6%BC%94%E5%87%BA%E5%81%9A%E5%87%BA%E6%9D%A5) · [技术美术导论](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E7%BE%8E%E6%9C%AF%E5%AF%BC%E8%AE%BA) · [性能优化总目录](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96) |
+| 🧪 **AI 自动化、回归与云端交付** | RevCLI 操作 Unity 编辑器，RevMCP 和 RevGM 让 AI 走游戏入口并核对状态。GitHub Actions 执行规则回归、构建和验包，可以沿提交号查到检查结果和成品。 [怎样让回归测试真的会判卷](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7) · [构建和发布导读](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA%E6%80%BB%E8%AE%BA) |
+
+### 🛠️ 新手可以从一件小事练起
+
+1. 🎮 **先走一遍玩家动作。** 从大厅进第一章，点手牌并落一颗棋，记下按下去之后手牌、目标格和棋子各发生了什么。🧭 再沿入口找谁读取配置、谁确认落子、谁把结果画出来。 [棋盘规则与战斗循环](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8404-%E6%A3%8B%E7%9B%98%E8%A7%84%E5%88%99%E4%B8%8E%E6%88%98%E6%96%97%E5%BE%AA%E7%8E%AF)
+2. 🔎 **挑一个容易出错的地方往深挖。** 例如拿一张棋子牌试放到已经占用的格子。🧪 把预期写成两个可观察的结果，原有棋子还在，手牌数量没少，再用实际规则入口验证。 [回归断言怎么写](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7)
+3. 📦 **沿一次交付把前后接起来。** 去构建记录找同一提交的游戏包，核对它携带的资源版本，再用这份包走同一个动作。✅ 把点击路径、规则结果、画面反馈和版本记下来，交给别人也能复跑和核对。 [怎样在实际成品里核对资源版本](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E5%AE%9E%E6%88%9807-%E6%80%8E%E6%A0%B7%E9%AA%8C%E5%87%BA%E4%BA%91%E7%AB%AF%E5%8C%85%E9%87%8C%E7%9A%84%E8%B5%84%E6%BA%90%E6%98%AF%E4%B8%8D%E6%98%AF%E6%96%B0%E7%89%88)
 
 <a name="getting-started"></a>
 
