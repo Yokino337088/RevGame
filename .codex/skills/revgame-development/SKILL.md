@@ -1,6 +1,6 @@
 ---
 name: revgame-development
-description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器事务、真机或项目验收，选择对应规范与实际入口。
+description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收、远征离线规则回归和 GitHub Actions 交付，选择对应规范与实际入口。
 ---
 
 # RevGame 项目开发
@@ -24,6 +24,7 @@ Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用�
 | 任务 | 读取入口 |
 | --- | --- |
 | 代码检索、模块选址、项目规范与插件钩子 | [代码搜索库](references/code-knowledge.md) · [项目规范知识库](references/policy-knowledge.md) |
+| 改远征规则、离线回归失败、GitHub Actions 门禁与发布 | [远征断言和流水线路由](references/github-actions.md) 按实际阶段复现，区分编译依赖、配置装配、业务断言和产物门禁。 |
 | Revolution.Gal 章节背景、面板布局、剧情编辑、路线回归和自定义界面 | [Gal Skill](../revolution-gal/SKILL.md)。用户自有界面走 Gal 会话和宿主现有流程。项目既有 StoryBook 沿原入口。 |
 | UI 页面、弹层和 HUD | 动手前先判断谁负责打开、谁持有状态、谁负责回收。按 [Panel 和 Part 选型](../revolution-framework/references/ui-and-layering.md#panel-和-part-怎么选) 查设置的 `Create`、无尽暂停的 `Attach`，再按 [项目 UI 契约](references/project-contracts.md) 实施。 |
 | 玩法、流程或战斗 | [框架 Skill](../revolution-framework/SKILL.md) 的命中专题及 [项目契约](references/project-contracts.md)。玩法意图查 [六章策划案](../../../RevGame_Client/策划案/玩法拓展策划案.html) 或 [无尽策划案](../../../RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html)。 |

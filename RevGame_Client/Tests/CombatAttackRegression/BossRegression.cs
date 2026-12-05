@@ -2,6 +2,8 @@
 // 覆盖：章节难度、技能三段节奏（预警→命中→收招）、躲避有效、全部技能可执行、瞬移落点、终态与回收。
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using RevGame.Battle;
 using RevGame.Core;
 using RevGame.Data;
@@ -17,11 +19,11 @@ internal static class BossRegression
     private static float Step => Balance.BattleSimulationStepSeconds;
 
     /// <summary>执行 Boss 离线用例，返回通过的断言数及完成的规则场景数。首条失败会中断调用。</summary>
-    public static int Run(out int scenarios)
+    public static int Run(string dataDirectory, out int scenarios)
     {
         _assertions = 0;
         scenarios = 0;
-        VerifyChapterDifficulty();
+        VerifyChapterDifficulty(dataDirectory);
         scenarios++;
         VerifySkillRhythm();
         scenarios++;
@@ -83,39 +85,73 @@ internal static class BossRegression
         }
         finally { spawn.StopEnemyAI(); }
     }
-    /// <summary>验证各章技能名额和归属，以及冷却、伤害的章节倍率。</summary>
-    private static void VerifyChapterDifficulty()
+    /// <summary>用导表中的归属和倍率验调度契约，支持有意调平章节难度。</summary>
+    private static void VerifyChapterDifficulty(string dataDirectory)
     {
-        // 每章独立读取自己的主动技能，血线狂暴另算一招。
+        // 用生成表和生产解析器重新读取行序，期望值与运行时整理后的 RotationFor 各自独立。
+        var table = new BossSkillConfigTable();
+        table.LoadText(File.ReadAllText(Path.Combine(dataDirectory, table.ResourceName + ".txt")), out int errors);
+        Assert(errors == 0, $"Boss 导表的原始轮转数据必须可完整解析（错误行={errors}）");
         for (int chapter = 1; chapter <= Consts.ChapterCount; chapter++)
         {
-            int unlocked = 0;
-            foreach (BossSkillKind kind in Enum.GetValues(typeof(BossSkillKind)))
+            var expected = new List<BossSkillKind>();
+            foreach (BossSkillConfig row in table.All)
             {
-                if (BossSkillCatalog.IsUnlocked(kind, chapter))
+                BossSkillKind kind = Enum.Parse<BossSkillKind>(row.Skill, ignoreCase: true);
+                int assignedChapter = row.ExclusiveChapter > 0 ? row.ExclusiveChapter : row.UnlockChapter;
+                bool belongsToRotation = kind != BossSkillKind.Enrage && assignedChapter == chapter;
+                Assert(BossSkillCatalog.IsUnlocked(kind, chapter) == (belongsToRotation || kind == BossSkillKind.Enrage),
+                    $"第{chapter}章 {kind} 的可用状态与表内归属一致（所属章={assignedChapter}）");
+                if (!belongsToRotation)
                 {
-                    unlocked++;
+                    continue;
                 }
+
+                expected.Add(kind);
+                // 用基础数值和规则公式算期望。系数为零或触及冷却下限时，合法的相等也应通过。
+                int chapterOffset = chapter - 1;
+                float baseCooldown = row.Cooldown * (1f - chapterOffset * Balance.BossCooldownPerChapter);
+                float expectedPower = row.Power * (1f + chapterOffset * Balance.BossPowerPerChapter);
+                CheckTunedValue(chapter, kind, "冷却", Math.Max(.5f, baseCooldown), BossSkillCatalog.CooldownFor(kind, chapter, false));
+                CheckTunedValue(chapter, kind, "狂暴冷却", Math.Max(.5f, baseCooldown * Balance.BossEnrageCooldownScale),
+                    BossSkillCatalog.CooldownFor(kind, chapter, true));
+                CheckTunedValue(chapter, kind, "伤害倍率", expectedPower, BossSkillCatalog.PowerFor(kind, chapter));
             }
-            Assert(unlocked == 11, "第" + chapter + "章有十个主动技能和独立狂暴，实际可用技能数为" + unlocked);
-        }
-        Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.Cleave, 1) && BossSkillCatalog.IsUnlocked(BossSkillKind.Snipe, 1), "第一章至少有横扫与狙击");
-        Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.LaserSpin, 5) && !BossSkillCatalog.IsUnlocked(BossSkillKind.LaserSpin, 1), "天光回旋归第五章");
-        Assert(BossSkillCatalog.IsUnlocked(BossSkillKind.StarStorm, 1) && !BossSkillCatalog.IsUnlocked(BossSkillKind.StarStorm, 6), "星辰风暴归第一章");
-        // 比较同一技能的倍率公式，避免不同章节的技能原始数值影响断言。
-        foreach (BossSkillKind kind in new[] { BossSkillKind.Cleave, BossSkillKind.Snipe })
-        {
-            Assert(BossSkillCatalog.CooldownFor(kind, 6, false) < BossSkillCatalog.CooldownFor(kind, 1, false), kind + " 第六章冷却更短");
-            Assert(BossSkillCatalog.CooldownFor(kind, 6, true) < BossSkillCatalog.CooldownFor(kind, 6, false), kind + " 狂暴后冷却更短");
-            Assert(BossSkillCatalog.PowerFor(kind, 6) > BossSkillCatalog.PowerFor(kind, 1), kind + " 第六章伤害更高");
+            IReadOnlyList<BossSkillKind> rotation = BossSkillCatalog.RotationFor(chapter);
+            Assert(expected.Count > 0 && expected.SequenceEqual(rotation),
+                $"第{chapter}章主动轮转须保留导表的归属和行序（期望={string.Join(",", expected)}，实际={string.Join(",", rotation)}）");
         }
     }
+
+    /// <summary>比较单项配置公式，并在失败时报告具体章节、技能和两个数值。</summary>
+    private static void CheckTunedValue(int chapter, BossSkillKind kind, string field, float expected, float actual)
+    {
+        Assert(Math.Abs(expected - actual) <= .00001f, $"第{chapter}章 {kind} {field}（期望={expected:R}，实际={actual:R}）");
+    }
+
+    /// <summary>按配置的模拟秒数等待真实事件或状态。两步余量用于覆盖固定步取整。</summary>
+    private static bool AdvanceUntil(BattleService battle, float seconds, Func<bool> reached)
+    {
+        int steps = (int)Math.Ceiling((double)seconds / Step) + 2;
+        for (int i = 0; i < steps && !reached(); i++)
+        {
+            battle.RunRegressionEnemyAI(Step);
+        }
+        return reached();
+    }
+
+    /// <summary>用配置给技能完整播放留出上界。Count 表示目标数时同样容得下该招的单段播放。</summary>
+    private static float CastWindow(BossSkillDef definition)
+    {
+        return definition.Windup + (definition.Count - 1) * definition.Interval + Balance.BossRecoverSeconds;
+    }
+
     /// <summary>真实驱动：开战等待 → 选技能并预警 → 蓄力结束才命中 → 收招回 Idle 并记录冷却。</summary>
     private static void VerifySkillRhythm()
     {
         BattleService battle = BattleService.CreateBossRegressionFixture(1);
         Piece boss = battle.AddRegressionBoss(new BoardPos(3, 6), 2);
-        Piece adjacent = battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(3, 5), 1000f);
+        battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(3, 5), 1000f);
         battle.RefreshRegressionGoState();
         var telegraphs = new List<BossSkillInfo>();
         var casts = new List<BossSkillInfo>();
@@ -133,35 +169,43 @@ internal static class BossRegression
         try
         {
             BossAI ai = battle.RegressionBossAI(boss);
-            // 首个技能前的等待期：只会普通攻击，不会预警。
-            while (battle.BattleElapsed + Step < Balance.BossFirstSkillSeconds)
+            float earliestOpening = Balance.BossFirstSkillSeconds;
+            BossSkillKind openingSkill = BossSkillCatalog.RotationFor(1)[0];
+            if (boss.HpRatio <= Balance.BossEnrageHpRatio)
+            {
+                // 满血即到狂暴线时，先完成独立狂暴，再按其收招后的公共间隔等待首招。
+                Assert(AdvanceUntil(battle, Step, () => telegraphs.Count > 0) && telegraphs[0].Kind == BossSkillKind.Enrage,
+                    "达到血线时狂暴可以先于首招");
+                Assert(AdvanceUntil(battle, CastWindow(BossSkillCatalog.Get(BossSkillKind.Enrage)), () => ai.State == BossAIState.Idle),
+                    "开场狂暴完成并归还状态");
+                Assert(casts.Count == 1 && casts[0].Enraged && skillHits.Count == 0, "开场狂暴只提交一次状态，不造成技能伤害");
+                earliestOpening = battle.BattleElapsed + Balance.BossSkillGapSeconds;
+                telegraphs.Clear();
+                casts.Clear();
+            }
+            while (battle.BattleElapsed + Step < earliestOpening)
             {
                 battle.RunRegressionEnemyAI(Step);
             }
-            Assert(telegraphs.Count == 0 && ai.State == BossAIState.Idle, "开战等待期内不放技能");
-            int guard = 0;
-            while (telegraphs.Count == 0 && guard++ < 40)
-            {
-                battle.RunRegressionEnemyAI(Step);
-            }
-            Assert(telegraphs.Count == 1, "等待结束后进入技能并广播预警");
+            Assert(telegraphs.Count == 0 && ai.State == BossAIState.Idle && skillHits.Count == 0, "等待首个轮转技能时没有技能伤害");
+            float openingWait = Math.Max(0f, earliestOpening - battle.BattleElapsed);
+            Assert(AdvanceUntil(battle, openingWait, () => telegraphs.Count > 0) && telegraphs.Count == 1,
+                $"第1章首招没有在开场等待后单次预警（最早={earliestOpening:R}秒，当前={battle.BattleElapsed:R}秒，预警={telegraphs.Count}）");
+            Assert(battle.BattleElapsed >= earliestOpening, $"第1章首招提前预警（最早={earliestOpening:R}秒，实际={battle.BattleElapsed:R}秒）");
             BossSkillKind kind = telegraphs[0].Kind;
-            Assert(BossSkillCatalog.IsUnlocked(kind, 1), "第一章施放合法技能池中的技能");
+            Assert(kind == openingSkill, $"第1章首招与轮转一致（期望={openingSkill}，实际={kind}）");
             Assert(ai.State == BossAI.StateOf(kind) && casts.Count == 0 && skillHits.Count == 0, "预警期间状态正确且尚未造成技能伤害");
-            float windup = BossSkillCatalog.Get(kind).Windup;
+            BossSkillDef definition = BossSkillCatalog.Get(kind);
             float castStart = battle.BattleElapsed;
-            while (casts.Count == 0 && guard++ < 80)
-            {
-                battle.RunRegressionEnemyAI(Step);
-            }
-            Assert(casts.Count == 1 && battle.BattleElapsed - castStart >= windup - Step * 1.01f, "蓄力满 Windup 才命中");
-            while (ai.State != BossAIState.Idle && guard++ < 120)
-            {
-                battle.RunRegressionEnemyAI(Step);
-            }
-            Assert(skillHits.Count >= 1 && skillHits[0].TargetId == adjacent.Id, "技能命中的伤害带 FromSkill 标记且打到范围内的棋子");
-            Assert(ai.State == BossAIState.Idle, "收招后回到待机");
-            Assert(ai.History[ai.History.Length - 1].Reason.Contains("收招"), "切换历史记录收招原因");
+            Assert(AdvanceUntil(battle, definition.Windup, () => casts.Count > 0),
+                $"第1章 {kind} 蓄力超时（Windup={definition.Windup:R}秒，当前={ai.State}）");
+            Assert(casts[0].Kind == kind && casts[0].Index == 0 && battle.BattleElapsed - castStart >= definition.Windup - Step * 1.01f,
+                $"第1章 {kind} 第一段须在蓄力后提交（配置={definition.Windup:R}秒，实际={battle.BattleElapsed - castStart:R}秒）");
+            Assert(AdvanceUntil(battle, CastWindow(definition), () => ai.State == BossAIState.Idle),
+                $"第1章 {kind} 完成预警、分段和收招后回到待机（当前={ai.State}）");
+            var history = ai.History;
+            Assert(history.Length > 0 && history[history.Length - 1].From == BossAI.StateOf(kind) && history[history.Length - 1].To == BossAIState.Idle,
+                $"第1章 {kind} 的收招记录应交接到待机");
         }
         finally
         {
@@ -172,7 +216,7 @@ internal static class BossRegression
     /// <summary>狙击锁定的是“格子”：预警期间把目标挪走，命中时不会打到它。</summary>
     private static void VerifySnipeCanBeDodged()
     {
-        BattleService battle = BattleService.CreateBossRegressionFixture(1);
+        BattleService battle = BattleService.CreateBossRegressionFixture(BossSkillCatalog.ThemeChapter(BossSkillKind.Snipe));
         Piece boss = battle.AddRegressionBoss(new BoardPos(3, 6), 2);
         Piece target = battle.AddRegressionPiece(PieceKind.Archer, StarTier.Two, GameSide.Player, new BoardPos(0, 0), 1000f);
         battle.RefreshRegressionGoState();
@@ -203,11 +247,8 @@ internal static class BossRegression
             Assert(battle.Board.Move(target, new BoardPos(8, 0), respectEnemyEyes: false), "测试中玩家移开目标");
             battle.RefreshRegressionGoState();
             // 只观察狙击的命中步，避免收招后自然选到另一招，再把另一招的伤害误算成狙击无法躲避。
-            for (int i = 0; i < 20 && snipeCasts == 0; i++)
-            {
-                battle.RunRegressionEnemyAI(Step);
-            }
-            Assert(snipeCasts == 1 && hits.Count == 0 && target.Hp == target.MaxHp, "狙击实际发射，躲开准星后生命不变");
+            Assert(AdvanceUntil(battle, BossSkillCatalog.Get(BossSkillKind.Snipe).Windup, () => snipeCasts > 0)
+                && snipeCasts == 1 && hits.Count == 0 && target.Hp == target.MaxHp, "狙击实际发射，躲开准星后生命不变");
         }
         finally
         {
@@ -218,7 +259,7 @@ internal static class BossRegression
     /// <summary>弹幕不受距离限制：只放两个远角目标，验证全屏选招、每目标仅一次技能伤害和收招。</summary>
     private static void VerifyBulletRingIsGlobal()
     {
-        BattleService battle = BattleService.CreateBossRegressionFixture(3);
+        BattleService battle = BattleService.CreateBossRegressionFixture(BossSkillCatalog.ThemeChapter(BossSkillKind.BulletRing));
         Piece boss = battle.AddRegressionBoss(new BoardPos(0, 0), 2);
         Piece first = battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(8, 8), 1000f);
         Piece second = battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(0, 8), 1000f);
@@ -238,12 +279,8 @@ internal static class BossRegression
         {
             BossAI ai = battle.RegressionBossAI(boss);
             Assert(battle.ForceBossSkill(BossSkillKind.BulletRing), "没有近处目标也可施放全屏弹幕");
-            int guard = 0;
-            while (ai.State != BossAIState.Idle && guard++ < 200)
-            {
-                battle.RunRegressionEnemyAI(Step);
-            }
-            Assert(ai.State == BossAIState.Idle && casts.Count == 1, "全屏弹幕一次命中后收招");
+            Assert(AdvanceUntil(battle, CastWindow(BossSkillCatalog.Get(BossSkillKind.BulletRing)), () => ai.State == BossAIState.Idle)
+                && casts.Count == 1, "全屏弹幕一次命中后收招");
             Assert(hits.Count == 2, "全屏弹幕两个远处目标各结算一次，不按子弹数量重复伤害");
             Assert(hits.Exists(h => h.TargetId == first.Id) && hits.Exists(h => h.TargetId == second.Id), "两个不同远角目标都被弹幕命中");
         }
@@ -253,21 +290,20 @@ internal static class BossRegression
             battle.StopEnemyAI();
         }
     }
-    /// <summary>第六章逐个强制施放全部技能：段数正确、能回到待机，瞬移/汲取/召唤/狂暴的副作用真实发生。</summary>
+    /// <summary>在技能所属章逐个施放通用技能，检查段数、收招和击中、瞬移、回血、召唤等业务结果。</summary>
     private static void VerifyEverySkill()
     {
         foreach (BossSkillKind kind in Enum.GetValues(typeof(BossSkillKind)))
         {
-            if ((int)kind >= 18)
+            if (kind >= BossSkillKind.StarStorm)
             {
                 continue;
-
-            } // 专属技能由BossSkillExpansion规则和六章Play逐招验收。
+            } // 专属技能沿 BossSkillExpansion 和现有几何夹具验证。
 
             BattleService battle = BattleService.CreateBossRegressionFixture(BossSkillCatalog.ThemeChapter(kind));
             Piece boss = battle.AddRegressionBoss(new BoardPos(3, 3), 2);
             // 布置：一颗贴身、一颗在圈内、三颗远处扎堆——让每个技能都有合法目标。
-            battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(2, 3), 1000f);
+            Piece near = battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(2, 3), 1000f);
             battle.AddRegressionPiece(PieceKind.Archer, StarTier.One, GameSide.Player, new BoardPos(6, 4), 1000f);
             battle.AddRegressionPiece(PieceKind.Archer, StarTier.Two, GameSide.Player, new BoardPos(0, 7), 1000f);
             battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(1, 7), 1000f);
@@ -282,19 +318,21 @@ internal static class BossRegression
                 BossAI ai = battle.RegressionBossAI(boss);
                 int enemiesBefore = battle.EnemyPieces.Count;
                 int bossHpBefore = boss.Hp;
+                int nearHpBefore = near.Hp;
                 BoardPos posBefore = boss.Pos;
                 Assert(battle.ForceBossSkill(kind), kind + " 在布置好的局面里应当可施放");
-                int guard = 0;
-                while (ai.State != BossAIState.Idle && guard++ < 200)
-                {
-                    battle.RunRegressionEnemyAI(Step);
-                }
-                Assert(ai.State == BossAIState.Idle, kind + " 收招后回到待机");
-                int expected = kind == BossSkillKind.Bombard || kind == BossSkillKind.LaserSpin || kind >= BossSkillKind.MeteorShower ? BossSkillCatalog.Get(kind).Count : 1;
+                BossSkillDef definition = BossSkillCatalog.Get(kind);
+                Assert(AdvanceUntil(battle, CastWindow(definition), () => ai.State == BossAIState.Idle),
+                    $"{kind} 须在配置规定的播放窗口内收招（当前={ai.State}）");
+                int expected = kind == BossSkillKind.Bombard || kind == BossSkillKind.LaserSpin || kind >= BossSkillKind.MeteorShower ? definition.Count : 1;
                 Assert(casts.Count == expected, kind + " 命中段数 = " + expected + "（实际 " + casts.Count + "）");
                 for (int i = 0; i < casts.Count; i++)
                 {
                     Assert(casts[i].Index == i && casts[i].Kind == kind, kind + " 第 " + i + " 段事件编号正确");
+                }
+                if (kind == BossSkillKind.Cleave && definition.Radius >= 1)
+                {
+                    Assert(near.Hp < nearHpBefore, "横扫预警内的贴身棋子必须承受真实伤害");
                 }
                 if (kind == BossSkillKind.BlinkBlast)
                 {
@@ -320,7 +358,7 @@ internal static class BossRegression
             }
         }
     }
-    /// <summary>第一章和第四章开局降到狂暴血线后，各自整场只触发一次狂暴。</summary>
+    /// <summary>第一章和第四章按当前血线造局，检查能触发时恰好一次、血线不可达时保持安静。</summary>
     private static void VerifyEnrageOnce()
     {
         foreach (int chapter in new[] { 1, 4 })
@@ -329,19 +367,24 @@ internal static class BossRegression
             Piece boss = battle.AddRegressionBoss(new BoardPos(3, 6), 2);
             battle.AddRegressionPiece(PieceKind.Shield, StarTier.One, GameSide.Player, new BoardPos(0, 0), 1000f);
             battle.RefreshRegressionGoState();
-            boss.TakeDamage((int)(boss.MaxHp * 0.7f));
+            int lowHp = Math.Max(1, (int)(boss.MaxHp * Balance.BossEnrageHpRatio * .5f));
+            boss.TakeDamage(boss.Hp - lowHp);
+            int expected = boss.HpRatio <= Balance.BossEnrageHpRatio ? 1 : 0;
             var telegraphs = new List<BossSkillInfo>();
             object owner = new object();
             RevEvent.AddEventListener<BossSkillInfo>(Events.BossSkillTelegraph, telegraphs.Add, owner: owner);
             try
             {
                 battle.RegressionBossAI(boss);
-                for (int i = 0; i < 160; i++)
+                float watchSeconds = Balance.BossFirstSkillSeconds + CastWindow(BossSkillCatalog.Get(BossSkillKind.Enrage))
+                    + Balance.BossSkillGapSeconds;
+                int steps = (int)Math.Ceiling((double)watchSeconds / Step) + 3;
+                for (int i = 0; i < steps; i++)
                 {
                     battle.RunRegressionEnemyAI(Step);
                 }
                 int enrages = telegraphs.FindAll(t => t.Kind == BossSkillKind.Enrage).Count;
-                Assert(enrages == 1, "第" + chapter + "章狂暴次数 = " + enrages);
+                Assert(enrages == expected, $"第{chapter}章狂暴次数（血线={Balance.BossEnrageHpRatio:R}，期望={expected}，实际={enrages}）");
             }
             finally
             {

@@ -65,12 +65,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - id: offline-dotnet
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: 编译远征离线测试
+        run: dotnet build RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
       - name: 远征规则全量回归
-        run: dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
+        run: dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release --no-build
       - name: 围棋规则回归
+        if: ${{ !cancelled() && steps.offline-dotnet.outcome == 'success' }}
         run: dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
   duel-prediction:
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha

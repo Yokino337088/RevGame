@@ -91,7 +91,7 @@ internal static class Program
             }
             if (args.Length > 1 && args[1] == "boss")
             {
-                int assertions = BossRegression.Run(out int scenarios);
+                int assertions = BossRegression.Run(data, out int scenarios);
                 Console.WriteLine("BossRegression: " + scenarios + " scenarios, " + assertions + " assertions passed.");
                 return 0;
             }
@@ -132,7 +132,7 @@ internal static class Program
             VerifyHeavyEnemyAI();
             BattleService.VerifyRoundRetreat(Assert);
             int bossScenarios;
-            _assertions += BossRegression.Run(out bossScenarios);
+            _assertions += BossRegression.Run(data, out bossScenarios);
             _scenarios += bossScenarios;
             _assertions += CombatPacingRegression.Run(out int pacingScenarios);
             _scenarios += pacingScenarios;

@@ -28,55 +28,88 @@ namespace RevGame.Services
                     check(battle.LoadBossSkillPreview(chapter), "节奏夹具预警与合法目标" + chapter);
                     Piece boss = battle._enemyPieces[0];
                     IReadOnlyList<BossSkillKind> rotation = BossSkillCatalog.RotationFor(chapter);
-                    check(rotation.Count == 10 && new HashSet<BossSkillKind>(rotation).Count == 10, "本章列表恰有十个不同技能");
+                    check(rotation.Count > 0 && new HashSet<BossSkillKind>(rotation).Count == rotation.Count,
+                        $"第{chapter}章轮转应有主动技能且无重复，实际={string.Join(",", rotation)}");
                     VerifyBossChooseRotation(battle, boss, chapter, rotation, check);
 
                     battle.Phase = GamePhase.Battle;
                     var owner = new BossOwner(battle, boss);
-                    var starts = new List<BossSkillKind>(rotation.Count * 2 + 1);
-                    var startedAt = new Dictionary<BossSkillKind, float>();
+                    int target = rotation.Count * 2 + 1;
+                    var starts = new List<BossSkillKind>(target);
+                    var readyAfterFinish = new Dictionary<BossSkillKind, float>();
+                    float nextRotationAt = battle._battleElapsed + Balance.BossFirstSkillSeconds;
+                    BossSkillKind? activeSkill = null;
                     int enrageStarts = 0;
                     int cooldownChecks = 0;
+                    var telegraphs = new List<BossSkillKind>(1);
                     RevEvent.AddEventListener<BossSkillInfo>(Events.BossSkillTelegraph, info =>
                     {
-                        // 狂暴由血线触发。单独记录，确保下一个列表项与插入之前一致。
-                        if (info.Kind == BossSkillKind.Enrage)
+                        if (info.BossId == boss.Id)
                         {
-                            enrageStarts++;
-                            return;
+                            telegraphs.Add(info.Kind);
                         }
-                        check(info.Kind == rotation[starts.Count % rotation.Count],
-                            "第" + chapter + "章第" + (starts.Count + 1) + "招顺序：" + info.Kind);
-                        starts.Add(info.Kind);
-                        if (startedAt.TryGetValue(info.Kind, out float previous))
-                        {
-                            float minimum = BossSkillCatalog.CooldownFor(info.Kind, chapter, owner.Enraged);
-                            check(battle._battleElapsed - previous >= minimum, "重复" + info.Kind + "遵守独立冷却");
-                            cooldownChecks++;
-                        }
-                        startedAt[info.Kind] = battle._battleElapsed;
                     }, owner: eventOwner);
 
                     using (var ai = new BossAI(owner))
                     {
-                        // 中途降到狂暴线，仍沿真实 Idle 状态接入狂暴。300 秒是测试的失败上界。
+                        // 只用配置决定观察窗口。每个预警的顺序与时间仍各自严格检查。
+                        float deadline = battle._battleElapsed + BossPacingWindow(rotation, chapter);
+                        int enrageHp = Math.Max(1, (int)(boss.MaxHp * Balance.BossEnrageHpRatio * .5f));
+                        bool canEnrage = enrageHp / (float)boss.MaxHp <= Balance.BossEnrageHpRatio;
                         bool enteredEnrageRange = false;
-                        int target = rotation.Count * 2 + 1;
-                        while (battle._battleElapsed < 300f && starts.Count < target)
+                        while (battle._battleElapsed < deadline && starts.Count < target)
                         {
-                            if (!enteredEnrageRange && starts.Count >= 5 && !boss.BossInvulnerable)
+                            if (canEnrage && !enteredEnrageRange && starts.Count >= rotation.Count / 2 && !boss.BossInvulnerable)
                             {
                                 // 冰封蓄力的无敌必须真实结束，避免夹具把被拒的扣血当成跨过血线。
-                                boss.TakeDamage(boss.Hp - Math.Max(1, (int)(boss.MaxHp * Balance.BossEnrageHpRatio * .5f)));
+                                if (boss.Hp > enrageHp)
+                                {
+                                    boss.TakeDamage(boss.Hp - enrageHp);
+                                }
                                 enteredEnrageRange = boss.HpRatio <= Balance.BossEnrageHpRatio;
                             }
                             battle._battleElapsed += Balance.BattleSimulationStepSeconds;
                             battle.TickBossEffects();
                             ai.Tick(Balance.BattleSimulationStepSeconds);
+                            // 派发负责收集事件。断言在这一模拟步的外层执行，失败会直接返回具体招式与时间。
+                            foreach (BossSkillKind kind in telegraphs)
+                            {
+                                activeSkill = kind;
+                                if (kind == BossSkillKind.Enrage)
+                                {
+                                    // 狂暴由血线触发，主动轮转仍要保持前一顺位。
+                                    enrageStarts++;
+                                    continue;
+                                }
+                                BossSkillKind expected = rotation[starts.Count % rotation.Count];
+                                check(kind == expected,
+                                    $"第{chapter}章第{starts.Count + 1}招（期望={expected}，实际={kind}，时间={battle._battleElapsed:R}秒）");
+                                check(battle._battleElapsed >= nextRotationAt,
+                                    $"第{chapter}章 {kind} 应遵守首招等待或公共间隔（最早={nextRotationAt:R}秒，实际={battle._battleElapsed:R}秒）");
+                                starts.Add(kind);
+                                if (readyAfterFinish.TryGetValue(kind, out float readyAt))
+                                {
+                                    check(battle._battleElapsed >= readyAt,
+                                        $"第{chapter}章 {kind} 应从实际收招时计冷却（最早={readyAt:R}秒，实际={battle._battleElapsed:R}秒）");
+                                    cooldownChecks++;
+                                }
+                            }
+                            telegraphs.Clear();
+                            if (activeSkill.HasValue && ai.State == BossAIState.Idle)
+                            {
+                                // 以真实回待机的时刻为锚。冷却乘数取收招时的狂暴状态。
+                                BossSkillKind finished = activeSkill.Value;
+                                readyAfterFinish[finished] = battle._battleElapsed + BossSkillCatalog.CooldownFor(finished, chapter, owner.Enraged);
+                                nextRotationAt = battle._battleElapsed + Balance.BossSkillGapSeconds;
+                                activeSkill = null;
+                            }
                         }
-                        check(starts.Count == target && cooldownChecks == target - rotation.Count, "完整两圈、回到第一招并核对重复冷却");
-                        check(enrageStarts == 1 && owner.Enraged, "第" + chapter + "章狂暴只插入一次，实际=" + enrageStarts);
-                        check(owner.NextSkillIndex == 0, "第三圈首招仍在释放，收招前顺位保持");
+                        check(starts.Count == target && cooldownChecks == target - rotation.Count,
+                            $"第{chapter}章两圈及第三圈首招（期望={target}，实际={starts.Count}，冷却检查={cooldownChecks}，状态={ai.State}，上限={deadline:R}秒）");
+                        int expectedEnrage = canEnrage ? 1 : 0;
+                        check(enrageStarts == expectedEnrage && owner.Enraged == canEnrage,
+                            $"第{chapter}章独立狂暴（配置血线={Balance.BossEnrageHpRatio:R}，期望={expectedEnrage}次，实际={enrageStarts}次）");
+                        check(owner.NextSkillIndex == 0, $"第{chapter}章第三圈首招收招前顺位保持为0，实际={owner.NextSkillIndex}");
                         summaries.Add("ch=" + chapter + ",starts=" + starts.Count + ",enrage=" + enrageStarts + ",rotation=" + string.Join(",", rotation));
                     }
                 }
@@ -87,6 +120,24 @@ namespace RevGame.Services
                 }
             }
             return string.Join("\n", summaries);
+        }
+
+        /// <summary>按两轮完整播放、最长轮转冷却、插入狂暴和固定步取整估算观察上界。</summary>
+        private static float BossPacingWindow(IReadOnlyList<BossSkillKind> rotation, int chapter)
+        {
+            float step = Balance.BattleSimulationStepSeconds;
+            float betweenCasts = Balance.BossRecoverSeconds + Balance.BossSkillGapSeconds + step * 2f;
+            float round = 0f;
+            float longestCooldown = 0f;
+            foreach (BossSkillKind kind in rotation)
+            {
+                BossSkillDef definition = BossSkillCatalog.Get(kind);
+                round += definition.Windup + (definition.Count - 1) * definition.Interval + betweenCasts;
+                longestCooldown = Math.Max(longestCooldown, BossSkillCatalog.CooldownFor(kind, chapter, false));
+                longestCooldown = Math.Max(longestCooldown, BossSkillCatalog.CooldownFor(kind, chapter, true));
+            }
+            return Balance.BossFirstSkillSeconds + 2f * (round + longestCooldown)
+                + BossSkillCatalog.Get(BossSkillKind.Enrage).Windup + betweenCasts + step * 2f;
         }
 
         /// <summary>只查询选招，检查冷却占位、末项边界和无目标时的空放。棋局和主将状态保持原值。</summary>

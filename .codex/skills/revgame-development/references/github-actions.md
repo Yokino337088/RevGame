@@ -1,0 +1,56 @@
+# RevGame GitHub Actions 与远征回归
+
+从任务改动的文件和当前目标提交出发。查对应 YAML 的 `on`、`paths`、`if`、`needs` 和 `uses`，再读实际失败的 job、step、退出码与日志。验收记录使用完整 SHA。先看失败发生在依赖、编译、配置加载、规则断言、Unity 导入还是验包，后续被跳过的步骤单独核对。
+
+## 改远征规则或排查离线回归
+
+`offline-rules` 在 Ubuntu 使用 .NET 10，依次编译远征控制台项目、执行它的默认全量入口，再执行围棋规则。环境安装成功且没有取消时，围棋步骤在远征失败后也会运行。远征失败仍会使该 job 失败。仓库检查另用 Python 3.11 和 .NET 8 运行资产、语言规范及验包工具回归。Windows 的 `duel-prediction` 负责带原生库的预测和围棋服务回归。 [规范及三项任务](../../../../.github/workflows/revgame-policy.yml) · [Actions 的状态条件](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions)
+
+在仓库根运行与 CI 同构的两步。测试读取已导出的 `Assets/GameRes/Data`，显示实际完成的场景和断言，失败返回非零。只查 Boss 可将导表目录作为第一个参数，随后传入 `boss`。默认运行不给参数。
+
+```powershell
+dotnet build RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
+dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release --no-build
+dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
+python tools/RevPolicy/check.py --staged
+```
+
+按故障阶段定位。
+
+| 现场 | 核对入口和修法 |
+| --- | --- |
+| `CS0246`、缺成员或工程引用 | 从 `CombatAttackRegression.csproj` 检查链接的真实代码。离线宿主用 `OfflineHost.cs` 适配没有 Unity 的依赖。框架门面改签名时同时核对这些适配者，纯 C# 定义直接链接框架源码，保持失败以非零退出。 |
+| 数值表或初始棋局报错 | 核对同一提交的 `GameRes/Data`、类型化装配、真实阵营占格、技能触发前置，先确认夹具能建立有效场景。调数据走正式源表和导表。 |
+| 规则断言失败 | 先看固定输入和失败信息里的章号、招式、序号、模拟时间、期望与实测。沿真实业务入口复现。用策划配置推导可调值，用业务契约验证阶段与结果。 |
+| Unity 里正常但离线编译失败 | 比较 Unity 的实际程序集和测试项目的显式 `Compile` 列表、编译符号及宿主。`047381a0` 考虑的是统一日志新增依赖，保留真实状态机与错误行为。 |
+| 导入、原生、AB 或 Player 失败 | 查实际 Unity 版本、目标平台和此 SHA 的依赖与资源。继续走对应的导入、回写或出包入口。 |
+
+远征断言在 `RevGame_Client/Tests/CombatAttackRegression` 和业务的 `Services/Battle/Diagnostics`。对技能调序，读本章导表的归属与正式轮转，再用真实预警事件验证顺序。对冷却，从实际收招计时，按配置核对后续出招。等待上界由蓄力、分段、收招、公共间隔和固定步长推导。血线测试按实际主将血量造局，核对狂暴的触发与次数。缓存改动使用同一输入分别调用缓存与未缓存入口，逐项比较结果与顺序。可调手感与固定业务约束须在相应代码旁标明，禁止把丢失命中、提前施法或泄漏状态改成通过。
+
+事件监听先收集这一模拟步的回执，随后在测试入口断言。`RevEvent` 会隔离监听异常，把断言留在外层，可以直接报出提前出招的章号、技能和两个时间，省去从后续的轮次超时反推第一处错误。
+
+先跑默认配置全量。改动的断言涉及数值调参时，再在忽略目录放一份隔离导表，选择合法的时间、倍率或行序变体，使用相同默认入口检查可调维度。做一例有意义的反向验证，观察破坏既定规则时是否确实失败。固定种子和步长，回收事件订阅与状态机，成功后再推送并跟踪同一 SHA 的云端步骤。单项诊断用于定位失败，验收仍核对云端全量入口。 [远征控制台回归](../../../../RevGame_Client/Tests/CombatAttackRegression/README.md) · [统一日志依赖的修复实例](https://github.com/Yokino337088/RevGame/commit/047381a0bcbbd1718f70df1c51d5630aa45a92e2)
+
+## 选择流水线
+
+下列文件位于 `.github/workflows`。涉及资源、出包或发布时先定位源码提交和允许的任务。游戏安装包的手动入口由用户启动，明确委托时按本轮权限执行。推送触发的常规检查、原生校验和 AB 回写按仓库现行配置运行。
+
+| 要交付的内容 | 实际入口与验收 |
+| --- | --- |
+| 主分支或 PR 的代码和资产 | `revgame-policy.yml` 核对规范、离线规则、原生决斗预测及围棋服务。`revgame-gameci-personal-smoke.yml` 在通过条件的提交上做 GameCI 导入和 Unity 脚本编译。游戏测试仍走其对应入口。 [规范任务](../../../../.github/workflows/revgame-policy.yml) · [编译任务](../../../../.github/workflows/revgame-gameci-personal-smoke.yml) |
+| 决斗原生接口、协议或库 | `revgame-native-windows.yml` 检测源文件和提交中的清单，Windows 构建 DLL，Linux 验证同版原生代码，合格后回写 Windows 库并通知常规检查。 [原生工作流](../../../../.github/workflows/revgame-native-windows.yml) |
+| 源资源、图集或需要重建的三端 AB | `revgame-asset-bundles.yml` 检测是否缺包或过期，从同一源码构建 Windows、Android、WebGL，合验清单、映射、SHA-256 和引用归属后一次回写。核对回写中的 `RevGame-AB-Source` 与实际构建来源。 [三端 AB 工作流](../../../../.github/workflows/revgame-asset-bundles.yml) |
+| Revolution 运行库升级和跨 Unity 版本兼容 | `revgame-revolution-compatibility.yml` 从实际导入来源读取包和提交，调用固定版本的 Revolution 可复用兼容性工作流。检查版本矩阵的导入与编译结论。 [兼容性检查](../../../../.github/workflows/revgame-revolution-compatibility.yml) |
+| Android、Windows 或 WebGL 的 GameCI 测试包 | `revgame-gameci-test-android.yml`、`revgame-gameci-test-windows.yml`、`revgame-gameci-test-webgl.yml` 手动调用统一打包流程。看测试包身份、测试能力和实际产物。 [Android](../../../../.github/workflows/revgame-gameci-test-android.yml) · [Windows](../../../../.github/workflows/revgame-gameci-test-windows.yml) · [WebGL](../../../../.github/workflows/revgame-gameci-test-webgl.yml) |
+| 单平台 GameCI 正式包 | `revgame-gameci-personal-android.yml`、`revgame-gameci-personal-windows.yml`、`revgame-gameci-personal-webgl.yml` 手动触发，先调用 `revgame-release-checks.yml`，再调用 `revgame-gameci-personal-release.yml`。通用任务按目标平台预检、打包、验包，上传绑定 SHA 的产物。WebGL 还接云端首屏检查和 Pages。 [正式前置检查](../../../../.github/workflows/revgame-release-checks.yml) · [通用 GameCI 任务](../../../../.github/workflows/revgame-gameci-personal-release.yml) · [WebGL 发布](../../../../.github/workflows/revgame-gameci-personal-webgl.yml) |
+| 独立的 IL2CPP 正式出包入口 | `revgame-il2cpp-release.yml` 明确选择 Windows 或 Android 后先验已提交的目标平台 AB，再走该入口的出包、验包和产物交付。按本轮用户指定的入口选择。 [IL2CPP 手动入口](../../../../.github/workflows/revgame-il2cpp-release.yml) |
+| 全平台总发布 | `revgame-bundle-release.yml` 手动触发，整合同 SHA 的正式包、测试包、双端服务端和 WebGL 首屏结果，再组装并上传 Releases。查看汇集步骤和实际附件，而不是只读 GameCI 的构建日志。 [全平台总发布](../../../../.github/workflows/revgame-bundle-release.yml) |
+| WebGL 网页启动证据 | `revgame-webgl-browser-smoke.yml` 下载本次产物，按 Pages 布局准备预览，启动真实浏览器查首屏并保留证据，同一构建的浏览器检查成功后再走后续发布任务。 [WebGL 首屏检查](../../../../.github/workflows/revgame-webgl-browser-smoke.yml) |
+| 服务端产物 | `revgame-server-publish.yml` 接服务端或共享规则、原生库的主分支改动，也接受手动运行。`revgame-server-package.yml` 组装双平台服务端并跑验收。标签 `server-v*` 的推送在构建通过后归档到 Release，业务改动回原有联机验收入口。 [服务端入口](../../../../.github/workflows/revgame-server-publish.yml) · [可复用双平台构建](../../../../.github/workflows/revgame-server-package.yml) |
+
+## 核对回写、缓存和发布边界
+
+- 原生与 AB 回写的普通检查用 `revgame-native-synced` 或 `revgame-ab-synced` 通知。消费者核对 `client_payload.sha` 是否等于本轮 SHA。发布门禁复用该提交已有的规范、离线、决斗预测和 Unity 编译结果。看到旧源码的成功结果时，继续跟到实际回写提交的检查。 [同 SHA 校验实现](../../../../tools/UnityCI/release_checks.py)
+- 素材改动先只推源文件和 `.meta`。检查回写产物的平台清单、哈希、映射与配套文件。GameCI 从所选提交读取该平台 AB。Player 包的提交、Build ID、包内资源摘要和产物见项目出包专题。 [GameCI 与回写细节](gameci-build-delivery.md)
+- 导入缓存属于加速。交付证据来自真实的编译、构建和验包回执。定位压缩、资源加载、浏览器首屏或 DLL 时保留目标平台与同一 SHA，选择实际依赖的步骤重验。
+- 修改工作流同时检查权限和失败传播。共享构建参数从调用工作流传入，PR 使用目标基线的 RevPolicy，正式发布只读取同 SHA 的检查。改步骤名称或 job ID 前，先查发布门禁及消费脚本。可验证的失败保留给工作流结果。 [发布门禁实现](../../../../tools/UnityCI/release_checks.py)
