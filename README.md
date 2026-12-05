@@ -206,11 +206,52 @@ flowchart TD
 | 🎬 **技术美术与性能诊断** | Boss 演出用 Revolution 动作序列排镜头、位移与特效，再把棋盘交还给玩法。做完用真实设备检查帧间隔、反馈和内存，决定哪些位置值得下功夫。 [Boss 演出实战](https://github.com/Yokino337088/RevGame/wiki/Boss%E5%87%BA%E5%9C%BA%E5%92%8C%E9%80%80%E5%9C%BA%E5%AE%9E%E6%88%98-%E7%94%A8Revolution%E5%8A%A8%E4%BD%9C%E5%BA%8F%E5%88%97%E6%8A%8A%E6%BC%94%E5%87%BA%E5%81%9A%E5%87%BA%E6%9D%A5) · [技术美术导论](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E7%BE%8E%E6%9C%AF%E5%AF%BC%E8%AE%BA) · [性能优化总目录](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96) |
 | 🧪 **AI 自动化、回归与云端交付** | RevCLI 操作 Unity 编辑器，RevMCP 和 RevGM 让 AI 走游戏入口并核对状态。GitHub Actions 执行规则回归、构建和验包，可以沿提交号查到检查结果和成品。 [怎样让回归测试真的会判卷](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7) · [构建和发布导读](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA%E6%80%BB%E8%AE%BA) |
 
-### 🛠️ 新手可以从一件小事练起
+<a name="learning-path"></a>
 
-1. 🎮 **先走一遍玩家动作。** 从大厅进第一章，点手牌并落一颗棋，记下按下去之后手牌、目标格和棋子各发生了什么。🧭 再沿入口找谁读取配置、谁确认落子、谁把结果画出来。 [棋盘规则与战斗循环](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8404-%E6%A3%8B%E7%9B%98%E8%A7%84%E5%88%99%E4%B8%8E%E6%88%98%E6%96%97%E5%BE%AA%E7%8E%AF)
-2. 🔎 **挑一个容易出错的地方往深挖。** 例如拿一张棋子牌试放到已经占用的格子。🧪 把预期写成两个可观察的结果，原有棋子还在，手牌数量没少，再用实际规则入口验证。 [回归断言怎么写](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7)
-3. 📦 **沿一次交付把前后接起来。** 去构建记录找同一提交的游戏包，核对它携带的资源版本，再用这份包走同一个动作。✅ 把点击路径、规则结果、画面反馈和版本记下来，交给别人也能复跑和核对。 [怎样在实际成品里核对资源版本](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E5%AE%9E%E6%88%9807-%E6%80%8E%E6%A0%B7%E9%AA%8C%E5%87%BA%E4%BA%91%E7%AB%AF%E5%8C%85%E9%87%8C%E7%9A%84%E8%B5%84%E6%BA%90%E6%98%AF%E4%B8%8D%E6%98%AF%E6%96%B0%E7%89%88)
+### 🧭 新手学习路线｜从第一次落子到交付一项改动
+
+🎮 **先把游戏跑起来，再亲手做五件事。** 从一张手牌学客户端，用两扇窗口学联机，用一段 Boss 演出学技术美术，拿同一场交火练性能对照，最后把手动操作写成 AI 能复跑的验收。📝 每一站留一份小记录，写下用的版本、怎么开始、做了什么、实际看到了什么。遇到没过的项，也记下第一处对不上的地方。
+
+#### 🏁 第 0 站｜准备好第一个能反复打开的测试局
+
+- 📚 **先学什么。** Unity 的场景放着当前这处游戏的对象，Play 是在编辑器里运行游戏，Console 用来查脚本和运行错误。先认得这三个地方。
+- 🛠️ **用 RevGame 练什么。** 按[本地开始](#getting-started)用 **Unity 2022.3.15f1c1** 打开项目，等导入和编译完成，再打开 `Assets/Scenes/StartScene.unity`。🎮 用测试进度从大厅进远征第一章，走完入场对白，等棋盘和手牌出现，再返回大厅。
+- ✅ **怎样算过。** 连续两次可以从大厅进去、回到大厅。能指出启动场景和 Console 在哪，记录本轮有无新增错误，并能说出下一轮从哪里重新开始。 [仓库与运行入口](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8401-%E4%BB%8E%E4%BB%93%E5%BA%93%E6%89%BE%E5%88%B0%E8%BF%90%E8%A1%8C%E4%B8%AD%E7%9A%84%E4%BB%A3%E7%A0%81) · [游戏怎样从启动走到一局](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8402-%E4%BB%8E%E5%90%AF%E5%8A%A8%E5%88%B0%E8%BF%9B%E5%85%A5%E4%B8%80%E5%B1%80)
+
+#### ♟️ 第 1 站｜客户端，从点一张牌到棋子真的进棋盘
+
+- 📚 **先学什么。** 够用的 C# 先学方法、条件和列表。🧩 用一张手牌看三件事怎么分工，界面接住点击，业务判断能不能落子，画面再显示已经发生的结果。
+- 🎮 **用 RevGame 练什么。** 在第一章准备回合记下手牌数，选一张牌落到合法空格。再选一张试放到刚被占用的格子，记录格子和剩余手牌。🔎 回头从棋盘点击追到 `BattleService.TryPlayCard`，找出检查落点、真正落子和消耗手牌发生在哪几行。
+- ✅ **怎样算过。** 合法落点出现所选棋子，手牌恰好少一张。占用格的请求被拒绝，原有棋子留在原位，手牌数保持。📝 能用自己的话讲清楚这两个结果为何不同，以及画面怎样知道该刷新。 [客户端界面和业务各管什么](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8403-%E7%95%8C%E9%9D%A2%E5%92%8C%E4%B8%9A%E5%8A%A1%E5%90%84%E7%AE%A1%E4%BB%80%E4%B9%88) · [棋盘规则与战斗循环](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8404-%E6%A3%8B%E7%9B%98%E8%A7%84%E5%88%99%E4%B8%8E%E6%88%98%E6%96%97%E5%BE%AA%E7%8E%AF)
+
+#### 🌐 第 2 站｜联机与帧同步，先对上两块棋盘，再对上一个逻辑帧
+
+- 📚 **先学什么。** 联机先分清哪份游戏接手玩家操作、哪份服务确认结果。🎞️ 接着认识逻辑帧（规则向前算一次）、本地预测（先在本机试算按键的效果）和回滚重演（从已确认的状态重新算后面的输入）。
+- 🖥️ **用 RevGame 练联机。** Windows 上按 Wiki 用 **.NET 10 SDK** 在 `RevGame_Server/RevGame.Server` 运行 `start-server.ps1`。同版本的两份客户端进「九路围棋 → 服务器对战」，分别取昵称并选择同一场次。同机用 `127.0.0.1:20000` 连接并匹配。🎮 黑白各下一手，对照双方棋子的坐标、颜色和下一手轮到谁，再结束测试局回到大厅。 [在自己的电脑上跑通一局](https://github.com/Yokino337088/RevGame/wiki/%E6%9C%8D%E5%8A%A1%E7%AB%AF07-%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E7%94%B5%E8%84%91%E4%B8%8A%E8%B7%91%E9%80%9A%E4%B8%80%E5%B1%80)
+- 🧪 **用 RevGame 练帧同步。** 在 Windows 仓库根目录运行 `dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release`。这套离线检查使用 Windows 原生决斗库及 .NET 8 运行时。🔎 结合教程看晚到的跳跃怎样先预测、再对齐权威帧，以及哪一步保留了尚未执行的攻击。 [预测错了怎么回滚](https://github.com/Yokino337088/RevGame/wiki/%E9%A2%84%E6%B5%8B%E9%94%99%E4%BA%86%E6%80%8E%E4%B9%88%E5%9B%9E%E6%BB%9A)
+- ✅ **怎样算过。** 两个游戏窗口对同一房间的落子和轮次读数一致，结束后双方可回大厅。离线检查打印 **`DUEL_PREDICTION_PASS`**，并能讲明白为何要用**同一个确认帧**的状态指纹（用状态数据算出来的对照码）来比对。 [帧同步入门](https://github.com/Yokino337088/RevGame/wiki/%E5%B8%A7%E5%90%8C%E6%AD%A5%E6%80%BB%E8%AE%BA) · [从零复现一场有晚到输入的决斗](https://github.com/Yokino337088/RevGame/wiki/%E4%BB%8E%E9%9B%B6%E5%AE%9E%E7%8E%B0%E4%B8%80%E5%9C%BARevGame%E5%B8%A7%E5%90%8C%E6%AD%A5%E5%86%B3%E6%96%97)
+
+#### 🎬 第 3 站｜技术美术，把 Boss 运镜和玩法交接对到同一拍
+
+- 📚 **先学什么。** 镜头决定这一刻看哪里，动作序列决定什么时候拉近、显形、响起效果和回到原位。🖼️ 再认识素材帧和 Shader（显卡怎样画颜色与效果的小程序），用同一个画面分清是镜头在动，还是角色和材质在变。
+- 🎥 **用 RevGame 练什么。** 在隔离的编辑器 Play 局按 F10 打开 GM 面板（开发调试工具），用 `RevGame/进入Boss关卡 4`，等 `RevGame/Boss关卡就绪 4` 返回 `ready`。重播 `RevGame/Boss出场测试`，在特写里用 `RevGame/Boss分镜取样 4` 记下镜号和原画帧，结束后再用 `RevGame/Boss退场测试` 预演一次。🎨 想亲手改画面，就照 Wiki 的纯代码 Demo 只调一个镜头缩放值，用同一时点的画面对照前后。
+- ✅ **怎样算过。** 能指出一个真实切镜的前后画面和对应镜号。预演结束后镜头回到棋盘，活 Boss 仍在原位，手牌可操作，再实际落一棋。🔁 重播时练一次中途返回大厅，再进同一关从首镜开始，确认上一场的横幅和场景效果已经清理。 [Boss 出退场、分镜取样和纯代码 Demo](https://github.com/Yokino337088/RevGame/wiki/Boss%E5%87%BA%E5%9C%BA%E5%92%8C%E9%80%80%E5%9C%BA%E5%AE%9E%E6%88%98-%E7%94%A8Revolution%E5%8A%A8%E4%BD%9C%E5%BA%8F%E5%88%97%E6%8A%8A%E6%BC%94%E5%87%BA%E5%81%9A%E5%87%BA%E6%9D%A5) · [C# 怎样在对的时刻驱动 Shader](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E7%BE%8E%E6%9C%AF07-CSharp%E6%80%8E%E6%A0%B7%E8%AE%A9Shader%E5%9C%A8%E5%AF%B9%E7%9A%84%E6%97%B6%E5%88%BB%E5%8A%A8)
+
+#### 📊 第 4 站｜性能优化，拿同一场交火做对照
+
+- 📚 **先学什么。** FPS 看一秒出了几张画面，帧间隔看两张之间等了多久，P95 看约 95% 的帧间隔落在哪条时间线以内。⏱️ 再记超过预算的次数，短促的卡顿更容易在这列露出来。
+- 🔬 **用 RevGame 练什么。** 先按 Windows Wiki 用同一版 PC 资源包、同一画幅和隔离进度，从编辑器大厅发现 `game.perf.begin`。第四章用 `first=4`、`last=4`、`pieces=81`、`seconds=14`、`repeats=2`、`skillSpikes=false`，作业结束用 `game.perf.state` 读结果。🧪 下一组只把 `skillSpikes` 改为 `true`，比额外触发技能峰值前后的记录，再用原条件复跑。🎯 各轮都按 33.3 毫秒这条示例预算线数慢帧。想单查绘制，再试项目的 `game.perf.board-probe`，对照第四、五章原格面材质和诊断材质的读数，结束后确认恢复原材质。 [Windows 编辑器怎样找慢帧](https://github.com/Yokino337088/RevGame/wiki/Windows%E7%BC%96%E8%BE%91%E5%99%A8%E9%87%8C%E6%80%8E%E4%B9%88%E6%9F%A5%E5%8D%A1%E9%A1%BF) · [安卓普通局与背景开关对照](https://github.com/Yokino337088/RevGame/wiki/81%E6%A3%8B%E6%B5%8B%E5%BE%97%E9%A1%BA%E6%97%B6%E5%AE%89%E5%8D%93%E6%99%AE%E9%80%9A%E5%B1%80%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E4%BC%9A%E5%8D%A1)
+- ✅ **怎样算过。** 交出一张能复跑的对照表，有设备、包版本或资源版本、负载、采样时长、唯一改动、平均 FPS、P95 和慢帧次数。🖼️ 能指出差异发生在哪里，画面上的格线、技能预警和战斗结果也要核对。如果多次结果还有明显波动，就写清当前证据能支持哪一步判断。 [性能压测导论与采样方法](https://github.com/Yokino337088/RevGame/wiki/%F0%9F%A7%AD-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96%E5%AF%BC%E8%AE%BA)
+
+#### 🤖 第 5 站｜AI 自动化，把手动验收变成能查失败的计划
+
+- 📚 **先学什么。** RevCLI 负责 Unity 编辑器、编译和进出 Play，RevMCP 负责连到运行中的游戏，RevGM 可以准备测试局。🧪 断言就是把「感觉没问题」改成具体的检查，例如「落子后这一个格子有棋，手牌数少一张」。
+- 🎮 **用 RevGame 练什么。** 让 AI 绑定原 Unity 工程，用 RevCLI 的 `--mode live` 进入隔离 Play，再用 `rev_discover` 找真实入口。用 `rev_run` 从大厅进入第一章，等棋盘和手牌真的就绪，再用实际 UI 和指针输入走第 1 站的落子。✅ 用 `until` 等只读状态，用 `expect` 查目标格和手牌数，最后在 `finally` 返回大厅并核对清理。 [用 RevMCP 和 RevGM 测游戏](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-06-%E6%80%8E%E6%A0%B7%E8%AE%A9-Agent-%E7%94%A8-RevMCP-%E5%92%8C-RevGM-%E6%B5%8B%E6%B8%B8%E6%88%8F) · [怎样把功能接成可验收的流程](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-07-%E6%80%8E%E6%A0%B7%E6%8A%8A%E6%96%B0%E5%8A%9F%E8%83%BD%E6%8E%A5%E6%88%90%E5%8F%AF%E9%AA%8C%E6%94%B6%E7%9A%84%E6%B5%81%E7%A8%8B)
+- ✅ **怎样算过。** 正常计划能从大厅跑到落子、核对结果，再回到大厅。再开一轮隔离测试，只把计划里的预期手牌数故意写错一次，回执要指出是哪条断言失败。🧹 核对失败后的收尾也跑完，回到大厅，换回正确预期再跑一次通过。 [怎样让回归测试真的会判卷](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-05-%E6%80%8E%E6%A0%B7%E8%AE%A9%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%88%A4%E5%8D%B7)
+
+#### 📦 结业练习｜把一项小改动交给别人复测
+
+🎯 挑一个看得见的小目标，例如让第四章 Boss 的特写稍近一点。写下改动位置、同一拍的前后对照和预期结果，再按第 3 站验镜头交还，按第 4 站看关键帧时，按第 5 站把可自动检查的状态写成断言。🧾 **别人拿到你的提交号和操作记录，能找到所用版本、重走同一条路径、得到同一个通过或失败判断，就算结业。** 对应的云端检查和实包验收可沿该提交继续读。 [读 GitHub Actions 检查](https://github.com/Yokino337088/RevGame/wiki/%E6%8F%90%E4%BA%A4%E4%BB%A5%E5%90%8E%E6%80%8E%E4%B9%88%E8%AF%BB%E6%87%82%E6%9E%84%E5%BB%BA%E6%A3%80%E6%9F%A5) · [在实际成品里核对资源版本](https://github.com/Yokino337088/RevGame/wiki/%E6%8A%80%E6%9C%AF%E5%AE%9E%E6%88%9807-%E6%80%8E%E6%A0%B7%E9%AA%8C%E5%87%BA%E4%BA%91%E7%AB%AF%E5%8C%85%E9%87%8C%E7%9A%84%E8%B5%84%E6%BA%90%E6%98%AF%E4%B8%8D%E6%98%AF%E6%96%B0%E7%89%88)
 
 <a name="getting-started"></a>
 
