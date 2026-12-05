@@ -52,6 +52,8 @@ Windows 通过 `-revAutomation` 显式启动自动化桥，可加 `-revTestSessi
 
 ## PR 脚本编译
 
-目标为 `main` 的 PR 触发 [RevGame Unity 编译检查](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)。作业编译 GitHub 生成的合并候选提交，使用已经验证的 GameCI 个人版授权与国际版 `2022.3.15f1`。同一 PR 有更新时取消旧运行。导入探针在成功编译后核对 RevGame 业务类型和启动场景。
+目标为 `main` 的 PR 触发 [RevGame Unity 编译检查](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)。作业先比较目标基线与 GitHub 生成的合并候选提交。分支推送比较推送前后的提交，原生库和 AB 回写比较回写提交与其父提交。涉及 Unity 脚本、编译依赖或启动场景时，使用 GameCI 个人版授权与国际版 `2022.3.15f1` 编译，并核对 RevGame 业务类型和启动场景。同一 PR 有更新时取消旧运行。
+
+编译输入均未变化时，作业写明跳过 Unity 并成功结束，供分支保护和同一提交的出包门禁读取。手动触发照常编译，比对范围无法确定时也执行编译。
 
 仓库内分支可直接运行。对于外部 fork，维护者审核改动后将其提交到仓库内分支送检。仓库的分支保护应要求 `Unity 脚本编译` 检查通过后才能合并。编译失败时在对应运行的 GameCI 步骤查阅 Unity 给出的源码位置和错误码。

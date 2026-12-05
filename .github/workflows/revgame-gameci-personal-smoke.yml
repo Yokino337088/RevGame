@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  # 每次分支推送有独立的运行组，连续推送也会分别编译。
+  # 每次分支推送独立检查自己的变更，连续推送不会互相取消。
   group: revgame-unity-compile-${{ (github.event_name == 'push' || github.event_name == 'repository_dispatch') && github.run_id || github.event.pull_request.number || 'manual' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -46,7 +46,68 @@ jobs:
           echo '::error title=外部 PR 需由维护者送检::请将审核通过的改动提交到 RevGame 仓库内的分支，再运行 Unity 编译。'
           exit 1
 
+      # 保留同一 SHA 的成功检查供分支保护和正式出包读取。只在需要时检出工程并启动 Unity。
+      - name: 检测 Unity 编译输入
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          require_compile() {
+            echo "$1"
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+          }
+
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            require_compile '手动触发，执行完整 Unity 编译。'
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != repository_dispatch ]] &&
+            [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ || "$BASE_SHA" =~ ^0{40}$ ]]; then
+            require_compile '缺少可比对的基线，执行完整 Unity 编译。'
+            exit 0
+          fi
+
+          # 只拉取提交和目录树。文档改动无需下载 Unity 资源，也无需读取许可证。
+          comparison=$(mktemp -d)
+          git init --bare --quiet "$comparison"
+          git -C "$comparison" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C "$comparison" config remote.origin.promisor true
+          git -C "$comparison" config remote.origin.partialclonefilter blob:none
+          fetch=(git -C "$comparison" fetch --quiet --no-tags --filter=blob:none)
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            # 原生/AB 回写各生成一个提交，通知只携带回写后的 SHA。
+            if ! timeout 45s "${fetch[@]}" --depth=2 origin "$GITHUB_SHA" ||
+              ! BASE_SHA=$(git -C "$comparison" rev-parse --verify "$GITHUB_SHA^1"); then
+              require_compile '无法确认回写前的提交，执行完整 Unity 编译。'
+              exit 0
+            fi
+          elif ! timeout 45s "${fetch[@]}" --depth=1 origin "$BASE_SHA" "$GITHUB_SHA"; then
+            require_compile '无法取得完整比对范围，执行完整 Unity 编译。'
+            exit 0
+          fi
+
+          project="$REVGAME_SMOKE_PROJECT"
+          inputs=(
+            "$project/Packages/manifest.json" "$project/Packages/packages-lock.json"
+            ":(top,glob)$project/Packages/**/package.json"
+            "$project/ProjectSettings/ProjectSettings.asset" "$project/ProjectSettings/ProjectVersion.txt"
+            "$project/Assets/Scenes/StartScene.unity" "$project/Assets/Scenes/StartScene.unity.meta"
+            tools/UnityCI/RevGameGameCiImportProbe.cs
+          )
+          for suffix in cs asmdef asmref rsp dll winmd; do
+            inputs+=(":(top,glob)$project/**/*.$suffix" ":(top,glob)$project/**/*.$suffix.meta")
+          done
+
+          # PR 比对基线与将实际编译的合并提交。关闭重命名检测以同时覆盖移入和移出。
+          if git -C "$comparison" diff --quiet --no-renames "$BASE_SHA" "$GITHUB_SHA" -- "${inputs[@]}"; then
+            echo 'needed=false' >> "$GITHUB_OUTPUT"
+            echo 'Unity 脚本、编译依赖和启动场景均未变化，跳过 Unity 编译。' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            require_compile 'Unity 编译输入有变化或差异校验失败，执行完整 Unity 编译。'
+          fi
+
       - name: 检查 GameCI 个人版凭据
+        if: steps.changes.outputs.needed == 'true'
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -66,10 +127,12 @@ jobs:
 
       # PR 默认检出 GitHub 生成的合并候选提交，编译合并后的代码。
       - uses: actions/checkout@v5
+        if: steps.changes.outputs.needed == 'true'
         with:
           persist-credentials: false
 
       - name: 在本次检出准备国际版工程
+        if: steps.changes.outputs.needed == 'true'
         run: |
           project="$REVGAME_SMOKE_PROJECT"
           probe="$project/Assets/Editor/RevGameGameCiImportProbe.cs"
@@ -82,6 +145,7 @@ jobs:
           cp tools/UnityCI/RevGameGameCiImportProbe.cs "$probe"
 
       - name: 云端编译运行时与编辑器脚本并导入启动场景
+        if: steps.changes.outputs.needed == 'true'
         # 固定支持 Node.js 24 的 GameCI v5.0.1 发布提交和 2022.3.15f1 Linux 编辑器镜像。
         uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
         env:
@@ -99,6 +163,7 @@ jobs:
           allowDirtyBuild: true
 
       - name: 核对 Unity 导入证据
+        if: steps.changes.outputs.needed == 'true'
         run: |
           receipt="$REVGAME_SMOKE_PROJECT/Library/RevGameGameCiImport.txt"
           if [[ ! -s "$receipt" ]]; then
