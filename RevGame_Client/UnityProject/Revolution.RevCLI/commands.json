@@ -2353,6 +2353,59 @@
       }
     },
     {
+      "id": "ta.frame-analyze",
+      "description": "在 Editor Play 抓一帧并读取选中事件的 Pass、管线状态、资源绑定和 Shader 源码，可返回事件颜色目标 PNG",
+      "environment": "live",
+      "keys": [
+        "bindingLimit",
+        "eventIndex",
+        "limit",
+        "offset",
+        "preview",
+        "query",
+        "source"
+      ],
+      "confirm": true,
+      "resumesAfterReload": false,
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bindingLimit": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "eventIndex": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "ta.frame-events",
       "description": "在 Editor Play 抓取本地 Game 视图的 Frame Debugger 事件及类型统计，结束后恢复播放状态",
       "environment": "live",
@@ -2739,6 +2792,53 @@
             "type": "string"
           },
           "width": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "ta.shader-source",
+      "description": "按 Shader 或材质资产读取 ShaderLab 源码，定位 SubShader、Pass、渲染状态声明、pragma 和 include",
+      "environment": "either",
+      "keys": [
+        "line",
+        "lines",
+        "passIndex",
+        "source",
+        "subShaderIndex"
+      ],
+      "confirm": false,
+      "resumesAfterReload": false,
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "passIndex": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "source": {
+            "type": "string"
+          },
+          "subShaderIndex": {
             "type": "integer",
             "minimum": -2147483648,
             "maximum": 2147483647

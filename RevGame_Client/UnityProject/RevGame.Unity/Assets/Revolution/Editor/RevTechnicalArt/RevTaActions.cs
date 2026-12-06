@@ -94,6 +94,16 @@ namespace Revolution.Editor
             Description = "在 Editor Play 抓取本地 Game 视图的 Frame Debugger 事件及类型统计，结束后恢复播放状态")]
         public static RevAutomationOperation FrameEvents(RevAutomationRequest request) => new RevTaFrame(Read<RevTaFrameInput>(request));
 
+        /// <summary>在一次本地帧调试中读取事件表与选中事件的真实状态，结束后归还播放和窗口。</summary>
+        [RevAutomationAction("ta.frame-analyze", Environment = "live", Confirm = true, InputType = typeof(RevTaFrameAnalyzeInput),
+            Description = "在 Editor Play 抓一帧并读取选中事件的 Pass、管线状态、资源绑定和 Shader 源码，可返回事件颜色目标 PNG")]
+        public static RevAutomationOperation AnalyzeFrame(RevAutomationRequest request) => new RevTaFrame(Read<RevTaFrameAnalyzeInput>(request), request.id);
+
+        /// <summary>仅查看 ShaderLab 资产现有的声明、Pass 和源行，不修改着色器或材质。</summary>
+        [RevAutomationAction("ta.shader-source", Environment = "either", ReadOnly = true, InputType = typeof(RevTaShaderSourceInput),
+            Description = "按 Shader 或材质资产读取 ShaderLab 源码，定位 SubShader、Pass、渲染状态声明、pragma 和 include")]
+        public static object ShaderSource(RevAutomationRequest request) => RevTaShaderSource.Inspect(Read<RevTaShaderSourceInput>(request));
+
         /// <summary>先创建带默认值的参数，再用工单的显式字段覆盖，窗口和 CLI 的默认值保持相同。</summary>
         private static T Read<T>(RevAutomationRequest request) where T : new()
         {

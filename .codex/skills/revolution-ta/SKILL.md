@@ -23,6 +23,7 @@ description: 在 Unity 与 Revolution 项目中从零设计和制作角色展示
 | 卡通光照分带、描边、线框、素描或排线 | [风格化着色](references/stylized-shading.md) |
 | 地表与岩壁分层、三平面投影、高度混合或去平铺 | [地表分层与三平面投影](references/layered-surface-materials.md) |
 | Shader 或材质离屏预览、导出 PNG、帧事件和单 Pass GPU A/B | [技术美术工作台与自动化](references/editor-tools.md) |
+| 从真实帧的绘制事件查 Pass、渲染状态、纹理绑定和 Shader 源码 | [帧调试与 Shader 溯源](references/frame-analysis.md) |
 | 高低模法线烘焙、镜像 UV、切线与法线接缝 | [高低模法线烘焙与切线](references/normal-map-baking.md) |
 | 美术工具与 Unity 校色、HDRI、色调映射或光照贴图 | [外观校准与光照烘焙](references/lookdev-and-baking.md) |
 | 全屏背景或持续 Shader 动效预烘、图集循环、动态光场与折射取样 | [Shader 动效图集烘焙](references/shader-motion-baking.md) |

@@ -5,7 +5,7 @@
 1. 检查项目中已导入的 Shader 或材质。用 `ta.inspect` 看 Pass 编号、当前设备是否支持、启用关键字和 Shader 编译消息。材质属性的实际值可用 `material.inspect`，场景或 UGUI 实际绑定用 `render.inspect`。
 2. 先 `ta.render` 确认画面。传 `source`、`pass`、`width`、`height`。可以用 `inputTexture` 替换 `textureProperty`（默认 `_MainTex`），用 `timeProperty` 和 `time` 固定动效时间。返回图和真实尺寸。RevMCP 直接返回 PNG，RevCLI 的 `ta render --save` 可保存原图，临时图由工具读取后回收。
 3. 烘成正式纹理时走 `ta.bake`。输入一份工程内 Shader 或材质，输出为 `Assets/…/*.png`。获得写入授权后传 `confirm: true`（CLI 为 `--confirm`），仅覆盖指定旧文件时才设 `overwrite: true`。验文件、贴图尺寸和导入设置。工具默认 Clamp、Bilinear、关闭 Mip 和 CPU 读写，输出未压缩 RGBA32；随后根据项目平台与包体预算选择实际压缩。
-4. 排查真实一帧时可用 `ta.frame-events`（`confirm: true`）。需在线 Unity 进入 Editor Play，且本地 Game 标签能绘制。编辑态可用 `scene.capture` 看相机，或用 `ta.render` 查看单个 Pass。回执给出整帧事件统计、从零编号的顺序、阶段和关联对象。抓取时短暂暂停再恢复，原来已暂停则保持。若要看资源绑定和逐步渲染结果，用内置 Frame Debugger 或结合 `render.inspect`、`scene.capture` 和 `frame.compare`。偏移读取会重新抓一帧。连续比较需固定画面。
+4. 进入在线 Unity 的 Editor Play 并显示 Game 视图后，先用 `ta.frame-events` 浏览实际帧事件，再用 `ta.frame-analyze` 在一份回执中取得选中事件的绑定、Shader 源码和可选的颜色目标预览。两项抓帧都传 `confirm: true`。每次调用抓当前一帧，连续对拍先固定画面。 [帧调试与 Shader 溯源](frame-analysis.md)
 5. `ta.profile` 用 Windows x64 DX11 编辑器的实际 GPU 时间戳计量同一个离屏 Pass 或 A/B。固定尺寸、时间、贴图和绘制次数。A 与 B 可以是同一资产不同 Pass。必须核对 `available: true`、两路 `samples`、P50/P95、设备和 API。范围是一次绘制批次，场内整帧按目标平台另测。其它图形 API 回执会解释计时不可用。
 
 ## 输入与图集

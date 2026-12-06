@@ -5,6 +5,7 @@
 // 【边界】编辑器内部接口只在这里适配，版本不兼容时保留手工 Frame Debugger 入口。
 // ============================================================
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
@@ -88,6 +89,33 @@ namespace Revolution.Editor
         /// <summary>本次请求的事件范围。</summary>
         private readonly RevTaFrameInput _input;
 
+        /// <summary>有选择要求时在同一轮捕获中读取一次实际事件明细。</summary>
+        private readonly RevTaFrameAnalyzeInput _selection;
+
+        /// <summary>事件证据收集器，普通事件列表请求不创建它。</summary>
+        private readonly RevTaFrameAnalysis _analysis;
+
+        /// <summary>Unity 的回放边界是已执行的事件数，比事件下标多一。</summary>
+        private readonly PropertyInfo _limit;
+
+        /// <summary>Unity 用于辨认当前事件序列的哈希。抓帧过程中改变时放弃将两份数据混合。</summary>
+        private readonly PropertyInfo _eventsHash;
+
+        /// <summary>同一次捕获中已经复制出的分页事件表。</summary>
+        private RevTaFrameResult _captured;
+
+        /// <summary>本次真正选择的事件，等待 Unity 回放并提供相同索引的数据。</summary>
+        private RevTaFrameEvent _selected;
+
+        /// <summary>Unity 能关联对象时保存其层级或资产路径。</summary>
+        private string _objectPath;
+
+        /// <summary>读到事件列表时的序列哈希。</summary>
+        private int _capturedHash;
+
+        /// <summary>读到列表时的 Unity 帧计数，用于配对本轮回执。</summary>
+        private int _capturedFrame;
+
         /// <summary>Unity 真实事件入口所属类型。</summary>
         private readonly Type _utility;
 
@@ -112,8 +140,19 @@ namespace Revolution.Editor
         /// <summary>是否由本轮启用了本地调试器。</summary>
         private bool _enabledByUs;
 
-        /// <summary>预检编辑器与图形 API，抓本地 Game 帧，不修改远程连接。</summary>
-        internal RevTaFrame(RevTaFrameInput input)
+        /// <summary>保留原事件表动作，取得列表后直接还原会话。</summary>
+        internal RevTaFrame(RevTaFrameInput input) : this(input, null, null)
+        {
+        }
+
+        /// <summary>获得真实事件表和选中事件的绑定，临时预览归对应工单领取。</summary>
+        internal RevTaFrame(RevTaFrameAnalyzeInput input, string job)
+            : this(new RevTaFrameInput { offset = input.offset, limit = input.limit }, input, job)
+        {
+        }
+
+        /// <summary>预检编辑器与图形 API，只占用本地 Game 视图。</summary>
+        private RevTaFrame(RevTaFrameInput input, RevTaFrameAnalyzeInput selection, string job)
         {
             if (input.offset < 0 || input.limit < 1 || input.limit > 128)
             {
@@ -129,10 +168,21 @@ namespace Revolution.Editor
             }
             RevTaRender.RequireGraphics();
             _input = input;
+            _selection = selection;
             _utility = typeof(EditorWindow).Assembly.GetType(UtilityName);
             if (_utility == null || !(_utility.GetProperty("locallySupported")?.GetValue(null) is bool supported && supported))
             {
                 throw new InvalidOperationException("当前 Unity/渲染 API 不支持自动读取此帧。可从 Window/Analysis/Frame Debugger 检查支持情况。");
+            }
+            if (selection != null)
+            {
+                _limit = _utility.GetProperty("limit");
+                _eventsHash = _utility.GetProperty("eventsHash");
+                if (_limit?.PropertyType != typeof(int) || !_limit.CanWrite || _eventsHash?.PropertyType != typeof(int))
+                {
+                    throw new InvalidOperationException("当前 Unity 没有可核对的帧回放位置接口。");
+                }
+                _analysis = new RevTaFrameAnalysis(_utility, selection, job);
             }
             int connection = ProfilerDriver.connectedProfiler;
             if (!IsEditorConnection(connection))
@@ -155,7 +205,7 @@ namespace Revolution.Editor
                 throw new InvalidOperationException("当前 Unity 没有可连接的 Frame Debugger 窗口。");
             }
             _originalWindow = EditorWindow.focusedWindow;
-            _deadline = EditorApplication.timeSinceStartup + 6;
+            _deadline = EditorApplication.timeSinceStartup + (selection == null ? 6 : 10);
             try
             {
                 AssemblyReloadEvents.beforeAssemblyReload += Dispose;
@@ -183,25 +233,113 @@ namespace Revolution.Editor
             }
         }
 
-        /// <summary>等真实渲染器填入事件列表。空列表在截止后作为抓取失败返回。</summary>
+        /// <summary>等真实渲染器填入事件表。明细模式还要确认引擎已回放到指定事件。</summary>
         public override bool Tick()
         {
             if (!IsLocalEnabled())
             {
                 throw new InvalidOperationException("本地 Frame Debugger 在读回前关闭了。");
             }
-            var list = Invoke("GetFrameEvents") as Array;
-            if (list != null && list.Length > 0)
+            if (_captured == null)
             {
-                Result = Collect(list);
-                return true;
+                int before = _analysis == null ? 0 : (int)_eventsHash.GetValue(null);
+                var list = Invoke("GetFrameEvents") as Array;
+                if (list != null && list.Length > 0 && (_analysis == null || before == (int)_eventsHash.GetValue(null)))
+                {
+                    string[] types = EventTypes(list);
+                    _captured = Collect(types);
+                    if (_analysis == null)
+                    {
+                        Result = _captured;
+                        return true;
+                    }
+                    _capturedHash = before;
+                    _capturedFrame = Time.frameCount;
+                    _selected = SelectEvent(types);
+                    _limit.SetValue(null, _selected.index + 1);
+                    RequestRepaint();
+                    return false;
+                }
+            }
+            else
+            {
+                if ((int)_eventsHash.GetValue(null) != _capturedHash)
+                {
+                    throw new InvalidOperationException("读取期间渲染事件序列发生了变化。请固定 Game 视图和画面后重新抓取。");
+                }
+                if ((int)_limit.GetValue(null) == _selected.index + 1 && _analysis.IsReady(_selected.index))
+                {
+                    Result = _analysis.Capture(_captured, _selected, _objectPath, _capturedHash, _capturedFrame);
+                    return true;
+                }
             }
             if (EditorApplication.timeSinceStartup >= _deadline)
             {
-                throw new TimeoutException("Unity 没返回帧事件。请让 Game 标签可见，并确保当前画面由有效相机绘制。");
+                string detail = _selected == null ? "Unity 没返回帧事件。" : "Unity 没返回选中帧事件的有效绑定数据。";
+                throw new TimeoutException(detail + "请让 Game 标签可见，并确保当前画面由有效相机绘制。");
+            }
+            if (_selected != null && (int)_limit.GetValue(null) != _selected.index + 1)
+            {
+                // Unity 初始化事件树时有可能将回放位置还原到最后一条，等待初始化后重设一次。
+                _limit.SetValue(null, _selected.index + 1);
             }
             RequestRepaint();
             return false;
+        }
+
+        /// <summary>在实际列表上查找或核对所选事件。失败时不把其它事件作为替代结果。</summary>
+        private RevTaFrameEvent SelectEvent(string[] types)
+        {
+            int index = _selection.eventIndex;
+            string query = _selection.query?.Trim();
+            if (index >= types.Length)
+            {
+                throw new ArgumentException("eventIndex 超出本轮捕获的事件范围。");
+            }
+            if (index < 0 && string.IsNullOrEmpty(query))
+            {
+                index = Array.FindIndex(types, type => type.Contains("Mesh") || type.Contains("Batch")
+                    || type.StartsWith("Draw", StringComparison.Ordinal) || type == "DynamicGeometry");
+                index = Math.Max(0, index);
+            }
+            int first = Math.Max(0, index);
+            int end = index < 0 ? types.Length : index + 1;
+            for (int next = first; next < end; next++)
+            {
+                RevTaFrameEvent item = ReadEvent(next, types[next], out Object obj);
+                string path = GetObjectPath(obj);
+                if (string.IsNullOrEmpty(query) || new[] { item.kind, item.scope, item.objectName, path }
+                    .Any(value => value != null && value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    _objectPath = path;
+                    return item;
+                }
+                if (EditorApplication.timeSinceStartup >= _deadline)
+                {
+                    throw new TimeoutException("在本轮帧事件中查找目标超时。请用事件号缩小范围。");
+                }
+            }
+            throw new ArgumentException("这个事件号或查询描述在本轮没有匹配项。请先查看 ta.frame-events。");
+        }
+
+        /// <summary>场景对象用完整层级路径，其余关联对象使用项目资产路径。</summary>
+        private static string GetObjectPath(Object obj)
+        {
+            if (obj == null)
+            {
+                return "";
+            }
+            Transform node = obj is GameObject go ? go.transform : (obj as Component)?.transform;
+            if (node == null)
+            {
+                return AssetDatabase.GetAssetPath(obj);
+            }
+            var names = new Stack<string>();
+            for (; node != null; node = node.parent)
+            {
+                names.Push(node.name);
+            }
+            return string.Join("/", names);
         }
 
         /// <summary>本地连接 ID 以 Unity 的判定为准，版本未公开方法时再检查连接名。</summary>
@@ -229,25 +367,25 @@ namespace Revolution.Editor
             _debugger?.Repaint();
         }
 
-        /// <summary>只对请求范围读取事件详情，计数仍包含该帧中的每条记录。</summary>
-        private RevTaFrameResult Collect(Array list)
+        /// <summary>取得 Unity 返回的真实事件类型，按原有序列编号。</summary>
+        private static string[] EventTypes(Array list)
         {
             FieldInfo kind = list.GetType().GetElementType()?.GetField("m_Type", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             if (kind == null)
             {
                 throw new InvalidOperationException("当前 Unity 的帧事件格式已变化。请使用内置 Frame Debugger。");
             }
-            string[] types = list.Cast<object>().Select(item => kind.GetValue(item).ToString()).ToArray();
+            return list.Cast<object>().Select(item => kind.GetValue(item).ToString()).ToArray();
+        }
+
+        /// <summary>只对请求范围读取事件头，计数仍包含该帧中的每条记录。</summary>
+        private RevTaFrameResult Collect(string[] types)
+        {
             var events = new RevTaFrameEvent[Math.Min(_input.limit, Math.Max(0, types.Length - _input.offset))];
             for (int i = 0; i < events.Length; i++)
             {
                 int index = _input.offset + i;
-                Object obj = Invoke("GetFrameEventObject", index) as Object;
-                events[i] = new RevTaFrameEvent
-                {
-                    index = index, kind = types[index], scope = Invoke("GetFrameEventInfoName", index) as string,
-                    objectName = obj != null ? obj.name : ""
-                };
+                events[i] = ReadEvent(index, types[index], out _);
             }
             return new RevTaFrameResult
             {
@@ -255,6 +393,17 @@ namespace Revolution.Editor
                 offset = _input.offset, truncated = (long)_input.offset + events.Length < types.Length, events = events,
                 counts = types.GroupBy(type => type).OrderByDescending(group => group.Count()).ThenBy(group => group.Key, StringComparer.Ordinal)
                     .Select(group => new RevTaFrameCount { kind = group.Key, count = group.Count() }).ToArray()
+            };
+        }
+
+        /// <summary>读取一条真实帧事件的阶段和关联对象，保留原有分页响应的字段。</summary>
+        private RevTaFrameEvent ReadEvent(int index, string kind, out Object obj)
+        {
+            obj = Invoke("GetFrameEventObject", index) as Object;
+            return new RevTaFrameEvent
+            {
+                index = index, kind = kind, scope = Invoke("GetFrameEventInfoName", index) as string,
+                objectName = obj != null ? obj.name : ""
             };
         }
 

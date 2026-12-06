@@ -179,7 +179,7 @@ class Server:
             return value
         # 发现结果已经分页。显式截图动作直接返回画面，完整计划画面可随 full 返回。
         full = arguments.get("full", False)
-        image_actions = ("runtime.screenshot", "scene.capture", "ta.render", "frame.compare")
+        image_actions = ("runtime.screenshot", "scene.capture", "ta.render", "ta.frame-analyze", "frame.compare")
         if full or arguments.get("action") in image_actions or (
                 name in self.dynamic and self.dynamic[name][1] in image_actions):
             result = visual_evidence(result)
