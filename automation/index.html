@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <base href="../">
+  <meta name="revgame-automation" content="isolated">
+  <title>围棋大作战</title>
+  <style>
+    [hidden] { display: none !important; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #172620; color: #fcf4de; }
+    body { font: 16px/1.65 system-ui, "Microsoft YaHei", sans-serif; }
+    #game { position: fixed; inset: 0; }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: #172620; }
+    #status, #file-guide, #exit { position: absolute; inset: 0; display: grid; place-items: center; }
+    .panel { box-sizing: border-box; width: min(540px, calc(100vw - 48px)); padding: 28px; border: 1px solid #98825a; border-radius: 18px; background: #22352c; box-shadow: 0 10px 38px #0005; }
+    .panel h1 { margin: 0 0 10px; font-size: 24px; }
+    .panel p { margin: 0 0 14px; }
+    .panel p:last-child { margin-bottom: 0; }
+    progress { width: 100%; height: 10px; accent-color: #81c19a; }
+    a { color: #e1cb92; }
+    #restart, #retry-save { min-height: 44px; padding: 8px 24px; border: 1px solid #bdab79; border-radius: 9px; background: #e9d39b; color: #1a3029; font: inherit; font-weight: 700; cursor: pointer; }
+    #exit { z-index: 3; background: #172620; }
+    #fullscreen { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); border: 1px solid #ab996e; border-radius: 8px; padding: 7px 13px; color: #fcf4de; background: #22352de8; cursor: pointer; }
+    #game:fullscreen #fullscreen { display: none; }
+    #warnings { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); overflow-wrap: anywhere; }
+    #warnings div { margin-bottom: 8px; border-radius: 8px; padding: 10px 15px; background: #654f28; }
+    #warnings .error { background: #703931; }
+  </style>
+</head>
+<body>
+  <main id="game">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="status" role="status" hidden>
+      <div class="panel">
+        <h1>围棋大作战</h1>
+        <p id="loading-text">正在加载游戏…</p>
+        <progress id="progress" aria-label="加载进度" max="1" value="0"></progress>
+      </div>
+    </div>
+    <div id="file-guide" hidden>
+      <div class="panel">
+        <h1>启动网页游戏</h1>
+        <p>请通过 GitHub Pages 打开游戏。 <a href="https://yokino337088.github.io/RevGame/">在线试玩</a></p>
+      </div>
+    </div>
+    <div id="warnings" role="alert"></div>
+    <button id="fullscreen" type="button" hidden>全屏</button>
+    <div id="exit" role="status" hidden>
+      <div class="panel">
+        <p id="exit-text">正在退出游戏…</p>
+        <button id="retry-save" type="button" hidden>重试保存并退出</button>
+        <button id="restart" type="button" hidden>重新进入</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const game = document.querySelector("#game");
+      const canvas = document.querySelector("#unity-canvas");
+      const status = document.querySelector("#status");
+      const loadingText = document.querySelector("#loading-text");
+      const progress = document.querySelector("#progress");
+      const warnings = document.querySelector("#warnings");
+      const fullscreen = document.querySelector("#fullscreen");
+
+      // 本地文件入口只提示启动方式，避免在浏览器不允许读取资源时发出 Unity 下载请求。
+      if (location.protocol === "file:") {
+        canvas.hidden = true;
+        document.querySelector("#file-guide").hidden = false;
+        return;
+      }
+
+      const pageUrl = new URL(location.href);
+      // Pages 生成独立测试入口，只在这个入口启动内存测试会话。测试包保留原查询参数入口。
+      const pagesTestSession = document.querySelector('meta[name="revgame-automation"]').content === "isolated";
+      const exit = document.querySelector("#exit");
+      const exitText = document.querySelector("#exit-text");
+      const retrySave = document.querySelector("#retry-save");
+      const restart = document.querySelector("#restart");
+      restart.addEventListener("click", () => {
+        pageUrl.searchParams.delete("exit");
+        location.replace(pageUrl.href);
+      });
+
+      // 普通标签页拒绝脚本关闭时，导航到只显示已退出的状态，卸载整个旧 Player。
+      if (pageUrl.searchParams.get("exit") === "1") {
+        canvas.hidden = true;
+        exit.hidden = false;
+        exitText.textContent = "已保存并退出游戏";
+        restart.hidden = false;
+        return;
+      }
+
+      let unityInstance = null;
+      let quitting = false;
+      // 保存失败时复用这次 Unity 退出操作，避免重复结束同一个 Player。
+      let playerQuit = null;
+      // 由当前 Player 提供。等待 Unity 停止后，再确认最后一次浏览器写回。
+      let flushExitSaves = null;
+
+      // 先收齐 Unity 退出时的写入，再等 IndexedDB 完成。失败时保留页面和写回入口。
+      async function quitGame() {
+        if (quitting || !unityInstance || !flushExitSaves) {
+          return;
+        }
+        quitting = true;
+        exit.hidden = false;
+        retrySave.hidden = true;
+        exitText.textContent = "正在保存游戏进度…";
+        let timeout;
+        try {
+          playerQuit ??= unityInstance.Quit();
+          const limit = new Promise((_, reject) => {
+            timeout = setTimeout(() => reject(new Error("游戏退出清理超时")), 1500);
+          });
+          await Promise.race([playerQuit, limit]);
+          clearTimeout(timeout);
+          await flushExitSaves();
+        } catch (error) {
+          console.warn("退出时未能确认网页存档", error);
+          exitText.textContent = "游戏进度还未确认保存，请重试。";
+          retrySave.hidden = false;
+          quitting = false;
+          return;
+        } finally {
+          clearTimeout(timeout);
+        }
+
+        window.close();
+        setTimeout(() => {
+          if (!window.closed) {
+            pageUrl.searchParams.set("exit", "1");
+            location.replace(pageUrl.href);
+          }
+        }, 100);
+      }
+
+      retrySave.addEventListener("click", quitGame);
+      canvas.addEventListener("revgame:quit", (event) => {
+        if (typeof event.detail !== "function") {
+          showBanner("保存游戏进度失败，请再点一次退出。", "warning");
+          return;
+        }
+        flushExitSaves = event.detail;
+        quitGame();
+      });
+
+      // WebGL 的 GPU 像素预算。CSS 画布铺满视口，高 DPI 和全屏也遵守独立的绘制上限。
+      const defaultPixelBudget = 1600 * 900;
+      let renderPixelBudget = defaultPixelBudget;
+
+      // 由网页控制绘制缓冲，保持宽高比例。只响应视口变化，同尺寸不重建缓冲。
+      function resizeRenderTarget() {
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (width === 0 || height === 0) {
+          return;
+        }
+        const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(renderPixelBudget / (width * height)));
+        const renderWidth = Math.max(1, Math.floor(width * scale));
+        const renderHeight = Math.max(1, Math.floor(height * scale));
+        if (canvas.width !== renderWidth || canvas.height !== renderHeight) {
+          canvas.width = renderWidth;
+          canvas.height = renderHeight;
+        }
+      }
+
+      resizeRenderTarget();
+      window.addEventListener("resize", resizeRenderTarget);
+
+      // Unity 只发送已选档位。页面保留 CSS 大小和输入坐标，在下一张浏览器帧至多重建一次缓冲。
+      canvas.addEventListener("revgame:pixel-budget", event => {
+        const requested = event.detail === 0 ? defaultPixelBudget : event.detail;
+        if ((requested !== 1280 * 720 && requested !== defaultPixelBudget && requested !== 1920 * 1080)
+            || requested === renderPixelBudget) {
+          return;
+        }
+        renderPixelBudget = requested;
+        requestAnimationFrame(resizeRenderTarget);
+      });
+
+      // 在真实点击回调内请求浏览器全屏。浏览器拒绝时画布继续铺满视口，按钮保留再次进入的入口。
+      function enterFullscreen() {
+        if (!document.fullscreenEnabled || !game.requestFullscreen || document.fullscreenElement) {
+          return;
+        }
+        game.requestFullscreen().catch(() => {
+          fullscreen.hidden = false;
+        });
+      }
+
+      fullscreen.addEventListener("click", enterFullscreen);
+      document.addEventListener("fullscreenchange", () => {
+        resizeRenderTarget();
+        fullscreen.hidden = Boolean(document.fullscreenElement) || !document.fullscreenEnabled;
+      });
+
+      // Unity 的诊断信息按纯文本显示。警告自动收起，错误保留供排查。
+      function showBanner(message, type) {
+        const item = document.createElement("div");
+        item.className = type === "error" ? "error" : "warning";
+        item.textContent = message;
+        warnings.append(item);
+        if (type !== "error") {
+          setTimeout(() => item.remove(), 5000);
+        }
+      }
+
+      // 加载器未能下载和 Player 未能初始化都保留一个可见的失败状态。
+      function showFailure(message) {
+        progress.hidden = true;
+        loadingText.textContent = "游戏加载失败，请检查网页服务与构建文件。";
+        showBanner(message, "error");
+      }
+
+      const buildUrl = "Build/";
+      const streamingAssetsUrl = "StreamingAssets/27a13683d2f3d290";
+      const contentVersioned = /^StreamingAssets\/[a-f0-9]{16}$/.test(streamingAssetsUrl);
+      const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", document.baseURI);
+      const buildRoot = new URL(buildUrl, document.baseURI);
+      let earlyBundlesStarted = false;
+
+      // 版本目录内容固定，按需加载仍由 Unity 管理，浏览器可跨刷新复用已下载的静态响应。
+      function cacheControl(address) {
+        const url = new URL(address, document.baseURI);
+        if (url.origin !== location.origin) {
+          return "no-store";
+        }
+        if (url.pathname.startsWith(bundleRoot.pathname)) {
+          return contentVersioned ? "immutable" : "must-revalidate";
+        }
+        if (url.pathname.startsWith(buildRoot.pathname) && /^[a-f0-9]{16}$/.test(url.searchParams.get("v") || "")) {
+          return "immutable";
+        }
+        return url.pathname.endsWith(".data.br") || url.pathname.endsWith(".data") ? "must-revalidate" : "no-store";
+      }
+
+      // 和 Wasm 编译重叠下载实际首屏所用的包。相同 URL 和 Fetch 模式可复用已发出的浏览器预载。
+      function preloadEarlyBundles() {
+        if (!contentVersioned || earlyBundlesStarted) {
+          return;
+        }
+        earlyBundlesStarted = true;
+        // 已运行过同一版的浏览器让 Unity 直接走持久缓存，避免预载另发一次网络请求。
+        try {
+          const marker = pagesTestSession ? "RevGame.WebGL.TestBootBundles" : "RevGame.WebGL.BootBundles";
+          if (localStorage.getItem(marker) === streamingAssetsUrl) {
+            return;
+          }
+          localStorage.setItem(marker, streamingAssetsUrl);
+        } catch {
+          // 禁用站点存储时仍可按需加载。
+        }
+        for (const name of ["WebGL", "atlas_uiloading", "atlas_boardstatus", "font_cjk", "material_background", "shared_shaders", "ui_loading"]) {
+          const link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "fetch";
+          link.crossOrigin = "anonymous";
+          link.fetchPriority = "low";
+          link.href = new URL(name, bundleRoot).href;
+          document.head.append(link);
+        }
+      }
+
+      // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
+      const config = {
+        matchWebGLToCanvasSize: false,
+        dataUrl: buildUrl + "RevGame.data?v=8d77db6cf4824c2b",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=fa1856b243d4bc55",
+        codeUrl: buildUrl + "RevGame.wasm?v=cdc6c3de3fd0dcfb",
+        streamingAssetsUrl: new URL(streamingAssetsUrl, document.baseURI).href,
+        cacheControl,
+        companyName: "DefaultCompany",
+        productName: "围棋大作战",
+        productVersion: "1.0",
+        showBanner,
+      };
+      // 独立测试目录的静态资源从站点根共享。给 Unity 传绝对地址，避免加载器按 location 再解析。
+      for (const key of ["dataUrl", "frameworkUrl", "codeUrl", "memoryUrl", "symbolsUrl"]) {
+        if (config[key]) {
+          config[key] = new URL(config[key], document.baseURI).href;
+        }
+      }
+      const testPackageSession = config.productName === "围棋大作战test" && pageUrl.searchParams.get("revAutomation") === "1";
+      if (pagesTestSession || testPackageSession) {
+        config.arguments = ["-revTestSession"];
+        canvas.setAttribute("data-rev-automation", "enabled");
+      }
+      status.hidden = false;
+      const loader = document.createElement("script");
+      loader.src = buildUrl + "RevGame.loader.js?v=75083a3271c601c2";
+      loader.onerror = () => showFailure("无法读取 WebGL 加载器。");
+      loader.onload = () => {
+        createUnityInstance(canvas, config, (fraction) => {
+          progress.value = fraction;
+          if (fraction >= 0.2) {
+            preloadEarlyBundles();
+          }
+        }).then((instance) => {
+          unityInstance = instance;
+          status.hidden = true;
+          fullscreen.hidden = !document.fullscreenEnabled;
+        }).catch(showFailure);
+      };
+      document.body.append(loader);
+    })();
+  </script>
+</body>
+</html>

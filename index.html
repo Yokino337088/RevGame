@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="revgame-automation" content="available">
   <title>围棋大作战</title>
   <style>
     [hidden] { display: none !important; }
@@ -70,6 +71,8 @@
       }
 
       const pageUrl = new URL(location.href);
+      // Pages 生成独立测试入口，只在这个入口启动内存测试会话。测试包保留原查询参数入口。
+      const pagesTestSession = document.querySelector('meta[name="revgame-automation"]').content === "isolated";
       const exit = document.querySelector("#exit");
       const exitText = document.querySelector("#exit-text");
       const retrySave = document.querySelector("#retry-save");
@@ -213,13 +216,13 @@
       const buildUrl = "Build/";
       const streamingAssetsUrl = "StreamingAssets/27a13683d2f3d290";
       const contentVersioned = /^StreamingAssets\/[a-f0-9]{16}$/.test(streamingAssetsUrl);
-      const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", location.href);
-      const buildRoot = new URL(buildUrl, location.href);
+      const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", document.baseURI);
+      const buildRoot = new URL(buildUrl, document.baseURI);
       let earlyBundlesStarted = false;
 
       // 版本目录内容固定，按需加载仍由 Unity 管理，浏览器可跨刷新复用已下载的静态响应。
       function cacheControl(address) {
-        const url = new URL(address, location.href);
+        const url = new URL(address, document.baseURI);
         if (url.origin !== location.origin) {
           return "no-store";
         }
@@ -240,7 +243,7 @@
         earlyBundlesStarted = true;
         // 已运行过同一版的浏览器让 Unity 直接走持久缓存，避免预载另发一次网络请求。
         try {
-          const marker = "RevGame.WebGL.BootBundles";
+          const marker = pagesTestSession ? "RevGame.WebGL.TestBootBundles" : "RevGame.WebGL.BootBundles";
           if (localStorage.getItem(marker) === streamingAssetsUrl) {
             return;
           }
@@ -262,18 +265,25 @@
       // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
       const config = {
         matchWebGLToCanvasSize: false,
-        dataUrl: buildUrl + "RevGame.data?v=4d0bc19ec0a5c164",
-        frameworkUrl: buildUrl + "RevGame.framework.js?v=18b05ea68cad1967",
-        codeUrl: buildUrl + "RevGame.wasm?v=079d17a38dd3e3d7",
-        streamingAssetsUrl,
+        dataUrl: buildUrl + "RevGame.data?v=8d77db6cf4824c2b",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=fa1856b243d4bc55",
+        codeUrl: buildUrl + "RevGame.wasm?v=cdc6c3de3fd0dcfb",
+        streamingAssetsUrl: new URL(streamingAssetsUrl, document.baseURI).href,
         cacheControl,
         companyName: "DefaultCompany",
         productName: "围棋大作战",
         productVersion: "1.0",
         showBanner,
       };
-      // 测试包可由测试链接显式启用框架桥，普通打开网页仍按玩家入口启动。
-      if (config.productName === "围棋大作战test" && new URLSearchParams(location.search).get("revAutomation") === "1") {
+      // 独立测试目录的静态资源从站点根共享。给 Unity 传绝对地址，避免加载器按 location 再解析。
+      for (const key of ["dataUrl", "frameworkUrl", "codeUrl", "memoryUrl", "symbolsUrl"]) {
+        if (config[key]) {
+          config[key] = new URL(config[key], document.baseURI).href;
+        }
+      }
+      const testPackageSession = config.productName === "围棋大作战test" && pageUrl.searchParams.get("revAutomation") === "1";
+      if (pagesTestSession || testPackageSession) {
+        config.arguments = ["-revTestSession"];
         canvas.setAttribute("data-rev-automation", "enabled");
       }
       status.hidden = false;
