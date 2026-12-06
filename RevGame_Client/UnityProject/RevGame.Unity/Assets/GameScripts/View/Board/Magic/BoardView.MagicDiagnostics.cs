@@ -78,13 +78,15 @@ namespace RevGame.View
             };
         }
 
-        /// <summary>开发态读取实际格面材质、第四章光斑开关、棋盘提示和资源引用。</summary>
+        /// <summary>开发态核对格面材质与 Sprite 图集页是否一致，并读取第四章光斑、棋盘提示和资源引用。</summary>
         public object MagicSnapshot()
         {
             var materials = new HashSet<int>();
             var eyeStates = new List<object>();
             int highlights = 0, invalidHighlights = 0, missingHighlights = 0;
             int animatedCells = 0, renderers = 0;
+            int sharedSurfaceTextureCells = 0;
+            Texture sharedTexture = _surfaceMaterial == null ? null : _surfaceMaterial.GetTexture(SurfaceMainTexture);
             bool eyePacked = true, supported = true;
             var battle = RevServices.GetRequired<IBattleService>();
             var tutorial = RevLogic.Get<RevGame.Flow.TutorialLogic>();
@@ -101,6 +103,10 @@ namespace RevGame.View
                     if (surface.sharedMaterial == _surfaceMaterial)
                     {
                         animatedCells++;
+                        if (sharedTexture != null && surface.sprite != null && surface.sprite.texture == sharedTexture)
+                        {
+                            sharedSurfaceTextureCells++;
+                        }
                     }
                 }
 
@@ -142,6 +148,7 @@ namespace RevGame.View
                 ["shader"] = _surfaceMaterial == null ? "" : _surfaceMaterial.shader.name,
                 ["supported"] = supported,
                 ["materialCount"] = materials.Count,
+                ["sharedSurfaceTextureCells"] = sharedSurfaceTextureCells,
                 // 只读实际使用的第四章参数，供旧包与关闭环境光斑后的同场对照。
                 ["swampAmbientGlow"] = SurfaceChapter == 4 && _surfaceMaterial != null ? (object)_surfaceMaterial.GetFloat(SwampMudHighlightStrength) : null,
                 ["swampVisibleRim"] = SurfaceChapter == 4 && _surfaceMaterial != null

@@ -10,6 +10,8 @@ namespace RevGame.View
     {
         private static readonly string[] SurfaceNames = { "Chapter01_Tutorial", "Chapter02_Village", "Chapter03_Lake", "Chapter04_Swamp", "Chapter05_Ice", "Chapter06_Temple" };
         private const string SurfaceRoot = "Material/Board";
+        /// <summary>章节格面的 Sprite 图集采样槽。保留共享材质的显式贴图，供渲染器未提交覆盖值时使用。</summary>
+        private static readonly int SurfaceMainTexture = Shader.PropertyToID("_MainTex");
         /// <summary>第四章常驻泥流亮纹的倍率。设置为零时保留独立的格子边线和 Boss 实例脉冲。</summary>
         private static readonly int SwampMudHighlightStrength = Shader.PropertyToID("_MudStrength");
         /// <summary>第四章环境泥涡出现比例，零让片元着色器跳过泥涡分支。</summary>
@@ -18,10 +20,12 @@ namespace RevGame.View
         private static readonly int SwampBubbleDensity = Shader.PropertyToID("_BubbleDensity");
         /// <summary>第四章实战只编译在场使用的格面装饰。旧包没有此关键字时仍保留原有零值配置。</summary>
         private const string SwampBaseSurfaceKeyword = "REVGAME_SWAMP_BOARD_BASE";
-        /// <summary>当前 81 格共用的材质。通常来自资源包，第四章使用本棋盘的实例。</summary>
+        /// <summary>当前 81 格共用的章节材质，由棋盘管理纹理绑定。</summary>
         private Material _surfaceMaterial;
-        /// <summary>仅第四章持有的一份运行时材质，格子解绑后随棋盘销毁。</summary>
+        /// <summary>每章持有一份运行时材质，格子解绑后随棋盘销毁。</summary>
         private Material _ownedSurfaceMaterial;
+        /// <summary>实际格面 Sprite 的图集页。由本章材质借用，切章和退场时清空。</summary>
+        private Texture _surfaceTexture;
         private string _surfaceName;
         private int _surfaceVersion;
         private int _surfaceRequestedChapter;
@@ -85,11 +89,11 @@ namespace RevGame.View
                 {
                     throw new InvalidOperationException("章节棋盘材质或Shader不可用：" + name + " / " + handle.ErrorReason);
                 }
+                // 整盘只复制一次。显式保留底格图集页，同时让资源包内的母材质留给其他使用方。
+                nextOwned = new Material(material);
                 if (chapter == 4)
                 {
-                    // 只复制一份供整盘共享，资源包里的母材质照旧留给预览和后续对照。
                     // 格线也使用材质的整体发光倍率。只关泥流亮纹、泥涡和气泡，保留格线、底色起伏与 Boss 脉冲。
-                    nextOwned = new Material(material);
                     nextOwned.SetFloat(SwampMudHighlightStrength, 0f);
                     nextOwned.SetFloat(SwampEddyDensity, 0f);
                     nextOwned.SetFloat(SwampBubbleDensity, 0f);
@@ -103,11 +107,12 @@ namespace RevGame.View
                 previousOwned = _ownedSurfaceMaterial;
                 _surfaceName = name;
                 _ownedSurfaceMaterial = nextOwned;
-                _surfaceMaterial = nextOwned != null ? nextOwned : material;
+                _surfaceMaterial = nextOwned;
+                _surfaceTexture = null;
                 adopted = true;
                 foreach (BoardCellView cell in _cells)
                 {
-                    cell.ApplySurface(_surfaceMaterial);
+                    ApplyBoardSurface(cell);
                 }
                 SurfaceChapter = chapter;
                 _surfaceReady = true;
@@ -149,6 +154,18 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>给已建好的格子接上章节材质。材质或格子先就绪均可，首个有效格子提供整盘共用的贴图。</summary>
+        private void ApplyBoardSurface(BoardCellView cell)
+        {
+            cell.ApplySurface(_surfaceMaterial);
+            if (_surfaceTexture == null && cell.SurfaceRenderer.sprite != null)
+            {
+                // 直接借用 Sprite 实际绑定的图集页，UV 仍由 SpriteRenderer 提供。
+                // 开战后其他特效提交纹理时，章节材质仍有自己的底格贴图，避免采到默认白图。
+                _surfaceTexture = cell.SurfaceRenderer.sprite.texture;
+                _surfaceMaterial.SetTexture(SurfaceMainTexture, _surfaceTexture);
+            }
+        }
         /// <summary>最多每秒采样 20 次。棋盘刷新时已整理可见眼位，平时只推进这些格子的眨眼。</summary>
         private void AnimateBoardEyes()
         {
@@ -185,6 +202,7 @@ namespace RevGame.View
             }
             _surfaceName = null;
             _surfaceMaterial = null;
+            _surfaceTexture = null;
             SurfaceChapter = 0;
             _surfaceRequestedChapter = 0;
             _surfaceReady = false;

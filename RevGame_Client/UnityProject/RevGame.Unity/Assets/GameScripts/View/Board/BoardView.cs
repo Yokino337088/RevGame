@@ -224,6 +224,7 @@ namespace RevGame.View
                 RevLog.Exception(error, LoadError, "RevGame");
             }
         }
+        /// <summary>绑定当代棋盘的格子和共用格面。异步回执过期后立即归还对象。</summary>
         private void OnCellLoaded(BoardCellView view, BoardPos pos, int generation)
         {
             if (view == null)
@@ -245,7 +246,7 @@ namespace RevGame.View
 
             if (_surfaceMaterial != null)
             {
-                view.ApplySurface(_surfaceMaterial);
+                ApplyBoardSurface(view);
             }
             view.name = "格子_" + pos.X + "_" + pos.Y;
             _cells.Add(view);
