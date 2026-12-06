@@ -10,19 +10,22 @@ namespace RevGame.UI
     /// <summary>两个大厅书本共用的正视开合演出。面板持有播放器，完成或取消时归还阅读节点。</summary>
     internal sealed class GameBookOpening
     {
-        /// <summary>从完整封面到阅读界面的时间，单位秒。合书使用同一时间轴的逆序。</summary>
-        internal const float Duration = 1.82f;
+        /// <summary>从封面到阅读界面的原始时间轴长度。合书沿同一条时间轴倒放。</summary>
+        private const float TimelineDuration = 1.82f;
+
+        /// <summary>整段开合的播放倍率。封面、四张纸和阅读交接随同一时间轴一起提速。</summary>
+        private const float PlaybackSpeed = 2f;
 
         /// <summary>开合演出使用的纸页数，与实际可阅读页数独立。</summary>
         internal const int LeafCount = 4;
 
-        /// <summary>第一张纸右向左开始翻动的时间，单位秒。</summary>
+        /// <summary>第一张纸从右向左开始翻动的时间轴位置。</summary>
         private const float FirstLeafTime = .46f;
 
         /// <summary>相邻纸页的起动间隔，留少量交错以形成连贯节奏。</summary>
         private const float LeafStagger = .23f;
 
-        /// <summary>单张纸从一侧书叠翻到另一侧需要的秒数。</summary>
+        /// <summary>单张纸从一侧书叠翻到另一侧占用的时间轴长度。</summary>
         private const float LeafDuration = .36f;
 
         /// <summary>首帧展示完整封面，停留少量时间后开始卷动。</summary>
@@ -115,7 +118,7 @@ namespace RevGame.UI
             Stop();
             TakeReadingNodes();
             _closing = false;
-            Animate(0f, Duration, onDone);
+            Animate(0f, TimelineDuration, onDone);
         }
 
         /// <summary>从当前画面逆序向右翻页。若打开中途返回，从已播到的时刻原地倒放。</summary>
@@ -126,7 +129,7 @@ namespace RevGame.UI
             if (!_playing)
             {
                 TakeReadingNodes();
-                _time = Duration;
+                _time = TimelineDuration;
             }
 
             _closing = true;
@@ -184,11 +187,11 @@ namespace RevGame.UI
             _leaves.gameObject.SetActive(true);
         }
 
-        /// <summary>在同一时间轴上推进或倒放。合书完成时保留封面直到面板本身结束关闭。</summary>
+        /// <summary>按播放倍率推进或倒放同一时间轴。合书完成时保留封面直到面板关闭。</summary>
         private void Animate(float from, float to, Action onDone)
         {
             Apply(from);
-            float seconds = Mathf.Abs(to - from);
+            float seconds = Mathf.Abs(to - from) / PlaybackSpeed;
             if (seconds <= .001f)
             {
                 Apply(to);
@@ -216,7 +219,7 @@ namespace RevGame.UI
         private void Apply(float seconds)
         {
             _time = seconds;
-            float reveal = Smooth(PageRevealTime, Duration, seconds);
+            float reveal = Smooth(PageRevealTime, TimelineDuration, seconds);
             SetReadingVisible(seconds >= PageRevealTime);
             _graphics.alpha = 1f - reveal;
             _leaves.Pose(seconds);
@@ -258,7 +261,7 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>读取当前方向、实际纸张进度与绘制范围，供开合和落屏回归核对。</summary>
+        /// <summary>读取实际播放秒数、方向、纸张进度和绘制范围，供开合回归核对。</summary>
         internal Dictionary<string, object> Inspect()
         {
             int started = 0;
@@ -286,11 +289,11 @@ namespace RevGame.UI
             return new Dictionary<string, object>
             {
                 ["active"] = _playing,
-                ["seconds"] = _closing ? Duration - _time : _time,
+                ["seconds"] = (_closing ? TimelineDuration - _time : _time) / PlaybackSpeed,
                 ["direction"] = _closing ? "LeftToRight" : "RightToLeft",
                 ["startedLeaves"] = started,
                 ["landedLeaves"] = landed,
-                ["reveal"] = Smooth(PageRevealTime, Duration, _time),
+                ["reveal"] = Smooth(PageRevealTime, TimelineDuration, _time),
                 ["width"] = rect.width,
                 ["height"] = rect.height
             };
