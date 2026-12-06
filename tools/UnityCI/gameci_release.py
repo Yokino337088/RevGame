@@ -101,9 +101,11 @@ def verify(target, build_target, platform, test_package=False):
         raise ValueError("目标 AB 在 Player 构建期间发生变化，请检查本次出包检出。")
     output = release.REPO / "build" / build_target
     report = json.loads((output / "rev-build.json").read_text(encoding="utf-8-sig"))
+    # WebGL 正式包也编入按需页内桥，其他正式 Player 沿用自己的发布配置。
+    automation = test_package or target == "webgl"
     if (report["result"] != "Succeeded" or report["errors"] != 0 or report["backend"] != "IL2CPP"
             or report["target"] != build_target or report["unityVersion"] != "2022.3.15f1"
-            or report["development"] or report["automation"] != test_package or report["frameTiming"] != test_package):
+            or report["development"] or report["automation"] != automation or report["frameTiming"] != test_package):
         raise ValueError("Unity BuildReport 与本轮 IL2CPP 包的测试能力配置不匹配。")
     product_name = "围棋大作战test" if test_package else "围棋大作战"
     if target == "windows":
@@ -115,6 +117,9 @@ def verify(target, build_target, platform, test_package=False):
                 raise ValueError("Windows Player 的实际产品名与测试包配置不符。")
     elif target == "webgl":
         release.check_webgl(output / "RevGame", expected, product_name)
+        index = (output / "RevGame/index.html").read_text(encoding="utf-8-sig")
+        if '<meta name="revgame-automation" content="available">' not in index:
+            raise ValueError("WebGL 入口缺少生成独立 Pages 测试页的模板标记。")
     else:
         apk = output / "RevGame.apk"
         release.check_android(apk, expected)

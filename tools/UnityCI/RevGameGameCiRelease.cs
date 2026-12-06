@@ -159,7 +159,7 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>以同步 BuildReport 判断出包结果。测试版开启自动化桥和帧时采样，继续采用正式 IL2CPP 后端。</summary>
+        /// <summary>以同步 BuildReport 判断出包结果。WebGL 编入按需页内诊断，测试包额外编入 Unity 帧时采样。</summary>
         private static void RunPlayerBuild(BuildTarget target, string output, bool testPackage)
         {
             if (RevAutomationActions.Execute(new RevAutomationRequest
@@ -170,7 +170,7 @@ namespace RevGame.Editor
                 {
                     target = target.ToString(),
                     path = output,
-                    automation = testPackage,
+                    automation = testPackage || target == BuildTarget.WebGL,
                     frameTiming = testPackage
                 })
             }) is not RevAutomationOperation operation)
@@ -211,7 +211,7 @@ namespace RevGame.Editor
             /// <summary>正式包固定使用 IL2CPP。</summary>
             public string backend = "il2cpp";
 
-            /// <summary>加入 REV_AUTOMATION，使 Player 通过显式启动参数接受测试。</summary>
+            /// <summary>加入 REV_AUTOMATION，为网页隔离入口或专用测试包编入自动化能力。</summary>
             public bool automation;
 
             /// <summary>启用 Unity 帧时统计，为性能自动化提供采样。</summary>

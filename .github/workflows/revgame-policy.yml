@@ -27,6 +27,8 @@ jobs:
           python-version: '3.11'
       - name: 验包工具和已有 CI 门禁回归
         run: python -B -m unittest discover -s tools/UnityCI -p 'test_release*.py'
+      - name: 核对 Pages 试玩与隔离测试入口
+        run: node --test tools/WebGLPreview/test-github-pages.mjs
       - name: 检查 Codex 插件市场清单
         run: |
           python - <<'PY'

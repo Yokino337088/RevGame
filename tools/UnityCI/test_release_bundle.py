@@ -116,7 +116,7 @@ class BundleReleaseTests(unittest.TestCase):
                 artifact = f"RevGame-gameci-{platform}{'-test' if test else ''}-il2cpp-{COMMIT}"
                 report = {"result": "Succeeded", "target": target, "errors": 0, "backend": "IL2CPP",
                           "buildId": "b" * 32, "unityVersion": "2022.3.15f1", "development": False,
-                          "automation": test, "frameTiming": test}
+                          "automation": test or platform == "webgl", "frameTiming": test}
                 self.write(f"{artifact}/rev-build.json", json.dumps(report).encode())
                 if platform == "android":
                     self.write(f"{artifact}/RevGame.apk")
@@ -165,7 +165,7 @@ class BundleReleaseTests(unittest.TestCase):
         artifact = self.root / f"RevGame-gameci-webgl-il2cpp-{COMMIT}"
         report = artifact / "rev-build.json"
         data = json.loads(report.read_text(encoding="utf-8"))
-        data["automation"] = True
+        data["frameTiming"] = True
         report.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "与构建回执不符"):
             self.prepare()

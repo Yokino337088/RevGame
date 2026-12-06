@@ -54,9 +54,10 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash):
     artifact = artifacts / f"RevGame-gameci-{platform}{'-test' if test else ''}-il2cpp-{sha}"
     require_files(artifact, "rev-build.json")
     report = json.loads((artifact / "rev-build.json").read_text(encoding="utf-8-sig"))
+    automation = test or platform == "webgl"
     if (report["result"] != "Succeeded" or report["errors"] != 0 or report["target"] != TARGETS[platform]
             or report["backend"] != "IL2CPP" or report["development"] is not False
-            or report["automation"] is not test or report["frameTiming"] is not test
+            or report["automation"] is not automation or report["frameTiming"] is not test
             or re.fullmatch(r"[0-9a-fA-F]{32}", report["buildId"]) is None):
         raise ValueError(f"{artifact.name} 的平台、正式或测试身份与构建回执不符。")
 

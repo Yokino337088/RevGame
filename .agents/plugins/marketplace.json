@@ -10,7 +10,7 @@
         "source": "git-subdir",
         "url": "https://github.com/Yokino337088/Revolution.git",
         "path": "./Plugin/revolution",
-        "sha": "2f98c28fc5c88a219eb6cb522405a8a92a53c4d8"
+        "sha": "a6b5c3b27d6dfcc70af4318dfe009fec2eaa5193"
       },
       "policy": {
         "installation": "INSTALLED_BY_DEFAULT",
@@ -24,7 +24,7 @@
         "source": "git-subdir",
         "url": "https://github.com/Yokino337088/Revolution.git",
         "path": "./Plugin/revgame",
-        "sha": "2f98c28fc5c88a219eb6cb522405a8a92a53c4d8"
+        "sha": "a6b5c3b27d6dfcc70af4318dfe009fec2eaa5193"
       },
       "policy": {
         "installation": "INSTALLED_BY_DEFAULT",

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Revolution Edge</title>
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="popup.js"></script>
+</head>
+<body>
+    <header>
+        <h1>Revolution Edge</h1>
+        <p id="page-title">正在读取当前标签页</p>
+    </header>
+    <main>
+        <section aria-labelledby="capture-title">
+            <div class="heading">
+                <h2 id="capture-title">网页采集</h2>
+                <button id="capture" type="button">采集此页</button>
+            </div>
+            <p id="capture-status" role="status"></p>
+            <ul id="media-list" aria-label="媒体链接"></ul>
+            <div id="export" class="actions" hidden>
+                <button id="save" class="secondary" type="button">导出 JSON</button>
+            </div>
+        </section>
+        <section aria-labelledby="test-title">
+            <div class="heading">
+                <h2 id="test-title">RevMCP 测试</h2>
+                <a href="https://yokino337088.github.io/RevGame/automation/" target="_blank" rel="noopener">打开 RevGame 测试页</a>
+            </div>
+            <p id="target" role="status">未连接</p>
+            <form id="pair-form">
+                <label for="pair-code">本机配对码</label>
+                <div class="pair-row">
+                    <input id="pair-code" type="password" autocomplete="off" required placeholder="粘贴 edge-pair.txt 中的配对码">
+                    <button type="submit">配对</button>
+                </div>
+            </form>
+            <label class="check"><input id="allow-input" type="checkbox">允许向此标签页发送玩家输入</label>
+            <div class="actions">
+                <button id="bind" type="button" disabled>绑定此标签页</button>
+                <button id="unbind" class="secondary" type="button" disabled>解绑</button>
+            </div>
+            <p id="test-status" role="status"></p>
+        </section>
+    </main>
+</body>
+</html>

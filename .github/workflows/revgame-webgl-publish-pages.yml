@@ -47,6 +47,8 @@ jobs:
           site="$RUNNER_TEMP/revgame-pages-ready"
           build_id=$(jq -er '.buildId | select(test("^[0-9a-fA-F]{32}$"))' "$artifact/rev-build.json")
           node release-source/tools/WebGLPreview/prepare-github-pages.mjs "$artifact/RevGame" "$site"
+          # 普通首页与测试页共享 Build，部署前核对测试入口确实采用隔离模式。
+          grep -Fq '<meta name="revgame-automation" content="isolated">' "$site/automation/index.html"
 
           # 转换器把本轮资源落到一个按内容命名的目录，部署后用这一份清单对照线上字节。
           manifests=("$site"/StreamingAssets/*/WebGL/BuildManifest.json)
@@ -102,7 +104,7 @@ jobs:
           fi
 
           # 整套替换网页文件，移除旧程序、模板和各旧版 AB。浏览器 IndexedDB 独立于这些托管文件。
-          git rm -rq --ignore-unmatch -- Build TemplateData StreamingAssets
+          git rm -rq --ignore-unmatch -- Build TemplateData StreamingAssets automation
           cp -R -- "$RUNNER_TEMP/revgame-pages-ready/." .
           git add -A
           # 即使成品字节相同，也记录这次发布来源。重跑同一运行且内容一致时复用网页提交。
@@ -167,16 +169,19 @@ jobs:
           while (( SECONDS < deadline )); do
             if curl -fs --max-time 15 "${SITE_URL}index.html?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-index.html" &&
                cmp -s "$site/index.html" "$RUNNER_TEMP/pages-index.html" &&
+               curl -fs --max-time 15 "${SITE_URL}automation/index.html?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-automation.html" &&
+               cmp -s "$site/automation/index.html" "$RUNNER_TEMP/pages-automation.html" &&
                curl -fs --max-time 15 "$SITE_URL$MANIFEST?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-build-manifest.json" &&
                cmp -s "$site/$MANIFEST" "$RUNNER_TEMP/pages-build-manifest.json"; then
               {
                 echo '### WebGL 正式包已发布'
                 printf '\n- 试玩网址 <%s>\n- 源码提交 `%s`\n- Unity Build ID `%s`\n- 网页分支提交 [%s](%s/%s/commit/%s)\n' \
                   "$SITE_URL" "$GITHUB_SHA" "$BUILD_ID" "$PAGES_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PAGES_SHA"
+                printf -- '- 隔离测试网址 <%sautomation/>\n' "$SITE_URL"
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10
           done
-          echo '::error::试玩网址返回的首页或 WebGL 资源清单与本轮产物不同。'
+          echo '::error::试玩首页、隔离测试页或 WebGL 资源清单与本轮产物不同。'
           exit 1

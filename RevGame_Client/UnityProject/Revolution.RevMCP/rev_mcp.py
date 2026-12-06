@@ -15,7 +15,7 @@ def main():
     root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Revolution 统一 MCP：Editor、游戏运行时、GM、显式注册 CLI/Python")
     parser.add_argument("--project", type=Path, help="Unity 工程目录；Editor 后端只连接已打开的工程")
-    parser.add_argument("--runtime-endpoint", type=Path, help="开发版游戏产生的 runtime.json 凭据文件")
+    parser.add_argument("--runtime-endpoint", type=Path, help="开发版游戏或 Edge 代理的 runtime.json 凭据文件")
     parser.add_argument("--cli-root", "--automation-root", dest="cli_root", type=Path, default=root.parent / "Revolution.RevCLI",
                         help="RevCLI 目录（含 commands.json）；--automation-root 为改名前的旧名，仍可用")
     parser.add_argument("--external-manifest", type=Path, help="显式注册的外部工具清单")
@@ -34,9 +34,20 @@ def main():
     call.add_argument("--intent", default="", help="给活动窗口的一句话目的；不会传入业务参数")
     run = sub.add_parser("run", help="运行带断言和 finally 的测试计划")
     run.add_argument("plan", help="计划 JSON 文件。用 - 从标准输入读取，无需写临时工单")
+    edge = sub.add_parser("edge-bridge", help="将已打开的 Edge 标签页提供为标准运行时端点")
+    edge.add_argument("--port", type=int, default=0, help="本机回环端口，0 表示自动选择")
     args = parser.parse_args()
     if not 0 < args.timeout <= 3600:
         parser.error("--timeout must be 0..3600")
+    if args.operation == "edge-bridge":
+        if args.runtime_endpoint is None or not 0 <= args.port <= 65535:
+            parser.error("edge-bridge 需要 --runtime-endpoint 和有效的回环端口。")
+        from revmcp.edge_bridge import serve_edge
+        try:
+            serve_edge(args.runtime_endpoint, args.port)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return 0
     if not (args.cli_root / "revautomation/client.py").is_file():
         parser.error("Revolution.RevCLI not found; set --cli-root")
     sys.path.insert(0, str(args.cli_root.resolve()))

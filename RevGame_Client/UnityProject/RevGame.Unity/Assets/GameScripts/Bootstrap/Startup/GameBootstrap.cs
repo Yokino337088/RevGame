@@ -23,6 +23,11 @@ namespace RevGame.Bootstrap
         //作者原话：这个状态变量代表是否已经被释放掉了
         private bool _released;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本次启动是否装配项目测试服务。启动、补登记和退出共用一次判定。</summary>
+        private bool _diagnosticsEnabled;
+#endif
+
         /// <summary>装配一次项目服务。设备预算在流程可用后订阅屏幕，到销毁时与其它常驻服务一起释放。</summary>
         private void Awake()
         {
@@ -118,6 +123,24 @@ namespace RevGame.Bootstrap
             RevServices.GetRequired<GameBattleDeviceSettings>();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            // 正式 WebGL 仅在独立测试入口隔离进度后装配诊断服务。原有内测包继续支持 GM 面板。
+#if UNITY_WEBGL && !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            _diagnosticsEnabled = Application.productName == "围棋大作战test"
+                || RevServices.GetRequired<StoryProgress>().IsIsolated;
+#else
+            _diagnosticsEnabled = true;
+#endif
+            if (_diagnosticsEnabled)
+            {
+                RegisterDiagnostics();
+            }
+#endif
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>测试入口注册全局 GM、自动化与性能服务。它们由本启动宿主跨场景持有。</summary>
+        private void RegisterDiagnostics()
+        {
             RevRuntimeAutomation.Register("game.device-optimization.state", "只读当前适配器、战斗画质预算和热状态",
                 "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
                 _ => RevServices.GetRequired<GameBattleDeviceSettings>().Snapshot(), readOnly: true, owner: this);
@@ -128,7 +151,7 @@ namespace RevGame.Bootstrap
                     var request = JsonUtility.FromJson<AndroidPixelComparison>(json);
                     return RevServices.GetRequired<GameBattleDeviceSettings>().SetAndroidPixelsForComparison(request.reduced, request.economy, request.deepEconomy);
                 }, owner: this);
-            // 自动化服务与启动宿主同寿命，才能从大厅跨场景跑到章节奖励；正式包完全不注册。
+            // 自动化服务与启动宿主同寿命，才能从大厅跨场景跑到章节奖励。
             // 执行器只模拟输入和观察结果，游戏规则仍由原来的GameFlow/BattleService决定。
             RevServices.Register<RevGame.Automation.GameAutomationRunner, RevGame.Automation.GameAutomationRunner>(owner: this);
             GameDomainChecks.Register(this);
@@ -143,14 +166,31 @@ namespace RevGame.Bootstrap
             RevGame.Pvp.PvpAutomation.Register();
             RevServices.Register<GameGmPanelLauncher, GameGmPanelLauncher>(owner: this);
             RevServices.GetRequired<GameGmPanelLauncher>();
-            // 诊断服务与启动宿主同寿命；正式包不注册，内部非开发包用显式REV_AUTOMATION。
+            // 性能夹具与监控服务都从实际场景取数据，退出时解除订阅并归还原设置。
             RevServices.Register<RevGame.Automation.GamePerformanceMonitor, RevGame.Automation.GamePerformanceMonitor>(owner: this);
             RevServices.GetRequired<RevGame.Automation.GamePerformanceMonitor>();
             RevServices.Register<RevGame.Automation.GamePlayerPerformanceSession, RevGame.Automation.GamePlayerPerformanceSession>(owner: this);
             RevServices.GetRequired<RevGame.Automation.GamePlayerPerformanceSession>();
-#endif
         }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+
+        /// <summary>先停本宿主已启用的测试服务，再由销毁流程回收正常游戏域。</summary>
+        private void UnregisterDiagnostics()
+        {
+            RevRuntimeAutomation.Unregister("game.device-optimization.state");
+            RevRuntimeAutomation.Unregister("game.device-optimization.android-pixels");
+            RevServices.Unregister<GameGmPanelLauncher>();
+            RevServices.Unregister<RevGame.Automation.GamePlayerPerformanceSession>();
+            RevServices.Unregister<RevGame.Automation.GamePerformanceMonitor>();
+            GameGmCommands.UnregisterAll();
+            StoryAutomationCommands.Unregister();
+            YayaMemoryAutomation.Unregister();
+            RevGame.UI.ProjectOpenSourceAutomation.Unregister();
+            YayaReactionAutomation.Unregister();
+            RevGame.Endless.EndlessAutomation.Unregister();
+            RevGame.Pvp.PvpAutomation.Unregister();
+            RevServices.Unregister<RevGame.Automation.GameAutomationRunner>();
+        }
+
         /// <summary>开发测试动作的单变量输入，由 RevRuntimeAutomation 的参数校验后交给 JSON 反序列化。</summary>
         [System.Serializable]
         private sealed class AndroidPixelComparison
@@ -182,7 +222,10 @@ namespace RevGame.Bootstrap
                 RevTask startup = RevServices.GetRequired<GameFlow>().StartAsync();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 // StartAsync 的同步阶段先登记续篇和场景交接，再等待首屏。此时全部项目动作才可用于补 GM。
-                GameGmCommands.RegisterTestActionCommands();
+                if (_diagnosticsEnabled)
+                {
+                    GameGmCommands.RegisterTestActionCommands();
+                }
 #endif
                 await startup;
             }
@@ -203,20 +246,10 @@ namespace RevGame.Bootstrap
             _instance = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             // 必须先停测试再退出游戏域：测试可能还按着按钮，不能对已销毁的旧面板补发松手/点击。
-            RevRuntimeAutomation.Unregister("game.device-optimization.state");
-            RevRuntimeAutomation.Unregister("game.device-optimization.android-pixels");
-            RevServices.Unregister<GameGmPanelLauncher>();
-            RevServices.Unregister<RevGame.Automation.GamePlayerPerformanceSession>();
-            RevServices.Unregister<RevGame.Automation.GamePerformanceMonitor>();
-            GameGmCommands.UnregisterAll();
-            StoryAutomationCommands.Unregister();
-            YayaMemoryAutomation.Unregister();
-            RevGame.UI.ProjectOpenSourceAutomation.Unregister();
-            YayaReactionAutomation.Unregister();
-            RevGame.Endless.EndlessAutomation.Unregister();
-            RevGame.Pvp.PvpAutomation.Unregister();
-            RevServices.Unregister<RevGame.Automation.GameAutomationRunner>();
-
+            if (_diagnosticsEnabled)
+            {
+                UnregisterDiagnostics();
+            }
 #endif
             // 先退出流程再注销战斗服务，退出回调仍然可以读取最后一份战斗数据。
             RevServices.Unregister<GameFlow>();

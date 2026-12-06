@@ -8,6 +8,9 @@ import { brotliDecompressSync, gunzipSync } from "node:zlib";
 // RevGame 公共试玩地址。下载到本地的 Pages 文件会把玩家引导到这里。
 const pagesUrl = "https://yokino337088.github.io/RevGame/";
 
+// 正式模板允许从同一版静态资源生成一个独立的测试目录。
+const automationMarker = '<meta name="revgame-automation" content="available">';
+
 // GitHub Git 对单个对象的硬上限，单位为字节。
 const maxGitFileBytes = 100 * 1024 * 1024;
 
@@ -165,6 +168,15 @@ function preparePages(source, destination)
     const landing = site.replace(streamingReference, `const streamingAssetsUrl = "StreamingAssets/${packageVersion}";`)
         .replace(guide, `$1\n        <p>请通过 GitHub Pages 打开游戏。 <a href="${pagesUrl}">在线试玩</a></p>$2`);
     writeFileSync(join(target, "index.html"), landing);
+    if (landing.includes(automationMarker))
+    {
+        // 不复制大文件。独立页面目录隔离 Unity 网页存档，base 让测试页复用正式版的资源 URL。
+        const automation = join(target, "automation");
+        mkdirSync(automation);
+        const testPage = landing.replace(automationMarker,
+            '<base href="../">\n  <meta name="revgame-automation" content="isolated">');
+        writeFileSync(join(automation, "index.html"), testPage);
+    }
     writeFileSync(join(target, ".nojekyll"), "");
     console.log(`已生成 GitHub Pages 静态目录：${target}`);
 }
