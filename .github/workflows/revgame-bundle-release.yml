@@ -137,3 +137,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: bash tools/UnityCI/publish_bundle.sh "$RUNNER_TEMP/revgame-release-files"
+
+  publish-pages:
+    # Release 公开后复用本轮已验收的 WebGL 正式成品。网页发布失败可单独重试。
+    needs: [official-webgl, publish]
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+    uses: ./.github/workflows/revgame-webgl-publish-pages.yml

@@ -3,11 +3,6 @@ name: RevGame GameCI WebGL 正式包
 on:
   workflow_dispatch:
 
-# 每次正式出包和它的发布任务一起排队，避免两轮同时替换同一个网站。
-concurrency:
-  group: revgame-webgl-pages-release
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -34,161 +29,10 @@ jobs:
     uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
 
   publish-pages:
-    name: 发布到 GitHub Pages
     needs: [webgl, browser-smoke]
-    if: >-
-      github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' &&
-      !cancelled() && needs.webgl.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    if: ${{ !cancelled() && needs.webgl.result == 'success' }}
     permissions:
+      actions: read
       contents: write
       pages: write
-    steps:
-      - name: 取本轮提交的网页转换工具
-        uses: actions/checkout@v5
-        with:
-          path: release-source
-          sparse-checkout: tools/WebGLPreview
-          persist-credentials: false
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-
-      # 共享构建任务已验过正式身份及 WebGL AB。本轮按完整产物名下载同一次运行的文件。
-      - name: 下载已验包的 WebGL 正式成品
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: RevGame-gameci-webgl-il2cpp-${{ github.sha }}
-          path: ${{ runner.temp }}/revgame-webgl-artifact
-
-      - name: 转换成 GitHub Pages 静态文件
-        id: prepare
-        run: |
-          artifact="$RUNNER_TEMP/revgame-webgl-artifact"
-          site="$RUNNER_TEMP/revgame-pages-ready"
-          build_id=$(jq -er '.buildId | select(test("^[0-9a-fA-F]{32}$"))' "$artifact/rev-build.json")
-          node release-source/tools/WebGLPreview/prepare-github-pages.mjs "$artifact/RevGame" "$site"
-
-          # 转换器把本轮资源落到一个按内容命名的目录，部署后用这一份清单对照线上字节。
-          manifests=("$site"/StreamingAssets/*/WebGL/BuildManifest.json)
-          if [[ ${#manifests[@]} != 1 || ! -f "${manifests[0]}" ]]; then
-            echo '::error::发布目录需要且只允许一份本轮 WebGL 资源清单。'
-            exit 1
-          fi
-          printf 'build_id=%s\nmanifest=%s\n' "$build_id" "${manifests[0]#"$site/"}" >> "$GITHUB_OUTPUT"
-
-      - name: 取当前 gh-pages 网站
-        uses: actions/checkout@v5
-        with:
-          ref: gh-pages
-          path: pages-branch
-
-      - name: 把新版网站推送到 gh-pages
-        id: publish
-        working-directory: pages-branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_ID: ${{ steps.prepare.outputs.build_id }}
-        run: |
-          # 确认本站仍从这个分支的根目录发布，再改线上分支。
-          settings=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '[.build_type, .source.branch, .source.path, .html_url] | @tsv')
-          IFS=$'\t' read -r build_type branch folder site_url <<< "$settings"
-          if [[ "$build_type" != legacy || "$branch" != gh-pages || "$folder" != / ]]; then
-            echo '::error::请核对 Settings → Pages 的发布来源为 gh-pages 的 /(root)。'
-            exit 1
-          fi
-          # Unity WebGL 按网址所在目录选存档位置。域名或 /RevGame/ 路径变化时先停在推送之前。
-          site_url="${site_url%/}/"
-          if [[ "$site_url" != 'https://yokino337088.github.io/RevGame/' ]]; then
-            echo '::error::试玩网址已变化，请先核对浏览器存档的访问地址。'
-            exit 1
-          fi
-
-          # 在 Actions 里重跑旧记录时，阻止它覆盖已由更新一轮发布的网页。
-          published_run=$(git log -1 --format='%(trailers:key=RevGame-WebGL-Run,valueonly)')
-          if [[ "$published_run" =~ ^[1-9][0-9]*$ ]] && (( published_run > GITHUB_RUN_NUMBER )); then
-            echo "::error::gh-pages 已由更新的正式包运行 #$published_run 发布。"
-            exit 1
-          fi
-
-          # 整套替换网页文件，移除旧程序、模板和各旧版 AB。浏览器 IndexedDB 独立于这些托管文件。
-          git rm -rq --ignore-unmatch -- Build TemplateData StreamingAssets
-          cp -R -- "$RUNNER_TEMP/revgame-pages-ready/." .
-          git add -A
-          if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m "发布 RevGame WebGL $GITHUB_SHA" -m "Build ID $BUILD_ID" \
-              -m "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-              -m "RevGame-WebGL-Run: $GITHUB_RUN_NUMBER"
-            git push origin HEAD:refs/heads/gh-pages
-          fi
-          printf 'commit=%s\nsite_url=%s\n' "$(git rev-parse HEAD)" "$site_url" >> "$GITHUB_OUTPUT"
-
-      - name: 请求 Pages 构建并等待分支提交上线
-        working-directory: pages-branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PAGES_SHA: ${{ steps.publish.outputs.commit }}
-        run: |
-          remote_ref=$(git ls-remote --exit-code origin refs/heads/gh-pages)
-          if [[ "${remote_ref%%$'\t'*}" != "$PAGES_SHA" ]]; then
-            echo '::error::gh-pages 已被更新，请先核对该分支上的发布提交。'
-            exit 1
-          fi
-
-          endpoint="repos/$GITHUB_REPOSITORY/pages/builds"
-          fields='[.commit, .status, .url] | @tsv'
-          latest=$(gh api "$endpoint/latest" --jq "$fields")
-          IFS=$'\t' read -r commit status build_url <<< "$latest"
-          previous_build=''
-          # 工作流令牌推送后要显式请求 Pages。重跑时复用同一提交进行中或成功的构建。
-          if [[ "$commit" != "$PAGES_SHA" || ! "$status" =~ ^(queued|building|built)$ ]]; then
-            previous_build="$build_url"
-            gh api --method POST "$endpoint" --jq '.status'
-          fi
-
-          # 新请求可能还在排队。跳过旧记录，只接受与本次 gh-pages 提交相符的终态。
-          deadline=$((SECONDS + 600))
-          while (( SECONDS < deadline )); do
-            if latest=$(timeout 20s gh api "$endpoint/latest" --jq "$fields"); then
-              IFS=$'\t' read -r commit status build_url <<< "$latest"
-              if [[ "$commit" == "$PAGES_SHA" && "$build_url" != "$previous_build" ]]; then
-                case "$status" in
-                  built) echo "Pages 已部署 $PAGES_SHA"; exit 0 ;;
-                  errored) echo "::error::Pages 部署失败，请查看 $build_url"; exit 1 ;;
-                esac
-              fi
-            fi
-            sleep 10
-          done
-          echo "::error::等待 Pages 部署 $PAGES_SHA 超时。"
-          exit 1
-
-      - name: 从试玩网址核对首页和游戏资源清单
-        env:
-          SITE_URL: ${{ steps.publish.outputs.site_url }}
-          PAGES_SHA: ${{ steps.publish.outputs.commit }}
-          MANIFEST: ${{ steps.prepare.outputs.manifest }}
-          BUILD_ID: ${{ steps.prepare.outputs.build_id }}
-        run: |
-          site="$RUNNER_TEMP/revgame-pages-ready"
-          # Pages 标记已构建后，公网缓存仍可能短暂返回旧网页。按实际下载的字节确认版本。
-          deadline=$((SECONDS + 180))
-          while (( SECONDS < deadline )); do
-            if curl -fs --max-time 15 "${SITE_URL}index.html?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-index.html" &&
-               cmp -s "$site/index.html" "$RUNNER_TEMP/pages-index.html" &&
-               curl -fs --max-time 15 "$SITE_URL$MANIFEST?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-build-manifest.json" &&
-               cmp -s "$site/$MANIFEST" "$RUNNER_TEMP/pages-build-manifest.json"; then
-              {
-                echo '### WebGL 正式包已发布'
-                printf '\n- 试玩网址 <%s>\n- 源码提交 `%s`\n- Unity Build ID `%s`\n- 网页分支提交 [%s](%s/%s/commit/%s)\n' \
-                  "$SITE_URL" "$GITHUB_SHA" "$BUILD_ID" "$PAGES_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PAGES_SHA"
-              } >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 10
-          done
-          echo '::error::试玩网址返回的首页或 WebGL 资源清单与本轮产物不同。'
-          exit 1
+    uses: ./.github/workflows/revgame-webgl-publish-pages.yml

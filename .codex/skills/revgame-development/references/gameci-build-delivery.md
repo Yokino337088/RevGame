@@ -46,7 +46,7 @@ AB 任务按实际提交的 GameRes 文案检查字形覆盖，再在 Unity 内�
 
 ## 一次出全平台包并附到 Releases
 
-在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。通过正式包门禁后，先把 `revgame-bundle-<运行编号>` 标签固定到本轮源码，再并行运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。Chromium 首屏观察只等待 WebGL 正式成品。八份包齐全后，发布任务复用本轮标签创建或继续草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明和清单记录源码 SHA、Build ID 和本次 Actions 链接。官方试玩站更新使用 WebGL 正式包入口。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml)
+在 Actions 从 `main` 手动启动「RevGame 全平台总出包并发布到 Releases」。通过正式包门禁后，先固定指向本轮源码的 Release 标签，再并行运行 Windows、Android 和 WebGL 的正式包、测试包以及 Windows、Linux 两份服务端构建。Chromium 首屏观察只等待 WebGL 正式成品。八份包齐全后，发布任务复用本轮标签创建或继续草稿、上传附件，核对 GitHub 返回的字节数和 SHA-256 后公开该条 Release。说明和清单记录源码 SHA、Build ID 和本次 Actions 链接。随后「发布到 GitHub Pages」取同一次运行的 WebGL 正式成品，更新试玩站并从公网回读本版首页和资源清单。 [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml) · [WebGL 发布验收](webgl-delivery.md#github-pages-发布)
 
 发布日志出现 `Resource not accessible by integration` 时，先看当前令牌的 `Contents` 权限、本轮标签的实际提交，以及请求有没有显式设置 `target_commitish`。构建期间 `main` 可能前进，其中的工作流变化会让 GitHub 对显式历史目标检查额外权限。已验收成品仍在原运行且未过期时，核对同一运行、同一 SHA 和实际标签，再恢复最终发布任务。发布脚本会再次回读远端附件摘要。 [Release API 的标签和权限规则](https://docs.github.com/en/rest/releases/releases#create-a-release)
 
