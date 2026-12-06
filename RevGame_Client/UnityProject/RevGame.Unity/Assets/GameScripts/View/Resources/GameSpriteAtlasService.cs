@@ -66,6 +66,7 @@ namespace RevGame.View
             SpriteAtlasManager.atlasRequested += OnAtlasRequested;
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreenChanged, owner: this);
         }
+        /// <summary>在图集已登记回调中更新场景表现相关状态。</summary>
         private static void OnAtlasRegistered(SpriteAtlas atlas)
         {
             BindingVersion++;
@@ -96,9 +97,13 @@ namespace RevGame.View
         /// <summary>第一章的一份明确租约；持有原Entry，旧请求失败后也绝不会扣减后来新请求的计数。</summary>
         public sealed class TutorialSpriteLease : IDisposable
         {
+            /// <summary>供场景表现执行业务操作和读取状态的所有者服务引用。</summary>
             private readonly GameSpriteAtlasService _owner;
+            /// <summary>保存入口，供场景表现读取。</summary>
             private readonly Entry _entry;
+            /// <summary>跟踪场景表现的已释放是否成立。</summary>
             private bool _released;
+            /// <summary>用给定的所有者、入口建立教学精灵图租约的初始状态。</summary>
             internal TutorialSpriteLease(GameSpriteAtlasService owner, Entry entry)
             {
                 _owner = owner;
@@ -127,6 +132,7 @@ namespace RevGame.View
                 }
                 return sprite;
             }
+            /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
             public void Dispose()
             {
                 if (_released)
@@ -151,14 +157,19 @@ namespace RevGame.View
         /// <summary>Boss回合的有限图集租约；多个调用者共用加载，最后一个归还后释放，不将六章图集全局预热。</summary>
         public sealed class ScopedAtlasLease : IDisposable
         {
+            /// <summary>供场景表现执行业务操作和读取状态的所有者服务引用。</summary>
             private readonly GameSpriteAtlasService _owner;
+            /// <summary>保存入口，供场景表现读取。</summary>
             private readonly Entry _entry;
+            /// <summary>跟踪场景表现的已释放是否成立。</summary>
             private bool _released;
+            /// <summary>用给定的所有者、入口建立有域归属图集租约的初始状态。</summary>
             internal ScopedAtlasLease(GameSpriteAtlasService owner, Entry entry)
             {
                 _owner = owner;
                 _entry = entry;
             }
+            /// <summary>等待就绪。</summary>
             public async RevTask WaitReadyAsync()
             {
                 float deadline = Time.realtimeSinceStartup + 30f;
@@ -195,6 +206,7 @@ namespace RevGame.View
                 return sprite;
             }
 
+            /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
             public void Dispose()
             {
                 if (_released)
@@ -205,6 +217,7 @@ namespace RevGame.View
                 _owner.ReleaseScopedAtlas(_entry);
             }
         }
+        /// <summary>返回场景表现的 Acquire 有域归属图集结果。</summary>
         public ScopedAtlasLease AcquireScopedAtlas(string name)
         {
             if (_disposed)

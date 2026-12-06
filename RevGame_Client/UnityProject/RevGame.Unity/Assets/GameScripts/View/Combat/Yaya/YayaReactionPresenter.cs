@@ -37,16 +37,21 @@ namespace RevGame.View
         }
         /// <summary>一条互动持有的目录/图集/池实例句柄，结束展示归还；不会卸载剧情仍使用的共享图片。</summary>
         private RevResHandle _catalogHandle;
+        /// <summary>保存立绘，供战斗表现读取。</summary>
         private GamePortraitScope _portraits;
+        /// <summary>保存视图，供战斗表现读取。</summary>
         private YayaReactionView _view;
         /// <summary>正在显示的Excel台词值快照；摄像机和安全区域仅属于本场景。</summary>
         private YayaReactionLine _line;
+        /// <summary>保存相机，供战斗表现读取。</summary>
         private Camera _camera;
+        /// <summary>保存范围，供战斗表现读取。</summary>
         private Rect _area;
         /// <summary>最近一次候选被拒绝的遮挡来源，开发态查询用于定位实际矩形，不改变棋局。</summary>
         private string _blockedBy = "";
         /// <summary>下次遮挡检查的非缩放时间秒；检查复用角点缓冲与本次UI数组。</summary>
         private float _nextLayoutCheck;
+        /// <summary>保存角的一组值，由战斗表现按索引使用。</summary>
         private readonly Vector3[] _corners = new Vector3[4];
         /// <summary>一次弹出扫描当前UI，低频遮挡复检复用同一数组，避免每次LateUpdate重新分配Find结果。</summary>
         private Graphic[] _graphics = Array.Empty<Graphic>();

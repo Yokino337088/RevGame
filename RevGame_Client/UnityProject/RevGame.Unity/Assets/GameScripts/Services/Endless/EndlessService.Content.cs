@@ -6,6 +6,7 @@ using RevGame.Pieces;
 using UnityEngine;
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的内容相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>把入侵者先登记在外围队列。转盘不再生成新Id，因此外围/盘内只能领一次死亡奖励。</summary>
@@ -59,6 +60,7 @@ namespace RevGame.Endless
             World.InvalidateSpatial();
             return true;
         }
+        /// <summary>检查当前无尽对局是否包含首领身份。</summary>
         private bool HasBossIdentity()
         {
             if (BossUnit() != null)
@@ -74,6 +76,7 @@ namespace RevGame.Endless
             }
             return false;
         }
+        /// <summary>检查当前无尽对局是否包含角色。</summary>
         private bool HasRole(int role)
         {
             for (int i = 0; i < Units.Count; i++)
@@ -92,6 +95,7 @@ namespace RevGame.Endless
             }
             return false;
         }
+        /// <summary>返回无尽对局的角色种类结果。</summary>
         private static PieceKind RoleKind(int role)
         {
             if (role >= 6)
@@ -216,6 +220,7 @@ namespace RevGame.Endless
                 AddScore(N("ScoreHorde"));
             }
         }
+        /// <summary>执行转换片段，处理本次无尽对局操作。</summary>
         private void ConvertFragments()
         {
             while (Run.fragments >= N("FragmentsPerCore"))
@@ -224,6 +229,7 @@ namespace RevGame.Endless
                 Run.cores++;
             }
         }
+        /// <summary>更新分钟预算。</summary>
         private void UpdateMinuteBudget()
         {
             // 只在下一分钟生效，幅度有界且可在诊断读取；不会按玩家流派改变敌人抗性或血量。
@@ -231,6 +237,7 @@ namespace RevGame.Endless
             Run.adaptiveBudget = Run.minuteHeart > Run.heart || HordeCount() > N("HordeLimit") * V("DirectorCrowdedRatio") ? 1 - adjustment : 1 + adjustment;
             Run.minuteHeart = Run.heart;
         }
+        /// <summary>更新风险事件。</summary>
         private void UpdateRisk()
         {
             if (Run.riskKind < 0 || Run.riskEnds > Run.seconds)
@@ -253,6 +260,7 @@ namespace RevGame.Endless
             Run.relicGate = -1;
             _saveAtStepEnd = true;
         }
+        /// <summary>返回无尽对局的授予指定名称手牌结果。</summary>
         private void GiveNamedCard()
         {
             for (int i = 0; i < Units.Count && Run.hand.Count < N("HandLimit"); i++)
@@ -297,6 +305,7 @@ namespace RevGame.Endless
             }
             return true;
         }
+        /// <summary>返回无尽对局的交换手牌结果。</summary>
         public bool ExchangeCard(int kind)
         {
             if (Run.phase != EndlessPhase.Preparation || Run.disassemblyPoints < N("CardExchangePoints") || Run.hand.Count >= N("HandLimit"))

@@ -13,10 +13,12 @@ namespace RevGame.Data
     /// </summary>
     public sealed class RoundDef
     {
+        /// <summary>当前远征回合所在的章号，从一开始。</summary>
         public int Chapter
         {
             get;
         }
+        /// <summary>本章内的回合编号，从一开始。</summary>
         public int Round
         {
             get;
@@ -28,6 +30,7 @@ namespace RevGame.Data
         /// 成长只改运行期棋子，不修改所有单位共用的图鉴。
         /// </summary>
         public float HpScale => Balance.EnemyHpScale * Balance.EnemyHpMultiplier * (1f + Progress * Balance.EnemyHpGrowthPerRound);
+        /// <summary>根据本章推进进度给敌方基础攻击附加成长倍率。</summary>
         public float AttackScale => 1f + Progress * Balance.EnemyAttackGrowthPerRound;
         /// <summary>四档逐步开放选目标、收残血、压气和规避火力；移动冷却始终不缩短。</summary>
         public int Intelligence => LevelCatalog.GetIntelligence(Chapter, Round);
@@ -43,6 +46,7 @@ namespace RevGame.Data
         {
             get;
         }
+        /// <summary>保存章号、回合号、首领标志和敌方开局名单，供开战时装配。</summary>
         public RoundDef(int chapter, int round, bool isBoss, IReadOnlyList<PieceKind> enemyKinds)
         {
             Chapter = chapter;
@@ -50,6 +54,7 @@ namespace RevGame.Data
             IsBoss = isBoss;
             EnemyKinds = enemyKinds;
         }
+        /// <summary>把章号和回合写成可读文字，首领回合带额外标记。</summary>
         public override string ToString()
         {
             return "第 " + Chapter + " 章 · 第 " + Round + " 回合" + (IsBoss ? "（Boss）" : "");
@@ -58,10 +63,12 @@ namespace RevGame.Data
     /// <summary>一章的 Boss 阵容（来自 ChapterConfig）。</summary>
     public sealed class BossLineup
     {
+        /// <summary>首领起始阵容中这个位置采用的棋子兵种。</summary>
         public PieceKind Kind
         {
             get;
         }
+        /// <summary>提供配置装配中星级的当前值。</summary>
         public StarTier Star
         {
             get;
@@ -71,6 +78,7 @@ namespace RevGame.Data
         {
             get;
         }
+        /// <summary>用给定的种类、星级、尺寸建立首领阵容的初始状态。</summary>
         internal BossLineup(PieceKind kind, StarTier star, int[] sizes)
         {
             Kind = kind;
@@ -173,6 +181,7 @@ namespace RevGame.Data
         {
             return LevelCatalogInternals.PickReinforce(GameConfig.Current, deployedCount, intelligence);
         }
+        /// <summary>返回配置装配的章节所属结果。</summary>
         private static ChapterRule ChapterOf(int chapter)
         {
             ConfigSnapshot snapshot = GameConfig.Current;

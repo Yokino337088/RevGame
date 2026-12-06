@@ -9,6 +9,7 @@ using RevGame.Pieces;
 
 namespace RevGame.Battle
 {
+    /// <summary>集中处理眼位战术，供战术决策调用。</summary>
     public static class EyeTactics
     {
         /// <summary>检查整个身体。只有近战能进入敌空眼，且相邻每个敌群都必须只剩这一口实际空格气和一个眼。</summary>

@@ -30,23 +30,32 @@ namespace RevGame.View
         [Serializable]
         public sealed class Entry
         {
+            /// <summary>记录入口采用的分类，供后续分支选择。</summary>
             [Tooltip("棋子种类（9 种外形之一）")]
             public PieceKind kind;
+            /// <summary>保存星级，供棋子表现读取。</summary>
             [Tooltip("星级（1~3 星，立绘不同）")]
             public StarTier star;
+            /// <summary>保存阵营，供棋子表现读取。</summary>
             [Tooltip("阵营（玩家/敌方的待机帧是两套图）")]
             public GameSide side;
+            /// <summary>保存空闲帧的一组值，由棋子表现按索引使用。</summary>
             [Tooltip("待机动画帧（按顺序播放；为空则只显示首帧）")]
             public Sprite[] idleFrames;
+            /// <summary>保存帧间隔，供棋子表现读取。</summary>
             [Tooltip("待机动画每帧停留秒数")]
             public float frameInterval = 0.2f;
+            /// <summary>保存基础精灵图，供棋子表现读取。</summary>
             [Tooltip("底座图（可选，为空表示不显示底座）")]
             public Sprite baseSprite;
+            /// <summary>保存已锁定帧的一组值，由棋子表现按索引使用。</summary>
             [Tooltip("被锁死时叠在图上的标识帧（可选）")]
             public Sprite[] lockedFrames;
+            /// <summary>保存已锁定间隔，供棋子表现读取。</summary>
             [Tooltip("被锁死标识每帧停留秒数")]
             public float lockedInterval = 0.14f;
         }
+        /// <summary>保存条目的一组值，由棋子表现按索引使用。</summary>
         [SerializeField]
         private Entry[] entries = new Entry[0];
         /// <summary>按（种类, 星级, 阵营）查表；没有就返回 null（调用方判空，不抛异常）。</summary>

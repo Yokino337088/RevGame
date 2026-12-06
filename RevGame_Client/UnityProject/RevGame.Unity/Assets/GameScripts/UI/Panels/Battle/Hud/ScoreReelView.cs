@@ -19,19 +19,28 @@ namespace RevGame.UI
         [SerializeField] private float rowHeight = 46f;
         /// <summary>积分为0，倍率为2；倍率传入百分位整数，使动画避免浮点小数位抖动。</summary>
         [SerializeField] private int fractionalDigits;
+        /// <summary>负责显示小数点位的文字控件。</summary>
         [SerializeField] private Text decimalPoint;
+        /// <summary>保存位数的一组值，由远征战斗界面按索引使用。</summary>
         private static readonly string[] Digits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
         /// <summary>当前一轮滚动的起点/终点，仅由本组件持有；待显示目标变化不会重建这些数组。</summary>
         private float[] _from, _to;
+        /// <summary>保存已显示的一组值，由远征战斗界面按索引使用。</summary>
         private int[] _shown;
         // 高位不变时不反复写RectTransform，避免把静止数字也加入每帧Canvas重建。
         private float[] _paintedPosition;
+        /// <summary>保存抽取的动画引用，供远征战斗界面停止或替换本次播放。</summary>
         private Tween _roll;
+        /// <summary>保存目标，供远征战斗界面读取。</summary>
         private long _target = -1;
+        /// <summary>保存进度，供远征战斗界面读取。</summary>
         private float _progress;
+        /// <summary>判断此刻是否处于正在滚动状态。</summary>
         public bool IsRolling => _roll != null;
+        /// <summary>沿用目标作为当前目标数值，从同一处读取该值。</summary>
         public long TargetValue => _target;
 
+        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
         private void Awake()
         {
             _from = new float[lower.Length];
@@ -148,10 +157,12 @@ namespace RevGame.UI
             _roll?.Kill(false);
             _roll = null;
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             StopRoll();
         }
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             StopRoll();

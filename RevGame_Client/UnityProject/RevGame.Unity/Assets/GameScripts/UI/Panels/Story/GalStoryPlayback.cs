@@ -12,30 +12,52 @@ namespace RevGame.UI
     /// <summary>RevGame 专用的 Gal 交互。使用默认面板的舞台与打字机，按主线习惯推进并交由流程返回大厅。</summary>
     internal sealed class GalStoryPlayback : MonoBehaviour, IPointerClickHandler
     {
+        /// <summary>保存输入中音效，供剧情面板读取。</summary>
         private readonly StoryTypingSound _typingSound = new StoryTypingSound();
+        /// <summary>保存面板，供剧情面板读取。</summary>
         private RevGalPanel _panel;
+        /// <summary>保存视图，供剧情面板读取。</summary>
         private RevGalView _view;
+        /// <summary>保存会话，供剧情面板读取。</summary>
         private RevGalSession _session;
+        /// <summary>剧情面板处理返回大厅时调用的回调。</summary>
         private Action _returnHome;
+        /// <summary>保存 observation，供剧情面板读取。</summary>
         private IDisposable _observation;
+        /// <summary>保存推进，供剧情面板读取。</summary>
         private UnityEngine.UI.Button _advance;
+        /// <summary>保存关闭，供剧情面板读取。</summary>
         private UnityEngine.UI.Button _close;
+        /// <summary>负责显示推进标签的文字控件。</summary>
         private UnityEngine.UI.Text _advanceLabel;
+        /// <summary>负责绘制背景的图像控件。</summary>
         private UnityEngine.UI.Image _background;
+        /// <summary>负责绘制左侧的图像控件。</summary>
         private UnityEngine.UI.Image _left;
+        /// <summary>负责绘制中心的图像控件。</summary>
         private UnityEngine.UI.Image _center;
+        /// <summary>负责绘制右侧的图像控件。</summary>
         private UnityEngine.UI.Image _right;
+        /// <summary>保存阶段，供剧情面板读取。</summary>
         private RevGalStage _stage;
+        /// <summary>保存推进文字，供剧情面板读取。</summary>
         private string _advanceText;
+        /// <summary>保存可见长度，供剧情面板读取。</summary>
         private int _visibleLength;
+        /// <summary>保存上次点击帧，供剧情面板读取。</summary>
         private int _lastClickFrame = -1;
+        /// <summary>跟踪剧情面板的输入中是否成立。</summary>
         private bool _typing;
+        /// <summary>跟踪剧情面板的可见是否成立。</summary>
         private bool _visible;
+        /// <summary>跟踪剧情面板的首次音效待处理是否成立。</summary>
         private bool _firstSoundPending;
+        /// <summary>保存立绘 Lookahead 的键值映射，供剧情面板按键重复查询。</summary>
         private Dictionary<string, string> _portraitLookahead;
         // 前台和下一处已知差分最多各持一张图集。翻页后归还不再需要的租约。
         private readonly Dictionary<string, GameSpriteAtlasService.ScopedAtlasLease> _portraitAtlases = new Dictionary<string, GameSpriteAtlasService.ScopedAtlasLease>(StringComparer.Ordinal);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>负责显示说话者适用测试的文字控件。</summary>
         private UnityEngine.UI.Text _speakerForTest;
 #endif
 
@@ -111,6 +133,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>收到推进后把操作转交 TryAdvance，由它统一推进剧情面板。</summary>
         private void OnAdvance()
         {
             TryAdvance(true);
@@ -128,6 +151,7 @@ namespace RevGame.UI
             {
                 return false;
             }
+            // 同一帧的第二次点击不能重复推进，对白和结束节点各自走允许的入口。
             _lastClickFrame = Time.frameCount;
             if (frame.Kind == RevGalNodeKind.End)
             {
@@ -145,6 +169,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>面板关闭时收尾本页持有的显示状态和监听。</summary>
         private void OnClose()
         {
             if (CanReceiveInput())
@@ -153,6 +178,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>判断当前状态是否允许接收输入，为剧情面板提供操作许可。</summary>
         private bool CanReceiveInput()
         {
             return _visible && _panel != null && _panel.State == RevUIPanelState.Opened && !_panel.IsCovered
@@ -180,6 +206,7 @@ namespace RevGame.UI
             {
                 return null;
             }
+            // 先按稳定节点标识建立索引，再沿后续可读节点查下一张需要预热的立绘。
             var nodes = new Dictionary<string, RevGalNode>(StringComparer.Ordinal);
             foreach (var node in definition.Nodes)
             {
@@ -206,6 +233,7 @@ namespace RevGame.UI
             return result;
         }
 
+        /// <summary>更新立绘图集。</summary>
         private void UpdatePortraitAtlases(RevGalFrame frame)
         {
             if (_portraitLookahead == null)
@@ -231,6 +259,7 @@ namespace RevGame.UI
                 _portraitAtlases.Remove(stale);
             }
 
+            // 执行停留，处理本次剧情面板操作。
             void Hold(string name)
             {
                 if (name != null && !_portraitAtlases.ContainsKey(name))
@@ -240,6 +269,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>检查当前剧情面板是否包含必需精灵图。</summary>
         private static bool HasRequiredSprite(UnityEngine.UI.Image image, string path)
         {
             return string.IsNullOrEmpty(path) || (image != null && image.enabled && image.sprite != null);
@@ -251,12 +281,18 @@ namespace RevGame.UI
             && SpriteReady(_background, _stage.Background) && SpriteReady(_left, _stage.Left)
             && SpriteReady(_center, _stage.Center) && SpriteReady(_right, _stage.Right);
 
+        /// <summary>剧情面板读取的可见说话者适用测试，由当前实例提供。</summary>
         internal string VisibleSpeakerForTest => _speakerForTest != null && _speakerForTest.isActiveAndEnabled ? _speakerForTest.text : "";
+        /// <summary>剧情面板读取的背景精灵图适用测试，由当前实例提供。</summary>
         internal string BackgroundSpriteForTest => VisibleSpriteName(_background);
+        /// <summary>剧情面板读取的左侧精灵图适用测试，由当前实例提供。</summary>
         internal string LeftSpriteForTest => VisibleSpriteName(_left);
+        /// <summary>剧情面板读取的中心精灵图适用测试，由当前实例提供。</summary>
         internal string CenterSpriteForTest => VisibleSpriteName(_center);
+        /// <summary>剧情面板读取的右侧精灵图适用测试，由当前实例提供。</summary>
         internal string RightSpriteForTest => VisibleSpriteName(_right);
 
+        /// <summary>推进适用测试。</summary>
         internal bool AdvanceForTest(string expectedNode)
         {
             if (!string.IsNullOrEmpty(expectedNode) && _session?.Frame.Id != expectedNode)
@@ -266,6 +302,7 @@ namespace RevGame.UI
             return TryAdvance(false);
         }
 
+        /// <summary>返回剧情面板的精灵图就绪结果。</summary>
         private static bool SpriteReady(UnityEngine.UI.Image image, string path)
         {
             string name = VisibleSpriteName(image);
@@ -277,6 +314,7 @@ namespace RevGame.UI
             return name == expected && image.canvasRenderer.GetAlpha() >= .99f;
         }
 
+        /// <summary>返回剧情面板的可见精灵图名称结果。</summary>
         private static string VisibleSpriteName(UnityEngine.UI.Image image)
         {
             if (image == null || !image.isActiveAndEnabled || image.sprite == null)
@@ -289,6 +327,7 @@ namespace RevGame.UI
         }
 #endif
 
+        /// <summary>更新当前剧情面板。</summary>
         private void Update()
         {
             if (!CanReceiveInput())
@@ -311,11 +350,13 @@ namespace RevGame.UI
             _typing = !_panel.TextComplete;
         }
 
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             _typingSound.Stop();
         }
 
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             _observation?.Dispose();

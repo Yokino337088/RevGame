@@ -7,6 +7,7 @@ using UnityEngine;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的首领预览相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         /// <summary>当前活主将的出场重播。复用正式入场序列，阶段/生命/占格/积分不变，播放结束恢复准备或战斗。</summary>

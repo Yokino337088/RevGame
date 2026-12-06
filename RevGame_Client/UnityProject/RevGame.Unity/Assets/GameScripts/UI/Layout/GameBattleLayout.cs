@@ -8,6 +8,7 @@ using UnityEngine;
 
 namespace RevGame.UI
 {
+    /// <summary>集中处理游戏战斗布局，供本模块调用。</summary>
     public static class GameBattleLayout
     {
         /// <summary>项目唯一 UI 设计基准；屏幕与窗口尺寸变化时，画布和棋盘都保持这套比例。</summary>
@@ -16,10 +17,15 @@ namespace RevGame.UI
         /// <summary>各区互不重叠；左右区再按高度比例分配控件，屏幕缩放时不会积累位移。</summary>
         public struct Regions
         {
+            /// <summary>保存安全区，供本模块读取。</summary>
             public Rect Safe;
+            /// <summary>保存左侧，供本模块读取。</summary>
             public Rect Left;
+            /// <summary>保存右侧，供本模块读取。</summary>
             public Rect Right;
+            /// <summary>保存棋盘，供本模块读取。</summary>
             public Rect Board;
+            /// <summary>保存文件头，供本模块读取。</summary>
             public Rect Header;
         }
         /// <summary>读取 Revolution 的屏幕安全区，设备模拟器和真机使用同一归一化坐标口径。</summary>

@@ -12,29 +12,41 @@ namespace RevGame.Endless
     [Serializable]
     public sealed class EndlessRecordBook
     {
+        /// <summary>保存版本，供无尽对局读取；保存进化遮罩，供无尽对局读取；保存皮肤遮罩，供无尽对局读取。</summary>
         public int version = 1, evolutionMask, skinMask = 1;
+        /// <summary>收集无尽对局当前使用的记录条目。</summary>
         public List<EndlessRecord> records = new List<EndlessRecord>();
+        /// <summary>保存最优依难度的一组值，由无尽对局按索引使用。</summary>
         public EndlessRecord[] bestByDifficulty = new EndlessRecord[3];
     }
+    /// <summary>集中处理无尽模式记录，供无尽对局调用。</summary>
     [Serializable]
     public sealed class EndlessRecord
     {
+        /// <summary>保存运行标识，供无尽对局读取；保存标题，供无尽对局读取。</summary>
         public string runId, title;
+        /// <summary>保存版本，供无尽对局读取；保存难度，供无尽对局读取；保存随机种子，供无尽对局读取；保存循环，供无尽对局读取；保存击杀，供无尽对局读取。</summary>
         public int version, difficulty, seed, circuits, kills;
+        /// <summary>单位为秒。</summary>
         public float seconds;
+        /// <summary>保存积分，供无尽对局读取。</summary>
         public long score;
     }
+    /// <summary>集中处理无尽模式服务，供无尽对局调用。</summary>
     public sealed partial class EndlessService
     {
+        /// <summary>查找记录文件名称时使用的固定键值。</summary>
         private const string RecordFileName = "endless-records-v1.json";
         /// <summary>本局最近一次战绩记账失败，重新记账或切换棋局后清除。</summary>
         public bool RecordSavePending { get; private set; }
 
+        /// <summary>读取记录，并通过输出参数带回本次判断所需的结果。</summary>
         public static EndlessRecordBook ReadRecords()
         {
             return ReadRecords(Path.Combine(Application.persistentDataPath, RecordFileName), out _);
         }
 
+        /// <summary>读取记录，并通过输出参数带回本次判断所需的结果。</summary>
         private static EndlessRecordBook ReadRecords(string path, out bool fromBackup)
         {
             if (!RevFileSave.Exists(path))
@@ -45,6 +57,7 @@ namespace RevGame.Endless
             return RevFileSave.Read(path, DecodeRecords, out fromBackup);
         }
 
+        /// <summary>解码记录。</summary>
         private static EndlessRecordBook DecodeRecords(string json)
         {
             var book = JsonUtility.FromJson<EndlessRecordBook>(json);

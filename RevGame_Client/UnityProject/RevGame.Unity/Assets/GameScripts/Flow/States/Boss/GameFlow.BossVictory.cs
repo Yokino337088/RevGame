@@ -11,8 +11,10 @@ using UnityEngine;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的首领胜利相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
+        /// <summary>场景流程读取的首领胜利时序，由当前实例提供。</summary>
         private static readonly RevSequenceDefinition BossVictorySequence = RevSequence.Create("Boss击败章节演出", RevSequenceConcurrency.RejectPerSource)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().VictoryFocusAsync(), "慢动作主将特写", cancelOnFailure: true)
             .WaitTask(ctx => ctx.SourceAs<GameFlow>().VictoryDeathAsync(), "本章专属死亡", cancelOnFailure: true)
@@ -24,27 +26,38 @@ namespace RevGame.Flow
             .OnCancelled(run => run.Context.SourceAs<GameFlow>().FinishVictory(false))
             .Build();
 
+        /// <summary>保存胜利执行器，供场景流程读取。</summary>
         private RevSequenceRunner _victoryRunner;
+        /// <summary>保存胜利处理，供场景流程读取。</summary>
         private RevSequenceHandle _victoryHandle;
+        /// <summary>保存胜利信息，供场景流程读取。</summary>
         private BossDefeatedInfo _victoryInfo;
+        /// <summary>保存胜利棋盘，供场景流程读取。</summary>
         private BoardView _victoryBoard;
+        /// <summary>保存胜利表现，供场景流程读取。</summary>
         private GamePresentation _victoryPresentation;
+        /// <summary>保存胜利补间动画的动画引用，供场景流程停止或替换本次播放。</summary>
         private Tween _victoryTween;
         /// <summary>本次演出独有的声音句柄；取消只停止自己，不能停止其它业务音效。</summary>
         private RevSoundHandle _victorySound;
         /// <summary>本章解体重音的独立句柄，取消时不影响场景已登记的其它技能声音。</summary>
         private RevSoundHandle _victoryContact;
+        /// <summary>保存胜利旧时间缩放，供场景流程读取。</summary>
         private float _victoryOldTimeScale;
+        /// <summary>保存胜利版本，供场景流程读取。</summary>
         private int _victoryVersion;
         /// <summary>只有本演出启动的剧情才由取消收尾关闭，避免误关其它开发预览。</summary>
         private int _victoryStoryVersion;
         /// <summary>开发GM仅预览表现；不派结算完成、不写剧情进度、不加积分，结束还原活棋。</summary>
         private bool _victoryPreview;
+        /// <summary>标记是否首领胜利播放中。</summary>
         public bool IsBossVictoryPlaying
         {
             get; private set;
         }
+        /// <summary>读取当前首领胜利阶段，由所属对象在状态变化时更新。</summary>
         public string BossVictoryStage { get; private set; } = "idle";
+        /// <summary>跟踪场景流程的最终首领剧情已显示是否成立。</summary>
         public bool FinalBossStoryShown
         {
             get; private set;
@@ -61,6 +74,7 @@ namespace RevGame.Flow
             _victoryPreview = false;
             StartVictorySequence(info);
         }
+        /// <summary>启动胜利时序。</summary>
         private void StartVictorySequence(BossDefeatedInfo info)
         {
             _victoryInfo = info;
@@ -75,10 +89,12 @@ namespace RevGame.Flow
             RevMono.AddUpdate(TickVictorySequence, owner: this);
             _victoryHandle = _victoryRunner.Play(BossVictorySequence, this);
         }
+        /// <summary>推进胜利时序。</summary>
         private void TickVictorySequence()
         {
             _victoryRunner?.Tick(Time.unscaledDeltaTime);
         }
+        /// <summary>提供场景流程中胜利中心的当前值。</summary>
         private Vector3 VictoryCenter
         {
             get
@@ -86,6 +102,7 @@ namespace RevGame.Flow
                 return _victoryInfo.Position.ToWorldPosition(Consts.CellSize, Consts.BoardOriginOffset) + new Vector3(_victoryInfo.BodySize - 1, _victoryInfo.BodySize - 1, 0) * Consts.CellSize * .5f;
             }
         }
+        /// <summary>执行胜利焦点，处理本次场景流程操作。</summary>
         private async RevTask VictoryFocusAsync()
         {
             BossVictoryStage = "focus";
@@ -127,6 +144,7 @@ namespace RevGame.Flow
             _victoryBoard.ReleaseVictoryBoss();
             Time.timeScale = _victoryOldTimeScale;
         }
+        /// <summary>执行胜利波次，处理本次场景流程操作。</summary>
         private async RevTask VictoryWaveAsync()
         {
             BossVictoryStage = "wave";
@@ -139,6 +157,7 @@ namespace RevGame.Flow
             // 胜利弹幕也只在镜头回到棋盘全景之后显示。
             _victoryPresentation.ClearBossFocus();
         }
+        /// <summary>执行胜利横幅，处理本次场景流程操作。</summary>
         private async RevTask VictoryBannerAsync()
         {
             BossVictoryStage = "banner-loading";
@@ -167,6 +186,7 @@ namespace RevGame.Flow
             await VictoryTweenAsync(2.2f, _ => { });
             RevUI.Close<BossVictoryPanel>();
         }
+        /// <summary>返回场景流程的胜利剧情结果。</summary>
         private async RevTask VictoryStoryAsync()
         {
             if (_victoryPreview)
@@ -217,6 +237,7 @@ namespace RevGame.Flow
                 _victoryTween = null;
             }
         }
+        /// <summary>检查胜利版本，将不符合规则的情况汇报给调用方。</summary>
         private void CheckVictoryVersion(int version)
         {
             if (_disposed || !IsBossVictoryPlaying || version != _victoryVersion)
@@ -253,6 +274,7 @@ namespace RevGame.Flow
                 SetPrepareHidden(false);
             }
         }
+        /// <summary>完成胜利。</summary>
         private void FinishVictory(bool success)
         {
             if (!IsBossVictoryPlaying)
@@ -285,6 +307,7 @@ namespace RevGame.Flow
                 RevEvent.DispatchEvent<BossDefeatedInfo>(Events.BossVictoryPresentationFinished, info);
             }
         }
+        /// <summary>取消首领胜利。</summary>
         private void CancelBossVictory()
         {
             if (!IsBossVictoryPlaying)

@@ -19,16 +19,25 @@ namespace RevGame.UI
         private const float DialoguePadding = 4f;
         /// <summary>绑定对话卡标题、说话人、正文与阅读进度，均仅显示当前帧。</summary>
         [RevBind] private Text _title;
+        /// <summary>由面板绑定阶段填入的说话者控件引用。</summary>
         [RevBind] private Text _speaker;
+        /// <summary>由面板绑定阶段填入的对白控件引用。</summary>
         [RevBind] private Text _dialogue;
+        /// <summary>由面板绑定阶段填入的计数控件引用。</summary>
         [RevBind] private Text _counter;
         /// <summary>剧情表情立绘，面板关闭必须清Sprite引用再归还表情图集。</summary>
         [RevBind] private Image _guide;
+        /// <summary>预制体中 DialogueCard 对应的手牌节点，由面板在绑定阶段取得。</summary>
         [RevBind("DialogueCard")] private RectTransform _card;
+        /// <summary>预制体中 btnSkip 对应的跳过节点，由面板在绑定阶段取得。</summary>
         [RevBind("btnSkip")] private RectTransform _skip;
+        /// <summary>保存引导锚点，供剧情面板读取。</summary>
         private Rect _guideAnchors;
+        /// <summary>保存手牌锚点，供剧情面板读取。</summary>
         private Rect _cardAnchors;
+        /// <summary>保存跳过锚点，供剧情面板读取。</summary>
         private Rect _skipAnchors;
+        /// <summary>保存上次安全区范围，供剧情面板读取。</summary>
         private Rect _lastSafeArea;
         /// <summary>上次排版的视图尺寸，等比例调整窗口时也需要重新测量正文。</summary>
         private Vector2 _lastViewSize;
@@ -44,6 +53,7 @@ namespace RevGame.UI
         private bool _isLastLine;
         /// <summary>跳过确认仅属于本次阅读，关窗或销毁时释放整屏遮挡。</summary>
         private GameConfirmation _skipConfirmation;
+        /// <summary>跟踪剧情面板的布局就绪是否成立。</summary>
         private bool _layoutReady;
         /// <summary>只保存自己创建的Tween/音效句柄，换句、关闭、销毁均收尾，绝不KillAll。</summary>
         private Tween _typing;
@@ -52,11 +62,13 @@ namespace RevGame.UI
         {
             get; private set;
         }
+        /// <summary>剧情面板读取的引导已打包，由当前实例提供。</summary>
         public bool GuidePacked => _guide != null && _guide.sprite != null && _guide.sprite.packed;
         /// <summary>换句或离开面板时回收本视图的字幕音效。</summary>
         private readonly StoryTypingSound _typingSound = new StoryTypingSound();
         /// <summary>缓存当前播放代次与行号，重复落屏不重启动画，新篇章同下标仍能刷新。</summary>
         private int _version = -1;
+        /// <summary>保存索引，供剧情面板读取。</summary>
         private int _index = -1;
         /// <summary>已显示Unicode文字元素数量，用于自动化观察打字进度。</summary>
         public int VisibleCharacters
@@ -175,11 +187,13 @@ namespace RevGame.UI
             rect.anchorMax = new Vector2(rect.anchorMax.x, top);
         }
 
+        /// <summary>读取锚点。</summary>
         private static Rect ReadAnchors(RectTransform rect)
         {
             return new Rect(rect.anchorMin, rect.anchorMax - rect.anchorMin);
         }
 
+        /// <summary>设置安全区锚点。</summary>
         private static void SetSafeAnchors(RectTransform rect, Rect design, Rect safe)
         {
             rect.anchorMin = safe.position + Vector2.Scale(design.min, safe.size);

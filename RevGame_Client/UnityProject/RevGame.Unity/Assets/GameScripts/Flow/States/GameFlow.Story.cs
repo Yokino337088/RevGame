@@ -13,11 +13,13 @@ namespace RevGame.Flow
     {
         /// <summary>全局流程自己的资源引用；只在重试或Dispose释放，不随章节重复加载。</summary>
         private RevResHandle _storyHandle;
+        /// <summary>保存剧情书，供场景流程读取。</summary>
         private StoryBook _storyBook;
         /// <summary>仅当前篇章使用的立绘随面板存活。</summary>
         private GamePortraitScope _storyPortraits;
         /// <summary>当前播放篇章及从0开始的行号；未播放时篇章为空。</summary>
         private StoryBook.Episode _episode;
+        /// <summary>保存剧情行，供场景流程读取。</summary>
         private int _storyLine;
         /// <summary>开发预览可以在当前场景独立加载章节背景；正式流程等待场景交付。</summary>
         private bool _storyPreview;
@@ -25,6 +27,7 @@ namespace RevGame.Flow
         private int _storyVersion;
         /// <summary>Busy从等待加载起就阻塞底层；Visible只在UI实际打开后允许翻页。</summary>
         private bool _storyBusy;
+        /// <summary>跟踪场景流程的剧情可见是否成立。</summary>
         private bool _storyVisible;
         /// <summary>只在玩家读到末句并点击后执行一次，取消播放绝不能把它当正常完成。</summary>
         private Action _storyCompleted;
@@ -37,6 +40,7 @@ namespace RevGame.Flow
         }
         /// <summary>重播不写首次教学完成标记；返回大厅或正常收尾清除。</summary>
         private bool _tutorialReplay;
+        /// <summary>标记是否剧情播放中。</summary>
         public bool IsStoryPlaying
         {
             get
@@ -44,6 +48,7 @@ namespace RevGame.Flow
                 return _storyBusy;
             }
         }
+        /// <summary>提供场景流程中剧情标识的当前值。</summary>
         public string StoryId
         {
             get
@@ -51,6 +56,7 @@ namespace RevGame.Flow
                 return _episode == null ? string.Empty : _episode.Id;
             }
         }
+        /// <summary>提供场景流程中剧情行的当前值。</summary>
         public int StoryLine
         {
             get
@@ -58,6 +64,7 @@ namespace RevGame.Flow
                 return _storyLine;
             }
         }
+        /// <summary>提供场景流程中剧情内容的当前值。</summary>
         public StoryBook StoryContent
         {
             get
@@ -210,6 +217,7 @@ namespace RevGame.Flow
             }
         }
 
+        /// <summary>启动教学序章介绍。</summary>
         private void BeginTutorialIntroduction()
         {
             PlayStory("tutorial", () =>
@@ -358,6 +366,7 @@ namespace RevGame.Flow
             }
             catch (Exception error) { RevLog.Exception(error, "剧情错误提示打开失败", "RevGame"); }
         }
+        /// <summary>返回场景流程的剧情帧结果。</summary>
         private StoryPanel.Frame StoryFrame()
         {
             var portrait = _storyBook.ResolvePortraitReference(_episode, _episode.Lines[_storyLine], out int index);
@@ -400,6 +409,7 @@ namespace RevGame.Flow
             completed?.Invoke();
             return true;
         }
+        /// <summary>取消剧情。</summary>
         private void CancelStory()
         {
             ++_storyVersion;
@@ -420,6 +430,7 @@ namespace RevGame.Flow
             {
                 return false;
             }
+            // 先走正常开战验证，确认本局确实进入战斗后再提交教学完成状态。
             if (!RevServices.GetRequired<IBattleService>().StartBattle())
             {
                 return false;

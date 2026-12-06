@@ -17,19 +17,26 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式场地中的站位相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
+        /// <summary>保存站位精灵图，供无尽场地表现读取。</summary>
         [Tooltip("六章落子提示原图（Art/Board），由无尽资产生成器装配。")]
         [SerializeField] private Sprite placementSprite;
+        /// <summary>无尽场地表现为站位材质使用的材质。</summary>
         [Tooltip("六章 PlacementMagic 共享材质，由无尽资产生成器装配；运行时只用参数块，不克隆。")]
         [SerializeField] private Material placementMaterial;
         /// <summary>六章高亮层的排序（BoardCell 预制体里是 5）：盖在棋盘和外围敌潮上，压在棋子（9 以上）下面。</summary>
         private const int PlacementSortingOrder = 5;
+        /// <summary>缓存着色器属性 _CellSize 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int CellSizeId = Shader.PropertyToID("_CellSize");
+        /// <summary>缓存着色器属性 _Origin 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int OriginId = Shader.PropertyToID("_Origin");
+        /// <summary>缓存着色器属性 _MainTex 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         /// <summary>81 个提示格，下标 = y * 9 + x。随竞技场复用，只建一次。</summary>
         private SpriteRenderer[] _placementCells;
+        /// <summary>保存站位属性，供无尽场地表现读取。</summary>
         private MaterialPropertyBlock _placementProperties;
         /// <summary>上次刷新的状态指纹与图集绑定版本；都没变就跳过重算。</summary>
         private int _placementSignature = int.MinValue, _placementBinding = -1;

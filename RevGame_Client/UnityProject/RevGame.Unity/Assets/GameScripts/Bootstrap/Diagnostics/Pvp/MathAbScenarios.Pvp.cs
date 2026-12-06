@@ -9,6 +9,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现 MathAB 资源包测试场景中的对战相关逻辑，和同名的其他部分一起使用。</summary>
     internal static partial class MathAbScenarios
     {
         /// <summary>固定黑方输入的交叉点。数组下标是第几轮黑方落子，格号为 y×9+x。</summary>

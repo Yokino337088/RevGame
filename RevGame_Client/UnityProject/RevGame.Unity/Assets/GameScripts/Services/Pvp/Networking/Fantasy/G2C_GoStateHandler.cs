@@ -9,6 +9,7 @@ namespace Fantasy
     // 当前安装的 Fantasy 2026.1.2003 两端统一使用 Message<T>；旧技能中的双泛型签名不适用。
     public sealed class G2C_GoStateHandler : Message<G2C_GoState>
     {
+        /// <summary>执行当前对战会话，等待该异步操作结束后交付结果。</summary>
         protected override async FTask Run(Session session, G2C_GoState message)
         {
             FantasyGoTransport.Active?.Receive(session, message.State);

@@ -17,11 +17,17 @@ namespace RevGame.Bootstrap
     {
         /// <summary>当前夹具持有原始输入，退出时逐项还原；不修改对白、表情文件或材质资产。</summary>
         private static StoryBook.Episode _episode;
+        /// <summary>保存篇章立绘，供诊断用例读取；保存行立绘，供诊断用例读取。</summary>
         private static Sprite _episodePortrait, _linePortrait;
+        /// <summary>保存篇章参考，供诊断用例读取；保存行参考，供诊断用例读取。</summary>
         private static GamePortraitReference _episodeReference, _lineReference;
+        /// <summary>保存表情，供诊断用例读取。</summary>
         private static int _expression;
+        /// <summary>保存大厅，供诊断用例读取。</summary>
         private static LobbySceneView _lobby;
+        /// <summary>保存偏移，供诊断用例读取。</summary>
         private static Vector3 _offset;
+        /// <summary>跟踪诊断用例的大厅预览是否成立。</summary>
         private static bool _lobbyPreview;
 
         /// <summary>fixture取none/episode/line/default，分别验证表情回退、篇章覆盖、逐句覆盖及默认图。</summary>

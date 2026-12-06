@@ -14,9 +14,13 @@ namespace RevGame.Pvp
     /// </summary>
     public sealed class PvpLanGameChecks : IDisposable
     {
+        /// <summary>保存配置，供诊断用例读取。</summary>
         private readonly PvpConfig _config;
+        /// <summary>跟踪诊断用例的 AI 助手是否成立。</summary>
         private readonly bool _agents;
+        /// <summary>跟踪诊断用例的长游戏是否成立。</summary>
         private readonly bool _longGame;
+        /// <summary>跟踪诊断用例的分析是否成立。</summary>
         private readonly bool _analysis;
         // 是否运行本次决斗分支；旧围棋回归仍使用原路径。
         private readonly bool _duel;
@@ -24,22 +28,29 @@ namespace RevGame.Pvp
         private readonly bool _duelTestEntry;
         // 对账验收延长决斗到真实终局。错误样本测试只改白方发出的对账值，原生命令和快照均不变。
         private readonly bool _duelHashAudit;
+        /// <summary>跟踪诊断用例的决斗哈希不一致是否成立。</summary>
         private readonly bool _duelHashMismatch;
         // 画面验收时借用空闲场景的 PvP 服务作为黑方。仅夹具创建的端点由夹具直接 Dispose。
         private readonly PvpService _visibleHost;
         // 手动准备验收只给夹具白方接收测试操作，玩家黑方仍用正式 UI。
         private readonly bool _manualPreparation;
+        /// <summary>跟踪诊断用例的客方加载已释放是否成立。</summary>
         private bool _guestLoadReleased;
         // 只读客端自己的回执，测试不可假设宿主先收到 Choosing 就等于白方可操作。
         internal bool GuestCanPick => _guest?.DuelCanPick == true;
         // Dispose 会清理服务的局内计数，报告保留最后一次观测。
         private int _hostMatchedFrame, _guestMatchedFrame, _hostMismatchFrame, _guestMismatchFrame;
+        /// <summary>保存主方已确认，供诊断用例读取；保存客方已确认，供诊断用例读取；保存权威端黑方报告，供诊断用例读取；保存权威端白方报告，供诊断用例读取。</summary>
         private int _hostAcknowledged, _guestAcknowledged, _authorityBlackReports, _authorityWhiteReports;
+        /// <summary>保存主方决斗帧，供诊断用例读取；保存客方决斗帧，供诊断用例读取；保存主方决斗哈希，供诊断用例读取；保存客方决斗哈希，供诊断用例读取；保存决斗终态帧，供诊断用例读取；保存首次周期已匹配帧，供诊断用例读取。</summary>
         private int _hostDuelFrame, _guestDuelFrame, _hostDuelHash, _guestDuelHash, _duelTerminalFrame, _firstPeriodicMatchedFrame;
+        /// <summary>保存主方决斗错误，供诊断用例读取；保存客方决斗错误，供诊断用例读取。</summary>
         private string _hostDuelError = "", _guestDuelError = "";
         // 双方收到分歧后，跨过三个逻辑帧的墙钟时间再核对双方没有继续推进。
         private double _duelMismatchObservedAt;
+        /// <summary>保存主方帧时刻不一致，供诊断用例读取；保存客方帧时刻不一致，供诊断用例读取。</summary>
         private int _hostFrameAtMismatch, _guestFrameAtMismatch;
+        /// <summary>跟踪诊断用例的冻结之后不一致是否成立。</summary>
         private bool _frozenAfterMismatch;
         // 两席分别观察到本机预测先于该端已确认位置，退出后留作结构化验收证据。
         private bool _hostPredictedMotion;
@@ -47,22 +58,38 @@ namespace RevGame.Pvp
         private bool _guestPredictedMotion;
         // 两端已核对的布置棋谱序号；下一手必须等双方同步才提交。
         private int _duelSeedSequence;
+        /// <summary>供诊断用例执行业务操作和读取状态的主方服务引用。</summary>
         private PvpService _host;
+        /// <summary>供诊断用例执行业务操作和读取状态的客方服务引用。</summary>
         private PvpService _guest;
+        /// <summary>保存截止时间，供诊断用例读取。</summary>
         private double _deadline;
+        /// <summary>保存步骤，供诊断用例读取。</summary>
         private int _step;
+        /// <summary>跟踪诊断用例的已释放是否成立。</summary>
         private bool _disposed;
 
+        /// <summary>跟踪诊断用例的完成是否成立。</summary>
         public bool Complete { get; private set; }
+        /// <summary>跟踪诊断用例的已通过是否成立。</summary>
         public bool Passed { get; private set; }
+        /// <summary>跟踪诊断用例的已清理是否成立。</summary>
         public bool Cleaned { get; private set; }
+        /// <summary>读取当前详情，由所属对象在状态变化时更新。</summary>
         public string Detail { get; private set; } = "尚未开始";
+        /// <summary>读取当前断言，由所属对象在状态变化时更新。</summary>
         public int Assertions { get; private set; }
+        /// <summary>读取当前主方时序，由所属对象在状态变化时更新。</summary>
         public int HostSequence { get; private set; }
+        /// <summary>读取当前客方时序，由所属对象在状态变化时更新。</summary>
         public int GuestSequence { get; private set; }
+        /// <summary>读取当前主方哈希，由所属对象在状态变化时更新。</summary>
         public string HostHash { get; private set; } = string.Empty;
+        /// <summary>读取当前客方哈希，由所属对象在状态变化时更新。</summary>
         public string GuestHash { get; private set; } = string.Empty;
+        /// <summary>读取当前胜方，由所属对象在状态变化时更新。</summary>
         public string Winner { get; private set; } = string.Empty;
+        /// <summary>读取当前黑方提子数，由所属对象在状态变化时更新。</summary>
         public int BlackCaptures { get; private set; }
 
         // 仅允许 HUD 验收控制它自己创建的可见测试房间。
@@ -141,6 +168,7 @@ namespace RevGame.Pvp
             };
         }
 
+        /// <summary>启动当前诊断用例，并通过输出参数带回本次判断所需的结果。</summary>
         public bool Start(out string reason)
         {
             if (_disposed || _host != null || _config == null)
@@ -184,6 +212,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>推进当前诊断用例。</summary>
         public void Tick()
         {
             if (Complete || _disposed || _host == null)
@@ -589,6 +618,7 @@ namespace RevGame.Pvp
             CompleteDuelHashCheck("P2P UTP 周期和终局对账通过，终局帧=" + _duelTerminalFrame + "，每席样本=" + expectedSamples);
         }
 
+        /// <summary>完成决斗哈希检查。</summary>
         private void CompleteDuelHashCheck(string detail)
         {
             Passed = true;
@@ -597,6 +627,7 @@ namespace RevGame.Pvp
             Dispose();
         }
 
+        /// <summary>返回诊断用例的已同步结果。</summary>
         private bool Synced(int sequence)
         {
             if (_host.Core == null || _guest.Core == null || _host.Core.Sequence < sequence || _guest.Core.Sequence < sequence)
@@ -607,11 +638,13 @@ namespace RevGame.Pvp
                 "第 " + sequence + " 手双方序号或完整状态指纹不一致");
         }
 
+        /// <summary>提交当前诊断用例。</summary>
         private bool Submit(PvpService service, GoAction action, int x = -1, int y = -1)
         {
             return Check(service.Submit(action, x, y), "提交 " + action + " 失败：" + service.Status);
         }
 
+        /// <summary>执行抓帧状态，处理本次诊断用例操作。</summary>
         private void CaptureState()
         {
             // 离开会清空房主棋局；保留退出前最后一次非空值，报告仍能核对最终双方指纹。
@@ -627,6 +660,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>检查当前诊断用例。</summary>
         private bool Check(bool condition, string reason)
         {
             if (!condition)
@@ -638,12 +672,14 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>执行下一个，处理本次诊断用例操作。</summary>
         private void Next(string detail)
         {
             _step++;
             Detail = detail;
         }
 
+        /// <summary>执行失败，处理本次诊断用例操作。</summary>
         private void Fail(string reason)
         {
             Complete = true;
@@ -652,6 +688,7 @@ namespace RevGame.Pvp
             Dispose();
         }
 
+        /// <summary>检查当前诊断用例是否包含对端。</summary>
         private static bool HasPeer(LanPeerTransport transport, string id)
         {
             foreach (LanPeerInfo peer in transport.Peers)
@@ -664,6 +701,7 @@ namespace RevGame.Pvp
             return false;
         }
 
+        /// <summary>诊断用例读取的当前时刻，由当前实例提供。</summary>
         private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         // 结束两个端点。共享的场景服务沿玩家退房入口清理，其所有权仍归 PvP 域。

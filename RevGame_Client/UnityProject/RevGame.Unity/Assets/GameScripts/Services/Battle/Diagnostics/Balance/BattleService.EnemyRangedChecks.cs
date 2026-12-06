@@ -9,6 +9,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的敌方远程检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>仅离线或非Play编辑态执行；覆盖全职业/星级/阵营/大小棋，检查预测与实际扣血一致。</summary>

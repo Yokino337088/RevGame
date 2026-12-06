@@ -7,26 +7,40 @@ using UnityEngine;
 
 namespace RevGame.Pvp.Networking
 {
+    /// <summary>本部分集中实现局域网对端传输中的探测相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class LanPeerTransport
     {
         /// <summary>发现包只携带会话标识、显示名和临时端口，绝不携带完整棋谱、账号凭据或硬件标识。</summary>
         [Serializable]
         private sealed class DiscoveryPacket
         {
+            /// <summary>保存魔法，供对战会话读取。</summary>
             public string magic;
+            /// <summary>保存版本，供对战会话读取。</summary>
             public int version;
+            /// <summary>记录探测消息包采用的分类，供后续分支选择。</summary>
             public string kind;
+            /// <summary>保存标识，供对战会话读取。</summary>
             public string id;
+            /// <summary>保存目标，供对战会话读取。</summary>
             public string target;
+            /// <summary>保存名称，供对战会话读取。</summary>
             public string name;
+            /// <summary>保存设备名称，供对战会话读取。</summary>
             public string deviceName;
+            /// <summary>保存设备数据模型，供对战会话读取。</summary>
             public string deviceModel;
+            /// <summary>保存控制端口，供对战会话读取。</summary>
             public int controlPort;
+            /// <summary>保存传输端口，供对战会话读取。</summary>
             public int transportPort;
+            /// <summary>保存票据，供对战会话读取。</summary>
             public string ticket;
+            /// <summary>跟踪对战会话的忙碌是否成立。</summary>
             public bool busy;
         }
 
+        /// <summary>刷新广播。</summary>
         private void RefreshBroadcasts()
         {
             _broadcasts.Clear();
@@ -63,6 +77,7 @@ namespace RevGame.Pvp.Networking
             AddBroadcast(IPAddress.Parse("127.255.255.255"));
         }
 
+        /// <summary>添加广播。</summary>
         private void AddBroadcast(IPAddress address)
         {
             if (_broadcasts.Exists(endpoint => endpoint.Address.Equals(address)))
@@ -72,6 +87,7 @@ namespace RevGame.Pvp.Networking
             _broadcasts.Add(new IPEndPoint(address, _options.DiscoveryPort));
         }
 
+        /// <summary>返回对战会话的生成消息包结果。</summary>
         private DiscoveryPacket MakePacket(string kind, string target, string ticket)
         {
             return new DiscoveryPacket
@@ -92,6 +108,7 @@ namespace RevGame.Pvp.Networking
             };
         }
 
+        /// <summary>执行广播，处理本次对战会话操作。</summary>
         private void Broadcast()
         {
             byte[] bytes = _utf8.GetBytes(JsonUtility.ToJson(MakePacket("hello", string.Empty, string.Empty)));
@@ -101,6 +118,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>发送控制。</summary>
         private void SendControl(string kind, LanPeerInfo peer, string ticket)
         {
             if (_control == null || peer == null || !IPAddress.TryParse(peer.Address, out IPAddress address))
@@ -111,6 +129,7 @@ namespace RevGame.Pvp.Networking
             SendDatagram(bytes, new IPEndPoint(address, peer.ControlPort));
         }
 
+        /// <summary>发送数据报。</summary>
         private void SendDatagram(byte[] bytes, IPEndPoint endpoint)
         {
             try
@@ -124,6 +143,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>返回对战会话的接收数据报结果。</summary>
         private void ReceiveDatagrams(Socket socket)
         {
             if (socket == null)
@@ -338,6 +358,7 @@ namespace RevGame.Pvp.Networking
             Changed?.Invoke();
         }
 
+        /// <summary>复制对端。</summary>
         private static LanPeerInfo CopyPeer(LanPeerInfo peer)
         {
             return new LanPeerInfo

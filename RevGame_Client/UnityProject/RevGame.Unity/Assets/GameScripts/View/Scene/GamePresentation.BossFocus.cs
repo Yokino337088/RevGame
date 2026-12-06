@@ -2,9 +2,12 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现游戏表现中的首领焦点相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GamePresentation
     {
+        /// <summary>保存首领焦点位置，供场景表现读取。</summary>
         private Vector3 _bossFocusPosition;
+        /// <summary>保存首领焦点尺寸，供场景表现读取；保存首领焦点混合，供场景表现读取。</summary>
         private float _bossFocusSize, _bossFocusBlend;
         /// <summary>本次镜头接手前的世界旋转，用于在结束、中断或换场时精确还原。</summary>
         private Quaternion _beforePortraitRotation;

@@ -38,10 +38,15 @@ namespace RevGame.Pvp
             });
         }
 
+        /// <summary>预制体中 key 对应的键节点，由面板在绑定阶段取得。</summary>
         [RevBind("key")] private InputField _key;
+        /// <summary>预制体中 keyLabel 的文字控件，用来显示键标签。</summary>
         [RevBind("keyLabel")] private Text _keyLabel;
+        /// <summary>预制体中 disclosure 的文字控件，用来显示展示明细。</summary>
         [RevBind("disclosure")] private Text _disclosure;
+        /// <summary>预制体中 model 对应的数据模型节点，由面板在绑定阶段取得。</summary>
         [RevBind("model")] private InputField _model;
+        /// <summary>预制体中 state 的文字控件，用来显示状态。</summary>
         [RevBind("state")] private Text _state;
 #if UNITY_WEBGL && !UNITY_EDITOR
         /// <summary>测量 Key 输入框的四角，在窗口尺寸或安全框变化时复用。</summary>
@@ -87,6 +92,7 @@ namespace RevGame.Pvp
 #endif
             _model.SetTextWithoutNotify(settings.Model);
         }
+        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
         protected override void OnRefreshView()
         {
             _state.text = RevServices.GetRequired<PvpService>().AgentStatus;
@@ -116,6 +122,7 @@ namespace RevGame.Pvp
             }
             RefreshView();
         }
+        /// <summary>把返回操作交给 CloseSelf，复用对战界面的原有处理。</summary>
         [RevButtonClick("back")]
         private void Back()
         {

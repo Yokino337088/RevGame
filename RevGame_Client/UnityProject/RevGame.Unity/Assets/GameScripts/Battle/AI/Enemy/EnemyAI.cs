@@ -32,7 +32,22 @@ namespace RevGame.Battle
     /// </summary>
     public enum EnemyAIState
     {
-        Prepare, Hold, Attack, Advance, Locked, Dead, Deploy, Stopped
+        /// <summary>表示敌方 AI 状态的准备取值。</summary>
+        Prepare,
+        // 表示敌方 AI 状态的停留取值。
+        Hold,
+        // 表示敌方 AI 状态的攻击取值。
+        Attack,
+        // 表示敌方 AI 状态的推进取值。
+        Advance,
+        // 表示敌方 AI 状态的已锁定取值。
+        Locked,
+        // 表示敌方 AI 状态的死亡取值。
+        Dead,
+        // 表示敌方 AI 状态的部署取值。
+        Deploy,
+        // 表示敌方 AI 状态的已停止取值。
+        Stopped
     }
     /// <summary>
     /// 一台敌方AI状态机的宿主包装。

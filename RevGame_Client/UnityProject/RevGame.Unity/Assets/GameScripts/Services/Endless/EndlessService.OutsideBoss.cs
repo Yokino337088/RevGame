@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的棋盘外场首领相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>按巡回槽创建盘外领主。沿同一出生口走来，完全不占用玩家格子，也不参与围棋气零。</summary>

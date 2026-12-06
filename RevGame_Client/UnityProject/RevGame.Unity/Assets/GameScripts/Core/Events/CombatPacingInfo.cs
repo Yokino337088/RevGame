@@ -4,10 +4,15 @@ namespace RevGame.Core
     /// <summary>区域波动一次施放的固定矩形；左下角、边长、预警秒数和逐格间隔由服务锁定。</summary>
     public readonly struct RegionPulseInfo
     {
+        /// <summary>保存起点，供游戏配置读取。</summary>
         public readonly BoardPos Origin;
+        /// <summary>保存尺寸，供游戏配置读取。</summary>
         public readonly int Size;
+        /// <summary>预警，单位为秒。</summary>
         public readonly float WarningSeconds;
+        /// <summary>格子延迟，单位为秒。</summary>
         public readonly float CellDelaySeconds;
+        /// <summary>用给定的起点、尺寸、预警秒建立区域脉冲信息的初始状态。</summary>
         public RegionPulseInfo(BoardPos origin, int size, float warningSeconds, float cellDelaySeconds)
         {
             Origin = origin; Size = size; WarningSeconds = warningSeconds; CellDelaySeconds = cellDelaySeconds;
@@ -23,8 +28,11 @@ namespace RevGame.Core
     /// <summary>能量炸弹落点和蓄力秒数；命中事件单独广播，震屏/声音/手机振动只在命中时触发。</summary>
     public readonly struct EnergyBombInfo
     {
+        /// <summary>保存位置，供游戏配置读取。</summary>
         public readonly BoardPos Position;
+        /// <summary>预警，单位为秒。</summary>
         public readonly float WarningSeconds;
+        /// <summary>用给定的位置、预警秒建立能量炸弹信息的初始状态。</summary>
         public EnergyBombInfo(BoardPos position, float warningSeconds)
         {
             Position = position; WarningSeconds = warningSeconds;

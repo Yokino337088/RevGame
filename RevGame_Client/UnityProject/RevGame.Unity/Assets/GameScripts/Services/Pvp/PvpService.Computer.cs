@@ -4,11 +4,14 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战服务中的电脑棋手相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
         // 这是棋面表现的时长。时钟仍由 SubmitActor 核验，回放也只记录真正落下的一手。
         private const double PreviewSeconds = .8;
+        /// <summary>Landing，单位为秒。</summary>
         internal const float LandingSeconds = .24f;
+        /// <summary>保存战术搜索，供对战会话读取。</summary>
         private GoTacticalSearch _tacticalSearch;
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
         /// <summary>本局安卓试验档位。仅开发态隔离入口创建，换局释放。</summary>
@@ -16,14 +19,21 @@ namespace RevGame.Pvp
         /// <summary>最近一次实战搜索墙钟时间，毫秒。零表示本局试验尚未搜索。</summary>
         internal double AndroidTacticalSearchMs { get; private set; }
 #endif
+        /// <summary>保存电脑棋手分析，供对战会话读取。</summary>
         private readonly GoBoardAnalysis _computerAnalysis = new GoBoardAnalysis();
+        /// <summary>保存预览位置，供对战会话读取；保存 landing 位置，供对战会话读取。</summary>
         private GoCore _previewPosition, _landingPosition;
+        /// <summary>保存预览点位，供对战会话读取；保存 landing 点位，供对战会话读取。</summary>
         private int _previewPoint = -1, _landingPoint = -1;
+        /// <summary>保存预览到期，供对战会话读取；对战会话用来判定已落定时刻的时间点。</summary>
         private double _previewDue, _landedAt;
+        /// <summary>对战会话读取的电脑棋手预览点位，由当前实例提供。</summary>
         public int ComputerPreviewPoint => ReferenceEquals(_previewPosition, Core) ? _previewPoint : -1;
         /// <summary>本局最近一次本地试算使用的组数，零表示本局尚未调用或已退出。</summary>
         internal int TacticalSearchPartitions => _tacticalSearch?.LastPartitionCount ?? 0;
+        /// <summary>对战会话读取的电脑棋手 Landing 点位，由当前实例提供。</summary>
         public int ComputerLandingPoint => ReferenceEquals(_landingPosition, Core) ? _landingPoint : -1;
+        /// <summary>对战会话读取的电脑棋手 Landing 存续时长，由当前实例提供。</summary>
         public float ComputerLandingAge => (float)(_clock.Elapsed.TotalSeconds - _landedAt);
 
         /// <summary>电脑只从当前快照选点。加了盘面高亮也仍走和玩家相同的提交、计时和提子入口。</summary>
@@ -68,6 +78,7 @@ namespace RevGame.Pvp
             return _tacticalSearch.Rank(Core, destination, out bait);
         }
 
+        /// <summary>返回对战会话的电脑棋手是否需要虚手结果。</summary>
         private bool ComputerShouldPass()
         {
             if (Core.ConsecutivePasses == 0)
@@ -78,6 +89,7 @@ namespace RevGame.Pvp
             return _computerAnalysis.Score.Winner == GoSide.White;
         }
 
+        /// <summary>返回对战会话的队列最优电脑棋手移动结果。</summary>
         private void QueueBestComputerMove()
         {
             int count = ComputerShouldPass() ? 0 : RankComputerMoves(_computerHints, out _);
@@ -98,6 +110,7 @@ namespace RevGame.Pvp
             Revision++;
         }
 
+        /// <summary>轮询电脑棋手站位。</summary>
         private void PollComputerPlacement()
         {
             int point = ComputerPreviewPoint;
@@ -110,6 +123,7 @@ namespace RevGame.Pvp
             ApplyComputer(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize);
         }
 
+        /// <summary>应用电脑棋手。</summary>
         private void ApplyComputer(GoAction action, int x, int y)
         {
             int placementCount = Core.PlacementCount;

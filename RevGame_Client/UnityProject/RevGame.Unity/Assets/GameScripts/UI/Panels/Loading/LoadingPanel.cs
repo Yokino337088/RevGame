@@ -121,6 +121,7 @@ namespace RevGame.UI
             {
                 lease = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas(ProgressAtlasName);
                 _progressAtlas = lease;
+                // 加载图集可能晚于面板关闭，返回后核对实例和租约身份，过期内容交给清理路径。
                 await lease.WaitReadyAsync();
                 if (this == null || State != RevUIPanelState.Opening || !ReferenceEquals(_progressAtlas, lease))
                 {
@@ -217,6 +218,7 @@ namespace RevGame.UI
             }
             // 最后一帧淡出前仍拦截点击；流程解除输入门禁后才真正关闭。
         }
+        /// <summary>在归还回调中更新本面板相关状态。</summary>
         [RevButtonClick("btnReturn")]
         private void OnReturn()
         {

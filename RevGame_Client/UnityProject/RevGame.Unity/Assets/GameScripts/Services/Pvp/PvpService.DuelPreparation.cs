@@ -14,12 +14,15 @@ namespace RevGame.Pvp
         private bool _prepVisible;
         // 本席已提交鸦鸦确认，收到权威锁定前按准备轮询节拍重发。
         private bool _prepLock;
+        /// <summary>跟踪对战会话的准备阶段中止是否成立。</summary>
         private bool _prepAbort;
         // Unity 已完成的本地进度，只有场景预加载门回调可以报告 100。
         private int _prepLoad;
         // 单调时钟用于发送限速、倒计时插值和等待失败兜底。
         private long _prepNextSend;
+        /// <summary>保存准备阶段阶段已开始，供对战会话读取。</summary>
         private long _prepStageStarted;
+        /// <summary>保存准备阶段选取截止时间，供对战会话读取。</summary>
         private long _prepPickDeadline;
         // 取消请求的发送窗口，连接异常时也能从本机收尾。
         private long _prepAbortAt;
@@ -97,6 +100,7 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            // 按本地时钟节流准备阶段的读取，避免界面每帧都向对端发同一类请求。
             _prepNextSend = now + PrepPollMs;
             var request = DuelRequestFor(DuelAuthority.Read);
             DuelPrepState state = DuelPrep;

@@ -409,6 +409,7 @@ namespace RevGame.Battle
                 break;
             }
         }
+        /// <summary>判断占用范围格子条件是否成立，供战斗规则决定后续分支。</summary>
         private static bool IsBodyCell(Piece piece, BoardPos pos)
         {
             return pos.X >= piece.Pos.X && pos.Y >= piece.Pos.Y && pos.X < piece.Pos.X + piece.Size && pos.Y < piece.Pos.Y + piece.Size;
@@ -554,10 +555,12 @@ namespace RevGame.Battle
             }
             return false;
         }
+        /// <summary>把距离操作交给 System.Math.Abs，复用战斗规则的原有处理。</summary>
         private static int Distance(BoardPos a, BoardPos b)
         {
             return System.Math.Abs(a.X - b.X) + System.Math.Abs(a.Y - b.Y);
         }
+        /// <summary>返回战斗规则的攻击起点结果。</summary>
         private static BoardPos AttackOrigin(Piece piece, int direction, int edge)
         {
             // 大棋只扩大接触面，射程格数仍与小棋相同；不能只从中心一条线打，漏掉贴着边角的敌人。

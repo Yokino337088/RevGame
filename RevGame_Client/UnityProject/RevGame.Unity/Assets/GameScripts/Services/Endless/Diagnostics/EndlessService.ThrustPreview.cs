@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的突刺预览相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>

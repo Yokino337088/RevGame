@@ -14,15 +14,21 @@ namespace RevGame.View
         /// <summary>世界渲染器的顶点水流属性。旧材质没有此属性，仍使用普通四角 Sprite。</summary>
         internal static readonly int SwampVertexFlowId = Shader.PropertyToID("_SwampVertexFlow");
 
+        /// <summary>保存材质名称，供场景表现读取。</summary>
         private readonly string _materialName;
+        /// <summary>保存着色器名称，供场景表现读取。</summary>
         private readonly string _shaderName;
         /// <summary>背景原画纹理的具名引用。第一章用图集时为空。</summary>
         private RevResLease _textureLease;
         /// <summary>背景材质的具名引用，在实际渲染者退出后归还。</summary>
         private RevResLease _materialLease;
+        /// <summary>保存图集，供场景表现读取。</summary>
         private GameSpriteAtlasService.TutorialSpriteLease _atlas;
+        /// <summary>跟踪场景表现的教学待处理是否成立。</summary>
         private bool _tutorialPending;
+        /// <summary>保存教学错误，供场景表现读取。</summary>
         private Exception _tutorialError;
+        /// <summary>跟踪场景表现的已释放是否成立。</summary>
         private bool _released;
 
         /// <summary>背景的逻辑图片名；第一章也是图集内 Sprite 名。</summary>
@@ -30,16 +36,19 @@ namespace RevGame.View
         {
             get;
         }
+        /// <summary>读取当前贴图，由所属对象在状态变化时更新。</summary>
         public Texture2D Texture
         {
             get;
             private set;
         }
+        /// <summary>读取当前精灵图，由所属对象在状态变化时更新。</summary>
         public Sprite Sprite
         {
             get;
             private set;
         }
+        /// <summary>读取当前材质，由所属对象在状态变化时更新。</summary>
         public Material Material
         {
             get;
@@ -52,6 +61,7 @@ namespace RevGame.View
             private set;
         }
 
+        /// <summary>用给定的章节、样式建立章节背景租约的初始状态。</summary>
         public ChapterBackgroundLease(int chapter, GamePresentation.ChapterBackgroundStyle style)
         {
             if (style == null || string.IsNullOrWhiteSpace(style.textureName) || string.IsNullOrWhiteSpace(style.materialName) || string.IsNullOrWhiteSpace(style.shaderName))
@@ -123,6 +133,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>加载教学精灵图。</summary>
         private async RevTask LoadTutorialSpriteAsync()
         {
             try

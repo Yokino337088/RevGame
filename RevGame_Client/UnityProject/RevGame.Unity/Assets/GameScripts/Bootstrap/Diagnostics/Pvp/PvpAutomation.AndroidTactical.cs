@@ -9,6 +9,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战自动化中的安卓战术相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class PvpAutomation
     {
         /// <summary>登记安卓开发包与编辑器共用的试验入口，只有编辑器额外允许注入模拟热态。</summary>

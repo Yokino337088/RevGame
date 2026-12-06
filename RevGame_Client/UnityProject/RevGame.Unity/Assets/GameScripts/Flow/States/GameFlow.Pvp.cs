@@ -11,6 +11,7 @@ using UnityEngine;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的对战相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         // 围棋场景。决斗切场前在这里完成房间资格校验。
@@ -338,6 +339,7 @@ namespace RevGame.Flow
         /// <summary>Unity 按钮异步适配。切场失败时归还邀请端口和棋局接入状态。</summary>
         private async void EnterPvpFromButton(LanPeerTransport invitation)
         {
+            // 切场的完成标记只在正式入口返回后设置，异常分支仍要结束过场并给出错误。
             bool completed = false;
             try
             {

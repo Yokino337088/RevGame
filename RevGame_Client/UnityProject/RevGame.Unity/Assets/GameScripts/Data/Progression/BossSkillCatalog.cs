@@ -99,6 +99,7 @@ namespace RevGame.Data
         {
             get; internal set;
         }
+        /// <summary>首领技能对速度施加的倍率，具体影响由该技能实现决定。</summary>
         public float SpeedFactor
         {
             get; internal set;

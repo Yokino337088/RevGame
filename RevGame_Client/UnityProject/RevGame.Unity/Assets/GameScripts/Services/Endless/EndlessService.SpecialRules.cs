@@ -5,14 +5,17 @@ using RevGame.Pieces;
 using UnityEngine;
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的特殊规则相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
+        /// <summary>更新灼烧区域。</summary>
         internal void UpdateBurnZones()
         {
             if (Run.nextZoneTick > Run.seconds)
             {
                 return;
             }
+            // 按战斗时钟限制地面灼烧每秒结算一次，画面帧率变化不会提高这一段的命中次数。
             Run.nextZoneTick = Run.seconds + 1;
             for (int cell = 0; cell < Run.burnZoneUntil.Length; cell++)
             {
@@ -35,7 +38,9 @@ namespace RevGame.Endless
                 Impact(center, center, 1, 1);
             }
         }
+        /// <summary>保存上一个眼位的一组值，由无尽对局按索引使用。</summary>
         private readonly bool[] _previousEyes = new bool[81];
+        /// <summary>返回无尽对局的稀有槽位结果。</summary>
         public int RareSlots()
         {
             int count = 0;
@@ -48,6 +53,7 @@ namespace RevGame.Endless
             }
             return count;
         }
+        /// <summary>返回无尽对局的稀有文字结果。</summary>
         public static string RareText(int id)
         {
             switch (id)
@@ -58,6 +64,7 @@ namespace RevGame.Endless
                 default: return "稳阵静守\n持续不移动后获得一次抵挡；移动立即消失";
             }
         }
+        /// <summary>返回无尽对局的朝向门禁结果。</summary>
         private static bool FacingGate(int gate, Vector2 attacker, Vector2 shield)
         {
             return gate == 0 ? attacker.x >= shield.x : gate == 1 ? attacker.x <= shield.x : gate == 2 ? attacker.y >= shield.y : attacker.y <= shield.y;
@@ -113,6 +120,7 @@ namespace RevGame.Endless
                 }
             }
         }
+        /// <summary>应用已破防眼位加成。</summary>
         private void ApplyBrokenEyeBonus()
         {
             if (!Run.rare[1])

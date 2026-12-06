@@ -8,8 +8,10 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的眼位收益检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
+        /// <summary>验证眼位收益。</summary>
         private static void VerifyEyeBenefits(Action<bool, string> check)
         {
             var service = EyeFixture();
@@ -92,6 +94,7 @@ namespace RevGame.Services
             }
             finally { service.StopEnemyAI(); }
         }
+        /// <summary>验证眼位节奏。</summary>
         private static void VerifyEyePacing(Action<bool, string> check)
         {
             var service = EyeFixture();

@@ -20,7 +20,9 @@ namespace RevGame.Endless
         private const int NormalDifficulty = 0;
         /// <summary>已选阵型使用浅金高亮，仍保留图案和深字反差。</summary>
         private static readonly Color Selected = new Color(1f, .91f, .63f);
+        /// <summary>预制体中 best 的文字控件，用来显示最优。</summary>
         [RevBind("best")] private Text _best;
+        /// <summary>预制体中 resume 对应的续接节点，由面板在绑定阶段取得。</summary>
         [RevBind("resume")] private GameObject _resume;
         /// <summary>现有开始按钮也提供确认框的字体和按钮样式。</summary>
         [RevBind("start")] private Button _start;
@@ -129,6 +131,7 @@ namespace RevGame.Endless
             }
             return best;
         }
+        /// <summary>执行选取，处理本次无尽界面操作。</summary>
         private void Pick(int index)
         {
             _formation = index;
@@ -139,14 +142,17 @@ namespace RevGame.Endless
             card.DOPunchScale(Vector3.one * .08f, .28f, 6, .5f).SetUpdate(true);
             RefreshView();
         }
+        /// <summary>把阵型 0 操作交给 Pick，复用无尽界面的原有处理。</summary>
         [RevButtonClick("formation0")] private void Formation0()
         {
             Pick(0);
         }
+        /// <summary>把阵型 1 操作交给 Pick，复用无尽界面的原有处理。</summary>
         [RevButtonClick("formation1")] private void Formation1()
         {
             Pick(1);
         }
+        /// <summary>把阵型 2 操作交给 Pick，复用无尽界面的原有处理。</summary>
         [RevButtonClick("formation2")] private void Formation2()
         {
             Pick(2);
@@ -200,6 +206,7 @@ namespace RevGame.Endless
             _entryDialog?.Dispose();
             _entryDialog = null;
         }
+        /// <summary>把返回操作交给 CloseSelf，复用无尽界面的原有处理。</summary>
         [RevButtonClick("close")] private void Back()
         {
             CloseSelf();

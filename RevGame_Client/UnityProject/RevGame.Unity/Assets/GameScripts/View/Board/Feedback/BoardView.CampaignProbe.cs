@@ -6,6 +6,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的远征探针相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         /// <summary>同一 Unity 帧的棋盘反馈实耗。各字段保留真实调用边界，父段和其中的子段不可相加。</summary>

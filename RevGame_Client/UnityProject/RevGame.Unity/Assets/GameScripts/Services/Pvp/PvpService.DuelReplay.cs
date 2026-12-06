@@ -4,6 +4,7 @@ using RevGame.Pvp.Duel;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战服务中的决斗回放相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
         /// <summary>本端成功执行的连续帧。预留一分钟，长局可继续增长到录像格式的上限。</summary>

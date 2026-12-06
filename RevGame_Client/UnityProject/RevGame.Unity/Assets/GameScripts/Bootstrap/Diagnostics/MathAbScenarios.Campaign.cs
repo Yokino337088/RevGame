@@ -16,6 +16,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现 MathAB 资源包测试场景中的远征相关逻辑，和同名的其他部分一起使用。</summary>
     internal static partial class MathAbScenarios
     {
         /// <summary>使用第三章已有的固定阵容，种子由 LoadPerformanceScenario 按章节重置。</summary>

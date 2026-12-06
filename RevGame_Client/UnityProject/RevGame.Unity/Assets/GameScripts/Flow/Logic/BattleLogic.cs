@@ -35,10 +35,12 @@ namespace RevGame.Flow
         {
             get; private set;
         }
+        /// <summary>读取当前实测模拟步总量毫秒，由所属对象在状态变化时更新。</summary>
         public static double MeasuredTickTotalMs
         {
             get; private set;
         }
+        /// <summary>读取当前实测模拟步上限毫秒，由所属对象在状态变化时更新。</summary>
         public static double MeasuredTickMaxMs
         {
             get; private set;
@@ -103,6 +105,7 @@ namespace RevGame.Flow
                 return Battle.Round;
             }
         }
+        /// <summary>在开始回调中更新场景流程相关状态。</summary>
         protected override void OnStart()
         {
             // 驱动也必须按小步到达服务；否则服务虽能细分，画面仍会在 1.25 秒时一次播完两发。

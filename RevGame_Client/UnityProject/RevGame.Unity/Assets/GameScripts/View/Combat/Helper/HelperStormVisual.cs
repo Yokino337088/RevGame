@@ -10,37 +10,56 @@ namespace RevGame.View
     /// </summary>
     public sealed class HelperStormVisual : MonoBehaviour
     {
+        /// <summary>保存占用范围，供战斗表现读取。</summary>
         [SerializeField] private SpriteRenderer body;
+        /// <summary>保存飞弹帧的一组值，由战斗表现按索引使用；保存果冻帧的一组值，由战斗表现按索引使用；保存爆炸帧的一组值，由战斗表现按索引使用。</summary>
         [SerializeField] private Sprite[] missileFrames, jellyFrames, explosionFrames;
+        /// <summary>保存蘑菇，供战斗表现读取。</summary>
         [Tooltip("导弹命中的蘑菇云Quad，复用共享网格和材质；水母不显示蘑菇云。")]
         [SerializeField] private MeshRenderer mushroom;
+        /// <summary>保存飞弹缩放比例，供战斗表现读取；保存果冻缩放比例，供战斗表现读取。</summary>
         [Tooltip("纯美术缩放，不改变服务中的命中半径或伤害。")]
         [SerializeField] private float missileScale = 1.35f, jellyScale = 1.3f;
         // Unity反序列化构造函数可能在加载线程运行；原生属性块必须等主线程Begin时才创建。
         private MaterialPropertyBlock _block;
+        /// <summary>保存蘑菇阻挡，供战斗表现读取。</summary>
         private MaterialPropertyBlock _mushroomBlock;
+        /// <summary>保存装备，供战斗表现读取。</summary>
         private HelperWeapon _weapon;
+        /// <summary>保存通道，供战斗表现读取。</summary>
         private int _lane;
+        /// <summary>战斗表现用来判定冲击时刻的时间点。</summary>
         private float _impactAt;
+        /// <summary>保存冲击位置，供战斗表现读取。</summary>
         private Vector3 _impactPosition;
+        /// <summary>读取当前帧序号，由所属对象在状态变化时更新。</summary>
         public int FrameIndex
         {
             get; private set;
         }
+        /// <summary>标记是否爆炸。</summary>
         public bool IsExplosion
         {
             get; private set;
         }
+        /// <summary>战斗表现读取的可见，由当前实例提供。</summary>
         public bool Visible => body != null && body.enabled && body.isVisible;
         /// <summary>开发态读取实际爆炸状态，不能用“弹道播放完成”代替命中后弹体已消失的检查。</summary>
         public bool ProjectileVisible => body != null && body.enabled && !IsExplosion;
+        /// <summary>战斗表现读取的蘑菇可见，由当前实例提供。</summary>
         public bool MushroomVisible => mushroom != null && mushroom.enabled;
+        /// <summary>战斗表现读取的蘑菇时相机，由当前实例提供。</summary>
         public bool MushroomOnCamera => MushroomVisible && mushroom.isVisible;
+        /// <summary>战斗表现读取的占用范围缩放比例，由当前实例提供。</summary>
         public float BodyScale => body == null ? 0 : body.transform.localScale.x;
+        /// <summary>战斗表现读取的装备，由当前实例提供。</summary>
         public HelperWeapon Weapon => _weapon;
+        /// <summary>缓存着色器属性 _MainTex 的数字标识，提交材质参数时直接复用；缓存着色器属性 _MainTex 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int MainTex = Shader.PropertyToID("_MainTex"), FrameUV = Shader.PropertyToID("_FrameUV");
+        /// <summary>缓存着色器属性 _EffectKind 的数字标识，提交材质参数时直接复用；缓存着色器属性 _EffectKind 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int EffectKind = Shader.PropertyToID("_EffectKind"), Progress = Shader.PropertyToID("_Progress");
 
+        /// <summary>启动当前战斗表现。</summary>
         public void Begin(HelperWeapon weapon, int lane)
         {
             if (_block == null)
@@ -132,6 +151,7 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>清理当前战斗表现。</summary>
         public void Clear()
         {
             body.enabled = false;

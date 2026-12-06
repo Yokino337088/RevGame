@@ -19,6 +19,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的滚动成长相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>当前是第几波（从 1 开始，给玩家看）。</summary>
@@ -111,6 +112,7 @@ namespace RevGame.Endless
             Run.boonCount++;
             PushMajorBanner("领主击破！获得「" + row.Name + "」\n" + gain, row.ColorHex);
         }
+        /// <summary>返回无尽对局的百分数结果。</summary>
         private static string Percent(float value)
         {
             return Mathf.RoundToInt(value * 100) + "%";

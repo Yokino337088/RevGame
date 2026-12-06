@@ -9,6 +9,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的眼位收益相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>上次规则刷新中的真实驻眼编号，用来合并一次落子产生的中央提示；服务独占且复用。</summary>

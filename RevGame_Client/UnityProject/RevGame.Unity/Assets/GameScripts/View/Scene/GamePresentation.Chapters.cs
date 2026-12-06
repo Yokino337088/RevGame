@@ -11,19 +11,25 @@ using UnityEngine.Rendering;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现游戏表现中的章节相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GamePresentation
     {
+        /// <summary>集中处理章节背景样式，供场景表现调用。</summary>
         [Serializable]
         public sealed class ChapterBackgroundStyle
         {
+            /// <summary>保存贴图名称，供场景表现读取。</summary>
             [Header("图片替换（资源系统逻辑名，不填磁盘路径）")]
             [Tooltip("图片位于 Assets/GameRes/ChapterBackground，替换同名 PNG 后重新打包即可；更改逻辑名需重新进入战斗。")]
             [InspectorName("背景图片逻辑名")] public string textureName;
+            /// <summary>保存材质名称，供场景表现读取。</summary>
             [Tooltip("材质在 Material/Background 中，原画名加 _Material。主题专属参数直接在该材质上调，不由场景的公共参数覆盖。")]
             [InspectorName("独立材质逻辑名")] public string materialName;
+            /// <summary>保存着色器名称，供场景表现读取。</summary>
             [Tooltip("必须与该章节专用 Shader 的声明名称一致，避免换图后误用其它章节的效果。")]
             [InspectorName("独立 Shader 名称")] public string shaderName;
 
+            /// <summary>用给定的名称建立章节背景样式的初始状态。</summary>
             public ChapterBackgroundStyle(string name)
             {
                 textureName = name;
@@ -35,28 +41,37 @@ namespace RevGame.View
         [Header("第 1 章 · 原始教学背景（独立图集与专用材质）")]
         [SerializeField]
         private ChapterBackgroundStyle tutorialBackground = DefaultBackgroundStyle(1);
+        /// <summary>保存 village 背景，供场景表现读取。</summary>
         [Header("第 2 章 · 魔法村落（明朗阳光 / 绿金流光 / 萤火）")]
         [SerializeField] private ChapterBackgroundStyle villageBackground = DefaultBackgroundStyle(2);
+        /// <summary>保存 lake 背景，供场景表现读取。</summary>
         [Header("第 3 章 · 魔法湖泊（波动 / 银蓝反光 / 焦散）")]
         [SerializeField] private ChapterBackgroundStyle lakeBackground = DefaultBackgroundStyle(3);
+        /// <summary>保存沼泽背景，供场景表现读取。</summary>
         [Header("第 4 章 · 死亡沼泽（使用湖面 v1 / 黏稠暗流 / 泥泡）")]
         [SerializeField] private ChapterBackgroundStyle swampBackground = DefaultBackgroundStyle(4);
+        /// <summary>保存冰霜背景，供场景表现读取。</summary>
         [Header("第 5 章 · 冰雪极地（冰封扫光 / 寒雾 / 双层飘雪）")]
         [SerializeField] private ChapterBackgroundStyle iceBackground = DefaultBackgroundStyle(5);
+        /// <summary>保存 temple 背景，供场景表现读取。</summary>
         [Header("第 6 章 · 象牙金神殿（迷幻螺纹 / 慢旋符文 / 呼吸法阵）")]
         [SerializeField] private ChapterBackgroundStyle templeBackground = DefaultBackgroundStyle(6);
+        /// <summary>保存背景棋盘保护，供场景表现读取。</summary>
         [Header("背景可读性与换章演出")]
         [Tooltip("棋盘内减弱光束、雪花及扭曲，外围保留完整效果；不会给棋盘盖黑色遮罩。")]
         [Range(0f, 1f)][SerializeField] private float backgroundBoardProtection = 0.82f;
+        /// <summary>背景到达，单位为秒。</summary>
         [Tooltip("换章短暂的柔和光晕过渡，纯表现时长，不暂停额外的玩法时间。")]
         [Range(0.1f, 2f)][SerializeField] private float backgroundArrivalSeconds = 0.85f;
 
+        /// <summary>章节背景根节点使用的固定文字或标识。</summary>
         public const string ChapterBackgroundRoot = "ChapterBackground";
 
         /// <summary>第一章世界与剧情共用的 Shader 名称，用于限定已验证的深度路径。</summary>
         private const string FirstChapterBackgroundShader = "RevGame/Background/Chapter01_Tutorial";
         /// <summary>只在场景装配时借棋盘组件；准备门禁高频读取不反复GetComponent。</summary>
         private BoardView _backgroundBoard;
+        /// <summary>标记是否章节背景就绪。</summary>
         public bool IsChapterBackgroundReady
         {
             get
@@ -65,6 +80,7 @@ namespace RevGame.View
                 return _chapterReady && (_backgroundBoard == null || _backgroundBoard.IsBossArtReady);
             }
         }
+        /// <summary>提供场景表现中背景章节的当前值。</summary>
         public int BackgroundChapter
         {
             get
@@ -72,6 +88,7 @@ namespace RevGame.View
                 return _activeBackgroundChapter;
             }
         }
+        /// <summary>提供场景表现中背景贴图名称的当前值。</summary>
         public string BackgroundTextureName
         {
             get
@@ -79,6 +96,7 @@ namespace RevGame.View
                 return _currentBackground == null ? "Original" : _currentBackground.Name;
             }
         }
+        /// <summary>提供场景表现中背景加载错误的当前值。</summary>
         public string BackgroundLoadError
         {
             get
@@ -86,6 +104,7 @@ namespace RevGame.View
                 return _backgroundError;
             }
         }
+        /// <summary>提供场景表现中背景渲染器的当前值。</summary>
         public SpriteRenderer BackgroundRenderer
         {
             get
@@ -93,14 +112,23 @@ namespace RevGame.View
                 return backgroundRenderer;
             }
         }
+        /// <summary>保存待处理背景，供场景表现读取。</summary>
         private ChapterBackgroundLease _pendingBackground;
+        /// <summary>保存当前背景，供场景表现读取。</summary>
         private ChapterBackgroundLease _currentBackground;
+        /// <summary>跟踪场景表现的章节就绪是否成立。</summary>
         private bool _chapterReady = true;
+        /// <summary>保存 requested 背景章节，供场景表现读取。</summary>
         private int _requestedBackgroundChapter;
+        /// <summary>保存生效背景章节，供场景表现读取。</summary>
         private int _activeBackgroundChapter;
+        /// <summary>保存背景版本，供场景表现读取。</summary>
         private int _backgroundVersion;
+        /// <summary>保存背景到达时间，供场景表现读取。</summary>
         private float _backgroundArrivalTime;
+        /// <summary>保存原有设置背景缩放比例，供场景表现读取。</summary>
         private Vector3 _originalBackgroundScale;
+        /// <summary>保存原有设置背景位置，供场景表现读取。</summary>
         private Vector3 _originalBackgroundPosition;
         /// <summary>世界背景的非缩放秒数，表现层每帧填写。</summary>
         private static readonly int EffectTimeId = RevShader.Id("_EffectTime");
@@ -125,6 +153,7 @@ namespace RevGame.View
         /// <summary>当前章入场选定的动效路径。对照结束恢复此值，整局不会因短窗抖动频繁切换。</summary>
         private bool _defaultBakedBackground;
 
+        /// <summary>初始化章节背景。</summary>
         private void InitializeChapterBackground()
         {
             _backgroundBoard = boardRoot == null ? null : boardRoot.GetComponent<BoardView>();
@@ -137,6 +166,7 @@ namespace RevGame.View
             }
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnChapterPrepare, owner: this);
         }
+        /// <summary>在章节准备回调中更新场景表现相关状态。</summary>
         private void OnChapterPrepare(int round)
         {
             GameFlow flow = RevServices.Get<GameFlow>();
@@ -173,6 +203,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>返回场景表现的背景样式结果。</summary>
         internal ChapterBackgroundStyle BackgroundStyle(int chapter)
         {
             switch (chapter)
@@ -193,6 +224,7 @@ namespace RevGame.View
                     throw new ArgumentOutOfRangeException(nameof(chapter), "背景章节只允许 1~6");
             }
         }
+        /// <summary>应用章节背景。</summary>
         private void ApplyChapterBackground(int chapter)
         {
             if (_released || backgroundRenderer == null || chapter == _requestedBackgroundChapter)
@@ -397,6 +429,7 @@ namespace RevGame.View
             _backgroundProperties = null;
             _defaultBakedBackground = false;
         }
+        /// <summary>执行释放章节背景，处理本次场景表现操作。</summary>
         private void DisposeChapterBackground()
         {
             ++_backgroundVersion;
@@ -404,6 +437,7 @@ namespace RevGame.View
             _pendingBackground?.Dispose();
             _pendingBackground = null;
         }
+        /// <summary>在校验回调中更新场景表现相关状态。</summary>
         private void OnValidate()
         {
             if (Application.isPlaying && _currentBackground != null && backgroundRenderer != null)
@@ -413,6 +447,7 @@ namespace RevGame.View
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>保存预览背景强度，供场景表现读取。</summary>
         private float _previewBackgroundStrength = -1f;
 
         /// <summary>在已装配的第四章世界背景切换水流计算位置。场景已交接时返回 false；负时间跟随场景时钟。</summary>

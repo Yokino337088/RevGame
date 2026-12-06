@@ -27,6 +27,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式场地中的首领特效相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
         /// <summary>Boss 美术配置的资源根目录，和六章 BoardView 用同一份配置。</summary>
@@ -46,8 +47,11 @@ namespace RevGame.Endless
         /// 棋盘左下角是 -0.5。这里写 0 的话，所有特效都会往右上偏半格，落在格线交点上。
         /// </summary>
         private const float FxBoardOrigin = -.5f;
+        /// <summary>缓存着色器属性 _CellFx 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int CellFxId = Shader.PropertyToID("_CellFx");
+        /// <summary>缓存着色器属性 _SkillTint 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int SkillTintId = Shader.PropertyToID("_SkillTint");
+        /// <summary>缓存着色器属性 _Shock 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int ShockId = Shader.PropertyToID("_Shock");
 
         /// <summary>每格当前亮度，下标 = y * 9 + x。预分配，运行中不产生垃圾。</summary>

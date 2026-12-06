@@ -71,6 +71,7 @@ namespace RevGame.Data
         {
             get;
         }
+        /// <summary>用给定的种类、标题、详情建立准备阶段增益定义的初始状态。</summary>
         public PreparationBuffDef(PreparationBuffKind kind, string title, string detail, float amount, float extra, float threshold, PieceKind piece, int star)
         {
             Kind = kind;
@@ -83,6 +84,7 @@ namespace RevGame.Data
             Star = star;
         }
     }
+    /// <summary>集中处理准备阶段增益配置目录，供配置装配调用。</summary>
     public static class PreparationBuffCatalog
     {
         /// <summary>

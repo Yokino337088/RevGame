@@ -9,6 +9,7 @@ using RevGame.Pieces;
 using Revolution;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领已展开检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>每招独立造局、实际施放、到期、停止；观察器属于当前case，finally统一释放。</summary>

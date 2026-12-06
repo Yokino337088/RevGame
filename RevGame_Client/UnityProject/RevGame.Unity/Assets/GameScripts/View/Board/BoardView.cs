@@ -14,18 +14,23 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>在棋盘表现中保存或提交棋盘视图用到的数据。</summary>
     public sealed partial class BoardView : MonoBehaviour
     {
+        /// <summary>保存攻击文字时刻的键值映射，供棋盘表现按键重复查询。</summary>
         private readonly Dictionary<int, float> _attackTextAt = new Dictionary<int, float>();
+        /// <summary>收集棋盘表现当前使用的格子条目。</summary>
         private readonly List<BoardCellView> _cells = new List<BoardCellView>();
         /// <summary>当前棋盘正在显示眼位的格子。由棋盘刷新重建，眨眼时钟只遍历此名单，退场时清空。</summary>
         private readonly List<BoardCellView> _visibleEyeCells = new List<BoardCellView>(Consts.BoardSize * Consts.BoardSize);
         // 长按范围要按坐标反查格子；81 格就算线性找也不慢，但波纹每圈要查很多次，字典更直接。
         private readonly Dictionary<BoardPos, BoardCellView> _cellByPos = new Dictionary<BoardPos, BoardCellView>();
+        /// <summary>保存棋子的键值映射，供棋盘表现按键重复查询。</summary>
         private readonly Dictionary<int, PieceView> _pieces = new Dictionary<int, PieceView>();
         // ---------------- 长按攻击范围（纯表现，不改任何规则数据） ----------------
         /// <summary>每向外扩一圈的间隔；圈数就是 BFS 距离，所以近处先亮、远处后亮。</summary>
         private const float RangeRingSeconds = 0.05f;
+        /// <summary>保存光圈 Dx 的一组值，由棋盘表现按索引使用。</summary>
         private static readonly int[] RingDx =
         {
             1,
@@ -33,6 +38,7 @@ namespace RevGame.View
             0,
             0
         };
+        /// <summary>保存光圈 Dy 的一组值，由棋盘表现按索引使用。</summary>
         private static readonly int[] RingDy =
         {
             0,
@@ -40,30 +46,44 @@ namespace RevGame.View
             1,
             -1
         };
+        /// <summary>收集棋盘表现当前使用的攻击 Coverage 条目。</summary>
         private readonly List<BoardPos> _attackCoverage = new List<BoardPos>(Consts.BoardSize * Consts.BoardSize);
+        /// <summary>收集棋盘表现当前使用的射程格子条目。</summary>
         private readonly List<BoardCellView> _rangeCells = new List<BoardCellView>();
+        /// <summary>收集棋盘表现当前使用的射程计时器条目。</summary>
         private readonly List<RevTimerHandle> _rangeTimers = new List<RevTimerHandle>();
+        /// <summary>保存光圈距离的一组值，由棋盘表现按索引使用。</summary>
         private readonly int[] _ringDistance = new int[Consts.BoardSize * Consts.BoardSize];
+        /// <summary>收集棋盘表现当前使用的光圈队列条目。</summary>
         private readonly Queue<BoardPos> _ringQueue = new Queue<BoardPos>(Consts.BoardSize * Consts.BoardSize);
+        /// <summary>跟踪棋盘表现的攻击射程可见是否成立。</summary>
         private bool _attackRangeVisible;
         // 规则层死亡后即从 _pieces 移除；原 PieceView 只在此列表多留一小段表现寿命，溶解完才回池。
         private readonly HashSet<PieceView> _dissolvingPieces = new HashSet<PieceView>();
+        /// <summary>把待处理棋子存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
         private readonly HashSet<int> _pendingPieces = new HashSet<int>();
         // 事件可能先于异步池对象到达；仅存棋子编号，不保存旧视图。升级优先于同帧的入场火焰。
         private readonly HashSet<int> _pendingBirths = new HashSet<int>();
+        /// <summary>把待处理升级存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
         private readonly HashSet<int> _pendingUpgrades = new HashSet<int>();
         // 准备增益可能先派升星再派落子；前者若已在同步池命中时播过，后者不能又切回入场火焰。
         private readonly HashSet<int> _upgradeBeforeBirth = new HashSet<int>();
+        /// <summary>收集棋盘表现当前使用的 removed 标识条目。</summary>
         private readonly List<int> _removedIds = new List<int>();
+        /// <summary>保存上次生命值的键值映射，供棋盘表现按键重复查询。</summary>
         private readonly Dictionary<int, int> _lastHp = new Dictionary<int, int>();
+        /// <summary>把效果存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
         private readonly HashSet<BattleEffectView> _effects = new HashSet<BattleEffectView>();
         // 实例方法转换成Action也会创建委托；每个棋盘只建一次，所有池反馈复用，离场由棋盘一起释放。
         // 所有飘字/弹道/近战结束共用的稳定实例委托；它只从活动集合摘除反馈，不再次结算伤害。
         private System.Action<BattleEffectView> _effectFinishedCallback;
         // 文字出生时的稳定避让委托；每个BoardView一份，不能静态保存而把旧棋盘留在内存。
         private System.Action<BattleEffectView> _arrangeTextCallback;
+        /// <summary>棋盘表现场景或预制体中用于视图根节点的节点。</summary>
         private Transform _viewRoot;
+        /// <summary>跟踪棋盘表现的已释放是否成立。</summary>
         private bool _released;
+        /// <summary>保存代次，供棋盘表现读取。</summary>
         private int _generation;
         // 棋盘格跟随整场战斗，弹幕只属于当前阶段，必须分开编号。
         // 若复用 _generation，清弹幕时会误拦仍在加载的 81 个棋盘格，造成缺格。
@@ -73,6 +93,7 @@ namespace RevGame.View
         {
             get; private set;
         }
+        /// <summary>跟踪棋盘表现的格子就绪是否成立。</summary>
         private bool _cellsReady;
         /// <summary>当前由剧情隐藏棋盘。只随可见性边界写入，动态反馈和独立的深度遮罩都读取它。</summary>
         private bool _storyPresentationHidden;
@@ -94,6 +115,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>标记是否就绪。</summary>
         public bool IsReady
         {
             get
@@ -101,6 +123,7 @@ namespace RevGame.View
                 return _surfaceReady && IsBossArtReady && HelperVisualReady && _cellsReady && _pendingPieces.Count == 0 && _pieces.Count > 0;
             }
         }
+        /// <summary>提供棋盘表现中生效效果数量的当前值。</summary>
         public int ActiveEffectCount
         {
             get
@@ -124,6 +147,7 @@ namespace RevGame.View
                 return _rangeCells.Count;
             }
         }
+        /// <summary>提供棋盘表现中格子数量的当前值。</summary>
         public int CellCount
         {
             get
@@ -131,6 +155,7 @@ namespace RevGame.View
                 return _cells.Count;
             }
         }
+        /// <summary>提供棋盘表现中棋子数量的当前值。</summary>
         public int PieceCount
         {
             get
@@ -138,6 +163,7 @@ namespace RevGame.View
                 return _pieces.Count;
             }
         }
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             // 首次启用才创建实例方法委托。复用GameObject时再次启用不必重复分配，但代次仍每次增加。
@@ -186,6 +212,7 @@ namespace RevGame.View
         {
             try
             {
+                // 格子资源按帧预算分摊加载，等待后继续检查代次，避免旧棋盘把新实例挂回场景。
                 float sliceStart = Time.realtimeSinceStartup;
                 for (int index = 0; index < Consts.BoardSize * Consts.BoardSize; index++)
                 {
@@ -320,6 +347,7 @@ namespace RevGame.View
             }
             HideAttackRange();
         }
+        /// <summary>判断指针时棋盘格子条件是否成立，供棋盘表现决定后续分支。</summary>
         private static bool IsPointerOnBoardCell()
         {
             Camera camera = Camera.main;
@@ -396,6 +424,7 @@ namespace RevGame.View
             RevLog.Debug("攻击范围：棋子 #" + pieceId + " 覆盖 " + _attackCoverage.Count + " 格，共 " + maxRing + " 圈", "RevGame");
             return true;
         }
+        /// <summary>隐藏攻击射程。</summary>
         public void HideAttackRange()
         {
             for (int i = 0; i < _rangeTimers.Count; i++)
@@ -425,6 +454,7 @@ namespace RevGame.View
             {
                 _ringDistance[i] = -1;
             }
+            // 只复用队列存储；本轮距离从新棋子的所有身体格重新扩展。
             _ringQueue.Clear();
             for (int y = 0; y < piece.Size; y++)
             {
@@ -491,6 +521,7 @@ namespace RevGame.View
             }
             return views;
         }
+        /// <summary>播放射程光圈。</summary>
         private void PlayRangeRing(List<BoardCellView> views)
         {
             for (int i = 0; i < views.Count; i++)
@@ -506,6 +537,7 @@ namespace RevGame.View
                 _rangeCells.Add(view);
             }
         }
+        /// <summary>查找棋子。</summary>
         private Piece FindPiece(int id)
         {
             var board = RevServices.GetRequired<IBattleService>().Board;
@@ -513,6 +545,7 @@ namespace RevGame.View
             Piece piece = board.FindPiece(id);
             return piece != null && piece.IsAlive ? piece : null;
         }
+        /// <summary>刷新棋盘。</summary>
         private void RefreshBoard()
         {
             if (_released)
@@ -564,6 +597,7 @@ namespace RevGame.View
 
             RefreshCells();
         }
+        /// <summary>在棋子已就绪回调中更新棋盘表现相关状态。</summary>
         private void OnPieceLoaded(PieceView view, int id, int generation)
         {
             if (view == null)
@@ -595,6 +629,7 @@ namespace RevGame.View
             RefreshPiece(view, piece);
             PlayPendingPieceVisual(id, view);
         }
+        /// <summary>播放待处理棋子视觉。</summary>
         private void PlayPendingPieceVisual(int id, PieceView view)
         {
             if (view.HasBossDeathVisual)
@@ -617,6 +652,7 @@ namespace RevGame.View
                 }
         }
 
+        /// <summary>刷新棋子。</summary>
         private void RefreshPiece(PieceView view, Piece piece)
         {
             // 入场已经借出死亡材质/参数块；准备计时被门禁暂停，重复气眼刷新不能把显现效果覆盖掉。
@@ -673,6 +709,7 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>在回合回调中更新棋盘表现相关状态。</summary>
         private void OnRound(int round)
         {
             if (RevServices.GetRequired<IBattleService>().Phase == GamePhase.Prepare)
@@ -685,6 +722,7 @@ namespace RevGame.View
             ClearRoundEffects();
             RefreshBoard();
         }
+        /// <summary>收到对局结算后刷新当前结算流程。</summary>
         private void OnSettle(GameSide side)
         {
             HideAttackRange();
@@ -721,6 +759,7 @@ namespace RevGame.View
             ClearHelperAttacks();
             ClearCombatPacing();
         }
+        /// <summary>在已放置回调中更新棋盘表现相关状态。</summary>
         private void OnPlaced(int id)
         {
             if (_released)
@@ -742,6 +781,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>在棋子已变化回调中更新棋盘表现相关状态。</summary>
         private void OnPieceChanged(int id)
         {
             HideAttackRange();
@@ -768,6 +808,7 @@ namespace RevGame.View
                 view.MoveFormationTo(destination);
             }
         }
+        /// <summary>在生命值已变化回调中更新棋盘表现相关状态。</summary>
         private void OnHpChanged(int id)
         {
             Piece p = FindPiece(id);
@@ -783,6 +824,7 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>在攻击回调中更新棋盘表现相关状态。</summary>
         private void OnAttack(PieceAttackInfo attack)
         {
 #if UNITY_EDITOR
@@ -823,6 +865,7 @@ namespace RevGame.View
         // 热取池和冷回调都在此交付。先验代次/离场，再释放本代预约并登记对象；旧回调只允许归池。
         private void PresentAttackText(BattleEffectView effect, BattleText config, Vector3 position, int generation)
         {
+            // | generation != _effectGeneration)|过期回调与当前盘面的版本不一致，直接归还取到的效果，避免跨局占用池对象。
             if (_released || generation != _effectGeneration)
             {
                 if (effect != null)
@@ -843,6 +886,7 @@ namespace RevGame.View
             effect.UseProjection(_feedbackProjection.Camera != null ? _feedbackProjection : null);
             effect.ShowAttack(config, position, _effectFinishedCallback, _arrangeTextCallback);
         }
+        /// <summary>在伤害回调中更新棋盘表现相关状态。</summary>
         private void OnDamage(BattleHitInfo hit)
         {
 #if UNITY_EDITOR
@@ -870,6 +914,7 @@ namespace RevGame.View
             // 只在同一画面帧内合并同目标连击；弹道和数字各自受显示预算约束，都不再创建每次命中独立的Timer。
             QueueDamageText(hit, target);
         }
+        /// <summary>在 Died 回调中更新棋盘表现相关状态。</summary>
         private void OnDied(int id)
         {
             HideAttackRange();
@@ -902,6 +947,7 @@ namespace RevGame.View
 
             RefreshBoard();
         }
+        /// <summary>在死亡 Dissolved 回调中更新棋盘表现相关状态。</summary>
         private void OnDeathDissolved(PieceView view)
         {
             // 动画自然完成或表现期限到达都走这里；中途离场会取消两者，不允许旧回调归还新棋子。
@@ -911,6 +957,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>取消消散中棋子，结束上一次操作留下的运行状态。</summary>
         private void CancelDissolvingPieces()
         {
             foreach (PieceView view in _dissolvingPieces)
@@ -923,6 +970,7 @@ namespace RevGame.View
             // OnPoolReturn Kill(false)，不会重入 OnDeathDissolved 修改这个集合。
             _dissolvingPieces.Clear();
         }
+        /// <summary>在已合并回调中更新棋盘表现相关状态。</summary>
         private void OnMerged(int id)
         {
             if (_released)
@@ -947,6 +995,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>显示效果。</summary>
         private void ShowEffect(BattleEffectKind kind, Vector3 position, int damage, GameSide targetSide = GameSide.Enemy, Vector3 destination = default(Vector3), PieceKind sourceKind = PieceKind.Archer)
         {
             int generation = _effectGeneration;
@@ -967,6 +1016,7 @@ namespace RevGame.View
         // 即使攻击棋子已死亡，这里也只读已结算快照，不重查攻击者或再次扣血。
         private void PresentEffect(BattleEffectView effect, BattleEffectKind kind, Vector3 position, int damage, GameSide targetSide, Vector3 destination, PieceKind sourceKind, int generation)
         {
+            // 加载失败也要收回本次待加载名额，否则后续有效特效可能一直被数量上限挡住。
             if (effect == null)
             {
                 if (generation == _effectGeneration && kind == BattleEffectKind.Projectile)
@@ -1013,6 +1063,7 @@ namespace RevGame.View
                     effect.Show(kind, position, damage, _effectFinishedCallback, targetSide);
                 }
         }
+        /// <summary>在效果已结束回调中更新棋盘表现相关状态。</summary>
         private void OnEffectFinished(BattleEffectView effect)
         {
             UnregisterPattern(effect);

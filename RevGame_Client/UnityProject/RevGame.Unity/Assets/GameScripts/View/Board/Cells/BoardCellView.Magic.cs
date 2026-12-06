@@ -5,11 +5,16 @@ namespace RevGame.View
     /// <summary>格子的轻量表现。共享章节材质由BoardView租用；眼睛帧由预制体引用、BoardStatus图集绑定。</summary>
     public sealed partial class BoardCellView
     {
+        /// <summary>保存眼位闪现帧的一组值，由棋盘表现按索引使用。</summary>
         [Tooltip("正视眼睛的开、半闭、近闭、闭合四帧，按此顺序装配。")]
         [SerializeField] private Sprite[] eyeBlinkFrames;
+        /// <summary>保存表面渲染器，供棋盘表现读取。</summary>
         private SpriteRenderer _surfaceRenderer;
+        /// <summary>棋盘表现为原有设置表面使用的材质。</summary>
         private Material _originalSurface;
+        /// <summary>保存眼位帧，供棋盘表现读取。</summary>
         private int _eyeFrame = -1;
+        /// <summary>提供棋盘表现中眼位帧的当前值。</summary>
         public int EyeFrame
         {
             get
@@ -17,6 +22,7 @@ namespace RevGame.View
                 return _eyeFrame;
             }
         }
+        /// <summary>提供棋盘表现中眼位帧数量的当前值。</summary>
         public int EyeFrameCount
         {
             get
@@ -24,6 +30,7 @@ namespace RevGame.View
                 return eyeBlinkFrames == null ? 0 : eyeBlinkFrames.Length;
             }
         }
+        /// <summary>标记是否眼位可见。</summary>
         public bool IsEyeVisible
         {
             get
@@ -31,6 +38,7 @@ namespace RevGame.View
                 return eyeRenderer != null && eyeRenderer.enabled;
             }
         }
+        /// <summary>提供棋盘表现中表面渲染器的当前值。</summary>
         public SpriteRenderer SurfaceRenderer
         {
             get
@@ -38,6 +46,7 @@ namespace RevGame.View
                 return _surfaceRenderer;
             }
         }
+        /// <summary>提供棋盘表现中站位渲染器的当前值。</summary>
         public SpriteRenderer PlacementRenderer
         {
             get

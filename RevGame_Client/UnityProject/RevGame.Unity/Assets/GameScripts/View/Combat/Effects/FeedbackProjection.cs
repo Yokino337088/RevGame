@@ -16,6 +16,7 @@ namespace RevGame.View
         internal Matrix4x4 View, Projection, ViewProjection;
         // 像素视口含偏移/宽高，不能用Screen.width代替；同相机窗口缩放也会改变屏幕坐标。
         internal Rect Viewport;
+        /// <summary>跟踪战斗表现的 Orthographic 是否成立。</summary>
         internal bool Orthographic;
         // 正交相机世界上浮一单位对应像素；透视场景回退原生投影，不把此比例套给透视。
         internal float PixelsPerWorldY;

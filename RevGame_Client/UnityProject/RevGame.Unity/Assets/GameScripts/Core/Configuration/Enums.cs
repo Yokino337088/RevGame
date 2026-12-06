@@ -7,9 +7,13 @@ namespace RevGame.Core
     /// <summary>局外大流程；战斗内部的准备/战斗/结算继续使用 GamePhase。</summary>
     public enum GameScreen
     {
+        /// <summary>表示游戏画面的大厅取值。</summary>
         Home,
+        /// <summary>表示游戏画面的关卡选择取值。</summary>
         LevelSelect,
+        /// <summary>表示游戏画面的战斗取值。</summary>
         Battle,
+        /// <summary>表示游戏画面的退出取值。</summary>
         Exit,
         /// <summary>棋阵幸存者独立战斗，不复用六章回合与胜利条件。</summary>
         Endless,
@@ -42,29 +46,43 @@ namespace RevGame.Core
     /// </summary>
     public enum PieceKind
     {
+        /// <summary>表示棋子种类的剑士取值。</summary>
         Swordman = 0,
+        /// <summary>表示棋子种类的护盾取值。</summary>
         Shield = 1,
+        /// <summary>表示棋子种类的重剑士取值。</summary>
         HeavySword = 2,
+        /// <summary>表示棋子种类的弓箭手取值。</summary>
         Archer = 3,
+        /// <summary>表示棋子种类的弩手取值。</summary>
         Crossbow = 4,
+        /// <summary>表示棋子种类的水法师取值。</summary>
         MageWater = 5,
+        /// <summary>表示棋子种类的火法师取值。</summary>
         MageFire = 6,
+        /// <summary>表示棋子种类的祭司取值。</summary>
         Priest = 7,
+        /// <summary>表示棋子种类的刺客取值。</summary>
         Assassin = 8,
     }
 
     /// <summary>星级（1★ → 2★ → 3★）。每成功打出两张同类牌，旧棋原位升一档，新棋保留。</summary>
     public enum StarTier
     {
+        /// <summary>表示星级的单取值。</summary>
         One = 1,
+        /// <summary>表示星级的两取值。</summary>
         Two = 2,
+        /// <summary>表示星级的三取值。</summary>
         Three = 3,
     }
 
     /// <summary>阵营。玩家在下方（Y 小），敌人在上方（Y 大）。</summary>
     public enum GameSide
     {
+        /// <summary>表示游戏阵营的我方取值。</summary>
         Player = 0,
+        /// <summary>表示游戏阵营的敌方取值。</summary>
         Enemy = 1,
     }
 

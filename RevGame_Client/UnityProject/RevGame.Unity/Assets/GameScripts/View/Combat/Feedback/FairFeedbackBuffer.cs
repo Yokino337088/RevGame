@@ -30,8 +30,11 @@ namespace RevGame.View
         /// <summary>候选是纯数据；CreatedAt 指这次真实攻击发生的时刻，不能在显示时重新开始计时。</summary>
         private struct Entry
         {
+            /// <summary>保存来源标识，供战斗表现读取。</summary>
             public int SourceId;
+            /// <summary>保存快照，供战斗表现读取。</summary>
             public T Snapshot;
+            /// <summary>战斗表现用来判定已创建时刻的时间点。</summary>
             public float CreatedAt;
         }
         /// <summary>当前待播候选数，始终不超过构造时的容量；可能包含尚未轮到清理的过期项。</summary>

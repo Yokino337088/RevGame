@@ -9,6 +9,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的阵型相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         // 下一次允许规划的战斗秒数；新回合设为首个整队窗口，使用模型时钟所以暂停不会消耗冷却。

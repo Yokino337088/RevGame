@@ -174,6 +174,7 @@ namespace RevGame.Services
             RevEvent.DispatchEvent<ScoreGrantedInfo>(Events.ScoreGranted,
                 new ScoreGrantedInfo(target.Pos, target.Size, added, RoundScore, LifetimeScore, multiplier, kill, critical));
         }
+        /// <summary>添加积分。</summary>
         private static long AddScore(long total, long added)
         {
             return total > long.MaxValue - added ? long.MaxValue : total + added;
@@ -199,10 +200,14 @@ namespace RevGame.Services
             }
             return new ScorePreview(this);
         }
+        /// <summary>集中处理积分预览，供远征对局调用。</summary>
         private sealed class ScorePreview : IDisposable
         {
+            /// <summary>供远征对局执行业务操作和读取状态的服务引用。</summary>
             private BattleService _service;
+            /// <summary>保存回合，供远征对局读取；保存总量，供远征对局读取；保存章节，供远征对局读取；保存资源余额，供远征对局读取。</summary>
             private readonly long _round, _total, _chapter, _wallet;
+            /// <summary>用给定的服务建立积分预览的初始状态。</summary>
             public ScorePreview(BattleService service)
             {
                 _service = service;
@@ -212,6 +217,7 @@ namespace RevGame.Services
                 _wallet = service.CombatScore;
                 service._scorePreview = true;
             }
+            /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
             public void Dispose()
             {
                 if (_service == null)

@@ -6,8 +6,10 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的首领插画相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
+        /// <summary>首领插画根节点使用的固定文字或标识。</summary>
         private const string BossArtRoot = "Config/Boss";
         /// <summary>当前章节配置/图集由棋盘持有，多个Boss视图只是借其Sprite[]。</summary>
         private BossChapterArtConfig _bossArt;
@@ -21,6 +23,7 @@ namespace RevGame.View
         private int _bossArtVersion;
         /// <summary>首次帧/图集准备成功后开放战斗推进；失败由LoadError显示。</summary>
         private bool _bossArtReady = true;
+        /// <summary>标记是否首领插画就绪。</summary>
         public bool IsBossArtReady
         {
             get
@@ -28,6 +31,7 @@ namespace RevGame.View
                 return _bossArtReady;
             }
         }
+        /// <summary>提供棋盘表现中首领插画章节的当前值。</summary>
         public int BossArtChapter
         {
             get
@@ -304,6 +308,7 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>检查当前棋盘表现是否包含消散中首领插画。</summary>
         private bool HasDissolvingBossArt()
         {
             foreach (PieceView view in _dissolvingPieces)

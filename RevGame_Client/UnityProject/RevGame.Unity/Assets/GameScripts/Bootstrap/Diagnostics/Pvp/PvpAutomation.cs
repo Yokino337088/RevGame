@@ -15,20 +15,34 @@ namespace RevGame.Pvp
     /// </summary>
     public static partial class PvpAutomation
     {
+        /// <summary>保存所有者，供诊断用例读取。</summary>
         private static readonly object Owner = new object();
+        /// <summary>保存 KCP 对手，供诊断用例读取。</summary>
         private static PvpKcpOpponentCheck _kcpOpponent;
+        /// <summary>保存检查所有者，供诊断用例读取。</summary>
         private static readonly object CheckOwner = new object();
+        /// <summary>保存游戏检查所有者，供诊断用例读取。</summary>
         private static readonly object GameCheckOwner = new object();
+        /// <summary>空状态使用的固定文字或标识。</summary>
         private const string Empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+        /// <summary>保存局域网检查，供诊断用例读取。</summary>
         private static LanTransportChecks _lanCheck;
+        /// <summary>跟踪诊断用例的检查正在运行是否成立。</summary>
         private static bool _checkRunning;
+        /// <summary>跟踪诊断用例的检查已取消是否成立。</summary>
         private static bool _checkCancelled;
+        /// <summary>保存检查错误，供诊断用例读取。</summary>
         private static string _checkError = string.Empty;
+        /// <summary>保存局域网游戏检查，供诊断用例读取。</summary>
         private static PvpLanGameChecks _lanGameCheck;
+        /// <summary>跟踪诊断用例的游戏检查正在运行是否成立。</summary>
         private static bool _gameCheckRunning;
+        /// <summary>跟踪诊断用例的游戏检查已取消是否成立。</summary>
         private static bool _gameCheckCancelled;
+        /// <summary>保存游戏检查错误，供诊断用例读取。</summary>
         private static string _gameCheckError = string.Empty;
 
+        /// <summary>供诊断用例执行业务操作和读取状态的服务引用。</summary>
         private static PvpService Service
         {
             get
@@ -37,6 +51,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>提供诊断用例中流程的当前值。</summary>
         private static GameFlow Flow
         {
             get
@@ -255,6 +270,7 @@ namespace RevGame.Pvp
             RevRuntimeAutomation.UnregisterAllOf(Owner);
         }
 
+        /// <summary>返回诊断用例的就绪结果。</summary>
         private static bool Ready(out string reason)
         {
             if (Flow.Screen != GameScreen.Pvp || Flow.IsTransitioning || Service.Config == null)
@@ -266,6 +282,7 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>返回诊断用例的结果结果。</summary>
         private static object Result(bool accepted, string reason)
         {
             return new Dictionary<string, object>
@@ -374,6 +391,7 @@ namespace RevGame.Pvp
             };
         }
 
+        /// <summary>启动局域网检查。</summary>
         private static object BeginLanCheck()
         {
             if (_checkRunning)
@@ -406,6 +424,7 @@ namespace RevGame.Pvp
             return Result(true, "夹具已启动，请轮询pvp.lan-check-state直到complete=true");
         }
 
+        /// <summary>推进局域网检查。</summary>
         private static void TickLanCheck()
         {
             try
@@ -424,6 +443,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>返回诊断用例的局域网检查状态结果。</summary>
         private static object LanCheckState()
         {
             bool complete = (_lanCheck?.Complete ?? false) || _checkCancelled || !string.IsNullOrEmpty(_checkError);
@@ -437,6 +457,7 @@ namespace RevGame.Pvp
             };
         }
 
+        /// <summary>停止局域网检查。</summary>
         private static void StopLanCheck()
         {
             RevMono.RemoveAllOf(CheckOwner);
@@ -505,6 +526,7 @@ namespace RevGame.Pvp
             return Result(true, "真实业务对局已启动，请轮询pvp.lan-game-state");
         }
 
+        /// <summary>推进局域网游戏检查。</summary>
         private static void TickLanGameCheck()
         {
             try
@@ -522,6 +544,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>返回诊断用例的局域网游戏检查状态结果。</summary>
         private static object LanGameCheckState()
         {
             return new Dictionary<string, object>
@@ -540,6 +563,7 @@ namespace RevGame.Pvp
             };
         }
 
+        /// <summary>停止局域网游戏检查。</summary>
         private static void StopLanGameCheck()
         {
             RevMono.RemoveAllOf(GameCheckOwner);
@@ -547,32 +571,45 @@ namespace RevGame.Pvp
             _lanGameCheck?.Dispose();
         }
 
+        /// <summary>集中保存操作参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class ActionArgs
         {
+            /// <summary>记录操作参数采用的分类，供后续分支选择。</summary>
             public string kind;
+            /// <summary>诊断用例使用的 X 轴坐标。</summary>
             public int x;
+            /// <summary>诊断用例使用的 Y 轴坐标。</summary>
             public int y;
         }
+        /// <summary>集中保存连接参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class ConnectArgs
         {
+            /// <summary>保存连接端点，供诊断用例读取。</summary>
             public string endpoint;
+            /// <summary>保存昵称，供诊断用例读取。</summary>
             public string nickname;
         }
+        /// <summary>集中保存昵称参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class NicknameArgs
         {
+            /// <summary>保存昵称，供诊断用例读取。</summary>
             public string nickname;
         }
+        /// <summary>集中保存对端参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class PeerArgs
         {
+            /// <summary>保存对端标识，供诊断用例读取。</summary>
             public string peerid;
         }
+        /// <summary>集中保存接单参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class AcceptArgs
         {
+            /// <summary>跟踪诊断用例的接单是否成立。</summary>
             public bool accept;
         }
     }

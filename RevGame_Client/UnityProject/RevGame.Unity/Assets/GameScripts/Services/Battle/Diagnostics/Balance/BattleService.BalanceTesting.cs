@@ -9,6 +9,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的数值配置测试相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>整轮性能夹具固定消费六张手牌，所有棋子从一星开始并按正式规则升星。</summary>

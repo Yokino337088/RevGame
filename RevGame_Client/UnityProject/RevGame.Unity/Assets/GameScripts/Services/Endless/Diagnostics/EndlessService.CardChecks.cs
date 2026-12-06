@@ -4,6 +4,7 @@ using RevGame.Core;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的手牌检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>独立实例验证一张手牌升级一个演员，保留其它棋子、随机源和非法动作原子性。</summary>

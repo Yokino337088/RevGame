@@ -62,6 +62,7 @@ namespace RevGame.Battle
                 {
                     continue;
                 }
+                // 插入候选时保持已有的距离与位置次序，让后续选目标得到稳定结果。
                 int at = result.Count;
                 int distance = Distance(actor, target);
                 while (at > 0)
@@ -86,6 +87,7 @@ namespace RevGame.Battle
             {
                 return fallback;
             }
+            // 敌方和常规兵种沿用已选目标，只有这里的我方特殊兵种才根据技能收益重新评估。
             Piece best = null;
             double bestScore = double.MinValue;
             int radius = Balance.AttackProfile(kind).Radius;
@@ -237,6 +239,7 @@ namespace RevGame.Battle
             int maxX = Math.Min(board.Size - 1, center.X + radius);
             int maxY = Math.Min(board.Size - 1, center.Y + radius);
             int count = 0;
+            // 根据存活棋子总数和命中区域格数选择扫描方向，缩小搜索量，两路都按同一范围和阵营规则计数。
             if (board.Pieces.Count < (maxX - minX + 1) * (maxY - minY + 1))
             {
                 foreach (Piece candidate in board.Pieces)

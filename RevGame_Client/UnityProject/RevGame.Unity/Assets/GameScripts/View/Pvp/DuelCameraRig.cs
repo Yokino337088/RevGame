@@ -22,10 +22,13 @@ namespace RevGame.View
         private float _center, _centerSpeed;
         // 不随角色位置变动的裁切参数。只有窗口或底图变更才重算并触发布局。
         private Vector2 _viewport;
+        /// <summary>保存背景精灵图，供围棋棋盘表现读取。</summary>
         private Sprite _backdropSprite;
+        /// <summary>保存缩放比例，供围棋棋盘表现读取；保存一半视图，供围棋棋盘表现读取；保存滚动限制，供围棋棋盘表现读取。</summary>
         private float _scale, _halfView, _scrollLimit;
         // 单次权威命中的表现冲击。普通攻击和大招的振幅不同，HUD 不跟随摇动。
         private const float ImpactSeconds = .19f;
+        /// <summary>保存冲击存续时长，供围棋棋盘表现读取；保存冲击 Force，供围棋棋盘表现读取。</summary>
         private float _impactAge = ImpactSeconds, _impactForce;
         // 第一次采样直接取开局位置，避免从编辑器构图突然划过场地。
         private bool _initialized;
@@ -33,6 +36,7 @@ namespace RevGame.View
         private int _firstEdge, _secondEdge;
         // 两道结界上次触发的绝对表现秒数。
         private float _leftAt = float.NegativeInfinity, _rightAt = float.NegativeInfinity;
+        /// <summary>保存左侧阶段，供围棋棋盘表现读取；保存右侧阶段，供围棋棋盘表现读取。</summary>
         private float _leftPhase = -1, _rightPhase = -1;
         // 结界平时是浅青，触发后用更明亮的白青轮廓压住场地边缘。
         private static readonly Color WardColor = new Color(.30f, .96f, .84f);
@@ -40,6 +44,7 @@ namespace RevGame.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 以真实播放帧计数，验收能核对撞边只触发一次。
         internal int LeftTouchesForCheck { get; private set; }
+        /// <summary>读取当前右侧触摸适用检查，由所属对象在状态变化时更新。</summary>
         internal int RightTouchesForCheck { get; private set; }
 #endif
 

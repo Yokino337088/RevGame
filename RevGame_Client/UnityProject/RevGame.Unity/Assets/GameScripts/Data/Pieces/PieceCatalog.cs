@@ -19,9 +19,12 @@ namespace RevGame.Data
     {
         // 缓存按配置快照对象绑定：重新装配（Initialize）后快照对象变了，缓存自动失效重建。
         private static ConfigSnapshot _cachedFor;
+        /// <summary>保存定义的键值映射，供配置装配按键重复查询。</summary>
         private static Dictionary<(PieceKind, int), PieceDef> _defs;
+        /// <summary>收集配置装配当前使用的全部条目。</summary>
         private static List<PieceDef> _all;
 
+        /// <summary>保存定义的键值映射，供配置装配按键重复查询。</summary>
         private static Dictionary<(PieceKind, int), PieceDef> Defs
         {
             get
@@ -35,6 +38,7 @@ namespace RevGame.Data
                 return _defs;
             }
         }
+        /// <summary>重建当前配置装配。</summary>
         private static void Rebuild(ConfigSnapshot snapshot)
         {
             var defs = new Dictionary<(PieceKind, int), PieceDef>();

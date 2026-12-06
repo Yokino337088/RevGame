@@ -3,10 +3,12 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的首领入场相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         /// <summary>入场主将仍在存活字典，绝不摘掉占格；与死亡后独立保留的视图是不同生命周期。</summary>
         private PieceView _introBoss;
+        /// <summary>首领入场，单位为秒。</summary>
         public float BossIntroSeconds
         {
             get
@@ -33,6 +35,7 @@ namespace RevGame.View
                 _introBoss.SetPortraitProgress(Mathf.Clamp01(progress));
             }
         }
+        /// <summary>执行结束首领入场视觉，处理本次棋盘表现操作。</summary>
         public void EndBossIntroVisual()
         {
             PieceView view = _introBoss;

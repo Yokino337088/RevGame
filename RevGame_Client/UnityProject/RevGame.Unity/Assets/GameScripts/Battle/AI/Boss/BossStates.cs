@@ -37,6 +37,7 @@ namespace RevGame.Battle
     /// <summary>所有 Boss 状态的基类：提供“终止条件检查”这一项所有状态都需要的感知。</summary>
     internal abstract class BossState : RevHeavyFSMState<BossAIState, IBossAIOwner>
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领状态的初始状态。</summary>
         protected BossState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
 
         /// <summary>
@@ -68,7 +69,9 @@ namespace RevGame.Battle
         /// <summary>复用的候选坐标缓冲（攻击目标或移动落点），避免每步 new List 产生 GC。</summary>
         private readonly List<BoardPos> _targets = new List<BoardPos>(81);
 
+        /// <summary>用给定的首领 AI 状态、状态机建立首领空闲状态的初始状态。</summary>
         public BossIdleState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用空闲作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Idle;
 
         /// <summary>模拟步先处理狂暴，再计划当前列表项。该招冷却时维持普攻，保留原本的施法顺位。</summary>
@@ -204,6 +207,7 @@ namespace RevGame.Battle
         /// <summary>进入时计划无效（直接切进来但打不到人）：第一次 Update 回 Idle。</summary>
         private bool _invalid;
 
+        /// <summary>用给定的首领 AI 状态、状态机建立首领技能状态的初始状态。</summary>
         protected BossSkillState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
 
         /// <summary>对应的技能种类。</summary>
@@ -318,9 +322,13 @@ namespace RevGame.Battle
     /// <summary>横扫震地：命中时打 Boss 身体周围 Radius 格内的所有我方棋子。蓄力期间离开范围就能躲开。</summary>
     internal sealed class BossCleaveState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领顺劈状态的初始状态。</summary>
         public BossCleaveState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用顺劈作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Cleave;
+        /// <summary>沿用顺劈作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.Cleave;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             // 按“命中这一刻”重新收集：预警期间移走的棋子不会被打到。
@@ -335,9 +343,13 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class BossSnipeState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领狙击状态的初始状态。</summary>
         public BossSnipeState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用狙击作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Snipe;
+        /// <summary>沿用狙击作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.Snipe;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             Piece target = Owner.Board.GetPiece(Plan.A);
@@ -351,9 +363,13 @@ namespace RevGame.Battle
     /// <summary>三连轰炸：锁定一块区域，依次在 A、B、C 三个落点爆炸，每发各自结算一次范围伤害。</summary>
     internal sealed class BossBombardState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领轰击状态的初始状态。</summary>
         public BossBombardState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用轰击作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Bombard;
+        /// <summary>沿用轰击作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.Bombard;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             // 表里 Count 可以配成 1~3；超过 3 发时循环使用三个落点。
@@ -369,10 +385,15 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class BossBulletRingState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领弹丸光圈状态的初始状态。</summary>
         public BossBulletRingState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用弹丸光圈作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.BulletRing;
+        /// <summary>沿用弹丸光圈作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.BulletRing;
+        /// <summary>沿用 1 作为当前命中数量，从同一处读取该值。</summary>
         protected override int HitCount => 1;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             // 取快照后逐个结算，避免死亡移除棋子时修改正在遍历的棋盘名单。
@@ -386,9 +407,13 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class BossBlinkBlastState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领闪现爆炸状态的初始状态。</summary>
         public BossBlinkBlastState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用闪现爆炸作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.BlinkBlast;
+        /// <summary>沿用闪现爆炸作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.BlinkBlast;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             Piece boss = Owner.Boss;
@@ -404,9 +429,13 @@ namespace RevGame.Battle
     /// <summary>天光回旋：激光环绕自身旋转，按 Interval 结算多段伤害；每段都重新判定谁还在圈里。</summary>
     internal sealed class BossLaserSpinState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领激光旋转状态的初始状态。</summary>
         public BossLaserSpinState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用激光旋转作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.LaserSpin;
+        /// <summary>沿用激光旋转作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.LaserSpin;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             BossTactics.CollectInCircle(Owner.Board, Owner.Boss, Def.Radius, Victims);
@@ -422,9 +451,13 @@ namespace RevGame.Battle
         /// <summary>锁定的目标编号（只存编号，蓄力期间目标死亡也不会持有失效对象）。</summary>
         private readonly List<int> _lockedIds = new List<int>(4);
 
+        /// <summary>用给定的首领 AI 状态、状态机建立首领灵魂吸取状态的初始状态。</summary>
         public BossSoulDrainState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用灵魂吸取作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.SoulDrain;
+        /// <summary>沿用灵魂吸取作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.SoulDrain;
+        /// <summary>沿用 1 作为当前命中数量，从同一处读取该值。</summary>
         protected override int HitCount => 1;
 
         /// <summary>锁定目标并把前两个目标的位置写进计划，表现层据此画出汲取连线。</summary>
@@ -439,6 +472,7 @@ namespace RevGame.Battle
             Plan.A = Victims.Count > 0 ? Victims[0].Pos : Owner.Boss.Pos;
             Plan.B = Victims.Count > 1 ? Victims[1].Pos : Plan.A;
         }
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             int drained = 0;
@@ -461,10 +495,15 @@ namespace RevGame.Battle
     /// <summary>召唤影卫：在 Boss 附近召出 Count 个小兵。小兵走普通敌棋的状态机，与 Boss 互不干扰。</summary>
     internal sealed class BossSummonState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领召唤状态的初始状态。</summary>
         public BossSummonState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用召唤作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Summon;
+        /// <summary>沿用召唤作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.Summon;
+        /// <summary>沿用 1 作为当前命中数量，从同一处读取该值。</summary>
         protected override int HitCount => 1;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             Owner.Summon(Def.Count);
@@ -476,10 +515,15 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class BossEnrageState : BossSkillState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领狂暴状态的初始状态。</summary>
         public BossEnrageState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用狂暴作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Enrage;
+        /// <summary>沿用狂暴作为当前种类，从同一处读取该值。</summary>
         protected override BossSkillKind Kind => BossSkillKind.Enrage;
+        /// <summary>沿用 1 作为当前命中数量，从同一处读取该值。</summary>
         protected override int HitCount => 1;
+        /// <summary>在战术决策应用本次命中，交由现有受击流程决定结果。</summary>
         protected override void Hit(int index)
         {
             Owner.Enraged = true;
@@ -490,8 +534,11 @@ namespace RevGame.Battle
     /// <summary>死亡终态：不感知、不执行，下一次 Tick 也不会把它复活。</summary>
     internal sealed class BossDeadState : BossState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领死亡状态的初始状态。</summary>
         public BossDeadState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用死亡作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Dead;
+        /// <summary>为战术决策保留更新入口，当前状态收到该回调后直接返回。</summary>
         public override void OnUpdate(float seconds)
         {
         }
@@ -499,8 +546,11 @@ namespace RevGame.Battle
     /// <summary>停止：离开战斗阶段后停手；若重新回到战斗且 Boss 仍存活，则回到待机。</summary>
     internal sealed class BossStoppedState : BossState
     {
+        /// <summary>用给定的首领 AI 状态、状态机建立首领已停止状态的初始状态。</summary>
         public BossStoppedState(RevHeavyFSM<BossAIState, IBossAIOwner> machine) : base(machine) { }
+        /// <summary>沿用已停止作为当前状态编号，从同一处读取该值。</summary>
         public override BossAIState StateType => BossAIState.Stopped;
+        /// <summary>由宿主按帧调用，用本帧增量推进当前状态。</summary>
         public override void OnUpdate(float seconds)
         {
             if (!Owner.Boss.IsAlive)

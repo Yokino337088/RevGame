@@ -11,6 +11,7 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>大厅面板负责装配显示与按钮，业务状态从所属流程读取。</summary>
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal)]
     public sealed partial class HomePanel : RevUIPanel
     {
@@ -140,11 +141,13 @@ namespace RevGame.UI
             _loadingModeTitle = null;
         }
 
+        /// <summary>收到离开后把操作转交 RequestQuit，由它统一推进大厅。</summary>
         [RevButtonClick("btnQuit")]
         private void OnQuit()
         {
             GameFlow.RequestQuit();
         }
+        /// <summary>在设置回调中更新大厅相关状态。</summary>
         [RevButtonClick("btnSettings")]
         private void OnSettings() { RevServices.GetRequired<GameFlow>().OpenAudioSettings(); }
     }

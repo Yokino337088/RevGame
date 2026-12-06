@@ -11,18 +11,30 @@ namespace RevGame.Pvp
     /// <summary>独立Scene/Session的真实KCP对手，只通过服务器操作，不共享玩家棋盘或Runtime.Session。</summary>
     internal sealed class PvpKcpOpponentCheck : IDisposable
     {
+        /// <summary>保存规则，供诊断用例读取。</summary>
         private readonly string _rules;
+        /// <summary>保存贴目，供诊断用例读取。</summary>
         private readonly int _komi;
+        /// <summary>跟踪诊断用例的长游戏是否成立。</summary>
         private readonly bool _longGame;
+        /// <summary>保存场景，供诊断用例读取。</summary>
         private Scene _scene;
+        /// <summary>保存会话，供诊断用例读取。</summary>
         private Session _session;
+        /// <summary>跟踪诊断用例的已释放是否成立。</summary>
         private bool _disposed;
+        /// <summary>跟踪诊断用例的已连接是否成立。</summary>
         private bool _connected;
+        /// <summary>保存错误，供诊断用例读取。</summary>
         private string _error = "";
+        /// <summary>保存时序，供诊断用例读取。</summary>
         private int _sequence;
+        /// <summary>保存哈希，供诊断用例读取。</summary>
         private string _hash = "";
+        /// <summary>保存房间，供诊断用例读取。</summary>
         private string _room = "";
 
+        /// <summary>用给定的规则、贴目、否建立对战 KCP 对手检查的初始状态。</summary>
         internal PvpKcpOpponentCheck(string rules, int komi, bool longGame = false)
         {
             _rules = rules;
@@ -30,11 +42,13 @@ namespace RevGame.Pvp
             _longGame = longGame;
         }
 
+        /// <summary>启动当前诊断用例。</summary>
         internal void Start()
         {
             Run().Coroutine();
         }
 
+        /// <summary>汇总诊断用例当前可观察的状态，供诊断或显示读取。</summary>
         internal object State()
         {
             return new Dictionary<string, object>
@@ -45,6 +59,7 @@ namespace RevGame.Pvp
             };
         }
 
+        /// <summary>执行当前诊断用例，等待该异步操作结束后交付结果。</summary>
         private async FTask Run()
         {
             try
@@ -138,6 +153,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>执行要求，处理本次诊断用例操作。</summary>
         private static void Require(bool value, string reason)
         {
             if (!value)
@@ -146,6 +162,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
         public void Dispose()
         {
             _disposed = true;

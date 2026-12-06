@@ -8,6 +8,7 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现游戏音频中的首领相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameAudio
     {
         /// <summary>与BossSkillKind一一对应的真实资源名；内容为美术绑定，不是影响胜负的策划数值。</summary>
@@ -78,12 +79,16 @@ namespace RevGame.View
 
         /// <summary>固定每种技能一个句柄与节流时间；重复段替换自己上一段，不无限叠音，也不停止其它音效。</summary>
         private readonly RevSoundHandle[] _bossAudioHandles = new RevSoundHandle[BossClipNames.Length];
+        /// <summary>保存首领音频就绪时刻的一组值，由场景表现按索引使用。</summary>
         private readonly float[] _bossAudioReadyAt = new float[BossClipNames.Length];
+        /// <summary>保存首领音频 Aliases 的一组值，由场景表现按索引使用。</summary>
         private readonly string[] _bossAudioAliases = new string[BossClipNames.Length];
+        /// <summary>读取当前首领音频请求数量，由所属对象在状态变化时更新。</summary>
         public int BossAudioRequestCount
         {
             get; private set;
         }
+        /// <summary>读取当前上次首领音频资源，由所属对象在状态变化时更新。</summary>
         public string LastBossAudioResource
         {
             get; private set;
@@ -109,11 +114,14 @@ namespace RevGame.View
         }
         /// <summary>本场景登记的当前章节；换章先停声音、归还加载引用再注销别名，不加载其它章。</summary>
         private int _bossAudioChapter;
+        /// <summary>场景表现读取的首领音频章节，由当前实例提供。</summary>
         public int BossAudioChapter => _bossAudioChapter;
+        /// <summary>读取当前已登记首领音频数量，由所属对象在状态变化时更新。</summary>
         public int RegisteredBossAudioCount
         {
             get; private set;
         }
+        /// <summary>刷新首领音频。</summary>
         private void RefreshBossAudio()
         {
             int chapter = _battleScreen ? RevServices.GetRequired<IBattleService>().Chapter : 0;
@@ -148,6 +156,7 @@ namespace RevGame.View
             }
             // 按需首次播放再加载本章Clip；不调用PreloadAll，目录登记不占其它章音频引用。
         }
+        /// <summary>打开首领音频。</summary>
         private void OpenBossAudio()
         {
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, _ => StopBossAudio(), owner: this);
@@ -185,6 +194,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>停止首领音频。</summary>
         private void StopBossAudio()
         {
             for (int index = 0; index < _bossAudioHandles.Length; index++)
@@ -194,6 +204,7 @@ namespace RevGame.View
                 _bossAudioReadyAt[index] = 0f;
             }
         }
+        /// <summary>关闭首领音频。</summary>
         private void CloseBossAudio()
         {
             StopBossAudio();

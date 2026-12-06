@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的棋子形态相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         /// <summary>本棋盘独占有界公平队列；保留最多81条、每来源3段水流，过期0.7秒丢弃表现，退出清空历史。</summary>
@@ -11,27 +12,35 @@ namespace RevGame.View
         private readonly BattleEffectView[] _patternSlots = new BattleEffectView[MaxMeleeEffects];
         /// <summary>轮询游标与每帧推进上限；4是表现调度预算，不是玩法数值，满16份时最多隔4帧轮到一次。</summary>
         private int _patternCursor;
+        /// <summary>形态推进预算的统一取值，在棋盘表现内复用。</summary>
         public const int PatternAdvanceBudget = 4;
         /// <summary>冷加载同帧返回时先停放关闭Renderer的池对象，真正显示仍受每帧3份限制；预约计数继续占位。</summary>
         private struct ReadyPattern
         {
+            /// <summary>保存效果，供棋盘表现读取。</summary>
             public BattleEffectView Effect;
             /// <summary>世界坐标与棋种/格子半径的值快照，不持有攻击者或目标棋子。</summary>
             public Vector3 Source, Center;
+            /// <summary>记录就绪形态采用的分类，供后续分支选择。</summary>
             public PieceKind Kind;
+            /// <summary>保存半径，供棋盘表现读取。</summary>
             public int Radius;
         }
+        /// <summary>保存就绪形态的一组值，由棋盘表现按索引使用。</summary>
         private readonly ReadyPattern[] _readyPatterns = new ReadyPattern[MaxMeleeEffects];
+        /// <summary>保存就绪形态开头，供棋盘表现读取；保存就绪形态数量，供棋盘表现读取。</summary>
         private int _readyPatternHead, _readyPatternCount;
         /// <summary>真实参数块写入数和累计推进次数，供自动化检查上限；新启动的首帧由启动预算另计。</summary>
         public int PatternWritesLastFrame
         {
             get; private set;
         }
+        /// <summary>读取当前形态写入峰值，由所属对象在状态变化时更新。</summary>
         public int PatternWritesPeak
         {
             get; private set;
         }
+        /// <summary>读取当前形态推进总量，由所属对象在状态变化时更新。</summary>
         public long PatternAdvanceTotal
         {
             get; private set;
@@ -41,6 +50,7 @@ namespace RevGame.View
         {
             get; private set;
         }
+        /// <summary>读取当前形态开始峰值，由所属对象在状态变化时更新。</summary>
         public int PatternStartsPeak
         {
             get; private set;
@@ -174,6 +184,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>清理形态排程。</summary>
         private void ClearPatternSchedule()
         {
             System.Array.Clear(_patternSlots, 0, _patternSlots.Length);

@@ -13,11 +13,15 @@ namespace RevGame.View
     {
         /// <summary>移动端立绘高度以整个相机视口为基准，目标占屏一半。</summary>
         private const float MobilePortraitViewportHeight = .5f;
+        /// <summary>立绘高度比例的统一取值，在战斗表现内复用。</summary>
         private const float PortraitHeightFraction = .72f;
+        /// <summary>对白 Gap 比例的统一取值，在战斗表现内复用。</summary>
         private const float DialogueGapFraction = .015f;
+        /// <summary>移动端气泡高度比例的统一取值，在战斗表现内复用。</summary>
         private const float MobileBubbleHeightFraction = .15f;
         // 无尽外围敌潮排序为 8，血条为 0。对白使用独立排序，不随立绘落到棋子后面。
         private const int BehindEndlessActorsOrder = -1;
+        /// <summary>无尽模式对白顺序的统一取值，在战斗表现内复用。</summary>
         private const int EndlessDialogueOrder = 200;
         /// <summary>图片节点独立于根缩放；立绘尺寸来自固定区域布局，不随入场、退场或候选位置改变。</summary>
         [SerializeField] private SpriteRenderer portrait;
@@ -27,11 +31,16 @@ namespace RevGame.View
         [SerializeField] private Text speech;
         /// <summary>只持有本实例的显示计时和完成回调，回池Kill(false)取消旧回调。</summary>
         private Tween _sequence;
+        /// <summary>战斗表现处理已结束时调用的回调。</summary>
         private Action _finished;
+        /// <summary>战斗表现用来判定已打开时刻的时间点。</summary>
         private float _openedAt;
+        /// <summary>保存立绘顺序，供战斗表现读取。</summary>
         private int _portraitOrder;
+        /// <summary>保存气泡顺序，供战斗表现读取。</summary>
         private int _bubbleOrder;
 
+        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
         private void Awake()
         {
             // 同一个池实例可以被六章或无尽借用，保留原预制体排序以便每次重置。
@@ -56,6 +65,7 @@ namespace RevGame.View
             return MobilePortraitHeight(areaHeight) + areaHeight * (DialogueGapFraction + MobileBubbleHeightFraction);
         }
 
+        /// <summary>把移动端立绘高度操作交给 Mathf.Min，复用战斗表现的原有处理。</summary>
         private static float MobilePortraitHeight(float areaHeight)
         {
             return Mathf.Min(MobilePortraitViewportHeight, areaHeight * PortraitHeightFraction);

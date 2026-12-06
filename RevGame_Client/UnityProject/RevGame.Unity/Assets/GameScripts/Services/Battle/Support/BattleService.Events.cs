@@ -117,6 +117,7 @@ namespace RevGame.Services
             {
                 return false;
             }
+            // 新增一枚单格棋只可能让它直接相邻的中心成眼，逐个试这几个方向即可。
             foreach (BoardPos center in placement.GetOrthogonalNeighbors())
             {
                 if (!_board.CanPlace(center))

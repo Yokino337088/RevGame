@@ -8,8 +8,10 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领冲击测试夹具相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
+        /// <summary>保存首领冲击测试夹具所有者，供远征对局读取。</summary>
         private BossOwner _bossImpactFixtureOwner;
 
         /// <summary>只在隔离测试的Boss准备态重建高生命靶场；不修改配置与生产存档，每一招重新造局。</summary>

@@ -8,7 +8,9 @@ namespace RevGame.Pvp
     /// <summary>对局台词只从导表读取。Cue由业务事实选择，供应商原文不会进入游戏UI。</summary>
     internal sealed class PvpYayaLines
     {
+        /// <summary>保存行的键值映射，供配置装配按键重复查询。</summary>
         private readonly Dictionary<string, List<PvpYayaLine>> _lines = new Dictionary<string, List<PvpYayaLine>>(StringComparer.Ordinal);
+        /// <summary>保存下一个的键值映射，供配置装配按键重复查询。</summary>
         private readonly Dictionary<string, int> _next = new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>由对局面板入场装配，加载并校验台词、表情与落点占位符。</summary>

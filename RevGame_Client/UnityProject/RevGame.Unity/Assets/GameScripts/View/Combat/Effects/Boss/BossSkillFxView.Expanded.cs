@@ -5,6 +5,7 @@ using RevGame.Data;
 using UnityEngine;
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现首领技能特效视图中的已展开相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BossSkillFxView
     {
         /// <summary>

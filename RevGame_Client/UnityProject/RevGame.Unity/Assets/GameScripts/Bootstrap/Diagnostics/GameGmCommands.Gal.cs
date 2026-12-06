@@ -4,6 +4,7 @@ using Revolution;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现游戏 GM 指令中的互动剧情相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class GameGmCommands
     {
         /// <summary>续篇测试复用正式场景与输入。测试会话的快存和已读信息仅保存在内存。</summary>

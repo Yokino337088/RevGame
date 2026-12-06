@@ -15,16 +15,21 @@ namespace RevGame.Services
     {
         /// <summary>Boss回合专属倍率取Excel；普通少子救场仍保持原数值，不重复叠加共鸣。</summary>
         private float HelperStormAttackFactor => IsBossRound ? 1f + Balance.HelperBossStormAttackBonus : 1f;
+        /// <summary>远征对局读取的通关辅助角色风暴速度系数，由当前实例提供。</summary>
         private float HelperStormSpeedFactor => IsBossRound ? 1f + Balance.HelperBossStormSpeedBonus : 1f;
+        /// <summary>跟踪远征对局的通关辅助角色风暴生效是否成立。</summary>
         public bool HelperStormActive
         {
             get; private set;
         }
+        /// <summary>远征对局用来判定风暴飞弹时刻的时间点；远征对局用来判定风暴果冻时刻的时间点；远征对局用来判定风暴光束时刻的时间点；远征对局用来判定风暴光束截止的时间点；保存风暴光束余量，供远征对局读取。</summary>
         private float _stormMissileAt, _stormJellyAt, _stormBeamAt, _stormBeamUntil, _stormBeamRemainder;
         // 服务拥有自己的缓冲：伤害可能从敌军名单移除对象，不能边遍历原名单边扣血。
         private readonly List<Piece> _stormTargets = new List<Piece>(Consts.BoardSize * Consts.BoardSize);
+        /// <summary>保存风暴果冻光标，供远征对局读取。</summary>
         private int _stormJellyCursor;
 
+        /// <summary>复位通关辅助角色风暴，结束上一次操作留下的运行状态。</summary>
         private void ResetHelperStorm()
         {
             HelperStormActive = false;
@@ -73,6 +78,7 @@ namespace RevGame.Services
             }
             return best;
         }
+        /// <summary>收集风暴目标。</summary>
         private void CollectStormTargets()
         {
             _stormTargets.Clear();
@@ -208,6 +214,7 @@ namespace RevGame.Services
             }
             return false;
         }
+        /// <summary>执行发出风暴，处理本次远征对局操作。</summary>
         private void EmitStorm(Piece target, BoardPos position, HelperWeapon weapon, int count)
         {
             RevEvent.DispatchEvent<HelperShotInfo>(Events.HelperShot,

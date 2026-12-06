@@ -10,29 +10,45 @@ namespace RevGame.Pvp
     [Serializable]
     public sealed class PvpConfig
     {
+        /// <summary>保存贴目一半点位，供配置装配读取。</summary>
         public int komiHalfPoints;
+        /// <summary>主时间，单位为秒。</summary>
         public int mainTimeSeconds;
+        /// <summary>读秒，单位为秒。</summary>
         public int byoyomiSeconds;
+        /// <summary>保存读秒数量，供配置装配读取。</summary>
         public int byoyomiCount;
         // 旧房间握手仍包含该字段，落子建议已改成不限次数。
         public int hintCount;
+        /// <summary>保存领地揭开起点，供配置装配读取。</summary>
         public int territoryRevealFrom;
+        /// <summary>保存领地揭开每，供配置装配读取。</summary>
         public int territoryRevealEvery;
+        /// <summary>重连窗口，单位为秒。</summary>
         public int reconnectWindowSeconds;
+        /// <summary>匹配超时（秒）。</summary>
         public int matchTimeoutSeconds;
+        /// <summary>保存探测端口，供配置装配读取。</summary>
         public int discoveryPort;
+        /// <summary>播报，单位为秒。</summary>
         public float announceSeconds;
+        /// <summary>对端到期，单位为秒。</summary>
         public float peerExpirySeconds;
+        /// <summary>邀请超时（秒）。</summary>
         public float invitationTimeoutSeconds;
+        /// <summary>连接超时（秒）。</summary>
         public float connectTimeoutSeconds;
+        /// <summary>跟踪配置装配的新手是否成立。</summary>
         public bool rookie;
         // 速战和试探建议只属于本地模式，不进入旧联机握手的 JSON。
         [NonSerialized] public int localPlacementLimit;
+        /// <summary>保存本地诱饵每，供配置装配读取。</summary>
         [NonSerialized] public int localBaitEvery;
 
         /// <summary>同一份规则JSON用于云端匹配和局域网握手，参数不同的两端拒绝开局，避免各算各的。</summary>
         public string RulesJson { get { return JsonUtility.ToJson(this); } }
 
+        /// <summary>读取当前配置装配。</summary>
         public static PvpConfig Read(bool rookie)
         {
             var values = new Dictionary<string, float>(StringComparer.Ordinal);
@@ -86,6 +102,7 @@ namespace RevGame.Pvp
             }
             return result;
         }
+        /// <summary>读取当前配置装配。</summary>
         private static float Get(Dictionary<string, float> values, string key)
         {
             if (!values.TryGetValue(key, out float value))
@@ -94,6 +111,7 @@ namespace RevGame.Pvp
             }
             return value;
         }
+        /// <summary>返回配置装配的整数结果。</summary>
         private static int Integer(Dictionary<string, float> values, string key)
         {
             float value = Get(values, key);

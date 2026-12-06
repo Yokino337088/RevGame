@@ -14,6 +14,7 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的首领技能相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         /// <summary>正在播放的 Boss 技能特效；换回合/退出时逐个回池，避免旧技能残影留在新回合。</summary>
@@ -22,6 +23,7 @@ namespace RevGame.View
         private const int MaxBossFxGroups = 8;
         /// <summary>过场预热容量，覆盖8组Boss和炸弹预警/落地重叠；不是减少技能或伤害数量的玩法参数。</summary>
         public const int BossFxWarmCount = MaxBossFxGroups + 2;
+        /// <summary>保存待处理首领特效，供棋盘表现读取。</summary>
         private int _pendingBossFx;
         /// <summary>当前在场的 Boss 特效数量（编辑器验收读取）。</summary>
         public int ActiveBossFxCount => _bossFx.Count;
@@ -259,6 +261,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>清理首领特效，结束上一次操作留下的运行状态。</summary>
         private void ClearBossFx()
         {
             ClearSkillTileQueue();

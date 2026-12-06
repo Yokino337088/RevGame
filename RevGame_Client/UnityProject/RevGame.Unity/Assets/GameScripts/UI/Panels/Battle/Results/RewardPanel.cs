@@ -11,27 +11,36 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>奖励面板负责装配显示与按钮，业务状态从所属流程读取。</summary>
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed class RewardPanel : RevUIPanel<RewardPanel.RewardData>
     {
+        /// <summary>集中保存奖励数据所需的数据，供远征战斗界面在入口或结果中传递。</summary>
         public sealed class RewardData
         {
+            /// <summary>收集远征战斗界面当前使用的可选项条目。</summary>
             public IReadOnlyList<RewardDef> Options;
         }
+        /// <summary>由面板绑定阶段填入的选项 0 控件引用。</summary>
         [RevBind]
         private Button _choice0;
+        /// <summary>由面板绑定阶段填入的选项 1 控件引用。</summary>
         [RevBind]
         private Button _choice1;
+        /// <summary>由面板绑定阶段填入的选项 2 控件引用。</summary>
         [RevBind]
         private Button _choice2;
+        /// <summary>保存奖励图标的一组值，由远征战斗界面按索引使用。</summary>
         [SerializeField]
         private Sprite[] rewardIcons;
+        /// <summary>绑定预制体控件，在面板开始接收数据前完成事件和初始显示装配。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.SeparateViewportVeil(transform);
             GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
         }
 
+        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
         protected override void OnRefreshView()
         {
             if (Data == null || Data.Options == null)
@@ -51,16 +60,19 @@ namespace RevGame.UI
                 buttons[i].transform.Find("icon").GetComponent<Image>().sprite = rewardIcons[(int)reward.Kind];
             }
         }
+        /// <summary>在首次回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("choice0")]
         private void OnFirst()
         {
             RevLogic.Get<BattleLogic>().ChooseReward(0);
         }
+        /// <summary>在第二回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("choice1")]
         private void OnSecond()
         {
             RevLogic.Get<BattleLogic>().ChooseReward(1);
         }
+        /// <summary>在第三回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("choice2")]
         private void OnThird()
         {

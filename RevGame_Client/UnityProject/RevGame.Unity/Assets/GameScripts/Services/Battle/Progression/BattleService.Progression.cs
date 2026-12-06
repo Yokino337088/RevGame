@@ -186,6 +186,7 @@ namespace RevGame.Services
             {
                 return Reject("本局已经结束，请返回主界面");
             }
+            // 先按结算胜负分流。战败重试指定回合，普通胜利推进回合，首领胜利才进入章节交付。
             if (_lastWinner != GameSide.Player)
             {
                 return StartRound(Chapter, DefeatRetryRound);
@@ -194,6 +195,7 @@ namespace RevGame.Services
             {
                 return StartRound(Chapter, Round + 1);
             }
+            // 仅在章节首领胜利后推进可选章号，再广播进度给当前界面。
             UnlockedChapter = System.Math.Min(Consts.ChapterCount, System.Math.Max(UnlockedChapter, Chapter + 1));
             RevEvent.DispatchEvent(Events.ProgressChanged);
 
@@ -203,6 +205,7 @@ namespace RevGame.Services
                 RevEvent.DispatchEvent<bool>(Events.GameFinished, true);
                 return true;
             }
+            // 尚有下一章时先进入奖励状态并构建候选，界面收到通知时才能读到完整的三选一。
             Phase = GamePhase.Reward;
             BuildRewards();
             RevEvent.DispatchEvent(Events.PhaseEnterReward);

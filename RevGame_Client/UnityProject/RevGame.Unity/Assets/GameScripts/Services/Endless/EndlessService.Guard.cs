@@ -15,6 +15,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的守护相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>刺客突刺回执的路线号（7 剑气、9 组合技已占用）。</summary>
@@ -30,11 +31,13 @@ namespace RevGame.Endless
         }
         /// <summary>格挡回执（防御区减免了一次伤害），表现层据此让护盾泡泡波动；环形缓冲只影响画面。</summary>
         public readonly EndlessBlockReceipt[] BlockReceipts = new EndlessBlockReceipt[64];
+        /// <summary>读取当前阻挡序号，由所属对象在状态变化时更新。</summary>
         public int BlockSerial
         {
             get;
             private set;
         }
+        /// <summary>保存区域计算草稿的一组值，由无尽对局按索引使用。</summary>
         private readonly bool[] _zoneScratch = new bool[81];
 
         /// <summary>盾战防御区的左下角与边长（格）。4×4 时为 x-1…x+2，见文件头说明。</summary>
@@ -48,6 +51,7 @@ namespace RevGame.Endless
         /// <summary>重算防御区并集；形状有变化才递增版本。盾战石子（守眼骨架）不提供防御区。</summary>
         private void RefreshShieldZones()
         {
+            // 用现场存活的护盾棋子重算覆盖区，已离场或失效的棋子不会保留上一轮的屏障。
             System.Array.Clear(_zoneScratch, 0, _zoneScratch.Length);
             for (int i = 0; i < Units.Count; i++)
             {
@@ -99,6 +103,7 @@ namespace RevGame.Endless
             }
             return false;
         }
+        /// <summary>执行报告阻挡，处理本次无尽对局操作。</summary>
         private void ReportBlock(int id, Vector2 position)
         {
             int serial = ++BlockSerial;
@@ -173,6 +178,7 @@ namespace RevGame.Endless
             ImpactFx(from, from + ray * length, ThrustRoute, 0, p.Id, PieceKind.Assassin, true, 0);
             TryCombo(unit, first, damage);
         }
+        /// <summary>返回无尽对局的数量时射线结果。</summary>
         private int CountOnRay(Vector2 from, Vector2 ray, float length)
         {
             int count = 0;

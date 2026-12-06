@@ -2,13 +2,20 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘格子视图中的胜利相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardCellView
     {
+        /// <summary>保存胜利视觉的一组值，由棋盘表现按索引使用。</summary>
         private Transform[] _victoryVisuals;
+        /// <summary>保存胜利停歇位置的一组值，由棋盘表现按索引使用；保存胜利停歇缩放比例的一组值，由棋盘表现按索引使用。</summary>
         private Vector3[] _victoryRestPositions, _victoryRestScales;
+        /// <summary>保存胜利表面，供棋盘表现读取；保存胜利来源，供棋盘表现读取。</summary>
         private SpriteRenderer _victorySurface, _victorySource;
+        /// <summary>跟踪棋盘表现的胜利波次生效是否成立。</summary>
         private bool _victoryWaveActive;
+        /// <summary>跟踪棋盘表现的胜利来源之前已启用是否成立。</summary>
         private bool _victorySourceWasEnabled;
+        /// <summary>保存胜利表面属性，供棋盘表现读取。</summary>
         private MaterialPropertyBlock _victorySurfaceProperties;
         /// <summary>建棋盘时绑定的宿主。格面第一次离地和最后落回各通知一次，回池时清除。</summary>
         private BoardView _surfaceMotionOwner;

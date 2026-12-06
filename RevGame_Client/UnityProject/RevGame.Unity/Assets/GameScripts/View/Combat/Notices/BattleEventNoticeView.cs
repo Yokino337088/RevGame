@@ -11,24 +11,31 @@ using UnityEngine.UI;
 
 namespace RevGame.View
 {
+    /// <summary>在战斗表现中保存或提交战斗事件提示视图用到的数据。</summary>
     [RevPoolPrefab(RevResPath.UI_Item_Notice, "BattleEventNotice", Group = RevResGroup.Battle)]
     public sealed class BattleEventNoticeView : MonoBehaviour, IRevPoolable
     {
         // 弹入、震动、停留和淡出的总时长。推进回合的流程以此为节拍。
         internal const float RoundOutcomeSeconds = 1.24f;
+        /// <summary>保存分组，供战斗表现读取。</summary>
         [Tooltip("整体透明度；不阻挡玩家点击棋盘。")]
         [SerializeField] private CanvasGroup group;
+        /// <summary>负责显示标题的文字控件。</summary>
         [Tooltip("大字标题：内容、字号与颜色由 BattleText 表决定。")]
         [SerializeField] private Text titleText;
+        /// <summary>负责显示详情的文字控件。</summary>
         [Tooltip("第二行效果说明；跟随同一条配置，无需在脚本重复维护文案。")]
         [SerializeField] private Text detailText;
+        /// <summary>负责绘制图标的图像控件。</summary>
         [Tooltip("新版提示图标；装饰图不阻挡棋盘点击。")]
         [SerializeField] private Image icon;
         // 当前对象只拥有这条序列；入池停止并丢弃完成回调，防止旧回调收走已经复用的提示。
         private Tween _animation;
+        /// <summary>战斗表现处理时已结束时调用的回调。</summary>
         private Action<BattleEventNoticeView> _onFinished;
         // 动画只改变局部偏移；布局每帧由安全区重新计算，缩放窗口时不保留旧屏幕上的坐标。
         private float _slide;
+        /// <summary>保存峰值缩放比例，供战斗表现读取。</summary>
         private float _peakScale = 1f;
         // 准备横幅用归一化行程，窗口改变尺寸时重新算实际屏幕边界，绝不沿用旧像素坐标。
         private bool _preparationMode;
@@ -38,6 +45,7 @@ namespace RevGame.View
         private bool _boardRuleMode;
         // 回合结算独占棋盘中央，使用只显示标题的布局。
         private bool _roundOutcomeMode;
+        /// <summary>标记是否具备生效动画。</summary>
         public bool HasActiveAnimation
         {
             get
@@ -143,6 +151,7 @@ namespace RevGame.View
             sequence.Append(DOTween.To(() => _slide, x => _slide = x, -1f, 0.46f).SetEase(Ease.InCubic));
             _animation = sequence.OnComplete(Finish);
         }
+        /// <summary>配置描边。</summary>
         private static void ConfigureOutline(Text text)
         {
             Outline outline = text.GetComponent<Outline>();
@@ -190,6 +199,7 @@ namespace RevGame.View
                 .Append(group.DOFade(0, RoundOutcomeSeconds - 1.02f))
                 .OnComplete(Finish);
         }
+        /// <summary>在普通更新之后同步本帧需要显示的内容。</summary>
         private void LateUpdate()
         {
             ApplySafeLayout();
@@ -263,6 +273,7 @@ namespace RevGame.View
             titleText.resizeTextMaxSize = titleText.fontSize;
             detailText.resizeTextMaxSize = detailText.fontSize;
         }
+        /// <summary>设置子节点矩形。</summary>
         private static void SetChildRect(RectTransform rect, Vector2 center, Vector2 size)
         {
             rect.anchorMin = rect.anchorMax = Vector2.one * 0.5f;
@@ -270,6 +281,7 @@ namespace RevGame.View
             rect.anchoredPosition = center;
             rect.sizeDelta = size;
         }
+        /// <summary>完成当前战斗表现。</summary>
         private void Finish()
         {
             _animation = null;
@@ -279,16 +291,19 @@ namespace RevGame.View
             RevPool.Return(this, 0);
             callback?.Invoke(this);
         }
+        /// <summary>停止动画，结束上一次操作留下的运行状态。</summary>
         private void StopAnimation()
         {
             Tween previous = _animation;
             _animation = null;
             previous?.Kill(false);
         }
+        /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
         {
             StopAnimation();
         }
+        /// <summary>实例归还对象池时清理本次使用留下的状态。</summary>
         public void OnPoolReturn()
         {
             StopAnimation();
@@ -299,10 +314,12 @@ namespace RevGame.View
             titleText.text = detailText.text = string.Empty;
             group.alpha = 0f;
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             StopAnimation();
         }
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             StopAnimation();

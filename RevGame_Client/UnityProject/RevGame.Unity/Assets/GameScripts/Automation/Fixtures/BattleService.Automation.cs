@@ -6,6 +6,7 @@ using RevGame.Pieces;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的自动化相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>当前测试独占的增益租约；null 表示普通游玩。所有权使旧测试无法清掉新测试的配置。</summary>
@@ -65,6 +66,7 @@ namespace RevGame.Services
         {
             return normalScale * (1f + (_automationBoost == null ? 0 : _automationBoost.healthBonusPercent) / 100f);
         }
+        /// <summary>刷新自动化生命。</summary>
         private void RefreshAutomationHealth()
         {
             foreach (Piece piece in _playerPieces)

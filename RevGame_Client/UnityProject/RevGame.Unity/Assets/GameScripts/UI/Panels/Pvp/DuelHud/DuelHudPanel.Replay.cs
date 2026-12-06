@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>本部分集中实现决斗局内信息栏面板中的回放相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class DuelHudPanel
     {
         /// <summary>结算中的保存动作，回放场景会隐藏。</summary>

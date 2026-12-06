@@ -14,10 +14,15 @@ namespace RevGame.Pvp.Duel
     /// <summary>权威准备阶段。仅 Released 允许激活场景，随后仍要等原有场景 Ready 屏障。</summary>
     public enum DuelPrepPhase
     {
+        /// <summary>表示决斗准备阶段阶段的等待取值。</summary>
         Waiting = 1,
+        /// <summary>表示决斗准备阶段阶段的选择中取值。</summary>
         Choosing,
+        /// <summary>表示决斗准备阶段阶段的加载中取值。</summary>
         Loading,
+        /// <summary>表示决斗准备阶段阶段的已释放取值。</summary>
         Released,
+        /// <summary>表示决斗准备阶段阶段的已取消取值。</summary>
         Cancelled
     }
 
@@ -37,6 +42,7 @@ namespace RevGame.Pvp.Duel
         public int locked;
         // 两席已完成的真实加载百分比，范围 0 到 100。
         public int blackLoad;
+        /// <summary>保存白方加载，供本模块读取。</summary>
         public int whiteLoad;
         // 选角剩余毫秒，其他阶段为 0。
         public int remainingMs;

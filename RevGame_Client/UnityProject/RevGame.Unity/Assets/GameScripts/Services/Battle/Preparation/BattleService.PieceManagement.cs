@@ -16,6 +16,7 @@ namespace RevGame.Services
         {
             get; private set;
         }
+        /// <summary>保存远程数量占格拓扑，供远征对局读取；保存远程数量，供远征对局读取。</summary>
         private int _rangedCountTopology = -1, _rangedCount;
 
         /// <summary>所有新增己方远程入口先检查。预检只给布尔值；用户提交失败才发一次可见提示。</summary>
@@ -29,6 +30,7 @@ namespace RevGame.Services
             {
                 return true;
             }
+            // 远程上限只看当前在场成员，遇到占格版本变化才重算，避免每次拖过格子都扫全盘。
             if (_rangedCountTopology != _board.TopologyVersion)
             {
                 _rangedCount = 0;
@@ -100,6 +102,7 @@ namespace RevGame.Services
         private List<Piece> PlanBossSwallow(RoundDef definition, bool newBoard, out List<Piece> swallowed)
         {
             swallowed = new List<Piece>();
+            // 先复制存活棋子的候选名单，在规划阶段保留真实棋盘和玩家名单。
             var retained = _playerPieces.FindAll(p => p.IsAlive);
 
             if (newBoard || !definition.IsBoss || retained.Count <= Balance.BossPlayerPieceLimit)

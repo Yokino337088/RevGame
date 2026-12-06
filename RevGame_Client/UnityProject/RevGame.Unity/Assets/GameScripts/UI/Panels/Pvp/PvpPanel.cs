@@ -26,6 +26,7 @@ namespace RevGame.Pvp
             "controls/back", "controls/reconnect", "controls/agent", "controls/agentSettings",
             "controls/DuelChallenge", "controls/DuelTest", "boardToast", "tutorialControls/tutorialExit", "tutorialControls/tutorialRetry"
         };
+        /// <summary>保存右侧 Sidebar 路径的一组值，由对战界面按索引使用。</summary>
         private static readonly string[] RightSidebarPaths =
         {
             "controls/toggleHints", "yayaPortrait", "yayaBubble", "scoring", "result"
@@ -88,6 +89,7 @@ namespace RevGame.Pvp
         // 开发测试控件和面板同寿命，不写入正式 AB 或影响原战术挑战控件。
         private Button _duelTestButton;
 
+        /// <summary>绑定决斗测试按钮。</summary>
         private void BindDuelTestButton()
         {
             _duelTestButton = Instantiate(_resign, _resign.transform.parent);
@@ -148,53 +150,82 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>预制体中 top/title 的文字控件，用来显示标题。</summary>
         [RevBind("top/title")] private Text _title;
+        /// <summary>预制体中 top/black 的文字控件，用来显示黑方。</summary>
         [RevBind("top/black")] private Text _black;
+        /// <summary>预制体中 top/white 的文字控件，用来显示白方。</summary>
         [RevBind("top/white")] private Text _white;
+        /// <summary>预制体中 top/turn 的文字控件，用来显示手番。</summary>
         [RevBind("top/turn")] private Text _turn;
+        /// <summary>预制体中 controls/pass 对应的虚手按钮，面板绑定时装配。</summary>
         [RevBind("controls/pass")] private Button _pass;
         /// <summary>当前停手是让出回合还是进入数子的按钮文字。</summary>
         [RevBind("controls/pass/label")] private Text _passLabel;
         /// <summary>返回按钮在退房进行期间按房间快照禁用。</summary>
         [RevBind("controls/back")] private Button _back;
+        /// <summary>预制体中 controls/resign 对应的认输按钮，面板绑定时装配。</summary>
         [RevBind("controls/resign")] private Button _resign;
+        /// <summary>预制体中 controls/hint 对应的提示按钮，面板绑定时装配。</summary>
         [RevBind("controls/hint")] private Button _hint;
+        /// <summary>预制体中 controls/hint/label 的文字控件，用来显示提示标签。</summary>
         [RevBind("controls/hint/label")] private Text _hintLabel;
+        /// <summary>预制体中 controls/toggleHints 对应的切换提示按钮，面板绑定时装配。</summary>
         [RevBind("controls/toggleHints")] private Button _toggleHints;
+        /// <summary>预制体中 controls/toggleHints/label 的文字控件，用来显示切换标签。</summary>
         [RevBind("controls/toggleHints/label")] private Text _toggleLabel;
+        /// <summary>预制体中 controls/reconnect 对应的重连按钮，面板绑定时装配。</summary>
         [RevBind("controls/reconnect")] private Button _reconnect;
+        /// <summary>预制体中 invite 对应的邀请节点，由面板在绑定阶段取得。</summary>
         [RevBind("invite")] private GameObject _invite;
+        /// <summary>预制体中 invite/text 的文字控件，用来显示邀请。</summary>
         [RevBind("invite/text")] private Text _invitationText;
+        /// <summary>预制体中 scoring 对应的数子节点，由面板在绑定阶段取得。</summary>
         [RevBind("scoring")] private GameObject _scoring;
+        /// <summary>预制体中 scoring/text 的文字控件，用来显示数子。</summary>
         [RevBind("scoring/text")] private Text _scoringText;
+        /// <summary>预制体中 scoring/confirmScore 对应的确认积分按钮，面板绑定时装配。</summary>
         [RevBind("scoring/confirmScore")] private Button _confirmScore;
         /// <summary>数子按钮展示当前要确认的座位，和服务的棋局快照同步。</summary>
         [RevBind("scoring/confirmScore/label")] private Text _confirmScoreLabel;
+        /// <summary>预制体中 scoring/resume 对应的续接按钮，面板绑定时装配。</summary>
         [RevBind("scoring/resume")] private Button _resume;
+        /// <summary>预制体中 result 对应的结果节点，由面板在绑定阶段取得。</summary>
         [RevBind("result")] private GameObject _result;
+        /// <summary>预制体中 result/text 的文字控件，用来显示结果文案。</summary>
         [RevBind("result/text")] private Text _resultText;
+        /// <summary>预制体中 result/replayPrevious 对应的上一个按钮，面板绑定时装配。</summary>
         [RevBind("result/replayPrevious")] private Button _previous;
         /// <summary>终局时提供独立的复盘入口，进入复盘后才显示上一步。</summary>
         [RevBind("result/replayPrevious/label")] private Text _previousLabel;
+        /// <summary>预制体中 result/replayNext 对应的下一个按钮，面板绑定时装配。</summary>
         [RevBind("result/replayNext")] private Button _next;
+        /// <summary>预制体中 result/replayExit 对应的回放退出按钮，面板绑定时装配。</summary>
         [RevBind("result/replayExit")] private Button _replayExit;
+        /// <summary>预制体中 result/newGame 对应的新游戏按钮，面板绑定时装配。</summary>
         [RevBind("result/newGame")] private Button _newGame;
         /// <summary>终局左侧按钮标题，按当前是否复盘和是否为本地对局更新。</summary>
         [RevBind("result/replayExit/label")] private Text _replayExitLabel;
         /// <summary>终局右侧按钮标题，和可复用的对战类型保持一致。</summary>
         [RevBind("result/newGame/label")] private Text _newGameLabel;
+        /// <summary>预制体中 confirm 对应的确认节点，由面板在绑定阶段取得。</summary>
         [RevBind("confirm")] private GameObject _confirm;
+        /// <summary>预制体中 confirm/text 的文字控件，用来显示确认。</summary>
         [RevBind("confirm/text")] private Text _confirmText;
 
+        /// <summary>预制体中 controls/agent/label 的文字控件，用来显示 AI 助手标签。</summary>
         [RevBind("controls/agent/label")] private Text _agentLabel;
+        /// <summary>预制体中 controls/agent 对应的 AI 助手按钮，面板绑定时装配。</summary>
         [RevBind("controls/agent")] private Button _agent;
 
+        /// <summary>打开 AI 助手设置。</summary>
         [RevButtonClick("agentSettings")]
         private void OpenAgentSettings()
         {
             PvpAgentSettingsPanel.OpenSettings();
         }
 
+        /// <summary>执行切换 AI 助手，处理本次对战界面操作。</summary>
         [RevButtonClick("agent")]
         private void ToggleAgent()
         {
@@ -205,19 +236,26 @@ namespace RevGame.Pvp
             });
         }
 
+        /// <summary>保存棋盘，供对战界面读取。</summary>
         private PvpBoardView _board;
+        /// <summary>保存立绘配置目录，供对战界面读取。</summary>
         [SerializeField] private YayaExpressionCatalog portraitCatalog;
         // 持有双眼和正式表情图集的租约，关闭面板时成对释放。
         private readonly List<GameSpriteAtlasService.ScopedAtlasLease> _matchAtlases = new List<GameSpriteAtlasService.ScopedAtlasLease>();
+        /// <summary>保存匹配立绘，供对战界面读取。</summary>
         private GamePortraitScope _matchPortraits;
         /// <summary>棋局确认窗口由当前 PvP 域持有，串行处理不同来源的确认。</summary>
         private RevPopupQueue _confirmationQueue;
         /// <summary>当前确认窗口的唯一请求，过期按钮不能完成下一项。</summary>
         private RevPopupRequest _visibleConfirmation;
+        /// <summary>跟踪对战界面的开场是否成立。</summary>
         private bool _opening;
+        /// <summary>保存租约版本，供对战界面读取。</summary>
         private int _leaseVersion;
+        /// <summary>保存反馈，供对战界面读取。</summary>
         private string _feedback = string.Empty;
 
+        /// <summary>供对战界面执行业务操作和读取状态的服务引用。</summary>
         private PvpService Service
         {
             get
@@ -256,11 +294,13 @@ namespace RevGame.Pvp
             RevTimer.Every(.2f, TickPresentation, domain: RevTimeDomain.Unscaled, owner: this);
         }
 
+        /// <summary>开始打开转场，在转场准备完成时通知面板框架。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeIn, .2f, onDone, owner: this);
         }
 
+        /// <summary>开始关闭转场，在可释放界面时通知面板框架。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .15f, onDone, owner: this);
@@ -359,6 +399,7 @@ namespace RevGame.Pvp
             RefreshView();
         }
 
+        /// <summary>读取匹配立绘。</summary>
         private Sprite GetMatchPortrait(int id)
         {
             var entry = portraitCatalog.Find(id);
@@ -551,18 +592,21 @@ namespace RevGame.Pvp
             Ask("resign", "确认认输并结束这局围棋？", () => Service.Submit(GoAction.Resign));
         }
 
+        /// <summary>把提示操作交给 Run，复用对战界面的原有处理。</summary>
         [RevButtonClick("hint")]
         private void Hint()
         {
             Run(() => Service.RequestHint());
         }
 
+        /// <summary>把切换提示操作交给 Run，复用对战界面的原有处理。</summary>
         [RevButtonClick("toggleHints")]
         private void ToggleHints()
         {
             Run(() => Service.ToggleHints());
         }
 
+        /// <summary>恢复当前对战界面。</summary>
         [RevButtonClick("resume")]
         private void Resume()
         {
@@ -576,6 +620,7 @@ namespace RevGame.Pvp
             Run(() => Service.Replay(Service.ReplayStep < 0 ? 0 : Service.ReplayStep - 1));
         }
 
+        /// <summary>把下一个操作交给 Run，复用对战界面的原有处理。</summary>
         [RevButtonClick("replayNext")]
         private void Next()
         {
@@ -649,6 +694,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>归还大厅。</summary>
         private void ReturnHome()
         {
             Service.LeaveRoom();
@@ -673,6 +719,7 @@ namespace RevGame.Pvp
             _confirmationQueue?.TryComplete(_visibleConfirmation, false);
         }
 
+        /// <summary>设置当前对战界面。</summary>
         private static void Set(Text target, string value)
         {
             if (target.text != value)
@@ -681,6 +728,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>显示当前对战界面。</summary>
         private static void Show(GameObject target, bool visible)
         {
             if (target.activeSelf != visible)

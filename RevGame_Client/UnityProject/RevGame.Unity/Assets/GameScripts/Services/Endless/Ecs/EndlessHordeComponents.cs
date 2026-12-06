@@ -53,6 +53,7 @@ namespace RevGame.Endless
             private set;
         }
 
+        /// <summary>提供无尽对局中长度的当前值。</summary>
         public int Length
         {
             get
@@ -60,6 +61,7 @@ namespace RevGame.Endless
                 return _state.Length;
             }
         }
+        /// <summary>提供无尽对局中生效数量的当前值。</summary>
         public int ActiveCount
         {
             get
@@ -175,6 +177,7 @@ namespace RevGame.Endless
             }
             return word * SlotsPerDeathWord + offset;
         }
+        /// <summary>判断存活条件是否成立，供无尽对局决定后续分支。</summary>
         public bool IsAlive(int slot)
         {
             return _state[slot].active && _health[slot].x > 0;

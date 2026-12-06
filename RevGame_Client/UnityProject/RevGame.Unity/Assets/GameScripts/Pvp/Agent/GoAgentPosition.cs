@@ -8,16 +8,22 @@ namespace RevGame.Pvp.Agent
     /// <summary>可选的只读传输观测，不包含认证信息或响应正文；固定响应测试无需实现。</summary>
     internal interface IGoAgentMetrics
     {
+        /// <summary>执行观测进度，处理本次 AI 对战接入操作。</summary>
         void ObserveProgress();
+        /// <summary>提供 AI 对战接入中 HTTP 状态的当前值。</summary>
         long HttpStatus { get; }
+        /// <summary>提供 AI 对战接入中响应字节的当前值。</summary>
         ulong ResponseBytes { get; }
+        /// <summary>首次字节，单位为秒。</summary>
         double FirstByteSeconds { get; }
+        /// <summary>提供 AI 对战接入中数据结构 JSON 的当前值。</summary>
         string SchemaJson { get; }
     }
 
     /// <summary>仅携带本地白名单原因，不保存响应正文、标头或Key，日志可安全输出。</summary>
     internal sealed class GoAgentRequestException : Exception
     {
+        /// <summary>用给定的原因建立围棋 AI 助手请求异常的初始状态。</summary>
         internal GoAgentRequestException(string reason) : base(reason)
         {
         }
@@ -26,32 +32,43 @@ namespace RevGame.Pvp.Agent
     /// <summary>模型只选择候选ID。动作身份、棋谱序号、用时和结果指纹全部由本地规则生成。</summary>
     public sealed class GoAgentAction
     {
+        /// <summary>保存标识，供 AI 对战接入读取。</summary>
         public string Id;
+        /// <summary>记录围棋 AI 助手操作采用的分类，供后续分支选择。</summary>
         public GoAction Kind;
+        /// <summary>AI 对战接入使用的 X 轴坐标；AI 对战接入使用的 Y 轴坐标。</summary>
         public int X = -1, Y = -1;
     }
 
     /// <summary>一次决策拥有独立快照与候选；完整Clone保留劫历史，避免只凭81格误判合法性。</summary>
     public sealed class GoAgentPosition
     {
+        /// <summary>读取当前提示词，由所属对象在状态变化时更新。</summary>
         public string Prompt
         {
             get;
             private set;
         }
+        /// <summary>保存时序，供 AI 对战接入读取。</summary>
         private int _sequence;
+        /// <summary>保存哈希，供 AI 对战接入读取。</summary>
         private ulong _hash;
+        /// <summary>收集 AI 对战接入当前使用的操作条目。</summary>
         private readonly List<GoAgentAction> _actions = new List<GoAgentAction>();
+        /// <summary>集中处理选择态，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Selection
         {
+            /// <summary>保存操作标识，供 AI 对战接入读取。</summary>
             public string actionId;
         }
 
+        /// <summary>返回 AI 对战接入的匹配结果。</summary>
         public bool Matches(GoCore core)
         {
             return core != null && core.Sequence == _sequence && core.StateHash == _hash;
         }
 
+        /// <summary>创建当前 AI 对战接入。</summary>
         public static GoAgentPosition Create(GoCore core, GoSide side, bool advice = false, GoHint[] shortlist = null, int shortlistCount = 0, bool analysis = false)
         {
             var result = new GoAgentPosition { _sequence = core.Sequence, _hash = core.StateHash };
@@ -195,6 +212,7 @@ namespace RevGame.Pvp.Agent
             }
         }
 
+        /// <summary>尝试读取操作，并通过输出参数带回本次判断所需的结果。</summary>
         public bool TryReadAction(string content, out GoAgentAction action)
         {
             action = null;

@@ -24,6 +24,7 @@ namespace RevGame.Pvp.Duel
         public int hash;
     }
 
+    /// <summary>集中处理决斗回执，供本模块调用。</summary>
     [Serializable]
     // 权威方的回复，携带两席就绪状态和已提交历史。
     public sealed class DuelReply
@@ -90,9 +91,13 @@ namespace RevGame.Pvp.Duel
         public const int TestChallenge = 4;
         // 选角面板已显示、预选、锁定、上报进度、主动取消。后三个有值操作复用 input 字段。
         public const int PrepVisible = 5;
+        /// <summary>准备阶段选取的统一取值，在本模块内复用。</summary>
         public const int PrepPick = 6;
+        /// <summary>准备阶段锁定的统一取值，在本模块内复用。</summary>
         public const int PrepLock = 7;
+        /// <summary>准备阶段加载的统一取值，在本模块内复用。</summary>
         public const int PrepLoad = 8;
+        /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
         public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x71000000 ^ DuelConfig.PickDurationMs;
@@ -348,6 +353,7 @@ namespace RevGame.Pvp.Duel
             _nextSeal = next > now ? next : now + DuelConfig.FrameMs;
         }
 
+        /// <summary>返回本模块的封印结果。</summary>
         private int Seal(int black, int white)
         {
             int packed = black | (white << DuelCorePipe.InputBits);
@@ -370,6 +376,7 @@ namespace RevGame.Pvp.Duel
             {
                 return request.hash == 0;
             }
+            // 运行中的哈希只在配置的采样帧上接纳，终局最后一帧可单独作为结算校验点。
             bool finished = Snapshot.Result != 0;
             if (frame < 0 || frame > request.afterFrame || request.hash < 0 ||
                 (frame % DuelConfig.HashSampleFrames != 0 && (!finished || frame != Frame)))
@@ -463,6 +470,7 @@ namespace RevGame.Pvp.Duel
         // 根据步进前快照选择下一帧输入。跳跃消费一次，攻击只在原生恢复期结束或过期时移出邮箱。
         public int Take(DuelSnapshot before, bool black)
         {
+            // 使用下一模拟帧判断方向是否还有效；跳跃是一次动作，写入该帧后就清除。
             int next = before.Frame + 1;
             int packed = next <= _directionUntil ? _direction : 0;
             if (_jump)

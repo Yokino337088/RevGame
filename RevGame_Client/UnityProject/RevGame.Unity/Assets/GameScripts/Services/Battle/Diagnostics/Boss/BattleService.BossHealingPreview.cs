@@ -6,6 +6,7 @@ using RevGame.Data;
 using Revolution;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领治疗预览相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>仅隔离Boss准备态可建立高生命输入；保留正常伤害和回合规则，不改生产存档。</summary>

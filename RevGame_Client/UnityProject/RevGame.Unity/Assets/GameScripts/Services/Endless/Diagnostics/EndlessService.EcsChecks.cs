@@ -10,6 +10,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的 ECS 检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>用独立临时目录验证写入门禁、满池落盘、主备档恢复与战绩读取，退出前清理测试文件。</summary>
@@ -741,6 +742,7 @@ namespace RevGame.Endless
 
             // 前一只敌人可能在同一步打死棋子。比较变更前后，确认缓存不滞后一只怪。
             int checkedQueries = 0;
+            // 比较当前无尽对局。
             void Compare()
             {
                 foreach (var q in queries)
@@ -923,6 +925,7 @@ namespace RevGame.Endless
             }
             return new Dictionary<string, object> { ["success"] = true, ["scope"] = "Unity主线程固定查询CPU，非整帧/设备", ["rows"] = rows };
         }
+        /// <summary>执行扫描，处理本次无尽对局操作。</summary>
         private static void Scan(EndlessHorde[] data, Vector2 center, List<int> result)
         {
             result.Clear();

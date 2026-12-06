@@ -14,15 +14,18 @@ namespace RevGame.UI
     {
         /// <summary>当前控件，Awake缓存一次；不是跨场景持有的资源租约。</summary>
         private Image _image;
+        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
         private void Awake()
         {
             _image = GetComponent<Image>();
         }
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             SpriteAtlasManager.atlasRegistered += OnAtlasRegistered;
             _image.SetAllDirty();
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             SpriteAtlasManager.atlasRegistered -= OnAtlasRegistered;

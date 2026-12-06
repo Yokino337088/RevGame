@@ -21,14 +21,19 @@ namespace RevGame.Pvp
             _endpoint.onValueChanged.AddListener(ClearAddressError);
         }
 
+        /// <summary>预制体中 nickname 对应的昵称节点，由面板在绑定阶段取得。</summary>
         [RevBind("nickname")] private InputField _nickname;
         /// <summary>玩家可编辑的服务器域名或 IP 和端口，没有成功记录时保持空白。</summary>
         [RevBind("endpoint")] private InputField _endpoint;
         /// <summary>已有预制体内的地址字段标签，兼容旧 AB 的节点名称。</summary>
         [RevBind("endpointLabel")] private Text _endpointLabel;
+        /// <summary>预制体中 state 的文字控件，用来显示状态。</summary>
         [RevBind("state")] private Text _state;
+        /// <summary>预制体中 duration 的文字控件，用来显示时长。</summary>
         [RevBind("duration")] private Text _duration;
+        /// <summary>预制体中 connect 对应的连接按钮，面板绑定时装配。</summary>
         [RevBind("connect")] private Button _connect;
+        /// <summary>预制体中 match 对应的匹配按钮，面板绑定时装配。</summary>
         [RevBind("match")] private Button _match;
         /// <summary>已连线或已入房时按快照锁定场次切换。</summary>
         [RevBind("mode")] private Button _mode;
@@ -38,12 +43,15 @@ namespace RevGame.Pvp
         [RevBind("connect/label")] private Text _connectLabel;
         /// <summary>未连通的握手期间显示取消，结束握手后恢复返回。</summary>
         [RevBind("back/label")] private Text _backLabel;
+        /// <summary>预制体中 match/label 的文字控件，用来显示匹配标签。</summary>
         [RevBind("match/label")] private Text _matchLabel;
+        /// <summary>预制体中 mode/label 的文字控件，用来显示模式标签。</summary>
         [RevBind("mode/label")] private Text _modeLabel;
         /// <summary>本次输入的拒绝原因，修改地址或重新打开面板后清除。</summary>
         private string _addressError;
         /// <summary>上次显示给玩家的返回按钮意图，握手恰好结束时也按这次所见处理。</summary>
         private bool _showingCancel;
+        /// <summary>供对战界面执行业务操作和读取状态的服务引用。</summary>
         private PvpService Service { get { return RevServices.GetRequired<PvpService>(); } }
         /// <summary>回填上次握手成功的地址，玩家可修改后主动连接。</summary>
         protected override void OnOpen()
@@ -83,11 +91,13 @@ namespace RevGame.Pvp
         {
             _addressError = null;
         }
+        /// <summary>匹配当前对战界面。</summary>
         [RevButtonClick("match")]
         private void Match()
         {
             Service.Match();
         }
+        /// <summary>把模式操作交给 Service.SetRookie，复用对战界面的原有处理。</summary>
         [RevButtonClick("mode")]
         private void Mode()
         {
@@ -106,6 +116,7 @@ namespace RevGame.Pvp
             Service.LeaveRoom();
             RevUI.Get<PvpPanel>().ShowDestination("Entry");
         }
+        /// <summary>面板关闭时收尾本页持有的显示状态和监听。</summary>
         protected override void OnClose()
         {
             RevTimer.CancelAllOf(this);

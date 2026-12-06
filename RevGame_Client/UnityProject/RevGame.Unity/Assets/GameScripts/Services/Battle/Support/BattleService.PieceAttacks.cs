@@ -8,6 +8,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的棋子攻击相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>本服务独占的一次出手名单，容量按棋盘上限预留；finally清空引用，退出不会保活旧棋。</summary>

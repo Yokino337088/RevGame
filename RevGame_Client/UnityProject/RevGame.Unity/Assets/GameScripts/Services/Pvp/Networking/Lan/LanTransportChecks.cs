@@ -12,24 +12,39 @@ namespace RevGame.Pvp.Networking
     /// </summary>
     public sealed class LanTransportChecks : IDisposable
     {
+        /// <summary>保存可选项，供对战会话读取。</summary>
         private readonly LanPeerOptions _options;
+        /// <summary>收集对战会话当前使用的主方已收到条目。</summary>
         private readonly List<string> _hostReceived = new List<string>();
+        /// <summary>收集对战会话当前使用的客方已收到条目。</summary>
         private readonly List<string> _guestReceived = new List<string>();
+        /// <summary>保存主方，供对战会话读取。</summary>
         private LanPeerTransport _host;
+        /// <summary>保存客方，供对战会话读取。</summary>
         private LanPeerTransport _guest;
+        /// <summary>保存截止时间，供对战会话读取。</summary>
         private double _deadline;
         /// <summary>白方下一次主动广播前，黑方必须已经通过定向回复看见它。</summary>
         private double _replyDeadline;
+        /// <summary>保存步骤，供对战会话读取。</summary>
         private int _step;
+        /// <summary>跟踪对战会话的客方已关闭是否成立。</summary>
         private bool _guestClosed;
+        /// <summary>跟踪对战会话的主方已见断开是否成立。</summary>
         private bool _hostSawDisconnect;
+        /// <summary>保存长消息，供对战会话读取。</summary>
         private string _longMessage;
 
+        /// <summary>跟踪对战会话的完成是否成立。</summary>
         public bool Complete { get; private set; }
+        /// <summary>跟踪对战会话的已通过是否成立。</summary>
         public bool Passed { get; private set; }
+        /// <summary>读取当前详情，由所属对象在状态变化时更新。</summary>
         public string Detail { get; private set; } = "尚未开始";
+        /// <summary>读取当前断言，由所属对象在状态变化时更新。</summary>
         public int Assertions { get; private set; }
 
+        /// <summary>用给定的可选项建立局域网传输检查的初始状态。</summary>
         public LanTransportChecks(LanPeerOptions options)
         {
             _options = options;
@@ -203,12 +218,14 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>执行下一个，处理本次对战会话操作。</summary>
         private void Next(string detail)
         {
             _step++;
             Detail = detail;
         }
 
+        /// <summary>检查当前对战会话。</summary>
         private bool Check(bool condition, string reason)
         {
             if (!condition)
@@ -220,6 +237,7 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
+        /// <summary>执行失败，处理本次对战会话操作。</summary>
         private void Fail(string reason)
         {
             Complete = true;
@@ -228,6 +246,7 @@ namespace RevGame.Pvp.Networking
             Dispose();
         }
 
+        /// <summary>查找对端。</summary>
         private static LanPeerInfo FindPeer(LanPeerTransport owner, string id)
         {
             foreach (LanPeerInfo peer in owner.Peers)
@@ -240,8 +259,10 @@ namespace RevGame.Pvp.Networking
             return null;
         }
 
+        /// <summary>对战会话读取的当前时刻，由当前实例提供。</summary>
         private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
+        /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
         public void Dispose()
         {
             _host?.Dispose();

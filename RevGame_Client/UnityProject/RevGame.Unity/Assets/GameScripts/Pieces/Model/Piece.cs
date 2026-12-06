@@ -38,6 +38,7 @@ namespace RevGame.Pieces
         {
             get;
         }
+        /// <summary>标记是否首领。</summary>
         public bool IsBoss
         {
             get;
@@ -47,6 +48,7 @@ namespace RevGame.Pieces
         {
             get;
         }
+        /// <summary>提供本模块中眼位数量的当前值。</summary>
         public int EyeCount
         {
             get; internal set;
@@ -96,14 +98,17 @@ namespace RevGame.Pieces
             QueryBoard?.TargetStateChanged();
             return true;
         }
+        /// <summary>提供本模块中已连接格子的当前值。</summary>
         public int ConnectedCells
         {
             get; internal set;
         }
+        /// <summary>提供本模块中加成气数的当前值。</summary>
         public int BonusLiberties
         {
             get; internal set;
         }
+        /// <summary>提供本模块中操作进度的当前值。</summary>
         internal float ActionProgress
         {
             get; set;
@@ -137,21 +142,28 @@ namespace RevGame.Pieces
                 QueryBoard?.TargetStateChanged();
             }
         }
+        /// <summary>跟踪本模块的首领冻结是否成立。</summary>
         public bool BossFrozen
         {
             get; internal set;
         }
+        /// <summary>跟踪本模块的首领无敌是否成立。</summary>
         public bool BossInvulnerable
         {
             get; internal set;
         }
+        /// <summary>本模块用来判定首领隐藏截止的时间点；本模块用来判定首领冻结截止的时间点。</summary>
         internal float BossHiddenUntil, BossFrozenUntil;
         /// <summary>领域的临时攻击/攻速倍率，默认1，每个模拟步按当前区域重算，禁止改共享图鉴。</summary>
         public float BossAttackFactor { get; internal set; } = 1f;
+        /// <summary>提供本模块中首领速度系数的当前值。</summary>
         public float BossSpeedFactor { get; internal set; } = 1f;
 
+        /// <summary>保存最大生命，供本模块读取。</summary>
         private int _maxHp;
+        /// <summary>保存基础最大生命，供本模块读取。</summary>
         private int _baseMaxHp;
+        /// <summary>保存回合生命缩放比例，供本模块读取。</summary>
         private float _roundHealthScale = 1f;
         /// <summary>关卡成长后的攻击倍率；与只读图鉴分开，避免一颗敌人变强污染全图鉴。</summary>
         public float AttackScale { get; private set; } = 1f;
@@ -217,6 +229,7 @@ namespace RevGame.Pieces
                 return MaxHp <= 0 ? 0f : (float)Hp / MaxHp;
             }
         }
+        /// <summary>用给定的标识、定义、阵营建立棋子的初始状态。</summary>
         public Piece(int id, PieceDef def, GameSide side, int size = 0, bool isBoss = false, bool isKing = false, float hpScale = 1f, float attackScale = 1f)
         {
             Id = id;
@@ -399,6 +412,7 @@ namespace RevGame.Pieces
             Hp += real;
             return real;
         }
+        /// <summary>生成可用于日志或诊断的可读文本。</summary>
         public override string ToString()
         {
             return "#" + Id + " " + Def.DisplayName + " [" + Side + "] HP " + Hp + "/" + MaxHp + " @" + Pos;

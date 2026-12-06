@@ -8,6 +8,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的伤害相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>活棋计数来自这个棋盘拓扑版本。负一表示尚未统计。</summary>
@@ -36,17 +37,33 @@ namespace RevGame.Services
         /// <summary>基础来源不同，但最终减伤/护盾/扣血出口相同；百分比技能不能误套普攻加成。</summary>
         private enum DamageBasis
         {
-            Fixed, Attack, BossSkill, MaxHp, CurrentHp
+            /// <summary>表示伤害基准的固定取值。</summary>
+            Fixed,
+            // 表示伤害基准的攻击取值。
+            Attack,
+            // 表示伤害基准的首领技能取值。
+            BossSkill,
+            // 表示伤害基准的最大生命取值。
+            MaxHp,
+            // 表示伤害基准的当前生命值取值。
+            CurrentHp
         }
         /// <summary>值类型请求只存本次同步结算的上下文；Factor是无量纲倍率，Floor是最少基础伤害，禁止跨帧持有棋子引用。</summary>
         private readonly struct DamageRequest
         {
+            /// <summary>保存目标，供远征对局读取；保存攻击者，供远征对局读取。</summary>
             public readonly Piece Target, Attacker;
+            /// <summary>保存基准，供远征对局读取。</summary>
             public readonly DamageBasis Basis;
+            /// <summary>记录伤害请求采用的分类，供后续分支选择。</summary>
             public readonly BattleDamageKind Kind;
+            /// <summary>保存系数，供远征对局读取。</summary>
             public readonly float Factor;
+            /// <summary>保存下限，供远征对局读取。</summary>
             public readonly int Floor;
+            /// <summary>跟踪远征对局的起点技能是否成立。</summary>
             public readonly bool FromSkill;
+            /// <summary>用给定的目标、基准、种类建立伤害请求的初始状态。</summary>
             public DamageRequest(Piece target, DamageBasis basis, BattleDamageKind kind, Piece attacker = null, float factor = 1f, int floor = 1, bool fromSkill = true)
             {
                 Target = target;
@@ -61,8 +78,11 @@ namespace RevGame.Services
         /// <summary>计算结果不改变任何状态；盾只在提交时扣一次，Damage已包含全部减伤但尚未触发回血/复活。</summary>
         private readonly struct DamageEvaluation
         {
+            /// <summary>保存伤害，供远征对局读取。</summary>
             public readonly int Damage;
+            /// <summary>跟踪远征对局的消耗护盾是否成立。</summary>
             public readonly bool ConsumeShield;
+            /// <summary>用给定的伤害、消耗护盾建立伤害评估的初始状态。</summary>
             public DamageEvaluation(int damage, bool consumeShield)
             {
                 Damage = damage;

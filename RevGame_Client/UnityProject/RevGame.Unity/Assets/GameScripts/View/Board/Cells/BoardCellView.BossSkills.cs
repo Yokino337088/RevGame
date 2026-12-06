@@ -3,11 +3,16 @@ using DG.Tweening;
 using UnityEngine;
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘格子视图中的首领技能相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardCellView
     {
+        /// <summary>保存首领地格补间动画的动画引用，供棋盘表现停止或替换本次播放。</summary>
         private Tween _bossTileTween;
+        /// <summary>保存首领地格属性，供棋盘表现读取。</summary>
         private MaterialPropertyBlock _bossTileProperties;
+        /// <summary>保存首领地格脉冲，供棋盘表现读取。</summary>
         private float _bossTilePulse;
+        /// <summary>检查当前是否已有首领技能动画。</summary>
         public bool HasBossSkillAnimation => _bossTileTween != null && _bossTileTween.IsActive();
 
         /// <summary>
@@ -59,6 +64,7 @@ namespace RevGame.View
                 _bossTileTween.SetDelay(delay - elapsed);
             }
         }
+        /// <summary>清理首领地格，结束上一次操作留下的运行状态。</summary>
         public void ClearBossTile()
         {
             _bossTileTween?.Kill(false);

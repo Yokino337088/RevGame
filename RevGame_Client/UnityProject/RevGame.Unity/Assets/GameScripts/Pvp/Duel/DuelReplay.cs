@@ -45,6 +45,7 @@ namespace RevGame.Pvp.Duel
         private const int Version = 2;
         // v2 在原头部之后增加两个角色编号；v1 仍可按旧固定角色读取。
         private const int LegacyHeaderBytes = 7 * sizeof(int);
+        /// <summary>文件头字节的统一取值，在本模块内复用。</summary>
         private const int HeaderBytes = 9 * sizeof(int);
         // 每条逻辑帧五个 32 位整数，字段顺序与条目一致。
         private const int FrameBytes = 5 * sizeof(int);
@@ -72,6 +73,7 @@ namespace RevGame.Pvp.Duel
         public string DuelId { get; }
         // 两席锁定的角色，决定重放使用哪一组招式距离。
         public DuelRole FirstRole { get; }
+        /// <summary>提供本模块中第二角色的当前值。</summary>
         public DuelRole SecondRole { get; }
         // 录像记录条数，也等于最后一个连续帧号。
         public int FrameCount => _frames.Length;

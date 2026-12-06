@@ -16,6 +16,7 @@ namespace RevGame.View
     [RevPoolPrefab(RevResPath.Board_Tile, "BoardCell", Group = RevResGroup.Battle)]
     public sealed partial class BoardCellView : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, IPointerUpHandler, IRevPoolable
     {
+        /// <summary>保存星级渲染器，供棋盘表现读取。</summary>
         [SerializeField]
         private SpriteRenderer starRenderer;
         /// <summary>预制体的落点高亮层，由 SetHighlight 管理显隐。</summary>
@@ -31,8 +32,10 @@ namespace RevGame.View
         /// <summary>攻击范围用的独立渲染器：不能复用 highlightRenderer，否则"可落点"和范围会互相关掉。</summary>
         [SerializeField]
         private SpriteRenderer rangeRenderer;
+        /// <summary>保存危险区精灵图，供棋盘表现读取。</summary>
         [Tooltip("区域波动专用底图，独立于落点勾号；由项目图集统一管理。")]
         [SerializeField] private Sprite hazardSprite;
+        /// <summary>棋盘表现为危险区材质使用的材质。</summary>
         [SerializeField] private Material hazardMaterial;
 #if UNITY_EDITOR
         /// <summary>区域波动播放中累计提交过多少次局部时间，编辑器采样取窗口差值。</summary>
@@ -46,25 +49,36 @@ namespace RevGame.View
         /// <summary>返回本格真实区域技能材质，预热时不用创建覆盖节点。</summary>
         internal Material BrowserHazardMaterial => hazardMaterial;
 #endif
+        /// <summary>保存危险区属性，供棋盘表现读取。</summary>
         private MaterialPropertyBlock _hazardProperties;
+        /// <summary>长按下，单位为秒。</summary>
         [Tooltip("按住多久算长按（秒）。纯表现手感，不影响战斗规则。")]
         [SerializeField]
         private float longPressSeconds = 0.35f;
+        /// <summary>棋盘表现处理时点击时调用的回调。</summary>
         private Action<BoardPos> _onClick;
+        /// <summary>棋盘表现处理时长按下时调用的回调。</summary>
         private Action<BoardPos> _onLongPress;
+        /// <summary>跟踪棋盘表现的已按下是否成立。</summary>
         private bool _pressed;
         // 长按已经触发后，松手时系统仍会补一次 OnPointerClick；不拦掉就会顺手落子/换位。
         private bool _longPressFired;
+        /// <summary>保存射程基础颜色，供棋盘表现读取。</summary>
         private Color _rangeBaseColor = new Color(1f, 0.95f, 0.66f, 0.45f);
+        /// <summary>保存射程补间动画的动画引用，供棋盘表现停止或替换本次播放。</summary>
         private Tween _rangeTween;
         // 危险区独立一层，不借用落点/射界颜色。组件随格子池复用，不逐次创建Renderer。
         private SpriteRenderer _hazardRenderer;
+        /// <summary>保存危险区补间动画的动画引用，供棋盘表现停止或替换本次播放。</summary>
         private Tween _hazardTween;
+        /// <summary>检查当前是否已有危险区动画。</summary>
         public bool HasHazardAnimation => _hazardTween != null && _hazardTween.IsActive();
+        /// <summary>读取当前位置，由所属对象在状态变化时更新。</summary>
         public BoardPos Position
         {
             get; private set;
         }
+        /// <summary>标记是否 Highlighted。</summary>
         public bool IsHighlighted
         {
             get
@@ -80,6 +94,7 @@ namespace RevGame.View
                 return rangeRenderer != null && rangeRenderer.enabled;
             }
         }
+        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
         private void Awake()
         {
             // 颜色以预制体为准（策划可在 Inspector 直接调成别的警示色），运行时只改透明度做弹入。
@@ -137,6 +152,7 @@ namespace RevGame.View
                 AnimateEye(Time.unscaledTime);
             }
         }
+        /// <summary>设置射程。</summary>
         public void SetRange(bool visible)
         {
             if (!visible)
@@ -219,6 +235,7 @@ namespace RevGame.View
             _bossTileProperties ??= new MaterialPropertyBlock();
             EnsureVictoryVisuals();
         }
+        /// <summary>启动危险区波次。</summary>
         private void BeginHazardWave(float delay, float duration, Vector4 edges, float elapsed)
         {
             if (_hazardRenderer != null)
@@ -321,6 +338,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>指针按下时记录本次点击或拖动的初始状态。</summary>
         public void OnPointerDown(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left)
@@ -333,6 +351,7 @@ namespace RevGame.View
             RevTimer.CancelAllOf(this);
             RevTimer.After(longPressSeconds, OnLongPressElapsed, owner: this);
         }
+        /// <summary>指针抬起时完成本次输入并清除按下状态。</summary>
         public void OnPointerUp(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left)
@@ -343,6 +362,7 @@ namespace RevGame.View
             // 松手时停掉还没到点的长按计时器；已经触发过的计时器是空操作。
             RevTimer.CancelAllOf(this);
         }
+        /// <summary>在长按下已耗时间回调中更新棋盘表现相关状态。</summary>
         private void OnLongPressElapsed()
         {
             // 物体可能在计时期间被回池/禁用；没有按住状态就不该再弹范围。
@@ -353,6 +373,7 @@ namespace RevGame.View
             _longPressFired = true;
             _onLongPress(Position);
         }
+        /// <summary>收到指针点击后按当前界面状态处理对应操作。</summary>
         public void OnPointerClick(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left)
@@ -371,6 +392,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
         {
             // 实际位置由 Bind 设置，出池时不要读取上一局的服务。

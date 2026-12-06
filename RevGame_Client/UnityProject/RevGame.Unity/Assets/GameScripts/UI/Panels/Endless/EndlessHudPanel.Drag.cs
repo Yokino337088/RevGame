@@ -27,6 +27,7 @@ namespace RevGame.Endless
         private EventSystem _dropSystem;
         /// <summary>拖曳结束后的一个UI帧屏蔽点击，防止同一次手势又触发Button选择。</summary>
         private bool _dragSuppressClick;
+        /// <summary>保存抑制截止，供无尽界面读取。</summary>
         private int _suppressUntil;
         /// <summary>松手射线由本面板独占复用；只在提交时查询，不逐帧创建结果列表。</summary>
         private readonly List<RaycastResult> _dropHits = new List<RaycastResult>(16);
@@ -118,6 +119,7 @@ namespace RevGame.Endless
             bool inside = ScreenCell(_dragScreen, out int x, out int y);
             if (inside)
             {
+                // 优先检查指针下同名棋的升星机会；最终的落子或升星许可由业务服务给出。
                 Piece hovered = Service.Board.GetPiece(new RevGame.Core.BoardPos(x, y));
                 if (hovered != null)
                 {
@@ -149,6 +151,7 @@ namespace RevGame.Endless
             }
             int index = _dragIndex;
             _dragIndex = -1;
+            // 收起拖动状态后短暂拦截同一手势的按钮点击，避免一次松手又执行点牌。
             _suppressUntil = Time.frameCount + 1;
             bool insideViewport = input.position.x >= 0 && input.position.y >= 0 && input.position.x < Screen.width && input.position.y < Screen.height;
             if (_opening && Service.Run != null && Service.CardPlaySerial == _dragPlaySerial && index < Service.Run.hand.Count && Service.Run.hand[index] == _dragKind && insideViewport && CanDropThroughUi(input.position))

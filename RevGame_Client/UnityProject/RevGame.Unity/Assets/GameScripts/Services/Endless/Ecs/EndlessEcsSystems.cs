@@ -17,6 +17,7 @@ namespace RevGame.Endless
             service.UpdateEyes(step);
             service.UpdateBurnZones();
         }
+        /// <summary>把死亡操作交给 service.ResolveDeaths，复用无尽对局的原有处理。</summary>
         public static void Death(EndlessService service)
         {
             service.ResolveDeaths();

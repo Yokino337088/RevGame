@@ -6,6 +6,7 @@ using RevGame.Pieces;
 using UnityEngine;
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的战斗相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>固定步推进现有棋子的持续伤害和行动。己方守在当前格出手，入侵者按各自规则移动，死亡统一延后回收。</summary>
@@ -197,6 +198,7 @@ namespace RevGame.Endless
             }
             TryCombo(unit, to, damage);
         }
+        /// <summary>返回无尽对局的外侧入射程结果。</summary>
         private bool OuterInRange(Piece p, EndlessHorde h)
         {
             Vector2 from = Position(p);
@@ -233,8 +235,10 @@ namespace RevGame.Endless
         }
         // 每次雷链只用固定索引标记，最大8跳；不new集合，不反复命中同一个敌人。
         private readonly int[] _chainHit = new int[8];
+        /// <summary>执行连锁，处理本次无尽对局操作。</summary>
         private void Chain(Vector2 origin, int first, float damage)
         {
+            // 把首个目标先列入已命中集合，后续跳跃绕过它和之前选中的敌人。
             _chainHit[0] = first;
             int count = 1, limit = Math.Min(_chainHit.Length, Math.Min(N("ChainLimit"), Run.mains[3] + 1));
             while (count < limit)
@@ -273,6 +277,7 @@ namespace RevGame.Endless
                 origin = next;
             }
         }
+        /// <summary>返回无尽对局的命中敌群结果。</summary>
         private void HitHorde(int index, float damage, int route)
         {
             EndlessHorde h = Horde[index];
@@ -299,6 +304,7 @@ namespace RevGame.Endless
             }
             Horde[index] = h;
         }
+        /// <summary>返回无尽对局的命中单位结果。</summary>
         private void HitUnit(EndlessUnit unit, float damage, int route)
         {
             if (unit == null || !unit.Piece.IsAlive)
@@ -322,6 +328,7 @@ namespace RevGame.Endless
                 unit.SlowUntil = Run.seconds + V("FreezeSeconds");
             }
         }
+        /// <summary>执行范围，处理本次无尽对局操作。</summary>
         private void Area(Vector2 center, float radius, float damage, int route, int excluded, bool emit = true)
         {
             damage *= Run.rare[2] ? 1 + V("PaperAreaBonus") : 1;
@@ -350,6 +357,7 @@ namespace RevGame.Endless
                 Impact(center, center, route, radius);
             }
         }
+        /// <summary>返回无尽对局的敌方行动结果。</summary>
         private void EnemyAct(EndlessUnit unit)
         {
             Piece p = unit.Piece;
@@ -433,6 +441,7 @@ namespace RevGame.Endless
         /// <summary>Boss不走六章气零胜利事件。破阵窗口结束再等待重新开气，避免气零每帧重置8秒。</summary>
         private void UpdateBoss(EndlessUnit boss)
         {
+            // 首领必须已进盘且被围尽气才进入破防，立即撤销旧预警以免破防期间继续施法。
             if (!boss.Outside && boss.Piece.OpenLiberties == 0 && boss.BrokenUntil == 0)
             {
                 boss.BrokenUntil = Run.seconds + V("BossBreakSeconds");
@@ -520,6 +529,7 @@ namespace RevGame.Endless
                 }
             }
         }
+        /// <summary>返回无尽对局的击杀敌群结果。</summary>
         private void KillHorde(int index)
         {
             EndlessHorde h = Horde[index];
@@ -563,6 +573,7 @@ namespace RevGame.Endless
                 Impact(pos, pos, 1, 1.5f);
             }
         }
+        /// <summary>更新眼位。</summary>
         internal void UpdateEyes(float step)
         {
             Run.healRemainder += step;
@@ -631,6 +642,7 @@ namespace RevGame.Endless
                 }
             }
         }
+        /// <summary>返回无尽对局的位置结果。</summary>
         public static Vector2 Position(Piece p)
         {
             return new Vector2(p.Pos.X + (p.Size - 1) * 0.5f, p.Pos.Y + (p.Size - 1) * 0.5f);

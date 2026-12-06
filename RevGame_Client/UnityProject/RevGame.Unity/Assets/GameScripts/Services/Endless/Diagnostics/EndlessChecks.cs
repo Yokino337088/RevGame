@@ -7,6 +7,7 @@ namespace RevGame.Endless
     /// <summary>测试使用独立服务和内存存档；生产局不会被直接改状态来制造通过。</summary>
     public static class EndlessChecks
     {
+        /// <summary>执行当前无尽对局。</summary>
         public static object Run()
         {
             var checks = new List<string>();
@@ -49,6 +50,7 @@ namespace RevGame.Endless
                 ["passed"] = checks.Count, ["checks"] = checks, ["success"] = true
             };
         }
+        /// <summary>执行要求，处理本次无尽对局操作。</summary>
         private static void Require(bool value, string description, List<string> checks)
         {
             if (!value)

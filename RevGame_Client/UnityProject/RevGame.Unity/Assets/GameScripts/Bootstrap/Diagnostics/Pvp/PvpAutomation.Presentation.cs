@@ -6,6 +6,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战自动化中的表现相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class PvpAutomation
     {
         /// <summary>登记围棋画面和本地策略验收能力，由 PvP 自动化所有者统一撤销。</summary>
@@ -50,9 +51,11 @@ namespace RevGame.Pvp
                 }, owner: Owner);
         }
 
+        /// <summary>集中保存测试夹具参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [System.Serializable]
         private sealed class FixtureArgs
         {
+            /// <summary>跟踪诊断用例的拒绝提示是否成立。</summary>
             public bool rejectHint;
             /// <summary>固定白方应手，给第三个黑方回合提供可复现的诱导局面。</summary>
             public bool baitBoard;

@@ -25,6 +25,7 @@ namespace RevGame.View
         private static float _helperImpactDue;
         // 同一阵水母弹幕共用实际命中声，每次响完保留一段间隔。
         private const float JellyImpactSeconds = .9f;
+        /// <summary>保存通关辅助角色果冻冲击到期，供场景表现读取。</summary>
         private static float _helperJellyImpactDue;
         /// <summary>跨武器的全局开火间隔，现实秒；切换武器也不能绕过，延迟回调还要遵守播放时的控频。</summary>
         private readonly GameAudioRateLimit _helperShotRate = new GameAudioRateLimit();
@@ -115,10 +116,12 @@ namespace RevGame.View
             }
             RevSound.Play(jelly ? "HelperJellyImpact" : "HelperExplosion", volume: jelly ? .28f : .32f);
         }
+        /// <summary>收到通关辅助角色音频准备后把操作转交 ResetHelperAudio，由它统一推进场景表现。</summary>
         private void OnHelperAudioPrepare(int round)
         {
             ResetHelperAudio();
         }
+        /// <summary>收到通关辅助角色音频结算后把操作转交 ResetHelperAudio，由它统一推进场景表现。</summary>
         private void OnHelperAudioSettle(GameSide side)
         {
             ResetHelperAudio();

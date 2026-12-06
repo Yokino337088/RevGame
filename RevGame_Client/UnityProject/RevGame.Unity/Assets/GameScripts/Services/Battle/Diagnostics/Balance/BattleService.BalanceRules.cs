@@ -9,6 +9,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的数值配置规则相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>真实服务的固定输入规则回放，覆盖多种子。不开UI，不作图形Play结论，不触碰任何存档。</summary>
@@ -189,15 +190,23 @@ namespace RevGame.Services
             battle.StopEnemyAI();
             ordinary.StopEnemyAI();
         }
+        /// <summary>集中保存数值配置随机种子报告所需的数据，供远征对局在入口或结果中传递。</summary>
         [Serializable]
         private sealed class BalanceSeedReport
         {
+            /// <summary>收集远征对局当前使用的结果条目。</summary>
             public List<BalanceSeedResult> results;
         }
+        /// <summary>集中保存数值配置随机种子结果所需的数据，供远征对局在入口或结果中传递。</summary>
         [Serializable]
         private sealed class BalanceSeedResult
         {
-            public int seed, rounds, wins; public List<float> seconds = new List<float>(); public List<string> failedRounds = new List<string>();
+            /// <summary>保存随机种子，供远征对局读取；保存回合，供远征对局读取；保存胜利，供远征对局读取。</summary>
+            public int seed, rounds, wins;
+            // 单位为秒。
+            public List<float> seconds = new List<float>();
+            // 收集远征对局当前使用的失败回合条目。
+            public List<string> failedRounds = new List<string>();
         }
     }
 }

@@ -9,6 +9,7 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>在场景表现中保存或提交游戏音频用到的数据。</summary>
     public sealed partial class GameAudio : MonoBehaviour
     {
         /// <summary>本场景是否处于战斗屏；准备事件也会在入场装配期间触发，不能因此提前播放。</summary>
@@ -16,6 +17,7 @@ namespace RevGame.View
         /// <summary>当前音乐的逻辑资源名，由本组件持有；换章和退场时释放，避免六章音乐累计常驻。</summary>
         private string _currentBgm;
 
+        /// <summary>启动当前场景表现。</summary>
         private void Start()
         {
             RevEvent.AddEventListener<int>(Events.PiecePlaced, OnPlaced, owner: this);
@@ -31,18 +33,22 @@ namespace RevGame.View
             OpenHelperAudio();
             RevSound.Failed += OnFailed;
         }
+        /// <summary>收到能量炸弹后把操作转交 Play，由它统一推进场景表现。</summary>
         private void OnEnergyBomb(EnergyBombInfo info)
         {
             RevSound.Play("EnergyHuge", volume: 0.48f);
         }
+        /// <summary>收到区域后把操作转交 Play，由它统一推进场景表现。</summary>
         private void OnRegion(RegionPulseInfo info)
         {
             RevSound.Play("RegionWave", volume: 0.22f);
         }
+        /// <summary>收到首领技能后把操作转交 PlayBossSkillAudio，由它统一推进场景表现。</summary>
         private void OnBossSkill(BossSkillInfo info)
         {
             PlayBossSkillAudio(info);
         }
+        /// <summary>收到已放置后把操作转交 Play，由它统一推进场景表现。</summary>
         private void OnPlaced(int id)
         {
             RevSound.Play("Place", volume: 0.35f);
@@ -66,14 +72,17 @@ namespace RevGame.View
             }
             RevSound.Play("Hit", volume: .19f);
         }
+        /// <summary>收到已合并后把操作转交 Play，由它统一推进场景表现。</summary>
         private void OnMerged(int id)
         {
             RevSound.Play("Upgrade", volume: 0.4f);
         }
+        /// <summary>收到对局结算后刷新当前结算流程。</summary>
         private void OnSettle(GameSide winner)
         {
             RevSound.Play(winner == GameSide.Player ? "Victory" : "Defeat", volume: 0.4f);
         }
+        /// <summary>在画面回调中更新场景表现相关状态。</summary>
         private void OnScreen(GameScreen screen)
         {
             // 从按钮触发流程后才播音乐，也适配浏览器必须先有用户手势才能出声的限制。
@@ -154,6 +163,7 @@ namespace RevGame.View
             RevSound.Unload(_currentBgm);
             _currentBgm = null;
         }
+        /// <summary>在失败回调中更新场景表现相关状态。</summary>
         private void OnFailed(string name, RevSoundErrorReason reason)
         {
             // 多颗棋同帧命中时，框架只播放一次同名声音以免音量叠爆。
@@ -169,6 +179,7 @@ namespace RevGame.View
             }
             RevLog.Warn("声音播放失败：" + name + "，原因：" + reason, "RevGame");
         }
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             CloseHelperAudio();

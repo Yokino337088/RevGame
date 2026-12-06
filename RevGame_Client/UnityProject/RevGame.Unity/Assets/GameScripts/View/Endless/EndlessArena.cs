@@ -20,12 +20,19 @@ namespace RevGame.Endless
     [RevPoolPrefab("Endless", "EndlessArena", Group = RevResGroup.Battle)]
     public sealed partial class EndlessArena : MonoBehaviour, IRevPoolable
     {
+        /// <summary>保存插画，供无尽场地表现读取。</summary>
         [SerializeField] private PieceArtConfig art;
+        /// <summary>保存敌群渲染器，供无尽场地表现读取。</summary>
         [SerializeField] private MeshRenderer hordeRenderer;
+        /// <summary>保存网格渲染器，供无尽场地表现读取。</summary>
         [SerializeField] private MeshRenderer gridRenderer;
+        /// <summary>保存背景渲染器，供无尽场地表现读取。</summary>
         [SerializeField] private MeshRenderer backgroundRenderer;
+        /// <summary>保存棋子的键值映射，供无尽场地表现按键重复查询。</summary>
         private readonly Dictionary<int, PieceView> _pieces = new Dictionary<int, PieceView>(81);
+        /// <summary>把待处理存为去重集合，供无尽场地表现检查是否已经包含该项。</summary>
         private readonly HashSet<int> _pending = new HashSet<int>();
+        /// <summary>收集无尽场地表现当前使用的移除条目。</summary>
         private readonly List<int> _remove = new List<int>(81);
         /// <summary>外围敌人的连续绘制缓冲。保留最大容量，但只向 GPU 提交需要该网格画出的敌人。</summary>
         private EndlessQuadBatch _hordeBatch;
@@ -85,7 +92,9 @@ namespace RevGame.Endless
         private Texture _hordeTexture;
         /// <summary>外围敌人 Shader 的主图集采样属性。</summary>
         private static readonly int HordeTextureId = Shader.PropertyToID("_MainTex");
+        /// <summary>保存帧的一组值，由无尽场地表现按索引使用。</summary>
         private Sprite[] _frames;
+        /// <summary>保存帧纹理坐标的一组值，由无尽场地表现按索引使用。</summary>
         private Vector4[] _frameUvs;
         /// <summary>身体网格的本场材质参数，保留已绑定图集页及 GPU 插值比例，回池清空。</summary>
         private MaterialPropertyBlock _hordeProperties;
@@ -93,25 +102,35 @@ namespace RevGame.Endless
         private MaterialPropertyBlock _gridProperties;
         /// <summary>本竞技场背景的材质参数，在表现更新中写入，不修改共享材质资产。</summary>
         private MaterialPropertyBlock _backgroundProperties;
+        /// <summary>保存代次，供无尽场地表现读取；保存绑定版本，供无尽场地表现读取。</summary>
         private int _generation, _bindingVersion = -1;
+        /// <summary>跟踪无尽场地表现的生效是否成立。</summary>
         private bool _active;
+        /// <summary>保存相机，供无尽场地表现读取。</summary>
         private Camera _camera;
         // 开发机观测窗口：预分配30秒左右样本，统计时才复制/排序，热帧不格式化报告。
         private readonly float[] _frameSamples = new float[1800];
+        /// <summary>保存帧数量，供无尽场地表现读取。</summary>
         private int _frameCount;
+        /// <summary>保存垃圾回收字节，供无尽场地表现读取。</summary>
         private long _gcBytes;
+        /// <summary>跟踪无尽场地表现的垃圾回收观测值是否成立。</summary>
         private bool _gcObserved;
+        /// <summary>保存垃圾回收 Recorder，供无尽场地表现读取。</summary>
         private ProfilerRecorder _gcRecorder;
+        /// <summary>保存抖动偏移，供无尽场地表现读取。</summary>
         private float _shakeOffset;
         /// <summary>技能命中时的额外震屏幅度，随时间衰减到 0。</summary>
         private float _shakeBoost;
         /// <summary>已经绑定过 Boss 外观的棋子编号，避免每帧重复绑定。</summary>
         private int _bossArtBound = -1;
+        /// <summary>跟踪无尽场地表现的就绪是否成立。</summary>
         public bool Ready
         {
             get;
             private set;
         }
+        /// <summary>读取当前错误，由所属对象在状态变化时更新。</summary>
         public string Error
         {
             get;
@@ -121,6 +140,7 @@ namespace RevGame.Endless
         internal int ReadyPieceCount => _pieces.Count;
         /// <summary>外围棋子需要的图集已实际绑定纹理；随图集绑定版本变化失效。</summary>
         internal bool IsPieceAtlasReady => _bindingVersion == GameSpriteAtlasService.BindingVersion;
+        /// <summary>保存 Palette 的一组值，由无尽场地表现按索引使用。</summary>
         private static readonly Color[] Palette =
         {
             new Color(0.2f, 1, 1), new Color(1, 0.22f, 0.03f), new Color(1, 0.85f, 0.25f),
@@ -457,6 +477,7 @@ namespace RevGame.Endless
             }
             Ready = _pieces.Count == service.Units.Count && _pending.Count == 0 && atlasReady && HeartReady;
         }
+        /// <summary>同步棋子。</summary>
         private void SyncPieces(EndlessService service)
         {
             _remove.Clear();
@@ -495,6 +516,7 @@ namespace RevGame.Endless
                 view.SetEyeGarrison(p.IsEyeGarrison);
             }
         }
+        /// <summary>返回无尽场地表现的请求棋子结果。</summary>
         private void RequestPiece(int id)
         {
             _pending.Add(id);

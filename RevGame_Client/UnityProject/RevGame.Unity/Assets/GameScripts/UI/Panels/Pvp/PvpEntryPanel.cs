@@ -25,27 +25,32 @@ namespace RevGame.Pvp
         private GameObject[] _modeButtons;
         /// <summary>教学确认窗与入口面板同寿命。</summary>
         private GameObject _tutorialChoice;
+        /// <summary>把 AI 助手设置操作交给 PvpAgentSettingsPanel.OpenSettings，复用对战界面的原有处理。</summary>
         [RevButtonClick("agentSettings")]
         private void AgentSettings()
         {
             PvpAgentSettingsPanel.OpenSettings();
         }
 
+        /// <summary>把服务端操作交给 Enter，复用对战界面的原有处理。</summary>
         [RevButtonClick("server")]
         private void Server()
         {
             Enter("Server");
         }
+        /// <summary>把局域网操作交给 Enter，复用对战界面的原有处理。</summary>
         [RevButtonClick("lan")]
         private void Lan()
         {
             Enter("Lan");
         }
+        /// <summary>把电脑棋手操作交给 Enter，复用对战界面的原有处理。</summary>
         [RevButtonClick("computer")]
         private void Computer()
         {
             Enter("Computer");
         }
+        /// <summary>把本地操作交给 Enter，复用对战界面的原有处理。</summary>
         [RevButtonClick("local")]
         private void Local()
         {

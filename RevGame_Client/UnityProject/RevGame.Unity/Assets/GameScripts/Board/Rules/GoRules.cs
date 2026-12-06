@@ -8,6 +8,7 @@ using RevGame.Pieces;
 
 namespace RevGame.Board
 {
+    /// <summary>从远征棋盘当前占格推导连通棋群、气和眼，并刷新棋子与格子的规则标记。</summary>
     public static class GoRules
     {
         /// <summary>
@@ -17,15 +18,20 @@ namespace RevGame.Board
         /// </summary>
         internal sealed class Workspace
         {
+            /// <summary>同时保存当前棋群的成员和待遍历邻棋，按下标前进并把新成员追加到尾部。</summary>
             internal readonly List<Piece> Group;
+            /// <summary>记录本次刷新已归入某个棋群的棋子，使每颗棋子只遍历一次。</summary>
             internal readonly HashSet<Piece> Visited = new HashSet<Piece>();
+            /// <summary>按格子序号标记已计入的空格，让棋群共享同一口气时只计一次。</summary>
             internal readonly bool[] Empty;
+            /// <summary>按棋盘格数为棋群成员和空格去重分配初始空间，后续刷新反复使用。</summary>
             internal Workspace(int capacity)
             {
                 Group = new List<Piece>(capacity);
                 Empty = new bool[capacity];
             }
         }
+        /// <summary>按同阵营棋子外边界是否相接分组，返回当前盘面的独立棋群列表。</summary>
         public static List<List<Piece>> BuildGroups(BoardModel board)
         {
             var groups = new List<List<Piece>>();
@@ -37,6 +43,7 @@ namespace RevGame.Board
                     continue;
                 }
                 var group = new List<Piece>();
+                // 从还没归组的棋开始沿同阵营外边界扩展，入队时标记访问，避免闭环和大棋的多个身体格重复加入。
                 var queue = new Queue<Piece>();
                 queue.Enqueue(piece);
                 while (queue.Count > 0)
@@ -105,6 +112,7 @@ namespace RevGame.Board
 
             return neighbors >= 2;
         }
+        /// <summary>收集棋群外边界中属于该方的眼位，同一格被多个边界碰到时只计一个眼。</summary>
         private static int CountEyes(BoardModel board, List<Piece> group)
         {
             var eyes = new HashSet<BoardPos>();
@@ -120,10 +128,12 @@ namespace RevGame.Board
             }
             return eyes.Count;
         }
+        /// <summary>判断这一组棋是否有至少两个不同的眼，供规则判断活棋。</summary>
         public static bool HasTwoEyes(BoardModel board, List<Piece> group)
         {
             return CountEyes(board, group) >= 2;
         }
+        /// <summary>先重判每格的眼归属，再按棋群刷新气数、眼数和棋子状态，结果覆盖旧占格产生的标记。</summary>
         public static void Evaluate(BoardModel board)
         {
             for (int y = 0; y < board.Size; y++)
@@ -136,6 +146,7 @@ namespace RevGame.Board
                     cell.IsEyeMarked = cell.EyeSide.HasValue;
                 }
             }
+            // 眼位归属全部刷新后才按棋群统计，这一遍读取的是同一批占格的结果。
             Workspace scratch = board.RuleWorkspace;
             scratch.Visited.Clear();
             foreach (Piece root in board.Pieces)

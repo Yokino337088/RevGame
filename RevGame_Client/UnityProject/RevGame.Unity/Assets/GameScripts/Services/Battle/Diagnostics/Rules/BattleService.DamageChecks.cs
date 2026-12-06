@@ -7,6 +7,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的伤害检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>验证预测无副作用、预测/实扣同公式、护盾只消费一次、百分比来源不套攻击增益、暴击随机序列不被AI查询推进。</summary>

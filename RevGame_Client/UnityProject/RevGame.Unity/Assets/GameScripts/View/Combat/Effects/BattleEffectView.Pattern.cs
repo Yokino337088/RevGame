@@ -6,12 +6,14 @@ using UnityEngine.Sprites;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现战斗效果视图中的形态相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleEffectView
     {
         /// <summary>三种元素的共享材质资产，由预制体持有；运行时只选引用，禁止通过material属性克隆。</summary>
         [SerializeField] private Material firePatternMaterial, waterPatternMaterial, holyPatternMaterial;
         /// <summary>当前租约的棋种、开始时刻和寿命；单位为游戏秒，出池播放时覆盖，不跨租约沿用。</summary>
         private PieceKind _patternKind;
+        /// <summary>战斗表现用来判定形态起始时刻的时间点；保存形态时长，供战斗表现读取。</summary>
         private float _patternStartedAt, _patternDuration;
         /// <summary>已提交的离散帧编号，-1表示新租约；每份效果最多24个关键帧，重复编号不写参数块。</summary>
         private int _patternKeyframe = -1;
@@ -19,11 +21,15 @@ namespace RevGame.View
         private int _patternKeyframeCount;
         /// <summary>诊断用只读身份与帧号，不暴露修改表现状态的入口。</summary>
         public PieceKind PatternKind => _patternKind;
+        /// <summary>战斗表现读取的形态关键帧，由当前实例提供。</summary>
         public int PatternKeyframe => _patternKeyframe;
         /// <summary>只读实际渲染参数，供无尽视觉验收核对透明度/边框和层级，不能替代真实截图。</summary>
         public float PatternOpacity => _projectileProperties == null ? 1f : _projectileProperties.GetFloat("_Opacity");
+        /// <summary>战斗表现读取的形态边框，由当前实例提供。</summary>
         public float PatternBorder => _projectileProperties == null ? 1f : _projectileProperties.GetFloat("_FireBorder");
+        /// <summary>沿用 sorting 顺序作为当前形态顺序，从同一处读取该值。</summary>
         public int PatternOrder => spriteRenderer.sortingOrder;
+        /// <summary>战斗表现读取的使用 Elemental 着色器，由当前实例提供。</summary>
         public bool UsesElementalShader => IsPatternActive && spriteRenderer.sharedMaterial != null
             && spriteRenderer.sharedMaterial.shader.name == "RevGame/Combat/ElementalImpact";
         /// <summary>只读验收标记：必须处于本次范围动画的有效租约内，不能把已经回池的旧模式算作在画。</summary>

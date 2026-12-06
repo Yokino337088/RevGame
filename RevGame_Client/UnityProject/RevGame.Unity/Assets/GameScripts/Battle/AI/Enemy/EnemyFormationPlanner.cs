@@ -405,6 +405,7 @@ namespace RevGame.Battle
             }
             return false;
         }
+        /// <summary>检查当前战术决策是否包含敌方。</summary>
         private static bool HasEnemy(BoardModel board)
         {
             foreach (Piece piece in board.Pieces)
@@ -416,6 +417,7 @@ namespace RevGame.Battle
             }
             return false;
         }
+        /// <summary>执行预留开场，处理本次战术决策操作。</summary>
         private static void ReserveOpening(HashSet<BoardPos> reserved, int size)
         {
             for (int x = 0; x < size; x++)
@@ -424,6 +426,7 @@ namespace RevGame.Battle
                 reserved.Add(new BoardPos(x, 1));
             }
         }
+        /// <summary>汇总战术决策当前可观察的状态，供诊断或显示读取。</summary>
         private static string Describe(int variation, int eyes, int requested)
         {
             return (variation % 3 == 0 ? "左翼推进·" : variation % 3 == 1 ? "纵深守阵·" : "右翼夹击·")

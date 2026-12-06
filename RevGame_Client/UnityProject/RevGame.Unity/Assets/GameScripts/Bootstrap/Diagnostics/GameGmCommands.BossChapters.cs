@@ -10,8 +10,10 @@ using UnityEngine;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现游戏 GM 指令中的首领章节相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class GameGmCommands
     {
+        /// <summary>保存首领章节标签的一组值，由诊断用例按索引使用。</summary>
         private static readonly string[] BossChapterLabels = { "第一章", "第二章", "第三章", "第四章", "第五章", "第六章" };
 
         /// <summary>只读查询同一个章节的准备、施法或入退场取帧窗口。</summary>
@@ -166,6 +168,7 @@ namespace RevGame.Bootstrap
                 return board.AreBossViewsReady(chapter) ? "ready" : "loading";
             }, RevGMArg.Int("章节", 1));
         }
+        /// <summary>返回诊断用例的进入首领章节结果。</summary>
         private static string EnterBossChapter(int chapter)
         {
             ValidateBossChapter(chapter);
@@ -177,6 +180,7 @@ namespace RevGame.Bootstrap
             }
             return "accepted";
         }
+        /// <summary>校验首领章节，将不符合规则的情况汇报给调用方。</summary>
         private static void ValidateBossChapter(int chapter)
         {
             if (chapter < 1 || chapter > Consts.ChapterCount)

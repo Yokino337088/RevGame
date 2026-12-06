@@ -5,16 +5,22 @@ namespace RevGame.Pvp.Duel
     /// <summary>本地白方的连招决策。只读已封帧快照，按真实起手推进连段，最后仍由双方完整输入帧判定。</summary>
     internal sealed class DuelComputerBrain
     {
+        /// <summary>列出本模块用步骤区分的各个取值。</summary>
         private enum Step
         {
+            /// <summary>表示步骤的接近取值。</summary>
             Approach,
+            /// <summary>表示步骤的跟随上方取值。</summary>
             FollowUp,
+            /// <summary>表示步骤的技能取值。</summary>
             Skill,
+            /// <summary>表示步骤的完成取值。</summary>
             Finish
         }
 
         // 相同起手帧可能被多次读取。每个已执行招式只推进一次连招。
         private int _lastStart = -1;
+        /// <summary>保存步骤，供本模块读取。</summary>
         private Step _step;
         // 两轮交替选不同技能，能量和命中距离不合适时允许降级。
         private int _preferredSkill = 2;
@@ -53,6 +59,7 @@ namespace RevGame.Pvp.Duel
             return inReach ? (state.CanTakeAction(false, 1) ? 1 << 2 : 0) : offset < 0 ? 1 : 2;
         }
 
+        /// <summary>判断当前状态是否允许施法，为本模块提供操作许可。</summary>
         private static bool CanCast(DuelSnapshot state, bool yaya, int action, int distance, int cost)
         {
             return distance <= DuelConfig.ActionRange(yaya, action) && state.SecondEnergy >= cost &&

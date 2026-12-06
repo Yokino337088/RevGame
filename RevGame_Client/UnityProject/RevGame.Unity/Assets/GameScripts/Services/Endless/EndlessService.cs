@@ -14,6 +14,7 @@ namespace RevGame.Endless
     /// </summary>
     public sealed partial class EndlessService : IDisposable
     {
+        /// <summary>保存棋盘，供无尽对局读取。</summary>
         public readonly BoardModel Board = new BoardModel(9, new BoardPos(4, 4));
         /// <summary>本局轻量ECS世界，出生后持有组件与索引，退出即清空；六章不会创建它。</summary>
         public EndlessEcsWorld World
@@ -28,11 +29,15 @@ namespace RevGame.Endless
         public EndlessActorComponents Units => World.Actors;
         /// <summary>按用途拥有独立候选缓冲，范围攻击嵌套不覆盖普攻/雷链正在遍历的名单。</summary>
         private readonly List<int> _attackCandidates = new List<int>(256), _areaCandidates = new List<int>(256);
+        /// <summary>收集无尽对局当前使用的连锁候选条目；收集无尽对局当前使用的光环候选条目。</summary>
         private readonly List<int> _chainCandidates = new List<int>(256), _auraCandidates = new List<int>(256);
+        /// <summary>收集无尽对局当前使用的射线候选条目。</summary>
         private readonly List<int> _rayCandidates = new List<int>(256);
+        /// <summary>收集无尽对局当前使用的连击候选条目；收集无尽对局当前使用的减速候选条目。</summary>
         private readonly List<int> _comboCandidates = new List<int>(1024), _slowCandidates = new List<int>(1024);
         /// <summary>移动遍历快照只保存槽号；死亡回调会重建活跃索引，不能让它改变正在推进的名单。</summary>
         private int[] _marchSlots = new int[0];
+        /// <summary>保存冲击的一组值，由无尽对局按索引使用。</summary>
         public readonly EndlessImpact[] Impacts = new EndlessImpact[512];
         /// <summary>伤害数字回执，表现层按 DamageSerial 读取新增部分；容量只影响显示，不影响结算。</summary>
         public readonly EndlessDamageReceipt[] DamageReceipts = new EndlessDamageReceipt[512];
@@ -40,8 +45,11 @@ namespace RevGame.Endless
         public readonly EndlessDeathReceipt[] DeathReceipts = new EndlessDeathReceipt[128];
         // 81格棋盘和512条短效收据是布局/表现结构容量，伤害不依赖表现缓冲容量。
         private readonly List<BoardPos> _targets = new List<BoardPos>(81);
+        /// <summary>把已消耗存为去重集合，供无尽对局检查是否已经包含该项。</summary>
         private readonly HashSet<Piece> _consumed = new HashSet<Piece>();
+        /// <summary>保存规则版本，供无尽对局读取；保存冲击序号，供无尽对局读取。</summary>
         private int _ruleVersion = -1, _impactSerial;
+        /// <summary>跟踪无尽对局的存档时刻步骤结束是否成立。</summary>
         private bool _saveAtStepEnd;
         /// <summary>最新一条伤害回执的序号；表现层记住自己读到哪，只处理比它新的。</summary>
         public int DamageSerial
@@ -57,6 +65,7 @@ namespace RevGame.Endless
             get;
             private set;
         }
+        /// <summary>读取当前运行，由所属对象在状态变化时更新。</summary>
         public EndlessRun Run
         {
             get;
@@ -66,30 +75,36 @@ namespace RevGame.Endless
         public string LastError { get; private set; } = string.Empty;
         /// <summary>每次拒绝均递增，包括连续相同的原因。HUD 据此续期显示。</summary>
         public int RejectionSerial { get; private set; }
+        /// <summary>跟踪无尽对局的隔离是否成立。</summary>
         public bool Isolated
         {
             get;
             private set;
         }
+        /// <summary>读取当前模拟步数量，由所属对象在状态变化时更新。</summary>
         public long TickCount
         {
             get;
             private set;
         }
+        /// <summary>模拟步毫，单位为秒。</summary>
         public double TickMilliseconds
         {
             get;
             private set;
         }
+        /// <summary>上限模拟步毫，单位为秒。</summary>
         public double MaxTickMilliseconds
         {
             get;
             private set;
         }
+        /// <summary>把 V 操作交给 EndlessConfig.Value，复用无尽对局的原有处理。</summary>
         private static float V(string key)
         {
             return EndlessConfig.Value(key);
         }
+        /// <summary>把 N 操作交给 EndlessConfig.Count，复用无尽对局的原有处理。</summary>
         private static int N(string key)
         {
             return EndlessConfig.Count(key);
@@ -154,6 +169,7 @@ namespace RevGame.Endless
             Run.random = x;
             return (int)(x % (uint)maximum);
         }
+        /// <summary>添加我方。</summary>
         private EndlessUnit AddPlayer(PieceKind kind, int x, int y, bool stone, bool summoned = false)
         {
             var piece = new Piece(Run.nextId++, PieceCatalog.Get(kind, StarTier.One), GameSide.Player, size: 1);
@@ -179,6 +195,7 @@ namespace RevGame.Endless
             }
             return Board.CanFit(position, size, side, ignore, consumed);
         }
+        /// <summary>返回无尽对局的我方数量结果。</summary>
         public int PlayerCount(bool includeSummons = false)
         {
             int count = 0;
@@ -192,6 +209,7 @@ namespace RevGame.Endless
             }
             return count;
         }
+        /// <summary>返回无尽对局的已占用结果。</summary>
         public int Occupied(GameSide side)
         {
             int cells = side == GameSide.Player ? 1 : 0;
@@ -205,6 +223,7 @@ namespace RevGame.Endless
             }
             return cells;
         }
+        /// <summary>返回无尽对局的敌群数量结果。</summary>
         public int HordeCount()
         {
             int count = 0;
@@ -217,6 +236,7 @@ namespace RevGame.Endless
             }
             return count;
         }
+        /// <summary>启动波次。</summary>
         public bool StartWave()
         {
             if (Run.phase != EndlessPhase.Formation && Run.phase != EndlessPhase.Preparation)
@@ -227,6 +247,7 @@ namespace RevGame.Endless
             Run.selectedCard = Run.selectedUnit = -1;
             return true;
         }
+        /// <summary>返回无尽对局的暂停结果。</summary>
         public bool Pause()
         {
             if (Run.phase == EndlessPhase.Paused)
@@ -242,6 +263,7 @@ namespace RevGame.Endless
             Run.phase = EndlessPhase.Paused;
             return true;
         }
+        /// <summary>返回无尽对局的重新布阵结果。</summary>
         public bool Rearrange()
         {
             if (Run.phase != EndlessPhase.Fighting || Run.slowMinute == (int)(Run.seconds / V("MinuteSeconds")))
@@ -258,6 +280,7 @@ namespace RevGame.Endless
         {
             return Run != null && (Run.phase == EndlessPhase.Formation || Run.phase == EndlessPhase.Preparation || Run.phase == EndlessPhase.Fighting);
         }
+        /// <summary>选择手牌。</summary>
         public bool SelectCard(int index)
         {
             if (!CanArrange() || index < 0 || index >= Run.hand.Count)
@@ -336,6 +359,7 @@ namespace RevGame.Endless
             {
                 return Reject("此格不可部署");
             }
+            // 坐标与牌号校验通过后先看同名升星机会，成功升星与直接部署由各自入口消耗一张牌。
             PieceKind kind = (PieceKind)Run.hand[index];
             EndlessUnit upgrade = RandomCardTarget(kind);
             if (upgrade != null)
@@ -343,6 +367,7 @@ namespace RevGame.Endless
                 return UpgradeWithCard(index, upgrade);
             }
             EndlessUnit placed = AddPlayer(kind, pos.X, pos.Y, false);
+            // 新棋入盘后才扣除对应手牌，再刷新气眼并发出棋盘操作回执。
             Run.hand.RemoveAt(index);
             Run.selectedCard = -1;
             CardPlaySerial++;
@@ -357,8 +382,10 @@ namespace RevGame.Endless
         {
             return Units.Find(id);
         }
+        /// <summary>刷新规则。</summary>
         private void RefreshRules()
         {
+            // 气眼由占格决定，只在盘面版本变化时刷新，普通扣血可以复用上次结果。
             if (_ruleVersion == Board.TopologyVersion)
             {
                 return;
@@ -366,6 +393,7 @@ namespace RevGame.Endless
             GoRules.Evaluate(Board);
             _ruleVersion = Board.TopologyVersion;
         }
+        /// <summary>把冲击操作交给 ImpactFx，复用无尽对局的原有处理。</summary>
         private void Impact(Vector2 from, Vector2 to, int route, float radius = 0, Piece source = null)
         {
             ImpactFx(from, to, route, radius, source == null ? 0 : source.Id, source == null ? PieceKind.Swordman : source.Def.Kind, source != null, 0);
@@ -457,6 +485,7 @@ namespace RevGame.Endless
             EndlessUnit actor = target == null ? null : Find(target.Id);
             return actor != null && !actor.Stone && !actor.Summoned && target.IsAlive && target.Side == GameSide.Player && target.Def.Kind == card && target.Def.Star < StarTier.Three;
         }
+        /// <summary>添加积分。</summary>
         private void AddScore(long value)
         {
             if (!Run.scoreStopped && value > 0)

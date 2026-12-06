@@ -8,6 +8,7 @@ using UnityEngine;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的无尽模式相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         /// <summary>专属场景只含相机；棋盘/HUD资源通过门面在域内装配，Bootstrap仍只存在一份。</summary>

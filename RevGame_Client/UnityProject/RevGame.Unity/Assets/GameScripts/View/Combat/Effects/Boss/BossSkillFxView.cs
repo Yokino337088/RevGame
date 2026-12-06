@@ -34,83 +34,116 @@ namespace RevGame.View
         /// <summary>Shader 的效果模式；数值必须与 BossSkill.shader 里的分支一致。</summary>
         private enum FxMode
         {
+            /// <summary>表示特效模式的预警取值。</summary>
             Telegraph = 0,
+            /// <summary>表示特效模式的 Shockwave 取值。</summary>
             Shockwave = 1,
+            /// <summary>表示特效模式的激光取值。</summary>
             Laser = 2,
+            /// <summary>表示特效模式的爆炸取值。</summary>
             Explosion = 3,
+            /// <summary>表示特效模式的精灵图取值。</summary>
             Sprite = 4,
+            /// <summary>表示特效模式的 Portal 取值。</summary>
             Portal = 5,
+            /// <summary>表示特效模式的吸取取值。</summary>
             Drain = 6,
+            /// <summary>表示特效模式的 Colored 激光取值。</summary>
             ColoredLaser = 7,
+            /// <summary>表示特效模式的魔法 Orb 取值。</summary>
             MagicOrb = 8,
+            /// <summary>表示特效模式的能量炸弹取值。</summary>
             EnergyBomb = 9,
             // 10~15保留给六章专属元素场；16~24让新增通用招式有明确图形，避免全都只剩小粒子。
             Meteor = 16,
+            /// <summary>表示特效模式的十字取值。</summary>
             Cross = 17,
+            /// <summary>表示特效模式的霜冻取值。</summary>
             Frost = 18,
+            /// <summary>表示特效模式的闪电取值。</summary>
             Lightning = 19,
+            /// <summary>表示特效模式的中毒取值。</summary>
             Poison = 20,
+            /// <summary>表示特效模式的火焰取值。</summary>
             Flame = 21,
+            /// <summary>表示特效模式的冰霜取值。</summary>
             Ice = 22,
+            /// <summary>表示特效模式的重力取值。</summary>
             Gravity = 23,
+            /// <summary>表示特效模式的末日取值。</summary>
             Doom = 24,
             /// <summary>从原画武器挂点射出的短尾迹。只在首段释放借一个片。</summary>
             WeaponWake = 25,
         }
+        /// <summary>保存能量炸弹，供战斗表现读取。</summary>
         [Header("能量巨大：炸弹轮廓素材（Lorc CC BY 3.0）")]
         [SerializeField] private Sprite energyBomb;
+        /// <summary>保存 extended 精灵图的一组值，由战斗表现按索引使用。</summary>
         [Header("新增九种技能的Kenney CC0效果图，按技能9~17顺序")]
         [SerializeField] private Sprite[] extendedSprites;
+        /// <summary>战斗表现为材质使用的材质。</summary>
         [Header("共享材质（BossSkill.mat）：所有片共用，逐片参数走 MaterialPropertyBlock")]
         [SerializeField] private Material material;
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
         /// <summary>实际炸弹和 Boss 特效使用的同一份材质，让过场按这个引用准备网页驱动程序。</summary>
         internal Material BrowserSkillMaterial => material;
 #endif
+        /// <summary>保存辉光，供战斗表现读取。</summary>
         [Header("中心光晕 / 通用特效底图（Glow）")]
         [Tooltip("用于环绕激光蓄力的中心光，以及预警区、冲击波、爆炸、传送门和汲取效果的底图。建议使用居中光晕 Sprite；部分外观由 Shader 生成，换图不等于替换整个效果。")]
         [SerializeField] private Sprite glow;
 
+        /// <summary>保存光圈，供战斗表现读取。</summary>
         [Header("暗红魔法球 / 弹幕网格底图（Ring）")]
         [Tooltip("用于弹幕蓄力和飞行阶段。建议保留完整、居中的圆形 Sprite 网格；球体、裂纹和光环由 Shader 生成，仅换这张图不能直接替换魔法球外观。")]
         [SerializeField] private Sprite ring;
 
+        /// <summary>保存符文，供战斗表现读取。</summary>
         [Header("召唤蓄力法阵（Rune）")]
         [Tooltip("用于召唤技能蓄力时，Boss 脚下放大并旋转的法阵。可替换为居中的圆形符文 / 魔法阵 Sprite。")]
         [SerializeField] private Sprite rune;
 
+        /// <summary>保存火花，供战斗表现读取。</summary>
         [Header("火花预留贴图（Spark，当前未使用）")]
         [Tooltip("当前技能播放逻辑未使用此字段，替换它不会改变现有特效。")]
         [SerializeField] private Sprite spark;
 
+        /// <summary>保存光束，供战斗表现读取。</summary>
         [Header("狙击 / 环绕激光 / 汲取光束（Beam）")]
         [Tooltip("用于狙击瞄准与发射、环绕激光预瞄与发射，以及灵魂汲取连线。使用沿图片横向延伸的光束 Sprite；光束颜色和部分形状由 Shader 控制。")]
         [SerializeField] private Sprite beam;
 
+        /// <summary>保存火焰，供战斗表现读取。</summary>
         [Header("轰炸下落火球（Flame）")]
         [Tooltip("用于轰炸命中前从高处落下的火球，不是落地后的爆炸。可替换为火焰 / 火球 Sprite，播放时会旋转 180 度。")]
         [SerializeField] private Sprite flame;
 
+        /// <summary>保存 scorch，供战斗表现读取。</summary>
         [Header("轰炸落地焦痕（Scorch）")]
         [Tooltip("用于轰炸落地后留在棋盘上、逐渐淡出的焦痕。可替换为居中的焦黑印记 / 弹坑 Sprite，显示时会染成深褐色。")]
         [SerializeField] private Sprite scorch;
 
+        /// <summary>保存斩击，供战斗表现读取。</summary>
         [Header("横扫蓄力与命中刀光（Slash）")]
         [Tooltip("用于横扫技能蓄力和施放时，围绕 Boss 旋转、放大的刀光。可替换为居中的弧形斩击 Sprite。")]
         [SerializeField] private Sprite slash;
 
+        /// <summary>保存 twirl，供战斗表现读取。</summary>
         [Header("灵魂汲取蓄力漩涡（Twirl）")]
         [Tooltip("用于灵魂汲取蓄力时，Boss 身上旋转的漩涡。可替换为居中的旋涡 Sprite；目标脚下与命中后的汲取效果由 Glow 配合 Shader 绘制。")]
         [SerializeField] private Sprite twirl;
 
+        /// <summary>保存 smoke，供战斗表现读取。</summary>
         [Header("瞬移出发点烟雾（Smoke）")]
         [Tooltip("用于瞬移爆破蓄力和施放时，Boss 原位置的烟雾。可替换为居中的烟团 Sprite，播放时会旋转或放大淡出。")]
         [SerializeField] private Sprite smoke;
 
+        /// <summary>保存 reticle，供战斗表现读取。</summary>
         [Header("狙击锁定 / 轰炸落点准星（Reticle）")]
         [Tooltip("用于狙击目标处收紧旋转的准星，以及轰炸三个落点的锁定标记。可替换为居中的瞄准框 / 十字准星 Sprite。")]
         [SerializeField] private Sprite reticle;
 
+        /// <summary>保存星级，供战斗表现读取。</summary>
         [Header("通用命中瞬间星芒（Star）")]
         [Tooltip("用于多种技能命中或施放瞬间的闪光，迅速放大再淡出。可替换为居中的星芒 / 闪光 Sprite，显示时使用白色。")]
         [SerializeField] private Sprite star;
@@ -162,12 +195,19 @@ namespace RevGame.View
         /// <summary>环绕光束视觉宽度：原图线宽的3倍。预瞄与命中共用倍率，不改变技能判定，因此不进玩法表。</summary>
         private const float LaserSpinWidthScale = 3f;
 
+        /// <summary>缓存着色器属性 _MainTex 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        /// <summary>缓存着色器属性 _Mode 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int ModeId = Shader.PropertyToID("_Mode");
+        /// <summary>缓存着色器属性 _Progress 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int ProgressId = Shader.PropertyToID("_Progress");
+        /// <summary>缓存着色器属性 _Tint 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int TintId = Shader.PropertyToID("_Tint");
+        /// <summary>缓存着色器属性 _Shape 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int ShapeId = Shader.PropertyToID("_Shape");
+        /// <summary>缓存着色器属性 _Additive 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int AdditiveId = Shader.PropertyToID("_Additive");
+        /// <summary>缓存着色器属性 _FxUV 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int FxUvId = Shader.PropertyToID("_FxUV");
         /// <summary>每次借出的技能使用一组固定图案参数，由共用提交块带给世界片。</summary>
         private static readonly int SkillPatternId = Shader.PropertyToID("_SkillPattern");
@@ -176,6 +216,7 @@ namespace RevGame.View
 
         /// <summary>所有片的父节点：放在技能中心，旋转它就能让激光/刀光整体环绕 Boss 转动。</summary>
         private Transform _pivot;
+        /// <summary>保存渲染器的一组值，由战斗表现按索引使用。</summary>
         private SpriteRenderer[] _renderers;
         /// <summary>各片的 Shader 效果模式，本次租约由 Take 设定。</summary>
         private FxMode[] _modes;
@@ -195,6 +236,7 @@ namespace RevGame.View
         private Vector4[] _uvs;
         /// <summary>每个缓存的图集绑定版本；取用新精灵或回池时设为 -1，下一次提交重新绑定。</summary>
         private int[] _bindingVersions;
+        /// <summary>保存已创建槽位，供战斗表现读取。</summary>
         private int _createdSlots;
         /// <summary>已经分配出去的片数；每次播放从 0 开始重新分配。</summary>
         private int _used;
@@ -208,6 +250,7 @@ namespace RevGame.View
         private Vector4 _surgeOrigin;
         /// <summary>章节环境材质的战斗模式只由这一个片启用。</summary>
         private static readonly int BattleSurgeId = Shader.PropertyToID("_BattleSurge");
+        /// <summary>战斗表现处理时已结束时调用的回调。</summary>
         private Action<BossSkillFxView> _onFinished;
 
 
@@ -266,7 +309,9 @@ namespace RevGame.View
         }
         // 每个池租约的坐标系，默认六章棋盘；无尽显式传单位格与零原点。
         private float _cellSize = Consts.CellSize;
+        /// <summary>保存棋盘原点，供战斗表现读取。</summary>
         private float _boardOrigin = Consts.BoardOriginOffset;
+        /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
         {
             _cellSize = Consts.CellSize;

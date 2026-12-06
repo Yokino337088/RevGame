@@ -14,11 +14,17 @@ namespace RevGame.Automation
     /// <summary>隔离 Player 的远征复测入口，沿正式流程开局、记录工作量并在返回大厅时回收。</summary>
     public sealed class GamePlayerPerformanceSession : IDisposable
     {
+        /// <summary>回传给自动化的采样阶段和失败原因，未开始时处于 idle。</summary>
         private string _stage = "idle", _error = "";
+        /// <summary>_version 使旧协程失效，_attacks 用于校验战斗确实产生了出手。</summary>
         private int _version, _attacks;
+        /// <summary>服务释放后禁止本轮采样继续推进。</summary>
         private bool _disposed;
+        /// <summary>开始采样前的垂直同步设置，用于结束时恢复。</summary>
         private readonly int _originalSync = QualitySettings.vSyncCount;
+        /// <summary>开始采样前的帧率限制，用于结束时恢复。</summary>
         private readonly int _originalLimit = Application.targetFrameRate;
+        /// <summary>标记本次会话是否采用性能基准测量配置。</summary>
         private readonly bool _benchmark;
         /// <summary>本次普通开局要使用的真实手牌数，零表示沿用密集压力局。</summary>
         private int _normalCards;
@@ -37,6 +43,7 @@ namespace RevGame.Automation
         /// <summary>本次实际设为强制停绘的格面。原来关闭的格面不进入清理名单。</summary>
         private readonly List<SpriteRenderer> _suppressedBoardSurfaces = new List<SpriteRenderer>();
 
+        /// <summary>采样负载申请角色等资源时使用的所有者，清理可统一释放。</summary>
         private readonly object _loadOwner = new object();
 
         /// <summary>已接单的 48/81 棋夹具在入场前申请固定显示预算。普通手牌或手动开局不占用它。</summary>
@@ -153,16 +160,22 @@ namespace RevGame.Automation
             public int cards;
         }
 
+        /// <summary>远征性能测试夹具接收的章节和落子数量。</summary>
         [Serializable] private sealed class Options
         {
+            /// <summary>chapter 指定测试章节，pieces 指定本轮计划放置的棋子数量。</summary>
             public int chapter, pieces;
         }
         /// <summary>只读的隔离复测状态。普通对照同时报告初始棋数、当前阶段和攻击累计值。</summary>
         [Serializable] private sealed class Status
         {
+            /// <summary>阶段、错误信息和当前业务画面，供自动化等待目标负载。</summary>
             public string stage, error, screen;
+            /// <summary>依次记录负载就绪、隔离、切场、清理、全屏与基准测量状态。</summary>
             public bool ready, isolated, transitioning, cleaned, fullscreen, benchmark;
+            /// <summary>实读分辨率和窗口模式，报告用它们说明采样条件。</summary>
             public string resolution, windowMode;
+            /// <summary>棋子数、出手数、存活逻辑数和棋子引用数，分别用来核对负载和清理。</summary>
             public int pieces, attacks, logic, pieceRefs;
             /// <summary>是否采用正常手牌与真实交火规则。</summary>
             public bool normal;
@@ -209,6 +222,7 @@ namespace RevGame.Automation
             return State();
         }
 
+        /// <summary>按真实时间等待业务条件，释放、换代或等待超过上限时中止测试。</summary>
         private async RevTask Wait(Func<bool> condition, int version)
         {
             double end = Time.realtimeSinceStartupAsDouble + 60;
@@ -242,6 +256,7 @@ namespace RevGame.Automation
             try
             {
                 GameFlow flow = RevServices.GetRequired<GameFlow>();
+                // 先等旧场景交割结束，再回到大厅重新进入测试章，避免在上一次对局或过场中布置负载。
                 await Wait(() => !flow.IsTransitioning, version);
                 if (flow.Screen != GameScreen.Home)
                 {
@@ -369,6 +384,7 @@ namespace RevGame.Automation
         /// <summary>同一隔离战斗中临时停绘背景。工作量和材质继续由原场景服务持有。</summary>
         private object SetBackgroundVisibility(bool visible)
         {
+            // 背景显隐用于隔离渲染成本，开始前确认环境允许，并取得本章实际生效的背景对象。
             RequireRenderIsolation();
             SpriteRenderer renderer = FindBackground();
             if (renderer == null || renderer.sprite == null)
@@ -511,6 +527,7 @@ namespace RevGame.Automation
             }
         }
 
+        /// <summary>让战斗服务维持当前性能测试所需的负载。</summary>
         private void Sustain()
         {
             ((BattleService)RevServices.GetRequired<IBattleService>()).SustainPerformanceScenario();
@@ -527,9 +544,11 @@ namespace RevGame.Automation
             RevEvent.RemoveAllByOwner(_loadOwner);
         }
 
+        /// <summary>停止本轮负载并回到大厅，核对退出与资源释放后再标记清理完成。</summary>
         private async RevTask Cleanup(int version)
         {
             _stage = "cleaning";
+            // 先释放测试持有的负载资源，再等待正常返回大厅；清理状态必须以实际业务现场为准。
             ReleaseLoad();
             try
             {
@@ -552,6 +571,7 @@ namespace RevGame.Automation
             }
         }
 
+        /// <summary>结束采样、释放负载，并恢复基准测量临时调整过的显示设置。</summary>
         public void Dispose()
         {
             _disposed = true;

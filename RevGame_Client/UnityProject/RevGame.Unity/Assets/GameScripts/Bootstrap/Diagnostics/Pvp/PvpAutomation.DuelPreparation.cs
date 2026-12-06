@@ -10,12 +10,15 @@ namespace RevGame.Pvp
     // 仅开发态控制隔离白方；可见席的点选和锁角仍使用正常 RevUI 按钮。
     public static partial class PvpAutomation
     {
+        /// <summary>集中保存决斗客方参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class DuelGuestArgs
         {
             // 指定要预选或确认的白方角色；加载阶段仅使用 releaseLoad。
             public int role;
+            /// <summary>跟踪诊断用例的确认是否成立。</summary>
             public bool confirm;
+            /// <summary>跟踪诊断用例的释放加载是否成立。</summary>
             public bool releaseLoad;
         }
 

@@ -5,15 +5,19 @@ using RevGame.Pieces;
 using UnityEngine;
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的成长相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
+        /// <summary>返回无尽对局的经验所需结果。</summary>
         public int ExperienceNeeded()
         {
             return N("ExperienceBase") + N("ExperienceLinear") * Run.level + N("ExperienceQuadratic") * Run.level * Run.level;
         }
+        /// <summary>执行获得经验，处理本次无尽对局操作。</summary>
         private void GainExperience(int amount)
         {
             Run.xp += amount;
+            // 一次结算可能获得多级经验，逐级扣除各自门槛并累加待选择的升级次数。
             while (Run.level < N("LevelMax") && Run.xp >= ExperienceNeeded())
             {
                 Run.xp -= ExperienceNeeded();
@@ -41,7 +45,9 @@ namespace RevGame.Endless
                 }
             }
         }
+        /// <summary>保存候选的一组值，由无尽对局按索引使用。</summary>
         private readonly int[] _candidates = new int[16];
+        /// <summary>返回无尽对局的槽位数量结果。</summary>
         private int SlotCount(int[] values)
         {
             int count = 0;
@@ -54,6 +60,7 @@ namespace RevGame.Endless
             }
             return count;
         }
+        /// <summary>返回无尽对局的合法选项结果。</summary>
         private bool LegalChoice(int id)
         {
             if (id < 0)
@@ -105,6 +112,7 @@ namespace RevGame.Endless
         {
             "多重弩阵", "灼尽再燃", "棋心回响", "临阵换锋"
         };
+        /// <summary>保存词缀名称的一组值，由无尽对局按索引使用。</summary>
         public static readonly string[] AffixNames =
         {
             "双门奔袭", "碎盾潮", "潮汐冲锋", "断线精英"
@@ -126,6 +134,7 @@ namespace RevGame.Endless
             private set;
         }
         = "";
+        /// <summary>读取当前横幅序号，由所属对象在状态变化时更新。</summary>
         public int BannerSerial
         {
             get;
@@ -141,6 +150,7 @@ namespace RevGame.Endless
             private set;
         }
         = "";
+        /// <summary>读取当前主要横幅序号，由所属对象在状态变化时更新。</summary>
         public int MajorBannerSerial
         {
             get;
@@ -168,6 +178,7 @@ namespace RevGame.Endless
             MajorBannerColor = color ?? "";
             MajorBannerSerial++;
         }
+        /// <summary>执行抽取选项，处理本次无尽对局操作。</summary>
         private void RollChoices()
         {
             int count = 0;
@@ -203,6 +214,7 @@ namespace RevGame.Endless
                 _candidates[at] = _candidates[--count];
             }
         }
+        /// <summary>返回无尽对局的选项文字结果。</summary>
         public string ChoiceText(int id)
         {
             if (id < 0)
@@ -229,6 +241,7 @@ namespace RevGame.Endless
                 return Reject("当前没有这项升级");
             }
             int choice = Run.choices[index];
+            // 界面收到的候选可能已被状态变化淘汰，领取前重校验，避免对失效选项写进度。
             if (!LegalChoice(choice))
             {
                 return Reject("此项已满或被放逐");
@@ -277,6 +290,7 @@ namespace RevGame.Endless
             RequestRunCheckpoint();
             return true;
         }
+        /// <summary>返回无尽对局的重抽结果。</summary>
         public bool Reroll()
         {
             if (Run.phase != EndlessPhase.Upgrade || Run.rerolls <= 0)
@@ -287,6 +301,7 @@ namespace RevGame.Endless
             RollChoices();
             return true;
         }
+        /// <summary>返回无尽对局的放逐结果。</summary>
         public bool Banish(int index)
         {
             if (Run.phase != EndlessPhase.Upgrade || Run.banishes <= 0 || index < 0 || index >= 3 || Run.choices[index] < 0)
@@ -311,6 +326,7 @@ namespace RevGame.Endless
             RequestRunCheckpoint();
             return true;
         }
+        /// <summary>执行授予手牌，处理本次无尽对局操作。</summary>
         private void GiveCards(int count)
         {
             for (int i = 0; i < count && Run.hand.Count < N("HandLimit"); i++)
@@ -323,6 +339,7 @@ namespace RevGame.Endless
         {
             return Reject("选择同名手牌打出即可升级一枚棋子，场上棋子不会自动融合");
         }
+        /// <summary>返回无尽对局的拆解结果。</summary>
         public bool Disassemble()
         {
             if (!CanArrange() || Run.selectedCard < 0 || Run.selectedCard >= Run.hand.Count)
@@ -334,6 +351,7 @@ namespace RevGame.Endless
             Run.disassemblyPoints++;
             return true;
         }
+        /// <summary>选择事件。</summary>
         public bool SelectEvent(bool risk)
         {
             if (Run.phase != EndlessPhase.Event)

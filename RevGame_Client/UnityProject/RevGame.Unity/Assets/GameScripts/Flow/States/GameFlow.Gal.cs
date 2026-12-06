@@ -10,10 +10,12 @@ using System.Collections.Generic;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的互动剧情相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         /// <summary>独立剧情场景只留相机与监听器；剧情面板在场景交割后由 Gal 域装配。</summary>
         public const string GalSceneName = "GalScene";
+        /// <summary>查找小屋剧情路径时使用的固定键值。</summary>
         internal const string CottageStoryPath = "Gal/Stories/yaya_days_together";
         /// <summary>请求贯穿切场景与首屏交付。取消后先还清资源，再返回大厅并解开过场锁。</summary>
         private RevCancellationTokenSource _galOpening;
@@ -23,6 +25,7 @@ namespace RevGame.Flow
         /// <summary>从开始加载起占用同一套玩法门禁。玩家关闭面板后会话释放，门禁自动恢复。</summary>
         public bool IsGalPlaying => _galOpening != null || GetOwnedGalPanel() != null;
 
+        /// <summary>判断当前条件是否允许打开互动剧情。</summary>
         private bool CanOpenGal => !_disposed && (Screen == GameScreen.Home || Screen == GameScreen.LevelSelect)
             && !IsTutorialActive && !IsGameplayBlocked && !RevUI.IsOpen<RevGalPanel>();
 
@@ -179,6 +182,7 @@ namespace RevGame.Flow
             }
         }
 
+        /// <summary>读取当前实例持有的互动剧情面板。</summary>
         private RevGalPanel GetOwnedGalPanel()
         {
             if (_galSession == null || !_galSession.TryGetTarget(out var session) || session.IsDisposed)
@@ -239,6 +243,7 @@ namespace RevGame.Flow
                 _ => new Dictionary<string, object> { ["closed"] = CloseGal() }, owner: this);
         }
 
+        /// <summary>返回场景流程的互动剧情自动化状态结果。</summary>
         internal Dictionary<string, object> GalAutomationState()
         {
             var panel = GetOwnedGalPanel();
@@ -273,33 +278,43 @@ namespace RevGame.Flow
             };
         }
 
+        /// <summary>集中保存互动剧情打开参数所需的数据，供场景流程在入口或结果中传递。</summary>
         [Serializable]
         private sealed class GalOpenArgs
         {
+            /// <summary>保存路径，供场景流程读取。</summary>
             public string path;
+            /// <summary>跟踪场景流程的动画播放是否成立。</summary>
             public bool animate;
         }
 
+        /// <summary>集中处理互动剧情预览存储，供场景流程调用。</summary>
         private sealed class GalPreviewStorage : IRevGalStorage
         {
+            /// <summary>保存槽位的键值映射，供场景流程按键重复查询。</summary>
             private readonly Dictionary<(string Story, string Slot), RevGalSave> _slots = new Dictionary<(string, string), RevGalSave>();
+            /// <summary>保存进度的键值映射，供场景流程按键重复查询。</summary>
             private readonly Dictionary<string, RevGalProgress> _progress = new Dictionary<string, RevGalProgress>();
 
+            /// <summary>读取槽位，并通过输出参数带回本次判断所需的结果。</summary>
             public RevGalSave ReadSlot(string story, string slot)
             {
                 return _slots.TryGetValue((story, slot), out var save) ? save : null;
             }
 
+            /// <summary>写入槽位。</summary>
             public void WriteSlot(string story, string slot, RevGalSave save)
             {
                 _slots[(story, slot)] = save;
             }
 
+            /// <summary>读取进度，并通过输出参数带回本次判断所需的结果。</summary>
             public RevGalProgress ReadProgress(string story)
             {
                 return _progress.TryGetValue(story, out var progress) ? progress : null;
             }
 
+            /// <summary>写入进度。</summary>
             public void WriteProgress(string story, RevGalProgress progress)
             {
                 _progress[story] = progress;

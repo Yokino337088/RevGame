@@ -7,6 +7,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的积分检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>通过真实扣血出口验证归属、去重、清零和永久累计；存储替身仅在内存，不污染玩家存档。</summary>
@@ -101,17 +102,22 @@ namespace RevGame.Services
             }
             finally { RevEvent.RemoveAllByOwner(owner); service.StopEnemyAI(); }
         }
+        /// <summary>集中处理积分收藏，供远征对局调用。</summary>
         private sealed class ScoreMemory : IScoreProgress
         {
+            /// <summary>读取当前总量，由所属对象在状态变化时更新。</summary>
             public long Total
             {
                 get; private set;
             }
+            /// <summary>保存提交待处理项数量，供远征对局读取。</summary>
             public int FlushCount;
+            /// <summary>记录当前远征对局。</summary>
             public void Record(long total)
             {
                 Total = total;
             }
+            /// <summary>执行提交待处理项，处理本次远征对局操作。</summary>
             public void Flush()
             {
                 FlushCount++;

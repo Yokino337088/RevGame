@@ -10,6 +10,7 @@ namespace RevGame.Services
     /// <summary>视觉夹具与正常战役分离：明确生成高生命测试输入、给能源，真实FSM和伤害规则仍执行。</summary>
     public sealed partial class BattleService
     {
+        /// <summary>加载通关辅助角色预览。</summary>
         public bool LoadHelperPreview(int chapter, bool crowded)
         {
             if (!RevServices.GetRequired<StoryProgress>().IsIsolated || Phase != GamePhase.Prepare)

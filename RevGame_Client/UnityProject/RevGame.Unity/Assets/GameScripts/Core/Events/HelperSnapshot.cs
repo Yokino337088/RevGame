@@ -1,7 +1,15 @@
 namespace RevGame.Core
 {
     /// <summary>表现类型由服务在真实命中后声明；动画只消费事件，不负责重复扣血。</summary>
-    public enum HelperWeapon { Barrage, Beam, Missile, Jellyfish }
+    public enum HelperWeapon {
+        // 表示通关辅助角色装备的弹幕取值。
+        Barrage,
+        // 表示通关辅助角色装备的光束取值。
+        Beam,
+        // 表示通关辅助角色装备的飞弹取值。
+        Missile,
+        // 表示通关辅助角色装备的水母取值。
+        Jellyfish }
     /// <summary>帮手只读值快照：坐标以棋盘格为单位，外圈可为-1/9；不持有棋子或Unity对象。</summary>
     public readonly struct HelperSnapshot
     {
@@ -13,6 +21,7 @@ namespace RevGame.Core
         public readonly int TargetId, Tier;
         /// <summary>重量级FSM状态名与最近动作短台词，只读用于HUD/GM，不接受外部直接切换。</summary>
         public readonly string State, Speech;
+        /// <summary>用给定的生效、棋盘外场、位置建立通关辅助角色快照的初始状态。</summary>
         public HelperSnapshot(bool active, bool outside, BoardPos position, int targetId, int tier, string state, string speech, bool storm = false)
         {
             Active = active; Outside = outside; Position = position; TargetId = targetId;
@@ -29,10 +38,13 @@ namespace RevGame.Core
         public readonly int TargetId, Chapter, Projectiles, Cost;
         /// <summary>持续蓝束或章节积分弹幕，用于选当前已租用的共享材质。</summary>
         public readonly bool Beam;
+        /// <summary>保存装备，供游戏配置读取。</summary>
         public readonly HelperWeapon Weapon;
         /// <summary>风暴标记与激光命中宽度（棋盘格）；视图按同一宽度绘制，不能夸大实际范围。</summary>
         public readonly bool Storm;
+        /// <summary>保存宽度，供游戏配置读取。</summary>
         public readonly float Width;
+        /// <summary>用给定的来源、目标、目标标识建立通关辅助角色发射信息的初始状态。</summary>
         public HelperShotInfo(BoardPos source, BoardPos target, int targetId, int chapter, int projectiles, int cost, bool beam, HelperWeapon weapon = HelperWeapon.Barrage, bool storm = false, float width = 0)
         {
             Source = source; Target = target; TargetId = targetId; Chapter = chapter;

@@ -5,6 +5,7 @@ using Revolution;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现游戏 GM 指令中的鸦鸦收藏相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class GameGmCommands
     {
         /// <summary>收藏书测试使用同一套玩家按钮、拖页事件与业务存档。状态查询不会修改解锁。</summary>

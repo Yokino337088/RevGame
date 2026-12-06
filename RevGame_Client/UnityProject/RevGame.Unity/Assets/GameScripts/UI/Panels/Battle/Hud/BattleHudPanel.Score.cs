@@ -13,19 +13,29 @@ namespace RevGame.UI
     /// <summary>HUD的积分表现分部：所有资源和动画归面板所有，生命周期与提示面板一致。</summary>
     public sealed partial class BattleHudPanel
     {
+        /// <summary>保存回合回卷，供远征战斗界面读取；保存存续时长回卷，供远征战斗界面读取；保存倍率回卷，供远征战斗界面读取。</summary>
         [SerializeField] private ScoreReelView roundReel, lifetimeReel, multiplierReel;
+        /// <summary>远征战斗界面场景或预制体中用于积分帧的节点。</summary>
         [SerializeField] private RectTransform scoreFrame;
+        /// <summary>负责显示积分获得的文字控件。</summary>
         [SerializeField] private Text scoreGain;
         // GPU/内存表现预算，非玩法上限。超额只合并飞星，积分已在服务入账。
         public const int MaxScoreSparks = 12;
+        /// <summary>把积分火花存为去重集合，供远征战斗界面检查是否已经包含该项。</summary>
         private readonly HashSet<ScoreSparkView> _scoreSparks = new HashSet<ScoreSparkView>();
         /// <summary>完成后摘除飞星，HUD 实例复用同一个回调。</summary>
         private Action<ScoreSparkView> _scoreSparkFinished;
+        /// <summary>保存积分代次，供远征战斗界面读取；保存积分加载中，供远征战斗界面读取；保存积分通道，供远征战斗界面读取；保存积分回合，供远征战斗界面读取；保存积分章节，供远征战斗界面读取。</summary>
         private int _scoreGeneration, _scoreLoading, _scoreLane, _scoreRound = -1, _scoreChapter = -1;
+        /// <summary>保存积分脉冲的动画引用，供远征战斗界面停止或替换本次播放。</summary>
         private Tween _scorePulse;
+        /// <summary>保存待处理视觉获得，供远征战斗界面读取。</summary>
         private long _pendingVisualGain;
+        /// <summary>远征战斗界面用来判定下一个积分脉冲时刻的时间点。</summary>
         private float _nextScorePulseAt;
+        /// <summary>沿用数量作为当前生效积分火花，从同一处读取该值。</summary>
         public int ActiveScoreSparks => _scoreSparks.Count;
+        /// <summary>远征战斗界面读取的积分是否正在滚动，由当前实例提供。</summary>
         public bool ScoreIsRolling => roundReel != null && roundReel.IsRolling;
 
         /// <summary>开始接收本次 HUD 的真实得分事件，重置轮次与租约代次。</summary>
@@ -36,6 +46,7 @@ namespace RevGame.UI
             _scoreGeneration++;
             RevEvent.AddEventListener<ScoreGrantedInfo>(Events.ScoreGranted, OnScoreGranted, owner: this);
         }
+        /// <summary>刷新积分。</summary>
         private void RefreshScore(IBattleService battle)
         {
             if (roundReel == null || battle == null)
@@ -137,6 +148,7 @@ namespace RevGame.UI
         {
             _scoreSparks.Remove(spark);
         }
+        /// <summary>清理积分飞行，结束上一次操作留下的运行状态。</summary>
         private void ClearScoreFlights()
         {
             _scoreGeneration++;
@@ -163,6 +175,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>关闭积分。</summary>
         private void CloseScore()
         {
             ClearScoreFlights();

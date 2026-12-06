@@ -45,6 +45,7 @@ namespace RevGame.View
         [System.Serializable]
         public struct FrameSequence
         {
+            /// <summary>保存帧的一组值，由围棋棋盘表现按索引使用。</summary>
             public Sprite[] Frames;
         }
 
@@ -71,6 +72,7 @@ namespace RevGame.View
         internal int SpawnedParticlesForCheck { get; private set; }
         // 在实际落屏时累计帧编号和成功提交给声源的命中级别。
         internal int ImpactFrameMaskForCheck { get; private set; }
+        /// <summary>读取当前冲击音效遮罩适用检查，由所属对象在状态变化时更新。</summary>
         internal int ImpactSoundMaskForCheck { get; private set; }
 #endif
 
@@ -93,6 +95,7 @@ namespace RevGame.View
             public float Arc;
             // 播放开始后复用这份 Sprite 引用，序列进度与扫光均由同一时钟驱动。
             public Sprite[] Frames;
+            /// <summary>跟踪围棋棋盘表现的冲击是否成立。</summary>
             public bool Impact;
             // 羽环径向展开，中心移动的招式同步生成短拖尾。
             public bool Radial, Trails;
@@ -115,6 +118,7 @@ namespace RevGame.View
             public Vector2 Origin, Velocity;
             // 颜色和图形类型用于更新共用 Shader 的顶点。
             public Color Tint;
+            /// <summary>保存形状，供围棋棋盘表现读取。</summary>
             public DuelArenaFxGraphic.Shape Shape;
         }
 

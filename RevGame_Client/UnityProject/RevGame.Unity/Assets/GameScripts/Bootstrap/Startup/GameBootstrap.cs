@@ -11,6 +11,7 @@ using UnityEngine;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>在本模块中保存或提交游戏启动装配用到的数据。</summary>
     [DefaultExecutionOrder(-100)]
     public sealed class GameBootstrap : MonoBehaviour
     {

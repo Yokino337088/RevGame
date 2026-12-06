@@ -14,50 +14,99 @@ namespace RevGame.UI
     [RevUIPanel("UI/Panel/YayaMemories", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed class YayaMemoryBookPanel : RevUIPanel, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
+        /// <summary>开收藏书前需要预热的主题图集。</summary>
         internal static readonly string[] ThemeAtlases = { "UIYayaMemories" };
-        private enum Phase { Opening, Idle, Dragging, Turning, Closing }
+        /// <summary>记录整本书和单页翻动的阶段，确保读页按钮和拖拽互斥。</summary>
+        private enum Phase {
+            // 整本书展开中，等待入场演出和首张插画。
+            Opening,
+            // 当前插画页已落稳，可以浏览或合书。
+            Idle,
+            // 正在处理一个指针的书角手势。
+            Dragging,
+            // 正在翻到目标页或回弹到原页。
+            Turning,
+            // 正在从当前书面合回封面，之后归还插画资源。
+            Closing }
 
+        /// <summary>收藏书配置资产，提供章节页内容和插画定义。</summary>
         [SerializeField] private YayaMemoryBook book;
+        /// <summary>插画场景合成用的材质模板，每个面板实例持有自己的副本。</summary>
         [SerializeField] private Material sceneTemplate;
 
+        /// <summary>展示书底和章节插画的纸面节点。</summary>
         [RevBind("Paper")] private RawImage _paper;
+        /// <summary>整本书开合使用的封面图层。</summary>
         [RevBind("Cover")] private RawImage _cover;
+        /// <summary>随封面开合淡入淡出的标题组。</summary>
         [RevBind("CoverTitle")] private CanvasGroup _coverTitle;
+        /// <summary>纸页落屏时成组显示的章节文字。</summary>
         [RevBind("Words")] private CanvasGroup _words;
+        /// <summary>展示当前章节名称的文字。</summary>
         [RevBind("Words/Chapter")] private Text _title;
+        /// <summary>展示当前插画旁白的文字。</summary>
         [RevBind("Words/Caption")] private Text _caption;
+        /// <summary>展示该页尚未开放或插画不可用时的提示。</summary>
         [RevBind("Words/Unavailable")] private Text _unavailable;
+        /// <summary>显示当前阅读位置和总页数。</summary>
         [RevBind("PageNumber")] private Text _pageNumber;
+        /// <summary>返回上一章收藏页的按钮。</summary>
         [RevBind("btnPrevious")] private Button _previousButton;
+        /// <summary>进入下一章收藏页的按钮。</summary>
         [RevBind("btnNext")] private Button _nextButton;
+        /// <summary>承载翻页受限等短提示的显隐组。</summary>
         [RevBind("Notice")] private CanvasGroup _notice;
+        /// <summary>显示本次短提示的实际文案。</summary>
         [RevBind("Notice/Label")] private Text _noticeText;
 
+        /// <summary>缓存纸面卷页进度的着色器属性标识。</summary>
         private static readonly int Progress = Shader.PropertyToID("_Progress");
+        /// <summary>缓存纸面翻动方向的着色器属性标识。</summary>
         private static readonly int Direction = Shader.PropertyToID("_Direction");
+        /// <summary>缓存纸角卷曲斜率的着色器属性标识。</summary>
         private static readonly int Tilt = Shader.PropertyToID("_Tilt");
+        /// <summary>缓存纸面当前插画输入的着色器属性标识。</summary>
         private static readonly int Current = Shader.PropertyToID("_Current");
+        /// <summary>缓存纸面目标插画输入的着色器属性标识。</summary>
         private static readonly int Next = Shader.PropertyToID("_Next");
+        /// <summary>告诉纸面材质当前插画是否就绪的属性标识。</summary>
         private static readonly int HasCurrent = Shader.PropertyToID("_HasCurrent");
+        /// <summary>告诉卷页材质目标插画是否就绪的属性标识。</summary>
         private static readonly int HasNext = Shader.PropertyToID("_HasNext");
 
+        /// <summary>按章节缓存本次阅读持有的插画对象，关闭书本时统一释放。</summary>
         private readonly Dictionary<int, YayaMemoryIllustration> _chapters = new Dictionary<int, YayaMemoryIllustration>();
+        /// <summary>记录收藏页访问许可和已阅状态的进度服务。</summary>
         private YayaMemoryProgress _progress;
+        /// <summary>只供当前面板更新章节贴图和卷页参数的纸面材质。</summary>
         private Material _paperMaterial;
+        /// <summary>只供当前开合时间轴驱动封面用的材质实例。</summary>
         private Material _coverMaterial;
+        /// <summary>在当前面板中合成插画层使用的材质实例。</summary>
         private Material _sceneMaterial;
         /// <summary>开合共用的正视书本演出，独立于阅读翻页和插画租约。</summary>
         private GameBookOpening _opening;
+        /// <summary>当前处于开合、阅读还是翻页，供按钮和手势共用判定。</summary>
         private Phase _phase;
+        /// <summary>单页翻动或回弹的在途动画，重入和关闭时取消。</summary>
         private Tween _transition;
+        /// <summary>当前章节文字表现的动画引用，换页前可停止旧内容。</summary>
         private Tween _barrage;
+        /// <summary>请求代次，新的开合使旧异步回调失效。</summary>
         private int _version;
+        /// <summary>已经交付到纸面的章节号，从一开始。</summary>
         private int _chapter;
+        /// <summary>当前翻动要到达的章节号，零表示没有待交付页。</summary>
         private int _target;
+        /// <summary>发起拖页的指针标识，用于屏蔽同时发生的其他触点。</summary>
         private int _dragPointer;
+        /// <summary>当前翻向下一页还是上一页，供手势和纸面材质共用。</summary>
         private int _direction;
+        /// <summary>当前卷页的归一化进度，零表示平放。</summary>
         private float _amount;
+        /// <summary>本次书角拖动开始时的纸面横坐标。</summary>
         private float _dragStart;
+        /// <summary>插画播放的实时起点，后续用当前时间与它的差值驱动场景。</summary>
         private float _clockStart;
 
         /// <summary>绑定原有纸面与插画材质，并让开合层沿用同一安全区域。</summary>
@@ -96,6 +145,7 @@ namespace RevGame.UI
             {
                 await RevTask.Yield();
             }
+            // 只允许当前这一轮开书交付结果，关闭和重新打开都已经更换了代次。
             if (version != _version)
             {
                 return;
@@ -105,6 +155,7 @@ namespace RevGame.UI
             onDone();
         }
 
+        /// <summary>整本书摊开并完成装配后提交第一张可读页。</summary>
         protected override void OnOpen()
         {
             LandOnPage();
@@ -113,6 +164,7 @@ namespace RevGame.UI
         /// <summary>失效待完成的开书请求，按当前位置逐张反向合页，并在关窗时统一回收插画。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
+            // 先使旧的首图请求回调失效，再倒放当前开合进度，避免等待图时已关闭的书重新落屏。
             ++_version;
             StopPageMotion();
             _phase = Phase.Closing;
@@ -122,6 +174,7 @@ namespace RevGame.UI
             _opening.Close(onDone);
         }
 
+        /// <summary>合书完成后交还本次阅读持有的章节插画。</summary>
         protected override void OnClose()
         {
             ReleasePages();
@@ -153,6 +206,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>更新纸面。</summary>
         private void UpdatePaper()
         {
             float now = Time.unscaledTime - _clockStart;
@@ -164,6 +218,7 @@ namespace RevGame.UI
             _paperMaterial.SetFloat(HasNext, next == null ? 0f : 1f);
         }
 
+        /// <summary>返回收藏书的页面结果。</summary>
         private YayaMemoryIllustration Page(int chapter)
         {
             bool unlocked = _progress.IsUnlocked(chapter);
@@ -223,6 +278,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>显示文字。</summary>
         private void ShowWords()
         {
             var entry = book.Chapters[_chapter - 1];
@@ -234,24 +290,28 @@ namespace RevGame.UI
             _pageNumber.text = _chapter.ToString("D2") + "  /  " + YayaMemoryProgress.ChapterCount.ToString("D2");
         }
 
+        /// <summary>设置导航。</summary>
         private void SetNavigation()
         {
             _previousButton.interactable = _phase == Phase.Idle && _chapter > 1;
             _nextButton.interactable = _phase == Phase.Idle && _chapter < YayaMemoryProgress.ChapterCount;
         }
 
+        /// <summary>把上一个操作交给 Nudge，复用收藏书的原有处理。</summary>
         [RevButtonClick("btnPrevious")]
         private void Previous()
         {
             Nudge(-1);
         }
 
+        /// <summary>把下一个页面操作交给 Nudge，复用收藏书的原有处理。</summary>
         [RevButtonClick("btnNext")]
         private void NextPage()
         {
             Nudge(1);
         }
 
+        /// <summary>执行 Nudge，处理本次收藏书操作。</summary>
         private void Nudge(int direction)
         {
             if (BeginTurn(direction, direction > 0 ? -.28f : .28f))
@@ -260,12 +320,14 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>关闭书本。</summary>
         [RevButtonClick("btnClose")]
         private void CloseBook()
         {
             RevUI.Close(this);
         }
 
+        /// <summary>启动手番。</summary>
         private bool BeginTurn(int direction, float tilt)
         {
             int target = _chapter + direction;
@@ -284,6 +346,7 @@ namespace RevGame.UI
             return true;
         }
 
+        /// <summary>拖动开始时记录本次手势的起点和目标。</summary>
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left ||
@@ -301,6 +364,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>拖动期间读取指针位置并更新当前交互。</summary>
         public void OnDrag(PointerEventData eventData)
         {
             if (_phase == Phase.Dragging && eventData.pointerId == _dragPointer &&
@@ -310,6 +374,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>根据拖动结果完成本次操作并清理手势状态。</summary>
         public void OnEndDrag(PointerEventData eventData)
         {
             if (_phase == Phase.Dragging && eventData.pointerId == _dragPointer)
@@ -318,6 +383,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>返回收藏书的页面点位结果。</summary>
         private bool PagePoint(Vector2 screenPoint, PointerEventData eventData, out Vector2 uv)
         {
             var rect = _paper.rectTransform;
@@ -326,12 +392,14 @@ namespace RevGame.UI
             return success;
         }
 
+        /// <summary>完成手番。</summary>
         private async RevTask FinishTurn(bool commit, int version)
         {
             _phase = Phase.Turning;
             bool failed = false;
             if (commit)
             {
+                // 向新页提交前先等目标插画完成；关书改变代次后这条等待不再继续提交。
                 var target = Page(_target);
                 while (version == _version && target.Waiting)
                 {
@@ -377,6 +445,7 @@ namespace RevGame.UI
                 });
         }
 
+        /// <summary>设置数值。</summary>
         private void SetAmount(float amount)
         {
             _amount = amount;
@@ -384,6 +453,7 @@ namespace RevGame.UI
             _words.alpha = 1f - Mathf.SmoothStep(0f, 1f, amount * 4f);
         }
 
+        /// <summary>显示弹幕。</summary>
         private void ShowBarrage(string message)
         {
             StopBarrage();
@@ -403,6 +473,7 @@ namespace RevGame.UI
                 });
         }
 
+        /// <summary>停止弹幕，结束上一次操作留下的运行状态。</summary>
         private void StopBarrage()
         {
             _barrage?.Kill();
@@ -425,6 +496,7 @@ namespace RevGame.UI
             StopBarrage();
         }
 
+        /// <summary>归还页面，结束上一次操作留下的运行状态。</summary>
         private void ReleasePages()
         {
             ++_version;
@@ -443,7 +515,9 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>预制体中 Words/ChapterPlate 对应的章节 Plate 节点，由面板在绑定阶段取得。</summary>
         [RevBind("Words/ChapterPlate")] private Image _chapterPlate;
+        /// <summary>预制体中 btnClose 对应的关闭按钮，面板绑定时装配。</summary>
         [RevBind("btnClose")] private Button _closeButton;
 
         /// <summary>只读落屏证据。通过真实按钮、真实拖拽和实际资源拿到这些状态。</summary>

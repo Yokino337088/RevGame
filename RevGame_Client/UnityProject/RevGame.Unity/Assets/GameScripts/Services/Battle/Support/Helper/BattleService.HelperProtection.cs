@@ -18,10 +18,12 @@ namespace RevGame.Services
         private int _bossHealingTargetId;
         /// <summary>不足一点的理论治疗余数。每步取整后消费，满血不蓄积无限治疗，换目标清零。</summary>
         private double _protectionHealRemainder;
+        /// <summary>读取当前通关辅助角色保护治疗，由所属对象在状态变化时更新。</summary>
         public long HelperProtectionHealing
         {
             get; private set;
         }
+        /// <summary>提供远征对局中通关辅助角色保护目标标识的当前值。</summary>
         public int HelperProtectionTargetId
         {
             get
@@ -97,6 +99,7 @@ namespace RevGame.Services
         {
             int targetId = HelperProtectionTargetId;
 
+            // 保护目标变更时从零开始计算小数治疗量，前一个目标的余量不转给新目标。
             if (_protectionHealedId != targetId)
             {
                 _protectionHealedId = targetId;

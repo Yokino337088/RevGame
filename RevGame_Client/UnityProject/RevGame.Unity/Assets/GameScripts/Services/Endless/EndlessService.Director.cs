@@ -156,6 +156,7 @@ namespace RevGame.Endless
         /// 比 0.1 秒的模拟步还密，一步只刷一只就达不到表里的密度。上限防止外围缓冲满后积压的期限一次性喷出一大坨。
         /// </summary>
         private const int MaxSpawnsPerStep = 4;
+        /// <summary>更新波次调度。</summary>
         internal void UpdateDirector(float step)
         {
             float minute = Run.seconds % V("MinuteSeconds");
@@ -197,6 +198,7 @@ namespace RevGame.Endless
                 }
             }
         }
+        /// <summary>返回无尽对局的首领单位结果。</summary>
         public EndlessUnit BossUnit()
         {
             for (int i = 0; i < Units.Count; i++)
@@ -512,10 +514,12 @@ namespace RevGame.Endless
             float scale = (1 + Math.Min(Run.circuit - 1, N("CircuitAttackCap")) * V("CircuitAttackGrowth")) * WaveAttackScale();
             return scale * (Run.difficulty == 1 ? V("DifficultyAttack") : 1);
         }
+        /// <summary>生成入侵者。</summary>
         private bool SpawnInvader(bool elite, int boss)
         {
             return QueueInvader(elite, boss);
         }
+        /// <summary>返回无尽对局的伤害棋心结果。</summary>
         private void DamageHeart(float amount, string source)
         {
             float scale = HordeAttackScale();

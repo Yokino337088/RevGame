@@ -2,31 +2,40 @@ using System;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战服务中的表现相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
+        /// <summary>保存建议的一组值，由对战会话按索引使用。</summary>
         private readonly GoHint[] _suggestions = new GoHint[3];
+        /// <summary>保存建议数量，供对战会话读取。</summary>
         private int _suggestionCount;
+        /// <summary>保存回放，供对战会话读取。</summary>
         private GoCore _replay;
+        /// <summary>读取当前反馈版本，由所属对象在状态变化时更新。</summary>
         public int FeedbackVersion
         {
             get;
             private set;
         }
+        /// <summary>读取当前反馈，由所属对象在状态变化时更新。</summary>
         public string Feedback
         {
             get;
             private set;
         } = "";
+        /// <summary>读取当前对话气泡版本，由所属对象在状态变化时更新。</summary>
         public int SpeechVersion
         {
             get;
             private set;
         }
+        /// <summary>读取当前对话气泡提示，由所属对象在状态变化时更新。</summary>
         public string SpeechCue
         {
             get;
             private set;
         } = "";
+        /// <summary>读取当前对话气泡点位，由所属对象在状态变化时更新。</summary>
         public string SpeechPoint
         {
             get;
@@ -40,6 +49,7 @@ namespace RevGame.Pvp
             FeedbackVersion++;
         }
 
+        /// <summary>执行 SpeakAI 助手，处理本次对战会话操作。</summary>
         private void SpeakAgent(string cue, int x = -1, int y = -1)
         {
             SpeechCue = cue;
@@ -52,6 +62,7 @@ namespace RevGame.Pvp
         {
             return "ABCDEFGHJ"[x].ToString() + (y + 1);
         }
+        /// <summary>读取当前回放步骤，由所属对象在状态变化时更新。</summary>
         public int ReplayStep
         {
             get;
@@ -92,7 +103,9 @@ namespace RevGame.Pvp
             return Core.PlacementLimitReached && Core.EndReason == GoEndReason.Scored;
         }
 #endif
+        /// <summary>保存建议的一组值，由对战会话按索引使用。</summary>
         public GoHint[] Suggestions { get { return _suggestions; } }
+        /// <summary>提供对战会话中建议数量的当前值。</summary>
         public int SuggestionCount { get { return _suggestionCount; } }
         /// <summary>棋局提交与房间快照共用门禁，关键状态不完整时保留画面并停止提交。</summary>
         public bool CanAct => RoomBlockReason().Length == 0;
@@ -108,8 +121,11 @@ namespace RevGame.Pvp
 
         /// <summary>建议是独立的只读请求。玩家落子、离开或改变授权后取消，绝不代替玩家提交。</summary>
         private Agent.IGoAgentRequest _hintRequest;
+        /// <summary>保存提示核心，供对战会话读取。</summary>
         private GoCore _hintCore;
+        /// <summary>保存提示位置，供对战会话读取。</summary>
         private Agent.GoAgentPosition _hintPosition;
+        /// <summary>保存提示截止时间，供对战会话读取。</summary>
         private double _hintDeadline;
         /// <summary>诱导搜索专用的首选缓冲，避免自动分析覆盖手动建议列表。</summary>
         private readonly GoHint[] _baitBest = new GoHint[1];
@@ -119,12 +135,15 @@ namespace RevGame.Pvp
         private GoHint _baitMove;
         /// <summary>本局已分析或主动问过的不同玩家回合数。</summary>
         private int _advisedTurns;
+        /// <summary>对战会话读取的提示待处理，由当前实例提供。</summary>
         public bool HintPending => _hintRequest != null;
+        /// <summary>读取当前提示来源，由所属对象在状态变化时更新。</summary>
         public string HintSource
         {
             get;
             private set;
         } = "";
+        /// <summary>读取当前提示修订序号，由所属对象在状态变化时更新。</summary>
         public int HintRevision
         {
             get;
@@ -189,6 +208,7 @@ namespace RevGame.Pvp
             return bait.Reason != null;
         }
 
+        /// <summary>轮询提示。</summary>
         private void PollHint()
         {
             if (!HintPending)
@@ -233,12 +253,14 @@ namespace RevGame.Pvp
             PublishLocalHint();
         }
 
+        /// <summary>提交本地提示。</summary>
         private void PublishLocalHint()
         {
             int count = Core.GetHints(Core.Turn, _suggestions);
             PublishHint(count > 0 ? "HintLocal" : "HintPass", count);
         }
 
+        /// <summary>提交提示。</summary>
         private void PublishHint(string source, int count)
         {
             HintSource = source;
@@ -251,6 +273,7 @@ namespace RevGame.Pvp
             Revision++;
         }
 
+        /// <summary>取消提示。</summary>
         private void CancelHint()
         {
             _hintRequest?.Dispose();
@@ -312,6 +335,7 @@ namespace RevGame.Pvp
             Status = ReplayProgressText;
             Revision++;
         }
+        /// <summary>执行退出回放，处理本次对战会话操作。</summary>
         public void ExitReplay()
         {
             _replay = null;

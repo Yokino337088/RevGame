@@ -10,8 +10,11 @@ namespace RevGame.Endless
     /// <summary>仅开发环境的窄入口。动作调用真实玩家服务，查询结构化只读；测试新局强制隔离保存。</summary>
     public static class EndlessAutomation
     {
+        /// <summary>保存所有者，供诊断用例读取。</summary>
         private static readonly object Owner = new object();
+        /// <summary>空状态使用的固定文字或标识。</summary>
         private const string Empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+        /// <summary>供诊断用例执行业务操作和读取状态的服务引用。</summary>
         private static EndlessService Service
         {
             get
@@ -241,6 +244,7 @@ namespace RevGame.Endless
                 ["selectedCard"] = run?.selectedCard ?? -1, ["selectedUnit"] = run?.selectedUnit ?? -1
             };
         }
+        /// <summary>撤销本模块登记的处理入口。</summary>
         public static void Unregister()
         {
             EndlessDragInput.Cancel();
@@ -248,6 +252,7 @@ namespace RevGame.Endless
             RevGM.Unregister("无尽/进入测试局");
             RevGM.Unregister("无尽/继续测试局");
         }
+        /// <summary>返回诊断用例的已接单结果。</summary>
         private static object Accepted(bool value)
         {
             return new Dictionary<string, object>
@@ -255,6 +260,7 @@ namespace RevGame.Endless
                 ["accepted"] = value, ["reason"] = value ? "" : Service.LastError
             };
         }
+        /// <summary>汇总诊断用例当前可观察的状态，供诊断或显示读取。</summary>
         public static object State()
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -315,16 +321,20 @@ namespace RevGame.Endless
         [Serializable]
         private sealed class FirePreviewArgs
         {
+            /// <summary>跟踪诊断用例的无尽模式是否成立。</summary>
             public bool endless;
         }
         /// <summary>只允许固定表现白名单，不接收路径、代码或任意反射目标。</summary>
         [Serializable]
         private sealed class CaptureArgs
         {
+            /// <summary>连拍场景模式，用来选择升级拖拽、突刺、无尽火焰或远征火焰。</summary>
             public string mode;
         }
+        /// <summary>集中保存拖拽参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable] private sealed class DragArgs
         {
+            /// <summary>保存索引，供诊断用例读取；诊断用例使用的 X 轴坐标；诊断用例使用的 Y 轴坐标。</summary>
             public int index, x, y;
         }
         /// <summary>隔离造局的请求，可单独切换自动检查点的编码线程。</summary>
@@ -336,24 +346,34 @@ namespace RevGame.Endless
             /// <summary>真表示后台编码且只提交到内存。留空保留同步隔离档。</summary>
             public bool backgroundCheckpoints;
         }
+        /// <summary>集中保存阵型参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable] private sealed class FormationArgs
         {
+            /// <summary>保存阵型，供诊断用例读取。</summary>
             public int formation;
         }
+        /// <summary>集中保存索引参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable] private sealed class IndexArgs
         {
+            /// <summary>保存索引，供诊断用例读取。</summary>
             public int index;
         }
+        /// <summary>集中保存章节参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable] private sealed class ChapterArgs
         {
+            /// <summary>保存章节，供诊断用例读取。</summary>
             public int chapter;
         }
+        /// <summary>集中保存定位参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable] private sealed class SeekArgs
         {
+            /// <summary>保存剩余时间，供诊断用例读取。</summary>
             public float remaining;
         }
+        /// <summary>集中保存格子参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable] private sealed class CellArgs
         {
+            /// <summary>诊断用例使用的 X 轴坐标；诊断用例使用的 Y 轴坐标。</summary>
             public int x, y;
         }
     }

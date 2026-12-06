@@ -21,11 +21,14 @@ namespace RevGame.Automation
         private readonly List<RaycastResult> _hits = new List<RaycastResult>(32);
         /// <summary>当前按下手势；最长只保持一个轮询间隔，取消时只松开，绝不补一次点击。</summary>
         private PointerEventData _pointer;
+        /// <summary>自动化用例场景或预制体中用于已按下的节点。</summary>
         private GameObject _pressed;
+        /// <summary>保存位置，供自动化用例读取。</summary>
         private Vector2 _position;
         /// <summary>最近一次失败原因，如被遮罩挡住或按钮不可交互；交给步骤超时报告，不吞掉。</summary>
         public string LastError { get; private set; }
 
+        /// <summary>标记是否已按下。</summary>
         public bool IsPressed
         {
             get
@@ -121,6 +124,7 @@ namespace RevGame.Automation
         {
             return cell != null && Camera.main != null && Hit(cell.gameObject, Camera.main.WorldToScreenPoint(cell.transform.position), out _);
         }
+        /// <summary>返回自动化用例的按下结果。</summary>
         private bool Press(GameObject target, Vector2 point)
         {
             if (IsPressed || !Hit(target, point, out RaycastResult hit))
@@ -160,6 +164,7 @@ namespace RevGame.Automation
                 LastError = "没有 EventSystem，或目标不在游戏视口内";
                 return false;
             }
+            // 对当前视口点重新做射线查询，按实际最上层元素决定目标是否能接到这次输入。
             _hits.Clear();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, _hits);
             if (_hits.Count > 0)

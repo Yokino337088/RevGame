@@ -10,6 +10,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的冲击检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>六章固定48混合棋或81满盘重弩夹具；真实AI/伤害/支援不变，高生命只维持压力，不代表难度。</summary>
@@ -109,6 +110,7 @@ namespace RevGame.Services
             RevEvent.DispatchEvent<int>(Events.PhaseEnterPrepare, Round);
             return true;
         }
+        /// <summary>添加冲击棋子。</summary>
         private Piece AddImpactPiece(GameSide side, PieceKind kind, BoardPos pos)
         {
             var piece = new Piece(_nextPieceId++, PieceCatalog.Get(kind, StarTier.One), side, hpScale: 1000f);

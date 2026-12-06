@@ -62,50 +62,74 @@ namespace RevGame.UI
             _portraitReadoutsHeld = blend > 0f;
         }
 
+        /// <summary>在设置回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("btnSettings")]
         private void OnSettings()
         {
             RevServices.GetRequired<RevGame.Flow.GameFlow>().OpenAudioSettings();
         }
+        /// <summary>由面板绑定阶段填入的回合文字控件引用。</summary>
         [RevBind]
         private Text _roundText;
+        /// <summary>由面板绑定阶段填入的数量文字控件引用。</summary>
         [RevBind]
         private Text _countText;
+        /// <summary>由面板绑定阶段填入的大厅按钮控件引用。</summary>
         [RevBind]
         private Button _btnHome;
+        /// <summary>由面板绑定阶段填入的首领文字控件引用。</summary>
         [RevBind]
         private Text _bossText;
+        /// <summary>由面板绑定阶段填入的首领进度条控件引用。</summary>
         [RevBind]
         private Image _bossBar;
+        /// <summary>由面板绑定阶段填入的首领帧控件引用。</summary>
         [RevBind]
         private Image _bossFrame;
+        /// <summary>由面板绑定阶段填入的事件文字控件引用。</summary>
         [RevBind]
         private Text _eventText;
+        /// <summary>由面板绑定阶段填入的事件图标控件引用。</summary>
         [RevBind]
         private Image _eventIcon;
+        /// <summary>保存事件图标的一组值，由远征战斗界面按索引使用。</summary>
         [SerializeField]
         private Sprite[] eventIcons;
         // 提示零件单独池化。独立同级容器避开面板停用子树时的换父节点限制。
         private RectTransform _noticeRoot;
+        /// <summary>把提示存为去重集合，供远征战斗界面检查是否已经包含该项。</summary>
         private readonly HashSet<BattleEventNoticeView> _notices = new HashSet<BattleEventNoticeView>();
+        /// <summary>保存提示代次，供远征战斗界面读取。</summary>
         private int _noticeGeneration;
+        /// <summary>保存普通提示代次，供远征战斗界面读取。</summary>
         private int _regularNoticeGeneration;
+        /// <summary>收集远征战斗界面当前使用的准备阶段队列条目。</summary>
         private readonly Queue<PreparationBuffDef> _preparationQueue = new Queue<PreparationBuffDef>();
+        /// <summary>保存准备阶段提示，供远征战斗界面读取。</summary>
         private BattleEventNoticeView _preparationNotice;
         // 敌方落子与玩家增益分通道，避免同一模拟步触发增益时把落子提示立即收走。
         private BattleEventNoticeView _enemyNotice;
+        /// <summary>保存敌方提示代次，供远征战斗界面读取。</summary>
         private int _enemyNoticeGeneration;
+        /// <summary>跟踪远征战斗界面的准备阶段加载中是否成立。</summary>
         private bool _preparationLoading;
+        /// <summary>保存首领补间动画的动画引用，供远征战斗界面停止或替换本次播放。</summary>
         private Tween _bossTween;
         // 血条复用绑定期创建的委托，0～1 的填充比例只影响显示。Tween 归池前先清引用。
         private DG.Tweening.Core.DOGetter<float> _readBossBar;
+        /// <summary>保存写入首领进度条，供远征战斗界面读取。</summary>
         private DG.Tweening.Core.DOSetter<float> _writeBossBar;
+        /// <summary>保存清空首领进度条，供远征战斗界面读取。</summary>
         private TweenCallback _clearBossBar;
+        /// <summary>保存首领目标，供远征战斗界面读取。</summary>
         private float _bossTarget = -1f;
+        /// <summary>沿用数量作为当前待处理准备阶段提示数量，从同一处读取该值。</summary>
         public int PendingPreparationNoticeCount => _preparationQueue.Count;
+        /// <summary>跟踪远征战斗界面的提示已关闭是否成立。</summary>
         private bool _noticeClosed;
         // 已发布 AB 和编辑器配方还带着这些节点。面板绑定时统一停用，无需替换素材或路径。
         private static readonly string[] HiddenInfoNodes = { "phaseIcon", "phaseLabel", "progressBar", "progressFill", "logText", "helperScoreLabel" };
+        /// <summary>提供远征战斗界面中生效提示数量的当前值。</summary>
         public int ActiveNoticeCount
         {
             get
@@ -135,6 +159,7 @@ namespace RevGame.UI
         private int _hudEnemyTactics;
         // 主将换人或实际生命值变化时才更新数字，不能只比较血条比例。
         private int _hudKingId, _hudKingHp, _hudKingMax;
+        /// <summary>供远征战斗界面执行业务操作和读取状态的战斗服务引用。</summary>
         private IBattleService Battle
         {
             get
@@ -397,6 +422,7 @@ namespace RevGame.UI
 
         // 结算弹幕优先于准备和增益消息，继续复用战斗域的提示池。
         private BattleEventNoticeView _roundOutcomeNotice;
+        /// <summary>判断此刻是否处于回合结果可见状态。</summary>
         public bool IsRoundOutcomeVisible => _roundOutcomeNotice != null;
 
         /// <summary>从当前战斗读取败局重试目标，在自动推进之前显示并在播完后回调。</summary>
@@ -534,6 +560,7 @@ namespace RevGame.UI
                 }, detail, enemyDeployment: true);
             }, _noticeRoot);
         }
+        /// <summary>在已升级回调中更新远征战斗界面相关状态。</summary>
         private void OnUpgraded(int id)
         {
             foreach (Pieces.Piece piece in Battle.PlayerPieces)
@@ -600,6 +627,7 @@ namespace RevGame.UI
             TryShowPreparationNotice();
             RefreshView();
         }
+        /// <summary>尝试显示准备阶段提示。</summary>
         private void TryShowPreparationNotice()
         {
             if (_noticeClosed || Battle.Phase != GamePhase.Prepare || _preparationLoading || _preparationNotice != null || _preparationQueue.Count == 0)
@@ -633,6 +661,7 @@ namespace RevGame.UI
                 notice.ShowPreparation(buff.Title, buff.Detail, OnPreparationNoticeFinished);
             }, _noticeRoot);
         }
+        /// <summary>在准备阶段提示已结束回调中更新远征战斗界面相关状态。</summary>
         private void OnPreparationNoticeFinished(BattleEventNoticeView notice)
         {
             _notices.Remove(notice);
@@ -667,20 +696,24 @@ namespace RevGame.UI
             tween = DOTween.To(read, write, value, 0.28f)
                 .SetEase(Ease.OutCubic).SetUpdate(true).OnKill(onKilled);
         }
+        /// <summary>清理首领补间动画。</summary>
         private void ClearBossTween()
         {
             _bossTween = null;
         }
+        /// <summary>复位进度条动画，结束上一次操作留下的运行状态。</summary>
         private void ResetBarAnimations()
         {
             _bossTween?.Kill(false);
             _bossTween = null;
             _bossTarget = -1f;
         }
+        /// <summary>收到提示已结束后把操作转交 Remove，由它统一推进远征战斗界面。</summary>
         private void OnNoticeFinished(BattleEventNoticeView notice)
         {
             _notices.Remove(notice);
         }
+        /// <summary>按调用方传入的开关值应用远征战斗界面的提示可见状态。</summary>
         private void SetNoticeVisible(bool visible)
         {
             _eventText.transform.parent.gameObject.SetActive(visible);
@@ -699,6 +732,7 @@ namespace RevGame.UI
             ClearScoreFlights();
             RefreshView();
         }
+        /// <summary>收到对局结算后刷新当前结算流程。</summary>
         private void OnSettle(GameSide winner)
         {
             ClearRoundPresentation();

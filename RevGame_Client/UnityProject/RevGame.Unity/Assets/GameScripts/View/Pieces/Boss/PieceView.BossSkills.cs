@@ -4,16 +4,22 @@ using RevGame.Core;
 using UnityEngine;
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋子视图中的首领技能相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PieceView
     {
+        /// <summary>保存首领施法补间动画的动画引用，供棋子表现停止或替换本次播放；保存首领 Sink 补间动画的动画引用，供棋子表现停止或替换本次播放。</summary>
         private Tween _bossCastTween, _bossSinkTween;
+        /// <summary>保存首领蓄力，供棋子表现读取；保存首领冰霜，供棋子表现读取。</summary>
         private float _bossCharge, _bossIce;
         /// <summary>武器局部挂点、招式推进方向和蓄力/命中阶段，共用身体参数块保存。</summary>
         private Vector4 _bossStroke;
         /// <summary>参数块写入的导光方向与阶段，避免连续两招开始状态碰巧相同而漏提交。</summary>
         private Vector4 _submittedStroke;
+        /// <summary>保存首领色调，供棋子表现读取。</summary>
         private Color _bossTint;
+        /// <summary>跟踪棋子表现的首领下沉是否成立。</summary>
         private bool _bossSunk;
+        /// <summary>保存首领根节点缩放比例，供棋子表现读取。</summary>
         private Vector3 _bossRootScale;
         /// <summary>上次写给身体渲染器的序列帧，空值表示共用属性块或贴图已经需要重新核对。</summary>
         private Sprite _submittedBossSprite;
@@ -29,7 +35,9 @@ namespace RevGame.View
         /// <summary>此实例累计真正写入过几次 Boss 属性块，供相同输入及回池复用断言读取。</summary>
         public int BossShaderWrites { get; private set; }
 #endif
+        /// <summary>沿用首领下沉作为当前首领隐藏视觉，从同一处读取该值。</summary>
         public bool BossHiddenVisual => _bossSunk;
+        /// <summary>沿用首领冰霜作为当前首领冰霜视觉，从同一处读取该值。</summary>
         public float BossIceVisual => _bossIce;
 
         /// <summary>主将从原画上的武器聚光。命中改为释放轨，冰封终焉在爆炸前保留冰壳。</summary>

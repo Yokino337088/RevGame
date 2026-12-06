@@ -47,6 +47,7 @@ namespace RevGame.Bootstrap
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         private delegate int CreateList(IntPtr self, uint attributes, ref Guid attribute, ref Guid id, out IntPtr list);
         /// <summary>IDXCoreAdapterList::GetAdapterCount。</summary>
+        // 定义本模块发出数量适配器通知时的回调签名。
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         private delegate uint CountAdapters(IntPtr self);
         /// <summary>IDXCoreAdapterList::GetAdapter。成功会获得一份新的 COM 引用。</summary>

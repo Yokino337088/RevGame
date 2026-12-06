@@ -8,14 +8,24 @@ using UnityEngine;
 
 namespace RevGame.Pvp
 {
-    public enum PvpConnectionMode { Local, Server, Lan }
+    /// <summary>列出对战会话用对战连接模式区分的各个取值。</summary>
+    public enum PvpConnectionMode {
+        // 表示对战连接模式的本地取值。
+        Local,
+        // 表示对战连接模式的服务端取值。
+        Server,
+        // 表示对战连接模式的局域网取值。
+        Lan }
 
     /// <summary>非池化的棋谱副本。网络消息属于Fantasy消息池，收到后复制这些字段，不能跨帧持有消息对象。</summary>
     [Serializable]
     public sealed class PvpMove
     {
+        /// <summary>保存时序，供对战会话读取；保存阵营，供对战会话读取；记录对战移动采用的分类，供后续分支选择；对战会话使用的 X 轴坐标；对战会话使用的 Y 轴坐标。</summary>
         public int sequence, side, kind, x, y;
+        /// <summary>保存已耗时间毫秒，供对战会话读取。</summary>
         public long elapsedMs;
+        /// <summary>保存之前，供对战会话读取；保存之后，供对战会话读取。</summary>
         public string before, after;
     }
 
@@ -51,20 +61,33 @@ namespace RevGame.Pvp
     /// </summary>
     public sealed partial class PvpService : IDisposable
     {
+        /// <summary>协议版本的统一取值，在对战会话内复用。</summary>
         public const string ProtocolVersion = GoCore.MatchProtocolVersion;
+        /// <summary>查找本地评分键时使用的固定键值。</summary>
         private const string LocalRatingKey = "RevGame.Pvp.OnlineRating.v1";
         /// <summary>仅保存本机最近握手成功的服务器地址。没有记录时，匹配页留空。</summary>
         private const string LastServerAddressKey = "RevGame.Pvp.LastServerAddress.v1";
+        /// <summary>初始评分的统一取值，在对战会话内复用。</summary>
         private const int InitialRating = 1500;
+        /// <summary>下限评分的统一取值，在对战会话内复用。</summary>
         private const int MinRating = 100;
+        /// <summary>上限评分的统一取值，在对战会话内复用。</summary>
         private const int MaxRating = 3000;
+        /// <summary>读取当前配置，由所属对象在状态变化时更新。</summary>
         public PvpConfig Config { get; private set; }
+        /// <summary>读取当前核心，由所属对象在状态变化时更新。</summary>
         public GoCore Core { get; private set; }
+        /// <summary>读取当前模式，由所属对象在状态变化时更新。</summary>
         public PvpConnectionMode Mode { get; private set; }
+        /// <summary>读取当前我方阵营，由所属对象在状态变化时更新。</summary>
         public GoSide MySide { get; private set; }
+        /// <summary>读取当前状态，由所属对象在状态变化时更新。</summary>
         public string Status { get; private set; } = "请选择对战方式";
+        /// <summary>读取当前黑方名称，由所属对象在状态变化时更新。</summary>
         public string BlackName { get; private set; } = "黑方";
+        /// <summary>读取当前白方名称，由所属对象在状态变化时更新。</summary>
         public string WhiteName { get; private set; } = "白方";
+        /// <summary>读取当前昵称，由所属对象在状态变化时更新。</summary>
         public string Nickname { get; private set; }
         /// <summary>当前连接尝试使用的地址，供同一会话重连。</summary>
         public string Endpoint { get; private set; }
@@ -77,35 +100,53 @@ namespace RevGame.Pvp
                 return FantasyGoTransport.TryParseEndpoint(saved, out _, out _) ? saved.Trim() : string.Empty;
             }
         }
+        /// <summary>跟踪对战会话的已排队是否成立。</summary>
         public bool Queued { get; private set; }
+        /// <summary>跟踪对战会话的已连接是否成立。</summary>
         public bool Connected { get; private set; }
         /// <summary>本地人机由服务推进白方，UI/视图不能代替AI提交规则。</summary>
         public bool IsComputerGame { get; private set; }
+        /// <summary>队列已耗时间，单位为秒。</summary>
         public double QueueElapsedSeconds { get { return Queued ? Math.Max(0, _clock.Elapsed.TotalSeconds - _queueStarted) : 0; } }
+        /// <summary>保存电脑棋手提示的一组值，由对战会话按索引使用。</summary>
         private readonly GoHint[] _computerHints = new GoHint[3];
+        /// <summary>对战会话用来判定电脑棋手时刻的时间点。</summary>
         private double _computerAt;
         /// <summary>保留最近一次连接失败，交互提示刷新不能覆盖故障诊断；不含身份令牌。</summary>
         public string LastNetworkError { get; private set; } = string.Empty;
+        /// <summary>跟踪对战会话的提示可见是否成立。</summary>
         public bool HintsVisible { get; private set; } = true;
+        /// <summary>读取当前已选点位，由所属对象在状态变化时更新。</summary>
         public int SelectedPoint { get; private set; } = -1;
+        /// <summary>读取当前修订序号，由所属对象在状态变化时更新。</summary>
         public int Revision { get; private set; }
+        /// <summary>读取当前预览文字，由所属对象在状态变化时更新。</summary>
         public string PreviewText { get; private set; } = "点击格子落子";
         /// <summary>当前会话已接纳的房间身份，离场后清空。</summary>
         public string RoomId { get; private set; } = "";
+        /// <summary>读取当前局域网，由所属对象在状态变化时更新。</summary>
         public LanPeerTransport Lan { get; private set; }
+        /// <summary>收集对战会话当前使用的移动条目。</summary>
         public IReadOnlyList<PvpMove> Moves { get { return _moves; } }
+        /// <summary>收集对战会话当前使用的移动条目。</summary>
         private readonly List<PvpMove> _moves = new List<PvpMove>();
+        /// <summary>保存计时，供对战会话读取。</summary>
         private readonly Stopwatch _clock = Stopwatch.StartNew();
+        /// <summary>保存手番已开始，供对战会话读取；保存队列已开始，供对战会话读取。</summary>
         private double _turnStarted, _queueStarted;
+        /// <summary>保存服务端，供对战会话读取。</summary>
         private FantasyGoTransport _server;
         /// <summary>进入围棋场景时选定的地址偏好键。隔离验收使用独立的本机记录。</summary>
         private string _serverAddressPreferenceKey = LastServerAddressKey;
+        /// <summary>保存续接令牌，供对战会话读取。</summary>
         private string _resumeToken = "";
         // 服务跨场景常驻。同地址、昵称及规则可复用连接令牌，棋力由独立的本机存档保存。
         private (string Endpoint, string Nickname, string Rules, string Kind, string Token) _matchIdentity;
+        /// <summary>跟踪对战会话的已释放是否成立；跟踪对战会话的等待中是否成立；跟踪对战会话的局域网身份握手是否成立。</summary>
         private bool _disposed, _awaiting, _lanHello;
         // 一个尚未回执的命令只占一个序号；旧状态推送不能把它误当作已完成，也不能因此允许连续下两手。
         private int _pendingSequence;
+        /// <summary>跟踪对战会话的恢复中服务端是否成立。</summary>
         private bool _recoveringServer;
         // 增量先到或本地缺少前序时，在当前 RPC 完成后请求一份完整棋谱。
         private bool _needsServerSync;
@@ -113,12 +154,19 @@ namespace RevGame.Pvp
         private bool _roomStateIncomplete;
         /// <summary>尚未校验完整的新房身份，用于拒绝其它房间的迟到数据。</summary>
         private string _pendingRoomId = string.Empty;
+        /// <summary>对战会话用来判定服务端同步重试时刻的时间点。</summary>
         private double _serverSyncRetryAt;
+        /// <summary>保存围棋计时，供对战会话读取。</summary>
         private GoClock _goClock;
+        /// <summary>跟踪对战会话的离开中是否成立；跟踪对战会话的离开已发送是否成立。</summary>
         private bool _leaving, _leaveSent;
+        /// <summary>保存离开截止时间，供对战会话读取；保存离开最早，供对战会话读取。</summary>
         private double _leaveDeadline, _leaveEarliest;
+        /// <summary>收集对战会话当前使用的同步待发送条目。</summary>
         private readonly Queue<PvpLanMessage> _syncOutgoing = new Queue<PvpLanMessage>();
+        /// <summary>收集对战会话当前使用的同步移动条目。</summary>
         private List<PvpMove> _syncMoves;
+        /// <summary>保存同步总量，供对战会话读取。</summary>
         private int _syncTotal;
 
         /// <summary>进入围棋场景时提交已加载的模式配置，并选择玩家或隔离验收的地址存储。</summary>
@@ -137,11 +185,13 @@ namespace RevGame.Pvp
             Revision++;
         }
 
+        /// <summary>启动本地。</summary>
         public void StartLocal()
         {
             StartLocalGame(false);
         }
 
+        /// <summary>启动电脑棋手。</summary>
         public void StartComputer()
         {
             StartLocalGame(true);
@@ -350,6 +400,7 @@ namespace RevGame.Pvp
             Lan.Disconnected += OnNetworkError;
             Lan.Changed += OnLanStatusChanged;
         }
+        /// <summary>在局域网状态已变化回调中更新对战会话相关状态。</summary>
         private void OnLanStatusChanged()
         {
             if (Lan != null && Core == null)
@@ -371,6 +422,7 @@ namespace RevGame.Pvp
             }
             return accepted;
         }
+        /// <summary>返回对战会话的回执邀请结果。</summary>
         public bool ReplyInvitation(bool accept)
         {
             string reason = "当前没有可回复的局域网邀请";
@@ -704,6 +756,7 @@ namespace RevGame.Pvp
             PlayerPrefs.Save();
         }
 
+        /// <summary>应用服务端增量。</summary>
         private void ApplyServerDelta(GoRelayState state)
         {
             if (state.Commands.Count != 1 || state.Commands[0]?.Sequence != state.BaseSequence + 1)
@@ -735,18 +788,21 @@ namespace RevGame.Pvp
             Revision++;
         }
 
+        /// <summary>返回对战会话的终点移动结果。</summary>
         private static PvpMove ToMove(GoRelayCommand command)
         {
             return new PvpMove { sequence = command.Sequence, side = command.Side, kind = command.Kind,
                 x = command.X, y = command.Y, elapsedMs = command.ElapsedMs, before = command.PreviousHash, after = command.ResultHash };
         }
 
+        /// <summary>返回对战会话的相同移动结果。</summary>
         private static bool SameMove(PvpMove a, PvpMove b)
         {
             return a != null && b != null && a.sequence == b.sequence && a.kind == b.kind && a.side == b.side &&
                 a.x == b.x && a.y == b.y && a.before == b.before && a.after == b.after && a.elapsedMs == b.elapsedMs;
         }
 
+        /// <summary>校验前缀，将不符合规则的情况汇报给调用方。</summary>
         private void ValidatePrefix(List<PvpMove> history)
         {
             if (history == null || history.Count < _moves.Count || history.Count > 4096)
@@ -762,6 +818,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>替换历史。</summary>
         private void ReplaceHistory(List<PvpMove> history)
         {
             if (Core != null && history.Count == _moves.Count)
@@ -802,6 +859,7 @@ namespace RevGame.Pvp
             Revision++;
         }
 
+        /// <summary>执行新游戏，处理本次对战会话操作。</summary>
         private void NewGame()
         {
             Core = Mode == PvpConnectionMode.Local && !IsComputerGame
@@ -900,6 +958,7 @@ namespace RevGame.Pvp
             }
             return Core.Turn;
         }
+        /// <summary>应用移动，并通过输出参数带回本次判断所需的结果。</summary>
         private bool ApplyMove(PvpMove move, out string reason)
         {
             if (!TryPrepareMove(Core, _goClock, move, out GoCore next, out GoClock nextClock, out reason))
@@ -908,6 +967,7 @@ namespace RevGame.Pvp
                 return false;
             }
             int captured = next.BlackCaptures + next.WhiteCaptures - Core.BlackCaptures - Core.WhiteCaptures;
+            // 下一局面和棋钟先在候选状态通过校验，随后才一并替换，旧局面的提示也在此取消。
             CancelHint();
             Core = next;
             _goClock = nextClock;
@@ -990,6 +1050,7 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            // 教程输入已经由分支接走。正常对局按当前阶段把同一棋盘点击解释为标记死子或准备落子。
             if (Core.Phase == GoPhase.Scoring)
             {
                 if (!Submit(GoAction.ToggleDead, x, y))
@@ -1025,6 +1086,7 @@ namespace RevGame.Pvp
             Revision++;
         }
 
+        /// <summary>返回对战会话的预览结果。</summary>
         public void Preview(int x, int y)
         {
             if (Core == null || Core.Phase != GoPhase.Playing)
@@ -1045,6 +1107,7 @@ namespace RevGame.Pvp
                 PreviewText = result.Error;
             }
         }
+        /// <summary>执行切换提示，处理本次对战会话操作。</summary>
         public void ToggleHints()
         {
             HintsVisible = !HintsVisible;
@@ -1113,6 +1176,7 @@ namespace RevGame.Pvp
                 Status = "当前匹配人数较少，可继续等待、取消或改用局域网对战";
             }
         }
+        /// <summary>在网络错误回调中更新对战会话相关状态。</summary>
         private void OnNetworkError(string reason)
         {
             ClearDuelUnsealedInput();
@@ -1141,11 +1205,13 @@ namespace RevGame.Pvp
             Status = "操作未被接受：" + reason;
             Revision++;
         }
+        /// <summary>返回对战会话的清理名称结果。</summary>
         private static string CleanName(string value)
         {
             string name = string.IsNullOrWhiteSpace(value) ? "棋友" : value.Trim();
             return name.Length > 16 ? name.Substring(0, 16) : name;
         }
+        /// <summary>返回对战会话的离开房间结果。</summary>
         public void LeaveRoom()
         {
             if (_leaving)
@@ -1154,6 +1220,7 @@ namespace RevGame.Pvp
             }
             CancelAgent();
             ClearAnalysis();
+            // 先撤去 AI 和旧分析，再登记离场请求与超时，避免重复点击发出多次离房。
             _leaving = true;
             _leaveSent = false;
             _leaveDeadline = _clock.Elapsed.TotalSeconds + Config.connectTimeoutSeconds;

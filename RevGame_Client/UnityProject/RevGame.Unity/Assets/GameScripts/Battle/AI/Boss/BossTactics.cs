@@ -28,7 +28,9 @@ namespace RevGame.Battle
         public BossSkillKind Kind;
         /// <summary>目标点 A/B/C（含义见 BossSkillInfo 注释）。</summary>
         public BoardPos A;
+        /// <summary>保存 B，供战术决策读取。</summary>
         public BoardPos B;
+        /// <summary>保存 C，供战术决策读取。</summary>
         public BoardPos C;
         /// <summary>既有目标算法使用的局面分，供调试读取。施法顺序由章节配置决定。</summary>
         public float Score;

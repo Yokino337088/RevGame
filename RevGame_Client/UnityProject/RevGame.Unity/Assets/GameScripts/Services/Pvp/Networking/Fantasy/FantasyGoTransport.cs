@@ -16,34 +16,53 @@ namespace RevGame.Pvp.Networking
     /// </summary>
     public sealed class FantasyGoTransport : IDisposable
     {
+        /// <summary>登录握手使用围棋规则核心的协议版本，双方按同一份编码交换命令。</summary>
         public const string ProtocolVersion = GoCore.MatchProtocolVersion;
+        /// <summary>单次对战请求等待回应的上限，单位为秒。</summary>
         private const float RequestTimeoutSeconds = 6f;
+        /// <summary>保持对战身份有效的心跳间隔，单位为秒。</summary>
         private const float HeartbeatIntervalSeconds = 2f;
+        /// <summary>运行时消息分发所对应的已启用传输实例。</summary>
         internal static FantasyGoTransport Active;
+        /// <summary>当前已建立的 Fantasy 对战连接，由传输实例统一断开。</summary>
         private Session _session;
+        /// <summary>握手时向对战服务提交的玩家昵称。</summary>
         private string _nickname;
+        /// <summary>声明本次对战规则的序列化文本，随握手同步给服务端。</summary>
         private string _rulesJson;
+        /// <summary>握手约定的对局类型，用来选择围棋或决斗的后续路径。</summary>
         private string _matchKind;
+        /// <summary>续接失败后是否允许重新取得一个对战身份。</summary>
         private bool _allowNewIdentity;
+        /// <summary>已经进入的对战房间标识，空串表示尚未有房间。</summary>
         private string _roomId = "";
+        /// <summary>连接代次，重连或释放后用于丢弃旧请求的异步回执。</summary>
         private int _generation;
+        /// <summary>当前通信操作允许等待到的实时截止点。</summary>
         private float _deadline;
+        /// <summary>下一次发送心跳的实时起点。</summary>
         private float _heartbeatAt;
+        /// <summary>传输已回收的标记，回执入口读取它来防止重新进入。</summary>
         private bool _disposed;
         // 当前连接是否有决斗请求在途，避免每次轮询并发发送同一输入。
         // 20Hz 采样允许少量 RPC 在途，消除一次往返才允许下一次采样的限制。
         private const int DuelExchangeWindow = 8;
         // 仅统计当前连接的请求，重连时清零，旧回调不能扣新连接的额度。
         private int _duelInFlight;
+        /// <summary>等待退出网络回调栈后再向业务层派发的异常原因。</summary>
         private string _deferredFailure;
 
         /// <summary>快照已脱离消息池。第二参数为真时，握手或完整同步确认了当前会话的房间归属。</summary>
         public event Action<GoRelayState, bool> StateReceived;
+        /// <summary>出现连接、握手或请求错误时把可读原因通知业务层。</summary>
         public event Action<string> Error;
         /// <summary>连接仍然有效的操作拒绝；不能把“正忙/序列冲突”误报成整条连接断开。</summary>
         public event Action<string> RequestRejected;
+        /// <summary>标记网络握手已完成且接通业务传输。</summary>
         public bool Connected { get; private set; }
+        /// <summary>标记当前有待应答的普通请求，用于保护请求串行交付。</summary>
         public bool Busy { get; private set; }
+        /// <summary>由服务端下发的对局身份续接令牌，重连时回传。</summary>
         public string ResumeToken { get; private set; } = "";
         /// <summary>完整同步需要可发包的真实会话；断线和验收替身无 Socket。</summary>
         internal bool CanRequestSync => Connected && _session != null && !_session.IsDisposed;
@@ -82,6 +101,7 @@ namespace RevGame.Pvp.Networking
             ConnectAsync(host, port, _generation).Coroutine();
         }
 
+        /// <summary>异步创建本代 KCP 会话，连接完成可能早于握手或晚于本对象关闭。</summary>
         private async FTask ConnectAsync(string host, int port, int generation)
         {
             try
@@ -103,6 +123,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>只处理当前代的连接回调，拿到实际会话后开始身份和规则握手。</summary>
         private void OnSocketConnected(int generation)
         {
             if (generation != _generation || _disposed)
@@ -122,6 +143,7 @@ namespace RevGame.Pvp.Networking
                 // 同时声明围棋增量能力和决斗指纹。对端必须匹配当前规则才显示新入口。
                 using var response = await _session.C2G_GoHelloRequest(ProtocolVersion, _nickname, ResumeToken, _rulesJson, _matchKind,
                     supportsDelta: true, duelFingerprint: DuelAuthority.NetworkFingerprint);
+                // 网络回应可能晚于退出或重连，只有同一代连接仍在用时才允许更新对局身份。
                 if (!IsCurrent(generation))
                 {
                     return;
@@ -154,16 +176,19 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>提交排队匹配或取消匹配，送出时附上当前本地评分。</summary>
         public void Match(bool cancel = false, int localRating = 0)
         {
             StartRequest(cancel ? 2 : 1, null, localRating);
         }
 
+        /// <summary>把围棋命令交给统一网络请求队列，由服务端回执确认结果。</summary>
         public void Send(GoRelayCommand command)
         {
             StartRequest(3, command);
         }
 
+        /// <summary>请求服务端下发房间当前的对局状态用于重同步。</summary>
         public void Sync()
         {
             StartRequest(4, null);
@@ -212,6 +237,7 @@ namespace RevGame.Pvp.Networking
             {
                 Fail(generation, "决斗通信中断：" + error.Message);
             }
+            // 请求成功、异常或回执过期都会经过这里，本代请求才负责归还自己的在途状态。
             finally
             {
                 if (IsCurrent(generation))
@@ -221,11 +247,13 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>通过普通请求入口通知服务器离开当前房间。</summary>
         public void Leave()
         {
             StartRequest(5, null);
         }
 
+        /// <summary>在连接已可用且当前传输允许发请求时接单，后续回执按连接代次确认归属。</summary>
         private void StartRequest(int operation, GoRelayCommand command, int localRating = 0)
         {
             if (!Connected || _session == null || _session.IsDisposed || _disposed)
@@ -322,6 +350,7 @@ namespace RevGame.Pvp.Networking
                         }
                         break;
                 }
+                // 发出的请求会跨帧；在提交服务端结果前确认当前会话还需要这条回应。
                 if (!IsCurrent(generation))
                 {
                     return;
@@ -342,6 +371,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>只转发属于当前会话的服务端推送，旧连接上的状态不交给业务层。</summary>
         internal void Receive(Session session, GoRelayState state)
         {
             if (_session == session && !_disposed)
@@ -404,11 +434,13 @@ namespace RevGame.Pvp.Networking
         }
 #endif
 
+        /// <summary>校验回执仍属于当前连接代次且传输实例尚未释放。</summary>
         private bool IsCurrent(int generation)
         {
             return generation == _generation && !_disposed;
         }
 
+        /// <summary>为当前连接登记失败原因，把资源释放推迟到退出底层网络回调以后。</summary>
         private void Fail(int generation, string reason)
         {
             if (!IsCurrent(generation))
@@ -423,6 +455,7 @@ namespace RevGame.Pvp.Networking
             _deferredFailure = reason;
         }
 
+        /// <summary>切断当前通信，递增连接代次并清掉待交付状态，按调用参数决定是否最终释放。</summary>
         private void Disconnect(bool dispose)
         {
             _deferredFailure = null;
@@ -440,6 +473,7 @@ namespace RevGame.Pvp.Networking
             _roomId = "";
         }
 
+        /// <summary>结束通信并去掉业务订阅，保证后续网络回调无法触达已退出的对战页面。</summary>
         public void Dispose()
         {
             Disconnect(true);

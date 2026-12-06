@@ -2,6 +2,7 @@ using System;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战服务中的教学相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
         /// <summary>当前教学的完成回调，只在实际走完最后一步时调用一次。</summary>

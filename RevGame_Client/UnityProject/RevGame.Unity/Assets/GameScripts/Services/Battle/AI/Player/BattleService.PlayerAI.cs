@@ -11,6 +11,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的我方 AI 相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>近战接敌，远程射程外靠近、贴身时后撤。守眼和零气棋不自动拆阵，只攻击其射程内目标。</summary>
@@ -104,34 +105,44 @@ namespace RevGame.Services
         }
         /// <summary>每颗棋一台机器；回合结束统一释放，不持有场景对象。</summary>
         private readonly Dictionary<int, PlayerAI> _playerAI = new Dictionary<int, PlayerAI>();
+        /// <summary>沿用数量作为当前我方 AI 数量，从同一处读取该值。</summary>
         public int PlayerAICount => _playerAI.Count;
 
+        /// <summary>集中处理我方所有者，供远征对局调用。</summary>
         private sealed class PlayerOwner : IPlayerAIOwner
         {
+            /// <summary>供远征对局执行业务操作和读取状态的服务引用。</summary>
             private readonly BattleService _service;
+            /// <summary>提供远征对局中场上角色的当前值。</summary>
             public Piece Actor
             {
                 get;
             }
+            /// <summary>远征对局读取的阶段，由当前实例提供。</summary>
             public GamePhase Phase => _service.Phase;
+            /// <summary>用给定的服务、场上角色建立我方所有者的初始状态。</summary>
             public PlayerOwner(BattleService service, Piece actor)
             {
                 _service = service;
                 Actor = actor;
             }
+            /// <summary>把计划移动操作交给 _service.TryPlanPlayerMove，复用远征对局的原有处理。</summary>
             public bool PlanMove(out BoardPos position, out bool breaksEye)
             {
                 return _service.TryPlanPlayerMove(Actor, out position, out breaksEye);
             }
+            /// <summary>移动当前远征对局。</summary>
             public void Move(BoardPos position)
             {
                 _service.CommitPlayerMove(Actor, position);
             }
+            /// <summary>把攻击操作交给 _service.StepPlayerAttack，复用远征对局的原有处理。</summary>
             public void Attack(float seconds)
             {
                 _service.StepPlayerAttack(Actor, seconds / Balance.BattleTickSeconds);
             }
         }
+        /// <summary>确保可用我方 AI。</summary>
         private PlayerAI EnsurePlayerAI(Piece piece)
         {
             if (!_playerAI.TryGetValue(piece.Id, out PlayerAI ai))
@@ -161,6 +172,7 @@ namespace RevGame.Services
             }
         }
 
+        /// <summary>停止我方 AI，结束上一次操作留下的运行状态。</summary>
         private void StopPlayerAI()
         {
             foreach (PlayerAI ai in _playerAI.Values)
@@ -180,6 +192,7 @@ namespace RevGame.Services
             }
             return result.ToString();
         }
+        /// <summary>返回远征对局的最近敌方距离结果。</summary>
         private int NearestEnemyDistance(BoardPos pos, int size)
         {
             int nearest = _board.Size * 2;

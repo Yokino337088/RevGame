@@ -20,6 +20,7 @@ using Revolution;
 
 namespace RevGame.Data
 {
+    /// <summary>按项目资源路径读取配置表并交给统一装配，供启动和工具共用。</summary>
     public static class GameConfigFileLoader
     {
         /// <summary>读取目录下 12 张游戏配置表并装配；任何一张表缺文件或有解析错误行都会抛出带原因的异常。</summary>

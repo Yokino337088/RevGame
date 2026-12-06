@@ -8,6 +8,7 @@ using UnityEngine.Rendering;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现首领技能特效视图中的地格相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BossSkillFxView
     {
         /// <summary>动态流的一个顶点。颜色的 R 是格面启动延迟，G 是格内细节的固定相位。</summary>

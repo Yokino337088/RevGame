@@ -3,6 +3,7 @@ using System;
 
 namespace RevGame.Pvp
 {
+    /// <summary>从正式棋盘推导连通块、眼位、领地和提示，供界面与 AI 查询。</summary>
     public sealed partial class GoCore
     {
         /// <summary>一次填完整盘。调用方持有结果缓冲，避免 81 个棋子各自遍历棋盘，也不暴露内核草稿。</summary>
@@ -14,6 +15,7 @@ namespace RevGame.Pvp
             }
             for (int i = 0; i < PointCount; i++)
             {
+                // 结果缓冲由调用者复用，先清掉前一次分析留下的棋块编号和眼位标记。
                 destination.Group[i] = -1;
                 destination.Liberties[i] = 0;
                 destination.Eye[i] = 0;
@@ -25,6 +27,7 @@ namespace RevGame.Pvp
                 {
                     continue;
                 }
+                // 同色相邻的棋只收集一次，将代表点和共同气数写到该块的每个成员位置。
                 int count = CollectGroup(_board, i, out int liberties);
                 for (int member = 0; member < count; member++)
                 {
@@ -36,6 +39,7 @@ namespace RevGame.Pvp
             {
                 AnalyzeEye(i, destination);
             }
+            // 行棋期按在场棋子估分，数子或正式数子终局才从副本中扣除标记的死子。
             bool removeDead = Phase == GoPhase.Scoring || (Phase == GoPhase.Finished && EndReason == GoEndReason.Scored);
             destination.Score = CalculateScore(removeDead, destination.Territory, destination.OpenTerritory);
         }
@@ -88,6 +92,7 @@ namespace RevGame.Pvp
                 {
                     continue;
                 }
+                // 在副本上用正式落子规则试算，提子、禁着和劫历史都以同一套校验为准。
                 GoCore preview = Clone();
                 int x = i % BoardSize;
                 int y = i / BoardSize;

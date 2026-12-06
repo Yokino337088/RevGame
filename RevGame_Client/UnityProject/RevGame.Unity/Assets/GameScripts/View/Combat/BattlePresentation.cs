@@ -11,15 +11,19 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>在战斗表现中保存或提交战斗表现用到的数据。</summary>
     public sealed class BattlePresentation : MonoBehaviour
     {
+        /// <summary>跟踪战斗表现的已释放是否成立。</summary>
         private bool _released;
         // 当前结算所对应的章与轮。换轮、领赏或离场都会取消待推进。
         private int _settledChapter, _settledRound;
+        /// <summary>保存胜方，供战斗表现读取。</summary>
         private GameSide _winner;
         // 0 表示尚未开始播报。使用非缩放时钟，演出结束后再计时。
         private double _continueAt;
 
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             _released = false;
@@ -46,6 +50,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>在准备回调中更新战斗表现相关状态。</summary>
         private void OnPrepare(int round)
         {
             _settledRound = 0;
@@ -62,6 +67,7 @@ namespace RevGame.View
                 }
             });
         }
+        /// <summary>在首领入场已结束回调中更新战斗表现相关状态。</summary>
         private void OnBossIntroFinished()
         {
             if (_released)
@@ -76,10 +82,12 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>在战斗回调中更新战斗表现相关状态。</summary>
         private void OnBattle(int round)
         {
             RevUI.Close<PreparePanel>();
         }
+        /// <summary>收到对局结算后刷新当前结算流程。</summary>
         private void OnSettle(GameSide winner)
         {
             IBattleService battle = RevServices.GetRequired<IBattleService>();
@@ -141,6 +149,7 @@ namespace RevGame.View
         {
             _continueAt = Time.unscaledTimeAsDouble;
         }
+        /// <summary>在首领胜利已结束回调中更新战斗表现相关状态。</summary>
         private void OnBossVictoryFinished(BossDefeatedInfo info)
         {
             IBattleService battle = RevServices.GetRequired<IBattleService>();
@@ -151,6 +160,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>校验面板。</summary>
         private void ValidatePanel(RevUIPanel panel, GamePhase? expected)
         {
             if (panel == null)
@@ -190,6 +200,7 @@ namespace RevGame.View
                 }
         }
 
+        /// <summary>在奖励回调中更新战斗表现相关状态。</summary>
         private void OnReward()
         {
             _settledRound = 0;
@@ -200,6 +211,7 @@ namespace RevGame.View
             };
             RevUI.Open<RewardPanel, RewardPanel.RewardData>(data, panel => ValidatePanel(panel, GamePhase.Reward));
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             _released = true;

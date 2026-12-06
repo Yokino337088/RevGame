@@ -58,6 +58,7 @@ namespace RevGame.Services
                 return Math.Min(Balance.HelperRangedSpeedCap, growth * Balance.HelperRangedSpeedLink);
             }
         }
+        /// <summary>远征对局读取的通关辅助角色，由当前实例提供。</summary>
         public HelperSnapshot Helper => new HelperSnapshot(Chapter > 0 && Phase != GamePhase.Settle,
             _helperOutside, _helperPosition, _helperTargetId, HelperTier, _helperAI == null ? "Rest" : _helperAI.State.ToString(), _helperSpeech, HelperStormActive);
 
@@ -174,26 +175,38 @@ namespace RevGame.Services
         /// <summary>宿主适配器提供原子动作，FSM只控制时序。所有伤害仍进入ResolveDamage。</summary>
         private sealed class HelperOwner : IHelperAIOwner
         {
+            /// <summary>供远征对局执行业务操作和读取状态的服务引用。</summary>
             private readonly BattleService _service;
+            /// <summary>用给定的服务建立通关辅助角色所有者的初始状态。</summary>
             public HelperOwner(BattleService service)
             {
                 _service = service;
             }
+            /// <summary>远征对局读取的目标，由当前实例提供。</summary>
             private Piece Target => _service._board.FindPiece(_service._helperTargetId);
+            /// <summary>判断当前条件是否允许战斗。</summary>
             public bool CanFight => _service.Phase == GamePhase.Battle && !_service.HasBattleEnded();
+            /// <summary>检查当前是否已有目标。</summary>
             public bool HasTarget => Target != null && Target.IsAlive;
+            /// <summary>远征对局读取的光束正在运行，由当前实例提供。</summary>
             public bool BeamRunning => _service._helperBeamUntil > _service._battleElapsed;
             // 成本跟随章节积分倍率增长，防后章一击赚几千分而激光只消耗个位数。
             private int ShotCost => (int)Math.Min(int.MaxValue, Math.Ceiling(Balance.HelperShotCost * (double)_service.ScoreMultiplier));
+            /// <summary>远征对局读取的光束消耗，由当前实例提供。</summary>
             private int BeamCost => (int)Math.Min(int.MaxValue, Math.Ceiling(Balance.HelperBeamTickCost * (double)_service.ScoreMultiplier));
+            /// <summary>判断当前条件是否允许光束。</summary>
             public bool CanBeam => _service.ChapterScore >= Balance.HelperBeamScore
                 && _service.CombatScore >= Math.Max(Balance.HelperBeamReserve, BeamCost) && _service._battleElapsed >= _service._helperNextBeam;
+            /// <summary>沿用通关辅助角色风暴生效作为当前风暴生效，从同一处读取该值。</summary>
             public bool StormActive => _service.HelperStormActive;
+            /// <summary>把风暴操作交给 _service.StepHelperStorm，复用远征对局的原有处理。</summary>
             public void Storm(float seconds)
             {
                 _service.StepHelperStorm(seconds, this);
             }
+            /// <summary>远征对局读取的移动到期，由当前实例提供。</summary>
             public bool MoveDue => _service._battleElapsed >= _service._helperNextMove;
+            /// <summary>远征对局读取的发射到期，由当前实例提供。</summary>
             public bool ShotDue => _service._battleElapsed >= _service._helperNextShot && _service.CombatScore >= ShotCost;
 
             /// <summary>拥挤时沿最近外圈爬行；空闲时选择敌旁空点。它不占格、不堵气，玩家仍可在脚下落子。</summary>

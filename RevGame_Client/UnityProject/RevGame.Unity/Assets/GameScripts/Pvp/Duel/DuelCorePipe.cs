@@ -111,21 +111,27 @@ namespace RevGame.Pvp.Duel
                 return true;
             }
         }
+        /// <summary>执行游戏核心创建，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // C ABI 返回 void*。托管端显式接管所有权，避免依赖平台的 SafeHandle 返回值封送。
         private static extern IntPtr GameCore_Create();
+        /// <summary>执行游戏核心销毁，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // 原生释放实例及双向队列，由 SafeHandle 调用。
         private static extern void GameCore_Destroy(IntPtr handle);
+        /// <summary>执行游戏核心写入，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // 同步传入包地址和长度，原生返回接纳、背压或非法。
         private static extern int GameCore_Write(Handle handle, byte[] buffer, int size);
+        /// <summary>执行游戏核心读取，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // 原生同步写入托管缓冲并返回实际字节数，缓冲所有权仍在 C#。
         private static extern int GameCore_Read(Handle handle, [Out] byte[] buffer, int size);
+        /// <summary>执行游戏核心存档检查点，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // 空缓冲查询所需字节数，实际保存要求两侧 FIFO 都已消费完。
         private static extern int GameCore_SaveCheckpoint(Handle handle, [Out] byte[]? buffer, int capacity);
+        /// <summary>执行游戏核心恢复检查点，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // 校验同局检查点后一次提交，并写回恢复帧的显示基线。
         private static extern int GameCore_RestoreCheckpoint(Handle handle, byte[] buffer, int size, [Out] byte[] snapshot, int capacity);
@@ -134,6 +140,7 @@ namespace RevGame.Pvp.Duel
         public string DuelId { get; }
         // 原生开局配置中使用的角色，独立于黑白座位；预测和录像必须沿用。
         public DuelRole FirstRole { get; }
+        /// <summary>提供本模块中第二角色的当前值。</summary>
         public DuelRole SecondRole { get; }
         // 本端最后一帧的值副本；只在完整结果校验成功后替换。
         public DuelSnapshot Snapshot { get; private set; }

@@ -10,16 +10,25 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>本部分集中实现大厅面板中的收藏相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class HomePanel
     {
+        /// <summary>预制体中 btnMemories/Unread 对应的收藏角标节点，由面板在绑定阶段取得。</summary>
         [RevBind("btnMemories/Unread")] private Image _memoryBadge;
+        /// <summary>预制体中 btnMemories/Halo 对应的收藏光环节点，由面板在绑定阶段取得。</summary>
         [RevBind("btnMemories/Halo")] private Image _memoryHalo;
+        /// <summary>预制体中 MemorySpeech 对应的收藏对话气泡节点，由面板在绑定阶段取得。</summary>
         [RevBind("MemorySpeech")] private CanvasGroup _memorySpeech;
 
+        /// <summary>保存收藏脉冲的动画引用，供大厅停止或替换本次播放。</summary>
         private Tween _memoryPulse;
+        /// <summary>保存收藏对话气泡补间动画的动画引用，供大厅停止或替换本次播放。</summary>
         private Tween _memorySpeechTween;
+        /// <summary>保存收藏大厅，供大厅读取。</summary>
         private LobbySceneView _memoryLobby;
+        /// <summary>保存播过未读，供大厅读取。</summary>
         private int _spokenUnread;
+        /// <summary>跟踪大厅的开场书本是否成立。</summary>
         private bool _openingBook;
 
         /// <summary>打开大厅时装配收藏提示、邀请监听与浏览器入口预热，前台打开条件由原流程判断。</summary>
@@ -35,6 +44,7 @@ namespace RevGame.UI
             QueueBrowserEntryWarmup();
         }
 
+        /// <summary>在被遮挡回调中更新大厅相关状态。</summary>
         protected override void OnCovered(bool covered)
         {
             if (covered)
@@ -61,6 +71,7 @@ namespace RevGame.UI
             _memoryLobby = null;
         }
 
+        /// <summary>面板释放时归还自己持有的资源并解除绑定。</summary>
         protected override void OnRelease()
         {
             OnClose();
@@ -70,12 +81,14 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>打开收藏书。</summary>
         [RevButtonClick("btnMemories")]
         private void OpenMemoryBook()
         {
             OpenLobbyBook<YayaMemoryBookPanel>(YayaMemoryBookPanel.ThemeAtlases).Forget();
         }
 
+        /// <summary>打开工程书本。</summary>
         [RevButtonClick("btnProjectOpenSource")]
         private void OpenProjectBook()
         {
@@ -177,12 +190,14 @@ namespace RevGame.UI
                 });
         }
 
+        /// <summary>停止收藏脉冲，结束上一次操作留下的运行状态。</summary>
         private void StopMemoryPulse()
         {
             _memoryPulse?.Kill();
             _memoryPulse = null;
         }
 
+        /// <summary>隐藏收藏对话气泡。</summary>
         private void HideMemorySpeech()
         {
             _memorySpeechTween?.Kill();

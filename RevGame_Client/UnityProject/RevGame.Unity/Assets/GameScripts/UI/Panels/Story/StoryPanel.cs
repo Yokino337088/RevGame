@@ -24,6 +24,7 @@ namespace RevGame.UI
             public bool Preview;
             /// <summary>当前篇章已经预载的切片及其表情编号下标。</summary>
             public Sprite Portrait;
+            /// <summary>保存表情索引，供剧情面板读取。</summary>
             public int ExpressionIndex;
         }
         /// <summary>绑定预制体storyView节点，负责立绘、文字与按钮事件。</summary>
@@ -123,6 +124,7 @@ namespace RevGame.UI
             };
         }
 
+        /// <summary>返回剧情面板的画面包围盒结果。</summary>
         private static Rect ScreenBounds(RectTransform rect)
         {
             var corners = new Vector3[4];
@@ -132,6 +134,7 @@ namespace RevGame.UI
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 
+        /// <summary>判断是否包含当前剧情面板。</summary>
         private static bool Contains(Rect outer, Rect inner)
         {
             const float Tolerance = 1f;

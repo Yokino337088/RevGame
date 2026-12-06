@@ -22,12 +22,15 @@ namespace RevGame.Pvp
         private static bool _computerDuelPending;
         // 本地操作回归的结果。运行中只允许一个夹具占用方向按钮。
         private static bool _controlCheckRunning, _controlCheckPassed;
+        /// <summary>保存控制检查错误，供诊断用例读取。</summary>
         private static string _controlCheckError = "";
         // 仅开发测试记录输入、封帧和落屏证据。每次检查独立重建，禁止进入逻辑状态或协议。
         private static Dictionary<string, object> _controlCheckTrace = new Dictionary<string, object>();
         // 恢复测试记录实际封口的帧号和结果，只在开发自动化中保留最近一次。
         private static bool _recoveryCheckRunning, _recoveryCheckPassed;
+        /// <summary>保存恢复检查错误，供诊断用例读取。</summary>
         private static string _recoveryCheckError = "";
+        /// <summary>保存恢复检查跟踪的键值映射，供诊断用例按键重复查询。</summary>
         private static Dictionary<string, object> _recoveryCheckTrace = new Dictionary<string, object>();
         // 街机连招验收从准备、出招推进到通过或失败，计划只读取阶段，不重复点击。
         private static string _arcadeStage = "";
@@ -42,8 +45,10 @@ namespace RevGame.Pvp
 
         // 20 Hz 下等至少一秒再取检查点，之后至少执行 16 个真实逻辑帧。
         private const int RecoveryCheckpointMinimumFrame = 20;
+        /// <summary>恢复最小后缀帧的统一取值，在诊断用例内复用。</summary>
         private const int RecoveryMinimumSuffixFrames = 16;
 
+        /// <summary>集中保存决斗控制参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class DuelControlArgs
         {

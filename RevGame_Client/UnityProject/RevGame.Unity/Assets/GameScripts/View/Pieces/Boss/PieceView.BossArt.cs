@@ -2,12 +2,16 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋子视图中的首领插画相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PieceView
     {
         /// <summary>借用当前棋盘的章节配置，不自行加载；归池清引用后棋盘才释放AB。</summary>
         private BossChapterArtConfig _bossArt;
+        /// <summary>保存帧方向，供棋子表现读取。</summary>
         private int _frameDirection = 1;
+        /// <summary>保存常规占用范围缩放比例，供棋子表现读取。</summary>
         private Vector3 _normalBodyScale;
+        /// <summary>提供棋子表现中首领外观章节的当前值。</summary>
         public int BossAppearanceChapter
         {
             get

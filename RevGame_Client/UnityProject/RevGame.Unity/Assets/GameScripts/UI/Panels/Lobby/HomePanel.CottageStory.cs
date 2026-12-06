@@ -10,11 +10,16 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>本部分集中实现大厅面板中的小屋剧情相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class HomePanel
     {
+        /// <summary>保存小屋剧情，供大厅读取。</summary>
         private UnityEngine.UI.Button _cottageStory;
+        /// <summary>大厅场景或预制体中用于小屋剧情角标的节点。</summary>
         private Transform _cottageStoryBadge;
+        /// <summary>保存小屋剧情提示，供大厅读取。</summary>
         private CanvasGroup _cottageStoryTip;
+        /// <summary>保存小屋剧情提示补间动画的动画引用，供大厅停止或替换本次播放。</summary>
         private Tween _cottageStoryTipTween;
 
         /// <summary>绑定小屋剧情，并在默认直进大厅的浏览器版提供序章和教学回看入口。</summary>
@@ -62,6 +67,7 @@ namespace RevGame.UI
             });
         }
 
+        /// <summary>刷新小屋剧情入口。</summary>
         private void RefreshCottageStoryEntry()
         {
             if (_cottageStoryBadge != null)
@@ -88,6 +94,7 @@ namespace RevGame.UI
             EnterCottageStoryAsync(flow, progress).Forget();
         }
 
+        /// <summary>执行进入小屋剧情，处理本次大厅操作。</summary>
         private static async RevTask EnterCottageStoryAsync(GameFlow flow, YayaMemoryProgress progress)
         {
             RevGalOptions options = null;
@@ -103,6 +110,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>显示小屋剧情提示。</summary>
         private void ShowCottageStoryTip()
         {
             if (_cottageStoryTip == null)
@@ -121,6 +129,7 @@ namespace RevGame.UI
                 });
         }
 
+        /// <summary>隐藏小屋剧情提示。</summary>
         private void HideCottageStoryTip()
         {
             _cottageStoryTipTween?.Kill();

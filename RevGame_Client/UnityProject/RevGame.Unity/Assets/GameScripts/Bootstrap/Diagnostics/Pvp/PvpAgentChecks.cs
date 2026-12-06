@@ -4,13 +4,17 @@ using System.IO;
 using RevGame.Pvp.Agent;
 namespace RevGame.Pvp
 {
+/// <summary>为对战 AI 助手提供开发态的触发入口与状态断言。</summary>
 internal static class PvpAgentChecks
 {
     // 固定假Key写入独立槽，不能读写PlayerSlot。返回值只含断言，不含Key或密文。
     private const string StorageCheckSlot = "RevGame.DeepSeek.IsolatedStorageCheck.v1";
+    /// <summary>文字检查槽位使用的固定文字或标识。</summary>
     private const string TextCheckSlot = "RevGame.DeepSeek.IsolatedTextStorageCheck.v1";
+    /// <summary>查找测试夹具键时使用的固定键值。</summary>
     private const string FixtureKey = "revgame-storage-check-not-an-api-key";
 
+    /// <summary>执行准备存储检查，处理本次诊断用例操作。</summary>
     public static object PrepareStorageCheck()
     {
         var settings = new PvpAgentSettings();
@@ -32,6 +36,7 @@ internal static class PvpAgentChecks
         return new System.Collections.Generic.Dictionary<string, object> { ["prepared"] = true, ["encrypted"] = encrypted, ["plaintext"] = true };
     }
 
+    /// <summary>验证存储检查。</summary>
     public static object VerifyStorageCheck()
     {
         try
@@ -62,6 +67,7 @@ internal static class PvpAgentChecks
         }
     }
 
+    /// <summary>清理存储检查。</summary>
     public static object ClearStorageCheck()
     {
         PvpAgentSettingsStore.Clear(StorageCheckSlot);
@@ -80,6 +86,7 @@ internal static class PvpAgentChecks
         };
     }
 
+    /// <summary>执行安装长游戏，处理本次诊断用例操作。</summary>
     public static void InstallLongGame(PvpService service)
     {
         service.AnalysisRequestFactory = null;
@@ -105,6 +112,7 @@ internal static class PvpAgentChecks
         };
     }
 
+    /// <summary>恢复当前诊断用例。</summary>
     public static void Restore(PvpService service)
     {
         service.ConfigureAgent("", "deepseek-flash", false);
@@ -157,21 +165,29 @@ internal static class PvpAgentChecks
         };
     }
 
+    /// <summary>对战 AI 助手检查提交或读取的响应，用于集中传递本次操作的数据。</summary>
     private sealed class Response : IGoAgentRequest
     {
+        /// <summary>跟踪诊断用例的已完成是否成立；跟踪诊断用例的已释放是否成立。</summary>
         public bool Done = true, Disposed;
+        /// <summary>诊断用例用来判定就绪时刻的时间点。</summary>
         public float ReadyAt;
+        /// <summary>保存内容，供诊断用例读取。</summary>
         public string Content = "{\"actionId\":\"pass\"}";
+        /// <summary>判断此刻是否处于已完成状态。</summary>
         public bool IsDone => Done && (ReadyAt == 0 || UnityEngine.Time.realtimeSinceStartup >= ReadyAt);
+        /// <summary>读取内容。</summary>
         public string ReadContent()
         {
             return Content;
         }
+        /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
         public void Dispose()
         {
             Disposed = true;
         }
     }
+    /// <summary>执行断言，处理本次诊断用例操作。</summary>
     private static void Assert(bool condition, string message)
     {
         if (!condition)
@@ -179,6 +195,7 @@ internal static class PvpAgentChecks
             throw new Exception("Agent: " + message);
         }
     }
+    /// <summary>完成站位。</summary>
     private static void CompletePlacement(PvpService service)
     {
         // 与本文件原有的HTTP时间夹具一致，只推进表现时限，仍由正式Poll提交合法棋步。
@@ -207,6 +224,7 @@ internal static class PvpAgentChecks
         Assert(core.StateHash == hash && position.Matches(core), "提示词和预演不修改棋局");
     }
 
+    /// <summary>执行当前诊断用例。</summary>
     public static string Run(PvpConfig config)
     {
         CheckDecisionPrompt(config);

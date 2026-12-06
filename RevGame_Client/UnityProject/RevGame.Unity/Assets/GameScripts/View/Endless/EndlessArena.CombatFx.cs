@@ -32,15 +32,19 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式场地中的战斗特效相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
         // 以下是渲染预算，不是战斗数值，所以不进表。无尽要“满屏弹幕”，在六章（弹道35/近战16/文字20）基础上适度放宽；
         // 仍然有上限并且全部走对象池，超出只少画、不少算伤害。改动后需重新测帧时间（见 EndlessArena.Metrics）。
         private const int MaxProjectiles = 48;
+        /// <summary>上限近战效果的统一取值，在无尽场地表现内复用。</summary>
         private const int MaxMeleeEffects = 24;
         /// <summary>同时播放的范围特效（火环/圣光/水波/重剑）上限。</summary>
         private const int MaxPatterns = 16;
+        /// <summary>上限飘动文字的统一取值，在无尽场地表现内复用。</summary>
         private const int MaxFloatingTexts = 24;
+        /// <summary>上限攻击文字的统一取值，在无尽场地表现内复用。</summary>
         private const int MaxAttackTexts = 7;
         /// <summary>每帧最多新出几个伤害数字；齐射时分几帧出完，不会一帧爆几十个字。</summary>
         private const int MaxTextsPerFrame = 8;
@@ -58,27 +62,49 @@ namespace RevGame.Endless
         /// <summary>BattleEffectView 的五种用法；下标用于 _pendingFx / _activeFx。</summary>
         private enum FxKind
         {
-            Projectile, Melee, Pattern, Damage, Attack
+            /// <summary>表示特效种类的弹道取值。</summary>
+            Projectile,
+            // 表示特效种类的近战取值。
+            Melee,
+            // 表示特效种类的形态取值。
+            Pattern,
+            // 表示特效种类的伤害取值。
+            Damage,
+            // 表示特效种类的攻击取值。
+            Attack
         }
         /// <summary>一次特效请求的值类型快照；异步加载期间不持有任何棋子对象。</summary>
         private struct FxRequest
         {
+            /// <summary>记录特效请求采用的分类，供后续分支选择。</summary>
             public FxKind Kind;
+            /// <summary>保存起点，供无尽场地表现读取；保存终点，供无尽场地表现读取。</summary>
             public Vector3 From, To;
+            /// <summary>保存棋子，供无尽场地表现读取。</summary>
             public PieceKind Piece;
+            /// <summary>保存阵营，供无尽场地表现读取。</summary>
             public GameSide Side;
+            /// <summary>保存半径，供无尽场地表现读取；保存伤害，供无尽场地表现读取。</summary>
             public int Radius, Damage;
+            /// <summary>保存伤害类型，供无尽场地表现读取。</summary>
             public BattleDamageKind DamageKind;
+            /// <summary>负责显示的文字控件。</summary>
             public BattleText Text;
         }
         /// <summary>同目标同类伤害在同一小段时间内合并成一个数字（与六章一致），只存快照值。</summary>
         private struct PendingText
         {
+            /// <summary>保存键，供无尽场地表现读取。</summary>
             public long Key;
+            /// <summary>保存伤害，供无尽场地表现读取。</summary>
             public int Damage;
+            /// <summary>保存位置，供无尽场地表现读取。</summary>
             public Vector3 Position;
+            /// <summary>保存阵营，供无尽场地表现读取。</summary>
             public GameSide Side;
+            /// <summary>记录待处理文字采用的分类，供后续分支选择。</summary>
             public BattleDamageKind Kind;
+            /// <summary>无尽场地表现用来判定已创建时刻的时间点。</summary>
             public float CreatedAt;
         }
 
@@ -100,7 +126,9 @@ namespace RevGame.Endless
         private readonly int[] _pendingFx = new int[5];
         /// <summary>范围特效需要每帧推进关键帧（六章由 BoardView 推进，这里由竞技场推进）。</summary>
         private readonly List<BattleEffectView> _patterns = new List<BattleEffectView>(MaxPatterns);
+        /// <summary>保存待处理文字的键值映射，供无尽场地表现按键重复查询。</summary>
         private readonly Dictionary<long, PendingText> _pendingTexts = new Dictionary<long, PendingText>(MaxPendingTexts);
+        /// <summary>收集无尽场地表现当前使用的已到期文字条目。</summary>
         private readonly List<long> _expiredTexts = new List<long>(MaxPendingTexts);
         /// <summary>本帧选出的最老 8 条数字，固定数组，不每帧 new。</summary>
         private readonly PendingText[] _textBatch = new PendingText[MaxTextsPerFrame];
@@ -108,7 +136,9 @@ namespace RevGame.Endless
         private readonly Dictionary<int, float> _attackTextAt = new Dictionary<int, float>(81);
         /// <summary>九种棋子的口号配置，首次用到时从 BattleText 表取并缓存，避免每次拼字符串查表。</summary>
         private readonly BattleText[] _attackTexts = new BattleText[9];
+        /// <summary>保存攻击文字已就绪的一组值，由无尽场地表现按索引使用。</summary>
         private readonly bool[] _attackTextLoaded = new bool[9];
+        /// <summary>无尽场地表现用来判定下一个攻击文字时刻的时间点。</summary>
         private float _nextAttackTextAt;
         /// <summary>文字前后顺序，越新越靠前（与六章 SetTextOrder 一致）。</summary>
         private int _textOrder;
@@ -116,6 +146,7 @@ namespace RevGame.Endless
         private readonly HashSet<int> _dyingIds = new HashSet<int>();
         /// <summary>正在溶解的棋子视图（盘内死亡 + 外围杂兵尸体）。</summary>
         private readonly HashSet<PieceView> _dissolving = new HashSet<PieceView>();
+        /// <summary>保存待处理 Corpses，供无尽场地表现读取。</summary>
         private int _pendingCorpses;
         /// <summary>尸体视图用的临时编号（负数，不会和真实棋子编号撞车），每次递减，保证复用的视图一定重新绑定外观。</summary>
         private int _corpseId;
@@ -123,6 +154,7 @@ namespace RevGame.Endless
         private int[] _hordeSeen = new int[0];
         /// <summary>正在播出生燃烧的杂兵视图及开始时间，下标与 Horde 一致；有视图时批量网格里对应的方块隐藏。</summary>
         private PieceView[] _hordeBirth = new PieceView[0];
+        /// <summary>保存敌群出场时刻的一组值，由无尽场地表现按索引使用。</summary>
         private float[] _hordeBirthAt = new float[0];
         /// <summary>出生视图“由大渐小”的缩放补间，下标同上；视图回池前 Kill(false)，不留悬空回调。</summary>
         private Tweener[] _hordeBirthTween = new Tweener[0];
@@ -136,7 +168,9 @@ namespace RevGame.Endless
         private bool _hordeSynced;
         /// <summary>盘内棋子上次的星级，星级变高就播六章同款升星雷暴。</summary>
         private readonly Dictionary<int, StarTier> _stars = new Dictionary<int, StarTier>(81);
+        /// <summary>无尽场地表现处理特效已结束时调用的回调；无尽场地表现处理 arrange 文字时调用的回调。</summary>
         private System.Action<BattleEffectView> _fxFinished, _arrangeText;
+        /// <summary>无尽场地表现处理 corpse 已结束时调用的回调。</summary>
         private System.Action<PieceView> _corpseFinished;
 
         /// <summary>进入无尽时调用：建挂点、清空上一局的读数。</summary>
@@ -224,6 +258,7 @@ namespace RevGame.Endless
 
         // ───────────────────────── 攻击与范围 ─────────────────────────
 
+        /// <summary>读取冲击。</summary>
         private void ReadImpacts(EndlessService service)
         {
             int latest = service.ImpactSerial;
@@ -311,6 +346,7 @@ namespace RevGame.Endless
             }
         }
 
+        /// <summary>播放范围。</summary>
         private void PlayArea(EndlessImpact hit, Vector3 from, Vector3 to, bool hostile)
         {
             if (hostile && hit.sourceId == 0)
@@ -455,6 +491,7 @@ namespace RevGame.Endless
         {
             float now = Time.time;
             int count = 0;
+            // 先从待展示数据中过滤已过期条目，再按显示预算挑选还值得提交的伤害文字。
             _expiredTexts.Clear();
             foreach (PendingText item in _pendingTexts.Values)
             {
@@ -529,10 +566,12 @@ namespace RevGame.Endless
             }
         }
 
+        /// <summary>返回无尽场地表现的文字数量结果。</summary>
         private int TextCount()
         {
             return _activeFx[(int)FxKind.Damage].Count + _activeFx[(int)FxKind.Attack].Count + _pendingFx[(int)FxKind.Damage] + _pendingFx[(int)FxKind.Attack];
         }
+        /// <summary>返回无尽场地表现的攻击文字数量结果。</summary>
         private int AttackTextCount()
         {
             return _activeFx[(int)FxKind.Attack].Count + _pendingFx[(int)FxKind.Attack];
@@ -545,6 +584,7 @@ namespace RevGame.Endless
 
         // ───────────────────────── 取池与回收 ─────────────────────────
 
+        /// <summary>判断当前状态是否允许生成，为无尽场地表现提供操作许可。</summary>
         private bool CanSpawn(FxKind kind, int limit)
         {
             return _activeFx[(int)kind].Count + _pendingFx[(int)kind] < limit;
@@ -562,6 +602,7 @@ namespace RevGame.Endless
             }
             LoadFx(request, generation);
         }
+        /// <summary>加载特效。</summary>
         private void LoadFx(FxRequest request, int generation)
         {
             GamePoolRequests.GetAsync<BattleEffectView>(effect => PresentFx(effect, request, generation), _fxRoot);
@@ -696,6 +737,7 @@ namespace RevGame.Endless
             }
             LoadCorpse(position, generation);
         }
+        /// <summary>加载 Corpse。</summary>
         private void LoadCorpse(Vector3 position, int generation)
         {
             GamePoolRequests.GetAsync<PieceView>(view => PresentCorpse(view, position, generation), transform);
@@ -816,6 +858,7 @@ namespace RevGame.Endless
             Vector2 position = _hordePresentation.Position(slot, blend);
             view.SnapTo(new Vector3(position.x, position.y, -.5f));
         }
+        /// <summary>返回无尽场地表现的请求敌群出场结果。</summary>
         private void RequestHordeBirth(int slot, int id)
         {
             _pendingHordeBirths++;
@@ -827,6 +870,7 @@ namespace RevGame.Endless
             }
             LoadHordeBirth(slot, id, generation);
         }
+        /// <summary>加载敌群出场。</summary>
         private void LoadHordeBirth(int slot, int id, int generation)
         {
             GamePoolRequests.GetAsync<PieceView>(view => PresentHordeBirth(view, slot, id, generation), transform);
@@ -908,7 +952,9 @@ namespace RevGame.Endless
         private readonly int[] _fxShown = new int[5];
         /// <summary>实际租约中累计火焰次数与属性验收；查询无火焰也不能冒充已验证。</summary>
         private int _fireShown;
+        /// <summary>跟踪无尽场地表现的火焰参数 Correct 是否成立。</summary>
         private bool _fireParametersCorrect = true;
+        /// <summary>保存出场已显示，供无尽场地表现读取；保存敌群出场已显示，供无尽场地表现读取；保存升级已显示，供无尽场地表现读取；保存消散已显示，供无尽场地表现读取。</summary>
         private int _birthsShown, _hordeBirthsShown, _upgradesShown, _dissolvesShown;
 
         /// <summary>读取本局反馈、落子提示和外围网格的实际提交数量。查询不重绘也不改变业务状态。</summary>

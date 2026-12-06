@@ -4,11 +4,16 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋子视图中的首领死亡相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PieceView
     {
+        /// <summary>棋子表现为首领停歇材质使用的材质。</summary>
         private Material _bossRestMaterial;
+        /// <summary>保存首领死亡光环，供棋子表现读取。</summary>
         private SpriteRenderer _bossDeathAura;
+        /// <summary>保存首领死亡属性，供棋子表现读取。</summary>
         private MaterialPropertyBlock _bossDeathProperties;
+        /// <summary>跟踪棋子表现的首领死亡生效是否成立。</summary>
         private bool _bossDeathActive;
         /// <summary>同一个原画视图分别播放到场和离场时间轴，归还共享材质时清零。</summary>
         private bool _bossArriving;
@@ -41,12 +46,16 @@ namespace RevGame.View
         }
         /// <summary>首次演出缓存附属渲染层；出生末尾还原其可见状态，死亡回池不重新点亮血条/底座。</summary>
         private SpriteRenderer[] _bossDecorations;
+        /// <summary>保存首领 Decoration 已启用的一组值，由棋子表现按索引使用。</summary>
         private bool[] _bossDecorationEnabled;
+        /// <summary>跟踪棋子表现的首领 Held 是否成立。</summary>
         private bool _bossHeld;
+        /// <summary>标记是否王棋视觉。</summary>
         public bool IsKingVisual
         {
             get; private set;
         }
+        /// <summary>标记是否具备首领死亡视觉。</summary>
         public bool HasBossDeathVisual
         {
             get
@@ -173,6 +182,7 @@ namespace RevGame.View
             _bossDeathAura.transform.localScale = bodyRenderer.transform.localScale * PortraitRoomScale;
             SetPortraitProgress(0);
         }
+        /// <summary>首领死亡，单位为秒。</summary>
         public float BossDeathSeconds
         {
             get
@@ -180,6 +190,7 @@ namespace RevGame.View
                 return _bossArt == null ? 3.2f : _bossArt.DeathSeconds;
             }
         }
+        /// <summary>标记是否首领帧贴图就绪。</summary>
         public bool IsBossFrameTextureReady
         {
             get

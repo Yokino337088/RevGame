@@ -23,13 +23,19 @@ namespace RevGame.UI
         /// 注意：**不能**命名为 Data —— 会遮蔽基类的 Data 属性，导致 "Data.Winner" 被当成类型访问。</summary>
         public sealed class SettleData
         {
+            /// <summary>保存胜方，供远征战斗界面读取。</summary>
             public GameSide Winner;
+            /// <summary>保存章节，供远征战斗界面读取。</summary>
             public int Chapter;
+            /// <summary>保存回合，供远征战斗界面读取。</summary>
             public int Round;
+            /// <summary>跟踪远征战斗界面的上次回合所属章节是否成立。</summary>
             public bool LastRoundOfChapter;
         }
+        /// <summary>由面板绑定阶段填入的标题文字控件引用。</summary>
         [RevBind]
         private Text _titleText;
+        /// <summary>由面板绑定阶段填入的详情文字控件引用。</summary>
         [RevBind]
         private Text _detailText;
         /// <summary>仍停在本回合时，使用原有结算按钮重试推进。</summary>

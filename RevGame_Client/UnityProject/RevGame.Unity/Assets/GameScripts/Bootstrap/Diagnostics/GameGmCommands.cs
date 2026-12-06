@@ -18,6 +18,7 @@ using UnityEngine;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>集中处理游戏 GM 指令，供诊断用例调用。</summary>
     public static partial class GameGmCommands
     {
         /// <summary>登记开发态各业务的 GM，失败时通过同一份名称账本统一回收。</summary>
@@ -507,6 +508,7 @@ namespace RevGame.Bootstrap
             }
             catch { UnregisterAll(); throw; }
         }
+        /// <summary>返回诊断用例的逻辑结果。</summary>
         private static BattleLogic Logic()
         {
             BattleLogic logic = RevLogic.Get<BattleLogic>();
@@ -517,6 +519,7 @@ namespace RevGame.Bootstrap
             }
             return logic;
         }
+        /// <summary>返回诊断用例的流程结果结果。</summary>
         private static string FlowResult(bool success)
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -527,6 +530,7 @@ namespace RevGame.Bootstrap
             }
             return flow.Snapshot();
         }
+        /// <summary>返回诊断用例的战斗结果结果。</summary>
         private static string BattleResult(bool success)
         {
             if (!success)
@@ -535,6 +539,7 @@ namespace RevGame.Bootstrap
             }
             return "成功";
         }
+        /// <summary>执行自动落子，处理本次诊断用例操作。</summary>
         private static string AutoPlace(bool shieldOnly)
         {
             Logic();
@@ -573,6 +578,7 @@ namespace RevGame.Bootstrap
             }
             Registered.Clear();
         }
+        /// <summary>把已登记存为去重集合，供诊断用例检查是否已经包含该项。</summary>
         private static readonly System.Collections.Generic.HashSet<string> Registered = new System.Collections.Generic.HashSet<string>();
 
         /// <summary>本文件所有命令统一经过此处；重复名立即失败，参数契约仍交给框架验证。</summary>
@@ -713,6 +719,7 @@ namespace RevGame.Bootstrap
             }
             return "ok:" + path;
         }
+        /// <summary>注册我方操作。</summary>
         private static void RegisterPlayerActions()
         {
             RegisterCommand("RevGame/选择眼石", "与眼石按钮一致；再调用点格子完成落眼石", args => ClickPlayerButton("PreparePanel/btnEye"));
@@ -728,16 +735,20 @@ namespace RevGame.Bootstrap
                 return UnityEngine.JsonUtility.ToJson(new FlowSnapshot { screen = flow.Screen.ToString(), transitioning = flow.IsTransitioning, blocked = flow.IsGameplayBlocked, error = flow.LastError });
             });
         }
+        /// <summary>集中保存流程快照所需的数据，供诊断用例在入口或结果中传递。</summary>
         [System.Serializable]
         private sealed class FlowSnapshot
         {
+            /// <summary>保存画面，供诊断用例读取；保存错误，供诊断用例读取。</summary>
             public string screen, error;
+            /// <summary>跟踪诊断用例的切换中是否成立；跟踪诊断用例的被阻挡是否成立。</summary>
             public bool transitioning, blocked;
         }
     }
 }
 namespace RevGame.Bootstrap
 {
+    /// <summary>集中处理游戏 GM 指令，供诊断用例调用。</summary>
     public static partial class GameGmCommands
     {
         /// <summary>
@@ -1022,9 +1033,12 @@ namespace RevGame.Bootstrap
 }
 namespace RevGame.Bootstrap
 {
+    /// <summary>集中处理游戏战斗 GM 指令，供诊断用例调用。</summary>
     internal static class GameCombatGmCommands
     {
+        /// <summary>诊断用例读取的战斗，由当前实例提供。</summary>
         private static BattleService Battle => (BattleService)RevServices.GetRequired<IBattleService>();
+        /// <summary>注册分组。</summary>
         internal static void RegisterGroup()
         {
             RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/玩家AI", "查询真实重量级状态机与包围/破眼/驻眼原因", args => Battle.PlayerAIStatus());
@@ -1040,6 +1054,7 @@ namespace RevGame.Bootstrap
                 return Result(Battle.AddCombatBuff(kind, args.Float(1) / 100f));
             }, RevGMArg.Str("属性", "Attack"), RevGMArg.Float("额外百分比", 30f));
         }
+        /// <summary>返回诊断用例的结果结果。</summary>
         private static string Result(bool success)
         {
             if (!success)
@@ -1134,6 +1149,7 @@ namespace RevGame.Automation
                 return Apply(next);
             }, RevGMArg.Int("增加百分比", 0));
         }
+        /// <summary>供诊断用例执行业务操作和读取状态的战斗服务引用。</summary>
         private static BattleService Battle
         {
             get
@@ -1157,10 +1173,12 @@ namespace RevGame.Automation
             }
             return Snapshot();
         }
+        /// <summary>汇总诊断用例当前可观察的状态，供诊断或显示读取。</summary>
         private static string Snapshot()
         {
             return JsonUtility.ToJson(Battle.CopyAutomationBoost());
         }
+        /// <summary>判断属性指令条件是否成立，供诊断用例决定后续分支。</summary>
         internal static bool IsAttributeCommand(string name)
         {
             return name == "RevGame/属性设置" || name == "RevGame/属性查询" || name == "RevGame/属性清除"
@@ -1177,6 +1195,7 @@ namespace RevGame.Automation
     /// </summary>
     internal static class GameAutomationCommands
     {
+        /// <summary>注册分组。</summary>
         internal static void RegisterGroup()
         {
             RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/自动化开始", "接收Base64编码的UTF-8测试计划，异步执行真实玩家输入", args =>

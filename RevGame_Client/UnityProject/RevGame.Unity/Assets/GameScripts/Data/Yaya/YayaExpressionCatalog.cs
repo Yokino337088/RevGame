@@ -15,6 +15,7 @@ namespace RevGame.Data
             public int Id;
             /// <summary>旧目录的迁移输入。新目录只存实际图集和切片位置。</summary>
             [HideInInspector] public Sprite Sprite;
+            /// <summary>保存参考，供配置装配读取。</summary>
             public GamePortraitReference Reference;
         }
         /// <summary>只包含当前台词使用的图片，不把全部表情素材库带入AB。</summary>

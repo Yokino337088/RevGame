@@ -33,42 +33,65 @@ namespace RevGame.UI
         [SerializeField] internal Sprite[] YayaPortraits;
         // 两侧仪表分别填充；美术层级由预制体定义。
         [RevBind("BlackHealth/Fill")] private Image _firstHealth;
+        /// <summary>预制体中 WhiteHealth/Fill 对应的第二生命节点，由面板在绑定阶段取得。</summary>
         [RevBind("WhiteHealth/Fill")] private Image _secondHealth;
+        /// <summary>预制体中 BlackEnergy/Fill 对应的首次能量节点，由面板在绑定阶段取得。</summary>
         [RevBind("BlackEnergy/Fill")] private Image _firstEnergy;
+        /// <summary>预制体中 WhiteEnergy/Fill 对应的第二能量节点，由面板在绑定阶段取得。</summary>
         [RevBind("WhiteEnergy/Fill")] private Image _secondEnergy;
         // 血量整数及 HUD 的显示文本。
         [RevBind("BlackHp")] private Text _firstHp;
+        /// <summary>预制体中 WhiteHp 的文字控件，用来显示第二生命值。</summary>
         [RevBind("WhiteHp")] private Text _secondHp;
+        /// <summary>预制体中 BlackName 的文字控件，用来显示首次名称。</summary>
         [RevBind("BlackName")] internal Text FirstName;
+        /// <summary>预制体中 WhiteName 的文字控件，用来显示第二名称。</summary>
         [RevBind("WhiteName")] internal Text SecondName;
+        /// <summary>预制体中 BlackCombo 的文字控件，用来显示首次连击。</summary>
         [RevBind("BlackCombo")] private Text _firstCombo;
+        /// <summary>预制体中 WhiteCombo 的文字控件，用来显示第二连击。</summary>
         [RevBind("WhiteCombo")] private Text _secondCombo;
+        /// <summary>预制体中 Clock 的文字控件，用来显示计时。</summary>
         [RevBind("Clock")] internal Text Clock;
+        /// <summary>预制体中 Banner 的文字控件，用来显示横幅。</summary>
         [RevBind("Banner")] private Text _banner;
+        /// <summary>预制体中 InputFeedback 的文字控件，用来显示输入反馈。</summary>
         [RevBind("InputFeedback")] internal Text InputFeedback;
         // 两席头像使用固定朝向，战斗按当前表情替换 Sprite。
         [RevBind("BlackPortrait")] internal Image FirstPortrait;
+        /// <summary>预制体中 WhitePortrait 对应的第二立绘节点，由面板在绑定阶段取得。</summary>
         [RevBind("WhitePortrait")] internal Image SecondPortrait;
         // 桌面显示键位说明，移动端隐藏。
         [RevBind("KeyboardGuide")] internal GameObject KeyboardGuide;
         // UI 测试复用实际控件发送指针，玩家回调由特性注册。
         [RevBind("MoveStick")] internal DuelMoveStick MoveStick;
+        /// <summary>预制体中 Jump 对应的跳转按钮，面板绑定时装配。</summary>
         [RevBind("Jump")] internal Button Jump;
+        /// <summary>预制体中 Jab 对应的戳刺按钮，面板绑定时装配。</summary>
         [RevBind("Jab")] internal Button Jab;
+        /// <summary>预制体中 Skill 对应的技能按钮，面板绑定时装配。</summary>
         [RevBind("Skill")] internal Button Skill;
+        /// <summary>预制体中 SkillTwo 对应的技能两按钮，面板绑定时装配。</summary>
         [RevBind("SkillTwo")] internal Button SkillTwo;
+        /// <summary>预制体中 Ultimate 对应的终极技按钮，面板绑定时装配。</summary>
         [RevBind("Ultimate")] internal Button Ultimate;
+        /// <summary>预制体中 Reconnect 对应的重连按钮，面板绑定时装配。</summary>
         [RevBind("Reconnect")] private Button _reconnect;
         // 结算是同一 HUD 中最上层的全屏页，胜负共用回大厅按钮。
         [RevBind("Result")] private CanvasGroup _result;
+        /// <summary>预制体中 Result/Victory 对应的胜利节点，由面板在绑定阶段取得。</summary>
         [RevBind("Result/Victory")] private GameObject _victory;
+        /// <summary>预制体中 Result/Defeat 对应的击败节点，由面板在绑定阶段取得。</summary>
         [RevBind("Result/Defeat")] private GameObject _defeat;
+        /// <summary>预制体中 Result/Draw 对应的绘制节点，由面板在绑定阶段取得。</summary>
         [RevBind("Result/Draw")] private GameObject _draw;
         // 只接受当前场景的视图。关闭后脱离，防止迟到的输入落到旧局。
         private PvpDuelView _owner;
         // 仪表只看上一份已落屏数值，帧号变化不会重建相同的血条、能量和文字网格。
         private DuelSnapshot _painted;
+        /// <summary>标记是否具备已绘制。</summary>
         private bool _hasPainted;
+        /// <summary>对战界面读取的结果可见，由当前实例提供。</summary>
         internal bool ResultVisible => _result != null && _result.gameObject.activeSelf;
         // 首次确认名称或名称改变时更新对应标签。
         private (string black, string white) _names;

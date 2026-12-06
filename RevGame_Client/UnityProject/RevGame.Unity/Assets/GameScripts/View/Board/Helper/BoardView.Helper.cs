@@ -9,20 +9,29 @@ namespace RevGame.View
     /// <summary>帮手表现归BoardView战斗生命周期所有，异步回调带代次，退场后不会创建幽灵演员或弹道。</summary>
     public sealed partial class BoardView
     {
+        /// <summary>棋盘表现读取的战斗，由当前实例提供。</summary>
         private IBattleService Battle => RevServices.GetRequired<IBattleService>();
+        /// <summary>保存通关辅助角色视图，供棋盘表现读取。</summary>
         private HelperView _helperView;
         /// <summary>持续保护只拥有一条治疗射线；目标身份由服务决定，视图不推算存活数或治疗量。</summary>
         private HelperHealingView _helperHealing;
+        /// <summary>跟踪棋盘表现的通关辅助角色治疗加载中是否成立。</summary>
         private bool _helperHealingLoading;
+        /// <summary>保存通关辅助角色治疗代次，供棋盘表现读取。</summary>
         private int _helperHealingGeneration;
         /// <summary>只租用共享棋子图集，四帧在一次加载期间复用；最后收走视图后才归还租约。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _helperAtlas;
+        /// <summary>保存通关辅助角色风暴图集，供棋盘表现读取。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _helperStormAtlas;
+        /// <summary>跟踪棋盘表现的通关辅助角色加载中是否成立。</summary>
         private bool _helperLoading;
         // 常驻刷新与阶段短效独立owner；棋盘ClearRoundEffects取消本组件计时器时不能停掉帮手装配。
         private readonly object _helperRefreshOwner = new object(), _helperAttackOwner = new object();
+        /// <summary>保存通关辅助角色攻击代次，供棋盘表现读取。</summary>
         private int _helperAttackGeneration;
+        /// <summary>把通关辅助角色攻击存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
         private readonly HashSet<HelperAttackView> _helperAttacks = new HashSet<HelperAttackView>();
+        /// <summary>棋盘表现为通关辅助角色弹道使用的材质；棋盘表现为通关辅助角色光束使用的材质。</summary>
         private Material _helperProjectile, _helperBeam;
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
         /// <summary>当前棋格持有的区域裂隙材质，用于读条时提前准备区域波动。</summary>
@@ -34,17 +43,22 @@ namespace RevGame.View
         /// <summary>当前棋盘复用的帮手激光材质，由原棋盘持有并归还。</summary>
         internal Material BrowserHelperBeamMaterial => _helperBeam;
 #endif
+        /// <summary>保存通关辅助角色视觉章节，供棋盘表现读取；保存通关辅助角色视觉代次，供棋盘表现读取；保存通关辅助角色待处理攻击，供棋盘表现读取。</summary>
         private int _helperVisualChapter, _helperVisualGeneration, _helperPendingAttacks;
         // 表现硬预算，不影响实际攻击数量与扣血；同屏最多40个帮手弹道（含预约），忙时只合并视觉。
         public int HelperAttackVisualCount => _helperAttacks.Count;
+        /// <summary>棋盘表现读取的通关辅助角色治疗可见，由当前实例提供。</summary>
         public bool HelperHealingVisible => _helperHealing != null && _helperHealing.IsConnected;
+        /// <summary>棋盘表现读取的通关辅助角色治疗目标标识，由当前实例提供。</summary>
         public int HelperHealingTargetId => _helperHealing == null ? 0 : _helperHealing.TargetId;
+        /// <summary>棋盘表现读取的通关辅助角色视觉就绪，由当前实例提供。</summary>
         public bool HelperVisualReady => _helperView != null && _helperView.FramesReady && _helperProjectile != null && _helperBeam != null;
         /// <summary>开发验收定位加载/帧/材质失败，查询只读，不触发重新加载。</summary>
         public string HelperVisualStatus => "view=" + (_helperView != null) + ",frames=" + (_helperView != null && _helperView.FramesReady)
             + ",projectile=" + (_helperProjectile != null) + ",beam=" + (_helperBeam != null) + ",loading=" + _helperLoading
             + ",chapter=" + _helperVisualChapter + ",released=" + _released + ",activeAttacks=" + _helperAttacks.Count + ",pending=" + _helperPendingAttacks;
 
+        /// <summary>打开通关辅助角色视觉。</summary>
         private void OpenHelperVisual()
         {
             _helperAtlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas("HelperFrames");
@@ -52,6 +66,7 @@ namespace RevGame.View
             RevEvent.AddEventListener<HelperShotInfo>(Events.HelperShot, OnHelperShot, owner: this);
             RevTimer.Every(.06f, RefreshHelperVisual, owner: _helperRefreshOwner);
         }
+        /// <summary>刷新通关辅助角色视觉。</summary>
         private void RefreshHelperVisual()
         {
             if (_released || _viewRoot == null)
@@ -145,6 +160,7 @@ namespace RevGame.View
                 view.Bind(_helperView.transform, current, targetId);
             }, _viewRoot);
         }
+        /// <summary>清理通关辅助角色治疗。</summary>
         private void ClearHelperHealing()
         {
             _helperHealingGeneration++;
@@ -199,6 +215,7 @@ namespace RevGame.View
 
             }, RevResGroup.Battle, lifetime: RevResLifetime.Manual);
         }
+        /// <summary>在通关辅助角色发射回调中更新棋盘表现相关状态。</summary>
         private void OnHelperShot(HelperShotInfo info)
         {
             if (_released || _viewRoot == null)
@@ -251,6 +268,7 @@ namespace RevGame.View
                 }, domain: RevTimeDomain.Unscaled, owner: _helperAttackOwner);
             }
         }
+        /// <summary>归还通关辅助角色材质。</summary>
         private void ReleaseHelperMaterials()
         {
             if (_helperVisualChapter > 0)
@@ -262,6 +280,7 @@ namespace RevGame.View
             _helperVisualChapter = 0;
             _helperProjectile = _helperBeam = null;
         }
+        /// <summary>关闭通关辅助角色视觉。</summary>
         private void CloseHelperVisual()
         {
             RevTimer.CancelAllOf(_helperRefreshOwner);

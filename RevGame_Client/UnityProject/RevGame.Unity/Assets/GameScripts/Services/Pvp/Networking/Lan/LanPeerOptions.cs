@@ -38,13 +38,21 @@ namespace RevGame.Pvp.Networking
     /// <summary>一次发现的设备；Id 是本次运行的随机标识，不使用硬件标识，也不保存到玩家存档。</summary>
     public sealed class LanPeerInfo
     {
+        /// <summary>提供对战会话中标识的当前值。</summary>
         public string Id { get; internal set; }
+        /// <summary>提供对战会话中名称的当前值。</summary>
         public string Name { get; internal set; }
+        /// <summary>提供对战会话中设备名称的当前值。</summary>
         public string DeviceName { get; internal set; }
+        /// <summary>提供对战会话中设备数据模型的当前值。</summary>
         public string DeviceModel { get; internal set; }
+        /// <summary>提供对战会话中地址的当前值。</summary>
         public string Address { get; internal set; }
+        /// <summary>提供对战会话中控制端口的当前值。</summary>
         public int ControlPort { get; internal set; }
+        /// <summary>跟踪对战会话的忙碌是否成立。</summary>
         public bool Busy { get; internal set; }
+        /// <summary>对战会话用来判定已见时刻的时间点。</summary>
         internal double SeenAt;
         /// <summary>当前展示路线已经给本机发过定向回复，普通广播仅在换路或过期时替代它。</summary>
         internal bool HasDirectedReply;

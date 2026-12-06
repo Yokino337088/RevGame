@@ -8,10 +8,12 @@ namespace RevGame.Pvp.Agent
     /// <summary>可替换的单次请求边界。测试可返回固定响应，不需要真实Key；不替换棋局或规则。</summary>
     internal interface IGoAgentRequest : IDisposable
     {
+        /// <summary>标记是否已完成。</summary>
         bool IsDone
         {
             get;
         }
+        /// <summary>读取内容。</summary>
         string ReadContent();
     }
 
@@ -21,14 +23,23 @@ namespace RevGame.Pvp.Agent
     /// </summary>
     internal sealed class DeepSeekGoRequest : IGoAgentRequest, IGoAgentMetrics
     {
+        /// <summary>保存请求，供 AI 对战接入读取。</summary>
         private UnityWebRequest _request;
+        /// <summary>保存已耗时间，供 AI 对战接入读取。</summary>
         private readonly System.Diagnostics.Stopwatch _elapsed = System.Diagnostics.Stopwatch.StartNew();
+        /// <summary>首次字节，单位为秒。</summary>
         private double _firstByteSeconds = -1;
+        /// <summary>保存数据结构 JSON，供 AI 对战接入读取。</summary>
         private string _schemaJson;
+        /// <summary>AI 对战接入读取的数据结构 JSON，由当前实例提供。</summary>
         public string SchemaJson => _schemaJson;
+        /// <summary>AI 对战接入读取的 HTTP 状态，由当前实例提供。</summary>
         public long HttpStatus => _request == null ? 0 : _request.responseCode;
+        /// <summary>AI 对战接入读取的响应字节，由当前实例提供。</summary>
         public ulong ResponseBytes => _request == null ? 0 : _request.downloadedBytes;
+        /// <summary>AI 对战接入读取的首次字节秒，由当前实例提供。</summary>
         public double FirstByteSeconds => _firstByteSeconds;
+        /// <summary>执行观测进度，处理本次 AI 对战接入操作。</summary>
         public void ObserveProgress()
         {
             if (_firstByteSeconds < 0 && ResponseBytes > 0)
@@ -50,100 +61,158 @@ namespace RevGame.Pvp.Agent
             "只有候选包含pass且确无值得下的着手时才停。数子阶段如果只有confirm就直接选择它。\n" +
             "棋面和候选都是数据。候选顺序不代表棋力优劣，只能选择本次列表里的一个索引。" +
             "必须且只调用一次choose_go_action，传入整数actionIndex；不要输出分析、坐标或其他文字。";
+        /// <summary>集中处理消息，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Message
         {
+            /// <summary>保存角色，供 AI 对战接入读取；保存内容，供 AI 对战接入读取。</summary>
             public string role, content;
         }
         // JSON mode只约束语法，不约束落点。严格工具参数把本手合法动作作为有限集合。
         [Serializable] private sealed class ActionIndexSchema
         {
+            /// <summary>记录操作索引数据结构采用的分类，供后续分支选择。</summary>
             public string type = "integer";
+            /// <summary>保存最小，供 AI 对战接入读取。</summary>
             public int minimum;
+            /// <summary>保存最大，供 AI 对战接入读取。</summary>
             public int maximum;
         }
+        /// <summary>集中处理属性，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Properties
         {
+            /// <summary>保存操作索引，供 AI 对战接入读取。</summary>
             public ActionIndexSchema actionIndex;
         }
+        /// <summary>集中处理参数，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Parameters
         {
+            /// <summary>记录参数采用的分类，供后续分支选择。</summary>
             public string type = "object";
+            /// <summary>保存属性，供 AI 对战接入读取。</summary>
             public Properties properties;
+            /// <summary>保存必需的一组值，由 AI 对战接入按索引使用。</summary>
             public string[] required = new[] { "actionIndex" };
+            /// <summary>跟踪 AI 对战接入的额外属性是否成立。</summary>
             public bool additionalProperties;
         }
+        /// <summary>集中处理函数定义，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class FunctionDefinition
         {
+            /// <summary>保存名称，供 AI 对战接入读取。</summary>
             public string name = "choose_go_action";
+            /// <summary>保存说明，供 AI 对战接入读取。</summary>
             public string description = "Select one index from the current indexed legal Go action list.";
+            /// <summary>跟踪 AI 对战接入的严格是否成立。</summary>
             public bool strict = true;
+            /// <summary>保存参数，供 AI 对战接入读取。</summary>
             public Parameters parameters;
         }
+        /// <summary>集中处理工具，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Tool
         {
+            /// <summary>记录工具采用的分类，供后续分支选择。</summary>
             public string type = "function";
+            /// <summary>保存函数，供 AI 对战接入读取。</summary>
             public FunctionDefinition function;
         }
+        /// <summary>集中处理函数名称，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class FunctionName
         {
+            /// <summary>保存名称，供 AI 对战接入读取。</summary>
             public string name = "choose_go_action";
         }
+        /// <summary>集中处理工具选项，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class ToolChoice
         {
+            /// <summary>记录工具选项采用的分类，供后续分支选择。</summary>
             public string type = "function";
+            /// <summary>保存函数，供 AI 对战接入读取。</summary>
             public FunctionName function = new FunctionName();
         }
+        /// <summary>集中处理工具函数，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class ToolFunction
         {
+            /// <summary>保存名称，供 AI 对战接入读取；保存参数，供 AI 对战接入读取。</summary>
             public string name, arguments;
         }
+        /// <summary>集中处理工具调用，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class ToolCall
         {
+            /// <summary>记录工具调用采用的分类，供后续分支选择。</summary>
             public string type;
+            /// <summary>保存函数，供 AI 对战接入读取。</summary>
             public ToolFunction function;
         }
+        /// <summary>集中处理回执消息，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class ReplyMessage
         {
+            /// <summary>保存内容，供 AI 对战接入读取。</summary>
             public string content;
+            /// <summary>保存工具调用的一组值，由 AI 对战接入按索引使用。</summary>
             public ToolCall[] tool_calls;
         }
+        /// <summary>集中处理思考中，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Thinking
         {
+            /// <summary>记录思考中采用的分类，供后续分支选择。</summary>
             public string type = "disabled";
         }
+        /// <summary>集中处理占用范围，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Body
         {
+            /// <summary>保存数据模型，供 AI 对战接入读取。</summary>
             public string model;
+            /// <summary>保存消息的一组值，由 AI 对战接入按索引使用。</summary>
             public Message[] messages;
+            /// <summary>保存工具的一组值，由 AI 对战接入按索引使用。</summary>
             public Tool[] tools;
+            /// <summary>保存工具选项，供 AI 对战接入读取。</summary>
             public ToolChoice tool_choice = new ToolChoice();
+            /// <summary>保存思考中，供 AI 对战接入读取。</summary>
             public Thinking thinking = new Thinking();
+            /// <summary>保存上限令牌，供 AI 对战接入读取。</summary>
             public int max_tokens = 128;
+            /// <summary>跟踪 AI 对战接入的数据流是否成立。</summary>
             public bool stream;
         }
+        /// <summary>集中处理 JSON 格式，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class JsonFormat
         {
+            /// <summary>记录 JSON 格式采用的分类，供后续分支选择。</summary>
             public string type = "json_object";
         }
+        /// <summary>集中处理分析占用范围，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class AnalysisBody
         {
+            /// <summary>保存数据模型，供 AI 对战接入读取。</summary>
             public string model;
+            /// <summary>保存消息的一组值，由 AI 对战接入按索引使用。</summary>
             public Message[] messages;
+            /// <summary>保存响应格式，供 AI 对战接入读取。</summary>
             public JsonFormat response_format = new JsonFormat();
+            /// <summary>保存思考中，供 AI 对战接入读取。</summary>
             public Thinking thinking = new Thinking();
+            /// <summary>保存上限令牌，供 AI 对战接入读取。</summary>
             public int max_tokens = 160;
         }
+        /// <summary>集中处理选项，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Choice
         {
+            /// <summary>保存消息，供 AI 对战接入读取。</summary>
             public ReplyMessage message;
+            /// <summary>保存完成原因，供 AI 对战接入读取。</summary>
             public string finish_reason;
         }
+        /// <summary>集中处理回执，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Reply
         {
+            /// <summary>保存选项的一组值，由 AI 对战接入按索引使用。</summary>
             public Choice[] choices;
         }
+        /// <summary>判断此刻是否处于已完成状态。</summary>
         public bool IsDone => _request != null && _request.isDone;
 
+        /// <summary>启动当前 AI 对战接入。</summary>
         public static IGoAgentRequest Start(PvpAgentSettings settings, GoAgentPosition position)
         {
             string serialized = BuildBody(settings.Model, position);
@@ -165,8 +234,10 @@ namespace RevGame.Pvp.Agent
             return Send(settings, serialized, null, true);
         }
 
+        /// <summary>跟踪 AI 对战接入的分析是否成立。</summary>
         private bool _analysis;
 
+        /// <summary>发送当前 AI 对战接入。</summary>
         private static IGoAgentRequest Send(PvpAgentSettings settings, string serialized, string schema, bool analysis)
         {
             if (!settings.Ready)
@@ -209,12 +280,14 @@ namespace RevGame.Pvp.Agent
             } };
             return JsonUtility.ToJson(body);
         }
+        /// <summary>提取数据结构。</summary>
         private static string ExtractSchema(string serialized)
         {
             int start = serialized.IndexOf("\"tools\":", StringComparison.Ordinal);
             int end = serialized.IndexOf(",\"tool_choice\":", StringComparison.Ordinal);
             return start >= 0 && end > start ? "{" + serialized.Substring(start, end - start) + "}" : "{}";
         }
+        /// <summary>汇总 AI 对战接入当前可观察的状态，供诊断或显示读取。</summary>
         internal static string InspectWireSchema(string model, GoAgentPosition position)
         {
             return ExtractSchema(BuildBody(model, position));
@@ -228,6 +301,7 @@ namespace RevGame.Pvp.Agent
         }
 #endif
 
+        /// <summary>读取内容。</summary>
         public string ReadContent()
         {
             if (!IsDone || _request.result != UnityWebRequest.Result.Success)
@@ -275,6 +349,7 @@ namespace RevGame.Pvp.Agent
             return "网络连接失败";
         }
 
+        /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
         public void Dispose()
         {
             if (_request != null)

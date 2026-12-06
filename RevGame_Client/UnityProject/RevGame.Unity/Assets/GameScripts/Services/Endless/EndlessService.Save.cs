@@ -21,14 +21,18 @@ namespace RevGame.Endless
     /// <summary>无尽局持有棋盘与存档状态，通过框架存档门面提交可继续的快照。</summary>
     public sealed partial class EndlessService
     {
+        /// <summary>集中处理消息外层包，供无尽对局调用。</summary>
         [Serializable]
         private sealed class Envelope
         {
+            /// <summary>保存消息内容，供无尽对局读取；保存校验和，供无尽对局读取。</summary>
             public string payload, checksum;
         }
         /// <summary>同一次 Play 内的内存测试存档，多个测试实例可以读取。进入下一次 Play 时清空。</summary>
         private static string _isolatedSave;
+        /// <summary>查找运行文件名称时使用的固定键值。</summary>
         private const string RunFileName = "endless-v1.json";
+        /// <summary>保存存档目录，供无尽对局读取。</summary>
         private readonly string _saveDirectory;
         // 从备份恢复后的首次写档必须保留这份可用备份。
         private bool _preserveRunBackup;
@@ -52,8 +56,10 @@ namespace RevGame.Endless
 #endif
         /// <summary>本局最近一次快照写入失败。写入成功或切换棋局后清除，HUD 据此保留重试入口。</summary>
         public bool RunSavePending { get; private set; }
+        /// <summary>无尽对局读取的存档路径，由当前实例提供。</summary>
         private string SavePath => Path.Combine(_saveDirectory, RunFileName);
 
+        /// <summary>创建无尽模式服务并设置供无尽对局使用的初始值。</summary>
         public EndlessService() : this(Application.persistentDataPath)
         {
         }
@@ -64,6 +70,7 @@ namespace RevGame.Endless
             _saveDirectory = saveDirectory;
         }
 
+        /// <summary>返回无尽对局的摘要结果。</summary>
         private static string Digest(string value)
         {
             using (SHA256 hash = SHA256.Create())
@@ -71,6 +78,7 @@ namespace RevGame.Endless
                 return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(value)));
             }
         }
+        /// <summary>检查当前无尽对局是否包含已保存运行。</summary>
         public static bool HasSavedRun(bool isolated = false)
         {
             return isolated ? !string.IsNullOrEmpty(_isolatedSave) : RevFileSave.Exists(Path.Combine(Application.persistentDataPath, RunFileName));
@@ -161,6 +169,7 @@ namespace RevGame.Endless
         /// <summary>在主线程复制演员、敌槽和局状态。从返回开始，编码仅使用这份独立快照。</summary>
         private EndlessRun CaptureSaveSnapshot()
         {
+            // 保存任务只读取独立的值快照，先在主线程拷贝单位，避免写盘过程中重新访问正被模拟修改的棋子。
             var units = new List<EndlessSavedUnit>(Units.Count);
             for (int i = 0; i < Units.Count; i++)
             {
@@ -550,6 +559,7 @@ namespace RevGame.Endless
                 // 先完成此前已提交的写入，再读取主备档。旧任务不会晚到并覆盖续玩的文件。
                 FinishRunCheckpoint();
                 bool fromBackup = false;
+                // 隔离局读内存档，普通局读正式存档与后备。两路都先验证独立棋局，成功后才装到本轮运行状态。
                 var snapshot = isolated ? PrepareRestore(_isolatedSave) : RevFileSave.Read(SavePath, PrepareRestore, out fromBackup);
                 EndlessRun loaded = snapshot.run;
                 List<EndlessUnit> units = snapshot.units;

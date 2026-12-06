@@ -25,6 +25,7 @@ namespace RevGame.Data
         /// <summary>盾战自疗或牧师支援的攻击力转换倍率；0关闭，不复活已经死亡的棋子。</summary>
         public readonly float HealScale;
 
+        /// <summary>用给定的读取器、种类建立棋子攻击配置的初始状态。</summary>
         private PieceAttackProfile(BalanceReader reader, PieceKind kind)
         {
             string key = "PieceAttack." + kind + ".";

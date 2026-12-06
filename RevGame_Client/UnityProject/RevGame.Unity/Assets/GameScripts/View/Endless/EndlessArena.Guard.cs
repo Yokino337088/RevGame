@@ -17,14 +17,19 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式场地中的守护相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
+        /// <summary>保存护盾环绕渲染器，供无尽场地表现读取。</summary>
         [Tooltip("盾战环绕盾牌批量网格，由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer shieldOrbitRenderer;
+        /// <summary>保存护盾区域渲染器，供无尽场地表现读取。</summary>
         [Tooltip("盾战防御区面片（覆盖整块 9×9 棋盘），由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer shieldZoneRenderer;
+        /// <summary>保存气泡渲染器，供无尽场地表现读取。</summary>
         [Tooltip("防御区内棋子的护盾泡泡批量网格，由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer bubbleRenderer;
+        /// <summary>保存突刺渲染器，供无尽场地表现读取。</summary>
         [Tooltip("刺客突刺批量网格，由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer thrustRenderer;
 
@@ -36,8 +41,11 @@ namespace RevGame.Endless
         private const float ThrustSeconds = .4f, BlockSeconds = .35f;
         /// <summary>突刺线半宽（格）、护盾泡泡相对棋子的半径、盾牌公转方块半宽（格，1.35 让盾牌离身体约 1 格），纯表现尺寸。</summary>
         private const float ThrustHalfWidth = .52f, BubbleRadius = .62f, OrbitHalf = 1.35f;
+        /// <summary>缓存着色器属性 _Zone 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int ZoneId = Shader.PropertyToID("_Zone");
+        /// <summary>保存突刺色调，供无尽场地表现读取。</summary>
         private static readonly Color ThrustTint = new Color(.8f, .56f, 1f, 1f);
+        /// <summary>保存环绕色调，供无尽场地表现读取。</summary>
         private static readonly Color OrbitTint = new Color(.55f, .75f, 1f, 1f);
 
         /// <summary>一个已经命中的突刺外观。攻击方向只在收到回执时算一次，每帧只推进播放进度。</summary>
@@ -52,7 +60,9 @@ namespace RevGame.Endless
             /// <summary>现实播放时间，单位秒。零表示没有正在播放的突刺。</summary>
             public float StartedAt;
         }
+        /// <summary>保存突刺的一组值，由无尽场地表现按索引使用。</summary>
         private readonly Thrust[] _thrusts = new Thrust[MaxThrusts];
+        /// <summary>保存突刺光标，供无尽场地表现读取。</summary>
         private int _thrustCursor;
         /// <summary>环绕盾牌的运行时批次，回池保留容量。</summary>
         private EndlessEffectBatch _orbitBatch;
@@ -60,8 +70,11 @@ namespace RevGame.Endless
         private EndlessEffectBatch _bubbleBatch;
         /// <summary>刺客突刺的运行时批次，保留原环形队列的绘制顺序。</summary>
         private EndlessEffectBatch _thrustBatch;
+        /// <summary>保存区域遮罩的一组值，由无尽场地表现按索引使用。</summary>
         private readonly float[] _zoneMask = new float[81];
+        /// <summary>保存区域属性，供无尽场地表现读取。</summary>
         private MaterialPropertyBlock _zoneProperties;
+        /// <summary>保存区域版本，供无尽场地表现读取；保存阻挡读取，供无尽场地表现读取。</summary>
         private int _zoneVersion = -1, _blockRead;
         /// <summary>当前棋盘的盾牌候选，保持演员列表顺序，绘制阶段核对实时生死。</summary>
         private readonly List<Piece> _shieldOrbitPieces = new List<Piece>(GuardCapacity);
@@ -85,6 +98,7 @@ namespace RevGame.Endless
 #endif
         /// <summary>每枚棋子最近一次格挡的时间（unscaled 秒），用于护盾波动。</summary>
         private readonly Dictionary<int, float> _blockAt = new Dictionary<int, float>(16);
+        /// <summary>保存突刺已显示，供无尽场地表现读取；保存阻挡已显示，供无尽场地表现读取。</summary>
         private int _thrustsShown, _blocksShown;
         /// <summary>本帧画出的环绕盾牌方块数，一枚盾战对应一个方块。</summary>
         public int ShieldOrbitCount
@@ -340,6 +354,7 @@ namespace RevGame.Endless
         }
 #endif
 
+        /// <summary>读取阻挡。</summary>
         private void ReadBlocks(EndlessService service)
         {
             int latest = service.BlockSerial;

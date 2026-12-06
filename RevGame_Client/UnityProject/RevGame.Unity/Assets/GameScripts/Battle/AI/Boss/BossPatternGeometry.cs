@@ -8,6 +8,7 @@ using RevGame.Pieces;
 
 namespace RevGame.Battle
 {
+    /// <summary>集中处理首领形态几何，供战术决策调用。</summary>
     public static class BossPatternGeometry
     {
         /// <summary>计划只存坐标。优先锁定高攻击玩家，三枚不同目标作为流星/连锁的固定落点，预警后不追人。</summary>
@@ -100,6 +101,7 @@ namespace RevGame.Battle
                     return false;
             }
         }
+        /// <summary>返回战术决策的触摸结果。</summary>
         private static bool Touches(Piece target, BossSkillKind kind, BoardPos origin, int originSize, BossSkillPlan plan, int radius, int index)
         {
             for (int y = 0; y < target.Size; y++)

@@ -26,83 +26,124 @@ namespace RevGame.View
     [RevPoolPrefab(RevResPath.Pieces_Unit, "SlimePiece", Group = RevResGroup.Battle)]
     public sealed partial class PieceView : MonoBehaviour, IRevPoolable
     {
+        /// <summary>保存配置，供棋子表现读取。</summary>
         [Header("美术配置表（由编辑器工具自动填入）")]
         [SerializeField]
         private PieceArtConfig config;
+        /// <summary>保存占用范围渲染器，供棋子表现读取。</summary>
         [Header("渲染器（子节点，由预制体预先挂好）")]
         [SerializeField]
         private SpriteRenderer bodyRenderer;
+        /// <summary>保存基础渲染器，供棋子表现读取。</summary>
         [SerializeField]
         private SpriteRenderer baseRenderer;
+        /// <summary>保存生命值填充渲染器，供棋子表现读取。</summary>
         [SerializeField]
         private SpriteRenderer hpFillRenderer;
+        /// <summary>保存已锁定渲染器，供棋子表现读取。</summary>
         [SerializeField]
         private SpriteRenderer lockedRenderer;
+        /// <summary>保存 crown 渲染器，供棋子表现读取。</summary>
         [SerializeField]
         private SpriteRenderer crownRenderer;
+        /// <summary>保存光环渲染器，供棋子表现读取。</summary>
         [SerializeField]
         private SpriteRenderer haloRenderer;
+        /// <summary>保存边界种类，供棋子表现读取。</summary>
         private PieceKind _boundKind;
+        /// <summary>保存边界星级，供棋子表现读取。</summary>
         private StarTier _boundStar;
+        /// <summary>保存边界阵营，供棋子表现读取。</summary>
         private GameSide _boundSide;
         /// <summary>用于验收真实换帧，不把缩放静态图当作序列帧动画。</summary>
         public int AnimationFrameIndex => _frameIndex;
+        /// <summary>棋子表现读取的动画帧数量，由当前实例提供。</summary>
         public int AnimationFrameCount => _frames == null ? 0 : _frames.Length;
+        /// <summary>保存模拟步间隔，供棋子表现读取。</summary>
         [Header("动画节奏")]
         [Tooltip("动画推进的检查间隔（秒）。50ms 足够，别用每帧")]
         [SerializeField]
         private float tickInterval = 0.05f;
+        /// <summary>保存入口，供棋子表现读取。</summary>
         private PieceArtConfig.Entry _entry;
+        /// <summary>保存帧的一组值，由棋子表现按索引使用。</summary>
         private Sprite[] _frames;
+        /// <summary>保存帧间隔，供棋子表现读取。</summary>
         private float _frameInterval = 0.2f;
+        /// <summary>保存帧序号，供棋子表现读取。</summary>
         private int _frameIndex;
+        /// <summary>保存帧计时器，供棋子表现读取。</summary>
         private float _frameTimer;
         // 标识和身体是两条独立时间轴：身体只有一张图时，头顶三帧标识仍要循环。
         private int _lockedFrameIndex;
+        /// <summary>保存已锁定帧计时器，供棋子表现读取。</summary>
         private float _lockedFrameTimer;
+        /// <summary>沿用已锁定帧序号作为当前已锁定动画帧序号，从同一处读取该值。</summary>
         public int LockedAnimationFrameIndex => _lockedFrameIndex;
+        /// <summary>跟踪棋子表现的已锁定是否成立。</summary>
         private bool _locked;
+        /// <summary>保存生命值比例，供棋子表现读取。</summary>
         private float _hpRatio = 1f;
         // 血条由本视图独占。绑定、回池或Boss演出隐藏血条时失效，首次刷新必须重新落屏。
         // 上次血条几何是否已经落屏。绑定/出池/Clear强制失效，首次一定重写，不沿用上一颗棋子的长度。
         private bool _hpVisualValid;
         // 上次血条使用图片；相同比例换了Sprite宽度时也要重算左锚点补偿，不能只比较HpRatio。
         private Sprite _hpVisualSprite;
+        /// <summary>保存生命值填充缩放比例，供棋子表现读取。</summary>
         private Vector3 _hpFillScale = Vector3.one;
+        /// <summary>保存生命值填充基础位置，供棋子表现读取。</summary>
         private Vector3 _hpFillBasePosition = Vector3.zero;
+        /// <summary>保存移动开始，供棋子表现读取。</summary>
         private Vector3 _moveStart;
+        /// <summary>保存移动目标，供棋子表现读取。</summary>
         private Vector3 _moveTarget;
+        /// <summary>保存移动已耗时间，供棋子表现读取。</summary>
         private float _moveElapsed;
+        /// <summary>标记是否具备位置。</summary>
         private bool _hasPosition;
+        /// <summary>跟踪棋子表现的移动中是否成立。</summary>
         private bool _moving;
         // 本地攻击姿态只缩放身体子节点，绝不缩放根节点；根节点的尺寸由占格大小控制。
         // 用现有RevMono更新复用一个时间戳，不为每次攻击新增Tween、协程或临时特效对象。
         private Vector3 _bodyRestScale;
         // 大于零表示姿态有效，值为结束时的游戏时间（秒）；绝对时间不会误扣出手前那一帧的deltaTime。
         private float _attackPulseEndsAt;
+        /// <summary>攻击脉冲，单位为秒。</summary>
         private const float AttackPulseSeconds = 0.20f;
         // 三种特效只改原棋子身体；共享一条 Tween 与逐实例参数块，归池先 Kill(false) 再清干净，防串对象。
         private Tween _visualTween;
         /// <summary>整队的根节点位移动画，归当前池租约持有；与身体Shader动画分开取消。</summary>
         private Tween _formationTween;
+        /// <summary>判断此刻是否处于阵型移动中状态。</summary>
         public bool IsFormationMoving => _formationTween != null && _formationTween.IsActive();
         // 死亡后的视图只拥有短暂表现寿命；回收不再只依赖 Tween 的完成回调。
         // 句柄与回调都属于本次借出的棋子，回池/复用前必须取消，避免旧期限收走新棋子。
         private RevTimerHandle _deathRecycleTimer;
+        /// <summary>棋子表现处理时死亡已结束时调用的回调。</summary>
         private System.Action<PieceView> _onDeathFinished;
+        /// <summary>保存视觉属性，供棋子表现读取。</summary>
         private MaterialPropertyBlock _visualProperties;
+        /// <summary>保存死亡进度，供棋子表现读取。</summary>
         private float _deathProgress;
         // 身体燃烧的归一化时间（0~1）；火焰强弱由 Shader 的首尾包络控制，结束/归池都恢复为 0。
         private float _birthProgress;
+        /// <summary>保存风暴进度，供棋子表现读取。</summary>
         private float _stormProgress;
         /// <summary>驻眼阵营编码：0关闭、1玩家、2敌方；只由模型同步，归池或死亡清零。</summary>
         private float _eyeGarrison;
+        /// <summary>判断此刻是否处于眼位驻守视觉状态。</summary>
         public bool IsEyeGarrisonVisual => _eyeGarrison > 0f;
+        /// <summary>缓存着色器属性 _EyeGarrison 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int EyeGarrisonId = Shader.PropertyToID("_EyeGarrison");
+        /// <summary>缓存着色器属性 _Dissolve 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int DissolveId = Shader.PropertyToID("_Dissolve");
+        /// <summary>缓存着色器属性 _MainTex 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        /// <summary>缓存着色器属性 _DissolveUV 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int DissolveUvId = Shader.PropertyToID("_DissolveUV");
+        /// <summary>缓存着色器属性 _Birth 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int BirthId = Shader.PropertyToID("_Birth");
+        /// <summary>缓存着色器属性 _Storm 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int StormId = Shader.PropertyToID("_Storm");
         // 仅渲染时长，不改变玩法数值：不放入 Excel；所有入口使用相同的表现约定。
         // 1.35秒让玩家看清身体上翻卷的火舌；最后30%渐熄，不追加闪白或额外的收尾特效。
@@ -110,6 +151,7 @@ namespace RevGame.View
         // 雷暴留出多次跳电的可读时间；死亡留出“浸染→破孔→残丝消失”的过程（单位：秒）。
         // 延长的只有视图寿命：规则层仍立即移除死棋，不能延迟伤害或占格释放。
         private const float StormSeconds = 0.95f;
+        /// <summary>死亡，单位为秒。</summary>
         private const float DeathSeconds = 1.05f;
         /// <summary>原棋子表现进度（0~1），供编辑器验证回池/重入；正常待机均为 0。</summary>
         public float DeathDissolveProgress
@@ -119,6 +161,7 @@ namespace RevGame.View
                 return _deathProgress;
             }
         }
+        /// <summary>提供棋子表现中出场进度的当前值。</summary>
         public float BirthProgress
         {
             get
@@ -126,6 +169,7 @@ namespace RevGame.View
                 return _birthProgress;
             }
         }
+        /// <summary>提供棋子表现中风暴进度的当前值。</summary>
         public float StormProgress
         {
             get
@@ -146,6 +190,7 @@ namespace RevGame.View
                 return _locked;
             }
         }
+        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
         private void Awake()
         {
             _visualProperties = new MaterialPropertyBlock();
@@ -162,12 +207,14 @@ namespace RevGame.View
             // 动画由一个 20Hz 的计时器统一推进：
             // times = -1 表示无限循环；owner: this → 物体销毁时框架自动取消这个计时器，不会泄漏。
         }
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             // ★ 回池会停用物体，Awake 不会再次执行；所以动画在 OnEnable 启动，在 OnDisable 停止。
             RevTimer.Every(tickInterval, OnTick, -1, RevTimeDomain.Scaled, this);
             RevMono.AddUpdate(AdvanceMove, owner: this);
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             SetEyeGarrison(false);
@@ -177,6 +224,7 @@ namespace RevGame.View
             RevTimer.CancelAllOf(this);
             RevMono.RemoveAllOf(this);
         }
+        /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
         {
             _hpVisualValid = false;
@@ -187,6 +235,7 @@ namespace RevGame.View
             _moving = false;
             // 出池后的第一次定位直接落到出生格，不能从上一颗棋子的旧位置飞过来。
         }
+        /// <summary>实例归还对象池时清理本次使用留下的状态。</summary>
         public void OnPoolReturn()
         {
             ClearBossSkillVisual();
@@ -224,6 +273,7 @@ namespace RevGame.View
             _visualTween = DOTween.To(() => _stormProgress, SetStormProgress, 1f, StormSeconds)
                 .SetEase(Ease.Linear).OnComplete(FinishBodyVisual).OnKill(ClearVisualTween);
         }
+        /// <summary>返回棋子表现的准备占用范围视觉结果。</summary>
         private bool PrepareBodyVisual(int shaderProperty)
         {
             Sprite sprite = bodyRenderer != null ? bodyRenderer.sprite : null;
@@ -270,6 +320,7 @@ namespace RevGame.View
             _visualProperties.SetFloat(BirthId, value);
             bodyRenderer.SetPropertyBlock(_visualProperties);
         }
+        /// <summary>设置风暴进度。</summary>
         private void SetStormProgress(float value)
         {
             _stormProgress = value;
@@ -348,6 +399,7 @@ namespace RevGame.View
             StopBodyVisual();
             callback?.Invoke(this);
         }
+        /// <summary>设置死亡进度。</summary>
         private void SetDeathProgress(float value)
         {
             _deathProgress = value;
@@ -420,6 +472,7 @@ namespace RevGame.View
             float pulse = Mathf.Cos(phase * Mathf.PI * 0.5f);
             bodyRenderer.transform.localScale = Vector3.Scale(_bodyRestScale, new Vector3(1f + pulse * 0.10f, 1f - pulse * 0.08f, 1f));
         }
+        /// <summary>完成占用范围视觉。</summary>
         private void FinishBodyVisual()
         {
             _visualTween = null;
@@ -546,6 +599,7 @@ namespace RevGame.View
                 }
             });
         }
+        /// <summary>移动阵型终点。</summary>
         public void MoveFormationTo(Vector3 position)
         {
             StopFormationMove();
@@ -570,12 +624,14 @@ namespace RevGame.View
                 }
             });
         }
+        /// <summary>停止阵型移动，结束上一次操作留下的运行状态。</summary>
         private void StopFormationMove()
         {
             Tween previous = _formationTween;
             _formationTween = null;
             previous?.Kill(false);
         }
+        /// <summary>推进移动。</summary>
         private void AdvanceMove()
         {
             // 与平滑移动共享既有更新回调；站桩远程也需要推进攻击姿态，故必须放在_moving判断之前。

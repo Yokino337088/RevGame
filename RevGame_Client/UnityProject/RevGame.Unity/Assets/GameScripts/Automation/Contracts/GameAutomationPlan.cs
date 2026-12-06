@@ -36,6 +36,7 @@ namespace RevGame.Automation
         public int healthBonusPercent;
         // 这是调试输入的技术边界，不是正式玩法数值；防止整数溢出与一次模拟累积过量攻击动作。
         public const int MaxBonusPercent = 10000;
+        /// <summary>校验当前自动化用例，将不符合规则的情况汇报给调用方。</summary>
         public static void Validate(GameAutomationBoost value)
         {
             if (value == null)
@@ -47,6 +48,7 @@ namespace RevGame.Automation
                 throw new Revolution.RevGMUsageException("四项额外加成均需为0～" + MaxBonusPercent + "%的整数");
             }
         }
+        /// <summary>返回自动化用例的合法的结果。</summary>
         private static bool Valid(int value)
         {
             return value >= 0 && value <= MaxBonusPercent;
@@ -179,6 +181,7 @@ namespace RevGame.Automation
         public int bossCasts;
         /// <summary>本轮实际启用的原有轻松模式，以及已抽到的准备增益名称；测试不会改写它们。</summary>
         public bool victoryAssistEnabled;
+        /// <summary>保存准备阶段增益的一组值，由自动化用例按索引使用。</summary>
         public string[] preparationBuffs;
     }
     /// <summary>单条审计记录：动作、输入来源、执行时的章/回合/阶段与真实时间。</summary>

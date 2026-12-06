@@ -7,6 +7,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的通关辅助角色保护检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>单棋保护边界：同伴存在/离开、真实回血与加成、满血不蓄治疗、真死不复活、换轮归零。</summary>

@@ -5,16 +5,24 @@
 // ============================================================
 namespace RevGame.Core
 {
+    /// <summary>在游戏配置中保存或提交战斗命中信息用到的数据。</summary>
     public readonly struct BattleHitInfo
     {
+        /// <summary>保存目标标识，供游戏配置读取。</summary>
         public readonly int TargetId;
+        /// <summary>保存位置，供游戏配置读取。</summary>
         public readonly BoardPos Position;
+        /// <summary>保存目标尺寸，供游戏配置读取。</summary>
         public readonly int TargetSize;
+        /// <summary>保存目标阵营，供游戏配置读取。</summary>
         public readonly GameSide TargetSide;
+        /// <summary>保存伤害，供游戏配置读取。</summary>
         public readonly int Damage;
         /// <summary>由真实结算携带，禁止表现层根据伤害大小猜测暴击或技能。</summary>
         public readonly BattleDamageKind DamageKind;
+        /// <summary>标记是否具备攻击者。</summary>
         public readonly bool HasAttacker;
+        /// <summary>保存来源，供游戏配置读取。</summary>
         public readonly BoardPos Source;
         /// <summary>
         /// 攻击者在本局的唯一编号；0表示环境伤害或旧的表现测试没有提供来源。
@@ -28,9 +36,12 @@ namespace RevGame.Core
         public readonly bool FromSkill;
         /// <summary>扣血当刻的职业、占格尺寸与远程标记；死亡或换位后仍使用这一份快照。</summary>
         public readonly PieceKind SourceKind;
+        /// <summary>保存来源尺寸，供游戏配置读取。</summary>
         public readonly int SourceSize;
+        /// <summary>跟踪游戏配置的来源是否远程是否成立。</summary>
         public readonly bool SourceIsRanged;
 
+        /// <summary>用给定的目标标识、位置、目标尺寸建立战斗命中信息的初始状态。</summary>
         public BattleHitInfo(int targetId, BoardPos position, int targetSize, GameSide targetSide, int damage, bool hasAttacker, BoardPos source, int sourceId = 0, bool fromSkill = false, PieceKind sourceKind = PieceKind.Swordman, int sourceSize = 1, bool sourceIsRanged = false, BattleDamageKind damageKind = BattleDamageKind.Normal)
         {
             TargetId = targetId;

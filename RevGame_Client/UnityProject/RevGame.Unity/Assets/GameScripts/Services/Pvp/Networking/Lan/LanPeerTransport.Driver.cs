@@ -6,20 +6,28 @@ using UnityEngine;
 
 namespace RevGame.Pvp.Networking
 {
+    /// <summary>本部分集中实现局域网对端传输中的驱动相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class LanPeerTransport
     {
         /// <summary>UTP 内部信封；票据绑定刚才接受的邀请，不能把陌生人的连接直接变成对局。</summary>
         [Serializable]
         private sealed class WirePacket
         {
+            /// <summary>保存版本，供对战会话读取。</summary>
             public int version;
+            /// <summary>记录传输消息包采用的分类，供后续分支选择。</summary>
             public string kind;
+            /// <summary>保存标识，供对战会话读取。</summary>
             public string id;
+            /// <summary>保存目标，供对战会话读取。</summary>
             public string target;
+            /// <summary>保存票据，供对战会话读取。</summary>
             public string ticket;
+            /// <summary>保存占用范围，供对战会话读取。</summary>
             public string body;
         }
 
+        /// <summary>打开驱动，并通过输出参数带回本次判断所需的结果。</summary>
         private bool OpenDriver(bool host, string address, int port, out string reason)
         {
             try
@@ -81,6 +89,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>轮询驱动。</summary>
         private void PollDriver()
         {
             if (!_driver.IsCreated)
@@ -149,6 +158,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>返回对战会话的队列认证结果。</summary>
         private void QueueAuthentication()
         {
             if (_sentAuthentication)
@@ -159,6 +169,7 @@ namespace RevGame.Pvp.Networking
             QueueWire("auth", string.Empty);
         }
 
+        /// <summary>返回对战会话的队列传输结果。</summary>
         private bool QueueWire(string kind, string payload)
         {
             var packet = new WirePacket
@@ -179,6 +190,7 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
+        /// <summary>处理传输。</summary>
         private void HandleWire(byte[] bytes)
         {
             WirePacket packet;
@@ -234,6 +246,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>完成连接。</summary>
         private void CompleteConnection()
         {
             IsConnected = true;
@@ -244,6 +257,7 @@ namespace RevGame.Pvp.Networking
             Connected?.Invoke(IsHost);
         }
 
+        /// <summary>返回对战会话的提交待处理项发送等待队列结果。</summary>
         private void FlushOutbox()
         {
             // 拥塞时保留队首，不丢失、不越过。只有 UTP 明确接受后才出队，拒绝原因则通过断线出口报告。
@@ -284,6 +298,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>复位连接。</summary>
         private void ResetConnection(string status, bool notify)
         {
             if (_driver.IsCreated)

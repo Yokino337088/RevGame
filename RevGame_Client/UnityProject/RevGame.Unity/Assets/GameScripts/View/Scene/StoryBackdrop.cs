@@ -13,16 +13,21 @@ namespace RevGame.View
     [RequireComponent(typeof(RawImage))]
     public sealed class StoryBackdrop : MonoBehaviour
     {
+        /// <summary>负责绘制图像的图像控件。</summary>
         private RawImage _image;
         /// <summary>大厅或九路神殿共用的独立材质句柄，面板关闭时按当前编号归还。</summary>
         private RevResHandle _standaloneMaterial;
+        /// <summary>保存章节租约，供场景表现读取。</summary>
         private ChapterBackgroundLease _chapterLease;
+        /// <summary>保存代次，供场景表现读取。</summary>
         private int _generation;
         /// <summary>剧情面板持有的材质租约，装配时从借用模板复制一次，关闭RawImage引用后归还。</summary>
         private RevShaderMaterial _chapterMaterial;
         /// <summary>原图完整UV与宽高比，用于等比裁切铺满；窗口改变只调整UV，不重新加载资源。</summary>
         private Rect _sourceUv;
+        /// <summary>保存来源 Aspect，供场景表现读取。</summary>
         private float _sourceAspect;
+        /// <summary>跟踪场景表现的就绪是否成立。</summary>
         public bool Ready
         {
             get;

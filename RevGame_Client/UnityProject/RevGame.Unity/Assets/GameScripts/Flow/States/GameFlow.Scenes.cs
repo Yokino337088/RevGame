@@ -568,6 +568,7 @@ namespace RevGame.Flow
             LastError = "章节背景失败：" + reason;
             try
             {
+                // 错误界面需要异步打开，随后还要检查场景是否已切走，避免旧章节的报错盖住新界面。
                 LoadingPanel panel = await RevUI.OpenAsync<LoadingPanel>();
 
                 if (_disposed || IsTransitioning || Screen != GameScreen.Battle)

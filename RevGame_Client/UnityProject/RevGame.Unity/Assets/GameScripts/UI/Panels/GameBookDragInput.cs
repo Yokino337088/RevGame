@@ -10,26 +10,36 @@ namespace RevGame.Automation
     /// <summary>从可点击的书角构造连续指针，仍经过真实射线命中与 UGUI 拖页事件。</summary>
     public sealed class GameBookDragInput
     {
+        /// <summary>数据结构使用的固定文字或标识。</summary>
         public const string Schema = "{\"type\":\"object\",\"properties\":{\"direction\":{\"type\":\"integer\"},\"amount\":{\"type\":\"number\"},\"release\":{\"type\":\"boolean\"}},\"required\":[\"direction\",\"amount\",\"release\"],\"additionalProperties\":false}";
 
+        /// <summary>集中保存拖拽参数所需的数据，供本面板在入口或结果中传递。</summary>
         [Serializable]
         private sealed class DragArgs
         {
+            /// <summary>保存方向，供本面板读取。</summary>
             public int direction;
+            /// <summary>保存数值，供本面板读取。</summary>
             public float amount;
+            /// <summary>跟踪本面板的释放是否成立。</summary>
             public bool release;
         }
 
+        /// <summary>保存手势，供本面板读取。</summary>
         private PointerEventData _gesture;
+        /// <summary>保存面板，供本面板读取。</summary>
         private RevUIPanel _panel;
+        /// <summary>保存方向，供本面板读取。</summary>
         private int _direction;
 
+        /// <summary>发送当前本面板。</summary>
         public void Send(RevUIPanel panel, string json)
         {
             DragArgs args = JsonUtility.FromJson<DragArgs>(json);
             Send(panel, args.direction, args.amount, args.release);
         }
 
+        /// <summary>发送当前本面板。</summary>
         public void Send(RevUIPanel panel, int direction, float amount, bool release)
         {
             if (panel == null || EventSystem.current == null || (direction != -1 && direction != 1) || !(amount >= 0f && amount <= 1f))
@@ -75,12 +85,14 @@ namespace RevGame.Automation
             }
         }
 
+        /// <summary>把当前实例恢复到下一次使用的初始状态。</summary>
         public void Reset()
         {
             _gesture = null;
             _panel = null;
         }
 
+        /// <summary>返回本面板的屏幕坐标结果。</summary>
         private static Vector2 ScreenPoint(RectTransform paper, Camera camera, float normalizedX)
         {
             Rect rect = paper.rect;

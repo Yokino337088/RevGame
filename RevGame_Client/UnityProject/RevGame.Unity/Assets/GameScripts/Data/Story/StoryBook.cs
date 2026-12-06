@@ -12,8 +12,11 @@ namespace RevGame.Data
 
         /// <summary>旧配置保留原字段供导入迁移。正式资源由下方的无对象引用表记录。</summary>
         [HideInInspector] public Sprite Guide;
+        /// <summary>保存引导帧的一组值，由配置装配按索引使用。</summary>
         [HideInInspector] public Sprite[] GuideFrames = Array.Empty<Sprite>();
+        /// <summary>保存引导参考，供配置装配读取。</summary>
         [InspectorName("默认立绘")] public GamePortraitReference GuideReference;
+        /// <summary>保存引导帧参考的一组值，由配置装配按索引使用。</summary>
         [HideInInspector] public GamePortraitReference[] GuideFrameReferences = Array.Empty<GamePortraitReference>();
         /// <summary>鸦鸦表情素材编号，与映射表一一对应。默认立绘使用编号 0。</summary>
         [HideInInspector] public int[] ExpressionIds = Array.Empty<int>();
@@ -104,6 +107,7 @@ namespace RevGame.Data
             [InspectorName("篇章标题")] public string Title;
             /// <summary>可选的篇章立绘。指定后本篇默认使用此图；每句仍可覆盖，留空继续按表情列表选择。</summary>
             [HideInInspector] public Sprite Portrait;
+            /// <summary>保存立绘参考，供配置装配读取。</summary>
             [InspectorName("篇章立绘覆盖")]
             [Tooltip("拖入项目Sprite；留空按每句表情选择。每句指定立绘时优先使用每句的图片。")]
             public GamePortraitReference PortraitReference;
@@ -122,6 +126,7 @@ namespace RevGame.Data
             [InspectorName("说话人")] public string Speaker;
             /// <summary>本句直接指定的立绘，最高优先级；可让同一表情编号在不同剧情里使用不同图片。</summary>
             [HideInInspector] public Sprite Portrait;
+            /// <summary>保存立绘参考，供配置装配读取。</summary>
             [InspectorName("本句立绘覆盖")]
             [Tooltip("本句立绘 > 篇章立绘 > 表情映射；留空就使用下一级配置。图片必须导入为Sprite。")]
             public GamePortraitReference PortraitReference;
@@ -171,12 +176,14 @@ namespace RevGame.Data
             return EditorSprite(portrait.Reference, portrait.Legacy);
         }
 
+        /// <summary>返回配置装配的表情精灵图结果。</summary>
         public Sprite ExpressionSprite(int id, out int index)
         {
             var portrait = ExpressionReference(id, out index);
             return EditorSprite(portrait.Reference, portrait.Legacy);
         }
 
+        /// <summary>返回配置装配的编辑器精灵图结果。</summary>
         public static Sprite EditorSprite(GamePortraitReference reference, Sprite legacy = null)
         {
             if (!reference.IsSet)

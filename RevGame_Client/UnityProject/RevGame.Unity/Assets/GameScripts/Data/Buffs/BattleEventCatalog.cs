@@ -7,22 +7,36 @@ using System.Collections.Generic;
 
 namespace RevGame.Data
 {
+    /// <summary>列出配置装配用战斗事件种类区分的各个取值。</summary>
     public enum BattleEventKind
     {
+        /// <summary>表示战斗事件种类的补兵取值。</summary>
         Reinforcement,
+        /// <summary>表示战斗事件种类的气取值。</summary>
         Liberty,
+        /// <summary>表示战斗事件种类的治疗取值。</summary>
         Heal,
+        /// <summary>表示战斗事件种类的连击取值。</summary>
         Combo,
+        /// <summary>表示战斗事件种类的眼位取值。</summary>
         Eye,
+        /// <summary>表示战斗事件种类的中断连锁取值。</summary>
         BreakChain,
+        /// <summary>表示战斗事件种类的传送取值。</summary>
         Teleport,
+        /// <summary>表示战斗事件种类的火炮取值。</summary>
         Artillery,
+        /// <summary>表示战斗事件种类的攻击取值。</summary>
         Attack,
+        /// <summary>表示战斗事件种类的防御取值。</summary>
         Defense,
+        /// <summary>表示战斗事件种类的加速取值。</summary>
         Haste,
+        /// <summary>表示战斗事件种类的活力取值。</summary>
         Vitality
     }
 
+    /// <summary>集中处理战斗事件配置目录，供配置装配调用。</summary>
     public static class BattleEventCatalog
     {
         /// <summary>事件中文名（同时是弹幕表 Event_&lt;名称&gt; 的后缀）。</summary>

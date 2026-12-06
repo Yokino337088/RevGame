@@ -10,6 +10,7 @@ using UnityEngine;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的首领入场相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         /// <summary>不可变蓝图仅构建一次。入场是表现序列，不创建第二套战斗阶段；finally取消也归位。</summary>
@@ -22,11 +23,17 @@ namespace RevGame.Flow
             .Finally(f => f.Do("恢复准备UI与镜头", ctx => ctx.SourceAs<GameFlow>().CleanupBossIntro()))
             .OnCompleted(run => run.Context.SourceAs<GameFlow>().FinishBossIntro(true))
             .OnCancelled(run => run.Context.SourceAs<GameFlow>().FinishBossIntro(false)).Build();
+        /// <summary>保存入场执行器，供场景流程读取。</summary>
         private RevSequenceRunner _introRunner;
+        /// <summary>保存入场处理，供场景流程读取。</summary>
         private RevSequenceHandle _introHandle;
+        /// <summary>保存入场棋盘，供场景流程读取。</summary>
         private BoardView _introBoard;
+        /// <summary>保存入场表现，供场景流程读取。</summary>
         private GamePresentation _introPresentation;
+        /// <summary>保存入场信息，供场景流程读取。</summary>
         private BossDefeatedInfo _introInfo;
+        /// <summary>保存入场补间动画的动画引用，供场景流程停止或替换本次播放。</summary>
         private Tween _introTween;
         /// <summary>本次演出独有的声音句柄；取消只停止自己，不能停止其它业务音效。</summary>
         private RevSoundHandle _introSound;
@@ -34,10 +41,12 @@ namespace RevGame.Flow
         private RevSoundHandle _introContact;
         /// <summary>版本归本流程；晚到的UI/资源不得显示上一场入场。时间不改Time.timeScale，准备Logic由门禁暂停。</summary>
         private int _introVersion;
+        /// <summary>标记是否首领入场播放中。</summary>
         public bool IsBossIntroPlaying
         {
             get; private set;
         }
+        /// <summary>读取当前首领入场阶段，由所属对象在状态变化时更新。</summary>
         public string BossIntroStage { get; private set; } = "idle";
 
         /// <summary>准备事件优先锁输入和计时。此时视图可能未加载，所以只排队，随后等待真实就绪。</summary>
@@ -58,6 +67,7 @@ namespace RevGame.Flow
             RevMono.AddUpdate(TickBossIntro, owner: this);
             _introHandle = _introRunner.Play(BossIntroSequence, this);
         }
+        /// <summary>推进首领入场。</summary>
         private void TickBossIntro()
         {
             if (IsBossIntroPlaying)
@@ -66,6 +76,7 @@ namespace RevGame.Flow
             }
             _introRunner?.Tick(Time.unscaledDeltaTime);
         }
+        /// <summary>执行入场就绪，处理本次场景流程操作。</summary>
         private async RevTask IntroReadyAsync()
         {
             int version = _introVersion;
@@ -106,6 +117,7 @@ namespace RevGame.Flow
             SetPrepareHidden(true);
             _introBoard.BeginBossIntro(_introInfo, _introPresentation);
         }
+        /// <summary>提供场景流程中入场中心的当前值。</summary>
         private Vector3 IntroCenter
         {
             get
@@ -113,6 +125,7 @@ namespace RevGame.Flow
                 return _introInfo.Position.ToWorldPosition(Consts.CellSize, Consts.BoardOriginOffset) + new Vector3(_introInfo.BodySize - 1, _introInfo.BodySize - 1, 0) * Consts.CellSize * .5f;
             }
         }
+        /// <summary>执行入场焦点，处理本次场景流程操作。</summary>
         private async RevTask IntroFocusAsync()
         {
             BossIntroStage = "focus";
@@ -143,6 +156,7 @@ namespace RevGame.Flow
             await IntroTweenAsync(.45f, t => _introPresentation.SetBossFocus(IntroCenter, _introInfo.BodySize, 1 - Mathf.SmoothStep(0, 1, t), _introInfo.Chapter, 1f, false));
             _introPresentation.ClearBossFocus();
         }
+        /// <summary>执行入场播报，处理本次场景流程操作。</summary>
         private async RevTask IntroAnnounceAsync()
         {
             BossIntroStage = "banner-loading";
@@ -195,6 +209,7 @@ namespace RevGame.Flow
                 _introTween = null;
             }
         }
+        /// <summary>检查入场版本，将不符合规则的情况汇报给调用方。</summary>
         private void CheckIntroVersion(int version)
         {
             if (_disposed || !IsBossIntroPlaying || version != _introVersion)
@@ -221,6 +236,7 @@ namespace RevGame.Flow
             group.interactable = !hidden;
             group.blocksRaycasts = !hidden;
         }
+        /// <summary>执行清理首领入场，处理本次场景流程操作。</summary>
         private void CleanupBossIntro()
         {
             _introTween?.Kill(false);
@@ -248,6 +264,7 @@ namespace RevGame.Flow
             RevUI.Close<BossIntroPanel>();
             SetPrepareHidden(false);
         }
+        /// <summary>完成首领入场。</summary>
         private void FinishBossIntro(bool success)
         {
             if (!IsBossIntroPlaying)
@@ -271,6 +288,7 @@ namespace RevGame.Flow
                 RevEvent.DispatchEvent(Events.BossIntroFinished);
             }
         }
+        /// <summary>取消首领入场。</summary>
         private void CancelBossIntro()
         {
             if (!IsBossIntroPlaying)

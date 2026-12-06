@@ -6,51 +6,81 @@ using UnityEngine.UI;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战面板中的表现相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpPanel
     {
+        /// <summary>预制体中 boardToast 对应的短提示节点，由面板在绑定阶段取得。</summary>
         [RevBind("boardToast")] private CanvasGroup _toast;
+        /// <summary>预制体中 boardToast/text 的文字控件，用来显示短提示。</summary>
         [RevBind("boardToast/text")] private Text _toastText;
+        /// <summary>预制体中 yayaPortrait 对应的立绘节点，由面板在绑定阶段取得。</summary>
         [RevBind("yayaPortrait")] private Image _portrait;
+        /// <summary>预制体中 yayaBubble 对应的气泡节点，由面板在绑定阶段取得。</summary>
         [RevBind("yayaBubble")] private CanvasGroup _bubble;
+        /// <summary>预制体中 yayaBubble/text 的文字控件，用来显示对话气泡。</summary>
         [RevBind("yayaBubble/text")] private Text _speech;
+        /// <summary>预制体中 result 对应的结果分组节点，由面板在绑定阶段取得。</summary>
         [RevBind("result")] private CanvasGroup _resultGroup;
 
         // 这些时长只控制镜头内反馈，取消动画不会改变时钟、棋谱或胜负。
         private const float TauntGapSeconds = 11f;
+        /// <summary>落子音效使用的固定文字或标识。</summary>
         private const string PlaceSound = "Pvp/PvpPlace";
+        /// <summary>捕获音效使用的固定文字或标识。</summary>
         private const string CaptureSound = "Pvp/PvpCapture";
+        /// <summary>眼位音效使用的固定文字或标识。</summary>
         private const string EyeSound = "Pvp/PvpEye";
+        /// <summary>结果音效使用的固定文字或标识。</summary>
         private const string ResultSound = "Pvp/PvpResult";
+        /// <summary>保存匹配音效的一组值，由对战界面按索引使用。</summary>
         private static readonly string[] MatchSounds = { PlaceSound, CaptureSound, EyeSound, ResultSound };
 
+        /// <summary>保存鸦鸦行，供对战界面读取。</summary>
         private PvpYayaLines _yayaLines;
+        /// <summary>保存空闲立绘，供对战界面读取。</summary>
         private Sprite _idlePortrait;
+        /// <summary>保存匹配音效，供对战界面读取。</summary>
         private RevSoundScope _matchSound;
+        /// <summary>保存短提示补间动画的动画引用，供对战界面停止或替换本次播放；保存对话气泡补间动画的动画引用，供对战界面停止或替换本次播放；保存数量补间动画的动画引用，供对战界面停止或替换本次播放。</summary>
         private Tween _toastTween, _speechTween, _countTween;
+        /// <summary>保存上次已显示，供对战界面读取；保存数量核心，供对战界面读取；保存已显示击败，供对战界面读取。</summary>
         private GoCore _lastPresented, _countCore, _shownDefeat;
+        /// <summary>预制体中 defeat 对应的击败节点，由面板在绑定阶段取得。</summary>
         [RevBind("defeat")] private GameObject _defeat;
 
+        /// <summary>沿用生效入节点层级作为当前击败可见，从同一处读取该值。</summary>
         internal bool DefeatVisible => _defeat.activeInHierarchy;
 
+        /// <summary>关闭击败。</summary>
         [RevButtonClick("closeDefeat")]
         private void CloseDefeat()
         {
             Show(_defeat, false);
         }
+        /// <summary>保存反馈版本，供对战界面读取；保存对话气泡版本，供对战界面读取；保存提示版本，供对战界面读取；保存移动光标，供对战界面读取；保存提子数，供对战界面读取；保存眼位版本，供对战界面读取。</summary>
         private int _feedbackVersion, _speechVersion, _hintVersion, _moveCursor, _captures, _eyeVersion;
+        /// <summary>保存下一个嘲讽，供对战界面读取。</summary>
         private float _nextTaunt;
+        /// <summary>跟踪对战界面的计数中是否成立；跟踪对战界面的结算中是否成立。</summary>
         private bool _counting, _settling;
+        /// <summary>负责显示结果标题的文字控件。</summary>
         private Text _outcomeTitle;
+        /// <summary>保存结果分组，供对战界面读取。</summary>
         private CanvasGroup _outcomeGroup;
+        /// <summary>结果停留，单位为秒。</summary>
         private const float OutcomeHoldSeconds = 1.5f;
+        /// <summary>积分提示，单位为秒。</summary>
         private const float ScoreNoticeSeconds = 1.2f;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>保存音效 Evidence 的一组值，由对战界面按索引使用。</summary>
         private readonly RevSoundHandle[] _soundEvidence = new RevSoundHandle[MatchSounds.Length];
+        /// <summary>读取当前已完成音效遮罩，由所属对象在状态变化时更新。</summary>
         internal int CompletedSoundMask
         {
             get;
             private set;
         }
+        /// <summary>读取当前上次提示，由所属对象在状态变化时更新。</summary>
         internal string LastCue
         {
             get;
@@ -60,25 +90,44 @@ namespace RevGame.Pvp
 
         // 测试查询直接读取视图当前的可见事实，避免把播放请求当成渲染成功。
         internal bool PortraitVisible => _portrait.gameObject.activeInHierarchy && _portrait.sprite != null;
+        /// <summary>对战界面读取的气泡可见，由当前实例提供。</summary>
         internal bool BubbleVisible => _bubble.gameObject.activeInHierarchy && _bubble.alpha > .01f;
+        /// <summary>对战界面读取的短提示可见，由当前实例提供。</summary>
         internal bool ToastVisible => _toast.gameObject.activeInHierarchy && _toast.alpha > .01f;
+        /// <summary>对战界面读取的可见对话气泡，由当前实例提供。</summary>
         internal string VisibleSpeech => BubbleVisible ? _speech.text : "";
+        /// <summary>对战界面读取的可见短提示，由当前实例提供。</summary>
         internal string VisibleToast => ToastVisible ? _toastText.text : "";
+        /// <summary>对战界面读取的计数中，由当前实例提供。</summary>
         internal bool Counting => _counting;
+        /// <summary>对战界面读取的结算中，由当前实例提供。</summary>
         internal bool Settling => _settling;
+        /// <summary>对战界面读取的可见结果，由当前实例提供。</summary>
         internal string VisibleOutcome => _outcomeGroup != null && _outcomeGroup.gameObject.activeInHierarchy && _outcomeGroup.alpha > .01f ? _outcomeTitle.text : "";
+        /// <summary>沿用生效入节点层级作为当前积分 Confirmation 可见，从同一处读取该值。</summary>
         internal bool ScoreConfirmationVisible => _scoring.activeInHierarchy;
+        /// <summary>对战界面读取的回放可见，由当前实例提供。</summary>
         internal bool ReplayVisible => !DefeatVisible && _result.activeInHierarchy && _previous.gameObject.activeInHierarchy;
+        /// <summary>对战界面读取的可见结果，由当前实例提供。</summary>
         internal string VisibleResult => _result.activeInHierarchy ? _resultText.text : "";
+        /// <summary>沿用棋盘作为当前棋盘适用检查，从同一处读取该值。</summary>
         internal PvpBoardView BoardForCheck => _board;
+        /// <summary>对战界面读取的立绘精灵图适用检查，由当前实例提供。</summary>
         internal string PortraitSpriteForCheck => PortraitVisible ? _portrait.sprite.name : "";
+        /// <summary>对战界面读取的立绘已打包适用检查，由当前实例提供。</summary>
         internal bool PortraitPackedForCheck => PortraitVisible && _portrait.sprite.packed;
+        /// <summary>对战界面读取的气泡宽度比例，由当前实例提供。</summary>
         internal float BubbleWidthFraction => ((RectTransform)_bubble.transform).rect.width / ((RectTransform)transform).rect.width;
+        /// <summary>对战界面读取的气泡高度比例，由当前实例提供。</summary>
         internal float BubbleHeightFraction => ((RectTransform)_bubble.transform).rect.height / ((RectTransform)transform).rect.height;
+        /// <summary>对战界面读取的气泡已有标题，由当前实例提供。</summary>
         internal bool BubbleHasTitle => _bubble.transform.Find("name") != null;
+        /// <summary>对战界面读取的对话气泡上限字体尺寸，由当前实例提供。</summary>
         internal int SpeechMaxFontSize => _speech.resizeTextForBestFit ? _speech.resizeTextMaxSize : _speech.fontSize;
+        /// <summary>对战界面读取的对话气泡 Fits，由当前实例提供。</summary>
         internal bool SpeechFits => !BubbleVisible || _speech.preferredHeight <= _speech.rectTransform.rect.height + 1;
 
+        /// <summary>执行准备匹配音效，处理本次对战界面操作。</summary>
         private void PrepareMatchSound()
         {
             _matchSound = RevSound.OpenScope();
@@ -112,6 +161,7 @@ namespace RevGame.Pvp
             Show(_outcomeTitle.gameObject, false);
         }
 
+        /// <summary>归还匹配音效。</summary>
         private void ReleaseMatchSound()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -157,6 +207,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>刷新匹配反馈。</summary>
         private void RefreshMatchFeedback(PvpService service, bool playing)
         {
             GoCore core = service.Core;
@@ -278,6 +329,7 @@ namespace RevGame.Pvp
             _nextTaunt = Time.unscaledTime + TauntGapSeconds;
         }
 
+        /// <summary>执行弹出短提示，处理本次对战界面操作。</summary>
         private void PopToast(string text)
         {
             if (_battleVisible && !string.IsNullOrEmpty(text))
@@ -288,6 +340,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>返回对战界面的 Slide 消息结果。</summary>
         private static Tween SlideMessage(CanvasGroup group, float offset, float seconds, Action onHidden = null)
         {
             var rect = (RectTransform)group.transform;
@@ -307,6 +360,7 @@ namespace RevGame.Pvp
                 });
         }
 
+        /// <summary>刷新音效。</summary>
         private void RefreshSounds(PvpService service, GoCore core)
         {
             // 只消费已提交棋谱；悬停、试下、复盘不会触发落子和提子音效。
@@ -330,6 +384,7 @@ namespace RevGame.Pvp
             _eyeVersion = _board.EyeVersion;
         }
 
+        /// <summary>播放匹配音效。</summary>
         private void PlayMatchSound(string sound, float volume)
         {
             RevSoundHandle handle = _matchSound?.Play(sound, volume) ?? RevSoundHandle.Empty;
@@ -381,6 +436,7 @@ namespace RevGame.Pvp
             AppendOutcome(sequence, service, core);
         }
 
+        /// <summary>执行 Append 积分数量，处理本次对战界面操作。</summary>
         private void AppendScoreCount(Sequence sequence, GoCore core)
         {
             sequence.AppendCallback(() =>
@@ -448,6 +504,7 @@ namespace RevGame.Pvp
                 });
         }
 
+        /// <summary>渲染数量。</summary>
         private void RenderCount(float progress, float komi = 0)
         {
             _board.SetScoreProgress(progress);

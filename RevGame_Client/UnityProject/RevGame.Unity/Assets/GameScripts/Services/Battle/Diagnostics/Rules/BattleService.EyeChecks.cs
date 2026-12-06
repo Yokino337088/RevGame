@@ -14,6 +14,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的眼位检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>搭建真正角眼，三个守子相连；返回其中一个骨架棋用于破眼死亡测试。</summary>
@@ -27,6 +28,7 @@ namespace RevGame.Services
             RefreshGoState();
             return guard;
         }
+        /// <summary>返回远征对局的眼位测试夹具结果。</summary>
         private static BattleService EyeFixture()
         {
             return new BattleService(false, 525) { Chapter = 1, Round = 1, Phase = GamePhase.Battle };
@@ -211,6 +213,7 @@ namespace RevGame.Services
             }
             finally { service.StopEnemyAI(); }
         }
+        /// <summary>验证眼位入侵。</summary>
         private static void VerifyEyeInvasion(Action<bool, string> check)
         {
             var service = EyeFixture();
@@ -291,6 +294,7 @@ namespace RevGame.Services
             check(board.GetPiece(new BoardPos(2, 3)).OpenLiberties == 2 && board.GetPiece(new BoardPos(2, 3)).EyeCount == 2, "两眼夹具外围确实全封");
             check(!EyeTactics.CanEnter(board, new BoardPos(3, 4), 1, GameSide.Player, false), "外围全封但还有两个眼时仍禁止突入");
         }
+        /// <summary>验证空眼远程支援。</summary>
         private static void VerifyEyeSupport(Action<bool, string> check)
         {
             foreach (PieceKind kind in new[] { PieceKind.Swordman, PieceKind.Crossbow })

@@ -17,6 +17,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领 AI 相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>
@@ -32,11 +33,14 @@ namespace RevGame.Services
         /// </summary>
         private sealed class BossOwner : IBossAIOwner
         {
+            /// <summary>供远征对局执行业务操作和读取状态的服务引用。</summary>
             private readonly BattleService _service;
+            /// <summary>提供远征对局中首领的当前值。</summary>
             public Piece Boss
             {
                 get;
             }
+            /// <summary>用给定的服务、首领建立首领所有者的初始状态。</summary>
             public BossOwner(BattleService service, Piece boss)
             {
                 _service = service;
@@ -44,23 +48,33 @@ namespace RevGame.Services
                 // 开战后先等一会儿再放第一招，给玩家看清 Boss 阵型的时间。
                 NextSkillAt = service._battleElapsed + Balance.BossFirstSkillSeconds;
             }
+            /// <summary>远征对局读取的棋盘，由当前实例提供。</summary>
             public RevGame.Board.BoardModel Board => _service._board;
+            /// <summary>远征对局读取的阶段，由当前实例提供。</summary>
             public GamePhase Phase => _service.Phase;
+            /// <summary>沿用战斗已耗时间作为当前已耗时间，从同一处读取该值。</summary>
             public float Elapsed => _service._battleElapsed;
+            /// <summary>远征对局读取的章节，由当前实例提供。</summary>
             public int Chapter => _service.Chapter;
+            /// <summary>沿用敌方智能档作为当前智能档，从同一处读取该值。</summary>
             public int Intelligence => _service.EnemyIntelligence;
+            /// <summary>远征对局读取的王棋已捕获，由当前实例提供。</summary>
             public bool KingCaptured => _service.IsKingCaptured();
+            /// <summary>跟踪远征对局的狂暴是否成立。</summary>
             public bool Enraged
             {
                 get; set;
             }
+            /// <summary>远征对局用来判定下一个技能时刻的时间点。</summary>
             public float NextSkillAt
             {
                 get; set;
             }
             /// <summary>长度 = 技能枚举数量；初始全是 0，表示所有技能一开始都不在冷却。</summary>
             public float[] SkillReadyAt { get; } = new float[Enum.GetValues(typeof(BossSkillKind)).Length];
+            /// <summary>保存技能使用数量的一组值，由远征对局按索引使用。</summary>
             public int[] SkillUseCounts { get; } = new int[System.Enum.GetValues(typeof(BossSkillKind)).Length];
+            /// <summary>把专属命中操作交给 _service.ApplyExclusiveHit，复用远征对局的原有处理。</summary>
             public void ExclusiveHit(BossSkillInfo info)
             {
                 _service.ApplyExclusiveHit(Boss, info);
@@ -70,18 +84,22 @@ namespace RevGame.Services
             {
                 get; set;
             }
+            /// <summary>提供远征对局中待处理计划的当前值。</summary>
             public BossSkillPlan PendingPlan
             {
                 get; set;
             }
+            /// <summary>预判攻击击败。</summary>
             public bool PredictAttackDefeat(Piece attacker, Piece target)
             {
                 return _service.PredictAttackDefeat(attacker, target);
             }
+            /// <summary>把攻击操作交给 _service.Attack，复用远征对局的原有处理。</summary>
             public void Attack(Piece attacker, Piece target)
             {
                 _service.Attack(attacker, target);
             }
+            /// <summary>移动当前远征对局。</summary>
             public void Move(Piece piece, BoardPos position)
             {
                 if (!Board.Move(piece, position))
@@ -91,14 +109,17 @@ namespace RevGame.Services
                 _service.RefreshGoState();
                 RevEvent.DispatchEvent<int>(Events.PieceMoved, piece.Id);
             }
+            /// <summary>把技能伤害操作交给 _service.BossSkillDamage，复用远征对局的原有处理。</summary>
             public int SkillDamage(Piece target, float power)
             {
                 return _service.BossSkillDamage(Boss, target, power, PendingPlan.Kind);
             }
+            /// <summary>把传送操作交给 _service.TeleportBoss，复用远征对局的原有处理。</summary>
             public bool Teleport(BoardPos position)
             {
                 return _service.TeleportBoss(Boss, position);
             }
+            /// <summary>返回远征对局的治疗首领结果。</summary>
             public int HealBoss(int amount)
             {
                 int healed = Boss.Heal(amount);
@@ -109,10 +130,12 @@ namespace RevGame.Services
                 }
                 return healed;
             }
+            /// <summary>把召唤操作交给 _service.SummonNearBoss，复用远征对局的原有处理。</summary>
             public int Summon(int count)
             {
                 return _service.SummonNearBoss(Boss, count);
             }
+            /// <summary>把播报操作交给 _service.AnnounceBossSkill，复用远征对局的原有处理。</summary>
             public void Announce(BossSkillInfo info, bool telegraph)
             {
                 _service.AnnounceBossSkill(info, telegraph);

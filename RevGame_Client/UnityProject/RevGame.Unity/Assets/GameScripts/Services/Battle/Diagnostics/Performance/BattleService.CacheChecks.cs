@@ -13,6 +13,7 @@ using RevGame.Data;
 using RevGame.Pieces;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的缓存检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>隔离棋盘对照射界两种读法，核对资格、位置、身份与实际选敌顺序，并返回局部中位耗时。</summary>
@@ -26,6 +27,7 @@ namespace RevGame.Services
             var targets = new List<BoardPos>(81);
             var scratch = new List<BoardPos>(81);
             int passed = 0;
+            // 检查当前远征对局，将不符合规则的情况汇报给调用方。
             void Check(bool condition, string detail)
             {
                 if (!condition)
@@ -34,6 +36,7 @@ namespace RevGame.Services
                 }
                 passed++;
             }
+            // 检查存在标记。
             void CheckPresence(Piece actor, string detail)
             {
                 MoveRules.GetAttackTargets(board, actor, targets);
@@ -125,6 +128,7 @@ namespace RevGame.Services
             var service = new BattleService(false, 742);
             var board = service._board;
             int passed = 0;
+            // 检查当前远征对局，将不符合规则的情况汇报给调用方。
             void Check(bool condition, string detail)
             {
                 if (!condition)

@@ -24,6 +24,7 @@ namespace RevGame.Board
             internal int Topology = -1, Targets = -1, Range, EnemyRange;
             // Def是只读图鉴引用；原位升星更换Def会失效。Allowed捕捉冻结/围困/禁攻变化。
             internal PieceDef Definition;
+            /// <summary>缓存这组输入上次是否通过攻击判定，同一棋盘和目标版本内可直接复用。</summary>
             internal bool Allowed;
             // 只存坐标而非Piece引用；调用方获得复制的有序结果，无权修改缓存本体。
             internal readonly List<BoardPos> Cells = new List<BoardPos>(81);

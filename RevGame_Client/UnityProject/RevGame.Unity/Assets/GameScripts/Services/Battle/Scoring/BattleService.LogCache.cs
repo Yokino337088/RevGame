@@ -12,6 +12,7 @@ using RevGame.Pieces;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的日志缓存相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>战报完整输入：两个显示名、实际伤害、锁死状态及显示倍率；不同文案不能错误共用。</summary>
@@ -21,8 +22,11 @@ namespace RevGame.Services
             internal readonly string Attacker, Target;
             // 实际扣血点数，不能取屏幕乘十数值；保持原战报语义，与飘字显示倍率独立。
             internal readonly int Damage;
+            /// <summary>跟踪远征对局的已锁定是否成立。</summary>
             internal readonly bool Locked;
+            /// <summary>保存倍率，供远征对局读取。</summary>
             internal readonly float Multiplier;
+            /// <summary>用给定的攻击者、目标、伤害建立攻击日志键的初始状态。</summary>
             internal AttackLogKey(Piece attacker, Piece target, int damage)
             {
                 Attacker = attacker.Def.DisplayName;
@@ -31,14 +35,17 @@ namespace RevGame.Services
                 Locked = target.IsLocked;
                 Multiplier = Locked ? Balance.LockedDamageMultiplier : 0f;
             }
+            /// <summary>判断对方是否与当前记录表示同一个值。</summary>
             public bool Equals(AttackLogKey other)
             {
                 return Attacker == other.Attacker && Target == other.Target && Damage == other.Damage && Locked == other.Locked && Multiplier == other.Multiplier;
             }
+            /// <summary>判断对方是否与当前记录表示同一个值。</summary>
             public override bool Equals(object other)
             {
                 return other is AttackLogKey key && Equals(key);
             }
+            /// <summary>按本类型的值相等规则计算哈希，供字典和集合查找。</summary>
             public override int GetHashCode()
             {
                 unchecked
@@ -49,7 +56,9 @@ namespace RevGame.Services
         }
         // 256是有限战报工作集容量，不是策划数值。环形FIFO覆盖最旧新键，命中不生成Builder或字符串。
         private readonly Dictionary<AttackLogKey, string> _attackLogCache = new Dictionary<AttackLogKey, string>(256);
+        /// <summary>保存攻击日志槽位的一组值，由远征对局按索引使用。</summary>
         private readonly AttackLogKey[] _attackLogSlots = new AttackLogKey[256];
+        /// <summary>保存攻击日志构建器，供远征对局读取。</summary>
         private readonly StringBuilder _attackLogBuilder = new StringBuilder(128);
         // 下一个可替换槽0～255，不使用无限递增游标，长时间战斗不受int负溢出影响。
         private int _attackLogCursor;

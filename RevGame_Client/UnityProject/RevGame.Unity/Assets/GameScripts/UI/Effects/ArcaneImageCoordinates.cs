@@ -8,15 +8,18 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>集中处理奥术图像坐标，供本模块调用。</summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Image))]
     public sealed class ArcaneImageCoordinates : BaseMeshEffect
     {
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         protected override void OnEnable()
         {
             base.OnEnable();
             EnableCoordinates();
         }
+        /// <summary>在画布节点层级已变化回调中更新本模块相关状态。</summary>
         protected override void OnCanvasHierarchyChanged()
         {
             base.OnCanvasHierarchyChanged();

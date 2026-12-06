@@ -32,16 +32,27 @@ namespace RevGame.Endless
     [RevUIPanel("UI/Panel/Endless", RevUILayer.Normal)]
     public sealed partial class EndlessHudPanel : RevUIPanel
     {
+        /// <summary>预制体中 top/status 的文字控件，用来显示状态。</summary>
         [RevBind("top/status")] private Text _status;
+        /// <summary>预制体中 top/heartTrack/heartFill 对应的棋心填充节点，由面板在绑定阶段取得。</summary>
         [RevBind("top/heartTrack/heartFill")] private RectTransform _heartFill;
+        /// <summary>预制体中 boss 对应的首领节点，由面板在绑定阶段取得。</summary>
         [RevBind("boss")] private GameObject _boss;
+        /// <summary>预制体中 boss/bossTrack/bossFill 对应的首领填充节点，由面板在绑定阶段取得。</summary>
         [RevBind("boss/bossTrack/bossFill")] private RectTransform _bossFill;
+        /// <summary>预制体中 boss/name 的文字控件，用来显示首领名称。</summary>
         [RevBind("boss/name")] private Text _bossName;
+        /// <summary>预制体中 tip 对应的提示节点，由面板在绑定阶段取得。</summary>
         [RevBind("tip")] private GameObject _tip;
+        /// <summary>预制体中 tip/text 的文字控件，用来显示提示。</summary>
         [RevBind("tip/text")] private Text _tipText;
+        /// <summary>预制体中 start 对应的开始节点，由面板在绑定阶段取得。</summary>
         [RevBind("start")] private GameObject _start;
+        /// <summary>预制体中 start/label 的文字控件，用来显示开始标签。</summary>
         [RevBind("start/label")] private Text _startLabel;
+        /// <summary>预制体中 level/label 的文字控件，用来显示关卡。</summary>
         [RevBind("level/label")] private Text _level;
+        /// <summary>预制体中 xpTrack/xpFill 对应的经验值填充节点，由面板在绑定阶段取得。</summary>
         [RevBind("xpTrack/xpFill")] private RectTransform _xpFill;
         /// <summary>现有预制体上的共用弹层节点。装配时把它交给节点级 Part。</summary>
         [RevBind("modal")] private GameObject _modal;
@@ -50,25 +61,34 @@ namespace RevGame.Endless
         private EndlessRunModalPart _runModal;
         /// <summary>右上角横幅：自动获得的升级 / 自动处理的事件用它弹一句话，2.8 秒后自己收起，不打断战斗。</summary>
         [RevBind("banner")] private GameObject _banner;
+        /// <summary>预制体中 banner/text 的文字控件，用来显示横幅。</summary>
         [RevBind("banner/text")] private Text _bannerText;
         /// <summary>
         /// 大横幅（领主来袭 / 领主击破后的强力增益）：右侧空白栏里一张木纹奖励卡，旋转回弹弹入、停留 4 秒再缩回。
         /// 放在棋盘右侧空栏，不遮挡任何棋子；颜色取自 Excel（EndlessBoon.ColorHex）。
         /// </summary>
         [RevBind("boon")] private GameObject _boon;
+        /// <summary>预制体中 boon/title 的文字控件，用来显示领主恩赐标题。</summary>
         [RevBind("boon/title")] private Text _boonTitle;
+        /// <summary>预制体中 boon/text 的文字控件，用来显示领主恩赐。</summary>
         [RevBind("boon/text")] private Text _boonText;
         /// <summary>手牌底图：平时用 UI_roleItem_imgBK，选中时换成带金光的 UI_roleItem_roleItem（由无尽资产生成器装配）。</summary>
         [SerializeField] private Sprite cardNormal;
+        /// <summary>保存手牌已选，供无尽界面读取。</summary>
         [SerializeField] private Sprite cardSelected;
         /// <summary>横幅已显示到第几条、显示到什么时候（真实时间）。</summary>
         private int _bannerSerial;
+        /// <summary>无尽界面用来判定横幅截止的时间点。</summary>
         private float _bannerUntil;
+        /// <summary>横幅，单位为秒。</summary>
         private const float BannerSeconds = 2.8f;
         /// <summary>大横幅停留时间（真实秒，纯表现节奏）。</summary>
         private const float MajorSeconds = 4f;
+        /// <summary>无尽界面用来判定领主恩赐截止的时间点。</summary>
         private float _boonUntil;
+        /// <summary>保存主要序号，供无尽界面读取。</summary>
         private int _majorSerial;
+        /// <summary>无尽界面场景或预制体中用于领主恩赐矩形的节点。</summary>
         private RectTransform _boonRect;
         /// <summary>大横幅默认的金色字（Excel 没给颜色时用，纯表现常量）。</summary>
         private static readonly Color BoonGold = new Color(1f, .86f, .42f);
@@ -77,49 +97,64 @@ namespace RevGame.Endless
         /// <summary>手牌的三部分：按钮本身、棋子头像、名字。下标就是手牌序号。</summary>
         /// <summary>手牌槽位：4 张（与 Excel HandLimit 对应的预制体结构，改上限需同时重建 HUD）。</summary>
         private readonly GameObject[] _cards = new GameObject[4];
+        /// <summary>保存手牌图像的一组值，由无尽界面按索引使用；保存手牌图标的一组值，由无尽界面按索引使用。</summary>
         private readonly Image[] _cardImages = new Image[4], _cardIcons = new Image[4];
+        /// <summary>保存手牌名称的一组值，由无尽界面按索引使用。</summary>
         private readonly Text[] _cardNames = new Text[4];
         /// <summary>结束或离开未保存结算的确认，随本局 HUD 清理。</summary>
         private GameConfirmation _runConfirmation;
 
         /// <summary>复用暂停摘要的字符缓冲，只在模态状态变化时拼接。</summary>
         private readonly StringBuilder _text = new StringBuilder(256);
+        /// <summary>保存场地，供无尽界面读取。</summary>
         private EndlessArena _arena;
+        /// <summary>跟踪无尽界面的开场是否成立。</summary>
         private bool _opening;
+        /// <summary>保存版本，供无尽界面读取。</summary>
         private int _version;
         /// <summary>上一次看到的错误，以及这条错误显示到什么时候。错误只显示 2.5 秒，不长期占屏幕。</summary>
         private string _lastError = "";
+        /// <summary>无尽界面用来判定错误截止的时间点。</summary>
         private float _errorUntil;
         /// <summary>面板已处理的拒绝序号，打开新局时以当前服务状态为起点。</summary>
         private int _seenRejectionSerial;
         /// <summary>上一次刷新看到的状态，只用来判断“变化了没有”以触发动画。</summary>
         private bool _bossShown, _startShown, _tipShown;
+        /// <summary>保存已显示关卡，供无尽界面读取；保存已显示手牌，供无尽界面读取；保存已显示已选，供无尽界面读取；保存已显示击杀，供无尽界面读取。</summary>
         private int _shownLevel, _shownCards = -1, _shownSelected = -1, _shownKills;
         /// <summary>暂停等模态状态的落屏输入。状态相同直接返回，避免反复拼装祝福和选项说明。</summary>
         private (EndlessPhase phase, int first, int second, int third, int eventKind, int circuit, int rerolls,
             int level, long score, int kills, int bosses, bool runSavePending, bool recordSavePending, bool scoreStopped) _modalStamp;
         /// <summary>顶栏文字上次使用的波次、向上取整的棋心血量、整秒与击杀数，默认空值需要刷新。</summary>
         private (int wave, int heart, int seconds, int kills)? _statusStamp;
+        /// <summary>保存已显示棋心，供无尽界面读取。</summary>
         private float _shownHeart = -1;
+        /// <summary>保存已显示提示，供无尽界面读取。</summary>
         private string _shownTip = "";
         /// <summary>三条进度条各自的缓动；新目标到来先停旧的，不叠加。</summary>
         private Tween _heartTween, _xpTween, _bossTween;
         /// <summary>开战按钮的呼吸动画（RevUIAnim.Breathe），按钮隐藏时停止。</summary>
         private RevUIAnimHandle _startBreath;
+        /// <summary>无尽界面场景或预制体中用于顶部的节点；无尽界面场景或预制体中用于关卡矩形的节点；无尽界面场景或预制体中用于提示矩形的节点；无尽界面场景或预制体中用于首领矩形的节点；无尽界面场景或预制体中用于开始矩形的节点。</summary>
         private RectTransform _top, _levelRect, _tipRect, _bossRect, _startRect;
+        /// <summary>保存暗化手牌，供无尽界面读取。</summary>
         private static readonly Color DimCard = new Color(.72f, .70f, .68f);
+        /// <summary>保存突破名称的一组值，由无尽界面按索引使用。</summary>
         private static readonly string[] BreakthroughNames =
         {
             "多重弩阵", "灼尽再燃", "棋心回响", "临阵换锋"
         };
+        /// <summary>保存词缀名称的一组值，由无尽界面按索引使用。</summary>
         private static readonly string[] AffixNames =
         {
             "双门奔袭", "碎盾潮", "潮汐冲锋", "断线精英"
         };
+        /// <summary>返回无尽界面的性能快照结果。</summary>
         public object PerformanceSnapshot()
         {
             return _arena == null ? null : _arena.Metrics();
         }
+        /// <summary>供无尽界面执行业务操作和读取状态的服务引用。</summary>
         private EndlessService Service
         {
             get
@@ -238,6 +273,7 @@ namespace RevGame.Endless
                 target.SetActive(visible);
             }
         }
+        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
         protected override void OnRefreshView()
         {
             EndlessRun run = Service.Run;
@@ -477,6 +513,7 @@ namespace RevGame.Endless
             Shake(_top, new Vector2(18, 8));
             _boonUntil = Time.unscaledTime + MajorSeconds;
         }
+        /// <summary>隐藏主要。</summary>
         private void HideMajor()
         {
             Show(_boon, false);
@@ -676,6 +713,7 @@ namespace RevGame.Endless
                 RevServices.GetRequired<GameFlow>().ReturnHome();
             }
         }
+        /// <summary>返回无尽界面的手牌结果。</summary>
         private void Card(int index)
         {
             if (_dragSuppressClick)
@@ -685,11 +723,13 @@ namespace RevGame.Endless
             Service.SelectCard(index);
             RefreshView();
         }
+        /// <summary>启动波次。</summary>
         [RevButtonClick("start")] private void StartWave()
         {
             Service.StartWave();
             RefreshView();
         }
+        /// <summary>执行暂停，处理本次无尽界面操作。</summary>
         [RevButtonClick("pause")] private void Pause()
         {
             Service.Pause();
@@ -722,22 +762,27 @@ namespace RevGame.Endless
             }
             RefreshView();
         }
+        /// <summary>把手牌 0 操作交给 Card，复用无尽界面的原有处理。</summary>
         [RevButtonClick("bottom/card0")] private void Card0()
         {
             Card(0);
         }
+        /// <summary>把手牌 1 操作交给 Card，复用无尽界面的原有处理。</summary>
         [RevButtonClick("bottom/card1")] private void Card1()
         {
             Card(1);
         }
+        /// <summary>把手牌 2 操作交给 Card，复用无尽界面的原有处理。</summary>
         [RevButtonClick("bottom/card2")] private void Card2()
         {
             Card(2);
         }
+        /// <summary>把手牌 3 操作交给 Card，复用无尽界面的原有处理。</summary>
         [RevButtonClick("bottom/card3")] private void Card3()
         {
             Card(3);
         }
+        /// <summary>把首领进度条已抵达操作交给 Shake，复用无尽界面的原有处理。</summary>
         private void BossBarArrived()
         {
             Shake(_bossRect, new Vector2(14, 6));
@@ -750,6 +795,7 @@ namespace RevGame.Endless
                 _startBreath = RevUIAnim.Breathe(_startRect, .7f, .96f, 1.04f, true);
             }
         }
+        /// <summary>停止呼吸。</summary>
         private void StopBreathing()
         {
             RevUIAnim.Stop(_startBreath);
@@ -772,10 +818,12 @@ namespace RevGame.Endless
         {
             _heartTween = null;
         }
+        /// <summary>清理经验值补间动画。</summary>
         private void ClearXpTween()
         {
             _xpTween = null;
         }
+        /// <summary>清理首领补间动画。</summary>
         private void ClearBossTween()
         {
             _bossTween = null;

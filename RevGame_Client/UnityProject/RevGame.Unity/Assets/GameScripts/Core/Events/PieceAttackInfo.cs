@@ -4,6 +4,7 @@
 // ============================================================
 namespace RevGame.Core
 {
+    /// <summary>在游戏配置中保存或提交棋子攻击信息用到的数据。</summary>
     public readonly struct PieceAttackInfo
     {
         /// <summary>攻击者唯一编号；同一棋子连击时可用它控制口号密度。</summary>

@@ -9,28 +9,40 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的战斗节奏相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         // 这四个字段属于当前回合，换轮先归零；图鉴保持只读，新援军通过现有属性出口继承。
         private float _combatAttackBonus, _combatDefenseBonus, _combatHasteBonus, _combatVitalityBonus;
+        /// <summary>远征对局用来判定下一个区域时刻的时间点；远征对局用来判定下一个炸弹时刻的时间点；远征对局用来判定区域起始时刻的时间点；远征对局用来判定炸弹冲击时刻的时间点。</summary>
         private float _nextRegionAt, _nextBombAt, _regionStartedAt, _bombImpactAt;
+        /// <summary>跟踪远征对局的区域生效是否成立；跟踪远征对局的炸弹生效是否成立。</summary>
         private bool _regionActive, _bombActive;
+        /// <summary>保存区域格子，供远征对局读取。</summary>
         private int _regionCell;
+        /// <summary>保存区域，供远征对局读取。</summary>
         private RegionPulseInfo _region;
+        /// <summary>保存炸弹，供远征对局读取。</summary>
         private EnergyBombInfo _bomb;
         // 一次施放只伤害一颗棋一次；2×2/3×3身体覆盖多格也不能重复乘伤害。
         private readonly HashSet<int> _regionHitIds = new HashSet<int>();
+        /// <summary>收集远征对局当前使用的节奏受击方条目。</summary>
         private readonly List<Piece> _pacingVictims = new List<Piece>(81);
+        /// <summary>收集远征对局当前使用的区域候选条目。</summary>
         private readonly List<BoardPos> _regionCandidates = new List<BoardPos>(81);
+        /// <summary>读取当前区域脉冲数量，由所属对象在状态变化时更新。</summary>
         public int RegionPulseCount
         {
             get; private set;
         }
+        /// <summary>读取当前能量炸弹数量，由所属对象在状态变化时更新。</summary>
         public int EnergyBombCount
         {
             get; private set;
         }
+        /// <summary>远征对局用来判定下一个应急时刻的时间点。</summary>
         private float _nextEmergencyAt;
+        /// <summary>读取当前应急支援数量，由所属对象在状态变化时更新。</summary>
         public int EmergencySupportCount
         {
             get; private set;
@@ -68,6 +80,7 @@ namespace RevGame.Services
             RevEvent.DispatchEvent<string>(Events.BattleEventTriggered, BattleEventCatalog.NameOf(kind));
             return true;
         }
+        /// <summary>应用战斗增益。</summary>
         private void ApplyCombatBuff(BattleEventKind kind, float bonus)
         {
             float cap = Balance.CombatBuffCap;

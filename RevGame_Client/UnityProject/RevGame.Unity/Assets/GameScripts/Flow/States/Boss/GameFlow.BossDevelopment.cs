@@ -7,6 +7,7 @@ using Revolution;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的首领开发相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         /// <summary>只允许在隔离测试首页设置固定种子，避免测试配置影响正式存档或已开始的关卡。</summary>

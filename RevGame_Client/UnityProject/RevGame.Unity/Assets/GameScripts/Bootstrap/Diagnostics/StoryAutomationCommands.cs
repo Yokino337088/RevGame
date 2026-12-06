@@ -10,9 +10,13 @@ namespace RevGame.Bootstrap
     /// <summary>剧情/教程自动化契约。查询无副作用，动作复用玩家入口；Bootstrap成对注册与注销。</summary>
     public static class StoryAutomationCommands
     {
+        /// <summary>保存所有者，供诊断用例读取。</summary>
         private static readonly object Owner = new object();
+        /// <summary>保存积分隔离，供诊断用例读取。</summary>
         private static System.IDisposable _scoreIsolation;
+        /// <summary>空状态使用的固定文字或标识。</summary>
         private const string Empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+        /// <summary>将本模块的处理入口登记到对应服务。</summary>
         public static void Register()
         {
             // 教学已在真实战斗中运行，测试会产生积分；租用服务已有隔离区，退出时释放，不碰生产存档。
@@ -116,6 +120,7 @@ namespace RevGame.Bootstrap
             /// <summary>手牌的唯一编号，打出或换牌后旧编号不再生效。</summary>
             public int cardId;
         }
+        /// <summary>撤销本模块登记的处理入口。</summary>
         public static void Unregister()
         {
 #if UNITY_EDITOR
@@ -130,11 +135,15 @@ namespace RevGame.Bootstrap
         [System.Serializable]
         private sealed class PresentationArgs
         {
+            /// <summary>保存测试夹具，供诊断用例读取。</summary>
             public string fixture;
+            /// <summary>保存偏移 Y，供诊断用例读取。</summary>
             public float offsetY;
+            /// <summary>保存时间，供诊断用例读取。</summary>
             public float time;
         }
 #endif
+        /// <summary>返回诊断用例的已接单结果。</summary>
         private static object Accepted(bool value)
         {
             return new Dictionary<string, object> { ["accepted"] = value };
@@ -144,18 +153,26 @@ namespace RevGame.Bootstrap
         [System.Serializable]
         private sealed class BackgroundArgs
         {
+            /// <summary>保存章节，供诊断用例读取。</summary>
             public int chapter;
         }
+        /// <summary>集中保存格子参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [System.Serializable]
         private sealed class CellArgs
         {
-            public int x; public int y;
+            /// <summary>诊断用例使用的 X 轴坐标。</summary>
+            public int x;
+            // 诊断用例使用的 Y 轴坐标。
+            public int y;
         }
+        /// <summary>集中保存预览参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [System.Serializable]
         private sealed class PreviewArgs
         {
+            /// <summary>保存标识，供诊断用例读取。</summary>
             public string id;
         }
+        /// <summary>返回诊断用例的总量生命值结果。</summary>
         private static int TotalHp(IReadOnlyList<RevGame.Pieces.Piece> pieces)
         {
             int total = 0;
@@ -241,6 +258,7 @@ namespace RevGame.Bootstrap
                 ["focusVisible"] = focus.enabled
             };
         }
+        /// <summary>汇总诊断用例当前可观察的状态，供诊断或显示读取。</summary>
         private static object State()
         {
             var flow = RevServices.GetRequired<GameFlow>();

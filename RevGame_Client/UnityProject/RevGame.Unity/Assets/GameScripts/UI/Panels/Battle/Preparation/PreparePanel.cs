@@ -13,27 +13,33 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
+    /// <summary>准备面板负责装配显示与按钮，业务状态从所属流程读取。</summary>
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal, CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed class PreparePanel : RevUIPanel
     {
+        /// <summary>由面板绑定阶段填入的提示文字控件引用。</summary>
         [RevBind]
         private Text _hintText;
         /// <summary>普通提示的底板，教学时与普通提示一起隐藏。</summary>
         private UnityEngine.GameObject _hintPlate;
         /// <summary>复用的禁用手牌点击反馈，和准备面板同寿命。</summary>
         private Action<int> _rejectedTutorialCard;
+        /// <summary>由面板绑定阶段填入的就绪按钮控件引用。</summary>
         [RevBind]
         private Button _btnReady;
+        /// <summary>由面板绑定阶段填入的跳过按钮控件引用。</summary>
         [RevBind]
         private Button _btnSkip;
         /// <summary>缓存末轮跳过按钮的标题，按业务许可与实际加成更新。</summary>
         private Text _skipLabel;
+        /// <summary>由面板绑定阶段填入的眼位按钮控件引用。</summary>
         [RevBind]
         private Button _btnEye;
         // RevBind 按字段名寻找 btnRefresh 节点，预制体由项目 MCP 装配工具生成。
         [RevBind] private Button _btnRefresh;
         // 仅本次重画使用翻牌；普通血量/选择刷新不能反复重启动画。
         private bool _refreshAnimation;
+        /// <summary>保存手牌的一组值，由远征战斗界面按索引使用。</summary>
         private CardItem[] _cards;
         /// <summary>开始战斗按钮的文字，绑定时从现有预制体取一次。</summary>
         private Text _readyLabel;
@@ -49,6 +55,7 @@ namespace RevGame.UI
         private int _shownHandCount = int.MinValue;
         /// <summary>上次显示的眼位石数量，未绘制时是 int.MinValue。</summary>
         private int _shownEyeStones = int.MinValue;
+        /// <summary>跟踪远征战斗界面的任一手牌翻动中是否成立。</summary>
         private bool AnyCardFlipping
         {
             get
@@ -92,6 +99,7 @@ namespace RevGame.UI
             RevEvent.AddEventListener(Events.SelectionChanged, RefreshView, owner: this);
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnPrepare, owner: this);
         }
+        /// <summary>复位回合手牌。</summary>
         private void ResetRoundCards()
         {
             _refreshAnimation = false;
@@ -102,11 +110,13 @@ namespace RevGame.UI
                 card.ResetForRound();
             }
         }
+        /// <summary>在准备回调中更新远征战斗界面相关状态。</summary>
         private void OnPrepare(int round)
         {
             ResetRoundCards();
             RefreshView();
         }
+        /// <summary>面板关闭时收尾本页持有的显示状态和监听。</summary>
         protected override void OnClose()
         {
             RevTimer.CancelAllOf(this);
@@ -224,12 +234,14 @@ namespace RevGame.UI
             _hintStamp = stamp;
         }
 
+        /// <summary>在手牌已重抽回调中更新远征战斗界面相关状态。</summary>
         private void OnHandRerolled()
         {
             _refreshAnimation = true;
             RefreshView();
             _refreshAnimation = false;
         }
+        /// <summary>在刷新点击回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("btnRefresh")]
         private void OnRefreshClick()
         {
@@ -245,31 +257,37 @@ namespace RevGame.UI
         {
             SelectCardSlot(nodeName);
         }
+        /// <summary>收到手牌 1 后把操作转交 SelectCardSlot，由它统一推进远征战斗界面。</summary>
         [RevButtonClick("card1")]
         private void OnCard1(string nodeName)
         {
             SelectCardSlot(nodeName);
         }
+        /// <summary>收到手牌 2 后把操作转交 SelectCardSlot，由它统一推进远征战斗界面。</summary>
         [RevButtonClick("card2")]
         private void OnCard2(string nodeName)
         {
             SelectCardSlot(nodeName);
         }
+        /// <summary>收到手牌 3 后把操作转交 SelectCardSlot，由它统一推进远征战斗界面。</summary>
         [RevButtonClick("card3")]
         private void OnCard3(string nodeName)
         {
             SelectCardSlot(nodeName);
         }
+        /// <summary>收到手牌 4 后把操作转交 SelectCardSlot，由它统一推进远征战斗界面。</summary>
         [RevButtonClick("card4")]
         private void OnCard4(string nodeName)
         {
             SelectCardSlot(nodeName);
         }
+        /// <summary>收到手牌 5 后把操作转交 SelectCardSlot，由它统一推进远征战斗界面。</summary>
         [RevButtonClick("card5")]
         private void OnCard5(string nodeName)
         {
             SelectCardSlot(nodeName);
         }
+        /// <summary>选择手牌槽位。</summary>
         private void SelectCardSlot(string nodeName)
         {
             foreach (CardItem card in _cards)
@@ -282,6 +300,7 @@ namespace RevGame.UI
                 }
             }
         }
+        /// <summary>在就绪点击回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("btnReady")]
         private void OnReadyClick()
         {
@@ -300,11 +319,13 @@ namespace RevGame.UI
                 RevLogic.Get<BattleLogic>().SkipRound();
             }
         }
+        /// <summary>在眼位点击回调中更新远征战斗界面相关状态。</summary>
         [RevButtonClick("btnEye")]
         private void OnEyeClick()
         {
             RevLogic.Get<BattleLogic>().SelectEyeStone();
         }
+        /// <summary>面板释放时归还自己持有的资源并解除绑定。</summary>
         protected override void OnRelease()
         {
             foreach (CardItem card in _cards)

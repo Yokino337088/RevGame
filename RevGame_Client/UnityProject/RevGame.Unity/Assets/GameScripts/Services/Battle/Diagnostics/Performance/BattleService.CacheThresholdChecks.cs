@@ -13,6 +13,7 @@ using RevGame.Data;
 using RevGame.Pieces;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的缓存阈值检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>返回CSV，只在全部计时结束后生成；rounds/iterations是测试工作量，不修改玩法配置。</summary>

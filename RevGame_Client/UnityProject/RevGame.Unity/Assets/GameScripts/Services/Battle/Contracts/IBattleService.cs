@@ -53,6 +53,7 @@ namespace RevGame.Services
         long HelperProtectionHealing { get; }
         /// <summary>帮手成长传递的远程普攻/攻速加成，均为无量纲比例，受Excel上限约束。</summary>
         float HelperRangedAttackBonus { get; }
+        /// <summary>提供远征对局中通关辅助角色远程速度加成的当前值。</summary>
         float HelperRangedSpeedBonus { get; }
         /// <summary>主动移除存活己方棋，不返还手牌或积分；最后一颗移除仍会真实失败。</summary>
         bool RemovePlayerPiece(int id);
@@ -61,9 +62,13 @@ namespace RevGame.Services
 
         /// <summary>本回合积分换回合清零；永久总积分在本机跨挑战保存；倍率随进度和存活棋数变化。</summary>
         long RoundScore { get; }
+        /// <summary>提供远征对局中章节积分的当前值。</summary>
         long ChapterScore { get; }
+        /// <summary>提供远征对局中存续时长积分的当前值。</summary>
         long LifetimeScore { get; }
+        /// <summary>提供远征对局中积分倍率的当前值。</summary>
         float ScoreMultiplier { get; }
+        /// <summary>执行提交待处理项积分，处理本次远征对局操作。</summary>
         void FlushScore();
         // ---------------- 只读状态（界面/GM 观察用，不能从这里改数据） ----------------
         /// <summary>阶段增益与定时支援的开关；最后单棋治疗保护独立生效，所有伤害仍走统一出口。</summary>

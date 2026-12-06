@@ -21,66 +21,110 @@ namespace RevGame.Pvp.Networking
     {
         // 这些是协议结构上限，不是策划数值：限制陌生局域网报文造成的内存、队列与解析开销。
         private const string Magic = "RevGame.Go9.LAN";
+        /// <summary>局域网发现和控制消息采用的版本值。</summary>
         private const int ProtocolVersion = 1;
+        /// <summary>局域网发现单个数据报的最大字节数。</summary>
         private const int MaxDatagramBytes = 2048;
+        /// <summary>业务消息正文的最大字节数。</summary>
         private const int MaxPayloadBytes = 8192;
+        /// <summary>完整线协议包的最大字节数，包含外层编码开销。</summary>
         private const int MaxWireBytes = 16384;
+        /// <summary>本实例允许保留的局域网对端记录上限。</summary>
         private const int MaxPeers = 64;
         /// <summary>为多网卡设备保留最近见过的路线，同时限制发现端口收到的不同地址数量。</summary>
         private const int MaxObservedEndpoints = MaxPeers * 4;
+        /// <summary>一次轮询最多处理的包数，把剩余工作留给后续轮询。</summary>
         private const int MaxPacketsPerPoll = 32;
+        /// <summary>发送等待队列的条数上限，避免掉线时堆积消息。</summary>
         private const int MaxQueuedMessages = 32;
 
+        /// <summary>启动本实例时采用的发现地址、端口和匹配参数。</summary>
         private readonly LanPeerOptions _options;
+        /// <summary>本轮局域网发现积累的可见对端列表。</summary>
         private readonly List<LanPeerInfo> _peers = new List<LanPeerInfo>();
         /// <summary>按设备、本次来源 IP 和控制端口记录发现时间，供邀请校验；一台设备仍只显示一行。</summary>
         private readonly Dictionary<(string Id, IPAddress Address, int Port), double> _observedEndpoints =
             new Dictionary<(string, IPAddress, int), double>();
         /// <summary>清理路线时先收集过期键，避免枚举字典时修改它。</summary>
         private readonly List<(string Id, IPAddress Address, int Port)> _expiredEndpoints = new List<(string, IPAddress, int)>();
+        /// <summary>广播发现请求时使用的端点集合。</summary>
         private readonly List<IPEndPoint> _broadcasts = new List<IPEndPoint>();
+        /// <summary>已编码、等待发送到对端的业务消息。</summary>
         private readonly Queue<byte[]> _outbox = new Queue<byte[]>();
+        /// <summary>发现数据报的接收缓冲，容量与单包上限一致。</summary>
         private readonly byte[] _udpBuffer = new byte[MaxDatagramBytes];
+        /// <summary>拒绝无效字节的 UTF-8 解码器，供解析收到的控制消息使用。</summary>
         private readonly UTF8Encoding _utf8 = new UTF8Encoding(false, true);
+        /// <summary>负责发现与广播消息收发的套接字。</summary>
         private Socket _discovery;
+        /// <summary>用于局域网控制交互的独立套接字。</summary>
         private Socket _control;
+        /// <summary>承载可靠对战连接的 Unity Transport 驱动。</summary>
         private NetworkDriver _driver;
+        /// <summary>发送有序、可靠业务消息时使用的传输管线。</summary>
         private NetworkPipeline _reliable;
+        /// <summary>保存连接，供对战会话读取。</summary>
         private NetworkConnection _connection;
+        /// <summary>保存预期对端，供对战会话读取。</summary>
         private LanPeerInfo _expectedPeer;
+        /// <summary>保存名称，供对战会话读取。</summary>
         private string _name;
+        /// <summary>保存票据，供对战会话读取。</summary>
         private string _ticket;
+        /// <summary>保存已拒绝票据，供对战会话读取。</summary>
         private string _rejectedTicket;
+        /// <summary>对战会话用来判定已拒绝截止的时间点。</summary>
         private double _rejectedUntil;
+        /// <summary>保存下一个播报，供对战会话读取。</summary>
         private double _nextAnnounce;
         /// <summary>大厅和空闲局域网页可被发现。只有按下搜索后才主动广播。</summary>
         private bool _listenOnly;
+        /// <summary>保存下一个邀请，供对战会话读取。</summary>
         private double _nextInvite;
+        /// <summary>保存截止时间，供对战会话读取。</summary>
         private double _deadline;
+        /// <summary>跟踪对战会话的已接单邀请是否成立。</summary>
         private bool _acceptedInvitation;
+        /// <summary>跟踪对战会话的已发送认证是否成立。</summary>
         private bool _sentAuthentication;
+        /// <summary>跟踪对战会话的已释放是否成立。</summary>
         private bool _disposed;
+        /// <summary>保存传输端口，供对战会话读取。</summary>
         private int _transportPort;
 
         /// <summary>主界面只观察这些值；网络回包不直接修改任何 UI 或棋盘。</summary>
         public IReadOnlyList<LanPeerInfo> Peers => _peers;
+        /// <summary>读取当前收到的邀请，由所属对象在状态变化时更新。</summary>
         public LanPeerInfo IncomingInvitation { get; private set; }
+        /// <summary>提供对战会话中本地标识的当前值。</summary>
         public string LocalId { get; } = Guid.NewGuid().ToString("N");
+        /// <summary>标记是否已连接。</summary>
         public bool IsConnected { get; private set; }
+        /// <summary>标记是否主方。</summary>
         public bool IsHost { get; private set; }
+        /// <summary>判断此刻是否处于发现中状态。</summary>
         public bool IsDiscovering => _control != null && !_disposed;
         /// <summary>是否正在主动广播和展示搜索结果。被动接收者仍保持同一个控制端口。</summary>
         public bool IsSearching => IsDiscovering && !_listenOnly;
+        /// <summary>读取当前状态，由所属对象在状态变化时更新。</summary>
         public string Status { get; private set; } = "尚未搜索局域网设备";
+        /// <summary>读取当前上次错误，由所属对象在状态变化时更新。</summary>
         public string LastError { get; private set; } = string.Empty;
+        /// <summary>对战会话读取的本地控制端口，由当前实例提供。</summary>
         public int LocalControlPort => _control == null ? 0 : ((IPEndPoint)_control.LocalEndPoint).Port;
+        /// <summary>沿用传输端口作为当前本地传输端口，从同一处读取该值。</summary>
         public int LocalTransportPort => _transportPort;
 
+        /// <summary>已变化发生时向订阅者发出的通知。</summary>
         public event Action Changed;
+        /// <summary>已连接发生时向订阅者发出的通知。</summary>
         public event Action<bool> Connected;
+        /// <summary>消息内容已收到发生时向订阅者发出的通知。</summary>
         public event Action<string> PayloadReceived;
+        /// <summary>已断开发生时向订阅者发出的通知。</summary>
         public event Action<string> Disconnected;
 
+        /// <summary>用给定的可选项建立局域网对端传输的初始状态。</summary>
         public LanPeerTransport(LanPeerOptions options)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -232,6 +276,7 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
+        /// <summary>取消邀请。</summary>
         public void CancelInvitation()
         {
             if (_expectedPeer == null || IsConnected)
@@ -333,8 +378,10 @@ namespace RevGame.Pvp.Networking
             _broadcasts.Clear();
         }
 
+        /// <summary>对战会话读取的当前时刻，由当前实例提供。</summary>
         private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
+        /// <summary>返回对战会话的新套接字结果。</summary>
         private static Socket NewSocket()
         {
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -343,6 +390,7 @@ namespace RevGame.Pvp.Networking
             return socket;
         }
 
+        /// <summary>返回对战会话的清理名称结果。</summary>
         private static string SanitizeName(string name)
         {
             var result = new StringBuilder();
@@ -372,6 +420,7 @@ namespace RevGame.Pvp.Networking
             return result.Length == 0 ? "围棋玩家" : result.ToString();
         }
 
+        /// <summary>关闭套接字。</summary>
         private void CloseSockets()
         {
             _discovery?.Dispose();

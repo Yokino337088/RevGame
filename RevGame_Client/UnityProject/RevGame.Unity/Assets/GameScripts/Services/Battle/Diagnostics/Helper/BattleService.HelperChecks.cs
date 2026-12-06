@@ -19,6 +19,7 @@ namespace RevGame.Services
             return BeginCampaignAtRound(chapter, round);
         }
 #endif
+        /// <summary>验证通关辅助角色规则。</summary>
         public static void VerifyHelperRules(Action<bool, string> check)
         {
             VerifyHelperBossCadence(check);
@@ -254,6 +255,7 @@ namespace RevGame.Services
             (side == GameSide.Player ? _playerPieces : _enemyPieces).Add(piece);
             return piece;
         }
+        /// <summary>启动通关辅助角色新鲜度远征适用检查。</summary>
         private bool BeginHelperFreshCampaignForCheck(int chapter)
         {
             return BeginCampaignAtRound(chapter, 1);

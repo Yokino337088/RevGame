@@ -13,39 +13,57 @@ namespace RevGame.Pvp
     [RevPoolPrefab("Pvp", "PvpBoardView", Group = RevResGroup.Battle)]
     public sealed partial class PvpBoardView : MonoBehaviour
     {
+        /// <summary>保存棋盘渲染器，供围棋棋盘表现读取。</summary>
         [SerializeField] private MeshRenderer boardRenderer;
+        /// <summary>保存背景渲染器，供围棋棋盘表现读取。</summary>
         [SerializeField] private MeshRenderer backgroundRenderer;
+        /// <summary>保存格子的一组值，由围棋棋盘表现按索引使用。</summary>
         private readonly Vector4[] _cells = new Vector4[81];
+        /// <summary>保存标记的一组值，由围棋棋盘表现按索引使用。</summary>
         private readonly Vector4[] _marks = new Vector4[81];
+        /// <summary>保存气数的一组值，由围棋棋盘表现按索引使用。</summary>
         private readonly int[] _liberties = new int[81];
+        /// <summary>保存分析，供围棋棋盘表现读取。</summary>
         private readonly GoBoardAnalysis _analysis = new GoBoardAnalysis();
+        /// <summary>保存眼位闪现帧的一组值，由围棋棋盘表现按索引使用。</summary>
         [SerializeField] private Sprite[] eyeBlinkFrames;
         // 棋盘Shader不经过SpriteRenderer，预先取四张图集副本，避免运行时反复找帧。
         private readonly Sprite[] _packedEyeFrames = new Sprite[4];
+        /// <summary>保存眼位帧，供围棋棋盘表现读取。</summary>
         private int _eyeFrame = -1;
+        /// <summary>保存 analyzed 核心，供围棋棋盘表现读取。</summary>
         private GoCore _analyzedCore;
+        /// <summary>保存上一个眼位，供围棋棋盘表现读取。</summary>
         private GoPointSet _previousEyes;
+        /// <summary>保存眼位图集版本，供围棋棋盘表现读取。</summary>
         private int _eyeAtlasVersion;
+        /// <summary>读取当前眼位版本，由所属对象在状态变化时更新。</summary>
         public int EyeVersion
         {
             get;
             private set;
         }
+        /// <summary>读取当前可见眼位数量，由所属对象在状态变化时更新。</summary>
         internal int VisibleEyeCount
         {
             get;
             private set;
         }
+        /// <summary>读取当前可见领地数量，由所属对象在状态变化时更新。</summary>
         internal int VisibleTerritoryCount
         {
             get;
             private set;
         }
+        /// <summary>围棋棋盘表现读取的眼位已打包，由当前实例提供。</summary>
         internal bool EyePacked => _eyeFrame >= 0 && _packedEyeFrames[_eyeFrame] != null && _packedEyeFrames[_eyeFrame].packed;
+        /// <summary>围棋棋盘表现读取的眼位帧名称，由当前实例提供。</summary>
         internal string EyeFrameName => _eyeFrame < 0 ? "" : eyeBlinkFrames[_eyeFrame].name;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取当前眼位帧已见，由所属对象在状态变化时更新。</summary>
         internal int EyeFramesSeen { get; private set; }
 #endif
+        /// <summary>围棋棋盘表现读取的着色器就绪，由当前实例提供。</summary>
         internal bool ShaderReady => Ready && boardRenderer.sharedMaterial.shader.isSupported;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>以正在绘制的棋盘网格边界校验 HUD，避免把预制体参考坐标误当成屏幕尺寸。</summary>
@@ -60,6 +78,7 @@ namespace RevGame.Pvp
             return RevGame.UI.GameMobileLayout.InspectBoardControls(panel, _camera, board, paths);
         }
 
+        /// <summary>复制气标记适用检查。</summary>
         internal int[] CopyLibertyMarksForCheck()
         {
             var marks = new int[GoCore.PointCount];
@@ -70,20 +89,32 @@ namespace RevGame.Pvp
             return marks;
         }
 #endif
+        /// <summary>保存棋盘阻挡，供围棋棋盘表现读取；保存背景阻挡，供围棋棋盘表现读取。</summary>
         private MaterialPropertyBlock _boardBlock, _backgroundBlock;
+        /// <summary>缓存着色器属性 _AnalysisPoint 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int AnalysisPointId = Shader.PropertyToID("_AnalysisPoint");
+        /// <summary>缓存着色器属性 _AnalysisStarted 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int AnalysisStartedId = Shader.PropertyToID("_AnalysisStarted");
+        /// <summary>保存分析点位，供围棋棋盘表现读取。</summary>
         private int _analysisPoint = -1;
+        /// <summary>保存分析已开始，供围棋棋盘表现读取。</summary>
         private float _analysisStarted;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>围棋棋盘表现读取的可见分析点位，由当前实例提供。</summary>
         internal int VisibleAnalysisPoint => isActiveAndEnabled ? _analysisPoint : -1;
+        /// <summary>围棋棋盘表现读取的分析着色器就绪，由当前实例提供。</summary>
         internal bool AnalysisShaderReady => ShaderReady && boardRenderer.sharedMaterial.HasProperty(AnalysisPointId);
 #endif
+        /// <summary>保存修订序号，供围棋棋盘表现读取；保存 hover，供围棋棋盘表现读取；保存宽度，供围棋棋盘表现读取；保存高度，供围棋棋盘表现读取。</summary>
         private int _revision = -1, _hover = -1, _width, _height;
+        /// <summary>保存布局视口，供围棋棋盘表现读取。</summary>
         private Rect _layoutViewport;
+        /// <summary>保存相机，供围棋棋盘表现读取。</summary>
         private Camera _camera;
+        /// <summary>跟踪围棋棋盘表现的就绪是否成立。</summary>
         public bool Ready { get { return boardRenderer != null && backgroundRenderer != null && boardRenderer.sharedMaterial != null && backgroundRenderer.sharedMaterial != null && eyeBlinkFrames != null && eyeBlinkFrames.Length == 4 && eyeBlinkFrames[0] != null; } }
 
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             _camera = Camera.main;
@@ -174,6 +205,7 @@ namespace RevGame.Pvp
             _backgroundBlock.SetFloat("_Aspect", art.x / art.y);
             backgroundRenderer.SetPropertyBlock(_backgroundBlock);
         }
+        /// <summary>读取输入。</summary>
         private void ReadInput(PvpService service)
         {
             PvpPanel panel = RevUI.Get<PvpPanel>();
@@ -320,12 +352,14 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>返回围棋棋盘表现的 Analyze 棋盘结果。</summary>
         private void AnalyzeBoard(GoCore core, bool live)
         {
             if (ReferenceEquals(core, _analyzedCore))
             {
                 return;
             }
+            // 棋局实例变化才刷新整个分析缓冲，用户反馈与地盘、眼位使用同一份分析。
             core.Analyze(_analysis);
             _analyzedCore = core;
             if (live && core.Phase == GoPhase.Playing)
@@ -346,6 +380,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>绑定眼位贴图。</summary>
         private void BindEyeTexture()
         {
             // 与六章一致：平时睁眼，短时依次闭合再睁开。整张棋盘共用时钟和图集UV。
@@ -368,6 +403,7 @@ namespace RevGame.Pvp
             _boardBlock.SetVector("_EyeUv", DataUtility.GetOuterUV(sprite));
         }
 
+        /// <summary>绑定眼位帧。</summary>
         internal void BindEyeFrames(GameSpriteAtlasService.ScopedAtlasLease atlas)
         {
             ReleaseEyeFrames();
@@ -385,6 +421,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>归还眼位帧。</summary>
         internal void ReleaseEyeFrames()
         {
             for (int i = 0; i < _packedEyeFrames.Length; i++)
@@ -398,11 +435,13 @@ namespace RevGame.Pvp
             _eyeFrame = -1;
         }
 
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             ReleaseEyeFrames();
         }
 
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             _revision = -1;

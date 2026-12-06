@@ -6,16 +6,22 @@ using UnityEngine;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战面板中的导航相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpPanel
     {
+        /// <summary>跟踪对战界面的战斗可见是否成立；跟踪对战界面的战斗转场是否成立。</summary>
         private bool _battleVisible, _battleTransition;
+        /// <summary>保存已见状态，供对战界面读取。</summary>
         private string _seenStatus = "";
         /// <summary>切菜单或开始对局都会更新版本，旧开窗票据不能重写当前菜单。</summary>
         private int _menuVersion;
+        /// <summary>读取当前菜单，由所属对象在状态变化时更新。</summary>
         public string Menu { get; private set; } = "Entry";
         /// <summary>这一轮菜单请求的时间线，供程序判断是否已经交付。</summary>
         internal RevUIOpenTicket MenuTicket { get; private set; }
+        /// <summary>跟踪对战界面的战斗可见是否成立。</summary>
         public bool BattleVisible { get { return _battleVisible; } }
+        /// <summary>对战界面读取的战斗就绪，由当前实例提供。</summary>
         internal bool BattleReady => _battleVisible && !_battleTransition;
 
         /// <summary>邀请沿用HUD已绑定的真实回调；发现页位于Popup层，临时挂到该页上，避免被不透明背景遮挡。</summary>
@@ -220,12 +226,14 @@ namespace RevGame.Pvp
             RevUI.CloseGroup("PvpMenu");
         }
 
+        /// <summary>接受邀请。</summary>
         [RevButtonClick("accept")]
         private void AcceptInvitation()
         {
             Run(() => Service.ReplyInvitation(true));
         }
 
+        /// <summary>把拒绝邀请操作交给 Run，复用对战界面的原有处理。</summary>
         [RevButtonClick("decline")]
         private void DeclineInvitation()
         {

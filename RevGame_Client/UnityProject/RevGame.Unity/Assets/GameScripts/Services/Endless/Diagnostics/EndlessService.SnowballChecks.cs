@@ -14,8 +14,10 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的滚动成长检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
+        /// <summary>检查滚动成长规则。</summary>
         public static object CheckSnowballRules()
         {
             var passed = new List<string>();
@@ -152,6 +154,7 @@ namespace RevGame.Endless
             RewardEnemy(6);
             return true;
         }
+        /// <summary>返回无尽对局的空闲槽位结果。</summary>
         private static int FreeSlot(EndlessService s)
         {
             for (int i = 0; i < s.Horde.Length; i++)
@@ -163,6 +166,7 @@ namespace RevGame.Endless
             }
             return -1;
         }
+        /// <summary>返回无尽对局的空闲格子结果。</summary>
         private static BoardPos FreeCell(EndlessService s)
         {
             for (int y = 0; y < 9; y++)
@@ -178,6 +182,7 @@ namespace RevGame.Endless
             }
             throw new InvalidOperationException("夹具找不到空格");
         }
+        /// <summary>返回无尽对局的领主恩赐总和结果。</summary>
         private static float BoonSum(EndlessRun run)
         {
             return run.boonAttack + run.boonSpeed + run.boonHealth + run.boonAura + run.boonCombo;

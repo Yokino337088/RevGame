@@ -14,6 +14,7 @@ namespace RevGame.Battle
         public readonly int PieceId;
         /// <summary>目标身体左下格，单位为棋盘格；规划已检查整个身体占格。</summary>
         public readonly BoardPos Position;
+        /// <summary>用给定的棋子标识、位置建立阵型移动的初始状态。</summary>
         public FormationMove(int pieceId, BoardPos position)
         {
             PieceId = pieceId;

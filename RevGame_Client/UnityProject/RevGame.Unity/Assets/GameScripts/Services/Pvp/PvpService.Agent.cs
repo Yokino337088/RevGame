@@ -4,6 +4,7 @@ using RevGame.Pvp.Agent;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战服务中的 AI 助手相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
         /// <summary>设置归常驻服务所有。网页使用当前 Player 内存，原生宿主按平台恢复持久配置。</summary>
@@ -11,32 +12,45 @@ namespace RevGame.Pvp
         {
             get;
         } = new PvpAgentSettings();
+        /// <summary>跟踪对战会话的 AI 助手控制 HumanSeat 是否成立。</summary>
         public bool AgentControlsHumanSeat
         {
             get;
             private set;
         }
+        /// <summary>读取当前 AI 助手状态，由所属对象在状态变化时更新。</summary>
         public string AgentStatus
         {
             get;
             private set;
         } = "Agent 未启用";
+        /// <summary>保存 AI 助手请求，供对战会话读取。</summary>
         private IGoAgentRequest _agentRequest;
+        /// <summary>保存 AI 助手位置，供对战会话读取。</summary>
         private GoAgentPosition _agentPosition;
+        /// <summary>保存 AI 助手代次，供对战会话读取。</summary>
         private int _agentGeneration;
+        /// <summary>保存请求代次，供对战会话读取。</summary>
         private int _requestGeneration;
+        /// <summary>保存请求阵营，供对战会话读取。</summary>
         private GoSide _requestSide;
+        /// <summary>保存请求已开始，供对战会话读取。</summary>
         private double _requestStarted;
         // 工程通信护栏，防平台HTTP超时未回调；不改变导表的对局计时规则。
         private const double DecisionDeadlineSeconds = 60;
+        /// <summary>保存决策预算，供对战会话读取。</summary>
         private double _decisionBudget;
+        /// <summary>保存连续失败，供对战会话读取。</summary>
         private int _consecutiveFailures;
+        /// <summary>对战会话用来判定冷却时间截止的时间点。</summary>
         private double _cooldownUntil;
+        /// <summary>读取当前 AI 助手上次失败，由所属对象在状态变化时更新。</summary>
         public string AgentLastFailure
         {
             get;
             private set;
         } = "";
+        /// <summary>AI 助手上次，单位为秒。</summary>
         public double AgentLastSeconds
         {
             get;
@@ -45,7 +59,9 @@ namespace RevGame.Pvp
 
         // 每个服务只拥有自己的观测列表；上限防长局常驻增长，导出入口不读取设置对象。
         private readonly List<Dictionary<string, object>> _agentTrace = new List<Dictionary<string, object>>();
+        /// <summary>对战会话读取的 AI 助手跟踪，由当前实例提供。</summary>
         public IReadOnlyList<Dictionary<string, object>> AgentTrace => _agentTrace;
+        /// <summary>执行跟踪 AI 助手，处理本次对战会话操作。</summary>
         private void TraceAgent(string outcome, string reason, string action = "")
         {
             var metrics = _agentRequest as IGoAgentMetrics;
@@ -85,8 +101,11 @@ namespace RevGame.Pvp
         }
         // 失败仅回退当前一手，下个回合可重新请求。序号避免每帧重复付费重试。
         private int _fallbackSequence = -1;
+        /// <summary>保存备用阵营，供对战会话读取。</summary>
         private GoSide _fallbackSide;
+        /// <summary>保存 AI 助手请求工厂，供对战会话读取。</summary>
         internal Func<PvpAgentSettings, GoAgentPosition, IGoAgentRequest> AgentRequestFactory = DeepSeekGoRequest.Start;
+        /// <summary>对战会话读取的使用云端对手，由当前实例提供。</summary>
         private bool UseCloudOpponent => IsComputerGame && AgentSettings.Enabled;
 
         /// <summary>只有联机自己的座位可托管；本地人机玩家永远手动，电脑只控制白方。</summary>
@@ -182,6 +201,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>取消 AI 助手。</summary>
         private void CancelAgent()
         {
             CancelHint();
@@ -338,6 +358,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>应用 AI 助手备用。</summary>
         private void ApplyAgentFallback(GoSide side)
         {
             if (Core.Phase == GoPhase.Scoring)

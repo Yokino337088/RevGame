@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的首领胜利相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         /// <summary>致死后主将不在存活字典，独立保留一份演出视图，不参与占格/攻击/HP刷新。</summary>
@@ -12,6 +13,7 @@ namespace RevGame.View
         private int _victoryBossId;
         /// <summary>GM退场预览借活棋，结束归还原视图；正式死亡才从池归还，不能把预览变成真实击杀。</summary>
         private bool _victoryBossPreview;
+        /// <summary>提供棋盘表现中胜利首领视图的当前值。</summary>
         public PieceView VictoryBossView
         {
             get
@@ -19,6 +21,7 @@ namespace RevGame.View
                 return _victoryBoss;
             }
         }
+        /// <summary>标记是否具备胜利首领视图。</summary>
         public bool HasVictoryBossView
         {
             get
@@ -26,6 +29,7 @@ namespace RevGame.View
                 return _victoryBoss != null;
             }
         }
+        /// <summary>返回棋盘表现的停留胜利首领结果。</summary>
         private bool HoldVictoryBoss(PieceView view)
         {
             if (!view.IsKingVisual || view.BossAppearanceChapter == 0)
@@ -52,6 +56,7 @@ namespace RevGame.View
                 throw new System.InvalidOperationException("主将死亡演出视图不存在");
             }
         }
+        /// <summary>执行借用胜利首领适用预览，处理本次棋盘表现操作。</summary>
         public void BorrowVictoryBossForPreview(BossDefeatedInfo info)
         {
             if (_victoryBoss != null || !_pieces.TryGetValue(info.BossId, out PieceView view))
@@ -69,6 +74,7 @@ namespace RevGame.View
             _victoryBoss.BeginBossDeath();
             presentation?.BindPortraitScenery(_victoryBoss, info.Chapter);
         }
+        /// <summary>设置胜利死亡进度。</summary>
         public void SetVictoryDeathProgress(float value)
         {
             if (_victoryBoss != null)
@@ -76,6 +82,7 @@ namespace RevGame.View
                 _victoryBoss.SetBossDeathProgress(value);
             }
         }
+        /// <summary>胜利死亡，单位为秒。</summary>
         public float VictoryDeathSeconds
         {
             get
@@ -83,6 +90,7 @@ namespace RevGame.View
                 return _victoryBoss == null ? 3.2f : _victoryBoss.BossDeathSeconds;
             }
         }
+        /// <summary>归还胜利首领。</summary>
         public void ReleaseVictoryBoss()
         {
             PieceView view = _victoryBoss;

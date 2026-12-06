@@ -7,6 +7,7 @@ using RevGame.Data;
 using RevGame.Pieces;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领治疗检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>六章只创建本章十技能、狂暴及三种生命周期状态；外国技能拒绝且不改变状态。</summary>

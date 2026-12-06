@@ -2,10 +2,12 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式场地中的棋心相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
         /// <summary>天元禁放标记：真实下载的20帧红色独眼，Prefab只引用图集Sprite，不加载散图。</summary>
         [SerializeField] private SpriteRenderer heartEye;
+        /// <summary>保存棋心帧的一组值，由无尽场地表现按索引使用。</summary>
         [SerializeField] private Sprite[] heartFrames;
         /// <summary>棋心就地血条和底条，材质与图片都由Prefab共享；不是每帧新建UI。</summary>
         [SerializeField] private SpriteRenderer heartBar, heartTrack;

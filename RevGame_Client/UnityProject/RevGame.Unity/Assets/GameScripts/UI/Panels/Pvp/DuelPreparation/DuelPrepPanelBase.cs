@@ -12,11 +12,15 @@ namespace RevGame.Pvp
     {
         // 当前权威阶段，含两席的锁定状态和实际加载进度。
         public DuelPrepState State;
+        /// <summary>保存黑方名称，供对战界面读取。</summary>
         public string BlackName;
+        /// <summary>保存白方名称，供对战界面读取。</summary>
         public string WhiteName;
         // 黑为 1、白为 2，所有客户端使用同样的左右站位。
         public int LocalSeat;
+        /// <summary>单位为秒。</summary>
         public int Seconds;
+        /// <summary>标记当前对战界面是否允许可选取。</summary>
         public bool CanPick;
     }
 
@@ -34,7 +38,9 @@ namespace RevGame.Pvp
         public Text Percent;
         // 这些值仅驱动画面，不参与锁定或进度放行。
         private bool _locked;
+        /// <summary>保存目标，供对战界面读取。</summary>
         private int _target = -1;
+        /// <summary>保存填充的动画引用，供对战界面停止或替换本次播放。</summary>
         private Tween _fill;
 
         // 将本席的权威锁定与加载进度写到席位卡，立绘和角色名由预制体固定装配。
@@ -93,8 +99,11 @@ namespace RevGame.Pvp
         public DuelPrepSeatView WhiteSeat;
         // 全屏遮挡与装饰脉冲只活在本次面板期间。
         public RectTransform Accent;
+        /// <summary>保存封面，供对战界面读取。</summary>
         private CanvasGroup _cover;
+        /// <summary>保存渐隐的动画引用，供对战界面停止或替换本次播放。</summary>
         private Tween _fade;
+        /// <summary>保存脉冲的动画引用，供对战界面停止或替换本次播放。</summary>
         private Tween _pulse;
 
         // 运行时与 Prefab Mode 的布局都由序列化组件驱动，这里只装配控件行为。

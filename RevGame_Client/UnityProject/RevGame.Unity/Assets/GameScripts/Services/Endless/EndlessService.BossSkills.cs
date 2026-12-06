@@ -44,6 +44,7 @@ namespace RevGame.Endless
         public bool exclusive;
     }
 
+    /// <summary>本部分集中实现无尽模式服务中的首领技能相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>
@@ -123,6 +124,7 @@ namespace RevGame.Endless
         /// </summary>
         private BossSkillKind PickChapterSkill(int chapter)
         {
+            // 先求当前章节可用技能的权重和，抽取时只在同一组可用技能中累计。
             int total = 0;
             for (var kind = BossSkillKind.CometRails; kind <= BossSkillKind.FinalEdict; kind++)
             {

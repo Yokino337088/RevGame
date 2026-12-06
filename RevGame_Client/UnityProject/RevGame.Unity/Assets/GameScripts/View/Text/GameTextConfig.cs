@@ -34,6 +34,7 @@ namespace RevGame.View
             {
                 return Row == other.Row && Number == other.Number;
             }
+            /// <summary>判断对方是否与当前记录表示同一个值。</summary>
             public override bool Equals(object other)
             {
                 return other is DamageTextKey key && Equals(key);

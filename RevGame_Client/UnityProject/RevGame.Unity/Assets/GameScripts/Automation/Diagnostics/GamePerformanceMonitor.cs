@@ -11,12 +11,17 @@ using UnityEngine;
 
 namespace RevGame.Automation
 {
+    /// <summary>负责采集并刷新开发态性能面板的服务，退出时释放按键、每帧监听和计时器。</summary>
     public sealed class GamePerformanceMonitor : IDisposable
     {
+        /// <summary>在 RevInput 中注册开发态性能面板开关的动作名。</summary>
         private const string ToggleAction = "RevGame.Performance.Toggle";
+        /// <summary>_opening 防止重复发起开窗，_disposed 标记服务已释放，_autoOpen 记录开发态自动打开状态。</summary>
         private bool _opening, _disposed, _autoOpen;
+        /// <summary>反复拼装性能指标文字的缓冲，避免每次刷新另建字符串构建器。</summary>
         private readonly StringBuilder _text = new StringBuilder(2048);
 
+        /// <summary>绑定 F8 和周期刷新，再登记开发态读取与打开面板的入口。</summary>
         public GamePerformanceMonitor()
         {
             RevInput.Bind(ToggleAction, RevKey.F8);
@@ -33,15 +38,20 @@ namespace RevGame.Automation
                 new PanelResult { visible = RevUI.Get<PerformanceMonitorPanel>()?.IsOpened == true, opening = _opening }, readOnly: true, owner: this);
         }
 
+        /// <summary>性能面板可见性命令接收的参数。</summary>
         [Serializable] private sealed class PanelOptions
         {
+            /// <summary>调用者希望面板开还是关。</summary>
             public bool visible;
         }
+        /// <summary>性能面板开关回执，与真实落屏状态一起报告。</summary>
         [Serializable] private sealed class PanelResult
         {
+            /// <summary>accepted 表示开关请求已接受，visible 表示面板已可见，opening 表示开窗仍在途。</summary>
             public bool accepted, visible, opening;
         }
 
+        /// <summary>在当前场景适合展示性能面板时处理 F8 和自动开窗。</summary>
         private void UpdateInput()
         {
             GameFlow flow = RevServices.Get<GameFlow>();
@@ -57,6 +67,7 @@ namespace RevGame.Automation
             }
         }
 
+        /// <summary>根据目标可见性打开或关闭面板，开窗过程中重复请求由开窗锁保护。</summary>
         public void SetVisible(bool visible)
         {
             if (!visible)
@@ -87,6 +98,7 @@ namespace RevGame.Automation
             });
         }
 
+        /// <summary>仅对实际打开的面板刷新实时快照，并复用文本缓冲填充指标列表。</summary>
         private void Publish()
         {
             PerformanceMonitorPanel panel = RevUI.Get<PerformanceMonitorPanel>();
@@ -126,6 +138,7 @@ namespace RevGame.Automation
             panel.SetData(new PerformanceMonitorFrame { Summary = "性能监测 · F8 开关\n" + s.fps.ToString("F1") + " 帧／秒  ·  " + s.frames + " 帧样本", Details = _text.ToString() });
         }
 
+        /// <summary>将采样工具的指标键映射成界面上易读的中文名称。</summary>
         private static string MetricLabel(string name)
         {
             switch (name)
@@ -148,6 +161,7 @@ namespace RevGame.Automation
             }
         }
 
+        /// <summary>注销性能面板的每帧监听、定时更新和开关动作。</summary>
         public void Dispose()
         {
             _disposed = true;

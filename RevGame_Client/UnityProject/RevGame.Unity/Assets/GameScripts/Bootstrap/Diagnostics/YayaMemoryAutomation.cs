@@ -11,9 +11,12 @@ namespace RevGame.Bootstrap
     /// <summary>收藏书开发态取证。点击用框架的通用 UI 接口，拖页使用真实 EventSystem 事件。</summary>
     internal static class YayaMemoryAutomation
     {
+        /// <summary>保存所有者，供诊断用例读取。</summary>
         private static readonly object Owner = new object();
+        /// <summary>保存拖拽输入，供诊断用例读取。</summary>
         private static readonly GameBookDragInput DragInput = new GameBookDragInput();
 
+        /// <summary>将本模块的处理入口登记到对应服务。</summary>
         public static void Register()
         {
             RevRuntimeAutomation.Register("memories.state", "读取收藏书通关、已阅、入口与实际落屏状态",
@@ -41,6 +44,7 @@ namespace RevGame.Bootstrap
                 }, owner: Owner);
         }
 
+        /// <summary>撤销本模块登记的处理入口。</summary>
         public static void Unregister()
         {
             DragInput.Reset();
@@ -90,12 +94,15 @@ namespace RevGame.Bootstrap
             };
         }
 
+        /// <summary>集中保存清空参数所需的数据，供诊断用例在入口或结果中传递。</summary>
         [Serializable]
         private sealed class ClearArgs
         {
+            /// <summary>保存章节，供诊断用例读取。</summary>
             public int chapter;
         }
 
+        /// <summary>返回诊断用例的拖拽结果。</summary>
         internal static Dictionary<string, object> Drag(int direction, float amount, bool release)
         {
             var book = GetBookForDrag();
@@ -103,6 +110,7 @@ namespace RevGame.Bootstrap
             return book.Inspect();
         }
 
+        /// <summary>读取书本适用拖拽。</summary>
         private static YayaMemoryBookPanel GetBookForDrag()
         {
             var book = RevUI.Get<YayaMemoryBookPanel>();

@@ -12,19 +12,28 @@ namespace RevGame.UI
     /// <summary>项目书回归使用真实大厅按钮、书角和剪贴板。隔离 Play 只记录外部跳转目标。</summary>
     public static class ProjectOpenSourceAutomation
     {
+        /// <summary>空状态使用的固定文字或标识。</summary>
         private const string Empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+        /// <summary>保存所有者，供项目开源书读取。</summary>
         private static readonly object Owner = new object();
+        /// <summary>保存拖拽输入，供项目开源书读取。</summary>
         private static readonly GameBookDragInput DragInput = new GameBookDragInput();
+        /// <summary>跟踪项目开源书的预览联动是否成立。</summary>
         private static bool _previewLinks;
+        /// <summary>保存上一个剪贴板，供项目开源书读取。</summary>
         private static string _previousClipboard;
+        /// <summary>保存上次地址，供项目开源书读取。</summary>
         private static string _lastUrl;
 
+        /// <summary>集中保存预览参数所需的数据，供项目开源书在入口或结果中传递。</summary>
         [Serializable]
         private sealed class PreviewArgs
         {
+            /// <summary>跟踪项目开源书的已启用是否成立。</summary>
             public bool enabled;
         }
 
+        /// <summary>将本模块的处理入口登记到对应服务。</summary>
         public static void Register()
         {
             RevRuntimeAutomation.Register("project-book.state", "读取项目书当前页、转场、按钮和链接回执",
@@ -55,12 +64,14 @@ namespace RevGame.UI
                 }, owner: Owner);
         }
 
+        /// <summary>撤销本模块登记的处理入口。</summary>
         public static void Unregister()
         {
             ResetPreview();
             RevRuntimeAutomation.UnregisterAllOf(Owner);
         }
 
+        /// <summary>记录外部发射。</summary>
         internal static bool RecordExternalLaunch(string url)
         {
             if (!_previewLinks)
@@ -71,6 +82,7 @@ namespace RevGame.UI
             return true;
         }
 
+        /// <summary>复位预览。</summary>
         private static void ResetPreview()
         {
             DragInput.Reset();
@@ -83,11 +95,13 @@ namespace RevGame.UI
             _lastUrl = null;
         }
 
+        /// <summary>判断测试复制条件是否成立，供项目开源书决定后续分支。</summary>
         private static bool IsTestCopy(string clipboard)
         {
             return clipboard == ProjectOpenSourcePanel.RepositoryUrl || clipboard == ProjectOpenSourcePanel.GroupNumber;
         }
 
+        /// <summary>执行要求隔离，处理本次项目开源书操作。</summary>
         private static void RequireIsolated()
         {
             if (!RevServices.GetRequired<StoryProgress>().IsIsolated)
@@ -96,6 +110,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>汇总项目开源书当前可观察的状态，供诊断或显示读取。</summary>
         private static Dictionary<string, object> State()
         {
             var book = UnityEngine.Object.FindObjectOfType<ProjectOpenSourcePanel>();
@@ -122,6 +137,7 @@ namespace RevGame.UI
         }
     }
 
+    /// <summary>集中处理工程项目开源面板，供项目开源书调用。</summary>
     public sealed partial class ProjectOpenSourcePanel
     {
         /// <summary>观察实际纸面、入场页数及按钮，不改动播放和阅读状态。</summary>

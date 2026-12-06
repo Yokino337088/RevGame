@@ -17,20 +17,28 @@ namespace RevGame.UI
     /// <summary>复用准备阶段的真实手牌槽，显示当前牌、操作许可和动画。</summary>
     public sealed class CardItem : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
+        /// <summary>保存按钮，供本模块读取。</summary>
         [SerializeField]
         private Button button;
+        /// <summary>负责绘制背景的图像控件。</summary>
         [SerializeField]
         private Image background;
+        /// <summary>负责绘制立绘的图像控件。</summary>
         [SerializeField]
         private Image portrait;
+        /// <summary>负责显示标题的文字控件。</summary>
         [SerializeField]
         private Text title;
+        /// <summary>负责显示统计的文字控件。</summary>
         [SerializeField]
         private Text stats;
+        /// <summary>保存常规精灵图，供本模块读取。</summary>
         [SerializeField]
         private Sprite normalSprite;
+        /// <summary>保存已选精灵图，供本模块读取。</summary>
         [SerializeField]
         private Sprite selectedSprite;
+        /// <summary>保存插画配置，供本模块读取。</summary>
         [SerializeField]
         private PieceArtConfig artConfig;
         // 每个常驻槽位只持有自己的翻牌序列。禁止 KillAll，否则会把其他卡和战斗飘字一起停掉。
@@ -39,6 +47,7 @@ namespace RevGame.UI
         private Tween _press;
         // 数据已在服务里更新，但正面需等转到 90 度才换；期间普通刷新只更新这份待显示内容。
         private HandCard _pendingCard;
+        /// <summary>保存待处理选择态，供本模块读取。</summary>
         private int _pendingSelection;
         /// <summary>当前槽位的业务选择许可，重置回合时恢复。翻牌期间仍需等待动画结束。</summary>
         private bool _selectionAllowed = true;
@@ -46,10 +55,12 @@ namespace RevGame.UI
         private Action<int> _rejectedClick;
         /// <summary>本次触摸按下时是否受限。有效点击推进教学后，不能把同一次点击重新判为拒绝。</summary>
         private bool _pressedWhileBlocked;
+        /// <summary>保存上次布局尺寸，供本模块读取。</summary>
         private Vector2 _lastLayoutSize;
         /// <summary>卡牌默认保留预制体内的肖像和文字布局，不因运行时槽位尺寸变化偷偷重排。</summary>
         [Tooltip("旧版内部重排（默认关闭）。通常应直接在预制体里设置锚点和文字布局。")]
         [SerializeField] private bool useLegacyLayout;
+        /// <summary>标记是否翻动中。</summary>
         public bool IsFlipping
         {
             get
@@ -57,6 +68,7 @@ namespace RevGame.UI
                 return _flip != null && _flip.IsActive();
             }
         }
+        /// <summary>读取当前手牌标识，由所属对象在状态变化时更新。</summary>
         public int CardId
         {
             get; private set;
@@ -72,6 +84,7 @@ namespace RevGame.UI
             }
             RenderCard(card, selectedId);
         }
+        /// <summary>渲染手牌。</summary>
         private void RenderCard(HandCard card, int selectedId)
         {
             gameObject.SetActive(card != null);
@@ -146,14 +159,17 @@ namespace RevGame.UI
             button.interactable = _selectionAllowed;
             _pendingCard = null;
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             StopFlip();
         }
+        /// <summary>收到矩形变换 Dimensions 变化后把操作转交 LayoutContents，由它统一推进本模块。</summary>
         private void OnRectTransformDimensionsChange()
         {
             LayoutContents();
         }
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             LayoutContents();
@@ -189,6 +205,7 @@ namespace RevGame.UI
             title.resizeTextMaxSize = 24;
             stats.resizeTextMaxSize = 20;
         }
+        /// <summary>设置内容矩形。</summary>
         private static void SetContentRect(RectTransform rect, Vector2 center, Vector2 size)
         {
             rect.anchorMin = rect.anchorMax = Vector2.one * 0.5f;
@@ -270,6 +287,7 @@ namespace RevGame.UI
             transform.localRotation = Quaternion.identity;
             transform.localScale = Vector3.one;
         }
+        /// <summary>归还当前本模块。</summary>
         public void Release()
         {
             StopFlip();

@@ -35,12 +35,14 @@ namespace RevGame.Board
             }
         }
 
+        /// <summary>用固定的格子坐标和星位标记创建空格，之后由棋盘维护占用与眼位。</summary>
         public Cell(BoardPos pos, bool isStarPoint)
         {
             Pos = pos;
             IsStarPoint = isStarPoint;
         }
 
+        /// <summary>把坐标和当前占用棋名拼成调试信息，空格显示为空。</summary>
         public override string ToString()
         {
             return Pos + (IsEmpty ? " 空" : " " + Occupant.Def.DisplayName);

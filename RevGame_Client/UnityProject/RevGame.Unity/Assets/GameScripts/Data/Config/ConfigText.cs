@@ -16,8 +16,10 @@ using System.Text;
 
 namespace RevGame.Data
 {
+    /// <summary>集中处理配置文字，供配置装配调用。</summary>
     internal static class ConfigText
     {
+        /// <summary>保存星级中文名称的一组值，由配置装配按索引使用。</summary>
         private static readonly string[] StarCnNames = { "", "一", "二", "三" };
 
         /// <summary>数字原样显示，最多三位小数（3 → "3"，0.25 → "0.25"）。</summary>
@@ -30,6 +32,7 @@ namespace RevGame.Data
         {
             return Math.Round((double)value * 100.0, 3).ToString("0.###", CultureInfo.InvariantCulture) + "%";
         }
+        /// <summary>返回配置装配的星级中文结果。</summary>
         public static string StarCn(int star) => StarCnNames[star];
 
         /// <summary>
@@ -42,6 +45,7 @@ namespace RevGame.Data
                 return string.Empty;
             }
             var sb = new StringBuilder(template.Length + 16);
+            // 顺序扫描普通文字与花括号占位符，输出使用同一份配置传来的值。
             int i = 0;
             while (i < template.Length)
             {

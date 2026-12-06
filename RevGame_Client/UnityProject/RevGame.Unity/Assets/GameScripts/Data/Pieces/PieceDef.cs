@@ -37,6 +37,7 @@ namespace RevGame.Data
         /// <summary>立绘资源名（ArtRes/Pieces 下的文件名，不含扩展名）。</summary>
         public string SpriteName { get; }
 
+        /// <summary>用给定的种类、棋子类别、星级建立棋子定义的初始状态。</summary>
         public PieceDef(PieceKind kind, PieceClass pieceClass, StarTier star, string displayName, int maxHp, int attack, MovePattern pattern, int moveRange, bool isRanged, string spriteName)
         {
             Kind = kind;

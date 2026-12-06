@@ -16,8 +16,10 @@ namespace RevGame.Flow
         /// <summary>六章用于观察鼠标操作的动作名，只在远征域存活。</summary>
         private const string ActivityAction = "RevGame.CampaignYaya.Activity";
 
+        /// <summary>沿用 1 作为当前模式，从同一处读取该值。</summary>
         protected override int Mode => 1;
 
+        /// <summary>在开始回调中更新场景流程相关状态。</summary>
         protected override void OnStart()
         {
             base.OnStart();
@@ -37,6 +39,7 @@ namespace RevGame.Flow
             }
         }
 
+        /// <summary>在停止回调中更新场景流程相关状态。</summary>
         protected override void OnStop()
         {
             RevInput.RemoveAction(ActivityAction);
@@ -47,6 +50,7 @@ namespace RevGame.Flow
     [RevLogic(GameDomain.Endless)]
     public sealed class EndlessYayaReactionLogic : YayaReactionLogic
     {
+        /// <summary>沿用 2 作为当前模式，从同一处读取该值。</summary>
         protected override int Mode => 2;
     }
     /// <summary>事实累计、评价与台词抽选所有者。只在固定采样读取玩家总生命，不逐帧扫棋盘。</summary>

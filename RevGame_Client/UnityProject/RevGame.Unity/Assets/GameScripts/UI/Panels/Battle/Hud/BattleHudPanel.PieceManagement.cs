@@ -14,10 +14,14 @@ namespace RevGame.UI
         /// <summary>由预制体绑定的准备期撤棋按钮。</summary>
         [Tooltip("准备期选中己方棋时出现，回调转发 BattleLogic。")]
         [SerializeField] private Button removePieceButton;
+        /// <summary>负责显示通关辅助角色积分标签的文字控件。</summary>
         [Tooltip("旧版帮手能源标签。保留给已有预制体和制作配方，由 HUD 绑定时停用。")]
         [SerializeField] private Text helperScoreLabel;
+        /// <summary>保存移除棋子标识，供远征战斗界面读取。</summary>
         private int _removePieceId;
+        /// <summary>跟踪远征战斗界面的吞噬等待是否成立。</summary>
         private bool _swallowWaiting;
+        /// <summary>保存吞噬已显示章节，供远征战斗界面读取；保存吞噬已显示回合，供远征战斗界面读取。</summary>
         private int _swallowShownChapter, _swallowShownRound;
 
         // 每次打开绑定当前面板所有者的监听；离开本轮不会保留选中状态或积分动画。
@@ -86,6 +90,7 @@ namespace RevGame.UI
             _swallowWaiting = true;
             int generation = _noticeGeneration;
             int chapter = Battle.Chapter, round = Battle.Round;
+            // 等待适用入场。
             async void WaitForIntro()
             {
                 while (this != null && !_noticeClosed && generation == _noticeGeneration

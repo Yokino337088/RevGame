@@ -10,9 +10,12 @@ namespace RevGame.View
     [RevPoolPrefab("Effects/Helper", "HelperAttack", Group = RevResGroup.Battle)]
     public sealed class HelperAttackView : MonoBehaviour, IRevPoolable
     {
+        /// <summary>保存行，供战斗表现读取。</summary>
         [SerializeField] private LineRenderer line;
+        /// <summary>保存菱形，供战斗表现读取；保存符文，供战斗表现读取；保存冲击，供战斗表现读取。</summary>
         [Tooltip("独立菱形几何Quad与CC0魔法符文叠层，共用资产Mesh和Material，不逐发新建。")]
         [SerializeField] private MeshRenderer diamond, rune, impact;
+        /// <summary>保存风暴视觉，供战斗表现读取。</summary>
         [SerializeField] private HelperStormVisual stormVisual;
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
         /// <summary>帮手弹幕叠层实际绘制的符文材质，供网页读条复用。</summary>
@@ -21,12 +24,19 @@ namespace RevGame.View
         /// <summary>蓝色激光落点实际绘制的材质，供网页读条复用。</summary>
         internal Material BrowserImpactMaterial => impact == null ? null : impact.sharedMaterial;
 #endif
+        /// <summary>战斗表现场景或预制体中用于来源的节点。</summary>
         private Transform _source;
+        /// <summary>保存目标，供战斗表现读取。</summary>
         private PieceView _target;
+        /// <summary>保存目标标识，供战斗表现读取。</summary>
         private int _targetId;
+        /// <summary>跟踪战斗表现的光束是否成立；跟踪战斗表现的风暴是否成立。</summary>
         private bool _beam, _storm;
+        /// <summary>保存上次结束，供战斗表现读取。</summary>
         private Vector3 _lastEnd;
+        /// <summary>判断此刻是否处于光束状态。</summary>
         public bool IsBeam => _beam && line.enabled;
+        /// <summary>判断此刻是否处于风暴状态。</summary>
         public bool IsStorm => _storm;
         /// <summary>每次借出播放递增，自动化可区分同一个池对象的不同弹幕，避免把上次飞行误配给这次爆炸。</summary>
         public int PlaySerial
@@ -38,15 +48,22 @@ namespace RevGame.View
         {
             get; private set;
         }
+        /// <summary>战斗表现读取的风暴视觉，由当前实例提供。</summary>
         public HelperStormVisual StormVisual => stormVisual;
+        /// <summary>保存动画的动画引用，供战斗表现停止或替换本次播放。</summary>
         private Tween _animation;
+        /// <summary>战斗表现处理已结束时调用的回调。</summary>
         private Action<HelperAttackView> _finished;
+        /// <summary>战斗表现读取的视觉状态，由当前实例提供。</summary>
         public string VisualStatus => "enabled=" + line.enabled + ",points=" + line.positionCount + ",width=" + line.widthMultiplier
             + ",material=" + (line.sharedMaterial == null ? "none" : line.sharedMaterial.name) + ",start=" + line.GetPosition(0) + ",end=" + line.GetPosition(1)
             + ",visible=" + line.isVisible + ",bounds=" + line.bounds.size + ",color=" + line.startColor + ",curve=" + line.widthCurve.Evaluate(.5f);
+        /// <summary>战斗表现读取的菱形可见，由当前实例提供。</summary>
         public bool DiamondVisible => diamond != null && diamond.enabled && diamond.isVisible;
+        /// <summary>战斗表现读取的菱形状态，由当前实例提供。</summary>
         public string DiamondStatus => "diamond=" + DiamondVisible + ",rune=" + (rune != null && rune.enabled)
             + ",position=" + diamond.transform.position + ",material=" + (diamond.sharedMaterial == null ? "none" : diamond.sharedMaterial.name);
+        /// <summary>播放当前战斗表现。</summary>
         public void Play(Vector3 start, Vector3 end, Material material, bool beam, int lane, Action<HelperAttackView> finished,
             Transform source = null, PieceView target = null, HelperShotInfo info = default)
         {
@@ -149,6 +166,7 @@ namespace RevGame.View
             impact.transform.position = _lastEnd;
             OriginError = Vector3.Distance(line.GetPosition(0), _source.position);
         }
+        /// <summary>完成当前战斗表现。</summary>
         private void Finish()
         {
             _animation = null;
@@ -157,6 +175,7 @@ namespace RevGame.View
             callback?.Invoke(this);
             RevPool.Return(this, 0);
         }
+        /// <summary>停止当前战斗表现。</summary>
         private void Stop()
         {
             _animation?.Kill(false);
@@ -185,14 +204,17 @@ namespace RevGame.View
                 impact.enabled = false;
             }
         }
+        /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
         {
             Stop();
         }
+        /// <summary>实例归还对象池时清理本次使用留下的状态。</summary>
         public void OnPoolReturn()
         {
             Stop();
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             Stop();

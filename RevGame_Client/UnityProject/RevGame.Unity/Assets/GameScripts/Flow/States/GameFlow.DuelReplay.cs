@@ -8,6 +8,7 @@ using Revolution;
 
 namespace RevGame.Flow
 {
+    /// <summary>本部分集中实现游戏流程中的决斗回放相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
         /// <summary>已校验、等待播放场景交割的录像。交割完或失败时立即释放该引用。</summary>

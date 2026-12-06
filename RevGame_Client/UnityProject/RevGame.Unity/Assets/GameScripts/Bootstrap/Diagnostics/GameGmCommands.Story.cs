@@ -9,6 +9,7 @@ using UnityEngine;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现游戏 GM 指令中的剧情相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class GameGmCommands
     {
         /// <summary>登记对白查询/动作和失败检查；配置ID来自StoryBook，GM不直接写行号或存档完成标记。</summary>

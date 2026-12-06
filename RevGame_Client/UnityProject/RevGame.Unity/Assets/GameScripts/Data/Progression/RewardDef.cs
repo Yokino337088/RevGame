@@ -7,22 +7,32 @@ using RevGame.Core;
 
 namespace RevGame.Data
 {
+    /// <summary>列出配置装配用奖励种类区分的各个取值。</summary>
     public enum RewardKind
     {
+        /// <summary>表示奖励种类的阵营强化取值。</summary>
         TeamBoost,
+        /// <summary>表示奖励种类的重复手牌取值。</summary>
         DuplicateCard,
+        /// <summary>表示奖励种类的新棋子取值。</summary>
         NewPiece,
+        /// <summary>表示奖励种类的眼位棋子取值。</summary>
         EyeStone
     }
+    /// <summary>列出配置装配用强化种类区分的各个取值。</summary>
     public enum BoostKind
     {
+        /// <summary>表示强化种类的攻击取值。</summary>
         Attack,
+        /// <summary>表示强化种类的速度取值。</summary>
         Speed,
+        /// <summary>表示强化种类的气取值。</summary>
         Liberty
     }
     /// <summary>奖励抽取与强化量的读取入口（权重、解锁条件、永久加成量都在 Excel）。</summary>
     public static class RewardCatalog
     {
+        /// <summary>返回配置装配的规则所属结果。</summary>
         internal static RewardRule RuleOf(RewardKind kind)
         {
             return GameConfig.Current.Rewards[kind];
@@ -44,28 +54,35 @@ namespace RevGame.Data
             return RuleOf(kind).UnlockAfterCampaigns;
         }
     }
+    /// <summary>集中处理奖励定义，供配置装配调用。</summary>
     public sealed class RewardDef
     {
+        /// <summary>提供配置装配中种类的当前值。</summary>
         public RewardKind Kind
         {
             get;
         }
+        /// <summary>提供配置装配中棋子种类的当前值。</summary>
         public PieceKind PieceKind
         {
             get;
         }
+        /// <summary>提供配置装配中强化的当前值。</summary>
         public BoostKind Boost
         {
             get;
         }
+        /// <summary>提供配置装配中标题的当前值。</summary>
         public string Title
         {
             get;
         }
+        /// <summary>提供配置装配中说明的当前值。</summary>
         public string Description
         {
             get;
         }
+        /// <summary>用给定的种类、棋子种类、强化建立奖励定义的初始状态。</summary>
         public RewardDef(RewardKind kind, PieceKind pieceKind, BoostKind boost)
         {
             Kind = kind;

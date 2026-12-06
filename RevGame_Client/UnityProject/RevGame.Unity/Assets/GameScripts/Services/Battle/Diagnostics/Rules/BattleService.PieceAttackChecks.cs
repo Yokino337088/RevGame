@@ -10,6 +10,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的棋子攻击检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>
@@ -19,6 +20,7 @@ namespace RevGame.Services
         public static string VerifyPieceAttackRules(Action<bool, string> check)
         {
             int assertions = 0;
+            // 验证当前远征对局。
             void Verify(bool ok, string message)
             {
                 assertions++;

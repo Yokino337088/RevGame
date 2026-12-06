@@ -34,31 +34,136 @@ namespace RevGame.Battle
     /// </summary>
     public enum BossAIState
     {
+        /// <summary>表示首领 AI 状态的空闲取值。</summary>
         Idle,
+        /// <summary>表示首领 AI 状态的顺劈取值。</summary>
         Cleave,
+        /// <summary>表示首领 AI 状态的狙击取值。</summary>
         Snipe,
+        /// <summary>表示首领 AI 状态的轰击取值。</summary>
         Bombard,
+        /// <summary>表示首领 AI 状态的弹丸光圈取值。</summary>
         BulletRing,
+        /// <summary>表示首领 AI 状态的闪现爆炸取值。</summary>
         BlinkBlast,
+        /// <summary>表示首领 AI 状态的激光旋转取值。</summary>
         LaserSpin,
+        /// <summary>表示首领 AI 状态的灵魂吸取取值。</summary>
         SoulDrain,
+        /// <summary>表示首领 AI 状态的召唤取值。</summary>
         Summon,
+        /// <summary>表示首领 AI 状态的狂暴取值。</summary>
         Enrage,
+        /// <summary>表示首领 AI 状态的陨石落雨取值。</summary>
         MeteorShower,
+        /// <summary>表示首领 AI 状态的十字激光取值。</summary>
         CrossLaser,
+        /// <summary>表示首领 AI 状态的霜冻冲爆取值。</summary>
         FrostNova,
+        /// <summary>表示首领 AI 状态的连锁闪电取值。</summary>
         ChainLightning,
+        /// <summary>表示首领 AI 状态的中毒沼泽取值。</summary>
         PoisonMarsh,
+        /// <summary>表示首领 AI 状态的火焰墙壁取值。</summary>
         FlameWall,
+        /// <summary>表示首领 AI 状态的冰霜长枪取值。</summary>
         IceLance,
+        /// <summary>表示首领 AI 状态的重力漩涡取值。</summary>
         GravityWell,
+        /// <summary>表示首领 AI 状态的末日印记取值。</summary>
         DoomSigil,
 
-        StarStorm, BlackHole, SolarFlare, SunBrand, TidalSurge, Maelstrom, SwampMaw, MireChains, FrozenPrison, GlacialAegis, DivineCross, Sanctuary,
+        /// <summary>表示首领 AI 状态的星级风暴取值。</summary>
+        StarStorm,
+        // 表示首领 AI 状态的黑方空洞取值。
+        BlackHole,
+        // 表示首领 AI 状态的日耀耀斑取值。
+        SolarFlare,
+        // 表示首领 AI 状态的太阳印记取值。
+        SunBrand,
+        // 表示首领 AI 状态的潮汐激荡取值。
+        TidalSurge,
+        // 表示首领 AI 状态的大漩涡取值。
+        Maelstrom,
+        // 表示首领 AI 状态的沼泽吞噬取值。
+        SwampMaw,
+        // 表示首领 AI 状态的泥沼连锁取值。
+        MireChains,
+        // 表示首领 AI 状态的冻结囚笼取值。
+        FrozenPrison,
+        // 表示首领 AI 状态的冰川庇护取值。
+        GlacialAegis,
+        // 表示首领 AI 状态的神圣十字取值。
+        DivineCross,
+        // 表示首领 AI 状态的庇护区取值。
+        Sanctuary,
 
-        CometRails, AstralShards, SolarSpears, EmberFan, MagmaRings, TidalLances, FoamBurst, Undertow, ReefSpikes, BogSpines, VenomFan, MireRipples, BlightSeeds, SnowCross, HailBarrage, IceFault, JudgementLances, HaloPulse, RunicGrid, EventHorizon, ConstellationSeal, PhoenixDescent, SolarEclipse, LeviathanWake, AbyssalCage, PlagueBloom, HydraFangs, AbsoluteZero, Avalanche, Heavenfall, FinalEdict,
+        /// <summary>表示首领 AI 状态的彗星轨道取值。</summary>
+        CometRails,
+        // 表示首领 AI 状态的星辉碎片取值。
+        AstralShards,
+        // 表示首领 AI 状态的日耀长矛取值。
+        SolarSpears,
+        // 表示首领 AI 状态的余烬扇形取值。
+        EmberFan,
+        // 表示首领 AI 状态的岩浆光圈取值。
+        MagmaRings,
+        // 表示首领 AI 状态的潮汐长枪取值。
+        TidalLances,
+        // 表示首领 AI 状态的泡沫爆发取值。
+        FoamBurst,
+        // 表示首领 AI 状态的暗流取值。
+        Undertow,
+        // 表示首领 AI 状态的礁石尖刺取值。
+        ReefSpikes,
+        // 表示首领 AI 状态的泥沼旋转取值。
+        BogSpines,
+        // 表示首领 AI 状态的剧毒扇形取值。
+        VenomFan,
+        // 表示首领 AI 状态的泥沼涟漪取值。
+        MireRipples,
+        // 表示首领 AI 状态的枯萎随机种子取值。
+        BlightSeeds,
+        // 表示首领 AI 状态的雪十字取值。
+        SnowCross,
+        // 表示首领 AI 状态的冰雹弹幕取值。
+        HailBarrage,
+        // 表示首领 AI 状态的冰霜裂隙取值。
+        IceFault,
+        // 表示首领 AI 状态的审判长枪取值。
+        JudgementLances,
+        // 表示首领 AI 状态的光环脉冲取值。
+        HaloPulse,
+        // 表示首领 AI 状态的符文网格取值。
+        RunicGrid,
+        // 表示首领 AI 状态的事件地平边界取值。
+        EventHorizon,
+        // 表示首领 AI 状态的星座封印取值。
+        ConstellationSeal,
+        // 表示首领 AI 状态的凤凰降临取值。
+        PhoenixDescent,
+        // 表示首领 AI 状态的日耀蚀影取值。
+        SolarEclipse,
+        // 表示首领 AI 状态的海兽尾迹取值。
+        LeviathanWake,
+        // 表示首领 AI 状态的深渊囚笼取值。
+        AbyssalCage,
+        // 表示首领 AI 状态的疫病绽放取值。
+        PlagueBloom,
+        // 表示首领 AI 状态的多头蛇獠牙取值。
+        HydraFangs,
+        // 表示首领 AI 状态的绝对零取值。
+        AbsoluteZero,
+        // 表示首领 AI 状态的雪崩取值。
+        Avalanche,
+        // 表示首领 AI 状态的天落取值。
+        Heavenfall,
+        // 表示首领 AI 状态的末尾谕令取值。
+        FinalEdict,
 
+        /// <summary>表示首领 AI 状态的死亡取值。</summary>
         Dead,
+        /// <summary>表示首领 AI 状态的已停止取值。</summary>
         Stopped,
     }
     /// <summary>

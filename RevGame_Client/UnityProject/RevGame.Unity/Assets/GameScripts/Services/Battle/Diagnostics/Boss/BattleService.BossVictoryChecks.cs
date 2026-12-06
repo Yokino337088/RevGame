@@ -7,6 +7,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领胜利检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>独立服务固定种子：通过真实伤害、占格和结束判定验收，绝不改玩家存档或现有场景。</summary>

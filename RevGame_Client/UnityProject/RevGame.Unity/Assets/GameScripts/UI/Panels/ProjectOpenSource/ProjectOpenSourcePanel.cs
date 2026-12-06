@@ -12,49 +12,92 @@ namespace RevGame.UI
     [RevUIPanel(RevResPath.UI_Panel + "ProjectOpenSource", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed partial class ProjectOpenSourcePanel : RevUIPanel, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
+        /// <summary>展示在项目总览上的简短仓库地址。</summary>
         public const string RepositoryAddress = "github.com/Yokino337088/RevGame";
+        /// <summary>点击前往仓库或复制地址时使用的完整 HTTPS 链接。</summary>
         public const string RepositoryUrl = "https://" + RepositoryAddress;
+        /// <summary>用于展示、复制和组装群名片链接的交流群号码。</summary>
         public const string GroupNumber = "1130932807";
+        /// <summary>项目没有配置有效邀请链接时，用群号码打开 QQ 群名片。</summary>
         internal const string GroupCardUrl = "mqqapi://card/show_pslcard?src_type=internal&version=1&uin=" + GroupNumber + "&card_type=group&source=external";
+        /// <summary>开窗前需要预热的项目开源和收藏书图集。</summary>
         internal static readonly string[] ThemeAtlases = { "UIProjectOpenSource", "UIYayaMemories" };
 
+        /// <summary>区分整本开合、可阅读和单页翻动，回调按阶段决定能否接受新操作。</summary>
         private enum Phase
         {
-            Opening, Idle, Dragging, Turning, Closing
+            /// <summary>整本书正在展开，阅读内容待交付。</summary>
+            Opening,
+            // 当前页已落稳，可以进入链接或发起一次新翻页。
+            Idle,
+            // 正在跟踪发起翻页的那个指针。
+            Dragging,
+            // 纸页从当前卷曲位置完成翻转或回弹。
+            Turning,
+            // 整本书向回合拢，完成后释放面板。
+            Closing
         }
 
+        /// <summary>预制体装配的配置，提供总览资料、作者正文和群邀请链接。</summary>
         [SerializeField] private ProjectOpenSourceConfig configuration;
+        /// <summary>固定在阅读区的纸面节点，翻页材质只改变纸张显示。</summary>
         [RevBind("Paper")] private RawImage _paper;
+        /// <summary>开合转场使用的封面原图节点。</summary>
         [RevBind("Cover")] private RawImage _cover;
+        /// <summary>与封面一起淡入淡出的标题组。</summary>
         [RevBind("CoverTitle")] private CanvasGroup _coverTitle;
+        /// <summary>展示项目资料、仓库和交流群入口的总览页。</summary>
         [RevBind("Pages/Overview")] private CanvasGroup _overview;
+        /// <summary>展示作者正文的第二页。</summary>
         [RevBind("Pages/Author")] private CanvasGroup _author;
+        /// <summary>作者正文的滚动区域，翻回该页时可恢复到起始阅读位置。</summary>
         [RevBind("Pages/Author/Message")] private ScrollRect _authorScroll;
+        /// <summary>由项目配置填充的作者正文。</summary>
         [RevBind("Pages/Author/Message/Body")] private Text _authorBody;
+        /// <summary>展示复制仓库地址、群号等操作反馈的提示文字。</summary>
         [RevBind("Pages/Overview/Notice")] private Text _notice;
+        /// <summary>显示当前阅读页码的文字控件。</summary>
         [RevBind("Navigation/PageNumber")] private Text _pageNumber;
+        /// <summary>作者页返回项目总览的按钮。</summary>
         [RevBind("Navigation/btnPrevious")] private Button _previous;
+        /// <summary>项目总览继续读作者正文的按钮。</summary>
         [RevBind("Navigation/btnNext")] private Button _next;
 
+        /// <summary>纸面材质卷页进度的属性标识，零为平整纸面。</summary>
         private static readonly int Progress = Shader.PropertyToID("_Progress");
+        /// <summary>纸面材质翻动方向的属性标识，由当前阅读页确定。</summary>
         private static readonly int Direction = Shader.PropertyToID("_Direction");
+        /// <summary>纸面材质卷起倾斜量的属性标识，整本开合使用另一处固定的正视控制。</summary>
         private static readonly int Tilt = Shader.PropertyToID("_Tilt");
+        /// <summary>传给纸面材质的内容区域属性标识。</summary>
         private static readonly int PhotoRect = Shader.PropertyToID("_PhotoRect");
 
+        /// <summary>当前面板独占的阅读纸面材质，换页参数可直接更新并随面板销毁。</summary>
         private Material _paperMaterial;
+        /// <summary>当前面板独占的封面材质，由开合时间轴驱动。</summary>
         private Material _coverMaterial;
         /// <summary>与收藏书共享正视开合演出，本面板继续持有正文、按钮及阅读翻页。</summary>
         private GameBookOpening _opening;
+        /// <summary>正在运行的单页翻动动画，关闭或再次接管前取消它。</summary>
         private Tween _transition;
+        /// <summary>复制提示的自动消失计时器，连续复制时重置。</summary>
         private Tween _noticeTimer;
+        /// <summary>面板当前的开合或阅读阶段，用来限制重复输入。</summary>
         private Phase _phase;
+        /// <summary>已落稳的阅读页索引，零为总览，一为作者正文。</summary>
         private int _page;
+        /// <summary>本次书角拖拽的指针标识，其他触点不参与这次翻页。</summary>
         private int _dragPointer;
+        /// <summary>指针开始拖动时的纸面横向坐标，供后续计算卷起量。</summary>
         private float _dragStart;
+        /// <summary>当前纸页卷起的归一化进度，翻页和回弹共用。</summary>
         private float _amount;
 
+        /// <summary>按已提交页索引取得当前应当可读的内容组。</summary>
         private CanvasGroup CurrentPage => _page == 0 ? _overview : _author;
+        /// <summary>取得另一页内容组，翻页时用它做目标。</summary>
         private CanvasGroup OtherPage => _page == 0 ? _author : _overview;
+        /// <summary>总览向作者页时取正方向，返回总览时取反方向。</summary>
         private int TurnDirection => _page == 0 ? 1 : -1;
 
         /// <summary>绑定书本材质、正文和只在开合期间绘制的纸页层。</summary>
@@ -95,6 +138,7 @@ namespace RevGame.UI
             _opening.Close(onDone);
         }
 
+        /// <summary>面板关闭后取消页内动画与提示计时器，避免旧回调恢复输入。</summary>
         protected override void OnClose()
         {
             StopMotion();
@@ -109,6 +153,7 @@ namespace RevGame.UI
             Destroy(_coverMaterial);
         }
 
+        /// <summary>把卷页进度归零，显示已提交的那一页并刷新导航与输入。</summary>
         private void ShowPage()
         {
             _amount = 0f;
@@ -124,6 +169,7 @@ namespace RevGame.UI
             _pageNumber.text = _page == 0 ? "1 / 2" : "2 / 2";
         }
 
+        /// <summary>同时切换控件可交互和射线命中，输入只交给当前可读页。</summary>
         private static void SetPageInput(CanvasGroup page, bool enabled)
         {
             page.interactable = page.blocksRaycasts = enabled;
@@ -143,6 +189,7 @@ namespace RevGame.UI
             SetAmount(0f);
         }
 
+        /// <summary>用同一进度更新纸面卷动和阅读内容显隐，使拖页与按钮翻页一致。</summary>
         private void SetAmount(float amount)
         {
             _amount = amount;
@@ -151,8 +198,10 @@ namespace RevGame.UI
             OtherPage.alpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.68f, 1f, amount));
         }
 
+        /// <summary>从当前卷起量播放到另一页或原页，动画完成后才提交页码。</summary>
         private void FinishTurn(bool commit, float duration)
         {
+            // 进入单页转场后先关输入，等动画完成并通过提交条件后才换页。
             _phase = Phase.Turning;
             _transition = DOVirtual.Float(_amount, commit ? 1f : 0f, duration, SetAmount)
                 .SetEase(Ease.OutCubic).SetUpdate(true).SetRecyclable(false).OnComplete(() =>
@@ -172,18 +221,21 @@ namespace RevGame.UI
                 });
         }
 
+        /// <summary>总览页的下一页按钮，交给统一的页内翻动逻辑。</summary>
         [RevButtonClick("btnNext")]
         private void NextPage()
         {
             TurnFromButton(0);
         }
 
+        /// <summary>作者页的上一页按钮，交给统一的页内翻动逻辑。</summary>
         [RevButtonClick("btnPrevious")]
         private void PreviousPage()
         {
             TurnFromButton(1);
         }
 
+        /// <summary>只有当前页已落稳且正是按钮所属页时才开始翻动。</summary>
         private void TurnFromButton(int originPage)
         {
             if (_phase == Phase.Idle && _page == originPage)
@@ -193,6 +245,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>验证左键、阅读阶段和书角位置，再让本次指针独占拖页。</summary>
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (_phase != Phase.Idle || eventData.button != PointerEventData.InputButton.Left
@@ -211,6 +264,7 @@ namespace RevGame.UI
             OnDrag(eventData);
         }
 
+        /// <summary>仅用本次拖页的指针更新纸面进度，避免第二个触点打断。</summary>
         public void OnDrag(PointerEventData eventData)
         {
             if (_phase == Phase.Dragging && _dragPointer == eventData.pointerId && PagePoint(eventData.position, eventData, out Vector2 uv))
@@ -219,6 +273,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>拖页松手后按卷起进度决定翻到另一页还是回到原页。</summary>
         public void OnEndDrag(PointerEventData eventData)
         {
             if (_phase == Phase.Dragging && _dragPointer == eventData.pointerId)
@@ -228,6 +283,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>将屏幕指针换算为纸面纹理坐标，供书角命中与拖动进度使用。</summary>
         private bool PagePoint(Vector2 point, PointerEventData eventData, out Vector2 uv)
         {
             RectTransform rect = _paper.rectTransform;
@@ -236,18 +292,21 @@ namespace RevGame.UI
             return hit;
         }
 
+        /// <summary>合书按钮通过面板自己的关闭入口进入完整合书转场。</summary>
         [RevButtonClick("btnClose")]
         private void CloseBook()
         {
             CloseSelf();
         }
 
+        /// <summary>请求打开项目仓库的完整链接，走统一外链入口。</summary>
         [RevButtonClick("btnRepository")]
         private void OpenRepository()
         {
             OpenExternal(RepositoryUrl);
         }
 
+        /// <summary>把完整仓库链接放入系统剪贴板并显示反馈。</summary>
         [RevButtonClick("btnCopyRepository")]
         private void CopyRepository()
         {
@@ -255,9 +314,11 @@ namespace RevGame.UI
             ShowNotice("已复制仓库地址");
         }
 
+        /// <summary>优先打开配置中的群邀请链接，链接无效时使用群名片。</summary>
         [RevButtonClick("btnJoinGroup")]
         private void JoinGroup()
         {
+            // 优先验证项目提供的完整邀请地址，无法解析时仍可通过群号码打开名片。
             if (Uri.TryCreate(configuration.GroupInviteUrl?.Trim(), UriKind.Absolute, out Uri invite) && invite.Scheme == Uri.UriSchemeHttps)
             {
                 OpenExternal(invite.AbsoluteUri);
@@ -267,6 +328,7 @@ namespace RevGame.UI
             OpenExternal(GroupCardUrl);
         }
 
+        /// <summary>把交流群号码写入剪贴板并反馈复制成功。</summary>
         [RevButtonClick("btnCopyGroup")]
         private void CopyGroup()
         {
@@ -274,6 +336,7 @@ namespace RevGame.UI
             ShowNotice("已复制群号");
         }
 
+        /// <summary>通过统一入口请求打开外链，隔离验收可拦截并记录目标。</summary>
         private static void OpenExternal(string url)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -285,6 +348,7 @@ namespace RevGame.UI
             Application.OpenURL(url);
         }
 
+        /// <summary>清除上一条短提示，再显示新提示并重新计时。</summary>
         private void ShowNotice(string message)
         {
             ClearNotice();
@@ -292,6 +356,7 @@ namespace RevGame.UI
             _noticeTimer = DOVirtual.DelayedCall(3f, ClearNotice).SetRecyclable(false);
         }
 
+        /// <summary>撤销提示定时并清空当前反馈文字。</summary>
         private void ClearNotice()
         {
             _noticeTimer?.Kill();

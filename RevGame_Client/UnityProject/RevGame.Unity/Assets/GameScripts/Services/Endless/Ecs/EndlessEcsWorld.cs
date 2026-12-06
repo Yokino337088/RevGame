@@ -13,15 +13,21 @@ namespace RevGame.Endless
     {
         // 棋盘外出生口在-3/11，纵深队列可能更远；空间桶覆盖[-32,32)，桶宽一格，是几何结构。
         private const int GridSide = 64, GridOrigin = -32;
+        /// <summary>保存敌群，供无尽对局读取。</summary>
         public readonly EndlessHordeComponents Horde;
+        /// <summary>保存场上角色，供无尽对局读取。</summary>
         public readonly EndlessActorComponents Actors = new EndlessActorComponents();
         /// <summary>每桶链表头与每实体下一项，重建不分配；坐标越界实体走保守补扫，不漏命中。</summary>
         private readonly int[] _heads = new int[GridSide * GridSide];
+        /// <summary>保存下一个的一组值，由无尽对局按索引使用。</summary>
         private readonly int[] _next;
+        /// <summary>保存棋盘外场的一组值，由无尽对局按索引使用。</summary>
         private readonly int[] _outside;
+        /// <summary>保存棋盘外场数量，供无尽对局读取。</summary>
         private int _outsideCount;
         /// <summary>索引是否反映本步全部移动/出生；HP变化无需重建，命中时仍实时校验IsAlive。</summary>
         private bool _spatialReady;
+        /// <summary>保存空间索引版本，供无尽对局读取。</summary>
         private int _spatialVersion = -1;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>移动、战斗、死亡提交三段的累计 Stopwatch 刻度。只在开发包保存。</summary>
@@ -31,16 +37,19 @@ namespace RevGame.Endless
         /// <summary>完整经过三个阶段的逻辑步数。不含暂停、布阵和计时前的业务。</summary>
         private int _timedSteps;
 #endif
+        /// <summary>读取当前候选检查，由所属对象在状态变化时更新。</summary>
         public long CandidateChecks
         {
             get;
             private set;
         }
+        /// <summary>读取当前空间构建，由所属对象在状态变化时更新。</summary>
         public long SpatialBuilds
         {
             get;
             private set;
         }
+        /// <summary>用给定的容量建立无尽模式 ECS 世界的初始状态。</summary>
         public EndlessEcsWorld(int capacity)
         {
             Horde = new EndlessHordeComponents(capacity);
@@ -100,12 +109,14 @@ namespace RevGame.Endless
             };
         }
 #endif
+        /// <summary>构造空间。</summary>
         private void BuildSpatial()
         {
             if (_spatialReady && _spatialVersion == Horde.SpatialVersion)
             {
                 return;
             }
+            // 敌群空间版本变化后重建格头与外场列表，保留数组容量以便下次查询。
             for (int i = 0; i < _heads.Length; i++)
             {
                 _heads[i] = -1;
@@ -124,6 +135,7 @@ namespace RevGame.Endless
                 int y = Mathf.FloorToInt(position.y) - GridOrigin;
                 if (x < 0 || x >= GridSide || y < 0 || y >= GridSide)
                 {
+                    // 超出空间索引窗口的存活敌人留在外场列表，碰到外侧攻击时还能按实际坐标过滤。
                     _outside[_outsideCount++] = slot;
                     continue;
                 }
@@ -157,12 +169,15 @@ namespace RevGame.Endless
                     }
                 }
             }
+            // 格内扫描结束后还需要精确筛查外场槽，跨越索引窗口的攻击也能找到目标。
             for (int i = 0; i < _outsideCount; i++)
             {
                 AddCandidate(_outside[i], x0, y0, x1, y1, result);
             }
+            // 恢复原始槽位顺序，让同距离选目标与逐次结算的顺序不被分桶改变。
             result.Sort();
         }
+        /// <summary>添加候选。</summary>
         private void AddCandidate(int slot, float x0, float y0, float x1, float y1, List<int> result)
         {
             CandidateChecks++;

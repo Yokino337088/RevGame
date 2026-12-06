@@ -16,7 +16,9 @@ namespace RevGame.Endless
         /// <summary>登记、退出或清空演员时递增；原位升星和移动由棋盘占格版本记录。</summary>
         public uint RosterVersion { get; private set; }
 
+        /// <summary>无尽对局读取的数量，由当前实例提供。</summary>
         public int Count => _ordered.Count;
+        /// <summary>无尽对局读取的 this，由当前实例提供。</summary>
         public EndlessUnit this[int index] => _ordered[index];
         /// <summary>创建时登记唯一演员编号；替换已登记的演员组件前先解除原编号。</summary>
         public void Add(EndlessUnit actor)
@@ -44,6 +46,7 @@ namespace RevGame.Endless
             _ordered.RemoveAt(index);
             RosterVersion++;
         }
+        /// <summary>查找当前无尽对局，并通过输出参数带回本次判断所需的结果。</summary>
         public EndlessUnit Find(int id)
         {
             return _byId.TryGetValue(id, out EndlessUnit actor) ? actor : null;
@@ -55,14 +58,17 @@ namespace RevGame.Endless
             _byId.Clear();
             RosterVersion++;
         }
+        /// <summary>提供当前集合的顺序遍历入口。</summary>
         public List<EndlessUnit>.Enumerator GetEnumerator()
         {
             return _ordered.GetEnumerator();
         }
+        /// <summary>提供当前集合的顺序遍历入口。</summary>
         IEnumerator<EndlessUnit> IEnumerable<EndlessUnit>.GetEnumerator()
         {
             return _ordered.GetEnumerator();
         }
+        /// <summary>提供当前集合的顺序遍历入口。</summary>
         IEnumerator IEnumerable.GetEnumerator()
         {
             return _ordered.GetEnumerator();

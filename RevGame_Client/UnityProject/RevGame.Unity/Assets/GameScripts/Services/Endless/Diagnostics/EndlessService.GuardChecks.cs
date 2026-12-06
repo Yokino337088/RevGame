@@ -12,6 +12,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的守护检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>在隔离棋局核对守护、突刺、远程连发和棋盘输入，再用实战固定步验收新部署的近战驻守。</summary>
@@ -163,6 +164,7 @@ namespace RevGame.Endless
             }
         }
 
+        /// <summary>返回无尽对局的区域格子结果。</summary>
         private static int ZoneCells(EndlessService s)
         {
             int count = 0;
@@ -172,6 +174,7 @@ namespace RevGame.Endless
             }
             return count;
         }
+        /// <summary>返回无尽对局的单位时刻结果。</summary>
         private static EndlessUnit UnitAt(EndlessService s, int x, int y)
         {
             Piece p = s.Board.GetPiece(new BoardPos(x, y));
@@ -185,6 +188,7 @@ namespace RevGame.Endless
                 active = true, id = s.Run.nextId++, gate = x < 4 ? 0 : 1, hp = 1000, maxHp = 1000, x = x, y = y, speed = 0
             };
         }
+        /// <summary>返回无尽对局的空闲邻格结果。</summary>
         private static BoardPos FreeNeighbour(EndlessService s, Piece p)
         {
             int[] dx = { 1, -1, 0, 0 };

@@ -22,6 +22,7 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的手感相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>剑气切割和剑气闪光的回执路线号（0~6 是祝福路线，7 留给剑气）。</summary>
@@ -144,12 +145,18 @@ namespace RevGame.Endless
         /// </summary>
         private struct ComboRule
         {
+            /// <summary>保存行，供无尽对局读取。</summary>
             public EndlessCombo Row;
+            /// <summary>保存种类 A，供无尽对局读取；保存种类 B，供无尽对局读取。</summary>
             public PieceKind KindA, KindB;
+            /// <summary>保存效果，供无尽对局读取。</summary>
             public EndlessComboEffect Effect;
         }
+        /// <summary>保存连击的一组值，由无尽对局按索引使用。</summary>
         private ComboRule[] _combos;
+        /// <summary>保存连击来源，供无尽对局读取。</summary>
         private EndlessComboTable _comboSource;
+        /// <summary>返回无尽对局的连击结果。</summary>
         private ComboRule[] Combos()
         {
             EndlessComboTable table = RevDataTableManager.Get<EndlessComboTable>();
@@ -390,6 +397,7 @@ namespace RevGame.Endless
             {
                 int best = -1;
                 float nearest = squared;
+                // 先从空间索引取可能命中的敌群，距离和同一敌人的去重在当前组合技内完成。
                 World.Query(from.x - radius, from.y - radius, from.x + radius, from.y + radius, _comboCandidates);
                 for (int cursorIndex = 0; cursorIndex < _comboCandidates.Count; cursorIndex++)
                 {

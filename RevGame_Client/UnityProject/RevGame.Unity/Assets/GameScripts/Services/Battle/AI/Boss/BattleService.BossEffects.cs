@@ -8,6 +8,7 @@ using RevGame.Pieces;
 using Revolution;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领效果相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>单个目标的灼烧，固定步逆序结算。值保存在本局列表内，每次命中无需单独分配托管对象。</summary>

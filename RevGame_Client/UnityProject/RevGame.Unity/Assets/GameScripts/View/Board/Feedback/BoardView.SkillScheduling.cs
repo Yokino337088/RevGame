@@ -4,19 +4,26 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的技能 Scheduling 相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         /// <summary>一格最多保留最新一次同类冲击，等价于旧实现新Tween覆盖旧Tween；不累积历史技能。</summary>
         private struct SkillTileRequest
         {
+            /// <summary>保存格子，供棋盘表现读取。</summary>
             public BoardCellView Cell;
+            /// <summary>保存色调，供棋盘表现读取。</summary>
             public Color Tint;
+            /// <summary>保存边缘，供棋盘表现读取。</summary>
             public Vector4 Edges;
+            /// <summary>保存已开始，供棋盘表现读取；保存延迟，供棋盘表现读取；保存时长，供棋盘表现读取。</summary>
             public float Started, Delay, Duration;
+            /// <summary>跟踪棋盘表现的待处理是否成立。</summary>
             public bool Pending;
         }
         // 两种显示层不能互相覆盖请求；固定81格数组没有逐帧扩容，也不持有模型棋子。
         private readonly SkillTileRequest[] _skillTiles = new SkillTileRequest[Consts.BoardSize * Consts.BoardSize * 2];
+        /// <summary>保存技能地格光标，供棋盘表现读取。</summary>
         private int _skillTileCursor;
         /// <summary>两个显示层里仍待播放的槽数，覆盖同一槽只替换内容，清空时归零。</summary>
         private int _pendingSkillTiles;

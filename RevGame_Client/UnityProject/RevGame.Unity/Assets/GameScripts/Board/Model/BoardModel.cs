@@ -24,8 +24,11 @@ namespace RevGame.Board
     /// </summary>
     public sealed partial class BoardModel
     {
+        /// <summary>正方形棋盘每边的格数，决定格子数组和边界检查的范围。</summary>
         private readonly int _size;
+        /// <summary>按列、行保存每一个格子，格子的 Occupant 是占格的最终依据。</summary>
         private readonly Cell[,] _cells;
+        /// <summary>用棋子的落点坐标索引当前在场棋子，多格棋子的身体格由格子数组维护。</summary>
         private readonly Dictionary<BoardPos, Piece> _piecesByPos = new Dictionary<BoardPos, Piece>();
         // 今日新增的身份索引：把Id映射到当前在场Piece，攻击/治疗/AI不必每次线性扫描所有棋子。
         // 索引只是查找加速，真实占格仍由_cells和Place/Move/Remove/Reset维护；这些入口必须一起更新。
@@ -58,7 +61,9 @@ namespace RevGame.Board
         }
         // 每张棋盘独占草稿区，AI快照不能和实战共用，否则试算会覆盖实战的遍历状态。
         internal readonly GoRules.Workspace RuleWorkspace;
+        /// <summary>遍历棋盘索引中的在场棋子，每颗棋子只出现一次。</summary>
         internal Dictionary<BoardPos, Piece>.ValueCollection Pieces => _piecesByPos.Values;
+        /// <summary>返回棋盘每边的格数，合法行列从零到 Size 减一。</summary>
         public int Size
         {
             get
@@ -68,10 +73,12 @@ namespace RevGame.Board
         }
         /// <summary>可选中立目标格，只供独立无尽棋心使用；旧六章默认没有目标格，规则保持原样。</summary>
         private readonly BoardPos? _objective;
+        /// <summary>判断该坐标是不是当前棋盘配置的中立目标格，普通棋盘的结果恒为否。</summary>
         public bool IsObjective(BoardPos pos)
         {
             return _objective.HasValue && _objective.Value.Equals(pos);
         }
+        /// <summary>按给定边长创建空棋盘，建立格子和独立的规则计算空间，并保存可选中立目标格。</summary>
         public BoardModel(int size, BoardPos? objective = null)
         {
             _objective = objective;
@@ -91,6 +98,7 @@ namespace RevGame.Board
             bool mid = x == 4;
             return (edge && (y == 2 || y == 6)) || (mid && y == 4);
         }
+        /// <summary>用坐标逐个创建空格并标出星位，棋子进入棋盘前要先有完整格子。</summary>
         private void BuildCells()
         {
             for (int y = 0; y < _size; y++)
@@ -115,9 +123,11 @@ namespace RevGame.Board
             {
                 piece.QueryBoard = null;
             }
+            // 先断开在场棋子对棋盘的引用，再清位置、身份和查询缓存，保留容器容量供下一局使用。
             _piecesByPos.Clear();
             _piecesById.Clear();
             ClearQueryCache();
+            // 推进占格和成员版本，使下次查询在清理后的棋盘上重建缓存。
             TopologyVersion++;
             RosterVersion++;
             for (int y = 0; y < _size; y++)

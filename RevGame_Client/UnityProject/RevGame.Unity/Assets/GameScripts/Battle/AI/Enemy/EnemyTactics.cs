@@ -50,6 +50,7 @@ namespace RevGame.Battle
     /// <summary>AI只依赖只读预测契约；由当前战斗服务提供，绝不另外写一套伤害公式。</summary>
     public interface IAttackPrediction
     {
+        /// <summary>预判攻击击败。</summary>
         bool PredictAttackDefeat(Piece attacker, Piece target);
     }
     // 纯同步战术计算：接收BoardModel和真实棋子，输出目标/落点；不碰Unity视图或直接提交实战移动。

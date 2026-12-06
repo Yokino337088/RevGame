@@ -35,6 +35,7 @@ namespace RevGame.Data
         /// <summary>编辑器纯配置检查可以传入解析后的同类型表，不注册运行时全局服务或改变资源策略。</summary>
         public static void Validate(YayaReactionRuleTable rules, YayaReactionLineTable lines)
         {
+            // 返回配置装配的 V 结果。
             float V(string key)
             {
                 if (!rules.FindByKey(key, out YayaReactionRule row) || float.IsNaN(row.Value) || float.IsInfinity(row.Value))

@@ -9,25 +9,37 @@ namespace RevGame.View
     [RevPoolPrefab("Pieces/Helper", "BattleHelper", Group = RevResGroup.Battle)]
     public sealed class HelperView : MonoBehaviour, IRevPoolable
     {
+        /// <summary>保存占用范围，供战斗表现读取。</summary>
         [Tooltip("共享棋子图集中的身体，只切Sprite，不创建Material。")]
         [SerializeField] private SpriteRenderer body;
+        /// <summary>保存帧的一组值，由战斗表现按索引使用。</summary>
         [Tooltip("指定特殊棋子目录四帧，资源配方一次绑定；由BoardView租用图集。")]
         [SerializeField] private Sprite[] frames;
         /// <summary>旧预制体的对白画布。新预制体为空，旧实例在 Awake 时禁用。</summary>
         [SerializeField] private Canvas bubble;
+        /// <summary>保存移动的动画引用，供战斗表现停止或替换本次播放。</summary>
         private Tween _movement;
+        /// <summary>保存上次位置，供战斗表现读取。</summary>
         private BoardPos _lastPosition;
+        /// <summary>跟踪战斗表现的已放置是否成立。</summary>
         private bool _placed;
+        /// <summary>保存动画时间，供战斗表现读取。</summary>
         private float _animationTime;
+        /// <summary>保存上次帧，供战斗表现读取。</summary>
         private int _lastFrame = -1;
+        /// <summary>保存金色属性，供战斗表现读取。</summary>
         private MaterialPropertyBlock _goldProperties;
+        /// <summary>缓存着色器属性 _FrameUV 的数字标识，提交材质参数时直接复用；缓存着色器属性 _FrameUV 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int FrameUvId = Shader.PropertyToID("_FrameUV"), MainTexId = Shader.PropertyToID("_MainTex");
         /// <summary>只读验收：当前身体仍采样当前帧图集，金光参数块不能把它换成默认白纹理。</summary>
         public bool GoldReflectionReady => body != null && body.sprite != null && body.sprite.texture != null
             && body.sharedMaterial != null && body.sharedMaterial.shader.name == "RevGame/Helper/GoldReflect"
             && _goldProperties != null && _goldProperties.GetTexture(MainTexId) == body.sprite.texture;
+        /// <summary>沿用上次帧作为当前可见帧序号，从同一处读取该值。</summary>
         public int VisibleFrameIndex => _lastFrame;
+        /// <summary>沿用 x 作为当前占用范围缩放比例，从同一处读取该值。</summary>
         public float BodyScale => body.transform.localScale.x;
+        /// <summary>跟踪战斗表现的帧就绪是否成立。</summary>
         public bool FramesReady
         {
             get
@@ -121,18 +133,21 @@ namespace RevGame.View
             }
             body.transform.localPosition = new Vector3(0, Mathf.Sin(_animationTime * 7f) * .022f, 0);
         }
+        /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
         {
             _placed = false;
             _lastFrame = -1;
             _animationTime = 0;
         }
+        /// <summary>实例归还对象池时清理本次使用留下的状态。</summary>
         public void OnPoolReturn()
         {
             _movement?.Kill(false);
             _movement = null;
             _placed = false;
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             _movement?.Kill(false);

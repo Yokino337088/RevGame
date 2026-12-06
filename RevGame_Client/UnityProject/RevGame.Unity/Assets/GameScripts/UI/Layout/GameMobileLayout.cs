@@ -11,17 +11,24 @@ using System.Collections.Generic;
 
 namespace RevGame.UI
 {
+    /// <summary>在本模块中保存或提交游戏移动端布局用到的数据。</summary>
     public sealed class GameMobileLayout : MonoBehaviour
     {
+        /// <summary>保存面板名称，供本模块读取。</summary>
         [Tooltip("对应预制体名称，由编辑器装配工具填写；不依赖运行时 Clone 名称。")]
         [SerializeField] private string panelName;
         /// <summary>默认以预制体为唯一布局来源；旧算法只用于主动选择的旧版布局演示。</summary>
         [Tooltip("旧版代码重排（默认关闭）。开启后会覆盖预制体坐标，新建按钮也不会自动加入旧算法。正常界面请使用 RectTransform 锚点与 CanvasScaler 适配。")]
         [SerializeField] private bool useLegacyLayout;
+        /// <summary>保存上次尺寸，供本模块读取。</summary>
         private Vector2 _lastSize;
+        /// <summary>保存上次安全区，供本模块读取。</summary>
         private Rect _lastSafe;
+        /// <summary>跟踪本模块的应用中是否成立。</summary>
         private bool _applying;
+        /// <summary>跟踪本模块的棋盘帧是否成立。</summary>
         private bool _boardFrame;
+        /// <summary>保存帧缩放比例，供本模块读取。</summary>
         private float _frameScale;
         /// <summary>附在拟合内容下的独立全屏底色，也用作原有的点击面。</summary>
         internal const string ViewportVeil = "ViewportVeil";
@@ -33,12 +40,15 @@ namespace RevGame.UI
         private EdgeNode[] _topAnchors;
         /// <summary>在安全设计框下方有空间时贴向安全区底部的控件。</summary>
         private EdgeNode[] _bottomAnchors;
+        /// <summary>保存完整流血的一组值，由本模块按索引使用。</summary>
         private FullBleedNode[] _fullBleed;
+        /// <summary>保存场景局内信息栏的一组值，由本模块按索引使用。</summary>
         private SafeHudNode[] _sceneHud;
         /// <summary>复用的 Canvas 刷新回调，设备尺寸和界面事件共用。</summary>
         private Action _refresh;
         /// <summary>已启用布局的面板才加入共享低频检查。</summary>
         private bool _watching;
+        /// <summary>检查当前是否已有棋盘帧。</summary>
         public bool HasBoardFrame => _boardFrame;
 
         /// <summary>保存控件绑定时的设计位置，换设备或改窗口时从原值重算。</summary>
@@ -50,9 +60,12 @@ namespace RevGame.UI
             public Vector2 DesignPosition;
         }
 
+        /// <summary>在本模块中保存或提交安全区局内信息栏节点用到的数据。</summary>
         private struct SafeHudNode
         {
+            /// <summary>本模块场景或预制体中用于变换的节点。</summary>
             public RectTransform Transform;
+            /// <summary>保存锚点下限，供本模块读取；保存锚点上限，供本模块读取；保存偏移下限，供本模块读取；保存偏移上限，供本模块读取。</summary>
             public Vector2 AnchorMin, AnchorMax, OffsetMin, OffsetMax;
         }
 
@@ -149,6 +162,7 @@ namespace RevGame.UI
             root.offsetMin = root.offsetMax = Vector2.zero;
         }
 
+        /// <summary>读取布局。</summary>
         private static GameMobileLayout GetLayout(Transform panel)
         {
             return panel.TryGetComponent(out GameMobileLayout layout) ? layout : panel.gameObject.AddComponent<GameMobileLayout>();
@@ -678,6 +692,7 @@ namespace RevGame.UI
             backdrop.Artwork.uvRect = Revolution.RevUIViewport.CoverArtworkUv(viewport, aspect, uv);
         }
 
+        /// <summary>应用场景局内信息栏。</summary>
         private void ApplySceneHud(RectTransform root)
         {
             if (_applying || root == null)
@@ -734,6 +749,7 @@ namespace RevGame.UI
                 }
             }
         }
+        /// <summary>执行布局手牌，处理本次本模块操作。</summary>
         private void LayoutHand(GameBattleLayout.Regions areas)
         {
             Transform row = transform.Find("cards");
@@ -766,6 +782,7 @@ namespace RevGame.UI
             InRegion("btnEye", areas.Right, 0.30f, 0.88f, 0.095f);
             InRegion("btnSkip", areas.Right, 0.42f, 0.88f, 0.095f);
         }
+        /// <summary>执行布局局内信息栏，处理本次本模块操作。</summary>
         private void LayoutHud(GameBattleLayout.Regions areas)
         {
             Rect header = areas.Header;
@@ -778,6 +795,7 @@ namespace RevGame.UI
             // 计分板只在战斗/结算显示；准备阶段左栏留给六张手牌。统一坐标避免挤进棋盘。
             Place("scoreFrame", 0f, 0f, areas.Left.center.x, areas.Left.yMin + areas.Left.height * .51f, 330f, 310f);
         }
+        /// <summary>把入区域操作交给 PlaceAbsolute，复用本模块的原有处理。</summary>
         private void InRegion(string path, Rect area, float y, float width, float height)
         {
             PlaceAbsolute(path, GameBattleLayout.InRegion(area, y, width, height));

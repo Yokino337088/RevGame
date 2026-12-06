@@ -9,6 +9,7 @@
 // ============================================================
 namespace RevGame.Core
 {
+    /// <summary>在游戏配置中保存或提交首领技能信息用到的数据。</summary>
     public readonly struct BossSkillInfo
     {
         /// <summary>施放技能的 Boss 棋子编号。表现层用它找到 Boss 的图像做蓄力动作。</summary>
@@ -25,7 +26,9 @@ namespace RevGame.Core
         /// 其他范围技能只用 Origin，A/B/C 保持与 Origin 相同。
         /// </summary>
         public readonly BoardPos A;
+        /// <summary>保存 B，供游戏配置读取。</summary>
         public readonly BoardPos B;
+        /// <summary>保存 C，供游戏配置读取。</summary>
         public readonly BoardPos C;
         /// <summary>伤害半径（格数）。0 表示单体技能。</summary>
         public readonly int Radius;
@@ -38,6 +41,7 @@ namespace RevGame.Core
         /// <summary>Boss 是否已狂暴。狂暴后特效换成更危险的红色调。</summary>
         public readonly bool Enraged;
 
+        /// <summary>用给定的首领标识、种类、起点建立首领技能信息的初始状态。</summary>
         public BossSkillInfo(int bossId, BossSkillKind kind, BoardPos origin, int originSize, BoardPos a, BoardPos b, BoardPos c, int radius, float windup, int index, int count, bool enraged)
         {
             BossId = bossId;

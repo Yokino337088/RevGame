@@ -114,6 +114,7 @@ namespace RevGame.Endless
                 throw new InvalidOperationException("无尽配置超出已验证容量或时间顺序");
             }
         }
+        /// <summary>返回配置装配的数值结果。</summary>
         public static float Value(string key)
         {
             if (!RevDataTableManager.Get<EndlessRuleTable>().FindByKey(key, out EndlessRule row))
@@ -126,6 +127,7 @@ namespace RevGame.Endless
             }
             return row.Value;
         }
+        /// <summary>返回配置装配的数量结果。</summary>
         public static int Count(string key)
         {
             float value = Value(key);
@@ -135,6 +137,7 @@ namespace RevGame.Endless
             }
             return (int)value;
         }
+        /// <summary>返回配置装配的路由结果。</summary>
         public static EndlessRoute Route(int id)
         {
             if (!RevDataTableManager.Get<EndlessRouteTable>().FindByKey(id, out EndlessRoute row))
@@ -203,6 +206,7 @@ namespace RevGame.Endless
             }
             return effect;
         }
+        /// <summary>解析种类。</summary>
         private static PieceKind ParseKind(string name, int id)
         {
             if (!Enum.TryParse(name, out PieceKind kind))
@@ -211,6 +215,7 @@ namespace RevGame.Endless
             }
             return kind;
         }
+        /// <summary>返回配置装配的首领结果。</summary>
         public static EndlessBoss Boss(int id)
         {
             if (!RevDataTableManager.Get<EndlessBossTable>().FindByKey(id, out EndlessBoss row))

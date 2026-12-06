@@ -12,20 +12,27 @@ namespace RevGame.Pvp.Agent
     /// </summary>
     internal static class PvpAgentSettingsStore
     {
+        /// <summary>我方槽位使用的固定文字或标识。</summary>
         internal const string PlayerSlot = "RevGame.DeepSeek.ProtectedSettings.v1";
         // 使用实际运行平台，避免 Device Simulator 改变 Windows 编辑器里玩家的凭据存储位置。
         internal static bool UsesTextStorage => Application.platform == RuntimePlatform.Android;
         // 浏览器由当前 Player 内存持有凭据，页面重载或关闭时自然丢弃。
         internal static bool UsesBrowserSession => Application.platform == RuntimePlatform.WebGLPlayer;
+        /// <summary>记录尺寸限制的统一取值，在 AI 对战接入内复用。</summary>
         private const int RecordSizeLimit = 16384;
+        /// <summary>集中处理记录，供 AI 对战接入调用。</summary>
         [Serializable]
         private sealed class Record
         {
+            /// <summary>保存版本，供 AI 对战接入读取。</summary>
             public int version = 1;
+            /// <summary>保存键，供 AI 对战接入读取；保存数据模型，供 AI 对战接入读取。</summary>
             public string key, model;
+            /// <summary>跟踪 AI 对战接入的已启用是否成立。</summary>
             public bool enabled;
         }
 
+        /// <summary>保存当前 AI 对战接入。</summary>
         internal static void Save(PvpAgentSettings settings, string slot = PlayerSlot)
         {
             if (!settings.Enabled)
@@ -91,6 +98,7 @@ namespace RevGame.Pvp.Agent
             }
         }
 
+        /// <summary>清理当前 AI 对战接入。</summary>
         internal static void Clear(string slot = PlayerSlot)
         {
             if (UsesTextStorage)
@@ -173,11 +181,13 @@ namespace RevGame.Pvp.Agent
             File.Delete(path);
         }
 
+        /// <summary>返回 AI 对战接入的编码结果。</summary>
         private static string Encode(PvpAgentSettings settings)
         {
             return JsonUtility.ToJson(new Record { key = settings.Key, model = settings.Model, enabled = settings.Enabled });
         }
 
+        /// <summary>解码当前 AI 对战接入。</summary>
         private static void Decode(string json, PvpAgentSettings settings)
         {
             Record record = JsonUtility.FromJson<Record>(json);
@@ -188,18 +198,24 @@ namespace RevGame.Pvp.Agent
         }
 
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+        /// <summary>在 AI 对战接入中保存或提交数据块用到的数据。</summary>
         [StructLayout(LayoutKind.Sequential)]
         private struct Blob
         {
+            /// <summary>保存长度，供 AI 对战接入读取。</summary>
             public int Length;
+            /// <summary>保存数据，供 AI 对战接入读取。</summary>
             public IntPtr Data;
         }
+        /// <summary>执行地穴保护数据，处理本次 AI 对战接入操作。</summary>
         [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CryptProtectData(ref Blob input, string description, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+        /// <summary>执行地穴撤去保护数据，处理本次 AI 对战接入操作。</summary>
         [DllImport("crypt32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CryptUnprotectData(ref Blob input, IntPtr description, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+        /// <summary>执行本地空闲，处理本次 AI 对战接入操作。</summary>
         [DllImport("kernel32.dll")]
         private static extern IntPtr LocalFree(IntPtr memory);
 #endif

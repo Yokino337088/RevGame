@@ -13,9 +13,13 @@ namespace RevGame.UI
     [RevUIPanel("UI/Panel/Story", RevUILayer.Guide, InBackStack = false, Mask = RevUIMaskMode.None)]
     public sealed class TutorialPanel : RevUIPanel
     {
+        /// <summary>由面板绑定阶段填入的 instruction 控件引用。</summary>
         [RevBind] private Text _instruction;
+        /// <summary>由面板绑定阶段填入的进度控件引用。</summary>
         [RevBind] private Text _progress;
+        /// <summary>由面板绑定阶段填入的气控件引用。</summary>
         [RevBind] private Text _liberty;
+        /// <summary>由面板绑定阶段填入的焦点控件引用。</summary>
         [RevBind] private Image _focus;
         /// <summary>已在场景交接中预载的公共 UI 图集名。</summary>
         private const string HintAtlasName = "UIMenus";
@@ -27,11 +31,14 @@ namespace RevGame.UI
         private Sprite _hintSprite;
         /// <summary>棋格专用共享材质，增强闪烁和淡色底光；由编辑器装配，不在运行时new材质。</summary>
         [SerializeField] private Material boardFocusMaterial;
+        /// <summary>剧情面板为界面焦点材质使用的材质。</summary>
         private Material _uiFocusMaterial;
         // 复用布局查询缓冲，所有权属于本面板；不修改真实按钮的位置。
         private readonly List<RectTransform> _controls = new List<RectTransform>();
+        /// <summary>收集剧情面板当前使用的已占用条目。</summary>
         private readonly List<Rect> _occupied = new List<Rect>();
 
+        /// <summary>保存角的一组值，由剧情面板按索引使用。</summary>
         private readonly Vector3[] _corners = new Vector3[4];
 
         /// <summary>装配深色卡片对应的粗体亮字，兼容已发布的教学面板预制体。</summary>
@@ -204,6 +211,7 @@ namespace RevGame.UI
                 _occupied.Add(Rect.MinMaxRect(min.x, Mathf.Max(min.y, right.yMin), max.x, Mathf.Min(max.y, right.yMax)));
             }
         }
+        /// <summary>查找目标。</summary>
         private static Transform FindTarget(Transform parent, string name)
         {
             if (parent.name == name)

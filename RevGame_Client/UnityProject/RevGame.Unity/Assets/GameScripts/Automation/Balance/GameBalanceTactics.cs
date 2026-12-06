@@ -109,6 +109,7 @@ namespace RevGame.Automation
             }
             return cardId != 0;
         }
+        /// <summary>返回自动化用例的最近结果。</summary>
         private static float Nearest(System.Collections.Generic.IReadOnlyList<Piece> enemies, BoardPos pos, int size)
         {
             float best = 99;
@@ -124,6 +125,7 @@ namespace RevGame.Automation
             }
             return best;
         }
+        /// <summary>返回自动化用例的友方结果。</summary>
         private static int Friends(IBattleService battle, BoardPos pos, int size)
         {
             int count = 0;
@@ -156,6 +158,7 @@ namespace RevGame.Automation
                 {
                     continue;
                 }
+                // 只有血量偏低且接近敌人的远程棋才尝试后撤，驻眼单位优先保留眼位收益。
                 float near = Nearest(battle.EnemyPieces, own.Pos, own.Size);
                 if (near > 2)
                 {

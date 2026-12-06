@@ -78,6 +78,7 @@ namespace RevGame.Battle
         {
             get;
         }
+        /// <summary>提供战术决策中回合的当前值。</summary>
         int Round
         {
             get;
@@ -126,6 +127,7 @@ namespace RevGame.Battle
     {
         /// <summary>本状态复用的候选坐标缓冲（攻击目标或移动落点），容量按整盘 81 格预留。</summary>
         protected readonly List<BoardPos> Targets = new List<BoardPos>(81);
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方状态的初始状态。</summary>
         protected EnemyState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
 
         /// <summary>
@@ -221,8 +223,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyAttackState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方攻击状态的初始状态。</summary>
         public EnemyAttackState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用攻击作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Attack;
+        /// <summary>执行当前战术决策。</summary>
         protected override void Act(float seconds)
         {
             int actions = ConsumeActions(seconds);
@@ -255,8 +260,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyAdvanceState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方推进状态的初始状态。</summary>
         public EnemyAdvanceState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用推进作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Advance;
+        /// <summary>执行当前战术决策。</summary>
         protected override void Act(float seconds)
         {
             // 推进时也要消费攻击进度：规则是“没有射界就攒不出整次出手”，不是暂停计时。
@@ -287,8 +295,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyHoldState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方停留状态的初始状态。</summary>
         public EnemyHoldState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用停留作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Hold;
+        /// <summary>执行当前战术决策。</summary>
         protected override void Act(float seconds)
         {
             ConsumeActions(seconds);
@@ -301,7 +312,9 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyLockedState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方已锁定状态的初始状态。</summary>
         public EnemyLockedState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用已锁定作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Locked;
     }
     /// <summary>
@@ -311,8 +324,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyDeadState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方死亡状态的初始状态。</summary>
         public EnemyDeadState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用死亡作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Dead;
+        /// <summary>为战术决策保留更新入口，当前状态收到该回调后直接返回。</summary>
         public override void OnUpdate(float seconds)
         {
         }
@@ -325,8 +341,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyStoppedState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方已停止状态的初始状态。</summary>
         public EnemyStoppedState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用已停止作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Stopped;
+        /// <summary>由宿主按帧调用，用本帧增量推进当前状态。</summary>
         public override void OnUpdate(float seconds)
         {
             // 棋子仍允许感知（若又被切回 Stopped 之外的状态由基类负责）；
@@ -346,8 +365,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyPrepareState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方准备状态的初始状态。</summary>
         public EnemyPrepareState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用准备作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Prepare;
+        /// <summary>由宿主按帧调用，用本帧增量推进当前状态。</summary>
         public override void OnUpdate(float seconds)
         {
             // 没有待提交名单说明不是布阵时机（例如重复 Tick），直接返回，不能凭空生成敌棋。
@@ -372,8 +394,11 @@ namespace RevGame.Battle
     /// </summary>
     internal sealed class EnemyDeployState : EnemyState
     {
+        /// <summary>用给定的敌方 AI 状态、状态机建立敌方部署状态的初始状态。</summary>
         public EnemyDeployState(RevHeavyFSM<EnemyAIState, IEnemyAIOwner> machine) : base(machine) { }
+        /// <summary>沿用部署作为当前状态编号，从同一处读取该值。</summary>
         public override EnemyAIState StateType => EnemyAIState.Deploy;
+        /// <summary>由宿主按帧调用，用本帧增量推进当前状态。</summary>
         public override void OnUpdate(float seconds)
         {
             // 1) 先判停援：任意一条成立就永久停在本状态，不再生成敌棋。

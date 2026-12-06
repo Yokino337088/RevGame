@@ -14,14 +14,18 @@ namespace RevGame.View
     {
         /// <summary>StartScene固定相机和画面节点，由Editor配方绑定；显示位置在原画圆台上。</summary>
         [SerializeField] private Camera lobbyCamera;
+        /// <summary>保存小屋渲染器，供场景表现读取。</summary>
         [SerializeField] private MeshRenderer cottageRenderer;
+        /// <summary>保存鸦鸦渲染器，供场景表现读取。</summary>
         [SerializeField] private SpriteRenderer yayaRenderer;
+        /// <summary>保存鸦鸦 Animator，供场景表现读取。</summary>
         [SerializeField] private Animator yayaAnimator;
         /// <summary>独立的人工位移节点；相机适配只移动其子Sprite，保留用户用移动工具调整的Transform。</summary>
         [SerializeField] private Transform yayaPlacement;
 #if UNITY_EDITOR
         /// <summary>只供编辑态构图预览，由配方设置；正式Play由Rev资源句柄替换，不初始化框架或改剧情。</summary>
         [HideInInspector][SerializeField] private Material editorBackdrop;
+        /// <summary>保存编辑器立绘，供场景表现读取。</summary>
         [HideInInspector][SerializeField] private Sprite editorPortrait;
 #endif
         /// <summary>原画中的脚底锚点，范围0～1，左下角为原点。属于美术构图而非玩法数值。</summary>
@@ -31,6 +35,7 @@ namespace RevGame.View
         [InspectorName("人物高度")][Range(1f, 12f)][SerializeField] private float yayaHeight = 9.2f;
         /// <summary>缓存构图输入。Inspector改变后下一次布局刷新，不每帧重新求Sprite边界。</summary>
         private Vector2 _lastFootAnchor;
+        /// <summary>保存上次高度，供场景表现读取。</summary>
         private float _lastHeight;
         /// <summary>本场景加载的材质和正式控制器，销毁前先停止使用，再成对Release。</summary>
         private RevResHandle _materialHandle, _controllerHandle;
@@ -346,6 +351,7 @@ namespace RevGame.View
         /// <summary>成功销毁和失败重试共用成对清理，先解绑原生组件再释放句柄，不卸其它场景资源。</summary>
         private void ReleaseResources()
         {
+            // 先关闭场景就绪状态和正在使用资源的组件，再归还动画、背景材质和图集租约。
             Ready = false;
             if (yayaAnimator != null)
             {

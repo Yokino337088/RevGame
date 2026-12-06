@@ -10,6 +10,7 @@ using RevGame.Pieces;
 using Revolution;
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的首领技能检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>已在目标章节准备态时，建立固定高生命测试输入；不修改配置、解锁或存档。</summary>

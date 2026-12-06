@@ -50,6 +50,7 @@ namespace RevGame.Core
         /// <summary>敌方战术落子已提交。唯一签名 (int棋子Id, string战术意图)；HUD只播报，不反向生成棋子。</summary>
         /// <summary>真实伤害结算后的积分到账，签名固定为ScoreGrantedInfo。</summary>
         public const string ScoreGranted = "RevGame.Score.Granted";
+        /// <summary>敌方已部署使用的固定文字或标识。</summary>
         public const string EnemyDeployed = "RevGame.Enemy.Deployed";
         /// <summary>有棋子移动。参数：棋子 Id。</summary>
         public const string PieceMoved = "RevGame.Piece.Moved";
@@ -60,6 +61,7 @@ namespace RevGame.Core
         /// <summary>棋子血量变化。参数：棋子 Id。</summary>
         /// <summary>Boss控制状态变化，签名Action&lt;int&gt;，参数为本局棋子Id。</summary>
         public const string BossStatusChanged = "RevGame.Piece.BossStatus";
+        /// <summary>棋子生命值已变化使用的固定文字或标识。</summary>
         public const string PieceHpChanged = "RevGame.Piece.HpChanged";
         /// <summary>棋块的围棋状态刷新完毕（气数/叫吃/锁死/连断都算完了）。</summary>
         public const string GoStateRefreshed = "RevGame.Board.GoStateRefreshed";

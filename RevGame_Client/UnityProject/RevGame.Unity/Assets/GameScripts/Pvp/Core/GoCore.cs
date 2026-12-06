@@ -10,8 +10,11 @@ namespace RevGame.Pvp
     {
         // 9 和 81 属于本模式棋盘/协议的固定结构，不是策划平衡数值；变更尺寸须升级协议及界面。
         public const int BoardSize = 9;
+        /// <summary>棋盘总交叉点数，用于一维棋盘与二维坐标之间换算。</summary>
         public const int PointCount = BoardSize * BoardSize;
+        /// <summary>规则核心的版本号，参与兼容性检查。</summary>
         public const int RulesVersion = 2;
+        /// <summary>对战双方上报的规则协议版本，保证收发双方解释同一组操作。</summary>
         public const string MatchProtocolVersion = "revgo-2";
         /// <summary>联机与本地人机的共同预算，仅实际落子计入，避免双端从各自配置推算出不同上限。</summary>
         public const int MatchPlacementLimit = 68;
@@ -29,40 +32,54 @@ namespace RevGame.Pvp
         /// <summary>按格号存储黑、白两种落子的固定指纹贡献，沿用已有种子和混合公式。</summary>
         private static readonly ulong[] StoneHashKeys = BuildStoneHashKeys();
 
+        /// <summary>一维正式棋盘，索引为行乘边长加列，格值按阵营枚举编码。</summary>
         private readonly byte[] _board = new byte[PointCount];
+        /// <summary>试落子和提子使用的暂存棋盘，规则确认后才写回正式格子。</summary>
         private readonly byte[] _working = new byte[PointCount];
+        /// <summary>收集连通棋块时复用的格子索引数组，充当遍历队列。</summary>
         private readonly int[] _group = new int[PointCount];
+        /// <summary>棋块搜索已访问的格子标记，阻止邻接环反复入队。</summary>
         private readonly bool[] _visited = new bool[PointCount];
+        /// <summary>当前棋块已计入的气口标记，同一空点只累计一次。</summary>
         private readonly bool[] _liberty = new bool[PointCount];
         /// <summary>本盘曾经合法提交的精确棋面。草稿实例独占其集合，并从同规格父盘复制。</summary>
         private readonly HashSet<PositionKey> _positions = new HashSet<PositionKey>();
         /// <summary>已提交棋面的精确键。开局全零，仅合法落子或复制整盘时更新。</summary>
         private PositionKey _positionKey;
+        /// <summary>数子阶段双方确认中的死子位置集合。</summary>
         private GoPointSet _dead;
+        /// <summary>数子确认位图，按阵营标记黑白是否已认可当前结果。</summary>
         private byte _confirmed;
+        /// <summary>连续虚手次数，落下有效棋子后恢复为零。</summary>
         private int _passes;
+        /// <summary>滚动记录历史局面，供状态哈希校验对手或回放是否走过同样路径。</summary>
         private ulong _historyHash;
 
+        /// <summary>当前轮到落子或虚手的阵营，由规则核心在合法操作后切换。</summary>
         public GoSide Turn
         {
             get;
             private set;
         }
+        /// <summary>当前处于行棋、数子还是结束，用于判断此刻允许哪些操作。</summary>
         public GoPhase Phase
         {
             get;
             private set;
         }
+        /// <summary>对局结束时的胜方，和棋或尚未定胜负时为无阵营。</summary>
         public GoSide Winner
         {
             get;
             private set;
         }
+        /// <summary>对局结束的原因，供结算层区分数子、认输、超时或断线。</summary>
         public GoEndReason EndReason
         {
             get;
             private set;
         }
+        /// <summary>已计入手数的行棋次数，和所有正式指令的同步序号分别维护。</summary>
         public int MoveNumber
         {
             get;
@@ -74,10 +91,12 @@ namespace RevGame.Pvp
             get;
             private set;
         }
+        /// <summary>允许的最多落子次数，零表示未设置这一限制。</summary>
         public int PlacementLimit
         {
             get;
         }
+        /// <summary>启用落子上限且实际落子数达到该上限时返回真。</summary>
         public bool PlacementLimitReached => PlacementLimit > 0 && PlacementCount >= PlacementLimit;
         /// <summary>匹配对局由终局那条合法命令直接计分，人工练习可保留协商死子。</summary>
         public bool AutomaticScoring
@@ -85,31 +104,37 @@ namespace RevGame.Pvp
             get;
         }
 
+        /// <summary>已正式接纳的操作序号，供收发双方确认指令顺序。</summary>
         public int Sequence
         {
             get;
             private set;
         }
+        /// <summary>黑方已经提走的白子数量。</summary>
         public int BlackCaptures
         {
             get;
             private set;
         }
+        /// <summary>白方已经提走的黑子数量。</summary>
         public int WhiteCaptures
         {
             get;
             private set;
         }
+        /// <summary>白方贴目，以半目为一个整数单位。</summary>
         public int KomiHalfPoints
         {
             get;
             private set;
         }
+        /// <summary>当前棋盘局面哈希，供回放和同步快速核对。</summary>
         public ulong PositionHash
         {
             get;
             private set;
         }
+        /// <summary>按当前正式数子状态计算的黑白得分信息。</summary>
         public GoScore Score
         {
             get;
@@ -125,6 +150,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>返回目前连续虚手的次数，供界面和规则诊断读取。</summary>
         public int ConsecutivePasses
         {
             get
@@ -183,16 +209,19 @@ namespace RevGame.Pvp
             return new GoCore(KomiHalfPoints, PlacementLimit, AutomaticScoring);
         }
 
+        /// <summary>把黑白阵营互换，传入无阵营时返回无阵营。</summary>
         public static GoSide Opponent(GoSide side)
         {
             return side == GoSide.Black ? GoSide.White : side == GoSide.White ? GoSide.Black : GoSide.Empty;
         }
 
+        /// <summary>按列和行读取交叉点的棋色，越界时视为空点。</summary>
         public GoSide GetStone(int x, int y)
         {
             return IsInside(x, y) ? (GoSide)_board[y * BoardSize + x] : GoSide.Empty;
         }
 
+        /// <summary>按一维棋盘索引读取棋色，超出范围时返回空点。</summary>
         public GoSide GetStone(int index)
         {
             return index >= 0 && index < PointCount ? (GoSide)_board[index] : GoSide.Empty;
@@ -208,6 +237,7 @@ namespace RevGame.Pvp
             Array.Copy(_board, destination, PointCount);
         }
 
+        /// <summary>检查指定阵营是否已经确认当前数子结果。</summary>
         public bool HasConfirmed(GoSide side)
         {
             return IsPlayer(side) && (_confirmed & (1 << (int)side)) != 0;
@@ -239,6 +269,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>以当前行棋方提交给定坐标的落子，结果和失败原因由正式入口返回。</summary>
         public bool TryPlay(int x, int y, out GoPlayResult result)
         {
             return TryPlay(Turn, x, y, out result);
@@ -365,6 +396,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>进入数子时重置死子和确认位，并计算当前得分；自动数子规则会在这里直接结算。</summary>
         private void BeginScoring()
         {
             _dead = default;
@@ -381,6 +413,7 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>提交指定阵营的认输操作，由弃权规则校验并记录结算原因。</summary>
         public bool TryResign(GoSide side, out GoPlayResult result)
         {
             return TryForfeit(side, GoEndReason.Resigned, out result);
@@ -405,6 +438,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>任一玩家可整块切换死子标记；每次修改都清掉双方旧确认，不能拿旧同意结算新方案。</summary>
+        // 数子阶段整块切换死子标记，标记改变后双方要重新确认。
         public bool TryMarkDead(GoSide side, int x, int y, out GoPlayResult result)
         {
             if (!CanScore(side, out string error))
@@ -416,6 +450,7 @@ namespace RevGame.Pvp
                 return Reject("请点选一块棋子来标记或取消死子。", out result);
             }
             int index = y * BoardSize + x;
+            // 用点击到的那颗棋确定是标死还是取消，并将同一操作应用到整块相连棋。
             bool remove = _dead.Contains(index);
             int count = CollectGroup(_board, index, out _);
             for (int member = 0; member < count; member++)
@@ -434,6 +469,7 @@ namespace RevGame.Pvp
             return Accept(new GoPointSet(), 0, out result);
         }
 
+        /// <summary>登记一方确认数子，双方都完成确认后才提交最后的胜负。</summary>
         public bool TryConfirmScore(GoSide side, out GoPlayResult result)
         {
             if (!CanScore(side, out string error))
@@ -453,6 +489,7 @@ namespace RevGame.Pvp
             return Accept(new GoPointSet(), 0, out result);
         }
 
+        /// <summary>从正式数子得分写入胜方和结束原因，再将阶段切为已结束。</summary>
         private void FinishScoring()
         {
             Winner = Score.Winner;
@@ -538,6 +575,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>回放在新实例中执行。任一命令非法即返回失败及准确索引，不发布半份“已同步”棋盘。</summary>
+        // 用新棋局按序重放命令，只有每步都通过校验时才交出完整回放。
         public static bool TryReplay(int komiHalfPoints, IReadOnlyList<GoCommand> commands, out GoCore replay, out string error)
         {
             replay = null;
@@ -547,6 +585,7 @@ namespace RevGame.Pvp
                 error = "回放命令为空。";
                 return false;
             }
+            // 把所有回放命令应用到独立候选局面，直到整串检查成功才发布 replay。
             GoCore candidate = new GoCore(komiHalfPoints);
             for (int i = 0; i < commands.Count; i++)
             {
@@ -561,6 +600,7 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>先检查是否仍在行棋阶段，再核对是否轮到这个持棋阵营操作。</summary>
         private bool CanTakeTurn(GoSide side, out string error)
         {
             error = string.Empty;
@@ -577,6 +617,7 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>判断当前是否允许该方数子，并在拒绝时说明原因。</summary>
         private bool CanScore(GoSide side, out string error)
         {
             error = string.Empty;
@@ -588,8 +629,10 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>接纳操作并推进序号，把局面校验值和本次提子结果交给调用方。</summary>
         private bool Accept(GoPointSet captured, int count, out GoPlayResult result)
         {
+            // 只有规则入口已接纳操作时才推进正式序号，拒绝回执继续沿用旧序号。
             Sequence++;
             result = new GoPlayResult
             {
@@ -604,6 +647,7 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>将拒绝原因和目前序号、哈希一起返回，让调用方知道局面仍以这份回执为准。</summary>
         private bool Reject(string error, out GoPlayResult result)
         {
             result = new GoPlayResult
@@ -617,11 +661,13 @@ namespace RevGame.Pvp
             return false;
         }
 
+        /// <summary>判断枚举值能否作为实际的持棋阵营。</summary>
         private static bool IsPlayer(GoSide side)
         {
             return side == GoSide.Black || side == GoSide.White;
         }
 
+        /// <summary>核对行列是否落在尺寸为 BoardSize 的正方形棋盘内。</summary>
         private static bool IsInside(int x, int y)
         {
             return x >= 0 && x < BoardSize && y >= 0 && y < BoardSize;
@@ -653,8 +699,10 @@ namespace RevGame.Pvp
         }
 
         /// <summary>广度优先找棋块，同时按交叉点去重其气；同一口气邻接多个己子仍只算一次。</summary>
+        // 沿四邻收集同色棋块并按空点索引去重计气，复用实例内的队列和标记数组。
         private int CollectGroup(byte[] board, int start, out int liberties)
         {
+            // 每次从一个新棋块起步，先清访问和空点标记，避免上一块棋的气混进来。
             Array.Clear(_visited, 0, PointCount);
             Array.Clear(_liberty, 0, PointCount);
             byte color = board[start];
@@ -708,6 +756,7 @@ namespace RevGame.Pvp
             return keys;
         }
 
+        /// <summary>把输入位图混合成用于局面和集合索引的哈希，整数溢出参与混合。</summary>
         private static ulong Mix(ulong value)
         {
             unchecked
@@ -749,16 +798,19 @@ namespace RevGame.Pvp
                 }
             }
 
+            /// <summary>逐段比较三份压缩棋盘位图，三段完全相同才代表同一局面。</summary>
             public bool Equals(PositionKey other)
             {
                 return _a == other._a && _b == other._b && _c == other._c;
             }
 
+            /// <summary>接收对象比较请求，只有同类型的位置键才按棋盘位图判等。</summary>
             public override bool Equals(object other)
             {
                 return other is PositionKey && Equals((PositionKey)other);
             }
 
+            /// <summary>混合三段棋盘位图并折叠成整数，供局面键集合快速查找。</summary>
             public override int GetHashCode()
             {
                 ulong mixed = Mix(_a ^ Mix(_b) ^ Mix(_c));

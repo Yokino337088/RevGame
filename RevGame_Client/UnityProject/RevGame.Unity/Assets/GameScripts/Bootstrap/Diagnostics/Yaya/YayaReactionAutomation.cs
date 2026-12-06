@@ -71,6 +71,7 @@ namespace RevGame.Bootstrap
             public float health, advance;
         }
     }
+    /// <summary>集中处理游戏 GM 指令，供诊断用例调用。</summary>
     public static partial class GameGmCommands
     {
         /// <summary>与真实运行期契约共用入口，GM只用于隔离测试与查询，不给玩家改存档。</summary>

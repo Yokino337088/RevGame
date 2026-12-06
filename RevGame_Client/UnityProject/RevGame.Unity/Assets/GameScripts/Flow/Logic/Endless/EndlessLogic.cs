@@ -7,7 +7,9 @@ namespace RevGame.Endless
     [RevLogic(GameDomain.Endless)]
     public sealed class EndlessLogic : RevLogicBase
     {
+        /// <summary>保存步骤，供场景流程读取。</summary>
         private float _step;
+        /// <summary>在开始回调中更新场景流程相关状态。</summary>
         protected override void OnStart()
         {
             _step = EndlessConfig.Value("SimulationStep");
@@ -15,6 +17,7 @@ namespace RevGame.Endless
             RevEvent.AddEventListener(RevAppLifecycle.Paused, OnSuspending, owner: this);
             RevEvent.AddEventListener(RevAppLifecycle.Quitting, OnSuspending, owner: this);
         }
+        /// <summary>执行步骤，处理本次场景流程操作。</summary>
         private void Step()
         {
             if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked)
@@ -22,6 +25,7 @@ namespace RevGame.Endless
                 RevServices.GetRequired<EndlessService>().Tick(_step);
             }
         }
+        /// <summary>在停止回调中更新场景流程相关状态。</summary>
         protected override void OnStop()
         {
             RevEvent.RemoveAllByOwner(this);

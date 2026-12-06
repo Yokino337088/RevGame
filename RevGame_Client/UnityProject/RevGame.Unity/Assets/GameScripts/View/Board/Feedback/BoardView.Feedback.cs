@@ -11,6 +11,7 @@ using UnityEngine;
 
 namespace RevGame.View
 {
+    /// <summary>本部分集中实现棋盘视图中的反馈相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BoardView
     {
         // 只计LateUpdate反馈调度/避让/遮挡工作。标记含子段Arrange时不可将两者相加成额外CPU成本。
@@ -30,12 +31,19 @@ namespace RevGame.View
         public const int MaxProjectiles = UseBrowserFeedbackBudget ? 24 : 35;
         /// <summary>近战短效独占表现预算，含异步预约，和远程弹道各自计数。</summary>
         public const int MaxMeleeEffects = UseBrowserFeedbackBudget ? 12 : 16;
+        /// <summary>把近战效果存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
         private readonly HashSet<BattleEffectView> _meleeEffects = new HashSet<BattleEffectView>();
+        /// <summary>保存待处理近战加载，供棋盘表现读取。</summary>
         private int _pendingMeleeLoads;
+        /// <summary>沿用数量作为当前生效近战数量，从同一处读取该值。</summary>
         public int ActiveMeleeCount => _meleeEffects.Count;
+        /// <summary>上限攻击文字的统一取值，在棋盘表现内复用。</summary>
         private const int MaxAttackTexts = 7;
+        /// <summary>上限待处理攻击文字的统一取值，在棋盘表现内复用。</summary>
         private const int MaxPendingAttackTexts = 12;
+        /// <summary>上限待处理伤害的统一取值，在棋盘表现内复用。</summary>
         private const int MaxPendingDamage = 81;
+        /// <summary>上限待处理弹道的统一取值，在棋盘表现内复用。</summary>
         private const int MaxPendingProjectiles = 70;
         /// <summary>每个渲染帧可发出的新弹道上限。痛点是浏览器同帧提交，规则攻击按原时序结算。</summary>
         private const int ProjectileSpawnsPerFrame = UseBrowserFeedbackBudget ? 3 : 6;
@@ -59,6 +67,7 @@ namespace RevGame.View
         private const float ProjectileSpawnInterval = 0.005f;
         // 这两个集合只追踪当前正在播放的池对象，动画结束或阶段切换时立即移除。
         private readonly HashSet<BattleEffectView> _textEffects = new HashSet<BattleEffectView>();
+        /// <summary>把弹道效果存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
         private readonly HashSet<BattleEffectView> _projectileEffects = new HashSet<BattleEffectView>();
         // 目标编号+伤害来源复合键：同类伤害合并，暴击和不同技能各自保留颜色，不无界排队。
         private readonly Dictionary<long, PendingDamageText> _pendingDamage = new Dictionary<long, PendingDamageText>(MaxPendingDamage);
@@ -96,19 +105,27 @@ namespace RevGame.View
         private int _textOrder;
         // 以下只读计数供编辑器验收观察，业务层不能通过它们修改战斗结果。
         public int ActiveFloatingTextCount => _textEffects.Count;
+        /// <summary>沿用数量作为当前待处理伤害文字数量，从同一处读取该值。</summary>
         public int PendingDamageTextCount => _pendingDamage.Count;
+        /// <summary>沿用数量作为当前生效弹道数量，从同一处读取该值。</summary>
         public int ActiveProjectileCount => _projectileEffects.Count;
+        /// <summary>沿用数量作为当前待处理弹道数量，从同一处读取该值。</summary>
         public int PendingProjectileCount => _projectileQueue.Count;
 
         /// <summary>只保存一次真实攻击的表现快照；排队与动画都不持有棋子，也不会再次结算伤害。</summary>
         private struct PendingProjectile
         {
+            /// <summary>保存来源，供棋盘表现读取；保存目标，供棋盘表现读取。</summary>
             public Vector3 Source, Target;
+            /// <summary>保存目标阵营，供棋盘表现读取。</summary>
             public GameSide TargetSide;
+            /// <summary>保存来源种类，供棋盘表现读取。</summary>
             public PieceKind SourceKind;
         }
+        /// <summary>在棋盘表现中保存或提交待处理攻击文字用到的数据。</summary>
         private struct PendingAttackText
         {
+            /// <summary>保存攻击，供棋盘表现读取。</summary>
             public PieceAttackInfo Attack;
         }
         /// <summary>
@@ -150,9 +167,13 @@ namespace RevGame.View
         {
             // 保存快照值而非Piece引用，避免棋子死亡、视图回池后读到别的棋子的状态。
             public long Key;
+            /// <summary>记录待处理伤害文字采用的分类，供后续分支选择。</summary>
             public BattleDamageKind Kind;
+            /// <summary>保存目标标识，供棋盘表现读取；保存伤害，供棋盘表现读取。</summary>
             public int TargetId, Damage;
+            /// <summary>保存阵营，供棋盘表现读取。</summary>
             public GameSide Side;
+            /// <summary>保存位置，供棋盘表现读取。</summary>
             public Vector3 Position;
             /// <summary>第一笔命中的游戏时间。后续合并保留这个时间，供过期、排序和补处理判断。</summary>
             public float CreatedAt;

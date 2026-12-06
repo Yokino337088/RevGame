@@ -5,6 +5,7 @@ using Revolution;
 
 namespace RevGame.Services
 {
+    /// <summary>本部分集中实现战斗服务中的教学相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class BattleService
     {
         /// <summary>
@@ -34,6 +35,7 @@ namespace RevGame.Services
             }
             RefreshGoState();
         }
+        /// <summary>添加教学棋子。</summary>
         private void AddTutorialPiece(GameSide side, BoardPos pos)
         {
             var piece = new Piece(_nextPieceId++, PieceCatalog.Get(PieceKind.Swordman, StarTier.One), side, size: 1);

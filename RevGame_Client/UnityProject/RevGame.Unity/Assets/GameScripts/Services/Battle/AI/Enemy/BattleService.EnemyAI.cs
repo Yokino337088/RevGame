@@ -41,25 +41,38 @@ namespace RevGame.Services
         /// <summary>只适配数据与原子提交，不写感知、选目标、冷却或战术分支；那些属于EnemyStates。</summary>
         private sealed class EnemyOwner : IEnemyAIOwner
         {
+            /// <summary>供远征对局执行业务操作和读取状态的服务引用。</summary>
             private readonly BattleService _service;
+            /// <summary>提供远征对局中场上角色的当前值。</summary>
             public Piece Actor
             {
                 get;
             }
+            /// <summary>用给定的服务、场上角色建立敌方所有者的初始状态。</summary>
             public EnemyOwner(BattleService service, Piece actor)
             {
                 _service = service;
                 Actor = actor;
             }
+            /// <summary>远征对局读取的棋盘，由当前实例提供。</summary>
             public RevGame.Board.BoardModel Board => _service._board;
+            /// <summary>远征对局读取的阶段，由当前实例提供。</summary>
             public GamePhase Phase => _service.Phase;
+            /// <summary>沿用战斗已耗时间作为当前已耗时间，从同一处读取该值。</summary>
             public float Elapsed => _service._battleElapsed;
+            /// <summary>沿用敌方智能档作为当前智能档，从同一处读取该值。</summary>
             public int Intelligence => _service.EnemyIntelligence;
+            /// <summary>远征对局读取的章节，由当前实例提供。</summary>
             public int Chapter => _service.Chapter;
+            /// <summary>远征对局读取的回合，由当前实例提供。</summary>
             public int Round => _service.Round;
+            /// <summary>远征对局读取的王棋已捕获，由当前实例提供。</summary>
             public bool KingCaptured => _service.IsKingCaptured();
+            /// <summary>沿用敌方部署数量作为当前部署数量，从同一处读取该值。</summary>
             public int DeploymentCount => _service._enemyDeploymentCount;
+            /// <summary>沿用已规划敌方阵型作为当前已规划敌方，从同一处读取该值。</summary>
             public IReadOnlyList<Piece> PlannedEnemies => _service._plannedEnemyFormation;
+            /// <summary>远征对局用来判定下一个部署时刻的时间点。</summary>
             public float NextDeploymentAt
             {
                 get
@@ -71,6 +84,7 @@ namespace RevGame.Services
                     _service._nextEnemyDeployAt = value;
                 }
             }
+            /// <summary>执行提交阵型棋子，处理本次远征对局操作。</summary>
             public void CommitFormationPiece(Piece piece)
             {
                 if (!Board.Place(piece, piece.Pos))
@@ -81,22 +95,27 @@ namespace RevGame.Services
                 // Boss 主将拿 BossAI，其余敌棋拿 EnemyAI；同一颗棋只会有一台机器。
                 _service.EnsureAIFor(piece);
             }
+            /// <summary>创建部署。</summary>
             public Piece CreateDeployment(PieceDef definition, RoundDef round)
             {
                 return new Piece(_service._nextPieceId, definition, GameSide.Enemy, hpScale: round.HpScale, attackScale: round.AttackScale);
             }
+            /// <summary>把提交部署操作交给 _service.CommitEnemyDeployment，复用远征对局的原有处理。</summary>
             public void CommitDeployment(Piece piece, BoardPos position, string intention)
             {
                 _service.CommitEnemyDeployment(piece, position, intention);
             }
+            /// <summary>预判攻击击败。</summary>
             public bool PredictAttackDefeat(Piece attacker, Piece target)
             {
                 return _service.PredictAttackDefeat(attacker, target);
             }
+            /// <summary>把攻击操作交给 _service.Attack，复用远征对局的原有处理。</summary>
             public void Attack(Piece attacker, Piece target)
             {
                 _service.Attack(attacker, target);
             }
+            /// <summary>移动当前远征对局。</summary>
             public void Move(Piece piece, BoardPos position)
             {
                 if (!Board.Move(piece, position))

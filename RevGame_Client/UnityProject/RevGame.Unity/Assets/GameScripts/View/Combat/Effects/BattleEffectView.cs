@@ -13,14 +13,24 @@ namespace RevGame.View
     // 表现分型：数字、远程飞行、近战冲击。类型只决定如何播放，不决定伤害计算。
     public enum BattleEffectKind
     {
-        Damage, Projectile, Melee, Pattern
+        /// <summary>表示战斗效果种类的伤害取值。</summary>
+        Damage,
+        // 表示战斗效果种类的弹道取值。
+        Projectile,
+        // 表示战斗效果种类的近战取值。
+        Melee,
+        // 表示战斗效果种类的形态取值。
+        Pattern
     }
+    /// <summary>在战斗表现中保存或提交战斗效果视图用到的数据。</summary>
     [RevPoolPrefab(RevResPath.Effects_Combat, "BattleEffect", Group = RevResGroup.Battle)]
     // RevPool持有的可复用反馈对象。一个对象同一时刻只播一种效果、一条Tween。
     // 攻击事件已经结算，这里只显示位置/颜色/文字；结束和回池不允许再次扣血。
     public sealed partial class BattleEffectView : MonoBehaviour, IRevPoolable
     {
+        /// <summary>保存精灵图渲染器，供战斗表现读取。</summary>
         [SerializeField] private SpriteRenderer spriteRenderer;
+        /// <summary>保存伤害文字，供战斗表现读取。</summary>
         [SerializeField] private TextMesh damageText;
         /// <summary>五种远程职业的共享资产配方；预制体持有引用，由战斗资源组和图集共同管理。</summary>
         [System.Serializable]
@@ -28,19 +38,27 @@ namespace RevGame.View
         {
             // 职业键与原画引用在编辑器装配；禁止运行时回查已死亡的攻击者。
             public PieceKind Kind;
+            /// <summary>保存精灵图，供战斗表现读取。</summary>
             public Sprite Sprite;
+            /// <summary>战斗表现为占用范围材质使用的材质；战斗表现为拖尾材质使用的材质；战斗表现为光环材质使用的材质。</summary>
             public Material BodyMaterial, TrailMaterial, AuraMaterial;
             // 本体/尾迹的世界单位尺寸；与原图像素分辨率解耦。
             public Vector2 WorldSize;
+            /// <summary>保存拖尾颜色，供战斗表现读取。</summary>
             public Color TrailColor = Color.white;
+            /// <summary>保存拖尾尺寸，供战斗表现读取。</summary>
             public Vector2 TrailSize;
             // 一份配方归一件池对象持有。首次/图集重绑读取尺寸与UV；只缓存值，不额外保活Texture像素。
             [System.NonSerialized] internal int BindingVersion = -1;
+            /// <summary>保存边界精灵图，供战斗表现读取。</summary>
             [System.NonSerialized] internal Sprite BoundSprite;
+            /// <summary>保存精灵图尺寸，供战斗表现读取。</summary>
             [System.NonSerialized] internal Vector3 SpriteSize;
+            /// <summary>保存纹理坐标，供战斗表现读取。</summary>
             [System.NonSerialized] internal Vector4 Uv;
             // 与Sprite共用战斗图集租约；只在绑定版本变化时读取，不逐弹道查询原生纹理。
             [System.NonSerialized] internal Texture AtlasTexture;
+            /// <summary>确保可用几何。</summary>
             internal void EnsureGeometry()
             {
                 if (BindingVersion == GameSpriteAtlasService.BindingVersion && BoundSprite == Sprite)
@@ -58,6 +76,7 @@ namespace RevGame.View
                 BindMaterial(TrailMaterial);
                 BindMaterial(AuraMaterial);
             }
+            /// <summary>绑定材质。</summary>
             private void BindMaterial(Material material)
             {
                 if (material == null)
@@ -68,8 +87,11 @@ namespace RevGame.View
                 // _MainTex仍由SpriteRenderer的Sprite/图集绑定提供；不将Texture挂到共享材质保活上章资源。
             }
         }
+        /// <summary>保存弹道样式的一组值，由战斗表现按索引使用。</summary>
         [SerializeField] private ProjectileAppearance[] projectileStyles = new ProjectileAppearance[0];
+        /// <summary>保存剑斩击，供战斗表现读取；保存护盾冲击，供战斗表现读取。</summary>
         [SerializeField] private Sprite swordSlash, shieldImpact;
+        /// <summary>战斗表现为剑材质使用的材质；战斗表现为护盾材质使用的材质；战斗表现为刺客材质使用的材质。</summary>
         [SerializeField] private Material swordMaterial, shieldMaterial, assassinMaterial;
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
         /// <summary>重弩实际弹头材质。普通网页在入场时据此准备共用弹道程序。</summary>
@@ -158,22 +180,31 @@ namespace RevGame.View
             font.RequestCharactersInTexture(glyphs, size, style);
         }
 #endif
+        /// <summary>跟踪战斗表现的魔法光环是否成立。</summary>
         private bool _magicAura;
+        /// <summary>保存弹道时长，供战斗表现读取。</summary>
         [Tooltip("最长飞行秒数，仅表现；命中伤害已由服务结算。")]
         [SerializeField] private float projectileDuration = 0.36f;
         // 每个池对象只创建一个参数块；只在发射时写入图集矩形，不克隆材质、不逐帧取Sprite。
         private MaterialPropertyBlock _projectileProperties;
+        /// <summary>缓存着色器属性 _SpriteUV 的数字标识，提交材质参数时直接复用。</summary>
         private static readonly int SpriteUvId = Shader.PropertyToID("_SpriteUV");
+        /// <summary>保存拖尾颜色，供战斗表现读取。</summary>
         private Color _trailColor;
+        /// <summary>读取当前弹道种类，由所属对象在状态变化时更新。</summary>
         public PieceKind ProjectileKind
         {
             get; private set;
         }
+        /// <summary>沿用精灵图作为当前弹道插画，从同一处读取该值。</summary>
         public Sprite ProjectileArt => spriteRenderer.sprite;
+        /// <summary>保存弹道描边，供战斗表现读取。</summary>
         [Tooltip("同一个池对象内的深色轮廓，保证浅色棋盘上也能看清弹头。")]
         [SerializeField] private SpriteRenderer projectileOutline;
+        /// <summary>保存弹道拖尾，供战斗表现读取。</summary>
         [Tooltip("同一个池对象内的短拖尾；不是另外申请的粒子、弹道或持续增长的轨迹。")]
         [SerializeField] private SpriteRenderer projectileTrail;
+        /// <summary>保存伤害描边的一组值，由战斗表现按索引使用。</summary>
         [SerializeField] private TextMesh[] damageOutlines = new TextMesh[0];
         // 每个池对象只拥有一条动画。回池 Kill(false)：停止即可，不能强制完成再触发回池回调。
         private Tween _animation;
@@ -201,24 +232,30 @@ namespace RevGame.View
         private float _fadeAlpha = 1f, _occlusionAlpha = 1f;
         // 基础缩放/峰值为倍数，上浮距离为世界单位；TextReservationRect将未来放大和上浮换算成像素。
         private float _baseTextScale = 1f, _textPeak = 1f, _textRise;
+        /// <summary>保存文字渲染器，供战斗表现读取。</summary>
         private Renderer _textRenderer;
         /// <summary>只在首次实例化时查找描边Renderer；反复出入池不再查找或分配数组。</summary>
         private Renderer[] _outlineRenderers;
+        /// <summary>保存弹道颜色，供战斗表现读取。</summary>
         private Color _projectileColor;
         /// <summary>当前弹道三层已提交的透明度，范围 0～1。-1 表示本次反馈开始后仍需首次写入。</summary>
         private float _projectileAlpha = -1f;
         // 弹道额外持有寿命上限。即使外部意外 Kill/Pause 了 Tween，也不能留一根永远不动的黄条。
         // 使用游戏时间：正常暂停时整个战斗一起停，恢复后再继续回收。
         private bool _projectileActive;
+        /// <summary>战斗表现用来判定弹道到期时刻的时间点。</summary>
         private float _projectileExpiresAt;
+        /// <summary>标记是否飘动文字。</summary>
         public bool IsFloatingText
         {
             get; private set;
         }
+        /// <summary>标记是否攻击文字。</summary>
         public bool IsAttackText
         {
             get; private set;
         }
+        /// <summary>读取当前文字顺序，由所属对象在状态变化时更新。</summary>
         public int TextOrder
         {
             get; private set;
@@ -227,6 +264,7 @@ namespace RevGame.View
         // 相机只在本场景寿命内借用，Unity销毁后自动判空，下一次读取重新取得。
         /// <summary>原预制体排序，无尽火焰临时降低后下一租约恢复，不能污染六章弹道。</summary>
         private int _defaultSpriteOrder;
+        /// <summary>保存文字相机，供战斗表现读取。</summary>
         private Camera _textCamera;
         // 上次矩形计算的Unity帧号，-1强制重算；同帧还要比较变换和相机，不能仅凭帧号复用。
         private int _rectFrame = -1;
@@ -258,7 +296,9 @@ namespace RevGame.View
         private Matrix4x4 _rectCameraView, _rectCameraProjection;
         // 上次相机像素视口；窗口改变时即使相机世界位置相同，也不能复用旧像素矩形。
         private Rect _rectViewport;
+        /// <summary>保存投影，供战斗表现读取。</summary>
         private FeedbackProjection _projection;
+        /// <summary>执行使用投影，处理本次战斗表现操作。</summary>
         internal void UseProjection(FeedbackProjection projection)
         {
             _projection = projection;
@@ -461,7 +501,9 @@ namespace RevGame.View
         {
             get; private set;
         }
+        /// <summary>沿用颜色作为当前文字颜色，从同一处读取该值。</summary>
         public Color TextColor => damageText.color;
+        /// <summary>沿用文字作为当前文字内容，从同一处读取该值。</summary>
         public string TextContent => damageText.text;
 
         // 先判断内容和字号是否改变，只有改变才更新五份TextMesh字形；颜色/透明度仍独立初始化。
@@ -874,6 +916,7 @@ namespace RevGame.View
             _fadeAlpha = _occlusionAlpha = 1f;
             // 池对象失活后不再渲染；保留有限字形缓存可在下次相同文案时复用，不清空再重建五份网格。
         }
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             StopAnimation();

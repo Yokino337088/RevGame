@@ -56,9 +56,13 @@ namespace RevGame.Pvp
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 开发验收读取待发送输入、最近锁定的招式及过期帧，区分缓冲丢失与封帧失败。
         internal int DuelQueuedAttackForCheck => _duelQueuedAction;
+        /// <summary>沿用决斗意图作为当前决斗上次意图适用检查，从同一处读取该值。</summary>
         internal int DuelLastIntentForCheck => _duelIntent;
+        /// <summary>读取当前决斗上次攻击意图帧适用检查，由所属对象在状态变化时更新。</summary>
         internal int DuelLastAttackIntentFrameForCheck { get; private set; }
+        /// <summary>读取当前决斗上次攻击意图适用检查，由所属对象在状态变化时更新。</summary>
         internal int DuelLastAttackIntentForCheck { get; private set; }
+        /// <summary>读取当前决斗攻击已到期时刻帧适用检查，由所属对象在状态变化时更新。</summary>
         internal int DuelAttackExpiredAtFrameForCheck { get; private set; }
         // 当前人机决斗的暂停开关，随本局释放。暂停后电脑在新帧提交空输入。
         internal bool DuelComputerAiPaused { get; private set; }
@@ -682,6 +686,7 @@ namespace RevGame.Pvp
                 _duelPrediction?.Suspend();
                 return;
             }
+            // 先确认权威快照仍是可预测的实时对局，再用服务器推进的帧数决定如何校正本地预测。
             int advanced = DuelSnapshot.Frame - beforeFrame;
             if (advanced > DuelPrediction.MaxLead || (advanced > 0 && reply.inputAckFrame == 0))
             {

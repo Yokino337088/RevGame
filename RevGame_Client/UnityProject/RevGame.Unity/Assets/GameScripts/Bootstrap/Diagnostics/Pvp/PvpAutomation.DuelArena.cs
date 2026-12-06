@@ -9,6 +9,7 @@ using UnityEngine.EventSystems;
 
 namespace RevGame.Pvp
 {
+    /// <summary>本部分集中实现对战自动化中的决斗场地相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class PvpAutomation
     {
         // 验收结果留到下一次启动，供 RevMCP 在局内和清理后读取。

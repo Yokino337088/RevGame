@@ -81,6 +81,7 @@ namespace RevGame.View
         private float _poseSeconds;
         // 记录正在绘制的姿态及其待机播放头，短暂跑动再站定也能接续呼吸。
         private Pose _playingPose;
+        /// <summary>空闲续接，单位为秒。</summary>
         private float _idleResumeSeconds;
         // 同一招式可连续出现。用逻辑起始帧识别每一次，而不是只看招式编号。
         private int _attackStart = -1;
@@ -323,6 +324,7 @@ namespace RevGame.View
             _outgoingImage.sprite = null;
         }
 
+        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
             if (_outgoingImage != null)

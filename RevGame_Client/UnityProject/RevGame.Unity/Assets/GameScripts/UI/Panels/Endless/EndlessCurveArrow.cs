@@ -19,6 +19,7 @@ namespace RevGame.Endless
         private const float Width = 12f, HeadSize = 52f;
         /// <summary>合法目标使用不透明亮红，非法目标使用深红；浅色棋盘上保持清晰，颜色只影响表现。</summary>
         private static readonly Color ValidAimColor = new Color(1f, .10f, .12f, 1f);
+        /// <summary>保存无效瞄准颜色，供无尽界面读取。</summary>
         private static readonly Color InvalidAimColor = new Color(.65f, .12f, .16f, .85f);
         /// <summary>固定采样段数，足够平滑又限制网格规模；两侧98顶点加箭头尖4顶点。</summary>
         private const int Segments = 48;
@@ -32,6 +33,7 @@ namespace RevGame.Endless
         private Tween _stretch;
         /// <summary>图集页内的UV边界；只在绑定版本变化时读取，禁止逐帧GetSprite。</summary>
         private Vector4 _ribbonUv, _headUv;
+        /// <summary>保存绑定版本，供无尽界面读取。</summary>
         private int _bindingVersion = -1;
         /// <summary>最近一次网格中点相对直线的距离（画布单位），用来验收确实弯曲。</summary>
         private float _curveDeviation;

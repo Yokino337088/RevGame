@@ -4,10 +4,13 @@ using RevGame.View;
 using UnityEngine;
 namespace RevGame.Diagnostics
 {
+    /// <summary>在本模块中保存或提交鸦鸦空闲测试启动装配用到的数据。</summary>
     [DefaultExecutionOrder(-10000)]
     public sealed class YayaIdleTestBootstrap : MonoBehaviour
     {
+        /// <summary>供本模块执行业务操作和读取状态的图集服务引用。</summary>
         private GameSpriteAtlasService _atlas;
+        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
         private void Awake()
         {
 #if UNITY_EDITOR
@@ -37,6 +40,7 @@ namespace RevGame.Diagnostics
                 RevLog.Error("鸦鸦TestScene图集加载失败：" + error, "RevGame");
             }
         }
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             if (_atlas != null)

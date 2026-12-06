@@ -8,7 +8,9 @@ namespace RevGame.View
     /// <summary>棋盘章节表现租约。只加载当前章，异步过期结果必归还；不改棋盘占格、AI或伤害规则。</summary>
     public sealed partial class BoardView
     {
+        /// <summary>保存表面名称的一组值，由棋盘表现按索引使用。</summary>
         private static readonly string[] SurfaceNames = { "Chapter01_Tutorial", "Chapter02_Village", "Chapter03_Lake", "Chapter04_Swamp", "Chapter05_Ice", "Chapter06_Temple" };
+        /// <summary>表面根节点使用的固定文字或标识。</summary>
         private const string SurfaceRoot = "Material/Board";
         /// <summary>章节格面的 Sprite 图集采样槽。保留共享材质的显式贴图，供渲染器未提交覆盖值时使用。</summary>
         private static readonly int SurfaceMainTexture = Shader.PropertyToID("_MainTex");
@@ -26,15 +28,22 @@ namespace RevGame.View
         private Material _ownedSurfaceMaterial;
         /// <summary>实际格面 Sprite 的图集页。由本章材质借用，切章和退场时清空。</summary>
         private Texture _surfaceTexture;
+        /// <summary>保存表面名称，供棋盘表现读取。</summary>
         private string _surfaceName;
+        /// <summary>保存表面版本，供棋盘表现读取。</summary>
         private int _surfaceVersion;
+        /// <summary>保存表面 Requested 章节，供棋盘表现读取。</summary>
         private int _surfaceRequestedChapter;
+        /// <summary>跟踪棋盘表现的表面就绪是否成立。</summary>
         private bool _surfaceReady;
+        /// <summary>棋盘表现用来判定下一个眼位帧时刻的时间点。</summary>
         private float _nextEyeFrameAt;
+        /// <summary>读取当前表面章节，由所属对象在状态变化时更新。</summary>
         public int SurfaceChapter
         {
             get; private set;
         }
+        /// <summary>棋盘表现为表面材质使用的材质。</summary>
         public Material SurfaceMaterial
         {
             get

@@ -9,6 +9,7 @@ using UnityEngine;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>本部分集中实现 MathAB 资源包测试场景中的无尽模式相关逻辑，和同名的其他部分一起使用。</summary>
     internal static partial class MathAbScenarios
     {
         /// <summary>隔离炎环的外围敌人初始数量，通过正式出生规则分配门点。</summary>
@@ -135,6 +136,7 @@ namespace RevGame.Bootstrap
                 hash = unchecked((hash ^ value) * 1099511628211UL);
             }
 
+            // 添加小数。
             void AddFloat(float value)
             {
                 Add(unchecked((uint)BitConverter.SingleToInt32Bits(value)));

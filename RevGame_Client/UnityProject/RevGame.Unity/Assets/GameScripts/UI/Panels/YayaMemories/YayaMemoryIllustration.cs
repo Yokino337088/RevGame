@@ -8,15 +8,24 @@ namespace RevGame.UI
     /// <summary>单章原画租约。相邻章可先加载，只有当前页和正在翻到的一页才分配合成图。</summary>
     internal sealed class YayaMemoryIllustration : IDisposable
     {
+        /// <summary>根节点使用的固定文字或标识。</summary>
         internal const string Root = "YayaMemories/";
+        /// <summary>查找资源名称时使用的固定键值。</summary>
         internal const string AssetName = "Illustration";
+        /// <summary>保存章节，供收藏书读取。</summary>
         private readonly int _chapter;
+        /// <summary>保存根节点，供收藏书读取。</summary>
         private readonly string _root;
+        /// <summary>保存截止时间，供收藏书读取。</summary>
         private readonly float _deadline;
+        /// <summary>保存处理，供收藏书读取。</summary>
         private RevResHandle _handle;
+        /// <summary>保存图像，供收藏书读取。</summary>
         private RenderTexture _image;
+        /// <summary>保存下一个绘制，供收藏书读取。</summary>
         private float _nextDraw;
 
+        /// <summary>用给定的章节、已解锁建立鸦鸦收藏 Illustration 的初始状态。</summary>
         public YayaMemoryIllustration(int chapter, bool unlocked)
         {
             _chapter = chapter;
@@ -30,8 +39,11 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>跟踪收藏书的已解锁是否成立。</summary>
         public bool Unlocked { get; }
+        /// <summary>收藏书读取的等待，由当前实例提供。</summary>
         public bool Waiting => _handle?.IsLoading == true && Time.realtimeSinceStartup < _deadline;
+        /// <summary>收藏书读取的图像，由当前实例提供。</summary>
         public Texture Image => _image;
 
         /// <summary>保持同一画幅、同一人物坐标。只有环境和各特效图层由 Shader 取样移动。</summary>
@@ -72,6 +84,7 @@ namespace RevGame.UI
             return _image;
         }
 
+        /// <summary>归还图像。</summary>
         public void ReleaseImage()
         {
             if (_image != null)
@@ -82,6 +95,7 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>结束当前实例的使用并收回它持有的资源。</summary>
         public void Dispose()
         {
             ReleaseImage();

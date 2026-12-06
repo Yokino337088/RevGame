@@ -59,6 +59,7 @@ namespace RevGame.Flow
         /// <summary>上次拒绝/失败的人话原因；按钮与GM均读取它，成功交割后清空。</summary>
         public string LastError { get; private set; } = string.Empty;
 
+        /// <summary>创建游戏流程并设置供场景流程使用的初始值。</summary>
         public GameFlow()
         {
             //这里是直接遍历注册状态
@@ -245,6 +246,7 @@ namespace RevGame.Flow
             private readonly GameScreen _screen;
             /// <summary>本状态拥有的域；退出后置null，避免重复退出与复用旧句柄。</summary>
             private RevScopeHandle _scope;
+            /// <summary>用给定的所有者、画面建立流程状态的初始状态。</summary>
             public FlowState(GameFlow owner, GameScreen screen)
             {
                 _owner = owner;
@@ -345,6 +347,7 @@ namespace RevGame.Flow
                     }
                 }
             }
+            /// <summary>在退出回调中更新场景流程相关状态。</summary>
             public override void OnExit()
             {
                 // RevScope负责停Logic和关闭它持有的UI。全局加载面板已经Detach，不会被这里提前关闭。

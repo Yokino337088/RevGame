@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using RevGame.Core;
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式服务中的检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
         /// <summary>规则夹具只建立前置条件，断言读真实业务结果；不对生产局操作，不代表正常难度通关。</summary>
@@ -105,6 +106,7 @@ namespace RevGame.Endless
                 _isolatedSave = previousSave;
             }
         }
+        /// <summary>执行自动选项，处理本次无尽对局操作。</summary>
         private static void AutoChoice(EndlessService s)
         {
             if (s.Run.phase == EndlessPhase.Upgrade)
@@ -120,6 +122,7 @@ namespace RevGame.Endless
                 s.SelectEvent(false);
             }
         }
+        /// <summary>检查当前无尽对局，将不符合规则的情况汇报给调用方。</summary>
         private static void Check(bool result, string name, List<string> passed)
         {
             if (!result)

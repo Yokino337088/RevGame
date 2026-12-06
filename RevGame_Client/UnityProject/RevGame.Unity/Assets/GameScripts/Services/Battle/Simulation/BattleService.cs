@@ -60,6 +60,7 @@ namespace RevGame.Services
         // 规则查询同步完成后立即消费；由服务独占并复用，绝不借给事件监听器保存。
         // 为什么复用：每 0.3125 秒的固定小步都会查询，每次都 new List 会造成持续 GC。
         private readonly List<BoardPos> _attackTargets = new List<BoardPos>(81);
+        /// <summary>收集远征对局当前使用的移动目标条目。</summary>
         private readonly List<BoardPos> _moveTargets = new List<BoardPos>(81);
         /// <summary>手牌模型：负责“有哪些牌、怎么抽”，额度与扣牌仍由本服务决定。</summary>
         private readonly HandModel _hand = new HandModel();
@@ -456,6 +457,7 @@ namespace RevGame.Services
                 LastError = "本回合最多落 " + RoundCardLimit + " 张牌";
                 return false;
             }
+            // 先校验手牌对应的兵种、星级、远程数量和占格，再创建要入盘的棋子。
             PieceDef def = PieceCatalog.Get(kind, star);
 
             if (def == null)
@@ -481,7 +483,9 @@ namespace RevGame.Services
                 LastError = "落子失败：" + pos;
                 return false;
             }
+            // 落盘成功后才把棋子纳入我方列表并消耗本轮落子额度。
             _playerPieces.Add(piece);
+            // 接上本回合已经生效的准备增益，使后下的棋子拿到同一轮规则。
             ApplyPreparationToNewPiece(piece);
             _cardsPlayedThisRound++;
             LastError = string.Empty;
@@ -518,6 +522,7 @@ namespace RevGame.Services
             {
                 return Reject("开战前请等待准备增益，约 " + waitSeconds + " 秒");
             }
+            // 开战前清掉准备期的选牌状态，并按新阶段重置战斗时钟后通知界面。
             SelectedCardId = 0;
             SelectedPieceId = 0;
             EyeStoneSelected = false;

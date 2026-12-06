@@ -13,15 +13,19 @@ using UnityEngine.UI;
 
 namespace RevGame.View
 {
+    /// <summary>在场景表现中保存或提交游戏表现用到的数据。</summary>
     public sealed partial class GamePresentation : MonoBehaviour
     {
+        /// <summary>场景表现场景或预制体中用于棋盘根节点的节点。</summary>
         [Header("场景接线 · 棋盘根节点与渲染相机")]
         [SerializeField]
         private GameObject boardRoot;
+        /// <summary>保存棋盘相机，供场景表现读取。</summary>
         [SerializeField]
         private Camera boardCamera;
         /// <summary>StartScene专用场景画面；GameScene不绑定，不把大厅角色资源带进战斗。</summary>
         [SerializeField] private LobbySceneView lobbyScene;
+        /// <summary>保存背景渲染器，供场景表现读取。</summary>
         [Header("章节背景渲染节点（图片、材质全部按章加载）")]
         [Tooltip("场景不直接引用背景 Sprite/专属材质；第 1 章经图集服务绑定，其余章按逻辑名异步加载。")]
         [SerializeField]
@@ -33,6 +37,7 @@ namespace RevGame.View
         [Tooltip("勾上=按相机自动铺满背景（等比缩放并居中对齐相机）；关闭=保留场景里手动设置的尺寸，只同步图集UV")]
         [SerializeField]
         private bool fitBackgroundToCamera;
+        /// <summary>跟踪场景表现的已释放是否成立。</summary>
         private bool _released;
         // 安全区布局只依赖屏幕/比例。相机震动和Boss特写仍每帧叠加，不能缓存最终相机位置。
         // 上一渲染相机像素宽高，不是桌面分辨率；Game窗口尺寸变化后重算棋盘安全布局。
@@ -47,13 +52,17 @@ namespace RevGame.View
         private Vector2 _layoutCameraCenter;
         /// <summary>当前屏幕的异步装配版本；快速切换时旧面板加载回调不能覆盖新屏幕。</summary>
         private int _screenVersion;
+        /// <summary>保存就绪画面，供场景表现读取。</summary>
         private GameScreen _readyScreen = GameScreen.Exit;
+        /// <summary>保存加载错误，供场景表现读取。</summary>
         private string _loadError;
         // 背景失败由过场流程显示；实际材质由当前章节租约持有，节点默认材质只用于退出清空。
         private string _backgroundError;
+        /// <summary>场景表现为原有设置背景材质使用的材质。</summary>
         private Material _originalBackgroundMaterial;
         /// <summary>背景只有一张，允许独立参数块；棋子/弹道仍共享参数以保留合批。</summary>
         private RevShaderBlock _backgroundProperties;
+        /// <summary>保存上次背景纹理坐标，供场景表现读取。</summary>
         private Vector4 _lastBackgroundUv;
         /// <summary>实际图集页中的原画像素区域。启动时缓存Shader属性编号。</summary>
         private static readonly int ArtUvRectId = RevShader.Id("_ArtUvRect");
@@ -68,6 +77,7 @@ namespace RevGame.View
         /// <summary>进入剧情前的背景图层。退场前恢复，避免背景落在旧相机遮罩外。</summary>
         private int _storyPreviousBackgroundLayer;
 
+        /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
             // 相机真正渲染前再核对一次布局：拖动窗口时不能等 0.25 秒计时器才适配新尺寸。
@@ -292,6 +302,7 @@ namespace RevGame.View
             _backgroundProperties.SetVector(ArtUvRectId, rect);
             _backgroundProperties.ApplyTo(backgroundRenderer);
         }
+        /// <summary>在画面回调中更新场景表现相关状态。</summary>
         private void OnScreen(GameScreen screen)
         {
             int version = ++_screenVersion;
@@ -333,6 +344,7 @@ namespace RevGame.View
                     await lobbyScene.PrepareAsync(screen);
                 }
 
+                // | version != _screenVersion)|图集与场景准备期间玩家可能已经切页，只有本回合的屏幕代次仍有效时才允许打开营地界面。
                 if (_released || version != _screenVersion)
                 {
                     return;
@@ -467,6 +479,7 @@ namespace RevGame.View
             progress?.Invoke(1f);
             await RevTask.Yield();
         }
+        /// <summary>检查已打开。</summary>
         private void CheckOpened(RevUIPanel panel, GameScreen expected)
         {
             if (panel == null)
@@ -482,6 +495,7 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {
             _released = true;

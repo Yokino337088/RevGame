@@ -21,10 +21,13 @@ using UnityEngine;
 
 namespace RevGame.Endless
 {
+    /// <summary>本部分集中实现无尽模式场地中的手感相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
+        /// <summary>保存光环渲染器，供无尽场地表现读取。</summary>
         [Tooltip("近战剑气批量网格，材质 RevGame/Endless/SwordAura，由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer auraRenderer;
+        /// <summary>保存生命值进度条渲染器，供无尽场地表现读取。</summary>
         [Tooltip("外围敌人头顶血条批量网格，材质 RevGame/Endless/HpBar，由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer hpBarRenderer;
 
@@ -41,10 +44,16 @@ namespace RevGame.Endless
         {
             "EndlessSlash", "EndlessHit", "EndlessKill", "EndlessBurst", "EndlessCombo"
         };
+        /// <summary>
+        /// 音效斩击的统一取值，在无尽场地表现内复用。音效命中的统一取值，在无尽场地表现内复用。音效击杀的统一取值，在无尽场地表现内复用。
+        /// 音效爆发的统一取值，在无尽场地表现内复用。音效连击的统一取值，在无尽场地表现内复用。
+        /// </summary>
         private const int SoundSlash = 0, SoundHit = 1, SoundKill = 2, SoundBurst = 3, SoundCombo = 4;
         /// <summary>每种音效的最短间隔（秒）与音量。数值只影响听感，属于表现节奏，不进玩法表。</summary>
         private static readonly float[] SoundGap = { .07f, .05f, .045f, .12f, .15f };
+        /// <summary>保存音效音量的一组值，由无尽场地表现按索引使用。</summary>
         private static readonly float[] SoundVolume = { .32f, .26f, .3f, .4f, .55f };
+        /// <summary>保存音效时刻的一组值，由无尽场地表现按索引使用。</summary>
         private readonly float[] _soundAt = new float[5];
         /// <summary>所有常规割草音效共享的现实秒门禁，跨种类不能叠成几十声；重要组合提示另留一条低频声部。</summary>
         private float _feelSoundDue;
@@ -61,6 +70,7 @@ namespace RevGame.Endless
         private readonly Dictionary<int, float> _auraFlash = new Dictionary<int, float>(16);
         /// <summary>组合技飘字配置缓存，按组合技编号；首次用到时由表行拼出 BattleText，避免每次喊招分配字符串。</summary>
         private readonly Dictionary<int, BattleText> _comboTexts = new Dictionary<int, BattleText>(8);
+        /// <summary>保存连击 Shouts，供无尽场地表现读取；保存光环闪光，供无尽场地表现读取。</summary>
         private int _comboShouts, _auraFlashes;
 
         /// <summary>进入无尽时绑定剑气批次与外围血条。两者独立创建，血条保留原 GPU 端点布局。</summary>
@@ -231,6 +241,7 @@ namespace RevGame.Endless
 
         /// <summary>验收用的剑气/组合技计数。</summary>
         public int ComboShoutCount => _comboShouts;
+        /// <summary>沿用光环闪光作为当前光环闪光数量，从同一处读取该值。</summary>
         public int AuraFlashCount => _auraFlashes;
 
         /// <summary>竞技场销毁时释放剑气和血条各自的运行时网格。</summary>
