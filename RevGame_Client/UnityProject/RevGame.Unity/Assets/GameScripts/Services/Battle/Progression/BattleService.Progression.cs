@@ -59,11 +59,17 @@ namespace RevGame.Services
             get; private set;
         }
         /// <summary>
-        /// 当前可以挑战的最高章节。浏览器发行包开局开放六章，普通平台仍按实际通关推进。
+        /// 当前可以挑战的最高章节。默认开放模式可直达六章，进度模式按实际通关推进。
         /// </summary>
         public int UnlockedChapter { get; private set; } = Consts.ContentOpenByDefault ? Consts.ChapterCount : 1;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>GM 验收读取战斗实际发牌池使用的已解锁棋种数。</summary>
+        public int UnlockedPieceKindCountForDevelopment => _unlockedKinds.Count;
+
+        /// <summary>GM 验收用于对照已解锁棋种的配置总数。</summary>
+        public int ConfiguredPieceKindCountForDevelopment => GameConfig.Current.PieceOrder.Count;
+
         /// <summary>GM解锁本次运行的全部章节。服务拥有解锁值；不伪造通关、发奖励或改当前战役，退出程序后不保存。</summary>
         public int UnlockAllChaptersForDevelopment()
         {

@@ -7,226 +7,258 @@ using Object = UnityEngine.Object;
 
 namespace RevGame.UI
 {
-    /// <summary>两个大厅书本共用的一次性入场。面板持有播放器，关闭时归还纸面、封面标题和输入。</summary>
+    /// <summary>两个大厅书本共用的正视开合演出。面板持有播放器，完成或取消时归还阅读节点。</summary>
     internal sealed class GameBookOpening
     {
-        /// <summary>从合上的书出现到与正式纸面对齐的时间，单位秒。</summary>
+        /// <summary>从完整封面到阅读界面的时间，单位秒。合书使用同一时间轴的逆序。</summary>
         internal const float Duration = 1.82f;
-        /// <summary>开场展示四张纸。它们只属于演出，实际阅读进度由面板提交。</summary>
+
+        /// <summary>开合演出使用的纸页数，与实际可阅读页数独立。</summary>
         internal const int LeafCount = 4;
-        /// <summary>第一张纸抬起的时刻，单位秒。</summary>
-        internal const float FirstLeafTime = .43f;
-        /// <summary>相邻两张纸的起动间隔，错开后还能看见前一张的尾部。</summary>
-        internal const float LeafStagger = .168f;
-        /// <summary>一张纸从右侧纸叠翻到左侧所用的时间，单位秒。</summary>
-        internal const float LeafDuration = .43f;
-        /// <summary>最后一张落下后，实际纸面开始与演出纸面交接的时刻。</summary>
-        private const float PageRevealTime = 1.62f;
 
-        /// <summary>面板的正式阅读纸面；入场期间只暂时改透明度。</summary>
-        private readonly RawImage _paper;
-        /// <summary>面板原有封面，退场时仍由面板驱动。</summary>
-        private readonly RawImage _cover;
-        /// <summary>该书自己的封面标题，入场开始时随书身缩放和倾斜。</summary>
-        private readonly CanvasGroup _title;
-        /// <summary>全幅背景保留，避免缩小的书周围露出下层大厅。</summary>
-        private readonly Transform _backdrop;
-        /// <summary>实际文字和按钮在播放期间暂时隐藏，只恢复播放前激活的节点。</summary>
-        private readonly List<GameObject> _hidden = new List<GameObject>();
-        /// <summary>与实际纸面同锚点的入场容器，停播后不参加 Canvas 绘制。</summary>
-        private readonly RectTransform _root;
-        /// <summary>交接阶段降低演出纸面的透明度，让原有纸面接上。</summary>
-        private readonly CanvasGroup _graphics;
-        /// <summary>用项目纸纹绘制书块和逐张折动的内页。</summary>
+        /// <summary>第一张纸右向左开始翻动的时间，单位秒。</summary>
+        private const float FirstLeafTime = .46f;
+
+        /// <summary>相邻纸页的起动间隔，留少量交错以形成连贯节奏。</summary>
+        private const float LeafStagger = .23f;
+
+        /// <summary>单张纸从一侧书叠翻到另一侧需要的秒数。</summary>
+        private const float LeafDuration = .36f;
+
+        /// <summary>首帧展示完整封面，停留少量时间后开始卷动。</summary>
+        private const float CoverHold = .10f;
+
+        /// <summary>封面已完全卷开的时间；合书时从这一点逆序显现封面。</summary>
+        private const float CoverEnd = .46f;
+
+        /// <summary>四张纸均落下后，演出纸面开始与实际阅读内容交接。</summary>
+        private const float PageRevealTime = 1.57f;
+
+        /// <summary>原封面卷页材质读取的动画进度，零为完整封面。</summary>
+        private static readonly int Progress = Shader.PropertyToID("_Progress");
+
+        /// <summary>原封面的卷动斜率，正视演出始终使用零。</summary>
+        private static readonly int Tilt = Shader.PropertyToID("_Tilt");
+
+        /// <summary>原封面的卷动方向，开合通过时间顺放或倒放控制。</summary>
+        private static readonly int Direction = Shader.PropertyToID("_Direction");
+
+        /// <summary>与面板阅读框等大的演出层，围绕固定的 UI 书脊绘制。</summary>
         private readonly GameBookOpeningGraphic _leaves;
-        /// <summary>用原有封面贴图绘制沿书脊翻开的硬壳。</summary>
-        private readonly GameBookOpeningGraphic _binding;
-        /// <summary>使用不受游戏暂停影响的时钟，停止时取消旧的完成回调。</summary>
-        private Tween _tween;
-        /// <summary>入场时间，秒。空闲时保留已完成的时间，方便观察本次结果。</summary>
-        private float _time;
-        /// <summary>是否占用了面板的阅读内容及封面标题。</summary>
-        private bool _playing;
-        /// <summary>本次播放前的阅读纸面颜色，退出后恢复。</summary>
-        private Color _paperColor;
-        /// <summary>本次播放前封面标题的缩放。</summary>
-        private Vector3 _titleScale;
-        /// <summary>本次播放前封面标题绕自身锚点的旋转。</summary>
-        private Quaternion _titleRotation;
-        /// <summary>本次播放前封面标题在安全区内的位置。</summary>
-        private Vector2 _titlePosition;
 
-        /// <summary>用两个已经绑定的原画和标题装配可重播的演出层，初始不显示。</summary>
+        /// <summary>阅读交接时在实际内容上溶接演出，书底始终覆盖同一个矩形。</summary>
+        private readonly CanvasGroup _graphics;
+
+        /// <summary>面板已有的满屏封面和对应的专用材质。</summary>
+        private readonly RawImage _cover;
+
+        /// <summary>在封面合拢时显示的原有标题，沿用面板上的位置和字号。</summary>
+        private readonly CanvasGroup _title;
+
+        /// <summary>背景节点独立于书面，交接过程中始终由面板持有。</summary>
+        private readonly Transform _backdrop;
+
+        /// <summary>记录本次原本激活的阅读画面，进入卷页时暂停其绘制，交接时恢复。</summary>
+        private readonly List<GameObject> _readingNodes = new List<GameObject>();
+
+        /// <summary>无视游戏时间缩放的单次 Tween，换方向前取消旧回调。</summary>
+        private Tween _tween;
+
+        /// <summary>从合拢到打开的时间轴位置，单位秒。</summary>
+        private float _time;
+
+        /// <summary>是否仍持有本次开合的绘制层和阅读节点快照。</summary>
+        private bool _playing;
+
+        /// <summary>当前演出沿时间轴倒放，纸页从左侧回到右侧。</summary>
+        private bool _closing;
+
+        /// <summary>记录阅读节点的当前可见性，只在演出交接的边界切换。</summary>
+        private bool _showReading;
+
+        /// <summary>贴着原纸面的安全区装配绘制层。叶片位于阅读内容之上、原封面之下。</summary>
         internal GameBookOpening(RawImage paper, RawImage cover, CanvasGroup title)
         {
-            _paper = paper;
             _cover = cover;
             _title = title;
             Transform parent = paper.transform.parent;
             _backdrop = parent.Find("Backdrop");
-            _root = (RectTransform)new GameObject("BookOpening", typeof(RectTransform), typeof(CanvasGroup)).transform;
-            _root.SetParent(parent, false);
-            _root.gameObject.layer = paper.gameObject.layer;
-            RectTransform source = paper.rectTransform;
-            _root.anchorMin = source.anchorMin;
-            _root.anchorMax = source.anchorMax;
-            _root.pivot = source.pivot;
-            _root.sizeDelta = source.sizeDelta;
-            _root.anchoredPosition3D = source.anchoredPosition3D;
-            _root.localScale = source.localScale;
-            _root.localRotation = source.localRotation;
-            _root.SetSiblingIndex(title.transform.GetSiblingIndex());
-            _graphics = _root.GetComponent<CanvasGroup>();
-            _graphics.blocksRaycasts = false;
-            _leaves = CreateSurface("Leaves", paper.texture, false);
-            _binding = CreateSurface("Binding", cover.texture, true);
-            _root.gameObject.SetActive(false);
+            var surface = new GameObject("BookOpening", typeof(RectTransform), typeof(CanvasRenderer), typeof(CanvasGroup));
+            _leaves = surface.AddComponent<GameBookOpeningGraphic>();
+            _graphics = surface.GetComponent<CanvasGroup>();
+            surface.layer = paper.gameObject.layer;
+            RectTransform rect = _leaves.rectTransform;
+            RectTransform reference = paper.rectTransform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = reference.anchorMin;
+            rect.anchorMax = reference.anchorMax;
+            rect.pivot = reference.pivot;
+            rect.sizeDelta = reference.sizeDelta;
+            rect.anchoredPosition3D = reference.anchoredPosition3D;
+            rect.SetSiblingIndex(cover.transform.GetSiblingIndex());
+            _leaves.Bind(paper.texture);
+
+            _cover.material.SetFloat(Tilt, 0f);
+            _cover.material.SetFloat(Direction, 1f);
+            surface.SetActive(false);
         }
 
-        /// <summary>交接后才需要绘制真实插画，避免首段隐藏的插画仍每帧合成。</summary>
-        internal bool NeedsPaper => !_playing || _time >= PageRevealTime;
+        /// <summary>演出纸面接管期间可以跳过正式插画的每帧合成。</summary>
+        internal bool NeedsPaper => !_playing || _showReading;
 
-        /// <summary>观察当前入场是否还在显示硬壳，面板可和自己的合书封面合并报告。</summary>
-        internal bool CoverVisible => _playing && _time < GameBookOpeningGraphic.CoverEnd;
+        /// <summary>当前是否处于封面卷动范围，供面板和自动化查询。</summary>
+        internal bool CoverVisible => _playing && _time < CoverEnd;
 
-        /// <summary>起播前封住阅读内容和按钮。结束后恢复面板原位，再让调用方兑现打开回调。</summary>
+        /// <summary>从占满阅读区的封面开始，按页序向左翻开，完成后交回面板。</summary>
         internal void Play(Action onDone)
         {
             Stop();
-            _playing = true;
-            _paperColor = _paper.color;
-            RectTransform title = (RectTransform)_title.transform;
-            _titleScale = title.localScale;
-            _titleRotation = title.localRotation;
-            _titlePosition = title.anchoredPosition;
-
-            // 两个面板的文字和按钮均为正式纸面的同级节点。保留背景和原绑定路径。
-            Transform parent = _root.parent;
-            for (int i = 0; i < parent.childCount; i++)
-            {
-                Transform child = parent.GetChild(i);
-                if (child != _backdrop && child != _paper.transform && child != _cover.transform &&
-                    child != title && child != _root && child.gameObject.activeSelf)
-                {
-                    _hidden.Add(child.gameObject);
-                    child.gameObject.SetActive(false);
-                }
-            }
-            _cover.gameObject.SetActive(false);
-            _title.gameObject.SetActive(true);
-            _root.gameObject.SetActive(true);
-            Apply(0f);
-            _tween = DOVirtual.Float(0f, Duration, Duration, Apply)
-                .SetEase(Ease.Linear).SetUpdate(true).SetRecyclable(false).OnComplete(() =>
-                {
-                    _tween = null;
-                    Restore();
-                    onDone();
-                });
+            TakeReadingNodes();
+            _closing = false;
+            Animate(0f, Duration, onDone);
         }
 
-        /// <summary>关闭或退域时取消在途演出并恢复原界面，未开始时可重复调用。</summary>
+        /// <summary>从当前画面逆序向右翻页。若打开中途返回，从已播到的时刻原地倒放。</summary>
+        internal void Close(Action onDone)
+        {
+            _tween?.Kill();
+            _tween = null;
+            if (!_playing)
+            {
+                TakeReadingNodes();
+                _time = Duration;
+            }
+
+            _closing = true;
+            Animate(_time, 0f, onDone);
+        }
+
+        /// <summary>取消在途演出及其回调，恢复该面板原有的阅读节点。</summary>
         internal void Stop()
         {
             _tween?.Kill();
             _tween = null;
-            Restore();
+            if (_playing)
+            {
+                Restore();
+            }
         }
 
-        /// <summary>释放面板拥有的临时绘制节点。贴图仍由原有面板的资源租约持有。</summary>
+        /// <summary>释放面板拥有的临时图层。贴图和封面材质仍归面板持有。</summary>
         internal void Dispose()
         {
             Stop();
-            Object.Destroy(_root.gameObject);
+            Object.Destroy(_leaves.gameObject);
         }
 
-        /// <summary>返回某张纸的线性局部进度，零表示未抬起，一表示已落下。</summary>
+        /// <summary>返回指定纸页在正向时间轴上的进度，零在右侧，一在左侧。</summary>
         internal static float LeafProgress(float seconds, int index)
         {
             return Mathf.Clamp01((seconds - FirstLeafTime - index * LeafStagger) / LeafDuration);
         }
 
-        /// <summary>各动作在自己的时间范围缓入缓出，所有阶段共用以秒为单位的时钟。</summary>
+        /// <summary>使各阶段在同一时间轴范围内自然接续，值和速度在端点平滑变化。</summary>
         internal static float Smooth(float from, float to, float time)
         {
             float t = Mathf.InverseLerp(from, to, time);
             return t * t * (3f - 2f * t);
         }
 
-        /// <summary>用 CanvasRenderer 提交演出网格，图形层不抢输入，沿用书本已有的纹理。</summary>
-        private GameBookOpeningGraphic CreateSurface(string name, Texture texture, bool binding)
+        /// <summary>仅快照播放前激活的阅读节点，未打开的分页、提示等保持原状态。</summary>
+        private void TakeReadingNodes()
         {
-            var surface = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));
-            var graphic = surface.AddComponent<GameBookOpeningGraphic>();
-            graphic.gameObject.layer = _root.gameObject.layer;
-            RectTransform rect = graphic.rectTransform;
-            rect.SetParent(_root, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.sizeDelta = Vector2.zero;
-            rect.anchoredPosition = Vector2.zero;
-            graphic.Bind(texture, binding);
-            return graphic;
+            Transform parent = _leaves.transform.parent;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child != _backdrop && child != _cover.transform && child != _title.transform
+                    && child != _leaves.transform && child.gameObject.activeSelf)
+                {
+                    _readingNodes.Add(child.gameObject);
+                }
+            }
+
+            _showReading = true;
+            _playing = true;
+            _title.gameObject.SetActive(true);
+            _leaves.gameObject.SetActive(true);
         }
 
-        /// <summary>更新分镜。硬封面越过书脊时让出绘制顺序，摊平后才溶接正式页面。</summary>
+        /// <summary>在同一时间轴上推进或倒放。合书完成时保留封面直到面板本身结束关闭。</summary>
+        private void Animate(float from, float to, Action onDone)
+        {
+            Apply(from);
+            float seconds = Mathf.Abs(to - from);
+            if (seconds <= .001f)
+            {
+                Apply(to);
+                Complete(onDone);
+                return;
+            }
+
+            _tween = DOVirtual.Float(from, to, seconds, Apply)
+                .SetEase(Ease.Linear).SetUpdate(true).SetRecyclable(false).OnComplete(() => Complete(onDone));
+        }
+
+        /// <summary>开书完成时交回阅读权，合书完成时直接由面板回收本次绘制。</summary>
+        private void Complete(Action onDone)
+        {
+            _tween = null;
+            if (!_closing)
+            {
+                Restore();
+            }
+
+            onDone();
+        }
+
+        /// <summary>只更新纸页和原封面。纸底与读书时使用同一块 UI 矩形，不写相机或整书变换。</summary>
         private void Apply(float seconds)
         {
             _time = seconds;
+            float reveal = Smooth(PageRevealTime, Duration, seconds);
+            SetReadingVisible(seconds >= PageRevealTime);
+            _graphics.alpha = 1f - reveal;
             _leaves.Pose(seconds);
-            if (seconds < GameBookOpeningGraphic.CoverEnd)
+
+            bool coverVisible = seconds < CoverEnd;
+            if (coverVisible || _cover.gameObject.activeSelf)
             {
-                _binding.gameObject.SetActive(true);
-                int layer = seconds < GameBookOpeningGraphic.CoverEdgeTime ? 1 : 0;
-                if (_binding.transform.GetSiblingIndex() != layer)
-                {
-                    _binding.transform.SetSiblingIndex(layer);
-                }
-                _binding.Pose(seconds);
-            }
-            else
-            {
-                _binding.gameObject.SetActive(false);
+                _cover.material.SetFloat(Progress, Smooth(CoverHold, CoverEnd, seconds));
+                _cover.gameObject.SetActive(coverVisible);
             }
 
-            float reveal = Smooth(PageRevealTime, Duration, seconds);
-            _graphics.alpha = 1f - reveal;
-            _paper.color = new Color(_paperColor.r, _paperColor.g, _paperColor.b, _paperColor.a * reveal);
-            _title.alpha = 1f - Smooth(.14f, .29f, seconds);
-            if (_title.alpha > 0f)
-            {
-                float arrive = Smooth(0f, .34f, seconds);
-                RectTransform title = (RectTransform)_title.transform;
-                title.localScale = _titleScale * Mathf.Lerp(.50f, .57f, arrive);
-                title.localRotation = _titleRotation * Quaternion.Euler(0f, 0f, Mathf.Lerp(-7f, -4f, arrive));
-                title.anchoredPosition = _titlePosition + new Vector2(10f, Mathf.Lerp(-43f, -18f, arrive));
-            }
+            _title.alpha = 1f - Smooth(CoverHold, .24f, seconds);
         }
 
-        /// <summary>成对归还暂存的显示状态。原封面在面板开始合书时才重新显示。</summary>
-        private void Restore()
+        /// <summary>只有正在与阅读画面交接时才恢复其节点。演出画面遮住它们时停止额外绘制。</summary>
+        private void SetReadingVisible(bool visible)
         {
-            if (!_playing)
+            if (_showReading == visible)
             {
                 return;
             }
-            _playing = false;
-            _root.gameObject.SetActive(false);
-            _paper.color = _paperColor;
-            RectTransform title = (RectTransform)_title.transform;
-            title.localScale = _titleScale;
-            title.localRotation = _titleRotation;
-            title.anchoredPosition = _titlePosition;
-            _title.alpha = 0f;
-            foreach (GameObject child in _hidden)
+
+            _showReading = visible;
+            foreach (GameObject item in _readingNodes)
             {
-                child.SetActive(true);
+                item.SetActive(visible);
             }
-            _hidden.Clear();
+        }
+
+        /// <summary>归还本次接管的节点，后续正常阅读和重复打开都从完整界面开始。</summary>
+        private void Restore()
+        {
+            SetReadingVisible(true);
+            _readingNodes.Clear();
+            _cover.gameObject.SetActive(false);
+            _title.alpha = 0f;
+            _leaves.gameObject.SetActive(false);
+            _playing = false;
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>只读报告当前时间轴及纸张进度。验收据此核对先后、完成与回收。</summary>
+        /// <summary>读取当前方向、实际纸张进度与绘制范围，供开合和落屏回归核对。</summary>
         internal Dictionary<string, object> Inspect()
         {
             int started = 0;
@@ -234,22 +266,33 @@ namespace RevGame.UI
             for (int index = 0; index < LeafCount; index++)
             {
                 float progress = LeafProgress(_time, index);
+                if (_closing)
+                {
+                    progress = 1f - progress;
+                }
+
                 if (progress > 0f)
                 {
                     started++;
                 }
+
                 if (progress >= 1f)
                 {
                     landed++;
                 }
             }
+
+            Rect rect = _leaves.rectTransform.rect;
             return new Dictionary<string, object>
             {
-                ["active"] = _root.gameObject.activeSelf,
-                ["seconds"] = _time,
+                ["active"] = _playing,
+                ["seconds"] = _closing ? Duration - _time : _time,
+                ["direction"] = _closing ? "LeftToRight" : "RightToLeft",
                 ["startedLeaves"] = started,
                 ["landedLeaves"] = landed,
-                ["reveal"] = _playing ? Smooth(PageRevealTime, Duration, _time) : 1f
+                ["reveal"] = Smooth(PageRevealTime, Duration, _time),
+                ["width"] = rect.width,
+                ["height"] = rect.height
             };
         }
 #endif

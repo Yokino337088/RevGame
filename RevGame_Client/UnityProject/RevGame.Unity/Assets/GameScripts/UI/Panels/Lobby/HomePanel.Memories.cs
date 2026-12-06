@@ -82,7 +82,7 @@ namespace RevGame.UI
             OpenLobbyBook<ProjectOpenSourcePanel>(ProjectOpenSourcePanel.ThemeAtlases).Forget();
         }
 
-        /// <summary>两个书本入口共享加载锁，且尊重当前在途的模式菜单。</summary>
+        /// <summary>两个书本入口共享加载锁。按开窗票据等待完成，开书中途返回也会归还加载锁。</summary>
         private async RevTask OpenLobbyBook<TBook>(string[] atlases) where TBook : RevUIPanel
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -97,7 +97,12 @@ namespace RevGame.UI
                 await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(atlases);
                 if (this != null && State == RevUIPanelState.Opened && !IsCovered && !flow.IsGameplayBlocked && flow.Screen == GameScreen.Home)
                 {
-                    await RevUI.OpenAsync<TBook>();
+                    RevUIOpenTicket ticket = RevUI.OpenTracked<TBook>();
+                    // 合书可能发生在打开交付前。正常返回只结束本次请求，真正的失败保留框架给出的原因。
+                    if (await ticket.WaitAsync() == RevUIOpenStatus.Failed)
+                    {
+                        RevLog.Error(typeof(TBook).Name + " 打开失败：" + ticket.Reason, "RevGame");
+                    }
                 }
             }
             catch (Exception error)

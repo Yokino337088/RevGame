@@ -43,7 +43,7 @@ namespace RevGame.UI
 
         private Material _paperMaterial;
         private Material _coverMaterial;
-        /// <summary>与收藏书共享入场演出，本面板继续持有正文、按钮及阅读翻页。</summary>
+        /// <summary>与收藏书共享正视开合演出，本面板继续持有正文、按钮及阅读翻页。</summary>
         private GameBookOpening _opening;
         private Tween _transition;
         private Tween _noticeTimer;
@@ -57,7 +57,7 @@ namespace RevGame.UI
         private CanvasGroup OtherPage => _page == 0 ? _author : _overview;
         private int TurnDirection => _page == 0 ? 1 : -1;
 
-        /// <summary>绑定书本材质、正文和只在入场使用的几何层。</summary>
+        /// <summary>绑定书本材质、正文和只在开合期间绘制的纸页层。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
@@ -80,26 +80,19 @@ namespace RevGame.UI
             ShowPage();
             _opening.Play(() =>
             {
-                SetCover(1f);
                 _phase = Phase.Idle;
                 ShowPage();
                 onDone();
             });
         }
 
+        /// <summary>停止阅读翻页后从当前开书进度倒放，逐页合拢后交回关闭回调。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
-            StopMotion();
+            StopPageMotion();
             _phase = Phase.Closing;
             ShowPage();
-            _cover.gameObject.SetActive(true);
-            SetCover(1f);
-            _transition = DOVirtual.Float(1f, 0f, .64f, SetCover)
-                .SetEase(Ease.InOutCubic).SetUpdate(true).SetRecyclable(false).OnComplete(() =>
-                {
-                    _transition = null;
-                    onDone();
-                });
+            _opening.Close(onDone);
         }
 
         protected override void OnClose()
@@ -114,13 +107,6 @@ namespace RevGame.UI
             _opening?.Dispose();
             Destroy(_paperMaterial);
             Destroy(_coverMaterial);
-        }
-
-        private void SetCover(float amount)
-        {
-            _coverMaterial.SetFloat(Progress, amount);
-            _coverMaterial.SetFloat(Tilt, .24f);
-            _coverTitle.alpha = 1f - Mathf.SmoothStep(0f, 1f, amount * 5f);
         }
 
         private void ShowPage()
@@ -313,10 +299,16 @@ namespace RevGame.UI
             _notice.text = "";
         }
 
-        /// <summary>取消入场和翻页并清理提示，确保退域后旧回调不能恢复输入。</summary>
+        /// <summary>退出时取消整本书和阅读页的演出，确保旧回调不会恢复输入。</summary>
         private void StopMotion()
         {
             _opening?.Stop();
+            StopPageMotion();
+        }
+
+        /// <summary>停止手动翻页和提示，合书时继续接管当前的开书进度。</summary>
+        private void StopPageMotion()
+        {
             _transition?.Kill();
             _transition = null;
             ClearNotice();

@@ -47,11 +47,18 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.UnregisterAllOf(Owner);
         }
 
+        /// <summary>读取大厅进度和书本落屏状态，关闭过程中也返回在途纸页。</summary>
         internal static Dictionary<string, object> State()
         {
             var progress = RevServices.GetRequired<YayaMemoryProgress>();
             var home = RevUI.Get<HomePanel>();
             var book = RevUI.Get<YayaMemoryBookPanel>();
+            // 面板开始退出时会离开 RevUI 栈，实际书页仍在场景中完成合书。
+            if (book == null)
+            {
+                book = UnityEngine.Object.FindObjectOfType<YayaMemoryBookPanel>();
+            }
+
             var speech = home == null ? null : home.transform.Find("MemorySpeech");
             var bubble = speech == null ? null : speech.Find("Background").GetComponent<UnityEngine.UI.Image>().sprite;
             var cottageEntry = home == null ? null : home.transform.Find("btnCottageStory");

@@ -18,7 +18,7 @@ namespace RevGame.Bootstrap
         {
             RegisterPvpModeCommands();
             RegisterEndlessModeCommands();
-            RegisterCommand("测试包/开放状态", "读取测试标记、远征章节、插画位图和续篇开放情况", _ => ContentAccessState());
+            RegisterCommand("测试包/开放状态", "读取测试包和 Editor 预览标记、章节、棋种、插画和续篇开放情况", _ => ContentAccessState());
             RegisterCommand("测试包/性能面板", "显示或隐藏游戏内帧率和性能面板", args =>
                 InvokeTestAction("game.performance.panel", new Dictionary<string, object> { ["visible"] = args.Bool(0, true) }),
                 RevGMArg.Bool("显示", true));
@@ -217,12 +217,16 @@ namespace RevGame.Bootstrap
         /// <summary>把实际模块的权限和真实通关位一起回传，用于区分开放和存档进度。</summary>
         private static string ContentAccessState()
         {
+            var battle = (BattleService)RevServices.GetRequired<IBattleService>();
             var progress = RevServices.GetRequired<YayaMemoryProgress>();
             return RevAutomationJson.Write(new Dictionary<string, object>
             {
                 ["testPlayer"] = Consts.IsTestPlayer,
+                ["editorPreview"] = Consts.EditorContentOpenByDefault,
                 ["openedByDefault"] = Consts.ContentOpenByDefault,
-                ["unlockedChapter"] = RevServices.GetRequired<IBattleService>().UnlockedChapter,
+                ["unlockedChapter"] = battle.UnlockedChapter,
+                ["unlockedPieceKinds"] = battle.UnlockedPieceKindCountForDevelopment,
+                ["configuredPieceKinds"] = battle.ConfiguredPieceKindCountForDevelopment,
                 ["unlockedMemories"] = progress.Unlocked,
                 ["clearedMemories"] = progress.Cleared,
                 ["cottageUnlocked"] = progress.IsCottageStoryUnlocked,

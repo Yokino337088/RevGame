@@ -3,62 +3,42 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>只在入场时提交书本的透视网格。封皮和内页各用已有的贴图，最终读书仍由正式纸面负责。</summary>
+    /// <summary>在固定的正视 UI 矩形内画满幅纸底和卷动内页，开合结束后由演出播放器停用。</summary>
     internal sealed class GameBookOpeningGraphic : MaskableGraphic
     {
-        /// <summary>硬封面转到侧边的时刻。切换绘制次序时看不到厚封面跳到纸面上。</summary>
-        internal const float CoverEdgeTime = .42f;
-        /// <summary>硬封面完全汇入左侧书板的时刻，单位秒。</summary>
-        internal const float CoverEnd = .83f;
-        /// <summary>纸张沿书脊到页边的分段数，一个局部小网格即可表现折弧。</summary>
-        private const int CurlSegments = 16;
+        /// <summary>从书脊到自由边的细分数。每次只为正在翻的纸生成带明暗的顶点。</summary>
+        private const int CurlSegments = 18;
 
-        /// <summary>直接借用面板已有的封面或纸张贴图，不持有额外资源句柄。</summary>
+        /// <summary>共用书本已有的纸纹，不另外申请材质、贴图或渲染目标。</summary>
         private Texture _texture;
-        /// <summary>为真时只绘制硬封面，否则绘制书板、纸叠、翻页和阴影。</summary>
-        private bool _binding;
-        /// <summary>当前分镜秒数。图形重建时以这一份时间为准。</summary>
-        private float _time;
-        /// <summary>所有零件共用的视角，从偏俯视逐步回正。</summary>
-        private Quaternion _view;
-        /// <summary>书在安全阅读区内的比例，摊平时等于一。</summary>
-        private float _scale;
-        /// <summary>用面板宽高的比例表示书脊位移，闭合时让封面居中。</summary>
-        private Vector2 _offset;
-        /// <summary>最后摊平的进度，控制投影和书块厚度归位。</summary>
-        private float _spread;
 
-        /// <summary>由 uGUI 从绑定贴图创建纹理通道。</summary>
+        /// <summary>由开合播放器更新的正向时间，网格重建只读这个值。</summary>
+        private float _time;
+
+        /// <summary>uGUI 将当前纸纹作为此绘制的主贴图。</summary>
         public override Texture mainTexture => _texture == null ? s_WhiteTexture : _texture;
 
-        /// <summary>装配绘制层后禁止它接管玩家点击。</summary>
-        internal void Bind(Texture texture, bool binding)
+        /// <summary>借用正式纸纹。演出期间让满幅网格挡住底下的链接和翻页按钮。</summary>
+        internal void Bind(Texture texture)
         {
             _texture = texture;
-            _binding = binding;
-            raycastTarget = false;
+            raycastTarget = true;
             SetAllDirty();
         }
 
-        /// <summary>记录同一个时钟的姿态，交给 Canvas 在当帧网格提交时出图。</summary>
+        /// <summary>只在页姿态变化时请求重建，封面仍在停留时共用上一张纸面。</summary>
         internal void Pose(float seconds)
         {
+            if (_time == seconds)
+            {
+                return;
+            }
+
             _time = seconds;
-            float arrive = GameBookOpening.Smooth(0f, .47f, seconds);
-            _spread = GameBookOpening.Smooth(1.26f, GameBookOpening.Duration, seconds);
-            float tilt = 1f - _spread;
-            _view = Quaternion.Euler(
-                Mathf.Lerp(-17f, -21f, arrive) * tilt,
-                Mathf.Lerp(-9f, 5f, arrive) * tilt,
-                Mathf.Lerp(-7f, -3f, arrive) * tilt);
-            _scale = Mathf.Lerp(Mathf.Lerp(.67f, .745f, arrive), 1f, _spread);
-            _offset = new Vector2(
-                -.245f * (1f - GameBookOpening.Smooth(.20f, .73f, seconds)),
-                Mathf.Lerp(-.046f, -.010f, arrive) * tilt);
             SetVerticesDirty();
         }
 
-        /// <summary>按实际 Canvas 矩形出图，运行期只写 VertexHelper，摊平后宿主停用本节点。</summary>
+        /// <summary>用画布本地坐标提交满幅纸底和正在弯折的纸页。书底四角一直同阅读框重合。</summary>
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
@@ -68,145 +48,64 @@ namespace RevGame.UI
                 return;
             }
 
-            if (_binding)
-            {
-                float turn = GameBookOpening.Smooth(.15f, .69f, _time);
-                float angle = Mathf.PI * turn;
-                float opacity = 1f - GameBookOpening.Smooth(.70f, CoverEnd, _time);
-                float light = .71f + .29f * Mathf.Abs(Mathf.Cos(angle));
-                AddSheet(mesh, rect, angle, 0f, .50f, 1f, .025f, new Rect(0f, 0f, 1f, 1f), light, opacity);
-                return;
-            }
-
-            // 先画影和纸叠，再画书板。展开后的书板沿 UV 中线无缝拼回原有整幅纸纹。
-            AddShadow(mesh, rect);
-            float left = Mathf.PI * GameBookOpening.Smooth(.39f, .98f, _time);
-            float right = -.12f * GameBookOpening.Smooth(.34f, .65f, _time) * (1f - _spread);
-            AddStack(mesh, rect, right);
-            AddSheet(mesh, rect, left, 0f, .50f, 1f, 0f, new Rect(.5f, 0f, -.5f, 1f), .79f + .21f * _spread);
-            AddSheet(mesh, rect, right, 0f, .50f, 1f, 0f, new Rect(.5f, 0f, .5f, 1f), .92f + .08f * _spread);
-
-            // 尚未抬起或已经落下的纸留在书块里。按纸叠次序提交正在空中交错的几张。
+            AddPaper(mesh, rect);
             for (int index = GameBookOpening.LeafCount - 1; index >= 0; index--)
             {
                 float progress = GameBookOpening.LeafProgress(_time, index);
-                if (progress <= 0f || progress >= 1f)
+                if (progress > 0f && progress < 1f)
                 {
-                    continue;
+                    AddLeaf(mesh, rect, index, progress);
                 }
-                float ease = GameBookOpening.Smooth(0f, 1f, progress);
-                float lift = Mathf.Sin(Mathf.PI * progress);
-                float radians = Mathf.Lerp(.04f, Mathf.PI - .055f, ease);
-                float opacity = 1f - GameBookOpening.Smooth(.86f, 1f, progress);
-                AddSheet(mesh, rect, radians, -(.94f - index * .07f) * lift,
-                    .466f - index * .004f, .933f - index * .009f, .009f + index * .002f,
-                    new Rect(.518f, .032f, .453f, .936f), .96f - .035f * index, opacity);
             }
         }
 
-        /// <summary>用逐段弧长生成可弯的纸片。角度从右向左，两端渐变模拟纸纤维明暗。</summary>
-        private void AddSheet(VertexHelper mesh, Rect rect, float angle, float bend, float width, float height,
-            float depth, Rect uv, float light, float opacity = 1f)
+        /// <summary>画原纸面四角和完整 UV，保持封面下方的书本轮廓铺满阅读区。</summary>
+        private static void AddPaper(VertexHelper mesh, Rect rect)
         {
-            int segments = Mathf.Abs(bend) < .001f ? 1 : CurlSegments;
-            int first = mesh.currentVertCount;
-            Color bottomLight = Color.Lerp(new Color(.90f, .88f, .84f), Color.white, _spread);
-            for (int index = 0; index <= segments; index++)
+            mesh.AddVert(new Vector3(rect.xMin, rect.yMin), Color.white, Vector2.zero);
+            mesh.AddVert(new Vector3(rect.xMin, rect.yMax), Color.white, Vector2.up);
+            mesh.AddVert(new Vector3(rect.xMax, rect.yMin), Color.white, Vector2.right);
+            mesh.AddVert(new Vector3(rect.xMax, rect.yMax), Color.white, Vector2.one);
+            mesh.AddTriangle(0, 1, 2);
+            mesh.AddTriangle(2, 1, 3);
+        }
+
+        /// <summary>按书脊局部弧长画弯折纸页。明暗与纸角只发生在活动纸页，纸底、画布与相机皆为固定坐标。</summary>
+        private static void AddLeaf(VertexHelper mesh, Rect rect, int index, float progress)
+        {
+            float lift = Mathf.Sin(Mathf.PI * progress);
+            float angle = Mathf.PI * GameBookOpening.Smooth(0f, 1f, progress);
+            float curl = -(.76f - index * .065f) * lift;
+            float halfHeight = .468f - index * .003f;
+            float width = .464f - index * .004f;
+            float opacity = GameBookOpening.Smooth(0f, .09f, progress) * (1f - GameBookOpening.Smooth(.89f, 1f, progress));
+            int start = mesh.currentVertCount;
+
+            for (int segment = 0; segment <= CurlSegments; segment++)
             {
-                float along = index / (float)segments;
-                // 沿圆弧积分得到弦长和中点角，弯曲为零时自然退化成平板。
-                float halfBend = bend * along * .5f;
-                float length = width * along * (Mathf.Abs(halfBend) < .0001f ? 1f : Mathf.Sin(halfBend) / halfBend);
-                float middle = angle + halfBend;
-                float x = length * Mathf.Cos(middle);
-                float z = depth + length * Mathf.Sin(middle);
-                float shading = light * (1f - .32f * Mathf.Abs(bend) * (1f - Mathf.Abs(Mathf.Cos(angle + halfBend * 2f))));
-                float u = uv.x + uv.width * along;
-                AddVertex(mesh, Project(rect, x, -.5f * height, z),
-                    new Color(shading * bottomLight.r, shading * bottomLight.g, shading * bottomLight.b, opacity), new Vector2(u, uv.y));
-                AddVertex(mesh, Project(rect, x, .5f * height, z),
-                    new Color(shading, shading, shading, opacity), new Vector2(u, uv.y + uv.height));
-                if (index > 0)
+                float u = segment / (float)CurlSegments;
+                float halfArc = curl * u * .5f;
+                // 积分圆弧后的弦长。当弯曲接近零时直接取直线长度，避免零除。
+                float length = width * u * (Mathf.Abs(halfArc) < .0001f ? 1f : Mathf.Sin(halfArc) / halfArc);
+                float centerAngle = angle + halfArc;
+                // 自由边先卷起一角。两端共享书脊，中间只做纸面的水平投影。
+                float twist = lift * u * .14f;
+                float x0 = length * Mathf.Cos(centerAngle - twist);
+                float x1 = length * Mathf.Cos(centerAngle + twist * .5f);
+                float light = .74f + .26f * Mathf.Abs(Mathf.Cos(angle + halfArc * 2f));
+                float textureU = .508f + .465f * u;
+                mesh.AddVert(new Vector3(rect.center.x + rect.width * x0, rect.center.y - rect.height * halfHeight),
+                    new Color(light * .96f, light * .93f, light * .88f, opacity), new Vector2(textureU, .032f));
+                mesh.AddVert(new Vector3(rect.center.x + rect.width * x1, rect.center.y + rect.height * halfHeight),
+                    new Color(light, light, light, opacity), new Vector2(textureU, .968f));
+
+                if (segment > 0)
                 {
-                    int vertex = first + index * 2;
+                    int vertex = start + segment * 2;
                     mesh.AddTriangle(vertex - 2, vertex - 1, vertex);
                     mesh.AddTriangle(vertex, vertex - 1, vertex + 1);
                 }
             }
-        }
-
-        /// <summary>三层纸边跟随右书板共用同一折角，摊平后自然汇入纸面纹理。</summary>
-        private void AddStack(VertexHelper mesh, Rect rect, float angle)
-        {
-            float thickness = .031f * (1f - _spread);
-            float x = Mathf.Cos(angle) * .493f;
-            float depth = Mathf.Sin(angle) * .493f;
-            for (int layer = 0; layer < 3; layer++)
-            {
-                float top = thickness * (-1f + (layer + 1) / 3f);
-                float bottom = top - thickness / 3f;
-                float light = .65f + layer * .09f;
-                Color tint = new Color(light, light * .95f, light * .85f, 1f - _spread);
-                Vector2 uv = new Vector2(.85f, .30f + layer * .045f);
-                Vector2 a = Project(rect, 0f, -.492f, bottom);
-                Vector2 b = Project(rect, x, -.492f, depth + bottom);
-                Vector2 c = Project(rect, x, -.492f, depth + top);
-                Vector2 d = Project(rect, 0f, -.492f, top);
-                AddQuad(mesh, a, b, c, d, uv, tint);
-                AddQuad(mesh, b, Project(rect, x, .492f, depth + bottom), Project(rect, x, .492f, depth + top), c, uv, tint);
-            }
-        }
-
-        /// <summary>在书下画柔边接触影，让缩小的立体书在背景上有落点。</summary>
-        private void AddShadow(VertexHelper mesh, Rect rect)
-        {
-            const int points = 24;
-            float open = GameBookOpening.Smooth(.25f, .85f, _time);
-            Vector2 center = rect.center + new Vector2(rect.width * (.245f + _offset.x) * (1f - open), -.18f * rect.height);
-            float alpha = .58f * (1f - _spread);
-            Vector2 uv = new Vector2(.7f, .3f);
-            int start = mesh.currentVertCount;
-            AddVertex(mesh, center, new Color(0f, 0f, 0f, alpha), uv);
-            for (int index = 0; index <= points; index++)
-            {
-                float angle = Mathf.PI * 2f * index / points;
-                Vector2 edge = new Vector2(
-                    Mathf.Cos(angle) * rect.width * Mathf.Lerp(.26f, .49f, open),
-                    Mathf.Sin(angle) * rect.height * .31f);
-                AddVertex(mesh, center + edge, Color.clear, uv);
-                if (index > 0)
-                {
-                    mesh.AddTriangle(start, start + index, start + index + 1);
-                }
-            }
-        }
-
-        /// <summary>把书宽、书高比例和朝向相机的深度投影到同一张 UI 矩形。</summary>
-        private Vector2 Project(Rect rect, float x, float y, float depth)
-        {
-            // 压低朝向镜头的深度，给竖起的纸角留出 16:9 安全区边缘。
-            Vector3 point = _view * new Vector3(x * rect.width, y * rect.height, depth * rect.width * .48f);
-            float perspective = 1f / (1f - point.z / (rect.width * 1.98f));
-            return rect.center + new Vector2(_offset.x * rect.width, _offset.y * rect.height) +
-                new Vector2(point.x, point.y) * (_scale * perspective);
-        }
-
-        /// <summary>绘制厚度边，用现有纸纹取色并通过顶点颜色给出层次。</summary>
-        private static void AddQuad(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Vector2 uv, Color tint)
-        {
-            int first = mesh.currentVertCount;
-            AddVertex(mesh, a, tint, uv);
-            AddVertex(mesh, b, tint, uv);
-            AddVertex(mesh, c, tint, uv);
-            AddVertex(mesh, d, tint, uv);
-            mesh.AddTriangle(first, first + 1, first + 2);
-            mesh.AddTriangle(first, first + 2, first + 3);
-        }
-
-        /// <summary>统一把投影坐标、顶点色和纹理区域提交给 uGUI。</summary>
-        private static void AddVertex(VertexHelper mesh, Vector2 point, Color tint, Vector2 uv)
-        {
-            mesh.AddVert(new Vector3(point.x, point.y, 0f), tint, uv);
         }
     }
 }

@@ -46,7 +46,7 @@ namespace RevGame.UI
         private Material _paperMaterial;
         private Material _coverMaterial;
         private Material _sceneMaterial;
-        /// <summary>入场共用的书本演出，独立于阅读翻页和插画租约。</summary>
+        /// <summary>开合共用的正视书本演出，独立于阅读翻页和插画租约。</summary>
         private GameBookOpening _opening;
         private Phase _phase;
         private Tween _transition;
@@ -60,7 +60,7 @@ namespace RevGame.UI
         private float _dragStart;
         private float _clockStart;
 
-        /// <summary>绑定原有纸面与插画材质，并让入场层沿用同一安全区域。</summary>
+        /// <summary>绑定原有纸面与插画材质，并让开合层沿用同一安全区域。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
@@ -110,19 +110,16 @@ namespace RevGame.UI
             LandOnPage();
         }
 
+        /// <summary>失效待完成的开书请求，按当前位置逐张反向合页，并在关窗时统一回收插画。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
             ++_version;
-            StopAnimations();
+            StopPageMotion();
             _phase = Phase.Closing;
+            _target = 0;
+            SetAmount(0f);
             SetNavigation();
-            PrepareCover(1f);
-            _transition = DOTween.To(() => 1f, PrepareCover, 0f, .65f)
-                .SetUpdate(true).SetEase(Ease.InOutCubic).SetRecyclable(false).OnComplete(() =>
-                {
-                    _transition = null;
-                    onDone();
-                });
+            _opening.Close(onDone);
         }
 
         protected override void OnClose()
@@ -140,15 +137,7 @@ namespace RevGame.UI
             Destroy(_sceneMaterial);
         }
 
-        private void PrepareCover(float amount)
-        {
-            _cover.gameObject.SetActive(true);
-            _coverMaterial.SetFloat(Progress, amount);
-            _coverMaterial.SetFloat(Tilt, .24f);
-            _coverTitle.alpha = 1f - Mathf.SmoothStep(0f, 1f, amount * 5f);
-        }
-
-        /// <summary>更新阅读纸面。入场前段只画演出内页，真实插画在纸面对齐时接上。</summary>
+        /// <summary>更新阅读纸面。入场和合书接管纸面时，跳过正式插画合成。</summary>
         private void LateUpdate()
         {
             if (_progress != null && _opening.NeedsPaper)
@@ -421,10 +410,16 @@ namespace RevGame.UI
             _notice.gameObject.SetActive(false);
         }
 
-        /// <summary>停止正在交接的入场、实际翻页和提示，防止结束回调越过本次打开周期。</summary>
+        /// <summary>退出时停止整本书的开合、实际翻页和提示，避免旧回调跨过本次窗口周期。</summary>
         private void StopAnimations()
         {
             _opening?.Stop();
+            StopPageMotion();
+        }
+
+        /// <summary>停止阅读翻页和提示，保留当前书本演出的位置供合书倒放。</summary>
+        private void StopPageMotion()
+        {
             _transition?.Kill();
             _transition = null;
             StopBarrage();

@@ -27,7 +27,7 @@ namespace RevGame.Core
         // ---------------- 关卡结构（与选关界面的章节按钮数量绑定） ----------------
         /// <summary>总共 6 章。选关界面按这个数量创建章节按钮；ChapterConfig 的行数必须与它一致（启动时校验）。</summary>
         public const int ChapterCount = 6;
-        /// <summary>独立测试包由出包流程启用自动化编译标记。编辑器保留进度回归所需的原始门禁。</summary>
+        /// <summary>独立测试包由出包流程启用自动化编译标记。编辑器预览使用自己的开放规则。</summary>
         public static bool IsTestPlayer
         {
             get
@@ -40,10 +40,36 @@ namespace RevGame.Core
             }
         }
 
-        /// <summary>测试包与普通网页版开放可玩内容。各模块读取此权限，真实通关、领取和已读记录照常保存。</summary>
-        public static bool ContentOpenByDefault => IsTestPlayer || WebContentOpenByDefault;
+        /// <summary>普通编辑器 Play、测试包和普通网页版提供开局内容访问权。</summary>
+        public static bool ContentOpenByDefault => EditorContentOpenByDefault || PlayerContentOpenByDefault;
 
-        /// <summary>浏览器发行包允许直接访问章前被锁的内容。编辑器、桌面和小游戏仍使用各自的玩家进度。</summary>
+        /// <summary>测试包与普通网页版的发行规则。进度记账沿用这两类 Player 的开放范围。</summary>
+        public static bool PlayerContentOpenByDefault => IsTestPlayer || WebContentOpenByDefault;
+
+#if UNITY_EDITOR
+        /// <summary>编辑态启动工具用此键指定下一次 Play 进入内存存档。</summary>
+        public const string EditorStoryTestSession = "RevGame.Story.IsolatedTest";
+
+        /// <summary>隔离回归默认按正式门禁运行，使用本键可在内存档里验收编辑器开放预览。</summary>
+        public const string EditorStoryTestPreview = "RevGame.Story.IsolatedOpenContent";
+#endif
+
+        /// <summary>普通编辑器 Play 从大厅预览全部内容。主动指定隔离回归时，由该测试选择开放或跟随进度。</summary>
+        public static bool EditorContentOpenByDefault
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return UnityEngine.Application.isPlaying
+                    && (!UnityEditor.SessionState.GetBool(EditorStoryTestSession, false)
+                        || UnityEditor.SessionState.GetBool(EditorStoryTestPreview, false));
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>浏览器发行包开放章前内容，小游戏继续采用其进度规则。</summary>
         public static bool WebContentOpenByDefault
         {
             get

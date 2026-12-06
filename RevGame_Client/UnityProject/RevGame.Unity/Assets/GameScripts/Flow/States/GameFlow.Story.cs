@@ -190,7 +190,7 @@ namespace RevGame.Flow
             await RevServices.GetRequired<View.GameSpriteAtlasService>().PreloadAsync(new[] { "UIMenus" });
             RevSound.Preload("Place");
         }
-        /// <summary>测试包和普通网页版直接留在大厅。手动重播仍使用同一套剧情，首次进度不被自动补写。</summary>
+        /// <summary>默认开放内容的会话直接留在大厅。手动重播使用同一套剧情，首次位图由实际完成提交。</summary>
         private void BeginIntroduction()
         {
             if (Consts.ContentOpenByDefault)
@@ -199,15 +199,6 @@ namespace RevGame.Flow
             }
 
             var progress = RevServices.GetRequired<StoryProgress>();
-
-#if UNITY_EDITOR
-            // 普通编辑器 Play 直接留在大厅，避免调试时反复经过序章和教学，也不写入剧情完成进度。
-            // 显式开启隔离剧情测试时，仍按测试进度走首次启动流程。
-            if (!progress.IsIsolated)
-            {
-                return;
-            }
-#endif
 
             if (!progress.OpeningComplete)
             {

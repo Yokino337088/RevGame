@@ -1,4 +1,5 @@
 using System;
+using RevGame.Core;
 using Revolution;
 using UnityEngine;
 
@@ -60,7 +61,7 @@ namespace RevGame.Services
 
 #if UNITY_EDITOR
             // 编辑态准备的 SessionState 只为下次测试 Play 提供内存初值。
-            if (storageKey == Key && UnityEditor.SessionState.GetBool("RevGame.Story.IsolatedTest", false))
+            if (storageKey == Key && UnityEditor.SessionState.GetBool(Consts.EditorStoryTestSession, false))
             {
                 _isolated = RevModel.Create(UnityEditor.SessionState.GetInt("RevGame.Story.TestFlags", 0));
             }

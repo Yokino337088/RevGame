@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using RevGame.Core;
 using Revolution.Editor;
 
 namespace RevGame.Editor
@@ -38,12 +39,19 @@ namespace RevGame.Editor
             Type type = Type.GetType("RevGame.Editor.GameStoryBuild, Assembly-CSharp-Editor", true);
             return new Result { text = (string)type.GetMethod("CheckProgress", BindingFlags.Public | BindingFlags.Static).Invoke(null, null) };
         }
+        /// <summary>由编辑态工具选择下一次隔离 Play 的剧情进度和开放预览。</summary>
         [Serializable]
         private sealed class TestOptions
         {
+            /// <summary>隔离会话的剧情完成位图，默认模拟新存档。</summary>
             public int flags;
+
+            /// <summary>设为真时，在隔离内存档中走普通 Editor 的默认内容开放。</summary>
+            public bool openContent;
         }
-        [RevAutomationAction("game.story.test-arm", Environment = "edit", Keys = new[] { "flags" }, Description = "下次Play使用内存剧情进度；flags=0首次/1仅开场完成/3全完成")]
+
+        /// <summary>为下次 Play 建立隔离选项，未指定开放时按真实的解锁进度回归。</summary>
+        [RevAutomationAction("game.story.test-arm", Environment = "edit", Keys = new[] { "flags", "openContent" }, Description = "下次Play使用内存剧情进度；flags=0首次/1仅开场完成/3全完成，openContent=true验编辑器开放预览")]
         public static object Arm(RevAutomationRequest request)
         {
             var options = UnityEngine.JsonUtility.FromJson<TestOptions>(request.payloadJson);
@@ -53,14 +61,17 @@ namespace RevGame.Editor
             {
                 throw new ArgumentException("flags只支持0、1、3");
             }
-            UnityEditor.SessionState.SetBool("RevGame.Story.IsolatedTest", true);
+            UnityEditor.SessionState.SetBool(Consts.EditorStoryTestSession, true);
+            UnityEditor.SessionState.SetBool(Consts.EditorStoryTestPreview, options?.openContent ?? false);
             UnityEditor.SessionState.SetInt("RevGame.Story.TestFlags", flags);
             return new Result { text = "isolated" };
         }
+        /// <summary>退出回归后归还存档和内容开放选项。</summary>
         [RevAutomationAction("game.story.test-disarm", Environment = "edit", Keys = new string[0], Description = "退出测试后恢复正常启动存档选择")]
         public static object Disarm(RevAutomationRequest request)
         {
-            UnityEditor.SessionState.EraseBool("RevGame.Story.IsolatedTest");
+            UnityEditor.SessionState.EraseBool(Consts.EditorStoryTestSession);
+            UnityEditor.SessionState.EraseBool(Consts.EditorStoryTestPreview);
             UnityEditor.SessionState.EraseInt("RevGame.Story.TestFlags");
             return new Result { text = "normal" };
         }

@@ -30,7 +30,7 @@ namespace RevGame.Services
         /// <summary>编辑器可预览锁页。预览本身不会修改收藏存档。</summary>
         private bool _previewAll;
 
-        /// <summary>正式键所在的非隔离 Editor 会话可预览续篇。</summary>
+        /// <summary>只为游戏正常装配的收藏服务使用 Editor 预览规则，独立存档键照常回归。</summary>
         private readonly bool _previewCottage;
 #endif
 
@@ -83,7 +83,7 @@ namespace RevGame.Services
         }
 
         /// <summary>续篇访问许可由六章通关、测试包规则和编辑器临时预览决定。</summary>
-        public bool IsCottageStoryUnlocked => Consts.ContentOpenByDefault || IsCottageStoryPreviewOnly || Cleared == ChapterMask;
+        public bool IsCottageStoryUnlocked => Consts.PlayerContentOpenByDefault || IsCottageStoryPreviewOnly || Cleared == ChapterMask;
 
         /// <summary>编辑器预览可临时打开续篇，在有真实通关记录之前不写已访问位。</summary>
         public bool IsCottageStoryPreviewOnly
@@ -91,7 +91,7 @@ namespace RevGame.Services
             get
             {
 #if UNITY_EDITOR
-                return _previewCottage && !_story.IsIsolated && Cleared != ChapterMask;
+                return _previewCottage && Consts.EditorContentOpenByDefault && Cleared != ChapterMask;
 #else
                 return false;
 #endif
@@ -104,7 +104,7 @@ namespace RevGame.Services
             get
             {
                 int flags = Current.Read();
-                return (Consts.ContentOpenByDefault || (flags & ChapterMask) == ChapterMask) && (flags & CottageStoryVisited) == 0;
+                return (Consts.PlayerContentOpenByDefault || (flags & ChapterMask) == ChapterMask) && (flags & CottageStoryVisited) == 0;
             }
         }
 
@@ -114,7 +114,7 @@ namespace RevGame.Services
             get
             {
 #if UNITY_EDITOR
-                if (_previewAll)
+                if (_previewAll || (_previewCottage && Consts.EditorContentOpenByDefault))
                 {
                     return ChapterMask;
                 }
@@ -135,7 +135,6 @@ namespace RevGame.Services
             _player = key == null ? null : Restore(key);
 #if UNITY_EDITOR
             _previewCottage = key == SaveKey;
-            _previewAll = _previewCottage && !story.IsIsolated;
             string restart = UnityEditor.SessionState.GetString(RestartTestSession, "");
             if (key == SaveKey && story.IsIsolated && restart.StartsWith(RestartTestPrefix, StringComparison.Ordinal))
             {
@@ -149,7 +148,7 @@ namespace RevGame.Services
         {
             RevModelStore<int> model = Current;
             int flags = model.Read();
-            if (Consts.ContentOpenByDefault || (flags & ChapterMask) == ChapterMask)
+            if (Consts.PlayerContentOpenByDefault || (flags & ChapterMask) == ChapterMask)
             {
                 model.Set(flags | CottageStoryVisited);
             }
@@ -213,7 +212,7 @@ namespace RevGame.Services
         /// <summary>已阅掩码按实际开放规则计算，未通关时的整页预览不额外授予记账许可。</summary>
         private static int ReadableChapters(int flags)
         {
-            return Consts.ContentOpenByDefault ? ChapterMask : flags & ChapterMask;
+            return Consts.PlayerContentOpenByDefault ? ChapterMask : flags & ChapterMask;
         }
 
         /// <summary>将 1～6 的章节号转成独立位，无效编号转换为 0。</summary>

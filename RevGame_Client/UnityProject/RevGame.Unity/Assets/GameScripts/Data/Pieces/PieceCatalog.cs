@@ -95,7 +95,7 @@ namespace RevGame.Data
         {
             return GameConfig.Current.Stars[(int)star].PlayerBodySize;
         }
-        /// <summary>按表内顺序生成开局手牌池。浏览器包含全部已配置棋种，其余平台采用 UnlockedAtStart。</summary>
+        /// <summary>按表内顺序生成开局手牌池。默认开放模式包含全部已配置棋种，其余场景采用 UnlockedAtStart。</summary>
         internal static HashSet<PieceKind> CreateInitialUnlockedSet()
         {
             ConfigSnapshot snapshot = GameConfig.Current;
