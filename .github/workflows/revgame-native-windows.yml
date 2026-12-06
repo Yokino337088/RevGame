@@ -1,162 +1,314 @@
+# 核对并更新 Unity 所用的 Windows x64 决斗 DLL，回写前比较 Windows 和 Linux 的原生回放。
 name: RevGame 决斗内核同步 Windows DLL
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 在满足下方分支、标签或路径条件的推送后运行。
   push:
+    # 自动推送触发仅监听 main 分支。
     branches: [main]
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 核对当前 DLL 与 C++、生成器和配置是否对应同一版本。
   detect:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 核对主分支内核输入与现有 DLL
+    # 只在项目主仓库的 main 上处理有效事件，跳过删除分支的通知。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !github.event.deleted
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 5 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 5
+    # 向依赖此作业的下游暴露必要的检测结果或源码身份。
     outputs:
+      # 导出是否需要重建，让后续作业按真实检测结果执行。
       needed: ${{ steps.scan.outputs.needed }}
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
+          # 取本流程所需的构建、验包或发布脚本。
+          # 取 Windows DLL 的生成记录，核对它对应的源码和输入。
+          # 取生成的 C++ 决斗协议头，作为 DLL 与规则输入的身份依据。
+          # 取生成的 C# 决斗配置，以便和原生端版本对照。
+          # 取 Unity 实际加载的 Windows x64 DLL，作为核对对象。
           sparse-checkout: |
             /tools/UnityCI/
             /RevGame_Client/RevGameCore/WindowsBuild.json
             /RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+          # 按精确路径执行稀疏检出，包括逐个指定的文件。
           sparse-checkout-cone-mode: false
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 让后续 job 或步骤能通过 scan 读取扫描结果。
       - id: scan
+        # 读取 C++ 源码与生成输入摘要，决定现有 DLL 是否需要重建。
         name: 扫描 C++、生成器和决斗配置摘要
+        # 核对当前提交的原生决斗库与生成输入，输出是否需要同步。
         run: python -B tools/UnityCI/native_windows.py scan
 
+  # 生成 Windows x64 候选库，验证 C++ 测试和 C# 调用桥。
   windows:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 编译 Windows x64 DLL 并验证 C# 桥
+    # 等待检测任务提供本轮构建的来源或是否需要构建的结论。
     needs: detect
+    # 检测任务确认需要更新时才开始构建。
     if: needs.detect.outputs.needed == 'true'
+    # 在托管 Windows Runner 上使用 Windows 工具链或运行时。
     runs-on: windows-2022
+    # 为该作业设置 20 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 20
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 安装本轮编译和测试所需的 .NET SDK。
       - uses: actions/setup-dotnet@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
           dotnet-version: '8.0.x'
+      # 生成共享决斗配置，并让 CMake 与 C# 测试验证同一份 Windows 库。
       - name: 生成两端配置并执行 CMake 回归
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 启用 Python UTF-8 模式，统一生成配置和日志的文本处理。
           PYTHONUTF8: '1'
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 在 Runner 临时区分配 CMake 构建目录。
           $build = Join-Path $env:RUNNER_TEMP 'revgame-core'
+          # 从决斗配置生成 C++ 与 C# 两端共用的数据。
           python -B RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
+          # 代码生成失败时立即返回原始错误码。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 使用 Visual Studio 2022 的 x64 工具链配置 Windows 构建。
           cmake -S RevGame_Client/RevGameCore -B $build -G 'Visual Studio 17 2022' -A x64
+          # CMake 配置失败时停止，避免使用不完整的构建目录。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 并行编译 Release 版原生库及测试程序。
           cmake --build $build --config Release --parallel
+          # 编译失败时停止，保留对应退出码。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 运行 Release 原生测试，失败时打印输出，零测试也视为失败。
           ctest --test-dir $build -C Release --output-on-failure --no-tests=error
+          # 原生规则未通过时不进入 C# 桥验收。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 获取本轮编译出来的 Windows x64 DLL。
           $dll = Join-Path $build 'Release/RevGameCore.dll'
+          # 将新 DLL 放到本轮检出的 Unity 插件路径，桥测试才能加载候选库。
           Copy-Item -LiteralPath $dll -Destination 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll'
+          # 通过正式的原生接入路径运行 C# 决斗预测回归。
           dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
+          # C# 回归出错时终止，候选 DLL 不会通过上传步骤。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 准备候选 DLL、构建记录及 Windows 回放证据。
           python -B tools/UnityCI/native_windows.py stage (Join-Path $env:RUNNER_TEMP 'revgame-native-candidate') $dll (Join-Path $build 'Release/RevGameCoreChecks.exe')
+          # 用候选收集命令的实际退出码结束构建步骤。
           exit $LASTEXITCODE
+      # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGameCore-Windows-${{ github.sha }}
+          # 上传 Windows 候选库、生成配置及回放相关证据。
           path: ${{ runner.temp }}/revgame-native-candidate/
+          # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error
+          # 产物保留三天，供随后验包、发布或问题复查。
           retention-days: 3
 
+  # 同一提交在 Linux 运行原生回归并导出回放指纹。
   linux:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: Linux 回放指纹对照
+    # 等待检测任务提供本轮构建的来源或是否需要构建的结论。
     needs: detect
+    # 检测任务确认需要更新时才开始构建。
     if: needs.detect.outputs.needed == 'true'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-22.04
+    # 为该作业设置 15 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 15
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 用同版 C++ 源码在 Linux 重跑原生规则并记录回放指纹。
       - name: 用同一提交生成并执行原生回归
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 在 Linux Runner 临时区指定决斗内核构建路径。
           build="$RUNNER_TEMP/revgame-core"
+          # 使用与 Windows 同提交的数据生成器。
           python -B RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
+          # 配置 Release 版 CMake 构建。
           cmake -S RevGame_Client/RevGameCore -B "$build" -DCMAKE_BUILD_TYPE=Release
+          # 并行生成原生库和规则测试程序。
           cmake --build "$build" --parallel
+          # 执行 Linux 原生回归，避免空测试集通过。
           ctest --test-dir "$build" --output-on-failure --no-tests=error
+          # 从真实测试程序导出 Linux 回放指纹，供跨系统对比。
           python -B tools/UnityCI/native_windows.py replay "$build/RevGameCoreChecks" "$RUNNER_TEMP/linux-replay.txt"
+      # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGameCore-Linux-Replay-${{ github.sha }}
+          # 上传本轮 Linux 原生测试生成的回放指纹。
           path: ${{ runner.temp }}/linux-replay.txt
+          # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error
+          # 产物保留三天，供随后验包、发布或问题复查。
           retention-days: 3
 
+  # 双端证据匹配才把 Windows 候选库与生成配置回写主分支。
   sync:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 将验证通过的 DLL 回写 main
+    # 等到 Windows 产物和 Linux 回放指纹都已经可供双端对照。
     needs: [windows, linux]
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 10 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 10
+    # 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
     concurrency:
+      # 回写 main 的原生 DLL 操作共用一组，防止两个候选同时写主分支。
       group: revgame-native-windows-main-write
+      # 让已经开始的同组任务执行完，再处理等待中的请求。
       cancel-in-progress: false
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许把验收好的 DLL 与生成配置回写到 main。
       contents: write
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 运行时明确检出 main 的当前版本，和远端主分支对照。
           ref: main
+          # 保留最近两个提交以便回写任务辨认当前版本和前一版。
           fetch-depth: 2
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 安装本轮编译和测试所需的 .NET SDK。
       - uses: actions/setup-dotnet@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
           dotnet-version: '8.0.x'
+      # 按条件从这一次工作流下载上游作业上传的成品或证据。
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按包含精确源码身份的产物全名查找当前运行的上游文件。
           name: RevGameCore-Windows-${{ github.sha }}
+          # 下载 Windows 候选 DLL 和配套证明到临时目录。
           path: ${{ runner.temp }}/candidate
+      # 按条件从这一次工作流下载上游作业上传的成品或证据。
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按包含精确源码身份的产物全名查找当前运行的上游文件。
           name: RevGameCore-Linux-Replay-${{ github.sha }}
+          # 把 Linux 回放指纹与 Windows 候选分开存放，供同步前比较。
           path: ${{ runner.temp }}/linux
+      # 双端证据通过后复核主分支，回写固定文件并通知后续检查。
       - name: 核对当前 main、提交固定文件并补跑新提交的常规 CI
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 用实际仓库全名定位 GitHub API 请求和发布目标。
           GH_REPO: ${{ github.repository }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 先确认当前 main 中的 Windows DLL 是否已匹配。
           if python -B tools/UnityCI/native_windows.py check; then
             # 失败步骤重跑时，先前的推送可能已成功。这时只补发同一提交的 CI 事件。
             previous_run=$(git log -1 --format='%(trailers:key=RevGameCore-Run,valueonly)')
+            # 若匹配的 DLL 来自其它运行，本轮无需再次通知。
             if [[ "$previous_run" != "$GITHUB_RUN_ID" ]]; then
+              # 在输出中说明 main 已包含符合预期的 DLL。
               echo 'main 已有匹配当前源码的 Windows DLL。'
+              # 既有匹配库且不需补发通知时直接结束。
               exit 0
+            # 同一次运行已有回写提交时保留后面的补发路径。
             fi
+          # 当前入库 DLL 不匹配时安装经双端验证的候选。
           else
             # 安装前会重新以当前 main 核对真源和两个平台的录像。普通推送保护最后一步的并发更新。
             python -B tools/UnityCI/native_windows.py install "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/linux/linux-replay.txt"
+            # 只暂存 Windows 构建清单和生成的 C++ 决斗协议头。
+            # 同时暂存 Unity 使用的同版 C# 决斗配置。
+            # 暂存 C# 桥实际加载的 Windows x64 DLL。
             git add -- RevGame_Client/RevGameCore/WindowsBuild.json RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h \
               RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs \
               RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+            # 按项目规范验收即将回写的暂存文件。
             python -B tools/RevPolicy/check.py --staged
+            # 以 GitHub Actions 机器人的身份生成同步提交。
+            # 提交说明同时记录源码 SHA 和运行号，便于复验与重试。
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m '同步 Windows x64 决斗内核' -m "RevGameCore-Source: $GITHUB_SHA" -m "RevGameCore-Run: $GITHUB_RUN_ID"
+            # 按正常快进规则把回写结果推到 main。
             git push origin HEAD:refs/heads/main
+          # 已完成安装推送或同轮重试识别后，进入通知步骤。
           fi
+          # 读取实际回写提交的 SHA，供通知和摘要复用。
           synced=$(git rev-parse HEAD)
+          # 发送 revgame-native-synced 事件，让常规 CI 检查这个提交。
           gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-native-synced -F "client_payload[sha]=$synced"
+          # 在摘要标出 DLL 回写提交与已请求的检查。
           printf 'Windows DLL 已同步至 `%s`，已请求常规 CI 检查该提交。\n' "$synced" >> "$GITHUB_STEP_SUMMARY"

@@ -1,97 +1,189 @@
+# 通过在托管 Windows Runner 安装 Unity 的独立入口交付 Windows 或 Android IL2CPP 正式包。
 name: RevGame IL2CPP 正式出包
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
+      # 选择需要构建和验收的目标平台。
       platform:
+        # 说明此参数的作用和操作者可填的范围。
         description: 选择正式包平台
+        # 以界面下拉选择限制参数取值。
         type: choice
+        # 手动入口默认生成 Windows 正式包。
         default: windows
+        # 该独立出包入口提供 Windows 和 Android 两个正式平台。
         options: [windows, android]
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
 concurrency:
+  # 同一目标的 IL2CPP 正式包共用并发组，Windows 和 Android 各自排队。
   group: revgame-il2cpp-release-${{ inputs.platform }}
+  # 让已经开始的同组任务执行完，再处理等待中的请求。
   cancel-in-progress: false
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 在申请 Unity 授权前验证所选平台的已提交 AB。
   assets:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 流式资源隔离预检
+    # 正式包先在 main 的版本上完成资源预检。
     if: github.ref == 'refs/heads/main'
+    # 在托管 Windows Runner 上使用 Windows 工具链或运行时。
     runs-on: windows-2022
+    # 为该作业设置 15 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 15
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 在调用 Unity 前先校验目标平台已提交的流式资源。
       - name: 核对所选平台已提交的 AB
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 把手动选择的平台传给已入库 AB 的预检脚本。
           REVGAME_PLATFORM: ${{ inputs.platform }}
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # PowerShell 错误发生时停止预检。
           $ErrorActionPreference = 'Stop'
+          # 先运行发布工具自身的单元测试。
           python -B -m unittest discover -s tools/UnityCI -p test_release.py
+          # 发布工具回归失败时传递原始退出码。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 根据所选平台检查提交内的 AB 清单和内容。
           python -B tools/UnityCI/release.py assets --target $env:REVGAME_PLATFORM
+          # 保留 AB 预检失败的退出码，阻止正式出包。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+  # 预检通过后安装编辑器、激活授权并交付 IL2CPP Player。
   release:
+    # 用输入的平台或包型生成这次实际作业的显示名。
     name: 正式包 ${{ inputs.platform }}
+    # 只有所选平台的资源预检通过才进行正式出包。
     needs: assets
+    # 在托管 Windows Runner 上使用 Windows 工具链或运行时。
     runs-on: windows-2022
+    # 为该作业设置 320 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 320
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 校验授权字段以及目标平台要求的签名材料。
       - name: 检查授权和签名配置
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 把所选平台传给当前授权检查、编辑器安装或 Player 构建步骤。
           TARGET: ${{ inputs.platform }}
+          # 向独立 IL2CPP 流程提供 Unity 授权账号。
           REVGAME_UNITY_EMAIL: ${{ secrets.REVGAME_UNITY_EMAIL }}
+          # 向独立 IL2CPP 流程提供 Unity 授权口令。
           REVGAME_UNITY_PASSWORD: ${{ secrets.REVGAME_UNITY_PASSWORD }}
+          # 提供独立出包入口注册编辑器授权所使用的 Unity 序列号。
           REVGAME_UNITY_SERIAL: ${{ secrets.REVGAME_UNITY_SERIAL }}
+          # 提供生成 Android APK 签名所用的 Base64 密钥库，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEYSTORE_B64: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+          # 提供打开 Android 签名密钥库的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_STORE_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+          # 从密钥库中选中用于给 Android APK 签名的密钥别名，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_ALIAS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+          # 提供解锁 Android 签名私钥的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+        # 按平台读取授权和签名变量，缺项时在构建前报错。
         run: python -B tools/UnityCI/release.py credentials --target $env:TARGET
+      # 安装出包脚本约定的编辑器版本和所选平台模块。
       - name: 安装固定 Unity 版本和目标模块
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 把所选平台传给当前授权检查、编辑器安装或 Player 构建步骤。
           TARGET: ${{ inputs.platform }}
+        # 将目标平台作为参数，安装脚本中固定的 Unity 及对应模块。
         run: ./tools/UnityCI/install-release-editor.ps1 -Target $env:TARGET
+      # 为本次托管构建占用一个可归还的 Unity 授权。
       - name: 激活 Unity 构建授权
+        # 清理阶段通过此标识判断授权激活是否实际尝试过。
         id: license
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 向独立 IL2CPP 流程提供 Unity 授权账号。
           REVGAME_UNITY_EMAIL: ${{ secrets.REVGAME_UNITY_EMAIL }}
+          # 向独立 IL2CPP 流程提供 Unity 授权口令。
           REVGAME_UNITY_PASSWORD: ${{ secrets.REVGAME_UNITY_PASSWORD }}
+          # 提供独立出包入口注册编辑器授权所使用的 Unity 序列号。
           REVGAME_UNITY_SERIAL: ${{ secrets.REVGAME_UNITY_SERIAL }}
+        # 采用安装步骤提供的编辑器路径激活 Unity。
         run: python -B tools/UnityCI/release.py activate --editor $env:REVGAME_CLOUD_EDITOR
+      # 用当前提交的 AB 打包并核对 Player 与随包资源。
       - name: 使用已提交 AB 构建 Player 并验包
+        # 上传步骤通过此标识读取 Player 构建与验包的结果。
         id: player
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 把所选平台传给当前授权检查、编辑器安装或 Player 构建步骤。
           TARGET: ${{ inputs.platform }}
+          # 固定 Python 标准输入输出的 UTF-8 编码，方便读取中文日志。
           PYTHONIOENCODING: utf-8
+          # 提供生成 Android APK 签名所用的 Base64 密钥库，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEYSTORE_B64: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+          # 提供打开 Android 签名密钥库的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_STORE_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+          # 从密钥库中选中用于给 Android APK 签名的密钥别名，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_ALIAS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+          # 提供解锁 Android 签名私钥的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+        # 指定目标、编辑器与输出目录，在构建入口中执行正式验包。
         run: python -B tools/UnityCI/release.py build --target $env:TARGET --editor $env:REVGAME_CLOUD_EDITOR --output $env:REVGAME_RELEASE_OUTPUT
+      # 构建结束后归还可能占用的 Unity 授权。
       - name: 归还本次 Unity 授权
+        # 激活步骤只要实际尝试过，收尾阶段就执行许可证归还。
         if: always() && (steps.license.outcome == 'success' || steps.license.outcome == 'failure')
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 向独立 IL2CPP 流程提供 Unity 授权账号。
           REVGAME_UNITY_EMAIL: ${{ secrets.REVGAME_UNITY_EMAIL }}
+          # 向独立 IL2CPP 流程提供 Unity 授权口令。
           REVGAME_UNITY_PASSWORD: ${{ secrets.REVGAME_UNITY_PASSWORD }}
+        # 从刚用于正式出包的编辑器归还授权。
         run: python -B tools/UnityCI/release.py return-license --editor $env:REVGAME_CLOUD_EDITOR
+      # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v4
+        # 读取 Player 步骤的实际结果，仅上传构建和验包均成功的文件。
         if: always() && steps.player.outcome == 'success'
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGame-${{ inputs.platform }}-il2cpp-${{ github.sha }}
+          # 从正式出包入口提供的输出目录读取 Player 与回执。
           path: ${{ env.REVGAME_RELEASE_OUTPUT }}/
+          # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error

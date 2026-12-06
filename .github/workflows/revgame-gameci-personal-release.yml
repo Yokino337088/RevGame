@@ -1,240 +1,445 @@
+# 统一提供三平台的 GameCI 正式包、测试包及导入预热流程。
 name: RevGame GameCI 通用出包流程
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 接受其它工作流的 uses 调用，沿用调用方的本次运行上下文。
   workflow_call:
+    # 声明上游调用共享流程时可传入的参数。
     inputs:
+      # 选择需要构建和验收的目标平台。
       platform:
+        # 说明此参数的作用和操作者可填的范围。
         description: 来自手动入口的固定构建目标
+        # 这个构建参数必须由调用方明确提供。
         required: true
+        # 用字符串接收固定的目标名或提交 SHA。
         type: string
+      # 让调用方选择只执行实际导入验证及缓存预热。
       import_only:
+        # 说明此参数的作用和操作者可填的范围。
         description: 对相同目标执行导入验证并预热缓存
+        # 用布尔值接收该开关，避免把文本当成启用。
         type: boolean
+        # 缺省执行实际 Player 构建，输入设为 true 时才只预热。
         default: false
+      # 允许调用方明确选择是否生成带自动化的测试包。
       test_package:
+        # 说明此参数的作用和操作者可填的范围。
         description: 生成带 Revolution 自动化和帧时采样的测试包
+        # 用布尔值接收该开关，避免把文本当成启用。
         type: boolean
+        # 缺省生成正式包，测试包由各入口明确打开。
         default: false
+    # 声明共享入口能够从调用方通道接收的 Actions Secrets。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE:
+        # 要求上游工作流传入此授权字段。
         required: true
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL:
+        # 要求上游工作流传入此授权字段。
         required: true
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD:
+        # 要求上游工作流传入此授权字段。
         required: true
+      # 提供生成 Android APK 签名所用的 Base64 密钥库。
       REVGAME_ANDROID_KEYSTORE_B64:
+        # 共享入口允许省略此字段，由实际 Android 出包步骤判断是否需要。
         required: false
+      # 提供打开 Android 签名密钥库的口令。
       REVGAME_ANDROID_STORE_PASS:
+        # 共享入口允许省略此字段，由实际 Android 出包步骤判断是否需要。
         required: false
+      # 从密钥库中选中用于给 Android APK 签名的密钥别名。
       REVGAME_ANDROID_KEY_ALIAS:
+        # 共享入口允许省略此字段，由实际 Android 出包步骤判断是否需要。
         required: false
+      # 提供解锁 Android 签名私钥的口令。
       REVGAME_ANDROID_KEY_PASS:
+        # 共享入口允许省略此字段，由实际 Android 出包步骤判断是否需要。
         required: false
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
 concurrency:
   # 不同包型使用不同宿主和产物名。防止同一包型重复运行，同时允许正式和测试并行。
   group: revgame-gameci-personal-${{ inputs.platform }}-${{ inputs.test_package && 'test' || 'official' }}
+  # 让已经开始的同组任务执行完，再处理等待中的请求。
   cancel-in-progress: false
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 在适合目标平台的 Runner 上预检、构建并验收本轮产物。
   release:
+    # 用输入的平台或包型生成这次实际作业的显示名。
     name: ${{ inputs.import_only && 'GameCI 导入预热' || inputs.test_package && 'GameCI 测试包' || 'GameCI 正式包' }} ${{ inputs.platform }}
+    # 共享出包仅接受项目主仓库的 main，以及已配置过的三个目标平台。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && (inputs.platform == 'windows' || inputs.platform == 'android' || inputs.platform == 'webgl')
+    # Windows 选托管 Windows Runner，其它目标选指定的 Ubuntu Runner。
     runs-on: ${{ inputs.platform == 'windows' && 'windows-2022' || 'ubuntu-22.04' }}
+    # 为该作业设置 320 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 320
+    # 将后续步骤共用的平台、路径或构建身份放在作业环境中。
     env:
+      # 保存发布脚本、缓存及产物命名所用的平台。
       REVGAME_TARGET: ${{ inputs.platform }}
+      # 把测试包开关映射为 test 或 official，分开计算缓存键。
       REVGAME_FLAVOR: ${{ inputs.test_package && 'test' || 'official' }}
+      # 把工作流的平台参数映射到 Unity BuildTarget。
       REVGAME_BUILD_TARGET: ${{ fromJSON('{"windows":"StandaloneWindows64","android":"Android","webgl":"WebGL"}')[inputs.platform] }}
+      # 按目标平台选取固定摘要的 GameCI 编辑器镜像。
       REVGAME_EDITOR_IMAGE: ${{ fromJSON('{"windows":"unityci/editor@sha256:b3be4bb2ac15241bf932efa0f5d00d2f93f41afadc74a4b07656985fb7113ea2","android":"unityci/editor@sha256:509ad2bbc977d029a9c8d642f1b6cc10f42e2d66e307befa73ebe359a3db58a9","webgl":"unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600"}')[inputs.platform] }}
+      # 固定 Python 标准输入输出的 UTF-8 编码，方便读取中文日志。
       PYTHONIOENCODING: utf-8
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 先确认 Unity 激活和目标平台所需的签名输入齐全。
       - name: 检查授权和目标签名
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 注入 GameCI 激活 Unity 时使用的许可证内容。
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # 注入 Unity 个人版席位所属账号。
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          # 从 Actions Secrets 提供 Unity 账号的激活口令。
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          # 只有 Android Player 构建需要 APK 签名，单纯导入预热可跳过。
           REVGAME_ANDROID_SIGNING_REQUIRED: ${{ inputs.platform == 'android' && !inputs.import_only }}
+          # 提供生成 Android APK 签名所用的 Base64 密钥库，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEYSTORE_B64: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+          # 提供打开 Android 签名密钥库的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_STORE_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+          # 从密钥库中选中用于给 Android APK 签名的密钥别名，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_ALIAS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+          # 提供解锁 Android 签名私钥的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 先列出 Unity 个人版激活必需的三项配置。
           $required = @('UNITY_LICENSE','UNITY_EMAIL','UNITY_PASSWORD')
+          # Android 实际出包时额外核对 APK 签名字段。
           if ($env:REVGAME_ANDROID_SIGNING_REQUIRED -eq 'true') {
+            # 把密钥库、密钥库口令、别名和私钥口令加入必填列表。
             $required += @('REVGAME_ANDROID_KEYSTORE_B64','REVGAME_ANDROID_STORE_PASS','REVGAME_ANDROID_KEY_ALIAS','REVGAME_ANDROID_KEY_PASS')
+          # 导入预热及其它平台继续只检查通用授权字段。
           }
+          # 检查必需字段是否为空或只有空白。
           $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
+          # 发现缺项时停止，避免运行耗时的构建。
           if ($missing) {
+            # 只输出缺少的配置名，供维护者补齐。
             throw "请配置 Actions Secrets $($missing -join ', ')"
+          # 授权与目标所需的签名字段均齐全后结束检查。
           }
 
+      # 仅 Windows 构建需要先确认容器服务支持 Windows 镜像。
       - name: 等待 Windows 容器服务就绪
+        # 仅 Windows 目标需要等待 Windows Docker 容器服务。
         if: inputs.platform == 'windows'
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
         # 某些托管 Windows runner 在分配任务后 Docker 服务仍然停止，先确认服务端可以响应。
         run: |
+          # 给 Windows 容器服务预留 90 秒启动窗口。
           $deadline = [DateTime]::UtcNow.AddSeconds(90)
+          # 首次立即探测，之后按服务状态决定是否等待。
           do {
+            # 查询 Runner 的 Docker 服务，服务缺失时直接报错。
             $service = Get-Service -Name docker -ErrorAction Stop
+            # Docker 服务停止时尝试启动它。
             if ($service.Status -eq 'Stopped') {
+              # 发出启动请求，接下来以服务端的回应确认状态。
               Start-Service -Name docker -ErrorAction SilentlyContinue
+            # 结束启动请求分支。
             }
+            # 查询 Docker 服务端系统类型，连接错误留到下一轮重试。
             $dockerOs = docker version --format '{{.Server.Os}}' 2>$null
+            # 确认命令成功且服务端处于 Windows 容器模式。
             if ($LASTEXITCODE -eq 0 -and $dockerOs -eq 'windows') {
+              # 记录容器服务已具备构建条件。
               Write-Output 'Windows Docker 服务已就绪。'
+              # 提前结束等待，继续检出和预检。
               return
+            # 服务还未可用时继续轮询。
             }
+            # 每隔五秒再查一次。
             Start-Sleep -Seconds 5
+          # 到达截止时间便停止重复探测。
           } while ([DateTime]::UtcNow -lt $deadline)
+          # 容器服务仍未就绪时报告最后看到的状态。
           throw "Windows Docker 服务在 90 秒内未就绪，最后一次服务状态为 $($service.Status)。"
 
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
+          # 取本轮实际用于 Unity 导入、资源构建或回写的工程。
+          # 取本流程所需的构建、验包或发布脚本。
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity
             tools/UnityCI
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 安装运行 WebGL 模板转换或浏览器工具所需的 Node.js。
       - uses: actions/setup-node@v6
+        # 只有 WebGL 的转换和校验需要安装 Node.js。
         if: inputs.platform == 'webgl'
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定网页转换和浏览器预览所用的 Node.js 22。
           node-version: '22'
 
+      # 校验选定平台的已提交 AB，在本轮工作区准备独立目标。
       - name: 核对已提交 AB 并隔离其它平台资源
+        # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。
         id: prepare
+        # 核对当前目标的已提交 AB 并临时隔离其它平台的资源。
         run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }}
 
+      # 计算精确资产键和导入兼容前缀。
       - name: 计算 Unity 导入缓存键
+        # 用此步骤 ID 读取精确导入键和兼容前缀。
         id: import-cache-key
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 缓存键计算异常时允许后续按无缓存路径运行。
         continue-on-error: true
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
           # 将工作流改动和普通资源变动留在兼容范围内，由 Unity 检查实际变更的导入输入。
           REVGAME_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
+          # 把 GameCI 构建入口的内容哈希纳入精确导入缓存键。
           REVGAME_IMPORT_ENTRY: ${{ hashFiles('tools/UnityCI/RevGameGameCiRelease.cs') }}
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 读取提交中的 Assets 树对象，作为精确缓存的一部分。
           $assets = git rev-parse HEAD:RevGame_Client/UnityProject/RevGame.Unity/Assets
+          # Git 未能读取目标树时结束缓存键步骤。
           if ($LASTEXITCODE -ne 0) {
+            # 返回原始 Git 错误码，保持诊断线索。
             exit $LASTEXITCODE
+          # 完成输入树检查后继续组装缓存键。
           }
+          # 从容器引用中取镜像摘要，用于识别编辑器环境。
           $image = ($env:REVGAME_EDITOR_IMAGE -split '@sha256:')[-1]
+          # 兼容前缀涵盖系统、架构、目标平台、镜像和包与项目设置的哈希。
           $prefix = "revgame-import-v2-$($env:RUNNER_OS)-$($env:RUNNER_ARCH)-$($env:REVGAME_TARGET)-$image-$($env:REVGAME_IMPORT_COMPATIBILITY)-"
+          # 同时输出精确版本键和回退前缀，供导入缓存与 Bee 缓存使用。
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @("key=$prefix$assets-$env:REVGAME_IMPORT_ENTRY", "prefix=$prefix")
 
+      # 让 Unity 复用相同或兼容的既有 Asset Import 结果。
       - name: 复用本平台 Unity 资源导入缓存
+        # 用此标识定位导入缓存步骤的命中回执。
         id: import-cache
+        # 存在可用的精确缓存键才访问 Unity 导入缓存。
         if: steps.import-cache-key.outputs.key != ''
+        # 复用缓存并按 Action 的保存时机记录当前可复用结果。
         uses: actions/cache@v5
+        # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
         continue-on-error: true
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
           # 精确保留资源导入产物和索引。Gradle 工作区、Player 产物和签名文件留在本轮 runner。
+          # Artifacts 保存 Unity 资源导入产物。
+          # ArtifactDB 保存导入产物索引。
+          # SourceAssetDB 保存资源输入索引，供 Unity 判断增量导入。
           path: |
             RevGame_Client/UnityProject/RevGame.Unity/Library/Artifacts
             RevGame_Client/UnityProject/RevGame.Unity/Library/ArtifactDB
             RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
+          # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache-key.outputs.key }}
+          # 精确输入未命中时，从此前兼容的 Unity 导入缓存起步。
           restore-keys: ${{ steps.import-cache-key.outputs.prefix }}
 
+      # 以平台、包型和输入环境组合 Bee 的可复用构建对象。
       - name: 复用同平台同包型的 IL2CPP 构建缓存
+        # 实际构建 Player 且有有效的缓存键时才复用 IL2CPP 构建对象。
         if: ${{ !inputs.import_only && steps.import-cache-key.outputs.key != '' }}
+        # 复用缓存并按 Action 的保存时机记录当前可复用结果。
         uses: actions/cache@v5
+        # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
         continue-on-error: true
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
           # GameCI v5 的 Bee 全局缓存。只缓存可重用的构建对象，成品、Gradle 工程和签名均不入缓存。
           path: ${{ runner.os == 'Windows' && 'Library/bee_cache' || format('{0}/_github_home/.cache/unity3d/bee', runner.temp) }}
+          # 用包型和精确导入输入组合 Bee 缓存身份。
           key: revgame-bee-v1-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.key }}
+          # 精确键未命中时按同包型、同导入环境回退。
           restore-keys: revgame-bee-v1-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
 
+      # 预热模式只导入工程，其它模式使用现有资源构建 Player。
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
+        # Android 的重试判断用此 ID 获取首次构建结果与引擎退出码。
         id: player-build
         # Android Player 首次失败交给下方判定，允许重试的启动崩溃以重试步骤的结果为准。
         continue-on-error: ${{ inputs.platform == 'android' && !inputs.import_only }}
         # 固定支持 Node.js 24 的 GameCI v5.0.1 发布提交，各平台各自使用实际编辑器模块。
         uses: &unity-builder game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
+        # 为 Unity 构建设置凭据环境，并保存同组配置供重试复用。
         env: &unity-license
+          # 注入 GameCI 激活 Unity 时使用的许可证内容。
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # 注入 Unity 个人版席位所属账号。
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          # 从 Actions Secrets 提供 Unity 账号的激活口令。
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with: &player-build-inputs
+          # 选择与本次输入和编辑器镜像匹配的 Unity 编辑器版本。
           unityVersion: 2022.3.15f1
+          # 把 RevGame Unity 工程的检出路径交给 GameCI。
           projectPath: RevGame_Client/UnityProject/RevGame.Unity
+          # 以对应的 Unity 目标平台或指定编译上下文运行编辑器。
           targetPlatform: ${{ env.REVGAME_BUILD_TARGET }}
+          # 使用工作流选择的固定摘要编辑器镜像。
           customImage: ${{ env.REVGAME_EDITOR_IMAGE }}
+          # 根据 import_only 选择实际导入验证或完整 Player 构建入口。
           buildMethod: ${{ inputs.import_only && 'RevGame.Editor.RevGameGameCiRelease.VerifyImport' || 'RevGame.Editor.RevGameGameCiRelease.Build' }}
+          # 使用 RevGame 作为构建时的产品输出名。
           buildName: RevGame
+          # 将本轮 GameCI Player 生成到 build 基目录。
           buildsPath: build
+          # 保留工程版本设置，关闭 GameCI 自动改写版本。
           versioning: None
+          # 允许本轮准备脚本生成的版本、探针或资源隔离改动进入编辑器工作区。
           allowDirtyBuild: true
+          # 仅在实际测试包构建时传入开启 Revolution 自动化的专用参数。
           customParameters: ${{ inputs.test_package && !inputs.import_only && '-revGameCiTestPackage' || '' }}
+          # 仅实际 Android 出包时设定签名密钥库在 Runner 上的文件名。
           androidKeystoreName: ${{ inputs.platform == 'android' && !inputs.import_only && 'revgame-gameci-release.keystore' || '' }}
+          # 仅在实际 Android 出包时将密钥库内容传给 GameCI。
           androidKeystoreBase64: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+          # 将本次 Android 密钥库口令交给签名步骤。
           androidKeystorePass: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+          # 选择给 Android APK 签名所用的密钥条目。
           androidKeyaliasName: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+          # 向 GameCI 提供该 Android 私钥的签名口令。
           androidKeyaliasPass: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
+      # 首次 Android Player 构建失败后判断是否属于允许重启的情况。
       - name: 判定 Android Player 是否可重试
+        # 重试步骤读取此 ID 记录的 enabled 决定。
         id: android-build-retry
+        # Android 实际构建首次失败时，才检查引擎退出码和产物状态。
         if: ${{ inputs.platform == 'android' && !inputs.import_only && steps.player-build.outcome == 'failure' }}
+        # 按 Bash 语法执行本步脚本。
         shell: bash
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 取得首次 Unity 构建返回的引擎退出码，作为 Android 重试依据。
           ENGINE_EXIT_CODE: ${{ steps.player-build.outputs.engineExitCode }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
           # Unity 的 Linux Mono 启动崩溃（UUM-145761）会以 SIGABRT 退出，GameCI 报告 134。
           if [[ "$ENGINE_EXIT_CODE" != '134' ]]; then
+            # 把其它构建失败及对应退出码标在日志中。
             echo "::error::首次 Android 构建失败，GameCI 引擎退出码 ${ENGINE_EXIT_CODE:-未提供}。请查看首次构建日志。"
+            # 停止该路径，避免用重试掩盖未纳入重试范围的构建错误。
             exit 1
+          # 退出码满足条件后继续检查有没有遗留成品。
           fi
           # 启动崩溃发生在产物生成之前。确保验包只看到重试生成的 APK 和回执。
           if [[ -e build/Android/RevGame.apk || -e build/Android/rev-build.json ]]; then
+            # 出现遗留成品时报告异常，避免验包指向旧文件。
             echo "::error::Android 构建已有产物时退出 134，请查看首次构建日志。"
+            # 阻止这类非干净重试。
             exit 1
+          # 确认没有混用产物的风险后继续。
           fi
+          # 记录重试原因和配置复用方式。
           echo "::warning::Android Unity 编辑器在生成产物前退出 134，从相同配置重新启动一次。"
+          # 向下一步骤声明可以按同一份参数重启 Android 构建。
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
 
+      # 仅在识别到预先定义的启动崩溃且没有产物时重试。
       - name: Unity 提前退出后重试 Android Player
+        # 此前步骤明确允许时，才用同一配置重试 Android Player。
         if: steps.android-build-retry.outputs.enabled == 'true'
+        # 沿用前面固定的 unity-builder Action 版本，保证重试使用同一构建入口。
         uses: *unity-builder
+        # 重试复用首次构建的 Unity 激活凭据组。
         env: *unity-license
+        # 重试直接复用首次构建的完整参数。
         with: *player-build-inputs
 
+      # 用实际回执和缓存目录一起确认导入预热成功。
       - name: 核对本轮导入回执和资产缓存
+        # 仅导入预热模式需要核对导入回执和可复用的缓存。
         if: inputs.import_only
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 记录 Unity 导入缓存是否精确命中本次输入。
           REVGAME_IMPORT_CACHE_HIT: ${{ steps.import-cache.outputs.cache-hit }}
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 定位 Unity 用于保存导入缓存和验证回执的 Library。
           $library = 'RevGame_Client/UnityProject/RevGame.Unity/Library'
+          # 读取本轮实际导入时写出的验证回执。
           $receipt = Get-Content -LiteralPath "$library/RevGameGameCiImport.txt"
+          # 核对编辑器版本、目标平台和 32 位十六进制导入标识。
           if ($receipt[0] -cne '2022.3.15f1' -or $receipt[1] -cne $env:REVGAME_BUILD_TARGET -or $receipt[2] -notmatch '^[0-9a-f]{32}$') {
+            # 回执任何一项不匹配时阻止预热任务通过。
             throw 'Unity 导入回执不符。'
+          # 回执匹配后，继续核对实际缓存目录。
           }
+          # 遍历预期能跨构建复用的导入产物与数据库。
           foreach ($path in @('Artifacts', 'ArtifactDB', 'SourceAssetDB')) {
+            # 按字面路径检查每一项是否存在。
             if (!(Test-Path -LiteralPath "$library/$path")) {
+              # 指明缺了哪个缓存组件。
               throw "Unity 导入缓存缺失 $path"
+            # 完成当前缓存组件的存在性判断。
             }
+          # 验完全部三种缓存组件后结束循环。
           }
+          # 写出验收与精确缓存命中情况，方便判断预热是否有效。
           Write-Output "Unity 导入验证通过，精确缓存命中=$env:REVGAME_IMPORT_CACHE_HIT"
 
+      # 正式上传前核对实际 Player、IL2CPP、AB 与包型标记。
       - name: 核验 IL2CPP、目标平台 Player 及 AB
+        # 实际构建 Player 的运行才有需要校验或上传的正式输出。
         if: '!inputs.import_only'
+        # 验证实际构建目标和包内数据，测试包同时验自动化相关标记。
         run: python -B tools/UnityCI/gameci_release.py verify --target ${{ inputs.platform }} ${{ inputs.test_package && '--test-package' || '' }}
 
+      # 用恢复入口收回临时平台资源隔离和 APK 签名文件。
       - name: 恢复平台资源并清除临时签名
+        # 只要资源准备步骤运行过，后续成功或失败都尝试恢复工作区。
         if: always() && (steps.prepare.outcome == 'success' || steps.prepare.outcome == 'failure')
+        # 恢复先前移出的资源文件并收回预检准备的临时签名。
         run: python -B tools/UnityCI/gameci_release.py restore --target ${{ inputs.platform }}
 
+      # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6
+        # 实际构建 Player 的运行才有需要校验或上传的正式输出。
         if: '!inputs.import_only'
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGame-gameci-${{ inputs.platform }}${{ inputs.test_package && '-test' || '' }}-il2cpp-${{ github.sha }}
+          # 上传 Unity 对应目标实际生成的 Player 与构建证据。
           path: build/${{ env.REVGAME_BUILD_TARGET }}/
+          # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error
+          # 产物保留三天，供随后验包、发布或问题复查。
           retention-days: 3

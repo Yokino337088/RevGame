@@ -1,230 +1,449 @@
+# 检测主分支已入库的资源包，必要时用同一提交重建并验收 PC、Android、WebGL 的 AB。
 name: RevGame 自动补齐三端资源包
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 在满足下方分支、标签或路径条件的推送后运行。
   push:
+    # 自动推送触发仅监听 main 分支。
     branches: [main]
+  # 接收内部回写任务发出的指定通知事件。
   repository_dispatch:
+    # 接受原生库回写通知，或接受主分支前进后要求重扫资源的通知。
     types: [revgame-native-synced, revgame-ab-recheck]
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
+      # 控制手动触发时是否将同版三端资源包回写主分支。
       publish:
+        # 说明此参数的作用和操作者可填的范围。
         description: 将本轮验证通过的三个平台资源包提交到 main
+        # 用布尔值接收该开关，避免把文本当成启用。
         type: boolean
+        # 缺省只验收资源包，回写由操作者主动勾选。
         default: false
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
 concurrency:
   # 每轮重新检查当前 main，合并等待中的多次推送也不会漏掉资源变更。
   group: revgame-asset-bundles-${{ github.event_name == 'workflow_dispatch' && !inputs.publish && 'verify' || 'main' }}
+  # 让已经开始的同组任务执行完，再处理等待中的请求。
   cancel-in-progress: false
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 在启动三端构建前检查 main 的已提交清单，给本轮固定共同源码。
   detect:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 检查 main 的资源与三端清单
+    # 只在项目主仓库的 main 上处理有效事件，跳过删除分支的通知。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !github.event.deleted
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 向依赖此作业的下游暴露必要的检测结果或源码身份。
     outputs:
+      # 将扫描开始时固定的 main 完整 SHA 提供给所有下游构建及发布阶段。
       source: ${{ steps.scan.outputs.source }}
+      # 导出是否需要重建，让后续作业按真实检测结果执行。
       needed: ${{ steps.scan.outputs.needed }}
+      # 导出需要补齐的平台列表，供构建日志说明依据。
       missing: ${{ steps.scan.outputs.missing }}
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 运行时明确检出 main 的当前版本，和远端主分支对照。
           ref: main
+          # 取完整历史，供基线比较或源码身份核对。
           fetch-depth: 0
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+          # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
+          # 取三平台 StreamingAssets 中已入库的 AB 和构建清单。
+          # 取本流程所需的构建、验包或发布脚本。
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets
             tools/UnityCI
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 扫描已提交的清单和包状态，给矩阵构建固定共同的源码。
       - name: 判断缺包平台并固定构建提交
+        # 让后续 job 或步骤能通过 scan 读取扫描结果。
         id: scan
+        # 扫描当前 main 的三端资源清单。手动运行强制安排一次构建。
         run: python -B tools/UnityCI/release_asset_bundles.py scan ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
 
+  # 从检测阶段固定的源码并行生成三个目标的资源包候选。
   build:
+    # 在 Actions 页面为每个矩阵项显示对应的平台名称。
     name: 构建 ${{ matrix.platform }} 资源包
+    # 等待检测任务提供本轮构建的来源或是否需要构建的结论。
     needs: detect
+    # 检测任务确认需要更新时才开始构建。
     if: needs.detect.outputs.needed == 'true'
+    # 使用当前矩阵项声明的 Runner 系统。
     runs-on: ${{ matrix.runner }}
+    # 为该作业设置 120 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 120
+    # 配置当前作业怎样展开成多个可独立运行的目标。
     strategy:
+      # 保留各平台的执行和日志结果，某一项失败时其它矩阵项仍能跑完。
       fail-fast: false
+      # 从下方的目标或组合为每个平台生成独立作业。
       matrix:
+        # 逐项列出各平台对应的 Runner、目标及专用输入。
         include:
+          # 标明当前矩阵项的目标或供日志展示的平台名称。
           - platform: PC
+            # 为当前 AB 矩阵项指定 Unity 实际识别的 BuildTarget。
             target: StandaloneWindows64
+            # 为该矩阵项指定 windows-2022 托管 Runner。
             runner: windows-2022
+            # 通过不可变镜像摘要为该目标固定 Unity 编辑器和平台模块。
             image: unityci/editor@sha256:b3be4bb2ac15241bf932efa0f5d00d2f93f41afadc74a4b07656985fb7113ea2
+          # 标明当前矩阵项的目标或供日志展示的平台名称。
           - platform: Android
+            # 为当前 AB 矩阵项指定 Unity 实际识别的 BuildTarget。
             target: Android
+            # 为该矩阵项指定 ubuntu-22.04 托管 Runner。
             runner: ubuntu-22.04
+            # 通过不可变镜像摘要为该目标固定 Unity 编辑器和平台模块。
             image: unityci/editor@sha256:509ad2bbc977d029a9c8d642f1b6cc10f42e2d66e307befa73ebe359a3db58a9
+          # 标明当前矩阵项的目标或供日志展示的平台名称。
           - platform: WebGL
+            # 为当前 AB 矩阵项指定 Unity 实际识别的 BuildTarget。
             target: WebGL
+            # 为该矩阵项指定 ubuntu-22.04 托管 Runner。
             runner: ubuntu-22.04
+            # 通过不可变镜像摘要为该目标固定 Unity 编辑器和平台模块。
             image: unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600
+    # 将后续步骤共用的平台、路径或构建身份放在作业环境中。
     env:
+      # 固定 Python 标准输入输出的 UTF-8 编码，方便读取中文日志。
       PYTHONIOENCODING: utf-8
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 交代为何开始补建，以及三个目标实际使用哪个提交。
       - name: 显示本轮待补平台
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 接收检测任务列出的缺失或过期的平台，用于本轮构建日志。
           MISSING: ${{ needs.detect.outputs.missing }}
+          # 使用检测阶段固定的完整源码 SHA 作为当前三端构建身份。
           SOURCE: ${{ needs.detect.outputs.source }}
+        # 按 Bash 语法执行本步脚本。
         shell: bash
+        # 把缺包的平台与三端共用 SHA 写入本轮构建日志。
         run: printf '触发补建的平台 %s，三端共同源码 %s\n' "$MISSING" "$SOURCE"
+      # 在 Windows 编辑器容器启动前等待 Docker 可用。
       - name: 等待 Windows 容器服务就绪
+        # 只有 PC 资源候选需要等待 Windows 容器服务。
         if: matrix.platform == 'PC'
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 给 Windows Docker 最多 90 秒完成启动。
           $deadline = [DateTime]::UtcNow.AddSeconds(90)
+          # 至少探测一次 Docker，随后按截止时间重试。
           do {
+            # 读取 Runner 的 Docker 服务。服务缺失时立即报错。
             $service = Get-Service -Name docker -ErrorAction Stop
+            # 服务已安装但处于停止状态时尝试启动。
             if ($service.Status -eq 'Stopped') {
+              # 发出启动请求，由后面的 Docker 服务端探测确认是否真正可用。
               Start-Service -Name docker -ErrorAction SilentlyContinue
+            # 结束本次服务状态的启动处理。
             }
+            # 向 Docker 服务端查询容器系统类型，重试期间隐藏连接失败提示。
             $dockerOs = docker version --format '{{.Server.Os}}' 2>$null
+            # 命令成功且服务端支持 Windows 容器时放行。
             if ($LASTEXITCODE -eq 0 -and $dockerOs -eq 'windows') {
+              # 容器服务已经可用，提前结束这次等待。
               return
+            # 探测未通过时继续等待。
             }
+            # 每五秒重新检查一次服务。
             Start-Sleep -Seconds 5
+          # 超过截止时间便结束轮询。
           } while ([DateTime]::UtcNow -lt $deadline)
+          # 报出最后看到的服务状态，阻止后续编辑器容器启动。
           throw "Windows Docker 服务未就绪，最后一次服务状态为 $($service.Status)。"
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按预检固定的源码 SHA 检出，保证构建和回写使用同一提交。
           ref: ${{ needs.detect.outputs.source }}
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+          # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
+          # 取本轮实际用于 Unity 导入、资源构建或回写的工程。
+          # 取字体源文件，供字库覆盖检查使用。
+          # 取本流程所需的构建、验包或发布脚本。
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity
             RevGame_Client/美术/第三方素材/字体
             tools/UnityCI
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 在 Unity 构建之前发现字库遗漏的 GameRes 字符。
       - name: 检查已入库字库覆盖 GameRes 文案
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 安装字库检查工具所需的 Python 依赖。
           python -m pip install -r tools/font-subset-requirements.txt
+          # 校验入库字体覆盖 GameRes 中实际引用的文案，缺字时阻止打包。
           python -B tools/font-subset.py --check-resources
 
+      # 为目标平台准备本轮 Unity 工程和资源发布的工作目录。
       - name: 准备云端编辑器与目标目录
+        # 按当前矩阵平台准备构建设置。
         run: python -B tools/UnityCI/release_asset_bundles.py prepare ${{ matrix.platform }}
+      # 计算与客户端出包工作流能共享的 Unity 导入缓存身份。
       - name: 选择与正式出包兼容的 Unity 导入缓存
+        # 用此标识定位导入缓存步骤的命中回执。
         id: import-cache
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 把 AB 平台名称换成客户端出包共用的缓存平台名。
           AB_CACHE_PLATFORM: ${{ matrix.platform == 'PC' && 'windows' || matrix.platform == 'Android' && 'android' || 'webgl' }}
+          # 将本矩阵项固定的 Unity 镜像身份传给缓存计算。
           AB_EDITOR_IMAGE: ${{ matrix.image }}
+          # 根据包配置和项目设置计算 AB 导入缓存的兼容范围。
           AB_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 用当前源码提交中的 Assets 树对象标识精确导入输入。
           $assets = git rev-parse HEAD:RevGame_Client/UnityProject/RevGame.Unity/Assets
+          # 读取 Assets 树失败时终止缓存键步骤。
           if ($LASTEXITCODE -ne 0) {
+            # 把 Git 错误码返回给 Actions。
             exit $LASTEXITCODE
+          # Assets 树读取成功后继续组装缓存键。
           }
+          # 从镜像引用提取摘要，区分导入所用的编辑器镜像。
           $image = ($env:AB_EDITOR_IMAGE -split '@sha256:')[-1]
+          # 前缀包含 Runner 系统、架构、平台、镜像和导入配置，可回退到兼容缓存。
           $prefix = "revgame-import-v2-$($env:RUNNER_OS)-$($env:RUNNER_ARCH)-$($env:AB_CACHE_PLATFORM)-$image-$($env:AB_IMPORT_COMPATIBILITY)-"
+          # 同时输出精确 AB 导入缓存键和兼容前缀，交给下载缓存的步骤。
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @("key=$prefix$assets-ab", "prefix=$prefix")
+      # 尝试恢复已经存在的缓存，后续构建可以从缓存未命中的状态继续。
       - uses: actions/cache/restore@v5
+        # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
         continue-on-error: true
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 只选择可复用的 Unity 资产导入数据作为缓存路径。
+          # Artifacts 保存 Unity 资源导入产物。
+          # ArtifactDB 保存导入产物索引。
+          # SourceAssetDB 保存资源输入索引，供 Unity 判断增量导入。
           path: |
             RevGame_Client/UnityProject/RevGame.Unity/Library/Artifacts
             RevGame_Client/UnityProject/RevGame.Unity/Library/ArtifactDB
             RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
+          # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache.outputs.key }}
+          # 精确输入未命中时，从此前兼容的 Unity 导入缓存起步。
           restore-keys: ${{ steps.import-cache.outputs.prefix }}
+      # 通过 Unity Editor 构建并导出当前矩阵项的 AB。
       - name: 运行 RevGame 资源构建与 Revolution AB 发布
+        # 通过固定版本的 GameCI Action 启动指定 Unity 编辑器容器。
         uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 注入 GameCI 激活 Unity 时使用的许可证内容。
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # 注入 Unity 个人版席位所属账号。
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          # 从 Actions Secrets 提供 Unity 账号的激活口令。
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 选择与本次输入和编辑器镜像匹配的 Unity 编辑器版本。
           unityVersion: 2022.3.15f1
+          # 把 RevGame Unity 工程的检出路径交给 GameCI。
           projectPath: RevGame_Client/UnityProject/RevGame.Unity
+          # 以对应的 Unity 目标平台或指定编译上下文运行编辑器。
           targetPlatform: ${{ matrix.target }}
+          # 使用工作流选择的固定摘要编辑器镜像。
           customImage: ${{ matrix.image }}
+          # 从 RevGame 的编辑器入口构建资源并调用 Revolution AB 发布。
           buildMethod: RevGame.Editor.GameResourceBuild.BuildForCi
+          # 显式把当前矩阵项的资源目标传给 Unity 构建入口。
           customParameters: -revGameAbTarget ${{ matrix.target }}
+          # 保留工程版本设置，关闭 GameCI 自动改写版本。
           versioning: None
+          # 允许本轮准备脚本生成的版本、探针或资源隔离改动进入编辑器工作区。
           allowDirtyBuild: true
+      # 将同一平台的清单、包文件和映射汇成待验证产物。
       - name: 收集本平台清单、AB 与资源映射
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 把这个平台实际生成的 AB、清单和资源映射整理到待上传目录。
         run: python -B tools/UnityCI/release_asset_bundles.py stage ${{ matrix.platform }} (Join-Path $env:RUNNER_TEMP 'ab-candidate')
+      # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGame-AB-${{ matrix.platform }}-${{ needs.detect.outputs.source }}
+          # 使用每个平台已整理的 AB 候选目录。
           path: ${{ runner.temp }}/ab-candidate
+          # 候选资源包已经按构建格式保存，上传时采用零压缩以减少重复处理。
           compression-level: 0
+          # 同一次运行重新上传同名候选时以当前回执为准。
           overwrite: true
+          # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error
+          # 产物保留三天，供随后验包、发布或问题复查。
           retention-days: 3
 
+  # 只在三端候选齐备后汇总、验收并按触发配置回写 main。
   publish:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 验收三端并回写 main
+    # 同时等待固定出处的检测任务和三个平台的构建结果，再进行合并验收。
     needs: [detect, build]
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许把三端资源包、映射和清单提交到 main。
       contents: write
+    # 将后续步骤共用的平台、路径或构建身份放在作业环境中。
     env:
+      # 使用检测阶段固定的完整源码 SHA 作为当前三端构建身份。
       SOURCE: ${{ needs.detect.outputs.source }}
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按预检固定的源码 SHA 检出，保证构建和回写使用同一提交。
           ref: ${{ needs.detect.outputs.source }}
+          # 自动回写或手动允许发布时保留检出凭据，手动验包运行仅验证内容。
           persist-credentials: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+          # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
+          # 取本轮实际用于 Unity 导入、资源构建或回写的工程。
+          # 取本流程所需的构建、验包或发布脚本。
+          # 取仓库规范校验器，检查回写的暂存文件。
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity
             tools/UnityCI
             tools/RevPolicy
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 按条件从这一次工作流下载上游作业上传的成品或证据。
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按共同源码 SHA 收集三个目标平台的资源包候选。
           pattern: RevGame-AB-*-${{ needs.detect.outputs.source }}
+          # 集中下载同一次检测生成的三端资源包候选。
           path: ${{ runner.temp }}/revgame-ab
+      # 在同一次校验中汇总三个平台并检查暂存回写内容。
       - name: 汇齐同版 AB 并运行 RevPolicy
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 从候选目录汇齐三端并核对共同源码，然后把待回写文件写入暂存区。
           python -B tools/UnityCI/release_asset_bundles.py install "$RUNNER_TEMP/revgame-ab" "$SOURCE"
+          # 仅针对暂存的回写结果运行项目规范，错误以 GitHub 注解展示。
           python -B tools/RevPolicy/check.py --staged --format github
+      # 只有本轮允许发布时才回写候选资源并通知常规检查。
       - name: 推送三端资源包并通知常规 CI
+        # 自动触发的候选会回写。手动运行由 publish 开关决定是否推送。
         if: github.event_name != 'workflow_dispatch' || inputs.publish
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 用实际仓库全名定位 GitHub API 请求和发布目标。
           GH_REPO: ${{ github.repository }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 对未定义变量、失败命令和失败管道采用严格错误处理。
           set -euo pipefail
+          # 定义实时读取远端 main 的函数，避免用本地跟踪分支判断并发。
           current_main() {
+            # 从远端分支查询结果中提取完整提交 SHA。
             git ls-remote --exit-code origin refs/heads/main | cut -f 1
+          # 结束远端 main 查询函数。
           }
+          # 定义重新排队资源检测的函数。
           recheck() {
+            # 在日志说明当前候选构建的源码已经落后。
             echo 'main 已有新提交，重新检测后再决定是否补建。'
+            # 发出 revgame-ab-recheck，让检测任务从新的 main 开始。
             gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-ab-recheck
+          # 结束重新检测函数。
           }
+          # 读取即将推送时的远端 main。
           current=$(current_main)
+          # 待写分支和本轮共同源码不一致时改为重新检测。
           if [[ "$current" != "$SOURCE" ]]; then
+            # 如果 main 已前进，安排从新提交重新检测。
             recheck
+            # 本轮候选被新状态取代，正常退出当前回写。
             exit 0
+          # 源码仍匹配时继续核对暂存结果。
           fi
+          # 暂存区没有差异时无需创建回写提交。
           if git diff --cached --quiet; then
+            # 记录没有新的资源文件需要提交。
             echo '三端成品已在 main 中。'
+            # 已完成同步，直接结束。
             exit 0
+          # 有资源差异时才进入提交步骤。
           fi
+          # 以 GitHub Actions 机器人的身份创建三端回写提交。
+          # 在提交说明写入 RevGame-AB-Source，便于追溯共同源码。
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m '自动补齐 RevGame 三端资源包' -m "RevGame-AB-Source: $SOURCE"
+          # 获取将要推送及通知常规 CI 的回写 SHA。
           synced=$(git rev-parse HEAD)
           # 普通推送只允许快进。处理检查之后、提交推送之前 main 又前进的情况。
           if ! git push origin HEAD:refs/heads/main; then
+            # 获取推送失败后的最新 main。
             current=$(current_main)
+            # 远端当前仍是原源码时，推送失败并非由并发更新导致。
             if [[ "$current" == "$SOURCE" ]]; then
+              # 让真正的推送错误反映到任务状态。
               exit 1
+            # 远端变过则继续检查是否已有本轮提交。
             fi
+            # 如果远端不是本轮回写提交，需要对新的 main 重跑检测。
             if [[ "$current" != "$synced" ]]; then
+              # 重新发送资源检查事件。
               recheck
+              # 让新一轮接手，结束旧的回写。
               exit 0
+            # 远端恰为本轮回写时，继续补发 CI 通知。
             fi
+          # 推送成功或已确认本轮提交进入远端后，统一通知。
           fi
+          # 通过 revgame-ab-synced 告知常规 CI 精确检查这个回写 SHA。
           gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-ab-synced -F "client_payload[sha]=$synced"

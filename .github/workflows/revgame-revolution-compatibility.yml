@@ -1,70 +1,132 @@
+# 找到 RevGame 实际安装或待同步的 Revolution 源码，并调用框架的 Unity 版本矩阵。
 name: 验证 RevGame 所用 Revolution 的 Unity 兼容性
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 在满足下方分支、标签或路径条件的推送后运行。
   push:
+    # 自动推送触发仅监听 main 分支。
     branches: [main]
+    # 只在入库 Revolution 的版本锚点变化时自动运行兼容性检查。
     paths:
+      # 入库框架版本锚点变化时自动核对新版本的 Unity 兼容性。
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt'
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
+      # 可人工指定待验证的框架源码提交，留空时解析实际安装包。
       source:
+        # 说明此参数的作用和操作者可填的范围。
         description: 可填待同步的 Revolution 源码完整 SHA，留空时验当前安装包
+        # 用字符串接收固定的目标名或提交 SHA。
         type: string
+        # 此项允许留空，按流程中的默认身份继续。
         required: false
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 确定需要验证的 Revolution 源码 SHA，检查其可追溯性。
   source:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 定位待检查的 Revolution 源码
+    # 此发布或检查任务只在项目主仓库的 main 执行。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 5 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 5
+    # 向依赖此作业的下游暴露必要的检测结果或源码身份。
     outputs:
+      # 将实际通过解析和身份验证的 Revolution 源码 SHA 导出到兼容矩阵。
       sha: ${{ steps.resolve.outputs.sha }}
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 只取当前安装框架的版本锚点。
           sparse-checkout: /RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt
+          # 按精确路径执行稀疏检出，包括逐个指定的文件。
           sparse-checkout-cone-mode: false
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 矩阵调用通过此标识读取解析验证后的框架源码 SHA。
       - id: resolve
+        # 将工程的发行包锚点映射到真正参与兼容性测试的源码。
         name: 校验发行包锚点及其导出的源码提交
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 将手动填入的候选 Revolution 完整 SHA 交给解析脚本。
           SOURCE_OVERRIDE: ${{ inputs.source }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
           # 框架开发可在同步前用同一矩阵验证候选。自动运行始终以已入库的安装锚点为准。
           if [[ -n "$SOURCE_OVERRIDE" ]]; then
+            # 要求输入为完整的 40 位小写十六进制 SHA。
             [[ "$SOURCE_OVERRIDE" =~ ^[0-9a-f]{40}$ ]]
+            # 到 Revolution 源仓库读取此提交的标准 SHA。
             sha=$(gh api "repos/Yokino337088/Revolution/commits/$SOURCE_OVERRIDE" --jq .sha)
+            # 拒绝和请求值不一致的提交身份。
             [[ "$sha" == "$SOURCE_OVERRIDE" ]]
             # Unity 授权只交给 Revolution 主分支已经接纳的代码。
             status=$(gh api "repos/Yokino337088/Revolution/compare/$sha...main" --jq .status)
+            # 只接受主分支的当前提交或已被主分支包含的先前提交。
             [[ "$status" == identical || "$status" == ahead ]]
+            # 输出经过确认的候选源码 SHA，供 Unity 兼容性矩阵调用。
             printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+            # 在摘要显示本轮实际测试的是哪个待同步源码。
             printf '本轮检查待同步的 Revolution 源码 `%s`。\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
+            # 候选校验已完成，结束本轮源码解析。
             exit 0
+          # 未选择候选时继续读取工程实际安装版本。
           fi
+          # 指定 RevGame 中保存框架版本锚点的文件。
           anchor='RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/PACKAGE_VERSION.txt'
+          # 从版本锚点提取框架发行包对应的完整提交。
           package=$(sed -nE 's/^commit[[:blank:]]*=[[:blank:]]*([0-9a-f]{40})[[:space:]]*$/\1/p' "$anchor")
+          # 锚点没有合法发行包提交时终止检查。
           test -n "$package"
+          # 从 Revolution 读取该发行包提交说明。
           message=$(gh api "repos/Yokino337088/Revolution/commits/$package" --jq .commit.message)
+          # 提取导出发行包时记录的源码提交标识。
           source=$(printf '%s\n' "$message" | sed -nE 's/.*（源 ([0-9a-f]{7,40})）.*/\1/p')
+          # 发行包无法追溯到源码时拒绝进入兼容性检查。
           test -n "$source"
+          # 用 GitHub API 把源码短标识解析成完整 SHA。
           sha=$(gh api "repos/Yokino337088/Revolution/commits/$source" --jq .sha)
+          # 核对解析结果是符合预期格式的完整提交。
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          # 将实际安装包对应的源码交给下游检查。
           printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          # 在摘要同时保留安装包提交和它对应的源码提交。
           printf 'Revolution package `%s` 来自源码 `%s`。\n' "$package" "$sha" >> "$GITHUB_STEP_SUMMARY"
 
+  # 用确定的源码对接框架仓库的干净导入测试矩阵。
   import:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 发行框架的干净工程导入检查
+    # 在获得已核对的框架源码 SHA 后才运行 Unity 兼容检查。
     needs: source
+    # 使用固定提交中的 Revolution 可复用工作流验证 Unity 版本矩阵。
     uses: Yokino337088/Revolution/.github/workflows/unity-package-compatibility.yml@f2a42c225e95e07eb95a727a02a8cc115b5a0bd5
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 把已解析并通过身份核对的框架源码 SHA 传给矩阵检查。
       source: ${{ needs.source.outputs.sha }}
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}

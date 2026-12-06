@@ -1,74 +1,131 @@
+# 触发服务端双平台构建。符合版本命名的标签推送还会发布已验收的附件。
 name: RevGame 服务端出包
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 在满足下方分支、标签或路径条件的推送后运行。
   push:
+    # 自动推送触发仅监听 main 分支。
     branches: [main]
+    # 仅接受 server-v主版本.次版本.修订版本 形式的服务端版本标签。
     tags: ['server-v[0-9]+.[0-9]+.[0-9]+']
+    # 普通分支推送只在下列涉及流程序或服务端依赖的路径发生变化时触发。
     paths:
+      # 服务端出包流程发生变更时，推送 main 会验证新的构建定义。
       - '.github/workflows/revgame-server-publish.yml'
+      # 服务端业务源码变更时重新生成双平台部署包。
       - 'RevGame_Server/RevGame.Server/Server/**'
+      # 联机验收探针变更时重新执行真实服务端验收。
       - 'RevGame_Server/RevGame.Server/Tools/GoRelayProbe/**'
       # 服务端直接编译客户端的共享棋规和决斗代码，并复用同一份 Windows 决斗库。
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core/**'
+      # 共享的决斗桥和业务类型影响服务端，改动时重新构建。
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
+      # 入库 Windows 决斗库更新后重新核对服务端能否加载实际 DLL。
       - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll'
+      # 原生内核变更会影响 Linux 重建结果与跨端验收。
       - 'RevGame_Client/RevGameCore/**'
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 复用服务端双平台构建与联机验收流程。
   publish:
+    # 复用双平台服务端的自包含构建与联机验收。
     uses: ./.github/workflows/revgame-server-package.yml
 
+  # 标签推送时把两份验收通过的部署包归档到 Release。
   release:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 发布服务端 GitHub Release
+    # 必须先完成两平台包的真实联机验收才能发布服务端附件。
     needs: publish
+    # 只有匹配的标签推送会公开服务端 Release，且须排除标签删除事件。
     if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-22.04
+    # 为该作业设置 10 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 10
+    # 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
     concurrency:
+      # 每个服务端标签使用独立的发布并发组。
       group: revgame-server-release-${{ github.ref }}
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许创建、上传附件并公开本仓库的 GitHub Release。
       contents: write
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
       # 只有两个矩阵任务均通过 KCP 验收并上传产物，才下载本轮同一提交的两份包。
       - name: 下载 Windows 验收产物
+        # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按包含精确源码身份的产物全名查找当前运行的上游文件。
           name: RevGame-Server-win-x64-${{ github.sha }}
+          # 在发布准备目录下单独放入 Windows 完整部署文件。
           path: ${{ runner.temp }}/revgame-release/windows
 
+      # 收集同一提交已经解包验收的 Linux 归档。
       - name: 下载 Linux 验收产物
+        # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按包含精确源码身份的产物全名查找当前运行的上游文件。
           name: RevGame-Server-linux-x64-${{ github.sha }}
+          # 将 Linux 验收归档放到发布准备目录。
           path: ${{ runner.temp }}/revgame-release
 
+      # 制作两个正式附件和读者可自行比对的 SHA-256 清单。
       - name: 准备正式附件和 SHA-256
+        # 按 Bash 语法执行本步脚本。
         shell: bash
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 进入同 SHA 的 Windows 与 Linux 产物汇集目录。
           cd "$RUNNER_TEMP/revgame-release"
+          # 确认 Windows 候选目录里有非空的实际启动程序。
           test -s windows/Main.exe
+          # 核对已有 Linux 归档可用于发布。
           test -s RevGame-Server-linux-x64.tar.gz
           # Windows 压缩本轮验收过的目录，Linux 直接使用已经解包验收过的归档。
           (cd windows && zip -q -r ../RevGame-Server-win-x64.zip .)
+          # 计算两个下载附件的 SHA-256 并写入公开校验文件。
           sha256sum RevGame-Server-win-x64.zip RevGame-Server-linux-x64.tar.gz > SHA256SUMS.txt
 
+      # 核对远端标签后，用通过检查的服务端附件公开版本。
       - name: 发布两份服务端包
+        # 按 Bash 语法执行本步脚本。
         shell: bash
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 用实际仓库全名定位 GitHub API 请求和发布目标。
           GH_REPO: ${{ github.repository }}
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 切换到已经准备好正式附件的目录。
           cd "$RUNNER_TEMP/revgame-release"
           # 确认远端标签仍指向经过验收的提交，避免标签变动后发错包。
           tagged_commit=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
+          # 远端标签必须仍对应通过双平台验收的构建提交。
           if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+            # 在日志标记标签与构建 SHA 不一致。
             echo '::error::远端标签与本次构建提交不一致。'
+            # 停止发布，避免把旧版附件上传给新的标签。
             exit 1
+          # 标签身份核对通过后才准备发布说明。
           fi
+          # 将原有部署说明写入 release-notes.md，包含平台启动、校验值、KCP 入口和验收口径。
           cat > release-notes.md <<'NOTES'
           Windows x64 和 Linux x64 自包含服务端包，均自带 .NET 10、ASP.NET Core 和对应平台的原生决斗库。
 
@@ -80,7 +137,10 @@ jobs:
 
           两个平台均通过服务端的非回环网卡地址完成了真实 KCP 围棋与决斗验证。
           NOTES
+          # 在静态说明下附上这次动作的实际构建与对局验证链接。
           printf '\n[构建和对局验证记录](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md
           # GitHub CLI 先创建草稿并上传全部附件，成功后再公开版本。
+          # 使用本次标签给 GitHub Release 附上两个部署包和 SHA-256 文件。
+          # 要求远端标签存在，将版本设为最新，同时使用生成的说明与标题。
           gh release create "$GITHUB_REF_NAME" RevGame-Server-win-x64.zip RevGame-Server-linux-x64.tar.gz SHA256SUMS.txt \
             --verify-tag --latest --title "RevGame Server ${GITHUB_REF_NAME#server-}" --notes-file release-notes.md

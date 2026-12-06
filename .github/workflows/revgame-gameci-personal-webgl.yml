@@ -1,38 +1,70 @@
+# 手动生成 WebGL 正式包，验包后检查浏览器首屏并发布 Pages。
 name: RevGame GameCI WebGL 正式包
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # WebGL 正式出包前验同一提交的原生库和既有 CI。
   checks:
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许通过 API 读取已经产出的工作流及检查回执。
       actions: read
+      # 允许读取和检出此任务所需的仓库内容。
       contents: read
+    # 调用共用的正式出包门禁，核对该提交的 CI 证据。
     uses: ./.github/workflows/revgame-release-checks.yml
 
+  # 调用统一流程生成正式 WebGL Player 和验包回执。
   webgl:
+    # 正式构建前等待同一个源码提交的 CI 门禁通过。
     needs: checks
+    # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 把共享 GameCI 出包或预热的目标固定为 webgl。
       platform: webgl
+      # 走正式包校验与命名，使用该流程要求的正式产物标识。
       test_package: false
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
+  # 用正式 WebGL 产物收集 Chromium 的实际启动证据。
   browser-smoke:
+    # 使用 WebGL 正式构建的产物，因此先等待它完成。
     needs: webgl
+    # 复用以实际 WebGL 成品启动 Chromium 的首屏检查。
     uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
 
+  # 使用本轮验收过的 WebGL 正式包更新 Pages。
   publish-pages:
+    # 等待 WebGL 构建和浏览器观察任务结束，由后面的条件决定能否上线。
     needs: [webgl, browser-smoke]
+    # 等待观察任务返回后，只要本轮未取消且正式 WebGL 构建成功便部署。
     if: ${{ !cancelled() && needs.webgl.result == 'success' }}
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许读取本轮 WebGL 成品及发布顺序所需的 Actions 运行记录。
       actions: read
+      # 允许将本轮静态站点提交到 gh-pages 分支。
       contents: write
+      # 允许请求和核对 GitHub Pages 对网页提交的构建。
       pages: write
+    # 复用 Pages 发布流程，将同一次运行的正式 WebGL 产物部署上线。
     uses: ./.github/workflows/revgame-webgl-publish-pages.yml

@@ -1,148 +1,278 @@
+# 从一次手动运行汇集客户端正式包、测试包和服务端包，发布 Release 后接续 WebGL 站点发布。
 name: RevGame 全平台总出包并发布到 Releases
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
 concurrency:
+  # 全平台总发布共用一个组，串行创建交付标签和 Release。
   group: revgame-bundle-release
+  # 让已经开始的同组任务执行完，再处理等待中的请求。
   cancel-in-progress: false
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 用既有 CI 结果和原生库身份决定正式构建是否可以开始。
   checks:
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许通过 API 读取已经产出的工作流及检查回执。
       actions: read
+      # 允许读取和检出此任务所需的仓库内容。
       contents: read
+    # 调用共用的正式出包门禁，核对该提交的 CI 证据。
     uses: ./.github/workflows/revgame-release-checks.yml
 
+  # 在并行构建前锁定与本轮提交匹配的发布标签。
   prepare-release-tag:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 固定本轮出包源码的 Release 标签
+    # 正式构建前等待同一个源码提交的 CI 门禁通过。
     needs: checks
+    # 此发布或检查任务只在项目主仓库的 main 执行。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 5 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 5
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许创建指向本轮源码提交的发布标签。
       contents: write
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 仅检出发布及验包脚本目录。
           sparse-checkout: tools/UnityCI
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 标签先固定住本轮源码，后续并行构建都引用同一个提交。
       - name: 在并行构建前创建并核对标签
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 用实际仓库全名定位 GitHub API 请求和发布目标。
           GH_REPO: ${{ github.repository }}
+        # 运行发布脚本的标签准备模式，锁定当前构建源码。
         run: bash tools/UnityCI/publish_bundle.sh --prepare-tag
 
+  # 通过矩阵生成 Windows 与 Android 正式包。
   official:
+    # 在 Actions 页面为每个矩阵项显示对应的平台名称。
     name: 正式包 ${{ matrix.platform }}
+    # 先绑定本轮发布标签，再用其指向的源码生成交付物。
     needs: prepare-release-tag
+    # 配置当前作业怎样展开成多个可独立运行的目标。
     strategy:
+      # 保留各平台的执行和日志结果，某一项失败时其它矩阵项仍能跑完。
       fail-fast: false
+      # 从下方的目标或组合为每个平台生成独立作业。
       matrix:
+        # 标明当前矩阵项的目标或供日志展示的平台名称。
         platform: [windows, android]
+    # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 将矩阵当前项的平台传给共享构建。
       platform: ${{ matrix.platform }}
+      # 走正式包校验与命名，使用该流程要求的正式产物标识。
       test_package: false
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      # 仅向 Android 构建传递生成 Android APK 签名所用的 Base64 密钥库。
       REVGAME_ANDROID_KEYSTORE_B64: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+      # 仅向 Android 构建传递打开 Android 签名密钥库的口令。
       REVGAME_ANDROID_STORE_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+      # 仅向 Android 构建传递密钥别名。
       REVGAME_ANDROID_KEY_ALIAS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+      # 仅向 Android 构建传递解锁 Android 签名私钥的口令。
       REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
+  # 单独生成 WebGL 正式成品，供首屏检查与 Pages 共同使用。
   official-webgl:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 正式包 webgl
+    # 先绑定本轮发布标签，再用其指向的源码生成交付物。
     needs: prepare-release-tag
+    # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 把共享 GameCI 出包或预热的目标固定为 webgl。
       platform: webgl
+      # 走正式包校验与命名，使用该流程要求的正式产物标识。
       test_package: false
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
+  # 使用相同源码生成三个平台的测试包。
   tests:
+    # 在 Actions 页面为每个矩阵项显示对应的平台名称。
     name: 测试包 ${{ matrix.platform }}
     # 验包仍区分正式与测试，它们在独立托管机器上从同一个提交构建。
     needs: prepare-release-tag
+    # 配置当前作业怎样展开成多个可独立运行的目标。
     strategy:
+      # 保留各平台的执行和日志结果，某一项失败时其它矩阵项仍能跑完。
       fail-fast: false
+      # 从下方的目标或组合为每个平台生成独立作业。
       matrix:
+        # 标明当前矩阵项的目标或供日志展示的平台名称。
         platform: [windows, android, webgl]
+    # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 将矩阵当前项的平台传给共享构建。
       platform: ${{ matrix.platform }}
+      # 启用测试包标记，让运行时验证能够发现所需的 Revolution 能力。
       test_package: true
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      # 仅向 Android 构建传递生成 Android APK 签名所用的 Base64 密钥库。
       REVGAME_ANDROID_KEYSTORE_B64: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEYSTORE_B64 || '' }}
+      # 仅向 Android 构建传递打开 Android 签名密钥库的口令。
       REVGAME_ANDROID_STORE_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_STORE_PASS || '' }}
+      # 仅向 Android 构建传递密钥别名。
       REVGAME_ANDROID_KEY_ALIAS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
+      # 仅向 Android 构建传递解锁 Android 签名私钥的口令。
       REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
+  # 同一源码还要生成经过联机验收的两份服务端部署包。
   server:
+    # 先绑定本轮发布标签，再用其指向的源码生成交付物。
     needs: prepare-release-tag
+    # 复用双平台服务端的自包含构建与联机验收。
     uses: ./.github/workflows/revgame-server-package.yml
 
+  # 记录本轮正式 WebGL 的浏览器首屏，供发布观察与诊断。
   browser-smoke:
+    # 等待本轮正式 WebGL Player 可用于观察。
     needs: official-webgl
+    # 复用以实际 WebGL 成品启动 Chromium 的首屏检查。
     uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
 
+  # 汇齐六份客户端包和两份服务端包，核对后发布到同一条 Release。
   publish:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 核对八份成品并公开一条 Release
+    # 成品汇集前等待四路构建及 WebGL 首屏观察全部结束。
     needs: [official, official-webgl, tests, server, browser-smoke]
     # 保留首屏任务现有观察口径，实际构建和包体验收必须全数成功。
+    # 限定为项目主仓库的 main 且本轮未取消。
+    # Windows、Android 与 WebGL 正式构建必须成功。
+    # 三个测试包和双平台服务端构建同样需要成功。
     if: >-
       github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !cancelled() &&
       needs.official.result == 'success' && needs.official-webgl.result == 'success' &&
       needs.tests.result == 'success' && needs.server.result == 'success'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 35 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 35
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许创建、上传附件并公开本仓库的 GitHub Release。
       contents: write
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
+          # 取本流程所需的构建、验包或发布脚本。
+          # 取 Windows DLL 的生成记录，核对它对应的源码和输入。
           sparse-checkout: |
             /tools/UnityCI/
             /RevGame_Client/RevGameCore/WindowsBuild.json
+          # 按精确路径执行稀疏检出，包括逐个指定的文件。
           sparse-checkout-cone-mode: false
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 从本次运行汇集三个平台各两种包型的客户端交付物。
       - name: 下载同一运行、同一提交的六份客户端包
+        # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 匹配本轮同一源码的六份客户端正式与测试包。
           pattern: RevGame-gameci-*-il2cpp-${{ github.sha }}
+          # 把上游产物下载到 Release 统一验收目录。
           path: ${{ runner.temp }}/revgame-bundle-input
+      # 从同一次运行取出已验收的 Windows 与 Linux 服务端包。
       - name: 下载同一运行、同一提交的两份服务端包
+        # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 匹配本轮同一提交的两个服务端平台产物。
           pattern: RevGame-Server-*-${{ github.sha }}
+          # 把上游产物下载到 Release 统一验收目录。
           path: ${{ runner.temp }}/revgame-bundle-input
+      # 将收集的文件整理为具体附件，并核对版本与下载摘要。
       - name: 验收附件并生成下载摘要
+        # 校验下载目录里的八份产物，并组装 Release 上传目录。
         run: python -B tools/UnityCI/release_bundle.py prepare "$RUNNER_TEMP/revgame-bundle-input" "$RUNNER_TEMP/revgame-release-files"
+      # 由发布脚本维护草稿、附件、说明和最终公开顺序。
       - name: 上传草稿、回读摘要并发布
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 用实际仓库全名定位 GitHub API 请求和发布目标。
           GH_REPO: ${{ github.repository }}
+        # 用组装目录执行正式 Release 的草稿上传、回读和公开。
         run: bash tools/UnityCI/publish_bundle.sh "$RUNNER_TEMP/revgame-release-files"
 
+  # Release 公开后把本轮 WebGL 成品同步到试玩站。
   publish-pages:
     # Release 公开后复用本轮已验收的 WebGL 正式成品。网页发布失败可单独重试。
     needs: [official-webgl, publish]
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许读取本轮 WebGL 成品及发布顺序所需的 Actions 运行记录。
       actions: read
+      # 允许将本轮静态站点提交到 gh-pages 分支。
       contents: write
+      # 允许请求和核对 GitHub Pages 对网页提交的构建。
       pages: write
+    # 复用 Pages 发布流程，将同一次运行的正式 WebGL 产物部署上线。
     uses: ./.github/workflows/revgame-webgl-publish-pages.yml

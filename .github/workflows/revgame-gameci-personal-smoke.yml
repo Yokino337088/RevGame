@@ -1,189 +1,346 @@
+# 在需要时用固定 GameCI 编辑器编译实际 Unity 输入并验证启动场景导入。
 name: RevGame Unity 编译检查
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 在满足下方分支、标签或路径条件的推送后运行。
   push:
+    # 接受所有分支推送，以便分支改动也能得到编译回执。
     branches: ['**']
+  # 对进入指定目标分支的拉取请求运行检查。
   pull_request:
+    # 仅检查目标分支为 main 的 PR。
     branches: [main]
+  # 接收内部回写任务发出的指定通知事件。
   repository_dispatch:
+    # 接收原生库或三端 AB 的回写完成通知。
     types: [revgame-native-synced, revgame-ab-synced]
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
+      # 选择普通 Unity 编译检查或 Android 导入缓存预热。
       target:
+        # 说明此参数的作用和操作者可填的范围。
         description: 选择普通导入验证或 Android 出包缓存预热
+        # 以界面下拉选择限制参数取值。
         type: choice
+        # 手动入口默认执行普通 Unity 编译检查。
         default: editor
+        # 操作者可选择 Editor 编译检查或 Android 导入缓存预热。
         options: [editor, android-cache]
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
 concurrency:
   # 每次分支推送独立检查自己的变更，连续推送不会互相取消。
   group: revgame-unity-compile-${{ (github.event_name == 'push' || github.event_name == 'repository_dispatch') && github.run_id || github.event.pull_request.number || 'manual' }}
+  # 只取消同一 PR 的旧编译任务，分支推送与回写通知分别执行。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 先按实际提交差异判断是否需要启动 Unity，再编译并核对启动场景回执。
   import:
+    # 保留 Unity 脚本编译检查的固定名称，供正式出包读取同一提交的结果。
     name: Unity 脚本编译
+    # 将准许普通 Unity 编译的事件条件写成可分行阅读的表达式。
+    # 只在 RevGame 主仓库使用托管 Unity 编译流程。
+    # 允许 PR 走后续的来源门禁与合并候选验证。
+    # 普通推送只处理分支实际存在的事件。
+    # 回写通知必须携带与本次运行 SHA 一致的值。
+    # 手动触发限 main，选择 Android 缓存预热时执行另一个作业。
     if: >-
       github.repository == 'Yokino337088/RevGame' &&
       (github.event_name == 'pull_request' ||
       (github.event_name == 'push' && !github.event.deleted) ||
       (github.event_name == 'repository_dispatch' && github.event.client_payload.sha == github.sha) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'android-cache'))
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-22.04
+    # 为该作业设置 55 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 55
+    # 将后续步骤共用的平台、路径或构建身份放在作业环境中。
     env:
+      # 指定实际参加编译和首场景导入的 RevGame Unity 工程。
       REVGAME_SMOKE_PROJECT: RevGame_Client/UnityProject/RevGame.Unity
+      # 锁定烟测容器、版本文件与回执要匹配的标准 Unity 版本。
       REVGAME_SMOKE_VERSION: 2022.3.15f1
+      # 固定 Unity 发行修订号，供本次检出的工程版本文件使用。
       REVGAME_SMOKE_REVISION: b58023a2b463
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
       # 外部 PR 在读取许可证和检出之前直接返回失败，维护者审查后可用仓库内分支送检。
       - name: 检查 PR 来源
+        # 外部仓库的 PR 在读取许可证及检出前执行来源门禁。
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 在 GitHub 日志标明外部 PR 的送检要求。
           echo '::error title=外部 PR 需由维护者送检::请将审核通过的改动提交到 RevGame 仓库内的分支，再运行 Unity 编译。'
+          # 退出检查，让外部 PR 不进入需要 Unity 授权的步骤。
           exit 1
 
       # 保留同一 SHA 的成功检查供分支保护和正式出包读取。只在需要时检出工程并启动 Unity。
       - name: 检测 Unity 编译输入
+        # 后续会通过此步骤 ID 读取是否实际需要编译。
         id: changes
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # PR 优先取目标基线 SHA，推送取变更前的 SHA。
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 定义需要编译时的统一出口，供各个触发场景复用。
           require_compile() {
+            # 记录本次决定启动完整编译的原因。
             echo "$1"
+            # 将 needed 输出设置为 true，供后续步骤判断。
             echo 'needed=true' >> "$GITHUB_OUTPUT"
+          # 结束编译标记函数。
           }
 
+          # 手动选择普通编译时直接执行完整编译。
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            # 记录人工请求完整编译。
             require_compile '手动触发，执行完整 Unity 编译。'
+            # 当前步骤已给出结论，结束差异检测。
             exit 0
+          # 非手动运行继续寻找可比对基线。
           fi
+          # 对推送和 PR 判断是否存在有效基线。
+          # 比对需要 40 位十六进制 SHA，且拒绝全零的事件占位值。
           if [[ "$GITHUB_EVENT_NAME" != repository_dispatch ]] &&
             [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ || "$BASE_SHA" =~ ^0{40}$ ]]; then
+            # 基线不可用时退回完整编译。
             require_compile '缺少可比对的基线，执行完整 Unity 编译。'
+            # 此时无需继续拉取提交或目录树。
             exit 0
+          # 基线可用或由回写任务提供，继续执行差异扫描。
           fi
 
           # 只拉取提交和目录树。文档改动无需下载 Unity 资源，也无需读取许可证。
           comparison=$(mktemp -d)
+          # 使用裸仓库比较提交，省去工作区和资源检出。
           git init --bare --quiet "$comparison"
+          # 记录本次运行仓库的远端地址。
           git -C "$comparison" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          # 将远端配置为部分克隆的按需对象来源。
           git -C "$comparison" config remote.origin.promisor true
+          # 只请求提交和目录树，省去大体积文件内容。
           git -C "$comparison" config remote.origin.partialclonefilter blob:none
+          # 准备不获取标签和文件内容的通用 fetch 命令。
           fetch=(git -C "$comparison" fetch --quiet --no-tags --filter=blob:none)
+          # 原生和 AB 回写事件需要从回写提交本身找前一版。
           if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
             # 原生/AB 回写各生成一个提交，通知只携带回写后的 SHA。
+            # 拉取回写提交与一层父提交，网络请求最多等待 45 秒。
+            # 从回写提交的首父提交确定实际比较基线。
             if ! timeout 45s "${fetch[@]}" --depth=2 origin "$GITHUB_SHA" ||
               ! BASE_SHA=$(git -C "$comparison" rev-parse --verify "$GITHUB_SHA^1"); then
+              # 不具备可靠的回写基线时执行完整编译。
               require_compile '无法确认回写前的提交，执行完整 Unity 编译。'
+              # 已标记需编译，结束当前差异检测步骤。
               exit 0
+            # 回写提交及其父提交可比较后继续。
             fi
+          # 普通推送或 PR 比较两个相应 SHA，请求同样设 45 秒上限。
           elif ! timeout 45s "${fetch[@]}" --depth=1 origin "$BASE_SHA" "$GITHUB_SHA"; then
+            # 两端提交无法同时取得时执行完整编译。
             require_compile '无法取得完整比对范围，执行完整 Unity 编译。'
+            # 差异检测已让位给完整编译。
             exit 0
+          # 准备好比较范围后再定义需要关注的文件。
           fi
 
+          # 从工作流环境读取 Unity 工程路径。
           project="$REVGAME_SMOKE_PROJECT"
+          # 建立影响编译或首场景导入的输入列表。
           inputs=(
+            # 包清单和锁定版本影响 Unity 将实际加载的依赖。
             "$project/Packages/manifest.json" "$project/Packages/packages-lock.json"
+            # 工程中的局部包清单也可能改变包依赖。
             ":(top,glob)$project/Packages/**/package.json"
+            # 项目设置和工程 Unity 版本影响编译条件与导入行为。
             "$project/ProjectSettings/ProjectSettings.asset" "$project/ProjectSettings/ProjectVersion.txt"
+            # 首场景及其元文件是实际检查的加载入口。
             "$project/Assets/Scenes/StartScene.unity" "$project/Assets/Scenes/StartScene.unity.meta"
+            # 导入探针自身变更时也需要重新验证。
             tools/UnityCI/RevGameGameCiImportProbe.cs
+          # 结束固定路径列表。
           )
+          # 依次补上 C#、程序集配置、编译参数和预编译库的扩展名。
           for suffix in cs asmdef asmref rsp dll winmd; do
+            # 把这些输入及其元文件纳入整个 Unity 工程范围的比较。
             inputs+=(":(top,glob)$project/**/*.$suffix" ":(top,glob)$project/**/*.$suffix.meta")
+          # 结束按扩展名补充路径的循环。
           done
 
           # PR 比对基线与将实际编译的合并提交。关闭重命名检测以同时覆盖移入和移出。
           if git -C "$comparison" diff --quiet --no-renames "$BASE_SHA" "$GITHUB_SHA" -- "${inputs[@]}"; then
+            # 比较无差异时告诉后续步骤跳过 Unity 编译。
             echo 'needed=false' >> "$GITHUB_OUTPUT"
+            # 同时记录日志和任务摘要，交代跳过依据。
             echo 'Unity 脚本、编译依赖和启动场景均未变化，跳过 Unity 编译。' | tee -a "$GITHUB_STEP_SUMMARY"
+          # 有差异或比较命令出错时选择完整编译路径。
           else
+            # 标记需要编译，避免把比较失败当成无变更。
             require_compile 'Unity 编译输入有变化或差异校验失败，执行完整 Unity 编译。'
+          # 至此得到下游步骤可用的编译开关。
           fi
 
+      # 只有确认要启动 Unity 时才检查个人版凭据。
       - name: 检查 GameCI 个人版凭据
+        # 检测到需完整编译时，才为本轮启动 Unity 准备或核验相关材料。
         if: steps.changes.outputs.needed == 'true'
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 注入 GameCI 激活 Unity 时使用的许可证内容。
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # 注入 Unity 个人版席位所属账号。
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          # 从 Actions Secrets 提供 Unity 账号的激活口令。
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 创建缺失项数组，后面只显示缺少的配置名。
           missing=()
+          # 依次核对 Unity 个人版的三个凭据。
           for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            # 按变量名读取当前凭据，未设置时使用空字符串。
             value="${!name:-}"
+            # 去除空白后判空，拦截只填了空格的配置。
             if [[ -z "${value//[[:space:]]/}" ]]; then
+              # 只收集缺少的变量名。
               missing+=("$name")
+            # 结束当前凭据的判空。
             fi
+          # 遍历完成后统一处理缺失项。
           done
+          # 任意必需项为空时报告配置错误。
           if (( ${#missing[@]} > 0 )); then
+            # 输出具体缺失项，方便逐项补齐。
             printf '::error title=GameCI 个人版凭据缺失::请配置 Actions Secrets %s\n' "${missing[*]}"
+            # 凭据不齐时停止，不启动 Unity 容器。
             exit 1
+          # 凭据齐全后才进入检出和编译。
           fi
 
       # PR 默认检出 GitHub 生成的合并候选提交，编译合并后的代码。
       - uses: actions/checkout@v5
+        # 检测到需完整编译时，才为本轮启动 Unity 准备或核验相关材料。
         if: steps.changes.outputs.needed == 'true'
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
 
+      # 在检出内写入固定版本并放置本轮导入探针。
       - name: 在本次检出准备国际版工程
+        # 检测到需完整编译时，才为本轮启动 Unity 准备或核验相关材料。
         if: steps.changes.outputs.needed == 'true'
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 获取本轮检出的 Unity 工程目录。
           project="$REVGAME_SMOKE_PROJECT"
+          # 计算导入探针在 Editor 目录里的临时落点。
           probe="$project/Assets/Editor/RevGameGameCiImportProbe.cs"
+          # 确认检出的是包含 Unity 项目设置的预期工程。
           test -f "$project/ProjectSettings/ProjectSettings.asset"
+          # 核对用于放置 Editor 探针的目录是否存在。
           test -d "$project/Assets/Editor"
+          # 确保临时探针路径不会覆盖工程现有源码。
           test ! -e "$probe"
+          # 写出容器所需的标准 Unity 版本文件。
+          # 编辑器版本与修订号来自工作流预先固定的值。
+          # 输出只写入本轮检出的 ProjectVersion.txt。
           printf 'm_EditorVersion: %s\nm_EditorVersionWithRevision: %s (%s)\n' \
             "$REVGAME_SMOKE_VERSION" "$REVGAME_SMOKE_VERSION" "$REVGAME_SMOKE_REVISION" \
             > "$project/ProjectSettings/ProjectVersion.txt"
+          # 把编译和首场景导入探针放进此次 Unity 工程的 Editor 目录。
           cp tools/UnityCI/RevGameGameCiImportProbe.cs "$probe"
 
+      # 使用固定编辑器容器完成真实运行时和 Editor 脚本编译。
       - name: 云端编译运行时与编辑器脚本并导入启动场景
+        # 检测到需完整编译时，才为本轮启动 Unity 准备或核验相关材料。
         if: steps.changes.outputs.needed == 'true'
         # 固定支持 Node.js 24 的 GameCI v5.0.1 发布提交和 2022.3.15f1 Linux 编辑器镜像。
         uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 注入 GameCI 激活 Unity 时使用的许可证内容。
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # 注入 Unity 个人版席位所属账号。
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          # 从 Actions Secrets 提供 Unity 账号的激活口令。
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 选择与本次输入和编辑器镜像匹配的 Unity 编辑器版本。
           unityVersion: ${{ env.REVGAME_SMOKE_VERSION }}
+          # 把 RevGame Unity 工程的检出路径交给 GameCI。
           projectPath: ${{ env.REVGAME_SMOKE_PROJECT }}
+          # 以对应的 Unity 目标平台或指定编译上下文运行编辑器。
           targetPlatform: StandaloneWindows64
+          # 使用工作流选择的固定摘要编辑器镜像。
           customImage: unityci/editor@sha256:85e36ba3d9143454fdca169d02c4549fc99671a596e06716d877b89df60a91e1
+          # 让导入探针核对 Editor 和运行时脚本以及实际启动场景。
           buildMethod: RevGame.Editor.RevGameGameCiImportProbe.Verify
+          # 保留工程版本设置，关闭 GameCI 自动改写版本。
           versioning: None
           # 探针与版本文件只在本轮检出生成，允许 GameCI 使用这些预期写入。
           allowDirtyBuild: true
 
+      # 用编辑器生成的回执确认启动场景确实完成导入。
       - name: 核对 Unity 导入证据
+        # 检测到需完整编译时，才为本轮启动 Unity 准备或核验相关材料。
         if: steps.changes.outputs.needed == 'true'
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 定位必须由本轮 Unity 导入生成的回执。
           receipt="$REVGAME_SMOKE_PROJECT/Library/RevGameGameCiImport.txt"
+          # 回执不存在或为空时拒绝将容器执行视为验收通过。
           if [[ ! -s "$receipt" ]]; then
+            # 在 GitHub 日志标明缺少 Unity 导入证据。
             echo '::error title=RevGame 导入未验证::Unity 未生成本轮导入证据。'
+            # 使未生成证据的步骤明确失败。
             exit 1
+          # 找到非空回执后继续核对内容。
           fi
+          # 按行读取编辑器版本与首场景导入标识。
           mapfile -t imported < "$receipt"
+          # 检查编辑器版本准确匹配，且首场景标识是 32 位十六进制数。
           if [[ "${imported[0]:-}" != "$REVGAME_SMOKE_VERSION" || ! "${imported[1]:-}" =~ ^[0-9a-f]{32}$ ]]; then
+            # 在日志区分回执格式或实际导入环境不符。
             echo '::error title=RevGame 导入结果不符::请检查实际编辑器版本和启动场景。'
+            # 返回非零退出码，阻止不符合要求的导入通过。
             exit 1
+          # 回执全部通过后结束核对。
           fi
+          # 记录完成编译和首场景导入的实际 Unity 版本。
           echo "RevGame 已在 Unity ${imported[0]} 完成脚本编译和启动场景导入。"
 
+  # 手动预热 Android 的 Unity 导入缓存，以兼容键供正式出包者复用。
   android-cache:
+    # 手动选择 android-cache 时调用 Android 预热任务。
     if: inputs.target == 'android-cache'
+    # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 把共享 GameCI 出包或预热的目标固定为 android。
       platform: android
+      # 只跑 Android 工程导入并验缓存，跳过 Player 构建。
       import_only: true
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}

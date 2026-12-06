@@ -1,35 +1,67 @@
+# 正式出包复用此流程，核对指定源码提交的 DLL 及四项既有 CI 结果。
 name: RevGame 正式出包前核对 CI
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 接受其它工作流的 uses 调用，沿用调用方的本次运行上下文。
   workflow_call:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许通过 API 读取已经产出的工作流及检查回执。
   actions: read
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 查当前提交的原生库身份和对应运行结论，供正式出包门禁复用。
   ci:
+    # 用稳定显示名识别正式出包前读取既有结果的任务。
     name: 读取本轮提交已有的 CI 结果
+    # 此发布或检查任务只在项目主仓库的 main 执行。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 4 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 4
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 用稀疏路径只获取门禁工具和验证 Windows DLL 所需的文件。
+          # 取本流程所需的构建、验包或发布脚本。
+          # 取 Windows DLL 的生成记录，核对它对应的源码和输入。
+          # 取生成的 C++ 决斗协议头，作为 DLL 与规则输入的身份依据。
+          # 取生成的 C# 决斗配置，以便和原生端版本对照。
+          # 取 Unity 实际加载的 Windows x64 DLL，作为核对对象。
           sparse-checkout: |
             /tools/UnityCI/
             /RevGame_Client/RevGameCore/WindowsBuild.json
             /RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+          # 按精确路径执行稀疏检出，包括逐个指定的文件。
           sparse-checkout-cone-mode: false
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 确认打包所用的 Windows 原生库确实跟当前源码匹配。
       - name: 确认当前提交已含匹配的 Windows 决斗库
+        # 按本轮使用的提交校验已入库 Windows DLL 和源输入摘要。
         run: python -B tools/UnityCI/native_windows.py check
+      # 按当前提交的精确 SHA 核对四项 CI 作业。
       - name: 核对同一提交的规范、离线规则、决斗及 Unity 编译
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+        # 读取对应提交的现有四项 CI 检查，并据其结论决定是否放行。
         run: python -B tools/UnityCI/release_checks.py

@@ -1,24 +1,44 @@
+# 手动触发 Windows GameCI 正式出包。任务开始前复用同一提交的 CI 门禁。
 name: RevGame GameCI Windows 手动出包
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # Windows 正式出包前核对同一提交的既有 CI 与原生库。
   checks:
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许通过 API 读取已经产出的工作流及检查回执。
       actions: read
+      # 允许读取和检出此任务所需的仓库内容。
       contents: read
+    # 调用共用的正式出包门禁，核对该提交的 CI 证据。
     uses: ./.github/workflows/revgame-release-checks.yml
 
+  # 门禁通过后在共享构建流程中生成 Windows 正式包。
   windows:
+    # 正式构建前等待同一个源码提交的 CI 门禁通过。
     needs: checks
+    # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      # 把共享 GameCI 出包或预热的目标固定为 windows。
       platform: windows
+    # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
+      # 注入 GameCI 激活 Unity 时使用的许可证内容。
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      # 注入 Unity 个人版席位所属账号。
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}

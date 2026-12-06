@@ -1,187 +1,334 @@
+# 从同一次运行取出 WebGL 正式成品，更新 Pages 并回读公开页面与资源清单。
 name: RevGame WebGL 发布到 GitHub Pages
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 接受其它工作流的 uses 调用，沿用调用方的本次运行上下文。
   workflow_call:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 串行转换、推送并核对这一次正式 WebGL 站点部署。
   publish-pages:
+    # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 发布到 GitHub Pages
+    # 此发布或检查任务只在项目主仓库的 main 执行。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 20 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 20
     # 单平台和全平台入口共用一个队列，只串行修改同一个试玩站。
     concurrency:
+      # 单平台和全平台入口共享 Pages 部署组，按次序更新同一个 gh-pages。
       group: revgame-webgl-pages-release
+      # 同一部署组允许最多 100 个任务等待，已在等待的任务可以依次处理。
       queue: max
+    # 为此 job 声明读取上游检查或发布产物所需的权限。
     permissions:
+      # 允许读取本轮 WebGL 成品及发布顺序所需的 Actions 运行记录。
       actions: read
+      # 允许将本轮静态站点提交到 gh-pages 分支。
       contents: write
+      # 允许请求和核对 GitHub Pages 对网页提交的构建。
       pages: write
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 检出与本轮正式包源码同版本的静态网页转换工具。
       - name: 取本轮提交的网页转换工具
+        # 把本轮需要的 Git 源码检出到 Runner 的工作区。
         uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把本轮源码工具检出到单独目录，供后面的发布步骤调用。
           path: release-source
+          # 只取 Pages 转换和 WebGL 浏览器预览工具。
           sparse-checkout: tools/WebGLPreview
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
 
+      # 安装运行 WebGL 模板转换或浏览器工具所需的 Node.js。
       - uses: actions/setup-node@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定网页转换和浏览器预览所用的 Node.js 22。
           node-version: '22'
+          # 网页工具按当前锁文件安装或直接运行，禁用此处的包管理器自动缓存。
           package-manager-cache: false
 
       # 共享构建任务已验过正式身份及 WebGL AB。本轮按完整产物名下载同一次运行的文件。
       - name: 下载已验包的 WebGL 正式成品
+        # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按包含精确源码身份的产物全名查找当前运行的上游文件。
           name: RevGame-gameci-webgl-il2cpp-${{ github.sha }}
+          # 将正式 WebGL 成品解到本轮临时目录，供转换器读取。
           path: ${{ runner.temp }}/revgame-webgl-artifact
 
+      # 将 Player 转为可部署的首页、隔离入口及内容寻址资源。
       - name: 转换成 GitHub Pages 静态文件
+        # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。
         id: prepare
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 指向同一次运行下载的 WebGL 正式产物。
           artifact="$RUNNER_TEMP/revgame-webgl-artifact"
+          # 单独准备待发布的静态网站目录。
           site="$RUNNER_TEMP/revgame-pages-ready"
+          # 从验包回执中取得格式正确的 32 位 Unity Build ID。
           build_id=$(jq -er '.buildId | select(test("^[0-9a-fA-F]{32}$"))' "$artifact/rev-build.json")
+          # 将正式 Player 与资源转换成 GitHub Pages 能托管的目录布局。
           node release-source/tools/WebGLPreview/prepare-github-pages.mjs "$artifact/RevGame" "$site"
           # 普通首页与测试页共享 Build，部署前核对测试入口确实采用隔离模式。
           grep -Fq '<meta name="revgame-automation" content="isolated">' "$site/automation/index.html"
 
           # 转换器把本轮资源落到一个按内容命名的目录，部署后用这一份清单对照线上字节。
           manifests=("$site"/StreamingAssets/*/WebGL/BuildManifest.json)
+          # 要求有且只有一份真实清单，避免混用旧资源目录。
           if [[ ${#manifests[@]} != 1 || ! -f "${manifests[0]}" ]]; then
+            # 在日志里说明待发布清单的数量要求。
             echo '::error::发布目录需要且只允许一份本轮 WebGL 资源清单。'
+            # 清单不唯一或不存在时停止部署。
             exit 1
+          # 核对清单通过后再输出发布参数。
           fi
+          # 导出 Build ID 及相对网站根目录的清单路径。
           printf 'build_id=%s\nmanifest=%s\n' "$build_id" "${manifests[0]#"$site/"}" >> "$GITHUB_OUTPUT"
 
+      # 在独立目录检出当前托管站点的发布分支。
       - name: 取当前 gh-pages 网站
+        # 把本轮需要的 Git 源码检出到 Runner 的工作区。
         uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 取出 Pages 当前发布分支，便于保留已有发布历史。
           ref: gh-pages
+          # 单独检出 gh-pages，供写入新站点文件及推送。
           path: pages-branch
 
+      # 校验站点来源和发布顺序，再用本次静态成品更新分支。
       - name: 把新版网站推送到 gh-pages
+        # Pages 构建和字节核对通过此 ID 获取已推送的网页提交及 URL。
         id: publish
+        # 在 gh-pages 的独立检出中读写和提交网页文件。
         working-directory: pages-branch
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 从正式成品的验包回执传递 Unity Build ID。
           BUILD_ID: ${{ steps.prepare.outputs.build_id }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
           # 确认本站仍从这个分支的根目录发布，再改线上分支。
           settings=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '[.build_type, .source.branch, .source.path, .html_url] | @tsv')
+          # 将 API 的制表符输出拆成四个配置字段。
           IFS=$'\t' read -r build_type branch folder site_url <<< "$settings"
+          # 要求站点按分支发布模式使用 gh-pages 根目录。
           if [[ "$build_type" != legacy || "$branch" != gh-pages || "$folder" != / ]]; then
+            # 明确指出需要核对的 Pages 发布来源配置。
             echo '::error::请核对 Settings → Pages 的发布来源为 gh-pages 的 /(root)。'
+            # 发布来源不匹配时停止，避免推错站点。
             exit 1
+          # 来源合法后继续校验玩家访问地址。
           fi
           # Unity WebGL 按网址所在目录选存档位置。域名或 /RevGame/ 路径变化时先停在推送之前。
           site_url="${site_url%/}/"
+          # 试玩域名和站点子路径必须与既有存档所在的网址一致。
           if [[ "$site_url" != 'https://yokino337088.github.io/RevGame/' ]]; then
+            # 在输出中提醒核对浏览器存档关联的地址。
             echo '::error::试玩网址已变化，请先核对浏览器存档的访问地址。'
+            # 发现站点地址变化时停止推送。
             exit 1
+          # 发布来源和访问地址都核对通过。
           fi
 
           # 两条工作流各自编号，统一按原始触发时间排序。旧发布提交只有运行链接时从 API 补读时间。
           published_message=$(git log -1 --format=%B)
+          # 构造本仓库工作流运行链接的固定前缀。
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
+          # 从上一轮提交说明中提取对应运行 ID。
           published_run=$(awk -v prefix="$run_url" 'index($0, prefix) == 1 { print substr($0, length(prefix) + 1); exit }' <<< "$published_message")
+          # 通过 API 获取本轮运行的原始创建时间。
           current_started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
+          # 仅在能识别上一轮运行且运行号不同时比较先后。
           if [[ "$published_run" =~ ^[1-9][0-9]*$ && "$published_run" != "$GITHUB_RUN_ID" ]]; then
+            # 优先读取网页提交已记录的运行创建时间。
             published_started=$(git log -1 --format='%(trailers:key=RevGame-WebGL-Run-Created-At,valueonly)')
+            # 旧提交缺时间字段时走 API 补查。
             if [[ -z "$published_started" ]]; then
+              # 查询此前运行的原始创建时间。
               published_started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$published_run" --jq '.created_at')
+            # 拿到上一轮时间后，继续判定本轮是否过时。
             fi
             # 同秒触发时用运行 ID 固定顺序，避免两个入口互相覆盖。
+            # 若线上记录的发布运行创建得更晚，停止旧运行。
+            # 两轮同秒触发时，用运行 ID 判定谁更新。
             if [[ "$published_started" > "$current_started" ]] ||
                { [[ "$published_started" == "$current_started" ]] && (( published_run > GITHUB_RUN_ID )); }; then
+              # 输出较新发布所属的运行链接，便于核实。
               echo "::error::gh-pages 已由更新的正式包运行 $run_url$published_run 发布。"
+              # 阻止旧成品覆盖已经发布的新版本。
               exit 1
+            # 只有当前运行更新时才通过先后顺序检查。
             fi
+          # 核对完历史发布后开始准备分支文件。
           fi
 
           # 整套替换网页文件，移除旧程序、模板和各旧版 AB。浏览器 IndexedDB 独立于这些托管文件。
           git rm -rq --ignore-unmatch -- Build TemplateData StreamingAssets automation
+          # 将已验准的整套新版站点复制到分支工作区。
           cp -R -- "$RUNNER_TEMP/revgame-pages-ready/." .
+          # 暂存此次静态站点的新增、替换和删除。
           git add -A
           # 即使成品字节相同，也记录这次发布来源。重跑同一运行且内容一致时复用网页提交。
           if [[ "$published_run" != "$GITHUB_RUN_ID" ]] || ! git diff --cached --quiet; then
+            # 用 GitHub Actions 机器人的身份记录网页分支版本。
+            # 在提交说明保留源码 SHA 和 Unity Build ID，相同字节也可记录新发布运行。
+            # 同时写入运行链接及原始创建时间，供以后排序和追溯。
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit --allow-empty -m "发布 RevGame WebGL $GITHUB_SHA" -m "Build ID $BUILD_ID" \
               -m "$run_url$GITHUB_RUN_ID" -m "RevGame-WebGL-Run-Created-At: $current_started"
+            # 把已记录版本的站点推到 gh-pages。
             git push origin HEAD:refs/heads/gh-pages
+          # 同一运行重试且产物相同时，沿用已经存在的网页提交。
           fi
+          # 输出当前网页分支 SHA 和试玩网址，交给 Pages 构建和公网核对。
           printf 'commit=%s\nsite_url=%s\n' "$(git rev-parse HEAD)" "$site_url" >> "$GITHUB_OUTPUT"
 
+      # 核对目标网页提交，并跟踪 GitHub Pages 的实际部署结果。
       - name: 请求 Pages 构建并等待分支提交上线
+        # 在 gh-pages 的独立检出中读写和提交网页文件。
         working-directory: pages-branch
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
+          # 使用发布步骤返回的网页分支提交，精确匹配 Pages 回执。
           PAGES_SHA: ${{ steps.publish.outputs.commit }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 重新读取远端 gh-pages 的最新提交。
           remote_ref=$(git ls-remote --exit-code origin refs/heads/gh-pages)
+          # 确认下一次 Pages 构建仍会处理本轮写入的分支版本。
           if [[ "${remote_ref%%$'\t'*}" != "$PAGES_SHA" ]]; then
+            # 报出当前 gh-pages 已被其它变更更新。
             echo '::error::gh-pages 已被更新，请先核对该分支上的发布提交。'
+            # 停止给旧版本请求部署或验收。
             exit 1
+          # 远端版本准确匹配后，再复用或提交 Pages 请求。
           fi
 
+          # 设置本仓库 Pages 构建 API 的地址。
           endpoint="repos/$GITHUB_REPOSITORY/pages/builds"
+          # 统一提取该次构建的提交、状态和详情链接。
           fields='[.commit, .status, .url] | @tsv'
+          # 查询 GitHub 最近一次 Pages 构建回执。
           latest=$(gh api "$endpoint/latest" --jq "$fields")
+          # 将回执字段分别保存，供复用判断与后续轮询。
           IFS=$'\t' read -r commit status build_url <<< "$latest"
+          # 默认不排除已有的同版本构建。
           previous_build=''
           # 工作流令牌推送后要显式请求 Pages。重跑时复用同一提交进行中或成功的构建。
           if [[ "$commit" != "$PAGES_SHA" || ! "$status" =~ ^(queued|building|built)$ ]]; then
+            # 保存请求前的详情链接，避免把旧回执误认作新请求。
             previous_build="$build_url"
+            # 用 Pages API 显式请求构建刚推送的网页分支。
             gh api --method POST "$endpoint" --jq '.status'
+          # 已有合适的构建时复用，再进入统一等待。
           fi
 
           # 新请求可能还在排队。跳过旧记录，只接受与本次 gh-pages 提交相符的终态。
           deadline=$((SECONDS + 600))
+          # 在剩余时间内重复检查 Pages 构建状态。
           while (( SECONDS < deadline )); do
+            # 每次查询最多等 20 秒，单次网络失败可继续轮询。
             if latest=$(timeout 20s gh api "$endpoint/latest" --jq "$fields"); then
+              # 拆分本次查询返回的提交、状态和详情链接。
               IFS=$'\t' read -r commit status build_url <<< "$latest"
+              # 只处理本轮网页 SHA 且不是被排除的旧回执。
               if [[ "$commit" == "$PAGES_SHA" && "$build_url" != "$previous_build" ]]; then
+                # 按当前构建状态选择是否结束等待。
                 case "$status" in
+                  # 目标提交已构建完成时记录 SHA 并通过。
                   built) echo "Pages 已部署 $PAGES_SHA"; exit 0 ;;
+                  # 目标提交部署错误时带上详情链接并失败。
                   errored) echo "::error::Pages 部署失败，请查看 $build_url"; exit 1 ;;
+                # 其它构建状态将留到下一轮继续查询。
                 esac
+              # 查询到其它提交或旧回执时继续等待目标版本。
               fi
+            # 本轮 API 查询已处理完毕，接下来等待再查。
             fi
+            # 每隔十秒重新查询一次 Pages 状态。
             sleep 10
+          # 到达时限仍没有终态时退出轮询。
           done
+          # 输出等待超时及期望的网页提交。
           echo "::error::等待 Pages 部署 $PAGES_SHA 超时。"
+          # 让超时显示为发布失败。
           exit 1
 
+      # 通过公开 URL 对照本轮三份关键文件，确认访客读到正确的版本。
       - name: 从试玩网址核对首页和游戏资源清单
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 使用校验通过的 Pages 站点 URL 进行公网回读。
           SITE_URL: ${{ steps.publish.outputs.site_url }}
+          # 使用发布步骤返回的网页分支提交，精确匹配 Pages 回执。
           PAGES_SHA: ${{ steps.publish.outputs.commit }}
+          # 使用转换时确定的 WebGL 资源清单相对路径。
           MANIFEST: ${{ steps.prepare.outputs.manifest }}
+          # 从正式成品的验包回执传递 Unity Build ID。
           BUILD_ID: ${{ steps.prepare.outputs.build_id }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 定位转换后的本地原始站点，用于公网字节对照。
           site="$RUNNER_TEMP/revgame-pages-ready"
           # Pages 标记已构建后，公网缓存仍可能短暂返回旧网页。按实际下载的字节确认版本。
           deadline=$((SECONDS + 180))
+          # 在窗口内重复下载和核对这次上线的文件。
           while (( SECONDS < deadline )); do
+            # 下载实际试玩首页，携带本轮网页 SHA 区分缓存。
+            # 逐字节比较公网首页与待发布的首页。
+            # 同样下载当前部署的隔离自动化入口。
+            # 对照自动化入口页面，确保两个入口同时更新。
+            # 下载按内容版本定位的 WebGL 资源清单。
+            # 只有三份公网文件都与本轮待发布成品一致才进入成功分支。
             if curl -fs --max-time 15 "${SITE_URL}index.html?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-index.html" &&
                cmp -s "$site/index.html" "$RUNNER_TEMP/pages-index.html" &&
                curl -fs --max-time 15 "${SITE_URL}automation/index.html?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-automation.html" &&
                cmp -s "$site/automation/index.html" "$RUNNER_TEMP/pages-automation.html" &&
                curl -fs --max-time 15 "$SITE_URL$MANIFEST?rev=$PAGES_SHA" -o "$RUNNER_TEMP/pages-build-manifest.json" &&
                cmp -s "$site/$MANIFEST" "$RUNNER_TEMP/pages-build-manifest.json"; then
+              # 将成功信息整理为一个连续输出块。
               {
+                # 为 GitHub Actions 摘要添加部署完成标题。
                 echo '### WebGL 正式包已发布'
+                # 在摘要列出试玩地址、源码 SHA、Unity Build ID 和网页提交链接。
+                # 将本轮准确的版本值填入相应的摘要字段。
                 printf '\n- 试玩网址 <%s>\n- 源码提交 `%s`\n- Unity Build ID `%s`\n- 网页分支提交 [%s](%s/%s/commit/%s)\n' \
                   "$SITE_URL" "$GITHUB_SHA" "$BUILD_ID" "$PAGES_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PAGES_SHA"
+                # 同时提供自动化验收使用的隔离试玩入口。
                 printf -- '- 隔离测试网址 <%sautomation/>\n' "$SITE_URL"
+              # 把成功信息统一追加到本轮工作流摘要。
               } >> "$GITHUB_STEP_SUMMARY"
+              # 公网版本已核对无误，结束发布验证。
               exit 0
+            # 公网任一文件仍不匹配时，等待缓存更新再试。
             fi
+            # 等十秒再核对一次相同的三份公开文件。
             sleep 10
+          # 超时后结束公网轮询。
           done
+          # 报告本轮公网文件与正式产物仍有差异。
           echo '::error::试玩首页、隔离测试页或 WebGL 资源清单与本轮产物不同。'
+          # 公网回读未通过时把发布任务标为失败。
           exit 1

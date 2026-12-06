@@ -1,94 +1,183 @@
+# 为提交执行 RevPolicy、远征与围棋离线规则，以及原生决斗预测和服务端规则检查。
 name: RevGame 规范检查
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 对进入指定目标分支的拉取请求运行检查。
   pull_request:
+    # 仅检查目标分支为 main 的 PR。
     branches: [main]
+  # 在满足下方分支、标签或路径条件的推送后运行。
   push:
+    # 自动推送触发仅监听 main 分支。
     branches: [main]
+  # 接收内部回写任务发出的指定通知事件。
   repository_dispatch:
+    # 接收原生库或三端 AB 的回写完成通知。
     types: [revgame-native-synced, revgame-ab-synced]
+  # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 检查发布工具、插件清单，以及提交涉及的代码和资产规范。
   revgame-policy:
+    # 沿用固定检查名，供分支保护和正式出包门禁匹配。
     name: revgame-policy
+    # 校验回写通知携带的 SHA，只有它与当前运行提交一致才检查该版本。
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 取完整历史，供基线比较或源码身份核对。
           fetch-depth: 0
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 对验包和发布门禁工具本身执行自动回归。
       - name: 验包工具和已有 CI 门禁回归
+        # 运行 UnityCI 中发布和验包相关测试，覆盖出包前置工具。
         run: python -B -m unittest discover -s tools/UnityCI -p 'test_release*.py'
+      # 验证 Pages 版生成器的试玩及隔离入口契约。
       - name: 核对 Pages 试玩与隔离测试入口
+        # 执行 Pages 转换与隔离入口的 Node.js 测试。
         run: node --test tools/WebGLPreview/test-github-pages.mjs
+      # 确认插件市场清单能被合法解析。
       - name: 检查 Codex 插件市场清单
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 通过 heredoc 把一段 Python 清单解析程序送给解释器。
           python - <<'PY'
+          # 使用标准库解析 JSON，可取得精确的语法错误位置。
           import json
+          # 使用 Path 读取仓库里的市场清单文本。
           from pathlib import Path
 
+          # 将核对对象固定为 Codex 插件市场清单。
           manifest = Path('.agents/plugins/marketplace.json')
+          # 单独捕捉 JSON 格式错误并转成 CI 诊断。
           try:
+              # 以 UTF-8 读取清单并检查它是否为合法 JSON。
               json.loads(manifest.read_text(encoding='utf-8'))
+          # JSON 解析失败时从异常取得行号和列号。
           except json.JSONDecodeError as error:
+              # 在 Actions 中显示文件名、行列和实际解析错误。
               print(f'::error file={manifest.as_posix()},line={error.lineno},col={error.colno}::{error.msg}')
+              # 让无效的市场清单阻止规范检查通过。
               raise SystemExit(1)
           PY
+      # 安装本轮编译和测试所需的 .NET SDK。
       - uses: actions/setup-dotnet@v4
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
           dotnet-version: '8.0.x'
+      # 对本轮提交范围执行适用版本的 RevPolicy。
       - name: 检查提交涉及的资产和代码
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # PR 优先取目标基线 SHA，推送取变更前的 SHA。
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 手动触发或事件缺少基线时使用该提交的父提交。
           if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            # 解析父提交作为本轮差异检查起点。
             BASE_SHA="$(git rev-parse HEAD^)"
+          # 得到可用基线后再确定使用哪套规范。
           fi
+          # PR 使用目标分支基线里的 RevPolicy。
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # 创建临时目录提取目标分支的规范与检查器。
             checker="$(mktemp -d)"
+            # 步骤退出时删除由本步创建的临时目录。
             trap 'rm -r -- "$checker"' EXIT
+            # 仅从基线提交提取 RevPolicy 工具。
             git archive "$BASE_SHA" tools/RevPolicy | tar -xC "$checker"
+            # 先运行基线版本的规范自身回归。
             python -B -m unittest discover -s "$checker/tools/RevPolicy" -p test_layout.py
+            # 用基线规范检查 PR 差异，并输出 GitHub 可识别的诊断。
             python "$checker/tools/RevPolicy/check.py" --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --policy-from-base --format github
+          # 推送和手动检查使用此次检出的规范。
           else
+            # 运行当前版本的目录布局回归。
             python -B -m unittest discover -s tools/RevPolicy -p test_layout.py
+            # 检查相对基线的项目改动，并输出 GitHub 诊断。
             python tools/RevPolicy/check.py --base "$BASE_SHA" --format github
+          # 此事件的规范检查执行完毕。
           fi
+  # 用 .NET 控制台程序验证远征和围棋的确定性规则场景。
   offline-rules:
+    # 校验回写通知携带的 SHA，只有它与当前运行提交一致才检查该版本。
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
+      # 围棋步骤单独引用此 ID 判断 .NET SDK 是否可用。
       - id: offline-dotnet
+        # 安装本轮编译和测试所需的 .NET SDK。
         uses: actions/setup-dotnet@v4
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 安装 .NET 10 SDK，运行当前测试项目或发布自包含服务端。
           dotnet-version: '10.0.x'
+      # 先把远征离线控制台程序编译为 Release 版。
       - name: 编译远征离线测试
+        # 编译 Release 版的真实远征离线回归项目。
         run: dotnet build RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
+      # 用已编译的测试程序覆盖远征的全部离线场景。
       - name: 远征规则全量回归
+        # 直接运行前一步的 Release 测试成品，避免在验收时重编译。
         run: dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release --no-build
+      # 单独核对围棋规则，保留它本身的验收结果。
       - name: 围棋规则回归
+        # SDK 安装成功且运行未取消时执行围棋回归，远征失败仍保留围棋结果。
         if: ${{ !cancelled() && steps.offline-dotnet.outcome == 'success' }}
+        # 运行围棋规则的独立 .NET 回归入口。
         run: dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
+  # 在 Windows 以原生库验证决斗预测和服务端业务规则。
   duel-prediction:
+    # 校验回写通知携带的 SHA，只有它与当前运行提交一致才检查该版本。
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
+    # 在托管 Windows Runner 上使用 Windows 工具链或运行时。
     runs-on: windows-latest
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
+      # 安装本轮编译和测试所需的 .NET SDK。
       - uses: actions/setup-dotnet@v4
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 安装本组原生和服务端回归项目各自要求的 SDK。
+          # 使用 .NET 8 构建原生决斗预测回归。
+          # 使用 .NET 10 构建服务端业务回归。
           dotnet-version: |
             8.0.x
             10.0.x
+      # 以实际 Windows 决斗库回归客户端帧预测。
       - name: 原生决斗预测回归
+        # 在 Windows 调用 C# 决斗预测回归入口，覆盖实际原生桥。
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
+      # 验证围棋服务的操作、读秒、棋力估计和 Agent 路径。
       - name: 围棋服务、读秒、棋力和 Agent 离线回归
+        # 运行围棋服务、读秒以及 Agent 接入的离线回归。
         run: dotnet run --project tools/PvpServiceChecks/PvpServiceChecks.csproj -c Release

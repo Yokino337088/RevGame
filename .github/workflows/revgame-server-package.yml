@@ -1,174 +1,322 @@
+# 从同一源码生成 Windows 和 Linux x64 自包含服务端并执行真实 KCP 对局验收。
 name: RevGame 服务端双平台构建与验收
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 接受其它工作流的 uses 调用，沿用调用方的本次运行上下文。
   workflow_call:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 按 Windows x64 和 Linux x64 分别生成并试跑自包含服务端。
   publish:
+    # 在 Actions 页面为每个矩阵项显示对应的平台名称。
     name: 服务端 ${{ matrix.platform }} 自包含包
+    # 配置当前作业怎样展开成多个可独立运行的目标。
     strategy:
+      # 保留各平台的执行和日志结果，某一项失败时其它矩阵项仍能跑完。
       fail-fast: false
+      # 从下方的目标或组合为每个平台生成独立作业。
       matrix:
+        # 逐项列出各平台对应的 Runner、目标及专用输入。
         include:
+          # 标明当前矩阵项的目标或供日志展示的平台名称。
           - platform: Windows x64
+            # 设置 .NET 运行时标识，选择发布包内的系统和架构。
             rid: win-x64
+            # 为该矩阵项指定 windows-2022 托管 Runner。
             runner: windows-2022
+            # Windows 验收和上传使用完整的自包含发布目录。
             artifact_path: revgame-server/
+          # 标明当前矩阵项的目标或供日志展示的平台名称。
           - platform: Linux x64
+            # 设置 .NET 运行时标识，选择发布包内的系统和架构。
             rid: linux-x64
+            # 为该矩阵项指定 ubuntu-22.04 托管 Runner。
             runner: ubuntu-22.04
+            # Linux 把已经重新解包验收过的 tar.gz 作为上传对象。
             artifact_path: RevGame-Server-linux-x64.tar.gz
+    # 使用当前矩阵项声明的 Runner 系统。
     runs-on: ${{ matrix.runner }}
+    # 为该作业设置 20 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 20
+    # 将后续步骤共用的平台、路径或构建身份放在作业环境中。
     env:
+      # 指定需作为自包含进程发布的服务端入口项目。
       SERVER_PROJECT: RevGame_Server/RevGame.Server/Server/Main/Main.csproj
+      # 指定执行真实围棋与原生决斗连接的联机探针项目。
       PROBE_PROJECT: RevGame_Server/RevGame.Server/Tools/GoRelayProbe/GoRelayProbe.csproj
+      # 将矩阵运行时标识传给 dotnet publish，选择平台运行时。
       SERVER_RID: ${{ matrix.rid }}
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
 
+      # 安装本轮编译和测试所需的 .NET SDK。
       - uses: actions/setup-dotnet@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 安装 .NET 10 SDK，运行当前测试项目或发布自包含服务端。
           dotnet-version: '10.0.x'
 
+      # 交付可直接运行且保留热更文件布局的服务端目录。
       - name: 发布服务端和 .NET 10 运行时
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
           # Fantasy 启动时从磁盘加载 Hotfix.dll 和 PDB，完整目录保留这些文件。
+          # 发布指定运行时平台的 Release 服务端，随包携带 .NET 运行时。
+          # 保留多文件布局和完整程序集，输出到本轮临时部署目录。
           dotnet publish $env:SERVER_PROJECT -c Release -r $env:SERVER_RID --self-contained true `
             -p:PublishSingleFile=false -p:PublishTrimmed=false -o "$env:RUNNER_TEMP/revgame-server"
 
+      # 在 Linux 从本轮源码编译并验证对应的原生共享库。
       - name: 构建和验证 Linux 原生决斗库
+        # 只在 Linux 矩阵项执行这一平台特有的部署准备。
         if: runner.os == 'Linux'
+        # 按 Bash 语法执行本步脚本。
         shell: bash
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
           # 原生库使用与本次服务端相同提交中的 C++ 源码，先跑原生 ABI 和规则回归。
           native="$RUNNER_TEMP/revgame-core"
+          # 从同一份决斗内核源码配置 Linux Release 构建。
           cmake -S RevGame_Client/RevGameCore -B "$native" -DCMAKE_BUILD_TYPE=Release
+          # 并行生成共享库及原生测试程序。
           cmake --build "$native" --parallel
+          # 运行原生验收，显示失败详情并拒绝空测试集。
           ctest --test-dir "$native" --output-on-failure --no-tests=error
+          # 把通过检查的 Linux 共享库拷进实际服务端部署目录。
           cp "$native/libRevGameCore.so" "$RUNNER_TEMP/revgame-server/"
 
+      # 用实际将上传的 Linux 归档重新解包，检查可执行位与部署布局。
       - name: 生成并重新解压 Linux 部署包
+        # 只在 Linux 矩阵项执行这一平台特有的部署准备。
         if: runner.os == 'Linux'
+        # 按 Bash 语法执行本步脚本。
         shell: bash
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
           # tar 保存 Main 的可执行位。冒烟验证使用从上传用归档解出的文件。
           archive="$RUNNER_TEMP/RevGame-Server-linux-x64.tar.gz"
+          # 使用独立目录还原归档，以实际下载布局进行验收。
           extracted="$RUNNER_TEMP/revgame-server-check"
+          # 将自包含的服务端目录打入可保留可执行位的归档。
           tar -czf "$archive" -C "$RUNNER_TEMP" revgame-server
+          # 建立用于解压验证的全新目录。
           mkdir "$extracted"
+          # 从最终归档解出实际会分发的文件。
           tar -xzf "$archive" -C "$extracted"
+          # 核对解压后的服务端主程序仍有执行权限。
           test -x "$extracted/revgame-server/Main"
 
+      # 从正式发布物启动服务端，验证真实网卡连接和围棋、决斗业务。
       - name: 验证网卡监听和真实 KCP 对局
+        # 交给 PowerShell Core 解释本步脚本。
         shell: pwsh
+        # 为该步骤设置 4 分钟的硬上限，超时后由 Actions 结束。
         timeout-minutes: 4
+        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
         run: |
+          # 默认验证本轮发布出的服务端目录。
           $package = Join-Path $env:RUNNER_TEMP 'revgame-server'
+          # 为联机探针准备与服务端分开的目录。
           $probe = Join-Path $env:RUNNER_TEMP 'revgame-server-probe'
+          # 分别使用 Linux 归档解包目录与 Windows 发布目录验收。
           if ($IsLinux) {
+            # 用解包产物参加后续运行验收。
             $package = Join-Path $env:RUNNER_TEMP 'revgame-server-check/revgame-server'
+            # Linux 服务端启动文件名为 Main。
             $appHost = 'Main'
+            # Linux 必须携带对应的 .so 决斗库。
             $duelLibrary = 'libRevGameCore.so'
+            # 列出 Linux 自包含 .NET 要带齐的宿主与核心库。
             $runtimeLibraries = 'libhostfxr.so', 'libhostpolicy.so', 'libcoreclr.so'
+          # 截至此处确定 Linux 端的文件布局。
           }
+          # Windows 使用直接发布目录和自身的文件名。
           else {
+            # Windows 服务端使用 Main.exe 作为启动入口。
             $appHost = 'Main.exe'
+            # Windows 部署目录应提供同平台决斗 DLL。
             $duelLibrary = 'RevGameCore.dll'
+            # 列出 Windows 自包含 .NET 的关键运行库。
             $runtimeLibraries = 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll'
+          # 根据平台选完实际应用和依赖后继续查包。
           }
+          # 解析应用的运行时配置，核对发布方式。
           $runtime = Get-Content (Join-Path $package 'Main.runtimeconfig.json') -Raw | ConvertFrom-Json
+          # 读取随输出包含的框架名称列表。
           $frameworks = $runtime.runtimeOptions.includedFrameworks.name
+          # 同时要求 .NET 与 ASP.NET Core 框架，避免依赖 Runner 的全局安装。
           if ('Microsoft.NETCore.App' -notin $frameworks -or 'Microsoft.AspNetCore.App' -notin $frameworks) {
+            # 缺少任一所需框架时验收失败。
             throw '发布结果缺少自包含 .NET 或 ASP.NET Core 运行时。'
+          # 配置证明携带两套框架后再查物理文件。
           }
+          # 汇总启动器、真实配置、热更程序集和运行时库等必备文件。
           $requiredFiles = @($appHost, 'Fantasy.config', 'Hotfix.dll', 'Hotfix.pdb', $duelLibrary) + $runtimeLibraries
+          # 逐项核对发布目录。
           foreach ($file in $requiredFiles) {
+            # 验证应交付的是文件，避免同名目录蒙混通过。
             if (!(Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
+              # 报出缺失的具体文件。
               throw "发布目录缺少 $file"
+            # 完成当前必备文件的校验。
             }
+          # 确认全部发布依赖都已就绪。
           }
 
+          # 编译实际调用服务端的围棋与决斗探针。
           dotnet build $env:PROBE_PROJECT -c Release -o $probe
+          # 编译失败时直接报出退出码，不启动服务器验收。
           if ($LASTEXITCODE -ne 0) { throw "联机探针编译失败，退出码 $LASTEXITCODE" }
           # 两个探针客户端也运行原生决斗副本，与服务端回传的权威帧指纹对账。
           Copy-Item -LiteralPath (Join-Path $package $duelLibrary) -Destination $probe
 
           # 探针用自己的单场景配置和内网端口，发布目录保留可直接部署的原始配置。
           [xml]$config = Get-Content (Join-Path $package 'Fantasy.config') -Raw
+          # 定位配置中的服务器场景列表。
           $scenes = $config.fantasy.server.scenes
+          # 找到对客户端开放 KCP 的 Gate 场景。
           $gate = $scenes.scene | Where-Object sceneTypeString -eq 'Gate'
+          # 保留真实服务器的外网端口，供接入验收使用。
           $gatePort = $gate.outerPort
+          # 收集正式配置里的内部 TCP 端口，后面逐一查监听地址。
           $innerPorts = @($scenes.scene | ForEach-Object innerPort)
+          # 遍历场景快照，避免在遍历中删除节点造成漏查。
           foreach ($scene in @($scenes.scene)) {
+            # 探针副本仅保留 Gate 场景，排除服务端专用场景。
             if ($scene -ne $gate) { [void]$scenes.RemoveChild($scene) }
+          # 探针场景裁剪完成。
           }
+          # 清空探针场景的外部监听协议。
           $gate.networkProtocol = ''
+          # 让探针自身的外部端口配置为 0。
           $gate.outerPort = '0'
+          # 为探针内部通信使用独立的端口 21102。
           $gate.innerPort = '21102'
+          # 将探针配置保存到测试目录。
           $config.Save((Join-Path $probe 'Fantasy.config'))
+          # 本轮使用四个探针玩家进行真实通信。
           $env:REVGO_LOAD_PLAYERS = '4'
+          # 围棋探针只开一个负载桶。
           $env:REVGO_LOAD_BUCKETS = '1'
+          # 围棋探针运行到配置的 30 回合上限。
           $env:REVGO_LOAD_TURNS = '30'
+          # 设置本轮只创建一个原生决斗验证房间。
           $env:REVGO_LOAD_DUEL_ROOMS = '1'
 
+          # 设置服务端标准输出日志，后续从中读取就绪和监听证据。
           $stdout = Join-Path $env:RUNNER_TEMP 'revgame-server.stdout.log'
+          # 单独记录标准错误，保留失败时的进程诊断。
           $stderr = Join-Path $env:RUNNER_TEMP 'revgame-server.stderr.log'
           # 直接运行包内 apphost，以 Release 模式等待 Gate 和四个 Battle 就绪后再连探针。
           $emptyDotnetRoot = Join-Path $env:RUNNER_TEMP 'no-global-dotnet'
+          # 组装启动进程需要的路径、参数、日志和环境。
           $launch = @{
+            # 指定发布目录里的实际应用宿主。
             FilePath = Join-Path $package $appHost
+            # 使用 Release 模式和固定的机器进程编号 1。
             ArgumentList = '--m', 'Release', '--pid', '1'
+            # 从包根目录启动，以验证配置和热更文件的相对路径。
             WorkingDirectory = $package
+            # 保存标准输出供探针读取。
             RedirectStandardOutput = $stdout
+            # 保存标准错误供退出后诊断。
             RedirectStandardError = $stderr
+            # 隔离全局 .NET 路径，并让服务端自动选择公布的地址。
             Environment = @{ DOTNET_ROOT = $emptyDotnetRoot; DOTNET_ROOT_X64 = $emptyDotnetRoot; REVGAME_PUBLIC_HOST = $null }
+            # 获取进程句柄，供检查提前退出及在 finally 清理。
             PassThru = $true
+          # 完成进程启动参数装配。
           }
+          # Windows Runner 上隐藏验收进程的窗口。
           if ($IsWindows) { $launch.WindowStyle = 'Hidden' }
+          # 用上述参数启动实际发布版服务端。
           $server = Start-Process @launch
+          # 开始端口和对局验收，提前失败也执行清理。
           try {
+            # 设置等待服务器所有场景就绪的 30 秒上限。
             $deadline = (Get-Date).AddSeconds(30)
+            # 持续检查日志里一个 Gate 和四个 Battle 的就绪证据。
             while (!(Select-String -LiteralPath $stdout -SimpleMatch 'Startup Complete SceneCount:5' -Quiet)) {
+              # 进程提前退出时带上退出码以便排错。
               if ($server.HasExited) { throw "服务端提前退出，退出码 $($server.ExitCode)" }
+              # 超时仍未就绪便立即失败。
               if ((Get-Date) -ge $deadline) { throw '等待 Gate 和四个 Battle 启动超时。' }
+              # 短暂等待后重新读取日志，避免过于频繁地访问文件。
               Start-Sleep -Milliseconds 200
+            # 看到五个场景启动完成后退出等待。
             }
 
             # 按启动日志公布的实际网卡 IPv4 连接，回环绑定或泄露内部 TCP 端口都应阻止发布。
             $endpointReport = Select-String -LiteralPath $stdout -Pattern 'Machine 1 advertised host: ([0-9.]+)$' | Select-Object -Last 1
+            # 缺少公布地址时无法证明真实网络路径可用。
             if (!$endpointReport) { throw '服务端未公布自动识别的 IPv4。' }
+            # 将日志捕获的地址解析为 IP 类型。
             $gateAddress = [ipaddress]::Parse($endpointReport.Matches[0].Groups[1].Value)
+            # 拒绝回环地址和 0.0.0.0 作为客户端连接目标。
             if ([ipaddress]::IsLoopback($gateAddress) -or $gateAddress.Equals([ipaddress]::Any)) {
+              # 报出实际错误地址，便于定位绑定差异。
               throw "本轮必须经网卡 IPv4 验收，实际为 $gateAddress。"
+            # 通过地址检查后，继续核对监听端口。
             }
+            # 使用日志核对 Gate 在所有 IPv4 网卡监听真实 KCP 端口。
             if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Outer KCPServer Listen 0.0.0.0:$gatePort" -Quiet)) {
+              # 缺少该监听证据时拒绝发布。
               throw 'Gate 未在全部 IPv4 网卡监听 KCP。'
+            # Gate 的外部监听核对结束。
             }
+            # 核对正式配置中登记的每个内部 TCP 端口。
             foreach ($port in $innerPorts) {
+              # 要求内部端口只监听本机回环。
               if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Inner TCPServer Listen 127.0.0.1:$port" -Quiet)) {
+                # 将发现的错误端口写进失败信息。
                 throw "内部 TCP 端口 $port 未绑定回环地址。"
+              # 结束当前内部端口检查。
               }
+            # 外部 KCP 与内部 TCP 的监听证据均已核对。
             }
+            # 让客户端探针经实际网卡地址和 Gate 端口接入。
             $env:REVGO_LOAD_ENDPOINT = "${gateAddress}:$gatePort"
+            # 记录本轮真实 KCP 连接目标。
             Write-Output "KCP validation via $env:REVGO_LOAD_ENDPOINT"
+            # 执行围棋和原生决斗探针，核对真实对局回执。
             dotnet (Join-Path $probe 'GoRelayProbe.dll') --m Develop
+            # 探针失败时返回明确的失败原因。
             if ($LASTEXITCODE -ne 0) { throw "围棋和决斗的 KCP 验证失败，退出码 $LASTEXITCODE" }
+          # 正常或异常退出验收体后统一执行收尾。
           }
+          # 使用 finally 保证异常和成功路径都回收服务端进程。
           finally {
+            # 仍在运行时结束进程并等待退出。
             if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
+            # 输出服务端两路日志，供查阅实际启动、端口与对局结果。
             Get-Content -LiteralPath $stdout, $stderr
+          # 收尾已完成，任务可以按验收结论退出。
           }
 
+      # 上传当前矩阵项已经试跑过的部署产物。
       - name: 上传服务端构建产物
+        # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
         uses: actions/upload-artifact@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGame-Server-${{ matrix.rid }}-${{ github.sha }}
+          # 由当前系统的矩阵项决定上传发布目录还是 Linux 归档。
           path: ${{ runner.temp }}/${{ matrix.artifact_path }}
+          # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error

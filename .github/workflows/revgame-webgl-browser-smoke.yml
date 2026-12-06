@@ -1,57 +1,109 @@
+# 用本轮 WebGL 正式成品模拟 Pages 路径，记录 Chromium 首屏启动回执。
 name: RevGame WebGL 云端首屏检查
 
+# 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
+  # 接受其它工作流的 uses 调用，沿用调用方的本次运行上下文。
   workflow_call:
 
+# 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
+  # 允许读取和检出此任务所需的仓库内容。
   contents: read
 
+# 列出本流程的作业，以 needs 声明它们之间的执行依赖。
 jobs:
+  # 在托管 Ubuntu 运行 Chromium 首屏检查并保留观察证据。
   browser-smoke:
+    # 显示为浏览器观察任务，便于与 Pages 发布验证区分。
     name: Chromium 首屏检查（观察）
+    # 此发布或检查任务只在项目主仓库的 main 执行。
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
+    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
+    # 为该作业设置 12 分钟的硬上限，超时后由 Actions 结束。
     timeout-minutes: 12
     # 先积累正式流水线在托管 Runner 上的结果。网页发布任务会独立执行原有格式与完整性校验。
     continue-on-error: true
+    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
+      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 只取 Pages 转换和 WebGL 浏览器预览工具。
           sparse-checkout: tools/WebGLPreview
+          # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 安装运行 WebGL 模板转换或浏览器工具所需的 Node.js。
       - uses: actions/setup-node@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 固定网页转换和浏览器预览所用的 Node.js 22。
           node-version: '22'
+          # 网页工具按当前锁文件安装或直接运行，禁用此处的包管理器自动缓存。
           package-manager-cache: false
+      # 只取这次运行中同一提交的 WebGL 正式构建结果。
       - name: 下载本轮已验包的正式成品
+        # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 按包含精确源码身份的产物全名查找当前运行的上游文件。
           name: RevGame-gameci-webgl-il2cpp-${{ github.sha }}
+          # 将正式 WebGL 成品解到本轮临时目录，供转换器读取。
           path: ${{ runner.temp }}/revgame-webgl-artifact
+      # 在 Runner 生成与生产 Pages 站点一致的静态目录。
       - name: 转换成 GitHub Pages 静态文件
+        # 用正式构建目录生成按 GitHub Pages 方式组织的本地预览站。
         run: node tools/WebGLPreview/prepare-github-pages.mjs "$RUNNER_TEMP/revgame-webgl-artifact/RevGame" "$RUNNER_TEMP/revgame-pages-preview"
+      # 使用预览工具的锁文件准备实际 Chromium 启动所需环境。
       - name: 安装锁定的 Chromium 测试工具
+        # 在 WebGL 预览工具及其锁文件所在目录安装依赖。
         working-directory: tools/WebGLPreview
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 依据锁文件安装预览测试依赖并跳过不需要的生命周期脚本。
           npm ci --ignore-scripts --no-audit --no-fund
+          # 安装 Playwright 指定的 Chromium 无头壳及系统依赖。
           ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      # 以实际部署的子路径运行游戏，记录 Chromium 的首屏。
       - name: 在试玩子路径验证浏览器首屏
+        # 截图上传和任务摘要通过此 ID 取得实际首屏结论。
         id: smoke
+        # 在 Chromium 打开预览并将实际首屏截图写到证据目录。
         run: node tools/WebGLPreview/smoke-github-pages.mjs "$RUNNER_TEMP/revgame-pages-preview" "$RUNNER_TEMP/revgame-webgl-first-screen.png"
+      # 在首屏成功或失败时保留已经生成的截图。
       - name: 保留浏览器画面
+        # 首屏检查确实执行且运行未取消时尝试上传可用的截图。
         if: ${{ !cancelled() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure') }}
+        # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
         uses: actions/upload-artifact@v6
+        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGame-WebGL-Chromium-${{ github.sha }}
+          # 上传从实际 Chromium 首屏采集到的 PNG。
           path: ${{ runner.temp }}/revgame-webgl-first-screen.png
+          # 首屏截图可能来不及生成，观察步骤按已输出的启动结果保留。
           if-no-files-found: ignore
+          # 产物保留三天，供随后验包、发布或问题复查。
           retention-days: 3
+      # 用 Actions 摘要汇总真实首屏结果，供发布记录参考。
       - name: 写入首屏检查摘要
+        # 只给未取消的运行写出首屏检查摘要。
         if: ${{ !cancelled() }}
+        # 以下变量只供这个步骤及其启动的程序读取。
         env:
+          # 读取 Chromium 步骤的原始结果，用于摘要记录。
           SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
+          # 在任务摘要记录本轮源码 SHA 和首屏步骤的真实结论。
           printf '### Chromium 首屏检查（观察）\n\n- 提交 `%s`\n- 步骤结论 `%s`\n' "$GITHUB_SHA" "${SMOKE_OUTCOME:-未运行}" >> "$GITHUB_STEP_SUMMARY"
+          # 首屏步骤失败或未成功运行时补充诊断提示。
           if [[ "$SMOKE_OUTCOME" != success ]]; then
+            # 提示维护者通过日志及已有首屏截图排查。
             echo '::warning title=WebGL 首屏检查未通过::打开观察任务的日志和可用截图查看启动失败原因。'
+          # 结束观察结果记录，正式站点另有完整性检查。
           fi
