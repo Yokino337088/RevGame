@@ -1,0 +1,25 @@
+ManifestFileVersion: 0
+CRC: 2114439470
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 3a32df962cc1ebe1a70f4223f2731e45
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 033fafe2c9f6c610c3a734393882fd4c
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 3a32df962cc1ebe1a70f4223f2731e45
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+- Class: 687078895
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Atlases/CottageLivingAtlas.spriteatlasv2
+- Assets/GameRes/Art/Background/Gal/Chapter01/CottageLiving.png
+Dependencies: []

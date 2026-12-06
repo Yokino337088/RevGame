@@ -1,0 +1,26 @@
+ManifestFileVersion: 0
+CRC: 1377171838
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: c1f5eeb932560de7787f4d9d2878fcff
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 033fafe2c9f6c610c3a734393882fd4c
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: c1f5eeb932560de7787f4d9d2878fcff
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+- Class: 687078895
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Atlases/UIYayaMemories.spriteatlasv2
+- Assets/GameRes/Art/UI/YayaMemories/MemoryBookButton.png
+- Assets/GameRes/Art/UI/YayaMemories/MemoryBookTitle.png
+Dependencies: []
