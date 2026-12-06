@@ -1,14 +1,87 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System;
+using RevGame.Automation;
 using RevGame.Battle;
 using RevGame.Core;
 using RevGame.Data;
+using RevGame.Pieces;
 using Revolution;
 
 namespace RevGame.Services
 {
     public sealed partial class BattleService
     {
+        /// <summary>整轮性能夹具固定消费六张手牌，所有棋子从一星开始并按正式规则升星。</summary>
+        private const int ArcherTestCardCount = 6;
+
+        /// <summary>在已就绪的隔离准备局部署六个弓箭手。先核对手牌、远程上限和空间，再沿正式落子提交。</summary>
+        internal bool DeploySixArchersForDevelopment()
+        {
+            if (!RevServices.GetRequired<StoryProgress>().IsIsolated || Phase != GamePhase.Prepare || !PreparationGranted)
+            {
+                return Reject("需要已就绪的隔离远征准备阶段");
+            }
+            if (CardsRemaining < ArcherTestCardCount || Hand.Count != ArcherTestCardCount)
+            {
+                return Reject("需要六张未使用的手牌和六次可用落子额度");
+            }
+            // 该阵容使用单格一星弓箭手。正常同类牌升星不改变已落棋子的占格。
+            if (PieceCatalog.Get(PieceKind.Archer, StarTier.One) == null || PieceCatalog.PlayerBodySize(StarTier.One) != 1)
+            {
+                return Reject("六弓箭手夹具需要有效的单格一星弓箭手");
+            }
+            int availableRanged = Balance.RangedLimit;
+            foreach (Piece piece in _playerPieces)
+            {
+                if (piece.IsAlive && piece.Def.IsRanged)
+                {
+                    availableRanged--;
+                }
+            }
+            if (availableRanged < ArcherTestCardCount)
+            {
+                return Reject("当前棋盘未留出六个远程名额");
+            }
+
+            // 一星只占一格，因此数够六个独立合法格即可保证后续有空间，不必挪动原有棋子。
+            int availableCells = 0;
+            for (int y = 0; y < Consts.BoardSize && availableCells < ArcherTestCardCount; y++)
+            {
+                for (int x = 0; x < Consts.BoardSize; x++)
+                {
+                    if (_board.CanFit(new BoardPos(x, y), 1, GameSide.Player, respectEnemyEyes: false))
+                    {
+                        availableCells++;
+                    }
+                }
+            }
+            if (availableCells < ArcherTestCardCount)
+            {
+                return Reject("当前棋盘没有六个可落子空格");
+            }
+
+            // 替换留在原手牌槽内，随后逐张按现有远程布阵建议选位，由正式落子扣牌并发出表现事件。
+            for (int index = 0; index < ArcherTestCardCount; index++)
+            {
+                if (ReplaceTestHandCard(Hand[index].Id, PieceKind.Archer, StarTier.One) == null)
+                {
+                    return false;
+                }
+            }
+            for (int index = 0; index < ArcherTestCardCount; index++)
+            {
+                if (!GameBalanceTactics.ChoosePlacement(this, false, out int cardId, out BoardPos pos, out _, rangedPreference: 1))
+                {
+                    return Reject("弓箭手布阵时没有合法落点");
+                }
+                if (!TryPlayCard(cardId, pos))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>由 GameFlow 核对隔离首页后调用，只替换本局随机源并清空旧测试增益。</summary>
         internal void SetBalanceTestSeed(int seed)
         {

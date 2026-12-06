@@ -53,6 +53,8 @@ namespace RevGame.Bootstrap
                 RevServices.GetRequired<GameFlow>().SetBalanceTestSeed(args.Int(0));
                 return "seed=" + args.Int(0);
             }, RevGMArg.Int("种子"));
+            RegisterCommand("RevGame/六弓箭手开战", "在隔离远征准备阶段用满额六张手牌布置六个弓箭手，并从正式入口开战",
+                _ => StartSixArcherTestBattle());
             RegisterCommand("RevGame/指定手牌", "隔离准备阶段把指定牌编号换成目标棋种和星级；产生新编号，不补额度", args =>
             {
                 RequireIsolatedCampaignTest();
@@ -161,6 +163,17 @@ namespace RevGame.Bootstrap
                 throw new RevGMUsageException("请等待目标章回准备阶段就绪");
             }
             return battle;
+        }
+
+        /// <summary>先核对隔离存档、准备面板和开战入口，随后部署固定阵容并走玩家的开战流程。</summary>
+        private static string StartSixArcherTestBattle()
+        {
+            RequireIsolatedCampaignTest();
+            var battle = (BattleService)RequireCampaignPreparation();
+            BattleLogic logic = Logic();
+            BattleResult(battle.DeploySixArchersForDevelopment());
+            BattleResult(logic.BeginBattle());
+            return "deployed=6,phase=Battle";
         }
 
         /// <summary>接受导表中文名、枚举键或数字。无法识别的值显式报错，避免默认落成剑士。</summary>
