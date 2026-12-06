@@ -1,3 +1,5 @@
+import { originPattern, webUrl } from "./tabs.js";
+
 // 面板只持有这一次可见采集的结果。关闭面板不会停止已确认的 RevMCP 标签页。
 let snapshot = null;
 // 浏览器打开面板时的标签页用于采集及获准的绑定。
@@ -34,8 +36,9 @@ async function show(button, line, action) {
 function showTarget(state) {
     byId("bind").disabled = !state.paired || !tab;
     byId("unbind").disabled = !state.target;
+    byId("disconnect").disabled = !state.paired;
     byId("target").textContent = state.target ? `已绑定 ${state.target}${state.input ? "，已允许玩家输入" : ""}`
-        : state.paired ? "已配对，请绑定当前测试页。" : "未配对";
+        : state.paired ? "Edge 已连接，可以打开测试页。" : "未配对";
 }
 
 /** 导出一个当前采集的媒体文件。权限从这一点击申请，浏览器显示正常另存界面。 */
@@ -98,10 +101,24 @@ byId("pair-form").addEventListener("submit", event => {
     });
 });
 byId("bind").addEventListener("click", event => show(event.currentTarget, byId("test-status"), async () => {
-    showTarget(await send("bind", { allowInput: byId("allow-input").checked }));
+    const options = { allowInput: byId("allow-input").checked };
+    if (byId("allow-site").checked) {
+        // 在本次用户点击里仅请求当前网站。worker 会再次核对文档的实际 origin。
+        const site = webUrl(tab?.url);
+        if (!await chrome.permissions.request({ origins: [originPattern(site)] })) {
+            throw new Error("暂未授权此网站，可取消勾选后单独绑定当前页。");
+        }
+        options.siteOrigin = site.origin;
+    }
+    showTarget(await send("bind", options));
 }));
 byId("unbind").addEventListener("click", async event => {
     await show(event.currentTarget, byId("test-status"), () => send("unbind"));
+    showTarget(await send("status"));
+});
+// 断开只撤销扩展会话，已创建的浏览器标签仍由用户决定是否保留。
+byId("disconnect").addEventListener("click", async event => {
+    await show(event.currentTarget, byId("test-status"), () => send("disconnect"));
     showTarget(await send("status"));
 });
 showTarget(await send("status"));

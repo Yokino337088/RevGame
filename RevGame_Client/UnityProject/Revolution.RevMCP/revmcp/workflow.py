@@ -21,14 +21,25 @@ def run(hub, plan, cancel=None):
     known = {(s["target"], s["id"]): s for s in catalog["actions"]}
     known.update({("gm", c["name"]): c for c in catalog["commands"]})
     ids = set()
+    # 浏览器级动作在文档切换前后都可发现；游戏、输入和 GM 必须取新绑定的真实清单。
+    edge_binder = ("game", "web.tab.bind")
+    browser_actions = {key for key, spec in known.items() if spec.get("edgeBrowserControl") is True}
+    checkpoint = None
+    page_steps = {}
     for phase in ("steps", "finally"):
         for step in plan.get(phase, []):
             if not isinstance(step, dict) or set(step) - {"id", "target", "action", "arguments", "confirm", "expect", "until", "intent"}:
                 raise RevError("Unknown plan step fields")
             if not isinstance(step.get("intent", ""), str) or len(step.get("intent", "")) > 512:
                 raise RevError("step intent requires a string of at most 512 characters")
-            spec = known.get((step.get("target"), step.get("action")))
-            if spec is None:
+            key = (step.get("target"), step.get("action"))
+            if not all(isinstance(value, str) for value in key):
+                raise RevError("Plan target and action must be strings")
+            spec = known.get(key)
+            deferred = checkpoint is not None and key[0] in ("game", "gm") and key not in browser_actions
+            if deferred:
+                page_steps[id(step)] = checkpoint
+            if spec is None and not deferred:
                 raise RevError("Plan references an unavailable capability: " + str(step.get("action")))
             if not isinstance(step.get("arguments", {}), dict) or type(step.get("confirm", False)) is not bool or not isinstance(step.get("expect", []), list):
                 raise RevError("Invalid arguments/confirm/expect")
@@ -42,7 +53,7 @@ def run(hub, plan, cancel=None):
             if until is not None:
                 if not isinstance(until, dict) or set(until) - {"path", "equals", "exists", "timeoutSeconds", "intervalSeconds"}:
                     raise RevError("Invalid until fields")
-                if not spec.get("readOnly", False):
+                if not deferred and not spec.get("readOnly", False):
                     raise RevError("until can only repeat explicitly readOnly queries")
                 validate_condition({k: v for k, v in until.items() if k not in ("timeoutSeconds", "intervalSeconds")})
                 for key, default in (("timeoutSeconds", 30), ("intervalSeconds", .2)):
@@ -54,12 +65,16 @@ def run(hub, plan, cancel=None):
                 if not isinstance(name, str) or not name or "#" in name or name in ids:
                     raise RevError("Step ids must be nonempty, unique and contain no #")
                 ids.add(name)
-            # Resolve-dependent values are checked just before invocation; other
-            # parameters are validated for the entire plan before its first mutation.
-            if not refs:
+            # 引用值和换页后的能力必须到调用时核对，其余参数在首个变更之前校验。
+            if not refs and not deferred:
                 hub.validate_call(step["target"], step["action"], step.get("arguments", {}), step.get("confirm", False), catalog)
+            if key == edge_binder and key in browser_actions:
+                checkpoint = id(step)
     report = dict(success=True, name=plan.get("name", "agent-test"), steps=[], cleanup=[])
     responses = {}
+    bound_checkpoint = None
+    catalog_checkpoint = None
+    page_catalog = None
 
     def activity_scope(**values):
         activity = getattr(hub, "activity", None)
@@ -79,14 +94,39 @@ def run(hub, plan, cancel=None):
         return row
 
     def execute_core(step, token):
+        """执行一笔动作或只读轮询，网页切换后仅使用该文档的新能力目录。"""
+        nonlocal bound_checkpoint, catalog_checkpoint, page_catalog
         started = time.monotonic()
         until = step.get("until")
         deadline = started + (until.get("timeoutSeconds", 30) if until else hub.timeout)
         count = 0
+        key = (step["target"], step["action"])
+        is_binding = key == edge_binder and key in browser_actions
+        expected_page = page_steps.get(id(step))
+        active_catalog = catalog
+        if is_binding:
+            bound_checkpoint = None
+        if expected_page is not None:
+            if bound_checkpoint != expected_page:
+                raise RevError("计划中的 Edge 网页绑定没有成功，停止该页的输入或 GM。")
+            if catalog_checkpoint != expected_page:
+                page_catalog = hub.discover(token)
+                catalog_checkpoint = expected_page
+            if key[0] == "gm":
+                spec = next((item for item in page_catalog["commands"] if item["name"] == key[1]), None)
+            else:
+                spec = next((item for item in page_catalog["actions"] if (item["target"], item["id"]) == key), None)
+            if spec is None:
+                raise RevError("新绑定的 Edge 网页未注册能力：" + key[1])
+            if until and not spec.get("readOnly"):
+                raise RevError("until can only repeat explicitly readOnly queries")
+            active_catalog = page_catalog
         while True:
             action = step["action"] if step["target"] == "editor" else None
             arguments = map_arguments(action, step.get("arguments", {}), lambda value: resolve(value, responses))
-            response = hub.call(step["target"], step["action"], arguments, step.get("confirm", False), token, catalog)
+            if expected_page is not None:
+                hub.validate_call(key[0], key[1], arguments, step.get("confirm", False), active_catalog)
+            response = hub.call(key[0], key[1], arguments, step.get("confirm", False), token, active_catalog)
             count += 1
             if not response.get("success") or not until or matches(response, until):
                 break
@@ -105,6 +145,8 @@ def run(hub, plan, cancel=None):
                     break
         if step.get("id"):
             responses[step["id"]] = response
+        if is_binding and response.get("success"):
+            bound_checkpoint = id(step)
         return dict(id=step.get("id"), target=step["target"], action=step["action"], response=response, polls=count, seconds=time.monotonic() - started)
 
     try:

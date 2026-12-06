@@ -72,6 +72,52 @@ INPUT_ACTION = dict(id="web.input", description="向已授权的 Edge 标签页�
                     inputSchema=object_schema({"steps": {"type": "array", "items": INPUT_STEP,
                                                          "minItems": 1, "maxItems": 128}}, ("steps",)), readOnly=False)
 
+# Edge 分配的窗口、标签页标识。文档权限由 worker 按当前会话另外核对。
+EDGE_ID = {"type": "integer", "minimum": 0, "maximum": 2 ** 31 - 1}
+# 只有普通 HTTP(S) 完整地址才会被 worker 提交给浏览器。
+EDGE_URL = {"type": "string", "minLength": 1, "maxLength": 4096}
+# 浏览器可选开关，省略时遵照动作声明的默认行为。
+EDGE_BOOL = {"type": "boolean"}
+
+
+def tab_action(name, description, properties=None, required=(), read_only=False):
+    """声明由已配对浏览器提供的动作，浏览器级工具可在任何文档加载前发现。"""
+    return dict(id=name, description=description, inputSchema=object_schema(properties, required),
+                readOnly=read_only, edgeBrowserControl=True)
+
+
+# 标签动作依赖 Edge 配对会话，结构化回执由真实的 tabs/windows API 填充。
+TAB_ACTIONS = (
+    tab_action("web.tabs.list", "列出本轮纳入自动化的 Edge 标签页与窗口", {"windowId": EDGE_ID}, read_only=True),
+    tab_action("web.tab.state", "读取测试标签页的地址、加载状态、前后台及缩放",
+               {"tabId": EDGE_ID}, ("tabId",), read_only=True),
+    tab_action("web.tab.open", "在当前 Edge 会话内开网页，可指定窗口或新建窗口",
+               {"url": EDGE_URL, "windowId": EDGE_ID, "active": EDGE_BOOL, "newWindow": EDGE_BOOL}, ("url",)),
+    tab_action("web.tab.bind", "绑定已登记且获准的网站，可等到 Revolution 运行时就绪后交付",
+               {"tabId": EDGE_ID, "waitFor": {"type": "string", "enum": ["document", "revolution"]},
+                "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 25000}}, ("tabId",)),
+    tab_action("web.tab.activate", "切换到测试标签页，可选是否把所在窗口置于前台",
+               {"tabId": EDGE_ID, "focusWindow": EDGE_BOOL}, ("tabId",)),
+    tab_action("web.tab.navigate", "导航到网页、刷新、后退或前进，实际加载状态用 web.tab.state 核对",
+               {"tabId": EDGE_ID, "mode": {"type": "string", "enum": ["url", "reload", "back", "forward"]},
+                "url": EDGE_URL, "bypassCache": EDGE_BOOL}, ("tabId", "mode")),
+    tab_action("web.tab.close", "关闭指定测试标签页。关闭用户加入的已有标签页时本步须有 confirm=true",
+               {"tabId": EDGE_ID}, ("tabId",)),
+    tab_action("web.tab.duplicate", "复制测试标签页，把副本加入本轮测试",
+               {"tabId": EDGE_ID}, ("tabId",)),
+    tab_action("web.tab.move", "移动标签页的顺序或在本轮已登记的窗口间移动",
+               {"tabId": EDGE_ID, "windowId": EDGE_ID, "index": {"type": "integer", "minimum": -1}}, ("tabId", "index")),
+    tab_action("web.tab.configure", "固定或取消固定、静音或取消静音、按标签页设置缩放",
+               {"tabId": EDGE_ID, "pinned": EDGE_BOOL, "muted": EDGE_BOOL,
+                "zoom": {"type": "number", "minimum": 0.25, "maximum": 5}}, ("tabId",)),
+    tab_action("web.tabs.group", "把同窗口的测试标签页分组，传 grouped=false 解除分组",
+               {"tabIds": {"type": "array", "items": EDGE_ID, "minItems": 1, "maxItems": 32},
+                "grouped": EDGE_BOOL}, ("tabIds",)),
+)
+
+# v1 仍可以只把一份文档连到代理。扩展报告浏览器会话能力后才加入标签动作。
+EDGE_ACTIONS = (*PAGE_ACTIONS, *FRAME_ACTIONS, INPUT_ACTION, *TAB_ACTIONS)
+
 
 @dataclass
 class Job:
@@ -217,9 +263,13 @@ class Bridge:
             browser = PAGE_ACTIONS + (FRAME_ACTIONS if data.pop("edgeFrames", False) is True else ())
             if data.pop("edgeInput", False) is True:
                 browser += (INPUT_ACTION,)
-            reserved = {item["id"] for item in (*PAGE_ACTIONS, *FRAME_ACTIONS, INPUT_ACTION)} | {"runtime.screenshot"}
+            if data.pop("edgeTabs", False) is True:
+                browser += TAB_ACTIONS
+            reserved = {item["id"] for item in EDGE_ACTIONS} | {"runtime.screenshot"}
             # WebGL 画布内的虚拟文件不能经桌面 Player 的 PNG 路由领取。
-            data["actions"] = [item for item in data["actions"] if isinstance(item, dict) and item.get("id") not in reserved] + list(browser)
+            page_actions = [{key: value for key, value in item.items() if key != "edgeBrowserControl"}
+                            for item in data["actions"] if isinstance(item, dict) and item.get("id") not in reserved]
+            data["actions"] = page_actions + list(browser)
         self._complete(response)
 
     def runtime(self, method, path, body):
@@ -259,7 +309,7 @@ class Bridge:
             raise BridgeError(400, "Edge 工单参数无效。")
         if name == "runtime.screenshot":
             raise BridgeError(400, "Edge 标签页没有桌面 Player 的截图文件领取接口。")
-        browser_action = next((spec for spec in (*PAGE_ACTIONS, *FRAME_ACTIONS, INPUT_ACTION) if spec["id"] == name), None)
+        browser_action = next((spec for spec in EDGE_ACTIONS if spec["id"] == name), None)
         if browser_action:
             validate(payload, browser_action["inputSchema"])
         original = self.key
