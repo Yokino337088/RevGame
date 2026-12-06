@@ -124,6 +124,7 @@ namespace RevGame.UI
 
     public sealed partial class ProjectOpenSourcePanel
     {
+        /// <summary>观察实际纸面、入场页数及按钮，不改动播放和阅读状态。</summary>
         internal Dictionary<string, object> Inspect()
         {
             return new Dictionary<string, object>
@@ -131,8 +132,9 @@ namespace RevGame.UI
                 ["page"] = _page + 1,
                 ["phase"] = _phase.ToString(),
                 ["curl"] = _amount,
-                ["coverVisible"] = _cover.gameObject.activeSelf,
+                ["coverVisible"] = _opening.CoverVisible || _cover.gameObject.activeSelf,
                 ["coverProgress"] = _coverMaterial.GetFloat(Progress),
+                ["entrance"] = _opening.Inspect(),
                 ["previousVisible"] = _previous.gameObject.activeSelf,
                 ["nextVisible"] = _next.gameObject.activeSelf,
                 ["authorText"] = _authorBody.text,

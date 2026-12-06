@@ -43,6 +43,8 @@ namespace RevGame.UI
 
         private Material _paperMaterial;
         private Material _coverMaterial;
+        /// <summary>与收藏书共享入场演出，本面板继续持有正文、按钮及阅读翻页。</summary>
+        private GameBookOpening _opening;
         private Tween _transition;
         private Tween _noticeTimer;
         private Phase _phase;
@@ -55,6 +57,7 @@ namespace RevGame.UI
         private CanvasGroup OtherPage => _page == 0 ? _author : _overview;
         private int TurnDirection => _page == 0 ? 1 : -1;
 
+        /// <summary>绑定书本材质、正文和只在入场使用的几何层。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
@@ -64,25 +67,24 @@ namespace RevGame.UI
             _coverMaterial = new Material(_cover.material);
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
+            _opening = new GameBookOpening(_paper, _cover, _coverTitle);
             _authorBody.text = configuration.AuthorMessage ?? "";
         }
 
+        /// <summary>从封面和演出内页过渡到项目总览，纸落稳后才放行链接和阅读操作。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
+            StopMotion();
             _phase = Phase.Opening;
             _page = 0;
             ShowPage();
-            _cover.gameObject.SetActive(true);
-            SetCover(0f);
-            _transition = DOVirtual.Float(0f, 1f, .86f, SetCover).SetDelay(.10f)
-                .SetEase(Ease.InOutCubic).SetUpdate(true).SetRecyclable(false).OnComplete(() =>
-                {
-                    _transition = null;
-                    _cover.gameObject.SetActive(false);
-                    _phase = Phase.Idle;
-                    ShowPage();
-                    onDone();
-                });
+            _opening.Play(() =>
+            {
+                SetCover(1f);
+                _phase = Phase.Idle;
+                ShowPage();
+                onDone();
+            });
         }
 
         protected override void PlayCloseTransition(Action onDone)
@@ -105,9 +107,11 @@ namespace RevGame.UI
             StopMotion();
         }
 
+        /// <summary>释放临时绘制节点和该面板持有的纸面材质。</summary>
         protected override void OnRelease()
         {
             StopMotion();
+            _opening?.Dispose();
             Destroy(_paperMaterial);
             Destroy(_coverMaterial);
         }
@@ -309,8 +313,10 @@ namespace RevGame.UI
             _notice.text = "";
         }
 
+        /// <summary>取消入场和翻页并清理提示，确保退域后旧回调不能恢复输入。</summary>
         private void StopMotion()
         {
+            _opening?.Stop();
             _transition?.Kill();
             _transition = null;
             ClearNotice();

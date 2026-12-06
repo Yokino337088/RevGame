@@ -46,6 +46,8 @@ namespace RevGame.UI
         private Material _paperMaterial;
         private Material _coverMaterial;
         private Material _sceneMaterial;
+        /// <summary>入场共用的书本演出，独立于阅读翻页和插画租约。</summary>
+        private GameBookOpening _opening;
         private Phase _phase;
         private Tween _transition;
         private Tween _barrage;
@@ -58,6 +60,7 @@ namespace RevGame.UI
         private float _dragStart;
         private float _clockStart;
 
+        /// <summary>绑定原有纸面与插画材质，并让入场层沿用同一安全区域。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
@@ -66,20 +69,27 @@ namespace RevGame.UI
             _sceneMaterial = new Material(sceneTemplate);
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
+            _opening = new GameBookOpening(_paper, _cover, _coverTitle);
         }
 
+        /// <summary>从上次阅读的位置打开。首张插画和入场并行，纸落稳后才允许翻页和提交已读。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
+            StopAnimations();
             _phase = Phase.Opening;
             _clockStart = Time.unscaledTime;
             _progress = RevServices.GetRequired<YayaMemoryProgress>();
             _chapter = _progress.OpeningChapter();
-            PrepareCover(0f);
+            _target = 0;
+            SetAmount(0f);
             SetNavigation();
-            WaitAndOpen(++_version, onDone).Forget();
+            int version = ++_version;
+            Page(_chapter);
+            _opening.Play(() => FinishOpening(version, onDone).Forget());
         }
 
-        private async RevTask WaitAndOpen(int version, Action onDone)
+        /// <summary>书摊平后等待同一次打开的插画请求完成，被关书打断时直接结束旧回调。</summary>
+        private async RevTask FinishOpening(int version, Action onDone)
         {
             var page = Page(_chapter);
             while (version == _version && page.Waiting)
@@ -92,13 +102,7 @@ namespace RevGame.UI
             }
             UpdatePaper();
             ShowWords();
-            _transition = DOTween.To(() => 0f, PrepareCover, 1f, .95f).SetDelay(.12f)
-                .SetUpdate(true).SetEase(Ease.InOutCubic).SetRecyclable(false).OnComplete(() =>
-                {
-                    _transition = null;
-                    _cover.gameObject.SetActive(false);
-                    onDone();
-                });
+            onDone();
         }
 
         protected override void OnOpen()
@@ -126,9 +130,11 @@ namespace RevGame.UI
             ReleasePages();
         }
 
+        /// <summary>退出时先停书本和插画制作，再销毁面板持有的绘制资源。</summary>
         protected override void OnRelease()
         {
             ReleasePages();
+            _opening?.Dispose();
             Destroy(_paperMaterial);
             Destroy(_coverMaterial);
             Destroy(_sceneMaterial);
@@ -142,9 +148,10 @@ namespace RevGame.UI
             _coverTitle.alpha = 1f - Mathf.SmoothStep(0f, 1f, amount * 5f);
         }
 
+        /// <summary>更新阅读纸面。入场前段只画演出内页，真实插画在纸面对齐时接上。</summary>
         private void LateUpdate()
         {
-            if (_progress != null)
+            if (_progress != null && _opening.NeedsPaper)
             {
                 UpdatePaper();
                 // 已经打开的锁页可以在 GM 解锁并绘制成功后原地显示，不必重新开书。
@@ -414,8 +421,10 @@ namespace RevGame.UI
             _notice.gameObject.SetActive(false);
         }
 
+        /// <summary>停止正在交接的入场、实际翻页和提示，防止结束回调越过本次打开周期。</summary>
         private void StopAnimations()
         {
+            _opening?.Stop();
             _transition?.Kill();
             _transition = null;
             StopBarrage();
@@ -456,7 +465,8 @@ namespace RevGame.UI
                 ["amount"] = _amount, ["artReady"] = page?.Image != null, ["unlocked"] = page?.Unlocked == true,
                 ["title"] = _title.text, ["caption"] = _caption.text,
                 ["notice"] = _notice.gameObject.activeInHierarchy ? _noticeText.text : "",
-                ["residentPages"] = _chapters.Count, ["coverVisible"] = _cover.gameObject.activeInHierarchy,
+                ["residentPages"] = _chapters.Count, ["coverVisible"] = _opening.CoverVisible || _cover.gameObject.activeInHierarchy,
+                ["entrance"] = _opening.Inspect(),
                 ["shader"] = _sceneMaterial.shader.name,
                 ["prevSprite"] = previous.name, ["nextSprite"] = next.name, ["closeSprite"] = close.name,
                 ["titleSprite"] = _chapterPlate.sprite.name,
