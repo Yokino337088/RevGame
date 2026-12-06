@@ -3,7 +3,7 @@
 ## GitHub Actions 出包
 
 - WebGL 测试包和正式包由用户从已推送的 `main` 手动触发，分别进入 [WebGL 测试包入口](../../../../.github/workflows/revgame-gameci-test-webgl.yml) 和 [WebGL 正式包入口](../../../../.github/workflows/revgame-gameci-personal-webgl.yml)。“围棋大作战test”测试包启用自动化宏和帧时采样，“围棋大作战”正式包使用正式配置。两者都使用 IL2CPP 及选定提交的 `Assets/StreamingAssets/WebGL`。
-- 测试包按普通网址打开可走玩家入口，需要隔离测试时可加 `?revAutomation=1`。正式 Pages 在 `/RevGame/automation/` 运行独立测试会话，普通试玩和测试入口读取同一份正式 WebGL 成品。 [框架 WebGL 测试桥](../../revolution-framework/references/webgl-delivery.md)
+- 测试包按普通网址打开可走玩家入口，需要隔离测试时可加 `?revAutomation=1`。正式 Pages 从 `/RevGame/` 按普通玩家方式进入，已授权的 Edge 用 `web.tab.bind` 可在同一个地址启动隔离会话。测试只在当前 Unity 实例的内存文件系统里写存档。历史 `/automation/` 链接继续用于兼容原有用例。 [框架 WebGL 测试桥](../../revolution-framework/references/webgl-delivery.md)
 - Actions 上传包内的 `rev-build.json` 与 `RevGame/` 网页目录。通过静态 HTTP 服务打开 `RevGame/index.html`，Brotli 文件按实际文件类型及 `Content-Encoding` 配置。两种包并行试跑时使用不同来源地址，按地址隔离浏览器存档。
 - 正式包验包并上传成品后，同一条工作流自动更新 GitHub Pages 试玩站。测试包留在 Actions 的 Artifacts 中供内测。核对 Build ID、目标资源摘要和浏览器实际画面。 [GameCI 出包](gameci-build-delivery.md)
 
@@ -34,7 +34,7 @@
 - 发布仓库为 `Yokino337088/RevGame`，公开入口为 [GitHub Pages](https://yokino337088.github.io/RevGame/)。`main` 维护 README 入口、Unity 模板和转换脚本。Pages 发布来源为 `gh-pages` 根目录。
 - 用户在 `main` 上手动启动 WebGL 正式包或全平台总出包。单平台验包后发布网页，全平台公开 Release 后发布网页。两个入口使用同一个「发布到 GitHub Pages」任务，从同一次运行取 WebGL 正式成品，全量替换 `gh-pages` 上的网页入口、`Build/`、模板和 `StreamingAssets/`。任务推送分支后显式请求 Pages 构建，等对应提交上线，再比对试玩网址返回的首页与本版资源清单。运行摘要给出试玩网址、源码提交、Build ID 和网页分支提交。 [WebGL 正式包入口](../../../../.github/workflows/revgame-gameci-personal-webgl.yml) · [全平台总出包](../../../../.github/workflows/revgame-bundle-release.yml) · [Pages 构建接口](https://docs.github.com/en/rest/pages/pages#request-a-github-pages-build)
 - 站点推送前，「Chromium 首屏检查（观察）」另取本轮正式成品，转换后从回环地址的 `/RevGame/` 启动。浏览器核对 Loader、框架脚本、数据、Wasm、首屏预载 AB 和大厅资源，再等画布绘出游戏画面。任务摘要记录成败，画面附件保留 3 天。观察期结束前，浏览器告警随流水线提供证据，发布任务按自身的成品与站点校验判定。 [浏览器检查脚本](../../../../tools/WebGLPreview/smoke-github-pages.mjs)
-- 在当前 Edge 加载 [Revolution Edge 扩展](../../../../tools/Revolution.Edge/README.md)，并使用项目的 RevMCP 运行 `--runtime-endpoint <短期目录>/runtime.json edge-bridge`。在 [Pages 隔离测试入口](https://yokino337088.github.io/RevGame/automation/) 确认绑定，再在 RevMCP 用 `rev_discover` 查到本轮 GM 和 `web.input`。用 `RevGame/流程状态` 按输入前后的实际屏幕断言，用 `web.frames.start` / `web.frames.stop` 记录真实浏览器帧间隔，退出前取消残留采样并通过业务返回大厅。
+- 在当前 Edge 使用 [Revolution Edge 扩展](../../../../tools/Revolution.Edge/README.md) 和项目 RevMCP 的 `--runtime-endpoint <固定目录>/runtime.json edge-bridge`。同一设备配对一次并保存站点许可。用 [正式试玩地址](https://yokino337088.github.io/RevGame/) 绑定原标签，或在同一个窗口开 `active: false` 的测试标签。先用 `rev_discover` 核对页面实际注册，再用 `game.snapshot` 断言推进和业务结果。后台标签不切换前台，实际帧率采样只在有可见绘制时单独运行。
 - 需要在同一份计划自动开页和回收时，先在 Edge 授权测试站点，使用 `web.tab.open` 和 `web.tab.bind`。参数 `waitFor: "revolution"` 等待画布的实际测试桥；绑定后 RevMCP 重新发现该文档的 GM。把 `web.tab.close` 放在 `finally`，通过开页步骤的 `tabId` 回收本轮新建的页面。 [标签页自动化示例](../../../../tools/Revolution.Edge/README.md#自动打开和管理标签页)
 
 ```powershell

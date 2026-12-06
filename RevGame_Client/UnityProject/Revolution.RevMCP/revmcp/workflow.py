@@ -22,8 +22,15 @@ def run(hub, plan, cancel=None):
     known.update({("gm", c["name"]): c for c in catalog["commands"]})
     ids = set()
     # 浏览器级动作在文档切换前后都可发现；游戏、输入和 GM 必须取新绑定的真实清单。
-    edge_binder = ("game", "web.tab.bind")
     browser_actions = {key for key, spec in known.items() if spec.get("edgeBrowserControl") is True}
+
+    def binds_document(key, arguments):
+        """只有承诺交付新文档的动作才能刷新计划的游戏能力检查点。"""
+        return key in browser_actions and (
+            key == ("game", "web.tab.bind")
+            or (key == ("game", "web.tab.open") and arguments.get("bind") is True)
+            or (key == ("game", "web.tab.navigate") and arguments.get("rebind") is True))
+
     checkpoint = None
     page_steps = {}
     for phase in ("steps", "finally"):
@@ -68,7 +75,7 @@ def run(hub, plan, cancel=None):
             # 引用值和换页后的能力必须到调用时核对，其余参数在首个变更之前校验。
             if not refs and not deferred:
                 hub.validate_call(step["target"], step["action"], step.get("arguments", {}), step.get("confirm", False), catalog)
-            if key == edge_binder and key in browser_actions:
+            if binds_document(key, step.get("arguments", {})):
                 checkpoint = id(step)
     report = dict(success=True, name=plan.get("name", "agent-test"), steps=[], cleanup=[])
     responses = {}
@@ -101,7 +108,7 @@ def run(hub, plan, cancel=None):
         deadline = started + (until.get("timeoutSeconds", 30) if until else hub.timeout)
         count = 0
         key = (step["target"], step["action"])
-        is_binding = key == edge_binder and key in browser_actions
+        is_binding = binds_document(key, step.get("arguments", {}))
         expected_page = page_steps.get(id(step))
         active_catalog = catalog
         if is_binding:

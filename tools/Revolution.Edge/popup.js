@@ -38,7 +38,8 @@ function showTarget(state) {
     byId("unbind").disabled = !state.target;
     byId("disconnect").disabled = !state.paired;
     byId("target").textContent = state.target ? `已绑定 ${state.target}${state.input ? "，已允许玩家输入" : ""}`
-        : state.paired ? "Edge 已连接，可以打开测试页。" : "未配对";
+        : state.connected ? "已认证在线，获准网页可以自动绑定。"
+            : state.paired ? "已保留认证，等待 RevMCP 自动恢复连接。" : "未配对";
 }
 
 /** 导出一个当前采集的媒体文件。权限从这一点击申请，浏览器显示正常另存界面。 */

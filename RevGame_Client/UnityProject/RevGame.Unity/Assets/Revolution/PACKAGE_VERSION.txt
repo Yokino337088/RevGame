@@ -14,9 +14,9 @@
 #     · PACKAGE_VERSION.txt（本文件）
 # ============================================================
 
-commit      = 093d767fc68f18739d6c0be4997f40c964991538
-short       = 093d767
-date        = 2026-12-06 22:02
-source      = 093d767fc68f18739d6c0be4997f40c964991538（Revolution 仓库 package 分支）
-previous    = 8540c7fcab493b5d4663610b96f85c4e7092faa4
-updated_by  = Codex · 同步 Revolution 7aecee2 的帧分析
+commit      = 19243aff2e48415f59e68da6f37e660c51761f1e
+short       = 19243af
+date        = 2026-12-07 00:31
+source      = 19243aff2e48415f59e68da6f37e660c51761f1e（Revolution 仓库 package 分支）
+previous    = 093d767fc68f18739d6c0be4997f40c964991538
+updated_by  = tools/sync-framework.ps1

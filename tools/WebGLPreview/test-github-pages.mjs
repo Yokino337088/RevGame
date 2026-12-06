@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import vm from "node:vm";
 
 /** 准备最小 WebGL 成品，引擎文件和 AB 不含项目资源。 */
 function setup(context) {
@@ -49,4 +50,53 @@ test("同一份正式构建生成独立测试页，两个入口使用相同文�
     assert.equal(testPage, player.replace('content="available">', 'content="isolated">')
         .replace("<head>", '<head><base href="../">\n  '));
     assert.deepEqual(readdirSync(join(site, "automation")), ["index.html"]);
+});
+
+test("正式根地址默认启动玩家，获准的测试启动则把 Unity 存档留在内存", () => {
+    const template = readFileSync(new URL(
+        "../../RevGame_Client/UnityProject/RevGame.Unity/Assets/WebGLTemplates/RevGameFullscreen/index.html", import.meta.url), "utf8");
+    const script = template.match(/<script>([\s\S]+)<\/script>/)[1]
+        .replace(/#if\b[^\n]*\n[\s\S]*?#endif[^\n]*\n/g, "")
+        .replace(/\{\{\{ JSON\.stringify\(\w+\) \}\}\}/g, '"RevGame"')
+        .replace(/\{\{\{ [A-Z_]+ \}\}\}/g, "fixture.js");
+    /** 模拟真实 HTML 的加载器回调，观察传给 Unity 的启动参数。 */
+    function startup(testRequested, marker = "available") {
+        const url = new URL("https://yokino337088.github.io/RevGame/");
+        const canvas = { clientWidth: 320, clientHeight: 180, addEventListener() {},
+            setAttribute(key, value) { this[key] = value; } };
+        const element = { addEventListener() {} };
+        let loader;
+        let configuration;
+        const context = {
+            URL, location: url, devicePixelRatio: 1,
+            revGameAutomationStart: testRequested, addEventListener() {},
+            document: {
+                baseURI: url.href, body: { append(node) { loader = node; } }, addEventListener() {},
+                querySelector(selector) {
+                    if (selector === "#unity-canvas") {
+                        return canvas;
+                    }
+                    return selector === 'meta[name="revgame-automation"]' ? { content: marker } : { ...element };
+                },
+                createElement: () => ({})
+            },
+            createUnityInstance(_canvas, config) {
+                configuration = config;
+                return Promise.resolve({});
+            }
+        };
+        context.window = context;
+        vm.runInNewContext(script, context);
+        loader.onload();
+        assert.equal(context.location.href, url.href);
+        return { configuration, canvas };
+    }
+    const ordinary = startup(false);
+    assert.equal(ordinary.configuration.arguments, undefined);
+    assert.equal(ordinary.configuration.unityFileSystemInit, undefined);
+    const isolated = startup(true);
+    assert.deepEqual(Array.from(isolated.configuration.arguments), ["-revTestSession"]);
+    assert.equal(isolated.canvas["data-rev-automation"], "enabled");
+    assert.equal(typeof isolated.configuration.unityFileSystemInit, "function");
+    assert.equal(startup(false, "isolated").canvas["data-rev-automation"], "enabled");
 });

@@ -263,7 +263,7 @@ mergeInto(LibraryManager.library, {
         }
     },
 
-    $RevWebAutomation__deps: ['$RevWebFrameCapture'],
+    $RevWebAutomation__deps: ['$RevWebFrameCapture', '$Browser', 'emscripten_set_main_loop_timing'],
     $RevWebAutomation: {
         // 当前 Unity 实例的画布、Automation 对象与唯一在途请求。
         owner: null,
@@ -273,6 +273,46 @@ mergeInto(LibraryManager.library, {
             return !!(Module.canvas && Module.canvas.getAttribute('data-rev-automation') === 'enabled');
         },
 
+        // rAF 在隐藏标签页通常暂停。使用 Emscripten 自己的计时调度器，先使旧 runner 失效再排队。
+        setTiming: function (mode, value) {
+            Browser.mainLoop.pause();
+            _emscripten_set_main_loop_timing(mode, value);
+            Browser.mainLoop.resume();
+        },
+
+        // 只有持有短租约并且页面实际隐藏时才调整调度。可见时恢复原位，供正常测帧使用。
+        updateBackground: function (owner) {
+            var loop = Browser.mainLoop;
+            var hidden = owner.backgroundUntil > performance.now() && document.visibilityState === 'hidden';
+            if (hidden && !owner.previousTiming && loop.func && loop.scheduler) {
+                owner.previousTiming = { mode: loop.timingMode, value: loop.timingValue };
+                RevWebAutomation.setTiming(0, 100);
+            } else if (!hidden && owner.previousTiming) {
+                var previous = owner.previousTiming;
+                owner.previousTiming = null;
+                if (loop.func && loop.scheduler) {
+                    RevWebAutomation.setTiming(previous.mode, previous.value);
+                }
+            }
+        },
+
+        // 浏览器频繁读状态时可以续租。关闭扩展、解绑或页面退出会归还最后一次设置。
+        renewBackground: function (owner, seconds) {
+            clearTimeout(owner.backgroundTimer);
+            var duration = typeof seconds === 'number' && isFinite(seconds) ? Math.max(0, Math.min(60, seconds)) * 1000 : 0;
+            owner.backgroundUntil = performance.now() + duration;
+            if (duration) {
+                owner.backgroundTimer = setTimeout(function () {
+                    RevWebAutomation.updateBackground(owner);
+                }, duration);
+            }
+            RevWebAutomation.updateBackground(owner);
+            return {
+                enabled: duration > 0, active: !!owner.previousTiming,
+                visibility: document.visibilityState, method: Browser.mainLoop.method
+            };
+        },
+
         // 使用 Unity 文档支持的 SendMessage 在本页调用对应实例，无监听器或磁盘工单。
         attach: function (objectName) {
             var canvas = Module.canvas;
@@ -280,8 +320,20 @@ mergeInto(LibraryManager.library, {
                 return 0;
             }
 
-            var owner = { canvas: canvas, objectName: objectName, nextId: 0, pending: null, api: null };
+            var owner = {
+                canvas: canvas, objectName: objectName, nextId: 0, pending: null, api: null,
+                backgroundUntil: 0, backgroundTimer: 0, previousTiming: null,
+                visibilityChanged: function () { RevWebAutomation.updateBackground(owner); }
+            };
             owner.api = Object.freeze({
+                // 由已绑定的外部测试端续租。该接口不修改标签页可见性，也不保证后台帧率。
+                background: function (seconds) {
+                    if (RevWebAutomation.owner !== owner) {
+                        throw new Error('WebGL 页内桥已关闭');
+                    }
+                    return RevWebAutomation.renewBackground(owner, seconds);
+                },
+
                 // 返回原注册表动作的 success、error、message 与 data。
                 request: function (action, args, confirm) {
                     if (RevWebAutomation.owner !== owner || owner.pending) {
@@ -351,6 +403,7 @@ mergeInto(LibraryManager.library, {
             });
             Object.defineProperty(canvas, 'revAutomation', { value: owner.api, configurable: true });
             RevWebAutomation.owner = owner;
+            document.addEventListener('visibilitychange', owner.visibilityChanged);
             return 1;
         },
 
@@ -373,6 +426,8 @@ mergeInto(LibraryManager.library, {
             }
 
             RevWebAutomation.owner = null;
+            document.removeEventListener('visibilitychange', owner.visibilityChanged);
+            RevWebAutomation.renewBackground(owner, 0);
             RevWebFrameCapture.take();
             if (owner.canvas.revAutomation === owner.api) {
                 delete owner.canvas.revAutomation;

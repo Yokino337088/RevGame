@@ -12,32 +12,33 @@
    py -3 Revolution.RevMCP/rev_mcp.py --runtime-endpoint $endpoint edge-bridge
    ```
 
-3. 在已经打开的 Edge 打开扩展，把终端给出的 `edge-pair.txt` 内容粘贴进去并点「配对」。配对成功后即可管理测试标签页。要接入当前网页的输入或 GM，请点「绑定此标签页」，输入测试同时勾选「允许向此标签页发送玩家输入」。想让计划以后自动绑定同一网站的测试标签页，可同时勾选「允许自动绑定此网站的测试标签页」，完成 Edge 的站点授权。这个授权只在本轮配对的会话内用于自动绑定。
+3. 在已经打开的 Edge 打开扩展，把 `edge-pair.txt` 中的本机凭据配对一次。首次到要测试的网站时，勾选「记住此网站的测试授权」并按需要勾选玩家输入，再绑定。设备认证和站点许可保存在扩展的本地存储。以后在同一连接目录重启 RevMCP，`edge-device.json` 保持回环端口和设备凭据，扩展会自动恢复连接；已提交过的动作不会被重放。
 4. 在 Codex 里用 Revolution 的 `rev_bind` 绑定项目，`runtimeEndpoint` 填上面的 `runtime.json` 绝对路径。先 `rev_discover` 发现实际能力，再使用 `rev_call` 或 `rev_run`。终端可通过 `rev_mcp.py --runtime-endpoint $endpoint --full call game web.target` 查询同一个端点。
 
-普通网页可以直接在面板选择「采集此页」。RevMCP 的 `web.capture` 读取已绑定页面。刷新、跳转和关页会撤销旧文档绑定，配对仍可管理浏览器标签页。面板关闭后可以继续测试。结束时在扩展里点「断开连接」，再在本机转发终端按 Ctrl+C。
+普通网页可以直接在面板选择「采集此页」。文档刷新或跳转时，旧 documentId 立即失效。原目标仍在已授权站点时，下次操作重新取得真实文档；跨站后需要该站点已有的授权。面板关闭后可继续测试。用 `web.tab.release` 归还当前测试页，保留一次认证；面板的「断开连接」用于清除本机扩展的认证。
+
+开发目录已有扩展时可用 `web.extension.reload` 让它自行重载，先收到回执再重载。初次升级旧版本可在同一已安装扩展的 `upgrade.html` 迁移已有认证；找不到旧认证时可以选择本机配对文件。运行时会重新发布真实目录，网页本身不持有扩展配对凭据。
 
 ## 自动打开和管理标签页
 
 | 动作 | 用法 |
 | --- | --- |
 | `web.tab.open` | 给出 `url`。默认在配对时的 Edge 窗口开页，`active: false` 在后台打开，`newWindow: true` 在现有 Edge 会话中新建窗口。返回 `tabId`。 |
-| `web.tabs.list`、`web.tab.state` | 列出这一轮创建或手动加入的标签页。按 `tabId` 查询加载状态、地址、窗口及缩放。使用 `until` 等待 `status` 为 `complete`，并按需要核对最终地址。 |
-| `web.tab.activate`、`web.tab.bind` | 激活标签页或把它设为当前游戏测试目标。激活时可加 `focusWindow: true`。绑定到已批准的网站后，设置 `waitFor: "revolution"` 可等待实际 WebGL 页内测试桥就绪。 |
-| `web.tab.navigate` | `mode` 取 `url`、`back`、`forward` 或 `reload`。直接打开地址需填写 `url`，刷新可加 `bypassCache: true`。执行导航后可重新绑定已授权的新文档。 |
+| `web.tabs.list`、`web.tab.state` | 列出已管理及网站获准的标签，按 `tabId` 读加载状态、网址和活跃状态。 |
+| `web.tab.bind`、`web.tab.release` | 用已打开的标签 ID 或完整 `url` 选择测试目标，原位置交付文档。设 `waitFor: "revolution"` 可等到游戏桥。释放归还当前调试连接和后台调度权。 |
+| `web.tab.navigate` | `mode` 取 `url`、`back`、`forward` 或 `reload`。可用 `rebind: true` 在新文档完成授权与绑定后回报；激活与置前台仍是单独的动作。 |
 | `web.tab.duplicate`、`web.tab.move` | 复制测试标签页，或用 `index` 重排位置。要移动到本轮的其他窗口，填写其 `windowId`。 |
 | `web.tab.configure`、`web.tabs.group` | 用 `pinned`、`muted`、`zoom` 设置固定、静音或按标签页缩放。指定 `tabIds` 可以分组，`grouped: false` 解除分组。 |
 | `web.tab.close` | 关闭计划指定的 `tabId`。计划可直接回收自己创建的标签页，关闭用户手动加入的已有页时在该步传 `confirm: true`。 |
 
-计划可以从浏览器配对后直接开始。在扩展面板授权目标网站后，下面的计划会打开网页，等 Revolution 桥接就绪，再读取新文档的 GM 目录。关闭步骤放在 `finally` 中，失败时也会回收本轮创建的页面。
+计划可以从已经打开的 Edge 继续。下面的计划在原窗口后台打开正式试玩地址，自动完成绑定，再查询游戏状态。已有同网址标签时可改用 `web.tab.bind` 的 `url` 或确定的 `tabId`，最后释放绑定即可。
 
 ```json
 {
   "name": "通过 Edge 打开 RevGame 并读取流程状态",
   "steps": [
-    {"id": "page", "target": "game", "action": "web.tab.open", "arguments": {"url": "https://yokino337088.github.io/RevGame/automation/", "active": true}},
-    {"target": "game", "action": "web.tab.bind", "arguments": {"tabId": {"$ref": "page#/data/tabId"}, "waitFor": "revolution"}},
-    {"target": "gm", "action": "RevGame/流程状态"}
+    {"id": "page", "target": "game", "action": "web.tab.open", "arguments": {"url": "https://yokino337088.github.io/RevGame/", "active": false, "bind": true, "waitFor": "revolution"}},
+    {"target": "game", "action": "game.snapshot"}
   ],
   "finally": [
     {"target": "game", "action": "web.tab.close", "arguments": {"tabId": {"$ref": "page#/data/tabId"}}, "expect": [{"path": "/data/closed", "equals": true}]}
@@ -45,7 +46,7 @@
 }
 ```
 
-未授权的网站仍可开页和关页，采集、输入和 GM 需要有效的页面绑定。测试页跳转到另一网站时，以最终地址所在网站的授权为准。浏览器自己的设置页和其他未加入测试的标签页保留给用户处理。
+正式试玩地址按普通玩家方式启动。对已授权的 RevGame 页面发起测试绑定时，扩展在同一个标签的原网址准备隔离启动，必要时只刷新一次该网页。Unity 测试实例使用内存文件系统。旧的 `/automation/` 地址仍可运行原有用例。
 
 ## 浏览器输入和游戏断言
 
@@ -75,9 +76,9 @@
 }
 ```
 
-把输入和 GM 检查放在同一个 `rev_run` 里。以 RevGame 为例，用 `RevGame/流程状态` 查大厅或战斗，发送输入后读取实际状态，在 `finally` 用游戏的复位命令回收。调用 `web.frames.start` 和 `web.frames.stop` 获得实际画布的 FPS、P95/P99 帧间隔与绘制回调统计。采样时保持该标签页可见，用 `valid` 判断统计是否有效，并把 `web.frames.cancel` 放进 `finally`。
+普通网页先用 `web.dom.snapshot` 找出控件、焦点与视口，再使用 `web.dom.act` 点击、聚焦、填写、勾选、选择或滚动。画布操作继续用原生 `web.input`。游戏测试优先读 `game.snapshot` 或 GM `RevGame/状态快照`，再根据真实阶段决定下一步，相关章回或模式需要更细数据时读其专用状态。
 
-RevGame 正式 Pages 构建在 [测试入口](https://yokino337088.github.io/RevGame/automation/) 运行独立会话，与普通试玩共用构建文件和 AB。普通网页仍可使用采集与页面输入。
+后台功能验证用 `web.target` 确认可见性，再通过快照的帧号、模拟时钟和业务断言确认游戏推进。隐藏的 WebGL 隔离 Player 只在短租约内用受浏览器调度的计时器运行；解绑时归还。真实绘制帧率基准仍使用实际可见画布上的 `web.frames.start`、`web.frames.stop`，结束时用 `web.frames.cancel` 清理。
 
 配对文件只供本机使用。浏览器通过回环地址连接 RevMCP，输入只发送给已绑定且允许输入的文档。结束时扩展会抬起本次按下的键和按钮并释放 Edge 调试连接。
 

@@ -4,6 +4,7 @@ import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from math import isfinite
+import os
 from pathlib import Path
 import re
 import secrets
@@ -35,6 +36,9 @@ PAGE_ACTIONS = (
     action("web.viewport", "只读 Edge 视口和 WebGL 画布的 CSS 像素范围", read_only=True),
     action("web.capture", "采集当前已绑定网页的标题、文字选区、链接、视频入口和资源耗时",
            {"limit": {"type": "integer", "minimum": 1, "maximum": 200}}, read_only=True),
+    action("web.dom.snapshot", "只读网页结构、可交互控件、焦点和视口。可按 CSS 选择器缩小范围",
+           {"selector": {"type": "string", "minLength": 1, "maxLength": 512},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 100}}, read_only=True),
 )
 # 仅在页内框架公布帧采样接口时提供这三个动作。
 FRAME_ACTIONS = (
@@ -71,6 +75,14 @@ INPUT_STEP = object_schema({
 INPUT_ACTION = dict(id="web.input", description="向已授权的 Edge 标签页顺序发送真实鼠标、键盘、触控和滚轮输入",
                     inputSchema=object_schema({"steps": {"type": "array", "items": INPUT_STEP,
                                                          "minItems": 1, "maxItems": 128}}, ("steps",)), readOnly=False)
+# 普通网页控件与游戏画布使用同一个文档授权。DOM 动作采用固定名称，输入值只写入指定的控件。
+DOM_ACTION = dict(id="web.dom.act", description="操作已授权网页的指定控件，可点击、聚焦、填写、选择、勾选和滚动",
+                  inputSchema=object_schema({
+                      "selector": {"type": "string", "minLength": 1, "maxLength": 512},
+                      "index": {"type": "integer", "minimum": 0, "maximum": 99},
+                      "operation": {"type": "string", "enum": ["click", "focus", "fill", "select", "check", "scroll"]},
+                      "text": {"type": "string", "maxLength": 4000}, "checked": {"type": "boolean"},
+                  }, ("selector", "operation")), readOnly=False)
 
 # Edge 分配的窗口、标签页标识。文档权限由 worker 按当前会话另外核对。
 EDGE_ID = {"type": "integer", "minimum": 0, "maximum": 2 ** 31 - 1}
@@ -78,6 +90,9 @@ EDGE_ID = {"type": "integer", "minimum": 0, "maximum": 2 ** 31 - 1}
 EDGE_URL = {"type": "string", "minLength": 1, "maxLength": 4096}
 # 浏览器可选开关，省略时遵照动作声明的默认行为。
 EDGE_BOOL = {"type": "boolean"}
+# 等待绑定时检验真实浏览器文档或 Unity 主线程桥，二者使用同一个毫秒超时字段。
+EDGE_WAIT_FOR = {"type": "string", "enum": ["document", "revolution"]}
+EDGE_WAIT_MS = {"type": "integer", "minimum": 1, "maximum": 120000}
 
 
 def tab_action(name, description, properties=None, required=(), read_only=False):
@@ -88,19 +103,22 @@ def tab_action(name, description, properties=None, required=(), read_only=False)
 
 # 标签动作依赖 Edge 配对会话，结构化回执由真实的 tabs/windows API 填充。
 TAB_ACTIONS = (
-    tab_action("web.tabs.list", "列出本轮纳入自动化的 Edge 标签页与窗口", {"windowId": EDGE_ID}, read_only=True),
+    tab_action("web.tabs.list", "列出本轮管理或已授权的网站标签页", {"windowId": EDGE_ID}, read_only=True),
     tab_action("web.tab.state", "读取测试标签页的地址、加载状态、前后台及缩放",
                {"tabId": EDGE_ID}, ("tabId",), read_only=True),
     tab_action("web.tab.open", "在当前 Edge 会话内开网页，可指定窗口或新建窗口",
-               {"url": EDGE_URL, "windowId": EDGE_ID, "active": EDGE_BOOL, "newWindow": EDGE_BOOL}, ("url",)),
-    tab_action("web.tab.bind", "绑定已登记且获准的网站，可等到 Revolution 运行时就绪后交付",
-               {"tabId": EDGE_ID, "waitFor": {"type": "string", "enum": ["document", "revolution"]},
-                "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 25000}}, ("tabId",)),
+               {"url": EDGE_URL, "windowId": EDGE_ID, "active": EDGE_BOOL, "newWindow": EDGE_BOOL,
+                "bind": EDGE_BOOL, "waitFor": EDGE_WAIT_FOR, "timeoutMs": EDGE_WAIT_MS}, ("url",)),
+    tab_action("web.tab.bind", "后台绑定已授权的标签，可按 tabId 或原网址选择，也可恢复最近一次目标",
+               {"tabId": EDGE_ID, "url": EDGE_URL, "waitFor": EDGE_WAIT_FOR, "timeoutMs": EDGE_WAIT_MS}),
+    tab_action("web.tab.release", "归还当前测试标签的调试连接与后台运行权，保留一次认证"),
+    tab_action("web.extension.reload", "在已认证的 Edge 中重新加载 Revolution 扩展，完成后自动恢复连接"),
     tab_action("web.tab.activate", "切换到测试标签页，可选是否把所在窗口置于前台",
                {"tabId": EDGE_ID, "focusWindow": EDGE_BOOL}, ("tabId",)),
     tab_action("web.tab.navigate", "导航到网页、刷新、后退或前进，实际加载状态用 web.tab.state 核对",
                {"tabId": EDGE_ID, "mode": {"type": "string", "enum": ["url", "reload", "back", "forward"]},
-                "url": EDGE_URL, "bypassCache": EDGE_BOOL}, ("tabId", "mode")),
+                "url": EDGE_URL, "bypassCache": EDGE_BOOL,
+                "rebind": EDGE_BOOL, "waitFor": EDGE_WAIT_FOR, "timeoutMs": EDGE_WAIT_MS}, ("tabId", "mode")),
     tab_action("web.tab.close", "关闭指定测试标签页。关闭用户加入的已有标签页时本步须有 confirm=true",
                {"tabId": EDGE_ID}, ("tabId",)),
     tab_action("web.tab.duplicate", "复制测试标签页，把副本加入本轮测试",
@@ -116,7 +134,7 @@ TAB_ACTIONS = (
 )
 
 # v1 仍可以只把一份文档连到代理。扩展报告浏览器会话能力后才加入标签动作。
-EDGE_ACTIONS = (*PAGE_ACTIONS, *FRAME_ACTIONS, INPUT_ACTION, *TAB_ACTIONS)
+EDGE_ACTIONS = (*PAGE_ACTIONS, *FRAME_ACTIONS, INPUT_ACTION, DOM_ACTION, *TAB_ACTIONS)
 
 
 @dataclass
@@ -155,10 +173,10 @@ class BridgeError(Exception):
 class Bridge:
     """维护一个浏览器文档租约、一个在途动作和等待 ACK 的短期回执。"""
 
-    def __init__(self):
-        """各客户端使用不同随机凭据，避免本地网页或浏览器得到 RevMCP 的调用身份。"""
+    def __init__(self, browser_token=None):
+        """本机调用凭据随进程更换，浏览器的配对凭据从已验证的设备文件恢复。"""
         self.runtime_token = secrets.token_hex(24)
-        self.browser_token = secrets.token_hex(24)
+        self.browser_token = browser_token or secrets.token_hex(24)
         self.session_id = secrets.token_hex(16)
         self.changed = Condition()
         self.key = None
@@ -184,7 +202,7 @@ class Bridge:
         self.receipts = {key: value for key, value in self.receipts.items() if now - value[0] < RECEIPT_SECONDS}
         if self.key and now - self.last_seen > LEASE_SECONDS:
             self.key = None
-            self._failure("EdgeDisconnected", "Edge 标签页离线，重新绑定后再执行。")
+            self._failure("EdgeDisconnected", "Edge 扩展暂时离线。已认证的扩展恢复后会重新接单。")
         if self.job and now >= self.job.deadline:
             self._cancel()
 
@@ -214,7 +232,7 @@ class Bridge:
                 self.changed.notify_all()
                 return {}
             if not key or key != self.key:
-                raise BridgeError(409, "Edge 标签页绑定已失效，请重新绑定。")
+                raise BridgeError(409, "Edge 扩展租约已失效，可以用原配对凭据恢复。")
             self.last_seen = time.monotonic()
             if route == "poll":
                 return self._poll(key)
@@ -262,7 +280,7 @@ class Bridge:
                 return
             browser = PAGE_ACTIONS + (FRAME_ACTIONS if data.pop("edgeFrames", False) is True else ())
             if data.pop("edgeInput", False) is True:
-                browser += (INPUT_ACTION,)
+                browser += (INPUT_ACTION, DOM_ACTION)
             if data.pop("edgeTabs", False) is True:
                 browser += TAB_ACTIONS
             reserved = {item["id"] for item in EDGE_ACTIONS} | {"runtime.screenshot"}
@@ -316,10 +334,13 @@ class Bridge:
         if self.job and self.job.cancelled:
             self.changed.wait_for(lambda: self.job is None or self.key != original, timeout=0.8)
         if not original or original != self.key:
-            raise BridgeError(409, "还没有绑定 Edge 标签页，请在扩展中确认测试页。")
+            raise BridgeError(409, "Edge 扩展还没有上线。已认证的扩展会自动重试连接。")
         if self.job or ident in self.receipts or len(self.receipts) >= 16:
             raise BridgeError(409, "Edge 正在执行上一笔工单或等待回执确认。")
-        self.job = Job(ident, self.key, name, payload, confirm, time.monotonic() + min(seconds, 32))
+        binds = (name == "web.tab.bind" or (name == "web.tab.open" and payload.get("bind") is True)
+                 or (name == "web.tab.navigate" and payload.get("rebind") is True))
+        limit = 125 if binds else 32
+        self.job = Job(ident, self.key, name, payload, confirm, time.monotonic() + min(seconds, limit))
         self.changed.notify_all()
         return dict(pending=True)
 
@@ -391,28 +412,68 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_DELETE = _route
 
 
+def _edge_profile(profile, pair_file, port):
+    """读取稳定回环端口和扩展凭据。旧版配对文件可以在首次升级时原样接续。"""
+    if profile.exists():
+        data = json.loads(profile.read_text(encoding="utf-8"))
+        if (not isinstance(data, dict) or type(data.get("port")) is not int or not 1 <= data["port"] <= 65535
+                or not isinstance(data.get("browserToken"), str) or not re.fullmatch(r"[a-f0-9]{48}", data["browserToken"])):
+            raise ValueError("Edge 配对配置格式无效。")
+        if port and port != data["port"]:
+            raise ValueError("这个 Edge 配对使用固定回环端口。另一个端口请使用另一个连接目录。")
+        return data["port"], data["browserToken"]
+    if pair_file.exists():
+        match = re.fullmatch(r"(\d{1,5})\.([a-f0-9]{48})", pair_file.read_text(encoding="utf-8").strip())
+        if not match or not 1 <= int(match[1]) <= 65535 or (port and int(match[1]) != port):
+            raise ValueError("旧 Edge 配对文件的格式或端口与启动参数不一致。")
+        return int(match[1]), match[2]
+    return port, secrets.token_hex(24)
+
+
+def _private_write(path, value, replace=False):
+    """先完整写入本机文件再发布，凭据文件沿用当前用户目录的访问边界。"""
+    pending = path.with_name(path.name + "." + secrets.token_hex(8) + ".tmp")
+    try:
+        with os.fdopen(os.open(pending, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as handle:
+            handle.write(value)
+        if replace:
+            pending.replace(path)
+        else:
+            os.link(pending, path)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
 def serve_edge(endpoint, port):
-    """启动只负责转发的 RevMCP 代理。凭据从新建文件读取，退出时归还。"""
+    """启动转发代理。进程退出回收运行凭据，设备配对用同一端口跨启动恢复。"""
     path = Path(endpoint).resolve()
     if path.name != "runtime.json":
         raise ValueError("Edge 连接文件必须命名为 runtime.json。")
     path.parent.mkdir(parents=True, exist_ok=True)
     pair_file = path.with_name("edge-pair.txt")
-    created = []
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
-        server.bridge = bridge = Bridge()
+    profile = path.with_name("edge-device.json")
+    saved_port, browser_token = _edge_profile(profile, pair_file, port)
+    # 先成功占用同一个回环端口，才能替换旧进程留下的运行端点。
+    with ThreadingHTTPServer(("127.0.0.1", saved_port), Handler) as server:
+        server.bridge = bridge = Bridge(browser_token)
         url = f"http://127.0.0.1:{server.server_port}"
+        if path.exists():
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(previous, dict) or previous.get("url") != url or previous.get("memoryJobs") is not True:
+                raise ValueError("运行端点已被其他实例使用，请选择独立的 Edge 连接目录。")
+        if not profile.exists():
+            _private_write(profile, json.dumps(dict(port=server.server_port, browserToken=browser_token)))
+        if not pair_file.exists():
+            _private_write(pair_file, f"{server.server_port}.{browser_token}\n")
         metadata = dict(protocol=1, url=url, sessionId=bridge.session_id, token=bridge.runtime_token,
-                        memoryJobs=True, relativeDeadlines=True)
+                        memoryJobs=True, relativeDeadlines=True, edgeBridge=True)
+        serialized = json.dumps(metadata)
         try:
-            for destination, value in ((path, json.dumps(metadata)), (pair_file, f"{server.server_port}.{bridge.browser_token}\n")):
-                with destination.open("x", encoding="utf-8") as handle:
-                    created.append(destination)
-                    handle.write(value)
+            _private_write(path, serialized, replace=True)
             print(f"RevMCP Edge 正在监听 {url}\n配对码文件 {pair_file}\n运行时连接文件 {path}", flush=True)
             server.serve_forever()
         except KeyboardInterrupt:
             return
         finally:
-            for destination in created:
-                destination.unlink(missing_ok=True)
+            if path.exists() and path.read_text(encoding="utf-8") == serialized:
+                path.unlink(missing_ok=True)

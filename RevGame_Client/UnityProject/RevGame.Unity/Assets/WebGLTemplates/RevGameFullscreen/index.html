@@ -72,8 +72,9 @@
       }
 
       const pageUrl = new URL(location.href);
-      // Pages 生成独立测试入口，只在这个入口启动内存测试会话。测试包保留原查询参数入口。
-      const pagesTestSession = document.querySelector('meta[name="revgame-automation"]').content === "isolated";
+      // 扩展只在明确绑定的测试文档启动前设置标志。历史测试入口继续接受同一隔离契约。
+      const pagesTestSession = window.revGameAutomationStart === true
+        || document.querySelector('meta[name="revgame-automation"]').content === "isolated";
       const exit = document.querySelector("#exit");
       const exitText = document.querySelector("#exit-text");
       const retrySave = document.querySelector("#retry-save");
@@ -291,6 +292,8 @@
       const testPackageSession = config.productName === "围棋大作战test" && pageUrl.searchParams.get("revAutomation") === "1";
       if (pagesTestSession || testPackageSession) {
         config.arguments = ["-revTestSession"];
+        // 禁用当前 Player 的 IndexedDB 挂载。即使测试占用正式地址，存档也留在实例自己的内存。
+        config.unityFileSystemInit = () => {};
         canvas.setAttribute("data-rev-automation", "enabled");
       }
       status.hidden = false;

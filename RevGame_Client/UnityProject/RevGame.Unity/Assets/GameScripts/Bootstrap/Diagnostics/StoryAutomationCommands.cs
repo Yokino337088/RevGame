@@ -47,6 +47,8 @@ namespace RevGame.Bootstrap
             }, owner: Owner);
 #endif
             RevRuntimeAutomation.Register("story.state", "查询剧情、教学与隔离进度", Empty, _ => State(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("game.snapshot", "只读当前流程、模拟帧、隔离标记和本模式的真实业务摘要",
+                Empty, _ => GameSnapshot(), readOnly: true, owner: Owner);
             const string roundSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1},\"round\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"chapter\",\"round\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("campaign.round.ready", "只读指定章回的真实准备状态，可等待 ready=true", roundSchema, json =>
             {
@@ -101,6 +103,71 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("tutorial.finish", "完成实操后进入第一章", Empty, _ => Accepted(RevServices.GetRequired<GameFlow>().CompleteTutorial()), owner: Owner);
             RevRuntimeAutomation.Register("story.preview", "原地预览对白与篇章背景，不更改战役或存档", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"additionalProperties\":false}", json =>
                 Accepted(RevServices.GetRequired<GameFlow>().PreviewStoryForTest(JsonUtility.FromJson<PreviewArgs>(json).id)), owner: Owner);
+        }
+
+        /// <summary>在 Unity 主线程一次读取实际流程和当前玩法。观察空场景时不创建服务或修改选择。</summary>
+        private static Dictionary<string, object> GameSnapshot()
+        {
+            var flow = RevServices.GetRequired<GameFlow>();
+            var screen = flow.Screen;
+            var state = new Dictionary<string, object>
+            {
+                ["scene"] = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
+                ["screen"] = screen.ToString(),
+                ["transitioning"] = flow.IsTransitioning,
+                ["blocked"] = flow.IsGameplayBlocked,
+                ["error"] = flow.LastError,
+                ["isolated"] = RevServices.GetRequired<StoryProgress>().IsIsolated,
+                ["frame"] = Time.frameCount,
+                ["simulationSeconds"] = Time.timeAsDouble,
+                ["ready"] = !flow.IsTransitioning && !flow.IsGameplayBlocked,
+                ["campaign"] = null,
+                ["endless"] = null,
+                ["pvp"] = null
+            };
+            if (screen == RevGame.Core.GameScreen.Battle)
+            {
+                var battle = RevServices.Get<IBattleService>();
+                if (battle != null && battle.Chapter > 0)
+                {
+                    state["campaign"] = new Dictionary<string, object>
+                    {
+                        ["chapter"] = battle.Chapter, ["round"] = battle.Round, ["phase"] = battle.Phase.ToString(),
+                        ["seconds"] = battle.BattleElapsed, ["boss"] = battle.IsBossRound,
+                        ["cardsRemaining"] = battle.CardsRemaining, ["handCount"] = battle.Hand.Count,
+                        ["selectedCardId"] = battle.SelectedCardId, ["selectedPieceId"] = battle.SelectedPieceId,
+                        ["playerCount"] = battle.PlayerPieces.Count, ["enemyCount"] = battle.EnemyPieces.Count,
+                        ["winner"] = battle.LastWinner?.ToString()
+                    };
+                }
+            }
+            else if (screen == RevGame.Core.GameScreen.Endless)
+            {
+                var run = RevServices.Get<RevGame.Endless.EndlessService>()?.Run;
+                if (run != null)
+                {
+                    state["endless"] = new Dictionary<string, object>
+                    {
+                        ["phase"] = run.phase.ToString(), ["seconds"] = run.seconds, ["level"] = run.level,
+                        ["heart"] = run.heart, ["kills"] = run.kills, ["handCount"] = run.hand.Count,
+                        ["selectedCard"] = run.selectedCard, ["pendingLevels"] = run.pendingLevels
+                    };
+                }
+            }
+            else if (screen == RevGame.Core.GameScreen.Pvp)
+            {
+                var pvp = RevServices.Get<RevGame.Pvp.PvpService>();
+                if (pvp?.Core != null)
+                {
+                    state["pvp"] = new Dictionary<string, object>
+                    {
+                        ["phase"] = pvp.Core.Phase.ToString(), ["turn"] = pvp.Core.Turn.ToString(),
+                        ["sequence"] = pvp.Core.Sequence, ["mySide"] = pvp.MySide.ToString(), ["connected"] = pvp.Connected,
+                        ["winner"] = pvp.Core.Winner.ToString()
+                    };
+                }
+            }
+            return state;
         }
 
         /// <summary>查准备界面时的章回预期，数据来自 RevMCP 参数。</summary>

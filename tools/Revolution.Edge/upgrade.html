@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>更新 Revolution Edge</title>
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="upgrade.js"></script>
+</head>
+<body>
+    <main>
+        <h1>更新 Revolution Edge</h1>
+        <p>保留已经登记的本机配对和站点授权，再重新加载此扩展。</p>
+        <label id="pair-label" hidden>已有配对读取不到时，选择本机的 edge-pair.txt
+            <input id="pair-file" type="file" accept=".txt,text/plain">
+        </label>
+        <label class="check"><input id="keep-revgame" type="checkbox">保留 RevGame 试玩页的自动绑定与输入授权</label>
+        <button id="upgrade" type="button">更新并自动重连</button>
+        <p id="result" role="status">正在检查已有认证…</p>
+    </main>
+</body>
+</html>

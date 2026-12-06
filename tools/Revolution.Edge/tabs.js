@@ -19,7 +19,7 @@ export function originPattern(url) {
 
 /** 浏览器动作由 worker 的标签页接口执行，公开网页脚本不能提供这些动作。 */
 export function isTabAction(name) {
-    return name.startsWith("web.tab.") || name.startsWith("web.tabs.");
+    return name.startsWith("web.tab.") || name.startsWith("web.tabs.") || name === "web.extension.reload";
 }
 
 /** 只返回当前会话登记的标签，指定未知的 ID 会拒绝执行。 */
@@ -38,6 +38,7 @@ function view(state, tab) {
         url: tab.url || null, pendingUrl: tab.pendingUrl || null, title: tab.title || null,
         status: tab.status ?? "unknown", active: tab.active, pinned: tab.pinned, muted: tab.mutedInfo?.muted ?? false,
         groupId: tab.groupId ?? -1, createdByTest: state.tabs[tab.id]?.created === true,
+        discarded: tab.discarded ?? false, autoDiscardable: tab.autoDiscardable ?? null,
         bound: state.target?.tabId === tab.id
     };
 }
@@ -122,28 +123,65 @@ async function navigate(tabId, args, release, signal) {
 /** 对会话中登记的网页执行一笔浏览器操作。worker 串行保存登记和页面绑定。 */
 export async function runTabAction(name, args, confirm, { state, save, release, bind, signal }) {
     if (name === "web.tabs.list") {
-        const allTabs = await chrome.tabs.query(args.windowId === undefined ? {} : { windowId: windowIdFor(state, args.windowId) });
-        return {
-            tabs: allTabs.filter(tab => state.tabs[tab.id] && !state.tabs[tab.id].closed).map(tab => view(state, tab)),
-            boundTabId: state.target?.tabId ?? null,
-            windowId: state.windowId
+        const allTabs = await chrome.tabs.query(args.windowId === undefined ? {} : { windowId: args.windowId });
+        const granted = new Set((await Promise.all(Object.keys(state.sites ?? {}).map(async origin =>
+            await chrome.permissions.contains({ origins: [originPattern(webUrl(origin))] }) ? origin : null))).filter(Boolean));
+        /** 已批准站点的网页出现在候选列表，不因此获得关闭、移动或导航许可。 */
+        const visible = tab => {
+            if (state.tabs[tab.id]) {
+                return !state.tabs[tab.id].closed;
+            }
+            if (!tab.url) {
+                return false;
+            }
+            const url = new URL(tab.url);
+            return granted.has(url.origin);
         };
+        return {
+            tabs: allTabs.filter(visible).map(tab => view(state, tab)),
+            boundTabId: state.target?.tabId ?? null,
+            windowId: state.windowId ?? null
+        };
+    }
+    if (name === "web.tab.bind") {
+        return bind(args);
     }
     if (name === "web.tab.open") {
         const url = webUrl(args.url).href;
+        const active = args.active ?? !args.bind;
+        /** 接单时登记真实浏览器标签。自动绑定失败可以回收本步自己创建的页面。 */
+        async function opened(tab) {
+            const result = await remember(state, tab, save);
+            if (!args.bind) {
+                return result;
+            }
+            try {
+                return { ...result, ...(await bind({ tabId: tab.id, waitFor: args.waitFor, timeoutMs: args.timeoutMs })), bound: true };
+            } catch (error) {
+                await chrome.tabs.remove(tab.id).catch(() => {});
+                state.tabs[tab.id].closed = true;
+                await save();
+                throw error;
+            }
+        }
         if (args.newWindow) {
             if (args.windowId !== undefined) {
                 throw new Error("新窗口由 Edge 分配 ID，请省略 windowId。");
             }
-            const window = await chrome.windows.create({ url, focused: args.active !== false });
+            const window = await chrome.windows.create({ url, focused: active });
             const tab = window.tabs?.[0] ?? (await chrome.tabs.query({ windowId: window.id }))[0];
             if (!tab) {
                 throw new Error("Edge 尚未返回新窗口中的标签页。");
             }
-            return remember(state, tab, save);
+            return opened(tab);
         }
-        const tab = await chrome.tabs.create({ url, windowId: windowIdFor(state, args.windowId), active: args.active !== false });
-        return remember(state, tab, save);
+        if (state.windowId === undefined || state.windowId === null) {
+            const window = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+            state.windowId = window.id;
+            state.windows.push(window.id);
+        }
+        const tab = await chrome.tabs.create({ url, windowId: windowIdFor(state, args.windowId), active });
+        return opened(tab);
     }
     if (name === "web.tabs.group") {
         const ids = [...new Set(args.tabIds)];
@@ -181,11 +219,11 @@ export async function runTabAction(name, args, confirm, { state, save, release, 
         await save();
         return { tabId, closed: true };
     }
-    if (name === "web.tab.bind") {
-        return bind(tabId, args);
-    }
     if (name === "web.tab.navigate") {
         const navigationStarted = await navigate(tabId, args, release, signal);
+        if (args.rebind) {
+            return { ...(await bind({ tabId, waitFor: args.waitFor, timeoutMs: args.timeoutMs })), navigationStarted, bound: true };
+        }
         return { ...view(state, await chrome.tabs.get(tabId)), navigationStarted };
     }
     if (name === "web.tab.duplicate") {

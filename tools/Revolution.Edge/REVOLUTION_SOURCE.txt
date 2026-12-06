@@ -1,3 +1,3 @@
 repository = https://github.com/Yokino337088/Revolution
-commit = 258ba250e12790520e7e6ed113c9bdf0443b857c
+commit = 63b38ad20f345004e743488f8e67384b8d13737d
 source = Plugin/edge
