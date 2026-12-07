@@ -110,15 +110,19 @@ async function lobbyFrame(page) {
   return hasPicture ? frame : null;
 }
 
-// 大厅绘出以后调整浏览器窗口，核对已有 WebGL 上下文的实际缓冲，防止把低分辨率画面拉满 4K。
+// 大厅绘出后从普通窗口切到 4K 再缩回，核对真实缓冲是否及时升到原生像素并恢复预算。
 async function checkDesktopResolution(page) {
-  await page.setViewportSize({ width: 3840, height: 2160 });
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector("#unity-canvas");
-    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    return canvas.clientWidth === 3840 && canvas.clientHeight === 2160
-      && gl?.drawingBufferWidth === 3840 && gl.drawingBufferHeight === 2160;
-  }, null, { timeout: 15_000 });
+  // 每项依次是 CSS 宽高和预期的 WebGL 缓冲宽高，设备像素比由测试上下文固定为 1。
+  const cases = [[1920, 1080, 1600, 900], [3840, 2160, 3840, 2160], [1920, 1080, 1600, 900]];
+  for (const [width, height, renderWidth, renderHeight] of cases) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(({ width, height, renderWidth, renderHeight }) => {
+      const canvas = document.querySelector("#unity-canvas");
+      const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+      return canvas.clientWidth === width && canvas.clientHeight === height
+        && gl?.drawingBufferWidth === renderWidth && gl.drawingBufferHeight === renderHeight;
+    }, { width, height, renderWidth, renderHeight }, { timeout: 15_000 });
+  }
 }
 
 // 通过普通网页入口启动正式包，等关键请求和首屏画面一同就绪。异常或到期保留失败截图。
@@ -133,6 +137,13 @@ async function smoke(site, screenshot) {
   try {
     browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
     page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+    // 托管 CI 的 CPU 核数会变化。固定报告的硬件信息，让 4K 路径每次都进入验收。
+    await page.addInitScript(() => {
+      Object.defineProperties(navigator, {
+        hardwareConcurrency: { value: 8 },
+        deviceMemory: { value: 8 },
+      });
+    });
     let error;
     page.on("pageerror", problem => { error ??= problem.message; });
     page.on("response", response => {
@@ -176,7 +187,7 @@ async function smoke(site, screenshot) {
             throw new Error(error || await banner.textContent());
           }
           await writeFile(screenshot, frame);
-          console.log(`Chromium 大厅首屏已绘制，${totalFiles} 个启动请求完成，4K 绘制缓冲验证通过，耗时 ${((Date.now() - start) / 1000).toFixed(1)} 秒。`);
+          console.log(`Chromium 大厅首屏已绘制，${totalFiles} 个启动请求完成，普通窗口、4K 和恢复预算验证通过，耗时 ${((Date.now() - start) / 1000).toFixed(1)} 秒。`);
           return;
         }
       }

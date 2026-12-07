@@ -52,25 +52,32 @@ test("同一份正式构建生成独立测试页，两个入口使用相同文�
     assert.deepEqual(readdirSync(join(site, "automation")), ["index.html"]);
 });
 
-test("正式根地址按桌面物理分辨率绘制，获准的测试启动把 Unity 存档留在内存", () => {
+test("正式模板按设备和窗口大小分配像素，获准的测试启动使用内存存档", () => {
     const template = readFileSync(new URL(
         "../../RevGame_Client/UnityProject/RevGame.Unity/Assets/WebGLTemplates/RevGameFullscreen/index.html", import.meta.url), "utf8");
     const script = template.match(/<script>([\s\S]+)<\/script>/)[1]
         .replace(/#if\b[^\n]*\n[\s\S]*?#endif[^\n]*\n/g, "")
         .replace(/\{\{\{ JSON\.stringify\(\w+\) \}\}\}/g, '"RevGame"')
         .replace(/\{\{\{ [A-Z_]+ \}\}\}/g, "fixture.js");
-    /** 模拟高 DPI 桌面上的真实加载器回调，观察初始画布和传给 Unity 的启动参数。 */
-    function startup(testRequested, marker = "available") {
+    /** 模拟网页启动，保留画布事件入口供调整窗口和发送 Unity 档位。 */
+    function startup({ testRequested = false, marker = "available", dpr = 2, cores = 8, memory = 8, touch = false } = {}) {
         const url = new URL("https://yokino337088.github.io/RevGame/");
-        const canvas = { getBoundingClientRect: () => ({ width: 1920, height: 1080 }), addEventListener() {},
+        // 固定 CSS 大小起步。测试跨窗口时修改这里，再触发正式的 resize 监听。
+        const viewport = { width: 1920, height: 1080 };
+        // 记录实际注册的大小变化和战斗档位回调。
+        const events = new Map();
+        const canvas = { getBoundingClientRect: () => viewport, addEventListener: (type, listener) => events.set(type, listener),
             setAttribute(key, value) { this[key] = value; } };
         const element = { addEventListener() {} };
         let loader;
         let configuration;
         const context = {
-            URL, location: url, devicePixelRatio: 2,
-            matchMedia: query => ({ matches: query === "(resolution: 2dppx)", addEventListener() {} }),
-            revGameAutomationStart: testRequested, addEventListener() {},
+            URL, location: url, devicePixelRatio: dpr,
+            navigator: { hardwareConcurrency: cores, deviceMemory: memory },
+            matchMedia: query => ({ matches: query === "(pointer: coarse)" && touch, addEventListener() {} }),
+            revGameAutomationStart: testRequested,
+            addEventListener: (type, listener) => events.set(type, listener),
+            requestAnimationFrame: callback => callback(),
             document: {
                 baseURI: url.href, body: { append(node) { loader = node; } }, addEventListener() {},
                 querySelector(selector) {
@@ -90,16 +97,32 @@ test("正式根地址按桌面物理分辨率绘制，获准的测试启动把 U
         vm.runInNewContext(script, context);
         loader.onload();
         assert.equal(context.location.href, url.href);
-        return { configuration, canvas };
+        return { configuration, canvas, viewport, events };
     }
-    const ordinary = startup(false);
+    const ordinary = startup();
     assert.equal(ordinary.canvas.width, 3840);
     assert.equal(ordinary.canvas.height, 2160);
     assert.equal(ordinary.configuration.arguments, undefined);
     assert.equal(ordinary.configuration.unityFileSystemInit, undefined);
-    const isolated = startup(true);
+    const isolated = startup({ testRequested: true });
     assert.deepEqual(Array.from(isolated.configuration.arguments), ["-revTestSession"]);
     assert.equal(isolated.canvas["data-rev-automation"], "enabled");
     assert.equal(typeof isolated.configuration.unityFileSystemInit, "function");
-    assert.equal(startup(false, "isolated").canvas["data-rev-automation"], "enabled");
+    assert.equal(startup({ marker: "isolated" }).canvas["data-rev-automation"], "enabled");
+
+    // 原生 1080p、CPU 或内存受限的高 DPI 桌面、触屏分别保留 900p 上限。
+    for (const options of [{ dpr: 1 }, { cores: 4 }, { memory: 4 }, { touch: true }]) {
+        const { canvas } = startup(options);
+        assert.deepEqual([canvas.width, canvas.height], [1600, 900]);
+    }
+
+    // 战斗档位在 4K 下已收到。窗口缩小时使用该档，收到退场信号后恢复默认。
+    ordinary.events.get("revgame:pixel-budget")({ detail: 1280 * 720 });
+    assert.deepEqual([ordinary.canvas.width, ordinary.canvas.height], [3840, 2160]);
+    ordinary.viewport.width = 960;
+    ordinary.viewport.height = 540;
+    ordinary.events.get("resize")();
+    assert.deepEqual([ordinary.canvas.width, ordinary.canvas.height], [1280, 720]);
+    ordinary.events.get("revgame:pixel-budget")({ detail: 0 });
+    assert.deepEqual([ordinary.canvas.width, ordinary.canvas.height], [1600, 900]);
 });

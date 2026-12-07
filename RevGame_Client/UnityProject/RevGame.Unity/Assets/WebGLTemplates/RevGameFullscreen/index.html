@@ -147,16 +147,21 @@
         quitGame();
       });
 
-      // 触控设备默认使用 900p 的像素预算，战斗可以切到已有的省电或高画质档。
+      // 普通窗口和受限设备默认使用 900p 的预算，战斗可以切到已有的省电或高画质档。
       const defaultPixelBudget = 1600 * 900;
-      // 桌面默认按物理像素绘制，上限覆盖 4K 和常见超宽屏，限制异常大视口的显存开销。
+      // 从 2560×1080 的物理像素量起开放大画布高清，1080p 和 1200p 普通窗口继续按原预算绘制。
+      const largeViewportPixels = 2560 * 1080;
+      // 大画布高清上限覆盖 4K 和常见超宽屏，限制异常大视口的显存开销。
       const desktopPixelBudget = 4096 * 2160;
       // 极宽或极高的窗口也限制单边像素，避免面积合规但尺寸过长。
       const maxRenderSide = 8192;
-      // 用浏览器报告的主要输入类型区分触屏预算和桌面预算。
+      // 主要用触屏的浏览器继续使用原预算，例如手机在高设备像素比下全屏。
       const touchDisplay = window.matchMedia("(pointer: coarse)");
-      // 当前触屏绘制像素预算，退出战斗后由 Unity 恢复为默认值。
-      let touchPixelBudget = defaultPixelBudget;
+      // 沿用 Unity Web 战斗初始省电档的门槛。浏览器未提供某项信息时，只使用已知的另一项。
+      const constrainedDevice = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4)
+        || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
+      // 保存 Unity 当前选中的预算。即使在高清窗口里收到切档，缩回普通窗口也会应用该档。
+      let battlePixelBudget = defaultPixelBudget;
       // 同一浏览器帧只安排一次缓冲更新。
       let renderResizePending = false;
 
@@ -171,8 +176,10 @@
         const pixelRatio = window.devicePixelRatio || 1;
         const nativeWidth = Math.max(1, Math.round(width * pixelRatio));
         const nativeHeight = Math.max(1, Math.round(height * pixelRatio));
-        const pixelBudget = touchDisplay.matches ? touchPixelBudget : desktopPixelBudget;
-        const scale = Math.min(1, Math.sqrt(pixelBudget / (nativeWidth * nativeHeight)),
+        const nativePixels = nativeWidth * nativeHeight;
+        const useDesktopBudget = !touchDisplay.matches && !constrainedDevice && nativePixels >= largeViewportPixels;
+        const pixelBudget = useDesktopBudget ? desktopPixelBudget : battlePixelBudget;
+        const scale = Math.min(1, Math.sqrt(pixelBudget / nativePixels),
           maxRenderSide / nativeWidth, maxRenderSide / nativeHeight);
         const renderWidth = Math.max(1, Math.floor(nativeWidth * scale));
         const renderHeight = Math.max(1, Math.floor(nativeHeight * scale));
@@ -213,15 +220,15 @@
       window.addEventListener("resize", queueRenderResize);
       touchDisplay.addEventListener("change", queueRenderResize);
 
-      // 保留 Unity 的触屏战斗档位协议，零表示回到默认值。桌面使用独立的高清预算。
+      // 保留 Unity 的战斗档位协议，零表示退场后恢复默认预算。
       canvas.addEventListener("revgame:pixel-budget", event => {
         const requested = event.detail === 0 ? defaultPixelBudget : event.detail;
         if ((requested !== 1280 * 720 && requested !== defaultPixelBudget && requested !== 1920 * 1080)
-            || requested === touchPixelBudget)
+            || requested === battlePixelBudget)
         {
           return;
         }
-        touchPixelBudget = requested;
+        battlePixelBudget = requested;
         queueRenderResize();
       });
 
