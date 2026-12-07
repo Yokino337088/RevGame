@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1446862087
+CRC: 2863170745
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7376df2a40081cae09f57a90e2907bd5
+    Hash: 802cde12feb4d2e63c41a0155a2fdd48
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 51c75e032a7a3a30c5202d42d5ade2e8
+    Hash: 12841097a0c997e2a376f3424f05907f
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7376df2a40081cae09f57a90e2907bd5
+    Hash: 802cde12feb4d2e63c41a0155a2fdd48
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -88,6 +88,7 @@ Assets:
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 Dependencies:
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

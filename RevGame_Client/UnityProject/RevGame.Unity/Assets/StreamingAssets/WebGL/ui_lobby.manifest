@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 446166049
+CRC: 2484670795
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0743a6f111614edad964e71342633a20
+    Hash: 0bf3d1d5d75451c773b61e50ff66540d
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 44078ffdd9187fa780d42bce7b0be9c9
+    Hash: a2b8c5f77be80b535cc66ad1717e7ac8
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0743a6f111614edad964e71342633a20
+    Hash: 0bf3d1d5d75451c773b61e50ff66540d
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -25,8 +25,6 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 36eed134b1e2e084fa2d648bc1fc3d40, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
@@ -36,6 +34,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 36eed134b1e2e084fa2d648bc1fc3d40, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -70,7 +70,8 @@ Assets:
 - Assets/GameRes/UI/Panel/HomePanel.prefab
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uichapterselect
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_background
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/ui_chapterselect

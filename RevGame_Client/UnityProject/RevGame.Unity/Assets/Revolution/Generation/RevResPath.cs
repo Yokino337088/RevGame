@@ -94,6 +94,8 @@ namespace Revolution
         public const string Art_Story = "Art/Story/";
         public const string Art_UI = "Art/UI/";
         public const string Art_UI_BattleHud = "Art/UI/BattleHud/";
+        public const string Art_UI_ChapterReward = "Art/UI/ChapterReward/";
+        public const string Art_UI_ChapterSelect = "Art/UI/ChapterSelect/";
         public const string Art_UI_EndlessMenu = "Art/UI/EndlessMenu/";
         public const string Art_UI_Gal = "Art/UI/Gal/";
         public const string Art_UI_Loading = "Art/UI/Loading/";

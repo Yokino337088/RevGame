@@ -1,0 +1,23 @@
+ManifestFileVersion: 0
+CRC: 157813273
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 8c4b8b709e3cc8d897827eb14ab6bfcc
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 5e762ccb57c4caaabbb5a4199ac82c23
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 8c4b8b709e3cc8d897827eb14ab6bfcc
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameShader/UI/ChapterNightSky.shader
+- Assets/GameRes/Material/UI/ChapterNightSkyBackdrop.mat
+Dependencies: []

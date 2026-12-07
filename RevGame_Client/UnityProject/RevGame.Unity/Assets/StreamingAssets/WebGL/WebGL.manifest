@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 510699415
+CRC: 816713802
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -345,6 +345,7 @@ AssetBundleManifest:
         Dependency_3: font_cjk
         Dependency_4: config_piece_art
         Dependency_5: material_cards
+        Dependency_6: atlas_uichapterreward
     Info_93:
       Name: ui_settings
       Dependencies:
@@ -364,7 +365,8 @@ AssetBundleManifest:
         Dependency_1: atlas_uibattle
         Dependency_2: material_ui
         Dependency_3: font_cjk
-        Dependency_4: material_background
+        Dependency_4: atlas_uichapterselect
+        Dependency_5: ui_chapterselect
     Info_96:
       Name: battle_units
       Dependencies:
@@ -476,4 +478,13 @@ AssetBundleManifest:
         Dependency_2: atlas_duelreplay
     Info_121:
       Name: boss_showcase_masks
+      Dependencies: {}
+    Info_122:
+      Name: atlas_uichapterselect
+      Dependencies: {}
+    Info_123:
+      Name: ui_chapterselect
+      Dependencies: {}
+    Info_124:
+      Name: atlas_uichapterreward
       Dependencies: {}

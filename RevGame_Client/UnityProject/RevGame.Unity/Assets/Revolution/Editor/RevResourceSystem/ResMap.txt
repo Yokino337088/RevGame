@@ -338,6 +338,8 @@ Art/Status/EyeBlink/EyeBlink_01|atlas_boardstatus|EyeBlink_01
 Art/Status/EyeBlink/EyeBlink_02|atlas_boardstatus|EyeBlink_02
 Art/Status/EyeBlink/EyeBlink_03|atlas_boardstatus|EyeBlink_03
 Art/UI/BattleHud/BattleInfoPlate|atlas_uibattle|BattleInfoPlate
+Art/UI/ChapterReward/ChapterRewardIcons|atlas_uichapterreward|ChapterRewardIcons
+Art/UI/ChapterSelect/ChapterPreviews|atlas_uichapterselect|ChapterPreviews
 Art/UI/EndlessMenu/EndlessAction|atlas_endlessmenu|EndlessAction
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessFormationArrow|atlas_endlessmenu|EndlessFormationArrow
@@ -455,6 +457,8 @@ Atlases/SceneBackdrop_0fc7e394Atlas|background_chapter01_tutorial|SceneBackdrop_
 Atlases/TownBakeryAtlas|atlas_townbakeryatlas|TownBakeryAtlas
 Atlases/TownMarketAtlas|atlas_townmarketatlas|TownMarketAtlas
 Atlases/UIBattle|atlas_uibattle|UIBattle
+Atlases/UIChapterReward|atlas_uichapterreward|UIChapterReward
+Atlases/UIChapterSelect|atlas_uichapterselect|UIChapterSelect
 Atlases/UIGalCottage|atlas_uigalcottage|UIGalCottage
 Atlases/UILoading|atlas_uiloading|UILoading
 Atlases/UIMenus|atlas_uimenus|UIMenus
@@ -693,6 +697,7 @@ GameShader/Pvp/PvpDuelArenaEnergy|shared_shaders|PvpDuelArenaEnergy
 GameShader/Pvp/PvpDuelStrike|shared_shaders|PvpDuelStrike
 GameShader/Pvp/PvpGoBoard|shared_shaders|PvpGoBoard
 GameShader/UI/ArcanePanel|shared_shaders|ArcanePanel
+GameShader/UI/ChapterNightSky|ui_chapterselect|ChapterNightSky
 GameShader/UI/DuelPreparationRift|shared_shaders|DuelPreparationRift
 GameShader/UI/DuelPreparationSigil|shared_shaders|DuelPreparationSigil
 GameShader/UI/LoadingPortalEffect|ui_loading|LoadingPortalEffect
@@ -786,6 +791,7 @@ Material/Pieces/ArcanePiece|material_pieces|ArcanePiece
 Material/Pvp/Board/PvpIvoryBoard|pvp_arena|PvpIvoryBoard
 Material/Pvp/Board/PvpTemple|pvp_arena|PvpTemple
 Material/UI/ArcanePanel|material_ui|ArcanePanel
+Material/UI/ChapterNightSkyBackdrop|ui_chapterselect|ChapterNightSkyBackdrop
 Material/UI/LoadingPortal|ui_loading|LoadingPortal
 Material/UI/PvpDuelPrep/DuelRift|ui_pvp_duelprep|DuelRift
 Material/UI/PvpDuelPrep/DuelSigil|ui_pvp_duelprep|DuelSigil

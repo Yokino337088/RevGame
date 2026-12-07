@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3462699249
+CRC: 2534428131
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b8faf9c52cc4882201071eaf59722c8e
+    Hash: 82c4a3dd0ca882469c6512f3eb188b32
   TypeTreeHash:
     serializedVersion: 2
     Hash: 657dbae12dc7c5fa08816a0f36d2bb09
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: b8faf9c52cc4882201071eaf59722c8e
+    Hash: 82c4a3dd0ca882469c6512f3eb188b32
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -70,7 +70,8 @@ Assets:
 - Assets/GameRes/UI/Panel/HomePanel.prefab
 Dependencies:
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterselect
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_background
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_chapterselect
