@@ -295,12 +295,13 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>棋盘输入查询此值；弹窗未关闭时不允许透过 UI 误落子。</summary>
+        /// <summary>棋盘输入查询此值，确认框和全屏结算出现时阻止底层操作。</summary>
         public bool IsModalOpen
         {
             get
             {
-                return (_confirm != null && _confirm.activeSelf) || (_invite != null && _invite.activeSelf) || DefeatVisible || !_battleVisible || _battleTransition;
+                return (_confirm != null && _confirm.activeSelf) || (_invite != null && _invite.activeSelf) ||
+                    (_outcomeBackdrop != null && _outcomeBackdrop.activeSelf) || DefeatVisible || !_battleVisible || _battleTransition;
             }
         }
 
@@ -805,7 +806,7 @@ namespace RevGame.Pvp
             _matchAtlases.Clear();
         }
 
-        /// <summary>直接销毁界面时也撤销确认；等待方根据版本停止执行业务。</summary>
+        /// <summary>直接销毁界面时撤销确认与结算资源，版本变化会阻止异步回调再次显示。</summary>
         protected override void OnRelease()
         {
             StopDuelChallenge();
@@ -813,6 +814,8 @@ namespace RevGame.Pvp
             _leaseVersion++;
             _confirmationQueue?.Dispose();
             _confirmationQueue = null;
+            _countTween?.Kill(false);
+            ReleaseVictoryArt();
         }
     }
 }

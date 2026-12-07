@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using RevGame.UI;
+using RevGame.View;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -62,14 +63,20 @@ namespace RevGame.Pvp
         private int _feedbackVersion, _speechVersion, _hintVersion, _moveCursor, _captures, _eyeVersion;
         /// <summary>保存下一个嘲讽，供对战界面读取。</summary>
         private float _nextTaunt;
-        /// <summary>跟踪对战界面的计数中是否成立；跟踪对战界面的结算中是否成立。</summary>
+        /// <summary>分别表示棋盘正在清点和仍在展示终局演出，用于控制棋盘结算动作。</summary>
         private bool _counting, _settling;
         /// <summary>负责显示结果标题的文字控件。</summary>
         private Text _outcomeTitle;
-        /// <summary>单独控制文字透明度，结算标题淡入淡出时底色始终不透明。</summary>
+        /// <summary>让立绘和标题同步淡入淡出，组外的结算底色始终不透明。</summary>
         private CanvasGroup _outcomeGroup;
         /// <summary>胜负大字背后的全屏黑底，随对局面板创建，演出停止或复用时隐藏。</summary>
         private GameObject _outcomeBackdrop;
+        /// <summary>九路围棋胜利时显示现有鸦鸦立绘。Image 只持有本次结算使用的图集 Sprite 副本。</summary>
+        private Image _outcomeArt;
+        /// <summary>胜利标题入场结束后显示的返厅与查看结算按钮组，随胜利页一起隐藏。</summary>
+        private GameObject _victoryActions;
+        /// <summary>从胜局确认起借用的决斗图集。胜利演出结束、棋局重置或离场时归还。</summary>
+        private GameSpriteAtlasService.ScopedAtlasLease _victoryAtlas;
         /// <summary>结果停留，单位为秒。</summary>
         private const float OutcomeHoldSeconds = 1.5f;
         /// <summary>积分提示，单位为秒。</summary>
@@ -140,7 +147,7 @@ namespace RevGame.Pvp
 #endif
         }
 
-        /// <summary>建立独立的全屏底色和居中文字，文字复用已有结果文字的字体与材质。</summary>
+        /// <summary>为胜负演出建立全屏底色及共用内容组，独立布置立绘和复用字体的标题。</summary>
         private void BindOutcomeTitle()
         {
             _outcomeBackdrop = new GameObject("outcomeBackdrop", typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
@@ -150,25 +157,81 @@ namespace RevGame.Pvp
             GameMobileLayout.UseBlackBackdrop(backdrop);
             Show(_outcomeBackdrop, false);
 
-            _outcomeTitle = Instantiate(_resultText, transform, false);
+            var content = new GameObject("outcomeContent", typeof(RectTransform), typeof(CanvasGroup)) { layer = gameObject.layer };
+            var contentRect = (RectTransform)content.transform;
+            contentRect.SetParent(transform, false);
+            GameMobileLayout.StretchToParent(contentRect);
+            _outcomeGroup = content.GetComponent<CanvasGroup>();
+            _outcomeGroup.blocksRaycasts = false;
+
+            var art = new GameObject("victoryArt", typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
+            _outcomeArt = art.GetComponent<Image>();
+            _outcomeArt.rectTransform.SetParent(contentRect, false);
+            PvpTutorialControls.SetRect(_outcomeArt.rectTransform, .13f, .055f, .53f, .945f);
+            _outcomeArt.preserveAspect = true;
+            _outcomeArt.raycastTarget = false;
+            _outcomeArt.enabled = false;
+
+            _outcomeTitle = Instantiate(_resultText, contentRect, false);
             _outcomeTitle.name = "outcomeTitle";
             _outcomeTitle.raycastTarget = false;
             _outcomeTitle.alignment = TextAnchor.MiddleCenter;
             _outcomeTitle.resizeTextForBestFit = false;
             _outcomeTitle.fontSize = 112;
-            var rect = _outcomeTitle.rectTransform;
-            rect.anchorMin = new Vector2(.2f, .36f);
-            rect.anchorMax = new Vector2(.8f, .64f);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
             if (!_outcomeTitle.TryGetComponent(out Outline outline))
             {
                 outline = _outcomeTitle.gameObject.AddComponent<Outline>();
             }
             outline.effectColor = new Color(.07f, .05f, .08f, 1f);
             outline.effectDistance = new Vector2(4f, -4f);
-            _outcomeGroup = _outcomeTitle.gameObject.AddComponent<CanvasGroup>();
-            _outcomeGroup.blocksRaycasts = false;
-            Show(_outcomeTitle.gameObject, false);
+            BindOutcomeActions(contentRect);
+            Show(content, false);
+        }
+
+        /// <summary>复用对局按钮样式装配两个结果页的动作。返回大厅走现有退场入口。</summary>
+        private void BindOutcomeActions(RectTransform victory)
+        {
+            RectTransform actions = PvpTutorialControls.Rect("actions", victory, 0f, 0f, 1f, 1f);
+            _victoryActions = actions.gameObject;
+            _victoryActions.layer = gameObject.layer;
+            PvpTutorialControls.Button("returnHome", _back, actions, "返回大厅", .55f, .19f, .72f, .265f, Back);
+            PvpTutorialControls.Button("viewScore", _back, actions, "查看结算", .74f, .19f, .91f, .265f, FinishOutcome);
+            PvpTutorialControls.Button("returnHome", _back, _defeat.transform, "返回大厅", .76f, .22f, .93f, .29f, Back);
+            Show(_victoryActions, false);
+        }
+
+        /// <summary>收起演出并先解除 Image 引用，再归还当前胜局占用的立绘资源。</summary>
+        private void HideOutcome()
+        {
+            Show(_outcomeGroup.gameObject, false);
+            Show(_outcomeBackdrop, false);
+            Show(_victoryActions, false);
+            ReleaseVictoryArt();
+        }
+
+        /// <summary>离开全屏演出并恢复原来的计分和复盘操作。败北演出退场时由刷新继续显示败北页。</summary>
+        private void FinishOutcome()
+        {
+            HideOutcome();
+            _settling = false;
+            RefreshView();
+        }
+
+        /// <summary>释放图集 Sprite 副本和图集租约。直接销毁或等待加载时也允许调用。</summary>
+        private void ReleaseVictoryArt()
+        {
+            if (_outcomeArt != null)
+            {
+                Sprite sprite = _outcomeArt.sprite;
+                _outcomeArt.enabled = false;
+                _outcomeArt.sprite = null;
+                if (sprite != null)
+                {
+                    Destroy(sprite);
+                }
+            }
+            _victoryAtlas?.Dispose();
+            _victoryAtlas = null;
         }
 
         /// <summary>归还匹配音效。</summary>
@@ -199,8 +262,7 @@ namespace RevGame.Pvp
             _feedbackVersion = _speechVersion = _hintVersion = 0;
             _nextTaunt = 0;
             _counting = _settling = false;
-            Show(_outcomeTitle.gameObject, false);
-            Show(_outcomeBackdrop, false);
+            HideOutcome();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             CompletedSoundMask = 0;
             LastCue = "";
@@ -421,30 +483,37 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>使用房间快照中的计分文案开始本局结算演出，棋盘计分仍读取权威模型。</summary>
+        /// <summary>开始本局结算。胜局可在棋盘清点期间借用已有立绘，计分始终读取权威模型。</summary>
         private void BeginResult(PvpService service, GoCore core)
         {
             _countCore = core;
             _countTween?.Kill(false);
+            HideOutcome();
             _settling = true;
-            Sequence sequence = DOTween.Sequence().SetUpdate(true);
-            _countTween = sequence;
-            if (core.EndReason == GoEndReason.Scored)
+            int version = _leaseVersion;
+            // 双人共屏用胜方名称展示胜局。平局和本方败北继续使用各自的结果表现。
+            if (core.Winner != GoSide.Empty && (core.Winner == service.MySide || service.MySide == GoSide.Empty))
             {
-                if (core.AutomaticScoring)
-                {
-                    string notice = core.PlacementLimitReached ? "落子已满 · 强制结算" : "双方停一手 · 自动计分";
-                    PvpNoticePanel.ShowMessage(notice, ScoreNoticeSeconds);
-                    // 顶部弹幕先进入并退场，再开始逐棋子表现。规则在本手已经完成结算。
-                    sequence.AppendInterval(ScoreNoticeSeconds + .25f);
-                }
-                AppendScoreCount(sequence, core);
+                _victoryAtlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas("DuelHud");
             }
-            else
+            if (core.EndReason != GoEndReason.Scored)
             {
                 Set(_resultText, service.RoomSnapshot.ResultText);
+                ShowOutcomeAsync(service, core, version).Forget();
+                return;
             }
-            AppendOutcome(sequence, service, core);
+
+            Sequence sequence = DOTween.Sequence().SetUpdate(true);
+            _countTween = sequence;
+            if (core.AutomaticScoring)
+            {
+                string notice = core.PlacementLimitReached ? "落子已满 · 强制结算" : "双方停一手 · 自动计分";
+                PvpNoticePanel.ShowMessage(notice, ScoreNoticeSeconds);
+                // 顶部弹幕先退场，再开始逐棋子表现。权威规则在本手已经完成结算。
+                sequence.AppendInterval(ScoreNoticeSeconds + .25f);
+            }
+            AppendScoreCount(sequence, core);
+            sequence.OnComplete(() => ShowOutcomeAsync(service, core, version).Forget());
         }
 
         /// <summary>执行 Append 积分数量，处理本次对战界面操作。</summary>
@@ -481,44 +550,86 @@ namespace RevGame.Pvp
             });
         }
 
-        /// <summary>计分结束后显示全屏黑底，胜负标题弹入、停留并退场，随后交回对局结算控件。</summary>
-        private void AppendOutcome(Sequence sequence, PvpService service, GoCore core)
+        /// <summary>计分或即时终局后等待本局立绘，并保证迟到的加载结果不能显示到下一局。</summary>
+        private async RevTask ShowOutcomeAsync(PvpService service, GoCore core, int version)
+        {
+            var atlas = _victoryAtlas;
+            if (atlas != null)
+            {
+                try
+                {
+                    await atlas.WaitReadyAsync();
+                    if (IsCurrentOutcome(core, version))
+                    {
+                        _outcomeArt.sprite = atlas.GetPackedSprite("DuelVictoryArt");
+                        _outcomeArt.enabled = true;
+                    }
+                }
+                catch (Exception error)
+                {
+                    if (IsCurrentOutcome(core, version))
+                    {
+                        // 单张画面资源异常时把结算标题和后续复盘操作交给玩家。
+                        RevLog.Warn("围棋胜利立绘加载失败：" + error.Message, "PvP");
+                        ReleaseVictoryArt();
+                    }
+                }
+            }
+            if (IsCurrentOutcome(core, version))
+            {
+                PlayOutcome(service, core);
+            }
+        }
+
+        /// <summary>确认异步加载仍属于当前面板租约及当前正在演出的棋局。</summary>
+        private bool IsCurrentOutcome(GoCore core, int version)
+        {
+            return this != null && _opening && version == _leaseVersion && ReferenceEquals(_countCore, core);
+        }
+
+        /// <summary>用黑底显示胜负内容。胜利页在标题入场后等玩家选择，败北大字退场后交给败北页。</summary>
+        private void PlayOutcome(PvpService service, GoCore core)
         {
             bool draw = core.Winner == GoSide.Empty;
             bool won = !draw && core.Winner == service.MySide;
+            bool showVictoryPage = !draw && (won || service.MySide == GoSide.Empty);
             _outcomeTitle.text = draw ? "和棋" : service.MySide == GoSide.Empty
                 ? core.Winner == GoSide.Black ? "黑方胜" : "白方胜"
                 : won ? "胜利" : "败北";
             _outcomeTitle.color = draw || won || service.MySide == GoSide.Empty ? new Color(1f, .83f, .45f) : new Color(1f, .64f, .70f);
             RectTransform rect = _outcomeTitle.rectTransform;
+            bool hasArt = _outcomeArt.enabled;
+            PvpTutorialControls.SetRect(rect, hasArt ? .50f : .2f, .36f, hasArt ? .96f : .8f, .64f);
             rect.localScale = Vector3.one * .25f;
             _outcomeGroup.alpha = 0;
+            _outcomeGroup.blocksRaycasts = showVictoryPage;
+            Sequence sequence = DOTween.Sequence().SetUpdate(true);
+            _countTween = sequence;
             sequence.AppendCallback(() =>
             {
                 // 顶层提示在独立画布上，胜负交付时收掉仍可见的对局提示。
                 RevUI.Close<PvpNoticePanel>();
                 // 先铺黑底，再把标题提到同一画布最上方。标题透明度变化时下面仍是纯黑。
                 _outcomeBackdrop.transform.SetAsLastSibling();
-                rect.SetAsLastSibling();
+                _outcomeGroup.transform.SetAsLastSibling();
                 Show(_outcomeBackdrop, true);
-                Show(_outcomeTitle.gameObject, true);
+                Show(_outcomeGroup.gameObject, true);
                 if (core.EndReason != GoEndReason.Scored)
                 {
                     PlayMatchSound(ResultSound, .52f);
                 }
             });
             sequence.Append(rect.DOScale(1f, .34f).SetEase(Ease.OutBack))
-                .Join(_outcomeGroup.DOFade(1f, .18f))
-                .AppendInterval(OutcomeHoldSeconds)
+                .Join(_outcomeGroup.DOFade(1f, .18f));
+            if (showVictoryPage)
+            {
+                sequence.AppendCallback(() => Show(_victoryActions, true));
+                return;
+            }
+            sequence.AppendInterval(OutcomeHoldSeconds)
                 .Append(rect.DOScale(.25f, .25f).SetEase(Ease.InBack))
                 .Join(_outcomeGroup.DOFade(0f, .23f))
-                .OnComplete(() =>
-                {
-                    Show(_outcomeTitle.gameObject, false);
-                    Show(_outcomeBackdrop, false);
-                    _settling = false;
-                    RefreshView();
-                });
+                .OnComplete(FinishOutcome);
         }
 
         /// <summary>渲染数量。</summary>

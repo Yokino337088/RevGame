@@ -111,6 +111,7 @@ namespace RevGame.Pvp
                     ["eligible"] = Service.CanChallengeDuel, ["ready"] = Service.DuelBothReady, ["frame"] = state.Frame,
                     ["fighting"] = state.Frame >= 5, ["result"] = state.Result, ["hash"] = state.Hash, ["error"] = Service.DuelError,
                     ["resultBackdropFillsScreen"] = BlackBackdropFillsScreen(view?.HudPanel?.transform, "ResultBackdrop"),
+                    ["victoryArt"] = VisibleSpriteName(view?.HudPanel?.transform.Find("Result/Victory/Art")?.GetComponent<Image>()),
                     ["firstX"] = state.FirstX, ["secondX"] = state.SecondX,
                     ["airborne"] = state.FirstY > 0, ["firstY"] = state.FirstY,
                     ["bothPlaying"] = view != null && view.FirstAnimator.IsPlaying && view.SecondAnimator.IsPlaying,

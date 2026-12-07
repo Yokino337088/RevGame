@@ -146,6 +146,7 @@ namespace RevGame.Pvp
             string outcome = panel?.VisibleOutcome ?? "";
             Transform panelRoot = panel?.transform;
             var card = panelRoot?.Find("confirm/card")?.GetComponent<Image>();
+            var victoryArt = panelRoot?.Find("outcomeContent/victoryArt")?.GetComponent<Image>();
             return new Dictionary<string, object>
             {
                 ["portrait"] = panel?.PortraitVisible ?? false,
@@ -202,6 +203,10 @@ namespace RevGame.Pvp
                 ["outcome"] = outcome,
                 ["outcomeVisible"] = outcome.Length > 0,
                 ["outcomeBackdropFillsScreen"] = BlackBackdropFillsScreen(panelRoot, "outcomeBackdrop"),
+                ["victoryPage"] = panelRoot?.Find("outcomeContent/actions")?.gameObject.activeInHierarchy ?? false,
+                ["victoryArt"] = VisibleSpriteName(victoryArt),
+                ["victoryArtPacked"] = victoryArt != null && victoryArt.isActiveAndEnabled &&
+                    victoryArt.sprite != null && victoryArt.sprite.packed,
                 ["scoreConfirmation"] = panel?.ScoreConfirmationVisible ?? false,
                 ["replayVisible"] = panel?.ReplayVisible ?? false,
                 ["notice"] = RevUI.Get<PvpNoticePanel>()?.VisibleMessage ?? "",
@@ -215,6 +220,18 @@ namespace RevGame.Pvp
                 ["tableLoaded"] = RevDataTableManager.IsLoaded<PvpYayaLineTable>(),
                 ["yayaTableRows"] = PvpYayaLineTable.Instance?.All.Count ?? 0
             };
+        }
+
+        /// <summary>读取已激活立绘的原始资源名。图集克隆后缀不参与资源同一性的检查。</summary>
+        private static string VisibleSpriteName(Image image)
+        {
+            if (image == null || !image.isActiveAndEnabled || image.sprite == null)
+            {
+                return "";
+            }
+            const string suffix = "(Clone)";
+            string name = image.sprite.name;
+            return name.EndsWith(suffix, System.StringComparison.Ordinal) ? name.Substring(0, name.Length - suffix.Length) : name;
         }
 
         /// <summary>从已激活的 Image 验证默认纯黑底与屏幕覆盖范围。查询不打开界面、不改布局。</summary>
