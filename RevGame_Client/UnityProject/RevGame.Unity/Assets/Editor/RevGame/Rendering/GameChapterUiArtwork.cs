@@ -42,28 +42,7 @@ namespace RevGame.Editor
         /// <summary>在线编辑器中执行本次的导入、预制体保存和局部图集配方，输出真实资产路径。</summary>
         public static object Prepare()
         {
-            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
-            if (shader == null)
-            {
-                throw new InvalidOperationException("选关背景 Shader 未通过导入");
-            }
-            if (ShaderUtil.ShaderHasError(shader))
-            {
-                string errors = string.Join("；", ShaderUtil.GetShaderMessages(shader)
-                    .Select(message => $"{message.line} 行 {message.message}"));
-                throw new InvalidOperationException("选关背景编译失败：" + errors);
-            }
-            Material material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
-            if (material == null)
-            {
-                material = new Material(shader);
-                AssetDatabase.CreateAsset(material, MaterialPath);
-            }
-            else if (material.shader != shader)
-            {
-                material.shader = shader;
-                EditorUtility.SetDirty(material);
-            }
+            PreparePortalMaterial();
             CreatePreviews();
             ImportRewardSprites();
             SavePrefab(LevelPrefabPath, root =>
@@ -86,8 +65,41 @@ namespace RevGame.Editor
             {
                 ["selectedPrefab"] = LevelPrefabPath, ["chapterArt"] = PreviewPath,
                 ["rewardPrefab"] = RewardPrefabPath, ["rewards"] = RewardIconPath,
+                ["backdrop"] = GameResourceBuild.ChapterSelectBackdrop, ["motionMask"] = GameResourceBuild.ChapterSelectMotionMask,
                 ["material"] = MaterialPath, ["shader"] = ShaderPath
             };
+        }
+
+        /// <summary>核对传送门的 Shader 和两张全幅贴图，再修复材质引用，保留已调好的颜色和强度。</summary>
+        private static void PreparePortalMaterial()
+        {
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
+            Texture2D backdrop = AssetDatabase.LoadAssetAtPath<Texture2D>(GameResourceBuild.ChapterSelectBackdrop);
+            Texture2D mask = AssetDatabase.LoadAssetAtPath<Texture2D>(GameResourceBuild.ChapterSelectMotionMask);
+            if (shader == null || backdrop == null || mask == null)
+            {
+                throw new InvalidOperationException("选关传送门的 Shader、原画或遮罩尚未导入");
+            }
+            if (ShaderUtil.ShaderHasError(shader))
+            {
+                string errors = string.Join("；", ShaderUtil.GetShaderMessages(shader)
+                    .Select(message => $"{message.line} 行 {message.message}"));
+                throw new InvalidOperationException("选关背景编译失败：" + errors);
+            }
+
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, MaterialPath);
+            }
+            if (material.shader != shader || material.GetTexture("_BackdropTex") != backdrop || material.GetTexture("_MotionMask") != mask)
+            {
+                material.shader = shader;
+                material.SetTexture("_BackdropTex", backdrop);
+                material.SetTexture("_MotionMask", mask);
+                EditorUtility.SetDirty(material);
+            }
         }
 
         /// <summary>从工作预制体加载并保存指定资源，失败时释放编辑实例。</summary>
@@ -227,7 +239,7 @@ namespace RevGame.Editor
             importer.SaveAndReimport();
         }
 
-        /// <summary>装配已有选关按钮的星空和章节卡片。星空材质只用于这一页。</summary>
+        /// <summary>装配选关页的传送门和六章卡片，将全幅背景放在按钮下方且禁用射线拦截。</summary>
         internal static bool ApplyLevel(GameObject root)
         {
             Material material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
@@ -317,7 +329,7 @@ namespace RevGame.Editor
             return image;
         }
 
-        /// <summary>套用夜色界面的高对比文字和自适应字号，清除旧浅色底板使用的粗描边。</summary>
+        /// <summary>套用面板的高对比文字和自适应字号，清除旧底板使用的粗描边。</summary>
         private static void Title(Text text, Color color, int size)
         {
             foreach (Shadow shadow in text.GetComponents<Shadow>())

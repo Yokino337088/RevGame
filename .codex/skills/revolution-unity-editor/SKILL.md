@@ -58,8 +58,8 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 | 写脚本、挂脚本 | `script.create` → `editor wait` → `script.attach`，或写进 compose 的 `components` |
 | UI 面板、Prefab、材质、动画 | `ui.create` / `prefab.*` / `material.*` / `clip.*` `animator.*` |
 | 从 JSON 新建 Prefab | `prefab.compose` → `prefab.inspect`，无需在业务场景搭临时物体 |
-| 导表、用户明确委托的本机 Player 构建 | `excel.*` / `build player`。RevGame 用 `ship` 构建 Player 时加 `--no-ab`，沿用云端回写的目标 AB |
-| RevGame 的 AB 构建与回写 | 原工程预检后推本轮源码与源资产，跟到 [GitHub Actions 三端合验和回写](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) |
+| 导表、用户明确委托的本机 Player 构建 | `excel.*` / `build player`。RevGame 用 `ship` 构建 Player 时加 `--no-ab`，沿用已验收的同版目标 AB |
+| RevGame 的 AB 构建与回写 | 原工程构建和发布本机目标，与源码一起推送，跟到 [云端补缺、三端合验和回写](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) |
 | Play 中调 GM、点 UI、看状态 | RevCLI 负责 `editor play`、`runtime start` 和 `editor stop`。RevGame 的中间业务操作由 RevMCP 发现并执行 |
 | 不知道有没有某能力 | `commands --query <关键词>`，不要读 `commands.json` 全文 |
 
@@ -67,7 +67,7 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 
 ## 增量构建与发布 AB
 
-RevGame 的新版 AB 由 GitHub Actions 构建和回写，本地编辑、预检和业务验收都在原工程进行。禁止为打 AB 另开 Unity 工程、复制工程或使用临时检出。[增量 AB 配方](references/incremental-ab.md) 介绍通用的编辑器本地命令和回执。采用本地构建的项目对同一目标执行构建、映射检查和发布。
+RevGame 先从原工程构建本机目标的新版 AB，核对映射和文件后与源码同推。GitHub Actions 补齐其他缺少同版资源的目标。禁止为打 AB 另开 Unity 工程、复制工程或使用临时检出。 [RevGame 同版发布流程](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) · [增量 AB 配方](references/incremental-ab.md)
 
 ## 本机 Player 出包
 

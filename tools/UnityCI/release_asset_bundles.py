@@ -1,4 +1,4 @@
-"""检测主分支待补建的资源包，并验收、汇集同一提交的三端 AB。"""
+"""验收本机发布的 AB，并用同一资源版本补齐主分支缺少的平台。"""
 
 import argparse
 import gzip
@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import tempfile
 
 import gameci_release
 import release
@@ -17,9 +18,9 @@ import release
 
 # 复用正式出包的 Unity BuildTarget 与 StreamingAssets 目录名。
 TARGETS = {platform: target for _, target, platform in gameci_release.GAMECI_TARGETS.values()}
-# 流水线以仓库中 GameRes 的树和根目录 .meta 识别本轮资源版本。
+# 源纹理、分包标记和材质使用的 Shader 必须属于同一资源版本。
 ASSETS = release.PROJECT.relative_to(release.REPO) / "Assets"
-RESOURCE_INPUTS = ((ASSETS / "GameRes").as_posix(), (ASSETS / "GameRes.meta").as_posix())
+RESOURCE_INPUTS = tuple((ASSETS / name).as_posix() for name in ("GameRes", "GameRes.meta", "GameShader", "GameShader.meta"))
 READABLE_MAP = "Revolution/Editor/RevResourceSystem/ResMap.txt"
 PACKED_MAP = "Revolution/Resources/ResourceSystem/ResMapPacked.bytes"
 # 按框架 RevResMapCodec 的 RVMP v1 读回可移植内容。gzip 自身的 OS 标记因构建环境而异。
@@ -32,7 +33,7 @@ GENERATED = (
     "Revolution/Generation/RevResPath.cs",
     "Revolution/Runtime/RevSoundSystem/Generated/RevSoundPath.cs",
 )
-# 自动补建时将资源版本加入三端现有的 BuildManifest，历史清单允许没有此字段。
+# 本机和云端使用同一个清单字段，历史清单允许没有此字段。
 INPUT_FIELD = "revGameResourceInput"
 # 两个不同的 GitHub 任务用这份回执认领同一源码提交。
 SOURCE_FILE = "source.txt"
@@ -43,12 +44,21 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args])
 
 
-def resource_input(repo):
-    """计算本次检出中已提交的资源树与目录导入标记的指纹。"""
-    tree = git(repo, "ls-tree", "-z", "HEAD", "--", *RESOURCE_INPUTS)
+def resource_input(repo, revision="HEAD"):
+    """按 Git 树计算资源指纹，开发者可传暂存树，云端默认用已检出的提交。"""
+    tree = git(repo, "ls-tree", "-z", revision, "--", *RESOURCE_INPUTS)
     if not any(row.startswith(b"040000 tree ") for row in tree.split(b"\0")):
         raise ValueError("当前提交缺少 Assets/GameRes 目录。")
     return hashlib.sha256(tree).hexdigest()
+
+
+def staged_resource_input(repo):
+    """构建前后都要求 Unity 使用的资源内容已暂存，避免把未入库素材混入成品。"""
+    if (git(repo, "diff", "--name-only", "-z", "--", *RESOURCE_INPUTS)
+            or git(repo, "ls-files", "--others", "--exclude-standard", "-z", "--", *RESOURCE_INPUTS)):
+        raise ValueError("GameRes 或 GameShader 有未暂存内容，请核对并暂存本轮确实用于构建的素材。")
+    tree = git(repo, "write-tree").decode().strip()
+    return resource_input(repo, tree)
 
 
 def payload_tree(repo, revision, platform):
@@ -88,26 +98,36 @@ def verify_platform(streaming, platform):
     return files
 
 
-def missing_platforms(repo):
-    """查当前 main 是否遗漏任一平台，兼容没有资源版本字段的手工交付。"""
+def previous_resource_revision(repo):
+    """找最近一次资源修改的父提交，供没有资源指纹的历史清单核对。"""
     latest = git(repo, "log", "-1", "--first-parent", "--format=%H", "HEAD", "--", *RESOURCE_INPUTS).decode().strip()
     if not latest:
-        raise ValueError("找不到 GameRes 的提交，请为检测任务检出完整历史。")
+        raise ValueError("找不到 GameRes 或 GameShader 的提交，请为检测任务检出完整历史。")
     first_parent = git(repo, "show", "-s", "--format=%P", latest).decode().split()
-    before = first_parent[0] if first_parent else None
+    return first_parent[0] if first_parent else None
+
+
+def verify_current_platform(repo, streaming, platform, expected_input, before):
+    """同时校验发布文件、配对标记及资源版本，供扫描和云端复用前使用。"""
+    verify_platform(streaming, platform)
+    manifest = json.loads((streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
+    if INPUT_FIELD in manifest:
+        if manifest[INPUT_FIELD] != expected_input:
+            raise ValueError("构建清单记录的资源版本已落后。")
+    elif before and payload_tree(repo, before, platform) == payload_tree(repo, "HEAD", platform):
+        # 兼容旧清单时看实际包内容，单独补交清单和 .meta 不视为更新。
+        raise ValueError("自最近一次资源变更以来没有更新实际包文件。")
+
+
+def missing_platforms(repo):
+    """逐端判断当前 main 仍缺哪些同版资源包。"""
+    before = previous_resource_revision(repo)
     expected_resource = resource_input(repo)
     streaming = repo / ASSETS / "StreamingAssets"
     missing = []
     for platform in TARGETS:
         try:
-            verify_platform(streaming, platform)
-            manifest = json.loads((streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
-            if INPUT_FIELD in manifest:
-                if manifest[INPUT_FIELD] != expected_resource:
-                    raise ValueError("构建清单记录的 GameRes 版本已落后。")
-            elif before and payload_tree(repo, before, platform) == payload_tree(repo, "HEAD", platform):
-                # 查最近一次资源提交前后的成品，连续推送或稍后补交另一个平台都按当前 main 判断。
-                raise ValueError("自最近一次 GameRes 变更以来没有更新实际包文件。")
+            verify_current_platform(repo, streaming, platform, expected_resource, before)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             missing.append(platform)
             print(f"{platform} 需要补建：{error}")
@@ -132,7 +152,7 @@ def stage(repo, platform, candidate):
     """检查框架刚发布的同目标产物，只上传其清单所属文件、配对 .meta 及公共映射。"""
     assets = repo / ASSETS
     if git(repo, "status", "--porcelain", "--untracked-files=all", "--", *RESOURCE_INPUTS):
-        raise ValueError("构建期间 GameRes 的源文件或导入标记发生变化，请先提交资源制作结果。")
+        raise ValueError("构建期间资源源文件或导入标记发生变化，请先提交资源制作结果。")
     streaming = assets / "StreamingAssets"
     built = assets.parent / "AssetBundles" / platform / "BuildManifest.json"
     published = checked_file(streaming, streaming / platform / "BuildManifest.json")
@@ -181,23 +201,63 @@ def verify_packed_map(path, expected_text):
         raise ValueError(f"压缩资源映射与公共资源映射正文不一致：{path}")
 
 
-def install(repo, artifacts, source):
-    """先验齐三个同源候选与公共映射，再只替换 Git 发布检出的对应路径。"""
+def stamp_local(repo, platform, expected_input):
+    """确认本机发布与编译前暂存的资源指纹一致，再原子写入发布清单供云端复用。"""
+    if staged_resource_input(repo) != expected_input:
+        raise ValueError("本机 AB 构建前后的暂存资源版本不同，请重新构建。")
+    assets = repo / ASSETS
+    streaming = assets / "StreamingAssets"
+    published = checked_file(streaming, streaming / platform / "BuildManifest.json")
+    built = checked_file(assets.parent, assets.parent / "AssetBundles" / platform / "BuildManifest.json")
+    manifest = json.loads(published.read_text(encoding="utf-8-sig"))
+    already_stamped = manifest.pop(INPUT_FIELD, None)
+    if already_stamped not in (None, expected_input) or manifest != json.loads(built.read_text(encoding="utf-8-sig")):
+        raise ValueError(f"{platform} 尚未通过 RevAB 发布本轮构建。")
+    files = verify_platform(streaming, platform)
+    map_text = canonical_text(checked_file(assets, assets / READABLE_MAP).read_bytes())
+    verify_packed_map(checked_file(assets, assets / PACKED_MAP), map_text)
+
+    # 在忽略的 AssetBundles 下完成写入，再在同一工程盘替换正式清单，避免中断留下半份 JSON。
+    if already_stamped is None:
+        with tempfile.TemporaryDirectory(dir=built.parent) as scratch:
+            replacement = Path(scratch) / published.name
+            manifest[INPUT_FIELD] = expected_input
+            replacement.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                   encoding="utf-8", newline="\n")
+            replacement.replace(published)
+    print(f"{platform} 已核对本机 {len(files)} 份清单文件及配对 .meta，资源版本 {expected_input}。")
+
+
+def install(repo, artifacts, source, platforms=None):
+    """先验齐已有包、云端候选和公共映射，再仅替换本轮计划补建的平台。"""
     if git(repo, "rev-parse", "HEAD").decode().strip() != source:
         raise ValueError("产物源码与本轮发布检出不一致。")
+    planned = list(TARGETS if platforms is None else platforms)
+    if not planned or len(set(planned)) != len(planned) or set(planned) - TARGETS.keys():
+        raise ValueError("本轮云端构建的平台列表无效。")
     expected_input = resource_input(repo)
-    candidates = {platform: artifacts / f"RevGame-AB-{platform}-{source}" for platform in TARGETS}
+    assets = repo / ASSETS
+    streaming = assets / "StreamingAssets"
+    candidates = {platform: artifacts / f"RevGame-AB-{platform}-{source}" for platform in planned}
     for platform, candidate in candidates.items():
         if checked_file(artifacts, candidate / SOURCE_FILE).read_text(encoding="utf-8").strip() != source:
             raise ValueError(f"{platform} 产物源码回执不一致。")
-        streaming = candidate / "StreamingAssets"
-        verify_platform(streaming, platform)
-        manifest = json.loads((streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
+        candidate_streaming = candidate / "StreamingAssets"
+        verify_platform(candidate_streaming, platform)
+        manifest = json.loads((candidate_streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
         if manifest.get(INPUT_FIELD) != expected_input:
-            raise ValueError(f"{platform} 的 GameRes 版本与当前提交不一致。")
-    shared = candidates["PC"]
+            raise ValueError(f"{platform} 的资源版本与当前提交不一致。")
+
+    reused = [platform for platform in TARGETS if platform not in candidates]
+    if reused:
+        before = previous_resource_revision(repo)
+        for platform in reused:
+            verify_current_platform(repo, streaming, platform, expected_input, before)
+    # 部分构建以已入库的公共映射为准，确认候选语义相同后即可原样保留本机生成的文件。
+    shared = assets if reused else next(iter(candidates.values()))
     text_outputs = {relative: canonical_text(checked_file(shared, shared / relative).read_bytes())
                     for relative in GENERATED if relative != PACKED_MAP}
+    verify_packed_map(checked_file(shared, shared / PACKED_MAP), text_outputs[READABLE_MAP])
     for candidate in candidates.values():
         for relative, expected in text_outputs.items():
             if canonical_text(checked_file(candidate, candidate / relative).read_bytes()) != expected:
@@ -205,12 +265,11 @@ def install(repo, artifacts, source):
         verify_packed_map(checked_file(candidate, candidate / PACKED_MAP), text_outputs[READABLE_MAP])
 
     # 发布只在 Actions 专用检出执行。整端换包同时清除已废弃的旧包。
-    assets = repo / ASSETS
-    streaming = assets / "StreamingAssets"
     if streaming.resolve() != streaming:
         raise ValueError("StreamingAssets 必须是本轮检出的真实路径。")
-    destinations = [streaming / name for platform in TARGETS for name in (platform, platform + ".meta")]
-    destinations.extend(assets / relative for relative in GENERATED)
+    destinations = [streaming / name for platform in planned for name in (platform, platform + ".meta")]
+    if not reused:
+        destinations.extend(assets / relative for relative in GENERATED)
     if any(path.resolve() != path for path in destinations):
         raise ValueError("拒绝覆盖发布检出里的链接路径。")
     streaming.mkdir(exist_ok=True)
@@ -220,18 +279,22 @@ def install(repo, artifacts, source):
             shutil.rmtree(target)
         shutil.copytree(candidate / "StreamingAssets" / platform, target)
         shutil.copyfile(candidate / "StreamingAssets" / f"{platform}.meta", streaming / f"{platform}.meta")
-    for relative in GENERATED:
-        shutil.copyfile(shared / relative, assets / relative)
-    paths = [ASSETS / "StreamingAssets" / name for platform in TARGETS for name in (platform, platform + ".meta")]
-    paths.extend(ASSETS / relative for relative in GENERATED)
-    git(repo, "add", "-A", "--", *(path.as_posix() for path in paths))
-    print(f"三端资源使用同一提交 {source}，公共资源映射一致。")
+    if not reused:
+        for relative in GENERATED:
+            shutil.copyfile(shared / relative, assets / relative)
+    git(repo, "add", "-A", "--", *(path.relative_to(repo).as_posix() for path in destinations))
+    print(f"三端资源与提交 {source} 的版本一致，"
+          f"云端补建 {'、'.join(planned)}，复用 {'、'.join(reused) or '无'}，公共资源映射一致。")
 
 
 def main():
-    """给 Actions 提供检测、准备、收集和安装入口，只有专用检出可修改文件。"""
+    """按本机暂存树验包，或在 Actions 专用检出中检测、收集和安装。"""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
+    commands.add_parser("local-input", help="读取本机已暂存的资源指纹，须在构建前保存")
+    stamp_parser = commands.add_parser("stamp-local", help="校验本机已发布的平台 AB 和资源指纹")
+    stamp_parser.add_argument("platform", choices=TARGETS)
+    stamp_parser.add_argument("expected_input", help="开始构建前由 local-input 读取的指纹")
     scan_parser = commands.add_parser("scan")
     scan_parser.add_argument("--force", action="store_true", help="手动验收时构建完整三端产物")
     prepare_parser = commands.add_parser("prepare")
@@ -242,14 +305,22 @@ def main():
     install_parser = commands.add_parser("install")
     install_parser.add_argument("artifacts", type=Path)
     install_parser.add_argument("source")
+    install_parser.add_argument("--platforms", nargs="+", choices=TARGETS)
     args = parser.parse_args()
     repo = release.REPO
+    if args.operation == "local-input":
+        print(staged_resource_input(repo))
+        return
+    if args.operation == "stamp-local":
+        stamp_local(repo, args.platform, args.expected_input)
+        return
     if args.operation == "scan":
         source = git(repo, "rev-parse", "HEAD").decode().strip()
         missing = list(TARGETS) if args.force else missing_platforms(repo)
         print(f"main {source} 待补建平台 {'、'.join(missing) if missing else '无'}。")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            output.write(f"source={source}\nneeded={str(bool(missing)).lower()}\nmissing={','.join(missing)}\n")
+            output.write(f"source={source}\nneeded={str(bool(missing)).lower()}\n"
+                         f"missing={','.join(missing)}\nplatforms={json.dumps(missing)}\n")
         return
     gameci_release.require_checkout()
     if args.operation == "prepare":
@@ -257,7 +328,7 @@ def main():
     elif args.operation == "stage":
         stage(repo, args.platform, args.candidate)
     else:
-        install(repo, args.artifacts, args.source)
+        install(repo, args.artifacts, args.source, args.platforms)
 
 
 if __name__ == "__main__":

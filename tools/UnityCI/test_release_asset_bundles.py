@@ -101,6 +101,66 @@ class AssetBundleSyncTests(unittest.TestCase):
         self.commit("提交三种不完整产物")
         self.assertEqual(ab.missing_platforms(self.repo), list(ab.TARGETS))
 
+    def test_reuses_locally_published_android_and_only_installs_missing_platforms(self):
+        """本机包与源码同推后，云端只补 PC/WebGL，且保留 Android 和已入库公共映射原字节。"""
+        shader = self.assets / "GameShader/portal.shader"
+        shader.parent.mkdir()
+        shader.write_text("Shader", encoding="utf-8")
+        ab.git(self.repo, "add", "--", shader.relative_to(self.repo).as_posix())
+        fingerprint = ab.staged_resource_input(self.repo)
+        self.assertNotEqual(fingerprint, ab.resource_input(self.repo))
+        self.write_platform(self.streaming, "Android", b"local android")
+        built = self.assets.parent / "AssetBundles/Android"
+        built.mkdir(parents=True)
+        (built / "BuildManifest.json").write_bytes((self.streaming / "Android/BuildManifest.json").read_bytes())
+        text = b"ui/card|ui|card\n"
+        for relative in ab.GENERATED:
+            path = self.assets / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.pack_map(text, 0) if relative == ab.PACKED_MAP else text)
+
+        shader.write_text("Changed while building", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "未暂存"):
+            ab.stamp_local(self.repo, "Android", fingerprint)
+        ab.git(self.repo, "add", "--", shader.relative_to(self.repo).as_posix())
+        with self.assertRaisesRegex(ValueError, "资源版本不同"):
+            ab.stamp_local(self.repo, "Android", fingerprint)
+        shader.write_text("Shader", encoding="utf-8")
+        ab.git(self.repo, "add", "--", shader.relative_to(self.repo).as_posix())
+        ab.stamp_local(self.repo, "Android", fingerprint)
+        ab.stamp_local(self.repo, "Android", fingerprint)
+        self.commit("本机发布 Android 与新 Shader")
+        pending = ab.missing_platforms(self.repo)
+        self.assertEqual(pending, ["PC", "WebGL"])
+
+        source = ab.git(self.repo, "rev-parse", "HEAD").decode().strip()
+        candidates = {}
+        for platform in pending:
+            candidate = self.artifacts / f"RevGame-AB-{platform}-{source}"
+            self.write_platform(candidate / "StreamingAssets", platform, b"cloud bundle", fingerprint)
+            (candidate / ab.SOURCE_FILE).write_text(source, encoding="utf-8")
+            for relative in ab.GENERATED:
+                path = candidate / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(self.pack_map(text, 1) if relative == ab.PACKED_MAP else text.replace(b"\n", b"\r\n"))
+            candidates[platform] = candidate
+
+        # 合验失败时，已经入库的资源和仍待替换的平台都保留原样。
+        readable_map = candidates["WebGL"] / ab.READABLE_MAP
+        readable_map.write_bytes(b"other resource")
+        with self.assertRaisesRegex(ValueError, "公共资源映射或路径常量不一致"):
+            ab.install(self.repo, self.artifacts, source, pending)
+        self.assertIn(b"old pack", (self.streaming / "PC/ui").read_bytes())
+        readable_map.write_bytes(text)
+        ab.install(self.repo, self.artifacts, source, pending)
+
+        self.assertEqual(ab.missing_platforms(self.repo), [])
+        staged = ab.git(self.repo, "diff", "--cached", "--name-only").decode().splitlines()
+        self.assertTrue(staged)
+        self.assertTrue(all("/StreamingAssets/PC/" in path or "/StreamingAssets/WebGL/" in path for path in staged))
+        self.assertIn(b"local android", (self.streaming / "Android/ui").read_bytes())
+        self.assertEqual((self.assets / ab.PACKED_MAP).read_bytes(), self.pack_map(text, 0))
+
     def test_stage_and_install_require_three_matching_outputs(self):
         """模拟 Unity 刚完成发布，验收只有三端同源、公共映射一致时才允许整批替换。"""
         source = ab.git(self.repo, "rev-parse", "HEAD").decode().strip()

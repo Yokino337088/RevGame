@@ -11,7 +11,7 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 **验收通过后直接推送，游戏出包由用户在 GitHub Actions 手动启动。** 完成本轮约定的验收和仓库检查后，按已有授权提交并推送。编辑器导入、脚本编译和 Play 属于开发验收。本地生成游戏测试包或正式包，以及代用户触发游戏出包流水线，仅在用户本轮明确委托对应动作时执行。推送触发的常规 CI 检查照常运行。
 
-**原工程编辑验收，GitHub Actions 构建并回写三端 AB。** 在原始 RevGame Unity 工程用 RevCLI 和 RevMCP 完成开发验收。禁止为打 AB 另开 Unity 工程、复制工程或创建临时检出。资源改动首推只包含本次源码、源资源和配套 `.meta`。从 `main` 的「RevGame 自动补齐三端资源包」跟到 Windows、Android、WebGL 同版构建、合验和机器人回写。需要真 AB 的验收使用回写产物在原工程复验。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范) · [Action 跟踪与验包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
+**原工程验收和构建本机目标 AB，随源码首推。** 在原始 RevGame Unity 工程用 RevCLI 和 RevMCP 完成开发验收，核对本机 AB 的版本和清单。只暂存本次源码、源资源、本机目标平台发布产物及相关映射和 `.meta`。从 `main` 的「RevGame 自动补齐三端资源包」跟到缺版目标构建、三端合验和回写。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范) · [Action 跟踪与验包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 ## 开发与验收入口
 

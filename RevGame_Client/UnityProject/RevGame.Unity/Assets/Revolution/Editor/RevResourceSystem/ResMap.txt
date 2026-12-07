@@ -339,6 +339,8 @@ Art/Status/EyeBlink/EyeBlink_02|atlas_boardstatus|EyeBlink_02
 Art/Status/EyeBlink/EyeBlink_03|atlas_boardstatus|EyeBlink_03
 Art/UI/BattleHud/BattleInfoPlate|atlas_uibattle|BattleInfoPlate
 Art/UI/ChapterReward/ChapterRewardIcons|atlas_uichapterreward|ChapterRewardIcons
+Art/UI/ChapterSelect/ChapterPortalMask|ui_chapterselect|ChapterPortalMask
+Art/UI/ChapterSelect/ChapterPortalPlate|ui_chapterselect|ChapterPortalPlate
 Art/UI/ChapterSelect/ChapterPreviews|atlas_uichapterselect|ChapterPreviews
 Art/UI/EndlessMenu/EndlessAction|atlas_endlessmenu|EndlessAction
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
@@ -697,7 +699,7 @@ GameShader/Pvp/PvpDuelArenaEnergy|shared_shaders|PvpDuelArenaEnergy
 GameShader/Pvp/PvpDuelStrike|shared_shaders|PvpDuelStrike
 GameShader/Pvp/PvpGoBoard|shared_shaders|PvpGoBoard
 GameShader/UI/ArcanePanel|shared_shaders|ArcanePanel
-GameShader/UI/ChapterNightSky|ui_chapterselect|ChapterNightSky
+GameShader/UI/ChapterPortal|ui_chapterselect|ChapterPortal
 GameShader/UI/DuelPreparationRift|shared_shaders|DuelPreparationRift
 GameShader/UI/DuelPreparationSigil|shared_shaders|DuelPreparationSigil
 GameShader/UI/LoadingPortalEffect|ui_loading|LoadingPortalEffect
@@ -791,7 +793,7 @@ Material/Pieces/ArcanePiece|material_pieces|ArcanePiece
 Material/Pvp/Board/PvpIvoryBoard|pvp_arena|PvpIvoryBoard
 Material/Pvp/Board/PvpTemple|pvp_arena|PvpTemple
 Material/UI/ArcanePanel|material_ui|ArcanePanel
-Material/UI/ChapterNightSkyBackdrop|ui_chapterselect|ChapterNightSkyBackdrop
+Material/UI/ChapterPortalBackdrop|ui_chapterselect|ChapterPortalBackdrop
 Material/UI/LoadingPortal|ui_loading|LoadingPortal
 Material/UI/PvpDuelPrep/DuelRift|ui_pvp_duelprep|DuelRift
 Material/UI/PvpDuelPrep/DuelSigil|ui_pvp_duelprep|DuelSigil
@@ -815,7 +817,7 @@ UI/Panel/Diagnostics/PerformanceMonitorPanel|ui_diagnostics|PerformanceMonitorPa
 UI/Panel/Endless/EndlessEntryPanel|ui_endless|EndlessEntryPanel
 UI/Panel/Endless/EndlessHudPanel|ui_endless|EndlessHudPanel
 UI/Panel/HomePanel|ui_lobby|HomePanel
-UI/Panel/LevelSelectPanel|ui_lobby|LevelSelectPanel
+UI/Panel/LevelSelectPanel|ui_chapterselect|LevelSelectPanel
 UI/Panel/Loading/LoadingPanel|ui_loading|LoadingPanel
 UI/Panel/PreparePanel|ui_chapters_shared|PreparePanel
 UI/Panel/ProjectOpenSource/ProjectOpenSourceConfig|ui_project_open_source|ProjectOpenSourceConfig

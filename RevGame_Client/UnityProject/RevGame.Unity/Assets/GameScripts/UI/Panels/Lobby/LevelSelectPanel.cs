@@ -24,7 +24,7 @@ namespace RevGame.UI
         /// <summary>六章卡片的控件引用。较早资源包可以只有原标签，选关仍可操作。</summary>
         private (Button Button, Text Title, Image Preview, Text Status)[] _chapters;
 
-        /// <summary>铺满当前视口的程序背景，再绑定安全框内的六个章节入口。</summary>
+        /// <summary>让传送门背景铺满视口，再绑定安全框内的六个章节入口。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.EnableSafePanel(transform, "screenBackground");
@@ -70,10 +70,14 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>从实际画布读取生效的 Shader、卡面和解锁状态，供状态快照校验选关画面。</summary>
+        /// <summary>从实际画布读取 Shader、原画、遮罩、卡面和解锁状态。较早的资源包缺少新贴图时返回空名称。</summary>
         internal object ArtworkForCheck()
         {
-            Shader shader = transform.Find("screenBackground").GetComponent<Image>().material.shader;
+            Image background = transform.Find("screenBackground").GetComponent<Image>();
+            Material material = background.materialForRendering;
+            Shader shader = material.shader;
+            Texture backdrop = material.HasProperty("_BackdropTex") ? material.GetTexture("_BackdropTex") : null;
+            Texture mask = material.HasProperty("_MotionMask") ? material.GetTexture("_MotionMask") : null;
             var cards = new object[_chapters.Length];
             for (int i = 0; i < _chapters.Length; i++)
             {
@@ -87,7 +91,9 @@ namespace RevGame.UI
             }
             return new System.Collections.Generic.Dictionary<string, object>
             {
-                ["shader"] = shader.name, ["supported"] = shader.isSupported, ["cards"] = cards
+                ["shader"] = shader.name, ["supported"] = shader.isSupported,
+                ["backdrop"] = backdrop == null ? "" : backdrop.name, ["motionMask"] = mask == null ? "" : mask.name,
+                ["backgroundRaycast"] = background.raycastTarget, ["cards"] = cards
             };
         }
 #endif

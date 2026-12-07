@@ -18,17 +18,32 @@ namespace RevGame.Editor
         internal const string LoadingPortalBackdrop = "Assets/GameRes/Art/UI/Loading/LoadingPortalBackdrop.png";
         /// <summary>沿用逻辑地址的选关预制体，单独分包。</summary>
         public const string ChapterSelectPrefab = "Assets/GameRes/UI/Panel/LevelSelectPanel.prefab";
-        /// <summary>选关专用程序背景的着色器路径。</summary>
-        public const string ChapterSelectShader = "Assets/GameShader/UI/ChapterNightSky.shader";
-        /// <summary>选关画布取用的星空材质路径。</summary>
-        public const string ChapterSelectMaterial = "Assets/GameRes/Material/UI/ChapterNightSkyBackdrop.mat";
-        /// <summary>选关预制体、程序背景和材质共同所属的资源包。</summary>
+        /// <summary>选关传送门的专用着色器路径。文件名与同包材质区分，供 AB 生成独立短名。</summary>
+        public const string ChapterSelectShader = "Assets/GameShader/UI/ChapterPortal.shader";
+        /// <summary>选关画布序列化取用的传送门材质路径。</summary>
+        public const string ChapterSelectMaterial = "Assets/GameRes/Material/UI/ChapterPortalBackdrop.mat";
+        /// <summary>完整画幅的传送门原画，材质按 sRGB 颜色采样。</summary>
+        public const string ChapterSelectBackdrop = "Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalPlate.png";
+        /// <summary>与原画共用 UV 的 RGBA 线性数据，仅门的材质会读取。</summary>
+        public const string ChapterSelectMotionMask = "Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalMask.png";
+        /// <summary>选关预制体、材质、着色器和两张贴图共同所属的资源包。</summary>
         private const string ChapterSelectBundle = "ui_chapterselect";
+        /// <summary>局部制作和整包配置共用同一份选关资源清单。</summary>
+        private static readonly string[] ChapterSelectAssets =
+        {
+            ChapterSelectPrefab, ChapterSelectShader, ChapterSelectMaterial, ChapterSelectBackdrop, ChapterSelectMotionMask
+        };
+
+        /// <summary>全幅 UI 贴图由对应面板包直接收集，图集工具既不收录，也不清空它们的独立包标记。</summary>
+        internal static bool IsStandaloneUiTexture(string path)
+        {
+            return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
+        }
 
         /// <summary>为本次选关素材标记分包，再更新两个界面自己的图集。其它资源不参与制作。</summary>
         public static void ConfigureChapterUiAssets()
         {
-            foreach (string path in new[] { ChapterSelectPrefab, ChapterSelectShader, ChapterSelectMaterial })
+            foreach (string path in ChapterSelectAssets)
             {
                 SetBundleIfChanged(AssetImporter.GetAtPath(path), ChapterSelectBundle);
             }
@@ -37,7 +52,7 @@ namespace RevGame.Editor
 
         /// <summary>从资源工具入口调用现有编辑器程序集中的 UI 制作配方，保留底层资源程序集的依赖边界。</summary>
         [RevAutomationAction("game.ui.chapter-art", Environment = "edit", Keys = new string[0],
-            Description = "装配选关星空、六章小图及奖励徽章，并配置对应分包图集")]
+            Description = "装配选关传送门、六章小图及奖励徽章，并配置对应分包图集")]
         public static object PrepareChapterUiArtwork(RevAutomationRequest request)
         {
             Type recipe = Type.GetType("RevGame.Editor.GameChapterUiArtwork, Assembly-CSharp-Editor", true);
@@ -224,10 +239,6 @@ namespace RevGame.Editor
             }
             // 大厅独立于六章战斗UI；跨章节共享面板只保留一份，专属面板按章独立归包。
             desired["Assets/GameRes/UI/Panel/HomePanel.prefab"] = "ui_lobby";
-            // 目录和星空只随选关加载，避免大厅为了六章预览提前打开章节选择包。
-            desired[ChapterSelectPrefab] = ChapterSelectBundle;
-            desired[ChapterSelectMaterial] = ChapterSelectBundle;
-            desired[ChapterSelectShader] = ChapterSelectBundle;
             for (int chapter = 1; chapter <= 6; chapter++)
             {
                 string folder = "Assets/GameRes/UI/Panel/Chapter" + chapter.ToString("D2");
@@ -241,6 +252,11 @@ namespace RevGame.Editor
             foreach (string guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/GameShader" }))
             {
                 desired[AssetDatabase.GUIDToAssetPath(guid)] = "shared_shaders";
+            }
+            // 选关专用 Shader 在共享规则之后覆盖标记，原画和遮罩也只随选关面板加载。
+            foreach (string path in ChapterSelectAssets)
+            {
+                desired[path] = ChapterSelectBundle;
             }
             // 专用材质、Shader 和原画与加载页同包，冷启动不必先拉入整个公共材质或图集。
             desired["Assets/GameShader/UI/LoadingPortalEffect.shader"] = "ui_loading";

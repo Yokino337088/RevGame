@@ -1,6 +1,6 @@
 # 用 GitHub GameCI 交付 Unity 包
 
-在原始 RevGame Unity 工程完成功能、画面和规则验收后，按授权推送本轮源码、源资产及配套 `.meta`。**新版 AB 由 GitHub Actions 构建、校验并回写 `main`。** 测试包和正式包由用户在 GitHub Actions 选定提交后手动生成。本机 Player 出包和代触发游戏出包按本轮明确委托执行。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
+在原始 RevGame Unity 工程完成开发验收并构建本机目标平台的 AB（AssetBundle）。**本机同版 AB 与本轮源码和源资产一起推送，GitHub Actions 补齐其他尚缺同版产物的平台。** 测试包和正式包由用户在 GitHub Actions 选定提交后手动生成。本机 Player 出包和代触发游戏出包按本轮明确委托执行。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
 
 ## 选择入口
 
@@ -14,7 +14,7 @@
 
 ## 从提交验到最终下载包
 
-1. 推送已验的源码与源资产。涉及新版 AB 时，等三端 Actions 验收和回写完成，并核对 `Assets/StreamingAssets/<平台>` 里的资源版本、构建清单和 SHA-256。GameCI 使用所选提交里的目标平台 AB，从包含已核对回写的提交出包。
+1. 推送源码、源资产和已验收的本机平台 AB。GameCI 使用所选提交里的目标平台 AB。从包含该平台同版资源的提交出包，先核对 `Assets/StreamingAssets/<平台>` 的版本、构建清单和 SHA-256。
 2. 由用户手动启动目标分支对应的工作流。验包时确认运行记录的 `head_sha` 与选择的提交一致，核对构建、验包和上传的终态。上传前检查 APK 或 Player 内同一批目标 AB 的字节，并排除其他平台的包。
 3. 发布下载链接前核对产物名、构建报告、Build ID、Unity、脚本后端、目标架构和测试能力。Android 同时检查实际应用 ID 与签名。WebGL 核对 `index.html` 引用的构建文件、Wasm 和网页启动配置里的产品名。核对下载产物摘要。跨 Windows 本地检出和云端时，清单 JSON 可能出现 CRLF/LF 差异，对照选定提交的 Git 文件，再逐项比较 AB 文件的实际字节。
 4. 把测试运行时的 Build ID 与构建报告对应，再进入隔离真机或独立 Player 测试。Editor、桌面独立包、安卓和浏览器各自报告。需要长期保存的证据遵循项目验收目录约定。
@@ -26,11 +26,26 @@
 ## GameRes 推送后自动补齐三端 AB
 
 1. **在原工程制作与验收。** RevCLI `--mode live` 负责编辑、导入、项目资源预检、编译和进出 Play，RevMCP 负责 Play 业务断言与清理。禁止为打 AB 另开 Unity 工程、复制工程或使用临时检出。现有包尚未包含本轮变更时，开发期画面和绑定验收可以沿用项目的 Editor 直读模式，结束后恢复测试前的模式。
-2. **先推源码与源资源。** 只暂存本次需要交付的源码、源资产及配套 `.meta`，包括本次编译依赖的生成源码。AB、构建清单和发布用资源映射由 Actions 生成并回写。保留工作区中其它改动，提交前运行 RevPolicy `--staged`。
-3. **从 Actions 跟到回写。** 推送 `main` 后，「RevGame 自动补齐三端资源包」核对 `Assets/GameRes`、`Assets/GameRes.meta` 与 `Assets/StreamingAssets/{PC,Android,WebGL}`。任一平台缺包、损坏或版本落后时，用检测任务锁定的同一源码提交构建 Windows、Android、WebGL。已齐备时校验结束。云端合验三端后，机器人将 AB、清单、资源映射和配套 `.meta` 一次提交到 `main`。
-4. **看实际发布结果。** 检查三端构建、`汇齐同版 AB 并运行 RevPolicy`、`推送三端资源包并通知常规 CI` 的结果。用回写提交的 `RevGame-AB-Source` 核对检测任务锁定的源码，并确认该源码包含本轮变更，回写后 `main` 中三端产物齐全。构建期间 `main` 前进时跟到重新检测和实际回写，有失败先查日志，修复源头或重试失败任务。后续需要真 AB 的验收用对应回写产物在原工程执行。
+2. **在本机构建并核对一个目标平台。** 暂存本轮源码、源资产和配套 `.meta`，保留其他本地改动。资源绘制和分包标记就绪后，运行项目资源预检与发布用字库覆盖检查。先记录 `local-input`，再在同一个目标构建、检查映射并发布。以下以 Android 为例，Windows 的 Target 用 `StandaloneWindows64`，平台目录用 `PC`，WebGL 两处都用 `WebGL`。
 
-自动检测的资源指纹覆盖 `GameRes` 和它的目录 `.meta`。旧清单用最近一次资源变更前后的实际包协助判断。仅修改 `GameShader` 等指纹范围外的输入且确实需要更新 AB 时，推送后在同一条工作流对 `main` 运行 `publish=true`，由云端构建合验并回写。`publish=false` 用于只跑构建验证。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
+   ```powershell
+   $revCli = "RevGame_Client/UnityProject/Revolution.RevCLI/rev.py"
+   $unityProject = "RevGame_Client/UnityProject/RevGame.Unity"
+   python -B tools/font-subset.py --check-resources
+   python $revCli --project $unityProject --mode live call game.resources.validate
+   $resourceVersion = python -B tools/UnityCI/release_asset_bundles.py local-input
+   python $revCli --project $unityProject --mode live ab build-incremental --target Android
+   python $revCli --project $unityProject --mode live ab check-map --target Android
+   python $revCli --project $unityProject --mode live ab publish-incremental --target Android
+   python -B tools/UnityCI/release_asset_bundles.py stamp-local Android $resourceVersion
+   ```
+
+   资源版本工具使用 Python 3.11 或更新版本。逐条确认命令成功再继续。构建前后的资源指纹须相同。将该平台的正式目录、构建清单、配套 `.meta` 以及本次生成的公共资源映射和路径常量随已暂存的源码一起提交。运行 RevPolicy `--staged` 后推送 `main`。
+
+3. **只在云端补缺的目标。** 「RevGame 自动补齐三端资源包」复验已提交的本机产物，从同一源码提交构建缺包、坏包或版本落后的目标。发布时合验三端和公共映射。已验过的本机产物保持原字节，机器人回写本轮补建的平台。
+4. **看实际发布结果。** 核对扫描列出的平台、云端构建、`汇齐同版 AB 并运行 RevPolicy` 与最终推送结果。用回写提交的 `RevGame-AB-Source` 核对同一源码，确认三端清单和文件完整，并确认本机发布的目标包未被覆盖。构建期间 `main` 前进时跟到新一轮检测和实际回写。需要真 AB 冷启动时，在原工程用对应目标的同版产物复验。
+
+自动检测的资源指纹覆盖 `GameRes`、`GameShader` 和两者的目录 `.meta`。旧清单以最近一次资源变更前后的实际包判断。确实涉及指纹范围外的构建输入时，可以在同一工作流手动发起三端构建。手动运行用 `publish=true` 回写，用 `publish=false` 只验包。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
 
 GameCI 复用 Revolution 的 AB 构建、映射检查和发布入口，并保留 RevGame 的图集归属、章节依赖、字体和音频校验。发布任务核对三端的构建目标、依赖、SHA-256、`.meta`、公共映射和 RevPolicy。
 
@@ -38,7 +53,7 @@ AB 任务按实际提交的 GameRes 文案检查字形覆盖，再在 Unity 内�
 
 补包可读取同平台、同编辑器镜像及同项目配置的正式出包导入缓存，Unity 按本次检出重新核对资源。音频体积仍逐包按实际时长检查，Windows 和 Android 使用原 Vorbis 预算，WebGL 使用已入库 AAC 包和云端复测校准的预算。
 
-需要继续出 Player 时，等三端补包提交的常规 CI 通过，再从 `main` 选对应的测试包或正式包工作流。刚推送资源与 AB 同步完成之间，Actions 里的检出仍可能指向只有新资源的提交。
+需要继续出正式 Player 时，从含目标平台同版 AB、且常规 CI 已通过的 `main` 提交启动对应工作流。首次推送和补包回写之间，其他平台可能还缺本轮资源。
 
 ## 同步 Windows 决斗内核
 

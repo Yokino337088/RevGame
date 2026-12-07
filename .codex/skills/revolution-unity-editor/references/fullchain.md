@@ -143,7 +143,7 @@ clip.create → clip.curve → animator.create → animator.parameter → animat
 
 ## 打 AB
 
-下表列出框架通用的配置、查询和本地构建能力。RevGame 日常交付的实际 AB 由 GitHub Actions 构建并回写。
+下表列出框架通用的配置、查询和本地构建能力。RevGame 默认本机目标 AB 与源码同推，GitHub Actions 补齐其他缺版目标。
 
 | 动作 | 作用 |
 |---|---|
