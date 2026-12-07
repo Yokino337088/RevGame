@@ -1,20 +1,18 @@
 ManifestFileVersion: 0
-CRC: 2534428131
+CRC: 2155838475
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 82c4a3dd0ca882469c6512f3eb188b32
+    Hash: ddb16706a4041dd7a7ffaec37c888938
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 657dbae12dc7c5fa08816a0f36d2bb09
+    Hash: 398eca5245b728f305a9a5e723912903
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 82c4a3dd0ca882469c6512f3eb188b32
+    Hash: ddb16706a4041dd7a7ffaec37c888938
 HashAppended: 0
 ClassTypes:
 - Class: 1
-  Script: {instanceID: 0}
-- Class: 21
   Script: {instanceID: 0}
 - Class: 28
   Script: {instanceID: 0}
@@ -30,8 +28,6 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 02f7065cb2fb0d1449699e45bb0a2516, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 36eed134b1e2e084fa2d648bc1fc3d40, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 114
@@ -66,12 +62,8 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.SpriteState
 Assets:
-- Assets/GameRes/UI/Panel/LevelSelectPanel.prefab
 - Assets/GameRes/UI/Panel/HomePanel.prefab
 Dependencies:
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterselect
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_chapterselect

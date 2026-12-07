@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 816713802
+CRC: 2975602158
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -363,10 +363,7 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: atlas_uimenus
         Dependency_1: atlas_uibattle
-        Dependency_2: material_ui
-        Dependency_3: font_cjk
-        Dependency_4: atlas_uichapterselect
-        Dependency_5: ui_chapterselect
+        Dependency_2: font_cjk
     Info_96:
       Name: battle_units
       Dependencies:
@@ -480,11 +477,15 @@ AssetBundleManifest:
       Name: boss_showcase_masks
       Dependencies: {}
     Info_122:
-      Name: atlas_uichapterselect
-      Dependencies: {}
-    Info_123:
       Name: ui_chapterselect
+      Dependencies:
+        Dependency_0: atlas_uimenus
+        Dependency_1: material_ui
+        Dependency_2: font_cjk
+        Dependency_3: atlas_uichapterselect
+    Info_123:
+      Name: atlas_uichapterreward
       Dependencies: {}
     Info_124:
-      Name: atlas_uichapterreward
+      Name: atlas_uichapterselect
       Dependencies: {}
