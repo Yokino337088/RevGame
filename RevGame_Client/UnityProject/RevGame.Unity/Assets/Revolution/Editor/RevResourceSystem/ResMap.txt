@@ -390,6 +390,7 @@ Art/UI/PvpDuelReplay/DuelReplayArchivePlate|atlas_duelreplay|DuelReplayArchivePl
 Art/UI/PvpMenu/PvpAgentButton|atlas_uibattle|PvpAgentButton
 Art/UI/PvpMenu/PvpBackButton|atlas_uibattle|PvpBackButton
 Art/UI/PvpMenu/PvpComputerButton|atlas_uibattle|PvpComputerButton
+Art/UI/PvpMenu/PvpDialogPlate|atlas_uibattle|PvpDialogPlate
 Art/UI/PvpMenu/PvpDuelChallenge|atlas_uibattle|PvpDuelChallenge
 Art/UI/PvpMenu/PvpDuelReplayButton|atlas_uibattle|PvpDuelReplayButton
 Art/UI/PvpMenu/PvpGoTutorialButton|atlas_uibattle|PvpGoTutorialButton

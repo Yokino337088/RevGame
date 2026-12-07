@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 982938868
+CRC: 510699415
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -214,9 +214,8 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: atlas_uimenus
         Dependency_1: atlas_duelhud
-        Dependency_2: atlas_uibattle
-        Dependency_3: font_cjk
-        Dependency_4: atlas_pvpdefeat
+        Dependency_2: font_cjk
+        Dependency_3: atlas_pvpdefeat
     Info_60:
       Name: ui_diagnostics
       Dependencies:
