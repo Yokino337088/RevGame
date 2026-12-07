@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-07 13:46:21",
+  "buildTime": "2026-12-07 16:00:24",
   "integrityVersion": 1,
-  "mainSha256": "5acbe1317356cc424feed0915f62e6d68735ad1d4497d96ef79b59d6d7434d96",
-  "mainManifestSha256": "d49b0ee1e0128dd2fcf5b4c68608a12278dc81296711caa59378f9dc88c24359",
+  "mainSha256": "34597b8e2bf49b78d3911f9ffc123a21c8e443afdc1f115b9e6fc60aced54883",
+  "mainManifestSha256": "a414ed0307f894768b4feea380182189ccaf95b7149b282cecb4cb6f9a3b57a3",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -638,10 +638,10 @@
     },
     {
       "name": "font_cjk",
-      "size": 810670,
-      "hash": "0465a8cd9b486c9b79d798e5be0a5451",
-      "sha256": "cbf685cfe32aef410fdbb077c39bc87f3eaf2871ec6e3c84e0cf7082de8c6dc0",
-      "manifestSha256": "a6eb14a5108ea58339b6b357188ebd5339853c0f262d9dfd0f48fc9405cb4cef"
+      "size": 834034,
+      "hash": "55f2e9316d0ea6a9fe1b165343963ad6",
+      "sha256": "b90429bbe0d2ff62bdff945c97f6d4db2df4f958d67d81ebbf1cc204433276fe",
+      "manifestSha256": "45d1914d9b5feb7b8affcec9a1d5d1304cb68ead27f80360068a80d459c25e7c"
     },
     {
       "name": "gal_story_yaya_days_together",
@@ -771,17 +771,17 @@
     },
     {
       "name": "ui_project_open_source",
-      "size": 12488,
-      "hash": "3292080ae269a92718458f89c197c0bf",
-      "sha256": "635ac1336710b95810d6de3258613116ca40fbc0169557a8a264a064263a32de",
-      "manifestSha256": "f93d6d473ad7adc0e6e0fd64543608ef49b00fd19cbcf817f83b1218b56d8155"
+      "size": 13737,
+      "hash": "b2290cfca260863471e72d30eb0ef45c",
+      "sha256": "204f992ddf4ca9ae0b963475e892ded610a57fd95981705a3bb3ba8019906183",
+      "manifestSha256": "98c37feec1f02d77427d4e314cff473c5ad233d03719ebe7a553181cff2a497e"
     },
     {
       "name": "ui_pvp",
       "size": 28861,
       "hash": "ba8a81072ac4f1d1959e8d5c2c7ee78f",
       "sha256": "f1eed85740f7ae12b17c274c247572ab192bd7def97cd810ff7e2fc0a864dcc9",
-      "manifestSha256": "72a2eee26bec62a1fee3da7f6b84b2c23f2f601f4a36426961309dd677c09d9d"
+      "manifestSha256": "df171305880e54a6199f24de9fef5e9dfb00a521f11c32d358475eda2d944817"
     },
     {
       "name": "ui_pvp_duelhud",
@@ -882,5 +882,5 @@
       "manifestSha256": "e3559fb8ecb7ab544b672999d5bb18e3688f78b6c2e3216a97b48bca5931122a"
     }
   ],
-  "revGameResourceInput": "39ef6024e373cb2d90d9ce48999c80d2e4ee5495ab65f3c26928b98540f60d5b"
+  "revGameResourceInput": "c24db615421f4ef9a40a1f243334ece6a099b3f3cfccdb61606dac0de1a4dd39"
 }

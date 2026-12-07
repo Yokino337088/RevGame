@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1427455185
+CRC: 1257711327
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -477,10 +477,10 @@ AssetBundleManifest:
       Name: boss_showcase_masks
       Dependencies: {}
     Info_122:
-      Name: atlas_uichapterselect
+      Name: atlas_uichapterreward
       Dependencies: {}
     Info_123:
-      Name: atlas_uichapterreward
+      Name: atlas_uichapterselect
       Dependencies: {}
     Info_124:
       Name: ui_chapterselect
