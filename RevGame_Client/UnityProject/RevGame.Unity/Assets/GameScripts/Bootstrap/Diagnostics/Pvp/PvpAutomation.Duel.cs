@@ -103,13 +103,15 @@ namespace RevGame.Pvp
             RevRuntimeAutomation.Register("pvp.duel-recovery-state", "读取检查点恢复和回放的逐帧对账结果", Empty,
                 _ => new Dictionary<string, object>(_recoveryCheckTrace) { ["done"] = !_recoveryCheckRunning,
                     ["passed"] = _recoveryCheckPassed, ["error"] = _recoveryCheckError }, readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("pvp.duel-state", "只读决斗场景、双方就绪和原生快照", Empty, _ =>
+            RevRuntimeAutomation.Register("pvp.duel-state", "只读决斗场景、双方就绪、原生快照与结算黑底覆盖", Empty, _ =>
             {
                 var state = Service.DuelSnapshot;
                 var view = UnityEngine.Object.FindObjectOfType<RevGame.View.PvpDuelView>();
                 return new Dictionary<string, object> { ["scene"] = RevScene.CurrentName, ["transitioning"] = Flow.IsTransitioning,
                     ["eligible"] = Service.CanChallengeDuel, ["ready"] = Service.DuelBothReady, ["frame"] = state.Frame,
                     ["fighting"] = state.Frame >= 5, ["result"] = state.Result, ["hash"] = state.Hash, ["error"] = Service.DuelError,
+                    ["resultBackdropFillsScreen"] = BlackBackdropFillsScreen(view?.HudPanel?.transform, "ResultBackdrop"),
+                    ["firstX"] = state.FirstX, ["secondX"] = state.SecondX,
                     ["airborne"] = state.FirstY > 0, ["firstY"] = state.FirstY,
                     ["bothPlaying"] = view != null && view.FirstAnimator.IsPlaying && view.SecondAnimator.IsPlaying,
                     ["bothAnimated"] = view != null && view.FirstAnimator.HasSpriteMotion && view.SecondAnimator.HasSpriteMotion,

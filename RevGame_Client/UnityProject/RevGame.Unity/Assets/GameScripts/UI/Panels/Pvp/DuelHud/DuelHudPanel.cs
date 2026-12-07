@@ -79,6 +79,8 @@ namespace RevGame.UI
         [RevBind("Reconnect")] private Button _reconnect;
         // 结算是同一 HUD 中最上层的全屏页，胜负共用回大厅按钮。
         [RevBind("Result")] private CanvasGroup _result;
+        /// <summary>绑定时从结算组移出的黑底，结算内容淡入时仍保持全屏不透明。</summary>
+        [RevBind("Result/Backdrop")] private Image _resultBackdrop;
         /// <summary>预制体中 Result/Victory 对应的胜利节点，由面板在绑定阶段取得。</summary>
         [RevBind("Result/Victory")] private GameObject _victory;
         /// <summary>预制体中 Result/Defeat 对应的击败节点，由面板在绑定阶段取得。</summary>
@@ -96,14 +98,14 @@ namespace RevGame.UI
         // 首次确认名称或名称改变时更新对应标签。
         private (string black, string white) _names;
 
-        /// <summary>复用结算素材装配回放按钮，再绑定横屏安全框与键盘图例。</summary>
+        /// <summary>将全屏黑底移到结算淡入组下方，再绑定回放按钮、横屏安全框和键盘图例。</summary>
         protected override void OnBindView()
         {
-            // 现有边框有透明描边。结算淡入时用同组暗幕挡住外侧擂台，保留原有立绘、文案和按钮。
-            var veil = new GameObject("BackdropVeil", typeof(RectTransform), typeof(Image));
-            veil.transform.SetParent(_result.transform, false);
-            veil.transform.SetAsFirstSibling();
-            veil.GetComponent<Image>().color = new Color(.055f, .032f, .046f);
+            GameMobileLayout.UseBlackBackdrop(_resultBackdrop);
+            _resultBackdrop.gameObject.SetActive(false);
+            _resultBackdrop.name = "ResultBackdrop";
+            _resultBackdrop.rectTransform.SetParent(transform, false);
+            _resultBackdrop.rectTransform.SetSiblingIndex(_result.transform.GetSiblingIndex());
             BindReplayActions();
             GameMobileLayout.EnableDuelHud((RectTransform)transform);
             KeyboardGuide.SetActive(!UnityEngine.Device.Application.isMobilePlatform);
@@ -176,7 +178,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>权威终局播完击倒后交付结算。遮挡战斗控件，返回操作继续走 GameFlow。</summary>
+        /// <summary>终局演出后先用纯黑遮住擂台，再淡入对应结果。返回操作继续交给 GameFlow。</summary>
         internal void ShowResult(int result, GoSide seat)
         {
             if (ResultVisible)
@@ -190,12 +192,13 @@ namespace RevGame.UI
             for (int index = 0; index < transform.childCount; index++)
             {
                 Transform child = transform.GetChild(index);
-                if (child != _result.transform)
+                if (child != _result.transform && child != _resultBackdrop.transform)
                 {
                     child.gameObject.SetActive(false);
                 }
             }
             _result.alpha = 0;
+            _resultBackdrop.gameObject.SetActive(true);
             _result.gameObject.SetActive(true);
             _result.DOFade(1, .22f).SetUpdate(true).SetLink(gameObject);
         }

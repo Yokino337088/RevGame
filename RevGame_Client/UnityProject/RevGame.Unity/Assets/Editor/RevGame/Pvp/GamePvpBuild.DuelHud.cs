@@ -107,7 +107,7 @@ namespace RevGame.Editor
             };
         }
 
-        // 结算覆盖普通对局图层。败北沿用九路围棋的同一张原画和台词。
+        /// <summary>建立决斗结算的纯黑底、结果插画和操作。运行时底色和内容各自控制显隐。</summary>
         private static void BuildDuelResult(Transform hud)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(DuelVictoryArtPath);
@@ -125,7 +125,7 @@ namespace RevGame.Editor
             }
             RectTransform result = Rect("Result", hud, 0, 0, 1, 1);
             result.gameObject.AddComponent<CanvasGroup>();
-            Plate(Rect("Backdrop", result, -.2f, -.2f, 1.2f, 1.2f), "UI_Pvp_imgBK", new Color(.15f, .12f, .20f), true);
+            Rect("Backdrop", result, 0, 0, 1, 1).gameObject.AddComponent<Image>().color = Color.black;
 
             RectTransform victory = Rect("Victory", result, 0, 0, 1, 1);
             MakeResultArt(victory, DuelVictoryArtPath, .13f, .055f, .53f, .945f);

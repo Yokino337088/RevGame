@@ -69,6 +69,9 @@ namespace RevGame.Editor
             }
             var panelData = new SerializedObject(root.GetComponent<PvpPanel>());
             panelData.FindProperty("portraitCatalog").objectReferenceValue = catalog;
+            panelData.FindProperty("dialogCardSprite").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/PvpMenu/PvpDialogPlate.png") ??
+                throw new InvalidOperationException("缺少围棋对局确认框的新底图");
             panelData.ApplyModifiedPropertiesWithoutUndo();
             foreach (string obsolete in new[] { "status", "preview", "agentState", "boardToast", "yayaPortrait", "yayaBubble" })
             {
@@ -164,6 +167,7 @@ namespace RevGame.Editor
             }
         }
 
+        /// <summary>用 Unity 默认纯色底和既有败北立绘重建结算层，关闭后返回计分结果。</summary>
         private static void ConfigureDefeat(Transform root)
         {
             const string path = "Assets/GameRes/Art/UI/PvpDefeat/PvpDefeatArt.png";
@@ -188,8 +192,7 @@ namespace RevGame.Editor
 
             // 全屏底板拦截下层按钮，立绘维持原比例，台词落在画面右侧留白。
             RectTransform defeat = Rect("defeat", root, 0, 0, 1, 1);
-            // 底板沿用对战菜单的不透明Sprite。向外多铺一圈，屏幕边缘也看不到下层棋盘。
-            Plate(Rect("backdrop", defeat, -.12f, -.12f, 1.12f, 1.12f), "UI_Pvp_imgBK", new Color(.12f, .16f, .21f, 1), true);
+            Rect("backdrop", defeat, 0, 0, 1, 1).gameObject.AddComponent<Image>().color = Color.black;
             var art = Rect("art", defeat, 0, 0, 1, 1).gameObject.AddComponent<Image>();
             art.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             art.preserveAspect = true;

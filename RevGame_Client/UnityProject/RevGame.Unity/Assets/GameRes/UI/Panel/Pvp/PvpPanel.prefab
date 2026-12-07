@@ -4481,6 +4481,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 888ce27ad223d664681d170376ac15e9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  dialogCardSprite: {fileID: 21300000, guid: 9b26f1eb6e5615e45af706e466b2e252, type: 3}
   portraitCatalog: {fileID: 11400000, guid: 35d39c913463d614eba9c389dc808aee, type: 2}
 --- !u!1 &7859120158540012337
 GameObject:
@@ -5349,8 +5350,8 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1133361613942979873}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: -0.12, y: -0.12}
-  m_AnchorMax: {x: 1.12, y: 1.12}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -5375,15 +5376,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.12, g: 0.16, b: 0.21, a: 1}
+  m_Color: {r: 0, g: 0, b: 0, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 94ed69977c3f03541a1d3a052a5b3b0e, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4

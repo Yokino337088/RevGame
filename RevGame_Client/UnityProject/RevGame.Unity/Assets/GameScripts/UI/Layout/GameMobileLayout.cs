@@ -135,6 +135,19 @@ namespace RevGame.UI
             surface.canvasRenderer.cullTransparentMesh = true;
         }
 
+        /// <summary>使用 Unity 默认 Image 的白纹理绘制不透明黑底，允许整个矩形同时拦截下层输入。</summary>
+        internal static void UseBlackBackdrop(Image image)
+        {
+            // 清掉旧预制体可能带来的自定义图片和材质。纯色底没有图片宽高比约束。
+            image.sprite = null;
+            image.overrideSprite = null;
+            image.material = null;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = false;
+            image.color = Color.black;
+            image.raycastTarget = true;
+        }
+
         /// <summary>让嵌在其它面板内的透明点击面覆盖根画布，跟随窗口变化同步尺寸。</summary>
         internal static void EnableRootCanvasInput(Graphic surface)
         {
@@ -173,7 +186,7 @@ namespace RevGame.UI
             layout.ActivateLayout();
         }
 
-        /// <summary>决斗状态贴向安全区顶边，两侧触控和键盘指引贴向底边，按键仍等比缩放。</summary>
+        /// <summary>决斗控件使用安全区边缘，结算黑底延伸到完整视口。</summary>
         internal static void EnableDuelHud(RectTransform hud)
         {
             EnableBoardFrame(hud,
@@ -186,7 +199,7 @@ namespace RevGame.UI
                     "WhiteName", "WhiteHealth", "WhiteHp", "WhiteEnergy", "WhiteCombo", "WhitePortraitFrame", "WhitePortrait", "WhitePortraitBadge"
                 },
                 new[] { "MoveStick", "Jump", "Jab", "Skill", "SkillTwo", "Ultimate", "KeyboardGuide", "InputFeedback" },
-                "Result/Backdrop", "Result/BackdropVeil");
+                "ResultBackdrop");
         }
 
         /// <summary>将指定背景或引导节点还原为覆盖父画布。</summary>

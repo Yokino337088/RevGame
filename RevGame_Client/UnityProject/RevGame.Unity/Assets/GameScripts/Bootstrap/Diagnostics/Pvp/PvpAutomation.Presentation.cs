@@ -1,7 +1,9 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System.Collections.Generic;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
+using UnityEngine.UI;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Pvp
@@ -15,7 +17,7 @@ namespace RevGame.Pvp
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
             RegisterAndroidTacticalTrial();
 #endif
-            RevRuntimeAutomation.Register("pvp.presentation", "读取围棋实际可见弹幕、立绘、气泡、Shader、计分面板与已播完音效", Empty,
+            RevRuntimeAutomation.Register("pvp.presentation", "读取围棋的实际画面状态，包括确认框底图、全屏结算底色及计分", Empty,
                 _ => PresentationState(), readOnly: true, owner: Owner);
 #if UNITY_EDITOR
             RevRuntimeAutomation.Register("pvp.tactical-compare", "从当前九路实盘复制局面，对照串行和设备默认试算，逐项检查排名", Empty,
@@ -133,7 +135,7 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>汇总实际棋盘、对话、计分表现和已运行的本地试算路径，查询不推进对局。</summary>
+        /// <summary>汇总棋盘、对话、小窗、结算和试算路径的实际展示状态，查询不推进对局。</summary>
         private static object PresentationState()
         {
             var panel = RevUI.Get<PvpPanel>();
@@ -142,6 +144,8 @@ namespace RevGame.Pvp
             GoScore score = board?.CountedScore ?? default;
             bool hasHint = service.SuggestionCount > 0;
             string outcome = panel?.VisibleOutcome ?? "";
+            Transform panelRoot = panel?.transform;
+            var card = panelRoot?.Find("confirm/card")?.GetComponent<Image>();
             return new Dictionary<string, object>
             {
                 ["portrait"] = panel?.PortraitVisible ?? false,
@@ -182,6 +186,9 @@ namespace RevGame.Pvp
                 ["placements"] = service.Core?.PlacementCount ?? 0,
                 ["placementLimit"] = service.Core?.PlacementLimit ?? 0,
                 ["defeat"] = panel?.DefeatVisible ?? false,
+                ["defeatBackdropFillsScreen"] = BlackBackdropFillsScreen(panelRoot, "defeat/backdrop"),
+                ["dialogCard"] = card != null && card.isActiveAndEnabled ? card.sprite?.name ?? "" : "",
+                ["dialogCardPacked"] = card != null && card.isActiveAndEnabled && card.sprite != null && card.sprite.packed,
                 ["libertyMarks"] = board?.CopyLibertyMarksForCheck() ?? System.Array.Empty<int>(),
                 ["territory"] = board?.VisibleTerritoryCount ?? 0,
                 ["hintSource"] = service.HintSource,
@@ -194,6 +201,7 @@ namespace RevGame.Pvp
                 ["battleReady"] = panel?.BattleReady ?? false,
                 ["outcome"] = outcome,
                 ["outcomeVisible"] = outcome.Length > 0,
+                ["outcomeBackdropFillsScreen"] = BlackBackdropFillsScreen(panelRoot, "outcomeBackdrop"),
                 ["scoreConfirmation"] = panel?.ScoreConfirmationVisible ?? false,
                 ["replayVisible"] = panel?.ReplayVisible ?? false,
                 ["notice"] = RevUI.Get<PvpNoticePanel>()?.VisibleMessage ?? "",
@@ -207,6 +215,19 @@ namespace RevGame.Pvp
                 ["tableLoaded"] = RevDataTableManager.IsLoaded<PvpYayaLineTable>(),
                 ["yayaTableRows"] = PvpYayaLineTable.Instance?.All.Count ?? 0
             };
+        }
+
+        /// <summary>从已激活的 Image 验证默认纯黑底与屏幕覆盖范围。查询不打开界面、不改布局。</summary>
+        private static bool BlackBackdropFillsScreen(Transform panel, string path)
+        {
+            var image = panel?.Find(path)?.GetComponent<Image>();
+            if (image == null || !image.isActiveAndEnabled || image.color != Color.black ||
+                image.overrideSprite != null || image.material != image.defaultMaterial)
+            {
+                return false;
+            }
+            Rect viewport = new Rect(0f, 0f, UnityEngine.Device.Screen.width, UnityEngine.Device.Screen.height);
+            return GameMobileLayout.Contains(GameMobileLayout.ScreenBounds(image.rectTransform, new Vector3[4]), viewport);
         }
     }
 }

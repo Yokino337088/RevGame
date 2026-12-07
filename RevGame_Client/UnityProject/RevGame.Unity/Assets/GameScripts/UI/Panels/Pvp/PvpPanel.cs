@@ -43,6 +43,9 @@ namespace RevGame.Pvp
             "tutorialControls/tutorialPass", "tutorialControls/tutorialConfirmScore"
         };
 
+        /// <summary>对局确认和邀请共用的新版卡片，由 PvpPanel 预制体引用对战图集中的正式图片。</summary>
+        [SerializeField] private Sprite dialogCardSprite;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>验收时检查实际参与四边适配的围棋控件，角落节点只测一次。</summary>
         private static readonly string[] MatchLayoutPaths = LeftSidebarPaths.Concat(RightSidebarPaths)
@@ -55,26 +58,25 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>绑定对局控件及小窗的卡片和输入面，再读取设备安全框的设计坐标。</summary>
+        /// <summary>绑定结果底色和两张小窗的卡片、输入面，再读取设计坐标和全屏背景路径。</summary>
         protected override void OnBindView()
         {
+            GameMobileLayout.UseBlackBackdrop(_defeat.transform.Find("backdrop").GetComponent<Image>());
             BindOutcomeTitle();
             BindAnalysisHud();
             BindTutorialHud();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             BindDuelTestButton();
 #endif
-            // 两张对局小窗复用本面板已载入的木纹底图，正文使用与木纹相配的深墨色。
-            Sprite paper = transform.Find("defeat/backdrop").GetComponent<Image>().overrideSprite;
-            BindDialogCard(_invite, _invitationText, paper);
-            BindDialogCard(_confirm, _confirmText, paper);
+            BindDialogCard(_invite, _invitationText, dialogCardSprite);
+            BindDialogCard(_confirm, _confirmText, dialogCardSprite);
             // 动态按钮先创建，再捕获设计锚点。横向仍按侧栏展开，平板多出的高度由上下边缘控件使用。
             GameMobileLayout.EnableBoardFrame(transform, LeftSidebarPaths, RightSidebarPaths,
-                TopAnchorPaths, BottomAnchorPaths, "defeat/backdrop",
+                TopAnchorPaths, BottomAnchorPaths, "outcomeBackdrop", "defeat/backdrop",
                 "invite/" + GameMobileLayout.ViewportVeil, "confirm/" + GameMobileLayout.ViewportVeil);
         }
 
-        /// <summary>在围棋确认窗和邀请窗的控件后放置木纹卡片，框外只接收射线。</summary>
+        /// <summary>在小窗的正文和按钮后放置新版卡片，框外由全屏透明面拦截对棋盘的点击。</summary>
         private static void BindDialogCard(GameObject dialog, Text label, Sprite paper)
         {
             if (dialog == null || !dialog.TryGetComponent(out Image _))
@@ -82,14 +84,15 @@ namespace RevGame.Pvp
                 return;
             }
 
-            // 老资源包把深色底图挂在全屏根上。把它换成透明输入面，木纹只占文本和按钮周围。
             GameMobileLayout.SeparateViewportVeil(dialog.transform, showBackground: false);
             var card = new GameObject("card", typeof(RectTransform), typeof(Image)) { layer = dialog.layer };
             var picture = card.GetComponent<Image>();
             picture.rectTransform.SetParent(dialog.transform, false);
             PvpTutorialControls.SetRect(picture.rectTransform, .215f, .24f, .785f, .755f);
             picture.sprite = paper;
-            picture.type = Image.Type.Sliced;
+            picture.preserveAspect = true;
+            // 老资源包还没有新版引用，使用 Unity 自带的米白色矩形维持正文对比度。
+            picture.color = paper == null ? new Color32(244, 227, 200, 255) : Color.white;
             picture.raycastTarget = false;
             label.color = new Color32(59, 36, 22, 255);
             // 画在透明输入面上方、文字和按钮下方，原有控件位置和绑定路径继续使用。

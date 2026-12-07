@@ -1,5 +1,6 @@
 using System;
 using DG.Tweening;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -65,8 +66,10 @@ namespace RevGame.Pvp
         private bool _counting, _settling;
         /// <summary>负责显示结果标题的文字控件。</summary>
         private Text _outcomeTitle;
-        /// <summary>保存结果分组，供对战界面读取。</summary>
+        /// <summary>单独控制文字透明度，结算标题淡入淡出时底色始终不透明。</summary>
         private CanvasGroup _outcomeGroup;
+        /// <summary>胜负大字背后的全屏黑底，随对局面板创建，演出停止或复用时隐藏。</summary>
+        private GameObject _outcomeBackdrop;
         /// <summary>结果停留，单位为秒。</summary>
         private const float OutcomeHoldSeconds = 1.5f;
         /// <summary>积分提示，单位为秒。</summary>
@@ -137,9 +140,16 @@ namespace RevGame.Pvp
 #endif
         }
 
-        /// <summary>从已有结果文字复用字体和材质。大字独立居中且不挡点击，随主面板回池。</summary>
+        /// <summary>建立独立的全屏底色和居中文字，文字复用已有结果文字的字体与材质。</summary>
         private void BindOutcomeTitle()
         {
+            _outcomeBackdrop = new GameObject("outcomeBackdrop", typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
+            var backdrop = _outcomeBackdrop.GetComponent<Image>();
+            backdrop.rectTransform.SetParent(transform, false);
+            GameMobileLayout.StretchToParent(backdrop.rectTransform);
+            GameMobileLayout.UseBlackBackdrop(backdrop);
+            Show(_outcomeBackdrop, false);
+
             _outcomeTitle = Instantiate(_resultText, transform, false);
             _outcomeTitle.name = "outcomeTitle";
             _outcomeTitle.raycastTarget = false;
@@ -190,6 +200,7 @@ namespace RevGame.Pvp
             _nextTaunt = 0;
             _counting = _settling = false;
             Show(_outcomeTitle.gameObject, false);
+            Show(_outcomeBackdrop, false);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             CompletedSoundMask = 0;
             LastCue = "";
@@ -470,7 +481,7 @@ namespace RevGame.Pvp
             });
         }
 
-        /// <summary>所有结果先弹入、静止 1.5 秒，再弹回消失。Tween只管理可见性，绝不提交第二次计分。</summary>
+        /// <summary>计分结束后显示全屏黑底，胜负标题弹入、停留并退场，随后交回对局结算控件。</summary>
         private void AppendOutcome(Sequence sequence, PvpService service, GoCore core)
         {
             bool draw = core.Winner == GoSide.Empty;
@@ -484,7 +495,12 @@ namespace RevGame.Pvp
             _outcomeGroup.alpha = 0;
             sequence.AppendCallback(() =>
             {
+                // 顶层提示在独立画布上，胜负交付时收掉仍可见的对局提示。
+                RevUI.Close<PvpNoticePanel>();
+                // 先铺黑底，再把标题提到同一画布最上方。标题透明度变化时下面仍是纯黑。
+                _outcomeBackdrop.transform.SetAsLastSibling();
                 rect.SetAsLastSibling();
+                Show(_outcomeBackdrop, true);
                 Show(_outcomeTitle.gameObject, true);
                 if (core.EndReason != GoEndReason.Scored)
                 {
@@ -499,6 +515,7 @@ namespace RevGame.Pvp
                 .OnComplete(() =>
                 {
                     Show(_outcomeTitle.gameObject, false);
+                    Show(_outcomeBackdrop, false);
                     _settling = false;
                     RefreshView();
                 });
