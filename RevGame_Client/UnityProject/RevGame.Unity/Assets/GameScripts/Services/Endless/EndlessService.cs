@@ -116,6 +116,14 @@ namespace RevGame.Endless
             RejectionSerial++;
             return false;
         }
+
+        /// <summary>开局手牌与入口预览共用同一顺序。调用方使用已验证的棋阵编号 0～2。</summary>
+        public static (PieceKind Primary, PieceKind Guard, PieceKind Ranged) OpeningHand(int formation)
+        {
+            return (formation == 0 ? PieceKind.Crossbow : formation == 1 ? PieceKind.MageFire : PieceKind.Priest,
+                PieceKind.Shield, PieceKind.Archer);
+        }
+
         /// <summary>
         /// 新局使用标准图鉴和自己的随机状态，seed=0 同样可用。
         /// 有过场的调用方延迟首存，准备后的新局由 CommitFirstSave 提交。
@@ -138,7 +146,6 @@ namespace RevGame.Endless
                 nextMinute = V("MinuteSeconds"), nextBoss = V("BossInterval"), nextElite = V("EliteInterval"),
                 nextEvent = V("EventSeconds"), nextSave = V("SaveSeconds"), horde = null
             };
-            PieceKind primary = formation == 0 ? PieceKind.Crossbow : formation == 1 ? PieceKind.MageFire : PieceKind.Priest;
             // 开局棋阵来自 Excel EndlessFormation：每个棋阵 8 枚左右，开局就能凑出组合技、近战带剑气守门，满屏开火。
             foreach (EndlessFormation row in RevDataTableManager.Get<EndlessFormationTable>().All)
             {
@@ -147,9 +154,10 @@ namespace RevGame.Endless
                     AddPlayer(EndlessConfig.FormationKind(row), row.X, row.Y, row.Stone != 0);
                 }
             }
-            Run.hand.Add((int)primary);
-            Run.hand.Add((int)PieceKind.Shield);
-            Run.hand.Add((int)PieceKind.Archer);
+            var openingHand = OpeningHand(formation);
+            Run.hand.Add((int)openingHand.Primary);
+            Run.hand.Add((int)openingHand.Guard);
+            Run.hand.Add((int)openingHand.Ranged);
             // 起手路线从一级开始，避免法师/驻眼棋要先等随机抽中本职形态才具备清潮能力。
             Run.mains[formation] = 1;
             Run.minuteHeart = Run.heart;

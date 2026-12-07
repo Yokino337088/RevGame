@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using DG.Tweening;
+using RevGame.Core;
+using RevGame.Data;
 using RevGame.Flow;
 using RevGame.Services;
 using RevGame.UI;
@@ -20,6 +24,13 @@ namespace RevGame.Endless
         private const int NormalDifficulty = 0;
         /// <summary>已选阵型使用浅金高亮，仍保留图案和深字反差。</summary>
         private static readonly Color Selected = new Color(1f, .91f, .63f);
+        /// <summary>三种开局各自的一条建议，编号与真实开局棋阵相同。</summary>
+        private static readonly string[] FirstWaveTips =
+        {
+            "让盾战和剑士守外侧，把重弩留在通向棋心的直线上。",
+            "用前排挡住第一波，把火法留在内侧打成群敌人。",
+            "围着棋心落子，保住眼位石，让牧师在内侧支援。"
+        };
         /// <summary>预制体中 best 的文字控件，用来显示最优。</summary>
         [RevBind("best")] private Text _best;
         /// <summary>预制体中 resume 对应的续接节点，由面板在绑定阶段取得。</summary>
@@ -32,6 +43,10 @@ namespace RevGame.Endless
         private (string Description, bool Settled) _savedRun;
         /// <summary>续玩和查看上局战绩共用的现有按钮标题。</summary>
         private Text _resumeLabel;
+        /// <summary>选阵下方的开局预览，早期预制体没有此节点。</summary>
+        private Text _formationPreview;
+        /// <summary>上次显示的棋阵编号，重开时重新读取正式表。</summary>
+        private int _shownFormation = -1;
         /// <summary>隔离 Play 的新开和续玩都走内存槽，界面不会写玩家存档。</summary>
         private static bool Isolated => RevServices.GetRequired<StoryProgress>().IsIsolated;
         /// <summary>三张棋阵卡的图片，被选中的染金。</summary>
@@ -57,6 +72,7 @@ namespace RevGame.Endless
         {
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "templeArt");
             _resumeLabel = _resume.GetComponentInChildren<Text>(true);
+            _formationPreview = transform.Find("formationPreview")?.GetComponent<Text>();
             for (int i = 0; i < _formations.Length; i++)
             {
                 _formations[i] = transform.Find("formation" + i).GetComponent<Image>();
@@ -65,6 +81,7 @@ namespace RevGame.Endless
         /// <summary>为每次进场读取当前续档与战绩；隔离会话只看到自己的内存续玩槽。</summary>
         private void ReadEntrySnapshot()
         {
+            _shownFormation = -1;
             bool isolated = Isolated;
             _savedRun = RevServices.GetRequired<EndlessService>().DescribeSavedRun(isolated);
             try
@@ -81,6 +98,11 @@ namespace RevGame.Endless
         /// <summary>选择变化或首次打开时更新卡图和文案，静止界面不重复写 UI。</summary>
         protected override void OnRefreshView()
         {
+            if (_formationPreview != null && _shownFormation != _formation)
+            {
+                _formationPreview.text = DescribeFormation(_formation);
+                _shownFormation = _formation;
+            }
             for (int i = 0; i < _formations.Length; i++)
             {
                 Color color = i == _formation ? Selected : Color.white;
@@ -104,6 +126,58 @@ namespace RevGame.Endless
             {
                 _best.text = text;
             }
+        }
+
+        /// <summary>按正式开局表统计已上盘棋种。眼位石单列，并从实际开局规则取手牌。</summary>
+        private static string DescribeFormation(int formation)
+        {
+            var table = RevDataTableManager.Get<EndlessFormationTable>();
+            if (table == null)
+            {
+                return "棋阵资料未加载";
+            }
+            var counts = new Dictionary<PieceKind, int>();
+            int stones = 0;
+            foreach (EndlessFormation row in table.All)
+            {
+                if (row.Formation != formation)
+                {
+                    continue;
+                }
+                if (row.Stone != 0)
+                {
+                    stones++;
+                    continue;
+                }
+                PieceKind kind = EndlessConfig.FormationKind(row);
+                counts.TryGetValue(kind, out int count);
+                counts[kind] = count + 1;
+            }
+
+            var text = new StringBuilder(128).Append("开局棋子  ");
+            bool first = true;
+            foreach (var pair in counts)
+            {
+                if (!first)
+                {
+                    text.Append(" · ");
+                }
+                text.Append(PieceCatalog.Get(pair.Key, StarTier.One).DisplayName).Append('×').Append(pair.Value);
+                first = false;
+            }
+            if (stones > 0)
+            {
+                if (!first)
+                {
+                    text.Append(" · ");
+                }
+                text.Append("眼位石×").Append(stones);
+            }
+            var hand = EndlessService.OpeningHand(formation);
+            text.Append("\n起手手牌  ").Append(PieceCatalog.Get(hand.Primary, StarTier.One).DisplayName)
+                .Append(" · ").Append(PieceCatalog.Get(hand.Guard, StarTier.One).DisplayName)
+                .Append(" · ").Append(PieceCatalog.Get(hand.Ranged, StarTier.One).DisplayName);
+            return text.Append("\n首波建议  ").Append(FirstWaveTips[formation]).ToString();
         }
         /// <summary>从本地纪录里找普通难度的最高分。</summary>
         private long BestScore()
@@ -131,8 +205,8 @@ namespace RevGame.Endless
             }
             return best;
         }
-        /// <summary>执行选取，处理本次无尽界面操作。</summary>
-        private void Pick(int index)
+        /// <summary>选中当前入口的一个合法棋阵，刷新卡面与首波建议。玩家按钮和开发态 GM 共用。</summary>
+        internal void Pick(int index)
         {
             _formation = index;
             // 选中的棋阵卡弹一下，和六章选牌的反馈一致；先收尾上一次弹跳，连点不会越弹越大。
@@ -142,6 +216,9 @@ namespace RevGame.Endless
             card.DOPunchScale(Vector3.one * .08f, .28f, 6, .5f).SetUpdate(true);
             RefreshView();
         }
+
+        /// <summary>开发态读取已显示的阵型文案，旧预制体缺少节点时返回空串。</summary>
+        internal string FormationPreviewText => _formationPreview != null ? _formationPreview.text : string.Empty;
         /// <summary>把阵型 0 操作交给 Pick，复用无尽界面的原有处理。</summary>
         [RevButtonClick("formation0")] private void Formation0()
         {

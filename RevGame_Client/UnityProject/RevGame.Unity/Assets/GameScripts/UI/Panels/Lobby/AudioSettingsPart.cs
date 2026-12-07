@@ -28,6 +28,12 @@ namespace RevGame.UI
         /// <summary>面板上显示给玩家的 0～100% 数值。</summary>
         [RevBind] private Text _volumeText;
 
+        /// <summary>新版预制体的游戏音效滑杆，旧版资源可以没有这个节点。</summary>
+        private Slider _sldSfx;
+
+        /// <summary>游戏音效滑杆旁的整数百分比。</summary>
+        private Text _sfxVolumeText;
+
         /// <summary>桌面构建才显示窗口模式按钮组。</summary>
         [RevBind("displayModes")] private GameObject _displayModes;
 
@@ -70,6 +76,8 @@ namespace RevGame.UI
             GameMobileLayout.EnableRootCanvasInput(transform.Find("veil")?.GetComponent<Image>());
             _input = GetComponent<CanvasGroup>();
             _displayModes.SetActive(GameDisplaySettings.Available);
+            _sldSfx = transform.Find("card/sldSfx")?.GetComponent<Slider>();
+            _sfxVolumeText = transform.Find("card/sfxVolumeText")?.GetComponent<Text>();
         }
 
         /// <summary>每次展开都读取最新设置，再接入本轮变更通知与淡入。</summary>
@@ -80,6 +88,10 @@ namespace RevGame.UI
             _rendered = null;
             _model = RevServices.GetRequired<GameAudioSettings>().Model;
             _subscription = _model.Subscribe(RenderSettings);
+            if (_sldSfx != null)
+            {
+                _sldSfx.onValueChanged.AddListener(OnSfx);
+            }
             RenderSettings();
 
             RevEvent.AddEventListener(GameDisplaySettings.ChangedEvent, RefreshDisplay, owner: this);
@@ -87,7 +99,7 @@ namespace RevGame.UI
             RevUIAnim.Play(this, RevUIAnimPreset.FadeIn, .12f, null, owner: this);
         }
 
-        /// <summary>每次模型提交只读一份快照，分别更新实际变化的音量和静音字段。</summary>
+        /// <summary>每次模型提交只读一份快照，分别更新实际变化的音乐、音效与静音字段。</summary>
         private void RenderSettings()
         {
             AudioSettingsFrame value = _model.Read();
@@ -98,6 +110,14 @@ namespace RevGame.UI
             if (!_rendered.HasValue || value.Muted != _rendered.Value.Muted)
             {
                 _tglMute.SetIsOnWithoutNotify(value.Muted);
+            }
+            if (_sldSfx != null && (!_rendered.HasValue || value.SfxVolume != _rendered.Value.SfxVolume))
+            {
+                _sldSfx.SetValueWithoutNotify(value.SfxVolume);
+                if (_sfxVolumeText != null)
+                {
+                    _sfxVolumeText.text = Mathf.RoundToInt(value.SfxVolume * 100f) + "%";
+                }
             }
             _rendered = value;
         }
@@ -136,6 +156,12 @@ namespace RevGame.UI
             RevServices.GetRequired<GameAudioSettings>().SetVolume(value);
         }
 
+        /// <summary>滑杆直接提交游戏音效偏好，由服务更新音效总线。</summary>
+        private static void OnSfx(float value)
+        {
+            RevServices.GetRequired<GameAudioSettings>().SetSfxVolume(value);
+        }
+
         /// <summary>玩家切换静音，保留之前的音量偏好。</summary>
         [RevToggleChanged("tglMute")]
         private void OnMute(bool value)
@@ -143,7 +169,7 @@ namespace RevGame.UI
             RevServices.GetRequired<GameAudioSettings>().SetMuted(value);
         }
 
-        /// <summary>一次业务指令恢复默认音量与静音状态。</summary>
+        /// <summary>一次业务指令恢复两路默认音量与音乐静音状态。</summary>
         [RevButtonClick("btnDefault")]
         private void OnDefault()
         {
@@ -202,12 +228,16 @@ namespace RevGame.UI
             RevServices.GetRequired<GameDisplaySettings>().SetFullscreen(true);
         }
 
-        /// <summary>先停观察和交互，再提交两项设置的检查点。随宿主退场也走同一收尾。</summary>
+        /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
             _subscription.Dispose();
             _subscription = default;
             _model = default;
+            if (_sldSfx != null)
+            {
+                _sldSfx.onValueChanged.RemoveListener(OnSfx);
+            }
             StopVolumeTween();
             gameObject.SetActive(false);
             RevServices.Get<GameAudioSettings>()?.Save();
@@ -218,6 +248,10 @@ namespace RevGame.UI
         protected override void OnDestroy()
         {
             _subscription.Dispose();
+            if (_sldSfx != null)
+            {
+                _sldSfx.onValueChanged.RemoveListener(OnSfx);
+            }
             StopVolumeTween();
             base.OnDestroy();
         }

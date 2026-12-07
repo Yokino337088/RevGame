@@ -79,6 +79,7 @@ namespace RevGame.Editor
                 Button("btnDefault", card.transform, "恢复默认", new Vector2(245, 68), new Vector2(170, -82));
                 Button("btnClose", card.transform, "关闭", new Vector2(105, 58), new Vector2(328, 164));
                 BuildDisplayModes(root.transform, card);
+                ArrangeSoundRows(card.rectTransform);
 
                 if (PrefabUtility.SaveAsPrefabAsset(root, Folder + "/AudioSettingsPanel.prefab") == null)
                 {
@@ -90,6 +91,60 @@ namespace RevGame.Editor
             AddEntry("LevelSelectPanel", false);
             AddEntry("BattleHudPanel", true);
             return "声音设置预制体、滑杆/静音/默认按钮、首页/选关/战斗入口已保存";
+        }
+
+        /// <summary>在原设置预制体追加音效行，保留底图、控件样式和已有资源身份。</summary>
+        public static string AddSoundEffects()
+        {
+            string path = Folder + "/AudioSettingsPanel.prefab";
+            if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()?.assetPath == path)
+            {
+                throw new InvalidOperationException("请在编辑态且未打开声音设置 Prefab Stage 时装配音效滑杆。");
+            }
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                ArrangeSoundRows((RectTransform)root.transform.Find("card"));
+                if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                {
+                    throw new InvalidOperationException("音效滑杆保存失败。");
+                }
+                return "声音设置已保存独立的背景音乐和游戏音效滑杆";
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>复用音乐滑杆的美术和内部引用，在原卡面内为两路音量和底部操作留出空间。</summary>
+        private static void ArrangeSoundRows(RectTransform card)
+        {
+            Slider sfx = SoundRowElement(card, "sldBgm", "sldSfx", 0f, -67f).GetComponent<Slider>();
+            sfx.SetValueWithoutNotify(GameAudioSettings.DefaultSfxVolume);
+            SoundRowElement(card, "bgmLabel", "sfxLabel", -270f, -20f).GetComponent<Text>().text = "游戏音效";
+            SoundRowElement(card, "volumeText", "sfxVolumeText", 282f, -20f).GetComponent<Text>().text = "100%";
+            ((RectTransform)card.Find("sldBgm")).anchoredPosition = new Vector2(0f, 37f);
+            ((RectTransform)card.Find("bgmLabel")).anchoredPosition = new Vector2(-270f, 84f);
+            ((RectTransform)card.Find("volumeText")).anchoredPosition = new Vector2(282f, 84f);
+            ((RectTransform)card.Find("tglMute")).anchoredPosition = new Vector2(-211f, -142f);
+            ((RectTransform)card.Find("btnDefault")).anchoredPosition = new Vector2(276f, -142f);
+            Text help = card.Find("help").GetComponent<Text>();
+            help.rectTransform.anchoredPosition = new Vector2(0f, -201f);
+            help.text = "音量立即生效，关闭设置时保存";
+        }
+
+        /// <summary>首轮复制同用途控件，重复装配时只校正位置，保留节点和滑杆子级的引用。</summary>
+        private static RectTransform SoundRowElement(RectTransform card, string source, string name, float x, float y)
+        {
+            var element = card.Find(name) as RectTransform;
+            if (element == null)
+            {
+                element = (RectTransform)UnityEngine.Object.Instantiate(card.Find(source), card, false);
+                element.name = name;
+            }
+            element.anchoredPosition = new Vector2(x, y);
+            return element;
         }
 
         /// <summary>保留已调过的音量控件和预制体 GUID，只追加桌面显示模式栏。</summary>
@@ -333,26 +388,27 @@ namespace RevGame.Editor
             return true;
         }
 
-        /// <summary>临时PlayerPrefs键验证保存/重建/静音/恢复默认，不改玩家设置或当前声音总线。</summary>
+        /// <summary>临时 PlayerPrefs 键验证两路偏好、旧档兼容和恢复默认，不修改当前声音总线。</summary>
         public static string CheckPersistence()
         {
             string key = "RevGame.Tests.Audio." + Guid.NewGuid().ToString("N");
             try
             {
-                var first = new GameAudioSettings(key, false);
+                PlayerPrefs.SetFloat(key, .42f);
+                using var first = new GameAudioSettings(key, false);
 
-                if (first.Volume != GameAudioSettings.DefaultVolume || first.Muted)
+                if (first.Volume != .42f || first.Muted || first.SfxVolume != GameAudioSettings.DefaultSfxVolume)
                 {
-                    throw new InvalidOperationException("首次设置错误");
+                    throw new InvalidOperationException("旧音乐偏好未恢复，或缺失的音效字段未使用默认值");
                 }
-                first.SetVolume(.42f);
+                first.SetSfxVolume(.35f);
                 first.SetMuted(true);
                 first.Save();
-                var restored = new GameAudioSettings(key, false);
+                using var restored = new GameAudioSettings(key, false);
 
-                if (Mathf.Abs(restored.Volume - .42f) > .0001f || !restored.Muted)
+                if (Mathf.Abs(restored.Volume - .42f) > .0001f || !restored.Muted || restored.SfxVolume != .35f)
                 {
-                    throw new InvalidOperationException("音量/静音未持久化");
+                    throw new InvalidOperationException("两路音量和音乐静音未独立保存");
                 }
                 restored.SetVolume(2);
 
@@ -379,9 +435,9 @@ namespace RevGame.Editor
                 }
                 restored.RestoreDefault();
                 restored.Save();
-                var reset = new GameAudioSettings(key, false);
+                using var reset = new GameAudioSettings(key, false);
 
-                if (reset.Volume != GameAudioSettings.DefaultVolume || reset.Muted)
+                if (reset.Volume != GameAudioSettings.DefaultVolume || reset.Muted || reset.SfxVolume != GameAudioSettings.DefaultSfxVolume)
                 {
                     throw new InvalidOperationException("恢复默认未保存");
                 }
@@ -389,9 +445,15 @@ namespace RevGame.Editor
                 {
                     throw new InvalidOperationException("默认BGM不是原音量120%");
                 }
-                return "首次默认、持久化、静音、上下界、NaN拒绝、恢复默认与音量120%检查通过";
+                return "旧档兼容、音乐与音效独立持久化、静音、上下界、NaN拒绝和恢复默认检查通过";
             }
-            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.DeleteKey(key + ".Muted"); PlayerPrefs.Save(); }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.DeleteKey(key + ".Muted");
+                PlayerPrefs.DeleteKey(key + ".Sfx");
+                PlayerPrefs.Save();
+            }
         }
         /// <summary>真实PC AB冷加载UGUI预制体；测试隔离的声音设置与属性回调，不初始化游戏或操作玩家存档。</summary>
         public static string Preview()
@@ -528,7 +590,7 @@ namespace RevGame.Editor
                 CheckSliderDrag(slider, settings, volume, camera, target, readback, output, canvasObject.GetComponent<GraphicRaycaster>());
                 toggle.isOn = true;
 
-                if (!settings.Muted || RevSound.GetVolume(RevSoundKind.Bgm) != 0 || RevSound.GetVolume(RevSoundKind.Sfx) != oldSfx)
+                if (!settings.Muted || RevSound.GetVolume(RevSoundKind.Bgm) != 0 || RevSound.GetVolume(RevSoundKind.Sfx) != settings.SfxVolume)
                 {
                     throw new InvalidOperationException("静音未生效或误伤音效分类");
                 }
@@ -583,12 +645,14 @@ namespace RevGame.Editor
                 }
                 settings.Dispose();
                 RevSound.SetVolume(RevSoundKind.Bgm, oldBgm);
+                RevSound.SetVolume(RevSoundKind.Sfx, oldSfx);
                 for (int i = bundles.Count - 1; i >= 0; i--)
                 {
                     bundles[i].Unload(true);
                 }
                 PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.DeleteKey(key + ".Muted");
+                PlayerPrefs.DeleteKey(key + ".Sfx");
                 PlayerPrefs.Save();
             }
         }

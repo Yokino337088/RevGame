@@ -14,6 +14,18 @@ namespace RevGame.Editor
                 text = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true).GetMethod("BuildInteraction").Invoke(null, null)
             };
         }
+
+        /// <summary>从在线编辑器更新正式入口的开局预览布局。</summary>
+        [RevAutomationAction("game.endless.formation-preview-layout", Environment = "edit", Keys = new string[0], Description = "在原无尽入口追加棋阵预览区域")]
+        public static object FormationPreviewLayout(RevAutomationRequest request)
+        {
+            return new Result
+            {
+                text = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true)
+                    .GetMethod("AddEntryFormationPreview").Invoke(null, null)
+            };
+        }
+
         [RevAutomationAction("game.endless.publish", Environment = "edit", Keys = new string[0], Description = "通过项目已有发布入口复制已构建PC资源到StreamingAssets")]
         public static object Publish(RevAutomationRequest request)
         {

@@ -64,11 +64,17 @@ namespace RevGame.UI
             RevServices.GetRequired<GameFlow>().OpenLevels();
         }
 
-        /// <summary>无尽模式从大厅开放，先等圣坛图集就绪，再打开阵型选择。</summary>
+        /// <summary>无尽入口等待圣坛图集和开局表就绪，再打开带棋阵预览的选阵页。</summary>
         [RevButtonClick("btnEndless")]
         private void OnEndless()
         {
-            OpenLobbyModeAsync<RevGame.Endless.EndlessEntryPanel>(_endlessEntry, EndlessEntryAtlases).Forget();
+            OpenLobbyModeAsync<RevGame.Endless.EndlessEntryPanel>(_endlessEntry, EndlessEntryAtlases, LoadEndlessFormationAsync).Forget();
+        }
+
+        /// <summary>读取正式开局表，选阵和之后的真实开局共用框架缓存。</summary>
+        private static async RevTask LoadEndlessFormationAsync()
+        {
+            await RevDataTableManager.LoadAsync<EndlessFormationTable>();
         }
 
         /// <summary>标准围棋经过唯一流程入口进入专属场景，联网方式在模式面板中选择。</summary>
@@ -78,8 +84,8 @@ namespace RevGame.UI
             OpenLobbyModeAsync<RevGame.Pvp.PvpEntryPanel>(_pvpEntry, PvpEntryAtlases).Forget();
         }
 
-        /// <summary>同一次大厅只预热一个模式菜单。资源回来后重新核对大厅归属和遮挡。</summary>
-        private async RevTask OpenLobbyModeAsync<TPanel>(Button entry, string[] atlases) where TPanel : RevUIPanel
+        /// <summary>同一次大厅只预热一个模式菜单。图集及可选数据回来后重新核对大厅归属和遮挡。</summary>
+        private async RevTask OpenLobbyModeAsync<TPanel>(Button entry, string[] atlases, Func<RevTask> loadData = null) where TPanel : RevUIPanel
         {
             var flow = RevServices.GetRequired<GameFlow>();
             if (_loadingModeLabel != null || _openingBook || _modeError?.IsOpen == true || !CanPresentModeEntry(flow))
@@ -97,6 +103,14 @@ namespace RevGame.UI
                 if (version != _modeRequestVersion || !CanPresentModeEntry(flow))
                 {
                     return;
+                }
+                if (loadData != null)
+                {
+                    await loadData();
+                    if (version != _modeRequestVersion || !CanPresentModeEntry(flow))
+                    {
+                        return;
+                    }
                 }
                 TPanel panel = await RevUI.OpenAsync<TPanel>();
                 if (panel == null && version == _modeRequestVersion && CanPresentModeEntry(flow))

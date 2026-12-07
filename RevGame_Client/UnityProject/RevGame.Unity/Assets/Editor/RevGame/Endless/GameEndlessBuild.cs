@@ -350,6 +350,55 @@ namespace RevGame.Editor
             }
             StyleMenuButton(root.Find("start"), "EndlessAction");
             StyleMenuButton(root.Find("resume"), "EndlessChoiceRow");
+            ConfigureEntryFormationPreview(root);
+        }
+
+        /// <summary>把棋阵预览装进已发布的入口，保留插画、按钮绑定和原预制体 GUID。</summary>
+        public static string AddEntryFormationPreview()
+        {
+            const string path = "Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab";
+            if (UnityEditor.SceneManagement.PrefabStageUtility.GetCurrentPrefabStage()?.assetPath == path)
+            {
+                throw new InvalidOperationException("请先关闭无尽入口正在编辑的 Prefab Stage。");
+            }
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                ConfigureEntryFormationPreview(root.transform);
+                if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                {
+                    throw new InvalidOperationException("无尽棋阵预览保存失败。");
+                }
+                return "无尽入口已保存开局棋子、手牌与首波建议区域";
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>保留卡片上沿，下沿提起为空出三行预览。预览层不拦截点击。</summary>
+        private static void ConfigureEntryFormationPreview(Transform root)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var tile = (RectTransform)root.Find("formation" + i);
+                tile.anchorMin = new Vector2(tile.anchorMin.x, .462f);
+            }
+            Text preview = root.Find("formationPreview")?.GetComponent<Text>();
+            if (preview == null)
+            {
+                preview = Label("formationPreview", root, "", .192f, .322f, .808f, .454f, 25);
+            }
+            // 单独迁移预制体时没有运行整套生成配方，直接沿用本页已引用的中文字体。
+            preview.font = root.Find("best").GetComponent<Text>().font;
+            preview.color = GameCombatUiBuild.Ink;
+            preview.alignment = TextAnchor.MiddleCenter;
+            preview.horizontalOverflow = HorizontalWrapMode.Wrap;
+            preview.resizeTextForBestFit = true;
+            preview.resizeTextMinSize = 20;
+            preview.resizeTextMaxSize = 25;
+            preview.raycastTarget = false;
         }
 
         /// <summary>升级与暂停共用一列三行。保留按钮编号，从上到下仍然提交 0、1、2。</summary>

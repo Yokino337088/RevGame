@@ -84,7 +84,7 @@ namespace RevGame.UI
             }
             RenderCard(card, selectedId);
         }
-        /// <summary>渲染手牌。</summary>
+        /// <summary>同步牌面。只在卡牌身份变化时写入数值与具体兵种定位。</summary>
         private void RenderCard(HandCard card, int selectedId)
         {
             gameObject.SetActive(card != null);
@@ -94,15 +94,36 @@ namespace RevGame.UI
                 CardId = 0;
                 return;
             }
-            CardId = card.Id;
             PieceDef def = PieceCatalog.Get(card.Kind, card.Star);
-            title.text = def.DisplayName;
-            // 小卡片把两项属性分成两行，粗体中文就不必缩成很细的一条，也不会顶到相邻卡片。
-            stats.text = "生命 " + def.MaxHp + "\n攻击 " + def.Attack;
+            if (CardId != card.Id)
+            {
+                CardId = card.Id;
+                title.text = def.DisplayName;
+                // 在原来的两行空间内并列保留数值，第二行解释这张牌的用处。
+                stats.text = "生命 " + def.MaxHp + " · 攻击 " + def.Attack + "\n" + RoleText(def.Kind);
+            }
             background.sprite = selectedId == card.Id ? selectedSprite : normalSprite;
             var art = artConfig.Find(card.Kind, card.Star, GameSide.Player);
             portrait.sprite = art != null && art.idleFrames.Length > 0 ? art.idleFrames[0] : null;
             portrait.enabled = portrait.sprite != null;
+        }
+
+        /// <summary>用一行描述各兵种在盘面上的用途，区分同职业里的输出和承伤。</summary>
+        private static string RoleText(PieceKind kind)
+        {
+            return kind switch
+            {
+                PieceKind.Swordman => "近战守位",
+                PieceKind.Shield => "前排承伤",
+                PieceKind.HeavySword => "近战重击",
+                PieceKind.Archer => "远程输出",
+                PieceKind.Crossbow => "直线穿透",
+                PieceKind.MageWater => "连锁输出",
+                PieceKind.MageFire => "群体爆发",
+                PieceKind.Priest => "续航支援",
+                PieceKind.Assassin => "收割残血",
+                _ => string.Empty
+            };
         }
         /// <summary>先保留旧正面，转到侧面时才换数据，再回弹到正面；动画只影响显示。</summary>
         public void FlipTo(HandCard card, int selectedId, float delay, Action completed)

@@ -14,6 +14,13 @@ namespace RevGame.Editor
         public static object Preview(RevAutomationRequest request) { return Call("Preview"); }
         [RevAutomationAction("game.audio-settings.slider-layout", Environment = "edit", Keys = new string[0], Description = "只调整已有声音滑杆尺寸，保留用户图片和其它控件布局")]
         public static object SliderLayout(RevAutomationRequest request) { return Call("AdjustSlider"); }
+
+        /// <summary>在在线编辑器中更新正式声音设置预制体的两路滑杆。</summary>
+        [RevAutomationAction("game.audio-settings.sfx-layout", Environment = "edit", Keys = new string[0], Description = "在原设置预制体追加独立的游戏音效滑杆")]
+        public static object SfxLayout(RevAutomationRequest request)
+        {
+            return Call("AddSoundEffects");
+        }
         /// <summary>为现有设置预制体追加桌面显示控制，保留音量控件。</summary>
         [RevAutomationAction("game.audio-settings.display-modes", Environment = "edit", Keys = new string[0], Description = "追加窗口和全屏设置按钮")]
         public static object DisplayModes(RevAutomationRequest request)

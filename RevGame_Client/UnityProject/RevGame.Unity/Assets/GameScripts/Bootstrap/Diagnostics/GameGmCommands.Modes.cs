@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System.Collections.Generic;
 using RevGame.Core;
+using RevGame.Endless;
 using RevGame.Flow;
 using RevGame.Pvp;
 using RevGame.Pvp.Networking;
@@ -82,6 +83,17 @@ namespace RevGame.Bootstrap
         /// <summary>无尽测试沿用真实阶段和消耗条件，压力命令也能选择后台检查点对照。</summary>
         private static void RegisterEndlessModeCommands()
         {
+            RegisterCommand("无尽/选阵预览", "在已打开的无尽选阵页选择0～2并读取实际显示的开局与首波建议", args =>
+            {
+                int index = args.Int(0, 0);
+                var panel = RevUI.Get<EndlessEntryPanel>();
+                if (panel == null || !panel.IsOpened || index < 0 || index > 2)
+                {
+                    throw new RevGMUsageException("请先打开无尽选阵页并指定棋阵0～2。");
+                }
+                panel.Pick(index);
+                return panel.FormationPreviewText;
+            }, RevGMArg.Int("棋阵", 0));
             RegisterCommand("无尽/选择棋阵测试局", "从大厅开隔离局，棋阵 0 弩雨、1 炎环、2 守眼", args =>
                 InvokeTestAction("endless.enter", new Dictionary<string, object> { ["formation"] = args.Int(0) }), RevGMArg.Int("棋阵", 0));
             RegisterAction("无尽/状态", "读取无尽的阶段、时间、手牌、升级、存档与资源摘要", "endless.state");

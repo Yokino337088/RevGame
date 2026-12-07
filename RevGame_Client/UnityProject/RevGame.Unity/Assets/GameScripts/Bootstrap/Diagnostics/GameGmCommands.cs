@@ -136,11 +136,26 @@ namespace RevGame.Bootstrap
                     settings.Save();
                     return "volume=" + percent;
                 });
-                RegisterCommand("RevGame/声音查询", "读取玩家BGM音量、静音与设置面板状态", args =>
+                RegisterCommand("RevGame/游戏音效", "设置独立游戏音效音量百分比0～100，保存并立即生效", args =>
+                {
+                    int percent = args.Int(0, 100);
+                    if (percent < 0 || percent > 100)
+                    {
+                        throw new RevGMUsageException("音量范围0～100");
+                    }
+                    var settings = RevServices.GetRequired<GameAudioSettings>();
+                    settings.SetSfxVolume(percent / 100f);
+                    settings.Save();
+                    return "sfx=" + percent;
+                });
+                RegisterCommand("RevGame/声音查询", "读取音乐、音效、实际总线音量与设置面板状态", args =>
                 {
                     var settings = RevServices.GetRequired<GameAudioSettings>();
                     return "volume=" + Mathf.RoundToInt(settings.Volume * 100f) + ",muted=" + settings.Muted
-                        + ",panel=" + RevServices.GetRequired<GameFlow>().IsAudioSettingsVisible;
+                        + ",panel=" + RevServices.GetRequired<GameFlow>().IsAudioSettingsVisible
+                        + ",sfx=" + Mathf.RoundToInt(settings.SfxVolume * 100f)
+                        + ",bgmBus=" + Mathf.RoundToInt(RevSound.GetVolume(RevSoundKind.Bgm) * 100f)
+                        + ",sfxBus=" + Mathf.RoundToInt(RevSound.GetVolume(RevSoundKind.Sfx) * 100f);
                 });
                 RegisterCommand("RevGame/播放初始剧情", "重播开场剧情；保留首次进度，不自动进入教学，accepted仅表示请求已接受", args =>
                 {

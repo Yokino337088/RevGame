@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-07 20:25:02",
+  "buildTime": "2026-12-07 21:35:40",
   "integrityVersion": 1,
-  "mainSha256": "99f79a01a112ca50cbe454e68c17e319fa3354681c555de47bc333df50749463",
-  "mainManifestSha256": "ddb43513d0f8b5c8fa15fe18064f8f9d65c2ecfe2c643859efc8992f644a777e",
+  "mainSha256": "2d4fb5778be888403ee7dbe56fb8f878e56a7ffe7eb65dd769abb004d0da8d17",
+  "mainManifestSha256": "84eb843667543436fdfbfb676ee1641c270cd33a6293a9fb40f8ec5721cd412a",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -743,10 +743,10 @@
     },
     {
       "name": "ui_endless",
-      "size": 16614,
-      "hash": "fbffdbebaf2d865767c145098e50158b",
-      "sha256": "96f4de491082b52c0baf1f37d5ef560454b7c7022598af8521df510d6425eb56",
-      "manifestSha256": "fb0656abab5c6f0847fb9add5335f213181a2c741c767f8a02d71bfc1bef1b3a"
+      "size": 16760,
+      "hash": "d14a497e4d2f53cbd49d6fa41065a5f7",
+      "sha256": "a5b459b3d51c8b263fec94b3b60b072620af4d613492ede2d0003b6e61b57df6",
+      "manifestSha256": "b5ab072dec9a6cd8b43d874a5d219a73aa7f3d28be59b59f3f4f7eacef3c9857"
     },
     {
       "name": "ui_items",
@@ -806,10 +806,10 @@
     },
     {
       "name": "ui_settings",
-      "size": 10473,
-      "hash": "6c4fc0f041afd36d91da296faa629232",
-      "sha256": "5b5b1d778d7d181da3957517449d3822bed611b1c99835285c2ad8c3c727d7ee",
-      "manifestSha256": "9de1adacfcdfc58de337469457ea10a64b561b218f7872a556a5afb7fcf2f56a"
+      "size": 11280,
+      "hash": "254f194fa35add0c64b4a93963e70df5",
+      "sha256": "1eb39ab72617d576338265f8edc18056e6243ec94b90cce64364fb26f3201bb5",
+      "manifestSha256": "fb35a48596446c6f5ec49efb26e7181bab244b29fa5a6144a0f933129bea0785"
     },
     {
       "name": "ui_story",
@@ -882,5 +882,5 @@
       "manifestSha256": "a28cc265dd48874641f51712f3e795a78ca84172b3c07629ae7a88d6eb01ec70"
     }
   ],
-  "revGameResourceInput": "ccc0f77e1f913d95e40ab827e32e47aca32ae4ea22eb15ce46a468a2ed3c9caf"
+  "revGameResourceInput": "39ef6024e373cb2d90d9ce48999c80d2e4ee5495ab65f3c26928b98540f60d5b"
 }
