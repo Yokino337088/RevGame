@@ -13,7 +13,7 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 **资源改动先在原 Unity 工程打本机目标 AB。** 本轮有验收目标时按该平台构建，未指定时沿用当前 Unity 构建目标。Windows Editor 验收真实资源包时使用 PC 包。用 RevCLI `--mode live` 在同一目标完成构建、映射检查和发布。构建前用 `local-input` 记录暂存资源指纹，发布后用 `stamp-local` 核对版本、清单、SHA-256 和配套 `.meta`。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范) · [本机 AB 命令与验包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
-**本机已验 AB 随同版源码一起推送，云端只补缺版平台。** 同次提交包含本轮源码、源资源、本机目标在 `Assets/StreamingAssets` 下的发布产物、公共资源映射和配套 `.meta`。核对 GitHub Actions 实际安排的平台、三端合验和回写提交，确认本机包的摘要一致。 [云端补包与回写核对](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
+**AB 交付默认只验本机目标平台。** 需要真包运行时，在该目标验证本次改动。完成本机校验后，把源码、源资源和本机平台发布产物随同版提交推送。以本机验收通过和推送成功为交付完成条件。其他平台由云端补包和自动校验，额外人工验收按本轮明确委托执行。 [本机首推与云端补包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 ## 开发与验收入口
 

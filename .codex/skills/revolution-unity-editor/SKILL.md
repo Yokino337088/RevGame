@@ -59,7 +59,7 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 | UI 面板、Prefab、材质、动画 | `ui.create` / `prefab.*` / `material.*` / `clip.*` `animator.*` |
 | 从 JSON 新建 Prefab | `prefab.compose` → `prefab.inspect`，无需在业务场景搭临时物体 |
 | 导表、用户明确委托的本机 Player 构建 | `excel.*` / `build player`。RevGame 用 `ship` 构建 Player 时加 `--no-ab`，沿用已验收的同版目标 AB |
-| RevGame 的 AB 构建与回写 | 原工程构建和发布本机目标，与源码一起推送，跟到 [云端补缺、三端合验和回写](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) |
+| RevGame 的 AB 构建与回写 | 原工程构建和验收本机目标，通过后随同版源码推送，其他平台由 [云端接续补包和自动校验](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) |
 | Play 中调 GM、点 UI、看状态 | RevCLI 负责 `editor play`、`runtime start` 和 `editor stop`。RevGame 的中间业务操作由 RevMCP 发现并执行 |
 | 不知道有没有某能力 | `commands --query <关键词>`，不要读 `commands.json` 全文 |
 

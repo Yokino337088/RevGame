@@ -24,7 +24,7 @@
         "source": "git-subdir",
         "url": "https://github.com/Yokino337088/Revolution.git",
         "path": "./Plugin/revgame",
-        "sha": "11d1408d7403c31685e6a1b5df45062b88bbac2d"
+        "sha": "d9b3d7d1f0b2725dc5de67616d0a18c5f7d7a161"
       },
       "policy": {
         "installation": "INSTALLED_BY_DEFAULT",
