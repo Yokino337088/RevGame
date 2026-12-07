@@ -6,10 +6,12 @@ namespace RevGame.Pvp
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "PvpMenu", Mask = RevUIMaskMode.None)]
     public sealed class PvpServerPanel : RevUIPanel
     {
+        /// <summary>大厅入口与配置页共用的标题，表明需要由玩家提供地址。</summary>
+        internal const string PageTitle = "连接自定义服务器";
         /// <summary>服务器地址字段的正式名称，旧资源包打开时也使用此文案。</summary>
         public const string ServerAddressLabel = "服务器地址";
         /// <summary>未连接时显示的填写说明，填写示意不会进入输入值。</summary>
-        public const string ServerAddressHint = "请输入服务器域名或公网 IP 和端口号（域名:端口 或 IP:端口）";
+        public const string ServerAddressHint = "填入房主提供的域名或 IP 和端口，连接成功后再匹配";
         /// <summary>输入框上限容纳最长域名、末尾点、冒号和五位端口。</summary>
         public const int ServerAddressLimit = 260;
         /// <summary>首次装配时适配安全框，并更新旧资源包中的服务器输入控件。</summary>
@@ -17,6 +19,7 @@ namespace RevGame.Pvp
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "connect", "match", "mode", "back");
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
+            transform.Find("heading").GetComponent<Text>().text = PageTitle;
             _endpointLabel.text = ServerAddressLabel;
             _endpoint.characterLimit = ServerAddressLimit;
             _endpoint.onValueChanged.AddListener(ClearAddressError);

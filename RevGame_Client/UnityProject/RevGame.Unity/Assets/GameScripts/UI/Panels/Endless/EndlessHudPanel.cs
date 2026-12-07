@@ -469,7 +469,11 @@ namespace RevGame.Endless
             {
                 tip = "点亮起的空格\n把棋子移过去";
             }
-            else if (run.phase == EndlessPhase.Formation || run.phase == EndlessPhase.Preparation)
+            else if (run.phase == EndlessPhase.Formation)
+            {
+                tip = EndlessEntryPanel.FormationReminder(run.formation);
+            }
+            else if (run.phase == EndlessPhase.Preparation)
             {
                 tip = run.hand.Count > 0 ? "点手牌，再点棋盘\n摆好后点开战" : "点棋子可移动\n准备好就开战";
             }

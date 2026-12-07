@@ -51,6 +51,8 @@ namespace RevGame.UI
         private (int remaining, string prompt, string error) _hintStamp;
         /// <summary>上次的准备提示状态。-2 缺少棋子，-1 等待教学，0 可开战，正数为剩余秒数。</summary>
         private int _shownReadySeconds = int.MinValue;
+        /// <summary>上次在开战按钮上展示的剩余可布置枚数，零表示无需提示。</summary>
+        private int _shownReadyRemaining;
         /// <summary>上次展示的手牌数，未绘制时是 int.MinValue。</summary>
         private int _shownHandCount = int.MinValue;
         /// <summary>上次显示的眼位石数量，未绘制时是 int.MinValue。</summary>
@@ -82,6 +84,9 @@ namespace RevGame.UI
             _hintPlate = transform.Find("hintPlate")?.gameObject;
             _rejectedTutorialCard = OnRejectedTutorialCard;
             _readyLabel = _btnReady.GetComponentInChildren<Text>(true);
+            _readyLabel.resizeTextMinSize = 22;
+            _readyLabel.resizeTextMaxSize = _readyLabel.fontSize;
+            _readyLabel.resizeTextForBestFit = true;
             _skipLabel = _btnSkip.GetComponentInChildren<Text>(true);
             _refreshLabel = _btnRefresh.GetComponentInChildren<Text>(true);
             _eyeLabel = _btnEye.GetComponentInChildren<Text>(true);
@@ -164,17 +169,20 @@ namespace RevGame.UI
             int readySeconds = guided ? (lesson.Step == TutorialStep.Ready ? -3 : -1)
                 : !battle.HasDeployedPlayerPieces ? -2 : battle.PreparationWaitSeconds;
             _btnReady.interactable = battle.Phase == GamePhase.Prepare && !flipping && readySeconds == 0;
-            if (_shownReadySeconds != readySeconds)
+            int readyRemaining = readySeconds == 0 && battle.Chapter == 1 && battle.Round == 1
+                ? Math.Min(battle.CardsRemaining, battle.Hand.Count) : 0;
+            if (_shownReadySeconds != readySeconds || _shownReadyRemaining != readyRemaining)
             {
                 _readyLabel.text = readySeconds switch
                 {
                     -3 => "1 秒后自动开战",
                     -2 => "先落一颗棋子",
                     -1 => "完成引导后开战",
-                    0 => "开始战斗",
+                    0 => readyRemaining > 0 ? $"开始战斗\n还可布置 {readyRemaining} 枚棋子" : "开始战斗",
                     _ => "增益抵达 " + readySeconds + "秒"
                 };
                 _shownReadySeconds = readySeconds;
+                _shownReadyRemaining = readyRemaining;
             }
 
             int handCount = battle.Hand.Count;
@@ -220,7 +228,7 @@ namespace RevGame.UI
             string prompt = eye ? "点击金色亮格补眼；没有亮格时可保留眼位石"
                 : battle.SelectedPieceId != 0 ? "点空格调整位置（免费）"
                 : handUnavailable ? "可以调整棋子位置，准备好后开战"
-                : battle.SelectedCardId == 0 ? "选手牌落子，或点己方棋子换位" : "点可落子的高亮格放置棋子";
+                : battle.SelectedCardId == 0 ? "先选手牌，再点棋盘；也可以点己方棋子换位" : FirstPlacementHint(battle);
             var stamp = (remaining: eye ? 0 : battle.CardsRemaining, prompt, error: eye ? "" : battle.LastError ?? "");
             if (_hintStamp == stamp)
             {
@@ -234,6 +242,33 @@ namespace RevGame.UI
             }
             _hintText.text = text;
             _hintStamp = stamp;
+        }
+
+        /// <summary>首章首次落子前按当前手牌给一句站位建议，落子后恢复通用绿圈说明。</summary>
+        private static string FirstPlacementHint(IBattleService battle)
+        {
+            const string fallback = "点可落子的绿色亮格放置棋子";
+            // 回合增益可以预放棋子，仍以玩家是否消耗落子额度判断第一次布阵。
+            if (battle.Chapter != 1 || battle.Round != 1 || battle.CardsRemaining != Consts.MaxCardsPerRound)
+            {
+                return fallback;
+            }
+            foreach (var card in battle.Hand)
+            {
+                if (card.Id != battle.SelectedCardId)
+                {
+                    continue;
+                }
+                return card.Kind switch
+                {
+                    PieceKind.Shield => "鸦鸦：点绿色亮格，把盾战放在靠敌人的前排",
+                    PieceKind.MageFire => "鸦鸦：点绿色亮格，把火法放在前排身后",
+                    PieceKind.Archer or PieceKind.Crossbow => "鸦鸦：点绿色亮格，让远程棋子从后排攻击",
+                    PieceKind.Swordman or PieceKind.HeavySword => "鸦鸦：点绿色亮格，让近战棋子和前排互相照应",
+                    _ => fallback
+                };
+            }
+            return fallback;
         }
 
         /// <summary>在手牌已重抽回调中更新远征战斗界面相关状态。</summary>

@@ -80,6 +80,25 @@ namespace RevGame.UI
             _displayModes.SetActive(GameDisplaySettings.Available);
             _sldSfx = transform.Find("card/sldSfx")?.GetComponent<Slider>();
             _sfxVolumeText = transform.Find("card/sfxVolumeText")?.GetComponent<Text>();
+            if (_sldSfx != null)
+            {
+                BindSfxPreview();
+            }
+        }
+
+        /// <summary>在静音与恢复默认之间复用按钮样式，试听声音走玩家当前的音效总线。</summary>
+        private void BindSfxPreview()
+        {
+            var source = _card.Find("btnDefault").GetComponent<Button>();
+            Button preview = Instantiate(source, _card, false);
+            preview.name = "btnPreviewSfx";
+            var rect = (RectTransform)preview.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.51f, .205f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(128f, 52f);
+            preview.GetComponentInChildren<Text>(true).text = "试听";
+            preview.onClick = new Button.ButtonClickedEvent();
+            preview.onClick.AddListener(() => RevSound.Play("Place", volume: .35f));
         }
 
         /// <summary>每次展开都读取最新设置，再接入本轮变更通知与淡入。</summary>

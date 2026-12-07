@@ -164,13 +164,15 @@ namespace RevGame.View
             outline.effectDistance = new Vector2(2f, -2f);
         }
 
-        /// <summary>播放回合结果与败局重试目标，使用非缩放时间且不抢棋盘输入。</summary>
-        internal void ShowRoundOutcome(bool won, int retryRound, Action<BattleEventNoticeView> onFinished)
+        /// <summary>播放普通胜局的下回合继承信息或败局重试目标，零表示本章没有后续回合。</summary>
+        internal void ShowRoundOutcome(bool won, int nextRound, int retryRound, Action<BattleEventNoticeView> onFinished)
         {
             StopAnimation();
             _roundOutcomeMode = true;
             _onFinished = onFinished;
-            titleText.text = won ? "回合胜利" : $"回合失败\n返回第 {retryRound} 回合";
+            titleText.text = won
+                ? nextRound > 0 ? $"回合胜利\n第 {nextRound} 回合继承当前棋盘" : "回合胜利"
+                : $"回合失败\n回到第 {retryRound} 回合重新布阵";
             titleText.fontStyle = FontStyle.Bold;
             titleText.alignment = TextAnchor.MiddleCenter;
             titleText.fontSize = 96;

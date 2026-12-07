@@ -41,6 +41,15 @@ namespace RevGame.UI
 
             PlaceBottomEntry(panel.Find("btnMemories") as RectTransform, 32f, new Vector2(292f, 72f));
             PlaceBottomEntry(panel.Find("btnCottageStory") as RectTransform, 344f, new Vector2(260f, 72f));
+            PlaceSupportingEntry(panel.Find("btnQuit") as RectTransform);
+            PlaceSupportingEntry(panel.Find("btnProjectOpenSource") as RectTransform);
+            if (panel.Find("btnCottageStory")?.GetComponentInChildren<Text>(true) is Text cottage)
+            {
+                cottage.text += "\n小屋剧情";
+                cottage.resizeTextMinSize = 18;
+                cottage.resizeTextMaxSize = 26;
+                cottage.resizeTextForBestFit = true;
+            }
             PlaceMemorySpeech(panel.Find("MemorySpeech") as RectTransform);
             PlaceHint(panel.Find("CottageStoryTip") as RectTransform, .19f);
             if (panel.Find("lanInvite") is RectTransform invite)
@@ -49,6 +58,22 @@ namespace RevGame.UI
                 invite.anchorMin = invite.anchorMax = new Vector2(.524f, .49f);
                 invite.anchoredPosition = Vector2.zero;
                 invite.localScale = new Vector3(.78f, .78f, 1f);
+            }
+        }
+
+        /// <summary>次级按钮沿原列保留顺序，缩小牌面和字号以突出三个游玩入口。</summary>
+        private static void PlaceSupportingEntry(RectTransform entry)
+        {
+            if (entry == null)
+            {
+                return;
+            }
+            entry.localScale = Vector3.one * .72f;
+            Text label = entry.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.fontSize = Mathf.Min(label.fontSize, 46);
+                label.resizeTextMaxSize = Mathf.Min(label.resizeTextMaxSize, 46);
             }
         }
 

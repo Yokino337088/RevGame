@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using DG.Tweening;
 using RevGame.Data;
+using RevGame.Flow;
 using RevGame.Services;
 using Revolution;
 using UnityEngine;
@@ -54,6 +55,10 @@ namespace RevGame.UI
         [RevBind("btnPrevious")] private Button _previousButton;
         /// <summary>进入下一章收藏页的按钮。</summary>
         [RevBind("btnNext")] private Button _nextButton;
+        /// <summary>只有收藏锁页显示的挑战入口，复用本书的导航按钮样式。</summary>
+        private Button _challenge;
+        /// <summary>合书后交给真实选关流程的章号，零表示普通合书。</summary>
+        private int _challengeChapter;
         /// <summary>承载翻页受限等短提示的显隐组。</summary>
         [RevBind("Notice")] private CanvasGroup _notice;
         /// <summary>显示本次短提示的实际文案。</summary>
@@ -114,6 +119,15 @@ namespace RevGame.UI
         {
             ButtonFeedback.Attach(transform, "btnPrevious", "btnNext", "btnClose");
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
+            _challenge = Instantiate(_nextButton, _nextButton.transform.parent, false);
+            _challenge.name = "btnChallenge";
+            var challengeRect = (RectTransform)_challenge.transform;
+            challengeRect.anchorMin = challengeRect.anchorMax = new Vector2(.5f, .405f);
+            challengeRect.anchoredPosition = Vector2.zero;
+            challengeRect.sizeDelta = new Vector2(310f, 70f);
+            _challenge.onClick = new Button.ButtonClickedEvent();
+            _challenge.onClick.AddListener(ChallengeChapter);
+            _challenge.gameObject.SetActive(false);
             _paperMaterial = new Material(_paper.material);
             _coverMaterial = new Material(_cover.material);
             _sceneMaterial = new Material(sceneTemplate);
@@ -172,7 +186,20 @@ namespace RevGame.UI
             _target = 0;
             SetAmount(0f);
             SetNavigation();
-            _opening.Close(onDone);
+            int chapter = _challengeChapter;
+            _challengeChapter = 0;
+            _opening.Close(() =>
+            {
+                onDone();
+                if (chapter > 0)
+                {
+                    var flow = RevServices.GetRequired<GameFlow>();
+                    if (flow.OpenLevels())
+                    {
+                        flow.EnterBattle(chapter);
+                    }
+                }
+            });
         }
 
         /// <summary>合书完成后交还本次阅读持有的章节插画。</summary>
@@ -243,15 +270,11 @@ namespace RevGame.UI
             ShowWords();
 
             YayaMemoryIllustration page = Page(_chapter);
-            if (!page.Unlocked)
-            {
-                ShowBarrage("请先通关第" + _chapter + "章，解锁这张收藏图");
-            }
-            else if (page.Image != null)
+            if (page.Unlocked && page.Image != null)
             {
                 _progress.MarkRead(_chapter);
             }
-            else
+            else if (page.Unlocked)
             {
                 ShowBarrage("插画加载失败，请合上书后再试");
             }
@@ -288,6 +311,11 @@ namespace RevGame.UI
             _caption.text = page.Image != null ? entry.Caption : "";
             _unavailable.text = page.Unlocked ? "插画暂时无法展开" : "通关第" + _chapter + "章后，这一页就会写满回忆";
             _unavailable.gameObject.SetActive(page.Image == null);
+            _challenge.gameObject.SetActive(!page.Unlocked);
+            if (!page.Unlocked)
+            {
+                _challenge.GetComponentInChildren<Text>(true).text = $"去挑战第 {ReachableChapter()} 章";
+            }
             _pageNumber.text = _chapter.ToString("D2") + "  /  " + YayaMemoryProgress.ChapterCount.ToString("D2");
         }
 
@@ -296,6 +324,24 @@ namespace RevGame.UI
         {
             _previousButton.interactable = _phase == Phase.Idle && _chapter > 1;
             _nextButton.interactable = _phase == Phase.Idle && _chapter < YayaMemoryProgress.ChapterCount;
+            _challenge.interactable = _phase == Phase.Idle;
+        }
+
+        /// <summary>收藏后续章节尚未开放时，引导到玩家当前可挑战的最远章。</summary>
+        private int ReachableChapter()
+        {
+            return Math.Min(_chapter, RevServices.GetRequired<IBattleService>().UnlockedChapter);
+        }
+
+        /// <summary>记录锁页选择，等待整本书真正关好再提交选关和入场。</summary>
+        private void ChallengeChapter()
+        {
+            if (_phase != Phase.Idle || Page(_chapter).Unlocked)
+            {
+                return;
+            }
+            _challengeChapter = ReachableChapter();
+            CloseBook();
         }
 
         /// <summary>把上一个操作交给 Nudge，复用收藏书的原有处理。</summary>

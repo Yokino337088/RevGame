@@ -51,6 +51,8 @@ namespace RevGame.UI
         private string _counterPrefix = string.Empty;
         /// <summary>当前句是否为本篇末句，完整显示后用于说明下一次点击的实际结果。</summary>
         private bool _isLastLine;
+        /// <summary>章节开场对白最后一句接回准备棋盘，其他剧情仍显示完成阅读。</summary>
+        private bool _chapterOpening;
         /// <summary>跳过确认仅属于本次阅读，关窗或销毁时释放整屏遮挡。</summary>
         private GameConfirmation _skipConfirmation;
         /// <summary>跟踪剧情面板的布局就绪是否成立。</summary>
@@ -213,6 +215,8 @@ namespace RevGame.UI
             _title.text = frame.Episode.Title;
             _speaker.text = line.Speaker;
             _isLastLine = frame.Index == frame.Episode.Lines.Length - 1;
+            _chapterOpening = frame.Episode.Id.StartsWith("chapter", System.StringComparison.Ordinal)
+                && RevServices.GetRequired<RevGame.Flow.GameFlow>().Screen == RevGame.Core.GameScreen.Battle;
             _counterPrefix = (frame.Index + 1) + " / " + frame.Episode.Lines.Length + "    ";
             _counter.text = _counterPrefix + "点击任意处 · 显示整句";
             // 每句配置明确指定表情，不把六张不同情绪当序列帧循环；立绘缩放保留原图比例。
@@ -255,7 +259,9 @@ namespace RevGame.UI
         {
             VisibleCharacters = _dialogueElementCount;
             _dialogue.text = _fullDialogue;
-            _counter.text = _counterPrefix + (_isLastLine ? "点击任意处 · 完成阅读" : "点击任意处 · 下一句");
+            _counter.text = _counterPrefix + (_isLastLine
+                ? _chapterOpening ? "点击任意处 · 进入布阵" : "点击任意处 · 完成阅读"
+                : "点击任意处 · 下一句");
         }
 
         /// <summary>先补齐正在打字的正文，再由宿主翻页；确认打开后也拦截键盘提交。</summary>

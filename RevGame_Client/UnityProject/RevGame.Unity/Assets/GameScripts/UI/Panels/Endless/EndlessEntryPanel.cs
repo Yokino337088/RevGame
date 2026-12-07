@@ -24,13 +24,24 @@ namespace RevGame.Endless
         private const int NormalDifficulty = 0;
         /// <summary>已选阵型使用浅金高亮，仍保留图案和深字反差。</summary>
         private static readonly Color Selected = new Color(1f, .91f, .63f);
-        /// <summary>三种开局各自的一条建议，编号与真实开局棋阵相同。</summary>
+        /// <summary>三种开局的定位与战术要点，编号与真实开局棋阵相同。</summary>
         private static readonly string[] FirstWaveTips =
         {
-            "让盾战和剑士守外侧，把重弩留在通向棋心的直线上。",
-            "用前排挡住第一波，把火法留在内侧打成群敌人。",
-            "围着棋心落子，保住眼位石，让牧师在内侧支援。"
+            "弩雨适合打直线来敌。盾战、剑士守外侧，让重弩朝向来路；先补漏怪的一侧。",
+            "炎环适合对付成群敌人。盾战先挡住来路，火法放在内侧；等敌人聚拢再发挥范围伤害。",
+            "守眼适合稳守棋心。在外围分散布防，保留眼位石，让牧师留在内侧支援。"
         };
+        /// <summary>开局 HUD 的紧凑提示，避免在布阵期间遮挡手牌和棋盘。</summary>
+        internal static string FormationReminder(int formation)
+        {
+            return formation switch
+            {
+                0 => "外侧挡敌\n重弩对准来路",
+                1 => "盾战守外侧\n火法留内侧",
+                2 => "保住眼位石\n牧师内侧支援",
+                _ => "点手牌，再点棋盘\n摆好后点开战"
+            };
+        }
         /// <summary>预制体中 best 的文字控件，用来显示最优。</summary>
         [RevBind("best")] private Text _best;
         /// <summary>预制体中 resume 对应的续接节点，由面板在绑定阶段取得。</summary>
@@ -74,6 +85,12 @@ namespace RevGame.Endless
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "templeArt");
             _resumeLabel = _resume.GetComponentInChildren<Text>(true);
             _formationPreview = transform.Find("formationPreview")?.GetComponent<Text>();
+            if (_formationPreview != null)
+            {
+                _formationPreview.resizeTextForBestFit = true;
+                _formationPreview.resizeTextMinSize = 19;
+                _formationPreview.resizeTextMaxSize = _formationPreview.fontSize;
+            }
             for (int i = 0; i < _formations.Length; i++)
             {
                 _formations[i] = transform.Find("formation" + i).GetComponent<Image>();
@@ -178,7 +195,7 @@ namespace RevGame.Endless
             text.Append("\n起手手牌  ").Append(PieceCatalog.Get(hand.Primary, StarTier.One).DisplayName)
                 .Append(" · ").Append(PieceCatalog.Get(hand.Guard, StarTier.One).DisplayName)
                 .Append(" · ").Append(PieceCatalog.Get(hand.Ranged, StarTier.One).DisplayName);
-            return text.Append("\n首波建议  ").Append(FirstWaveTips[formation]).ToString();
+            return text.Append("\n首波打法  ").Append(FirstWaveTips[formation]).ToString();
         }
         /// <summary>从本地纪录里找普通难度的最高分。</summary>
         private long BestScore()

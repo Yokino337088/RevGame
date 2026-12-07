@@ -18,8 +18,18 @@ namespace RevGame.Pvp
             RevGame.UI.ButtonFeedback.Attach(transform, "local", "computer", "lan", "server", "agentSettings", "duelReplays",
                 "tutorialReplay", "back");
             BindTutorialChoice();
+            SetEntryTitle("server", PvpServerPanel.PageTitle);
+            SetEntryTitle("lan", "局域网联机 · 同一 Wi-Fi");
+            SetEntryTitle("computer", "本地人机 · 离线练习");
+            SetEntryTitle("local", "本地双人 · 同一设备轮流下");
             GameMobileLayout.EnableSafePanel(transform, "screenBackground",
                 "tutorialChoice/" + GameMobileLayout.ViewportVeil);
+        }
+
+        /// <summary>为常规菜单说明各模式需要的连接和设备，首次教学询问仍沿用自己的文字。</summary>
+        private void SetEntryTitle(string path, string title)
+        {
+            transform.Find(path).GetComponentInChildren<Text>(true).text = title;
         }
 
         /// <summary>入口的转场接单锁，防止连点打开两个页面。</summary>

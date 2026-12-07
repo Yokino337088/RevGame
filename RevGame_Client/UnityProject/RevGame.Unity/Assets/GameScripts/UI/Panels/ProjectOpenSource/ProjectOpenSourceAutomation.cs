@@ -132,7 +132,7 @@ namespace RevGame.UI
                 ["entrySpriteShared"] = entry != null && entry.GetComponent<Image>().sprite == home.transform.Find("btnEndless").GetComponent<Image>().sprite,
                 ["entryBelowQuit"] = entry is RectTransform entryRect
                     && entryRect.anchorMax.y < ((RectTransform)home.transform.Find("btnQuit")).anchorMin.y,
-                ["entryFontLarger"] = entry != null && entry.GetComponentInChildren<Text>().fontSize > home.transform.Find("btnEndless").GetComponentInChildren<Text>().fontSize
+                ["entrySecondary"] = entry != null && entry.localScale.x < home.transform.Find("btnEndless").localScale.x
             };
         }
     }
@@ -154,6 +154,9 @@ namespace RevGame.UI
                 ["previousVisible"] = _previous.gameObject.activeSelf,
                 ["nextVisible"] = _next.gameObject.activeSelf,
                 ["authorText"] = _authorBody.text,
+                ["authorTextHeight"] = _authorBody.preferredHeight,
+                ["authorViewportHeight"] = _authorScroll.viewport.rect.height,
+                ["authorBodyHeight"] = _authorBody.rectTransform.rect.height,
                 ["notice"] = _notice.text,
                 ["skinsPacked"] = ((Image)_next.targetGraphic).sprite.packed && ((Image)_previous.targetGraphic).sprite.packed,
                 ["shader"] = _paperMaterial.shader.name

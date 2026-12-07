@@ -426,7 +426,7 @@ namespace RevGame.UI
         /// <summary>判断此刻是否处于回合结果可见状态。</summary>
         public bool IsRoundOutcomeVisible => _roundOutcomeNotice != null;
 
-        /// <summary>从当前战斗读取败局重试目标，在自动推进之前显示并在播完后回调。</summary>
+        /// <summary>从实际章回读取胜利后的继承或败局重试目标，在自动推进前显示。</summary>
         internal void ShowRoundOutcome(GameSide winner, System.Action completed)
         {
             ClearNotices();
@@ -446,7 +446,8 @@ namespace RevGame.UI
                 }
                 _roundOutcomeNotice = notice;
                 _notices.Add(notice);
-                notice.ShowRoundOutcome(winner == GameSide.Player, Battle.DefeatRetryRound, finished =>
+                int nextRound = Battle.IsBossRound ? 0 : Battle.Round + 1;
+                notice.ShowRoundOutcome(winner == GameSide.Player, nextRound, Battle.DefeatRetryRound, finished =>
                 {
                     _roundOutcomeNotice = null;
                     OnNoticeFinished(finished);

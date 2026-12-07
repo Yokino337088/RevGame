@@ -115,6 +115,11 @@ namespace RevGame.UI
             _cover.material = _coverMaterial;
             _opening = new GameBookOpening(_paper, _cover, _coverTitle);
             _authorBody.text = configuration.AuthorMessage ?? "";
+            // 使用两页合起来的可读纸面，两边留出翻页边缘。
+            _authorScroll.viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 1420f);
+            _authorBody.fontSize = 28;
+            _authorBody.lineSpacing = 1.05f;
+            _authorScroll.scrollSensitivity = 56f;
         }
 
         /// <summary>从封面和演出内页过渡到项目总览，纸落稳后才放行链接和阅读操作。</summary>
@@ -218,10 +223,22 @@ namespace RevGame.UI
                     ShowPage();
                     if (commit && _page == 1)
                     {
-                        LayoutRebuilder.ForceRebuildLayoutImmediate(_authorBody.rectTransform);
-                        _authorScroll.verticalNormalizedPosition = 1f;
+                        FitAuthorPage();
                     }
                 });
+        }
+
+        /// <summary>正文落页后按可见纸面核对行高。保留 24 像素下限，超长配置仍可滚动阅读。</summary>
+        private void FitAuthorPage()
+        {
+            float available = _authorScroll.viewport.rect.height;
+            while (_authorBody.fontSize > 24 && _authorBody.preferredHeight > available)
+            {
+                _authorBody.fontSize--;
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_authorBody.rectTransform);
+            _authorScroll.StopMovement();
+            _authorScroll.verticalNormalizedPosition = 1f;
         }
 
         /// <summary>总览页的下一页按钮，交给统一的页内翻动逻辑。</summary>
