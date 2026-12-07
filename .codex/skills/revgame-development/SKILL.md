@@ -1,6 +1,6 @@
 ---
 name: revgame-development
-description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收、远征离线规则回归和 GitHub Actions 交付，选择对应规范与实际入口。
+description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
 ---
 
 # RevGame 项目开发
@@ -11,7 +11,9 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 **验收通过后直接推送，游戏出包由用户在 GitHub Actions 手动启动。** 完成本轮约定的验收和仓库检查后，按已有授权提交并推送。编辑器导入、脚本编译和 Play 属于开发验收。本地生成游戏测试包或正式包，以及代用户触发游戏出包流水线，仅在用户本轮明确委托对应动作时执行。推送触发的常规 CI 检查照常运行。
 
-**原工程验收和构建本机目标 AB，随源码首推。** 在原始 RevGame Unity 工程用 RevCLI 和 RevMCP 完成开发验收，核对本机 AB 的版本和清单。只暂存本次源码、源资源、本机目标平台发布产物及相关映射和 `.meta`。从 `main` 的「RevGame 自动补齐三端资源包」跟到缺版目标构建、三端合验和回写。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范) · [Action 跟踪与验包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
+**资源改动先在原 Unity 工程打本机目标 AB。** 本轮有验收目标时按该平台构建，未指定时沿用当前 Unity 构建目标。Windows Editor 验收真实资源包时使用 PC 包。用 RevCLI `--mode live` 在同一目标完成构建、映射检查和发布。构建前用 `local-input` 记录暂存资源指纹，发布后用 `stamp-local` 核对版本、清单、SHA-256 和配套 `.meta`。 [RevGame AGENTS](../../../AGENTS.md#最高交付规范) · [本机 AB 命令与验包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
+
+**本机已验 AB 随同版源码一起推送，云端只补缺版平台。** 同次提交包含本轮源码、源资源、本机目标在 `Assets/StreamingAssets` 下的发布产物、公共资源映射和配套 `.meta`。核对 GitHub Actions 实际安排的平台、三端合验和回写提交，确认本机包的摘要一致。 [云端补包与回写核对](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 ## 开发与验收入口
 
@@ -31,7 +33,7 @@ Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用�
 | 切场、域内异步、UI 命令、配置或存档的自动交付 | [框架契约](../revolution-framework/references/automatic-delivery.md) · [RevGame 实际接入](references/automatic-delivery.md) |
 | 世界背景、剧情面板等表现代码要提交 Shader 参数 | [RevShader 开发规范与模板](../revolution-framework/references/revshader.md)。战斗背景见 `GamePresentation.Chapters`，剧情材质归属见 `StoryBackdrop`。 |
 | Shader、材质、纹理、特效或渲染排错 | [Revolution-TA](../revolution-ta/SKILL.md)。按场景选 [Shader 索引](../revolution-ta/references/revgame-catalog.md)、现有制作配方及目标画面验收。 |
-| 配置表、场景、Prefab、资源或 AB | 原工程制作和预检走 [Unity 与资源迭代](references/unity-and-assets.md) 与 [编辑器 Skill](../revolution-unity-editor/SKILL.md)，三端 AB 交付走 [GitHub Actions 回写](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。 |
+| 配置表、场景、Prefab、资源或 AB | 原工程制作和预检走 [Unity 与资源迭代](references/unity-and-assets.md) 与 [编辑器 Skill](../revolution-unity-editor/SKILL.md)，AB 按 [本机首推与云端补包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) 交付。 |
 | Android ARM64 出包、SDK 与 Gradle 预检、包名与手机验包 | [Android 出包和真机回归](references/android-build-and-mobile-ui.md) |
 | 交付 Android、Windows 或 WebGL 测试包或正式包 | 用户在 [GitHub GameCI 出包入口](references/gameci-build-delivery.md) 手动启动，AI 按本轮明确委托处理对应的打包动作 |
 | Play 验收、修 Bug、交付测试包 | [验收范围与交付](references/validation-and-delivery.md) 和命中的 [项目验收细则](references/project-acceptance.md)。缺陷闭环走 [自动化 Skill](../revolution-ai-automation/SKILL.md)。 |
