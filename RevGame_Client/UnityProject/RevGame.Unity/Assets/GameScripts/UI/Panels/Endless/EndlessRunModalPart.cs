@@ -63,6 +63,7 @@ namespace RevGame.Endless
         /// <summary>在内容后方创建透明点击面。暂停与升级共用此层，框外画面仍然可见。</summary>
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "choice0", "choice1", "choice2", "reroll", "modalClose");
             _inputSurface = new GameObject("runModalInput", typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
             var image = _inputSurface.GetComponent<Image>();
             image.rectTransform.SetParent(transform.parent, false);

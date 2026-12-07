@@ -28,6 +28,7 @@ namespace RevGame.UI
         /// <summary>让传送门背景铺满视口，再绑定六个章节入口及各自独立的图片悬停动效。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "btnHome", "btnSettings");
             GameMobileLayout.EnableSafePanel(transform, "screenBackground");
             _chapters = new (Button, Text, Image, Text, ChapterPreviewHover)[Core.Consts.ChapterCount];
             for (int i = 0; i < _chapters.Length; i++)

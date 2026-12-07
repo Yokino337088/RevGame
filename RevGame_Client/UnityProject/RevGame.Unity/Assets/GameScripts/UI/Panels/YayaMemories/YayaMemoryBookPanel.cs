@@ -112,6 +112,7 @@ namespace RevGame.UI
         /// <summary>绑定原有纸面与插画材质，并让开合层沿用同一安全区域。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "btnPrevious", "btnNext", "btnClose");
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
             _paperMaterial = new Material(_paper.material);
             _coverMaterial = new Material(_cover.material);

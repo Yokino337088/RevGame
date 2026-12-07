@@ -57,6 +57,8 @@ namespace RevGame.UI
             _btnHome.GetComponentInChildren<Text>(true).text = "返回大厅";
             _btnHome.onClick = new Button.ButtonClickedEvent();
             _btnHome.onClick.AddListener(OnHomeClick);
+            ButtonFeedback.Attach(_btnContinue);
+            ButtonFeedback.Attach(_btnHome);
         }
 
         /// <summary>显示停住的回合与最近失败原因，重试失败时仍保留两个入口。</summary>

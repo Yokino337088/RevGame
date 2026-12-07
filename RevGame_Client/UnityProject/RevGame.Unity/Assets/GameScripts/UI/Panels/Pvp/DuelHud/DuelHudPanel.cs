@@ -101,6 +101,7 @@ namespace RevGame.UI
         /// <summary>将全屏黑底移到结算淡入组下方，再绑定回放按钮、横屏安全框和键盘图例。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "Back", "Reconnect");
             GameMobileLayout.UseBlackBackdrop(_resultBackdrop);
             _resultBackdrop.gameObject.SetActive(false);
             _resultBackdrop.name = "ResultBackdrop";

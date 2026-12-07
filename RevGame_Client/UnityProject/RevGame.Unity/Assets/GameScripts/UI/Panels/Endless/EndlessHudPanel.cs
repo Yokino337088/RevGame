@@ -175,6 +175,7 @@ namespace RevGame.Endless
         /// <summary>绑定安全区、手牌和现有模态节点。子 Part 持有模态控件与动画。</summary>
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "start", "pause");
             // 顶部状态和底部手牌分别使用对应安全边缘，中间棋盘与弹窗按设计框布局。
             RevGame.UI.GameMobileLayout.EnableBoardFrame(transform,
                 leftNodes: new[] { "level", "boss", "tip" },

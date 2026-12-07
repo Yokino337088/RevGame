@@ -47,6 +47,7 @@ namespace RevGame.UI
         /// <summary>奖励卡在安全框内落屏。每张卡分别布置奖励名称、影响范围和具体效果。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "choice0", "choice1", "choice2");
             GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
             GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
             _cards = new[] { BindCard(_choice0), BindCard(_choice1), BindCard(_choice2) };

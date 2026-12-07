@@ -15,6 +15,8 @@ namespace RevGame.Pvp
         /// <summary>让漩涡和教学询问的透明输入面覆盖屏幕，菜单与询问卡使用设备安全框。</summary>
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "local", "computer", "lan", "server", "agentSettings", "duelReplays",
+                "tutorialReplay", "back");
             BindTutorialChoice();
             GameMobileLayout.EnableSafePanel(transform, "screenBackground",
                 "tutorialChoice/" + GameMobileLayout.ViewportVeil);

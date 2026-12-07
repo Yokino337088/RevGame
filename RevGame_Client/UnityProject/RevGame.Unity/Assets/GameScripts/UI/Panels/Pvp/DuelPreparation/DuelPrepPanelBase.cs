@@ -109,6 +109,7 @@ namespace RevGame.Pvp
         // 运行时与 Prefab Mode 的布局都由序列化组件驱动，这里只装配控件行为。
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "layout/confirm", "layout/cancel");
             BlackSeat.Player.supportRichText = false;
             WhiteSeat.Player.supportRichText = false;
             _cover = GetComponent<CanvasGroup>();

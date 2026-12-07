@@ -75,6 +75,7 @@ namespace RevGame.Pvp
         /// <summary>复用项目现有的安全区和滚动模板。</summary>
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "search", "presence", "back");
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
             _template.gameObject.SetActive(false);
         }

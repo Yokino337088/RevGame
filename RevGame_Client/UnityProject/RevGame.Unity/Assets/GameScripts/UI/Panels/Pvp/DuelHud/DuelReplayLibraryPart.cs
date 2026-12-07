@@ -51,6 +51,7 @@ namespace RevGame.UI
         /// <summary>把透明输入面铺到宿主安全框之外，档案卡保持原位置，滚轮距离按行高设置。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "SafeFrame/Card/Close");
             GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
             GameMobileLayout.EnableRootCanvasInput(transform.Find(GameMobileLayout.ViewportVeil)?.GetComponent<Image>());
             _scroll.scrollSensitivity = RowHeight;

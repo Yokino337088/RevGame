@@ -70,6 +70,8 @@ namespace RevGame.UI
         /// <summary>放在宿主内容末尾，设置卡进入安全区，透明输入层继续延伸到屏幕边缘。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "card/btnDefault", "card/btnClose", "displayModes/btnWindowed",
+                "displayModes/btnFullscreen");
             GameMobileLayout.StretchToParent((RectTransform)transform);
             transform.SetAsLastSibling();
             GameMobileLayout.EnableSafePanel(transform);

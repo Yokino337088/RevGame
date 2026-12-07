@@ -61,6 +61,9 @@ namespace RevGame.Pvp
         /// <summary>绑定结果底色和两张小窗的卡片、输入面，再读取设计坐标和全屏背景路径。</summary>
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "controls/resign", "controls/hint", "controls/toggleHints",
+                "scoring/resume", "result/replayPrevious", "result/replayNext", "result/replayExit", "result/newGame",
+                "controls/back", "confirm/yes", "confirm/no", "controls/agentSettings", "controls/agent");
             GameMobileLayout.UseBlackBackdrop(_defeat.transform.Find("backdrop").GetComponent<Image>());
             BindOutcomeTitle();
             BindAnalysisHud();

@@ -103,6 +103,9 @@ namespace RevGame.UI
         /// <summary>绑定书本材质、正文和只在开合期间绘制的纸页层。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "Navigation/btnPrevious", "Navigation/btnNext", "Navigation/btnClose",
+                "Pages/Overview/btnRepository", "Pages/Overview/btnCopyRepository", "Pages/Overview/btnJoinGroup",
+                "Pages/Overview/btnCopyGroup");
             GameMobileLayout.EnableSafePanel(transform, "Backdrop");
             // 动画只修改当前实例。将相框区域移出 UV，保留纸张原图上的完整留白。
             _paperMaterial = new Material(_paper.material);

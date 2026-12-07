@@ -52,6 +52,8 @@ namespace RevGame.UI
         /// <summary>先安排公共入口，再由浏览器扩展复制底部按钮，最后把大厅放入安全区。</summary>
         protected override void OnBindView()
         {
+            ButtonFeedback.Attach(transform, "btnPlay", "btnEndless", "btnPvP", "btnCottageStory", "btnMemories",
+                "btnProjectOpenSource", "btnSettings", "btnQuit", "lanInvite/accept", "lanInvite/decline");
             GameLobbyLayout.ConfigureContent(transform);
             BindCottageStoryEntry();
             GameMobileLayout.EnableSafePanel(transform);

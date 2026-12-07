@@ -15,6 +15,7 @@ namespace RevGame.Pvp
         /// <summary>首次装配时适配安全框，并更新旧资源包中的服务器输入控件。</summary>
         protected override void OnBindView()
         {
+            RevGame.UI.ButtonFeedback.Attach(transform, "connect", "match", "mode", "back");
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
             _endpointLabel.text = ServerAddressLabel;
             _endpoint.characterLimit = ServerAddressLimit;

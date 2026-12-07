@@ -96,7 +96,7 @@ namespace RevGame.UI
             _overlay = null;
         }
 
-        /// <summary>复用按钮的绘制样式，只注册本次弹窗自己的点击动作。</summary>
+        /// <summary>复用游戏按钮的样式与交互反馈，并注册本次弹窗自己的点击动作。</summary>
         private static Button AddButton(string name, Transform parent, Button style, Text reference, string label,
             float left, float right, Action click)
         {
@@ -110,6 +110,7 @@ namespace RevGame.UI
             button.targetGraphic = image;
             button.colors = style.colors;
             button.onClick.AddListener(() => click());
+            ButtonFeedback.Attach(button);
             AddText("label", rect, reference.font, label, reference.color, 32, .07f, .08f, .93f, .92f);
             return button;
         }
