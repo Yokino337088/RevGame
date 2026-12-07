@@ -233,8 +233,13 @@ namespace RevGame.Editor
             }
             return path;
         }
+        /// <summary>按业务页面装配底板和按钮。已有专用配方的选关页直接使用章节卡与星空。</summary>
         private static void StylePanel(GameObject root)
         {
+            if (root.name == "LevelSelectPanel" && GameChapterUiArtwork.ApplyLevel(root))
+            {
+                return;
+            }
             foreach (Image image in root.GetComponentsInChildren<Image>(true))
             {
                 if (!AssetDatabase.GetAssetPath(image.sprite).StartsWith(NewUi, StringComparison.Ordinal))

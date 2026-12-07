@@ -274,7 +274,7 @@ namespace RevGame.UI
             }
             NotifyHost();
         }
-        /// <summary>右上角先确认跳过剩余正文，确认后仅让当前播放代次走正式剧情收尾。</summary>
+        /// <summary>确认后只结束当前播放代次。首次开场的确认明确说明会直接进入棋盘练习。</summary>
         [RevButtonClick("btnSkip")]
         private void OnSkip()
         {
@@ -283,12 +283,16 @@ namespace RevGame.UI
                 return;
             }
             int version = _version;
-            _skipConfirmation = new GameConfirmation(_skip.GetComponent<Button>(), "跳过剩余剧情？",
-                "跳过后将结束这一段阅读。", "跳过剧情", "继续阅读", () =>
+            var flow = RevServices.GetRequired<RevGame.Flow.GameFlow>();
+            bool startPractice = flow.CanSkipOpeningToPractice;
+            _skipConfirmation = new GameConfirmation(_skip.GetComponent<Button>(),
+                startPractice ? "直接进入棋盘教学？" : "跳过剩余剧情？",
+                startPractice ? "跳过序章和教学对白，直接练习落子和移动。" : "跳过后将结束这一段阅读。",
+                startPractice ? "开始练习" : "跳过剧情", "继续阅读", () =>
                 {
                     if (_version == version)
                     {
-                        RevServices.GetRequired<RevGame.Flow.GameFlow>().SkipStory();
+                        flow.SkipStory(startPractice);
                     }
                 });
         }

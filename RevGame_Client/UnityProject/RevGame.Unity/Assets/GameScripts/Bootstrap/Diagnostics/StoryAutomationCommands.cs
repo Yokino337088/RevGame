@@ -126,7 +126,8 @@ namespace RevGame.Bootstrap
                 ["ready"] = !flow.IsTransitioning && !flow.IsGameplayBlocked,
                 ["campaign"] = null,
                 ["endless"] = null,
-                ["pvp"] = null
+                ["pvp"] = null,
+                ["chapterSelection"] = RevUI.Get<RevGame.UI.LevelSelectPanel>()?.ArtworkForCheck()
             };
             if (screen == RevGame.Core.GameScreen.Battle)
             {
@@ -354,6 +355,7 @@ namespace RevGame.Bootstrap
                 ["round"] = battle.Round,
                 ["settleOpen"] = RevUI.IsOpen<RevGame.UI.SettlePanel>(),
                 ["rewardOpen"] = RevUI.IsOpen<RevGame.UI.RewardPanel>(),
+                ["rewardCards"] = RevUI.Get<RevGame.UI.RewardPanel>()?.CardsForCheck(),
                 ["tutorialActive"] = flow.IsTutorialActive,
                 ["tutorialOpen"] = RevUI.IsOpen<RevGame.UI.TutorialPanel>(),
                 ["scoreIsolated"] = _scoreIsolation != null,
@@ -390,6 +392,7 @@ namespace RevGame.Bootstrap
                 ["tutorialComplete"] = progress.TutorialComplete,
                 ["isolated"] = progress.IsIsolated,
                 ["step"] = lesson == null ? "none" : lesson.Step.ToString(),
+                ["tutorialAutoStartElapsed"] = lesson?.AutoStartElapsed ?? -1d,
                 ["liberties"] = lesson == null ? -1 : lesson.EnemyLiberties,
                 ["locked"] = lesson != null && lesson.EnemyLocked
                 ,

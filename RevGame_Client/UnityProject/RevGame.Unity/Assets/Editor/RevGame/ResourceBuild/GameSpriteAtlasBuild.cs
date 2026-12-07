@@ -182,6 +182,20 @@ namespace RevGame.Editor
             ConfigureAtlas(name, CollectTextures().Where(path => GroupFor(path) == name).ToList());
             AssetDatabase.SaveAssets();
         }
+
+        /// <summary>重装选关与奖励的新图集。局部制作只更新这两组与它们的目录登记。</summary>
+        internal static void ConfigureChapterUiAtlases()
+        {
+            string[] groups = { "UIChapterReward", "UIChapterSelect" };
+            string[] sources = CollectTextures();
+            foreach (string group in groups)
+            {
+                ConfigureAtlas(group, sources.Where(path => GroupFor(path) == group).ToList());
+            }
+            WriteCatalog(RevGame.Generated.GameSpriteAtlases.Names.Concat(groups)
+                .Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal));
+            AssetDatabase.SaveAssets();
+        }
         /// <summary>归组即生命周期边界。大背景独占图集，避免打开一个小按钮却加载整幅背景。</summary>
         private static string GroupFor(string path)
         {
@@ -273,6 +287,15 @@ namespace RevGame.Editor
             }
             if (path.Contains("/Art/UI/"))
             {
+                // 章节预览与奖励徽章随所在界面分别交付，避免占用大厅的常驻图集。
+                if (path.StartsWith("Assets/GameRes/Art/UI/ChapterSelect/", StringComparison.Ordinal))
+                {
+                    return "UIChapterSelect";
+                }
+                if (path.StartsWith("Assets/GameRes/Art/UI/ChapterReward/", StringComparison.Ordinal))
+                {
+                    return "UIChapterReward";
+                }
                 // 加载用的两张小图随单独的图集装载，冷过场无需借用大厅或战斗的图集。
                 if (path.StartsWith("Assets/GameRes/Art/UI/Loading/", StringComparison.Ordinal))
                 {

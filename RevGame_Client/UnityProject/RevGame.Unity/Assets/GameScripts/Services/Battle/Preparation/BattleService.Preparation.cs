@@ -21,6 +21,10 @@ namespace RevGame.Services
         private float _preparationElapsed;
         // 一轮只领取一次；发事件之前置为 true，防止事件回调重入造成重复抽取。
         private bool _preparationGranted;
+        /// <summary>只有教学阵型所在的首轮使用较短等待。换轮时回到常规配置。</summary>
+        private bool _tutorialPreparation;
+        /// <summary>准备阶段发放增益的模拟秒数，界面等待和服务校验共用这个值。</summary>
+        private float PreparationDelaySeconds => _tutorialPreparation ? TutorialBoardLayout.AutoStartDelaySeconds : Balance.PrepDelaySeconds;
         // 抽中升星却没有合适目标时保存机会，后续新棋入场再消费，不让空棋盘白领奖。
         private int _pendingUpgrade;
         private float _prepAttack; // 全队攻击加成，0.25 表示在攻击倍率上增加 25%。
@@ -60,6 +64,7 @@ namespace RevGame.Services
             _preparationBuffs.Clear();
             _preparationElapsed = 0f;
             _preparationGranted = false;
+            _tutorialPreparation = false;
             _pendingUpgrade = 0;
             _prepAttack = _prepRanged = _prepExecution = _prepExecutionThreshold = _prepLifeSteal = _prepDamageReduction = 0f;
             _prepHealthScale = 1f;
@@ -75,7 +80,7 @@ namespace RevGame.Services
                 ApplyPreparationHealth(piece, 1f);
             }
         }
-        /// <summary>等待 Prep.DelaySeconds 后洗牌取出若干种不重复增益。业务先生效，随后通知UI播放动画。</summary>
+        /// <summary>等待本轮规定的时间后抽取并发放增益，业务先生效，再通知界面播报。</summary>
         private void TickPreparation(float deltaSeconds)
         {
             if (_preparationGranted || float.IsNaN(deltaSeconds) || float.IsInfinity(deltaSeconds) || deltaSeconds <= 0f)
@@ -84,7 +89,7 @@ namespace RevGame.Services
             }
             _preparationElapsed += deltaSeconds;
 
-            if (_preparationElapsed < Balance.PrepDelaySeconds)
+            if (_preparationElapsed < PreparationDelaySeconds)
             {
                 return;
             }

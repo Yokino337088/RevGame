@@ -123,21 +123,8 @@ namespace RevGame.Editor
                 Picture("icon", button.transform, null, new Vector2(100, 100), new Vector2(0, 100));
             }
             RewardPanel panel = root.AddComponent<RewardPanel>();
-            var so = new SerializedObject(panel);
-            var icons = so.FindProperty("rewardIcons");
-            icons.arraySize = 4;
-            string[] names =
-            {
-                "全队强化",
-                "同名牌",
-                "新棋子",
-                "眼位石"
-            };
-            for (int i = 0; i < names.Length; i++)
-            {
-                icons.GetArrayElementAtIndex(i).objectReferenceValue = Sprite("界面/新版/UI_Setting_Checkmark.png");
-            }
-            so.ApplyModifiedPropertiesWithoutUndo();
+            // 重建时沿用已切片的类别图标，领取对勾由单独字段提供。
+            GameChapterUiArtwork.ApplyReward(panel);
             Save(root, "RewardPanel");
             const string path = "Assets/GameRes/Pieces/Unit/SlimePiece.prefab";
             root = PrefabUtility.LoadPrefabContents(path);

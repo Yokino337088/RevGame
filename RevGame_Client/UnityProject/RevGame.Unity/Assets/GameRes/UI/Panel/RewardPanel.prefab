@@ -191,10 +191,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rewardIcons:
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
+  - {fileID: 5440444925952828889, guid: 33b4baf944b8a0d4daa1e2b3cf5318ee, type: 3}
+  - {fileID: -1201235752334905816, guid: 33b4baf944b8a0d4daa1e2b3cf5318ee, type: 3}
+  - {fileID: -3888990286867711773, guid: 33b4baf944b8a0d4daa1e2b3cf5318ee, type: 3}
+  - {fileID: -7071749593132268025, guid: 33b4baf944b8a0d4daa1e2b3cf5318ee, type: 3}
+  claimedIcon: {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
 --- !u!114 &3077766233460506298
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -208,6 +209,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   panelName: RewardPanel
+  useLegacyLayout: 0
 --- !u!114 &5183771990865416534
 MonoBehaviour:
   m_ObjectHideFlags: 0

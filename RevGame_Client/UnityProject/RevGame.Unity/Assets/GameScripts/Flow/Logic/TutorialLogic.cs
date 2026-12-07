@@ -4,6 +4,7 @@ using RevGame.Core;
 using RevGame.Services;
 using RevGame.UI;
 using Revolution;
+using UnityEngine;
 using static RevGame.Core.TutorialBoardLayout;
 
 namespace RevGame.Flow
@@ -19,7 +20,7 @@ namespace RevGame.Flow
         SelectAlly,
         /// <summary>移动己方棋子到目标位置。</summary>
         MoveAlly,
-        /// <summary>实操完成，可以点击开战。</summary>
+        /// <summary>实操完成，进入自动开战倒计时。</summary>
         Ready
     }
 
@@ -52,6 +53,19 @@ namespace RevGame.Flow
 
         /// <summary>域内教学状态的唯一写侧，开始实操时创建。</summary>
         private RevModelStore<Progress> _progress;
+        /// <summary>最后一个实操动作成功的实际秒数，负值表示未进入倒计时。</summary>
+        private double _readyAt = -1d;
+
+        /// <summary>至少等满教学倒计时后才允许走正常开战入口，提前点击或测试调用都使用相同门禁。</summary>
+        internal bool CanAutoStart => _readyAt >= 0d &&
+            Time.realtimeSinceStartupAsDouble - _readyAt >= AutoStartDelaySeconds;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>正常开战完成后的实际秒数，负值表示尚未开战。</summary>
+        private double _startedAt = -1d;
+        /// <summary>记录完成最后一步到正式开战的实测秒数，等待中返回负值。</summary>
+        internal double AutoStartElapsed => _startedAt < 0d ? -1d : _startedAt - _readyAt;
+#endif
 
         /// <summary>交给输入门禁、提示界面和自动化读取的当前步骤。</summary>
         public TutorialStep Step => _progress.Read().Step;
@@ -96,6 +110,12 @@ namespace RevGame.Flow
             _progress = RevModel.CreateScoped(new Progress(TutorialStep.SelectCard), RevScope.Get(GameDomain.Battle));
         }
 
+        /// <summary>退出棋局或重进教学时撤销本局的开战定时器。</summary>
+        protected override void OnStop()
+        {
+            RevTimer.CancelAllOf(this);
+        }
+
         /// <summary>选牌时唯一允许的手牌编号，其他步骤或空手牌返回 0，面板和输入门禁共用。</summary>
         internal int SelectableCardId => Step == TutorialStep.SelectCard && Battle.Hand.Count > 0 ? Battle.Hand[0].Id : 0;
 
@@ -138,7 +158,7 @@ namespace RevGame.Flow
                 TutorialStep.SealLiberty => "把剑士放到敌人下方高亮的空格。",
                 TutorialStep.SelectAlly => "点一下高亮的己方棋子。",
                 TutorialStep.MoveAlly => "再点高亮空格，把选中的棋子移过去。",
-                _ => "点击高亮的开战按钮继续。"
+                _ => "教学完成，1 秒后自动开战。"
             };
         }
 
@@ -167,12 +187,31 @@ namespace RevGame.Flow
                 Board.GetPiece(MovePosition)?.Side == GameSide.Player && EnemyLiberties == 1)
             {
                 next = TutorialStep.Ready;
+                _readyAt = Time.realtimeSinceStartupAsDouble;
+                RevTimer.After(AutoStartDelaySeconds, TryAutoStart, domain: RevTimeDomain.Unscaled, owner: this);
             }
 
             // 先一起交付新步骤和清空后的提示，再沿旧顺序刷新选中态和引导层。
             _progress.Set(new Progress(next));
             RevEvent.DispatchEvent(Events.SelectionChanged);
             RevUI.Get<TutorialPanel>()?.RefreshView();
+        }
+
+        /// <summary>倒计时结束后走正式开战入口。设置或退场确认暂时占用输入时，等其关闭再试。</summary>
+        private void TryAutoStart()
+        {
+            if (!Active || Step != TutorialStep.Ready || Battle.Phase != GamePhase.Prepare)
+            {
+                return;
+            }
+            if (RevServices.GetRequired<GameFlow>().CompleteTutorial())
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                _startedAt = Time.realtimeSinceStartupAsDouble;
+#endif
+                return;
+            }
+            RevTimer.After(.05f, TryAutoStart, domain: RevTimeDomain.Unscaled, owner: this);
         }
 
         /// <summary>自动化和玩家共用 BattleLogic 选牌。没有真实手牌时拒绝。</summary>

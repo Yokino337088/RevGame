@@ -6,7 +6,7 @@ using RevGame.Data;
 using RevGame.Flow;
 using RevGame.Services;
 using Revolution;
-
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace RevGame.UI
@@ -21,29 +21,77 @@ namespace RevGame.UI
         /// <summary>由面板绑定阶段填入的提示控件引用。</summary>
         [RevBind]
         private Text _hint;
-        /// <summary>保存章节的一组值，由大厅按索引使用。</summary>
-        private Button[] _chapters;
-        // 六个固定章节按钮由方法特性接线，数组只用于刷新可交互状态。
+        /// <summary>六章卡片的控件引用。较早资源包可以只有原标签，选关仍可操作。</summary>
+        private (Button Button, Text Title, Image Preview, Text Status)[] _chapters;
+
+        /// <summary>铺满当前视口的程序背景，再绑定安全框内的六个章节入口。</summary>
         protected override void OnBindView()
         {
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
-            _chapters = new Button[Core.Consts.ChapterCount];
+            GameMobileLayout.EnableSafePanel(transform, "screenBackground");
+            _chapters = new (Button, Text, Image, Text)[Core.Consts.ChapterCount];
             for (int i = 0; i < _chapters.Length; i++)
             {
-                _chapters[i] = transform.Find("chapter" + (i + 1)).GetComponent<Button>();
+                Transform card = transform.Find("chapter" + (i + 1));
+                _chapters[i] = (card.GetComponent<Button>(), card.Find("label").GetComponent<Text>(),
+                    card.Find("chapterPreview")?.GetComponent<Image>(), card.Find("chapterStatus")?.GetComponent<Text>());
             }
         }
-        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
+
+        /// <summary>使用真实章名、解锁边界和已通关记录。首次可挑战的章节用金边提示。</summary>
         protected override void OnRefreshView()
         {
             int unlocked = RevServices.GetRequired<IBattleService>().UnlockedChapter;
+            int cleared = RevServices.GetRequired<YayaMemoryProgress>().Cleared;
+            var book = RevServices.GetRequired<GameFlow>().StoryContent;
+            bool foundNext = false;
             for (int i = 0; i < _chapters.Length; i++)
             {
-                _chapters[i].interactable = i < unlocked;
-                _chapters[i].GetComponentInChildren<Text>().text = "第 " + (i + 1) + " 章\n" + (i < unlocked ? "开始挑战" : "通关前章解锁");
+                var card = _chapters[i];
+                bool available = i < unlocked;
+                bool completed = (cleared & (1 << i)) != 0;
+                bool next = available && !completed && !foundNext;
+                foundNext |= next;
+                card.Button.interactable = available;
+                string title = book.Find("chapter" + (i + 1)).Title;
+                string status = !available ? $"通关第 {i} 章解锁" : completed ? "已通关 · 重玩" : next ? "推荐挑战" : "开始挑战";
+                if (card.Status == null || card.Preview == null)
+                {
+                    card.Title.text = title + "\n" + status;
+                    continue;
+                }
+                card.Title.text = title;
+                card.Status.text = status;
+                card.Status.color = next ? new Color32(255, 216, 132, 255) : new Color32(195, 209, 232, 255);
+                card.Button.image.color = next ? new Color32(231, 182, 96, 255)
+                    : available ? new Color32(126, 155, 179, 255) : new Color32(89, 106, 136, 255);
+                card.Preview.color = available ? Color.white : new Color32(158, 171, 194, 255);
             }
             _hint.text = $"每章 {Balance.NormalRoundsPerChapter} 个普通回合 + 1 个 Boss 回合，回合间继承棋盘\n战败退回上一回合，首回合原地重试；离场需重开本章。";
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>从实际画布读取生效的 Shader、卡面和解锁状态，供状态快照校验选关画面。</summary>
+        internal object ArtworkForCheck()
+        {
+            Shader shader = transform.Find("screenBackground").GetComponent<Image>().material.shader;
+            var cards = new object[_chapters.Length];
+            for (int i = 0; i < _chapters.Length; i++)
+            {
+                var card = _chapters[i];
+                cards[i] = new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["title"] = card.Title.text, ["status"] = card.Status == null ? "" : card.Status.text,
+                    ["preview"] = card.Preview == null || card.Preview.sprite == null ? "" : card.Preview.sprite.name,
+                    ["available"] = card.Button.interactable
+                };
+            }
+            return new System.Collections.Generic.Dictionary<string, object>
+            {
+                ["shader"] = shader.name, ["supported"] = shader.isSupported, ["cards"] = cards
+            };
+        }
+#endif
+
         /// <summary>在章节回调中更新大厅相关状态。</summary>
         private void OnChapter(int chapter)
         {

@@ -16,6 +16,40 @@ namespace RevGame.Editor
     {
         /// <summary>加载过场 RawImage 独立采样的完整原画，图集工具据此排除单张全幅背景。</summary>
         internal const string LoadingPortalBackdrop = "Assets/GameRes/Art/UI/Loading/LoadingPortalBackdrop.png";
+        /// <summary>沿用逻辑地址的选关预制体，单独分包。</summary>
+        public const string ChapterSelectPrefab = "Assets/GameRes/UI/Panel/LevelSelectPanel.prefab";
+        /// <summary>选关专用程序背景的着色器路径。</summary>
+        public const string ChapterSelectShader = "Assets/GameShader/UI/ChapterNightSky.shader";
+        /// <summary>选关画布取用的星空材质路径。</summary>
+        public const string ChapterSelectMaterial = "Assets/GameRes/Material/UI/ChapterNightSkyBackdrop.mat";
+        /// <summary>选关预制体、程序背景和材质共同所属的资源包。</summary>
+        private const string ChapterSelectBundle = "ui_chapterselect";
+
+        /// <summary>为本次选关素材标记分包，再更新两个界面自己的图集。其它资源不参与制作。</summary>
+        public static void ConfigureChapterUiAssets()
+        {
+            foreach (string path in new[] { ChapterSelectPrefab, ChapterSelectShader, ChapterSelectMaterial })
+            {
+                SetBundleIfChanged(AssetImporter.GetAtPath(path), ChapterSelectBundle);
+            }
+            GameSpriteAtlasBuild.ConfigureChapterUiAtlases();
+        }
+
+        /// <summary>从资源工具入口调用现有编辑器程序集中的 UI 制作配方，保留底层资源程序集的依赖边界。</summary>
+        [RevAutomationAction("game.ui.chapter-art", Environment = "edit", Keys = new string[0],
+            Description = "装配选关星空、六章小图及奖励徽章，并配置对应分包图集")]
+        public static object PrepareChapterUiArtwork(RevAutomationRequest request)
+        {
+            Type recipe = Type.GetType("RevGame.Editor.GameChapterUiArtwork, Assembly-CSharp-Editor", true);
+            try
+            {
+                return recipe.GetMethod("Prepare").Invoke(null, null);
+            }
+            catch (System.Reflection.TargetInvocationException error)
+            {
+                throw new InvalidOperationException(error.InnerException?.Message ?? error.Message, error);
+            }
+        }
 
         // Data保持导表工具约定的根目录：它只放生成表；手工美术配置已独立到Config/Art。
         // 配置由团队入库，下一次新增同类资源会自动继承所在目录的分包，不需要每个文件重新打标。
@@ -190,7 +224,10 @@ namespace RevGame.Editor
             }
             // 大厅独立于六章战斗UI；跨章节共享面板只保留一份，专属面板按章独立归包。
             desired["Assets/GameRes/UI/Panel/HomePanel.prefab"] = "ui_lobby";
-            desired["Assets/GameRes/UI/Panel/LevelSelectPanel.prefab"] = "ui_lobby";
+            // 目录和星空只随选关加载，避免大厅为了六章预览提前打开章节选择包。
+            desired[ChapterSelectPrefab] = ChapterSelectBundle;
+            desired[ChapterSelectMaterial] = ChapterSelectBundle;
+            desired[ChapterSelectShader] = ChapterSelectBundle;
             for (int chapter = 1; chapter <= 6; chapter++)
             {
                 string folder = "Assets/GameRes/UI/Panel/Chapter" + chapter.ToString("D2");

@@ -220,14 +220,35 @@ namespace RevGame.Flow
         /// <summary>启动教学序章介绍。</summary>
         private void BeginTutorialIntroduction()
         {
-            PlayStory("tutorial", () =>
-            {
-                IsTutorialActive = true;
-                _chapter = 1;
-                IsTransitioning = true;
-                SwitchFromButtonAsync(GameScreen.Battle);
-            });
+            PlayStory("tutorial", StartTutorialPractice);
         }
+
+        /// <summary>两种进场选择都走同一个教学棋盘和场景交接。</summary>
+        private void StartTutorialPractice()
+        {
+            IsTutorialActive = true;
+            _chapter = 1;
+            IsTransitioning = true;
+            SwitchFromButtonAsync(GameScreen.Battle);
+        }
+        /// <summary>同一次切章中可能仍在淡出显示领取对勾的奖励卡，持有该对象直至反馈完成。</summary>
+        private RewardPanel _chapterRewardReceipt;
+
+        /// <summary>在点击领取进入同步切章前登记反馈对象，后续对白按真实关闭状态等候。</summary>
+        internal void ShowChapterRewardReceipt(RewardPanel panel)
+        {
+            _chapterRewardReceipt = panel;
+        }
+
+        /// <summary>奖励页完成退场后解除等待。旧实例关闭时不会影响新开的奖励页。</summary>
+        internal void ClearChapterRewardReceipt(RewardPanel panel)
+        {
+            if (ReferenceEquals(_chapterRewardReceipt, panel))
+            {
+                _chapterRewardReceipt = null;
+            }
+        }
+
         /// <summary>正式流程在章节首回合交付对白。测试包进入准备页时直接交还操作，剧情仍可用 GM 点播。</summary>
         private void OnStoryPrepare(int round)
         {
@@ -240,7 +261,7 @@ namespace RevGame.Flow
             _presentedChapter = battle.Chapter;
             PlayStory("chapter" + battle.Chapter, null);
         }
-        /// <summary>正式播放与预览都使用配置中的背景章节。只有开发预览可以在场景外独立加载。</summary>
+        /// <summary>等画面和本次领取反馈都交付后展示章节对白，开发预览可独立加载背景。</summary>
         private async void PlayStory(string id, Action completed, bool preview = false)
         {
             int version = ++_storyVersion;
@@ -260,6 +281,7 @@ namespace RevGame.Flow
                     await RevTask.Yield();
                 }
                 while (!_disposed && version == _storyVersion && (IsTransitioning || _loading != null ||
+                    (_chapterRewardReceipt != null && _chapterRewardReceipt.ShowingReceipt) ||
                     (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady)))
                 {
                     if (backgroundChapter > 0 && !string.IsNullOrEmpty(_activePresentation?.BackgroundLoadError))
@@ -274,6 +296,7 @@ namespace RevGame.Flow
                 {
                     return;
                 }
+                _chapterRewardReceipt = null;
                 if (!preview && backgroundChapter > 0 && (Screen != GameScreen.Battle || _activePresentation == null || _activePresentation.BackgroundChapter != backgroundChapter))
                 {
                     throw new InvalidOperationException("剧情背景与当前章节未交付：" + backgroundChapter);
@@ -394,15 +417,23 @@ namespace RevGame.Flow
             completed?.Invoke();
             return true;
         }
-        /// <summary>
-        /// 跳过整篇对白走正常完成回调：首次开场仍能进入教学，章节对白解除门禁。
-        /// 不伪造完成棋盘实操；跳过/结束均只取走一次完成委托，取消/失败仍不写进度。
-        /// </summary>
-        public bool SkipStory()
+        /// <summary>仅首次自动开场提供直达棋盘实操的选项，回看片段仍按当前篇章收尾。</summary>
+        internal bool CanSkipOpeningToPractice => _storyVisible && !_storyPreview && _episode?.Id == "opening" &&
+            _storyCompleted != null && !RevServices.GetRequired<StoryProgress>().OpeningComplete;
+
+        /// <summary>结束当前对白。首次开场可从确认框直达棋盘，其他情况交给篇章自己的完成回调。</summary>
+        public bool SkipStory(bool startPractice = false)
         {
             if (!_storyVisible || _episode == null || _disposed)
             {
                 return false;
+            }
+            if (startPractice && CanSkipOpeningToPractice)
+            {
+                CancelStory();
+                RevServices.GetRequired<StoryProgress>().CompleteOpening();
+                StartTutorialPractice();
+                return true;
             }
             Action completed = _storyCompleted;
             CancelStory();
@@ -417,16 +448,18 @@ namespace RevGame.Flow
             _storyBusy = false;
             _storyCompleted = null;
             _episode = null;
+            _chapterRewardReceipt = null;
             RevUI.Close<StoryPanel>();
             _storyPortraits?.Dispose();
             _storyPortraits = null;
         }
-        /// <summary>只有教程Logic实操完成才可写进度；不让普通按钮/GM直接跳过教学并伪造完成。</summary>
+        /// <summary>教学实操和倒计时完成后才能开战，正式战斗状态成立后再保存教学进度。</summary>
         public bool CompleteTutorial()
         {
             var lesson = RevLogic.Get<TutorialLogic>();
 
-            if (IsGameplayBlocked || !IsTutorialActive || Screen != GameScreen.Battle || lesson == null || lesson.Step != TutorialStep.Ready)
+            if (IsGameplayBlocked || !IsTutorialActive || Screen != GameScreen.Battle || lesson == null ||
+                lesson.Step != TutorialStep.Ready || !lesson.CanAutoStart)
             {
                 return false;
             }

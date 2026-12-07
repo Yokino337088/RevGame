@@ -101,7 +101,8 @@ namespace RevGame.UI
                 return;
             }
             var flow = RevServices.GetRequired<GameFlow>();
-            _instruction.text = string.IsNullOrEmpty(lesson.LastError)
+            bool waitingForBattle = lesson.Step == TutorialStep.Ready;
+            _instruction.text = waitingForBattle ? "教学完成，1 秒后自动开战。" : string.IsNullOrEmpty(lesson.LastError)
                 ? flow.StoryContent.Find("lesson").Lines[(int)lesson.Step].Text
                 : lesson.LastError;
             _progress.text = "鸦鸦的教学  " + ((int)lesson.Step + 1) + " / 5";
@@ -115,9 +116,15 @@ namespace RevGame.UI
             hint.pivot = Vector2.zero;
             hint.anchoredPosition = box.position;
             hint.sizeDelta = box.size;
+            if (waitingForBattle)
+            {
+                // 结束步骤只播报倒计时，隐藏目标框，避免引导玩家再点按钮或格子。
+                _focus.enabled = false;
+                return;
+            }
             var prepare = RevUI.Get<PreparePanel>();
-            Transform target = prepare == null ? null : FindTarget(prepare.transform, lesson.Step == TutorialStep.SelectCard ? "card0" : "btnReady");
-            bool uiTarget = lesson.Step == TutorialStep.SelectCard || lesson.Step == TutorialStep.Ready;
+            bool uiTarget = lesson.Step == TutorialStep.SelectCard;
+            Transform target = prepare == null || !uiTarget ? null : FindTarget(prepare.transform, "card0");
             Material targetMaterial = uiTarget ? _uiFocusMaterial : boardFocusMaterial;
 
             if (_focus.material != targetMaterial)

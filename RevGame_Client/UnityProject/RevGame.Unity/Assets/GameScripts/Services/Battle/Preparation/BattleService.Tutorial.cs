@@ -11,7 +11,7 @@ namespace RevGame.Services
         /// <summary>
         /// 首次第一章的教学开局：沿用BeginCampaign的阶段/增益复位，仅把初始阵型换成一口气的可读布局。
         /// 所有棋子属于正式名单和BoardModel，血攻来自PieceCatalog表；之后落子、战斗和死亡沿用正式规则。
-        /// 只能在场景交付之前调用，视图尚未生成，避免玩家看见两次开局。不会直接发奖、设胜利或写完成标记。
+        /// 场景交付前指定教学阵型和较短的准备时钟，奖励与进度仍由实际流程提交。
         /// </summary>
         public void ConfigureTutorialOpening()
         {
@@ -19,6 +19,7 @@ namespace RevGame.Services
             {
                 throw new System.InvalidOperationException("教学布局只能用于第一章首轮准备期");
             }
+            _tutorialPreparation = true;
             StopEnemyAI();
             _board.Reset();
             _playerPieces.Clear();

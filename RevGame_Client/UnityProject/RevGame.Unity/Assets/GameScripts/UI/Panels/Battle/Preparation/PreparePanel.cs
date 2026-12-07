@@ -158,15 +158,16 @@ namespace RevGame.UI
                 _cards[i].SetSelectionAllowed(!guided || (card != null && card.Id == tutorialCard),
                     guided ? _rejectedTutorialCard : null);
             }
-            bool canGuideReady = !guided || lesson.Step == TutorialStep.Ready;
             bool flipping = AnyCardFlipping;
-            // 先提示必须完成的教学或落子，再显示服务计算的增益等待时间。
-            int readySeconds = !canGuideReady ? -1 : !battle.HasDeployedPlayerPieces ? -2 : battle.PreparationWaitSeconds;
+            // 教学由域内计时器开战。普通准备期继续显示服务计算的实际增益等待。
+            int readySeconds = guided ? (lesson.Step == TutorialStep.Ready ? -3 : -1)
+                : !battle.HasDeployedPlayerPieces ? -2 : battle.PreparationWaitSeconds;
             _btnReady.interactable = battle.Phase == GamePhase.Prepare && !flipping && readySeconds == 0;
             if (_shownReadySeconds != readySeconds)
             {
                 _readyLabel.text = readySeconds switch
                 {
+                    -3 => "1 秒后自动开战",
                     -2 => "先落一颗棋子",
                     -1 => "完成引导后开战",
                     0 => "开始战斗",

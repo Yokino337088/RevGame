@@ -1,4 +1,5 @@
 using DG.Tweening;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,20 +51,30 @@ namespace RevGame.Endless
         /// <summary>仅暂停页允许关闭按钮和框架返回键。</summary>
         [RevBind("modalClose")] private GameObject _close;
 
+        /// <summary>由当前 HUD 持有的整屏点击面，与弹层一起显隐，位置和缩放独立于弹出动画。</summary>
+        private GameObject _inputSurface;
+
         /// <summary>宿主本轮要求显示弹层。HUD 框架打开与实际业务显示分别维护。</summary>
         public bool IsVisible { get; private set; }
 
         /// <summary>最近一次同步通知宿主的玩家意图。</summary>
         public EndlessModalCommand RequestedCommand { get; private set; }
 
-        /// <summary>现有 HUD 预制体已经提供全部控件，框架在 Attach 时完成绑定。</summary>
+        /// <summary>在内容后方创建透明点击面。暂停与升级共用此层，框外画面仍然可见。</summary>
         protected override void OnBindView()
         {
+            _inputSurface = new GameObject("runModalInput", typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
+            var image = _inputSurface.GetComponent<Image>();
+            image.rectTransform.SetParent(transform.parent, false);
+            GameMobileLayout.StretchToParent(image.rectTransform);
+            GameMobileLayout.EnableRootCanvasInput(image);
+            _inputSurface.SetActive(false);
         }
 
         /// <summary>框架打开宿主时也会激活子节点。没有业务内容时立即恢复隐藏。</summary>
         protected override void OnPartOpen()
         {
+            _inputSurface.SetActive(IsVisible);
             gameObject.SetActive(IsVisible);
         }
 
@@ -75,6 +86,10 @@ namespace RevGame.Endless
             gameObject.SetActive(true);
             if (!wasVisible)
             {
+                // 背景手牌与暂停键都在点击面下方，弹出的卡片和关闭按钮继续接收输入。
+                _inputSurface.transform.SetAsLastSibling();
+                transform.SetAsLastSibling();
+                _inputSurface.SetActive(true);
                 RevUIAnim.PopIn((RectTransform)transform, .32f, null, this);
             }
 
@@ -107,6 +122,7 @@ namespace RevGame.Endless
         /// <summary>阶段变化时隐藏内容并还原动画，供同一 HUD 下一次展现其它业务。</summary>
         public void Hide()
         {
+            _inputSurface.SetActive(false);
             if (IsVisible)
             {
                 IsVisible = false;

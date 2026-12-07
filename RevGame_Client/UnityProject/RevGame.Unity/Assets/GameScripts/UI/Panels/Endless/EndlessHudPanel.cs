@@ -184,6 +184,7 @@ namespace RevGame.Endless
             _heartImage = _heartFill.GetComponent<Image>();
             _top = (RectTransform)transform.Find("top");
             _runModal = RevUIPart.Attach<EndlessRunModalPart>(this, _modal);
+            BindPauseIcon();
             _levelRect = (RectTransform)transform.Find("level");
             _tipRect = (RectTransform)_tip.transform;
             _bossRect = (RectTransform)_boss.transform;
@@ -198,6 +199,35 @@ namespace RevGame.Endless
                 _cardNames[i] = card.Find("label").GetComponent<Text>();
             }
             BindCardDrag();
+        }
+
+        /// <summary>在原暂停按钮内绘制铜边和双竖条。按钮继续使用原热区和安全区布局。</summary>
+        private void BindPauseIcon()
+        {
+            var button = transform.Find("pause").GetComponent<Button>();
+            var casing = (Image)button.targetGraphic;
+            casing.sprite = null;
+            casing.overrideSprite = null;
+            casing.type = Image.Type.Simple;
+            casing.color = new Color32(192, 142, 67, 255);
+            AddPauseShape("face", button.transform, new Vector2(.04f, .04f), new Vector2(.96f, .96f),
+                new Color32(32, 55, 64, 255));
+            var ink = new Color32(255, 232, 173, 255);
+            AddPauseShape("leftBar", button.transform, new Vector2(.30f, .25f), new Vector2(.43f, .75f), ink);
+            AddPauseShape("rightBar", button.transform, new Vector2(.57f, .25f), new Vector2(.70f, .75f), ink);
+        }
+
+        /// <summary>按按钮自身宽高放置一个纯色图形，图形的射线仍由外层 Button 接收。</summary>
+        private static void AddPauseShape(string name, Transform parent, Vector2 min, Vector2 max, Color32 color)
+        {
+            var node = new GameObject(name, typeof(RectTransform), typeof(Image)) { layer = parent.gameObject.layer };
+            var image = node.GetComponent<Image>();
+            image.rectTransform.SetParent(parent, false);
+            image.rectTransform.anchorMin = min;
+            image.rectTransform.anchorMax = max;
+            image.rectTransform.offsetMin = image.rectTransform.offsetMax = Vector2.zero;
+            image.color = color;
+            image.raycastTarget = false;
         }
         /// <summary>打开新一轮 HUD 并开始观察本轮提示。旧局的拒绝在新开时不再播放。</summary>
         protected override void OnOpen()

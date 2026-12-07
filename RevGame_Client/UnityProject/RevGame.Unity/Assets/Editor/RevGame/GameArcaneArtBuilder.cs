@@ -15,7 +15,7 @@ namespace RevGame.Editor
     {
         private const string MaterialRoot = "Assets/GameRes/Material/";
 
-        /// <summary>仅非Play调用；先验证Shader，再保存引用，避免给玩家留下粉色控件。</summary>
+        /// <summary>编辑态为通用界面保存动态美术引用，并保留选关页的专用背景。</summary>
         public static string Apply()
         {
             if (EditorApplication.isPlaying)
@@ -40,7 +40,9 @@ namespace RevGame.Editor
                         if (image.name == "screenBackground" || spritePath.StartsWith("Assets/ArtRes/背景/", StringComparison.Ordinal)
                             || spritePath.StartsWith("Assets/GameRes/Art/Background/", StringComparison.Ordinal))
                         {
-                            StyleBackdrop(image, backdrop);
+                            Material chapterBackdrop = root.name == "LevelSelectPanel" && image.name == "screenBackground"
+                                ? AssetDatabase.LoadAssetAtPath<Material>(GameChapterUiArtwork.MaterialPath) : null;
+                            StyleBackdrop(image, chapterBackdrop != null ? chapterBackdrop : backdrop);
                         }
                         // PreparePanel中已经保存了六个卡片槽位，不能只处理独立CardItem.prefab的根节点。
                         else

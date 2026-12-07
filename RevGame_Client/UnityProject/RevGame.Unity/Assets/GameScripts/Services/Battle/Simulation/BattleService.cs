@@ -497,9 +497,9 @@ namespace RevGame.Services
         /// <summary>以实际入盘的存活棋子判断准备资格，界面和业务验证遵守同一条件。</summary>
         public bool HasDeployedPlayerPieces => !_board.IsSideWiped(GameSide.Player);
 
-        /// <summary>按策划配置和实际准备时钟返回剩余秒数。0 表示可以忽略增益等待。</summary>
+        /// <summary>返回本轮增益等待的剩余秒数，教学首轮使用教学时钟。0 表示可以开战。</summary>
         public int PreparationWaitSeconds => VictoryAssistEnabled && !_preparationGranted
-            ? System.Math.Max(1, (int)System.Math.Ceiling(Balance.PrepDelaySeconds - _preparationElapsed))
+            ? System.Math.Max(1, (int)System.Math.Ceiling(PreparationDelaySeconds - _preparationElapsed))
             : 0;
 
         /// <summary>

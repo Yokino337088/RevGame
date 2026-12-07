@@ -2,6 +2,7 @@
 // RewardPanel.cs —— 章节结束的三选一。
 // 数据由服务在打开面板前确定；这里只读标题、说明和图标，点击只提交选项编号。
 // ============================================================
+using System;
 using System.Collections.Generic;
 using RevGame.Data;
 using RevGame.Flow;
@@ -30,53 +31,169 @@ namespace RevGame.UI
         /// <summary>由面板绑定阶段填入的选项 2 控件引用。</summary>
         [RevBind]
         private Button _choice2;
-        /// <summary>保存奖励图标的一组值，由远征战斗界面按索引使用。</summary>
+        /// <summary>用奖励类型索引查找专用图标，装配路径与配置中的类型顺序一致。</summary>
         [SerializeField]
         private Sprite[] rewardIcons;
-        /// <summary>奖励卡在安全框内落屏，框外输入继续由全屏透明层接收。</summary>
+        /// <summary>成功领取时在所选卡片上显示的对勾。</summary>
+        [SerializeField] private Sprite claimedIcon;
+        /// <summary>三张卡片的已绑定控件，刷新奖励时直接写入图标和各行文案。</summary>
+        private (Image Icon, Text Title, Text Scope, Text Detail)[] _cards;
+        /// <summary>首次请求的卡片下标。规则拒绝时清除，正常退场时用来展示领取反馈。</summary>
+        private int _selected = -1;
+
+        /// <summary>领取卡在退场中仍然可见，下一章对白会等待这段反馈结束。</summary>
+        internal bool ShowingReceipt => _selected >= 0 && gameObject.activeInHierarchy && State != RevUIPanelState.Closed;
+
+        /// <summary>奖励卡在安全框内落屏。每张卡分别布置奖励名称、影响范围和具体效果。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
             GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
+            _cards = new[] { BindCard(_choice0), BindCard(_choice1), BindCard(_choice2) };
         }
 
-        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
+        /// <summary>复用预制体的图标和字体，独立摆放三行文字，长描述限制在卡片正文区。</summary>
+        private static (Image Icon, Text Title, Text Scope, Text Detail) BindCard(Button button)
+        {
+            Image icon = button.transform.Find("icon").GetComponent<Image>();
+            Text detail = button.transform.Find("label").GetComponent<Text>();
+            Text title = Instantiate(detail, button.transform, false);
+            Text scope = Instantiate(detail, button.transform, false);
+            title.name = "rewardTitle";
+            scope.name = "rewardScope";
+            icon.preserveAspect = true;
+            Place(icon.rectTransform, .27f, .62f, .73f, .96f);
+            SetupCaption(title, .46f, .62f, 36);
+            SetupCaption(scope, .33f, .46f, 25);
+            scope.color = new Color32(19, 85, 78, 255);
+            SetupCaption(detail, .07f, .31f, 27);
+            return (icon, title, scope, detail);
+        }
+
+        /// <summary>让该行文字随卡片缩放。长文案允许在预设字号范围内缩小。</summary>
+        private static void SetupCaption(Text text, float bottom, float top, int size)
+        {
+            Place(text.rectTransform, .07f, bottom, .93f, top);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            text.fontSize = size;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = size - 6;
+            text.resizeTextMaxSize = size;
+            text.raycastTarget = false;
+        }
+
+        /// <summary>按卡片归一化坐标定位一个控件，不依赖屏幕像素。</summary>
+        private static void Place(RectTransform rect, float left, float bottom, float right, float top)
+        {
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>用类型提示区分当章选择、后续手牌和永久成长；实际数值来自现有奖励定义。</summary>
         protected override void OnRefreshView()
         {
             if (Data == null || Data.Options == null)
             {
                 return;
             }
-            Button[] buttons =
-            {
-                _choice0,
-                _choice1,
-                _choice2
-            };
-            for (int i = 0; i < buttons.Length; i++)
+            for (int i = 0; i < _cards.Length; i++)
             {
                 RewardDef reward = Data.Options[i];
-                buttons[i].transform.Find("label").GetComponent<Text>().text = reward.Title + "\n\n" + reward.Description;
-                buttons[i].transform.Find("icon").GetComponent<Image>().sprite = rewardIcons[(int)reward.Kind];
+                int category = (int)reward.Kind;
+                var card = _cards[i];
+                Sprite icon = rewardIcons != null && category < rewardIcons.Length ? rewardIcons[category] : null;
+                card.Icon.sprite = icon;
+                // 旧资源包里的通用对勾不能当成尚未领取的奖励图标。
+                card.Icon.enabled = icon != null && icon != claimedIcon && icon.name != "UI_Setting_Checkmark";
+                card.Title.text = reward.Title;
+                card.Scope.text = reward.Kind switch
+                {
+                    RewardKind.TeamBoost => "远征永久强化",
+                    RewardKind.DuplicateCard => "下一章获得",
+                    RewardKind.NewPiece => "加入手牌池",
+                    _ => "消耗道具"
+                };
+                card.Detail.text = reward.Description;
             }
         }
-        /// <summary>在首次回调中更新远征战斗界面相关状态。</summary>
+
+        /// <summary>成功选牌触发下一章时，让对应卡片带着领取反馈离场。普通关闭立即结束。</summary>
+        protected override void PlayCloseTransition(Action onDone)
+        {
+            if (_selected < 0)
+            {
+                onDone();
+                return;
+            }
+            var card = _cards[_selected];
+            card.Scope.text = "已领取";
+            if (claimedIcon != null)
+            {
+                card.Icon.sprite = claimedIcon;
+                card.Icon.enabled = true;
+            }
+            RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .34f, onDone, owner: this);
+        }
+
+        /// <summary>退场完成或战斗域回收时，把领取反馈的生命周期交还给章节流程。</summary>
+        protected override void OnClose()
+        {
+            RevServices.Get<GameFlow>()?.ClearChapterRewardReceipt(this);
+        }
+
+        /// <summary>提交一次领取意图。服务同步切章时可直接读取所选下标，拒绝时允许玩家重试。</summary>
+        private void Claim(int index)
+        {
+            if (_selected >= 0)
+            {
+                return;
+            }
+            _selected = index;
+            RevServices.GetRequired<GameFlow>().ShowChapterRewardReceipt(this);
+            if (!RevLogic.Get<BattleLogic>().ChooseReward(index))
+            {
+                _selected = -1;
+            }
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取实际奖励图标与标签，供剧情状态 GM 检查三张卡和领取反馈。</summary>
+        internal object CardsForCheck()
+        {
+            var items = new object[_cards.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                var card = _cards[i];
+                items[i] = new Dictionary<string, object>
+                {
+                    ["icon"] = card.Icon.isActiveAndEnabled && card.Icon.sprite != null ? card.Icon.sprite.name : "",
+                    ["title"] = card.Title.text, ["scope"] = card.Scope.text
+                };
+            }
+            return items;
+        }
+#endif
+
+        /// <summary>领取左侧奖励。</summary>
         [RevButtonClick("choice0")]
         private void OnFirst()
         {
-            RevLogic.Get<BattleLogic>().ChooseReward(0);
+            Claim(0);
         }
-        /// <summary>在第二回调中更新远征战斗界面相关状态。</summary>
+        /// <summary>领取中间奖励。</summary>
         [RevButtonClick("choice1")]
         private void OnSecond()
         {
-            RevLogic.Get<BattleLogic>().ChooseReward(1);
+            Claim(1);
         }
-        /// <summary>在第三回调中更新远征战斗界面相关状态。</summary>
+        /// <summary>领取右侧奖励。</summary>
         [RevButtonClick("choice2")]
         private void OnThird()
         {
-            RevLogic.Get<BattleLogic>().ChooseReward(2);
+            Claim(2);
         }
     }
 }
