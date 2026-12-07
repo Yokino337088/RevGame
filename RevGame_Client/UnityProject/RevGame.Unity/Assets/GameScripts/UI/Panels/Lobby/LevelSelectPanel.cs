@@ -7,6 +7,7 @@ using RevGame.Flow;
 using RevGame.Services;
 using Revolution;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace RevGame.UI
@@ -22,18 +23,20 @@ namespace RevGame.UI
         [RevBind]
         private Text _hint;
         /// <summary>六章卡片的控件引用。较早资源包可以只有原标签，选关仍可操作。</summary>
-        private (Button Button, Text Title, Image Preview, Text Status)[] _chapters;
+        private (Button Button, Text Title, Image Preview, Text Status, ChapterPreviewHover Hover)[] _chapters;
 
-        /// <summary>让传送门背景铺满视口，再绑定安全框内的六个章节入口。</summary>
+        /// <summary>让传送门背景铺满视口，再绑定六个章节入口及各自独立的图片悬停动效。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.EnableSafePanel(transform, "screenBackground");
-            _chapters = new (Button, Text, Image, Text)[Core.Consts.ChapterCount];
+            _chapters = new (Button, Text, Image, Text, ChapterPreviewHover)[Core.Consts.ChapterCount];
             for (int i = 0; i < _chapters.Length; i++)
             {
                 Transform card = transform.Find("chapter" + (i + 1));
+                Image preview = card.Find("chapterPreview")?.GetComponent<Image>();
                 _chapters[i] = (card.GetComponent<Button>(), card.Find("label").GetComponent<Text>(),
-                    card.Find("chapterPreview")?.GetComponent<Image>(), card.Find("chapterStatus")?.GetComponent<Text>());
+                    preview, card.Find("chapterStatus")?.GetComponent<Text>(),
+                    preview != null ? ChapterPreviewHover.Attach(preview) : null);
             }
         }
 
@@ -70,7 +73,27 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>从实际画布读取 Shader、原画、遮罩、卡面和解锁状态。较早的资源包缺少新贴图时返回空名称。</summary>
+        /// <summary>开发态将指针进出事件投递给实际图片框。返回失败时说明没有可操作的图片。</summary>
+        internal bool PreviewPointerForCheck(int chapter, bool enter, bool mouse)
+        {
+            if (!IsOpened || chapter < 1 || chapter > _chapters.Length || EventSystem.current == null)
+            {
+                return false;
+            }
+            ChapterPreviewHover hover = _chapters[chapter - 1].Hover;
+            if (hover == null)
+            {
+                return false;
+            }
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = mouse ? -1 : 0 };
+            if (enter)
+            {
+                return ExecuteEvents.Execute(hover.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            }
+            return ExecuteEvents.Execute(hover.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+        }
+
+        /// <summary>从实际画布读取背景、卡面、解锁和图片倍率。旧资源包缺少新贴图时返回空名称。</summary>
         internal object ArtworkForCheck()
         {
             Image background = transform.Find("screenBackground").GetComponent<Image>();
@@ -86,7 +109,8 @@ namespace RevGame.UI
                 {
                     ["title"] = card.Title.text, ["status"] = card.Status == null ? "" : card.Status.text,
                     ["preview"] = card.Preview == null || card.Preview.sprite == null ? "" : card.Preview.sprite.name,
-                    ["available"] = card.Button.interactable
+                    ["available"] = card.Button.interactable,
+                    ["previewZoomPercent"] = card.Preview != null ? Mathf.RoundToInt(card.Preview.rectTransform.localScale.x * 100f) : 0
                 };
             }
             return new System.Collections.Generic.Dictionary<string, object>

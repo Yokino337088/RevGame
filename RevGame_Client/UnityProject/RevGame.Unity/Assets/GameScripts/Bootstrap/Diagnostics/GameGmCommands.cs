@@ -414,6 +414,16 @@ namespace RevGame.Bootstrap
                     return snapshot + (logic == null ? "" : "\n" + logic.Snapshot());
                 });
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/打开选关", "主界面进入选关", args => FlowResult(RevServices.GetRequired<GameFlow>().OpenLevels()));
+                RegisterCommand("RevGame/选关图片悬停", "向已打开的章节图片发送指针进出事件；用状态快照核对缩放",
+                    args =>
+                    {
+                        var panel = RevUI.Get<LevelSelectPanel>();
+                        if (panel == null || !panel.PreviewPointerForCheck(args.Int(0), args.Bool(1), args.Bool(2, true)))
+                        {
+                            throw new RevGMUsageException("请打开选关界面并使用有预览图的章节编号。");
+                        }
+                        return "accepted";
+                    }, RevGMArg.Int("章节", 1), RevGMArg.Bool("移入", true), RevGMArg.Bool("鼠标", true));
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/进入战斗", "进入已解锁章节", args => FlowResult(RevServices.GetRequired<GameFlow>().EnterBattle(args.Int(0, 1))), RevGMArg.Int("章节", 1));
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/返回主界面", "退出当前域并返回主界面", args => FlowResult(RevServices.GetRequired<GameFlow>().ReturnHome()));
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/过场故障", "仅开发验收：before-scene/after-scene 切场故障，或隔离大厅的 endless-before-save 故障", args =>
