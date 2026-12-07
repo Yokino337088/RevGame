@@ -110,6 +110,17 @@ async function lobbyFrame(page) {
   return hasPicture ? frame : null;
 }
 
+// 大厅绘出以后调整浏览器窗口，核对已有 WebGL 上下文的实际缓冲，防止把低分辨率画面拉满 4K。
+async function checkDesktopResolution(page) {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#unity-canvas");
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    return canvas.clientWidth === 3840 && canvas.clientHeight === 2160
+      && gl?.drawingBufferWidth === 3840 && gl.drawingBufferHeight === 2160;
+  }, null, { timeout: 15_000 });
+}
+
 // 通过普通网页入口启动正式包，等关键请求和首屏画面一同就绪。异常或到期保留失败截图。
 async function smoke(site, screenshot) {
   const root = await realpath(site);
@@ -121,7 +132,7 @@ async function smoke(site, screenshot) {
   let page;
   try {
     browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-    page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
     let error;
     page.on("pageerror", problem => { error ??= problem.message; });
     page.on("response", response => {
@@ -160,8 +171,12 @@ async function smoke(site, screenshot) {
       if (missing.size === 0 && await status.count() === 1 && await status.isHidden() && await canvas.isVisible()) {
         const frame = await lobbyFrame(page);
         if (frame && !error && !await banner.isVisible()) {
+          await checkDesktopResolution(page);
+          if (error || await banner.isVisible()) {
+            throw new Error(error || await banner.textContent());
+          }
           await writeFile(screenshot, frame);
-          console.log(`Chromium 大厅首屏已绘制，${totalFiles} 个构建和启动资源请求完成，耗时 ${((Date.now() - start) / 1000).toFixed(1)} 秒。`);
+          console.log(`Chromium 大厅首屏已绘制，${totalFiles} 个启动请求完成，4K 绘制缓冲验证通过，耗时 ${((Date.now() - start) / 1000).toFixed(1)} 秒。`);
           return;
         }
       }

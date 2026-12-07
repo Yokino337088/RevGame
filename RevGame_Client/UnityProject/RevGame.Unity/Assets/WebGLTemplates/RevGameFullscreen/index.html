@@ -147,38 +147,82 @@
         quitGame();
       });
 
-      // WebGL 的 GPU 像素预算。CSS 画布铺满视口，高 DPI 和全屏也遵守独立的绘制上限。
+      // 触控设备默认使用 900p 的像素预算，战斗可以切到已有的省电或高画质档。
       const defaultPixelBudget = 1600 * 900;
-      let renderPixelBudget = defaultPixelBudget;
+      // 桌面默认按物理像素绘制，上限覆盖 4K 和常见超宽屏，限制异常大视口的显存开销。
+      const desktopPixelBudget = 4096 * 2160;
+      // 极宽或极高的窗口也限制单边像素，避免面积合规但尺寸过长。
+      const maxRenderSide = 8192;
+      // 用浏览器报告的主要输入类型区分触屏预算和桌面预算。
+      const touchDisplay = window.matchMedia("(pointer: coarse)");
+      // 当前触屏绘制像素预算，退出战斗后由 Unity 恢复为默认值。
+      let touchPixelBudget = defaultPixelBudget;
+      // 同一浏览器帧只安排一次缓冲更新。
+      let renderResizePending = false;
 
-      // 由网页控制绘制缓冲，保持宽高比例。只响应视口变化，同尺寸不重建缓冲。
+      // 根据画布实际 CSS 尺寸和设备像素比计算缓冲。到达预算才等比缩小，CSS 和输入位置保持一致。
       function resizeRenderTarget() {
-        const width = canvas.clientWidth;
-        const height = canvas.clientHeight;
-        if (width === 0 || height === 0) {
+        const { width, height } = canvas.getBoundingClientRect();
+        if (width === 0 || height === 0)
+        {
           return;
         }
-        const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(renderPixelBudget / (width * height)));
-        const renderWidth = Math.max(1, Math.floor(width * scale));
-        const renderHeight = Math.max(1, Math.floor(height * scale));
-        if (canvas.width !== renderWidth || canvas.height !== renderHeight) {
+        // CSS 像素乘以浏览器 DPR 得到屏幕像素，取整后再检查总量和单边上限。
+        const pixelRatio = window.devicePixelRatio || 1;
+        const nativeWidth = Math.max(1, Math.round(width * pixelRatio));
+        const nativeHeight = Math.max(1, Math.round(height * pixelRatio));
+        const pixelBudget = touchDisplay.matches ? touchPixelBudget : desktopPixelBudget;
+        const scale = Math.min(1, Math.sqrt(pixelBudget / (nativeWidth * nativeHeight)),
+          maxRenderSide / nativeWidth, maxRenderSide / nativeHeight);
+        const renderWidth = Math.max(1, Math.floor(nativeWidth * scale));
+        const renderHeight = Math.max(1, Math.floor(nativeHeight * scale));
+        // 赋相同的尺寸也会清空画布。保持已匹配的尺寸，只写实际变化的一边。
+        if (canvas.width !== renderWidth)
+        {
           canvas.width = renderWidth;
+        }
+        if (canvas.height !== renderHeight)
+        {
           canvas.height = renderHeight;
         }
       }
 
-      resizeRenderTarget();
-      window.addEventListener("resize", resizeRenderTarget);
+      // 合并同一帧的窗口、全屏和 DPI 通知，等布局更新后使用最终尺寸。
+      function queueRenderResize() {
+        if (renderResizePending)
+        {
+          return;
+        }
+        renderResizePending = true;
+        requestAnimationFrame(() => {
+          renderResizePending = false;
+          resizeRenderTarget();
+        });
+      }
 
-      // Unity 只发送已选档位。页面保留 CSS 大小和输入坐标，在下一张浏览器帧至多重建一次缓冲。
+      // 跨屏或页面缩放时 CSS 尺寸可能相同。每次 DPR 改变后，按新值继续监听下一次变化。
+      function watchPixelRatio() {
+        window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener("change", () => {
+          watchPixelRatio();
+          queueRenderResize();
+        }, { once: true });
+      }
+
+      resizeRenderTarget();
+      watchPixelRatio();
+      window.addEventListener("resize", queueRenderResize);
+      touchDisplay.addEventListener("change", queueRenderResize);
+
+      // 保留 Unity 的触屏战斗档位协议，零表示回到默认值。桌面使用独立的高清预算。
       canvas.addEventListener("revgame:pixel-budget", event => {
         const requested = event.detail === 0 ? defaultPixelBudget : event.detail;
         if ((requested !== 1280 * 720 && requested !== defaultPixelBudget && requested !== 1920 * 1080)
-            || requested === renderPixelBudget) {
+            || requested === touchPixelBudget)
+        {
           return;
         }
-        renderPixelBudget = requested;
-        requestAnimationFrame(resizeRenderTarget);
+        touchPixelBudget = requested;
+        queueRenderResize();
       });
 
       // 在真实点击回调内请求浏览器全屏。浏览器拒绝时画布继续铺满视口，按钮保留再次进入的入口。
@@ -192,8 +236,9 @@
       }
 
       fullscreen.addEventListener("click", enterFullscreen);
+      // 进出全屏沿用相同的绘制策略，同时恢复普通窗口的全屏按钮。
       document.addEventListener("fullscreenchange", () => {
-        resizeRenderTarget();
+        queueRenderResize();
         fullscreen.hidden = Boolean(document.fullscreenElement) || !document.fullscreenEnabled;
       });
 
