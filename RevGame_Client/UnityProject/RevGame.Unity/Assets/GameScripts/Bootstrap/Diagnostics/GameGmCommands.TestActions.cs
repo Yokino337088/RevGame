@@ -196,6 +196,7 @@ namespace RevGame.Bootstrap
             }),
             ("界面", new[]
             {
+                "ui.modal-backdrops",
                 "ui.mobile-panels",
             }),
             ("鸦鸦", new[]

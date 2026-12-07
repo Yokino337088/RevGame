@@ -4,6 +4,7 @@ using System.Linq;
 using RevGame.Data;
 using RevGame.Flow;
 using RevGame.Pvp.Networking;
+using RevGame.UI;
 using RevGame.View;
 using Revolution;
 using UnityEngine;
@@ -54,7 +55,7 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>绑定已制作的对局控件和挑战入口，再读取设备安全框的设计坐标。</summary>
+        /// <summary>绑定对局控件及小窗的卡片和输入面，再读取设备安全框的设计坐标。</summary>
         protected override void OnBindView()
         {
             BindOutcomeTitle();
@@ -63,9 +64,36 @@ namespace RevGame.Pvp
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             BindDuelTestButton();
 #endif
+            // 两张对局小窗复用本面板已载入的木纹底图，正文使用与木纹相配的深墨色。
+            Sprite paper = transform.Find("defeat/backdrop").GetComponent<Image>().overrideSprite;
+            BindDialogCard(_invite, _invitationText, paper);
+            BindDialogCard(_confirm, _confirmText, paper);
             // 动态按钮先创建，再捕获设计锚点。横向仍按侧栏展开，平板多出的高度由上下边缘控件使用。
-            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, LeftSidebarPaths, RightSidebarPaths,
-                TopAnchorPaths, BottomAnchorPaths, "defeat/backdrop");
+            GameMobileLayout.EnableBoardFrame(transform, LeftSidebarPaths, RightSidebarPaths,
+                TopAnchorPaths, BottomAnchorPaths, "defeat/backdrop",
+                "invite/" + GameMobileLayout.ViewportVeil, "confirm/" + GameMobileLayout.ViewportVeil);
+        }
+
+        /// <summary>在围棋确认窗和邀请窗的控件后放置木纹卡片，框外只接收射线。</summary>
+        private static void BindDialogCard(GameObject dialog, Text label, Sprite paper)
+        {
+            if (dialog == null || !dialog.TryGetComponent(out Image _))
+            {
+                return;
+            }
+
+            // 老资源包把深色底图挂在全屏根上。把它换成透明输入面，木纹只占文本和按钮周围。
+            GameMobileLayout.SeparateViewportVeil(dialog.transform, showBackground: false);
+            var card = new GameObject("card", typeof(RectTransform), typeof(Image)) { layer = dialog.layer };
+            var picture = card.GetComponent<Image>();
+            picture.rectTransform.SetParent(dialog.transform, false);
+            PvpTutorialControls.SetRect(picture.rectTransform, .215f, .24f, .785f, .755f);
+            picture.sprite = paper;
+            picture.type = Image.Type.Sliced;
+            picture.raycastTarget = false;
+            label.color = new Color32(59, 36, 22, 255);
+            // 画在透明输入面上方、文字和按钮下方，原有控件位置和绑定路径继续使用。
+            picture.transform.SetSiblingIndex(1);
         }
 
         /// <summary>左侧强制决斗按钮。仅当业务允许且没有其它弹窗遮挡时显示。</summary>

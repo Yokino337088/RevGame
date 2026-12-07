@@ -12,17 +12,18 @@ namespace RevGame.Pvp
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "PvpMenu", Mask = RevUIMaskMode.None)]
     public sealed class PvpEntryPanel : RevUIPanel
     {
-        /// <summary>首次装配时让漩涡铺满屏幕，菜单底板和控件仍使用设备安全框。</summary>
+        /// <summary>让漩涡和教学询问的透明输入面覆盖屏幕，菜单与询问卡使用设备安全框。</summary>
         protected override void OnBindView()
         {
             BindTutorialChoice();
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
+            GameMobileLayout.EnableSafePanel(transform, "screenBackground",
+                "tutorialChoice/" + GameMobileLayout.ViewportVeil);
         }
 
         /// <summary>入口的转场接单锁，防止连点打开两个页面。</summary>
         private bool _entering;
-        /// <summary>首次询问时隐藏的四种对战和底部操作。</summary>
-        private GameObject[] _modeButtons;
+        /// <summary>普通菜单的底板、文字和操作。教学询问出现时一起隐藏，避免两张卡和焦点重叠。</summary>
+        private GameObject[] _menuContent;
         /// <summary>教学确认窗与入口面板同寿命。</summary>
         private GameObject _tutorialChoice;
         /// <summary>把 AI 助手设置操作交给 PvpAgentSettingsPanel.OpenSettings，复用对战界面的原有处理。</summary>
@@ -65,14 +66,15 @@ namespace RevGame.Pvp
             ShowTutorialChoice(flow.Screen == GameScreen.Home && flow.ShouldPromptPvpTutorial);
         }
 
-        /// <summary>装配首次教学提示，登记普通菜单中随提示一起隐藏的已制作按钮。</summary>
+        /// <summary>装配首次教学询问卡及其透明输入面，登记随切换隐藏的普通菜单内容。</summary>
         private void BindTutorialChoice()
         {
-            RectTransform veil = PvpTutorialControls.Rect("tutorialChoice", transform, 0, 0, 1, 1);
-            _tutorialChoice = veil.gameObject;
-            // 蒙层挡住下面的按钮。普通菜单也会隐藏，以免键盘焦点绕过询问。
-            veil.gameObject.AddComponent<Image>().color = new Color(.07f, .09f, .13f, .82f);
-            var plate = Instantiate(transform.Find("background").GetComponent<Image>(), veil, false);
+            RectTransform choice = PvpTutorialControls.Rect("tutorialChoice", transform, 0, 0, 1, 1);
+            _tutorialChoice = choice.gameObject;
+            // 框外拦住射线，卡内按钮独立接收输入。先克隆完成，再随状态切换隐藏普通菜单。
+            RectTransform input = PvpTutorialControls.Rect(GameMobileLayout.ViewportVeil, choice, 0, 0, 1, 1);
+            GameMobileLayout.ClearInputSurface(input.gameObject.AddComponent<Image>());
+            var plate = Instantiate(transform.Find("background").GetComponent<Image>(), choice, false);
             PvpTutorialControls.SetRect(plate.rectTransform, .15f, .12f, .85f, .88f);
             RectTransform popup = plate.rectTransform;
             var heading = Instantiate(transform.Find("heading").GetComponent<Text>(), popup, false);
@@ -89,8 +91,10 @@ namespace RevGame.Pvp
             PvpTutorialControls.Button("tutorialLater", back, popup, "返回大厅", .37f, .13f, .63f, .24f, Back);
             // 返回仍沿用对战菜单底栏的位置，其余入口已在预制体中排好。
             PvpTutorialControls.SetRect((RectTransform)back.transform, .075f, .085f, .235f, .171f);
-            _modeButtons = new[]
+            _menuContent = new[]
             {
+                transform.Find("background").gameObject, transform.Find("heading").gameObject,
+                transform.Find("subtitle").gameObject,
                 transform.Find("server").gameObject, transform.Find("lan").gameObject,
                 computer.gameObject, local.gameObject, transform.Find("agentSettings").gameObject, back.gameObject,
                 transform.Find("tutorialReplay").gameObject, transform.Find("duelReplays").gameObject
@@ -101,9 +105,9 @@ namespace RevGame.Pvp
         /// <summary>在首次询问和常规模式菜单之间交割输入。</summary>
         private void ShowTutorialChoice(bool visible)
         {
-            foreach (GameObject button in _modeButtons)
+            foreach (GameObject item in _menuContent)
             {
-                button.SetActive(!visible);
+                item.SetActive(!visible);
             }
             _tutorialChoice.SetActive(visible);
             if (visible)

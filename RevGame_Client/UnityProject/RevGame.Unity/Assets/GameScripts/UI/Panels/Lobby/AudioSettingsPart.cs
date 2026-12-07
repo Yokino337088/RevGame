@@ -61,12 +61,13 @@ namespace RevGame.UI
         /// <summary>随宿主关闭立即归还设置预制体资源。重开宿主只显示它自己的页面。</summary>
         protected override bool ReleaseOnHostClose => true;
 
-        /// <summary>放在宿主内容末尾，沿用原设计安全区和全屏挡点击遮罩。</summary>
+        /// <summary>放在宿主内容末尾，设置卡进入安全区，透明输入层继续延伸到屏幕边缘。</summary>
         protected override void OnBindView()
         {
             GameMobileLayout.StretchToParent((RectTransform)transform);
             transform.SetAsLastSibling();
-            GameMobileLayout.EnableSafePanel(transform, "veil");
+            GameMobileLayout.EnableSafePanel(transform);
+            GameMobileLayout.EnableRootCanvasInput(transform.Find("veil")?.GetComponent<Image>());
             _input = GetComponent<CanvasGroup>();
             _displayModes.SetActive(GameDisplaySettings.Available);
         }

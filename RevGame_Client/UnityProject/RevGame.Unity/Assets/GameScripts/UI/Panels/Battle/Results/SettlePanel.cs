@@ -44,10 +44,10 @@ namespace RevGame.UI
         /// <summary>复用结算按钮样式的退场入口，由本面板随预制体实例持有。</summary>
         private Button _btnHome;
 
-        /// <summary>沿用已发布预制体，在同一安全框内同时提供重试和退场。</summary>
+        /// <summary>沿用已发布的结算卡，透明输入层拦住框外点击，卡内提供重试和退场。</summary>
         protected override void OnBindView()
         {
-            GameMobileLayout.SeparateViewportVeil(transform);
+            GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
             GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
             _btnHome = Instantiate(_btnContinue, _btnContinue.transform.parent, false);
             _btnHome.name = "btnHome";

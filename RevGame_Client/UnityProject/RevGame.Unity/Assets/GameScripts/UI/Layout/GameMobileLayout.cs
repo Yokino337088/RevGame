@@ -42,6 +42,8 @@ namespace RevGame.UI
         private EdgeNode[] _bottomAnchors;
         /// <summary>保存完整流血的一组值，由本模块按索引使用。</summary>
         private FullBleedNode[] _fullBleed;
+        /// <summary>嵌在安全内容框内的输入面使用的根画布。未设置时沿用正常面板布局。</summary>
+        private RectTransform _inputCanvas;
         /// <summary>保存场景局内信息栏的一组值，由本模块按索引使用。</summary>
         private SafeHudNode[] _sceneHud;
         /// <summary>复用的 Canvas 刷新回调，设备尺寸和界面事件共用。</summary>
@@ -96,8 +98,8 @@ namespace RevGame.UI
             layout.ActivateLayout();
         }
 
-        /// <summary>把面板原本用 Image 绘制的全屏底色和点击面放到独立子节点。</summary>
-        internal static void SeparateViewportVeil(Transform owner)
+        /// <summary>把全屏底色或点击面转移到子节点。小窗传 false，只保留框外的射线拦截。</summary>
+        internal static void SeparateViewportVeil(Transform owner, bool showBackground = true)
         {
             if (owner == null || !owner.TryGetComponent(out Image original) || owner.Find(ViewportVeil) != null)
             {
@@ -115,7 +117,40 @@ namespace RevGame.UI
             veil.raycastTarget = original.raycastTarget;
             veil.raycastPadding = original.raycastPadding;
             veil.enabled = original.enabled;
+            if (!showBackground)
+            {
+                ClearInputSurface(veil);
+            }
             original.enabled = false;
+        }
+
+        /// <summary>关闭输入面的颜色输出，保留原射线设置和覆盖范围，透明网格由 Canvas 跳过绘制。</summary>
+        internal static void ClearInputSurface(Graphic surface)
+        {
+            if (surface == null)
+            {
+                return;
+            }
+            surface.color = Color.clear;
+            surface.canvasRenderer.cullTransparentMesh = true;
+        }
+
+        /// <summary>让嵌在其它面板内的透明点击面覆盖根画布，跟随窗口变化同步尺寸。</summary>
+        internal static void EnableRootCanvasInput(Graphic surface)
+        {
+            if (surface == null)
+            {
+                return;
+            }
+            ClearInputSurface(surface);
+            Canvas canvas = surface.GetComponentInParent<Canvas>(true);
+            if (canvas == null)
+            {
+                return;
+            }
+            GameMobileLayout layout = GetLayout(surface.transform);
+            layout._inputCanvas = (RectTransform)canvas.rootCanvas.transform;
+            layout.ActivateLayout();
         }
 
         /// <summary>场景 Canvas 保留全屏，决斗的按钮和状态条分别使用原始锚点映射到安全设计框。</summary>
@@ -253,6 +288,51 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>扫描当前画面中接近整屏的深色半透明图层和透明输入面，供弹窗与点击回归对照。</summary>
+        internal static object InspectModalBackdrops()
+        {
+            var screen = new Rect(0f, 0f, UnityEngine.Device.Screen.width, UnityEngine.Device.Screen.height);
+            var corners = new Vector3[4];
+            var darkLayers = new List<string>();
+            var inputLayers = new List<string>();
+            foreach (Graphic graphic in FindObjectsOfType<Graphic>())
+            {
+                if (!graphic.isActiveAndEnabled || graphic.canvas == null || graphic.canvas.renderMode == RenderMode.WorldSpace)
+                {
+                    continue;
+                }
+                Color tint = graphic.color;
+                bool dark = (graphic is Image || graphic is RawImage) && tint.a > 0f && tint.a < 1f &&
+                    Mathf.Max(tint.r, Mathf.Max(tint.g, tint.b)) < .35f;
+                bool input = graphic.raycastTarget && (tint.a == 0f ||
+                    graphic.name.StartsWith("RevUIMask_", StringComparison.Ordinal));
+                if (!dark && !input)
+                {
+                    continue;
+                }
+
+                // 卡片自身的深色纸底不算压暗层；只记录投影后覆盖绝大多数画面的控件。
+                Rect bounds = ScreenBounds(graphic.rectTransform, corners);
+                if (bounds.width < screen.width * .88f || bounds.height < screen.height * .88f)
+                {
+                    continue;
+                }
+                string path = graphic.name;
+                for (Transform parent = graphic.transform.parent; parent != null; parent = parent.parent)
+                {
+                    path = parent.name + "/" + path;
+                }
+                (dark ? darkLayers : inputLayers).Add(path);
+            }
+            darkLayers.Sort(StringComparer.Ordinal);
+            inputLayers.Sort(StringComparer.Ordinal);
+            return new Dictionary<string, object>
+            {
+                ["darkLayers"] = darkLayers,
+                ["transparentInputs"] = inputLayers
+            };
+        }
+
         /// <summary>读取正在显示的面板设计框和全屏遮罩，验证实际落屏边界。</summary>
         public static object InspectMobilePanels()
         {
@@ -459,7 +539,8 @@ namespace RevGame.UI
         /// <summary>注册可用布局并立即应用，初次绑定保持真实按钮和背景可用。</summary>
         private void ActivateLayout()
         {
-            if (Application.isPlaying && isActiveAndEnabled && !_watching && (_boardFrame || _sceneHud != null || useLegacyLayout))
+            if (Application.isPlaying && isActiveAndEnabled && !_watching &&
+                (_boardFrame || _sceneHud != null || _inputCanvas != null || useLegacyLayout))
             {
                 _refresh ??= ApplyLayout;
                 _watching = true;
@@ -480,6 +561,11 @@ namespace RevGame.UI
         private void ApplyLayout()
         {
             RectTransform root = transform as RectTransform;
+            if (_inputCanvas != null)
+            {
+                ApplyRootCanvasInput(root);
+                return;
+            }
             if (_sceneHud != null)
             {
                 ApplySceneHud(root);
@@ -578,6 +664,35 @@ namespace RevGame.UI
                                     }
                                 }
 
+            _applying = false;
+        }
+
+        /// <summary>把根画布边界换算成输入面父节点的锚点。坐标稳定时复用已有矩形。</summary>
+        private void ApplyRootCanvasInput(RectTransform input)
+        {
+            if (_applying || input == null || !(input.parent is RectTransform parent) ||
+                parent.rect.width <= 0f || parent.rect.height <= 0f)
+            {
+                return;
+            }
+
+            // 父节点可能已经缩入安全框。直接投影画布两角，才能把两侧留白也交给输入层。
+            Rect canvasBounds = _inputCanvas.rect;
+            Rect parentBounds = parent.rect;
+            Vector2 min = (Vector2)parent.InverseTransformPoint(_inputCanvas.TransformPoint(canvasBounds.min)) - parentBounds.min;
+            Vector2 max = (Vector2)parent.InverseTransformPoint(_inputCanvas.TransformPoint(canvasBounds.max)) - parentBounds.min;
+            var anchorMin = new Vector2(min.x / parentBounds.width, min.y / parentBounds.height);
+            var anchorMax = new Vector2(max.x / parentBounds.width, max.y / parentBounds.height);
+            if (input.anchorMin == anchorMin && input.anchorMax == anchorMax &&
+                input.offsetMin == Vector2.zero && input.offsetMax == Vector2.zero)
+            {
+                return;
+            }
+
+            _applying = true;
+            input.anchorMin = anchorMin;
+            input.anchorMax = anchorMax;
+            input.offsetMin = input.offsetMax = Vector2.zero;
             _applying = false;
         }
 

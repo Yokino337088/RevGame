@@ -25,7 +25,7 @@ namespace RevGame.UI
         private GameSpriteAtlasService.ScopedAtlasLease _archiveAtlas;
         /// <summary>纸底使用共享菜单图集。档案可从决斗结算打开，独立持有本次所需图集。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _rowAtlas;
-        /// <summary>安全设计框。档案与纸底图集未就绪时只显示宿主遮罩。</summary>
+        /// <summary>安全设计框。档案与纸底图集就绪后才显示内容，等待期间已有透明输入层。</summary>
         [RevBind("SafeFrame")] private GameObject _frame;
         /// <summary>预制体中的滚动区域，视口不覆盖标题、关闭按钮和档案插画。</summary>
         [RevBind("SafeFrame/Card/Replays")] private ScrollRect _scroll;
@@ -48,9 +48,11 @@ namespace RevGame.UI
             });
         }
 
-        /// <summary>预制体绑定完成后，将每次滚轮的移动距离与虚拟行高对齐。</summary>
+        /// <summary>把透明输入面铺到宿主安全框之外，档案卡保持原位置，滚轮距离按行高设置。</summary>
         protected override void OnBindView()
         {
+            GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
+            GameMobileLayout.EnableRootCanvasInput(transform.Find(GameMobileLayout.ViewportVeil)?.GetComponent<Image>());
             _scroll.scrollSensitivity = RowHeight;
         }
 

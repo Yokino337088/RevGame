@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace RevGame.UI
 {
     /// <summary>
-    /// 由当前业务面板持有的一次性确认框。复用宿主按钮的图和字体，遮罩覆盖整个视口，正文和按钮在安全区内。
+        /// 由当前业务面板持有的一次性确认框。复用宿主按钮的图和字体，透明输入层覆盖整个视口，内容在安全区内。
     /// 确认和取消都会先收起遮挡；宿主退场或被销毁时可直接 Dispose。
     /// </summary>
     internal sealed class GameConfirmation : IDisposable
@@ -31,11 +31,11 @@ namespace RevGame.UI
             _events = EventSystem.current;
             _previousSelection = _events == null ? null : _events.currentSelectedGameObject;
 
-            // 使用实际根画布，使遮罩比常驻面板、手牌和教学提示都靠前。宿主收尾时立即撤掉它。
+            // 输入层放在实际根画布末尾，覆盖常驻面板和手牌。玩家只看见安全框内的内容卡。
             Canvas canvas = style.GetComponentInParent<Canvas>().rootCanvas;
             RectTransform overlay = AddRect("GameConfirmation", canvas.transform, 0f, 0f, 1f, 1f);
             _overlay = overlay.gameObject;
-            overlay.gameObject.AddComponent<Image>().color = new Color(.035f, .055f, .08f, .78f);
+            GameMobileLayout.ClearInputSurface(overlay.gameObject.AddComponent<Image>());
 
             RectTransform safe = AddRect("safeFrame", overlay, 0f, 0f, 1f, 1f);
             safe.gameObject.AddComponent<RevUIAdaptiveLayout>()

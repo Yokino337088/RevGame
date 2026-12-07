@@ -92,7 +92,7 @@ namespace RevGame.UI
             playback._background.preserveAspect = true;
             GameMobileLayout.SeparateViewportVeil(view);
             GameMobileLayout.SeparateViewportVeil(view.Find("Backlog"));
-            GameMobileLayout.SeparateViewportVeil(view.Find("SettingsOverlay"));
+            GameMobileLayout.SeparateViewportVeil(view.Find("SettingsOverlay"), showBackground: false);
             GameMobileLayout.EnableSafePanel(panel.transform, "View/Story/Background",
                 "View/" + GameMobileLayout.ViewportVeil, "View/Backlog/" + GameMobileLayout.ViewportVeil,
                 "View/SettingsOverlay/" + GameMobileLayout.ViewportVeil);

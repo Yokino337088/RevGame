@@ -33,10 +33,10 @@ namespace RevGame.UI
         /// <summary>保存奖励图标的一组值，由远征战斗界面按索引使用。</summary>
         [SerializeField]
         private Sprite[] rewardIcons;
-        /// <summary>绑定预制体控件，在面板开始接收数据前完成事件和初始显示装配。</summary>
+        /// <summary>奖励卡在安全框内落屏，框外输入继续由全屏透明层接收。</summary>
         protected override void OnBindView()
         {
-            GameMobileLayout.SeparateViewportVeil(transform);
+            GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
             GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
         }
 

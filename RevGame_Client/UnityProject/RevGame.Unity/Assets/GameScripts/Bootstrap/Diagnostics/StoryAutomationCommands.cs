@@ -80,6 +80,9 @@ namespace RevGame.Bootstrap
                 };
             }, readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("ui.mobile-panels", "只读当前面板的安全设计框和全屏遮罩覆盖", Empty, _ => RevGame.UI.GameMobileLayout.InspectMobilePanels(), readOnly: true, owner: Owner);
+            // 只读取当前落屏图层，实际输入命中继续由通用 UI 射线接口核对。
+            RevRuntimeAutomation.Register("ui.modal-backdrops", "扫描当前覆盖画面的半透明深色层与透明输入面",
+                Empty, _ => RevGame.UI.GameMobileLayout.InspectModalBackdrops(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-state", "只读StartScene实际场景对象、背景遮罩、待机与HomePanel无旧背景", Empty, _ => LobbySnapshot(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-idle-cycle", "在真实大厅逐帧验收鸦鸦的三次待机循环，返回帧间隔和接缝",
                 Empty, _ => new LobbyYayaIdleCycleCheck(), owner: Owner);

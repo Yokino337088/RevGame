@@ -21,8 +21,7 @@ namespace RevGame.UI
         protected override void OnBindView()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            // 底层背景随窗口铺满，点击拦截由 Revolution 的弹窗遮罩管理。
-            Surface((RectTransform)transform, new Color(.02f, .05f, .035f, .55f), false);
+            // 面板外的点击由 ClickBlock 层接收，画面只绘制安全框内的指令卡。
             _frame = Node(transform, "Frame", 0, 0, 0, 0);
             _frame.gameObject.AddComponent<RevUIAdaptiveLayout>()
                 .Configure(RevUIAdaptiveLayoutMode.FitDesignFrame, GameBattleLayout.DesignResolution);
