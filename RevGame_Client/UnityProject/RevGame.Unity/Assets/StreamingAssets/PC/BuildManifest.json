@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-07 12:39:38",
+  "buildTime": "2026-12-07 13:46:21",
   "integrityVersion": 1,
-  "mainSha256": "324506aeeda9ef59130072a3cc5187bdfea516baca741056b179910a4686fc88",
-  "mainManifestSha256": "0c33b87991ed69c92d24e6e8d89ae2fa7f483c4555e84ce352c2de96d34d3567",
+  "mainSha256": "5acbe1317356cc424feed0915f62e6d68735ad1d4497d96ef79b59d6d7434d96",
+  "mainManifestSha256": "d49b0ee1e0128dd2fcf5b4c68608a12278dc81296711caa59378f9dc88c24359",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -743,10 +743,10 @@
     },
     {
       "name": "ui_endless",
-      "size": 16610,
-      "hash": "14d24dfd80a8c8f1aa71c39d9d850350",
-      "sha256": "9b8b470100567055741fa06c34e91088e099369fd29049f6018eadfb34c01580",
-      "manifestSha256": "8d4cefbf3dea0948cba95bd98e1923de8d8dd6ca68d6a71928c59f0ec5d7fe5d"
+      "size": 16755,
+      "hash": "452a515025278d67049775bea2081f31",
+      "sha256": "2c4aed71ed88707b2f99581f1d7cf43167c79f7f66574fd364aefbb4fd4c1639",
+      "manifestSha256": "3b7f9a4feb65dc16dcc1f6449d5638df1b7ae2fec4c32ff9b20cdc18b20d821c"
     },
     {
       "name": "ui_items",
@@ -806,10 +806,10 @@
     },
     {
       "name": "ui_settings",
-      "size": 10472,
-      "hash": "8868ecde08d345aeafc368b694df787b",
-      "sha256": "a812476b50ba1eb753a3c23d116d9f76c8710704dc62ee4aa0c7da9036fa0add",
-      "manifestSha256": "372ac682aeb3efa4727749fd16cc10a73eda878e7082879946923626f5cda717"
+      "size": 11278,
+      "hash": "44c98505d20f6a6f164f050cedf63d23",
+      "sha256": "14f427d4593948ef6c33a38863bb3857363931e8ba3b8158600357831d94c548",
+      "manifestSha256": "2da7518032ab5e0eb6568df17158bc8742fcda667233549966adc3178877601f"
     },
     {
       "name": "ui_story",
@@ -882,5 +882,5 @@
       "manifestSha256": "e3559fb8ecb7ab544b672999d5bb18e3688f78b6c2e3216a97b48bca5931122a"
     }
   ],
-  "revGameResourceInput": "ccc0f77e1f913d95e40ab827e32e47aca32ae4ea22eb15ce46a468a2ed3c9caf"
+  "revGameResourceInput": "39ef6024e373cb2d90d9ce48999c80d2e4ee5495ab65f3c26928b98540f60d5b"
 }
