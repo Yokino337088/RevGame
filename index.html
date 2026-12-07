@@ -71,8 +71,9 @@
       }
 
       const pageUrl = new URL(location.href);
-      // Pages 生成独立测试入口，只在这个入口启动内存测试会话。测试包保留原查询参数入口。
-      const pagesTestSession = document.querySelector('meta[name="revgame-automation"]').content === "isolated";
+      // 扩展只在明确绑定的测试文档启动前设置标志。历史测试入口继续接受同一隔离契约。
+      const pagesTestSession = window.revGameAutomationStart === true
+        || document.querySelector('meta[name="revgame-automation"]').content === "isolated";
       const exit = document.querySelector("#exit");
       const exitText = document.querySelector("#exit-text");
       const retrySave = document.querySelector("#retry-save");
@@ -145,38 +146,89 @@
         quitGame();
       });
 
-      // WebGL 的 GPU 像素预算。CSS 画布铺满视口，高 DPI 和全屏也遵守独立的绘制上限。
+      // 普通窗口和受限设备默认使用 900p 的预算，战斗可以切到已有的省电或高画质档。
       const defaultPixelBudget = 1600 * 900;
-      let renderPixelBudget = defaultPixelBudget;
+      // 从 2560×1080 的物理像素量起开放大画布高清，1080p 和 1200p 普通窗口继续按原预算绘制。
+      const largeViewportPixels = 2560 * 1080;
+      // 大画布高清上限覆盖 4K 和常见超宽屏，限制异常大视口的显存开销。
+      const desktopPixelBudget = 4096 * 2160;
+      // 极宽或极高的窗口也限制单边像素，避免面积合规但尺寸过长。
+      const maxRenderSide = 8192;
+      // 主要用触屏的浏览器继续使用原预算，例如手机在高设备像素比下全屏。
+      const touchDisplay = window.matchMedia("(pointer: coarse)");
+      // 沿用 Unity Web 战斗初始省电档的门槛。浏览器未提供某项信息时，只使用已知的另一项。
+      const constrainedDevice = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4)
+        || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
+      // 保存 Unity 当前选中的预算。即使在高清窗口里收到切档，缩回普通窗口也会应用该档。
+      let battlePixelBudget = defaultPixelBudget;
+      // 同一浏览器帧只安排一次缓冲更新。
+      let renderResizePending = false;
 
-      // 由网页控制绘制缓冲，保持宽高比例。只响应视口变化，同尺寸不重建缓冲。
+      // 根据画布实际 CSS 尺寸和设备像素比计算缓冲。到达预算才等比缩小，CSS 和输入位置保持一致。
       function resizeRenderTarget() {
-        const width = canvas.clientWidth;
-        const height = canvas.clientHeight;
-        if (width === 0 || height === 0) {
+        const { width, height } = canvas.getBoundingClientRect();
+        if (width === 0 || height === 0)
+        {
           return;
         }
-        const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(renderPixelBudget / (width * height)));
-        const renderWidth = Math.max(1, Math.floor(width * scale));
-        const renderHeight = Math.max(1, Math.floor(height * scale));
-        if (canvas.width !== renderWidth || canvas.height !== renderHeight) {
+        // CSS 像素乘以浏览器 DPR 得到屏幕像素，取整后再检查总量和单边上限。
+        const pixelRatio = window.devicePixelRatio || 1;
+        const nativeWidth = Math.max(1, Math.round(width * pixelRatio));
+        const nativeHeight = Math.max(1, Math.round(height * pixelRatio));
+        const nativePixels = nativeWidth * nativeHeight;
+        const useDesktopBudget = !touchDisplay.matches && !constrainedDevice && nativePixels >= largeViewportPixels;
+        const pixelBudget = useDesktopBudget ? desktopPixelBudget : battlePixelBudget;
+        const scale = Math.min(1, Math.sqrt(pixelBudget / nativePixels),
+          maxRenderSide / nativeWidth, maxRenderSide / nativeHeight);
+        const renderWidth = Math.max(1, Math.floor(nativeWidth * scale));
+        const renderHeight = Math.max(1, Math.floor(nativeHeight * scale));
+        // 赋相同的尺寸也会清空画布。保持已匹配的尺寸，只写实际变化的一边。
+        if (canvas.width !== renderWidth)
+        {
           canvas.width = renderWidth;
+        }
+        if (canvas.height !== renderHeight)
+        {
           canvas.height = renderHeight;
         }
       }
 
-      resizeRenderTarget();
-      window.addEventListener("resize", resizeRenderTarget);
+      // 合并同一帧的窗口、全屏和 DPI 通知，等布局更新后使用最终尺寸。
+      function queueRenderResize() {
+        if (renderResizePending)
+        {
+          return;
+        }
+        renderResizePending = true;
+        requestAnimationFrame(() => {
+          renderResizePending = false;
+          resizeRenderTarget();
+        });
+      }
 
-      // Unity 只发送已选档位。页面保留 CSS 大小和输入坐标，在下一张浏览器帧至多重建一次缓冲。
+      // 跨屏或页面缩放时 CSS 尺寸可能相同。每次 DPR 改变后，按新值继续监听下一次变化。
+      function watchPixelRatio() {
+        window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener("change", () => {
+          watchPixelRatio();
+          queueRenderResize();
+        }, { once: true });
+      }
+
+      resizeRenderTarget();
+      watchPixelRatio();
+      window.addEventListener("resize", queueRenderResize);
+      touchDisplay.addEventListener("change", queueRenderResize);
+
+      // 保留 Unity 的战斗档位协议，零表示退场后恢复默认预算。
       canvas.addEventListener("revgame:pixel-budget", event => {
         const requested = event.detail === 0 ? defaultPixelBudget : event.detail;
         if ((requested !== 1280 * 720 && requested !== defaultPixelBudget && requested !== 1920 * 1080)
-            || requested === renderPixelBudget) {
+            || requested === battlePixelBudget)
+        {
           return;
         }
-        renderPixelBudget = requested;
-        requestAnimationFrame(resizeRenderTarget);
+        battlePixelBudget = requested;
+        queueRenderResize();
       });
 
       // 在真实点击回调内请求浏览器全屏。浏览器拒绝时画布继续铺满视口，按钮保留再次进入的入口。
@@ -190,8 +242,9 @@
       }
 
       fullscreen.addEventListener("click", enterFullscreen);
+      // 进出全屏沿用相同的绘制策略，同时恢复普通窗口的全屏按钮。
       document.addEventListener("fullscreenchange", () => {
-        resizeRenderTarget();
+        queueRenderResize();
         fullscreen.hidden = Boolean(document.fullscreenElement) || !document.fullscreenEnabled;
       });
 
@@ -265,9 +318,9 @@
       // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
       const config = {
         matchWebGLToCanvasSize: false,
-        dataUrl: buildUrl + "RevGame.data?v=dbee690b0621be17",
-        frameworkUrl: buildUrl + "RevGame.framework.js?v=3229ee9be07e78b3",
-        codeUrl: buildUrl + "RevGame.wasm?v=5b29e18c07e4494b",
+        dataUrl: buildUrl + "RevGame.data?v=f4d46cea38955d30",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=bef429f995522167",
+        codeUrl: buildUrl + "RevGame.wasm?v=255cc076090e64e3",
         streamingAssetsUrl: new URL(streamingAssetsUrl, document.baseURI).href,
         cacheControl,
         companyName: "DefaultCompany",
@@ -284,6 +337,8 @@
       const testPackageSession = config.productName === "围棋大作战test" && pageUrl.searchParams.get("revAutomation") === "1";
       if (pagesTestSession || testPackageSession) {
         config.arguments = ["-revTestSession"];
+        // 禁用当前 Player 的 IndexedDB 挂载。即使测试占用正式地址，存档也留在实例自己的内存。
+        config.unityFileSystemInit = () => {};
         canvas.setAttribute("data-rev-automation", "enabled");
       }
       status.hidden = false;
