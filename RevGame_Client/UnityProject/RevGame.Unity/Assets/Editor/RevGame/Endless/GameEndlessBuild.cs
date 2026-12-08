@@ -334,7 +334,7 @@ namespace RevGame.Editor
                 UnityEngine.Object.DestroyImmediate(root);
             }
         }
-        /// <summary>装配入口底板、三个阵型图标和进入按钮。字留在阵型插画下方。</summary>
+        /// <summary>装配入口底板，并按原画比例排布三张棋阵卡及同一基线上的两个操作按钮。</summary>
         internal static void ConfigureEntryArt(Transform root)
         {
             GameCombatUiBuild.ApplyArt(root.Find("entry").GetComponent<Image>(), "EndlessMenu/EndlessSanctuaryPlate", false);
@@ -343,17 +343,35 @@ namespace RevGame.Editor
             {
                 Transform tile = root.Find("formation" + i);
                 StyleMenuButton(tile, formations[i]);
+                // 缩窄卡片并适当抬高上沿，让方形图标、两行标签和下方攻略各有自己的空间。
+                FitEntryButton(tile, new Vector2(.345f + i * .155f, .571f), 232f);
                 RectTransform label = tile.Find("label").GetComponent<RectTransform>();
                 label.anchorMin = new Vector2(.08f, .09f);
                 label.anchorMax = new Vector2(.92f, .46f);
                 label.offsetMin = label.offsetMax = Vector2.zero;
             }
-            StyleMenuButton(root.Find("start"), "EndlessAction");
-            StyleMenuButton(root.Find("resume"), "EndlessChoiceRow");
+            Transform start = root.Find("start");
+            Transform resume = root.Find("resume");
+            StyleMenuButton(start, "EndlessAction");
+            StyleMenuButton(resume, "EndlessChoiceRow");
+            FitEntryButton(start, new Vector2(.5f, .242f), 424f);
+            FitEntryButton(resume, new Vector2(.718f, .242f), 372f);
             ConfigureEntryFormationPreview(root);
         }
 
-        /// <summary>把棋阵预览装进已发布的入口，保留插画、按钮绑定和原预制体 GUID。</summary>
+        /// <summary>用设计画布宽度和 Sprite 宽高比设置等比矩形，让图像、标签和点击区域共享同一尺寸。</summary>
+        private static void FitEntryButton(Transform button, Vector2 center, float width)
+        {
+            Image image = button.GetComponent<Image>();
+            Rect source = image.sprite.rect;
+            RectTransform rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = center;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(width, width * source.height / source.width);
+            image.preserveAspect = true;
+        }
+
+        /// <summary>更新已发布入口的棋阵预览与等比排版，保留按钮绑定和原预制体 GUID。</summary>
         public static string AddEntryFormationPreview()
         {
             const string path = "Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab";
@@ -364,12 +382,12 @@ namespace RevGame.Editor
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
             {
-                ConfigureEntryFormationPreview(root.transform);
+                ConfigureEntryArt(root.transform);
                 if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
                 {
                     throw new InvalidOperationException("无尽棋阵预览保存失败。");
                 }
-                return "无尽入口已保存开局棋子、手牌与首波建议区域";
+                return "无尽入口已保存等比棋阵卡、操作按钮和开局预览区域";
             }
             finally
             {
@@ -377,14 +395,9 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>保留卡片上沿，下沿提起为空出三行预览。预览层不拦截点击。</summary>
+        /// <summary>在卡片和操作按钮之间保留三行开局预览。预览层不拦截点击。</summary>
         private static void ConfigureEntryFormationPreview(Transform root)
         {
-            for (int i = 0; i < 3; i++)
-            {
-                var tile = (RectTransform)root.Find("formation" + i);
-                tile.anchorMin = new Vector2(tile.anchorMin.x, .462f);
-            }
             Text preview = root.Find("formationPreview")?.GetComponent<Text>();
             if (preview == null)
             {

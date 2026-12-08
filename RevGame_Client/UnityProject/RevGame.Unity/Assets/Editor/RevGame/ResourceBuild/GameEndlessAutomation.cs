@@ -15,8 +15,8 @@ namespace RevGame.Editor
             };
         }
 
-        /// <summary>从在线编辑器更新正式入口的开局预览布局。</summary>
-        [RevAutomationAction("game.endless.formation-preview-layout", Environment = "edit", Keys = new string[0], Description = "在原无尽入口追加棋阵预览区域")]
+        /// <summary>从在线编辑器更新无尽入口的棋阵、操作按钮比例和开局预览布局。</summary>
+        [RevAutomationAction("game.endless.formation-preview-layout", Environment = "edit", Keys = new string[0], Description = "在原无尽入口更新等比按钮和开局预览区域")]
         public static object FormationPreviewLayout(RevAutomationRequest request)
         {
             return new Result
