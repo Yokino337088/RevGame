@@ -12,6 +12,9 @@ namespace RevGame.Endless
         /// <summary>先接收后台存档回执，再推进唯一固定步。暂停期间仍接收回执，战斗时间保持暂停。</summary>
         public void Tick(float realStep)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.Logic, "RevGame.Endless.Tick");
+#endif
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
@@ -75,7 +78,13 @@ namespace RevGame.Endless
             AddScore(((int)Run.seconds - oldSeconds) * N("ScoreSeconds"));
             RefreshRules();
             // ECS系统顺序固定：先生成/移动，更新空间桶，再攻击/技能，最后统一死亡提交。
-            World.Simulate(this, step);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 只测本步的整次模拟，父区段仍记录存档回执、成长和阶段切换。
+            using (RevFrameBudget.Measure(RevFramePhase.Logic, "RevGame.Endless.World.Simulate"))
+#endif
+            {
+                World.Simulate(this, step);
+            }
             RefreshRules();
             UpdateRisk();
             AutoEvolve();

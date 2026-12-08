@@ -282,6 +282,9 @@ namespace RevGame.View
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Feedback.LateUpdate");
+#endif
 #if UNITY_EDITOR
             using var campaignFeedback = BeginCampaignFeedbackTiming(CampaignFeedbackStage.Frame);
 #endif

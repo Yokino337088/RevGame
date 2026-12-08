@@ -245,6 +245,9 @@ namespace RevGame.Endless
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Patterns.LateUpdate");
+#endif
             float now = Time.time;
             // 倒序遍历：AdvancePattern 播完会回调 OnFxFinished 把自己从列表里删掉，倒序删除不会跳过元素。
             for (int i = _patterns.Count - 1; i >= 0; i--)

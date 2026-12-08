@@ -62,6 +62,9 @@ namespace Revolution
             RevRuntimeAutomation.Register("runtime.ping", "运行实例身份", Empty, _ => new TextResult { text = Application.productName + " / " + Application.platform }, true);
             RegisterGestures();
             RevRuntimeAutomation.RegisterPerformance();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            RegisterFrameBudget();
+#endif
             RevRuntimeAutomation.Register("runtime.logs", "最近 128 条运行日志及本局累计 Error/Exception 数", Empty, _ => RevRuntimeAutomation.RecentLogs(), true);
         }
         [Serializable] private sealed class PanelInfo { public string id, key, state, layer; public bool covered; }

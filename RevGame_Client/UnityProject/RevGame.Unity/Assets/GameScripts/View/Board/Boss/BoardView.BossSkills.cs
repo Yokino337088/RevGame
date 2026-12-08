@@ -90,6 +90,10 @@ namespace RevGame.View
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 预警是由逻辑同步派发的视图工作。作为子区段从该次逻辑计时扣出。
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Boss.Telegraph");
+#endif
             if (_pieces.TryGetValue(info.BossId, out PieceView boss))
             {
                 boss.PlayAttackPulse();
@@ -107,6 +111,10 @@ namespace RevGame.View
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 这里构造画面覆盖和波浪，伤害结算仍归服务层的逻辑计时。
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Boss.Cast");
+#endif
             if (_pieces.TryGetValue(info.BossId, out PieceView boss))
             {
                 if (info.Kind == BossSkillKind.BlinkBlast)

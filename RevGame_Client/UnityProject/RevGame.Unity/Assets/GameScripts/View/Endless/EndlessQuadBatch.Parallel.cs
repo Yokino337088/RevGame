@@ -6,6 +6,9 @@ using Unity.Jobs;
 using Unity.Jobs.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Rendering;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Revolution;
+#endif
 
 namespace RevGame.Endless
 {
@@ -96,7 +99,13 @@ namespace RevGame.Endless
             {
                 return false;
             }
-            _parallelPositionJob.Complete();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Complete 可能由主线程补做未完成的排队工作，单列汇合用时，随后上传归 CPU 渲染准备。
+            using (RevFrameBudget.Measure(RevFramePhase.Wait, "RevGame.Endless.Horde.CompleteJobs"))
+#endif
+            {
+                _parallelPositionJob.Complete();
+            }
             bool sameSample = _parallelPositionCount == count && _parallelPositionBlend == blend && !_parallelMotionDirty;
             _parallelPositionCount = 0;
             if (sameSample)

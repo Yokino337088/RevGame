@@ -423,6 +423,9 @@ namespace RevGame.Endless
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.Update");
+#endif
             bool atlasReady = RefreshAtlas();
             EndlessRun run = service.Run;
             bool sampling = run.phase == EndlessPhase.Fighting && run.seconds > 2.5f && _frameCount < _frameSamples.Length;
@@ -605,6 +608,10 @@ namespace RevGame.Endless
         /// <summary>提交敌潮身体和血条，并利用 CPU 顶点准备的间隔更新同帧的光环与盾牌。</summary>
         private void UpdateHordeAndSupportEffects(EndlessService service, bool atlasReady, bool sampleChanged, float blend, bool sampling)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 单列敌潮和帮手的批量准备，等待工作线程时由更内层的区段计时。
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Horde.Submit");
+#endif
             int atlas = atlasReady ? _bindingVersion : -1;
             bool appearanceChanged = sampleChanged || _hordeLayoutDirty || _hordeDrawAtlas != atlas;
             if (appearanceChanged)
