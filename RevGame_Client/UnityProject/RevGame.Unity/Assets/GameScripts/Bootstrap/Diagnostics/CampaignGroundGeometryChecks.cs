@@ -44,7 +44,7 @@ namespace RevGame.Bootstrap
             }
 
             var region = new RegionPulseInfo(new BoardPos(2, 3), Balance.RegionSize, 1.5f, .05f);
-            // 跨两个相邻格的先后轨迹和正常段数均来自已登记的招式。
+            // 固定在棋盘中心。半径和段数来自发布的技能配置。
             BossSkillInfo cast = Fixture(BossSkillKind.FinalEdict, 4);
             return new Dictionary<string, object>
             {
@@ -165,14 +165,16 @@ namespace RevGame.Bootstrap
         /// <summary>保留改动前的逐格逐段基线，按同样的格编号汇总，用于校验和计时。</summary>
         private static int ReadLegacy(BossSkillInfo info, bool warning)
         {
-            var query = new BossTileCoverageBuilder.Query(info, warning);
+            BossTileCoverageBuilder.Geometry shape = BossSkillCatalog.IsExpanded(info.Kind)
+                ? BossTileCoverageBuilder.Geometry.Expanded
+                : BossSkillCatalog.IsSpecial(info.Kind) ? BossTileCoverageBuilder.Geometry.Exclusive : BossTileCoverageBuilder.Geometry.Pattern;
             var plan = new BossSkillPlan { Kind = info.Kind, A = info.A, B = info.B, C = info.C };
             int sum = 0;
             for (int y = 0; y < Consts.BoardSize; y++)
             {
                 for (int x = 0; x < Consts.BoardSize; x++)
                 {
-                    if (LegacyContains(info, plan, warning, query.Shape, new BoardPos(x, y)))
+                    if (LegacyContains(info, plan, warning, shape, new BoardPos(x, y)))
                     {
                         sum += y * Consts.BoardSize + x + 1;
                     }
@@ -204,18 +206,18 @@ namespace RevGame.Bootstrap
         /// <summary>同一批输入只比较设备可执行的路径。命中模拟两个消费者，预警模拟一个。</summary>
         private static object CompareBoss(BossSkillInfo cast, bool warning, int consumers)
         {
-            var query = new BossTileCoverageBuilder.Query(cast, warning);
+            // 每次都从同一份施法快照开始。旧路径为两个消费者重复准备参数，新路径只准备一次。
             var names = new List<string> { warning ? "singleScan" : "doubleScan", "sharedCSharp" };
             var paths = new List<Func<int>>
             {
                 () => warning ? ReadLegacy(cast, true) : ReadLegacy(cast, false) + ReadLegacy(cast, false),
-                () => ReadHits(BossTileCoverageBuilder.Build(query), consumers)
+                () => ReadHits(BossTileCoverageBuilder.Build(new BossTileCoverageBuilder.Query(cast, warning)), consumers)
             };
 #if UNITY_WEBGL && !UNITY_EDITOR
             return Compare(names.ToArray(), paths.ToArray());
 #else
             names.Add("sharedBurst");
-            paths.Add(() => ReadNative(query, consumers));
+            paths.Add(() => ReadNative(new BossTileCoverageBuilder.Query(cast, warning), consumers));
             if (!BurstCompiler.IsEnabled || JobsUtility.JobWorkerCount < 2)
             {
                 return Compare(names.ToArray(), paths.ToArray());
@@ -225,7 +227,7 @@ namespace RevGame.Bootstrap
             try
             {
                 names.Add("rowJobs");
-                paths.Add(() => ReadJobs(query, rows, consumers));
+                paths.Add(() => ReadJobs(new BossTileCoverageBuilder.Query(cast, warning), rows, consumers));
                 return Compare(names.ToArray(), paths.ToArray());
             }
             finally
