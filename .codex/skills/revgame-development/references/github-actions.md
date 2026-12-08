@@ -51,6 +51,6 @@ python tools/RevPolicy/check.py --staged
 ## 核对回写、缓存和发布边界
 
 - 原生与 AB 回写的普通检查用 `revgame-native-synced` 或 `revgame-ab-synced` 通知。消费者核对 `client_payload.sha` 是否等于本轮 SHA。发布门禁复用该提交已有的规范、离线、决斗预测和 Unity 编译结果。看到旧源码的成功结果时，继续跟到实际回写提交的检查。 [同 SHA 校验实现](../../../../tools/UnityCI/release_checks.py)
-- 素材改动先只推源文件和 `.meta`。检查回写产物的平台清单、哈希、映射与配套文件。GameCI 从所选提交读取该平台 AB。Player 包的提交、Build ID、包内资源摘要和产物见项目出包专题。 [GameCI 与回写细节](gameci-build-delivery.md)
+- 资源改动在本机目标验收通过并推送成功后完成交付。云端补包和回写由工作流后台接续。用户明确委托核对回写时，检查平台清单、哈希、映射与配套文件。GameCI 从所选提交读取该平台 AB。 [GameCI 与回写细节](gameci-build-delivery.md)
 - 导入缓存属于加速。交付证据来自真实的编译、构建和验包回执。定位压缩、资源加载、浏览器首屏或 DLL 时保留目标平台与同一 SHA，选择实际依赖的步骤重验。
 - 修改工作流同时检查权限和失败传播。共享构建参数从调用工作流传入，PR 使用目标基线的 RevPolicy，正式发布只读取同 SHA 的检查。改步骤名称或 job ID 前，先查发布门禁及消费脚本。可验证的失败保留给工作流结果。 [发布门禁实现](../../../../tools/UnityCI/release_checks.py)

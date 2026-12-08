@@ -9,7 +9,7 @@
 
 ## 本机 Player 工具链排查
 
-需要更新 WebGL AB 时，推送本轮源码与源资产后等 [三端资源包的云端合验与回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。下列 WebGL Player 构建步骤用于用户本轮明确委托的本机排查。 [最高交付规范](../../../../AGENTS.md#最高交付规范)
+常规开发在验收通过并确认推送成功后结束。下列 WebGL Player 构建步骤用于用户本轮明确委托的本机排查，需要使用云端 WebGL AB 时按目标版本核对回写。 [最高交付规范](../../../../AGENTS.md#最高交付规范) · [三端资源包回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 1. 用工程相邻的 `Revolution.RevCLI/rev.py`，显式指定 `RevGame_Client/UnityProject/RevGame.Unity` 的绝对路径。查 `editor status`、`build targets` 与 `build settings`，记下开始的目标。切到 WebGL 后等编辑器稳定。
    切平台的内存工单在域重载后若回读 `JobNotFound`，先查实际活动目标和编译状态。目标已正确时继续原流程。
