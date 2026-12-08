@@ -115,7 +115,8 @@ namespace RevGame.Editor
                 var arena = new SerializedObject(root.GetComponent<EndlessArena>());
                 string[] configs = AssetDatabase.FindAssets("t:PieceArtConfig");
                 arena.FindProperty("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<PieceArtConfig>(AssetDatabase.GUIDToAssetPath(configs[0]));
-                arena.FindProperty("backgroundRenderer").objectReferenceValue = Quad(root.transform, "古希腊神殿", TempleBackground(), new Vector3(4, 4, 5), new Vector3(25.6f, 14.4f, 1));
+                arena.FindProperty("backgroundRenderer").objectReferenceValue = Quad(root.transform, "SunwindArenaBackdrop",
+                    GameEndlessBackdropBuild.ArenaMaterial(), new Vector3(4, 4, 5), new Vector3(25.6f, 14.4f, 1));
                 arena.FindProperty("gridRenderer").objectReferenceValue = Quad(root.transform, "象牙金圣坛棋盘", Material("EndlessGrid", "RevGame/Endless/StarGrid"), new Vector3(4, 4, 2), new Vector3(9, 9, 1));
                 arena.FindProperty("hordeRenderer").objectReferenceValue = Quad(root.transform, "外围敌潮批次", Material("EndlessHorde", "RevGame/Endless/Horde"), Vector3.zero, Vector3.one);
                 // 战斗反馈不再用自制的“攻击脉冲批次”网格，统一复用六章 BattleEffect / PieceView（见 EndlessArena.CombatFx）。
@@ -302,17 +303,14 @@ namespace RevGame.Editor
         }
         /// <summary>深色面板上的文字颜色（奶油色），浅色底上沿用 Label 默认的深棕色。</summary>
         private static readonly Color Cream = new Color(.96f, .9f, .78f);
-        /// <summary>入口：选棋阵、开始。其余一律不放。</summary>
+        /// <summary>生成选阵入口、专用拱门背景和正式操作按钮。</summary>
         private static void BuildEntry()
         {
             GameObject root = Root("EndlessEntryPanel", typeof(EndlessEntryPanel));
             try
             {
-                // 底层铺神殿原画（RawImage 不走图集，和战斗背景共用同一张图）。
-                RawImage temple = Rect("templeArt", root.transform, 0, 0, 1, 1).AddComponent<RawImage>();
-                temple.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TempleTexture);
-                temple.raycastTarget = true;
-                Panel("entry", root.transform, .16f, .1f, .84f, .9f);
+                // 选阵原画与遮罩按同一 UV 采样，局内背景随另一包加载。
+                Rect("templeArt", root.transform, 0, 0, 1, 1).AddComponent<RawImage>();
                 Label("title", root.transform, "无尽圣坛", .2f, .74f, .8f, .85f, 56);
                 Label("best", root.transform, "", .2f, .68f, .8f, .74f, 28);
                 string[] names =
@@ -325,7 +323,7 @@ namespace RevGame.Editor
                 }
                 Button("start", root.transform, "开始", .38f, .17f, .62f, .32f, 44);
                 Button("resume", root.transform, "继续上局", .635f, .185f, .79f, .305f, 28);
-                Button("close", root.transform, "", .775f, .78f, .825f, .87f);
+                Button("close", root.transform, "", .94f, .88f, .99f, .97f);
                 GameArcaneArtBuilder.StyleGeneratedPanel(root);
                 ConfigureEntryArt(root.transform);
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab");
@@ -335,10 +333,9 @@ namespace RevGame.Editor
                 UnityEngine.Object.DestroyImmediate(root);
             }
         }
-        /// <summary>装配入口底板，并按原画比例排布三张棋阵卡及同一基线上的两个操作按钮。</summary>
+        /// <summary>按原画比例排布棋阵卡及操作按钮，再装配全幅背景和文字读底。</summary>
         internal static void ConfigureEntryArt(Transform root)
         {
-            GameCombatUiBuild.ApplyArt(root.Find("entry").GetComponent<Image>(), "EndlessMenu/EndlessSanctuaryPlate", false);
             string[] formations = { "EndlessFormationArrow", "EndlessFormationFire", "EndlessFormationEye" };
             for (int i = 0; i < formations.Length; i++)
             {
@@ -358,6 +355,36 @@ namespace RevGame.Editor
             FitEntryButton(start, new Vector2(.5f, .242f), 424f);
             FitEntryButton(resume, new Vector2(.718f, .242f), 372f);
             ConfigureEntryFormationPreview(root);
+            ConfigureEntryBackdropLayout(root);
+        }
+
+        /// <summary>保留已有控件引用，移除旧底板并让关闭按钮贴右上安全边缘。</summary>
+        internal static void ConfigureEntryBackdropLayout(Transform root)
+        {
+            GameEndlessBackdropBuild.ApplyPortal(root.Find("templeArt").GetComponent<RawImage>());
+            Transform plate = root.Find("entry");
+            if (plate != null)
+            {
+                UnityEngine.Object.DestroyImmediate(plate.gameObject);
+            }
+
+            var close = (RectTransform)root.Find("close");
+            close.anchorMin = close.anchorMax = Vector2.one;
+            close.sizeDelta = new Vector2(84f, 84f);
+            close.anchoredPosition = new Vector2(-75f, -69f);
+            foreach (string path in new[] { "title", "best", "formationPreview" })
+            {
+                // 淡色笔画边给文字提供局部对比，透出拱门、蓝天和台阶。
+                Text label = root.Find(path).GetComponent<Text>();
+                label.color = GameCombatUiBuild.Ink;
+                if (!label.TryGetComponent(out Outline outline))
+                {
+                    outline = label.gameObject.AddComponent<Outline>();
+                }
+                outline.effectColor = new Color32(255, 246, 219, 242);
+                outline.effectDistance = new Vector2(2f, -2f);
+                outline.useGraphicAlpha = true;
+            }
         }
 
         /// <summary>用设计画布宽度和 Sprite 宽高比设置等比矩形，让图像、标签和点击区域共享同一尺寸。</summary>

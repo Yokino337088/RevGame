@@ -1,125 +1,92 @@
-// 神圣神殿：穹顶降临光束、对称金色圣印、外扩光环与上升光尘。
-// 建筑原位采样，光束为2D解析模拟；单Pass、一次原画采样，不增加Bloom、GrabPass或运行时RT。
-Shader "RevGame/Endless/StarField"
+Shader "RevGame/Endless/SunwindBackdrop"
 {
     Properties
     {
-        [PerRendererData] _MainTex ("精灵贴图", 2D) = "white" {}
-        _ChapterTex ("无尽 · 古希腊神殿原画", 2D) = "white" {}
-        _Strength ("神圣氛围总强度", Range(0,1)) = 0.95
-        _Speed ("圣光与光尘速度", Range(0,2)) = 0.65
-        _Distortion ("光环微扰（建筑不扭曲）", Range(0,0.01)) = 0.0015
-        _Glow ("象牙金圣光亮度", Range(0,1.5)) = 1.15
-        _Particles ("上升光尘密度", Range(0,1)) = 0.6
-        _GodRays ("穹顶降临光束", Range(0,2)) = 1.35
-        _RuneStrength ("庄严圣印与符文", Range(0,2)) = 1.1
-        _HaloStrength ("圣域外扩光环", Range(0,2)) = 0.9
-        _DustStrength ("悬浮光尘亮度", Range(0,2)) = 1.0
-        _Focus ("原画法阵中心 xy", Vector) = (0.5,0.50,0,0)
-        _LightOrigin ("穹顶光源 xy", Vector) = (0.5,1.18,0,0)
-        _RingRadius ("圣印半径（画面高度）", Range(0.1,0.6)) = 0.29
-        _RuneColor ("圣印金色", Color) = (1,0.76,0.28,1)
-        _Tint ("原画色调", Color) = (1,1,1,1)
-        _Accent ("象牙金光辉", Color) = (1,0.80,0.32,1)
-        _Secondary ("柔白圣光", Color) = (1,0.97,0.82,1)
-        _BoardProtection ("棋盘可读性保护", Range(0,1)) = 0.72
-        [HideInInspector] _BoardRect ("棋盘区域", Vector) = (0,0,0,0)
-        [HideInInspector] _Aspect ("原画比例", Float) = 1.777778
-        [HideInInspector] _EffectTime ("场景时钟", Float) = -1
-        [HideInInspector] _PreviewTime ("测试时钟", Float) = -1
-        [HideInInspector] _Transition ("入场进度", Float) = 1
+        _ChapterTex ("晴风角斗场原画（sRGB）", 2D) = "white" {}
+        // RGB 使用线性权重，分别框定栏沿、两侧风带和受光区域。
+        _MotionMask ("场地动效遮罩（线性 RGB）", 2D) = "black" {}
+        _MotionBake ("24 帧线性光场", 2D) = "black" {}
+        _Accent ("暖阳", Color) = (1, 0.77, 0.44, 1)
+        _Secondary ("晴风", Color) = (0.68, 0.96, 1, 1)
+        _Tint ("原画乘色", Color) = (1, 1, 1, 1)
+        _Strength ("总动效强度", Range(0, 1)) = 0.93
+        _Speed ("时间倍率", Range(0.01, 2)) = 1
+        _BoardProtection ("棋盘内的动效衰减", Range(0, 1)) = 0.95
+        [HideInInspector] _BoardRect ("棋盘屏幕矩形 xywh", Vector) = (0.30, 0.147, 0.40, 0.706)
+        [HideInInspector] _EffectTime ("棋局时钟（秒）", Float) = -1
+        [HideInInspector] _PreviewTime ("检查用预览秒数", Float) = -1
+        [HideInInspector] _BakeTime ("烘焙采样秒数，负数为正式输出", Float) = -1
+        [HideInInspector] _MotionBakeEnabled ("0 实时，1 播放预烘光场", Float) = 0
+        [HideInInspector] _MotionBakeSpeed ("制作时光场倍率", Float) = 1
     }
+
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Opaque" "CanUseSpriteAtlas"="False" }
         Cull Off ZWrite Off ZTest LEqual Blend Off
+
         Pass
         {
             CGPROGRAM
             #pragma target 3.0
             #pragma vertex ChapterVert
-            #pragma fragment TempleFrag
+            #pragma fragment SunwindFragment
             #include "../Background/ChapterBackgroundCommon.cginc"
-            float4 _Focus, _RuneColor, _LightOrigin;
-            float _RingRadius, _GodRays, _RuneStrength, _HaloStrength, _DustStrength;
+            #include "../Background/ChapterMotionAtlas.cginc"
 
-            // 宽度单位为画面高度；像素导数保证细金线在不同分辨率下不易断裂闪烁。
-            float TempleLine(float distance, float width)
+            // 原画与三通道遮罩共用面片 UV。烘图只保存光场，贴图的细轮廓始终在正式分辨率读取。
+            sampler2D _MotionMask;
+            // 编辑器工具传非负秒数时，每个像素输出裸光场。
+            float _BakeTime;
+
+            // 6 秒由严格周期的相位驱动，既可供实时对照，也可直接作为烘焙输入。
+            // R 是奔跑的栏沿金光，G 是层叠风纹，B 是散射中的暖阳强度。
+            float3 SunwindFields(float2 uv, float seconds)
             {
-                return 1.0 - smoothstep(width, width + max(fwidth(distance), 0.0005), abs(distance));
+                float phase = frac((seconds - 8.0) / 6.0) * 6.2831853;
+                float2 drift = float2(cos(phase), sin(phase));
+                float swell = ChapterNoise(uv * float2(8.2, 5.6) + drift * 0.42);
+                float detail = ChapterNoise(uv * float2(15.4, 10.2) - drift.yx * 0.28 + swell);
+                float breeze = sin(uv.y * 31.0 + uv.x * 12.0 - phase + swell * 2.1);
+                float wake = sin(uv.y * 48.0 - uv.x * 14.0 + phase + detail * 2.0);
+                float mist = smoothstep(0.17, 0.87, 0.46 + breeze * 0.21 + wake * 0.09 + (swell - 0.5) * 0.41);
+
+                float lane = frac(uv.x * 0.87 + (uv.x - 0.5) * uv.y * 0.28 - phase * 0.15915494);
+                float spark = smoothstep(0.0, 0.032, lane) * (1.0 - smoothstep(0.065, 0.23, lane));
+                float sunFan = (uv.x - (1.0 - uv.y) * 0.28) / (1.1 - uv.y);
+                float lightBand = cos(sunFan * 16.0 + swell * 0.65 + drift.y * 0.42);
+                float light = smoothstep(0.03, 0.94, lightBand) * (0.51 + detail * 0.49);
+                return saturate(float3(spark * spark, mist, light));
             }
 
-            // 三角形边界的极坐标表示，每120度重复，跨atan2接缝连续。
-            float TempleTriangle(float radius, float angle, float rotation)
+            // 游戏主路径取两张小光场做时间插值，棋盘保护仍按实时相机投影计算。
+            fixed4 SunwindFragment(ChapterFragment input) : SV_Target
             {
-                float sector = fmod(angle - rotation + 12.566371, 2.094395) - 1.047198;
-                float edge = _RingRadius * 0.40 / max(cos(sector), 0.48);
-                return TempleLine(radius - edge, 0.0011);
-            }
+                float2 uv = saturate(input.uv);
+                [branch] if (_BakeTime >= 0.0)
+                {
+                    return fixed4(SunwindFields(uv, _BakeTime), 1.0);
+                }
 
-            fixed4 TempleFrag(ChapterFragment input) : SV_Target
-            {
-                float2 uv = input.uv;
-                float2 p = (uv - _Focus.xy) * float2(_Aspect, 1.05);
-                float radius = max(length(p), 0.0001);
-                float angle = atan2(p.y, p.x);
                 float time = ChapterClock();
-                float amount = ChapterAmount(input);
-                float3 art = ChapterArt(uv, float2(0, 0), amount);
-                float breathe = 0.88 + 0.12 * sin(time * 0.55);
-                // 五束宽窄不同的天光从同一穹顶展开，仅轻微摆动明暗，避免快速闪烁。
-                float depth = max(_LightOrigin.y - uv.y, 0.08);
-                float fan = (uv.x - _LightOrigin.x) * _Aspect / depth;
-                float sway = sin(time * 0.22) * 0.014;
-                float shafts = exp(-pow((fan - sway) / 0.10, 2.0)) * 0.85;
-                shafts += exp(-pow((fan - 0.43 - sway) / 0.072, 2.0)) * 0.72;
-                shafts += exp(-pow((fan + 0.43 - sway) / 0.072, 2.0)) * 0.72;
-                shafts += exp(-pow((fan - 0.82) / 0.10, 2.0)) * 0.45;
-                shafts += exp(-pow((fan + 0.82) / 0.10, 2.0)) * 0.45;
-                float filament = pow(saturate(cos(fan * 88.0 + sin(time * 0.25 + uv.y * 5.0) * 0.6)), 10.0);
-                float atmosphere = 0.72 + 0.28 * ChapterNoise(float2(fan * 8.0, uv.y * 5.0 - time * 0.18));
-                float vertical = lerp(0.2, 1.0, smoothstep(0.05, 0.95, uv.y));
-                float rays = shafts * atmosphere * vertical * (0.75 + filament * 0.25);
-                float2 crownDelta = float2((uv.x - _LightOrigin.x) * 1.4, uv.y - 1.02);
-                float crown = exp(-dot(crownDelta, crownDelta) * 18.0);
-                // 双环、对称六芒圣印和分段符文组成稳定祭坛；慢旋只发生在外圈符文。
-                float r = _RingRadius;
-                float ring = TempleLine(radius - r, 0.0018) + TempleLine(radius - r * 1.13, 0.0010);
-                float innerRing = TempleLine(radius - r * 0.80, 0.0010);
-                float halo = exp(-abs(radius - r) * 55.0) * 0.28;
-                float symbol = TempleTriangle(radius, angle, 0.0) + TempleTriangle(radius, angle, 3.141593);
-                float runeAngle = angle + time * 0.035;
-                float runeX = frac(runeAngle * (24.0 / 6.283185) + 0.5) - 0.5;
-                float runeY = (radius - r * 1.065) / max(r * 0.05, 0.001);
-                float runeStem = TempleLine(runeX, 0.045) * (1.0 - smoothstep(0.65, 0.90, abs(runeY)));
-                float runeArms = TempleLine(abs(runeX) - (runeY * 0.16 + 0.13), 0.04);
-                runeArms *= 1.0 - smoothstep(0.36, 0.70, abs(runeY));
-                float runes = (runeStem + runeArms) * (1.0 - smoothstep(0.8, 1.0, abs(runeY)));
-                float consecration = (ring + innerRing * 0.65 + symbol * 0.65 + runes * 0.75) * 0.50 + halo;
-                // 光环向外扩散且首尾消隐，中心保留柔光池，不使用催眠螺旋。
-                float haloAge = frac(time * 0.11);
-                float haloRadius = r * 0.82 + haloAge * r * 1.8;
-                float haloLife = sin(haloAge * 3.141593);
-                float pulse = exp(-abs(radius - haloRadius - sin(angle * 6.0) * _Distortion) * 90.0) * haloLife;
-                float sanctuary = exp(-dot(p, p) / max(r * r * 1.8, 0.01));
-                float2 dustUV = ChapterPlane(uv) * float2(21.0, 14.0) + float2(sin(time * 0.24) * 0.35, -time * 0.48);
-                float2 cell = floor(dustUV);
-                float seed = ChapterHash(cell);
-                float2 center = 0.2 + 0.6 * float2(ChapterHash(cell + 2), ChapterHash(cell + 12));
-                float2 d = frac(dustUV) - center;
-                float core = exp(-dot(d, d) * 550.0);
-                float dustHalo = exp(-dot(d, d) * 70.0) * 0.13;
-                float sparkle = exp(-abs(d.x) * 120.0 - abs(d.y) * 18.0) + exp(-abs(d.y) * 120.0 - abs(d.x) * 18.0);
-                float life = 0.5 + 0.5 * sin(time * 0.8 + seed * 18.0);
-                float dust = (core + dustHalo + sparkle * 0.22) * life * step(seed, _Particles * 0.65);
-                // 局部柔光的亮部逐渐收敛，避免加到全白；外围略收光，使中心象牙金更突出。
-                float3 color = art * (1.0 - amount * (1.0 - sanctuary) * 0.09);
-                float3 illumination = (_Accent.rgb * rays * 0.58 + _Secondary.rgb * crown * 0.30) * _GodRays;
-                illumination += _RuneColor.rgb * consecration * _RuneStrength * breathe;
-                illumination += (_Accent.rgb * pulse * 0.26 + _Secondary.rgb * sanctuary * 0.15) * _HaloStrength * breathe;
-                illumination += _Secondary.rgb * dust * _DustStrength * 0.85;
-                color = 1.0 - (1.0 - color) * exp(-illumination * _Glow * amount);
-                return ChapterOutput(color, input, amount);
+                half3 fields;
+                [branch] if (_MotionBakeEnabled > 0.5)
+                {
+                    fields = SampleChapterMotion(uv, ChapterMotionCursor(time)).rgb;
+                }
+                else
+                {
+                    fields = SunwindFields(uv, time);
+                }
+
+                half3 art = tex2D(_ChapterTex, uv).rgb * _Tint.rgb;
+                half3 mask = tex2D(_MotionMask, uv).rgb;
+                half rail = mask.r * (0.07h + fields.r * 0.72h);
+                half wind = mask.g * (0.065h + fields.g * 0.36h);
+                half sun = mask.b * (0.04h + fields.b * 0.42h);
+                half3 glow = _Accent.rgb * (rail + sun) + _Secondary.rgb * wind;
+                half3 color = art + (1.0h - art) * glow * (half)ChapterAmount(input);
+                return fixed4(saturate(color) * input.color.rgb, 1.0);
             }
             ENDCG
         }

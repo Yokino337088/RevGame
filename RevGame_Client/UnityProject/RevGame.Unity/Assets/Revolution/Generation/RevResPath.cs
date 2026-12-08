@@ -96,6 +96,7 @@ namespace Revolution
         public const string Art_UI_BattleHud = "Art/UI/BattleHud/";
         public const string Art_UI_ChapterReward = "Art/UI/ChapterReward/";
         public const string Art_UI_ChapterSelect = "Art/UI/ChapterSelect/";
+        public const string Art_UI_EndlessBackdrop = "Art/UI/EndlessBackdrop/";
         public const string Art_UI_EndlessMenu = "Art/UI/EndlessMenu/";
         public const string Art_UI_Gal = "Art/UI/Gal/";
         public const string Art_UI_Loading = "Art/UI/Loading/";
@@ -147,6 +148,7 @@ namespace Revolution
         public const string Effects_Pvp = "Effects/Pvp/";
         public const string Effects_Pvp_DuelScene = "Effects/Pvp/DuelScene/";
         public const string Endless = "Endless/";
+        public const string Endless_Backdrop = "Endless/Backdrop/";
         public const string Endless_Textures = "Endless/Textures/";
         public const string Fonts = "Fonts/";
         public const string Fonts_CJK = "Fonts/CJK/";

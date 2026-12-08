@@ -97,6 +97,7 @@ namespace RevGame.Bootstrap
             RegisterCommand("无尽/选择棋阵测试局", "从大厅开隔离局，棋阵 0 弩雨、1 炎环、2 守眼", args =>
                 InvokeTestAction("endless.enter", new Dictionary<string, object> { ["formation"] = args.Int(0) }), RevGMArg.Int("棋阵", 0));
             RegisterAction("无尽/状态", "读取无尽的阶段、时间、手牌、升级、存档与资源摘要", "endless.state");
+            RegisterAction("无尽/背景状态", "核对选阵与局内背景、位置遮罩和预烘光场的实际绑定", "endless.backdrop");
             RegisterAction("无尽/开始迎战", "从当前整备阶段进入战斗", "endless.start");
             RegisterAction("无尽/暂停或继续", "执行玩家暂停或恢复", "endless.pause");
             RegisterAction("无尽/慢速改阵", "走玩家本分钟的慢速改阵入口", "endless.rearrange");

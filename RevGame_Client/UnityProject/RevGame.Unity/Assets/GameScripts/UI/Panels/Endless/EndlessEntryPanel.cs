@@ -76,11 +76,12 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.PopOut, .12f, onDone, owner: this);
         }
-        /// <summary>绑定棋阵、续玩标题和现有安全布局，兼容已经发布的资源包。</summary>
+        /// <summary>绑定棋阵、续玩标题与全幅背景，关闭按钮跟随视口安全区的右上边缘。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "resume", "close");
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "templeArt");
+            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, leftNodes: null, rightNodes: new[] { "close" },
+                topNodes: new[] { "close" }, bottomNodes: null, fullBleedPaths: new[] { "templeArt" });
             _resumeLabel = _resume.GetComponentInChildren<Text>(true);
             _formationPreview = transform.Find("formationPreview")?.GetComponent<Text>();
             if (_formationPreview != null)

@@ -1105,7 +1105,7 @@ GameObject:
   - component: {fileID: 5459907824158152705}
   - component: {fileID: 360968433650523112}
   m_Layer: 0
-  m_Name: "\u53E4\u5E0C\u814A\u795E\u6BBF"
+  m_Name: SunwindArenaBackdrop
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

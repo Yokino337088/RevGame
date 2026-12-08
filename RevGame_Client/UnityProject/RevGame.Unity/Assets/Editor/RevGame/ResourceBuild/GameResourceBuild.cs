@@ -34,10 +34,70 @@ namespace RevGame.Editor
             ChapterSelectPrefab, ChapterSelectShader, ChapterSelectMaterial, ChapterSelectBackdrop, ChapterSelectMotionMask
         };
 
+        /// <summary>局内材质独立采样的角斗场原画。</summary>
+        public const string EndlessArenaBackdrop = "Assets/GameRes/Endless/Backdrop/SunwindArena.png";
+        /// <summary>和局内原画共用画幅的线性位置遮罩。</summary>
+        public const string EndlessArenaMask = "Assets/GameRes/Endless/Backdrop/SunwindArenaMask.png";
+        /// <summary>由局内 Shader 离屏采样的循环光场。</summary>
+        public const string EndlessArenaMotion = "Assets/GameRes/Endless/Backdrop/SunwindArenaMotion.png";
+        /// <summary>局内独立背景材质。</summary>
+        public const string EndlessArenaMaterial = "Assets/GameRes/Material/Endless/EndlessBackground.mat";
+        /// <summary>沿用资产 GUID 的局内背景 Shader。</summary>
+        public const string EndlessArenaShader = "Assets/GameShader/Endless/EndlessField.shader";
+        /// <summary>选阵 RawImage 独立采样的晴空拱门。</summary>
+        public const string EndlessPortalBackdrop = "Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalPlate.png";
+        /// <summary>与选阵原画共用 UV 的线性风光遮罩。</summary>
+        public const string EndlessPortalMask = "Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalMask.png";
+        /// <summary>选阵使用的专用材质。</summary>
+        public const string EndlessPortalMaterial = "Assets/GameRes/Material/UI/EndlessPortalBackdrop.mat";
+        /// <summary>只随无尽菜单加载的拱门 Shader。</summary>
+        public const string EndlessPortalShader = "Assets/GameShader/UI/EndlessPortal.shader";
+        /// <summary>局内背景随棋盘预制体交付，选阵页无需加载三张局内纹理。</summary>
+        private static readonly string[] EndlessArenaAssets =
+        {
+            EndlessArenaBackdrop, EndlessArenaMask, EndlessArenaMotion, EndlessArenaMaterial, EndlessArenaShader
+        };
+        /// <summary>两张独立纹理、材质与着色器随现有无尽 UI 包交付。</summary>
+        private static readonly string[] EndlessPortalAssets =
+        {
+            EndlessPortalBackdrop, EndlessPortalMask, EndlessPortalMaterial, EndlessPortalShader
+        };
+
         /// <summary>全幅 UI 贴图由对应面板包直接收集，图集工具既不收录，也不清空它们的独立包标记。</summary>
         internal static bool IsStandaloneUiTexture(string path)
         {
-            return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
+            return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask
+                || path == EndlessPortalBackdrop || path == EndlessPortalMask;
+        }
+
+        /// <summary>局部制作使用全量分包配置的同一份无尽背景清单，保留其他模块状态。</summary>
+        public static void ConfigureEndlessBackdropAssets()
+        {
+            var desired = new Dictionary<string, string>();
+            CollectEndlessBackdropBundles(desired);
+            foreach (var pair in desired)
+            {
+                SetBundleIfChanged(AssetImporter.GetAtPath(pair.Key), pair.Value);
+            }
+        }
+
+        /// <summary>将已导入的无尽背景分别归给选阵和局内消费者，覆盖共享 Shader 规则。</summary>
+        private static void CollectEndlessBackdropBundles(Dictionary<string, string> desired)
+        {
+            foreach (string path in EndlessArenaAssets)
+            {
+                if (AssetImporter.GetAtPath(path) != null)
+                {
+                    desired[path] = "endless_arena";
+                }
+            }
+            foreach (string path in EndlessPortalAssets)
+            {
+                if (AssetImporter.GetAtPath(path) != null)
+                {
+                    desired[path] = "ui_endless";
+                }
+            }
         }
 
         /// <summary>为本次选关素材标记分包，再更新两个界面自己的图集。其它资源不参与制作。</summary>
@@ -203,7 +263,7 @@ namespace RevGame.Editor
                     }
                     if (path.EndsWith("/EndlessTemple.png", StringComparison.Ordinal))
                     {
-                        // 两模式共享神殿原画，不让PvP顺带加载整套无尽战斗资源。
+                        // 围棋保留神殿原画，继续沿用已有逻辑地址和包。
                         desired[path] = "background_temple_shared";
                         continue;
                     }
@@ -258,6 +318,7 @@ namespace RevGame.Editor
             {
                 desired[path] = ChapterSelectBundle;
             }
+            CollectEndlessBackdropBundles(desired);
             // 专用材质、Shader 和原画与加载页同包，冷启动不必先拉入整个公共材质或图集。
             desired["Assets/GameShader/UI/LoadingPortalEffect.shader"] = "ui_loading";
             desired["Assets/GameRes/Material/UI/LoadingPortal.mat"] = "ui_loading";

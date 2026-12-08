@@ -5,6 +5,7 @@ using RevGame.Core;
 using RevGame.Flow;
 using Revolution;
 using UnityEngine;
+using UnityEngine.UI;
 namespace RevGame.Endless
 {
     /// <summary>仅开发环境的窄入口。动作调用真实玩家服务，查询结构化只读；测试新局强制隔离保存。</summary>
@@ -44,6 +45,8 @@ namespace RevGame.Endless
             }
             );
             RevRuntimeAutomation.Register("endless.state", "只读无尽流程、模型、资源和计时摘要", Empty, _ => State(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("endless.backdrop", "只读无尽选阵背景、局内烘焙纹理和棋盘保护矩形", Empty,
+                _ => Backdrop(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("endless.start", "玩家整备完成后开始迎战", Empty, _ => Accepted(Service.StartWave()), owner: Owner);
             RevRuntimeAutomation.Register("endless.pause", "玩家暂停或恢复", Empty, _ => Accepted(Service.Pause()), owner: Owner);
             RevRuntimeAutomation.Register("endless.rearrange", "玩家本分钟慢速改阵", Empty, _ => Accepted(Service.Rearrange()), owner: Owner);
@@ -260,6 +263,24 @@ namespace RevGame.Endless
                 ["accepted"] = value, ["reason"] = value ? "" : Service.LastError
             };
         }
+        /// <summary>查询当前实际界面与场地的贴图绑定，便于验证冷加载和退场释放。</summary>
+        private static object Backdrop()
+        {
+            RawImage portal = RevUI.Get<EndlessEntryPanel>()?.transform.Find("templeArt")?.GetComponent<RawImage>();
+            return new Dictionary<string, object>
+            {
+                ["entry"] = portal != null ? new Dictionary<string, object>
+                {
+                    ["shader"] = portal.material.shader.name,
+                    ["art"] = portal.texture?.name ?? "",
+                    ["mask"] = portal.material.HasProperty("_MotionMask") ? portal.material.GetTexture("_MotionMask")?.name ?? "" : "",
+                    ["hasPlate"] = portal.transform.parent.Find("entry") != null,
+                    ["raycast"] = portal.raycastTarget
+                } : null,
+                ["arena"] = UnityEngine.Object.FindObjectOfType<EndlessArena>()?.BackdropForCheck()
+            };
+        }
+
         /// <summary>汇总诊断用例当前可观察的状态，供诊断或显示读取。</summary>
         public static object State()
         {

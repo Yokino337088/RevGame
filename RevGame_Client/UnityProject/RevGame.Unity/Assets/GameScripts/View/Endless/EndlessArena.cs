@@ -28,6 +28,10 @@ namespace RevGame.Endless
         [SerializeField] private MeshRenderer gridRenderer;
         /// <summary>保存背景渲染器，供无尽场地表现读取。</summary>
         [SerializeField] private MeshRenderer backgroundRenderer;
+        /// <summary>场地背景从棋局时钟取秒数，暂停时与棋盘一起冻结。</summary>
+        private static readonly int BackgroundTimeId = Shader.PropertyToID("_EffectTime");
+        /// <summary>背景 Shader 读取的屏幕归一化棋盘矩形，宽高不含棋盘外的敌潮。</summary>
+        private static readonly int BackgroundBoardId = Shader.PropertyToID("_BoardRect");
         /// <summary>保存棋子的键值映射，供无尽场地表现按键重复查询。</summary>
         private readonly Dictionary<int, PieceView> _pieces = new Dictionary<int, PieceView>(81);
         /// <summary>把待处理存为去重集合，供无尽场地表现检查是否已经包含该项。</summary>
@@ -449,9 +453,7 @@ namespace RevGame.Endless
             }
             _gridProperties.SetVector("_BreakCell", breaker);
             gridRenderer.SetPropertyBlock(_gridProperties);
-            _backgroundProperties.SetFloat("_EffectTime", run.seconds);
-            _backgroundProperties.SetFloat("_Theme", run.circuit % 4);
-            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
+            _backgroundProperties.SetFloat(BackgroundTimeId, run.seconds);
             if (_camera != null)
             {
                 _camera.orthographic = true;
@@ -469,7 +471,17 @@ namespace RevGame.Endless
                 backgroundPosition.x = _camera.transform.position.x - _shakeOffset;
                 backgroundPosition.y = _camera.transform.position.y;
                 backgroundRenderer.transform.position = backgroundPosition;
+
+                // 由同一正交相机换算 9×9 棋盘的屏幕范围，并让保护区随震屏保持对齐。
+                float viewHeight = _camera.orthographicSize * 2;
+                float viewWidth = viewHeight * _camera.aspect;
+                float boardWidth = 9f / viewWidth;
+                float boardHeight = 9f / viewHeight;
+                _backgroundProperties.SetVector(BackgroundBoardId, new Vector4(
+                    viewport.center.x - _shakeOffset / viewWidth - boardWidth * .5f,
+                    viewport.center.y - boardHeight * .5f, boardWidth, boardHeight));
             }
+            backgroundRenderer.SetPropertyBlock(_backgroundProperties);
             if (Input.GetMouseButtonDown(0) && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
             {
                 Vector3 world = _camera.ScreenToWorldPoint(Input.mousePosition);

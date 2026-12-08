@@ -11,8 +11,8 @@ namespace RevGame.Editor
     /// <summary>在编辑器保存两张背景的引用。正式运行时直接随决斗场景或围棋棋盘资源加载。</summary>
     public static partial class GamePvpBuild
     {
-        // 从无尽模式材质读取原图，与围棋共用同一份已分包的纹理。
-        private const string EndlessBackgroundPath = "Assets/GameRes/Material/Endless/EndlessBackground.mat";
+        /// <summary>围棋神殿自己的正式原画，重建围棋材质时直接读取。</summary>
+        private const string PvpTempleTexture = "Assets/GameRes/ChapterBackground/EndlessTemple.png";
         // 决斗底图是画布第一层，之后的角色和按钮依照现有层级绘制。
         private const string DuelBackdropName = "SunlitTownBackdrop";
         // 透过材质选择场景样式，两个背景复用同一个 Shader。
@@ -76,14 +76,13 @@ namespace RevGame.Editor
             image.raycastTarget = false;
         }
 
-        // 继续使用原 PvpTemple 材质 GUID，使已有 Prefab 和 AB 逻辑路径平滑过渡。
+        /// <summary>更新围棋专属背景，保留 PvpTemple 的 GUID 和 AB 逻辑路径。</summary>
         private static Material GetTempleArenaMaterial()
         {
-            Material endless = AssetDatabase.LoadAssetAtPath<Material>(EndlessBackgroundPath);
-            Texture art = endless != null ? endless.GetTexture("_ChapterTex") : null;
+            Texture art = AssetDatabase.LoadAssetAtPath<Texture2D>(PvpTempleTexture);
             if (art == null)
             {
-                throw new InvalidOperationException("无尽背景材质未绑定神殿原画。");
+                throw new InvalidOperationException("围棋神殿原画缺失：" + PvpTempleTexture);
             }
 
             return SaveArenaMaterial("Assets/GameRes/Material/Pvp/Board/PvpTemple.mat", 1, art);

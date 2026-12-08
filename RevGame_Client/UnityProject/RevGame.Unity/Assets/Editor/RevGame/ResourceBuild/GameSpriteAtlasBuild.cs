@@ -171,6 +171,8 @@ namespace RevGame.Editor
                     && !p.StartsWith("Assets/GameRes/UI/Panel/YayaMemories/Book/", StringComparison.Ordinal)
                     // 无尽剑气刃贴图由SwordAura Shader旋转采样，同样需要完整0～1UV；随endless_arena目录包加载，不进图集。
                     && !p.StartsWith("Assets/GameRes/Endless/Textures/", StringComparison.Ordinal)
+                    // 无尽原画、位置遮罩和循环光场由局内 Shader 直接寻址，不能再次打进 Sprite Atlas。
+                    && !p.StartsWith("Assets/GameRes/Endless/Backdrop/", StringComparison.Ordinal)
                     && (!p.StartsWith("Assets/GameRes/ChapterBackground/", StringComparison.Ordinal) || importer.textureType == TextureImporterType.Sprite))
                 .Distinct().OrderBy(p => p, StringComparer.Ordinal).ToArray();
         }

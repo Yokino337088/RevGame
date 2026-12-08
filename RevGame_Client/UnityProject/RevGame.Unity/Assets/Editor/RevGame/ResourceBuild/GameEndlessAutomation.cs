@@ -5,6 +5,25 @@ namespace RevGame.Editor
     /// <summary>只公开固定无尽资产制作配方，不提供任意反射执行入口。</summary>
     public static class GameEndlessAutomation
     {
+        /// <summary>调用固定配方分阶段准备和安装背景，离屏烘焙仍使用项目的 ta.bake。</summary>
+        [RevAutomationAction("game.endless.backdrop", Environment = "edit", Keys = new[] { "step" },
+            Description = "准备无尽背景源材质或安装已烘好的局内光场，保留原预制体GUID")]
+        public static object ConfigureBackdrop(RevAutomationRequest request)
+        {
+            try
+            {
+                return new Result
+                {
+                    text = (string)Type.GetType("RevGame.Editor.GameEndlessBackdropBuild, Assembly-CSharp-Editor", true)
+                        .GetMethod("Configure").Invoke(null, new object[] { request.payloadJson })
+                };
+            }
+            catch (System.Reflection.TargetInvocationException error)
+            {
+                throw new InvalidOperationException(error.InnerException?.Message ?? error.Message, error);
+            }
+        }
+
         /// <summary>调用固定项目配方导入素材与修改原预制体；跨程序集只桥接已知方法，不执行外部脚本。</summary>
         [RevAutomationAction("game.endless.interaction", Environment = "edit", Keys = new string[0], Description = "装配手牌弹性曲线箭头、拖曳与长型突刺剑气，保留预制体GUID")]
         public static object Interaction(RevAutomationRequest request)

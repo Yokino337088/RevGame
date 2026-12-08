@@ -342,6 +342,8 @@ Art/UI/ChapterReward/ChapterRewardIcons|atlas_uichapterreward|ChapterRewardIcons
 Art/UI/ChapterSelect/ChapterPortalMask|ui_chapterselect|ChapterPortalMask
 Art/UI/ChapterSelect/ChapterPortalPlate|ui_chapterselect|ChapterPortalPlate
 Art/UI/ChapterSelect/ChapterPreviews|atlas_uichapterselect|ChapterPreviews
+Art/UI/EndlessBackdrop/SunwindPortalMask|ui_endless|SunwindPortalMask
+Art/UI/EndlessBackdrop/SunwindPortalPlate|ui_endless|SunwindPortalPlate
 Art/UI/EndlessMenu/EndlessAction|atlas_endlessmenu|EndlessAction
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessExperienceFill|atlas_endlessmenu|EndlessExperienceFill
@@ -636,6 +638,9 @@ Effects/Combat/ScoreSpark|battle_feedback|ScoreSpark
 Effects/Helper/HelperAttack|battle_helper_fx|HelperAttack
 Effects/Helper/HelperHealing|battle_helper_fx|HelperHealing
 Effects/Helper/HelperQuad|battle_helper_fx|HelperQuad
+Endless/Backdrop/SunwindArena|endless_arena|SunwindArena
+Endless/Backdrop/SunwindArenaMask|endless_arena|SunwindArenaMask
+Endless/Backdrop/SunwindArenaMotion|endless_arena|SunwindArenaMotion
 Endless/EndlessArena|endless_arena|EndlessArena
 Endless/Textures/EndlessShieldIcon|endless_arena|EndlessShieldIcon
 Endless/Textures/EndlessSwordAuraBlade|endless_arena|EndlessSwordAuraBlade
@@ -674,7 +679,7 @@ GameShader/Combat/RegionRift|shared_shaders|RegionRift
 GameShader/Combat/ScoreSpark|shared_shaders|ScoreSpark
 GameShader/Endless/EndlessBatch|shared_shaders|EndlessBatch
 GameShader/Endless/EndlessCardUpgrade|shared_shaders|EndlessCardUpgrade
-GameShader/Endless/EndlessField|shared_shaders|EndlessField
+GameShader/Endless/EndlessField|endless_arena|EndlessField
 GameShader/Endless/EndlessGrid|shared_shaders|EndlessGrid
 GameShader/Endless/EndlessHpBar|shared_shaders|EndlessHpBar
 GameShader/Endless/EndlessShieldBubble|shared_shaders|EndlessShieldBubble
@@ -705,6 +710,7 @@ GameShader/UI/ArcanePanel|shared_shaders|ArcanePanel
 GameShader/UI/ChapterPortal|ui_chapterselect|ChapterPortal
 GameShader/UI/DuelPreparationRift|shared_shaders|DuelPreparationRift
 GameShader/UI/DuelPreparationSigil|shared_shaders|DuelPreparationSigil
+GameShader/UI/EndlessPortal|ui_endless|EndlessPortal
 GameShader/UI/LoadingPortalEffect|ui_loading|LoadingPortalEffect
 GameShader/UI/SlimeTutorialHighlight|shared_shaders|SlimeTutorialHighlight
 GameShader/UI/YayaDuelFeather|shared_shaders|YayaDuelFeather
@@ -797,6 +803,7 @@ Material/Pvp/Board/PvpIvoryBoard|pvp_arena|PvpIvoryBoard
 Material/Pvp/Board/PvpTemple|pvp_arena|PvpTemple
 Material/UI/ArcanePanel|material_ui|ArcanePanel
 Material/UI/ChapterPortalBackdrop|ui_chapterselect|ChapterPortalBackdrop
+Material/UI/EndlessPortalBackdrop|ui_endless|EndlessPortalBackdrop
 Material/UI/LoadingPortal|ui_loading|LoadingPortal
 Material/UI/PvpDuelPrep/DuelRift|ui_pvp_duelprep|DuelRift
 Material/UI/PvpDuelPrep/DuelSigil|ui_pvp_duelprep|DuelSigil

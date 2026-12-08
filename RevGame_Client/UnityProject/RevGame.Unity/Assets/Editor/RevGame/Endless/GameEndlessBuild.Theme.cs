@@ -20,8 +20,6 @@ namespace RevGame.Editor
     {
         /// <summary>项目 UI 原图目录。</summary>
         private const string TempleArt = "Assets/GameRes/Art/UI/";
-        /// <summary>神殿背景原图。它走材质采样，不进 Sprite 图集，所以单独配置。</summary>
-        private const string TempleTexture = "Assets/GameRes/ChapterBackground/EndlessTemple.png";
 
         /// <summary>需要补九宫格切割线的原图（左、下、右、上，单位像素）。已有正确切割线的图不在这里。</summary>
         private static readonly Dictionary<string, Vector4> Borders = new Dictionary<string, Vector4>
@@ -64,15 +62,6 @@ namespace RevGame.Editor
                     importer.SaveAndReimport();
                 }
             }
-            var background = (TextureImporter)AssetImporter.GetAtPath(TempleTexture);
-            background.textureType = TextureImporterType.Default;
-            background.mipmapEnabled = false;
-            background.isReadable = false;
-            background.npotScale = TextureImporterNPOTScale.None;
-            background.maxTextureSize = 2048;
-            background.wrapMode = TextureWrapMode.Clamp;
-            background.textureCompression = TextureImporterCompression.CompressedHQ;
-            background.SaveAndReimport();
         }
 
         /// <summary>剑气刃贴图（Kenney Particle Pack 的 twirl_03，CC0），已缩到 256×256。</summary>
@@ -261,23 +250,5 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>
-        /// 神殿背景材质：氛围参数都不高，因为背景是衬托，太亮会抢棋盘的视线。
-        /// BoardProtection 让棋盘周围的光效收敛，棋子始终是画面主角。
-        /// </summary>
-        private static Material TempleBackground()
-        {
-            Material material = Material("EndlessBackground", "RevGame/Endless/StarField");
-            material.SetTexture("_ChapterTex", AssetDatabase.LoadAssetAtPath<Texture2D>(TempleTexture));
-            material.SetFloat("_Strength", .62f);
-            material.SetFloat("_Glow", .72f);
-            material.SetFloat("_GodRays", .95f);
-            material.SetFloat("_RuneStrength", .55f);
-            material.SetFloat("_Particles", .32f);
-            material.SetFloat("_BoardProtection", .85f);
-            material.SetFloat("_Aspect", 16f / 9f);
-            EditorUtility.SetDirty(material);
-            return material;
-        }
     }
 }

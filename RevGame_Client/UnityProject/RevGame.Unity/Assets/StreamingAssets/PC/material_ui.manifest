@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3598278232
+CRC: 2830815060
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7c5e228a48eb070ee30d4684a04d6812
+    Hash: 1b0f47e174ea131281f84ef9c5f958a5
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7c5e228a48eb070ee30d4684a04d6812
+    Hash: 1b0f47e174ea131281f84ef9c5f958a5
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -23,4 +23,4 @@ Assets:
 - Assets/GameRes/Material/UI/ArcanePanel.mat
 - Assets/GameRes/Material/UI/SlimeTutorialHint.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
