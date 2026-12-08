@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 548680871
+CRC: 2165650234
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -313,7 +313,6 @@ AssetBundleManifest:
         Dependency_4: material_ui
         Dependency_5: font_cjk
         Dependency_6: material_cards
-        Dependency_7: background_temple_shared
     Info_81:
       Name: yaya_memories_chapter04
       Dependencies: {}
@@ -356,7 +355,6 @@ AssetBundleManifest:
         Dependency_2: atlas_boardstatus
         Dependency_3: material_board
         Dependency_4: config_piece_art
-        Dependency_5: background_temple_shared
     Info_93:
       Name: audio_boss_chapter01
       Dependencies: {}
@@ -477,15 +475,15 @@ AssetBundleManifest:
       Name: boss_showcase_masks
       Dependencies: {}
     Info_122:
+      Name: atlas_uichapterselect
+      Dependencies: {}
+    Info_123:
+      Name: atlas_uichapterreward
+      Dependencies: {}
+    Info_124:
       Name: ui_chapterselect
       Dependencies:
         Dependency_0: atlas_uimenus
         Dependency_1: material_ui
         Dependency_2: font_cjk
         Dependency_3: atlas_uichapterselect
-    Info_123:
-      Name: atlas_uichapterreward
-      Dependencies: {}
-    Info_124:
-      Name: atlas_uichapterselect
-      Dependencies: {}

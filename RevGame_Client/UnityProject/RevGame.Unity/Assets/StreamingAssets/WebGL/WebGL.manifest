@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 237880788
+CRC: 920647173
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -157,9 +157,8 @@ AssetBundleManifest:
         Dependency_0: shared_shaders
         Dependency_1: atlas_endlesshearteye
         Dependency_2: atlas_boardstatus
-        Dependency_3: background_temple_shared
-        Dependency_4: material_board
-        Dependency_5: config_piece_art
+        Dependency_3: material_board
+        Dependency_4: config_piece_art
     Info_45:
       Name: ui_yaya_memories
       Dependencies:
@@ -235,8 +234,7 @@ AssetBundleManifest:
         Dependency_3: atlas_endlesscardarrow
         Dependency_4: material_ui
         Dependency_5: font_cjk
-        Dependency_6: background_temple_shared
-        Dependency_7: material_cards
+        Dependency_6: material_cards
     Info_64:
       Name: atlas_cottagegoodnightcgatlas
       Dependencies: {}

@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-08 07:57:48",
+  "buildTime": "2026-12-08 08:36:46",
   "integrityVersion": 1,
-  "mainSha256": "0f0a1aa1f22387f57835613375a399ad1e69a8e241fcb77e33275f2727dfe715",
-  "mainManifestSha256": "0c6564e735be8981fe3da0d28063cca31e5e680e782c79ada9f649ffeb4fd71e",
+  "mainSha256": "76dc183c96f0724f1e6c7fac1b52df6ccf87c896b69ff49adcaf15fc820b6910",
+  "mainManifestSha256": "001a62545f0307d46c46b74d31adca3544b81f272051a307bf190867212b4cad",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -631,10 +631,10 @@
     },
     {
       "name": "endless_arena",
-      "size": 67731,
-      "hash": "b0c3d6e9d3dba9601c288c4768abd60d",
-      "sha256": "d72a8bdc27c89524806f310e8c03b70766411a14c778522df6d89ca940e449d4",
-      "manifestSha256": "90ae955331da94f440104d240e19a0330c47178bbee3749b129cd5fe4e14a86b"
+      "size": 6235489,
+      "hash": "adab1ac1dce9336ace66db9ea0440f29",
+      "sha256": "7d74cb07ae4323573ffd5f94c70d917974e7417a7354fd4374bf381b42930e4b",
+      "manifestSha256": "e25d8ab2dae17e1a81b776296d3125a15cd480e1097744a9c2350e533f2702f8"
     },
     {
       "name": "font_cjk",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 199813,
-      "hash": "7339cc2fd3539855cb52dca0fac2858f",
-      "sha256": "7bc8d91edfe7573789219a93f9fd74769229a1fc29cd66958726c2a0c391cfcb",
-      "manifestSha256": "facf6e8ad1f6c428c17e6e21c6ec7ebb6749130a161ce577e42f47f9b899f4ee"
+      "size": 193368,
+      "hash": "1795b72bef03550a4f8d91d0350d154e",
+      "sha256": "54678cf79c2240ff54a50d0a1690e453e25e3e24a8171a9119ae56493b57af19",
+      "manifestSha256": "5ff4bc8f85e31af9617adc07bc4f8327504e67f45afa4ff3f38776d9d4597441"
     },
     {
       "name": "ui_chapters_shared",
@@ -743,10 +743,10 @@
     },
     {
       "name": "ui_endless",
-      "size": 16805,
-      "hash": "732f75dff891f361b348fe887186cdaa",
-      "sha256": "5683816403d3927df9c1f0bba0f053ae4b6b8e4e424dc6331422c5505102e315",
-      "manifestSha256": "c8a325b5351710bee5d390c53524cd88a6075d90bfec59c75ed22640a7715934"
+      "size": 4792181,
+      "hash": "91935d634797edbb4ef22b244b622b98",
+      "sha256": "0853bb34fce667aba27f10437d225cd1169bf75ffc8e44634e3f8d6c36adb79f",
+      "manifestSha256": "151f500606b729e4bb13385b561a8cb7a5e3236aa6e29cdbf93d38480faf7553"
     },
     {
       "name": "ui_items",
@@ -882,5 +882,5 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "1de9a6b911918ff5bdad0679c50ff03e752751f3a49ccaf67b7a1d9d40696189"
+  "revGameResourceInput": "3f19f1117450cb88d727072605b1f270aa30268a522241f317ea7edc953fc1b3"
 }

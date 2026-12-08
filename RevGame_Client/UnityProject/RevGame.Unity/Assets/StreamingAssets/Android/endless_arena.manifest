@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1235861208
+CRC: 2657555087
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 714529e09071bb3a9e4df7f4e3cac7cc
+    Hash: 416da6e861bab7787c9b13c47fcd80be
   TypeTreeHash:
     serializedVersion: 2
     Hash: 00b77034a66570c4f38e88045536157b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 714529e09071bb3a9e4df7f4e3cac7cc
+    Hash: 416da6e861bab7787c9b13c47fcd80be
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -48,9 +48,13 @@ Assets:
 - Assets/GameRes/Endless/Textures/EndlessShieldIcon.png
 - Assets/GameRes/Material/Endless/EndlessHpBar.mat
 - Assets/GameRes/Endless/Textures/EndlessThrustTrail.png
-- Assets/GameRes/Endless/Textures/EndlessSwordAuraBlade.png
+- Assets/GameShader/Endless/EndlessField.shader
 - Assets/GameRes/Material/Endless/EndlessShieldBubble.mat
+- Assets/GameRes/Endless/Textures/EndlessSwordAuraBlade.png
+- Assets/GameRes/Endless/Backdrop/SunwindArenaMotion.png
+- Assets/GameRes/Endless/Backdrop/SunwindArenaMask.png
 - Assets/GameRes/Material/Endless/EndlessThrust.mat
+- Assets/GameRes/Endless/Backdrop/SunwindArena.png
 - Assets/GameRes/Endless/EndlessArena.prefab
 - Assets/GameRes/Material/Endless/EndlessSwordAura.mat
 - Assets/GameRes/Endless/Textures/EndlessThrustBlade.png
@@ -58,7 +62,6 @@ Assets:
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_endlesshearteye
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/config_piece_art
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_board
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders

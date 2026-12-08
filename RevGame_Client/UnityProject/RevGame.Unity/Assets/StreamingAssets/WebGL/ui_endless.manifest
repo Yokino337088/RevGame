@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 476060042
+CRC: 154017821
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 732f75dff891f361b348fe887186cdaa
+    Hash: 91935d634797edbb4ef22b244b622b98
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 71477aa73e1dce0d2440f894b2d88581
+    Hash: 0b9245a494eae4fc98ec44a26744136e
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 732f75dff891f361b348fe887186cdaa
+    Hash: 91935d634797edbb4ef22b244b622b98
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -17,6 +17,8 @@ ClassTypes:
 - Class: 21
   Script: {instanceID: 0}
 - Class: 28
+  Script: {instanceID: 0}
+- Class: 48
   Script: {instanceID: 0}
 - Class: 114
   Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
@@ -30,6 +32,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7f593ff3106b61e4f90d0b6e0c17c698, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 3f6c7f8c8bb672d4c83fc1d60ca86085, type: 3}
 - Class: 114
@@ -68,14 +72,17 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.SpriteState
 Assets:
+- Assets/GameShader/UI/EndlessPortal.shader
 - Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab
+- Assets/GameRes/Material/UI/EndlessPortalBackdrop.mat
+- Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalPlate.png
+- Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalMask.png
 - Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlesscardarrow
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlessmenu
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/background_temple_shared
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
