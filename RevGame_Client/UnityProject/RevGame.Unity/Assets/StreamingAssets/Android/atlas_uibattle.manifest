@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4226834869
+CRC: 3186423000
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6b7ef27bddbad068f85cbbe6395f2642
+    Hash: 322e0392e920157b0a5507e933f6b05e
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6b7ef27bddbad068f85cbbe6395f2642
+    Hash: 322e0392e920157b0a5507e933f6b05e
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -39,7 +39,6 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/PvpMatchButton.png
 - Assets/GameRes/Atlases/UIBattle.spriteatlasv2
 - Assets/GameRes/Art/UI/UI_Setting_Checkmark.png
-- Assets/GameRes/Art/UI/UI_Pvp_btnSetting.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpAgentButton.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDialogPlate.png

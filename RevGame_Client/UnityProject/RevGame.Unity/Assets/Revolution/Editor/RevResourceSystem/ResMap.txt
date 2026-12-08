@@ -347,6 +347,7 @@ Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessFormationArrow|atlas_endlessmenu|EndlessFormationArrow
 Art/UI/EndlessMenu/EndlessFormationEye|atlas_endlessmenu|EndlessFormationEye
 Art/UI/EndlessMenu/EndlessFormationFire|atlas_endlessmenu|EndlessFormationFire
+Art/UI/EndlessMenu/EndlessPause|atlas_endlessmenu|EndlessPause
 Art/UI/EndlessMenu/EndlessSanctuaryPlate|atlas_endlessmenu|EndlessSanctuaryPlate
 Art/UI/Gal/GalControlsSheet|atlas_uigalcottage|GalControlsSheet
 Art/UI/Loading/LoadingPortalBackdrop|ui_loading|LoadingPortalBackdrop
@@ -409,7 +410,6 @@ Art/UI/UI_ChooseLevel_btnSetting|atlas_uimenus|UI_ChooseLevel_btnSetting
 Art/UI/UI_ChooseLevel_imgTip2|atlas_uimenus|UI_ChooseLevel_imgTip2
 Art/UI/UI_Game_imgEnemyMobility|atlas_uibattle|UI_Game_imgEnemyMobility
 Art/UI/UI_Game_imgMobilityBK|atlas_uibattle|UI_Game_imgMobilityBK
-Art/UI/UI_Pvp_btnSetting|atlas_uibattle|UI_Pvp_btnSetting
 Art/UI/UI_Pvp_imgBK|atlas_uibattle|UI_Pvp_imgBK
 Art/UI/UI_Setting_Background|atlas_uibattle|UI_Setting_Background
 Art/UI/UI_Setting_Checkmark|atlas_uibattle|UI_Setting_Checkmark
