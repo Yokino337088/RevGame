@@ -3,8 +3,8 @@ using Revolution;
 
 namespace RevGame.UI
 {
-    /// <summary>全局确认框队列，由启动宿主持有。所有业务共用一个可见窗口，退 Play 时统一撤销。</summary>
-    internal sealed class GameMessageBoxes : IDisposable
+    /// <summary>由独立启动程序集登记的全局确认框队列。窗口调度留在 UI 层，退 Play 时统一撤销。</summary>
+    public sealed class GameMessageBoxes : IDisposable
     {
         /// <summary>负责串行展示、等待过期和先关窗后交付结果。各业务仍管理自己的阶段与去重。</summary>
         internal RevPopupQueue Queue { get; } = new RevPopupQueue();
