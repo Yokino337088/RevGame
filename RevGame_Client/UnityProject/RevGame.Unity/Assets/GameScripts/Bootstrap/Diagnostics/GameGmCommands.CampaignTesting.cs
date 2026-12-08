@@ -55,6 +55,13 @@ namespace RevGame.Bootstrap
             }, RevGMArg.Int("种子"));
             RegisterCommand("RevGame/六弓箭手开战", "在隔离远征准备阶段用满额六张手牌布置六个弓箭手，并从正式入口开战",
                 _ => StartSixArcherTestBattle());
+            RegisterCommand("RevGame/Boss布置20弓箭手", "直达任一章的隔离 Boss 准备回合后，空盘布置二十枚一星弓箭手并等待开战", _ =>
+            {
+                RequireIsolatedCampaignTest();
+                var battle = (BattleService)RequireCampaignPreparation();
+                BattleResult(battle.DeployBossTestArchers());
+                return "deployed=20,kind=Archer,star=1,phase=Prepare";
+            });
             RegisterCommand("RevGame/指定手牌", "隔离准备阶段把指定牌编号换成目标棋种和星级；产生新编号，不补额度", args =>
             {
                 RequireIsolatedCampaignTest();

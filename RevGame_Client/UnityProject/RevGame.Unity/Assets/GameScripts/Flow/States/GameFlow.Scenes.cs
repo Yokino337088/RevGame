@@ -402,7 +402,7 @@ namespace RevGame.Flow
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
                     if (enteringBattle)
                     {
-                        // 格面和当前章帮手材质都已就绪，此时还能在加载遮挡下准备首次绘制。
+                        // 遮挡下准备核心格面首次绘制，帮手外观已到齐时一并预热。
                         await warmup.WarmBrowserBoardEffectsAsync(presentation.BrowserReadyBoard);
                     }
 #endif

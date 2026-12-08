@@ -213,7 +213,7 @@ namespace RevGame.Flow
             finally { ReturnInstances(); }
         }
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
-        /// <summary>实际棋盘就绪后准备本章地面裂隙和帮手短效。只借一件帮手攻击池实例，结束或取消都归还。</summary>
+        /// <summary>就绪后预热地面裂隙。帮手材质已到齐时再准备短效，借出的攻击池实例由本方法归还。</summary>
         public async RevTask WarmBrowserBoardEffectsAsync(BoardView board)
         {
             if (board == null)
@@ -221,8 +221,12 @@ namespace RevGame.Flow
                 return;
             }
 
-            // 棋盘就绪已包含帮手材质及格面。取本章真正持有的引用，其他章节的弹幕不提前加载。
+            // 棋盘交割只要求核心格面。帮手资源仍在下载时，本次跳过帮手预热。
             await WarmBrowserVariantAsync(board.BrowserHazardMaterial);
+            if (!board.HelperVisualReady)
+            {
+                return;
+            }
             await WarmBrowserVariantAsync(board.BrowserHelperProjectileMaterial);
             await WarmBrowserVariantAsync(board.BrowserHelperBeamMaterial);
             if (_disposed)

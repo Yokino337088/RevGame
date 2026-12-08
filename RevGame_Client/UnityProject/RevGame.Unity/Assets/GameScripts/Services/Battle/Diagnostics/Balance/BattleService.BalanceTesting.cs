@@ -1,5 +1,6 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System;
+using System.Collections.Generic;
 using RevGame.Automation;
 using RevGame.Battle;
 using RevGame.Core;
@@ -14,6 +15,57 @@ namespace RevGame.Services
     {
         /// <summary>整轮性能夹具固定消费六张手牌，所有棋子从一星开始并按正式规则升星。</summary>
         private const int ArcherTestCardCount = 6;
+
+        /// <summary>六章 Boss 性能回归统一从二十枚一星弓箭手开战。</summary>
+        private const int BossTestArcherCount = 20;
+
+        /// <summary>隔离 Boss 准备局一次布齐固定阵容。先验证全盘落点，保留敌阵、血量和正式开战流程。</summary>
+        internal bool DeployBossTestArchers()
+        {
+            if (!RevServices.GetRequired<StoryProgress>().IsIsolated || !IsBossRound
+                || Phase != GamePhase.Prepare || !PreparationGranted || _playerPieces.Count != 0)
+            {
+                return Reject("请直达目标 Boss 回合，并保持隔离准备阶段的己方棋盘为空");
+            }
+            PieceDef archer = PieceCatalog.Get(PieceKind.Archer, StarTier.One);
+            if (archer == null || !archer.IsRanged || PieceCatalog.PlayerBodySize(StarTier.One) != 1
+                || Balance.RangedLimit < BossTestArcherCount)
+            {
+                return Reject("当前图鉴或远程容量不满足二十枚一星弓箭手");
+            }
+
+            // 从棋盘中线向己方后排扫描，每行从中心向两侧展开。只取真实合法的单格，不移动护卫。
+            var positions = new List<BoardPos>(BossTestArcherCount);
+            int center = Consts.BoardSize / 2;
+            for (int y = center; y >= 0 && positions.Count < BossTestArcherCount; y--)
+            {
+                for (int slot = 0; slot < Consts.BoardSize && positions.Count < BossTestArcherCount; slot++)
+                {
+                    int distance = (slot + 1) / 2;
+                    int x = center + (slot % 2 == 0 ? -distance : distance);
+                    var pos = new BoardPos(x, y);
+                    if (_board.CanFit(pos, 1, GameSide.Player))
+                    {
+                        positions.Add(pos);
+                    }
+                }
+            }
+            if (positions.Count != BossTestArcherCount)
+            {
+                return Reject("当前棋盘合法落点不足，未部署任何测试棋子");
+            }
+
+            // 直接装配单星阵容，避开手牌额度和成对升星。正式棋子和落子事件仍负责规则与棋盘表现。
+            foreach (BoardPos pos in positions)
+            {
+                Piece piece = AddCheckPiece(GameSide.Player, PieceKind.Archer, pos);
+                ApplyPreparationToNewPiece(piece);
+                RevEvent.DispatchEvent<int>(Events.PiecePlaced, piece.Id);
+            }
+            RefreshGoState();
+            LastError = string.Empty;
+            return true;
+        }
 
         /// <summary>在已就绪的隔离准备局部署六个弓箭手。先核对手牌、远程上限和空间，再沿正式落子提交。</summary>
         internal bool DeploySixArchersForDevelopment()

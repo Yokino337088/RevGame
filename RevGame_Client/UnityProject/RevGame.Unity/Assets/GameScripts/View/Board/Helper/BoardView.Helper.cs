@@ -53,6 +53,18 @@ namespace RevGame.View
         public int HelperHealingTargetId => _helperHealing == null ? 0 : _helperHealing.TargetId;
         /// <summary>棋盘表现读取的通关辅助角色视觉就绪，由当前实例提供。</summary>
         public bool HelperVisualReady => _helperView != null && _helperView.FramesReady && _helperProjectile != null && _helperBeam != null;
+        /// <summary>普通浏览器可先进入棋盘。帮手资源按原来的棋盘代次加载，未到齐时仍可查询真实视觉状态。</summary>
+        private bool HelperAllowsBoardReady
+        {
+            get
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+                return true;
+#else
+                return HelperVisualReady;
+#endif
+            }
+        }
         /// <summary>开发验收定位加载/帧/材质失败，查询只读，不触发重新加载。</summary>
         public string HelperVisualStatus => "view=" + (_helperView != null) + ",frames=" + (_helperView != null && _helperView.FramesReady)
             + ",projectile=" + (_helperProjectile != null) + ",beam=" + (_helperBeam != null) + ",loading=" + _helperLoading
@@ -194,8 +206,7 @@ namespace RevGame.View
 
                     if (mat == null)
                     {
-                        LoadError = "当前章助阵弹幕材质加载失败";
-                        RevLog.Error(LoadError, "RevGame");
+                        ReportHelperMaterialFailure("当前章助阵弹幕材质加载失败");
                     }
                 }
 
@@ -208,12 +219,21 @@ namespace RevGame.View
 
                     if (mat == null)
                     {
-                        LoadError = "助阵蓝色激光材质加载失败";
-                        RevLog.Error(LoadError, "RevGame");
+                        ReportHelperMaterialFailure("助阵蓝色激光材质加载失败");
                     }
                 }
 
             }, RevResGroup.Battle, lifetime: RevResLifetime.Manual);
+        }
+        /// <summary>浏览器记录帮手外观缺失，其余平台继续用棋盘加载错误报告问题。</summary>
+        private void ReportHelperMaterialFailure(string message)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+            RevLog.Warn(message, "RevGame");
+#else
+            LoadError = message;
+            RevLog.Error(LoadError, "RevGame");
+#endif
         }
         /// <summary>在通关辅助角色发射回调中更新棋盘表现相关状态。</summary>
         private void OnHelperShot(HelperShotInfo info)

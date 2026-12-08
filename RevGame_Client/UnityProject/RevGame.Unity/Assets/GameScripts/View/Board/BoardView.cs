@@ -115,12 +115,12 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>标记是否就绪。</summary>
+        /// <summary>棋盘、棋子和 Boss 图集齐备后才交割。普通浏览器允许帮手外观随原加载流程稍后补齐。</summary>
         public bool IsReady
         {
             get
             {
-                return _surfaceReady && IsBossArtReady && HelperVisualReady && _cellsReady && _pendingPieces.Count == 0 && _pieces.Count > 0;
+                return _surfaceReady && IsBossArtReady && HelperAllowsBoardReady && _cellsReady && _pendingPieces.Count == 0 && _pieces.Count > 0;
             }
         }
         /// <summary>提供棋盘表现中生效效果数量的当前值。</summary>
