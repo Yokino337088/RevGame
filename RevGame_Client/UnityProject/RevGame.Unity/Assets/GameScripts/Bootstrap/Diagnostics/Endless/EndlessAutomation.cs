@@ -114,6 +114,8 @@ namespace RevGame.Endless
             RevRuntimeAutomation.Register("endless.ecs-rules", "隔离验证80格部署、一格升星、盘外Boss总预算与存档", Empty, _ => EndlessService.CheckEcsRules(), owner: Owner);
 #if UNITY_EDITOR
             RevRuntimeAutomation.Register("endless.horde-presentation-check", "隔离验证敌潮插值、生命周期及顶点外观流复用", Empty, _ => EndlessHordePresentationChecks.Run(), owner: Owner);
+            RevRuntimeAutomation.Register("endless.horde-geometry-benchmark", "对照敌潮 CPU 串行与并行顶点准备，核对真实 Mesh 的位置和外观", Empty,
+                _ => EndlessHordePresentationChecks.CompareCpuGeometry(), owner: Owner);
             RevRuntimeAutomation.Register("endless.effect-batches-check", "用临时网格验证局部特效的顶点通道、局部更新和退场复用", Empty, _ => EndlessEffectBatchChecks.Run(), owner: Owner);
             RevRuntimeAutomation.Register("endless.guard-view-check", "对照实时棋盘全量筛选与盾牌护盾的实际绘制名单及索引", Empty, _ =>
                 UnityEngine.Object.FindObjectOfType<EndlessArena>()?.CheckGuardSelection(Service), readOnly: true, owner: Owner);
@@ -129,6 +131,8 @@ namespace RevGame.Endless
 #if UNITY_EDITOR || UNITY_ANDROID
             const string hordeModeSchema = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"auto\",\"cpu\",\"gpu\"]}},\"required\":[\"mode\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("endless.horde-vertex-mode", "隔离局比较 CPU 或 GPU 顶点插值，auto 恢复策略", hordeModeSchema, SetHordeVertexMode, owner: Owner);
+            const string hordeCpuSchema = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"auto\",\"main\",\"jobs\"]}},\"required\":[\"mode\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("endless.horde-cpu-geometry", "隔离局对照主线程或工作线程的 CPU 敌潮顶点准备", hordeCpuSchema, SetHordeCpuMode, owner: Owner);
             RevRuntimeAutomation.Register("endless.horde-vertex-state", "只读实际插值路径、可画方块数和累计提交字节", Empty,
                 _ => UnityEngine.Object.FindObjectOfType<EndlessArena>()?.HordePresentationMetrics() ?? new Dictionary<string, object>(),
                 readOnly: true, owner: Owner);
@@ -189,11 +193,27 @@ namespace RevGame.Endless
             };
         }
 
+        /// <summary>只允许隔离局覆盖 CPU 顶点准备。没有工作线程时保留原策略并报告拒绝。</summary>
+        private static object SetHordeCpuMode(string json)
+        {
+            var arena = UnityEngine.Object.FindObjectOfType<EndlessArena>();
+            string mode = JsonUtility.FromJson<HordeVertexModeArgs>(json)?.mode;
+            bool? enabled;
+            switch (mode)
+            {
+                case "auto": enabled = null; break;
+                case "main": enabled = false; break;
+                case "jobs": enabled = true; break;
+                default: return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "仅支持 auto、main、jobs" };
+            }
+            return Accepted(Service.Isolated && arena != null && arena.OverrideHordeCpuJobsForChecks(enabled));
+        }
+
         /// <summary>编辑器和安卓隔离对照的白名单参数。模式以外的输入由动作校验。</summary>
         [Serializable]
         private sealed class HordeVertexModeArgs
         {
-            /// <summary>auto 恢复策略，cpu 或 gpu 固定表现路径。退出本局自动清除。</summary>
+            /// <summary>auto 恢复策略，其余值指定动作各自支持的表现路径。退出自动清除覆盖。</summary>
             public string mode;
         }
 #endif

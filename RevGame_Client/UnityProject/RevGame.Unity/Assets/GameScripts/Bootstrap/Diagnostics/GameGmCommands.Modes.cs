@@ -98,6 +98,24 @@ namespace RevGame.Bootstrap
                 InvokeTestAction("endless.enter", new Dictionary<string, object> { ["formation"] = args.Int(0) }), RevGMArg.Int("棋阵", 0));
             RegisterAction("无尽/状态", "读取无尽的阶段、时间、手牌、升级、存档与资源摘要", "endless.state");
             RegisterAction("无尽/背景状态", "核对选阵与局内背景、位置遮罩和预烘光场的实际绑定", "endless.backdrop");
+#if UNITY_EDITOR || UNITY_ANDROID
+            RegisterCommand("无尽/敌潮顶点模式", "隔离局比较 CPU 顶点准备。0 自动、1 主线程、2 并行", args =>
+            {
+                int mode = args.Int(0);
+                if (mode < 0 || mode > 2)
+                {
+                    throw new RevGMUsageException("顶点模式需要使用 0、1 或 2。");
+                }
+                return InvokeTestAction("endless.horde-cpu-geometry", new Dictionary<string, object>
+                {
+                    ["mode"] = mode == 0 ? "auto" : mode == 1 ? "main" : "jobs"
+                });
+            }, RevGMArg.Int("模式", 0));
+            RegisterAction("无尽/敌潮顶点状态", "读取真实网格方块数和并行提交次数", "endless.horde-vertex-state");
+#endif
+#if UNITY_EDITOR
+            RegisterAction("无尽/敌潮顶点测量", "在独立网格对照串行与并行的坐标及提交用时", "endless.horde-geometry-benchmark");
+#endif
             RegisterAction("无尽/开始迎战", "从当前整备阶段进入战斗", "endless.start");
             RegisterAction("无尽/暂停或继续", "执行玩家暂停或恢复", "endless.pause");
             RegisterAction("无尽/慢速改阵", "走玩家本分钟的慢速改阵入口", "endless.rearrange");

@@ -8,8 +8,8 @@ using UnityEngine.Rendering;
 
 namespace RevGame.Endless
 {
-    /// <summary>无尽外围身体和血条共用的批次。使用 CPU 位置或 GPU 端点，回池清绘制范围，竞技场销毁 Mesh。</summary>
-    internal sealed class EndlessQuadBatch
+    /// <summary>无尽外围身体和血条共用的批次。CPU 可在工作线程展开顶点，GPU 路径上传端点，竞技场负责回收。</summary>
+    internal sealed partial class EndlessQuadBatch
     {
         /// <summary>主线程提交时临时展开四角。身体和血条依次把数据复制进各自的 Mesh，可共用这份草稿。</summary>
         internal sealed class UploadBuffer
@@ -43,6 +43,12 @@ namespace RevGame.Endless
             internal Vector2 Extent;
             /// <summary>方块原本的渲染深度，位置补间不改变它。</summary>
             internal float Z;
+
+            /// <summary>两条 CPU 路径共用相同的补间公式。端点帧直接读取目标值。</summary>
+            internal Vector2 CenterAt(float blend)
+            {
+                return blend < 1f ? From + Delta * blend : To;
+            }
         }
 
         /// <summary>顶点的外观流布局。顺序与 Attributes 的流 1 一致，颜色用浮点以保留血条填充精度。</summary>
@@ -116,6 +122,8 @@ namespace RevGame.Endless
         }
         /// <summary>上次提交的活动方块数，仅用于开发测试验证实际上传范围。</summary>
         internal int SubmittedCount => _submitted;
+        /// <summary>本次位置数据是否来自工作线程任务，只在实际提交后记录。</summary>
+        internal bool LastUsedCpuJobs { get; private set; }
 #endif
 
         /// <summary>由竞技场挂到既有 MeshFilter 上。材质、排序与对象池归属都由竞技场维护。</summary>
@@ -182,6 +190,7 @@ namespace RevGame.Endless
         internal void Write(int quad, Vector2 from, Vector2 to, float halfWidth, float halfHeight, float z, Vector4 uv, Color color)
         {
             _motion[quad] = new QuadMotion { From = from, To = to, Delta = to - from, Extent = new Vector2(halfWidth, halfHeight), Z = z };
+            _parallelMotionDirty = true;
             int start = quad * 4;
             _appearance[start] = new Appearance { Uv = new Vector2(uv.x, uv.y), Color = color };
             _appearance[start + 1] = new Appearance { Uv = new Vector2(uv.z, uv.y), Color = color };
@@ -199,7 +208,7 @@ namespace RevGame.Endless
             _positions[start + 3] = new Vector3(x - halfWidth, y + halfHeight, z);
         }
 
-        /// <summary>CPU 每帧写四角。GPU 仅在样本、范围或路径改变时写端点，渲染器另行更新 0～1 的插值参数。</summary>
+        /// <summary>主线程提交当前帧的顶点。CPU 优先消费同帧作业写出的四角，GPU 继续只在样本或路径变化时上传端点。</summary>
         internal void Submit(int count, float blend = 1f, bool appearanceChanged = false, bool onGpu = false)
         {
             onGpu = onGpu && CanInterpolateOnGpu;
@@ -208,24 +217,32 @@ namespace RevGame.Endless
             LastPositionBytes = 0;
             LastAppearanceBytes = 0;
 #endif
+            // 同一批数据至此才被 Mesh 读取。清空或切换路径时也要收回任务，避免下帧覆盖仍在写的缓冲。
+            bool usedCpuJobs = UploadPreparedCpuPositions(onGpu ? 0 : count, blend);
+#if REV_HORDE_RENDER_CHECKS
+            LastUsedCpuJobs = usedCpuJobs;
+#endif
             if (count > 0 && (!onGpu || appearanceChanged || rangeChanged || !_submittedOnGpu))
             {
                 if (onGpu)
                 {
                     UploadGpuEndpoints(count);
                 }
-                else
+                else if (!usedCpuJobs)
                 {
                     // 每个槽只插值一次中心，再沿原绕序展开。端点帧直接使用原目标值。
                     for (int quad = 0; quad < count; quad++)
                     {
                         ref readonly QuadMotion motion = ref _motion[quad];
-                        Vector2 position = blend < 1f ? motion.From + motion.Delta * blend : motion.To;
+                        Vector2 position = motion.CenterAt(blend);
                         WritePosition(quad, position.x, position.y, motion.Extent.x, motion.Extent.y, motion.Z);
                     }
                 }
-                // 数组在此调用中复制进本 Mesh。下一批覆盖共用数组前，本批已完成全部位置提交。
-                Mesh.SetVertexBufferData(_positions, 0, 0, count * 4, stream: 0, flags: MeshUpdateFlags.DontRecalculateBounds);
+                if (!usedCpuJobs)
+                {
+                    // 同步复制进本 Mesh，另一批之后才可覆盖共用草稿。
+                    Mesh.SetVertexBufferData(_positions, 0, 0, count * 4, stream: 0, flags: MeshUpdateFlags.DontRecalculateBounds);
+                }
 #if REV_HORDE_RENDER_CHECKS
                 LastPositionBytes = count * (PositionBytesPerQuad + (onGpu ? EndpointsBytesPerQuad : 0));
 #endif

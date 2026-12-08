@@ -1,6 +1,8 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using UnityEngine;
 
 namespace RevGame.Endless
@@ -109,6 +111,119 @@ namespace RevGame.Endless
                 UnityEngine.Object.Destroy(batch.Mesh);
             }
             return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed, ["sparse"] = sparse };
+        }
+
+        /// <summary>用四档重复提交比较串行与作业路径。计时包含等待和上传，预热、几何读回和释放都在计时外。</summary>
+        internal static object CompareCpuGeometry()
+        {
+            if (!EndlessQuadBatch.HasCpuJobWorkers)
+            {
+                throw new PlatformNotSupportedException("对照需要启用 Burst 且至少有两个 Unity 工作线程");
+            }
+            const int capacity = 1024;
+            var main = new EndlessQuadBatch(capacity, "敌潮顶点串行对照");
+            EndlessQuadBatch jobs = null;
+            var rows = new List<object>();
+            try
+            {
+                jobs = new EndlessQuadBatch(capacity, "敌潮顶点并行对照");
+                for (int i = 0; i < capacity; i++)
+                {
+                    var from = new Vector2(i % 31 * .4f - 3f, i % 17 * .3f - 1f);
+                    var to = from + new Vector2(.85f, -.24f);
+                    var color = new Color(.45f, (i % 13) / 12f, .23f, .7f);
+                    Vector4 uv = new Vector4(.25f, 0, .75f, 1);
+                    main.Write(i, from, to, .24f, .29f, -.3f, uv, color);
+                    jobs.Write(i, from, to, .24f, .29f, -.3f, uv, color);
+                }
+                foreach (int count in new[] { 256, 512, 768, capacity })
+                {
+                    for (int i = 0; i < 2; i++)
+                    {
+                        SampleCpuGeometry(main, count, false);
+                        SampleCpuGeometry(jobs, count, true);
+                    }
+                    var serial = new double[9];
+                    var parallel = new double[9];
+                    for (int round = 0; round < serial.Length; round++)
+                    {
+                        // 交替先后顺序，避免一条路径总在另一条已把缓存加热后才执行。
+                        if (round % 2 == 0)
+                        {
+                            serial[round] = SampleCpuGeometry(main, count, false);
+                            parallel[round] = SampleCpuGeometry(jobs, count, true);
+                        }
+                        else
+                        {
+                            parallel[round] = SampleCpuGeometry(jobs, count, true);
+                            serial[round] = SampleCpuGeometry(main, count, false);
+                        }
+                    }
+                    CheckCpuGeometry(main, jobs, count);
+                    Array.Sort(serial);
+                    Array.Sort(parallel);
+                    rows.Add(new Dictionary<string, object>
+                    {
+                        ["quads"] = count, ["vertices"] = count * 4,
+                        ["serialP50Us"] = serial[4], ["jobsP50Us"] = parallel[4],
+                        ["serialMaxUs"] = serial[8], ["jobsMaxUs"] = parallel[8]
+                    });
+                }
+                // 同一段插值中刷新轨迹。工作线程下一次提交必须使用新位置且保留索引范围。
+                var next = new Vector2(-5.5f, 8f);
+                main.Write(0, next, next, .4f, .2f, -.3f, Vector4.one, Color.red);
+                jobs.Write(0, next, next, .4f, .2f, -.3f, Vector4.one, Color.red);
+                main.Submit(capacity, .5f, appearanceChanged: true);
+                if (!jobs.PrepareCpuPositions(capacity, .5f))
+                {
+                    throw new InvalidOperationException("新快照没有调度并行位置流");
+                }
+                jobs.Submit(capacity, .5f, appearanceChanged: true);
+                CheckCpuGeometry(main, jobs, capacity);
+                jobs.Submit(0);
+                if (jobs.Mesh.GetIndexCount(0) != 0)
+                {
+                    throw new InvalidOperationException("退出后仍有可绘制的敌潮");
+                }
+                return new Dictionary<string, object> { ["success"] = true, ["identical"] = true, ["measurements"] = rows };
+            }
+            finally
+            {
+                jobs?.ReleaseCpuPositions();
+                UnityEngine.Object.Destroy(jobs?.Mesh);
+                UnityEngine.Object.Destroy(main.Mesh);
+            }
+        }
+
+        /// <summary>重复提交同一批轨迹并改变插值比例，返回每次提交的平均 CPU 微秒。</summary>
+        private static double SampleCpuGeometry(EndlessQuadBatch batch, int count, bool parallel)
+        {
+            const int frames = 48;
+            long start = Stopwatch.GetTimestamp();
+            for (int frame = 0; frame < frames; frame++)
+            {
+                float blend = (frame % 9) * .125f;
+                if (parallel && !batch.PrepareCpuPositions(count, blend))
+                {
+                    throw new InvalidOperationException("本轮未能调度并行顶点");
+                }
+                batch.Submit(count, blend);
+            }
+            return (Stopwatch.GetTimestamp() - start) * 1000000d / (Stopwatch.Frequency * (double)frames);
+        }
+
+        /// <summary>读取实际网格的有效前缀，核对每个顶点、纹理坐标、颜色、索引顺序和上传量。</summary>
+        private static void CheckCpuGeometry(EndlessQuadBatch main, EndlessQuadBatch jobs, int count)
+        {
+            int vertices = count * 4;
+            if (!jobs.LastUsedCpuJobs || jobs.LastPositionBytes != main.LastPositionBytes ||
+                !main.Mesh.vertices.Take(vertices).SequenceEqual(jobs.Mesh.vertices.Take(vertices)) ||
+                !main.Mesh.colors.Take(vertices).SequenceEqual(jobs.Mesh.colors.Take(vertices)) ||
+                !main.Mesh.uv.Take(vertices).SequenceEqual(jobs.Mesh.uv.Take(vertices)) ||
+                !main.Mesh.GetIndices(0).SequenceEqual(jobs.Mesh.GetIndices(0)))
+            {
+                throw new InvalidOperationException("CPU 敌潮串行与并行网格输出不同");
+            }
         }
 
         /// <summary>用完整容量核对紧凑活动名单、尾部旧租约和跨快照槽复用，报告需处理的槽数。</summary>

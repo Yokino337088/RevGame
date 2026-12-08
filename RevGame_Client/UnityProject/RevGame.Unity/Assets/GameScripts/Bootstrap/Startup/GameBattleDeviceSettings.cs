@@ -142,6 +142,7 @@ namespace RevGame.Bootstrap
                 ["gpuName"] = SystemInfo.graphicsDeviceName,
                 ["graphicsApi"] = SystemInfo.graphicsDeviceType.ToString(),
                 ["renderThreaded"] = SystemInfo.graphicsMultiThreaded,
+                ["renderThreadingMode"] = SystemInfo.renderingThreadingMode.ToString(),
                 ["tier"] = plan.Tier.ToString(),
                 ["active"] = _active,
                 ["fixedTest"] = FixedTest,

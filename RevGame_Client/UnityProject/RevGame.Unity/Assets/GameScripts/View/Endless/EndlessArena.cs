@@ -66,9 +66,17 @@ namespace RevGame.Endless
         private MaterialPropertyBlock _barGpuProperties;
         /// <summary>上一批次正在使用哪种顶点约定。开始或回池时均恢复 CPU 材质。</summary>
         private bool _hordeInterpolatesOnGpu;
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+        /// <summary>Windows 可见敌人达到该数量才并行展开 CPU 顶点，减少小批次的调度开销。</summary>
+        private const int MinParallelHordeQuads = 512;
+#endif
 #if REV_HORDE_RENDER_CHECKS
         /// <summary>隔离回归可以强制选择有能力的 GPU 或 CPU。回池归零。</summary>
         private bool? _forceHordeGpuInterpolation;
+        /// <summary>隔离局可独立比较串行与并行的 CPU 顶点准备，退出清除覆盖。</summary>
+        private bool? _forceHordeCpuJobs;
+        /// <summary>本局从并行缓冲提交的身体位置流次数，包含采样窗口以外的帧。</summary>
+        private int _hordeCpuJobSubmissions;
         /// <summary>实测窗口中确实选到 GPU 端点方案的呈现帧数。</summary>
         private int _hordeGpuFrames;
         /// <summary>采样窗口中实际提交的位置字节数。</summary>
@@ -175,6 +183,7 @@ namespace RevGame.Endless
             _hordeInterpolatedFrames = 0;
             _hordeCaptures = 0;
             _hordeGpuFrames = 0;
+            _hordeCpuJobSubmissions = 0;
 #endif
 #if UNITY_EDITOR
             _effectUploadBytes = 0;
@@ -322,7 +331,34 @@ namespace RevGame.Endless
             _forceHordeGpuInterpolation = enabled;
             return true;
         }
+
+        /// <summary>给隔离回归覆盖 CPU 并行开关。没有足够工作线程时拒绝显式开启。</summary>
+        internal bool OverrideHordeCpuJobsForChecks(bool? enabled)
+        {
+            if (!_active || (enabled == true && !EndlessQuadBatch.HasCpuJobWorkers))
+            {
+                return false;
+            }
+            _forceHordeCpuJobs = enabled;
+            return true;
+        }
 #endif
+
+        /// <summary>用可见方块数决定 Windows CPU 路径是否值得调度。真实提交还会检查工作线程数量。</summary>
+        private bool ShouldPrepareHordeCpuInParallel()
+        {
+#if REV_HORDE_RENDER_CHECKS
+            if (_forceHordeCpuJobs.HasValue)
+            {
+                return _forceHordeCpuJobs.Value;
+            }
+#endif
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+            return _hordeQuadCount >= MinParallelHordeQuads;
+#else
+            return false;
+#endif
+        }
 
         /// <summary>布局写好后再更换两份渲染材质。退出时先清索引范围，再把预制体原材质还给两个渲染器。</summary>
         private void SetHordeGpuMaterial(bool onGpu)
@@ -416,9 +452,7 @@ namespace RevGame.Endless
             bool hordeChanged = _hordePresentation.Capture(horde, run, now);
             float hordeBlend = _hordePresentation.Blend(now);
             UpdateCombatFx(service, hordeChanged, hordeBlend);
-            UpdateHorde(horde, run, atlasReady, hordeChanged, hordeBlend, sampling);
-            UpdateAuras(service);
-            UpdateGuard(service, sampling);
+            UpdateHordeAndSupportEffects(service, atlasReady, hordeChanged, hordeBlend, sampling);
 #if UNITY_EDITOR
             if (sampling)
             {
@@ -568,34 +602,50 @@ namespace RevGame.Endless
             }
             , transform);
         }
-        /// <summary>身体和血条共用插值。显卡路径只在样本或路径变化时上传端点，原路径保留每帧位置上传。</summary>
-        private void UpdateHorde(EndlessHordeComponents horde, EndlessRun run, bool atlasReady, bool sampleChanged, float blend, bool sampling)
+        /// <summary>提交敌潮身体和血条，并利用 CPU 顶点准备的间隔更新同帧的光环与盾牌。</summary>
+        private void UpdateHordeAndSupportEffects(EndlessService service, bool atlasReady, bool sampleChanged, float blend, bool sampling)
         {
             int atlas = atlasReady ? _bindingVersion : -1;
             bool appearanceChanged = sampleChanged || _hordeLayoutDirty || _hordeDrawAtlas != atlas;
             if (appearanceChanged)
             {
-                RebuildHordeBatches(horde, run, atlasReady);
+                RebuildHordeBatches(service.Horde, service.Run, atlasReady);
                 _hordeDrawAtlas = atlas;
                 _hordeLayoutDirty = false;
             }
             // 等图集时身体会沿用上一份完整网格。保持其旧顶点约定，直到新图和新几何能一起提交。
             bool onGpu = atlasReady ? ShouldInterpolateHordeOnGpu() : _hordeInterpolatesOnGpu;
             bool submit = appearanceChanged || _hordeDrawBlend != blend || onGpu != _hordeInterpolatesOnGpu;
-            if (submit)
+            if (submit && atlasReady && !onGpu && ShouldPrepareHordeCpuInParallel())
             {
-                if (atlasReady)
+                _hordeBatch.PrepareCpuPositions(_hordeQuadCount, blend);
+            }
+            try
+            {
+                UpdateAuras(service);
+                UpdateGuard(service, sampling);
+            }
+            finally
+            {
+                // 作业在场景提交 Mesh 前收回，即使其他效果更新出错也不把它留到下一帧。
+                if (submit)
                 {
-                    // 图集页异步绑定期间沿用上一张完整网格。新页可画后，位置和外观一起切换。
-                    _hordeBatch.Submit(_hordeQuadCount, blend, appearanceChanged, onGpu);
+                    if (atlasReady)
+                    {
+                        // 图集页异步绑定期间沿用上一张完整网格。新页可画后，位置和外观一起切换。
+                        _hordeBatch.Submit(_hordeQuadCount, blend, appearanceChanged, onGpu);
+#if REV_HORDE_RENDER_CHECKS
+                        _hordeCpuJobSubmissions += _hordeBatch.LastUsedCpuJobs ? 1 : 0;
+#endif
+                    }
+                    _barBatch.Submit(HordeBarCount, blend, appearanceChanged, onGpu);
+                    SetHordeGpuMaterial(onGpu);
+                    if (onGpu)
+                    {
+                        SetHordeGpuBlend(blend, atlasReady);
+                    }
+                    _hordeDrawBlend = blend;
                 }
-                _barBatch.Submit(HordeBarCount, blend, appearanceChanged, onGpu);
-                SetHordeGpuMaterial(onGpu);
-                if (onGpu)
-                {
-                    SetHordeGpuBlend(blend, atlasReady);
-                }
-                _hordeDrawBlend = blend;
             }
 #if REV_HORDE_RENDER_CHECKS
             if (sampling)
@@ -684,10 +734,12 @@ namespace RevGame.Endless
             _active = false;
             _hordePresentation?.Reset();
             _hordeBatch?.Submit(0);
+            _hordeBatch?.ReleaseCpuPositions();
             _barBatch?.Submit(0);
             SetHordeGpuMaterial(false);
 #if REV_HORDE_RENDER_CHECKS
             _forceHordeGpuInterpolation = null;
+            _forceHordeCpuJobs = null;
 #endif
             _hordeProperties?.Clear();
             _barGpuProperties?.Clear();
@@ -758,6 +810,9 @@ namespace RevGame.Endless
                 ["captures"] = _hordeCaptures, ["interpolatedFrames"] = _hordeInterpolatedFrames,
                 ["gpuFrames"] = _hordeGpuFrames, ["gpuInterpolation"] = _hordeInterpolatesOnGpu,
                 ["gpuAvailable"] = _hordeGpuMaterial != null && _barGpuMaterial != null,
+                ["cpuJobWorkersAvailable"] = EndlessQuadBatch.HasCpuJobWorkers,
+                ["cpuJobMode"] = _forceHordeCpuJobs.HasValue ? (_forceHordeCpuJobs.Value ? "jobs" : "main") : "auto",
+                ["cpuJobSubmissions"] = _hordeCpuJobSubmissions,
                 ["bodyQuads"] = _hordeQuadCount, ["barQuads"] = HordeBarCount
             };
         }
