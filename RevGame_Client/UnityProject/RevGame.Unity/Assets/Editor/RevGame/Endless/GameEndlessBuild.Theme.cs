@@ -12,10 +12,9 @@ namespace RevGame.Editor
     /// 【规矩】UI 预制体绝对不能出现白膜：每个 Image 都必须有 Sprite。
     /// 面板、按钮、血条用九宫格（Sliced）：图被切成 9 块，四个角不缩放，边和中间才拉伸，
     /// 所以同一张图能撑满不同尺寸，边框也不变形。切割线就是 spriteBorder。
-    /// 图标（齿轮、关闭叉、棋子头像）不需要拉伸，用 Simple 并保持比例。
+    /// 图标（暂停、关闭、棋子头像）用 Simple 并保持比例。
     ///
-    /// 【素材来源】全部用项目 Art/UI 里的原图，它们已经属于 UIBattle / UIMenus 图集，
-    /// 不再单独裁一份，这样无尽和六章风格一致，也不会多占一张图集。
+    /// 【素材来源】共用插画从 UIBattle 和 UIMenus 图集取用，圣坛专用插画由 EndlessMenu 图集打包。
     /// </summary>
     public static partial class GameEndlessBuild
     {
@@ -159,7 +158,7 @@ namespace RevGame.Editor
         {
             switch (name)
             {
-                case "pause": return "UI_Pvp_btnSetting";
+                case "pause": return "EndlessMenu/EndlessPause";
                 case "close": case "modalClose": return "UI_Buy_btnClose";
                 case "icon": return "UI_Setting_Background";
                 case "entry": return "UI_Pvp_imgBK";
