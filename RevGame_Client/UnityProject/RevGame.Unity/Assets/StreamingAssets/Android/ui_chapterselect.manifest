@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3053387521
+CRC: 2812286796
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 029b40cefe590302e5b421d468ed30c9
+    Hash: 7eb2d1b1058092c535b488215ed0d378
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 7b7f776e4c1530d9645828df6a4534a8
+    Hash: 72662edb053b4a99b1cf8aa59177eb6e
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 029b40cefe590302e5b421d468ed30c9
+    Hash: 7eb2d1b1058092c535b488215ed0d378
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -27,15 +27,15 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 36eed134b1e2e084fa2d648bc1fc3d40, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
+  Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+  Script: {fileID: 11500000, guid: 36eed134b1e2e084fa2d648bc1fc3d40, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -70,7 +70,7 @@ Assets:
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalPlate.png
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalMask.png
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uichapterselect"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_ui"
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uichapterselect
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_ui
