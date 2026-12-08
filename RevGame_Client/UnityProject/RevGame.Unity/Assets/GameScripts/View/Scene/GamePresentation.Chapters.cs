@@ -144,8 +144,6 @@ namespace RevGame.View
         private static readonly int BoardProtectionId = RevShader.Id("_BoardProtection");
         /// <summary>原画宽高比，材质按此矫正坐标。</summary>
         private static readonly int AspectId = RevShader.Id("_Aspect");
-        /// <summary>湖面两份原画交叉混合的 UV 位移幅度。普通网页的世界背景只保留波面折射。</summary>
-        internal static readonly int BackgroundFlowDistanceId = RevShader.Id("_FlowDistance");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>用于同口径画面对照的动效强度。</summary>
         private static readonly int StrengthId = RevShader.Id("_Strength");
@@ -356,12 +354,10 @@ namespace RevGame.View
             _backgroundProperties.SetFloat(BoardProtectionId, backgroundBoardProtection);
             _backgroundProperties.SetFloat(AspectId, _currentBackground.Sprite.rect.width / _currentBackground.Sprite.rect.height);
             _backgroundProperties.SetFloat(PreviewTimeId, -1f);
-            GameBattleDevicePlan device = GameBattleDevicePolicy.Current;
-            if (device.Platform == GameBattlePlatform.Web && _activeBackgroundChapter == 3
-                && _currentBackground.Material.HasProperty(BackgroundFlowDistanceId))
+            if (ChapterBackgroundLease.WebSecondSampleProperty(_activeBackgroundChapter, _currentBackground.Material) is int property)
             {
-                // 让双相位读同一处原画，岸线不会在交叉淡入淡出时叠成双影。波纹、折射和反光仍按场景时钟播放。
-                _backgroundProperties.SetFloat(BackgroundFlowDistanceId, 0f);
+                // 网页只保留单层原画折射，波纹、反光和冰花继续由场景时钟驱动。
+                _backgroundProperties.SetFloat(property, 0f);
             }
             if (_currentBackground.HasSwampFlowGrid)
             {
@@ -371,7 +367,7 @@ namespace RevGame.View
             Texture2D motion = GetCurrentMotionAtlas();
             // 入场选定本章的默认路径，复用同一材质、排序和原画。格式不合适时保留实时效果。
             _defaultBakedBackground = ChapterBackgroundMotionBake.ShouldUseInWorld(
-                Application.platform, device.Tier, _activeBackgroundChapter, motion);
+                Application.platform, GameBattleDevicePolicy.Current.Tier, _activeBackgroundChapter, motion);
             if (motion != null)
             {
                 _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, _defaultBakedBackground ? 1f : 0f);

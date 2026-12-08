@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 186917278
+CRC: 3647789433
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 10e108f393107871b3db335b12b3553e
+    Hash: 2812fe7fc255973292fe5e4b31638f99
   TypeTreeHash:
     serializedVersion: 2
     Hash: 0b9d8a50f45b12a6d4747df18594bc01
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 10e108f393107871b3db335b12b3553e
+    Hash: 2812fe7fc255973292fe5e4b31638f99
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -81,6 +81,6 @@ Assets:
 - Assets/GameRes/UI/Gal/RevGalPanel.prefab
 - Assets/GameRes/UI/Gal/RevGalPanelTheme.asset
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uigalcottage
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uigalcottage"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk"

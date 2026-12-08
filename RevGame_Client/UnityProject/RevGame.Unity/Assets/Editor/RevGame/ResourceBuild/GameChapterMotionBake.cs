@@ -262,7 +262,7 @@ namespace RevGame.Editor
             return source;
         }
 
-        /// <summary>使用同一原画坐标、场景时钟和白色顶点色。关闭入场和棋盘保护，运行时再按实际版面叠加。</summary>
+        /// <summary>给烘焙与离屏对照提供同坐标的原画。入场、棋盘保护预算及沼泽轮廓位移由实时表现另行处理。</summary>
         private static MaterialPropertyBlock PreviewProperties(Material source, Texture2D art, int chapter, bool vertexFlow)
         {
             var properties = new MaterialPropertyBlock();
@@ -283,6 +283,9 @@ namespace RevGame.Editor
             if (chapter == 4)
             {
                 properties.SetFloat("_SwampVertexFlow", vertexFlow ? 1f : 0f);
+                // 色差会叠回对应位置的高清原画。烘焙时关闭两种 UV 位移，只保存气泡、毒雾和泥水的明暗变化。
+                properties.SetFloat("_FlowDistance", 0f);
+                properties.SetFloat("_Distortion", 0f);
             }
             return properties;
         }
@@ -299,7 +302,7 @@ namespace RevGame.Editor
             return bundle;
         }
 
-        /// <summary>只在写完新图并通过导入检查后更新材质采样与速度，保住源图的编辑和资源寿命。</summary>
+        /// <summary>在资产监视范围之外暂存完整 PNG，替换后再导入和绑定，保持原路径与 GUID。</summary>
         private static void ImportAndBind(string path, int width, int height, Color32[] pixels, Material source, Texture2D art, int chapter)
         {
             string bundle = ChapterBundle(source, art, path);
@@ -309,20 +312,24 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("烘焙目标已被其它资源使用：" + path);
             }
             var png = new Texture2D(width, height, chapter == 3 ? TextureFormat.RGBA32 : TextureFormat.RGB24, false, true);
-            string pending = path + "." + Guid.NewGuid().ToString("N") + ".bake-tmp";
+            string destination = Path.GetFullPath(path);
+            // Temp 与 Assets 同属原工程。把临时文件留在 Temp，避免 AssetDatabase 扫到替换过程的半成品。
+            string tempDirectory = Path.GetFullPath("Temp");
+            Directory.CreateDirectory(tempDirectory);
+            string pending = Path.Combine(tempDirectory, "RevGameChapterMotion-" + Guid.NewGuid().ToString("N") + ".png");
             try
             {
                 png.SetPixels32(pixels);
                 png.Apply(false, false);
-                // 完整编码到同目录后再替换，重烘中断时保留之前有效的 PNG 和 GUID。
+                // 完整编码后再替换。原路径和 .meta 始终由 Unity 按既有资源身份识别。
                 File.WriteAllBytes(pending, png.EncodeToPNG());
-                if (File.Exists(path))
+                if (File.Exists(destination))
                 {
-                    File.Replace(pending, path, null);
+                    File.Replace(pending, destination, null);
                 }
                 else
                 {
-                    File.Move(pending, path);
+                    File.Move(pending, destination);
                 }
             }
             finally

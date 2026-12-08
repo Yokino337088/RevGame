@@ -411,7 +411,7 @@ namespace RevGame.Endless
             _bindingVersion = GameSpriteAtlasService.BindingVersion;
             return true;
         }
-        /// <summary>在表现帧消费无尽状态。继续读取每条回执，外围和局部效果各自提交当前绘制范围并记录采样。</summary>
+        /// <summary>在表现帧消费无尽状态。外围、局部效果和背景各自提交绘制所需的快照与帧间参数。</summary>
         private void Update()
         {
             if (!_active)
@@ -490,7 +490,8 @@ namespace RevGame.Endless
             }
             _gridProperties.SetVector("_BreakCell", breaker);
             gridRenderer.SetPropertyBlock(_gridProperties);
-            _backgroundProperties.SetFloat(BackgroundTimeId, run.seconds);
+            // 动效按帧插值，逻辑时钟仍只由 100 毫秒固定步推进。无尽选阵与结算仍用自己的原有时钟。
+            _backgroundProperties.SetFloat(BackgroundTimeId, _hordePresentation.BackgroundTime(now));
             if (_camera != null)
             {
                 _camera.orthographic = true;

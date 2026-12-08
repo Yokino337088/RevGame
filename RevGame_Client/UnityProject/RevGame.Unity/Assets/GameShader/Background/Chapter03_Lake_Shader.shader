@@ -123,18 +123,26 @@ Shader "RevGame/Background/Chapter03_Lake"
                 }
                 float3 normal = normalize(float3(-slope.x, -slope.y, 1.0));
 
-                // ② 两套错开半周期的流动UV交叉淡入淡出；一套重置时另一套正好完全可见。
-                // 比UV无限累加更适合整张原画：不会越来越偏、卡在边缘，也不会周期性瞬移。
-                float phase = frac(time * 0.12);
-                float phaseB = frac(phase + 0.5);
-                float weightA = 1.0 - abs(phase * 2.0 - 1.0);
+                // ② 关闭原画位移时只读取一份连贯的折射。保留水波、反光和焦散的运动。
                 float2 flowDirection = _FlowDirection.xy / max(length(_FlowDirection.xy), 1.0);
-                float2 offsetA = flowDirection * ((phase - 0.5) * _FlowDistance);
-                float2 offsetB = flowDirection * ((phaseB - 0.5) * _FlowDistance);
                 float2 refractUV = normal.xy * _Distortion;
-                float3 artA = ChapterArtRect(uv, (offsetA + refractUV) * water, amount, _ArtUVRect);
-                float3 artB = ChapterArtRect(uv, (offsetB + refractUV) * water, amount, _ArtUVRect);
-                float3 art = lerp(artB, artA, weightA);
+                float3 art;
+                [branch] if (_FlowDistance == 0.0)
+                {
+                    art = ChapterArtRect(uv, refractUV * water, amount, _ArtUVRect);
+                }
+                else
+                {
+                    // 原有双相水流在两路之间交接。一套重置坐标时，由另一路保持画面连续。
+                    float phase = frac(time * 0.12);
+                    float phaseB = frac(phase + 0.5);
+                    float weightA = 1.0 - abs(phase * 2.0 - 1.0);
+                    float2 offsetA = flowDirection * ((phase - 0.5) * _FlowDistance);
+                    float2 offsetB = flowDirection * ((phaseB - 0.5) * _FlowDistance);
+                    float3 artA = ChapterArtRect(uv, (offsetA + refractUV) * water, amount, _ArtUVRect);
+                    float3 artB = ChapterArtRect(uv, (offsetB + refractUV) * water, amount, _ArtUVRect);
+                    art = lerp(artB, artA, weightA);
+                }
 
                 // ③ 用波面法线与半程向量计算镜面高光；高光会跟着波峰变亮/碎开，不是固定在屏幕上的白色横线。
                 // 视线略倾斜形成湖面纵深；低角度增加环境反射（Fresnel），正俯视仍能看见水下原画。

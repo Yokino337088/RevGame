@@ -17,6 +17,7 @@ Shader "RevGame/Background/Chapter05_Ice"
         [HideInInspector] _UseIceField ("冰胞纹理已绑定", Float) = 0
         _IceFlow ("冰下微流动强度", Range(0,2)) = 1.15
         _IceDepth ("冰层厚度与内层视差", Range(0,1)) = 0.75
+        [PerRendererData] [HideInInspector] _IceUnderlay ("冰下双层采样强度，0 跳过第二层", Range(0,1)) = 1
         _IceCracks ("蓝色冰晶裂隙强度", Range(0,1.5)) = 1.05
         _IceScale ("冰晶分块密度", Range(3,12)) = 6.5
         _IceCoverage ("封冻冰壳覆盖", Range(0,1)) = 0.72
@@ -54,6 +55,8 @@ Shader "RevGame/Background/Chapter05_Ice"
             float _SnowWind, _Frost, _ColdTone;
             // 全部为美术表现参数，单位/范围见Properties；不影响攻防、AI或战斗时间，不放策划数值表。
             float _IceFlow, _IceDepth, _IceCracks, _IceScale, _IceCoverage, _ColdBreath;
+            // 第二层只模拟冰下重影。关掉它时第一层折射、冰胞与动态光场继续绘制。
+            float _IceUnderlay;
             float4 _ArtUVRect;
             // 预计算冰胞数据RGBA：R=裂隙距离，G/B=编码斜面，A=固定种子。512²像素并非冰原原画副本。
             sampler2D _IceField;
@@ -164,9 +167,12 @@ Shader "RevGame/Background/Chapter05_Ice"
                 float2 warp = flow * _Distortion * _IceFlow;
                 float2 refraction = ice.yz * (_IceDepth * 0.0045);
                 float3 art = ChapterArtRect(uv, warp + refraction, amount, _ArtUVRect);
-                // 第二层与表面产生不同方向/距离的位移，模拟冰下重影和折射深度；并非真正的体积/48层视差。
-                float3 underIce = ChapterArtRect(uv, warp * 0.4 - refraction * 1.7, amount, _ArtUVRect);
-                art = lerp(art, underIce, amount * _IceDepth * 0.12);
+                [branch] if (_IceUnderlay > 0.0)
+                {
+                    // 第二层使用另一套位移来表现冰层厚度。浏览器路径保留上面的单层折射和原画细节。
+                    float3 underIce = ChapterArtRect(uv, warp * 0.4 - refraction * 1.7, amount, _ArtUVRect);
+                    art = lerp(art, underIce, amount * _IceDepth * 0.12 * _IceUnderlay);
+                }
 
                 // ② 冰胞边界 = 暗缝 + 青蓝内芯 + 外侧光晕。fwidth保留至少一个像素的过渡，缩放时不会锐利闪烁。
                 float aa = max(fwidth(ice.x), 0.002);

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1406547554
+CRC: 1303826816
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: af90dd9f14c5275d6f561362ad79bf57
+    Hash: 26db90b30f1662398e23a22bfb5583bd
   TypeTreeHash:
     serializedVersion: 2
-    Hash: dd2f7f02dade3cec455ba4f8b759286a
+    Hash: 4700e99ac2a94f532dc6a7848e62e3c5
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: af90dd9f14c5275d6f561362ad79bf57
+    Hash: 26db90b30f1662398e23a22bfb5583bd
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -35,9 +35,9 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 3245ec927659c4140ac4f8d17403cc18, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: cecd45845e4c7fd4b809e3cc1615aec9, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 585a5d6e509614e48913bbbb087d7390, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: cecd45845e4c7fd4b809e3cc1615aec9, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -73,7 +73,7 @@ Assets:
 - Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab
 - Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourceConfig.asset
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uiprojectopensource
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uiyayamemories
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/ui_yaya_memories
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uiprojectopensource"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uiyayamemories"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/ui_yaya_memories"

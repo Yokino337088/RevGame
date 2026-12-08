@@ -10,7 +10,7 @@ namespace RevGame.Endless
     /// <summary>编辑器 Play 验收入口，使用独立组件和临时 Mesh，专测显示快照和顶点流。</summary>
     internal static class EndlessHordePresentationChecks
     {
-        /// <summary>从空局核对位移、打断、换槽和回收，再检查 CPU 与 GPU 输入布局及中间帧上传。始终销毁测试网格。</summary>
+        /// <summary>从空局核对位移、背景时钟、打断和回收，再检查 CPU 与 GPU 的中间帧输入。始终销毁测试网格。</summary>
         internal static object Run()
         {
             int passed = 0;
@@ -39,10 +39,13 @@ namespace RevGame.Endless
             display.Capture(world, run, .1);
             Check(Mathf.Abs(display.Position(0, display.Blend(.15)).x - 1.5f) < .0001f && world[0].x == 2f, "表现取中间值且权威坐标不变");
             Check(display.Position(0, display.Blend(.5)).x == 2f, "没有后续样本时停在确认位置");
+            Check(Mathf.Abs(display.BackgroundTime(.15) - .05f) < .0001f &&
+                display.BackgroundTime(.5) == run.seconds, "背景取中间值，并等在已确认的时间上");
             enemy.hp = 5;
             world[0] = enemy;
             display.Capture(world, run, .15);
             Check(Mathf.Abs(display.Position(0, display.Blend(.16)).x - 1.6f) < .0001f && display.Read(0).hp == 5, "中途掉血不重启位置插值");
+            Check(Mathf.Abs(display.BackgroundTime(.16) - .06f) < .0001f, "同一步掉血不重启背景时钟");
 
             // 下一步提前可见时，以同一播放时刻的姿态续上。
             float before = display.Position(0, display.Blend(.17)).x;
@@ -61,12 +64,26 @@ namespace RevGame.Endless
             world[0] = new EndlessHorde { active = true, id = 2, x = 5 };
             display.Capture(world, run, .33);
             Check(display.Position(0, display.Blend(.33)).x == 5f, "复用槽位后对齐新敌人");
+            float pausedAt = display.BackgroundTime(.35);
             run.phase = EndlessPhase.Paused;
             display.Capture(world, run, .35);
             Check(display.Position(0, display.Blend(.6)).x == 5f && display.Blend(.6) == 1f, "暂停时停止补间");
+            Check(display.BackgroundTime(.6) == pausedAt, "暂停保留上一段的可见背景时间");
             world.Clear();
             display.Capture(world, run, .6);
             Check(!display.Read(0).active, "清盘后没有旧身份");
+            run.phase = EndlessPhase.Fighting;
+            display.Capture(world, run, .65);
+            Check(display.BackgroundTime(.68) == pausedAt, "恢复后等下一次正式模拟提交");
+            run.seconds = .325f;
+            display.Capture(world, run, .7);
+            Check(display.BackgroundTime(.7) == pausedAt && display.BackgroundTime(.75) > pausedAt
+                && display.BackgroundTime(.75) < run.seconds && display.BackgroundTime(.85) == run.seconds,
+                "空盘和慢速提交也能按帧补间，最终停在本次逻辑时间");
+            var restored = new EndlessRun { phase = EndlessPhase.Fighting, seconds = 12f };
+            display.Reset();
+            display.Capture(world, restored, .9);
+            Check(display.BackgroundTime(.9) == 12f, "回池重借后直接对齐新局恢复时间");
 
             object sparse = CheckSparseCapture(Check);
             var batch = new EndlessQuadBatch(1, "测试外围敌人顶点流", gpuCapable: true);

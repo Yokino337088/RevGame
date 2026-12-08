@@ -5,7 +5,7 @@ using UnityEngine;
 namespace RevGame.Endless
 {
     /// <summary>
-    /// 竞技场持有的外围敌人只读显示快照。逻辑提交变化时采样，渲染时只读位置补间，不修改敌人或结算。
+    /// 竞技场持有的只读显示快照，使用相同的固定步时序补间外围敌人位置和背景时钟。
     /// </summary>
     internal sealed class EndlessHordePresentation
     {
@@ -46,6 +46,10 @@ namespace RevGame.Endless
         private int _activeEnd;
         /// <summary>当前插值段的起始缩放时间，和无尽计时器使用同一时间域。</summary>
         private double _startedAt;
+        /// <summary>当前背景段的起始秒数。连续交火从上段已显示的位置接续，暂停时与终点相同。</summary>
+        private float _backgroundFrom;
+        /// <summary>当前背景段的终点秒数。只追到已提交的战斗时钟，未得到新一步时停在这里。</summary>
+        private float _backgroundTo;
         /// <summary>任一可显示槽仍有一段位移时为真。没有位移时，渲染帧无需连续刷新网格。</summary>
         private bool _moving;
 
@@ -56,7 +60,7 @@ namespace RevGame.Endless
             _interval = interval;
         }
 
-        /// <summary>有新提交才重建快照。晚到一帧时从当前画面应显示的位置续上，避免回跳到更旧的样本。</summary>
+        /// <summary>有新提交才重建快照。位置和背景从当前显示值接续，切换局次时对齐新局的真实时间。</summary>
         internal bool Capture(EndlessHordeComponents source, EndlessRun run, double now)
         {
             bool sameWorld = ReferenceEquals(source, _source) && ReferenceEquals(run, _run);
@@ -68,6 +72,20 @@ namespace RevGame.Endless
             bool continuous = sameWorld && _phase == EndlessPhase.Fighting && run.phase == EndlessPhase.Fighting &&
                 run.seconds >= _seconds;
             bool advanced = continuous && run.seconds > _seconds;
+            // 先读旧段的播放位置，再改换段时刻。只有确认交火时间推进时才建立新的背景段。
+            if (!sameWorld || run.seconds < _seconds)
+            {
+                _backgroundFrom = _backgroundTo = run.seconds;
+            }
+            else if (run.phase != EndlessPhase.Fighting)
+            {
+                _backgroundFrom = _backgroundTo = BackgroundTime(now);
+            }
+            else if (run.seconds > _seconds)
+            {
+                _backgroundFrom = BackgroundTime(now);
+                _backgroundTo = run.seconds;
+            }
             float oldBlend = Blend(now);
             int active = source.ActiveCount;
             uint nextCapture = unchecked(_captureId + 1u);
@@ -138,7 +156,21 @@ namespace RevGame.Endless
         /// <summary>以本地缩放时间计算本段比例。补间达到终点就停住，等待下一次真实提交。</summary>
         internal float Blend(double now)
         {
-            return _moving ? Mathf.Clamp01((float)((now - _startedAt) / _interval)) : 1f;
+            return _moving ? StepBlend(now) : 1f;
+        }
+
+        /// <summary>按现实缩放时间计算当前段的进度，限制在已确认的两个采样点之间。</summary>
+        private float StepBlend(double now)
+        {
+            return Mathf.Clamp01((float)((now - _startedAt) / _interval));
+        }
+
+        /// <summary>背景每个绘制帧读取连续秒数。即使没有敌人移动也会补间，暂停、选择或等待新一步时不会越界。</summary>
+        internal float BackgroundTime(double now)
+        {
+            return _backgroundFrom == _backgroundTo
+                ? _backgroundTo
+                : Mathf.LerpUnclamped(_backgroundFrom, _backgroundTo, StepBlend(now));
         }
 
         /// <summary>读取当前快照所属的槽。缺席或回池后返回只读空样本。</summary>
@@ -160,13 +192,14 @@ namespace RevGame.Endless
             return blend < 1f ? Vector2.LerpUnclamped(pose.From, target, blend) : target;
         }
 
-        /// <summary>回池使当前快照失效并清空检查边界。保留编号和数组，下次采样不会读到上一局旧槽。</summary>
+        /// <summary>回池使当前快照失效并清空背景两端。保留编号和数组，下次采样不会读到上一局旧槽。</summary>
         internal void Reset()
         {
             _source = null;
             _run = null;
             _moving = false;
             _activeEnd = 0;
+            _backgroundFrom = _backgroundTo = 0f;
         }
     }
 }

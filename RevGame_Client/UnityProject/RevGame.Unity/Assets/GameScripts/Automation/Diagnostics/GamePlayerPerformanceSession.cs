@@ -328,7 +328,7 @@ namespace RevGame.Automation
             return UnityEngine.Object.FindObjectOfType<GamePresentation>()?.BackgroundRenderer;
         }
 
-        /// <summary>报告实际纹理和实例动效参数。流动幅度优先读取当前 Renderer 的覆盖值，资源内存用 Unity 对象口径。</summary>
+        /// <summary>报告实际纹理与实例动效参数。原画采样参数优先读 Renderer 的覆盖，资源内存用 Unity 对象口径。</summary>
         private static object BackgroundState(SpriteRenderer renderer)
         {
             Sprite sprite = renderer == null ? null : renderer.sprite;
@@ -344,13 +344,6 @@ namespace RevGame.Automation
             Texture2D motion = ChapterBackgroundMotionBake.GetAtlas(material);
             var properties = new MaterialPropertyBlock();
             renderer.GetPropertyBlock(properties);
-            int flowId = GamePresentation.BackgroundFlowDistanceId;
-            float? flowDistance = null;
-            if (material != null && material.HasProperty(flowId))
-            {
-                // 参数块中的 0 也是有意覆盖。只有该参数没写入时才读取材质的制作值。
-                flowDistance = properties.HasFloat(flowId) ? properties.GetFloat(flowId) : material.GetFloat(flowId);
-            }
             bool baked = motion != null && properties.GetFloat(ChapterBackgroundMotionBake.EnabledId) > .5f;
             return new Dictionary<string, object>
             {
@@ -358,7 +351,8 @@ namespace RevGame.Automation
                 ["visible"] = renderer.enabled,
                 ["shader"] = material?.shader.name,
                 ["vertices"] = sprite.vertices.Length,
-                ["flowDistance"] = flowDistance,
+                ["flowDistance"] = ReadBackgroundFloat(material, properties, ChapterBackgroundLease.FlowDistanceId),
+                ["iceUnderlay"] = ReadBackgroundFloat(material, properties, ChapterBackgroundLease.IceUnderlayId),
                 ["swampVertexFlow"] = !baked && supportsVertexFlow && properties.GetFloat(ChapterBackgroundLease.SwampVertexFlowId) > .5f,
                 ["bakeAvailable"] = motion != null,
                 ["bakeEnabled"] = baked,
@@ -375,6 +369,16 @@ namespace RevGame.Automation
                 ["mipmapCount"] = texture.mipmapCount,
                 ["unityTextureBytes"] = UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(texture)
             };
+        }
+
+        /// <summary>诊断读取一次实际生效的值。当前材质不支持时返回空，参数块中的零仍是有效覆盖。</summary>
+        private static float? ReadBackgroundFloat(Material material, MaterialPropertyBlock properties, int id)
+        {
+            if (material == null || !material.HasProperty(id))
+            {
+                return null;
+            }
+            return properties.HasFloat(id) ? properties.GetFloat(id) : material.GetFloat(id);
         }
 
         /// <summary>只允许在已就绪的隔离远征交火内变更渲染对照。其他状态直接拒绝。</summary>
