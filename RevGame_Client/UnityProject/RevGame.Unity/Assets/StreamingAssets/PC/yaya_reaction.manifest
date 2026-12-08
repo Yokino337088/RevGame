@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2317580840
+CRC: 997549656
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: cfe72654af83a5e46126de87039bd2b8
+    Hash: 8e80b506010c6a9f11bf4c379fab6b5a
   TypeTreeHash:
     serializedVersion: 2
     Hash: 3bb72d0c45611a9c493e0b688c5cccd2
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: cfe72654af83a5e46126de87039bd2b8
+    Hash: 8e80b506010c6a9f11bf4c379fab6b5a
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -50,5 +50,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Characters/Yaya/Reaction/YayaReaction.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

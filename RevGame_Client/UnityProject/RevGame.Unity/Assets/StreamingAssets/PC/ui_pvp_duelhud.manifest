@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 799471237
+CRC: 2980704865
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: caa78548e47c57fd9d2aa4774bda68ac
+    Hash: 60ba5ce7f0c3bfc61a894947397fcf5e
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 597ff65b0b5805584ce760352a2e73fd
+    Hash: cfc015c6dae34171c01fd94c55a5c879
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: caa78548e47c57fd9d2aa4774bda68ac
+    Hash: 60ba5ce7f0c3bfc61a894947397fcf5e
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -27,9 +27,9 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 242baf7c9a3f443d837348322dce77cb, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -62,7 +62,7 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

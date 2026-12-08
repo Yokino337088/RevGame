@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-08 09:01:10",
+  "buildTime": "2026-12-08 15:46:44",
   "integrityVersion": 1,
-  "mainSha256": "96864279808fcd96201ee57e844894f25bba9d50a2b54fdafa03adfc71da6c4b",
-  "mainManifestSha256": "a379fbc81976be71bdecfa2865068f1f5729bb91be0dad52ec3f512e40204aa9",
+  "mainSha256": "d80b3a19c8c8d1801ae522f4f53e62a7d8f32152e0f8d083976e8eff7380b564",
+  "mainManifestSha256": "513218f6d6c54f658520c6180d81f6effb2f75bdcc133de451645cea1914e663",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -512,24 +512,24 @@
     },
     {
       "name": "background_chapter03_lake",
-      "size": 1151872,
-      "hash": "abc912b7ca29bcca228d2d0a1d62f59b",
-      "sha256": "0407666a6b3f5f8bda1664714cb5212b78fb9d4e9aa76cec878ace24e5129c59",
-      "manifestSha256": "c2d8a8c4358dd725799243b71deb68f6639d778322d97972e88150b3974d6399"
+      "size": 1152379,
+      "hash": "7b8da4e4b9847f41da5add7d2ca895c7",
+      "sha256": "c8a8f3c6e45f459127dd876902c828abe173443754912a923f657334857f2162",
+      "manifestSha256": "84f01fc34c4b5ec277489d5aafe042b30678e10d2a4a195c575a4622d7fbce15"
     },
     {
       "name": "background_chapter04_swamp",
-      "size": 804180,
-      "hash": "716bb91826811df4518109f6ee2eb631",
-      "sha256": "16adb793642c27fb75a29c16187a7a8c24778bc4a76d738d3ac06d517adec68f",
-      "manifestSha256": "95dba19ae452d35fa0102a3b33061e3364c4223b227a08dc059e38d30aee3eac"
+      "size": 735437,
+      "hash": "51123ab3bed2c93e248a02e59a7eadd3",
+      "sha256": "c67cef9882f321d5356541b4f6d188dd01092c0cf9b296d9c5ea3c9bd4da5b58",
+      "manifestSha256": "89dca23993b25ffc753a5ad2642db192c9d3c9642965f1cd0afa90fa31dbbef2"
     },
     {
       "name": "background_chapter05_ice",
-      "size": 1994774,
-      "hash": "e62adfbd72327770bba14e9564240d71",
-      "sha256": "0bda5b186905f5ebfcce32ec67b41ce59f0d03fef076179ce2e5686fbdb19383",
-      "manifestSha256": "d89dbf48a76ca6813782363eae0bdcf96a3ea5b7b0ff2f5a0415be51191f0c44"
+      "size": 1994925,
+      "hash": "d95a12bcc028cde7af5a916bbb5ca0ee",
+      "sha256": "530b729d461d4bf23baf7f58523b348e0d47343b9a7cb81d99c8b2731e0f0aaf",
+      "manifestSha256": "388050423d3b82611f1e0edb005bce00350c3d3db3cf2e446b67693bb69b8dea"
     },
     {
       "name": "background_chapter06_temple",
@@ -882,5 +882,5 @@
       "manifestSha256": "eec9692aebf57cf951200743db16fc38632d9de3ad417b7d0bd6ad3a08fd0f63"
     }
   ],
-  "revGameResourceInput": "dcc8c8968c1bb487c8c3b9f2796535fa7b5726e4f3089f273e4cf00646280cf0"
+  "revGameResourceInput": "01f8801e2c4ba2367936169069a097a73fca72d4d22a2d8e0459745c5e4b39c0"
 }
