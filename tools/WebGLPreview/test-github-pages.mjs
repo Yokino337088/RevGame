@@ -116,6 +116,27 @@ test("正式模板按设备和窗口大小分配像素，获准的测试启动�
         assert.deepEqual([canvas.width, canvas.height], [1600, 900]);
     }
 
+    // 旧策略在 2560×1080 处翻档。只拖宽一个物理像素时，新缓冲也应该只变几个像素。
+    const desktop = startup({ dpr: 1 });
+    desktop.viewport.width = 2559;
+    desktop.events.get("resize")();
+    const nearWidth = desktop.canvas.width;
+    const nearHeight = desktop.canvas.height;
+    desktop.viewport.width = 2560;
+    desktop.events.get("resize")();
+    assert.ok(desktop.canvas.width >= nearWidth && desktop.canvas.width - nearWidth < 5);
+    assert.ok(desktop.canvas.height >= nearHeight && desktop.canvas.height - nearHeight < 5);
+    assert.ok(desktop.canvas.width * desktop.canvas.height > 1600 * 900);
+    assert.ok(desktop.canvas.width < 2560);
+    const normalWidth = desktop.canvas.width;
+    desktop.events.get("revgame:pixel-budget")({ detail: 1280 * 720 });
+    assert.ok(desktop.canvas.width < normalWidth);
+    desktop.events.get("revgame:pixel-budget")({ detail: 0 });
+    assert.equal(desktop.canvas.width, normalWidth);
+    desktop.viewport.height = 1440;
+    desktop.events.get("resize")();
+    assert.deepEqual([desktop.canvas.width, desktop.canvas.height], [2560, 1440]);
+
     // 战斗档位在 4K 下已收到。窗口缩小时使用该档，收到退场信号后恢复默认。
     ordinary.events.get("revgame:pixel-budget")({ detail: 1280 * 720 });
     assert.deepEqual([ordinary.canvas.width, ordinary.canvas.height], [3840, 2160]);

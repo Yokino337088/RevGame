@@ -328,7 +328,7 @@ namespace RevGame.Automation
             return UnityEngine.Object.FindObjectOfType<GamePresentation>()?.BackgroundRenderer;
         }
 
-        /// <summary>报告已加载的实际纹理。图集纹理和 Sprite 子区域分别记录，内存是 Unity 对象口径。</summary>
+        /// <summary>报告实际纹理和实例动效参数。流动幅度优先读取当前 Renderer 的覆盖值，资源内存用 Unity 对象口径。</summary>
         private static object BackgroundState(SpriteRenderer renderer)
         {
             Sprite sprite = renderer == null ? null : renderer.sprite;
@@ -339,18 +339,26 @@ namespace RevGame.Automation
             }
 
             Rect artwork = sprite.rect;
-            bool supportsVertexFlow = renderer.sharedMaterial != null
-                && renderer.sharedMaterial.HasProperty(ChapterBackgroundLease.SwampVertexFlowId);
-            Texture2D motion = ChapterBackgroundMotionBake.GetAtlas(renderer.sharedMaterial);
+            Material material = renderer.sharedMaterial;
+            bool supportsVertexFlow = material != null && material.HasProperty(ChapterBackgroundLease.SwampVertexFlowId);
+            Texture2D motion = ChapterBackgroundMotionBake.GetAtlas(material);
             var properties = new MaterialPropertyBlock();
             renderer.GetPropertyBlock(properties);
+            int flowId = GamePresentation.BackgroundFlowDistanceId;
+            float? flowDistance = null;
+            if (material != null && material.HasProperty(flowId))
+            {
+                // 参数块中的 0 也是有意覆盖。只有该参数没写入时才读取材质的制作值。
+                flowDistance = properties.HasFloat(flowId) ? properties.GetFloat(flowId) : material.GetFloat(flowId);
+            }
             bool baked = motion != null && properties.GetFloat(ChapterBackgroundMotionBake.EnabledId) > .5f;
             return new Dictionary<string, object>
             {
                 ["available"] = true,
                 ["visible"] = renderer.enabled,
-                ["shader"] = renderer.sharedMaterial?.shader.name,
+                ["shader"] = material?.shader.name,
                 ["vertices"] = sprite.vertices.Length,
+                ["flowDistance"] = flowDistance,
                 ["swampVertexFlow"] = !baked && supportsVertexFlow && properties.GetFloat(ChapterBackgroundLease.SwampVertexFlowId) > .5f,
                 ["bakeAvailable"] = motion != null,
                 ["bakeEnabled"] = baked,
