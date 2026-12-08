@@ -5,6 +5,25 @@ namespace RevGame.Editor
     /// <summary>只公开固定无尽资产制作配方，不提供任意反射执行入口。</summary>
     public static class GameEndlessAutomation
     {
+        /// <summary>按固定无尽配方保存经验条的铜边和对齐后的槽位。</summary>
+        [RevAutomationAction("game.endless.experience-art", Environment = "edit", Keys = new string[0],
+            Description = "在原无尽 HUD 对齐经验条底槽与实际填充")]
+        public static object ConfigureExperienceBar(RevAutomationRequest request)
+        {
+            try
+            {
+                return new Result
+                {
+                    text = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true)
+                        .GetMethod("ApplyExperienceBarArt").Invoke(null, null)
+                };
+            }
+            catch (System.Reflection.TargetInvocationException error)
+            {
+                throw new InvalidOperationException(error.InnerException?.Message ?? error.Message, error);
+            }
+        }
+
         /// <summary>调用固定配方分阶段准备和安装背景，离屏烘焙仍使用项目的 ta.bake。</summary>
         [RevAutomationAction("game.endless.backdrop", Environment = "edit", Keys = new[] { "step" },
             Description = "准备无尽背景源材质或安装已烘好的局内光场，保留原预制体GUID")]

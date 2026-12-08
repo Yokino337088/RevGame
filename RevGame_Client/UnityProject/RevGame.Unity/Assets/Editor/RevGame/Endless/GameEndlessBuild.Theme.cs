@@ -140,10 +140,10 @@ namespace RevGame.Editor
         private static bool IsIcon(string name)
         {
             return name == "pause" || name == "close" || name == "icon" || name == "modalClose"
-                || name == "xpTrack" || name == "xpFill";
+                || name == "xpTrack" || name == "xpWell" || name == "xpFill";
         }
 
-        /// <summary>把无尽经验轨道和填充装在原 HUD 节点上。固定槽位只裁填充，不压扁两端铜扣。</summary>
+        /// <summary>把铜边、凹槽和填充装在原 HUD 节点上。凹槽复用填充纹理的透明轮廓。</summary>
         internal static void ConfigureExperienceBar(Transform root)
         {
             var rail = root.Find("xpTrack").GetComponent<Image>();
@@ -151,7 +151,7 @@ namespace RevGame.Editor
             RectTransform railRect = rail.rectTransform;
             railRect.anchorMin = railRect.anchorMax = new Vector2(.5f, .892f);
             railRect.anchoredPosition = Vector2.zero;
-            railRect.sizeDelta = new Vector2(768f, 34f);
+            railRect.sizeDelta = new Vector2(768f, 22f);
 
             var fill = railRect.Find("xpFill").GetComponent<Image>();
             GameCombatUiBuild.ApplyArt(fill, "EndlessMenu/EndlessExperienceFill", false);
@@ -159,9 +159,57 @@ namespace RevGame.Editor
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = (int)Image.OriginHorizontal.Left;
             fill.fillAmount = 0f;
-            fill.rectTransform.anchorMin = new Vector2(.04f, .34f);
-            fill.rectTransform.anchorMax = new Vector2(.96f, .66f);
-            fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
+            RectTransform fillRect = fill.rectTransform;
+            // 按铜边内部的有效像素位置定位，计入填充原图自带的透明留边。
+            fillRect.anchorMin = new Vector2(.0075f, .14f);
+            fillRect.anchorMax = new Vector2(.9925f, .825f);
+            fillRect.offsetMin = fillRect.offsetMax = Vector2.zero;
+
+            // 两层使用同一张 Sprite、同一矩形及裁切起点。底槽始终完整，只有前面的金填充随经验值裁切。
+            Image well = railRect.Find("xpWell")?.GetComponent<Image>();
+            if (well == null)
+            {
+                well = Rect("xpWell", railRect, 0f, 0f, 1f, 1f).AddComponent<Image>();
+            }
+            well.sprite = fill.sprite;
+            well.type = Image.Type.Filled;
+            well.fillMethod = fill.fillMethod;
+            well.fillOrigin = fill.fillOrigin;
+            well.fillAmount = 1f;
+            well.preserveAspect = fill.preserveAspect;
+            well.color = new Color32(106, 82, 58, 255);
+            well.raycastTarget = false;
+            RectTransform wellRect = well.rectTransform;
+            wellRect.anchorMin = fillRect.anchorMin;
+            wellRect.anchorMax = fillRect.anchorMax;
+            wellRect.pivot = fillRect.pivot;
+            wellRect.offsetMin = fillRect.offsetMin;
+            wellRect.offsetMax = fillRect.offsetMax;
+            wellRect.SetAsFirstSibling();
+        }
+
+        /// <summary>局部更新已入库的无尽 HUD，保留 HUD GUID 以及其他局内控件。</summary>
+        public static string ApplyExperienceBarArt()
+        {
+            const string path = "Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab";
+            if (UnityEditor.SceneManagement.PrefabStageUtility.GetCurrentPrefabStage()?.assetPath == path)
+            {
+                throw new InvalidOperationException("请先关闭正在编辑的无尽 HUD Prefab Stage。");
+            }
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                ConfigureExperienceBar(root.transform);
+                if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                {
+                    throw new InvalidOperationException("保存无尽经验条预制体失败。");
+                }
+                return "经验条底槽和填充已使用同一轮廓与尺寸";
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
         }
 
         /// <summary>按节点名字决定用哪张图。名字约定写在这一处，生成器其余代码不用关心美术。</summary>
@@ -178,7 +226,7 @@ namespace RevGame.Editor
                 case "heartTrack": case "bossTrack": return "UI_Game_imgMobilityBK";
                 case "heartFill": case "bossFill": return "UI_Game_imgEnemyMobility";
                 case "xpTrack": return "EndlessMenu/EndlessExperienceTrack";
-                case "xpFill": return "EndlessMenu/EndlessExperienceFill";
+                case "xpWell": case "xpFill": return "EndlessMenu/EndlessExperienceFill";
                 case "start": case "level": case "resume": case "reroll": return "UI_Tavern_btnClose";
             }
             if (name.StartsWith("card", StringComparison.Ordinal))

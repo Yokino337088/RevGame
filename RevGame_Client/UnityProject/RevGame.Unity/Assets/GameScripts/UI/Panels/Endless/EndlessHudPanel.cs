@@ -849,13 +849,22 @@ namespace RevGame.Endless
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>读取实际经验条素材和裁切量，供测试核对业务经验与 HUD 落屏。</summary>
+        /// <summary>读取实际经验条素材和裁切量，并核对场景中的底槽与填充是否共用同一轮廓。</summary>
         internal object ExperienceViewForCheck()
         {
+            var fill = _xpFill.rectTransform;
+            Image well = fill.parent.Find("xpWell")?.GetComponent<Image>();
+            bool aligned = well != null && well.sprite == _xpFill.sprite && well.type == _xpFill.type
+                && well.fillMethod == _xpFill.fillMethod && well.fillOrigin == _xpFill.fillOrigin
+                && well.preserveAspect == _xpFill.preserveAspect && Mathf.Approximately(well.fillAmount, 1f)
+                && well.rectTransform.anchorMin == fill.anchorMin && well.rectTransform.anchorMax == fill.anchorMax
+                && well.rectTransform.rect == fill.rect && well.rectTransform.anchoredPosition == fill.anchoredPosition
+                && well.rectTransform.GetSiblingIndex() < fill.GetSiblingIndex();
             return new Dictionary<string, object>
             {
-                ["track"] = _xpFill.transform.parent.GetComponent<Image>().sprite.name,
+                ["track"] = fill.parent.GetComponent<Image>().sprite.name,
                 ["fill"] = _xpFill.sprite.name,
+                ["wellMatchesFill"] = aligned,
                 ["fraction"] = _xpFill.type == Image.Type.Filled ? _xpFill.fillAmount : _xpFill.rectTransform.anchorMax.x
             };
         }
