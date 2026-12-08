@@ -1,5 +1,8 @@
 using System;
+using RevGame.Data;
+using RevGame.View;
 using Revolution;
+using UnityEngine;
 
 namespace RevGame.UI
 {
@@ -16,6 +19,35 @@ namespace RevGame.UI
         }
     }
 
+    /// <summary>单个确认框的可选排版。不传字段就由共用预制体提供默认值。</summary>
+    public readonly struct GameMessageBoxLayout
+    {
+        /// <summary>安全设计框内的卡片宽高，单位为设计像素。</summary>
+        internal readonly Vector2? PanelSize;
+        /// <summary>确认按钮中心相对卡片中心的偏移，单位为设计像素。</summary>
+        internal readonly Vector2? ConfirmPosition;
+        /// <summary>取消或单个关闭按钮相对卡片中心的偏移，单位为设计像素。</summary>
+        internal readonly Vector2? CancelPosition;
+        /// <summary>可选立绘，展示期间使用现有图集租约。</summary>
+        internal readonly GamePortraitReference? Portrait;
+        /// <summary>立绘在卡片内的归一化矩形，从卡片左下角起算。</summary>
+        internal readonly Rect? PortraitArea;
+        /// <summary>标题在卡片内的归一化矩形，从卡片左下角起算。</summary>
+        internal readonly Rect? TitleArea;
+
+        /// <summary>用可选命名参数调整本次排版。按钮偏移向右和向上为正，安全区仍由窗体约束。</summary>
+        public GameMessageBoxLayout(Vector2? panelSize = null, Vector2? confirmPosition = null,
+            Vector2? cancelPosition = null, GamePortraitReference? portrait = null, Rect? portraitArea = null, Rect? titleArea = null)
+        {
+            PanelSize = panelSize;
+            ConfirmPosition = confirmPosition;
+            CancelPosition = cancelPosition;
+            Portrait = portrait;
+            PortraitArea = portraitArea;
+            TitleArea = titleArea;
+        }
+    }
+
     /// <summary>业务持有的一次弹窗请求。有确认动作时显示两个按钮，只有说明时显示居中的关闭按钮。</summary>
     public sealed class GameConfirmation : IDisposable
     {
@@ -29,6 +61,8 @@ namespace RevGame.UI
         private Action _cancel;
         /// <summary>返回键、加载失败或等待过期时通知业务撤销；宿主主动释放时清掉该回调。</summary>
         private Action _dismiss;
+        /// <summary>本次打开持有的立绘图集与 Sprite 副本；等待作废或关窗时归还。</summary>
+        private GamePortraitScope _portraitScope;
 
         /// <summary>本次窗口的标题。</summary>
         internal string Title { get; }
@@ -40,20 +74,25 @@ namespace RevGame.UI
         internal string CancelLabel { get; }
         /// <summary>窗体是否应提供确认按钮，由创建时的动作决定。</summary>
         internal bool NeedsConfirmation { get; }
+        /// <summary>本次请求的可选布局，与同一队列中的其他请求相互独立。</summary>
+        internal GameMessageBoxLayout Layout { get; }
+        /// <summary>开窗前已投入本次租约的立绘，不含图片的请求始终为空。</summary>
+        internal Sprite Portrait { get; private set; }
         /// <summary>等待或显示时为真，宿主可以据此挡住重复提交和玩法输入。</summary>
         public bool IsOpen => _ticket.Status == RevPopupStatus.Pending;
         /// <summary>窗口已实际交付并且仍在显示本请求，供诊断读取。</summary>
         internal bool IsVisible => RevUI.Get<GameMessageBoxPanel>()?.Displays(this) == true;
 
         /// <summary>把这次独立的文案和动作送入通用队列。宿主离场时用 Dispose 撤销。</summary>
-        internal GameConfirmation(string title, string message, string confirmLabel, string cancelLabel,
-            Action confirm = null, Action cancel = null, Action dismiss = null)
+        public GameConfirmation(string title, string message, string confirmLabel, string cancelLabel,
+            Action confirm = null, Action cancel = null, Action dismiss = null, GameMessageBoxLayout layout = default)
         {
             Title = title;
             Message = message;
             ConfirmLabel = confirmLabel;
             CancelLabel = cancelLabel;
             NeedsConfirmation = confirm != null;
+            Layout = layout;
             _confirm = confirm;
             _cancel = cancel;
             _dismiss = dismiss;
@@ -81,22 +120,75 @@ namespace RevGame.UI
             Dismiss();
         }
 
-        /// <summary>经框架加载唯一通用预制体。打开失败时取消对应票据，释放等待位和按钮动作。</summary>
+        /// <summary>队列选中本次请求后，先装配可选立绘，再经框架开窗。</summary>
         private void Show(RevPopupRequest request)
         {
-            RevUI.Open<GameMessageBoxPanel, GameConfirmation>(this, panel =>
+            ShowAsync(request).Forget();
+        }
+
+        /// <summary>核对等待中的票据身份，防止退出后迟到的图片重新盖住已切换的画面。</summary>
+        private async RevTask ShowAsync(RevPopupRequest request)
+        {
+            if (Layout.Portrait is GamePortraitReference reference)
             {
-                if (panel == null && request.Status == RevPopupStatus.Pending)
+                _portraitScope = new GamePortraitScope();
+                try
                 {
-                    _queue.Cancel(request);
+                    Sprite sprite = await _portraitScope.WarmAsync(reference);
+                    if (ReferenceEquals(request, _queue.Active))
+                    {
+                        Portrait = sprite;
+                    }
                 }
-            });
+                catch (Exception error)
+                {
+                    if (ReferenceEquals(request, _queue.Active))
+                    {
+                        ReleasePortrait();
+                        RevLog.Warn("确认框立绘未能加载：" + error.Message, "UI");
+                    }
+                }
+            }
+            if (!ReferenceEquals(request, _queue.Active))
+            {
+                return;
+            }
+            try
+            {
+                RevUI.Open<GameMessageBoxPanel, GameConfirmation>(this, panel =>
+                {
+                    if (panel == null)
+                    {
+                        _queue.Cancel(request);
+                    }
+                });
+            }
+            catch (Exception error)
+            {
+                RevLog.Exception(error, "打开通用确认框失败", "UI");
+                _queue.Cancel(request);
+            }
         }
 
         /// <summary>队列切换活动票据前撤销在途开窗或关掉当前窗体。</summary>
         private void Hide(RevPopupRequest request)
         {
-            RevUI.Close<GameMessageBoxPanel>();
+            try
+            {
+                RevUI.Close<GameMessageBoxPanel>();
+            }
+            finally
+            {
+                ReleasePortrait();
+            }
+        }
+
+        /// <summary>窗口解绑图片后归还实际图集租约，未打开的请求也可以安全执行。</summary>
+        private void ReleasePortrait()
+        {
+            Portrait = null;
+            _portraitScope?.Dispose();
+            _portraitScope = null;
         }
 
         /// <summary>结案后清除委托再调用业务，避免回调重开窗口或连点造成重复执行。</summary>

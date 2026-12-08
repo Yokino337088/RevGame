@@ -45,8 +45,15 @@ namespace RevGame.Editor
                 card.sizeDelta = new Vector2(1090f, 482f);
                 var plate = card.gameObject.AddComponent<Image>();
                 GameCombatUiBuild.ApplyArt(plate, "MessageBox/MessageBoxPlate", false);
-                plate.preserveAspect = true;
+                if (plate.sprite.border == Vector4.zero)
+                {
+                    throw new InvalidOperationException("通用弹窗底板缺少保护圆角与叶饰的九宫格边界");
+                }
+                // 保留圆角、铜边和叶饰的形状，调用方可独立调整窗体宽高。
+                plate.type = Image.Type.Sliced;
+                plate.pixelsPerUnitMultiplier = 1.7f;
 
+                Node("portrait", card, new Vector2(.04f, .07f), new Vector2(.34f, .93f));
                 AddText("title", card, font, 46, 33, new Vector2(.12f, .70f), new Vector2(.88f, .89f));
                 AddText("message", card, font, 32, 22, new Vector2(.12f, .32f), new Vector2(.88f, .70f));
                 AddButton("cancel", card, font, -190f, new Color32(222, 213, 193, 255));

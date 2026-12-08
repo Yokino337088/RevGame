@@ -57,13 +57,15 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>关闭大厅时收回入口提示和在途请求，再停止收藏表现及邀请监听。</summary>
+        /// <summary>关闭大厅时撤销入口提示、退出确认和在途请求，再停止收藏表现及邀请监听。</summary>
         protected override void OnClose()
         {
             _modeRequestVersion++;
             RestoreModeLabel();
             _modeError?.Dispose();
             _modeError = null;
+            _quitPrompt?.Dispose();
+            _quitPrompt = null;
             CloseLobbyLan();
             StopMemoryPulse();
             HideMemorySpeech();

@@ -9,6 +9,12 @@ namespace RevGame.UI
     [RevUIPanel("UI/Panel", RevUILayer.Top)]
     public sealed class GameMessageBoxPanel : RevUIPanel<GameConfirmation>
     {
+        /// <summary>自定义尺寸至少留出两枚按钮，最大仍放在横屏安全设计框内。</summary>
+        private static readonly Vector2 MinimumPanelSize = new Vector2(740f, 340f);
+        /// <summary>卡片在 1920×1080 安全设计框内能够占用的最大宽高。</summary>
+        private static readonly Vector2 MaximumPanelSize = new Vector2(1720f, 940f);
+        /// <summary>未指定区域时，立绘按原比例显示在卡片左侧。</summary>
+        private static readonly Rect DefaultPortraitArea = new Rect(.04f, .07f, .30f, .86f);
         /// <summary>预制体标题文字。</summary>
         [RevBind("card/title")] private Text _title;
         /// <summary>预制体正文文字。</summary>
@@ -21,12 +27,24 @@ namespace RevGame.UI
         [RevBind("card/confirm/label")] private Text _confirmLabel;
         /// <summary>取消或关闭动作的按钮文案。</summary>
         [RevBind("card/cancel/label")] private Text _cancelLabel;
+        /// <summary>从预制体获得的主卡片，使用安全框中心坐标。</summary>
+        private RectTransform _card;
+        /// <summary>预制体给立绘预留的非交互区域。兼容未带立绘槽位的上一版资源包。</summary>
+        private RectTransform _portraitSlot;
+        /// <summary>第一次展示立绘时装配的 Image。回池前清空 Sprite，避免持有过期图集。</summary>
+        private Image _portrait;
         /// <summary>本次开窗接管的导航系统，关窗后清空。</summary>
         private EventSystem _events;
         /// <summary>开窗之前的选中对象，仍可用时在关窗时恢复。</summary>
         private GameObject _previousSelection;
-        /// <summary>取消按钮的设计位置，关闭单按钮窗口后下一次仍能恢复双按钮排布。</summary>
-        private Vector2 _cancelPosition;
+        /// <summary>无尺寸覆盖时使用的预制体宽高。</summary>
+        private Vector2 _defaultSize;
+        /// <summary>无位置覆盖时，确认按钮的预制体中心偏移。</summary>
+        private Vector2 _defaultConfirmPosition;
+        /// <summary>无位置覆盖时，取消按钮的预制体中心偏移。</summary>
+        private Vector2 _defaultCancelPosition;
+        /// <summary>无标题覆盖时的预制体归一化文字范围。</summary>
+        private Rect _defaultTitleArea;
 
         /// <summary>覆盖实际视口，并保留安全区内的卡片和原有按钮反馈。</summary>
         protected override void OnBindView()
@@ -34,7 +52,13 @@ namespace RevGame.UI
             GameMobileLayout.EnableSafePanel(transform, "veil");
             ButtonFeedback.Attach(_confirm);
             ButtonFeedback.Attach(_cancel);
-            _cancelPosition = ((RectTransform)_cancel.transform).anchoredPosition;
+            _card = (RectTransform)_title.transform.parent;
+            _portraitSlot = _card.Find("portrait") as RectTransform;
+            _defaultSize = _card.sizeDelta;
+            _defaultConfirmPosition = ReadCenterOffset((RectTransform)_confirm.transform);
+            _defaultCancelPosition = ReadCenterOffset((RectTransform)_cancel.transform);
+            _defaultTitleArea = Rect.MinMaxRect(_title.rectTransform.anchorMin.x, _title.rectTransform.anchorMin.y,
+                _title.rectTransform.anchorMax.x, _title.rectTransform.anchorMax.y);
         }
 
         /// <summary>把键盘或手柄的默认焦点交给取消侧，打开窗口不会自动确认。</summary>
@@ -48,7 +72,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>只更新本次请求的文字、按钮和导航；支持从上一次单按钮模式恢复。</summary>
+        /// <summary>应用这次请求的布局、文字与立绘。未传参数时从预制体默认值重新开始。</summary>
         protected override void OnRefreshView()
         {
             if (Data == null)
@@ -61,11 +85,85 @@ namespace RevGame.UI
             _confirmLabel.text = Data.ConfirmLabel;
             _cancelLabel.text = Data.CancelLabel;
             _confirm.gameObject.SetActive(twoButtons);
-            ((RectTransform)_cancel.transform).anchoredPosition = twoButtons ? _cancelPosition : new Vector2(0f, _cancelPosition.y);
+            GameMessageBoxLayout layout = Data.Layout;
+            Vector2 size = layout.PanelSize ?? _defaultSize;
+            _card.sizeDelta = new Vector2(ClampFinite(size.x, MinimumPanelSize.x, MaximumPanelSize.x, _defaultSize.x),
+                ClampFinite(size.y, MinimumPanelSize.y, MaximumPanelSize.y, _defaultSize.y));
+            SetArea(_title.rectTransform, layout.TitleArea ?? _defaultTitleArea);
+            SetPortrait(Data.Portrait, layout.PortraitArea ?? DefaultPortraitArea);
+            Vector2 confirm = PlaceButton(_confirm, layout.ConfirmPosition ?? _defaultConfirmPosition);
+            Vector2 cancel = PlaceButton(_cancel, layout.CancelPosition ?? (twoButtons
+                ? _defaultCancelPosition : new Vector2(0f, _defaultCancelPosition.y)));
             _cancel.navigation = twoButtons
-                ? new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = _confirm }
+                ? LinkButton(confirm - cancel, _confirm)
                 : new Navigation { mode = Navigation.Mode.None };
-            _confirm.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = _cancel };
+            _confirm.navigation = LinkButton(cancel - confirm, _cancel);
+        }
+
+        /// <summary>把预制体按钮的原始锚点和偏移换算成相对卡片中心的设计像素。</summary>
+        private Vector2 ReadCenterOffset(RectTransform button)
+        {
+            return button.anchoredPosition + Vector2.Scale(button.anchorMin - Vector2.one * .5f, _defaultSize);
+        }
+
+        /// <summary>忽略非有限的布局输入，并把可用值夹到卡片或安全区边缘。</summary>
+        private static float ClampFinite(float value, float min, float max, float fallback)
+        {
+            return Mathf.Clamp(float.IsNaN(value) || float.IsInfinity(value) ? fallback : value, min, max);
+        }
+
+        /// <summary>定位按钮中心，给边框留出最小距离，保证自定义位置仍有完整点击区域。</summary>
+        private Vector2 PlaceButton(Button button, Vector2 position)
+        {
+            var rect = (RectTransform)button.transform;
+            Vector2 edge = (_card.sizeDelta - rect.sizeDelta) * .5f - Vector2.one * 20f;
+            rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(ClampFinite(position.x, -edge.x, edge.x, 0f),
+                ClampFinite(position.y, -edge.y, edge.y, 0f));
+            return rect.anchoredPosition;
+        }
+
+        /// <summary>按实际摆放建立键盘或手柄方向连线，按钮交换左右或改为竖排后仍可选中。</summary>
+        private static Navigation LinkButton(Vector2 direction, Button target)
+        {
+            var navigation = new Navigation { mode = Navigation.Mode.Explicit };
+            if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+            {
+                navigation.selectOnRight = direction.x >= 0f ? target : null;
+                navigation.selectOnLeft = direction.x < 0f ? target : null;
+            }
+            else
+            {
+                navigation.selectOnUp = direction.y > 0f ? target : null;
+                navigation.selectOnDown = direction.y < 0f ? target : null;
+            }
+            return navigation;
+        }
+
+        /// <summary>归一化区域跟随窗体尺寸，并确保立绘和文字留在卡片内。</summary>
+        private static void SetArea(RectTransform rect, Rect area)
+        {
+            rect.anchorMin = new Vector2(ClampFinite(area.xMin, 0f, 1f, 0f), ClampFinite(area.yMin, 0f, 1f, 0f));
+            rect.anchorMax = new Vector2(ClampFinite(area.xMax, rect.anchorMin.x, 1f, 1f),
+                ClampFinite(area.yMax, rect.anchorMin.y, 1f, 1f));
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>只在请求需要时装配立绘，使用原比例且不接管按钮射线。</summary>
+        private void SetPortrait(Sprite sprite, Rect area)
+        {
+            if (sprite != null && _portraitSlot != null && _portrait == null)
+            {
+                _portrait = _portraitSlot.gameObject.AddComponent<Image>();
+                _portrait.preserveAspect = true;
+                _portrait.raycastTarget = false;
+            }
+            if (_portrait != null)
+            {
+                _portrait.sprite = sprite;
+                _portrait.enabled = sprite != null;
+                SetArea(_portrait.rectTransform, area);
+            }
         }
 
         /// <summary>确认按钮只交付这个窗口持有的票据。</summary>
@@ -92,6 +190,7 @@ namespace RevGame.UI
             }
             _events = null;
             _previousSelection = null;
+            SetPortrait(null, DefaultPortraitArea);
             Data?.Dismiss();
         }
 

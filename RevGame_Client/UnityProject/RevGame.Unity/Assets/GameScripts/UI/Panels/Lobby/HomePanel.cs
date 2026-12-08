@@ -4,9 +4,11 @@
 // ============================================================
 using System;
 using RevGame.Core;
+using RevGame.Data;
 using RevGame.Flow;
 using RevGame.View;
 using Revolution;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace RevGame.UI
@@ -19,6 +21,13 @@ namespace RevGame.UI
         private static readonly string[] EndlessEntryAtlases = { "UIBattle", "UIMenus", "EndlessMenu" };
         /// <summary>围棋入口依赖的公共 UI 图集。</summary>
         private static readonly string[] PvpEntryAtlases = { "UIBattle", "UIMenus" };
+        /// <summary>退出确认把正式表情 13 放左侧。右半边排一行提示，两枚按钮与提示同心。</summary>
+        private static readonly GameMessageBoxLayout QuitLayout = new GameMessageBoxLayout(
+            panelSize: new Vector2(1320f, 610f), confirmPosition: new Vector2(405f, -166f),
+            cancelPosition: new Vector2(45f, -166f),
+            portrait: new GamePortraitReference { Atlas = "YayaExpressions", SpriteName = "YayaExpression_13" },
+            portraitArea: new Rect(.035f, .045f, .32f, .91f),
+            titleArea: new Rect(.37f, .42f, .60f, .33f));
         /// <summary>无尽模式入口，保留原图和文字作为错误提示的样式来源。</summary>
         [RevBind("btnEndless")] private Button _endlessEntry;
         /// <summary>九路对战入口，与无尽入口共用在途请求门禁。</summary>
@@ -31,6 +40,8 @@ namespace RevGame.UI
         private string _loadingModeTitle;
         /// <summary>无法打开入口时的可关闭提示，随当前大厅退场销毁。</summary>
         private GameConfirmation _modeError;
+        /// <summary>大厅本次退出请求，立绘加载中用同一票据防连点，离场时撤销。</summary>
+        private GameConfirmation _quitPrompt;
         /// <summary>
         /// 用框架的打开转场钩子播放“淡入 + 弹入”：透明度从 0 到 1，同时轻微缩放回弹到原大小。
         /// 必须把 onDone 交给动画，框架收到完成通知后才会结束 Opening 并回调打开方。
@@ -142,7 +153,7 @@ namespace RevGame.UI
         private bool CanPresentModeEntry(GameFlow flow)
         {
             return this != null && State == RevUIPanelState.Opened && !IsCovered
-                && flow.Screen == GameScreen.Home && !flow.IsGameplayBlocked
+                && flow.Screen == GameScreen.Home && !flow.IsGameplayBlocked && _quitPrompt?.IsOpen != true
                 && !RevUI.IsOpen<RevGame.Endless.EndlessEntryPanel>() && !RevUI.IsOpen<RevGame.Pvp.PvpEntryPanel>();
         }
 
@@ -157,11 +168,22 @@ namespace RevGame.UI
             _loadingModeTitle = null;
         }
 
-        /// <summary>收到离开后把操作转交 RequestQuit，由它统一推进大厅。</summary>
+        /// <summary>从大厅入口打开退出确认。只有确认且仍属于本次大厅才调用正式退出流程。</summary>
         [RevButtonClick("btnQuit")]
         private void OnQuit()
         {
-            GameFlow.RequestQuit();
+            var flow = RevServices.GetRequired<GameFlow>();
+            if (_openingBook || _loadingModeLabel != null || _modeError?.IsOpen == true || !CanPresentModeEntry(flow))
+            {
+                return;
+            }
+            _quitPrompt = new GameConfirmation("冒险家，你真的要离开鸦鸦吗", null, "狠心离开", "留下来吧", () =>
+            {
+                if (this != null && IsOpened && flow.Screen == GameScreen.Home && !flow.IsTransitioning)
+                {
+                    GameFlow.RequestQuit();
+                }
+            }, layout: QuitLayout);
         }
         /// <summary>在设置回调中更新大厅相关状态。</summary>
         [RevButtonClick("btnSettings")]
