@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-08 08:36:46",
+  "buildTime": "2026-12-08 08:55:28",
   "integrityVersion": 1,
-  "mainSha256": "76dc183c96f0724f1e6c7fac1b52df6ccf87c896b69ff49adcaf15fc820b6910",
-  "mainManifestSha256": "001a62545f0307d46c46b74d31adca3544b81f272051a307bf190867212b4cad",
+  "mainSha256": "90ae6cee21bd09c04be57015fd9e430e48255b1a82d3b57c6bd802704d8e72c7",
+  "mainManifestSha256": "84bf81d82fa90dbf0052851bd76a73cb4ab46ba672bf1ec874b21318735d8ddd",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -148,10 +148,10 @@
     },
     {
       "name": "atlas_endlessmenu",
-      "size": 1115509,
-      "hash": "b13bf0172df4e16214c1599fee55b913",
-      "sha256": "7b8c7273f7c8f867badc42a69bcfd7400144375f0bf4bcb4b366bd42b28f5827",
-      "manifestSha256": "42185ba0937a308266cedd99e8f27af88f3abfdc00ee3ab23fe35aa63a537c44"
+      "size": 1117692,
+      "hash": "fbe456a8b443cce100f89c28b614a25e",
+      "sha256": "817958738aa50386aadaeb5469352910ccdf0661d11a2f4a4687e6530c336b06",
+      "manifestSha256": "b3e027c7ee09cff1f1b77c980bb06a29b122a1fe7920b5f2cff83def47bcc565"
     },
     {
       "name": "atlas_galcottageportraits",
@@ -743,10 +743,10 @@
     },
     {
       "name": "ui_endless",
-      "size": 4792181,
-      "hash": "91935d634797edbb4ef22b244b622b98",
-      "sha256": "0853bb34fce667aba27f10437d225cd1169bf75ffc8e44634e3f8d6c36adb79f",
-      "manifestSha256": "151f500606b729e4bb13385b561a8cb7a5e3236aa6e29cdbf93d38480faf7553"
+      "size": 4792333,
+      "hash": "79a572249dd6a30e01d180c037002e93",
+      "sha256": "2c5960d52c5a82d7dab8885f93e8f279eba1464f736221a3738e5ea02bde401d",
+      "manifestSha256": "b82df4bacc87f82e1daf32c3b6b95916d021966a9fdca967d0fa947dbc27cd55"
     },
     {
       "name": "ui_items",
@@ -882,5 +882,5 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "3f19f1117450cb88d727072605b1f270aa30268a522241f317ea7edc953fc1b3"
+  "revGameResourceInput": "dcc8c8968c1bb487c8c3b9f2796535fa7b5726e4f3089f273e4cf00646280cf0"
 }
