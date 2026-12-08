@@ -2,6 +2,9 @@ using System.Runtime.InteropServices;
 using DG.Tweening;
 using RevGame.Core;
 using UnityEngine;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Revolution;
+#endif
 using UnityEngine.Rendering;
 
 namespace RevGame.View
@@ -113,29 +116,27 @@ namespace RevGame.View
         /// <summary>用既有覆盖快照构建格面。没有快照时，预警取各段并集，命中只算当前段。</summary>
         private void BuildTileBatch(BossSkillInfo info, bool warning, FxMode mode, Color tint, BoardPos focus, int order, float duration, BossTileCoverage? coverage)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Boss.TileBatch");
+#endif
             BossTileCoverage cells = coverage ?? BossTileCoverageBuilder.Capture(info, warning);
+            if (cells.IsEmpty)
+            {
+                return;
+            }
             float size = _cellSize * (warning ? .94f : .98f);
             Bounds bounds = default;
+            // 这段装配不会移动父节点。一批只从 Unity 读一次矩阵，后续局部点运算留在托管循环。
+            Matrix4x4 worldToLocal = _pivot.worldToLocalMatrix;
 
             for (int y = 0; y < Consts.BoardSize; y++)
             {
                 int row = cells.Row(y);
-                if (row == 0)
+                while (row != 0)
                 {
-                    continue;
+                    int x = BossTileCoverage.TakeFirstColumn(ref row);
+                    WriteTile(new BoardPos(x, y), focus, size, worldToLocal, ref bounds);
                 }
-                for (int x = 0; x < Consts.BoardSize; x++)
-                {
-                    if ((row & (1 << x)) != 0)
-                    {
-                        WriteTile(new BoardPos(x, y), focus, size, ref bounds);
-                    }
-                }
-            }
-
-            if (_tileCount == 0)
-            {
-                return;
             }
 
             // 一个有效顶点段、一个子网格、一个参数块。动画期间不再上传顶点或查询图集。
@@ -162,10 +163,10 @@ namespace RevGame.View
             _sequence.Insert(0f, DOTween.To(() => _tileProgress, ApplyTileProgress, 1f, Mathf.Max(.01f, duration)).SetEase(Ease.Linear));
         }
 
-        /// <summary>向连续槽写一格。进度偏移来自到落点的格距，种子来自棋盘坐标，重播不会跳相位。</summary>
-        private void WriteTile(BoardPos cell, BoardPos focus, float size, ref Bounds bounds)
+        /// <summary>用本批冻结的父节点矩阵写一格。传播偏移和随机种子仍只取实际棋盘坐标。</summary>
+        private void WriteTile(BoardPos cell, BoardPos focus, float size, in Matrix4x4 worldToLocal, ref Bounds bounds)
         {
-            Vector3 center = _pivot.InverseTransformPoint(Center(cell, 1));
+            Vector3 center = worldToLocal.MultiplyPoint3x4(Center(cell, 1));
             float half = size * .5f;
             int distance = Mathf.Abs(cell.X - focus.X) + Mathf.Abs(cell.Y - focus.Y);
             byte delay = (byte)Mathf.Min(255, distance * 255 / (2 * (Consts.BoardSize - 1)));

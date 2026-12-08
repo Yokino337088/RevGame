@@ -29,7 +29,7 @@ namespace RevGame.Bootstrap
                 var board = Object.FindObjectOfType<RevGame.View.BoardView>();
                 return board == null ? null : board.MagicSnapshot();
             }, readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("campaign.ground-geometry-check", "对照普通远征警示格与 Boss 预警、命中的覆盖和 CPU 用时",
+            RevRuntimeAutomation.Register("campaign.ground-geometry-check", "对照远征警示格、Boss 预警命中、方形寻靶和格面坐标的结果与 CPU 用时",
                 Empty, _ => CampaignGroundGeometryChecks.Run(), owner: Owner);
 #if UNITY_EDITOR
             RevRuntimeAutomation.Register("campaign.boss-rotation", "隔离Boss准备回合：在真实开战后验收本章十招、声音及下一圈首招",

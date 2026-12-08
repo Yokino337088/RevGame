@@ -3,9 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using RevGame.Battle;
+using RevGame.Board;
 using RevGame.Core;
 using RevGame.Data;
+using RevGame.Pieces;
 using RevGame.View;
+using UnityEngine;
 #if !UNITY_WEBGL || UNITY_EDITOR
 using Unity.Burst;
 using Unity.Collections;
@@ -46,6 +49,9 @@ namespace RevGame.Bootstrap
             var region = new RegionPulseInfo(new BoardPos(2, 3), Balance.RegionSize, 1.5f, .05f);
             // 固定在棋盘中心。半径和段数来自发布的技能配置。
             BossSkillInfo cast = Fixture(BossSkillKind.FinalEdict, 4);
+            BoardModel targets = CreateTargetFixture();
+            int densityCases = VerifySquareDensity(targets);
+            int columnCases = VerifyMaskColumns();
             return new Dictionary<string, object>
             {
                 ["success"] = true, ["regionCases"] = regionCases, ["bossCases"] = bossCases,
@@ -57,8 +63,190 @@ namespace RevGame.Bootstrap
                     new[] { "scan", "clip" },
                     new Func<int>[] { () => SelectRegionScan(region).Sum, () => SelectRegionBox(region).Sum }),
                 ["impactUs"] = CompareBoss(cast, warning: false, consumers: 2),
-                ["warningUs"] = CompareBoss(cast, warning: true, consumers: 1)
+                ["warningUs"] = CompareBoss(cast, warning: true, consumers: 1),
+                ["densityCases"] = densityCases,
+                ["columnCases"] = columnCases,
+                ["targetPlayers"] = 24,
+                ["bombardDensityUs"] = Compare(new[] { "scanEachOrigin", "rectangleDifference" },
+                    new Func<int>[] { () => TargetDensitySum(targets, 1, 2, false), () => TargetDensitySum(targets, 1, 2, true) }),
+                ["blinkDensityUs"] = Compare(new[] { "scanEachOrigin", "rectangleDifference" },
+                    new Func<int>[] { () => TargetDensitySum(targets, 3, 2, false), () => TargetDensitySum(targets, 3, 2, true) }),
+                ["tilePositionUs"] = CompareTilePositions(BossTileCoverageBuilder.Capture(cast, true))
             };
+        }
+
+        /// <summary>同一 9×9 固定边角/中心输入含大体型、隐藏棋子和敌棋，模拟中不会消耗或移动它们。</summary>
+        private static BoardModel CreateTargetFixture()
+        {
+            var board = new BoardModel(Consts.BoardSize);
+            PieceDef definition = PieceCatalog.Get(PieceKind.Archer, StarTier.One);
+            int id = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                var position = new BoardPos(i * 3, i * 3);
+                if (!board.Place(new Piece(++id, definition, GameSide.Player, size: 2), position))
+                {
+                    throw new InvalidOperationException("多格寻靶测试阵容未完成");
+                }
+            }
+            for (int i = 0; i < Consts.BoardSize * Consts.BoardSize && id < 24; i++)
+            {
+                BoardPos position = BoardPos.FromIndex((i * 17) % 81, Consts.BoardSize);
+                if (board.GetPiece(position) == null && position != new BoardPos(8, 0))
+                {
+                    var piece = new Piece(++id, definition, GameSide.Player, size: 1);
+                    piece.BossHidden = id % 7 == 0;
+                    if (!board.Place(piece, position))
+                    {
+                        throw new InvalidOperationException("单格寻靶测试阵容未完成");
+                    }
+                }
+            }
+            if (id != 24 || !board.Place(new Piece(++id, definition, GameSide.Enemy, size: 1), new BoardPos(8, 0)))
+            {
+                throw new InvalidOperationException("寻靶测试需要完整的双方阵容");
+            }
+            return board;
+        }
+
+        /// <summary>按身体宽度、半径和所有棋盘边缘逐格对照旧的逐目标距离，防止漏掉跨格或误算隐藏目标。</summary>
+        private static int VerifySquareDensity(BoardModel board)
+        {
+            int cases = 0;
+            var targets = new List<Piece>(81);
+            for (int size = 1; size <= 3; size++)
+            {
+                for (int radius = 0; radius <= 4; radius++)
+                {
+                    int[] counts = BossTactics.BuildSquareDensity(board, size, radius);
+                    for (int y = 0; y <= board.Size - size; y++)
+                    {
+                        for (int x = 0; x <= board.Size - size; x++)
+                        {
+                            BossTactics.CollectInSquare(board, new BoardPos(x, y), size, radius, targets);
+                            if (targets.Count != counts[y * (board.Size + 1) + x])
+                            {
+                                throw new InvalidOperationException("Boss 差分寻靶漏算或重复计算了棋子");
+                            }
+                            cases++;
+                        }
+                    }
+                }
+            }
+            return cases;
+        }
+
+        /// <summary>计算整个合法左下格空间的带位置权重校验和，两路同输入、同等输出。</summary>
+        private static int TargetDensitySum(BoardModel board, int size, int radius, bool useDifference)
+        {
+            int[] counts = useDifference ? BossTactics.BuildSquareDensity(board, size, radius) : null;
+            int sum = 0;
+            for (int y = 0; y <= board.Size - size; y++)
+            {
+                for (int x = 0; x <= board.Size - size; x++)
+                {
+                    int count;
+                    if (counts == null)
+                    {
+                        // 旧路线为每个候选重扫名单。借用生产旧缓冲，不给基线加分配开销。
+                        var victims = board.Tactics.BossVictims;
+                        BossTactics.CollectInSquare(board, new BoardPos(x, y), size, radius, victims);
+                        count = victims.Count;
+                    }
+                    else
+                    {
+                        count = counts[y * (board.Size + 1) + x];
+                    }
+                    sum += count * (y * board.Size + x + 1);
+                }
+            }
+            return sum;
+        }
+
+        /// <summary>遍历九列的全部位图，检查列顺序、重复和未消费的残留位。</summary>
+        private static int VerifyMaskColumns()
+        {
+            int cases = 1 << Consts.BoardSize;
+            for (int mask = 0; mask < cases; mask++)
+            {
+                int bits = mask;
+                for (int x = 0; x < Consts.BoardSize; x++)
+                {
+                    if ((mask & (1 << x)) != 0 && (bits == 0 || BossTileCoverage.TakeFirstColumn(ref bits) != x))
+                    {
+                        throw new InvalidOperationException("Boss 网格的实际命中列顺序变化");
+                    }
+                }
+                if (bits != 0)
+                {
+                    throw new InvalidOperationException("Boss 网格留下未消费的命中列");
+                }
+            }
+            return cases;
+        }
+
+        /// <summary>在同一个真实 Transform 上比较逐格逆变换与每批一次矩阵，既核对坐标也测同步工作。</summary>
+        private static object CompareTilePositions(BossTileCoverage mask)
+        {
+            var host = new GameObject("Boss tile position check") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                Transform transform = host.transform;
+                transform.SetPositionAndRotation(new Vector3(3f, 2f, -1f), Quaternion.Euler(0f, 0f, 90f));
+                transform.localScale = new Vector3(1.5f, .5f, 1f);
+                Matrix4x4 matrix = transform.worldToLocalMatrix;
+                for (int y = 0; y < Consts.BoardSize; y++)
+                {
+                    for (int x = 0; x < Consts.BoardSize; x++)
+                    {
+                        var world = new Vector3(x, y, 0);
+                        if ((transform.InverseTransformPoint(world) - matrix.MultiplyPoint3x4(world)).sqrMagnitude > 1e-9f)
+                        {
+                            throw new InvalidOperationException("Boss 格面批矩阵坐标与逐格变换不同");
+                        }
+                    }
+                }
+                return Compare(new[] { "perTileTransform", "batchMatrix" },
+                    new Func<int>[] { () => TilePositionSum(mask, transform, false), () => TilePositionSum(mask, transform, true) });
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(host);
+            }
+        }
+
+        /// <summary>消费同一覆盖结果，按原来的行列顺序计算代表性顶点的局部坐标校验和。</summary>
+        private static int TilePositionSum(BossTileCoverage mask, Transform transform, bool useMatrix)
+        {
+            int sum = 0;
+            Matrix4x4 matrix = useMatrix ? transform.worldToLocalMatrix : default;
+            for (int y = 0; y < Consts.BoardSize; y++)
+            {
+                int row = mask.Row(y);
+                if (useMatrix)
+                {
+                    while (row != 0)
+                    {
+                        int column = BossTileCoverage.TakeFirstColumn(ref row);
+                        var point = matrix.MultiplyPoint3x4(new Vector3(column, y, 0));
+                        sum += Mathf.RoundToInt((point.x + point.y) * 64);
+                    }
+                    continue;
+                }
+                if (row == 0)
+                {
+                    continue;
+                }
+                for (int x = 0; x < Consts.BoardSize; x++)
+                {
+                    if ((row & (1 << x)) != 0)
+                    {
+                        var point = transform.InverseTransformPoint(new Vector3(x, y, 0));
+                        sum += Mathf.RoundToInt((point.x + point.y) * 64);
+                    }
+                }
+            }
+            return sum;
         }
 
         /// <summary>检查正常、跨边界和空区域的实际入队路径，按格核对是否入选与原传播序号。</summary>

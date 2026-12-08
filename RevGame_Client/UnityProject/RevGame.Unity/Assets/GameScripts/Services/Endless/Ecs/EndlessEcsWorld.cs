@@ -19,6 +19,10 @@ namespace RevGame.Endless
         public readonly EndlessActorComponents Actors = new EndlessActorComponents();
         /// <summary>每桶链表头与每实体下一项，重建不分配；坐标越界实体走保守补扫，不漏命中。</summary>
         private readonly int[] _heads = new int[GridSide * GridSide];
+        /// <summary>上次重建写过的桶编号。每桶只登记一次，长度上限为敌容量与桶数的较小值。</summary>
+        private readonly int[] _usedCells;
+        /// <summary>上次查找后仍持有链表头的桶数。下次重建先清这些头再登记本步的占桶。</summary>
+        private int _usedCellCount;
         /// <summary>保存下一个的一组值，由无尽对局按索引使用。</summary>
         private readonly int[] _next;
         /// <summary>保存棋盘外场的一组值，由无尽对局按索引使用。</summary>
@@ -36,6 +40,8 @@ namespace RevGame.Endless
         private readonly long[] _stagePeakTicks = new long[3];
         /// <summary>完整经过三个阶段的逻辑步数。不含暂停、布阵和计时前的业务。</summary>
         private int _timedSteps;
+        /// <summary>本局各次重建实际清掉的旧桶头总数，用于和固定清全表的方式对照。</summary>
+        private long _clearedBucketHeads;
 #endif
         /// <summary>读取当前候选检查，由所属对象在状态变化时更新。</summary>
         public long CandidateChecks
@@ -55,6 +61,8 @@ namespace RevGame.Endless
             Horde = new EndlessHordeComponents(capacity);
             _next = new int[capacity];
             _outside = new int[capacity];
+            Array.Fill(_heads, -1);
+            _usedCells = new int[Math.Min(capacity, _heads.Length)];
         }
         /// <summary>移动系统结束或生成实体后调用。一次下一次查询重建，共享只读索引，不共享查询结果。</summary>
         public void InvalidateSpatial()
@@ -105,7 +113,9 @@ namespace RevGame.Endless
                 ["deathTotalMs"] = _stageTicks[2] * millisecondsPerTick,
                 ["movementMaxMs"] = _stagePeakTicks[0] * millisecondsPerTick,
                 ["combatMaxMs"] = _stagePeakTicks[1] * millisecondsPerTick,
-                ["deathMaxMs"] = _stagePeakTicks[2] * millisecondsPerTick
+                ["deathMaxMs"] = _stagePeakTicks[2] * millisecondsPerTick,
+                ["clearedBucketHeads"] = _clearedBucketHeads,
+                ["fullClearEquivalentHeads"] = SpatialBuilds * _heads.Length
             };
         }
 #endif
@@ -116,11 +126,15 @@ namespace RevGame.Endless
             {
                 return;
             }
-            // 敌群空间版本变化后重建格头与外场列表，保留数组容量以便下次查询。
-            for (int i = 0; i < _heads.Length; i++)
+            // 清掉上次使用的链表头。原先是每次处理 4096 个格头，即使敌人只挤在外围几个桶。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _clearedBucketHeads += _usedCellCount;
+#endif
+            for (int i = 0; i < _usedCellCount; i++)
             {
-                _heads[i] = -1;
+                _heads[_usedCells[i]] = -1;
             }
+            _usedCellCount = 0;
             _outsideCount = 0;
             int count = Horde.ActiveCount;
             for (int cursor = 0; cursor < count; cursor++)
@@ -140,7 +154,13 @@ namespace RevGame.Endless
                     continue;
                 }
                 int cell = y * GridSide + x;
-                _next[slot] = _heads[cell];
+                int head = _heads[cell];
+                if (head < 0)
+                {
+                    // 本次重建首次触桶。后续实体只链接到原头，不重复登记这个桶。
+                    _usedCells[_usedCellCount++] = cell;
+                }
+                _next[slot] = head;
                 _heads[cell] = slot;
             }
             _spatialReady = true;

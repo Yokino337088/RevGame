@@ -243,6 +243,8 @@ namespace RevGame.Board
             // Allies存敌方友军，Players存玩家，BossVictims存一次Boss评分目标。
             // 拆成三个列表是防止辅助查询把外层仍在遍历的名单清掉，而不是三份全局缓存。
             internal readonly List<Piece> Allies = new List<Piece>(81), Players = new List<Piece>(81), BossVictims = new List<Piece>(81);
+            /// <summary>Boss 方形寻靶的整数工作表。额外一行一列容纳右侧与上侧的差分边界，每次寻靶完整清零。</summary>
+            internal readonly int[] BossSquareDensity;
             // 整队名单与移动/补子评分名单分开，嵌套辅助查询不会覆盖正在遍历的候选。
             // 远程整队的实盘候选名单，按Id稳定排序；与移动评分的Allies/Hits分开。
             internal readonly List<Piece> FormationRanged = new List<Piece>(81);
@@ -281,6 +283,7 @@ namespace RevGame.Board
             {
                 _size = size;
                 Distances = new int[size, size];
+                BossSquareDensity = new int[(size + 1) * (size + 1)];
             }
             /// <summary>源棋盘回合重置/离场时断开全部旧棋引用，保留容器容量与试盘本身，防止串局。</summary>
             internal void Clear()

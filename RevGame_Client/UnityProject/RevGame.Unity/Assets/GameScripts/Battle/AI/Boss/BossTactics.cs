@@ -143,6 +143,8 @@ namespace RevGame.Battle
                 case BossSkillKind.Bombard:
                     {
                         // 在离 Boss 至少两格的地方找“人最密集”的 3×3 区域。
+                        int[] counts = BuildSquareDensity(board, 1, def.Radius);
+                        int stride = board.Size + 1;
                         int bestCount = 0;
                         BoardPos center = boss.Pos;
                         for (int y = 0; y < board.Size; y++)
@@ -155,12 +157,10 @@ namespace RevGame.Battle
                                 {
                                     continue;
                                 }
-                                victims.Clear();
-                                CollectInSquare(board, cell, 1, def.Radius, victims);
-
-                                if (victims.Count > bestCount)
+                                int count = counts[y * stride + x];
+                                if (count > bestCount)
                                 {
-                                    bestCount = victims.Count;
+                                    bestCount = count;
                                     center = cell;
                                 }
                             }
@@ -191,9 +191,9 @@ namespace RevGame.Battle
                     {
                         // 枚举所有放得下 Boss 整个身体的空位，挑“落地爆炸能炸到最多人”的那个。
                         // 已经被围在中间时（身边人多）不急着走：用横扫更划算，所以减去当前身边人数。
-                        victims.Clear();
-                        CollectInSquare(board, boss.Pos, boss.Size, def.Radius, victims);
-                        int here = victims.Count;
+                        int[] counts = BuildSquareDensity(board, boss.Size, def.Radius);
+                        int stride = board.Size + 1;
+                        int here = counts[boss.Pos.Y * stride + boss.Pos.X];
                         int bestCount = 0;
                         BoardPos destination = boss.Pos;
                         for (int y = 0; y <= board.Size - boss.Size; y++)
@@ -202,18 +202,13 @@ namespace RevGame.Battle
                             {
                                 var pos = new BoardPos(x, y);
 
-                                if (pos == boss.Pos || !board.CanFit(pos, boss.Size, GameSide.Enemy, boss, respectEnemyEyes: false))
+                                int count = counts[y * stride + x];
+                                if (count <= bestCount || pos == boss.Pos || !board.CanFit(pos, boss.Size, GameSide.Enemy, boss, respectEnemyEyes: false))
                                 {
                                     continue;
                                 }
-                                victims.Clear();
-                                CollectInSquare(board, pos, boss.Size, def.Radius, victims);
-
-                                if (victims.Count > bestCount)
-                                {
-                                    bestCount = victims.Count;
-                                    destination = pos;
-                                }
+                                bestCount = count;
+                                destination = pos;
                             }
                         }
                         if (bestCount == 0)
@@ -261,6 +256,49 @@ namespace RevGame.Battle
             }
             return false;
         }
+        /// <summary>
+        /// 按目标身体反推哪些候选左下格能命中，用矩形差分一次生成全盘命中数。
+        /// 工作表归本棋盘，步幅为棋盘边长加一。只在本次同步选点内读取，下一次调用会覆盖。
+        /// </summary>
+        internal static int[] BuildSquareDensity(BoardModel board, int size, int radius)
+        {
+            int[] counts = board.Tactics.BossSquareDensity;
+            Array.Clear(counts, 0, counts.Length);
+            int stride = board.Size + 1;
+            int leftReach = size - 1 + radius;
+            foreach (Piece piece in board.Pieces)
+            {
+                if (piece.Side != GameSide.Player || !piece.IsAlive || piece.BossHidden)
+                {
+                    continue;
+                }
+
+                // 精确对应 RectGap <= radius。目标多格身体只加一次，不按占据的格子数加权。
+                int left = Math.Max(0, piece.Pos.X - leftReach);
+                int bottom = Math.Max(0, piece.Pos.Y - leftReach) * stride;
+                int right = Math.Min(board.Size, piece.Pos.X + piece.Size + radius);
+                int top = Math.Min(board.Size, piece.Pos.Y + piece.Size + radius) * stride;
+                counts[bottom + left]++;
+                counts[bottom + right]--;
+                counts[top + left]--;
+                counts[top + right]++;
+            }
+
+            // 向右累加本行边界，再叠上一行。最后一列和最后一行只是封边，不是候选。
+            for (int y = 0; y < board.Size; y++)
+            {
+                int row = y * stride;
+                int horizontal = 0;
+                for (int x = 0; x < board.Size; x++)
+                {
+                    int slot = row + x;
+                    horizontal += counts[slot];
+                    counts[slot] = horizontal + (y == 0 ? 0 : counts[slot - stride]);
+                }
+            }
+            return counts;
+        }
+
         /// <summary>
         /// 收集“与某块区域隔不超过 radius 格”的我方棋子（方形范围，切比雪夫距离）。
         /// result 由调用方复用，本方法会先清空它。

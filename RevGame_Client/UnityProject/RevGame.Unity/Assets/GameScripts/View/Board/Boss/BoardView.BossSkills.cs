@@ -147,18 +147,41 @@ namespace RevGame.View
             BoardPos focus = info.Kind == BossSkillKind.Bombard
                 ? (info.Index % 3 == 0 ? info.A : info.Index % 3 == 1 ? info.B : info.C)
                 : info.Kind == BossSkillKind.BlinkBlast || exclusive ? info.A : info.Origin;
+            float started = Time.time;
+            if (coverage.HasValue)
+            {
+                BossTileCoverage cells = coverage.Value;
+                for (int y = 0; y < Consts.BoardSize; y++)
+                {
+                    int row = cells.Row(y);
+                    while (row != 0)
+                    {
+                        int x = BossTileCoverage.TakeFirstColumn(ref row);
+                        int index = y * Consts.BoardSize + x;
+                        // 已加载的格子是按行排列的连续前缀。创建未完成时仍只播放已有格子。
+                        if (index >= _cells.Count)
+                        {
+                            return;
+                        }
+                        QueueBossWaveTile(_cells[index], focus, tint, started);
+                    }
+                }
+                return;
+            }
             foreach (BoardCellView cell in _cells)
             {
-                BoardPos pos = cell.Position;
-                bool affected = coverage.HasValue ? coverage.Value.Contains(pos) : CommonBossTileAffected(info, focus, pos);
-                if (!affected)
+                if (CommonBossTileAffected(info, focus, cell.Position))
                 {
-                    continue;
+                    QueueBossWaveTile(cell, focus, tint, started);
                 }
-                // 9×9棋盘最远延迟限制为0.24秒，远处棋格也能及时响应；每格碰撞与数据坐标完全不变。
-                float delay = Mathf.Min(.24f, (Mathf.Abs(pos.X - focus.X) + Mathf.Abs(pos.Y - focus.Y)) * .024f);
-                QueueSkillTile(cell, tint, .88f, delay);
             }
+        }
+        /// <summary>给一个确认命中的格面登记表现。整招共用开始秒数，并保留按距离传播的相位。</summary>
+        private void QueueBossWaveTile(BoardCellView cell, BoardPos focus, Color tint, float started)
+        {
+            BoardPos pos = cell.Position;
+            float delay = Mathf.Min(.24f, (Mathf.Abs(pos.X - focus.X) + Mathf.Abs(pos.Y - focus.Y)) * .024f);
+            QueueSkillTile(cell, tint, .88f, delay, started);
         }
         /// <summary>原始九招没有逐格Contains，此处只计算“震动落在哪些格”的视觉集合，不参与结算。</summary>
         private static bool CommonBossTileAffected(BossSkillInfo info, BoardPos focus, BoardPos pos)

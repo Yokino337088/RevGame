@@ -529,6 +529,9 @@ namespace RevGame.Endless
         /// <summary>同步棋子。</summary>
         private void SyncPieces(EndlessService service)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.SyncPieces");
+#endif
             _remove.Clear();
             foreach (var pair in _pieces)
             {

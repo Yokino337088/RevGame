@@ -26,6 +26,33 @@ namespace RevGame.View
             _upper = upper;
         }
 
+        /// <summary>两个分段都无命中时直接跳过网格准备。</summary>
+        internal bool IsEmpty => (_lower | _upper) == 0;
+
+        /// <summary>移除非零行的最左命中位并返回列号。输入最多九列，调用者在零行上跳过此方法。</summary>
+        internal static int TakeFirstColumn(ref int row)
+        {
+            // 二进制补码分离最低位，移除后其余列仍按从左到右的顺序读取。
+            int first = row & -row;
+            row ^= first;
+            if (first == 256)
+            {
+                return 8;
+            }
+            int column = 0;
+            if (first >= 16)
+            {
+                first >>= 4;
+                column += 4;
+            }
+            if (first >= 4)
+            {
+                first >>= 2;
+                column += 2;
+            }
+            return column + (first >> 1);
+        }
+
         /// <summary>取得有效棋盘行的覆盖位，最低位对应本行第 0 列。</summary>
         internal int Row(int y)
         {

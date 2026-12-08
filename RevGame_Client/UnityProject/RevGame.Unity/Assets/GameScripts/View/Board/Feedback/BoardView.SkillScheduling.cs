@@ -1,5 +1,8 @@
 // 技能格面的分帧装配：只排显示工作，不排伤害。队列由当前棋盘拥有，换阶段立即清空。
 using RevGame.Core;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Revolution;
+#endif
 using UnityEngine;
 
 namespace RevGame.View
@@ -37,11 +40,11 @@ namespace RevGame.View
             get; private set;
         }
 
-        /// <summary>登记 Boss 格面请求，重复影响同一格时使用该层最新的视觉请求。</summary>
-        private void QueueSkillTile(BoardCellView cell, Color tint, float duration, float delay)
+        /// <summary>以整招的统一起点登记格面。重复影响同一格时使用本层最新请求。</summary>
+        private void QueueSkillTile(BoardCellView cell, Color tint, float duration, float delay, float started)
         {
             int index = cell.Position.Y * Consts.BoardSize + cell.Position.X;
-            SetPendingSkillTile(index, new SkillTileRequest { Cell = cell, Tint = tint, Started = Time.time, Delay = delay, Duration = duration, Pending = true });
+            SetPendingSkillTile(index, new SkillTileRequest { Cell = cell, Tint = tint, Started = started, Delay = delay, Duration = duration, Pending = true });
         }
 
         /// <summary>登记区域波动格面请求，与 Boss 格面分别拥有各自的槽。</summary>
@@ -75,6 +78,9 @@ namespace RevGame.View
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Feedback.SkillTiles");
+#endif
 
             double started = Time.realtimeSinceStartupAsDouble;
             for (int visited = 0; visited < _skillTiles.Length; visited++)

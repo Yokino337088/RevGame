@@ -523,6 +523,7 @@ namespace RevGame.Endless
         public static object CheckEcsRules()
         {
             var passed = new List<string>();
+            CheckSpatialBucketReuse(passed);
             string previousSave = _isolatedSave;
             try
             {
@@ -582,6 +583,33 @@ namespace RevGame.Endless
             {
                 _isolatedSave = previousSave;
             }
+        }
+
+        /// <summary>逐次验证同桶、跨桶、外场、清空和槽复用，避免只验证静态索引遗漏旧桶头。</summary>
+        private static void CheckSpatialBucketReuse(List<string> passed)
+        {
+            var world = new EndlessEcsWorld(3);
+            var result = new List<int>(3);
+            world.Horde[0] = new EndlessHorde { active = true, id = 1, hp = 10, maxHp = 10, x = 1, y = 1 };
+            world.Horde[1] = new EndlessHorde { active = true, id = 2, hp = 10, maxHp = 10, x = 1, y = 1 };
+            world.Query(0, 0, 2, 2, result);
+            Check(result.Count == 2 && result[0] == 0 && result[1] == 1, "同桶占位只登记一次，保留槽顺序", passed);
+
+            world.Horde[0] = new EndlessHorde { active = true, id = 1, hp = 10, maxHp = 10, x = 8, y = 8 };
+            world.Horde[1] = new EndlessHorde { active = true, id = 2, hp = 10, maxHp = 10, x = 38, y = 40 };
+            world.Query(0, 0, 2, 2, result);
+            Check(result.Count == 0, "离开旧桶的最后一个敌人不留旧链表头", passed);
+            world.Query(7, 7, 9, 9, result);
+            Check(result.Count == 1 && result[0] == 0, "移动后只从新桶查到该敌人", passed);
+            world.Query(37, 39, 39, 41, result);
+            Check(result.Count == 1 && result[0] == 1, "外场补扫不受稀疏清桶影响", passed);
+
+            world.Horde.Clear();
+            world.Query(-50, -50, 50, 50, result);
+            Check(result.Count == 0, "清空并重建时旧格内和外场都不再返回实体", passed);
+            world.Horde[1] = new EndlessHorde { active = true, id = 3, hp = 10, maxHp = 10, x = 1, y = 1 };
+            world.Query(0, 0, 2, 2, result);
+            Check(result.Count == 1 && result[0] == 1, "重新占用旧格和旧槽不会接回上一轮的节点", passed);
         }
 
         /// <summary>核对外围待死亡槽在写入、跨字查询、恢复和真实连锁结算后的状态，并测无死亡查询成本。</summary>

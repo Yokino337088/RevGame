@@ -111,7 +111,7 @@ namespace RevGame.Endless
                 EndlessDragInput.Cancel();
                 return EndlessDragInput.State();
             }, owner: Owner);
-            RevRuntimeAutomation.Register("endless.ecs-rules", "隔离验证80格部署、一格升星、盘外Boss总预算与存档", Empty, _ => EndlessService.CheckEcsRules(), owner: Owner);
+            RevRuntimeAutomation.Register("endless.ecs-rules", "隔离验证80格部署、一格升星、盘外Boss总预算、空间桶复用与存档", Empty, _ => EndlessService.CheckEcsRules(), owner: Owner);
 #if UNITY_EDITOR
             RevRuntimeAutomation.Register("endless.horde-presentation-check", "隔离验证敌潮插值、生命周期及顶点外观流复用", Empty, _ => EndlessHordePresentationChecks.Run(), owner: Owner);
             RevRuntimeAutomation.Register("endless.horde-geometry-benchmark", "对照敌潮 CPU 串行与并行顶点准备，核对真实 Mesh 的位置和外观", Empty,
