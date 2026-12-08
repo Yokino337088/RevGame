@@ -125,7 +125,7 @@ namespace RevGame.UI
                 if (version == _modeRequestVersion && CanPresentModeEntry(flow))
                 {
                     RevLog.Warn(_loadingModeTitle + "入口打开失败：" + error.Message, "RevGame");
-                    _modeError = new GameConfirmation(entry, "暂时无法打开" + _loadingModeTitle,
+                    _modeError = new GameConfirmation("暂时无法打开" + _loadingModeTitle,
                         "请关闭提示，再点击入口重试。", null, "关闭", null);
                 }
             }

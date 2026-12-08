@@ -167,12 +167,6 @@ namespace RevGame.Endless
             return true;
         }
 
-        /// <summary>给 HUD 的结算警告复用旧的中间选项样式。</summary>
-        public Button MiddleStyle => _middle;
-
-        /// <summary>给 HUD 的结束确认复用旧的右侧选项样式。</summary>
-        public Button RightStyle => _right;
-
         /// <summary>通知当前宿主处理意图，Part 自身不改变对局、存档或切场。</summary>
         private void Send(EndlessModalCommand command)
         {

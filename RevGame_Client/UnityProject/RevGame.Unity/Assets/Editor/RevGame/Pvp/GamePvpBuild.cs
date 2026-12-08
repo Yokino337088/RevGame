@@ -243,12 +243,7 @@ namespace RevGame.Editor
                 Label("text", invite, "棋友邀请", .25f, .45f, .75f, .70f, 36);
                 Button("accept", invite, "接受邀请", .28f, .30f, .48f, .40f, 32);
                 Button("decline", invite, "暂不接受", .52f, .30f, .72f, .40f, 32);
-                RectTransform confirm = Modal("confirm", root.transform);
-                Label("text", confirm, "确定吗？", .25f, .45f, .75f, .70f, 36);
-                Button("yes", confirm, "确定", .28f, .30f, .48f, .40f, 32);
-                Button("no", confirm, "继续对局", .52f, .30f, .72f, .40f, 32);
                 invite.gameObject.SetActive(false);
-                confirm.gameObject.SetActive(false);
                 scoring.gameObject.SetActive(false);
                 result.gameObject.SetActive(false);
                 ConfigureMatchHud(root.transform);

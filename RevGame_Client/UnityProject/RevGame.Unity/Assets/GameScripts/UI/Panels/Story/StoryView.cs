@@ -291,7 +291,7 @@ namespace RevGame.UI
             int version = _version;
             var flow = RevServices.GetRequired<RevGame.Flow.GameFlow>();
             bool startPractice = flow.CanSkipOpeningToPractice;
-            _skipConfirmation = new GameConfirmation(_skip.GetComponent<Button>(),
+            _skipConfirmation = new GameConfirmation(
                 startPractice ? "直接进入棋盘教学？" : "跳过剩余剧情？",
                 startPractice ? "跳过序章和教学对白，直接练习落子和移动。" : "跳过后将结束这一段阅读。",
                 startPractice ? "开始练习" : "跳过剧情", "继续阅读", () =>

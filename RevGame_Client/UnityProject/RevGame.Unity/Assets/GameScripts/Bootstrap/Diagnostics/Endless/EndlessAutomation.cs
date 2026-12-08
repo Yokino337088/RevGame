@@ -274,6 +274,8 @@ namespace RevGame.Endless
                 ["seconds"] = r?.seconds ?? 0, ["heart"] = r?.heart ?? 0, ["score"] = r?.score ?? 0,
                 ["players"] = s.PlayerCount(), ["hand"] = r?.hand.Count ?? 0, ["horde"] = r == null ? 0 : s.HordeCount(),
                 ["level"] = r?.level ?? 0, ["kills"] = r?.kills ?? 0, ["circuit"] = r?.circuit ?? 0,
+                ["experience"] = r?.xp ?? 0, ["experienceNeeded"] = r == null ? 0 : s.ExperienceNeeded(),
+                ["experienceView"] = RevUI.Get<EndlessHudPanel>()?.ExperienceViewForCheck(),
                 ["wave"] = s.WaveNumber, ["boons"] = s.BoonCount, ["bossKills"] = r?.bossKills ?? 0, ["cardPlays"] = s.CardPlaySerial, ["cardAction"] = s.LastCardAction, ["cardTarget"] = s.LastCardTarget,
                 ["selectedCard"] = r?.selectedCard ?? -1, ["selectedUnit"] = r?.selectedUnit ?? -1,
                 ["isolated"] = s.Isolated, ["settled"] = r?.settled ?? false, ["random"] = r?.random ?? 0,

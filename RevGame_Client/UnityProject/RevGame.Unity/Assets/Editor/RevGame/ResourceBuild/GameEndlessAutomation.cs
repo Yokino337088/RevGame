@@ -26,6 +26,25 @@ namespace RevGame.Editor
             };
         }
 
+        /// <summary>调用固定预制体配方，更新通用弹窗、无尽经验条和围棋对局的迁移节点。</summary>
+        [RevAutomationAction("game.message-box.art", Environment = "edit", Keys = new string[0],
+            Description = "保存共用确认框和无尽经验条，更新围棋对局中已迁移的节点")]
+        public static object ConfigureMessageBox(RevAutomationRequest request)
+        {
+            try
+            {
+                return new Result
+                {
+                    text = (string)Type.GetType("RevGame.Editor.GameMessageBoxBuild, Assembly-CSharp-Editor", true)
+                        .GetMethod("Configure").Invoke(null, null)
+                };
+            }
+            catch (System.Reflection.TargetInvocationException error)
+            {
+                throw new InvalidOperationException(error.InnerException?.Message ?? error.Message, error);
+            }
+        }
+
         [RevAutomationAction("game.endless.publish", Environment = "edit", Keys = new string[0], Description = "通过项目已有发布入口复制已构建PC资源到StreamingAssets")]
         public static object Publish(RevAutomationRequest request)
         {

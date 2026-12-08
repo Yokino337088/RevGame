@@ -43,7 +43,7 @@ namespace RevGame.Pvp
             "tutorialControls/tutorialPass", "tutorialControls/tutorialConfirmScore"
         };
 
-        /// <summary>对局确认和邀请共用的新版卡片，由 PvpPanel 预制体引用对战图集中的正式图片。</summary>
+        /// <summary>联机邀请专用卡片，由对局预制体引用对战图集中的正式图片。</summary>
         [SerializeField] private Sprite dialogCardSprite;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -58,12 +58,12 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>绑定结果底色和两张小窗的卡片、输入面，再读取设计坐标和全屏背景路径。</summary>
+        /// <summary>绑定结果底色和联机邀请小窗，再读取设计坐标和全屏背景路径。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "controls/resign", "controls/hint", "controls/toggleHints",
                 "scoring/resume", "result/replayPrevious", "result/replayNext", "result/replayExit", "result/newGame",
-                "controls/back", "confirm/yes", "confirm/no", "controls/agentSettings", "controls/agent");
+                "controls/back", "controls/agentSettings", "controls/agent");
             GameMobileLayout.UseBlackBackdrop(_defeat.transform.Find("backdrop").GetComponent<Image>());
             BindOutcomeTitle();
             BindAnalysisHud();
@@ -72,11 +72,10 @@ namespace RevGame.Pvp
             BindDuelTestButton();
 #endif
             BindDialogCard(_invite, _invitationText, dialogCardSprite);
-            BindDialogCard(_confirm, _confirmText, dialogCardSprite);
             // 动态按钮先创建，再捕获设计锚点。横向仍按侧栏展开，平板多出的高度由上下边缘控件使用。
             GameMobileLayout.EnableBoardFrame(transform, LeftSidebarPaths, RightSidebarPaths,
                 TopAnchorPaths, BottomAnchorPaths, "outcomeBackdrop", "defeat/backdrop",
-                "invite/" + GameMobileLayout.ViewportVeil, "confirm/" + GameMobileLayout.ViewportVeil);
+                "invite/" + GameMobileLayout.ViewportVeil);
         }
 
         /// <summary>在小窗的正文和按钮后放置新版卡片，框外由全屏透明面拦截对棋盘的点击。</summary>
@@ -242,10 +241,6 @@ namespace RevGame.Pvp
         [RevBind("result/replayExit/label")] private Text _replayExitLabel;
         /// <summary>终局右侧按钮标题，和可复用的对战类型保持一致。</summary>
         [RevBind("result/newGame/label")] private Text _newGameLabel;
-        /// <summary>预制体中 confirm 对应的确认节点，由面板在绑定阶段取得。</summary>
-        [RevBind("confirm")] private GameObject _confirm;
-        /// <summary>预制体中 confirm/text 的文字控件，用来显示确认。</summary>
-        [RevBind("confirm/text")] private Text _confirmText;
 
         /// <summary>预制体中 controls/agent/label 的文字控件，用来显示 AI 助手标签。</summary>
         [RevBind("controls/agent/label")] private Text _agentLabel;
@@ -282,6 +277,8 @@ namespace RevGame.Pvp
         private RevPopupQueue _confirmationQueue;
         /// <summary>当前确认窗口的唯一请求，过期按钮不能完成下一项。</summary>
         private RevPopupRequest _visibleConfirmation;
+        /// <summary>当前对局票据持有的共用确认窗口，阶段变化和对局退场会撤销它。</summary>
+        private GameConfirmation _confirmationDialog;
         /// <summary>跟踪对战界面的开场是否成立。</summary>
         private bool _opening;
         /// <summary>保存租约版本，供对战界面读取。</summary>
@@ -303,7 +300,7 @@ namespace RevGame.Pvp
         {
             get
             {
-                return (_confirm != null && _confirm.activeSelf) || (_invite != null && _invite.activeSelf) ||
+                return _confirmationDialog?.IsOpen == true || (_invite != null && _invite.activeSelf) ||
                     (_outcomeBackdrop != null && _outcomeBackdrop.activeSelf) || DefeatVisible || !_battleVisible || _battleTransition;
             }
         }
@@ -322,7 +319,6 @@ namespace RevGame.Pvp
             _feedback = string.Empty;
             _confirmationQueue = new RevPopupQueue();
             _visibleConfirmation = null;
-            Show(_confirm, false);
             ResetMatchFeedback();
             BindRoomCommands();
             // 文字每秒五次足够读秒显示；网络收包由独立的 PvP Logic 轮询，不能依赖面板是否显示。
@@ -594,7 +590,7 @@ namespace RevGame.Pvp
             EnqueueConfirmation(key, text, action, priority, "Battle", 10).Forget();
         }
 
-        /// <summary>显示和隐藏沿用现有确认控件。返回调度结果供运行期和验收检查。</summary>
+        /// <summary>保留对局的优先级与阶段校验，使用共用窗口收答；两层票据都按自己的身份结案。</summary>
         private async RevTask<RevPopupStatus> EnqueueConfirmation(string key, string text, Action action,
             int priority, string phase, double waitSeconds)
         {
@@ -602,14 +598,18 @@ namespace RevGame.Pvp
             RevPopupRequest request = _confirmationQueue.Enqueue(key, phase, priority, waitSeconds, shown =>
             {
                 _visibleConfirmation = shown;
-                Set(_confirmText, text);
-                Show(_confirm, true);
+                RevPopupQueue queue = _confirmationQueue;
+                _confirmationDialog = new GameConfirmation("确认操作", text, "确定", "继续对局",
+                    () => queue.TryComplete(shown, true),
+                    () => queue.TryComplete(shown, false),
+                    () => queue.Cancel(shown));
             }, hidden =>
             {
                 if (_visibleConfirmation == hidden)
                 {
                     _visibleConfirmation = null;
-                    Show(_confirm, false);
+                    _confirmationDialog?.Dispose();
+                    _confirmationDialog = null;
                 }
             });
             RevPopupStatus status = await request.WaitAsync();
@@ -738,20 +738,6 @@ namespace RevGame.Pvp
             {
                 _feedback = flow.LastError;
             }
-        }
-
-        /// <summary>完成当前票据；队列先隐藏确认窗口，再通知业务。</summary>
-        [RevButtonClick("yes")]
-        private void ConfirmYes()
-        {
-            _confirmationQueue?.TryComplete(_visibleConfirmation, true);
-        }
-
-        /// <summary>为当前票据提交拒绝，允许队列处理下一项。</summary>
-        [RevButtonClick("no")]
-        private void ConfirmNo()
-        {
-            _confirmationQueue?.TryComplete(_visibleConfirmation, false);
         }
 
         /// <summary>设置当前对战界面。</summary>

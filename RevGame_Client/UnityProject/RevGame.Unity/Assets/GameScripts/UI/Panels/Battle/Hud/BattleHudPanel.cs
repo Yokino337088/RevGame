@@ -74,9 +74,6 @@ namespace RevGame.UI
         /// <summary>由面板绑定阶段填入的数量文字控件引用。</summary>
         [RevBind]
         private Text _countText;
-        /// <summary>由面板绑定阶段填入的大厅按钮控件引用。</summary>
-        [RevBind]
-        private Button _btnHome;
         /// <summary>由面板绑定阶段填入的首领文字控件引用。</summary>
         [RevBind]
         private Text _bossText;
@@ -380,7 +377,7 @@ namespace RevGame.UI
         [RevButtonClick("btnHome")]
         private void OnHome()
         {
-            RevServices.GetRequired<Flow.GameFlow>().RequestBattleExit(_btnHome);
+            RevServices.GetRequired<Flow.GameFlow>().RequestBattleExit();
         }
 
         /// <summary>关闭本轮 HUD，清除其退场提示、提示池和界面事件。</summary>

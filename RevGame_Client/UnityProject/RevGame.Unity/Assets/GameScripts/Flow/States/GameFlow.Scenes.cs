@@ -182,14 +182,14 @@ namespace RevGame.Flow
         private GameConfirmation _battleExitConfirmation;
 
         /// <summary>HUD 请求确认当前章节退场；重复请求沿用已打开的确认框。</summary>
-        internal void RequestBattleExit(Button style)
+        internal void RequestBattleExit()
         {
             if (Screen != GameScreen.Battle || IsGameplayBlocked)
             {
                 return;
             }
             var battle = RevServices.GetRequired<IBattleService>();
-            _battleExitConfirmation = new GameConfirmation(style, "返回主界面？",
+            _battleExitConfirmation = new GameConfirmation("返回主界面？",
                 $"第 {battle.Chapter} 章 · 第 {battle.Round} 回合\n返回大厅后，本章将从第 1 回合重新开始。",
                 "返回大厅", "继续挑战", () => ReturnHome());
         }

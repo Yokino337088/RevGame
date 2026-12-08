@@ -1,149 +1,116 @@
 using System;
 using Revolution;
-using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>
-        /// 由当前业务面板持有的一次性确认框。复用宿主按钮的图和字体，透明输入层覆盖整个视口，内容在安全区内。
-    /// 确认和取消都会先收起遮挡；宿主退场或被销毁时可直接 Dispose。
-    /// </summary>
-    internal sealed class GameConfirmation : IDisposable
+    /// <summary>全局确认框队列，由启动宿主持有。所有业务共用一个可见窗口，退 Play 时统一撤销。</summary>
+    internal sealed class GameMessageBoxes : IDisposable
     {
-        /// <summary>挂在当前 UI 根画布末尾的整屏遮罩，关闭后置空。</summary>
-        private GameObject _overlay;
-        /// <summary>只在玩家点击确认时执行一次的业务请求。</summary>
-        private Action _confirm;
-        /// <summary>打开时取得的事件系统，关窗时用于恢复本次移动过的导航焦点。</summary>
-        private readonly EventSystem _events;
-        /// <summary>打开前选中的控件，已销毁或隐藏时无需恢复。</summary>
-        private readonly GameObject _previousSelection;
+        /// <summary>负责串行展示、等待过期和先关窗后交付结果。各业务仍管理自己的阶段与去重。</summary>
+        internal RevPopupQueue Queue { get; } = new RevPopupQueue();
 
-        /// <summary>业务用来去重和拦截底层玩法输入。关闭后立即为 false。</summary>
-        public bool IsOpen => _overlay != null && _overlay.activeSelf;
-
-        /// <summary>在宿主所在画布打开确认框，按钮仍走 Unity EventSystem 的实际点击与导航。</summary>
-        public GameConfirmation(Button style, string title, string message, string confirmLabel, string cancelLabel, Action confirm)
-        {
-            _confirm = confirm;
-            _events = EventSystem.current;
-            _previousSelection = _events == null ? null : _events.currentSelectedGameObject;
-
-            // 输入层放在实际根画布末尾，覆盖常驻面板和手牌。玩家只看见安全框内的内容卡。
-            Canvas canvas = style.GetComponentInParent<Canvas>().rootCanvas;
-            RectTransform overlay = AddRect("GameConfirmation", canvas.transform, 0f, 0f, 1f, 1f);
-            _overlay = overlay.gameObject;
-            GameMobileLayout.ClearInputSurface(overlay.gameObject.AddComponent<Image>());
-
-            RectTransform safe = AddRect("safeFrame", overlay, 0f, 0f, 1f, 1f);
-            safe.gameObject.AddComponent<RevUIAdaptiveLayout>()
-                .Configure(RevUIAdaptiveLayoutMode.FitDesignFrame, GameBattleLayout.DesignResolution);
-            RectTransform card = AddRect("card", safe, .23f, .29f, .77f, .71f);
-            Image background = card.gameObject.AddComponent<Image>();
-            background.color = new Color32(22, 38, 54, 255);
-            Outline border = card.gameObject.AddComponent<Outline>();
-            border.effectColor = new Color32(212, 175, 105, 218);
-            border.effectDistance = new Vector2(2f, -2f);
-
-            Text reference = style.GetComponentInChildren<Text>(true);
-            AddText("title", card, reference.font, title, new Color32(255, 221, 150, 255), 47, .08f, .72f, .92f, .94f);
-            AddText("message", card, reference.font, message, new Color32(247, 244, 232, 255), 34, .09f, .33f, .91f, .71f);
-            Button cancel = AddButton("cancel", card, style, reference, cancelLabel,
-                confirm == null ? .32f : .10f, confirm == null ? .68f : .45f, Dispose);
-            if (confirm != null)
-            {
-                Button accepted = AddButton("confirm", card, style, reference, confirmLabel, .55f, .90f, Accept);
-                cancel.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = accepted };
-                accepted.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = cancel };
-            }
-            else
-            {
-                // 只读战绩窗口只提供关闭；导航不能穿透到后面的新开按钮。
-                cancel.navigation = new Navigation { mode = Navigation.Mode.None };
-            }
-            if (_events != null)
-            {
-                _events.SetSelectedGameObject(cancel.gameObject);
-            }
-        }
-
-        /// <summary>先清除本次确认框再提交业务，避免连点重复消费。</summary>
-        private void Accept()
-        {
-            Action confirm = _confirm;
-            Dispose();
-            confirm?.Invoke();
-        }
-
-        /// <summary>关闭时先取消射线遮挡再销毁临时节点。重复调用安全，退场清理不会执行确认回调。</summary>
+        /// <summary>撤销还在等待的请求并关掉当前窗口。</summary>
         public void Dispose()
         {
-            _confirm = null;
-            if (_overlay == null)
+            Queue.Dispose();
+        }
+    }
+
+    /// <summary>业务持有的一次弹窗请求。有确认动作时显示两个按钮，只有说明时显示居中的关闭按钮。</summary>
+    public sealed class GameConfirmation : IDisposable
+    {
+        /// <summary>唯一拥有通用弹窗展示权的队列。</summary>
+        private readonly RevPopupQueue _queue;
+        /// <summary>本次请求的身份和状态，旧窗口无法结案下一条请求。</summary>
+        private readonly RevPopupRequest _ticket;
+        /// <summary>仅主动确认时执行，所有终态均会释放。</summary>
+        private Action _confirm;
+        /// <summary>仅主动点击取消时执行，供需要记录拒绝结果的业务使用。</summary>
+        private Action _cancel;
+        /// <summary>返回键、加载失败或等待过期时通知业务撤销；宿主主动释放时清掉该回调。</summary>
+        private Action _dismiss;
+
+        /// <summary>本次窗口的标题。</summary>
+        internal string Title { get; }
+        /// <summary>本次窗口的正文，保留调用方传入的换行。</summary>
+        internal string Message { get; }
+        /// <summary>右侧确认按钮标题。</summary>
+        internal string ConfirmLabel { get; }
+        /// <summary>取消按钮或单按钮提示的关闭标题。</summary>
+        internal string CancelLabel { get; }
+        /// <summary>窗体是否应提供确认按钮，由创建时的动作决定。</summary>
+        internal bool NeedsConfirmation { get; }
+        /// <summary>等待或显示时为真，宿主可以据此挡住重复提交和玩法输入。</summary>
+        public bool IsOpen => _ticket.Status == RevPopupStatus.Pending;
+        /// <summary>窗口已实际交付并且仍在显示本请求，供诊断读取。</summary>
+        internal bool IsVisible => RevUI.Get<GameMessageBoxPanel>()?.Displays(this) == true;
+
+        /// <summary>把这次独立的文案和动作送入通用队列。宿主离场时用 Dispose 撤销。</summary>
+        internal GameConfirmation(string title, string message, string confirmLabel, string cancelLabel,
+            Action confirm = null, Action cancel = null, Action dismiss = null)
+        {
+            Title = title;
+            Message = message;
+            ConfirmLabel = confirmLabel;
+            CancelLabel = cancelLabel;
+            NeedsConfirmation = confirm != null;
+            _confirm = confirm;
+            _cancel = cancel;
+            _dismiss = dismiss;
+            _queue = RevServices.GetRequired<GameMessageBoxes>().Queue;
+            _ticket = _queue.Enqueue(Guid.NewGuid().ToString("N"), null, 0, 20, Show, Hide);
+            DeliverResultAsync().Forget();
+        }
+
+        /// <summary>只让当前票据提交玩家选择。队列会先关闭界面，再交付结果。</summary>
+        internal void Choose(bool confirmed)
+        {
+            _queue.TryComplete(_ticket, confirmed && NeedsConfirmation);
+        }
+
+        /// <summary>系统返回或框架收回界面时取消，保留与主动拒绝的区分。</summary>
+        internal void Dismiss()
+        {
+            _queue.Cancel(_ticket);
+        }
+
+        /// <summary>宿主退场时释放回调和票据。不会执行玩家的确认或取消动作。</summary>
+        public void Dispose()
+        {
+            _confirm = _cancel = _dismiss = null;
+            Dismiss();
+        }
+
+        /// <summary>经框架加载唯一通用预制体。打开失败时取消对应票据，释放等待位和按钮动作。</summary>
+        private void Show(RevPopupRequest request)
+        {
+            RevUI.Open<GameMessageBoxPanel, GameConfirmation>(this, panel =>
             {
-                return;
-            }
+                if (panel == null && request.Status == RevPopupStatus.Pending)
+                {
+                    _queue.Cancel(request);
+                }
+            });
+        }
 
-            GameObject selected = _events == null ? null : _events.currentSelectedGameObject;
-            if (selected != null && selected.transform.IsChildOf(_overlay.transform))
+        /// <summary>队列切换活动票据前撤销在途开窗或关掉当前窗体。</summary>
+        private void Hide(RevPopupRequest request)
+        {
+            RevUI.Close<GameMessageBoxPanel>();
+        }
+
+        /// <summary>结案后清除委托再调用业务，避免回调重开窗口或连点造成重复执行。</summary>
+        private async RevTask DeliverResultAsync()
+        {
+            RevPopupStatus status = await _ticket.WaitAsync();
+            Action action = status switch
             {
-                _events.SetSelectedGameObject(_previousSelection != null && _previousSelection.activeInHierarchy ? _previousSelection : null);
-            }
-            _overlay.SetActive(false);
-            UnityEngine.Object.Destroy(_overlay);
-            _overlay = null;
-        }
-
-        /// <summary>复用游戏按钮的样式与交互反馈，并注册本次弹窗自己的点击动作。</summary>
-        private static Button AddButton(string name, Transform parent, Button style, Text reference, string label,
-            float left, float right, Action click)
-        {
-            RectTransform rect = AddRect(name, parent, left, .095f, right, .29f);
-            var source = (Image)style.targetGraphic;
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.sprite = source.overrideSprite;
-            image.type = source.type;
-            image.color = source.color;
-            Button button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.colors = style.colors;
-            button.onClick.AddListener(() => click());
-            ButtonFeedback.Attach(button);
-            AddText("label", rect, reference.font, label, reference.color, 32, .07f, .08f, .93f, .92f);
-            return button;
-        }
-
-        /// <summary>文字使用已有的游戏字体，并在既定矩形内换行缩放。</summary>
-        private static void AddText(string name, Transform parent, Font font, string content, Color color, int size,
-            float left, float bottom, float right, float top)
-        {
-            Text text = AddRect(name, parent, left, bottom, right, top).gameObject.AddComponent<Text>();
-            text.font = font;
-            text.text = content;
-            text.color = color;
-            text.fontSize = size;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.fontStyle = FontStyle.Bold;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 22;
-            text.resizeTextMaxSize = size;
-            text.supportRichText = false;
-            text.raycastTarget = false;
-        }
-
-        /// <summary>用父节点归一化锚点装配临时控件，并继承当前画布的 Unity 图层。</summary>
-        private static RectTransform AddRect(string name, Transform parent, float left, float bottom, float right, float top)
-        {
-            var node = new GameObject(name, typeof(RectTransform));
-            node.layer = parent.gameObject.layer;
-            var rect = (RectTransform)node.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(left, bottom);
-            rect.anchorMax = new Vector2(right, top);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            return rect;
+                RevPopupStatus.Confirmed => _confirm,
+                RevPopupStatus.Declined => _cancel,
+                _ => _dismiss
+            };
+            _confirm = _cancel = _dismiss = null;
+            action?.Invoke();
         }
     }
 }

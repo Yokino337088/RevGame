@@ -46,8 +46,6 @@ namespace RevGame.Endless
         [RevBind("best")] private Text _best;
         /// <summary>预制体中 resume 对应的续接节点，由面板在绑定阶段取得。</summary>
         [RevBind("resume")] private GameObject _resume;
-        /// <summary>现有开始按钮也提供确认框的字体和按钮样式。</summary>
-        [RevBind("start")] private Button _start;
         /// <summary>当前入口的替换确认或战绩查看窗，关闭入口时立即销毁。</summary>
         private GameConfirmation _entryDialog;
         /// <summary>读取存档时生成的入口摘要，入口关闭后随面板丢弃。</summary>
@@ -268,7 +266,7 @@ namespace RevGame.Endless
                 return;
             }
 
-            _entryDialog = new GameConfirmation(_start, "开始新的无尽挑战？",
+            _entryDialog = new GameConfirmation("开始新的无尽挑战？",
                 _savedRun.Description + "\n新局成功进入战场后会替换这份续档。",
                 "开始新局", "取消", () => BeginNewRun(formation, isolated));
         }
@@ -289,7 +287,7 @@ namespace RevGame.Endless
             }
             if (_savedRun.Settled)
             {
-                _entryDialog = new GameConfirmation(_start, "上局战绩", _savedRun.Description, null, "关闭", null);
+                _entryDialog = new GameConfirmation("上局战绩", _savedRun.Description, null, "关闭");
                 return;
             }
             RevServices.GetRequired<GameFlow>().EnterEndless(0, NormalDifficulty, 1, resume: true, isolated: Isolated);

@@ -51,6 +51,9 @@ namespace RevGame.Bootstrap
             // 结算与奖励是必经步骤，点遮罩不能把唯一的继续入口关掉。
             RevUISetting.ClickMaskClosesTop = false;
             RevInitialize.Initialize();
+            // 在玩法域创建前装配共用确认队列，避免首个开窗的玩法域接管全局队列。
+            RevServices.Register<UI.GameMessageBoxes>(_ => new UI.GameMessageBoxes(), owner: this);
+            RevServices.GetRequired<UI.GameMessageBoxes>();
             // 图集必须在任何面板/棋子加载前接上Unity回调；通过RevServices统一注销，重复Play不累积监听。
             RevServices.Register<View.GameSpriteAtlasService, View.GameSpriteAtlasService>(owner: this);
             // ★ 必须立刻取一次，强制现在就创建：RevServices 对 Register<I, T>() 是“懒创建”，不取就要等到第一次 GetRequired 才 new，

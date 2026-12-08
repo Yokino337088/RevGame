@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using DG.Tweening;
 using RevGame.Core;
@@ -52,8 +53,8 @@ namespace RevGame.Endless
         [RevBind("start/label")] private Text _startLabel;
         /// <summary>预制体中 level/label 的文字控件，用来显示关卡。</summary>
         [RevBind("level/label")] private Text _level;
-        /// <summary>预制体中 xpTrack/xpFill 对应的经验值填充节点，由面板在绑定阶段取得。</summary>
-        [RevBind("xpTrack/xpFill")] private RectTransform _xpFill;
+        /// <summary>经验条的填充图，渲染时按比例裁出纹理；旧版 AB 仍可按原来的宽度显示。</summary>
+        [RevBind("xpTrack/xpFill")] private Image _xpFill;
         /// <summary>现有预制体上的共用弹层节点。装配时把它交给节点级 Part。</summary>
         [RevBind("modal")] private GameObject _modal;
 
@@ -380,7 +381,7 @@ namespace RevGame.Endless
                 Punch(_levelRect, .18f);
             }
             _shownLevel = run.level;
-            TweenBar(ref _xpTween, _xpFill, Mathf.Clamp01((float)run.xp / Mathf.Max(1, Service.ExperienceNeeded())), ClearXpTween);
+            TweenExperience(Mathf.Clamp01((float)run.xp / Mathf.Max(1, Service.ExperienceNeeded())));
             Show(_start, arranging);
             if (arranging && !_startShown)
             {
@@ -680,7 +681,7 @@ namespace RevGame.Endless
         private void ConfirmFinish()
         {
             EndlessRun run = Service.Run;
-            _runConfirmation = new GameConfirmation(_runModal.RightStyle, "结算并结束本局？",
+            _runConfirmation = new GameConfirmation("结算并结束本局？",
                 "结算后会保留本局战绩，此局将无法继续。", "结算本局", "取消", () =>
                 {
                     if (ReferenceEquals(Service.Run, run) && run.phase == EndlessPhase.Paused)
@@ -701,7 +702,7 @@ namespace RevGame.Endless
                 return;
             }
             EndlessRun run = Service.Run;
-            _runConfirmation = new GameConfirmation(_runModal.MiddleStyle, "结算尚未保存完整",
+            _runConfirmation = new GameConfirmation("结算尚未保存完整",
                 "现在返回大厅，可能无法在大厅查看本次完整战绩。", "返回大厅", "留在本页", () =>
                 {
                     if (ReferenceEquals(Service.Run, run) && run.phase == EndlessPhase.Result)
@@ -829,6 +830,36 @@ namespace RevGame.Endless
         {
             _xpTween = null;
         }
+
+        /// <summary>把经验百分比从左到右裁进固定槽位，已有九宫格资源仍按原矩形宽度推进。</summary>
+        private void TweenExperience(float fraction)
+        {
+            if (_xpFill.type != Image.Type.Filled)
+            {
+                TweenBar(ref _xpTween, _xpFill.rectTransform, fraction, ClearXpTween);
+                return;
+            }
+            if (Mathf.Abs(_xpFill.fillAmount - fraction) < .001f)
+            {
+                return;
+            }
+            _xpTween?.Kill(false);
+            _xpTween = DOTween.To(() => _xpFill.fillAmount, value => _xpFill.fillAmount = value, fraction, .28f)
+                .SetEase(Ease.OutCubic).SetUpdate(true).OnKill(ClearXpTween);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取实际经验条素材和裁切量，供测试核对业务经验与 HUD 落屏。</summary>
+        internal object ExperienceViewForCheck()
+        {
+            return new Dictionary<string, object>
+            {
+                ["track"] = _xpFill.transform.parent.GetComponent<Image>().sprite.name,
+                ["fill"] = _xpFill.sprite.name,
+                ["fraction"] = _xpFill.type == Image.Type.Filled ? _xpFill.fillAmount : _xpFill.rectTransform.anchorMax.x
+            };
+        }
+#endif
         /// <summary>清理首领补间动画。</summary>
         private void ClearBossTween()
         {
@@ -871,6 +902,11 @@ namespace RevGame.Endless
             _heartTween?.Kill(false);
             _xpTween?.Kill(false);
             _bossTween?.Kill(false);
+            // 同一 HUD 可能重用。先清空经验条，再由新棋局第一次刷新落屏。
+            if (_xpFill.type == Image.Type.Filled)
+            {
+                _xpFill.fillAmount = 0f;
+            }
             RevUIAnim.Stop(_startBreath);
             _startBreath = RevUIAnimHandle.None;
             RevUIAnim.StopAllOf(this);

@@ -23,9 +23,9 @@ namespace RevGame.Pvp
             return new Dictionary<string, object>
             {
                 ["ready"] = BattleReady,
-                ["showing"] = _confirm.activeInHierarchy,
+                ["showing"] = _confirmationDialog?.IsVisible == true,
                 ["active"] = _visibleConfirmation?.Key ?? string.Empty,
-                ["text"] = _confirmText.text,
+                ["text"] = _confirmationDialog?.Message ?? string.Empty,
                 ["pending"] = _confirmationQueue?.PendingCount ?? 0
             };
         }

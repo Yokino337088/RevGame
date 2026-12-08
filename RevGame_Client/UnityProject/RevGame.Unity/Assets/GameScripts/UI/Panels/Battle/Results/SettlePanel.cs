@@ -105,7 +105,7 @@ namespace RevGame.UI
         /// <summary>通过远征共用退场确认离场，取消时保留结算窗口和当前回合。</summary>
         private void OnHomeClick()
         {
-            RevServices.GetRequired<Flow.GameFlow>().RequestBattleExit(_btnHome);
+            RevServices.GetRequired<Flow.GameFlow>().RequestBattleExit();
         }
     }
 }

@@ -150,7 +150,29 @@ namespace RevGame.Editor
         /// <summary>图标类节点：不拉伸，保持原比例。</summary>
         private static bool IsIcon(string name)
         {
-            return name == "pause" || name == "close" || name == "icon" || name == "modalClose";
+            return name == "pause" || name == "close" || name == "icon" || name == "modalClose"
+                || name == "xpTrack" || name == "xpFill";
+        }
+
+        /// <summary>把无尽经验轨道和填充装在原 HUD 节点上。固定槽位只裁填充，不压扁两端铜扣。</summary>
+        internal static void ConfigureExperienceBar(Transform root)
+        {
+            var rail = root.Find("xpTrack").GetComponent<Image>();
+            GameCombatUiBuild.ApplyArt(rail, "EndlessMenu/EndlessExperienceTrack", false);
+            RectTransform railRect = rail.rectTransform;
+            railRect.anchorMin = railRect.anchorMax = new Vector2(.5f, .892f);
+            railRect.anchoredPosition = Vector2.zero;
+            railRect.sizeDelta = new Vector2(768f, 34f);
+
+            var fill = railRect.Find("xpFill").GetComponent<Image>();
+            GameCombatUiBuild.ApplyArt(fill, "EndlessMenu/EndlessExperienceFill", false);
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fill.fillAmount = 0f;
+            fill.rectTransform.anchorMin = new Vector2(.04f, .34f);
+            fill.rectTransform.anchorMax = new Vector2(.96f, .66f);
+            fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
         }
 
         /// <summary>按节点名字决定用哪张图。名字约定写在这一处，生成器其余代码不用关心美术。</summary>
@@ -164,8 +186,10 @@ namespace RevGame.Editor
                 case "entry": return "UI_Pvp_imgBK";
                 case "top": return "UI_achieveItem_imgBK";
                 case "modal": case "tip": case "boss": case "banner": case "boon": return "UI_Tip_imgBK";
-                case "heartTrack": case "bossTrack": case "xpTrack": return "UI_Game_imgMobilityBK";
-                case "heartFill": case "bossFill": case "xpFill": return "UI_Game_imgEnemyMobility";
+                case "heartTrack": case "bossTrack": return "UI_Game_imgMobilityBK";
+                case "heartFill": case "bossFill": return "UI_Game_imgEnemyMobility";
+                case "xpTrack": return "EndlessMenu/EndlessExperienceTrack";
+                case "xpFill": return "EndlessMenu/EndlessExperienceFill";
                 case "start": case "level": case "resume": case "reroll": return "UI_Tavern_btnClose";
             }
             if (name.StartsWith("card", StringComparison.Ordinal))

@@ -291,6 +291,7 @@ namespace RevGame.Editor
                 // 与六章面板同一套共享材质：底板/按钮流光（ArcanePanel）、手牌与升级卡光泽（CardGleam）。
                 GameArcaneArtBuilder.StyleGeneratedPanel(root);
                 ConfigureModalArt(root.transform);
+                ConfigureExperienceBar(root.transform);
                 InstallCardDrag(root);
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab");
             }
