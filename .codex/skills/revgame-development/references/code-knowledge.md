@@ -21,7 +21,7 @@
 
 ## 用 GM 跑项目测试
 
-在开发态 Play 按 F10 或三指打开游戏内 GM 面板，搜完整指令名。AI 先用 RevMCP 的 `rev_discover` 查 `target: "gm"`，再按同名指令调用。既有指令沿用原名称。补登记的各玩法动作按 `测试/玩法组/原动作 ID` 命名，例如 `测试/远征/campaign.card.legal`。面板按顺序填写参数，AI 按实时签名填写 `arg0` 等字段。可选尾参可省略，中间可选参数用 `~` 跳过，数值用半角格式，开关用 `true` 或 `false`。完整清单见 `Bootstrap/Diagnostics/GameGmCommands.TestActions.cs`。跨帧指令接单后通过 `测试/跨帧状态` 核对 `done`、`success` 与 `result`。需要取消时执行 `测试/取消跨帧`，再等状态完成。
+在开发态 Play 按 F10 或三指打开游戏内 GM 面板，搜完整指令名。AI 先查 [GM 指令速查表](gm-quick-reference.md)。首次连接、换实例或未命中时，精确 `rev_discover` 核对当前注册。同一会话已核对的常用命令直接执行，RevMCP 仍校验实际签名。既有指令沿用原名称。补登记的各玩法动作按 `测试/玩法组/原动作 ID` 命名，例如 `测试/远征/campaign.card.legal`。面板按顺序填写参数，AI 按实时签名填写 `arg0` 等字段。可选尾参可省略，中间可选参数用 `~` 跳过，数值用半角格式，开关用 `true` 或 `false`。完整清单见 `Bootstrap/Diagnostics/GameGmCommands.TestActions.cs`。跨帧指令接单后通过 `测试/跨帧状态` 核对 `done`、`success` 与 `result`。需要取消时执行 `测试/取消跨帧`，再等状态完成。
 
 决斗回放用隔离 Play。进入 Play 前用项目 RevCLI 执行 `call game.story.test-arm --set flags=3`。整轮结束后退出 Play，再执行 `call game.story.test-disarm`。
 

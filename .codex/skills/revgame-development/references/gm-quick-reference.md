@@ -1,0 +1,46 @@
+# RevGame GM 指令速查
+
+按需求选下面的完整名字，再进入本次已绑定的 RevMCP 会话。GM（开发测试命令）使用 `target: "gm"`，结构化动作使用 `target: "game"`。表里的 `arg0` 对应 GM 面板第一栏，以此类推，`{}` 表示无参数。
+
+## 先找哪一项
+
+| 你想做什么 | 使用入口 | 参数与通过信号 |
+| --- | --- | --- |
+| 现在在哪个页面，有没有隔离，读条能否操作 | GM `RevGame/状态快照`，或动作 `game.snapshot` | `{}`。看 `screen`、`isolated`、`ready` 和 `error` |
+| 章节列表、哪个回合是 Boss、棋子类型 | GM `RevGame/章回目录` | `{}`。本表基准为六章，每章第 10 回合是 Boss |
+| 正常从大厅进选关和已解锁章节 | GM `RevGame/打开选关`、`RevGame/进入战斗` | 进入战斗传 `{"arg0":3}`。等快照进入 Battle 且可操作 |
+| 直达第三章第一回合，或跳到指定章回 | GM `RevGame/跳转章回` | 隔离测试。例 `{"arg0":3,"arg1":1}`。接单后读就绪 |
+| 直达某一章 Boss，先留在布阵 | GM `RevGame/进入Boss关卡` | 隔离测试。例 `{"arg0":6}`。随后核对第 10 回合 |
+| 目标章回真能操作了吗 | GM `RevGame/章回就绪`，或动作 `campaign.round.ready` | GM 传章、回合。动作例 `{"chapter":6,"round":10}`。读实际 `ready`、章回和错误 |
+| 固定本次测试的抽牌和敌阵 | GM `RevGame/固定测试种子` | 隔离大厅内传整数 `arg0`。换章前按该用例设置 |
+| Boss 开战前摆 20 枚一星弓箭手 | GM `RevGame/Boss布置20弓箭手` | `{}`。隔离 Boss 准备阶段、己方空盘。回读 20 枚 `Archer` 且仍在 Prepare |
+| 上六张弓箭手后直接开战 | GM `RevGame/六弓箭手开战` | `{}`。隔离正常准备阶段、六张手牌和六次额度，用满手牌并开战 |
+| 只给攻击加 50% | GM `RevGame/属性设置`，再 `RevGame/属性查询` | `{"arg0":50,"arg1":0,"arg2":0,"arg3":0}`，依次攻击、攻速、防御、生命。结束用 `RevGame/属性清除` |
+| 看手牌、阵容、敌人或 Boss 血量 | 动作 `campaign.board`，或 GM `RevGame/手牌`、`RevGame/棋子` | `{}`。分辨实际己方数量、活棋、敌方主将身份和 HP |
+| 定一张牌，找合法落点，真正落子 | GM `RevGame/指定手牌`、动作 `campaign.card.legal`、GM `RevGame/落子` | 替牌参数是原牌编号、棋种、星级。动作传返回的新 `cardId`。落子参数依次牌编号、X、Y |
+| 走正常开战、结算继续、选奖励 | GM `RevGame/开始战斗`、`RevGame/下一回合`、`RevGame/选奖励` | 前两条 `{}`。选奖励传 `arg0` 为 0 至 2；回读阶段或奖励结果 |
+| 湖面或冰面有没有生效，当前烘焙和纹理是什么 | 动作 `game.performance.background`，或 GM `测试/性能/game.performance.background` | `{}`。看 `available`、`bakeEnabled`、`flowDistance`、`iceUnderlay`。字段随运行包版本 |
+| 背景用实时和预烘做同一帧对拍 | 动作 `game.performance.background-bake` | 在已就绪隔离性能交火中，例 `{"enabled":true,"previewSeconds":10}`。`-1` 表示正常播放。退场走 `game.performance.cleanup` |
+| 网页平均 FPS、P95、最长帧 | 动作 `web.frames.start`、`web.frames.stop` | Revolution Edge 前台可见页。起停之间固定尺寸和玩法阶段，读取 `valid`。异常用 `web.frames.cancel` |
+| 只读网页视口、DPR 或游戏设备档 | 动作 `web.viewport`、GM `测试包/设备状态` | `{}`。对照可见性与设备档，实际绘制尺寸从采帧回执读 |
+| 从大厅开无尽隔离局 | GM `无尽/选择棋阵测试局`，或动作 `endless.enter` | GM 的 `arg0` 或动作的 `formation` 是 0 弩雨、1 炎环、2 守眼 |
+| 无尽当前阶段、背景时钟、开始或暂停 | 动作 `endless.state`、`endless.backdrop`；GM `无尽/开始迎战`、`无尽/暂停或继续` | `{}`。背景查询对应 `无尽/背景状态`。暂停是切换动作，先读阶段再用 |
+| 围棋对战局面或剧情卡在哪 | GM `围棋对战/状态`、`剧情/状态` | `{}`。AI 需要结构化结果时用 `pvp.state`、`story.state` |
+| 异步任务是否结束或取消 | GM `测试/跨帧状态`、`测试/取消跨帧` | 收到接单回执后等 `done=true`，再核对 `success` 和 `result` |
+| 结束测试回大厅 | GM `RevGame/返回主界面` | `{}`。流程接单后等 `game.snapshot` 的 `screen=Home` 且 `ready=true` |
+
+## 怎样省查询
+
+1. 第一次连接实际实例、切换包或标签文档、域重载，或表中没有明确命令时用 `rev_discover`。用 `target` 加完整名字的辨识词和小 `limit` 核对。相同实例已经核过，命中本表且知道参数，就直接用完整名 `rev_call`。显式搜索可以省，RevMCP 内置的实时校验照常执行。
+2. 同一实例的多步测试优先用一份 `rev_run`，把只读等待、后置断言和 `finally` 清理写在一起。页面重绑、场景就绪、修改局面和性能窗口结束仍要看当前回执。`until` 只用于已注册为只读的动作。
+3. 如果提示动作没注册、参数错或运行态不符，只重新发现这个名字，先核对页面或包版本、隔离开关和阶段。不要用旧目录替已连接实例决定权限，也不要重放结果未知的变更。
+
+例如「直达六章 Boss，20 弓箭手、攻击加 50%，开始计帧」可以先按表写下所有名字。等 `campaign.round.ready`，用 `campaign.board` 确认精确阵容并读回强化，再开始帧采样和正常开战。Boss 自然死亡及结算从实际盘面和快照断言，出错后先清理采样。
+
+## 维护与耗时边界
+
+新增或调整高频 GM 时同步更新对应意图、完整名字、参数、可运行环境和读回条件。常规注册查 `GameGmCommands*.cs`，动态 `测试/玩法组/action` 查 `GameGmCommands.TestActions.cs`，业务动作查相关模块的 `RevRuntimeAutomation.Register`。低频命令仍按实时目录定位，保持表小而好找。
+
+速查表减少人工或 AI 为猜名称另外发出的查找请求。当前桥接实现中，单次游戏/GM 调用仍会发现实时能力，用于校验注册、参数及权限。同一文档上的 `rev_run` 则复用计划已经取得的目录，重新绑定网页会刷新检查点。
+
+用当前 RevMCP 调度器做了 5 次同实例 GM 的离线对照，替换的只有传输端回执。每步先搜再执行、直接调用、合成一份计划，分别发起 **10、5、1 次能力查询**，三组均执行了 5 次 GM。这个对照只统计请求次数，实际耗时还受 Edge 桥接、地图加载和游戏等待影响。
