@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revolution UI 自适应同步验收</title>
+<style>
+:root { color-scheme:light; font-family: 'Microsoft YaHei UI', system-ui, sans-serif; color:#192833; background:#f1f4f6 }
+body { max-width:1160px; margin:0 auto; padding:32px clamp(16px,4vw,48px) }
+header, section { background:#fff; border:1px solid #d9e3e9; border-radius:14px; margin:18px 0; padding:24px }
+h1,h2 { margin:0 0 14px; line-height:1.3 }
+p,li,td,th { line-height:1.65 }
+a { color:#135e66 }
+.table { overflow-x:auto }
+table { border-collapse:collapse; width:100%; min-width:740px; text-align:left }
+td,th { border-bottom:1px solid #d9e3e9; padding:9px 12px; vertical-align:top }
+thead { background:#e7f2f1 }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr)); gap:16px }
+figure { margin:0; border:1px solid #d9e3e9; border-radius:10px; overflow:hidden }
+img { display:block; width:100%; height:auto }
+figcaption { padding:8px 12px }
+</style>
+<header>
+<h1>Revolution UI 自适应同步验收</h1>
+<p>2026 年 11 月 15 日 · Unity 2022.3.15f1c1</p>
+<ul>
+<li>Revolution main <a href="https://github.com/Yokino337088/Revolution/commit/7d08078e2f09f7e70aba058b45752ebd1c572ae5">7d08078</a>，快照 package <a href="https://github.com/Yokino337088/Revolution/commit/a1182204ede7cac961de06c96c81dc5fc32caa80">a118220</a>。</li>
+<li>RevGame main <a href="https://github.com/Yokino337088/RevGame/commit/c60fba6dd3d57f28c699ebd508dba92eb8c1afbe">c60fba6d</a>。</li>
+</ul>
+</header>
+<section>
+<h2>框架和编译</h2>
+<p>两个 Unity 编辑器完成主动重编译，Revolution 工单 <code>77b3beaa965c468d94bcefd304f40592</code>，RevGame 工单 <code>f32e4c190c984fe5a031e03f18a5565f</code>。两份回执的 Error 均为 0。</p>
+<p>布局 EditMode 测试通过 8 项，覆盖三种横屏比例、竖屏刘海、安全区相交与无效输入、控件原有坐标和组件随视口缩放。框架 UI Demo 完成 Play 启动检查，运行错误为 0。原有弹窗的桌面点击检查随桌面操作停止，游戏面板交互由下方的 RevMCP 回归验证。</p>
+</section>
+<section>
+<h2>RevGame Play 回归</h2>
+<p>两个预览均从真实资源包冷启动，使用隔离存档。通过 rev_discover 发现运行接口，用 rev_call 打开设置、检查弹窗和返回大厅，用 rev_run 验证九路结算与双席决斗准备并清理。</p>
+<div class="table"><table>
+<thead><tr><th>预览</th><th>分辨率</th><th>设置设计框</th><th>九路围棋</th><th>决斗准备</th><th>运行错误</th></tr></thead>
+<tbody><tr><th scope="row">Unity Game 视图</th><td>1038 × 584</td>
+    <td>1037.5 × 583.6，底图覆盖全幅</td>
+    <td>9 个控件在安全区，完成落子、结算和回大厅</td>
+    <td>3 个按钮可点击，选角、加载、退出重开通过</td>
+    <td>0</td></tr><tr><th scope="row">超宽手机模拟器</th><td>2640 × 1200</td>
+    <td>2133.3 × 1200.0，底图覆盖全幅</td>
+    <td>9 个控件在安全区，完成落子、结算和回大厅</td>
+    <td>3 个按钮可点击，选角、加载、退出重开通过</td>
+    <td>0</td></tr></tbody>
+</table></div>
+<p>完成后停止 Play，解除隔离测试，恢复原预览 game（1037 × 584）。</p>
+</section>
+<section>
+<h2>实测截图</h2>
+<div class="grid"><figure><a href="game-settings.png"><img src="game-settings.png" alt="Unity Game 视图 设置" loading="lazy"></a><figcaption>Unity Game 视图 · 设置</figcaption></figure><figure><a href="game-go-board.png"><img src="game-go-board.png" alt="Unity Game 视图 九路围棋" loading="lazy"></a><figcaption>Unity Game 视图 · 九路围棋</figcaption></figure><figure><a href="game-duel-select.png"><img src="game-duel-select.png" alt="Unity Game 视图 决斗选角" loading="lazy"></a><figcaption>Unity Game 视图 · 决斗选角</figcaption></figure><figure><a href="game-duel-loading.png"><img src="game-duel-loading.png" alt="Unity Game 视图 决斗加载" loading="lazy"></a><figcaption>Unity Game 视图 · 决斗加载</figcaption></figure><figure><a href="sim-settings.png"><img src="sim-settings.png" alt="超宽手机模拟器 设置" loading="lazy"></a><figcaption>超宽手机模拟器 · 设置</figcaption></figure><figure><a href="sim-go-board.png"><img src="sim-go-board.png" alt="超宽手机模拟器 九路围棋" loading="lazy"></a><figcaption>超宽手机模拟器 · 九路围棋</figcaption></figure><figure><a href="sim-duel-select.png"><img src="sim-duel-select.png" alt="超宽手机模拟器 决斗选角" loading="lazy"></a><figcaption>超宽手机模拟器 · 决斗选角</figcaption></figure><figure><a href="sim-duel-loading.png"><img src="sim-duel-loading.png" alt="超宽手机模拟器 决斗加载" loading="lazy"></a><figcaption>超宽手机模拟器 · 决斗加载</figcaption></figure></div>
+</section>
+</html>
