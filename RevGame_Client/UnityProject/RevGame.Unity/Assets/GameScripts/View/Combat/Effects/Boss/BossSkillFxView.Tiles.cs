@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using DG.Tweening;
 using RevGame.Core;
 using UnityEngine;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using Revolution;
 #endif
 using UnityEngine.Rendering;
@@ -116,7 +116,7 @@ namespace RevGame.View
         /// <summary>用既有覆盖快照构建格面。没有快照时，预警取各段并集，命中只算当前段。</summary>
         private void BuildTileBatch(BossSkillInfo info, bool warning, FxMode mode, Color tint, BoardPos focus, int order, float duration, BossTileCoverage? coverage)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Boss.TileBatch");
 #endif
             BossTileCoverage cells = coverage ?? BossTileCoverageBuilder.Capture(info, warning);

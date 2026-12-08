@@ -125,6 +125,51 @@ async function checkDesktopResolution(page) {
   }
 }
 
+// 在相同发布地址开启一个隔离文档，验证正式 Wasm 的 CPU 归因和浏览器回调采样。
+async function checkIsolatedPerformance(page, origin) {
+  await page.addInitScript(() => { window.revGameAutomationStart = true; });
+  const response = await page.goto(origin + sitePrefix, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  if (!response?.ok()) {
+    throw new Error("隔离性能测试页面加载失败");
+  }
+  await page.waitForFunction(() => typeof document.querySelector("#unity-canvas")?.revAutomation?.request === "function", null, { timeout: bootTimeout });
+  const result = await page.evaluate(async () => {
+    const api = document.querySelector("#unity-canvas").revAutomation;
+    // 每次调用都检查真实回执，异步等待有独立期限。
+    async function call(action, args = {}) {
+      const receipt = await api.request(action, args);
+      if (!receipt.success) throw new Error(action + " " + receipt.message);
+      return receipt.data;
+    }
+    async function until(action, args, done) {
+      const limit = performance.now() + 30_000;
+      while (performance.now() < limit) {
+        const value = await call(action, args);
+        if (done(value)) return value;
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+      throw new Error(action + " 未在期限内就绪");
+    }
+    await until("game.snapshot", {}, state => state.isolated);
+    let runId;
+    try {
+      api.frames.start(1024, false, true);
+      ({ runId } = await call("runtime.frame-budget.begin", { frames: 12, warmupFrames: 4 }));
+      const sample = await until("runtime.frame-budget.state", { runId }, state => state.finished);
+      const browserFrames = api.frames.stop();
+      if (sample.status !== "completed" || sample.frames !== 12 || !sample.selected?.attributionValid ||
+          !browserFrames.valid || !browserFrames.gpu || browserFrames.drawnFrames < 2) {
+        throw new Error("正式隔离页没有返回完整帧归因和实际绘制。");
+      }
+      return { unityFrames: sample.frames, drawnFrames: browserFrames.drawnFrames, gpu: browserFrames.gpu };
+    } finally {
+      api.frames.cancel();
+      if (runId) await call("runtime.frame-budget.cancel", { runId });
+    }
+  });
+  console.log("正式 WebGL 隔离帧采样通过 " + JSON.stringify(result));
+}
+
 // 通过普通网页入口启动正式包，等关键请求和首屏画面一同就绪。异常或到期保留失败截图。
 async function smoke(site, screenshot) {
   const root = await realpath(site);
@@ -187,7 +232,13 @@ async function smoke(site, screenshot) {
             throw new Error(error || await banner.textContent());
           }
           await writeFile(screenshot, frame);
+          if (await canvas.evaluate(element => "revAutomation" in element)) {
+            throw new Error("普通试玩文档不应发布隔离测试接口");
+          }
           console.log(`Chromium 大厅首屏已绘制，${totalFiles} 个启动请求完成，普通窗口、4K 和恢复预算验证通过，耗时 ${((Date.now() - start) / 1000).toFixed(1)} 秒。`);
+          await page.close();
+          page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+          await checkIsolatedPerformance(page, origin);
           return;
         }
       }

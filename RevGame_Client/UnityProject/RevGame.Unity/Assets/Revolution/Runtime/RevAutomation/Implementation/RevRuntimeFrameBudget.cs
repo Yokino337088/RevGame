@@ -1,6 +1,6 @@
 // RevRuntimeFrameBudget.cs —— RevMCP 和 GM 使用同一个轻量帧归因窗口。
-// 正式包即使定义了 REV_AUTOMATION，也不会编入这个采样器与注册表。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+// 普通正式包裁剪，启用了页内测试桥的 WebGL 正式包支持按需采集。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using System;
 using UnityEngine;
 
@@ -45,6 +45,12 @@ namespace Revolution
         /// <summary>把同一采样能力提供给运行时 API 和 GM；查询不会开启新采样。</summary>
         private static void RegisterFrameBudget()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+            if (!RevWebRuntimeAutomationHost.IsRequested)
+            {
+                return;
+            }
+#endif
             const string runId = "\"runId\":{\"type\":\"string\",\"minLength\":32,\"maxLength\":32}";
             string start = Schema("\"frames\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":180}," +
                 "\"warmupFrames\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":120},\"baseline\":{\"type\":\"boolean\"}," +
@@ -79,6 +85,12 @@ namespace Revolution
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void RegisterFrameBudgetGm()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+            if (!RevWebRuntimeAutomationHost.IsRequested)
+            {
+                return;
+            }
+#endif
             RevGM.Register("性能/帧归因开始", "短窗采集主线程。基线跳过区段，可另开分配与原生引擎计时。",
                 args => RevAutomationJson.Write(RevFrameBudget.Begin(args.Int(0, 60), args.Int(1, 12), args.Bool(2), args.Bool(3), args.Bool(4), null)),
                 RevGMArg.Int("帧数", 60), RevGMArg.Int("预热帧", 12), RevGMArg.Bool("基线"), RevGMArg.Bool("托管分配"), RevGMArg.Bool("原生计时"));

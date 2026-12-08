@@ -1,6 +1,6 @@
 // RevFrameBudgetSamples.cs —— 写入预分配数组，封窗后才汇总。
 // 单线程嵌套区段只计自己的时间，避免把逻辑内的准备工作或等待重复计费。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

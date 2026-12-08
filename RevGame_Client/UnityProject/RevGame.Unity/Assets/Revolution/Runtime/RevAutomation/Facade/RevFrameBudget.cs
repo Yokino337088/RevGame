@@ -1,6 +1,6 @@
 // RevFrameBudget.cs —— 不依赖 Unity Profiler 的短窗帧归因入口。
-// 只在开发环境编入。业务给同步区段命名，开始采样前 Measure 不读时钟、不创建对象。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+// 开发环境及显式编入自动化的浏览器版本可用。业务给同步区段命名，开始采样前 Measure 不读时钟、不创建对象。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -68,6 +68,12 @@ namespace Revolution
         internal static object Begin(int frames, int warmupFrames, bool baseline, bool allocations, bool engineTimings, string runId)
         {
             RevRuntimeAutomation.MainThread();
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+            if (RevWebRuntimeAutomationHost.SampleRevision == 0)
+            {
+                throw new InvalidOperationException("网页帧归因需要获准且正在可见绘制的测试画布。");
+            }
+#endif
             if (!Application.isPlaying || _active != null)
             {
                 throw new InvalidOperationException("帧归因需要可推进的 Play/开发 Player，且只允许一个采样窗口。");

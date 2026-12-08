@@ -1,6 +1,6 @@
 // RevFrameBudgetDriver.cs —— 仅在一次短窗内用早期 Update 对齐连续两帧。
 // 平时没有 MonoBehaviour、PlayerLoop 注入或常驻 Recorder。由 RevFrameBudget 维护单轮所有权。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -38,6 +38,11 @@ namespace Revolution
         /// <summary>是否已经打开一个待封存的完整帧。</summary>
         private bool _opened;
 
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+        /// <summary>开窗时的页面可见状态版本。可见状态变化后拒绝继续拼接原窗口。</summary>
+        private int _webRevision;
+#endif
+
         /// <summary>剩余预热帧数、封存后剩余的原生只读次数和上一帧的 Unity 帧号。</summary>
         private int _warmup, _tail, _frame;
 
@@ -66,6 +71,9 @@ namespace Revolution
         internal void Initialize(string runId, int frames, int warmup, bool baseline, bool allocations, bool engineTimings)
         {
             RunId = runId;
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+            _webRevision = RevWebRuntimeAutomationHost.SampleRevision;
+#endif
             _baseline = baseline;
             _warmup = warmup;
             Samples = new RevFrameBudgetSamples(frames, baseline);
@@ -116,6 +124,14 @@ namespace Revolution
         /// <summary>取相邻帧的同一时点，封存上一帧后才打开下一帧。耗时分析和回执组装发生在封窗后。</summary>
         private void Update()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+            // 后台租约会切换调度时钟。在恢复前终止窗口，避免把计时器间隔混入真实绘制。
+            if (RevWebRuntimeAutomationHost.SampleRevision != _webRevision)
+            {
+                Close("web-capture-interrupted");
+                return;
+            }
+#endif
             long now = Stopwatch.GetTimestamp();
             if (now >= _deadline)
             {

@@ -90,7 +90,7 @@ namespace RevGame.View
             {
                 return;
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             // 预警是由逻辑同步派发的视图工作。作为子区段从该次逻辑计时扣出。
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Boss.Telegraph");
 #endif
@@ -111,7 +111,7 @@ namespace RevGame.View
             {
                 return;
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             // 这里构造画面覆盖和波浪，伤害结算仍归服务层的逻辑计时。
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Campaign.Boss.Cast");
 #endif

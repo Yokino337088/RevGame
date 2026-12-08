@@ -62,7 +62,7 @@ namespace Revolution
             RevRuntimeAutomation.Register("runtime.ping", "运行实例身份", Empty, _ => new TextResult { text = Application.productName + " / " + Application.platform }, true);
             RegisterGestures();
             RevRuntimeAutomation.RegisterPerformance();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             RegisterFrameBudget();
 #endif
             RevRuntimeAutomation.Register("runtime.logs", "最近 128 条运行日志及本局累计 Error/Exception 数", Empty, _ => RevRuntimeAutomation.RecentLogs(), true);

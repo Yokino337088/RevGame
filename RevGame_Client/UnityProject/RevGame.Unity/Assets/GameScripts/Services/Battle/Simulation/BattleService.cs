@@ -542,7 +542,7 @@ namespace RevGame.Services
         /// </summary>
         public void Tick(float deltaSeconds)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.Logic, "RevGame.Campaign.Tick");
 #endif
             if (Phase == GamePhase.Prepare)

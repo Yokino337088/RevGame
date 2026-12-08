@@ -280,7 +280,7 @@ export async function callPage(action, payload, confirm) {
             if (document.hidden) {
                 throw new Error("该采样需要实际可见的绘制窗口；后台验证可读取业务快照。");
             }
-            return { success: true, data: api.frames.start(payload.capacity, payload.countTextures === true) };
+            return { success: true, data: api.frames.start(payload.capacity, payload.countTextures === true, payload.measureGpu === true) };
         }
         if (action === "web.frames.stop") {
             return { success: true, data: api.frames.stop() };

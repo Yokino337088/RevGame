@@ -423,7 +423,7 @@ namespace RevGame.Endless
             {
                 return;
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.Update");
 #endif
             bool atlasReady = RefreshAtlas();
@@ -529,7 +529,7 @@ namespace RevGame.Endless
         /// <summary>同步棋子。</summary>
         private void SyncPieces(EndlessService service)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.SyncPieces");
 #endif
             _remove.Clear();
@@ -611,7 +611,7 @@ namespace RevGame.Endless
         /// <summary>提交敌潮身体和血条，并利用 CPU 顶点准备的间隔更新同帧的光环与盾牌。</summary>
         private void UpdateHordeAndSupportEffects(EndlessService service, bool atlasReady, bool sampleChanged, float blend, bool sampling)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             // 单列敌潮和帮手的批量准备，等待工作线程时由更内层的区段计时。
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Horde.Submit");
 #endif

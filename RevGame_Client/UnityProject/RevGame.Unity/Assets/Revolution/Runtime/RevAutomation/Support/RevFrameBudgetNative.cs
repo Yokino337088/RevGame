@@ -1,6 +1,6 @@
 // RevFrameBudgetNative.cs —— 可选的引擎原生帧时间，不启动 Profiler 或 Recorder。
 // 原生结果延迟返回并使用自己的帧戳，只有原生样本内部的 CPU/GPU 数值可以相互对照。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using System;
 using System.Collections.Generic;
 using System.Globalization;

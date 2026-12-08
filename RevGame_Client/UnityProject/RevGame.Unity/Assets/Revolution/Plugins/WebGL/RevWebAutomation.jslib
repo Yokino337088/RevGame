@@ -31,7 +31,7 @@ mergeInto(LibraryManager.library, {
         },
 
         // 开始采样实际 Unity 绘制回调。最多记录 capacity 次回调，采样时只写预分配缓冲。
-        start: function (canvas, capacity, countTextures) {
+        start: function (canvas, capacity, countTextures, measureGpu) {
             if (RevWebFrameCapture.active) {
                 throw new Error('已有 WebGL 帧采样，请先结束');
             }
@@ -51,7 +51,8 @@ mergeInto(LibraryManager.library, {
                 begin: performance.now(), width: canvas.width, height: canvas.height,
                 count: 0, capacity: capacity, overflow: false, interrupted: null, inside: false,
                 firstDraw: -1, draws: 0, uploads: 0, countTextures: countTextures,
-                values: new Float64Array(capacity * RevWebFrameCapture.stride), restore: []
+                values: new Float64Array(capacity * RevWebFrameCapture.stride), restore: [],
+                gpu: measureGpu ? RevWebFrameCapture.openGpu(ctx, capacity) : null
             };
             RevWebFrameCapture.active = capture;
             try {
@@ -94,7 +95,90 @@ mergeInto(LibraryManager.library, {
                 throw error;
             }
 
-            return { accepted: true, width: capture.width, height: capture.height, capacity: capacity };
+            return { accepted: true, width: capture.width, height: capture.height, capacity: capacity,
+                gpuAvailable: !!(capture.gpu && capture.gpu.extension) };
+        },
+
+        // WebGL 没有 Unity 的整帧 GPU 时间。可选计时只包裹本画布的 Unity 回调所发出的 GPU 命令。
+        openGpu: function (ctx, capacity) {
+            var extension = typeof ctx.createQuery === 'function' && ctx.getExtension('EXT_disjoint_timer_query_webgl2');
+            return {
+                ctx: ctx, extension: extension, pending: extension ? new Array(8) : [],
+                head: 0, count: 0, values: extension ? new Float64Array(capacity) : null,
+                samples: 0, invalid: 0, skipped: 0, unresolved: 0
+            };
+        },
+
+        // 按提交顺序只领取已经到达的结果。计时器失步时丢弃仍未领取的一批，绝不阻塞等待 GPU。
+        collectGpu: function (gpu) {
+            if (!gpu || !gpu.extension || gpu.ctx.isContextLost()) {
+                return;
+            }
+            var ctx = gpu.ctx;
+            if (gpu.count === 0) {
+                return;
+            }
+            if (ctx.getParameter(gpu.extension.GPU_DISJOINT_EXT)) {
+                gpu.invalid += gpu.count;
+                RevWebFrameCapture.releaseGpuQueries(gpu);
+                return;
+            }
+            while (gpu.count > 0) {
+                var query = gpu.pending[gpu.head];
+                if (!ctx.getQueryParameter(query, ctx.QUERY_RESULT_AVAILABLE)) {
+                    return;
+                }
+                var ns = ctx.getQueryParameter(query, ctx.QUERY_RESULT);
+                if (Number.isFinite(ns) && ns > 0) {
+                    gpu.values[gpu.samples++] = ns / 1000000;
+                } else {
+                    gpu.invalid++;
+                }
+                ctx.deleteQuery(query);
+                gpu.pending[gpu.head] = null;
+                gpu.head = (gpu.head + 1) % gpu.pending.length;
+                gpu.count--;
+            }
+        },
+
+        // 归还查询对象。结束、页面卸载和取消使用同一收尾路径。
+        releaseGpuQueries: function (gpu) {
+            if (!gpu || !gpu.extension) {
+                return;
+            }
+            while (gpu.count > 0) {
+                gpu.ctx.deleteQuery(gpu.pending[gpu.head]);
+                gpu.pending[gpu.head] = null;
+                gpu.head = (gpu.head + 1) % gpu.pending.length;
+                gpu.count--;
+            }
+        },
+
+        // 达到固定在途上限、上下文丢失或已有计时查询时，跳过本帧的 GPU 采样。
+        beginGpu: function (gpu) {
+            if (!gpu || !gpu.extension || gpu.ctx.isContextLost()) {
+                return null;
+            }
+            RevWebFrameCapture.collectGpu(gpu);
+            var ctx = gpu.ctx;
+            var target = gpu.extension.TIME_ELAPSED_EXT;
+            if (gpu.count === gpu.pending.length || ctx.getQuery(target, ctx.CURRENT_QUERY)) {
+                gpu.skipped++;
+                return null;
+            }
+            var query = ctx.createQuery();
+            if (query) {
+                ctx.beginQuery(target, query);
+            } else {
+                gpu.skipped++;
+            }
+            return query;
+        },
+
+        // 只结束本轮确实启用的查询。浏览器会在后续回调异步给出结果。
+        endGpu: function (gpu, query) {
+            gpu.ctx.endQuery(gpu.extension.TIME_ELAPSED_EXT);
+            gpu.pending[(gpu.head + gpu.count++) % gpu.pending.length] = query;
         },
 
         // 生成画布绘制包装，首笔用实际时钟计时，包括绘制之前在 Unity 内完成的工作。
@@ -145,6 +229,7 @@ mergeInto(LibraryManager.library, {
                         capture.interrupted = capture.interrupted || 'CanvasResized';
                     }
 
+                    var query = RevWebFrameCapture.beginGpu(capture.gpu);
                     var start = performance.now();
                     capture.firstDraw = -1;
                     capture.draws = 0;
@@ -161,6 +246,9 @@ mergeInto(LibraryManager.library, {
                         capture.values[offset + 3] = capture.firstDraw;
                         capture.values[offset + 4] = capture.draws;
                         capture.values[offset + 5] = capture.uploads;
+                        if (query) {
+                            RevWebFrameCapture.endGpu(capture.gpu, query);
+                        }
                     }
 
                 });
@@ -172,6 +260,11 @@ mergeInto(LibraryManager.library, {
             var capture = RevWebFrameCapture.active;
             if (capture) {
                 RevWebFrameCapture.active = null;
+                RevWebFrameCapture.collectGpu(capture.gpu);
+                if (capture.gpu) {
+                    capture.gpu.unresolved = capture.gpu.count;
+                    RevWebFrameCapture.releaseGpuQueries(capture.gpu);
+                }
                 for (var i = capture.restore.length - 1; i >= 0; i--) {
                     capture.restore[i]();
                 }
@@ -258,7 +351,14 @@ mergeInto(LibraryManager.library, {
                 callbackWorkMs: RevWebFrameCapture.distribution(callbackMs),
                 betweenCallbacksMs: RevWebFrameCapture.distribution(idleMs),
                 beforeFirstDrawMs: RevWebFrameCapture.distribution(beforeDrawMs),
-                over25Ms: over25, over50Ms: over50, slowest: slow.slice(0, 8)
+                over25Ms: over25, over50Ms: over50, slowest: slow.slice(0, 8),
+                gpu: capture.gpu ? {
+                    available: !!capture.gpu.extension,
+                    scope: 'unity-webgl-callback-commands',
+                    timingMs: capture.gpu.samples
+                        ? RevWebFrameCapture.distribution(Array.from(capture.gpu.values.subarray(0, capture.gpu.samples))) : null,
+                    invalid: capture.gpu.invalid, skipped: capture.gpu.skipped, unresolved: capture.gpu.unresolved
+                } : null
             };
         }
     },
@@ -323,7 +423,11 @@ mergeInto(LibraryManager.library, {
             var owner = {
                 canvas: canvas, objectName: objectName, nextId: 0, pending: null, api: null,
                 backgroundUntil: 0, backgroundTimer: 0, previousTiming: null,
-                visibilityChanged: function () { RevWebAutomation.updateBackground(owner); }
+                visibilityRevision: 1,
+                visibilityChanged: function () {
+                    owner.visibilityRevision++;
+                    RevWebAutomation.updateBackground(owner);
+                }
             };
             owner.api = Object.freeze({
                 // 由已绑定的外部测试端续租。该接口不修改标签页可见性，也不保证后台帧率。
@@ -380,11 +484,11 @@ mergeInto(LibraryManager.library, {
                 // 采样开始与结束由调用方配对，可以用 finally 执行取消。
                 frames: Object.freeze({
                     // capacity 是回调数。只有需要追查纹理的窗口才开启详细计数。
-                    start: function (capacity, countTextures) {
+                    start: function (capacity, countTextures, measureGpu) {
                         if (RevWebAutomation.owner !== owner) {
                             throw new Error('WebGL 页内桥已关闭');
                         }
-                        return RevWebFrameCapture.start(canvas, capacity === undefined ? 16384 : capacity, countTextures === true);
+                        return RevWebFrameCapture.start(canvas, capacity === undefined ? 16384 : capacity, countTextures === true, measureGpu === true);
                     },
 
                     // 结束窗口，返回结构化摘要与少量慢帧。
@@ -444,6 +548,14 @@ mergeInto(LibraryManager.library, {
     // 只向编入了浏览器自动化的 C# 入口报告页面授权。
     RevWebAutomation_Requested: function () {
         return RevWebAutomation.requested() ? 1 : 0;
+    },
+
+    RevWebAutomation_SampleRevision__deps: ['$RevWebAutomation', '$Browser'],
+    // 只有获准且仍连接的当前实例，才可以测可见动画帧。背景慢速租约照常用于功能调用。
+    RevWebAutomation_SampleRevision: function () {
+        return RevWebAutomation.owner && RevWebAutomation.owner.canvas === Module.canvas
+            && document.visibilityState === 'visible' && Browser.mainLoop.method === 'rAF'
+            ? RevWebAutomation.owner.visibilityRevision : 0;
     },
 
     RevWebAutomation_Attach__deps: ['$RevWebAutomation'],

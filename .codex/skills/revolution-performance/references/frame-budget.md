@@ -4,7 +4,7 @@
 
 ## 在 Editor 或开发 Player 取一段
 
-进入真实玩法。Editor 用 RevCLI 进出 Play，玩法和采样走项目 RevMCP。Android 开发 Player 用现有的真机 runtimeEndpoint，先核对 `runtime.identity`。框架只需现场启用运行时工具，无需连接 Unity Profiler。运行时动作和 GM 都限 Editor 或 `DEVELOPMENT_BUILD`。普通正式包即使定义 `REV_AUTOMATION` 也不包含这项新能力。
+进入真实玩法。Editor 用 RevCLI 进出 Play，玩法和采样走项目 RevMCP。Android 开发 Player 用现有的真机 runtimeEndpoint，先核对 `runtime.identity`。框架只需现场启用运行时工具，无需连接 Unity Profiler。除 Editor 与开发包外，显式编入 `REV_AUTOMATION` 的普通浏览器 WebGL 正式包也可用。先通过已授权的 Edge 绑定正式网页并进入隔离文档，再让测试画布保持可见。普通访客不会启动采样，隐藏或切走后窗口作废。
 
 | 操作 | 参数与回执 |
 | --- | --- |
@@ -22,6 +22,8 @@ GM 对应 `性能/帧归因开始`、`性能/帧归因结果` 和 `性能/帧归
 - `allocatedBytes` 是可用时的本帧主线程托管分配量。开窗前先验证计数确实会变化。`managedHeapBeforeBytes` / `managedHeapAfterBytes` 是窗两端的托管堆数，原生内存、显存和其他线程不在这两个口径里。Android 进程 PSS 或热态沿 `runtime.android.device` 在窗外量。
 
 Unity 2021 LTS 保留主线程区段归因，以及平台提供的引擎整帧 CPU/GPU 读数。原生线程拆分与主线程分配缺测。Unity 2022 LTS 支持按实际驱动和脚本后端能力读回这些指标。
+
+WebGL 正式包沿用关闭 Unity 原生帧统计的构建设置。浏览器用 `web.frames.start` / `stop` / `cancel` 采集可见回调间隔、CPU 回调工作、绘制次数和可选纹理提交次数。传 `measureGpu: true` 时，支持 `EXT_disjoint_timer_query_webgl2` 的驱动会异步返回该 Unity WebGL 回调提交的 GPU 命令时间，缺测为 null。这个时间不含浏览器合成，也不与 C# 区段回执拼成同一个帧号。GPU 开关由更新后的 Revolution Edge 扩展传给网页。
 
 ## 接入项目
 

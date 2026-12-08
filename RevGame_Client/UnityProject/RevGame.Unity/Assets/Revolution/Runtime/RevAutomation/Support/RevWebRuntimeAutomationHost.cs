@@ -33,6 +33,16 @@ namespace Revolution
         [DllImport("__Internal")]
         private static extern int RevWebAutomation_Requested();
 
+        /// <summary>普通页面在启动前不会设置画布授权。GM 清单只在获准的网页实例装配。</summary>
+        internal static bool IsRequested => RevWebAutomation_Requested() != 0;
+
+        /// <summary>检查页内桥已挂接，画布可见且使用浏览器动画帧调度。</summary>
+        [DllImport("__Internal")]
+        private static extern int RevWebAutomation_SampleRevision();
+
+        /// <summary>零表示无法采样，正数为可见状态版本。隐藏后即使没有 Unity 更新也会使旧窗口失效。</summary>
+        internal static int SampleRevision => RevWebAutomation_SampleRevision();
+
         /// <summary>把页内接口连到指定 Unity 对象，返回零表示当前画布无法安装。</summary>
         [DllImport("__Internal")]
         private static extern int RevWebAutomation_Attach(string objectName);
@@ -49,7 +59,7 @@ namespace Revolution
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (RevWebAutomation_Requested() == 0)
+            if (!IsRequested)
             {
                 return;
             }

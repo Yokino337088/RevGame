@@ -43,7 +43,8 @@ PAGE_ACTIONS = (
 # 仅在页内框架公布帧采样接口时提供这三个动作。
 FRAME_ACTIONS = (
     action("web.frames.start", "在前台 Edge 标签页开始实际 Unity 帧采样",
-           {"capacity": {"type": "integer", "minimum": 2, "maximum": 120000}, "countTextures": {"type": "boolean"}}),
+           {"capacity": {"type": "integer", "minimum": 2, "maximum": 120000},
+            "countTextures": {"type": "boolean"}, "measureGpu": {"type": "boolean"}}),
     action("web.frames.stop", "结束采样并返回 FPS、帧间隔、绘制回调和慢帧"),
     action("web.frames.cancel", "幂等取消采样，恢复正常绘制调度"),
 )
