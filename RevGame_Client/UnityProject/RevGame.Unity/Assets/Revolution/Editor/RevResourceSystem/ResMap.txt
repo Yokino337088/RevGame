@@ -344,6 +344,8 @@ Art/UI/ChapterSelect/ChapterPortalPlate|ui_chapterselect|ChapterPortalPlate
 Art/UI/ChapterSelect/ChapterPreviews|atlas_uichapterselect|ChapterPreviews
 Art/UI/EndlessMenu/EndlessAction|atlas_endlessmenu|EndlessAction
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
+Art/UI/EndlessMenu/EndlessExperienceFill|atlas_endlessmenu|EndlessExperienceFill
+Art/UI/EndlessMenu/EndlessExperienceTrack|atlas_endlessmenu|EndlessExperienceTrack
 Art/UI/EndlessMenu/EndlessFormationArrow|atlas_endlessmenu|EndlessFormationArrow
 Art/UI/EndlessMenu/EndlessFormationEye|atlas_endlessmenu|EndlessFormationEye
 Art/UI/EndlessMenu/EndlessFormationFire|atlas_endlessmenu|EndlessFormationFire
@@ -358,6 +360,7 @@ Art/UI/LobbyButtons/LobbyOpenSourceButton|atlas_uimenus|LobbyOpenSourceButton
 Art/UI/LobbyButtons/LobbyPvpButton|atlas_uimenus|LobbyPvpButton
 Art/UI/LobbyButtons/LobbyQuitButton|atlas_uimenus|LobbyQuitButton
 Art/UI/LobbyButtons/LobbyStartButton|atlas_uimenus|LobbyStartButton
+Art/UI/MessageBox/MessageBoxPlate|atlas_uimenus|MessageBoxPlate
 Art/UI/ProjectOpenSource/ProjectBookPrimary|atlas_uiprojectopensource|ProjectBookPrimary
 Art/UI/ProjectOpenSource/ProjectBookSecondary|atlas_uiprojectopensource|ProjectBookSecondary
 Art/UI/Pvp/DeepSeekLogo|atlas_pvpagent|DeepSeekLogo
@@ -816,6 +819,7 @@ UI/Panel/BattleHudPanel|ui_chapters_shared|BattleHudPanel
 UI/Panel/Diagnostics/PerformanceMonitorPanel|ui_diagnostics|PerformanceMonitorPanel
 UI/Panel/Endless/EndlessEntryPanel|ui_endless|EndlessEntryPanel
 UI/Panel/Endless/EndlessHudPanel|ui_endless|EndlessHudPanel
+UI/Panel/GameMessageBoxPanel|ui_chapters_shared|GameMessageBoxPanel
 UI/Panel/HomePanel|ui_lobby|HomePanel
 UI/Panel/LevelSelectPanel|ui_chapterselect|LevelSelectPanel
 UI/Panel/Loading/LoadingPanel|ui_loading|LoadingPanel

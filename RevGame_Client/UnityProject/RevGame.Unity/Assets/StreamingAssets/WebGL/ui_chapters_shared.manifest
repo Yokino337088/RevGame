@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4263803227
+CRC: 4236284888
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 62a7992e11b9f5a968390e2b1448054c
+    Hash: 7ef55c8a8d904b298813fc8689973319
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 17141eb54c2f8d3e872ab3b186dc2b77
+    Hash: c5d737937c9e75fa924d3b0b43ca9500
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 62a7992e11b9f5a968390e2b1448054c
+    Hash: 7ef55c8a8d904b298813fc8689973319
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -40,6 +40,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: f1ee153e3285058408401c4c121a6788, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: c552ca81965007048a205c908218b5f6, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 07261afc6188a1f40b851010fb9aa08c, type: 3}
 - Class: 114
@@ -86,6 +88,7 @@ Assets:
 - Assets/GameRes/UI/Panel/PreparePanel.prefab
 - Assets/GameRes/UI/Panel/BattleHudPanel.prefab
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
+- Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uichapterreward
