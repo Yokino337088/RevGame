@@ -9,9 +9,9 @@ namespace RevGame.View
     public sealed partial class BossSkillFxView
     {
         /// <summary>
-        /// 同一池对象承载一段预警或爆发。一张格面批量网格标明范围，独立主形态与最多三条光束负责动势。
+        /// 同一池对象承载一段预警或爆发。网格可接收已计算的同段覆盖，独立主形态与光束负责动势。
         /// </summary>
-        private float BuildExpanded(BossSkillInfo info, bool warning)
+        private float BuildExpanded(BossSkillInfo info, bool warning, BossTileCoverage? coverage = null)
         {
             BossSkillDef def = BossSkillCatalog.Get(info.Kind);
             int theme = BossSkillCatalog.ThemeChapter(info.Kind) - 1;
@@ -19,7 +19,7 @@ namespace RevGame.View
             float duration = warning ? info.Windup + (def.Count - 1) * def.Interval : Mathf.Max(1.05f, def.Duration);
             Vector3 focus = Center(info.A, 1);
             FxMode mode = (FxMode)(10 + theme);
-            BuildTileBatch(info, warning, mode, tint, info.A, warning ? GroundOrder : GroundOrder + 1, duration);
+            BuildTileBatch(info, warning, mode, tint, info.A, warning ? GroundOrder : GroundOrder + 1, duration, coverage);
             // 主形态在原有池片上画。全盘威胁由真实格面表达，装饰轮廓只覆盖必要面积。
             float diameter = Mathf.Clamp(def.Radius * 2f + 2f, 3f, Consts.BoardSize * .72f) * _cellSize;
             int core = Take(glow, mode, tint, .18f, ImpactOrder);

@@ -7,7 +7,6 @@
 // ============================================================
 using System.Collections.Generic;
 using RevGame.Core;
-using RevGame.Battle;
 using RevGame.Data;
 using Revolution;
 using UnityEngine;
@@ -66,6 +65,7 @@ namespace RevGame.View
                 ["groups"] = board == null ? 0 : board.ActiveBossFxCount,
                 ["warningCells"] = warnings,
                 ["impactCells"] = impacts,
+                ["hazardCells"] = board == null ? 0 : board.ActiveHazardCellCount,
                 ["tileBatches"] = batches,
                 ["updatedShaderBatches"] = updated,
                 ["maxBatchCells"] = maxBatchCells,
@@ -122,16 +122,18 @@ namespace RevGame.View
                 boss.PlayBossCharge(info.Kind, .46f, windingUp: false);
             }
 
-            PlayBossBoardWave(info);
-            SpawnBossFx(info, false);
+            // 几何招式的波浪和批量网格复用同一次覆盖。池回执可晚到，所以传不含引用的值快照。
+            BossTileCoverage? coverage = info.Kind >= BossSkillKind.MeteorShower || BossSkillCatalog.IsSpecial(info.Kind)
+                ? BossTileCoverageBuilder.Capture(info, false) : (BossTileCoverage?)null;
+            PlayBossBoardWave(info, coverage);
+            SpawnBossFx(info, false, coverage);
         }
         /// <summary>
-        /// 全部主动通用技能也推动棋格。几何技能复用规则Contains，近身/环绕按同一身体与半径定义画格面；
+        /// 全部主动通用技能也推动棋格。几何技能复用同一批命中网格的覆盖，近身和环绕沿用原视觉边界；
         /// 波浪只是已经施放后的动效，不增加伤害范围。最多81格、每格一条Tween，旧冲击不会叠加失控。
         /// </summary>
-        private void PlayBossBoardWave(BossSkillInfo info)
+        private void PlayBossBoardWave(BossSkillInfo info, BossTileCoverage? coverage)
         {
-            var plan = new BossSkillPlan { Kind = info.Kind, A = info.A, B = info.B, C = info.C };
             bool exclusive = BossSkillCatalog.IsSpecial(info.Kind);
             Color tint = exclusive ? BossSkillFxView.ExclusiveTint(info.Kind) : BossSkillFxView.SkillTint(info.Kind, info.Enraged);
             BoardPos focus = info.Kind == BossSkillKind.Bombard
@@ -140,28 +142,7 @@ namespace RevGame.View
             foreach (BoardCellView cell in _cells)
             {
                 BoardPos pos = cell.Position;
-                bool affected;
-
-                if (exclusive)
-                {
-                    affected = BossExclusiveGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, info.Index, pos);
-                }
-                else
-
-                    if (BossSkillCatalog.IsExpanded(info.Kind))
-                    {
-                        affected = BossExpandedGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, info.Index, pos);
-                    }
-                    else
-
-                        if (info.Kind >= BossSkillKind.MeteorShower)
-                        {
-                            affected = BossPatternGeometry.Contains(info.Kind, info.Origin, info.OriginSize, plan, info.Radius, info.Index, pos);
-                        }
-                        else
-                        {
-                            affected = CommonBossTileAffected(info, focus, pos);
-                        }
+                bool affected = coverage.HasValue ? coverage.Value.Contains(pos) : CommonBossTileAffected(info, focus, pos);
                 if (!affected)
                 {
                     continue;
@@ -199,10 +180,10 @@ namespace RevGame.View
                 && pos.Y >= focus.Y - reach && pos.Y < focus.Y + size + reach;
         }
         /// <summary>
-        /// 从对象池取特效并播放。异步加载回来时要核对“批次”：
+        /// 从对象池取特效并传入本次命中的覆盖快照。异步加载回来时要核对“批次”：
         /// 期间如果换了回合（_effectGeneration 变化）或离开了战斗（_released），直接回池，不补播旧技能。
         /// </summary>
-        private void SpawnBossFx(BossSkillInfo info, bool telegraph)
+        private void SpawnBossFx(BossSkillInfo info, bool telegraph, BossTileCoverage? coverage = null)
         {
             // 预算只限制表现，不参与伤害或技能释放；格面波浪仍会按实际事件展示本次命中。
             if (_bossFx.Count + _pendingBossFx >= MaxBossFxGroups)
@@ -234,7 +215,7 @@ namespace RevGame.View
                     return;
                 }
                 _bossFx.Add(fx);
-                fx.Play(info, telegraph, OnBossFxFinished, chapter: BossArtChapter, muzzle: muzzle, sky: _bossArt == null ? null : _bossArt.DeathAuraMaterial);
+                fx.Play(info, telegraph, OnBossFxFinished, coverage, chapter: BossArtChapter, muzzle: muzzle, sky: _bossArt == null ? null : _bossArt.DeathAuraMaterial);
             }, _viewRoot);
         }
         /// <summary>动画完整播完才会走到这里；中途回池用 Kill(false)，不会重复回池。</summary>

@@ -27,8 +27,8 @@ namespace RevGame.View
                     return new Color(1f, .79f, .16f);
             }
         }
-        /// <summary>专属招式将精确范围交给棋盘网格，中心图案与极短的爆发同片合成。</summary>
-        private float BuildExclusive(BossSkillInfo info, bool warning)
+        /// <summary>专属招式将本段精确覆盖交给棋盘网格，中心图案与极短的爆发同片合成。</summary>
+        private float BuildExclusive(BossSkillInfo info, bool warning, BossTileCoverage? coverage = null)
         {
             BossSkillDef def = BossSkillCatalog.Get(info.Kind);
             int theme = BossSkillCatalog.ThemeChapter(info.Kind) - 1;
@@ -37,7 +37,7 @@ namespace RevGame.View
             BoardPos focus = info.Kind == BossSkillKind.SunBrand ? (info.Index % 3 == 0 ? info.A : info.Index % 3 == 1 ? info.B : info.C) : info.A;
             Vector3 center = Center(focus, 1);
             FxMode mode = (FxMode)(10 + theme);
-            BuildTileBatch(info, warning, mode, tint, focus, warning ? GroundOrder : GroundOrder + 1, duration);
+            BuildTileBatch(info, warning, mode, tint, focus, warning ? GroundOrder : GroundOrder + 1, duration, coverage);
             // 中心轮廓以具体招式为准。同章的吸积盘、星芒、封印等不会再共用一种主轮廓。
             int core = Take(glow, mode, tint, .25f, ImpactOrder);
 

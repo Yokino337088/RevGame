@@ -22,6 +22,7 @@ namespace RevGame.Bootstrap
                 "campaign.card.legal",
                 "campaign.fire-check",
                 "campaign.fire-check-state",
+                "campaign.ground-geometry-check",
             }),
             ("无尽", new[]
             {

@@ -31,28 +31,44 @@ namespace RevGame.View
             RevEvent.AddEventListener<EnergyBombInfo>(Events.EnergyBombWarning, OnEnergyBombWarning, owner: this);
             RevEvent.AddEventListener<EnergyBombInfo>(Events.EnergyBombImpact, OnEnergyBombImpact, owner: this);
         }
-        /// <summary>在区域预警回调中更新棋盘表现相关状态。</summary>
+        /// <summary>只访问预警矩形覆盖的格子，逐格延迟仍以未裁边的原始矩形计算。</summary>
         private void OnRegionWarning(RegionPulseInfo info)
         {
             if (_released)
             {
                 return;
             }
-            foreach (BoardCellView cell in _cells)
+            RectInt area = RegionWarningArea(info);
+            for (int y = area.yMin; y < area.yMax; y++)
             {
-                int index = info.CellIndex(cell.Position);
-
-                if (index < 0)
+                int row = y * Consts.BoardSize;
+                int end = Mathf.Min(area.xMax, _cells.Count - row);
+                // 格面按行依次加载。加载未完成时只读取已经挂到棋盘上的连续前缀。
+                for (int x = area.xMin; x < end; x++)
                 {
-                    continue;
+                    int localX = x - info.Origin.X;
+                    int localY = y - info.Origin.Y;
+                    // 外轮廓和播放时钟使用原边界。裁边后仍保留该格在原区域里的序号。
+                    Vector4 edges = new Vector4(localX == 0 ? 1 : 0, localX == info.Size - 1 ? 1 : 0,
+                        localY == 0 ? 1 : 0, localY == info.Size - 1 ? 1 : 0);
+                    float delay = info.WarningSeconds + (localY * info.Size + localX) * info.CellDelaySeconds;
+                    QueueHazardTile(_cells[row + x], delay, delay + .85f, edges);
                 }
-                int x = index % info.Size;
-                int y = index / info.Size;
-                // 只画外轮廓亮边，九格连成一整片侵蚀地面；内部仍保留暗菱形纹理。
-                Vector4 edges = new Vector4(x == 0 ? 1 : 0, x == info.Size - 1 ? 1 : 0, y == 0 ? 1 : 0, y == info.Size - 1 ? 1 : 0);
-                float delay = info.WarningSeconds + index * info.CellDelaySeconds;
-                QueueHazardTile(cell, delay, delay + .85f, edges);
             }
+        }
+
+        /// <summary>求区域和棋盘的交集，返回左下含、右上不含的格坐标。无交集时无需遍历。</summary>
+        internal static RectInt RegionWarningArea(RegionPulseInfo info)
+        {
+            if (info.Size <= 0)
+            {
+                return default;
+            }
+            int left = Mathf.Clamp(info.Origin.X, 0, Consts.BoardSize);
+            int bottom = Mathf.Clamp(info.Origin.Y, 0, Consts.BoardSize);
+            int right = (int)System.Math.Min((long)info.Origin.X + info.Size, Consts.BoardSize);
+            int top = (int)System.Math.Min((long)info.Origin.Y + info.Size, Consts.BoardSize);
+            return new RectInt(left, bottom, Mathf.Max(0, right - left), Mathf.Max(0, top - bottom));
         }
         /// <summary>收到能量炸弹预警后把操作转交 SpawnEnergyBomb，由它统一推进棋盘表现。</summary>
         private void OnEnergyBombWarning(EnergyBombInfo info)

@@ -341,6 +341,12 @@ namespace RevGame.View
         /// <param name="sky">当前章的环境材质。只有代表技能首段使用它，租约仍归所属章节。</param>
         public void Play(BossSkillInfo info, bool telegraph, Action<BossSkillFxView> onFinished, float cellSize = Consts.CellSize, float boardOrigin = Consts.BoardOriginOffset, int chapter = 0, Vector3? muzzle = null, Material sky = null)
         {
+            Play(info, telegraph, onFinished, null, cellSize, boardOrigin, chapter, muzzle, sky);
+        }
+
+        /// <summary>播放本次技能。调用方已有同段覆盖时直接复用，预警或独立入口从施法快照计算。</summary>
+        internal void Play(BossSkillInfo info, bool telegraph, Action<BossSkillFxView> onFinished, BossTileCoverage? coverage, float cellSize = Consts.CellSize, float boardOrigin = Consts.BoardOriginOffset, int chapter = 0, Vector3? muzzle = null, Material sky = null)
+        {
             OnPoolReturn();
             _cellSize = cellSize;
             _boardOrigin = boardOrigin;
@@ -355,7 +361,7 @@ namespace RevGame.View
             Vector3 center = Center(info.Origin, info.OriginSize);
             _pivot.position = center;
             Color tint = SkillTint(info.Kind, info.Enraged);
-            float lifetime = telegraph ? BuildTelegraph(info, center, tint) : BuildCast(info, center, tint);
+            float lifetime = telegraph ? BuildTelegraph(info, center, tint) : BuildCast(info, center, tint, coverage);
             if (!telegraph && muzzle.HasValue && chapter >= 1 && chapter <= Consts.ChapterCount && info.Index == 0 && _used < MaxSlots)
             {
                 // 真实目标决定发力方向；以自身为中心的招式沿武器向外释放，短尾迹不标记额外危险格。
@@ -448,13 +454,13 @@ namespace RevGame.View
             }
             SubmitInitialSlots();
         }
-        /// <summary>通用扩展技能用真实格面范围批量绘制预警和命中，线形招式另保留原光束。</summary>
-        private float BuildPattern(BossSkillInfo info, bool warning, Color tint)
+        /// <summary>通用扩展技能批量绘制标记。已有命中范围可复用，线形招式另叠原光束。</summary>
+        private float BuildPattern(BossSkillInfo info, bool warning, Color tint, BossTileCoverage? coverage = null)
         {
             float duration = warning ? info.Windup + Mathf.Max(0, info.Count - 1) * BossSkillCatalog.Get(info.Kind).Interval : 0.72f;
             int spriteIndex = (int)info.Kind - (int)BossSkillKind.MeteorShower;
             FxMode mode = FxMode.Meteor + spriteIndex;
-            BuildTileBatch(info, warning, mode, tint, info.A, warning ? GroundOrder : GroundOrder + 1, duration);
+            BuildTileBatch(info, warning, mode, tint, info.A, warning ? GroundOrder : GroundOrder + 1, duration, coverage);
             if (!warning)
             {
                 // 通用扩展技有各自的已入库图案。短印记与命中同起，落点边界仍由低层格面表达。
@@ -662,20 +668,20 @@ namespace RevGame.View
             return duration;
         }
         // ================================================================ 命中
-        /// <summary>按技能播放命中特效，返回本段动画时长。</summary>
-        private float BuildCast(BossSkillInfo info, Vector3 center, Color tint)
+        /// <summary>按技能播放命中特效并传递同段的覆盖快照，返回本段动画时长。</summary>
+        private float BuildCast(BossSkillInfo info, Vector3 center, Color tint, BossTileCoverage? coverage)
         {
             if (BossSkillCatalog.IsExpanded(info.Kind))
             {
-                return BuildExpanded(info, false);
+                return BuildExpanded(info, false, coverage);
             }
             if (BossSkillCatalog.IsSpecial(info.Kind))
             {
-                return BuildExclusive(info, false);
+                return BuildExclusive(info, false, coverage);
             }
             if ((int)info.Kind >= 9)
             {
-                return BuildPattern(info, false, tint);
+                return BuildPattern(info, false, tint, coverage);
             }
             switch (info.Kind)
             {

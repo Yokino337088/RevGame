@@ -15,6 +15,7 @@
         "RevGame.Runtime",
         "Revolution.Generation",
         "Revolution.Runtime",
+        "Unity.Burst",
         "UnityEngine.UI"
     ],
     "autoReferenced": true

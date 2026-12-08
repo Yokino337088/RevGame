@@ -1,8 +1,6 @@
 using System.Runtime.InteropServices;
 using DG.Tweening;
-using RevGame.Battle;
 using RevGame.Core;
-using RevGame.Data;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -112,34 +110,25 @@ namespace RevGame.View
             _tileRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         }
 
-        /// <summary>预警取现有规则覆盖的并集，命中只取实际段。按相同坐标绘制，地面动画不参与结算。</summary>
-        private void BuildTileBatch(BossSkillInfo info, bool warning, FxMode mode, Color tint, BoardPos focus, int order, float duration)
+        /// <summary>用既有覆盖快照构建格面。没有快照时，预警取各段并集，命中只算当前段。</summary>
+        private void BuildTileBatch(BossSkillInfo info, bool warning, FxMode mode, Color tint, BoardPos focus, int order, float duration, BossTileCoverage? coverage)
         {
-            var plan = new BossSkillPlan { Kind = info.Kind, A = info.A, B = info.B, C = info.C };
-            bool expanded = BossSkillCatalog.IsExpanded(info.Kind);
-            bool exclusive = BossSkillCatalog.IsSpecial(info.Kind);
-            int first = warning ? 0 : info.Index;
-            int end = warning ? info.Count : info.Index + 1;
+            BossTileCoverage cells = coverage ?? BossTileCoverageBuilder.Capture(info, warning);
             float size = _cellSize * (warning ? .94f : .98f);
             Bounds bounds = default;
 
             for (int y = 0; y < Consts.BoardSize; y++)
             {
+                int row = cells.Row(y);
+                if (row == 0)
+                {
+                    continue;
+                }
                 for (int x = 0; x < Consts.BoardSize; x++)
                 {
-                    var cell = new BoardPos(x, y);
-                    for (int index = first; index < end; index++)
+                    if ((row & (1 << x)) != 0)
                     {
-                        bool affected = expanded
-                            ? BossExpandedGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, index, cell)
-                            : exclusive
-                                ? BossExclusiveGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, index, cell)
-                                : BossPatternGeometry.Contains(info.Kind, info.Origin, info.OriginSize, plan, info.Radius, index, cell);
-                        if (affected)
-                        {
-                            WriteTile(cell, focus, size, ref bounds);
-                            break;
-                        }
+                        WriteTile(new BoardPos(x, y), focus, size, ref bounds);
                     }
                 }
             }
