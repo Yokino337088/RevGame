@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "sourceCommit": "661561e9cf36726ed495933bd80eb849132e1080",
-  "inputSha256": "dd6e86e2e657032d634a17660130ef6bef681942657734a9ecf8c64d794830f3",
+  "sourceCommit": "fd8bce3557ab400d5e58cfb4e98600abc60544c5",
+  "inputSha256": "90ea291d89a3706f71603ae37f7be36af4917f57df1dff90636f6f8ade995502",
   "replayFingerprint": "7e93f73e",
   "files": {
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll": "42f96d8c98b5f4234ed3fb9646bad2723a03e19aef4d7ff6083d408c21abbb72",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll": "1391bbf200fc473fd0027d6b940da270d34a793062f0df20b4929c11cabf8bb1",
     "RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h": "28b0ba1743eefe4cacd68bdb442404a68e1f11252bcf4274c34b22b484527356",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs": "ca5fc6745b4e55b96cbe7323dd30bf33eedb722eb14384103b677235ad665ff5"
   }
