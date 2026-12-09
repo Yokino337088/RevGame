@@ -25,8 +25,6 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 3. 直接使用本次检出的 `StreamingAssets/PC` 或 `StreamingAssets/Android`。核对 `BuildManifest.json` 的平台、文件集合和摘要，再调用正式 Player（玩家运行的程序）构建。Windows 使用框架 `build.player` 的 IL2CPP 与正式设置。Android 使用 `GamePvpBuild.ExportAndroidReleaseBatch` 导出 ARM64 IL2CPP Gradle 工程，运行 `assembleRelease` 后对齐、签名。
 4. 从 Windows `RevGame_Data/StreamingAssets` 或 APK `assets/` 读取实际 AB，与构建前记录的 SHA-256 核对。验包还检查原生决斗库、IL2CPP 产物及其它平台资源是否混入，通过后才上传 Actions Artifact。
 
-Android 继续使用项目固定的 `2022.3.15f1` GameCI 编辑器。发布验包要求 APK 内的 ARM64 决斗库通过 16 KiB ELF 校验。整包检查会另行报告 Unity、IL2CPP、Burst 等库和 ZIP 数据偏移的结果。旧工具链构建的 APK 仍按原签名和资源要求交付，整包 16 KiB 兼容以独立校验通过为准。用 `python -B tools/UnityCI/android_page_size.py apk <APK>` 可直接复核整包，失败会返回非零。 [Android 16 KB 页指南](https://developer.android.com/guide/practices/page-sizes)
-
 ## 失败后的检查
 
 看 Actions 中最先失败的步骤。资源预检可以在配置许可前验证隔离与恢复。缺少授权或签名时，出包任务会先列出待配的 Secret 名称。下载、Unity BuildReport、Gradle 或签名失败各自保留错误边界。正式包经验证后的公开发布由现有发行流程处理。

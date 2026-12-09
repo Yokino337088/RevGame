@@ -25,8 +25,6 @@ WebGL 使用同一套 C++17 源码。运行 `BuildWebGL.py --unity <Unity.exe> -
 
 Unity 2022.3.15f1c1 的 Android Mono 测试包使用 ARMv7。用该 Unity 自带的 NDK 配置 `-DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-22 -DANDROID_STL=c++_static`，将 `libRevGameCore.so` 放入 `Assets/Plugins/Android/libs/armeabi-v7a`，再用 `game.pvp.android-duel-prepare` 装配导入设置。
 
-正式 ARM64 插件使用 Android NDK，设置 `-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-22 -DANDROID_STL=c++_static`，构建 `RevGameCore` 目标。CMake 为 ARM64 装载段设置 16 KiB 对齐。用 `python -B tools/UnityCI/android_page_size.py elf <libRevGameCore.so>` 核对链接结果，再更新 `Assets/Plugins/Android/libs/arm64-v8a` 下同名库并保留 `.meta`。原生库和最终 APK 是两次检查，后者还包括 Unity、IL2CPP、Burst 和 APK 存储对齐。
-
 `game.pvp.duel-atlas` 核对 22 个角色动作片段和切片引用，并打包随内置场景交付的 Sprite Atlas V2。Android 出包前构建并发布 Android AB，将 `Assets/StreamingAssets/PC` 临时移出工程，再调用 `game.pvp.android-duel-player`。构建动作会检查 PC 资源已隔离。完成后将 PC 目录和原有 `.meta` 归还到原位。
 
 工程路径含中文时，可在纯 ASCII 的独立副本里保留 Android AB 并排除 PC AB，再以 Android 目标调用批处理入口 `RevGame.Editor.GamePvpBuild.BuildAndroidDuelTestBatch`。它输出到副本的 `Builds/AndroidDuelTest/Player`，供验包后复制。测试包锁定横屏，启动时请求 1920×1080 全屏渲染。

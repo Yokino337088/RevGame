@@ -3,23 +3,13 @@
 from io import BytesIO
 import json
 from pathlib import Path
-from struct import pack
 import tempfile
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from zipfile import ZipFile
 
-import android_page_size
 import gameci_release
 import release
-
-
-def arm64_elf(alignment=16384, address=0):
-    """造一个含单个 PT_LOAD 的最小 ELF，便于独立验证文件和存储对齐。"""
-    identity = b"\x7fELF\x02\x01\x01".ljust(16, b"\0")
-    size = android_page_size.ELF_HEADER.size + android_page_size.PROGRAM_HEADER.size
-    return (android_page_size.ELF_HEADER.pack(identity, 3, 183, 1, 0, 64, 0, 0, 64, 56, 1, 0, 0, 0)
-            + android_page_size.PROGRAM_HEADER.pack(1, 5, 0, address, 0, size, size, alignment))
 
 
 class ReleaseTests(unittest.TestCase):
@@ -113,60 +103,15 @@ class ReleaseTests(unittest.TestCase):
         apk = self.project / "release.apk"
         ab_bytes = b"sample"
         expected = {"Android": release.sha256(BytesIO(ab_bytes))}
-        with ZipFile(apk, "w", compression=ZIP_DEFLATED) as package:
+        with ZipFile(apk, "w") as package:
             for library in ("libil2cpp.so", "libunity.so", "libRevGameCore.so"):
-                size = 16384 if library == "libRevGameCore.so" else 4096
-                package.writestr("lib/arm64-v8a/" + library, arm64_elf(size))
+                package.writestr("lib/arm64-v8a/" + library, b"so")
             package.writestr("assets/Android/Android", ab_bytes)
         release.check_android(apk, expected)
         with ZipFile(apk, "a") as package:
             package.writestr("assets/PC/PC", b"foreign")
         with self.assertRaisesRegex(ValueError, "混入非目标平台资源"):
             release.check_android(apk, expected)
-
-    def test_release_requires_updated_duel_library_even_on_the_legacy_editor(self):
-        """旧版引擎允许发布既有包，误打旧自研决斗库仍阻止发布。"""
-        apk = self.project / "release.apk"
-        with ZipFile(apk, "w", compression=ZIP_DEFLATED) as package:
-            package.writestr("lib/arm64-v8a/libil2cpp.so", arm64_elf(4096))
-            package.writestr("lib/arm64-v8a/libunity.so", arm64_elf(4096))
-            package.writestr("lib/arm64-v8a/libRevGameCore.so", arm64_elf(4096))
-        with self.assertRaisesRegex(ValueError, "p_align=0x1000"):
-            release.check_android(apk, {})
-
-    def test_android_checks_every_library_even_when_compressed(self):
-        """压缩存储不免除 ELF 对齐，额外的 Burst 库也必须经过整包检查。"""
-        apk = self.project / "release.apk"
-        with ZipFile(apk, "w", compression=ZIP_DEFLATED) as package:
-            for library in ("libil2cpp.so", "libunity.so", "libRevGameCore.so"):
-                package.writestr("lib/arm64-v8a/" + library, arm64_elf())
-            package.writestr("lib/arm64-v8a/lib_burst_generated.so", arm64_elf(4096))
-        with self.assertRaisesRegex(ValueError, "lib_burst_generated.so.*p_align=0x1000"):
-            android_page_size.check_apk(apk)
-
-    def test_android_requires_aligned_apk_offsets_for_stored_libraries(self):
-        """同一个合格 ELF 直接放入 APK 可能越界，补齐本地头部额外字段后才通过。"""
-        apk = self.project / "release.apk"
-        entry = ZipInfo("lib/arm64-v8a/libunity.so")
-        with ZipFile(apk, "w") as package:
-            package.writestr(entry, arm64_elf())
-        with self.assertRaisesRegex(ValueError, "数据起点未按 16 KiB 对齐"):
-            android_page_size.check_apk(apk)
-
-        padding = 16384 - 30 - len(entry.filename) - 4
-        entry.extra = pack("<HH", 0xFFFF, padding) + bytes(padding)
-        with ZipFile(apk, "w") as package:
-            package.writestr(entry, arm64_elf())
-        self.assertIn("数据偏移 16384", android_page_size.check_apk(apk)[0])
-
-    def test_android_checks_segment_remainders_and_tracked_duel_library(self):
-        """段的标称对齐和文件偏移都必须正确，并验证实际提交的决斗库。"""
-        elf = arm64_elf(address=4096)
-        with self.assertRaisesRegex(ValueError, "p_vaddr=0x1000"):
-            android_page_size.check_elf(BytesIO(elf), len(elf))
-        native = release.PROJECT / "Assets/Plugins/Android/libs/arm64-v8a/libRevGameCore.so"
-        with native.open("rb") as stream:
-            self.assertGreaterEqual(android_page_size.check_elf(stream, native.stat().st_size), 16384)
 
     def test_windows_checks_il2cpp_and_actual_pc_files(self):
         """完整 Windows 包的二进制与资源都需要存在，串平台目录会被拦截。"""

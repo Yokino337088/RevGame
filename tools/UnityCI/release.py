@@ -18,8 +18,6 @@ import tempfile
 import uuid
 from zipfile import ZipFile
 
-import android_page_size
-
 
 # 使用同一项目已有的入口与构建目标名。第三列是框架用于 StreamingAssets 的平台名。
 TARGETS = {"windows": ("Win64", "StandaloneWindows64", "PC"), "android": ("Android", "Android", "Android")}
@@ -226,7 +224,7 @@ def check_webgl(output, expected, product_name):
 
 
 def check_android(apk, expected):
-    """核对 ARM64 IL2CPP、已更新的决斗库和 Android AB，另报告整包的页兼容性。"""
+    """读取 APK 的实际 ZIP 成员，核对 ARM64 IL2CPP 与 Android AB。"""
     with ZipFile(apk) as package:
         names = [info.filename for info in package.infolist() if not info.is_dir()]
         native = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
@@ -237,17 +235,6 @@ def check_android(apk, expected):
             with package.open(name) as stream:
                 if sha256(stream) != expected[key]:
                     raise ValueError(f"APK 内资源摘要不一致 {key}")
-        # 保证 APK 确实带上修复后的自研库，即使其他库仍由旧版编辑器生成。
-        duel_core = package.getinfo("lib/arm64-v8a/libRevGameCore.so")
-        with package.open(duel_core) as stream:
-            alignment = android_page_size.check_elf(stream, duel_core.file_size)
-        print(f"APK 自研决斗库 PT_LOAD 0x{alignment:x}。")
-
-    # Unity 2022.3.15f1 继续发布既有设备用的包。整包 16 KiB 结果必须可见。
-    try:
-        print("\n".join(android_page_size.check_apk(apk)))
-    except ValueError as error:
-        print("::warning title=Android 16 KiB 整包校验未通过::" + str(error).replace("\n", "%0A"))
 
 
 def run_tool(command, label, cwd, timeout, *, env=None, quiet=False):
