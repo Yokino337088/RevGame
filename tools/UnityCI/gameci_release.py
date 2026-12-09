@@ -22,6 +22,17 @@ KEYSTORE = release.PROJECT / "revgame-gameci-release.keystore"
 ENTRY_GUID = "232dc2162f4b4fcfa502fa5ea0ec9c9b"
 # 网页复用云端 Runner 的 WebGL 工具链，原本的本地正式出包入口仍有自己的目标表。
 GAMECI_TARGETS = {**release.TARGETS, "webgl": ("WebGL", "WebGL", "WebGL")}
+# Android 使用同时支持 16 KiB 页的 Unity Player 和 IL2CPP；各目标保留自己的导入版本。
+ANDROID_EDITOR = ("2022.3.62f3", "96770f904ca7")
+DEFAULT_EDITOR = ("2022.3.15f1", "b58023a2b463")
+# Burst 1.8.21 补齐 ARM64 AOT 库的 16 KiB 对齐。只在 Android 云端检出固定这一版本。
+ANDROID_BURST_VERSION = "1.8.21"
+ANDROID_PACKAGE_FILES = ("manifest.json", "packages-lock.json")
+
+
+def editor_release(build_target):
+    """返回导入和最终 BuildReport 必须使用的同一编辑器版本与修订。"""
+    return ANDROID_EDITOR if build_target == "Android" else DEFAULT_EDITOR
 
 
 def require_checkout():
@@ -43,6 +54,20 @@ def streaming_root():
     return streaming
 
 
+def pin_android_burst():
+    """仅提升已经由项目依赖的 registry Burst，备份 Unity 将读写的两个文件。"""
+    packages = release.PROJECT / "Packages"
+    manifest, lock = (packages / name for name in ANDROID_PACKAGE_FILES)
+    before = json.loads(lock.read_text(encoding="utf-8"))["dependencies"].get("com.unity.burst", {})
+    if before.get("source") != "registry":
+        raise ValueError("Android 构建需要当前已锁定的 registry Burst 依赖。")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    for path in (manifest, lock):
+        shutil.copyfile(path, STASH / f"android-{path.name}")
+    data["dependencies"]["com.unity.burst"] = ANDROID_BURST_VERSION
+    manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def prepare(build_target, platform):
     """验收检出里的目标 AB，记录摘要，再隔离其它平台并安装本次 Editor 入口。"""
     streaming = streaming_root()
@@ -54,6 +79,8 @@ def prepare(build_target, platform):
         raise ValueError("GameCI 临时入口或密钥库路径已经存在。")
     expected = release.bundle_inventory(streaming, build_target, platform)
     STASH.mkdir(exist_ok=False)
+    if build_target == "Android":
+        pin_android_burst()
     for item in sorted(streaming.iterdir()):
         folder = release.platform_entry(item.name)
         if folder in release.PLATFORM_FOLDERS and folder != platform.casefold():
@@ -66,7 +93,8 @@ def prepare(build_target, platform):
         json.dump({"target": build_target, "files": expected}, receipt)
     print(f"本轮直接使用检出中的 {platform} AB，已核对 {len(expected)} 个清单文件。")
     version = release.PROJECT / "ProjectSettings/ProjectVersion.txt"
-    version.write_text("m_EditorVersion: 2022.3.15f1\nm_EditorVersionWithRevision: 2022.3.15f1 (b58023a2b463)\n",
+    editor, revision = editor_release(build_target)
+    version.write_text(f"m_EditorVersion: {editor}\nm_EditorVersionWithRevision: {editor} ({revision})\n",
                        encoding="utf-8")
     shutil.copyfile(Path(__file__).with_name(ENTRY.name), ENTRY)
     entry_meta.write_text(f"fileFormatVersion: 2\nguid: {ENTRY_GUID}\n", encoding="utf-8")
@@ -81,6 +109,10 @@ def restore():
     ENTRY.unlink(missing_ok=True)
     ENTRY.with_suffix(".cs.meta").unlink(missing_ok=True)
     (STASH / INVENTORY_NAME).unlink(missing_ok=True)
+    for name in ANDROID_PACKAGE_FILES:
+        backup = STASH / f"android-{name}"
+        if backup.is_file():
+            backup.replace(release.PROJECT / "Packages" / name)
     for item in sorted(STASH.iterdir()):
         destination = streaming / item.name
         if (release.platform_entry(item.name) not in release.PLATFORM_FOLDERS or release.is_link(item)
@@ -104,7 +136,7 @@ def verify(target, build_target, platform, test_package=False):
     # WebGL 正式包也编入按需页内桥，其他正式 Player 沿用自己的发布配置。
     automation = test_package or target == "webgl"
     if (report["result"] != "Succeeded" or report["errors"] != 0 or report["backend"] != "IL2CPP"
-            or report["target"] != build_target or report["unityVersion"] != "2022.3.15f1"
+            or report["target"] != build_target or report["unityVersion"] != editor_release(build_target)[0]
             or report["development"] or report["automation"] != automation or report["frameTiming"] != test_package):
         raise ValueError("Unity BuildReport 与本轮 IL2CPP 包的测试能力配置不匹配。")
     product_name = "围棋大作战test" if test_package else "围棋大作战"
@@ -121,6 +153,10 @@ def verify(target, build_target, platform, test_package=False):
         if '<meta name="revgame-automation" content="available">' not in index:
             raise ValueError("WebGL 入口缺少生成独立 Pages 测试页的模板标记。")
     else:
+        # 检查实际解析进入 Player 的 Burst 版本，防止复用旧 AOT 构建缓存。
+        lock = json.loads((release.PROJECT / "Packages/packages-lock.json").read_text(encoding="utf-8"))
+        if lock["dependencies"]["com.unity.burst"]["version"] != ANDROID_BURST_VERSION:
+            raise ValueError("Android Player 未解析到本次要求的 Burst 版本。")
         apk = output / "RevGame.apk"
         release.check_android(apk, expected)
         sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")

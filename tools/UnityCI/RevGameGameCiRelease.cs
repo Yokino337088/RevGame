@@ -19,16 +19,17 @@ namespace RevGame.Editor
         /// <summary>核对国际版编辑器、脚本编译状态和本轮已激活的出包平台。</summary>
         private static BuildTarget RequireImportedTarget()
         {
-            if (!Application.isBatchMode || Application.unityVersion != "2022.3.15f1" ||
-                EditorUtility.scriptCompilationFailed)
-            {
-                throw new InvalidOperationException("需要国际版 Unity 2022.3.15f1 的 GameCI 批处理环境。");
-            }
-
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             if (target != BuildTarget.StandaloneWindows64 && target != BuildTarget.Android && target != BuildTarget.WebGL)
             {
                 throw new InvalidOperationException($"GameCI 没有选中 RevGame 的出包平台 {target}。");
+            }
+
+            // Android 需要带 16 KiB 装载对齐的 Unity 原生库，其他平台使用各自的构建基线。
+            string version = target == BuildTarget.Android ? "2022.3.62f3" : "2022.3.15f1";
+            if (!Application.isBatchMode || Application.unityVersion != version || EditorUtility.scriptCompilationFailed)
+            {
+                throw new InvalidOperationException($"{target} 需要 Unity {version} 的 GameCI 批处理环境，当前 {Application.unityVersion}。");
             }
             return target;
         }
@@ -91,7 +92,7 @@ namespace RevGame.Editor
             }
             Environment.SetEnvironmentVariable("ANDROID_KEYSTORE_BASE64", null);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            // 国际版 2022.3.15f1 的枚举没有 API 33 的成员名，Unity 设置保存的是 API 数值。
+            // 保留本项目的目标 SDK 数值。16 KiB 页支持由运行库和 APK 的装载对齐决定。
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33;
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;

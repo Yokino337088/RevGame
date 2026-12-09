@@ -1,4 +1,4 @@
-# 通过在托管 Windows Runner 安装 Unity 的独立入口交付 Windows 或 Android IL2CPP 正式包。
+# Windows 使用中国版 Editor，Android 复用带 16 KiB 页验收的 GameCI 构建。
 name: RevGame IL2CPP 正式出包
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
@@ -79,6 +79,8 @@ jobs:
   release:
     # 用输入的平台或包型生成这次实际作业的显示名。
     name: 正式包 ${{ inputs.platform }}
+    # Android 使用下方的共用构建，旧 Windows Runner 仅构建 Windows Player。
+    if: inputs.platform == 'windows'
     # 只有所选平台的资源预检通过才进行正式出包。
     needs: assets
     # 在托管 Windows Runner 上使用 Windows 工具链或运行时。
@@ -187,3 +189,19 @@ jobs:
           path: ${{ env.REVGAME_RELEASE_OUTPUT }}/
           # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error
+
+  # 同一手动入口选择 Android 时复用已验包的 GameCI 产物。
+  android:
+    if: inputs.platform == 'android'
+    needs: assets
+    uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    with:
+      platform: android
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      REVGAME_ANDROID_KEYSTORE_B64: ${{ secrets.REVGAME_ANDROID_KEYSTORE_B64 }}
+      REVGAME_ANDROID_STORE_PASS: ${{ secrets.REVGAME_ANDROID_STORE_PASS }}
+      REVGAME_ANDROID_KEY_ALIAS: ${{ secrets.REVGAME_ANDROID_KEY_ALIAS }}
+      REVGAME_ANDROID_KEY_PASS: ${{ secrets.REVGAME_ANDROID_KEY_PASS }}
