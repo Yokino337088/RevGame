@@ -150,9 +150,6 @@ namespace RevGame.View
         /// <summary>用于同口径画面对照的播放速度。</summary>
         private static readonly int SpeedId = RevShader.Id("_Speed");
 #endif
-        /// <summary>当前章入场选定的动效路径。对照结束恢复此值，整局不会因短窗抖动频繁切换。</summary>
-        private bool _defaultBakedBackground;
-
         /// <summary>初始化章节背景。</summary>
         private void InitializeChapterBackground()
         {
@@ -239,7 +236,7 @@ namespace RevGame.View
             _pendingBackground = null;
             LoadChapterBackgroundAsync(chapter, version);
         }
-        /// <summary>加载并提交当前代章节背景。场景首屏等待时记录依赖，换章与退场仍按租约所有权回收。</summary>
+        /// <summary>加载并提交当前代章节背景。各端共用第四章水流网格，换章与退场按租约归还旧图。</summary>
         private async void LoadChapterBackgroundAsync(int chapter, int version)
         {
             ChapterBackgroundLease lease = null;
@@ -257,9 +254,8 @@ namespace RevGame.View
                 {
                     throw new InvalidOperationException(_backgroundError);
                 }
-                // 第四章停绘对照来自安卓设备，网格只在安卓交付。编辑器用同一条路径验收。
-                bool useSwampFlowGrid = chapter == 4 && backgroundRenderer.drawMode == SpriteDrawMode.Simple
-                    && (Application.isEditor || Application.platform == RuntimePlatform.Android);
+                // 第四章在各端按同一网格插值回旋水流。普通四角 Sprite 和剧情仍可按像素计算。
+                bool useSwampFlowGrid = chapter == 4 && backgroundRenderer.drawMode == SpriteDrawMode.Simple;
                 Sprite sprite = lease.GetRendererSprite(useSwampFlowGrid);
                 // 先让 Renderer 与参数块指向新图，再销毁旧 Sprite、Release 旧图；不能在渲染器还持有它时卸包。
                 ChapterBackgroundLease oldLease = _currentBackground;
@@ -338,7 +334,7 @@ namespace RevGame.View
             actor.BindPortraitScenery(texture, rect);
         }
 
-        /// <summary>装配章节原画、动效和当前平台的表现参数。换章先清参数块，上一章的覆盖不会带入新材质。</summary>
+        /// <summary>装配章节原画与各端共用的实时动效。换章先清参数块，上一章的覆盖不会带入新材质。</summary>
         private void UploadChapterStyle()
         {
             if (_backgroundProperties == null)
@@ -354,23 +350,15 @@ namespace RevGame.View
             _backgroundProperties.SetFloat(BoardProtectionId, backgroundBoardProtection);
             _backgroundProperties.SetFloat(AspectId, _currentBackground.Sprite.rect.width / _currentBackground.Sprite.rect.height);
             _backgroundProperties.SetFloat(PreviewTimeId, -1f);
-            if (ChapterBackgroundLease.WebSecondSampleProperty(_activeBackgroundChapter, _currentBackground.Material) is int property)
-            {
-                // 网页只保留单层原画折射，波纹、反光和冰花继续由场景时钟驱动。
-                _backgroundProperties.SetFloat(property, 0f);
-            }
             if (_currentBackground.HasSwampFlowGrid)
             {
                 // 标记放在世界渲染器的参数块。剧情 RawImage 使用原材质默认值，照常按像素算水流。
                 _backgroundProperties.SetFloat(ChapterBackgroundLease.SwampVertexFlowId, 1f);
             }
-            Texture2D motion = GetCurrentMotionAtlas();
-            // 入场选定本章的默认路径，复用同一材质、排序和原画。格式不合适时保留实时效果。
-            _defaultBakedBackground = ChapterBackgroundMotionBake.ShouldUseInWorld(
-                Application.platform, GameBattleDevicePolicy.Current.Tier, _activeBackgroundChapter, motion);
-            if (motion != null)
+            // 正式表现各端按同一个时钟计算完整动效。固定周期的预烘图只留给诊断对照。
+            if (_currentBackground.Material.HasProperty(ChapterBackgroundMotionBake.EnabledId))
             {
-                _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, _defaultBakedBackground ? 1f : 0f);
+                _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, 0f);
             }
             _backgroundProperties.ApplyTo(backgroundRenderer);
             _lastBackgroundUv = Vector4.zero;
@@ -397,7 +385,8 @@ namespace RevGame.View
             _backgroundProperties.SetVector(BoardRectId, new Vector4(board.x / screenSize.x, board.y / screenSize.y, board.width / screenSize.x, board.height / screenSize.y));
             _backgroundProperties.ApplyTo(backgroundRenderer);
         }
-        /// <summary>借用已由章节材质加载的动效图。自定义原画若与烘焙输入不同，则不能套用原章颜色差。</summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>为诊断借用材质已加载的动效图。自定义原画若与烘焙输入不同，则不能套用原章颜色差。</summary>
         private Texture2D GetCurrentMotionAtlas()
         {
             Material material = _currentBackground?.Material;
@@ -413,6 +402,7 @@ namespace RevGame.View
             }
             return _currentBackground.Texture != null && material.GetTexture(ChapterTextureId) == _currentBackground.Texture ? motion : null;
         }
+#endif
 
         /// <summary>先清 Renderer 再归还章节材质，动效图随持有它的原材质一起释放。</summary>
         private void RestoreOriginalBackground()
@@ -432,7 +422,6 @@ namespace RevGame.View
             _activeBackgroundChapter = 0;
             _lastBackgroundUv = Vector4.zero;
             _backgroundProperties = null;
-            _defaultBakedBackground = false;
         }
         /// <summary>执行释放章节背景，处理本次场景表现操作。</summary>
         private void DisposeChapterBackground()
@@ -494,7 +483,7 @@ namespace RevGame.View
         /// <summary>隔离测试归还表现参数。章节已销毁时直接返回，不能改写下一场景。</summary>
         internal void RestoreBackgroundDiagnostics()
         {
-            if (!TrySetBackgroundBakeForDiagnostics(_defaultBakedBackground, -1f))
+            if (!TrySetBackgroundBakeForDiagnostics(false, -1f))
             {
                 TrySetSwampFlowForDiagnostics(true, -1f);
             }

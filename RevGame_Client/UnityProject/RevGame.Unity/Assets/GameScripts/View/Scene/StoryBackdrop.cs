@@ -121,7 +121,7 @@ namespace RevGame.View
             FitCrop();
         }
 
-        /// <summary>为 RawImage 的材质副本绑定原画与平台采样参数。图集使用局部 UV，其余原画使用完整纹理。</summary>
+        /// <summary>为 RawImage 的材质副本绑定原画，继承章节材质的动效。图集使用局部 UV，其余原画使用完整纹理。</summary>
         private void BindChapter(Material source, Sprite sprite, Texture texture, int chapter)
         {
             Vector4 uv = sprite == null ? new Vector4(0, 0, 1, 1) : DataUtility.GetOuterUV(sprite);
@@ -133,11 +133,6 @@ namespace RevGame.View
             // SpriteRenderer 的属性块不会带到 UI，剧情材质副本需要自己绑定 Shader 实际采样的纹理。
             chapterMaterial.SetTexture("_MainTex", texture);
             chapterMaterial.SetTexture("_ChapterTex", texture);
-            if (ChapterBackgroundLease.WebSecondSampleProperty(chapter, chapterMaterial) is int property)
-            {
-                // 剧情在自己的材质副本上应用同一份清晰度规则，退场时随副本归还。
-                chapterMaterial.SetFloat(property, 0f);
-            }
             if (chapter == 1)
             {
                 chapterMaterial.SetVector("_ArtUvRect", new Vector4(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y));

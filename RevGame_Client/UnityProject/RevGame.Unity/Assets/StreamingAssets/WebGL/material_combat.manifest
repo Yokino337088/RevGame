@@ -3,13 +3,13 @@ CRC: 868824736
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a617121adbad3093f6b0184f0fc1dbe4
+    Hash: e91f0efcdd79649c777bc4055934f8d2
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a617121adbad3093f6b0184f0fc1dbe4
+    Hash: e91f0efcdd79649c777bc4055934f8d2
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -41,4 +41,4 @@ Assets:
 - Assets/GameRes/Material/Combat/ArcherArrowTrail.mat
 - Assets/GameRes/Material/Combat/ElementalWaterImpact.mat
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/shared_shaders"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/shared_shaders

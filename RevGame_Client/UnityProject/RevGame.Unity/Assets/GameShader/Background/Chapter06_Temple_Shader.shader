@@ -81,11 +81,12 @@ Shader "RevGame/Background/Chapter06_Temple"
                 float depth = max(_LightOrigin.y - uv.y, 0.08);
                 float fan = (uv.x - _LightOrigin.x) * _Aspect / depth;
                 float sway = sin(time * 0.22) * 0.014;
-                float shafts = exp(-pow((fan - sway) / 0.10, 2.0)) * 0.85;
-                shafts += exp(-pow((fan - 0.43 - sway) / 0.072, 2.0)) * 0.72;
-                shafts += exp(-pow((fan + 0.43 - sway) / 0.072, 2.0)) * 0.72;
-                shafts += exp(-pow((fan - 0.82) / 0.10, 2.0)) * 0.45;
-                shafts += exp(-pow((fan + 0.82) / 0.10, 2.0)) * 0.45;
+                // 光柱中心左右都用距离平方衰减，避免 GLSL 对负底数的 pow 产生未定义结果。
+                float shafts = ChapterGaussian((fan - sway) / 0.10) * 0.85;
+                shafts += ChapterGaussian((fan - 0.43 - sway) / 0.072) * 0.72;
+                shafts += ChapterGaussian((fan + 0.43 - sway) / 0.072) * 0.72;
+                shafts += ChapterGaussian((fan - 0.82) / 0.10) * 0.45;
+                shafts += ChapterGaussian((fan + 0.82) / 0.10) * 0.45;
                 float filament = pow(saturate(cos(fan * 88.0 + sin(time * 0.25 + uv.y * 5.0) * 0.6)), 10.0);
                 float atmosphere = 0.72 + 0.28 * ChapterNoise(float2(fan * 8.0, uv.y * 5.0 - time * 0.18));
                 float vertical = lerp(0.2, 1.0, smoothstep(0.05, 0.95, uv.y));

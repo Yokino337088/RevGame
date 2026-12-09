@@ -14,7 +14,7 @@ namespace RevGame.View
         private const int SwampFlowRows = 24;
         /// <summary>世界渲染器的顶点水流属性。旧材质没有此属性，仍使用普通四角 Sprite。</summary>
         internal static readonly int SwampVertexFlowId = Shader.PropertyToID("_SwampVertexFlow");
-        /// <summary>湖面与沼泽交叉混合两份原画时的 UV 位移幅度。</summary>
+        /// <summary>湖面与沼泽的原画流动幅度，以纹理 UV 为单位。</summary>
         internal static readonly int FlowDistanceId = RevShader.Id("_FlowDistance");
         /// <summary>冰面第二份原画的混合权重。零会跳过冰下双影取样。</summary>
         internal static readonly int IceUnderlayId = RevShader.Id("_IceUnderlay");
@@ -76,22 +76,6 @@ namespace RevGame.View
             Name = style.textureName;
             _materialName = style.materialName;
             _shaderName = style.shaderName;
-        }
-
-        /// <summary>找普通网页需要置零的二次取样参数。世界背景与剧情副本共用规则，旧材质和其他平台保留原参数。</summary>
-        internal static int? WebSecondSampleProperty(int chapter, Material material)
-        {
-            if (GameBattleDevicePolicy.Current.Platform != GameBattlePlatform.Web)
-            {
-                return null;
-            }
-            int? property = chapter switch
-            {
-                3 or 4 => FlowDistanceId,
-                5 => IceUnderlayId,
-                _ => null
-            };
-            return property.HasValue && material.HasProperty(property.Value) ? property : null;
         }
 
         /// <summary>登记本次等待的首屏资源并取得引用。调用方先保存此对象，再等待以支持中途退出。</summary>

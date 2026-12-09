@@ -1,4 +1,3 @@
-using RevGame.Core;
 using UnityEngine;
 
 namespace RevGame.View
@@ -28,7 +27,7 @@ namespace RevGame.View
         public const int WebDeltaWidth = 1024;
         /// <summary>材质持有图集引用，与章节原画和 Shader 进入同一个资源包。</summary>
         private static readonly int AtlasId = Shader.PropertyToID("_MotionBake");
-        /// <summary>只写到世界渲染器的属性块。共享材质默认使用原 Shader 路径。</summary>
+        /// <summary>只写到世界渲染器的属性块。正式表现为零，离屏制作与诊断使用非零模式。</summary>
         public static readonly int EnabledId = Shader.PropertyToID("_MotionBakeEnabled");
 
         /// <summary>第 4、6 章存有符号颜色差。其他章存光场、波形或光照参数。</summary>
@@ -66,30 +65,6 @@ namespace RevGame.View
             }
             var atlas = material.GetTexture(AtlasId) as Texture2D;
             return IsAtlasLayout(atlas) ? atlas : null;
-        }
-
-        /// <summary>场景入场时选择图集路径。网页色差使用专用线性图，其他预烘路径核对实际压缩格式。</summary>
-        public static bool ShouldUseInWorld(RuntimePlatform platform, GameBattleDeviceTier tier, int chapter, Texture2D atlas)
-        {
-            if (atlas == null)
-            {
-                return false;
-            }
-
-            TextureFormat format = atlas.format;
-            bool dxt = format == TextureFormat.DXT1 || format == TextureFormat.DXT5;
-            bool etc2 = format == TextureFormat.ETC2_RGB || format == TextureFormat.ETC2_RGBA8;
-            // 网页上 DXT 色块会直接叠进原画的雾和光。色差只认专用的缩小线性图，旧包自动走原 Shader。
-            bool formatMatchesPlatform = platform switch
-            {
-                RuntimePlatform.WindowsPlayer => format == TextureFormat.BC7 || dxt,
-                RuntimePlatform.WebGLPlayer when UsesSignedColorDelta(chapter) => IsWebDeltaLayout(atlas,
-                    Columns * (FrameWidth + 2 * Padding), Rows * (FrameHeight + 2 * Padding)),
-                RuntimePlatform.WebGLPlayer => dxt || etc2,
-                RuntimePlatform.Android => tier == GameBattleDeviceTier.Economy && etc2,
-                _ => false
-            };
-            return formatMatchesPlatform && SystemInfo.SupportsTextureFormat(format);
         }
     }
 }

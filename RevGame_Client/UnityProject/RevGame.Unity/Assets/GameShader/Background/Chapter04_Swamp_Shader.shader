@@ -209,23 +209,9 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 float folds = sin(foldA) * 0.65 + sin(foldB) * 0.35;
                 float2 slope = float2(cos(foldA), cos(foldB)) * _Viscosity * 0.32;
                 float2 refract = slope * _Distortion;
-                float3 art;
-                // 网页实时回退与色差烘焙只从一个坐标取原画。烘焙还会归零 refract 的位移幅度。
-                [branch] if (_FlowDistance == 0.0)
-                {
-                    art = ChapterArtRect(uv, refract * mud, amount, _ArtUVRect);
-                }
-                else
-                {
-                    // 保留原有双相回流。混合权重在回卷与交接中点平滑变化。
-                    float phase = frac(time * 0.085);
-                    float phaseB = frac(phase + 0.5);
-                    float weight = 1.0 - abs(phase * 2.0 - 1.0);
-                    weight = weight * weight * (3.0 - 2.0 * weight);
-                    float3 artA = ChapterArtRect(uv, (current * ((phase - 0.5) * _FlowDistance) + refract) * mud, amount, _ArtUVRect);
-                    float3 artB = ChapterArtRect(uv, (current * ((phaseB - 0.5) * _FlowDistance) + refract) * mud, amount, _ArtUVRect);
-                    art = lerp(artB, artA, weight);
-                }
+                // 将连续回流和细泥纹折射合到同一处原画坐标。诊断烘焙把两路位移幅度设零，单独采集色差。
+                float2 drift = current * (ChapterFlowCycle(time, 0.085) * _FlowDistance * 0.25);
+                float3 art = ChapterArtRect(uv, (drift + refract) * mud, amount, _ArtUVRect);
                 // 厚泥用宽钝反光与深褶皱，区别于清澈湖水的银白高光与蓝色焦散。
                 float3 normal = normalize(float3(-slope, 1.0));
                 float specular = pow(saturate(dot(normal, normalize(float3(-0.35, 0.5, 1.0)))), 24.0);

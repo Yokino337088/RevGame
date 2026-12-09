@@ -44,6 +44,18 @@ float ChapterClock()
     return (_PreviewTime >= 0.0 ? _PreviewTime : clock) * _Speed;
 }
 
+// 将场景秒数按每秒周期数转成 -1 到 1 的往复位移。周期接缝的位置与速度一致。
+float ChapterFlowCycle(float time, float cyclesPerSecond)
+{
+    return sin(frac(time * cyclesPerSecond) * 6.28318530718);
+}
+
+// 光带两侧的距离可为负。直接平方在桌面与 WebGL 上有相同定义。
+float ChapterGaussian(float distance)
+{
+    return exp(-distance * distance);
+}
+
 float ChapterAmount(ChapterFragment input)
 {
     float2 screen = input.screen.xy / max(input.screen.w, 0.0001);

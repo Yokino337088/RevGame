@@ -2,7 +2,7 @@
 // 第三章 · 湖上对弈：连续水流 + 多方向波面法线 + 扩散涟漪 + 随波破碎的天空/日光反射。
 // 为什么重建波面：只平移图片或画亮线看起来是“滤镜”，水面的明暗/反光必须随局部斜率变化。
 // 本项目是俯视2D原画，不提供真实3D深度/反射相机；这里模拟光学表现，不冒充屏幕空间反射或流体求解。
-// 两次原画采样、固定四组波、三处环形涟漪；无GrabPass、无新增RT、无逐帧CPU网格/材质分配。
+// 一次原画采样、固定四组波、三处环形涟漪；无GrabPass、无新增RT、无逐帧CPU网格/材质分配。
 // ============================================================
 Shader "RevGame/Background/Chapter03_Lake"
 {
@@ -82,7 +82,7 @@ Shader "RevGame/Background/Chapter03_Lake"
                 return float4(gradient, saturate(wave), saturate(-wave));
             }
 
-            // 湖面烘焙波面坡度和余波强度，双相位折射依旧从高清原画取色。
+            // 坡度和余波可离屏采集，场景播放时按实时波面从高清原画取色。
             fixed4 LakeFrag(ChapterFragment input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -123,26 +123,12 @@ Shader "RevGame/Background/Chapter03_Lake"
                 }
                 float3 normal = normalize(float3(-slope.x, -slope.y, 1.0));
 
-                // ② 关闭原画位移时只读取一份连贯的折射。保留水波、反光和焦散的运动。
+                // ② 大范围水流与局部折射先合成 UV，岸线与水底纹理每像素只取一次颜色，避免出现两条轮廓。
+                // 保留旧水流的周期，位移取材质幅度的四分之一，接近旧交接时两份原画各自的偏移。
                 float2 flowDirection = _FlowDirection.xy / max(length(_FlowDirection.xy), 1.0);
+                float2 flowUV = flowDirection * (ChapterFlowCycle(time, 0.12) * _FlowDistance * 0.25);
                 float2 refractUV = normal.xy * _Distortion;
-                float3 art;
-                [branch] if (_FlowDistance == 0.0)
-                {
-                    art = ChapterArtRect(uv, refractUV * water, amount, _ArtUVRect);
-                }
-                else
-                {
-                    // 原有双相水流在两路之间交接。一套重置坐标时，由另一路保持画面连续。
-                    float phase = frac(time * 0.12);
-                    float phaseB = frac(phase + 0.5);
-                    float weightA = 1.0 - abs(phase * 2.0 - 1.0);
-                    float2 offsetA = flowDirection * ((phase - 0.5) * _FlowDistance);
-                    float2 offsetB = flowDirection * ((phaseB - 0.5) * _FlowDistance);
-                    float3 artA = ChapterArtRect(uv, (offsetA + refractUV) * water, amount, _ArtUVRect);
-                    float3 artB = ChapterArtRect(uv, (offsetB + refractUV) * water, amount, _ArtUVRect);
-                    art = lerp(artB, artA, weightA);
-                }
+                float3 art = ChapterArtRect(uv, (flowUV + refractUV) * water, amount, _ArtUVRect);
 
                 // ③ 用波面法线与半程向量计算镜面高光；高光会跟着波峰变亮/碎开，不是固定在屏幕上的白色横线。
                 // 视线略倾斜形成湖面纵深；低角度增加环境反射（Fresnel），正俯视仍能看见水下原画。
@@ -153,7 +139,7 @@ Shader "RevGame/Background/Chapter03_Lake"
                 float specular = pow(ndh, _SpecularPower);
                 float softSpecular = pow(ndh, 16.0);
                 // 高光限定为一片柔和反光带，并用细波打散，避免整个水面变成白色塑料。
-                float sunLane = exp(-pow((p.x - 0.10 + p.y * 0.22) / max(_ReflectionStretch * 0.52, 0.1), 2.0));
+                float sunLane = ChapterGaussian((p.x - 0.10 + p.y * 0.22) / max(_ReflectionStretch * 0.52, 0.1));
                 float fresnel = 0.035 + 0.965 * pow(1.0 - saturate(dot(normal, view)), 5.0);
                 float sky = saturate(0.35 + normal.y * 0.9 + normal.x * 0.2);
                 float3 skyColor = lerp(float3(0.10, 0.30, 0.46), float3(0.70, 0.92, 0.98), sky);

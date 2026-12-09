@@ -169,7 +169,7 @@ Shader "RevGame/Background/Chapter05_Ice"
                 float3 art = ChapterArtRect(uv, warp + refraction, amount, _ArtUVRect);
                 [branch] if (_IceUnderlay > 0.0)
                 {
-                    // 第二层使用另一套位移来表现冰层厚度。浏览器路径保留上面的单层折射和原画细节。
+                    // 第二层使用另一套位移表现冰层厚度，强度取各端共用的章节材质。
                     float3 underIce = ChapterArtRect(uv, warp * 0.4 - refraction * 1.7, amount, _ArtUVRect);
                     art = lerp(art, underIce, amount * _IceDepth * 0.12 * _IceUnderlay);
                 }
