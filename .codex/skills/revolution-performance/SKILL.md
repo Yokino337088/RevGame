@@ -1,6 +1,6 @@
 ---
 name: revolution-performance
-description: 为游戏定位卡顿、反馈延迟、加载或内存问题，设计性能敏感代码并验证优化收益。复用 RevGame 的同条件对照和实测技术，按目标游戏的玩法、画质、平台和设备选择测法与改法。含 Revolution Unity、Windows、安卓和 WebGL 的实战入口。
+description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并验证优化收益。涵盖 Unity Jobs、Burst、CPU 与 GPU 分工、Windows、安卓和 WebGL。按实际玩法、画质、设备和负载选择测法与实现。
 ---
 
 # Revolution 性能优化
@@ -55,6 +55,7 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，设�
 | 安卓冷启动、热态帧节奏、画质档或重复进出内存 | [安卓性能优化](references/android-performance.md)。分开核对验包、预览和目标真机证据 |
 | WebGL 面板冷开、画布、首次特效、浏览器回调或战斗反馈 | [WebGL 定制性能优化](references/webgl-performance.md)。选首开、首次效果或持续战斗的窗口，按实际症状读取对应小节 |
 | 射界/路径/棋群/AI试算、成员顺序、数据布局与并行交叉点 | [CPU与缓存](references/cpu-cache.md) |
+| Unity Jobs、Burst、多线程渲染取舍、安卓与 WebGL 兼容、密集顶点或小批几何 | [Jobs 与 Burst 的选择和实测](references/jobs-and-burst.md)。先减工作量，再比较串行 C#、串行 Burst 和并行 Jobs |
 | Boss 控制期限、锁定区域和批量格面预警 | [持续技能规则](references/cpu-cache.md#boss-持续技能用到期时间和静态覆盖分开减负) · [共享格面参数](references/gpu-rendering.md#同一次格面提示共用动画参数) |
 | 固定步、位移跳格、快照插值、CPU 与 GPU 显示路径 | [逻辑帧与表现帧](references/frame-presentation.md) |
 | HUD/Layout/TextMesh、飘字/弹道队列、Tween/闭包/回池 | [UI与反馈](references/ui-feedback.md) |

@@ -51,4 +51,6 @@ GitHub Actions 使用 `--format github` 生成原生注解。PR 的 **Checks →
 
 项目市场在 `.agents/plugins/marketplace.json` 分别固定两个插件的发布提交。RevGame `0.1.33` 的工作流 Skill 和会话提示包含本机目标 AB 单端验收、同版首推及云端自动补包规则。 [RevGame 插件发布](https://github.com/Yokino337088/Revolution/tree/d9b3d7d1f0b2725dc5de67616d0a18c5f7d7a161/Plugin/revgame)
 
+Jobs 与 Burst 性能专题同步自 Revolution `57bc775` 与独立 `skill` 发布 `f6a5d51`。项目市场中的 Revolution 插件已固定到 `0.9.57` 的发布提交。 [项目性能专题](skills/revolution-performance/references/jobs-and-burst.md) · [Revolution 插件发布](https://github.com/Yokino337088/Revolution/tree/aa6722ccd408a2e971604c53f6b6ab2ae2503072/Plugin/revolution)
+
 `tools/RevPolicy` 是 Revolution 插件检查器的源码副本。`tools/RevPolicy/SOURCE.txt` 记录来源提交。更新时从同一个 Revolution 提交同步检查器及框架技能，保留项目自己的 `.codex/rev-policy.json`。插件目录的 Git 来源也固定到已验证的提交。
