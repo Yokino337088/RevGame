@@ -29,6 +29,9 @@ namespace RevGame.View
         public const int MaxFloatingTexts = UseBrowserFeedbackBudget ? 14 : 20;
         /// <summary>弹道单独计数；数字尚未消失时，也不能无限申请新的子弹特效。</summary>
         public const int MaxProjectiles = UseBrowserFeedbackBudget ? 24 : 35;
+        /// <summary>当前真实远程普攻的活动和异步预约上限。技能和伤害提示各用原预算。</summary>
+        internal static int OrdinaryProjectileCapacity => GameBattleDevicePolicy.Current.OrdinaryProjectileBudget(
+            MaxProjectiles, MaxProjectiles * 3 / 4);
         /// <summary>近战短效独占表现预算，含异步预约，和远程弹道各自计数。</summary>
         public const int MaxMeleeEffects = UseBrowserFeedbackBudget ? 12 : 16;
         /// <summary>把近战效果存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
@@ -220,16 +223,22 @@ namespace RevGame.View
             var shot = new PendingProjectile { Source = source, Target = target, TargetSide = targetSide, SourceKind = sourceKind };
             _projectileQueue.Offer(sourceId, shot, Time.time);
         }
-        /// <summary>真实齐射分散到相邻画面帧；最多35个活动/预约弹道，半秒前的旧弹道不追着新战况补播。</summary>
+        /// <summary>真实齐射按原公平顺序分帧出图。低预算只收紧同屏普攻，并让已显示的弹道自然结束。</summary>
         private void FlushProjectiles()
         {
+            if (_projectileQueue.Count == 0)
+            {
+                return;
+            }
+
+            int capacity = OrdinaryProjectileCapacity;
             float now = Time.time;
             // 恢复发射时只补本平台允许的一帧额度，避免把空闲时间累积的弹道集中提交。
             _nextProjectileAt = Mathf.Max(_nextProjectileAt, now - ProjectileSpawnInterval * (ProjectileSpawnsPerFrame - 1));
             int spawned = 0;
             while (_projectileQueue.Count > 0 && spawned < ProjectileSpawnsPerFrame && now >= _nextProjectileAt)
             {
-                if (_projectileEffects.Count + _pendingProjectileLoads >= MaxProjectiles)
+                if (_projectileEffects.Count + _pendingProjectileLoads >= capacity)
                 {
                     return;
                 }

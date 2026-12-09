@@ -37,6 +37,7 @@ namespace RevGame.Endless
     {
         // 以下是渲染预算，不是战斗数值，所以不进表。无尽要“满屏弹幕”，在六章（弹道35/近战16/文字20）基础上适度放宽；
         // 仍然有上限并且全部走对象池，超出只少画、不少算伤害。改动后需重新测帧时间（见 EndlessArena.Metrics）。
+        /// <summary>满画质和关键棋心弹道共用的活动上限，按同一套对象池核算。</summary>
         private const int MaxProjectiles = 48;
         /// <summary>上限近战效果的统一取值，在无尽场地表现内复用。</summary>
         private const int MaxMeleeEffects = 24;
@@ -337,8 +338,7 @@ namespace RevGame.Endless
             GameSide side = hostile ? GameSide.Player : GameSide.Enemy;
             if (HasProjectileArt(kind))
             {
-                bool limitProjectiles = run.lowEffects || GameBattleDevicePolicy.Current.LimitOrdinaryProjectiles;
-                if (CanSpawn(FxKind.Projectile, limitProjectiles ? MaxProjectiles / 2 : MaxProjectiles))
+                if (CanSpawn(FxKind.Projectile, OrdinaryProjectileCapacity(run.lowEffects)))
                 {
                     Spawn(new FxRequest { Kind = FxKind.Projectile, From = from, To = to, Piece = kind, Side = side });
                 }
@@ -347,6 +347,19 @@ namespace RevGame.Endless
             {
                 Spawn(new FxRequest { Kind = FxKind.Melee, From = from, To = to, Piece = kind, Side = side });
             }
+        }
+
+        /// <summary>手机与桌面沿用既有低档额度，受限浏览器分配较保守的削减，棋心专用弹道仍单独准入。</summary>
+        private static int OrdinaryProjectileCapacity(bool lowEffects)
+        {
+            if (lowEffects)
+            {
+                return MaxProjectiles / 2;
+            }
+
+            var plan = GameBattleDevicePolicy.Current;
+            int reduced = plan.Platform == GameBattlePlatform.Web ? MaxProjectiles * 3 / 4 : MaxProjectiles / 2;
+            return plan.OrdinaryProjectileBudget(MaxProjectiles, reduced);
         }
 
         /// <summary>播放范围。</summary>
@@ -977,6 +990,7 @@ namespace RevGame.Endless
             {
                 ["fireCorrect"] = fireCorrect && _fireParametersCorrect, ["activeFire"] = fires, ["fireShown"] = _fireShown,
                 ["placementHints"] = PlacementHintCount,
+                ["ordinaryProjectileCapacity"] = OrdinaryProjectileCapacity(RevServices.Get<EndlessService>()?.Run?.lowEffects == true),
                 ["activeProjectiles"] = _activeFx[(int)FxKind.Projectile].Count, ["activeMelee"] = _activeFx[(int)FxKind.Melee].Count,
                 ["activePatterns"] = _activeFx[(int)FxKind.Pattern].Count, ["activeTexts"] = TextCount(), ["activeDissolves"] = _dissolving.Count,
                 ["projectiles"] = _fxShown[(int)FxKind.Projectile], ["melee"] = _fxShown[(int)FxKind.Melee], ["patterns"] = _fxShown[(int)FxKind.Pattern],

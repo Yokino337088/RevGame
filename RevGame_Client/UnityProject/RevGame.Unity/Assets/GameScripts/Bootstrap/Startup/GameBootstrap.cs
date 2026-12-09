@@ -148,6 +148,9 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("game.device-optimization.state", "只读当前适配器、战斗画质预算和热状态",
                 "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
                 _ => RevServices.GetRequired<GameBattleDeviceSettings>().Snapshot(), readOnly: true, owner: this);
+            RevRuntimeAutomation.Register("game.device-optimization.policy-check", "核对各宿主帧率请求、移动刷新模式与画质预算",
+                "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
+                _ => GameDevicePolicyChecks.Run(), readOnly: true, owner: this);
             RevRuntimeAutomation.Register("game.device-optimization.android-pixels", "安卓隔离交火比较原生、0.75、0.60 或 0.55 倍世界相机尺寸",
                 "{\"type\":\"object\",\"properties\":{\"reduced\":{\"type\":\"boolean\"},\"economy\":{\"type\":\"boolean\"},\"deepEconomy\":{\"type\":\"boolean\"}},\"required\":[\"reduced\"],\"additionalProperties\":false}",
                 json =>
@@ -181,6 +184,7 @@ namespace RevGame.Bootstrap
         private void UnregisterDiagnostics()
         {
             RevRuntimeAutomation.Unregister("game.device-optimization.state");
+            RevRuntimeAutomation.Unregister("game.device-optimization.policy-check");
             RevRuntimeAutomation.Unregister("game.device-optimization.android-pixels");
             RevServices.Unregister<GameGmPanelLauncher>();
             RevServices.Unregister<RevGame.Automation.GamePlayerPerformanceSession>();

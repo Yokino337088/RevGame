@@ -5,6 +5,7 @@ using RevGame.Core;
 using RevGame.Endless;
 using RevGame.Flow;
 using RevGame.Services;
+using RevGame.View;
 using UnityEngine;
 
 namespace RevGame.Bootstrap
@@ -26,6 +27,8 @@ namespace RevGame.Bootstrap
         private readonly GameBattleDeviceTier _ceiling;
         /// <summary>当前游戏屏幕与真实输入门禁由现有流程负责。</summary>
         private readonly GameFlow _flow;
+        /// <summary>与启动宿主同寿命的帧节奏请求。画质试档只读当前显示周期。</summary>
+        private readonly GameFramePacing _framePacing;
         /// <summary>进程可见的逻辑处理器数量，仅启动读取。</summary>
         private readonly int _processors;
         /// <summary>Shader 级别，例如 45 表示 Shader Model 4.5。</summary>
@@ -34,7 +37,7 @@ namespace RevGame.Bootstrap
         private readonly bool _fixedTest;
         /// <summary>启动参数是否显式要求固定基准。该选择整进程有效，普通远征也不会覆盖。</summary>
         private readonly bool _explicitBenchmark;
-        /// <summary>本次 Android 隔离普通远征使用正式设备策略。退场归还旧帧率并清除此标记。</summary>
+        /// <summary>本次 Android 隔离普通远征使用正式设备策略。退场清除此标记。</summary>
         private bool _normalAndroidTest;
         /// <summary>固定压力测试保留原分辨率对照和帧率条件。</summary>
         private bool FixedTest => _fixedTest && !_normalAndroidTest;
@@ -42,8 +45,6 @@ namespace RevGame.Bootstrap
         private readonly GameAndroidBattlePixelTrial _androidPixels;
         /// <summary>当前在远征或无尽时为真，退出负责恢复宿主原配置。</summary>
         private bool _active;
-        /// <summary>本次进入前记录的移动端帧率设置，含 Unity 默认值 -1。</summary>
-        private int _originalFrameRate;
         /// <summary>本次有效采样窗口的累计秒数。</summary>
         private float _elapsed;
         /// <summary>本次有效采样窗口的可见帧数。</summary>
@@ -123,6 +124,7 @@ namespace RevGame.Bootstrap
                     ? GameBattleDeviceTier.Balanced : GameBattleDeviceTier.High;
             _explicitBenchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-revBenchmark") >= 0;
             _fixedTest = _explicitBenchmark || RevServices.GetRequired<StoryProgress>().IsIsolated;
+            _framePacing = new GameFramePacing(_platform, _explicitBenchmark);
             GameBattleDevicePolicy.Publish(Create(_initial));
             UpdateLobbyPixels(_flow.Screen);
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreen, owner: this);
@@ -150,9 +152,11 @@ namespace RevGame.Bootstrap
                 ["normalAndroidTest"] = _normalAndroidTest,
                 ["cpuLogical"] = _processors,
                 ["thermal"] = _thermal,
-                ["androidTarget"] = plan.AndroidFrameRate,
-                ["refreshHz"] = Screen.currentResolution.refreshRateRatio.value,
-                ["androidAverageGoal"] = GameBattleDevicePolicy.AndroidAverageGoal(plan.Tier, plan.AndroidFrameRate),
+                ["androidTarget"] = _platform == GameBattlePlatform.Android ? Application.targetFrameRate : 0,
+                ["androidObservedRate"] = plan.AndroidFrameRate,
+                ["refreshHz"] = _platform == GameBattlePlatform.Android ? _framePacing.ActiveRefresh : Screen.currentResolution.refreshRateRatio.value,
+                ["peakRefreshHz"] = _framePacing.PeakRefresh,
+                ["androidAverageGoal"] = GameBattleDevicePolicy.AndroidAverageGoal(plan.AndroidFrameRate),
                 ["androidWindowFps"] = _lastAndroidWindowFps,
                 ["androidWindowFrames"] = _lastAndroidWindowFrames,
                 ["androidWindowAtOrOver30"] = _lastAndroidAtOrOver30,
@@ -162,10 +166,12 @@ namespace RevGame.Bootstrap
                 ["androidWindowAtOrOver40"] = _lastAndroidAtOrOver40,
                 ["androidWindowP95Below40"] = GameBattleDevicePolicy.AndroidTailMeetsGoal(_lastAndroidWindowFrames, _lastAndroidAtOrOver40),
                 ["actualTargetFrameRate"] = Application.targetFrameRate,
+                ["vSyncCount"] = QualitySettings.vSyncCount,
                 ["androidWorld"] = _androidPixels?.Snapshot(AndroidBattleScene()),
                 ["webPixels"] = plan.WebPixelBudget,
                 ["webPixelTrial"] = _webTrialPrevious.HasValue,
                 ["ordinaryProjectileLimit"] = plan.LimitOrdinaryProjectiles,
+                ["campaignOrdinaryProjectileCapacity"] = BoardView.OrdinaryProjectileCapacity,
                 ["decision"] = _lastDecision,
                 ["gpuInterpolation"] = plan.AllowGpuInterpolation,
                 ["gpuMinimumSprites"] = plan.GpuMinimumSprites
@@ -205,6 +211,8 @@ namespace RevGame.Bootstrap
             return GameBattlePlatform.Web;
 #elif UNITY_ANDROID && !UNITY_EDITOR
             return GameBattlePlatform.Android;
+#elif UNITY_IOS && !UNITY_EDITOR
+            return GameBattlePlatform.Mobile;
 #elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             return GameBattlePlatform.Windows;
 #else
@@ -224,11 +232,15 @@ namespace RevGame.Bootstrap
             return GameBattleGpuKind.Unknown;
         }
 
-        /// <summary>用当前显示刷新率形成正式安卓请求。热状态由独立绘制档处理。</summary>
+        /// <summary>用实际显示刷新率形成安卓观察基准，高刷请求和战斗画质档各自持有。</summary>
         private GameBattleDevicePlan Create(GameBattleDeviceTier tier)
         {
-            double refresh = Screen.currentResolution.refreshRateRatio.value;
-            return GameBattleDevicePolicy.Create(_platform, _gpuKind, tier, _shaderLevel, refresh, FixedTest);
+            // 档位按当前负载调整；插值能力使用启动时的硬件预算，避免两者相互牵制。
+            bool nativeGpuEligible = _platform == GameBattlePlatform.Android ? _ceiling == GameBattleDeviceTier.High
+                : _initial == GameBattleDeviceTier.High;
+            return GameBattleDevicePolicy.Create(_platform, _gpuKind, tier, _shaderLevel, _framePacing.ActiveRefresh,
+                FixedTest, nativeGpuEligible: nativeGpuEligible,
+                constrainedBrowser: _initial == GameBattleDeviceTier.Economy);
         }
 
         /// <summary>随实际界面更新大厅的画质申请。选关沿用同一底图，切到其他界面时归还。</summary>
@@ -237,7 +249,7 @@ namespace RevGame.Bootstrap
             GameWebBackgroundPixels.Set(GameWebBackgroundPixels.Lobby, screen == GameScreen.Home || screen == GameScreen.LevelSelect);
         }
 
-        /// <summary>更新大厅画质并处理战斗档位。退出战斗归还本轮显示设置，转场仍由自己的面板持有。</summary>
+        /// <summary>更新大厅画质并处理战斗档位。退出归还世界像素设置，帧率请求继续由启动宿主管理。</summary>
         private void OnScreen(GameScreen screen)
         {
             UpdateLobbyPixels(screen);
@@ -253,7 +265,6 @@ namespace RevGame.Bootstrap
             }
 
             _active = true;
-            _originalFrameRate = Application.targetFrameRate;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _normalAndroidTest = screen == GameScreen.Battle && GameBattleDevicePolicy.UseProductionBudgetInIsolatedCampaign(
                 _platform, _fixedTest, _explicitBenchmark,
@@ -292,7 +303,7 @@ namespace RevGame.Bootstrap
                     Apply(allowed, "thermal-ceiling");
                     return;
                 }
-                // 系统可以切换到不同刷新率。准备阶段也跟随更新，并取消跨刷新率的像素对照。
+                // 系统可因高刷切换、省电或温度改变实际节律。重新建观察窗口，峰值请求继续由启动宿主维护。
                 if (currentPlan.AndroidFrameRate != Create(currentPlan.Tier).AndroidFrameRate)
                 {
                     _androidPixels?.CancelTrial();
@@ -344,8 +355,9 @@ namespace RevGame.Bootstrap
             }
 
             var plan = GameBattleDevicePolicy.Current;
-            int target = plan.AndroidFrameRate > 0 ? plan.AndroidFrameRate : 60;
-            float androidGoal = GameBattleDevicePolicy.AndroidAverageGoal(plan.Tier, plan.AndroidFrameRate);
+            // 跑不满高刷不等于卡顿。用独立的流畅参考判断画质，不用这个值设置引擎出帧。
+            int observationRate = GameBattleDevicePolicy.QualityObservationRate(plan.AndroidFrameRate);
+            float androidGoal = GameBattleDevicePolicy.AndroidAverageGoal(plan.AndroidFrameRate);
             float elapsed = Time.unscaledDeltaTime;
             if (elapsed >= WindowSeconds)
             {
@@ -357,7 +369,7 @@ namespace RevGame.Bootstrap
             }
             _elapsed += elapsed;
             _frames++;
-            if (elapsed > 1.25f / target)
+            if (elapsed > 1.25f / observationRate)
             {
                 _slowFrames++;
             }
@@ -394,7 +406,7 @@ namespace RevGame.Bootstrap
             bool androidTailMiss = plan.AndroidFrameRate * GameBattleDevicePolicy.AndroidTailBudgetSeconds > 1f &&
                 !GameBattleDevicePolicy.AndroidTailMeetsGoal(frames, androidLate);
             bool slow = androidGoal > 0f ? frames < seconds * androidGoal || androidTailMiss : late * 10 > frames;
-            bool stable = !androidTailMiss && late * 50 <= frames && frames >= seconds * target * .96f;
+            bool stable = !androidTailMiss && late * 50 <= frames && frames >= seconds * observationRate * .96f;
             ResetWindow();
 
             GameBattleDeviceTier current = plan.Tier;
@@ -455,7 +467,7 @@ namespace RevGame.Bootstrap
             int minimumShortSide = AndroidShortSide(plan, stage);
             if (_androidPixels.Measuring)
             {
-                // 显示刷新率换了，原生档与缩放档已失去同一目标；先还原比例，再应用新刷新率预算。
+                // 显示刷新率换了，原生档与缩放档已失去同一目标。先还原比例，再更新观察节律。
                 if (Create(plan.Tier).AndroidFrameRate != plan.AndroidFrameRate)
                 {
                     _androidPixels.CancelTrial();
@@ -629,10 +641,6 @@ namespace RevGame.Bootstrap
         {
             var plan = Create(tier);
             GameBattleDevicePolicy.Publish(plan);
-            if (plan.AndroidFrameRate > 0 && Application.targetFrameRate != plan.AndroidFrameRate)
-            {
-                Application.targetFrameRate = plan.AndroidFrameRate;
-            }
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
             if (plan.WebPixelBudget > 0)
             {
@@ -673,7 +681,7 @@ namespace RevGame.Bootstrap
             DiscardEvidence();
         }
 
-        /// <summary>关闭当前战斗预算，在自己的宿主范围内还原帧率、安卓缓冲比例或网页画布。</summary>
+        /// <summary>关闭当前战斗预算，还原安卓缓冲比例或网页画布。帧节奏仍随游戏宿主存活。</summary>
         private void Restore()
         {
             if (!_active)
@@ -684,13 +692,8 @@ namespace RevGame.Bootstrap
             _active = false;
             RevMono.RemoveAllOf(this);
             _androidPixels?.Reset();
-            var previous = GameBattleDevicePolicy.Current;
-            if (previous.AndroidFrameRate > 0)
-            {
-                Application.targetFrameRate = _originalFrameRate;
-            }
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
-            if (previous.WebPixelBudget > 0)
+            if (GameBattleDevicePolicy.Current.WebPixelBudget > 0)
             {
                 RevGame_SetBattlePixelBudget(0);
             }
@@ -722,10 +725,11 @@ namespace RevGame.Bootstrap
         private static extern void RevGame_SetBattlePixelBudget(int pixels);
 #endif
 
-        /// <summary>销毁启动宿主前撤销大厅画质申请，解除所有定时、事件与 Java 引用。</summary>
+        /// <summary>销毁启动宿主时撤销大厅画质和帧率申请，解除所有定时、事件与 Java 引用。</summary>
         public void Dispose()
         {
             Restore();
+            _framePacing.Dispose();
             GameWebBackgroundPixels.Set(GameWebBackgroundPixels.Lobby, false);
             RevEvent.RemoveAllByOwner(this);
             GameBattleDevicePolicy.Publish(default);

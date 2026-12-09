@@ -9,10 +9,12 @@ namespace RevGame.Core
         Other,
         /// <summary>Windows 使用实际图形适配器的拓扑。</summary>
         Windows,
-        /// <summary>Android 按屏幕刷新率和热状态管理出帧预算。</summary>
+        /// <summary>Android 按当前刷新周期观察战斗，并允许核对系统热状态。</summary>
         Android,
         /// <summary>普通网页 Player 由页面持有画布，禁用托管工作线程。</summary>
-        Web
+        Web,
+        /// <summary>其他原生移动 Player，帧率按 Unity 读取的显示能力请求。</summary>
+        Mobile
     }
 
     /// <summary>当前 Unity 选中的 Windows 硬件适配器类型。</summary>
@@ -50,12 +52,18 @@ namespace RevGame.Core
         public bool AllowGpuInterpolation { get; }
         /// <summary>使用 GPU 插值的最少活跃敌人数，单位为个。</summary>
         public int GpuMinimumSprites { get; }
-        /// <summary>Android 帧率目标，单位帧每秒。零代表保留宿主设置。</summary>
+        /// <summary>Android 当前显示节律，用于慢帧采样，单位帧每秒。零表示不走安卓采样。</summary>
         public int AndroidFrameRate { get; }
         /// <summary>网页绘制缓冲的像素总预算。零代表由宿主决定。</summary>
         public int WebPixelBudget { get; }
-        /// <summary>省电设备只收紧无尽普通弹道的表现容量，独立于全局画质、伤害和预警。</summary>
+        /// <summary>低预算设备收紧密集普通弹道的表现容量，伤害与预警走各自的入口。</summary>
         public bool LimitOrdinaryProjectiles { get; }
+
+        /// <summary>用模式已经持有的上限筛选普通弹道，当前活动和异步取池仍由绘制方计数。</summary>
+        public int OrdinaryProjectileBudget(int full, int reduced)
+        {
+            return LimitOrdinaryProjectiles ? reduced : full;
+        }
 
         /// <summary>由预算策略统一构造。调用者以一份完整的值读取路径和阈值。</summary>
         internal GameBattleDevicePlan(GameBattlePlatform platform, GameBattleGpuKind gpuKind, GameBattleDeviceTier tier,
@@ -101,7 +109,7 @@ namespace RevGame.Core
                 return gpuKind == GameBattleGpuKind.Integrated || logicalProcessors < 4
                     ? GameBattleDeviceTier.Economy : GameBattleDeviceTier.Balanced;
             }
-            if (platform == GameBattlePlatform.Android)
+            if (platform == GameBattlePlatform.Android || platform == GameBattlePlatform.Mobile)
             {
                 return memoryMb >= 5500 && logicalProcessors >= 6
                     ? GameBattleDeviceTier.Balanced : GameBattleDeviceTier.Economy;
@@ -121,19 +129,21 @@ namespace RevGame.Core
             return platform == GameBattlePlatform.Android && isolatedOrBenchmark && !explicitBenchmark && !fixedChapterLoad;
         }
 
-        /// <summary>把档位转为明确预算。安卓绘制档与帧率独立，正常对局请求系统当前显示刷新率。</summary>
+        /// <summary>发布可见工作量预算。移动显示请求由启动宿主独立管理，网页受限设备的反馈预算跨像素试验保持一致。</summary>
         public static GameBattleDevicePlan Create(GameBattlePlatform platform, GameBattleGpuKind gpuKind,
-            GameBattleDeviceTier tier, int shaderLevel, double refreshRate, bool fixedTest)
+            GameBattleDeviceTier tier, int shaderLevel, double refreshRate, bool fixedTest,
+            bool nativeGpuEligible = false, bool constrainedBrowser = false)
         {
-            bool gpu = shaderLevel >= 35 && tier == GameBattleDeviceTier.High &&
+            // 密集插值保留同一外观，按设备能力选执行路径，避免降表现档时把顶点重复交回 CPU。
+            bool gpu = nativeGpuEligible && shaderLevel >= 35 &&
                 ((platform == GameBattlePlatform.Windows && gpuKind == GameBattleGpuKind.Discrete) ||
                  (platform == GameBattlePlatform.Android && shaderLevel >= 45));
             int gpuMinimum = platform == GameBattlePlatform.Android ? 384 : 192;
             int webPixels = tier == GameBattleDeviceTier.Economy ? 1280 * 720 :
                 tier == GameBattleDeviceTier.High ? 1920 * 1080 : 1600 * 900;
-            // 网页的试降只改像素。保持那里的弹道容量固定，便于比较同一个调整项的收益。
-            bool limitProjectiles = !fixedTest && tier == GameBattleDeviceTier.Economy &&
-                (platform == GameBattlePlatform.Windows || platform == GameBattlePlatform.Android);
+            // 网页按开局硬件提示确定普通弹道额度。同一对照中只调整像素，保持其它负载可比。
+            bool limitProjectiles = !fixedTest && (platform == GameBattlePlatform.Web
+                ? constrainedBrowser : tier == GameBattleDeviceTier.Economy);
             return new GameBattleDevicePlan(platform, gpuKind, tier, !fixedTest && gpu, gpuMinimum,
                 !fixedTest && platform == GameBattlePlatform.Android ? AndroidNativeFrameRate(refreshRate) : 0,
                 !fixedTest && platform == GameBattlePlatform.Web ? webPixels : 0, limitProjectiles);
@@ -153,11 +163,31 @@ namespace RevGame.Core
             return refreshRate >= 1d && refreshRate <= int.MaxValue ? (int)Math.Ceiling(refreshRate) : 60;
         }
 
-        /// <summary>画质观察使用的最低均值目标，按刷新能力留小量计时偏差，不参与设置帧率上限。</summary>
-        public static float AndroidAverageGoal(GameBattleDeviceTier tier, int targetFrameRate)
+        /// <summary>桌面和网页交还默认不限值。原生手机必须请求设备刷新率，避免 Unity 用默认低帧运行。</summary>
+        public static int FrameRateRequest(GameBattlePlatform platform, double availableRefreshRate)
         {
-            float requested = tier == GameBattleDeviceTier.High ? 100f : 50f;
-            return Math.Min(requested, targetFrameRate * .97f);
+            return platform == GameBattlePlatform.Android || platform == GameBattlePlatform.Mobile
+                ? AndroidNativeFrameRate(availableRefreshRate) : -1;
+        }
+
+        /// <summary>只比较同物理尺寸的显示模式。保留原来的分辨率，忽略不完整或无效的驱动值。</summary>
+        public static double PeakCompatibleRefresh(double peak, int width, int height,
+            int candidateWidth, int candidateHeight, double candidateRefresh)
+        {
+            return width > 0 && height > 0 && width == candidateWidth && height == candidateHeight &&
+                candidateRefresh >= 1d && candidateRefresh <= int.MaxValue && candidateRefresh > peak ? candidateRefresh : peak;
+        }
+
+        /// <summary>按刷新能力定义流畅观察线，防止高刷没跑满就调低画质。此值只用于采样。</summary>
+        public static float AndroidAverageGoal(int observedRefreshRate)
+        {
+            return Math.Min(50f, observedRefreshRate * .97f);
+        }
+
+        /// <summary>用当前显示节律与每秒 60 帧的流畅参考选较低者，只划分慢帧和稳定窗口。</summary>
+        public static int QualityObservationRate(int observedRefreshRate)
+        {
+            return observedRefreshRate > 0 ? Math.Min(60, observedRefreshRate) : 60;
         }
 
         /// <summary>按最近秩 P95 判断调用方选定的边界。完整窗口中至多 5% 的帧可达到该边界。</summary>
