@@ -94,10 +94,8 @@ jobs:
       REVGAME_FLAVOR: ${{ inputs.test_package && 'test' || 'official' }}
       # 把工作流的平台参数映射到 Unity BuildTarget。
       REVGAME_BUILD_TARGET: ${{ fromJSON('{"windows":"StandaloneWindows64","android":"Android","webgl":"WebGL"}')[inputs.platform] }}
-      # Android Player 需要 16 KiB 页对齐；版本与准备脚本和导入回执保持一致。
-      REVGAME_EDITOR_VERSION: ${{ inputs.platform == 'android' && '2022.3.62f3' || '2022.3.15f1' }}
       # 按目标平台选取固定摘要的 GameCI 编辑器镜像。
-      REVGAME_EDITOR_IMAGE: ${{ fromJSON('{"windows":"unityci/editor@sha256:b3be4bb2ac15241bf932efa0f5d00d2f93f41afadc74a4b07656985fb7113ea2","android":"unityci/editor@sha256:fece0382433aa05547d8118c578594bd1a38a5f27f00278f627456817d6c41e3","webgl":"unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600"}')[inputs.platform] }}
+      REVGAME_EDITOR_IMAGE: ${{ fromJSON('{"windows":"unityci/editor@sha256:b3be4bb2ac15241bf932efa0f5d00d2f93f41afadc74a4b07656985fb7113ea2","android":"unityci/editor@sha256:509ad2bbc977d029a9c8d642f1b6cc10f42e2d66e307befa73ebe359a3db58a9","webgl":"unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600"}')[inputs.platform] }}
       # 固定 Python 标准输入输出的 UTF-8 编码，方便读取中文日志。
       PYTHONIOENCODING: utf-8
     # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
@@ -306,7 +304,7 @@ jobs:
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with: &player-build-inputs
           # 选择与本次输入和编辑器镜像匹配的 Unity 编辑器版本。
-          unityVersion: ${{ env.REVGAME_EDITOR_VERSION }}
+          unityVersion: 2022.3.15f1
           # 把 RevGame Unity 工程的检出路径交给 GameCI。
           projectPath: RevGame_Client/UnityProject/RevGame.Unity
           # 以对应的 Unity 目标平台或指定编译上下文运行编辑器。
@@ -399,7 +397,7 @@ jobs:
           # 读取本轮实际导入时写出的验证回执。
           $receipt = Get-Content -LiteralPath "$library/RevGameGameCiImport.txt"
           # 核对编辑器版本、目标平台和 32 位十六进制导入标识。
-          if ($receipt[0] -cne $env:REVGAME_EDITOR_VERSION -or $receipt[1] -cne $env:REVGAME_BUILD_TARGET -or $receipt[2] -notmatch '^[0-9a-f]{32}$') {
+          if ($receipt[0] -cne '2022.3.15f1' -or $receipt[1] -cne $env:REVGAME_BUILD_TARGET -or $receipt[2] -notmatch '^[0-9a-f]{32}$') {
             # 回执任何一项不匹配时阻止预热任务通过。
             throw 'Unity 导入回执不符。'
           # 回执匹配后，继续核对实际缓存目录。

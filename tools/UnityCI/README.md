@@ -4,7 +4,7 @@
 
 拥有仓库写权限的成员可在 **Actions → 对应的出包工作流 → Run workflow** 选择 `main` 手动运行。执行时沿用仓库已配置的 Unity 授权和目标平台签名。 [GitHub 手动运行权限](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
-在 **RevGame IL2CPP 正式出包** 选 `main` 和目标。Windows 在托管 Windows runner 使用中国版 Unity 授权。选择 Android 时由同一入口转交共享 GameCI，使用该工作流对应的国际版 Unity 授权和既有 APK 签名。 [手动工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-il2cpp-release.yml)
+中国版 Unity 授权使用 **RevGame IL2CPP 正式出包**。点 **Run workflow**，选 `main` 和单一目标 `windows` 或 `android`。每个目标使用自己的托管 Windows runner、独立检出和按平台区分的并发组。 [中国版工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-il2cpp-release.yml)
 
 ## 构建授权与正式签名
 
@@ -21,11 +21,11 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 ## 目标平台资源
 
 1. 无凭据的预检在 Windows runner 上执行隔离回归，并在实际检出验证目标目录，只将其它平台的目录及对应 `.meta` 暂移到工程外。恢复时使用原文件，保留原 GUID。
-2. Windows 使用固定 c1 Editor 和 IL2CPP Build Support。Android 使用 GameCI 的 Unity `2022.3.62f3` Android 镜像与 Burst `1.8.21`，生成带 16 KiB 页对齐的 Unity、IL2CPP 和 Burst 原生库。
-3. 直接使用本次检出的 `StreamingAssets/PC` 或 `StreamingAssets/Android`。核对 `BuildManifest.json` 的平台、文件集合和摘要，再调用框架 `build.player` 构建。Android 使用既有签名生成 ARM64 IL2CPP APK。
+2. 安装固定 c1 Editor 和该平台模块。Windows 使用 IL2CPP Build Support，Android 沿用 JDK 11.0.14.1、NDK 23.1.7779620、SDK 33、Build Tools 34.0.0 和 Unity 自带 Gradle 7.2。
+3. 直接使用本次检出的 `StreamingAssets/PC` 或 `StreamingAssets/Android`。核对 `BuildManifest.json` 的平台、文件集合和摘要，再调用正式 Player（玩家运行的程序）构建。Windows 使用框架 `build.player` 的 IL2CPP 与正式设置。Android 使用 `GamePvpBuild.ExportAndroidReleaseBatch` 导出 ARM64 IL2CPP Gradle 工程，运行 `assembleRelease` 后对齐、签名。
 4. 从 Windows `RevGame_Data/StreamingAssets` 或 APK `assets/` 读取实际 AB，与构建前记录的 SHA-256 核对。验包还检查原生决斗库、IL2CPP 产物及其它平台资源是否混入，通过后才上传 Actions Artifact。
 
-Android 成品验包读取每一个 ARM64 `.so` 的 ELF `PT_LOAD`，并核对未压缩库在 ZIP 中的真实数据起点。已有 APK 可用 `python -B tools/UnityCI/android_page_size.py apk <APK>` 单独检查这部分。运行验证读设备的 `adb shell getconf PAGE_SIZE`，分别核对 `4096` 和 `16384` 上的启动、决斗、保存及回放。 [Android 16 KB 页指南](https://developer.android.com/guide/practices/page-sizes)
+Android 继续使用项目固定的 `2022.3.15f1` GameCI 编辑器。发布验包要求 APK 内的 ARM64 决斗库通过 16 KiB ELF 校验。整包检查会另行报告 Unity、IL2CPP、Burst 等库和 ZIP 数据偏移的结果。旧工具链构建的 APK 仍按原签名和资源要求交付，整包 16 KiB 兼容以独立校验通过为准。用 `python -B tools/UnityCI/android_page_size.py apk <APK>` 可直接复核整包，失败会返回非零。 [Android 16 KB 页指南](https://developer.android.com/guide/practices/page-sizes)
 
 ## 失败后的检查
 

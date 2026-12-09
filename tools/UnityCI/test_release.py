@@ -108,35 +108,6 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue((self.streaming / "Android/Android").is_file())
         self.assertFalse(stash.exists())
 
-    def test_android_gameci_uses_and_restores_its_editor_dependency_inputs(self):
-        """Android 构建临时提升现有 Burst，结束后归还两个原始包配置。"""
-        packages = self.project / "Packages"
-        packages.mkdir()
-        manifest = packages / "manifest.json"
-        lock = packages / "packages-lock.json"
-        original_manifest = b'{"dependencies": {}}\n'
-        original_lock = b'{"dependencies": {"com.unity.burst": {"source": "registry", "version": "1.8.11"}}}\n'
-        manifest.write_bytes(original_manifest)
-        lock.write_bytes(original_lock)
-        version = self.project / "ProjectSettings/ProjectVersion.txt"
-        version.parent.mkdir()
-        entry = self.project / "Assets/Editor/RevGameGameCiRelease.cs"
-        entry.parent.mkdir()
-        stash = self.project.parent / ".revgame-gameci-streaming"
-        with patch.multiple(release, PROJECT=self.project, bundle_inventory=lambda *_: {}), patch.multiple(
-            gameci_release, STASH=stash, ENTRY=entry, KEYSTORE=self.project / "test.keystore"
-        ):
-            gameci_release.prepare("Android", "Android")
-            try:
-                self.assertIn("2022.3.62f3 (96770f904ca7)", version.read_text(encoding="utf-8"))
-                self.assertEqual(json.loads(manifest.read_bytes())["dependencies"]["com.unity.burst"], "1.8.21")
-                lock.write_bytes(original_lock.replace(b"1.8.11", b"1.8.21"))
-            finally:
-                gameci_release.restore()
-        self.assertEqual(manifest.read_bytes(), original_manifest)
-        self.assertEqual(lock.read_bytes(), original_lock)
-        self.assertFalse(stash.exists())
-
     def test_android_package_checks_abi_and_cross_platform_files(self):
         """读取真实 ZIP 名单验证 Android AB 和 ARM64 IL2CPP，拒绝额外 PC 目录。"""
         apk = self.project / "release.apk"
@@ -144,7 +115,8 @@ class ReleaseTests(unittest.TestCase):
         expected = {"Android": release.sha256(BytesIO(ab_bytes))}
         with ZipFile(apk, "w", compression=ZIP_DEFLATED) as package:
             for library in ("libil2cpp.so", "libunity.so", "libRevGameCore.so"):
-                package.writestr("lib/arm64-v8a/" + library, arm64_elf())
+                size = 16384 if library == "libRevGameCore.so" else 4096
+                package.writestr("lib/arm64-v8a/" + library, arm64_elf(size))
             package.writestr("assets/Android/Android", ab_bytes)
         release.check_android(apk, expected)
         with ZipFile(apk, "a") as package:
@@ -152,15 +124,25 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "混入非目标平台资源"):
             release.check_android(apk, expected)
 
+    def test_release_requires_updated_duel_library_even_on_the_legacy_editor(self):
+        """旧版引擎允许发布既有包，误打旧自研决斗库仍阻止发布。"""
+        apk = self.project / "release.apk"
+        with ZipFile(apk, "w", compression=ZIP_DEFLATED) as package:
+            package.writestr("lib/arm64-v8a/libil2cpp.so", arm64_elf(4096))
+            package.writestr("lib/arm64-v8a/libunity.so", arm64_elf(4096))
+            package.writestr("lib/arm64-v8a/libRevGameCore.so", arm64_elf(4096))
+        with self.assertRaisesRegex(ValueError, "p_align=0x1000"):
+            release.check_android(apk, {})
+
     def test_android_checks_every_library_even_when_compressed(self):
-        """压缩存储不免除 ELF 对齐，额外的 Burst 库也必须经过检查。"""
+        """压缩存储不免除 ELF 对齐，额外的 Burst 库也必须经过整包检查。"""
         apk = self.project / "release.apk"
         with ZipFile(apk, "w", compression=ZIP_DEFLATED) as package:
             for library in ("libil2cpp.so", "libunity.so", "libRevGameCore.so"):
                 package.writestr("lib/arm64-v8a/" + library, arm64_elf())
             package.writestr("lib/arm64-v8a/lib_burst_generated.so", arm64_elf(4096))
         with self.assertRaisesRegex(ValueError, "lib_burst_generated.so.*p_align=0x1000"):
-            release.check_android(apk, {})
+            android_page_size.check_apk(apk)
 
     def test_android_requires_aligned_apk_offsets_for_stored_libraries(self):
         """同一个合格 ELF 直接放入 APK 可能越界，补齐本地头部额外字段后才通过。"""

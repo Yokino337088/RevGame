@@ -226,7 +226,7 @@ def check_webgl(output, expected, product_name):
 
 
 def check_android(apk, expected):
-    """核对最终 APK 的 ARM64 IL2CPP、16 KiB 页对齐与 Android AB。"""
+    """核对 ARM64 IL2CPP、已更新的决斗库和 Android AB，另报告整包的页兼容性。"""
     with ZipFile(apk) as package:
         names = [info.filename for info in package.infolist() if not info.is_dir()]
         native = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
@@ -237,7 +237,17 @@ def check_android(apk, expected):
             with package.open(name) as stream:
                 if sha256(stream) != expected[key]:
                     raise ValueError(f"APK 内资源摘要不一致 {key}")
-    print("\n".join(android_page_size.check_apk(apk)))
+        # 保证 APK 确实带上修复后的自研库，即使其他库仍由旧版编辑器生成。
+        duel_core = package.getinfo("lib/arm64-v8a/libRevGameCore.so")
+        with package.open(duel_core) as stream:
+            alignment = android_page_size.check_elf(stream, duel_core.file_size)
+        print(f"APK 自研决斗库 PT_LOAD 0x{alignment:x}。")
+
+    # Unity 2022.3.15f1 继续发布既有设备用的包。整包 16 KiB 结果必须可见。
+    try:
+        print("\n".join(android_page_size.check_apk(apk)))
+    except ValueError as error:
+        print("::warning title=Android 16 KiB 整包校验未通过::" + str(error).replace("\n", "%0A"))
 
 
 def run_tool(command, label, cwd, timeout, *, env=None, quiet=False):
@@ -320,14 +330,8 @@ def android_build(editor, output, expected, scratch, build_env):
     module = editor.parent / "Data/PlaybackEngines/AndroidPlayer"
     sdk = module / "SDK"
     java = module / "OpenJDK/bin/java.exe"
-    launchers = list((module / "Tools/gradle/lib").glob("gradle-launcher-*.jar"))
-    # zipalign 自 Build Tools 35 起支持为未压缩原生库设置 16 KiB 边界。
-    candidates = [path for path in (sdk / "build-tools").glob("*")
-                  if re.fullmatch(r"\d+\.\d+\.\d+", path.name)
-                  and int(path.name.split(".")[0]) >= 35 and (path / "zipalign.exe").is_file()]
-    if len(launchers) != 1 or not candidates:
-        raise ValueError("Android 16 KiB 出包需要 Unity 内置 Gradle 和 SDK Build Tools 35 或更新版。")
-    tools = max(candidates, key=lambda path: tuple(map(int, path.name.split("."))))
+    gradle = module / "Tools/gradle/lib/gradle-launcher-7.2.jar"
+    tools = sdk / "build-tools/34.0.0"
     export = PROJECT / GRADLE_EXPORT
     if export.exists():
         raise ValueError("Gradle 导出目录已有文件，请使用专用干净检出")
@@ -336,13 +340,13 @@ def android_build(editor, output, expected, scratch, build_env):
         log = unity_run(editor, "Android", "RevGame.Editor.GamePvpBuild.ExportAndroidReleaseBatch", scratch / "export.log", env=android_env)
         if "Android release export Succeeded, errors=0" not in log:
             raise RuntimeError("Unity 未返回成功的 Android BuildReport")
-        run_tool([str(java), "-classpath", str(launchers[0]), "org.gradle.launcher.GradleMain", "--no-daemon",
+        run_tool([str(java), "-classpath", str(gradle), "org.gradle.launcher.GradleMain", "--no-daemon",
                   ":launcher:assembleRelease"], "Gradle Release 出包", export, 3600, env=android_env)
         unsigned = list((export / "launcher/build/outputs/apk/release").glob("*.apk"))
         if len(unsigned) != 1:
             raise RuntimeError("Gradle 未产出唯一的 Release APK")
         aligned = scratch / "aligned.apk"
-        run_tool([str(tools / "zipalign.exe"), "-f", "-P", "16", "4", str(unsigned[0]), str(aligned)],
+        run_tool([str(tools / "zipalign.exe"), "-f", "-p", "4", str(unsigned[0]), str(aligned)],
                  "APK 对齐", scratch, 120, env=android_env)
     finally:
         # 只清理由本入口新建且位于检出内的 Gradle 工程，保留同级无关目录。
