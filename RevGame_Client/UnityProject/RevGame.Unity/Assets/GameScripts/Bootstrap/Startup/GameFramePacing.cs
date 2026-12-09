@@ -1,5 +1,6 @@
 using System;
 using RevGame.Core;
+using RevGame.Services;
 using Revolution;
 using UnityEngine;
 
@@ -12,14 +13,18 @@ namespace RevGame.Bootstrap
         private const float DisplayPollSeconds = 4f;
         /// <summary>此会话的帧调度宿主，桌面、手机和浏览器使用各自的 Unity 语义。</summary>
         private readonly GameBattlePlatform _platform;
+        /// <summary>显示服务持有玩家偏好，帧调度只负责把它交给 Unity。</summary>
+        private readonly GameDisplaySettings _display;
         /// <summary>进入会话前 Unity 的目标，供关闭游戏场景或退出编辑器 Play 时归还。</summary>
         private readonly int _originalTarget;
         /// <summary>进入会话前的垂直同步间隔。仅桌面会话占用它。</summary>
         private readonly int _originalSync;
         /// <summary>显式测量和无图形宿主由自己的入口管理，本服务只读取实际值。</summary>
         private readonly bool _ownsRequest;
-        /// <summary>桌面和编辑器 Play 解除引擎垂直同步的责任归本服务。</summary>
+        /// <summary>桌面和编辑器 Play 的引擎垂直同步由本服务持有。</summary>
         private readonly bool _ownsSync;
+        /// <summary>本服务最后一次写入的同步间隔。用于退出时判断是否仍是本服务的设置。</summary>
+        private int _appliedSync;
         /// <summary>是否需要在运行期间读取原生移动显示模式。</summary>
         private readonly bool _mobile;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -35,9 +40,10 @@ namespace RevGame.Bootstrap
         public int RequestedFrameRate { get; private set; }
 
         /// <summary>启动时立即执行宿主规则。移动显示状态变化在恢复和定时检查时重新确认。</summary>
-        public GameFramePacing(GameBattlePlatform platform, bool benchmark)
+        public GameFramePacing(GameBattlePlatform platform, bool benchmark, GameDisplaySettings display)
         {
             _platform = platform;
+            _display = display;
             _originalTarget = Application.targetFrameRate;
             _originalSync = QualitySettings.vSyncCount;
             RequestedFrameRate = _originalTarget;
@@ -50,7 +56,11 @@ namespace RevGame.Bootstrap
 #endif
             if (_ownsSync)
             {
-                QualitySettings.vSyncCount = 0;
+                ApplyVerticalSync();
+                if (_display.VerticalSyncAvailable)
+                {
+                    RevEvent.AddEventListener(GameDisplaySettings.ChangedEvent, ApplyVerticalSync, owner: this);
+                }
             }
 
             Refresh();
@@ -58,6 +68,16 @@ namespace RevGame.Bootstrap
             {
                 RevTimer.Every(DisplayPollSeconds, PollDisplay, domain: RevTimeDomain.Unscaled, owner: this);
                 RevEvent.AddEventListener(RevAppLifecycle.Resumed, Refresh, owner: this);
+            }
+        }
+
+        /// <summary>开启时每次显示刷新交帧，关闭时继续使用桌面的不限帧请求。</summary>
+        private void ApplyVerticalSync()
+        {
+            _appliedSync = _display.VerticalSyncEnabled ? 1 : 0;
+            if (QualitySettings.vSyncCount != _appliedSync)
+            {
+                QualitySettings.vSyncCount = _appliedSync;
             }
         }
 
@@ -173,13 +193,13 @@ namespace RevGame.Bootstrap
             if (_ownsRequest && _mobile)
             {
                 RevTimer.CancelAllOf(this);
-                RevEvent.RemoveAllByOwner(this);
             }
+            RevEvent.RemoveAllByOwner(this);
             if (_ownsRequest && Application.targetFrameRate == RequestedFrameRate)
             {
                 Application.targetFrameRate = _originalTarget;
             }
-            if (_ownsSync && QualitySettings.vSyncCount == 0)
+            if (_ownsSync && QualitySettings.vSyncCount == _appliedSync)
             {
                 QualitySettings.vSyncCount = _originalSync;
             }

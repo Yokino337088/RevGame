@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>设置内容由当前页面持有。复用一个资源键，显示 RevModel 中的音量和桌面窗口偏好。</summary>
+    /// <summary>设置内容由当前页面持有。复用一个资源键，显示声音、窗口和 Windows 同步偏好。</summary>
     [RevUIPart(AudioSettingsPart.ResourceRoot, AudioSettingsPart.ResourceName)]
     public abstract class AudioSettingsPart : RevUIPart
     {
@@ -43,6 +43,12 @@ namespace RevGame.UI
         /// <summary>切到无边框全屏的控件，切换在途时禁用。</summary>
         [RevBind("displayModes/btnFullscreen")] private Button _btnFullscreen;
 
+        /// <summary>只在 Windows 同步可用时创建的复用复选框。</summary>
+        private Toggle _tglVerticalSync;
+
+        /// <summary>与复选框并排显示当前交帧方式。</summary>
+        private Text _verticalSyncStatus;
+
         /// <summary>设置内容卡。关闭时只收起这张卡，使全屏挡板保留到最后一帧。</summary>
         [RevBind("card")] private RectTransform _card;
 
@@ -78,12 +84,58 @@ namespace RevGame.UI
             GameMobileLayout.EnableRootCanvasInput(transform.Find("veil")?.GetComponent<Image>());
             _input = GetComponent<CanvasGroup>();
             _displayModes.SetActive(GameDisplaySettings.Available);
+            if (RevServices.GetRequired<GameDisplaySettings>().VerticalSyncAvailable)
+            {
+                BindVerticalSync();
+            }
             _sldSfx = transform.Find("card/sldSfx")?.GetComponent<Slider>();
             _sfxVolumeText = transform.Find("card/sfxVolumeText")?.GetComponent<Text>();
             if (_sldSfx != null)
             {
                 BindSfxPreview();
             }
+        }
+
+        /// <summary>在既有显示卡中复用静音复选框和原字体，预览保留同步行，独立包同时显示窗口行。</summary>
+        private void BindVerticalSync()
+        {
+            var card = (RectTransform)_displayModes.transform;
+            const float HalfExtraHeight = 40f;
+            if (GameDisplaySettings.Available)
+            {
+                // 保留原窗口行的位置，只向下扩展卡片，为同步控件增加一行。
+                card.sizeDelta += new Vector2(0f, HalfExtraHeight * 2f);
+                card.anchoredPosition -= new Vector2(0f, HalfExtraHeight);
+                foreach (RectTransform control in card)
+                {
+                    control.anchoredPosition += new Vector2(0f, HalfExtraHeight);
+                }
+            }
+            else
+            {
+                foreach (Transform control in card)
+                {
+                    control.gameObject.SetActive(false);
+                }
+            }
+
+            float rowY = GameDisplaySettings.Available ? -45f : 0f;
+            _tglVerticalSync = Instantiate(_tglMute, card, false);
+            _tglVerticalSync.name = "tglVerticalSync";
+            ((RectTransform)_tglVerticalSync.transform).anchoredPosition = new Vector2(-238f, rowY);
+            Text label = _tglVerticalSync.GetComponentInChildren<Text>(true);
+            label.text = "垂直同步";
+            label.fontSize = 28;
+            label.raycastTarget = true;
+            _tglVerticalSync.onValueChanged = new Toggle.ToggleEvent();
+            _tglVerticalSync.onValueChanged.AddListener(OnVerticalSync);
+
+            _verticalSyncStatus = Instantiate(label, card, false);
+            _verticalSyncStatus.name = "verticalSyncStatus";
+            _verticalSyncStatus.rectTransform.anchoredPosition = new Vector2(190f, rowY);
+            _verticalSyncStatus.rectTransform.sizeDelta = new Vector2(320f, 50f);
+            _verticalSyncStatus.raycastTarget = false;
+            _displayModes.SetActive(true);
         }
 
         /// <summary>在静音与恢复默认之间复用按钮样式，试听声音走玩家当前的音效总线。</summary>
@@ -223,16 +275,26 @@ namespace RevGame.UI
             return true;
         }
 
-        /// <summary>根据实际窗口模式和切换状态更新桌面按钮。</summary>
+        /// <summary>回读窗口状态与同步偏好，刷新控件时不重新产生玩家输入。</summary>
         private void RefreshDisplay()
         {
-            if (!GameDisplaySettings.Available)
-            {
-                return;
-            }
             var display = RevServices.GetRequired<GameDisplaySettings>();
-            _btnWindowed.interactable = !display.Switching && display.Fullscreen;
-            _btnFullscreen.interactable = !display.Switching && !display.Fullscreen;
+            if (GameDisplaySettings.Available)
+            {
+                _btnWindowed.interactable = !display.Switching && display.Fullscreen;
+                _btnFullscreen.interactable = !display.Switching && !display.Fullscreen;
+            }
+            if (_tglVerticalSync != null)
+            {
+                _tglVerticalSync.SetIsOnWithoutNotify(display.VerticalSyncEnabled);
+                _verticalSyncStatus.text = display.VerticalSyncEnabled ? "跟随显示器刷新率" : "不限帧";
+            }
+        }
+
+        /// <summary>玩家点选复用的复选框，交给全局显示服务立即应用并保存偏好。</summary>
+        private static void OnVerticalSync(bool enabled)
+        {
+            RevServices.GetRequired<GameDisplaySettings>().SetVerticalSync(enabled);
         }
 
         /// <summary>向桌面服务申请窗口模式，等平台确认。</summary>
@@ -269,6 +331,10 @@ namespace RevGame.UI
         protected override void OnDestroy()
         {
             _subscription.Dispose();
+            if (_tglVerticalSync != null)
+            {
+                _tglVerticalSync.onValueChanged.RemoveListener(OnVerticalSync);
+            }
             if (_sldSfx != null)
             {
                 _sldSfx.onValueChanged.RemoveListener(OnSfx);

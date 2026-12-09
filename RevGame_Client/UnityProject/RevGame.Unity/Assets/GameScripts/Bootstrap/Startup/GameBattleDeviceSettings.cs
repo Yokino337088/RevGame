@@ -124,7 +124,7 @@ namespace RevGame.Bootstrap
                     ? GameBattleDeviceTier.Balanced : GameBattleDeviceTier.High;
             _explicitBenchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-revBenchmark") >= 0;
             _fixedTest = _explicitBenchmark || RevServices.GetRequired<StoryProgress>().IsIsolated;
-            _framePacing = new GameFramePacing(_platform, _explicitBenchmark);
+            _framePacing = new GameFramePacing(_platform, _explicitBenchmark, RevServices.GetRequired<GameDisplaySettings>());
             GameBattleDevicePolicy.Publish(Create(_initial));
             UpdateLobbyPixels(_flow.Screen);
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreen, owner: this);
@@ -138,6 +138,7 @@ namespace RevGame.Bootstrap
         public object Snapshot()
         {
             var plan = GameBattleDevicePolicy.Current;
+            var display = RevServices.GetRequired<GameDisplaySettings>();
             return new Dictionary<string, object>
             {
                 ["platform"] = plan.Platform.ToString(),
@@ -167,6 +168,8 @@ namespace RevGame.Bootstrap
                 ["androidWindowP95Below40"] = GameBattleDevicePolicy.AndroidTailMeetsGoal(_lastAndroidWindowFrames, _lastAndroidAtOrOver40),
                 ["actualTargetFrameRate"] = Application.targetFrameRate,
                 ["vSyncCount"] = QualitySettings.vSyncCount,
+                ["verticalSyncAvailable"] = display.VerticalSyncAvailable,
+                ["verticalSyncEnabled"] = display.VerticalSyncEnabled,
                 ["androidWorld"] = _androidPixels?.Snapshot(AndroidBattleScene()),
                 ["webPixels"] = plan.WebPixelBudget,
                 ["webPixelTrial"] = _webTrialPrevious.HasValue,

@@ -67,6 +67,7 @@ namespace RevGame.Bootstrap
             {
                 "game.device-optimization.android-pixels",
                 "game.device-optimization.policy-check",
+                "game.display.vsync-persistence-check",
                 "game.performance.attack-presence-check",
                 "game.performance.background",
                 "game.performance.background-bake",

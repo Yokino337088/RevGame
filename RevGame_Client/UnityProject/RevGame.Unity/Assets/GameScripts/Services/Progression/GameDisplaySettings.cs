@@ -4,11 +4,23 @@ using UnityEngine;
 
 namespace RevGame.Services
 {
-    /// <summary>桌面显示服务负责请求 Unity 切换窗口，RevModel 持有已确认模式和上次窗口大小。</summary>
+    /// <summary>桌面显示服务负责窗口切换及 Windows 垂直同步偏好，生效的同步由帧调度宿主写入。</summary>
     public sealed class GameDisplaySettings : IDisposable
     {
-        /// <summary>实际模式或请求状态变化时通知设置页更新按钮。</summary>
+        /// <summary>窗口状态或同步偏好变化时刷新设置页与帧调度。</summary>
         public const string ChangedEvent = "RevGame.Settings.DisplayChanged";
+
+        /// <summary>独立的 Windows 同步键，旧设置里缺少这个键时按关闭处理。</summary>
+        private const string VerticalSyncKey = "RevGame.Settings.Display.v1.VerticalSync";
+
+        /// <summary>Windows 持有一份布尔偏好，其他宿主和固定基准不装配此模型。</summary>
+        private readonly RevModelStore<bool> _verticalSync;
+
+        /// <summary>Windows Player 与 Windows Editor 预览可修改同步偏好。</summary>
+        public bool VerticalSyncAvailable => _verticalSync != null;
+
+        /// <summary>读取当前请求的同步值。首次使用为关闭。</summary>
+        public bool VerticalSyncEnabled => _verticalSync?.Read() ?? false;
 
 #if UNITY_STANDALONE && !UNITY_EDITOR
         /// <summary>桌面 Player 可调整独立窗口大小。</summary>
@@ -72,11 +84,22 @@ namespace RevGame.Services
         /// <summary>Unity 在帧末应用请求，待确认期间屏蔽重复点击。</summary>
         public bool Switching { get; private set; }
 
-        /// <summary>常驻宿主恢复尺寸、尊重显式启动参数，并开始观测桌面窗口。</summary>
+        /// <summary>常驻宿主恢复窗口和同步偏好；隔离 Play 使用自己的同步模型。</summary>
         public GameDisplaySettings(Vector2Int defaultWindowSize)
         {
-#if UNITY_STANDALONE && !UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR_WIN
             string[] arguments = Environment.GetCommandLineArgs();
+#endif
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if (Array.IndexOf(arguments, "-revBenchmark") < 0 &&
+                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                bool persistSync = !Application.isEditor && Array.IndexOf(arguments, "-revTestSession") < 0 &&
+                    RevServices.Get<StoryProgress>()?.IsIsolated != true;
+                _verticalSync = persistSync ? CreateVerticalSyncPreferences(VerticalSyncKey) : RevModel.Create(false);
+            }
+#endif
+#if UNITY_STANDALONE && !UNITY_EDITOR
             bool persist = Array.IndexOf(arguments, "-revTestSession") < 0;
             bool fullscreen = Screen.fullScreenMode != FullScreenMode.Windowed;
             Vector2Int fallback = fullscreen ? defaultWindowSize : new Vector2Int(Screen.width, Screen.height);
@@ -96,6 +119,74 @@ namespace RevGame.Services
             RevEvent.AddEventListener(RevAppLifecycle.Quitting, Save, owner: this);
 #endif
         }
+
+        /// <summary>用独立槽位恢复同步偏好。生产设置和临时存档验收共用同一个适配器。</summary>
+        private static RevModelStore<bool> CreateVerticalSyncPreferences(string key)
+        {
+            return RevModel.CreatePersistent(() => PlayerPrefs.GetInt(key, 0) == 1,
+                (in bool value) =>
+                {
+                    PlayerPrefs.SetInt(key, value ? 1 : 0);
+                    PlayerPrefs.Save();
+                });
+        }
+
+        /// <summary>先提交偏好，再同步通知帧调度和设置页。其他宿主拒绝该请求。</summary>
+        public bool SetVerticalSync(bool enabled)
+        {
+            if (_verticalSync == null)
+            {
+                return false;
+            }
+            if (_verticalSync.Set(enabled))
+            {
+                RevEvent.DispatchEvent(ChangedEvent);
+            }
+            return true;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>用一次性 PlayerPrefs 槽位验证默认、保存开启和保存关闭。始终清理本轮测试键。</summary>
+        public static object CheckVerticalSyncPersistence()
+        {
+            var key = VerticalSyncKey + ".Check." + Guid.NewGuid().ToString("N");
+            try
+            {
+                using (var first = CreateVerticalSyncPreferences(key))
+                {
+                    if (first.Read())
+                    {
+                        throw new InvalidOperationException("无设置的槽位应默认关闭垂直同步。");
+                    }
+                    first.Set(true);
+                    first.Flush();
+                }
+                using (var enabled = CreateVerticalSyncPreferences(key))
+                {
+                    if (!enabled.Read())
+                    {
+                        throw new InvalidOperationException("新模型未恢复已开启的垂直同步。");
+                    }
+                    enabled.Set(false);
+                    enabled.Flush();
+                }
+                using var disabled = CreateVerticalSyncPreferences(key);
+                if (disabled.Read() || PlayerPrefs.GetInt(key, -1) != 0)
+                {
+                    throw new InvalidOperationException("关闭后应将布尔值保存为零并能重新读取。");
+                }
+                return new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["defaultsToOff"] = true, ["restoredOn"] = true, ["restoredOff"] = true
+                };
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+#endif
 
         /// <summary>设置页切换窗口与原生分辨率无边框全屏。切换前保留当前可用窗口尺寸。</summary>
         public void SetFullscreen(bool fullscreen)
@@ -203,17 +294,19 @@ namespace RevGame.Services
             return new Vector2Int(Mathf.Max(1, Mathf.FloorToInt(requested.x * scale)), Mathf.Max(1, Mathf.FloorToInt(requested.y * scale)));
         }
 
-        /// <summary>关面板或退出进程时显式保存最新确认的显示偏好。</summary>
+        /// <summary>关面板或退出进程时显式保存窗口与同步偏好。</summary>
         public void Save()
         {
+            _verticalSync?.Flush();
 #if UNITY_STANDALONE && !UNITY_EDITOR
             _preferences.Flush();
 #endif
         }
 
-        /// <summary>先停止接收窗口和退出事件，再收回模型并提交未保存的尺寸。</summary>
+        /// <summary>解除桌面观测，并归还模型、保存本轮未落盘的偏好。</summary>
         public void Dispose()
         {
+            _verticalSync?.Dispose();
 #if UNITY_STANDALONE && !UNITY_EDITOR
             RevMono.RemoveAllOf(this);
             RevEvent.RemoveAllByOwner(this);

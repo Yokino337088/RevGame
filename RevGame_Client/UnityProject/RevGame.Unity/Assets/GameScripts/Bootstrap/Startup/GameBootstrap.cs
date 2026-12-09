@@ -151,6 +151,9 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("game.device-optimization.policy-check", "核对各宿主帧率请求、移动刷新模式与画质预算",
                 "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
                 _ => GameDevicePolicyChecks.Run(), readOnly: true, owner: this);
+            RevRuntimeAutomation.Register("game.display.vsync-persistence-check", "以临时设置槽位验证垂直同步默认关闭、开启及关闭后的恢复",
+                "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
+                _ => GameDisplaySettings.CheckVerticalSyncPersistence(), owner: this);
             RevRuntimeAutomation.Register("game.device-optimization.android-pixels", "安卓隔离交火比较原生、0.75、0.60 或 0.55 倍世界相机尺寸",
                 "{\"type\":\"object\",\"properties\":{\"reduced\":{\"type\":\"boolean\"},\"economy\":{\"type\":\"boolean\"},\"deepEconomy\":{\"type\":\"boolean\"}},\"required\":[\"reduced\"],\"additionalProperties\":false}",
                 json =>
@@ -185,6 +188,7 @@ namespace RevGame.Bootstrap
         {
             RevRuntimeAutomation.Unregister("game.device-optimization.state");
             RevRuntimeAutomation.Unregister("game.device-optimization.policy-check");
+            RevRuntimeAutomation.Unregister("game.display.vsync-persistence-check");
             RevRuntimeAutomation.Unregister("game.device-optimization.android-pixels");
             RevServices.Unregister<GameGmPanelLauncher>();
             RevServices.Unregister<RevGame.Automation.GamePlayerPerformanceSession>();
