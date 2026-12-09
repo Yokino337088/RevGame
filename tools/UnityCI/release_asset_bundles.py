@@ -229,7 +229,7 @@ def stamp_local(repo, platform, expected_input):
 
 
 def install(repo, artifacts, source, platforms=None):
-    """先验齐已有包、云端候选和公共映射，再仅替换本轮计划补建的平台。"""
+    """兼容单份候选直接解包的布局，验齐版本和公共映射后仅替换计划补建的平台。"""
     if git(repo, "rev-parse", "HEAD").decode().strip() != source:
         raise ValueError("产物源码与本轮发布检出不一致。")
     planned = list(TARGETS if platforms is None else platforms)
@@ -239,6 +239,12 @@ def install(repo, artifacts, source, platforms=None):
     assets = repo / ASSETS
     streaming = assets / "StreamingAssets"
     candidates = {platform: artifacts / f"RevGame-AB-{platform}-{source}" for platform in planned}
+    # download-artifact 只匹配到一份产物时会直接解到下载根目录，多份则各用自己的目录。
+    # 仅在计划也只有一个平台且具名目录缺失时读取根目录，后续仍核对源码、目标和全部包摘要。
+    if len(planned) == 1:
+        platform = planned[0]
+        if not candidates[platform].exists() and (artifacts / SOURCE_FILE).is_file():
+            candidates[platform] = artifacts
     for platform, candidate in candidates.items():
         if checked_file(artifacts, candidate / SOURCE_FILE).read_text(encoding="utf-8").strip() != source:
             raise ValueError(f"{platform} 产物源码回执不一致。")

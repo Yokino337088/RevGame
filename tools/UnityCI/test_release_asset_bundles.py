@@ -161,6 +161,39 @@ class AssetBundleSyncTests(unittest.TestCase):
         self.assertIn(b"local android", (self.streaming / "Android/ui").read_bytes())
         self.assertEqual((self.assets / ab.PACKED_MAP).read_bytes(), self.pack_map(text, 0))
 
+    def test_single_download_at_root_installs_only_android(self):
+        """单份 Android 产物落在下载根目录时，仍验证源码回执并原样复用 PC 和 WebGL。"""
+        self.resource.write_bytes(b"new card")
+        self.commit("修改资源")
+        fingerprint = ab.resource_input(self.repo)
+        for platform in ("PC", "WebGL"):
+            self.write_platform(self.streaming, platform, b"locally verified pack", fingerprint)
+        map_text = b"ui/card|ui|card\n"
+        for relative in ab.GENERATED:
+            path = self.assets / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.pack_map(map_text, 0) if relative == ab.PACKED_MAP else map_text)
+        self.commit("提交新版 PC、WebGL 及公共映射")
+        source = ab.git(self.repo, "rev-parse", "HEAD").decode().strip()
+        self.assertEqual(ab.missing_platforms(self.repo), ["Android"])
+        self.write_platform(self.artifacts / "StreamingAssets", "Android", b"cloud pack", fingerprint)
+        for relative in ab.GENERATED:
+            path = self.artifacts / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((self.assets / relative).read_bytes())
+        receipt = self.artifacts / ab.SOURCE_FILE
+        receipt.write_text("wrong commit", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "源码回执不一致"):
+            ab.install(self.repo, self.artifacts, source, ["Android"])
+        self.assertIn(b"old pack", (self.streaming / "Android/ui").read_bytes())
+
+        receipt.write_text(source, encoding="utf-8")
+        ab.install(self.repo, self.artifacts, source, ["Android"])
+        self.assertEqual(ab.missing_platforms(self.repo), [])
+        staged = ab.git(self.repo, "diff", "--cached", "--name-only").decode().splitlines()
+        self.assertTrue(staged)
+        self.assertTrue(all("/StreamingAssets/Android/" in path for path in staged))
+
     def test_stage_and_install_require_three_matching_outputs(self):
         """模拟 Unity 刚完成发布，验收只有三端同源、公共映射一致时才允许整批替换。"""
         source = ab.git(self.repo, "rev-parse", "HEAD").decode().strip()
