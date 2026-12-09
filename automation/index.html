@@ -149,8 +149,9 @@
 
       // 普通窗口和受限设备默认使用 900p 的预算，战斗可以切到已有的省电或高画质档。
       const defaultPixelBudget = 1600 * 900;
-      // 从 2560×1080 的物理像素量起开放大画布高清，1080p 和 1200p 普通窗口继续按原预算绘制。
-      const largeViewportPixels = 2560 * 1080;
+      // 桌面在 1080p 到 1440p 的物理像素量之间逐步放宽预算，避免越过一个尺寸时骤增绘制量。
+      const desktopRampStartPixels = 1920 * 1080;
+      const desktopRampEndPixels = 2560 * 1440;
       // 大画布高清上限覆盖 4K 和常见超宽屏，限制异常大视口的显存开销。
       const desktopPixelBudget = 4096 * 2160;
       // 极宽或极高的窗口也限制单边像素，避免面积合规但尺寸过长。
@@ -177,8 +178,15 @@
         const nativeWidth = Math.max(1, Math.round(width * pixelRatio));
         const nativeHeight = Math.max(1, Math.round(height * pixelRatio));
         const nativePixels = nativeWidth * nativeHeight;
-        const useDesktopBudget = !touchDisplay.matches && !constrainedDevice && nativePixels >= largeViewportPixels;
-        const pixelBudget = useDesktopBudget ? desktopPixelBudget : battlePixelBudget;
+        let pixelBudget = battlePixelBudget;
+        if (!touchDisplay.matches && !constrainedDevice && nativePixels > desktopRampStartPixels)
+        {
+          // 在过渡两端都平顺接上原档。只放宽到本窗口实际需要的像素，4K 仍受大画布上限保护。
+          const progress = Math.min(1, (nativePixels - desktopRampStartPixels) / (desktopRampEndPixels - desktopRampStartPixels));
+          const blend = progress * progress * (3 - 2 * progress);
+          const nativeBudget = Math.min(nativePixels, desktopPixelBudget);
+          pixelBudget += (nativeBudget - pixelBudget) * blend;
+        }
         const scale = Math.min(1, Math.sqrt(pixelBudget / nativePixels),
           maxRenderSide / nativeWidth, maxRenderSide / nativeHeight);
         const renderWidth = Math.max(1, Math.floor(nativeWidth * scale));
@@ -268,7 +276,7 @@
       }
 
       const buildUrl = "Build/";
-      const streamingAssetsUrl = "StreamingAssets/cb566d06017970d7";
+      const streamingAssetsUrl = "StreamingAssets/7e9e7b27868ff11d";
       const contentVersioned = /^StreamingAssets\/[a-f0-9]{16}$/.test(streamingAssetsUrl);
       const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", document.baseURI);
       const buildRoot = new URL(buildUrl, document.baseURI);
@@ -319,9 +327,9 @@
       // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
       const config = {
         matchWebGLToCanvasSize: false,
-        dataUrl: buildUrl + "RevGame.data?v=e1109fed15cbc3f7",
-        frameworkUrl: buildUrl + "RevGame.framework.js?v=1a4e6081a4d9ff8e",
-        codeUrl: buildUrl + "RevGame.wasm?v=1ea7f1138feffd89",
+        dataUrl: buildUrl + "RevGame.data?v=7aabe8557b7529c1",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=f3a3de4bdd64cba1",
+        codeUrl: buildUrl + "RevGame.wasm?v=d92a822c80b207d2",
         streamingAssetsUrl: new URL(streamingAssetsUrl, document.baseURI).href,
         cacheControl,
         companyName: "DefaultCompany",
