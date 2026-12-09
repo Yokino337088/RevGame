@@ -49,8 +49,10 @@ GitHub Actions 使用 `--format github` 生成原生注解。PR 的 **Checks →
 
 通用技能基线来自 Revolution 的 `skill` 发布提交 `0ac0d40`。框架的多画幅 UI 约定同步自 `skill` 发布提交 `a5717c1`。`revolution-wiki` 的逐小节截图/GIF 规范同步自 Revolution `5bc0cdd`，对应 `skill` 发布 `9d979e8`。技能联动来自 Revolution `e1279a7`。需求设计、测试接口和 GM 指令交付规范来自 Revolution `128fc08`。游戏验收截图交付规范来自 Revolution `7f86772`，对应 `skill` 发布 `ce3acf4`。验收后推送、用户手动出包和平台 AB 交付规范同步自 Revolution `ab648d6`。角色展示与技术美术自动验收来自 Revolution `1b9ee34`。RevGame 专用技能由本仓库维护。
 
-项目市场在 `.agents/plugins/marketplace.json` 分别固定两个插件的发布提交。RevGame `0.1.33` 的工作流 Skill 和会话提示包含本机目标 AB 单端验收、同版首推及云端自动补包规则。 [RevGame 插件发布](https://github.com/Yokino337088/Revolution/tree/d9b3d7d1f0b2725dc5de67616d0a18c5f7d7a161/Plugin/revgame)
+项目市场在 `.agents/plugins/marketplace.json` 固定 Revolution `0.9.58` 和 RevGame `0.1.34`。RevGame 的工作流 Skill 和会话提示包含本机目标 AB 单端验收、同版首推及云端自动补包规则。两个插件都分发新版 Wiki 最高宪法。 [Revolution 插件发布](https://github.com/Yokino337088/Revolution/tree/31bb4637c2c3f5be0fde709e68dd301450e56525/Plugin/revolution) · [RevGame 插件发布](https://github.com/Yokino337088/Revolution/tree/31bb4637c2c3f5be0fde709e68dd301450e56525/Plugin/revgame)
 
-Jobs 与 Burst 性能专题同步自 Revolution `57bc775` 与独立 `skill` 发布 `f6a5d51`。项目市场中的 Revolution 插件已固定到 `0.9.57` 的发布提交。 [项目性能专题](skills/revolution-performance/references/jobs-and-burst.md) · [Revolution 插件发布](https://github.com/Yokino337088/Revolution/tree/aa6722ccd408a2e971604c53f6b6ab2ae2503072/Plugin/revolution)
+Jobs 与 Burst 性能专题同步自 Revolution `57bc775` 与独立 `skill` 发布 `f6a5d51`，从 Revolution 插件 `0.9.57` 起随包分发。 [项目性能专题](skills/revolution-performance/references/jobs-and-burst.md)
+
+Wiki 最高宪法和写作样板同步自 Revolution `73146bd`、独立 `skill` 发布 `817945f`。新手教程和技术实践复盘默认按讲解顺序、核心代码逐行注释、有效正文和可复用方法论验收。 [项目 Wiki 最高宪法](skills/revolution-wiki/SKILL.md#最高宪法)
 
 `tools/RevPolicy` 是 Revolution 插件检查器的源码副本。`tools/RevPolicy/SOURCE.txt` 记录来源提交。更新时从同一个 Revolution 提交同步检查器及框架技能，保留项目自己的 `.codex/rev-policy.json`。插件目录的 Git 来源也固定到已验证的提交。

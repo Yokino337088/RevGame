@@ -145,6 +145,8 @@ def encode(args):
         with open_frame(path) as frame:
             if size is None:
                 size = frame.size
+                if args.size and f"{size[0]}x{size[1]}" != args.size:
+                    raise ValueError(f"需要 {args.size} 原始画布，本次为 {size[0]}x{size[1]}。")
                 if size[0] < 1280:
                     raise ValueError(f"需要至少 1280 像素的原始画面宽度，本次 {size[0]}，请在游戏中重采。")
             if frame.size != size:
@@ -172,6 +174,7 @@ def main():
     cadence = parser.add_mutually_exclusive_group(required=True)
     cadence.add_argument("--timeline", type=Path, help="含 timestampsMs 与可选 sourceFrames 的实际采集 JSON")
     cadence.add_argument("--fps", type=float, help="已核实的固定原始采样频率")
+    parser.add_argument("--size", help="要求的原始画布，如 1920x1080")
     parser.add_argument("--max-mib", type=int, default=32, choices=range(1, 97), metavar="1..96", help="本次成品预算，MiB")
     try:
         result = encode(parser.parse_args())
