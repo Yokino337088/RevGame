@@ -72,7 +72,7 @@ namespace RevGame.Editor
             AssetDatabase.SaveAssets();
             return "鸦鸦大厅原画/RGB遮罩、24帧待机、6表情和全屏剧情已装配；请生成图集/字库后构建真实AB";
         }
-        /// <summary>已有差分直接复用，缺失时从美术库初次导入。大厅贴图继续随源文件更新。</summary>
+        /// <summary>差分继续用图集压缩。大厅的独立采样纹理随源文件更新，并应用桌面原画精度导入约定。</summary>
         private static void Import(string source, string path, bool sprite)
         {
             if (sprite && AssetDatabase.LoadAssetAtPath<Sprite>(path) != null)
@@ -101,6 +101,10 @@ namespace RevGame.Editor
             }
             importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = sprite ? 1024 : 2048, format = sprite ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1 });
             importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = sprite ? 1024 : 2048, format = sprite ? TextureImporterFormat.ETC2_RGBA8 : TextureImporterFormat.ETC2_RGB4 });
+            if (!sprite)
+            {
+                GameLobbyArtBuild.ApplyOriginalPixelSettings(importer);
+            }
             importer.SaveAndReimport();
         }
         /// <summary>创建规范RectTransform，锚点用0～1比例、偏移归零，保持16:9与其它窗口尺寸的一致布局。</summary>

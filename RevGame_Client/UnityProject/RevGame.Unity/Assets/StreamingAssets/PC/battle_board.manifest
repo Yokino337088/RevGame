@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 378200506
+CRC: 2875780331
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0a7209e363a2555bf2c235bcd78c424d
+    Hash: d026a4663060d79d3a621f9f23724bfe
   TypeTreeHash:
     serializedVersion: 2
     Hash: 4a4ac1c11b7a0276ac5d6280f8e911d7
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0a7209e363a2555bf2c235bcd78c424d
+    Hash: d026a4663060d79d3a621f9f23724bfe
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -37,7 +37,7 @@ Assets:
 - Assets/GameRes/Board/Indicator/BoardMoveHighlight.prefab
 - Assets/GameRes/Board/Indicator/BoardDeployZone.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_combatframes
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_combat
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_combatframes
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_combat

@@ -146,4 +146,29 @@ test("正式模板按设备和窗口大小分配像素，获准的测试启动�
     assert.deepEqual([ordinary.canvas.width, ordinary.canvas.height], [1280, 720]);
     ordinary.events.get("revgame:pixel-budget")({ detail: 0 });
     assert.deepEqual([ordinary.canvas.width, ordinary.canvas.height], [1600, 900]);
+
+    // 低预算桌面也给大厅与遮挡层完整物理像素。两者交接时不会恢复一帧战斗缓冲。
+    const constrained = startup({ dpr: 2, cores: 4, memory: 4 });
+    const notify = (owner, enabled) => constrained.events.get("revgame:background-pixels")({ detail: { owner, enabled } });
+    assert.deepEqual([constrained.canvas.width, constrained.canvas.height], [1600, 900]);
+    notify(0, true);
+    constrained.events.get("revgame:pixel-budget")({ detail: 1280 * 720 });
+    assert.deepEqual([constrained.canvas.width, constrained.canvas.height], [3840, 2160]);
+    notify(42, true);
+    notify(0, false);
+    assert.deepEqual([constrained.canvas.width, constrained.canvas.height], [3840, 2160]);
+    notify(42, false);
+    assert.deepEqual([constrained.canvas.width, constrained.canvas.height], [1280, 720]);
+    notify(42, false);
+    assert.deepEqual([constrained.canvas.width, constrained.canvas.height], [1280, 720]);
+
+    // 原生大厅缩到普通 1080p 或换到超宽屏时按物理尺寸分配，退场继续沿用已有兼容预算。
+    notify(0, true);
+    constrained.viewport.width = 1280;
+    constrained.viewport.height = 540;
+    constrained.events.get("resize")();
+    assert.deepEqual([constrained.canvas.width, constrained.canvas.height], [2560, 1080]);
+    constrained.events.get("revgame:pixel-budget")({ detail: 0 });
+    notify(0, false);
+    assert.ok(constrained.canvas.width < 2560);
 });

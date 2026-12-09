@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3064508208
+CRC: 313118627
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 462931adae33332ba7ef17f5d2c000c9
+    Hash: 3da0f15aa51ede318c788a4793fc10a6
   TypeTreeHash:
     serializedVersion: 2
     Hash: 480002fb8384dc0d2ca320a887d53748
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 462931adae33332ba7ef17f5d2c000c9
+    Hash: 3da0f15aa51ede318c788a4793fc10a6
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -54,6 +54,6 @@ Assets:
 - Assets/GameRes/Pieces/Helper/BattleHelper.prefab
 - Assets/GameShader/Helper/HelperGoldReflect_Shader.shader
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_helperframes
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_helperframes
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

@@ -8,6 +8,58 @@ namespace RevGame.Editor
     /// <summary>非Sprite的局部效果纹理归lobby_cottage包，运行期不生成像素或单独绕过Rev资源系统。</summary>
     public static class GameLobbyArtBuild
     {
+        /// <summary>小屋材质分别读取的完整原画、光水区域与草木/烟雾数据。它们属于同一个大厅包。</summary>
+        private static readonly string[] OriginalTextures =
+        {
+            "Assets/GameRes/Lobby/MagicCottage.png",
+            "Assets/GameRes/Lobby/MagicCottageMask.png",
+            "Assets/GameRes/Lobby/MagicCottageNatureMask.png"
+        };
+
+        /// <summary>桌面质量档使用逐像素 RGB，保留原画和数据罩图的尺寸，避免 4×4 色块被大屏放大。</summary>
+        public static bool ApplyOriginalPixelSettings(TextureImporter importer)
+        {
+            const int maxSize = 8192;
+            bool changed = importer.npotScale != TextureImporterNPOTScale.None || importer.mipmapEnabled;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.mipmapEnabled = false;
+            foreach (string platform in new[] { "Standalone", "WebGL" })
+            {
+                TextureImporterPlatformSettings settings = importer.GetPlatformTextureSettings(platform);
+                if (settings.overridden && settings.maxTextureSize == maxSize
+                    && settings.format == TextureImporterFormat.RGB24
+                    && settings.textureCompression == TextureImporterCompression.Uncompressed)
+                {
+                    continue;
+                }
+                settings.overridden = true;
+                settings.maxTextureSize = maxSize;
+                settings.format = TextureImporterFormat.RGB24;
+                settings.textureCompression = TextureImporterCompression.Uncompressed;
+                settings.crunchedCompression = false;
+                importer.SetPlatformTextureSettings(settings);
+                changed = true;
+            }
+            return changed;
+        }
+
+        /// <summary>更新大厅三张既有纹理的桌面导入设置，保留原文件、GUID、遮罩颜色空间与安卓格式。</summary>
+        public static string ConfigureOriginalTextures()
+        {
+            foreach (string path in OriginalTextures)
+            {
+                if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
+                {
+                    throw new InvalidOperationException("大厅纹理未导入：" + path);
+                }
+                if (ApplyOriginalPixelSettings(importer))
+                {
+                    importer.SaveAndReimport();
+                }
+            }
+            return "大厅原画与两张遮罩采用原尺寸 RGB24 导入";
+        }
+
         /// <summary>导入可再生成的自然遮罩并绑定材质，旧材质首次升级参数，之后保留Inspector设置。</summary>
         public static void Configure()
         {
@@ -25,10 +77,10 @@ namespace RevGame.Editor
                 texture.isReadable = false;
                 texture.wrapMode = TextureWrapMode.Clamp;
                 texture.maxTextureSize = 2048;
-                texture.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.DXT1 });
                 texture.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ETC2_RGB4 });
                 texture.SaveAndReimport();
             }
+            ConfigureOriginalTextures();
             const string materialPath = "Assets/GameRes/Material/Lobby/MagicCottageMaterial.mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
             if (material == null)

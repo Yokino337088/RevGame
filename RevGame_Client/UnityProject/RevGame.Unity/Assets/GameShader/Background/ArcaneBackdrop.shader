@@ -220,7 +220,8 @@ Shader "RevGame/Background/ArcaneBackdrop"
                 return swirl + glow * light * _Strength;
             }
 
-            fixed4 frag(v2f input) : SV_Target
+            // 保留程序色带的小数精度直到写出，避免网页片元结果先按低精度量化。
+            float4 frag(v2f input) : SV_Target
             {
                 float time = _Time.y * _Speed;
                 // 导数必须在任何分支之外求，分支里求导在部分 GPU 上结果未定义。
@@ -249,7 +250,7 @@ Shader "RevGame/Background/ArcaneBackdrop"
                     art = SwirlArt(localUV, artAspect, time, gradX, gradY).rgb;
                 }
                 // 全屏背景强制不透明：原图即使有透明边，扭曲也不会把相机底色带进屏幕。
-                fixed4 color = fixed4(lerp(procedural, art, _ArtBlend), 1.0);
+                float4 color = float4(lerp(procedural, art, _ArtBlend), 1.0);
                 color *= input.color;
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(input.localPosition.xy, _ClipRect);

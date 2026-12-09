@@ -92,6 +92,7 @@ namespace RevGame.Bootstrap
             }),
             ("大厅", new[]
             {
+                "game.background-quality.state",
                 "lobby.presentation-preview",
                 "lobby.yaya-state",
                 "lobby.yaya-idle-cycle",

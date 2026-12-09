@@ -113,7 +113,7 @@ async function lobbyFrame(page) {
 // 大厅绘出后从普通窗口切到 4K 再缩回，核对真实缓冲是否及时升到原生像素并恢复预算。
 async function checkDesktopResolution(page) {
   // 每项依次是 CSS 宽高和预期的 WebGL 缓冲宽高，设备像素比由测试上下文固定为 1。
-  const cases = [[1920, 1080, 1600, 900], [3840, 2160, 3840, 2160], [1920, 1080, 1600, 900]];
+  const cases = [[1920, 1080, 1920, 1080], [3840, 2160, 3840, 2160], [1920, 1080, 1920, 1080]];
   for (const [width, height, renderWidth, renderHeight] of cases) {
     await page.setViewportSize({ width, height });
     await page.waitForFunction(({ width, height, renderWidth, renderHeight }) => {

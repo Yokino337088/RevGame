@@ -1,5 +1,6 @@
 using System;
 using DG.Tweening;
+using RevGame.Core;
 using RevGame.View;
 using Revolution;
 using UnityEngine;
@@ -92,9 +93,10 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>先启用已选的全屏背景，再等真实 AB 进度图集结束打开流程。直读模式使用预制体图片。</summary>
+        /// <summary>打开全屏背景即申请网页物理像素。等待 AB 进度图集期间背景继续覆盖战斗缓冲。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
+            GameWebBackgroundPixels.Set(GetInstanceID(), true);
             ApplyBackdrop();
 #if UNITY_EDITOR
             if (!RevResBootstrap.UseABInEditor)
@@ -224,15 +226,17 @@ namespace RevGame.UI
         {
             RevServices.GetRequired<Flow.GameFlow>().DismissLoadingFailure();
         }
-        /// <summary>关闭本轮过场时停止动画并归还图集，供后续重新打开。</summary>
+        /// <summary>关闭覆盖层时才撤销它的画质申请，并停止动画、归还图集。</summary>
         protected override void OnClose()
         {
+            GameWebBackgroundPixels.Set(GetInstanceID(), false);
             KillAnimations();
             ReleaseProgressArt();
         }
-        /// <summary>直接销毁或取消打开时也执行同样的清理。</summary>
+        /// <summary>直接销毁或取消打开也撤销本实例申请，重复收尾不影响其他全屏画面。</summary>
         protected override void OnRelease()
         {
+            GameWebBackgroundPixels.Set(GetInstanceID(), false);
             KillAnimations();
             ReleaseProgressArt();
         }

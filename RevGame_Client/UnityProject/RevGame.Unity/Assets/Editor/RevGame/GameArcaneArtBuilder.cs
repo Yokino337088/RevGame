@@ -40,9 +40,16 @@ namespace RevGame.Editor
                         if (image.name == "screenBackground" || spritePath.StartsWith("Assets/ArtRes/背景/", StringComparison.Ordinal)
                             || spritePath.StartsWith("Assets/GameRes/Art/Background/", StringComparison.Ordinal))
                         {
-                            Material chapterBackdrop = root.name == "LevelSelectPanel" && image.name == "screenBackground"
-                                ? AssetDatabase.LoadAssetAtPath<Material>(GameChapterUiArtwork.MaterialPath) : null;
-                            StyleBackdrop(image, chapterBackdrop != null ? chapterBackdrop : backdrop);
+                            Material activeBackdrop = backdrop;
+                            if (image.name == "screenBackground" && root.name == "LoadingPanel")
+                            {
+                                activeBackdrop = GameSceneBuild.GetLoadingRainbowMaterial();
+                            }
+                            else if (image.name == "screenBackground" && root.name == "LevelSelectPanel")
+                            {
+                                activeBackdrop = AssetDatabase.LoadAssetAtPath<Material>(GameChapterUiArtwork.MaterialPath) ?? backdrop;
+                            }
+                            StyleBackdrop(image, activeBackdrop);
                         }
                         // PreparePanel中已经保存了六个卡片槽位，不能只处理独立CardItem.prefab的根节点。
                         else

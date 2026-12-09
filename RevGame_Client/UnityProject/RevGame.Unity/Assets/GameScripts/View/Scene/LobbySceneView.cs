@@ -303,6 +303,9 @@ namespace RevGame.View
                 ["scene"] = gameObject.scene.name,
                 ["sceneObjects"] = GetComponentInChildren<Canvas>(true) == null,
                 ["backgroundShader"] = cottageRenderer.sharedMaterial == null ? "" : cottageRenderer.sharedMaterial.shader.name,
+                ["artworkWidth"] = artwork == null ? 0 : artwork.width,
+                ["artworkHeight"] = artwork == null ? 0 : artwork.height,
+                ["artworkFormat"] = artwork is Texture2D texture ? texture.format.ToString() : "",
                 ["backgroundCoversViewport"] = cottageRenderer.enabled && viewportMin.x <= .001f && viewportMin.y <= .001f &&
                     viewportMax.x >= .999f && viewportMax.y >= .999f,
                 ["backgroundKeepsAspect"] = artwork != null && photo.size.y > 0f &&

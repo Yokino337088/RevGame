@@ -86,6 +86,7 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("ui.modal-backdrops", "扫描当前覆盖画面的半透明深色层与透明输入面",
                 Empty, _ => RevGame.UI.GameMobileLayout.InspectModalBackdrops(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-state", "只读StartScene实际场景对象、背景遮罩、待机与HomePanel无旧背景", Empty, _ => LobbySnapshot(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("game.background-quality.state", "读取实际画布、大厅原图与转场漩涡的材质参数", Empty, _ => BackgroundQualityState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-idle-cycle", "在真实大厅逐帧验收鸦鸦的三次待机循环，返回帧间隔和接缝",
                 Empty, _ => new LobbyYayaIdleCycleCheck(), owner: Owner);
 #if UNITY_EDITOR
@@ -470,6 +471,23 @@ namespace RevGame.Bootstrap
                 ["deviceModel"] = UnityEngine.Device.SystemInfo.deviceModel,
                 ["sidebarOffset"] = RevGame.UI.GameBattleLayout.SidebarOffsets(safe,
                     RevGame.UI.GameBattleLayout.BoardViewport(new Vector2(camera.pixelWidth, camera.pixelHeight)))
+            };
+        }
+
+        /// <summary>核对实际渲染尺寸和可见过场材质。面板关闭时没有背景申请可供使用。</summary>
+        private static object BackgroundQualityState()
+        {
+            var cover = RevUI.Get<RevGame.UI.LoadingPanel>();
+            var rainbow = cover == null ? null : cover.transform.Find("screenBackground")?.GetComponent<UnityEngine.UI.Image>();
+            Material material = rainbow == null || !rainbow.isActiveAndEnabled ? null : rainbow.material;
+            return new Dictionary<string, object>
+            {
+                ["width"] = Screen.width,
+                ["height"] = Screen.height,
+                ["coverVisible"] = cover != null && cover.gameObject.activeInHierarchy,
+                ["rainbowMaterial"] = material == null ? "" : material.name,
+                ["pixelFilter"] = material == null || !material.HasProperty("_PixelFilter") ? null : (float?)material.GetFloat("_PixelFilter"),
+                ["lobby"] = Object.FindObjectOfType<RevGame.View.LobbySceneView>()?.Snapshot()
             };
         }
 

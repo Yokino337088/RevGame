@@ -124,6 +124,7 @@ namespace RevGame.Bootstrap
             _explicitBenchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-revBenchmark") >= 0;
             _fixedTest = _explicitBenchmark || RevServices.GetRequired<StoryProgress>().IsIsolated;
             GameBattleDevicePolicy.Publish(Create(_initial));
+            UpdateLobbyPixels(_flow.Screen);
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreen, owner: this);
             if (_platform == GameBattlePlatform.Android || _platform == GameBattlePlatform.Web)
             {
@@ -230,9 +231,16 @@ namespace RevGame.Bootstrap
             return GameBattleDevicePolicy.Create(_platform, _gpuKind, tier, _shaderLevel, refresh, FixedTest);
         }
 
-        /// <summary>进入实战才设置显示预算。安卓普通远征沿正式策略，隔离夹具可指定固定，回大厅归还设置。</summary>
+        /// <summary>随实际界面更新大厅的画质申请。选关沿用同一底图，切到其他界面时归还。</summary>
+        private static void UpdateLobbyPixels(GameScreen screen)
+        {
+            GameWebBackgroundPixels.Set(GameWebBackgroundPixels.Lobby, screen == GameScreen.Home || screen == GameScreen.LevelSelect);
+        }
+
+        /// <summary>更新大厅画质并处理战斗档位。退出战斗归还本轮显示设置，转场仍由自己的面板持有。</summary>
         private void OnScreen(GameScreen screen)
         {
+            UpdateLobbyPixels(screen);
             bool battle = screen == GameScreen.Battle || screen == GameScreen.Endless;
             if (battle == _active)
             {
@@ -714,10 +722,11 @@ namespace RevGame.Bootstrap
         private static extern void RevGame_SetBattlePixelBudget(int pixels);
 #endif
 
-        /// <summary>销毁启动宿主前解除所有定时、事件与 Java 引用，并回到兼容默认。</summary>
+        /// <summary>销毁启动宿主前撤销大厅画质申请，解除所有定时、事件与 Java 引用。</summary>
         public void Dispose()
         {
             Restore();
+            GameWebBackgroundPixels.Set(GameWebBackgroundPixels.Lobby, false);
             RevEvent.RemoveAllByOwner(this);
             GameBattleDevicePolicy.Publish(default);
         }

@@ -24,6 +24,8 @@ namespace RevGame.Editor
         private const string LoadingArtPath = "Assets/GameRes/Art/UI/Loading/";
         /// <summary>过场整图采样所用的共享材质路径，使用原画 UV 渲染动效。</summary>
         private const string LoadingPortalMaterialPath = "Assets/GameRes/Material/UI/LoadingPortal.mat";
+        /// <summary>独立过场虹彩材质。共享奇术材质仍供其他页面复用原来的像素风格。</summary>
+        private const string LoadingRainbowMaterialPath = "Assets/GameRes/Material/Background/LoadingRainbowBackdrop.mat";
         /// <summary>预制体内保存传送门原画的独立背景图层名。</summary>
         private const string PortalBackgroundName = "portalBackground";
         /// <summary>进度条在 1920×1080 设计画布上的宽度。</summary>
@@ -128,7 +130,7 @@ namespace RevGame.Editor
             }
             GameObject home = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/GameRes/UI/Panel/HomePanel.prefab");
             Font font = home.GetComponentInChildren<Text>(true).font;
-            Material backdrop = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Background/ArcaneBackdrop.mat");
+            Material backdrop = GetLoadingRainbowMaterial();
 
             if (backdrop == null || font == null)
             {
@@ -177,7 +179,7 @@ namespace RevGame.Editor
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
-        /// <summary>局部写回加载背景，保留旧漩涡材质和已设定的背景选择。</summary>
+        /// <summary>局部写回加载背景，给虹彩图层绑定连续采样材质并保留已设定的背景选择。</summary>
         public static string UpdateLoadingBackdrop()
         {
             GameObject root = PrefabUtility.LoadPrefabContents(LoadingPanelPath);
@@ -189,7 +191,8 @@ namespace RevGame.Editor
                 {
                     throw new InvalidOperationException("加载背景保存失败：" + LoadingPanelPath);
                 }
-                return "传送门背景已写回，原彩虹漩涡仍可通过 LoadingPanel 的背景选择使用";
+                AssetDatabase.SaveAssets();
+                return "加载背景已写回，连续虹彩和高清传送门可沿用原背景选择";
             }
             finally
             {
@@ -197,7 +200,30 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>在旧漩涡图层旁装配完整原画，选中的背景负责拦截全屏点击。</summary>
+        /// <summary>读取过场虹彩材质，缺失时从正式虹彩模板复制一次，关闭按固定格子取样。</summary>
+        public static Material GetLoadingRainbowMaterial()
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(LoadingRainbowMaterialPath);
+            if (material == null)
+            {
+                Material source = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Background/ArcaneBackdrop.mat");
+                if (source == null)
+                {
+                    throw new InvalidOperationException("缺少过场虹彩的原始材质");
+                }
+                material = new Material(source) { name = "LoadingRainbowBackdrop" };
+                material.SetFloat("_PixelFilter", 0f);
+                AssetDatabase.CreateAsset(material, LoadingRainbowMaterialPath);
+            }
+            else if (material.GetFloat("_PixelFilter") != 0f)
+            {
+                material.SetFloat("_PixelFilter", 0f);
+                EditorUtility.SetDirty(material);
+            }
+            return material;
+        }
+
+        /// <summary>装配连续虹彩与传送门原画，选中的背景负责拦截全屏点击。</summary>
         private static void ConfigureLoadingBackdrop(Transform root, bool updatingExistingPrefab = false)
         {
             string path = LoadingArtPath + "LoadingPortalBackdrop.png";
@@ -209,6 +235,7 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("加载背景缺少独立原画、共享动效材质或现有漩涡与面板");
             }
+            rainbow.GetComponent<Image>().material = GetLoadingRainbowMaterial();
             ConfigureLoadingBackdropImporter(importer);
             Texture2D artwork = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (artwork == null)
@@ -253,18 +280,17 @@ namespace RevGame.Editor
             rainbow.gameObject.SetActive(!showPortal);
         }
 
-        /// <summary>按整图导入过场插画，保留原始宽高比并为两个目标平台压缩。已达标时跳过重导。</summary>
+        /// <summary>桌面端保留过场原画像素与宽高比，安卓沿用插画格式。已达标时跳过重导。</summary>
         private static void ConfigureLoadingBackdropImporter(TextureImporter importer)
         {
             const int maxSize = 2048;
-            TextureImporterPlatformSettings pc = importer.GetPlatformTextureSettings("Standalone");
             TextureImporterPlatformSettings android = importer.GetPlatformTextureSettings("Android");
+            bool updateDesktop = GameLobbyArtBuild.ApplyOriginalPixelSettings(importer);
             if (importer.textureType == TextureImporterType.Default && importer.alphaSource == TextureImporterAlphaSource.None &&
                 !importer.alphaIsTransparency && !importer.mipmapEnabled && !importer.isReadable && importer.sRGBTexture &&
                 importer.npotScale == TextureImporterNPOTScale.None && importer.wrapMode == TextureWrapMode.Clamp &&
-                importer.filterMode == FilterMode.Bilinear && pc.overridden && android.overridden &&
-                pc.maxTextureSize == maxSize && android.maxTextureSize == maxSize &&
-                pc.format == TextureImporterFormat.BC7 && android.format == TextureImporterFormat.ASTC_6x6)
+                importer.filterMode == FilterMode.Bilinear && !updateDesktop && android.overridden &&
+                android.maxTextureSize == maxSize && android.format == TextureImporterFormat.ASTC_6x6)
             {
                 return;
             }
@@ -279,12 +305,7 @@ namespace RevGame.Editor
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
-            // 采用项目已用的压缩格式，保留夜景暗部渐变。保存后再用实际导入的纹理写回预制体。
-            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
-            {
-                name = "Standalone", overridden = true, maxTextureSize = maxSize,
-                format = TextureImporterFormat.BC7, compressionQuality = 100
-            });
+            // 保留安卓原来的夜景插画压缩，否则只更新桌面和网页的纹理导入。
             importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = "Android", overridden = true, maxTextureSize = maxSize,

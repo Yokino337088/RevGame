@@ -29,8 +29,11 @@ Shader "RevGame/Background/LobbyMagicCottage"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.0
             #include "UnityCG.cginc"
             sampler2D _ChapterTex, _RegionMask, _NatureMask;
+            // xy 是原画每个像素的 UV 尺寸，zw 是保留原始分辨率的宽高。
+            float4 _ChapterTex_TexelSize;
             float _WaterAmount, _WaterSpeed, _WaterLight, _WindAmount, _WindSpeed;
             float _MagicGlow, _CottageMagic, _SmokeAmount, _SkyGlow, _EffectTime;
             struct app { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
@@ -42,7 +45,48 @@ Shader "RevGame/Background/LobbyMagicCottage"
                 o.uv=v.uv;
                 return o;
             }
-            fixed4 frag(v2f i):SV_Target
+
+            // 按相邻中心像素的颜色范围限制三次插值，保住墨线轮廓并避免高反差边缘出现亮边。
+            float3 CottageCubic(float3 p0, float3 p1, float3 p2, float3 p3, float t)
+            {
+                float3 value = p1 + 0.5 * t * (p2 - p0 + t *
+                    (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)));
+                return clamp(value, min(p1, p2), max(p1, p2));
+            }
+
+            // 在已居中的原画 texel 上取横向四点。纹理的 Clamp 设置负责裁切出界邻点。
+            float3 CottageRow(float2 center, float2 stepX, float blend)
+            {
+                float3 left = tex2Dlod(_ChapterTex, float4(center - stepX, 0, 0)).rgb;
+                float3 first = tex2Dlod(_ChapterTex, float4(center, 0, 0)).rgb;
+                float3 second = tex2Dlod(_ChapterTex, float4(center + stepX, 0, 0)).rgb;
+                float3 right = tex2Dlod(_ChapterTex, float4(center + 2.0 * stepX, 0, 0)).rgb;
+                return CottageCubic(left, first, second, right, blend);
+            }
+
+            // 大屏放大时按两个方向重建原画。缩小画面使用原有过滤，从未变形的 UV 导数判断屏幕采样比例。
+            float3 SampleCottage(float2 uv, float2 dx, float2 dy)
+            {
+                float2 size = _ChapterTex_TexelSize.zw;
+                float footprint = max(length(dx * size), length(dy * size));
+                UNITY_BRANCH if (footprint >= 1.0)
+                {
+                    return tex2Dgrad(_ChapterTex, uv, dx, dy).rgb;
+                }
+
+                float2 texel = _ChapterTex_TexelSize.xy;
+                float2 local = uv * size - 0.5;
+                float2 center = (floor(local) + 0.5) * texel;
+                float2 blend = frac(local);
+                float2 stepX = float2(texel.x, 0);
+                float2 stepY = float2(0, texel.y);
+                return CottageCubic(CottageRow(center - stepY, stepX, blend.x),
+                    CottageRow(center, stepX, blend.x), CottageRow(center + stepY, stepX, blend.x),
+                    CottageRow(center + 2.0 * stepY, stepX, blend.x), blend.y);
+            }
+
+            // 先按罩图计算水面、草木与烟雾位移，再按实际画幅还原原画颜色，最后叠上原有局部发光。
+            float4 frag(v2f i):SV_Target
             {
                 float t=_EffectTime>=0?_EffectTime:_Time.y;
                 float3 mask=tex2D(_RegionMask,i.uv).rgb;
@@ -62,7 +106,7 @@ Shader "RevGame/Background/LobbyMagicCottage"
                 uv.y+=sin(i.uv.x*33-wind*1.3)*_WindAmount*.18*nature.r;
                 // 烟雾从烟囱向上漂，B遮罩限制屋顶保持稳定，不重绘整栋房子。
                 uv.x+=sin(i.uv.y*49-t*.7)*_SmokeAmount*nature.b;
-                fixed3 color=tex2D(_ChapterTex,saturate(uv)).rgb;
+                float3 color=SampleCottage(saturate(uv),ddx(i.uv),ddy(i.uv));
                 // 用波形导数形成窄亮纹，加扩散圆波，提升水塘辨识度；避免只有透明UV偏移看不出动效。
                 float ridge=pow(saturate(.5+.5*sin(wave1+sin(wave2)*.55)),12);
                 float2 pond=(i.uv-float2(.80,.095))*float2(1.78,1);
@@ -81,7 +125,7 @@ Shader "RevGame/Background/LobbyMagicCottage"
                 spark*=pow(saturate(.5+.5*sin(t*1.3+seed*17)),3);
                 color+=fixed3(.68,1,.58)*spark*nature.g*_CottageMagic;
                 color+=fixed3(1,.88,.6)*mask.r*_SkyGlow*(.5+.5*sin(uv.x*7+t*.18));
-                return fixed4(saturate(color),1);
+                return float4(saturate(color),1);
             }
             ENDCG
         }

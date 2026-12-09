@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 724869930
+CRC: 1121984207
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 9d1d4775d94bfe80c755546206bff6da
+    Hash: 2e6de583d4e33cabb07438e952bbf706
   TypeTreeHash:
     serializedVersion: 2
     Hash: 94e7c7c2500b34f6cb594e520402f631
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 9d1d4775d94bfe80c755546206bff6da
+    Hash: 2e6de583d4e33cabb07438e952bbf706
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -37,7 +37,7 @@ Assets:
 - Assets/GameRes/Pieces/Unit/SlimePiece.prefab
 - Assets/GameRes/Pieces/Unit/PieceView.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pieceframes
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_pieces
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pieceframes
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_pieces

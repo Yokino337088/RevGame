@@ -56,6 +56,11 @@ mergeInto(LibraryManager.library, {
         canvas.dispatchEvent(new CustomEvent("revgame:pixel-budget", { detail: pixels }));
     },
 
+    // 大厅和转场用各自编号提交画质申请，交接时同一个画布可同时持有它们。
+    RevGame_SetNativeBackgroundPixels: function (owner, enabled) {
+        Module.canvas.dispatchEvent(new CustomEvent("revgame:background-pixels", { detail: { owner: owner, enabled: enabled !== 0 } }));
+    },
+
     RevGame_SetAgentKey__deps: ["$RevGameAgentKey"],
     // 使用真实密码控件，Ctrl+V、右键粘贴和退格交给浏览器。
     RevGame_SetAgentKey: function (value) {
