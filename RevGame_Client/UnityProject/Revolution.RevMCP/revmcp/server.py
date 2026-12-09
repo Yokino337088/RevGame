@@ -15,6 +15,7 @@ import threading
 from .schema import object_schema, validate
 from .reporting import run_with_reports
 from revautomation.contracts import COMPAT_TYPES
+from revautomation.memory_transport import close_connection
 from revautomation.summary import summarize
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -206,6 +207,7 @@ class Server:
         while True:
             request = self.work.get()
             if request is None:
+                close_connection()
                 return
             ident, method = request["id"], request["method"]
             with self.pending_lock:

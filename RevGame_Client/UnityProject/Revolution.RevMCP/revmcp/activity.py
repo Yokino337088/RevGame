@@ -49,9 +49,10 @@ class ActivityPublisher:
     BATCH_SIZE = 8
     BATCH_DELAY = .01
 
-    def __init__(self, send):
-        """保存后台发送入口。没有订阅或没有事件时，不创建线程。"""
+    def __init__(self, send, close_transport=None):
+        """保存后台发送与可选收尾入口。没有订阅或事件时不创建线程。"""
         self._send = send
+        self._close_transport = close_transport
         self._pending = deque()
         self._ready = threading.Condition()
         self._thread = None
@@ -79,7 +80,7 @@ class ActivityPublisher:
             with self._ready:
                 self._ready.wait_for(lambda: self._pending or self._closed)
                 if not self._pending:
-                    return
+                    break
                 self._ready.wait_for(lambda: self._closed or len(self._pending) >= self.BATCH_SIZE, self.BATCH_DELAY)
                 subscription, row = self._pending.popleft()
                 rows = [row]
@@ -92,6 +93,8 @@ class ActivityPublisher:
             except Exception as exc:
                 # 诊断发送方的异常也只影响当前批次，不能让线程退出并丢掉后续事件。
                 self.last_error = safe_text(str(exc), 512)
+        if self._close_transport is not None:
+            self._close_transport()
 
     def close(self, timeout=.5):
         """结束会话后给已排队事件有限的发送时间。普通工具回执无需等待收尾。"""

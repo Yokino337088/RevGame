@@ -16,6 +16,7 @@ from revautomation.storage import DEFAULT, prune_reports
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     posts = 0
     acknowledgements = 0
     mode = "normal"
@@ -23,6 +24,12 @@ class Handler(BaseHTTPRequestHandler):
     deletes = 0
     health = 0
     wait_paths = []
+    submit_paths = []
+    connections = 0
+    def setup(self):
+        """统计实际 TCP 会话，正常用例允许 HTTP/1.1 持久连接。"""
+        super().setup()
+        Handler.connections += 1
     def log_message(self, *_): pass
     def send(self, result):
         raw = json.dumps(result).encode()
@@ -31,9 +38,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.endswith("/ack"):
             Handler.acknowledgements += 1; self.send({"success": True}); return
         Handler.posts += 1
+        Handler.submit_paths.append(self.path)
         self.body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         Handler.ident = self.body["id"]
         if Handler.mode == "drop-submit":
+            self.close_connection = True
+            return
+        if Handler.mode == "joined" and "?waitMs=" in self.path:
+            self.send({"protocol": 1, "id": Handler.ident, "success": True, "dataJson": '{"count":3}'})
             return
         self.send({"success": True, "id": Handler.ident})
     def do_GET(self):
@@ -43,7 +55,8 @@ class Handler(BaseHTTPRequestHandler):
         Handler.wait_paths.append(self.path)
         Handler.gets += 1
         if Handler.mode == "drop" and Handler.gets == 1:
-            self.connection.close(); return
+            self.close_connection = True
+            return
         if Handler.mode == "pending":
             self.send({"success": True, "pending": True, "id": Handler.ident}); return
         self.send({"protocol": 1, "id": Handler.ident, "success": True, "dataJson": '{"count":3}'})
@@ -69,7 +82,10 @@ class MemoryTransportTests(unittest.TestCase):
         Handler.posts = Handler.acknowledgements = Handler.gets = Handler.deletes = 0; Handler.mode = "normal"
         Handler.health = 0
         Handler.wait_paths = []
+        Handler.submit_paths = []
+        Handler.connections = 0
     def tearDown(self):
+        memory_transport.close_connection()
         self.server.shutdown(); self.server.server_close(); self.thread.join(); self.temp.cleanup()
     def payload(self):
         return dict(id="a" * 32, action="editor.status", protocol=1, payloadJson="{}", confirm=False, sessionId="session",
@@ -105,6 +121,54 @@ class MemoryTransportTests(unittest.TestCase):
         self.assertTrue(result["success"])
         self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements), (1, 1, 1))
         self.assertFalse((self.client.root / "jobs").exists())
+
+    def test_joined_submit_reuses_connection_for_ack_and_avoids_result_get(self):
+        """短工单随 POST 返回终态，确认使用同一 TCP，项目内不建工单目录。"""
+        atomic_json(self.client.root / "editor-http.json",
+                    dict(self.info, completionWait=True, submitWait=True, persistentConnections=True))
+        Handler.mode = "joined"
+        result = memory_transport.call(self.client, self.payload(), threading.Event())
+        self.assertEqual((result["data"]["count"], result["transport"]), (3, "http-memory"))
+        self.assertEqual(Handler.submit_paths, ["/call?waitMs=250"])
+        self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements, Handler.connections), (1, 0, 1, 1))
+        self.assertFalse((self.client.root / "jobs").exists())
+
+    def test_lost_joined_post_response_reconnects_for_original_result_only(self):
+        """服务端接单后断开长连接，客户端新建 TCP 查询原 ID，成功后只确认一次。"""
+        atomic_json(self.client.root / "editor-http.json",
+                    dict(self.info, completionWait=True, submitWait=True, persistentConnections=True))
+        Handler.mode = "drop-submit"
+        payload = self.payload()
+        result = memory_transport.call(self.client, payload)
+        self.assertEqual(result["id"], payload["id"])
+        self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements, Handler.connections), (1, 1, 1, 2))
+        self.assertTrue(Handler.wait_paths[0].startswith("/jobs/" + payload["id"] + "?waitMs="))
+
+    def test_joined_submit_disconnect_keeps_waiting_through_domain_recovery(self):
+        """连接尚未恢复时保留调用期限，不能把离线误当作原 ID 不存在。"""
+        self.client.timeout = 5
+        info = dict(self.info, completionWait=True, submitWait=True)
+        payload = self.payload()
+        clock = [20.0]
+        with patch.object(memory_transport, "credentials", return_value=info), patch.object(
+                memory_transport.time, "monotonic", side_effect=lambda: clock[0]), patch.object(
+                memory_transport.time, "sleep", side_effect=lambda _: clock.__setitem__(0, 23.0)), patch.object(
+                memory_transport, "request", side_effect=[ConnectionError("submit lost"), ConnectionError("domain reload"),
+                    {"protocol": 1, "success": True, "id": payload["id"]}, {"success": True}]) as requests:
+            result = memory_transport.call(self.client, payload)
+        self.assertEqual(result["id"], payload["id"])
+        self.assertEqual([call.args[1] for call in requests.call_args_list], ["POST", "GET", "GET", "POST"])
+
+    def test_joined_submission_can_fall_back_to_original_completion_wait(self):
+        """较长动作仍可先返回接单回执；后续等待只使用原 ID。"""
+        atomic_json(self.client.root / "editor-http.json",
+                    dict(self.info, completionWait=True, submitWait=True, persistentConnections=True))
+        payload = self.payload()
+        result = memory_transport.call(self.client, payload, threading.Event())
+        self.assertEqual(result["id"], payload["id"])
+        self.assertEqual(Handler.submit_paths, ["/call?waitMs=250"])
+        self.assertEqual(Handler.wait_paths, ["/jobs/" + payload["id"] + "?waitMs=250"])
+        self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements, Handler.connections), (1, 1, 1, 1))
     def test_reload_heartbeat_without_url_waits_for_http_instead_of_writing_jobs(self):
         endpoint = dict(memoryRequired=True, sessionId="session")
         with patch.object(self.client, "ready_endpoint", return_value=endpoint), patch.object(

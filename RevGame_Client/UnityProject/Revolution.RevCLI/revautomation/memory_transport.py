@@ -1,16 +1,33 @@
 """Editor 本机 HTTP 内存请求：一次 POST，重载只重新连接 GET，绝不重发业务变更。"""
+import atexit
 from functools import lru_cache
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
+import select
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from .errors import RevError, RevCancelled
+
+# 业务与活动日志各在自己的工作线程占用一个回环连接，避免两个通道争抢同一响应流。
+_connections = threading.local()
+_MAX_RESPONSE = 24 * 1024 * 1024
+
+
+@atexit.register
+def close_connection():
+    """释放当前线程拥有的回环连接，其他工作线程的连接由各自的生命周期回收。"""
+    connection = getattr(_connections, "connection", None)
+    if connection is not None:
+        _connections.connection = None
+        connection.close()
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -42,15 +59,54 @@ def credentials(client):
     return info
 
 
+def persistent_request(info, method, path, body, headers, timeout):
+    """同一线程只复用同一回环会话。读完响应才下发下一条，断线只丢连接，不重发请求。"""
+    url = urllib.parse.urlsplit(info["url"])
+    if (url.scheme != "http" or url.hostname != "127.0.0.1" or url.username is not None or url.query
+            or url.fragment or url.path not in ("", "/") or not path.startswith("/") or path.startswith("//")):
+        raise RevError("Editor HTTP 长连接需要已核对的回环地址")
+    key = (url.port or 80, info["sessionId"], info["token"])
+    connection = getattr(_connections, "connection", None)
+    if connection is None or getattr(_connections, "key", None) != key:
+        if connection is not None:
+            connection.close()
+        connection = http.client.HTTPConnection("127.0.0.1", key[0], timeout=timeout)
+        _connections.key, _connections.connection = key, connection
+    connection.timeout = timeout
+    try:
+        if connection.sock is not None:
+            # 上一条响应已读完，空闲连接可读表示对端关闭或流里出现意外数据。发 POST 前安全重连。
+            if select.select([connection.sock], [], [], 0)[0]:
+                connection.close()
+            else:
+                connection.sock.settimeout(timeout)
+        connection.request(method, path, body=body, headers=headers)
+        with connection.getresponse() as response:
+            status = response.status
+            raw = response.read(_MAX_RESPONSE + 1)
+        if len(raw) > _MAX_RESPONSE:
+            connection.close()
+            raise RevError("Editor HTTP 响应超过 24 MiB")
+        if not 200 <= status < 300:
+            raise EditorHttpError(status, raw[:2048].decode("utf-8", errors="replace"))
+        return json.loads(raw)
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        connection.close()
+        # 不确定提交是否已经执行，交给上层按照同一工单 ID 查询。
+        raise OSError("Editor HTTP 长连接响应中断") from exc
+
+
 def request(info, method, path, data=None, timeout=5):
     """向已核对的 Editor 发一次 HTTP 请求，读取并关闭本次响应。"""
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8") if data is not None else None
-    call = urllib.request.Request(info["url"] + path, raw, method=method, headers={
-        "Authorization": "Bearer " + info["token"], "X-Rev-Session": info["sessionId"], "Content-Type": "application/json"})
+    headers = {"Authorization": "Bearer " + info["token"], "X-Rev-Session": info["sessionId"], "Content-Type": "application/json"}
+    if info.get("persistentConnections") is True:
+        return persistent_request(info, method, path, raw, headers, timeout)
+    call = urllib.request.Request(info["url"] + path, raw, method=method, headers=headers)
     try:
         with opener().open(call, timeout=timeout) as response:
-            body = response.read(24 * 1024 * 1024 + 1)
-        if len(body) > 24 * 1024 * 1024:
+            body = response.read(_MAX_RESPONSE + 1)
+        if len(body) > _MAX_RESPONSE:
             raise RevError("Editor HTTP 响应超过 24 MiB")
         return json.loads(body)
     except urllib.error.HTTPError as exc:
@@ -152,6 +208,15 @@ def result_path(path, wait_supported, remaining, cancellable=False):
     return f"{path}?waitMs={wait}"
 
 
+def collect_result(client, ident, response, info):
+    """校验首个收到的终态，确认成功领取后才允许服务端释放大响应。"""
+    response = decode_result(client, ident, response, info)
+    if response.get("error") == "ResultExpired":
+        raise RevError(response.get("message"))
+    acknowledge(info, ident)
+    return response
+
+
 def call(client, payload, cancel=None, *, detach=False):
     """普通请求通过内存领取结果，后台请求仅在跨进程查询必要时创建身份回执。"""
     ident = payload["id"]
@@ -164,10 +229,12 @@ def call(client, payload, cancel=None, *, detach=False):
         # 先保存身份，哪怕 POST 回执断线也能查询原工单；不保存凭据、正文和动作结果。
         receipt = write_receipt(client, payload)
     path = "/jobs/" + ident
-    uncertain_until = None
+    submission_uncertain = False
+    missing_until = None
+    submit_path = result_path("/call", not detach and info.get("submitWait"), deadline - time.monotonic(), cancel is not None)
     # POST 出错时业务状态可能未知；不转文件桥、不再次 POST，以免动作执行两遍。
     try:
-        accepted = request(info, "POST", "/call", payload)
+        accepted = request(info, "POST", submit_path, payload)
     except EditorHttpError as exc:
         # 服务明确拒绝这次提交时，没有待查询的请求，可以清理提前写入的身份。
         failure = consume_receipt(receipt, {}) if receipt is not None else {}
@@ -178,16 +245,19 @@ def call(client, payload, cancel=None, *, detach=False):
         if detach or not info.get("completionWait"):
             raise RevError(f"内存请求提交结果未知：{ident}；可查询原请求，工具未重发。{exc}") from None
         # 提交响应断线时可能已被 Unity 接收。只查原 ID；找不到时报告未知而不再提交。
-        uncertain_until = min(deadline, time.monotonic() + 2)
-    if uncertain_until is None and (not accepted.get("success") or accepted.get("id") != ident):
-        raise RevError(f"Editor HTTP 提交回执不匹配：{ident}；请查询原工单。")
+        submission_uncertain = True
+    if not submission_uncertain:
+        if not detach and ("protocol" in accepted or accepted.get("error") == "ResultExpired"):
+            return collect_result(client, ident, accepted, info)
+        if not accepted.get("success") or accepted.get("id") != ident:
+            raise RevError(f"Editor HTTP 提交回执不匹配：{ident}；请查询原工单。")
     if detach:
         return dict(success=True, accepted=True, pending=True, id=ident, transport="http-memory", receipt=str(receipt))
     try:
         while True:
             if cancel is not None and cancel.is_set():
                 raise RevCancelled("请求取消：" + ident)
-            if uncertain_until is not None and time.monotonic() >= uncertain_until:
+            if submission_uncertain and time.monotonic() >= (missing_until or deadline):
                 raise RevError(f"内存请求提交结果未知：{ident}；可查询原请求，工具未重发。")
             if time.monotonic() >= deadline:
                 if payload["action"] == "build.player":
@@ -204,21 +274,21 @@ def call(client, payload, cancel=None, *, detach=False):
                     raise RevError("Editor 已重新启动，原内存结果不可恢复；未自动重放：" + ident)
                 info = current
                 started = time.monotonic()
-                until = min(deadline, uncertain_until) if uncertain_until is not None else deadline
+                until = missing_until or deadline
                 remaining = until - started
                 get_path = result_path(path, info.get("completionWait"), remaining, cancel is not None)
                 response = request(info, "GET", get_path, timeout=max(.05, min(5, remaining + .25)))
-                uncertain_until = None
+                submission_uncertain = False
+                missing_until = None
                 if not response.get("pending"):
-                    if response.get("error") == "ResultExpired":
-                        raise RevError(response.get("message"))
-                    response = decode_result(client, ident, response, info)
-                    acknowledge(info, ident)
-                    return response
+                    return collect_result(client, ident, response, info)
                 if info.get("completionWait") and time.monotonic() - started >= .02:
                     continue
             except EditorHttpError as exc:
-                if exc.status != 503 and not (exc.status == 404 and uncertain_until is not None):
+                if exc.status == 404 and submission_uncertain:
+                    # 只有重新连通且服务明确不认识原 ID，才启用更短的未知提交确认期限。
+                    missing_until = missing_until or min(deadline, time.monotonic() + 2)
+                elif exc.status != 503:
                     raise
             except OSError:
                 # Unity 重载短暂关闭 listener：只等待同一个请求的 GET，不能重新提交。

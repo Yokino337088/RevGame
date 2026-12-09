@@ -251,7 +251,8 @@ class Hub:
         self.manifest = read_json(Path(cli_root) / "commands.json")
         self.known = {s["id"]: s for s in self.manifest["actions"]}
         # 活动窗口负责消费。关闭时跳过 Agent 日志，也不会退回逐进程 JSONL。
-        self.activity = Activity(enabled=self._activity_subscription, dispatcher=ActivityPublisher(self._publish_activity))
+        self.activity = Activity(enabled=self._activity_subscription,
+                                 dispatcher=ActivityPublisher(self._publish_activity, memory_transport.close_connection))
         self._editor_catalog = None
         self._editor_catalog_key = None
         self._editor_catalog_until = 0.0

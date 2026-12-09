@@ -369,13 +369,20 @@ namespace Revolution.Editor
                 }
                 // 某些包的 delayCall 抛异常会打断同一轮回调链；Update 再兜一次恢复，
                 // 否则心跳看似正常，收发室却会永远停在“尚未恢复”的状态。
-                if (!_recovered || now < _poll || EditorApplication.isCompiling || EditorApplication.isUpdating) { return; }
-                RevAutomationStorageActions.Tick();
-                // 20ms 而不是原来的 100ms：空目录检查只是一次 GetFiles，
-                // 但它决定了每个请求要等多久才开始执行，属于纯等待成本。
-                // 实际耗时仍在 Complete 里回报，不靠缩短轮询掩盖真实执行时间。
-                _poll = now + .02;
+                if (!_recovered || EditorApplication.isCompiling || EditorApplication.isUpdating) { return; }
+                // HTTP 已在内存入队，不需要等待兼容文件桥的 20ms 目录扫描间隔。
+                // 两条入口继续在 Editor Update 串行执行，定期清理也不受 HTTP 待处理队列影响。
+                bool scanFiles = now >= _poll;
+                if (scanFiles)
+                {
+                    RevAutomationStorageActions.Tick();
+                    _poll = now + .02;
+                }
                 if (RevAutomationHttp.Pump()) { return; }
+                if (!scanFiles)
+                {
+                    return;
+                }
                 foreach (string path in Directory.GetFiles(Inbox, "*.json").OrderBy(File.GetLastWriteTimeUtc))
                 {
                     string text = File.ReadAllText(path);

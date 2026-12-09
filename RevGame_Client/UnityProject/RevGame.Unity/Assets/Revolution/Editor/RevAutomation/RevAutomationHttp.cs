@@ -62,7 +62,8 @@ namespace Revolution.Editor
             if (!Available) { return; }
             RevAutomationBridge.WriteJson(Path.Combine(RevAutomationBridge.Root, "editor-http.json"), new Credentials
             { protocol = 1, url = _url, token = _token, sessionId = _session, project = Path.GetFullPath("."), pid = System.Diagnostics.Process.GetCurrentProcess().Id,
-                workRoot = RevAutomationBridge.HttpWorkRoot, activityBatch = true, completionWait = true });
+                workRoot = RevAutomationBridge.HttpWorkRoot, activityBatch = true, completionWait = true,
+                submitWait = true, persistentConnections = true });
         }
         /// <summary>本机客户端用于确认会话与定位临时产物的连接信息。</summary>
         [Serializable]
@@ -76,6 +77,10 @@ namespace Revolution.Editor
             public bool activityBatch;
             /// <summary>新版客户端可直接提交，并为原工单建立有期限的 HTTP 完成等待。</summary>
             public bool completionWait;
+            /// <summary>短操作可以在原提交的 HTTP 响应中直接返回终态。</summary>
+            public bool submitWait;
+            /// <summary>客户端可以在同一会话串行复用 HTTP 连接。</summary>
+            public bool persistentConnections;
         }
 
         /// <summary>同一窗口订阅的一批 Agent 活动，解析后沿用单条发布的字段校验与脱敏。</summary>
@@ -180,6 +185,7 @@ namespace Revolution.Editor
                 }
                 if (path == "/call" && request.HttpMethod == "POST")
                 {
+                    int wait = RevAutomationMemoryJobs.ParseWait(request.QueryString["waitMs"]);
                     if (request.ContentLength64 < 0 || request.ContentLength64 > 4 * 1024 * 1024) { throw new ArgumentException("请求超过 4MiB 或没有长度"); }
                     if (_stopping) { throw new InvalidOperationException("Editor 正在重载，请等待同一请求结果，不要重发变更"); }
                     if (request.InputStream.CanTimeout) { request.InputStream.ReadTimeout = 2000; }
@@ -205,6 +211,20 @@ namespace Revolution.Editor
                         }
                         Jobs.Add(new RevAutomationMemoryJobs.Job { id = id, action = action, payload = payload, confirm = confirm,
                             fingerprint = RevAutomationMemoryJobs.Fingerprint(body), deadlineTicks = deadline.UtcDateTime.Ticks, expirable = true }, DateTime.UtcNow);
+                    }
+                    if (wait > 0)
+                    {
+                        // 在提交锁外等待。到期限仍未完成时保留同一工单，供客户端继续查原 ID。
+                        string result = await Jobs.WaitResponse(id, _session, wait, shutdown, includePending: false).ConfigureAwait(false);
+                        if (shutdown.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                        if (result != null)
+                        {
+                            Send(context, 200, result);
+                            return;
+                        }
                     }
                     Send(context, 202, "{\"success\":true,\"id\":\"" + id + "\"}"); return;
                 }

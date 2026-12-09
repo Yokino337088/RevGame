@@ -185,6 +185,14 @@ def _number(value, name):
 
 def _build_handler(daemon):
     class Handler(BaseHTTPRequestHandler):
+        def finish(self):
+            """关闭请求线程所用的 Unity 长连接，再释放此线程的常驻服务连接。"""
+            from .memory_transport import close_connection
+            try:
+                close_connection()
+            finally:
+                super().finish()
+
         protocol_version = "HTTP/1.1"
         server_version = "RevDaemon/1"
 
