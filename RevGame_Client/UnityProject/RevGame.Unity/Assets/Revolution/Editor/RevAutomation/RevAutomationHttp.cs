@@ -22,7 +22,8 @@ namespace Revolution.Editor
         private static string _token, _url, _session;
         private static bool _stopping;
         private static int _connections;
-        private static string RecoveryPath => Path.Combine(RevAutomationBridge.Root, "http-recovery.json");
+        /// <summary>Unity 会话内跨脚本域重载保留 HTTP 工单，退出 Editor 后由 Unity 释放。</summary>
+        private const string RecoveryKey = "Revolution.RevAutomation.Http.Checkpoint";
         public static string Url => _url;
         public static bool Available => _listener != null && _listener.IsListening;
 
@@ -50,14 +51,23 @@ namespace Revolution.Editor
             Restore();
             _thread = new Thread(Accept) { IsBackground = true, Name = "RevAutomation.EditorHTTP" }; _thread.Start();
         }
-        // token 单独存在忽略的本机文件，不能进入 endpoint 心跳、UI、报告或 Git。
+        /// <summary>向本机客户端发布连接凭据和外部临时路径，凭据不进入心跳、界面或报告。</summary>
         public static void WriteCredentials()
         {
             if (!Available) { return; }
             RevAutomationBridge.WriteJson(Path.Combine(RevAutomationBridge.Root, "editor-http.json"), new Credentials
-            { protocol = 1, url = _url, token = _token, sessionId = _session, project = Path.GetFullPath("."), pid = System.Diagnostics.Process.GetCurrentProcess().Id });
+            { protocol = 1, url = _url, token = _token, sessionId = _session, project = Path.GetFullPath("."), pid = System.Diagnostics.Process.GetCurrentProcess().Id,
+                workRoot = RevAutomationBridge.HttpWorkRoot });
         }
-        [Serializable] private sealed class Credentials { public int protocol, pid; public string url, token, sessionId, project; }
+        /// <summary>本机客户端用于确认会话与定位临时产物的连接信息。</summary>
+        [Serializable]
+        private sealed class Credentials
+        {
+            public int protocol, pid;
+            public string url, token, sessionId, project;
+            /// <summary>系统临时目录下属于当前 Editor 会话的工单产物目录。</summary>
+            public string workRoot;
+        }
 
         private static void Accept()
         {
@@ -164,6 +174,7 @@ namespace Revolution.Editor
         public static bool Cancelled(string id) => Jobs.Find(id)?.cancelled == true;
         public static void Publish(RevAutomationRequest request, RevAutomationResponse response)
         { Jobs.Complete(request.id, JsonUtility.ToJson(response)); }
+        /// <summary>暂停接单，把现有工单保存到 Unity 会话，允许客户端重连查询同一个 ID。</summary>
         private static void BeforeReload()
         {
             if (!Available) { return; }
@@ -176,7 +187,9 @@ namespace Revolution.Editor
             int responseBudget = 256 * 1024;
             foreach (var job in jobs)
             {
-                // 已确认的大响应已经释放；未确认的极大结果不写盘，重载后明确 ResultExpired。
+                // 运行中的动作从 ActiveRequest 恢复，排队中的动作会结束，恢复账本无需再保存请求正文。
+                job.payload = null;
+                // 已确认的响应已经释放；未确认的大结果超出恢复预算时，重载后明确返回 ResultExpired。
                 if (job.response != null)
                 {
                     try { job.response = RevAutomationEvidence.WithoutImages(job.response); }
@@ -191,13 +204,27 @@ namespace Revolution.Editor
                     if (responseBudget < 0) { job.response = null; job.acknowledged = true; }
                 }
             }
-            RevAutomationBridge.WriteJson(RecoveryPath, new Checkpoint { jobs = jobs, sessionId = _session });
+            SessionState.SetString(RecoveryKey, JsonUtility.ToJson(new Checkpoint { jobs = jobs, sessionId = _session }));
         }
+        /// <summary>取回本会话的账本，回收升级前的旧检查点，并标明哪些排队请求因重载而结束。</summary>
         private static void Restore()
         {
-            if (!File.Exists(RecoveryPath)) { return; }
-            var checkpoint = JsonUtility.FromJson<Checkpoint>(File.ReadAllText(RecoveryPath));
-            File.Delete(RecoveryPath);
+            string json = SessionState.GetString(RecoveryKey, "");
+            SessionState.EraseString(RecoveryKey);
+            string legacy = Path.Combine(RevAutomationBridge.Root, "http-recovery.json");
+            if (File.Exists(legacy))
+            {
+                if (json.Length == 0)
+                {
+                    json = File.ReadAllText(legacy);
+                }
+                File.Delete(legacy);
+            }
+            if (json.Length == 0)
+            {
+                return;
+            }
+            var checkpoint = JsonUtility.FromJson<Checkpoint>(json);
             if (checkpoint == null || checkpoint.sessionId != _session) { return; }
             Jobs.Restore(checkpoint.jobs);
             foreach (var job in checkpoint.jobs ?? Array.Empty<RevAutomationMemoryJobs.Job>())

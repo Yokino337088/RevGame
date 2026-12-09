@@ -58,7 +58,7 @@ python Revolution.RevCLI/rev.py --project $project --mode live ui layout --objec
 ## 临时文件用完即删
 
 - 日常查询、UI、GM 和计划直接读取本次响应。AI 使用内联参数或标准输入传计划，需要临时输入文件时放系统临时目录，最后一次读取后在 `finally` 永久删除自己创建的文件。
-- `<Unity 工程>/Library/RevolutionAutomation/jobs`、`activity` 和 `screenshots` 由工具管理。把 JSON、截图、GIF 和报告的正式导出放在用户明确指定的位置。项目已有正式文档目录时按项目规范选择。
+- 在线 Editor 的 HTTP 请求和回执通过内存传输，域重载用 Unity 会话恢复。显式后台查询的身份回执，以及测试、场景等动作需要跨步骤读取的中间文件，存放在工程外的系统临时目录。项目内的 `Library/RevolutionAutomation` 保留桥接地址、诊断、兼容文件桥和运行时截图。正式 JSON、截图、GIF 或报告使用调用者明确指定的位置。
 - 临时截图和兼容工单交付后立即删除。取消、失败也执行收尾，原动作仍在跑时先等终态。窗口关闭时停止活动采集，活动文件供实时窗口读取，读完即删。
 - 升级 Unity 桥、RevCLI 和 RevMCP 后重启常驻工具。检查遗留占用用 `storage.status`，用 `storage.prune` 默认预览，`dryRun=false` 应用工具识别的回收。
 

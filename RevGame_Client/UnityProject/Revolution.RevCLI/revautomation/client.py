@@ -350,7 +350,8 @@ def stale_lock(project: Path):
 
 class RevClient:
     """把单次动作提交到指定工程，承担文件桥临时文件和后台回执的消费边界。"""
-    def __init__(self, project: Path, mode="auto", unity=None, timeout=120.0, graphics=True):
+    def __init__(self, project: Path, mode="auto", unity=None, timeout=120.0, graphics=True, *, require_http=False):
+        """指定目标工程与调用模式。MCP 可以要求在线 HTTP，避免退回项目内文件桥。"""
         self.project = Path(project).resolve()
         if mode not in ("auto", "live", "batch") or not 0 < timeout < 604800:
             raise RevError("mode 必须为 auto/live/batch，timeout 必须在 0..604800 秒之间。")
@@ -358,6 +359,7 @@ class RevClient:
             raise RevError(f"不是 Unity 工程：{self.project}")
         self.root = self.project / "Library/RevolutionAutomation"
         self.mode, self.unity, self.timeout, self.graphics = mode, unity, timeout, graphics
+        self.require_http = require_http
 
     def endpoint(self):
         try:
@@ -395,6 +397,8 @@ class RevClient:
             raise RevError("没有在线 Unity 桥接。先打开工程等待编译；长时间打包时请等待当前操作完成。")
         if endpoint and endpoint.get("batchMode"):
             raise RevError("当前桥接属于正在运行的 batch Unity，请等待其退出。")
+        if self.require_http and (mode != "live" or not (endpoint.get("memoryRequired") or endpoint.get("memoryUrl"))):
+            raise RevError("当前 Editor 不支持在线 HTTP 内存桥，请更新 Unity 桥接。")
         if detach and (mode != "live" or not (endpoint.get("memoryRequired") or endpoint.get("memoryUrl"))):
             raise RevError("--detach 需要带本机内存桥的在线 Editor。")
         if mode == "batch":
@@ -410,7 +414,7 @@ class RevClient:
         if mode == "live" and (endpoint.get("memoryRequired") or endpoint.get("memoryUrl")):
             from .memory_transport import call as memory_call
             response = memory_call(self, request, cancel, detach=detach)
-            return response if detach else consume_editor_result(response, self.root / "jobs" / request_id, action, report_dir)
+            return response if detach else self.consume_http_result(response, request_id, action, report_dir)
         work = self.root / "jobs" / request_id
         work.mkdir(parents=True, exist_ok=False)
         request_path, response_path = work / "request.json", work / "response.json"
@@ -585,16 +589,32 @@ class RevClient:
             return result
         return None
 
+    def consume_http_result(self, response, request_id, action, report_dir=None):
+        """清理 HTTP 的外部临时产物，在线 Play 截图沿用其独立的截图目录。"""
+        legacy_work = self.root / "jobs" / request_id
+        work = Path(response["jobDirectory"]) if response.get("jobDirectory") else legacy_work
+        if action in ("runtime.screenshot", "runtime.call"):
+            work = legacy_work
+        elif action == "test.result":
+            # 升级前已开始的测试可继续查询并清理原报告。
+            data = response.get("data")
+            test_id = data.get("id") if isinstance(data, dict) else None
+            if isinstance(test_id, str) and re.fullmatch(r"[a-f0-9]{32}", test_id):
+                if not (work.parent / test_id).is_dir() and (legacy_work.parent / test_id).is_dir():
+                    work = legacy_work
+        return consume_editor_result(response, work, action, report_dir)
+
     def job(self, request_id, cancel=False, wait=False):
         """查询或取消后台请求。领取终态时回收自己负责的临时文件。"""
         if len(request_id) != 32 or any(c not in "0123456789abcdefABCDEF" for c in request_id):
             raise RevError("请求 ID 必须是 32 位十六进制。")
-        from .memory_transport import detached_job, receipt_path
-        if receipt_path(self, request_id).is_file():
-            result = detached_job(self, request_id, cancel, wait)
+        from .memory_transport import detached_job, existing_receipt
+        receipt = existing_receipt(self, request_id)
+        if receipt is not None:
+            result = detached_job(self, request_id, receipt, cancel, wait)
             if result.get("pending"):
                 return result
-            return consume_editor_result(result, self.root / "jobs" / request_id, result.get("action"))
+            return self.consume_http_result(result, request_id, result.get("action"))
         work = self.root / "jobs" / request_id
         if not (work / "request.json").is_file():
             raise RevError(f"请求不存在：{request_id}")

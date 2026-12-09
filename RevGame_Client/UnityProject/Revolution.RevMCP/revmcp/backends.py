@@ -231,7 +231,7 @@ class Hub:
     def __init__(self, project=None, runtime_endpoint=None, cli_root=None, external_manifest=None, reports=None, timeout=120):
         """绑定实际项目和活动日志。旧 reports 参数仅校验兼容路径。"""
         self.timeout = timeout
-        self.editor = RevClient(project, mode="live", timeout=timeout) if project else None
+        self.editor = RevClient(project, mode="live", timeout=timeout, require_http=True) if project else None
         self.runtime_endpoint = Path(runtime_endpoint) if runtime_endpoint else None
         self.external_manifest = external_manifest
         self.workspace = workspace_for(self.editor.project if self.editor else Path.cwd())

@@ -1,6 +1,10 @@
 """Editor 本机 HTTP 内存请求：一次 POST，重载只重新连接 GET，绝不重发业务变更。"""
+from functools import lru_cache
+import hashlib
 import json
+import os
 from pathlib import Path
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -10,8 +14,16 @@ from .errors import RevError, RevCancelled
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """保证携带 Editor 会话凭据的请求始终留在原回环地址。"""
+
     def redirect_request(self, *args, **kwargs):
         raise RevError("Editor HTTP 不接受重定向")
+
+
+@lru_cache(maxsize=1)
+def opener():
+    """首次访问时创建，之后复用处理器。地址、凭据和超时仍按请求传入。"""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
 
 class EditorHttpError(RevError):
@@ -31,12 +43,12 @@ def credentials(client):
 
 
 def request(info, method, path, data=None, timeout=5):
+    """向已核对的 Editor 发一次 HTTP 请求，读取并关闭本次响应。"""
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8") if data is not None else None
     call = urllib.request.Request(info["url"] + path, raw, method=method, headers={
         "Authorization": "Bearer " + info["token"], "X-Rev-Session": info["sessionId"], "Content-Type": "application/json"})
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     try:
-        with opener.open(call, timeout=timeout) as response:
+        with opener().open(call, timeout=timeout) as response:
             body = response.read(24 * 1024 * 1024 + 1)
         if len(body) > 24 * 1024 * 1024:
             raise RevError("Editor HTTP 响应超过 24 MiB")
@@ -61,9 +73,36 @@ def ready(client, session, deadline, cancel):
     raise TimeoutError("等待 Editor HTTP 就绪超时，动作未提交")
 
 
+def outside_project(client, path):
+    """核对临时路径在工程和所属 Git 工作区之外，解析链接后再比较。"""
+    checkout = next((parent for parent in (client.project, *client.project.parents)
+                     if (parent / ".git").exists()), client.project)
+    return not path.resolve().is_relative_to(checkout.resolve())
+
+
 def receipt_path(client, ident):
-    """为显式后台调用定位短期身份回执，内容只供另一进程查同一个 Editor 会话。"""
-    return client.root / "detached-jobs" / (ident + ".json")
+    """按工程隔离系统临时身份回执，供另一个进程继续查询同一个请求。"""
+    project_key = hashlib.sha256(os.fsencode(os.path.normcase(str(client.project)))).hexdigest()
+    return Path(tempfile.gettempdir()) / "RevolutionAutomation" / "receipts" / project_key / (ident + ".json")
+
+
+def write_receipt(client, payload):
+    """只保存请求身份，终态由 HTTP 读取，临时目录不可用时在提交前报错。"""
+    from .client import atomic_json
+    receipt = receipt_path(client, payload["id"])
+    if not outside_project(client, receipt):
+        raise RevError("HTTP 后台回执需要工程外的系统临时目录")
+    atomic_json(receipt, {key: payload[key] for key in ("id", "sessionId", "action", "deadlineUtc")})
+    return receipt
+
+
+def existing_receipt(client, ident):
+    """优先读取新位置，兼容升级前已经提交且仍待领取的工程内回执。"""
+    path = receipt_path(client, ident)
+    if path.is_file() and outside_project(client, path):
+        return path
+    legacy = client.root / "detached-jobs" / (ident + ".json")
+    return legacy if legacy.is_file() else None
 
 
 def acknowledge(info, ident):
@@ -84,7 +123,8 @@ def consume_receipt(path, result):
     return result
 
 
-def decode_result(client, ident, response):
+def decode_result(client, ident, response, info):
+    """解析同一请求的回执，并定位该 Editor 在工程外保存的临时产物。"""
     if response.get("id") != ident:
         raise RevError("Editor HTTP 响应身份不匹配")
     # 过期回执只有工单身份，没有完整的业务协议字段。
@@ -93,8 +133,13 @@ def decode_result(client, ident, response):
     if response.get("dataJson"):
         response["data"] = json.loads(response.pop("dataJson"))
     response["transport"] = "http-memory"
-    work = client.root / "jobs" / ident
-    response["jobDirectory"] = str(work) if work.is_dir() else None
+    work_root = info.get("workRoot")
+    if work_root:
+        root = Path(work_root)
+        if (not root.is_absolute() or root.name != "jobs" or root.parent.name != info["sessionId"]
+                or root.parent.parent.name != "RevolutionAutomation" or not outside_project(client, root / ident)):
+            raise RevError("Editor HTTP 临时目录身份无效")
+        response["jobDirectory"] = str(root / ident)
     return response
 
 
@@ -107,10 +152,8 @@ def call(client, payload, cancel=None, *, detach=False):
         raise RevCancelled("请求提交前已取消")
     receipt = None
     if detach:
-        from .client import atomic_json
         # 先保存身份，哪怕 POST 回执断线也能查询原工单；不保存凭据、正文和动作结果。
-        receipt = receipt_path(client, ident)
-        atomic_json(receipt, {key: payload[key] for key in ("id", "sessionId", "action", "deadlineUtc")})
+        receipt = write_receipt(client, payload)
     # POST 出错时业务状态可能未知；不转文件桥、不再次 POST，以免动作执行两遍。
     try:
         accepted = request(info, "POST", "/call", payload)
@@ -132,11 +175,9 @@ def call(client, payload, cancel=None, *, detach=False):
                 raise RevCancelled("请求取消：" + ident)
             if time.monotonic() >= deadline:
                 if payload["action"] == "build.player":
-                    from .client import atomic_json
                     # BuildPipeline 在主线程同步运行。等待已过期时保留可查询的身份，
                     # 避免将一次仍在运行或刚完成的构建当成已取消后再次提交。
-                    receipt = receipt_path(client, ident)
-                    atomic_json(receipt, {key: payload[key] for key in ("id", "sessionId", "action", "deadlineUtc")})
+                    write_receipt(client, payload)
                     return dict(success=False, error="WaitTimeout", id=ident, accepted=True, pending=True,
                                 transport="http-memory",
                                 message=f"Player 构建未在等待时间内返回。用 job {ident} --wait 查询原工单。")
@@ -150,7 +191,7 @@ def call(client, payload, cancel=None, *, detach=False):
                 if not response.get("pending"):
                     if response.get("error") == "ResultExpired":
                         raise RevError(response.get("message"))
-                    response = decode_result(client, ident, response)
+                    response = decode_result(client, ident, response, info)
                     acknowledge(info, ident)
                     return response
             except OSError:
@@ -165,10 +206,9 @@ def call(client, payload, cancel=None, *, detach=False):
         raise
 
 
-def detached_job(client, ident, cancel=False, wait=False):
+def detached_job(client, ident, receipt_file, cancel=False, wait=False):
     """等待读取或取消同一后台请求，首次领取终态后立即移除身份回执。"""
     from .client import read_json
-    receipt_file = receipt_path(client, ident)
     receipt = read_json(receipt_file)
     if receipt.get("id") != ident or not isinstance(receipt.get("sessionId"), str):
         raise RevError("后台工单回执身份无效：" + ident)
@@ -183,7 +223,7 @@ def detached_job(client, ident, cancel=False, wait=False):
                     raise RevError(f"Editor 会话已更换，临时回执清理失败：{failure['jobCleanupError']}")
                 raise RevError("Editor 会话已更换，无法在新会话查询旧工单：" + ident)
             remaining = max(.05, min(5, deadline - time.monotonic()))
-            result = decode_result(client, ident, request(info, "GET", path, timeout=remaining))
+            result = decode_result(client, ident, request(info, "GET", path, timeout=remaining), info)
             result["action"] = receipt.get("action")
             if cancel and result.get("pending"):
                 cancelled = request(info, "DELETE", path, timeout=remaining)

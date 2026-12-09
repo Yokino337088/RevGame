@@ -48,6 +48,11 @@ class Handler(BaseHTTPRequestHandler):
 class MemoryTransportTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        temporary = patch.object(memory_transport.tempfile, "gettempdir", return_value=self.scratch.name)
+        temporary.start()
+        self.addCleanup(temporary.stop)
         self.project = Path(self.temp.name)
         (self.project / "Assets").mkdir(); (self.project / "ProjectSettings").mkdir()
         self.client = RevClient(self.project, "live", timeout=3)
@@ -92,6 +97,24 @@ class MemoryTransportTests(unittest.TestCase):
                 self.client.call("editor.status")
         self.assertEqual(Handler.posts, 0)
         self.assertFalse((self.client.root / "jobs").exists())
+
+    def test_http_only_client_refuses_legacy_bridge_before_creating_files(self):
+        """MCP 连接旧版文件桥时返回明确错误，避免在项目创建请求和收件箱文件。"""
+        client = RevClient(self.project, "live", require_http=True)
+        with patch.object(client, "ready_endpoint", return_value={"sessionId": "session"}):
+            with self.assertRaisesRegex(RevError, "不支持在线 HTTP"):
+                client.call("editor.status")
+        self.assertEqual(Handler.posts, 0)
+        self.assertFalse((client.root / "jobs").exists())
+
+    def test_sequential_http_requests_reuse_one_opener(self):
+        """一笔调用的健康检查、提交、取回与确认只构造一次 HTTP opener。"""
+        import urllib.request
+        memory_transport.opener.cache_clear()
+        self.addCleanup(memory_transport.opener.cache_clear)
+        with patch.object(urllib.request, "build_opener", wraps=urllib.request.build_opener) as build:
+            self.assertTrue(memory_transport.call(self.client, self.payload())["success"])
+            self.assertEqual(build.call_count, 1)
     def test_timeout_cancels_same_identity_without_creating_files(self):
         self.client.timeout = .3
         Handler.mode = "pending"
@@ -113,6 +136,8 @@ class MemoryTransportTests(unittest.TestCase):
         ident = accepted["id"]
         self.assertEqual((Handler.posts, Handler.gets), (1, 0))
         receipt = Path(accepted["receipt"]).read_text(encoding="utf-8")
+        self.assertTrue(Path(accepted["receipt"]).is_relative_to(Path(self.scratch.name)))
+        self.assertFalse((self.client.root / "detached-jobs").exists())
         self.assertNotIn("token", receipt)
         self.assertNotIn("payloadJson", receipt)
         result = self.client.job(ident, wait=True)
@@ -150,6 +175,27 @@ class MemoryTransportTests(unittest.TestCase):
             with self.assertRaisesRegex(RevError, self.payload()["id"]):
                 memory_transport.call(self.client, self.payload(), detach=True)
         self.assertTrue(memory_transport.receipt_path(self.client, self.payload()["id"]).is_file())
+        self.assertFalse((self.client.root / "jobs").exists())
+
+    def test_detach_does_not_use_a_temp_directory_inside_checkout(self):
+        """系统临时目录误指向工程时，先拒绝后台请求，既不写文件也不提交动作。"""
+        with patch.object(memory_transport.tempfile, "gettempdir", return_value=str(self.project)):
+            with self.assertRaisesRegex(RevError, "工程外"):
+                memory_transport.call(self.client, self.payload(), detach=True)
+        self.assertEqual(Handler.posts, 0)
+        self.assertFalse((self.project / "RevolutionAutomation").exists())
+
+    def test_http_scenario_consumes_external_job_output(self):
+        """接收动作终态后，RevCLI 使用身份匹配的外部目录读取和清理中间文件。"""
+        root = Path(self.scratch.name) / "RevolutionAutomation" / "session" / "jobs"
+        work = root / self.payload()["id"]
+        work.mkdir(parents=True)
+        (work / "scenario-result.json").write_text("{}", encoding="utf-8")
+        response = memory_transport.decode_result(self.client, work.name,
+            {"protocol": 1, "id": work.name, "success": True, "data": {}}, dict(self.info, workRoot=str(root)))
+        result = self.client.consume_http_result(response, work.name, "scenario.run")
+        self.assertTrue(result["success"])
+        self.assertFalse(work.exists())
         self.assertFalse((self.client.root / "jobs").exists())
     def test_reports_keep_active_manual_and_marked_files(self):
         reports = self.project / "reports"; reports.mkdir()

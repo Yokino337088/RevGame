@@ -43,6 +43,10 @@ namespace Revolution.Editor
         private static readonly string Session;
         /// <summary>本次 Unity 进程的标识，脚本域重载后保持，用于核对持久化工单和编译证据。</summary>
         internal static string SessionId => Session;
+        /// <summary>HTTP 动作产生的可选临时产物按 Editor 会话放在工程外，普通 HTTP 查询不会创建目录。</summary>
+        internal static string HttpWorkRoot => HttpWorkDirectory.Value;
+        /// <summary>首次启动 HTTP 桥时确认系统临时目录，后续动作复用同一会话路径。</summary>
+        private static readonly Lazy<string> HttpWorkDirectory = new Lazy<string>(ResolveHttpWorkRoot);
         // Session 为跨重载工单恢复而保留；域代际单独变化，防止能力缓存沿用旧程序集契约。
         private static readonly string DomainId = Guid.NewGuid().ToString("N");
         private static RevAutomationRequest _active;
@@ -86,17 +90,71 @@ namespace Revolution.Editor
         }
 
         /// <summary>
-        /// 把请求 id 变成一个安全的目录路径，并强制校验：**必须是 32 位十六进制**。
-        /// 为什么这么严：id 来自外部 JSON，如果直接拼路径，传个 "../../secret" 就能把文件写到工程外。
+        /// 用已校验的 32 位请求 ID 定位产物目录，按实际接单通道选择路径。
+        /// 读取已提交的测试结果时，即使原请求已结束，也能找到同一会话的目录。
         /// </summary>
 
         public static string JobDirectory(string id)
+        {
+            string legacy = FileJobDirectory(id);
+            if (_batch || Application.isBatchMode)
+            {
+                return legacy;
+            }
+            string temporary = Path.Combine(HttpWorkRoot, id);
+            // 所有文件写入都由当前动作决定位置。跨帧的 Test Runner 回调也能凭原目录找到结果位置。
+            if (_active?.id == id)
+            {
+                return _active.memoryTransport ? temporary : legacy;
+            }
+            return Directory.Exists(temporary) ? temporary : legacy;
+        }
+
+        /// <summary>兼容文件桥的目录。请求、取消与回执始终从同一个目录查找。</summary>
+        private static string FileJobDirectory(string id)
         {
             if (string.IsNullOrEmpty(id) || id.Length != 32 || !id.All(Uri.IsHexDigit))
             {
                 throw new ArgumentException("请求 id 必须是 32 位十六进制，不能包含路径");
             }
             return Path.Combine(Root, "jobs", id);
+        }
+
+        /// <summary>选择系统临时目录，拒绝误设到 Unity 工程或所属 Git 仓库里的临时路径。</summary>
+        private static string ResolveHttpWorkRoot()
+        {
+            var project = new DirectoryInfo(Path.GetFullPath("."));
+            var checkout = project;
+            for (var parent = project; parent != null; parent = parent.Parent)
+            {
+                string git = Path.Combine(parent.FullName, ".git");
+                if (Directory.Exists(git) || File.Exists(git))
+                {
+                    checkout = parent;
+                    break;
+                }
+            }
+            string temp = Path.GetFullPath(Path.GetTempPath());
+            string root = Path.Combine(temp, "RevolutionAutomation", Session, "jobs");
+            string prefix = checkout.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (root.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Editor HTTP 需要工程外的系统临时目录");
+            }
+            // 不跟随已有联接创建文件，避免把临时产物经由重解析点写回工作区。
+            for (var dir = new DirectoryInfo(root); dir != null; dir = dir.Parent)
+            {
+                if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new InvalidOperationException("Editor HTTP 临时目录不能经过目录链接");
+                }
+                string current = dir.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.Equals(current, temp.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                {
+                    break;
+                }
+            }
+            return root;
         }
 
         public static void WriteJson(string path, object value)
@@ -126,10 +184,11 @@ namespace Revolution.Editor
         /// ⑥ 其它动作：同步执行，执行期间监听 Unity 日志，**有 Error 就算失败**
         /// </summary>
 
+        /// <summary>接收已通过桥接校验的请求并在主线程执行，只有兼容文件桥会查项目工单目录。</summary>
         public static void Begin(RevAutomationRequest request, bool batch = false)
         {
             if (request == null) { throw new ArgumentException("请求不能为空"); }
-            string work = JobDirectory(request.id);
+            string work = request.memoryTransport ? null : FileJobDirectory(request.id);
             if (batch) { _batch = true; }
             if (!request.memoryTransport && File.Exists(Path.Combine(work, "response.json")))
             {
@@ -271,7 +330,7 @@ namespace Revolution.Editor
                 {
                     RevRuntimeAutomation.EditorBusy = true;
                     bool cancelled = (_active.memoryTransport ? RevAutomationHttp.Cancelled(_active.id) :
-                        File.Exists(Path.Combine(JobDirectory(_active.id), "cancel"))) || DeadlinePassed(_active);
+                        File.Exists(Path.Combine(FileJobDirectory(_active.id), "cancel"))) || DeadlinePassed(_active);
                     if (_operation != null)
                     {
                         if (cancelled) { _operation.Cancel(); Complete(false, "Cancelled", "操作取消或超时", _operation.Result); }
@@ -356,7 +415,7 @@ namespace Revolution.Editor
             string json = SessionState.GetString(ActiveKey, "");
             if (json.Length == 0) { return; }
             var request = JsonUtility.FromJson<RevAutomationRequest>(json);
-            if (!request.memoryTransport && File.Exists(Path.Combine(JobDirectory(request.id), "response.json"))) { SessionState.EraseString(ActiveKey); return; }
+            if (!request.memoryTransport && File.Exists(Path.Combine(FileJobDirectory(request.id), "response.json"))) { SessionState.EraseString(ActiveKey); return; }
             _active = request;
             RevRuntimeAutomation.EditorBusy = true;
             _batch = Application.isBatchMode;
@@ -392,7 +451,7 @@ namespace Revolution.Editor
             {
                 // 文件桥仅临时传递回执。截图文件由调用端在消费后独立清理。
                 response.dataJson = RevAutomationEvidence.WithoutImages(dataJson);
-                WriteJson(Path.Combine(JobDirectory(request.id), "response.json"), response);
+                WriteJson(Path.Combine(FileJobDirectory(request.id), "response.json"), response);
             }
             if (_batch && !_quitting && _active == null) { EditorApplication.delayCall += () => EditorApplication.Exit(success ? 0 : 1); }
         }
