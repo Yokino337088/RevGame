@@ -13,9 +13,10 @@ namespace Revolution.Editor
     public static class RevMCPDiagnostics
     {
         [Serializable] private sealed class Options { public string query, target, state; public int offset; public int limit = 50; }
-        [Serializable] private sealed class WindowOptions { public bool floating; public int page, targetFilter, stateFilter; public string query; }
-        [RevAutomationAction("editor.activity-window", Environment = "live", Keys = new[] { "floating", "page", "query", "targetFilter", "stateFilter" },
-            Description = "打开 RevMCP 日志窗口并设置页签/筛选；floating 可使用独立预览窗口")]
+        [Serializable] private sealed class WindowOptions { public bool floating, close; public int page, targetFilter, stateFilter; public string query; }
+        [RevAutomationAction("editor.activity-window", Environment = "live", Keys = new[] { "floating", "page", "query", "targetFilter", "stateFilter", "close" },
+            Description = "打开或关闭 RevMCP 日志窗口；打开时可设置页签、筛选和独立预览")]
+        /// <summary>供真实窗口验收切换订阅。关闭后会发布新的未订阅心跳。</summary>
         public static object Window(RevAutomationRequest request)
         {
             var options = JsonUtility.FromJson<WindowOptions>(request.payloadJson ?? "{}");
@@ -26,6 +27,15 @@ namespace Revolution.Editor
                 { throw new ArgumentException(key + " 必须是整数"); }
             }
             if (values.TryGetValue("floating", out object floating) && !(floating is bool)) { throw new ArgumentException("floating 必须是 bool"); }
+            if (values.TryGetValue("close", out object close) && !(close is bool))
+            {
+                throw new ArgumentException("close 必须是 bool");
+            }
+            if (options.close)
+            {
+                RevMCPWindow.CloseForAutomation();
+                return new Dictionary<string, object> { ["opened"] = false };
+            }
             if (options.page < 0 || options.page > 1 || options.targetFilter < 0 || options.targetFilter > 6 || options.stateFilter < 0 || options.stateFilter > 4)
             { throw new ArgumentException("page 为 0日志/1连接；targetFilter 为 0..6，stateFilter 为 0..4，与窗口筛选顺序一致。"); }
             RevMCPWindow.ShowForAutomation(options.floating, options.page, options.query, options.targetFilter, options.stateFilter);
@@ -81,7 +91,7 @@ namespace Revolution.Editor
                 ["pending"] = reader.HasPendingData,
                 ["totalIsFinal"] = !reader.HasPendingData && string.IsNullOrEmpty(reader.LastError),
                 ["invalidLines"] = reader.InvalidLines, ["polls"] = polls,
-                ["scope"] = path == null ? "窗口开启以来最近最多 500 条活动，临时事件已在读取后回收"
+                ["scope"] = path == null ? "窗口开启以来最近最多 500 条活动，内存事件在读取后出队"
                     : "离线读取最多 64 个流，每个新流从末尾 256 KiB 开始，最多合并 500 条活动",
                 ["summaries"] = rows.Skip(options.offset).Take(options.limit).Select(row => new Dictionary<string, object>
                 {

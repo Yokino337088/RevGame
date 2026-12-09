@@ -1,4 +1,5 @@
-"""只在用户打开当前工程的实时活动窗口时上报诊断。事件临时文件由 Unity 消费和回收。"""
+"""只向当前已订阅的活动窗口发送诊断，HTTP 发送在独立线程执行。"""
+from collections import deque
 from contextlib import contextmanager
 import datetime as dt
 import json
@@ -40,13 +41,78 @@ def safe_value(value, depth=0):
     return value
 
 
+class ActivityPublisher:
+    """一个 Hub 拥有一个发送线程，按订阅身份顺序分批发送已脱敏的活动事件。"""
+
+    # 待发送上限 128 条，单批最多 8 条。最多等 10 ms 合并刚到的同一订阅事件。
+    CAPACITY = 128
+    BATCH_SIZE = 8
+    BATCH_DELAY = .01
+
+    def __init__(self, send):
+        """保存后台发送入口。没有订阅或没有事件时，不创建线程。"""
+        self._send = send
+        self._pending = deque()
+        self._ready = threading.Condition()
+        self._thread = None
+        self._closed = False
+        self.dropped = 0
+        self.last_error = ""
+
+    def submit(self, subscription, row):
+        """只入队，不等待网络。队列满时覆盖最早待发事件，让窗口优先显示最新状态。"""
+        with self._ready:
+            if self._closed:
+                return
+            if len(self._pending) >= self.CAPACITY:
+                self._pending.popleft()
+                self.dropped += 1
+            self._pending.append((subscription, row))
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, name="RevMCP.Activity", daemon=True)
+                self._thread.start()
+            self._ready.notify()
+
+    def _run(self):
+        """等待新事件和短合并窗口，在锁外提交 HTTP。发送失败的批次不重放。"""
+        while True:
+            with self._ready:
+                self._ready.wait_for(lambda: self._pending or self._closed)
+                if not self._pending:
+                    return
+                self._ready.wait_for(lambda: self._closed or len(self._pending) >= self.BATCH_SIZE, self.BATCH_DELAY)
+                subscription, row = self._pending.popleft()
+                rows = [row]
+                while (self._pending and len(rows) < self.BATCH_SIZE
+                       and self._pending[0][0] == subscription):
+                    rows.append(self._pending.popleft()[1])
+            try:
+                self._send(subscription, rows)
+                self.last_error = ""
+            except Exception as exc:
+                # 诊断发送方的异常也只影响当前批次，不能让线程退出并丢掉后续事件。
+                self.last_error = safe_text(str(exc), 512)
+
+    def close(self, timeout=.5):
+        """结束会话后给已排队事件有限的发送时间。普通工具回执无需等待收尾。"""
+        with self._ready:
+            self._closed = True
+            if timeout <= 0:
+                self._pending.clear()
+            self._ready.notify_all()
+            thread = self._thread
+        if thread is not None and timeout > 0:
+            thread.join(timeout)
+
+
 class Activity:
     """随当前工程会话发布活动元数据，缺少订阅时调用和收尾均无文件副作用。"""
 
-    def __init__(self, publish=None, enabled=None):
+    def __init__(self, publish=None, enabled=None, *, dispatcher=None):
         """绑定可选的发布方和采集状态查询。单独的 Player 和外部运行入口默认跳过上报。"""
         self.publish = publish
         self.enabled = enabled
+        self.dispatcher = dispatcher
         self.context = threading.local()
         self.last_error = ""
 
@@ -62,19 +128,23 @@ class Activity:
 
     def start(self, target, action, arguments=None):
         """实时窗口订阅后才构造摘要，普通自动化不分配日志 JSON。"""
-        if self.publish is None or (self.enabled is not None and not self.enabled()):
+        if self.publish is None and self.dispatcher is None:
+            return None
+        subscription = self.enabled() if self.enabled is not None else True
+        if not subscription:
             return None
         row = dict(id=uuid.uuid4().hex, source="Agent", target=target, action=action,
                    argumentsJson=safe_text(json.dumps(safe_value(arguments or {}), ensure_ascii=False), 8192),
                    **getattr(self.context, "values", {}))
-        self.write(dict(row, state="Running"))
-        return row, time.monotonic()
+        started = time.monotonic()
+        self.write(dict(row, state="Running"), subscription)
+        return row, started, subscription
 
     def finish(self, ticket, response=None, error=None):
         """上报一次完成或失败，保留开始时的身份和步骤上下文。"""
         if ticket is None:
             return
-        row, started = ticket
+        row, started, subscription = ticket
         response = response or {}
         success = not error and bool(response.get("success"))
         cancelled = error and type(error).__name__ in ("RevCancelled", "KeyboardInterrupt", "TimeoutError")
@@ -87,16 +157,24 @@ class Activity:
                         message=safe_text(str(error) if error else response.get("message", "调用完成"), 512),
                         error=type(error).__name__ if error else response.get("error", ""),
                         jobId=response.get("id", ""),
-                        resultJson=safe_text(json.dumps(safe_value(result), ensure_ascii=False, default=str), 8192)))
+                        resultJson=safe_text(json.dumps(safe_value(result), ensure_ascii=False, default=str), 8192)), subscription)
 
-    def write(self, row):
+    def write(self, row, subscription=True):
         """上报失败只记 last_error，业务结果和原工单不受影响。"""
         try:
             row = dict(row, utc=dt.datetime.now(dt.timezone.utc).isoformat(), schema=1)
             for key in ("source", "action", "plan", "phase", "step", "message", "error", "intent", "description"):
                 if key in row:
                     row[key] = safe_text(row[key], 512)
-            self.publish(row)
+            if self.dispatcher is not None:
+                self.dispatcher.submit(subscription, row)
+            else:
+                self.publish(row)
             self.last_error = ""
         except (OSError, RuntimeError, ValueError, TypeError) as exc:
             self.last_error = str(exc)
+
+    def close(self, timeout=.5):
+        """结束此工程的活动发送线程，允许单次命令保留最后的终态。"""
+        if self.dispatcher is not None:
+            self.dispatcher.close(timeout)

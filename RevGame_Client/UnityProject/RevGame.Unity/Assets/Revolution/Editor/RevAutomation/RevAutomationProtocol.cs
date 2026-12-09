@@ -66,6 +66,10 @@ namespace Revolution.Editor
     {
         /// <summary>实时窗口开启时通知客户端上报活动数据，默认不采集。</summary>
         public bool activityRecording;
+        /// <summary>当前活动窗口的订阅编号，与 domainId 一起用于校验异步日志。</summary>
+        public int activityGeneration;
+        /// <summary>发布真实运行时目录版本。编辑态为空，供客户端判断是否可复用签名。</summary>
+        public string runtimeCatalogRevision;
         public int protocol = 1;
         public int pid;
         public string sessionId;
@@ -99,6 +103,8 @@ namespace Revolution.Editor
         public string scene;
         public string path;
         public string command;
+        /// <summary>使用已缓存的运行时 GM 或动作时，提交端附上读取目录时的代际。</summary>
+        public string catalogRevision;
         public string configJson;
         public string userConfigJson;
         public bool skipInvalid;

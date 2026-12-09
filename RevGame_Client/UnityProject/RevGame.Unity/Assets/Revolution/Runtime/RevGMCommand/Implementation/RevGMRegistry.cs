@@ -34,9 +34,12 @@ namespace Revolution
         private readonly List<RevGMCommand> _ordered = new List<RevGMCommand>(64);
 
         internal int Count => _ordered.Count;
+        /// <summary>命令变更后递增，同数量的注册与注销也能让远端目录失效。</summary>
+        internal int Revision { get; private set; }
 
         internal IReadOnlyList<RevGMCommand> All => _ordered;
 
+        /// <summary>登记新命令，更新三个索引并发布目录代际。</summary>
         internal void Add(RevGMCommand command)
         {
             if (_byName.ContainsKey(command.Name))
@@ -53,8 +56,10 @@ namespace Revolution
             }
 
             list.Add(command);
+            Revision++;
         }
 
+        /// <summary>按完整名称注销命令，只有实际注销才改变目录代际。</summary>
         internal bool Remove(string name)
         {
             if (!_byName.TryGetValue(name, out RevGMCommand command)) return false;
@@ -68,14 +73,17 @@ namespace Revolution
                 if (list.Count == 0) _byBase.Remove(command.BaseName);
             }
 
+            Revision++;
             return true;
         }
 
+        /// <summary>清空本次 Play 的索引，并让上一份签名缓存失效。</summary>
         internal void Clear()
         {
             _byName.Clear();
             _byBase.Clear();
             _ordered.Clear();
+            Revision++;
         }
 
         /// <summary>

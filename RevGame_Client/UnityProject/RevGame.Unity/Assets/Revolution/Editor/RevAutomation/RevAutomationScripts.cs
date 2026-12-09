@@ -137,6 +137,17 @@ namespace Revolution.Editor
             return new RevAutomationActions.RevAutomationText("已请求完整重编译；等 editor.wait，再核对 editor.compilation 的 requestId、finished 和错误。");
         }
 
+        /// <summary>在已稳定的编辑态请求重载脚本域，用于验证原 HTTP 请求是否能跨域恢复。</summary>
+        [RevAutomationAction("editor.reload-domain", Environment = "edit", Keys = new string[0], Description = "不重编脚本地请求重载脚本域；按心跳 domainId 核对重载")]
+        public static object ReloadDomain(RevAutomationRequest request)
+        {
+            RevAutomationActions.RequireEditMode();
+            string previous = RevAutomationBridge.DomainId;
+            // 先交付这个控制动作的接单回执，再让 Unity 重载脚本域和 HTTP 监听器。
+            EditorApplication.delayCall += EditorUtility.RequestScriptReload;
+            return new Dictionary<string, object> { ["previousDomainId"] = previous };
+        }
+
         [RevAutomationAction("asset.read-text", Environment = "either", Keys = new[] { "path" }, Description = "读取 Assets 或 Packages 下的 UTF-8 文本文件，最大 1 MiB，二进制文件拒绝")]
         public static object ReadText(RevAutomationRequest request)
         {

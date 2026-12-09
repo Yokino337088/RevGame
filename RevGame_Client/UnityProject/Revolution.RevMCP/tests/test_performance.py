@@ -208,15 +208,34 @@ class CompactToolsTests(unittest.TestCase):
         self.assertEqual([t["name"] for t in tools], ["rev_discover", "rev_call", "rev_run"])
         hub.discover.assert_not_called()
 
+    def test_game_and_gm_share_versioned_runtime_directory(self):
+        """游戏与 GM 预检共享一次真实目录，注册版本变化后才回读，不碰 Editor 全量目录。"""
+        hub = Hub(cli_root=ROOT.parent / "Revolution.RevCLI")
+        hub.editor = Mock()
+        endpoint = {"sessionId": "same", "domainId": "domain", "playing": True, "runtimeCatalogRevision": "1"}
+        hub.editor.endpoint.return_value = endpoint
+        with patch.object(hub, "game_call") as game_call:
+            game_call.return_value = dict(success=True, data=dict(actions=[], commands=[], gmEnabled=True, catalogRevision="1"))
+            first = hub._catalog("game")
+            self.assertIs(first, hub._catalog("gm"))
+            self.assertEqual(game_call.call_count, 1)
+            endpoint["runtimeCatalogRevision"] = "2"
+            game_call.return_value["data"]["catalogRevision"] = "2"
+            self.assertEqual(hub._catalog("gm")["runtimeCatalogRevision"], "2")
+            self.assertEqual(game_call.call_count, 2)
+        hub.editor.call.assert_not_called()
+
     def test_filtered_discovery_pages_without_losing_failure_reasons(self):
         hub = Mock()
-        hub.discover.return_value = dict(success=True, actions=[dict(id="material.inspect", target="editor"), dict(id="material.set", target="editor"),
-                                                              dict(id="scene.list", target="editor")], commands=[], unavailable=[dict(target="game", reason="No Play")])
+        hub.discover_target.return_value = dict(success=True, actions=[dict(id="material.inspect", target="editor"), dict(id="material.set", target="editor"),
+                                                              dict(id="scene.list", target="editor")], commands=[], unavailable=[dict(target="editor", reason="Test failure detail")])
         hub.save.return_value = "query.json"
         result = Server(hub)._call(dict(name="rev_discover", arguments=dict(query="material", target="editor", offset=1, limit=1)), None)["structuredContent"]
         self.assertEqual(result["actionTotal"], 2)
         self.assertEqual(result["actions"][0]["id"], "material.set")
-        self.assertEqual(result["unavailable"][0]["reason"], "No Play")
+        self.assertEqual(result["unavailable"][0]["reason"], "Test failure detail")
+        hub.discover_target.assert_called_once_with("editor", None)
+        hub.discover.assert_not_called()
 
 
 class RuntimePollingTests(unittest.TestCase):

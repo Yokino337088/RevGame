@@ -30,7 +30,7 @@ namespace Revolution.Editor
         /// <summary>最近一次刷新看到的共享读取器版本，多窗口也能收到一次消费后的刷新。</summary>
         [NonSerialized] private int _lastActivityVersion = -1;
         [NonSerialized] private GUIStyle _titleStyle, _cardStyle;
-        /// <summary>只在实时窗口工作时创建的固定槽位目录。</summary>
+        /// <summary>旧版实时活动的固定槽位目录，仅用于升级时回收遗留文件。</summary>
         internal static string ActivityQueue => Path.Combine(RevAutomationBridge.Root, "activity", "live");
         private static string EndpointPath => Path.Combine(RevAutomationBridge.Root, "runtime.json");
 
@@ -58,6 +58,15 @@ namespace Revolution.Editor
             return window;
         }
 
+        /// <summary>关闭本工程已打开的 RevMCP 窗口，由 OnDisable 停止最后一个订阅。</summary>
+        internal static void CloseForAutomation()
+        {
+            foreach (RevMCPWindow window in Resources.FindObjectsOfTypeAll<RevMCPWindow>())
+            {
+                window.Close();
+            }
+        }
+
         /// <summary>窗口启用后初始化当前会话的活动视图并开始轮询。</summary>
         private void OnEnable()
         {
@@ -66,6 +75,7 @@ namespace Revolution.Editor
             {
                 LiveActivity = new RevMCPActivityReader();
                 RevAutomationActivity.StartRecording(ActivityQueue);
+                RevAutomationBridge.ActivityChanged();
             }
             _reader = LiveActivity;
             _lastActivityVersion = -1;
@@ -88,6 +98,7 @@ namespace Revolution.Editor
             {
                 RevAutomationActivity.StopRecording();
                 LiveActivity = null;
+                RevAutomationBridge.ActivityChanged();
             }
         }
 

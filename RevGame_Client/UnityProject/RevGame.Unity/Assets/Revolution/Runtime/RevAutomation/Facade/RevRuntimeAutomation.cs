@@ -43,6 +43,10 @@ namespace Revolution
             public Func<string, object> Handler;
         }
         private static readonly Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        /// <summary>运行时动作集合发生变化后递增，和 GM 代际一起标识签名快照。</summary>
+        private static int _catalogRevision;
+        /// <summary>同一脚本域内标识注册的游戏动作、GM 命令与 GM 开关。</summary>
+        public static string CatalogRevision => $"{_catalogRevision}:{RevGM.CatalogRevision}:{(RevGM.Enabled ? 1 : 0)}";
         private static bool _builtins;
         private static int _thread;
 #if UNITY_EDITOR
@@ -61,11 +65,13 @@ namespace Revolution
             { throw new InvalidOperationException("RevRuntimeAutomation 只能在 Unity 主线程注册/调用"); }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        /// <summary>清空上一轮 Play 的目录，即使关闭域重载也让缓存失效。</summary>
         private static void Reset()
         {
             // 即使关闭 Enter Play Mode 的 Domain Reload，此回调仍会执行。
             // 清掉上一局注册表，避免旧场景对象被静态委托持有，也避免重复注册。
             Entries.Clear(); _builtins = false; _thread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            _catalogRevision++;
 #if UNITY_EDITOR
             EditorBusy = false;
 #endif
@@ -109,6 +115,7 @@ namespace Revolution
             if ((string)schema["type"] != "object") { throw new ArgumentException("能力参数 schema 根必须是 object"); }
             Entries.Add(name, new Entry { Name = name, Description = description ?? name, Schema = schema,
                 Handler = handler, ReadOnly = readOnly, Confirm = confirm, Owner = owner });
+            _catalogRevision++;
         }
         /// <summary>用业务 DTO 同时定义输入、输出与处理函数。调用前沿用严格校验和权限检查。</summary>
         public static void Register<TInput, TOutput>(string name, string description, Func<TInput, TOutput> handler,
@@ -125,23 +132,44 @@ namespace Revolution
         }
 
         /// <summary>按完整名称移除；返回 false 表示本来就没有登记。</summary>
-        public static bool Unregister(string name) { MainThread(); return Entries.Remove(name); }
+        public static bool Unregister(string name)
+        {
+            MainThread();
+            if (!Entries.Remove(name))
+            {
+                return false;
+            }
+            _catalogRevision++;
+            return true;
+        }
         /// <summary>清除同一个 owner 注册的全部能力；比较对象身份，不调用业务 Dispose。</summary>
         public static void UnregisterAllOf(object owner)
         {
             MainThread(); if (owner == null) { throw new ArgumentNullException(nameof(owner)); }
-            foreach (string name in Entries.Where(p => ReferenceEquals(p.Value.Owner, owner)).Select(p => p.Key).ToArray()) { Entries.Remove(name); }
+            foreach (string name in Entries.Where(p => ReferenceEquals(p.Value.Owner, owner)).Select(p => p.Key).ToArray())
+            {
+                Unregister(name);
+            }
         }
         private static void EnsureBuiltins() { if (!_builtins) { _builtins = true; RevRuntimeTools.Register(); } }
         /// <summary>返回此刻真实注册表、类型化输出契约与 GM 参数；切换后重新发现。</summary>
         public static object Capabilities()
         {
             MainThread(); EnsureBuiltins();
-            return new Dictionary<string, object> { ["playing"] = Application.isPlaying, ["gmEnabled"] = RevGM.Enabled,
+            return new Dictionary<string, object> { ["playing"] = Application.isPlaying, ["gmEnabled"] = RevGM.Enabled, ["catalogRevision"] = CatalogRevision,
                 ["actions"] = Entries.Values.OrderBy(e => e.Name).Select(e => new Dictionary<string, object> {
                     ["id"] = e.Name, ["description"] = e.Description, ["inputSchema"] = e.Schema, ["outputSchema"] = e.OutputSchema,
                     ["readOnly"] = e.ReadOnly, ["confirm"] = e.Confirm }).ToArray(),
                 ["commands"] = RevGM.Commands.Select(GMInfo).ToArray() };
+        }
+
+        /// <summary>拒绝用旧目录格式化的调用，避免参数或权限变更后执行过时指令。</summary>
+        public static void RequireCatalogRevision(string expected)
+        {
+            if (!string.IsNullOrEmpty(expected) && !string.Equals(CatalogRevision, expected, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("运行时能力目录已经变化，请重新发现后再发起新请求");
+            }
         }
         public static object GMInfo(RevGMCommand command)
         {

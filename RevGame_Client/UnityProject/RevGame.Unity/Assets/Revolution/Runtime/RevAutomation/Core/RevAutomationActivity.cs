@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Revolution
@@ -24,12 +23,12 @@ namespace Revolution
         // intent 是 Agent 自述的任务目的；description 是注册表的能力说明，两者不可混为一谈。
         public string intent, description;
         public double elapsedMs;
-
+        /// <summary>快照保留入队时的状态，后续完成操作不会修改已发出的 Running。</summary>
+        internal RevAutomationActivityEntry Copy() => (RevAutomationActivityEntry)MemberwiseClone();
     }
 
     /// <summary>
-    /// 活动窗口打开后才记录。生产者最多暂存 64 条事件，由窗口读取后立即删除。
-    /// 默认无订阅时直接返回，Player 与无人值守的调用不创建活动文件。
+    /// 活动窗口订阅期间用有界内存队列交接，消费后释放，不产生实时活动文件。
     /// </summary>
     public static class RevAutomationActivity
     {
@@ -45,36 +44,40 @@ namespace Revolution
 
         /// <summary>窗口来不及消费时最多暂存 64 个诊断事件，满了覆盖最早的一个。</summary>
         private const int Slots = 64;
-        /// <summary>限制单个活动文件的 UTF-8 字节数，整个待消费队列最多 4 MiB。</summary>
-        private const int MaxEventBytes = 64 * 1024;
-        /// <summary>串行化窗体、操作主线程和外部活动上报对临时文件的访问。</summary>
+        /// <summary>串行化主线程、窗口及后台 HTTP 发布者对日志队列的短操作。</summary>
         private static readonly object Gate = new object();
-        /// <summary>当前窗口的暂存位置，空值表示没有采集者。</summary>
-        private static volatile string _directory;
+        /// <summary>保留最近的未消费快照，窗口点击清空和关闭都会释放队列。</summary>
+        private static readonly Queue<RevAutomationActivityEntry> Pending = new Queue<RevAutomationActivityEntry>(Slots);
+        /// <summary>只有至少一个实时窗口订阅时发布。</summary>
+        private static volatile bool _recording;
         /// <summary>窗口订阅时递增，旧订阅完成的工单不能写进新窗口。</summary>
         private static int _generation;
-        /// <summary>当前订阅中下一事件的插入顺序。</summary>
-        private static int _nextSlot;
         /// <summary>隐藏 JSON 字段中的常见令牌、密码和授权头。</summary>
         private static readonly Regex SecretKey = new Regex("token|password|passwd|secret|credential|authorization|api.?key", RegexOptions.IgnoreCase);
         /// <summary>隐藏自由文本中出现的常见凭据形式。</summary>
         private static readonly Regex InlineSecret = new Regex(@"(?i)(Bearer\s+)[^\s""\\]+|((?:token|password|secret|api[_-]?key)\s*[=:]\s*)[^\s,;""\\]+");
 
         /// <summary>当前窗口是否接收活动，上报方用它跳过无人查看的事件。</summary>
-        public static bool IsRecording => _directory != null;
+        public static bool IsRecording => _recording;
 
-        /// <summary>最近一次活动文件 IO 错误，供实时窗口提示，不影响工单结果。</summary>
+        /// <summary>告知窗口本次读取后是否还有未消费的内存活动。</summary>
+        public static bool HasPending { get { lock (Gate) { return Pending.Count != 0; } } }
+
+        /// <summary>当前实时窗口的订阅编号，用于拒绝从旧窗口晚到的活动事件。</summary>
+        public static int RecordingGeneration => System.Threading.Volatile.Read(ref _generation);
+
+        /// <summary>升级时清理旧版活动文件的错误，供窗口提示。</summary>
         public static string LastError { get; private set; }
 
-        /// <summary>首个窗口开启时接管临时目录，先回收同一项目上次崩溃留下的事件。</summary>
+        /// <summary>首个窗口开启时启动内存采集，directory 仅用于清理旧版遗留。</summary>
         public static void StartRecording(string directory)
         {
             lock (Gate)
             {
-                _directory = Path.GetFullPath(directory);
+                RemovePending(Path.GetFullPath(directory));
+                Pending.Clear();
                 _generation++;
-                _nextSlot = 0;
-                RemovePending(_directory);
+                _recording = true;
             }
         }
 
@@ -83,9 +86,8 @@ namespace Revolution
         {
             lock (Gate)
             {
-                string directory = _directory;
-                _directory = null;
-                RemovePending(directory);
+                _recording = false;
+                Pending.Clear();
             }
         }
 
@@ -94,59 +96,29 @@ namespace Revolution
         {
             lock (Gate)
             {
-                if (_directory == null)
+                if (!_recording)
                 {
                     RemovePending(directory);
                 }
             }
         }
 
-        /// <summary>单个实时视图读取临时事件。最后一次读取之后在同一锁中删除文件。</summary>
-        public static int Drain(int limit, Action<string> accept)
+        /// <summary>分批交付有序快照，合并窗口显示行时释放队列锁。</summary>
+        public static RevAutomationActivityEntry[] Drain(int limit)
         {
             lock (Gate)
             {
-                string directory = _directory;
-                if (directory == null || !Directory.Exists(directory))
+                int count = Math.Min(Pending.Count, Math.Max(0, limit));
+                if (count == 0)
                 {
-                    return 0;
+                    return Array.Empty<RevAutomationActivityEntry>();
                 }
-
-                int count = 0;
-                try
+                var rows = new RevAutomationActivityEntry[count];
+                for (int index = 0; index < count; index++)
                 {
-                    if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
-                    {
-                        throw new IOException("活动暂存目录不能是链接");
-                    }
-                    // 从最旧槽位读取。正在写的事件和读取后的删除在同一锁中，避免截断或重复消费。
-                    for (int offset = 0; offset < Slots && count < limit; offset++)
-                    {
-                        string path = SlotPath(directory, (_nextSlot + offset) % Slots);
-                        if (!File.Exists(path))
-                        {
-                            continue;
-                        }
-                        try
-                        {
-                            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
-                            {
-                                accept(File.ReadAllText(path, Encoding.UTF8));
-                            }
-                        }
-                        finally
-                        {
-                            File.Delete(path);
-                        }
-                        count++;
-                    }
-                    LastError = null;
+                    rows[index] = Pending.Dequeue();
                 }
-                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-                {
-                    LastError = error.Message;
-                }
-                return count;
+                return rows;
             }
         }
 
@@ -185,8 +157,8 @@ namespace Revolution
             return Path.Combine(directory, "event-" + slot.ToString("D2") + ".json");
         }
 
-        /// <summary>由认证后的 Editor HTTP 入口发布 Agent 活动，限制字段并重新执行凭据脱敏。</summary>
-        public static void PublishAgent(RevAutomationActivityEntry entry)
+        /// <summary>发布已认证的 Agent 活动并执行脱敏。批量客户端传入采集时的订阅编号。</summary>
+        public static void PublishAgent(RevAutomationActivityEntry entry, int? generation = null)
         {
             if (!IsRecording)
             {
@@ -211,7 +183,7 @@ namespace Revolution
             entry.step = SafeText(entry.step, 512);
             entry.intent = SafeText(entry.intent, 512);
             entry.description = SafeText(entry.description, 512);
-            Write(entry, _generation);
+            Write(entry, generation ?? RecordingGeneration);
         }
 
         /// <summary>开始记录真实执行；id 可用已有工单 id，jobId 供窗口定位对应证据目录。</summary>
@@ -314,37 +286,26 @@ namespace Revolution
         }
 
         /// <summary>仅在订阅存续时写入固定槽位。队列拥塞时覆盖最旧事件，避免堆积。</summary>
+        /// <summary>截断旧队首后保存当前事件快照。旧订阅晚到的事件直接丢弃。</summary>
         private static void Write(RevAutomationActivityEntry entry, int generation)
         {
+            if (!IsRecording)
+            {
+                return;
+            }
+            var snapshot = entry.Copy();
+            snapshot.utc = DateTime.UtcNow.ToString("O");
             lock (Gate)
             {
-                if (_directory == null || generation != _generation)
+                if (!_recording || generation != _generation)
                 {
                     return;
                 }
-                try
+                if (Pending.Count == Slots)
                 {
-                    entry.utc = DateTime.UtcNow.ToString("O");
-                    string json = RevAutomationJson.Write(entry);
-                    if (Encoding.UTF8.GetByteCount(json) > MaxEventBytes)
-                    {
-                        return;
-                    }
-                    Directory.CreateDirectory(_directory);
-                    string path = SlotPath(_directory, _nextSlot);
-                    if ((File.GetAttributes(_directory) & FileAttributes.ReparsePoint) != 0 ||
-                        (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0))
-                    {
-                        throw new IOException("活动暂存路径不能是链接");
-                    }
-                    File.WriteAllText(path, json, new UTF8Encoding(false));
-                    _nextSlot = (_nextSlot + 1) % Slots;
-                    LastError = null;
+                    Pending.Dequeue();
                 }
-                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-                {
-                    LastError = error.Message;
-                }
+                Pending.Enqueue(snapshot);
             }
         }
 

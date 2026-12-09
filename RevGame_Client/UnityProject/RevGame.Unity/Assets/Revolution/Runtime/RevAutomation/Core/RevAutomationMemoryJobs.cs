@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Revolution
 {
@@ -21,6 +23,8 @@ namespace Revolution
             public string id, action, payload, fingerprint, response;
             public bool confirm, cancelled, started, acknowledged, expirable;
             public long deadlineTicks, finishedTicks;
+            /// <summary>同一请求可有多个读者。只在实际等待时建立信号，域重载以原 ID 重新订阅。</summary>
+            [NonSerialized] internal TaskCompletionSource<bool> Completion;
         }
         private readonly object _gate = new object();
         private readonly Dictionary<string, Job> _jobs = new Dictionary<string, Job>(StringComparer.Ordinal);
@@ -29,6 +33,10 @@ namespace Revolution
         public const int QueueCapacity = 16;
         public const int ResultCapacity = 128;
         public const long ResultByteCapacity = 32L * 1024 * 1024;
+        /// <summary>有期限的等待每次最多一秒，最多八个，给提交、取消和确认留出 HTTP 处理容量。</summary>
+        public const int MaxWaitMilliseconds = 1000;
+        private const int WaitCapacity = 8;
+        private int _waiters;
 
         public static string Fingerprint(string body)
         {
@@ -71,14 +79,71 @@ namespace Revolution
                 return true;
             }
         }
+        /// <summary>原工单首次进入终态后发布结果并唤醒等待方，重复完成不覆盖已发布结果。</summary>
         public void Complete(string id, string response)
         {
             lock (_gate)
             {
-                if (!_jobs.TryGetValue(id, out Job job)) { return; }
+                if (!_jobs.TryGetValue(id, out Job job) || job.finishedTicks != 0)
+                {
+                    return;
+                }
                 job.response = response; job.finishedTicks = DateTime.UtcNow.Ticks; job.payload = null;
                 Prune(DateTime.UtcNow);
+                job.Completion?.TrySetResult(true);
+                job.Completion = null;
             }
+        }
+
+        /// <summary>在同一把锁下读取或订阅原工单。网络等待不占 Unity 主线程或线程池线程。</summary>
+        public async Task<string> WaitResponse(string id, string session, int milliseconds, CancellationToken shutdown)
+        {
+            if (milliseconds <= 0 || shutdown.IsCancellationRequested)
+            {
+                return Response(id, session);
+            }
+            Task completion;
+            lock (_gate)
+            {
+                if (_waiters >= WaitCapacity || !_jobs.TryGetValue(id, out Job job) || job.finishedTicks != 0)
+                {
+                    return Response(id, session);
+                }
+                _waiters++;
+                if (job.Completion == null)
+                {
+                    job.Completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                }
+                completion = job.Completion.Task;
+            }
+            try
+            {
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown))
+                {
+                    var expired = Task.Delay(Math.Min(milliseconds, MaxWaitMilliseconds), timeout.Token);
+                    await Task.WhenAny(completion, expired).ConfigureAwait(false);
+                    timeout.Cancel();
+                }
+                return Response(id, session);
+            }
+            finally
+            {
+                lock (_gate) { _waiters--; }
+            }
+        }
+
+        /// <summary>省略参数为即时状态查询。限制等待时长，拒绝无效输入。</summary>
+        public static int ParseWait(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return 0;
+            }
+            if (!int.TryParse(value, out int milliseconds) || milliseconds < 0 || milliseconds > MaxWaitMilliseconds)
+            {
+                throw new ArgumentException("waitMs 必须是 0 至 1000 的整数");
+            }
+            return milliseconds;
         }
         public bool Ack(string id)
         {

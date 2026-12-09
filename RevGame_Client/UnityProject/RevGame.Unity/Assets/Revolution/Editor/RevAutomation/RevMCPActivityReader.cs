@@ -48,17 +48,18 @@ namespace Revolution.Editor
             _directory = directory == null ? null : Path.GetFullPath(directory);
         }
 
-        /// <summary>由窗口每 0.25 秒调用；日志刷新不发 MCP 请求，不产生“读取日志又写一条日志”的循环。</summary>
+        /// <summary>由窗口每 0.25 秒消费有序内存快照。显式离线模式仍可读取历史 JSONL。</summary>
         public bool Poll()
         {
             bool changed = false;
             LastPollBytes = 0; LastPollLines = 0; HasPendingData = false;
             if (_directory == null)
             {
-                LastPollLines = RevAutomationActivity.Drain(16, json =>
+                var rows = RevAutomationActivity.Drain(16);
+                LastPollLines = rows.Length;
+                foreach (var entry in rows)
                 {
-                    LastPollBytes += Encoding.UTF8.GetByteCount(json);
-                    if (TryParse(json, out var entry, out DateTimeOffset utc))
+                    if (TryTimestamp(entry, out DateTimeOffset utc))
                     {
                         changed |= Merge(entry, utc);
                     }
@@ -66,8 +67,8 @@ namespace Revolution.Editor
                     {
                         InvalidLines++;
                     }
-                });
-                HasPendingData = LastPollLines == 16;
+                }
+                HasPendingData = RevAutomationActivity.HasPending;
                 LastError = RevAutomationActivity.LastError;
                 if (changed)
                 {
@@ -161,21 +162,28 @@ namespace Revolution.Editor
             }
         }
 
-        /// <summary>验证实时事件与离线行的相同字段，并让无效文件也能被消费和清除。</summary>
+        /// <summary>解析旧日志文件并沿用实时快照的字段校验。</summary>
         private static bool TryParse(string json, out RevAutomationActivityEntry entry, out DateTimeOffset utc)
         {
             utc = default;
             try
             {
                 entry = JsonUtility.FromJson<RevAutomationActivityEntry>(json);
-                return entry != null && entry.schema == 1 && !string.IsNullOrEmpty(entry.id) &&
-                    !string.IsNullOrEmpty(entry.action) && DateTimeOffset.TryParse(entry.utc, out utc);
+                return TryTimestamp(entry, out utc);
             }
             catch (ArgumentException)
             {
                 entry = null;
                 return false;
             }
+        }
+
+        /// <summary>确认活动记录可以按 ID 和时间合并到窗口。</summary>
+        private static bool TryTimestamp(RevAutomationActivityEntry entry, out DateTimeOffset utc)
+        {
+            utc = default;
+            return entry != null && entry.schema == 1 && !string.IsNullOrEmpty(entry.id) &&
+                !string.IsNullOrEmpty(entry.action) && DateTimeOffset.TryParse(entry.utc, out utc);
         }
 
         private bool Merge(RevAutomationActivityEntry entry, DateTimeOffset utc)
@@ -209,7 +217,7 @@ namespace Revolution.Editor
             InvalidLines = 0; LastError = null; _nextFile = 0;
             if (_directory == null)
             {
-                RevAutomationActivity.Drain(int.MaxValue, _ => { });
+                RevAutomationActivity.Drain(int.MaxValue);
                 return;
             }
             try

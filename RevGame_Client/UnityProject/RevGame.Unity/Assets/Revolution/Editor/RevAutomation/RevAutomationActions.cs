@@ -141,7 +141,7 @@ namespace Revolution.Editor
         {
             "editor.refresh", "editor.menu", "editor.play", "editor.stop", "editor.pause", "editor.resume", "editor.step",
             // 下面这些要么触发编译重载，要么返回跨帧工单：批量是同一帧跑完的，后续步骤只会读到旧状态。
-            "editor.recompile", "script.create", "package.list", "package.add", "package.remove",
+            "editor.recompile", "editor.reload-domain", "script.create", "package.list", "package.add", "package.remove",
             "ab.build-incremental", "ab.publish-incremental",
         };
 
@@ -318,6 +318,7 @@ namespace Revolution.Editor
             }
             if (action == "gm.exec")
             {
+                RevRuntimeAutomation.RequireCatalogRevision(p.catalogRevision);
                 RevGMResult result = ExecuteGM(p.command, request.confirm);
                 if (!result.Success) { throw new InvalidOperationException(result.Message); }
                 return new RevAutomationGMResult { success = result.Success, message = result.Message, elapsedMs = result.ElapsedMs };

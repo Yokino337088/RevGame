@@ -80,7 +80,7 @@ namespace Revolution.Editor
             new RevAutomationCapability { id = "platform.linkxml", description = "生成业务裁剪保护；覆盖手写文件需要 confirm", environment = "edit", keys = new string[] {  } },
             new RevAutomationCapability { id = "demo.ui-prefabs", description = "生成全部 UI 演示预制体", environment = "edit", keys = new string[] {  } },
             new RevAutomationCapability { id = "gm.list", description = "列出实际 GM 及参数、高危标记、注册错误；refresh=true 重新扫描", environment = "either", keys = new string[] { "refresh" } },
-            new RevAutomationCapability { id = "gm.exec", description = "执行一条 GM；高危指令需要 confirm", environment = "live", keys = new string[] { "command" } },
+            new RevAutomationCapability { id = "gm.exec", description = "执行一条 GM；高危指令需要 confirm", environment = "live", keys = new string[] { "command", "catalogRevision" } },
             new RevAutomationCapability { id = "scenario.run", description = "通用业务循环、条件、断言、清理与采样", environment = "live", keys = new string[] { "name", "repeat", "warmup", "setup", "steps", "cleanup", "teardown", "stopOnFailure", "failOnUnityError", "thresholds" } },
         };
 

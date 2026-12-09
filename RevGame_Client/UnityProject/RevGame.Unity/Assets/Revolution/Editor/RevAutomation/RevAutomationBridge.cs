@@ -47,13 +47,15 @@ namespace Revolution.Editor
         internal static string HttpWorkRoot => HttpWorkDirectory.Value;
         /// <summary>首次启动 HTTP 桥时确认系统临时目录，后续动作复用同一会话路径。</summary>
         private static readonly Lazy<string> HttpWorkDirectory = new Lazy<string>(ResolveHttpWorkRoot);
-        // Session 为跨重载工单恢复而保留；域代际单独变化，防止能力缓存沿用旧程序集契约。
-        private static readonly string DomainId = Guid.NewGuid().ToString("N");
+        /// <summary>每次脚本域重载更新，能力缓存和活动发送方据此识别本次域。</summary>
+        internal static readonly string DomainId = Guid.NewGuid().ToString("N");
         private static RevAutomationRequest _active;
         private static RevAutomationScenario _scenario;
         private static RevAutomationOperation _operation;
         private static double _heartbeat;
         private static double _poll;
+        /// <summary>窗口订阅变化时让下一次 Editor Update 立即公布状态。</summary>
+        internal static void ActivityChanged() => _heartbeat = 0;
         private static string _playAction;
         private static int _playFrames;
         private static int _observedFrame = -1;
@@ -304,6 +306,7 @@ namespace Revolution.Editor
         /// 这张工单也不会被反复执行。
         /// </summary>
 
+        /// <summary>在 Editor 主线程更新心跳、公布当前活动订阅并推进已接收的动作。</summary>
         private static void Update()
         {
             double now = EditorApplication.timeSinceStartup;
@@ -323,6 +326,8 @@ namespace Revolution.Editor
                         compilationFailed = EditorUtility.scriptCompilationFailed,
                         scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path,
                         batchMode = Application.isBatchMode, activityRecording = RevAutomationActivity.IsRecording, activeRequest = _active?.id, memoryUrl = RevAutomationHttp.Url,
+                        activityGeneration = RevAutomationActivity.RecordingGeneration,
+                        runtimeCatalogRevision = EditorApplication.isPlaying ? RevRuntimeAutomation.CatalogRevision : null,
                         memoryRequired = !Application.isBatchMode
                     });
                 }

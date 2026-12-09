@@ -129,7 +129,9 @@ class Server:
             raise ValueError("Tool arguments must be an object")
         if name == "rev_discover":
             validate(arguments, DISCOVER_SCHEMA)
-            result = self.hub.discover(token)
+            selection = arguments.get("target")
+            discover_target = getattr(self.hub, "discover_target", None)
+            result = discover_target(selection, token) if selection and discover_target else self.hub.discover(token)
             if not arguments.get("full") or any(key != "full" for key in arguments):
                 target, query = arguments.get("target"), arguments.get("query", "").casefold()
                 def matches(spec, kind):
@@ -228,6 +230,7 @@ class Server:
             self.reply(ident, result, error=rpc_error)
 
     def serve(self):
+        """处理 stdio 请求。业务工作线程退出后再限时冲刷活动队列。"""
         worker = threading.Thread(target=self.worker, name="RevMCP.Worker", daemon=True); worker.start()
         try:
             while True:
@@ -284,3 +287,6 @@ class Server:
                     token.set()
             self.work.put(None)
             worker.join(timeout=10)
+            activity = getattr(self.hub, "activity", None)
+            if activity is not None:
+                activity.close()

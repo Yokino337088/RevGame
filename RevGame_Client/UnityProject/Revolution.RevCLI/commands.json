@@ -232,9 +232,10 @@
         "page",
         "query",
         "targetFilter",
-        "stateFilter"
+        "stateFilter",
+        "close"
       ],
-      "description": "打开 RevMCP 活动窗口并设置页签和筛选",
+      "description": "打开或关闭 RevMCP 活动窗口，打开时可设置页签和筛选",
       "environment": "live",
       "readOnly": false
     },
@@ -695,7 +696,8 @@
     {
       "id": "gm.exec",
       "keys": [
-        "command"
+        "command",
+        "catalogRevision"
       ],
       "description": "执行一条 GM；高危指令需要 confirm",
       "environment": "live"
@@ -1708,7 +1710,8 @@
       "id": "runtime.call",
       "keys": [
         "runtimeAction",
-        "argumentsJson"
+        "argumentsJson",
+        "catalogRevision"
       ],
       "description": "调用显式注册的游戏能力；参数由其 JSON Schema 验证",
       "environment": "play",
@@ -1871,6 +1874,13 @@
         "script"
       ],
       "description": "把已编译的脚本（Assets 下 .cs 路径）挂到场景对象并支持 Undo，返回组件 id，随后用 component.set 连字段",
+      "environment": "edit",
+      "readOnly": false
+    },
+    {
+      "id": "editor.reload-domain",
+      "keys": [],
+      "description": "编辑态请求重载脚本域，等心跳 domainId 变化",
       "environment": "edit",
       "readOnly": false
     },
@@ -2865,6 +2875,7 @@
     "validateOnly": "boolean",
     "dryRun":"bool",
     "floating": "bool",
+    "close": "bool",
     "page": "int",
     "targetFilter": "int",
     "stateFilter": "int",
@@ -2873,6 +2884,7 @@
     "scene": "string",
     "path": "string",
     "command": "string",
+    "catalogRevision": "string",
     "configJson": "string",
     "userConfigJson": "string",
     "baseline": "string",

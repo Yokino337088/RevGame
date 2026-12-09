@@ -17,7 +17,10 @@ def run(hub, plan, cancel=None):
         raise RevError("finally must be an array")
     if not isinstance(plan.get("intent", ""), str) or len(plan.get("intent", "")) > 512:
         raise RevError("intent requires a string of at most 512 characters")
-    catalog = hub.discover(cancel)
+    targets = {step.get("target") for step in [*plan["steps"], *plan.get("finally", [])]
+               if isinstance(step, dict) and isinstance(step.get("target"), str)}
+    discover_for_plan = getattr(hub, "discover_for_plan", None)
+    catalog = discover_for_plan(targets, cancel) if discover_for_plan else hub.discover(cancel)
     known = {(s["target"], s["id"]): s for s in catalog["actions"]}
     known.update({("gm", c["name"]): c for c in catalog["commands"]})
     ids = set()

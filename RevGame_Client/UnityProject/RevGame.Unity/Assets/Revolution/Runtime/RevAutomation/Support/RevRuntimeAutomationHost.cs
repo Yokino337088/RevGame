@@ -9,6 +9,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Revolution
@@ -38,6 +39,8 @@ namespace Revolution
         private readonly Dictionary<string, Job> _jobs = new Dictionary<string, Job>(StringComparer.Ordinal);
         private readonly object _gate = new object();
         private readonly RevAutomationMemoryJobs _memory = new RevAutomationMemoryJobs();
+        /// <summary>运行时关闭时结束尚未完成的 HTTP 等待。</summary>
+        private readonly CancellationTokenSource _httpShutdown = new CancellationTokenSource();
         private HttpListener _listener;
         private Thread _thread;
         private Job _active;
@@ -92,6 +95,7 @@ namespace Revolution
                 endpoint["launchId"] = androidLaunchId ?? (Environment.GetEnvironmentVariable("REV_AUTOMATION_LAUNCH_ID") ?? "");
                 endpoint["buildId"] = Application.buildGUID;
                 endpoint["memoryJobs"] = true;
+                endpoint["completionWait"] = true;
                 if (androidLaunchId == null)
                 {
                     host.PublishEndpoint(endpoint);
@@ -211,6 +215,7 @@ namespace Revolution
             return true;
         }
 #endif
+        /// <summary>在非 Unity 主线程接收回环请求，等待工单时释放处理线程。</summary>
         private void Accept()
         {
             // HttpListener.GetContext 是阻塞等待，因此放后台线程；这里绝不调用 Unity API。
@@ -222,11 +227,16 @@ namespace Revolution
                 catch (HttpListenerException) { break; } catch (ObjectDisposedException) { break; }
                 if (Interlocked.Increment(ref _connections) > 16)
                 { Interlocked.Decrement(ref _connections); Send(context, 503, "{\"success\":false,\"error\":\"ConnectionLimit\"}"); continue; }
-                ThreadPool.QueueUserWorkItem(_ => { try { Handle(context); } finally { Interlocked.Decrement(ref _connections); } });
+                ThreadPool.QueueUserWorkItem(async _ =>
+                {
+                    try { await Handle(context).ConfigureAwait(false); }
+                    finally { Interlocked.Decrement(ref _connections); }
+                });
             }
         }
         /// <summary>校验本机凭据和会话后接单、返回结果或流式交付临时截图。</summary>
-        private void Handle(HttpListenerContext context)
+        /// <summary>验证并处理 Player 工单。完成通知等待原 ID，取消仍使用独立请求。</summary>
+        private async Task Handle(HttpListenerContext context)
         {
             // 认证、session、参数解析都是纯数据工作，可以留在后台线程。
             // POST 返回 202 仅表示“已接单”，真正成功必须等 GET /jobs/<id> 的最终 success。
@@ -290,8 +300,13 @@ namespace Revolution
                     Job job;
                     lock (_gate) { _jobs.TryGetValue(id, out job); }
                     if (req.HttpMethod == "DELETE" && job != null) { job.Cancelled = true; _memory.Cancel(id); }
-                    string response = _memory.Response(id, _session);
-                    Send(context, response == null ? 404 : 200, response ?? "{\"success\":false,\"error\":\"JobNotFound\"}"); return;
+                    int wait = req.HttpMethod == "GET" ? RevAutomationMemoryJobs.ParseWait(req.QueryString["waitMs"]) : 0;
+                    string response = await _memory.WaitResponse(id, _session, wait, _httpShutdown.Token).ConfigureAwait(false);
+                    if (!_httpShutdown.IsCancellationRequested)
+                    {
+                        Send(context, response == null ? 404 : 200, response ?? "{\"success\":false,\"error\":\"JobNotFound\"}");
+                    }
+                    return;
                 }
                 Send(context, 404, "{\"success\":false,\"error\":\"RouteNotFound\"}");
             }
@@ -445,6 +460,7 @@ namespace Revolution
             {
                 try
                 {
+                    _httpShutdown.Cancel();
                     _listener?.Close();
                     if (_thread?.IsAlive == true)
                     {

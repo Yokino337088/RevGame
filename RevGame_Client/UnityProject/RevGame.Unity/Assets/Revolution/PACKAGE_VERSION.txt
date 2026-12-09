@@ -14,9 +14,9 @@
 #     · PACKAGE_VERSION.txt（本文件）
 # ============================================================
 
-commit      = bf21c21603ed51dd27223108ac8588574ad2c4fb
-short       = bf21c21
-date        = 2026-12-09 19:59
-source      = bf21c21603ed51dd27223108ac8588574ad2c4fb（Revolution 仓库 package 分支）
-previous    = b13ed0b66f373442cf920dace028c665c4c94936
+commit      = ffc2de4ce3cf30e20b122df3b8ec8928d677045b
+short       = ffc2de4
+date        = 2026-12-09 21:13
+source      = ffc2de4ce3cf30e20b122df3b8ec8928d677045b（Revolution 仓库 package 分支）
+previous    = bf21c21603ed51dd27223108ac8588574ad2c4fb
 updated_by  = tools/sync-framework.ps1

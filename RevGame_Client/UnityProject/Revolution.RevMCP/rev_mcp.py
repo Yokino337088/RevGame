@@ -84,7 +84,8 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     visible = result if args.full else summarize(result)
-    print(json.dumps(visible, ensure_ascii=False, indent=2, allow_nan=False) if args.full else compact_json(visible))
+    print(json.dumps(visible, ensure_ascii=False, indent=2, allow_nan=False) if args.full else compact_json(visible), flush=True)
+    hub.activity.close()
     return 0 if result.get("success") else 1
 
 

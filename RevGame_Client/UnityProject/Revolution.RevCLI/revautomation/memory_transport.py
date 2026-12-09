@@ -66,7 +66,8 @@ def ready(client, session, deadline, cancel):
             info = credentials(client)
             if info["sessionId"] != session:
                 raise RevError("Editor 会话已变化，请重新发起请求")
-            request(info, "GET", "/health")
+            if not info.get("completionWait"):
+                request(info, "GET", "/health")
             return info
         except OSError:
             time.sleep(.1)
@@ -143,6 +144,14 @@ def decode_result(client, ident, response, info):
     return response
 
 
+def result_path(path, wait_supported, remaining, cancellable=False):
+    """保留精确的工单路径。分段等待让客户端能及时检查取消与整个调用的截止时间。"""
+    if not wait_supported:
+        return path
+    wait = max(0, min(250 if cancellable else 1000, int(remaining * 1000)))
+    return f"{path}?waitMs={wait}"
+
+
 def call(client, payload, cancel=None, *, detach=False):
     """普通请求通过内存领取结果，后台请求仅在跨进程查询必要时创建身份回执。"""
     ident = payload["id"]
@@ -154,6 +163,8 @@ def call(client, payload, cancel=None, *, detach=False):
     if detach:
         # 先保存身份，哪怕 POST 回执断线也能查询原工单；不保存凭据、正文和动作结果。
         receipt = write_receipt(client, payload)
+    path = "/jobs/" + ident
+    uncertain_until = None
     # POST 出错时业务状态可能未知；不转文件桥、不再次 POST，以免动作执行两遍。
     try:
         accepted = request(info, "POST", "/call", payload)
@@ -164,8 +175,11 @@ def call(client, payload, cancel=None, *, detach=False):
             raise RevError(f"{exc}，临时回执清理失败：{failure['jobCleanupError']}") from exc
         raise
     except OSError as exc:
-        raise RevError(f"内存请求提交结果未知：{ident}；未切换通道或重发，请先检查日志。{exc}") from None
-    if not accepted.get("success") or accepted.get("id") != ident:
+        if detach or not info.get("completionWait"):
+            raise RevError(f"内存请求提交结果未知：{ident}；可查询原请求，工具未重发。{exc}") from None
+        # 提交响应断线时可能已被 Unity 接收。只查原 ID；找不到时报告未知而不再提交。
+        uncertain_until = min(deadline, time.monotonic() + 2)
+    if uncertain_until is None and (not accepted.get("success") or accepted.get("id") != ident):
         raise RevError(f"Editor HTTP 提交回执不匹配：{ident}；请查询原工单。")
     if detach:
         return dict(success=True, accepted=True, pending=True, id=ident, transport="http-memory", receipt=str(receipt))
@@ -173,6 +187,8 @@ def call(client, payload, cancel=None, *, detach=False):
         while True:
             if cancel is not None and cancel.is_set():
                 raise RevCancelled("请求取消：" + ident)
+            if uncertain_until is not None and time.monotonic() >= uncertain_until:
+                raise RevError(f"内存请求提交结果未知：{ident}；可查询原请求，工具未重发。")
             if time.monotonic() >= deadline:
                 if payload["action"] == "build.player":
                     # BuildPipeline 在主线程同步运行。等待已过期时保留可查询的身份，
@@ -187,20 +203,30 @@ def call(client, payload, cancel=None, *, detach=False):
                 if current["sessionId"] != info["sessionId"]:
                     raise RevError("Editor 已重新启动，原内存结果不可恢复；未自动重放：" + ident)
                 info = current
-                response = request(info, "GET", "/jobs/" + ident)
+                started = time.monotonic()
+                until = min(deadline, uncertain_until) if uncertain_until is not None else deadline
+                remaining = until - started
+                get_path = result_path(path, info.get("completionWait"), remaining, cancel is not None)
+                response = request(info, "GET", get_path, timeout=max(.05, min(5, remaining + .25)))
+                uncertain_until = None
                 if not response.get("pending"):
                     if response.get("error") == "ResultExpired":
                         raise RevError(response.get("message"))
                     response = decode_result(client, ident, response, info)
                     acknowledge(info, ident)
                     return response
+                if info.get("completionWait") and time.monotonic() - started >= .02:
+                    continue
+            except EditorHttpError as exc:
+                if exc.status != 503 and not (exc.status == 404 and uncertain_until is not None):
+                    raise
             except OSError:
                 # Unity 重载短暂关闭 listener：只等待同一个请求的 GET，不能重新提交。
                 pass
             time.sleep(.02)
     except (RevCancelled, TimeoutError, KeyboardInterrupt):
         try:
-            request(info, "DELETE", "/jobs/" + ident)
+            request(info, "DELETE", path, timeout=.5)
         except (OSError, RevError):
             pass
         raise
@@ -215,6 +241,7 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
     deadline = time.monotonic() + client.timeout
     path = "/jobs/" + ident
     while True:
+        waited = False
         try:
             info = credentials(client)
             if info["sessionId"] != receipt["sessionId"]:
@@ -223,7 +250,9 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
                     raise RevError(f"Editor 会话已更换，临时回执清理失败：{failure['jobCleanupError']}")
                 raise RevError("Editor 会话已更换，无法在新会话查询旧工单：" + ident)
             remaining = max(.05, min(5, deadline - time.monotonic()))
-            result = decode_result(client, ident, request(info, "GET", path, timeout=remaining), info)
+            started = time.monotonic()
+            get_path = result_path(path, wait and not cancel and info.get("completionWait"), remaining)
+            result = decode_result(client, ident, request(info, "GET", get_path, timeout=remaining + .25), info)
             result["action"] = receipt.get("action")
             if cancel and result.get("pending"):
                 cancelled = request(info, "DELETE", path, timeout=remaining)
@@ -234,11 +263,13 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
                 return consume_receipt(receipt_file, result)
             if not wait:
                 return result
+            waited = bool(info.get("completionWait")) and time.monotonic() - started >= .02
         except EditorHttpError as exc:
             if exc.status == 404:
                 return consume_receipt(receipt_file, dict(success=False, error="JobNotFound", id=ident,
                     action=receipt.get("action"), transport="http-memory", message="编辑器没有保留该请求。请核对业务状态。"))
-            raise
+            if exc.status != 503 or not wait or cancel:
+                raise
         except OSError as exc:
             if cancel:
                 raise RevError(f"取消回执未知：{ident}；请先查询原工单。{exc}") from None
@@ -249,4 +280,5 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
         if remaining <= 0:
             return dict(success=False, error="WaitTimeout", id=ident, pending=True, transport="http-memory",
                         message="等待期限已到。可继续查询原工单。")
-        time.sleep(min(.2, remaining))
+        if not waited:
+            time.sleep(min(.2, remaining))

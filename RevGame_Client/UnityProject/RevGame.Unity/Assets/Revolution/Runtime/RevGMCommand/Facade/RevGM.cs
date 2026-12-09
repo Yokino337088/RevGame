@@ -45,6 +45,8 @@ namespace Revolution
 
         /// <summary>总开关：置 false 后 <see cref="Execute"/> 一律拒绝（注册仍保留，便于再打开）</summary>
         public static bool Enabled { get; set; } = true;
+        /// <summary>为运行时自动化目录提供命令注册代际。</summary>
+        internal static int CatalogRevision => Registry.Revision;
 
         /// <summary>已注册的命令数量</summary>
         public static int Count => Registry.Count;

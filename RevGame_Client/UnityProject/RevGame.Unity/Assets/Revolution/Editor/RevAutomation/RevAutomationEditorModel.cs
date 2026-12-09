@@ -21,6 +21,8 @@ namespace Revolution.Editor
         public string target, mode = "Single", text;
         public int offset, limit = 200, index, port = 18766;
         public string runtimeAction, argumentsJson;
+        /// <summary>客户端使用的运行时签名目录代际，留空兼容旧客户端。</summary>
+        public string catalogRevision;
         public string space = "local";
         public float[] position, eulerAngles, localScale;
         public bool additive, includeInactive = true, worldPositionStays = true;

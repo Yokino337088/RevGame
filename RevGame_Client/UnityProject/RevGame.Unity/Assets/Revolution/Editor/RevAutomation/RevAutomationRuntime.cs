@@ -93,10 +93,12 @@ namespace Revolution.Editor
         public static object Stop(RevAutomationRequest request) { RevRuntimeAutomation.Stop(); return new RevAutomationActions.RevAutomationText("运行时服务已停止"); }
         [RevAutomationAction("runtime.capabilities", Environment = "play", Keys = new string[0], Description = "游戏本局实际注册的 GM 参数契约与自定义能力")]
         public static object Capabilities(RevAutomationRequest request) => RevRuntimeAutomation.Capabilities();
-        [RevAutomationAction("runtime.call", Environment = "play", Keys = new[] { "runtimeAction", "argumentsJson" }, Description = "调用显式注册的游戏能力；参数由其 JSON Schema 验证")]
+        /// <summary>在调用真实运行时入口前检查目录代际并按 Schema 校验参数。</summary>
+        [RevAutomationAction("runtime.call", Environment = "play", Keys = new[] { "runtimeAction", "argumentsJson", "catalogRevision" }, Description = "调用显式注册的游戏能力；参数由其 JSON Schema 验证")]
         public static object Call(RevAutomationRequest request)
         {
             var p = RevAutomationEditorOptions.Read(request);
+            RevRuntimeAutomation.RequireCatalogRevision(p.catalogRevision);
             return Wrap(RevRuntimeAutomation.Invoke(p.runtimeAction, p.argumentsJson ?? "{}", request.confirm));
         }
         [RevAutomationAction("runtime.state", Environment = "play", Keys = new string[0], Description = "当前场景、框架域/服务/UI 状态与面板列表")]

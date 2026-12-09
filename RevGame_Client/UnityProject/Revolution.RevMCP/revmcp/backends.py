@@ -22,7 +22,7 @@ import uuid
 from revautomation.client import RevClient, RevError, RevCancelled, read_json
 from revautomation.cli import editor_outcome, validate_action
 from .schema import validate, check_schema, object_schema
-from .activity import Activity, safe_text
+from .activity import Activity, ActivityPublisher, safe_text
 from .reporting import check_output_path, workspace_for
 from revautomation import frame, memory_transport, player
 from revautomation.media import consume_runtime_capture, MAX_PNG_BYTES
@@ -87,12 +87,21 @@ class RuntimeClient:
         self.request("POST", "/call", body)
         started = time.monotonic()
         deadline = started + self.timeout
+        wait_supported = self.endpoint.get("completionWait") is True
         polls = 0
         try:
             while True:
                 if cancel is not None and cancel.is_set():
                     raise RevCancelled("Runtime request cancelled: " + request_id)
-                response = self.request("GET", "/jobs/" + request_id)
+                polling = time.monotonic()
+                path = memory_transport.result_path("/jobs/" + request_id, wait_supported, deadline - polling, cancel is not None)
+                try:
+                    response = self.request("GET", path)
+                except OSError:
+                    if not wait_supported or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(.02)
+                    continue
                 if not response.get("pending"):
                     if response.get("id") != request_id or response.get("sessionId") != self.endpoint["sessionId"]:
                         raise RevError("Runtime response identity mismatch")
@@ -106,6 +115,8 @@ class RuntimeClient:
                     return response
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Runtime timeout; inspect job " + request_id)
+                if wait_supported and time.monotonic() - polling >= .02:
+                    continue
                 # 短操作不白等固定80ms；长作业退让到50ms，仍只GET原工单。
                 polls += 1
                 cadence = .005 if polls == 1 else .02 if time.monotonic() - started < .3 else .05
@@ -240,40 +251,66 @@ class Hub:
         self.manifest = read_json(Path(cli_root) / "commands.json")
         self.known = {s["id"]: s for s in self.manifest["actions"]}
         # 活动窗口负责消费。关闭时跳过 Agent 日志，也不会退回逐进程 JSONL。
-        self.activity = Activity(self._publish_activity, self._activity_enabled)
+        self.activity = Activity(enabled=self._activity_subscription, dispatcher=ActivityPublisher(self._publish_activity))
         self._editor_catalog = None
         self._editor_catalog_key = None
         self._editor_catalog_until = 0.0
+        self._runtime_catalog = None
 
-    def _activity_enabled(self):
-        """读取目标 Editor 心跳，离线、旧版本与未订阅时都跳过日志。"""
+    def _activity_subscription(self):
+        """从本机心跳捕获会话、脚本域与窗口代际，所有终态继续归到同一订阅。"""
         endpoint = self.editor.endpoint() if self.editor else None
-        return bool(endpoint and endpoint.get("activityRecording") is True)
+        if not endpoint or endpoint.get("activityRecording") is not True or not endpoint.get("sessionId"):
+            return None
+        return endpoint["sessionId"], endpoint.get("domainId"), endpoint.get("activityGeneration")
 
-    def _publish_activity(self, row):
-        """通过同一工程已认证的回环通道上报，失败不写磁盘也不重放。"""
+    def _publish_activity(self, subscription, rows):
+        """仅后台线程使用，向仍订阅的同一 Editor 批量发送，兼容单条 HTTP 上报的旧桥。"""
+        if self._activity_subscription() != subscription:
+            return
         info = memory_transport.credentials(self.editor)
-        memory_transport.request(info, "POST", "/activity", row, timeout=.25)
+        session, domain, generation = subscription
+        if info.get("sessionId") != session:
+            return
+        if info.get("activityBatch") and domain is not None and generation is not None:
+            memory_transport.request(info, "POST", "/activity/batch",
+                                     dict(domainId=domain, generation=generation, entries=rows), timeout=.25)
+            return
+        for row in rows:
+            memory_transport.request(info, "POST", "/activity", row, timeout=.25)
 
     def _editor_key(self):
+        """目录缓存只在相同进程、域和运行状态下复用。"""
         endpoint = self.editor.endpoint() if self.editor else None
         if not endpoint:
             return None
         return tuple(endpoint.get(key) for key in
-                     ("sessionId", "domainId", "playing", "paused", "compiling", "updating", "compilationFailed"))
+                     ("sessionId", "domainId", "playing", "paused", "compiling", "updating", "compilationFailed", "runtimeCatalogRevision"))
 
     def _catalog(self, target, cancel=None):
-        """编辑器只发现编辑器；短缓存不缓存业务状态，也不能跨会话复用。"""
+        """先选单一真实目录。Editor Play 的游戏和 GM 共用带注册代际的签名快照。"""
         if cancel is not None and cancel.is_set():
             raise RevCancelled("Capability lookup cancelled")
         if target == "cli":
             return dict(success=True, actions=player.specs() + frame.specs() + external_specs(self.external_manifest), commands=[], unavailable=[])
-        if target != "editor":
-            return self.discover(cancel)
         key = self._editor_key()
+        if target in ("game", "gm"):
+            cacheable = not self.runtime_endpoint and key is not None and key[2] is True and bool(key[-1])
+            if cacheable and self._runtime_catalog is not None:
+                previous, expiry, result = self._runtime_catalog
+                if previous == key and time.monotonic() < expiry:
+                    return result
+            result = self.discover_target("game", cancel)
+            if cacheable and not result["unavailable"] and result.get("runtimeCatalogRevision") == key[-1]:
+                self._runtime_catalog = key, time.monotonic() + 2.0, result
+            return result
+        if target != "editor":
+            return self.discover_target(target, cancel)
+        if key is not None:
+            key = key[:-1]
         if self._editor_catalog is not None and key is not None and key == self._editor_catalog_key and time.monotonic() < self._editor_catalog_until:
             return self._editor_catalog
-        result = self.discover(cancel, editor_only=True)
+        result = self.discover_target("editor", cancel)
         if key is not None and not result["unavailable"]:
             self._editor_catalog, self._editor_catalog_key = result, key
             self._editor_catalog_until = time.monotonic() + 2.0
@@ -281,7 +318,7 @@ class Hub:
             self._editor_catalog = None
         return result
 
-    def game_call(self, action, arguments, confirm=False, cancel=None):
+    def game_call(self, action, arguments, confirm=False, cancel=None, revision=None):
         """向已绑定的 Player 或 Editor 转交动作，并保留实际 MCP 来源。"""
         if self.runtime_endpoint:
             runtime = RuntimeClient(self.runtime_endpoint, self.timeout, getattr(self.activity.context, "values", {}))
@@ -292,8 +329,13 @@ class Hub:
         if not self.editor:
             raise RevError("Configure --project or --runtime-endpoint")
         if action == "gm.exec":
-            return self.editor.call(action, arguments, confirm, cancel=cancel)
-        return self.editor.call("runtime.call", {"runtimeAction": action, "argumentsJson": json.dumps(arguments, ensure_ascii=False)}, confirm, cancel=cancel)
+            editor_action, payload = action, dict(arguments)
+        else:
+            editor_action = "runtime.call"
+            payload = {"runtimeAction": action, "argumentsJson": json.dumps(arguments, ensure_ascii=False)}
+        if revision:
+            payload["catalogRevision"] = revision
+        return self.editor.call(editor_action, payload, confirm, cancel=cancel)
 
     def report_android_plan(self, result):
         """向安卓接线器补充实际入口、断言和收尾状态，旁路失败不修改测试结果。"""
@@ -315,11 +357,17 @@ class Hub:
             pass
 
     def discover(self, cancel=None, editor_only=False):
-        self._editor_catalog = None
+        """显式完整发现保留旧入口，按需要可单独发现某一目标。"""
+        return self.discover_target("editor" if editor_only else None, cancel)
+
+    def discover_target(self, target, cancel=None):
+        """只读取目标涉及的实时目录。游戏和 GM 同源，CLI 能力无需往返 Unity。"""
         # 编辑模式没有游戏能力时仍可返回 Editor 能力，并把缺项放进 unavailable。
         # 不能拿 commands.json 里的离线说明冒充目标工程已经安装的工具。
-        result = dict(success=True, actions=player.specs() + frame.specs(), commands=[], unavailable=[])
-        if self.editor:
+        result = dict(success=True, actions=[], commands=[], unavailable=[])
+        if target in (None, "cli"):
+            result["actions"].extend(player.specs() + frame.specs() + external_specs(self.external_manifest))
+        if self.editor and target in (None, "editor"):
             try:
                 response = self.editor.call("editor.capabilities", {}, cancel=cancel)
                 if not response.get("success"):
@@ -334,7 +382,7 @@ class Hub:
                 if isinstance(exc, RevCancelled):
                     raise
                 result["unavailable"].append(dict(target="editor", reason=str(exc)))
-        if editor_only:
+        if target not in (None, "game", "gm"):
             return result
         try:
             response = self.game_call("runtime.capabilities", {}, cancel=cancel)
@@ -343,11 +391,23 @@ class Hub:
             data = response["data"]
             result["actions"].extend(dict(a, target="game") for a in data["actions"])
             result["commands"] = data["commands"] if data.get("gmEnabled") else []
+            if not self.runtime_endpoint and isinstance(data.get("catalogRevision"), str):
+                result["runtimeCatalogRevision"] = data["catalogRevision"]
         except (OSError, RevError, TimeoutError) as exc:
             if isinstance(exc, RevCancelled):
                 raise
             result["unavailable"].append(dict(target="game", reason=str(exc)))
-        result["actions"].extend(external_specs(self.external_manifest))
+        return result
+
+    def discover_for_plan(self, targets, cancel=None):
+        """只读计划实际用到的目录；快照用于预校验，执行仍走 Unity 的真实注册表。"""
+        selected = set("game" if target == "gm" else target for target in targets)
+        result = dict(success=True, actions=[], commands=[], unavailable=[])
+        for target in ("editor", "game", "cli"):
+            if target in selected:
+                catalog = self._catalog(target, cancel)
+                for field in ("actions", "commands", "unavailable"):
+                    result[field].extend(catalog[field])
         return result
 
     def call(self, target, action, arguments=None, confirm=False, cancel=None, catalog=None):
@@ -364,10 +424,13 @@ class Hub:
             response = self._call(target, action, arguments, confirm, cancel, catalog)
         except (Exception, KeyboardInterrupt) as exc:
             self._editor_catalog = None
+            self._runtime_catalog = None
             self.activity.finish(ticket, error=exc)
             raise
         if not spec.get("readOnly") or not response.get("success"):
             self._editor_catalog = None
+        if not response.get("success"):
+            self._runtime_catalog = None
         self.activity.finish(ticket, response)
         return response
 
@@ -380,7 +443,9 @@ class Hub:
                 raise RevError("GM is not currently registered: " + action)
             if command.get("highRisk") and not confirm:
                 raise RevError("High-risk GM requires confirm=true")
-            return self.game_call("gm.exec", {"command": gm_line(command, arguments)}, confirm, cancel)
+            revision = catalog.get("runtimeCatalogRevision")
+            return self.game_call("gm.exec", {"command": gm_line(command, arguments)}, confirm, cancel,
+                                  **({"revision": revision} if revision else {}))
         spec = next((s for s in catalog["actions"] if s["target"] == target and s["id"] == action), None)
         if spec is None:
             raise RevError(f"Capability not currently available: {target}/{action}")
@@ -393,7 +458,8 @@ class Hub:
             return editor_outcome(action, self.editor.call(action, arguments, confirm, cancel=cancel))
         validate(arguments, spec["inputSchema"])
         if target == "game":
-            return self.game_call(action, arguments, confirm, cancel)
+            revision = catalog.get("runtimeCatalogRevision")
+            return self.game_call(action, arguments, confirm, cancel, **({"revision": revision} if revision else {}))
         if target == "cli":
             if action in ("player.launch", "player.status", "player.stop"):
                 return player.execute(action, arguments, cancel)

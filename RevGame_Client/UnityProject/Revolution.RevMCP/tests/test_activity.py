@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT.parent / "Revolution.RevCLI")]
-from revmcp.activity import Activity
+from revmcp.activity import Activity, ActivityPublisher
 from revmcp.backends import Hub
 from revmcp.workflow import run
 from revmcp.schema import object_schema
@@ -52,6 +52,103 @@ class ActivityTests(unittest.TestCase):
         activity.finish(ticket, dict(success=True))
         self.assertEqual(activity.last_error, "listener closed")
 
+    def test_blocked_activity_transport_does_not_delay_finish(self):
+        """开始事件进入堵塞的发送端时，业务仍能产生终态，并在解除阻塞后按原 ID 发出。"""
+        sending, release, finished = threading.Event(), threading.Event(), threading.Event()
+        received = []
+
+        def send(subscription, rows):
+            """锁住首个 HTTP 批次，保留所有收到的订阅与事件。"""
+            sending.set()
+            release.wait(3)
+            received.extend((subscription, row) for row in rows)
+
+        publisher = ActivityPublisher(send)
+        subscription = ("session", "domain", 2)
+        activity = Activity(enabled=lambda: subscription, dispatcher=publisher)
+        self.addCleanup(activity.close)
+        ticket = activity.start("editor", "editor.status")
+
+        def complete():
+            """主链路在 HTTP 被卡住时返回。"""
+            activity.finish(ticket, dict(success=True))
+            finished.set()
+
+        try:
+            self.assertTrue(sending.wait(1))
+            thread = threading.Thread(target=complete, daemon=True)
+            thread.start()
+            self.assertTrue(finished.wait(.5))
+        finally:
+            release.set()
+        activity.close()
+        self.assertEqual([row["state"] for _, row in received], ["Running", "Succeeded"])
+        self.assertEqual({row["id"] for _, row in received}, {ticket[0]["id"]})
+        self.assertEqual({owner for owner, _ in received}, {subscription})
+
+    def test_publisher_bounds_queue_and_batches_same_subscription(self):
+        """堵塞时最多保留配置数量的待发事件，切换订阅后不会把两批混在一起。"""
+        sending, release = threading.Event(), threading.Event()
+        received = []
+
+        def send(subscription, rows):
+            """第一个批次占用发送线程，后续入队在主线程快速完成。"""
+            sending.set()
+            release.wait(3)
+            received.append((subscription, rows))
+
+        publisher = ActivityPublisher(send)
+        publisher.CAPACITY = 4
+        self.addCleanup(publisher.close)
+        publisher.submit("old", 0)
+        try:
+            self.assertTrue(sending.wait(1))
+            for value in range(1, 6):
+                publisher.submit("new" if value >= 3 else "old", value)
+            self.assertEqual(publisher.dropped, 1)
+        finally:
+            release.set()
+        publisher.close()
+        self.assertEqual(received, [("old", [0]), ("old", [2]), ("new", [3, 4, 5])])
+
+    def test_background_sender_negotiates_batch_and_drops_obsolete_subscription(self):
+        """新桥用一次批量 HTTP，旧桥仍用原路由，过期订阅不获取凭据也不发送。"""
+        hub = Hub(cli_root=ROOT.parent / "Revolution.RevCLI")
+        owner = ("session", "domain", 2)
+        rows = [{"state": "Running"}, {"state": "Succeeded"}]
+        with patch.object(hub, "_activity_subscription", return_value=owner), patch(
+                "revmcp.backends.memory_transport.credentials", return_value={"sessionId": "session", "activityBatch": True}
+        ) as credentials, patch("revmcp.backends.memory_transport.request") as request:
+            hub._publish_activity(("session", "domain", 1), rows)
+            credentials.assert_not_called()
+            hub._publish_activity(owner, rows)
+            self.assertEqual(request.call_args.args[1:4], ("POST", "/activity/batch",
+                {"domainId": "domain", "generation": 2, "entries": rows}))
+            credentials.return_value = {"sessionId": "session"}
+            request.reset_mock()
+            hub._publish_activity(owner, rows)
+            self.assertEqual([call.args[2] for call in request.call_args_list], ["/activity", "/activity"])
+
+    def test_failed_batch_is_not_replayed_and_does_not_stop_sender(self):
+        """HTTP 结果未知时跳过原批次，下一笔活动仍可被同一发送线程交付。"""
+        attempted = threading.Event()
+        sends = []
+
+        def send(_subscription, rows):
+            """第一次模拟连接中断，后续发送正常返回。"""
+            sends.append(rows)
+            if len(sends) == 1:
+                attempted.set()
+                raise ConnectionError("activity listener disconnected")
+
+        publisher = ActivityPublisher(send)
+        self.addCleanup(publisher.close)
+        publisher.submit("window", 1)
+        self.assertTrue(attempted.wait(1))
+        publisher.submit("window", 2)
+        publisher.close()
+        self.assertEqual(sends, [[1], [2]])
+
     def test_no_activity_files_or_publish_when_console_is_closed(self):
         """无人查看时，实际 Hub 调用跳过活动事件与所有默认文件输出。"""
         with tempfile.TemporaryDirectory() as folder, patch("revmcp.backends.workspace_for", return_value=Path(folder)):
@@ -60,6 +157,7 @@ class ActivityTests(unittest.TestCase):
                 with self.assertRaises(RevError):
                     hub.call("gm", "不存在", {}, catalog=dict(commands=[], actions=[]))
                 publish.assert_not_called()
+            self.assertIsNone(hub.activity.dispatcher._thread)
             self.assertEqual(list(Path(folder).iterdir()), [])
 
     def test_concurrent_agents_preserve_independent_activity_ids(self):

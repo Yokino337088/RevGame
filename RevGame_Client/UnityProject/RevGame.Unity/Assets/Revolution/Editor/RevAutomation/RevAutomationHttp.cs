@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 
@@ -19,6 +20,8 @@ namespace Revolution.Editor
         private static readonly object SubmissionGate = new object();
         private static HttpListener _listener;
         private static Thread _thread;
+        /// <summary>脚本域离开时唤醒旧连接上的等待者，由客户端在新域继续查原工单。</summary>
+        private static CancellationTokenSource _shutdown;
         private static string _token, _url, _session;
         private static bool _stopping;
         private static int _connections;
@@ -32,6 +35,7 @@ namespace Revolution.Editor
             AssemblyReloadEvents.beforeAssemblyReload += BeforeReload;
             EditorApplication.quitting += Quit;
         }
+        /// <summary>启动新的本机监听器，复用 Unity 进程会话并恢复跨域工单身份。</summary>
         public static void Start(string session)
         {
             if (Application.isBatchMode || Available) { return; }
@@ -47,6 +51,7 @@ namespace Revolution.Editor
                 catch (HttpListenerException) { listener.Close(); }
             }
             if (_listener == null) { return; }
+            _shutdown = new CancellationTokenSource();
             SessionState.SetInt("RevAutomation.Http.Port", port); _url = "http://127.0.0.1:" + port;
             Restore();
             _thread = new Thread(Accept) { IsBackground = true, Name = "RevAutomation.EditorHTTP" }; _thread.Start();
@@ -57,7 +62,7 @@ namespace Revolution.Editor
             if (!Available) { return; }
             RevAutomationBridge.WriteJson(Path.Combine(RevAutomationBridge.Root, "editor-http.json"), new Credentials
             { protocol = 1, url = _url, token = _token, sessionId = _session, project = Path.GetFullPath("."), pid = System.Diagnostics.Process.GetCurrentProcess().Id,
-                workRoot = RevAutomationBridge.HttpWorkRoot });
+                workRoot = RevAutomationBridge.HttpWorkRoot, activityBatch = true, completionWait = true });
         }
         /// <summary>本机客户端用于确认会话与定位临时产物的连接信息。</summary>
         [Serializable]
@@ -67,21 +72,76 @@ namespace Revolution.Editor
             public string url, token, sessionId, project;
             /// <summary>系统临时目录下属于当前 Editor 会话的工单产物目录。</summary>
             public string workRoot;
+            /// <summary>新版发送端可使用批量活动 HTTP 路由。旧客户端读取同一凭据时忽略此字段。</summary>
+            public bool activityBatch;
+            /// <summary>新版客户端可直接提交，并为原工单建立有期限的 HTTP 完成等待。</summary>
+            public bool completionWait;
         }
 
+        /// <summary>同一窗口订阅的一批 Agent 活动，解析后沿用单条发布的字段校验与脱敏。</summary>
+        [Serializable]
+        private sealed class ActivityBatch
+        {
+            /// <summary>客户端捕获活动时的脚本域标识。</summary>
+            public string domainId;
+            /// <summary>客户端捕获活动时的窗口订阅编号。</summary>
+            public int generation;
+            /// <summary>最多八条有序事件，开始与终态可共用同一个活动 ID。</summary>
+            public RevAutomationActivityEntry[] entries;
+        }
+
+        /// <summary>读取认证后的日志批次。旧域或旧窗口的事件直接忽略，业务工单通道不参与。</summary>
+        private static void HandleActivityBatch(HttpListenerContext context)
+        {
+            var request = context.Request;
+            if (request.ContentLength64 <= 0 || request.ContentLength64 > 1024 * 1024)
+            {
+                throw new ArgumentException("活动批次缺少长度或超过 1 MiB");
+            }
+            if (request.InputStream.CanTimeout)
+            {
+                request.InputStream.ReadTimeout = 1000;
+            }
+            using (var reader = new StreamReader(request.InputStream, Encoding.UTF8))
+            {
+                var batch = JsonUtility.FromJson<ActivityBatch>(reader.ReadToEnd());
+                if (batch?.entries == null || batch.entries.Length == 0 || batch.entries.Length > 8)
+                {
+                    throw new ArgumentException("活动批次需要 1 至 8 条事件");
+                }
+                if (!RevAutomationActivity.IsRecording || batch.domainId != RevAutomationBridge.DomainId ||
+                    batch.generation != RevAutomationActivity.RecordingGeneration)
+                {
+                    Send(context, 200, "{\"success\":true,\"recording\":false}");
+                    return;
+                }
+                foreach (var entry in batch.entries)
+                {
+                    RevAutomationActivity.PublishAgent(entry, batch.generation);
+                }
+            }
+            Send(context, 200, "{\"success\":true}");
+        }
+
+        /// <summary>接收 HTTP 请求并限制并发。等待工单期间异步让出处理线程。</summary>
         private static void Accept()
         {
+            var shutdown = _shutdown.Token;
             while (!_stopping)
             {
                 HttpListenerContext context;
                 try { context = _listener.GetContext(); }
                 catch (Exception e) when (e is HttpListenerException || e is ObjectDisposedException) { return; }
                 if (Interlocked.Increment(ref _connections) > 16) { Interlocked.Decrement(ref _connections); Send(context, 503, "{\"success\":false,\"error\":\"Busy\"}"); continue; }
-                ThreadPool.QueueUserWorkItem(_ => { try { Handle(context); } finally { Interlocked.Decrement(ref _connections); } });
+                ThreadPool.QueueUserWorkItem(async _ =>
+                {
+                    try { await Handle(context, shutdown).ConfigureAwait(false); }
+                    finally { Interlocked.Decrement(ref _connections); }
+                });
             }
         }
         /// <summary>检查本机身份与会话后分发请求，活动上报直接入账，无需创建 Unity 工单。</summary>
-        private static void Handle(HttpListenerContext context)
+        private static async Task Handle(HttpListenerContext context, CancellationToken shutdown)
         {
             try
             {
@@ -90,6 +150,11 @@ namespace Revolution.Editor
                     request.Headers["Authorization"] != "Bearer " + _token) { Send(context, 401, "{\"success\":false,\"error\":\"Unauthorized\"}"); return; }
                 if (request.Headers["X-Rev-Session"] != _session) { Send(context, 409, "{\"success\":false,\"error\":\"SessionChanged\"}"); return; }
                 string path = request.Url.AbsolutePath;
+                if (path == "/activity/batch" && request.HttpMethod == "POST")
+                {
+                    HandleActivityBatch(context);
+                    return;
+                }
                 if (path == "/health" && request.HttpMethod == "GET") { Send(context, 200, "{\"success\":true,\"transport\":\"http-memory\"}"); return; }
                 if (path == "/activity" && request.HttpMethod == "POST")
                 {
@@ -150,7 +215,15 @@ namespace Revolution.Editor
                     if (ack && request.HttpMethod == "POST") { Send(context, 200, RevAutomationJson.Write(new Dictionary<string, object> { ["success"] = Jobs.Ack(id) })); return; }
                     if (request.HttpMethod == "DELETE") { Send(context, 200, RevAutomationJson.Write(new Dictionary<string, object> { ["success"] = Jobs.Cancel(id) })); return; }
                     if (request.HttpMethod == "GET")
-                    { string result = Jobs.Response(id, _session); Send(context, result == null ? 404 : 200, result ?? "{\"success\":false,\"error\":\"JobNotFound\"}"); return; }
+                    {
+                        int wait = RevAutomationMemoryJobs.ParseWait(request.QueryString["waitMs"]);
+                        string result = await Jobs.WaitResponse(id, _session, wait, shutdown).ConfigureAwait(false);
+                        if (!shutdown.IsCancellationRequested)
+                        {
+                            Send(context, result == null ? 404 : 200, result ?? "{\"success\":false,\"error\":\"JobNotFound\"}");
+                        }
+                        return;
+                    }
                 }
                 Send(context, 404, "{\"success\":false,\"error\":\"RouteNotFound\"}");
             }
@@ -182,6 +255,7 @@ namespace Revolution.Editor
             {
                 _stopping = true;
             }
+            _shutdown?.Cancel();
             _listener.Close(); _thread?.Join(500); _listener = null;
             var jobs = Jobs.Snapshot();
             int responseBudget = 256 * 1024;
@@ -233,8 +307,10 @@ namespace Revolution.Editor
                 { Jobs.Complete(job.id, JsonUtility.ToJson(new RevAutomationResponse { id = job.id, success = false, error = "InterruptedByReload", message = "排队请求被重载中断，没有自动重放" })); }
             }
         }
+        /// <summary>退出时结束已有 HTTP 等待并回收本进程的连接凭据。</summary>
         private static void Quit()
         {
+            _shutdown?.Cancel();
             _stopping = true; _listener?.Close(); _thread?.Join(500);
             string credential = Path.Combine(RevAutomationBridge.Root, "editor-http.json");
             if (File.Exists(credential)) { File.Delete(credential); }

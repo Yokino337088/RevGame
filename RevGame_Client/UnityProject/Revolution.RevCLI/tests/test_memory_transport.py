@@ -21,6 +21,8 @@ class Handler(BaseHTTPRequestHandler):
     mode = "normal"
     gets = 0
     deletes = 0
+    health = 0
+    wait_paths = []
     def log_message(self, *_): pass
     def send(self, result):
         raw = json.dumps(result).encode()
@@ -31,10 +33,14 @@ class Handler(BaseHTTPRequestHandler):
         Handler.posts += 1
         self.body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         Handler.ident = self.body["id"]
+        if Handler.mode == "drop-submit":
+            return
         self.send({"success": True, "id": Handler.ident})
     def do_GET(self):
         if self.path == "/health":
+            Handler.health += 1
             self.send({"success": True, "transport": "http-memory"}); return
+        Handler.wait_paths.append(self.path)
         Handler.gets += 1
         if Handler.mode == "drop" and Handler.gets == 1:
             self.connection.close(); return
@@ -61,6 +67,8 @@ class MemoryTransportTests(unittest.TestCase):
         self.info = dict(protocol=1, url=f"http://127.0.0.1:{self.server.server_port}", token="private", sessionId="session", project=str(self.project))
         atomic_json(self.client.root / "editor-http.json", self.info)
         Handler.posts = Handler.acknowledgements = Handler.gets = Handler.deletes = 0; Handler.mode = "normal"
+        Handler.health = 0
+        Handler.wait_paths = []
     def tearDown(self):
         self.server.shutdown(); self.server.server_close(); self.thread.join(); self.temp.cleanup()
     def payload(self):
@@ -79,6 +87,24 @@ class MemoryTransportTests(unittest.TestCase):
         self.assertTrue(result["success"])
         self.assertEqual(Handler.posts, 1)
         self.assertGreaterEqual(Handler.gets, 2)
+
+    def test_completion_wait_skips_health_and_uses_requested_deadline(self):
+        """现代 Editor 提交一次、等待一次、确认一次，取消检查将单次等待限制在 250ms。"""
+        atomic_json(self.client.root / "editor-http.json", dict(self.info, completionWait=True))
+        result = memory_transport.call(self.client, self.payload(), threading.Event())
+        self.assertTrue(result["success"])
+        self.assertEqual((Handler.health, Handler.posts, Handler.gets, Handler.acknowledgements), (0, 1, 1, 1))
+        self.assertEqual(Handler.wait_paths, ["/jobs/" + self.payload()["id"] + "?waitMs=250"])
+
+    def test_lost_submission_reply_recovers_original_completed_job(self):
+        """真实 HTTP 服务器接单后断开 POST，客户端只用已有 ID 查询终态。"""
+        atomic_json(self.client.root / "editor-http.json", dict(self.info, completionWait=True))
+        Handler.mode = "drop-submit"
+        result = memory_transport.call(self.client, self.payload())
+        self.assertEqual(result["id"], self.payload()["id"])
+        self.assertTrue(result["success"])
+        self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements), (1, 1, 1))
+        self.assertFalse((self.client.root / "jobs").exists())
     def test_reload_heartbeat_without_url_waits_for_http_instead_of_writing_jobs(self):
         endpoint = dict(memoryRequired=True, sessionId="session")
         with patch.object(self.client, "ready_endpoint", return_value=endpoint), patch.object(
