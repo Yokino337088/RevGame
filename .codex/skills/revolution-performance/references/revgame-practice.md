@@ -20,6 +20,10 @@
 | [安卓优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E5%AE%89%E5%8D%93%E4%BC%98%E5%8C%96) · [安卓 USB 接入](https://github.com/Yokino337088/RevGame/wiki/%E6%89%8B%E6%9C%BA%E6%8F%92%E7%BA%BF%E5%90%8E%E6%80%8E%E4%B9%88%E6%8E%A5%E8%BF%9B%E6%80%A7%E8%83%BD%E5%8E%8B%E6%B5%8B) | [安卓证据](android-performance.md) 用实际包、持续热态、帧率分频、恢复设置与退场内存口径。通过已安装的 `revolution-android-testing` 发现和连接目标设备。 |
 | [Web 端优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-web%E7%AB%AF%E4%BC%98%E5%8C%96) · [WebGL 页内测量](https://github.com/Yokino337088/RevGame/wiki/%E7%BD%91%E9%A1%B5%E5%8D%A1%E9%A1%BF%E6%80%8E%E4%B9%88%E8%87%AA%E5%8A%A8%E6%8B%86%E5%BC%80%E6%B5%8B) | [WebGL 证据](webgl-performance.md) 按首开、首次效果、持续交火和反馈分别量。保留画布档位失败回退与回调内外证据。 |
 
+## 密集战斗只提交变化数据
+
+无尽的同版对照保留规则、材质和正常绘制，分别测 CPU 与 GPU 路径的局部上传，使用实际绘制方块数归一；远征与无尽的视口缓存按真实像素、安全区与图集状态失效。复用实现和证据边界见 [增量渲染](incremental-rendering.md) 与 [Wiki 实测](https://github.com/Yokino337088/RevGame/wiki/密集战斗怎样只上传变化的顶点)。
+
 ## 跨章找到背景之后，怎样判断改动有用
 
 - **先找嫌疑，再隔离。** 华为 BZC-W00 旧安卓包的六章普通交火共 60 个有效窗。第一章开场我方 4 枚、敌方 6 枚已经只有 22.23 FPS。同章的另一个归因局用防御辅助维持交火，按开、关、关、开切背景。最后两窗都为我方 5 枚、敌方 9 枚，背景从停绘恢复，整帧 P95 从 23.26 拉长到 55.82 ms。有效 GPU 帧时样本为 0，结论落在整层绘制。 [华为旧包逐窗数据](https://github.com/Yokino337088/RevGame/wiki/标准安卓低端机性能测试)

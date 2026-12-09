@@ -34,6 +34,7 @@ description: 在 Unity 与 Revolution 项目中从零设计和制作角色展示
 | 局部雾、体积光、云层、低分辨率漏雾或历史拖影 | [体积雾、云与重投影](references/volumetric-effects.md) |
 | 顶点动画烘焙、大量同类动画、角色表面发射粒子 | [VAT 与蒙皮表面特效](references/vertex-animation-and-mesh-vfx.md) |
 | 距离场图标、缩小后镂空消失、压缩后遮罩串色 | [距离场与纹理处理](references/distance-fields-and-texture-processing.md) |
+| 密集透明对象改网格提交、跨平台保持动画和原画，或图集换页后背景异常 | [增量渲染与同画质对照](../revolution-performance/references/incremental-rendering.md)。以实际图集页、UV、混合顺序和稳定画面区域验收 |
 | 植被风动、远景网格 LOD 或多视角替身 | [植被与远景 LOD](references/vegetation-and-impostors.md) |
 | 实例提交瓶颈、BRG、间接绘制、Hi-Z 遮挡或可见列表 | [实例提交与 GPU 遮挡裁剪](references/gpu-driven-rendering.md) |
 | 贴图通道打包、材质面板、预览与批量导入 | [材质与贴图制作工具](references/material-authoring-tools.md) |

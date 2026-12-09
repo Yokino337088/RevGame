@@ -50,6 +50,7 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 - `until` 仅轮询实时声明 readOnly 的查询，必须有期限；变更不能因为超时就自动重复。普通成功响应不等于业务正确，必须断言数量、状态差、命中、目标或资源回收。
 - `finally` 放清理；取消后仍执行清理。清理失败要保留并继续尝试剩余步骤，不能报整体通过。工具 confirm 字段表示调用参数要求，不增加也不替代用户授权；按照已有任务授权判断。
 - 读取 Editor Console 或 `runtime.logs`，比较本次新增 Error/Exception。开发功能需要进游戏验收时，在主路径的关键结果稳定后调用 `runtime.screenshot`，离开该状态前收好真实 PNG 或 MCP image。业务数值另用实际状态断言。
+- 性能画面对照固定模拟时点、相机和实际渲染路径，待暂停菜单与残留特效稳定后截图。若选择区域比较，记录像素坐标和证据范围。 [同质量取证](../revolution-performance/references/incremental-rendering.md#用同一工作量验证)
 
 - Shader 预览、烘焙、取证和计时先从 Editor 的 `ta.` 动作发现。用 `ta.render` 收真实 PNG，用 `ta.bake` 验实际导入纹理，检查 `ta.profile` 的 `available` 和有效样本数。抓帧和计时是跨帧操作，按 `rev_call` 或 `rev_run` 等终态。 [技术美术工具的动作与断言](../revolution-ta/references/editor-tools.md)
 

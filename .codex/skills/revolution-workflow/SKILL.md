@@ -15,6 +15,7 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 | 摆场景、绑组件、改 Prefab、导表、编译或打包 | 用 [Unity 编辑器](../revolution-unity-editor/SKILL.md) 和 RevCLI。原生 AB 的资源归属配合框架分包专题。进入 Play 后按项目的测试通道 |
 | 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |
 | 低端机卡顿、掉帧、显存、GC、启动或逐帧开销 | 用 [性能优化](../revolution-performance/SKILL.md) 定义固定负载和指标。真实业务采样配合自动化，安卓 App 真机连接另读安卓技能 |
+| 保持画质并优化密集战斗、动态网格或背景提交 | 先用 [性能优化](../revolution-performance/references/incremental-rendering.md) 区分提交与绘制成本。技术美术核对贴图、透明顺序和同时间点的渲染，自动化验证画面、实际路径、上传量和清理 |
 | 安卓手机跑 APK、ADB 身份、授权或 runtimeEndpoint | 先用 [安卓真机测试](../revolution-android-testing/SKILL.md) 核对设备、包和连接，再用业务自动化及性能技能。只制作 APK 时走项目出包或编辑器技能 |
 | 从零设计角色展示、入场演出、待机或按参考复刻 | 用 [技术美术](../revolution-ta/SKILL.md) 写分镜和制作方案，再用场景模板、真实 GM 与同时间点抓帧验收 |
 | 进 Play 验功能、复现缺陷、实测截图或跨步骤验收 | 用 [AI 自动化](../revolution-ai-automation/SKILL.md) 确认入口、断言和清理。功能验收抓取关键真实画面，交付时在对话展示截图、改动和结果 |

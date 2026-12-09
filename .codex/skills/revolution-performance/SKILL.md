@@ -1,6 +1,6 @@
 ---
 name: revolution-performance
-description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并验证优化收益。涵盖 Unity Jobs、Burst、CPU 与 GPU 分工、Windows、安卓和 WebGL。按实际玩法、画质、设备和负载选择测法与实现。
+description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并验证优化收益。涵盖动态网格与 GPU 提交、Unity Jobs、Burst，以及 Windows、安卓和 WebGL 的同画质渲染。按实际玩法、画质、设备和负载选择测法与实现。
 ---
 
 # Revolution 性能优化
@@ -60,6 +60,7 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 | 固定步、位移跳格、快照插值、CPU 与 GPU 显示路径 | [逻辑帧与表现帧](references/frame-presentation.md) |
 | HUD/Layout/TextMesh、飘字/弹道队列、Tween/闭包/回池 | [UI与反馈](references/ui-feedback.md) |
 | GPU/透明过绘/合批、动态网格有效范围与提交、局部 Shader | [GPU与绘制](references/gpu-rendering.md) |
+| 密集战斗的顶点局部上传、相机与图集缓存、保持原画质的跨平台路径 | [增量渲染与同画质对照](references/incremental-rendering.md) |
 | 大面积背景或持续 Shader 动效，将片元计算换成预烘纹理 | [动效预烘焙的开销与复测](references/gpu-rendering.md#动效预烘焙的开销与复测) |
 | 制作或修改 Shader、材质、纹理与视觉表现 | [Revolution-TA](../revolution-ta/SKILL.md) |
 | 图集V2/AB/音频/状态按需、首屏白图/加载/内存增长 | [资源与生命周期](references/resources-lifecycle.md) |
