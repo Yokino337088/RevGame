@@ -8,7 +8,7 @@ namespace RevGame.Endless
     /// <summary>只读观察竞技场已经挂载的着色器、线性光场和实际相机保护区。</summary>
     public sealed partial class EndlessArena
     {
-        /// <summary>在真实棋局中读取绑定状态和已提交的画面秒数。没有渲染器或属性块时回传初始值。</summary>
+        /// <summary>读取已绑定的背景、真实相机保护区及重算次数。供同画幅和变更画幅的验收对照。</summary>
         internal Dictionary<string, object> BackdropForCheck()
         {
             Material material = backgroundRenderer?.sharedMaterial;
@@ -26,7 +26,9 @@ namespace RevGame.Endless
                 ["width"] = bake != null ? bake.width : 0,
                 ["height"] = bake != null ? bake.height : 0,
                 ["effectSeconds"] = _backgroundProperties?.GetFloat(BackgroundTimeId) ?? 0f,
-                ["boardRect"] = new[] { board.x, board.y, board.z, board.w }
+                ["boardRect"] = new[] { board.x, board.y, board.z, board.w },
+                ["cameraFrames"] = _arenaCameraFrames,
+                ["layoutBuilds"] = _arenaLayoutBuilds
             };
         }
     }

@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || (UNITY_ANDROID && (DEVELOPMENT_BUILD || REV_AUTOMATION))
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 #define REV_HORDE_RENDER_CHECKS
 #endif
 using System;
@@ -61,6 +61,40 @@ namespace RevGame.Endless
             public Vector2 Uv;
         }
 
+        /// <summary>连续四边形范围，右端不包含在内。默认值表示没有需要重写的数据。</summary>
+        private struct QuadRange
+        {
+            /// <summary>第一个需要提交的四边形序号。</summary>
+            internal int First;
+            /// <summary>最后一个需要提交的四边形之后的序号。</summary>
+            internal int End;
+            /// <summary>此范围内的四边形数量。</summary>
+            internal int Count => End - First;
+
+            /// <summary>合并待提交范围。隔开的变化合成一次调用，避免为零散顶点多次跨过 Mesh 接口。</summary>
+            internal void Include(int first, int end)
+            {
+                if (first >= end)
+                {
+                    return;
+                }
+                if (Count == 0)
+                {
+                    First = first;
+                    End = end;
+                    return;
+                }
+                First = Math.Min(First, first);
+                End = Math.Max(End, end);
+            }
+
+            /// <summary>把待写范围限制在本帧实际使用的网格内。已撤掉的尾部暂不提交。</summary>
+            internal QuadRange KeepPrefix(int count)
+            {
+                return new QuadRange { First = Math.Min(First, count), End = Math.Min(End, count) };
+            }
+        }
+
         /// <summary>流 0 存位置，可随表现帧上传。流 1 存颜色和 UV，在显示内容变化时上传。</summary>
         private static readonly VertexAttributeDescriptor[] Attributes =
         {
@@ -87,6 +121,18 @@ namespace RevGame.Endless
         private readonly QuadMotion[] _motion;
         /// <summary>同样容量的外观缓冲。稳定的相对顺序允许连续表现帧复用它。</summary>
         private readonly Appearance[] _appearance;
+        /// <summary>最近一次提交以来，轨迹、半径或深度变过的范围。</summary>
+        private QuadRange _motionChanges;
+        /// <summary>最近一次提交以来，图集坐标或颜色变过的范围，含血条编码在透明度中的生命比例。</summary>
+        private QuadRange _appearanceChanges;
+        /// <summary>当前可画范围内所有非静止轨迹的外接区间。只有插值比例改变时才需要移动这些顶点。</summary>
+        private QuadRange _movingQuads;
+        /// <summary>计算移动范围时使用的活动数量。增长或收缩后重新核对端点。</summary>
+        private int _movingQuadCount = -1;
+        /// <summary>有一个槽从移动变为静止或反过来时，重算移动范围。相同轨迹不触发扫描。</summary>
+        private bool _movingQuadsDirty;
+        /// <summary>上次提交的位置插值比例。位置仍在原处的帧可以沿用原生缓冲。</summary>
+        private float _submittedBlend;
 
         /// <summary>可选流 2，每顶点保存目标中心 XY 和相对中心的四角偏移 ZW，单位格。低能力设备不分配。</summary>
         private readonly Vector4[] _gpuEndpoints;
@@ -114,7 +160,7 @@ namespace RevGame.Endless
             get;
             private set;
         }
-        /// <summary>本次提交的颜色和 UV 字节数。沿用原有外观变化门禁。</summary>
+        /// <summary>本次提交的颜色和 UV 字节数。只包含活动范围内实际上传的区间。</summary>
         internal int LastAppearanceBytes
         {
             get;
@@ -124,6 +170,8 @@ namespace RevGame.Endless
         internal int SubmittedCount => _submitted;
         /// <summary>本次位置数据是否来自工作线程任务，只在实际提交后记录。</summary>
         internal bool LastUsedCpuJobs { get; private set; }
+        /// <summary>隔离比较旧版整段上传。生产默认关闭，竞技场回收时清除。</summary>
+        internal bool ForceFullUploadForChecks { get; set; }
 #endif
 
         /// <summary>由竞技场挂到既有 MeshFilter 上。材质、排序与对象池归属都由竞技场维护。</summary>
@@ -186,16 +234,32 @@ namespace RevGame.Endless
             return indices;
         }
 
-        /// <summary>重建时从槽 0 连续写入轨迹、大小和外观。后续补间直接消费这份紧凑队列。</summary>
+        /// <summary>按紧凑绘制序号同步轨迹与外观。精确比较各字段，避免把细微颜色、血条或 UV 变化判成相同。</summary>
         internal void Write(int quad, Vector2 from, Vector2 to, float halfWidth, float halfHeight, float z, Vector4 uv, Color color)
         {
-            _motion[quad] = new QuadMotion { From = from, To = to, Delta = to - from, Extent = new Vector2(halfWidth, halfHeight), Z = z };
-            _parallelMotionDirty = true;
+            var extent = new Vector2(halfWidth, halfHeight);
+            ref QuadMotion previous = ref _motion[quad];
+            if (!previous.From.Equals(from) || !previous.To.Equals(to) || !previous.Extent.Equals(extent) || !previous.Z.Equals(z))
+            {
+                _movingQuadsDirty |= previous.From.Equals(previous.To) != from.Equals(to);
+                previous = new QuadMotion { From = from, To = to, Delta = to - from, Extent = extent, Z = z };
+                _motionChanges.Include(quad, quad + 1);
+                _parallelMotionDirty = true;
+            }
+
             int start = quad * 4;
-            _appearance[start] = new Appearance { Uv = new Vector2(uv.x, uv.y), Color = color };
+            var firstUv = new Vector2(uv.x, uv.y);
+            var oppositeUv = new Vector2(uv.z, uv.w);
+            if (_appearance[start].Uv.Equals(firstUv) && _appearance[start + 2].Uv.Equals(oppositeUv)
+                && _appearance[start].Color.Equals(color))
+            {
+                return;
+            }
+            _appearance[start] = new Appearance { Uv = firstUv, Color = color };
             _appearance[start + 1] = new Appearance { Uv = new Vector2(uv.z, uv.y), Color = color };
-            _appearance[start + 2] = new Appearance { Uv = new Vector2(uv.z, uv.w), Color = color };
+            _appearance[start + 2] = new Appearance { Uv = oppositeUv, Color = color };
             _appearance[start + 3] = new Appearance { Uv = new Vector2(uv.x, uv.w), Color = color };
+            _appearanceChanges.Include(quad, quad + 1);
         }
 
         /// <summary>生成一枚方块四角的位置顶点，保持原有绕序。</summary>
@@ -208,7 +272,7 @@ namespace RevGame.Endless
             _positions[start + 3] = new Vector3(x - halfWidth, y + halfHeight, z);
         }
 
-        /// <summary>主线程提交当前帧的顶点。CPU 优先消费同帧作业写出的四角，GPU 继续只在样本或路径变化时上传端点。</summary>
+        /// <summary>按变化范围提交实际绘制的数据，切换顶点约定时重写位置流，缩小范围只改索引。</summary>
         internal void Submit(int count, float blend = 1f, bool appearanceChanged = false, bool onGpu = false)
         {
             onGpu = onGpu && CanInterpolateOnGpu;
@@ -217,21 +281,29 @@ namespace RevGame.Endless
             LastPositionBytes = 0;
             LastAppearanceBytes = 0;
 #endif
-            // 同一批数据至此才被 Mesh 读取。清空或切换路径时也要收回任务，避免下帧覆盖仍在写的缓冲。
-            bool usedCpuJobs = UploadPreparedCpuPositions(onGpu ? 0 : count, blend);
+            QuadRange positions = onGpu ? GpuPositionChanges(count, appearanceChanged) : CpuPositionChanges(count, blend);
+            QuadRange appearance = ActiveChanges(_appearanceChanges, count);
+#if REV_HORDE_RENDER_CHECKS
+            if (ForceFullUploadForChecks)
+            {
+                appearance = new QuadRange { End = appearanceChanged || rangeChanged ? count : 0 };
+            }
+#endif
+            // 到提交点才读任务结果。空范围或换 GPU 路径也必须收回同帧任务。
+            bool usedCpuJobs = UploadPreparedCpuPositions(onGpu ? default : positions, blend);
 #if REV_HORDE_RENDER_CHECKS
             LastUsedCpuJobs = usedCpuJobs;
 #endif
-            if (count > 0 && (!onGpu || appearanceChanged || rangeChanged || !_submittedOnGpu))
+            if (positions.Count > 0)
             {
                 if (onGpu)
                 {
-                    UploadGpuEndpoints(count);
+                    UploadGpuEndpoints(positions);
                 }
                 else if (!usedCpuJobs)
                 {
                     // 每个槽只插值一次中心，再沿原绕序展开。端点帧直接使用原目标值。
-                    for (int quad = 0; quad < count; quad++)
+                    for (int quad = positions.First; quad < positions.End; quad++)
                     {
                         ref readonly QuadMotion motion = ref _motion[quad];
                         Vector2 position = motion.CenterAt(blend);
@@ -241,20 +313,27 @@ namespace RevGame.Endless
                 if (!usedCpuJobs)
                 {
                     // 同步复制进本 Mesh，另一批之后才可覆盖共用草稿。
-                    Mesh.SetVertexBufferData(_positions, 0, 0, count * 4, stream: 0, flags: MeshUpdateFlags.DontRecalculateBounds);
+                    int vertex = positions.First * 4;
+                    Mesh.SetVertexBufferData(_positions, vertex, vertex, positions.Count * 4, stream: 0,
+                        flags: MeshUpdateFlags.DontRecalculateBounds);
                 }
 #if REV_HORDE_RENDER_CHECKS
-                LastPositionBytes = count * (PositionBytesPerQuad + (onGpu ? EndpointsBytesPerQuad : 0));
+                LastPositionBytes = positions.Count * (PositionBytesPerQuad + (onGpu ? EndpointsBytesPerQuad : 0));
 #endif
             }
-            if (count > 0 && (appearanceChanged || rangeChanged))
+            if (appearance.Count > 0)
             {
-                Mesh.SetVertexBufferData(_appearance, 0, 0, count * 4, stream: 1, flags: MeshUpdateFlags.DontRecalculateBounds);
+                int vertex = appearance.First * 4;
+                Mesh.SetVertexBufferData(_appearance, vertex, vertex, appearance.Count * 4, stream: 1,
+                    flags: MeshUpdateFlags.DontRecalculateBounds);
 #if REV_HORDE_RENDER_CHECKS
-                LastAppearanceBytes = count * AppearanceBytesPerQuad;
+                LastAppearanceBytes = appearance.Count * AppearanceBytesPerQuad;
 #endif
             }
+            _motionChanges = default;
+            _appearanceChanges = default;
             _submittedOnGpu = onGpu && count > 0;
+            _submittedBlend = blend;
             if (!rangeChanged)
             {
                 return;
@@ -269,10 +348,66 @@ namespace RevGame.Endless
             _submitted = count;
         }
 
-        /// <summary>按原四角顺序保存位置起点与端点。显卡先插值中心再加局部偏移，深度、颜色和 UV 与 CPU 路径相同。</summary>
-        private void UploadGpuEndpoints(int count)
+        /// <summary>裁掉没有绘制的尾部。恢复的槽必须随本帧刷新，避免沿用缩小范围之前的原生顶点。</summary>
+        private QuadRange ActiveChanges(QuadRange changes, int count)
         {
-            for (int quad = 0; quad < count; quad++)
+            QuadRange result = changes.KeepPrefix(count);
+            result.Include(Math.Max(0, _submitted), count);
+            return result;
+        }
+
+        /// <summary>CPU 需要重写更改的轨迹，并在补间系数变化时补上移动的槽。静止区域维持原来的原生顶点。</summary>
+        private QuadRange CpuPositionChanges(int count, float blend)
+        {
+#if REV_HORDE_RENDER_CHECKS
+            if (ForceFullUploadForChecks)
+            {
+                return new QuadRange { End = count };
+            }
+#endif
+            if (_submittedOnGpu)
+            {
+                return new QuadRange { End = count };
+            }
+            QuadRange changes = ActiveChanges(_motionChanges, count);
+            if (_submittedBlend.Equals(blend))
+            {
+                return changes;
+            }
+            if (_movingQuadsDirty || _movingQuadCount != count)
+            {
+                _movingQuads = default;
+                for (int quad = 0; quad < count; quad++)
+                {
+                    ref readonly QuadMotion motion = ref _motion[quad];
+                    if (!motion.From.Equals(motion.To))
+                    {
+                        _movingQuads.Include(quad, quad + 1);
+                    }
+                }
+                _movingQuadCount = count;
+                _movingQuadsDirty = false;
+            }
+            changes.Include(_movingQuads.First, _movingQuads.End);
+            return changes;
+        }
+
+        /// <summary>GPU 自己处理帧间补间，只更新改变的端点。首次切 GPU 时将全部四角改成起点和目标。</summary>
+        private QuadRange GpuPositionChanges(int count, bool appearanceChanged)
+        {
+#if REV_HORDE_RENDER_CHECKS
+            if (ForceFullUploadForChecks)
+            {
+                return new QuadRange { End = appearanceChanged || count != _submitted || !_submittedOnGpu ? count : 0 };
+            }
+#endif
+            return !_submittedOnGpu ? new QuadRange { End = count } : ActiveChanges(_motionChanges, count);
+        }
+
+        /// <summary>按原四角顺序保存位置起点与端点。显卡先插值中心再加局部偏移，深度、颜色和 UV 与 CPU 路径相同。</summary>
+        private void UploadGpuEndpoints(QuadRange range)
+        {
+            for (int quad = range.First; quad < range.End; quad++)
             {
                 ref readonly QuadMotion motion = ref _motion[quad];
                 int start = quad * 4;
@@ -285,7 +420,9 @@ namespace RevGame.Endless
                 _gpuEndpoints[start + 2] = new Vector4(x, y, w, h);
                 _gpuEndpoints[start + 3] = new Vector4(x, y, -w, h);
             }
-            Mesh.SetVertexBufferData(_gpuEndpoints, 0, 0, count * 4, stream: 2, flags: MeshUpdateFlags.DontRecalculateBounds);
+            int vertex = range.First * 4;
+            Mesh.SetVertexBufferData(_gpuEndpoints, vertex, vertex, range.Count * 4, stream: 2,
+                flags: MeshUpdateFlags.DontRecalculateBounds);
         }
     }
 }

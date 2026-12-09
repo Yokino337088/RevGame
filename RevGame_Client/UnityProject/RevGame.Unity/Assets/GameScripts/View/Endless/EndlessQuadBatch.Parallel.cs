@@ -25,6 +25,8 @@ namespace RevGame.Endless
         private JobHandle _parallelPositionJob;
         /// <summary>当前任务处理的有效方块数，零表示没有待收回的任务。</summary>
         private int _parallelPositionCount;
+        /// <summary>当前任务处理的第一个四边形。结果直接落在 Mesh 对应位置，无需拷贝或重排。</summary>
+        private int _parallelPositionFirst;
         /// <summary>当前任务使用的插值比例，提交时与请求一起核对。</summary>
         private float _parallelPositionBlend;
         /// <summary>已复制给工作线程的轨迹前缀长度，方块范围扩大时重新复制。</summary>
@@ -47,10 +49,11 @@ namespace RevGame.Endless
             }
         }
 
-        /// <summary>提交这帧的只读轨迹，成功返回后调用方须在同一帧调用 Submit 或清理。</summary>
-        internal bool PrepareCpuPositions(int count, float blend)
+        /// <summary>变化范围达到门槛时才安排工作线程。成功后调用方须在同一帧提交或收回任务。</summary>
+        internal bool PrepareCpuPositions(int count, float blend, int minimumQuads = 1)
         {
-            if (count == 0 || !HasCpuJobWorkers || _parallelAllocationFailed)
+            QuadRange range = CpuPositionChanges(count, blend);
+            if (range.Count < minimumQuads || !HasCpuJobWorkers || _parallelAllocationFailed)
             {
                 return false;
             }
@@ -72,7 +75,7 @@ namespace RevGame.Endless
                     return false;
                 }
             }
-            if (_parallelMotionDirty || _parallelMotionCount < count)
+            if (_parallelMotionDirty || _parallelMotionCount < range.End)
             {
                 // 连续渲染帧只换插值系数。新样本、出生归属或数量变化时才复制轨迹。
                 NativeArray<QuadMotion>.Copy(_motion, 0, _parallelMotion, 0, count);
@@ -83,17 +86,19 @@ namespace RevGame.Endless
             {
                 Motion = _parallelMotion,
                 Positions = _parallelPositions,
-                Blend = blend
-            }.Schedule(count, CpuJobBatchSize);
-            _parallelPositionCount = count;
+                Blend = blend,
+                FirstQuad = range.First
+            }.Schedule(range.Count, CpuJobBatchSize);
+            _parallelPositionCount = range.Count;
+            _parallelPositionFirst = range.First;
             _parallelPositionBlend = blend;
             // 让工作线程马上处理方块，主线程接着更新同帧的光环和盾牌。
             JobHandle.ScheduleBatchedJobs();
             return true;
         }
 
-        /// <summary>等本次任务完成后上传有效位置流。如果本帧提交改用其他数据，就只收回任务。</summary>
-        private bool UploadPreparedCpuPositions(int count, float blend)
+        /// <summary>汇合后只上传这次任务实际写到的范围。范围或样本变化时收回任务，由主线程准备实际输出。</summary>
+        private bool UploadPreparedCpuPositions(QuadRange range, float blend)
         {
             if (_parallelPositionCount == 0)
             {
@@ -106,11 +111,14 @@ namespace RevGame.Endless
             {
                 _parallelPositionJob.Complete();
             }
-            bool sameSample = _parallelPositionCount == count && _parallelPositionBlend == blend && !_parallelMotionDirty;
+            bool sameSample = _parallelPositionCount == range.Count && _parallelPositionFirst == range.First
+                && _parallelPositionBlend == blend && !_parallelMotionDirty;
             _parallelPositionCount = 0;
             if (sameSample)
             {
-                Mesh.SetVertexBufferData(_parallelPositions, 0, 0, count * 4, stream: 0, flags: MeshUpdateFlags.DontRecalculateBounds);
+                int vertex = range.First * 4;
+                Mesh.SetVertexBufferData(_parallelPositions, vertex, vertex, range.Count * 4, stream: 0,
+                    flags: MeshUpdateFlags.DontRecalculateBounds);
             }
             return sameSample;
         }
@@ -145,13 +153,16 @@ namespace RevGame.Endless
             [WriteOnly, NativeDisableParallelForRestriction] internal NativeArray<Vector3> Positions;
             /// <summary>同一帧所有方块共用的补间比例，取值从零到一。</summary>
             internal float Blend;
+            /// <summary>这次局部任务在原网格中的起点，任务下标从这里开始展开四角。</summary>
+            internal int FirstQuad;
 
             /// <summary>将一只敌人的中心换算为原绕序的四顶点，保留其半宽、半高和深度。</summary>
             public void Execute(int index)
             {
-                QuadMotion motion = Motion[index];
+                int quad = FirstQuad + index;
+                QuadMotion motion = Motion[quad];
                 Vector2 center = motion.CenterAt(Blend);
-                int start = index * 4;
+                int start = quad * 4;
                 float left = center.x - motion.Extent.x;
                 float right = center.x + motion.Extent.x;
                 float bottom = center.y - motion.Extent.y;

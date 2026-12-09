@@ -62,8 +62,10 @@ namespace RevGame.View
         private Material _originalBackgroundMaterial;
         /// <summary>背景只有一张，允许独立参数块；棋子/弹道仍共享参数以保留合批。</summary>
         private RevShaderBlock _backgroundProperties;
-        /// <summary>保存上次背景纹理坐标，供场景表现读取。</summary>
+        /// <summary>上次写入的图集矩形，迟到的绑定改变矩形时与本帧时钟一起提交。</summary>
         private Vector4 _lastBackgroundUv;
+        /// <summary>第一章最近绑定的实际图集页。章节交接时解除借用，避免同 UV 的换页继续读旧图。</summary>
+        private Texture2D _lastBackgroundAtlasPage;
         /// <summary>实际图集页中的原画像素区域。启动时缓存Shader属性编号。</summary>
         private static readonly int ArtUvRectId = RevShader.Id("_ArtUvRect");
         /// <summary>当前场景的剧情状态来源。只在装配时取得，渲染前直接读取是否播放。</summary>
@@ -232,12 +234,7 @@ namespace RevGame.View
             Sprite background = backgroundRenderer == null ? null : backgroundRenderer.sprite;
             if (background != null)
             {
-                UpdateChapterFrame(areas, screenSize);
-
-                if (_activeBackgroundChapter == 1)
-                {
-                    UpdateBackgroundAtlasUv();
-                }
+                UpdateChapterFrame(background, areas, screenSize);
                 // 窗口形状或安全区变化时，章节背景始终填满相机画幅。
                 bool coverViewport = fitBackgroundToCamera || _activeBackgroundChapter > 0;
                 if (coverViewport)
@@ -281,26 +278,24 @@ namespace RevGame.View
             }
         }
         /// <summary>
-        /// 图集异步绑定后Sprite对象没换，但UV会改变。每次取四个数比较，只有变化才上传参数。
-        /// 不访问sprite.uv数组（它会分配），也不访问renderer.material（它会克隆材质）。
+        /// 只修改背景拥有的参数草稿。图集晚绑定后同一个 Sprite 可能换页或换 UV，由调用方连同时间一次提交。
         /// </summary>
-        private void UpdateBackgroundAtlasUv()
+        private void UpdateBackgroundAtlasBinding(Sprite sprite)
         {
-            Vector4 outer = UnityEngine.Sprites.DataUtility.GetOuterUV(backgroundRenderer.sprite);
+            Texture2D page = sprite.texture;
+            if (page != null && _lastBackgroundAtlasPage != page)
+            {
+                _lastBackgroundAtlasPage = page;
+                _backgroundProperties.SetTexture(ChapterTextureId, page);
+            }
+            Vector4 outer = UnityEngine.Sprites.DataUtility.GetOuterUV(sprite);
             Vector4 rect = new Vector4(outer.x, outer.y, outer.z - outer.x, outer.w - outer.y);
-
-            if (_backgroundProperties != null && rect == _lastBackgroundUv)
+            if (_lastBackgroundUv.Equals(rect))
             {
                 return;
             }
-            if (_backgroundProperties == null)
-            {
-                _backgroundProperties = new RevShaderBlock();
-            }
             _lastBackgroundUv = rect;
-            _backgroundProperties.ReadFrom(backgroundRenderer);
             _backgroundProperties.SetVector(ArtUvRectId, rect);
-            _backgroundProperties.ApplyTo(backgroundRenderer);
         }
         /// <summary>在画面回调中更新场景表现相关状态。</summary>
         private void OnScreen(GameScreen screen)

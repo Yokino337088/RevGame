@@ -49,6 +49,7 @@ namespace RevGame.Bootstrap
                 "endless.guard-selection-bench",
                 "endless.guard-view-check",
                 "endless.horde-presentation-check",
+                "endless.horde-upload-mode",
                 "endless.horde-vertex-mode",
                 "endless.horde-vertex-state",
                 "endless.march-blockers-check",

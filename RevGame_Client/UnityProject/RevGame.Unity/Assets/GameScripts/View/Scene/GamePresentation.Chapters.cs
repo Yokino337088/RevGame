@@ -136,6 +136,10 @@ namespace RevGame.View
         private static readonly int TransitionId = RevShader.Id("_Transition");
         /// <summary>当前画幅中归一化的棋盘矩形。</summary>
         private static readonly int BoardRectId = RevShader.Id("_BoardRect");
+        /// <summary>该材质已写入的棋盘区域。换章时失效，窗口或安全区改变时写入。</summary>
+        private Vector4 _lastBackgroundBoardRect;
+        /// <summary>最近写入的入场进度。进度到达终点后仍按帧推进时钟，但无需重复写同一个入场值。</summary>
+        private float _lastBackgroundTransition;
         /// <summary>Shader实际采样的章节原画或图集页。</summary>
         private static readonly int ChapterTextureId = RevShader.Id("_ChapterTex");
         /// <summary>固定验收时间。负数让Shader继续用原时钟。</summary>
@@ -147,6 +151,8 @@ namespace RevGame.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>用于同口径画面对照的动效强度。</summary>
         private static readonly int StrengthId = RevShader.Id("_Strength");
+        /// <summary>最近应用的测试强度。编辑器修改检测与正常帧共用，无改动时跳过属性写入。</summary>
+        private float _lastBackgroundStrength;
         /// <summary>用于同口径画面对照的播放速度。</summary>
         private static readonly int SpeedId = RevShader.Id("_Speed");
 #endif
@@ -334,7 +340,7 @@ namespace RevGame.View
             actor.BindPortraitScenery(texture, rect);
         }
 
-        /// <summary>装配章节原画与各端共用的实时动效。换章先清参数块，上一章的覆盖不会带入新材质。</summary>
+        /// <summary>先清旧参数和提交记录，再一次装配原画及实时参数。后续帧按变化更新画面输入。</summary>
         private void UploadChapterStyle()
         {
             if (_backgroundProperties == null)
@@ -345,6 +351,7 @@ namespace RevGame.View
             _backgroundProperties.Clear();
             Texture2D artTexture = _activeBackgroundChapter == 1 ? _currentBackground.Sprite.texture : _currentBackground.Texture;
             _backgroundProperties.SetTexture(ChapterTextureId, artTexture);
+            _lastBackgroundAtlasPage = _activeBackgroundChapter == 1 ? artTexture : null;
             // Shader/速度/颜色等由当前独立材质决定；参数块只持有场景时钟、图片与棋盘布局。
             _backgroundProperties.SetFloat(EffectTimeId, Time.unscaledTime);
             _backgroundProperties.SetFloat(BoardProtectionId, backgroundBoardProtection);
@@ -360,29 +367,54 @@ namespace RevGame.View
             {
                 _backgroundProperties.SetFloat(ChapterBackgroundMotionBake.EnabledId, 0f);
             }
-            _backgroundProperties.ApplyTo(backgroundRenderer);
             _lastBackgroundUv = Vector4.zero;
+            _lastBackgroundBoardRect = Vector4.zero;
+            _lastBackgroundTransition = float.NaN;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _lastBackgroundStrength = float.NaN;
+#endif
 
             if (_activeBackgroundChapter == 1)
             {
-                UpdateBackgroundAtlasUv();
+                UpdateBackgroundAtlasBinding(_currentBackground.Sprite);
             }
+            _backgroundProperties.ApplyTo(backgroundRenderer);
         }
 
-        /// <summary>在已有表现帧中提交本帧时间、入场量与棋盘矩形。继续复用同一块缓冲并集中提交。</summary>
-        private void UpdateChapterFrame(GameBattleLayout.Regions areas, Vector2 screenSize)
+        /// <summary>每帧保留原效果时钟，静态的棋盘范围和已结束的入场只在变化时写入。图集与本帧参数一次提交。</summary>
+        private void UpdateChapterFrame(Sprite background, GameBattleLayout.Regions areas, Vector2 screenSize)
         {
             if (_currentBackground == null)
             {
                 return;
             }
-            _backgroundProperties.SetFloat(EffectTimeId, Time.unscaledTime);
+            float time = Time.unscaledTime;
+            _backgroundProperties.SetFloat(EffectTimeId, time);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            _backgroundProperties.SetFloat(StrengthId, _previewBackgroundStrength >= 0f ? _previewBackgroundStrength : _currentBackground.Material.GetFloat(StrengthId));
+            float strength = _previewBackgroundStrength >= 0f ? _previewBackgroundStrength : _currentBackground.Material.GetFloat(StrengthId);
+            if (!_lastBackgroundStrength.Equals(strength))
+            {
+                _lastBackgroundStrength = strength;
+                _backgroundProperties.SetFloat(StrengthId, strength);
+            }
 #endif
-            _backgroundProperties.SetFloat(TransitionId, Mathf.Clamp01((Time.unscaledTime - _backgroundArrivalTime) / Mathf.Max(0.1f, backgroundArrivalSeconds)));
+            float transition = Mathf.Clamp01((time - _backgroundArrivalTime) / Mathf.Max(0.1f, backgroundArrivalSeconds));
+            if (!_lastBackgroundTransition.Equals(transition))
+            {
+                _lastBackgroundTransition = transition;
+                _backgroundProperties.SetFloat(TransitionId, transition);
+            }
             Rect board = areas.Board;
-            _backgroundProperties.SetVector(BoardRectId, new Vector4(board.x / screenSize.x, board.y / screenSize.y, board.width / screenSize.x, board.height / screenSize.y));
+            var boardRect = new Vector4(board.x / screenSize.x, board.y / screenSize.y, board.width / screenSize.x, board.height / screenSize.y);
+            if (!_lastBackgroundBoardRect.Equals(boardRect))
+            {
+                _lastBackgroundBoardRect = boardRect;
+                _backgroundProperties.SetVector(BoardRectId, boardRect);
+            }
+            if (_activeBackgroundChapter == 1)
+            {
+                UpdateBackgroundAtlasBinding(background);
+            }
             _backgroundProperties.ApplyTo(backgroundRenderer);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -421,6 +453,7 @@ namespace RevGame.View
             _currentBackground = null;
             _activeBackgroundChapter = 0;
             _lastBackgroundUv = Vector4.zero;
+            _lastBackgroundAtlasPage = null;
             _backgroundProperties = null;
         }
         /// <summary>执行释放章节背景，处理本次场景表现操作。</summary>

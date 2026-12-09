@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || (UNITY_ANDROID && (DEVELOPMENT_BUILD || REV_AUTOMATION))
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 #define REV_HORDE_RENDER_CHECKS
 #endif
 using System;
@@ -67,7 +67,7 @@ namespace RevGame.Endless
         /// <summary>上一批次正在使用哪种顶点约定。开始或回池时均恢复 CPU 材质。</summary>
         private bool _hordeInterpolatesOnGpu;
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-        /// <summary>Windows 可见敌人达到该数量才并行展开 CPU 顶点，减少小批次的调度开销。</summary>
+        /// <summary>Windows 确需重写的位置达到该数量才开启作业，避免小批次的调度开销。</summary>
         private const int MinParallelHordeQuads = 512;
 #endif
 #if REV_HORDE_RENDER_CHECKS
@@ -120,6 +120,30 @@ namespace RevGame.Endless
         private bool _active;
         /// <summary>保存相机，供无尽场地表现读取。</summary>
         private Camera _camera;
+        /// <summary>已计算布局的相机缓冲像素。相机缩放、网页窗口变化时重新计算。</summary>
+        private Vector2Int _arenaLayoutPixels;
+        /// <summary>该布局使用的归一化安全区。相同像素下旋转刘海也会使布局失效。</summary>
+        private Rect _arenaLayoutSafe;
+        /// <summary>最近布局的相机宽高比。借用池对象时用 NaN 标记尚未计算。</summary>
+        private float _arenaLayoutAspect;
+        /// <summary>原构图的基础正交半高，单位棋格。</summary>
+        private float _arenaLayoutSize;
+        /// <summary>正交画面宽度，单位棋格，用于把屏幕震动换成背景保护区的归一化位移。</summary>
+        private float _arenaLayoutWidth;
+        /// <summary>未叠加震动的相机世界中心。安全区变化时重新求值。</summary>
+        private Vector2 _arenaLayoutCenter;
+        /// <summary>画幅覆盖原画所需的同一份等比缩放。</summary>
+        private Vector3 _arenaLayoutBackgroundScale;
+        /// <summary>未震动时的背景棋盘保护区，取值为屏幕归一化坐标。</summary>
+        private Vector4 _arenaLayoutBoard;
+        /// <summary>实际写入背景参数块的保护区，含实时震动。</summary>
+        private Vector4 _arenaSubmittedBoard;
+#if REV_HORDE_RENDER_CHECKS
+        /// <summary>本次租用中实际评估镜头的次数，作为旧版每帧布局计算的等量口径。</summary>
+        private int _arenaCameraFrames;
+        /// <summary>本次租用重算安全布局的次数，不含震动值变化。</summary>
+        private int _arenaLayoutBuilds;
+#endif
         // 开发机观测窗口：预分配30秒左右样本，统计时才复制/排序，热帧不格式化报告。
         private readonly float[] _frameSamples = new float[1800];
         /// <summary>保存帧数量，供无尽场地表现读取。</summary>
@@ -158,7 +182,7 @@ namespace RevGame.Endless
             new Color(0.2f, 1, 1), new Color(1, 0.22f, 0.03f), new Color(1, 0.85f, 0.25f),
             new Color(0.75f, 0.3f, 1), new Color(0.3f, 0.7f, 1), new Color(0.2f, 1, 0.45f), new Color(1, 0.08f, 0.15f)
         };
-        /// <summary>出池准备敌潮与局部效果的网格，清本局采样计数。首帧按实际样本重建可见内容。</summary>
+        /// <summary>出池准备网格并使上一局镜头缓存失效。首帧用新相机和样本重建显示。</summary>
         public void OnPoolGet()
         {
             _generation++;
@@ -169,6 +193,8 @@ namespace RevGame.Endless
             _bindingVersion = -1;
             Error = "";
             _camera = Camera.main;
+            _arenaLayoutAspect = float.NaN;
+            _arenaSubmittedBoard = Vector4.zero;
             _frameCount = 0;
             _gcBytes = 0;
             _gcObserved = false;
@@ -177,6 +203,8 @@ namespace RevGame.Endless
             _hordeDrawAtlas = -1;
             _hordeQuadCount = 0;
 #if REV_HORDE_RENDER_CHECKS
+            _arenaCameraFrames = 0;
+            _arenaLayoutBuilds = 0;
             _hordePositionBytes = 0;
             _hordeAppearanceBytes = 0;
             _hordeWholeVertexBytes = 0;
@@ -342,21 +370,33 @@ namespace RevGame.Endless
             _forceHordeCpuJobs = enabled;
             return true;
         }
+
+        /// <summary>隔离会话只切换上传口径，身体、血条及其插值路径不变。回池恢复局部上传。</summary>
+        internal bool OverrideHordeUploadsForChecks(bool full)
+        {
+            if (!_active || _hordeBatch == null || _barBatch == null)
+            {
+                return false;
+            }
+            _hordeBatch.ForceFullUploadForChecks = full;
+            _barBatch.ForceFullUploadForChecks = full;
+            return true;
+        }
 #endif
 
-        /// <summary>用可见方块数决定 Windows CPU 路径是否值得调度。真实提交还会检查工作线程数量。</summary>
-        private bool ShouldPrepareHordeCpuInParallel()
+        /// <summary>返回 CPU 作业需要的变化方块数。常规 WebGL 与安卓走串行，工作线程不足时由网格回退。</summary>
+        private int HordeCpuJobMinimum()
         {
 #if REV_HORDE_RENDER_CHECKS
             if (_forceHordeCpuJobs.HasValue)
             {
-                return _forceHordeCpuJobs.Value;
+                return _forceHordeCpuJobs.Value ? 1 : int.MaxValue;
             }
 #endif
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-            return _hordeQuadCount >= MinParallelHordeQuads;
+            return MinParallelHordeQuads;
 #else
-            return false;
+            return int.MaxValue;
 #endif
         }
 
@@ -492,33 +532,7 @@ namespace RevGame.Endless
             gridRenderer.SetPropertyBlock(_gridProperties);
             // 动效按帧插值，逻辑时钟仍只由 100 毫秒固定步推进。无尽选阵与结算仍用自己的原有时钟。
             _backgroundProperties.SetFloat(BackgroundTimeId, _hordePresentation.BackgroundTime(now));
-            if (_camera != null)
-            {
-                _camera.orthographic = true;
-                // 两侧操作区与棋盘使用同一个 16:9 安全设计框，震屏在此基础上叠加。
-                Vector2 pixels = new Vector2(_camera.pixelWidth, _camera.pixelHeight);
-                Rect viewport = RevGame.UI.GameBattleLayout.BoardViewport(pixels);
-                _camera.orthographicSize = 6.4f / viewport.height;
-                Vector2 offset = (Vector2.one * .5f - viewport.center) * (_camera.orthographicSize * 2f);
-                _camera.transform.position = new Vector3(4 + offset.x * _camera.aspect + _shakeOffset, 4 + offset.y, -10);
-                // 原画等比覆盖相机；宽屏裁上下、窄屏裁左右，建筑不会被拉伸。
-                float height = Mathf.Max(_camera.orthographicSize * 2, _camera.orthographicSize * 2 * _camera.aspect / (16f / 9f));
-                backgroundRenderer.transform.localScale = new Vector3(height * (16f / 9f), height, 1);
-                // 背景跟随画幅中心覆盖超出的两侧，震屏仍由棋盘相机表现。
-                Vector3 backgroundPosition = backgroundRenderer.transform.position;
-                backgroundPosition.x = _camera.transform.position.x - _shakeOffset;
-                backgroundPosition.y = _camera.transform.position.y;
-                backgroundRenderer.transform.position = backgroundPosition;
-
-                // 由同一正交相机换算 9×9 棋盘的屏幕范围，并让保护区随震屏保持对齐。
-                float viewHeight = _camera.orthographicSize * 2;
-                float viewWidth = viewHeight * _camera.aspect;
-                float boardWidth = 9f / viewWidth;
-                float boardHeight = 9f / viewHeight;
-                _backgroundProperties.SetVector(BackgroundBoardId, new Vector4(
-                    viewport.center.x - _shakeOffset / viewWidth - boardWidth * .5f,
-                    viewport.center.y - boardHeight * .5f, boardWidth, boardHeight));
-            }
+            FitArenaCamera();
             backgroundRenderer.SetPropertyBlock(_backgroundProperties);
             if (Input.GetMouseButtonDown(0) && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
             {
@@ -526,6 +540,77 @@ namespace RevGame.Endless
                 service.ClickCell(Mathf.RoundToInt(world.x), Mathf.RoundToInt(world.y));
             }
             Ready = _pieces.Count == service.Units.Count && _pending.Count == 0 && atlasReady && HeartReady;
+        }
+
+        /// <summary>保持原相机、震动和背景保护区的计算顺序。缓冲像素、安全区或相机宽高变化时重算静态构图。</summary>
+        private void FitArenaCamera()
+        {
+            if (_camera == null)
+            {
+                return;
+            }
+            if (!_camera.orthographic)
+            {
+                _camera.orthographic = true;
+            }
+#if REV_HORDE_RENDER_CHECKS
+            _arenaCameraFrames++;
+#endif
+            var pixels = new Vector2Int(_camera.pixelWidth, _camera.pixelHeight);
+            Rect safe = RevGame.UI.GameBattleLayout.SafeViewport();
+            float aspect = _camera.aspect;
+            if (_arenaLayoutPixels != pixels || !_arenaLayoutSafe.Equals(safe) || !_arenaLayoutAspect.Equals(aspect))
+            {
+                _arenaLayoutPixels = pixels;
+                _arenaLayoutSafe = safe;
+                _arenaLayoutAspect = aspect;
+                Rect viewport = RevGame.UI.GameBattleLayout.FitBoardViewport(pixels, safe);
+                _arenaLayoutSize = 6.4f / viewport.height;
+                float viewHeight = _arenaLayoutSize * 2f;
+                _arenaLayoutWidth = viewHeight * aspect;
+                Vector2 offset = (Vector2.one * .5f - viewport.center) * viewHeight;
+                _arenaLayoutCenter = new Vector2(4 + offset.x * aspect, 4 + offset.y);
+                float height = Mathf.Max(viewHeight, _arenaLayoutWidth / (16f / 9f));
+                _arenaLayoutBackgroundScale = new Vector3(height * (16f / 9f), height, 1);
+                // 先保留中心与宽高，提交时再应用震动和半宽，沿用原有减法顺序。
+                _arenaLayoutBoard = new Vector4(viewport.center.x, viewport.center.y, 9f / _arenaLayoutWidth, 9f / viewHeight);
+#if REV_HORDE_RENDER_CHECKS
+                _arenaLayoutBuilds++;
+#endif
+            }
+
+            if (!_camera.orthographicSize.Equals(_arenaLayoutSize))
+            {
+                _camera.orthographicSize = _arenaLayoutSize;
+            }
+            Transform cameraTransform = _camera.transform;
+            var targetCamera = new Vector3(_arenaLayoutCenter.x + _shakeOffset, _arenaLayoutCenter.y, -10);
+            if (!cameraTransform.position.Equals(targetCamera))
+            {
+                cameraTransform.position = targetCamera;
+            }
+            Transform backdrop = backgroundRenderer.transform;
+            if (!backdrop.localScale.Equals(_arenaLayoutBackgroundScale))
+            {
+                backdrop.localScale = _arenaLayoutBackgroundScale;
+            }
+            Vector3 cameraPosition = cameraTransform.position;
+            Vector3 backgroundPosition = backdrop.position;
+            var targetBackground = new Vector3(cameraPosition.x - _shakeOffset, cameraPosition.y, backgroundPosition.z);
+            if (!backgroundPosition.Equals(targetBackground))
+            {
+                backdrop.position = targetBackground;
+            }
+
+            // 震动时继续逐帧更新保护区。画幅和位置都稳定时沿用参数块中的原值。
+            Vector4 board = _arenaLayoutBoard;
+            board.x = board.x - _shakeOffset / _arenaLayoutWidth - board.z * .5f;
+            board.y -= board.w * .5f;
+            if (!_arenaSubmittedBoard.Equals(board))
+            {
+                _arenaSubmittedBoard = board;
+                _backgroundProperties.SetVector(BackgroundBoardId, board);
+            }
         }
         /// <summary>同步棋子。</summary>
         private void SyncPieces(EndlessService service)
@@ -609,7 +694,7 @@ namespace RevGame.Endless
             }
             , transform);
         }
-        /// <summary>提交敌潮身体和血条，并利用 CPU 顶点准备的间隔更新同帧的光环与盾牌。</summary>
+        /// <summary>提交敌潮身体和血条的变化数据。CPU 大段顶点准备可与同帧光环及盾牌更新并行。</summary>
         private void UpdateHordeAndSupportEffects(EndlessService service, bool atlasReady, bool sampleChanged, float blend, bool sampling)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
@@ -627,9 +712,13 @@ namespace RevGame.Endless
             // 等图集时身体会沿用上一份完整网格。保持其旧顶点约定，直到新图和新几何能一起提交。
             bool onGpu = atlasReady ? ShouldInterpolateHordeOnGpu() : _hordeInterpolatesOnGpu;
             bool submit = appearanceChanged || _hordeDrawBlend != blend || onGpu != _hordeInterpolatesOnGpu;
-            if (submit && atlasReady && !onGpu && ShouldPrepareHordeCpuInParallel())
+            if (submit && atlasReady && !onGpu)
             {
-                _hordeBatch.PrepareCpuPositions(_hordeQuadCount, blend);
+                int minimum = HordeCpuJobMinimum();
+                if (_hordeQuadCount >= minimum)
+                {
+                    _hordeBatch.PrepareCpuPositions(_hordeQuadCount, blend, minimum);
+                }
             }
             try
             {
@@ -735,7 +824,7 @@ namespace RevGame.Endless
             _hordeProperties.SetTexture(HordeTextureId, texture);
             hordeRenderer.SetPropertyBlock(_hordeProperties);
         }
-        /// <summary>停止表现，清两批索引与属性，恢复 CPU 材质。保留可复用网格和竞技场持有的 GPU 材质。</summary>
+        /// <summary>清两批索引、属性和诊断覆盖，恢复 CPU 材质。保留竞技场下次要用的网格与材质。</summary>
         public void OnPoolReturn()
         {
             if (!_active)
@@ -751,6 +840,14 @@ namespace RevGame.Endless
 #if REV_HORDE_RENDER_CHECKS
             _forceHordeGpuInterpolation = null;
             _forceHordeCpuJobs = null;
+            if (_hordeBatch != null)
+            {
+                _hordeBatch.ForceFullUploadForChecks = false;
+            }
+            if (_barBatch != null)
+            {
+                _barBatch.ForceFullUploadForChecks = false;
+            }
 #endif
             _hordeProperties?.Clear();
             _barGpuProperties?.Clear();
@@ -811,7 +908,7 @@ namespace RevGame.Endless
 #endif
 
 #if REV_HORDE_RENDER_CHECKS
-        /// <summary>回读实际插值路线和提交计数。累积字节仅代表传给 Unity 网格接口的数据。</summary>
+        /// <summary>回读实际插值路线、上传模式和累计字节，口径是传给 Unity 网格接口的数据。</summary>
         internal object HordePresentationMetrics()
         {
             return new Dictionary<string, object>
@@ -824,6 +921,7 @@ namespace RevGame.Endless
                 ["cpuJobWorkersAvailable"] = EndlessQuadBatch.HasCpuJobWorkers,
                 ["cpuJobMode"] = _forceHordeCpuJobs.HasValue ? (_forceHordeCpuJobs.Value ? "jobs" : "main") : "auto",
                 ["cpuJobSubmissions"] = _hordeCpuJobSubmissions,
+                ["uploadMode"] = _hordeBatch?.ForceFullUploadForChecks == true ? "full" : "changed",
                 ["bodyQuads"] = _hordeQuadCount, ["barQuads"] = HordeBarCount
             };
         }

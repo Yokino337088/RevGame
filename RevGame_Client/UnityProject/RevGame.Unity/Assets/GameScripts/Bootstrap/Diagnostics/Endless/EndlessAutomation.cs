@@ -128,15 +128,16 @@ namespace RevGame.Endless
                 return UnityEngine.Object.FindObjectOfType<EndlessArena>()?.BenchmarkGuardSelection(Service);
             }, owner: Owner);
 #endif
-#if UNITY_EDITOR || UNITY_ANDROID
             const string hordeModeSchema = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"auto\",\"cpu\",\"gpu\"]}},\"required\":[\"mode\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("endless.horde-vertex-mode", "隔离局比较 CPU 或 GPU 顶点插值，auto 恢复策略", hordeModeSchema, SetHordeVertexMode, owner: Owner);
             const string hordeCpuSchema = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"auto\",\"main\",\"jobs\"]}},\"required\":[\"mode\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("endless.horde-cpu-geometry", "隔离局对照主线程或工作线程的 CPU 敌潮顶点准备", hordeCpuSchema, SetHordeCpuMode, owner: Owner);
+            const string hordeUploadSchema = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"changed\",\"full\"]}},\"required\":[\"mode\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("endless.horde-upload-mode", "隔离局对照变更区间上传或整段上传，保留原画面和战斗输入",
+                hordeUploadSchema, SetHordeUploadMode, owner: Owner);
             RevRuntimeAutomation.Register("endless.horde-vertex-state", "只读实际插值路径、可画方块数和累计提交字节", Empty,
                 _ => UnityEngine.Object.FindObjectOfType<EndlessArena>()?.HordePresentationMetrics() ?? new Dictionary<string, object>(),
                 readOnly: true, owner: Owner);
-#endif
             RevRuntimeAutomation.Register("endless.save-recovery-check", "使用临时目录验证无尽棋局和战绩的备份恢复", Empty, _ => EndlessService.CheckSaveRecovery(), owner: Owner);
 #if UNITY_EDITOR || UNITY_ANDROID
             // 固定满池的同步/后台对照使用独立文件槽，不访问玩家档案。
@@ -170,7 +171,6 @@ namespace RevGame.Endless
             RevRuntimeAutomation.Register("endless.snowball-rules", "隔离实例验证波次血攻成长、一步连刷与上限、10波领主来袭横幅、领主奖励随机累加与彩色横幅、增益接入伤害攻速范围生命", Empty, _ => EndlessService.CheckSnowballRules(), owner: Owner);
             RevRuntimeAutomation.Register("endless.feedback", "只读：六章同款战斗反馈的在播/累计次数、绿色落子提示格数、外围敌人出生口分布", Empty, _ => Feedback(), readOnly: true, owner: Owner);
         }
-#if UNITY_EDITOR || UNITY_ANDROID
         /// <summary>只允许在隔离局切换显示路径。着色器或设备不支持时明确拒绝，保持当前画面。</summary>
         private static object SetHordeVertexMode(string json)
         {
@@ -209,14 +209,28 @@ namespace RevGame.Endless
             return Accepted(Service.Isolated && arena != null && arena.OverrideHordeCpuJobsForChecks(enabled));
         }
 
-        /// <summary>编辑器和安卓隔离对照的白名单参数。模式以外的输入由动作校验。</summary>
+        /// <summary>隔离局切换新旧上传口径。正式局或无竞技场时拒绝申请。</summary>
+        private static object SetHordeUploadMode(string json)
+        {
+            var arena = UnityEngine.Object.FindObjectOfType<EndlessArena>();
+            string mode = JsonUtility.FromJson<HordeVertexModeArgs>(json)?.mode;
+            bool accepted = (mode == "changed" || mode == "full") && Service.Isolated && arena != null
+                && arena.OverrideHordeUploadsForChecks(mode == "full");
+            return new Dictionary<string, object>
+            {
+                ["accepted"] = accepted,
+                ["reason"] = accepted ? "" : "需要已就绪的隔离无尽，模式为 changed 或 full",
+                ["mode"] = mode
+            };
+        }
+
+        /// <summary>开发态隔离对照的白名单参数。动作先验证模式，竞技场退出时清除覆盖。</summary>
         [Serializable]
         private sealed class HordeVertexModeArgs
         {
             /// <summary>auto 恢复策略，其余值指定动作各自支持的表现路径。退出自动清除覆盖。</summary>
             public string mode;
         }
-#endif
         /// <summary>
         /// 表现验收用的只读快照。arena 部分来自 EndlessArena.FeedbackSnapshot；
         /// lanes 部分直接数服务里的外围敌人：左右各占几只、各铺了几行、有没有不在横线上或从上下门来的。

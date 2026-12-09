@@ -127,7 +127,122 @@ namespace RevGame.Endless
                 UnityEngine.Object.Destroy(bar?.Mesh);
                 UnityEngine.Object.Destroy(batch.Mesh);
             }
-            return new Dictionary<string, object> { ["success"] = true, ["passed"] = passed, ["sparse"] = sparse };
+            object uploads = CheckUploadRanges(Check);
+            return new Dictionary<string, object>
+            {
+                ["success"] = true, ["passed"] = passed, ["sparse"] = sparse, ["uploads"] = uploads
+            };
+        }
+
+        /// <summary>用两份真实原生网格验证相同输入的局部和整段上传，覆盖静止、新槽、GPU 切换与非零起点作业。</summary>
+        private static object CheckUploadRanges(Action<bool, string> check)
+        {
+            const int count = 8;
+            var changed = new EndlessQuadBatch(count, "敌潮局部上传对照", gpuCapable: true);
+            var full = new EndlessQuadBatch(count, "敌潮整段上传对照", gpuCapable: true) { ForceFullUploadForChecks = true };
+            try
+            {
+                // 两个批次读取同一份序列，不按是否局部提交改变顶点、颜色或索引。
+                void WriteQuad(int quad, Vector2 position, Vector2 target, Color color)
+                {
+                    changed.Write(quad, position, target, .5f, .35f, -.6f, new Vector4(.125f, .25f, .5f, .75f), color);
+                    full.Write(quad, position, target, .5f, .35f, -.6f, new Vector4(.125f, .25f, .5f, .75f), color);
+                }
+
+                // 即使改得低于近似比较的误差，Mesh 的四角、颜色和 UV 仍须逐值一致。
+                void CompareMesh(int quads, string name)
+                {
+                    check(changed.Mesh.GetIndexCount(0) == quads * 6 && full.Mesh.GetIndexCount(0) == quads * 6, name + "索引");
+                    Vector3[] localVertices = changed.Mesh.vertices, fullVertices = full.Mesh.vertices;
+                    Color[] localColors = changed.Mesh.colors, fullColors = full.Mesh.colors;
+                    Vector2[] localUvs = changed.Mesh.uv, fullUvs = full.Mesh.uv;
+                    bool equal = true;
+                    for (int vertex = 0; vertex < quads * 4; vertex++)
+                    {
+                        equal &= localVertices[vertex].Equals(fullVertices[vertex]) &&
+                            localColors[vertex].Equals(fullColors[vertex]) && localUvs[vertex].Equals(fullUvs[vertex]);
+                    }
+                    check(equal, name + "顶点与外观");
+                }
+
+                for (int quad = 0; quad < count; quad++)
+                {
+                    Vector2 position = new Vector2(quad, 2f);
+                    WriteQuad(quad, position, position, Color.white);
+                }
+                changed.Submit(count, appearanceChanged: true);
+                full.Submit(count, appearanceChanged: true);
+                CompareMesh(count, "初始满批");
+                changed.Submit(count, appearanceChanged: true);
+                full.Submit(count, appearanceChanged: true);
+                check(changed.LastPositionBytes == 0 && changed.LastAppearanceBytes == 0 &&
+                    full.LastAppearanceBytes == count * EndlessQuadBatch.AppearanceBytesPerQuad, "同内容的新版本不重复上传");
+
+                var alpha = new Color(1f, 1f, 1f, .9999998f);
+                WriteQuad(3, new Vector2(3f, 2f), new Vector2(4f, 2f), alpha);
+                changed.Submit(count, .25f, appearanceChanged: true);
+                full.Submit(count, .25f, appearanceChanged: true);
+                int partialPosition = changed.LastPositionBytes, partialAppearance = changed.LastAppearanceBytes;
+                check(partialPosition == EndlessQuadBatch.PositionBytesPerQuad &&
+                    partialAppearance == EndlessQuadBatch.AppearanceBytesPerQuad, "只上传单槽，并保留细微血条变化");
+                CompareMesh(count, "单槽变化");
+
+                check(!changed.PrepareCpuPositions(count, .5f, minimumQuads: 2), "小范围不安排工作线程");
+                bool prepared = changed.PrepareCpuPositions(count, .5f);
+                check(prepared == EndlessQuadBatch.HasCpuJobWorkers, "大于门槛且有工作线程时可准备局部任务");
+                changed.Submit(count, .5f);
+                full.Submit(count, .5f);
+                check(changed.LastUsedCpuJobs == prepared && changed.LastPositionBytes == partialPosition &&
+                    changed.LastAppearanceBytes == 0, "只插值移动的原绘制槽");
+                CompareMesh(count, "局部补间");
+
+                changed.Submit(count, .5f, onGpu: true);
+                full.Submit(count, .5f, onGpu: true);
+                WriteQuad(5, new Vector2(5f, 2f), new Vector2(6f, 2f), Color.white);
+                changed.Submit(count, .6f, appearanceChanged: true, onGpu: true);
+                full.Submit(count, .6f, appearanceChanged: true, onGpu: true);
+                int partialGpu = changed.LastPositionBytes;
+                var ends = new List<Vector4>();
+                var fullEnds = new List<Vector4>();
+                changed.Mesh.GetUVs(1, ends);
+                full.Mesh.GetUVs(1, fullEnds);
+                bool sameEnds = ends.Count == fullEnds.Count;
+                for (int vertex = 0; vertex < ends.Count && sameEnds; vertex++)
+                {
+                    sameEnds &= ends[vertex].Equals(fullEnds[vertex]);
+                }
+                check(sameEnds && partialGpu * count == full.LastPositionBytes, "GPU 局部上传端点保持逐顶点等价");
+                CompareMesh(count, "GPU 端点");
+
+                changed.Submit(2);
+                full.Submit(2);
+                CompareMesh(2, "退出 GPU 并收缩");
+                WriteQuad(5, new Vector2(5f, 3f), new Vector2(5f, 3f), Color.green);
+                changed.Submit(2);
+                full.Submit(2);
+                check(changed.LastAppearanceBytes == 0, "收缩后的尾部无需发送给网格");
+                changed.Submit(count);
+                full.Submit(count);
+                CompareMesh(count, "重新纳入原尾部");
+                changed.Submit(0);
+                full.Submit(0);
+                CompareMesh(0, "空批次");
+                changed.Submit(count);
+                full.Submit(count);
+                CompareMesh(count, "回收后扩展");
+                return new Dictionary<string, object>
+                {
+                    ["quads"] = count, ["positionBytes"] = partialPosition, ["appearanceBytes"] = partialAppearance,
+                    ["gpuPositionBytes"] = partialGpu, ["partialJobs"] = prepared
+                };
+            }
+            finally
+            {
+                changed.ReleaseCpuPositions();
+                full.ReleaseCpuPositions();
+                UnityEngine.Object.Destroy(changed.Mesh);
+                UnityEngine.Object.Destroy(full.Mesh);
+            }
         }
 
         /// <summary>用四档重复提交比较串行与作业路径。计时包含等待和上传，预热、几何读回和释放都在计时外。</summary>
