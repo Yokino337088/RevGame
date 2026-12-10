@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2048612494
+CRC: 2852554809
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 02b6ba0b29617465b48a1b8bcdcd8bba
+    Hash: d4bb742a3b0941e909748a5d691d2c55
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 02b6ba0b29617465b48a1b8bcdcd8bba
+    Hash: d4bb742a3b0941e909748a5d691d2c55
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -20,4 +20,4 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Pieces/ArcanePiece.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/shared_shaders
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/shared_shaders

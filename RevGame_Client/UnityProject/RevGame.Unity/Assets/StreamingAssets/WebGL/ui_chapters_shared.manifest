@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 593046486
+CRC: 857982899
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 4122a8ca62bb7ea74d6a87faf5298ded
+    Hash: a9ee85e6f9a3d79c5b60716a7703edbb
   TypeTreeHash:
     serializedVersion: 2
-    Hash: c62d21faa321c55835eda10c7cc1c987
+    Hash: b7d9f83f63ce1229708287e728ffe280
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 4122a8ca62bb7ea74d6a87faf5298ded
+    Hash: a9ee85e6f9a3d79c5b60716a7703edbb
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -25,8 +25,6 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 07261afc6188a1f40b851010fb9aa08c, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: c552ca81965007048a205c908218b5f6, type: 3}
@@ -36,6 +34,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 1d88382080c34054f964938f56696a98, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: f5905d7344959e04384104fddd750e5f, type: 3}
 - Class: 114
@@ -90,10 +90,10 @@ Assets:
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 - Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uichapterreward
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/config_piece_art
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uichapterreward
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/config_piece_art
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui

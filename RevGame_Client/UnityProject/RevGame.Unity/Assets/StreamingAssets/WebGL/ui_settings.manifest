@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2536906628
+CRC: 3209021393
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 98f8e3ee01e493c3e7283ad24519e295
+    Hash: bd73a9acd3939b007186ff44a7595bca
   TypeTreeHash:
     serializedVersion: 2
     Hash: 4d8b2890878d1af2b2d6a13aba2be5c2
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 98f8e3ee01e493c3e7283ad24519e295
+    Hash: bd73a9acd3939b007186ff44a7595bca
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -64,6 +64,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk

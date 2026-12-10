@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 865113628
+CRC: 671631927
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1c8f8e4b8995c5bb41f014e66e9f7127
+    Hash: 5b1ca4e2e659d994d7301dd812304ab1
   TypeTreeHash:
     serializedVersion: 2
     Hash: ce98e64ab3d485de470e8215c0110b8c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1c8f8e4b8995c5bb41f014e66e9f7127
+    Hash: 5b1ca4e2e659d994d7301dd812304ab1
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -42,4 +42,4 @@ Assets:
 - Assets/GameRes/Art/Boss/Chapter02_Archer/Boss02_Archer_Idle_05.png
 - Assets/GameRes/Atlases/BossChapter02Frames.spriteatlasv2
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/boss_showcase_masks
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/boss_showcase_masks

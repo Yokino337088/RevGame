@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-09 04:39:25",
+  "buildTime": "2026-12-10 09:08:24",
   "integrityVersion": 1,
-  "mainSha256": "7e2dd8d2f24f2c3fe330e34657332a8966f49e27e5b616aad9bf10647cbbe475",
-  "mainManifestSha256": "8bbde4e939b247e187a83c9b0ea05a60ede0c325127ce25a17e61bec2f2d488b",
+  "mainSha256": "ebb0ac0c81818ad8d2628025516dbe887365cb884a9b8fad92d83db008e17fbf",
+  "mainManifestSha256": "d15faed15b49212f82ed393f75c5aa229dd0afc75952d8265f98cfff7f6cd095",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -564,7 +564,7 @@
       "size": 9907,
       "hash": "d622f673b5330b3940c1fa0571c297fa",
       "sha256": "9e697a5effa58ee6b024f0e9c10f19fc4a99b4cfd32f79016d4f2cdf694e0015",
-      "manifestSha256": "1d296c0ac7fd8071da9a6076bd596e0e5c928856a71569563f5397d9964f931d"
+      "manifestSha256": "5da62790421cff61de7a882741c05edc77637ad3a9e3aba1ccc6ef16700e8034"
     },
     {
       "name": "battle_helper",
@@ -578,7 +578,7 @@
       "size": 71946,
       "hash": "47b7b43a243a18c98bd8e959514d3049",
       "sha256": "237bfe7b621566589f597dfe83ca6f34dfb9fb05b725cee94a4162054e55cbe6",
-      "manifestSha256": "528a461e12018f86a94fce1baa51b405d23d237dc22c11908b1e739986908a3a"
+      "manifestSha256": "bc98f8779dd29a354ae933f2879f8caa75ba149f889a7347877f156069d67ac4"
     },
     {
       "name": "battle_units",
@@ -634,7 +634,7 @@
       "size": 4760355,
       "hash": "01602696d6273eeee321bd5437d8b822",
       "sha256": "b455246a4294818932e6d6dde37b63ff5530aa557036145b94c86b3c8d598400",
-      "manifestSha256": "44ddeed6ff7c8869c625a16edb08b110125d159b4e6b96478d8a23ee7b7584fe"
+      "manifestSha256": "e8fc309532f462b827124951ee24894abb3cc75027a67ad6b2830aba2b8a4658"
     },
     {
       "name": "font_cjk",
@@ -708,31 +708,31 @@
     },
     {
       "name": "pvp_arena",
-      "size": 5307,
+      "size": 5346,
       "hash": "d89000ce5aed9345c69a54d1a291c480",
-      "sha256": "94b6f33422350d21d809e90c760ba87b7556f0559683449d5d8302bd9461ae6c",
-      "manifestSha256": "74bd7af9e7826c0be24d62a55c6c47b306616d8370028eb4f1a0b08c69477125"
+      "sha256": "16c4589169671d21762dc486c92b2b7258a08037e2d7766e453923f3d2ae39d6",
+      "manifestSha256": "d1ab067cf56277432f3274ebcfaf9387ba6366d5d91be7d4e1e76e183e5a7926"
     },
     {
       "name": "shared_shaders",
-      "size": 529206,
-      "hash": "db29bb07971bb3f3143e1b5b2d0fd01c",
-      "sha256": "098cc43edbe3c9b8410020f8f08dd4c66d75bd9f15342e7a2be3e577c3170546",
-      "manifestSha256": "2ac401b10111ecc3ea37a98edab63917ef29c7b448d8e8b6bfeeae7027f89380"
+      "size": 531256,
+      "hash": "b387ee1431a5306a3f8decbb94906460",
+      "sha256": "7f4412fdd0553854afd49cfcaec708ed2452557ddec9122d5b591c0c27a9d4c7",
+      "manifestSha256": "98c317f166f3985d812c2fcab3e7460b863704be81851b88d0e0f5a8b561b65b"
     },
     {
       "name": "ui_chapters_shared",
       "size": 31697,
       "hash": "a420abfd7bd666bfc1b696d121346ae3",
       "sha256": "2812a382640e19f754a27892c9bc77be66a95c055aa6f71939154e62f46e9e7a",
-      "manifestSha256": "f431a3fa7201155f6f3dcf86e2bd99a72013d196f19b1ed9dd765bb600077c35"
+      "manifestSha256": "661e9e97f3570e2bcc6dd0329e49cd94e1354217312316f534b7c1e2213d3806"
     },
     {
       "name": "ui_chapterselect",
       "size": 956469,
       "hash": "7eb2d1b1058092c535b488215ed0d378",
       "sha256": "7164c46036a14b4149bb7a63432741c2910a335705d44f6684482fd51103ed40",
-      "manifestSha256": "ce567ebb67f3fbba1f00c9c7f82807e3a5f264b810e69fc5909c7d2916ff7fc0"
+      "manifestSha256": "b57e1c8a575a1ccfab6a901fae32cdd10643b4c4b92feff69bea8fa6888fb060"
     },
     {
       "name": "ui_diagnostics",
@@ -746,49 +746,49 @@
       "size": 4799320,
       "hash": "4cbced866430c2968b475a7646620a45",
       "sha256": "eeff2fd09cf2b336fd4452b8833c043d39d9076d4504450f3e75fa15939bb75c",
-      "manifestSha256": "78f7ae16cd8dcdc12d768a1f1e7f4e6a095c7b5b14c116f5ed5d076ba748dd7d"
+      "manifestSha256": "1a3811f14583bae66458ca407c72fa159e7dfd5d0fea8793114182fc47b9e813"
     },
     {
       "name": "ui_items",
       "size": 8233,
       "hash": "4ffced206356bd1fc250b4f1b47fc814",
       "sha256": "bcaf80d6d1c75459b8bdaeaf3fec8c6232c645e368fc9e34867f500c5f8e9049",
-      "manifestSha256": "a0bd2b6a2f871b6b71907eaba04c72b9a01d36cba618a8735263753f91355b43"
+      "manifestSha256": "2b096698484fd79fa745b1a2b0856bfef8dc417602f2b0615c31ba6933f1dc3f"
     },
     {
       "name": "ui_loading",
       "size": 688004,
       "hash": "a46f52c3d5af3e7711bfe6be01ddf6e8",
       "sha256": "865de10722669df38a1de47a862c08e1a216b8ab62b554004bbe3672dc9a0b0a",
-      "manifestSha256": "9a16bc507ccaac854e577fea07e8aed9de945feee5c3753dae8eeee400f03e31"
+      "manifestSha256": "dbe8d51c3eac32c6ae46321482990064657ab4094f771124051621b87124b5c7"
     },
     {
       "name": "ui_lobby",
       "size": 17453,
       "hash": "10c07703a88e3505a979765063886d89",
       "sha256": "0d95d930c4143dd756f0e4186c3678566274388d358bd48686b8d0ec66c02eac",
-      "manifestSha256": "c7b02b49acd61362e068843e215dbdc8e0d22925a0599329619b1a77368079c3"
+      "manifestSha256": "84a3c4778af5b625ea459c015307d3f1d4d140ed25c237e7a169009ba8e4d2d2"
     },
     {
       "name": "ui_project_open_source",
       "size": 13737,
       "hash": "6dbeae248262b38f18750bc2381331c1",
       "sha256": "a3dec621020b5b40970e4845404e535b298e2f57016b2833b4180336580d2961",
-      "manifestSha256": "695e8d7869716f4e228dc6669c554643759e6f9e698361bb6ebf9a0d14017c64"
+      "manifestSha256": "ff6f4cdd1b8db96aace7c2e725f45fba0a43336d33fe5c30490b1bd2d1cd8a58"
     },
     {
       "name": "ui_pvp",
       "size": 28134,
       "hash": "52b6ead7ffffd8cd92b4858aa17c14f5",
       "sha256": "db54d52d9b102eddd781e4dd6283ccddfbb10d17d05fd89a2dd06a6403ca8ef9",
-      "manifestSha256": "f907e466819bba978039629164f59283570be70d9aa2b6608cd8e5b81d20c9d9"
+      "manifestSha256": "f00cdd25d58fc916e6496e66dcab13b5cea67ac651b37b6b87dbf0f9bf6a924d"
     },
     {
       "name": "ui_pvp_duelhud",
       "size": 16724,
       "hash": "49e0324d784f4bf4b84b6383d6d581a9",
       "sha256": "c3140daef950f842f543ee2b481b364df63b304c0934c95ee99d58c3931658fe",
-      "manifestSha256": "9d7dea4b5a969b1a8f1f6092b7800e07683bcd10a57a84c66d348107176f8775"
+      "manifestSha256": "df462aa631f440899015eb65925d777cd4d24a93dd184a77b0218f42d19fe172"
     },
     {
       "name": "ui_pvp_duelprep",
@@ -816,21 +816,21 @@
       "size": 8693,
       "hash": "5a6681f371fa90464b572000cd589da4",
       "sha256": "f75e2a6c991bc081362a81eedbffc46a9b3c9368d8748ef3371161ea636be154",
-      "manifestSha256": "b1423e5177872956348b9a187aec98af71c7679c34ef8d416da469a2df588a1b"
+      "manifestSha256": "9a88d5d061e068d47e8ca4850c9d989bda62824da711e096b7e10a2ef219e49a"
     },
     {
       "name": "ui_victory",
       "size": 5964,
       "hash": "52c3c959e50b321bda070ac506bcd77a",
       "sha256": "488460def1cf2644fd326a73424f9a3fd7ec70964f2fc6349b0e8841d03cd04a",
-      "manifestSha256": "a82388a3854358c219cadae3cf45af4c397738a8a765e901dd2224a9f9a35ca5"
+      "manifestSha256": "aba6b2a454468eb948ac6e6c33ffbadc757906d5591aa5829aad7faf05a9f0de"
     },
     {
       "name": "ui_yaya_memories",
       "size": 7073358,
       "hash": "30563d2913ece7b5e01bcdcdc93850ea",
       "sha256": "ce7b83043c553113af92143639b0bf1ddf11897efd17ab886fcd1f49dec713bc",
-      "manifestSha256": "067d64451c4c70a9f8a23b11e9f7bba91a6443123aaa6b32166ee055381d1b7d"
+      "manifestSha256": "5883a46bf52ef776d15f24494ccda0a2f552896b939dc5cd9ade756b6a1c2728"
     },
     {
       "name": "yaya_memories_chapter01",
@@ -882,5 +882,5 @@
       "manifestSha256": "eec9692aebf57cf951200743db16fc38632d9de3ad417b7d0bd6ad3a08fd0f63"
     }
   ],
-  "revGameResourceInput": "159c94f42d4c20e08eaace4dffa71b536cd1ce396a42d2b9d4c49cb33a321b05"
+  "revGameResourceInput": "70996ad189025b9f0f2e5c437b7830926ea80c64649c14dc8b003b07bdd2285b"
 }

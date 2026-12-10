@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 621150634
+CRC: 3150262285
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0fbf477e149f72009a214e32b9b64dcf
+    Hash: c5b39a35fd5ab56ba33a5100692791b8
   TypeTreeHash:
     serializedVersion: 2
     Hash: d3ef5472257805b6dbb0512ab25a3306
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0fbf477e149f72009a214e32b9b64dcf
+    Hash: c5b39a35fd5ab56ba33a5100692791b8
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -67,9 +67,9 @@ Assets:
 - Assets/GameRes/UI/Item/Notice/BattleEventNotice.prefab
 - Assets/GameRes/UI/Item/Card/CardItem.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/config_piece_art
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/config_piece_art
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui

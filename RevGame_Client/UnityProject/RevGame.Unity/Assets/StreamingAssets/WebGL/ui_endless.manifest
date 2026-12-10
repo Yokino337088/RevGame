@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2105224430
+CRC: 2701949861
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a4099071d489f1d3c34633d1e978f3db
+    Hash: 79a572249dd6a30e01d180c037002e93
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 68264ece1d03641b1a2363f5993a1404
+    Hash: 38a32c4965e1c395d516c9e78babc995
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a4099071d489f1d3c34633d1e978f3db
+    Hash: 79a572249dd6a30e01d180c037002e93
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -79,10 +79,10 @@ Assets:
 - Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalMask.png
 - Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlesscardarrow
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlessmenu
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlesscardarrow
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlessmenu
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uibattle
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui

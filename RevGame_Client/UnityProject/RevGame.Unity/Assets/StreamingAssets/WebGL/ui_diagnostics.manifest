@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3239485741
+CRC: 51255917
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 8931c4fca4a440612359eebd0da0fdb4
+    Hash: 3192ae8a0c21b60b8df3dd5db1988932
   TypeTreeHash:
     serializedVersion: 2
     Hash: c9c10430237b07113e9c15597518836a
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 8931c4fca4a440612359eebd0da0fdb4
+    Hash: 3192ae8a0c21b60b8df3dd5db1988932
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -52,4 +52,4 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Diagnostics/PerformanceMonitorPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk

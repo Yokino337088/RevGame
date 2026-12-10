@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1694728952
+CRC: 1392870118
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: eedb008a803f651bfe7266a8bdfedc38
+    Hash: b5baef2ada32b3b6e2dfa5f9fe12a8d2
   TypeTreeHash:
     serializedVersion: 2
     Hash: ce98e64ab3d485de470e8215c0110b8c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: eedb008a803f651bfe7266a8bdfedc38
+    Hash: b5baef2ada32b3b6e2dfa5f9fe12a8d2
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -42,4 +42,4 @@ Assets:
 - Assets/GameRes/Art/Boss/Chapter01_Swordman/Boss01_Swordman_Idle_01.png
 - Assets/GameRes/Art/Boss/Chapter01_Swordman/Boss01_Swordman_Idle_04.png
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/boss_showcase_masks
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/boss_showcase_masks

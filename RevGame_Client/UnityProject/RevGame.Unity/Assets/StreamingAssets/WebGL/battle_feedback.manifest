@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3253581174
+CRC: 4225386891
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 9076bc1d2b2a5b0f0b56f7111c8ead35
+    Hash: 7ee2ef330dff7aa301bf17d45c19d2c8
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 25f64134424e9ae8f881d0042e69ef3b
+    Hash: 23b0fa1010ead55092532df06fed9904
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 9076bc1d2b2a5b0f0b56f7111c8ead35
+    Hash: 7ee2ef330dff7aa301bf17d45c19d2c8
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -56,6 +56,6 @@ Assets:
 - Assets/GameRes/Effects/Combat/BossSkillFx.prefab
 - Assets/GameRes/Effects/Combat/ScoreSpark.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_combatframes
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_combat
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_combatframes
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_combat
