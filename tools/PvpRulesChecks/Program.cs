@@ -26,18 +26,19 @@ internal static class Program
         Console.WriteLine("PASS: " + _assertions + " assertions; 500 fixed-seed games; " + _accepted + " accepted commands; " + _rejected + " rejected attempts.");
     }
 
-    /// <summary>用普通落子、虚手和明确跳过走完四段，核对每个扩张手占用原有序号。</summary>
+    /// <summary>逐手核对三轮扩张、预告和回放，覆盖第 43、44 手接受普通落子。</summary>
     private static void ExpansionSchedule()
     {
         var board = GoCore.CreateMatch(15);
         var mirror = board.CreateEmptyReplay();
-        int[] expansionHands = { 13, 14, 28, 29, 43, 44, 58, 59 };
+        int[] expansionHands = { 13, 14, 28, 29, 58, 59 };
         Check(board.NextExpansionMove == 13, "opening points to move thirteen");
         for (int hand = 1; hand <= 60; hand++)
         {
             bool expanding = Array.IndexOf(expansionHands, hand) >= 0;
             GoSide side = board.Turn;
             Check((board.Phase == GoPhase.Expanding) == expanding && board.MoveNumber == hand - 1, "phase schedule " + hand);
+            Check(board.NextExpansionMove == Array.Find(expansionHands, scheduled => scheduled >= hand), "next expansion " + hand);
             Check(side == (hand % 2 == 1 ? GoSide.Black : GoSide.White), "expansion keeps normal alternation");
             GoAction action = GoAction.Play;
             int x = -1, y = -1;
@@ -56,6 +57,13 @@ internal static class Program
             }
             else
             {
+                if (hand == 43 || hand == 44)
+                {
+                    ulong before = board.StateHash;
+                    Check(!board.TryApply(GoAction.SkipExpansion, side, -1, -1, out _) && board.StateHash == before,
+                        "removed expansion cannot consume hand " + hand);
+                }
+
                 bool played = false;
                 for (int i = 0; i < GoCore.PointCount && !played; i++)
                 {
@@ -70,8 +78,8 @@ internal static class Program
             Check(mirror.TryApply(action, side, x, y, out _) && mirror.StateHash == board.StateHash,
                 "replay agrees through expansion hand " + hand);
         }
-        Check(board.NextExpansionMove == 0 && board.PlacementCount == 51 && board.MoveNumber == 60,
-            "four expansion pairs and a pass consume nine non-placement turns");
+        Check(board.NextExpansionMove == 0 && board.PlacementCount == 53 && board.MoveNumber == 60,
+            "three expansion pairs and a pass consume seven non-placement turns");
     }
 
     /// <summary>真棋规覆盖吞噬、融合、外围零气拒绝、大棋整块提走和经典棋谱隔离。</summary>

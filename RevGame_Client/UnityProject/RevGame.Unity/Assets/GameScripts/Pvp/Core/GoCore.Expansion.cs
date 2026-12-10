@@ -5,11 +5,8 @@ namespace RevGame.Pvp
     /// <summary>九路围棋扩张规则。扩张替换当前一手，覆盖范围以同一份草稿校验后一次提交。</summary>
     public sealed partial class GoCore
     {
-        /// <summary>每 15 手包含相邻两次扩张，分别占用该段的第 13、14 手。</summary>
-        private const int ExpansionInterval = 15;
-
-        /// <summary>最后一段恢复正常落子的手数，之后不再安排扩张。</summary>
-        private const int LastExpansionBoundary = 60;
+        /// <summary>三轮扩张的起始手号。每轮占用起始手及下一手，双方各操作一次。</summary>
+        private static readonly int[] ExpansionStarts = { 13, 28, 58 };
 
         /// <summary>一方选择扩张的独立时限（毫秒），不消耗普通棋钟。</summary>
         public const int ExpansionTimeMs = 10000;
@@ -25,15 +22,21 @@ namespace RevGame.Pvp
         {
             get
             {
-                if (!ExpansionEnabled || Phase == GoPhase.Finished || MoveNumber >= LastExpansionBoundary - 1)
+                if (!ExpansionEnabled || Phase == GoPhase.Finished)
                 {
                     return 0;
                 }
 
                 int next = MoveNumber + 1;
-                int offset = (next - 1) % ExpansionInterval;
-                return offset == ExpansionInterval - 1 ? next + ExpansionInterval - 2 :
-                    next + Math.Max(0, ExpansionInterval - 3 - offset);
+                foreach (int start in ExpansionStarts)
+                {
+                    if (next <= start + 1)
+                    {
+                        return Math.Max(next, start);
+                    }
+                }
+
+                return 0;
             }
         }
 
@@ -164,12 +167,10 @@ namespace RevGame.Pvp
             return anchor >= 0;
         }
 
-        /// <summary>按已消费手数决定下一手的规则。13/14、28/29、43/44、58/59 进入扩张。</summary>
+        /// <summary>与界面和代理共用扩张日程，只有即将操作的手号是扩张手时才切换阶段。</summary>
         private void UpdateTurnPhase()
         {
-            int next = MoveNumber + 1;
-            Phase = ExpansionEnabled && next < LastExpansionBoundary &&
-                next % ExpansionInterval >= ExpansionInterval - 2 ? GoPhase.Expanding : GoPhase.Playing;
+            Phase = NextExpansionMove == MoveNumber + 1 ? GoPhase.Expanding : GoPhase.Playing;
         }
 
         /// <summary>合法覆盖一次性更新棋盘、精准同形键、对账指纹及提子数，然后轮到另一席。</summary>
