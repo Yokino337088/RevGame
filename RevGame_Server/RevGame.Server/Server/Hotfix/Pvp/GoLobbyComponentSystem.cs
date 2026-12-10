@@ -320,7 +320,7 @@ public static class GoLobbyComponentSystem
             return (8, "该对局不存在或已经结束。");
         }
         // 对照认证席位，并在路由前限制动作号、客户端上报的毫秒值及各文本长度。
-        if (command == null || command.Side != player.Side || command.Kind < 1 || command.Kind > 8 || command.ElapsedMs < 0 || command.ElapsedMs > 86400000 || (command.Payload?.Length ?? 0) > 1024 || (command.PreviousHash?.Length ?? 0) > 128 || (command.ResultHash?.Length ?? 0) > 128)
+        if (command == null || command.Side != player.Side || command.Kind < (int)GoAction.Play || command.Kind > (int)GoAction.SkipExpansion || command.ElapsedMs < 0 || command.ElapsedMs > 86400000 || (command.Payload?.Length ?? 0) > 1024 || (command.PreviousHash?.Length ?? 0) > 128 || (command.ResultHash?.Length ?? 0) > 128)
         {
             return (9, "操作格式或玩家身份不正确。");
         }
@@ -344,10 +344,11 @@ public static class GoLobbyComponentSystem
         {
             return (12, "对局已结束、操作序列不连续或对局过长，请重新同步。");
         }
-        // Gate 先拦下走错轮次的落子或停手，完整棋规仍由 Battle 判断。
-        if ((command.Kind == 1 || command.Kind == 2) && command.Side != room.NextSide)
+        // Gate 按现有座位顺序预检落子与扩张；Battle 统一校验阶段、覆盖和指纹。
+        var action = (GoAction)command.Kind;
+        if (GoCore.IsTurnAction(action) && command.Side != room.NextSide)
         {
-            return (13, "还没有轮到你落子。");
+            return (13, "还没有轮到你操作。");
         }
         // 有一方正在恢复连接时暂停接受棋谱变化，等双方可接收同步。
         if (room.Black?.Connection == null || room.White?.Connection == null)
@@ -414,7 +415,7 @@ public static class GoLobbyComponentSystem
             {
                 timing.LogEnd = Stopwatch.GetTimestamp();
             }
-            if (command.Kind == 1 || command.Kind == 2)
+            if (GoCore.IsTurnAction(action))
             {
                 // 黑白编号分别为 1 和 2，3 减去当前编号得到另一方。
                 room.NextSide = 3 - room.NextSide;

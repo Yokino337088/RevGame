@@ -174,7 +174,10 @@ namespace RevGame.Bootstrap
                 ["webPixels"] = plan.WebPixelBudget,
                 ["webPixelTrial"] = _webTrialPrevious.HasValue,
                 ["ordinaryProjectileLimit"] = plan.LimitOrdinaryProjectiles,
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                // 弹道容量只通过开发诊断跨程序集读取，发布编译不开放 BoardView 的内部成员。
                 ["campaignOrdinaryProjectileCapacity"] = BoardView.OrdinaryProjectileCapacity,
+#endif
                 ["decision"] = _lastDecision,
                 ["gpuInterpolation"] = plan.AllowGpuInterpolation,
                 ["gpuMinimumSprites"] = plan.GpuMinimumSprites

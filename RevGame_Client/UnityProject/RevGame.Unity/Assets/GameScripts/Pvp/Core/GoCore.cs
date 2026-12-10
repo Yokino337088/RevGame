@@ -13,9 +13,11 @@ namespace RevGame.Pvp
         /// <summary>棋盘总交叉点数，用于一维棋盘与二维坐标之间换算。</summary>
         public const int PointCount = BoardSize * BoardSize;
         /// <summary>规则核心的版本号，参与兼容性检查。</summary>
-        public const int RulesVersion = 2;
+        public const int RulesVersion = 3;
+        /// <summary>经典局面指纹版本，保留教学和旧棋谱的原有校验值。</summary>
+        private const int ClassicRulesVersion = 2;
         /// <summary>对战双方上报的规则协议版本，保证收发双方解释同一组操作。</summary>
-        public const string MatchProtocolVersion = "revgo-2";
+        public const string MatchProtocolVersion = "revgo-3";
         /// <summary>联机与本地人机的共同预算，仅实际落子计入，避免双端从各自配置推算出不同上限。</summary>
         public const int MatchPlacementLimit = 68;
         /// <summary>仅在第 50 个合法回合动作完成时保存一次决斗局势。停一手也是一手，数子命令不计入。</summary>
@@ -165,7 +167,8 @@ namespace RevGame.Pvp
             get
             {
                 ulong hash = Mix(PositionHash ^ _historyHash);
-                hash = Mix(hash ^ (ulong)KomiHalfPoints ^ ((ulong)RulesVersion << 32) ^ (AutomaticScoring ? 1UL << 40 : 0));
+                int version = ExpansionEnabled ? RulesVersion : ClassicRulesVersion;
+                hash = Mix(hash ^ (ulong)KomiHalfPoints ^ ((ulong)version << 32) ^ (AutomaticScoring ? 1UL << 40 : 0));
                 hash = Mix(hash ^ (ulong)Sequence ^ ((ulong)MoveNumber << 32));
                 hash = Mix(hash ^ (ulong)Turn ^ ((ulong)Phase << 8) ^ ((ulong)_confirmed << 16) ^ ((ulong)_passes << 24));
                 hash = Mix(hash ^ (ulong)Winner ^ ((ulong)EndReason << 8));
@@ -174,17 +177,22 @@ namespace RevGame.Pvp
                 {
                     hash = Mix(hash ^ (ulong)PlacementLimit ^ ((ulong)PlacementCount << 32));
                 }
+                if (ExpansionEnabled)
+                {
+                    // 同色点位相同也可能由不同大棋占住，覆盖合法性和回放需保留这层区别。
+                    hash = Mix(hash ^ _largeOrigins.Low ^ Mix(_largeOrigins.High) ^ (ulong)PlacementCount);
+                }
                 return Mix(hash ^ _dead.Low ^ Mix(_dead.High));
             }
         }
 
         /// <summary>贴目由导表配置传入，单位半目；构造参数非法属于接线错误，不偷偷改成默认数值。</summary>
-        public GoCore(int komiHalfPoints, int placementLimit = 0) : this(komiHalfPoints, placementLimit, false)
+        public GoCore(int komiHalfPoints, int placementLimit = 0, bool expansion = false) : this(komiHalfPoints, placementLimit, false, expansion)
         {
         }
 
         /// <summary>装配固定规则并登记空盘，使之后的精确同形判断也覆盖开局。</summary>
-        private GoCore(int komiHalfPoints, int placementLimit, bool automaticScoring)
+        private GoCore(int komiHalfPoints, int placementLimit, bool automaticScoring, bool expansion)
         {
             if (komiHalfPoints < 0 || komiHalfPoints > PointCount * 2)
             {
@@ -192,21 +200,22 @@ namespace RevGame.Pvp
             }
             PlacementLimit = placementLimit;
             AutomaticScoring = automaticScoring;
+            ExpansionEnabled = expansion;
             KomiHalfPoints = komiHalfPoints;
             Turn = GoSide.Black;
             _positions.Add(_positionKey);
         }
 
-        /// <summary>客户端、局域网双方和服务器都用同一套终局规则创建实盘或空白回放。</summary>
-        public static GoCore CreateMatch(int komiHalfPoints)
+        /// <summary>客户端和服务端创建速战局。正式匹配默认启用扩张，旧棋谱可指定经典规则。</summary>
+        public static GoCore CreateMatch(int komiHalfPoints, bool expansion = true)
         {
-            return new GoCore(komiHalfPoints, MatchPlacementLimit, true);
+            return new GoCore(komiHalfPoints, MatchPlacementLimit, true, expansion);
         }
 
         /// <summary>复盘从空盘开始，复用本局贴目、上限和终局方式。</summary>
         public GoCore CreateEmptyReplay()
         {
-            return new GoCore(KomiHalfPoints, PlacementLimit, AutomaticScoring);
+            return new GoCore(KomiHalfPoints, PlacementLimit, AutomaticScoring, ExpansionEnabled);
         }
 
         /// <summary>把黑白阵营互换，传入无阵营时返回无阵营。</summary>
@@ -264,6 +273,10 @@ namespace RevGame.Pvp
                     return TryForfeit(side, GoEndReason.Timeout, out result);
                 case GoAction.Disconnect:
                     return TryForfeit(side, GoEndReason.Disconnected, out result);
+                case GoAction.Expand:
+                    return TryExpand(side, x, y, out result);
+                case GoAction.SkipExpansion:
+                    return TrySkipExpansion(side, x, y, out result);
                 default:
                     return Reject("无法识别的围棋动作。", out result);
             }
@@ -336,6 +349,9 @@ namespace RevGame.Pvp
                 return Reject("此着会使全局同形再现，请先在别处落子。", out result);
             }
             Array.Copy(_working, _board, PointCount);
+            // 大棋四格属于同一正交棋块。普通提子带走原点时，一并删除它的覆盖标记。
+            _largeOrigins.Low &= ~captured.Low;
+            _largeOrigins.High &= ~captured.High;
             _positions.Add(candidate);
             _positionKey = candidate;
             PositionHash = candidateHash;
@@ -356,6 +372,10 @@ namespace RevGame.Pvp
             {
                 BeginScoring();
             }
+            else
+            {
+                UpdateTurnPhase();
+            }
             RecordDuelForecast();
             return Accept(captured, captureCount, out result);
         }
@@ -373,6 +393,10 @@ namespace RevGame.Pvp
             if (_passes == 2)
             {
                 BeginScoring();
+            }
+            else
+            {
+                UpdateTurnPhase();
             }
             RecordDuelForecast();
             return Accept(new GoPointSet(), 0, out result);
@@ -429,6 +453,10 @@ namespace RevGame.Pvp
             if (reason != GoEndReason.Resigned && reason != GoEndReason.Timeout && reason != GoEndReason.Disconnected)
             {
                 return Reject("结束原因无效。", out result);
+            }
+            if (reason == GoEndReason.Timeout && Phase == GoPhase.Expanding)
+            {
+                return Reject("扩张超时只跳过本手。", out result);
             }
             Winner = Opponent(side);
             EndReason = reason;
@@ -508,7 +536,7 @@ namespace RevGame.Pvp
             {
                 return Reject("已达到本局落子上限，请确认死子并数子。", out result);
             }
-            Phase = GoPhase.Playing;
+            UpdateTurnPhase();
             _passes = 0;
             _dead = new GoPointSet();
             _confirmed = 0;
@@ -560,6 +588,7 @@ namespace RevGame.Pvp
             _confirmed = source._confirmed;
             _passes = source._passes;
             _historyHash = source._historyHash;
+            _largeOrigins = source._largeOrigins;
             Turn = source.Turn;
             Phase = source.Phase;
             Winner = source.Winner;
@@ -606,7 +635,12 @@ namespace RevGame.Pvp
             error = string.Empty;
             if (Phase != GoPhase.Playing)
             {
-                error = Phase == GoPhase.Scoring ? "双方正在确认死子；有争议可继续对弈。" : "对局已经结束。";
+                error = Phase switch
+                {
+                    GoPhase.Expanding => "这手用于扩张或跳过，请选己方普通棋。",
+                    GoPhase.Scoring => "双方正在确认死子；有争议可继续对弈。",
+                    _ => "对局已经结束。"
+                };
                 return false;
             }
             if (!IsPlayer(side) || side != Turn)

@@ -869,6 +869,14 @@ namespace RevGame.Pvp
             int rounds = GoCore.DuelForecastMove / 2;
             for (int i = 0; i < rounds; i++)
             {
+                if (Core.Phase == GoPhase.Expanding)
+                {
+                    if (!Submit(GoAction.SkipExpansion) || !Submit(GoAction.SkipExpansion))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
                 if (!Submit(GoAction.Pass) || !Submit(GoAction.Play, i % 9, i / 9))
                 {
                     return false;

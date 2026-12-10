@@ -131,6 +131,7 @@ namespace RevGame.Pvp
 #endif
             _previousEyes = default;
             _analyzedCore = null;
+            ResetExpansionMotion();
             _boardBlock = _boardBlock ?? new MaterialPropertyBlock();
             _backgroundBlock = _backgroundBlock ?? new MaterialPropertyBlock();
         }
@@ -168,6 +169,7 @@ namespace RevGame.Pvp
             _boardBlock.SetFloat("_ComputerPreview", live ? service.ComputerPreviewPoint : -1);
             _boardBlock.SetFloat("_ComputerLand", live ? service.ComputerLandingPoint : -1);
             _boardBlock.SetFloat("_ComputerDrop", Mathf.Clamp01(service.ComputerLandingAge / PvpService.LandingSeconds));
+            TickExpansionMotion(service);
             BindEyeTexture();
             boardRenderer.SetPropertyBlock(_boardBlock);
         }
@@ -271,7 +273,11 @@ namespace RevGame.Pvp
                     int owner = open ? 0 : _analysis.Territory[i];
                     int eye = core.Phase == GoPhase.Playing && _analysis.Eye[i] == 1 ? 1 : 0;
                     _cells[i] = new Vector4((int)core.GetStone(i), counting ? _scoreOrder[i] : _analysis.Liberties[i], owner, eye);
-                    _marks[i].w = core.DeadStones.Contains(i) ? 1 : 0;
+                    int origin = core.LargeStoneOriginAt(i);
+                    int offset = i - origin;
+                    int packedCorner = origin < 0 ? 0 : offset % GoCore.BoardSize + 2 * (offset / GoCore.BoardSize) + 1;
+                    // 低位沿用死子标记，高位保存大棋的角编号，避免为 81 点增加一个 Shader 数组。
+                    _marks[i].w = packedCorner * 2 + (core.DeadStones.Contains(i) ? 1 : 0);
                     VisibleTerritoryCount += owner == 0 ? 0 : 1;
                     VisibleEyeCount += eye;
                 }
@@ -337,6 +343,7 @@ namespace RevGame.Pvp
             _boardBlock.SetFloat("_Selected", selected);
             _boardBlock.SetFloat("_Last", core != null && core.Phase == GoPhase.Playing ? last : -1);
             _boardBlock.SetFloat("_Turn", core == null ? 1 : (int)core.Turn);
+            BindExpansionPreview(service, core);
             boardRenderer.SetPropertyBlock(_boardBlock);
         }
 
@@ -448,6 +455,7 @@ namespace RevGame.Pvp
             _analysisPoint = -1;
             _hover = -1;
             _analyzedCore = null;
+            ResetExpansionMotion();
             ResetScoreCount();
             if (boardRenderer != null)
             {

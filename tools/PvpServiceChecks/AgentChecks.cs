@@ -171,7 +171,51 @@ internal static class AgentChecks
         indexedCore.TryPlay(4, 4, out _);
         indexed = GoAgentPosition.Create(indexedCore, GoSide.White);
         Assert(Array.IndexOf(indexed.CopyActionIds(), "play_4_4") < 0, "当前候选排除已占位置");
+        CheckExpansionAgent();
         Console.WriteLine("PASS: Agent 人机闭环、权限、取消、单请求、非法输出、本地回退、候选隔离。");
+    }
+
+    /// <summary>从正式人机入口进入第 14 手，用 HTTP 边界替身验证代理选择的扩张索引确实提交。</summary>
+    private static void CheckExpansionAgent()
+    {
+        using var service = new PvpService();
+        service.Begin(new PvpConfig());
+        service.StartComputer();
+        Assert(service.ConfigureAgent("expansion-fixture", "fixture", true), "假 Key 仅启用固定响应");
+        int[] black = { 30, 40, 11, 12, 20, 21 };
+        int[] white = { 31, 39, 60, 61, 69, 70 };
+        int reply = 0;
+        int requestedExpansion = 0;
+        service.AgentRequestFactory = (_, position) =>
+        {
+            string[] ids = position.CopyActionIds();
+            if (position.Prompt.Contains("阶段=Expanding"))
+            {
+                Assert(position.Prompt.Contains("左下(6,6)") && Array.FindIndex(ids, id => id.StartsWith("play_")) < 0,
+                    "扩张请求只带合法扩张与跳过候选");
+                requestedExpansion++;
+                int expand = Array.IndexOf(ids, "expand_60_0");
+                Assert(expand >= 0, "已有四颗普通棋可以融合为大棋");
+                return new Response { Content = "{\"actionIndex\":" + expand + "}" };
+            }
+
+            int point = white[reply++];
+            int legal = Array.IndexOf(ids, "play_" + point % 9 + "_" + point / 9);
+            Assert(legal >= 0, "固定白方普通落子属于模型合法候选");
+            return new Response { Content = "{\"actionIndex\":" + legal + "}" };
+        };
+        foreach (int point in black)
+        {
+            Assert(service.Submit(GoAction.Play, point % 9, point / 9), "黑方按正式入口落子");
+            service.Poll();
+            Program.FinishComputerPreview(service);
+        }
+
+        Assert(service.Core.MoveNumber == 12 && service.Submit(GoAction.Expand, 30, 0), "第 13 手由玩家扩张");
+        service.Poll();
+        Assert(requestedExpansion == 1 && service.Core.MoveNumber == 14 && service.Core.PlacementCount == 12
+            && service.Core.Phase == GoPhase.Playing && service.Core.LargeStoneOriginAt(70) == 60 &&
+            service.Moves[^1].kind == (int)GoAction.Expand, "第 14 手模型选择大棋，第 15 手恢复落子");
     }
 
     /// <summary>等待真实 Windows DPAPI 存储回执，损坏记录必须被拒绝，最后清理独立槽。</summary>

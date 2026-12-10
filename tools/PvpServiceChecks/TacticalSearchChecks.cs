@@ -14,13 +14,13 @@ internal static class TacticalSearchChecks
     /// <summary>用于统计慢调用的 60 Hz 单帧预算，单位毫秒，独立搜索耗时并不等于整帧耗时。</summary>
     private const double FrameBudgetMs = 1000d / 60;
 
-    /// <summary>建立隔离的固定棋局，并附上 697409a7 原版搜得的完整排序和诱敌输出。</summary>
+    /// <summary>用经典棋规建立隔离固定局面，保持与 697409a7 原版的排序和诱敌输出可比。</summary>
     private static (string Name, GoCore Position, string Expected)[] CreatePositions()
     {
-        var opening = GoCore.CreateMatch(15);
+        var opening = GoCore.CreateMatch(15, expansion: false);
         Play(opening, 4, 4);
 
-        var middle = GoCore.CreateMatch(15);
+        var middle = GoCore.CreateMatch(15, expansion: false);
         uint generator = 20261124;
         for (int turn = 0; turn < 34; turn++)
         {
@@ -40,7 +40,7 @@ internal static class TacticalSearchChecks
             Check(played, "固定中盘应能下完 34 手");
         }
 
-        var late = GoCore.CreateMatch(15);
+        var late = GoCore.CreateMatch(15, expansion: false);
         // 双方在棋盘两侧各填一块，保留中间共用的气。局面距 68 手终局只差一步。
         for (int turn = 0; turn < GoCore.MatchPlacementLimit - 1; turn++)
         {

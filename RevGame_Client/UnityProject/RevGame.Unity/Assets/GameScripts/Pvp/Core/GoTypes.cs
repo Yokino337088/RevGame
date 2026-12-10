@@ -21,7 +21,9 @@ namespace RevGame.Pvp
         /// <summary>双方标记死子并确认当前得分的阶段。</summary>
         Scoring = 1,
         /// <summary>胜负已经落定，等待界面展示或离场。</summary>
-        Finished = 2
+        Finished = 2,
+        /// <summary>当前一手用于扩张已有棋子，或跳过本手。</summary>
+        Expanding = 3
     }
 
     /// <summary>完整命令序列的动作编号；改动编号属于不兼容协议更新，必须同步提升 RulesVersion。</summary>
@@ -42,7 +44,11 @@ namespace RevGame.Pvp
         /// <summary>由对局计时规则提交超时结束。</summary>
         Timeout = 7,
         /// <summary>由会话处理断线导致的对局结束。</summary>
-        Disconnect = 8
+        Disconnect = 8,
+        /// <summary>X 为锚点格号，Y 为锚点在 2×2 内的角编号，从左下起按行编号。</summary>
+        Expand = 9,
+        /// <summary>放弃当前扩张手。按一手推进，X 和 Y 均为 -1。</summary>
+        SkipExpansion = 10
     }
 
     /// <summary>记录终局由数子或哪种提前结束条件触发。</summary>
@@ -110,6 +116,34 @@ namespace RevGame.Pvp
             {
                 High &= ~(1UL << (index - 64));
             }
+        }
+    }
+
+    /// <summary>合法扩张的只读预览。棋盘、Agent 和动效使用同一次试算得到的覆盖范围。</summary>
+    public readonly struct GoExpansion
+    {
+        /// <summary>选中的普通棋格号，动画从该点开始。</summary>
+        public readonly int Anchor;
+        /// <summary>大棋 2×2 范围的左下格号。</summary>
+        public readonly int Origin;
+        /// <summary>范围内将被移除的对方棋格。</summary>
+        public readonly GoPointSet Swallowed;
+        /// <summary>范围内除锚点外将融入大棋的己方棋格。</summary>
+        public readonly GoPointSet Merged;
+        /// <summary>吞掉的敌方普通棋数，计入提子记录。</summary>
+        public readonly int SwallowedCount;
+        /// <summary>扩张后整块己棋的去重气数。</summary>
+        public readonly int Liberties;
+
+        /// <summary>由棋规完成试算后创建预览，不持有可写棋盘引用。</summary>
+        internal GoExpansion(int anchor, int origin, GoPointSet swallowed, GoPointSet merged, int swallowedCount, int liberties)
+        {
+            Anchor = anchor;
+            Origin = origin;
+            Swallowed = swallowed;
+            Merged = merged;
+            SwallowedCount = swallowedCount;
+            Liberties = liberties;
         }
     }
 

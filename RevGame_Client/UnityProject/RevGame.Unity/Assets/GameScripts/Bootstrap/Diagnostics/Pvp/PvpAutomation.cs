@@ -68,6 +68,7 @@ namespace RevGame.Pvp
             RegisterUiScale();
             RegisterUiCacheCheck();
             RegisterTutorialChecks();
+            RegisterExpansionChecks();
             RevRuntimeAutomation.Register("pvp.agent-storage-prepare", "加密保存并替换隔离槽的假 Key，安卓覆盖旧版迁移；重进后调用 verify", Empty,
                 _ => new UiScaleOperation(PvpAgentChecks.PrepareStorageCheck), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-storage-verify", "验证独立测试槽跨Play恢复、损坏拒绝与清除，不返回凭据", Empty,
@@ -146,8 +147,8 @@ namespace RevGame.Pvp
                 return Result(Service.Core != null, Service.Status);
             }, owner: Owner);
 
-            const string actionSchema = "{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"Play\",\"Pass\",\"Resign\",\"ToggleDead\",\"ConfirmScore\",\"Resume\",\"Timeout\",\"Disconnect\"]},\"x\":{\"type\":\"integer\",\"minimum\":-1,\"maximum\":8},\"y\":{\"type\":\"integer\",\"minimum\":-1,\"maximum\":8}},\"required\":[\"kind\",\"x\",\"y\"],\"additionalProperties\":false}";
-            RevRuntimeAutomation.Register("pvp.action", "提交真实围棋动作；非法手返回accepted=false且不得改变sequence/hash；非落点动作坐标填-1", actionSchema, json =>
+            const string actionSchema = "{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"Play\",\"Pass\",\"Resign\",\"ToggleDead\",\"ConfirmScore\",\"Resume\",\"Timeout\",\"Disconnect\",\"Expand\",\"SkipExpansion\"]},\"x\":{\"type\":\"integer\",\"minimum\":-1,\"maximum\":80},\"y\":{\"type\":\"integer\",\"minimum\":-1,\"maximum\":8}},\"required\":[\"kind\",\"x\",\"y\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("pvp.action", "提交真实围棋动作；Expand 的 x 为锚点格号、y 为锚点角 0–3；跳过扩张坐标填 -1", actionSchema, json =>
             {
                 if (!Ready(out string reason))
                 {

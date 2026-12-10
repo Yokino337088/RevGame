@@ -6,7 +6,7 @@ using RevGame.Pvp;
 
 namespace Fantasy;
 
-/// <summary>对局线程独立验证落子、停手及数子，不接受客户端自报的棋盘或胜负。</summary>
+/// <summary>对局线程独立验证落子、扩张、停手及数子，从规则计算棋盘与胜负。</summary>
 public sealed class G2B_GoBatchRequestHandler : AddressRPC<Scene, G2B_GoBatchRequest, B2G_GoBatchResponse>
 {
     /// <summary>在目标 Battle 的 Scene 线程逐手验证，按输入顺序写结果供 Gate 对号入座。</summary>
@@ -61,8 +61,14 @@ public sealed class G2B_GoBatchRequestHandler : AddressRPC<Scene, G2B_GoBatchReq
             next = room.Scratch ??= board.CreateEmptyReplay();
             next.CopyPositionFrom(board);
         }
+        var action = (GoAction)step.Kind;
+        if (GoCore.IsExpansionAction(action) && !GoCore.IsExpansionTimeValid(action, step.ElapsedMs))
+        {
+            response.Reason = "扩张时间已结束，请跳过本手。";
+            return;
+        }
         // 草稿可被本次写入。规则或结果指纹无法通过时，仍从上次确认的棋盘继续。
-        if (!next.TryApply((GoAction)step.Kind, (GoSide)step.Side, step.X, step.Y, out _) ||
+        if (!next.TryApply(action, (GoSide)step.Side, step.X, step.Y, out _) ||
             next.StateHash.ToString(CultureInfo.InvariantCulture) != step.ResultHash)
         {
             response.Reason = "落子不符合棋规或局面指纹不一致，请重新同步。";

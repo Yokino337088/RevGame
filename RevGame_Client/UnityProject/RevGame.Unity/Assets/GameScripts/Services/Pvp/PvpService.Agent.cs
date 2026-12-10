@@ -246,7 +246,7 @@ namespace RevGame.Pvp
                 AgentStatus = "对局已结束：" + Core.EndReason + "，空格不代表必须继续落子";
             }
             if (!active || Core == null || _leaving || _disposed || (Mode != PvpConnectionMode.Local && !Connected) || Core.Phase == GoPhase.Finished ||
-                (Core.Phase == GoPhase.Playing && Core.Turn != side) ||
+                ((Core.Phase == GoPhase.Playing || Core.Phase == GoPhase.Expanding) && Core.Turn != side) ||
                 (Core.Phase == GoPhase.Scoring && Core.HasConfirmed(side)))
             {
                 if (_agentRequest != null)
@@ -324,10 +324,15 @@ namespace RevGame.Pvp
                     _decisionBudget = Core.Phase == GoPhase.Playing
                         ? Math.Min(DecisionDeadlineSeconds, Math.Max(.05, _goClock.PeekRemaining(side, _requestStarted - _turnStarted) * .8))
                         : DecisionDeadlineSeconds;
+                    if (Core.Phase == GoPhase.Expanding)
+                    {
+                        // 普通棋钟冻结，只从本次扩张的剩余秒数中分配模型等待时间，并留出回退余量。
+                        _decisionBudget = Math.Max(.05, (GoCore.ExpansionTimeMs / 1000.0 - (_requestStarted - _turnStarted)) * .8);
+                    }
                     _requestGeneration = _agentGeneration;
                     _requestSide = side;
                     _agentRequest = AgentRequestFactory(AgentSettings, _agentPosition);
-                    AgentStatus = "Agent 正在思考（计时继续）";
+                    AgentStatus = Core.Phase == GoPhase.Expanding ? "Agent 正在选择扩张方向" : "Agent 正在思考（计时继续）";
                     SpeakAgent("OpponentThinking");
                 }
                 if (!_agentPosition.Matches(Core) || _requestGeneration != _agentGeneration || _requestSide != side)
@@ -358,7 +363,7 @@ namespace RevGame.Pvp
                 }
                 bool accepted = SubmitActor(selected.Kind, side, selected.X, selected.Y);
                 AgentStatus = accepted ? "Agent 动作已提交" : "Agent 动作被拒绝：" + Status;
-                if (accepted && Core.Phase == GoPhase.Playing)
+                if (accepted && (selected.Kind == GoAction.Play || selected.Kind == GoAction.Pass))
                 {
                     SpeakAgent(selected.Kind == GoAction.Play ? "OpponentPlay" : "OpponentPass", selected.X, selected.Y);
                 }
@@ -375,9 +380,14 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>应用 AI 助手备用。</summary>
+        /// <summary>云端失败按当前阶段执行本地合法策略，扩张手不会误送普通落子。</summary>
         private void ApplyAgentFallback(GoSide side)
         {
+            if (Core.Phase == GoPhase.Expanding)
+            {
+                ApplyBestExpansion(side);
+                return;
+            }
             if (Core.Phase == GoPhase.Scoring)
             {
                 SubmitActor(GoAction.ConfirmScore, side);

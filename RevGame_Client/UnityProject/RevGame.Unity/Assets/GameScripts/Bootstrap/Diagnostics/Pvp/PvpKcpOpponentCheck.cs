@@ -109,13 +109,14 @@ namespace RevGame.Pvp
                         _hash = core.StateHash.ToString();
                         _room = state.RoomId;
                         GoSide side = (GoSide)state.MySide;
-                        bool pass = state.Phase == "playing" && core.Phase == GoPhase.Playing && core.Turn == side;
-                        if (pass)
+                        bool expansion = core.Phase == GoPhase.Expanding;
+                        bool turn = state.Phase == "playing" && (core.Phase == GoPhase.Playing || expansion) && core.Turn == side;
+                        if (turn)
                         {
                             string before = core.StateHash.ToString();
-                            GoAction action = GoAction.Pass;
+                            GoAction action = expansion ? GoAction.SkipExpansion : GoAction.Pass;
                             int x = -1, y = -1;
-                            if (_longGame)
+                            if (_longGame && !expansion)
                             {
                                 for (int point = 0; point < GoCore.PointCount; point++)
                                 {

@@ -8,6 +8,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
         _Gold("神殿金线",Color)=(.70,.51,.24,1)
         _EyeTex("双眼图集",2D)="white" {}
         [HideInInspector] _AnalysisPoint("鸦鸦建议点",Float)=-1
+        [HideInInspector] _ExpansionPreview("扩张左下格与锚点",Vector)=(-1,-1,0,0)
+        [HideInInspector] _ExpansionCorners("可选扩张的对角点",Vector)=(-1,-1,-1,-1)
     }
     SubShader
     {
@@ -40,6 +42,97 @@ Shader "RevGame/Pvp/IvoryGoBoard"
             }
             float _ComputerPreview, _ComputerLand, _ComputerDrop;
             float _AnalysisPoint, _AnalysisStarted;
+            float4 _ExpansionPreview, _ExpansionCorners;
+            // 黑白各两行常量：左下坐标、锚点、进度，以及原四格棋色。
+            float4 _ExpansionMotion[2], _ExpansionOldColors[2];
+
+            // 大棋始终以棋格为单位。圆角方形给被吞的四点留出清晰的边界。
+            float RoundedStone(float2 local, float halfSize, float roundness)
+            {
+                float2 q=abs(local)-(halfSize-roundness);
+                return length(max(q,0))+min(max(q.x,q.y),0)-roundness;
+            }
+
+            // 平滑并集把靠近的己方液滴连成一体，作用宽度以格距为单位。
+            float MeltTogether(float a, float b, float width)
+            {
+                float overlap=max(0,width-abs(a-b))/width;
+                return min(a,b)-overlap*overlap*width*.25;
+            }
+
+            // 青瓷和墨玉共用光照方向，终态沿液面保留淡金包边。
+            float3 CarvedStone(float side, float2 local, float halfSize, float distance)
+            {
+                float2 q=local/max(halfSize,.1);
+                float lift=saturate(1-dot(q,q)*.6);
+                float2 highlightPoint=q+float2(.35,-.40);
+                float highlight=exp(-dot(highlightPoint,highlightPoint)*4.8);
+                float rim=exp(-abs(distance+.025)*27);
+                float3 dark=lerp(float3(.023,.047,.053),float3(.10,.18,.19),lift)+highlight*.20;
+                float3 ivory=lerp(float3(.52,.55,.54),float3(.89,.91,.86),lift)+highlight*.09;
+                return lerp(side<1.5?dark:ivory,float3(.72,.54,.26),rim*.28);
+            }
+
+            // 四格使用同一个液面坐标。敌棋收缩入中心，己棋借圆滑并集融入锚点。
+            float3 DrawExpansionStone(float3 col, float2 positionOnBoard, float2 origin, float side, bool dead, bool scoring)
+            {
+                float2 center=origin+.5;
+                float2 local=positionOnBoard-center;
+                float extent=.916;
+                float surface=RoundedStone(local,extent,.30);
+                float gleam=0;
+                int slot=side<1.5?0:1;
+                float4 motion=_ExpansionMotion[slot];
+                UNITY_BRANCH if(motion.w>=0 && all(abs(origin-motion.xy)<.1) && !scoring)
+                {
+                    float age=motion.w;
+                    float growth=smoothstep(0,.86,age);
+                    float absorption=smoothstep(.12,.77,age);
+                    float2 anchor=float2(fmod(motion.z,9),floor(motion.z/9));
+                    float2 movingCenter=lerp(anchor,center,growth);
+                    extent=lerp(.395,.916,growth);
+                    local=positionOnBoard-movingCenter;
+                    surface=RoundedStone(local,extent,lerp(.395,.30,growth));
+                    float pulse=sin(age*UNITY_PI);
+                    [unroll] for(int corner=0;corner<4;corner++)
+                    {
+                        float before=_ExpansionOldColors[slot][corner];
+                        float2 stonePoint=origin+float2(corner%2,corner/2);
+                        if(before>.5 && !all(abs(stonePoint-anchor)<.1))
+                        {
+                            float2 pulled=lerp(stonePoint,movingCenter,absorption*.83);
+                            float2 drop=positionOnBoard-pulled;
+                            float radius=lerp(.395,.04,absorption);
+                            float dropDistance=length(drop)-radius;
+                            if(abs(before-side)<.1)
+                            {
+                                surface=MeltTogether(surface,dropDistance,lerp(.045,.23,pulse));
+                            }
+                            else
+                            {
+                                float coverage=(1-smoothstep(0,.02,dropDistance))*(1-absorption);
+                                col=lerp(col,CarvedStone(before,drop,radius,dropDistance),coverage);
+                                gleam=max(gleam,exp(-abs(dropDistance)*18)*sin(absorption*UNITY_PI));
+                            }
+                        }
+                    }
+                    // 低幅扰动只在短暂过渡中出现，终态不再持续晃动。
+                    float wave=sin(local.x*14+local.y*11-age*13);
+                    surface+=wave*.024*pulse;
+                    gleam+=exp(-abs(surface+.026)*22)*pulse*(.23+.19*wave);
+                }
+
+                float opacity=dead?.37:1;
+                float body=(1-smoothstep(0,.018,surface))*opacity;
+                col*=1-exp(-abs(surface-.030)*17)*.10*opacity;
+                col=lerp(col,CarvedStone(side,local,extent,surface),body);
+                col+=float3(.32,.78,.76)*gleam*.53;
+                if(dead && !scoring)
+                {
+                    col=lerp(col,float3(.76,.15,.17),max(Line(local.x-local.y,.025),Line(local.x+local.y,.025))*Disk(length(local),.54));
+                }
+                return col;
+            }
 
             // 流光铺在整格内，距离方形边缘决定亮边。数值只控制画面，不参与落子规则。
             float3 MagicTile(float3 baseColor, float2 p, float edge, float clock, bool incoming)
@@ -75,6 +168,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 float2 p=boardPoint-id;
                 int index=(int)(id.y*9+id.x);
                 float4 cell=_Cells[index], mark=_Marks[index];
+                int largeCorner=(int)floor(mark.w*.5)-1;
+                float dead=fmod(mark.w,2);
                 float r=length(p), t=_Clock;
                 float marble=sin(boardPoint.x*2.2+sin(boardPoint.y*1.8))*.012+sin(boardPoint.y*5.1+boardPoint.x*.7)*.006;
                 float3 col=_Ivory.rgb+marble;
@@ -153,8 +248,15 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 float stone=cell.x;
                 bool preview=abs(index-_Selected)<.1&&stone<.5;
                 if(preview) stone=_Turn;
-                if(stone>.5&&(!scoring||mark.w<.5))
+                if(stone>.5&&(!scoring||dead<.5))
                 {
+                    UNITY_BRANCH if(largeCorner>=0)
+                    {
+                        float2 origin=id-float2(largeCorner%2,largeCorner/2);
+                        col=DrawExpansionStone(col,boardPoint,origin,stone,dead>.5,scoring);
+                    }
+                    else
+                    {
                     // 棋子已经通过规则提交。这里仅把新白子从格子上方压到中心并放大，棋谱仍只有一手。
                     float drop = abs(index-_ComputerLand)<.1 ? _ComputerDrop : 1;
                     float2 stonePoint = p - float2(0,(1-drop)*.17);
@@ -169,7 +271,7 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     float spec=pow(saturate(dot(normal,normalize(float3(-.28,.38,1)))),32);
                     float3 body=stone<1.5?float3(.025,.035,.045)+light*.065+spec*.25:float3(.66,.68,.69)+light*.28+spec*.12;
                     float opacity=preview?.38:1;
-                    if(mark.w>.5) opacity=.35;
+                    if(dead>.5) opacity=.35;
                     col=lerp(col,body,mask*opacity);
                     if(_ShowHints>.5&&!scoring&&cell.y==1)
                     {
@@ -181,7 +283,7 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                         col=lerp(col,float3(.2,.85,1),mask*(.25+.25*sin(t*4)));
                         col=lerp(col,float3(.04,.5,.7),Line(r-.35,.018));
                     }
-                    if(mark.w>.5)
+                    if(dead>.5)
                     {
                         col=lerp(col,float3(.75,.11,.13),max(Line(p.x-p.y,.025),Line(p.x+p.y,.025))*Disk(r,.23));
                     }
@@ -194,10 +296,11 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                         float3 tally=stone<1.5?float3(.32,1,.94):float3(1,.75,.27);
                         col=lerp(col,tally,Line(r-.39,.025)*(.6+.4*sweep));
                     }
+                    }
                 }
                 if(scoring)
                 {
-                    if(counted>.5&&cell.z<.5&&(cell.x<.5||mark.w>.5))
+                    if(counted>.5&&cell.z<.5&&(cell.x<.5||dead>.5))
                     {
                         col=lerp(col,float3(.46,.53,.57),.32);
                     }
@@ -206,6 +309,19 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 if(abs(index-_Selected)<.1)
                 {
                     col=lerp(col,float3(.1,.56,.61),Line(edge-.46,.018)*(.65+.25*sin(t*3)));
+                }
+                if(_ExpansionPreview.y>=0)
+                {
+                    float anchorGlow=step(abs(index-_ExpansionPreview.y),.1)*Line(edge-.434,.023);
+                    float4 corners=1-step(.1,abs(index-_ExpansionCorners));
+                    float targetGlow=saturate(dot(corners,float4(1,1,1,1)))*max(Line(r-.23,.029),Line(edge-.421,.014)*.65);
+                    float frame=0;
+                    if(_ExpansionPreview.x>=0)
+                    {
+                        float2 origin=float2(fmod(_ExpansionPreview.x,9),floor(_ExpansionPreview.x/9));
+                        frame=Line(RoundedStone(boardPoint-origin-.5,.94,.19),.034);
+                    }
+                    col=lerp(col,float3(.28,.91,.85),saturate(anchorGlow*.75+frame*.86+targetGlow*.90));
                 }
                 return float4(col,1);
             }

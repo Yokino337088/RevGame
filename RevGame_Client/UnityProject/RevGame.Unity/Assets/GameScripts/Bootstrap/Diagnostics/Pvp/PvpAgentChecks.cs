@@ -145,6 +145,10 @@ internal static class PvpAgentChecks
             {
                 action = "confirm";
             }
+            else if (service.Core.Phase == GoPhase.Expanding)
+            {
+                action = "skip_expansion";
+            }
             else if (!service.Core.PlacementLimitReached)
             {
                 // 只选生产代码列出的合法候选，落满共享预算后由规则直接结算。
@@ -248,6 +252,55 @@ internal static class PvpAgentChecks
         // 与本文件原有的HTTP时间夹具一致，只推进表现时限，仍由正式Poll提交合法棋步。
         typeof(PvpService).GetField("_previewDue", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(service, -1d);
         service.Poll();
+    }
+
+    /// <summary>在人机实盘走过第 13、14 手，替换 HTTP 回执来验证模型索引、请求内容及实际吞并。</summary>
+    internal static object RunExpansion(PvpConfig config)
+    {
+        using var service = new PvpService();
+        service.Begin(config);
+        service.StartComputer();
+        service.AnalysisRequestFactory = null;
+        service.ConfigureAgent("expansion-fixture-not-an-api-key", "fixture", true);
+        int[] black = { 30, 40, 11, 12, 20, 21 };
+        int[] white = { 31, 39, 60, 61, 69, 70 };
+        int replies = 0;
+        int expansionRequests = 0;
+        service.AgentRequestFactory = (_, position) =>
+        {
+            int index;
+            if (service.Core.Phase == GoPhase.Expanding)
+            {
+                expansionRequests++;
+                string[] ids = position.CopyActionIds();
+                index = Array.IndexOf(ids, "expand_60_0");
+                string wire = DeepSeekGoRequest.InspectWireBody(position);
+                Assert(index >= 0 && wire.Contains("扩张阶段") && wire.Contains("skip_expansion") &&
+                    Array.FindIndex(ids, id => id.StartsWith("play_", StringComparison.Ordinal)) < 0,
+                    "扩张的实际工具消息只含合法扩张或跳过");
+            }
+            else
+            {
+                int point = white[replies++];
+                index = Array.IndexOf(position.CopyActionIds(), "play_" + point % GoCore.BoardSize + "_" + point / GoCore.BoardSize);
+                Assert(index >= 0, "普通手的固定回复必须在真实候选内");
+            }
+            return new Response { Content = "{\"actionIndex\":" + index + "}" };
+        };
+
+        foreach (int point in black)
+        {
+            Assert(service.Submit(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize), "黑方普通落子");
+            service.Poll();
+            CompletePlacement(service);
+        }
+        Assert(service.Core.MoveNumber == 12 && service.Submit(GoAction.Expand, 30, 0), "黑方第 13 手吞噬两子");
+        service.Poll();
+        Assert(expansionRequests == 1 && service.Core.MoveNumber == 14 && service.Core.BlackCaptures == 2 &&
+            service.Core.Phase == GoPhase.Playing && service.Core.LargeStoneOriginAt(70) == 60 && service.Core.PlacementCount == 12,
+            "模型第 14 手选中融合位置，下一手恢复普通落子");
+        return new Dictionary<string, object> { ["passed"] = true, ["expansionRequests"] = expansionRequests,
+            ["nextHand"] = service.Core.MoveNumber + 1, ["swallowed"] = service.Core.BlackCaptures, ["whiteOrigin"] = service.Core.LargeStoneOriginAt(70) };
     }
 
     /// <summary>一气和两气棋块同时出现，确认发给模型的气口与可选提子一致，并且不移动实盘。</summary>

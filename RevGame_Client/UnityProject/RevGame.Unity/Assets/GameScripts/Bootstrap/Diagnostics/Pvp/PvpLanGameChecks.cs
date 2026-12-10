@@ -328,7 +328,9 @@ namespace RevGame.Pvp
                     }
                     int point = _duelSeedSequence / 2;
                     bool blackTurn = _duelSeedSequence % 2 == 0;
-                    if (Submit(blackTurn ? _host : _guest, blackTurn ? GoAction.Play : GoAction.Pass, point % 9, point / 9))
+                    bool expansion = _host.Core.Phase == GoPhase.Expanding;
+                    GoAction action = expansion ? GoAction.SkipExpansion : blackTurn ? GoAction.Play : GoAction.Pass;
+                    if (Submit(blackTurn ? _host : _guest, action, expansion ? -1 : point % 9, expansion ? -1 : point / 9))
                     {
                         _duelSeedSequence++;
                     }

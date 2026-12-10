@@ -481,7 +481,7 @@ namespace RevGame.Pvp
             Set(_turn, room.MissingCriticalState ? room.TurnText : _counting ? "终局 · 正在清点" : _settling ? "终局" : room.TurnText);
             Show(_scoring, _battleVisible && scoring);
             Show(_result, _battleVisible && finished && (_counting || !_settling));
-            Show(_pass.gameObject, playing);
+            Show(_pass.gameObject, playing || room.Phase == GoPhase.Expanding);
             Set(_passLabel, room.PassLabel);
             Set(_confirmScoreLabel, room.ConfirmScoreLabel);
             Show(_resign.gameObject, hasGame && !finished);
@@ -535,7 +535,7 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>声明房间快照字段与三个共用命令。View 负责展示，服务提交前仍复核规则。</summary>
+        /// <summary>声明房间快照与共用命令。停手按钮依据显示阶段请求虚手或跳过扩张。</summary>
         private void BindRoomCommands()
         {
             _roomBinding = CreateStateBinding(() => Service.RoomSnapshot);
@@ -543,7 +543,7 @@ namespace RevGame.Pvp
             _roomBinding.Bind(room => room.BlackText, value => Set(_black, value));
             _roomBinding.Bind(room => room.WhiteText, value => Set(_white, value));
             _roomBinding.BindCommand("pass", _pass, room => room.Allows(PvpRoomAction.Pass),
-                (_, token) => SubmitBoundCommand(GoAction.Pass, token), PresentBoundCommandError);
+                (room, token) => SubmitBoundCommand(room.Phase == GoPhase.Expanding ? GoAction.SkipExpansion : GoAction.Pass, token), PresentBoundCommandError);
             _roomBinding.BindCommand("confirmScore", _confirmScore, room => room.Allows(PvpRoomAction.ConfirmScore),
                 (_, token) => SubmitBoundCommand(GoAction.ConfirmScore, token), PresentBoundCommandError);
             _roomBinding.BindCommand("reconnect", _reconnect, room => room.Allows(PvpRoomAction.Reconnect),

@@ -258,7 +258,8 @@ namespace RevGame.Pvp
                 string turnText = !HasGame ? "选择一种对战方式" : replaying ? service.ReplayProgressText
                     : lineEnd >= 0 ? ResultText.Substring(0, lineEnd) : ResultText;
                 TurnText = syncingText.Length == 0 || (Phase == GoPhase.Finished && !MissingCriticalState) ? turnText : syncingText;
-                PassLabel = Phase == GoPhase.Playing && core.ConsecutivePasses == 1 ? "停手并数子" : "停一手";
+                PassLabel = Phase == GoPhase.Expanding ? "跳过扩张" :
+                    Phase == GoPhase.Playing && core.ConsecutivePasses == 1 ? "停手并数子" : "停一手";
                 ConfirmScoreLabel = ResolveConfirmScoreLabel(service, core, local);
                 ServerStatusText = MissingCriticalState ? syncingText : service.Queued ? "正在寻找棋友…"
                     : HasGame && service.Connected ? service.Status : service.Connected ? "连接成功 · 可以开始匹配"
@@ -275,10 +276,11 @@ namespace RevGame.Pvp
                 string playing = AtPhase(manual, GoPhase.Playing);
                 string scoring = AtPhase(manual, GoPhase.Scoring);
                 string turn = playing.Length != 0 ? playing : service.IsHumanTurn() ? string.Empty : "opponent_turn";
+                string expansionTurn = manual.Length != 0 ? manual : service.IsHumanTurn() ? string.Empty : "opponent_turn";
                 string leaving = service._disposed || service._leaving ? "leaving" : string.Empty;
                 _disabled = new string[(int)PvpRoomAction.Leave + 1];
                 _disabled[(int)PvpRoomAction.Place] = turn;
-                _disabled[(int)PvpRoomAction.Pass] = turn;
+                _disabled[(int)PvpRoomAction.Pass] = Phase == GoPhase.Expanding ? expansionTurn : turn;
                 _disabled[(int)PvpRoomAction.Resign] = manual.Length != 0 ? manual : Phase == GoPhase.Finished ? "wrong_phase" : string.Empty;
                 _disabled[(int)PvpRoomAction.Hint] = turn.Length != 0 ? turn : service.HintPending ? "hint_pending" : string.Empty;
                 _disabled[(int)PvpRoomAction.ConfirmScore] = scoring.Length != 0 ? scoring

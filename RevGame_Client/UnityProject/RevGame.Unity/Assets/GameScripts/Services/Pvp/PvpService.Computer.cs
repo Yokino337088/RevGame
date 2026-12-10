@@ -52,6 +52,11 @@ namespace RevGame.Pvp
                 }
                 return;
             }
+            if (Core.Phase == GoPhase.Expanding && Core.Turn == GoSide.White)
+            {
+                ApplyBestExpansion(GoSide.White);
+                return;
+            }
             if (Core.Phase != GoPhase.Playing || Core.Turn != GoSide.White)
             {
                 _computerAt = _clock.Elapsed.TotalSeconds + .35;

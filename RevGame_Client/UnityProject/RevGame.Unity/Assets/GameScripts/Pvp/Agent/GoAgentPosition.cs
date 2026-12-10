@@ -76,6 +76,10 @@ namespace RevGame.Pvp.Agent
             var text = new StringBuilder("九路围棋。坐标x向右、y按下列行号递增，范围0..8。0空1黑2白。你执" + (int)side + "。\n");
             text.Append("阶段=").Append(snapshot.Phase).Append("；已下手数=").Append(snapshot.MoveNumber)
                 .Append("；白方贴目（半目单位）=").Append(snapshot.KomiHalfPoints).Append('\n');
+            if (snapshot.NextExpansionMove != 0)
+            {
+                text.Append("下一扩张手=").Append(snapshot.NextExpansionMove).Append("；扩张占用一手。\n");
+            }
             for (int y = 0; y < 9; y++)
             {
                 text.Append("y=").Append(y).Append(':');
@@ -84,6 +88,10 @@ namespace RevGame.Pvp.Agent
                     text.Append((int)snapshot.GetStone(x, y));
                 }
                 text.Append('\n');
+            }
+            if (snapshot.ExpansionEnabled)
+            {
+                AppendLargeStones(text, snapshot);
             }
             text.Append("连续停一手次数=").Append(core.ConsecutivePasses).Append("；当前死子标记=").Append(core.DeadStones.Low).Append(',').Append(core.DeadStones.High).Append('\n');
             if (analysis)
@@ -125,6 +133,10 @@ namespace RevGame.Pvp.Agent
                 result._actions.Add(new GoAgentAction { Id = "confirm", Kind = GoAction.ConfirmScore });
                 text.Append("数子阶段：接受当前双方可见方案；死活争议由玩家恢复对弈。\n");
             }
+            else if (core.Phase == GoPhase.Expanding && core.Turn == side)
+            {
+                AppendExpansionActions(text, snapshot, side, result._actions);
+            }
             text.Append("合法候选：");
             for (int i = 0; i < result._actions.Count; i++)
             {
@@ -137,6 +149,45 @@ namespace RevGame.Pvp.Agent
             }
             result.Prompt = text.ToString();
             return result;
+        }
+
+        /// <summary>棋色矩阵上补充不可被覆盖的大棋位置，坐标表示 2×2 左下角。</summary>
+        private static void AppendLargeStones(StringBuilder text, GoCore snapshot)
+        {
+            text.Append("现存大棋左下坐标：");
+            for (int origin = 0; origin < GoCore.PointCount; origin++)
+            {
+                if (snapshot.LargeStoneOriginAt(origin) == origin)
+                {
+                    text.Append('(').Append(origin % GoCore.BoardSize).Append(',').Append(origin / GoCore.BoardSize).Append(") ");
+                }
+            }
+            text.Append('\n');
+        }
+
+        /// <summary>逐个列出规则认可的扩张范围、预期吞子数和气数，再附一个跳过选项。</summary>
+        private static void AppendExpansionActions(StringBuilder text, GoCore snapshot, GoSide side, List<GoAgentAction> actions)
+        {
+            text.Append("扩张阶段：选已有普通棋并覆盖2×2。范围内敌棋全部移除，己棋融合，已有大棋不可覆盖。").Append('\n');
+            for (int anchor = 0; anchor < GoCore.PointCount; anchor++)
+            {
+                if (snapshot.GetStone(anchor) != side || snapshot.LargeStoneOriginAt(anchor) >= 0)
+                {
+                    continue;
+                }
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    if (!snapshot.TryPreviewExpansion(side, anchor, corner, out GoExpansion expansion, out _))
+                    {
+                        continue;
+                    }
+                    text.Append(actions.Count).Append(" 锚(").Append(anchor % GoCore.BoardSize).Append(',').Append(anchor / GoCore.BoardSize)
+                        .Append(") 左下(").Append(expansion.Origin % GoCore.BoardSize).Append(',').Append(expansion.Origin / GoCore.BoardSize)
+                        .Append(") 吞").Append(expansion.SwallowedCount).Append(" 气").Append(expansion.Liberties).Append('\n');
+                    actions.Add(new GoAgentAction { Id = "expand_" + anchor + "_" + corner, Kind = GoAction.Expand, X = anchor, Y = corner });
+                }
+            }
+            actions.Add(new GoAgentAction { Id = "skip_expansion", Kind = GoAction.SkipExpansion, X = -1, Y = -1 });
         }
 
         /// <summary>用独立棋面快照列出双方一气、两气棋块的气口。这里给的是可核对的几何事实，读棋仍需考虑应手。</summary>

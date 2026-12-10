@@ -78,9 +78,17 @@ namespace RevGame.Pvp
             {
                 return false;
             }
-            while (Core.Phase == GoPhase.Playing)
+            while (Core.Phase == GoPhase.Playing || Core.Phase == GoPhase.Expanding)
             {
                 GoSide side = Core.Turn;
+                if (Core.Phase == GoPhase.Expanding)
+                {
+                    if (!SubmitActor(GoAction.SkipExpansion, side))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
                 int point = 0;
                 for (; point < GoCore.PointCount; point++)
                 {
@@ -356,8 +364,14 @@ namespace RevGame.Pvp
             }
             if (Core.Phase != GoPhase.Finished)
             {
+                if (Core.Phase == GoPhase.Expanding)
+                {
+                    return "第 " + (Core.MoveNumber + 1) + " 手 · " + (Core.Turn == GoSide.Black ? "黑方" : "白方")
+                        + "扩张 · " + ExpansionSecondsLeft + " 秒";
+                }
                 string limit = Core.PlacementLimit > 0 ? " · 落子 " + Core.PlacementCount + "/" + Core.PlacementLimit : "";
-                return (Core.Turn == GoSide.Black ? "黑方" : "白方") + "落子 · 第 " + (Core.MoveNumber + 1) + " 手" + limit;
+                string nextGrowth = Core.NextExpansionMove > 0 ? " · 第 " + Core.NextExpansionMove + " 手扩张" : "";
+                return (Core.Turn == GoSide.Black ? "黑方" : "白方") + "落子 · 第 " + (Core.MoveNumber + 1) + " 手" + limit + nextGrowth;
             }
             string winner = Core.Winner == GoSide.Black ? "黑方胜" : Core.Winner == GoSide.White ? "白方胜" : "和棋";
             if (Core.EndReason == GoEndReason.Scored)
@@ -384,6 +398,7 @@ namespace RevGame.Pvp
         /// <summary>新局或离场清空棋盘表现与建议轮换，旧盘面的诱饵不能留到新局。</summary>
         private void ResetPresentation()
         {
+            ResetExpansionPresentation();
             _replay = null;
             ReplayStep = -1;
             _suggestionCount = 0;

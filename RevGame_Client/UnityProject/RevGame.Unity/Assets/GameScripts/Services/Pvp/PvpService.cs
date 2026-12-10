@@ -773,19 +773,11 @@ namespace RevGame.Pvp
                 }
                 return;
             }
-            if (!TryPrepareMove(Core, _goClock, move, out GoCore next, out GoClock nextClock, out string reason))
+            // 权威增量和本地提交共用发布入口，双方看到同一手吞噬与融合的回执。
+            if (!ApplyMove(move, out string reason))
             {
                 throw new InvalidOperationException(reason);
             }
-            // 权威增量提交后旧手动建议不再有效，否则会盖住新一手的自动提示。
-            CancelHint();
-            _suggestionCount = 0;
-            Core = next;
-            _goClock = nextClock;
-            _moves.Add(move);
-            _turnStarted = _clock.Elapsed.TotalSeconds;
-            SelectedPoint = -1;
-            Revision++;
         }
 
         /// <summary>返回对战会话的终点移动结果。</summary>
@@ -818,11 +810,19 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>替换历史。</summary>
+        /// <summary>恢复全量棋谱。在线只多一手时仍发布该手表现，重连和补多手时直接恢复终态。</summary>
         private void ReplaceHistory(List<PvpMove> history)
         {
             if (Core != null && history.Count == _moves.Count)
             {
+                return;
+            }
+            if (!_recoveringServer && Core != null && history.Count == _moves.Count + 1)
+            {
+                if (!ApplyMove(history[_moves.Count], out string reason))
+                {
+                    throw new InvalidOperationException(reason);
+                }
                 return;
             }
             var next = GoCore.CreateMatch(Config.komiHalfPoints);
@@ -850,6 +850,7 @@ namespace RevGame.Pvp
             // 同步整份棋谱也要清掉旧提示。前缀校验或重放失败时仍保留现有状态。
             CancelHint();
             _suggestionCount = 0;
+            ResetExpansionPresentation();
             Core = next;
             _goClock = nextClock;
             _moves.Clear();
@@ -863,7 +864,7 @@ namespace RevGame.Pvp
         private void NewGame()
         {
             Core = Mode == PvpConnectionMode.Local && !IsComputerGame
-                ? new GoCore(Config.komiHalfPoints, Config.localPlacementLimit)
+                ? new GoCore(Config.komiHalfPoints, Config.localPlacementLimit, expansion: true)
                 : GoCore.CreateMatch(Config.komiHalfPoints);
             _goClock = new GoClock(Config.mainTimeSeconds, Config.byoyomiSeconds, Config.byoyomiCount);
             _moves.Clear();
@@ -910,6 +911,16 @@ namespace RevGame.Pvp
             }
             bool timedAction = action == GoAction.Play || action == GoAction.Pass || action == GoAction.Timeout;
             long elapsed = timedAction && Core.Phase == GoPhase.Playing ? (long)(Math.Max(0, _clock.Elapsed.TotalSeconds - _turnStarted) * 1000) : 0;
+            if (GoCore.IsExpansionAction(action) && Core.Phase == GoPhase.Expanding)
+            {
+                elapsed = Math.Min(GoCore.ExpansionTimeMs, (long)(Math.Max(0, _clock.Elapsed.TotalSeconds - _turnStarted) * 1000));
+                if (elapsed == GoCore.ExpansionTimeMs)
+                {
+                    // 倒计时刚结束的点击也按跳过提交，不能比轮询先抢到过期扩张。
+                    action = GoAction.SkipExpansion;
+                    x = y = -1;
+                }
+            }
             if (timedAction && Core.Phase == GoPhase.Playing && side == Core.Turn && _goClock.IsTimedOut(side, elapsed / 1000.0))
             {
                 // 点击恰好落在读秒结束的一帧也只能认超时，不允许先落子、再在下一帧判断结束。
@@ -968,16 +979,22 @@ namespace RevGame.Pvp
             }
             int captured = next.BlackCaptures + next.WhiteCaptures - Core.BlackCaptures - Core.WhiteCaptures;
             // 下一局面和棋钟先在候选状态通过校验，随后才一并替换，旧局面的提示也在此取消。
+            RecordExpansionEffect(move);
             CancelHint();
             Core = next;
             _goClock = nextClock;
             _moves.Add(move);
             _turnStarted = _clock.Elapsed.TotalSeconds;
             SelectedPoint = -1;
+            ClearExpansionSelection();
             Status = Core.PlacementLimitReached && Core.Phase == GoPhase.Scoring
                 ? "本局落子已满，请点选死子并确认计分"
                 : Core.Phase == GoPhase.Scoring ? "双方停一手：点选死子后分别确认；有分歧可继续对弈" : "落子已同步";
-            if (captured > 0)
+            if ((GoAction)move.kind == GoAction.Expand)
+            {
+                NotifyBoard(captured > 0 ? "扩张完成 · 吞噬 " + captured + " 子" : "扩张完成 · 占据 2×2");
+            }
+            else if (captured > 0)
             {
                 NotifyBoard((move.side == (int)GoSide.Black ? "黑方" : "白方") + "提了 " + captured + " 子");
             }
@@ -1014,6 +1031,14 @@ namespace RevGame.Pvp
                 if (exhausted != (action == GoAction.Timeout))
                 {
                     reason = exhausted ? "对方此手已超时，不能继续落子" : "时钟尚未耗尽，超时命令被拒绝";
+                    return false;
+                }
+            }
+            else if (GoCore.IsExpansionAction(action))
+            {
+                if (!GoCore.IsExpansionTimeValid(action, move.elapsedMs))
+                {
+                    reason = "扩张独立计时数据无效";
                     return false;
                 }
             }
@@ -1064,6 +1089,11 @@ namespace RevGame.Pvp
                 return;
             }
             int point = y * 9 + x;
+            if (Core.Phase == GoPhase.Expanding)
+            {
+                SelectExpansionPoint(point);
+                return;
+            }
             if (Config.rookie && SelectedPoint != point)
             {
                 SelectedPoint = point;
@@ -1147,6 +1177,7 @@ namespace RevGame.Pvp
             AndroidTacticalTrial?.Refresh();
 #endif
             PollComputerPlacement();
+            PollExpansion();
             PollAgent();
             PollComputer();
             PollHint();

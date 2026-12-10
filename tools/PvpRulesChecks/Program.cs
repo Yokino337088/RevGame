@@ -20,8 +20,118 @@ internal static class Program
         AnalysisAndHints();
         DuelForecastAtMoveFifty();
         ClockBoundaries();
+        ExpansionSchedule();
+        ExpansionCoverage();
         DeterministicGames(500);
         Console.WriteLine("PASS: " + _assertions + " assertions; 500 fixed-seed games; " + _accepted + " accepted commands; " + _rejected + " rejected attempts.");
+    }
+
+    /// <summary>用普通落子、虚手和明确跳过走完四段，核对每个扩张手占用原有序号。</summary>
+    private static void ExpansionSchedule()
+    {
+        var board = GoCore.CreateMatch(15);
+        var mirror = board.CreateEmptyReplay();
+        int[] expansionHands = { 13, 14, 28, 29, 43, 44, 58, 59 };
+        Check(board.NextExpansionMove == 13, "opening points to move thirteen");
+        for (int hand = 1; hand <= 60; hand++)
+        {
+            bool expanding = Array.IndexOf(expansionHands, hand) >= 0;
+            GoSide side = board.Turn;
+            Check((board.Phase == GoPhase.Expanding) == expanding && board.MoveNumber == hand - 1, "phase schedule " + hand);
+            Check(side == (hand % 2 == 1 ? GoSide.Black : GoSide.White), "expansion keeps normal alternation");
+            GoAction action = GoAction.Play;
+            int x = -1, y = -1;
+            if (expanding)
+            {
+                ulong before = board.StateHash;
+                Check(!board.TryPlay(8, 8, out _) && board.StateHash == before, "normal placement blocked on expansion hand");
+                Check(!board.TryApply(GoAction.SkipExpansion, GoCore.Opponent(side), -1, -1, out _), "opponent cannot consume expansion");
+                action = GoAction.SkipExpansion;
+                Check(board.TryApply(action, side, x, y, out _), "skip consumes only scheduled hand");
+            }
+            else if (hand == 2)
+            {
+                action = GoAction.Pass;
+                Check(board.TryPass(side, out _), "pass still occupies a numbered hand");
+            }
+            else
+            {
+                bool played = false;
+                for (int i = 0; i < GoCore.PointCount && !played; i++)
+                {
+                    int point = (hand * 17 + i * 11) % GoCore.PointCount;
+                    x = point % GoCore.BoardSize;
+                    y = point / GoCore.BoardSize;
+                    played = board.TryPlay(side, x, y, out _);
+                }
+                Check(played, "fixture has an ordinary move at " + hand);
+            }
+
+            Check(mirror.TryApply(action, side, x, y, out _) && mirror.StateHash == board.StateHash,
+                "replay agrees through expansion hand " + hand);
+        }
+        Check(board.NextExpansionMove == 0 && board.PlacementCount == 51 && board.MoveNumber == 60,
+            "four expansion pairs and a pass consume nine non-placement turns");
+    }
+
+    /// <summary>真棋规覆盖吞噬、融合、外围零气拒绝、大棋整块提走和经典棋谱隔离。</summary>
+    private static void ExpansionCoverage()
+    {
+        GoCore board = ExpansionOpening(30, 31, 40, 39, 11, 60, 12, 61, 20, 69, 21, 70);
+        ulong before = board.StateHash;
+        Check(board.TryPreviewExpansion(GoSide.Black, 30, 0, out GoExpansion preview, out _) &&
+            preview.SwallowedCount == 2 && preview.Swallowed.Contains(31) && preview.Swallowed.Contains(39) &&
+            preview.Merged.Contains(40) && board.StateHash == before, "preview is atomic and keeps swallowed and merged sets");
+        Check(!board.TryApply(GoAction.Expand, GoSide.Black, 30, 4, out _) && board.StateHash == before, "invalid corner leaves original board");
+        Check(board.TryApply(GoAction.Expand, GoSide.Black, 30, 0, out GoPlayResult capture) &&
+            capture.CapturedCount == 2 && board.BlackCaptures == 2 && board.PlacementCount == 12, "expand consumes two enemy stones");
+        Check(board.LargeStoneOriginAt(40) == 30 && board.GetStone(31) == GoSide.Black &&
+            board.Phase == GoPhase.Expanding && board.Turn == GoSide.White, "all four points become a single protected footprint");
+        Check(board.TryApply(GoAction.SkipExpansion, GoSide.White, -1, -1, out _) &&
+            board.MoveNumber == 14 && board.Phase == GoPhase.Playing && board.Turn == GoSide.Black, "move fifteen resumes ordinary placement");
+
+        board = ExpansionOpening(30, 31, 28, 39, 11, 40, 12, 61, 20, 69, 21, 70);
+        Check(board.TryApply(GoAction.Expand, GoSide.Black, 30, 0, out capture) && capture.CapturedCount == 3,
+            "all three covered enemy stones can be swallowed without a friendly merge");
+
+        board = ExpansionOpening(0, 2, 71, 11, 70, 18, 62, 40, 60, 49, 61, 41);
+        Check(board.TryApply(GoAction.Expand, GoSide.Black, 0, 0, out _), "corner expansion has exactly one perimeter outlet");
+        before = board.StateHash;
+        Check(!board.TryApply(GoAction.Expand, GoSide.White, 2, 1, out _) && board.StateHash == before,
+            "existing enlarged footprint cannot be partly covered");
+        Check(board.TryApply(GoAction.SkipExpansion, GoSide.White, -1, -1, out _), "white can skip the expansion hand");
+        int far = 80;
+        Check(board.TryPlay(far % GoCore.BoardSize, far / GoCore.BoardSize, out _), "black places elsewhere");
+        Check(board.TryPlay(1, 2, out capture) && capture.CapturedCount == 4 && board.LargeStoneOriginAt(0) == -1 &&
+            board.GetStone(10) == GoSide.Empty, "normal capture removes the complete expanded stone");
+
+        board = ExpansionOpening(0, 2, 3, 60, 11, 69, 34, 61, 35, 62, 43, 53);
+        before = board.StateHash;
+        Check(!board.TryApply(GoAction.Expand, GoSide.Black, 0, 0, out _) && board.StateHash == before,
+            "expansion cannot suffocate an enemy outside its stamped area");
+
+        board = ExpansionOpening(30, 80, 31, 79, 39, 71, 40, 70, 10, 62, 11, 61);
+        ulong positioning = board.PositionHash;
+        Check(board.TryApply(GoAction.Expand, GoSide.Black, 30, 0, out _) && positioning == board.PositionHash &&
+            board.LargeStoneOriginAt(31) == 30, "pure friendly merge upgrades shape without changing colors");
+        GoCore classic = GoCore.CreateMatch(15, expansion: false);
+        for (int i = 0; i < 12; i++)
+        {
+            Check(classic.TryPlay(i % 9, i / 9, out _), "classic opener");
+        }
+        Check(classic.Phase == GoPhase.Playing && classic.NextExpansionMove == 0, "classic keeps move thirteen ordinary");
+    }
+
+    /// <summary>用真实 TryPlay 履行棋谱前十二手，返回等候黑方扩张的独立局面。</summary>
+    private static GoCore ExpansionOpening(params int[] points)
+    {
+        var board = GoCore.CreateMatch(15);
+        foreach (int point in points)
+        {
+            Check(board.TryPlay(point % GoCore.BoardSize, point / GoCore.BoardSize, out _), "expansion fixture opening point " + point);
+        }
+        Check(board.MoveNumber == 12 && board.Phase == GoPhase.Expanding && board.Turn == GoSide.Black, "fixture begins expansion at thirteen");
+        return board;
     }
 
     /// <summary>按玩家可操作步骤跑完真实规则课，覆盖禁着回滚、盘面缓存换代和重试恢复。</summary>
