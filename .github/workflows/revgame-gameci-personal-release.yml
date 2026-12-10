@@ -90,12 +90,14 @@ jobs:
     env:
       # 保存发布脚本、缓存及产物命名所用的平台。
       REVGAME_TARGET: ${{ inputs.platform }}
-      # 把测试包开关映射为 test 或 official，分开计算缓存键。
-      REVGAME_FLAVOR: ${{ inputs.test_package && 'test' || 'official' }}
+      # 导入预热、测试包和正式包各自保存 Bee 结果，预热不会占用正式包的精确键。
+      REVGAME_FLAVOR: ${{ inputs.import_only && 'import' || inputs.test_package && 'test' || 'official' }}
       # 把工作流的平台参数映射到 Unity BuildTarget。
       REVGAME_BUILD_TARGET: ${{ fromJSON('{"windows":"StandaloneWindows64","android":"Android","webgl":"WebGL"}')[inputs.platform] }}
       # 按目标平台选取固定摘要的 GameCI 编辑器镜像。
       REVGAME_EDITOR_IMAGE: ${{ fromJSON('{"windows":"unityci/editor@sha256:b3be4bb2ac15241bf932efa0f5d00d2f93f41afadc74a4b07656985fb7113ea2","android":"unityci/editor@sha256:509ad2bbc977d029a9c8d642f1b6cc10f42e2d66e307befa73ebe359a3db58a9","webgl":"unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600"}')[inputs.platform] }}
+      # GameCI 容器和 Runner 都从检出路径访问 Unity 实际写入的项目 Bee 目录。
+      REVGAME_BEE_DIRECTORY: RevGame_Client/UnityProject/RevGame.Unity/Library/Bee
       # 固定 Python 标准输入输出的 UTF-8 编码，方便读取中文日志。
       PYTHONIOENCODING: utf-8
     # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
@@ -254,32 +256,40 @@ jobs:
             ${{ steps.import-cache-key.outputs.prefix }}
             ${{ steps.import-cache-key.outputs.legacy-prefix }}
 
-      # GameCI v5 把这个 Runner 目录映射为 Linux 容器的 /root。
+      # 由 Linux Runner 先创建 Library 和 Bee，保留父目录访问权限。
       - name: 准备 Linux Bee 缓存目录
-        if: runner.os == 'Linux' && !inputs.import_only && steps.import-cache-key.outputs.key != ''
+        if: runner.os == 'Linux' && steps.import-cache-key.outputs.key != ''
         continue-on-error: true
         shell: bash
         run: |
-          # 先由 Runner 创建父目录，避免容器以 root 身份创建私有目录。
-          mkdir -p -- "$RUNNER_TEMP/_github_home/.cache/unity3d/bee"
+          mkdir -p -- "$REVGAME_BEE_DIRECTORY"
 
-      # 以平台、包型和输入环境组合 Bee 的可复用构建对象。
-      - name: 复用同平台同包型的 IL2CPP 构建缓存
+      # 补齐 GameCI v5 在 Windows 容器中设置的机器缓存路径，Unity 会新建其余内容。
+      - name: 准备 Windows Bee 机器缓存目录
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path Library/bee_cache | Out-Null
+
+      # 以平台、包型和输入环境组合项目内实际生成的 Bee 对象。
+      - name: 复用同平台同包型的 Bee 构建缓存
         id: bee-cache
-        # 实际构建 Player 且有有效的缓存键时才复用 IL2CPP 构建对象。
-        if: ${{ !inputs.import_only && steps.import-cache-key.outputs.key != '' }}
+        if: steps.import-cache-key.outputs.key != ''
         # 先恢复缓存，保存前另行核对 Linux 目录权限。
         uses: actions/cache/restore@v5
         # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
         continue-on-error: true
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
-          # GameCI v5 的 Bee 全局缓存。只缓存可重用的构建对象，成品、Gradle 工程和签名均不入缓存。
-          path: ${{ runner.os == 'Windows' && 'Library/bee_cache' || format('{0}/_github_home/.cache/unity3d/bee', runner.temp) }}
+          # 保留 Unity 编译对象和 Tundra 状态。Gradle 工程在 Bee/Android/Prj，位于归档范围外。
+          path: &bee-cache-paths |
+            ${{ env.REVGAME_BEE_DIRECTORY }}/artifacts
+            ${{ env.REVGAME_BEE_DIRECTORY }}/TundraBuildState.state*
+            ${{ env.REVGAME_BEE_DIRECTORY }}/tundra.digestcache
           # 用包型和精确导入输入组合 Bee 缓存身份。
-          key: revgame-bee-v1-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.key }}
+          key: revgame-bee-v2-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.key }}
           # 精确键未命中时按同包型、同导入环境回退。
-          restore-keys: revgame-bee-v1-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
+          restore-keys: revgame-bee-v2-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
 
       # 预热模式只导入工程，其它模式使用现有资源构建 Player。
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
@@ -432,22 +442,21 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          cache="$RUNNER_TEMP/_github_home/.cache/unity3d/bee"
-          # 仅调整 Bee 目录及其内容，保留容器主目录下的其它文件权限。
-          sudo chown -Rh -- "$(id -u):$(id -g)" "$cache"
-          chmod -R u+rwX -- "$cache"
+          # 只调整 Unity 对应项目的 Bee 缓存，不触及容器家目录和其他 Library 数据。
+          sudo chown -Rh -- "$(id -u):$(id -g)" "$REVGAME_BEE_DIRECTORY"
+          chmod -R u+rwX -- "$REVGAME_BEE_DIRECTORY"
           # 用 Runner 身份访问实际缓存文件，避免归档一个空目录。
-          test -n "$(find "$cache" -type f -print -quit)"
-          printf 'Bee 缓存已由 Runner 读取，大小 %s KiB\n' "$(du -sk "$cache" | cut -f1)"
+          test -n "$(find "$REVGAME_BEE_DIRECTORY/artifacts" -type f -print -quit)"
+          printf 'Bee 编译对象已由 Runner 读取，大小 %s KiB\n' "$(du -sk "$REVGAME_BEE_DIRECTORY/artifacts" | cut -f1)"
 
       # 精确缓存缺失时保存本轮增量对象，Linux 要先完成权限回收。
-      - name: 保存同平台同包型的 IL2CPP 构建缓存
+      - name: 保存同平台同包型的 Bee 构建缓存
         if: steps.bee-cache.outputs.cache-primary-key != '' && steps.bee-cache.outputs.cache-hit != 'true' && (runner.os == 'Windows' || steps.linux-bee-permissions.outcome == 'success')
         continue-on-error: true
         uses: actions/cache/save@v5
         with:
-          # 路径与恢复步骤一致，Windows 由 GameCI 设置 BEE_CACHE_DIRECTORY。
-          path: ${{ runner.os == 'Windows' && 'Library/bee_cache' || format('{0}/_github_home/.cache/unity3d/bee', runner.temp) }}
+          # 归档路径与恢复步骤保持一致，以便跨 Runner 恢复。
+          path: *bee-cache-paths
           key: ${{ steps.bee-cache.outputs.cache-primary-key }}
 
       # 把当前 Runner 上的成品或证据上传到这一次工作流运行。

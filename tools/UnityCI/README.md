@@ -43,7 +43,7 @@ GameCI 按构建平台、Runner 系统与架构、固定编辑器镜像和项目
 
 在 **Actions → RevGame Unity 编译检查 → Run workflow** 选择 `main`，按需选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。后者也会记录兼容前缀命中，预热回执里的精确命中值可以是 `false`。 [导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
 
-Bee 增量对象由实际 Player 构建生成，按平台和正式包／测试包分开缓存。Linux 容器结束后先把 Bee 缓存的读写权限归还给 Runner，再执行保存。在 **Actions → Caches** 可查看实际保存的键和大小。Git 继续只存构建输入与正式发布资源，Unity `Library` 和 Bee 对象由 Actions 按需恢复和重建。 [仓库缓存](https://github.com/Yokino337088/RevGame/actions/caches)
+Unity 在项目的 `Library/Bee` 里保存增量编译对象。Actions 缓存编译对象和 Tundra 状态，按平台及导入预热、正式包、测试包区分，Gradle 工作区及签名文件留在当次任务。Linux 容器退出后先把项目 Bee 目录的权限归还给 Runner，再执行保存。在 **Actions → Caches** 可查看实际保存的键和大小。Git 继续只存构建输入与正式发布资源，Unity `Library` 和 Bee 对象由 Actions 按需恢复和重建。 [仓库缓存](https://github.com/Yokino337088/RevGame/actions/caches)
 
 ## Revolution 自动化测试包
 
