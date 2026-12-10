@@ -251,10 +251,11 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
           # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache-key.outputs.key }}
-          # 优先恢复新兼容缓存，再尝试完整配置一致的旧缓存。
+          # 优先恢复新缓存，其次迁移配置相同或只差 ProMotion 的已知旧缓存。
           restore-keys: |
             ${{ steps.import-cache-key.outputs.prefix }}
             ${{ steps.import-cache-key.outputs.legacy-prefix }}
+            ${{ steps.import-cache-key.outputs.migration-prefix }}
 
       # 由 Linux Runner 先创建 Library 和 Bee，保留父目录访问权限。
       - name: 准备 Linux Bee 缓存目录

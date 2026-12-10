@@ -14,6 +14,11 @@ import release
 PROJECT = release.PROJECT.relative_to(release.REPO).as_posix()
 # ProMotion 只影响 Apple Player，当前三端的导入兼容键忽略这一行。
 PLAYER_SETTINGS = f"{PROJECT}/ProjectSettings/ProjectSettings.asset"
+# 566c45e0 的 v2 缓存与当前规范化配置只差 ProMotion，供仍留有旧缓存的平台迁移。
+PRE_PROMOTION_V2 = {
+    "abb925bfa048d7b9fc379cad37aaa4ac4ca73525b348a0465d39751fa82ee748":
+        "54b0c59e53692bd61a43d4a44f80729f30787b1520da9c4c02323ffe2a1a5779",
+}
 
 
 def git_output(repo, *arguments):
@@ -40,7 +45,8 @@ def import_compatibility(repo):
 def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, legacy_compatibility):
     """返回精确键、兼容前缀和迁移期旧键，隔离平台和编辑器镜像。"""
     context = f"{runner_os}-{runner_arch}-{platform}-{image.rsplit('@sha256:', 1)[-1]}"
-    prefix = f"revgame-import-v3-{context}-{import_compatibility(repo)}-"
+    compatibility = import_compatibility(repo)
+    prefix = f"revgame-import-v3-{context}-{compatibility}-"
     assets = git_output(repo, "rev-parse", f"HEAD:{PROJECT}/Assets").decode("ascii").strip()
     # Player 与预热会注入同一个编辑器脚本，精确键跟随该脚本的版本。
     entry = "ab"
@@ -48,7 +54,11 @@ def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, le
         entry = git_output(repo, "rev-parse", "HEAD:tools/UnityCI/RevGameGameCiRelease.cs").decode("ascii").strip()
     # 旧缓存只在完整旧配置指纹匹配时回退，本轮成功后写入新键。
     legacy = f"revgame-import-v2-{context}-{legacy_compatibility}-" if legacy_compatibility else ""
-    return {"key": f"{prefix}{assets}-{entry}", "prefix": prefix, "legacy-prefix": legacy}
+    # 已确认只有 ProMotion 不同的一批旧缓存也可回退，其他配置变化时不启用这一前缀。
+    previous = PRE_PROMOTION_V2.get(compatibility)
+    migration = f"revgame-import-v2-{context}-{previous}-" if previous and previous != legacy_compatibility else ""
+    return {"key": f"{prefix}{assets}-{entry}", "prefix": prefix,
+            "legacy-prefix": legacy, "migration-prefix": migration}
 
 
 def main():

@@ -233,10 +233,11 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
           # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache.outputs.key }}
-          # 优先恢复新兼容缓存，再回退到旧版同平台缓存。
+          # 优先恢复新缓存，其次迁移配置相同或只差 ProMotion 的已知旧缓存。
           restore-keys: |
             ${{ steps.import-cache.outputs.prefix }}
             ${{ steps.import-cache.outputs.legacy-prefix }}
+            ${{ steps.import-cache.outputs.migration-prefix }}
       # 通过 Unity Editor 构建并导出当前矩阵项的 AB。
       - name: 运行 RevGame 资源构建与 Revolution AB 发布
         # 通过固定版本的 GameCI Action 启动指定 Unity 编辑器容器。
