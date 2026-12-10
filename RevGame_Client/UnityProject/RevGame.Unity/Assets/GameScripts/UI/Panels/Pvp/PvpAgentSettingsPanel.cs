@@ -1,4 +1,3 @@
-using RevGame.Pvp.Agent;
 using Revolution;
 using UnityEngine.UI;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -66,20 +65,25 @@ namespace RevGame.Pvp
             RevGame.UI.ButtonFeedback.Attach(transform, "enable", "disable", "back");
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
             _key.contentType = InputField.ContentType.Password;
-            if (PvpAgentSettingsStore.UsesBrowserSession)
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _keyLabel.text = "API Key（浏览器加密保存）";
+            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\nKey 在当前浏览器加密保存。";
+#else
+            _keyLabel.text = "API Key（本机加密保存）";
+            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\nKey 在本机加密保存。";
+#endif
+        }
+
+        /// <summary>等当前宿主的存储读取完成再填充控件，避免迟到的恢复结果覆盖玩家输入。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            var service = RevServices.GetRequired<PvpService>();
+            while (service.AgentStorageBusy && !token.IsCancelled)
             {
-                _keyLabel.text = "API Key（仅当前页面）";
-                _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\n刷新或关闭网页后清除 Key。";
+                await RevTask.Yield();
             }
-            else if (PvpAgentSettingsStore.UsesTextStorage)
-            {
-                _keyLabel.text = "API Key（本机明文TXT）";
-                _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\nKey 保存在本机明文 TXT。";
-            }
-            else
-            {
-                _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\nKey 在本机加密保存。";
-            }
+
+            return !token.IsCancelled;
         }
 
         /// <summary>读当前服务配置。网页 Key 放入浏览器密码控件，避免 Unity 输入框截走粘贴事件。</summary>
@@ -107,14 +111,33 @@ namespace RevGame.Pvp
 #else
             string key = _key.text;
 #endif
-            RevServices.GetRequired<PvpService>().ConfigureSavedAgent(key, _model.text, true);
-            RefreshView();
+            ApplyCloudSettings(key, true).Forget();
         }
         /// <summary>撤销授权并清空控件，包括浏览器输入中尚未提交的 Key。</summary>
         [RevButtonClick("disable")]
         private void DisableCloud()
         {
-            if (RevServices.GetRequired<PvpService>().ConfigureSavedAgent("", _model.text, false))
+            ApplyCloudSettings("", false).Forget();
+        }
+
+        /// <summary>等待服务确认配置，原面板仍在打开时才回写提示和密码控件。</summary>
+        private async RevTask ApplyCloudSettings(string key, bool enable)
+        {
+            var service = RevServices.GetRequired<PvpService>();
+            if (service.AgentStorageBusy)
+            {
+                return;
+            }
+
+            var pending = service.ConfigureSavedAgent(key, enable ? _model.text : service.AgentSettings.Model, enable);
+            RefreshView();
+            await pending;
+            if (this == null || !IsOpened)
+            {
+                return;
+            }
+
+            if (!enable)
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
                 RevGame_SetAgentKey("");

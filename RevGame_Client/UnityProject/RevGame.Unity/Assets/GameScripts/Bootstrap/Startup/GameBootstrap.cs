@@ -117,7 +117,8 @@ namespace RevGame.Bootstrap
                 .AddService<RevGame.Pvp.PvpService, RevGame.Pvp.PvpService>(this, eager: false)
                 .Add("恢复围棋托管设置", () =>
                 {
-                    RevServices.GetRequired<RevGame.Pvp.PvpService>().RestoreSavedAgent();
+                    // WebGL 解密依赖浏览器异步事务，服务先就位，授权等恢复完成后单独发布。
+                    RevServices.GetRequired<RevGame.Pvp.PvpService>().RestoreSavedAgent().Forget();
                     return RevTask.Completed;
                 }, requires: new[] { nameof(RevGame.Pvp.PvpService) })
                 .AddService<RevGame.Endless.EndlessService, RevGame.Endless.EndlessService>(this, eager: false)

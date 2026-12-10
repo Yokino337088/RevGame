@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using RevGame.Pvp.Agent;
+using Revolution;
 
 namespace RevGame.Pvp
 {
     /// <summary>本部分集中实现对战服务中的 AI 助手相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
-        /// <summary>设置归常驻服务所有。网页使用当前 Player 内存，原生宿主按平台恢复持久配置。</summary>
+        /// <summary>当前已授权的配置归常驻服务所有，从各平台的本地密文恢复。</summary>
         public PvpAgentSettings AgentSettings
         {
             get;
@@ -144,60 +145,76 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>生产授权入口。网页验证后写入运行状态，原生宿主先完成持久化再替换配置。</summary>
-        public bool ConfigureSavedAgent(string key, string model, bool enabled)
+        /// <summary>串行恢复、保存和清除。等待浏览器提交期间，面板避免重复发起操作。</summary>
+        internal bool AgentStorageBusy { get; private set; }
+
+        /// <summary>授权先等待密文落盘，撤销先停用运行期授权再删除持久记录。</summary>
+        public async RevTask<bool> ConfigureSavedAgent(string key, string model, bool enabled)
         {
+            if (AgentStorageBusy)
+            {
+                return false;
+            }
+
             var candidate = new PvpAgentSettings();
             if (!candidate.TrySet(key, model, enabled, out string reason))
             {
                 AgentStatus = reason;
                 return false;
             }
-            if (PvpAgentSettingsStore.UsesBrowserSession)
-            {
-                // 沿用服务的请求取消和授权清理。网页 Key 无需经过磁盘或浏览器持久存储。
-                ConfigureAgent(candidate.Key, candidate.Model, candidate.Enabled);
-                AgentStatus = enabled ? "当前页面已授权云端调用" : "云端已关闭，Key已清除";
-                return true;
-            }
+            AgentStorageBusy = true;
             try
             {
-                PvpAgentSettingsStore.Save(candidate);
-            }
-            catch (PlatformNotSupportedException)
-            {
-                AgentStatus = "当前平台不支持保存Agent配置，原配置未变更";
-                return false;
+                if (enabled)
+                {
+                    AgentStatus = "正在加密保存 Key";
+                    await PvpAgentSettingsStore.Save(candidate);
+                    ConfigureAgent(candidate.Key, candidate.Model, true);
+                    AgentStatus = "Key 已加密保存，下次打开自动恢复";
+                }
+                else
+                {
+                    ConfigureAgent("", candidate.Model, false);
+                    AgentStatus = "云端调用已关闭，正在清除本地 Key";
+                    await PvpAgentSettingsStore.Clear();
+                    AgentStatus = "云端调用已关闭，本地 Key 已清除";
+                }
+
+                return true;
             }
             catch (Exception)
             {
-                AgentStatus = "本地保存失败，请检查应用存储后重试，原配置未变更";
+                AgentStatus = enabled
+                    ? "无法确认 Key 已加密保存，请检查本地存储后重试"
+                    : "本次云端调用已关闭，本地 Key 清除失败，请重试";
                 return false;
             }
-            ConfigureAgent(candidate.Key, candidate.Model, candidate.Enabled);
-            AgentStatus = enabled
-                ? (PvpAgentSettingsStore.UsesTextStorage ? "已保存到本机明文TXT，重启后自动恢复" : "已加密保存到本机，重启后自动恢复")
-                : "云端已关闭，本地Key已清除";
-            return true;
+            finally
+            {
+                AgentStorageBusy = false;
+            }
         }
 
-        /// <summary>正式 Bootstrap 恢复原生宿主配置。网页每次载入从关闭授权开始。</summary>
-        public void RestoreSavedAgent()
+        /// <summary>启动时恢复平台密文。恢复完成前不启用云端，失败时提示重新保存或清除。</summary>
+        public async RevTask RestoreSavedAgent()
         {
-            if (PvpAgentSettingsStore.UsesBrowserSession)
+            AgentStorageBusy = true;
+            try
             {
-                ConfigureAgent("", AgentSettings.Model, false);
-                return;
+                PvpAgentSettings restored = await PvpAgentSettingsStore.Load();
+                ConfigureAgent(restored.Key, restored.Model, restored.Enabled);
+                if (restored.Ready)
+                {
+                    AgentStatus = "已恢复本地加密的 Agent 配置";
+                }
             }
-            if (!PvpAgentSettingsStore.Load(out PvpAgentSettings restored, out string reason))
+            catch (Exception)
             {
-                AgentStatus = reason;
-                return;
+                AgentStatus = "无法恢复本地 Agent 配置，请清除 Key 或重新保存";
             }
-            ConfigureAgent(restored.Key, restored.Model, restored.Enabled);
-            if (restored.Ready)
+            finally
             {
-                AgentStatus = "已恢复本地Agent配置";
+                AgentStorageBusy = false;
             }
         }
 

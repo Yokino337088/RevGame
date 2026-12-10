@@ -68,12 +68,12 @@ namespace RevGame.Pvp
             RegisterUiScale();
             RegisterUiCacheCheck();
             RegisterTutorialChecks();
-            RevRuntimeAutomation.Register("pvp.agent-storage-prepare", "用独立测试槽保存假Key，覆盖平台存储和安卓TXT；跨Play后调用verify", Empty,
-                _ => PvpAgentChecks.PrepareStorageCheck(), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.agent-storage-prepare", "加密保存并替换隔离槽的假 Key，安卓覆盖旧版迁移；重进后调用 verify", Empty,
+                _ => new UiScaleOperation(PvpAgentChecks.PrepareStorageCheck), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-storage-verify", "验证独立测试槽跨Play恢复、损坏拒绝与清除，不返回凭据", Empty,
-                _ => PvpAgentChecks.VerifyStorageCheck(), owner: Owner);
+                _ => new UiScaleOperation(PvpAgentChecks.VerifyStorageCheck), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-storage-clear", "清除独立测试槽，不修改玩家配置", Empty,
-                _ => PvpAgentChecks.ClearStorageCheck(), owner: Owner);
+                _ => new UiScaleOperation(PvpAgentChecks.ClearStorageCheck), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-schema-check", "仅检查两手示例棋局的实际序列化工具Schema，不发送HTTP，不读取Key", Empty, payload =>
             {
                 var core = new GoCore(Service.Config.komiHalfPoints);

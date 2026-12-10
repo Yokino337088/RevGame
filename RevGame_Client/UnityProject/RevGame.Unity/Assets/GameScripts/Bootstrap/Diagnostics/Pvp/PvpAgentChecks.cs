@@ -1,78 +1,125 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System;
 using System.IO;
+using System.Collections.Generic;
+using Revolution;
+using UnityEngine;
 using RevGame.Pvp.Agent;
 namespace RevGame.Pvp
 {
 /// <summary>为对战 AI 助手提供开发态的触发入口与状态断言。</summary>
 internal static class PvpAgentChecks
 {
-    // 固定假Key写入独立槽，不能读写PlayerSlot。返回值只含断言，不含Key或密文。
+    /// <summary>独立加密槽，测试只写假 Key 并且不会碰玩家设置。</summary>
     private const string StorageCheckSlot = "RevGame.DeepSeek.IsolatedStorageCheck.v1";
-    /// <summary>文字检查槽位使用的固定文字或标识。</summary>
-    private const string TextCheckSlot = "RevGame.DeepSeek.IsolatedTextStorageCheck.v1";
-    /// <summary>查找测试夹具键时使用的固定键值。</summary>
+
+    /// <summary>只用于存储验收的假 Key，测试结果不得包含其内容。</summary>
     private const string FixtureKey = "revgame-storage-check-not-an-api-key";
 
-    /// <summary>执行准备存储检查，处理本次诊断用例操作。</summary>
-    public static object PrepareStorageCheck()
+    /// <summary>写入隔离记录并覆盖一次，Android 从旧文件迁移，成功后留给下次启动验证。</summary>
+    public static async RevTask<object> PrepareStorageCheck(RevCancellationToken token)
     {
-        var settings = new PvpAgentSettings();
-        Assert(settings.TrySet(FixtureKey, "deepseek-flash", true, out _), "存储测试配置有效");
-        bool encrypted = !PvpAgentSettingsStore.UsesTextStorage;
-        PvpAgentSettingsStore.Save(settings, StorageCheckSlot);
-        if (encrypted)
-        {
-            Assert(UnityEngine.PlayerPrefs.HasKey(StorageCheckSlot) && !UnityEngine.PlayerPrefs.GetString(StorageCheckSlot).Contains(FixtureKey), "Windows落盘内容不含明文Key");
-        }
-
-        // 模拟器仍运行在 Windows；另走一次 Android 同用的 TXT 路径，测试已有文件被替换。
-        Assert(settings.TrySet(FixtureKey, "previous-fixture", true, out _), "旧TXT测试模型有效");
-        PvpAgentSettingsStore.SaveText(settings, TextCheckSlot);
-        Assert(settings.TrySet(FixtureKey, "deepseek-flash", true, out _), "新TXT测试模型有效");
-        PvpAgentSettingsStore.SaveText(settings, TextCheckSlot);
-        string text = File.ReadAllText(PvpAgentSettingsStore.TextPath(TextCheckSlot));
-        Assert(text.Contains(FixtureKey) && text.Contains("deepseek-flash") && !text.Contains("previous-fixture"), "TXT保留明文并替换旧模型");
-        return new System.Collections.Generic.Dictionary<string, object> { ["prepared"] = true, ["encrypted"] = encrypted, ["plaintext"] = true };
-    }
-
-    /// <summary>验证存储检查。</summary>
-    public static object VerifyStorageCheck()
-    {
+        await PvpAgentSettingsStore.Clear(StorageCheckSlot);
         try
         {
-            Assert(PvpAgentSettingsStore.Load(out PvpAgentSettings loaded, out _, StorageCheckSlot), "正式平台入口可重新加载");
-            Assert(loaded.Key == FixtureKey && loaded.Model == "deepseek-flash" && loaded.Enabled, "跨Play恢复Key模型和授权");
-            if (!PvpAgentSettingsStore.UsesTextStorage)
+            var settings = new PvpAgentSettings();
+            bool migrated = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            string legacy = PvpAgentSettingsStore.LegacyAndroidPath(StorageCheckSlot);
+            File.WriteAllText(legacy, JsonUtility.ToJson(new LegacyAndroidFixture()));
+            File.WriteAllText(legacy + ".tmp", FixtureKey);
+            settings = await PvpAgentSettingsStore.Load(StorageCheckSlot);
+            Assert(settings.Ready && settings.Key == FixtureKey && settings.Model == "previous-fixture", "Android 旧配置恢复");
+            Assert(!File.Exists(legacy) && !File.Exists(legacy + ".tmp"), "迁移后删除正式与临时明文");
+            migrated = true;
+#else
+            Assert(settings.TrySet(FixtureKey, "previous-fixture", true, out _), "旧测试配置有效");
+            await PvpAgentSettingsStore.Save(settings, StorageCheckSlot);
+#endif
+            Assert(settings.TrySet(FixtureKey, "deepseek-flash", true, out _), "更新后的测试配置有效");
+            await PvpAgentSettingsStore.Save(settings, StorageCheckSlot);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            string stored = PlayerPrefs.GetString(StorageCheckSlot, "");
+            Assert(stored.Length > 0 && !System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(stored)).Contains(FixtureKey),
+                "原生槽只持久化密文");
+#endif
+            if (token.IsCancelled)
             {
-                UnityEngine.PlayerPrefs.SetString(StorageCheckSlot, "corrupt-fixture");
-                UnityEngine.PlayerPrefs.Save();
-                Assert(!PvpAgentSettingsStore.Load(out loaded, out _, StorageCheckSlot) && !loaded.Ready, "损坏密文不启用云端");
+                throw new OperationCanceledException();
             }
-            Assert(PvpAgentSettingsStore.LoadText(out loaded, out _, TextCheckSlot) &&
-                loaded.Key == FixtureKey && loaded.Model == "deepseek-flash" && loaded.Enabled, "跨Play从TXT恢复Key模型和授权");
-            string path = PvpAgentSettingsStore.TextPath(TextCheckSlot);
-            File.WriteAllText(path, "corrupt-fixture");
-            Assert(!PvpAgentSettingsStore.LoadText(out loaded, out _, TextCheckSlot) && !loaded.Ready, "损坏TXT不启用云端");
-            File.WriteAllText(path + ".tmp", FixtureKey);
-            PvpAgentSettingsStore.ClearText(TextCheckSlot);
-            Assert(!File.Exists(path) && !File.Exists(path + ".tmp"), "清除删除正式和临时TXT");
-            PvpAgentSettingsStore.Clear(StorageCheckSlot);
-            Assert(!UnityEngine.PlayerPrefs.HasKey(StorageCheckSlot) && !File.Exists(PvpAgentSettingsStore.TextPath(StorageCheckSlot)), "清除删除平台持久化记录");
-            return new System.Collections.Generic.Dictionary<string, object> { ["passed"] = true, ["cleaned"] = true, ["plaintext"] = true };
+
+            return new Dictionary<string, object> { ["prepared"] = true, ["migrated"] = migrated };
+        }
+        catch
+        {
+            await PvpAgentSettingsStore.Clear(StorageCheckSlot);
+            throw;
+        }
+    }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    /// <summary>用旧 Android 版本的字段格式生成一份隔离的明文测试记录。</summary>
+    [Serializable]
+    private sealed class LegacyAndroidFixture
+    {
+        /// <summary>模拟旧文件的配置版本。</summary>
+        public int version = 1;
+
+        /// <summary>用于断言迁移的假 Key。</summary>
+        public string key = FixtureKey;
+
+        /// <summary>替换前可核对的旧模型。</summary>
+        public string model = "previous-fixture";
+
+        /// <summary>已有云端授权需要在迁移中保留。</summary>
+        public bool enabled = true;
+    }
+#endif
+
+    /// <summary>重新读取隔离槽并核对替换后的结果。原生端再篡改密文确认认证失败，最后总是清除。</summary>
+    public static async RevTask<object> VerifyStorageCheck(RevCancellationToken token)
+    {
+        bool rejected = false;
+        try
+        {
+            var loaded = await PvpAgentSettingsStore.Load(StorageCheckSlot);
+            Assert(loaded.Key == FixtureKey && loaded.Model == "deepseek-flash" && loaded.Enabled, "重新加载恢复 Key、模型和授权");
+#if !UNITY_WEBGL || UNITY_EDITOR
+            byte[] ciphertext = Convert.FromBase64String(PlayerPrefs.GetString(StorageCheckSlot));
+            ciphertext[ciphertext.Length - 1] ^= 1;
+            PlayerPrefs.SetString(StorageCheckSlot, Convert.ToBase64String(ciphertext));
+            PlayerPrefs.Save();
+            try
+            {
+                await PvpAgentSettingsStore.Load(StorageCheckSlot);
+            }
+            catch (Exception)
+            {
+                rejected = true;
+            }
+
+            Assert(rejected, "被篡改的密文必须拒绝读取");
+#endif
+            if (token.IsCancelled)
+            {
+                throw new OperationCanceledException();
+            }
         }
         finally
         {
-            ClearStorageCheck();
+            await PvpAgentSettingsStore.Clear(StorageCheckSlot);
         }
+
+        var cleared = await PvpAgentSettingsStore.Load(StorageCheckSlot);
+        Assert(!cleared.Enabled && string.IsNullOrEmpty(cleared.Key), "清除后重新加载不能恢复 Key");
+        return new Dictionary<string, object> { ["passed"] = true, ["cleaned"] = true, ["tamperRejected"] = rejected };
     }
 
-    /// <summary>清理存储检查。</summary>
-    public static object ClearStorageCheck()
+    /// <summary>复位隔离存储，即使取消测试也完成对测试槽的删除。</summary>
+    public static async RevTask<object> ClearStorageCheck(RevCancellationToken token)
     {
-        PvpAgentSettingsStore.Clear(StorageCheckSlot);
-        PvpAgentSettingsStore.ClearText(TextCheckSlot);
-        return new System.Collections.Generic.Dictionary<string, object> { ["cleaned"] = true };
+        await PvpAgentSettingsStore.Clear(StorageCheckSlot);
+        return new Dictionary<string, object> { ["cleaned"] = true };
     }
 
     /// <summary>开发态固定策略，只有测试能力可安装；正式包通过预编译排除整个类型。</summary>
