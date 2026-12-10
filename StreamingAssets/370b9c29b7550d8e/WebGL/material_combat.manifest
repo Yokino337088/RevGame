@@ -1,0 +1,44 @@
+ManifestFileVersion: 0
+CRC: 868824736
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: e91f0efcdd79649c777bc4055934f8d2
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 5e762ccb57c4caaabbb5a4199ac82c23
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: e91f0efcdd79649c777bc4055934f8d2
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Material/Combat/CrossbowBoltBody.mat
+- Assets/GameRes/Material/Combat/ElementalHolyImpact.mat
+- Assets/GameRes/Material/Combat/HolyOrbTrail.mat
+- Assets/GameRes/Material/Combat/HolyOrbBody.mat
+- Assets/GameRes/Material/Combat/ScoreSpark.mat
+- Assets/GameRes/Material/Combat/HolyOrbAura.mat
+- Assets/GameRes/Material/Combat/SwordSlash.mat
+- Assets/GameRes/Material/Combat/ElementalFireImpact.mat
+- Assets/GameRes/Material/Combat/ShieldBash.mat
+- Assets/GameRes/Material/Combat/LavaFireballAura.mat
+- Assets/GameRes/Material/Combat/AssassinSlash.mat
+- Assets/GameRes/Material/Combat/LavaFireballBody.mat
+- Assets/GameRes/Material/Combat/CrossbowBoltTrail.mat
+- Assets/GameRes/Material/Combat/LavaFireballTrail.mat
+- Assets/GameRes/Material/Combat/BossSkill.mat
+- Assets/GameRes/Material/Combat/ArcherArrowBody.mat
+- Assets/GameRes/Material/Combat/WaterOrbTrail.mat
+- Assets/GameRes/Material/Combat/WaterOrbBody.mat
+- Assets/GameRes/Material/Combat/RegionRift.mat
+- Assets/GameRes/Material/Combat/WaterOrbAura.mat
+- Assets/GameRes/Material/Combat/ArcherArrowTrail.mat
+- Assets/GameRes/Material/Combat/ElementalWaterImpact.mat
+Dependencies:
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/shared_shaders

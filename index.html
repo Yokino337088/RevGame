@@ -155,6 +155,10 @@
       const desktopPixelBudget = 4096 * 2160;
       // 极宽或极高的窗口也限制单边像素，避免面积合规但尺寸过长。
       const maxRenderSide = 8192;
+      // 原画界面允许完整 4K、5K 和 8K。极端窗口仍受 8K 量级缓冲和单边上限保护。
+      const nativeBackgroundPixelBudget = 8192 * 4320;
+      // 大厅与转场可交叠。移除某个编号只归还该画面的申请。
+      const nativeBackgroundOwners = new Set();
       // 主要用触屏的浏览器继续使用原预算，例如手机在高设备像素比下全屏。
       const touchDisplay = window.matchMedia("(pointer: coarse)");
       // 沿用 Unity Web 战斗初始省电档的门槛。浏览器未提供某项信息时，只使用已知的另一项。
@@ -178,7 +182,11 @@
         const nativeHeight = Math.max(1, Math.round(height * pixelRatio));
         const nativePixels = nativeWidth * nativeHeight;
         let pixelBudget = battlePixelBudget;
-        if (!touchDisplay.matches && !constrainedDevice && nativePixels > desktopRampStartPixels)
+        if (nativeBackgroundOwners.size > 0)
+        {
+          pixelBudget = nativeBackgroundPixelBudget;
+        }
+        else if (!touchDisplay.matches && !constrainedDevice && nativePixels > desktopRampStartPixels)
         {
           // 在过渡两端都平顺接上原档。只放宽到本窗口实际需要的像素，4K 仍受大画布上限保护。
           const progress = Math.min(1, (nativePixels - desktopRampStartPixels) / (desktopRampEndPixels - desktopRampStartPixels));
@@ -239,6 +247,28 @@
         queueRenderResize();
       });
 
+      // 只在申请集合由空变非空或由非空变空时调整缓冲，跨场时的重叠申请不会造成一帧降档。
+      canvas.addEventListener("revgame:background-pixels", event => {
+        const request = event.detail;
+        if (!request || !Number.isInteger(request.owner) || typeof request.enabled !== "boolean")
+        {
+          return;
+        }
+        const wasNative = nativeBackgroundOwners.size > 0;
+        if (request.enabled)
+        {
+          nativeBackgroundOwners.add(request.owner);
+        }
+        else
+        {
+          nativeBackgroundOwners.delete(request.owner);
+        }
+        if (wasNative !== (nativeBackgroundOwners.size > 0))
+        {
+          queueRenderResize();
+        }
+      });
+
       // 在真实点击回调内请求浏览器全屏。浏览器拒绝时画布继续铺满视口，按钮保留再次进入的入口。
       function enterFullscreen() {
         if (!document.fullscreenEnabled || !game.requestFullscreen || document.fullscreenElement) {
@@ -275,7 +305,7 @@
       }
 
       const buildUrl = "Build/";
-      const streamingAssetsUrl = "StreamingAssets/7e9e7b27868ff11d";
+      const streamingAssetsUrl = "StreamingAssets/370b9c29b7550d8e";
       const contentVersioned = /^StreamingAssets\/[a-f0-9]{16}$/.test(streamingAssetsUrl);
       const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", document.baseURI);
       const buildRoot = new URL(buildUrl, document.baseURI);
@@ -326,9 +356,9 @@
       // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
       const config = {
         matchWebGLToCanvasSize: false,
-        dataUrl: buildUrl + "RevGame.data?v=7aabe8557b7529c1",
-        frameworkUrl: buildUrl + "RevGame.framework.js?v=f3a3de4bdd64cba1",
-        codeUrl: buildUrl + "RevGame.wasm?v=d92a822c80b207d2",
+        dataUrl: buildUrl + "RevGame.data?v=6c8a685f2deb2ce5",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=3be541f9ea337c46",
+        codeUrl: buildUrl + "RevGame.wasm?v=042a997d77d140f4",
         streamingAssetsUrl: new URL(streamingAssetsUrl, document.baseURI).href,
         cacheControl,
         companyName: "DefaultCompany",

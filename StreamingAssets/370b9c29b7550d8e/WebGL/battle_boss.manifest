@@ -1,0 +1,30 @@
+ManifestFileVersion: 0
+CRC: 3421150375
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 750971ad79fcd8c7ea8b62baf9ecdc93
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 6d230dbb4df3f544730d8d68864d5fac
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 750971ad79fcd8c7ea8b62baf9ecdc93
+HashAppended: 0
+ClassTypes:
+- Class: 1
+  Script: {instanceID: 0}
+- Class: 4
+  Script: {instanceID: 0}
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 212
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Pieces/Boss/BossPieceView.prefab
+Dependencies:
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_pieces

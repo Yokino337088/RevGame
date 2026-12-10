@@ -1,0 +1,25 @@
+ManifestFileVersion: 0
+CRC: 667837641
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 6d477f29df90d3463eb2675d2908193e
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 033fafe2c9f6c610c3a734393882fd4c
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 6d477f29df90d3463eb2675d2908193e
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+- Class: 687078895
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Art/Background/Gal/Chapter01/CottageMagicPOV.png
+- Assets/GameRes/Atlases/CottageMagicPOVAtlas.spriteatlasv2
+Dependencies: []

@@ -1,0 +1,25 @@
+ManifestFileVersion: 0
+CRC: 2744574196
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 83e3028776556f6e5ce8e4012243409f
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 033fafe2c9f6c610c3a734393882fd4c
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 83e3028776556f6e5ce8e4012243409f
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+- Class: 687078895
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Atlases/UIChapterReward.spriteatlasv2
+- Assets/GameRes/Art/UI/ChapterReward/ChapterRewardIcons.png
+Dependencies: []
