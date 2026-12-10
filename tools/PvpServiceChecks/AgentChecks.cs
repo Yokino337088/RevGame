@@ -1,4 +1,5 @@
 using System;
+using Revolution;
 using RevGame.Pvp;
 using RevGame.Pvp.Agent;
 
@@ -50,18 +51,11 @@ internal static class AgentChecks
             throw new Exception("Agent: " + message);
         }
     }
-    public static void Run()
+    /// <summary>先验证离线 Windows 凭据存储，再运行隔离棋局与请求断言。</summary>
+    public static async RevTask Run()
     {
-        const string slot = "isolated-memory-storage";
-        var saved = new PvpAgentSettings();
-        saved.TrySet("fake-storage-test-key", "deepseek-flash", true, out _);
-        PvpAgentSettingsStore.Save(saved, slot);
-        Assert(!UnityEngine.PlayerPrefs.GetString(slot).Contains(saved.Key), "本地密文不包含明文Key");
-        Assert(PvpAgentSettingsStore.Load(out var loaded, out _, slot) && loaded.Key == saved.Key && loaded.Model == saved.Model && loaded.Enabled, "真实Windows DPAPI往返");
-        UnityEngine.PlayerPrefs.SetString(slot, "bad-record");
-        Assert(!PvpAgentSettingsStore.Load(out loaded, out _, slot) && !loaded.Ready, "损坏存储失败关闭");
-        PvpAgentSettingsStore.Clear(slot);
-        Assert(!UnityEngine.PlayerPrefs.HasKey(slot), "清除删除本地记录");
+        await CheckProtectedStorage();
+
         var s = new PvpService();
         Assert(!s.Submit(GoAction.Play, 4, 4), "未开局提交返回拒绝，不访问空棋局");
         s.Begin(new PvpConfig());
@@ -178,5 +172,41 @@ internal static class AgentChecks
         indexed = GoAgentPosition.Create(indexedCore, GoSide.White);
         Assert(Array.IndexOf(indexed.CopyActionIds(), "play_4_4") < 0, "当前候选排除已占位置");
         Console.WriteLine("PASS: Agent 人机闭环、权限、取消、单请求、非法输出、本地回退、候选隔离。");
+    }
+
+    /// <summary>等待真实 Windows DPAPI 存储回执，损坏记录必须被拒绝，最后清理独立槽。</summary>
+    private static async RevTask CheckProtectedStorage()
+    {
+        const string slot = "isolated-memory-storage";
+        var saved = new PvpAgentSettings();
+        Assert(saved.TrySet("fake-storage-test-key", "deepseek-flash", true, out _), "测试授权可保存");
+        try
+        {
+            // 保存完成后才读取密文和业务配置，覆盖真实加解密的往返过程。
+            await PvpAgentSettingsStore.Save(saved, slot);
+            string ciphertext = UnityEngine.PlayerPrefs.GetString(slot);
+            Assert(!string.IsNullOrEmpty(ciphertext) && !ciphertext.Contains(saved.Key), "本地密文不包含明文Key");
+            PvpAgentSettings loaded = await PvpAgentSettingsStore.Load(slot);
+            Assert(loaded.Key == saved.Key && loaded.Model == saved.Model && loaded.Enabled, "真实Windows DPAPI往返");
+
+            // 损坏密文无法解码时，异步加载抛出异常，由上层决定如何关闭授权。
+            UnityEngine.PlayerPrefs.SetString(slot, "bad-record");
+            try
+            {
+                await PvpAgentSettingsStore.Load(slot);
+                Assert(false, "损坏存储必须拒绝加载");
+            }
+            catch (FormatException)
+            {
+                // 测试记录不是合法 Base64，不能还原任何凭据。
+            }
+        }
+        finally
+        {
+            await PvpAgentSettingsStore.Clear(slot);
+        }
+
+        Assert(!UnityEngine.PlayerPrefs.HasKey(slot) && !(await PvpAgentSettingsStore.Load(slot)).Ready,
+            "清除删除本地记录，后续读回关闭状态");
     }
 }

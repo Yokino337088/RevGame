@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Reflection;
+using System.Threading.Tasks;
 using Fantasy;
 using RevGame.Pvp;
 using RevGame.Pvp.Networking;
@@ -11,8 +12,8 @@ internal static class Program
     private static int _checks;
     private static readonly BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    /// <summary>按命令运行指定的隔离检查，未指定时运行常规服务回归。断言失败时以非零退出。</summary>
-    private static void Main(string[] options)
+    /// <summary>按命令运行隔离检查，默认等待凭据与服务回归完成。断言失败时以非零退出。</summary>
+    private static async Task Main(string[] options)
     {
         if (options.Length == 1 && options[0] == "--tactical-benchmark")
         {
@@ -42,7 +43,7 @@ internal static class Program
             Console.WriteLine("PASS: " + _checks + " local rating assertions.");
             return;
         }
-        AgentChecks.Run();
+        await AgentChecks.Run();
         TacticalSearchChecks.Run();
         PvpService service = Local();
         ExpireTurn(service);
