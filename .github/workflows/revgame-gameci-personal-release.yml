@@ -330,11 +330,38 @@ jobs:
           # 精确键未命中时按同包型、同导入环境回退。
           restore-keys: revgame-bee-v2-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
 
-      # 预热模式只导入工程，其它模式使用现有资源构建 Player。
+      # Windows 预热在独立目录使用同一提交的 GameCI，只调整 Runner 内本次许可证设置。
+      - name: 准备 Windows 导入预热的 GameCI Action
+        if: inputs.platform == 'windows' && inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: game-ci/unity-builder
+          # 与下方通用构建使用相同的 v5.0.1 提交。
+          ref: adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
+          path: .gameci-unity-builder
+          persist-credentials: false
+
+      - name: 延长 Windows Unity 许可证连接等待
+        if: inputs.platform == 'windows' && inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          # GameCI 启动时从模板生成 services-config.json，再把目录挂载到容器。
+          $template = '.gameci-unity-builder/dist/unity-config/services-config.json.template'
+          $config = Get-Content -LiteralPath $template -Raw | ConvertFrom-Json -AsHashtable
+          if (!$config.ContainsKey('clientConnectTimeoutSec')) {
+            throw 'GameCI 许可证模板缺少 clientConnectTimeoutSec，请核对固定版本。'
+          }
+
+          # Unity 默认等待 60 秒。GameCI 的 5 秒覆盖可能在 Windows 容器冷启动时过早退出。
+          $config['clientConnectTimeoutSec'] = 60
+          $config | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $template -Encoding utf8NoBOM
+          Write-Output 'Windows 导入预热的 Unity 许可证本地连接等待设为 60 秒。'
+
+      # Linux 预热只导入工程，其它模式使用现有资源构建 Player。
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
         # Android 的重试判断用此 ID 获取首次构建结果与引擎退出码。
         id: player-build
-        if: steps.warm-cache.outputs.skip != 'true'
+        if: steps.warm-cache.outputs.skip != 'true' && (inputs.platform != 'windows' || !inputs.import_only)
         # Android Player 首次失败交给下方判定，允许重试的启动崩溃以重试步骤的结果为准。
         continue-on-error: ${{ inputs.platform == 'android' && !inputs.import_only }}
         # 固定支持 Node.js 24 的 GameCI v5.0.1 发布提交，各平台各自使用实际编辑器模块。
@@ -379,6 +406,13 @@ jobs:
           androidKeyaliasName: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_ALIAS || '' }}
           # 向 GameCI 提供该 Android 私钥的签名口令。
           androidKeyaliasPass: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
+
+      # Windows 预热沿用同一许可证、镜像和 VerifyImport 入口，并让失败正常阻止回执校验。
+      - name: 验证 Windows Unity 导入并预热缓存
+        if: inputs.platform == 'windows' && inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+        uses: ./.gameci-unity-builder
+        env: *unity-license
+        with: *player-build-inputs
 
       # 首次 Android Player 构建失败后判断是否属于允许重启的情况。
       - name: 判定 Android Player 是否可重试
