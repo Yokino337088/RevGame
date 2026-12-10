@@ -31,7 +31,9 @@
 
 RevGame 的 `CampaignRoundReadiness` 是实际查询接口。`RevGame/章回就绪` 的 GM 处理函数调用它。用户可在 Unity Play 的「Revolution.Tools → GM 指令面板」输入 `RevGame/章回就绪 1 1`。AI 先通过 RevMCP 的 `rev_discover` 发现同名指令，再按注册参数调用。隔离测试调用 `RevGame/跳转章回` 收到 `accepted` 后，还可轮询共用该查询的结构化动作 `campaign.round.ready`，确认目标章回已经就绪。 [GM 注册与查询接口](https://github.com/Yokino337088/RevGame/blob/47e3035ebbfafda93c869f652065f454943b144f/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.CampaignTesting.cs) · [结构化查询](https://github.com/Yokino337088/RevGame/blob/47e3035ebbfafda93c869f652065f454943b144f/RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs)
 
-## 3. 开发完成后实际跑，不只交命令
+## 3. CI 执行与本地受委托测试
+
+自动化断言和回归默认由 GitHub Actions 执行。交付期继续维护测试入口与用例。以下本地执行步骤仅在用户本轮明确委托时采用。 [框架最高开发规范](../SKILL.md#最高开发规范)
 
 跨 Editor/游戏/UI/Player 的一句话任务优先加载 `revolution-ai-automation`，用 RevMCP rev_discover/rev_run 做真实验证。GM 多轮/性能 scenario 可继续用 `revolution-automation-tester`。未安装新版时先明确缺项，不把旧桥当成新能力。
 

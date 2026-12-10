@@ -5,6 +5,8 @@ description: 在 Unity 与 Revolution 项目中从零设计和制作角色展示
 
 # Revolution-TA · Unity 技术美术
 
+**本地自动化断言和回归按本轮明确委托执行。** 默认由 GitHub Actions 执行已配置的测试。本技能中的本地测试步骤用于用户委托的范围。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 做画面时按实际需求衔接 RevCLI 编辑、资源归属、目标设备和性能预算。阶段选择见 [技能联动表](../revolution-workflow/SKILL.md)。
 
 从玩家看到的画面出发，把美术目标落实到 Shader、材质、纹理、调用者和目标平台。先做出可验证的最小改动，再用正式入口确认画面、资源加载与退出收尾。

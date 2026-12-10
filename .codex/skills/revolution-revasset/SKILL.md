@@ -5,6 +5,8 @@ description: 在项目已使用或用户明确评估 Revolution.RevAsset 时，�
 
 # RevAsset
 
+**本地自动化断言和回归按本轮明确委托执行。** 默认由 GitHub Actions 执行已配置的测试。本技能中的本地测试步骤用于用户委托的范围。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 编辑器分包和实际 Player 验证沿 [技能联动表](../revolution-workflow/SKILL.md) 接续。只有目标使用或明确评估 RevAsset 时才加载此专题。
 
 先确认项目同时安装 Revolution 框架和 `Revolution.RevAsset` 扩展。用 `revasset.status` 核对工程选择、模拟模式和目标平台。业务沿用 `RevResManager`、RevUI、RevPool、RevSound、RevScope 与预加载入口。资源逻辑地址由项目规则和编译时生成的目录决定。

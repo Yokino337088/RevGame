@@ -9,6 +9,8 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 ## 最高交付规范
 
+**自动化断言和回归由 GitHub Actions 默认执行。** 只有用户本轮明确要求，才在本地执行所委托的断言或回归，次数未指定时跑一轮。继续交付用例、测试接口、GM 和清理，并推荐将可重复测试接入流水线。Unity 编辑器导入、脚本编译、RevPolicy 和目标平台 AB 校验按现有规则执行。 [远征断言和流水线路由](references/github-actions.md)
+
 **本轮验收通过并推送成功即结束。** 确认推送成功后直接交付。云端 AB 构建、校验和回写由 GitHub Actions 后台接续。只有用户本轮明确委托时，才跟进状态、同步回写提交或使用云端包复验。
 
 **游戏出包由用户在 GitHub Actions 手动启动。** 编辑器导入、脚本编译和 Play 属于开发验收。本地生成游戏测试包或正式包，以及代用户触发游戏出包流水线，仅在用户本轮明确委托对应动作时执行。推送触发的常规 CI 检查照常运行。
@@ -30,7 +32,7 @@ Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用�
 | 任务 | 读取入口 |
 | --- | --- |
 | 代码检索、模块选址、项目规范与插件钩子 | [代码搜索库](references/code-knowledge.md) · [项目规范知识库](references/policy-knowledge.md) |
-| 改远征规则、离线回归失败、GitHub Actions 门禁与发布 | [远征断言和流水线路由](references/github-actions.md) 按实际阶段复现，区分编译依赖、配置装配、业务断言和产物门禁。 |
+| 改远征规则、离线回归失败、GitHub Actions 门禁与发布 | [远征断言和流水线路由](references/github-actions.md) 按同一提交的云端失败阶段定位，区分编译依赖、配置装配、业务断言和产物门禁。 |
 | Revolution.Gal 章节背景、面板布局、剧情编辑、路线回归和自定义界面 | [Gal Skill](../revolution-gal/SKILL.md)。用户自有界面走 Gal 会话和宿主现有流程。项目既有 StoryBook 沿原入口。 |
 | UI 页面、弹层、HUD 或交互动效 | 动手前先判断谁负责打开、谁持有状态、谁负责回收。按 [Panel 和 Part 选型](../revolution-framework/references/ui-and-layering.md#panel-和-part-怎么选) 查设置的 `Create`、无尽暂停的 `Attach`，再按 [项目 UI 契约](references/project-contracts.md) 实施。动效按 [UI 动画约定](#ui-动画约定) 实施。 |
 | 玩法、流程或战斗 | [框架 Skill](../revolution-framework/SKILL.md) 的命中专题及 [项目契约](references/project-contracts.md)。玩法意图查 [六章策划案](../../../RevGame_Client/策划案/玩法拓展策划案.html) 或 [无尽策划案](../../../RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html)。 |

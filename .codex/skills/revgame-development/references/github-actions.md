@@ -1,12 +1,14 @@
 # RevGame GitHub Actions 与远征回归
 
+**自动化断言和回归由 GitHub Actions 默认运行。** 下面的本地命令用于用户本轮明确委托的测试，次数未指定时跑一轮。新增可重复用例时，推荐沿用项目测试入口接入流水线。 [项目最高交付规范](../../../../AGENTS.md#最高交付规范)
+
 从任务改动的文件和当前目标提交出发。查对应 YAML 的 `on`、`paths`、`if`、`needs` 和 `uses`，再读实际失败的 job、step、退出码与日志。验收记录使用完整 SHA。先看失败发生在依赖、编译、配置加载、规则断言、Unity 导入还是验包，后续被跳过的步骤单独核对。
 
 ## 改远征规则或排查离线回归
 
 `offline-rules` 在 Ubuntu 使用 .NET 10，依次编译远征控制台项目、执行它的默认全量入口，再执行围棋规则。环境安装成功且没有取消时，围棋步骤在远征失败后也会运行。远征失败仍会使该 job 失败。仓库检查另用 Python 3.11 和 .NET 8 运行资产、语言规范及验包工具回归。Windows 的 `duel-prediction` 负责带原生库的预测和围棋服务回归。 [规范及三项任务](../../../../.github/workflows/revgame-policy.yml) · [Actions 的状态条件](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions)
 
-在仓库根运行与 CI 同构的两步。测试读取已导出的 `Assets/GameRes/Data`，显示实际完成的场景和断言，失败返回非零。只查 Boss 可将导表目录作为第一个参数，随后传入 `boss`。默认运行不给参数。
+用户委托本地规则回归时，在仓库根按范围运行与 CI 同构的对应步骤。测试读取已导出的 `Assets/GameRes/Data`，显示实际完成的场景和断言，失败返回非零。只查 Boss 可将导表目录作为第一个参数，随后传入 `boss`。默认运行不给参数。
 
 ```powershell
 dotnet build RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
@@ -29,7 +31,7 @@ python tools/RevPolicy/check.py --staged
 
 事件监听先收集这一模拟步的回执，随后在测试入口断言。`RevEvent` 会隔离监听异常，把断言留在外层，可以直接报出提前出招的章号、技能和两个时间，省去从后续的轮次超时反推第一处错误。
 
-先跑默认配置全量。改动的断言涉及数值调参时，再在忽略目录放一份隔离导表，选择合法的时间、倍率或行序变体，使用相同默认入口检查可调维度。做一例有意义的反向验证，观察破坏既定规则时是否确实失败。固定种子和步长，回收事件订阅与状态机，成功后再推送并跟踪同一 SHA 的云端步骤。单项诊断用于定位失败，验收仍核对云端全量入口。 [远征控制台回归](../../../../RevGame_Client/Tests/CombatAttackRegression/README.md) · [统一日志依赖的修复实例](https://github.com/Yokino337088/RevGame/commit/047381a0bcbbd1718f70df1c51d5630aa45a92e2)
+默认配置全量由 `offline-rules` 执行。维护数值调参相关断言时，可将合法的时间、倍率或行序变体和能识别规则破坏的反例加入可重复的用例。固定种子和步长，回收事件订阅与状态机。需要报告云端结果时，按提交 SHA 读取实际运行。用户委托的单项本地诊断按指定范围执行。 [远征控制台回归](../../../../RevGame_Client/Tests/CombatAttackRegression/README.md) · [统一日志依赖的修复实例](https://github.com/Yokino337088/RevGame/commit/047381a0bcbbd1718f70df1c51d5630aa45a92e2)
 
 ## 选择流水线
 

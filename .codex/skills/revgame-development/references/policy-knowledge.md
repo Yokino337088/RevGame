@@ -23,6 +23,8 @@
 
 ## 测试通道
 
+自动化断言与回归默认由 GitHub Actions 执行。只有用户本轮明确要求时，才使用以下通道执行本地测试。日常编辑、编译、静态检查和资源校验仍按各自入口办理。 [项目最高交付规范](../../../../AGENTS.md#最高交付规范)
+
 1. 用 RevCLI `--mode live` 做场景、对象、资源、导表、Shader、编译、构建和 Play 开关。读取真实登记和回执，联接只用于启动和构建。
 2. 用项目 RevMCP `rev_discover` 找当前 Edit/Play 可用的接口。Play 业务用真实 `rev_call` 或带断言与 `finally` 的 `rev_run`。测试记录实际状态、错误和清理。
 3. 禁止 AI 自写 Python 脚本驱动 Play 或自行拼运行时 HTTP、Hub 工单。现有 RevCLI、RevMCP、字体和 RevPolicy 的入口按各自职责执行。编辑态规范检查和 .NET 离线规则回归各有本身的门禁。

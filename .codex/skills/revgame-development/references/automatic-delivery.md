@@ -8,5 +8,5 @@
 - 无尽 HUD 在已有 `modal` 节点装配 `EndlessRunModalPart`，各阶段只交付标题、按钮文案和可用操作。Part 用 `NotifyHost()` 转发点击，规则、确认和保存由 HUD 和服务处理。
 - 战斗教学的步骤和提示随实际战斗域创建与回收。隔离 Play 选择独立的进度和音量模型。需要观察、存档或复用相同接线时，先查 [RevModel 开发规范](https://github.com/Yokino337088/Revolution/blob/main/Skills/revolution-framework/references/revmodel.md)。
 - Editor 在相同 BuildTarget 下运行资源预检、实际资源归属检查和 `ui.binding-check`。复用包使用已存在的正式资源键，玩家可用性以真实 AB 冷启动检查为准。
-- `tools/automation/first-chapter-delivery.json` 是已有真实断言与复位入口组成的项目计划。可在原工程 Play 的空闲大厅传给 `rev_run`，或由 `ship --verified --target StandaloneWindows64 --no-ab --verify-plan tools/automation/first-chapter-delivery.json` 管理编译、Play 与收尾。需要新版 AB 时，先完成源码和源资产预检、推送并核对 [GitHub Actions 的实际回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)，再用回写的 PC 包并核对加载模式。
+- `tools/automation/first-chapter-delivery.json` 是已有真实断言与复位入口组成的项目计划。用户明确委托本地运行时，可在原工程 Play 的空闲大厅传给 `rev_run`，或由 `ship --verified --target StandaloneWindows64 --no-ab --verify-plan tools/automation/first-chapter-delivery.json` 管理编译、Play 与收尾。需要新版 AB 时，先完成源码和源资产预检、推送并核对 [GitHub Actions 的实际回写](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)，再用回写的 PC 包并核对加载模式。
 - RevGame 按单机发行形态使用随包 AB。框架同步以项目实际依赖为准，RevHotUpdate 仅由明确需要 CDN 资源热更新的项目接入。

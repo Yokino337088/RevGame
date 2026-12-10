@@ -5,6 +5,8 @@ description: 制作、编辑、验收 Revolution.Gal 视觉小说、剧情节点
 
 # Revolution.Gal
 
+**本地自动化断言和回归按本轮明确委托执行。** 默认由 GitHub Actions 执行已配置的测试。本技能中的本地测试步骤用于用户委托的范围。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 场景编辑、宿主接入和剧情回归可分别用编辑器、框架和业务自动化技能。参见 [技能联动表](../revolution-workflow/SKILL.md)。
 
 宿主接入与回归先参考 [RevGame 的故事、Gal 和素材实践](../revolution-framework/references/revgame-content.md#剧情与教学)。对照项目实际场景入口、宿主动线、资产与会话所有者。以目标故事节点、分支、保存策略和素材路径适配。
@@ -34,6 +36,6 @@ description: 制作、编辑、验收 Revolution.Gal 视觉小说、剧情节点
 
 - 剧情 ID、节点 ID、选项 ID、变量 ID 和收藏 ID 可能被档案、宿主代码或翻译使用。普通文案改动保留这些 ID 和其他字段。删除节点先看入边并确定用户想要的后续走向。
 - 通过工作台或 Gal 导入、节点编辑动作写 SO。Unity 的未保存编辑由资产所有者处理，查询回执的 `dirty` 可辅助定位。
-- 制作验收使用目标项目的真实加载模式。`story.simulate` 验证图与会话。面板、输入、资源和真实宿主信号通过 Editor Play 或任务要求的目标 Player 验证。
+- 制作验收使用目标项目的真实加载模式。用户委托本地回归时，用 `story.simulate` 验证图与会话。面板、输入、资源和真实宿主信号通过 Editor Play 或任务要求的目标 Player 验证。
 
 用户只做剧情或沿用自己的面板时，走工作台 **接入检查** 或 `gal story.contract`，并按需用 `story.export` 交付数据。自定义播放用 `RevGalPlayback` 建会话，界面负责显示、输入和关闭。只有宿主选用默认界面时才进入 `gal ui.create` 和 `RevGal.OpenAsync`。剧情背景可按节点设置 `Stage.BackgroundMaterial`，由材质资产携带 Shader 与参数。

@@ -1,6 +1,6 @@
 # 选择有效验证并交付框架结论
 
-按改动选择能证明行为的检查。普通开发不自动跑满全部历史压力场景，静态格式或技能文档修改也不自动启动游戏。涉及实际游戏测试联动 [revolution-ai-automation](../../revolution-ai-automation/SKILL.md)；性能工作另联动 [revolution-performance](../../revolution-performance/SKILL.md)。
+按改动选择编译、静态检查和资源校验。自动化断言与回归由 GitHub Actions 默认执行。以下本地测试配方仅在用户本轮明确委托时使用，次数未指定时跑一轮。涉及实际游戏测试联动 [revolution-ai-automation](../../revolution-ai-automation/SKILL.md)；性能工作另联动 [revolution-performance](../../revolution-performance/SKILL.md)。
 
 ## 哪种改动需要什么证据
 
@@ -38,7 +38,7 @@
 
 例如远征过场需要核对请求是否接受、实际就绪、场景/棋盘/手牌状态和返回清理。改到交接时，复跑原失效路径并检查连点拒绝、故障返回和重入。现有 `Assets/Editor/RevGame/Scenes/GameSceneTransitionChecks.cs` 可作为状态断言和源码定位入口。验证玩家点击与遮挡时使用真实指针链。冷 AB 首开按实际资源路径验证。
 
-缺陷记录存 `.codex/work/<任务>/defect-closure.json` 或项目等价记录。HTML 写清关联用例、根因、修法和修前修后结果，保留未走到的步骤及收尾状态。功能开发或修复任务在证据支持时继续完成修复和回归。只委托测试或诊断时交付可复现的缺陷和修改建议。
+缺陷记录存 `.codex/work/<任务>/defect-closure.json` 或项目等价记录。HTML 写清关联用例、根因、修法和修前修后结果，保留未走到的步骤及收尾状态。功能开发或修复任务在证据支持时继续完成修复。回归由 GitHub Actions 或本轮明确委托的本地测试执行。只委托测试或诊断时交付可复现的缺陷和修改建议。
 
 ## 编辑器快速 Play
 

@@ -4,6 +4,8 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 
 ## 最高交付规范
 
+**自动化断言和回归默认由 GitHub Actions 执行。** 现有远征、围棋和决斗等回归由项目流水线接续。只有用户本轮明确要求时，才在本地运行所委托的断言和回归，次数未指定时跑一轮。用例、测试接口和 GM 仍随功能交付，推荐将可重复执行的测试接入流水线。编辑器导入、脚本编译、RevPolicy 和目标平台 AB 校验按现有规则执行。 [远征断言和流水线路由](.codex/skills/revgame-development/references/github-actions.md)
+
 **本轮验收通过并推送成功即结束。** 完成本轮约定的验收和仓库检查后，确认推送成功即可交付并结束任务。云端 AB 构建、校验和回写由 GitHub Actions 后台接续，跟进云端状态、同步回写提交或使用云端包复验仅在本轮明确委托时执行。
 
 **游戏出包由用户在 GitHub Actions 手动启动。** 编辑器导入、脚本编译和 Play 属于开发验收。本地生成游戏测试包或正式包，以及代用户触发游戏出包流水线，仅在用户本轮明确委托对应动作时执行。推送触发的常规 CI 检查照常运行。
@@ -21,7 +23,7 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 - 编写和修改 Unity 源码时，在原始 RevGame Git 工作区操作。需要英文路径时使用指向原工程的既有目录联接。
 - Codex 在 RevGame 直接使用已有的 `main` 分支进行本仓库任务。不要为任务新建 Git 分支。
 - 根据用户要达成的结果自动选择本轮技能。涉及多个阶段时按 [技能联动表](.codex/skills/revolution-workflow/SKILL.md) 读取适用入口。用户点名、排除和授权按本轮要求处理。
-- 每个需求开工前先确定验收用例、通过条件和清理方式。可执行需求交付测试接口及调用这些接口的 GM 指令，供用户通过 GM 面板、AI 通过项目 RevMCP 调用同名指令。按实际注册和业务结果验收。 [框架 Skill 最高开发规范](.codex/skills/revolution-framework/SKILL.md#最高开发规范)
+- 每个需求开工前先确定验收用例、通过条件和清理方式。可执行需求交付测试接口及调用这些接口的 GM 指令，供用户通过 GM 面板、AI 通过项目 RevMCP 调用同名指令。交付完整命令名、参数和示例。明确委托本地测试时，按实际注册、业务结果和清理验收。 [框架 Skill 最高开发规范](.codex/skills/revolution-framework/SKILL.md#最高开发规范)
 - 开工先用 [代码搜索库](.codex/skills/revgame-development/references/code-knowledge.md) 定位模块所有者、符号与注册入口，再查相关源码和实际能力。按 [项目 Skill](.codex/skills/revgame-development/SKILL.md) 选专题，保留已有工作区及暂存改动。
 - 改动前查 [项目规范知识库](.codex/skills/revgame-development/references/policy-knowledge.md)。其中汇总脚本选址、生成文件来源、编辑器代码、资源、性能和交付门禁的正式入口。
 - 新增场景、页面命令和启动依赖优先沿用 [业务自动交付契约](.codex/skills/revolution-framework/references/automatic-delivery.md)。项目提供实际玩法许可、首屏、提交点、快照和恢复策略。第一章交接与存档回归可复用 [真实 AB 交付计划](tools/automation/first-chapter-delivery.json)。
@@ -29,13 +31,13 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 - 类、方法、属性和 `if` / `else if` / `else` 的大括号各占一行，方法参数与左括号同一行。移动 Unity 资产保留原 `.meta` 和 GUID。
 - 新增或调整 UI 动画优先使用项目已有的 DOTween。动画由对应面板或控件持有和回收，快速切换时从当前状态接续，离场或回池时停止并复位。涉及特殊表现、时钟、目标平台或框架生命周期要求时，按本轮实际需求分析并选择方案。 [UI 动画约定](.codex/skills/revgame-development/SKILL.md#ui-动画约定)
 - 修改 Shader、材质、纹理和渲染特效时读 [Revolution-TA](.codex/skills/revolution-ta/SKILL.md)。Shader 位于 `Assets/GameShader`，材质位于 `Assets/GameRes/Material/<模块>`。按实际管线、纹理用途与目标 AB 验证画面和资源归属。
-- 编写、修改或审查战斗、逐帧更新、密集 UI/特效及其它性能敏感代码时，核对 CPU 逻辑与提交、GPU、内存与 GC、缓存失效与所有权。按相同负载验证受影响的规则、画面与收益。 [性能 Skill](.codex/skills/revolution-performance/SKILL.md) · [RevGame 新手指南](RevGame_Client/文档/战斗性能优化规则/RevGame性能优化实践_新手指南.html)
+- 编写、修改或审查战斗、逐帧更新、密集 UI/特效及其它性能敏感代码时，核对 CPU 逻辑与提交、GPU、内存与 GC、缓存失效与所有权。有本轮实测委托时，按相同负载验证受影响的规则、画面与收益。 [性能 Skill](.codex/skills/revolution-performance/SKILL.md) · [RevGame 新手指南](RevGame_Client/文档/战斗性能优化规则/RevGame性能优化实践_新手指南.html)
 - 攻坚和高技术含量任务交付时，新建或实质更新 [RevGame Wiki](https://github.com/Yokino337088/RevGame/wiki) 的对应案例。使用 [Revolution Wiki Skill](https://github.com/Yokino337088/Revolution/blob/main/Skills/revolution-wiki/SKILL.md)，写清问题、定位过程、取舍、实测和边界，按任务已有授权发布。
 - 导入前先在 AssetDatabase 核对已有资产、逻辑路径和包归属，只补项目缺少的资源。相同内容复用一份正式资产，打包时同一目标平台只归一个 AB，在用 Sprite 只归一个 Sprite Atlas V2。跨包通过依赖复用，发布前核对实际依赖、清单和包体。见 [Unity 与资源迭代](.codex/skills/revgame-development/references/unity-and-assets.md)。
 - 最后一次影响 Unity 编译的改动后，在目标在线编辑器确认编辑态，依次刷新导入、`editor.recompile`、`editor wait`、`editor.compilation`。确认 `requestId` 对应、`finished=true`、无 Error 后再进 Play 或交付。用户对局先交接，验收后改脚本须重跑。
-- 改代码或资产运行 `python tools/RevPolicy/check.py`，提交前用 `--staged`。业务验收按需求走正常入口，核对实际状态、错误和清理。资产变更做项目资源预检与本轮约定的实际验证。需要新版 AB 冷启动时，默认核对本机目标平台的实包确实包含本次改动。
+- 改代码或资产运行 `python tools/RevPolicy/check.py`，提交前用 `--staged`。本轮明确委托的本地业务验收走正常入口，核对实际状态、错误和清理。资产变更做项目资源预检与本轮约定的实际验证。需要新版 AB 冷启动时，默认核对本机目标平台的实包确实包含本次改动。
 - PR 使用目标分支的 RevPolicy 规则。业务编辑器代码、运行时代码、Shader 分别放入 `Assets/Editor`、`Assets/GameScripts`、`Assets/GameShader`。原生决斗库按已登记平台路径导入，`StreamingAssets` 按各自平台的构建清单发布。未经主分支纳入基线的外部插件、Unity 包及包来源不得随 PR 引入。
-- 开发验收默认在 Unity Editor Play 完成。用户本轮明确委托本机出包时走 RevCLI，新测试包输出到仓库根目录 `打包测试(不入库)/` 下的任务子目录。
+- 用户明确委托本地业务自动化时，默认在原工程的 Unity Editor Play 执行。用户本轮明确委托本机出包时走 RevCLI，新测试包输出到仓库根目录 `打包测试(不入库)/` 下的任务子目录。
 - 用户手动出包时按平台和包型选择 [GitHub GameCI 出包流程](.codex/skills/revgame-development/references/gameci-build-delivery.md)。从包含目标平台同版已验 AB 的提交出包。交接写明出包源码和目标 AB 来源。使用云端回写的 AB 时，注明对应 Actions 和回写提交。包体交付按流程核对提交、Build ID、包内资源摘要和下载产物。WebGL 网页发布走现有发布流程。目标为 `main` 的 PR 仍须通过云端 `Unity 脚本编译`。
 - 安卓普通远征以真实选关、手牌、战斗回合和 Boss 为主验收。低端机平均至少 45 FPS，整帧 P95 严格低于 40 ms，优先争取低于 35 ms。81 棋和其他固定压力用于容量、峰值和回归。
 - Unity 编辑器操作必须使用项目 RevCLI，在线实例用 `--mode live`。场景、资源、导表、Shader、编译、编辑态设置、构建和进入/退出 Play 都走这条渠道。进入 Play 后的业务自动化必须使用项目 RevMCP。首次连接或域重载后执行 `rev_discover`，再用真实 `rev_call` 或带断言及 `finally` 清理的 `rev_run`。禁止 AI 自写 Python 脚本驱动 Play、直接发运行时工单或替代 RevMCP。项目已有 RevCLI、RevMCP、RevPolicy、字体和资源工具按各自正式入口运行。详见 [验收与证据细则](.codex/skills/revgame-development/references/project-acceptance.md)。

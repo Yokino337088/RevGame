@@ -11,7 +11,7 @@ RevGame 在原始 Unity 工程编辑和验收。编辑器操作必须使用项�
 
 编辑器制作与排错先参考 [RevGame 真实作者流程](../revolution-framework/references/revgame-content.md) 和 [交付证据](../revolution-framework/references/revgame-delivery.md)。从正式加载入口反查 Prefab、产物、依赖、GUID、构建目标和复位手续，按当前工程授权和实际注册动作执行。
 
-把编辑器制作、资源检查、编译、Console、打包和运行期验收落实为可验证的操作。日常 Unity 开发使用 **Revolution 工具链**，通过 RevCLI 操作编辑器，通过 RevMCP 执行实际业务回归。能力缺失时先修复连接或补齐已授权的受控入口。桌面控制仅用于用户另行明确要求的任务。
+把编辑器制作、资源检查、编译、Console、打包和运行期验收落实为可验证的操作。日常 Unity 开发使用 **Revolution 工具链**，通过 RevCLI 操作编辑器，通过 RevMCP 执行用户本轮明确委托的本地业务回归。自动化断言与回归默认由 GitHub Actions 接续。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)能力缺失时先修复连接或补齐已授权的受控入口。桌面控制仅用于用户另行明确要求的任务。
 
 ## 通道规则
 
@@ -112,7 +112,7 @@ RevGame 先从原工程构建本机目标的新版 AB，核对映射和文件后
 
 编写或修改 Unity 脚本、生成器或 Editor 接线时，按 [新手注释规范](../revolution-framework/references/code-style.md#3-面向新手的中文注释是交付门禁) 逐项注释并核对 diff。让读者能看清写入对象、修改时机、失败和清理。
 
-**编译是交付门槛。** 改动 Unity C#、程序集定义、编译配置、脚本包或生成代码前先确认目标编辑器已退出 Play。遇到用户原有 Play 先交接。最后一次写入后，在同一在线工程串行调用 `editor.refresh` → 等导入稳定 → `editor.recompile` → `editor wait` → `editor.compilation`。记录重编回执的 `id`，确认诊断 `requestId` 相同、`finished=true`、`compiling=false`、`failed=false` 且无 Error；缺少这些证据时继续检查，禁止按接单或旧结果报通过。成功后重新发现能力，再进入 Play 验收。验收后若又改了脚本，重复此流程。
+**编译是交付门槛。** 改动 Unity C#、程序集定义、编译配置、脚本包或生成代码前先确认目标编辑器已退出 Play。遇到用户原有 Play 先交接。最后一次写入后，在同一在线工程串行调用 `editor.refresh` → 等导入稳定 → `editor.recompile` → `editor wait` → `editor.compilation`。记录重编回执的 `id`，确认诊断 `requestId` 相同、`finished=true`、`compiling=false`、`failed=false` 且无 Error；缺少这些证据时继续检查，禁止按接单或旧结果报通过。编译成功即可按项目要求交付。需要执行用户本轮委托的 Play 验收时，先重新发现能力。验收后若又改了脚本，重复此流程。
 
 在同一个在线工程中直接读取结构化诊断：
 
@@ -121,7 +121,7 @@ python Revolution.RevCLI/rev.py --project "<工程>" --mode live editor console 
 python Revolution.RevCLI/rev.py --project "<工程>" --mode live editor compilation
 ```
 
-Console 用 `--severity error|warning|log` 选级别，`--query` 匹配消息或文件，`--offset` 和 `--limit` 按匹配顺序分页。读取保留整页原文和文件行列，独立于 Unity 窗口的筛选及折叠。诊断以 `editor compilation` 的本次 `requestId` 和 `messages` 为准。若 `editor wait` 以非零退出，先读取随附的本次会话诊断和 Console，按文件行列与报错修复任务范围内的问题，再重跑完整编译和相关验收。只有完成的同一编译工单才能判定通过。
+Console 用 `--severity error|warning|log` 选级别，`--query` 匹配消息或文件，`--offset` 和 `--limit` 按匹配顺序分页。读取保留整页原文和文件行列，独立于 Unity 窗口的筛选及折叠。诊断以 `editor compilation` 的本次 `requestId` 和 `messages` 为准。若 `editor wait` 以非零退出，先读取随附的本次会话诊断和 Console，按文件行列与报错修复任务范围内的问题，再重跑完整编译，以及本轮用户明确委托的本地验收。只有完成的同一编译工单才能判定通过。
 
 1. 用目标相同的查询读回结果，断言值、数量、对象身份和资源/场景保存状态。支持 Undo 不等于可以撤销用户原本的操作，只撤销本次有清晰账本的变更。
 2. 编译/测试查看 `editor.compilation`、Console 新增错误和 Test Runner 最终结果；零测试、取消、失败清理都不能写“通过”。

@@ -5,6 +5,8 @@ description: 在安卓手机上安装、连接和验证 Unity 测试 APK，按�
 
 # Revolution Android 真机测试
 
+**本地自动化断言和回归按本轮明确委托执行。** 默认由 GitHub Actions 执行已配置的测试。本技能中的本地测试步骤用于用户委托的范围。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 按实际设备核对安装、连接、业务断言和机型指标。需要同时做低端机性能、业务验证或写复盘时查 [技能联动表](../revolution-workflow/SKILL.md)。
 
 以 [Revolution.Android README](https://github.com/Yokino337088/Revolution/blob/main/Revolution.Android/README.md) 为使用契约。源仓库运行 `Revolution.Android/rev_android.py`。Codex 插件提供并排的 `tools/Revolution.Android`、`Revolution.RevCLI` 与 `Revolution.RevMCP`。

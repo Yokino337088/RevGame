@@ -16,6 +16,8 @@
 
 ## RevMCP Play 业务验收
 
+自动化断言和回归默认由 GitHub Actions 执行。以下 RevMCP 本地步骤适用于用户本轮明确委托的业务测试。 [项目最高交付规范](../../../../AGENTS.md#最高交付规范)
+
 - Play 业务测试必须使用本项目 `RevGame_Client/UnityProject/Revolution.RevMCP` 或绑定到同一工程的 Revolution 插件。Player 端额外核对真实 `runtime.json` 对应的 Build ID 和设备。禁止自写 Python 操控 Play、直接连接运行时服务或用 RevCLI 的游戏调用替代业务验收。
 - 先连接并执行真实 `rev_discover`；首次连接及编译/域重载后重新发现，再按运行期注册表通过 `rev_call` 调用完整GM名称。带断言与清理的测试计划使用 `rev_run`。
 - 在对话中展示实际的 `rev_discover`、`rev_call`、`rev_run` 顺序、关键参数、目的与结果。官方 RevMCP 的 `run -` 可以接收内联计划。已有的规范检查、字体、构建与离线规则命令各自验证本身的职责。
@@ -23,10 +25,10 @@
 
 ## 功能完整性与缺陷修复闭环
 
-- 需求设计阶段明确每条用例的前置、真实操作、通过条件和清理方式。通过代码搜索库定位 `Bootstrap/Diagnostics` 的现有 GM 注册入口和 `Automation/Fixtures` 的隔离夹具。补齐用例所需的测试接口和调用接口的 GM 指令，并交付实际命令名、参数和示例。核对用户在 GM 面板能执行，AI 在项目 RevMCP 能发现并调用同名指令。多步用例用 `finally` 回到安全状态。 [代码搜索库](code-knowledge.md) · [设计验收与交付 GM 指令](../../revolution-framework/references/automation-integration.md#2-开发前先写验收契约)
+- 需求设计阶段明确每条用例的前置、真实操作、通过条件和清理方式。通过代码搜索库定位 `Bootstrap/Diagnostics` 的现有 GM 注册入口和 `Automation/Fixtures` 的隔离夹具。补齐用例所需的测试接口和调用接口的 GM 指令，并交付实际命令名、参数和示例。核对 GM 注册和调用方式。用户委托本地测试时，验证面板入口及项目 RevMCP 的同名指令。多步用例用 `finally` 回到安全状态。 [代码搜索库](code-knowledge.md) · [设计验收与交付 GM 指令](../../revolution-framework/references/automation-integration.md#2-开发前先写验收契约)
 - 功能开发验收、找 Bug 与修后回归按 [缺陷闭环](../../revolution-ai-automation/references/defect-closure.md) 执行。由 Codex 等 Coding Agent 根据需求和当前源码列用例，覆盖相关主流程、拒绝、异步和退出重入。用实际业务状态、画面与清理判定各用例，标明受阻或未执行项。
 - 普通业务回归先用 `game.snapshot` 或 GM `RevGame/状态快照` 同帧读取流程、隔离状态和本模式摘要，再按需查 `campaign.board`、`endless.state`、`pvp.state` 或真实 UI。按实际状态选择下一次输入并用只读查询断言变化。布局、动效或关键实测画面继续按截图规则取证。
-- 发现偏差时从本次响应、活动日志和实际画面记录首轮实测，定位具体源码或资产的 `文件:行号`。写清触发条件、根因与修改建议。任务包含修复时落地证据支持的最小改动，完成目标编辑器重编译和项目检查后，按原输入和断言复测并覆盖受影响的回归。已确认根因可复用报告和当前源码位置，按证据补足复现。
+- 发现偏差时从本次响应、活动日志和实际画面记录首轮实测，定位具体源码或资产的 `文件:行号`。写清触发条件、根因与修改建议。任务包含修复时落地证据支持的最小改动，完成目标编辑器重编译和项目检查后，原断言与相关回归默认由 CI 接续。已委托本地复测时，按原输入和本轮范围执行。已确认根因可复用报告和当前源码位置，按证据补足复现。
 - 完整性审查和缺陷闭环在对话关联用例、预期与实测、代码位置、修复前后和清理结果。只有明确要求报告时才生成文件。业务修复在 RevGame，框架修复回 Revolution 源仓库，再同步所需导出。
 
 ## 自动化工单与报告

@@ -5,6 +5,8 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 
 # Revolution 性能优化
 
+**本地自动化断言和回归按本轮明确委托执行。** 默认由 GitHub Actions 执行已配置的测试。本技能中的本地测试步骤用于用户委托的范围。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 性能目标涉及技能特效、真实 Play 或安卓连接时，按 [技能联动表](../revolution-workflow/SKILL.md) 衔接技术美术、同负载验收和真机接线。
 
 ## 从玩家说的「卡」开始

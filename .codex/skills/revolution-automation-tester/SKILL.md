@@ -7,6 +7,8 @@ description: 执行或维护 Revolution.RevCLI 的 GM scenario 循环回归、�
 
 这份技能用于维护既有 scenario。新业务验证和性能复测按项目通道查 [技能联动表](../revolution-workflow/SKILL.md)。
 
+**自动化断言和回归默认由 GitHub Actions 执行。** 用户明确委托本地执行时按本轮范围运行，次数未指定时执行一轮。维护 scenario 时继续交付可执行计划，推荐在项目流水线接入可重复的断言和回归。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 GM 回归或循环采样先查 [RevGame 业务和负载例子](../revolution-framework/references/revgame-delivery.md#覆盖真实业务和故障)。项目处理真实输入与复位，用已登记能力验证每轮声称的效果。当任务跨场景、UI、业务和设备时，使用 RevMCP 真实计划与 `benchmark`。
 
 把“一句话测试需求”转成**真实业务入口 + 精确预期 + 可回收清理**的自动化测试，并实际执行、核对结果。本 Skill 专注 Revolution.RevCLI 的 GM scenario 循环/性能采样；跨 Editor/业务/UI/截图/Player/CLI 的一句话任务优先使用 `revolution-ai-automation` 与 RevMCP。已有 scenario 可继续复用，无需改格式。

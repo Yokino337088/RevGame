@@ -5,21 +5,25 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 
 # Revolution 技能联动
 
+## 最高执行规范
+
+**自动化断言和回归默认走 GitHub Actions，只有用户本轮明确要求才本地执行。** 下表的实测入口用于已委托的测试，单次委托未指定次数时执行一轮。继续设计用例和交付测试接口，推荐把可重复测试接入项目流水线。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)
+
 从用户要达成的结果和目标工程入手。先读目标的项目约定，确认已安装的框架、可选扩展、真实入口、平台及授权。用户点名合适的技能时优先用它，用户排除的技能或动作按要求跳过。
 
 用下表选择负责当前工作的一个主技能。需要制作、验收或写复盘时，再打开对应技能和它需要的参考。若一句需求自然包含多个工作阶段，沿编写、装配、实际验证和交付的顺序衔接。新事实改变问题归属时再切换。已有职责清楚的任务可以直接打开相应技能。
 
 | 用户想做的事 | 对应技能与下阶段 |
 | --- | --- |
-| 加玩法、UI、场景交接、存档、服务和运行时数据 | 按 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范) 先列用例，实施时交付测试接口及调用这些接口的 GM 指令。Unity 制作用编辑器技能，玩家路径验收用 AI 自动化技能 |
+| 加玩法、UI、场景交接、存档、服务和运行时数据 | 按 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范) 先列用例，实施时交付测试接口及调用这些接口的 GM 指令。Unity 制作用编辑器技能，用户委托本地玩家路径验收时用 AI 自动化技能 |
 | 摆场景、绑组件、改 Prefab、导表、编译或打包 | 用 [Unity 编辑器](../revolution-unity-editor/SKILL.md) 和 RevCLI。原生 AB 的资源归属配合框架分包专题。进入 Play 后按项目的测试通道 |
 | 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |
 | 低端机卡顿、掉帧、显存、GC、启动或逐帧开销 | 用 [性能优化](../revolution-performance/SKILL.md) 定义固定负载和指标。真实业务采样配合自动化，安卓 App 真机连接另读安卓技能 |
 | 保持画质并优化密集战斗、动态网格或背景提交 | 先用 [性能优化](../revolution-performance/references/incremental-rendering.md) 区分提交与绘制成本。技术美术核对贴图、透明顺序和同时间点的渲染，自动化验证画面、实际路径、上传量和清理 |
 | 安卓手机跑 APK、ADB 身份、授权或 runtimeEndpoint | 先用 [安卓真机测试](../revolution-android-testing/SKILL.md) 核对设备、包和连接，再用业务自动化及性能技能。只制作 APK 时走项目出包或编辑器技能 |
 | 从零设计角色展示、入场演出、待机或按参考复刻 | 用 [技术美术](../revolution-ta/SKILL.md) 写分镜和制作方案，再用场景模板、真实 GM 与同时间点抓帧验收 |
-| 进 Play 验功能、复现缺陷、实测截图或跨步骤验收 | 用 [AI 自动化](../revolution-ai-automation/SKILL.md) 确认入口、断言和清理。功能验收抓取关键真实画面，交付时在对话展示截图、改动和结果 |
-| GitHub Actions、远征离线规则回归或云端出包门禁 | 查 [RevGame 工作流和回归契约](../revgame-development/references/github-actions.md)，使用与实际 job 相同的入口复现并核对目标提交 |
+| 用户明确委托进 Play 验功能、复现缺陷、实测截图或跨步骤验收 | 用 [AI 自动化](../revolution-ai-automation/SKILL.md) 确认入口、断言和清理。功能验收抓取关键真实画面，交付时在对话展示截图、改动和结果 |
+| GitHub Actions、远征离线规则回归或云端出包门禁 | 查 [RevGame 工作流和回归契约](../revgame-development/references/github-actions.md)，核对目标提交的实际 job 和日志。本轮委托本地复现时，使用同一入口 |
 | 维护已存在的 RevCLI GM scenario、循环预热与采样 | 用 [旧场景测试](../revolution-automation-tester/SKILL.md) 理解现有计划。跨 UI、独立 Player 的业务计划走 AI 自动化，RevGame 的 Play 一律用 RevMCP |
 | 写视觉小说、Gal 节点、主题或会话接入 | 用 [Gal](../revolution-gal/SKILL.md)，需要编辑和流程回归时分别转编辑器和 AI 自动化。若需求只涉及既有 StoryBook，沿项目现有剧情入口 |
 | 接入 Fantasy 协议、服务器、Scene、Session 或 FTask | 用 [Fantasy](../fantasy-net/SKILL.md)。宿主确实启用 Revolution 联动时再读框架接入和实际自动化专题 |
