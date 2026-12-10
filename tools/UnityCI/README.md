@@ -41,7 +41,9 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 
 GameCI 按构建平台、Runner 系统与架构、固定编辑器镜像和项目导入配置缓存 `Library` 的导入产物与索引。Windows、Android、WebGL 的出包、导入预热和 AB 构建共用同平台的兼容前缀。iOS 的 `appleEnableProMotion` 不参与这三端的兼容指纹。精确键未命中时，Unity 以同平台的兼容缓存为起点，重导实际变动的输入。 [GitHub Actions 缓存说明](https://github.com/actions/cache#cache-action)
 
-在 **Actions → RevGame Unity 编译检查 → Run workflow** 选择 `main`，按需选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。后者也会记录兼容前缀命中，预热回执里的精确命中值可以是 `false`。 [导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
+每次推送 `main` 后，**RevGame 推送后预热三端 Unity 缓存** 会检查 Windows、Android、WebGL 的精确缓存。已有导入缓存和 Bee 预热缓存时，作业只查询缓存记录，摘要显示「缓存均已就绪」。缺少任一项时执行目标平台的导入，随后保存缓存。预热有独立队列，正式包仍走手动出包入口。 [自动预热工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-cache-warm.yml)
+
+需要复查导入或补做单平台预热时，在 **Actions → RevGame Unity 编译检查 → Run workflow** 选择 `main`，再选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。兼容前缀命中时，预热回执里的精确命中值可以是 `false`。 [手动导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
 
 Unity 在项目的 `Library/Bee` 里保存增量编译对象。Actions 缓存编译对象和 Tundra 状态，按平台及导入预热、正式包、测试包区分，Gradle 工作区及签名文件留在当次任务。Linux 容器退出后先把项目 Bee 目录的权限归还给 Runner，再执行保存。在 **Actions → Caches** 可查看实际保存的键和大小。Git 继续只存构建输入与正式发布资源，Unity `Library` 和 Bee 对象由 Actions 按需恢复和重建。 [仓库缓存](https://github.com/Yokino337088/RevGame/actions/caches)
 

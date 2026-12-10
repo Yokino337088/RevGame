@@ -1,0 +1,29 @@
+# main 推送后提前生成三端正式出包可读的 Unity 导入缓存。
+name: RevGame 推送后预热三端 Unity 缓存
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    # 仅在主仓库使用已经配置的 Unity 许可。
+    if: github.repository == 'Yokino337088/RevGame'
+    strategy:
+      # 任一平台导入失败时，让其他平台继续保存自己的缓存。
+      fail-fast: false
+      matrix:
+        platform: [windows, android, webgl]
+    uses: ./.github/workflows/revgame-gameci-personal-release.yml
+    with:
+      platform: ${{ matrix.platform }}
+      import_only: true
+      skip_if_warm: true
+    # 预热只执行导入和编译，只需要 Unity 许可。
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
