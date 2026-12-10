@@ -39,9 +39,11 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 
 两个入口分别校验本轮提交里的目标 AB，记录摘要后才启动 Unity。构建完成再比对检出和实际成品，成功后从对应该平台的 Artifacts 下载。`Library` 是 Unity 的导入缓存，首次检出出现缓存提示时会执行完整导入。 [Unity 导入缓存说明](https://docs.unity3d.com/2022.3/Documentation/Manual/AssetDatabaseCustomizingWorkflow.html)
 
-GameCI 按构建目标、runner 系统及架构、编辑器镜像和项目配置缓存 `Library` 的资源导入产物及索引。每批资源有独立缓存键，找不到完全相同的版本时，Unity 从兼容缓存检查并重导改动项。Player、Gradle 工作区与签名文件属于当次任务的临时数据。 [GitHub Actions 缓存说明](https://github.com/actions/cache#cache-action)
+GameCI 按构建平台、Runner 系统与架构、固定编辑器镜像和项目导入配置缓存 `Library` 的导入产物与索引。Windows、Android、WebGL 的出包、导入预热和 AB 构建共用同平台的兼容前缀。iOS 的 `appleEnableProMotion` 不参与这三端的兼容指纹。精确键未命中时，Unity 以同平台的兼容缓存为起点，重导实际变动的输入。 [GitHub Actions 缓存说明](https://github.com/actions/cache#cache-action)
 
-通过 **RevGame Unity 编译检查 → android-cache** 可以提前生成 Android 出包所用的导入缓存。该任务使用与正式 Android 出包相同的 Unity 镜像、资源预检和缓存键，按本轮回执核对实际编辑器版本、平台和启动场景。首次导入成功时写入缓存，后续运行可在「核对本轮导入回执和资产缓存」中查看精确命中状态。它只需要 Unity 许可。 [导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
+在 **Actions → RevGame Unity 编译检查 → Run workflow** 选择 `main`，按需选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。后者也会记录兼容前缀命中，预热回执里的精确命中值可以是 `false`。 [导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
+
+Bee 增量对象由实际 Player 构建生成，按平台和正式包／测试包分开缓存。Linux 容器结束后先把 Bee 缓存的读写权限归还给 Runner，再执行保存。在 **Actions → Caches** 可查看实际保存的键和大小。Git 继续只存构建输入与正式发布资源，Unity `Library` 和 Bee 对象由 Actions 按需恢复和重建。 [仓库缓存](https://github.com/Yokino337088/RevGame/actions/caches)
 
 ## Revolution 自动化测试包
 

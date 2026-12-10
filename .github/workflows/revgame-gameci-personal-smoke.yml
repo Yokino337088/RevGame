@@ -19,16 +19,16 @@ on:
   workflow_dispatch:
     # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
-      # 选择普通 Unity 编译检查或 Android 导入缓存预热。
+      # 选择普通 Unity 编译检查或一个目标平台的导入缓存预热。
       target:
         # 说明此参数的作用和操作者可填的范围。
-        description: 选择普通导入验证或 Android 出包缓存预热
+        description: 选择普通导入验证或 Windows、Android、WebGL 出包缓存预热
         # 以界面下拉选择限制参数取值。
         type: choice
         # 手动入口默认执行普通 Unity 编译检查。
         default: editor
-        # 操作者可选择 Editor 编译检查或 Android 导入缓存预热。
-        options: [editor, android-cache]
+        # 三个出包平台都能单独导入和写入兼容缓存。
+        options: [editor, windows-cache, android-cache, webgl-cache]
 
 # 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
@@ -38,7 +38,7 @@ permissions:
 # 给这一流程或写操作配置并发控制，避免同一目标同时被处理。
 concurrency:
   # 每次分支推送独立检查自己的变更，连续推送不会互相取消。
-  group: revgame-unity-compile-${{ (github.event_name == 'push' || github.event_name == 'repository_dispatch') && github.run_id || github.event.pull_request.number || 'manual' }}
+  group: revgame-unity-compile-${{ (github.event_name == 'push' || github.event_name == 'repository_dispatch') && github.run_id || github.event.pull_request.number || inputs.target || 'manual' }}
   # 只取消同一 PR 的旧编译任务，分支推送与回写通知分别执行。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -53,13 +53,13 @@ jobs:
     # 允许 PR 走后续的来源门禁与合并候选验证。
     # 普通推送只处理分支实际存在的事件。
     # 回写通知必须携带与本次运行 SHA 一致的值。
-    # 手动触发限 main，选择 Android 缓存预热时执行另一个作业。
+    # 手动触发限 main，选择平台缓存预热时执行另一个作业。
     if: >-
       github.repository == 'Yokino337088/RevGame' &&
       (github.event_name == 'pull_request' ||
       (github.event_name == 'push' && !github.event.deleted) ||
       (github.event_name == 'repository_dispatch' && github.event.client_payload.sha == github.sha) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'android-cache'))
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'editor'))
     # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-22.04
     # 为该作业设置 55 分钟的硬上限，超时后由 Actions 结束。
@@ -324,17 +324,17 @@ jobs:
           # 记录完成编译和首场景导入的实际 Unity 版本。
           echo "RevGame 已在 Unity ${imported[0]} 完成脚本编译和启动场景导入。"
 
-  # 手动预热 Android 的 Unity 导入缓存，以兼容键供正式出包者复用。
-  android-cache:
-    # 手动选择 android-cache 时调用 Android 预热任务。
-    if: inputs.target == 'android-cache'
+  # 手动预热指定平台的 Unity 导入缓存，以兼容键供出包和 AB 构建复用。
+  platform-cache:
+    # 三个已配置平台都可以预热，普通编译检查走上方作业。
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && endsWith(inputs.target, '-cache')
     # 调用 GameCI 共享工作流，由下方参数选择目标和包型。
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
     # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
-      # 把共享 GameCI 出包或预热的目标固定为 android。
-      platform: android
-      # 只跑 Android 工程导入并验缓存，跳过 Player 构建。
+      # 复用与目标正式出包一致的 Runner、Unity 镜像和缓存键。
+      platform: ${{ inputs.target == 'windows-cache' && 'windows' || inputs.target == 'android-cache' && 'android' || 'webgl' }}
+      # 只导入并验缓存，预热不生成 Player。
       import_only: true
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:

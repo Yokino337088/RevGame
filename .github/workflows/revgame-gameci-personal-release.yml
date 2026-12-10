@@ -216,32 +216,16 @@ jobs:
       - name: 计算 Unity 导入缓存键
         # 用此步骤 ID 读取精确导入键和兼容前缀。
         id: import-cache-key
-        # 交给 PowerShell Core 解释本步脚本。
-        shell: pwsh
         # 缓存键计算异常时允许后续按无缓存路径运行。
         continue-on-error: true
-        # 以下变量只供这个步骤及其启动的程序读取。
         env:
-          # 将工作流改动和普通资源变动留在兼容范围内，由 Unity 检查实际变更的导入输入。
-          REVGAME_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
-          # 把 GameCI 构建入口的内容哈希纳入精确导入缓存键。
-          REVGAME_IMPORT_ENTRY: ${{ hashFiles('tools/UnityCI/RevGameGameCiRelease.cs') }}
-        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
-        run: |
-          # 读取提交中的 Assets 树对象，作为精确缓存的一部分。
-          $assets = git rev-parse HEAD:RevGame_Client/UnityProject/RevGame.Unity/Assets
-          # Git 未能读取目标树时结束缓存键步骤。
-          if ($LASTEXITCODE -ne 0) {
-            # 返回原始 Git 错误码，保持诊断线索。
-            exit $LASTEXITCODE
-          # 完成输入树检查后继续组装缓存键。
-          }
-          # 从容器引用中取镜像摘要，用于识别编辑器环境。
-          $image = ($env:REVGAME_EDITOR_IMAGE -split '@sha256:')[-1]
-          # 兼容前缀涵盖系统、架构、目标平台、镜像和包与项目设置的哈希。
-          $prefix = "revgame-import-v2-$($env:RUNNER_OS)-$($env:RUNNER_ARCH)-$($env:REVGAME_TARGET)-$image-$($env:REVGAME_IMPORT_COMPATIBILITY)-"
-          # 同时输出精确版本键和回退前缀，供导入缓存与 Bee 缓存使用。
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @("key=$prefix$assets-$env:REVGAME_IMPORT_ENTRY", "prefix=$prefix")
+          # 将出包和预热实际使用的平台与镜像传给共用工具。
+          REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
+          REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}
+          # 保留完整旧指纹供已有 v2 缓存迁移时回退。
+          REVGAME_LEGACY_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
+        # 与 AB 工作流共用三端导入配置指纹。
+        run: python -B tools/UnityCI/gameci_cache.py player
 
       # 让 Unity 复用相同或兼容的既有 Asset Import 结果。
       - name: 复用本平台 Unity 资源导入缓存
@@ -265,15 +249,27 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
           # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache-key.outputs.key }}
-          # 精确输入未命中时，从此前兼容的 Unity 导入缓存起步。
-          restore-keys: ${{ steps.import-cache-key.outputs.prefix }}
+          # 优先恢复新兼容缓存，再尝试完整配置一致的旧缓存。
+          restore-keys: |
+            ${{ steps.import-cache-key.outputs.prefix }}
+            ${{ steps.import-cache-key.outputs.legacy-prefix }}
+
+      # GameCI v5 把这个 Runner 目录映射为 Linux 容器的 /root。
+      - name: 准备 Linux Bee 缓存目录
+        if: runner.os == 'Linux' && !inputs.import_only && steps.import-cache-key.outputs.key != ''
+        continue-on-error: true
+        shell: bash
+        run: |
+          # 先由 Runner 创建父目录，避免容器以 root 身份创建私有目录。
+          mkdir -p -- "$RUNNER_TEMP/_github_home/.cache/unity3d/bee"
 
       # 以平台、包型和输入环境组合 Bee 的可复用构建对象。
       - name: 复用同平台同包型的 IL2CPP 构建缓存
+        id: bee-cache
         # 实际构建 Player 且有有效的缓存键时才复用 IL2CPP 构建对象。
         if: ${{ !inputs.import_only && steps.import-cache-key.outputs.key != '' }}
-        # 复用缓存并按 Action 的保存时机记录当前可复用结果。
-        uses: actions/cache@v5
+        # 先恢复缓存，保存前另行核对 Linux 目录权限。
+        uses: actions/cache/restore@v5
         # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
         continue-on-error: true
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
@@ -428,6 +424,31 @@ jobs:
         if: always() && (steps.prepare.outcome == 'success' || steps.prepare.outcome == 'failure')
         # 恢复先前移出的资源文件并收回预检准备的临时签名。
         run: python -B tools/UnityCI/gameci_release.py restore --target ${{ inputs.platform }}
+
+      # 容器退出后把新写入的 Bee 文件交还给 Runner，再让缓存 Action 压缩。
+      - name: 归还 Linux Bee 缓存权限
+        id: linux-bee-permissions
+        if: runner.os == 'Linux' && steps.bee-cache.outputs.cache-primary-key != '' && steps.bee-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          cache="$RUNNER_TEMP/_github_home/.cache/unity3d/bee"
+          # 仅调整 Bee 目录及其内容，保留容器主目录下的其它文件权限。
+          sudo chown -Rh -- "$(id -u):$(id -g)" "$cache"
+          chmod -R u+rwX -- "$cache"
+          # 用 Runner 身份访问实际缓存文件，避免归档一个空目录。
+          test -n "$(find "$cache" -type f -print -quit)"
+          printf 'Bee 缓存已由 Runner 读取，大小 %s KiB\n' "$(du -sk "$cache" | cut -f1)"
+
+      # 精确缓存缺失时保存本轮增量对象，Linux 要先完成权限回收。
+      - name: 保存同平台同包型的 IL2CPP 构建缓存
+        if: steps.bee-cache.outputs.cache-primary-key != '' && steps.bee-cache.outputs.cache-hit != 'true' && (runner.os == 'Windows' || steps.linux-bee-permissions.outcome == 'success')
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          # 路径与恢复步骤一致，Windows 由 GameCI 设置 BEE_CACHE_DIRECTORY。
+          path: ${{ runner.os == 'Windows' && 'Library/bee_cache' || format('{0}/_github_home/.cache/unity3d/bee', runner.temp) }}
+          key: ${{ steps.bee-cache.outputs.cache-primary-key }}
 
       # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6

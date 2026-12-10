@@ -206,32 +206,19 @@ jobs:
       - name: 选择与正式出包兼容的 Unity 导入缓存
         # 用此标识定位导入缓存步骤的命中回执。
         id: import-cache
-        # 交给 PowerShell Core 解释本步脚本。
-        shell: pwsh
-        # 以下变量只供这个步骤及其启动的程序读取。
+        # 缓存键计算异常时允许 AB 正常执行冷导入。
+        continue-on-error: true
         env:
           # 把 AB 平台名称换成客户端出包共用的缓存平台名。
-          AB_CACHE_PLATFORM: ${{ matrix.platform == 'PC' && 'windows' || matrix.platform == 'Android' && 'android' || 'webgl' }}
-          # 根据包配置和项目设置计算 AB 导入缓存的兼容范围。
-          AB_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
-        # 在同一个 PowerShell 步骤中依次完成下面的处理与检查。
-        run: |
-          # 用当前源码提交中的 Assets 树对象标识精确导入输入。
-          $assets = git rev-parse HEAD:RevGame_Client/UnityProject/RevGame.Unity/Assets
-          # 读取 Assets 树失败时终止缓存键步骤。
-          if ($LASTEXITCODE -ne 0) {
-            # 把 Git 错误码返回给 Actions。
-            exit $LASTEXITCODE
-          # Assets 树读取成功后继续组装缓存键。
-          }
-          # 从镜像引用提取摘要，区分导入所用的编辑器镜像。
-          $image = ($env:AB_EDITOR_IMAGE -split '@sha256:')[-1]
-          # 前缀包含 Runner 系统、架构、平台、镜像和导入配置，可回退到兼容缓存。
-          $prefix = "revgame-import-v2-$($env:RUNNER_OS)-$($env:RUNNER_ARCH)-$($env:AB_CACHE_PLATFORM)-$image-$($env:AB_IMPORT_COMPATIBILITY)-"
-          # 同时输出精确 AB 导入缓存键和兼容前缀，交给下载缓存的步骤。
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @("key=$prefix$assets-ab", "prefix=$prefix")
-      # 尝试恢复已经存在的缓存，后续构建可以从缓存未命中的状态继续。
-      - uses: actions/cache/restore@v5
+          REVGAME_CACHE_PLATFORM: ${{ matrix.platform == 'PC' && 'windows' || matrix.platform == 'Android' && 'android' || 'webgl' }}
+          # 与出包工作流使用同平台的固定镜像。
+          REVGAME_CACHE_IMAGE: ${{ env.AB_EDITOR_IMAGE }}
+          # 旧版兼容前缀只用于迁移仍有相同配置的已有缓存。
+          REVGAME_LEGACY_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
+        run: python -B tools/UnityCI/gameci_cache.py ab
+      # 恢复已有导入数据，并在候选构建成功后保存本轮 AB 导入结果。
+      - uses: actions/cache@v5
+        if: steps.import-cache.outputs.key != ''
         # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
         continue-on-error: true
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
@@ -246,8 +233,10 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
           # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache.outputs.key }}
-          # 精确输入未命中时，从此前兼容的 Unity 导入缓存起步。
-          restore-keys: ${{ steps.import-cache.outputs.prefix }}
+          # 优先恢复新兼容缓存，再回退到旧版同平台缓存。
+          restore-keys: |
+            ${{ steps.import-cache.outputs.prefix }}
+            ${{ steps.import-cache.outputs.legacy-prefix }}
       # 通过 Unity Editor 构建并导出当前矩阵项的 AB。
       - name: 运行 RevGame 资源构建与 Revolution AB 发布
         # 通过固定版本的 GameCI Action 启动指定 Unity 编辑器容器。
