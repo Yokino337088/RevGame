@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3170388620
+CRC: 2388797740
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: af813c433fbd94ab23723b2e481d5a0a
+    Hash: 59fde5739c2aad33f3d5c704cb129aee
   TypeTreeHash:
     serializedVersion: 2
     Hash: 4e0238251d1cd3bc2999f44d619657c7
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: af813c433fbd94ab23723b2e481d5a0a
+    Hash: 59fde5739c2aad33f3d5c704cb129aee
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -60,8 +60,8 @@ Assets:
 - Assets/GameRes/Endless/Textures/EndlessThrustBlade.png
 - Assets/GameRes/Material/Endless/EndlessCardUpgrade.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesshearteye
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesshearteye
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

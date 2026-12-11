@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3802627478
+CRC: 1888075146
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7a24fabb0c4c0c5b70b847a82cf0f8b6
+    Hash: ece5db960f07271a15ffea47c95457bd
   TypeTreeHash:
     serializedVersion: 2
     Hash: 62fe6f203fe29321d633f2589750ae93
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7a24fabb0c4c0c5b70b847a82cf0f8b6
+    Hash: ece5db960f07271a15ffea47c95457bd
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -74,6 +74,6 @@ Assets:
 - Assets/GameRes/UI/Panel/YayaMemories/Book/OpenBook.png
 - Assets/GameRes/Material/UI/YayaMemories/MemorySceneComposite.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
