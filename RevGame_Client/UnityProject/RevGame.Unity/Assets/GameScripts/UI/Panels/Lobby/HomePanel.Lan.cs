@@ -2,6 +2,7 @@ using System;
 using RevGame.Core;
 using RevGame.Flow;
 using RevGame.Pvp;
+using RevGame.Pvp.Networking;
 using RevGame.Services;
 using Revolution;
 using UnityEngine;
@@ -28,7 +29,7 @@ namespace RevGame.UI
         /// <summary>只有前次明确授权的前台大厅才加载发现配置并监听，隔离 Play 复用专用网络夹具。</summary>
         private async RevTask OpenLobbyLanAsync()
         {
-            if (!PvpService.LobbyLanAllowed || RevServices.GetRequired<StoryProgress>().IsIsolated)
+            if (!LanPeerTransport.SupportsDiscovery || !PvpService.LobbyLanAllowed || RevServices.GetRequired<StoryProgress>().IsIsolated)
             {
                 return;
             }

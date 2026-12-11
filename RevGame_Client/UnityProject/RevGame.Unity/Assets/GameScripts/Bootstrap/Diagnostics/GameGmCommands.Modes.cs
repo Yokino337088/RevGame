@@ -60,7 +60,7 @@ namespace RevGame.Bootstrap
                 InvokeTestAction("pvp.accept", new Dictionary<string, object> { ["accept"] = args.Bool(0, true) }),
                 RevGMArg.Bool("接受", true));
             RegisterAction("围棋对战/取消邀请", "取消当前待处理邀请，保留搜索会话", "pvp.cancel-invite");
-            RegisterAction("围棋对战/联机回归", "在围棋场景启动隔离双端 UDP 和 UTP 检查", "pvp.lan-check-begin");
+            RegisterAction("围棋对战/联机回归", "在围棋场景启动隔离 UDP/UTP 检查，仅一端主动搜索", "pvp.lan-check-begin");
             RegisterAction("围棋对战/联机回归状态", "查看双端发现、邀请、传输与清理结果", "pvp.lan-check-state");
             RegisterCommand("围棋对战/连接服务器", "用主机名或 IPv4 加端口连真实服务器，之后查连接状态", args =>
                 InvokeTestAction("pvp.connect", new Dictionary<string, object> { ["endpoint"] = args.Str(0), ["nickname"] = args.Str(1, "棋友") }),

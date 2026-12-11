@@ -77,7 +77,7 @@ namespace RevGame.Pvp.Networking
         private double _rejectedUntil;
         /// <summary>保存下一个播报，供对战会话读取。</summary>
         private double _nextAnnounce;
-        /// <summary>大厅和空闲局域网页可被发现。只有按下搜索后才主动广播。</summary>
+        /// <summary>是否只公布本机会话并接收邀请。主动搜索还会请求对方回复并展示设备表。</summary>
         private bool _listenOnly;
         /// <summary>保存下一个邀请，供对战会话读取。</summary>
         private double _nextInvite;
@@ -104,7 +104,7 @@ namespace RevGame.Pvp.Networking
         public bool IsHost { get; private set; }
         /// <summary>判断此刻是否处于发现中状态。</summary>
         public bool IsDiscovering => _control != null && !_disposed;
-        /// <summary>是否正在主动广播和展示搜索结果。被动接收者仍保持同一个控制端口。</summary>
+        /// <summary>是否正在主动查询和展示设备。只接收邀请的一端仍使用同一个控制端口宣告身份。</summary>
         public bool IsSearching => IsDiscovering && !_listenOnly;
         /// <summary>读取当前状态，由所属对象在状态变化时更新。</summary>
         public string Status { get; private set; } = "尚未搜索局域网设备";
@@ -130,12 +130,12 @@ namespace RevGame.Pvp.Networking
             _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        /// <summary>打开本游戏的发现与邀请端口。仅监听模式等待对方搜索，失败时关闭已打开的端口。</summary>
+        /// <summary>打开 UDP 发现与邀请端口，开始本轮低频宣告。启动失败时归还套接字和系统接收能力。</summary>
         public bool StartDiscovery(string displayName, out string reason, bool listenOnly = false)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            reason = "浏览器不支持局域网 UDP 直连，请使用桌面或移动客户端。";
-            LastError = reason;
+            reason = WebDiscoveryUnavailable;
+            LastError = Status = reason;
             return false;
 #else
             if (_disposed || IsDiscovering)
@@ -154,13 +154,11 @@ namespace RevGame.Pvp.Networking
                 _discovery.Bind(new IPEndPoint(IPAddress.Any, _options.DiscoveryPort));
                 _control = NewSocket();
                 _control.Bind(new IPEndPoint(IPAddress.Any, 0));
-                if (!listenOnly)
-                {
-                    RefreshBroadcasts();
-                }
+                _multicastAvailable = AcquirePlatformDiscovery() && TryJoinDiscoveryMulticast();
+                RefreshBroadcasts();
                 _nextAnnounce = 0;
                 LastError = string.Empty;
-                Status = listenOnly ? "允许同网棋友发现并邀请" : "正在搜索同一局域网内的玩家";
+                Status = listenOnly ? "已开启空闲宣告，等待同网棋友" : "正在搜索同一局域网内的玩家";
                 reason = string.Empty;
                 Changed?.Invoke();
                 return true;
@@ -168,7 +166,7 @@ namespace RevGame.Pvp.Networking
             catch (Exception error) when (error is SocketException || error is NetworkInformationException || error is NotSupportedException)
             {
                 CloseSockets();
-                reason = "无法搜索局域网：" + error.Message;
+                reason = error is SocketException socketError ? DiscoverySocketError(socketError.SocketErrorCode) : "无法开启局域网发现：" + error.Message;
                 LastError = reason;
                 Status = reason;
                 Changed?.Invoke();
@@ -335,11 +333,11 @@ namespace RevGame.Pvp.Networking
             double now = Now;
             if (now >= _nextAnnounce)
             {
-                if (!_listenOnly)
-                {
-                    Broadcast();
-                }
-                _nextAnnounce = now + _options.AnnounceSeconds;
+                Broadcast();
+                // 空闲宣告节奏低于主动查找，但必须早于设备记录过期，防止对方列表反复消失。
+                double interval = _listenOnly ? Math.Max(_options.AnnounceSeconds,
+                    Math.Min(_options.AnnounceSeconds * 3, _options.PeerExpirySeconds * 0.5)) : _options.AnnounceSeconds;
+                _nextAnnounce = now + interval;
                 ExpireDiscovery(now);
             }
             if (_expectedPeer != null && !IsConnected && now >= _deadline)
@@ -427,6 +425,9 @@ namespace RevGame.Pvp.Networking
             _control?.Dispose();
             _discovery = null;
             _control = null;
+            _multicastAvailable = false;
+            AnnouncementError = string.Empty;
+            ReleasePlatformDiscovery();
         }
     }
 }

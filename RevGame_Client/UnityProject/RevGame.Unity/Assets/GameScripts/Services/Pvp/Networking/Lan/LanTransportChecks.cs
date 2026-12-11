@@ -24,7 +24,7 @@ namespace RevGame.Pvp.Networking
         private LanPeerTransport _guest;
         /// <summary>保存截止时间，供对战会话读取。</summary>
         private double _deadline;
-        /// <summary>白方下一次主动广播前，黑方必须已经通过定向回复看见它。</summary>
+        /// <summary>白方下一次空闲宣告前，主动查询的黑方必须收到定向回复。</summary>
         private double _replyDeadline;
         /// <summary>保存步骤，供对战会话读取。</summary>
         private int _step;
@@ -50,7 +50,7 @@ namespace RevGame.Pvp.Networking
             _options = options;
         }
 
-        /// <summary>先让白方搜索一轮，再启动黑方，模拟黑方没收到白方广播的情况。</summary>
+        /// <summary>先启用白方空闲可见性，错开白方宣告与黑方搜索，验证无需两端点击搜索。</summary>
         public bool Start(out string reason)
         {
             if (_host != null || Complete)
@@ -66,7 +66,7 @@ namespace RevGame.Pvp.Networking
             _host.PayloadReceived += message => _hostReceived.Add(message);
             _guest.PayloadReceived += message => _guestReceived.Add(message);
             _host.Disconnected += message => _hostSawDisconnect = true;
-            if (!_guest.StartDiscovery("局域网测试白方", out reason))
+            if (!_guest.StartDiscovery("局域网测试白方", out reason, listenOnly: true))
             {
                 Fail(reason);
                 return false;
@@ -79,12 +79,12 @@ namespace RevGame.Pvp.Networking
                 return false;
             }
             _deadline = Now + _options.InvitationTimeoutSeconds + _options.ConnectTimeoutSeconds + _options.PeerExpirySeconds;
-            Detail = "等待两端真实 UDP 发现";
+            Detail = "等待单端主动搜索发现空闲接收端";
             reason = string.Empty;
             return true;
         }
 
-        /// <summary>在同一主线程轮询真实端口，并让缺少主动端定向回复的版本在下一次广播之前失败。</summary>
+        /// <summary>轮询两个真实 UDP 端口，验证仅一方搜索也能发现、邀请与握手。</summary>
         public void Tick()
         {
             if (Complete || _host == null)
@@ -98,7 +98,7 @@ namespace RevGame.Pvp.Networking
             }
             if (_step == 0 && Now >= _replyDeadline)
             {
-                Fail("双搜索端没有在白方第二次广播前完成定向发现。");
+                Fail("黑方没有在白方下一次空闲宣告前发现它，请检查空闲端响应。");
                 return;
             }
             if (Now >= _deadline)
@@ -114,6 +114,10 @@ namespace RevGame.Pvp.Networking
                         return;
                     }
                     Assertions += 2;
+                    if (!Check(!_guest.IsSearching, "只打开接收的一端被切换成了主动搜索"))
+                    {
+                        return;
+                    }
                     if (!Check(_host.Invite(_guest.LocalId, out string inviteReason), inviteReason))
                     {
                         return;

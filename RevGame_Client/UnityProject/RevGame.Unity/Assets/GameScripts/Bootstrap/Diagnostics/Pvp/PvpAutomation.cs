@@ -231,7 +231,7 @@ namespace RevGame.Pvp
                 return Result(true, Service.Lan.Status);
             }, owner: Owner);
 
-            RevRuntimeAutomation.Register("pvp.lan-check-begin", "创建独立双端真实UDP/UTP夹具，验证发现、拒绝重试、握手、有序分片与清理；不修改玩家棋局", Empty, _ => BeginLanCheck(), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan-check-begin", "创建隔离双端 UDP/UTP 夹具，验证单端查询、空闲被发现、邀请拒绝重试、握手、分片与清理", Empty, _ => BeginLanCheck(), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-check-state", "只读真实局域网传输夹具的完成、断言与清理结果", Empty, _ => LanCheckState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-agent-long", "真实UTP双端Agent落满68手自动结算，验证后半局仍推进，不访问付费API", Empty, _ => BeginLanGameCheck(true, true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-long-fixture", "为本机KCP测试安装68手合法候选策略，仅替换HTTP", Empty,
@@ -384,7 +384,8 @@ namespace RevGame.Pvp
                 ["configLoaded"] = service.Config != null, ["tableLoaded"] = tableLoaded, ["tableRows"] = tableRows,
                 ["rulesVersion"] = PvpService.ProtocolVersion, ["rulesJson"] = service.Config?.RulesJson ?? string.Empty,
                 ["peers"] = peers, ["peerCount"] = peers.Count, ["lanConnected"] = service.Lan?.IsConnected ?? false,
-                ["lanDiscovering"] = service.Lan?.IsDiscovering ?? false, ["lanStatus"] = service.Lan?.Status ?? string.Empty,
+                ["lanDiscovering"] = service.Lan?.IsDiscovering ?? false, ["lanSearching"] = service.Lan?.IsSearching ?? false,
+                ["lanAnnouncementError"] = service.Lan?.AnnouncementError ?? string.Empty, ["lanStatus"] = service.Lan?.Status ?? string.Empty,
                 ["incomingPeerId"] = service.Lan?.IncomingInvitation?.Id ?? string.Empty,
                 ["incomingPeerName"] = service.Lan?.IncomingInvitation?.Name ?? string.Empty,
                 ["pvpDomain"] = RevScope.IsActive(GameDomain.Pvp), ["logicCount"] = RevLogic.Count,

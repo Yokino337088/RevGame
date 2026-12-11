@@ -23,12 +23,18 @@ namespace RevGame.Pvp
         [RevBind("state")] private Text _state;
         /// <summary>允许或撤回大厅发现的入口提示。</summary>
         [RevBind("presence/label")] private Text _presenceLabel;
-        /// <summary>本次界面读取的授权值，由按钮修改时同步更新。</summary>
+        /// <summary>开始主动发现的按钮，不能创建原生 UDP 的平台禁用此入口。</summary>
+        [RevBind("search")] private Button _searchButton;
+        /// <summary>空闲宣告与接收邀请的按钮，只在支持发现的平台可用。</summary>
+        [RevBind("presence")] private Button _presenceButton;
+        /// <summary>本次页面显示的空闲接收授权，成功打开原生发现后才保存。</summary>
         private bool _presenceAllowed;
         /// <summary>已显示的搜索数量，-1 表示界面尚未落屏。</summary>
         private int _shownPeerCount = -1;
         /// <summary>已显示的网络状态，用于判断同值刷新。</summary>
         private string _shownSearchStatus;
+        /// <summary>上一帧显示的底层网络错误，只有变化才改状态文字。</summary>
+        private string _shownLanError;
         /// <summary>实际使用的竖向滚动容器。</summary>
         [RevBind("scroll")] private ScrollRect _scroll;
         /// <summary>保持隐藏的现有行预制原型。</summary>
@@ -78,6 +84,7 @@ namespace RevGame.Pvp
             RevGame.UI.ButtonFeedback.Attach(transform, "search", "presence", "back");
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
             _template.gameObject.SetActive(false);
+            _searchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
         }
 
         /// <summary>准备这次打开的列表。发布后由导航接管邀请控件挂载。</summary>
@@ -85,7 +92,8 @@ namespace RevGame.Pvp
         {
             _shownPeerCount = -1;
             _shownSearchStatus = null;
-            _presenceAllowed = PvpService.LobbyLanAllowed;
+            _shownLanError = null;
+            _presenceAllowed = LanPeerTransport.SupportsDiscovery && PvpService.LobbyLanAllowed;
             RefreshPresenceLabel();
             _nickname.text = _presenceAllowed || string.IsNullOrEmpty(Service.Nickname) ? PvpService.LobbyLanNickname : Service.Nickname;
             _devices = new RevUIVirtualList<PeerRow>(_scroll, _template, RowHeight, peer => peer.Id, BindPeer);
@@ -111,37 +119,55 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>转发开始搜索操作，数据由服务异步更新。</summary>
+        /// <summary>原生客户端开始主动查询。Web 不会通过无效搜索触发持久授权。</summary>
         [RevButtonClick("search")]
         private void Search()
         {
-            Service.StartLan(_nickname.text);
+            if (LanPeerTransport.SupportsDiscovery)
+            {
+                Service.StartLan(_nickname.text);
+            }
         }
 
         /// <summary>页面交接完成后启用接收；若从大厅转交了邀请，沿用原来处理该邀请的监听。</summary>
         internal void StartListeningIfAllowed()
         {
-            if (_presenceAllowed && Service.Lan?.IsDiscovering != true)
+            if (LanPeerTransport.SupportsDiscovery && _presenceAllowed && Service.Lan?.IsDiscovering != true)
             {
                 Service.StartLan(_nickname.text, loopbackOnly: false, listenOnly: true);
             }
         }
 
-        /// <summary>切换空闲时的接收授权。主动搜索仍使用本轮发现会话，退出页面后结束。</summary>
+        /// <summary>尝试打开系统接收后才保存授权。撤回会关闭空闲会话，正在搜索或对局的会话沿原流程收尾。</summary>
         [RevButtonClick("presence")]
         private void ToggleLobbyPresence()
         {
-            _presenceAllowed = !_presenceAllowed;
-            PvpService.SetLobbyLanPermission(_presenceAllowed, _nickname.text);
-            RefreshPresenceLabel();
+            if (!LanPeerTransport.SupportsDiscovery)
+            {
+                return;
+            }
             if (_presenceAllowed)
             {
-                StartListeningIfAllowed();
+                _presenceAllowed = false;
+                PvpService.SetLobbyLanPermission(false, _nickname.text);
+                if (Service.Lan?.IsSearching != true && Service.Lan?.IsConnected != true)
+                {
+                    Service.LeaveRoom();
+                }
             }
-            else if (Service.Lan?.IsSearching != true && Service.Lan?.IsConnected != true)
+            else
             {
-                Service.LeaveRoom();
+                if (Service.Lan?.IsDiscovering != true)
+                {
+                    Service.StartLan(_nickname.text, loopbackOnly: false, listenOnly: true);
+                }
+                _presenceAllowed = Service.Lan?.IsDiscovering == true;
+                if (_presenceAllowed)
+                {
+                    PvpService.SetLobbyLanPermission(true, _nickname.text);
+                }
             }
+            RefreshPresenceLabel();
             RefreshView();
         }
 
@@ -150,7 +176,8 @@ namespace RevGame.Pvp
         {
             if (_presenceLabel != null)
             {
-                _presenceLabel.text = _presenceAllowed ? "撤回空闲接收邀请权限" : "允许空闲时接收邀请";
+                _presenceLabel.text = !LanPeerTransport.SupportsDiscovery ? "网页版不支持同网发现"
+                    : _presenceAllowed ? "撤回空闲接收邀请权限" : "允许空闲时接收邀请";
             }
         }
 
@@ -184,13 +211,21 @@ namespace RevGame.Pvp
             IReadOnlyList<LanPeerInfo> peers = lan?.IsSearching == true ? lan.Peers : null;
             int count = peers?.Count ?? 0;
             string searchStatus = lan == null ? null : Service.Status;
-            if (_shownPeerCount != count || _shownSearchStatus != searchStatus)
+            string networkError = lan == null || string.IsNullOrEmpty(lan.AnnouncementError) ? lan?.LastError : lan.AnnouncementError;
+            if (_shownPeerCount != count || _shownSearchStatus != searchStatus || _shownLanError != networkError)
             {
-                _state.text = lan == null ? "点击搜索查看同网设备，或开启空闲接收邀请"
+                string text = !LanPeerTransport.SupportsDiscovery ? LanPeerTransport.WebDiscoveryUnavailable
+                    : lan == null ? "点击搜索查看同网设备，或开启空闲接收邀请。"
                     : count == 0 ? searchStatus
                     : "已发现 " + count + " 台设备 · 点击发送邀请\n" + searchStatus;
+                if (LanPeerTransport.SupportsDiscovery && count == 0)
+                {
+                    text += "\n" + (string.IsNullOrEmpty(networkError) ? LanPeerTransport.DiscoveryHint : networkError);
+                }
+                _state.text = text;
                 _shownPeerCount = count;
                 _shownSearchStatus = searchStatus;
+                _shownLanError = networkError;
             }
             bool changed = count != _snapshot.Length;
             for (int i = 0; !changed && i < count; i++)

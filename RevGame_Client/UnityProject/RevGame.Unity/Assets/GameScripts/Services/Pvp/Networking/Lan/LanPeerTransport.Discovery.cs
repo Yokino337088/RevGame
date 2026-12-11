@@ -10,7 +10,14 @@ namespace RevGame.Pvp.Networking
     /// <summary>本部分集中实现局域网对端传输中的探测相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class LanPeerTransport
     {
-        /// <summary>发现包只携带会话标识、显示名和临时端口，绝不携带完整棋谱、账号凭据或硬件标识。</summary>
+        /// <summary>只在本地链路使用的补充发现组。保留原 IPv4 广播，供组播不可用的网络和旧客户端发现。</summary>
+        private static readonly IPAddress DiscoveryGroup = IPAddress.Parse("239.255.77.77");
+        /// <summary>本会话是否成功加入发现组，失败时继续使用原局域网广播。</summary>
+        private bool _multicastAvailable;
+        /// <summary>仅在所有本地网络宣告路线都失败时返回提示，某一张虚拟网卡失败不会掩盖成功路线。</summary>
+        internal string AnnouncementError { get; private set; } = string.Empty;
+
+        /// <summary>发现包携带会话标识、显示名、端口和探测类型，账号凭据和棋谱由游戏层持有。</summary>
         [Serializable]
         private sealed class DiscoveryPacket
         {
@@ -38,9 +45,26 @@ namespace RevGame.Pvp.Networking
             public string ticket;
             /// <summary>跟踪对战会话的忙碌是否成立。</summary>
             public bool busy;
+            /// <summary>空闲宣告只通知设备存在。旧客户端省略该字段，按原有查询处理。</summary>
+            public bool announceOnly;
         }
 
-        /// <summary>刷新广播。</summary>
+        /// <summary>尝试加入本地组播。TTL 为一跳，失败时保留广播发现，不影响监听与邀请。</summary>
+        private bool TryJoinDiscoveryMulticast()
+        {
+            try
+            {
+                _control.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 1);
+                _discovery.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(DiscoveryGroup));
+                return true;
+            }
+            catch (Exception error) when (error is SocketException || error is NotSupportedException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>按当前网卡列出广播目的地，组播接收已就绪时附加本地发现组。</summary>
         private void RefreshBroadcasts()
         {
             _broadcasts.Clear();
@@ -51,6 +75,10 @@ namespace RevGame.Pvp.Networking
                 return;
             }
             AddBroadcast(IPAddress.Broadcast);
+            if (_multicastAvailable)
+            {
+                AddBroadcast(DiscoveryGroup);
+            }
             // 每张启用的 IPv4 网卡都发送定向广播，不能只取“第一张网卡”，它可能是 VPN 或虚拟机适配器。
             foreach (NetworkInterface network in NetworkInterface.GetAllNetworkInterfaces())
             {
@@ -108,14 +136,30 @@ namespace RevGame.Pvp.Networking
             };
         }
 
-        /// <summary>执行广播，处理本次对战会话操作。</summary>
+        /// <summary>主动搜索发送查询，空闲接收发低频宣告。仍使用同一票据校验的发现报文。</summary>
         private void Broadcast()
         {
-            byte[] bytes = _utf8.GetBytes(JsonUtility.ToJson(MakePacket("hello", string.Empty, string.Empty)));
+            DiscoveryPacket packet = MakePacket("hello", string.Empty, string.Empty);
+            packet.announceOnly = _listenOnly;
+            byte[] bytes = _utf8.GetBytes(JsonUtility.ToJson(packet));
+            string lastFailure = string.Empty;
+            bool sentOnLan = false;
             foreach (IPEndPoint endpoint in _broadcasts)
             {
-                SendDatagram(bytes, endpoint);
+                string error = SendDatagram(bytes, endpoint);
+                if (_options.LoopbackOnly || !IPAddress.IsLoopback(endpoint.Address))
+                {
+                    if (string.IsNullOrEmpty(error))
+                    {
+                        sentOnLan = true;
+                    }
+                    else
+                    {
+                        lastFailure = error;
+                    }
+                }
             }
+            AnnouncementError = sentOnLan ? string.Empty : lastFailure;
         }
 
         /// <summary>发送控制。</summary>
@@ -126,20 +170,24 @@ namespace RevGame.Pvp.Networking
                 return;
             }
             byte[] bytes = _utf8.GetBytes(JsonUtility.ToJson(MakePacket(kind, peer.Id, ticket)));
-            SendDatagram(bytes, new IPEndPoint(address, peer.ControlPort));
+            string error = SendDatagram(bytes, new IPEndPoint(address, peer.ControlPort));
+            if (!string.IsNullOrEmpty(error))
+            {
+                LastError = error;
+            }
         }
 
-        /// <summary>发送数据报。</summary>
-        private void SendDatagram(byte[] bytes, IPEndPoint endpoint)
+        /// <summary>尝试向指定端点发送一次。返回空串表示套接字已接收字节，失败时返回对应系统原因。</summary>
+        private string SendDatagram(byte[] bytes, IPEndPoint endpoint)
         {
             try
             {
                 _control?.SendTo(bytes, endpoint);
+                return string.Empty;
             }
             catch (SocketException error)
             {
-                // 某张网卡禁广播不等于所有网卡失效；继续尝试其他网卡并保留可查询原因，邀请有独立超时出口。
-                LastError = "局域网数据包暂未发出：" + error.SocketErrorCode;
+                return DiscoverySocketError(error.SocketErrorCode);
             }
         }
 
@@ -171,7 +219,7 @@ namespace RevGame.Pvp.Networking
                 {
                     if (error.SocketErrorCode != SocketError.WouldBlock && error.SocketErrorCode != SocketError.MessageSize)
                     {
-                        LastError = "读取局域网数据包失败：" + error.SocketErrorCode;
+                        LastError = DiscoverySocketError(error.SocketErrorCode);
                     }
                     break;
                 }
@@ -182,7 +230,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>收到广播查询时向搜索者单独回复。两端都主动搜索时也回复，定向回复本身不触发回包。</summary>
+        /// <summary>向主动查询者单独回复。主动搜索端也回应空闲宣告，两个空闲端不会彼此追发。</summary>
         private void HandleDatagram(DiscoveryPacket packet, IPEndPoint remote)
         {
             if (packet == null || packet.magic != Magic || packet.version != ProtocolVersion || packet.id == LocalId ||
@@ -198,11 +246,15 @@ namespace RevGame.Pvp.Networking
                     return;
                 }
                 LanPeerInfo discovered = ObservePeer(packet, remote, directed: !broadcast);
-                if (broadcast && discovered != null)
+                if (broadcast && discovered != null && (!packet.announceOnly || !_listenOnly))
                 {
                     // 用本次查询的实际来源回信。列表可能已选择了对方另一张网卡，不能用那条路线回复这一个查询。
                     byte[] reply = _utf8.GetBytes(JsonUtility.ToJson(MakePacket("hello", packet.id, string.Empty)));
-                    SendDatagram(reply, remote);
+                    string error = SendDatagram(reply, remote);
+                    if (!string.IsNullOrEmpty(error))
+                    {
+                        LastError = error;
+                    }
                 }
                 return;
             }
