@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-11 08:57:58",
+  "buildTime": "2026-12-11 09:47:01",
   "integrityVersion": 1,
-  "mainSha256": "3998f3c524edac557c5c72467bce3760f3a294ff163529e9f2f30db42aa0f941",
-  "mainManifestSha256": "9712e46db8ea2db28f90cf491b0309870739ee8c6a4505f387c62cec37df81fb",
+  "mainSha256": "df74034c918a52b9e68dc2f5b5a4b0eea4c3838bb0e2eafc44b5eb97d7dea96e",
+  "mainManifestSha256": "5da9bf5cbcfa4ecddb6dea6cb23f8f39e91eabbb7eae6d33078748dca20d327a",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 214118,
-      "hash": "0d07abd0ca19b4f7c3d5d24665f335bf",
-      "sha256": "71283e05a77f263bd0977993980be658c313bb2a78dab3efe880bd0c7bd7d978",
-      "manifestSha256": "40b2c385ce135607bc0592a278c463e2d1a862610d256c00ff30b2a46329c0fc"
+      "size": 213282,
+      "hash": "89b80256508cac44322e4be800bfa80b",
+      "sha256": "4e47e470d65e3a007849cd2f4e2630895330574f5a09f459482d50820c792c50",
+      "manifestSha256": "a4002e8f7376527b1d54e1735662c6857d5ca7e011d8b4fc00a406474d4f6f0f"
     },
     {
       "name": "ui_chapters_shared",
@@ -746,7 +746,7 @@
       "size": 4792341,
       "hash": "d6f4030f98c09a53837064f668969173",
       "sha256": "81ba9a5c50c87da2aa140329093531d94bc48868c1ad8766950cb23e95f28962",
-      "manifestSha256": "045b5e0aba8b049ecf16b881ba20c7ecd5c245bb9870e9beb2707ddff16e9213"
+      "manifestSha256": "5d7f0fa148ecc6facbad9b081e64c52c2ccad5bba3294a296f93c42949f5d4e7"
     },
     {
       "name": "ui_items",
@@ -882,5 +882,5 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "ebeca8f3b38bbf13f168d6cf18a437a042659e98fdce8104792739caa63c08c8"
+  "revGameResourceInput": "74b6e4754a238c3d18ff69c16e7c93eae79885a356bdf46b6ed015e868869e7c"
 }
