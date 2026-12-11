@@ -29,13 +29,10 @@ namespace RevGame.Pvp
         private bool _expansionHasChoice;
         /// <summary>当前锚点可选的四个角，以低四位分别标记。</summary>
         internal int ExpansionCornerMask { get; private set; }
-        /// <summary>已预览的方向，从左下按行编号。-1 表示尚未确认方向。</summary>
-        internal int SelectedExpansionCorner { get; private set; } = -1;
 
         /// <summary>每次提交或重放后清除方向缓存，换局时同时释放上一局的动效快照。</summary>
         private void ClearExpansionSelection()
         {
-            SelectedExpansionCorner = -1;
             ExpansionCornerMask = 0;
             _expansionChoiceCore = null;
         }
@@ -72,39 +69,27 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>先选一颗己棋，再点预览方块的对角两次完成确认。真实提交仍会校验棋规。</summary>
-        private void SelectExpansionPoint(int point)
+        /// <summary>点己棋列出合法范围，再点区域内的任意棋格提交。命中重叠格时以点中的色块为准。</summary>
+        private void SelectExpansionPoint(int point, float offsetX, float offsetY)
         {
             GoSide side = Core.Turn;
-            if (TryGetOppositeCorner(SelectedPoint, point, out int corner) &&
-                (ExpansionCornerMask & (1 << corner)) != 0)
+            if (TryPickExpansionCorner(point, offsetX, offsetY, out int corner))
             {
-                if (SelectedExpansionCorner == corner)
+                if (!Submit(GoAction.Expand, SelectedPoint, corner))
                 {
-                    if (!Submit(GoAction.Expand, SelectedPoint, corner))
-                    {
-                        PublishRejectedBoardPoint();
-                    }
-                    return;
+                    PublishRejectedBoardPoint();
                 }
-
-                SelectedExpansionCorner = corner;
-                Core.TryPreviewExpansion(side, SelectedPoint, corner, out GoExpansion preview, out _);
-                PreviewText = "可吞 " + preview.SwallowedCount + " 子 · 再点同一格确认";
-                NotifyBoard(PreviewText);
-                Revision++;
                 return;
             }
 
             if (Core.GetStone(point) != side || Core.LargeStoneOriginAt(point) >= 0)
             {
-                Status = "请先选择己方普通棋，或点亮格预览扩张方向";
+                Status = "请选择己方普通棋，或点彩色区域确认扩张";
                 PublishRejectedBoardPoint();
                 return;
             }
 
             SelectedPoint = point;
-            SelectedExpansionCorner = -1;
             ExpansionCornerMask = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -113,18 +98,43 @@ namespace RevGame.Pvp
                     ExpansionCornerMask |= 1 << i;
                 }
             }
-            PreviewText = ExpansionCornerMask != 0 ? "点亮格预览 2×2 范围" : "这颗棋没有合法扩张方向";
+            PreviewText = ExpansionCornerMask != 0 ? "点彩色区域确认扩张" : "这颗棋没有合法扩张方向";
             NotifyBoard(PreviewText);
             Revision++;
         }
 
-        /// <summary>从点击的对角格求锚点位置。只有横纵各相差一格才代表一个 2×2 方向。</summary>
-        private static bool TryGetOppositeCorner(int anchor, int point, out int corner)
+        /// <summary>与棋盘 Shader 按相同顺序比较覆盖该格的合法区域。以点击点到各区域中心的距离区分共享色块。</summary>
+        private bool TryPickExpansionCorner(int point, float offsetX, float offsetY, out int corner)
         {
-            int dx = point % GoCore.BoardSize - anchor % GoCore.BoardSize;
-            int dy = point / GoCore.BoardSize - anchor / GoCore.BoardSize;
-            corner = (dx < 0 ? 1 : 0) + (dy < 0 ? 2 : 0);
-            return anchor >= 0 && Math.Abs(dx) == 1 && Math.Abs(dy) == 1;
+            corner = -1;
+            int x = point % GoCore.BoardSize;
+            int y = point / GoCore.BoardSize;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < 4; i++)
+            {
+                if ((ExpansionCornerMask & (1 << i)) == 0 ||
+                    !GoCore.TryGetExpansionOrigin(SelectedPoint, i, out int origin))
+                {
+                    continue;
+                }
+
+                int left = origin % GoCore.BoardSize;
+                int bottom = origin / GoCore.BoardSize;
+                if (x < left || x > left + 1 || y < bottom || y > bottom + 1)
+                {
+                    continue;
+                }
+
+                float dx = x - left + offsetX - .5f;
+                float dy = y - bottom + offsetY - .5f;
+                float distance = dx * dx + dy * dy;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    corner = i;
+                }
+            }
+            return corner >= 0;
         }
 
         /// <summary>只有当前棋手无任何合法方向时才自动跳过，等待中的合法选择由棋手提交。</summary>

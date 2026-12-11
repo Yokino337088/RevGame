@@ -49,11 +49,13 @@ namespace RevGame.Pvp
             return Result(Service.Core.Phase == GoPhase.Expanding && Service.Core.MoveNumber == 12, Service.Status);
         }
 
-        /// <summary>读取实盘与现有渲染器。扩张进度为负数表示该席的过渡已经收尾。</summary>
+        /// <summary>读取候选位、最近提交方向与着色器进度。负的进度表示该席没有活动过渡。</summary>
         private static object ExpansionState()
         {
             GoCore core = Service.Core;
             PvpBoardView board = Object.FindObjectOfType<PvpBoardView>();
+            IReadOnlyList<PvpMove> moves = Service.Moves;
+            PvpMove latest = moves.Count == 0 ? null : moves[moves.Count - 1];
             return new Dictionary<string, object>
             {
                 ["phase"] = core?.Phase.ToString() ?? "",
@@ -61,7 +63,7 @@ namespace RevGame.Pvp
                 ["actor"] = core?.Turn.ToString() ?? "",
                 ["placements"] = core?.PlacementCount ?? 0,
                 ["selectedAnchor"] = Service.SelectedPoint,
-                ["selectedCorner"] = Service.SelectedExpansionCorner,
+                ["confirmedCorner"] = latest?.kind == (int)GoAction.Expand ? latest.y : -1,
                 ["cornerMask"] = Service.ExpansionCornerMask,
                 ["blackCaptures"] = core?.BlackCaptures ?? 0,
                 ["blackOrigin"] = core?.LargeStoneOriginAt(40) ?? -1,

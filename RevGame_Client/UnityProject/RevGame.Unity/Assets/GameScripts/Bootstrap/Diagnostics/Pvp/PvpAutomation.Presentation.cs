@@ -39,18 +39,32 @@ namespace RevGame.Pvp
                     PvpAgentChecks.InstallPresentation(Service, JsonUtility.FromJson<FixtureArgs>(json).rejectHint);
                     return Result(true, "已装配固定测试响应");
                 }, owner: Owner);
-            RevRuntimeAutomation.Register("pvp.presentation-point", "转发到棋盘同一选点入口，保留两次点击与非法落点反馈",
-                "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"y\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8}},\"required\":[\"x\",\"y\"],\"additionalProperties\":false}",
+            RevRuntimeAutomation.Register("pvp.presentation-point", "转发到真实棋盘选点。可选格内偏移用于点中扩张色块",
+                "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"y\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"offsetX\":{\"type\":\"number\",\"minimum\":-0.49,\"maximum\":0.49},\"offsetY\":{\"type\":\"number\",\"minimum\":-0.49,\"maximum\":0.49}},\"required\":[\"x\",\"y\"],\"additionalProperties\":false}",
                 json =>
                 {
                     if (!Ready(out string reason))
                     {
                         return Result(false, reason);
                     }
-                    var point = JsonUtility.FromJson<ActionArgs>(json);
-                    Service.SelectPoint(point.x, point.y);
+                    var point = JsonUtility.FromJson<PointArgs>(json);
+                    Service.SelectPoint(point.x, point.y, point.offsetX, point.offsetY);
                     return Result(true, Service.Feedback);
                 }, owner: Owner);
+        }
+
+        /// <summary>棋盘点击的格号与格内位置。旧调用省略偏移时点在格心。</summary>
+        [System.Serializable]
+        private sealed class PointArgs
+        {
+            /// <summary>棋格列号，从左往右为 0 到 8。</summary>
+            public int x;
+            /// <summary>棋格行号，从下往上为 0 到 8。</summary>
+            public int y;
+            /// <summary>相对格心的横向偏移，以格距为单位，右侧为正。</summary>
+            public float offsetX;
+            /// <summary>相对格心的纵向偏移，以格距为单位，上侧为正。</summary>
+            public float offsetY;
         }
 
         /// <summary>集中保存测试夹具参数所需的数据，供诊断用例在入口或结果中传递。</summary>

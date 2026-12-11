@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace RevGame.Pvp
 {
-    /// <summary>用同一棋盘面片画扩张预览、方形大棋和短促的流体融合。</summary>
+    /// <summary>用同一棋盘面片画四色区域、圆形大棋和短促的流体融合。</summary>
     public sealed partial class PvpBoardView
     {
         /// <summary>分别保存黑白两席的左下坐标、锚点格号和动画进度。进度 -1 表示已经结束。</summary>
@@ -18,14 +18,14 @@ namespace RevGame.Pvp
         private static readonly int ExpansionMotionId = Shader.PropertyToID("_ExpansionMotion");
         /// <summary>棋盘材质的扩张前棋色数组。</summary>
         private static readonly int ExpansionOldColorsId = Shader.PropertyToID("_ExpansionOldColors");
-        /// <summary>四个候选对角格，负数表示该方向不可选。</summary>
-        private static readonly int ExpansionCornersId = Shader.PropertyToID("_ExpansionCorners");
-        /// <summary>当前预览的左下格和锚点格号。</summary>
-        private static readonly int ExpansionPreviewId = Shader.PropertyToID("_ExpansionPreview");
+        /// <summary>四个候选区域的左下格号，按锚点的角编号排列，负数表示不可选。</summary>
+        private static readonly int ExpansionOriginsId = Shader.PropertyToID("_ExpansionOrigins");
+        /// <summary>当前选中的扩张锚点格号，负数表示未选择。</summary>
+        private static readonly int ExpansionAnchorId = Shader.PropertyToID("_ExpansionAnchor");
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>实际绑定了带扩张属性的棋盘材质，供真资源包与画面检查核对。</summary>
-        internal bool ExpansionShaderReady => ShaderReady && boardRenderer.sharedMaterial.HasProperty(ExpansionPreviewId);
+        internal bool ExpansionShaderReady => ShaderReady && boardRenderer.sharedMaterial.HasProperty(ExpansionOriginsId);
 
         /// <summary>只读返回棋盘上实际送给着色器的进度，供关键帧和离场测试验证。</summary>
         internal float ExpansionProgress(GoSide side)
@@ -34,15 +34,14 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>把四个合法方向和当前预览一次上传。候选由服务核对，着色器只读交付的格号。</summary>
+        /// <summary>把已通过棋规的候选范围与锚点上传。换局、复盘或退出扩张时清空高光参数。</summary>
         private void BindExpansionPreview(PvpService service, GoCore core)
         {
-            var corners = new Vector4(-1, -1, -1, -1);
-            var preview = new Vector4(-1, -1, 0, 0);
+            var origins = new Vector4(-1, -1, -1, -1);
+            int anchor = -1;
             if (core?.Phase == GoPhase.Expanding && service.ReplayStep < 0 && service.SelectedPoint >= 0)
             {
-                int anchor = service.SelectedPoint;
-                preview.y = anchor;
+                anchor = service.SelectedPoint;
                 for (int corner = 0; corner < 4; corner++)
                 {
                     if ((service.ExpansionCornerMask & (1 << corner)) == 0 ||
@@ -51,15 +50,11 @@ namespace RevGame.Pvp
                         continue;
                     }
 
-                    corners[corner] = GoCore.ExpansionPoint(origin, 3 - corner);
-                    if (service.SelectedExpansionCorner == corner)
-                    {
-                        preview.x = origin;
-                    }
+                    origins[corner] = origin;
                 }
             }
-            _boardBlock.SetVector(ExpansionCornersId, corners);
-            _boardBlock.SetVector(ExpansionPreviewId, preview);
+            _boardBlock.SetVector(ExpansionOriginsId, origins);
+            _boardBlock.SetFloat(ExpansionAnchorId, anchor);
         }
 
         /// <summary>接收已同步的扩张快照。每席各占一组常量，只有活动短动画需要修改进度。</summary>

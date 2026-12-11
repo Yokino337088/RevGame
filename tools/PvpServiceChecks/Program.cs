@@ -46,6 +46,7 @@ internal static class Program
         await AgentChecks.Run();
         TacticalSearchChecks.Run();
         CheckExpansionThinking();
+        CheckExpansionDirectionClicks();
         PvpService service = Local();
         ExpireTurn(service);
         Check(service.Submit(GoAction.Play, 4, 4), "expired click accepted as terminal action");
@@ -252,22 +253,17 @@ internal static class Program
     /// <summary>模拟选好方向后长考、两席完成扩张，以及普通棋钟重新开始计时。</summary>
     private static void CheckExpansionThinking()
     {
-        using var service = Local();
-        foreach (int point in new[] { 30, 31, 40, 39, 11, 60, 12, 61, 20, 69, 21, 70 })
-        {
-            Check(service.Submit(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize), "prepare expansion through real placement");
-        }
-
+        using var service = ExpansionFixture();
         Check(service.Core.Phase == GoPhase.Expanding && service.Core.MoveNumber == 12, "black expansion begins on hand thirteen");
         string blackClock = service.ClockText(GoSide.Black);
         string whiteClock = service.ClockText(GoSide.White);
         service.SelectPoint(3, 3);
-        service.SelectPoint(4, 4);
-        Check(service.SelectedExpansionCorner == 0, "legal direction can be previewed");
+        Check(service.SelectedPoint == 30 && service.ExpansionCornerMask == 15, "four legal regions shown together");
         ulong before = service.Core.StateHash;
         ExpireTurn(service, 120);
         service.Poll();
-        Check(service.Core.MoveNumber == 12 && service.Core.StateHash == before && service.SelectedExpansionCorner == 0,
+        Check(service.Core.MoveNumber == 12 && service.Core.StateHash == before &&
+            service.SelectedPoint == 30 && service.ExpansionCornerMask == 15,
             "long thinking preserves the pending hand and preview");
         Check(service.ClockText(GoSide.Black) == blackClock && service.ClockText(GoSide.White) == whiteClock,
             "both game clocks stay frozen while the black player thinks");
@@ -295,6 +291,40 @@ internal static class Program
         ExpireTurn(service, 120);
         service.Poll();
         Check(service.Core.EndReason == GoEndReason.Timeout, "ordinary turns still apply the game clock");
+    }
+
+    /// <summary>逐次新开隔离局，检查四个外角、同一共享格的不同半格和锚点自身的色块。</summary>
+    private static void CheckExpansionDirectionClicks()
+    {
+        var clicks = new (int x, int y, float offsetX, float offsetY, int corner)[]
+        {
+            (4, 4, 0, 0, 0), (2, 4, 0, 0, 1), (4, 2, 0, 0, 2), (2, 2, 0, 0, 3),
+            (3, 4, .23f, 0, 0), (3, 4, -.23f, 0, 1),
+            (4, 3, 0, .23f, 0), (4, 3, 0, -.23f, 2),
+            (3, 3, -.23f, -.23f, 3)
+        };
+        foreach (var click in clicks)
+        {
+            using var service = ExpansionFixture();
+            service.SelectPoint(3, 3);
+            service.SelectPoint(0, 0);
+            Check(service.Core.MoveNumber == 12 && service.SelectedPoint == 30, "unlit cell preserves the active anchor");
+            service.SelectPoint(click.x, click.y, click.offsetX, click.offsetY);
+            Check(service.Core.MoveNumber == 13 && service.Moves[12].kind == (int)GoAction.Expand &&
+                service.Moves[12].x == 30 && service.Moves[12].y == click.corner,
+                "one region click confirms the expected corner " + click.corner);
+        }
+    }
+
+    /// <summary>用正常落子准备第 13 手。锚点 (3,3) 的四个方向都可选。</summary>
+    private static PvpService ExpansionFixture()
+    {
+        var service = Local();
+        foreach (int point in new[] { 30, 31, 40, 39, 11, 60, 12, 61, 20, 69, 21, 70 })
+        {
+            Check(service.Submit(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize), "prepare expansion through real placement");
+        }
+        return service;
     }
 
     /// <summary>仅偏移当前回合的开始时间，真实提交与轮询自行判断是否用时。</summary>

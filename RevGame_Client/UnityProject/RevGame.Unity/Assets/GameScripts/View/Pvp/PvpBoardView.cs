@@ -207,7 +207,7 @@ namespace RevGame.Pvp
             _backgroundBlock.SetFloat("_Aspect", art.x / art.y);
             backgroundRenderer.SetPropertyBlock(_backgroundBlock);
         }
-        /// <summary>读取输入。</summary>
+        /// <summary>将玩家点击按棋盘着色器的格界投影，保留格内偏移用于扩张重叠色块。</summary>
         private void ReadInput(PvpService service)
         {
             PvpPanel panel = RevUI.Get<PvpPanel>();
@@ -237,7 +237,8 @@ namespace RevGame.Pvp
                 return;
             }
             Vector3 world = _camera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, 10));
-            int x = Mathf.RoundToInt(world.x), y = Mathf.RoundToInt(world.y);
+            // 与 Shader 的 floor(boardPoint + .5) 一致，半格边界也命中同一个棋格。
+            int x = Mathf.FloorToInt(world.x + .5f), y = Mathf.FloorToInt(world.y + .5f);
             int point = x >= 0 && x < 9 && y >= 0 && y < 9 ? y * 9 + x : -1;
             if (_hover != point)
             {
@@ -246,7 +247,7 @@ namespace RevGame.Pvp
             }
             if (click && point >= 0)
             {
-                service.SelectPoint(x, y);
+                service.SelectPoint(x, y, world.x - x, world.y - y);
             }
         }
         /// <summary>棋局或练习盘变更时上传格面、气口、提子预览和提示，复用棋盘现有材质与缓冲。</summary>

@@ -1045,8 +1045,8 @@ namespace RevGame.Pvp
             nextClock = clockCopy;
             return true;
         }
-        /// <summary>真实棋盘点选先交给独立练习盘，正式房间继续按座位和同步状态准入。</summary>
-        public void SelectPoint(int x, int y)
+        /// <summary>按座位与阶段接收棋盘点选。扩张共享格以点击相对格心的格距偏移区分方向。</summary>
+        public void SelectPoint(int x, int y, float offsetX = 0, float offsetY = 0)
         {
             if (Tutorial != null)
             {
@@ -1074,7 +1074,7 @@ namespace RevGame.Pvp
             int point = y * 9 + x;
             if (Core.Phase == GoPhase.Expanding)
             {
-                SelectExpansionPoint(point);
+                SelectExpansionPoint(point, offsetX, offsetY);
                 return;
             }
             if (Config.rookie && SelectedPoint != point)

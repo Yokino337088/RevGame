@@ -8,8 +8,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
         _Gold("神殿金线",Color)=(.70,.51,.24,1)
         _EyeTex("双眼图集",2D)="white" {}
         [HideInInspector] _AnalysisPoint("鸦鸦建议点",Float)=-1
-        [HideInInspector] _ExpansionPreview("扩张左下格与锚点",Vector)=(-1,-1,0,0)
-        [HideInInspector] _ExpansionCorners("可选扩张的对角点",Vector)=(-1,-1,-1,-1)
+        [HideInInspector] _ExpansionAnchor("扩张锚点格号",Float)=-1
+        [HideInInspector] _ExpansionOrigins("可选扩张的左下格号",Vector)=(-1,-1,-1,-1)
     }
     SubShader
     {
@@ -42,15 +42,17 @@ Shader "RevGame/Pvp/IvoryGoBoard"
             }
             float _ComputerPreview, _ComputerLand, _ComputerDrop;
             float _AnalysisPoint, _AnalysisStarted;
-            float4 _ExpansionPreview, _ExpansionCorners;
+            // 锚点与四个左下格使用同一行序格号。负数表示未选择或方向不可用。
+            float _ExpansionAnchor;
+            float4 _ExpansionOrigins;
             // 黑白各两行常量：左下坐标、锚点、进度，以及原四格棋色。
             float4 _ExpansionMotion[2], _ExpansionOldColors[2];
 
-            // 大棋始终以棋格为单位。圆角方形给被吞的四点留出清晰的边界。
-            float RoundedStone(float2 local, float halfSize, float roundness)
+            // 输入是整数格号。先确定行，再相减得到精确列，避免浮点取余的误差把边界格排除。
+            float2 CellCoordinates(float index)
             {
-                float2 q=abs(local)-(halfSize-roundness);
-                return length(max(q,0))+min(max(q.x,q.y),0)-roundness;
+                float row=floor((index+.25)/9);
+                return float2(index-row*9,row);
             }
 
             // 平滑并集把靠近的己方液滴连成一体，作用宽度以格距为单位。
@@ -73,13 +75,14 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 return lerp(side<1.5?dark:ivory,float3(.72,.54,.26),rim*.28);
             }
 
-            // 四格使用同一个液面坐标。敌棋收缩入中心，己棋借圆滑并集融入锚点。
+            // 四格共用以格距为单位的圆形液面。圆从锚点长到四格中心，半径接近一整格。
             float3 DrawExpansionStone(float3 col, float2 positionOnBoard, float2 origin, float side, bool dead, bool scoring)
             {
                 float2 center=origin+.5;
                 float2 local=positionOnBoard-center;
-                float extent=.916;
-                float surface=RoundedStone(local,extent,.30);
+                const float fullRadius=.973;
+                float extent=fullRadius;
+                float surface=length(local)-extent;
                 float gleam=0;
                 int slot=side<1.5?0:1;
                 float4 motion=_ExpansionMotion[slot];
@@ -88,11 +91,11 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     float age=motion.w;
                     float growth=smoothstep(0,.86,age);
                     float absorption=smoothstep(.12,.77,age);
-                    float2 anchor=float2(fmod(motion.z,9),floor(motion.z/9));
+                    float2 anchor=CellCoordinates(motion.z);
                     float2 movingCenter=lerp(anchor,center,growth);
-                    extent=lerp(.395,.916,growth);
+                    extent=lerp(.395,fullRadius,growth);
                     local=positionOnBoard-movingCenter;
-                    surface=RoundedStone(local,extent,lerp(.395,.30,growth));
+                    surface=length(local)-extent;
                     float pulse=sin(age*UNITY_PI);
                     [unroll] for(int corner=0;corner<4;corner++)
                     {
@@ -161,6 +164,67 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 return lerp(border,float3(.65,.93,1),saturate(ring*.95+diamond*breath)*reveal);
             }
 
+            // 沿用领地描边的缓慢流光。坐标为格距，clock 为秒。
+            float TerritoryFlow(float2 positionOnBoard, float clock)
+            {
+                return .65+.35*sin(clock*3-positionOnBoard.x*1.5-positionOnBoard.y);
+            }
+
+            // 以格号限定候选，与输入端按相同顺序和严格小于比较中心距离。
+            // RGBA 返回高光颜色和覆盖强度。棋格共享时在两种选择的边界留出一条细缝。
+            float4 ExpansionRegion(float2 positionOnBoard, float2 cellId, float clock)
+            {
+                float2 anchor=CellCoordinates(_ExpansionAnchor);
+                if(_ExpansionAnchor<0 || any(abs(cellId-anchor)>1))
+                {
+                    return 0;
+                }
+
+                int choice=-1;
+                float2 region=0;
+                float nearest=16, second=16;
+                [unroll] for(int i=0;i<4;i++)
+                {
+                    float origin=_ExpansionOrigins[i];
+                    float2 cornerCell=CellCoordinates(origin);
+                    float2 relative=cellId-cornerCell;
+                    if(origin>=0 && all(relative>=0) && all(relative<=1))
+                    {
+                        float2 delta=positionOnBoard-cornerCell-.5;
+                        float distance=dot(delta,delta);
+                        if(distance<nearest)
+                        {
+                            second=nearest;
+                            nearest=distance;
+                            region=delta;
+                            choice=i;
+                        }
+                        else
+                        {
+                            second=min(second,distance);
+                        }
+                    }
+                }
+                if(choice<0)
+                {
+                    return 0;
+                }
+
+                // 角编号描述锚点在方块里的位置，实际生长方向与之相反。
+                // 右上青绿、左上蓝、右下橙、左下紫。
+                float3 tint=choice==0?float3(.025,.53,.36):choice==1?float3(.12,.32,.78):
+                    choice==2?float3(.89,.35,.055):float3(.56,.16,.70);
+                float3 bright=lerp(tint,float3(1,.99,.91),.66);
+                float edge=max(abs(region.x),abs(region.y));
+                float split=smoothstep(.018,.085,second-nearest);
+                float flow=TerritoryFlow(positionOnBoard,clock);
+                float frame=Line(edge-.944,.025)*(.70+.30*flow);
+                float vein=.5+.5*sin(dot(positionOnBoard,float2(12,15))-clock*1.7);
+                float pocket=1-smoothstep(.945,1,edge);
+                float coverage=saturate(pocket*(.48+.08*vein)*(.48+.52*split)+frame*.59);
+                return float4(lerp(tint,bright,saturate(frame+.11*vein)),coverage);
+            }
+
             fixed4 frag(V input):SV_Target
             {
                 float2 boardPoint=input.uv*9-.5;
@@ -202,11 +266,17 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     border=max(border,step(.1,length(adjacent-clamp(adjacent,0,8))));
                     float contour=Line(edge-.44,.032)*border;
                     float hatch=.5+.5*sin((boardPoint.x+boardPoint.y*(cell.z<1.5?1:-1))*13-t*.9);
-                    float flow=.65+.35*sin(t*3-boardPoint.x*1.5-boardPoint.y);
+                    float flow=TerritoryFlow(boardPoint,t);
                     col=lerp(col,territory,.57+hatch*.09);
                     col=lerp(col,cell.z<1.5?float3(.25,1,.91):float3(1,.94,.54),contour*flow);
                 }
-                if(_ShowHints>.5&&cell.x<.5)
+                float4 expansion=0;
+                UNITY_BRANCH if(_ExpansionAnchor>=0)
+                {
+                    expansion=ExpansionRegion(boardPoint,id,t);
+                    col=lerp(col,expansion.rgb,expansion.a);
+                }
+                if(_ShowHints>.5&&cell.x<.5&&expansion.a<.01)
                 {
                     if(mark.z>.5)
                     {
@@ -310,18 +380,12 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 {
                     col=lerp(col,float3(.1,.56,.61),Line(edge-.46,.018)*(.65+.25*sin(t*3)));
                 }
-                if(_ExpansionPreview.y>=0)
+                // 占用格的颜色从棋子外圈读得清，锚点中央的小环也标出重叠色块。
+                if(expansion.a>0 && cell.x>.5)
                 {
-                    float anchorGlow=step(abs(index-_ExpansionPreview.y),.1)*Line(edge-.434,.023);
-                    float4 corners=1-step(.1,abs(index-_ExpansionCorners));
-                    float targetGlow=saturate(dot(corners,float4(1,1,1,1)))*max(Line(r-.23,.029),Line(edge-.421,.014)*.65);
-                    float frame=0;
-                    if(_ExpansionPreview.x>=0)
-                    {
-                        float2 origin=float2(fmod(_ExpansionPreview.x,9),floor(_ExpansionPreview.x/9));
-                        frame=Line(RoundedStone(boardPoint-origin-.5,.94,.19),.034);
-                    }
-                    col=lerp(col,float3(.28,.91,.85),saturate(anchorGlow*.75+frame*.86+targetGlow*.90));
+                    float anchorRing=abs(index-_ExpansionAnchor)<.1?Line(r-.27,.027):0;
+                    float ring=max(Line(r-.407,.022),anchorRing);
+                    col=lerp(col,lerp(expansion.rgb,float3(1,.99,.91),.29),ring*saturate(expansion.a*1.72));
                 }
                 return float4(col,1);
             }
