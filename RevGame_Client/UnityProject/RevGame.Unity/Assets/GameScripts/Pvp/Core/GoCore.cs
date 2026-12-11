@@ -16,8 +16,8 @@ namespace RevGame.Pvp
         public const int RulesVersion = 4;
         /// <summary>经典局面指纹版本，保留教学和旧棋谱的原有校验值。</summary>
         private const int ClassicRulesVersion = 2;
-        /// <summary>联机握手使用的规则版本，避免三轮与四轮扩张的双方进入同一盘。</summary>
-        public const string MatchProtocolVersion = "revgo-4";
+        /// <summary>联机握手使用的规则版本，确保双方都按免计时的扩张回合提交和重放。</summary>
+        public const string MatchProtocolVersion = "revgo-5";
         /// <summary>联机与本地人机的共同预算，仅实际落子计入，避免双端从各自配置推算出不同上限。</summary>
         public const int MatchPlacementLimit = 68;
         /// <summary>仅在第 50 个合法回合动作完成时保存一次决斗局势。停一手也是一手，数子命令不计入。</summary>
@@ -456,7 +456,7 @@ namespace RevGame.Pvp
             }
             if (reason == GoEndReason.Timeout && Phase == GoPhase.Expanding)
             {
-                return Reject("扩张超时只跳过本手。", out result);
+                return Reject("扩张阶段暂停棋钟。", out result);
             }
             Winner = Opponent(side);
             EndReason = reason;

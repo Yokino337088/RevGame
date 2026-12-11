@@ -2,7 +2,7 @@ using System;
 
 namespace RevGame.Pvp
 {
-    /// <summary>扩张点选、独立计时和动效回执均归当前围棋对局服务持有。</summary>
+    /// <summary>当前围棋对局服务持有扩张点选与动效回执。</summary>
     public sealed partial class PvpService
     {
         /// <summary>棋盘融合动画的秒数，也用于判断已经过时的表现回执。</summary>
@@ -31,10 +31,6 @@ namespace RevGame.Pvp
         internal int ExpansionCornerMask { get; private set; }
         /// <summary>已预览的方向，从左下按行编号。-1 表示尚未确认方向。</summary>
         internal int SelectedExpansionCorner { get; private set; } = -1;
-
-        /// <summary>扩张独立倒计时，仅扩张阶段显示，普通棋钟保持上一手结余。</summary>
-        internal int ExpansionSecondsLeft => Core?.Phase == GoPhase.Expanding
-            ? (int)Math.Ceiling(Math.Max(0, GoCore.ExpansionTimeMs / 1000.0 - (_clock.Elapsed.TotalSeconds - _turnStarted))) : 0;
 
         /// <summary>每次提交或重放后清除方向缓存，换局时同时释放上一局的动效快照。</summary>
         private void ClearExpansionSelection()
@@ -131,7 +127,7 @@ namespace RevGame.Pvp
             return anchor >= 0 && Math.Abs(dx) == 1 && Math.Abs(dy) == 1;
         }
 
-        /// <summary>没有合法方向即自动跳过，或在本方独立计时耗尽时提交跳过动作。</summary>
+        /// <summary>只有当前棋手无任何合法方向时才自动跳过，等待中的合法选择由棋手提交。</summary>
         private void PollExpansion()
         {
             if (Core?.Phase != GoPhase.Expanding || !CanAct ||
@@ -145,7 +141,7 @@ namespace RevGame.Pvp
                 _expansionChoiceCore = Core;
                 _expansionHasChoice = Core.HasLegalExpansion(Core.Turn);
             }
-            if (!_expansionHasChoice || ExpansionSecondsLeft == 0)
+            if (!_expansionHasChoice)
             {
                 SubmitActor(GoAction.SkipExpansion, Core.Turn);
             }

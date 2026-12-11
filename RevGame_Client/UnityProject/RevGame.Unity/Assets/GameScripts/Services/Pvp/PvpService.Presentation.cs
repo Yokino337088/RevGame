@@ -367,7 +367,7 @@ namespace RevGame.Pvp
                 if (Core.Phase == GoPhase.Expanding)
                 {
                     return "第 " + (Core.MoveNumber + 1) + " 手 · " + (Core.Turn == GoSide.Black ? "黑方" : "白方")
-                        + "扩张 · " + ExpansionSecondsLeft + " 秒";
+                        + "扩张";
                 }
                 string limit = Core.PlacementLimit > 0 ? " · 落子 " + Core.PlacementCount + "/" + Core.PlacementLimit : "";
                 string nextGrowth = Core.NextExpansionMove > 0 ? " · 第 " + Core.NextExpansionMove + " 手扩张" : "";

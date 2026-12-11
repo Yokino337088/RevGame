@@ -8,9 +8,6 @@ namespace RevGame.Pvp
         /// <summary>三轮扩张的起始手号。每轮占用起始手及下一手，双方各操作一次。</summary>
         private static readonly int[] ExpansionStarts = { 13, 28, 58 };
 
-        /// <summary>一方选择扩张的独立时限（毫秒），不消耗普通棋钟。</summary>
-        public const int ExpansionTimeMs = 10000;
-
         /// <summary>当前存活大棋的左下格。颜色仍按占用的四个点记录在正式棋盘中。</summary>
         private GoPointSet _largeOrigins;
 
@@ -50,13 +47,6 @@ namespace RevGame.Pvp
         public static bool IsTurnAction(GoAction action)
         {
             return action == GoAction.Play || action == GoAction.Pass || IsExpansionAction(action);
-        }
-
-        /// <summary>扩张记录可用于恢复独立计时，但不允许扩张决定在期限结束后提交。</summary>
-        public static bool IsExpansionTimeValid(GoAction action, long elapsedMs)
-        {
-            return elapsedMs >= 0 && elapsedMs <= ExpansionTimeMs &&
-                (action != GoAction.Expand || elapsedMs < ExpansionTimeMs);
         }
 
         /// <summary>以两位角编号计算左下格。角为 0、1、2、3 时分别表示锚点在左下、右下、左上、右上。</summary>

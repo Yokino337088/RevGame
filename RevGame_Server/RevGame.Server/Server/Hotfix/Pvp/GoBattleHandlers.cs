@@ -55,17 +55,18 @@ public sealed class G2B_GoBatchRequestHandler : AddressRPC<Scene, G2B_GoBatchReq
             response.Reason = "落子不符合棋规或局面指纹不一致，请重新同步。";
             return;
         }
+        var action = (GoAction)step.Kind;
+        // 玩家可以不限时选择，扩张和跳过指令都以零毫秒同步，防止两端棋钟分歧。
+        if (GoCore.IsExpansionAction(action) && step.ElapsedMs != 0)
+        {
+            response.Reason = "扩张指令的棋钟用时必须为零。";
+            return;
+        }
         var next = board;
         if (room != null)
         {
             next = room.Scratch ??= board.CreateEmptyReplay();
             next.CopyPositionFrom(board);
-        }
-        var action = (GoAction)step.Kind;
-        if (GoCore.IsExpansionAction(action) && !GoCore.IsExpansionTimeValid(action, step.ElapsedMs))
-        {
-            response.Reason = "扩张时间已结束，请跳过本手。";
-            return;
         }
         // 草稿可被本次写入。规则或结果指纹无法通过时，仍从上次确认的棋盘继续。
         if (!next.TryApply(action, (GoSide)step.Side, step.X, step.Y, out _) ||

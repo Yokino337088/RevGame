@@ -909,18 +909,9 @@ namespace RevGame.Pvp
                 Status = "当前座位不能操作";
                 return false;
             }
+            // 扩张和跳过与数子相同，不消耗棋钟，棋谱的用时字段固定为零。
             bool timedAction = action == GoAction.Play || action == GoAction.Pass || action == GoAction.Timeout;
             long elapsed = timedAction && Core.Phase == GoPhase.Playing ? (long)(Math.Max(0, _clock.Elapsed.TotalSeconds - _turnStarted) * 1000) : 0;
-            if (GoCore.IsExpansionAction(action) && Core.Phase == GoPhase.Expanding)
-            {
-                elapsed = Math.Min(GoCore.ExpansionTimeMs, (long)(Math.Max(0, _clock.Elapsed.TotalSeconds - _turnStarted) * 1000));
-                if (elapsed == GoCore.ExpansionTimeMs)
-                {
-                    // 倒计时刚结束的点击也按跳过提交，不能比轮询先抢到过期扩张。
-                    action = GoAction.SkipExpansion;
-                    x = y = -1;
-                }
-            }
             if (timedAction && Core.Phase == GoPhase.Playing && side == Core.Turn && _goClock.IsTimedOut(side, elapsed / 1000.0))
             {
                 // 点击恰好落在读秒结束的一帧也只能认超时，不允许先落子、再在下一帧判断结束。
@@ -1034,17 +1025,9 @@ namespace RevGame.Pvp
                     return false;
                 }
             }
-            else if (GoCore.IsExpansionAction(action))
-            {
-                if (!GoCore.IsExpansionTimeValid(action, move.elapsedMs))
-                {
-                    reason = "扩张独立计时数据无效";
-                    return false;
-                }
-            }
             else if (move.elapsedMs != 0)
             {
-                reason = "数子、认输等非计时动作不能修改思考时间";
+                reason = "扩张、数子等非计时动作不能修改棋钟";
                 return false;
             }
             // 结果指纹也在副本上校验，失败不能把真实棋局推进半步。

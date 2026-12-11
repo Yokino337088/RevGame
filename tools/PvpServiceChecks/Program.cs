@@ -45,6 +45,7 @@ internal static class Program
         }
         await AgentChecks.Run();
         TacticalSearchChecks.Run();
+        CheckExpansionThinking();
         PvpService service = Local();
         ExpireTurn(service);
         Check(service.Submit(GoAction.Play, 4, 4), "expired click accepted as terminal action");
@@ -248,11 +249,60 @@ internal static class Program
         return service;
     }
 
-    private static void ExpireTurn(PvpService service)
+    /// <summary>模拟选好方向后长考、两席完成扩张，以及普通棋钟重新开始计时。</summary>
+    private static void CheckExpansionThinking()
+    {
+        using var service = Local();
+        foreach (int point in new[] { 30, 31, 40, 39, 11, 60, 12, 61, 20, 69, 21, 70 })
+        {
+            Check(service.Submit(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize), "prepare expansion through real placement");
+        }
+
+        Check(service.Core.Phase == GoPhase.Expanding && service.Core.MoveNumber == 12, "black expansion begins on hand thirteen");
+        string blackClock = service.ClockText(GoSide.Black);
+        string whiteClock = service.ClockText(GoSide.White);
+        service.SelectPoint(3, 3);
+        service.SelectPoint(4, 4);
+        Check(service.SelectedExpansionCorner == 0, "legal direction can be previewed");
+        ulong before = service.Core.StateHash;
+        ExpireTurn(service, 120);
+        service.Poll();
+        Check(service.Core.MoveNumber == 12 && service.Core.StateHash == before && service.SelectedExpansionCorner == 0,
+            "long thinking preserves the pending hand and preview");
+        Check(service.ClockText(GoSide.Black) == blackClock && service.ClockText(GoSide.White) == whiteClock,
+            "both game clocks stay frozen while the black player thinks");
+
+        // 远端用时字段必须为零，拒绝后可继续提交同一个合法扩张。
+        GoCore expanded = service.Core.Clone();
+        Check(expanded.TryApply(GoAction.Expand, GoSide.Black, 30, 0, out _), "prepare authoritative expansion hash");
+        var nonzeroTime = new PvpMove { sequence = 13, side = (int)GoSide.Black, kind = (int)GoAction.Expand,
+            x = 30, y = 0, elapsedMs = 5000, before = before.ToString(), after = expanded.StateHash.ToString() };
+        bool accepted = (bool)typeof(PvpService).GetMethod("ApplyMove", Private).Invoke(service, new object[] { nonzeroTime, null });
+        Check(!accepted && service.Core.StateHash == before, "expansion cannot inject elapsed clock time");
+        service.SelectPoint(4, 4);
+        Check(service.Core.MoveNumber == 13 && service.Core.StateHash == expanded.StateHash &&
+            service.Moves[12].kind == (int)GoAction.Expand && service.Moves[12].elapsedMs == 0,
+            "original selection still confirms with zero clock time");
+
+        ExpireTurn(service, 120);
+        service.Poll();
+        Check(service.Core.Phase == GoPhase.Expanding && service.Core.MoveNumber == 13 &&
+            service.ClockText(GoSide.Black) == blackClock && service.ClockText(GoSide.White) == whiteClock,
+            "white also has unlimited thinking time with both clocks frozen");
+        Check(service.Submit(GoAction.SkipExpansion) && service.Moves[13].elapsedMs == 0 &&
+            service.Core.Phase == GoPhase.Playing && service.Core.MoveNumber == 14,
+            "explicit skip resumes ordinary play on hand fifteen");
+        ExpireTurn(service, 120);
+        service.Poll();
+        Check(service.Core.EndReason == GoEndReason.Timeout, "ordinary turns still apply the game clock");
+    }
+
+    /// <summary>仅偏移当前回合的开始时间，真实提交与轮询自行判断是否用时。</summary>
+    private static void ExpireTurn(PvpService service, double seconds = 3)
     {
         // 测试只改变业务使用的“本手开始时间”，不修改棋盘或时钟余额，真实 Submit/Poll 负责判定。
         Stopwatch clock = (Stopwatch)typeof(PvpService).GetField("_clock", Private).GetValue(service);
-        typeof(PvpService).GetField("_turnStarted", Private).SetValue(service, clock.Elapsed.TotalSeconds - 3);
+        typeof(PvpService).GetField("_turnStarted", Private).SetValue(service, clock.Elapsed.TotalSeconds - seconds);
     }
 
     private static void Check(bool condition, string name)

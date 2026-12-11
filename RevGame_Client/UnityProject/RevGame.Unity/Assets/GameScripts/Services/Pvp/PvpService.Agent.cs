@@ -320,15 +320,10 @@ namespace RevGame.Pvp
                         _agentPosition = GoAgentPosition.Create(Core, side);
                     }
                     _requestStarted = _clock.Elapsed.TotalSeconds;
-                    // 留出提交与同步余量。读秒较短时主动回退，不能因扩大网络等待而白送超时负。
+                    // 普通落子要留出提交时间。扩张的棋钟暂停，模型请求仍按自身等待预算回退。
                     _decisionBudget = Core.Phase == GoPhase.Playing
                         ? Math.Min(DecisionDeadlineSeconds, Math.Max(.05, _goClock.PeekRemaining(side, _requestStarted - _turnStarted) * .8))
                         : DecisionDeadlineSeconds;
-                    if (Core.Phase == GoPhase.Expanding)
-                    {
-                        // 普通棋钟冻结，只从本次扩张的剩余秒数中分配模型等待时间，并留出回退余量。
-                        _decisionBudget = Math.Max(.05, (GoCore.ExpansionTimeMs / 1000.0 - (_requestStarted - _turnStarted)) * .8);
-                    }
                     _requestGeneration = _agentGeneration;
                     _requestSide = side;
                     _agentRequest = AgentRequestFactory(AgentSettings, _agentPosition);
