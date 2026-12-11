@@ -10,6 +10,7 @@ Shader "RevGame/Pvp/IvoryGoBoard"
         [HideInInspector] _AnalysisPoint("鸦鸦建议点",Float)=-1
         [HideInInspector] _ExpansionAnchor("扩张锚点格号",Float)=-1
         [HideInInspector] _ExpansionOrigins("可选扩张的左下格号",Vector)=(-1,-1,-1,-1)
+        [HideInInspector] _ExpansionAdvice("建议左下格与推荐棋格",Vector)=(-1,-1,0,0)
     }
     SubShader
     {
@@ -45,6 +46,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
             // 锚点与四个左下格使用同一行序格号。负数表示未选择或方向不可用。
             float _ExpansionAnchor;
             float4 _ExpansionOrigins;
+            // x、y 为同一条已校验建议的左下格、锚点格。负数关闭标记。
+            float4 _ExpansionAdvice;
             // 黑白各两行常量：左下坐标、锚点、进度，以及原四格棋色。
             float4 _ExpansionMotion[2], _ExpansionOldColors[2];
 
@@ -172,8 +175,9 @@ Shader "RevGame/Pvp/IvoryGoBoard"
 
             // 以格号限定候选，与输入端按相同顺序和严格小于比较中心距离。
             // RGBA 返回高光颜色和覆盖强度。棋格共享时在两种选择的边界留出一条细缝。
-            float4 ExpansionRegion(float2 positionOnBoard, float2 cellId, float clock)
+            float4 ExpansionRegion(float2 positionOnBoard, float2 cellId, float clock, out float chosenOrigin)
             {
+                chosenOrigin=-1;
                 float2 anchor=CellCoordinates(_ExpansionAnchor);
                 if(_ExpansionAnchor<0 || any(abs(cellId-anchor)>1))
                 {
@@ -198,6 +202,7 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                             nearest=distance;
                             region=delta;
                             choice=i;
+                            chosenOrigin=origin;
                         }
                         else
                         {
@@ -223,6 +228,47 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 float pocket=1-smoothstep(.945,1,edge);
                 float coverage=saturate(pocket*(.48+.08*vein)*(.48+.52*split)+frame*.59);
                 return float4(lerp(tint,bright,saturate(frame+.11*vein)),coverage);
+            }
+
+            // 以格距计算四角星芒。每一角错开呼吸，亮起和退去都保留平滑过渡。
+            float AdviceSpark(float2 region, float clock)
+            {
+                float2 quadrant=sign(region);
+                float2 offset=abs(region-quadrant*.786);
+                float pulse=.5+.5*sin(clock*2.48+dot(quadrant,float2(1.47,2.21)));
+                float ray=min(offset.x+offset.y*3.8,offset.y+offset.x*3.8);
+                return (1-smoothstep(.023,.127,ray))*smoothstep(.24,.92,pulse);
+            }
+
+            // 低速呼吸改变强度。暗金底、双边光和沿边流动的高光让金框在象牙色棋盘上看得清。
+            float3 DrawExpansionAdvice(float3 col, float2 positionOnBoard, float clock)
+            {
+                float2 center=CellCoordinates(_ExpansionAdvice.x)+.5;
+                float2 region=positionOnBoard-center;
+                float edge=max(abs(region.x),abs(region.y));
+                if(edge>=1)
+                {
+                    return col;
+                }
+
+                float breath=.70+.30*sin(clock*2.36);
+                float inner=1-smoothstep(.875,.992,edge);
+                float rim=Line(edge-.945,.022);
+                float innerRim=Line(edge-.865,.009);
+                float flow=pow(saturate(.5+.5*sin(dot(region,float2(6.1,-4.7))-clock*3.7)),4);
+                float aura=exp(-abs(edge-.933)*13)*inner;
+                float glint=AdviceSpark(region,clock);
+
+                // 远角的单个箭头沿锚点向区域中心的方向指引，不盖掉棋子的主体。
+                float2 direction=sign(center-CellCoordinates(_ExpansionAdvice.y));
+                float2 arrow=region-direction*.64;
+                float forward=dot(arrow,direction)*.7071;
+                float across=abs(dot(arrow,float2(-direction.y,direction.x)))*.7071;
+                float arrowInk=Line(forward+across,.023)*(1-smoothstep(.135,.205,across));
+                col=lerp(col,float3(.66,.32,.035),inner*(.17+.16*breath));
+                col=lerp(col,float3(.98,.58,.07),saturate(aura*.53+innerRim*.48)*breath);
+                float sheen=saturate(rim*(.65+.35*flow)+glint*.89+arrowInk*.91);
+                return lerp(col,lerp(float3(1,.73,.19),float3(1,.99,.78),saturate(flow+glint)),sheen*(.84+.16*breath));
             }
 
             fixed4 frag(V input):SV_Target
@@ -271,9 +317,10 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     col=lerp(col,cell.z<1.5?float3(.25,1,.91):float3(1,.94,.54),contour*flow);
                 }
                 float4 expansion=0;
+                float chosenOrigin=-1;
                 UNITY_BRANCH if(_ExpansionAnchor>=0)
                 {
-                    expansion=ExpansionRegion(boardPoint,id,t);
+                    expansion=ExpansionRegion(boardPoint,id,t,chosenOrigin);
                     col=lerp(col,expansion.rgb,expansion.a);
                 }
                 if(_ShowHints>.5&&cell.x<.5&&expansion.a<.01)
@@ -386,6 +433,23 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     float anchorRing=abs(index-_ExpansionAnchor)<.1?Line(r-.27,.027):0;
                     float ring=max(Line(r-.407,.022),anchorRing);
                     col=lerp(col,lerp(expansion.rgb,float3(1,.99,.91),.29),ring*saturate(expansion.a*1.72));
+                }
+
+                UNITY_BRANCH if(_ExpansionAdvice.x>=0)
+                {
+                    // 锚点未选中时标全范围。选中后金色只覆盖真正能点中推荐方向的色块。
+                    if(_ExpansionAnchor<0 || abs(chosenOrigin-_ExpansionAdvice.x)<.1)
+                    {
+                        col=DrawExpansionAdvice(col,boardPoint,t);
+                    }
+                    if(abs(index-_ExpansionAdvice.y)<.1)
+                    {
+                        float breath=.67+.33*sin(t*2.36);
+                        float coreRing=Line(r-.315,.018);
+                        float haloRing=Line(r-.424,.024)*breath;
+                        col=lerp(col,float3(1,.66,.12),saturate(coreRing*.88+haloRing*.96));
+                        col=lerp(col,float3(1,.96,.72),Line(r-.315,.007)*(.65+.35*breath));
+                    }
                 }
                 return float4(col,1);
             }

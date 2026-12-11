@@ -171,6 +171,13 @@ internal static class PvpAgentChecks
         service.AnalysisRequestFactory = DeepSeekGoRequest.StartAnalysis;
     }
 
+    /// <summary>扩张建议复验只替换隔离局的请求边界。正式解析和棋盘、鸦鸦显示沿正常入口执行。</summary>
+    internal static void InstallExpansionAdvice(PvpService service)
+    {
+        service.AgentRequestFactory = (_, _) => new Response { Content = "{\"actionId\":\"expand_30_0\"}" };
+        service.ConfigureAgent("expansion-advice-fixture-not-a-real-key", "fixture", true);
+    }
+
     /// <summary>固定白方与建议响应，真实候选、提交、回合和计分仍由正式代码处理。</summary>
     public static void InstallPresentation(PvpService service, bool rejectHint)
     {

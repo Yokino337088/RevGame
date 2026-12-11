@@ -133,6 +133,8 @@ namespace RevGame.Bootstrap
                 "pvp.enter",
                 "pvp.expansion-agent-check",
                 "pvp.expansion-fixture",
+                "pvp.expansion-hint-fixture",
+                "pvp.expansion-hint",
                 "pvp.expansion-state",
                 "pvp.force-score-local",
                 "pvp.kcp-long-opponent",

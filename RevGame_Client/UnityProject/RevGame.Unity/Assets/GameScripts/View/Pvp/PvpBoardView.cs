@@ -170,6 +170,7 @@ namespace RevGame.Pvp
             _boardBlock.SetFloat("_ComputerLand", live ? service.ComputerLandingPoint : -1);
             _boardBlock.SetFloat("_ComputerDrop", Mathf.Clamp01(service.ComputerLandingAge / PvpService.LandingSeconds));
             TickExpansionMotion(service);
+            BindExpansionAdvice(service);
             BindEyeTexture();
             boardRenderer.SetPropertyBlock(_boardBlock);
         }

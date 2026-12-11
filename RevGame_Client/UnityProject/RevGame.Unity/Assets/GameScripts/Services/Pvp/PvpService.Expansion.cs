@@ -31,12 +31,40 @@ namespace RevGame.Pvp
         private bool _expansionHasChoice;
         /// <summary>当前锚点可选的四个角，以低四位分别标记。</summary>
         internal int ExpansionCornerMask { get; private set; }
+        /// <summary>已经发起过扩张建议的棋面，避免一手内重复自动请求。</summary>
+        private GoCore _expansionAdviceAttempt;
+        /// <summary>本手经规则验证的建议范围，仅供棋盘和鸦鸦显示。</summary>
+        private GoExpansion? _expansionHint;
+
+        /// <summary>同步正常时返回当前建议。短暂心跳不撤下高光，提交待确认、换手或断线时隐藏。</summary>
+        internal GoExpansion? ExpansionHint
+        {
+            get
+            {
+                if (!_expansionHint.HasValue || Core?.Phase != GoPhase.Expanding || _awaiting || AgentControlsHumanSeat || !IsHumanTurn())
+                {
+                    return null;
+                }
+                string block = RoomBlockReason();
+                return block.Length == 0 || block == "request_pending" ? _expansionHint : null;
+            }
+        }
+
+        /// <summary>从锚点在四格里的位置反推生长方向，供鸦鸦台词直接填入。</summary>
+        internal string ExpansionHintDirection => ExpansionHint is GoExpansion hint ? (hint.Anchor - hint.Origin) switch
+        {
+            0 => "右上",
+            1 => "左上",
+            GoCore.BoardSize => "右下",
+            _ => "左下"
+        } : "";
 
         /// <summary>每次提交或重放后清除方向缓存，换局时同时释放上一局的动效快照。</summary>
         private void ClearExpansionSelection()
         {
             ExpansionCornerMask = 0;
             _expansionChoiceCore = null;
+            _expansionAdviceAttempt = null;
         }
 
         /// <summary>全量同步或换局只展示当前棋面，不能把旧局面的动效补播到新局。</summary>
@@ -105,7 +133,7 @@ namespace RevGame.Pvp
             Revision++;
         }
 
-        /// <summary>只有当前棋手无任何合法方向时才自动跳过，等待中的合法选择由棋手提交。</summary>
+        /// <summary>无合法方向时跳过。支持自动分析的对局在授权后可每手请求一次扩张建议，提交仍归当前棋手。</summary>
         private void PollExpansion()
         {
             if (Core?.Phase != GoPhase.Expanding || !CanAct ||
@@ -122,7 +150,26 @@ namespace RevGame.Pvp
             if (!_expansionHasChoice)
             {
                 SubmitActor(GoAction.SkipExpansion, Core.Turn);
+                return;
             }
+            if (AnalysisMode && HintsVisible && AgentSettings.Ready && !ReferenceEquals(_expansionAdviceAttempt, Core) &&
+                _clock.Elapsed.TotalSeconds >= _cooldownUntil && _clock.Elapsed.TotalSeconds - _turnStarted >= AnalysisQuietSeconds)
+            {
+                RequestHint();
+            }
+        }
+
+        /// <summary>复核云端或本地选择，把锚点、方向和覆盖范围作为只读建议发布。</summary>
+        private bool TryPublishExpansionHint(int anchor, int corner, string source)
+        {
+            if (!Core.TryPreviewExpansion(Core.Turn, anchor, corner, out GoExpansion hint, out _))
+            {
+                return false;
+            }
+            _expansionHint = hint;
+            PublishHint(source, 0);
+            HintsVisible = true;
+            return true;
         }
 
         /// <summary>本地电脑和云端失败回退共用合法选择，仍沿正常命令入口提交。</summary>

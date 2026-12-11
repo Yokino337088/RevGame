@@ -280,8 +280,8 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>刷新匹配反馈。</summary>
-        private void RefreshMatchFeedback(PvpService service, bool playing)
+        /// <summary>普通落子和扩张均交付鸦鸦提示，其它阶段清理气泡和立绘。</summary>
+        private void RefreshMatchFeedback(PvpService service, bool showSpeech)
         {
             GoCore core = service.Core;
             if (!_battleVisible || core == null || _yayaLines == null)
@@ -313,8 +313,8 @@ namespace RevGame.Pvp
             }
             RefreshSounds(service, core);
 
-            Show(_portrait.gameObject, playing);
-            if (playing)
+            Show(_portrait.gameObject, showSpeech);
+            if (showSpeech)
             {
                 RefreshSpeech(service, starting);
             }
@@ -350,14 +350,20 @@ namespace RevGame.Pvp
             }
             string cue = "";
             string point = "";
-            if (starting && service.IsComputerGame)
+            string direction = "";
+            if (starting && service.IsComputerGame && service.Core.Phase == GoPhase.Playing)
             {
                 cue = "Opening";
             }
             else if (_hintVersion != service.HintRevision)
             {
                 cue = service.HintSource;
-                if (service.SuggestionCount > 0)
+                if (service.ExpansionHint is GoExpansion expansion)
+                {
+                    point = PvpService.FormatPoint(expansion.Anchor % GoCore.BoardSize, expansion.Anchor / GoCore.BoardSize);
+                    direction = service.ExpansionHintDirection;
+                }
+                else if (service.SuggestionCount > 0)
                 {
                     var hint = service.Suggestions[0];
                     point = PvpService.FormatPoint(hint.X, hint.Y);
@@ -368,7 +374,7 @@ namespace RevGame.Pvp
                 cue = service.SpeechCue;
                 point = service.SpeechPoint;
             }
-            else if (service.IsComputerGame && Time.unscaledTime >= _nextTaunt && !_bubble.gameObject.activeSelf)
+            else if (service.Core.Phase == GoPhase.Playing && service.IsComputerGame && Time.unscaledTime >= _nextTaunt && !_bubble.gameObject.activeSelf)
             {
                 cue = "Taunt";
             }
@@ -378,18 +384,18 @@ namespace RevGame.Pvp
             {
                 _analysisSpeech = false;
                 _hintSpeech = cue.StartsWith("Hint", StringComparison.Ordinal);
-                ShowYayaLine(cue, point);
+                ShowYayaLine(cue, point, direction);
             }
         }
 
-        /// <summary>自动和手动建议使用同一气泡，整行读取停留时间和表情，坐标只填入最终着手。</summary>
-        private void ShowYayaLine(string cue, string point)
+        /// <summary>共用气泡显示建议，从 Excel 取停留时间与表情，填入已验证的坐标和扩张方向。</summary>
+        private void ShowYayaLine(string cue, string point, string direction = "")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             LastCue = cue;
 #endif
             var line = _yayaLines.Take(cue);
-            Set(_speech, line.Line.Replace("{point}", point));
+            Set(_speech, line.Line.Replace("{point}", point).Replace("{direction}", direction));
             // 用当前宽度测量换行后的正文。从底边向上留空间，台词再长也维持固定字号。
             var bubbleRect = (RectTransform)_bubble.transform;
             float height = Mathf.Ceil(_speech.preferredHeight + _speech.rectTransform.offsetMin.y - _speech.rectTransform.offsetMax.y);

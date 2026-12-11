@@ -70,3 +70,7 @@
 67	TutorialFinish	人机和联机，双方连续停手或累计落子满 68 手时会自动计分。新手场可以先选点再确认。去下一盘吧，忘了就来问本鸦。	6	26
 68	TutorialExpansion	第13手暂停落子。先点亮着的黑棋，再点右上青绿色区域里的任意一格。吞掉两颗白棋，把黑棋合成占四格的大圆棋。	6	8
 69	TutorialExpansionSkip	第14手轮到白棋。扩张时棋钟暂停，可以慢慢选。现在按「跳过扩张」，第15手恢复落子。后两轮在第28、29手和第58、59手。	6	3
+70	HintExpansionThinking	大肥鱼在看哪颗棋值得放大。鸦鸦先数数四周的白棋。	4	2
+71	HintExpansionCloud	大肥鱼建议选 {point} 的棋，向{direction}扩张。先点金圈里的棋，再点金色区域确认。	5.6	8
+72	HintExpansionLocal	鸦鸦建议选 {point} 的棋，向{direction}扩张。先点金圈，再点金色区域确认。	5.6	3
+73	HintExpansionSkip	这手找不到合法的扩张方向，鸦鸦建议跳过。	4	14

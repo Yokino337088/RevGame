@@ -172,10 +172,11 @@ internal static class AgentChecks
         indexed = GoAgentPosition.Create(indexedCore, GoSide.White);
         Assert(Array.IndexOf(indexed.CopyActionIds(), "play_4_4") < 0, "当前候选排除已占位置");
         CheckExpansionAgent();
+        CheckExpansionAdvice();
         Console.WriteLine("PASS: Agent 人机闭环、权限、取消、单请求、非法输出、本地回退、候选隔离。");
     }
 
-    /// <summary>从正式人机入口进入第 14 手，用 HTTP 边界替身验证代理选择的扩张索引确实提交。</summary>
+    /// <summary>覆盖玩家第十三手自动建议和电脑第十四手自主扩张，两者的授权与提交分别核对。</summary>
     private static void CheckExpansionAgent()
     {
         using var service = new PvpService();
@@ -186,11 +187,17 @@ internal static class AgentChecks
         int[] white = { 31, 39, 60, 61, 69, 70 };
         int reply = 0;
         int requestedExpansion = 0;
+        int adviceRequests = 0;
         service.AgentRequestFactory = (_, position) =>
         {
             string[] ids = position.CopyActionIds();
             if (position.Prompt.Contains("阶段=Expanding"))
             {
+                if (position.Prompt.Contains("这是给玩家的扩张建议"))
+                {
+                    adviceRequests++;
+                    return new Response { Content = "{\"actionId\":\"expand_30_0\"}" };
+                }
                 Assert(position.Prompt.Contains("左下(6,6)") && Array.FindIndex(ids, id => id.StartsWith("play_")) < 0,
                     "扩张请求只带合法扩张与跳过候选");
                 requestedExpansion++;
@@ -211,11 +218,57 @@ internal static class AgentChecks
             Program.FinishComputerPreview(service);
         }
 
-        Assert(service.Core.MoveNumber == 12 && service.Submit(GoAction.Expand, 30, 0), "第 13 手由玩家扩张");
+        Program.ExpireTurn(service, 2);
+        service.Poll();
+        service.Poll();
+        Assert(adviceRequests == 1 && service.Core.MoveNumber == 12 && service.ExpansionHint?.Anchor == 30,
+            "授权人机局的一手自动建议只发一次，仍等待玩家提交");
+        Assert(service.Submit(GoAction.Expand, 30, 0), "第 13 手由玩家扩张");
         service.Poll();
         Assert(requestedExpansion == 1 && service.Core.MoveNumber == 14 && service.Core.PlacementCount == 12
             && service.Core.Phase == GoPhase.Playing && service.Core.LargeStoneOriginAt(70) == 60 &&
             service.Moves[^1].kind == (int)GoAction.Expand, "第 14 手模型选择大棋，第 15 手恢复落子");
+    }
+
+    /// <summary>通过真实手动入口验证合法候选、鸦鸦方向、错误回复回退和换手清理。</summary>
+    private static void CheckExpansionAdvice()
+    {
+        using var service = Program.ExpansionFixture();
+        Assert(service.ConfigureAgent("expansion-advice-fixture", "fixture", true), "扩张建议用假凭据启用");
+        Assert(service.RoomSnapshot.HintLabel == "扩张建议" && service.RoomSnapshot.Allows(PvpRoomAction.Hint),
+            "扩张时的房间快照启用建议按钮");
+        ulong before = service.Core.StateHash;
+        Response pending = null;
+        service.AgentRequestFactory = (_, position) =>
+        {
+            string[] ids = position.CopyActionIds();
+            Assert(position.Prompt.Contains("这是给玩家的扩张建议") && Array.IndexOf(ids, "expand_30_0") >= 0 &&
+                Array.TrueForAll(ids, id => id.StartsWith("expand_", StringComparison.Ordinal)),
+                "有合法方向时，给玩家的候选都是扩张");
+            return pending = new Response { Content = "{\"actionId\":\"expand_30_0\"}" };
+        };
+        service.RequestHint();
+        Assert(service.HintPending && service.HintSource == "HintExpansionThinking", "手动按钮发起扩张请求");
+        service.Poll();
+        Assert(service.HintSource == "HintExpansionCloud" && service.ExpansionHint?.Anchor == 30 &&
+            service.ExpansionHint?.Origin == 30 && service.ExpansionHintDirection == "右上" && pending.Disposed,
+            "云端候选给出正确棋子、2×2 区域和方向");
+        Assert(service.Core.StateHash == before && service.Moves.Count == 12 && service.SelectedPoint == -1,
+            "建议仅显示，棋谱和玩家的点选保持原值");
+
+        service.AgentRequestFactory = (_, _) => new Response { Content = "{\"actionIndex\":999}" };
+        service.RequestHint();
+        service.Poll();
+        Assert(service.HintSource == "HintExpansionLocal" && service.ExpansionHint.HasValue && service.Core.StateHash == before,
+            "非法模型索引回退到同盘面的本地合法建议");
+
+        service.AgentRequestFactory = (_, _) => pending = new Response { Done = false };
+        service.RequestHint();
+        Assert(service.Submit(GoAction.SkipExpansion) && pending.Disposed, "玩家提交后释放未完成的旧建议");
+        pending.Done = true;
+        service.Poll();
+        Assert(service.ExpansionHint == null && string.IsNullOrEmpty(service.HintSource) && service.Moves.Count == 13,
+            "换手后旧回复不能显示高光，也不能替玩家扩张");
     }
 
     /// <summary>等待真实 Windows DPAPI 存储回执，损坏记录必须被拒绝，最后清理独立槽。</summary>

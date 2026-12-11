@@ -22,10 +22,16 @@ namespace RevGame.Pvp
         private static readonly int ExpansionOriginsId = Shader.PropertyToID("_ExpansionOrigins");
         /// <summary>当前选中的扩张锚点格号，负数表示未选择。</summary>
         private static readonly int ExpansionAnchorId = Shader.PropertyToID("_ExpansionAnchor");
+        /// <summary>扩张建议的左下格与被圈出的棋子格号，分别写入向量的 x、y。</summary>
+        private static readonly int ExpansionAdviceId = Shader.PropertyToID("_ExpansionAdvice");
+        /// <summary>当前实际传给棋盘 Shader 的建议位置，负数表示高光已关闭。</summary>
+        private Vector4 _visibleExpansionAdvice = new Vector4(-1, -1, 0, 0);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>实际绑定了带扩张属性的棋盘材质，供真资源包与画面检查核对。</summary>
         internal bool ExpansionShaderReady => ShaderReady && boardRenderer.sharedMaterial.HasProperty(ExpansionOriginsId);
+        /// <summary>验收可读到实际上传的高光锚点，隐藏或退场时返回 -1。</summary>
+        internal int VisibleExpansionAdviceAnchor => isActiveAndEnabled ? (int)_visibleExpansionAdvice.y : -1;
 
         /// <summary>只读返回棋盘上实际送给着色器的进度，供关键帧和离场测试验证。</summary>
         internal float ExpansionProgress(GoSide side)
@@ -56,6 +62,18 @@ namespace RevGame.Pvp
             }
             _boardBlock.SetVector(ExpansionOriginsId, origins);
             _boardBlock.SetFloat(ExpansionAnchorId, anchor);
+        }
+
+        /// <summary>只标示当前手的建议。玩家选中另一颗棋时让金色标记退开，留下那颗棋自己的四色点选区。</summary>
+        private void BindExpansionAdvice(PvpService service)
+        {
+            _visibleExpansionAdvice = new Vector4(-1, -1, 0, 0);
+            if (service.HintsVisible && service.ExpansionHint is GoExpansion hint &&
+                (service.SelectedPoint < 0 || service.SelectedPoint == hint.Anchor))
+            {
+                _visibleExpansionAdvice = new Vector4(hint.Origin, hint.Anchor, 0, 0);
+            }
+            _boardBlock.SetVector(ExpansionAdviceId, _visibleExpansionAdvice);
         }
 
         /// <summary>接收已同步的扩张快照。每席各占一组常量，只有活动短动画需要修改进度。</summary>

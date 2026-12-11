@@ -158,8 +158,14 @@ namespace RevGame.Pvp
             private set;
         }
 
-        /// <summary>建议遵循与快照一致的阶段、托管和玩家回合条件。</summary>
-        public bool CanRequestHint => CanAct && !AgentControlsHumanSeat && Core.Phase == GoPhase.Playing && IsHumanTurn();
+        /// <summary>普通行棋和扩张都可请求只读建议，沿用当前玩家回合及房间门禁。</summary>
+        public bool CanRequestHint => CanAct && IsHintTurn();
+
+        /// <summary>判定业务阶段和棋手，供请求及等待中的回执共同核对。</summary>
+        private bool IsHintTurn()
+        {
+            return !AgentControlsHumanSeat && IsHumanTurn() && (Core.Phase == GoPhase.Playing || Core.Phase == GoPhase.Expanding);
+        }
 
         /// <summary>玩家请求当前回合的建议。返回后可能仍在等云端，点位由同一合法棋盘决定。</summary>
         public void RequestHint()
@@ -168,7 +174,13 @@ namespace RevGame.Pvp
             {
                 return;
             }
-            if (TryGetYayaBait(out GoHint bait))
+            bool expanding = Core.Phase == GoPhase.Expanding;
+            if (expanding)
+            {
+                _expansionAdviceAttempt = Core;
+                _expansionHint = null;
+            }
+            else if (TryGetYayaBait(out GoHint bait))
             {
                 _suggestions[0] = bait;
                 PublishHint("HintBait", 1);
@@ -182,7 +194,7 @@ namespace RevGame.Pvp
                     _hintPosition = Agent.GoAgentPosition.Create(Core, Core.Turn, advice: true);
                     _hintDeadline = _clock.Elapsed.TotalSeconds + DecisionDeadlineSeconds;
                     _hintRequest = AgentRequestFactory(AgentSettings, _hintPosition);
-                    PublishHint("HintThinking", 0);
+                    PublishHint(expanding ? "HintExpansionThinking" : "HintThinking", 0);
                     return;
                 }
                 catch (Exception)
@@ -216,7 +228,7 @@ namespace RevGame.Pvp
             return bait.Reason != null;
         }
 
-        /// <summary>轮询提示。</summary>
+        /// <summary>只接受同一棋面的建议。网络心跳可以暂缓发布，但提交、过期或失去房间时取消。</summary>
         private void PollHint()
         {
             if (!HintPending)
@@ -224,9 +236,15 @@ namespace RevGame.Pvp
                 return;
             }
             // 同一快照只对同一手有效。离开或收到远端新盘后不会发布旧落点。
-            if (!ReferenceEquals(_hintCore, Core) || !CanRequestHint)
+            string block = RoomBlockReason();
+            if (!ReferenceEquals(_hintCore, Core) || !IsHintTurn() || _awaiting ||
+                (block.Length != 0 && block != "request_pending"))
             {
                 CancelHint();
+                return;
+            }
+            if (block.Length != 0)
+            {
                 return;
             }
             try
@@ -237,9 +255,17 @@ namespace RevGame.Pvp
                     {
                         return;
                     }
-                    if (_hintPosition.TryReadAction(_hintRequest.ReadContent(), out Agent.GoAgentAction action))
+                    if (_hintPosition.Matches(Core) && _hintPosition.TryReadAction(_hintRequest.ReadContent(), out Agent.GoAgentAction action))
                     {
                         CancelHint();
+                        if (Core.Phase == GoPhase.Expanding)
+                        {
+                            if (action.Kind != GoAction.Expand || !TryPublishExpansionHint(action.X, action.Y, "HintExpansionCloud"))
+                            {
+                                PublishLocalHint();
+                            }
+                            return;
+                        }
                         if (action.Kind == GoAction.Play)
                         {
                             _suggestions[0] = new GoHint { X = action.X, Y = action.Y };
@@ -261,9 +287,18 @@ namespace RevGame.Pvp
             PublishLocalHint();
         }
 
-        /// <summary>提交本地提示。</summary>
+        /// <summary>未取得有效云端建议时，用同一规则计算本地参考，不修改棋盘。</summary>
         private void PublishLocalHint()
         {
+            if (Core.Phase == GoPhase.Expanding)
+            {
+                if (!Core.TryChooseExpansion(Core.Turn, out int anchor, out int corner) ||
+                    !TryPublishExpansionHint(anchor, corner, "HintExpansionLocal"))
+                {
+                    PublishHint("HintExpansionSkip", 0);
+                }
+                return;
+            }
             int count = Core.GetHints(Core.Turn, _suggestions);
             PublishHint(count > 0 ? "HintLocal" : "HintPass", count);
         }
@@ -281,13 +316,14 @@ namespace RevGame.Pvp
             Revision++;
         }
 
-        /// <summary>取消提示。</summary>
+        /// <summary>释放请求并清空当前手的提示与金色选区。</summary>
         private void CancelHint()
         {
             _hintRequest?.Dispose();
             _hintRequest = null;
             _hintCore = null;
             _hintPosition = null;
+            _expansionHint = null;
             HintSource = "";
         }
 

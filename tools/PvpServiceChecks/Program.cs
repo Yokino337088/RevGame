@@ -317,7 +317,7 @@ internal static class Program
     }
 
     /// <summary>用正常落子准备第 13 手。锚点 (3,3) 的四个方向都可选。</summary>
-    private static PvpService ExpansionFixture()
+    internal static PvpService ExpansionFixture()
     {
         var service = Local();
         foreach (int point in new[] { 30, 31, 40, 39, 11, 60, 12, 61, 20, 69, 21, 70 })
@@ -328,7 +328,7 @@ internal static class Program
     }
 
     /// <summary>仅偏移当前回合的开始时间，真实提交与轮询自行判断是否用时。</summary>
-    private static void ExpireTurn(PvpService service, double seconds = 3)
+    internal static void ExpireTurn(PvpService service, double seconds = 3)
     {
         // 测试只改变业务使用的“本手开始时间”，不修改棋盘或时钟余额，真实 Submit/Poll 负责判定。
         Stopwatch clock = (Stopwatch)typeof(PvpService).GetField("_clock", Private).GetValue(service);

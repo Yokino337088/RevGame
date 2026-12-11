@@ -135,7 +135,7 @@ namespace RevGame.Pvp.Agent
             }
             else if (core.Phase == GoPhase.Expanding && core.Turn == side)
             {
-                AppendExpansionActions(text, snapshot, side, result._actions);
+                AppendExpansionActions(text, snapshot, side, result._actions, advice);
             }
             text.Append("合法候选：");
             for (int i = 0; i < result._actions.Count; i++)
@@ -145,7 +145,9 @@ namespace RevGame.Pvp.Agent
             text.Append(analysis ? "\n请按要求返回胜率估计和本次候选索引。" : "\n调用choose_go_action工具，actionIndex选本次候选的索引。");
             if (advice)
             {
-                text.Append("\n这是给玩家的落子建议。优先指出当下最值得考虑的一手；有意义的着手尚存时不要停一手。");
+                text.Append(snapshot.Phase == GoPhase.Expanding
+                    ? "\n这是给玩家的扩张建议。比较能吞掉的敌棋、融合后的气和对手可能的反击，挑一个最有利的扩张方案。"
+                    : "\n这是给玩家的落子建议。优先指出当下最值得考虑的一手；有意义的着手尚存时不要停一手。");
             }
             result.Prompt = text.ToString();
             return result;
@@ -165,8 +167,8 @@ namespace RevGame.Pvp.Agent
             text.Append('\n');
         }
 
-        /// <summary>逐个列出规则认可的扩张范围、预期吞子数和气数，再附一个跳过选项。</summary>
-        private static void AppendExpansionActions(StringBuilder text, GoCore snapshot, GoSide side, List<GoAgentAction> actions)
+        /// <summary>列出合法扩张范围、吞子数和气数。建议存在可用方向时优先提供实际扩张，托管仍可选跳过。</summary>
+        private static void AppendExpansionActions(StringBuilder text, GoCore snapshot, GoSide side, List<GoAgentAction> actions, bool advice)
         {
             text.Append("扩张阶段：选已有普通棋并覆盖2×2。范围内敌棋全部移除，己棋融合，已有大棋不可覆盖。").Append('\n');
             for (int anchor = 0; anchor < GoCore.PointCount; anchor++)
@@ -187,7 +189,10 @@ namespace RevGame.Pvp.Agent
                     actions.Add(new GoAgentAction { Id = "expand_" + anchor + "_" + corner, Kind = GoAction.Expand, X = anchor, Y = corner });
                 }
             }
-            actions.Add(new GoAgentAction { Id = "skip_expansion", Kind = GoAction.SkipExpansion, X = -1, Y = -1 });
+            if (!advice || actions.Count == 0)
+            {
+                actions.Add(new GoAgentAction { Id = "skip_expansion", Kind = GoAction.SkipExpansion, X = -1, Y = -1 });
+            }
         }
 
         /// <summary>用独立棋面快照列出双方一气、两气棋块的气口。这里给的是可核对的几何事实，读棋仍需考虑应手。</summary>

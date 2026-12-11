@@ -11,7 +11,7 @@ namespace RevGame.Pvp
         Pass,
         /// <summary>认输。</summary>
         Resign,
-        /// <summary>请求落子建议。</summary>
+        /// <summary>请求落子或扩张建议。</summary>
         Hint,
         /// <summary>确认数子结果。</summary>
         ConfirmScore,
@@ -268,7 +268,7 @@ namespace RevGame.Pvp
                 QueueText = service.Queued ? "已等待  " + (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00") : "准备好后开始匹配";
                 MatchLabel = service.Queued ? "取消匹配" : "开始匹配";
                 ModeLabel = service.Config?.rookie != false ? "新手场 · 二次确认落子" : "进阶场 · 直接落子";
-                HintLabel = service.HintPending ? "鸦鸦思考中" : "落子建议";
+                HintLabel = service.HintPending ? "鸦鸦思考中" : Phase == GoPhase.Expanding ? "扩张建议" : "落子建议";
                 AgentLabel = service.AgentControlsHumanSeat ? "停止托管" : "Agent托管";
                 ShowReconnect = online && (HasGame || MissingCriticalState) && (!service.Connected || MissingCriticalState);
 
@@ -282,7 +282,8 @@ namespace RevGame.Pvp
                 _disabled[(int)PvpRoomAction.Place] = turn;
                 _disabled[(int)PvpRoomAction.Pass] = Phase == GoPhase.Expanding ? expansionTurn : turn;
                 _disabled[(int)PvpRoomAction.Resign] = manual.Length != 0 ? manual : Phase == GoPhase.Finished ? "wrong_phase" : string.Empty;
-                _disabled[(int)PvpRoomAction.Hint] = turn.Length != 0 ? turn : service.HintPending ? "hint_pending" : string.Empty;
+                string hintTurn = Phase == GoPhase.Expanding ? expansionTurn : turn;
+                _disabled[(int)PvpRoomAction.Hint] = hintTurn.Length != 0 ? hintTurn : service.HintPending ? "hint_pending" : string.Empty;
                 _disabled[(int)PvpRoomAction.ConfirmScore] = scoring.Length != 0 ? scoring
                     : !local && core.HasConfirmed(service.MySide) ? "already_confirmed" : string.Empty;
                 _disabled[(int)PvpRoomAction.Resume] = scoring.Length != 0 ? scoring
