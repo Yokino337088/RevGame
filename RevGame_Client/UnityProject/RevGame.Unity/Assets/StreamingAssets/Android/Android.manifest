@@ -1,466 +1,466 @@
 ManifestFileVersion: 0
-CRC: 2145933385
+CRC: 1746127191
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
-      Name: shared_shaders
-      Dependencies: {}
-    Info_1:
-      Name: battle_helper_fx
-      Dependencies:
-        Dependency_0: atlas_helperstormframes
-    Info_2:
-      Name: atlas_yayaidle24
-      Dependencies: {}
-    Info_3:
-      Name: atlas_uibattle
-      Dependencies: {}
-    Info_4:
-      Name: atlas_pieceframes
-      Dependencies: {}
-    Info_5:
-      Name: atlas_endlesshearteye
-      Dependencies: {}
-    Info_6:
-      Name: atlas_bosschapter05frames
-      Dependencies:
-        Dependency_0: boss_showcase_masks
-    Info_7:
-      Name: atlas_duelhud
-      Dependencies: {}
-    Info_8:
-      Name: background_chapter01_tutorial
-      Dependencies: {}
-    Info_9:
-      Name: atlas_yayagalshared
-      Dependencies: {}
-    Info_10:
-      Name: atlas_uiloading
-      Dependencies: {}
-    Info_11:
-      Name: atlas_boardstatus
-      Dependencies: {}
-    Info_12:
-      Name: background_chapter06_temple
-      Dependencies: {}
-    Info_13:
-      Name: background_chapter02_village
-      Dependencies: {}
-    Info_14:
-      Name: ui_chapters_shared
-      Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_uimenus
-        Dependency_2: config_piece_art
-        Dependency_3: material_ui
-        Dependency_4: font_cjk
-        Dependency_5: material_cards
-        Dependency_6: atlas_uichapterreward
-    Info_15:
-      Name: audio_boss_chapter03
-      Dependencies: {}
-    Info_16:
-      Name: background_chapter05_ice
-      Dependencies: {}
-    Info_17:
-      Name: background_chapter04_swamp
-      Dependencies: {}
-    Info_18:
-      Name: atlas_bosschapter02frames
-      Dependencies:
-        Dependency_0: boss_showcase_masks
-    Info_19:
-      Name: ui_pvp_duelhud
-      Dependencies:
-        Dependency_0: atlas_duelhud
-        Dependency_1: atlas_pvpdefeat
-        Dependency_2: atlas_uimenus
-        Dependency_3: font_cjk
-    Info_20:
-      Name: atlas_pvpdefeat
-      Dependencies: {}
-    Info_21:
-      Name: atlas_bosschapter03frames
-      Dependencies:
-        Dependency_0: boss_showcase_masks
-    Info_22:
-      Name: yaya_memories_chapter02
-      Dependencies: {}
-    Info_23:
-      Name: atlas_yayastoryopening
-      Dependencies: {}
-    Info_24:
-      Name: material_board
-      Dependencies:
-        Dependency_0: shared_shaders
-    Info_25:
-      Name: atlas_cottagelivingatlas
-      Dependencies: {}
-    Info_26:
-      Name: ui_diagnostics
+      Name: ui_items
       Dependencies:
         Dependency_0: font_cjk
-    Info_27:
-      Name: atlas_combatframes
+        Dependency_1: config_piece_art
+        Dependency_2: material_cards
+        Dependency_3: material_ui
+        Dependency_4: atlas_uibattle
+        Dependency_5: atlas_uimenus
+    Info_1:
+      Name: font_cjk
       Dependencies: {}
-    Info_28:
-      Name: atlas_endlesscardarrow
-      Dependencies: {}
-    Info_29:
-      Name: ui_pvp_duelprep
-      Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_duelprep
-        Dependency_2: font_cjk
-    Info_30:
-      Name: atlas_bosschapter04frames
-      Dependencies:
-        Dependency_0: boss_showcase_masks
-    Info_31:
-      Name: atlas_uimenus
-      Dependencies: {}
-    Info_32:
-      Name: atlas_heartpeaksunsetatlas
-      Dependencies: {}
-    Info_33:
-      Name: material_combat
-      Dependencies:
-        Dependency_0: shared_shaders
-    Info_34:
-      Name: ui_lobby
-      Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_uimenus
-        Dependency_2: font_cjk
-    Info_35:
-      Name: atlas_endlessmenu
-      Dependencies: {}
-    Info_36:
-      Name: audio_helper
-      Dependencies: {}
-    Info_37:
-      Name: atlas_townbakeryatlas
-      Dependencies: {}
-    Info_38:
-      Name: config_piece_art
-      Dependencies:
-        Dependency_0: atlas_pieceframes
-        Dependency_1: atlas_boardstatus
-    Info_39:
-      Name: atlas_cottagebedroomnightatlas
-      Dependencies: {}
-    Info_40:
-      Name: atlas_bosschapter01frames
-      Dependencies:
-        Dependency_0: boss_showcase_masks
-    Info_41:
-      Name: battle_boss
+    Info_2:
+      Name: battle_board
       Dependencies:
         Dependency_0: atlas_boardstatus
+        Dependency_1: atlas_combatframes
+        Dependency_2: material_combat
+        Dependency_3: material_board
+    Info_3:
+      Name: battle_units
+      Dependencies:
+        Dependency_0: config_piece_art
         Dependency_1: material_pieces
-    Info_42:
+        Dependency_2: atlas_boardstatus
+        Dependency_3: atlas_pieceframes
+    Info_4:
+      Name: battle_boss
+      Dependencies:
+        Dependency_0: material_pieces
+        Dependency_1: atlas_boardstatus
+    Info_5:
+      Name: config_piece_art
+      Dependencies:
+        Dependency_0: atlas_boardstatus
+        Dependency_1: atlas_pieceframes
+    Info_6:
+      Name: battle_feedback
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: atlas_combatframes
+        Dependency_2: material_combat
+    Info_7:
+      Name: data_tables
+      Dependencies: {}
+    Info_8:
+      Name: material_cards
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_9:
+      Name: material_ui
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_10:
+      Name: material_background
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_11:
+      Name: audio_bgm
+      Dependencies: {}
+    Info_12:
+      Name: audio_sfx
+      Dependencies: {}
+    Info_13:
       Name: material_pieces
       Dependencies:
         Dependency_0: shared_shaders
-    Info_43:
-      Name: atlas_yayaexpressions
+    Info_14:
+      Name: shared_shaders
       Dependencies: {}
-    Info_44:
+    Info_15:
+      Name: atlas_boardstatus
+      Dependencies: {}
+    Info_16:
+      Name: atlas_combatframes
+      Dependencies: {}
+    Info_17:
+      Name: atlas_pieceframes
+      Dependencies: {}
+    Info_18:
+      Name: atlas_uibattle
+      Dependencies: {}
+    Info_19:
+      Name: atlas_uimenus
+      Dependencies: {}
+    Info_20:
+      Name: ui_loading
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: material_background
+        Dependency_2: atlas_uiloading
+    Info_21:
+      Name: background_chapter06_temple
+      Dependencies: {}
+    Info_22:
+      Name: background_chapter01_tutorial
+      Dependencies: {}
+    Info_23:
+      Name: background_chapter02_village
+      Dependencies: {}
+    Info_24:
+      Name: background_chapter05_ice
+      Dependencies: {}
+    Info_25:
+      Name: background_chapter04_swamp
+      Dependencies: {}
+    Info_26:
       Name: background_chapter03_lake
       Dependencies: {}
-    Info_45:
-      Name: audio_boss_common
-      Dependencies: {}
-    Info_46:
-      Name: ui_project_open_source
+    Info_27:
+      Name: material_combat
       Dependencies:
-        Dependency_0: atlas_uiyayamemories
-        Dependency_1: ui_yaya_memories
-        Dependency_2: atlas_uiprojectopensource
-        Dependency_3: font_cjk
-    Info_47:
-      Name: atlas_helperstormframes
+        Dependency_0: shared_shaders
+    Info_28:
+      Name: material_board
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_29:
+      Name: ui_story
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: material_ui
+        Dependency_2: atlas_uimenus
+    Info_30:
+      Name: config_story
       Dependencies: {}
-    Info_48:
-      Name: atlas_yayacombatexpressions
-      Dependencies: {}
-    Info_49:
-      Name: atlas_pvpagent
-      Dependencies: {}
-    Info_50:
+    Info_31:
+      Name: atlas_bosschapter02frames
+      Dependencies:
+        Dependency_0: boss_showcase_masks
+    Info_32:
+      Name: atlas_bosschapter04frames
+      Dependencies:
+        Dependency_0: boss_showcase_masks
+    Info_33:
       Name: atlas_bosschapter06frames
       Dependencies:
         Dependency_0: boss_showcase_masks
+    Info_34:
+      Name: atlas_bosschapter03frames
+      Dependencies:
+        Dependency_0: boss_showcase_masks
+    Info_35:
+      Name: atlas_bosschapter01frames
+      Dependencies:
+        Dependency_0: boss_showcase_masks
+    Info_36:
+      Name: atlas_bosschapter05frames
+      Dependencies:
+        Dependency_0: boss_showcase_masks
+    Info_37:
+      Name: audio_bgm_chapter04
+      Dependencies: {}
+    Info_38:
+      Name: audio_bgm_chapter02
+      Dependencies: {}
+    Info_39:
+      Name: audio_bgm_chapter06
+      Dependencies: {}
+    Info_40:
+      Name: audio_bgm_chapter03
+      Dependencies: {}
+    Info_41:
+      Name: audio_bgm_chapter01
+      Dependencies: {}
+    Info_42:
+      Name: audio_bgm_chapter05
+      Dependencies: {}
+    Info_43:
+      Name: ui_victory
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: material_ui
+        Dependency_2: atlas_uimenus
+    Info_44:
+      Name: ui_settings
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uibattle
+        Dependency_2: atlas_uimenus
+    Info_45:
+      Name: battle_helper_fx
+      Dependencies:
+        Dependency_0: atlas_helperstormframes
+    Info_46:
+      Name: battle_helper
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uimenus
+        Dependency_2: atlas_helperframes
+    Info_47:
+      Name: atlas_helperframes
+      Dependencies: {}
+    Info_48:
+      Name: atlas_helperstormframes
+      Dependencies: {}
+    Info_49:
+      Name: audio_boss_common
+      Dependencies: {}
+    Info_50:
+      Name: audio_boss_chapter05
+      Dependencies: {}
     Info_51:
-      Name: atlas_heartpeakreturnatlas
+      Name: audio_helper
       Dependencies: {}
     Info_52:
-      Name: gal_story_yaya_days_together
+      Name: audio_boss_chapter02
       Dependencies: {}
     Info_53:
-      Name: audio_pvp
+      Name: audio_boss_chapter03
       Dependencies: {}
     Info_54:
-      Name: data_tables
+      Name: audio_boss_chapter04
       Dependencies: {}
     Info_55:
+      Name: audio_boss_chapter01
+      Dependencies: {}
+    Info_56:
+      Name: audio_boss_chapter06
+      Dependencies: {}
+    Info_57:
+      Name: ui_diagnostics
+      Dependencies:
+        Dependency_0: font_cjk
+    Info_58:
+      Name: endless_arena
+      Dependencies:
+        Dependency_0: config_piece_art
+        Dependency_1: shared_shaders
+        Dependency_2: atlas_boardstatus
+        Dependency_3: material_board
+        Dependency_4: atlas_endlesshearteye
+    Info_59:
+      Name: ui_endless
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: material_cards
+        Dependency_2: material_ui
+        Dependency_3: atlas_uibattle
+        Dependency_4: atlas_uimenus
+        Dependency_5: atlas_endlesscardarrow
+        Dependency_6: atlas_endlessmenu
+    Info_60:
+      Name: ui_chapters_shared
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: config_piece_art
+        Dependency_2: material_cards
+        Dependency_3: material_ui
+        Dependency_4: atlas_uibattle
+        Dependency_5: atlas_uimenus
+        Dependency_6: atlas_uichapterreward
+    Info_61:
+      Name: ui_lobby
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uibattle
+        Dependency_2: atlas_uimenus
+    Info_62:
+      Name: audio_bgm_endless_endless01_checkpoint
+      Dependencies: {}
+    Info_63:
+      Name: audio_bgm_endless_endless03_unbreakable
+      Dependencies: {}
+    Info_64:
+      Name: audio_bgm_endless_endless02_surf
+      Dependencies: {}
+    Info_65:
+      Name: audio_endless
+      Dependencies: {}
+    Info_66:
+      Name: atlas_endlesshearteye
+      Dependencies: {}
+    Info_67:
+      Name: atlas_endlesscardarrow
+      Dependencies: {}
+    Info_68:
+      Name: character_yaya
+      Dependencies:
+        Dependency_0: atlas_yayaidle24
+    Info_69:
+      Name: atlas_yayaidle24
+      Dependencies: {}
+    Info_70:
+      Name: atlas_yayaexpressions
+      Dependencies: {}
+    Info_71:
+      Name: lobby_cottage
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_72:
+      Name: atlas_yayacombatexpressions
+      Dependencies: {}
+    Info_73:
+      Name: config_yaya
+      Dependencies: {}
+    Info_74:
       Name: pvp_arena
       Dependencies:
         Dependency_0: shared_shaders
         Dependency_1: atlas_boardstatus
         Dependency_2: background_temple_shared
-    Info_56:
-      Name: atlas_duelprep
-      Dependencies: {}
-    Info_57:
-      Name: audio_boss_chapter04
-      Dependencies: {}
-    Info_58:
-      Name: config_yaya
-      Dependencies: {}
-    Info_59:
-      Name: atlas_helperframes
-      Dependencies: {}
-    Info_60:
-      Name: atlas_yayagalcottage
-      Dependencies: {}
-    Info_61:
-      Name: atlas_cottagemagicpovatlas
-      Dependencies: {}
-    Info_62:
-      Name: ui_victory
-      Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: material_ui
-        Dependency_2: font_cjk
-    Info_63:
-      Name: atlas_yayastoryjourney
-      Dependencies: {}
-    Info_64:
-      Name: atlas_galcottageportraits
-      Dependencies: {}
-    Info_65:
-      Name: battle_feedback
-      Dependencies:
-        Dependency_0: atlas_combatframes
-        Dependency_1: material_combat
-        Dependency_2: font_cjk
-    Info_66:
-      Name: atlas_heartpeakmarkeratlas
-      Dependencies: {}
-    Info_67:
-      Name: audio_bgm_chapter06
-      Dependencies: {}
-    Info_68:
-      Name: atlas_uiyayamemories
-      Dependencies: {}
-    Info_69:
-      Name: yaya_reaction
-      Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: font_cjk
-    Info_70:
-      Name: audio_bgm_chapter03
-      Dependencies: {}
-    Info_71:
-      Name: ui_yaya_memories
-      Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_uiyayamemories
-        Dependency_2: font_cjk
-    Info_72:
-      Name: battle_helper
-      Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_helperframes
-        Dependency_2: font_cjk
-    Info_73:
-      Name: atlas_cottagekitchenatlas
-      Dependencies: {}
-    Info_74:
-      Name: audio_bgm_chapter01
-      Dependencies: {}
     Info_75:
-      Name: ui_pvp
-      Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_pvpdefeat
-        Dependency_2: atlas_uimenus
-        Dependency_3: atlas_pvpagent
-        Dependency_4: config_yaya
-        Dependency_5: material_background
-        Dependency_6: font_cjk
-    Info_76:
-      Name: audio_boss_chapter02
-      Dependencies: {}
-    Info_77:
-      Name: material_background
-      Dependencies:
-        Dependency_0: shared_shaders
-    Info_78:
-      Name: yaya_memories_chapter03
-      Dependencies: {}
-    Info_79:
-      Name: audio_bgm_endless_endless01_checkpoint
-      Dependencies: {}
-    Info_80:
-      Name: ui_endless
-      Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_endlesscardarrow
-        Dependency_2: atlas_uimenus
-        Dependency_3: atlas_endlessmenu
-        Dependency_4: material_ui
-        Dependency_5: font_cjk
-        Dependency_6: material_cards
-    Info_81:
-      Name: yaya_memories_chapter04
-      Dependencies: {}
-    Info_82:
-      Name: atlas_cottagebedroommorningatlas
-      Dependencies: {}
-    Info_83:
-      Name: atlas_heartpeakphotocgatlas
-      Dependencies: {}
-    Info_84:
-      Name: audio_bgm_endless_endless02_surf
-      Dependencies: {}
-    Info_85:
-      Name: yaya_memories_chapter01
-      Dependencies: {}
-    Info_86:
-      Name: yaya_memories_chapter05
-      Dependencies: {}
-    Info_87:
-      Name: atlas_heartpeaktrailatlas
-      Dependencies: {}
-    Info_88:
-      Name: lobby_cottage
-      Dependencies:
-        Dependency_0: shared_shaders
-    Info_89:
-      Name: audio_bgm_chapter05
-      Dependencies: {}
-    Info_90:
-      Name: atlas_uiprojectopensource
-      Dependencies: {}
-    Info_91:
-      Name: audio_bgm_chapter04
-      Dependencies: {}
-    Info_92:
-      Name: endless_arena
-      Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_endlesshearteye
-        Dependency_2: atlas_boardstatus
-        Dependency_3: material_board
-        Dependency_4: config_piece_art
-    Info_93:
-      Name: audio_boss_chapter01
-      Dependencies: {}
-    Info_94:
-      Name: ui_loading
-      Dependencies:
-        Dependency_0: atlas_uiloading
-        Dependency_1: material_background
-        Dependency_2: font_cjk
-    Info_95:
-      Name: material_ui
-      Dependencies:
-        Dependency_0: shared_shaders
-    Info_96:
-      Name: atlas_uigalcottage
-      Dependencies: {}
-    Info_97:
-      Name: atlas_cottagegoodnightcgatlas
-      Dependencies: {}
-    Info_98:
-      Name: audio_sfx
-      Dependencies: {}
-    Info_99:
-      Name: ui_story
-      Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: material_ui
-        Dependency_2: font_cjk
-    Info_100:
-      Name: atlas_townmarketatlas
-      Dependencies: {}
-    Info_101:
-      Name: font_cjk
-      Dependencies: {}
-    Info_102:
-      Name: audio_endless
-      Dependencies: {}
-    Info_103:
-      Name: atlas_cottagegardenatlas
-      Dependencies: {}
-    Info_104:
-      Name: audio_bgm_endless_endless03_unbreakable
-      Dependencies: {}
-    Info_105:
-      Name: audio_bgm
-      Dependencies: {}
-    Info_106:
-      Name: material_cards
-      Dependencies:
-        Dependency_0: shared_shaders
-    Info_107:
       Name: background_temple_shared
       Dependencies: {}
-    Info_108:
-      Name: battle_units
+    Info_76:
+      Name: yaya_reaction
       Dependencies:
-        Dependency_0: atlas_pieceframes
-        Dependency_1: atlas_boardstatus
-        Dependency_2: config_piece_art
-        Dependency_3: material_pieces
-    Info_109:
-      Name: gal_ui
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uimenus
+    Info_77:
+      Name: ui_pvp
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uigalcottage
-        Dependency_2: font_cjk
-    Info_110:
-      Name: audio_boss_chapter05
+        Dependency_0: font_cjk
+        Dependency_1: material_background
+        Dependency_2: atlas_uibattle
+        Dependency_3: atlas_uimenus
+        Dependency_4: config_yaya
+        Dependency_5: atlas_pvpagent
+        Dependency_6: atlas_pvpdefeat
+    Info_78:
+      Name: atlas_pvpagent
       Dependencies: {}
-    Info_111:
-      Name: ui_settings
+    Info_79:
+      Name: audio_pvp
+      Dependencies: {}
+    Info_80:
+      Name: atlas_pvpdefeat
+      Dependencies: {}
+    Info_81:
+      Name: atlas_duelprep
+      Dependencies: {}
+    Info_82:
+      Name: ui_pvp_duelprep
       Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_uimenus
-        Dependency_2: font_cjk
-    Info_112:
-      Name: ui_items
+        Dependency_0: font_cjk
+        Dependency_1: shared_shaders
+        Dependency_2: atlas_duelprep
+    Info_83:
+      Name: ui_pvp_duelhud
       Dependencies:
-        Dependency_0: atlas_uibattle
+        Dependency_0: font_cjk
         Dependency_1: atlas_uimenus
-        Dependency_2: config_piece_art
-        Dependency_3: material_ui
-        Dependency_4: font_cjk
-        Dependency_5: material_cards
-    Info_113:
+        Dependency_2: atlas_pvpdefeat
+        Dependency_3: atlas_duelhud
+    Info_84:
+      Name: atlas_duelhud
+      Dependencies: {}
+    Info_85:
       Name: yaya_memories_chapter06
       Dependencies: {}
+    Info_86:
+      Name: yaya_memories_chapter04
+      Dependencies: {}
+    Info_87:
+      Name: yaya_memories_chapter03
+      Dependencies: {}
+    Info_88:
+      Name: atlas_uiyayamemories
+      Dependencies: {}
+    Info_89:
+      Name: yaya_memories_chapter05
+      Dependencies: {}
+    Info_90:
+      Name: yaya_memories_chapter02
+      Dependencies: {}
+    Info_91:
+      Name: ui_yaya_memories
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: shared_shaders
+        Dependency_2: atlas_uiyayamemories
+    Info_92:
+      Name: yaya_memories_chapter01
+      Dependencies: {}
+    Info_93:
+      Name: ui_project_open_source
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uiyayamemories
+        Dependency_2: ui_yaya_memories
+        Dependency_3: atlas_uiprojectopensource
+    Info_94:
+      Name: atlas_uiprojectopensource
+      Dependencies: {}
+    Info_95:
+      Name: atlas_uigalcottage
+      Dependencies: {}
+    Info_96:
+      Name: atlas_cottagemagicpovatlas
+      Dependencies: {}
+    Info_97:
+      Name: atlas_heartpeaksunsetatlas
+      Dependencies: {}
+    Info_98:
+      Name: atlas_galcottageportraits
+      Dependencies: {}
+    Info_99:
+      Name: atlas_heartpeakreturnatlas
+      Dependencies: {}
+    Info_100:
+      Name: atlas_heartpeakphotocgatlas
+      Dependencies: {}
+    Info_101:
+      Name: atlas_townmarketatlas
+      Dependencies: {}
+    Info_102:
+      Name: gal_ui
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uimenus
+        Dependency_2: atlas_uigalcottage
+    Info_103:
+      Name: atlas_heartpeaktrailatlas
+      Dependencies: {}
+    Info_104:
+      Name: atlas_townbakeryatlas
+      Dependencies: {}
+    Info_105:
+      Name: atlas_cottagebedroomnightatlas
+      Dependencies: {}
+    Info_106:
+      Name: atlas_cottagegardenatlas
+      Dependencies: {}
+    Info_107:
+      Name: atlas_cottagebedroommorningatlas
+      Dependencies: {}
+    Info_108:
+      Name: atlas_heartpeakmarkeratlas
+      Dependencies: {}
+    Info_109:
+      Name: atlas_cottagegoodnightcgatlas
+      Dependencies: {}
+    Info_110:
+      Name: atlas_cottagelivingatlas
+      Dependencies: {}
+    Info_111:
+      Name: atlas_cottagekitchenatlas
+      Dependencies: {}
+    Info_112:
+      Name: gal_story_yaya_days_together
+      Dependencies: {}
+    Info_113:
+      Name: atlas_yayastoryopening
+      Dependencies: {}
     Info_114:
-      Name: battle_board
-      Dependencies:
-        Dependency_0: atlas_boardstatus
-        Dependency_1: material_board
-        Dependency_2: atlas_combatframes
-        Dependency_3: material_combat
+      Name: atlas_yayastoryjourney
+      Dependencies: {}
     Info_115:
-      Name: character_yaya
-      Dependencies:
-        Dependency_0: atlas_yayaidle24
+      Name: atlas_yayagalshared
+      Dependencies: {}
     Info_116:
-      Name: audio_boss_chapter06
+      Name: atlas_yayagalcottage
       Dependencies: {}
     Info_117:
-      Name: config_story
+      Name: atlas_endlessmenu
       Dependencies: {}
     Info_118:
-      Name: audio_bgm_chapter02
+      Name: atlas_uiloading
       Dependencies: {}
     Info_119:
       Name: atlas_duelreplay
@@ -468,22 +468,22 @@ AssetBundleManifest:
     Info_120:
       Name: ui_pvp_duelreplay
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: font_cjk
+        Dependency_0: font_cjk
+        Dependency_1: atlas_uimenus
         Dependency_2: atlas_duelreplay
     Info_121:
       Name: boss_showcase_masks
       Dependencies: {}
     Info_122:
-      Name: ui_chapterselect
-      Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: material_ui
-        Dependency_2: font_cjk
-        Dependency_3: atlas_uichapterselect
-    Info_123:
       Name: atlas_uichapterselect
       Dependencies: {}
+    Info_123:
+      Name: ui_chapterselect
+      Dependencies:
+        Dependency_0: font_cjk
+        Dependency_1: material_ui
+        Dependency_2: atlas_uimenus
+        Dependency_3: atlas_uichapterselect
     Info_124:
       Name: atlas_uichapterreward
       Dependencies: {}

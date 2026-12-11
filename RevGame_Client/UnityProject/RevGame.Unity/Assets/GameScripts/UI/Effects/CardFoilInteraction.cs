@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>读取固定按钮矩形里的鼠标位置。只将姿态交给本卡的显示网格，不改变布局、命中范围和拖拽归属。</summary>
+    /// <summary>读取固定按钮矩形里的鼠标和触摸位置，只更新显示网格。点击和拖曳仍由原有业务组件负责。</summary>
     [DisallowMultipleComponent]
     internal sealed class CardFoilInteraction : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler,
         IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
@@ -27,15 +27,19 @@ namespace RevGame.UI
         private double _nextPose;
         /// <summary>上次提交的真实时间，用累计时间平滑以保持同样的响应速度。</summary>
         private double _lastPose;
-        /// <summary>鼠标是否仍在固定命中区。切到触屏按住和拖拽时不追踪牌面。</summary>
+        /// <summary>负数代表本牌当前没有手指占用。UGUI 的触摸编号从零开始。</summary>
+        private const int NoTouch = -1;
+        /// <summary>只跟踪在这张牌上按下的第一个手指。松手、离开、拖曳接管或隐藏时复位。</summary>
+        private int _touchPointer = NoTouch;
+        /// <summary>鼠标是否仍在固定的命中区。触摸接管牌面时清掉鼠标悬停。</summary>
         private bool _inside;
-        /// <summary>按住时交还给原有点击、翻牌或拖拽。失去可见性时清除。</summary>
+        /// <summary>鼠标左键按住时暂时交给原有点击或拖曳。结束操作或隐藏时清除。</summary>
         private bool _pressed;
         /// <summary>平滑前目标取值每轴为 -1 到 1，零表示牌面中心。</summary>
         private Vector2 _target;
         /// <summary>已提交的平滑姿态。变体回落到零后不再重建任何图层。</summary>
         internal Vector2 Tilt { get; private set; }
-        /// <summary>悬停强度从 0 渐进到 1。保持鼠标在正中时仍能看见蜡面反光。</summary>
+        /// <summary>鼠标悬停或手指接触的显示权重，从 0 到 1 平滑变化。归零时只绘制静置木面。</summary>
         internal float Weight { get; private set; }
         /// <summary>本次姿态的双轴旋转，在一张牌各图层间共享。</summary>
         internal Quaternion Rotation { get; private set; } = Quaternion.identity;
@@ -70,10 +74,10 @@ namespace RevGame.UI
             return owner;
         }
 
-        /// <summary>鼠标刚越过固定按钮边界时采集位置，触摸仍走原游戏按钮和滑动。</summary>
+        /// <summary>只有鼠标越过命中区时立即采集位置。手指必须从本牌按下才取得显示控制权。</summary>
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (eventData.pointerId >= 0)
+            if (eventData.pointerId >= 0 || _touchPointer != NoTouch)
             {
                 return;
             }
@@ -81,58 +85,108 @@ namespace RevGame.UI
             Follow(eventData);
         }
 
-        /// <summary>持续移动只更新目标。插值使用同一个驱动，避免每次移动创建动画。</summary>
+        /// <summary>跟随本牌持有的手指或鼠标，用同一个插值驱动更新牌面。</summary>
         public void OnPointerMove(PointerEventData eventData)
         {
-            if (_inside && eventData.pointerId < 0)
+            if (_touchPointer != NoTouch ? eventData.pointerId == _touchPointer : _inside && eventData.pointerId < 0)
             {
                 Follow(eventData);
             }
         }
 
-        /// <summary>离开时回到正面，刚好静止后退出帧更新。</summary>
+        /// <summary>指针离开固定命中区后回正，手指从其它牌滑入时不会接管该牌。</summary>
         public void OnPointerExit(PointerEventData eventData)
         {
             if (eventData.pointerId >= 0)
             {
+                ReleaseTouch(eventData.pointerId);
                 return;
             }
             _inside = false;
-            _target = Vector2.zero;
-            Schedule();
-        }
-
-        /// <summary>按钮原有点击、抽牌或拖牌发生之前让视觉回正，避免两次变换一起影响拖拽起点。</summary>
-        public void OnPointerDown(PointerEventData eventData)
-        {
-            if (eventData.button == PointerEventData.InputButton.Left)
+            if (_touchPointer == NoTouch)
             {
-                _pressed = true;
-                SnapRest();
+                ReturnToRest();
             }
         }
 
-        /// <summary>只有鼠标在卡面内抬手时才恢复悬停。触屏松手不留下鼠标悬停状态。</summary>
+        /// <summary>局内木牌在手指按下时跟手。鼠标按下仍把视觉复位后交给原有操作。</summary>
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left || _touchPointer != NoTouch)
+            {
+                return;
+            }
+
+            if (eventData.pointerId >= 0)
+            {
+                if (WoodFinish && Follow(eventData))
+                {
+                    _touchPointer = eventData.pointerId;
+                    _inside = false;
+                }
+                return;
+            }
+
+            _pressed = true;
+            SnapRest();
+        }
+
+        /// <summary>松开归还本牌持有的手指，鼠标抬起后可恢复当前位置的悬停。</summary>
         public void OnPointerUp(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left)
             {
                 return;
             }
+            if (eventData.pointerId >= 0)
+            {
+                ReleaseTouch(eventData.pointerId);
+                return;
+            }
+
             _pressed = false;
-            if (_inside && eventData.pointerId < 0)
+            if (_inside && _touchPointer == NoTouch)
             {
                 Follow(eventData);
             }
         }
 
-        /// <summary>读取稳定按钮内的标准化位置。按钮禁用或动效接管时不产生新的悬停状态。</summary>
-        private void Follow(PointerEventData eventData)
+        /// <summary>无尽确认开始拖牌时立即收回该手指的倾斜，让原有箭头接管显示。</summary>
+        internal void ReleaseTouchForDrag(int pointerId)
         {
-            if (_pressed || !_button.IsInteractable() || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    _card, eventData.position, eventData.enterEventCamera, out Vector2 local))
+            if (pointerId >= 0 && pointerId == _touchPointer)
+            {
+                SnapRest();
+            }
+        }
+
+        /// <summary>只有本牌当前持有的手指能触发淡出，其它手指的离开或松手不干扰姿态。</summary>
+        private void ReleaseTouch(int pointerId)
+        {
+            if (pointerId != _touchPointer)
             {
                 return;
+            }
+
+            _touchPointer = NoTouch;
+            ReturnToRest();
+        }
+
+        /// <summary>从当前显示姿态平滑回到直立，无需改动按钮位置。</summary>
+        private void ReturnToRest()
+        {
+            _target = Vector2.zero;
+            Schedule();
+        }
+
+        /// <summary>用固定牌槽换算局部坐标。触摸使用按下时的相机，按钮禁用或换算失败时拒绝接管。</summary>
+        private bool Follow(PointerEventData eventData)
+        {
+            Camera camera = eventData.pointerId >= 0 ? eventData.pressEventCamera : eventData.enterEventCamera;
+            if (_pressed || !_button.IsInteractable() || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    _card, eventData.position, camera, out Vector2 local))
+            {
+                return false;
             }
             Rect rect = _card.rect;
             _target = new Vector2(
@@ -142,6 +196,7 @@ namespace RevGame.UI
             {
                 Schedule();
             }
+            return true;
         }
 
         /// <summary>按当前显示刷新率设置一次更新上限。静止卡面的材质由 GPU 绘制，不重建网格。</summary>
@@ -173,7 +228,7 @@ namespace RevGame.UI
             _lastPose = now;
             // 保留刷新周期的原相位以减轻帧间抖动。迟到太久时从当前时刻接续，避免补画过期姿态。
             _nextPose = Math.Max(_nextPose + _posePeriod, now + _posePeriod * 0.5d);
-            float targetWeight = _inside && !_pressed ? 1f : 0f;
+            float targetWeight = _touchPointer != NoTouch || (_inside && !_pressed) ? 1f : 0f;
             Vector2 next = Vector2.Lerp(Tilt, _target, 1f - Mathf.Exp(-20f * step));
             float weight = Mathf.MoveTowards(Weight, targetWeight, step * 6.5f);
             if ((next - _target).sqrMagnitude < 0.0001f && weight == targetWeight)
@@ -196,7 +251,7 @@ namespace RevGame.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             VertexUpdates++;
 #endif
-            // 鼠标这一侧稍微靠近观察者。旋转只算一次，文字和图像共享同一透视。
+            // 指针所在的一侧稍微靠近观察者。旋转只算一次，文字和图像共享同一透视。
             Rotation = Quaternion.Euler(tilt.y * 17f, -tilt.x * 18f, 0f);
             foreach (Graphic layer in _layers)
             {
@@ -207,9 +262,10 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>翻面或按下时即时归零，清除剩余平滑。留在牌面内的鼠标可在下一次移动时重新取得姿态。</summary>
+        /// <summary>翻面、拖曳接管或关闭时即时归零，并归还本牌持有的手指。</summary>
         internal void SnapRest()
         {
+            _touchPointer = NoTouch;
             _target = Vector2.zero;
             StopTick();
             if (_layers != null)
@@ -225,6 +281,15 @@ namespace RevGame.UI
             {
                 RevMono.RemoveUpdate(_tick);
                 _scheduled = false;
+            }
+        }
+
+        /// <summary>切到后台可能收不到松手事件，暂停时主动归还触摸并清理显示姿态。</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && _touchPointer != NoTouch)
+            {
+                SnapRest();
             }
         }
 

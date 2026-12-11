@@ -9,9 +9,9 @@ Shader "RevGame/UI/CardGleam"
         _GlowColor ("反光颜色", Color) = (1,0.8,0.38,1)
         _Strength ("木纹深浅或圣坛扫光强度", Range(0,1)) = 0.22
         _Speed ("圣坛扫光速度", Range(0,1)) = 0.15
-        // 静置木漆的宽反光和悬停亮芯独立调节，两者的强度均为 0～1。
-        _WoodSatin ("手牌静置木漆柔光", Range(0,1)) = 0.76
-        _WoodSheen ("手牌悬停亮光", Range(0,1)) = 0.84
+        // 静置木漆的宽反光和指针交互亮芯独立调节，两者的强度均为 0～1。
+        _WoodSatin ("手牌静置木漆柔光", Range(0,1)) = 0.84
+        _WoodSheen ("手牌交互亮光", Range(0,1)) = 0.84
         // 共用生成器仍接受旧的背景混合参数，卡面保留原图采样比例。
         [HideInInspector] _ArtBlend ("原画混合比例", Range(0,1)) = 1
         // 以下与UGUI默认Shader一致，供Mask/RectMask2D及图集批处理使用。

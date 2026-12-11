@@ -39,7 +39,7 @@ Material:
     - _StencilWriteMask: 255
     - _Strength: 0.3
     - _UseUIAlphaClip: 0
-    - _WoodSatin: 0.76
+    - _WoodSatin: 0.84
     - _WoodSheen: 0.84
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}

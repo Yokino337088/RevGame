@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4261284743
+CRC: 170319488
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 10c07703a88e3505a979765063886d89
+    Hash: b88cafd3fb3c845daa8a92c5c400c010
   TypeTreeHash:
     serializedVersion: 2
     Hash: 2a4ab721efe4c43554ef239c43a1724c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 10c07703a88e3505a979765063886d89
+    Hash: b88cafd3fb3c845daa8a92c5c400c010
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -64,6 +64,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/HomePanel.prefab
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uibattle
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uibattle"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"

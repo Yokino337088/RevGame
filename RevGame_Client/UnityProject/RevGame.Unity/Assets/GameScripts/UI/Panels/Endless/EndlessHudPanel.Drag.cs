@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RevGame.Pieces;
+using RevGame.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -68,7 +69,7 @@ namespace RevGame.Endless
                 _cardDrags[i]?.Bind(opening ? this : null, i);
             }
         }
-        /// <summary>选牌并记住本次手势身份；屏幕坐标统一转换到箭头画布，原卡牌保持在槽中。</summary>
+        /// <summary>确认选牌后接管本次手势，收回手指倾斜并把屏幕坐标转换到箭头画布。</summary>
         public void BeginCardDrag(int index, PointerEventData input)
         {
             if (_dragIndex >= 0 && input.pointerId != _dragPointer)
@@ -85,6 +86,7 @@ namespace RevGame.Endless
             _dragPointer = input.pointerId;
             _dragPlaySerial = Service.CardPlaySerial;
             _dragSuppressClick = true;
+            _cards[index].GetComponent<CardFoilInteraction>()?.ReleaseTouchForDrag(input.pointerId);
             RectTransform root = cardArrow.rectTransform;
             Camera camera = input.pressEventCamera;
             RectTransform cardRect = (RectTransform)_cards[index].transform;

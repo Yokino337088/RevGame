@@ -62,44 +62,48 @@ half3 CardWood(half3 art, float2 uv, float pointerAxis, half hover)
     half latewood = 1.0h - smoothstep(0.055h, 0.36h, abs(frac(rings) - 0.5h));
     half fibers = 1.0h - smoothstep(0.08h, 0.43h, abs(frac(rings * 2.13 + uv.y * 0.44) - 0.5h));
 
-    // 偏暖的浅色部分承接木纹和漆光。深色描线、缺口和原图装饰保留自身色彩。
+    // 偏暖的浅色区域承接加深的木纹。原图颜色和描边随后一起接受圆角的光照。
     half paper = smoothstep(0.20h, 0.55h, min(art.g, art.b + 0.11h))
         * smoothstep(0.025h, 0.19h, art.r - art.b);
     half knotCore = knotFalloff * knotFalloff * knotFalloff;
     half grainDepth = _Strength * (latewood * 0.45h + fibers * 0.16h + knotCore * 0.35h);
     half3 stained = art * (half3(1.02h, 0.92h, 0.78h) - grainDepth * half3(0.78h, 1.04h, 1.14h));
 
-    // 以牌宽为单位近似换算长边。中心微鼓，越接近边缘，法线越快向外转。
-    // 两个方向的坡度在卡角连续叠加，让上左迎光、下右落暗，四边都有圆润的厚度。
-    half2 face = (uv * 2.0h - 1.0h) * half2(1.0h, 1.32h);
-    half2 bevel = smoothstep(half2(0.71h, 0.96h), half2(1.0h, 1.32h), abs(face));
-    half2 slope = face * half2(0.36h, 0.28h) + sign(face) * bevel * 0.79h;
+    // 以牌宽为单位近似换算长边。中心是缓弧，接近圆角时沿真实边缘方向加大坡度。
+    // 平边只有一个方向抬高，转角两个方向都参与。法线连续转向，缩小后仍能看出一圈厚边。
+    half2 face = (uv - 0.5h) * half2(1.0h, 1.32h);
+    half2 shoulder = max(abs(face) - half2(0.35h, 0.50h), 0.0h);
+    half roundover = length(shoulder);
+    half rim = smoothstep(0.015h, 0.16h, roundover);
+    half2 slope = face * 1.18h + sign(face) * shoulder * 8.5h;
     half3 normal = normalize(half3(slope, 1.0h));
 
-    // 左上方的面积光照亮木板。用低指数、暖色的宽高光表现缎面木漆，
-    // 纹沟少接一点光，静置看起来有弧面和木纹，光斑不会沿牌面移动。
-    half lambert = saturate(dot(normal, half3(-0.44h, 0.38h, 0.81h)));
-    half satin = saturate(dot(normal, half3(-0.27h, 0.27h, 0.924h)));
+    // 左上暖光越过木纹和原有深色边框，下右的宽阴影显出厚度。
+    // 柔光按表面朝向衰减。取较宽的高光，在暗纹沟减弱亮度，保留木料纹理。
+    half lambert = saturate(dot(normal, half3(-0.54h, 0.42h, 0.73h)));
+    half satin = saturate(dot(normal, half3(-0.31h, 0.30h, 0.902h)));
     satin *= satin;
     satin *= satin;
-    satin *= satin;
-    half3 wood = stained * (0.61h + lambert * 0.39h);
-    wood += half3(0.13h, 0.087h, 0.043h) * (satin * _WoodSatin * (1.0h - latewood * 0.52h));
+    half edgeLight = saturate(dot(normal.xy, half2(-0.78h, 0.62h))) * rim * (1.0h - rim * 0.42h);
+    half shade = 0.57h + lambert * 0.47h - rim * (1.0h - lambert) * 0.16h;
+    half3 wood = lerp(art, stained, paper) * shade;
+    half reflected = (satin * (1.0h - latewood * 0.47h) * lerp(0.17h, 1.0h, paper) + edgeLight * 0.61h) * _WoodSatin;
+    wood += half3(0.22h, 0.145h, 0.067h) * reflected;
 
     UNITY_BRANCH
     if (hover > 0.0h)
     {
-        // 手进入才计算窄亮芯。亮带随指针移动，移开时与牌面的透视一起淡回静置状态。
+        // 鼠标悬停或手指按住时计算窄亮芯。交互结束后，亮带和透视一起淡回静置状态。
         float vertical = uv.y - 0.5;
         half distance = abs(uv.x + uv.y * 0.42 + vertical * vertical * 0.24 - pointerAxis);
-        half shoulder = 1.0h - smoothstep(0.035h, 0.26h, distance);
+        half sheen = 1.0h - smoothstep(0.035h, 0.26h, distance);
         half crest = 1.0h - smoothstep(0.012h, 0.062h, distance + latewood * 0.017h);
-        half gloss = shoulder * 0.30h * (1.0h - latewood * 0.64h) + crest * 0.55h * (1.0h - latewood * 0.53h);
+        half gloss = sheen * 0.30h * (1.0h - latewood * 0.64h) + crest * 0.55h * (1.0h - latewood * 0.53h);
         half3 highlight = lerp(_GlowColor.rgb, half3(1.0h, 0.99h, 0.90h), crest);
-        wood = lerp(wood, highlight, gloss * (_WoodSheen * hover));
+        wood = lerp(wood, highlight, gloss * (_WoodSheen * hover * paper));
     }
 
-    return lerp(art, wood, paper);
+    return wood;
 }
 
 // 圣坛选阵卡保留原画和原有扫光。uv 是卡面坐标，axisInput 是静止相位或鼠标投到斜轴的位置。
