@@ -14,12 +14,17 @@ namespace RevGame.Bootstrap
         {
             RegisterCommand("围棋教学/开始", "先播放九路教学开场，读完或跳过剧情后等待教学 ready=true", _ => StartPvpTutorial());
             RegisterCommand("围棋教学/状态", "只读教学进度、落点提示、规则结果、页面与首次选择，返回 JSON", _ => PvpTutorialStatus());
-            RegisterCommand("围棋教学/落点", "点击交叉点，列从左向右、行从下向上，范围 0 至 8。是否答对见 continue 和 feedback",
-                args => SelectPvpTutorialPoint(args.Int(0), args.Int(1)), RevGMArg.IntRequired("列"), RevGMArg.IntRequired("行"));
+            RegisterCommand("围棋教学/落点", "点击交叉点，列和行为 0 至 8。可选的格内偏移用于选择扩张色块，是否答对见 continue 和 feedback",
+                args => SelectPvpTutorialPoint(args.Int(0), args.Int(1), args.Float(2, 0), args.Float(3, 0)),
+                RevGMArg.IntRequired("列"), RevGMArg.IntRequired("行"), RevGMArg.Float("横向偏移", 0), RevGMArg.Float("纵向偏移", 0));
             RegisterCommand("围棋教学/继续", "调试立即推进已完成的课程，未作答时拒绝",
                 _ => RunPvpTutorialAction(panel => panel.AdvanceTutorialFromPanel(), "请先完成本节练习"));
             RegisterCommand("围棋教学/停一手", "走教学停一手按钮的业务入口，只在停手课允许",
-                _ => RunPvpTutorialAction(panel => panel.PassTutorialFromPanel(), "当前课还不能停一手"));
+                _ => RunPvpTutorialAction(panel => RevServices.GetRequired<PvpService>().Tutorial?.CanSkipExpansion != true &&
+                    panel.PassTutorialFromPanel(), "当前课还不能停一手"));
+            RegisterCommand("围棋教学/跳过扩张", "在白方扩张课点击「跳过扩张」，成功后进入第15手",
+                _ => RunPvpTutorialAction(panel => RevServices.GetRequired<PvpService>().Tutorial?.CanSkipExpansion == true &&
+                    panel.PassTutorialFromPanel(), "当前课还不能跳过扩张"));
             RegisterCommand("围棋教学/确认数子", "提交真实数子确认，只在确认阶段允许",
                 _ => RunPvpTutorialAction(panel => panel.ConfirmTutorialScoreFromPanel(), "当前课还不能确认数子"));
             RegisterCommand("围棋教学/重练本节", "恢复本节开局和题目提示，在原课重新作答",
@@ -46,10 +51,10 @@ namespace RevGame.Bootstrap
             return RevAutomationJson.Write(PvpAutomation.TutorialCheckState());
         }
 
-        /// <summary>向真实教学提交棋盘点击，成功交付后回报规则反馈与课内进度。</summary>
-        private static string SelectPvpTutorialPoint(int x, int y)
+        /// <summary>向教学提交棋盘点击和可选格内偏移，交付后读取规则反馈与进度。</summary>
+        private static string SelectPvpTutorialPoint(int x, int y, float offsetX, float offsetY)
         {
-            if (!PvpAutomation.TryTutorialPoint(x, y, out string feedback))
+            if (!PvpAutomation.TryTutorialPoint(x, y, offsetX, offsetY, out string feedback))
             {
                 throw new RevGMUsageException(feedback);
             }

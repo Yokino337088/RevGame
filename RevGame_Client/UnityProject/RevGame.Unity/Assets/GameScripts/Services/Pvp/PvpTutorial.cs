@@ -2,7 +2,7 @@ using System;
 
 namespace RevGame.Pvp
 {
-    /// <summary>只属于一轮本地教学的练习盘和进度。入场者创建，离场直接丢弃，所有落子、停一手和计分由 GoCore 判定。</summary>
+    /// <summary>只属于一轮本地教学的练习盘和进度。离场即释放，所有落子、计分和扩张均由 GoCore 判定。</summary>
     public sealed class PvpTutorial
     {
         /// <summary>区分点击落子、观察棋面、尝试禁着和使用计分按钮，确保读对白不能完成实操。</summary>
@@ -21,7 +21,11 @@ namespace RevGame.Pvp
             /// <summary>必须点中死子并改变计分草稿。</summary>
             MarkDead,
             /// <summary>必须主动确认数子，随后演示双方同意的结果。</summary>
-            Confirm
+            Confirm,
+            /// <summary>先选示例黑棋，再点可同时吞噬和融合的右上区域。</summary>
+            Expand,
+            /// <summary>接过白方的扩张手，亲自跳过并回到普通落子。</summary>
+            SkipExpansion
         }
 
         /// <summary>一课对应一个 Excel 事件和一种玩家动作，交叉点缺省为无。</summary>
@@ -43,7 +47,10 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>教学从一手棋开始，逐步引入棋块、禁着、做活与比赛终局。</summary>
+        /// <summary>扩张课样例黑棋的格号，坐标为第 3 列和第 3 行（从零开始）。</summary>
+        private const int ExpansionLessonAnchor = 3 * GoCore.BoardSize + 3;
+
+        /// <summary>先走完普通围棋与数子，再演示本游戏的扩张规则和对战入口。</summary>
         private static readonly Lesson[] Lessons =
         {
             new Lesson("TutorialPlace", Exercise.Play, 4, 4),
@@ -59,6 +66,8 @@ namespace RevGame.Pvp
             new Lesson("TutorialPass", Exercise.Pass),
             new Lesson("TutorialDead", Exercise.MarkDead, 0, 0),
             new Lesson("TutorialScore", Exercise.Confirm),
+            new Lesson("TutorialExpansion", Exercise.Expand, ExpansionLessonAnchor % GoCore.BoardSize, ExpansionLessonAnchor / GoCore.BoardSize),
+            new Lesson("TutorialExpansionSkip", Exercise.SkipExpansion),
             new Lesson("TutorialModes", Exercise.Read),
             new Lesson("TutorialFinish", Exercise.Read)
         };
@@ -81,7 +90,15 @@ namespace RevGame.Pvp
         /// <summary>课程总数，用于显示当前进度。</summary>
         public int StepCount => Lessons.Length;
         /// <summary>未答时的练习高亮交叉点。按钮课程、说明页和已答课程返回 -1。</summary>
-        public int HintPoint => _answered || Completed ? -1 : Current.Point;
+        public int HintPoint => _answered || Completed || ExpansionAnchor >= 0 ? -1 : Current.Point;
+        /// <summary>当前已选中的扩张示例黑棋格号。未选中时为 -1。</summary>
+        public int ExpansionAnchor { get; private set; } = -1;
+        /// <summary>示例黑棋的合法方向，供棋盘显示和二次点选共用。</summary>
+        public int ExpansionCornerMask { get; private set; }
+        /// <summary>本节实际提交的扩张回执，供服务播一次融合动画，换课或重练清空。</summary>
+        internal GoExpansion? LastExpansion { get; private set; }
+        /// <summary>扩张和跳过两节展示真实的棋谱手号及当前棋手。</summary>
+        public bool IsExpansionLesson => Current.Action == Exercise.Expand || Current.Action == Exercise.SkipExpansion;
         /// <summary>气和连接两课主动展示这块棋的气口。其它课使用正常提示，返回 -1。</summary>
         public int FocusPoint => Cue switch
         {
@@ -97,8 +114,10 @@ namespace RevGame.Pvp
         public bool IsReadingLesson => Current.Action == Exercise.Read;
         /// <summary>实操已作答或本课是说明页时，允许面板推进。</summary>
         public bool CanContinue => !Completed && (_answered || IsReadingLesson);
-        /// <summary>当前要求玩家停一手时才启用按钮。</summary>
-        public bool CanPass => !Completed && !_answered && Current.Action == Exercise.Pass;
+        /// <summary>当前要求玩家停手或放弃扩张时才启用共用的教学按钮。</summary>
+        public bool CanPass => !Completed && !_answered && (Current.Action == Exercise.Pass || Current.Action == Exercise.SkipExpansion);
+        /// <summary>跳过扩张课中，按钮标题和指令采用「跳过扩张」。</summary>
+        public bool CanSkipExpansion => CanPass && Current.Action == Exercise.SkipExpansion;
         /// <summary>当前要求玩家确认计分时才启用按钮。</summary>
         public bool CanConfirmScore => !Completed && !_answered && Current.Action == Exercise.Confirm;
         /// <summary>最后一课已推进完毕。调用方据此结束会话并记录完成。</summary>
@@ -111,19 +130,31 @@ namespace RevGame.Pvp
             LoadLesson();
         }
 
-        /// <summary>处理真实棋盘交叉点点击。成功表示本课作答完成，规则拒绝课须真的触发禁着才算答对。</summary>
-        public bool Click(int x, int y)
+        /// <summary>处理实际棋盘点击。扩张按格内偏移区分共享色块，选中锚点仍需提交动作才算答对。</summary>
+        public bool Click(int x, int y, float offsetX = 0, float offsetY = 0)
         {
             if (Completed || _answered)
             {
                 return false;
             }
+            if (CanSkipExpansion)
+            {
+                return Reject("这一步请点「跳过扩张」。");
+            }
             if (Current.Point < 0)
             {
                 return Reject(CanPass ? "这一步请点“停一手”。" : CanConfirmScore ? "这一步请确认数子。" : "读一读鸦鸦的说明。");
             }
-            if (x < 0 || x >= GoCore.BoardSize || y < 0 || y >= GoCore.BoardSize ||
-                y * GoCore.BoardSize + x != Current.Point)
+            if (x < 0 || x >= GoCore.BoardSize || y < 0 || y >= GoCore.BoardSize)
+            {
+                return Reject("请选择棋盘内的交叉点。");
+            }
+            int point = y * GoCore.BoardSize + x;
+            if (Current.Action == Exercise.Expand)
+            {
+                return ClickExpansion(point, offsetX, offsetY);
+            }
+            if (point != Current.Point)
             {
                 return Reject("先点棋盘上亮起的交叉点。");
             }
@@ -163,7 +194,7 @@ namespace RevGame.Pvp
             return Accept(move.CapturedCount > 0 ? $"提走了 {move.CapturedCount} 颗棋子。" : "落子成功。");
         }
 
-        /// <summary>玩家选择停一手后，演示白方也停一手。两次真实停手才会进入数子。</summary>
+        /// <summary>提交本课的停手按钮。普通课演示两次停手，扩张课只让白方跳过当前手。</summary>
         public bool Pass()
         {
             if (!CanPass)
@@ -171,6 +202,15 @@ namespace RevGame.Pvp
                 return false;
             }
             GoCore board = Core.Clone();
+            if (CanSkipExpansion)
+            {
+                if (!board.TryApply(GoAction.SkipExpansion, board.Turn, -1, -1, out GoPlayResult result))
+                {
+                    return Reject(result.Error);
+                }
+                Core = board;
+                return Accept("白棋跳过扩张，第15手恢复落子。");
+            }
             PassBoth(board);
             Core = board;
             return Accept("双方连续停一手，进入数子。");
@@ -208,7 +248,7 @@ namespace RevGame.Pvp
                 case "TutorialPass":
                 case "TutorialDead":
                 case "TutorialScore":
-                case "TutorialModes":
+                case "TutorialExpansionSkip":
                 case "TutorialFinish":
                     ResetAnswer();
                     return true;
@@ -244,11 +284,14 @@ namespace RevGame.Pvp
             return false;
         }
 
-        /// <summary>清空上一课的作答与提示，调用方决定是否同步重建棋面。</summary>
+        /// <summary>清空作答、扩张选择和上一次回执，调用方决定是否重建棋面。</summary>
         private void ResetAnswer()
         {
             _answered = false;
             Feedback = string.Empty;
+            ExpansionAnchor = -1;
+            ExpansionCornerMask = 0;
+            LastExpansion = null;
         }
 
         /// <summary>通过正式规则调用回放课程前置，含劫前历史、停手阶段和计分草稿。</summary>
@@ -256,6 +299,11 @@ namespace RevGame.Pvp
         {
             ResetAnswer();
             LastPoint = -1;
+            if (IsExpansionLesson)
+            {
+                Core = CreateExpansionLessonBoard();
+                return;
+            }
             var board = new GoCore(_komiHalfPoints);
             switch (Cue)
             {
@@ -314,6 +362,59 @@ namespace RevGame.Pvp
                     break;
             }
             Core = board;
+        }
+
+        /// <summary>先亮出样例黑棋的全部合法方向，再接受能同时演示吞噬与融合的青绿色范围。</summary>
+        private bool ClickExpansion(int point, float offsetX, float offsetY)
+        {
+            if (ExpansionAnchor < 0)
+            {
+                if (point != Current.Point)
+                {
+                    return Reject("先点亮着的黑棋。");
+                }
+                ExpansionAnchor = point;
+                ExpansionCornerMask = Core.GetExpansionCornerMask(Core.Turn, point);
+                Feedback = "再点右上青绿色区域里的任意一格。";
+                return false;
+            }
+
+            int corner = GoCore.PickExpansionCorner(ExpansionAnchor, ExpansionCornerMask, point, offsetX, offsetY);
+            // 右上区域同时包含两颗白棋和一颗己方黑棋，其余方向保留作为辨认练习。
+            if (corner != 0)
+            {
+                return Reject("这次练习请选择右上青绿色区域，看看哪两颗白棋会被吞掉。");
+            }
+
+            GoCore board = Core.Clone();
+            if (!board.TryPreviewExpansion(board.Turn, ExpansionAnchor, corner, out GoExpansion shape, out string error))
+            {
+                return Reject(error);
+            }
+            if (!board.TryApply(GoAction.Expand, board.Turn, ExpansionAnchor, corner, out GoPlayResult move))
+            {
+                return Reject(move.Error);
+            }
+            Core = board;
+            LastExpansion = shape;
+            ExpansionAnchor = -1;
+            ExpansionCornerMask = 0;
+            return Accept($"吞掉了 {move.CapturedCount} 颗白棋，己棋合成一枚占四格的圆棋。");
+        }
+
+        /// <summary>重放前十二手切到正式扩张阶段。重练白方时额外回放示例黑方的第十三手。</summary>
+        private GoCore CreateExpansionLessonBoard()
+        {
+            GoCore board = GoCore.CreateMatch(_komiHalfPoints);
+            foreach (int point in new[] { ExpansionLessonAnchor, 31, 40, 39, 11, 60, 12, 61, 20, 69, 21, 70 })
+            {
+                Require(board.TryPlay(point % GoCore.BoardSize, point / GoCore.BoardSize, out GoPlayResult move), move);
+            }
+            if (Current.Action == Exercise.SkipExpansion)
+            {
+                Require(board.TryApply(GoAction.Expand, GoSide.Black, ExpansionLessonAnchor, 0, out GoPlayResult move), move);
+            }
+            return board;
         }
 
         /// <summary>为一块练习形状依次落指定一方的棋子，轮次由正式停一手换边。</summary>

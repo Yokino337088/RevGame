@@ -26,8 +26,10 @@ namespace RevGame.Pvp
         private double _tutorialAdvanceAt = -1;
         /// <summary>说明页采用本课台词配置的秒数，换课时更新。</summary>
         private float _tutorialReadSeconds;
-        /// <summary>停一手示范按钮，只在课程允许时显示。</summary>
+        /// <summary>停手和跳过扩张共用的示范按钮，只在课程允许时显示。</summary>
         private Button _tutorialPass;
+        /// <summary>示范按钮的文字，跟随课程显示当前动作。</summary>
+        private Text _tutorialPassLabel;
         /// <summary>数子练习的确认按钮，只在该步骤允许时显示。</summary>
         private Button _tutorialConfirm;
         /// <summary>已经呈现的练习盘行动序号，用来保证音效只播一次。</summary>
@@ -88,6 +90,7 @@ namespace RevGame.Pvp
             // 按钮和开发态 GM 共用同一套处理，GM 另外读取返回值来判断是否被拒绝。
             _tutorialPass = PvpTutorialControls.Button("tutorialPass", _pass, controls, "停一手",
                 .435f, .025f, .565f, .095f, () => PassTutorialFromPanel());
+            _tutorialPassLabel = _tutorialPass.GetComponentInChildren<Text>(true);
             _tutorialConfirm = PvpTutorialControls.Button("tutorialConfirmScore", _hint, controls, "确认数子",
                 .435f, .025f, .565f, .095f, () => ConfirmTutorialScoreFromPanel());
             PvpTutorialControls.Button("tutorialRetry", _back, controls, "重练本节",
@@ -121,12 +124,13 @@ namespace RevGame.Pvp
             }
 
             Set(_title, "围棋教学  " + tutorial.StepNumber + "/" + tutorial.StepCount);
+            Set(_tutorialPassLabel, tutorial.CanSkipExpansion ? "跳过扩张" : "停一手");
             Show(_tutorialPass.gameObject, tutorial.CanPass);
             Show(_tutorialConfirm.gameObject, tutorial.CanConfirmScore);
             bool lessonChanged = _tutorialCue != tutorial.Cue;
             RefreshTutorialDialogue(tutorial, lessonChanged);
             RefreshTutorialFeedback(tutorial.Feedback);
-            RefreshTutorialBoard(tutorial.Core, lessonChanged);
+            RefreshTutorialBoard(tutorial, lessonChanged);
         }
 
         /// <summary>读取 Excel 讲解和表情，围绕棋盘布置讲解，换课或可用范围变化时重新排版。</summary>
@@ -353,9 +357,10 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>展示实际行动、提子和数子结果。练习换盘时先归还上一节的计分表现。</summary>
-        private void RefreshTutorialBoard(GoCore core, bool lessonChanged)
+        /// <summary>展示练习结果与当前手。扩张课显示真实手号，换盘时先归还上一节计分表现。</summary>
+        private void RefreshTutorialBoard(PvpTutorial tutorial, bool lessonChanged)
         {
+            GoCore core = tutorial.Core;
             int captures = core.BlackCaptures + core.WhiteCaptures;
             // 业务提交可能换上新克隆，只有换课程或回退序号才应重置音效游标。
             if (lessonChanged || core.Sequence < _tutorialSequence || (_tutorialCountShown && core.Phase != GoPhase.Finished))
@@ -369,7 +374,7 @@ namespace RevGame.Pvp
             {
                 PlayMatchSound(CaptureSound, .49f);
             }
-            else if (core.Sequence != _tutorialSequence && core.Phase == GoPhase.Playing)
+            else if (core.Sequence != _tutorialSequence && core.Phase == GoPhase.Playing && !tutorial.IsExpansionLesson)
             {
                 PlayMatchSound(PlaceSound, .55f);
             }
@@ -392,6 +397,12 @@ namespace RevGame.Pvp
             }
             Set(_black, "黑方\n提 " + core.BlackCaptures + " 子");
             Set(_white, "白方\n提 " + core.WhiteCaptures + " 子");
+            if (tutorial.IsExpansionLesson)
+            {
+                string side = core.Turn == GoSide.Black ? "黑方" : "白方";
+                Set(_turn, "第 " + (core.MoveNumber + 1) + " 手 · " + side + (core.Phase == GoPhase.Expanding ? "扩张" : "落子"));
+                return;
+            }
             Set(_turn, core.Phase == GoPhase.Scoring ? "双方停一手 · 确认死子" :
                 core.Turn == GoSide.Black ? "轮到黑棋" : "轮到白棋");
         }
@@ -427,7 +438,7 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>只有停一手按钮可用时才提交真实停手，成功后刷新练习盘。</summary>
+        /// <summary>教学按钮按课程提交停手或跳过扩张，成功后刷新练习盘。</summary>
         internal bool PassTutorialFromPanel()
         {
             if (Service.Tutorial?.CanPass != true || !Service.PassTutorial())

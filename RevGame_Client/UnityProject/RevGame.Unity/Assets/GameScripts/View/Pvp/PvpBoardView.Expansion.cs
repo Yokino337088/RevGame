@@ -10,8 +10,8 @@ namespace RevGame.Pvp
         private readonly Vector4[] _expansionMotion = new Vector4[2];
         /// <summary>动画前四格的棋色。与棋盘着色器使用相同的左下起逐行角编号。</summary>
         private readonly Vector4[] _expansionOldColors = new Vector4[2];
-        /// <summary>每席已经播放的正式操作序号。重复网络回执或界面刷新不会重播。</summary>
-        private readonly int[] _expansionSequence = new int[2];
+        /// <summary>每席已播放的动画编号，界面刷新不重播，重新作答可播放新的动画。</summary>
+        private readonly int[] _expansionEffectIds = new int[2];
         /// <summary>每席最多持有一段短动画。对象池归还前成对停止。</summary>
         private readonly Tween[] _expansionTweens = new Tween[2];
         /// <summary>棋盘材质的扩张进度及位置数组。</summary>
@@ -34,17 +34,18 @@ namespace RevGame.Pvp
         }
 #endif
 
-        /// <summary>把已通过棋规的候选范围与锚点上传。换局、复盘或退出扩张时清空高光参数。</summary>
+        /// <summary>上传对局或教学中通过棋规的扩张范围。未选中锚点、换局和复盘时清空高光。</summary>
         private void BindExpansionPreview(PvpService service, GoCore core)
         {
             var origins = new Vector4(-1, -1, -1, -1);
-            int anchor = -1;
-            if (core?.Phase == GoPhase.Expanding && service.ReplayStep < 0 && service.SelectedPoint >= 0)
+            int anchor = core?.Phase == GoPhase.Expanding && service.ReplayStep < 0
+                ? service.Tutorial?.ExpansionAnchor ?? service.SelectedPoint : -1;
+            if (anchor >= 0)
             {
-                anchor = service.SelectedPoint;
+                int mask = service.Tutorial?.ExpansionCornerMask ?? service.ExpansionCornerMask;
                 for (int corner = 0; corner < 4; corner++)
                 {
-                    if ((service.ExpansionCornerMask & (1 << corner)) == 0 ||
+                    if ((mask & (1 << corner)) == 0 ||
                         !GoCore.TryGetExpansionOrigin(anchor, corner, out int origin))
                     {
                         continue;
@@ -64,17 +65,17 @@ namespace RevGame.Pvp
             {
                 var side = (GoSide)(slot + 1);
                 PvpService.ExpansionEffect effect = service.GetExpansionEffect(side);
-                if (effect.Sequence == 0)
+                if (effect.Id == 0)
                 {
                     if (_expansionTweens[slot] != null)
                     {
                         StopExpansionMotion(slot);
                     }
-                    _expansionSequence[slot] = 0;
+                    _expansionEffectIds[slot] = 0;
                     continue;
                 }
 
-                if (effect.Sequence != _expansionSequence[slot])
+                if (effect.Id != _expansionEffectIds[slot])
                 {
                     BeginExpansionMotion(slot, side, effect);
                 }
@@ -88,7 +89,7 @@ namespace RevGame.Pvp
         private void BeginExpansionMotion(int slot, GoSide side, PvpService.ExpansionEffect effect)
         {
             StopExpansionMotion(slot);
-            _expansionSequence[slot] = effect.Sequence;
+            _expansionEffectIds[slot] = effect.Id;
             GoExpansion shape = effect.Shape;
             _expansionMotion[slot] = new Vector4(shape.Origin % GoCore.BoardSize, shape.Origin / GoCore.BoardSize, shape.Anchor, effect.Progress);
             for (int corner = 0; corner < 4; corner++)
@@ -122,7 +123,7 @@ namespace RevGame.Pvp
             for (int slot = 0; slot < 2; slot++)
             {
                 StopExpansionMotion(slot);
-                _expansionSequence[slot] = 0;
+                _expansionEffectIds[slot] = 0;
             }
         }
     }

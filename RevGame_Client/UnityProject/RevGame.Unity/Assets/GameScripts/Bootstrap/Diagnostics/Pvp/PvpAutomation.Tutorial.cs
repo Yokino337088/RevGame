@@ -18,18 +18,22 @@ namespace RevGame.Pvp
             public int x;
             /// <summary>从下到上的行号，范围 0 至 8。</summary>
             public int y;
+            /// <summary>相对格心的左右偏移，单位为格距。</summary>
+            public float offsetX;
+            /// <summary>相对格心的上下偏移，单位为格距。</summary>
+            public float offsetY;
         }
 
         /// <summary>教学验收沿用棋盘落点和真实 UI 按钮。只在开发态开放，查询不推进任何一课。</summary>
         private static void RegisterTutorialChecks()
         {
-            const string point = "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"y\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8}},\"required\":[\"x\",\"y\"],\"additionalProperties\":false}";
+            const string point = "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"y\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"offsetX\":{\"type\":\"number\",\"minimum\":-0.49,\"maximum\":0.49},\"offsetY\":{\"type\":\"number\",\"minimum\":-0.49,\"maximum\":0.49}},\"required\":[\"x\",\"y\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("pvp.tutorial.state", "读取九路教学、练习棋盘、对白布局和首次选择", Empty,
                 _ => TutorialCheckState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.tutorial.point", "点击教学棋盘上的真实交叉点，复用玩家输入入口", point, json =>
             {
                 var location = JsonUtility.FromJson<TutorialPoint>(json);
-                return Result(TryTutorialPoint(location.x, location.y, out string feedback), feedback);
+                return Result(TryTutorialPoint(location.x, location.y, location.offsetX, location.offsetY, out string feedback), feedback);
             }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.tutorial.reset-check", "仅重置隔离大厅的九路教学选择", Empty,
                 _ => Result(ResetTutorialCheck(),
@@ -44,12 +48,17 @@ namespace RevGame.Pvp
                 panel?.TutorialReady == true && panel.BoardForCheck.isActiveAndEnabled && !panel.IsModalOpen ? panel : null;
         }
 
-        /// <summary>将零基交叉点交给玩家共用的 SelectPoint。成功只表示已交付，作答结果见快照。</summary>
-        internal static bool TryTutorialPoint(int x, int y, out string feedback)
+        /// <summary>把格号及格内偏移交给真实玩家入口。交付成功后从快照判断本课是否答对。</summary>
+        internal static bool TryTutorialPoint(int x, int y, float offsetX, float offsetY, out string feedback)
         {
             if (x < 0 || x >= GoCore.BoardSize || y < 0 || y >= GoCore.BoardSize)
             {
                 feedback = "列、行都必须是 0 至 8";
+                return false;
+            }
+            if (!(offsetX >= -.49f && offsetX <= .49f && offsetY >= -.49f && offsetY <= .49f))
+            {
+                feedback = "格内偏移须在 -0.49 至 0.49";
                 return false;
             }
             if (GetTutorialInputPanel() == null)
@@ -59,7 +68,7 @@ namespace RevGame.Pvp
             }
 
             // 错点和禁着也照常送入课堂，教学规则负责给提示并决定是否允许继续。
-            Service.SelectPoint(x, y);
+            Service.SelectPoint(x, y, offsetX, offsetY);
             feedback = Service.Tutorial.Feedback;
             return true;
         }
@@ -97,6 +106,11 @@ namespace RevGame.Pvp
                 ["pass"] = tutorial?.CanPass ?? false,
                 ["confirmScore"] = tutorial?.CanConfirmScore ?? false,
                 ["phase"] = core?.Phase.ToString() ?? "",
+                ["hand"] = core == null ? 0 : core.MoveNumber + 1,
+                ["expansionAnchor"] = tutorial?.ExpansionAnchor ?? -1,
+                ["expansionCornerMask"] = tutorial?.ExpansionCornerMask ?? 0,
+                ["expandedOrigin"] = tutorial?.LastExpansion?.Origin ?? -1,
+                ["skipExpansion"] = tutorial?.CanSkipExpansion ?? false,
                 ["endReason"] = core?.EndReason.ToString() ?? "",
                 ["boardHash"] = core?.StateHash.ToString("X16") ?? "",
                 ["blackCaptures"] = core?.BlackCaptures ?? 0,

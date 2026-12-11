@@ -1050,7 +1050,10 @@ namespace RevGame.Pvp
         {
             if (Tutorial != null)
             {
-                Tutorial.Click(x, y);
+                if (Tutorial.Click(x, y, offsetX, offsetY) && Tutorial.LastExpansion is GoExpansion expansion)
+                {
+                    RecordExpansionEffect(GoSide.Black, expansion);
+                }
                 Revision++;
                 return;
             }

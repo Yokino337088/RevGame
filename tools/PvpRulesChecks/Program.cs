@@ -142,7 +142,7 @@ internal static class Program
         return board;
     }
 
-    /// <summary>按玩家可操作步骤跑完真实规则课，覆盖禁着回滚、盘面缓存换代和重试恢复。</summary>
+    /// <summary>按玩家顺序走完规则课，覆盖禁着、数子、四色扩张及两节新练习的重试。</summary>
     private static void GuidedTutorial()
     {
         var lesson = new PvpTutorial(15);
@@ -153,7 +153,23 @@ internal static class Program
             // 错点与重试不应丢掉当前课，也不能误消耗一手。
             Check(lesson.StepNumber == step && !lesson.Completed, "tutorial step stays pending");
             ulong start = lesson.Core.StateHash;
-            if (lesson.HintPoint >= 0)
+            if (lesson.Cue == "TutorialExpansion")
+            {
+                CheckTutorialExpansion(lesson, start);
+            }
+            else if (lesson.CanSkipExpansion)
+            {
+                Check(lesson.Core.MoveNumber == 13 && lesson.Core.Turn == GoSide.White && lesson.Core.Phase == GoPhase.Expanding,
+                    "skip lesson retains the black expansion and hands the board to white on hand fourteen");
+                Check(!lesson.Click(4, 4) && lesson.Core.StateHash == start && !lesson.CanContinue,
+                    "skip lesson requires its button");
+                Check(lesson.Retry() && lesson.Core.StateHash == start && lesson.CanSkipExpansion,
+                    "retry recreates the black expansion before white chooses");
+                Check(lesson.Pass() && lesson.Core.Phase == GoPhase.Playing && lesson.Core.MoveNumber == 14 &&
+                    lesson.Core.Turn == GoSide.Black && lesson.Core.PlacementCount == 12 && lesson.Core.LargeStoneOriginAt(40) == 30,
+                    "white skip returns to black ordinary play on hand fifteen and preserves the large stone");
+            }
+            else if (lesson.HintPoint >= 0)
             {
                 Check(!lesson.Click(-1, 0) && lesson.Core.StateHash == start && !lesson.CanContinue, "wrong input cannot advance lesson");
                 int point = lesson.HintPoint;
@@ -224,6 +240,26 @@ internal static class Program
             Check(lesson.Continue(), "advance after completing exercise");
         }
         Check(lesson.Completed && !lesson.Continue() && !lesson.Retry(), "completed tutorial is terminal");
+    }
+
+    /// <summary>在真实第十三手检查选区、共享格的左右半格、重练及吞噬融合结果。</summary>
+    private static void CheckTutorialExpansion(PvpTutorial lesson, ulong start)
+    {
+        Check(lesson.Core.Phase == GoPhase.Expanding && lesson.Core.Turn == GoSide.Black && lesson.Core.MoveNumber == 12,
+            "expansion lesson starts with a real black expansion hand");
+        Check(!lesson.Click(4, 4) && !lesson.Pass() && lesson.Core.StateHash == start && !lesson.CanContinue,
+            "a region cannot be confirmed before the anchor");
+        Check(!lesson.Click(3, 3) && lesson.HintPoint == -1 && lesson.ExpansionAnchor == 30 &&
+            lesson.ExpansionCornerMask == 15 && !lesson.CanContinue, "anchor lights all legal directions without advancing");
+        Check(!lesson.Click(3, 4, -.25f, 0) && lesson.Core.StateHash == start && lesson.ExpansionAnchor == 30,
+            "the blue half of the shared tile leaves the exercise pending");
+        Check(lesson.Retry() && lesson.Core.StateHash == start && lesson.ExpansionAnchor == -1 &&
+            lesson.HintPoint == 30 && lesson.ExpansionCornerMask == 0, "retry clears the selection and restores the original fixture");
+        Check(!lesson.Click(3, 3) && lesson.Click(3, 4, .25f, 0), "one click on the green half confirms expansion");
+        Check(lesson.Core.MoveNumber == 13 && lesson.Core.PlacementCount == 12 && lesson.Core.BlackCaptures == 2 &&
+            lesson.LastExpansion.HasValue && lesson.LastExpansion.Value.Merged.Contains(40) &&
+            lesson.Core.LargeStoneOriginAt(39) == 30 && lesson.Core.LargeStoneOriginAt(40) == 30 &&
+            lesson.ExpansionAnchor == -1 && lesson.CanContinue, "confirmed expansion swallows two opponents and merges the friendly stone");
     }
 
     private static void Check(bool condition, string message)

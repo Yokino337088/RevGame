@@ -15,13 +15,14 @@ namespace RevGame.Pvp
         public bool CanStartTutorial => !_disposed && Config != null && Tutorial == null && Core == null &&
             !Queued && !Connected && !_leaving && Lan == null && _server == null;
 
-        /// <summary>九路场景加载后建立练习。已有对局、排队或邀请传输时保持原会话。</summary>
+        /// <summary>九路场景加载后清理旧扩张表现并建立独立练习。已有对局或邀请时保持原会话。</summary>
         public bool StartTutorial(Action completed)
         {
             if (!CanStartTutorial)
             {
                 return false;
             }
+            ResetExpansionPresentation();
             Tutorial = new PvpTutorial(Config.komiHalfPoints);
             _tutorialCompleted = completed;
             Revision++;
@@ -48,7 +49,7 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>由教学按钮执行真实停一手，棋盘随练习结果更新。</summary>
+        /// <summary>由教学按钮执行普通停手或跳过扩张，棋盘随练习结果更新。</summary>
         public bool PassTutorial()
         {
             if (Tutorial == null)
@@ -72,18 +73,19 @@ namespace RevGame.Pvp
             return accepted;
         }
 
-        /// <summary>从当前课的初始盘面再练一次，不改已完成的首次选择。</summary>
+        /// <summary>从本课初始盘面重练并清掉旧动画，保持已经记录的首次选择。</summary>
         public bool RetryTutorial()
         {
             if (Tutorial == null || !Tutorial.Retry())
             {
                 return false;
             }
+            ResetExpansionPresentation();
             Revision++;
             return true;
         }
 
-        /// <summary>退出或退域时释放练习状态和回调，允许以后从头重看。</summary>
+        /// <summary>退出或退域时释放练习、动画和回调，允许以后从头重看。</summary>
         public bool ExitTutorial()
         {
             if (Tutorial == null)
@@ -92,6 +94,7 @@ namespace RevGame.Pvp
             }
             Tutorial = null;
             _tutorialCompleted = null;
+            ResetExpansionPresentation();
             Revision++;
             return true;
         }

@@ -102,6 +102,53 @@ namespace RevGame.Pvp
             return TryBuildExpansion(side, anchor, corner, out expansion, out _, out _, out error);
         }
 
+        /// <summary>为指定锚点枚举四个合法方向，低四位分别对应棋盘着色器的候选区域。</summary>
+        internal int GetExpansionCornerMask(GoSide side, int anchor)
+        {
+            int mask = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                if (TryPreviewExpansion(side, anchor, i, out _, out _))
+                {
+                    mask |= 1 << i;
+                }
+            }
+            return mask;
+        }
+
+        /// <summary>正式对局和教学共用色块点选。按着色器的顺序，在覆盖点击格的候选中选中心最近的区域。</summary>
+        internal static int PickExpansionCorner(int anchor, int mask, int point, float offsetX, float offsetY)
+        {
+            int corner = -1;
+            int x = point % BoardSize;
+            int y = point / BoardSize;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < 4; i++)
+            {
+                if ((mask & (1 << i)) == 0 || !TryGetExpansionOrigin(anchor, i, out int origin))
+                {
+                    continue;
+                }
+
+                int left = origin % BoardSize;
+                int bottom = origin / BoardSize;
+                if (x < left || x > left + 1 || y < bottom || y > bottom + 1)
+                {
+                    continue;
+                }
+
+                float dx = x - left + offsetX - .5f;
+                float dy = y - bottom + offsetY - .5f;
+                float distance = dx * dx + dy * dy;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    corner = i;
+                }
+            }
+            return corner;
+        }
+
         /// <summary>确定本方是否有合法扩张，可用于直接略过没有候选的手。</summary>
         public bool HasLegalExpansion(GoSide side)
         {

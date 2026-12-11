@@ -8,11 +8,11 @@ namespace RevGame.Pvp
         /// <summary>棋盘融合动画的秒数，也用于判断已经过时的表现回执。</summary>
         internal const float ExpansionAnimationSeconds = .72f;
 
-        /// <summary>单席最后一次已提交扩张的表现快照，由棋盘视图按序号播放。</summary>
+        /// <summary>单席最后一次已提交扩张的表现快照，由棋盘视图按动画编号播放。</summary>
         internal struct ExpansionEffect
         {
-            /// <summary>实际接受的棋谱序号，零表示本席还没有扩张。</summary>
-            public int Sequence;
+            /// <summary>本次扩张的动画编号。重复练习同一手也生成新编号，零表示没有动画。</summary>
+            public int Id;
             /// <summary>扩张底角、锚点和参与合并或吞噬的原棋格。</summary>
             public GoExpansion Shape;
             /// <summary>对局单调时钟上的确认秒数，网络重复回执不会更新。</summary>
@@ -23,6 +23,8 @@ namespace RevGame.Pvp
 
         /// <summary>黑白各留最近一次表现，连续回包时双方仍可同时完成短动画。</summary>
         private readonly ExpansionEffect[] _expansionEffects = new ExpansionEffect[2];
+        /// <summary>服务内递增的动画编号，练习重置棋谱后继续递增。</summary>
+        private int _nextExpansionEffectId;
         /// <summary>是否存在候选按同一局面缓存，避免每帧重算合法方向。</summary>
         private GoCore _expansionChoiceCore;
         /// <summary>缓存局面中当前棋手是否能实际扩张。</summary>
@@ -49,8 +51,8 @@ namespace RevGame.Pvp
         {
             ExpansionEffect effect = _expansionEffects[(int)side - 1];
             double age = _clock.Elapsed.TotalSeconds - effect.CommittedAt;
-            if (effect.Sequence == 0 || ReplayStep >= 0 || age >= ExpansionAnimationSeconds ||
-                Core?.LargeStoneOriginAt(effect.Shape.Origin) != effect.Shape.Origin)
+            if (effect.Id == 0 || ReplayStep >= 0 || age >= ExpansionAnimationSeconds ||
+                DisplayCore?.LargeStoneOriginAt(effect.Shape.Origin) != effect.Shape.Origin)
             {
                 return default;
             }
@@ -64,16 +66,23 @@ namespace RevGame.Pvp
             if ((GoAction)move.kind == GoAction.Expand &&
                 Core.TryPreviewExpansion((GoSide)move.side, move.x, move.y, out GoExpansion shape, out _))
             {
-                _expansionEffects[move.side - 1] = new ExpansionEffect
-                    { Sequence = move.sequence, Shape = shape, CommittedAt = _clock.Elapsed.TotalSeconds };
+                RecordExpansionEffect((GoSide)move.side, shape);
             }
+        }
+
+        /// <summary>将正式对局或练习盘的已确认扩张交给同一段棋盘动画。</summary>
+        private void RecordExpansionEffect(GoSide side, GoExpansion shape)
+        {
+            _expansionEffects[(int)side - 1] = new ExpansionEffect
+                { Id = ++_nextExpansionEffectId, Shape = shape, CommittedAt = _clock.Elapsed.TotalSeconds };
         }
 
         /// <summary>点己棋列出合法范围，再点区域内的任意棋格提交。命中重叠格时以点中的色块为准。</summary>
         private void SelectExpansionPoint(int point, float offsetX, float offsetY)
         {
             GoSide side = Core.Turn;
-            if (TryPickExpansionCorner(point, offsetX, offsetY, out int corner))
+            int corner = GoCore.PickExpansionCorner(SelectedPoint, ExpansionCornerMask, point, offsetX, offsetY);
+            if (corner >= 0)
             {
                 if (!Submit(GoAction.Expand, SelectedPoint, corner))
                 {
@@ -90,51 +99,10 @@ namespace RevGame.Pvp
             }
 
             SelectedPoint = point;
-            ExpansionCornerMask = 0;
-            for (int i = 0; i < 4; i++)
-            {
-                if (Core.TryPreviewExpansion(side, point, i, out _, out _))
-                {
-                    ExpansionCornerMask |= 1 << i;
-                }
-            }
+            ExpansionCornerMask = Core.GetExpansionCornerMask(side, point);
             PreviewText = ExpansionCornerMask != 0 ? "点彩色区域确认扩张" : "这颗棋没有合法扩张方向";
             NotifyBoard(PreviewText);
             Revision++;
-        }
-
-        /// <summary>与棋盘 Shader 按相同顺序比较覆盖该格的合法区域。以点击点到各区域中心的距离区分共享色块。</summary>
-        private bool TryPickExpansionCorner(int point, float offsetX, float offsetY, out int corner)
-        {
-            corner = -1;
-            int x = point % GoCore.BoardSize;
-            int y = point / GoCore.BoardSize;
-            float nearest = float.PositiveInfinity;
-            for (int i = 0; i < 4; i++)
-            {
-                if ((ExpansionCornerMask & (1 << i)) == 0 ||
-                    !GoCore.TryGetExpansionOrigin(SelectedPoint, i, out int origin))
-                {
-                    continue;
-                }
-
-                int left = origin % GoCore.BoardSize;
-                int bottom = origin / GoCore.BoardSize;
-                if (x < left || x > left + 1 || y < bottom || y > bottom + 1)
-                {
-                    continue;
-                }
-
-                float dx = x - left + offsetX - .5f;
-                float dy = y - bottom + offsetY - .5f;
-                float distance = dx * dx + dy * dy;
-                if (distance < nearest)
-                {
-                    nearest = distance;
-                    corner = i;
-                }
-            }
-            return corner >= 0;
         }
 
         /// <summary>只有当前棋手无任何合法方向时才自动跳过，等待中的合法选择由棋手提交。</summary>
