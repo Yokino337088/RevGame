@@ -8,7 +8,7 @@ namespace RevGame.Endless
     /// <summary>只读观察竞技场已经挂载的着色器、线性光场和实际相机保护区。</summary>
     public sealed partial class EndlessArena
     {
-        /// <summary>读取已绑定的背景、真实相机保护区及重算次数。供同画幅和变更画幅的验收对照。</summary>
+        /// <summary>读取已绑定的背景、实际镜头横向抖动偏移、保护区及重算次数，供震屏开关和多画幅验收。</summary>
         internal Dictionary<string, object> BackdropForCheck()
         {
             Material material = backgroundRenderer?.sharedMaterial;
@@ -27,6 +27,7 @@ namespace RevGame.Endless
                 ["height"] = bake != null ? bake.height : 0,
                 ["effectSeconds"] = _backgroundProperties?.GetFloat(BackgroundTimeId) ?? 0f,
                 ["boardRect"] = new[] { board.x, board.y, board.z, board.w },
+                ["cameraShakeOffsetX"] = _shakeOffset,
                 ["cameraFrames"] = _arenaCameraFrames,
                 ["layoutBuilds"] = _arenaLayoutBuilds
             };

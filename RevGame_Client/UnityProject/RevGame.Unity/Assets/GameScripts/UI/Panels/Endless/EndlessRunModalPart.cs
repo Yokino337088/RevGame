@@ -18,7 +18,9 @@ namespace RevGame.Endless
         /// <summary>暂停页的关闭或返回，对应继续本局。</summary>
         Resume,
         /// <summary>尝试重抽升级候选。</summary>
-        Reroll
+        Reroll,
+        /// <summary>暂停时切换当前震屏偏好，棋局继续停在暂停页。</summary>
+        ToggleScreenShake
     }
 
     /// <summary>无尽 HUD 内的共用内容。暂停、升级、事件、巡回和结算共用现有节点与动效。</summary>
@@ -45,8 +47,11 @@ namespace RevGame.Endless
         /// <summary>右侧按钮的运行时文案。</summary>
         [RevBind("choice2/label")] private Text _rightText;
 
-        /// <summary>仅在升级且剩余重抽次数时显示。</summary>
-        [RevBind("reroll")] private GameObject _reroll;
+        /// <summary>共用底部辅助按钮，升级页用来换一批，暂停页用来切换屏幕抖动。</summary>
+        [RevBind("reroll")] private GameObject _secondary;
+
+        /// <summary>底部辅助按钮的文字，暂停时直接显示屏幕抖动的当前状态。</summary>
+        [RevBind("reroll/label")] private Text _secondaryText;
 
         /// <summary>仅暂停页允许关闭按钮和框架返回键。</summary>
         [RevBind("modalClose")] private GameObject _close;
@@ -79,8 +84,8 @@ namespace RevGame.Endless
             gameObject.SetActive(IsVisible);
         }
 
-        /// <summary>绘制一次由 HUD 完整决定的内容。空选项隐藏，并保留三键原有位置。</summary>
-        public void Present(string title, string left, string middle, string right, bool reroll, bool canResume)
+        /// <summary>绘制 HUD 提交的阶段内容。暂停时在三键下方显示震屏状态，升级时按重抽资格显示辅助按钮。</summary>
+        public void Present(string title, string left, string middle, string right, bool reroll, bool canResume, bool screenShake)
         {
             bool wasVisible = IsVisible;
             IsVisible = true;
@@ -99,8 +104,26 @@ namespace RevGame.Endless
             PresentChoice(_left, _leftText, left, 0);
             PresentChoice(_middle, _middleText, middle, 1);
             PresentChoice(_right, _rightText, right, 2);
-            _reroll.SetActive(reroll);
+            if (canResume)
+            {
+                SetScreenShakeLabel(screenShake);
+            }
+            else if (reroll)
+            {
+                _secondaryText.text = "换一批";
+            }
+            _secondary.SetActive(canResume || reroll);
             _close.SetActive(canResume);
+        }
+
+        /// <summary>只更新暂停页的开关文字，避免每次切换都重播三项操作的入场动画。</summary>
+        public void SetScreenShakeLabel(bool enabled)
+        {
+            string label = enabled ? "屏幕抖动：开启" : "屏幕抖动：关闭";
+            if (_secondaryText.text != label)
+            {
+                _secondaryText.text = label;
+            }
         }
 
         /// <summary>一个选项只在有内容时参与显示和点击。动画间隔沿用原 HUD。</summary>
@@ -206,11 +229,14 @@ namespace RevGame.Endless
             Send(EndlessModalCommand.Resume);
         }
 
-        /// <summary>转发升级候选重抽请求。</summary>
+        /// <summary>转发底部辅助按钮意图。关闭按钮只在暂停页显示，可用它判断当前命令。</summary>
         [RevButtonClick("reroll")]
-        private void Reroll()
+        private void ChooseSecondary()
         {
-            Send(EndlessModalCommand.Reroll);
+            if (_secondary.activeSelf)
+            {
+                Send(_close.activeSelf ? EndlessModalCommand.ToggleScreenShake : EndlessModalCommand.Reroll);
+            }
         }
     }
 }

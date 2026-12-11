@@ -15,6 +15,8 @@ namespace RevGame.Endless
         private static readonly object Owner = new object();
         /// <summary>空状态使用的固定文字或标识。</summary>
         private const string Empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+        /// <summary>在隔离无尽局的暂停页验收开关，注册和注销使用同一个完整命令名。</summary>
+        private const string ScreenShakeCommand = "无尽/屏幕抖动";
         /// <summary>供诊断用例执行业务操作和读取状态的服务引用。</summary>
         private static EndlessService Service
         {
@@ -23,7 +25,7 @@ namespace RevGame.Endless
                 return RevServices.GetRequired<EndlessService>();
             }
         }
-        /// <summary>启动时登记正式无尽入口及隔离规则检查。Editor 另开放视觉路径 A/B，退出时统一注销。</summary>
+        /// <summary>启动时登记正式无尽入口、隔离暂停开关及规则检查。退出时统一注销。</summary>
         public static void Register()
         {
             RevGM.Register("无尽/进入测试局", "从大厅经正式流程进入固定种子隔离无尽局", args =>
@@ -44,6 +46,24 @@ namespace RevGame.Endless
                 return "已接受恢复请求";
             }
             );
+            RevGM.Register(ScreenShakeCommand, "隔离无尽局暂停后切换屏幕抖动，1 开启，0 关闭", args =>
+            {
+                int enabled = args.Int(0);
+                if (enabled != 0 && enabled != 1)
+                {
+                    throw new RevGMUsageException("用法：无尽/屏幕抖动 0（关闭）或 1（开启）");
+                }
+                var flow = RevServices.GetRequired<GameFlow>();
+                if (flow.Screen != GameScreen.Endless || flow.IsTransitioning || !Service.Isolated)
+                {
+                    throw new RevGMUsageException("请先使用无尽/进入测试局，在过场结束后暂停");
+                }
+                if (!Service.SetScreenShake(enabled == 1))
+                {
+                    throw new RevGMUsageException(Service.LastError);
+                }
+                return Service.Run.shake ? "屏幕抖动已开启" : "屏幕抖动已关闭";
+            }, RevGMArg.IntRequired("开关"));
             RevRuntimeAutomation.Register("endless.state", "只读无尽流程、模型、资源和计时摘要", Empty, _ => State(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("endless.backdrop", "只读无尽选阵背景、局内烘焙纹理和棋盘保护矩形", Empty,
                 _ => Backdrop(), readOnly: true, owner: Owner);
@@ -281,13 +301,14 @@ namespace RevGame.Endless
                 ["selectedCard"] = run?.selectedCard ?? -1, ["selectedUnit"] = run?.selectedUnit ?? -1
             };
         }
-        /// <summary>撤销本模块登记的处理入口。</summary>
+        /// <summary>撤销本模块登记的运行时动作和 GM，退出开发会话不保留旧入口。</summary>
         public static void Unregister()
         {
             EndlessDragInput.Cancel();
             RevRuntimeAutomation.UnregisterAllOf(Owner);
             RevGM.Unregister("无尽/进入测试局");
             RevGM.Unregister("无尽/继续测试局");
+            RevGM.Unregister(ScreenShakeCommand);
         }
         /// <summary>返回诊断用例的已接单结果。</summary>
         private static object Accepted(bool value)
@@ -315,7 +336,7 @@ namespace RevGame.Endless
             };
         }
 
-        /// <summary>汇总诊断用例当前可观察的状态，供诊断或显示读取。</summary>
+        /// <summary>汇总无尽当前局的状态，包含由暂停页写入的震屏偏好供只读验收。</summary>
         public static object State()
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -325,6 +346,7 @@ namespace RevGame.Endless
             {
                 ["screen"] = flow.Screen.ToString(), ["transitioning"] = flow.IsTransitioning,
                 ["error"] = flow.LastError, ["phase"] = r == null ? "None" : r.phase.ToString(),
+                ["screenShakeEnabled"] = r?.shake,
                 ["runId"] = r?.runId ?? "", ["formation"] = r?.formation ?? -1,
                 ["seconds"] = r?.seconds ?? 0, ["heart"] = r?.heart ?? 0, ["score"] = r?.score ?? 0,
                 ["players"] = s.PlayerCount(), ["hand"] = r?.hand.Count ?? 0, ["horde"] = r == null ? 0 : s.HordeCount(),

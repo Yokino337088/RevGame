@@ -134,6 +134,8 @@ namespace RevGame.Endless
         private string _shownTip = "";
         /// <summary>三条进度条各自的缓动；新目标到来先停旧的，不叠加。</summary>
         private Tween _heartTween, _xpTween, _bossTween;
+        /// <summary>各自持有顶栏和领主血条的位移抖动，关闭震屏或离场时只结束这两条动画。</summary>
+        private Tween _topShake, _bossShake;
         /// <summary>开战按钮的呼吸动画（RevUIAnim.Breathe），按钮隐藏时停止。</summary>
         private RevUIAnimHandle _startBreath;
         /// <summary>无尽界面场景或预制体中用于顶部的节点；无尽界面场景或预制体中用于关卡矩形的节点；无尽界面场景或预制体中用于提示矩形的节点；无尽界面场景或预制体中用于首领矩形的节点；无尽界面场景或预制体中用于开始矩形的节点。</summary>
@@ -276,13 +278,17 @@ namespace RevGame.Endless
                 target.SetActive(visible);
             }
         }
-        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
+        /// <summary>同步当前局的控件，关闭震屏时先让尚未结束的 HUD 抖动回到原位。</summary>
         protected override void OnRefreshView()
         {
             EndlessRun run = Service.Run;
             if (run == null)
             {
                 return;
+            }
+            if (!run.shake)
+            {
+                StopShakes();
             }
             RefreshTop(run);
             RefreshBoss(run);
@@ -291,7 +297,7 @@ namespace RevGame.Endless
             RefreshBanner();
             RefreshModal(run);
         }
-        /// <summary>同步棋心血条与顶栏文字，数字变了才格式化，掉血和每 25 个击杀仍各自触发动画。</summary>
+        /// <summary>同步棋心血条与顶栏文字。掉血按玩家偏好抖动，每 25 个击杀保留原有缩放提示。</summary>
         private void RefreshTop(EndlessRun run)
         {
             float heartRatio = Mathf.Clamp01(run.heart / EndlessConfig.Value("HeartHp"));
@@ -308,7 +314,7 @@ namespace RevGame.Endless
             }
             if (_shownHeart >= 0 && run.heart < _shownHeart)
             {
-                Shake(_top, new Vector2(16, 6));
+                Shake(_top, new Vector2(16, 6), ref _topShake);
             }
             else if (kills / 25 > _shownKills / 25)
             {
@@ -517,7 +523,7 @@ namespace RevGame.Endless
                 .SetUpdate(true).SetTarget(_boonRect);
             _boonTitle.transform.localScale = Vector3.one;
             _boonTitle.transform.DOPunchScale(new Vector3(.25f, -.1f, 0), .5f, 6, .5f).SetDelay(.3f).SetUpdate(true);
-            Shake(_top, new Vector2(18, 8));
+            Shake(_top, new Vector2(18, 8), ref _topShake);
             _boonUntil = Time.unscaledTime + MajorSeconds;
         }
         /// <summary>隐藏主要。</summary>
@@ -526,7 +532,7 @@ namespace RevGame.Endless
             Show(_boon, false);
             _boonRect.localScale = Vector3.one;
         }
-        /// <summary>模态内容或保存结果变化时刷新现有编号选项，等待下一次玩家决定。</summary>
+        /// <summary>阶段或保存结果变化时刷新编号选项。暂停开关单独更新，原有操作一直可点击。</summary>
         private void RefreshModal(EndlessRun run)
         {
             bool modal = run.phase == EndlessPhase.Upgrade || run.phase == EndlessPhase.Event || run.phase == EndlessPhase.Circuit || run.phase == EndlessPhase.Paused || run.phase == EndlessPhase.Result;
@@ -540,6 +546,10 @@ namespace RevGame.Endless
                 Service.RunSavePending, Service.RecordSavePending, run.scoreStopped);
             if (_runModal.IsVisible && _modalStamp.Equals(stamp))
             {
+                if (run.phase == EndlessPhase.Paused)
+                {
+                    _runModal.SetScreenShakeLabel(run.shake);
+                }
                 return;
             }
             _modalStamp = stamp;
@@ -604,7 +614,8 @@ namespace RevGame.Endless
             }
             _runModal.Present(title, left, middle, right,
                 reroll: run.phase == EndlessPhase.Upgrade && run.rerolls > 0,
-                canResume: run.phase == EndlessPhase.Paused);
+                canResume: run.phase == EndlessPhase.Paused,
+                screenShake: run.shake);
         }
         /// <summary>把已有的祝福拼成一行，放在暂停页。战斗时不占屏幕，想看的时候暂停看。</summary>
         private string BuildSummary(EndlessRun run)
@@ -742,7 +753,7 @@ namespace RevGame.Endless
             Service.Pause();
             RefreshView();
         }
-        /// <summary>将 Part 的同步按钮意图交回现有业务入口。确认在途时保留当前阶段。</summary>
+        /// <summary>将 Part 的同步按钮意图交回服务，震屏开关留在暂停页，确认弹层打开时不接收底层点击。</summary>
         protected override void OnPartChanged(RevUIPart part)
         {
             if (!ReferenceEquals(part, _runModal) || _runConfirmation?.IsOpen == true)
@@ -765,6 +776,12 @@ namespace RevGame.Endless
                     break;
                 case EndlessModalCommand.Reroll:
                     Service.Reroll();
+                    break;
+                case EndlessModalCommand.ToggleScreenShake:
+                    if (Service.Run?.phase == EndlessPhase.Paused)
+                    {
+                        Service.SetScreenShake(!Service.Run.shake);
+                    }
                     break;
             }
             RefreshView();
@@ -789,10 +806,10 @@ namespace RevGame.Endless
         {
             Card(3);
         }
-        /// <summary>把首领进度条已抵达操作交给 Shake，复用无尽界面的原有处理。</summary>
+        /// <summary>领主血条滑入结束，只在启用震屏时加上位移动画。</summary>
         private void BossBarArrived()
         {
-            Shake(_bossRect, new Vector2(14, 6));
+            Shake(_bossRect, new Vector2(14, 6), ref _bossShake);
         }
         /// <summary>开战按钮弹入后开始轻轻呼吸，提醒玩家“摆好就点这里”。</summary>
         private void StartBreathing()
@@ -881,15 +898,30 @@ namespace RevGame.Endless
             target.localScale = Vector3.one;
             target.DOPunchScale(Vector3.one * strength, .28f, 6, .5f).SetUpdate(true);
         }
-        /// <summary>抖一下（受击、领主登场），结束后回到原位。</summary>
-        private static void Shake(RectTransform target, Vector2 strength)
+        /// <summary>按本局偏好播放位置抖动。重复触发先让上一条回到起点，暂停期间也能收尾。</summary>
+        private void Shake(RectTransform target, Vector2 strength, ref Tween shake)
         {
-            target.DOKill(true);
-            target.DOShakeAnchorPos(.25f, strength, 14, 80, false, true).SetUpdate(true);
+            if (Service.Run?.shake != true)
+            {
+                return;
+            }
+            shake?.Kill(true);
+            // 保留独立句柄，关闭时只结束位移；动画回收后旧句柄不会被借给其它效果。
+            shake = target.DOShakeAnchorPos(.25f, strength, 14, 80, false, true)
+                .SetUpdate(true).SetRecyclable(false);
+        }
+
+        /// <summary>结束两条位置抖动并回到原位，保留血条滑入、击杀与按钮反馈。</summary>
+        private void StopShakes()
+        {
+            _topShake?.Kill(true);
+            _bossShake?.Kill(true);
+            _topShake = _bossShake = null;
         }
         /// <summary>打开/关闭时清空“上次看到的状态”，停掉动画并还原尺寸，面板复用时不会带着上一局的缩放或位置。</summary>
         private void ResetAnimationState()
         {
+            StopShakes();
             _runModal.Hide();
             _bossShown = _startShown = _tipShown = false;
             _bannerSerial = Service.BannerSerial;

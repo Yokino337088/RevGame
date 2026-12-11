@@ -105,14 +105,14 @@ namespace RevGame.Endless
                 EndlessBossCast cast = service.BossCasts[serial % service.BossCasts.Length];
                 if (cast.serial == serial)
                 {
-                    PlayCast(cast);
+                    PlayCast(cast, service.Run);
                 }
             }
             _castSerial = latest;
         }
 
-        /// <summary>播放一条技能记录：Boss 蓄力动作、Shader 特效、音效、棋盘反馈。</summary>
-        private void PlayCast(EndlessBossCast cast)
+        /// <summary>播放一条技能记录，棋盘预警、命中和音效照常提交，镜头震动取决于本局偏好。</summary>
+        private void PlayCast(EndlessBossCast cast, EndlessRun run)
         {
             BossSkillInfo info = cast.info;
             _skillTint = BossSkillFxView.SkillTint(info.Kind, false);
@@ -143,8 +143,11 @@ namespace RevGame.Endless
                     }
                 }
                 _cellFxDirty = true;
-                _shock = new Vector4(info.A.X, info.A.Y, RevServices.GetRequired<EndlessService>().Run.seconds, cast.exclusive ? 1f : .6f);
-                _shakeBoost = cast.exclusive ? .14f : .06f;
+                _shock = new Vector4(info.A.X, info.A.Y, run.seconds, cast.exclusive ? 1f : .6f);
+                if (run.shake)
+                {
+                    _shakeBoost = cast.exclusive ? .14f : .06f;
+                }
             }
         }
 

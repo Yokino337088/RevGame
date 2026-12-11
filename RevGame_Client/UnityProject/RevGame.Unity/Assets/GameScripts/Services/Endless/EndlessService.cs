@@ -14,6 +14,12 @@ namespace RevGame.Endless
     /// </summary>
     public sealed partial class EndlessService : IDisposable
     {
+        /// <summary>本机无尽震屏偏好。缺少该键时保持原有的开启效果。</summary>
+        private const string ScreenShakePreferenceKey = "RevGame.Settings.Endless.v1.ScreenShake";
+
+        /// <summary>只在新局或恢复正式存档时读取设置，交火中的表现直接读取当前局状态。</summary>
+        private static bool SavedScreenShake => PlayerPrefs.GetInt(ScreenShakePreferenceKey, 1) == 1;
+
         /// <summary>保存棋盘，供无尽对局读取。</summary>
         public readonly BoardModel Board = new BoardModel(9, new BoardPos(4, 4));
         /// <summary>本局轻量ECS世界，出生后持有组件与索引，退出即清空；六章不会创建它。</summary>
@@ -125,7 +131,7 @@ namespace RevGame.Endless
         }
 
         /// <summary>
-        /// 新局使用标准图鉴和自己的随机状态，seed=0 同样可用。
+        /// 新局使用标准图鉴和自己的随机状态，seed=0 同样可用。隔离新局从默认震屏效果开始。
         /// 有过场的调用方延迟首存，准备后的新局由 CommitFirstSave 提交。
         /// </summary>
         public void Begin(int formation, int difficulty, int seed, bool isolated = false, bool deferFirstSave = false)
@@ -144,7 +150,8 @@ namespace RevGame.Endless
                 runId = Guid.NewGuid().ToString("N"), heart = V("HeartHp"), phase = EndlessPhase.Formation,
                 formationLeft = V("PreparationSeconds"), rerolls = N("Rerolls"), banishes = N("Banishes"),
                 nextMinute = V("MinuteSeconds"), nextBoss = V("BossInterval"), nextElite = V("EliteInterval"),
-                nextEvent = V("EventSeconds"), nextSave = V("SaveSeconds"), horde = null
+                nextEvent = V("EventSeconds"), nextSave = V("SaveSeconds"), horde = null,
+                shake = isolated || SavedScreenShake
             };
             // 开局棋阵来自 Excel EndlessFormation：每个棋阵 8 枚左右，开局就能凑出组合技、近战带剑气守门，满屏开火。
             foreach (EndlessFormation row in RevDataTableManager.Get<EndlessFormationTable>().All)
@@ -271,6 +278,35 @@ namespace RevGame.Endless
             Run.phase = EndlessPhase.Paused;
             return true;
         }
+
+        /// <summary>在暂停页更新震屏偏好并立即供表现读取。隔离局只提交本局状态，方便验证开关而不改玩家设置。</summary>
+        public bool SetScreenShake(bool enabled)
+        {
+            if (Run?.phase != EndlessPhase.Paused)
+            {
+                return Reject("请在无尽暂停界面修改屏幕抖动");
+            }
+            if (Run.shake == enabled)
+            {
+                return true;
+            }
+            if (!Isolated)
+            {
+                try
+                {
+                    // 只在玩家明确修改时写设置，使下次新局或续玩继续使用这次选择。
+                    PlayerPrefs.SetInt(ScreenShakePreferenceKey, enabled ? 1 : 0);
+                    PlayerPrefs.Save();
+                }
+                catch (PlayerPrefsException error)
+                {
+                    return Reject("屏幕抖动设置未保存：" + error.Message);
+                }
+            }
+            Run.shake = enabled;
+            return true;
+        }
+
         /// <summary>返回无尽对局的重新布阵结果。</summary>
         public bool Rearrange()
         {

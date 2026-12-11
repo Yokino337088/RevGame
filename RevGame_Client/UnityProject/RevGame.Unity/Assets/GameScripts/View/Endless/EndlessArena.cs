@@ -451,7 +451,7 @@ namespace RevGame.Endless
             _bindingVersion = GameSpriteAtlasService.BindingVersion;
             return true;
         }
-        /// <summary>在表现帧消费无尽状态。外围、局部效果和背景各自提交绘制所需的快照与帧间参数。</summary>
+        /// <summary>在表现帧消费无尽状态。镜头偏移由本局震屏开关控制，命中特效和网格提交仍按原条件更新。</summary>
         private void Update()
         {
             if (!_active)
@@ -505,8 +505,16 @@ namespace RevGame.Endless
             UpdatePlacement(service);
             UpdateCardUpgradeVisual(service);
             UpdateHeart(service);
-            _shakeBoost = Mathf.MoveTowards(_shakeBoost, 0, Time.unscaledDeltaTime * .5f);
-            _shakeOffset = service.Run.shake ? Mathf.Sin(Time.unscaledTime * 62) * _shakeBoost : 0;
+            if (run.shake)
+            {
+                _shakeBoost = Mathf.MoveTowards(_shakeBoost, 0, Time.unscaledDeltaTime * .5f);
+                _shakeOffset = Mathf.Sin(Time.unscaledTime * 62) * _shakeBoost;
+            }
+            else
+            {
+                // 本帧镜头回中，同时清掉旧的震幅；重新开启后只响应该次开启之后的新事件。
+                _shakeOffset = _shakeBoost = 0f;
+            }
             EndlessUnit boss = service.BossUnit();
             UpdateBossFx(service, Time.unscaledDeltaTime);
             BindBossArt(service, boss);
@@ -824,7 +832,7 @@ namespace RevGame.Endless
             _hordeProperties.SetTexture(HordeTextureId, texture);
             hordeRenderer.SetPropertyBlock(_hordeProperties);
         }
-        /// <summary>清两批索引、属性和诊断覆盖，恢复 CPU 材质。保留竞技场下次要用的网格与材质。</summary>
+        /// <summary>清索引、诊断覆盖和镜头震幅，恢复 CPU 材质。保留竞技场下次要用的网格与材质。</summary>
         public void OnPoolReturn()
         {
             if (!_active)
@@ -832,6 +840,7 @@ namespace RevGame.Endless
                 return;
             }
             _active = false;
+            _shakeOffset = _shakeBoost = 0f;
             _hordePresentation?.Reset();
             _hordeBatch?.Submit(0);
             _hordeBatch?.ReleaseCpuPositions();

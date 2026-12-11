@@ -563,6 +563,11 @@ namespace RevGame.Endless
                 var snapshot = isolated ? PrepareRestore(_isolatedSave) : RevFileSave.Read(SavePath, PrepareRestore, out fromBackup);
                 EndlessRun loaded = snapshot.run;
                 List<EndlessUnit> units = snapshot.units;
+                if (!isolated)
+                {
+                    // 正式续玩以本机最新的震屏偏好为准；隔离续玩保留隔离快照里的值。
+                    loaded.shake = SavedScreenShake;
+                }
                 if (loaded.version != 1)
                 {
                     // 只接受可识别的旧版结算摘要，不把旧单位强行塞入新规则；原存档不覆盖。
@@ -574,7 +579,7 @@ namespace RevGame.Endless
                     {
                         runId = loaded.runId, seed = loaded.seed, difficulty = loaded.difficulty,
                         score = Math.Max(loaded.score, loaded.bankedScore), bankedScore = Math.Max(loaded.score, loaded.bankedScore),
-                        phase = EndlessPhase.Result, settled = true, horde = new EndlessHorde[N("HordeLimit")],
+                        phase = EndlessPhase.Result, settled = true, horde = new EndlessHorde[N("HordeLimit")], shake = loaded.shake,
                         error = "旧版存档与当前规则不兼容，已安全结算可识别收益；原档保留"
                     };
                     RecordProgress();
