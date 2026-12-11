@@ -94,7 +94,8 @@ namespace RevGame.Endless
             {
                 var tile = transform.Find("formation" + i);
                 _formations[i] = tile.GetComponent<Image>();
-                CardFoilInteraction.Attach(tile.GetComponent<Button>(), _formations[i]);
+                // 圣坛选阵卡有完整徽章原画，继续用既有光泽。木面用于进入战斗后的手牌。
+                CardFoilInteraction.Attach(tile.GetComponent<Button>(), _formations[i], woodFinish: false);
             }
         }
         /// <summary>为每次进场读取当前续档与战绩；隔离会话只看到自己的内存续玩槽。</summary>

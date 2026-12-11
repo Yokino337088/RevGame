@@ -120,6 +120,7 @@ namespace RevGame.Bootstrap
             {
                 ["name"] = tile.name,
                 ["shader"] = tile.Face.material.shader.name,
+                ["woodFinish"] = tile.WoodFinish,
                 ["weight"] = tile.Weight,
                 ["x"] = tile.Tilt.x,
                 ["y"] = tile.Tilt.y,

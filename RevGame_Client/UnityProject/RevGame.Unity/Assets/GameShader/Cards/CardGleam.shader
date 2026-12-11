@@ -1,4 +1,4 @@
-// CardGleam —— 保留原图与透明度，用共享材质实现轻量动态效果。
+// CardGleam —— 局内手牌使用顺纹木面，圣坛卡保留原扫光，两种画法沿用原图的透明边缘。
 // 参数在GameRes/Material中编辑；UV1由ArcaneImageCoordinates提供，UV0始终用于原图采样。
 Shader "RevGame/UI/CardGleam"
 {
@@ -6,10 +6,11 @@ Shader "RevGame/UI/CardGleam"
     {
         [PerRendererData] _MainTex ("原图（由UI或Sprite提供）", 2D) = "white" {}
         _Color ("整体颜色", Color) = (1,1,1,1)
-        _GlowColor ("魔法光泽颜色", Color) = (1,0.8,0.38,1)
-        _Strength ("效果强度", Range(0,1)) = 0.22
-        _Speed ("流动速度", Range(0,1)) = 0.15
-        _ArtBlend ("背景保留原图比例", Range(0,1)) = 1
+        _GlowColor ("反光颜色", Color) = (1,0.8,0.38,1)
+        _Strength ("木纹深浅或圣坛扫光强度", Range(0,1)) = 0.22
+        _Speed ("圣坛扫光速度", Range(0,1)) = 0.15
+        // 共用生成器仍接受旧的背景混合参数，卡面保留原图采样比例。
+        [HideInInspector] _ArtBlend ("原画混合比例", Range(0,1)) = 1
         // 以下与UGUI默认Shader一致，供Mask/RectMask2D及图集批处理使用。
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0

@@ -35,7 +35,7 @@ namespace RevGame.UI
         private Vector2 _target;
         /// <summary>已提交的平滑姿态。变体回落到零后不再重建任何图层。</summary>
         internal Vector2 Tilt { get; private set; }
-        /// <summary>悬停强度从 0 渐进到 1。保持鼠标在正中时仍能看见箔面。</summary>
+        /// <summary>悬停强度从 0 渐进到 1。保持鼠标在正中时仍能看见蜡面反光。</summary>
         internal float Weight { get; private set; }
         /// <summary>本次姿态的双轴旋转，在一张牌各图层间共享。</summary>
         internal Quaternion Rotation { get; private set; } = Quaternion.identity;
@@ -43,6 +43,8 @@ namespace RevGame.UI
         internal RectTransform Card => _card;
         /// <summary>真实材质和绑定状态，可用于确认三类牌的当前资源是否已装配。</summary>
         internal Image Face { get; private set; }
+        /// <summary>局内手牌使用木面，无尽圣坛的原画卡使用自己的既有光泽。</summary>
+        internal bool WoodFinish { get; private set; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>开发态累计提交的卡面姿态次数，一次最多标脏该牌的全部可见图层。</summary>
         internal int VertexUpdates { get; private set; }
@@ -50,11 +52,12 @@ namespace RevGame.UI
         internal int LayerCount => _layers.Length;
 #endif
 
-        /// <summary>在面板绑定期间一次装配光泽和透视。有独立插画的手牌启用分层虹彩，整图按钮继续用原箔光。</summary>
-        internal static CardFoilInteraction Attach(Button button, Image face, Graphic raised = null)
+        /// <summary>在绑定期间一次装配透视和指定表面。有独立插画的牌额外保留插画层的深度。</summary>
+        internal static CardFoilInteraction Attach(Button button, Image face, Graphic raised = null, bool woodFinish = true)
         {
             var owner = button.gameObject.AddComponent<CardFoilInteraction>();
             owner.Face = face;
+            owner.WoodFinish = woodFinish;
             owner._card = (RectTransform)button.transform;
             owner._button = button;
             owner._tick = owner.TickPose;
@@ -62,7 +65,7 @@ namespace RevGame.UI
             foreach (Graphic layer in owner._layers)
             {
                 // 新效果加在现有坐标、描边或排版效果后面，处理已经生成的真实图层网格。
-                layer.gameObject.AddComponent<CardFoilMesh>().Bind(owner, layer, layer == raised, raised != null);
+                layer.gameObject.AddComponent<CardFoilMesh>().Bind(owner, layer, layer == raised);
             }
             return owner;
         }
@@ -141,7 +144,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>按当前显示刷新率设置一次更新上限。空闲卡仍保留 Shader 的低频流光。</summary>
+        /// <summary>按当前显示刷新率设置一次更新上限。静止卡面的材质由 GPU 绘制，不重建网格。</summary>
         private void Schedule()
         {
             if (!_scheduled && isActiveAndEnabled)

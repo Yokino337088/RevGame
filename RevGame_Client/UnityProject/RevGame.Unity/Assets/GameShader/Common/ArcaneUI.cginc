@@ -47,56 +47,75 @@ fixed4 FinishUI(fixed4 color, v2f input)
     return color;
 }
 #if defined(ARCANE_CARD)
-// 将循环相位转换为虹彩。三角色带只用分数、绝对值和钳位，不必为换色读取渐变纹理。
-half3 CardSpectrum(half phase)
+// 让卡底像顺纹切开的木片。uv 是整张牌的局部 0～1 坐标，与 Sprite 在图集中的位置无关。
+half3 CardWood(half3 art, float2 uv, float pointerAxis, half hover)
 {
-    return saturate(abs(frac(phase + half3(0.0h, 0.667h, 0.333h)) * 6.0h - 3.0h) - 1.0h);
+    // 弯曲主纹并在一点周围挤密年轮，形成顺木纤维延伸的纹结。木纹只依赖牌面位置，倾斜时不会在原图上滑动。
+    float2 knot = (uv - float2(0.29, 0.69)) * float2(5.2, 2.65);
+    float knotFalloff = rcp(1.0 + 3.0 * dot(knot, knot));
+    float longGrain = uv.x + sin(uv.y * 6.7 + uv.x * 11.0) * 0.022 + knot.x * knotFalloff * 0.15;
+    float rings = longGrain * 17.0 + sin(longGrain * 29.0 + uv.y * 1.7) * 0.61;
+    // 宽而软的纹带在缩小后的手牌上也能读到。细层的明暗沿同一条纹轴变化。
+    half latewood = 1.0h - smoothstep(0.055h, 0.36h, abs(frac(rings) - 0.5h));
+    half fibers = 1.0h - smoothstep(0.08h, 0.43h, abs(frac(rings * 2.13 + uv.y * 0.44) - 0.5h));
+
+    // 偏暖的浅色背景承接染色。深色描线及无尽圣坛整图上的冷色徽章保留原画。
+    half paper = smoothstep(0.20h, 0.55h, min(art.g, art.b + 0.11h))
+        * smoothstep(0.025h, 0.19h, art.r - art.b);
+    half knotCore = knotFalloff * knotFalloff * knotFalloff;
+    half grainDepth = _Strength * (latewood * 0.45h + fibers * 0.16h + knotCore * 0.35h);
+    half3 stained = art * (half3(1.02h, 0.92h, 0.78h) - grainDepth * half3(0.78h, 1.04h, 1.14h));
+
+    // 四边的斜面共用一盏虚拟灯。上、左透出浅木色，下、右略压暗，给卡牌一个有厚度的边。
+    half keySide = min(uv.x, 1.0 - uv.y);
+    half farSide = min(1.0 - uv.x, uv.y);
+    half bevel = 1.0h - smoothstep(0.015h, 0.080h, min(keySide, farSide));
+    half litEdge = saturate((farSide - keySide) * 14.0h + 0.5h);
+    half3 wood = stained * (1.0h - bevel * (0.24h - litEdge * 0.19h));
+    wood += bevel * litEdge * half3(0.085h, 0.054h, 0.029h);
+
+    // 向光面有一片宽而淡的蜡面柔光，纤维较密处略暗。只在悬停时读取指针投影，静止的木纹没有时间动画。
+    UNITY_BRANCH
+    if (hover > 0.0h)
+    {
+        half delta = abs(uv.x + uv.y * 0.42 - pointerAxis);
+        half sheen = 1.0h - smoothstep(0.035h, 0.46h, delta);
+        wood += _GlowColor.rgb * sheen * hover * (0.10h - latewood * 0.044h);
+    }
+    return lerp(art, wood, paper);
 }
 
-// 手牌的插画范围、箔片和双层亮边共用一次卡图采样。
-// uv 是原始牌面坐标。后景箔片跟随视角，最上层的肖像和文字仍由 UGUI 自己绘制。
-half3 CardIridescence(half3 art, half2 uv, float packedPointer, float time)
+// 圣坛选阵卡保留原画和原有扫光。uv 是卡面坐标，axisInput 是静止相位或鼠标投到斜轴的位置。
+half3 FormationGleam(half3 art, float2 uv, float axisInput, half hover)
 {
-    // UV1 的 z 是偶数段索引加水平小数。保留 float 解包，避免弱精度设备丢掉横向细节。
-    float row = floor(packedPointer * 0.5);
-    half2 pointer = half2(saturate(packedPointer - row * 2.0), row * (1.0 / 127.0));
-
-    // 上半部是插画区。文字区保留纸色，只让少量柔光沿着边缘通过。
-    half2 edge = min(uv, 1.0h - uv);
-    half edgeDistance = min(edge.x, edge.y);
-    half upper = smoothstep(0.39h, 0.63h, uv.y);
-    half interior = smoothstep(0.027h, 0.091h, edgeDistance);
-    half window = upper * interior;
-    half axisDistance = abs(dot(uv - pointer, half2(1.0h, 0.58h)));
-    half sheen = 1.0h - smoothstep(0.025h, 0.27h, axisDistance);
-    half ray = 1.0h - smoothstep(0.007h, 0.07h, axisDistance);
-    half hue = dot(uv, half2(0.57h, 0.86h)) + dot(pointer, half2(0.49h, -0.31h)) + time * 0.52h;
-    half3 alloy = lerp(half3(1.0h, 0.83h, 0.53h), CardSpectrum(hue), 0.78h);
-
-    half3 paper = art;
+    float time = _Time.y * _Speed;
+    float sweep = frac(time + axisInput) * 3.4 - 1.2;
+    float distance = abs(uv.x + uv.y * 0.48 - sweep);
+    float band = 1.0 - smoothstep(0.015, 0.17, distance);
+    float fine = 1.0 - smoothstep(0.0, 0.024, distance);
+    float3 foil = lerp(_GlowColor.rgb, float3(0.48, 0.83, 0.78), uv.y * 0.35);
+    // 先给静置和悬停共用的底色赋值，再在悬停时叠到同一份底色上。
+    half3 gloss = art + half3(foil * (band * 0.65 + fine * 0.35) * _Strength);
     UNITY_BRANCH
-    if (window > 0.0h)
+    if (hover > 0.0h)
     {
-        // 菱形只出现在插画后景。留给说明文字的下半部和牌缘无需计算网格及逐格相位。
-        half2 cellUv = (uv + (pointer - 0.5h) * 0.16h) * half2(10.0h, 11.0h);
-        half2 cell = floor(cellUv);
-        half2 shard = abs(frac(cellUv + half2(frac(cell.y * 0.5h), 0.0h)) - 0.5h);
-        half facet = 1.0h - smoothstep(0.18h, 0.43h, shard.x + shard.y);
-        half cellPhase = frac(dot(cell, half2(0.7549h, 0.5698h)));
-        half flare = 1.0h - smoothstep(0.04h, 0.21h, abs(frac(cellPhase + time * 0.7h) - 0.5h));
-
-        // 共用边框的虹彩，并让每块箔片偏向相邻色。窄光带扫过时亮片才更明显。
-        half3 shardColor = lerp(alloy, alloy.gbr, cellPhase * 0.42h);
-        half glint = facet * (0.10h + 0.20h * sheen + 0.24h * flare);
-        paper = lerp(art, art * 0.70h + half3(0.035h, 0.070h, 0.09h), window * (0.70h - 0.29h * sheen));
-        paper += (shardColor * glint + alloy * sheen * 0.12h + half3(1.0h, 0.96h, 0.81h) * ray * 0.12h) * window;
+        // 悬停把扫光拉到指针附近，仍由原卡的边缘透明度裁切。
+        half axis = uv.x + uv.y * 0.48h;
+        half delta = axis - axisInput;
+        half sheen = 1.0h - smoothstep(0.018h, 0.31h, abs(delta));
+        half core = 1.0h - smoothstep(0.006h, 0.068h, abs(delta));
+        half rimDistance = min(min(uv.x, 1.0h - uv.x), min(uv.y, 1.0h - uv.y));
+        half rim = 1.0h - smoothstep(0.006h, 0.035h, rimDistance);
+        half angle = delta * 7.5h + uv.y * 2.8h + time * 4.0h;
+        half3 spectrum = 0.5h + 0.5h * cos(angle + half3(0.0h, 2.1h, 4.2h));
+        half stripe = 1.0h - smoothstep(0.05h, 0.23h, abs(frac(uv.x * 13.0h + uv.y * 9.0h - delta * 1.1h) - 0.5h));
+        half3 metallic = lerp(half3(1.0h, 0.76h, 0.38h), spectrum, 0.55h);
+        half3 reflected = metallic * (sheen * (0.24h + stripe * 0.11h) + rim * (0.07h + 0.15h * sheen))
+            + half3(0.98h, 0.90h, 0.69h) * core * 0.22h;
+        half3 paper = art * (0.94h + sheen * 0.10h);
+        gloss = lerp(gloss, paper + reflected, hover);
     }
-
-    // 外圈彩色金属边和内圈窄反射分开。沿原图 Alpha 裁切，避免把透明角画成矩形。
-    half rim = 1.0h - smoothstep(0.014h, 0.052h, edgeDistance);
-    half inner = 1.0h - smoothstep(0.003h, 0.017h, abs(edgeDistance - 0.058h));
-    half3 rimLight = alloy * (0.62h + 0.28h * sheen) + half3(0.24h, 0.22h, 0.17h) * ray;
-    return lerp(paper, max(paper, rimLight), rim * 0.90h) + alloy * inner * (0.04h + 0.10h * sheen);
+    return gloss;
 }
 #endif
 
@@ -104,51 +123,20 @@ fixed4 frag(v2f input) : SV_Target
 {
     fixed4 color = tex2D(_MainTex, input.uv) + _TextureSampleAdd;
     float2 uv = input.effectUV.xy;
-    float time = _Time.y * _Speed;
     #if defined(ARCANE_CARD)
-    // 专用虹彩只在带独立肖像的手牌悬停时启用。静止或整图按钮继续走既有光泽。
+    // 圣坛的 UV1.w 在 [-3,-2]，和手牌的宽高比及 [-1,0] 悬停区间留有间隔。
+    // 每个像素只走其中一种画法。两种都只采一次原图，Alpha 交给同一遮罩流程。
     UNITY_BRANCH
     if (input.effectUV.w < -1.5)
     {
-        half weight = saturate(-input.effectUV.w - 2.0);
-        color.rgb = lerp(color.rgb, CardIridescence(color.rgb, uv, input.effectUV.z, time), weight);
-        return FinishUI(color, input);
-    }
-    // 一道斜向宽高光加细亮边；每次经过后留一段安静时间，保留羊皮纸原色和卡牌文字的可读性。
-    float sweep = frac(time + input.effectUV.z) * 3.4 - 1.2;
-    float distance = abs(uv.x + uv.y * 0.48 - sweep);
-    float band = 1.0 - smoothstep(0.015, 0.17, distance);
-    float fine = 1.0 - smoothstep(0.0, 0.024, distance);
-    float3 foil = lerp(_GlowColor.rgb, float3(0.48, 0.83, 0.78), uv.y * 0.35);
-    half3 resting = foil * (band * 0.65 + fine * 0.35) * _Strength;
-    // 旧帧的 UV1.w 是宽高比，悬停网格才写入负的混合强度。静止的牌保留原扫光。
-    half hover = saturate(-input.effectUV.w);
-    UNITY_BRANCH
-    if (hover > 0.0h)
-    {
-        // z 为指针在斜向光照轴上的位置。宽反光、白金亮芯和薄边使用同一份局部 UV。
-        half axis = uv.x + uv.y * 0.48h;
-        half delta = axis - input.effectUV.z;
-        half sheen = 1.0h - smoothstep(0.018h, 0.31h, abs(delta));
-        half core = 1.0h - smoothstep(0.006h, 0.068h, abs(delta));
-        half rimDistance = min(min(uv.x, 1.0h - uv.x), min(uv.y, 1.0h - uv.y));
-        half rim = 1.0h - smoothstep(0.006h, 0.035h, rimDistance);
-        // 色偏用解析波而非额外贴图。斜细纹随光移动，低频率避免小尺寸卡牌闪烁。
-        half angle = delta * 7.5h + uv.y * 2.8h + time * 4.0h;
-        half3 spectrum = 0.5h + 0.5h * cos(angle + half3(0.0h, 2.1h, 4.2h));
-        half stripe = 1.0h - smoothstep(0.05h, 0.23h, abs(frac(uv.x * 13.0h + uv.y * 9.0h - delta * 1.1h) - 0.5h));
-        half3 metallic = lerp(half3(1.0h, 0.76h, 0.38h), spectrum, 0.55h);
-        // 对原色留出纸张和图案的层次。亮芯收敛在窄带，文字由上方独立 Graphic 绘制。
-        half3 reflected = metallic * (sheen * (0.24h + stripe * 0.11h) + rim * (0.07h + 0.15h * sheen))
-            + half3(0.98h, 0.90h, 0.69h) * core * 0.22h;
-        half3 paper = color.rgb * (0.94h + sheen * 0.10h);
-        color.rgb = lerp(color.rgb + resting, paper + reflected, hover);
+        color.rgb = FormationGleam(color.rgb, uv, input.effectUV.z, saturate(-input.effectUV.w - 2.0));
     }
     else
     {
-        color.rgb += resting;
+        color.rgb = CardWood(color.rgb, uv, input.effectUV.z, saturate(-input.effectUV.w));
     }
     #elif defined(ARCANE_PANEL)
+    float time = _Time.y * _Speed;
     // 黄铜封边 + 青金色流光，模拟中世纪附魔木牌。底图中部只受很弱的光照，上层字体完全独立。
     float edgeDistance = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
     float edge = 1.0 - smoothstep(0.0, 0.11, edgeDistance);
@@ -159,6 +147,7 @@ fixed4 frag(v2f input) : SV_Target
     color.rgb += enchanted * (edge * (0.25 + wave * 0.55) + rim * glint * 0.7) * _Strength;
     color.rgb += _GlowColor.rgb * glint * 0.035 * _Strength;
     #elif defined(ARCANE_BACKDROP)
+    float time = _Time.y * _Speed;
     // 两层旋转波场形成低速“墨水/星雾”流动；不使用全屏模糊、GrabPass或额外RenderTexture。
     // UI无图时直接显示程序背景；Sprite背景则混合已有场景画，只让画面轻微流动。
     // 图集UV只占整张贴图的一小块。先恢复原图0~1坐标，再扭曲，最后映回图集，防止读到邻图。
