@@ -174,7 +174,7 @@ namespace RevGame.Flow
                 }
 #endif
                 return IsBossIntroPlaying || IsBossVictoryPlaying || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
-                    || IsTransitioning || _loading != null || _battleExitConfirmation?.IsOpen == true
+                    || IsTransitioning || _loading != null || _battleExitConfirmation?.IsOpen == true || _campaignChoice?.IsOpen == true
                     || (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady);
             }
         }
@@ -190,7 +190,7 @@ namespace RevGame.Flow
             }
             var battle = RevServices.GetRequired<IBattleService>();
             _battleExitConfirmation = new GameConfirmation("返回主界面？",
-                $"第 {battle.Chapter} 章 · 第 {battle.Round} 回合\n返回大厅后，本章将从第 1 回合重新开始。",
+                $"第 {battle.Chapter} 章 · 第 {battle.Round} 回合\n{DescribeCampaignReturn(battle.Chapter)}",
                 "返回大厅", "继续挑战", () => ReturnHome());
         }
 
@@ -432,6 +432,10 @@ namespace RevGame.Flow
                 },
                 BeforePublish = (handoff, status) =>
                 {
+                    if (enteringBattle)
+                    {
+                        FinishCampaignCheckpointEntry(status == RevSceneHandoffStatus.Succeeded);
+                    }
                     if (enteringReplay)
                     {
                         _pendingDuelReplay = null;

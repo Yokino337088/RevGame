@@ -145,10 +145,23 @@ namespace RevGame.UI
             RevServices.Get<GameFlow>()?.ClearChapterRewardReceipt(this);
         }
 
-        /// <summary>提交一次领取意图。服务同步切章时可直接读取所选下标，拒绝时允许玩家重试。</summary>
+        /// <summary>领取奖励前先查下一章存档。有旧档时由玩家决定是否继续当前旅程。</summary>
         private void Claim(int index)
         {
             if (_selected >= 0)
+            {
+                return;
+            }
+            if (!RevServices.GetRequired<GameFlow>().RequestCampaignContinuation(() => CommitClaim(index)))
+            {
+                CommitClaim(index);
+            }
+        }
+
+        /// <summary>服务同步切章时可直接读取所选下标，拒绝时允许玩家重试。</summary>
+        private void CommitClaim(int index)
+        {
+            if (RevUI.Get<RewardPanel>() != this || _selected >= 0)
             {
                 return;
             }

@@ -342,7 +342,7 @@ namespace RevGame.Services
             }
         }
 
-        /// <summary>复核末轮跳过许可，进入 Boss 回合成功后才发放攻击加成。</summary>
+        /// <summary>跳轮加成随 Boss 准备态一起发布。若 Boss 敌阵预检失败，恢复点击前的精确数值。</summary>
         public bool SkipRound()
         {
             string reason = SkipRoundBlockReason;
@@ -350,11 +350,13 @@ namespace RevGame.Services
             {
                 return Reject(reason);
             }
+            float previous = _attackBonus;
+            _attackBonus += Balance.RoundSkipAttackBonus;
             if (!StartRound(Chapter, Balance.BossRoundIndex))
             {
+                _attackBonus = previous;
                 return false;
             }
-            _attackBonus += Balance.RoundSkipAttackBonus;
             return true;
         }
         /// <summary>

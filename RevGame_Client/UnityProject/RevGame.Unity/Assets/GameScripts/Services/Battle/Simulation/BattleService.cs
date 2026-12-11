@@ -207,6 +207,7 @@ namespace RevGame.Services
         // =====================================================================
         //  回合生命周期
         // =====================================================================
+        /// <summary>预检整队后开始一个新回合。关卡不合法或无处部署时仍保留当前战况。</summary>
         public bool StartRound(int chapter, int round)
         {
             RoundDef def = LevelCatalog.GetRound(chapter, round);
@@ -246,11 +247,31 @@ namespace RevGame.Services
                 _playerPieces.Clear();
                 ChapterScore = 0;
             }
+            ResetRoundState(chapter, round, def.IsBoss);
+            _eventScheduled = VictoryAssistEnabled || IsBossRound || _random.NextDouble() < Balance.BattleEventChance;
+            // 原有在场玩家棋重新占格，再提交经过预检的整个敌阵。
+            ClearEnemies();
+            RebuildBoardFromRoster();
+            CommitEnemyFormation(plannedEnemies);
+            _nextPieceId += plannedEnemies.Count;
+            DealHand();
+            PublishRoundPreparation();
+
+            if (swallowed.Count > 0)
+            {
+                RevEvent.DispatchEvent<string>(Events.BoardRuleNotice, "不好，boss发动了技能，强制吞噬了你的棋子");
+            }
+            return true;
+        }
+
+        /// <summary>新开与恢复共用的回合时钟与临时增益清理。永久成长、棋子和手牌由各入口处理。</summary>
+        private void ResetRoundState(int chapter, int round, bool isBoss)
+        {
             Chapter = chapter;
             Round = round;
             RoundScore = 0; // 只清本回合分，永久积分不因失败、换回合或返回大厅清零。
             HelperProtectionHealing = 0;
-            IsBossRound = def.IsBoss;
+            IsBossRound = isBoss;
             Phase = GamePhase.Prepare;
             _battleElapsed = 0f;
             _tickAccumulator = 0f;
@@ -274,27 +295,16 @@ namespace RevGame.Services
             _nextEventAt = Balance.BattleEventDelay;
             _eyeHealElapsed = 0f;
             ResetEnemyDeployment();
-            _eventScheduled = VictoryAssistEnabled || IsBossRound || _random.NextDouble() < Balance.BattleEventChance;
             LastError = string.Empty;
-            // 1) 清掉上一回合的敌人；我方棋子保留（策划案：布局与状态全部保留）。
-            ClearEnemies();
-            // 2) 我方棋子重新落回棋盘（上一回合结束时它们可能被移出过棋盘）。
-            RebuildBoardFromRoster();
-            // 3) 提交完整开局阵容，Boss 和驻眼棋都已计入本回合人数。
-            CommitEnemyFormation(plannedEnemies);
+        }
 
-            _nextPieceId += plannedEnemies.Count;
-            DealHand();
+        /// <summary>完整的棋盘和手牌写入后统一重算气眼与本轮帮手，再将准备态交给场景和存档监听者。</summary>
+        private void PublishRoundPreparation()
+        {
             RefreshGoState();
-            RevLog.Info("开始 " + def + "，敌方 " + _enemyPieces.Count + " 颗", Tag);
+            RevLog.Info($"开始第 {Chapter} 章第 {Round} 回合，敌方 {_enemyPieces.Count} 颗", Tag);
             ResetHelperRound();
             RevEvent.DispatchEvent<int>(Events.PhaseEnterPrepare, Round);
-
-            if (swallowed.Count > 0)
-            {
-                RevEvent.DispatchEvent<string>(Events.BoardRuleNotice, "不好，boss发动了技能，强制吞噬了你的棋子");
-            }
-            return true;
         }
         /// <summary>
         /// 按棋子种类+星级落一张牌（GM/教学入口）。

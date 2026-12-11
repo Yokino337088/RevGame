@@ -59,6 +59,13 @@ namespace RevGame.Bootstrap
             }, readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("campaign.board", "只读当前章回、计时、手牌和活棋的结构化数据", Empty, _ =>
                 GameGmCommands.CampaignBoardState(), readOnly: true, owner: Owner);
+            string checkpointSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":" + RevGame.Core.Consts.ChapterCount + "}},\"required\":[\"chapter\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("campaign.checkpoint.state", "只读逐章续档状态和当前确认框，savedRound 为 0 表示无可用续档",
+                checkpointSchema, json => RevServices.GetRequired<GameFlow>().CampaignCheckpointStatus(JsonUtility.FromJson<CampaignChapterArgs>(json).chapter),
+                readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("campaign.checkpoint.resume", "仅隔离选关：用真实续档进入指定章节",
+                checkpointSchema, json => Accepted(RevServices.GetRequired<GameFlow>().ResumeCampaignForCheck(JsonUtility.FromJson<CampaignChapterArgs>(json).chapter)),
+                owner: Owner);
             const string cardSchema = "{\"type\":\"object\",\"properties\":{\"cardId\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"cardId\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("campaign.card.legal", "从真实准备规则查询这张牌所有可用格，不改选牌状态", cardSchema, json =>
                 GameGmCommands.CampaignLegalCells(JsonUtility.FromJson<CampaignCardArgs>(json).cardId), readOnly: true, owner: Owner);
@@ -175,6 +182,14 @@ namespace RevGame.Bootstrap
                 }
             }
             return state;
+        }
+
+        /// <summary>续玩和存档查询共用的 RevMCP 参数。</summary>
+        [System.Serializable]
+        private sealed class CampaignChapterArgs
+        {
+            /// <summary>从 1 开始的章节序号。</summary>
+            public int chapter;
         }
 
         /// <summary>查准备界面时的章回预期，数据来自 RevMCP 参数。</summary>

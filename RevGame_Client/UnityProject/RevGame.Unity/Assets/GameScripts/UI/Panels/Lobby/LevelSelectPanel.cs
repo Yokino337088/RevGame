@@ -70,7 +70,7 @@ namespace RevGame.UI
                     : available ? new Color32(126, 155, 179, 255) : new Color32(89, 106, 136, 255);
                 card.Preview.color = available ? Color.white : new Color32(158, 171, 194, 255);
             }
-            _hint.text = $"每章 {Balance.NormalRoundsPerChapter} 个普通回合 + 1 个 Boss 回合，回合间继承棋盘\n战败退回上一回合，首回合原地重试；离场需重开本章。";
+            _hint.text = $"每章 {Balance.NormalRoundsPerChapter} 个普通回合 + 1 个 Boss 回合，回合间继承棋盘\n战败退回上一回合，首回合原地重试；离场后可续玩存档。";
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -123,12 +123,12 @@ namespace RevGame.UI
         }
 #endif
 
-        /// <summary>在章节回调中更新大厅相关状态。</summary>
+        /// <summary>点选章节后先显示存档状态，由二次确认提交进入请求。</summary>
         private void OnChapter(int chapter)
         {
             var flow = RevServices.GetRequired<GameFlow>();
 
-            if (!flow.EnterBattle(chapter))
+            if (!flow.RequestCampaignChapter(chapter))
             {
                 _hint.text = flow.LastError;
             }

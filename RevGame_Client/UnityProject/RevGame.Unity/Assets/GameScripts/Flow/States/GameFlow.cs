@@ -79,6 +79,9 @@ namespace RevGame.Flow
             RevEvent.AddEventListener<BossDefeatedInfo>(Events.BossDefeated, OnBossDefeated, priority: 100, owner: this);
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnStoryPrepare, owner: this);
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnBossPrepare, priority: 200, owner: this);
+            RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnCampaignCheckpointReady, priority: 250, owner: this);
+            ((BattleService)RevServices.GetRequired<IBattleService>()).RestoreCampaignUnlocks(
+                RevServices.GetRequired<YayaMemoryProgress>().Cleared);
             IsTransitioning = true;
             await SwitchSceneAsync(GameScreen.Home);
 
@@ -102,26 +105,7 @@ namespace RevGame.Flow
         /// <summary>提交指定章节的异步请求。true 表示已接单，可通过 LatestSceneHandoff 查询和等待结果。</summary>
         public bool EnterBattle(int chapter)
         {
-            if (IsGameplayBlocked || Screen != GameScreen.LevelSelect)
-            {
-                LastError = "请先打开选关界面";
-                return false;
-            }
-            if (chapter < 1 || chapter > RevServices.GetRequired<IBattleService>().UnlockedChapter)
-            {
-                LastError = "这一章尚未解锁";
-                return false;
-            }
-            _presentedChapter = 0;
-            FinalBossStoryShown = false;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            _developmentRoundPending = 0;
-#endif
-            _chapter = chapter;
-            // 在启动异步流程前占用互斥，按钮与 GM 连点只能产生同一个交接句柄。
-            IsTransitioning = true;
-            SwitchFromButtonAsync(GameScreen.Battle);
-            return true;
+            return EnterCampaign(chapter, null);
         }
         /// <summary>选关返回只切页，战斗返回会接单并卸载 GameScene。过场期间返回 false，保留在途句柄。</summary>
         public bool ReturnHome()
@@ -132,6 +116,7 @@ namespace RevGame.Flow
                 return false;
             }
             DismissBattleExitConfirmation();
+            DismissCampaignChoice();
             CancelStory();
             CancelBossVictory();
             CancelBossIntro();
@@ -207,6 +192,7 @@ namespace RevGame.Flow
         {
             _disposed = true;
             DismissBattleExitConfirmation();
+            EndCampaignCheckpointSession();
             _flowCancellation.Cancel();
             _galOpening?.Cancel();
             CloseOwnedGalPanel();
@@ -308,19 +294,24 @@ namespace RevGame.Flow
                     // 进战斗屏幕要按顺序做三步：建首回合 → 配教学开局 → 启动计时逻辑。
                     // 模型先生成首回合，再启动计时Logic；过场门禁阻止这段时间消耗准备秒数。
                     var battle = RevServices.GetRequired<IBattleService>();
+                    // 恢复用原来的棋盘和手牌；读取请求只在新的战斗域消费一次。
+                    CampaignRoundCheckpoint saved = _owner._campaignResume;
+                    _owner._campaignResume = null;
                     bool started;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                     // 新 Battle 域只消费一次开发回合号，零仍正常开章。初始化在表现和计时启动之前。
                     int developmentRound = _owner._developmentRoundPending;
                     _owner._developmentRoundPending = 0;
-                    started = developmentRound > 0
-                        ? ((BattleService)battle).BeginCampaignRoundForDevelopment(_owner._chapter, developmentRound)
-                        : battle.BeginCampaign(_owner._chapter);
-
-#else
-                    started = battle.BeginCampaign(_owner._chapter);
-
+                    if (developmentRound > 0)
+                    {
+                        started = ((BattleService)battle).BeginCampaignRoundForDevelopment(_owner._chapter, developmentRound);
+                    }
+                    else
 #endif
+                    {
+                        started = saved == null ? battle.BeginCampaign(_owner._chapter)
+                            : ((BattleService)battle).RestoreCampaignRound(saved);
+                    }
                     if (!started)
                     {
                         throw new InvalidOperationException(battle.LastError);
@@ -350,6 +341,10 @@ namespace RevGame.Flow
             /// <summary>在退出回调中更新场景流程相关状态。</summary>
             public override void OnExit()
             {
+                if (_screen == GameScreen.Battle)
+                {
+                    _owner.EndCampaignCheckpointSession();
+                }
                 // RevScope负责停Logic和关闭它持有的UI。全局加载面板已经Detach，不会被这里提前关闭。
                 if (_scope != null && _scope.IsOpen)
                 {

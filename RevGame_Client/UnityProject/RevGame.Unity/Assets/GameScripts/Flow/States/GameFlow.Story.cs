@@ -471,6 +471,7 @@ namespace RevGame.Flow
             if (!_tutorialReplay)
             {
                 RevServices.GetRequired<StoryProgress>().CompleteTutorial();
+                StartTutorialCampaignCheckpoint();
             }
             _tutorialReplay = false;
             IsTutorialActive = false;

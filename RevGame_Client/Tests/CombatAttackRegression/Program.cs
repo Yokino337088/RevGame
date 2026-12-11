@@ -131,6 +131,7 @@ internal static class Program
             VerifyGuaranteedArrowVolley();
             VerifyHeavyEnemyAI();
             BattleService.VerifyRoundRetreat(Assert);
+            VerifyCampaignRoundCheckpoint();
             int bossScenarios;
             _assertions += BossRegression.Run(data, out bossScenarios);
             _scenarios += bossScenarios;
@@ -150,6 +151,51 @@ internal static class Program
             GameConfig.Reset();
         }
     }
+    /// <summary>以真实落子和换轮取得续档，核对新的进程模型能恢复残局，拒绝坏档时保留当前开局。</summary>
+    private static void VerifyCampaignRoundCheckpoint()
+    {
+        var original = new BattleService(false, 243);
+        Assert(original.BeginCampaign(1), "远征续档：真实首轮开场");
+        // 找到第一个合法格再走正式落子，关卡调整初始敌阵时不依赖硬编码空格。
+        for (int i = 0; i < Consts.BoardSize * Consts.BoardSize && original.PlayerPieces.Count == 0; i++)
+        {
+            original.TryPlayCard(original.Hand[0].Id, new BoardPos(i % Consts.BoardSize, i / Consts.BoardSize));
+        }
+        Assert(original.PlayerPieces.Count == 1, "远征续档：真实落子产生上一轮残局");
+        original.PlayerPieces[0].TakeDamage(1);
+        Assert(original.StartRound(1, 2), "远征续档：进入第二轮备战");
+        var checkpoint = original.CaptureCampaignRound();
+
+        var resumed = new BattleService(false, 980);
+        Assert(resumed.RestoreCampaignRound(checkpoint), "远征续档：新实例可恢复原开局");
+        Assert(resumed.Chapter == 1 && resumed.Round == 2 && resumed.Phase == GamePhase.Prepare &&
+            resumed.PreparationElapsed == 0f && resumed.SelectedCardId == 0, "远征续档：回到指定回合备战起点");
+        Piece expected = original.PlayerPieces[0];
+        Piece actual = resumed.PlayerPieces[0];
+        Assert(actual.Id == expected.Id && actual.Pos == expected.Pos && actual.Hp == expected.Hp &&
+            actual.MaxHp == expected.MaxHp && actual.Def.Star == expected.Def.Star &&
+            resumed.Board.GetCell(actual.Pos).Occupant == actual, "远征续档：保留棋子的占格、伤势和星级");
+        Assert(resumed.EnemyPieces.Count == original.EnemyPieces.Count && resumed.Hand.Count == original.Hand.Count,
+            "远征续档：敌阵与补发手牌的数量一致");
+        for (int i = 0; i < resumed.Hand.Count; i++)
+        {
+            Assert(resumed.Hand[i].Kind == original.Hand[i].Kind && resumed.Hand[i].Star == original.Hand[i].Star,
+                "远征续档：原手牌的顺序、棋种和星级一致");
+        }
+        for (int i = 0; i < resumed.EnemyPieces.Count; i++)
+        {
+            Assert(resumed.EnemyPieces[i].Id == original.EnemyPieces[i].Id &&
+                resumed.EnemyPieces[i].Pos == original.EnemyPieces[i].Pos, "远征续档：原敌阵的顺序和位置一致");
+        }
+
+        checkpoint.players[0].hp = 0;
+        Assert(!resumed.RestoreCampaignRound(checkpoint) && resumed.PlayerPieces[0] == actual && resumed.Round == 2,
+            "远征续档：拒绝非法棋子时不破坏已有开局");
+        Assert(resumed.BeginCampaign(1) && resumed.Round == 1 && resumed.PlayerPieces.Count == 0,
+            "远征续档：主动重开回到首轮并清除本次累计棋子");
+        _scenarios++;
+    }
+
     /// <summary>
     /// 从工程输出目录向上找已提交的导表数据，避免依赖调用命令时的工作目录。
     /// 这是测试宿主的文件定位；正式游戏仍经 RevResManager 加载资源，不得把此办法搬进游戏。
