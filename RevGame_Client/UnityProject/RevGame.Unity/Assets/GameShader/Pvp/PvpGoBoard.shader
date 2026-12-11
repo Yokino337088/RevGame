@@ -240,17 +240,20 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 return (1-smoothstep(.023,.127,ray))*smoothstep(.24,.92,pulse);
             }
 
-            // 低速呼吸改变强度。暗金底、双边光和沿边流动的高光让金框在象牙色棋盘上看得清。
-            float3 DrawExpansionAdvice(float3 col, float2 positionOnBoard, float clock)
+            // 金色作为推荐区域的棋盘底色。覆盖度沿真实区域边缘渐退，保留棋盘金线与棋子本色。
+            float4 ExpansionAdviceFill(float2 region, float clock)
             {
-                float2 center=CellCoordinates(_ExpansionAdvice.x)+.5;
-                float2 region=positionOnBoard-center;
                 float edge=max(abs(region.x),abs(region.y));
-                if(edge>=1)
-                {
-                    return col;
-                }
+                float shimmer=TerritoryFlow(region,clock);
+                float3 gold=lerp(float3(.94,.63,.075),float3(1,.82,.29),shimmer*.62);
+                float coverage=(1-smoothstep(.935,1,edge))*(.62+.08*shimmer);
+                return float4(gold,coverage);
+            }
 
+            // 区域底色在棋子下面完成，这里只叠加呼吸金框、星芒和指向扩张方向的箭头。
+            float3 DrawExpansionAdviceFrame(float3 col, float2 region, float clock)
+            {
+                float edge=max(abs(region.x),abs(region.y));
                 float breath=.70+.30*sin(clock*2.36);
                 float inner=1-smoothstep(.875,.992,edge);
                 float rim=Line(edge-.945,.022);
@@ -260,12 +263,11 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 float glint=AdviceSpark(region,clock);
 
                 // 远角的单个箭头沿锚点向区域中心的方向指引，不盖掉棋子的主体。
-                float2 direction=sign(center-CellCoordinates(_ExpansionAdvice.y));
+                float2 direction=sign(CellCoordinates(_ExpansionAdvice.x)+.5-CellCoordinates(_ExpansionAdvice.y));
                 float2 arrow=region-direction*.64;
                 float forward=dot(arrow,direction)*.7071;
                 float across=abs(dot(arrow,float2(-direction.y,direction.x)))*.7071;
                 float arrowInk=Line(forward+across,.023)*(1-smoothstep(.135,.205,across));
-                col=lerp(col,float3(.66,.32,.035),inner*(.17+.16*breath));
                 col=lerp(col,float3(.98,.58,.07),saturate(aura*.53+innerRim*.48)*breath);
                 float sheen=saturate(rim*(.65+.35*flow)+glint*.89+arrowInk*.91);
                 return lerp(col,lerp(float3(1,.73,.19),float3(1,.99,.78),saturate(flow+glint)),sheen*(.84+.16*breath));
@@ -355,8 +357,20 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 UNITY_BRANCH if(_ExpansionAnchor>=0)
                 {
                     expansion=ExpansionRegion(boardPoint,id,t,chosenOrigin);
-                    col=lerp(col,expansion.rgb,expansion.a);
                 }
+                float2 adviceRegion=0;
+                bool showAdviceRegion=false;
+                // 锚点选中后沿用点选命中的区域。只有推荐色块用金色取代原底色，共用格按实际可点范围分色。
+                UNITY_BRANCH if(_ExpansionAdvice.x>=0 && (_ExpansionAnchor<0 || abs(chosenOrigin-_ExpansionAdvice.x)<.1))
+                {
+                    adviceRegion=boardPoint-CellCoordinates(_ExpansionAdvice.x)-.5;
+                    showAdviceRegion=all(abs(adviceRegion)<1);
+                    if(showAdviceRegion)
+                    {
+                        expansion=ExpansionAdviceFill(adviceRegion,t);
+                    }
+                }
+                col=lerp(col,expansion.rgb,expansion.a);
                 if(_ShowHints>.5&&cell.x<.5&&expansion.a<.01)
                 {
                     if(mark.z>.5)
@@ -478,14 +492,10 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     col=lerp(col,lerp(expansion.rgb,float3(1,.99,.91),.29),ring*saturate(expansion.a*1.72));
                 }
 
-                UNITY_BRANCH if(_ExpansionAdvice.x>=0)
+                UNITY_BRANCH if(showAdviceRegion)
                 {
-                    // 锚点未选中时标全范围。选中后金色只覆盖真正能点中推荐方向的色块。
-                    if(_ExpansionAnchor<0 || abs(chosenOrigin-_ExpansionAdvice.x)<.1)
-                    {
-                        // 区域光保留在棋盘上，推荐棋子的液态金属完整显露。
-                        col=lerp(DrawExpansionAdvice(col,boardPoint,t),col,liquidCoverage);
-                    }
+                    // 图标和金框不会盖住推荐棋子的流金反射。
+                    col=lerp(DrawExpansionAdviceFrame(col,adviceRegion,t),col,liquidCoverage);
                 }
                 return float4(col,1);
             }
