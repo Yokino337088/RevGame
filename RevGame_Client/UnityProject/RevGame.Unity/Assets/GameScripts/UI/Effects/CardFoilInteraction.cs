@@ -50,7 +50,7 @@ namespace RevGame.UI
         internal int LayerCount => _layers.Length;
 #endif
 
-        /// <summary>在面板绑定期间为已存在的按钮一次装配光泽和透视。插画预留较浅的浮雕层距。</summary>
+        /// <summary>在面板绑定期间一次装配光泽和透视。有独立插画的手牌启用分层虹彩，整图按钮继续用原箔光。</summary>
         internal static CardFoilInteraction Attach(Button button, Image face, Graphic raised = null)
         {
             var owner = button.gameObject.AddComponent<CardFoilInteraction>();
@@ -62,7 +62,7 @@ namespace RevGame.UI
             foreach (Graphic layer in owner._layers)
             {
                 // 新效果加在现有坐标、描边或排版效果后面，处理已经生成的真实图层网格。
-                layer.gameObject.AddComponent<CardFoilMesh>().Bind(owner, layer, layer == raised);
+                layer.gameObject.AddComponent<CardFoilMesh>().Bind(owner, layer, layer == raised, raised != null);
             }
             return owner;
         }

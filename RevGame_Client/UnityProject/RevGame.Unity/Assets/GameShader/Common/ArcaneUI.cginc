@@ -46,12 +46,74 @@ fixed4 FinishUI(fixed4 color, v2f input)
     #endif
     return color;
 }
+#if defined(ARCANE_CARD)
+// 将循环相位转换为虹彩。三角色带只用分数、绝对值和钳位，不必为换色读取渐变纹理。
+half3 CardSpectrum(half phase)
+{
+    return saturate(abs(frac(phase + half3(0.0h, 0.667h, 0.333h)) * 6.0h - 3.0h) - 1.0h);
+}
+
+// 手牌的插画范围、箔片和双层亮边共用一次卡图采样。
+// uv 是原始牌面坐标。后景箔片跟随视角，最上层的肖像和文字仍由 UGUI 自己绘制。
+half3 CardIridescence(half3 art, half2 uv, float packedPointer, float time)
+{
+    // UV1 的 z 是偶数段索引加水平小数。保留 float 解包，避免弱精度设备丢掉横向细节。
+    float row = floor(packedPointer * 0.5);
+    half2 pointer = half2(saturate(packedPointer - row * 2.0), row * (1.0 / 127.0));
+
+    // 上半部是插画区。文字区保留纸色，只让少量柔光沿着边缘通过。
+    half2 edge = min(uv, 1.0h - uv);
+    half edgeDistance = min(edge.x, edge.y);
+    half upper = smoothstep(0.39h, 0.63h, uv.y);
+    half interior = smoothstep(0.027h, 0.091h, edgeDistance);
+    half window = upper * interior;
+    half axisDistance = abs(dot(uv - pointer, half2(1.0h, 0.58h)));
+    half sheen = 1.0h - smoothstep(0.025h, 0.27h, axisDistance);
+    half ray = 1.0h - smoothstep(0.007h, 0.07h, axisDistance);
+    half hue = dot(uv, half2(0.57h, 0.86h)) + dot(pointer, half2(0.49h, -0.31h)) + time * 0.52h;
+    half3 alloy = lerp(half3(1.0h, 0.83h, 0.53h), CardSpectrum(hue), 0.78h);
+
+    half3 paper = art;
+    UNITY_BRANCH
+    if (window > 0.0h)
+    {
+        // 菱形只出现在插画后景。留给说明文字的下半部和牌缘无需计算网格及逐格相位。
+        half2 cellUv = (uv + (pointer - 0.5h) * 0.16h) * half2(10.0h, 11.0h);
+        half2 cell = floor(cellUv);
+        half2 shard = abs(frac(cellUv + half2(frac(cell.y * 0.5h), 0.0h)) - 0.5h);
+        half facet = 1.0h - smoothstep(0.18h, 0.43h, shard.x + shard.y);
+        half cellPhase = frac(dot(cell, half2(0.7549h, 0.5698h)));
+        half flare = 1.0h - smoothstep(0.04h, 0.21h, abs(frac(cellPhase + time * 0.7h) - 0.5h));
+
+        // 共用边框的虹彩，并让每块箔片偏向相邻色。窄光带扫过时亮片才更明显。
+        half3 shardColor = lerp(alloy, alloy.gbr, cellPhase * 0.42h);
+        half glint = facet * (0.10h + 0.20h * sheen + 0.24h * flare);
+        paper = lerp(art, art * 0.70h + half3(0.035h, 0.070h, 0.09h), window * (0.70h - 0.29h * sheen));
+        paper += (shardColor * glint + alloy * sheen * 0.12h + half3(1.0h, 0.96h, 0.81h) * ray * 0.12h) * window;
+    }
+
+    // 外圈彩色金属边和内圈窄反射分开。沿原图 Alpha 裁切，避免把透明角画成矩形。
+    half rim = 1.0h - smoothstep(0.014h, 0.052h, edgeDistance);
+    half inner = 1.0h - smoothstep(0.003h, 0.017h, abs(edgeDistance - 0.058h));
+    half3 rimLight = alloy * (0.62h + 0.28h * sheen) + half3(0.24h, 0.22h, 0.17h) * ray;
+    return lerp(paper, max(paper, rimLight), rim * 0.90h) + alloy * inner * (0.04h + 0.10h * sheen);
+}
+#endif
+
 fixed4 frag(v2f input) : SV_Target
 {
     fixed4 color = tex2D(_MainTex, input.uv) + _TextureSampleAdd;
     float2 uv = input.effectUV.xy;
     float time = _Time.y * _Speed;
     #if defined(ARCANE_CARD)
+    // 专用虹彩只在带独立肖像的手牌悬停时启用。静止或整图按钮继续走既有光泽。
+    UNITY_BRANCH
+    if (input.effectUV.w < -1.5)
+    {
+        half weight = saturate(-input.effectUV.w - 2.0);
+        color.rgb = lerp(color.rgb, CardIridescence(color.rgb, uv, input.effectUV.z, time), weight);
+        return FinishUI(color, input);
+    }
     // 一道斜向宽高光加细亮边；每次经过后留一段安静时间，保留羊皮纸原色和卡牌文字的可读性。
     float sweep = frac(time + input.effectUV.z) * 3.4 - 1.2;
     float distance = abs(uv.x + uv.y * 0.48 - sweep);
