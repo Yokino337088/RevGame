@@ -28,7 +28,7 @@ namespace RevGame.Endless
     /// 【动画】和六章同一套手感：面板用 RevUIAnim 淡入/淡出；弹窗、提示、新发的牌用 PopIn 回弹弹入，
     /// 血条/经验条 0.28 秒缓动（BattleHudPanel 同款），升级/受击/选牌/击杀里程碑用 DOPunch/DOShake 给反馈。
     /// 动画只由“状态变了”触发，不改任何业务数据；关闭面板时统一停止并还原。
-    /// 底板/按钮的流光与手牌光泽来自预制体上的六章共享材质（ArcanePanel / CardGleam），这里不碰材质。
+    /// 手牌沿用预制体的共享 CardGleam。这里仅绑定各槽位的鼠标姿态和插画层。
     /// </summary>
     [RevUIPanel("UI/Panel/Endless", RevUILayer.Normal)]
     public sealed partial class EndlessHudPanel : RevUIPanel
@@ -200,6 +200,7 @@ namespace RevGame.Endless
                 _cardImages[i] = card.GetComponent<Image>();
                 _cardIcons[i] = card.Find("icon").GetComponent<Image>();
                 _cardNames[i] = card.Find("label").GetComponent<Text>();
+                CardFoilInteraction.Attach(card.GetComponent<Button>(), _cardImages[i], _cardIcons[i]);
             }
             BindCardDrag();
         }

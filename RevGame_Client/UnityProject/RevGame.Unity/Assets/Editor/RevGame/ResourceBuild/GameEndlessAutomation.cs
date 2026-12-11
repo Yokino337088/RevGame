@@ -64,6 +64,18 @@ namespace RevGame.Editor
             };
         }
 
+        /// <summary>用原无尽入口 prefab 保存三张选阵卡的材质，其他预制体和场景无需重建。</summary>
+        [RevAutomationAction("game.endless.formation-foil", Environment = "edit", Keys = new string[0],
+            Description = "将无尽圣坛三张棋阵卡接入现有箔面材质")]
+        public static object FormationFoil(RevAutomationRequest request)
+        {
+            return new Result
+            {
+                text = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true)
+                    .GetMethod("SaveFormationFoil").Invoke(null, null)
+            };
+        }
+
         /// <summary>调用固定预制体配方，更新通用弹窗、无尽经验条和围棋对局的迁移节点。</summary>
         [RevAutomationAction("game.message-box.art", Environment = "edit", Keys = new string[0],
             Description = "保存共用确认框和无尽经验条，更新围棋对局中已迁移的节点")]

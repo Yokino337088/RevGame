@@ -1,4 +1,5 @@
 using System;
+using RevGame.UI;
 using System.Collections.Generic;
 using System.IO;
 using RevGame.Endless;
@@ -333,7 +334,7 @@ namespace RevGame.Editor
                 UnityEngine.Object.DestroyImmediate(root);
             }
         }
-        /// <summary>按原画比例排布棋阵卡及操作按钮，再装配全幅背景和文字读底。</summary>
+        /// <summary>按原画比例排布棋阵卡及操作按钮，卡片复用手牌的箔面材质，再装配全幅背景和文字读底。</summary>
         internal static void ConfigureEntryArt(Transform root)
         {
             string[] formations = { "EndlessFormationArrow", "EndlessFormationFire", "EndlessFormationEye" };
@@ -348,6 +349,7 @@ namespace RevGame.Editor
                 label.anchorMax = new Vector2(.92f, .46f);
                 label.offsetMin = label.offsetMax = Vector2.zero;
             }
+            ApplyFormationFoil(root);
             Transform start = root.Find("start");
             Transform resume = root.Find("resume");
             StyleMenuButton(start, "EndlessAction");
@@ -356,6 +358,43 @@ namespace RevGame.Editor
             FitEntryButton(resume, new Vector2(.718f, .242f), 372f);
             ConfigureEntryFormationPreview(root);
             ConfigureEntryBackdropLayout(root);
+        }
+
+        /// <summary>只更新原有三个阵型卡底图，保留原作、锚点、按钮和 Prefab 的身份。</summary>
+        public static string SaveFormationFoil()
+        {
+            const string path = "Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab";
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                ApplyFormationFoil(root.transform);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                return "已将弩雨、炎环、守眼接入共享 CardGleam。";
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>给三个现有按钮设定共享材质和牌内 UV。资源创建与渲染设计归原有卡牌模块。</summary>
+        private static void ApplyFormationFoil(Transform root)
+        {
+            const string path = "Assets/GameRes/Material/Cards/CardGleam.mat";
+            var foil = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (foil == null)
+            {
+                throw new InvalidOperationException("无尽棋阵的共享卡牌材质缺失：" + path);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var face = root.Find("formation" + i).GetComponent<Image>();
+                face.material = foil;
+                if (!face.TryGetComponent(out ArcaneImageCoordinates _))
+                {
+                    face.gameObject.AddComponent<ArcaneImageCoordinates>();
+                }
+            }
         }
 
         /// <summary>保留已有控件引用，移除旧底板并让关闭按钮贴右上安全边缘。</summary>

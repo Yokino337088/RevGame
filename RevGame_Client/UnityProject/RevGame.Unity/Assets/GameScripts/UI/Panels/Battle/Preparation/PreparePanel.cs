@@ -81,6 +81,10 @@ namespace RevGame.UI
                 topNodes: new[] { "hintPlate", "hintText" },
                 bottomNodes: new[] { "btnReady", "btnRefresh", "btnEye", "btnSkip" });
             _cards = GetComponentsInChildren<CardItem>(true);
+            foreach (CardItem card in _cards)
+            {
+                card.BindFoil();
+            }
             _hintPlate = transform.Find("hintPlate")?.gameObject;
             _rejectedTutorialCard = OnRejectedTutorialCard;
             _readyLabel = _btnReady.GetComponentInChildren<Text>(true);

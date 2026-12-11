@@ -174,6 +174,7 @@ namespace RevGame.Bootstrap
             RevGame.UI.ProjectOpenSourceAutomation.Register();
             YayaReactionAutomation.Register();
             RevGame.Endless.EndlessAutomation.Register();
+            CardFoilChecks.Register();
             RevGame.Pvp.PvpAutomation.Register();
             RevServices.Register<GameGmPanelLauncher, GameGmPanelLauncher>(owner: this);
             RevServices.GetRequired<GameGmPanelLauncher>();
@@ -200,6 +201,7 @@ namespace RevGame.Bootstrap
             RevGame.UI.ProjectOpenSourceAutomation.Unregister();
             YayaReactionAutomation.Unregister();
             RevGame.Endless.EndlessAutomation.Unregister();
+            CardFoilChecks.Unregister();
             RevGame.Pvp.PvpAutomation.Unregister();
             RevServices.Unregister<RevGame.Automation.GameAutomationRunner>();
         }

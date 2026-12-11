@@ -45,6 +45,8 @@ namespace RevGame.UI
         private Tween _flip;
         // 点击与刷新分别持有句柄；开始翻牌前先停止点击反馈，避免两个动画同时修改同一张牌的姿态。
         private Tween _press;
+        /// <summary>由准备面板首次绑定，回收和换牌前复位当前鼠标透视。</summary>
+        private CardFoilInteraction _foil;
         // 数据已在服务里更新，但正面需等转到 90 度才换；期间普通刷新只更新这份待显示内容。
         private HandCard _pendingCard;
         /// <summary>保存待处理选择态，供本模块读取。</summary>
@@ -67,6 +69,11 @@ namespace RevGame.UI
             {
                 return _flip != null && _flip.IsActive();
             }
+        }
+        /// <summary>在真实远征手牌槽中装配共享流光。相同 CardItem 在其它宿主中的行为不变。</summary>
+        internal void BindFoil()
+        {
+            _foil = CardFoilInteraction.Attach(button, background, portrait);
         }
         /// <summary>读取当前手牌标识，由所属对象在状态变化时更新。</summary>
         public int CardId
@@ -137,6 +144,7 @@ namespace RevGame.UI
             }
             _pendingCard = card;
             _pendingSelection = selectedId;
+            _foil?.SnapRest();
             button.interactable = false;
             float angle = 0f;
             Sequence sequence = DOTween.Sequence().SetUpdate(true);
@@ -239,6 +247,7 @@ namespace RevGame.UI
             _selectionAllowed = true;
             _rejectedClick = null;
             _pressedWhileBlocked = false;
+            _foil?.SnapRest();
             StopFlip();
             CardId = 0;
         }
@@ -249,6 +258,10 @@ namespace RevGame.UI
             _selectionAllowed = allowed;
             _rejectedClick = rejectedClick;
             button.interactable = allowed && !IsFlipping;
+            if (!allowed)
+            {
+                _foil?.SnapRest();
+            }
         }
 
         /// <summary>记录按下时的许可，即使按钮先处理抬手并换了教学步骤，也能识别本次点击。</summary>

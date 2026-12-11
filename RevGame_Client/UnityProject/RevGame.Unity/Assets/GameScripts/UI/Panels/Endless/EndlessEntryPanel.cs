@@ -76,7 +76,7 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.PopOut, .12f, onDone, owner: this);
         }
-        /// <summary>绑定棋阵、续玩标题与全幅背景，关闭按钮跟随视口安全区的右上边缘。</summary>
+        /// <summary>绑定棋阵光泽、续玩标题与全幅背景，关闭按钮跟随视口安全区的右上边缘。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "resume", "close");
@@ -92,7 +92,9 @@ namespace RevGame.Endless
             }
             for (int i = 0; i < _formations.Length; i++)
             {
-                _formations[i] = transform.Find("formation" + i).GetComponent<Image>();
+                var tile = transform.Find("formation" + i);
+                _formations[i] = tile.GetComponent<Image>();
+                CardFoilInteraction.Attach(tile.GetComponent<Button>(), _formations[i]);
             }
         }
         /// <summary>为每次进场读取当前续档与战绩；隔离会话只看到自己的内存续玩槽。</summary>

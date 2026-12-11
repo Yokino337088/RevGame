@@ -58,7 +58,34 @@ fixed4 frag(v2f input) : SV_Target
     float band = 1.0 - smoothstep(0.015, 0.17, distance);
     float fine = 1.0 - smoothstep(0.0, 0.024, distance);
     float3 foil = lerp(_GlowColor.rgb, float3(0.48, 0.83, 0.78), uv.y * 0.35);
-    color.rgb += foil * (band * 0.65 + fine * 0.35) * _Strength;
+    half3 resting = foil * (band * 0.65 + fine * 0.35) * _Strength;
+    // 旧帧的 UV1.w 是宽高比，悬停网格才写入负的混合强度。静止的牌保留原扫光。
+    half hover = saturate(-input.effectUV.w);
+    UNITY_BRANCH
+    if (hover > 0.0h)
+    {
+        // z 为指针在斜向光照轴上的位置。宽反光、白金亮芯和薄边使用同一份局部 UV。
+        half axis = uv.x + uv.y * 0.48h;
+        half delta = axis - input.effectUV.z;
+        half sheen = 1.0h - smoothstep(0.018h, 0.31h, abs(delta));
+        half core = 1.0h - smoothstep(0.006h, 0.068h, abs(delta));
+        half rimDistance = min(min(uv.x, 1.0h - uv.x), min(uv.y, 1.0h - uv.y));
+        half rim = 1.0h - smoothstep(0.006h, 0.035h, rimDistance);
+        // 色偏用解析波而非额外贴图。斜细纹随光移动，低频率避免小尺寸卡牌闪烁。
+        half angle = delta * 7.5h + uv.y * 2.8h + time * 4.0h;
+        half3 spectrum = 0.5h + 0.5h * cos(angle + half3(0.0h, 2.1h, 4.2h));
+        half stripe = 1.0h - smoothstep(0.05h, 0.23h, abs(frac(uv.x * 13.0h + uv.y * 9.0h - delta * 1.1h) - 0.5h));
+        half3 metallic = lerp(half3(1.0h, 0.76h, 0.38h), spectrum, 0.55h);
+        // 对原色留出纸张和图案的层次。亮芯收敛在窄带，文字由上方独立 Graphic 绘制。
+        half3 reflected = metallic * (sheen * (0.24h + stripe * 0.11h) + rim * (0.07h + 0.15h * sheen))
+            + half3(0.98h, 0.90h, 0.69h) * core * 0.22h;
+        half3 paper = color.rgb * (0.94h + sheen * 0.10h);
+        color.rgb = lerp(color.rgb + resting, paper + reflected, hover);
+    }
+    else
+    {
+        color.rgb += resting;
+    }
     #elif defined(ARCANE_PANEL)
     // 黄铜封边 + 青金色流光，模拟中世纪附魔木牌。底图中部只受很弱的光照，上层字体完全独立。
     float edgeDistance = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
