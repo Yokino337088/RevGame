@@ -13,6 +13,7 @@ on:
     paths:
       # 服务端出包流程发生变更时，推送 main 会验证新的构建定义。
       - '.github/workflows/revgame-server-publish.yml'
+      - '.github/workflows/revgame-server-package.yml'
       # 服务端业务源码变更时重新生成双平台部署包。
       - 'RevGame_Server/RevGame.Server/Server/**'
       # 联机验收探针变更时重新执行真实服务端验收。

@@ -910,7 +910,7 @@ namespace RevGame.Pvp
                 return false;
             }
             // 扩张和跳过与数子相同，不消耗棋钟，棋谱的用时字段固定为零。
-            bool timedAction = action == GoAction.Play || action == GoAction.Pass || action == GoAction.Timeout;
+            bool timedAction = GoCore.UsesClock(action);
             long elapsed = timedAction && Core.Phase == GoPhase.Playing ? (long)(Math.Max(0, _clock.Elapsed.TotalSeconds - _turnStarted) * 1000) : 0;
             if (timedAction && Core.Phase == GoPhase.Playing && side == Core.Turn && _goClock.IsTimedOut(side, elapsed / 1000.0))
             {
@@ -1011,7 +1011,7 @@ namespace RevGame.Pvp
             GoAction action = (GoAction)move.kind;
             GoSide side = (GoSide)move.side;
             GoClock clockCopy = clock.Clone();
-            if (action == GoAction.Play || action == GoAction.Pass || action == GoAction.Timeout)
+            if (GoCore.UsesClock(action))
             {
                 if (core.Phase != GoPhase.Playing || side != core.Turn || !clockCopy.Advance(side, move.elapsedMs / 1000.0))
                 {

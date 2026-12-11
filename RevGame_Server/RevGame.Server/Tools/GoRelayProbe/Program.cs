@@ -3,11 +3,15 @@
 // 测试工具使用有界阻塞 Socket，避免把测试专用 Task/线程模型带进生产业务。
 using System.Buffers.Binary;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using Fantasy;
 using Fantasy.Network.Interface;
 using LightProto;
 using RevGame.Pvp;
+
+// Windows Runner 的重定向输出也用 UTF-8，保留服务端拒绝原因与断言文字。
+Console.OutputEncoding = Encoding.UTF8;
 
 // KCP 压测使用独立 Fantasy 进程和 Scene，旧 TCP 探针命令保持兼容。
 if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("REVGO_LOAD_ENDPOINT")))
@@ -50,13 +54,13 @@ static void Check(bool value, string name)
     Console.WriteLine("PASS " + name);
 }
 
+// 先用共享棋规生成确认后的指纹，再按客户端时钟契约装配探针命令。
 static GoRelayCommand Apply(GoCore core, GoAction kind, GoSide side, int x = 0, int y = 0)
 {
     string before = core.StateHash.ToString();
     Check(core.TryApply(kind, side, x, y, out var result), "共享 GoCore 接受 " + kind + ":" + result.Error);
     return new GoRelayCommand { Sequence = core.Sequence, Side = (int)side, Kind = (int)kind, X = x, Y = y,
-        // 只有落子、停一手和超时消耗思考时间；确认计分等动作必须为0，与正式客户端契约一致。
-        Payload = "", ElapsedMs = kind == GoAction.Play || kind == GoAction.Pass || kind == GoAction.Timeout ? 100 : 0,
+        Payload = "", ElapsedMs = GoCore.UsesClock(kind) ? 100 : 0,
         PreviousHash = before, ResultHash = core.StateHash.ToString() };
 }
 

@@ -217,6 +217,8 @@ jobs:
           $env:REVGO_LOAD_TURNS = '30'
           # 设置本轮只创建一个原生决斗验证房间。
           $env:REVGO_LOAD_DUEL_ROOMS = '1'
+          # 先验证真实扩张、非法用时回滚，再进入原有围棋与决斗混合测试。
+          $env:REVGO_VERIFY_EXPANSION_CLOCK = '1'
 
           # 设置服务端标准输出日志，后续从中读取就绪和监听证据。
           $stdout = Join-Path $env:RUNNER_TEMP 'revgame-server.stdout.log'
@@ -293,7 +295,7 @@ jobs:
             $env:REVGO_LOAD_ENDPOINT = "${gateAddress}:$gatePort"
             # 记录本轮真实 KCP 连接目标。
             Write-Output "KCP validation via $env:REVGO_LOAD_ENDPOINT"
-            # 执行围棋和原生决斗探针，核对真实对局回执。
+            # 在同一探针进程先验扩张用时，再核对混合围棋和原生决斗回执。
             dotnet (Join-Path $probe 'GoRelayProbe.dll') --m Develop
             # 探针失败时返回明确的失败原因。
             if ($LASTEXITCODE -ne 0) { throw "围棋和决斗的 KCP 验证失败，退出码 $LASTEXITCODE" }
@@ -304,7 +306,7 @@ jobs:
             # 仍在运行时结束进程并等待退出。
             if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
             # 输出服务端两路日志，供查阅实际启动、端口与对局结果。
-            Get-Content -LiteralPath $stdout, $stderr
+            Get-Content -LiteralPath $stdout, $stderr -Encoding utf8
           # 收尾已完成，任务可以按验收结论退出。
           }
 

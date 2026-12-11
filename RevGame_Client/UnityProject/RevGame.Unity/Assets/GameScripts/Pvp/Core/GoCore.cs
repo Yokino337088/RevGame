@@ -252,6 +252,12 @@ namespace RevGame.Pvp
             return IsPlayer(side) && (_confirmed & (1 << (int)side)) != 0;
         }
 
+        /// <summary>只有普通落子、停一手和超时结算携带棋钟用时。扩张及其它动作写零。</summary>
+        public static bool UsesClock(GoAction action)
+        {
+            return action == GoAction.Play || action == GoAction.Pass || action == GoAction.Timeout;
+        }
+
         /// <summary>网络、UI、回放共用的命令分派。断线/超时的时间判断归连接层，本类只记录其确定结果。</summary>
         public bool TryApply(GoAction action, GoSide side, int x, int y, out GoPlayResult result)
         {

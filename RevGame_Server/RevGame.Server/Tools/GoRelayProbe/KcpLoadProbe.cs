@@ -120,6 +120,9 @@ internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageSchedu
 
 internal static class GoKcpLoadProbe
 {
+    /// <summary>探针为普通计时动作写入的模拟用时，单位为毫秒。</summary>
+    private const int SampleClockMs = 100;
+
     // 这个 Fantasy.Net 版本只对 Unity 公开客户端入口。探针按锁定版本绑定一次工厂，
     // 其余操作走真实 KCP 和 Session。生产大厅不依赖这个反射适配。
     private static readonly Func<Scene, NetworkProtocolType, NetworkTarget, bool, AClientNetwork> CreateClient =
@@ -145,6 +148,7 @@ internal static class GoKcpLoadProbe
         }
     }
 
+    /// <summary>按运行模式执行实际 KCP 用例。出包在混合验证前增加一轮独立的扩张棋钟检查。</summary>
     private static async FTask RunLoad(Scene scene, string endpoint)
     {
         if (Environment.GetEnvironmentVariable("REVGO_EXPANSION_PROBE") == "1")
@@ -156,6 +160,10 @@ internal static class GoKcpLoadProbe
         {
             await RunDuel(scene, endpoint);
             return;
+        }
+        if (Environment.GetEnvironmentVariable("REVGO_VERIFY_EXPANSION_CLOCK") == "1")
+        {
+            await RunExpansion(scene, endpoint);
         }
         int players = ReadCount("REVGO_LOAD_PLAYERS", 1000);
         int buckets = ReadCount("REVGO_LOAD_BUCKETS", 100);
@@ -335,8 +343,7 @@ internal static class GoKcpLoadProbe
                 }
                 string before = go.StateHash.ToString();
                 Check(go.TryPlay(move % 9, move / 9, out _), "固定劣势棋谱合法");
-                await PlayWave(duelWhite, new GoRelayCommand { Kind = 1, Side = 2, X = move % 9,
-                    Y = move / 9, Sequence = go.Sequence, PreviousHash = before, ResultHash = go.StateHash.ToString(), Payload = "" }, false);
+                await PlayWave(duelWhite, BuildCommand(go, GoSide.White, GoAction.Play, move % 9, move / 9, before, clockMs: 0), false);
                 await scene.TimerComponent.Net.WaitAsync(120);
             }
             await DuelWave(duelBlack, DuelAuthority.Challenge);
@@ -422,7 +429,8 @@ internal static class GoKcpLoadProbe
                 long sent = Stopwatch.GetTimestamp();
                 using var result = (G2C_GoCommandResponse)await peer.Session.Call(new C2G_GoCommandRequest { RoomId = peer.Room, Command = move.DeepCopy() });
                 long received = Stopwatch.GetTimestamp();
-                Check(result.ErrorCode == 0 && result.State.Commands.Count == 1 && result.State.Commands[0].ResultHash == move.ResultHash,
+                Check(result.ErrorCode == 0 && result.State.Commands.Count == 1 &&
+                    result.State.Commands[0].ResultHash == move.ResultHash && result.State.Commands[0].ElapsedMs == move.ElapsedMs,
                     "混合围棋确认 " + move.Sequence + " " + result.Reason);
                 peer.Observe(result.State);
                 if (measured)
@@ -475,7 +483,7 @@ internal static class GoKcpLoadProbe
         }
     }
 
-    /// <summary>用两个实际 KCP 座位验证第 13、14 手、非法操作拒绝、重复请求和第 15 手恢复。</summary>
+    /// <summary>用实际 KCP 双席验证扩张零用时、非法命令拒绝、重复请求和第 15 手恢复。</summary>
     private static async FTask RunExpansion(Scene scene, string endpoint)
     {
         const string rules = "{\"komiHalfPoints\":15,\"reconnectWindowSeconds\":90,\"matchTimeoutSeconds\":60}";
@@ -516,6 +524,8 @@ internal static class GoKcpLoadProbe
                 Check(rejected.ErrorCode != 0, "Battle 拒绝扩张阶段的普通落子");
             }
             await ReadRoom(black, 12, before);
+            await RejectClockTime(black, GoAction.Expand, 30, 0);
+            await RejectClockTime(black, GoAction.SkipExpansion, -1, -1);
 
             await Commit(GoAction.Expand, 30, 0, retry: true);
             Check(board.BlackCaptures == 2 && board.PlacementCount == 12, "黑方吞噬两子且不触发普通落子计数");
@@ -534,12 +544,28 @@ internal static class GoKcpLoadProbe
                 using var leave = (G2C_GoLeaveResponse)await peer.Session.Call(new C2G_GoLeaveRequest());
                 Check(leave.ErrorCode == 0, "扩张房间可正常离场");
             }
-            Console.WriteLine("PASS: KCP seats=2, expandHands=13/14, swallowed=2, resumedHand=15, repeatedMoveDeduplicated=true, checkedHash=" + board.StateHash);
+            Console.WriteLine("PASS: KCP seats=2, expandHands=13/14, swallowed=2, resumedHand=15, " +
+                "expansionElapsedMs=0, nonZeroClockRejected=2, repeatedMoveDeduplicated=true, checkedHash=" + board.StateHash);
         }
         finally
         {
             first.Network.Dispose();
             second.Network.Dispose();
+        }
+
+        // 先在副本生成合法动作，再只篡改用时字段，双端棋谱仍应停在原手。
+        async FTask RejectClockTime(GoLoadPeer peer, GoAction action, int x, int y)
+        {
+            string before = board.StateHash.ToString();
+            GoCore candidate = board.Clone();
+            Check(candidate.TryApply(action, (GoSide)peer.Side, x, y, out _), "用时反例的棋步本身合法");
+            var invalid = BuildCommand(candidate, (GoSide)peer.Side, action, x, y, before);
+            invalid.ElapsedMs = SampleClockMs;
+            using var rejected = (G2C_GoCommandResponse)await peer.Session.Call(
+                new C2G_GoCommandRequest { RoomId = peer.Room, Command = invalid });
+            Check(rejected.ErrorCode == 17, "Battle 拒绝非零扩张用时 " + action + " " + rejected.Reason);
+            await ReadRoom(first, board.Sequence, before);
+            await ReadRoom(second, board.Sequence, before);
         }
 
         // 以与游戏一致的当前棋色和指纹发同一条命令。重复请求必须沿用已确认结果。
@@ -548,15 +574,12 @@ internal static class GoKcpLoadProbe
             GoLoadPeer peer = first.Side == (int)board.Turn ? first : second;
             string before = board.StateHash.ToString();
             Check(board.TryApply(action, (GoSide)peer.Side, x, y, out _), "探针本地棋规接纳 " + action);
-            var command = new GoRelayCommand
-            {
-                Sequence = board.Sequence, Side = peer.Side, Kind = (int)action, X = x, Y = y,
-                ElapsedMs = 100, PreviousHash = before, ResultHash = board.StateHash.ToString(), Payload = ""
-            };
+            var command = BuildCommand(board, (GoSide)peer.Side, action, x, y, before);
             using var accepted = (G2C_GoCommandResponse)await peer.Session.Call(new C2G_GoCommandRequest
                 { RoomId = peer.Room, Command = command.DeepCopy() });
             Check(accepted.ErrorCode == 0 && accepted.State.Commands.Count == 1 &&
-                accepted.State.Commands[0].ResultHash == command.ResultHash, "Battle 接纳合法动作 " + action + " " + accepted.Reason);
+                accepted.State.Commands[0].ResultHash == command.ResultHash &&
+                accepted.State.Commands[0].ElapsedMs == command.ElapsedMs, "Battle 接纳合法动作 " + action + " " + accepted.Reason);
             peer.Observe(accepted.State);
             if (retry)
             {
@@ -816,8 +839,7 @@ internal static class GoKcpLoadProbe
                 using var result = (G2C_GoCommandResponse)await peer.Session.Call(new C2G_GoCommandRequest
                 {
                     RoomId = peer.Room,
-                    Command = new GoRelayCommand { Sequence = go.Sequence, Side = peer.Side, Kind = (int)action,
-                        X = x, Y = y, PreviousHash = before, ResultHash = go.StateHash.ToString(), Payload = "" }
+                    Command = BuildCommand(go, (GoSide)peer.Side, action, x, y, before, clockMs: 0)
                 });
                 Check(result.ErrorCode == 0, "服务端接受实际围棋动作");
             }
@@ -975,8 +997,7 @@ internal static class GoKcpLoadProbe
             int y = (i * 17) % GoCore.PointCount / GoCore.BoardSize;
             if (board.TryPlay(x, y, out _))
             {
-                return new GoRelayCommand { Sequence = board.Sequence, Side = (int)side, Kind = 1, X = x, Y = y,
-                    ElapsedMs = 100, Payload = "", PreviousHash = before, ResultHash = board.StateHash.ToString() };
+                return BuildCommand(board, side, GoAction.Play, x, y, before);
             }
         }
         throw new InvalidOperationException("测试棋谱已无合法点");
@@ -989,8 +1010,18 @@ internal static class GoKcpLoadProbe
         var side = board.Turn;
         GoAction action = board.Phase == GoPhase.Expanding ? GoAction.SkipExpansion : GoAction.Pass;
         Check(board.TryApply(action, side, -1, -1, out _), "测试棋谱可以停手或跳过扩张");
-        return new GoRelayCommand { Sequence = board.Sequence, Side = (int)side, Kind = (int)action, X = -1, Y = -1,
-            ElapsedMs = 100, Payload = "", PreviousHash = before, ResultHash = board.StateHash.ToString() };
+        return BuildCommand(board, side, action, -1, -1, before);
+    }
+
+    /// <summary>将已经通过本地棋规的棋步封装为探针命令，用共享时钟分类决定是否携带模拟用时。</summary>
+    private static GoRelayCommand BuildCommand(GoCore board, GoSide side, GoAction action, int x, int y, string before, int clockMs = SampleClockMs)
+    {
+        return new GoRelayCommand
+        {
+            Sequence = board.Sequence, Side = (int)side, Kind = (int)action, X = x, Y = y,
+            ElapsedMs = GoCore.UsesClock(action) ? clockMs : 0,
+            PreviousHash = before, ResultHash = board.StateHash.ToString(), Payload = ""
+        };
     }
 
     private static int ReadCount(string name, int fallback)

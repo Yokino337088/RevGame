@@ -10,10 +10,13 @@
 // ================================================================================
 
 using System.Net.Sockets;
+using System.Text;
 using Fantasy;
 
 try
 {
+    // 服务端重定向日志统一使用 UTF-8，Windows 和 Linux 都能展示中文业务原因。
+    Console.OutputEncoding = Encoding.UTF8;
     // 初始化引用的程序集，确保 ModuleInitializer 执行
     // .NET 采用延迟加载机制 - 仅当类型被引用时才加载程序集
     // 通过访问 AssemblyMarker 强制加载程序集并调用 ModuleInitializer
