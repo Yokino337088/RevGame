@@ -271,6 +271,40 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 return lerp(col,lerp(float3(1,.73,.19),float3(1,.99,.78),saturate(flow+glint)),sheen*(.84+.16*breath));
             }
 
+            // 用 Loading 漩涡的做法先扭转坐标，再扰动取色。surface 的半径为一，clock 为秒。
+            // 明暗色带从整颗棋子的弧面流过，熔融高光每五秒平滑循环。
+            float3 LiquidGoldStone(float2 surface, float3 normal, float stone, float clock)
+            {
+                float2 drift;
+                sincos(clock*(2*UNITY_PI/5),drift.x,drift.y);
+                float radiusSquared=saturate(dot(surface,surface));
+                float turnSin, turnCos;
+                sincos(.47+1.65*(1-radiusSquared)+.46*drift.x,turnSin,turnCos);
+                float2 flow=float2(turnCos*surface.x-turnSin*surface.y,turnSin*surface.x+turnCos*surface.y);
+                flow+=.27*sin(flow.yx*float2(3.45,4.1)+drift*float2(1.2,1.4)+float2(.8,-1.37));
+                flow+=.10*sin(flow.yx*float2(6.1,5.4)+drift.yx*1.58+float2(-1.2,.5));
+
+                // 宽的反射色带给盘中小尺寸棋子留出可辨明暗，窄高光跟随同一道弯曲纹路流动。
+                float band=.5+.5*cos(dot(flow,float2(7.1,4.35))+1.08*sin(flow.y*3.1+drift.x)
+                    +normal.z*1.48-drift.y*1.25);
+                float rippling=.5+.5*sin(dot(flow,float2(-3.8,5.3))+drift.x*.95);
+                float broad=smoothstep(.10,.87,band);
+                float ribbon=smoothstep(.72,.999,band);
+                float dome=saturate(dot(normal,float3(-.34,.44,.83)));
+                float rim=1-normal.z;
+                rim*=rim;
+
+                // 黑棋用赤金深反射，白棋用浅香槟金。两者整面换成金属色，仍能认出本方棋色。
+                float ivory=step(1.5,stone);
+                float3 shade=lerp(float3(.072,.021,.005),float3(.41,.225,.067),ivory);
+                float3 metal=lerp(float3(.93,.49,.082),float3(1,.78,.36),ivory);
+                float3 gold=lerp(shade,metal,saturate(broad*(.70+.30*dome)+.10*dome));
+                float3 gleam=lerp(float3(1,.69,.24),float3(1,.98,.82),rippling*.72+dome*.19);
+                gold=lerp(gold,gleam,ribbon*(.53+.39*rippling));
+                gold=lerp(gold,shade,rim*(.62-.34*broad));
+                return gold;
+            }
+
             fixed4 frag(V input):SV_Target
             {
                 float2 boardPoint=input.uv*9-.5;
@@ -363,6 +397,9 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     col=MagicTile(col,p,edge,t,true);
                 }
                 float stone=cell.x;
+                bool liquidAdviceStone=_ExpansionAdvice.x>=0 && abs(index-_ExpansionAdvice.y)<.1 &&
+                    cell.x>.5 && largeCorner<0 && dead<.5 && !scoring;
+                float liquidCoverage=0;
                 bool preview=abs(index-_Selected)<.1&&stone<.5;
                 if(preview) stone=_Turn;
                 if(stone>.5&&(!scoring||dead<.5))
@@ -387,6 +424,12 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     float light=saturate(dot(normal,normalize(float3(-.45,.65,1))));
                     float spec=pow(saturate(dot(normal,normalize(float3(-.28,.38,1)))),32);
                     float3 body=stone<1.5?float3(.025,.035,.045)+light*.065+spec*.25:float3(.66,.68,.69)+light*.28+spec*.12;
+                    // 复用普通棋子的圆形遮罩与凸面法线。流动计算只发生在被推荐棋子的可见像素里。
+                    UNITY_BRANCH if(liquidAdviceStone && mask>0)
+                    {
+                        body=LiquidGoldStone(normalXY,normal,stone,t);
+                        liquidCoverage=mask;
+                    }
                     float opacity=preview?.38:1;
                     if(dead>.5) opacity=.35;
                     col=lerp(col,body,mask*opacity);
@@ -428,7 +471,7 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     col=lerp(col,float3(.1,.56,.61),Line(edge-.46,.018)*(.65+.25*sin(t*3)));
                 }
                 // 占用格的颜色从棋子外圈读得清，锚点中央的小环也标出重叠色块。
-                if(expansion.a>0 && cell.x>.5)
+                if(!liquidAdviceStone && expansion.a>0 && cell.x>.5)
                 {
                     float anchorRing=abs(index-_ExpansionAnchor)<.1?Line(r-.27,.027):0;
                     float ring=max(Line(r-.407,.022),anchorRing);
@@ -440,15 +483,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     // 锚点未选中时标全范围。选中后金色只覆盖真正能点中推荐方向的色块。
                     if(_ExpansionAnchor<0 || abs(chosenOrigin-_ExpansionAdvice.x)<.1)
                     {
-                        col=DrawExpansionAdvice(col,boardPoint,t);
-                    }
-                    if(abs(index-_ExpansionAdvice.y)<.1)
-                    {
-                        float breath=.67+.33*sin(t*2.36);
-                        float coreRing=Line(r-.315,.018);
-                        float haloRing=Line(r-.424,.024)*breath;
-                        col=lerp(col,float3(1,.66,.12),saturate(coreRing*.88+haloRing*.96));
-                        col=lerp(col,float3(1,.96,.72),Line(r-.315,.007)*(.65+.35*breath));
+                        // 区域光保留在棋盘上，推荐棋子的液态金属完整显露。
+                        col=lerp(DrawExpansionAdvice(col,boardPoint,t),col,liquidCoverage);
                     }
                 }
                 return float4(col,1);
