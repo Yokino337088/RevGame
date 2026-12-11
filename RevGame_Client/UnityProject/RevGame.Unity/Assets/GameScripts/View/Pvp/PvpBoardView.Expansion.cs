@@ -22,7 +22,7 @@ namespace RevGame.Pvp
         private static readonly int ExpansionOriginsId = Shader.PropertyToID("_ExpansionOrigins");
         /// <summary>当前选中的扩张锚点格号，负数表示未选择。</summary>
         private static readonly int ExpansionAnchorId = Shader.PropertyToID("_ExpansionAnchor");
-        /// <summary>扩张建议的左下格与被圈出的棋子格号，分别写入向量的 x、y。</summary>
+        /// <summary>金色区域的左下格与流金棋子格号，分别写入向量的 x、y。</summary>
         private static readonly int ExpansionAdviceId = Shader.PropertyToID("_ExpansionAdvice");
         /// <summary>当前实际传给棋盘 Shader 的建议位置，负数表示高光已关闭。</summary>
         private Vector4 _visibleExpansionAdvice = new Vector4(-1, -1, 0, 0);
@@ -32,6 +32,8 @@ namespace RevGame.Pvp
         internal bool ExpansionShaderReady => ShaderReady && boardRenderer.sharedMaterial.HasProperty(ExpansionOriginsId);
         /// <summary>验收可读到实际上传的高光锚点，隐藏或退场时返回 -1。</summary>
         internal int VisibleExpansionAdviceAnchor => isActiveAndEnabled ? (int)_visibleExpansionAdvice.y : -1;
+        /// <summary>验收可读到实际上传的金色区域左下格，隐藏或退场时返回 -1。</summary>
+        internal int VisibleExpansionAdviceOrigin => isActiveAndEnabled ? (int)_visibleExpansionAdvice.x : -1;
 
         /// <summary>只读返回棋盘上实际送给着色器的进度，供关键帧和离场测试验证。</summary>
         internal float ExpansionProgress(GoSide side)
@@ -64,12 +66,15 @@ namespace RevGame.Pvp
             _boardBlock.SetFloat(ExpansionAnchorId, anchor);
         }
 
-        /// <summary>只标示当前手的建议。玩家选中另一颗棋时让金色标记退开，留下那颗棋自己的四色点选区。</summary>
+        /// <summary>正式建议和教学示例共用流金棋子与金色区域。教学引导跟随课内进度，正式建议跟随辅助开关。</summary>
         private void BindExpansionAdvice(PvpService service)
         {
             _visibleExpansionAdvice = new Vector4(-1, -1, 0, 0);
-            if (service.HintsVisible && service.ExpansionHint is GoExpansion hint &&
-                (service.SelectedPoint < 0 || service.SelectedPoint == hint.Anchor))
+            PvpTutorial tutorial = service.Tutorial;
+            GoExpansion? recommendation = tutorial != null ? tutorial.ExpansionAdvice :
+                service.HintsVisible ? service.ExpansionHint : null;
+            int selected = tutorial?.ExpansionAnchor ?? service.SelectedPoint;
+            if (recommendation is GoExpansion hint && (selected < 0 || selected == hint.Anchor))
             {
                 _visibleExpansionAdvice = new Vector4(hint.Origin, hint.Anchor, 0, 0);
             }

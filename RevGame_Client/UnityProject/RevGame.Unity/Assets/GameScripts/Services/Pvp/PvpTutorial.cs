@@ -49,6 +49,8 @@ namespace RevGame.Pvp
 
         /// <summary>扩张课样例黑棋的格号，坐标为第 3 列和第 3 行（从零开始）。</summary>
         private const int ExpansionLessonAnchor = 3 * GoCore.BoardSize + 3;
+        /// <summary>锚点位于 2×2 左下角，练习指向右上，能同时演示吞噬与融合。</summary>
+        private const int ExpansionLessonCorner = 0;
 
         /// <summary>先走完普通围棋与数子，再演示本游戏的扩张规则和对战入口。</summary>
         private static readonly Lesson[] Lessons =
@@ -95,6 +97,8 @@ namespace RevGame.Pvp
         public int ExpansionAnchor { get; private set; } = -1;
         /// <summary>示例黑棋的合法方向，供棋盘显示和二次点选共用。</summary>
         public int ExpansionCornerMask { get; private set; }
+        /// <summary>本节合法的固定推荐。选棋前即显示，提交或换课时清空。</summary>
+        internal GoExpansion? ExpansionAdvice { get; private set; }
         /// <summary>本节实际提交的扩张回执，供服务播一次融合动画，换课或重练清空。</summary>
         internal GoExpansion? LastExpansion { get; private set; }
         /// <summary>扩张和跳过两节展示真实的棋谱手号及当前棋手。</summary>
@@ -284,13 +288,14 @@ namespace RevGame.Pvp
             return false;
         }
 
-        /// <summary>清空作答、扩张选择和上一次回执，调用方决定是否重建棋面。</summary>
+        /// <summary>清空作答、扩张选择、金色推荐和上一次回执，调用方决定是否重建棋面。</summary>
         private void ResetAnswer()
         {
             _answered = false;
             Feedback = string.Empty;
             ExpansionAnchor = -1;
             ExpansionCornerMask = 0;
+            ExpansionAdvice = null;
             LastExpansion = null;
         }
 
@@ -302,6 +307,16 @@ namespace RevGame.Pvp
             if (IsExpansionLesson)
             {
                 Core = CreateExpansionLessonBoard();
+                if (Current.Action == Exercise.Expand)
+                {
+                    // 进入第 13 手就让示例棋子和目标区域亮起，重练时从新棋盘重新核对目标。
+                    if (!Core.TryPreviewExpansion(Core.Turn, ExpansionLessonAnchor, ExpansionLessonCorner,
+                        out GoExpansion advice, out string error))
+                    {
+                        throw new InvalidOperationException("扩张教学的推荐棋步无效：" + error);
+                    }
+                    ExpansionAdvice = advice;
+                }
                 return;
             }
             var board = new GoCore(_komiHalfPoints);
@@ -364,26 +379,26 @@ namespace RevGame.Pvp
             Core = board;
         }
 
-        /// <summary>先亮出样例黑棋的全部合法方向，再接受能同时演示吞噬与融合的青绿色范围。</summary>
+        /// <summary>点流金黑棋展开合法方向，再接受能同时演示吞噬与融合的金色区域。</summary>
         private bool ClickExpansion(int point, float offsetX, float offsetY)
         {
             if (ExpansionAnchor < 0)
             {
                 if (point != Current.Point)
                 {
-                    return Reject("先点亮着的黑棋。");
+                    return Reject("先点流金的黑棋。");
                 }
                 ExpansionAnchor = point;
                 ExpansionCornerMask = Core.GetExpansionCornerMask(Core.Turn, point);
-                Feedback = "再点右上青绿色区域里的任意一格。";
+                Feedback = "再点右上金色区域里的任意一格。";
                 return false;
             }
 
             int corner = GoCore.PickExpansionCorner(ExpansionAnchor, ExpansionCornerMask, point, offsetX, offsetY);
             // 右上区域同时包含两颗白棋和一颗己方黑棋，其余方向保留作为辨认练习。
-            if (corner != 0)
+            if (corner != ExpansionLessonCorner)
             {
-                return Reject("这次练习请选择右上青绿色区域，看看哪两颗白棋会被吞掉。");
+                return Reject("请选择右上的金色区域，看看哪两颗白棋会被吞掉。");
             }
 
             GoCore board = Core.Clone();
@@ -397,6 +412,7 @@ namespace RevGame.Pvp
             }
             Core = board;
             LastExpansion = shape;
+            ExpansionAdvice = null;
             ExpansionAnchor = -1;
             ExpansionCornerMask = 0;
             return Accept($"吞掉了 {move.CapturedCount} 颗白棋，己棋合成一枚占四格的圆棋。");
@@ -412,7 +428,7 @@ namespace RevGame.Pvp
             }
             if (Current.Action == Exercise.SkipExpansion)
             {
-                Require(board.TryApply(GoAction.Expand, GoSide.Black, ExpansionLessonAnchor, 0, out GoPlayResult move), move);
+                Require(board.TryApply(GoAction.Expand, GoSide.Black, ExpansionLessonAnchor, ExpansionLessonCorner, out GoPlayResult move), move);
             }
             return board;
         }

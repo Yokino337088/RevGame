@@ -159,7 +159,8 @@ internal static class Program
             }
             else if (lesson.CanSkipExpansion)
             {
-                Check(lesson.Core.MoveNumber == 13 && lesson.Core.Turn == GoSide.White && lesson.Core.Phase == GoPhase.Expanding,
+                Check(lesson.Core.MoveNumber == 13 && lesson.Core.Turn == GoSide.White && lesson.Core.Phase == GoPhase.Expanding &&
+                    !lesson.ExpansionAdvice.HasValue,
                     "skip lesson retains the black expansion and hands the board to white on hand fourteen");
                 Check(!lesson.Click(4, 4) && lesson.Core.StateHash == start && !lesson.CanContinue,
                     "skip lesson requires its button");
@@ -247,19 +248,24 @@ internal static class Program
     {
         Check(lesson.Core.Phase == GoPhase.Expanding && lesson.Core.Turn == GoSide.Black && lesson.Core.MoveNumber == 12,
             "expansion lesson starts with a real black expansion hand");
+        Check(lesson.ExpansionAdvice?.Anchor == 30 && lesson.ExpansionAdvice?.Origin == 30,
+            "the tutorial starts with a gold stone and its suggested 2x2 footprint");
         Check(!lesson.Click(4, 4) && !lesson.Pass() && lesson.Core.StateHash == start && !lesson.CanContinue,
             "a region cannot be confirmed before the anchor");
         Check(!lesson.Click(3, 3) && lesson.HintPoint == -1 && lesson.ExpansionAnchor == 30 &&
-            lesson.ExpansionCornerMask == 15 && !lesson.CanContinue, "anchor lights all legal directions without advancing");
+            lesson.ExpansionCornerMask == 15 && lesson.ExpansionAdvice?.Origin == 30 && !lesson.CanContinue,
+            "selecting the gold anchor preserves its recommendation while showing all legal directions");
         Check(!lesson.Click(3, 4, -.25f, 0) && lesson.Core.StateHash == start && lesson.ExpansionAnchor == 30,
             "the blue half of the shared tile leaves the exercise pending");
         Check(lesson.Retry() && lesson.Core.StateHash == start && lesson.ExpansionAnchor == -1 &&
-            lesson.HintPoint == 30 && lesson.ExpansionCornerMask == 0, "retry clears the selection and restores the original fixture");
-        Check(!lesson.Click(3, 3) && lesson.Click(3, 4, .25f, 0), "one click on the green half confirms expansion");
+            lesson.HintPoint == 30 && lesson.ExpansionCornerMask == 0 && lesson.ExpansionAdvice?.Anchor == 30,
+            "retry clears the selection and restores the initial recommendation");
+        Check(!lesson.Click(3, 3) && lesson.Click(3, 4, .25f, 0), "one click on the gold half confirms expansion");
         Check(lesson.Core.MoveNumber == 13 && lesson.Core.PlacementCount == 12 && lesson.Core.BlackCaptures == 2 &&
             lesson.LastExpansion.HasValue && lesson.LastExpansion.Value.Merged.Contains(40) &&
             lesson.Core.LargeStoneOriginAt(39) == 30 && lesson.Core.LargeStoneOriginAt(40) == 30 &&
-            lesson.ExpansionAnchor == -1 && lesson.CanContinue, "confirmed expansion swallows two opponents and merges the friendly stone");
+            lesson.ExpansionAnchor == -1 && !lesson.ExpansionAdvice.HasValue && lesson.CanContinue,
+            "confirmed expansion clears the recommendation and merges the actual stones");
     }
 
     private static void Check(bool condition, string message)

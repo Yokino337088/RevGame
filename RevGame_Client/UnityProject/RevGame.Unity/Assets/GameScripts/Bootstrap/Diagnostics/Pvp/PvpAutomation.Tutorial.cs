@@ -109,6 +109,8 @@ namespace RevGame.Pvp
                 ["hand"] = core == null ? 0 : core.MoveNumber + 1,
                 ["expansionAnchor"] = tutorial?.ExpansionAnchor ?? -1,
                 ["expansionCornerMask"] = tutorial?.ExpansionCornerMask ?? 0,
+                ["visibleExpansionAdviceAnchor"] = panel?.BoardForCheck?.VisibleExpansionAdviceAnchor ?? -1,
+                ["visibleExpansionAdviceOrigin"] = panel?.BoardForCheck?.VisibleExpansionAdviceOrigin ?? -1,
                 ["expandedOrigin"] = tutorial?.LastExpansion?.Origin ?? -1,
                 ["skipExpansion"] = tutorial?.CanSkipExpansion ?? false,
                 ["endReason"] = core?.EndReason.ToString() ?? "",
