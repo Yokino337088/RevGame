@@ -47,8 +47,11 @@ fixed4 FinishUI(fixed4 color, v2f input)
     return color;
 }
 #if defined(ARCANE_CARD)
-// 让卡底像顺纹切开的木片。uv 是整张牌的局部 0～1 坐标，与 Sprite 在图集中的位置无关。
-half3 CardWood(half3 art, float2 uv, float pointerAxis, half hover)
+// 手牌独立调整漆光强度和扫光频率，圣坛继续使用 _Strength 和 _Speed。
+float _WoodSheen, _WoodFlowSpeed;
+
+// 局部牌面坐标与图集无关。phaseInput 静置为槽位相位，悬停时为相位档加指针斜轴的小数部分。
+half3 CardWood(half3 art, float2 uv, float phaseInput, half hover)
 {
     // 弯曲主纹并在一点周围挤密年轮，形成顺木纤维延伸的纹结。木纹只依赖牌面位置，倾斜时不会在原图上滑动。
     float2 knot = (uv - float2(0.29, 0.69)) * float2(5.2, 2.65);
@@ -71,18 +74,34 @@ half3 CardWood(half3 art, float2 uv, float pointerAxis, half hover)
     half farSide = min(1.0 - uv.x, uv.y);
     half bevel = 1.0h - smoothstep(0.015h, 0.080h, min(keySide, farSide));
     half litEdge = saturate((farSide - keySide) * 14.0h + 0.5h);
-    half3 wood = stained * (1.0h - bevel * (0.24h - litEdge * 0.19h));
-    wood += bevel * litEdge * half3(0.085h, 0.054h, 0.029h);
+    half3 wood = stained * (1.0h - bevel * (0.32h - litEdge * 0.23h));
+    wood += bevel * litEdge * half3(0.097h, 0.060h, 0.030h);
 
-    // 向光面有一片宽而淡的蜡面柔光，纤维较密处略暗。只在悬停时读取指针投影，静止的木纹没有时间动画。
-    UNITY_BRANCH
-    if (hover > 0.0h)
-    {
-        half delta = abs(uv.x + uv.y * 0.42 - pointerAxis);
-        half sheen = 1.0h - smoothstep(0.035h, 0.46h, delta);
-        wood += _GlowColor.rgb * sheen * hover * (0.10h - latewood * 0.044h);
-    }
-    return lerp(art, wood, paper);
+    // 相位按 CardFoilMesh 的 32 档口径取整，静置和悬停从同一相位出发。
+    // 一部分周期落在牌面外，给木色留出静置时间。悬停时主亮带逐渐向指针靠拢。
+    float phase = floor(hover > 0.0h ? phaseInput : phaseInput * 32.0) * (1.0 / 32.0);
+    float cycle = frac(_Time.y * _WoodFlowSpeed + phase);
+    float sweep = cycle * 2.84 - 0.70;
+    float aim = frac(phaseInput) * 2.0;
+    float axis = uv.x + uv.y * 0.42;
+    float curvature = (uv.y - 0.5) * (uv.y - 0.5) * 0.24;
+    half distance = abs(axis + curvature - lerp(sweep, aim, hover * 0.85h));
+
+    // 蜡面有宽暖光，漆膜有窄亮脊。年轮的亮侧能接住漆光，深色纹沟在亮带里也保留对比。
+    half sheen = 1.0h - smoothstep(0.045h, 0.31h, distance);
+    half crest = 1.0h - smoothstep(0.016h, 0.075h, distance + latewood * 0.018h);
+    half varnish = sheen * (0.45h + hover * 0.17h) * (1.0h - latewood * 0.73h)
+        + crest * (0.47h + hover * 0.12h) * (1.0h - latewood * 0.56h);
+    half3 lacquer = lerp(_GlowColor.rgb * half3(1.0h, 0.88h, 0.84h), half3(1.0h, 0.99h, 0.90h), crest);
+    wood = lerp(wood, lacquer, saturate(varnish * _WoodSheen));
+
+    // 切金细边与牌面的反光共用亮带。正面偏暖金，背光面只有靠近亮脊才透出少量青玉色。
+    // 线压在牌框内部，雕花与原边缘仍由原图控制透明度。
+    half edgeDistance = min(keySide, farSide);
+    half inlay = 1.0h - smoothstep(0.002h, 0.017h, abs(edgeDistance - 0.027h));
+    half rimLight = inlay * (0.15h + sheen * 0.30h + crest * 0.51h) * _WoodSheen;
+    half3 rimColor = lerp(half3(0.38h, 0.74h, 0.63h), half3(1.0h, 0.82h, 0.37h), saturate(litEdge + 0.25h));
+    return lerp(lerp(art, wood, paper), rimColor, rimLight);
 }
 
 // 圣坛选阵卡保留原画和原有扫光。uv 是卡面坐标，axisInput 是静止相位或鼠标投到斜轴的位置。

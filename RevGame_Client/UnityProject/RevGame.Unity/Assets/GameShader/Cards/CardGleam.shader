@@ -1,4 +1,4 @@
-// CardGleam —— 局内手牌使用顺纹木面，圣坛卡保留原扫光，两种画法沿用原图的透明边缘。
+// CardGleam —— 手牌使用带金边和漆光的顺纹木板。圣坛卡走原有扫光。
 // 参数在GameRes/Material中编辑；UV1由ArcaneImageCoordinates提供，UV0始终用于原图采样。
 Shader "RevGame/UI/CardGleam"
 {
@@ -9,6 +9,8 @@ Shader "RevGame/UI/CardGleam"
         _GlowColor ("反光颜色", Color) = (1,0.8,0.38,1)
         _Strength ("木纹深浅或圣坛扫光强度", Range(0,1)) = 0.22
         _Speed ("圣坛扫光速度", Range(0,1)) = 0.15
+        _WoodSheen ("手牌漆光强度", Range(0,1)) = 0.84
+        _WoodFlowSpeed ("手牌扫光频率（轮/秒）", Range(0,0.6)) = 0.23
         // 共用生成器仍接受旧的背景混合参数，卡面保留原图采样比例。
         [HideInInspector] _ArtBlend ("原画混合比例", Range(0,1)) = 1
         // 以下与UGUI默认Shader一致，供Mask/RectMask2D及图集批处理使用。

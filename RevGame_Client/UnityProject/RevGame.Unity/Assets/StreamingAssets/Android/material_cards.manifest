@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 945119934
+CRC: 1882017813
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 995d03ed26af32d74fdaa27ed6a70eb0
+    Hash: 3ebc789778b052075e3d58bbeef6b86e
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 995d03ed26af32d74fdaa27ed6a70eb0
+    Hash: 3ebc789778b052075e3d58bbeef6b86e
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -20,4 +20,4 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Cards/CardGleam.mat
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders"
