@@ -1,17 +1,22 @@
 #pragma once
 #include <stdint.h>
 
+// Windows 动态库区分编译本库和调用本库，其他平台使用符号可见性属性。
 #if defined(_WIN32)
 #if defined(RevGameCore_EXPORTS)
+// 编译库本身时公开符号供 DLL 的调用者查找。
 #define GAME_CORE_API __declspec(dllexport)
 #else
+// 包含此头的 Windows 宿主从 DLL 导入同名函数。
 #define GAME_CORE_API __declspec(dllimport)
 #endif
 #else
+// 在隐藏默认符号的平台也显式公开这些 C ABI 函数。
 #define GAME_CORE_API __attribute__((visibility("default")))
 #endif
 
 #ifdef __cplusplus
+// C++ 编译时使用 C 链接名，宿主可以按固定名称绑定这些函数。
 extern "C" {
 #endif
 

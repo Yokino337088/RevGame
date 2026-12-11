@@ -11,9 +11,9 @@ namespace RevGameCore
     // 席位是固定身份，也是存储下标。所有战斗阶段以相同的黑、白顺序遍历。
     enum Seat : std::size_t
     {
-        // 封帧字低六位，对应角色数组索引 0。
+        // 黑方角色数组下标为 0，在完整帧中先于白方编码为独立输入字。
         Black = 0,
-        // 封帧字高六位，对应角色数组索引 1。
+        // 白方角色数组下标为 1，在完整帧中后于黑方编码为独立输入字。
         White = 1
     };
 
@@ -41,36 +41,42 @@ namespace RevGameCore
     // 解析方向后的三位招式槽。0 表示只移动或跳跃。
     constexpr int ActionInput(int input)
     {
+        // 跳过方向的两个低位，再取三位招式编号，排除跳跃位的影响。
         return (input >> 2) & 7;
     }
 
     // 两个方向同时按下和网络直接注入派生动作都不允许。
     constexpr bool ValidSeatInput(int input)
     {
+        // 先限制到六位，方向不能同时为左和右，招式不能超出玩家输入槽。
         return input >= 0 && input <= InputMask && (input & 3) != 3 && ActionInput(input) <= MaxActionInput;
     }
 
-    // 每种动作的伤害、距离、命中年龄、总时长和耗能按五个配置字排列。
+    // 查找动作 1 到 6 的五字配置块，里面依次存伤害、距离、命中年龄、总时长和耗能。
     constexpr int AttackOffset(int action)
     {
+        // 槽 1 到 3 从下标 9 开始。中间留给跳跃参数，槽 4 到 6 从下标 27 继续。
         return action <= 3 ? 9 + (action - 1) * 5 : 27 + (action - 4) * 5;
     }
 
-    // 黑方读取招式表自带的距离，白方读取协议尾部的距离覆盖表。
+    // 黑方用招式表中的距离槽，白方用包尾的独立距离块。宿主在开局时按各席所选角色填值。
     constexpr int HitRangeOffset(Seat seat, int action)
     {
+        // 黑方用招式块的第二字，白方用追加范围块中同号动作的位置。
         return seat == Black ? AttackOffset(action) + 1 : YayaRangeOffset + action - 1;
     }
 
-    // 取消年龄、受击硬直、启动位移和后继槽掩码按四字排列。
+    // 查找动作 1 到 6 的四字连招配置块，依次存取消年龄、受击硬直、前冲和后继槽掩码。
     constexpr int ChainOffset(int action)
     {
+        // 招式编号减一再乘以四字步长，最后加上连招表的起始下标 42。
         return 42 + (action - 1) * 4;
     }
 
     // 不限时使用 0。运行和检查点验收共用判定，避免同一帧在恢复时被误当作超时终局。
     constexpr bool ReachedTimeLimit(const Settings& config, int32_t frame)
     {
+        // 先确认配置真的有限时，再判断当前帧是否达到上限。
         return config[3] > 0 && frame >= config[3];
     }
 
@@ -91,11 +97,11 @@ namespace RevGameCore
         int32_t Facing = 1;
         // 离地高度，单位千分格。落地时归零，不允许为负。
         FixedPoint Y;
-        // 每逻辑帧的垂直位移，落地时归零。
+        // 垂直速度用每逻辑帧的千分格表示，负值朝下，落地时归零。
         FixedPoint VerticalSpeed;
         // 仍需跳过的输入帧数。受击后继续推进空中物理。
         int32_t Stun = 0;
-        // 当前动作是否实际命中。只有命中才能开放提前取消。
+        // 当前动作是否实际命中。技能提前取消需要命中，普攻续段可按配置空挥接续。
         bool Landed = false;
         // 当前连段已启动的技能槽掩码，防止两种技能循环取消。
         int32_t UsedSkills = 0;
@@ -111,6 +117,7 @@ namespace RevGameCore
     // 决斗只有两席，对手身份由席位唯一决定。
     constexpr Seat Opponent(Seat seat)
     {
+        // 黑白是唯二有效席位，返回与参数相反的那一席。
         return seat == Black ? White : Black;
     }
 }

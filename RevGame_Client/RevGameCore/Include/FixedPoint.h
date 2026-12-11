@@ -17,6 +17,7 @@ namespace RevGameCore
         // 原始值已包含小数刻度，直接载入，不做缩放或浮点转换。
         static constexpr FixedPoint FromRaw(int32_t raw)
         {
+            // 参数已经是原始千分格，交给私有构造函数直接保存。
             return FixedPoint(raw);
         }
 
@@ -26,6 +27,7 @@ namespace RevGameCore
         // 导出原始千分格，供快照和状态指纹读取。
         constexpr int32_t RawValue() const
         {
+            // 返回值和输入使用相同的千分格单位，不做整数格取整。
             return Raw;
         }
 
@@ -42,18 +44,21 @@ namespace RevGameCore
         // 相同刻度可直接比较原始整数的大小。
         constexpr bool operator<(FixedPoint other) const
         {
+            // 同一刻度下原始整数的顺序就是坐标的顺序。
             return Raw < other.Raw;
         }
 
         // 用于含边界的距离、场地范围等判定。
         constexpr bool operator<=(FixedPoint other) const
         {
+            // 保留等号，使恰好达到攻击半径或场地边界时仍满足条件。
             return Raw <= other.Raw;
         }
 
         // 定点比较不需要浮点容差，相同原始值就是同一坐标。
         constexpr bool operator==(FixedPoint other) const
         {
+            // 只有两个千分格整数完全相同，才判为同一点。
             return Raw == other.Raw;
         }
 

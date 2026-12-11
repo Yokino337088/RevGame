@@ -5,7 +5,7 @@
 
 namespace RevGameCore
 {
-    // 黑方 FIFO 字的第 6 位保留给整帧免伤，低六位是正常意图。
+    // 黑方输入字的位 6（从 0 数）用作整帧免伤。低六位仍保存黑方意图。
     constexpr int32_t NoDamageFrameBit = 1 << 6;
 
     // 持有一局确定性规则和角色状态，生命周期由原生桥接实例管理。
@@ -15,6 +15,7 @@ namespace RevGameCore
         // 单席检查点包含八项运动和技能字段，以及四项连招状态。
         static constexpr int32_t FighterWords = 12;
         // 固定长度的完整原生状态，独立于表现快照。
+        // 头部七个字、配置、两席角色、四个随机状态字和一个尾部校验字，每个字四字节。
         static constexpr int32_t CheckpointBytes = (7 + ConfigWords + 2 * FighterWords + 4 + 1) * 4;
 
         // 初始化两席并复制配置。配置非法或实例已开局时返回 false。
