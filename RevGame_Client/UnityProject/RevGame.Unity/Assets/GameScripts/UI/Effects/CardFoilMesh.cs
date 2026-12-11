@@ -6,8 +6,6 @@ namespace RevGame.UI
     /// <summary>只变形此 Graphic 的已生成顶点。留给 Button 的 RectTransform 和图集采样坐标保持原值。</summary>
     internal sealed class CardFoilMesh : BaseMeshEffect
     {
-        /// <summary>与 CardWood 共享的静置相位档数。悬停时把相位档放进 UV1.z 的整数部分。</summary>
-        private const float WoodPhaseCount = 32f;
         /// <summary>父级卡片持有唯一的鼠标姿态和投影中心。</summary>
         private CardFoilInteraction _owner;
         /// <summary>只有底板顶点携带流光参数，插画和文字仍用各自材质。</summary>
@@ -24,7 +22,7 @@ namespace RevGame.UI
             layer.SetVerticesDirty();
         }
 
-        /// <summary>由 UGUI 在需要重建本图层时调用。只在悬停时投影，木面底板保留原扫光相位并携带鼠标投影。</summary>
+        /// <summary>由 UGUI 在需要重建本图层时调用。悬停时投影并把鼠标沿光轴的位置交给底板，木面静置光照由材质处理。</summary>
         public override void ModifyMesh(VertexHelper vertices)
         {
             if (_owner == null || !IsActive() || vertices.currentVertCount == 0)
@@ -66,11 +64,8 @@ namespace RevGame.UI
                 vertex.position = toLayer.MultiplyPoint3x4(projected);
                 if (_face)
                 {
-                    // 木面悬停时把指针斜轴的一半写进小数部分。轴最大为 1.42，乘半后不会进位。
-                    // 整数部分保留原槽位相位，进入悬停和退出时，经过卡面的扫光不会突然跳到另一边。
-                    vertex.uv1.z = _owner.WoodFinish
-                        ? Mathf.Floor(vertex.uv1.z * WoodPhaseCount) + sheen.x * 0.5f
-                        : sheen.x;
+                    // UV1.xy 保持牌面坐标。悬停时 z 直接传光轴位置，w 控制反光淡入淡出。
+                    vertex.uv1.z = sheen.x;
                     vertex.uv1.w = sheen.y;
                 }
                 vertices.SetUIVertex(vertex, i);

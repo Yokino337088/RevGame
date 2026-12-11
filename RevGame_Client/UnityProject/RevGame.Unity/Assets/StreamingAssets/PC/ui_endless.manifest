@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2352864150
+CRC: 2133487530
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 759d0161e5fe2ca8b27d21ae77bc3d52
+    Hash: de5b9421162a271aa2e7a4364e7616c4
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 68264ece1d03641b1a2363f5993a1404
+    Hash: 2f3abc18532eafb111f37777f6eda5da
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 759d0161e5fe2ca8b27d21ae77bc3d52
+    Hash: de5b9421162a271aa2e7a4364e7616c4
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -29,8 +29,6 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 0718f01dc3bbb8140ad14a1819ef719b, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7f593ff3106b61e4f90d0b6e0c17c698, type: 3}
@@ -39,9 +37,11 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 3f6c7f8c8bb672d4c83fc1d60ca86085, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: dc65bd67cbe82d24ca74f732d7eda18a, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 0718f01dc3bbb8140ad14a1819ef719b, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: dc65bd67cbe82d24ca74f732d7eda18a, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -79,10 +79,10 @@ Assets:
 - Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalMask.png
 - Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesscardarrow
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlessmenu
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesscardarrow"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlessmenu"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"
