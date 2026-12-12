@@ -146,14 +146,10 @@ namespace RevGame.Editor
             image.pixelsPerUnitMultiplier = image.sprite.rect.height / designHeight;
         }
 
-        /// <summary>以现有漩涡材质铺满屏幕，装配共享浅色底板和返回按钮，控件仍用原节点名绑定。</summary>
+        /// <summary>用加载过场的连续虹彩铺满屏幕，浅色底板和控件仍沿用原布局及绑定。</summary>
         private static void Menu(string name, Type panelType, Action<Transform> compose)
         {
-            Material backdrop = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Background/ArcaneBackdrop.mat");
-            if (backdrop == null)
-            {
-                throw new InvalidOperationException("找不到加载面板使用的漩涡材质");
-            }
+            Material backdrop = GameSceneBuild.GetLoadingRainbowMaterial();
             var root = new GameObject(name, typeof(RectTransform), panelType);
             try
             {

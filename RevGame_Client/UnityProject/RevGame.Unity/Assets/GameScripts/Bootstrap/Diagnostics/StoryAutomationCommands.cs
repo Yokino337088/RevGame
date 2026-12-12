@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System.Collections.Generic;
 using RevGame.Flow;
+using RevGame.Pvp;
 using RevGame.Services;
 using Revolution;
 using UnityEngine;
@@ -93,7 +94,7 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("ui.modal-backdrops", "扫描当前覆盖画面的半透明深色层与透明输入面",
                 Empty, _ => RevGame.UI.GameMobileLayout.InspectModalBackdrops(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-state", "只读StartScene实际场景对象、背景遮罩、待机与HomePanel无旧背景", Empty, _ => LobbySnapshot(), readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("game.background-quality.state", "读取实际画布、大厅原图与转场漩涡的材质参数", Empty, _ => BackgroundQualityState(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("game.background-quality.state", "读取实际画布、大厅原图、转场和围棋菜单的背景材质与采样", Empty, _ => BackgroundQualityState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("lobby.yaya-idle-cycle", "在真实大厅逐帧验收鸦鸦的三次待机循环，返回帧间隔和接缝",
                 Empty, _ => new LobbyYayaIdleCycleCheck(), owner: Owner);
 #if UNITY_EDITOR
@@ -489,12 +490,28 @@ namespace RevGame.Bootstrap
             };
         }
 
-        /// <summary>核对实际渲染尺寸和可见过场材质。面板关闭时没有背景申请可供使用。</summary>
+        /// <summary>核对实际渲染尺寸与可见过场、围棋菜单的采样设置。隐藏的页面不计入回执。</summary>
         private static object BackgroundQualityState()
         {
             var cover = RevUI.Get<RevGame.UI.LoadingPanel>();
-            var rainbow = cover == null ? null : cover.transform.Find("screenBackground")?.GetComponent<UnityEngine.UI.Image>();
-            Material material = rainbow == null || !rainbow.isActiveAndEnabled ? null : rainbow.material;
+            Material material = VisibleRainbow(cover);
+            var menus = new Dictionary<string, object>();
+            foreach (RevUIPanel panel in new RevUIPanel[]
+            {
+                RevUI.Get<PvpEntryPanel>(), RevUI.Get<PvpServerPanel>(), RevUI.Get<PvpLanPanel>(), RevUI.Get<PvpAgentSettingsPanel>()
+            })
+            {
+                Material backdrop = VisibleRainbow(panel);
+                if (backdrop != null)
+                {
+                    menus[panel.GetType().Name] = new Dictionary<string, object>
+                    {
+                        ["material"] = backdrop.name,
+                        ["shader"] = backdrop.shader.name,
+                        ["pixelFilter"] = backdrop.HasProperty("_PixelFilter") ? (float?)backdrop.GetFloat("_PixelFilter") : null
+                    };
+                }
+            }
             return new Dictionary<string, object>
             {
                 ["width"] = Screen.width,
@@ -502,8 +519,16 @@ namespace RevGame.Bootstrap
                 ["coverVisible"] = cover != null && cover.gameObject.activeInHierarchy,
                 ["rainbowMaterial"] = material == null ? "" : material.name,
                 ["pixelFilter"] = material == null || !material.HasProperty("_PixelFilter") ? null : (float?)material.GetFloat("_PixelFilter"),
+                ["pvpMenus"] = menus,
                 ["lobby"] = Object.FindObjectOfType<RevGame.View.LobbySceneView>()?.Snapshot()
             };
+        }
+
+        /// <summary>只读取当前可见的全屏背景，跳过关闭、回池或切换到传送门原画的面板。</summary>
+        private static Material VisibleRainbow(RevUIPanel panel)
+        {
+            var image = panel == null ? null : panel.transform.Find("screenBackground")?.GetComponent<UnityEngine.UI.Image>();
+            return image != null && image.isActiveAndEnabled ? image.material : null;
         }
 
         /// <summary>核对实际大厅场景、UI 标题字形、控件和场景立绘的落屏边界。</summary>
