@@ -167,8 +167,9 @@ namespace RevGame.Endless
         private int _pendingHordeBirths;
         /// <summary>第一帧只记录现有敌人、不补播出生（读档或开局时它们早就在场上了）。</summary>
         private bool _hordeSynced;
-        /// <summary>盘内棋子上次的星级，星级变高就播六章同款升星雷暴。</summary>
-        private readonly Dictionary<int, StarTier> _stars = new Dictionary<int, StarTier>(81);
+        /// <summary>每个在用视图上次提交的模型值。只存只读定义和数值，随视图退场删除，回池整表清空。</summary>
+        private readonly Dictionary<int, (PieceDef def, GameSide side, int size, bool boss, Vector2 position, float hp)> _pieceBindings =
+            new Dictionary<int, (PieceDef, GameSide, int, bool, Vector2, float)>(81);
         /// <summary>无尽场地表现处理特效已结束时调用的回调；无尽场地表现处理 arrange 文字时调用的回调。</summary>
         private System.Action<BattleEffectView> _fxFinished, _arrangeText;
         /// <summary>无尽场地表现处理 corpse 已结束时调用的回调。</summary>
@@ -687,16 +688,54 @@ namespace RevGame.Endless
             _birthsShown++;
         }
 
-        /// <summary>每帧同步视图时检查星级：变高说明刚升星，播六章同款雷暴。</summary>
-        private void CheckUpgrade(PieceView view, int id, StarTier star)
+        /// <summary>首次取池完整绑定。后续只更新变化的显示值，移动、待机、攻击和锁定动画继续由视图自己推进。</summary>
+        private void SyncPieceView(PieceView view, EndlessUnit unit, Vector2 position, bool first)
         {
-            if (_stars.TryGetValue(id, out StarTier old) && star > old)
+            var p = unit.Piece;
+            float hp = p.HpRatio;
+            bool known = _pieceBindings.TryGetValue(p.Id, out var old) && !first;
+            bool rebind = !known || old.def != p.Def || old.side != p.Side;
+            bool resize = rebind || old.size != p.Size || old.boss != p.IsBoss;
+            bool move = resize || !old.position.Equals(position);
+            if (rebind)
             {
-                view.PlayUpgradeStorm();
-                FlashCardUpgrade(id);
-                _upgradesShown++;
+                // 原位升星沿用编号，先换外观再播雷暴。初次加载已有高星棋不补播。
+                view.Bind(p.Id, p.Def.Kind, p.Def.Star, p.Side);
+                if (known && p.Def.Star > old.def.Star)
+                {
+                    view.PlayUpgradeStorm();
+                    FlashCardUpgrade(p.Id);
+                    _upgradesShown++;
+                }
             }
-            _stars[id] = star;
+            // 只有驻守的我方棋使用静态尺寸和血条快径。敌方保留领主美术、演出显隐的原生状态核对。
+            bool player = p.Side == GameSide.Player;
+            if (resize || !player)
+            {
+                view.SetBodySize(p.Size, p.IsBoss, false);
+            }
+            if (first)
+            {
+                view.SnapTo(new Vector3(position.x, position.y, -.5f));
+            }
+            else if (move)
+            {
+                view.MoveTo(new Vector3(position.x, position.y, -.5f));
+            }
+            // Bind 会重置血量和锁定，换绑后必须重交。锁定和驻眼直接比对视图的当前值。
+            if (rebind || hp != old.hp || !player)
+            {
+                view.SetHp(hp);
+            }
+            if (view.IsLockedVisual != p.IsLocked)
+            {
+                view.SetLocked(p.IsLocked);
+            }
+            view.SetEyeGarrison(p.IsEyeGarrison);
+            if (move || hp != old.hp)
+            {
+                _pieceBindings[p.Id] = (p.Def, p.Side, p.Size, p.IsBoss, position, hp);
+            }
         }
 
         /// <summary>
@@ -705,7 +744,7 @@ namespace RevGame.Endless
         /// </summary>
         private void RetirePieceView(int id, PieceView view)
         {
-            _stars.Remove(id);
+            _pieceBindings.Remove(id);
             if (_dyingIds.Remove(id) && _dissolving.Count + _pendingCorpses < MaxCorpses && view.BeginDeathDissolve(_corpseFinished))
             {
                 TrackDissolve(view);
@@ -1046,7 +1085,7 @@ namespace RevGame.Endless
             System.Array.Clear(_hordeSeen, 0, _hordeSeen.Length);
             _pendingHordeBirths = 0;
             _dyingIds.Clear();
-            _stars.Clear();
+            _pieceBindings.Clear();
             System.Array.Clear(_fxShown, 0, _fxShown.Length);
             _fireShown = 0;
             _fireParametersCorrect = true;

@@ -34,60 +34,101 @@ Shader "RevGame/Endless/SwordAura"
         Pass
         {
             CGPROGRAM
+            // 和无尽棋盘共用 3.0 能力，分支内显式读取无 Mip 的剑刃原图。
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _BladeTex;
             float _Speed, _Trail, _RingWidth, _Strength;
             struct app { float4 vertex:POSITION; float2 uv:TEXCOORD0; float2 data:TEXCOORD1; fixed4 color:COLOR; };
-            struct v2f { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; float2 data:TEXCOORD1; fixed4 color:COLOR; };
+            // 同一圈四角的相位、闪光和刃数相同。每两片刃共用一个向量传递旋转方向。
+            struct v2f
+            {
+                float4 vertex:SV_POSITION;
+                float4 uvData:TEXCOORD0; // xy 为贴图坐标，zw 为原相位和刃数。
+                float4 edge01:TEXCOORD1; // 第一、二片剑刃。
+                float4 near01:TEXCOORD2; // 第一、二片的近拖尾。
+                float4 far01:TEXCOORD3;  // 第一、二片的远拖尾。
+                float4 edge23:TEXCOORD4; // 第三、四片剑刃。
+                float4 near23:TEXCOORD5; // 第三、四片的近拖尾。
+                float4 far23:TEXCOORD6;  // 第三、四片的远拖尾。
+                fixed4 color:COLOR;      // 原色与本次命中的闪光强度。
+            };
+            // 角度仍按原顺序计算，长时间运行时也保留原来的浮点取值。
+            float4 directions(float2 angles)
+            {
+                float2 s, c;
+                sincos(angles, s, c);
+                return float4(c.x, s.x, c.y, s.y);
+            }
+            // 把每片剑刃及两道拖尾的三角函数移到顶点，避免同一圈内每个像素都计算。
             v2f vert(app v)
             {
                 v2f o;
                 o.vertex = UnityObjectToClipPos(v.vertex);
-                o.uv = v.uv;
-                o.data = v.data;
+                o.uvData = float4(v.uv, v.data);
                 o.color = v.color;
+                float spin = (_Time.y * _Speed * (1 + v.color.a * .6) + v.data.x) * 6.2831853;
+                float4 angles = spin + float4(0, 1, 2, 3) * 6.2831853 / max(1, v.data.y);
+                o.edge01 = directions(angles.xy);
+                o.near01 = directions(angles.xy - _Trail * .5);
+                o.far01 = directions(angles.xy - _Trail);
+                o.edge23 = directions(angles.zw);
+                o.near23 = directions(angles.zw - _Trail * .5);
+                o.far23 = directions(angles.zw - _Trail);
                 return o;
             }
-            // 把方块内坐标绕中心旋转 angle 弧度后，换回贴图坐标并采样；超出 0~1 的部分视为透明（贴图是钳制采样）。
-            float blade(float2 p, float angle)
+            // 旋转后换回贴图坐标。剑刃纹理没有多级渐远贴图，显式取第零级使采样不依赖相邻分支的导数。
+            float blade(float2 p, float2 axis)
             {
-                float s = sin(angle);
-                float c = cos(angle);
-                float2 q = float2(c * p.x - s * p.y, s * p.x + c * p.y) * .5 + .5;
+                float2 q = float2(axis.x * p.x - axis.y * p.y, axis.y * p.x + axis.x * p.y) * .5 + .5;
                 float inside = step(0, q.x) * step(q.x, 1) * step(0, q.y) * step(q.y, 1);
-                return tex2D(_BladeTex, q).a * inside;
+                return tex2Dlod(_BladeTex, float4(q, 0, 0)).a * inside;
             }
+            // 每片有效剑刃取一次本体和两次残影，继续用最大值合并刃芯、按原序累加拖尾。
+            void addBlade(float2 p, float2 mainAxis, float2 nearAxis, float2 farAxis, inout float edge, inout float trail)
+            {
+                edge = max(edge, blade(p, mainAxis));
+                trail += blade(p, nearAxis) * .55 + blade(p, farAxis) * .28;
+            }
+            // 原混合下圆外透明，圆内按星级跳过没有贡献的剑刃，保持外圈和能量场。
             fixed4 frag(v2f i) : SV_Target
             {
-                float2 p = i.uv * 2 - 1;
+                float2 p = i.uvData.xy * 2 - 1;
                 float r = length(p);
+                UNITY_BRANCH if (r > 1)
+                {
+                    return 0;
+                }
                 float angle = atan2(p.y, p.x);
                 float flash = i.color.a;
-                float count = max(1, i.data.y);
-                // 闪光时剑气整体快转一点、外扩一点，命中反馈更有冲击力。
-                float spin = (_Time.y * _Speed * (1 + flash * .6) + i.data.x) * 6.2831853;
+                float count = i.uvData.w;
                 float2 scaled = p / (1 + flash * .08);
                 float edge = 0;
                 float trail = 0;
-                // 刃数最多 4 片；固定循环次数便于移动端编译展开。
-                [unroll] for (int k = 0; k < 4; k++)
+                addBlade(scaled, i.edge01.xy, i.near01.xy, i.far01.xy, edge, trail);
+                UNITY_BRANCH if (count >= 1.5)
                 {
-                    float on = step(k + .5, count);
-                    float a = spin + k * 6.2831853 / count;
-                    edge = max(edge, blade(scaled, a) * on);
-                    trail += (blade(scaled, a - _Trail * .5) * .55 + blade(scaled, a - _Trail) * .28) * on;
+                    addBlade(scaled, i.edge01.zw, i.near01.zw, i.far01.zw, edge, trail);
+                }
+                UNITY_BRANCH if (count >= 2.5)
+                {
+                    addBlade(scaled, i.edge23.xy, i.near23.xy, i.far23.xy, edge, trail);
+                }
+                UNITY_BRANCH if (count >= 3.5)
+                {
+                    addBlade(scaled, i.edge23.zw, i.near23.zw, i.far23.zw, edge, trail);
                 }
                 trail = saturate(trail);
                 // 外圈：细光环 + 沿圈流动的短划线（12 段），表示切割半径。
                 float ring = 1 - smoothstep(_RingWidth * .4, _RingWidth, abs(r - .93));
-                float dashes = pow(saturate(cos(angle * 12 - _Time.y * 9 - i.data.x * 6.28)), 6);
+                float dashes = pow(saturate(cos(angle * 12 - _Time.y * 9 - i.uvData.z * 6.28)), 6);
                 ring *= .35 + .65 * dashes;
                 // 中心淡淡的能量场，只在闪光时明显。
                 float field = (1 - smoothstep(.2, .95, r)) * (.06 + flash * .22);
                 float core = saturate(edge * 1.9);
-                float alpha = saturate(core + trail * .8 + ring * (.6 + flash * .4) + field) * _Strength * step(r, 1);
+                float alpha = saturate(core + trail * .8 + ring * (.6 + flash * .4) + field) * _Strength;
                 // 颜色：刃芯接近白色，拖尾与外圈用主色，底边压深主色保证浅色棋盘上的对比度。
                 fixed3 tint = i.color.rgb;
                 fixed3 deep = tint * .22;

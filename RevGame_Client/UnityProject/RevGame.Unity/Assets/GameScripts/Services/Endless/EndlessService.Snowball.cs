@@ -156,20 +156,21 @@ namespace RevGame.Endless
                     shown++;
                 }
             }
-            for (int i = 0; i < Units.Count; i++)
+            for (int i = 0; i < Units.EnemyCount; i++)
             {
-                Piece e = Units[i].Piece;
-                if (e.Side != GameSide.Enemy || !e.IsAlive)
+                EndlessUnit enemy = Units.EnemyAt(i);
+                Piece e = enemy.Piece;
+                if (!e.IsAlive)
                 {
                     continue;
                 }
-                Vector2 at = ActorPosition(Units[i]);
+                Vector2 at = ActorPosition(enemy);
                 float bodyReach = reach + (e.Size - 1) * .5f;
                 if (Mathf.Abs(at.x - center.x) > bodyReach || Mathf.Abs(at.y - center.y) > bodyReach)
                 {
                     continue;
                 }
-                HitUnit(Units[i], damage, 5);
+                HitUnit(enemy, damage, 5);
                 hits++;
                 if (shown < AuraSlashVisuals)
                 {

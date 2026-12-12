@@ -207,14 +207,15 @@ namespace RevGame.Endless
                 }
             }
         }
-        /// <summary>返回无尽对局的首领单位结果。</summary>
+        /// <summary>按登记顺序找首位领主。保留本步待结算的身份，攻击方另查实时存活状态。</summary>
         public EndlessUnit BossUnit()
         {
-            for (int i = 0; i < Units.Count; i++)
+            for (int i = 0; i < Units.EnemyCount; i++)
             {
-                if (Units[i].BossTemplate >= 0)
+                EndlessUnit enemy = Units.EnemyAt(i);
+                if (enemy.BossTemplate >= 0)
                 {
-                    return Units[i];
+                    return enemy;
                 }
             }
             return null;

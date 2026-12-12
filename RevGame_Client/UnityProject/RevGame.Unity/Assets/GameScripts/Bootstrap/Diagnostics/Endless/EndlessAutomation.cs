@@ -148,7 +148,7 @@ namespace RevGame.Endless
             RevRuntimeAutomation.Register("endless.horde-geometry-benchmark", "对照敌潮 CPU 串行与并行顶点准备，核对真实 Mesh 的位置和外观", Empty,
                 _ => EndlessHordePresentationChecks.CompareCpuGeometry(), owner: Owner);
             RevRuntimeAutomation.Register("endless.effect-batches-check", "用临时网格验证局部特效的顶点通道、局部更新和退场复用", Empty, _ => EndlessEffectBatchChecks.Run(), owner: Owner);
-            RevRuntimeAutomation.Register("endless.guard-view-check", "对照实时棋盘全量筛选与盾牌护盾的实际绘制名单及索引", Empty, _ =>
+            RevRuntimeAutomation.Register("endless.guard-view-check", "对照棋子显示绑定与实时棋盘，检查盾牌护盾的绘制名单及索引", Empty, _ =>
                 UnityEngine.Object.FindObjectOfType<EndlessArena>()?.CheckGuardSelection(Service), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("endless.guard-selection-bench", "Editor 隔离局对同一演员名单交替量重建与缓存命中", Empty, _ =>
             {
@@ -197,7 +197,7 @@ namespace RevGame.Endless
                 return Accepted(RevServices.GetRequired<GameFlow>().EnterEndless(JsonUtility.FromJson<FormationArgs>(json).formation, 0, 1101, false, true));
             }
             , owner: Owner);
-            RevRuntimeAutomation.Register("endless.guard-rules", "隔离实例验证盾战防御与盾击、刺客贯穿、远程连发、战斗补牌、近战落子驻守及主动调阵", Empty, _ => EndlessService.CheckGuardRules(), owner: Owner);
+            RevRuntimeAutomation.Register("endless.guard-rules", "隔离验证54棋连发索敌、穿透、炮架、搭档与箭雨，覆盖盾击、突刺、补牌、驻守及主动调阵", Empty, _ => EndlessService.CheckGuardRules(), owner: Owner);
             RevRuntimeAutomation.Register("endless.boss-reward", "隔离局立刻走一次击杀领主的真实奖励（随机增益+大横幅），正式局拒绝", Empty, _ => Accepted(Service.DebugBossReward()), owner: Owner);
             RevRuntimeAutomation.Register("endless.snowball-rules", "隔离实例验证波次血攻成长、一步连刷与上限、10波领主来袭横幅、领主奖励随机累加与彩色横幅、增益接入伤害攻速范围生命", Empty, _ => EndlessService.CheckSnowballRules(), owner: Owner);
             RevRuntimeAutomation.Register("endless.feedback", "只读：六章同款战斗反馈的在播/累计次数、绿色落子提示格数、外围敌人出生口分布", Empty, _ => Feedback(), readOnly: true, owner: Owner);

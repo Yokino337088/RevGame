@@ -53,17 +53,23 @@ namespace RevGame.Endless
                     unit.AttackAt = Mathf.Max(unit.AttackAt, Run.seconds - step);
                     // 攻速很高时一次出手间隔会比 0.1 秒的模拟步还短（远程 ×12 约 0.03 秒），
                     // 所以一步内按到点次数连续出手，最多 MaxAttacksPerStep 次；不这样做远程攻速会被模拟步“截”到每秒 10 次。
+                    // 每枚棋的连发连续执行，期间没有移动、升星或改阵。下一枚棋重新取得自己的候选。
+                    OuterVolley volley = default;
+                    float interval = 0;
                     for (int shot = 0; shot < MaxAttacksPerStep && unit.AttackAt <= Run.seconds && p.IsAlive && MoveRules.CanAttack(p); shot++)
                     {
+                        if (shot == 0)
+                        {
+                            interval = V("PlayerAttackSeconds") / PlayerAttackSpeed(unit);
+                        }
                         if (p.Def.Kind == PieceKind.Assassin)
                         {
                             AssassinThrust(unit);
                         }
                         else
                         {
-                            PlayerAttack(unit);
+                            PlayerAttack(unit, ref volley);
                         }
-                        float interval = V("PlayerAttackSeconds") / PlayerAttackSpeed(unit);
                         // 期限严格按间隔累加，攻速多快、一步就打几发（上限 MaxAttacksPerStep）。
                         unit.AttackAt += interval;
                     }
@@ -91,11 +97,39 @@ namespace RevGame.Endless
             }
             return speed * (1 + Run.boonSpeed);
         }
-        /// <summary>玩家正常攻击沿用盘内射界；外围目标另按格距/炮架检查，不把外围怪当气或炮架。</summary>
-        private void PlayerAttack(EndlessUnit unit)
+        /// <summary>单枚棋在一个固定步内的外围索敌记录。只在同步连发期间借用服务的普攻候选，绝不跨棋、跨步保存。</summary>
+        private struct OuterVolley
+        {
+            /// <summary>首次从盘内转向外围时才填候选。空名单也能复用。</summary>
+            internal bool Ready;
+            /// <summary>原外围查询半宽，单位格。穿透仍按这个上限判定。</summary>
+            internal float OuterRange;
+            /// <summary>本棋主目标的实际格距上限，包含孤棋加成。</summary>
+            internal float Range;
+            /// <summary>当前最近的外围敌人槽号。-1 表示领主胜出或没有合格目标。</summary>
+            internal int Best;
+            /// <summary>本次连发开始时的领主引用，命中前仍检查盘内外和存活。</summary>
+            internal EndlessUnit Lord;
+            /// <summary>法师已查过的炮架方向，每个正交方向占一位。</summary>
+            internal int CheckedDirections;
+            /// <summary>已查方向中存在炮架的位，与 CheckedDirections 对应。</summary>
+            internal int SupportedDirections;
+        }
+
+        /// <summary>每发先按实时盘内射界选目标。外围复用本棋的几何候选，击杀后再选，伤害和组合技仍逐发结算。</summary>
+        private void PlayerAttack(EndlessUnit unit, ref OuterVolley volley)
         {
             Piece p = unit.Piece;
             MoveRules.GetAttackTargets(Board, p, _targets);
+            if (_targets.Count == 0 && !p.Def.IsRanged && Run.mains[5] == 0)
+            {
+                return;
+            }
+            Vector2 from = Position(p);
+            if (_targets.Count == 0 && !SelectOuterTarget(p, from, ref volley))
+            {
+                return;
+            }
             int route = p.Def.Kind == PieceKind.MageFire ? 1 : p.Def.Kind == PieceKind.Priest ? 2 : p.Def.Kind == PieceKind.MageWater ? 4 : p.Def.IsRanged ? 0 : 5;
             // BoonDamage：领主奖励累计的伤害加成（滚雪球），所有己方主动伤害都乘它。
             float damage = p.Def.Attack * p.AttackScale * p.EyeAttackMultiplier * BoonDamage();
@@ -108,7 +142,6 @@ namespace RevGame.Endless
             {
                 damage *= V("EvolutionDamage");
             }
-            Vector2 from = Position(p);
             if (_targets.Count > 0)
             {
                 Piece target = Board.GetPiece(_targets[0]);
@@ -123,47 +156,17 @@ namespace RevGame.Endless
                 TryCombo(unit, Position(target), damage);
                 return;
             }
-            if (!p.Def.IsRanged && Run.mains[5] == 0)
-            {
-                return;
-            }
-            int best = -1;
-            float nearest = float.MaxValue;
-            float queryRange = V("OuterRange");
-            World.Query(from.x - queryRange, from.y - queryRange, from.x + queryRange, from.y + queryRange, _attackCandidates);
-            for (int cursor = 0; cursor < _attackCandidates.Count; cursor++)
-            {
-                int i = _attackCandidates[cursor];
-                EndlessHorde h = Horde[i];
-                if (!h.active || h.hp <= 0 || !OuterInRange(p, h))
-                {
-                    continue;
-                }
-                float distance = (from - new Vector2(h.x, h.y)).sqrMagnitude;
-                if (distance < nearest)
-                {
-                    nearest = distance;
-                    best = i;
-                }
-            }
-            EndlessUnit lord = BossUnit();
-            if (lord != null && lord.Outside && lord.Piece.IsAlive)
-            {
-                Vector2 point = lord.Center;
-                float lordDistance = (point - from).sqrMagnitude;
-                if (lordDistance < nearest && OuterInRange(p, new EndlessHorde { x = point.x, y = point.y }))
-                {
-                    HitUnit(lord, damage, route);
-                    Impact(from, point, route, 0, p);
-                    TryCombo(unit, point, damage);
-                    return;
-                }
-            }
+            int best = volley.Best;
             if (best < 0)
             {
+                // 选中了盘外领主。先保存命中点，再让伤害预算和组合技依次消费本发。
+                Vector2 point = volley.Lord.Center;
+                HitUnit(volley.Lord, damage, route);
+                Impact(from, point, route, 0, p);
+                TryCombo(unit, point, damage);
                 return;
             }
-            Vector2 to = new Vector2(Horde[best].x, Horde[best].y);
+            Vector2 to = Horde.Positions[best];
             HitHorde(best, damage, route);
             if (Run.doubleShotUntil > Run.seconds)
             {
@@ -178,12 +181,17 @@ namespace RevGame.Endless
                 for (int cursor = 0; cursor < _attackCandidates.Count && remaining > 0; cursor++)
                 {
                     int i = _attackCandidates[cursor];
-                    EndlessHorde h = Horde[i];
-                    Vector2 delta = new Vector2(h.x, h.y) - from;
-                    if (i != best && h.active && Vector2.Dot(delta, ray) > 0 && Mathf.Abs(delta.x * ray.y - delta.y * ray.x) < 0.7f && delta.magnitude <= V("OuterRange"))
+                    // 上一发或它的范围技可能已经击杀该槽，不能让尸体消耗穿透名额或产生弹道。
+                    if (i == best || !Horde.IsAlive(i))
+                    {
+                        continue;
+                    }
+                    Vector2 at = Horde.Positions[i];
+                    Vector2 delta = at - from;
+                    if (Vector2.Dot(delta, ray) > 0 && Mathf.Abs(delta.x * ray.y - delta.y * ray.x) < 0.7f && delta.magnitude <= volley.OuterRange)
                     {
                         HitHorde(i, damage, route);
-                        Impact(from, new Vector2(h.x, h.y), route, 0, p);
+                        Impact(from, at, route, 0, p);
                         remaining--;
                     }
                 }
@@ -198,40 +206,109 @@ namespace RevGame.Endless
             }
             TryCombo(unit, to, damage);
         }
-        /// <summary>返回无尽对局的外侧入射程结果。</summary>
-        private bool OuterInRange(Piece p, EndlessHorde h)
+        /// <summary>选择当前仍存活的最近目标。返回 true 时，Best 非负表示杂兵，负值表示盘外领主。</summary>
+        private bool SelectOuterTarget(Piece p, Vector2 from, ref OuterVolley volley)
         {
-            Vector2 from = Position(p);
-            float distance = Mathf.Max(Mathf.Abs(h.x - from.x), Mathf.Abs(h.y - from.y));
-            float range = p.Def.IsRanged ? Mathf.Min(V("OuterRange"), p.Def.IsRanged ? RevGame.Data.Balance.AttackProfile(p.Def.Kind).Range : 1) : 1;
-            if (Run.rare[0] && p.ConnectedCells <= p.Size * p.Size)
+            if (!volley.Ready)
             {
-                range = Mathf.Min(V("OuterRange"), range * (1 + V("LoneRangeBonus")));
-            }
-            if (distance > range)
-            {
-                return false;
-            }
-            if (p.Def.Kind == PieceKind.Crossbow && Mathf.Abs(h.x - from.x) > 0.65f && Mathf.Abs(h.y - from.y) > 0.65f)
-            {
-                return false;
-            }
-            if (p.Def.Class == PieceClass.Mage)
-            {
-                int dx = Math.Sign(h.x - from.x), dy = Math.Sign(h.y - from.y);
-                bool horizontal = Mathf.Abs(h.x - from.x) >= Mathf.Abs(h.y - from.y);
-                for (int n = 1; n <= N("OuterRange"); n++)
+                // 穿透可超过主目标射程，因此保留完整外框。其他伤害分支有独立列表，不会覆盖这份槽序。
+                float outer = V("OuterRange");
+                volley.OuterRange = outer;
+                volley.Range = p.Def.IsRanged ? Mathf.Min(outer, RevGame.Data.Balance.AttackProfile(p.Def.Kind).Range) : 1;
+                if (Run.rare[0] && p.ConnectedCells <= p.Size * p.Size)
                 {
-                    var pos = new BoardPos(p.Pos.X + (horizontal ? dx * n : 0), p.Pos.Y + (horizontal ? 0 : dy * n));
+                    volley.Range = Mathf.Min(outer, volley.Range * (1 + V("LoneRangeBonus")));
+                }
+                World.Query(from.x - outer, from.y - outer, from.x + outer, from.y + outer, _attackCandidates);
+                volley.Lord = BossUnit();
+                volley.Ready = true;
+            }
+            else if (volley.Best >= 0 && Horde.IsAlive(volley.Best))
+            {
+                // 连发期间只会扣血和施加状态，既没有新敌人也没有更近的位置。
+                return true;
+            }
+            else if (volley.Best < 0)
+            {
+                if (volley.Lord == null)
+                {
+                    return false;
+                }
+                if (volley.Lord.Outside && volley.Lord.Piece.IsAlive)
+                {
+                    return true;
+                }
+            }
+
+            volley.Best = -1;
+            float nearest = float.MaxValue;
+            for (int cursor = 0; cursor < _attackCandidates.Count; cursor++)
+            {
+                int slot = _attackCandidates[cursor];
+                Vector2 delta = Horde.Positions[slot] - from;
+                float distance = delta.sqrMagnitude;
+                // 候选按槽号递增，严格小于才能替换，同距时保留先到的槽。
+                if (distance < nearest && Horde.IsAlive(slot) && OuterInRange(p, delta, ref volley))
+                {
+                    nearest = distance;
+                    volley.Best = slot;
+                }
+            }
+            EndlessUnit lord = volley.Lord;
+            if (lord != null && lord.Outside && lord.Piece.IsAlive)
+            {
+                // 同距仍让杂兵优先。领主在本轮中途被击杀后，下一发会重选剩余杂兵。
+                Vector2 delta = lord.Center - from;
+                if (delta.sqrMagnitude < nearest && OuterInRange(p, delta, ref volley))
+                {
+                    volley.Best = -1;
+                    return true;
+                }
+            }
+            if (volley.Best < 0)
+            {
+                // 候选全部失效。本轮剩余发次仍推进时钟，无须再扫描同一批空目标。
+                volley.Lord = null;
+            }
+            return volley.Best >= 0;
+        }
+
+        /// <summary>按实际格距、弩手直线宽度和法师炮架判定。法师只在首次遇到某个主方向时沿线检查占格。</summary>
+        private bool OuterInRange(Piece p, Vector2 delta, ref OuterVolley volley)
+        {
+            float x = Mathf.Abs(delta.x), y = Mathf.Abs(delta.y);
+            if (Mathf.Max(x, y) > volley.Range || (p.Def.Kind == PieceKind.Crossbow && x > .65f && y > .65f))
+            {
+                return false;
+            }
+            if (p.Def.Class != PieceClass.Mage)
+            {
+                return true;
+            }
+            // 对角线仍取水平。与棋子中心完全重合时原射线只经过自身，没有炮架。
+            int dx = x >= y ? Math.Sign(delta.x) : 0;
+            int dy = x >= y ? 0 : Math.Sign(delta.y);
+            if (dx == 0 && dy == 0)
+            {
+                return false;
+            }
+            int bit = dx > 0 ? 1 : dx < 0 ? 2 : dy > 0 ? 4 : 8;
+            if ((volley.CheckedDirections & bit) == 0)
+            {
+                volley.CheckedDirections |= bit;
+                int length = N("OuterRange");
+                for (int n = 1; n <= length; n++)
+                {
+                    var pos = new BoardPos(p.Pos.X + dx * n, p.Pos.Y + dy * n);
                     Piece screen = Board.GetPiece(pos);
                     if (screen != null && screen != p)
                     {
-                        return true;
+                        volley.SupportedDirections |= bit;
+                        break;
                     }
                 }
-                return false;
             }
-            return true;
+            return (volley.SupportedDirections & bit) != 0;
         }
         // 每次雷链只用固定索引标记，最大8跳；不new集合，不反复命中同一个敌人。
         private readonly int[] _chainHit = new int[8];
@@ -328,7 +405,7 @@ namespace RevGame.Endless
                 unit.SlowUntil = Run.seconds + V("FreezeSeconds");
             }
         }
-        /// <summary>执行范围，处理本次无尽对局操作。</summary>
+        /// <summary>先按槽号结算圆内杂兵，再按登记顺序伤害敌方演员。跳过指定主目标，组合技可自行播放特效。</summary>
         private void Area(Vector2 center, float radius, float damage, int route, int excluded, bool emit = true)
         {
             damage *= Run.rare[2] ? 1 + V("PaperAreaBonus") : 1;
@@ -343,12 +420,12 @@ namespace RevGame.Endless
                     HitHorde(i, damage, route);
                 }
             }
-            for (int i = 0; i < Units.Count; i++)
+            for (int i = 0; i < Units.EnemyCount; i++)
             {
-                Piece p = Units[i].Piece;
-                if (p.Side == GameSide.Enemy && p.Id != excluded && (ActorPosition(Units[i]) - center).sqrMagnitude <= squared)
+                EndlessUnit enemy = Units.EnemyAt(i);
+                if (enemy.Piece.Id != excluded && (ActorPosition(enemy) - center).sqrMagnitude <= squared)
                 {
-                    HitUnit(Units[i], damage, route);
+                    HitUnit(enemy, damage, route);
                 }
             }
             // emit=false：组合技自己指定了更贴切的六章特效外观，这里就不再按路线补画一层。

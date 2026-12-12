@@ -15,7 +15,7 @@ namespace RevGame.Endless
     /// <summary>本部分集中实现无尽模式服务中的守护检查相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
-        /// <summary>在隔离棋局核对守护、突刺、远程连发和棋盘输入，再用实战固定步验收新部署的近战驻守。</summary>
+        /// <summary>在独立棋局核对守护、突刺、密集连发和调阵。沿用原隔离存档，失败也恢复调用前的存档内容。</summary>
         public static object CheckGuardRules()
         {
             var passed = new List<string>();
@@ -124,9 +124,10 @@ namespace RevGame.Endless
                     Check(s.ClickCell(step.X, step.Y) && swordman.Piece.Pos.Equals(step), "选牌后改点的棋子可以正常移动", passed);
                 }
                 CheckMeleeDeployment(passed);
+                object volley = CheckDenseVolleys(passed);
                 return new Dictionary<string, object>
                 {
-                    ["success"] = true, ["passed"] = passed.Count, ["checks"] = passed,
+                    ["success"] = true, ["passed"] = passed.Count, ["checks"] = passed, ["volley"] = volley,
                     ["scope"] = "独立规则夹具：防御区与格挡、盾击、刺客贯穿、远程连发、战斗补牌、主动调阵和近战落子驻守"
                 };
             }
@@ -134,6 +135,99 @@ namespace RevGame.Endless
             {
                 _isolatedSave = previousSave;
             }
+        }
+
+        /// <summary>隔离验证同距取舍、击杀后重选和穿透，再用两侧各三列守军对照逐发查询的目标与候选检查次数。</summary>
+        private static object CheckDenseVolleys(List<string> passed)
+        {
+            using var s = new EndlessService();
+            s.Begin(0, 0, 1101, true);
+            s.Units.Clear();
+            s.Board.Reset();
+            EndlessUnit archer = s.AddPlayer(PieceKind.Archer, 0, 0, false);
+            // 两个槽重叠。第一发击杀低槽并穿透次槽，第二发应打次槽并跳过待回收的低槽。
+            PutHorde(s, 0, -.25f, 0);
+            PutHorde(s, 1, -.25f, 0);
+            PutHorde(s, 2, -.75f, 0);
+            EndlessHorde weak = s.Horde[0];
+            weak.hp = 1;
+            s.Horde[0] = weak;
+            OuterVolley shots = default;
+            s.PlayerAttack(archer, ref shots);
+            s.PlayerAttack(archer, ref shots);
+            Check(s.DamageSerial == 4 && s.DamageReceipts[1].target == weak.id &&
+                s.DamageReceipts[2].target == s.Horde[1].id && s.DamageReceipts[3].target == s.Horde[1].id &&
+                s.DamageReceipts[4].target == s.Horde[2].id, "同距先打低槽，下一发换目标且死槽不消耗穿透名额", passed);
+
+            // 斜向等距时优先水平。左侧有炮架，右侧没有，不能在两个方向之间借用判断。
+            EndlessUnit mage = s.AddPlayer(PieceKind.MageFire, 1, 0, false);
+            OuterVolley magic = new OuterVolley { Range = 2 };
+            Check(s.OuterInRange(mage.Piece, new Vector2(-1, 1), ref magic) &&
+                !s.OuterInRange(mage.Piece, Vector2.right, ref magic) &&
+                s.OuterInRange(mage.Piece, Vector2.left, ref magic) &&
+                !s.OuterInRange(mage.Piece, Vector2.zero, ref magic), "法师按主方向独立检查炮架，重合时不借自身", passed);
+            Check(s.HasPlayerKind(PieceKind.MageFire, archer) && !s.HasPlayerKind(PieceKind.Archer, archer), "搭档排除出手者本人", passed);
+            mage.Piece.TakeDamage(mage.Piece.Hp);
+            Check(!s.HasPlayerKind(PieceKind.MageFire, archer), "阵亡棋尚未移出名单时已经失去搭档资格", passed);
+
+            // 两只活敌各吃一支致死箭。无目标的第三支不再消耗随机数，不能从压缩后的尾部抽出旧槽。
+            uint seed = s.Run.random;
+            s.Next(2);
+            s.Next(1);
+            uint expectedRandom = s.Run.random;
+            s.Run.random = seed;
+            s.ComboRain(Vector2.zero, 2000, 0, 3, 0, archer.Piece);
+            Check(!s.Horde.IsAlive(1) && !s.Horde.IsAlive(2) && s.Run.random == expectedRandom,
+                "箭雨逐发排除阵亡者，目标用尽后停止推进随机数", passed);
+
+            // 重开局清掉前面的候选。两组仅切换同一枚棋是否每发重新建表，不改变敌人的位置或生命。
+            s.Begin(0, 0, 1101, true);
+            s.Units.Clear();
+            s.Board.Reset();
+            for (int y = 0; y < 9; y++)
+            {
+                PutHorde(s, y * 2, -.5f, y);
+                PutHorde(s, y * 2 + 1, 8.5f, y);
+                for (int x = 0; x < 3; x++)
+                {
+                    s.AddPlayer(PieceKind.Archer, x, y, false);
+                    s.AddPlayer(PieceKind.Archer, 8 - x, y, false);
+                }
+            }
+            long freshChecks = 0, sharedChecks = 0;
+            bool same = true;
+            foreach (EndlessUnit unit in s.Units)
+            {
+                // 两组分开连续执行，确保中间没有别的查询覆盖这枚棋的普攻缓冲。
+                Vector2 from = Position(unit.Piece);
+                long before = s.World.CandidateChecks;
+                OuterVolley fresh = default;
+                for (int shot = 0; shot < MaxAttacksPerStep; shot++)
+                {
+                    fresh = default;
+                    s.SelectOuterTarget(unit.Piece, from, ref fresh);
+                }
+                freshChecks += s.World.CandidateChecks - before;
+                before = s.World.CandidateChecks;
+                OuterVolley shared = default;
+                for (int shot = 0; shot < MaxAttacksPerStep; shot++)
+                {
+                    s.SelectOuterTarget(unit.Piece, from, ref shared);
+                    same &= fresh.Best == shared.Best;
+                }
+                sharedChecks += s.World.CandidateChecks - before;
+            }
+            Check(s.PlayerCount() == 54 && same && sharedChecks > 0 && freshChecks == MaxAttacksPerStep * sharedChecks,
+                "54 枚守军各查四发，目标一致，外围候选检查次数为逐发重查的四分之一", passed);
+            Check(s.DebugSpawnBoss(6) && s.Units.EnemyCount == 1 && s.BossUnit() == s.Units.EnemyAt(0),
+                "密集友军中只登记一位盘外领主到敌方名单", passed);
+            s.Units.RemoveAt(s.Units.Count - 1);
+            Check(s.Units.EnemyCount == 0 && s.BossUnit() == null, "领主退场后敌方名单不保留旧引用", passed);
+            return new Dictionary<string, object>
+            {
+                ["players"] = s.PlayerCount(), ["shots"] = MaxAttacksPerStep,
+                ["freshChecks"] = freshChecks, ["sharedChecks"] = sharedChecks, ["sameTargets"] = same
+            };
         }
         /// <summary>用固定种子复跑守眼阵的盾战落子。在敌潮实际到场后逐步核对同一枚棋的生命、模型位置和占格。</summary>
         private static void CheckMeleeDeployment(List<string> passed)

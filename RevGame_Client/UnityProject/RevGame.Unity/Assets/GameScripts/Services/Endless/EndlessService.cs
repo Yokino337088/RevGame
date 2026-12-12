@@ -573,6 +573,8 @@ namespace RevGame.Endless
             RunSavePending = RecordSavePending = false;
             _targets.Clear();
             _consumed.Clear();
+            _partnerCounts.Clear();
+            _partnerStamp = default;
             Run = null;
             World = new EndlessEcsWorld(0);
         }

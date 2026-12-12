@@ -161,16 +161,17 @@ namespace RevGame.Endless
                     }
                 }
             }
-            for (int i = 0; i < Units.Count; i++)
+            for (int i = 0; i < Units.EnemyCount; i++)
             {
-                Piece e = Units[i].Piece;
-                if (e.Side == GameSide.Enemy && e.IsAlive && OnRay(from, ray, ActorPosition(Units[i]), length + (e.Size - 1) * .5f, out float along))
+                EndlessUnit enemy = Units.EnemyAt(i);
+                Piece e = enemy.Piece;
+                if (e.IsAlive && OnRay(from, ray, ActorPosition(enemy), length + (e.Size - 1) * .5f, out float along))
                 {
-                    HitUnit(Units[i], damage, 5);
+                    HitUnit(enemy, damage, 5);
                     if (along < nearest)
                     {
                         nearest = along;
-                        first = ActorPosition(Units[i]);
+                        first = ActorPosition(enemy);
                     }
                 }
             }
@@ -178,7 +179,7 @@ namespace RevGame.Endless
             ImpactFx(from, from + ray * length, ThrustRoute, 0, p.Id, PieceKind.Assassin, true, 0);
             TryCombo(unit, first, damage);
         }
-        /// <summary>返回无尽对局的数量时射线结果。</summary>
+        /// <summary>按突刺结算同样的射线和体型补偿，统计当前方向能打中的活敌数，供刺客选向。</summary>
         private int CountOnRay(Vector2 from, Vector2 ray, float length)
         {
             int count = 0;
@@ -186,16 +187,16 @@ namespace RevGame.Endless
             for (int cursor = 0; cursor < _rayCandidates.Count; cursor++)
             {
                 int i = _rayCandidates[cursor];
-                EndlessHorde h = Horde[i];
-                if (h.active && h.hp > 0 && OnRay(from, ray, new Vector2(h.x, h.y), length, out _))
+                if (Horde.IsAlive(i) && OnRay(from, ray, Horde.Positions[i], length, out _))
                 {
                     count++;
                 }
             }
-            for (int i = 0; i < Units.Count; i++)
+            for (int i = 0; i < Units.EnemyCount; i++)
             {
-                Piece e = Units[i].Piece;
-                if (e.Side == GameSide.Enemy && e.IsAlive && OnRay(from, ray, ActorPosition(Units[i]), length + (e.Size - 1) * .5f, out _))
+                EndlessUnit enemy = Units.EnemyAt(i);
+                Piece e = enemy.Piece;
+                if (e.IsAlive && OnRay(from, ray, ActorPosition(enemy), length + (e.Size - 1) * .5f, out _))
                 {
                     count++;
                 }

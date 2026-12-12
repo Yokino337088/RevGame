@@ -250,15 +250,25 @@ namespace RevGame.Endless
             };
         }
 
-        /// <summary>从真实演员名单复算旧顺序，逐项查当前候选送去绘制的实例及网格范围。</summary>
+        /// <summary>按实际名单检查本帧提交的棋子状态，再复算护盾候选和网格范围。加载未完成时单独报告绑定差异。</summary>
         internal object CheckGuardSelection(EndlessService service)
         {
             var orbits = new List<Piece>(GuardCapacity);
             var bubbles = new List<Piece>(GuardCapacity);
             var shieldCells = new List<object>();
+            var staleBindings = new List<int>();
             foreach (EndlessUnit unit in service.Units)
             {
                 Piece piece = unit.Piece;
+                // 模型保存的是移动终点。缓动中不能拿当前 Transform 与终点直接比较。
+                if (!_pieces.TryGetValue(piece.Id, out var view) || view == null || view.PieceId != piece.Id ||
+                    !_pieceBindings.TryGetValue(piece.Id, out var binding) || binding.def != piece.Def ||
+                    binding.side != piece.Side || binding.size != piece.Size || binding.boss != piece.IsBoss ||
+                    binding.hp != piece.HpRatio || !binding.position.Equals(service.ActorPosition(unit)) ||
+                    view.IsLockedVisual != piece.IsLocked || view.IsEyeGarrisonVisual != piece.IsEyeGarrison)
+                {
+                    staleBindings.Add(piece.Id);
+                }
                 if (unit.Stone || !piece.IsAlive)
                 {
                     continue;
@@ -280,6 +290,8 @@ namespace RevGame.Endless
             return new Dictionary<string, object>
             {
                 ["matches"] = matches,
+                ["bindingsMatch"] = staleBindings.Count == 0 && _pieces.Count == service.Units.Count && _pieceBindings.Count == _pieces.Count,
+                ["staleBindings"] = staleBindings,
                 ["shieldCells"] = shieldCells,
                 ["bubbleIds"] = bubbles.ConvertAll(piece => piece.Id),
                 ["orbits"] = ShieldOrbitCount,

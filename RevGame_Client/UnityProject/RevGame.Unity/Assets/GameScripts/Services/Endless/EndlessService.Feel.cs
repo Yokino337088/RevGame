@@ -12,6 +12,7 @@
 //         回执被覆盖只会少画一下，伤害在这里已经结算完毕。
 // 【确定性】随机目标只用 Next()（存档里的随机源），读档后同一次组合技不会抽出不同目标。
 // ============================================================
+using System.Collections.Generic;
 using RevGame.Battle;
 using RevGame.Board;
 using RevGame.Core;
@@ -111,11 +112,11 @@ namespace RevGame.Endless
                     shown++;
                 }
             }
-            for (int i = 0; i < Units.Count && hits < limit; i++)
+            for (int i = 0; i < Units.EnemyCount && hits < limit; i++)
             {
-                EndlessUnit enemy = Units[i];
+                EndlessUnit enemy = Units.EnemyAt(i);
                 Piece e = enemy.Piece;
-                if (e.Side != GameSide.Enemy || !e.IsAlive)
+                if (!e.IsAlive)
                 {
                     continue;
                 }
@@ -213,18 +214,32 @@ namespace RevGame.Endless
                 }
             }
         }
-        /// <summary>场上（己方、非石子、存活）是否有这种棋；self 本身不算搭档。</summary>
+        /// <summary>仅统计当前存活、非石子的己方棋。键只取图鉴棋种，换局时清空，容量随服务复用。</summary>
+        private readonly Dictionary<PieceKind, int> _partnerCounts = new Dictionary<PieceKind, int>(9);
+        /// <summary>成员增减、升星换棋或盘内存活状态发生变化时，下一次组合技查询重计搭档。</summary>
+        private (uint actors, int topology, int targets) _partnerStamp;
+
+        /// <summary>普攻和突刺查搭档时共用本局的活棋数量。出手者本身不能充当自己的同种搭档。</summary>
         private bool HasPlayerKind(PieceKind kind, EndlessUnit self)
         {
-            for (int i = 0; i < Units.Count; i++)
+            var stamp = (Units.RosterVersion, Board.TopologyVersion, Board.TargetVersion);
+            if (_partnerStamp != stamp)
             {
-                EndlessUnit u = Units[i];
-                if (u != self && !u.Stone && u.Piece.Side == GameSide.Player && u.Piece.IsAlive && u.Piece.Def.Kind == kind)
+                // 石子身份在创建时确定。盘内致死、驻眼复活会更新目标版本，不必等到步末移除演员。
+                _partnerCounts.Clear();
+                for (int i = 0; i < Units.Count; i++)
                 {
-                    return true;
+                    EndlessUnit u = Units[i];
+                    if (!u.Stone && u.Piece.Side == GameSide.Player && u.Piece.IsAlive)
+                    {
+                        PieceKind candidate = u.Piece.Def.Kind;
+                        _partnerCounts.TryGetValue(candidate, out int count);
+                        _partnerCounts[candidate] = count + 1;
+                    }
                 }
+                _partnerStamp = stamp;
             }
-            return false;
+            return _partnerCounts.TryGetValue(kind, out int total) && total > (self.Piece.Def.Kind == kind ? 1 : 0);
         }
 
         /// <summary>释放一次组合技：先写喊招回执（飘字 + 音效），再按效果类型结算伤害并写特效回执。</summary>
@@ -291,12 +306,13 @@ namespace RevGame.Endless
                 Ignite(i, damage);
                 farthest = Mathf.Max(farthest, along);
             }
-            for (int i = 0; i < Units.Count; i++)
+            for (int i = 0; i < Units.EnemyCount; i++)
             {
-                Piece e = Units[i].Piece;
-                if (e.Side == GameSide.Enemy && e.IsAlive && OnRay(from, ray, ActorPosition(Units[i]), length, out float along))
+                EndlessUnit enemy = Units.EnemyAt(i);
+                Piece e = enemy.Piece;
+                if (e.IsAlive && OnRay(from, ray, ActorPosition(enemy), length, out float along))
                 {
-                    HitUnit(Units[i], damage, route);
+                    HitUnit(enemy, damage, route);
                     farthest = Mathf.Max(farthest, along);
                 }
             }
@@ -341,20 +357,26 @@ namespace RevGame.Endless
                 ImpactFx(from, end, 0, 0, 0, PieceKind.Crossbow, true, 0);
             }
         }
-        /// <summary>箭雨：在射程内随机挑 count 只活着的外围敌人，每支箭砸中后再波及半径内的敌人。</summary>
+        /// <summary>箭雨的落点逐箭抽取。一次施法中位置不变，溅射会改变下一箭的存活名单。</summary>
         private void ComboRain(Vector2 from, float damage, float radius, int count, int route, Piece source)
         {
             float range = V("OuterRange");
+            World.Query(from.x - range, from.y - range, from.x + range, from.y + range, _comboCandidates);
+            int length = _comboCandidates.Count;
             for (int n = 0; n < count; n++)
             {
-                World.Query(from.x - range, from.y - range, from.x + range, from.y + range, _comboCandidates);
+                // 保留原槽序，把仍合格的目标压到列表前端。写指针永远不越过读指针，范围技另用独立缓冲。
                 int candidates = 0;
-                for (int cursorIndex = 0; cursorIndex < _comboCandidates.Count; cursorIndex++)
+                for (int cursor = 0; cursor < length; cursor++)
                 {
-                    int i = _comboCandidates[cursorIndex];
-                    EndlessHorde h = Horde[i];
-                    if (h.active && h.hp > 0 && Mathf.Max(Mathf.Abs(h.x - from.x), Mathf.Abs(h.y - from.y)) <= range)
+                    int slot = _comboCandidates[cursor];
+                    Vector2 delta = Horde.Positions[slot] - from;
+                    if (Horde.IsAlive(slot) && Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y)) <= range)
                     {
+                        if (candidates != cursor)
+                        {
+                            _comboCandidates[candidates] = slot;
+                        }
                         candidates++;
                     }
                 }
@@ -362,29 +384,16 @@ namespace RevGame.Endless
                 {
                     return;
                 }
-                // 第 pick 个候选；Next 来自存档随机源，读档后结果一致。
-                int pick = Next(candidates);
-                for (int cursorIndex = 0; cursorIndex < _comboCandidates.Count; cursorIndex++)
+                // 有目标才消费一次存档随机数。下一箭只读本次留下的有效前缀。
+                length = candidates;
+                int selected = _comboCandidates[Next(candidates)];
+                Vector2 at = Horde.Positions[selected];
+                HitHorde(selected, damage, route);
+                if (radius > 0)
                 {
-                    int i = _comboCandidates[cursorIndex];
-                    EndlessHorde h = Horde[i];
-                    if (!h.active || h.hp <= 0 || Mathf.Max(Mathf.Abs(h.x - from.x), Mathf.Abs(h.y - from.y)) > range)
-                    {
-                        continue;
-                    }
-                    if (pick-- > 0)
-                    {
-                        continue;
-                    }
-                    Vector2 at = new Vector2(h.x, h.y);
-                    HitHorde(i, damage, route);
-                    if (radius > 0)
-                    {
-                        Area(at, radius, damage, route, -1, false);
-                    }
-                    ImpactFx(at + Vector2.up * RainHeight, at, 0, 0, 0, PieceKind.Archer, true, 0);
-                    break;
+                    Area(at, radius, damage, route, -1, false);
                 }
+                ImpactFx(at + Vector2.up * RainHeight, at, 0, 0, 0, PieceKind.Archer, true, 0);
             }
         }
         /// <summary>连斩：从自身出发，依次瞬斩半径内最近的、还没被斩过的敌人，共 count 次。</summary>
@@ -393,17 +402,16 @@ namespace RevGame.Endless
             int previous = -1;
             Vector2 cursor = from;
             float squared = radius * radius;
+            // 连斩始终以出手棋为圆心，只有表现起点随命中移动。多段共享一次查询，仍逐段排除阵亡和已命中槽。
+            World.Query(from.x - radius, from.y - radius, from.x + radius, from.y + radius, _comboCandidates);
             for (int n = 0; n < count && n < _chainHit.Length; n++)
             {
                 int best = -1;
                 float nearest = squared;
-                // 先从空间索引取可能命中的敌群，距离和同一敌人的去重在当前组合技内完成。
-                World.Query(from.x - radius, from.y - radius, from.x + radius, from.y + radius, _comboCandidates);
                 for (int cursorIndex = 0; cursorIndex < _comboCandidates.Count; cursorIndex++)
                 {
                     int i = _comboCandidates[cursorIndex];
-                    EndlessHorde h = Horde[i];
-                    if (!h.active || h.hp <= 0 || i == previous)
+                    if (!Horde.IsAlive(i) || i == previous)
                     {
                         continue;
                     }
@@ -412,7 +420,7 @@ namespace RevGame.Endless
                     {
                         seen |= _chainHit[k] == i;
                     }
-                    float distance = (new Vector2(h.x, h.y) - from).sqrMagnitude;
+                    float distance = (Horde.Positions[i] - from).sqrMagnitude;
                     if (!seen && distance <= nearest)
                     {
                         best = i;
@@ -425,7 +433,7 @@ namespace RevGame.Endless
                 }
                 _chainHit[n] = best;
                 previous = best;
-                Vector2 at = new Vector2(Horde[best].x, Horde[best].y);
+                Vector2 at = Horde.Positions[best];
                 HitHorde(best, damage, route);
                 ImpactFx(cursor, at, 5, 0, 0, kind, true, 0);
                 cursor = at;

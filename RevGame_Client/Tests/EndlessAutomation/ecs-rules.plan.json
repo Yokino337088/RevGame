@@ -47,7 +47,21 @@
     },
     {
       "target": "game",
-      "action": "endless.guard-rules"
+      "action": "endless.guard-rules",
+      "expect": [
+        {
+          "path": "/data/success",
+          "equals": true
+        },
+        {
+          "path": "/data/volley/players",
+          "equals": 54
+        },
+        {
+          "path": "/data/volley/sameTargets",
+          "equals": true
+        }
+      ]
     },
     {
       "target": "game",

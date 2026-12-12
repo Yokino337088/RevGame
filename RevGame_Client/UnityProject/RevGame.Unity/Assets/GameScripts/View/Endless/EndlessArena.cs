@@ -34,6 +34,8 @@ namespace RevGame.Endless
         private static readonly int BackgroundBoardId = Shader.PropertyToID("_BoardRect");
         /// <summary>保存棋子的键值映射，供无尽场地表现按键重复查询。</summary>
         private readonly Dictionary<int, PieceView> _pieces = new Dictionary<int, PieceView>(81);
+        /// <summary>上次核对退场的演员集合及版本。换局即使版本相同也重新核对，回池解除引用。</summary>
+        private (EndlessActorComponents actors, uint version) _syncedRoster;
         /// <summary>把待处理存为去重集合，供无尽场地表现检查是否已经包含该项。</summary>
         private readonly HashSet<int> _pending = new HashSet<int>();
         /// <summary>收集无尽场地表现当前使用的移除条目。</summary>
@@ -619,25 +621,30 @@ namespace RevGame.Endless
                 _gridProperties.SetVector(BackgroundBoardId, board);
             }
         }
-        /// <summary>同步棋子。</summary>
+        /// <summary>成员变化时核对退场，每帧仍读当前模型并处理迟到的视图、生命变化、换位与原位升星。</summary>
         private void SyncPieces(EndlessService service)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.SyncPieces");
 #endif
-            _remove.Clear();
-            foreach (var pair in _pieces)
+            var roster = (service.Units, service.Units.RosterVersion);
+            if (_syncedRoster != roster)
             {
-                if (service.Find(pair.Key) == null)
+                _remove.Clear();
+                foreach (var pair in _pieces)
                 {
-                    // 死亡的播六章溶解，三合一被吃掉的直接回池（见 RetirePieceView）。
-                    RetirePieceView(pair.Key, pair.Value);
-                    _remove.Add(pair.Key);
+                    if (service.Find(pair.Key) == null)
+                    {
+                        // 死亡回执已在本帧读完，退场仍按原视图顺序区分阵亡和合成。
+                        RetirePieceView(pair.Key, pair.Value);
+                        _remove.Add(pair.Key);
+                    }
                 }
-            }
-            for (int i = 0; i < _remove.Count; i++)
-            {
-                _pieces.Remove(_remove[i]);
+                for (int i = 0; i < _remove.Count; i++)
+                {
+                    _pieces.Remove(_remove[i]);
+                }
+                _syncedRoster = roster;
             }
             for (int i = 0; i < service.Units.Count; i++)
             {
@@ -651,17 +658,10 @@ namespace RevGame.Endless
                     }
                     continue;
                 }
-                view.Bind(p.Id, p.Def.Kind, p.Def.Star, p.Side);
-                CheckUpgrade(view, p.Id, p.Def.Star);
-                view.SetBodySize(p.Size, p.IsBoss, false);
-                Vector2 pos = service.ActorPosition(unit);
-                view.MoveTo(new Vector3(pos.x, pos.y, -0.5f));
-                view.SetHp(p.HpRatio);
-                view.SetLocked(p.IsLocked);
-                view.SetEyeGarrison(p.IsEyeGarrison);
+                SyncPieceView(view, unit, service.ActorPosition(unit), false);
             }
         }
-        /// <summary>返回无尽场地表现的请求棋子结果。</summary>
+        /// <summary>异步取池后再查当前演员。过期或已阵亡就归还，成功时用最新位置、星级和生命初始化。</summary>
         private void RequestPiece(int id)
         {
             _pending.Add(id);
@@ -682,8 +682,9 @@ namespace RevGame.Endless
                     Error = "棋子预制体加载失败";
                     return;
                 }
-                var p = RevServices.GetRequired<EndlessService>().Find(id)?.Piece;
-                if (p == null)
+                var service = RevServices.GetRequired<EndlessService>();
+                EndlessUnit unit = service.Find(id);
+                if (unit == null)
                 {
                     // 加载期间已经阵亡或被合掉：不画一颗不存在的棋子。
                     RevPool.Return(view);
@@ -691,11 +692,7 @@ namespace RevGame.Endless
                     return;
                 }
                 _pieces[id] = view;
-                Vector2 pos = RevServices.GetRequired<EndlessService>().ActorPosition(RevServices.GetRequired<EndlessService>().Find(id));
-                view.Bind(p.Id, p.Def.Kind, p.Def.Star, p.Side);
-                view.SetBodySize(p.Size, p.IsBoss, false);
-                view.SnapTo(new Vector3(pos.x, pos.y, -0.5f));
-                _stars[id] = p.Def.Star;
+                SyncPieceView(view, unit, service.ActorPosition(unit), true);
                 // 新落子、援军、入侵者进盘，都和六章落子一样从身体里烧起来。
                 PlayPieceBirth(view);
             }
@@ -885,6 +882,7 @@ namespace RevGame.Endless
                 RevPool.Return(pair.Value);
             }
             _pieces.Clear();
+            _syncedRoster = default;
             _pending.Clear();
             Ready = false;
         }
