@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1041511522
+CRC: 2091488185
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 04d53b823c09e186500f11638324b038
+    Hash: e9c842484fa19d064f168c241b191303
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 0b9d8a50f45b12a6d4747df18594bc01
+    Hash: 28c54dea699b16c6b1cd024bd3f3d1fa
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 04d53b823c09e186500f11638324b038
+    Hash: e9c842484fa19d064f168c241b191303
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -19,11 +19,11 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 1aa08ab6e0800fa44ae55d278d1423e3, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1aa08ab6e0800fa44ae55d278d1423e3, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
@@ -81,6 +81,6 @@ Assets:
 - Assets/GameRes/UI/Gal/RevGalPanel.prefab
 - Assets/GameRes/UI/Gal/RevGalPanelTheme.asset
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uigalcottage"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uigalcottage
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
