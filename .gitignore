@@ -111,6 +111,8 @@ RevGame_Client/音乐/
 !.codex/skills/**/templates/*.csproj
 !.codex/skills/**/templates/*.sln
 !/tools/RevPolicy/CSharp/RevPolicy.csproj
+!/tools/RevGameLanBridge/RevGameLanBridge.csproj
+!/tools/RevGameLanBridgeChecks/RevGameLanBridgeChecks.csproj
 
 # 本机IL2CPP验证包与构建产物
 /打包测试(不入库)/

@@ -53,6 +53,9 @@ namespace RevGame.Bootstrap
                 }
                 return InvokeTestAction("pvp.lan", new Dictionary<string, object> { ["nickname"] = args.Str(0, "棋友") });
             }, RevGMArg.Str("昵称", "棋友"));
+            RegisterCommand("围棋对战/临时接收邀请", "从空闲局域网页开启本次接收，用状态查看桥接是否就绪", args =>
+                InvokeTestAction("pvp.lan-listen", new Dictionary<string, object> { ["nickname"] = args.Str(0, "棋友") }),
+                RevGMArg.Str("昵称", "棋友"));
             RegisterCommand("围棋对战/附近设备", "列出当前找到的设备和可用于邀请的序号及设备 ID", _ => ListLanDevices());
             RegisterCommand("围棋对战/邀请设备", "用当前设备序号或完整 ID 发起邀请，需对方确认", args =>
                 InviteLanDevice(args.Str(0)), RevGMArg.Str("序号或设备ID"));

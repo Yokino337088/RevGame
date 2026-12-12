@@ -200,6 +200,15 @@ namespace RevGame.Pvp
                 bool accepted = Service.Lan?.IsSearching == true;
                 return Result(accepted, accepted ? string.Empty : Service.Status);
             }, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan-listen", "只在当前局域网页启动临时空闲接收，保留本机原授权设置", nicknameSchema, json =>
+            {
+                if (!Ready(out string reason) || !RevUI.IsOpen<PvpLanPanel>() || Service.Lan?.IsDiscovering == true)
+                {
+                    return Result(false, string.IsNullOrEmpty(reason) ? "请先打开空闲的局域网页" : reason);
+                }
+                Service.StartLan(JsonUtility.FromJson<NicknameArgs>(json).nickname, loopbackOnly: false, listenOnly: true);
+                return Result(Service.Lan?.IsDiscovering == true, Service.Status);
+            }, owner: Owner);
             const string peerSchema = "{\"type\":\"object\",\"properties\":{\"peerid\":{\"type\":\"string\",\"minLength\":32,\"maxLength\":32}},\"required\":[\"peerid\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("pvp.invite", "邀请发现列表中的真实设备，不能直接指定陌生IP", peerSchema, json =>
             {
@@ -313,7 +322,7 @@ namespace RevGame.Pvp
                 {
                     peers.Add(new Dictionary<string, object>
                     {
-                        ["id"] = peer.Id, ["name"] = peer.Name, ["address"] = peer.Address,
+                        ["id"] = peer.Id, ["name"] = peer.Name, ["address"] = peer.Address, ["viaBridge"] = peer.ViaBridge,
                         ["controlPort"] = peer.ControlPort, ["busy"] = peer.Busy
                     });
                 }
@@ -369,7 +378,7 @@ namespace RevGame.Pvp
                 ["mode"] = service.Mode.ToString(), ["phase"] = core?.Phase.ToString() ?? "None", ["turn"] = core?.Turn.ToString() ?? "None",
                 ["sequence"] = core?.Sequence ?? 0, ["moveNumber"] = core?.MoveNumber ?? 0, ["stateHash"] = core?.StateHash.ToString() ?? string.Empty,
                 ["positionHash"] = core?.PositionHash.ToString() ?? string.Empty, ["connected"] = service.Connected, ["queued"] = service.Queued,
-                ["status"] = service.Status, ["lastNetworkError"] = service.LastNetworkError, ["transport"] = "Fantasy.KCP", ["mySide"] = service.MySide.ToString(), ["roomId"] = service.RoomId,
+                ["status"] = service.Status, ["lastNetworkError"] = service.LastNetworkError, ["transport"] = service.Lan == null ? "Fantasy.KCP" : service.Lan.UsesBridge ? "LAN.WebSocket" : "LAN.UDP", ["mySide"] = service.MySide.ToString(), ["roomId"] = service.RoomId,
                 ["blackName"] = room.BlackName, ["whiteName"] = room.WhiteName, ["blackStones"] = black, ["whiteStones"] = white,
                 ["blackCaptures"] = core?.BlackCaptures ?? 0, ["whiteCaptures"] = core?.WhiteCaptures ?? 0,
                 ["blackConfirmed"] = core != null && core.HasConfirmed(GoSide.Black), ["whiteConfirmed"] = core != null && core.HasConfirmed(GoSide.White),
@@ -386,6 +395,8 @@ namespace RevGame.Pvp
                 ["peers"] = peers, ["peerCount"] = peers.Count, ["lanConnected"] = service.Lan?.IsConnected ?? false,
                 ["lanDiscovering"] = service.Lan?.IsDiscovering ?? false, ["lanSearching"] = service.Lan?.IsSearching ?? false,
                 ["lanAnnouncementError"] = service.Lan?.AnnouncementError ?? string.Empty, ["lanStatus"] = service.Lan?.Status ?? string.Empty,
+                ["lanBridgeReady"] = service.Lan?.BridgeReady ?? false, ["lanBridgePending"] = service.Lan?.BridgePending ?? false,
+                ["lanViaBridge"] = service.Lan?.UsesBridge ?? false,
                 ["incomingPeerId"] = service.Lan?.IncomingInvitation?.Id ?? string.Empty,
                 ["incomingPeerName"] = service.Lan?.IncomingInvitation?.Name ?? string.Empty,
                 ["pvpDomain"] = RevScope.IsActive(GameDomain.Pvp), ["logicCount"] = RevLogic.Count,

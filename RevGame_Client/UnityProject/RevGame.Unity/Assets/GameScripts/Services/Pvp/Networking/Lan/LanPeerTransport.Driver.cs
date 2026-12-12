@@ -207,7 +207,7 @@ namespace RevGame.Pvp.Networking
                 packet.target != LocalId || packet.ticket != _ticket)
             {
                 // 陌生连接不能消耗邀请本身：房主仍监听，真正的受邀者可继续在原超时内连接。
-                if (IsHost && !IsConnected)
+                if (IsHost && !IsConnected && _driver.IsCreated)
                 {
                     _driver.Disconnect(_connection);
                     _connection = default;
@@ -252,7 +252,7 @@ namespace RevGame.Pvp.Networking
             IsConnected = true;
             IncomingInvitation = null;
             LastError = string.Empty;
-            Status = "已与 " + _expectedPeer.Name + " 建立局域网直连";
+            Status = "已与 " + _expectedPeer.Name + (UsesBridge ? " 通过局域网桥连接" : " 建立局域网直连");
             Changed?.Invoke();
             Connected?.Invoke(IsHost);
         }
@@ -322,6 +322,7 @@ namespace RevGame.Pvp.Networking
             IsHost = false;
             Status = status;
             _nextAnnounce = 0;
+            _nextBridgeHello = 0;
             if (notify)
             {
                 LastError = status;

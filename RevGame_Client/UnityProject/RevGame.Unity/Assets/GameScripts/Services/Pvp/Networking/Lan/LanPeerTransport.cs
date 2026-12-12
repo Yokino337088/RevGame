@@ -12,9 +12,9 @@ using UnityEngine;
 namespace RevGame.Pvp.Networking
 {
     /// <summary>
-    /// 两名同网玩家的直连通信：UDP 只发现设备与传递邀请，落子消息由 Unity 官方 Transport 可靠有序传输。
+    /// 原生端通过 UDP 发现和邀请、UTP 传输对局。网页跨端对局通过同一局域网内的 WebSocket 桥传递这些消息。
     /// 邀请者监听临时端口，受邀者连接它；这里的“房主”只是连接角色，不代替共享 GoCore 裁决围棋规则。
-    /// 所有入口必须在主线程调用，由 PvP Logic 每帧 Poll；没有后台线程、Task 或第二个全局更新宿主。
+    /// 业务入口由主线程 Poll 推进，桥接通道只收发字节，握手和业务消息都在轮询期间处理。
     /// 退出 PvP 的所有者必须 Dispose，释放 Socket 与 UTP 原生内存，离线模式不会持有这些资源。
     /// </summary>
     public sealed partial class LanPeerTransport : IDisposable
@@ -49,6 +49,8 @@ namespace RevGame.Pvp.Networking
         private readonly List<(string Id, IPAddress Address, int Port)> _expiredEndpoints = new List<(string, IPAddress, int)>();
         /// <summary>广播发现请求时使用的端点集合。</summary>
         private readonly List<IPEndPoint> _broadcasts = new List<IPEndPoint>();
+        /// <summary>广播网卡对应的 IPv4 网段和掩码，只接收同网段的桥接信标。</summary>
+        private readonly List<(byte[] Prefix, byte[] Mask)> _localNetworks = new List<(byte[], byte[])>();
         /// <summary>已编码、等待发送到对端的业务消息。</summary>
         private readonly Queue<byte[]> _outbox = new Queue<byte[]>();
         /// <summary>发现数据报的接收缓冲，容量与单包上限一致。</summary>
@@ -102,8 +104,8 @@ namespace RevGame.Pvp.Networking
         public bool IsConnected { get; private set; }
         /// <summary>标记是否主方。</summary>
         public bool IsHost { get; private set; }
-        /// <summary>判断此刻是否处于发现中状态。</summary>
-        public bool IsDiscovering => _control != null && !_disposed;
+        /// <summary>原生监听或网页桥接已经开启。网页首次登记完成前，用 BridgePending 区分等待和就绪。</summary>
+        public bool IsDiscovering => !_disposed && (_control != null || _bridge != null || _retryBrowser);
         /// <summary>是否正在主动查询和展示设备。只接收邀请的一端仍使用同一个控制端口宣告身份。</summary>
         public bool IsSearching => IsDiscovering && !_listenOnly;
         /// <summary>读取当前状态，由所属对象在状态变化时更新。</summary>
@@ -130,14 +132,9 @@ namespace RevGame.Pvp.Networking
             _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        /// <summary>打开 UDP 发现与邀请端口，开始本轮低频宣告。启动失败时归还套接字和系统接收能力。</summary>
-        public bool StartDiscovery(string displayName, out string reason, bool listenOnly = false)
+        /// <summary>原生端打开 UDP 发现端口，网页连接同网桥。仅恢复已授权的空闲会话时允许等待稍后上线的桥。</summary>
+        public bool StartDiscovery(string displayName, out string reason, bool listenOnly = false, bool resumeListener = false)
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            reason = WebDiscoveryUnavailable;
-            LastError = Status = reason;
-            return false;
-#else
             if (_disposed || IsDiscovering)
             {
                 reason = _disposed ? "局域网连接已释放，请重新进入该模式。" : "已经在搜索局域网设备。";
@@ -145,6 +142,10 @@ namespace RevGame.Pvp.Networking
             }
             _name = SanitizeName(displayName);
             _listenOnly = listenOnly;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _retryBrowser = listenOnly && resumeListener;
+            return BeginBrowserDiscovery(out reason);
+#else
             try
             {
                 // 发现端口允许同机多实例共享；邀请回复走每实例独占的临时端口，避免操作系统随机投递邀请。
@@ -180,7 +181,10 @@ namespace RevGame.Pvp.Networking
         {
             try
             {
-                RefreshBroadcasts();
+                if (_control != null)
+                {
+                    RefreshBroadcasts();
+                }
             }
             catch (Exception error) when (error is SocketException || error is NetworkInformationException || error is NotSupportedException)
             {
@@ -189,10 +193,12 @@ namespace RevGame.Pvp.Networking
             }
             _name = SanitizeName(displayName);
             _listenOnly = false;
+            _nextBridgeHello = 0;
+            _bridgeRetryAt = 0;
             _nextAnnounce = 0;
             if (_expectedPeer == null)
             {
-                Status = "正在搜索同一局域网内的玩家";
+                Status = BridgePending && _control == null ? "正在连接局域网桥" : "正在搜索同一局域网内的玩家";
                 LastError = string.Empty;
             }
             Changed?.Invoke();
@@ -224,7 +230,12 @@ namespace RevGame.Pvp.Networking
                 reason = "对方正在处理邀请或对局。";
                 return false;
             }
-            if (!OpenDriver(true, null, 0, out reason))
+            if (peer.ViaBridge && !BridgeReady)
+            {
+                reason = "局域网桥尚未就绪，请稍后重新搜索";
+                return false;
+            }
+            if (!peer.ViaBridge && !OpenDriver(true, null, 0, out reason))
             {
                 return false;
             }
@@ -240,7 +251,7 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
-        /// <summary>必须来自玩家明确接受/拒绝按钮。接受后连接邀请者的 UTP 临时端口，双方完成票据握手才算连接成功。</summary>
+        /// <summary>仅在明确接受后建立 UTP 或桥接握手，拒绝则释放本轮邀请票据。</summary>
         public bool ReplyInvitation(bool accept, out string reason)
         {
             if (IncomingInvitation == null || _expectedPeer == null || _acceptedInvitation || Now >= _deadline)
@@ -257,7 +268,12 @@ namespace RevGame.Pvp.Networking
                 reason = string.Empty;
                 return true;
             }
-            if (!OpenDriver(false, _expectedPeer.Address, _transportPort, out reason))
+            if (UsesBridge && !BridgeReady)
+            {
+                reason = "局域网桥已经断开，请重新搜索";
+                return false;
+            }
+            if (!UsesBridge && !OpenDriver(false, _expectedPeer.Address, _transportPort, out reason))
             {
                 SendControl("decline", _expectedPeer, _ticket);
                 ResetConnection(reason, true);
@@ -268,7 +284,12 @@ namespace RevGame.Pvp.Networking
             IncomingInvitation = null;
             _deadline = Now + _options.ConnectTimeoutSeconds;
             SendControl("accept", _expectedPeer, _ticket);
-            Status = "对方已受邀，正在建立局域网直连";
+            if (UsesBridge)
+            {
+                // 可靠通道先发送明确接受，再按原协议发送身份票据，房主回 welcome 后才交接。
+                QueueAuthentication();
+            }
+            Status = UsesBridge ? "已接受邀请，正在核对桥接会话" : "对方已受邀，正在建立局域网直连";
             Changed?.Invoke();
             reason = string.Empty;
             return true;
@@ -285,7 +306,7 @@ namespace RevGame.Pvp.Networking
             ResetConnection("已取消邀请，可以重新选择玩家", false);
         }
 
-        /// <summary>接受到本地有界队列不等于对手已落子；围棋服务仍需按自己的回合序号校验与确认消息。</summary>
+        /// <summary>将待发内容交给直连或桥接的有界队列，业务层仍需核对对手收到的回合序号。</summary>
         public bool Send(string payload, out string reason)
         {
             if (!IsConnected || string.IsNullOrEmpty(payload))
@@ -326,6 +347,7 @@ namespace RevGame.Pvp.Networking
             }
             ReceiveDatagrams(_discovery);
             ReceiveDatagrams(_control);
+            PollBridge(Now);
             if (!IsDiscovering)
             {
                 return;
@@ -333,7 +355,10 @@ namespace RevGame.Pvp.Networking
             double now = Now;
             if (now >= _nextAnnounce)
             {
-                Broadcast();
+                if (_control != null)
+                {
+                    Broadcast();
+                }
                 // 空闲宣告节奏低于主动查找，但必须早于设备记录过期，防止对方列表反复消失。
                 double interval = _listenOnly ? Math.Max(_options.AnnounceSeconds,
                     Math.Min(_options.AnnounceSeconds * 3, _options.PeerExpirySeconds * 0.5)) : _options.AnnounceSeconds;
@@ -365,6 +390,9 @@ namespace RevGame.Pvp.Networking
                 SendControl("cancel", _expectedPeer, _ticket);
             }
             _disposed = true;
+            _bridge?.Dispose();
+            _bridge = null;
+            BridgeReady = false;
             Changed = null;
             Connected = null;
             PayloadReceived = null;
@@ -374,6 +402,7 @@ namespace RevGame.Pvp.Networking
             _peers.Clear();
             _observedEndpoints.Clear();
             _broadcasts.Clear();
+            _localNetworks.Clear();
         }
 
         /// <summary>对战会话读取的当前时刻，由当前实例提供。</summary>

@@ -6,16 +6,13 @@ namespace RevGame.Pvp.Networking
     /// <summary>发现会话持有的系统接收能力。启用发生在打开套接字时，停用与会话释放成对。</summary>
     public sealed partial class LanPeerTransport
     {
-        /// <summary>公开给联机页面的 Web 能力边界。此页使用的 UDP 协议需要原生套接字。</summary>
-        internal const string WebDiscoveryUnavailable = "网页版无法收发同网设备的 UDP 广播。请用 Windows 或安卓客户端进行局域网直连。";
-
-        /// <summary>当前运行环境能否创建原生 UDP 发现会话。Unity 编辑器始终走本机能力。</summary>
+        /// <summary>网页使用浏览器 WebSocket，实际就绪与否由本轮局域网桥握手决定。</summary>
         internal static bool SupportsDiscovery
         {
             get
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
-                return false;
+                return LanBridgeChannel.BrowserSupported;
 #else
                 return true;
 #endif
@@ -41,7 +38,9 @@ namespace RevGame.Pvp.Networking
         {
             get
             {
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_WEBGL && !UNITY_EDITOR
+                return "同网电脑需启动 RevGame 局域网桥，请使用桥接链接。";
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
                 return "若 Windows 弹出防火墙提示，请允许专用网络。";
 #elif UNITY_ANDROID && !UNITY_EDITOR
                 return "请保持 RevGame 在前台，并连接同一 Wi‑Fi。";

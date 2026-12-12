@@ -68,6 +68,7 @@ namespace RevGame.Pvp.Networking
         private void RefreshBroadcasts()
         {
             _broadcasts.Clear();
+            _localNetworks.Clear();
             if (_options.LoopbackOnly)
             {
                 // 两个同进程测试端点必须从同一地址冻结邀请。消息仍通过操作系统回环网络传递。
@@ -94,10 +95,13 @@ namespace RevGame.Pvp.Networking
                     }
                     byte[] ip = address.Address.GetAddressBytes();
                     byte[] mask = address.IPv4Mask.GetAddressBytes();
+                    var prefix = new byte[4];
                     for (int index = 0; index < ip.Length; index++)
                     {
+                        prefix[index] = (byte)(ip[index] & mask[index]);
                         ip[index] = (byte)(ip[index] | ~mask[index]);
                     }
+                    _localNetworks.Add((prefix, mask));
                     AddBroadcast(new IPAddress(ip));
                 }
             }
@@ -162,9 +166,21 @@ namespace RevGame.Pvp.Networking
             AnnouncementError = sentOnLan ? string.Empty : lastFailure;
         }
 
-        /// <summary>发送控制。</summary>
+        /// <summary>仅沿邀请选定的路线投递控制包。桥接对端由桥按会话编号路由，禁止回落 UDP。</summary>
         private void SendControl(string kind, LanPeerInfo peer, string ticket)
         {
+            if (peer?.ViaBridge == true)
+            {
+                var control = new WirePacket
+                {
+                    version = ProtocolVersion, kind = kind, id = LocalId, target = peer.Id, ticket = ticket
+                };
+                if (_bridge?.Send(_utf8.GetBytes(JsonUtility.ToJson(control))) != true)
+                {
+                    LastError = "局域网桥发送失败，请重新搜索";
+                }
+                return;
+            }
             if (_control == null || peer == null || !IPAddress.TryParse(peer.Address, out IPAddress address))
             {
                 return;
@@ -238,6 +254,11 @@ namespace RevGame.Pvp.Networking
             {
                 return;
             }
+            if (packet.kind == "web-bridge")
+            {
+                ReceiveBridgeNotice(remote);
+                return;
+            }
             if (packet.kind == "hello")
             {
                 bool broadcast = string.IsNullOrEmpty(packet.target);
@@ -263,7 +284,7 @@ namespace RevGame.Pvp.Networking
                 return;
             }
             string remoteAddress = remote.Address.ToString();
-            bool matchesInvitation = _expectedPeer != null && _expectedPeer.Id == packet.id &&
+            bool matchesInvitation = _expectedPeer != null && !_expectedPeer.ViaBridge && _expectedPeer.Id == packet.id &&
                 _expectedPeer.Address == remoteAddress && _expectedPeer.ControlPort == remote.Port;
             if (packet.kind == "invite")
             {
@@ -275,7 +296,7 @@ namespace RevGame.Pvp.Networking
                     Now - seen <= _options.PeerExpirySeconds)
                 {
                     LanPeerInfo peer = _peers.Find(item => item.Id == packet.id);
-                    if (peer != null)
+                    if (peer != null && !peer.ViaBridge)
                     {
                         LanPeerInfo route = CopyPeer(peer);
                         route.Address = remoteAddress;
@@ -307,6 +328,10 @@ namespace RevGame.Pvp.Networking
         private LanPeerInfo ObservePeer(DiscoveryPacket packet, IPEndPoint remote, bool directed)
         {
             LanPeerInfo peer = _peers.Find(item => item.Id == packet.id);
+            if (peer?.ViaBridge == true)
+            {
+                return null;
+            }
             double now = Now;
             var endpoint = (packet.id, remote.Address, remote.Port);
             if (_observedEndpoints.Count >= MaxObservedEndpoints && !_observedEndpoints.ContainsKey(endpoint))
@@ -373,10 +398,10 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>保存一条来访邀请，按同一票据处理重发，连接双方仍需完成原有的 UTP 校验。</summary>
+        /// <summary>保存来访邀请并按票据处理重发。只有原生直连需要临时端口，两条路线均需核对票据。</summary>
         private void HandleInvitation(DiscoveryPacket packet, LanPeerInfo peer)
         {
-            if (packet.transportPort < 1 || packet.transportPort > 65535)
+            if (!peer.ViaBridge && (packet.transportPort < 1 || packet.transportPort > 65535))
             {
                 return;
             }
@@ -416,6 +441,7 @@ namespace RevGame.Pvp.Networking
             return new LanPeerInfo
             {
                 Id = peer.Id,
+                ViaBridge = peer.ViaBridge,
                 Name = peer.Name,
                 DeviceName = peer.DeviceName,
                 DeviceModel = peer.DeviceModel,

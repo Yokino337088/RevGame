@@ -87,6 +87,17 @@ jobs:
         with:
           # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
           dotnet-version: '8.0.x'
+      # 在隔离环回端口验证真实桥和二进制消息，两端分别充当唯一主动搜索者。
+      - name: 网页与原生端单边搜索、邀请及断线清理
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          dotnet build tools/RevGameLanBridge -c Release
+          dotnet build tools/RevGameLanBridgeChecks -c Release
+          dotnet tools/RevGameLanBridge/bin/Release/net8.0/RevGameLanBridge.dll --lan-ip 127.0.0.1 &
+          bridge_pid=$!
+          trap 'kill "$bridge_pid" 2>/dev/null || true' EXIT
+          dotnet tools/RevGameLanBridgeChecks/bin/Release/net8.0/RevGameLanBridgeChecks.dll
       # 对本轮提交范围执行适用版本的 RevPolicy。
       - name: 检查提交涉及的资产和代码
         # 以下变量只供这个步骤及其启动的程序读取。

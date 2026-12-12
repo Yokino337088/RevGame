@@ -43,7 +43,7 @@ namespace RevGame.Pvp
             var options = new LanPeerOptions(config.discoveryPort, config.announceSeconds, config.peerExpirySeconds,
                 config.invitationTimeoutSeconds, config.connectTimeoutSeconds);
             var listener = new LanPeerTransport(options);
-            if (listener.StartDiscovery(LobbyLanNickname, out string reason, listenOnly: true))
+            if (listener.StartDiscovery(LobbyLanNickname, out string reason, listenOnly: true, resumeListener: true))
             {
                 _lobbyLan = listener;
             }

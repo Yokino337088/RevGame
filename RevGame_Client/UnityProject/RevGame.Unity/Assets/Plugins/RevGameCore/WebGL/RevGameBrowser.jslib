@@ -1,5 +1,85 @@
 // 把托管退出请求发到这次 Unity 实例的画布，网页模板拥有 Player 的清理与关闭权。
 mergeInto(LibraryManager.library, {
+    // 网页连接按 Unity 实例分配编号，退出对局后清空回调和排队帧。
+    $RevLanSockets: { next: 1, entries: {} },
+
+    // 只查询浏览器能力，实际网络请求沿玩家授权入口建立。
+    RevLanSupported: function () {
+        return typeof WebSocket === "function" && typeof URL === "function" ? 1 : 0;
+    },
+
+    // 只连接实际桥接服务的固定端口和路径。公开试玩页默认使用本机，同网其它浏览器用桥打印的入口链接。
+    RevLanOpen__deps: ["$RevLanSockets"],
+    RevLanOpen: function () {
+        try {
+            var address = new URL(window.location.href).searchParams.get("lanBridge") || "127.0.0.1";
+            var parts = address.split(".");
+            if (parts.length !== 4 || !parts.every(function (s) {
+                return /^(0|[1-9][0-9]{0,2})$/.test(s) && Number(s) <= 255;
+            })) return 0;
+            var a = Number(parts[0]), b = Number(parts[1]);
+            if (!(address === "127.0.0.1" || a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+                  (a === 192 && b === 168))) return 0;
+
+            var ws = new WebSocket("ws://" + address + ":47780/revgame/lan/v1", "revgame-lan-v1");
+            var id = RevLanSockets.next++;
+            var entry = { socket: ws, frames: [], closed: false };
+            RevLanSockets.entries[id] = entry;
+            ws.binaryType = "arraybuffer";
+            ws.onmessage = function (event) {
+                if (!(event.data instanceof ArrayBuffer) || !event.data.byteLength ||
+                    event.data.byteLength > 16384 || entry.frames.length >= 64) {
+                    entry.closed = true;
+                    ws.close();
+                    return;
+                }
+                entry.frames.push(new Uint8Array(event.data));
+            };
+            ws.onclose = ws.onerror = function () { entry.closed = true; };
+            return id;
+        } catch (error) {
+            return 0;
+        }
+    },
+
+    // -2 为等待连接，-1 为断开，0 为已连但暂无包，正值为写入托管缓冲的字节数。
+    RevLanRead__deps: ["$RevLanSockets"],
+    RevLanRead: function (handle, destination, capacity) {
+        var entry = RevLanSockets.entries[handle];
+        if (!entry || entry.closed) return -1;
+        if (entry.socket.readyState !== WebSocket.OPEN) return -2;
+        if (entry.frames.length === 0) return 0;
+        var frame = entry.frames.shift();
+        if (frame.length > capacity) return -1;
+        HEAPU8.set(frame, destination);
+        return frame.length;
+    },
+
+    // 发送使用独立副本，防止 Wasm 缓冲复用后污染尚未发出的棋步。
+    RevLanSend__deps: ["$RevLanSockets"],
+    RevLanSend: function (handle, source, length) {
+        var entry = RevLanSockets.entries[handle];
+        if (!entry || entry.closed || entry.socket.readyState !== WebSocket.OPEN ||
+            length <= 0 || length > 16384 || entry.socket.bufferedAmount > 1048576) return 0;
+        try {
+            entry.socket.send(HEAPU8.slice(source, source + length));
+            return 1;
+        } catch (error) {
+            return 0;
+        }
+    },
+
+    // 先断开旧实例回调，避免浏览器晚到的关闭通知影响重进后的连接。
+    RevLanClose__deps: ["$RevLanSockets"],
+    RevLanClose: function (handle) {
+        var entry = RevLanSockets.entries[handle];
+        if (!entry) return;
+        delete RevLanSockets.entries[handle];
+        entry.socket.onmessage = entry.socket.onclose = entry.socket.onerror = null;
+        entry.frames.length = 0;
+        entry.socket.close();
+    },
+
     // 唯一的网页 Key 控件只在 Agent 面板打开时存活，生命周期与 Unity 面板配对。
     $RevGameAgentKey: { input: null },
 

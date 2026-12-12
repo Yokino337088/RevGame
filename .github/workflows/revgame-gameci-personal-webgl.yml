@@ -45,6 +45,30 @@ jobs:
       # 从 Actions Secrets 提供 Unity 账号的激活口令。
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
+  # 同一源码的 Windows 桥独立归档，玩家在局域网内只需启动一份，Pages 目录只发布网页。
+  lan-bridge:
+    name: 生成局域网桥 Windows x64
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 发布独立运行的桥接程序
+        run: >-
+          dotnet publish tools/RevGameLanBridge/RevGameLanBridge.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=None -o "${{ runner.temp }}/lan-bridge"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RevGame-LAN-Bridge-win-x64
+          path: ${{ runner.temp }}/lan-bridge/RevGameLanBridge.exe
+          if-no-files-found: error
+
   # 用正式 WebGL 产物收集 Chromium 的实际启动证据。
   browser-smoke:
     # 使用 WebGL 正式构建的产物，因此先等待它完成。

@@ -23,12 +23,14 @@ namespace RevGame.Pvp
         [RevBind("state")] private Text _state;
         /// <summary>允许或撤回大厅发现的入口提示。</summary>
         [RevBind("presence/label")] private Text _presenceLabel;
-        /// <summary>开始主动发现的按钮，不能创建原生 UDP 的平台禁用此入口。</summary>
+        /// <summary>使用平台的发现通道，网页通过同网桥接入。</summary>
         [RevBind("search")] private Button _searchButton;
         /// <summary>空闲宣告与接收邀请的按钮，只在支持发现的平台可用。</summary>
         [RevBind("presence")] private Button _presenceButton;
-        /// <summary>本次页面显示的空闲接收授权，成功打开原生发现后才保存。</summary>
+        /// <summary>本次页面显示的空闲接收授权，成功打开原生发现或收到网页登记回执后才保存。</summary>
         private bool _presenceAllowed;
+        /// <summary>首次打开网页接收时，先等真实桥接回执再保存本机授权。</summary>
+        private bool _waitingForBridge;
         /// <summary>已显示的搜索数量，-1 表示界面尚未落屏。</summary>
         private int _shownPeerCount = -1;
         /// <summary>已显示的网络状态，用于判断同值刷新。</summary>
@@ -93,6 +95,7 @@ namespace RevGame.Pvp
             _shownPeerCount = -1;
             _shownSearchStatus = null;
             _shownLanError = null;
+            _waitingForBridge = false;
             _presenceAllowed = LanPeerTransport.SupportsDiscovery && PvpService.LobbyLanAllowed;
             RefreshPresenceLabel();
             _nickname.text = _presenceAllowed || string.IsNullOrEmpty(Service.Nickname) ? PvpService.LobbyLanNickname : Service.Nickname;
@@ -119,7 +122,7 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>原生客户端开始主动查询。Web 不会通过无效搜索触发持久授权。</summary>
+        /// <summary>按玩家操作开始主动查询，网页由浏览器提示本地网络权限。</summary>
         [RevButtonClick("search")]
         private void Search()
         {
@@ -146,8 +149,9 @@ namespace RevGame.Pvp
             {
                 return;
             }
-            if (_presenceAllowed)
+            if (_presenceAllowed || _waitingForBridge)
             {
+                _waitingForBridge = false;
                 _presenceAllowed = false;
                 PvpService.SetLobbyLanPermission(false, _nickname.text);
                 if (Service.Lan?.IsSearching != true && Service.Lan?.IsConnected != true)
@@ -161,7 +165,8 @@ namespace RevGame.Pvp
                 {
                     Service.StartLan(_nickname.text, loopbackOnly: false, listenOnly: true);
                 }
-                _presenceAllowed = Service.Lan?.IsDiscovering == true;
+                _waitingForBridge = Application.platform == RuntimePlatform.WebGLPlayer && Service.Lan?.BridgePending == true;
+                _presenceAllowed = !_waitingForBridge && Service.Lan?.IsDiscovering == true;
                 if (_presenceAllowed)
                 {
                     PvpService.SetLobbyLanPermission(true, _nickname.text);
@@ -176,7 +181,8 @@ namespace RevGame.Pvp
         {
             if (_presenceLabel != null)
             {
-                _presenceLabel.text = !LanPeerTransport.SupportsDiscovery ? "网页版不支持同网发现"
+                _presenceLabel.text = !LanPeerTransport.SupportsDiscovery ? "当前平台不支持同网发现"
+                    : _waitingForBridge ? "取消连接局域网桥"
                     : _presenceAllowed ? "撤回空闲接收邀请权限" : "允许空闲时接收邀请";
             }
         }
@@ -208,13 +214,23 @@ namespace RevGame.Pvp
             }
 #endif
             LanPeerTransport lan = Service.Lan;
+            if (_waitingForBridge && lan?.BridgePending != true)
+            {
+                _waitingForBridge = false;
+                _presenceAllowed = lan?.BridgeReady == true;
+                if (_presenceAllowed)
+                {
+                    PvpService.SetLobbyLanPermission(true, _nickname.text);
+                }
+                RefreshPresenceLabel();
+            }
             IReadOnlyList<LanPeerInfo> peers = lan?.IsSearching == true ? lan.Peers : null;
             int count = peers?.Count ?? 0;
             string searchStatus = lan == null ? null : Service.Status;
             string networkError = lan == null || string.IsNullOrEmpty(lan.AnnouncementError) ? lan?.LastError : lan.AnnouncementError;
             if (_shownPeerCount != count || _shownSearchStatus != searchStatus || _shownLanError != networkError)
             {
-                string text = !LanPeerTransport.SupportsDiscovery ? LanPeerTransport.WebDiscoveryUnavailable
+                string text = !LanPeerTransport.SupportsDiscovery ? "当前平台不支持同网发现"
                     : lan == null ? "点击搜索查看同网设备，或开启空闲接收邀请。"
                     : count == 0 ? searchStatus
                     : "已发现 " + count + " 台设备 · 点击发送邀请\n" + searchStatus;

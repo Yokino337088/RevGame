@@ -4,6 +4,14 @@
 
 [**🎮 在浏览器试玩围棋大作战**](https://yokino337088.github.io/RevGame/)
 
+### 🌐 网页和 Windows、安卓在同一局域网下联机
+
+1. **在同网的一台电脑上启动一份桥。** 使用包含桥接功能的同版网页和客户端。从 [WebGL 正式包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-webgl.yml) 对应构建下载 `RevGame-LAN-Bridge-win-x64`，解压运行 `RevGameLanBridge.exe`，保持窗口打开。开发者也可在仓库根目录用 .NET 8 SDK 执行 `dotnet run --project tools/RevGameLanBridge`。多网卡时可在命令末尾追加 `-- --lan-ip 192.168.1.20`，地址换成这台电脑的实际私网 IPv4。
+2. **打开桥接窗口打印的网页链接。** 在这台电脑上选「同机网页入口」，其他设备选带 `?lanBridge=...` 的「同网网页入口」。推荐使用新版 Chrome，按提示允许[访问本地网络](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)。Windows 和安卓游戏会自动识别同网桥。
+3. **只需一方搜索。** 在「局域网联机」开启「允许空闲时接收邀请」，保持游戏在前台大厅或局域网页。另一方点「搜索同网设备」，选择昵称发出邀请。网页和原生客户端都能当邀请方。受邀者点接受后才建立对局。
+
+桥接使用明文 WebSocket，仅适合可信私网。请允许专用网络内的 TCP 47780 和 UDP 47779 发现消息，避开启用了设备隔离的访客网络。Windows 和安卓互相直连时无需桥接程序。 [接入说明与排查](https://github.com/Yokino337088/RevGame/wiki/局域网01-两台设备怎样找到彼此)
+
 <a name="qq-group"></a>
 
 ### 如有更多的问题，欢迎加群讨论

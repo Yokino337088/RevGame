@@ -56,5 +56,7 @@ namespace RevGame.Pvp.Networking
         internal double SeenAt;
         /// <summary>当前展示路线已经给本机发过定向回复，普通广播仅在换路或过期时替代它。</summary>
         internal bool HasDirectedReply;
+        /// <summary>这条路线是否来自本次局域网桥接会话，邀请后随身份一起冻结。</summary>
+        public bool ViaBridge { get; internal set; }
     }
 }

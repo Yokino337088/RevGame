@@ -381,7 +381,7 @@ namespace RevGame.Pvp
             var options = new LanPeerOptions(Config.discoveryPort, Config.announceSeconds, Config.peerExpirySeconds,
                 Config.invitationTimeoutSeconds, Config.connectTimeoutSeconds, loopbackOnly);
             AttachLan(new LanPeerTransport(options));
-            if (!Lan.StartDiscovery(Nickname, out string reason, listenOnly))
+            if (!Lan.StartDiscovery(Nickname, out string reason, listenOnly, resumeListener: listenOnly && LobbyLanAllowed))
             {
                 Status = reason;
             }
@@ -391,7 +391,7 @@ namespace RevGame.Pvp
             }
             Revision++;
         }
-        /// <summary>新搜索与大厅接管共用同一套状态和 UTP 消息回调。</summary>
+        /// <summary>新搜索与大厅接管共用同一套状态、直连和桥接消息回调。</summary>
         private void AttachLan(LanPeerTransport transport)
         {
             Lan = transport;
@@ -433,7 +433,7 @@ namespace RevGame.Pvp
             }
             return accepted;
         }
-        // UTP 握手成功后声明围棋规则和决斗能力。业务 Connected 仍要等双方校验。
+        /// <summary>直连或桥接握手成功后声明围棋规则和决斗能力。业务连接仍须等待双方校验。</summary>
         private void OnLanConnected(bool isHost)
         {
             MySide = isHost ? GoSide.Black : GoSide.White;
@@ -464,7 +464,7 @@ namespace RevGame.Pvp
                     WhiteName = MySide == GoSide.White ? Nickname : CleanName(message.name);
                     NewGame();
                     Connected = true;
-                    Status = "局域网直连成功 · 黑先白后";
+                    Status = Lan.UsesBridge ? "局域网桥接成功 · 黑先白后" : "局域网直连成功 · 黑先白后";
                     return;
                 }
                 if (!_lanHello || Core == null)
