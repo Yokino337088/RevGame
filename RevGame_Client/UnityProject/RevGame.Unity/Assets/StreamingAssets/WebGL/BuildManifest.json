@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-12 08:43:39",
+  "buildTime": "2026-12-12 11:08:22",
   "integrityVersion": 1,
-  "mainSha256": "e5897c2de91702fe4d153fd36a95e2c7eff8b6c75239860722c863db402cdbc1",
-  "mainManifestSha256": "b54a3e3917d0e8da9191b42bf33a2863ac50a44ea54ecd3c9038397bbbb25ba1",
+  "mainSha256": "c055b5946425bffaf068cb9f2e7726c7e063c0de7ceec9934e369cc97aa69a50",
+  "mainManifestSha256": "ab4b2b03f4b066ce7ed7330cd7fd25ef111051d69e5fba905cfc4ca0d4f004a7",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -631,10 +631,10 @@
     },
     {
       "name": "endless_arena",
-      "size": 6235489,
-      "hash": "1e874dd20e261caea56d87e30cdb3405",
-      "sha256": "43827d1b08b6bab8cca0f9e0d62d2c93398e505892c6432879c5dfca2c0b824d",
-      "manifestSha256": "a0211583d2ed8a843e9847b08559400bdef5ae72f8735014030664a25bcb5563"
+      "size": 30553675,
+      "hash": "56e2d61f79cb6748a87658ca5bc8f869",
+      "sha256": "879fac1067ab1a1384741501814f16c6c3286f13577fe33293dd22517970394b",
+      "manifestSha256": "52181c9e15e71ca6a325bad5d9a937a4d33b3d392ae1529e9d993057288ecdba"
     },
     {
       "name": "font_cjk",
@@ -655,7 +655,7 @@
       "size": 18391,
       "hash": "10e108f393107871b3db335b12b3553e",
       "sha256": "ad5b168982fa03999755be548633d7ff47275a3f4e969fcbb35f93ad406de7fa",
-      "manifestSha256": "00f6d34e216057962ab83abf83200e39eaa01f03c957367d914dede63f127b9c"
+      "manifestSha256": "3fe138e3e71dba888477a3424d68f067707628aa6c48aea550dc422b852cff9d"
     },
     {
       "name": "lobby_cottage",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 214068,
-      "hash": "bfc1a00b20fbaa6b72d4d4a38a2070b1",
-      "sha256": "c8fe940451890d8a24fa4fee3b02e7861155ca66236c4b67625c4b4713d38c58",
-      "manifestSha256": "c7e86c0d524322e2d9023420bbd577ed901fc6a7fa1cfc0fb251eac0bb23f4c1"
+      "size": 218470,
+      "hash": "892f55ee1dea18984d08916b13e6469c",
+      "sha256": "e349d39d5e510439bf8840aa6a1db7aba0db924c6c776327065d7b28fc14108f",
+      "manifestSha256": "e8e9a0631c587e114ea77d582c4d55d58952838eeda42cf414eb924ca6a8db6c"
     },
     {
       "name": "ui_chapters_shared",
@@ -743,10 +743,10 @@
     },
     {
       "name": "ui_endless",
-      "size": 4792341,
-      "hash": "d6f4030f98c09a53837064f668969173",
-      "sha256": "81ba9a5c50c87da2aa140329093531d94bc48868c1ad8766950cb23e95f28962",
-      "manifestSha256": "045b5e0aba8b049ecf16b881ba20c7ecd5c245bb9870e9beb2707ddff16e9213"
+      "size": 4792515,
+      "hash": "6c283c444c108f5a2975215830e39e43",
+      "sha256": "0ffd5a34ea85754b3d8e0111723071d6aee5b78704fd0601c1d0c6b2c31a1739",
+      "manifestSha256": "e98db909f7731e9f0c3fee23f962300595420abd7a76eda0ea00d37af6446123"
     },
     {
       "name": "ui_items",
@@ -774,14 +774,14 @@
       "size": 13737,
       "hash": "af90dd9f14c5275d6f561362ad79bf57",
       "sha256": "c82d215e8dd4c21431b1b440d8618f6cc9997cd145d5060219bcfb91a00fe8ca",
-      "manifestSha256": "a766a3a37be8402eb7c5f9f8c81abe3ab607f7f2e16383339fe02648faf6ffcb"
+      "manifestSha256": "0313e75c9a5d6211020441ae0392c15ff8a0fdb4fa7ffee7c84d6e1e44f70be3"
     },
     {
       "name": "ui_pvp",
       "size": 28133,
       "hash": "cea42d9c7bd36d74b079e4ad66f0678e",
       "sha256": "be3ad75bfedd0e6f0b96d8be2e4ad6ba91c985e2840e22eb8609a9fd40c7ccfe",
-      "manifestSha256": "1ba269f3ead12513d9f2fbaa8c3821718f27b7f5e14e9acb8c732d6c8e100414"
+      "manifestSha256": "abf50525124bab8affafb9eb8f0df3bce3c4f4e43199be94a613976a75fb626d"
     },
     {
       "name": "ui_pvp_duelhud",
@@ -802,7 +802,7 @@
       "size": 8050,
       "hash": "442f251e0fbcd86f52d128ed5042d84c",
       "sha256": "fd2eb48c6f8660263a607a6709e9ef11bc3f6b3e1adc81acccb81460e23a9c42",
-      "manifestSha256": "3fea4a0fa691fb6503a20eb16835ef421e0f93261c3c25a0d1b1150faeb94eaa"
+      "manifestSha256": "de1e3189f8f0ff107d52652d00a6ca24be94dee4bdaad1dbb0d4aca8652110b4"
     },
     {
       "name": "ui_settings",
@@ -882,5 +882,5 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "66b593ae51e04aa784229d67405c3ed4e29981eddc574ee95605f9c96e731da8"
+  "revGameResourceInput": "e063b0b4be40d043acf830ef9e340c10d736d823e962c4c4d1e198e429d5bbfd"
 }
