@@ -68,6 +68,9 @@ namespace RevGame.UI
         /// <summary>本次过场取得的填充 Sprite 副本，和租约一并释放。</summary>
         private Sprite _packedFill;
 
+        /// <summary>过场底图完全不透明时可停止大厅绘制，开始淡出后立即让下方场景重新参与渲染。</summary>
+        internal bool IsOpaque => _cover != null && _cover.alpha >= 1f;
+
         /// <summary>只绑定当前预制体的控制和排版，资源等待交给打开过程。</summary>
         protected override void OnBindView()
         {

@@ -169,11 +169,12 @@ namespace RevGame.View
                 _backgroundBoard.StoryPresentationHidden = false;
             }
         }
-        /// <summary>在渲染前对齐棋盘与背景。基础布局按屏幕变化计算，震动和特写只合成一次，再提交实际变化的姿态。</summary>
+        /// <summary>在剔除前同步大厅遮挡或棋盘布局，震动和特写只合成一次，再提交实际变化的姿态。</summary>
         private void FitCamera()
         {
             if (lobbyScene != null)
             {
+                lobbyScene.RefreshVisibility();
                 lobbyScene.FitCamera();
                 return;
             }
@@ -336,7 +337,7 @@ namespace RevGame.View
                 await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(new[] { "UIMenus", "UIBattle" });
                 if (lobbyScene != null)
                 {
-                    await lobbyScene.PrepareAsync(screen);
+                    await lobbyScene.PrepareAsync();
                 }
 
                 // | version != _screenVersion)|图集与场景准备期间玩家可能已经切页，只有本回合的屏幕代次仍有效时才允许打开营地界面。

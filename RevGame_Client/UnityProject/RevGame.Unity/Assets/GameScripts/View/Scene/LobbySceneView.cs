@@ -1,7 +1,8 @@
 // StartScene直接摆放的小屋与鸦鸦，HomePanel仅保留交互。资源通过Rev门面按场景寿命租用，不初始化第二份框架。
 using System;
 using System.Collections.Generic;
-using RevGame.Core;
+using RevGame.Endless;
+using RevGame.Pvp;
 using RevGame.UI;
 using Revolution;
 using UnityEngine;
@@ -49,8 +50,8 @@ namespace RevGame.View
         private Vector2Int _pixels;
         /// <summary>同样的像素尺寸也可能替换安全区，构图要跟随大厅控件一起刷新。</summary>
         private Rect _lastSafeArea;
-        /// <summary>最近请求的局外界面，仅控制角色可见性，不持有玩法状态。</summary>
-        private GameScreen _screen;
+        /// <summary>上次确认已完全遮住大厅的面板。页面停留期间直接复查这一项，避免重复搜索。</summary>
+        private RevUIPanel _coveringPanel;
         /// <summary>材质、图集和首帧都可画后为true，过场据此等待。</summary>
         public bool Ready
         {
@@ -80,10 +81,9 @@ namespace RevGame.View
             editorPortrait = null;
 #endif
         }
-        /// <summary>由局外表现等待实际材质/图集/控制器可画，再显示场景；不决定GameFlow状态。</summary>
-        public async RevTask PrepareAsync(GameScreen screen)
+        /// <summary>等待大厅材质、图集和动画控制器可画。全屏菜单切换共用同一次场景租约。</summary>
+        public async RevTask PrepareAsync()
         {
-            _screen = screen;
             // 快速切大厅/选关时共用本次在途加载，不重新Load或丢失原句柄，避免多租约泄漏。
             if (_preparing)
             {
@@ -95,12 +95,12 @@ namespace RevGame.View
                 {
                     throw new InvalidOperationException("大厅场景加载失败或已经退出");
                 }
-                ApplyVisibility();
+                RefreshVisibility();
                 return;
             }
             if (Ready)
             {
-                ApplyVisibility();
+                RefreshVisibility();
                 return;
             }
             if (lobbyCamera == null || cottageRenderer == null || yayaRenderer == null || yayaAnimator == null)
@@ -156,8 +156,8 @@ namespace RevGame.View
                 }
                 Ready = true;
                 _pixels = Vector2Int.zero;
+                RefreshVisibility();
                 FitCamera();
-                ApplyVisibility();
             }
             catch
             {
@@ -170,12 +170,68 @@ namespace RevGame.View
                 _preparing = false;
             }
         }
-        /// <summary>大厅与选关用同一原画，鸦鸦仅大厅显示；UI菜单叠在相机上，不持有角色画像。</summary>
-        private void ApplyVisibility()
+        /// <summary>在大厅相机剔除前刷新背景和角色。遮挡期间关闭两个渲染器和待机动画，保留已加载的资源。</summary>
+        internal void RefreshVisibility()
         {
-            cottageRenderer.enabled = Ready && (_screen == GameScreen.Home || _screen == GameScreen.LevelSelect);
-            yayaRenderer.enabled = Ready && _screen == GameScreen.Home;
-            yayaAnimator.enabled = Ready && _screen == GameScreen.Home;
+            if (!Ready)
+            {
+                return;
+            }
+            if (!CoversLobby(_coveringPanel))
+            {
+                _coveringPanel = FindCoveringPanel();
+            }
+
+            bool visible = _coveringPanel == null;
+            if (cottageRenderer.enabled != visible)
+            {
+                cottageRenderer.enabled = visible;
+            }
+            if (yayaRenderer.enabled != visible)
+            {
+                yayaRenderer.enabled = visible;
+            }
+            if (yayaAnimator.enabled != visible)
+            {
+                yayaAnimator.enabled = visible;
+            }
+        }
+
+        /// <summary>只认有全屏底图的页面，半透明设置和确认框本身不遮住大厅。</summary>
+        private static RevUIPanel FindCoveringPanel()
+        {
+            RevUIPanel panel = RevUI.Get<LevelSelectPanel>();
+            if (CoversLobby(panel))
+            {
+                return panel;
+            }
+            panel = RevUI.Get<LoadingPanel>();
+            if (CoversLobby(panel))
+            {
+                return panel;
+            }
+            if (RevUI.TopOf(RevUILayer.Popup) == null)
+            {
+                return null;
+            }
+            // 全屏页上还可能有透明提示。查已打开的全屏页，避免只看最上层提示而重新绘制大厅。
+            return OpenCover<EndlessEntryPanel>() ?? OpenCover<PvpEntryPanel>() ?? OpenCover<PvpServerPanel>() ??
+                OpenCover<PvpLanPanel>() ?? OpenCover<PvpAgentSettingsPanel>() ?? OpenCover<ProjectOpenSourcePanel>() ??
+                OpenCover<YayaMemoryBookPanel>();
+        }
+
+        /// <summary>仅从框架已发布的实例中选取实际完成开窗的全屏页。</summary>
+        private static RevUIPanel OpenCover<TPanel>() where TPanel : RevUIPanel
+        {
+            TPanel panel = RevUI.Get<TPanel>();
+            return CoversLobby(panel) ? panel : null;
+        }
+
+        /// <summary>等入场和首屏提交完成再隐藏，开始退场就恢复，避免淡入淡出过程中露出空背景。</summary>
+        private static bool CoversLobby(RevUIPanel panel)
+        {
+            return panel != null && panel.IsOpened && panel.isActiveAndEnabled &&
+                (panel is not LoadingPanel loading || loading.IsOpaque);
         }
 
         /// <summary>取立绘旁的实际投影坐标，兼容大厅镜头与角色站位调整。</summary>
@@ -192,10 +248,11 @@ namespace RevGame.View
             return true;
         }
 
-        /// <summary>原画等比铺满相机，角色站位受大厅左栏和底部入口约束。</summary>
+        /// <summary>可见时才计算原画和角色布局。隐藏期间改分辨率，恢复的第一帧按最新视口定位。</summary>
         public void FitCamera()
         {
-            if (lobbyCamera == null || cottageRenderer.sharedMaterial == null || yayaRenderer.sprite == null || (Application.isPlaying && !Ready))
+            if (lobbyCamera == null || cottageRenderer.sharedMaterial == null || yayaRenderer.sprite == null ||
+                (Application.isPlaying && (!Ready || !cottageRenderer.enabled)))
             {
                 return;
             }
@@ -289,7 +346,7 @@ namespace RevGame.View
             FitCamera();
         }
 #endif
-        /// <summary>读取真实场景的原画比例、相机覆盖、Shader 遮罩与动画状态。</summary>
+        /// <summary>读取真实渲染和动画开关、遮挡来源，以及大厅原画和角色的构图数据。</summary>
         public object Snapshot()
         {
             Material material = cottageRenderer.sharedMaterial;
@@ -301,6 +358,9 @@ namespace RevGame.View
             {
                 ["ready"] = Ready,
                 ["scene"] = gameObject.scene.name,
+                ["coveringPanel"] = _coveringPanel == null ? "" : _coveringPanel.GetType().Name,
+                ["backgroundDrawing"] = cottageRenderer.enabled && cottageRenderer.gameObject.activeInHierarchy,
+                ["yayaDrawing"] = yayaRenderer.enabled && yayaRenderer.gameObject.activeInHierarchy,
                 ["sceneObjects"] = GetComponentInChildren<Canvas>(true) == null,
                 ["backgroundShader"] = cottageRenderer.sharedMaterial == null ? "" : cottageRenderer.sharedMaterial.shader.name,
                 ["artworkWidth"] = artwork == null ? 0 : artwork.width,
@@ -312,7 +372,7 @@ namespace RevGame.View
                     Mathf.Abs(photo.size.x / photo.size.y / ((float)artwork.width / artwork.height) - 1f) < .001f,
                 ["maskUsed"] = cottageRenderer.sharedMaterial != null && cottageRenderer.sharedMaterial.GetTexture("_RegionMask") != null,
                 ["sprite"] = yayaRenderer.sprite == null ? "" : yayaRenderer.sprite.name,
-                ["animatorPlaying"] = yayaAnimator.enabled && yayaAnimator.runtimeAnimatorController != null,
+                ["animatorPlaying"] = yayaAnimator.isActiveAndEnabled && yayaAnimator.runtimeAnimatorController != null,
                 ["visible"] = cottageRenderer.enabled && yayaRenderer.enabled,
                 ["placementOffset"] = yayaPlacement == null ? Vector3.zero : yayaPlacement.localPosition,
                 ["footAnchor"] = yayaFootAnchor,
@@ -356,6 +416,7 @@ namespace RevGame.View
         {
             // 先关闭场景就绪状态和正在使用资源的组件，再归还动画、背景材质和图集租约。
             Ready = false;
+            _coveringPanel = null;
             if (yayaAnimator != null)
             {
                 yayaAnimator.enabled = false;
