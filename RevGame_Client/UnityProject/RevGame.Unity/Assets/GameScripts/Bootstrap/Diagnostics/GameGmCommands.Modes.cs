@@ -100,7 +100,10 @@ namespace RevGame.Bootstrap
             RegisterCommand("无尽/选择棋阵测试局", "从大厅开隔离局，棋阵 0 弩雨、1 炎环、2 守眼", args =>
                 InvokeTestAction("endless.enter", new Dictionary<string, object> { ["formation"] = args.Int(0) }), RevGMArg.Int("棋阵", 0));
             RegisterAction("无尽/状态", "读取无尽的阶段、时间、手牌、升级、存档与资源摘要", "endless.state");
-            RegisterAction("无尽/背景状态", "核对选阵与局内背景、位置遮罩和预烘光场的实际绑定", "endless.backdrop");
+            RegisterAction("无尽/背景状态", "查询当前地貌、换景进度和棋格换色", "endless.backdrop");
+#if UNITY_EDITOR
+            RegisterAction("无尽/换景连拍", "隔离局发放一次领主奖励，按每秒 30 个演出采样点连拍", "endless.crossing-capture");
+#endif
 #if UNITY_EDITOR || UNITY_ANDROID
             RegisterCommand("无尽/敌潮顶点模式", "隔离局比较 CPU 顶点准备。0 自动、1 主线程、2 并行", args =>
             {

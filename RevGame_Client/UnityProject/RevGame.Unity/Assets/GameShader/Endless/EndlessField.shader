@@ -2,8 +2,9 @@ Shader "RevGame/Endless/SunwindBackdrop"
 {
     Properties
     {
-        _ChapterTex ("晴风角斗场原画（sRGB）", 2D) = "white" {}
-        // RGB 使用线性权重，分别框定栏沿、两侧风带和受光区域。
+        _ChapterTex ("无尽战场原画（sRGB）", 2D) = "white" {}
+        [Enum(Wheat,0,Mesa,1,Shoal,2)] _Landscape ("地貌", Float) = 0
+        // 线性 RGB 分别控制主位移、局部受光和近景细节，通道含义见各地形函数。
         _MotionMask ("场地动效遮罩（线性 RGB）", 2D) = "black" {}
         _MotionBake ("24 帧线性光场", 2D) = "black" {}
         _Accent ("暖阳", Color) = (1, 0.77, 0.44, 1)
@@ -33,11 +34,14 @@ Shader "RevGame/Endless/SunwindBackdrop"
             #pragma fragment SunwindFragment
             #include "../Background/ChapterBackgroundCommon.cginc"
             #include "../Background/ChapterMotionAtlas.cginc"
+            #include "EndlessPassage.cginc"
 
             // 原画与三通道遮罩共用面片 UV。烘图只保存光场，贴图的细轮廓始终在正式分辨率读取。
             sampler2D _MotionMask;
             // 编辑器工具传非负秒数时，每个像素输出裸光场。
             float _BakeTime;
+            // 材质确定地貌，同一次绘制的分支一致。
+            float _Landscape;
 
             // 6 秒由严格周期的相位驱动，既可供实时对照，也可直接作为烘焙输入。
             // R 是奔跑的栏沿金光，G 是层叠风纹，B 是散射中的暖阳强度。
@@ -59,7 +63,52 @@ Shader "RevGame/Endless/SunwindBackdrop"
                 return saturate(float3(spark * spark, mist, light));
             }
 
-            // 游戏主路径取两张小光场做时间插值，棋盘保护仍按实时相机投影计算。
+            // 麦谷：不同宽度的风带扫过麦田，粗穗在风带过后继续回摆。R 田面，G 麦芒，B 近景穗头。
+            float3 WheatField(float2 uv, float t, float3 m, float3 f, float strength)
+            {
+                float drift = uv.x * 13.0 - uv.y * 8.0 - t * 2.15;
+                float gust = sin(drift + 1.9 * f.g + .6 * sin(uv.y * 13.0 + t * .72));
+                float tips = sin(uv.x * 32.0 + uv.y * 16.0 - t * 3.25 + f.b * 1.4);
+                float bend = (.68 * gust + .32 * tips) * m.r + m.b * (.65 * gust + .55 * sin(6.2 * uv.x - t * 3.1));
+                float2 offset = float2(-.010 * bend, .0045 * bend + .0035 * gust * m.r);
+                float3 art = ChapterArt(uv, offset, strength);
+                float shine = smoothstep(.52, .99, gust) * (.35 + .65 * m.g);
+                float sun = (.14 * f.r + .32 * shine + .12 * m.b * saturate(tips)) * strength;
+                art *= 1 - .135 * strength * saturate(-gust) * m.r;
+                return art + (1 - art) * float3(1, .81, .26) * sun;
+            }
+
+            // 赤岩：受热空气上升，双频纹路横向游动。R 热区，G 两道沙槽，B 赤岩受光。
+            float3 MesaHeat(float2 uv, float t, float3 m, float3 f, float strength)
+            {
+                float heat = sin(uv.y * 116 - t * 5.8 + uv.x * 11 + f.g * 9);
+                float ripple = sin(uv.x * 83 + uv.y * 48 - t * 3.9 + 2.6 * heat + f.b * 6);
+                float2 warp = float2(.0027 * heat + .0017 * ripple, .0035 * ripple + .002 * heat);
+                float3 rock = ChapterArt(uv, warp * m.r, strength);
+                float dust = sin(uv.x * 9 - uv.y * 23 - t * 2.1 + 4.1 * f.g);
+                float veil = m.g * smoothstep(-.26, 1, dust) * (.12 + .32 * f.b);
+                float glint = m.b * (.15 * f.r + .09 * f.b);
+                return lerp(rock, float3(1,.68,.31), veil * strength) + float3(1,.43,.10) * glint * strength;
+            }
+
+            // 琉璃海：宽缓的浅水涌浪，前沿卷白、后侧回流。R 水深，G 水下沙脊，B 原画的稀疏白线。
+            float3 ShoalTide(float2 uv, float t, float3 m, float3 f, float strength)
+            {
+                float swell = uv.y * 12.4 - uv.x * 5.6 - t * 1.56 + .78 * sin(uv.x * 8 + .56 * t) + .85 * f.g;
+                float current = sin(swell);
+                float backwash = sin(uv.x * 19 + uv.y * 31 + t * 1.78 + 2.0 * f.b);
+                float2 direction = float2(.0034, -.010);
+                float2 warp = direction * (current + .27 * backwash) + float2(-.0021,.0016) * backwash;
+                float3 art = ChapterArt(uv, warp * m.r, strength);
+                float crest = smoothstep(.84, .999, current) * (.28 + .72 * smoothstep(.18,.86,f.g));
+                float glint = m.b * (.35 + .65 * sin(t * 2.4 + uv.x * 33 + f.g * 5));
+                float3 water = float3(.09,.61,.72);
+                art = lerp(art, water, saturate(-current) * (.11 + .16 * m.g) * strength);
+                float foam = (.36 * crest * m.r + .07 * m.g * f.b + .36 * saturate(glint)) * strength;
+                return lerp(art, float3(.92,1,1), foam);
+            }
+
+            // 共用两帧低频扰动和棋盘保护，原画仅在选中的地形里采一次，避免叠出双边。
             fixed4 SunwindFragment(ChapterFragment input) : SV_Target
             {
                 float2 uv = saturate(input.uv);
@@ -79,13 +128,28 @@ Shader "RevGame/Endless/SunwindBackdrop"
                     fields = SunwindFields(uv, time);
                 }
 
-                half3 art = tex2D(_ChapterTex, uv).rgb * _Tint.rgb;
                 half3 mask = tex2D(_MotionMask, uv).rgb;
-                half rail = mask.r * (0.07h + fields.r * 0.72h);
-                half wind = mask.g * (0.065h + fields.g * 0.36h);
-                half sun = mask.b * (0.04h + fields.b * 0.42h);
-                half3 glow = _Accent.rgb * (rail + sun) + _Secondary.rgb * wind;
-                half3 color = art + (1.0h - art) * glow * (half)ChapterAmount(input);
+                float impulse = _Passage.z * (1 - _Passage.w);
+                float strength = ChapterAmount(input) * (1 + 1.35 * impulse);
+                // 热流先抵达旧场地，卷起热尘时把底图也扭动起来。
+                if (impulse > 0 && abs(_Passage.y - 1) < .5)
+                {
+                    float heat = sin(uv.y * 86 - time * 8 + 7 * fields.g);
+                    uv.x += heat * impulse * .012 * smoothstep(0,.12,min(uv.x,1-uv.x));
+                }
+                float3 color;
+                UNITY_BRANCH if (_Landscape < .5)
+                {
+                    color = WheatField(uv, time, mask, fields, strength);
+                }
+                else if (_Landscape < 1.5)
+                {
+                    color = MesaHeat(uv, time, mask, fields, strength);
+                }
+                else
+                {
+                    color = ShoalTide(uv, time, mask, fields, strength);
+                }
                 return fixed4(saturate(color) * input.color.rgb, 1.0);
             }
             ENDCG

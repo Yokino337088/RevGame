@@ -24,9 +24,9 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>调用固定配方分阶段准备和安装背景，离屏烘焙仍使用项目的 ta.bake。</summary>
+        /// <summary>调用无尽背景配方。landscapes 仅更新三地背景和转场，完整制作仍支持两步烘焙。</summary>
         [RevAutomationAction("game.endless.backdrop", Environment = "edit", Keys = new[] { "step" },
-            Description = "准备无尽背景源材质或安装已烘好的局内光场，保留原预制体GUID")]
+            Description = "landscapes 装配无尽三地和换景，prepare 及 install 用于重新烘焙")]
         public static object ConfigureBackdrop(RevAutomationRequest request)
         {
             try

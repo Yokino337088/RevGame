@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1912372712
+CRC: 2059343548
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6925e737ede557d8ee7657b11a5d1803
+    Hash: ff2b2091906b9286c73622af06297724
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 4e0238251d1cd3bc2999f44d619657c7
+    Hash: e18a7dde05386816e61d9f807072c959
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6925e737ede557d8ee7657b11a5d1803
+    Hash: ff2b2091906b9286c73622af06297724
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -42,22 +42,33 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Endless/EndlessBackground.mat
 - Assets/GameRes/Material/Endless/EndlessShieldOrbit.mat
+- Assets/GameRes/Endless/Backdrop/EndlessMesaCrest.png
+- Assets/GameRes/Material/Endless/EndlessCrossingMaterial.mat
+- Assets/GameRes/Endless/Backdrop/EndlessMesaMask.png
 - Assets/GameRes/Material/Endless/EndlessShieldZone.mat
 - Assets/GameRes/Material/Endless/EndlessHorde.mat
 - Assets/GameRes/Material/Endless/EndlessGrid.mat
 - Assets/GameRes/Endless/Textures/EndlessShieldIcon.png
+- Assets/GameRes/Material/Endless/EndlessShoalMaterial.mat
 - Assets/GameRes/Material/Endless/EndlessHpBar.mat
 - Assets/GameRes/Endless/Textures/EndlessThrustTrail.png
 - Assets/GameShader/Endless/EndlessField.shader
+- Assets/GameRes/Endless/Backdrop/EndlessShoal.png
+- Assets/GameShader/Endless/EndlessCrossing.shader
 - Assets/GameRes/Material/Endless/EndlessShieldBubble.mat
 - Assets/GameRes/Endless/Textures/EndlessSwordAuraBlade.png
 - Assets/GameRes/Endless/Backdrop/SunwindArenaMotion.png
-- Assets/GameRes/Endless/Backdrop/SunwindArenaMask.png
+- Assets/GameRes/Endless/Backdrop/EndlessWheatMask.png
+- Assets/GameRes/Endless/Backdrop/EndlessWheatCrest.png
+- Assets/GameRes/Endless/Backdrop/EndlessShoalMask.png
+- Assets/GameRes/Endless/Backdrop/EndlessMesa.png
 - Assets/GameRes/Material/Endless/EndlessThrust.mat
-- Assets/GameRes/Endless/Backdrop/SunwindArena.png
+- Assets/GameRes/Endless/Backdrop/EndlessWheat.png
 - Assets/GameRes/Endless/EndlessArena.prefab
 - Assets/GameRes/Material/Endless/EndlessSwordAura.mat
+- Assets/GameRes/Material/Endless/EndlessMesaMaterial.mat
 - Assets/GameRes/Endless/Textures/EndlessThrustBlade.png
+- Assets/GameRes/Endless/Backdrop/EndlessShoalCrest.png
 - Assets/GameRes/Material/Endless/EndlessCardUpgrade.mat
 Dependencies:
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus"

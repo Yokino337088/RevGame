@@ -1006,6 +1006,15 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 7477b0f467069504684f68ed6dcadd67, type: 3}
   heartBar: {fileID: 6110610495688867685}
   heartTrack: {fileID: 8255542099601483664}
+  landscapes:
+  - {fileID: 2100000, guid: 9ce321c420d67fa4d8568afb96efef08, type: 2}
+  - {fileID: 2100000, guid: bf17e51873cfad04b9bea1a5e1f1af05, type: 2}
+  - {fileID: 2100000, guid: aa643484665e30146bc6d2ee55d58716, type: 2}
+  crossingArt:
+  - {fileID: 2800000, guid: 33af32ac86803014398d26bb5b5034c1, type: 3}
+  - {fileID: 2800000, guid: 3e10d3a08868d364eb57c15ded62e23a, type: 3}
+  - {fileID: 2800000, guid: 3071016f5d094404083774e4597651be, type: 3}
+  crossingTemplate: {fileID: 2100000, guid: f78b1ee9a79729b4bb820d17d41bdb51, type: 2}
   placementSprite: {fileID: 21300000, guid: 736665ce7569c6e4493316779c9d03da, type: 3}
   placementMaterial: {fileID: 2100000, guid: 962d2b2c05f4e7c489c729fa4c23b55d, type: 2}
   upgradeRenderer: {fileID: 3964170972215301596}
@@ -1105,7 +1114,7 @@ GameObject:
   - component: {fileID: 5459907824158152705}
   - component: {fileID: 360968433650523112}
   m_Layer: 0
-  m_Name: SunwindArenaBackdrop
+  m_Name: EndlessLandscape
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

@@ -28,7 +28,7 @@ namespace RevGame.Endless
         [SerializeField] private MeshRenderer gridRenderer;
         /// <summary>保存背景渲染器，供无尽场地表现读取。</summary>
         [SerializeField] private MeshRenderer backgroundRenderer;
-        /// <summary>场地背景从棋局时钟取秒数，暂停时与棋盘一起冻结。</summary>
+        /// <summary>背景与棋格共用的平滑表现时钟，暂停时冻结。</summary>
         private static readonly int BackgroundTimeId = Shader.PropertyToID("_EffectTime");
         /// <summary>背景 Shader 读取的屏幕归一化棋盘矩形，宽高不含棋盘外的敌潮。</summary>
         private static readonly int BackgroundBoardId = Shader.PropertyToID("_BoardRect");
@@ -451,7 +451,7 @@ namespace RevGame.Endless
             _bindingVersion = GameSpriteAtlasService.BindingVersion;
             return true;
         }
-        /// <summary>在表现帧消费无尽状态。镜头偏移由本局震屏开关控制，命中特效和网格提交仍按原条件更新。</summary>
+        /// <summary>按同一个战斗快照提交单位、地貌和棋盘。整屏转场期间暂停棋盘手势。</summary>
         private void Update()
         {
             if (!_active)
@@ -518,9 +518,9 @@ namespace RevGame.Endless
             EndlessUnit boss = service.BossUnit();
             UpdateBossFx(service, Time.unscaledDeltaTime);
             BindBossArt(service, boss);
+            UpdateLandscape(run, _hordePresentation.BackgroundTime(now));
             _gridProperties.SetVector(ShockId, _shock);
             _gridProperties.SetFloat("_Clock", run.seconds);
-            _gridProperties.SetFloat("_Theme", run.circuit % 4);
             _gridProperties.SetFloat("_Heart", run.heart / EndlessConfig.Value("HeartHp"));
             _gridProperties.SetVector("_GateWarning", new Vector4(run.gateWarnings[0] > 0 ? 1 : 0, run.gateWarnings[1] > 0 ? 1 : 0, run.gateWarnings[2] > 0 ? 1 : 0, run.gateWarnings[3] > 0 ? 1 : 0));
             Vector4 breaker = new Vector4(-10, -10, 0, 0);
@@ -537,12 +537,10 @@ namespace RevGame.Endless
                 }
             }
             _gridProperties.SetVector("_BreakCell", breaker);
-            gridRenderer.SetPropertyBlock(_gridProperties);
-            // 动效按帧插值，逻辑时钟仍只由 100 毫秒固定步推进。无尽选阵与结算仍用自己的原有时钟。
-            _backgroundProperties.SetFloat(BackgroundTimeId, _hordePresentation.BackgroundTime(now));
             FitArenaCamera();
+            gridRenderer.SetPropertyBlock(_gridProperties);
             backgroundRenderer.SetPropertyBlock(_backgroundProperties);
-            if (Input.GetMouseButtonDown(0) && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+            if (!CrossingActive && Input.GetMouseButtonDown(0) && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
             {
                 Vector3 world = _camera.ScreenToWorldPoint(Input.mousePosition);
                 service.ClickCell(Mathf.RoundToInt(world.x), Mathf.RoundToInt(world.y));
@@ -550,7 +548,7 @@ namespace RevGame.Endless
             Ready = _pieces.Count == service.Units.Count && _pending.Count == 0 && atlasReady && HeartReady;
         }
 
-        /// <summary>保持原相机、震动和背景保护区的计算顺序。缓冲像素、安全区或相机宽高变化时重算静态构图。</summary>
+        /// <summary>让格子换色和背景保护共用真实棋盘屏幕矩形。缓冲像素、安全区或相机宽高变化时重算静态构图。</summary>
         private void FitArenaCamera()
         {
             if (_camera == null)
@@ -618,6 +616,7 @@ namespace RevGame.Endless
             {
                 _arenaSubmittedBoard = board;
                 _backgroundProperties.SetVector(BackgroundBoardId, board);
+                _gridProperties.SetVector(BackgroundBoardId, board);
             }
         }
         /// <summary>同步棋子。</summary>
@@ -832,7 +831,7 @@ namespace RevGame.Endless
             _hordeProperties.SetTexture(HordeTextureId, texture);
             hordeRenderer.SetPropertyBlock(_hordeProperties);
         }
-        /// <summary>清索引、诊断覆盖和镜头震幅，恢复 CPU 材质。保留竞技场下次要用的网格与材质。</summary>
+        /// <summary>停止换景并清掉诊断覆盖和镜头震幅，恢复 CPU 材质。保留竞技场下次要用的网格。</summary>
         public void OnPoolReturn()
         {
             if (!_active)
@@ -840,6 +839,7 @@ namespace RevGame.Endless
                 return;
             }
             _active = false;
+            ReleaseLandscape();
             _shakeOffset = _shakeBoost = 0f;
             _hordePresentation?.Reset();
             _hordeBatch?.Submit(0);

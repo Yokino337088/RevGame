@@ -109,6 +109,10 @@ namespace RevGame.Endless
         private readonly StringBuilder _text = new StringBuilder(256);
         /// <summary>保存场地，供无尽界面读取。</summary>
         private EndlessArena _arena;
+        /// <summary>全屏近景，固定在 HUD 安全框之外，实际纹理由本局场地提供。</summary>
+        [RevBind("landscapeCurtain")] private RawImage _landscapeCurtain;
+        /// <summary>交给逻辑域的遮挡状态。奖励已经落账但画面尚未启动时也挡住下一步。</summary>
+        internal bool LandscapeBusy => _arena != null && _arena.LandscapePending(Service.Run);
         /// <summary>跟踪无尽界面的开场是否成立。</summary>
         private bool _opening;
         /// <summary>保存版本，供无尽界面读取。</summary>
@@ -175,7 +179,7 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .15f, onDone, owner: this);
         }
-        /// <summary>绑定安全区、手牌和模态节点。暂停按钮沿用预制体的专用 Sprite 和安全区位置。</summary>
+        /// <summary>绑定安全区、手牌和模态节点，三地的转场沿全屏锚点覆盖安全框外的区域。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "pause");
@@ -184,7 +188,7 @@ namespace RevGame.Endless
                 leftNodes: new[] { "level", "boss", "tip" },
                 rightNodes: new[] { "pause", "start", "boon", "banner" },
                 topNodes: new[] { "top", "xpTrack", "level", "boss", "pause", "banner" },
-                bottomNodes: new[] { "bottom", "tip", "start" });
+                bottomNodes: new[] { "bottom", "tip", "start" }, fullBleedPaths: new[] { "landscapeCurtain" });
             _heartImage = _heartFill.GetComponent<Image>();
             _top = (RectTransform)transform.Find("top");
             _runModal = RevUIPart.Attach<EndlessRunModalPart>(this, _modal);
@@ -217,7 +221,7 @@ namespace RevGame.Endless
             ResetAnimationState();
             RevTimer.Every(0.2f, RefreshView, owner: this);
         }
-        /// <summary>等待棋盘、图集、棋心和棋子可画，向过场报告实际完成比例。迟到的借用仍归还对象池。</summary>
+        /// <summary>借到场地即交接全屏节点并按存档恢复主题，再等待图集、棋心和棋子可画。</summary>
         public async RevTask PrepareAsync(Action<float> progress)
         {
             int version = _version;
@@ -234,6 +238,7 @@ namespace RevGame.Endless
                 else
                 {
                     _arena = arena;
+                    _arena?.BindCurtain(_landscapeCurtain, Service.Run);
                 }
                 returned = true;
             }
@@ -472,10 +477,14 @@ namespace RevGame.Endless
         }
         /// <summary>
         /// 横幅：服务里每推一条（自动升级/自动事件），这里弹入显示 2.8 秒再收起。
-        /// 只看序号变化，不排队：连续升级时显示最新那条，玩家不会被一串横幅刷屏。
+        /// 换景期间保留最新横幅序号，揭幕后再启动奖励动画，玩家能看完增益说明。
         /// </summary>
         private void RefreshBanner()
         {
+            if (LandscapeBusy)
+            {
+                return;
+            }
             if (Service.BannerSerial != _bannerSerial)
             {
                 _bannerSerial = Service.BannerSerial;

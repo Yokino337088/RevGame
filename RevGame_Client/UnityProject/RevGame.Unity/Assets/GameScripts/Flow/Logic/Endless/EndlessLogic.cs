@@ -17,10 +17,10 @@ namespace RevGame.Endless
             RevEvent.AddEventListener(RevAppLifecycle.Paused, OnSuspending, owner: this);
             RevEvent.AddEventListener(RevAppLifecycle.Quitting, OnSuspending, owner: this);
         }
-        /// <summary>执行步骤，处理本次场景流程操作。</summary>
+        /// <summary>全屏换景时暂停当前无尽域的固定步，揭幕后沿下个正常节拍恢复，避免遮挡期间扣血。</summary>
         private void Step()
         {
-            if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked)
+            if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked && RevUI.Get<EndlessHudPanel>()?.LandscapeBusy != true)
             {
                 RevServices.GetRequired<EndlessService>().Tick(_step);
             }

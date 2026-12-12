@@ -65,9 +65,9 @@ namespace RevGame.Flow
                     service.Begin(formation, difficulty, seed, isolated, deferFirstSave: true);
                 }
 
-                Report(0.38f, "正在展开象牙金圣坛…");
+                Report(0.38f, "正在展开棋盘…");
                 await RevScene.LoadAsync(EndlessSceneName,
-                    value => Report(Mathf.Lerp(0.38f, 0.62f, value), "正在展开象牙金圣坛…"));
+                    value => Report(Mathf.Lerp(0.38f, 0.62f, value), "正在展开棋盘…"));
                 ThrowIfDisposed();
                 if (RevScene.CurrentName != EndlessSceneName)
                 {

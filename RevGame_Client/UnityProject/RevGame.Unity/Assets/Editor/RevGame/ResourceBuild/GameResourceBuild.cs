@@ -34,12 +34,16 @@ namespace RevGame.Editor
             ChapterSelectPrefab, ChapterSelectShader, ChapterSelectMaterial, ChapterSelectBackdrop, ChapterSelectMotionMask
         };
 
-        /// <summary>局内材质独立采样的角斗场原画。</summary>
-        public const string EndlessArenaBackdrop = "Assets/GameRes/Endless/Backdrop/SunwindArena.png";
-        /// <summary>和局内原画共用画幅的线性位置遮罩。</summary>
-        public const string EndlessArenaMask = "Assets/GameRes/Endless/Backdrop/SunwindArenaMask.png";
-        /// <summary>由局内 Shader 离屏采样的循环光场。</summary>
+        /// <summary>无尽局内三套原画、线性遮罩和透明转场插画所在目录。</summary>
+        public const string EndlessLandRoot = "Assets/GameRes/Endless/Backdrop/";
+        /// <summary>按领主击破次序排列。每个名字同时是底图、遮罩和浪头的文件名前缀。</summary>
+        public static readonly string[] EndlessLandNames = { "EndlessWheat", "EndlessMesa", "EndlessShoal" };
+        /// <summary>三套场景共用的六秒循环扰动场，只保存低频数据。</summary>
         public const string EndlessArenaMotion = "Assets/GameRes/Endless/Backdrop/SunwindArenaMotion.png";
+        /// <summary>全屏换景的透明绘制程序，仅随无尽竞技场加载。</summary>
+        public const string EndlessCrossingShader = "Assets/GameShader/Endless/EndlessCrossing.shader";
+        /// <summary>换景时由本局借用一次的共享模板。</summary>
+        public const string EndlessCrossingMaterial = "Assets/GameRes/Material/Endless/EndlessCrossingMaterial.mat";
         /// <summary>局内独立背景材质。</summary>
         public const string EndlessArenaMaterial = "Assets/GameRes/Material/Endless/EndlessBackground.mat";
         /// <summary>沿用资产 GUID 的局内背景 Shader。</summary>
@@ -52,10 +56,10 @@ namespace RevGame.Editor
         public const string EndlessPortalMaterial = "Assets/GameRes/Material/UI/EndlessPortalBackdrop.mat";
         /// <summary>只随无尽菜单加载的拱门 Shader。</summary>
         public const string EndlessPortalShader = "Assets/GameShader/UI/EndlessPortal.shader";
-        /// <summary>局内背景随棋盘预制体交付，选阵页无需加载三张局内纹理。</summary>
+        /// <summary>竞技场的公共动效依赖。按主题命名的资源在同一收集入口追加。</summary>
         private static readonly string[] EndlessArenaAssets =
         {
-            EndlessArenaBackdrop, EndlessArenaMask, EndlessArenaMotion, EndlessArenaMaterial, EndlessArenaShader
+            EndlessArenaMotion, EndlessArenaMaterial, EndlessArenaShader, EndlessCrossingShader, EndlessCrossingMaterial
         };
         /// <summary>两张独立纹理、材质与着色器随现有无尽 UI 包交付。</summary>
         private static readonly string[] EndlessPortalAssets =
@@ -84,6 +88,13 @@ namespace RevGame.Editor
         /// <summary>将已导入的无尽背景分别归给选阵和局内消费者，覆盖共享 Shader 规则。</summary>
         private static void CollectEndlessBackdropBundles(Dictionary<string, string> desired)
         {
+            foreach (string name in EndlessLandNames)
+            {
+                desired[EndlessLandRoot + name + ".png"] = "endless_arena";
+                desired[EndlessLandRoot + name + "Mask.png"] = "endless_arena";
+                desired[EndlessLandRoot + name + "Crest.png"] = "endless_arena";
+                desired[EndlessLandMaterial(name)] = "endless_arena";
+            }
             foreach (string path in EndlessArenaAssets)
             {
                 if (AssetImporter.GetAtPath(path) != null)
@@ -98,6 +109,12 @@ namespace RevGame.Editor
                     desired[path] = "ui_endless";
                 }
             }
+        }
+
+        /// <summary>麦田复用原材质 GUID，另外两地各用一份绑定了正确图和遮罩的材质。</summary>
+        public static string EndlessLandMaterial(string name)
+        {
+            return name == EndlessLandNames[0] ? EndlessArenaMaterial : "Assets/GameRes/Material/Endless/" + name + "Material.mat";
         }
 
         /// <summary>为本次选关素材标记分包，再更新两个界面自己的图集。其它资源不参与制作。</summary>

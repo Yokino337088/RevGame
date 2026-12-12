@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace RevGame.Editor
 {
-    /// <summary>装配无尽选阵和局内的两套背景，并把离屏生成的光场绑定到正式材质。</summary>
+    /// <summary>制作无尽选阵和局内三地背景，装配循环光场、遮罩与过场图层。</summary>
     public static class GameEndlessBackdropBuild
     {
         /// <summary>使用固定资源地址的选阵预制体。</summary>
@@ -19,23 +19,27 @@ namespace RevGame.Editor
         [Serializable]
         private sealed class BackdropOptions
         {
-            /// <summary>prepare 导入四张源图，install 绑定已生成光场。</summary>
+            /// <summary>landscapes 复用现有光场，prepare 和 install 供需要重新烘焙时使用。</summary>
             public string step;
         }
 
-        /// <summary>由 RevCLI 执行固定阶段。两阶段之间用 ta.bake 在源材质上采集线性光场。</summary>
+        /// <summary>由 RevCLI 执行固定阶段。仅换原画时沿用独立于画面的预烘光场。</summary>
         public static string Configure(string json)
         {
             switch (JsonUtility.FromJson<BackdropOptions>(json)?.step)
             {
+                case "landscapes":
+                    PrepareLandscapes();
+                    InstallLandscapes();
+                    return "三套无尽原画、线性遮罩、透明浪头、棋盘和全屏换景均已接入";
                 case "prepare":
                     Prepare();
-                    return "已导入无尽两张原画和两张位置遮罩，正式材质可供采样";
+                    return "无尽三地与选阵材质可供采样";
                 case "install":
                     Install();
                     return "已绑定选阵拱门与角斗场，局内默认播放预烘光场";
                 default:
-                    throw new ArgumentException("无尽背景制作阶段只接受 prepare 或 install。");
+                    throw new ArgumentException("无尽背景制作阶段只接受 landscapes、prepare 或 install。");
             }
         }
 
@@ -53,19 +57,32 @@ namespace RevGame.Editor
             image.raycastTarget = false;
         }
 
-        /// <summary>根据色图和线性数据各自的规格导入素材，然后重置材质到新的 Shader 默认值。</summary>
+        /// <summary>按同名文件组装材质。灰度权重在线性空间取样，过场绘制要保留墨线外轮廓透明度。</summary>
+        private static void PrepareLandscapes()
+        {
+            int theme = 0;
+            foreach (string name in GameResourceBuild.EndlessLandNames)
+            {
+                string prefix = GameResourceBuild.EndlessLandRoot + name;
+                ImportTexture(prefix + ".png", linear: false);
+                ImportTexture(prefix + "Mask.png", linear: true);
+                ImportTexture(prefix + "Crest.png", linear: false, crest: true);
+                Material arena = WriteMaterial(GameResourceBuild.EndlessLandMaterial(name), GameResourceBuild.EndlessArenaShader);
+                arena.SetTexture("_ChapterTex", Require<Texture2D>(prefix + ".png"));
+                arena.SetTexture("_MotionMask", Require<Texture2D>(prefix + "Mask.png"));
+                arena.SetFloat("_Landscape", theme++);
+                arena.SetFloat("_MotionBakeSpeed", 1f);
+                EditorUtility.SetDirty(arena);
+            }
+            WriteMaterial(GameResourceBuild.EndlessCrossingMaterial, GameResourceBuild.EndlessCrossingShader);
+        }
+
+        /// <summary>完整制作用现行选阵配方，局内部分交由三地共用的导入流程。</summary>
         private static void Prepare()
         {
-            ImportTexture(GameResourceBuild.EndlessArenaBackdrop, linear: false);
+            PrepareLandscapes();
             ImportTexture(GameResourceBuild.EndlessPortalBackdrop, linear: false);
-            ImportTexture(GameResourceBuild.EndlessArenaMask, linear: true);
             ImportTexture(GameResourceBuild.EndlessPortalMask, linear: true);
-
-            var arena = WriteMaterial(GameResourceBuild.EndlessArenaMaterial, GameResourceBuild.EndlessArenaShader);
-            arena.SetTexture("_ChapterTex", Require<Texture2D>(GameResourceBuild.EndlessArenaBackdrop));
-            arena.SetTexture("_MotionMask", Require<Texture2D>(GameResourceBuild.EndlessArenaMask));
-            arena.SetFloat("_MotionBakeSpeed", 1f);
-            EditorUtility.SetDirty(arena);
 
             var entry = WriteMaterial(GameResourceBuild.EndlessPortalMaterial, GameResourceBuild.EndlessPortalShader);
             entry.SetTexture("_MainTex", Require<Texture2D>(GameResourceBuild.EndlessPortalBackdrop));
@@ -75,8 +92,15 @@ namespace RevGame.Editor
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>校验与运行时寻址一致的图集规格，再更新原有预制体引用。</summary>
+        /// <summary>完整制作时同时更新选阵和局内预制体。</summary>
         private static void Install()
+        {
+            InstallLandscapes();
+            PatchPrefab(EntryPrefab, root => GameEndlessBuild.ConfigureEntryBackdropLayout(root.transform));
+        }
+
+        /// <summary>校验图集和材质后，将三地按统一顺序交付给竞技场。HUD 不直接引用局内贴图。</summary>
+        private static void InstallLandscapes()
         {
             ImportTexture(GameResourceBuild.EndlessArenaMotion, linear: true, baked: true);
             Texture2D motion = Require<Texture2D>(GameResourceBuild.EndlessArenaMotion);
@@ -84,33 +108,71 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("晴风光场图集尺寸或 mip 与 Shader 寻址不一致。");
             }
-            Material arena = ArenaMaterial();
-            arena.SetTexture("_MotionBake", motion);
-            arena.SetFloat("_MotionBakeEnabled", 1f);
-            EditorUtility.SetDirty(arena);
+            foreach (string name in GameResourceBuild.EndlessLandNames)
+            {
+                Material arena = Require<Material>(GameResourceBuild.EndlessLandMaterial(name));
+                arena.SetTexture("_MotionBake", motion);
+                arena.SetFloat("_MotionBakeEnabled", 1f);
+                EditorUtility.SetDirty(arena);
+            }
 
             PatchPrefab(ArenaPrefab, root =>
             {
                 using var serialized = new SerializedObject(root.GetComponent<EndlessArena>());
                 var renderer = (MeshRenderer)serialized.FindProperty("backgroundRenderer").objectReferenceValue;
-                renderer.sharedMaterial = arena;
-                renderer.name = "SunwindArenaBackdrop";
+                renderer.sharedMaterial = ArenaMaterial();
+                renderer.name = "EndlessLandscape";
+                BindLandscapes(serialized);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
             });
-            PatchPrefab(EntryPrefab, root => GameEndlessBuild.ConfigureEntryBackdropLayout(root.transform));
+            PatchPrefab("Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab", InstallCurtain);
             GameResourceBuild.ConfigureEndlessBackdropAssets();
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>独立背景纹理采用 Clamp，无需 CPU 读写。线性权重只在各自实际消费者包中使用。</summary>
-        private static void ImportTexture(string path, bool linear, bool baked = false)
+        /// <summary>按麦田、荒野、浅海装配场景与相同主题的浪头，预制体从自己的包持有完整引用。</summary>
+        internal static void BindLandscapes(SerializedObject arena)
+        {
+            SerializedProperty lands = arena.FindProperty("landscapes");
+            SerializedProperty crests = arena.FindProperty("crossingArt");
+            lands.arraySize = crests.arraySize = GameResourceBuild.EndlessLandNames.Length;
+            for (int i = 0; i < lands.arraySize; ++i)
+            {
+                string name = GameResourceBuild.EndlessLandNames[i];
+                lands.GetArrayElementAtIndex(i).objectReferenceValue = Require<Material>(GameResourceBuild.EndlessLandMaterial(name));
+                crests.GetArrayElementAtIndex(i).objectReferenceValue = Require<Texture2D>(GameResourceBuild.EndlessLandRoot + name + "Crest.png");
+            }
+            arena.FindProperty("crossingTemplate").objectReferenceValue = Require<Material>(GameResourceBuild.EndlessCrossingMaterial);
+        }
+
+        /// <summary>浪头沿 HUD 的全屏锚点绘制，平时关闭，播放时拦截手牌和棋盘输入。</summary>
+        internal static void InstallCurtain(GameObject root)
+        {
+            Transform node = root.transform.Find("landscapeCurtain");
+            if (node == null)
+            {
+                node = new GameObject("landscapeCurtain", typeof(RectTransform), typeof(RawImage)).transform;
+                node.SetParent(root.transform, false);
+            }
+            var rect = (RectTransform)node;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            node.SetAsLastSibling();
+            node.GetComponent<RawImage>().raycastTarget = true;
+            node.gameObject.SetActive(false);
+        }
+
+        /// <summary>独立纹理采用 Clamp，关闭 CPU 读写。浪头保留透明通道，光场与遮罩按线性数据导入。</summary>
+        private static void ImportTexture(string path, bool linear, bool baked = false, bool crest = false)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter
                 ?? throw new InvalidOperationException("缺少无尽背景纹理：" + path);
             string before = EditorJsonUtility.ToJson(importer);
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = !linear;
-            importer.alphaSource = TextureImporterAlphaSource.None;
-            importer.alphaIsTransparency = false;
+            importer.alphaSource = crest ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            importer.alphaIsTransparency = crest;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
@@ -119,7 +181,7 @@ namespace RevGame.Editor
             importer.maxTextureSize = linear && !baked ? 1024 : 2048;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             SetPlatform(importer, "Standalone", TextureImporterFormat.BC7);
-            SetPlatform(importer, "Android", TextureImporterFormat.ETC2_RGB4);
+            SetPlatform(importer, "Android", crest ? TextureImporterFormat.ETC2_RGBA8 : TextureImporterFormat.ETC2_RGB4);
             if (linear)
             {
                 // 网页使用线性数据，避免不支持 BC7 或低比特压缩时出现色块。

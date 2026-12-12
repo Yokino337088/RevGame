@@ -108,6 +108,7 @@ namespace RevGame.Editor
             renderer.receiveShadows = false;
             return renderer;
         }
+        /// <summary>装配竞技场与三套连续换景资源。完整重建和单独换背景共用同一份接线。</summary>
         private static void BuildArena()
         {
             var root = new GameObject("EndlessArena", typeof(EndlessArena));
@@ -116,7 +117,7 @@ namespace RevGame.Editor
                 var arena = new SerializedObject(root.GetComponent<EndlessArena>());
                 string[] configs = AssetDatabase.FindAssets("t:PieceArtConfig");
                 arena.FindProperty("art").objectReferenceValue = AssetDatabase.LoadAssetAtPath<PieceArtConfig>(AssetDatabase.GUIDToAssetPath(configs[0]));
-                arena.FindProperty("backgroundRenderer").objectReferenceValue = Quad(root.transform, "SunwindArenaBackdrop",
+                arena.FindProperty("backgroundRenderer").objectReferenceValue = Quad(root.transform, "EndlessLandscape",
                     GameEndlessBackdropBuild.ArenaMaterial(), new Vector3(4, 4, 5), new Vector3(25.6f, 14.4f, 1));
                 arena.FindProperty("gridRenderer").objectReferenceValue = Quad(root.transform, "象牙金圣坛棋盘", Material("EndlessGrid", "RevGame/Endless/StarGrid"), new Vector3(4, 4, 2), new Vector3(9, 9, 1));
                 arena.FindProperty("hordeRenderer").objectReferenceValue = Quad(root.transform, "外围敌潮批次", Material("EndlessHorde", "RevGame/Endless/Horde"), Vector3.zero, Vector3.one);
@@ -137,6 +138,7 @@ namespace RevGame.Editor
                 arena.FindProperty("bubbleRenderer").objectReferenceValue = Quad(root.transform, "防御区护盾泡泡批量", Material("EndlessShieldBubble", "RevGame/Endless/ShieldBubble"), Vector3.zero, Vector3.one);
                 arena.FindProperty("thrustRenderer").objectReferenceValue = Quad(root.transform, "刺客突刺批量", SampledMaterial("EndlessThrust", "RevGame/Endless/Thrust", "_TrailTex", ThrustTrailTexture), Vector3.zero, Vector3.one);
                 BuildHeart(root.transform, arena);
+                GameEndlessBackdropBuild.BindLandscapes(arena);
                 arena.ApplyModifiedPropertiesWithoutUndo();
                 ((MeshRenderer)arena.FindProperty("hordeRenderer").objectReferenceValue).sortingOrder = 8;
                 ((MeshRenderer)arena.FindProperty("thrustRenderer").objectReferenceValue).sortingOrder = 20;
@@ -220,6 +222,7 @@ namespace RevGame.Editor
         /// 【素材】全部是用户指定的项目原图：UI_achieveItem_imgBK（奶油长条）、UI_Buy_btnClose（圆形叉）、
         /// UI_Tip_imgBK（深色面板）、UI_Tavern_imgBK（木纹竖卡）、UI_Tavern_btnClose（棕色圆角按钮）。
         /// </summary>
+        /// <summary>生成无尽操作界面，换景图层与刘海安全区使用同一套全屏适配。</summary>
         private static void BuildHud()
         {
             GameObject root = Root("EndlessHudPanel", typeof(EndlessHudPanel));
@@ -295,6 +298,7 @@ namespace RevGame.Editor
                 ConfigureModalArt(root.transform);
                 ConfigureExperienceBar(root.transform);
                 InstallCardDrag(root);
+                GameEndlessBackdropBuild.InstallCurtain(root);
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab");
             }
             finally

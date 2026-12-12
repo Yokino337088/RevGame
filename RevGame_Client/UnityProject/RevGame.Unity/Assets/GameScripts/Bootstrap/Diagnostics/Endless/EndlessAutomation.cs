@@ -65,8 +65,19 @@ namespace RevGame.Endless
                 return Service.Run.shake ? "屏幕抖动已开启" : "屏幕抖动已关闭";
             }, RevGMArg.IntRequired("开关"));
             RevRuntimeAutomation.Register("endless.state", "只读无尽流程、模型、资源和计时摘要", Empty, _ => State(), readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("endless.backdrop", "只读无尽选阵背景、局内烘焙纹理和棋盘保护矩形", Empty,
+            RevRuntimeAutomation.Register("endless.backdrop", "读取三地底图、换景段落、覆盖进度、棋格换色与保护矩形", Empty,
                 _ => Backdrop(), readOnly: true, owner: Owner);
+#if UNITY_EDITOR
+            RevRuntimeAutomation.Register("endless.crossing-capture", "隔离局沿领主奖励入口触发下一地并连拍本轮换景", Empty, _ =>
+            {
+                var arena = UnityEngine.Object.FindObjectOfType<EndlessArena>();
+                if (arena == null)
+                {
+                    throw new InvalidOperationException("请先进入无尽隔离局");
+                }
+                return arena.CaptureNextLandscape(Service);
+            }, owner: Owner);
+#endif
             RevRuntimeAutomation.Register("endless.start", "玩家整备完成后开始迎战", Empty, _ => Accepted(Service.StartWave()), owner: Owner);
             RevRuntimeAutomation.Register("endless.pause", "玩家暂停或恢复", Empty, _ => Accepted(Service.Pause()), owner: Owner);
             RevRuntimeAutomation.Register("endless.rearrange", "玩家本分钟慢速改阵", Empty, _ => Accepted(Service.Rearrange()), owner: Owner);
