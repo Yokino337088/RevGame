@@ -455,8 +455,20 @@ namespace RevGame.Editor
                 PlayerPrefs.Save();
             }
         }
-        /// <summary>真实PC AB冷加载UGUI预制体；测试隔离的声音设置与属性回调，不初始化游戏或操作玩家存档。</summary>
+        /// <summary>借真实 PC 包做离屏绘制，并通过临时配置验证滑杆和静音的回调。</summary>
         public static string Preview()
+        {
+            return CaptureSettings(false);
+        }
+
+        /// <summary>只绘制运行时设置布局，便于查看保存提示、复选框和底边之间的间距。</summary>
+        public static string PreviewLayout()
+        {
+            return CaptureSettings(true);
+        }
+
+        /// <summary>共用真实 PC 包和隔离相机。只查看布局时跳过滑杆操作与保存检查。</summary>
+        private static string CaptureSettings(bool layoutOnly)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || RevServices.Get<GameAudioSettings>() != null)
             {
@@ -579,6 +591,18 @@ namespace RevGame.Editor
                 Slider slider = instance.GetComponentInChildren<Slider>(true);
                 Toggle toggle = instance.GetComponentInChildren<Toggle>(true);
                 Text volume = instance.transform.Find("card/volumeText").GetComponent<Text>();
+                if (layoutOnly)
+                {
+                    var card = (RectTransform)instance.transform.Find("card");
+                    var displayModes = (RectTransform)instance.transform.Find("displayModes");
+                    AudioSettingsPart.CreateCampaignStoryReplayRow(card, displayModes, toggle).SetIsOnWithoutNotify(false);
+                    volume.text = "100%";
+                    instance.transform.Find("card/sfxVolumeText").GetComponent<Text>().text = "100%";
+                    Canvas.ForceUpdateCanvases();
+                    string path = output + "/ChapterReplayLayout.png";
+                    Capture(camera, target, readback, path);
+                    return Path.GetFullPath(path);
+                }
 
                 if (slider == null || slider.handleRect == null || slider.fillRect == null || toggle.graphic == null)
                 {

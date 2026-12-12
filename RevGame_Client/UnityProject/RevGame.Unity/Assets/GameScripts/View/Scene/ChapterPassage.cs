@@ -29,10 +29,10 @@ namespace RevGame.View
         private static readonly int BloomId = RevShader.Id("_BloomColor");
         /// <summary>上一章纸片反面的暖色，和新景的冷暖相呼应。</summary>
         private static readonly int PaperId = RevShader.Id("_PaperColor");
-        /// <summary>按目标章节取村落日光、湖蓝、沼泽萤光、冰晶及神殿鎏金。</summary>
+        /// <summary>按目标章节取林地紫光、村落日光、湖蓝、沼泽萤光、冰晶及神殿鎏金。</summary>
         private static readonly Color32[] ArrivalColors =
         {
-            new Color32(255, 219, 105, 255), new Color32(86, 239, 255, 255),
+            new Color32(215, 159, 255, 255), new Color32(255, 219, 105, 255), new Color32(86, 239, 255, 255),
             new Color32(183, 255, 136, 255), new Color32(150, 216, 255, 255), new Color32(255, 211, 99, 255)
         };
         /// <summary>只向发起本次转换的棋盘相机绘制，避免覆盖场景外的相机。</summary>
@@ -54,7 +54,7 @@ namespace RevGame.View
         public ChapterPassage(Camera camera, Material template, int destination, Rect board)
         {
             if (camera == null || template == null || template.shader == null || !template.shader.isSupported ||
-                template.passCount < 2 || destination < 2 || destination > Consts.ChapterCount || board.width <= 0 || board.height <= 0)
+                template.passCount < 2 || destination < 1 || destination > Consts.ChapterCount || board.width <= 0 || board.height <= 0)
             {
                 throw new ArgumentException("远征转场缺少相机、有效章节、格面或绘制材质");
             }
@@ -70,7 +70,7 @@ namespace RevGame.View
                 material.SetFloat(AspectId, (float)_previous.width / _previous.height);
                 material.SetVector(BoardRectId, new Vector4(board.x, board.y, board.width, board.height));
                 material.SetVector(PopulationId, new Vector4(LandscapeCount, PerCell, Consts.BoardSize, 0));
-                material.SetColor(BloomId, ArrivalColors[destination - 2]);
+                material.SetColor(BloomId, ArrivalColors[destination - 1]);
                 material.SetColor(PaperId, destination == 6 ? new Color32(170, 232, 255, 255) : new Color32(255, 187, 84, 255));
 
                 // 旧世界和真实新格面在同一相机目标上合成。两条绘制命令在本次转换中只录一次。

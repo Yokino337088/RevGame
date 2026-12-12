@@ -28,6 +28,10 @@ namespace RevGame.Flow
             internal int Destination;
             /// <summary>只在新场地完成装配后推进，范围为零到一。</summary>
             internal float Progress;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            /// <summary>开发态暂借目标章画面。清理时撤销颜色与格面，无须经过发奖逻辑。</summary>
+            internal GamePresentation.ChapterPassagePreview Preview;
+#endif
         }
 
         /// <summary>从接受奖励到尾部星光消失始终持有。清空后旧回调不能再发奖或修改面板。</summary>
@@ -83,7 +87,8 @@ namespace RevGame.Flow
             }
             if (_passage == session && _activePresentation != null)
             {
-                session.Drawing = _activePresentation.CaptureChapterPassage(session.Template.Handle.Content as Material, session.Destination);
+                session.Drawing = _activePresentation.CaptureChapterPassage(session.Template.Handle.Content as Material,
+                    session.Destination - 1, session.Destination);
             }
         }
 
@@ -141,33 +146,39 @@ namespace RevGame.Flow
                     await RevTaskScheduler.NextFrame();
                 }
 
-                // 每帧最多跨过 50 毫秒，首次着色器编译或窗口恢复时保留中间画面。
-                while (_passage == session && session.Drawing.Available && session.Progress < 1)
-                {
-                    await RevTaskScheduler.NextFrame();
-                    if (_passage != session)
-                    {
-                        return;
-                    }
-                    session.Progress = Mathf.Min(1, session.Progress + Mathf.Min(.05f, Time.unscaledDeltaTime) / ChapterPassage.Duration);
-                    session.Drawing.SetProgress(session.Progress);
-                    // 星尘收尾时才显出手牌，避免六张新牌和旧章同时出现。最后一帧才放行输入。
-                    float alpha = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.82f, 1, session.Progress));
-                    if (session.Hud != null)
-                    {
-                        session.Hud.alpha = session.HudAlpha * alpha;
-                    }
-                    if (session.Prepare != null)
-                    {
-                        session.Prepare.alpha = alpha;
-                    }
-                }
+                await AnimateChapterPassageAsync(session, ChapterPassage.Duration);
             }
             finally
             {
                 if (_passage == session)
                 {
                     CancelChapterPassage();
+                }
+            }
+        }
+
+        /// <summary>正式换章与开发预览共用播放时钟。取消后不会再触碰相机或手牌。</summary>
+        private async RevTask AnimateChapterPassageAsync(PassageSession session, float duration)
+        {
+            // 每帧最多跨过 50 毫秒，首次着色器编译或窗口恢复时保留中间画面。
+            while (_passage == session && session.Drawing.Available && session.Progress < 1)
+            {
+                await RevTaskScheduler.NextFrame();
+                if (_passage != session)
+                {
+                    return;
+                }
+                session.Progress = Mathf.Min(1, session.Progress + Mathf.Min(.05f, Time.unscaledDeltaTime) / duration);
+                session.Drawing.SetProgress(session.Progress);
+                // 星尘收尾时才显出手牌，避免六张新牌和旧章同时出现。最后一帧才放行输入。
+                float alpha = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.82f, 1, session.Progress));
+                if (session.Hud != null)
+                {
+                    session.Hud.alpha = session.HudAlpha * alpha;
+                }
+                if (session.Prepare != null)
+                {
+                    session.Prepare.alpha = alpha;
                 }
             }
         }
@@ -183,6 +194,13 @@ namespace RevGame.Flow
             _passage = null;
             session.Drawing?.Dispose();
             session.Template?.Dispose();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            if (session.Preview != null)
+            {
+                session.Preview.Dispose();
+                return;
+            }
+#endif
             if (session.Hud != null)
             {
                 session.Hud.alpha = session.HudAlpha;
@@ -194,6 +212,99 @@ namespace RevGame.Flow
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>开发者在当前远征预览任一其它章节。目标零表示下一章，第六章时回看第一章。</summary>
+        internal bool PlayChapterPassageForDevelopment(int destination, float duration)
+        {
+            if (_disposed || Screen != GameScreen.Battle || IsGameplayBlocked || IsTutorialActive || _activePresentation == null)
+            {
+                LastError = "请进入远征并等棋盘就绪，关闭设置或结束当前演出后再试";
+                return false;
+            }
+            var battle = RevServices.GetRequired<IBattleService>();
+            int source = battle.Chapter;
+            if (destination == 0)
+            {
+                destination = source == Consts.ChapterCount ? 1 : source + 1;
+            }
+            if (destination < 1 || destination > Consts.ChapterCount || destination == source)
+            {
+                LastError = "目标章填 0 或 1～6，目标美术须与当前章不同";
+                return false;
+            }
+            if (!(duration >= .5f && duration <= 10f) || !_activePresentation.CanRevealChapter(source))
+            {
+                LastError = "播放时间须为 0.5～10 秒，且当前章棋盘及棋子已就绪";
+                return false;
+            }
+            LastError = string.Empty;
+            var session = new PassageSession
+            {
+                Destination = destination,
+                Preview = new GamePresentation.ChapterPassagePreview(_activePresentation, source, destination)
+            };
+            _passage = session;
+            PreviewChapterPassageAsync(session, source, duration).Forget();
+            return true;
+        }
+
+        /// <summary>中止本次调试播放并还原现有对局画面。正式领奖过场使用原业务生命周期。</summary>
+        internal bool StopChapterPassagePreview()
+        {
+            if (_passage?.Preview == null)
+            {
+                return false;
+            }
+            CancelChapterPassage();
+            return true;
+        }
+
+        /// <summary>以当前战斗相机走正式消散绘制。目标画面停留一秒，随后恢复本章。</summary>
+        private async RevTask PreviewChapterPassageAsync(PassageSession session, int source, float duration)
+        {
+            try
+            {
+                session.Template = RevResManager.LoadOwnedAsync("Material/Board", "ChapterPassage", typeof(Material),
+                    "ChapterPassagePreview", group: RevResGroup.Scene);
+                await session.Preview.LoadAsync();
+                if (_passage != session)
+                {
+                    return;
+                }
+                RevResHandle handle = session.Template.Handle;
+                float deadline = Time.realtimeSinceStartup + 8f;
+                while (_passage == session && handle.IsLoading && Time.realtimeSinceStartup < deadline)
+                {
+                    await RevTaskScheduler.NextFrame();
+                }
+                if (_passage != session)
+                {
+                    return;
+                }
+                session.Drawing = _activePresentation.CaptureChapterPassage(handle.Content as Material, source, session.Destination);
+                session.Preview.Show();
+                await AnimateChapterPassageAsync(session, duration);
+                if (_passage == session && session.Progress >= 1)
+                {
+                    await RevTask.Delay(1000);
+                }
+            }
+            catch (Exception error)
+            {
+                if (_passage == session)
+                {
+                    LastError = "章间转场预览失败：" + error.Message;
+                    RevLog.Warn(LastError, "RevGame");
+                }
+            }
+            finally
+            {
+                if (_passage == session)
+                {
+                    CancelChapterPassage();
+                }
+            }
+        }
+
         /// <summary>只读过场状态。区分等资源、实际绘制和已经清理，供 GM 和 RevMCP 观察真实切章。</summary>
         internal object ChapterPassageState()
         {
@@ -202,10 +313,13 @@ namespace RevGame.Flow
                 ["active"] = IsChapterPassageActive,
                 ["target"] = _passage?.Destination ?? 0,
                 ["drawing"] = _passage?.Drawing?.Available == true,
+                ["preview"] = _passage?.Preview != null,
+                ["error"] = LastError,
                 ["revealing"] = _passage != null && _passage.Progress > 0 && _passage.Progress < 1,
                 ["progress"] = _passage?.Progress ?? 0f,
                 ["background"] = _activePresentation == null ? 0 : _activePresentation.BackgroundChapter,
-                ["surface"] = _activePresentation == null ? 0 : _activePresentation.BoardSurfaceChapter,
+                ["surface"] = _passage?.Preview?.DisplayedSurfaceChapter ??
+                    (_activePresentation == null ? 0 : _activePresentation.BoardSurfaceChapter),
                 ["blocked"] = IsGameplayBlocked,
                 ["replay"] = RevServices.GetRequired<StoryProgress>().ReplayCampaignChapters
             };

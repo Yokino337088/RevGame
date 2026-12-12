@@ -99,19 +99,7 @@ namespace RevGame.View
                     throw new InvalidOperationException("章节棋盘材质或Shader不可用：" + name + " / " + handle.ErrorReason);
                 }
                 // 整盘只复制一次。显式保留底格图集页，同时让资源包内的母材质留给其他使用方。
-                nextOwned = new Material(material);
-                if (chapter == 4)
-                {
-                    // 格线也使用材质的整体发光倍率。只关泥流亮纹、泥涡和气泡，保留格线、底色起伏与 Boss 脉冲。
-                    nextOwned.SetFloat(SwampMudHighlightStrength, 0f);
-                    nextOwned.SetFloat(SwampEddyDensity, 0f);
-                    nextOwned.SetFloat(SwampBubbleDensity, 0f);
-                    var baseSurface = material.shader.keywordSpace.FindKeyword(SwampBaseSurfaceKeyword);
-                    if (baseSurface.isValid)
-                    {
-                        nextOwned.EnableKeyword(baseSurface);
-                    }
-                }
+                nextOwned = CreateChapterSurfaceMaterial(material, chapter);
                 previousName = _surfaceName;
                 previousOwned = _ownedSurfaceMaterial;
                 _surfaceName = name;
@@ -163,6 +151,51 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>为实际棋盘复制一份表面材质。保留第四章正式优化使用的参数和关键字。</summary>
+        internal static Material CreateChapterSurfaceMaterial(Material material, int chapter)
+        {
+            var nextOwned = new Material(material);
+            if (chapter == 4)
+            {
+                // 格线也使用材质的整体发光倍率。只关泥流亮纹、泥涡和气泡，保留格线、底色起伏与 Boss 脉冲。
+                nextOwned.SetFloat(SwampMudHighlightStrength, 0f);
+                nextOwned.SetFloat(SwampEddyDensity, 0f);
+                nextOwned.SetFloat(SwampBubbleDensity, 0f);
+                var baseSurface = material.shader.keywordSpace.FindKeyword(SwampBaseSurfaceKeyword);
+                if (baseSurface.isValid)
+                {
+                    nextOwned.EnableKeyword(baseSurface);
+                }
+            }
+            return nextOwned;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>按正式格面逻辑名称取得目标章的模板，预览结束后由调用方归还。</summary>
+        internal static RevResLease BorrowPreviewSurface(int chapter)
+        {
+            return RevResManager.LoadOwnedAsync(SurfaceRoot, SurfaceNames[chapter - 1] + "_Surface",
+                typeof(Material), "ChapterPassagePreview", group: RevResGroup.Scene);
+        }
+
+        /// <summary>临时给格子的 Renderer 换显示材质。传空时恢复本回合实际素材，棋盘模型和正式材质始终由原来的流程持有。</summary>
+        internal void DisplayPreviewSurface(Material material)
+        {
+            if (_released)
+            {
+                return;
+            }
+            if (material != null)
+            {
+                material.SetTexture(SurfaceMainTexture, _surfaceTexture);
+            }
+            foreach (BoardCellView cell in _cells)
+            {
+                cell.ApplySurface(material ?? _surfaceMaterial);
+            }
+        }
+#endif
+
         /// <summary>给已建好的格子接上章节材质。材质或格子先就绪均可，首个有效格子提供整盘共用的贴图。</summary>
         private void ApplyBoardSurface(BoardCellView cell)
         {

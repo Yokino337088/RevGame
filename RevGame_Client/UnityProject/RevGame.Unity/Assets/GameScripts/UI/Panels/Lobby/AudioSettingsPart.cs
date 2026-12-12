@@ -100,32 +100,44 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>复用已有复选框、字库及安全区。向下扩展设置卡，为远征选项单独留一行。</summary>
+        /// <summary>用正式布局创建远征选项，再把本面板的保存回调接到复选框。</summary>
         private void BindCampaignStoryReplay()
         {
+            _tglCampaignStoryReplay = CreateCampaignStoryReplayRow(_card, (RectTransform)_displayModes.transform, _tglMute);
+            _tglCampaignStoryReplay.onValueChanged.AddListener(OnCampaignStoryReplay);
+        }
+
+        /// <summary>为新实例增加一行。运行时与离屏预览共用间距，调用者自行绑定本次打开的保存回调。</summary>
+        public static Toggle CreateCampaignStoryReplayRow(RectTransform card, RectTransform displayModes, Toggle mute)
+        {
             const float RowHeight = 64f;
-            var position = _tglMute.GetComponent<RectTransform>().anchoredPosition;
+            var position = ((RectTransform)mute.transform).anchoredPosition;
             // 卡片原锚点居中。扩高后向下移半行，再把原有控件移回原来的位置。
-            _card.sizeDelta += new Vector2(0f, RowHeight);
-            _card.anchoredPosition -= new Vector2(0f, RowHeight / 2);
-            foreach (RectTransform child in _card)
+            card.sizeDelta += new Vector2(0f, RowHeight);
+            card.anchoredPosition -= new Vector2(0f, RowHeight / 2);
+            foreach (RectTransform child in card)
             {
                 // 非居中锚点也要按各自的比例补偿。后续动态创建的试听按钮单独对齐原静音行。
                 float anchorY = Mathf.Lerp(child.anchorMin.y, child.anchorMax.y, child.pivot.y);
                 child.anchoredPosition += new Vector2(0f, RowHeight * (1f - anchorY));
             }
-            ((RectTransform)_displayModes.transform).anchoredPosition -= new Vector2(0f, RowHeight);
-            _tglCampaignStoryReplay = Instantiate(_tglMute, _card, false);
-            _tglCampaignStoryReplay.name = "tglCampaignStoryReplay";
-            ((RectTransform)_tglCampaignStoryReplay.transform).anchoredPosition = position - new Vector2(0f, RowHeight / 2);
-            Text label = _tglCampaignStoryReplay.GetComponentInChildren<Text>(true);
+            // 旧保存提示贴在卡片底部。它要随着底边再下移一行，为复选框留出完整的触控区域。
+            if (card.Find("help") is RectTransform footer)
+            {
+                footer.anchoredPosition -= new Vector2(0f, RowHeight);
+            }
+            displayModes.anchoredPosition -= new Vector2(0f, RowHeight);
+            Toggle replay = Instantiate(mute, card, false);
+            replay.name = "tglCampaignStoryReplay";
+            ((RectTransform)replay.transform).anchoredPosition = position - new Vector2(0f, RowHeight / 2);
+            Text label = replay.GetComponentInChildren<Text>(true);
             label.text = "远征章节重放剧情";
             label.alignment = TextAnchor.MiddleLeft;
             label.rectTransform.anchoredPosition = new Vector2(115f, 0f);
             label.rectTransform.sizeDelta = new Vector2(250f, 50f);
             label.raycastTarget = true;
-            _tglCampaignStoryReplay.onValueChanged = new Toggle.ToggleEvent();
-            _tglCampaignStoryReplay.onValueChanged.AddListener(OnCampaignStoryReplay);
+            replay.onValueChanged = new Toggle.ToggleEvent();
+            return replay;
         }
 
         /// <summary>在既有显示卡中复用静音复选框和原字体，预览保留同步行，独立包同时显示窗口行。</summary>

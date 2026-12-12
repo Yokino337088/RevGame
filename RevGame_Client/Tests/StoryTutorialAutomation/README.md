@@ -31,6 +31,8 @@ strong-guidance.plan.json使用flags=3，覆盖五个真实教学步骤、提示
 
 ## 远征首回合和章间剧情
 
+开发者可在就绪的远征棋盘执行 `远征/预览章节转场 2 5`。从第一章预览第二章，等待 `story.chapter-passage` 同时报 `preview=true`、`revealing=true` 和第二章的背景与格面。此时 `story.state` 仍应报告第一章。接着执行无参数的 `远征/停止转场预览`，核对画面恢复第一章。自然播完时会停留一秒再恢复同一局。
+
 `campaign-chapter-passage.plan.json` 从单独的全新 `flags=3` 隔离会话开始，重放默认关闭。第一趟确认第二章首次对白发生在第一章的底图上，跳过后等待纸片揭幕，核对目标章、背景、格面、输入和完成后的准备状态。第二趟进入同一个 Boss，已读章节领奖后直接转场，在中途返回大厅并核对绘制释放。两份计划各自按上方流程启停隔离 Play。
 
 GM `测试/剧情/story.chapter-passage` 无参数。`active` 包括等待资源的时间，`drawing` 表示当前有可用的旧画面，`revealing` 代表进度在 0 和 1 之间。用 `game.chapter-passage.preview` 做独立的编辑态美术预览，参数 `chapter=1`、`first=0`、`count=90` 会输出旧景、消散和收尾。帧号按 30 帧每秒计，路径为仓库的 `.codex/work/expedition-passage/1-to-2/`。

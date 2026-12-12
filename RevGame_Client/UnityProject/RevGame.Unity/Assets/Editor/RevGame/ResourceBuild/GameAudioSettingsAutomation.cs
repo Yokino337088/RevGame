@@ -12,6 +12,12 @@ namespace RevGame.Editor
         public static object Check(RevAutomationRequest request) { return Call("CheckPersistence"); }
         [RevAutomationAction("game.audio-settings.preview", Environment = "edit", Keys = new string[0], Description = "隔离真实AB设置面板渲染与滑杆/静音回调检查，不切场景")]
         public static object Preview(RevAutomationRequest request) { return Call("Preview"); }
+        /// <summary>沿用真实 PC 包的设置预制体，只出本次字体和间距的离屏画面。</summary>
+        [RevAutomationAction("game.audio-settings.preview-layout", Environment = "edit", Keys = new string[0], Description = "真实PC包与运行时布局合并，离屏绘制声音设置和远征重放行")]
+        public static object PreviewLayout(RevAutomationRequest request)
+        {
+            return Call("PreviewLayout");
+        }
         [RevAutomationAction("game.audio-settings.slider-layout", Environment = "edit", Keys = new string[0], Description = "只调整已有声音滑杆尺寸，保留用户图片和其它控件布局")]
         public static object SliderLayout(RevAutomationRequest request) { return Call("AdjustSlider"); }
 

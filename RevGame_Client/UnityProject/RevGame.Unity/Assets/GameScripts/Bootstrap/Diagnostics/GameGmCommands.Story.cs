@@ -12,9 +12,32 @@ namespace RevGame.Bootstrap
     /// <summary>本部分集中实现游戏 GM 指令中的剧情相关逻辑，和同名的其他部分一起使用。</summary>
     public static partial class GameGmCommands
     {
-        /// <summary>登记对白查询/动作和失败检查；配置ID来自StoryBook，GM不直接写行号或存档完成标记。</summary>
+        /// <summary>登记对白动作、可手动播放的远征转场以及只读状态。</summary>
         private static void RegisterStoryCommands()
         {
+            RegisterCommand("远征/预览章节转场", "在就绪的远征棋盘播放消散，结束后返回本章。目标0为下一章，时长0.5～10秒", args =>
+            {
+                var flow = RevServices.GetRequired<GameFlow>();
+                if (!flow.PlayChapterPassageForDevelopment(args.Int(0, 0), args.Float(1, ChapterPassage.Duration)))
+                {
+                    throw new RevGMUsageException(flow.LastError);
+                }
+                // 等当前 GM 写完回执再收起面板，让开发者直接看见棋盘。
+                var panel = RevUI.Get<GameGmPanel>();
+                if (panel != null)
+                {
+                    RevTimer.NextFrame(panel.CloseSelf, owner: panel);
+                }
+                return "已开始准备转场预览，播完返回当前棋局。中途可用「远征/停止转场预览」";
+            }, RevGMArg.Int("目标章节（0为下一章）", 0), RevGMArg.Float("播放秒数", ChapterPassage.Duration));
+            RegisterCommand("远征/停止转场预览", "停止本次手动转场并恢复当前棋局画面", _ =>
+            {
+                if (!RevServices.GetRequired<GameFlow>().StopChapterPassagePreview())
+                {
+                    throw new RevGMUsageException("当前没有手动转场预览");
+                }
+                return "已恢复当前章节画面";
+            });
             RegisterCommand("剧情/篇章清单", "只读当前StoryBook所有篇章ID、标题和背景章节", args =>
             {
                 var book = RevServices.GetRequired<GameFlow>().StoryContent;

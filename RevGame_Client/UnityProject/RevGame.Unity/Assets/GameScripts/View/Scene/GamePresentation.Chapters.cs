@@ -228,10 +228,10 @@ namespace RevGame.View
             }
         }
         /// <summary>在提交下一章之前取一次真实相机画面。刚结束剧情时先交还世界层，避免只截到原画。</summary>
-        internal ChapterPassage CaptureChapterPassage(Material template, int destination)
+        internal ChapterPassage CaptureChapterPassage(Material template, int source, int destination)
         {
             if (_released || boardCamera == null || !boardCamera.isActiveAndEnabled || _backgroundBoard == null ||
-                _activeBackgroundChapter != destination - 1 || _backgroundBoard.SurfaceChapter != destination - 1)
+                _activeBackgroundChapter != source || _backgroundBoard.SurfaceChapter != source)
             {
                 throw new InvalidOperationException("上一章的相机、棋格与背景还未交付");
             }
@@ -291,29 +291,9 @@ namespace RevGame.View
                 {
                     throw new InvalidOperationException(_backgroundError);
                 }
-                // 第四章在各端按同一网格插值回旋水流。普通四角 Sprite 和剧情仍可按像素计算。
-                bool useSwampFlowGrid = chapter == 4 && backgroundRenderer.drawMode == SpriteDrawMode.Simple;
-                Sprite sprite = lease.GetRendererSprite(useSwampFlowGrid);
-                // 先让 Renderer 与参数块指向新图，再销毁旧 Sprite、Release 旧图；不能在渲染器还持有它时卸包。
                 ChapterBackgroundLease oldLease = _currentBackground;
-                _currentBackground = lease;
+                BindChapterBackground(lease, chapter, Time.unscaledTime);
                 _pendingBackground = null;
-                _activeBackgroundChapter = chapter;
-                backgroundRenderer.sprite = sprite;
-                backgroundRenderer.sharedMaterial = lease.Material;
-
-                if (chapter == 1)
-                {
-                    backgroundRenderer.transform.localScale = _originalBackgroundScale;
-                    backgroundRenderer.transform.position = _originalBackgroundPosition;
-                }
-                _backgroundArrivalTime = Time.unscaledTime;
-                UploadChapterStyle();
-                FitCamera();
-                // 第 2～6 章显式声明 LEqual。第一章借用 uGUI 的深度状态，只在已验证的 DX11 世界相机挂接。
-                bool useBoardDepth = chapter > 1 || (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11
-                    && lease.Material.shader.name == FirstChapterBackgroundShader);
-                _backgroundBoard?.BindBackgroundDepth(useBoardDepth ? boardCamera : null, backgroundRenderer.transform.position.z);
                 oldLease?.Dispose();
 
                 // 新Renderer已接管，等旧Sprite的Destroy落地后再清理零引用包。
@@ -352,6 +332,31 @@ namespace RevGame.View
                 }
             }
         }
+        /// <summary>将当前租约提交给 Renderer 和格面深度。正式切章及预览均使用真实章节的绘制参数。</summary>
+        private void BindChapterBackground(ChapterBackgroundLease lease, int chapter, float arrivalTime)
+        {
+            bool useSwampFlowGrid = chapter == 4 && backgroundRenderer.drawMode == SpriteDrawMode.Simple;
+            Sprite sprite = lease.GetRendererSprite(useSwampFlowGrid);
+
+            _currentBackground = lease;
+            _activeBackgroundChapter = chapter;
+            backgroundRenderer.sprite = sprite;
+            backgroundRenderer.sharedMaterial = lease.Material;
+
+            if (chapter == 1)
+            {
+                backgroundRenderer.transform.localScale = _originalBackgroundScale;
+                backgroundRenderer.transform.position = _originalBackgroundPosition;
+            }
+            _backgroundArrivalTime = arrivalTime;
+            UploadChapterStyle();
+            FitCamera();
+            // 第 2～6 章显式声明 LEqual。第一章借用 uGUI 的深度状态，只在已验证的 DX11 世界相机挂接。
+            bool useBoardDepth = chapter > 1 || (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11
+                && lease.Material.shader.name == FirstChapterBackgroundShader);
+            _backgroundBoard?.BindBackgroundDepth(useBoardDepth ? boardCamera : null, backgroundRenderer.transform.position.z);
+        }
+
         /// <summary>把当前章节已经载入的原画借给特写舞台。第一章取图集矩形，其余章使用独立原图。</summary>
         internal void BindPortraitScenery(PieceView actor, int chapter)
         {

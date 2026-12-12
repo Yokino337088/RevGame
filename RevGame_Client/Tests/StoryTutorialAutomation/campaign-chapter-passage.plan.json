@@ -14,18 +14,50 @@
     {
       "target": "gm",
       "action": "RevGame/进入Boss关卡",
-      "arguments": {
-        "arg0": 1
-      }
+      "arguments": {"arg0": 1}
     },
     {
       "target": "game",
       "action": "campaign.round.ready",
-      "arguments": {
-        "chapter": 1,
-        "round": 10
-      },
-      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1}
+      "arguments": {"chapter": 1, "round": 10},
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60}
+    },
+    {
+      "target": "gm",
+      "action": "远征/预览章节转场",
+      "arguments": {"arg0": 2, "arg1": 5}
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "until": {"path": "/data/revealing", "equals": true, "timeoutSeconds": 60},
+      "expect": [
+        {"path": "/data/preview", "equals": true},
+        {"path": "/data/background", "equals": 2},
+        {"path": "/data/surface", "equals": 2}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "expect": [
+        {"path": "/data/chapter", "equals": 1},
+        {"path": "/data/round", "equals": 10}
+      ]
+    },
+    {
+      "target": "gm",
+      "action": "远征/停止转场预览",
+      "arguments": {}
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "expect": [
+        {"path": "/data/active", "equals": false},
+        {"path": "/data/background", "equals": 1},
+        {"path": "/data/surface", "equals": 1}
+      ]
     },
     {
       "target": "gm",
