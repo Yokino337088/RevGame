@@ -68,7 +68,7 @@ namespace RevGame.Flow
             return true;
         }
 
-        /// <summary>用本次实际选择的回合决定是否先播剧情。返回 true 表示已接单，进场成功后才写首档。</summary>
+        /// <summary>传入玩家选中的真实续档和回合决定是否播剧情。返回 true 表示已接单，进场成功后才写首档。</summary>
         private bool EnterCampaign(int chapter, CampaignCheckpointStore.Slot slot)
         {
             if (!CanEnterCampaignChapter(chapter))
@@ -76,8 +76,10 @@ namespace RevGame.Flow
                 return false;
             }
             LastError = string.Empty;
-            int round = slot?.checkpoint?.round ?? 1;
-            if (!PlayCampaignChapterStory(chapter, round, () => BeginCampaignEntry(chapter, slot)))
+            CampaignRoundCheckpoint checkpoint = slot?.checkpoint;
+            int round = checkpoint?.round ?? 1;
+            if (!PlayCampaignChapterStory(chapter, round, () => BeginCampaignEntry(chapter, slot),
+                restoringCheckpoint: checkpoint != null))
             {
                 BeginCampaignEntry(chapter, slot);
             }

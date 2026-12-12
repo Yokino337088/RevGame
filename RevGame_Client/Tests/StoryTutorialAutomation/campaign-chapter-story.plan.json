@@ -3,7 +3,7 @@
   "intent": "首次章前播放、首回合读档与真实设置开关、取消播放、Boss 领奖后再推进章节。只在隔离 Editor Play 执行。",
   "steps": [
     {"target": "game", "action": "game.snapshot", "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60}, "expect": [{"path": "/data/screen", "equals": "Home"},{"path": "/data/isolated", "equals": true}]},
-    {"target": "game", "action": "story.campaign-preferences-check", "expect": [{"path": "/data/success", "equals": true},{"path": "/data/roundTwoSkips", "equals": true},{"path": "/data/replayPersists", "equals": true}]},
+    {"target": "game", "action": "story.campaign-preferences-check", "expect": [{"path": "/data/success", "equals": true},{"path": "/data/roundOneResumeSkips", "equals": true},{"path": "/data/roundTwoSkips", "equals": true},{"path": "/data/replayPersists", "equals": true}]},
     {"target": "gm", "action": "RevGame/打开选关", "arguments": {}},
     {"target": "gm", "action": "RevGame/进入战斗", "arguments": {"arg0": 1}},
     {"target": "game", "action": "story.state", "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60}, "expect": [{"path": "/data/episode", "equals": "chapter1"},{"path": "/data/transitioning", "equals": false},{"path": "/data/screen", "equals": "LevelSelect"},{"path": "/data/scene", "equals": "StartScene"},{"path": "/data/prepareOpen", "equals": false}]},

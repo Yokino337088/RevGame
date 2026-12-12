@@ -37,6 +37,6 @@ strong-guidance.plan.json使用flags=3，覆盖五个真实教学步骤、提示
 
 GM `测试/剧情/story.chapter-passage` 无参数。`active` 包括等待资源的时间，`drawing` 表示当前有可用的旧画面，`revealing` 代表进度在 0 和 1 之间。用 `game.chapter-passage.preview` 做独立的编辑态美术预览，参数 `chapter=1`、`first=0`、`count=90` 会输出旧景、消散和收尾。帧号按 30 帧每秒计，路径为仓库的 `.codex/work/expedition-passage/1-to-2/`。
 
-`campaign-chapter-story.plan.json` 使用 Editor 隔离会话，启动时指定 `flags=3`。计划从选关打开第一章，检查对白出现时仍在大厅场景，跳过后才进入备战。随后用实际首回合存档核对已读时关闭重放、真实设置开关、退出剧情以及重新读取存档的行为。Boss 段用开发直达和最后一击夹具，奖励以真实按钮领取，检查下一章对白已展开时章号和战场底图仍属于旧章。
+`campaign-chapter-story.plan.json` 使用 Editor 隔离会话，启动时指定 `flags=3`。计划从选关打开第一章，检查对白出现时仍在大厅场景，跳过后才进入备战。随后用实际首回合存档核对关闭重放时直接恢复、开启重放时先播放、退出剧情以及重新读取存档的行为。临时键断言额外覆盖章节未读时的首回合读档。Boss 段用开发直达和最后一击夹具，奖励以真实按钮领取，检查下一章对白已展开时章号和战场底图仍属于旧章。
 
 `测试/剧情/story.campaign-preferences-check` 用临时键检查第 2 回合及之后始终跳过、重放开启与关闭均可恢复、旧版通关章节按重放处理。计划收尾回大厅，结束时退出 Play 并解除隔离，归还测试设置和内存存档。

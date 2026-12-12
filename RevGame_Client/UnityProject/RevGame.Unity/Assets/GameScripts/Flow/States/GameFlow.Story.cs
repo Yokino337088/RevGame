@@ -248,12 +248,12 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>决定是否在章节首回合交接前播放对白。已接单时只在读完或跳过后执行回调。</summary>
-        private bool PlayCampaignChapterStory(int chapter, int round, Action completed)
+        /// <summary>根据章回及是否从续档恢复决定章前对白。已接单时只在读完或跳过后执行回调。</summary>
+        private bool PlayCampaignChapterStory(int chapter, int round, Action completed, bool restoringCheckpoint = false)
         {
             var progress = RevServices.GetRequired<StoryProgress>();
             if (Consts.IsTestPlayer || IsTutorialActive ||
-                !progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared))
+                !progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared, restoringCheckpoint))
             {
                 return false;
             }

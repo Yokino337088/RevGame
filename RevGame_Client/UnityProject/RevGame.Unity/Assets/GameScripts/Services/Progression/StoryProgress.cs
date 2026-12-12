@@ -109,8 +109,8 @@ namespace RevGame.Services
             model.Set(enabled ? flags | ReplayCampaignMask : flags & ~ReplayCampaignMask);
         }
 
-        /// <summary>只有第一回合可以播放。旧版已经通关的章节按重放处理，通关位来自实际远征结算。</summary>
-        public bool ShouldPlayCampaignChapter(int chapter, int round, int clearedChapters)
+        /// <summary>仅第 1 回合可播。读取续档需要开启重放，新挑战则结合已读和实际通关记录决定。</summary>
+        public bool ShouldPlayCampaignChapter(int chapter, int round, int clearedChapters, bool restoringCheckpoint = false)
         {
             if (chapter < 1 || chapter > Consts.ChapterCount || round != 1)
             {
@@ -118,7 +118,8 @@ namespace RevGame.Services
             }
             int chapterBit = 1 << (chapter - 1);
             return ReplayCampaignChapters ||
-                ((clearedChapters & chapterBit) == 0 && (Current.Read() & (chapterBit << CampaignChapterOffset)) == 0);
+                (!restoringCheckpoint && (clearedChapters & chapterBit) == 0 &&
+                    (Current.Read() & (chapterBit << CampaignChapterOffset)) == 0);
         }
 
         /// <summary>对白读完或主动跳过时，按实际章号记为已读。非法章号会在写入前拒绝。</summary>
@@ -139,7 +140,7 @@ namespace RevGame.Services
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>经临时键复验章节首回合、重放开关和旧通关位。无论断言是否通过都删除临时键。</summary>
+        /// <summary>经临时键复验未读首回合的新开和续档、重放开关及旧通关位，最后清除临时键。</summary>
         public static object CheckCampaignStoryPreferences()
         {
             string key = Key + ".CampaignCheck." + Guid.NewGuid().ToString("N");
@@ -150,6 +151,7 @@ namespace RevGame.Services
                     fresh.CompleteOpening();
                     fresh.CompleteTutorial();
                     if (fresh.ReplayCampaignChapters || !fresh.ShouldPlayCampaignChapter(1, 1, 0) ||
+                        fresh.ShouldPlayCampaignChapter(1, 1, 0, restoringCheckpoint: true) ||
                         fresh.ShouldPlayCampaignChapter(1, 2, 0) || fresh.ShouldPlayCampaignChapter(3, 1, 1 << 2))
                     {
                         throw new InvalidOperationException("首次首回合、续档或旧通关记录的剧情门禁不正确");
@@ -160,7 +162,9 @@ namespace RevGame.Services
                 using (var enabled = new StoryProgress(key))
                 {
                     if (!enabled.ReplayCampaignChapters || !enabled.ShouldPlayCampaignChapter(1, 1, 0) ||
-                        enabled.ShouldPlayCampaignChapter(1, 2, 0) || !enabled.ShouldPlayCampaignChapter(3, 1, 1 << 2))
+                        !enabled.ShouldPlayCampaignChapter(1, 1, 0, restoringCheckpoint: true) ||
+                        enabled.ShouldPlayCampaignChapter(1, 2, 0, restoringCheckpoint: true) ||
+                        !enabled.ShouldPlayCampaignChapter(3, 1, 1 << 2))
                     {
                         throw new InvalidOperationException("重放只应恢复首回合剧情，并从正式存储读回");
                     }
@@ -174,7 +178,8 @@ namespace RevGame.Services
                 }
                 return new System.Collections.Generic.Dictionary<string, object>
                 {
-                    ["success"] = true, ["roundTwoSkips"] = true, ["replayPersists"] = true, ["legacyClearSkips"] = true
+                    ["success"] = true, ["roundOneResumeSkips"] = true,
+                    ["roundTwoSkips"] = true, ["replayPersists"] = true, ["legacyClearSkips"] = true
                 };
             }
             finally
