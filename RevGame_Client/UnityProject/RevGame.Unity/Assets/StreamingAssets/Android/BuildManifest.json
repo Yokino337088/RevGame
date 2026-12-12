@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-12 14:15:47",
+  "buildTime": "2026-12-12 15:28:14",
   "integrityVersion": 1,
-  "mainSha256": "c22742a9a5ed8a8c241192ee74e9b732b7354e254fa9f69dba6f76860c3ab595",
-  "mainManifestSha256": "5fd1600e0a4392cf22c973d56bda780b68e91e962a617a5f0aa77770f71c8816",
+  "mainSha256": "5fb67c12f88135a9c88ec1fc8a7123046a9b76f29b50cef0dc4d7aed6a9e0d39",
+  "mainManifestSha256": "72fa9f22f07c938a5fd6c6f66b15e11fa42ff4dba27b3c3f4c94d69d179cce84",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -673,10 +673,10 @@
     },
     {
       "name": "material_board",
-      "size": 2687,
+      "size": 2704,
       "hash": "b00d39a6cb13f4fcdd2f66d32731fe00",
-      "sha256": "2b295a102974a84b06616526156a3f678a97d897b8f91a1ea2643898af362a81",
-      "manifestSha256": "77b4eed0cd0beee2c52d18839ba10b19f1755262a0b82c5f5e27d21561741753"
+      "sha256": "ad35d5943616eae7d08a08ca2ec974f16fb5b17fd60b0ce1c037fc6e7c4e6e1f",
+      "manifestSha256": "5a755cc38b7b7a30c0b982531bd9f6509fea55d4cddd632136f589edbcc2f4ce"
     },
     {
       "name": "material_cards",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 560176,
-      "hash": "df172918814f08076ddb4d9791a43b49",
-      "sha256": "dc55627c444191c7efb934dc1700fc0fecf34eefa0226adbd05a16ee631c7f39",
-      "manifestSha256": "b9a219610e7df757e6727215adc7be96e91c85c387016a513f21aa6e0ad49c36"
+      "size": 560570,
+      "hash": "05e98ae83ab9c7ad127d01ba33a27130",
+      "sha256": "d916e3324decb670ee8742228453dc1330d6765b28113977d5e2c62361f37186",
+      "manifestSha256": "cec5a3047fb1f11f704bda35726ddf25a7bc3b7f7e1856b265a1dd1f351f5d18"
     },
     {
       "name": "ui_chapters_shared",
@@ -882,5 +882,5 @@
       "manifestSha256": "eec9692aebf57cf951200743db16fc38632d9de3ad417b7d0bd6ad3a08fd0f63"
     }
   ],
-  "revGameResourceInput": "f4d25cbc82f966260712b5b198da4a93fa3fade5bc43467508c5b16a1fcb3aa6"
+  "revGameResourceInput": "f76ca0cb8b8d621a9ea70302f84f06ede09ab2aa16a5e06bf18ce9582eb0ce76"
 }
