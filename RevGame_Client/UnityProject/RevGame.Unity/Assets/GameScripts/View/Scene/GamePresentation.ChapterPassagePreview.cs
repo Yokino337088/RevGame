@@ -45,7 +45,7 @@ namespace RevGame.View
             /// <summary>同时借目标格面和背景。预览素材第一次加载失败时，由流程返回具体原因。</summary>
             internal async RevTask LoadAsync()
             {
-                _template = BoardView.BorrowPreviewSurface(_destination);
+                _template = BoardView.BorrowPassageSurface(_destination);
                 await _targetBackground.LoadAsync(_destination, nameof(ChapterPassagePreview));
                 if (_disposed)
                 {

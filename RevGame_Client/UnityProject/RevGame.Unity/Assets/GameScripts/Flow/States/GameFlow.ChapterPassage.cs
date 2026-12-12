@@ -16,7 +16,7 @@ namespace RevGame.Flow
         {
             /// <summary>临时借用的纸片材质模板。结束时先撤相机命令再归还。</summary>
             internal RevResLease Template;
-            /// <summary>保存旧画面并在真实新战场上绘制的实例，只属于本次领奖。</summary>
+            /// <summary>保留旧章实时动效并在新战场上绘制的实例，只属于本次领奖。</summary>
             internal ChapterPassage Drawing;
             /// <summary>原战斗信息栏。过场期间暂时淡出，收尾恢复原透明度。</summary>
             internal CanvasGroup Hud;
@@ -39,6 +39,9 @@ namespace RevGame.Flow
 
         /// <summary>供准备面板、输入和固定步共同查询。场地异步装配也计入这段时间。</summary>
         public bool IsChapterPassageActive => _passage != null;
+
+        /// <summary>新背景被接管时，由场地把上一章的资源所有权移给正在绘制的过场。</summary>
+        internal ChapterPassage ActiveChapterPassage => _passage?.Drawing;
 
         /// <summary>关闭重放时在真实章间捕获旧画。设置开启或没有下一章时沿用原来的提交次序。</summary>
         private bool SubmitCampaignReward(IBattleService battle, int chapter, int index)
@@ -194,6 +197,11 @@ namespace RevGame.Flow
             _passage = null;
             session.Drawing?.Dispose();
             session.Template?.Dispose();
+            if (session.Drawing != null && !_disposed)
+            {
+                // 等 Unity 销毁旧网格与材质。切场或再次换章时由新流程负责闲置资源清理。
+                FlushPassageResourcesAsync().Forget();
+            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             if (session.Preview != null)
             {
@@ -208,6 +216,16 @@ namespace RevGame.Flow
             if (RevUI.IsOpen<PreparePanel>())
             {
                 SetPrepareHidden(false);
+            }
+        }
+
+        /// <summary>转场结束后的下一帧归还零引用包。预览还原时，原场景仍持有的素材由引用计数保护。</summary>
+        private async RevTask FlushPassageResourcesAsync()
+        {
+            await RevTaskScheduler.NextFrame();
+            if (!_disposed && Screen == GameScreen.Battle && !IsTransitioning && _passage == null)
+            {
+                RevResManager.FlushUnused();
             }
         }
 
@@ -313,6 +331,7 @@ namespace RevGame.Flow
                 ["active"] = IsChapterPassageActive,
                 ["target"] = _passage?.Destination ?? 0,
                 ["drawing"] = _passage?.Drawing?.Available == true,
+                ["sourceClockAdvanced"] = _passage?.Drawing?.SourceClockAdvanced == true,
                 ["preview"] = _passage?.Preview != null,
                 ["error"] = LastError,
                 ["revealing"] = _passage != null && _passage.Progress > 0 && _passage.Progress < 1,

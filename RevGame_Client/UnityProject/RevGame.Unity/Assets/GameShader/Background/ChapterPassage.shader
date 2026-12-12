@@ -4,7 +4,8 @@ Shader "RevGame/Background/ChapterPassage"
 {
     Properties
     {
-        [NoScaleOffset] _Previous ("上一章棋盘与原画", 2D) = "black" {}
+        [NoScaleOffset] _Previous ("上一章实时棋格与背景", 2D) = "black" {}
+        [NoScaleOffset] _Foreground ("上一章棋子与前景", 2D) = "black" {}
         _Progress ("翻篇进度", Range(0,1)) = 0
         _BoardRect ("实际棋盘左下角和宽高", Vector) = (.27,.02,.46,.82)
         _Aspect ("当前画幅宽高比", Float) = 1.777778
@@ -22,10 +23,19 @@ Shader "RevGame/Background/ChapterPassage"
         CGINCLUDE
         #include "UnityCG.cginc"
         sampler2D _Previous;
+        sampler2D _Foreground;
         float4 _BoardRect;
         float4 _Population; // 整幅槽数、每格追加槽数、棋盘边长，由网格的实际容量提供。
         float _Progress, _Aspect;
         half4 _BloomColor, _PaperColor;
+
+        // 旧战场前景已在透明底上混合，颜色包含透明度。纸面和飞出的碎片取同一时刻的底图。
+        float3 PreviousColor(float2 uv)
+        {
+            float4 foreground = tex2Dlod(_Foreground, float4(uv,0,0));
+            float3 scenery = tex2Dlod(_Previous, float4(uv,0,0)).rgb;
+            return foreground.rgb + scenery * (1 - foreground.a);
+        }
 
         // 四角和实例编号写在同一个只读网格中，无需逐帧更新顶点或创建粒子对象。
         struct InputVertex
@@ -117,7 +127,7 @@ Shader "RevGame/Background/ChapterPassage"
                 float phase = Travel();
                 UNITY_BRANCH if (uv.x > phase + .27 / _Aspect || _Progress <= 0)
                 {
-                    return half4(tex2Dlod(_Previous, float4(uv,0,0)).rgb, 1);
+                    return half4(PreviousColor(uv), 1);
                 }
                 UNITY_BRANCH if (uv.x < phase - .32 / _Aspect || _Progress >= 1)
                 {
@@ -143,7 +153,7 @@ Shader "RevGame/Background/ChapterPassage"
                 float trace = board * tileEdge * (1 - smoothstep(.025, .151, abs(d - .019)));
                 float fleck = smoothstep(.14, .41, fiber + tooth*.42);
                 float glow = saturate(.86 * hair + .28 * warm + .58 * trace + fleck * warm * .8);
-                float3 paper = tex2Dlod(_Previous, float4(uv,0,0)).rgb;
+                float3 paper = PreviousColor(uv);
                 float3 warmColor = lerp(_PaperColor.rgb, float3(1,.98,.83), hair);
                 float3 edgeColor = lerp(warmColor, _BloomColor.rgb, smoothstep(.001,.036,sd));
                 float shade = exp2(-abs(sd - .011) * 93) * .43;
@@ -283,7 +293,7 @@ Shader "RevGame/Background/ChapterPassage"
                 float aa = clamp(fwidth(edge), .045, .48);
                 float coverage = 1 - smoothstep(1-aa,1,edge);
                 float rim = smoothstep(.66-aa*.3, .94, edge);
-                float3 ink = tex2D(_Previous, i.uv.zw).rgb;
+                float3 ink = PreviousColor(i.uv.zw);
                 float3 front = lerp(ink, _PaperColor.rgb, .035 + brightness*.12);
                 float3 back = lerp(_PaperColor.rgb*.78, float3(1,.98,.78), brightness);
                 float3 paper = lerp(front, back, i.shine.y * .70);

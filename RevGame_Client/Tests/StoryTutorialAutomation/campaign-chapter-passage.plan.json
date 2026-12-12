@@ -30,8 +30,9 @@
     {
       "target": "game",
       "action": "story.chapter-passage",
-      "until": {"path": "/data/revealing", "equals": true, "timeoutSeconds": 60},
+      "until": {"path": "/data/sourceClockAdvanced", "equals": true, "timeoutSeconds": 60},
       "expect": [
+        {"path": "/data/revealing", "equals": true},
         {"path": "/data/preview", "equals": true},
         {"path": "/data/background", "equals": 2},
         {"path": "/data/surface", "equals": 2}
@@ -142,8 +143,9 @@
     {
       "target": "game",
       "action": "story.chapter-passage",
-      "until": {"path": "/data/revealing", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "until": {"path": "/data/sourceClockAdvanced", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
       "expect": [
+        {"path": "/data/revealing", "equals": true},
         {"path": "/data/active", "equals": true},
         {"path": "/data/target", "equals": 2},
         {"path": "/data/drawing", "equals": true},
@@ -260,8 +262,9 @@
     {
       "target": "game",
       "action": "story.chapter-passage",
-      "until": {"path": "/data/revealing", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "until": {"path": "/data/sourceClockAdvanced", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
       "expect": [
+        {"path": "/data/revealing", "equals": true},
         {"path": "/data/active", "equals": true},
         {"path": "/data/target", "equals": 2},
         {"path": "/data/drawing", "equals": true},

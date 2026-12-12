@@ -170,14 +170,25 @@ namespace RevGame.View
             return nextOwned;
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>按正式格面逻辑名称取得目标章的模板，预览结束后由调用方归还。</summary>
-        internal static RevResLease BorrowPreviewSurface(int chapter)
+        /// <summary>切章之前取一次真实格面列表，供转场记录网格和临时隐藏底格，不在每帧查找。</summary>
+        internal SpriteRenderer[] PassageSurfaces()
         {
-            return RevResManager.LoadOwnedAsync(SurfaceRoot, SurfaceNames[chapter - 1] + "_Surface",
-                typeof(Material), "ChapterPassagePreview", group: RevResGroup.Scene);
+            var surfaces = new SpriteRenderer[_cells.Count];
+            for (int i = 0; i < _cells.Count; i++)
+            {
+                surfaces[i] = _cells[i].SurfaceRenderer;
+            }
+            return surfaces;
         }
 
+        /// <summary>借用指定章的格面模板，保证切章过程中旧章的 Shader 和依赖继续可用。</summary>
+        internal static RevResLease BorrowPassageSurface(int chapter)
+        {
+            return RevResManager.LoadOwnedAsync(SurfaceRoot, SurfaceNames[chapter - 1] + "_Surface",
+                typeof(Material), nameof(ChapterPassage), group: RevResGroup.Scene);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>临时给格子的 Renderer 换显示材质。传空时恢复本回合实际素材，棋盘模型和正式材质始终由原来的流程持有。</summary>
         internal void DisplayPreviewSurface(Material material)
         {

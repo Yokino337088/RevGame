@@ -35,7 +35,7 @@ strong-guidance.plan.json使用flags=3，覆盖五个真实教学步骤、提示
 
 `campaign-chapter-passage.plan.json` 从单独的全新 `flags=3` 隔离会话开始，重放默认关闭。第一趟确认未通关的第二章对白发生在第一章的底图上，跳过后等待纸片揭幕，核对目标章、背景、格面、输入和准备状态。第二趟先用隔离夹具补齐第二章通关位，再进入同一个 Boss，验收章节领奖后直接转场及中途返回大厅的清理。两份计划各自按上方流程启停隔离 Play。
 
-GM `测试/剧情/story.chapter-passage` 无参数。`active` 包括等待资源的时间，`drawing` 表示当前有可用的旧画面，`revealing` 代表进度在 0 和 1 之间。用 `game.chapter-passage.preview` 做独立的编辑态美术预览，参数 `chapter=1`、`first=0`、`count=90` 会输出旧景、消散和收尾。帧号按 30 帧每秒计，路径为仓库的 `.codex/work/expedition-passage/1-to-2/`。
+GM `测试/剧情/story.chapter-passage` 无参数。`active` 包括等待资源的时间，`drawing` 表示当前有可用的旧画面，`revealing` 代表进度在 0 和 1 之间。`sourceClockAdvanced` 表示揭幕期间相机已向旧章材质提交两个不同的场景时刻。用 `game.chapter-passage.preview` 做编辑态取景，参数 `chapter=1`、`first=0`、`count=90` 会输出旧景、消散和收尾。帧号按 30 帧每秒计，路径为仓库的 `.codex/work/expedition-passage/motion/1-to-2/`。检查旧景时观察尚未被碎片扫到的右侧，检查新景时观察已经揭开的左侧。
 
 `campaign-chapter-story.plan.json` 使用 Editor 隔离会话，启动时指定 `flags=3`。计划检查第一章的新开挑战和未通关的首回合续档都会先播放对白。Boss 段用开发直达和最后一击夹具提交真实通关，检查领奖后下一章对白先于背景切换。回到大厅关闭重放后，再挑战已通关的第一章应直接进入备战。
 

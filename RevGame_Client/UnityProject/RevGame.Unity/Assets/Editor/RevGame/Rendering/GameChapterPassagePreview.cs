@@ -33,7 +33,7 @@ namespace RevGame.Editor
             {
                 throw new ArgumentException("预览要求编辑态，起始章节 1～5，帧号 0～90，至少输出一张");
             }
-            string folder = Path.GetFullPath("../../../.codex/work/expedition-passage/" + chapter + "-to-" + (chapter + 1));
+            string folder = Path.GetFullPath("../../../.codex/work/expedition-passage/motion/" + chapter + "-to-" + (chapter + 1));
             Directory.CreateDirectory(folder);
             var temporary = new List<Object>();
             Scene scene = EditorSceneManager.NewPreviewScene();
@@ -59,16 +59,19 @@ namespace RevGame.Editor
                 var background = AddObject<SpriteRenderer>(scene, "章节原画");
                 var cells = BuildCells(scene);
                 Material paint = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Board/ChapterPassage.mat");
+                // 五段首尾按同一时间线取景，上一段最后的波纹会接到下一段的开头。
+                float start = 2 + (chapter - 1) * 3;
                 BindChapter(chapter, background, cells, camera, rect, temporary);
-                using var passage = new ChapterPassage(camera, paint, chapter + 1, rect);
+                using var passage = new ChapterPassage(camera, paint, chapter + 1, rect, background, cells, chapter);
                 BindChapter(chapter + 1, background, cells, camera, rect, temporary);
                 for (int i = first; i < first + count; i++)
                 {
                     // 所有对象沿同一显示时钟采样，重跑某一帧时不受此前预览帧数影响。
                     float time = i / 30f;
                     passage.SetProgress(time / ChapterPassage.Duration);
-                    background.sharedMaterial.SetFloat("_PreviewTime", 2 + time);
-                    cells[0].sharedMaterial.SetFloat("_PreviewTime", 2 + time);
+                    passage.SetSceneryPreviewTime(start + time);
+                    background.sharedMaterial.SetFloat("_PreviewTime", start + time);
+                    cells[0].sharedMaterial.SetFloat("_PreviewTime", start + time);
                     camera.Render();
                     RenderTexture.active = output;
                     readback.ReadPixels(new Rect(0, 0, Width, Height), 0, 0, false);

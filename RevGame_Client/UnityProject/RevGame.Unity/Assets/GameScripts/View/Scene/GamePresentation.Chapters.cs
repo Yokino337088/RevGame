@@ -227,7 +227,7 @@ namespace RevGame.View
                     throw new ArgumentOutOfRangeException(nameof(chapter), "背景章节只允许 1~6");
             }
         }
-        /// <summary>在提交下一章之前取一次真实相机画面。刚结束剧情时先交还世界层，避免只截到原画。</summary>
+        /// <summary>在提交下一章之前记录旧景绘制输入。刚结束剧情时先交还世界层，让前景和格子各自就绪。</summary>
         internal ChapterPassage CaptureChapterPassage(Material template, int source, int destination)
         {
             if (_released || boardCamera == null || !boardCamera.isActiveAndEnabled || _backgroundBoard == null ||
@@ -240,7 +240,8 @@ namespace RevGame.View
             Rect pixels = _layoutRegions.Board;
             var rect = new Rect(pixels.x / _layoutPixels.x, pixels.y / _layoutPixels.y,
                 pixels.width / _layoutPixels.x, pixels.height / _layoutPixels.y);
-            return new ChapterPassage(boardCamera, template, destination, rect);
+            return new ChapterPassage(boardCamera, template, destination, rect, backgroundRenderer,
+                _backgroundBoard.PassageSurfaces(), source);
         }
 
         /// <summary>新章原画、81 格的新材质和开局棋子同时就绪才可揭幕。错误交给原有场景提示。</summary>
@@ -294,12 +295,15 @@ namespace RevGame.View
                 ChapterBackgroundLease oldLease = _currentBackground;
                 BindChapterBackground(lease, chapter, Time.unscaledTime);
                 _pendingBackground = null;
-                oldLease?.Dispose();
-
-                // 新Renderer已接管，等旧Sprite的Destroy落地后再清理零引用包。
-                // 章节交接时做一次，不把昂贵的闲置资源扫描放进战斗Update；有其他使用者的包由引用计数保留。
-                if (oldLease != null)
+                // 正式换章的旧原画和图集页由过场接管，最后一帧画完再释放。GM 预览另有原场地所有者。
+                if (oldLease != null && _storyFlow?.ActiveChapterPassage is ChapterPassage passage)
                 {
+                    passage.RetainBackground(oldLease);
+                }
+                else if (oldLease != null)
+                {
+                    // 普通切换在新 Renderer 接管后清理。纸片过场在最后一次绘制结束后再执行这一步。
+                    oldLease.Dispose();
                     await RevTask.Yield();
 
                     if (_released || version != _backgroundVersion)

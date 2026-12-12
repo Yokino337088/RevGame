@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 
 namespace RevGame.View
 {
-    /// <summary>远征章间的一次纸片消散。持有旧画面、材质副本和绘制命令，游戏与编辑态预览共用。</summary>
-    public sealed class ChapterPassage : IDisposable
+    /// <summary>远征章间的一次纸片消散。旧章背景与格面每帧重绘，已经结算的棋子保留在独立前景。</summary>
+    public sealed partial class ChapterPassage : IDisposable
     {
         /// <summary>从旧景完整覆盖到最后的星尘淡去所用的非缩放秒数。</summary>
         public const float Duration = 2.55f;
@@ -17,7 +17,7 @@ namespace RevGame.View
         private const int PerCell = 14;
         /// <summary>传给 Shader 的全幅槽数和每格槽数，避免两端分别推断分界。</summary>
         private static readonly int PopulationId = RevShader.Id("_Population");
-        /// <summary>上一章棋盘相机的颜色快照，仅在本次过场内有效。</summary>
+        /// <summary>上一章的实时背景和格面颜色，仅在本次过场内有效。</summary>
         private static readonly int PreviousId = RevShader.Id("_Previous");
         /// <summary>从零到一的共享进度，驱动旧画、格面及碎片。</summary>
         private static readonly int ProgressId = RevShader.Id("_Progress");
@@ -37,7 +37,7 @@ namespace RevGame.View
         };
         /// <summary>只向发起本次转换的棋盘相机绘制，避免覆盖场景外的相机。</summary>
         private Camera _camera;
-        /// <summary>GPU 上的旧景快照。新景继续正常绘制，不需要每帧再拷贝。</summary>
+        /// <summary>旧章两次绘制的共用目标。新章由相机的原有 Renderer 正常绘制。</summary>
         private RenderTexture _previous;
         /// <summary>模板由外部持有，副本仅服务于本次过场。</summary>
         private RevShaderMaterial _paint;
@@ -47,11 +47,13 @@ namespace RevGame.View
         private CommandBuffer _draw;
 
         /// <summary>检查录制时的画幅和纹理是否还可用。窗口变化或丢失图形上下文时直接交还实景。</summary>
-        public bool Available => _camera != null && _previous != null && _previous.IsCreated() &&
+        public bool Available => _camera != null && _foreground != null && _foreground.IsCreated() &&
+            _previous != null && _previous.IsCreated() &&
             _camera.pixelWidth == _previous.width && _camera.pixelHeight == _previous.height;
 
-        /// <summary>在新章改变棋盘之前调用一次。临时绑定相机只为截取世界画面，失败也恢复原目标。</summary>
-        public ChapterPassage(Camera camera, Material template, int destination, Rect board)
+        /// <summary>新章改变棋盘前记录当前场景的材质与几何。编辑态预览由调用者持有源素材，运行时额外借住旧格面。</summary>
+        public ChapterPassage(Camera camera, Material template, int destination, Rect board, SpriteRenderer background,
+            SpriteRenderer[] surfaces, int source)
         {
             if (camera == null || template == null || template.shader == null || !template.shader.isSupported ||
                 template.passCount < 2 || destination < 1 || destination > Consts.ChapterCount || board.width <= 0 || board.height <= 0)
@@ -63,8 +65,9 @@ namespace RevGame.View
             {
                 _mesh = CreateMesh();
                 _paint = RevShader.OwnMaterial(template);
-                CapturePrevious();
+                PrepareScenery(background, surfaces, source);
                 Material material = _paint.Material;
+                material.SetTexture(ForegroundId, _foreground);
                 material.SetTexture(PreviousId, _previous);
                 material.SetFloat(ProgressId, 0);
                 material.SetFloat(AspectId, (float)_previous.width / _previous.height);
@@ -73,36 +76,22 @@ namespace RevGame.View
                 material.SetColor(BloomId, ArrivalColors[destination - 1]);
                 material.SetColor(PaperId, destination == 6 ? new Color32(170, 232, 255, 255) : new Color32(255, 187, 84, 255));
 
-                // 旧世界和真实新格面在同一相机目标上合成。两条绘制命令在本次转换中只录一次。
+                // 先把旧章的着色结果更新到纹理，随后回到棋盘相机，叠加纸面和碎片。
                 _draw = new CommandBuffer { name = "RevGame Chapter Passage" };
+                _draw.SetRenderTarget(_previous);
+                _draw.ClearRenderTarget(false, true, Color.clear);
+                _draw.DrawMesh(_backgroundMesh, _backgroundPose, _landscape.Material, 0, 0);
+                _draw.DrawMesh(_surfaceMesh, Matrix4x4.identity, _tiles.Material, 0, 0);
+                _draw.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
                 _draw.DrawMesh(_mesh, Matrix4x4.identity, material, 0, 0);
                 _draw.DrawMesh(_mesh, Matrix4x4.identity, material, 1, 1);
                 camera.AddCommandBuffer(CameraEvent.AfterEverything, _draw);
+                Camera.onPreCull += UpdateSceneryClock;
             }
             catch
             {
                 Dispose();
                 throw;
-            }
-        }
-
-        /// <summary>保留原相机的深度遮挡、朝向和图集，截取一次旧战场。运行时全程不回读到 CPU。</summary>
-        private void CapturePrevious()
-        {
-            RenderTexture target = _camera.targetTexture;
-            RenderTexture active = RenderTexture.active;
-            try
-            {
-                _previous = RenderTexture.GetTemporary(_camera.pixelWidth, _camera.pixelHeight, 24, RenderTextureFormat.ARGB32);
-                _previous.filterMode = FilterMode.Bilinear;
-                _previous.wrapMode = TextureWrapMode.Clamp;
-                _camera.targetTexture = _previous;
-                _camera.Render();
-            }
-            finally
-            {
-                _camera.targetTexture = target;
-                RenderTexture.active = active;
             }
         }
 
@@ -150,7 +139,7 @@ namespace RevGame.View
             return mesh;
         }
 
-        /// <summary>每次显示只提交归一化时间，允许编辑态定位到任意帧。</summary>
+        /// <summary>只推进消散区域。背景时间由相机渲染时单独更新，装配等待期间仍有动效。</summary>
         public void SetProgress(float progress)
         {
             _paint.Material.SetFloat(ProgressId, Mathf.Clamp01(progress));
@@ -172,6 +161,7 @@ namespace RevGame.View
         /// <summary>中断、退场和自然结束共用释放顺序，重复调用安全。</summary>
         public void Dispose()
         {
+            Camera.onPreCull -= UpdateSceneryClock;
             if (_camera != null && _draw != null)
             {
                 _camera.RemoveCommandBuffer(CameraEvent.AfterEverything, _draw);
@@ -181,6 +171,7 @@ namespace RevGame.View
             _draw = null;
             _paint?.Dispose();
             _paint = null;
+            ReleaseScenery();
             if (_previous != null)
             {
                 RenderTexture.ReleaseTemporary(_previous);
