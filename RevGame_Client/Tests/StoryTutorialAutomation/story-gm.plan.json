@@ -374,7 +374,6 @@
       "arguments": {
         "query": "chapter6"
       },
-      "id": "enterSix",
       "expect": [
         {
           "path": "/data/total",
@@ -387,13 +386,9 @@
       ]
     },
     {
-      "target": "game",
-      "action": "ui.click",
-      "arguments": {
-        "id": {
-          "$ref": "enterSix#/data/items/0/id"
-        }
-      }
+      "target": "gm",
+      "action": "RevGame/进入战斗",
+      "arguments": {"arg0": 6}
     },
     {
       "target": "game",
@@ -401,12 +396,12 @@
       "arguments": {},
       "expect": [
         {
-          "path": "/data/chapter",
-          "equals": 6
+          "path": "/data/screen",
+          "equals": "LevelSelect"
         },
         {
           "path": "/data/scene",
-          "equals": "GameScene"
+          "equals": "StartScene"
         },
         {
           "path": "/data/episode",
@@ -414,11 +409,22 @@
         }
       ],
       "until": {
-        "path": "/data/transitioning",
-        "equals": false,
+        "path": "/data/storyReady",
+        "equals": true,
         "timeoutSeconds": 40,
         "intervalSeconds": 0.2
       }
+    },
+    {
+      "target": "game",
+      "action": "story.skip",
+      "expect": [{"path": "/data/accepted", "equals": true}]
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {"chapter": 6, "round": 1},
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60}
     }
   ],
   "finally": [

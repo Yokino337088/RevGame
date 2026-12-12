@@ -68,18 +68,29 @@ namespace RevGame.Flow
             return true;
         }
 
-        /// <summary>记录本次新开或恢复选择并接单。首个存档的写入由同一场景交接成功后负责。</summary>
+        /// <summary>用本次实际选择的回合决定是否先播剧情。返回 true 表示已接单，进场成功后才写首档。</summary>
         private bool EnterCampaign(int chapter, CampaignCheckpointStore.Slot slot)
         {
             if (!CanEnterCampaignChapter(chapter))
             {
                 return false;
             }
+            LastError = string.Empty;
+            int round = slot?.checkpoint?.round ?? 1;
+            if (!PlayCampaignChapterStory(chapter, round, () => BeginCampaignEntry(chapter, slot)))
+            {
+                BeginCampaignEntry(chapter, slot);
+            }
+            return true;
+        }
+
+        /// <summary>在剧情正常收尾或直接进场时登记挑战。此前取消剧情不消费续档，也不触发场景加载。</summary>
+        private void BeginCampaignEntry(int chapter, CampaignCheckpointStore.Slot slot)
+        {
             _campaignAttempt = slot?.attempt ?? Guid.NewGuid().ToString("N");
             _campaignResume = slot?.checkpoint;
             _campaignKeepBackup = slot?.fromBackup == true;
             _campaignEntryCheckpoint = _campaignSaveRetry = null;
-            _presentedChapter = 0;
             FinalBossStoryShown = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _developmentRoundPending = 0;
@@ -87,7 +98,42 @@ namespace RevGame.Flow
             _chapter = chapter;
             IsTransitioning = true;
             SwitchFromButtonAsync(GameScreen.Battle);
+        }
+
+        /// <summary>验证奖励资格后，先完成下一章的对白，再提交奖励与下一回合。无对白时同步走原业务入口。</summary>
+        internal bool ChooseCampaignReward(int index)
+        {
+            var battle = RevServices.GetRequired<IBattleService>();
+            if (Screen != GameScreen.Battle || IsGameplayBlocked)
+            {
+                return false;
+            }
+            if (battle.Phase != GamePhase.Reward || index < 0 || index >= battle.Rewards.Count)
+            {
+                // 让原服务返回具体拒绝原因。无效输入不会启动剧情或关闭奖励页。
+                return battle.ChooseReward(index);
+            }
+            int chapter = battle.Chapter;
+            if (!PlayCampaignChapterStory(chapter + 1, 1, () => FinishCampaignReward(battle, chapter, index)))
+            {
+                return battle.ChooseReward(index);
+            }
+            // 此时仍处在旧章 Reward，奖励卡的关闭动画显示对勾，剧情等实际退场后再展开。
+            RevUI.Close<RewardPanel>();
             return true;
+        }
+
+        /// <summary>对白收尾后再次确认奖励仍属于当前战场，再以同一个选择调用原服务。</summary>
+        private void FinishCampaignReward(IBattleService battle, int chapter, int index)
+        {
+            if (_disposed || Screen != GameScreen.Battle || battle.Chapter != chapter || battle.Phase != GamePhase.Reward)
+            {
+                return;
+            }
+            if (!battle.ChooseReward(index))
+            {
+                ShowStoryFailureAsync(battle.LastError, "远征切章失败");
+            }
         }
 
         /// <summary>当下一章另有挑战存档时，领取奖励前确认是否沿本次挑战覆盖。返回大厅可以从选关读取原存档。</summary>

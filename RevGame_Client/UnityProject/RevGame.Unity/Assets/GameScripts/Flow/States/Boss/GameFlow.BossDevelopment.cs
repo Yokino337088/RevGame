@@ -99,7 +99,6 @@ namespace RevGame.Flow
                 }
 
                 _chapter = chapter;
-                _presentedChapter = chapter;
                 _developmentRoundPending = round;
                 IsTransitioning = true;
                 await SwitchSceneAsync(GameScreen.Battle);

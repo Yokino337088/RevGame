@@ -77,7 +77,6 @@ namespace RevGame.Flow
 #endif
             RevEvent.AddEventListener<bool>(Events.GameFinished, OnFinished, owner: this);
             RevEvent.AddEventListener<BossDefeatedInfo>(Events.BossDefeated, OnBossDefeated, priority: 100, owner: this);
-            RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnStoryPrepare, owner: this);
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnBossPrepare, priority: 200, owner: this);
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnCampaignCheckpointReady, priority: 250, owner: this);
             ((BattleService)RevServices.GetRequired<IBattleService>()).RestoreCampaignUnlocks(

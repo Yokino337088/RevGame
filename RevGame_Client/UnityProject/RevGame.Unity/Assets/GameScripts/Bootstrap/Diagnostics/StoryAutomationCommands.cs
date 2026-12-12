@@ -50,6 +50,8 @@ namespace RevGame.Bootstrap
             }, owner: Owner);
 #endif
             RevRuntimeAutomation.Register("story.state", "查询剧情、教学与隔离进度", Empty, _ => State(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("story.campaign-preferences-check", "用临时键核对首回合、旧通关记录和章节重放偏好写盘",
+                Empty, _ => StoryProgress.CheckCampaignStoryPreferences(), owner: Owner);
             RevRuntimeAutomation.Register("game.snapshot", "只读当前流程、模拟帧、隔离标记和本模式的真实业务摘要",
                 Empty, _ => GameSnapshot(), readOnly: true, owner: Owner);
             const string roundSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1},\"round\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"chapter\",\"round\"],\"additionalProperties\":false}";
@@ -375,6 +377,9 @@ namespace RevGame.Bootstrap
                 ["settleOpen"] = RevUI.IsOpen<RevGame.UI.SettlePanel>(),
                 ["rewardOpen"] = RevUI.IsOpen<RevGame.UI.RewardPanel>(),
                 ["rewardCards"] = RevUI.Get<RevGame.UI.RewardPanel>()?.CardsForCheck(),
+                ["battleBackgroundChapter"] = Object.FindObjectOfType<RevGame.View.GamePresentation>()?.BackgroundChapter ?? 0,
+                ["settingsOpen"] = flow.IsAudioSettingsVisible,
+                ["campaignStoryReplay"] = progress.ReplayCampaignChapters,
                 ["tutorialActive"] = flow.IsTutorialActive,
                 ["tutorialOpen"] = RevUI.IsOpen<RevGame.UI.TutorialPanel>(),
                 ["scoreIsolated"] = _scoreIsolation != null,

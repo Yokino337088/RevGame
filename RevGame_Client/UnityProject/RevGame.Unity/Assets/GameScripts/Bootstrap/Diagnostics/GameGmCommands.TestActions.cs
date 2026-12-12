@@ -196,6 +196,7 @@ namespace RevGame.Bootstrap
             {
                 "story.background-refs",
                 "story.boss-last-hit-fixture",
+                "story.campaign-preferences-check",
                 "story.presentation-cleanup",
                 "story.presentation-preview",
                 "story.state",

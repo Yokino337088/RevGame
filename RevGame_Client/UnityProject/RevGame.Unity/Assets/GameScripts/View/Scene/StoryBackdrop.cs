@@ -50,8 +50,8 @@ namespace RevGame.View
                 : ("Material/Lobby", "MagicCottageMaterial");
         }
 
-        /// <summary>等待当前面板需要的背景，不打开其它章节；参数来自篇章配置。</summary>
-        public async RevTask PrepareAsync(int chapter, bool preview)
+        /// <summary>借用已就绪的同章原画，或为章前对白及预览独立加载。此处不触发战斗场景交接。</summary>
+        public async RevTask PrepareAsync(int chapter, bool allowIndependent)
         {
             Release();
             int generation = _generation;
@@ -93,7 +93,7 @@ namespace RevGame.View
                 {
                     BindChapter(renderer.sharedMaterial, renderer.sprite, renderer.sprite.texture, chapter);
                 }
-                else if (preview)
+                else if (allowIndependent)
                 {
                     var style = presentation == null ? GamePresentation.DefaultBackgroundStyle(chapter) : presentation.BackgroundStyle(chapter);
                     var lease = new ChapterBackgroundLease(chapter, style);

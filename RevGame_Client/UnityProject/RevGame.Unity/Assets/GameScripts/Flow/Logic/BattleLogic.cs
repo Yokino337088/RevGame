@@ -251,10 +251,10 @@ namespace RevGame.Flow
         {
             return !RevServices.GetRequired<GameFlow>().IsGameplayBlocked && Battle.ContinueRound();
         }
-        /// <summary>三选一奖励，候选由服务生成。</summary>
+        /// <summary>交给远征流程接单，下一章对白完成后才由战斗服务提交对应奖励。</summary>
         public bool ChooseReward(int index)
         {
-            return !RevServices.GetRequired<GameFlow>().IsGameplayBlocked && Battle.ChooseReward(index);
+            return RevServices.GetRequired<GameFlow>().ChooseCampaignReward(index);
         }
         /// <summary>跳过当前回合；此刻能不能跳过由服务按阶段与回合判断。</summary>
         public bool SkipRound()

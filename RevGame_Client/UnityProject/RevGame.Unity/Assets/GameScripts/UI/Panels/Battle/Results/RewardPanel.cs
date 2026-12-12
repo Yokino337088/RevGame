@@ -158,7 +158,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>服务同步切章时可直接读取所选下标，拒绝时允许玩家重试。</summary>
+        /// <summary>先登记领取反馈，再提交玩家选择。若进入剧情，则在剧情完成后才推进下一章。</summary>
         private void CommitClaim(int index)
         {
             if (RevUI.Get<RewardPanel>() != this || _selected >= 0)
@@ -166,10 +166,12 @@ namespace RevGame.UI
                 return;
             }
             _selected = index;
-            RevServices.GetRequired<GameFlow>().ShowChapterRewardReceipt(this);
+            var flow = RevServices.GetRequired<GameFlow>();
+            flow.ShowChapterRewardReceipt(this);
             if (!RevLogic.Get<BattleLogic>().ChooseReward(index))
             {
                 _selected = -1;
+                flow.ClearChapterRewardReceipt(this);
             }
         }
 

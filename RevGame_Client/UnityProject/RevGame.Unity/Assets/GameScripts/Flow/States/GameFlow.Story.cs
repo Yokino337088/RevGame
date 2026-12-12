@@ -21,18 +21,18 @@ namespace RevGame.Flow
         private StoryBook.Episode _episode;
         /// <summary>保存剧情行，供场景流程读取。</summary>
         private int _storyLine;
-        /// <summary>开发预览可以在当前场景独立加载章节背景；正式流程等待场景交付。</summary>
+        /// <summary>标记开发点播，决定能否触发首次教学和是否展示正式失败提示。</summary>
         private bool _storyPreview;
+        /// <summary>章节在交接前播放时，面板可在当前页面独立取得目标章原画。</summary>
+        private bool _storyIndependentBackdrop;
         /// <summary>每次播放/取消递增。异步加载回调带旧版本时不得再显示旧故事。</summary>
         private int _storyVersion;
         /// <summary>Busy从等待加载起就阻塞底层；Visible只在UI实际打开后允许翻页。</summary>
         private bool _storyBusy;
         /// <summary>跟踪场景流程的剧情可见是否成立。</summary>
         private bool _storyVisible;
-        /// <summary>只在玩家读到末句并点击后执行一次，取消播放绝不能把它当正常完成。</summary>
+        /// <summary>玩家读到末句或主动跳过时执行一次。取消播放只丢弃回调。</summary>
         private Action _storyCompleted;
-        /// <summary>本次战役已展示的章节；重进战役重置，普通回合不会重复弹故事。</summary>
-        private int _presentedChapter;
         /// <summary>首次第一章的实操引导开关；始终在正式Battle域和GameScene内。</summary>
         public bool IsTutorialActive
         {
@@ -106,7 +106,6 @@ namespace RevGame.Flow
             }
             LastError = string.Empty;
             _tutorialReplay = true;
-            _presentedChapter = 0;
 
             if (Screen == GameScreen.Home)
             {
@@ -234,7 +233,7 @@ namespace RevGame.Flow
         /// <summary>同一次切章中可能仍在淡出显示领取对勾的奖励卡，持有该对象直至反馈完成。</summary>
         private RewardPanel _chapterRewardReceipt;
 
-        /// <summary>在点击领取进入同步切章前登记反馈对象，后续对白按真实关闭状态等候。</summary>
+        /// <summary>在提交奖励前登记反馈对象，下一章对白依据实际关闭状态等候。</summary>
         internal void ShowChapterRewardReceipt(RewardPanel panel)
         {
             _chapterRewardReceipt = panel;
@@ -249,20 +248,24 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>正式流程在章节首回合交付对白。测试包进入准备页时直接交还操作，剧情仍可用 GM 点播。</summary>
-        private void OnStoryPrepare(int round)
+        /// <summary>决定是否在章节首回合交接前播放对白。已接单时只在读完或跳过后执行回调。</summary>
+        private bool PlayCampaignChapterStory(int chapter, int round, Action completed)
         {
-            var battle = RevServices.GetRequired<IBattleService>();
-
-            if (Consts.IsTestPlayer || IsTutorialActive || round != 1 || battle.Chapter == _presentedChapter)
+            var progress = RevServices.GetRequired<StoryProgress>();
+            if (Consts.IsTestPlayer || IsTutorialActive ||
+                !progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared))
             {
-                return;
+                return false;
             }
-            _presentedChapter = battle.Chapter;
-            PlayStory("chapter" + battle.Chapter, null);
+            PlayStory("chapter" + chapter, () =>
+            {
+                progress.CompleteCampaignChapterStory(chapter);
+                completed();
+            }, independentBackdrop: true);
+            return true;
         }
-        /// <summary>等画面和本次领取反馈都交付后展示章节对白，开发预览可独立加载背景。</summary>
-        private async void PlayStory(string id, Action completed, bool preview = false)
+        /// <summary>等待当前过场和奖励反馈，然后打开对白。章前对白与开发预览可以独立加载原画。</summary>
+        private async void PlayStory(string id, Action completed, bool preview = false, bool independentBackdrop = false)
         {
             int version = ++_storyVersion;
             _storyBusy = true;
@@ -270,19 +273,14 @@ namespace RevGame.Flow
             _storyLine = 0;
             _storyCompleted = completed;
             _storyPreview = preview;
+            _storyIndependentBackdrop = preview || independentBackdrop;
             try
             {
                 _episode = _storyBook.Find(id);
                 int backgroundChapter = _episode.BackgroundChapter;
-                if (!preview && backgroundChapter > 0 && _activePresentation != null && _activePresentation.BackgroundChapter != backgroundChapter)
-                {
-                    // 领奖会在同一次准备事件里启动剧情和换背景。先交回本次事件，让场景监听器把旧章的就绪标志清掉；
-                    // 否则命中缓存的剧情面板可能同步打开，把上一章的背景误当成新章已经交付。
-                    await RevTask.Yield();
-                }
                 while (!_disposed && version == _storyVersion && (IsTransitioning || _loading != null ||
                     (_chapterRewardReceipt != null && _chapterRewardReceipt.ShowingReceipt) ||
-                    (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady)))
+                    (!_storyIndependentBackdrop && Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady)))
                 {
                     if (backgroundChapter > 0 && !string.IsNullOrEmpty(_activePresentation?.BackgroundLoadError))
                     {
@@ -297,7 +295,8 @@ namespace RevGame.Flow
                     return;
                 }
                 _chapterRewardReceipt = null;
-                if (!preview && backgroundChapter > 0 && (Screen != GameScreen.Battle || _activePresentation == null || _activePresentation.BackgroundChapter != backgroundChapter))
+                if (!_storyIndependentBackdrop && backgroundChapter > 0 &&
+                    (Screen != GameScreen.Battle || _activePresentation == null || _activePresentation.BackgroundChapter != backgroundChapter))
                 {
                     throw new InvalidOperationException("剧情背景与当前章节未交付：" + backgroundChapter);
                 }
@@ -370,8 +369,8 @@ namespace RevGame.Flow
                 ShowStoryFailureAsync(error.Message);
             }
         }
-        /// <summary>资源异常必须给玩家返回入口；不能只打印日志后假装首次教程已完成。</summary>
-        private async void ShowStoryFailureAsync(string reason)
+        /// <summary>剧情或后续切章失败时打开带返回入口的错误提示，玩家可回大厅再选关。</summary>
+        private async void ShowStoryFailureAsync(string reason, string title = "剧情加载失败")
         {
             try
             {
@@ -384,18 +383,19 @@ namespace RevGame.Flow
                 _loading = panel;
                 RevScope.Detach(panel);
                 panel.ResetCover();
-                LastError = "剧情暂时无法展开：" + reason;
-                panel.SetData(new LoadingPanel.ProgressData(0f, "剧情加载失败", LastError));
+                LastError = reason;
+                panel.SetData(new LoadingPanel.ProgressData(0f, title, LastError));
             }
             catch (Exception error) { RevLog.Exception(error, "剧情错误提示打开失败", "RevGame"); }
         }
-        /// <summary>返回场景流程的剧情帧结果。</summary>
+        /// <summary>把当前语句、表情及可用的原画加载方式交给面板。</summary>
         private StoryPanel.Frame StoryFrame()
         {
             var portrait = _storyBook.ResolvePortraitReference(_episode, _episode.Lines[_storyLine], out int index);
             return new StoryPanel.Frame
             {
-                Book = _storyBook, Episode = _episode, Index = _storyLine, Version = _storyVersion, Preview = _storyPreview,
+                Book = _storyBook, Episode = _episode, Index = _storyLine, Version = _storyVersion,
+                AllowIndependentBackdrop = _storyIndependentBackdrop,
                 Portrait = portrait.Reference.IsSet ? _storyPortraits.Get(portrait.Reference) : portrait.Legacy,
                 ExpressionIndex = index
             };
@@ -440,12 +440,13 @@ namespace RevGame.Flow
             completed?.Invoke();
             return true;
         }
-        /// <summary>取消剧情。</summary>
+        /// <summary>使未完成的加载和回调失效，关闭面板并归还立绘。取消不会推进战役或写已读进度。</summary>
         private void CancelStory()
         {
             ++_storyVersion;
             _storyVisible = false;
             _storyBusy = false;
+            _storyIndependentBackdrop = false;
             _storyCompleted = null;
             _episode = null;
             _chapterRewardReceipt = null;
@@ -453,7 +454,7 @@ namespace RevGame.Flow
             _storyPortraits?.Dispose();
             _storyPortraits = null;
         }
-        /// <summary>教学实操和倒计时完成后才能开战，正式战斗状态成立后再保存教学进度。</summary>
+        /// <summary>教学实操完成后启动第一场战斗。首次教学的第一章对白也记录已读，教学重播独立于远征设置。</summary>
         public bool CompleteTutorial()
         {
             var lesson = RevLogic.Get<TutorialLogic>();
@@ -468,16 +469,22 @@ namespace RevGame.Flow
             {
                 return false;
             }
-            if (!_tutorialReplay)
+            bool firstTutorial = !_tutorialReplay;
+            var progress = RevServices.GetRequired<StoryProgress>();
+            if (firstTutorial)
             {
-                RevServices.GetRequired<StoryProgress>().CompleteTutorial();
+                progress.CompleteTutorial();
                 StartTutorialCampaignCheckpoint();
             }
             _tutorialReplay = false;
             IsTutorialActive = false;
             RevUI.Close<TutorialPanel>();
-            _presentedChapter = 1;
-            PlayStory("chapter1", null);
+            Action storyCompleted = null;
+            if (firstTutorial)
+            {
+                storyCompleted = () => progress.CompleteCampaignChapterStory(1);
+            }
+            PlayStory("chapter1", storyCompleted);
             return true;
         }
     }

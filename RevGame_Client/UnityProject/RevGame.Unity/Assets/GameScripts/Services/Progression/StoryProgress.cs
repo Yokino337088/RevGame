@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace RevGame.Services
 {
-    /// <summary>长期剧情和教学位图。正式存档与隔离会话分别由独立模型持有。</summary>
+    /// <summary>长期剧情、教学进度和章节重放偏好。正式存档与隔离会话由各自的模型持有。</summary>
     public sealed class StoryProgress : IDisposable
     {
         /// <summary>原有正式 PlayerPrefs 键，兼容旧版位图。</summary>
@@ -19,6 +19,12 @@ namespace RevGame.Services
 
         /// <summary>玩家已完成或明确跳过九路围棋教学。</summary>
         private const int PvpTutorialMask = 4;
+
+        /// <summary>玩家主动打开章节重放。旧版存档未使用此位，默认关闭。</summary>
+        private const int ReplayCampaignMask = 1 << 3;
+
+        /// <summary>从第 8 位开始，每章一位。低位保留给原有教学及设置标志。</summary>
+        private const int CampaignChapterOffset = 8;
 
         /// <summary>正式存档对应的模型。隔离流程仅写内存模型。</summary>
         private readonly RevModelStore<int> _player;
@@ -37,6 +43,9 @@ namespace RevGame.Services
 
         /// <summary>玩家有过明确的九路教学终态，可以直接选择对战方式。</summary>
         public bool PvpTutorialResolved => (Current.Read() & PvpTutorialMask) != 0;
+
+        /// <summary>设置页读取当前会话的章节重放偏好。已经看过的首回合才使用此项。</summary>
+        public bool ReplayCampaignChapters => (Current.Read() & ReplayCampaignMask) != 0;
 
         /// <summary>开发验收读取这个状态来决定是否可用隔离入口。</summary>
         public bool IsIsolated => _isolated != null;
@@ -67,7 +76,7 @@ namespace RevGame.Services
             }
 #elif DEVELOPMENT_BUILD || REV_AUTOMATION
             // Player 在首次业务动作之前隔离。还未连接 Agent 时也不会写正式位图。
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-revTestSession") >= 0)
+            if (storageKey == Key && Array.IndexOf(Environment.GetCommandLineArgs(), "-revTestSession") >= 0)
             {
                 _isolated = RevModel.Create(OpeningMask | TutorialMask);
             }
@@ -92,6 +101,36 @@ namespace RevGame.Services
             SetFlag(TutorialMask);
         }
 
+        /// <summary>由设置页提交偏好，立即写入当前模型。隔离游玩只写内存。</summary>
+        public void SetReplayCampaignChapters(bool enabled)
+        {
+            RevModelStore<int> model = Current;
+            int flags = model.Read();
+            model.Set(enabled ? flags | ReplayCampaignMask : flags & ~ReplayCampaignMask);
+        }
+
+        /// <summary>只有第一回合可以播放。旧版已经通关的章节按重放处理，通关位来自实际远征结算。</summary>
+        public bool ShouldPlayCampaignChapter(int chapter, int round, int clearedChapters)
+        {
+            if (chapter < 1 || chapter > Consts.ChapterCount || round != 1)
+            {
+                return false;
+            }
+            int chapterBit = 1 << (chapter - 1);
+            return ReplayCampaignChapters ||
+                ((clearedChapters & chapterBit) == 0 && (Current.Read() & (chapterBit << CampaignChapterOffset)) == 0);
+        }
+
+        /// <summary>对白读完或主动跳过时，按实际章号记为已读。非法章号会在写入前拒绝。</summary>
+        public void CompleteCampaignChapterStory(int chapter)
+        {
+            if (chapter < 1 || chapter > Consts.ChapterCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(chapter));
+            }
+            SetFlag(1 << (CampaignChapterOffset + chapter - 1));
+        }
+
         /// <summary>在同一当前模型读写位图，保留其它已记录标志。</summary>
         private void SetFlag(int mask)
         {
@@ -100,6 +139,51 @@ namespace RevGame.Services
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>经临时键复验章节首回合、重放开关和旧通关位。无论断言是否通过都删除临时键。</summary>
+        public static object CheckCampaignStoryPreferences()
+        {
+            string key = Key + ".CampaignCheck." + Guid.NewGuid().ToString("N");
+            try
+            {
+                using (var fresh = new StoryProgress(key))
+                {
+                    fresh.CompleteOpening();
+                    fresh.CompleteTutorial();
+                    if (fresh.ReplayCampaignChapters || !fresh.ShouldPlayCampaignChapter(1, 1, 0) ||
+                        fresh.ShouldPlayCampaignChapter(1, 2, 0) || fresh.ShouldPlayCampaignChapter(3, 1, 1 << 2))
+                    {
+                        throw new InvalidOperationException("首次首回合、续档或旧通关记录的剧情门禁不正确");
+                    }
+                    fresh.CompleteCampaignChapterStory(1);
+                    fresh.SetReplayCampaignChapters(true);
+                }
+                using (var enabled = new StoryProgress(key))
+                {
+                    if (!enabled.ReplayCampaignChapters || !enabled.ShouldPlayCampaignChapter(1, 1, 0) ||
+                        enabled.ShouldPlayCampaignChapter(1, 2, 0) || !enabled.ShouldPlayCampaignChapter(3, 1, 1 << 2))
+                    {
+                        throw new InvalidOperationException("重放只应恢复首回合剧情，并从正式存储读回");
+                    }
+                    enabled.SetReplayCampaignChapters(false);
+                }
+                using var disabled = new StoryProgress(key);
+                if (disabled.ReplayCampaignChapters || disabled.ShouldPlayCampaignChapter(1, 1, 0) ||
+                    !disabled.ShouldPlayCampaignChapter(2, 1, 0) || !disabled.OpeningComplete || !disabled.TutorialComplete)
+                {
+                    throw new InvalidOperationException("关闭重放应记住已读章节，并保留新章节与原有教学进度");
+                }
+                return new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["success"] = true, ["roundTwoSkips"] = true, ["replayPersists"] = true, ["legacyClearSkips"] = true
+                };
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
         /// <summary>只重置隔离会话的九路教程位。没有隔离模型时拒绝写入。</summary>
         public bool ResetPvpTutorialForCheck()
         {

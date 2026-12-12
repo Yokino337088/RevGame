@@ -20,8 +20,8 @@ namespace RevGame.UI
             public int Index;
             /// <summary>播放代次，缓存面板据此区分同一篇章的两次重播。</summary>
             public int Version;
-            /// <summary>开发态预览可在大厅单独加载章背景。背景编号始终来自篇章配置。</summary>
-            public bool Preview;
+            /// <summary>章前对白或预览可在当前页面取得目标章原画，编号取自篇章配置。</summary>
+            public bool AllowIndependentBackdrop;
             /// <summary>当前篇章已经预载的切片及其表情编号下标。</summary>
             public Sprite Portrait;
             /// <summary>保存表情索引，供剧情面板读取。</summary>
@@ -34,7 +34,7 @@ namespace RevGame.UI
         /// <summary>宿主等待本篇背景可画后才允许翻页；面板只负责归还自己取得的租约。</summary>
         public RevTask PrepareBackdropAsync()
         {
-            return _storyBackdrop.PrepareAsync(Data.Episode.BackgroundChapter, Data.Preview);
+            return _storyBackdrop.PrepareAsync(Data.Episode.BackgroundChapter, Data.AllowIndependentBackdrop);
         }
         /// <summary>旧预制体的根是固定设计尺寸。把背景和翻页区一起铺满 UI 层，内容由 StoryView 适配安全区。</summary>
         protected override void OnBindView()

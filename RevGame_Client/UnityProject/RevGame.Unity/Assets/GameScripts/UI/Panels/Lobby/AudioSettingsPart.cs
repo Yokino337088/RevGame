@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>设置内容由当前页面持有。复用一个资源键，显示声音、窗口和 Windows 同步偏好。</summary>
+    /// <summary>设置内容由当前页面持有。沿用同一预制体显示声音、章节重放和平台显示偏好。</summary>
     [RevUIPart(AudioSettingsPart.ResourceRoot, AudioSettingsPart.ResourceName)]
     public abstract class AudioSettingsPart : RevUIPart
     {
@@ -49,6 +49,9 @@ namespace RevGame.UI
         /// <summary>与复选框并排显示当前交帧方式。</summary>
         private Text _verticalSyncStatus;
 
+        /// <summary>按现有复选框样式创建的章节重放选项，所有平台在设置卡内显示。</summary>
+        private Toggle _tglCampaignStoryReplay;
+
         /// <summary>设置内容卡。关闭时只收起这张卡，使全屏挡板保留到最后一帧。</summary>
         [RevBind("card")] private RectTransform _card;
 
@@ -73,7 +76,7 @@ namespace RevGame.UI
         /// <summary>随宿主关闭立即归还设置预制体资源。重开宿主只显示它自己的页面。</summary>
         protected override bool ReleaseOnHostClose => true;
 
-        /// <summary>放在宿主内容末尾，设置卡进入安全区，透明输入层继续延伸到屏幕边缘。</summary>
+        /// <summary>设置卡和章节选项进入安全区，最上层透明输入面继续覆盖屏幕。</summary>
         protected override void OnBindView()
         {
             ButtonFeedback.Attach(transform, "card/btnDefault", "card/btnClose", "displayModes/btnWindowed",
@@ -84,6 +87,7 @@ namespace RevGame.UI
             GameMobileLayout.EnableRootCanvasInput(transform.Find("veil")?.GetComponent<Image>());
             _input = GetComponent<CanvasGroup>();
             _displayModes.SetActive(GameDisplaySettings.Available);
+            BindCampaignStoryReplay();
             if (RevServices.GetRequired<GameDisplaySettings>().VerticalSyncAvailable)
             {
                 BindVerticalSync();
@@ -94,6 +98,34 @@ namespace RevGame.UI
             {
                 BindSfxPreview();
             }
+        }
+
+        /// <summary>复用已有复选框、字库及安全区。向下扩展设置卡，为远征选项单独留一行。</summary>
+        private void BindCampaignStoryReplay()
+        {
+            const float RowHeight = 64f;
+            var position = _tglMute.GetComponent<RectTransform>().anchoredPosition;
+            // 卡片原锚点居中。扩高后向下移半行，再把原有控件移回原来的位置。
+            _card.sizeDelta += new Vector2(0f, RowHeight);
+            _card.anchoredPosition -= new Vector2(0f, RowHeight / 2);
+            foreach (RectTransform child in _card)
+            {
+                // 非居中锚点也要按各自的比例补偿。后续动态创建的试听按钮单独对齐原静音行。
+                float anchorY = Mathf.Lerp(child.anchorMin.y, child.anchorMax.y, child.pivot.y);
+                child.anchoredPosition += new Vector2(0f, RowHeight * (1f - anchorY));
+            }
+            ((RectTransform)_displayModes.transform).anchoredPosition -= new Vector2(0f, RowHeight);
+            _tglCampaignStoryReplay = Instantiate(_tglMute, _card, false);
+            _tglCampaignStoryReplay.name = "tglCampaignStoryReplay";
+            ((RectTransform)_tglCampaignStoryReplay.transform).anchoredPosition = position - new Vector2(0f, RowHeight / 2);
+            Text label = _tglCampaignStoryReplay.GetComponentInChildren<Text>(true);
+            label.text = "远征章节重放剧情";
+            label.alignment = TextAnchor.MiddleLeft;
+            label.rectTransform.anchoredPosition = new Vector2(115f, 0f);
+            label.rectTransform.sizeDelta = new Vector2(250f, 50f);
+            label.raycastTarget = true;
+            _tglCampaignStoryReplay.onValueChanged = new Toggle.ToggleEvent();
+            _tglCampaignStoryReplay.onValueChanged.AddListener(OnCampaignStoryReplay);
         }
 
         /// <summary>在既有显示卡中复用静音复选框和原字体，预览保留同步行，独立包同时显示窗口行。</summary>
@@ -145,8 +177,8 @@ namespace RevGame.UI
             Button preview = Instantiate(source, _card, false);
             preview.name = "btnPreviewSfx";
             var rect = (RectTransform)preview.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(.51f, .205f);
-            rect.anchoredPosition = Vector2.zero;
+            rect.anchorMin = rect.anchorMax = new Vector2(.51f, .5f);
+            rect.anchoredPosition = new Vector2(0f, _tglMute.GetComponent<RectTransform>().anchoredPosition.y);
             rect.sizeDelta = new Vector2(128f, 52f);
             preview.GetComponentInChildren<Text>(true).text = "试听";
             preview.onClick = new Button.ButtonClickedEvent();
@@ -158,6 +190,7 @@ namespace RevGame.UI
         {
             _closing = false;
             _input.interactable = true;
+            _tglCampaignStoryReplay.SetIsOnWithoutNotify(RevServices.GetRequired<StoryProgress>().ReplayCampaignChapters);
             _rendered = null;
             _model = RevServices.GetRequired<GameAudioSettings>().Model;
             _subscription = _model.Subscribe(RenderSettings);
@@ -170,6 +203,12 @@ namespace RevGame.UI
             RevEvent.AddEventListener(GameDisplaySettings.ChangedEvent, RefreshDisplay, owner: this);
             RefreshDisplay();
             RevUIAnim.Play(this, RevUIAnimPreset.FadeIn, .12f, null, owner: this);
+        }
+
+        /// <summary>把复选框的真实玩家输入写入当前会话的剧情偏好。</summary>
+        private static void OnCampaignStoryReplay(bool enabled)
+        {
+            RevServices.GetRequired<StoryProgress>().SetReplayCampaignChapters(enabled);
         }
 
         /// <summary>每次模型提交只读一份快照，分别更新实际变化的音乐、音效与静音字段。</summary>
@@ -334,6 +373,10 @@ namespace RevGame.UI
             if (_tglVerticalSync != null)
             {
                 _tglVerticalSync.onValueChanged.RemoveListener(OnVerticalSync);
+            }
+            if (_tglCampaignStoryReplay != null)
+            {
+                _tglCampaignStoryReplay.onValueChanged.RemoveListener(OnCampaignStoryReplay);
             }
             if (_sldSfx != null)
             {
