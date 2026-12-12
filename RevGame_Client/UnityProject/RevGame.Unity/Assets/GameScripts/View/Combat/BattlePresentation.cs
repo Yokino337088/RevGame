@@ -50,7 +50,7 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>在准备回调中更新战斗表现相关状态。</summary>
+        /// <summary>让手牌随新章正常装配，进入 Boss 或章间消散时先保持隐藏，演出结束后再恢复交互。</summary>
         private void OnPrepare(int round)
         {
             _settledRound = 0;
@@ -61,7 +61,7 @@ namespace RevGame.View
                 ValidatePanel(panel, GamePhase.Prepare);
                 var flow = RevServices.Get<RevGame.Flow.GameFlow>();
 
-                if (flow != null && flow.IsBossIntroPlaying)
+                if (flow != null && (flow.IsBossIntroPlaying || flow.IsChapterPassageActive))
                 {
                     flow.SetPrepareHidden(true);
                 }

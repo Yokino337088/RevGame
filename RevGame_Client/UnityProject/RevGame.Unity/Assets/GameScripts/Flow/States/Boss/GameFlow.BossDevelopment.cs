@@ -70,6 +70,7 @@ namespace RevGame.Flow
                 return false;
             }
             // 只取消过场展示，随后由正式场景流程关闭旧域并清理资源。
+            CancelChapterPassage();
             CancelStory();
             CancelBossVictory();
             CancelBossIntro();

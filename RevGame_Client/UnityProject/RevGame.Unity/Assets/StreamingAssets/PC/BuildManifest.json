@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-12 20:46:32",
+  "buildTime": "2026-12-12 22:01:32",
   "integrityVersion": 1,
-  "mainSha256": "cbdda04960ba04886d95ff3a3dcb87c60f1715e4654ee3857ef8f1fc05496aed",
-  "mainManifestSha256": "d1cf7ea2d5415b4f1e23183becc9d779dea0e257efce421bc637cb9422265070",
+  "mainSha256": "9d8da31e62c2ca90db89573448bfbcd506dc516cc72236e908b185e40d64136d",
+  "mainManifestSha256": "6774f4b838d976c4ad2db68bb92b5fc6da78d7f37caefe771582b09b98d5162d",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -527,9 +527,9 @@
     {
       "name": "background_chapter05_ice",
       "size": 2286841,
-      "hash": "6a3b5976931e0ecde6b7d9c6827de002",
+      "hash": "d97c9402444244dca9d463964685831f",
       "sha256": "9434fb3489489bb0895c1c25a7172abe9141d23cf828fccede3803f5ae2f6ae6",
-      "manifestSha256": "e37345742cc1c7cc9f1d0be7567b3601549bd9a96d4f92e3f68bae31f44e8c74"
+      "manifestSha256": "e2fbc98a579827d4b431c7b5864d015aaeadd2673b4fb0a159ae46a66a1b1c3a"
     },
     {
       "name": "background_chapter06_temple",
@@ -673,10 +673,10 @@
     },
     {
       "name": "material_board",
-      "size": 2494,
-      "hash": "faca318c4267acf33f8f906eace23d1e",
-      "sha256": "c031cf2eb5689ce60d069eeaba1e97fcee54cb967169bff32cfc157eaddfffd1",
-      "manifestSha256": "f367fe0b37ffecf274e12742d73f2e5390fc662c7fa3f13a0a2cb2c99a620a11"
+      "size": 2690,
+      "hash": "c98b5a2369d06feb1ec4354710708624",
+      "sha256": "290bcc29b4b076f9e5faae70f66de4d6adbb96d478d434699aa70ce9bd126317",
+      "manifestSha256": "a374195ff5eaef3b5d71acbde23dae0821c5a961bde1b78d4be0571d09abf094"
     },
     {
       "name": "material_cards",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 146918,
-      "hash": "7d656e5385e2350b40d38a140b885c98",
-      "sha256": "5c0a9ae08c1688661366d6285e3faf6cb3ffb58412ad9303ca049bba49223a68",
-      "manifestSha256": "0915d0dbc36887b2a3b0c64dc7feb47b70f3170d8f3ed6ec99ce7a4a6bdc7186"
+      "size": 153426,
+      "hash": "c5bee525016b3b0f952caaa52239f064",
+      "sha256": "98f31270f3633cf5d4e3d4190636b407f65c916224077b256fda30e91205f864",
+      "manifestSha256": "80c963876ac68108b3538e5f136a50e02e1031b6b558818bcc3562f48c6d4f81"
     },
     {
       "name": "ui_chapters_shared",
@@ -882,5 +882,5 @@
       "manifestSha256": "a2b0c8f42a0ca9a6a62f78273d7daa59defd35ac2fc4779fa88d6ab6c87da8b5"
     }
   ],
-  "revGameResourceInput": "fa219e0a81ecb4203d5e8966942f7a3f9593c8a00beb73197469434546105030"
+  "revGameResourceInput": "f4d25cbc82f966260712b5b198da4a93fa3fade5bc43467508c5b16a1fcb3aa6"
 }

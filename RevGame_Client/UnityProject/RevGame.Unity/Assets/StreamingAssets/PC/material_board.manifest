@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 617153234
+CRC: 3976108978
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: faca318c4267acf33f8f906eace23d1e
+    Hash: c98b5a2369d06feb1ec4354710708624
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: faca318c4267acf33f8f906eace23d1e
+    Hash: c98b5a2369d06feb1ec4354710708624
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -18,6 +18,7 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/GameRes/Material/Board/ChapterPassage.mat
 - Assets/GameRes/Material/Board/PlacementMagic.mat
 - Assets/GameRes/Material/Board/BackgroundDepthMask.mat
 Dependencies:

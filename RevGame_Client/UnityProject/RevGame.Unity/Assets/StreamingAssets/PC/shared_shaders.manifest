@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2474253574
+CRC: 2479555537
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7d656e5385e2350b40d38a140b885c98
+    Hash: c5bee525016b3b0f952caaa52239f064
   TypeTreeHash:
     serializedVersion: 2
     Hash: 0df1dec30b5d061d422d3e6493d27647
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7d656e5385e2350b40d38a140b885c98
+    Hash: c5bee525016b3b0f952caaa52239f064
 HashAppended: 0
 ClassTypes:
 - Class: 48
@@ -29,6 +29,7 @@ Assets:
 - Assets/GameShader/YayaMemories/YayaBookPaper.shader
 - Assets/GameShader/Endless/EndlessSwordAura.shader
 - Assets/GameShader/Combat/MeleeImpact.shader
+- Assets/GameShader/Background/ChapterPassage.shader
 - Assets/GameShader/Pieces/ArcanePiece.shader
 - Assets/GameShader/Combat/RegionRift.shader
 - Assets/GameShader/UI/DuelPreparationRift.shader

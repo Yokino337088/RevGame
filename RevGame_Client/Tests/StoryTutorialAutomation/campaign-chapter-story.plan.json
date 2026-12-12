@@ -48,6 +48,7 @@
     {"target": "game", "action": "story.state", "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60}, "expect": [{"path": "/data/episode", "equals": "chapter2"},{"path": "/data/transitioning", "equals": false},{"path": "/data/screen", "equals": "Battle"},{"path": "/data/chapter", "equals": 1},{"path": "/data/round", "equals": 10},{"path": "/data/phase", "equals": "Reward"},{"path": "/data/battleBackgroundChapter", "equals": 1},{"path": "/data/rewardOpen", "equals": false}]},
     {"target": "game", "action": "story.skip", "expect": [{"path": "/data/accepted", "equals": true}]},
     {"target": "game", "action": "campaign.round.ready", "arguments": {"chapter": 2, "round": 1}, "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60}},
+    {"target": "game", "action": "story.chapter-passage", "expect": [{"path": "/data/replay", "equals": true}, {"path": "/data/active", "equals": false}, {"path": "/data/drawing", "equals": false}]},
     {"target": "game", "action": "story.state", "expect": [{"path": "/data/playing", "equals": false},{"path": "/data/battleBackgroundChapter", "equals": 2}]}
   ],
   "finally": [

@@ -106,7 +106,7 @@ namespace RevGame.Flow
         {
             return EnterCampaign(chapter, null);
         }
-        /// <summary>选关返回只切页，战斗返回会接单并卸载 GameScene。过场期间返回 false，保留在途句柄。</summary>
+        /// <summary>选关返回只切页，战斗返回先停掉章间绘制再卸载 GameScene。场景交接期间保留在途句柄。</summary>
         public bool ReturnHome()
         {
             if (IsTransitioning || Screen == GameScreen.Home || Screen == GameScreen.Exit)
@@ -116,6 +116,7 @@ namespace RevGame.Flow
             }
             DismissBattleExitConfirmation();
             DismissCampaignChoice();
+            CancelChapterPassage();
             CancelStory();
             CancelBossVictory();
             CancelBossIntro();
@@ -199,6 +200,7 @@ namespace RevGame.Flow
             RevRuntimeAutomation.UnregisterAllOf(this);
 #endif
             CloseDuelHud();
+            CancelChapterPassage();
             CancelBossIntro();
             _introRunner?.Dispose();
             _introRunner = null;

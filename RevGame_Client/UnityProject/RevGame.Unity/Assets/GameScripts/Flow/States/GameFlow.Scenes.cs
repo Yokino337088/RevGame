@@ -162,7 +162,7 @@ namespace RevGame.Flow
         {
             get; private set;
         }
-        /// <summary>失败遮挡仍开着时也不能推进玩法；IsTransitioning只表示异步任务是否仍在执行。</summary>
+        /// <summary>场景遮挡、章间转场或对白期间暂停备战时钟和玩家输入。章间演出不切换 Unity 场景。</summary>
         public bool IsGameplayBlocked
         {
             get
@@ -173,7 +173,7 @@ namespace RevGame.Flow
                     return true;
                 }
 #endif
-                return IsBossIntroPlaying || IsBossVictoryPlaying || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
+                return IsBossIntroPlaying || IsBossVictoryPlaying || IsChapterPassageActive || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
                     || IsTransitioning || _loading != null || _battleExitConfirmation?.IsOpen == true || _campaignChoice?.IsOpen == true
                     || (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady);
             }

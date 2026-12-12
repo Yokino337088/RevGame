@@ -227,6 +227,37 @@ namespace RevGame.View
                     throw new ArgumentOutOfRangeException(nameof(chapter), "背景章节只允许 1~6");
             }
         }
+        /// <summary>在提交下一章之前取一次真实相机画面。刚结束剧情时先交还世界层，避免只截到原画。</summary>
+        internal ChapterPassage CaptureChapterPassage(Material template, int destination)
+        {
+            if (_released || boardCamera == null || !boardCamera.isActiveAndEnabled || _backgroundBoard == null ||
+                _activeBackgroundChapter != destination - 1 || _backgroundBoard.SurfaceChapter != destination - 1)
+            {
+                throw new InvalidOperationException("上一章的相机、棋格与背景还未交付");
+            }
+            UpdateStoryWorld();
+            FitCamera();
+            Rect pixels = _layoutRegions.Board;
+            var rect = new Rect(pixels.x / _layoutPixels.x, pixels.y / _layoutPixels.y,
+                pixels.width / _layoutPixels.x, pixels.height / _layoutPixels.y);
+            return new ChapterPassage(boardCamera, template, destination, rect);
+        }
+
+        /// <summary>新章原画、81 格的新材质和开局棋子同时就绪才可揭幕。错误交给原有场景提示。</summary>
+        internal bool CanRevealChapter(int chapter)
+        {
+            return !_released && _activeBackgroundChapter == chapter && IsChapterBackgroundReady &&
+                _backgroundBoard != null && _backgroundBoard.SurfaceChapter == chapter && _backgroundBoard.IsReady;
+        }
+
+        /// <summary>格面或原画的原始错误供转场等待方及时撤去旧画面。</summary>
+        internal bool ChapterArtFailed => !string.IsNullOrEmpty(_backgroundError) || !string.IsNullOrEmpty(_backgroundBoard?.LoadError);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>读取棋盘已经接管的实际格面章节，用于对照背景和转场时序。</summary>
+        internal int BoardSurfaceChapter => _backgroundBoard == null ? 0 : _backgroundBoard.SurfaceChapter;
+#endif
+
         /// <summary>应用章节背景。</summary>
         private void ApplyChapterBackground(int chapter)
         {

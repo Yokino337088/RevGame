@@ -1,0 +1,263 @@
+{
+  "name": "关闭重放后，远征从第一章向第二章逐格消散并可在途中退场",
+  "intent": "仅限 Editor 的全新 flags=3 隔离会话。先验证首次对白后揭幕，再以已读章节复验直达和中断清理。",
+  "steps": [
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/screen", "equals": "Home"},
+        {"path": "/data/isolated", "equals": true}
+      ]
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/进入Boss关卡",
+      "arguments": {
+        "arg0": 1
+      }
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {
+        "chapter": 1,
+        "round": 10
+      },
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1}
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/落首张牌",
+      "arguments": {}
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/开始战斗",
+      "arguments": {}
+    },
+    {
+      "target": "game",
+      "action": "story.boss-last-hit-fixture",
+      "expect": [
+        {"path": "/data/accepted", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/episode", "equals": "boss_after_1"},
+        {"path": "/data/chapter", "equals": 1}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.skip",
+      "expect": [
+        {"path": "/data/accepted", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "until": {"path": "/data/rewardOpen", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/phase", "equals": "Reward"},
+        {"path": "/data/campaignStoryReplay", "equals": false}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "ui.dump",
+      "arguments": {
+        "query": "choice0"
+      },
+      "id": "firstReward",
+      "until": {"path": "/data/items/0/raycastReachable", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/total", "equals": 1}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "ui.click",
+      "arguments": {
+        "id": {
+          "$ref": "firstReward#/data/items/0/id"
+        }
+      }
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/episode", "equals": "chapter2"},
+        {"path": "/data/chapter", "equals": 1},
+        {"path": "/data/battleBackgroundChapter", "equals": 1}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.skip",
+      "expect": [
+        {"path": "/data/accepted", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "until": {"path": "/data/revealing", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/active", "equals": true},
+        {"path": "/data/target", "equals": 2},
+        {"path": "/data/drawing", "equals": true},
+        {"path": "/data/replay", "equals": false},
+        {"path": "/data/background", "equals": 2},
+        {"path": "/data/surface", "equals": 2},
+        {"path": "/data/blocked", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {
+        "chapter": 2,
+        "round": 1
+      },
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1}
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "expect": [
+        {"path": "/data/active", "equals": false},
+        {"path": "/data/drawing", "equals": false},
+        {"path": "/data/progress", "equals": 0},
+        {"path": "/data/blocked", "equals": false}
+      ]
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/进入Boss关卡",
+      "arguments": {
+        "arg0": 1
+      }
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {
+        "chapter": 1,
+        "round": 10
+      },
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1}
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/落首张牌",
+      "arguments": {}
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/开始战斗",
+      "arguments": {}
+    },
+    {
+      "target": "game",
+      "action": "story.boss-last-hit-fixture",
+      "expect": [
+        {"path": "/data/accepted", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/episode", "equals": "boss_after_1"},
+        {"path": "/data/chapter", "equals": 1}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.skip",
+      "expect": [
+        {"path": "/data/accepted", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "until": {"path": "/data/rewardOpen", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/phase", "equals": "Reward"},
+        {"path": "/data/campaignStoryReplay", "equals": false}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "ui.dump",
+      "arguments": {
+        "query": "choice0"
+      },
+      "id": "repeatReward",
+      "until": {"path": "/data/items/0/raycastReachable", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/total", "equals": 1}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "ui.click",
+      "arguments": {
+        "id": {
+          "$ref": "repeatReward#/data/items/0/id"
+        }
+      }
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "until": {"path": "/data/revealing", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/active", "equals": true},
+        {"path": "/data/target", "equals": 2},
+        {"path": "/data/drawing", "equals": true},
+        {"path": "/data/replay", "equals": false},
+        {"path": "/data/background", "equals": 2},
+        {"path": "/data/surface", "equals": 2},
+        {"path": "/data/blocked", "equals": true}
+      ]
+    }
+  ],
+  "finally": [
+    {
+      "target": "gm",
+      "action": "RevGame/返回主界面",
+      "arguments": {}
+    },
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/screen", "equals": "Home"},
+        {"path": "/data/isolated", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "expect": [
+        {"path": "/data/active", "equals": false},
+        {"path": "/data/drawing", "equals": false},
+        {"path": "/data/progress", "equals": 0},
+        {"path": "/data/blocked", "equals": false}
+      ]
+    }
+  ]
+}
