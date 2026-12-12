@@ -248,20 +248,16 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>根据章回及是否从续档恢复决定章前对白。已接单时只在读完或跳过后执行回调。</summary>
-        private bool PlayCampaignChapterStory(int chapter, int round, Action completed, bool restoringCheckpoint = false)
+        /// <summary>根据章回和本章通关记录决定对白。已接单时只在读完或跳过后执行回调。</summary>
+        private bool PlayCampaignChapterStory(int chapter, int round, Action completed)
         {
             var progress = RevServices.GetRequired<StoryProgress>();
             if (Consts.IsTestPlayer || IsTutorialActive ||
-                !progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared, restoringCheckpoint))
+                !progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared))
             {
                 return false;
             }
-            PlayStory("chapter" + chapter, () =>
-            {
-                progress.CompleteCampaignChapterStory(chapter);
-                completed();
-            }, independentBackdrop: true);
+            PlayStory("chapter" + chapter, completed, independentBackdrop: true);
             return true;
         }
         /// <summary>等待当前过场和奖励反馈，然后打开对白。章前对白与开发预览可以独立加载原画。</summary>
@@ -440,7 +436,7 @@ namespace RevGame.Flow
             completed?.Invoke();
             return true;
         }
-        /// <summary>使未完成的加载和回调失效，关闭面板并归还立绘。取消不会推进战役或写已读进度。</summary>
+        /// <summary>使未完成的加载和回调失效，关闭面板并归还立绘，取消时保留当前战役状态。</summary>
         private void CancelStory()
         {
             ++_storyVersion;
@@ -454,7 +450,7 @@ namespace RevGame.Flow
             _storyPortraits?.Dispose();
             _storyPortraits = null;
         }
-        /// <summary>教学实操完成后启动第一场战斗。首次教学的第一章对白也记录已读，教学重播独立于远征设置。</summary>
+        /// <summary>教学实操完成后启动第一场战斗并播放第一章对白。教学进度由本次是否为教学重播决定。</summary>
         public bool CompleteTutorial()
         {
             var lesson = RevLogic.Get<TutorialLogic>();
@@ -469,22 +465,15 @@ namespace RevGame.Flow
             {
                 return false;
             }
-            bool firstTutorial = !_tutorialReplay;
-            var progress = RevServices.GetRequired<StoryProgress>();
-            if (firstTutorial)
+            if (!_tutorialReplay)
             {
-                progress.CompleteTutorial();
+                RevServices.GetRequired<StoryProgress>().CompleteTutorial();
                 StartTutorialCampaignCheckpoint();
             }
             _tutorialReplay = false;
             IsTutorialActive = false;
             RevUI.Close<TutorialPanel>();
-            Action storyCompleted = null;
-            if (firstTutorial)
-            {
-                storyCompleted = () => progress.CompleteCampaignChapterStory(1);
-            }
-            PlayStory("chapter1", storyCompleted);
+            PlayStory("chapter1", null);
             return true;
         }
     }

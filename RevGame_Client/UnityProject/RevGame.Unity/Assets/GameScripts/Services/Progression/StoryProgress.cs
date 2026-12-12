@@ -23,9 +23,6 @@ namespace RevGame.Services
         /// <summary>玩家主动打开章节重放。旧版存档未使用此位，默认关闭。</summary>
         private const int ReplayCampaignMask = 1 << 3;
 
-        /// <summary>从第 8 位开始，每章一位。低位保留给原有教学及设置标志。</summary>
-        private const int CampaignChapterOffset = 8;
-
         /// <summary>正式存档对应的模型。隔离流程仅写内存模型。</summary>
         private readonly RevModelStore<int> _player;
 
@@ -44,7 +41,7 @@ namespace RevGame.Services
         /// <summary>玩家有过明确的九路教学终态，可以直接选择对战方式。</summary>
         public bool PvpTutorialResolved => (Current.Read() & PvpTutorialMask) != 0;
 
-        /// <summary>设置页读取当前会话的章节重放偏好。已经看过的首回合才使用此项。</summary>
+        /// <summary>设置页读取当前会话的重放偏好，控制已通关章节第 1 回合的对白。</summary>
         public bool ReplayCampaignChapters => (Current.Read() & ReplayCampaignMask) != 0;
 
         /// <summary>开发验收读取这个状态来决定是否可用隔离入口。</summary>
@@ -109,27 +106,15 @@ namespace RevGame.Services
             model.Set(enabled ? flags | ReplayCampaignMask : flags & ~ReplayCampaignMask);
         }
 
-        /// <summary>仅第 1 回合可播。读取续档需要开启重放，新挑战则结合已读和实际通关记录决定。</summary>
-        public bool ShouldPlayCampaignChapter(int chapter, int round, int clearedChapters, bool restoringCheckpoint = false)
+        /// <summary>第 1 回合按实际通关位决定对白。未通关时新开和读档都播放，已通关时由重放设置决定。</summary>
+        public bool ShouldPlayCampaignChapter(int chapter, int round, int clearedChapters)
         {
             if (chapter < 1 || chapter > Consts.ChapterCount || round != 1)
             {
                 return false;
             }
             int chapterBit = 1 << (chapter - 1);
-            return ReplayCampaignChapters ||
-                (!restoringCheckpoint && (clearedChapters & chapterBit) == 0 &&
-                    (Current.Read() & (chapterBit << CampaignChapterOffset)) == 0);
-        }
-
-        /// <summary>对白读完或主动跳过时，按实际章号记为已读。非法章号会在写入前拒绝。</summary>
-        public void CompleteCampaignChapterStory(int chapter)
-        {
-            if (chapter < 1 || chapter > Consts.ChapterCount)
-            {
-                throw new ArgumentOutOfRangeException(nameof(chapter));
-            }
-            SetFlag(1 << (CampaignChapterOffset + chapter - 1));
+            return (clearedChapters & chapterBit) == 0 || ReplayCampaignChapters;
         }
 
         /// <summary>在同一当前模型读写位图，保留其它已记录标志。</summary>
@@ -140,46 +125,47 @@ namespace RevGame.Services
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>经临时键复验未读首回合的新开和续档、重放开关及旧通关位，最后清除临时键。</summary>
+        /// <summary>经临时键复验实际通关位与重放偏好组合，并验证旧存档的章前对白已读位不影响首通判断。</summary>
         public static object CheckCampaignStoryPreferences()
         {
             string key = Key + ".CampaignCheck." + Guid.NewGuid().ToString("N");
             try
             {
+                // 模拟旧存档曾观看第 1 章对白，但尚未打赢该章 Boss。
+                const int LegacyChapterOneSeen = 1 << 8;
+                const int ChapterOneCleared = 1;
+                PlayerPrefs.SetInt(key, OpeningMask | TutorialMask | LegacyChapterOneSeen);
                 using (var fresh = new StoryProgress(key))
                 {
-                    fresh.CompleteOpening();
-                    fresh.CompleteTutorial();
                     if (fresh.ReplayCampaignChapters || !fresh.ShouldPlayCampaignChapter(1, 1, 0) ||
-                        fresh.ShouldPlayCampaignChapter(1, 1, 0, restoringCheckpoint: true) ||
-                        fresh.ShouldPlayCampaignChapter(1, 2, 0) || fresh.ShouldPlayCampaignChapter(3, 1, 1 << 2))
+                        fresh.ShouldPlayCampaignChapter(1, 1, ChapterOneCleared) ||
+                        !fresh.ShouldPlayCampaignChapter(2, 1, ChapterOneCleared) ||
+                        fresh.ShouldPlayCampaignChapter(1, 2, 0))
                     {
-                        throw new InvalidOperationException("首次首回合、续档或旧通关记录的剧情门禁不正确");
+                        throw new InvalidOperationException("关闭重放后，应按本章是否通关决定首回合对白");
                     }
-                    fresh.CompleteCampaignChapterStory(1);
                     fresh.SetReplayCampaignChapters(true);
                 }
                 using (var enabled = new StoryProgress(key))
                 {
-                    if (!enabled.ReplayCampaignChapters || !enabled.ShouldPlayCampaignChapter(1, 1, 0) ||
-                        !enabled.ShouldPlayCampaignChapter(1, 1, 0, restoringCheckpoint: true) ||
-                        enabled.ShouldPlayCampaignChapter(1, 2, 0, restoringCheckpoint: true) ||
-                        !enabled.ShouldPlayCampaignChapter(3, 1, 1 << 2))
+                    if (!enabled.ReplayCampaignChapters || !enabled.ShouldPlayCampaignChapter(1, 1, ChapterOneCleared) ||
+                        enabled.ShouldPlayCampaignChapter(1, 2, 0) ||
+                        enabled.ShouldPlayCampaignChapter(1, 2, ChapterOneCleared))
                     {
                         throw new InvalidOperationException("重放只应恢复首回合剧情，并从正式存储读回");
                     }
                     enabled.SetReplayCampaignChapters(false);
                 }
                 using var disabled = new StoryProgress(key);
-                if (disabled.ReplayCampaignChapters || disabled.ShouldPlayCampaignChapter(1, 1, 0) ||
-                    !disabled.ShouldPlayCampaignChapter(2, 1, 0) || !disabled.OpeningComplete || !disabled.TutorialComplete)
+                if (disabled.ReplayCampaignChapters || disabled.ShouldPlayCampaignChapter(1, 1, ChapterOneCleared) ||
+                    !disabled.ShouldPlayCampaignChapter(1, 1, 0) || !disabled.OpeningComplete || !disabled.TutorialComplete)
                 {
-                    throw new InvalidOperationException("关闭重放应记住已读章节，并保留新章节与原有教学进度");
+                    throw new InvalidOperationException("关闭重放只应跳过已通关章的首回合对白，并保留教学进度");
                 }
                 return new System.Collections.Generic.Dictionary<string, object>
                 {
-                    ["success"] = true, ["roundOneResumeSkips"] = true,
-                    ["roundTwoSkips"] = true, ["replayPersists"] = true, ["legacyClearSkips"] = true
+                    ["success"] = true, ["unclearedRoundOnePlays"] = true,
+                    ["roundTwoSkips"] = true, ["replayPersists"] = true, ["clearedRoundOneSkips"] = true
                 };
             }
             finally

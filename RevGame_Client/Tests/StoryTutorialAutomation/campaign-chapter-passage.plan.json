@@ -1,6 +1,6 @@
 {
   "name": "关闭重放后，远征从第一章向第二章逐格消散并可在途中退场",
-  "intent": "仅限 Editor 的全新 flags=3 隔离会话。先验证首次对白后揭幕，再以已读章节复验直达和中断清理。",
+  "intent": "仅限 Editor 的全新 flags=3 隔离会话。先验证未通关章对白后揭幕，再以已通关章复验直达和中断清理。",
   "steps": [
     {
       "target": "game",
@@ -171,6 +171,12 @@
         {"path": "/data/progress", "equals": 0},
         {"path": "/data/blocked", "equals": false}
       ]
+    },
+    {
+      "target": "game",
+      "action": "memories.test-record-clear",
+      "arguments": {"chapter": 2},
+      "expect": [{"path": "/data/cleared", "equals": 3}]
     },
     {
       "target": "gm",
