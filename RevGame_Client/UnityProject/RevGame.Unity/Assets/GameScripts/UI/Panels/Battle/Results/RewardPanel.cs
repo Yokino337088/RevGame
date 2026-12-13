@@ -41,7 +41,7 @@ namespace RevGame.UI
         /// <summary>首次请求的卡片下标。规则拒绝时清除，正常退场时用来展示领取反馈。</summary>
         private int _selected = -1;
 
-        /// <summary>领取卡在退场中仍然可见，下一章对白会等待这段反馈结束。</summary>
+        /// <summary>领取卡在退场中仍然可见，章间转场或独立对白会等待这段反馈结束。</summary>
         internal bool ShowingReceipt => _selected >= 0 && gameObject.activeInHierarchy && State != RevUIPanelState.Closed;
 
         /// <summary>奖励卡在安全框内落屏。每张卡分别布置奖励名称、影响范围和具体效果。</summary>
@@ -158,7 +158,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>先登记领取反馈，再提交玩家选择。若进入剧情，则在剧情完成后才推进下一章。</summary>
+        /// <summary>先登记领取反馈，再交给远征流程安排换章。接单失败时恢复卡片选择。</summary>
         private void CommitClaim(int index)
         {
             if (RevUI.Get<RewardPanel>() != this || _selected >= 0)

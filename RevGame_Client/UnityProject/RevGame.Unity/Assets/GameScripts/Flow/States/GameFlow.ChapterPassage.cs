@@ -26,6 +26,8 @@ namespace RevGame.Flow
             internal CanvasGroup Prepare;
             /// <summary>本次领奖将要进入的章节，从 2 到 6。</summary>
             internal int Destination;
+            /// <summary>领奖时确定的首回合对白资格。为真时手牌和信息栏保持隐藏，直到对白退出。</summary>
+            internal bool StoryAfterPassage;
             /// <summary>只在新场地完成装配后推进，范围为零到一。</summary>
             internal float Progress;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -37,21 +39,29 @@ namespace RevGame.Flow
         /// <summary>从接受奖励到尾部星光消失始终持有。清空后旧回调不能再发奖或修改面板。</summary>
         private PassageSession _passage;
 
+        /// <summary>转场绘制已释放，仍由章前对白暂时隐藏的备战界面。关闭对白时归还。</summary>
+        private PassageSession _chapterStoryPanels;
+
         /// <summary>供准备面板、输入和固定步共同查询。场地异步装配也计入这段时间。</summary>
         public bool IsChapterPassageActive => _passage != null;
 
         /// <summary>新背景被接管时，由场地把上一章的资源所有权移给正在绘制的过场。</summary>
         internal ChapterPassage ActiveChapterPassage => _passage?.Drawing;
 
-        /// <summary>关闭重放时在真实章间捕获旧画。设置开启或没有下一章时沿用原来的提交次序。</summary>
-        private bool SubmitCampaignReward(IBattleService battle, int chapter, int index)
+        /// <summary>按下一章的通关记录决定是否接管本次领奖。返回 false 时由调用方继续独立对白或直接发奖。</summary>
+        private bool TryStartChapterPassage(IBattleService battle, int destination, int index)
         {
-            if (RevServices.GetRequired<StoryProgress>().ReplayCampaignChapters ||
-                chapter >= Consts.ChapterCount || _activePresentation == null)
+            var progress = RevServices.GetRequired<StoryProgress>();
+            if (_activePresentation == null ||
+                !progress.ShouldPlayCampaignPassage(destination, RevServices.GetRequired<YayaMemoryProgress>().Cleared))
             {
-                return battle.ChooseReward(index);
+                return false;
             }
-            var session = new PassageSession { Destination = chapter + 1 };
+            var session = new PassageSession
+            {
+                Destination = destination,
+                StoryAfterPassage = ShouldPlayCampaignChapterStory(destination, 1)
+            };
             _passage = session;
             PlayChapterPassageAsync(session, battle, index).Forget();
             return true;
@@ -95,7 +105,7 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>旧画覆盖之前不换章。换章之后等实际背景、格面和棋子就绪，再以统一的非缩放时钟推进揭幕。</summary>
+        /// <summary>捕获旧画后只发一次奖励。等新章背景、棋盘和手牌就绪再揭幕，揭幕完成后才交给首回合剧情。</summary>
         private async RevTask PlayChapterPassageAsync(PassageSession session, IBattleService battle, int index)
         {
             try
@@ -123,13 +133,9 @@ namespace RevGame.Flow
                     ShowStoryFailureAsync(battle.LastError, "远征切章失败");
                     return;
                 }
-                if (session.Drawing == null || _passage != session)
-                {
-                    return;
-                }
-
+                // 即便设备无法绘制纸片，也要等新场地就绪后再开对白，避免漏播或借到上章的原画。
                 float deadline = Time.realtimeSinceStartup + 30f;
-                while (_passage == session && _activePresentation != null && session.Drawing.Available)
+                while (_passage == session && _activePresentation != null)
                 {
                     // 旧画完整覆盖新场地的加载过程。原画和棋格的错误由各自原有入口显示。
                     if (_activePresentation.ChapterArtFailed)
@@ -149,7 +155,28 @@ namespace RevGame.Flow
                     await RevTaskScheduler.NextFrame();
                 }
 
-                await AnimateChapterPassageAsync(session, ChapterPassage.Duration);
+                if (_passage != session || _activePresentation == null)
+                {
+                    return;
+                }
+                if (session.Drawing?.Available == true)
+                {
+                    await AnimateChapterPassageAsync(session, ChapterPassage.Duration);
+                    if (session.StoryAfterPassage && _passage == session)
+                    {
+                        // 让相机先画出揭幕的最后一帧。剧情一启动，相机便会隐藏棋盘和棋子。
+                        await RevTaskScheduler.NextFrame();
+                    }
+                }
+                // 中途回大厅或开发直达会撤销会话。只有同一次领奖交付的目标章才能接管对白。
+                if (session.StoryAfterPassage && _passage == session && !_disposed && !IsTransitioning &&
+                    Screen == GameScreen.Battle && battle.Chapter == session.Destination &&
+                    battle.Round == 1 && battle.Phase == GamePhase.Prepare)
+                {
+                    // 同一帧撤下纸片并由剧情锁住输入。此时已经领奖，读完或跳过均无须再次提交。
+                    CancelChapterPassage(openingStory: true);
+                    PlayStory("chapter" + session.Destination, null);
+                }
             }
             finally
             {
@@ -173,6 +200,11 @@ namespace RevGame.Flow
                 }
                 session.Progress = Mathf.Min(1, session.Progress + Mathf.Min(.05f, Time.unscaledDeltaTime) / duration);
                 session.Drawing.SetProgress(session.Progress);
+                if (session.StoryAfterPassage)
+                {
+                    // 对白加载期间继续遮住操作区，避免准备界面在转场与对白之间闪现。
+                    continue;
+                }
                 // 星尘收尾时才显出手牌，避免六张新牌和旧章同时出现。最后一帧才放行输入。
                 float alpha = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.82f, 1, session.Progress));
                 if (session.Hud != null)
@@ -186,8 +218,8 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>退场、取消和完成统一复位。先让异步等待失效，再解除绘制和材质引用，最后还原 UI。</summary>
-        private void CancelChapterPassage()
+        /// <summary>使等待失效并释放临时绘制。若紧接章前对白，只把隐藏的界面留给对白收尾时恢复。</summary>
+        private void CancelChapterPassage(bool openingStory = false)
         {
             var session = _passage;
             if (session == null)
@@ -209,6 +241,19 @@ namespace RevGame.Flow
                 return;
             }
 #endif
+            if (openingStory)
+            {
+                session.Drawing = null;
+                session.Template = null;
+                _chapterStoryPanels = session;
+                return;
+            }
+            RestorePassagePanels(session);
+        }
+
+        /// <summary>转场或接续对白结束后恢复原有透明度和手牌操作。离场时面板可能已经关闭。</summary>
+        private void RestorePassagePanels(PassageSession session)
+        {
             if (session.Hud != null)
             {
                 session.Hud.alpha = session.HudAlpha;
@@ -323,7 +368,7 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>只读过场状态。区分等资源、实际绘制和已经清理，供 GM 和 RevMCP 观察真实切章。</summary>
+        /// <summary>只读转场和接续对白状态。GM 可在同一帧区分等待揭幕、正在消散和剧情接管。</summary>
         internal object ChapterPassageState()
         {
             return new System.Collections.Generic.Dictionary<string, object>
@@ -333,6 +378,9 @@ namespace RevGame.Flow
                 ["drawing"] = _passage?.Drawing?.Available == true,
                 ["sourceClockAdvanced"] = _passage?.Drawing?.SourceClockAdvanced == true,
                 ["preview"] = _passage?.Preview != null,
+                ["storyPending"] = _passage?.StoryAfterPassage == true,
+                ["storyPlaying"] = IsStoryPlaying,
+                ["episode"] = StoryId,
                 ["error"] = LastError,
                 ["revealing"] = _passage != null && _passage.Progress > 0 && _passage.Progress < 1,
                 ["progress"] = _passage?.Progress ?? 0f,

@@ -1,6 +1,6 @@
 {
   "name": "关闭重放后，远征从第一章向第二章逐格消散并可在途中退场",
-  "intent": "仅限 Editor 的全新 flags=3 隔离会话。先验证未通关章对白后揭幕，再以已通关章复验直达和中断清理。",
+  "intent": "仅限 Editor 的全新 flags=3 隔离会话。先验证未通关章揭幕后播放对白，再以已通关章复验直达和中断清理。",
   "steps": [
     {
       "target": "game",
@@ -125,27 +125,13 @@
     },
     {
       "target": "game",
-      "action": "story.state",
-      "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
-      "expect": [
-        {"path": "/data/episode", "equals": "chapter2"},
-        {"path": "/data/chapter", "equals": 1},
-        {"path": "/data/battleBackgroundChapter", "equals": 1}
-      ]
-    },
-    {
-      "target": "game",
-      "action": "story.skip",
-      "expect": [
-        {"path": "/data/accepted", "equals": true}
-      ]
-    },
-    {
-      "target": "game",
       "action": "story.chapter-passage",
       "until": {"path": "/data/sourceClockAdvanced", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
       "expect": [
         {"path": "/data/revealing", "equals": true},
+        {"path": "/data/preview", "equals": false},
+        {"path": "/data/storyPending", "equals": true},
+        {"path": "/data/storyPlaying", "equals": false},
         {"path": "/data/active", "equals": true},
         {"path": "/data/target", "equals": 2},
         {"path": "/data/drawing", "equals": true},
@@ -154,6 +140,36 @@
         {"path": "/data/surface", "equals": 2},
         {"path": "/data/blocked", "equals": true}
       ]
+    },
+    {
+      "target": "game",
+      "action": "story.state",
+      "until": {"path": "/data/storyReady", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
+      "expect": [
+        {"path": "/data/episode", "equals": "chapter2"},
+        {"path": "/data/chapter", "equals": 2},
+        {"path": "/data/round", "equals": 1},
+        {"path": "/data/phase", "equals": "Prepare"},
+        {"path": "/data/battleBackgroundChapter", "equals": 2},
+        {"path": "/data/rewardOpen", "equals": false},
+        {"path": "/data/blocked", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.chapter-passage",
+      "expect": [
+        {"path": "/data/active", "equals": false},
+        {"path": "/data/drawing", "equals": false},
+        {"path": "/data/storyPending", "equals": false},
+        {"path": "/data/storyPlaying", "equals": true},
+        {"path": "/data/episode", "equals": "chapter2"}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "story.skip",
+      "expect": [{"path": "/data/accepted", "equals": true}]
     },
     {
       "target": "game",
@@ -265,6 +281,8 @@
       "until": {"path": "/data/sourceClockAdvanced", "equals": true, "timeoutSeconds": 60, "intervalSeconds": 0.1},
       "expect": [
         {"path": "/data/revealing", "equals": true},
+        {"path": "/data/storyPending", "equals": false},
+        {"path": "/data/storyPlaying", "equals": false},
         {"path": "/data/active", "equals": true},
         {"path": "/data/target", "equals": 2},
         {"path": "/data/drawing", "equals": true},
@@ -296,6 +314,8 @@
       "expect": [
         {"path": "/data/active", "equals": false},
         {"path": "/data/drawing", "equals": false},
+        {"path": "/data/storyPending", "equals": false},
+        {"path": "/data/storyPlaying", "equals": false},
         {"path": "/data/progress", "equals": 0},
         {"path": "/data/blocked", "equals": false}
       ]

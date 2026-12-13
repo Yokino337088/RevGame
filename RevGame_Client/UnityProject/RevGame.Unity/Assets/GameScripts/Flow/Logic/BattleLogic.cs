@@ -251,7 +251,7 @@ namespace RevGame.Flow
         {
             return !RevServices.GetRequired<GameFlow>().IsGameplayBlocked && Battle.ContinueRound();
         }
-        /// <summary>交给远征流程接单，下一章对白完成后才由战斗服务提交对应奖励。</summary>
+        /// <summary>交给远征流程安排领奖、转场和对白。返回成功表示已接单，跨帧交接期间不能重复选择。</summary>
         public bool ChooseReward(int index)
         {
             return RevServices.GetRequired<GameFlow>().ChooseCampaignReward(index);

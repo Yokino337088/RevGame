@@ -113,8 +113,20 @@ namespace RevGame.Services
             {
                 return false;
             }
-            int chapterBit = 1 << (chapter - 1);
-            return (clearedChapters & chapterBit) == 0 || ReplayCampaignChapters;
+            return !HasClearedChapter(chapter, clearedChapters) || ReplayCampaignChapters;
+        }
+
+        /// <summary>领奖进入未通关章节时始终转场。已通关章在关闭重放时转场，开启时沿用原来的对白交接。</summary>
+        public bool ShouldPlayCampaignPassage(int destination, int clearedChapters)
+        {
+            return destination >= 2 && destination <= Consts.ChapterCount &&
+                (!HasClearedChapter(destination, clearedChapters) || !ReplayCampaignChapters);
+        }
+
+        /// <summary>调用方先核对章号范围。查看目标章的实际通关位，上一章刚打赢的 Boss 只影响它自己的位。</summary>
+        private static bool HasClearedChapter(int chapter, int clearedChapters)
+        {
+            return (clearedChapters & (1 << (chapter - 1))) != 0;
         }
 
         /// <summary>在同一当前模型读写位图，保留其它已记录标志。</summary>
@@ -134,6 +146,7 @@ namespace RevGame.Services
                 // 模拟旧存档曾观看第 1 章对白，但尚未打赢该章 Boss。
                 const int LegacyChapterOneSeen = 1 << 8;
                 const int ChapterOneCleared = 1;
+                const int FirstTwoCleared = 3;
                 PlayerPrefs.SetInt(key, OpeningMask | TutorialMask | LegacyChapterOneSeen);
                 using (var fresh = new StoryProgress(key))
                 {
@@ -143,6 +156,12 @@ namespace RevGame.Services
                         fresh.ShouldPlayCampaignChapter(1, 2, 0))
                     {
                         throw new InvalidOperationException("关闭重放后，应按本章是否通关决定首回合对白");
+                    }
+                    if (!fresh.ShouldPlayCampaignPassage(2, ChapterOneCleared) ||
+                        !fresh.ShouldPlayCampaignPassage(2, FirstTwoCleared) ||
+                        fresh.ShouldPlayCampaignPassage(Consts.ChapterCount + 1, FirstTwoCleared))
+                    {
+                        throw new InvalidOperationException("关闭重放时应保留章间转场，终章后没有下一章");
                     }
                     fresh.SetReplayCampaignChapters(true);
                 }
@@ -154,6 +173,12 @@ namespace RevGame.Services
                     {
                         throw new InvalidOperationException("重放只应恢复首回合剧情，并从正式存储读回");
                     }
+                    if (!enabled.ShouldPlayCampaignPassage(2, ChapterOneCleared) ||
+                        !enabled.ShouldPlayCampaignChapter(2, 1, ChapterOneCleared) ||
+                        enabled.ShouldPlayCampaignPassage(2, FirstTwoCleared))
+                    {
+                        throw new InvalidOperationException("开启重放时，首次挑战仍须转场，已通关章沿用对白交接");
+                    }
                     enabled.SetReplayCampaignChapters(false);
                 }
                 using var disabled = new StoryProgress(key);
@@ -164,7 +189,7 @@ namespace RevGame.Services
                 }
                 return new System.Collections.Generic.Dictionary<string, object>
                 {
-                    ["success"] = true, ["unclearedRoundOnePlays"] = true,
+                    ["success"] = true, ["unclearedRoundOnePlays"] = true, ["unclearedPassageBothSettings"] = true,
                     ["roundTwoSkips"] = true, ["replayPersists"] = true, ["clearedRoundOneSkips"] = true
                 };
             }

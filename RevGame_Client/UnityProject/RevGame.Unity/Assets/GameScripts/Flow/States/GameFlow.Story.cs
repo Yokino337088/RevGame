@@ -233,7 +233,7 @@ namespace RevGame.Flow
         /// <summary>同一次切章中可能仍在淡出显示领取对勾的奖励卡，持有该对象直至反馈完成。</summary>
         private RewardPanel _chapterRewardReceipt;
 
-        /// <summary>在提交奖励前登记反馈对象，下一章对白依据实际关闭状态等候。</summary>
+        /// <summary>提交奖励前登记反馈对象。转场和独立对白都等领取对勾退场后再展开。</summary>
         internal void ShowChapterRewardReceipt(RewardPanel panel)
         {
             _chapterRewardReceipt = panel;
@@ -248,12 +248,18 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>根据章回和本章通关记录决定对白。已接单时只在读完或跳过后执行回调。</summary>
-        private bool PlayCampaignChapterStory(int chapter, int round, Action completed)
+        /// <summary>选关、读档和领奖共用首回合对白资格。转场前先确定是否要把操作权交给剧情。</summary>
+        private bool ShouldPlayCampaignChapterStory(int chapter, int round)
         {
             var progress = RevServices.GetRequired<StoryProgress>();
-            if (Consts.IsTestPlayer || IsTutorialActive ||
-                !progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared))
+            return !Consts.IsTestPlayer && !IsTutorialActive &&
+                progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared);
+        }
+
+        /// <summary>在目标场地交付前独立播放章前对白。只有读完或跳过后才执行进场回调。</summary>
+        private bool PlayCampaignChapterStory(int chapter, int round, Action completed)
+        {
+            if (!ShouldPlayCampaignChapterStory(chapter, round))
             {
                 return false;
             }
@@ -447,6 +453,12 @@ namespace RevGame.Flow
             _episode = null;
             _chapterRewardReceipt = null;
             RevUI.Close<StoryPanel>();
+            // 转场交给对白的手牌和信息栏在读完、跳过、离场或加载失败时统一归还。
+            if (_chapterStoryPanels != null)
+            {
+                RestorePassagePanels(_chapterStoryPanels);
+                _chapterStoryPanels = null;
+            }
             _storyPortraits?.Dispose();
             _storyPortraits = null;
         }

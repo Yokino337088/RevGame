@@ -50,7 +50,7 @@ namespace RevGame.Bootstrap
             }, owner: Owner);
 #endif
             RevRuntimeAutomation.Register("story.state", "查询剧情、教学与隔离进度", Empty, _ => State(), readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("story.chapter-passage", "只读远征章间纸片、背景、格面、重放选择和输入门禁",
+            RevRuntimeAutomation.Register("story.chapter-passage", "只读远征章间纸片、背景、格面、待播及当前对白和输入门禁",
                 Empty, _ => RevServices.GetRequired<GameFlow>().ChapterPassageState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("story.campaign-preferences-check", "用临时键核对按本章通关状态播放首回合对白及重放设置保存",
                 Empty, _ => StoryProgress.CheckCampaignStoryPreferences(), owner: Owner);
