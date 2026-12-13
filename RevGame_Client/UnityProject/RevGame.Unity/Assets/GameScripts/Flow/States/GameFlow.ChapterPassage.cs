@@ -48,15 +48,9 @@ namespace RevGame.Flow
         /// <summary>新背景被接管时，由场地把上一章的资源所有权移给正在绘制的过场。</summary>
         internal ChapterPassage ActiveChapterPassage => _passage?.Drawing;
 
-        /// <summary>按下一章的通关记录决定是否接管本次领奖。返回 false 时由调用方继续独立对白或直接发奖。</summary>
-        private bool TryStartChapterPassage(IBattleService battle, int destination, int index)
+        /// <summary>接管已核对的章间领奖。按目标章通关记录和设置确定是否接对白，启动异步转场前锁住输入。</summary>
+        private void StartChapterPassage(IBattleService battle, int destination, int index)
         {
-            var progress = RevServices.GetRequired<StoryProgress>();
-            if (_activePresentation == null ||
-                !progress.ShouldPlayCampaignPassage(destination, RevServices.GetRequired<YayaMemoryProgress>().Cleared))
-            {
-                return false;
-            }
             var session = new PassageSession
             {
                 Destination = destination,
@@ -64,7 +58,6 @@ namespace RevGame.Flow
             };
             _passage = session;
             PlayChapterPassageAsync(session, battle, index).Forget();
-            return true;
         }
 
         /// <summary>领取对勾淡出时借材质并收起信息栏。模板缺失只省略特效，奖励仍由唯一业务入口提交。</summary>

@@ -37,6 +37,6 @@ strong-guidance.plan.json使用flags=3，覆盖五个真实教学步骤、提示
 
 GM `测试/剧情/story.chapter-passage` 无参数。`active` 包括等待资源的时间，`drawing` 表示当前有可用的旧画面，`revealing` 代表进度在 0 和 1 之间。`sourceClockAdvanced` 表示揭幕期间相机已向旧章材质提交两个不同的场景时刻。用 `game.chapter-passage.preview` 做编辑态取景，参数 `chapter=1`、`first=0`、`count=90` 会输出旧景、消散和收尾。帧号按 30 帧每秒计，路径为仓库的 `.codex/work/expedition-passage/motion/1-to-2/`。检查旧景时观察尚未被碎片扫到的右侧，检查新景时观察已经揭开的左侧。
 
-`campaign-chapter-story.plan.json` 使用 Editor 隔离会话，启动时指定 `flags=3`。计划检查第一章的新开挑战和未通关的首回合续档都会先播放对白。开启重放后，用开发直达和最后一击夹具提交真实通关。确认原章 Boss 战后对白仍在领奖前出现，领奖后仍须先揭幕再播放未通关的第二章对白。回到大厅关闭重放后，再挑战已通关的第一章应直接进入备战。
+`campaign-chapter-story.plan.json` 使用 Editor 隔离会话，启动时指定 `flags=3`。计划先检查第一章新开和未通关的首回合续档。开启重放后，用开发直达和最后一击夹具打赢第一章 Boss，确认原章战后对白在领奖前出现，领奖后先揭幕再播第二章对白。随后用隔离夹具记入第二章通关位，重复领奖，确认开启重放时仍然先揭幕再播对白。回大厅关闭重放，再挑战已通关的第一章并领奖，确认第二章揭幕期间没有待播对白，揭幕后可以直接操作手牌。
 
 `测试/剧情/story.campaign-preferences-check` 用临时键检查已看过对白但未通关的旧存档、实际通关后受重放设置控制及第 2 回合起直接进场。计划收尾回大厅，结束时退出 Play 并解除隔离，归还测试设置和内存存档。

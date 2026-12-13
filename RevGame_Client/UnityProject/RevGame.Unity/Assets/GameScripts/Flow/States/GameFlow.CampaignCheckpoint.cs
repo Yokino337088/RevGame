@@ -100,7 +100,7 @@ namespace RevGame.Flow
             SwitchFromButtonAsync(GameScreen.Battle);
         }
 
-        /// <summary>核对奖励后优先接单转场。首次挑战的下一章在揭幕完成后播放对白，期间禁止重复领奖。</summary>
+        /// <summary>核对奖励后统一播放章间转场。重放偏好只影响揭幕后的对白，转场期间禁止重复领奖。</summary>
         internal bool ChooseCampaignReward(int index)
         {
             var battle = RevServices.GetRequired<IBattleService>();
@@ -113,32 +113,14 @@ namespace RevGame.Flow
                 // 让原服务返回具体拒绝原因。无效输入不会启动剧情或关闭奖励页。
                 return battle.ChooseReward(index);
             }
-            int chapter = battle.Chapter;
-            if (TryStartChapterPassage(battle, chapter + 1, index))
-            {
-                return true;
-            }
-            // 已通关并开启重放，或当前没有可绘制的战场时，仍可在旧章上独立播放下一章对白。
-            if (!PlayCampaignChapterStory(chapter + 1, 1, () => FinishCampaignReward(battle, chapter, index)))
+            int destination = battle.Chapter + 1;
+            if (!StoryProgress.ShouldPlayCampaignPassage(destination))
             {
                 return battle.ChooseReward(index);
             }
-            // 此时仍处在旧章 Reward，奖励卡的关闭动画显示对勾，剧情等实际退场后再展开。
-            RevUI.Close<RewardPanel>();
+            // 各周目共用一次领奖提交。转场完成时奖励已生效，关闭剧情只需恢复操作。
+            StartChapterPassage(battle, destination, index);
             return true;
-        }
-
-        /// <summary>只供未走转场的章前对白收尾。核对仍在旧章领奖后才提交，避免离场后重复发奖。</summary>
-        private void FinishCampaignReward(IBattleService battle, int chapter, int index)
-        {
-            if (_disposed || Screen != GameScreen.Battle || battle.Chapter != chapter || battle.Phase != GamePhase.Reward)
-            {
-                return;
-            }
-            if (!battle.ChooseReward(index))
-            {
-                ShowStoryFailureAsync(battle.LastError, "远征切章失败");
-            }
         }
 
         /// <summary>当下一章另有挑战存档时，领取奖励前确认是否沿本次挑战覆盖。返回大厅可以从选关读取原存档。</summary>
