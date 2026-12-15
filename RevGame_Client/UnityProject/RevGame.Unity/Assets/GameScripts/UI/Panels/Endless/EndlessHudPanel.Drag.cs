@@ -86,7 +86,7 @@ namespace RevGame.Endless
             _dragPointer = input.pointerId;
             _dragPlaySerial = Service.CardPlaySerial;
             _dragSuppressClick = true;
-            _cards[index].GetComponent<CardFoilInteraction>()?.ReleaseTouchForDrag(input.pointerId);
+            _cardFoils[index].ReleaseTouchForDrag(input.pointerId);
             RectTransform root = cardArrow.rectTransform;
             Camera camera = input.pressEventCamera;
             RectTransform cardRect = (RectTransform)_cards[index].transform;

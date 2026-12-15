@@ -12,6 +12,25 @@ namespace RevGame.UI
     internal sealed class CardFoilInteraction : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler,
         IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
+        /// <summary>圣坛和两种手牌共用的交接时长，单位为非缩放秒。</summary>
+        internal const float SelectionSeconds = .3f;
+        /// <summary>选阵周围有留白，远征牌上下相邻，无尽牌上沿贴着棋盘。三者只调整可见网格。</summary>
+        internal enum Layout
+        {
+            /// <summary>选阵牌已有独立留白和金底。</summary>
+            Formation,
+            /// <summary>远征左侧两列三排。</summary>
+            Campaign,
+            /// <summary>无尽棋盘正下方的横排。</summary>
+            Endless
+        }
+
+        /// <summary>绑定时确定的排版方式，不从当前场景或物体名称猜测。</summary>
+        private Layout _layout;
+        /// <summary>局内手牌各自持有交接动画。选阵页仍由面板统一驱动。</summary>
+        private Tween _handTween;
+        /// <summary>缓存目标选中状态，界面周期刷新时不重启动画。</summary>
+        private bool _selected;
         /// <summary>只在屏幕指针或离开动画改变姿态时标脏，绑定时一次性收集本卡的所有可见图层。</summary>
         private Graphic[] _layers;
         /// <summary>保留牌槽原有的 UI 射线矩形，输入和投影统一以它的中心为基准。</summary>
@@ -48,14 +67,41 @@ namespace RevGame.UI
         internal RectTransform Card => _card;
         /// <summary>普通木牌底图，同时承担按钮的点击命中。</summary>
         internal Image Face { get; private set; }
-        /// <summary>只有选阵页提供金底叠层，局内手牌维持原单层画法。</summary>
+        /// <summary>与底板共用材质的金底层，只画图，永远不参与指针命中。</summary>
         internal Image Highlight { get; private set; }
         /// <summary>从零到一的选中程度，独立于鼠标移入、按下、松开与触摸。</summary>
         internal float Selection { get; private set; }
         /// <summary>选中放大 8%，只改变投影后的位置，保留点击矩形。</summary>
         internal float DisplayScale => 1f + .08f * Selection;
-        /// <summary>以设计画布像素计的上浮量，按最大倾角和上方战绩的间隙限制到 22。</summary>
-        internal float Lift => 22f * Selection;
+        /// <summary>圣坛抬升 22 个设计像素，局内按槽高抬升 5%，为上方牌或棋盘留出空间。</summary>
+        internal float Lift => (_layout == Layout.Formation ? 22f : _card.rect.height * .05f) * Selection;
+        /// <summary>手牌边框按牌宽缩小，保持与圣坛 246 宽的金线、光晕和圆角比例一致。</summary>
+        internal float FrameScale => _layout == Layout.Formation ? 1f : _card.rect.width / 246f;
+        /// <summary>手牌要在固定槽位中预留上浮空间，静止时也需要一次网格排版。</summary>
+        internal bool IsHand => _layout != Layout.Formation;
+
+        /// <summary>计算整张牌统一的投影系数。按最靠近镜头的外框角压回透视放大量，倾斜时不越过棋盘。</summary>
+        internal void GetDisplayPose(Rect rect, float focal, out float scale, out float offset)
+        {
+            scale = DisplayScale;
+            offset = Lift;
+            if (!IsHand)
+            {
+                return;
+            }
+            // 在原命中框内留出金边和抬升空间。无尽上沿紧邻棋盘，远征要给上一排留缝。
+            bool bottom = _layout == Layout.Endless;
+            scale *= bottom ? .82f : .90f;
+            offset -= rect.height * (bottom ? .045f : .022f);
+            if (Weight > 0f)
+            {
+                Vector2 outer = rect.size * .5f + Vector2.one * (CardFoilMesh.GlowPadding * FrameScale);
+                Vector3 up = Rotation * Vector3.up;
+                float near = Mathf.Abs((Rotation * Vector3.right).z) * outer.x + Mathf.Abs(up.z) * outer.y;
+                // 投影后高度倍率不超过一；文字、头像和金框必须一起补偿，不能逐顶点截断。
+                scale *= Mathf.Min(1f, (focal - near) / (focal * up.y));
+            }
+        }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>开发态读取真正参与浮雕投影的棋子层，核对底图和棋子没有绑反。</summary>
         internal Image Portrait { get; private set; }
@@ -65,10 +111,33 @@ namespace RevGame.UI
         internal int LayerCount => _layers.Length;
 #endif
 
-        /// <summary>所有文字、木底与可选金底共用同一投影，只把棋子层额外抬高。</summary>
-        internal static CardFoilInteraction Attach(Button button, Image face, Image raised, Image highlight = null)
+        /// <summary>局内已有选中底图，绑定时补一个纯显示层，随原牌槽一起回收，不增添按钮和拖拽监听。</summary>
+        internal static CardFoilInteraction AttachHand(Button button, Image face, Image portrait, Sprite selected, Layout layout)
+        {
+            var layer = new GameObject("selection", typeof(RectTransform), typeof(Image)) { layer = face.gameObject.layer };
+            var rect = (RectTransform)layer.transform;
+            rect.SetParent(face.transform, false);
+            rect.SetAsFirstSibling();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            Image highlight = layer.GetComponent<Image>();
+            highlight.enabled = false;
+            highlight.raycastTarget = false;
+            highlight.sprite = selected;
+            highlight.material = face.material;
+            highlight.type = face.type;
+            highlight.pixelsPerUnitMultiplier = face.pixelsPerUnitMultiplier;
+            layer.AddComponent<ArcaneImageCoordinates>();
+            layer.AddComponent<AtlasImageBinding>();
+            return Attach(button, face, portrait, highlight, layout);
+        }
+
+        /// <summary>所有文字、木底和金底共用同一投影，只把棋子层额外抬高。</summary>
+        internal static CardFoilInteraction Attach(Button button, Image face, Image raised, Image highlight, Layout layout = Layout.Formation)
         {
             var owner = button.gameObject.AddComponent<CardFoilInteraction>();
+            owner._layout = layout;
             owner.Face = face;
             owner.Highlight = highlight;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -86,7 +155,7 @@ namespace RevGame.UI
             return owner;
         }
 
-        /// <summary>只在选阵变化时渐变金底。归零立即停画该层，静止后金边由 Shader 自行流动。</summary>
+        /// <summary>跟随业务选中结果渐变金底。归零立即停画该层，静止后金边由 Shader 自行流动。</summary>
         internal void SetSelection(float amount)
         {
             amount = Mathf.Clamp01(amount);
@@ -100,12 +169,24 @@ namespace RevGame.UI
             RefreshLayers();
         }
 
-        /// <summary>局内拿起手牌时回弹。连续点按先收尾，避免把临时缩放累积到下一次。</summary>
-        internal static void PunchSelected(Transform card)
+        /// <summary>选牌从当前姿态平滑接续。换牌或退场时直接复位，不让下一张牌继承旧金框。</summary>
+        internal void ShowHandSelection(bool selected, bool immediate = false)
         {
-            card.DOKill(true);
-            card.localScale = Vector3.one;
-            card.DOPunchScale(Vector3.one * .1f, .28f, 6, .5f).SetUpdate(true).SetLink(card.gameObject);
+            if (!immediate && _selected == selected)
+            {
+                return;
+            }
+            _selected = selected;
+            _handTween?.Kill(false);
+            _handTween = null;
+            float target = selected ? 1f : 0f;
+            if (immediate || !isActiveAndEnabled || Selection == target)
+            {
+                SetSelection(target);
+                return;
+            }
+            _handTween = DOVirtual.Float(Selection, target, SelectionSeconds, SetSelection)
+                .SetEase(Ease.InOutSine).SetUpdate(true).SetRecyclable(false);
         }
 
         /// <summary>只有鼠标越过命中区时立即采集位置。手指必须从本牌按下才取得显示控制权。</summary>
@@ -332,9 +413,13 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>回池、关闭或空牌隐藏时清掉交互，下一次打开从正面开始。</summary>
+        /// <summary>回池、关闭或空牌隐藏时清掉交互和局内选中动画，下一次从正面开始。</summary>
         private void OnDisable()
         {
+            if (IsHand)
+            {
+                ShowHandSelection(false, true);
+            }
             _inside = _pressed = false;
             SnapRest();
         }

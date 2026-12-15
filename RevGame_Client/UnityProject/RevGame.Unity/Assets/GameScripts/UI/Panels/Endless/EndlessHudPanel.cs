@@ -100,6 +100,8 @@ namespace RevGame.Endless
         private readonly GameObject[] _cards = new GameObject[4];
         /// <summary>保存手牌图像的一组值，由无尽界面按索引使用；保存手牌图标的一组值，由无尽界面按索引使用。</summary>
         private readonly Image[] _cardImages = new Image[4], _cardIcons = new Image[4];
+        /// <summary>固定牌槽的投影和选中态，点击、拖牌与定时刷新共用。</summary>
+        private readonly CardFoilInteraction[] _cardFoils = new CardFoilInteraction[4];
         /// <summary>保存手牌名称的一组值，由无尽界面按索引使用。</summary>
         private readonly Text[] _cardNames = new Text[4];
         /// <summary>结束或离开未保存结算的确认，随本局 HUD 清理。</summary>
@@ -125,8 +127,10 @@ namespace RevGame.Endless
         private int _seenRejectionSerial;
         /// <summary>上一次刷新看到的状态，只用来判断“变化了没有”以触发动画。</summary>
         private bool _bossShown, _startShown, _tipShown;
-        /// <summary>保存已显示关卡，供无尽界面读取；保存已显示手牌，供无尽界面读取；保存已显示已选，供无尽界面读取；保存已显示击杀，供无尽界面读取。</summary>
-        private int _shownLevel, _shownCards = -1, _shownSelected = -1, _shownKills;
+        /// <summary>最后显示的等级、手牌数和击杀数，用于只在实际变化时播放反馈。</summary>
+        private int _shownLevel, _shownCards = -1, _shownKills;
+        /// <summary>出牌成功即变化，即便补回同种棋子也要结束旧牌的选中状态。</summary>
+        private int _shownPlaySerial;
         /// <summary>暂停等模态状态的落屏输入。状态相同直接返回，避免反复拼装祝福和选项说明。</summary>
         private (EndlessPhase phase, int first, int second, int third, int eventKind, int circuit, int rerolls,
             int level, long score, int kills, int bosses, bool runSavePending, bool recordSavePending, bool scoreStopped) _modalStamp;
@@ -204,7 +208,9 @@ namespace RevGame.Endless
                 _cardImages[i] = card.GetComponent<Image>();
                 _cardIcons[i] = card.Find("icon").GetComponent<Image>();
                 _cardNames[i] = card.Find("label").GetComponent<Text>();
-                CardFoilInteraction.Attach(card.GetComponent<Button>(), _cardImages[i], _cardIcons[i]);
+                _cardImages[i].sprite = cardNormal;
+                _cardFoils[i] = CardFoilInteraction.AttachHand(card.GetComponent<Button>(), _cardImages[i],
+                    _cardIcons[i], cardSelected, CardFoilInteraction.Layout.Endless);
             }
             BindCardDrag();
         }
@@ -346,12 +352,14 @@ namespace RevGame.Endless
                 Set(_bossName, boss.BrokenUntil > run.seconds ? "领主破阵！快打" : "第" + boss.BossChapter + "章领主");
             }
         }
-        /// <summary>底部：手牌（没牌的格子直接隐藏）、等级、经验条、开战按钮。</summary>
+        /// <summary>刷新底部手牌、等级、经验条和开战按钮。按服务的选中序号交接金边，空槽直接隐藏。</summary>
         private void RefreshHand(EndlessRun run)
         {
             // 开战按钮只在开局布阵时出现；手牌在布阵和战斗中都能随时打出（无尽全程不停顿）。
             bool arranging = run.phase == EndlessPhase.Formation || run.phase == EndlessPhase.Preparation;
             bool playable = arranging || run.phase == EndlessPhase.Fighting;
+            // 消耗或移除后，后续手牌会前移。不能让新占用者带着上张牌的金边淡出。
+            bool replaced = _shownCards < 0 || run.hand.Count < _shownCards || _shownPlaySerial != Service.CardPlaySerial;
             for (int i = 0; i < _cards.Length; i++)
             {
                 bool has = i < run.hand.Count;
@@ -367,12 +375,7 @@ namespace RevGame.Endless
                 }
                 var kind = (PieceKind)run.hand[i];
                 Set(_cardNames[i], PieceCatalog.Get(kind, StarTier.One).DisplayName);
-                // 被选中的牌换成金光底图，不能出牌的时候整体变暗，玩家不用读字就知道状态。
-                Sprite face = run.selectedCard == i && cardSelected != null ? cardSelected : cardNormal;
-                if (face != null && _cardImages[i].sprite != face)
-                {
-                    _cardImages[i].sprite = face;
-                }
+                _cardFoils[i].ShowHandSelection(playable && run.selectedCard == i, replaced);
                 _cardImages[i].color = playable ? Color.white : DimCard;
                 Sprite icon = _arena == null ? null : _arena.PieceIcon(kind);
                 if (icon != null && _cardIcons[i].sprite != icon)
@@ -381,12 +384,7 @@ namespace RevGame.Endless
                 }
             }
             _shownCards = run.hand.Count;
-            if (run.selectedCard >= 0 && run.selectedCard != _shownSelected && run.selectedCard < _cards.Length)
-            {
-                // 选中的牌轻弹一下，告诉玩家“拿起来了”，接着去棋盘看绿色落点。
-                CardFoilInteraction.PunchSelected(_cards[run.selectedCard].transform);
-            }
-            _shownSelected = run.selectedCard;
+            _shownPlaySerial = Service.CardPlaySerial;
             Set(_level, "Lv " + run.level);
             if (_shownLevel > 0 && run.level > _shownLevel)
             {
@@ -946,7 +944,7 @@ namespace RevGame.Endless
             _boon.SetActive(false);
             _modalStamp = default;
             _shownLevel = _shownKills = 0;
-            _shownCards = _shownSelected = -1;
+            _shownCards = -1;
             _statusStamp = null;
             _shownHeart = -1;
             _shownTip = "";
@@ -973,6 +971,7 @@ namespace RevGame.Endless
             }
             for (int i = 0; i < _cards.Length; i++)
             {
+                _cardFoils[i].ShowHandSelection(false, true);
                 _cards[i].transform.DOKill(true);
                 _cards[i].transform.localScale = Vector3.one;
             }

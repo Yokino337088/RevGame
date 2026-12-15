@@ -328,14 +328,13 @@ namespace RevGame.UI
         {
             SelectCardSlot(nodeName);
         }
-        /// <summary>选择手牌槽位。</summary>
+        /// <summary>只把真实卡号交给战斗逻辑，服务接受后由选中事件驱动金边，不提前移动按钮。</summary>
         private void SelectCardSlot(string nodeName)
         {
             foreach (CardItem card in _cards)
             {
                 if (card.name == nodeName && card.CardId != 0 && !card.IsFlipping)
                 {
-                    card.PlayClickFeedback();
                     RevLogic.Get<BattleLogic>().SelectCard(card.CardId);
                     return;
                 }

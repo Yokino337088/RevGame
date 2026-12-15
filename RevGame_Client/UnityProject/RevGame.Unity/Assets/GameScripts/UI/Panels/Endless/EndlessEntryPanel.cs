@@ -22,8 +22,6 @@ namespace RevGame.Endless
     {
         /// <summary>入口固定普通难度：难度选择对第一次玩的人没有意义。</summary>
         private const int NormalDifficulty = 0;
-        /// <summary>选阵切换用非缩放秒计时，缩放和金边共享同一进度，首屏直接显示选中结果。</summary>
-        private const float SelectionSeconds = .3f;
         /// <summary>三种开局的定位与战术要点，编号与真实开局棋阵相同。</summary>
         private static readonly string[] FirstWaveTips =
         {
@@ -301,7 +299,7 @@ namespace RevGame.Endless
             }
             _formation = index;
             RefreshView();
-            _selectionTween = DOVirtual.Float(0f, 1f, SelectionSeconds, ApplySelection)
+            _selectionTween = DOVirtual.Float(0f, 1f, CardFoilInteraction.SelectionSeconds, ApplySelection)
                 .SetEase(Ease.InOutSine).SetUpdate(true).SetRecyclable(false);
         }
 

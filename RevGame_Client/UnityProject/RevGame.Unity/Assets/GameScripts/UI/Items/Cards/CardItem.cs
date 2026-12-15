@@ -43,8 +43,6 @@ namespace RevGame.UI
         private PieceArtConfig artConfig;
         // 每个常驻槽位只持有自己的翻牌序列。禁止 KillAll，否则会把其他卡和战斗飘字一起停掉。
         private Tween _flip;
-        // 点击与刷新分别持有句柄；开始翻牌前先停止点击反馈，避免两个动画同时修改同一张牌的姿态。
-        private Tween _press;
         /// <summary>由准备面板首次绑定，回收和换牌前复位当前鼠标透视。</summary>
         private CardFoilInteraction _foil;
         // 数据已在服务里更新，但正面需等转到 90 度才换；期间普通刷新只更新这份待显示内容。
@@ -70,10 +68,10 @@ namespace RevGame.UI
                 return _flip != null && _flip.IsActive();
             }
         }
-        /// <summary>在真实远征手牌槽中装配共享流光。相同 CardItem 在其它宿主中的行为不变。</summary>
+        /// <summary>只有远征准备页装配局内金框，其他使用 CardItem 的页面保留原有的换图逻辑。</summary>
         internal void BindFoil()
         {
-            _foil = CardFoilInteraction.Attach(button, background, portrait);
+            _foil = CardFoilInteraction.AttachHand(button, background, portrait, selectedSprite, CardFoilInteraction.Layout.Campaign);
         }
         /// <summary>读取当前手牌标识，由所属对象在状态变化时更新。</summary>
         public int CardId
@@ -91,7 +89,7 @@ namespace RevGame.UI
             }
             RenderCard(card, selectedId);
         }
-        /// <summary>同步牌面。只在卡牌身份变化时写入数值与具体兵种定位。</summary>
+        /// <summary>按手牌唯一编号更新内容和金边，补位或翻牌换面时立即结束上一张牌的选中效果。</summary>
         private void RenderCard(HandCard card, int selectedId)
         {
             gameObject.SetActive(card != null);
@@ -102,14 +100,23 @@ namespace RevGame.UI
                 return;
             }
             PieceDef def = PieceCatalog.Get(card.Kind, card.Star);
-            if (CardId != card.Id)
+            bool changed = CardId != card.Id;
+            if (changed)
             {
                 CardId = card.Id;
                 title.text = def.DisplayName;
                 // 在原来的两行空间内并列保留数值，第二行解释这张牌的用处。
                 stats.text = "生命 " + def.MaxHp + " · 攻击 " + def.Attack + "\n" + RoleText(def.Kind);
             }
-            background.sprite = selectedId == card.Id ? selectedSprite : normalSprite;
+            bool selected = selectedId == card.Id;
+            if (_foil != null)
+            {
+                _foil.ShowHandSelection(selected, changed);
+            }
+            else
+            {
+                background.sprite = selected ? selectedSprite : normalSprite;
+            }
             var art = artConfig.Find(card.Kind, card.Star, GameSide.Player);
             portrait.sprite = art != null && art.idleFrames.Length > 0 ? art.idleFrames[0] : null;
             portrait.enabled = portrait.sprite != null;
@@ -178,7 +185,7 @@ namespace RevGame.UI
         /// <summary>停止旧翻牌并恢复正面。按钮回到当前业务许可，避免停动画时解开教学门禁。</summary>
         private void StopFlip()
         {
-            StopPress();
+            _foil?.ShowHandSelection(false, true);
             // 关闭准备面板也会走这里：不执行旧完成回调，恢复姿态，下一回合不会从半张牌开始。
             Tween previous = _flip;
             _flip = null;
@@ -280,48 +287,7 @@ namespace RevGame.UI
                 _rejectedClick?.Invoke(CardId);
             }
         }
-        /// <summary>点击由 PreparePanel 的反射标注接收；卡片只保留表现动画，不自行注册控件事件。</summary>
-        public void PlayClickFeedback()
-        {
-            if (CardId != 0)
-            {
-                PlayPressFeedback();
-            }
-        }
-
-        /// <summary>点击时先轻微压下，再左右衰减摆动；不改落子规则或手牌数据，连点也只保留最后一次反馈。</summary>
-        private void PlayPressFeedback()
-        {
-            if (IsFlipping)
-            {
-                return;
-            }
-            StopPress();
-            float progress = 0f;
-            _press = DOTween.To(() => progress, value =>
-            {
-                progress = value;
-                // 正弦负责左右摆，(1-progress)让幅度自然收敛；首尾角度都为零，不积累旋转误差。
-                float swing = Mathf.Sin(value * Mathf.PI * 6f) * (1f - value);
-                transform.localRotation = Quaternion.Euler(0f, swing * 5f, swing * 6f);
-                transform.localScale = Vector3.one * (1f - Mathf.Sin(value * Mathf.PI) * 0.045f);
-            }, 1f, 0.42f).SetUpdate(true).SetEase(Ease.Linear).OnComplete(() =>
-            {
-                _press = null;
-                transform.localRotation = Quaternion.identity;
-                transform.localScale = Vector3.one;
-            });
-        }
-        /// <summary>关闭、切回合和刷新都取消旧抖动；Kill(false)不会执行旧的完成回调。</summary>
-        private void StopPress()
-        {
-            Tween previous = _press;
-            _press = null;
-            previous?.Kill(false);
-            transform.localRotation = Quaternion.identity;
-            transform.localScale = Vector3.one;
-        }
-        /// <summary>归还当前本模块。</summary>
+        /// <summary>准备页销毁前停止翻牌和金框过渡。</summary>
         public void Release()
         {
             StopFlip();

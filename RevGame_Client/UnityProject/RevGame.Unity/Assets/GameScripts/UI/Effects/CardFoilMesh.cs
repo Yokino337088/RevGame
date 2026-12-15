@@ -6,6 +6,8 @@ namespace RevGame.UI
     /// <summary>只变形此 Graphic 的已生成顶点。留给 Button 的 RectTransform 和图集采样坐标保持原值。</summary>
     internal sealed class CardFoilMesh : BaseMeshEffect
     {
+        /// <summary>金边在圣坛设计尺寸下向外留出的光晕宽度，手牌按实际宽度换算。</summary>
+        internal const float GlowPadding = 14f;
         /// <summary>父级卡片持有唯一的鼠标姿态和投影中心。</summary>
         private CardFoilInteraction _owner;
         /// <summary>普通底板和选阵金底共用木漆反光，棋子和文字仍用各自材质。</summary>
@@ -28,7 +30,8 @@ namespace RevGame.UI
         /// <summary>先按指针姿态投影，再绕卡心放大并整体抬升。离开指针后选中牌仍保留金边。</summary>
         public override void ModifyMesh(VertexHelper vertices)
         {
-            if (_owner == null || !IsActive() || vertices.currentVertCount == 0 || (_owner.Weight <= 0f && _owner.Selection <= 0f))
+            if (_owner == null || !IsActive() || vertices.currentVertCount == 0 ||
+                (!_owner.IsHand && _owner.Weight <= 0f && _owner.Selection <= 0f))
             {
                 return;
             }
@@ -48,11 +51,10 @@ namespace RevGame.UI
             int artCount = vertices.currentVertCount;
             if (_frame)
             {
-                AppendGoldFrame(vertices, rect, graphic.color);
+                AppendGoldFrame(vertices, rect, graphic.color, _owner.FrameScale);
             }
             int count = vertices.currentVertCount;
-            float displayScale = _owner.DisplayScale;
-            float lift = _owner.Lift;
+            _owner.GetDisplayPose(rect, focal, out float displayScale, out float lift);
             UIVertex vertex = default;
             for (int i = 0; i < count; i++)
             {
@@ -74,20 +76,20 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>用内外两圈共八个顶点围出四条窄边。它们和底图一起投影，倾斜时也紧贴原来的圆角。</summary>
-        private static void AppendGoldFrame(VertexHelper vertices, Rect rect, Color32 color)
+        /// <summary>金线始终按统一设计宽度计算，顶点折回真实槽位尺寸后再与底图一起投影。</summary>
+        private static void AppendGoldFrame(VertexHelper vertices, Rect rect, Color32 color, float frameScale)
         {
             int first = vertices.currentVertCount;
-            Vector2 extent = rect.size * .5f;
+            Vector2 extent = rect.size * (.5f / frameScale);
             for (int i = 0; i < 4; i++)
             {
                 // 每个角先外后内，外侧给柔光留出 14 像素，内侧只画到木框内沿。
                 Vector2 corner = new Vector2(i < 2 ? -1f : 1f, i == 0 || i == 3 ? -1f : 1f);
                 for (int edge = 0; edge < 2; edge++)
                 {
-                    Vector2 local = Vector2.Scale(corner, extent + Vector2.one * (edge == 0 ? 14f : -10f));
+                    Vector2 local = Vector2.Scale(corner, extent + Vector2.one * (edge == 0 ? GlowPadding : -10f));
                     UIVertex vertex = UIVertex.simpleVert;
-                    vertex.position = rect.center + local;
+                    vertex.position = rect.center + local * frameScale;
                     vertex.color = color;
                     // 牌内坐标随形变插值。负半宽只属于金边，和木面非负的指针光轴分开。
                     vertex.uv1 = new Vector4(local.x, local.y, -extent.x, extent.y);
