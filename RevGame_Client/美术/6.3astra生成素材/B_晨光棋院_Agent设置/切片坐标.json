@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "units": "px",
+  "rectOrigin": "top-left",
+  "unityRectOrigin": "bottom-left",
+  "rectOrder": [
+    "x",
+    "y",
+    "width",
+    "height"
+  ],
+  "elements": [
+    {
+      "key": "PvpAgentLibrary",
+      "label": "鲸海藏书阁",
+      "file": "原图/01_鲸海藏书阁.png",
+      "imageSize": [
+        1672,
+        941
+      ],
+      "rect": [
+        0,
+        0,
+        1672,
+        941
+      ],
+      "unityRect": [
+        0,
+        0,
+        1672,
+        941
+      ]
+    },
+    {
+      "key": "PvpAgentKey",
+      "label": "密钥输入框",
+      "file": "原图/02_密钥与模型_二联.png",
+      "imageSize": [
+        2172,
+        724
+      ],
+      "rect": [
+        28,
+        72,
+        2116,
+        286
+      ],
+      "unityRect": [
+        28,
+        366,
+        2116,
+        286
+      ],
+      "preserveLeftRight": [
+        406,
+        121
+      ]
+    },
+    {
+      "key": "PvpAgentModel",
+      "label": "模型输入框",
+      "file": "原图/02_密钥与模型_二联.png",
+      "imageSize": [
+        2172,
+        724
+      ],
+      "rect": [
+        28,
+        380,
+        2116,
+        286
+      ],
+      "unityRect": [
+        28,
+        58,
+        2116,
+        286
+      ],
+      "preserveLeftRight": [
+        406,
+        121
+      ]
+    },
+    {
+      "key": "PvpAgentEnable",
+      "label": "保存并授权云端调用",
+      "file": "原图/03_授权与清除_二联.png",
+      "imageSize": [
+        2098,
+        749
+      ],
+      "rect": [
+        16,
+        25,
+        2066,
+        344
+      ],
+      "unityRect": [
+        16,
+        380,
+        2066,
+        344
+      ],
+      "preserveLeftRight": [
+        459,
+        191
+      ]
+    },
+    {
+      "key": "PvpAgentDisable",
+      "label": "关闭云端并清除Key",
+      "file": "原图/03_授权与清除_二联.png",
+      "imageSize": [
+        2098,
+        749
+      ],
+      "rect": [
+        16,
+        379,
+        2066,
+        344
+      ],
+      "unityRect": [
+        16,
+        26,
+        2066,
+        344
+      ],
+      "preserveLeftRight": [
+        459,
+        191
+      ]
+    },
+    {
+      "key": "PvpLanBack",
+      "label": "返回（复用）",
+      "file": "../../../UnityProject/RevGame.Unity/Assets/GameRes/Art/UI/PvpMenu/PvpLanBack.png",
+      "imageSize": [
+        1424,
+        248
+      ],
+      "rect": [
+        0,
+        0,
+        1424,
+        248
+      ],
+      "unityRect": [
+        0,
+        0,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    }
+  ]
+}
