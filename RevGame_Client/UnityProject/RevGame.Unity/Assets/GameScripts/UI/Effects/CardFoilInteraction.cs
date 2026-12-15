@@ -46,8 +46,16 @@ namespace RevGame.UI
         internal Quaternion Rotation { get; private set; } = Quaternion.identity;
         /// <summary>供图层投影和测试取点使用的固定卡片矩形。</summary>
         internal RectTransform Card => _card;
-        /// <summary>真实材质和绑定状态，可用于确认三类牌的当前资源是否已装配。</summary>
+        /// <summary>普通木牌底图，同时承担按钮的点击命中。</summary>
         internal Image Face { get; private set; }
+        /// <summary>只有选阵页提供金底叠层，局内手牌维持原单层画法。</summary>
+        internal Image Highlight { get; private set; }
+        /// <summary>从零到一的选中程度，独立于鼠标移入、按下、松开与触摸。</summary>
+        internal float Selection { get; private set; }
+        /// <summary>选中放大 8%，只改变投影后的位置，保留点击矩形。</summary>
+        internal float DisplayScale => 1f + .08f * Selection;
+        /// <summary>以设计画布像素计的上浮量，按最大倾角和上方战绩的间隙限制到 22。</summary>
+        internal float Lift => 22f * Selection;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>开发态读取真正参与浮雕投影的棋子层，核对底图和棋子没有绑反。</summary>
         internal Image Portrait { get; private set; }
@@ -57,11 +65,12 @@ namespace RevGame.UI
         internal int LayerCount => _layers.Length;
 #endif
 
-        /// <summary>选阵和手牌都以木面为基准，只把棋子图层抬高，所有文字随底板一起投影。</summary>
-        internal static CardFoilInteraction Attach(Button button, Image face, Image raised)
+        /// <summary>所有文字、木底与可选金底共用同一投影，只把棋子层额外抬高。</summary>
+        internal static CardFoilInteraction Attach(Button button, Image face, Image raised, Image highlight = null)
         {
             var owner = button.gameObject.AddComponent<CardFoilInteraction>();
             owner.Face = face;
+            owner.Highlight = highlight;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             owner.Portrait = raised;
 #endif
@@ -77,7 +86,21 @@ namespace RevGame.UI
             return owner;
         }
 
-        /// <summary>无尽局内和选阵使用相同的回弹。连续点按先收尾，避免把临时缩放累积到下一次。</summary>
+        /// <summary>只在选阵变化时渐变金底。归零立即停画该层，静止后金边由 Shader 自行流动。</summary>
+        internal void SetSelection(float amount)
+        {
+            amount = Mathf.Clamp01(amount);
+            if (Highlight == null || Selection == amount)
+            {
+                return;
+            }
+            Selection = amount;
+            Highlight.enabled = amount > 0f;
+            Highlight.color = new Color(1f, 1f, 1f, amount);
+            RefreshLayers();
+        }
+
+        /// <summary>局内拿起手牌时回弹。连续点按先收尾，避免把临时缩放累积到下一次。</summary>
         internal static void PunchSelected(Transform card)
         {
             card.DOKill(true);
@@ -250,7 +273,7 @@ namespace RevGame.UI
             Apply(next, weight);
         }
 
-        /// <summary>更新共享姿态并只重建本卡相关的 Graphic；版面和其他牌不逐帧更新。</summary>
+        /// <summary>整张牌共用一次旋转计算，鼠标和手指状态不改变选阵进度。</summary>
         private void Apply(Vector2 tilt, float weight)
         {
             if (Tilt == tilt && Weight == weight)
@@ -259,11 +282,16 @@ namespace RevGame.UI
             }
             Tilt = tilt;
             Weight = weight;
+            Rotation = Quaternion.Euler(tilt.y * 17f, -tilt.x * 18f, 0f);
+            RefreshLayers();
+        }
+
+        /// <summary>姿态或选中程度变化时只重建本卡的可见层，其余牌不受影响。</summary>
+        private void RefreshLayers()
+        {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             VertexUpdates++;
 #endif
-            // 指针所在的一侧稍微靠近观察者。旋转只算一次，文字和图像共享同一透视。
-            Rotation = Quaternion.Euler(tilt.y * 17f, -tilt.x * 18f, 0f);
             foreach (Graphic layer in _layers)
             {
                 if (layer != null && layer.isActiveAndEnabled)

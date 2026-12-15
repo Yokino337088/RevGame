@@ -140,6 +140,11 @@ namespace RevGame.Editor
         /// <summary>先识别牌面按钮，避免通用木纹底图规则在重新生成时把手牌改成普通面板。</summary>
         private static bool IsEndlessCard(Image image)
         {
+            // 选阵的金色叠层不接收输入，仍须保持和下方木牌相同的材质。
+            if (image.name == "selection" && image.GetComponentInParent<EndlessEntryPanel>(true) != null)
+            {
+                return true;
+            }
             return ((image.name.StartsWith("card", StringComparison.Ordinal) && image.GetComponentInParent<EndlessHudPanel>(true) != null)
                 || (image.name.StartsWith("formation", StringComparison.Ordinal) && image.GetComponentInParent<EndlessEntryPanel>(true) != null))
                 && image.GetComponent<Button>() != null;

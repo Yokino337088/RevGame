@@ -150,10 +150,10 @@ namespace RevGame.Bootstrap
             return Snapshot(tile);
         }
 
-        /// <summary>读取实际木面、浮雕棋子和卡牌尺寸，结合姿态判断选阵和手牌是否走同一套交互。</summary>
+        /// <summary>同时读固定命中范围、选中进度和悬停姿态，区分移开指针和真正取消选中。</summary>
         private static object Snapshot(CardFoilInteraction tile)
         {
-            var face = tile.Face;
+            var face = tile.Selection >= .5f && tile.Highlight != null ? tile.Highlight : tile.Face;
             var icon = tile.Portrait;
             Rect rect = tile.Card.rect;
             return new Dictionary<string, object>
@@ -165,6 +165,10 @@ namespace RevGame.Bootstrap
                 ["portraitSprite"] = icon != null && icon.sprite != null ? icon.sprite.name : "",
                 ["width"] = rect.width,
                 ["height"] = rect.height,
+                ["selection"] = tile.Selection,
+                ["displayScale"] = tile.DisplayScale,
+                ["lift"] = tile.Lift,
+                ["goldFrame"] = tile.Highlight != null && tile.Highlight.isActiveAndEnabled,
                 ["weight"] = tile.Weight,
                 ["x"] = tile.Tilt.x,
                 ["y"] = tile.Tilt.y,

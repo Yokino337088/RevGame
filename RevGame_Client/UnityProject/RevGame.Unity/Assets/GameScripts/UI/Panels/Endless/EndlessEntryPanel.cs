@@ -15,17 +15,15 @@ namespace RevGame.Endless
     /// <summary>
     /// 无尽入口：选一个棋阵，点开始。只收集输入，实际加载与存档恢复由唯一的 GameFlow 执行。
     /// 入口继续未完成的局，或在大厅内查看已结算战绩。
-    /// 打开与关闭沿用框架弹窗动画，阵型卡按选择状态显示色彩和回弹。
+    /// 打开与关闭沿用框架弹窗动画，阵型卡按选择状态平滑抬升并显出金边。
     /// </summary>
     [RevUIPanel("UI/Panel/Endless", RevUILayer.Popup)]
     public sealed class EndlessEntryPanel : RevUIPanel
     {
         /// <summary>入口固定普通难度：难度选择对第一次玩的人没有意义。</summary>
         private const int NormalDifficulty = 0;
-        /// <summary>未选中的棋阵使用局内手牌的普通木纹底图。</summary>
-        [SerializeField] private Sprite cardNormal;
-        /// <summary>当前阵型换成局内的金色选中底图，不对棋子或文字染色。</summary>
-        [SerializeField] private Sprite cardSelected;
+        /// <summary>选阵切换用非缩放秒计时，缩放和金边共享同一进度，首屏直接显示选中结果。</summary>
+        private const float SelectionSeconds = .3f;
         /// <summary>三种开局的定位与战术要点，编号与真实开局棋阵相同。</summary>
         private static readonly string[] FirstWaveTips =
         {
@@ -60,8 +58,12 @@ namespace RevGame.Endless
         private int _shownFormation = -1;
         /// <summary>隔离 Play 的新开和续玩都走内存槽，界面不会写玩家存档。</summary>
         private static bool Isolated => RevServices.GetRequired<StoryProgress>().IsIsolated;
-        /// <summary>缓存三个可点击的木牌，选阵时仅替换发生变化的底图。</summary>
-        private readonly Image[] _formations = new Image[3];
+        /// <summary>三个牌面各自保留鼠标倾角，面板只提交选中程度。</summary>
+        private readonly CardFoilInteraction[] _formations = new CardFoilInteraction[3];
+        /// <summary>切换前的实际权重，连点时从上一段停下的位置接续。</summary>
+        private readonly float[] _selectionStart = new float[3];
+        /// <summary>三张牌共用一次选阵过渡，重入、关闭或销毁时由面板停止。</summary>
+        private Tween _selectionTween;
         /// <summary>当前选中的棋阵序号。</summary>
         private int _formation;
         /// <summary>本次打开时读取的个人战绩，用于入口展示历史最高分。</summary>
@@ -83,6 +85,7 @@ namespace RevGame.Endless
         protected override void PlayOpenTransition(Action onDone)
         {
             ReadEntrySnapshot();
+            ApplySelection(1f);
             RefreshView();
             // 从真正露出面板时起算，后台预热的时间不能吃掉金色麦田的开场。
             ReleasePortal();
@@ -159,9 +162,9 @@ namespace RevGame.Endless
             for (int i = 0; i < _formations.Length; i++)
             {
                 var tile = transform.Find("formation" + i);
-                _formations[i] = tile.GetComponent<Image>();
-                // 让棋子单独浮在木牌上。板面、棋子和文字共用投影，按钮仍然只负责选阵。
-                CardFoilInteraction.Attach(tile.GetComponent<Button>(), _formations[i], tile.Find("icon").GetComponent<Image>());
+                // 确认选阵和悬停是两个独立的状态。指针离开时，已经选中的牌仍保持抬升。
+                _formations[i] = CardFoilInteraction.Attach(tile.GetComponent<Button>(), tile.GetComponent<Image>(),
+                    tile.Find("icon").GetComponent<Image>(), tile.Find("selection").GetComponent<Image>());
             }
         }
         /// <summary>为每次进场读取当前续档与战绩；隔离会话只看到自己的内存续玩槽。</summary>
@@ -181,21 +184,13 @@ namespace RevGame.Endless
                 RevLog.Warn("无尽本地纪录读取失败，原档保留：" + error.Message, "RevGame");
             }
         }
-        /// <summary>选择变化或首次打开时更新卡图和文案，静止界面不重复写 UI。</summary>
+        /// <summary>文案跟随实际选择立即切换，牌面进度只交给选阵过渡，普通刷新不打断它。</summary>
         protected override void OnRefreshView()
         {
             if (_formationPreview != null && _shownFormation != _formation)
             {
                 _formationPreview.text = DescribeFormation(_formation);
                 _shownFormation = _formation;
-            }
-            for (int i = 0; i < _formations.Length; i++)
-            {
-                Sprite face = i == _formation ? cardSelected : cardNormal;
-                if (_formations[i].sprite != face)
-                {
-                    _formations[i].sprite = face;
-                }
             }
             bool hasSave = !string.IsNullOrEmpty(_savedRun.Description);
             if (_resume.activeSelf != hasSave)
@@ -291,13 +286,47 @@ namespace RevGame.Endless
             }
             return best;
         }
-        /// <summary>选中当前入口的一个合法棋阵，刷新卡面与首波建议。玩家按钮和开发态 GM 共用。</summary>
+        /// <summary>玩家按钮与 GM 共用。先提交实际阵型，过渡途中点开始也会使用刚选的阵型。</summary>
         internal void Pick(int index)
         {
+            if (index == _formation)
+            {
+                return;
+            }
+            // 不跳到旧动画终点。快速跨过三张牌时，尚未落平的第一张也从当前高度回落。
+            _selectionTween?.Kill();
+            for (int i = 0; i < _formations.Length; i++)
+            {
+                _selectionStart[i] = _formations[i].Selection;
+            }
             _formation = index;
-            // 与无尽局内的选牌反馈共用幅度、时长和连点复位逻辑。
-            CardFoilInteraction.PunchSelected(_formations[index].transform);
             RefreshView();
+            _selectionTween = DOVirtual.Float(0f, 1f, SelectionSeconds, ApplySelection)
+                .SetEase(Ease.InOutSine).SetUpdate(true).SetRecyclable(false);
+        }
+
+        /// <summary>同一条缓动曲线同时交接旧牌和新牌的视觉权重，不会出现两张都完全亮起的中间帧。</summary>
+        private void ApplySelection(float progress)
+        {
+            for (int i = 0; i < _formations.Length; i++)
+            {
+                float target = i == _formation ? 1f : 0f;
+                _formations[i].SetSelection(Mathf.Lerp(_selectionStart[i], target, progress));
+            }
+        }
+
+        /// <summary>先停止过渡，再将网格和金底还原。兼容预热取消、关闭回池和直接释放。</summary>
+        private void ReleaseSelection()
+        {
+            _selectionTween?.Kill();
+            _selectionTween = null;
+            foreach (CardFoilInteraction card in _formations)
+            {
+                if (card != null)
+                {
+                    card.SetSelection(0f);
+                }
+            }
         }
 
         /// <summary>开发态读取已显示的阵型文案，旧预制体缺少节点时返回空串。</summary>
@@ -360,24 +389,18 @@ namespace RevGame.Endless
             RevServices.GetRequired<GameFlow>().EnterEndless(0, NormalDifficulty, 1, resume: true, isolated: Isolated);
         }
 
-        /// <summary>退出入口时停止流彩和选牌回弹，释放确认框及其点击遮挡。</summary>
+        /// <summary>退出入口时停止流彩和选阵过渡，释放确认框及其点击遮挡。</summary>
         protected override void OnClose()
         {
             ReleasePortal();
-            foreach (Image face in _formations)
-            {
-                if (face != null)
-                {
-                    face.transform.DOKill();
-                    face.transform.localScale = Vector3.one;
-                }
-            }
+            ReleaseSelection();
             _entryDialog?.Dispose();
             _entryDialog = null;
         }
-        /// <summary>直接销毁或取消打开时，也要归还面板的流彩材质。</summary>
+        /// <summary>直接销毁或取消打开时，也要归还面板的流彩材质和选阵过渡。</summary>
         protected override void OnRelease()
         {
+            ReleaseSelection();
             ReleasePortal();
         }
         /// <summary>把返回操作交给 CloseSelf，复用无尽界面的原有处理。</summary>

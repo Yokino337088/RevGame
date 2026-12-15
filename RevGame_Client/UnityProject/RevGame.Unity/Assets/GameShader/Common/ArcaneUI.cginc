@@ -106,10 +106,68 @@ half3 CardWood(half3 art, float2 uv, float pointerAxis, half hover)
     return wood;
 }
 
+// 在四条窄边内按牌面像素计算圆角。木牌原有的 UV0 仍只给木纹使用。
+half4 SelectionGold(float4 frame)
+{
+    float2 p = frame.xy;
+    float2 extent = float2(-frame.z, frame.w);
+    float radius = 13.0;
+    float2 straight = extent - radius;
+    float2 delta = abs(p) - straight;
+    float2 arc = max(delta, 0.0);
+    // d 为点到圆角牌边的带符号距离，向外为正。直边与圆角的金线保持同样粗细。
+    float d = length(arc) + min(max(delta.x, delta.y), 0.0) - radius;
+
+    // 从上边中点起算，先走直线再绕过圆角。每一象限累加相同长度，四角不会重启扫光。
+    float cornerLength = radius * 1.5707963;
+    float quarter = straight.x + straight.y + cornerLength;
+    float travel = min(abs(p.x), straight.x) + max(-delta.y, 0.0)
+        + cornerLength * arc.x / max(arc.x + arc.y, 0.001);
+    float path = travel / (4.0 * quarter);
+    path = p.y < 0.0 ? 0.5 - path : path;
+    path = p.x < 0.0 ? 1.0 - path : path;
+
+    // 主光每 3.6 秒绕行一次，较弱的第二道光对置。亮点后方拖一截琥珀色尾光。
+    float lag = frac(_Time.y / 3.6 - path + 0.5) - 0.5;
+    float tail = lag < 0.0 ? 0.027 : 0.16;
+    half pulse = 1.0 - smoothstep(0.0, tail, abs(lag));
+    pulse += 0.58h * smoothstep(0.405, 0.5, abs(lag));
+    half glint = 1.0 - smoothstep(0.0, 0.024, abs(lag));
+
+    // 两条深色包边隔开亮背景和金属。内侧保留一根细金丝，四角镶小菱形。
+    half band = 1.0 - smoothstep(2.65, 3.65, abs(d - 1.6));
+    half rim = 1.0 - smoothstep(4.15, 5.15, abs(d - 1.6));
+    half thread = 1.0 - smoothstep(0.38, 1.42, abs(d + 4.7));
+    float2 jewel = abs(delta - 8.8);
+    float cut = jewel.x + jewel.y;
+    half socket = 1.0 - smoothstep(5.6, 6.8, cut);
+    half gem = 1.0 - smoothstep(3.45, 4.7, cut);
+    half polish = 1.0 - smoothstep(0.13, 2.53, abs(d - 2.5));
+    half3 bronze = half3(0.255, 0.072, 0.008);
+    half3 gold = lerp(half3(0.98, 0.36, 0.012), half3(1.0, 0.882, 0.275), polish);
+    gold = lerp(gold, half3(1.0, 1.0, 0.806), saturate(pulse * 0.92 + glint));
+    half3 metal = lerp(bronze, gold, band);
+    metal = lerp(metal, bronze, socket);
+    metal = lerp(metal, half3(1.0, 0.944, 0.54), gem);
+    half glow = (1.0 - smoothstep(3.0, 13.5, abs(d))) * (0.39 + pulse * 0.49);
+    half opacity = max(rim, socket);
+    half3 color = lerp(half3(1.0, 0.52, 0.021), metal, opacity);
+    color = lerp(color, gold, thread);
+    return half4(color, max(max(opacity, thread), glow));
+}
+
 #endif
 
 fixed4 frag(v2f input) : SV_Target
 {
+    #if defined(ARCANE_CARD)
+    // 金边只出现在选阵的附加网格上，不采样图集边界外的纹理。沿用画布裁剪和渐变透明度。
+    UNITY_BRANCH
+    if (input.effectUV.z < -1.0)
+    {
+        return FinishUI(SelectionGold(input.effectUV), input);
+    }
+    #endif
     fixed4 color = tex2D(_MainTex, input.uv) + _TextureSampleAdd;
     float2 uv = input.effectUV.xy;
     #if defined(ARCANE_CARD)

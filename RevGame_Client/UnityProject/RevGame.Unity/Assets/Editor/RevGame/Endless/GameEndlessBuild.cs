@@ -257,7 +257,8 @@ namespace RevGame.Editor
                     Label("label", card.transform, "手牌", .04f, .04f, .96f, .3f, 20);
                 }
                 var hud = new SerializedObject(root.GetComponent<EndlessHudPanel>());
-                BindCardFaces(hud);
+                hud.FindProperty("cardNormal").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_imgBK.png");
+                hud.FindProperty("cardSelected").objectReferenceValue = SelectedCardFace();
                 hud.ApplyModifiedPropertiesWithoutUndo();
                 // 右上角横幅（棋心条和齿轮之间的空位）：自动升级/自动事件的一句话提示，默认隐藏。
                 Transform banner = Panel("banner", root.transform, .672f, .912f, .935f, .99f).transform;
@@ -340,23 +341,18 @@ namespace RevGame.Editor
             ("弩雨", "远程穿透"), ("炎环", "燃烧爆炸"), ("守眼", "稳扎稳打")
         };
 
-        /// <summary>两套面板都保存同一对手牌底图，切换时无须额外加载或为每张牌复制材质。</summary>
-        private static void BindCardFaces(SerializedObject panel)
+        /// <summary>选阵的渐变层与手牌的选中态引用同一张金底。</summary>
+        private static Sprite SelectedCardFace()
         {
-            panel.FindProperty("cardNormal").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_imgBK.png");
-            panel.FindProperty("cardSelected").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_roleItem.png");
+            return RequireAsset<Sprite>(TempleArt + "UI_roleItem_roleItem.png");
         }
 
         /// <summary>让标题和战绩给竖牌留出空间，开局说明、按钮和全幅背景沿用原有布局。</summary>
         internal static void ConfigureEntryArt(Transform root)
         {
-            SetEntryRect(root.Find("title"), .2f, .80f, .8f, .91f);
-            SetEntryRect(root.Find("best"), .2f, .746f, .8f, .806f);
-            using (var panel = new SerializedObject(root.GetComponent<EndlessEntryPanel>()))
-            {
-                BindCardFaces(panel);
-                panel.ApplyModifiedPropertiesWithoutUndo();
-            }
+            // 战绩下沿为选中牌的上浮、放大、最大俯仰和外圈光晕同时留空。
+            SetEntryRect(root.Find("title"), .2f, .84f, .8f, .95f);
+            SetEntryRect(root.Find("best"), .2f, .79f, .8f, .85f);
             var art = RequireAsset<PieceArtConfig>("Assets/GameRes/Config/Art/PieceArt.asset");
             var foil = RequireAsset<Material>("Assets/GameRes/Material/Cards/CardGleam.mat");
             for (int i = 0; i < Formations.Length; i++)
@@ -391,7 +387,7 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("无尽选阵缺少我方一星棋子首帧：" + primary);
             }
-            // 用局内手牌的宽高比放大成竖牌。固定命中矩形，左右留出倾斜和回弹空间。
+            // 用局内手牌的宽高比放大成竖牌。固定命中矩形，左右留出倾斜和金边的空间。
             var rect = (RectTransform)tile;
             rect.anchorMin = rect.anchorMax = new Vector2(.34f + index * .16f, .595f);
             rect.anchoredPosition = Vector2.zero;
@@ -405,6 +401,20 @@ namespace RevGame.Editor
             {
                 tile.gameObject.AddComponent<ArcaneImageCoordinates>();
             }
+            // 金底在普通底板之上、棋子和文字之下淡入。共享木面材质，点击仍只由原按钮接收。
+            Image highlight = tile.Find("selection")?.GetComponent<Image>();
+            if (highlight == null)
+            {
+                highlight = Rect("selection", tile, 0, 0, 1, 1).AddComponent<Image>();
+                highlight.gameObject.AddComponent<ArcaneImageCoordinates>();
+                highlight.gameObject.AddComponent<AtlasImageBinding>();
+            }
+            highlight.transform.SetAsFirstSibling();
+            highlight.sprite = SelectedCardFace();
+            highlight.material = foil;
+            highlight.type = Image.Type.Sliced;
+            highlight.raycastTarget = false;
+            highlight.enabled = false;
             // 独立棋子层保留原比例和图集 UV。点击与触摸穿过它，交给木牌按钮处理。
             Image icon = tile.Find("icon")?.GetComponent<Image>();
             if (icon == null)

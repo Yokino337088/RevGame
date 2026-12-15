@@ -8,24 +8,27 @@ namespace RevGame.UI
     {
         /// <summary>父级卡片持有唯一的鼠标姿态和投影中心。</summary>
         private CardFoilInteraction _owner;
-        /// <summary>只有底板顶点携带流光参数，插画和文字仍用各自材质。</summary>
+        /// <summary>普通底板和选阵金底共用木漆反光，棋子和文字仍用各自材质。</summary>
         private bool _face;
+        /// <summary>只在金底层向外补一圈网格，避免重复描边或染亮文字。</summary>
+        private bool _frame;
         /// <summary>插画层的深度是卡片短边的比例。正值使插画随倾角比木板多移动一点。</summary>
         private float _relief;
 
-        /// <summary>装配阶段记录图层用途。底板坐标由已有 ArcaneImageCoordinates 写入，不改变 UV0。</summary>
+        /// <summary>标记选中层和普通层。木纹 UV 由 ArcaneImageCoordinates 写入，不改变图集地址。</summary>
         internal void Bind(CardFoilInteraction owner, Graphic layer, bool raised)
         {
             _owner = owner;
-            _face = layer == owner.Face;
+            _frame = layer == owner.Highlight;
+            _face = _frame || layer == owner.Face;
             _relief = raised ? 0.12f : 0f;
             layer.SetVerticesDirty();
         }
 
-        /// <summary>由 UGUI 在需要重建本图层时调用。悬停时投影并把鼠标沿光轴的位置交给底板，木面静置光照由材质处理。</summary>
+        /// <summary>先按指针姿态投影，再绕卡心放大并整体抬升。离开指针后选中牌仍保留金边。</summary>
         public override void ModifyMesh(VertexHelper vertices)
         {
-            if (_owner == null || !IsActive() || vertices.currentVertCount == 0 || _owner.Weight <= 0f)
+            if (_owner == null || !IsActive() || vertices.currentVertCount == 0 || (_owner.Weight <= 0f && _owner.Selection <= 0f))
             {
                 return;
             }
@@ -42,25 +45,61 @@ namespace RevGame.UI
             Matrix4x4 toCard = sameTransform ? Matrix4x4.identity : card.worldToLocalMatrix * layer.localToWorldMatrix;
             Matrix4x4 toLayer = sameTransform ? Matrix4x4.identity : layer.worldToLocalMatrix * card.localToWorldMatrix;
             Vector2 sheen = _face ? SheenInput() : Vector2.zero;
+            int artCount = vertices.currentVertCount;
+            if (_frame)
+            {
+                AppendGoldFrame(vertices, rect, graphic.color);
+            }
             int count = vertices.currentVertCount;
+            float displayScale = _owner.DisplayScale;
+            float lift = _owner.Lift;
             UIVertex vertex = default;
             for (int i = 0; i < count; i++)
             {
                 vertices.PopulateUIVertex(ref vertex, i);
                 Vector3 original = toCard.MultiplyPoint3x4(vertex.position);
                 Vector3 rotated = rotation * new Vector3(original.x - center.x, original.y - center.y, 0f);
-                float scale = focal / (focal - rotated.z);
+                float scale = displayScale * focal / (focal - rotated.z);
                 // 木板用完整投影。肖像的额外位移来自图层高出木板后的旋转，原始图集 UV 不参与计算。
                 var projected = new Vector3(center.x + (rotated.x + relief.x) * scale,
-                    center.y + (rotated.y + relief.y) * scale, original.z);
+                    center.y + lift + (rotated.y + relief.y) * scale, original.z);
                 vertex.position = toLayer.MultiplyPoint3x4(projected);
-                if (_face)
+                if (_face && i < artCount)
                 {
                     // UV1.xy 保持牌面坐标。悬停时 z 直接传光轴位置，w 控制反光淡入淡出。
                     vertex.uv1.z = sheen.x;
                     vertex.uv1.w = sheen.y;
                 }
                 vertices.SetUIVertex(vertex, i);
+            }
+        }
+
+        /// <summary>用内外两圈共八个顶点围出四条窄边。它们和底图一起投影，倾斜时也紧贴原来的圆角。</summary>
+        private static void AppendGoldFrame(VertexHelper vertices, Rect rect, Color32 color)
+        {
+            int first = vertices.currentVertCount;
+            Vector2 extent = rect.size * .5f;
+            for (int i = 0; i < 4; i++)
+            {
+                // 每个角先外后内，外侧给柔光留出 14 像素，内侧只画到木框内沿。
+                Vector2 corner = new Vector2(i < 2 ? -1f : 1f, i == 0 || i == 3 ? -1f : 1f);
+                for (int edge = 0; edge < 2; edge++)
+                {
+                    Vector2 local = Vector2.Scale(corner, extent + Vector2.one * (edge == 0 ? 14f : -10f));
+                    UIVertex vertex = UIVertex.simpleVert;
+                    vertex.position = rect.center + local;
+                    vertex.color = color;
+                    // 牌内坐标随形变插值。负半宽只属于金边，和木面非负的指针光轴分开。
+                    vertex.uv1 = new Vector4(local.x, local.y, -extent.x, extent.y);
+                    vertices.AddVert(vertex);
+                }
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                int start = first + i * 2;
+                int next = first + (i + 1) % 4 * 2;
+                vertices.AddTriangle(start, next, next + 1);
+                vertices.AddTriangle(start, next + 1, start + 1);
             }
         }
 
