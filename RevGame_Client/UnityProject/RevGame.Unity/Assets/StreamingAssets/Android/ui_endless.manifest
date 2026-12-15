@@ -1,22 +1,20 @@
 ManifestFileVersion: 0
-CRC: 1161683333
+CRC: 2713293397
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 388dac28d034cbe102b1b2443b59f652
+    Hash: 6759360fbadd44165ec58a8585cfb01d
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 38a32c4965e1c395d516c9e78babc995
+    Hash: 35662bdbb77b699b870d226d9234badb
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 388dac28d034cbe102b1b2443b59f652
+    Hash: 6759360fbadd44165ec58a8585cfb01d
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 21
-  Script: {instanceID: 0}
-- Class: 28
   Script: {instanceID: 0}
 - Class: 48
   Script: {instanceID: 0}
@@ -39,9 +37,9 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 3f6c7f8c8bb672d4c83fc1d60ca86085, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: dc65bd67cbe82d24ca74f732d7eda18a, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: dc65bd67cbe82d24ca74f732d7eda18a, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -75,8 +73,6 @@ Assets:
 - Assets/GameShader/UI/EndlessPortal.shader
 - Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab
 - Assets/GameRes/Material/UI/EndlessPortalBackdrop.mat
-- Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalPlate.png
-- Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalMask.png
 - Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_endlesscardarrow
