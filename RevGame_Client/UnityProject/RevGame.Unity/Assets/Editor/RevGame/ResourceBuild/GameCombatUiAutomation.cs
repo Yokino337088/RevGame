@@ -6,6 +6,35 @@ namespace RevGame.Editor
     /// <summary>编辑器自动化桥接层，调用既定的战斗 UI 资产装配入口。</summary>
     public static class GameCombatUiAutomation
     {
+        /// <summary>仅重制战况牌并从保存后的预制体渲染三行属性样例，不修改对局数据。</summary>
+        [RevAutomationAction("game.combat.info-art", Environment = "edit", Keys = new string[0], Description = "更新章节战况牌并预览深底白字")]
+        public static object ConfigureInfo(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("ConfigureBattleInfo").Invoke(null, null);
+            return GameUiPreviewAutomation.CapturePrefab("Assets/GameRes/UI/Panel/BattleHudPanel.prefab",
+                "Temp/BattleInfo/plate.png", 540, 300, true, hud =>
+                {
+                    var plate = (UnityEngine.RectTransform)hud.transform.Find("infoPlate");
+                    var label = hud.transform.Find("countText").GetComponent<UnityEngine.UI.Text>();
+                    foreach (UnityEngine.Transform child in hud.transform)
+                    {
+                        child.gameObject.SetActive(child == plate || child == label.transform);
+                    }
+                    plate.anchorMin = plate.anchorMax = UnityEngine.Vector2.one * .5f;
+                    plate.anchoredPosition = UnityEngine.Vector2.zero;
+                    // 预览实例保留原父子关系，把运行时信息牌内的锚点换算成同级坐标。
+                    label.rectTransform.anchorMin = label.rectTransform.anchorMax = plate.anchorMin;
+                    label.rectTransform.sizeDelta = UnityEngine.Vector2.Scale(plate.rect.size, new UnityEngine.Vector2(.74f, .5f));
+                    label.rectTransform.anchoredPosition = new UnityEngine.Vector2(0f, plate.rect.height * .11f);
+                    label.alignment = UnityEngine.TextAnchor.MiddleCenter;
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 16;
+                    label.resizeTextMaxSize = 32;
+                    label.text = "攻击力 +35%\n攻速 +0%\n防御力 +0%";
+                });
+        }
+
         /// <summary>通过编辑态工具应用插画，向调用者返回实际保存结果。</summary>
         [RevAutomationAction("game.combat.ui-art", Environment = "edit", Keys = new string[0], Description = "装配对局按钮、战况牌和无尽菜单")]
         public static object Configure(RevAutomationRequest request)

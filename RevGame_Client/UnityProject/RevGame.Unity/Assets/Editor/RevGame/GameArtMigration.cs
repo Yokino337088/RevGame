@@ -354,7 +354,7 @@ namespace RevGame.Editor
                 }
             }
         }
-        /// <summary>装配章节战斗 HUD 的现有控件、血条和浅色战况牌。</summary>
+        /// <summary>装配章节战斗 HUD 的现有控件、血条和深色战况牌。</summary>
         private static void StyleHud(GameObject root)
         {
             if (root.transform.Find("assistText") == null)
@@ -398,10 +398,9 @@ namespace RevGame.Editor
             backdrop.color = Color.clear;
             root.transform.Find("notice/eventText").GetComponent<Text>().color = Color.white;
 
-            // 用单独的浅色信息牌承载文字，避免场景纹理盖住数值。
-            Image info = EnsurePicture(root, "infoPlate", "BattleHud/BattleInfoPlate.png", new Vector2(390, 330), new Vector2(205, 60));
-            info.preserveAspect = false;
-            info.raycastTarget = false;
+            // 迁移和局部更新共用深底白字配方。
+            Image info = EnsurePicture(root, "infoPlate", "UI_Tip_imgBK.png", new Vector2(390, 330), new Vector2(205, 60));
+            GameCombatUiBuild.StyleBattleInfo(root.transform);
             GameAssetBuilder.Anchor(info.rectTransform, new Vector2(0, 0.5f));
             info.transform.SetAsFirstSibling();
         }

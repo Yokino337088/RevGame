@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace RevGame.Editor
 {
-    /// <summary>将批准的浅色素材装配到对局按钮、战况牌和无尽菜单，供原配方和局部更新共用。</summary>
+    /// <summary>装配对局按钮、战况牌和无尽菜单，供原配方和局部更新共用。</summary>
     internal static class GameCombatUiBuild
     {
         /// <summary>正式 UI 插画的根目录，图集与包由项目分包规则管理。</summary>
@@ -17,11 +17,27 @@ namespace RevGame.Editor
         public static string Configure()
         {
             Update("Pvp/PvpPanel", GamePvpBuild.ConfigureMatchButtons);
-            Update("BattleHudPanel", root => ApplyArt(root.Find("infoPlate").GetComponent<Image>(), "BattleHud/BattleInfoPlate", false));
+            ConfigureBattleInfo();
             Update("Endless/EndlessEntryPanel", GameEndlessBuild.ConfigureEntryArt);
             Update("Endless/EndlessHudPanel", GameEndlessBuild.ConfigureModalArt);
             AssetDatabase.SaveAssets();
             return "已装配对局按钮、战况信息牌与无尽菜单";
+        }
+
+        /// <summary>只更新普通战斗 HUD，避免联动重制大厅和无尽界面。</summary>
+        public static void ConfigureBattleInfo()
+        {
+            Update("BattleHudPanel", StyleBattleInfo);
+        }
+
+        /// <summary>复用深色提示框的九宫格边缘，属性、敌我人数和主将血量统一使用不透明白字。</summary>
+        internal static void StyleBattleInfo(Transform root)
+        {
+            Image plate = root.Find("infoPlate").GetComponent<Image>();
+            ApplyArt(plate, "UI_Tip_imgBK", false);
+            plate.type = Image.Type.Sliced;
+            root.Find("countText").GetComponent<Text>().color = Color.white;
+            root.Find("bossText").GetComponent<Text>().color = Color.white;
         }
 
         /// <summary>用整图显示准备好的圆角透明 Sprite，去掉旧材质和颜色覆盖，按用途设置点击。</summary>

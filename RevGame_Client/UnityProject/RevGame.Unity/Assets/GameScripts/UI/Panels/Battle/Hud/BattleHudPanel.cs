@@ -164,7 +164,7 @@ namespace RevGame.UI
                 return RevServices.GetRequired<IBattleService>();
             }
         }
-        /// <summary>绑定顶栏、信息牌坐标和深墨色，创建本面板血条复用的只读及写入委托。</summary>
+        /// <summary>绑定顶栏和信息牌坐标，沿用预制体的配套字色，并创建血条读写委托。</summary>
         protected override void OnBindView()
         {
             ButtonFeedback.Attach(transform, "btnHome", "btnSettings");
@@ -188,15 +188,13 @@ namespace RevGame.UI
                 }
             }
 
-            // 使用新信息牌作为坐标原点，文字留在平静的纸面，主将血条固定在底部。
+            // 信息牌作为坐标原点，属性文字和主将血条分区显示。
             var plate = (RectTransform)transform.Find("infoPlate");
             AnchorInPlate(_countText.rectTransform, plate, .13f, .36f, .87f, .86f);
             AnchorInPlate(_bossFrame.rectTransform, plate, .13f, .12f, .87f, .20f);
             AnchorInPlate(_bossBar.rectTransform, plate, .13f, .12f, .87f, .20f);
             AnchorInPlate(_bossText.rectTransform, plate, .13f, .21f, .87f, .35f);
             _countText.alignment = TextAnchor.MiddleCenter;
-            _countText.color = new Color32(0x14, 0x29, 0x30, 255);
-            _bossText.color = _countText.color;
             _countText.resizeTextForBestFit = true;
             _countText.resizeTextMinSize = 16;
             _countText.resizeTextMaxSize = 32;
