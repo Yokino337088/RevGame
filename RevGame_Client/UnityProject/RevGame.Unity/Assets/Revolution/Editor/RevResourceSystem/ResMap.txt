@@ -360,7 +360,6 @@ Art/UI/LobbyButtons/LobbyStartButton|atlas_uimenus|LobbyStartButton
 Art/UI/MessageBox/MessageBoxPlate|atlas_uimenus|MessageBoxPlate
 Art/UI/ProjectOpenSource/ProjectBookPrimary|atlas_uiprojectopensource|ProjectBookPrimary
 Art/UI/ProjectOpenSource/ProjectBookSecondary|atlas_uiprojectopensource|ProjectBookSecondary
-Art/UI/Pvp/DeepSeekLogo|atlas_pvpagent|DeepSeekLogo
 Art/UI/Pvp/PvpWinRateTrack|atlas_pvpagent|PvpWinRateTrack
 Art/UI/PvpDefeat/PvpDefeatArt|atlas_pvpdefeat|PvpDefeatArt
 Art/UI/PvpDuelHud/Controls/ClockFrame|atlas_duelhud|ClockFrame
@@ -394,7 +393,11 @@ Art/UI/PvpDuelPrep/DuelYaya|atlas_duelprep|DuelYaya
 Art/UI/PvpDuelReplay/DuelReplayArchivePlate|atlas_duelreplay|DuelReplayArchivePlate
 Art/UI/PvpMenu/PvpAddress|atlas_uibattle|PvpAddress
 Art/UI/PvpMenu/PvpAgentButton|atlas_uibattle|PvpAgentButton
-Art/UI/PvpMenu/PvpBackButton|atlas_uibattle|PvpBackButton
+Art/UI/PvpMenu/PvpAgentDisable|atlas_uibattle|PvpAgentDisable
+Art/UI/PvpMenu/PvpAgentEnable|atlas_uibattle|PvpAgentEnable
+Art/UI/PvpMenu/PvpAgentKey|atlas_uibattle|PvpAgentKey
+Art/UI/PvpMenu/PvpAgentLibrary|atlas_uibattle|PvpAgentLibrary
+Art/UI/PvpMenu/PvpAgentModel|atlas_uibattle|PvpAgentModel
 Art/UI/PvpMenu/PvpComputerButton|atlas_uibattle|PvpComputerButton
 Art/UI/PvpMenu/PvpDayBack|atlas_uibattle|PvpDayBack
 Art/UI/PvpMenu/PvpDayPlate|atlas_uibattle|PvpDayPlate
@@ -421,7 +424,6 @@ Art/UI/PvpMenu/PvpServerMatch|atlas_uibattle|PvpServerMatch
 Art/UI/PvpMenu/PvpServerMatchLocked|atlas_uibattle|PvpServerMatchLocked
 Art/UI/PvpMenu/PvpServerMode|atlas_uibattle|PvpServerMode
 Art/UI/PvpMenu/PvpServerSummit|atlas_uibattle|PvpServerSummit
-Art/UI/PvpMenu/PvpTextInput|atlas_uibattle|PvpTextInput
 Art/UI/UI_Buy_btnClose|atlas_uimenus|UI_Buy_btnClose
 Art/UI/UI_ChooseLevel_btnSetting|atlas_uimenus|UI_ChooseLevel_btnSetting
 Art/UI/UI_ChooseLevel_imgTip2|atlas_uimenus|UI_ChooseLevel_imgTip2

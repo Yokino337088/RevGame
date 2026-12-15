@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2261225416
+CRC: 3592538637
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -319,10 +319,8 @@ AssetBundleManifest:
         Dependency_0: atlas_uimenus
         Dependency_1: atlas_uibattle
         Dependency_2: font_cjk
-        Dependency_3: material_background
-        Dependency_4: config_yaya
-        Dependency_5: atlas_pvpagent
-        Dependency_6: atlas_pvpdefeat
+        Dependency_3: config_yaya
+        Dependency_4: atlas_pvpdefeat
     Info_78:
       Name: audio_pvp
       Dependencies: {}

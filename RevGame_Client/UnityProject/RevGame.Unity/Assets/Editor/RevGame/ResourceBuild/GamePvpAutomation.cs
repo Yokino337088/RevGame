@@ -106,6 +106,15 @@ namespace RevGame.Editor
             return new Result { text = result };
         }
 
+        /// <summary>单独制作鲸海藏书阁并更新图集，不重写对局和大厅。</summary>
+        [RevAutomationAction("game.pvp.agent-art", Environment = "edit", Keys = new string[0], Description = "制作鲸海藏书阁设置页")]
+        public static object AgentArt(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true).GetMethod("ImportAgentArt").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigureAgentAtlases();
+            return new Result { text = "鲸海藏书阁已装配" };
+        }
+
         /// <summary>只导入两张联机菜单的审定素材，再按预制体实际引用更新图集。</summary>
         [RevAutomationAction("game.pvp.network-art", Environment = "edit", Keys = new string[0], Description = "制作灯桥河谷和星塔雪岭联机菜单")]
         public static object NetworkArt(RevAutomationRequest request)

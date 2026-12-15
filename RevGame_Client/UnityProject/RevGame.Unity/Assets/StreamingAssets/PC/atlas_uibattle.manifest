@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 235840784
+CRC: 2479470809
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: c9bf1244c74b49d3db337d1fa1c6b185
+    Hash: 45e049309ee531279478df00bc22c6a0
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: c9bf1244c74b49d3db337d1fa1c6b185
+    Hash: 45e049309ee531279478df00bc22c6a0
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -24,9 +24,11 @@ Assets:
 - Assets/GameRes/Art/UI/UI_Setting_Background.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDayPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpServerMatch.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpAgentKey.png
 - Assets/GameRes/Art/UI/UI_Game_imgMobilityBK.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpServerConnect.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpNickname.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpAgentLibrary.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpMenuPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpServerMode.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDuelChallenge.png
@@ -34,29 +36,30 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/PvpServerMatchLocked.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpLanAllowed.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpLanBack.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpBackButton.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpLanAllow.png
-- Assets/GameRes/Art/UI/UI_Pvp_imgBK.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpPeerBusy.png
+- Assets/GameRes/Art/UI/UI_Pvp_imgBK.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpLanSearch.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpGoTutorialButton.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDuelReplayButton.png
 - Assets/GameRes/Art/UI/UI_Game_imgEnemyMobility.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpTextInput.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpAgentDisable.png
 - Assets/GameRes/Art/UI/UI_roleItem_roleItem.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLocalButton.png
 - Assets/GameRes/Art/UI/UI_roleItem_imgBK.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpLanMail.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpAddress.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpComputerButton.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpLocalButton.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpAgentModel.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpServerButton.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpMatchButton.png
 - Assets/GameRes/Atlases/UIBattle.spriteatlasv2
 - Assets/GameRes/Art/UI/UI_Setting_Checkmark.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpPeerAvailable.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpDayBack.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpAgentEnable.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpAgentButton.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpDayBack.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpServerSummit.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDialogPlate.png
 Dependencies: []

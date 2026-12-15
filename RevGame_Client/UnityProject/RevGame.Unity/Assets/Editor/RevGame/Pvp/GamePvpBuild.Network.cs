@@ -52,7 +52,7 @@ namespace RevGame.Editor
             return "灯桥河谷与星塔雪岭已装配";
         }
 
-        /// <summary>每张四联图解码一次，只取原始像素，释放所有临时纹理。</summary>
+        /// <summary>每张横钮图解码一次，超长横钮仅裁掉中间留白，释放所有临时纹理。</summary>
         private static void ImportRows(string file, int width, int height, int left, int right, params (string Name, RectInt Area)[] rows)
         {
             var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -65,10 +65,15 @@ namespace RevGame.Editor
                 foreach (var row in rows)
                 {
                     RectInt rect = row.Area;
-                    var slice = new Texture2D(rect.width, rect.height, TextureFormat.RGBA32, false);
+                    // 给 2048 图集留出边距，保持两端图标和九宫格边框的原始像素。
+                    int widthOut = rect.width > 2040 ? 1536 : rect.width;
+                    var slice = new Texture2D(widthOut, rect.height, TextureFormat.RGBA32, false);
                     try
                     {
-                        slice.SetPixels(source.GetPixels(rect.x, rect.y, rect.width, rect.height));
+                        int split = widthOut / 2;
+                        slice.SetPixels(0, 0, split, rect.height, source.GetPixels(rect.x, rect.y, split, rect.height));
+                        slice.SetPixels(split, 0, widthOut - split, rect.height,
+                            source.GetPixels(rect.xMax - (widthOut - split), rect.y, widthOut - split, rect.height));
                         slice.Apply();
                         ImportDaySprite(row.Name, slice.EncodeToPNG(), false);
                         SetBorder("PvpMenu/" + row.Name, new Vector4(left, 0, right, 0), true);

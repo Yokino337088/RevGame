@@ -195,7 +195,19 @@ namespace RevGame.Editor
         /// <summary>选阵卡换图时只更新无尽菜单，棋子和木牌继续由原图集提供。</summary>
         internal static void ConfigureEndlessMenuAtlas()
         {
-            const string name = "EndlessMenu";
+            RefreshUsedAtlas("EndlessMenu");
+        }
+
+        /// <summary>同步设置页与胜率条的图集，移除已由新输入框取代的独立鲸鱼图标。</summary>
+        internal static void ConfigureAgentAtlases()
+        {
+            RefreshUsedAtlas("UIBattle");
+            RefreshUsedAtlas("PvpAgent");
+        }
+
+        /// <summary>按实际使用情况重建指定图集，只清理没有其他消费者的旧资源标记。</summary>
+        private static void RefreshUsedAtlas(string name)
+        {
             string[] used = CollectTextures();
             var members = used.Where(path => GroupFor(path) == name).ToList();
             // 从旧图集中取出已经没有消费者的图片，保留转入其他分组的在用图片。

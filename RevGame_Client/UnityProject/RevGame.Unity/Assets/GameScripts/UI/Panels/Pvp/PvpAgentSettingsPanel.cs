@@ -59,18 +59,18 @@ namespace RevGame.Pvp
         /// <summary>Unity 安全框或布局变化后，在下一次 UI 更新时对齐一次。</summary>
         private bool _keyLayoutDirty;
 #endif
-        /// <summary>首次装配时让漩涡铺满屏幕，菜单底板和控件仍使用设备安全框。</summary>
+        /// <summary>让藏书阁铺满屏幕，控件在安全框内保持设计比例。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "enable", "disable", "back");
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
+            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[] { "screenBackground" });
             _key.contentType = InputField.ContentType.Password;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _keyLabel.text = "API Key（浏览器加密保存）";
-            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\nKey 在当前浏览器加密保存。";
+            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析\n可调用 DeepSeek 并消耗 API 额度。Key 在当前浏览器加密保存。";
 #else
             _keyLabel.text = "API Key（本机加密保存）";
-            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析可调用 DeepSeek 并消耗 API 额度。\nKey 在本机加密保存。";
+            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析\n可调用 DeepSeek 并消耗 API 额度。Key 在本机加密保存。";
 #endif
         }
 
@@ -205,7 +205,8 @@ namespace RevGame.Pvp
             }
             _keyViewport = viewport;
             _keyLayoutDirty = false;
-            ((RectTransform)_key.transform).GetWorldCorners(_keyCorners);
+            // 浏览器密码框跟随正文区域，避免掩码压住左侧钥匙。同步读取布局，不读取密码。
+            _key.textComponent.rectTransform.GetWorldCorners(_keyCorners);
             Canvas canvas = _key.targetGraphic.canvas.rootCanvas;
             Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             Vector2 min = RectTransformUtility.WorldToScreenPoint(camera, _keyCorners[0]);
