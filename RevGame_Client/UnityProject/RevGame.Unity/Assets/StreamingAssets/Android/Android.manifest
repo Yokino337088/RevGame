@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2841257269
+CRC: 607986057
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -307,12 +307,13 @@ AssetBundleManifest:
       Name: ui_endless
       Dependencies:
         Dependency_0: atlas_uibattle
-        Dependency_1: atlas_endlesscardarrow
-        Dependency_2: atlas_uimenus
-        Dependency_3: atlas_endlessmenu
-        Dependency_4: material_ui
-        Dependency_5: font_cjk
-        Dependency_6: material_cards
+        Dependency_1: atlas_pieceframes
+        Dependency_2: atlas_endlesscardarrow
+        Dependency_3: atlas_uimenus
+        Dependency_4: atlas_endlessmenu
+        Dependency_5: material_ui
+        Dependency_6: font_cjk
+        Dependency_7: material_cards
     Info_81:
       Name: yaya_memories_chapter04
       Dependencies: {}

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2713293397
+CRC: 3247702900
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6759360fbadd44165ec58a8585cfb01d
+    Hash: ba2c896a473b12be9e1396f3f1380339
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 35662bdbb77b699b870d226d9234badb
+    Hash: 86ab0e412992d5c6746f779f939d389b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6759360fbadd44165ec58a8585cfb01d
+    Hash: ba2c896a473b12be9e1396f3f1380339
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -27,8 +27,6 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 0718f01dc3bbb8140ad14a1819ef719b, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7f593ff3106b61e4f90d0b6e0c17c698, type: 3}
@@ -38,6 +36,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 3f6c7f8c8bb672d4c83fc1d60ca86085, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 0718f01dc3bbb8140ad14a1819ef719b, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: dc65bd67cbe82d24ca74f732d7eda18a, type: 3}
 - Class: 115
@@ -77,6 +77,7 @@ Assets:
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_endlesscardarrow
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_endlessmenu
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pieceframes
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uibattle
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

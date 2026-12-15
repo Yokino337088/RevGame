@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1701050426
+CRC: 1492158666
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -378,12 +378,13 @@ AssetBundleManifest:
       Name: ui_endless
       Dependencies:
         Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uibattle
-        Dependency_2: material_ui
-        Dependency_3: atlas_endlessmenu
-        Dependency_4: atlas_endlesscardarrow
-        Dependency_5: material_cards
-        Dependency_6: font_cjk
+        Dependency_1: atlas_pieceframes
+        Dependency_2: atlas_uibattle
+        Dependency_3: material_ui
+        Dependency_4: atlas_endlessmenu
+        Dependency_5: atlas_endlesscardarrow
+        Dependency_6: material_cards
+        Dependency_7: font_cjk
     Info_97:
       Name: ui_victory
       Dependencies:

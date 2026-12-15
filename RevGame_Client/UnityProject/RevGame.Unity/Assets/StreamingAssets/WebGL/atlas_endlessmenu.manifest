@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1852606583
+CRC: 674791177
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: fbe456a8b443cce100f89c28b614a25e
+    Hash: 5e329ff22d98d4b7f1baeb4be9959a9c
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: fbe456a8b443cce100f89c28b614a25e
+    Hash: 5e329ff22d98d4b7f1baeb4be9959a9c
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,13 +20,10 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessFormationEye.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceFill.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessPause.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessSanctuaryPlate.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceTrack.png
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessFormationArrow.png
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessFormationFire.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessAction.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessChoiceRow.png
 - Assets/GameRes/Atlases/EndlessMenu.spriteatlasv2
