@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-15 09:59:36",
+  "buildTime": "2026-12-15 14:12:13",
   "integrityVersion": 1,
-  "mainSha256": "7b485dff80668b06f2b73d191ea671904b1f31ce0b17c08107e23516b935f29b",
-  "mainManifestSha256": "81be1a2cfea3716e54174859af8b4aac5d18bb1b634010e4acdebc3688faeddf",
+  "mainSha256": "8ac71294598e97e72be7459993aa093db2bbfad16b120421a16792fa4ed39abf",
+  "mainManifestSha256": "520701da6ae0a9ce1d389b5207b9a7b3fad273c2bff1d89ae02dfbb820eb4b1c",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -351,10 +351,10 @@
     },
     {
       "name": "audio_bgm",
-      "size": 1369997,
-      "hash": "95c3b7bc619b9e6ed9f0264b99725c89",
-      "sha256": "adb52610266ba01264eb6e5d706363722ddbafbd1b270f0cdca35061c19cad4d",
-      "manifestSha256": "c3020da75c54238a9e682c8294d50dbac507ef741b43ce3ad5e03e783040e80c"
+      "size": 1903014,
+      "hash": "df01fc3b5c32245682db874e70011aa8",
+      "sha256": "7821012f2df49b710946c341d8650b526a8647fc49e2b6c953f475f571102839",
+      "manifestSha256": "7dedee624e6e4e9da1c229cebcbe5bd01dc06d75329cb4edfb947848ff548957"
     },
     {
       "name": "audio_bgm_chapter01",
@@ -882,5 +882,5 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "54fba5c6227db89af4076d9465613af8263fbac51f505db205abc3f9bd07ec31"
+  "revGameResourceInput": "5fcd5f4692cfaf3a50c3c98e15d678afe60b992aec51ef7cfd120d036c39c3ac"
 }

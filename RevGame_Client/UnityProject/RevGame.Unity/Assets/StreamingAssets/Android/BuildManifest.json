@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-15 09:59:20",
+  "buildTime": "2026-12-15 14:11:49",
   "integrityVersion": 1,
-  "mainSha256": "6e4c2210041ef89808344f3fecd3872ed22043d4cb607216eddca162205e682a",
-  "mainManifestSha256": "e174679813fda895700ad0c160fc29da55f775f542e30d231f6720d55da2be45",
+  "mainSha256": "d15ad2045b16112e9ebc6d7d2f908060b4106168c158780ddddea9f76456e17b",
+  "mainManifestSha256": "67e7fb94a6a15a455c84a1aef34cf110220e0b51f4f9e3dc728618a9c66cc999",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -351,10 +351,10 @@
     },
     {
       "name": "audio_bgm",
-      "size": 703857,
-      "hash": "d6ff1f8d6a9def82fe81f2df63ce4617",
-      "sha256": "cb714c726b6a553495d064b0e584f09ab65df76e6f3523ea3623e9dd4e247a2d",
-      "manifestSha256": "7d9926ab07bca695745aeae0429dcc8aef800c3fec00682d757791a7e002ae2d"
+      "size": 1099615,
+      "hash": "8c3b8ca198217fed1adf82591eb41b88",
+      "sha256": "5ef0592f46c3362f9724d328ae64ba9b78283b36e21d4455c5c4010bec858431",
+      "manifestSha256": "cc59547681bf4ff8a22be64c23e31b43551a23df5dbd6c0a2bd559a6f96e8be2"
     },
     {
       "name": "audio_bgm_chapter01",
@@ -882,5 +882,5 @@
       "manifestSha256": "eec9692aebf57cf951200743db16fc38632d9de3ad417b7d0bd6ad3a08fd0f63"
     }
   ],
-  "revGameResourceInput": "54fba5c6227db89af4076d9465613af8263fbac51f505db205abc3f9bd07ec31"
+  "revGameResourceInput": "5fcd5f4692cfaf3a50c3c98e15d678afe60b992aec51ef7cfd120d036c39c3ac"
 }
