@@ -391,6 +391,9 @@ Art/UI/PvpDuelPrep/DuelPlate|atlas_duelprep|DuelPlate
 Art/UI/PvpDuelPrep/DuelSigil|atlas_duelprep|DuelSigil
 Art/UI/PvpDuelPrep/DuelYaya|atlas_duelprep|DuelYaya
 Art/UI/PvpDuelReplay/DuelReplayArchivePlate|atlas_duelreplay|DuelReplayArchivePlate
+Art/UI/PvpDuelReplay/DuelReplayClose|atlas_duelreplay|DuelReplayClose
+Art/UI/PvpDuelReplay/DuelReplayEmpty|atlas_duelreplay|DuelReplayEmpty
+Art/UI/PvpDuelReplay/DuelReplayRow|atlas_duelreplay|DuelReplayRow
 Art/UI/PvpMenu/PvpAddress|atlas_uibattle|PvpAddress
 Art/UI/PvpMenu/PvpAgentButton|atlas_uibattle|PvpAgentButton
 Art/UI/PvpMenu/PvpAgentDisable|atlas_uibattle|PvpAgentDisable

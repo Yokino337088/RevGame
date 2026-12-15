@@ -184,6 +184,13 @@ namespace RevGame.Editor
             ConfigureAtlas(name, CollectTextures().Where(path => GroupFor(path) == name).ToList());
         }
 
+        /// <summary>回放从菜单和决斗结算按需打开，四张图只进入档案图集。</summary>
+        internal static void ConfigureReplayAtlas()
+        {
+            RefreshUsedAtlas("DuelReplay");
+            AssetDatabase.SaveAssets();
+        }
+
         /// <summary>单独制作决斗 HUD 时只重装它使用的图集，其他进行中的资源组仍由各自配方负责。</summary>
         public static void ConfigureDuelHudAtlas()
         {

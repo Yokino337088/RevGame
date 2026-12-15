@@ -52,8 +52,14 @@ namespace RevGame.Editor
             return "灯桥河谷与星塔雪岭已装配";
         }
 
-        /// <summary>每张横钮图解码一次，超长横钮仅裁掉中间留白，释放所有临时纹理。</summary>
+        /// <summary>联机和设置页使用玩家对战入口所在的菜单图集。</summary>
         private static void ImportRows(string file, int width, int height, int left, int right, params (string Name, RectInt Area)[] rows)
+        {
+            ImportPaperRows("PvpMenu/", file, width, height, left, right, rows);
+        }
+
+        /// <summary>每张横钮图解码一次，超长横钮仅裁掉中间留白，释放所有临时纹理。</summary>
+        private static void ImportPaperRows(string directory, string file, int width, int height, int left, int right, params (string Name, RectInt Area)[] rows)
         {
             var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
@@ -75,8 +81,7 @@ namespace RevGame.Editor
                         slice.SetPixels(split, 0, widthOut - split, rect.height,
                             source.GetPixels(rect.xMax - (widthOut - split), rect.y, widthOut - split, rect.height));
                         slice.Apply();
-                        ImportDaySprite(row.Name, slice.EncodeToPNG(), false);
-                        SetBorder("PvpMenu/" + row.Name, new Vector4(left, 0, right, 0), true);
+                        ImportPaperSprite(directory + row.Name, slice.EncodeToPNG(), new Vector4(left, 0, right, 0));
                     }
                     finally
                     {

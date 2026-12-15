@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3134625774
+CRC: 3421074443
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 229627e1eea58f9b56fc0be8cf148729
+    Hash: c149ed20b29e82f1ecfd93f84d388a4e
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 7671c0f845eb590f07a761c296a72239
+    Hash: 325fd9eb6ab398a8d8d4f7a5d7b0a8cd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 229627e1eea58f9b56fc0be8cf148729
+    Hash: c149ed20b29e82f1ecfd93f84d388a4e
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -24,6 +24,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 8aa9d61a83774234b16125f63d9b57ca, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b74ac0a7fdc34de3ba0e52cfd06a8143, type: 3}
 - Class: 114
@@ -61,5 +63,4 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart.prefab
 Dependencies:
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelreplay
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

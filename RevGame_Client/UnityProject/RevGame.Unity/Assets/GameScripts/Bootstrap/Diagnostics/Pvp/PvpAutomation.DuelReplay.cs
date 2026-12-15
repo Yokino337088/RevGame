@@ -31,6 +31,13 @@ namespace RevGame.Pvp
                     DuelReplayStore.TestDirectory ??= Path.Combine(Application.temporaryCachePath, ReplayCheckFolderPrefix + Guid.NewGuid().ToString("N"));
                     return Result(true, "已选择隔离存档");
                 }, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.duel-replay-preview", "隔离回放目录中预览七条样例，关闭档案后恢复",
+                Empty, _ =>
+                {
+                    var archive = UnityEngine.Object.FindObjectOfType<DuelReplayLibraryPart>();
+                    bool shown = RevServices.GetRequired<StoryProgress>().IsIsolated && archive != null && archive.PreviewRowsForCheck();
+                    return Result(shown, shown ? "已显示回放样例" : "请先准备隔离录像并打开回放档案");
+                }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-replay-state", "只读实际存档头、显示的列表行和播放到的已校验帧",
                 Empty, _ =>
                 {

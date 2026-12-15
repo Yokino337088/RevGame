@@ -1,7 +1,5 @@
 using System;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System.Collections.Generic;
-#endif
 using System.Globalization;
 using RevGame.Flow;
 using RevGame.Pvp;
@@ -18,20 +16,22 @@ namespace RevGame.UI
     public sealed class DuelReplayLibraryPart : RevUIPart
     {
         /// <summary>按参考设计框的像素定义一行，占用高度也用于滚轮步长。</summary>
-        public const float RowHeight = 104f;
+        public const float RowHeight = 142f;
         /// <summary>本次打开使用的虚拟列表，关闭时释放行与监听。</summary>
         private RevUIVirtualList<DuelReplayInfo> _rows;
         /// <summary>档案图集只在本次打开时持有，等真实图集就绪后才显示纸面。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _archiveAtlas;
-        /// <summary>纸底使用共享菜单图集。档案可从决斗结算打开，独立持有本次所需图集。</summary>
-        private GameSpriteAtlasService.ScopedAtlasLease _rowAtlas;
-        /// <summary>安全设计框。档案与纸底图集就绪后才显示内容，等待期间已有透明输入层。</summary>
+        /// <summary>原画覆盖整个画布，不受宿主菜单或结算页的安全边距限制。</summary>
+        [RevBind("Artwork")] private GameObject _artwork;
+        /// <summary>只在正常读取且没有回放时显示卷轴和保存说明。</summary>
+        [RevBind("SafeFrame/Card/Empty")] private GameObject _empty;
+        /// <summary>安全设计框。档案图集就绪后才显示内容，等待期间已有透明输入层。</summary>
         [RevBind("SafeFrame")] private GameObject _frame;
         /// <summary>预制体中的滚动区域，视口不覆盖标题、关闭按钮和档案插画。</summary>
         [RevBind("SafeFrame/Card/Replays")] private ScrollRect _scroll;
         /// <summary>离屏的行模板，由虚拟列表复用，点击事件随条目换绑。</summary>
         [RevBind("SafeFrame/Card/Replays/Viewport/Content/Row")] private RectTransform _template;
-        /// <summary>预制体中央下方的空列表和读档失败提示。</summary>
+        /// <summary>列表下方的回放数量与读档失败提示。</summary>
         [RevBind("SafeFrame/Card/Message")] private Text _message;
         /// <summary>宿主退场时连同预制体与美术引用一起归还。</summary>
         protected override bool ReleaseOnHostClose => true;
@@ -48,24 +48,24 @@ namespace RevGame.UI
             });
         }
 
-        /// <summary>把透明输入面铺到宿主安全框之外，档案卡保持原位置，滚轮距离按行高设置。</summary>
+        /// <summary>根节点拦截整屏点击，前景单独适配安全框，滚轮每格移动一行。</summary>
         protected override void OnBindView()
         {
             ButtonFeedback.Attach(transform, "SafeFrame/Card/Close");
-            GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
-            GameMobileLayout.EnableRootCanvasInput(transform.Find(GameMobileLayout.ViewportVeil)?.GetComponent<Image>());
+            GameMobileLayout.EnableRootCanvasInput(GetComponent<Image>());
             _scroll.scrollSensitivity = RowHeight;
         }
 
-        /// <summary>先挡住宿主输入，等档案和列表纸底图集就绪后再首次显示内容。</summary>
+        /// <summary>先挡住宿主输入，等回放图集就绪后再同时显示背景和内容。</summary>
         protected override void OnPartOpen()
         {
             transform.SetAsLastSibling();
+            _artwork.SetActive(false);
             _frame.SetActive(false);
             RevealArchiveAsync().Forget();
         }
 
-        /// <summary>确认两份图集都可绘制后再显示列表。用本次租约识别生命周期，关闭后的结果不会改写重开的档案。</summary>
+        /// <summary>回放图集可绘制后再显示列表。用本次租约识别生命周期，关闭后的结果不会改写重开的档案。</summary>
         private async RevTask RevealArchiveAsync()
         {
             GameSpriteAtlasService.ScopedAtlasLease archiveAtlas = null;
@@ -73,15 +73,14 @@ namespace RevGame.UI
             {
                 var atlasService = RevServices.GetRequired<GameSpriteAtlasService>();
                 archiveAtlas = _archiveAtlas = atlasService.AcquireScopedAtlas("DuelReplay");
-                var rowAtlas = _rowAtlas = atlasService.AcquireScopedAtlas("UIMenus");
                 await archiveAtlas.WaitReadyAsync();
-                await rowAtlas.WaitReadyAsync();
                 // 即使图集命中缓存，也等框架本轮打开与首次刷新完成，再绘制一次列表。
                 await RevTask.Yield();
                 if (this == null || !IsOpened || !ReferenceEquals(_archiveAtlas, archiveAtlas))
                 {
                     return;
                 }
+                _artwork.SetActive(true);
                 _frame.SetActive(true);
                 OnPartRefresh();
             }
@@ -105,15 +104,33 @@ namespace RevGame.UI
             }
             try
             {
-                var items = DuelReplayStore.List();
-                _rows ??= new RevUIVirtualList<DuelReplayInfo>(_scroll, _template, RowHeight, item => item.id, Bind);
-                _rows.SetItems(items);
-                _message.text = items.Count == 0 ? "还没有保存的决斗回放" : "";
+                ShowRows(DuelReplayStore.List());
             }
             catch (Exception error)
             {
+                // 读取失败不能误导成尚未保存，也不能让上一次的按钮继续响应。
+                _empty.SetActive(false);
+                _scroll.gameObject.SetActive(false);
                 _message.text = "读取回放列表失败：" + error.Message;
             }
+        }
+
+        /// <summary>空目录和滚动列表共用同一块留白，空目录无需创建任何虚拟行。</summary>
+        private void ShowRows(IReadOnlyList<DuelReplayInfo> items)
+        {
+            bool empty = items.Count == 0;
+            _empty.SetActive(empty);
+            _scroll.gameObject.SetActive(!empty);
+            if (empty)
+            {
+                _rows?.Dispose();
+                _rows = null;
+                _message.text = "";
+                return;
+            }
+            _rows ??= new RevUIVirtualList<DuelReplayInfo>(_scroll, _template, RowHeight, item => item.id, Bind);
+            _rows.SetItems(items);
+            _message.text = $"共 {items.Count} 场  ·  点击对局查看回放";
         }
 
         /// <summary>两行分别列出时间、胜负、时长与对局双方。回收前解绑点击，按稳定文件编号发起播放。</summary>
@@ -126,6 +143,13 @@ namespace RevGame.UI
                 date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "    " + item.Outcome + "    " +
                 duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) + "\n" +
                 ReplayPlayerLabel(item.black, "黑方") + "    对阵    " + ReplayPlayerLabel(item.white, "白方");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            // 样例仅用于排版检查，未绑定点击，不会向 GameFlow 提交虚构的文件键。
+            if (DuelReplayStore.TestDirectory != null && item.id.StartsWith("preview-", StringComparison.Ordinal))
+            {
+                return null;
+            }
+#endif
             int binding = row.BindingVersion;
             UnityEngine.Events.UnityAction click = () =>
             {
@@ -175,6 +199,33 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>隔离画面预览只替换本次列表中的索引，关闭即释放，不写入或播放虚构的帧数据。</summary>
+        internal bool PreviewRowsForCheck()
+        {
+            if (!IsOpened || !_frame.activeInHierarchy || DuelReplayStore.TestDirectory == null)
+            {
+                return false;
+            }
+            var names = new[] { "山间明月", "远行棋手", "小桥听雨", "白云深处", "晨光棋院", "风起长安", "一叶知秋" };
+            var samples = new List<DuelReplayInfo>();
+            DateTime end = new DateTime(2026, 12, 15, 18, 35, 0, DateTimeKind.Local);
+            for (int i = 0; i < names.Length; i++)
+            {
+                samples.Add(new DuelReplayInfo
+                {
+                    id = "preview-" + i,
+                    endedUtc = end.AddMinutes(-i * 23).ToUniversalTime().Ticks,
+                    seat = 1,
+                    result = 1 + i % 3,
+                    frames = (84 + i * 13) * 1000 / DuelConfig.FrameMs,
+                    black = names[i],
+                    white = names[(i + 3) % names.Length]
+                });
+            }
+            ShowRows(samples);
+            return true;
+        }
+
         /// <summary>从已显示的真实行读回纸底、文字与居中状态，用于隔离回放验收。</summary>
         internal object RowsSnapshotForCheck()
         {
@@ -211,15 +262,13 @@ namespace RevGame.UI
         }
 #endif
 
-        /// <summary>关闭时先回收所有虚拟行，再归还档案和共享纸底图集。</summary>
+        /// <summary>关闭时先回收所有虚拟行，再归还档案图集。</summary>
         protected override void OnPartClose()
         {
             _rows?.Dispose();
             _rows = null;
             _archiveAtlas?.Dispose();
             _archiveAtlas = null;
-            _rowAtlas?.Dispose();
-            _rowAtlas = null;
         }
 
         /// <summary>返回优先关闭当前列表。</summary>

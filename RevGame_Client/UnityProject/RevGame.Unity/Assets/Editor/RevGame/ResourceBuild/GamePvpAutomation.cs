@@ -132,6 +132,15 @@ namespace RevGame.Editor
             return new Result { text = (string)Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true).GetMethod("BuildMenus").Invoke(null, null) };
         }
 
+        /// <summary>在原工程重制决斗回放档案与独立图集，保留宿主面板。</summary>
+        [RevAutomationAction("game.pvp.replay-art", Environment = "edit", Keys = new string[0], Description = "制作流金时廊回放档案")]
+        public static object ReplayArt(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true).GetMethod("ImportReplayArt").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigureReplayAtlas();
+            return new Result { text = "流金时廊已装配" };
+        }
+
         /// <summary>只保存玩家对战入口和回放档案两张预制体，保留其余菜单和场景。</summary>
         [RevAutomationAction("game.pvp.replay-ui-assets", Environment = "edit", Keys = new string[0],
             Description = "保存围棋教学与回放入口、回放档案预制体")]

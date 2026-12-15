@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using RevGame.Pvp;
 using RevGame.UI;
 using Revolution;
@@ -13,6 +14,29 @@ namespace RevGame.Editor
     {
         /// <summary>档案目录单独分包，供大厅和决斗结算按需借用。</summary>
         private const string ReplayDirectory = "Assets/GameRes/UI/Panel/Pvp/DuelReplay";
+
+        /// <summary>回放页独占的美术子目录，图集随本次档案打开和关闭。</summary>
+        private const string ReplayArt = "PvpDuelReplay/";
+
+        /// <summary>仅导入流金时廊并重制档案，保留玩家对战入口和结算面板原有配置。</summary>
+        public static void ImportReplayArt()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                UnityEditor.SceneManagement.PrefabStageUtility.GetCurrentPrefabStage()?.assetPath == ReplayDirectory + "/DuelReplayLibraryPart.prefab")
+            {
+                throw new InvalidOperationException("请在编辑态关闭回放档案预制体后制作");
+            }
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../美术/6.3astra生成素材/B_晨光棋院_决斗回放"));
+            ImportPaperSprite(ReplayArt + "DuelReplayArchivePlate", File.ReadAllBytes(Path.Combine(folder, "01_流金时廊.png")), Vector4.zero);
+            ImportPaperSprite(ReplayArt + "DuelReplayClose", File.ReadAllBytes(Path.Combine(folder, "02_珐琅金叉_关闭.png")), Vector4.zero, 256);
+            ImportPaperSprite(ReplayArt + "DuelReplayEmpty", File.ReadAllBytes(Path.Combine(folder, "03_时光卷轴_空档.png")), Vector4.zero, 1024);
+            // 透明原图只取中间的横条，左右保留播放章、沙漏和两根竖线。
+            ImportPaperRows(ReplayArt, Path.Combine(folder, "04_鎏金回放条.png"), 2172, 724, 314, 314,
+                ("DuelReplayRow", new RectInt(30, 266, 2112, 192)));
+            _font = GameAssetBuilder.Font();
+            BuildReplayArchive();
+            AssetDatabase.SaveAssets();
+        }
 
         /// <summary>只重新制作玩家对战入口和档案，保留服务器、局域网和对局场景。</summary>
         public static string BuildReplayUiAssets()
@@ -78,22 +102,36 @@ namespace RevGame.Editor
             try
             {
                 StretchRoot(root);
-                // 遮罩随宿主占满可交互区域，内容仍居中内接到安全设计框中。
-                root.GetComponent<Image>().color = new Color(.045f, .04f, .045f, .88f);
+                // 根节点透明拦截穿透点击，原画单独铺屏，前景只在设计框内等比布局。
+                root.GetComponent<Image>().color = Color.clear;
+                Image artwork = Plate(Rect("Artwork", root.transform, 0, 0, 1, 1), ReplayArt + "DuelReplayArchivePlate", Color.white);
+                artwork.type = Image.Type.Simple;
+                artwork.gameObject.AddComponent<RevUIArtworkLayout>().Configure(RevUIArtworkFit.Cover);
                 RectTransform frame = Rect("SafeFrame", root.transform, 0, 0, 1, 1);
                 frame.gameObject.AddComponent<RevUIAdaptiveLayout>()
                     .Configure(RevUIAdaptiveLayoutMode.FitDesignFrame, GameBattleLayout.DesignResolution);
-                RectTransform card = Rect("Card", frame, .12f, .12f, .88f, .88f);
-                Image plate = Plate(card, "PvpDuelReplay/DuelReplayArchivePlate", Color.white);
-                plate.type = Image.Type.Simple;
-                plate.preserveAspect = true;
-                Label("Heading", card, "决斗对局回放", .18f, .83f, .82f, .96f, 46, true);
-                Label("Message", card, "", .22f, .075f, .78f, .185f, 26, true);
+                RectTransform card = Rect("Card", frame, 0, 0, 1, 1);
+                Color navy = new Color32(19, 47, 76, 255);
+                ReplayLabel(card, "Heading", "决斗对局回放", 117, 670, 108, 62, navy);
+                foreach (int sign in new[] { -1, 1 })
+                {
+                    DayTrim(card, sign, "rule", 320, 132, 2, 0, 122);
+                    DayTrim(card, sign, "tip", 394, 8, 8, 45, 122);
+                    DayTrim(card, sign, "gem", 231, 15, 15, 45, 122);
+                }
+                // 空目录的插画与保存引导整体显隐，不占用列表滚动空间。
+                RectTransform empty = Rect("Empty", card, 0, 0, 1, 1);
+                Image book = Plate(Rect("Book", empty, 0, 0, 1, 1), ReplayArt + "DuelReplayEmpty", Color.white);
+                book.type = Image.Type.Simple;
+                book.preserveAspect = true;
+                PlaceDay(book.rectTransform, 960, 455, 708, 354);
+                ReplayLabel(empty, "Title", "还没有保存的决斗回放", 704, 950, 82, 40, navy);
+                ReplayLabel(empty, "Hint", "决斗结束后，点击“保存决斗回放”即可在这里查看。", 783, 1000, 72, 30, new Color32(102, 65, 38, 255));
+                ReplayLabel(card, "Message", "", 963, 1040, 112, 30, new Color32(13, 65, 62, 255));
 
-                // 关闭点独立占右上角，正方形框保留 X 的圆形轮廓和可点击面积。
-                RectTransform close = Rect("Close", card, .945f, .895f, .945f, .895f);
-                close.sizeDelta = new Vector2(72f, 72f);
-                Image closeImage = Plate(close, "UI_Buy_btnClose", Color.white, true);
+                RectTransform close = Rect("Close", card, 0, 0, 1, 1);
+                PlaceDay(close, 1797, 117, 112, 112);
+                Image closeImage = Plate(close, ReplayArt + "DuelReplayClose", Color.white, true);
                 closeImage.type = Image.Type.Simple;
                 closeImage.preserveAspect = true;
                 close.gameObject.AddComponent<Button>().targetGraphic = closeImage;
@@ -110,11 +148,21 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>搭好回放滚动视口和纸底模板。两行文字在底图中央排列，行间距由虚拟列表统一控制。</summary>
+        /// <summary>把动态提示限制在中央浅色留白中；读档错误也按普通文字显示。</summary>
+        private static void ReplayLabel(Transform parent, string name, string content, int y, int width, int height, int size, Color color)
+        {
+            Label(name, parent, content, 0, 0, 1, 1, size, true);
+            Text label = NetText(parent, name, 960, y, width, height, size, color);
+            label.supportRichText = false;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        /// <summary>列表仅接收拖动，不绘制底色。真实行才各自绘制一张可播放的横条。</summary>
         private static void BuildReplayRows(Transform card)
         {
-            RectTransform area = Rect("Replays", card, .11f, .22f, .89f, .80f);
-            area.gameObject.AddComponent<Image>().color = new Color(.32f, .20f, .10f, .055f);
+            RectTransform area = Rect("Replays", card, 0, 0, 1, 1);
+            PlaceDay(area, 960, 554, 1216, 5 * DuelReplayLibraryPart.RowHeight);
+            area.gameObject.AddComponent<Image>().color = Color.clear;
             var scroll = area.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
@@ -122,18 +170,19 @@ namespace RevGame.Editor
             scroll.viewport.gameObject.AddComponent<RectMask2D>();
             scroll.content = Rect("Content", scroll.viewport, 0, 1, 1, 1);
             scroll.content.pivot = new Vector2(.5f, 1f);
-            // 用户给的纸底已有共享 Sprite 和切片边界。留出行间距并让文字区域两侧等宽。
+            // 左右图标等比保留，时间和双方昵称排在两道分隔线之间。
             RectTransform row = Rect("Row", scroll.content, 0, 1, 1, 1);
             row.pivot = new Vector2(.5f, 1f);
             row.sizeDelta = new Vector2(0, DuelReplayLibraryPart.RowHeight - 8f);
-            Image image = Plate(row, "UI_achieveItem_imgBK", Color.white, true);
+            Image image = Plate(row, ReplayArt + "DuelReplayRow", Color.white, true);
             FitMenuSlices(image, row.sizeDelta.y);
             row.gameObject.AddComponent<Button>().targetGraphic = image;
 
-            Text caption = Label("label", row, "", .05f, .09f, .95f, .91f, 30, true);
+            Text caption = Label("label", row, "", .17f, .11f, .83f, .89f, 30, true);
+            caption.color = new Color32(20, 43, 54, 255);
             caption.supportRichText = false;
             caption.resizeTextForBestFit = true;
-            caption.resizeTextMinSize = 18;
+            caption.resizeTextMinSize = 16;
             caption.resizeTextMaxSize = 30;
             caption.verticalOverflow = VerticalWrapMode.Truncate;
             caption.lineSpacing = 1.08f;

@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3592538637
+CRC: 1616410589
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -467,9 +467,8 @@ AssetBundleManifest:
     Info_120:
       Name: ui_pvp_duelreplay
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: font_cjk
-        Dependency_2: atlas_duelreplay
+        Dependency_0: font_cjk
+        Dependency_1: atlas_duelreplay
     Info_121:
       Name: boss_showcase_masks
       Dependencies: {}

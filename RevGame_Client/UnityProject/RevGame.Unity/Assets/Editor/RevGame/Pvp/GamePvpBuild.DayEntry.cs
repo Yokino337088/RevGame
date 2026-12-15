@@ -83,7 +83,13 @@ namespace RevGame.Editor
         /// <summary>保留原 GUID。横牌整图取样，功能钮只沿横向伸缩中间的空纸面。</summary>
         private static void ImportDaySprite(string name, byte[] bytes, bool footer)
         {
-            string path = DayArt + name + ".png";
+            ImportPaperSprite("PvpMenu/" + name, bytes, footer ? new Vector4(386, 0, 166, 0) : Vector4.zero);
+        }
+
+        /// <summary>按各自图集目录写入晨光棋院原图，保留 GUID，小图可单独限制导入长边。</summary>
+        private static void ImportPaperSprite(string relativeName, byte[] bytes, Vector4 border, int sizeLimit = 0)
+        {
+            string path = "Assets/GameRes/Art/UI/" + relativeName + ".png";
             File.WriteAllBytes(path, bytes);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -94,8 +100,12 @@ namespace RevGame.Editor
             importer.isReadable = false;
             importer.alphaIsTransparency = true;
             importer.wrapMode = TextureWrapMode.Clamp;
+            if (sizeLimit > 0)
+            {
+                importer.maxTextureSize = sizeLimit;
+            }
             importer.SaveAndReimport();
-            SetBorder("PvpMenu/" + name, footer ? new Vector4(386, 0, 166, 0) : Vector4.zero, true);
+            SetBorder(relativeName, border, true);
         }
 
         /// <summary>按 1920×1080 设计稿居中排版。底图铺屏，交互节点始终留在安全设计框。</summary>
