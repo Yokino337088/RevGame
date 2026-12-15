@@ -31,9 +31,18 @@ namespace RevGame.UI
         /// <summary>跟踪大厅的开场书本是否成立。</summary>
         private bool _openingBook;
 
-        /// <summary>打开大厅时装配收藏提示、邀请监听与浏览器入口预热，前台打开条件由原流程判断。</summary>
+        /// <summary>大厅主题曲使用已有音乐包中的逻辑名称。</summary>
+        internal const string LobbyMusicName = "MainTheme";
+        /// <summary>只持有本次打开大厅的播放请求，避免迟到的关闭回调停止下一首曲目。</summary>
+        private RevSoundHandle _lobbyMusic;
+
+        /// <summary>打开大厅时循环播放主题曲，并装配收藏提示、邀请监听与浏览器入口预热。</summary>
         protected override void OnOpen()
         {
+            if (_lobbyMusic.IsEmpty)
+            {
+                _lobbyMusic = RevSound.PlayBgm(LobbyMusicName, fadeSeconds: 0.6f, volume: GameAudioSettings.MusicBaseVolume);
+            }
             _spokenUnread = 0;
             _memoryLobby = FindObjectOfType<LobbySceneView>();
             var memory = CreateStateBinding(RevServices.GetRequired<YayaMemoryProgress>().Model);
@@ -57,9 +66,15 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>关闭大厅时撤销入口提示、退出确认和在途请求，再停止收藏表现及邀请监听。</summary>
+        /// <summary>关闭大厅时先停止并释放主题曲，再清理提示及监听。被设置弹窗覆盖时保持播放。</summary>
         protected override void OnClose()
         {
+            if (!_lobbyMusic.IsEmpty)
+            {
+                _lobbyMusic.Stop();
+                _lobbyMusic = default;
+                RevSound.Unload(LobbyMusicName);
+            }
             _modeRequestVersion++;
             RestoreModeLabel();
             _modeError?.Dispose();

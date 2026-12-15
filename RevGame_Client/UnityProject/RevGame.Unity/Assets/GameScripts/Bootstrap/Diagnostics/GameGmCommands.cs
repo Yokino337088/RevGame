@@ -148,14 +148,19 @@ namespace RevGame.Bootstrap
                     settings.Save();
                     return "sfx=" + percent;
                 });
-                RegisterCommand("RevGame/声音查询", "读取音乐、音效、实际总线音量与设置面板状态", args =>
+                RegisterCommand("RevGame/声音查询", "读取音量、设置面板和大厅主题曲实际循环播放数量", args =>
                 {
                     var settings = RevServices.GetRequired<GameAudioSettings>();
+                    // 只在手动查询时检查实际音源，避免把异步加载中的请求误报为已经播放。
+                    int lobbyLoops = UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None)
+                        .Count(source => source.isPlaying && source.loop && source.clip != null
+                            && source.clip.name == HomePanel.LobbyMusicName);
                     return "volume=" + Mathf.RoundToInt(settings.Volume * 100f) + ",muted=" + settings.Muted
                         + ",panel=" + RevServices.GetRequired<GameFlow>().IsAudioSettingsVisible
                         + ",sfx=" + Mathf.RoundToInt(settings.SfxVolume * 100f)
                         + ",bgmBus=" + Mathf.RoundToInt(RevSound.GetVolume(RevSoundKind.Bgm) * 100f)
-                        + ",sfxBus=" + Mathf.RoundToInt(RevSound.GetVolume(RevSoundKind.Sfx) * 100f);
+                        + ",sfxBus=" + Mathf.RoundToInt(RevSound.GetVolume(RevSoundKind.Sfx) * 100f)
+                        + ",lobbyLoops=" + lobbyLoops;
                 });
                 RegisterCommand("RevGame/播放初始剧情", "重播开场剧情；保留首次进度，不自动进入教学，accepted仅表示请求已接受", args =>
                 {
