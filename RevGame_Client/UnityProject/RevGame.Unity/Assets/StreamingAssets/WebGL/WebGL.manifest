@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 342362099
+CRC: 1244159023
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -85,10 +85,8 @@ AssetBundleManifest:
         Dependency_0: atlas_uimenus
         Dependency_1: atlas_pvpdefeat
         Dependency_2: atlas_uibattle
-        Dependency_3: material_background
-        Dependency_4: atlas_pvpagent
-        Dependency_5: config_yaya
-        Dependency_6: font_cjk
+        Dependency_3: config_yaya
+        Dependency_4: font_cjk
     Info_21:
       Name: lobby_cottage
       Dependencies:
@@ -415,9 +413,8 @@ AssetBundleManifest:
     Info_105:
       Name: ui_pvp_duelreplay
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_duelreplay
-        Dependency_2: font_cjk
+        Dependency_0: atlas_duelreplay
+        Dependency_1: font_cjk
     Info_106:
       Name: atlas_pvpagent
       Dependencies: {}

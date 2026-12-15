@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2342358353
+CRC: 2676745910
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -286,10 +286,8 @@ AssetBundleManifest:
         Dependency_0: atlas_uibattle
         Dependency_1: atlas_pvpdefeat
         Dependency_2: atlas_uimenus
-        Dependency_3: atlas_pvpagent
-        Dependency_4: config_yaya
-        Dependency_5: material_background
-        Dependency_6: font_cjk
+        Dependency_3: config_yaya
+        Dependency_4: font_cjk
     Info_76:
       Name: audio_boss_chapter02
       Dependencies: {}
@@ -469,9 +467,8 @@ AssetBundleManifest:
     Info_120:
       Name: ui_pvp_duelreplay
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: font_cjk
-        Dependency_2: atlas_duelreplay
+        Dependency_0: font_cjk
+        Dependency_1: atlas_duelreplay
     Info_121:
       Name: boss_showcase_masks
       Dependencies: {}

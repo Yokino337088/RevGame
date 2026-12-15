@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3557860042
+CRC: 3133721060
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 05e9d5f3e8f84917115247bf9199a398
+    Hash: 930f0646cd90a35a74fa0f4534d6f088
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 05e9d5f3e8f84917115247bf9199a398
+    Hash: 930f0646cd90a35a74fa0f4534d6f088
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -22,4 +22,7 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Atlases/DuelReplay.spriteatlasv2
 - Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayArchivePlate.png
+- Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayClose.png
+- Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayEmpty.png
+- Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayRow.png
 Dependencies: []
