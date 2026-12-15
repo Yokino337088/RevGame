@@ -159,10 +159,10 @@ namespace RevGame.Editor
         }
 
         /// <summary>标题两侧的金线和菱形只作为装饰，不参与按钮射线。</summary>
-        private static void DayTrim(Transform parent, int sign, string name, float distance, float width, float height, float angle)
+        private static void DayTrim(Transform parent, int sign, string name, float distance, float width, float height, float angle, float y = 90)
         {
             var rect = Rect(name + sign, parent, 0, 0, 1, 1);
-            PlaceDay(rect, 960 + sign * distance, 90, width, height);
+            PlaceDay(rect, 960 + sign * distance, y, width, height);
             rect.localRotation = Quaternion.Euler(0, 0, angle);
             var ink = rect.gameObject.AddComponent<Image>();
             ink.color = new Color32(147, 96, 35, 255);

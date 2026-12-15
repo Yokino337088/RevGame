@@ -106,6 +106,16 @@ namespace RevGame.Editor
             return new Result { text = result };
         }
 
+        /// <summary>只导入两张联机菜单的审定素材，再按预制体实际引用更新图集。</summary>
+        [RevAutomationAction("game.pvp.network-art", Environment = "edit", Keys = new string[0], Description = "制作灯桥河谷和星塔雪岭联机菜单")]
+        public static object NetworkArt(RevAutomationRequest request)
+        {
+            var builder = Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true);
+            string result = (string)builder.GetMethod("ImportNetworkArt").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
+            return new Result { text = result };
+        }
+
         /// <summary>从 RevCLI 调用菜单和回放档案配方，避免连带重建场景或对局 HUD。</summary>
         [RevAutomationAction("game.pvp.menus", Environment = "edit", Keys = new string[0], Description = "重制对战菜单与回放档案")]
         public static object Menus(RevAutomationRequest request)

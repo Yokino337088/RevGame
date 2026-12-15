@@ -1,4 +1,5 @@
 using Revolution;
+using UnityEngine;
 using UnityEngine.UI;
 namespace RevGame.Pvp
 {
@@ -8,6 +9,10 @@ namespace RevGame.Pvp
     {
         /// <summary>大厅入口与配置页共用的标题，表明需要由玩家提供地址。</summary>
         internal const string PageTitle = "连接自定义服务器";
+        /// <summary>服务允许匹配或取消队列时的青绿色金边。</summary>
+        [SerializeField] private Sprite matchReady;
+        /// <summary>未连通时以灰色棋子提示，文字保持足够对比。</summary>
+        [SerializeField] private Sprite matchLocked;
         /// <summary>服务器地址字段的正式名称，旧资源包打开时也使用此文案。</summary>
         public const string ServerAddressLabel = "服务器地址";
         /// <summary>未连接时显示的填写说明，填写示意不会进入输入值。</summary>
@@ -18,7 +23,7 @@ namespace RevGame.Pvp
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "connect", "match", "mode", "back");
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
+            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[] { "screenBackground" });
             transform.Find("heading").GetComponent<Text>().text = PageTitle;
             _endpointLabel.text = ServerAddressLabel;
             _endpoint.characterLimit = ServerAddressLimit;
@@ -76,7 +81,11 @@ namespace RevGame.Pvp
             _showingCancel = room.IsConnecting;
             _backLabel.text = _showingCancel ? "取消连接" : "返回";
             _nickname.interactable = _endpoint.interactable = !room.IsConnecting;
-            _match.interactable = room.Allows(PvpRoomAction.Match);
+            // 匹配资格与外观共用同一帧的许可，取消排队时也沿用可点击样式。
+            bool ready = room.Allows(PvpRoomAction.Match);
+            _match.interactable = ready;
+            _match.image.sprite = ready ? matchReady : matchLocked;
+            _matchLabel.color = ready ? new Color32(255, 247, 218, 255) : new Color32(57, 54, 50, 255);
             _connect.interactable = room.Allows(PvpRoomAction.Connect);
             _mode.interactable = room.Allows(PvpRoomAction.ChangeMode);
             _back.interactable = room.Allows(PvpRoomAction.Leave);

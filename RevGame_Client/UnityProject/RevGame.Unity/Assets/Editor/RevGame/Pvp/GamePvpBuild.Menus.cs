@@ -180,6 +180,10 @@ namespace RevGame.Editor
                 {
                     StyleDayEntry(root.transform);
                 }
+                else if (panelType == typeof(PvpLanPanel) || panelType == typeof(PvpServerPanel))
+                {
+                    StyleNetwork(root.transform, panelType == typeof(PvpLanPanel));
+                }
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Pvp/Menu/" + name + ".prefab");
             }
             finally

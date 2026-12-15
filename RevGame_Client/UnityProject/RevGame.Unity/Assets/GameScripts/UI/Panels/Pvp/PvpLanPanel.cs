@@ -12,7 +12,17 @@ namespace RevGame.Pvp
     public sealed partial class PvpLanPanel : RevUIPanel
     {
         /// <summary>竖向行距，与预制体上下留白一并计入，单位为 UI 本地坐标。</summary>
-        private const float RowHeight = 116;
+        private const float RowHeight = 162;
+        /// <summary>设备列表为空时显示的飞信，不拦截输入。</summary>
+        [RevBind("background")] private Image _mail;
+        /// <summary>当前允许接收邀请时的开信封。</summary>
+        [SerializeField] private Sprite presenceOn;
+        /// <summary>未授权或正在连接时的封蜡信封。</summary>
+        [SerializeField] private Sprite presenceOff;
+        /// <summary>可以发送邀请的薄荷绿行。</summary>
+        [SerializeField] private Sprite peerReady;
+        /// <summary>忙碌设备的沙漏行，回收复用后重新判断。</summary>
+        [SerializeField] private Sprite peerBusy;
         /// <summary>这一轮发现页的虚拟列表，关闭和销毁时释放。</summary>
         private RevUIVirtualList<PeerRow> _devices;
         /// <summary>只随展示事实改变而替换的设备快照。</summary>
@@ -84,7 +94,7 @@ namespace RevGame.Pvp
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "search", "presence", "back");
-            RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground");
+            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[] { "screenBackground" });
             _template.gameObject.SetActive(false);
             _searchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
         }
@@ -181,6 +191,7 @@ namespace RevGame.Pvp
         {
             if (_presenceLabel != null)
             {
+                _presenceButton.image.sprite = _presenceAllowed && !_waitingForBridge ? presenceOn : presenceOff;
                 _presenceLabel.text = !LanPeerTransport.SupportsDiscovery ? "当前平台不支持同网发现"
                     : _waitingForBridge ? "取消连接局域网桥"
                     : _presenceAllowed ? "撤回空闲接收邀请权限" : "允许空闲时接收邀请";
@@ -209,6 +220,7 @@ namespace RevGame.Pvp
             }
             if (_fixtureRows != null)
             {
+                _mail.enabled = _fixtureRows.Length == 0;
                 _devices.SetItems(_fixtureRows);
                 return;
             }
@@ -226,6 +238,7 @@ namespace RevGame.Pvp
             }
             IReadOnlyList<LanPeerInfo> peers = lan?.IsSearching == true ? lan.Peers : null;
             int count = peers?.Count ?? 0;
+            _mail.enabled = count == 0;
             string searchStatus = lan == null ? null : Service.Status;
             string networkError = lan == null || string.IsNullOrEmpty(lan.AnnouncementError) ? lan?.LastError : lan.AnnouncementError;
             if (_shownPeerCount != count || _shownSearchStatus != searchStatus || _shownLanError != networkError)
@@ -272,8 +285,12 @@ namespace RevGame.Pvp
             RectTransform root = row.Root;
             root.name = "device" + row.Index;
             Button button = root.GetComponent<Button>();
-            root.Find("name").GetComponent<Text>().text = peer.Name + (peer.Busy ? "  ·  忙碌" : "  ·  点击邀请");
-            root.Find("detail").GetComponent<Text>().text = peer.Device + "  /  " + peer.Model + "\n" + peer.Address;
+            button.image.sprite = peer.Busy ? peerBusy : peerReady;
+            root.Find("name").GetComponent<Text>().text = peer.Name;
+            root.Find("detail").GetComponent<Text>().text = peer.Device + "  /  " + peer.Model + "    " + peer.Address;
+            Text action = root.Find("action").GetComponent<Text>();
+            action.text = peer.Busy ? "忙碌" : "点击邀请";
+            action.color = peer.Busy ? new Color32(88, 56, 30, 255) : new Color32(13, 57, 55, 255);
             button.interactable = !peer.Busy;
             int version = row.BindingVersion;
             UnityEngine.Events.UnityAction listener = () =>
