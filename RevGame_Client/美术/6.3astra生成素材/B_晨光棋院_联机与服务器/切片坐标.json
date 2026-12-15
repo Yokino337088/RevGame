@@ -1,0 +1,377 @@
+{
+  "version": 1,
+  "units": "px",
+  "rectOrigin": "top-left",
+  "unityRectOrigin": "bottom-left",
+  "rectOrder": [
+    "x",
+    "y",
+    "width",
+    "height"
+  ],
+  "elements": [
+    {
+      "key": "PvpLanCourt",
+      "label": "灯桥河谷底图",
+      "file": "局域网/01_灯桥河谷.png",
+      "imageSize": [
+        1672,
+        941
+      ],
+      "rect": [
+        0,
+        0,
+        1672,
+        941
+      ],
+      "unityRect": [
+        0,
+        0,
+        1672,
+        941
+      ]
+    },
+    {
+      "key": "PvpServerSummit",
+      "label": "星塔雪岭底图",
+      "file": "服务器/01_星塔雪岭.png",
+      "imageSize": [
+        1672,
+        941
+      ],
+      "rect": [
+        0,
+        0,
+        1672,
+        941
+      ],
+      "unityRect": [
+        0,
+        0,
+        1672,
+        941
+      ]
+    },
+    {
+      "key": "PvpLanMail",
+      "label": "双城飞信，设备列表为空时显示",
+      "file": "局域网/03_双城飞信_空列表.png",
+      "imageSize": [
+        1774,
+        887
+      ],
+      "rect": [
+        0,
+        0,
+        1774,
+        887
+      ],
+      "unityRect": [
+        0,
+        0,
+        1774,
+        887
+      ]
+    },
+    {
+      "key": "PvpLanSearch",
+      "label": "搜索同网设备",
+      "file": "局域网/02_搜索邀请与返回_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        39,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        799,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpLanAllow",
+      "label": "允许空闲时接收邀请",
+      "file": "局域网/02_搜索邀请与返回_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        296,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        542,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpLanAllowed",
+      "label": "撤回空闲接收邀请权限",
+      "file": "局域网/02_搜索邀请与返回_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        553,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        285,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpLanBack",
+      "label": "两页通用返回",
+      "file": "局域网/02_搜索邀请与返回_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        810,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        28,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpServerMode",
+      "label": "新手场或进阶场",
+      "file": "服务器/02_场次连接与匹配_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        26,
+        1424,
+        258
+      ],
+      "unityRect": [
+        12,
+        802,
+        1424,
+        258
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpServerConnect",
+      "label": "连接或重连",
+      "file": "服务器/02_场次连接与匹配_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        293,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        545,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpServerMatch",
+      "label": "可匹配",
+      "file": "服务器/02_场次连接与匹配_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        552,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        286,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpServerMatchLocked",
+      "label": "未连接，匹配不可用",
+      "file": "服务器/02_场次连接与匹配_四联.png",
+      "imageSize": [
+        1448,
+        1086
+      ],
+      "rect": [
+        12,
+        812,
+        1424,
+        248
+      ],
+      "unityRect": [
+        12,
+        26,
+        1424,
+        248
+      ],
+      "preserveLeftRight": [
+        368,
+        139
+      ]
+    },
+    {
+      "key": "PvpNickname",
+      "label": "两页共用，棋友昵称",
+      "file": "共用/01_输入框与设备行_四联.png",
+      "imageSize": [
+        1536,
+        1024
+      ],
+      "rect": [
+        41,
+        82,
+        1454,
+        202
+      ],
+      "unityRect": [
+        41,
+        740,
+        1454,
+        202
+      ],
+      "preserveLeftRight": [
+        278,
+        90
+      ]
+    },
+    {
+      "key": "PvpAddress",
+      "label": "服务器地址",
+      "file": "共用/01_输入框与设备行_四联.png",
+      "imageSize": [
+        1536,
+        1024
+      ],
+      "rect": [
+        41,
+        318,
+        1454,
+        202
+      ],
+      "unityRect": [
+        41,
+        504,
+        1454,
+        202
+      ],
+      "preserveLeftRight": [
+        278,
+        90
+      ]
+    },
+    {
+      "key": "PvpPeerAvailable",
+      "label": "可邀请的设备行",
+      "file": "共用/01_输入框与设备行_四联.png",
+      "imageSize": [
+        1536,
+        1024
+      ],
+      "rect": [
+        41,
+        552,
+        1454,
+        202
+      ],
+      "unityRect": [
+        41,
+        270,
+        1454,
+        202
+      ],
+      "preserveLeftRight": [
+        278,
+        90
+      ]
+    },
+    {
+      "key": "PvpPeerBusy",
+      "label": "忙碌的设备行",
+      "file": "共用/01_输入框与设备行_四联.png",
+      "imageSize": [
+        1536,
+        1024
+      ],
+      "rect": [
+        41,
+        783,
+        1454,
+        202
+      ],
+      "unityRect": [
+        41,
+        39,
+        1454,
+        202
+      ],
+      "preserveLeftRight": [
+        278,
+        90
+      ]
+    }
+  ]
+}
