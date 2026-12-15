@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-15 04:17:56",
+  "buildTime": "2026-12-15 04:44:25",
   "integrityVersion": 1,
-  "mainSha256": "13e3d9593e01c29da69473f6c942f4ae9b43c76c514570bc65fe805d19bb18a3",
-  "mainManifestSha256": "270417dc31e311cd2f99ccb9038cd4b067c33be342f573f87bf55345454face2",
+  "mainSha256": "69e05bd152d34337a8e811d4c2720220abcaa06cf98cc778fdc24748584a760d",
+  "mainManifestSha256": "9e4c8bf30053bec4bd38669d864719d612846af2822ff15a13ec8cc5ab458423",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 224793,
-      "hash": "c0c72424b9d6884f78adb493633e4d12",
-      "sha256": "c63fbabfb01bf9cd1ace2f2337ec6886d5764415014df777753618fe28800455",
-      "manifestSha256": "e18b321ba56d1f55781c808a67b2657b4310f2687793075a547b88bbda421c3f"
+      "size": 226729,
+      "hash": "48df321751401ea7a2c216af3ca554a3",
+      "sha256": "e18ef89db51ebccdb70e73f95a62e8bb95258b42bb5e99edae074278f74c18c3",
+      "manifestSha256": "4935e5b2de210bc28877e141bb22630e1aa09a6ddf07f10714d94af463628588"
     },
     {
       "name": "ui_chapters_shared",
@@ -743,10 +743,10 @@
     },
     {
       "name": "ui_endless",
-      "size": 70052,
-      "hash": "540644b2ea588f02f392b8f6749e7da4",
-      "sha256": "e4f70b9ed040ae2be445ab889942bc9222dda34244287af68ad2d061cf877822",
-      "manifestSha256": "9a5699268715d1734076f1c92c4ef0c35cf6d6c66cac3efbb26f874cce11aba8"
+      "size": 70712,
+      "hash": "24dab77bdec764650ca0b6a7b5549dda",
+      "sha256": "d8850c0d55333c2273df22d4724b432b135877a13d2ac1e473e32a01b42435b9",
+      "manifestSha256": "a574d78297429eb734ac52e6d5f4041c78a424d85797727876d7725f0afa7ab5"
     },
     {
       "name": "ui_items",
@@ -767,7 +767,7 @@
       "size": 17393,
       "hash": "c3e1f2df9f20a553cbbe7168163c8688",
       "sha256": "18184dffceab170ecd02ef2d44bf7342aedd9b5d9446b31e9f0471803f4056de",
-      "manifestSha256": "1d5d19aaae5a9678ca90d528fec154e1cb19affff390b2ce932a40a5827e2e3c"
+      "manifestSha256": "e5342186fba0da7e0e8c268931c264b6645a161354418e58872afba6993dc001"
     },
     {
       "name": "ui_project_open_source",
@@ -882,5 +882,5 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "d916dd824bf9e35901902dd7d8e3f1f6ada3325f6328ac53e82202677ae764af"
+  "revGameResourceInput": "31a1f749a4b9d16c228c5346b0a9e93006adb7cc48978864da03097f566369a3"
 }
