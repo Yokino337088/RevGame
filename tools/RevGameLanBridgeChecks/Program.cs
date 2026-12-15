@@ -40,6 +40,8 @@ foreach (bool webSearches in new[] { true, false })
     waiting.Dispose();
     await searching.ExpectAsync("cancel", waiting.Id, second);
     await searching.ExpectAsync("gone", waiting.Id);
+    // 下一轮会交换终端类型，必须等旧搜索端注销，避免它的离线广播进入下一轮。
+    await searching.CloseAsync();
     Console.WriteLine(webSearches ? "网页单端搜索和邀请通过" : "原生单端搜索和邀请通过");
 }
 
@@ -122,10 +124,17 @@ internal sealed class Endpoint(ClientWebSocket socket, CancellationToken token) 
                 (ticket != null && (packet.GetProperty("ticket").GetString() != ticket || packet.GetProperty("target").GetString() != Id)) ||
                 (body != null && packet.GetProperty("body").GetString() != body))
             {
-                throw new InvalidDataException($"预期 {kind}，收到 {received}，来源或票据不匹配");
+                bool samePeer = packet.GetProperty("id").GetString() == id;
+                throw new InvalidDataException($"预期 {kind}，收到 {received}，来源一致={samePeer}，请核对消息顺序、票据、目标和正文");
             }
             return;
         }
+    }
+
+    /// <summary>等待桥在注销后回送关闭帧，沿用整组检查的超时限制。</summary>
+    internal Task CloseAsync()
+    {
+        return socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "", token);
     }
 
     /// <summary>关闭连接触发桥上的会话回收。</summary>

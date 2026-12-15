@@ -126,7 +126,24 @@ internal sealed class BridgeRoom
             lifetime.Cancel();
             member.Output.Writer.TryComplete();
             await sender;
-            socket.Abort();
+            // 注销并等唯一写者退出后再应答正常关闭，让对端能确认旧会话已经移出在线表。
+            if (socket.State == WebSocketState.CloseReceived)
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopped);
+                timeout.CancelAfter(TimeSpan.FromSeconds(2));
+                try
+                {
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token);
+                }
+                catch (Exception error) when (error is WebSocketException or IOException or OperationCanceledException)
+                {
+                    // 对端中途离开或服务停止时，仍按异常断线释放连接。
+                }
+            }
+            if (socket.State != WebSocketState.Closed)
+            {
+                socket.Abort();
+            }
         }
     }
 
