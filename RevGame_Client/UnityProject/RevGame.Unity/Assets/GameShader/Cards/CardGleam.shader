@@ -1,4 +1,4 @@
-// CardGleam —— 手牌静置时呈现圆边木面与柔光，悬停时才显示细亮芯。圣坛卡走原有扫光。
+// CardGleam —— 手牌和圣坛选阵牌共用圆边木面与柔光，悬停或触摸时才显示细亮芯。
 // 参数在GameRes/Material中编辑；UV1由ArcaneImageCoordinates提供，UV0始终用于原图采样。
 Shader "RevGame/UI/CardGleam"
 {
@@ -7,8 +7,9 @@ Shader "RevGame/UI/CardGleam"
         [PerRendererData] _MainTex ("原图（由UI或Sprite提供）", 2D) = "white" {}
         _Color ("整体颜色", Color) = (1,1,1,1)
         _GlowColor ("反光颜色", Color) = (1,0.8,0.38,1)
-        _Strength ("木纹深浅或圣坛扫光强度", Range(0,1)) = 0.22
-        _Speed ("圣坛扫光速度", Range(0,1)) = 0.15
+        _Strength ("木纹深浅", Range(0,1)) = 0.22
+        // 兼容通用材质生成器的写入，卡面反光只跟随指针。
+        [HideInInspector] _Speed ("旧版速度", Range(0,1)) = 0.15
         // 静置木漆的宽反光和指针交互亮芯独立调节，两者的强度均为 0～1。
         _WoodSatin ("手牌静置木漆柔光", Range(0,1)) = 0.84
         _WoodSheen ("手牌交互亮光", Range(0,1)) = 0.84

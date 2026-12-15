@@ -346,9 +346,6 @@ Art/UI/EndlessMenu/EndlessAction|atlas_endlessmenu|EndlessAction
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessExperienceFill|atlas_endlessmenu|EndlessExperienceFill
 Art/UI/EndlessMenu/EndlessExperienceTrack|atlas_endlessmenu|EndlessExperienceTrack
-Art/UI/EndlessMenu/EndlessFormationArrow|atlas_endlessmenu|EndlessFormationArrow
-Art/UI/EndlessMenu/EndlessFormationEye|atlas_endlessmenu|EndlessFormationEye
-Art/UI/EndlessMenu/EndlessFormationFire|atlas_endlessmenu|EndlessFormationFire
 Art/UI/EndlessMenu/EndlessPause|atlas_endlessmenu|EndlessPause
 Art/UI/EndlessMenu/EndlessSanctuaryPlate|atlas_endlessmenu|EndlessSanctuaryPlate
 Art/UI/Gal/GalControlsSheet|atlas_uigalcottage|GalControlsSheet

@@ -17,8 +17,8 @@ namespace RevGame.UI
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal)]
     public sealed partial class HomePanel : RevUIPanel
     {
-        /// <summary>无尽入口依赖的图集，预热完再打开对应菜单。</summary>
-        private static readonly string[] EndlessEntryAtlases = { "UIBattle", "UIMenus", "EndlessMenu" };
+        /// <summary>选阵页显示局内木牌与三枚主力棋子，打开前让底图和棋子的原图集都完成绑定。</summary>
+        private static readonly string[] EndlessEntryAtlases = { "UIBattle", "UIMenus", "EndlessMenu", "PieceFrames" };
         /// <summary>围棋入口依赖的公共 UI 图集。</summary>
         private static readonly string[] PvpEntryAtlases = { "UIBattle", "UIMenus" };
         /// <summary>退出确认把正式表情 13 放左侧。右半边排一行提示，两枚按钮与提示同心。</summary>

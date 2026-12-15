@@ -25,16 +25,8 @@ namespace RevGame.UI
         /// <summary>由 UGUI 在需要重建本图层时调用。悬停时投影并把鼠标沿光轴的位置交给底板，木面静置光照由材质处理。</summary>
         public override void ModifyMesh(VertexHelper vertices)
         {
-            if (_owner == null || !IsActive() || vertices.currentVertCount == 0)
+            if (_owner == null || !IsActive() || vertices.currentVertCount == 0 || _owner.Weight <= 0f)
             {
-                return;
-            }
-            if (_owner.Weight <= 0f)
-            {
-                if (_face && !_owner.WoodFinish)
-                {
-                    MarkRestingFormation(vertices);
-                }
                 return;
             }
 
@@ -72,26 +64,12 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>圣坛卡归位后保留底图生成的原扫光相位，用 -2 标记圣坛材质分支。</summary>
-        private static void MarkRestingFormation(VertexHelper vertices)
-        {
-            UIVertex vertex = default;
-            for (int i = 0; i < vertices.currentVertCount; i++)
-            {
-                vertices.PopulateUIVertex(ref vertex, i);
-                vertex.uv1.w = -2f;
-                vertices.SetUIVertex(vertex, i);
-            }
-        }
-
-        /// <summary>把平滑后的指针投影到各自光轴。手牌的负权重是 0 至 -1，圣坛额外偏移 -2。</summary>
+        /// <summary>把指针投到木牌统一光轴，负权重与静置时写入的正宽高比区分开。</summary>
         private Vector2 SheenInput()
         {
             Vector2 pointer = _owner.Tilt * 0.5f + Vector2.one * 0.5f;
-            // 纵向权重和 Shader 对应分支的斜轴一致，保证反光中心跟随指针。
-            float slope = _owner.WoodFinish ? 0.42f : 0.48f;
-            float modeOffset = _owner.WoodFinish ? 0f : -2f;
-            return new Vector2(pointer.x + pointer.y * slope, modeOffset - _owner.Weight);
+            // 纵向系数与 CardWood 的斜轴一致，保证反光中心跟随指针。
+            return new Vector2(pointer.x + pointer.y * 0.42f, -_owner.Weight);
         }
     }
 }

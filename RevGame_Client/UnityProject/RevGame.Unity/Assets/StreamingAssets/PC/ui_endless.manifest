@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2976192895
+CRC: 74068275
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 01af9e7489551fb81fa441765a9183e7
+    Hash: cc95f5fe361e980ab5da570455dbb56c
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 56a637723aeeccef25ec17f8f4f78a7b
+    Hash: 414025b50c2b626ee534c3a204ca09be
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 01af9e7489551fb81fa441765a9183e7
+    Hash: cc95f5fe361e980ab5da570455dbb56c
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -77,6 +77,7 @@ Assets:
 Dependencies:
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesscardarrow
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlessmenu
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pieceframes
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

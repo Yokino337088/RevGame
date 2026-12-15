@@ -1,4 +1,5 @@
 using System;
+using DG.Tweening;
 using Revolution;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -47,21 +48,23 @@ namespace RevGame.UI
         internal RectTransform Card => _card;
         /// <summary>真实材质和绑定状态，可用于确认三类牌的当前资源是否已装配。</summary>
         internal Image Face { get; private set; }
-        /// <summary>局内手牌使用木面，无尽圣坛的原画卡使用自己的既有光泽。</summary>
-        internal bool WoodFinish { get; private set; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>开发态读取真正参与浮雕投影的棋子层，核对底图和棋子没有绑反。</summary>
+        internal Image Portrait { get; private set; }
         /// <summary>开发态累计提交的卡面姿态次数，一次最多标脏该牌的全部可见图层。</summary>
         internal int VertexUpdates { get; private set; }
         /// <summary>一次绑定缓存的显示图层数量，供性能报告核对负载。</summary>
         internal int LayerCount => _layers.Length;
 #endif
 
-        /// <summary>在绑定期间一次装配透视和指定表面。有独立插画的牌额外保留插画层的深度。</summary>
-        internal static CardFoilInteraction Attach(Button button, Image face, Graphic raised = null, bool woodFinish = true)
+        /// <summary>选阵和手牌都以木面为基准，只把棋子图层抬高，所有文字随底板一起投影。</summary>
+        internal static CardFoilInteraction Attach(Button button, Image face, Image raised)
         {
             var owner = button.gameObject.AddComponent<CardFoilInteraction>();
             owner.Face = face;
-            owner.WoodFinish = woodFinish;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            owner.Portrait = raised;
+#endif
             owner._card = (RectTransform)button.transform;
             owner._button = button;
             owner._tick = owner.TickPose;
@@ -72,6 +75,14 @@ namespace RevGame.UI
                 layer.gameObject.AddComponent<CardFoilMesh>().Bind(owner, layer, layer == raised);
             }
             return owner;
+        }
+
+        /// <summary>无尽局内和选阵使用相同的回弹。连续点按先收尾，避免把临时缩放累积到下一次。</summary>
+        internal static void PunchSelected(Transform card)
+        {
+            card.DOKill(true);
+            card.localScale = Vector3.one;
+            card.DOPunchScale(Vector3.one * .1f, .28f, 6, .5f).SetUpdate(true).SetLink(card.gameObject);
         }
 
         /// <summary>只有鼠标越过命中区时立即采集位置。手指必须从本牌按下才取得显示控制权。</summary>
@@ -109,7 +120,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>局内木牌在手指按下时跟手。鼠标按下仍把视觉复位后交给原有操作。</summary>
+        /// <summary>手指在木牌上按下时跟手，鼠标按下仍把视觉复位后交给原有操作。</summary>
         public void OnPointerDown(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left || _touchPointer != NoTouch)
@@ -119,7 +130,7 @@ namespace RevGame.UI
 
             if (eventData.pointerId >= 0)
             {
-                if (WoodFinish && Follow(eventData))
+                if (Follow(eventData))
                 {
                     _touchPointer = eventData.pointerId;
                     _inside = false;

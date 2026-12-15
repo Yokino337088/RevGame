@@ -22,8 +22,10 @@ namespace RevGame.Endless
     {
         /// <summary>入口固定普通难度：难度选择对第一次玩的人没有意义。</summary>
         private const int NormalDifficulty = 0;
-        /// <summary>已选阵型使用浅金高亮，仍保留图案和深字反差。</summary>
-        private static readonly Color Selected = new Color(1f, .91f, .63f);
+        /// <summary>未选中的棋阵使用局内手牌的普通木纹底图。</summary>
+        [SerializeField] private Sprite cardNormal;
+        /// <summary>当前阵型换成局内的金色选中底图，不对棋子或文字染色。</summary>
+        [SerializeField] private Sprite cardSelected;
         /// <summary>三种开局的定位与战术要点，编号与真实开局棋阵相同。</summary>
         private static readonly string[] FirstWaveTips =
         {
@@ -58,7 +60,7 @@ namespace RevGame.Endless
         private int _shownFormation = -1;
         /// <summary>隔离 Play 的新开和续玩都走内存槽，界面不会写玩家存档。</summary>
         private static bool Isolated => RevServices.GetRequired<StoryProgress>().IsIsolated;
-        /// <summary>三张棋阵卡的图片，被选中的染金。</summary>
+        /// <summary>缓存三个可点击的木牌，选阵时仅替换发生变化的底图。</summary>
         private readonly Image[] _formations = new Image[3];
         /// <summary>当前选中的棋阵序号。</summary>
         private int _formation;
@@ -158,8 +160,8 @@ namespace RevGame.Endless
             {
                 var tile = transform.Find("formation" + i);
                 _formations[i] = tile.GetComponent<Image>();
-                // 圣坛选阵卡有完整徽章原画，继续用既有光泽。木面用于进入战斗后的手牌。
-                CardFoilInteraction.Attach(tile.GetComponent<Button>(), _formations[i], woodFinish: false);
+                // 让棋子单独浮在木牌上。板面、棋子和文字共用投影，按钮仍然只负责选阵。
+                CardFoilInteraction.Attach(tile.GetComponent<Button>(), _formations[i], tile.Find("icon").GetComponent<Image>());
             }
         }
         /// <summary>为每次进场读取当前续档与战绩；隔离会话只看到自己的内存续玩槽。</summary>
@@ -189,10 +191,10 @@ namespace RevGame.Endless
             }
             for (int i = 0; i < _formations.Length; i++)
             {
-                Color color = i == _formation ? Selected : Color.white;
-                if (_formations[i].color != color)
+                Sprite face = i == _formation ? cardSelected : cardNormal;
+                if (_formations[i].sprite != face)
                 {
-                    _formations[i].color = color;
+                    _formations[i].sprite = face;
                 }
             }
             bool hasSave = !string.IsNullOrEmpty(_savedRun.Description);
@@ -293,11 +295,8 @@ namespace RevGame.Endless
         internal void Pick(int index)
         {
             _formation = index;
-            // 选中的棋阵卡弹一下，和六章选牌的反馈一致；先收尾上一次弹跳，连点不会越弹越大。
-            Transform card = _formations[index].transform;
-            card.DOKill(true);
-            card.localScale = Vector3.one;
-            card.DOPunchScale(Vector3.one * .08f, .28f, 6, .5f).SetUpdate(true);
+            // 与无尽局内的选牌反馈共用幅度、时长和连点复位逻辑。
+            CardFoilInteraction.PunchSelected(_formations[index].transform);
             RefreshView();
         }
 
@@ -361,10 +360,18 @@ namespace RevGame.Endless
             RevServices.GetRequired<GameFlow>().EnterEndless(0, NormalDifficulty, 1, resume: true, isolated: Isolated);
         }
 
-        /// <summary>退出入口时停止流彩，释放确认框及其点击遮挡。</summary>
+        /// <summary>退出入口时停止流彩和选牌回弹，释放确认框及其点击遮挡。</summary>
         protected override void OnClose()
         {
             ReleasePortal();
+            foreach (Image face in _formations)
+            {
+                if (face != null)
+                {
+                    face.transform.DOKill();
+                    face.transform.localScale = Vector3.one;
+                }
+            }
             _entryDialog?.Dispose();
             _entryDialog = null;
         }

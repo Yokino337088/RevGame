@@ -53,27 +53,22 @@ namespace RevGame.Editor
             };
         }
 
-        /// <summary>从在线编辑器更新无尽入口的棋阵、操作按钮比例和开局预览布局。</summary>
+        /// <summary>先更新选阵页，再从真实依赖重建菜单图集，保留已停用的徽章原图。</summary>
         [RevAutomationAction("game.endless.formation-preview-layout", Environment = "edit", Keys = new string[0], Description = "在原无尽入口更新等比按钮和开局预览区域")]
         public static object FormationPreviewLayout(RevAutomationRequest request)
         {
-            return new Result
-            {
-                text = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true)
-                    .GetMethod("AddEntryFormationPreview").Invoke(null, null)
-            };
+            string result = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("AddEntryFormationPreview").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigureEndlessMenuAtlas();
+            return new Result { text = result };
         }
 
-        /// <summary>用原无尽入口 prefab 保存三张选阵卡的材质，其他预制体和场景无需重建。</summary>
+        /// <summary>兼容原有的流光制作命令，避免单独重配材质时恢复旧徽章。</summary>
         [RevAutomationAction("game.endless.formation-foil", Environment = "edit", Keys = new string[0],
-            Description = "将无尽圣坛三张棋阵卡接入现有箔面材质")]
+            Description = "用局内木牌、主力棋子和立体流光重新装配无尽选阵页")]
         public static object FormationFoil(RevAutomationRequest request)
         {
-            return new Result
-            {
-                text = (string)Type.GetType("RevGame.Editor.GameEndlessBuild, Assembly-CSharp-Editor", true)
-                    .GetMethod("SaveFormationFoil").Invoke(null, null)
-            };
+            return FormationPreviewLayout(request);
         }
 
         /// <summary>调用固定预制体配方，更新通用弹窗、无尽经验条和围棋对局的迁移节点。</summary>

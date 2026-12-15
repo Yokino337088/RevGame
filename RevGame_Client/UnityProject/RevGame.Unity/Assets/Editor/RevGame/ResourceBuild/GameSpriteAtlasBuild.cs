@@ -185,6 +185,23 @@ namespace RevGame.Editor
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>选阵卡换图时只更新无尽菜单，棋子和木牌继续由原图集提供。</summary>
+        internal static void ConfigureEndlessMenuAtlas()
+        {
+            const string name = "EndlessMenu";
+            string[] used = CollectTextures();
+            var members = used.Where(path => GroupFor(path) == name).ToList();
+            // 从旧图集中取出已经没有消费者的图片，保留转入其他分组的在用图片。
+            var atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(AtlasRoot + "/" + name + ".spriteatlasv2");
+            string[] retired = atlas == null ? Array.Empty<string>() : atlas.GetPackables()
+                .Where(asset => asset != null).Select(AssetDatabase.GetAssetPath).Except(used).ToArray();
+            ConfigureAtlas(name, members);
+            foreach (string path in retired)
+            {
+                GameResourceBuild.SetBundleIfChanged(AssetImporter.GetAtPath(path), string.Empty);
+            }
+        }
+
         /// <summary>重装选关与奖励的新图集。局部制作只更新这两组与它们的目录登记。</summary>
         internal static void ConfigureChapterUiAtlases()
         {

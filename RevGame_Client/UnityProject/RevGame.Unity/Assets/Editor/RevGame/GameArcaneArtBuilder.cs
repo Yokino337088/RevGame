@@ -4,6 +4,7 @@
 // 运行时靠预制体直接引用；场景背景则由GamePresentation通过RevResManager加载。
 // ============================================================
 using System;
+using RevGame.Endless;
 using RevGame.UI;
 using UnityEditor;
 using UnityEngine;
@@ -54,7 +55,7 @@ namespace RevGame.Editor
                         // PreparePanel中已经保存了六个卡片槽位，不能只处理独立CardItem.prefab的根节点。
                         else
 
-                            if (image.GetComponent<CardItem>() != null)
+                            if (image.GetComponent<CardItem>() != null || IsEndlessCard(image))
                             {
                                 image.material = card;
                                 Coordinates(image);
@@ -106,8 +107,8 @@ namespace RevGame.Editor
             Coordinates(image);
         }
         /// <summary>
-        /// 代码生成的面板（如无尽 HUD/入口）在保存前调用，套用和 Apply 完全相同的规则：
-        /// 底板/按钮挂 ArcanePanel，名为 card* 的手牌按钮挂 CardGleam，二者都加独立流光坐标和图集晚绑定刷新。
+        /// 代码生成的面板在保存前调用。无尽的手牌和选阵牌共用 CardGleam。
+        /// 底板和普通按钮挂 ArcanePanel，二者都加独立流光坐标和图集晚绑定刷新。
         /// 这样重新生成面板不会丢掉六章同款的 Shader 效果，也不会多建一份材质。
         /// </summary>
         public static void StyleGeneratedPanel(GameObject root)
@@ -117,7 +118,7 @@ namespace RevGame.Editor
             foreach (Image image in root.GetComponentsInChildren<Image>(true))
             {
                 string spritePath = AssetDatabase.GetAssetPath(image.sprite);
-                if ((image.name.StartsWith("card", StringComparison.Ordinal) || image.name.StartsWith("choice", StringComparison.Ordinal)) && image.GetComponent<Button>() != null)
+                if (IsEndlessCard(image) || (image.name.StartsWith("choice", StringComparison.Ordinal) && image.GetComponent<Button>() != null))
                 {
                     image.material = card;
                 }
@@ -136,6 +137,14 @@ namespace RevGame.Editor
                 }
             }
         }
+        /// <summary>先识别牌面按钮，避免通用木纹底图规则在重新生成时把手牌改成普通面板。</summary>
+        private static bool IsEndlessCard(Image image)
+        {
+            return ((image.name.StartsWith("card", StringComparison.Ordinal) && image.GetComponentInParent<EndlessHudPanel>(true) != null)
+                || (image.name.StartsWith("formation", StringComparison.Ordinal) && image.GetComponentInParent<EndlessEntryPanel>(true) != null))
+                && image.GetComponent<Button>() != null;
+        }
+
         /// <summary>只给底图加特效坐标，肖像、字体、血条和图标保留原渲染。</summary>
         private static void Coordinates(Image image)
         {

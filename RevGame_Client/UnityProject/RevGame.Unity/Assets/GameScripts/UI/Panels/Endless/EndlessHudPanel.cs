@@ -384,7 +384,7 @@ namespace RevGame.Endless
             if (run.selectedCard >= 0 && run.selectedCard != _shownSelected && run.selectedCard < _cards.Length)
             {
                 // 选中的牌轻弹一下，告诉玩家“拿起来了”，接着去棋盘看绿色落点。
-                Punch(_cards[run.selectedCard].transform, .1f);
+                CardFoilInteraction.PunchSelected(_cards[run.selectedCard].transform);
             }
             _shownSelected = run.selectedCard;
             Set(_level, "Lv " + run.level);

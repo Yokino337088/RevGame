@@ -106,38 +106,6 @@ half3 CardWood(half3 art, float2 uv, float pointerAxis, half hover)
     return wood;
 }
 
-// 圣坛选阵卡保留原画和原有扫光。uv 是卡面坐标，axisInput 是静止相位或鼠标投到斜轴的位置。
-half3 FormationGleam(half3 art, float2 uv, float axisInput, half hover)
-{
-    float time = _Time.y * _Speed;
-    float sweep = frac(time + axisInput) * 3.4 - 1.2;
-    float distance = abs(uv.x + uv.y * 0.48 - sweep);
-    float band = 1.0 - smoothstep(0.015, 0.17, distance);
-    float fine = 1.0 - smoothstep(0.0, 0.024, distance);
-    float3 foil = lerp(_GlowColor.rgb, float3(0.48, 0.83, 0.78), uv.y * 0.35);
-    // 先给静置和悬停共用的底色赋值，再在悬停时叠到同一份底色上。
-    half3 gloss = art + half3(foil * (band * 0.65 + fine * 0.35) * _Strength);
-    UNITY_BRANCH
-    if (hover > 0.0h)
-    {
-        // 悬停把扫光拉到指针附近，仍由原卡的边缘透明度裁切。
-        half axis = uv.x + uv.y * 0.48h;
-        half delta = axis - axisInput;
-        half sheen = 1.0h - smoothstep(0.018h, 0.31h, abs(delta));
-        half core = 1.0h - smoothstep(0.006h, 0.068h, abs(delta));
-        half rimDistance = min(min(uv.x, 1.0h - uv.x), min(uv.y, 1.0h - uv.y));
-        half rim = 1.0h - smoothstep(0.006h, 0.035h, rimDistance);
-        half angle = delta * 7.5h + uv.y * 2.8h + time * 4.0h;
-        half3 spectrum = 0.5h + 0.5h * cos(angle + half3(0.0h, 2.1h, 4.2h));
-        half stripe = 1.0h - smoothstep(0.05h, 0.23h, abs(frac(uv.x * 13.0h + uv.y * 9.0h - delta * 1.1h) - 0.5h));
-        half3 metallic = lerp(half3(1.0h, 0.76h, 0.38h), spectrum, 0.55h);
-        half3 reflected = metallic * (sheen * (0.24h + stripe * 0.11h) + rim * (0.07h + 0.15h * sheen))
-            + half3(0.98h, 0.90h, 0.69h) * core * 0.22h;
-        half3 paper = art * (0.94h + sheen * 0.10h);
-        gloss = lerp(gloss, paper + reflected, hover);
-    }
-    return gloss;
-}
 #endif
 
 fixed4 frag(v2f input) : SV_Target
@@ -145,17 +113,8 @@ fixed4 frag(v2f input) : SV_Target
     fixed4 color = tex2D(_MainTex, input.uv) + _TextureSampleAdd;
     float2 uv = input.effectUV.xy;
     #if defined(ARCANE_CARD)
-    // 圣坛的 UV1.w 在 [-3,-2]，和手牌的宽高比及 [-1,0] 悬停区间留有间隔。
-    // 每个像素只走其中一种画法。两种都只采一次原图，Alpha 交给同一遮罩流程。
-    UNITY_BRANCH
-    if (input.effectUV.w < -1.5)
-    {
-        color.rgb = FormationGleam(color.rgb, uv, input.effectUV.z, saturate(-input.effectUV.w - 2.0));
-    }
-    else
-    {
-        color.rgb = CardWood(color.rgb, uv, input.effectUV.z, saturate(-input.effectUV.w));
-    }
+    // 三类卡牌统一以 UV1.w 的负值表示交互强度，静置时沿用原有木漆柔光。
+    color.rgb = CardWood(color.rgb, uv, input.effectUV.z, saturate(-input.effectUV.w));
     #elif defined(ARCANE_PANEL)
     float time = _Time.y * _Speed;
     // 黄铜封边 + 青金色流光，模拟中世纪附魔木牌。底图中部只受很弱的光照，上层字体完全独立。

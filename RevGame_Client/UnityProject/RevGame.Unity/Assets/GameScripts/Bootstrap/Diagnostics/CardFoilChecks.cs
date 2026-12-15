@@ -97,9 +97,9 @@ namespace RevGame.Bootstrap
             bool touchDown = gesture == "touch-down";
             bool touchMove = gesture == "touch-move";
             bool touch = touchDown || touchMove;
-            if ((!string.IsNullOrEmpty(gesture) && !touch) || (touch && !tile.WoodFinish))
+            if (!string.IsNullOrEmpty(gesture) && !touch)
             {
-                throw new RevGMUsageException("局内手牌触摸取样使用 touch-down 或 touch-move");
+                throw new RevGMUsageException("触摸取样使用 touch-down 或 touch-move");
             }
             if (touchMove && (!_previousTouch || _previous != tile))
             {
@@ -150,14 +150,21 @@ namespace RevGame.Bootstrap
             return Snapshot(tile);
         }
 
-        /// <summary>只读返回累计网格提交和当帧姿态。对比两次空闲快照可观察是否还有重建。</summary>
+        /// <summary>读取实际木面、浮雕棋子和卡牌尺寸，结合姿态判断选阵和手牌是否走同一套交互。</summary>
         private static object Snapshot(CardFoilInteraction tile)
         {
+            var face = tile.Face;
+            var icon = tile.Portrait;
+            Rect rect = tile.Card.rect;
             return new Dictionary<string, object>
             {
                 ["name"] = tile.name,
-                ["shader"] = tile.Face.material.shader.name,
-                ["woodFinish"] = tile.WoodFinish,
+                ["shader"] = face.material.shader.name,
+                ["woodFinish"] = face.material.HasProperty("_WoodSatin") && face.material.HasProperty("_WoodSheen"),
+                ["faceSprite"] = face.sprite != null ? face.sprite.name : "",
+                ["portraitSprite"] = icon != null && icon.sprite != null ? icon.sprite.name : "",
+                ["width"] = rect.width,
+                ["height"] = rect.height,
                 ["weight"] = tile.Weight,
                 ["x"] = tile.Tilt.x,
                 ["y"] = tile.Tilt.y,

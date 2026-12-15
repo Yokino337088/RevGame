@@ -1,4 +1,5 @@
 using System;
+using RevGame.Core;
 using RevGame.UI;
 using System.Collections.Generic;
 using System.IO;
@@ -244,7 +245,7 @@ namespace RevGame.Editor
                 Label("name", boss, "领主", .08f, .5f, .92f, .92f, 26).color = Cream;
                 Transform bossTrack = Panel("bossTrack", boss, .08f, .16f, .92f, .44f).transform;
                 Panel("bossFill", bossTrack, 0, 0, 1, 1).GetComponent<Image>().color = new Color(1f, .42f, .3f);
-                // 底部：四张手牌（UI_roleItem_imgBK，选中换 UI_roleItem_roleItem），居中在棋盘正下方的空白里。
+                // 底部四张手牌居中在棋盘正下方的空白里，底图与圣坛选阵牌共用。
                 Transform bottom = Rect("bottom", root.transform, .358f, .008f, .642f, .148f).transform;
                 for (int i = 0; i < 4; i++)
                 {
@@ -256,8 +257,7 @@ namespace RevGame.Editor
                     Label("label", card.transform, "手牌", .04f, .04f, .96f, .3f, 20);
                 }
                 var hud = new SerializedObject(root.GetComponent<EndlessHudPanel>());
-                hud.FindProperty("cardNormal").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_imgBK.png");
-                hud.FindProperty("cardSelected").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_roleItem.png");
+                BindCardFaces(hud);
                 hud.ApplyModifiedPropertiesWithoutUndo();
                 // 右上角横幅（棋心条和齿轮之间的空位）：自动升级/自动事件的一句话提示，默认隐藏。
                 Transform banner = Panel("banner", root.transform, .672f, .912f, .935f, .99f).transform;
@@ -318,13 +318,9 @@ namespace RevGame.Editor
                 Rect("templeArt", root.transform, 0, 0, 1, 1).AddComponent<RawImage>();
                 Label("title", root.transform, "无尽圣坛", .2f, .74f, .8f, .85f, 56);
                 Label("best", root.transform, "", .2f, .68f, .8f, .74f, 28);
-                string[] names =
+                for (int i = 0; i < Formations.Length; i++)
                 {
-                    "弩雨\n远程穿透", "炎环\n燃烧爆炸", "守眼\n稳扎稳打"
-                };
-                for (int i = 0; i < 3; i++)
-                {
-                    Button("formation" + i, root.transform, names[i], .235f + i * .18f, .36f, .405f + i * .18f, .66f, 34);
+                    Button("formation" + i, root.transform, Formations[i].Title, 0, 0, 1, 1, 36);
                 }
                 Button("start", root.transform, "开始", .38f, .17f, .62f, .32f, 44);
                 Button("resume", root.transform, "继续上局", .635f, .185f, .79f, .305f, 28);
@@ -338,22 +334,35 @@ namespace RevGame.Editor
                 UnityEngine.Object.DestroyImmediate(root);
             }
         }
-        /// <summary>按原画比例排布棋阵卡及操作按钮，卡片复用手牌的箔面材质，再装配全幅背景和文字读底。</summary>
+        /// <summary>只保存阵名和定位。代表棋子由实际开局手牌决定，避免在配方里维护另一张棋种表。</summary>
+        private static readonly (string Title, string Role)[] Formations =
+        {
+            ("弩雨", "远程穿透"), ("炎环", "燃烧爆炸"), ("守眼", "稳扎稳打")
+        };
+
+        /// <summary>两套面板都保存同一对手牌底图，切换时无须额外加载或为每张牌复制材质。</summary>
+        private static void BindCardFaces(SerializedObject panel)
+        {
+            panel.FindProperty("cardNormal").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_imgBK.png");
+            panel.FindProperty("cardSelected").objectReferenceValue = RequireAsset<Sprite>(TempleArt + "UI_roleItem_roleItem.png");
+        }
+
+        /// <summary>让标题和战绩给竖牌留出空间，开局说明、按钮和全幅背景沿用原有布局。</summary>
         internal static void ConfigureEntryArt(Transform root)
         {
-            string[] formations = { "EndlessFormationArrow", "EndlessFormationFire", "EndlessFormationEye" };
-            for (int i = 0; i < formations.Length; i++)
+            SetEntryRect(root.Find("title"), .2f, .80f, .8f, .91f);
+            SetEntryRect(root.Find("best"), .2f, .746f, .8f, .806f);
+            using (var panel = new SerializedObject(root.GetComponent<EndlessEntryPanel>()))
             {
-                Transform tile = root.Find("formation" + i);
-                StyleMenuButton(tile, formations[i]);
-                // 缩窄卡片并适当抬高上沿，让方形图标、两行标签和下方攻略各有自己的空间。
-                FitEntryButton(tile, new Vector2(.345f + i * .155f, .571f), 232f);
-                RectTransform label = tile.Find("label").GetComponent<RectTransform>();
-                label.anchorMin = new Vector2(.08f, .09f);
-                label.anchorMax = new Vector2(.92f, .46f);
-                label.offsetMin = label.offsetMax = Vector2.zero;
+                BindCardFaces(panel);
+                panel.ApplyModifiedPropertiesWithoutUndo();
             }
-            ApplyFormationFoil(root);
+            var art = RequireAsset<PieceArtConfig>("Assets/GameRes/Config/Art/PieceArt.asset");
+            var foil = RequireAsset<Material>("Assets/GameRes/Material/Cards/CardGleam.mat");
+            for (int i = 0; i < Formations.Length; i++)
+            {
+                ConfigureFormation(root.Find("formation" + i), i, art, foil);
+            }
             Transform start = root.Find("start");
             Transform resume = root.Find("resume");
             StyleMenuButton(start, "EndlessAction");
@@ -364,41 +373,66 @@ namespace RevGame.Editor
             ConfigureEntryBackdropLayout(root);
         }
 
-        /// <summary>只更新原有三个阵型卡底图，保留原作、锚点、按钮和 Prefab 的身份。</summary>
-        public static string SaveFormationFoil()
+        /// <summary>用父节点比例统一定位新旧子层，重复制作不会累加之前的偏移。</summary>
+        private static void SetEntryRect(Transform node, float left, float bottom, float right, float top)
         {
-            const string path = "Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab";
-            GameObject root = PrefabUtility.LoadPrefabContents(path);
-            try
-            {
-                ApplyFormationFoil(root.transform);
-                PrefabUtility.SaveAsPrefabAsset(root, path);
-                return "已将弩雨、炎环、守眼接入共享 CardGleam。";
-            }
-            finally
-            {
-                PrefabUtility.UnloadPrefabContents(root);
-            }
+            var rect = (RectTransform)node;
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
-        /// <summary>给三个现有按钮设定共享材质和牌内 UV。资源创建与渲染设计归原有卡牌模块。</summary>
-        private static void ApplyFormationFoil(Transform root)
+        /// <summary>棋子取局内手牌相同的一星我方待机首帧。只把首帧写进预制体，入口不引用整套棋子配置。</summary>
+        private static void ConfigureFormation(Transform tile, int index, PieceArtConfig art, Material foil)
         {
-            const string path = "Assets/GameRes/Material/Cards/CardGleam.mat";
-            var foil = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (foil == null)
+            PieceKind primary = EndlessService.OpeningHand(index).Primary;
+            Sprite[] frames = art.Find(primary, StarTier.One, GameSide.Player)?.idleFrames;
+            if (frames == null || frames.Length == 0 || frames[0] == null)
             {
-                throw new InvalidOperationException("无尽棋阵的共享卡牌材质缺失：" + path);
+                throw new InvalidOperationException("无尽选阵缺少我方一星棋子首帧：" + primary);
             }
-            for (int i = 0; i < 3; i++)
+            // 用局内手牌的宽高比放大成竖牌。固定命中矩形，左右留出倾斜和回弹空间。
+            var rect = (RectTransform)tile;
+            rect.anchorMin = rect.anchorMax = new Vector2(.34f + index * .16f, .595f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(246f, 296f);
+            Image face = tile.GetComponent<Image>();
+            ApplyTempleImage(face, "card");
+            face.material = foil;
+            face.raycastTarget = true;
+            face.preserveAspect = false;
+            if (!face.TryGetComponent(out ArcaneImageCoordinates _))
             {
-                var face = root.Find("formation" + i).GetComponent<Image>();
-                face.material = foil;
-                if (!face.TryGetComponent(out ArcaneImageCoordinates _))
-                {
-                    face.gameObject.AddComponent<ArcaneImageCoordinates>();
-                }
+                tile.gameObject.AddComponent<ArcaneImageCoordinates>();
             }
+            // 独立棋子层保留原比例和图集 UV。点击与触摸穿过它，交给木牌按钮处理。
+            Image icon = tile.Find("icon")?.GetComponent<Image>();
+            if (icon == null)
+            {
+                icon = Rect("icon", tile, 0, 0, 1, 1).AddComponent<Image>();
+                icon.gameObject.AddComponent<AtlasImageBinding>();
+            }
+            SetEntryRect(icon.transform, .14f, .36f, .86f, .96f);
+            icon.sprite = frames[0];
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+
+            // 阵名和定位分两级，字不盖在棋子上，二者仍跟木牌处在同一平面。
+            Text title = tile.Find("label").GetComponent<Text>();
+            title.text = Formations[index].Title;
+            title.fontSize = 36;
+            title.resizeTextForBestFit = false;
+            // 字库的整行高度包含上下留白。阵名只有两字，保持居中，避免整行被截掉。
+            title.verticalOverflow = VerticalWrapMode.Overflow;
+            title.color = GameCombatUiBuild.Ink;
+            title.raycastTarget = false;
+            SetEntryRect(title.transform, .06f, .17f, .94f, .4f);
+            Text role = tile.Find("role")?.GetComponent<Text>() ?? Label("role", tile, "", 0, 0, 1, 1, 25);
+            role.font = title.font;
+            role.text = Formations[index].Role;
+            role.color = new Color32(103, 54, 27, 255);
+            role.verticalOverflow = VerticalWrapMode.Overflow;
+            SetEntryRect(role.transform, .06f, .058f, .94f, .2f);
         }
 
         /// <summary>保留已有控件引用，移除旧底板并让关闭按钮贴右上安全边缘。</summary>
@@ -469,11 +503,9 @@ namespace RevGame.Editor
         /// <summary>在卡片和操作按钮之间保留三行开局预览。预览层不拦截点击。</summary>
         private static void ConfigureEntryFormationPreview(Transform root)
         {
-            Text preview = root.Find("formationPreview")?.GetComponent<Text>();
-            if (preview == null)
-            {
-                preview = Label("formationPreview", root, "", .192f, .322f, .808f, .454f, 25);
-            }
+            Text preview = root.Find("formationPreview")?.GetComponent<Text>() ?? Label("formationPreview", root, "", 0, 0, 1, 1, 25);
+            // 炎环有七种开局棋子，横向留足一行，切换阵型时三行说明不跳动。
+            SetEntryRect(preview.transform, .112f, .322f, .888f, .454f);
             // 单独迁移预制体时没有运行整套生成配方，直接沿用本页已引用的中文字体。
             preview.font = root.Find("best").GetComponent<Text>().font;
             preview.color = GameCombatUiBuild.Ink;
