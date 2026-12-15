@@ -330,7 +330,7 @@ jobs:
           # 精确键未命中时按同包型、同导入环境回退。
           restore-keys: revgame-bee-v2-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
 
-      # Windows 预热在独立目录使用同一提交的 GameCI，只调整 Runner 内本次许可证设置。
+      # Windows 预热在独立目录使用固定提交的 GameCI，调整仅作用于本次预热。
       - name: 准备 Windows 导入预热的 GameCI Action
         if: inputs.platform == 'windows' && inputs.import_only && steps.warm-cache.outputs.skip != 'true'
         uses: actions/checkout@v5
@@ -356,6 +356,24 @@ jobs:
           $config['clientConnectTimeoutSec'] = 60
           $config | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $template -Encoding utf8NoBOM
           Write-Output 'Windows 导入预热的 Unity 许可证本地连接等待设为 60 秒。'
+
+      - name: 为 Windows 预热启用脚本元数据复核
+        if: inputs.platform == 'windows' && inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          # 容器将此目录挂载到 C:/steps。只替换启动段，保留原参数、退出码处理和许可证回收。
+          $path = '.gameci-unity-builder/dist/platforms/windows/build.ps1'
+          $source = Get-Content -LiteralPath $path -Raw
+          $start = $source.IndexOf('$unityProcess = Start-Process')
+          $end = $source.IndexOf('# Display results')
+          $stop = $source.LastIndexOf('      break')
+          if ($start -lt 0 -or $end -le $start -or $stop -le $end -or !$source.Contains('"-logfile", "-"')) {
+            throw 'GameCI Windows 启动段已变化，请核对预热脚本。'
+          }
+          $hook = Get-Content -LiteralPath tools/UnityCI/windows-warm-import.ps1 -Raw
+          $patched = $source.Substring(0, $start) + $hook + "`n" + $source.Substring($end, $stop - $end).TrimEnd()
+          [scriptblock]::Create($patched) | Out-Null
+          Set-Content -LiteralPath $path -Value $patched -Encoding utf8BOM
 
       # Linux 预热只导入工程，其它模式使用现有资源构建 Player。
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
