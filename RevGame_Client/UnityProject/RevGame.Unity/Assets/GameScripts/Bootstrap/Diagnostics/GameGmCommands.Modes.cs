@@ -86,6 +86,17 @@ namespace RevGame.Bootstrap
         /// <summary>无尽测试沿用真实阶段和消耗条件，压力命令也能选择后台检查点对照。</summary>
         private static void RegisterEndlessModeCommands()
         {
+            RegisterCommand("无尽/选阵背景定帧", "0 麦田、6 荒野、12 浅海、18 荒野、24 麦田，-1 继续", args =>
+            {
+                var panel = RevUI.Get<EndlessEntryPanel>();
+                if (panel == null)
+                {
+                    throw new RevGMUsageException("请先打开无尽选阵页。");
+                }
+                float seconds = args.Float(0, -1f);
+                panel.PreviewPortal(seconds);
+                return seconds < 0 ? "已恢复选阵背景循环" : $"选阵背景停在 {seconds:F2} 秒";
+            }, RevGMArg.Float("秒", -1f));
             RegisterCommand("无尽/选阵预览", "在已打开的无尽选阵页选择0～2并读取实际显示的开局与首波建议", args =>
             {
                 int index = args.Int(0, 0);
@@ -100,7 +111,7 @@ namespace RevGame.Bootstrap
             RegisterCommand("无尽/选择棋阵测试局", "从大厅开隔离局，棋阵 0 弩雨、1 炎环、2 守眼", args =>
                 InvokeTestAction("endless.enter", new Dictionary<string, object> { ["formation"] = args.Int(0) }), RevGMArg.Int("棋阵", 0));
             RegisterAction("无尽/状态", "读取无尽的阶段、时间、手牌、升级、存档与资源摘要", "endless.state");
-            RegisterAction("无尽/背景状态", "查询当前地貌、换景进度和棋格换色", "endless.backdrop");
+            RegisterAction("无尽/背景状态", "查询选阵流彩、当前地貌、换景进度和棋格换色", "endless.backdrop");
 #if UNITY_EDITOR
             RegisterAction("无尽/换景连拍", "隔离局发放一次领主奖励，按每秒 30 个演出采样点连拍", "endless.crossing-capture");
 #endif

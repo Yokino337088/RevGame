@@ -342,8 +342,6 @@ Art/UI/ChapterReward/ChapterRewardIcons|atlas_uichapterreward|ChapterRewardIcons
 Art/UI/ChapterSelect/ChapterPortalMask|ui_chapterselect|ChapterPortalMask
 Art/UI/ChapterSelect/ChapterPortalPlate|ui_chapterselect|ChapterPortalPlate
 Art/UI/ChapterSelect/ChapterPreviews|atlas_uichapterselect|ChapterPreviews
-Art/UI/EndlessBackdrop/SunwindPortalMask|ui_endless|SunwindPortalMask
-Art/UI/EndlessBackdrop/SunwindPortalPlate|ui_endless|SunwindPortalPlate
 Art/UI/EndlessMenu/EndlessAction|atlas_endlessmenu|EndlessAction
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessExperienceFill|atlas_endlessmenu|EndlessExperienceFill

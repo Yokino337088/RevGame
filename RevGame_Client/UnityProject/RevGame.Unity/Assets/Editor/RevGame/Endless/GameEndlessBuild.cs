@@ -308,13 +308,13 @@ namespace RevGame.Editor
         }
         /// <summary>深色面板上的文字颜色（奶油色），浅色底上沿用 Label 默认的深棕色。</summary>
         private static readonly Color Cream = new Color(.96f, .9f, .78f);
-        /// <summary>生成选阵入口、专用拱门背景和正式操作按钮。</summary>
+        /// <summary>生成选阵入口、全幅流彩背景和正式操作按钮。</summary>
         private static void BuildEntry()
         {
             GameObject root = Root("EndlessEntryPanel", typeof(EndlessEntryPanel));
             try
             {
-                // 选阵原画与遮罩按同一 UV 采样，局内背景随另一包加载。
+                // 选阵只用全幅 UV，局内原画和遮罩随另一包加载。
                 Rect("templeArt", root.transform, 0, 0, 1, 1).AddComponent<RawImage>();
                 Label("title", root.transform, "无尽圣坛", .2f, .74f, .8f, .85f, 56);
                 Label("best", root.transform, "", .2f, .68f, .8f, .74f, 28);
@@ -417,7 +417,7 @@ namespace RevGame.Editor
             close.anchoredPosition = new Vector2(-75f, -69f);
             foreach (string path in new[] { "title", "best", "formationPreview" })
             {
-                // 淡色笔画边给文字提供局部对比，透出拱门、蓝天和台阶。
+                // 淡色笔画边让墨色文字在换景亮度变化时仍有局部对比。
                 Text label = root.Find(path).GetComponent<Text>();
                 label.color = GameCombatUiBuild.Ink;
                 if (!label.TryGetComponent(out Outline outline))

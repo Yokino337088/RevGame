@@ -48,30 +48,25 @@ namespace RevGame.Editor
         public const string EndlessArenaMaterial = "Assets/GameRes/Material/Endless/EndlessBackground.mat";
         /// <summary>沿用资产 GUID 的局内背景 Shader。</summary>
         public const string EndlessArenaShader = "Assets/GameShader/Endless/EndlessField.shader";
-        /// <summary>选阵 RawImage 独立采样的晴空拱门。</summary>
-        public const string EndlessPortalBackdrop = "Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalPlate.png";
-        /// <summary>与选阵原画共用 UV 的线性风光遮罩。</summary>
-        public const string EndlessPortalMask = "Assets/GameRes/Art/UI/EndlessBackdrop/SunwindPortalMask.png";
         /// <summary>选阵使用的专用材质。</summary>
         public const string EndlessPortalMaterial = "Assets/GameRes/Material/UI/EndlessPortalBackdrop.mat";
-        /// <summary>只随无尽菜单加载的拱门 Shader。</summary>
+        /// <summary>只随无尽菜单加载的三地流彩 Shader。</summary>
         public const string EndlessPortalShader = "Assets/GameShader/UI/EndlessPortal.shader";
         /// <summary>竞技场的公共动效依赖。按主题命名的资源在同一收集入口追加。</summary>
         private static readonly string[] EndlessArenaAssets =
         {
             EndlessArenaMotion, EndlessArenaMaterial, EndlessArenaShader, EndlessCrossingShader, EndlessCrossingMaterial
         };
-        /// <summary>两张独立纹理、材质与着色器随现有无尽 UI 包交付。</summary>
+        /// <summary>选阵只收集程序化材质和着色器，不带局内三地原画。</summary>
         private static readonly string[] EndlessPortalAssets =
         {
-            EndlessPortalBackdrop, EndlessPortalMask, EndlessPortalMaterial, EndlessPortalShader
+            EndlessPortalMaterial, EndlessPortalShader
         };
 
         /// <summary>全幅 UI 贴图由对应面板包直接收集，图集工具既不收录，也不清空它们的独立包标记。</summary>
         internal static bool IsStandaloneUiTexture(string path)
         {
-            return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask
-                || path == EndlessPortalBackdrop || path == EndlessPortalMask;
+            return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
         }
 
         /// <summary>局部制作使用全量分包配置的同一份无尽背景清单，保留其他模块状态。</summary>

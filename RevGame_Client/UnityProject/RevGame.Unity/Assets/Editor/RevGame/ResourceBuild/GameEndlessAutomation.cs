@@ -24,9 +24,9 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>调用无尽背景配方。landscapes 仅更新三地背景和转场，完整制作仍支持两步烘焙。</summary>
+        /// <summary>调用无尽背景配方。选阵流彩与局内三地可以分别制作。</summary>
         [RevAutomationAction("game.endless.backdrop", Environment = "edit", Keys = new[] { "step" },
-            Description = "landscapes 装配无尽三地和换景，prepare 及 install 用于重新烘焙")]
+            Description = "portal 更新选阵流彩，landscapes 装配局内三地和换景，prepare 及 install 用于重新烘焙")]
         public static object ConfigureBackdrop(RevAutomationRequest request)
         {
             try

@@ -15,11 +15,11 @@ namespace RevGame.Editor
         private const string EntryPrefab = "Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab";
         /// <summary>现有的角斗场预制体，保留落子、棋盘、相机和所有绑定。</summary>
         private const string ArenaPrefab = "Assets/GameRes/Endless/EndlessArena.prefab";
-        /// <summary>制作动作只支持准备材质和安装正式资源两个阶段。</summary>
+        /// <summary>选阵可单独制作，不改写局内的三套材质和竞技场。</summary>
         [Serializable]
         private sealed class BackdropOptions
         {
-            /// <summary>landscapes 复用现有光场，prepare 和 install 供需要重新烘焙时使用。</summary>
+            /// <summary>portal 只更新选阵，landscapes 复用现有光场，另两步供完整制作使用。</summary>
             public string step;
         }
 
@@ -28,6 +28,10 @@ namespace RevGame.Editor
         {
             switch (JsonUtility.FromJson<BackdropOptions>(json)?.step)
             {
+                case "portal":
+                    PreparePortal();
+                    InstallPortal();
+                    return "无尽选阵已装配三地流彩，原画与遮罩留在素材库";
                 case "landscapes":
                     PrepareLandscapes();
                     InstallLandscapes();
@@ -37,9 +41,9 @@ namespace RevGame.Editor
                     return "无尽三地与选阵材质可供采样";
                 case "install":
                     Install();
-                    return "已绑定选阵拱门与角斗场，局内默认播放预烘光场";
+                    return "已绑定选阵流彩与角斗场，局内默认播放预烘光场";
                 default:
-                    throw new ArgumentException("无尽背景制作阶段只接受 landscapes、prepare 或 install。");
+                    throw new ArgumentException("无尽背景制作阶段只接受 portal、landscapes、prepare 或 install。");
             }
         }
 
@@ -49,10 +53,11 @@ namespace RevGame.Editor
             return Require<Material>(GameResourceBuild.EndlessArenaMaterial);
         }
 
-        /// <summary>RawImage 将其裁切 UV 传给 Shader，不拦截面板输入。</summary>
+        /// <summary>选阵只借用全屏矩形，不让旧图参与 UV 裁切、依赖收集或输入。</summary>
         internal static void ApplyPortal(RawImage image)
         {
-            image.texture = Require<Texture2D>(GameResourceBuild.EndlessPortalBackdrop);
+            image.texture = null;
+            image.uvRect = new Rect(0, 0, 1, 1);
             image.material = Require<Material>(GameResourceBuild.EndlessPortalMaterial);
             image.raycastTarget = false;
         }
@@ -81,13 +86,7 @@ namespace RevGame.Editor
         private static void Prepare()
         {
             PrepareLandscapes();
-            ImportTexture(GameResourceBuild.EndlessPortalBackdrop, linear: false);
-            ImportTexture(GameResourceBuild.EndlessPortalMask, linear: true);
-
-            var entry = WriteMaterial(GameResourceBuild.EndlessPortalMaterial, GameResourceBuild.EndlessPortalShader);
-            entry.SetTexture("_MainTex", Require<Texture2D>(GameResourceBuild.EndlessPortalBackdrop));
-            entry.SetTexture("_MotionMask", Require<Texture2D>(GameResourceBuild.EndlessPortalMask));
-            EditorUtility.SetDirty(entry);
+            PreparePortal();
             GameResourceBuild.ConfigureEndlessBackdropAssets();
             AssetDatabase.SaveAssets();
         }
@@ -96,7 +95,29 @@ namespace RevGame.Editor
         private static void Install()
         {
             InstallLandscapes();
+            InstallPortal();
+        }
+
+        /// <summary>按新模板重建原材质，连同已从 Shader 删除的贴图槽一起清空。</summary>
+        private static void PreparePortal()
+        {
+            Material entry = WriteMaterial(GameResourceBuild.EndlessPortalMaterial, GameResourceBuild.EndlessPortalShader);
+            EditorUtility.SetDirty(entry);
+            AssetDatabase.SaveAssetIfDirty(entry);
+        }
+
+        /// <summary>先解除面板对原画的引用，再撤销旧包标记，保留两张闲置原图的 GUID。</summary>
+        private static void InstallPortal()
+        {
             PatchPrefab(EntryPrefab, root => GameEndlessBuild.ConfigureEntryBackdropLayout(root.transform));
+            foreach (string file in new[] { "SunwindPortalPlate.png", "SunwindPortalMask.png" })
+            {
+                var importer = AssetImporter.GetAtPath("Assets/GameRes/Art/UI/EndlessBackdrop/" + file);
+                if (importer != null && importer.assetBundleName == "ui_endless")
+                {
+                    importer.SetAssetBundleNameAndVariant(string.Empty, string.Empty);
+                }
+            }
         }
 
         /// <summary>校验图集和材质后，将三地按统一顺序交付给竞技场。HUD 不直接引用局内贴图。</summary>

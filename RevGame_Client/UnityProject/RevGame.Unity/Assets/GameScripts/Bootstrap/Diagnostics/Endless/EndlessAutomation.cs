@@ -65,7 +65,7 @@ namespace RevGame.Endless
                 return Service.Run.shake ? "屏幕抖动已开启" : "屏幕抖动已关闭";
             }, RevGMArg.IntRequired("开关"));
             RevRuntimeAutomation.Register("endless.state", "只读无尽流程、模型、资源和计时摘要", Empty, _ => State(), readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("endless.backdrop", "读取三地底图、换景段落、覆盖进度、棋格换色与保护矩形", Empty,
+            RevRuntimeAutomation.Register("endless.backdrop", "读取选阵循环位置、局内三地底图、换景段落、覆盖进度、棋格换色与保护矩形", Empty,
                 _ => Backdrop(), readOnly: true, owner: Owner);
 #if UNITY_EDITOR
             RevRuntimeAutomation.Register("endless.crossing-capture", "隔离局沿领主奖励入口触发下一地并连拍本轮换景", Empty, _ =>
@@ -329,17 +329,23 @@ namespace RevGame.Endless
                 ["accepted"] = value, ["reason"] = value ? "" : Service.LastError
             };
         }
-        /// <summary>查询当前实际界面与场地的贴图绑定，便于验证冷加载和退场释放。</summary>
+        /// <summary>读取真实选阵材质的循环位置和局内贴图，便于区分两套背景并核对释放。</summary>
         private static object Backdrop()
         {
-            RawImage portal = RevUI.Get<EndlessEntryPanel>()?.transform.Find("templeArt")?.GetComponent<RawImage>();
+            var panel = RevUI.Get<EndlessEntryPanel>();
+            RawImage portal = panel != null && panel.IsOpened ? panel.transform.Find("templeArt").GetComponent<RawImage>() : null;
+            // Unity 在编辑器里会用未赋值的对象占位。通过 Unity 的空值比较后才能读名称。
+            Texture art = portal != null ? portal.texture : null;
+            Texture mask = portal != null && portal.material.HasProperty("_MotionMask") ? portal.material.GetTexture("_MotionMask") : null;
             return new Dictionary<string, object>
             {
                 ["entry"] = portal != null ? new Dictionary<string, object>
                 {
                     ["shader"] = portal.material.shader.name,
-                    ["art"] = portal.texture?.name ?? "",
-                    ["mask"] = portal.material.HasProperty("_MotionMask") ? portal.material.GetTexture("_MotionMask")?.name ?? "" : "",
+                    ["cycleSeconds"] = portal.material.HasProperty("_Cycle")
+                        ? portal.material.GetFloat("_Cycle") * EndlessEntryPanel.CycleSeconds : -1f,
+                    ["art"] = art != null ? art.name : "",
+                    ["mask"] = mask != null ? mask.name : "",
                     ["hasPlate"] = portal.transform.parent.Find("entry") != null,
                     ["raycast"] = portal.raycastTarget
                 } : null,

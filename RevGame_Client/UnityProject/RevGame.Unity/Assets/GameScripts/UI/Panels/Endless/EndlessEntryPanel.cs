@@ -64,13 +64,76 @@ namespace RevGame.Endless
         private int _formation;
         /// <summary>本次打开时读取的个人战绩，用于入口展示历史最高分。</summary>
         private EndlessRecordBook _records;
+        /// <summary>麦田、荒野、浅海、荒野各占四分之一圈，时间只属于当前选阵页。</summary>
+        internal const float CycleSeconds = 24f;
+        /// <summary>只给 Shader 送一个归一化时间，颜色和形状都由 GPU 计算。</summary>
+        private static readonly int CycleId = RevShader.Id("_Cycle");
+        /// <summary>沿用原来的全幅节点和安全区布局，不再依赖背景图。</summary>
+        [RevBind("templeArt")] private RawImage _portal;
+        /// <summary>预制体共享的初始材质，关窗时恢复，绝不写入进度。</summary>
+        private Material _portalTemplate;
+        /// <summary>本次显示期间独占的画布材质，回池前解除引用并释放。</summary>
+        private RevShaderMaterial _portalPaint;
+        /// <summary>独立于战斗暂停的循环时钟，退出或重新打开前终止。</summary>
+        private Tween _portalClock;
+
         /// <summary>本轮快照先落屏，再开始弹入，让动画中可见的按钮已经对应当前续档。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
             ReadEntrySnapshot();
             RefreshView();
+            // 从真正露出面板时起算，后台预热的时间不能吃掉金色麦田的开场。
+            ReleasePortal();
+            _portalPaint = RevShader.OwnMaterial(_portalTemplate);
+            _portal.material = _portalPaint.Material;
+            PaintPortal(0f);
+            _portalClock = DOVirtual.Float(0f, 1f, CycleSeconds, PaintPortal)
+                .SetEase(Ease.Linear).SetLoops(-1, LoopType.Restart).SetUpdate(true).SetRecyclable(false);
             RevUIAnim.Play(this, RevUIAnimPreset.PopIn, .3f, onDone, owner: this);
         }
+
+        /// <summary>每帧只写一个浮点数，时间首尾在 Shader 内对应相同的麦浪。</summary>
+        private void PaintPortal(float cycle)
+        {
+            _portalPaint.Material.SetFloat(CycleId, cycle);
+        }
+
+        /// <summary>先停止写入，再摘下并释放材质。取消打开和正常关闭共用这条路径。</summary>
+        private void ReleasePortal()
+        {
+            _portalClock?.Kill();
+            _portalClock = null;
+            if (_portalPaint == null)
+            {
+                return;
+            }
+            if (_portal != null)
+            {
+                _portal.material = _portalTemplate;
+            }
+            _portalPaint.Dispose();
+            _portalPaint = null;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>供开发态定帧。零到二十四秒定位并暂停，负一从原位置继续，关闭后自动恢复。</summary>
+        internal void PreviewPortal(float seconds)
+        {
+            if (_portalClock == null || !IsOpened || !(seconds == -1f || seconds >= 0f && seconds <= CycleSeconds))
+            {
+                throw new RevGMUsageException("请打开无尽选阵页，输入 0～24 秒定帧或 -1 继续。");
+            }
+            if (seconds == -1f)
+            {
+                _portalClock.Play();
+            }
+            else
+            {
+                _portalClock.Goto(seconds, false);
+            }
+        }
+#endif
+
         /// <summary>弹窗关闭：弹出收起（六章设置面板同款），播完才真正隐藏。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
@@ -79,6 +142,7 @@ namespace RevGame.Endless
         /// <summary>绑定棋阵光泽、续玩标题与全幅背景，关闭按钮跟随视口安全区的右上边缘。</summary>
         protected override void OnBindView()
         {
+            _portalTemplate = _portal.material;
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "resume", "close");
             RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, leftNodes: null, rightNodes: new[] { "close" },
                 topNodes: new[] { "close" }, bottomNodes: null, fullBleedPaths: new[] { "templeArt" });
@@ -297,11 +361,17 @@ namespace RevGame.Endless
             RevServices.GetRequired<GameFlow>().EnterEndless(0, NormalDifficulty, 1, resume: true, isolated: Isolated);
         }
 
-        /// <summary>退出入口时释放确认框及其点击遮挡。</summary>
+        /// <summary>退出入口时停止流彩，释放确认框及其点击遮挡。</summary>
         protected override void OnClose()
         {
+            ReleasePortal();
             _entryDialog?.Dispose();
             _entryDialog = null;
+        }
+        /// <summary>直接销毁或取消打开时，也要归还面板的流彩材质。</summary>
+        protected override void OnRelease()
+        {
+            ReleasePortal();
         }
         /// <summary>把返回操作交给 CloseSelf，复用无尽界面的原有处理。</summary>
         [RevButtonClick("close")] private void Back()
