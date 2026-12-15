@@ -96,6 +96,16 @@ namespace RevGame.Editor
                 throw new InvalidOperationException(error.InnerException?.ToString() ?? error.ToString());
             }
         }
+        /// <summary>只导入晨光棋院入口，保留其他对战页的布局与关联资源。</summary>
+        [RevAutomationAction("game.pvp.day-entry", Environment = "edit", Keys = new string[0], Description = "切分并装配晨光棋院横版菜单")]
+        public static object DayEntry(RevAutomationRequest request)
+        {
+            var builder = Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true);
+            string result = (string)builder.GetMethod("ImportDayEntry").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
+            return new Result { text = result };
+        }
+
         /// <summary>从 RevCLI 调用菜单和回放档案配方，避免连带重建场景或对局 HUD。</summary>
         [RevAutomationAction("game.pvp.menus", Environment = "edit", Keys = new string[0], Description = "重制对战菜单与回放档案")]
         public static object Menus(RevAutomationRequest request)

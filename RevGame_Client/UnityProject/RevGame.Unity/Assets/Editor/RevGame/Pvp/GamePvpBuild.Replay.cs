@@ -33,7 +33,7 @@ namespace RevGame.Editor
             const string tutorialArt = "PvpMenu/PvpGoTutorialButton";
             const string replayArt = "PvpMenu/PvpDuelReplayButton";
             // 保留左圈和两侧圆端，只伸缩无文字的纸面，避免不同入口宽度把图标压成椭圆。
-            var buttonBorder = new Vector4(142, 0, 62, 0);
+            var buttonBorder = new Vector4(386, 0, 166, 0);
             SetBorder(tutorialArt, buttonBorder, fullRect: true);
             SetBorder(replayArt, buttonBorder, fullRect: true);
             Menu("PvpEntryPanel", typeof(PvpEntryPanel), root =>

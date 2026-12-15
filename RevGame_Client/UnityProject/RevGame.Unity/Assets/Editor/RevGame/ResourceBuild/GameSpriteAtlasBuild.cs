@@ -177,6 +177,13 @@ namespace RevGame.Editor
                 .Distinct().OrderBy(p => p, StringComparer.Ordinal).ToArray();
         }
 
+        /// <summary>新增入口底图和返回键沿用已有的公共图集，不改变大厅的预热列表。</summary>
+        internal static void ConfigurePvpEntryAtlas()
+        {
+            const string name = "UIBattle";
+            ConfigureAtlas(name, CollectTextures().Where(path => GroupFor(path) == name).ToList());
+        }
+
         /// <summary>单独制作决斗 HUD 时只重装它使用的图集，其他进行中的资源组仍由各自配方负责。</summary>
         public static void ConfigureDuelHudAtlas()
         {

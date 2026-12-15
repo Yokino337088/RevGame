@@ -12,24 +12,27 @@ namespace RevGame.Pvp
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "PvpMenu", Mask = RevUIMaskMode.None)]
     public sealed class PvpEntryPanel : RevUIPanel
     {
-        /// <summary>让漩涡和教学询问的透明输入面覆盖屏幕，菜单与询问卡使用设备安全框。</summary>
+        /// <summary>晴昼原画铺满视口，横牌和教学询问保留在等比安全框里。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "local", "computer", "lan", "server", "agentSettings", "duelReplays",
                 "tutorialReplay", "back");
             BindTutorialChoice();
             SetEntryTitle("server", PvpServerPanel.PageTitle);
-            SetEntryTitle("lan", "局域网联机 · 同一 Wi-Fi");
-            SetEntryTitle("computer", "本地人机 · 离线练习");
-            SetEntryTitle("local", "本地双人 · 同一设备轮流下");
-            GameMobileLayout.EnableSafePanel(transform, "screenBackground",
-                "tutorialChoice/" + GameMobileLayout.ViewportVeil);
+            SetEntryTitle("lan", "局域网联机", "同一 Wi-Fi");
+            SetEntryTitle("computer", "本地人机", "离线练习");
+            SetEntryTitle("local", "本地双人", "同一设备轮流下");
+            GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[]
+            {
+                "screenBackground", "tutorialChoice/" + GameMobileLayout.ViewportVeil
+            });
         }
 
         /// <summary>为常规菜单说明各模式需要的连接和设备，首次教学询问仍沿用自己的文字。</summary>
-        private void SetEntryTitle(string path, string title)
+        private void SetEntryTitle(string path, string title, string detail = null)
         {
-            transform.Find(path).GetComponentInChildren<Text>(true).text = title;
+            Text label = transform.Find(path).GetComponentInChildren<Text>(true);
+            label.text = detail == null ? title : title + "\n<size=27><color=#263845>" + detail + "</color></size>";
         }
 
         /// <summary>入口的转场接单锁，防止连点打开两个页面。</summary>
@@ -87,9 +90,11 @@ namespace RevGame.Pvp
             RectTransform input = PvpTutorialControls.Rect(GameMobileLayout.ViewportVeil, choice, 0, 0, 1, 1);
             GameMobileLayout.ClearInputSurface(input.gameObject.AddComponent<Image>());
             var plate = Instantiate(transform.Find("background").GetComponent<Image>(), choice, false);
+            plate.enabled = true;
             PvpTutorialControls.SetRect(plate.rectTransform, .15f, .12f, .85f, .88f);
             RectTransform popup = plate.rectTransform;
             var heading = Instantiate(transform.Find("heading").GetComponent<Text>(), popup, false);
+            heading.fontSize = 43;
             PvpTutorialControls.SetRect(heading.rectTransform, .12f, .71f, .88f, .87f);
             heading.text = "开始九路围棋";
             var subtitle = Instantiate(transform.Find("subtitle").GetComponent<Text>(), popup, false);
@@ -101,11 +106,17 @@ namespace RevGame.Pvp
             PvpTutorialControls.Button("tutorialBeginner", computer, popup, "跟鸦鸦学", .25f, .43f, .75f, .56f, OpenTutorial);
             PvpTutorialControls.Button("tutorialExpert", local, popup, "直接选对战方式", .25f, .28f, .75f, .41f, ChooseExpert);
             PvpTutorialControls.Button("tutorialLater", back, popup, "返回大厅", .37f, .13f, .63f, .24f, Back);
-            // 返回仍沿用对战菜单底栏的位置，其余入口已在预制体中排好。
-            PvpTutorialControls.SetRect((RectTransform)back.transform, .075f, .085f, .235f, .171f);
+            // 询问卡较窄，复用横牌时把单行文案限制在两侧插画之间。
+            foreach (Text label in popup.GetComponentsInChildren<Text>(true))
+            {
+                if (label.transform.parent != popup)
+                {
+                    label.fontSize = 27;
+                }
+            }
             _menuContent = new[]
             {
-                transform.Find("background").gameObject, transform.Find("heading").gameObject,
+                transform.Find("titleTrim").gameObject, transform.Find("heading").gameObject,
                 transform.Find("subtitle").gameObject,
                 transform.Find("server").gameObject, transform.Find("lan").gameObject,
                 computer.gameObject, local.gameObject, transform.Find("agentSettings").gameObject, back.gameObject,

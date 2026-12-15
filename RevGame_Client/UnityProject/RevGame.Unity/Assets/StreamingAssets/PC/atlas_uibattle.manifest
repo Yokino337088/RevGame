@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3344196827
+CRC: 3824590542
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 077b1eec245e270286be5517a38ab57c
+    Hash: 457b1e65f721af5d53b81951344c4c9d
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 077b1eec245e270286be5517a38ab57c
+    Hash: 457b1e65f721af5d53b81951344c4c9d
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -22,6 +22,7 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Art/UI/PvpMenu/PvpLanButton.png
 - Assets/GameRes/Art/UI/UI_Setting_Background.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpDayPlate.png
 - Assets/GameRes/Art/UI/UI_Game_imgMobilityBK.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpMenuPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDuelChallenge.png
@@ -39,6 +40,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/PvpMatchButton.png
 - Assets/GameRes/Atlases/UIBattle.spriteatlasv2
 - Assets/GameRes/Art/UI/UI_Setting_Checkmark.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpDayBack.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpAgentButton.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDialogPlate.png

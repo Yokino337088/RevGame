@@ -176,6 +176,10 @@ namespace RevGame.Editor
                     control.anchorMax = origin + control.anchorMax * MenuPlateRatio;
                     control.offsetMin = control.offsetMax = Vector2.zero;
                 }
+                if (panelType == typeof(PvpEntryPanel))
+                {
+                    StyleDayEntry(root.transform);
+                }
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Pvp/Menu/" + name + ".prefab");
             }
             finally
