@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 853167062
+CRC: 4205134863
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 74836169e02aeb25fa94ef8292134deb
+    Hash: 8af748071a4b8555ebbc2db9f4c14169
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 74836169e02aeb25fa94ef8292134deb
+    Hash: 8af748071a4b8555ebbc2db9f4c14169
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,10 +20,17 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestSave.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestClose.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceFill.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessPause.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessSanctuaryPlate.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestGarden.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestOn.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceTrack.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestResume.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestFinish.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessRestOff.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessAction.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessChoiceRow.png
 - Assets/GameRes/Atlases/EndlessMenu.spriteatlasv2

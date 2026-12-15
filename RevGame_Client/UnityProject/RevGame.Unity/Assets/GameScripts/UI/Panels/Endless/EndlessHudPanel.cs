@@ -58,7 +58,11 @@ namespace RevGame.Endless
         /// <summary>现有预制体上的共用弹层节点。装配时把它交给节点级 Part。</summary>
         [RevBind("modal")] private GameObject _modal;
 
-        /// <summary>本 HUD 装配的模态内容，承接暂停、升级、事件、巡回和结算。</summary>
+        /// <summary>原三选一面板保留升级、事件、巡回和结算的图文布局。</summary>
+        private EndlessRunModalPart _choiceModal;
+        /// <summary>暂停菜单与其它弹层沿用同一套操作编号，单独持有插画和震屏开关。</summary>
+        private EndlessRunModalPart _pauseModal;
+        /// <summary>当前唯一接收选择、返回键和遮挡判定的弹层。</summary>
         private EndlessRunModalPart _runModal;
         /// <summary>右上角横幅：自动获得的升级 / 自动处理的事件用它弹一句话，2.8 秒后自己收起，不打断战斗。</summary>
         [RevBind("banner")] private GameObject _banner;
@@ -183,7 +187,7 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .15f, onDone, owner: this);
         }
-        /// <summary>绑定安全区、手牌和模态节点，三地的转场沿全屏锚点覆盖安全框外的区域。</summary>
+        /// <summary>绑定安全区、手牌和两套弹层。旧资源包未提供暂停插画时保留原来的暂停入口。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "pause");
@@ -195,7 +199,12 @@ namespace RevGame.Endless
                 bottomNodes: new[] { "bottom", "tip", "start" }, fullBleedPaths: new[] { "landscapeCurtain" });
             _heartImage = _heartFill.GetComponent<Image>();
             _top = (RectTransform)transform.Find("top");
-            _runModal = RevUIPart.Attach<EndlessRunModalPart>(this, _modal);
+            _choiceModal = RevUIPart.Attach<EndlessRunModalPart>(this, _modal);
+            Transform pauseMenu = transform.Find("pauseMenu");
+            _pauseModal = pauseMenu != null
+                ? RevUIPart.Attach<EndlessRunModalPart>(this, pauseMenu.gameObject)
+                : _choiceModal;
+            _runModal = _choiceModal;
             _levelRect = (RectTransform)transform.Find("level");
             _tipRect = (RectTransform)_tip.transform;
             _bossRect = (RectTransform)_boss.transform;
@@ -540,7 +549,7 @@ namespace RevGame.Endless
             Show(_boon, false);
             _boonRect.localScale = Vector3.one;
         }
-        /// <summary>阶段或保存结果变化时刷新编号选项。暂停开关单独更新，原有操作一直可点击。</summary>
+        /// <summary>阶段切换时先隐藏上一套弹层及其点击面。暂停开关只刷新状态，不重播按钮动画。</summary>
         private void RefreshModal(EndlessRun run)
         {
             bool modal = run.phase == EndlessPhase.Upgrade || run.phase == EndlessPhase.Event || run.phase == EndlessPhase.Circuit || run.phase == EndlessPhase.Paused || run.phase == EndlessPhase.Result;
@@ -548,6 +557,12 @@ namespace RevGame.Endless
             {
                 _runModal.Hide();
                 return;
+            }
+            EndlessRunModalPart nextModal = run.phase == EndlessPhase.Paused ? _pauseModal : _choiceModal;
+            if (_runModal != nextModal)
+            {
+                _runModal.Hide();
+                _runModal = nextModal;
             }
             var stamp = (run.phase, run.choices[0], run.choices[1], run.choices[2], run.eventKind, run.circuit,
                 run.rerolls, run.level, run.score, run.kills + run.invaderKills, run.bossKills,
@@ -599,7 +614,8 @@ namespace RevGame.Endless
                 string summary = Service.RunSavePending ? "存档未写入 · 可重试保存"
                     : Service.RecordSavePending ? "战绩未写入 · 结算时会重试"
                     : run.scoreStopped ? "本局已停止新增计分" : BuildSummary(run);
-                title = "已暂停\n" + summary;
+                // 新画稿把固定标题和可变祝福分行排版，旧包仍需合并显示。
+                title = _pauseModal == _choiceModal ? "已暂停\n" + summary : summary;
                 left = run.previousPhase switch
                 {
                     EndlessPhase.Formation => "继续布阵",
@@ -625,16 +641,30 @@ namespace RevGame.Endless
                 canResume: run.phase == EndlessPhase.Paused,
                 screenShake: run.shake);
         }
-        /// <summary>把已有的祝福拼成一行，放在暂停页。战斗时不占屏幕，想看的时候暂停看。</summary>
+        /// <summary>暂停时显示已有祝福。第五项出现后在第三项后换行，避免分隔点或等级被单独挤到下一行。</summary>
         private string BuildSummary(EndlessRun run)
         {
             _text.Clear();
+            int total = 0;
             for (int i = 0; i < 6; i++)
             {
                 if (run.mains[i] > 0)
                 {
-                    _text.Append(_text.Length > 0 ? " · " : "");
+                    total++;
+                }
+            }
+            int count = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                if (run.mains[i] > 0)
+                {
+                    if (count > 0)
+                    {
+                        bool newLine = total > 4 && count == 3 && _pauseModal != _choiceModal;
+                        _text.Append(newLine ? "\n" : " · ");
+                    }
                     _text.Append(run.evolved[i] ? EndlessConfig.Route(i).Evolution : EndlessConfig.Route(i).Blessing + " Lv" + run.mains[i]);
+                    count++;
                 }
             }
             return _text.Length > 0 ? _text.ToString() : "还没有祝福";

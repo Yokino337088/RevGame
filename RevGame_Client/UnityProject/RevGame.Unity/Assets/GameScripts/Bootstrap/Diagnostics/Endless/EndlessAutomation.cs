@@ -17,6 +17,8 @@ namespace RevGame.Endless
         private const string Empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
         /// <summary>在隔离无尽局的暂停页验收开关，注册和注销使用同一个完整命令名。</summary>
         private const string ScreenShakeCommand = "无尽/屏幕抖动";
+        /// <summary>只读查看实际渲染的按钮和滑块，不更改暂停或存档状态。</summary>
+        private const string PauseViewCommand = "无尽/暂停界面";
         /// <summary>供诊断用例执行业务操作和读取状态的服务引用。</summary>
         private static EndlessService Service
         {
@@ -25,9 +27,10 @@ namespace RevGame.Endless
                 return RevServices.GetRequired<EndlessService>();
             }
         }
-        /// <summary>启动时登记正式无尽入口、隔离暂停开关及规则检查。退出时统一注销。</summary>
+        /// <summary>启动时登记无尽入口、暂停界面查询、隔离震屏开关及规则检查。退出时统一注销。</summary>
         public static void Register()
         {
+            RevGM.Register(PauseViewCommand, "只读查看暂停界面是否显示、三个按钮文字和屏幕抖动滑块", args => PauseView());
             RevGM.Register("无尽/进入测试局", "从大厅经正式流程进入固定种子隔离无尽局", args =>
             {
                 if (!RevServices.GetRequired<GameFlow>().EnterEndless(0, 0, 1101, false, true))
@@ -312,7 +315,23 @@ namespace RevGame.Endless
                 ["selectedCard"] = run?.selectedCard ?? -1, ["selectedUnit"] = run?.selectedUnit ?? -1
             };
         }
-        /// <summary>撤销本模块登记的运行时动作和 GM，退出开发会话不保留旧入口。</summary>
+        /// <summary>从实际 HUD 取值，避免把模型已经暂停误报为画面已经出现。</summary>
+        public static string PauseView()
+        {
+            Transform menu = RevUI.Get<EndlessHudPanel>()?.transform.Find("pauseMenu");
+            if (menu == null || !menu.gameObject.activeInHierarchy)
+            {
+                return "visible=false";
+            }
+            return "visible=true,summary=" + menu.Find("title").GetComponent<Text>().text
+                + ",resume=" + menu.Find("choice0/label").GetComponent<Text>().text
+                + ",save=" + menu.Find("choice1/label").GetComponent<Text>().text
+                + ",finish=" + menu.Find("choice2/label").GetComponent<Text>().text
+                + ",on=" + menu.Find("reroll/on").gameObject.activeInHierarchy
+                + ",off=" + menu.Find("reroll/off").gameObject.activeInHierarchy;
+        }
+
+        /// <summary>撤销本模块登记的运行时动作、暂停界面查询和 GM，退出开发会话不保留旧入口。</summary>
         public static void Unregister()
         {
             EndlessDragInput.Cancel();
@@ -320,6 +339,7 @@ namespace RevGame.Endless
             RevGM.Unregister("无尽/进入测试局");
             RevGM.Unregister("无尽/继续测试局");
             RevGM.Unregister(ScreenShakeCommand);
+            RevGM.Unregister(PauseViewCommand);
         }
         /// <summary>返回诊断用例的已接单结果。</summary>
         private static object Accepted(bool value)

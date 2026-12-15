@@ -23,7 +23,7 @@ namespace RevGame.Endless
         ToggleScreenShake
     }
 
-    /// <summary>无尽 HUD 内的共用内容。暂停、升级、事件、巡回和结算共用现有节点与动效。</summary>
+    /// <summary>暂停和三选一弹层各自绑定独立的节点，复用按钮命令、弹出动画与返回逻辑。</summary>
     internal sealed class EndlessRunModalPart : RevUIPart
     {
         /// <summary>由 HUD 选好的阶段标题或状态说明。</summary>
@@ -53,6 +53,11 @@ namespace RevGame.Endless
         /// <summary>底部辅助按钮的文字，暂停时直接显示屏幕抖动的当前状态。</summary>
         [RevBind("reroll/label")] private Text _secondaryText;
 
+        /// <summary>暂停专用的右位勾选滑块。升级页和旧版资源没有这个节点。</summary>
+        private Transform _shakeOn;
+        /// <summary>暂停专用的左位关闭滑块，和开启图互斥显示。</summary>
+        private Transform _shakeOff;
+
         /// <summary>仅暂停页允许关闭按钮和框架返回键。</summary>
         [RevBind("modalClose")] private GameObject _close;
 
@@ -65,11 +70,14 @@ namespace RevGame.Endless
         /// <summary>最近一次同步通知宿主的玩家意图。</summary>
         public EndlessModalCommand RequestedCommand { get; private set; }
 
-        /// <summary>在内容后方创建透明点击面。暂停与升级共用此层，框外画面仍然可见。</summary>
+        /// <summary>装配时缓存可选的震屏图标，并为每套弹层建立独立的透明点击面。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "choice0", "choice1", "choice2", "reroll", "modalClose");
-            _inputSurface = new GameObject("runModalInput", typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
+            _shakeOn = _secondary.transform.Find("on");
+            _shakeOff = _secondary.transform.Find("off");
+            _inputSurface = new GameObject(_shakeOn != null ? "pauseMenuInput" : "runModalInput",
+                typeof(RectTransform), typeof(Image)) { layer = gameObject.layer };
             var image = _inputSurface.GetComponent<Image>();
             image.rectTransform.SetParent(transform.parent, false);
             GameMobileLayout.StretchToParent(image.rectTransform);
@@ -116,9 +124,18 @@ namespace RevGame.Endless
             _close.SetActive(canResume);
         }
 
-        /// <summary>只更新暂停页的开关文字，避免每次切换都重播三项操作的入场动画。</summary>
+        /// <summary>只在震屏状态变化时切换图标；没有滑块的旧版面板仍用文字指示状态。</summary>
         public void SetScreenShakeLabel(bool enabled)
         {
+            if (_shakeOn != null && _shakeOff != null)
+            {
+                if (_shakeOn.gameObject.activeSelf != enabled)
+                {
+                    _shakeOn.gameObject.SetActive(enabled);
+                    _shakeOff.gameObject.SetActive(!enabled);
+                }
+                return;
+            }
             string label = enabled ? "屏幕抖动：开启" : "屏幕抖动：关闭";
             if (_secondaryText.text != label)
             {

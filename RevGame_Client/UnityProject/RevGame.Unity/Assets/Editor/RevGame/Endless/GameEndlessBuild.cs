@@ -218,7 +218,7 @@ namespace RevGame.Editor
         ///   顶部条（y≥87%）：中间奶油色长条 = 棋心血量 + 时间 + 击杀，下方细线 = 经验条，左侧小木牌 = 等级，右上角齿轮 = 暂停；
         ///   左上角（领主在场时）：深色小面板 = 领主名字 + 血条；
         ///   底部条（y≤15%）：中间一排木纹手牌，左下角深色面板 = 一句提示，右下角棕色按钮 = 开战。
-        /// 弹窗（升级/事件/暂停/结算）出现时战斗已暂停。局部配方套用浅色底板和由上到下的操作按钮。
+        /// 暂停使用云庭沙漏，升级、事件与结算保留圣坛底板。两套界面均按从上到下的顺序提交操作。
         ///
         /// 【素材】全部是用户指定的项目原图：UI_achieveItem_imgBK（奶油长条）、UI_Buy_btnClose（圆形叉）、
         /// UI_Tip_imgBK（深色面板）、UI_Tavern_imgBK（木纹竖卡）、UI_Tavern_btnClose（棕色圆角按钮）。
@@ -527,9 +527,10 @@ namespace RevGame.Editor
             preview.raycastTarget = false;
         }
 
-        /// <summary>升级与暂停共用一列三行。保留按钮编号，从上到下仍然提交 0、1、2。</summary>
+        /// <summary>完整重建与局部更新都保留暂停专用画稿，旧弹层继续用原三行布局。</summary>
         internal static void ConfigureModalArt(Transform root)
         {
+            ConfigurePauseMenu(root);
             Transform modal = root.Find("modal");
             GameCombatUiBuild.ApplyArt(modal.GetComponent<Image>(), "EndlessMenu/EndlessSanctuaryPlate", true);
             var title = modal.Find("title").GetComponent<Text>();

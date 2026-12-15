@@ -347,6 +347,13 @@ Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessExperienceFill|atlas_endlessmenu|EndlessExperienceFill
 Art/UI/EndlessMenu/EndlessExperienceTrack|atlas_endlessmenu|EndlessExperienceTrack
 Art/UI/EndlessMenu/EndlessPause|atlas_endlessmenu|EndlessPause
+Art/UI/EndlessMenu/EndlessRestClose|atlas_endlessmenu|EndlessRestClose
+Art/UI/EndlessMenu/EndlessRestFinish|atlas_endlessmenu|EndlessRestFinish
+Art/UI/EndlessMenu/EndlessRestGarden|atlas_endlessmenu|EndlessRestGarden
+Art/UI/EndlessMenu/EndlessRestOff|atlas_endlessmenu|EndlessRestOff
+Art/UI/EndlessMenu/EndlessRestOn|atlas_endlessmenu|EndlessRestOn
+Art/UI/EndlessMenu/EndlessRestResume|atlas_endlessmenu|EndlessRestResume
+Art/UI/EndlessMenu/EndlessRestSave|atlas_endlessmenu|EndlessRestSave
 Art/UI/EndlessMenu/EndlessSanctuaryPlate|atlas_endlessmenu|EndlessSanctuaryPlate
 Art/UI/Gal/GalControlsSheet|atlas_uigalcottage|GalControlsSheet
 Art/UI/Loading/LoadingPortalBackdrop|ui_loading|LoadingPortalBackdrop

@@ -86,8 +86,8 @@ namespace RevGame.Editor
             ImportPaperSprite("PvpMenu/" + name, bytes, footer ? new Vector4(386, 0, 166, 0) : Vector4.zero);
         }
 
-        /// <summary>按各自图集目录写入晨光棋院原图，保留 GUID，小图可单独限制导入长边。</summary>
-        private static void ImportPaperSprite(string relativeName, byte[] bytes, Vector4 border, int sizeLimit = 0)
+        /// <summary>对战与无尽共用晨光棋院的单图导入设置。按各自图集目录写入，保留 GUID 并限制导入长边。</summary>
+        internal static void ImportPaperSprite(string relativeName, byte[] bytes, Vector4 border, int sizeLimit = 0)
         {
             string path = "Assets/GameRes/Art/UI/" + relativeName + ".png";
             File.WriteAllBytes(path, bytes);

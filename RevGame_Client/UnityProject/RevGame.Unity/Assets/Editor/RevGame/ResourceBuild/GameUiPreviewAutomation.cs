@@ -44,18 +44,26 @@ namespace RevGame.Editor
             return PreviewType.GetMethod("Audit").Invoke(null, null);
         }
 
+        /// <summary>普通预览保留设计分辨率与编辑器补图选项。</summary>
         [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain" }, Description = "离屏渲染 UI 预制体；plain=true 查看未经编辑态补图的原始画面")]
         public static object Capture(RevAutomationRequest request)
         {
             Args args = JsonUtility.FromJson<Args>(request.payloadJson);
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(args.prefab);
+            return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, null);
+        }
+
+        /// <summary>复用隔离相机和画布。专用配方只能在预览副本上摆放示例状态，结束后关闭临时场景。</summary>
+        internal static object CapturePrefab(string path, string output, int width, int height, bool plain, Action<GameObject> prepare)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (prefab == null)
             {
-                throw new InvalidOperationException("预制体不存在：" + args.prefab);
+                throw new InvalidOperationException("预制体不存在：" + path);
             }
-            const int width = 1920, height = 1080;
             Scene scene = EditorSceneManager.NewPreviewScene();
             var texture = new RenderTexture(width, height, 24);
+            RenderTexture previous = RenderTexture.active;
+            Texture2D pixels = null;
             try
             {
                 var cameraObject = new GameObject("预览相机", typeof(Camera));
@@ -74,7 +82,7 @@ namespace RevGame.Editor
                 canvas.planeDistance = 10;
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 instance.transform.SetParent(canvasObject.transform, false);
-                using IDisposable preview = args.plain ? null : (IDisposable)PreviewType.GetMethod("Attach").Invoke(null, new object[] { args.prefab, instance });
+                using IDisposable preview = plain ? null : (IDisposable)PreviewType.GetMethod("Attach").Invoke(null, new object[] { path, instance });
                 var rect = instance.transform as RectTransform;
                 if (rect != null)
                 {
@@ -82,24 +90,31 @@ namespace RevGame.Editor
                     rect.anchorMax = Vector2.one;
                     rect.offsetMin = rect.offsetMax = Vector2.zero;
                 }
+                if (prepare != null)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    prepare(instance);
+                }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
-                RenderTexture previous = RenderTexture.active;
                 RenderTexture.active = texture;
-                var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+                pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
                 pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 pixels.Apply();
-                RenderTexture.active = previous;
-                Directory.CreateDirectory(Path.GetDirectoryName(args.output));
-                File.WriteAllBytes(args.output, pixels.EncodeToPNG());
-                UnityEngine.Object.DestroyImmediate(pixels);
+                Directory.CreateDirectory(Path.GetDirectoryName(output));
+                File.WriteAllBytes(output, pixels.EncodeToPNG());
             }
             finally
             {
+                RenderTexture.active = previous;
+                if (pixels != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(pixels);
+                }
                 EditorSceneManager.ClosePreviewScene(scene);
                 UnityEngine.Object.DestroyImmediate(texture);
             }
-            return new Result { output = args.output, width = width, height = height };
+            return new Result { output = output, width = width, height = height };
         }
     }
 }
