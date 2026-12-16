@@ -5,6 +5,11 @@ name: RevGame GameCI Android 手动出包
 on:
   # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    inputs:
+      offline_android:
+        description: 'Android 全资源离线压缩（首次启动本地转码，关闭时沿用普通包）'
+        type: boolean
+        default: false
 
 # 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
@@ -34,6 +39,7 @@ jobs:
     with:
       # 把共享 GameCI 出包或预热的目标固定为 android。
       platform: android
+      offline_android: ${{ inputs.offline_android }}
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
       # 注入 GameCI 激活 Unity 时使用的许可证内容。

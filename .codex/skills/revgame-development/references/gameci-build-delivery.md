@@ -12,6 +12,22 @@
 
 规则检查和 PR 脚本编译走原 CI。测试包构建启用项目的自动化和帧时间能力，正式包用各自的发布配置。WebGL 产物含浏览器入口、Wasm、构建报告及 WebGL AB。用户手动启动 WebGL 正式包后，验包通过会自动更新 `gh-pages` 并核对试玩站。 [WebGL 交付](webgl-delivery.md)
 
+## Android 全资源离线压缩（可选）
+
+在 Android 测试包、Android 正式包或全平台总出包的 Run workflow 中勾选 `offline_android`。默认不勾选，导入预热、自动补 AB 和其它平台沿用原流程。只用工作流选择的同版 Android AB。不得把离线副本覆盖回仓库的 StreamingAssets。
+
+- 勾选后先查入库 SHA-256，再在临时检出中重封装。加载页及递归依赖保留原格式。核对展开节点、内容字节及 CRC 后才替换交付目录。候选不可用且原始资源复验通过时回退普通包，注意 Actions 警告。最终 APK 仍按实际交付清单逐项验文件、摘要、架构、包名和签名，任何不一致都不能发布。看验包步骤摘要获取 APK 实际字节数，100 MB 为告警线。
+- 显式委托本机资源校验时可从仓库根使用下列入口。输出目录必须尚不存在，只做离线 AB 校验，不创建 Player。预览完成看 `passed=true`、`verified=total` 且 `error` 为空。
+- 受托验证 Android 设备时先离线冷启动再重启，执行无参数 GM `资源/离线首包状态`。首次转换与后续复用分开看，`ready` 且 `active=total` 表示整套缓存已接管，`fallback` 表示继续读取安装包。清理只针对本次离线缓存，禁止删除存档。
+
+```powershell
+$project = "RevGame_Client/UnityProject/RevGame.Unity"
+$cli = "RevGame_Client/UnityProject/Revolution.RevCLI"
+python -B "$cli/revautomation/offline_bundle.py" "$project/Assets/StreamingAssets/Android" "$project/Library/RevOfflinePreview/Android" --keep ui_loading
+python "$cli/rev.py" --project $project --mode live call revab.offline-preview
+python "$cli/rev.py" --project $project --mode live call revab.offline-status
+```
+
 ## 从提交验到最终下载包
 
 1. 推送源码、源资产和已验收的本机平台 AB。GameCI 使用所选提交里的目标平台 AB。从包含该平台同版资源的提交出包，先核对 `Assets/StreamingAssets/<平台>` 的版本、构建清单和 SHA-256。

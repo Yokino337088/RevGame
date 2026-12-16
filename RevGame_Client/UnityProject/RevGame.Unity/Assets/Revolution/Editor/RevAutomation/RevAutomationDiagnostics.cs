@@ -119,6 +119,47 @@ namespace Revolution.Editor
             }
         }
 
+        /// <summary>批处理的 Unity 进程由工单结束驱动退出。让进程存活到真实编译结束，跨域只恢复等待。</summary>
+        internal sealed class BatchCompilation : RevAutomationOperation
+        {
+            /// <summary>当前会话已发起的单个重编请求。只保留到完成或取消。</summary>
+            private const string Started = "Revolution.BatchCompilation.Started";
+            /// <summary>回执必须与此请求和当前 Unity 进程同时匹配。</summary>
+            private readonly RevAutomationRequest _request;
+
+            /// <summary>只在首个脚本域请求重编。恢复时复用同一 ID，不重复提交。</summary>
+            internal BatchCompilation(RevAutomationRequest request)
+            {
+                _request = request;
+                if (SessionState.GetString(Started, "") != request.id)
+                {
+                    RequestCompilation(request.id);
+                    SessionState.SetString(Started, request.id);
+                }
+            }
+
+            /// <summary>空闲不等于完成。只有编译结束事件写下了本工单的诊断才能交回结果。</summary>
+            public override bool Tick()
+            {
+                if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+                {
+                    return false;
+                }
+                var result = (CompilationResult)Compilation(_request);
+                if (result.sessionId != RevAutomationBridge.SessionId || result.requestId != _request.id || !result.finished || result.compiling)
+                {
+                    return false;
+                }
+                Result = result;
+                Success = !result.failed;
+                Message = Success ? "批处理完整重编译已完成。" : "批处理完整重编译失败，请检查 messages。";
+                return true;
+            }
+
+            /// <summary>成功、失败、超时或取消走同一清理路径。</summary>
+            public override void Dispose() => SessionState.EraseString(Started);
+        }
+
         /// <summary>把真实的编译事件结果写到 Library，供域重载后的桥接读取。</summary>
         private static void SaveCompilation(bool compiling)
         {

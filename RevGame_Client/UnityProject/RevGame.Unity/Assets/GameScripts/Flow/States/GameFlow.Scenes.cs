@@ -318,6 +318,12 @@ namespace RevGame.Flow
                     }
                     if (!_startupComplete)
                     {
+                        // 加载遮罩与其依赖保持原格式。只在首次读表前准备本地缓存，开战后不再转码。
+                        if (Application.platform == RuntimePlatform.Android)
+                        {
+                            await RevOfflineBundles.PrepareAndroidAsync(ReportOfflineProgress, _flowCancellation.Token);
+                            ThrowIfDisposed();
+                        }
                         await LoadStartupDataAsync();
                     }
                     await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(
@@ -503,6 +509,12 @@ namespace RevGame.Flow
             ThrowIfDisposed();
             _startupComplete = true;
         }
+        /// <summary>转码进度占用首屏遮罩和首次预载之间的区间，百分比表示已准备的包数占比。</summary>
+        private void ReportOfflineProgress(float value)
+        {
+            Report(Mathf.Lerp(.02f, .15f, value), $"正在准备本地资源 {Mathf.RoundToInt(value * 100)}%");
+        }
+
         /// <summary>声明冷启动配置依赖，框架处理跨帧等待、缺项和失败回收。</summary>
         private async RevTask LoadGameConfigAsync()
         {

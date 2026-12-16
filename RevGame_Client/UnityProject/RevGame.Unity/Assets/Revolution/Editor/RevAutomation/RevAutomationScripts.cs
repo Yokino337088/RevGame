@@ -129,10 +129,15 @@ namespace Revolution.Editor
             return RevAutomationEditorModel.Describe(component);
         }
 
-        /// <summary>请求完整重编译。回执表示接单，完成后用相同工单 ID 核对诊断。</summary>
-        [RevAutomationAction("editor.recompile", Environment = "edit", Keys = new string[0], Description = "编辑态清理脚本编译缓存并重编全部脚本；用 editor.wait 和 editor.compilation 核对本次工单")]
+        /// <summary>请求完整重编译。在线回执表示接单，批处理需要等待相同工单的终态再退出。</summary>
+        [RevAutomationAction("editor.recompile", Environment = "edit", ResumeAfterReload = true, Keys = new string[0], Description = "编辑态清理脚本编译缓存并重编全部脚本；用 editor.wait 和 editor.compilation 核对本次工单")]
         public static object Recompile(RevAutomationRequest request)
         {
+            if (Application.isBatchMode)
+            {
+                // 跨域后只恢复等待。不能在新域再次触发清缓存和脚本重编。
+                return new RevAutomationDiagnostics.BatchCompilation(request);
+            }
             RevAutomationDiagnostics.RequestCompilation(request.id);
             return new RevAutomationActions.RevAutomationText("已请求完整重编译；等 editor.wait，再核对 editor.compilation 的 requestId、finished 和错误。");
         }

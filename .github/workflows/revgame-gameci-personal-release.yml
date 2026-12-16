@@ -15,6 +15,11 @@ on:
         required: true
         # 用字符串接收固定的目标名或提交 SHA。
         type: string
+      # 只有显式勾选的 Android Player 使用临时离线副本，预热和其它平台不变。
+      offline_android:
+        description: 保留入库 AB，出包检出使用无损离线交付副本
+        type: boolean
+        default: false
       # 让调用方选择只执行实际导入验证及缓存预热。
       import_only:
         # 说明此参数的作用和操作者可填的范围。
@@ -139,7 +144,7 @@ jobs:
         # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。
         id: prepare
         # 核对当前目标的已提交 AB 并临时隔离其它平台的资源。
-        run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }}
+        run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }} ${{ inputs.offline_android && inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
 
       # 计算精确资产键和导入兼容前缀。
       - name: 计算 Unity 导入缓存键
@@ -150,7 +155,8 @@ jobs:
         env:
           # 将出包和预热实际使用的平台与镜像传给共用工具。
           REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
-          REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}
+          # 只隔离缓存键，不改变实际 Unity 镜像与原有三平台预热键。
+          REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}${{ inputs.offline_android && inputs.platform == 'android' && !inputs.import_only && '-offline-v1' || '' }}
           # 保留完整旧指纹供已有 v2 缓存迁移时回退。
           REVGAME_LEGACY_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
         # 与 AB 工作流共用三端导入配置指纹。

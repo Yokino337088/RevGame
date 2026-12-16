@@ -43,7 +43,7 @@ def streaming_root():
     return streaming
 
 
-def prepare(build_target, platform):
+def prepare(build_target, platform, offline=False):
     """验收检出里的目标 AB，记录摘要，再隔离其它平台并安装本次 Editor 入口。"""
     streaming = streaming_root()
     selected = streaming / platform
@@ -62,9 +62,15 @@ def prepare(build_target, platform):
                 raise ValueError(f"非目标 StreamingAssets 路径异常 {item.name}。")
             item.rename(saved)
     release.assert_selected_streaming(streaming, platform)
+    inventory = {"target": build_target, "files": expected}
+    if offline and platform == "Android":
+        import offline_delivery
+        delivery = offline_delivery.stage(streaming, STASH, expected)
+        if delivery is not None:
+            inventory.update(sourceFiles=expected, files=delivery)
     with (STASH / INVENTORY_NAME).open("x", encoding="utf-8") as receipt:
-        json.dump({"target": build_target, "files": expected}, receipt)
-    print(f"本轮直接使用检出中的 {platform} AB，已核对 {len(expected)} 个清单文件。")
+        json.dump(inventory, receipt)
+    print(f"已核对检出中的 {platform} AB，共 {len(expected)} 个清单文件。")
     version = release.PROJECT / "ProjectSettings/ProjectVersion.txt"
     version.write_text("m_EditorVersion: 2022.3.15f1\nm_EditorVersionWithRevision: 2022.3.15f1 (b58023a2b463)\n",
                        encoding="utf-8")
@@ -80,6 +86,9 @@ def restore():
     KEYSTORE.unlink(missing_ok=True)
     ENTRY.unlink(missing_ok=True)
     ENTRY.with_suffix(".cs.meta").unlink(missing_ok=True)
+    if (STASH / "offline").exists():
+        import offline_delivery
+        offline_delivery.restore(streaming, STASH)
     (STASH / INVENTORY_NAME).unlink(missing_ok=True)
     for item in sorted(STASH.iterdir()):
         destination = streaming / item.name
@@ -99,6 +108,11 @@ def verify(target, build_target, platform, test_package=False):
     expected = receipt["files"]
     if receipt["target"] != build_target or release.bundle_inventory(streaming, build_target, platform) != expected:
         raise ValueError("目标 AB 在 Player 构建期间发生变化，请检查本次出包检出。")
+    if "sourceFiles" in receipt:
+        if target != "android":
+            raise ValueError("离线封装只支持 Android")
+        import offline_delivery
+        saved_bytes = offline_delivery.verify(streaming, STASH, receipt)
     output = release.REPO / "build" / build_target
     report = json.loads((output / "rev-build.json").read_text(encoding="utf-8-sig"))
     # WebGL 正式包也编入按需页内桥，其他正式 Player 沿用自己的发布配置。
@@ -142,6 +156,18 @@ def verify(target, build_target, platform, test_package=False):
         if not cert:
             raise ValueError("Android APK 缺少可核对的签名证书。")
         print(f"签名证书 SHA-256 {cert.group(1)}")
+        if "sourceFiles" in receipt:
+            # 包体预算不改变原有版本、签名和验包门禁；分别公开资源节省量与最终 APK 大小。
+            size = apk.stat().st_size
+            label = "测试包" if test_package else "正式包"
+            result = (f"Android 离线{label}签名 APK {size:,} 字节（{size / 1_000_000:.2f} MB），"
+                      f"业务 AB 共节省 {saved_bytes:,} 字节。")
+            print(result)
+            if size >= 100_000_000:
+                print("::warning::完整离线包尚未达到 100 MB 目标，未删减任何资源。")
+            if os.environ.get("GITHUB_STEP_SUMMARY"):
+                with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+                    print(result, file=summary)
     print(f"{target} IL2CPP 验包通过，核对 {len(expected)} 个 {platform} AB 清单文件。")
 
 
@@ -151,11 +177,12 @@ def main():
     parser.add_argument("operation", choices=("prepare", "verify", "restore"))
     parser.add_argument("--target", choices=GAMECI_TARGETS, required=True)
     parser.add_argument("--test-package", action="store_true", help="按带自动化和帧时采样的测试包验收")
+    parser.add_argument("--offline", action="store_true", help="仅 Android 手动出包启用完整离线封装")
     args = parser.parse_args()
     require_checkout()
     _, build_target, platform = GAMECI_TARGETS[args.target]
     if args.operation == "prepare":
-        prepare(build_target, platform)
+        prepare(build_target, platform, args.offline)
     elif args.operation == "verify":
         verify(args.target, build_target, platform, args.test_package)
     else:
