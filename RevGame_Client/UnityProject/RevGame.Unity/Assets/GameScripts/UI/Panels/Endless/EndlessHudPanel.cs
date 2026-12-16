@@ -281,6 +281,8 @@ namespace RevGame.Endless
             }
             // 图集预载不等于池预制体里的 Sprite 已经绑定。揭幕前借一份，避免第一轮齐射同时冷读。
             await PrepareFeedbackAsync(version);
+            // 冷资源已交还对象池；只在接下来的整备帧补齐首轮用量，不延长揭幕等待。
+            _arena.ScheduleFeedbackWarmup(Service.Run);
             RefreshView();
             progress?.Invoke(1f);
             await RevTask.Yield();

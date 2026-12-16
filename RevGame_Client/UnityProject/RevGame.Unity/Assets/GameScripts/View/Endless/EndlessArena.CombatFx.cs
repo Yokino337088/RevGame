@@ -111,6 +111,120 @@ namespace RevGame.Endless
 
         /// <summary>特效挂点，缩放 1/1.15，见文件头说明。随竞技场一起复用，只创建一次。</summary>
         private Transform _fxRoot;
+        /// <summary>整备期间同时借出多个实例，避免反复预热同一个对象。退出和提前开战时全部归还。</summary>
+        private readonly Component[] _warmFeedback = new Component[MaxProjectiles + MaxCorpses + MaxHordeBirths];
+        /// <summary>先准备弹道，余下的槽位给敌人出生和溶解共用的棋子视图。</summary>
+        private int _warmEffectCount;
+        /// <summary>目标数为零表示停止借用，剩余实例按帧归还。</summary>
+        private int _warmTarget;
+        /// <summary>当前由预热流程暂借的数量，不计入真实战斗表现。</summary>
+        private int _warmHeld;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本局实际同时借到的最大数量，便于区分完整预热和提前开战。</summary>
+        private int _warmPeak;
+        /// <summary>最重一批预热的墙钟毫秒数，包含借出或归还。</summary>
+        private double _warmMaxMs;
+#endif
+
+        /// <summary>只安排入场后的第一次整备。沿用机型和低特效额度，不扩大共享池容量。</summary>
+        internal void ScheduleFeedbackWarmup(EndlessRun run)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _warmPeak = 0;
+            _warmMaxMs = 0;
+#endif
+            _warmTarget = 0;
+            if (run == null || run.phase != EndlessPhase.Formation)
+            {
+                return;
+            }
+            int budget = OrdinaryProjectileCapacity(run.lowEffects);
+            _warmEffectCount = Mathf.Min(budget, RevPool.MaxIdlePerPool);
+            // 出生和溶解可能同帧交叠。240 敌首波实测最多额外借用 36 份，低档按弹道比例缩减。
+            int pieces = Mathf.Min(36, MaxHordeBirths + MaxCorpses) * budget / MaxProjectiles;
+            _warmTarget = _warmEffectCount + Mathf.Min(pieces, RevPool.MaxIdlePerPool);
+        }
+
+        /// <summary>每帧最多处理四个对象，单次操作完成后检查一毫秒预算。资源未就绪时仍由正常路径加载。</summary>
+        private void WarmFeedbackSlice(bool arranging)
+        {
+            double start = Time.realtimeSinceStartupAsDouble;
+            if (!arranging)
+            {
+                // 开战优先，不能一边持有闲置实例，一边在齐射时重新创建。
+                ReturnWarmFeedback();
+            }
+            else
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    if (_warmTarget > 0)
+                    {
+                        Component item;
+                        if (_warmHeld < _warmEffectCount)
+                        {
+                            GamePoolRequests.TryGetReady<BattleEffectView>(out var effect, _fxRoot);
+                            item = effect;
+                        }
+                        else
+                        {
+                            GamePoolRequests.TryGetReady<PieceView>(out var piece, transform);
+                            item = piece;
+                        }
+                        if (item == null)
+                        {
+                            _warmTarget = 0;
+                            break;
+                        }
+                        _warmFeedback[_warmHeld++] = item;
+                        item.gameObject.SetActive(false);
+                        if (_warmHeld >= _warmTarget)
+                        {
+                            _warmTarget = 0;
+                            break;
+                        }
+                    }
+                    else if (_warmHeld > 0)
+                    {
+                        ReturnOneWarmFeedback();
+                    }
+                    else
+                    {
+                        break;
+                    }
+                    if (Time.realtimeSinceStartupAsDouble - start >= .001)
+                    {
+                        break;
+                    }
+                }
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _warmPeak = Mathf.Max(_warmPeak, _warmHeld);
+            _warmMaxMs = System.Math.Max(_warmMaxMs, (Time.realtimeSinceStartupAsDouble - start) * 1000);
+#endif
+        }
+
+        /// <summary>先清暂借槽位再通知对象池，避免回收回调重复处理同一实例。</summary>
+        private void ReturnOneWarmFeedback()
+        {
+            Component effect = _warmFeedback[--_warmHeld];
+            _warmFeedback[_warmHeld] = null;
+            if (effect != null)
+            {
+                RevPool.Return(effect, 0);
+            }
+        }
+
+        /// <summary>取消未完成的整备，清理时不依赖后续 Update。</summary>
+        private void ReturnWarmFeedback()
+        {
+            _warmTarget = 0;
+            while (_warmHeld > 0)
+            {
+                ReturnOneWarmFeedback();
+            }
+        }
+
         /// <summary>异步回调版本号：退出时 +1，旧回调只能还池。</summary>
         private int _fxGeneration;
         /// <summary>本次租用是否已经对齐过回执序号；回池时清零，下次进入重新对齐。</summary>
@@ -610,14 +724,23 @@ namespace RevGame.Endless
         /// <summary>先占预算再取池：池里有现成对象就同步播放，没有才走异步加载（只有冷启动那几发会分配闭包）。</summary>
         private void Spawn(FxRequest request)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            // 从借用前计时，覆盖首轮创建、同步绑定和播放，不能把等待异步资源的整段时间算成主线程开销。
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             _pendingFx[(int)request.Kind]++;
             int generation = _fxGeneration;
             if (GamePoolRequests.TryGetReady<BattleEffectView>(out BattleEffectView ready, _fxRoot))
             {
                 PresentFx(ready, request, generation);
-                return;
             }
-            LoadFx(request, generation);
+            else
+            {
+                LoadFx(request, generation);
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _interval.RecordSpawn(began);
+#endif
         }
         /// <summary>加载特效。</summary>
         private void LoadFx(FxRequest request, int generation)
@@ -1051,6 +1174,7 @@ namespace RevGame.Endless
         private void ReleaseCombatFx()
         {
             _fxGeneration++;
+            ReturnWarmFeedback();
             _fxBegun = false;
             for (int i = 0; i < _activeFx.Length; i++)
             {

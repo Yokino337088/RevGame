@@ -465,6 +465,31 @@ namespace RevGame.Endless
         {
             /// <summary>上一次交战更新的起止时间，单位为系统计数器刻度。</summary>
             private long _start, _end;
+            /// <summary>本次 Update 中取战斗反馈对象和同步播放的总刻度及次数。</summary>
+            private long _spawnTicks;
+            /// <summary>每次交战更新重新计数，异步加载只计发起操作。</summary>
+            private int _spawnCount;
+            /// <summary>同批请求数最大时只记录第一次，避免拿不同规模的批次比较。</summary>
+            internal int LargestBatchCount;
+            /// <summary>最大批次的同步提交耗时、死亡处理耗时和整次竞技场更新时间，单位毫秒。</summary>
+            internal double BatchSpawnMs, BatchDeathsMs, BatchArenaMs;
+            /// <summary>本帧处理死亡回执的时间，包括借用溶解视图。</summary>
+            internal long DeathTicks;
+            /// <summary>交战中反馈提交峰值，及同一帧 Update 和到下次更新的间隔，单位毫秒。</summary>
+            internal double PeakSpawnMs, PeakSpawnArenaMs, PeakSpawnGapMs;
+            /// <summary>反馈提交最重的一帧和对应请求数。</summary>
+            internal int PeakSpawnFrame, PeakSpawnCount;
+            /// <summary>交战期间最慢的竞技场更新及对应帧号，与最长墙钟间隔分开统计。</summary>
+            internal double PeakUpdateMs;
+            /// <summary>最慢竞技场更新的起始帧。</summary>
+            internal int PeakUpdateFrame;
+
+            /// <summary>只累计当前更新提交的同步部分，按帧汇总，不逐次写日志。</summary>
+            internal void RecordSpawn(long began)
+            {
+                _spawnTicks += System.Diagnostics.Stopwatch.GetTimestamp() - began;
+                _spawnCount++;
+            }
             /// <summary>上次开始时的托管回收次数。</summary>
             private int _collections;
             /// <summary>最长间隔结束帧及其间发生的托管回收次数。</summary>
@@ -490,6 +515,32 @@ namespace RevGame.Endless
                     Frame = Time.frameCount;
                     Collections = gc - _collections;
                 }
+                if (_start != 0 && _end >= _start)
+                {
+                    double updateMs = (_end - _start) * scale;
+                    if (updateMs > PeakUpdateMs)
+                    {
+                        PeakUpdateMs = updateMs;
+                        PeakUpdateFrame = Time.frameCount - 1;
+                    }
+                    if (_spawnCount > LargestBatchCount)
+                    {
+                        LargestBatchCount = _spawnCount;
+                        BatchSpawnMs = _spawnTicks * scale;
+                        BatchDeathsMs = DeathTicks * scale;
+                        BatchArenaMs = updateMs;
+                    }
+                    if (_spawnTicks * scale > PeakSpawnMs)
+                    {
+                        PeakSpawnMs = _spawnTicks * scale;
+                        PeakSpawnArenaMs = updateMs;
+                        PeakSpawnGapMs = (now - _start) * scale;
+                        PeakSpawnFrame = Time.frameCount - 1;
+                        PeakSpawnCount = _spawnCount;
+                    }
+                }
+                _spawnCount = 0;
+                _spawnTicks = 0;
                 _collections = gc;
                 _start = now;
             }
@@ -538,8 +589,18 @@ namespace RevGame.Endless
                 // 竞技场在服务开局前就被取出（例如自动化先取池）时，第一帧补做初始化。
                 BeginCombatFx(service);
             }
+            if (_warmTarget > 0 || _warmHeld > 0)
+            {
+                WarmFeedbackSlice(run.phase == EndlessPhase.Formation);
+            }
             // 顺序有讲究：先读死亡回执，SyncPieces 才知道消失的棋子该溶解；出生视图要在画批量网格前确定，网格才知道隐藏谁。
+#if REV_HORDE_RENDER_CHECKS
+            long deathStart = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             ReadDeaths(service);
+#if REV_HORDE_RENDER_CHECKS
+            _interval.DeathTicks = System.Diagnostics.Stopwatch.GetTimestamp() - deathStart;
+#endif
             SyncPieces(service);
             // 死亡回执和棋盘移除在服务的同一步里发生，本帧没对上的编号（视图还没加载出来）不再保留。
             _dyingIds.Clear();
@@ -1019,6 +1080,20 @@ namespace RevGame.Endless
                 ["gapArenaUpdateMs"] = _interval.ArenaMs,
                 ["gapEndFrame"] = _interval.Frame,
                 ["gapGcCollections"] = _interval.Collections,
+                ["largestBatchCount"] = _interval.LargestBatchCount,
+                ["batchSpawnMs"] = _interval.BatchSpawnMs,
+                ["batchDeathsMs"] = _interval.BatchDeathsMs,
+                ["batchArenaMs"] = _interval.BatchArenaMs,
+                ["warmPeak"] = _warmPeak,
+                ["warmHeld"] = _warmHeld,
+                ["warmMaxMs"] = _warmMaxMs,
+                ["peakUpdateMs"] = _interval.PeakUpdateMs,
+                ["peakUpdateFrame"] = _interval.PeakUpdateFrame,
+                ["peakSpawnMs"] = _interval.PeakSpawnMs,
+                ["peakSpawnFrame"] = _interval.PeakSpawnFrame,
+                ["peakSpawnCount"] = _interval.PeakSpawnCount,
+                ["peakSpawnArenaMs"] = _interval.PeakSpawnArenaMs,
+                ["peakSpawnGapMs"] = _interval.PeakSpawnGapMs,
                 ["hordePresentation"] = HordePresentationMetrics(),
 #endif
 #if UNITY_EDITOR
