@@ -25,6 +25,7 @@ namespace RevGame.Endless
                 ["curtain"] = _curtain != null && _curtain.isActiveAndEnabled,
                 // 预制体首次取用时贴图槽可能是 Unity 的空引用占位对象，必须走引擎的判空。
                 ["crest"] = _curtain != null && _curtain.texture != null ? _curtain.texture.name : "",
+                ["gridTiles"] = gridRenderer.sharedMaterial.GetTexture("_Tiles")?.name ?? "",
                 ["gridShader"] = gridRenderer.sharedMaterial.shader.name,
                 ["gridFrom"] = grid.x, ["gridTo"] = grid.y, ["cover"] = grid.z, ["reveal"] = grid.w,
 #if UNITY_EDITOR

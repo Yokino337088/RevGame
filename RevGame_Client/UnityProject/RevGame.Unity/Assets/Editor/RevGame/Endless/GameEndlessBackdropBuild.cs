@@ -28,6 +28,11 @@ namespace RevGame.Editor
         {
             switch (JsonUtility.FromJson<BackdropOptions>(json)?.step)
             {
+                case "surfaces":
+                    EndlessSurfaceBake.Generate();
+                    BindSurfaces();
+                    GameResourceBuild.ConfigureEndlessBackdropAssets();
+                    return "三地循环帧和棋格已烘焙并绑定";
                 case "portal":
                     PreparePortal();
                     InstallPortal();
@@ -43,7 +48,7 @@ namespace RevGame.Editor
                     Install();
                     return "已绑定选阵流彩与角斗场，局内默认播放预烘光场";
                 default:
-                    throw new ArgumentException("无尽背景制作阶段只接受 portal、landscapes、prepare 或 install。");
+                    throw new ArgumentException("无尽背景制作阶段只接受 surfaces、portal、landscapes、prepare 或 install。");
             }
         }
 
@@ -120,8 +125,8 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>校验图集和材质后，将三地按统一顺序交付给竞技场。HUD 不直接引用局内贴图。</summary>
-        private static void InstallLandscapes()
+        /// <summary>只更新两张图集及其材质，不重写场景、预制体或选阵界面。</summary>
+        private static void BindSurfaces()
         {
             ImportTexture(GameResourceBuild.EndlessArenaMotion, linear: true, baked: true);
             Texture2D motion = Require<Texture2D>(GameResourceBuild.EndlessArenaMotion);
@@ -132,11 +137,37 @@ namespace RevGame.Editor
             foreach (string name in GameResourceBuild.EndlessLandNames)
             {
                 Material arena = Require<Material>(GameResourceBuild.EndlessLandMaterial(name));
+                if (arena.GetTexture("_MotionBake") == motion && arena.GetFloat("_MotionBakeEnabled") == 1f)
+                {
+                    continue;
+                }
                 arena.SetTexture("_MotionBake", motion);
                 arena.SetFloat("_MotionBakeEnabled", 1f);
                 EditorUtility.SetDirty(arena);
+                AssetDatabase.SaveAssetIfDirty(arena);
             }
+            ImportTexture(EndlessSurfaceBake.Tiles, linear: true, baked: true);
+            // 首次导入会替换临时对象，等平台压缩完成再取得可序列化的正式纹理。
+            AssetDatabase.ImportAsset(EndlessSurfaceBake.Tiles, ImportAssetOptions.ForceSynchronousImport);
+            Texture2D tiles = Require<Texture2D>(EndlessSurfaceBake.Tiles);
+            if (tiles.width != 600 || tiles.height != 200 || tiles.mipmapCount != 1 || !EditorUtility.IsPersistent(tiles))
+            {
+                throw new InvalidOperationException("棋格图集导入未完成或尺寸不正确。");
+            }
+            var grid = Require<Material>("Assets/GameRes/Material/Endless/EndlessGrid.mat");
+            grid.SetTexture("_Tiles", tiles);
+            EditorUtility.SetDirty(grid);
+            AssetDatabase.SaveAssetIfDirty(grid);
+            if (Array.IndexOf(AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(grid)), EndlessSurfaceBake.Tiles) < 0)
+            {
+                throw new InvalidOperationException("棋盘材质未保存三地格纹引用。");
+            }
+        }
 
+        /// <summary>校验材质后将三地按统一顺序交付给竞技场。</summary>
+        private static void InstallLandscapes()
+        {
+            BindSurfaces();
             PatchPrefab(ArenaPrefab, root =>
             {
                 using var serialized = new SerializedObject(root.GetComponent<EndlessArena>());

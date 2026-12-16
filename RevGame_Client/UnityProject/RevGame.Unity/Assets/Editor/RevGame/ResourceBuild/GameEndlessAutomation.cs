@@ -76,7 +76,7 @@ namespace RevGame.Editor
 
         /// <summary>调用无尽背景配方。选阵流彩与局内三地可以分别制作。</summary>
         [RevAutomationAction("game.endless.backdrop", Environment = "edit", Keys = new[] { "step" },
-            Description = "portal 更新选阵流彩，landscapes 装配局内三地和换景，prepare 及 install 用于重新烘焙")]
+            Description = "surfaces 烘焙局内序列帧与格纹，portal 更新选阵流彩，landscapes 装配局内三地和换景，prepare 及 install 用于重新烘焙")]
         public static object ConfigureBackdrop(RevAutomationRequest request)
         {
             try

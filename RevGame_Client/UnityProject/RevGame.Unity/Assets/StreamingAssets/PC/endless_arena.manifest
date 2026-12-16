@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2059343548
+CRC: 2091045585
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: ff2b2091906b9286c73622af06297724
+    Hash: 85b6148913d52a2151bf984423539b4f
   TypeTreeHash:
     serializedVersion: 2
     Hash: e18a7dde05386816e61d9f807072c959
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: ff2b2091906b9286c73622af06297724
+    Hash: 85b6148913d52a2151bf984423539b4f
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -62,6 +62,7 @@ Assets:
 - Assets/GameRes/Endless/Backdrop/EndlessWheatCrest.png
 - Assets/GameRes/Endless/Backdrop/EndlessShoalMask.png
 - Assets/GameRes/Endless/Backdrop/EndlessMesa.png
+- Assets/GameRes/Endless/Backdrop/EndlessTiles.png
 - Assets/GameRes/Material/Endless/EndlessThrust.mat
 - Assets/GameRes/Endless/Backdrop/EndlessWheat.png
 - Assets/GameRes/Endless/EndlessArena.prefab
@@ -71,8 +72,8 @@ Assets:
 - Assets/GameRes/Endless/Backdrop/EndlessShoalCrest.png
 - Assets/GameRes/Material/Endless/EndlessCardUpgrade.mat
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesshearteye"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesshearteye
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

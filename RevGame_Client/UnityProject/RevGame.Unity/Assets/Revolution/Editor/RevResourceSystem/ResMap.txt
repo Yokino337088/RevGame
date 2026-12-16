@@ -668,6 +668,7 @@ Endless/Backdrop/EndlessMesaMask|endless_arena|EndlessMesaMask
 Endless/Backdrop/EndlessShoal|endless_arena|EndlessShoal
 Endless/Backdrop/EndlessShoalCrest|endless_arena|EndlessShoalCrest
 Endless/Backdrop/EndlessShoalMask|endless_arena|EndlessShoalMask
+Endless/Backdrop/EndlessTiles|endless_arena|EndlessTiles
 Endless/Backdrop/EndlessWheat|endless_arena|EndlessWheat
 Endless/Backdrop/EndlessWheatCrest|endless_arena|EndlessWheatCrest
 Endless/Backdrop/EndlessWheatMask|endless_arena|EndlessWheatMask

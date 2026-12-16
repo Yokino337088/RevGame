@@ -2,7 +2,7 @@
 //
 // 【为什么单独写一个，而不是直接用 Chapter06_Temple】
 // 六章棋盘是 81 个独立格子对象，每格一个 Sprite；无尽为了省绘制，整个棋盘只画一张面片，
-// 所以这里把“当前在第几格”用 UV 算出来，再复用同样的图案公式。
+// 所以这里把“当前在第几格”用 UV 算出来，再读取对应的釉面贴图。
 //
 // 【棋盘特效的数据从哪来】
 // _CellFx[81]：每格亮度，C# 每帧上传。Boss 预警时格子持续发亮，命中时一闪再灭。
@@ -18,6 +18,7 @@ Shader "RevGame/Endless/StarGrid"
         [HideInInspector] _WarningLine("预警行",Float)=-10
         [HideInInspector] _Heart("棋心比例",Float)=1
         [HideInInspector] _SkillTint("技能主色",Color)=(1,.3,.2,1)
+        _Tiles("麦穗、赤岩、潮汐格纹（线性）", 2D) = "white" {}
         _Ivory("象牙底色",Color)=(.95,.91,.81,1)
         _Gold("金线颜色",Color)=(.70,.51,.24,1)
         _Glow("圣辉颜色",Color)=(1,.80,.36,1)
@@ -41,66 +42,54 @@ Shader "RevGame/Endless/StarGrid"
             fixed4 _Ivory, _Gold, _Glow, _SkillTint;
             // 每格亮度，下标 = y * 9 + x，由 EndlessArena 写入。
             float _CellFx[81];
-            struct v2f { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; };
-            v2f vert(appdata_base v) { v2f o; o.vertex=UnityObjectToClipPos(v.vertex); o.uv=v.texcoord; return o; }
+            // 共用一张三格纹理，不新增格子对象。
+            sampler2D _Tiles;
+            struct v2f
+            {
+                float4 vertex : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                half3 pulse : TEXCOORD1;
+            };
+
+            // 棋心、红色预警和釉面呼吸只依赖时间，每个顶点各算一次。
+            v2f vert(appdata_base v)
+            {
+                v2f o;
+                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.uv = v.texcoord;
+                o.pulse = half3(.42+.08*sin(_Clock*2), .48+.16*sin(_Clock*7), .035+.035*sin(_EffectTime*1.9));
+                return o;
+            }
 
             // 画一条抗锯齿细线：距离 d 越接近 0 越亮，fwidth 让线宽不随分辨率抖动。
             float Thin(float d, float width) { return 1-smoothstep(width, width+max(fwidth(d),.002), abs(d)); }
 
-            // 返回三个主题的权重，只有浪尾经过的一格需要混色。
-            float3 LandWeights(float land)
+            // 每幅有效区域 192 像素，两侧均有四像素复制边，防止采到相邻主题。
+            half3 ReadTile(float2 p, float theme)
             {
-                return saturate(1 - abs(land - float3(0,1,2)));
+                float2 uv = ((p + .5) * 192 + 4 + float2(theme * 200, 0)) / float2(600,200);
+                return tex2D(_Tiles, uv).rgb;
             }
 
-            // 以格心为到达点，向四角铺开，外侧一圈高光在落色之后散去。
-            float3 TileFinish(float2 cell, float2 id, float2 p, float edge, float diamond, float rim, float grid)
+            // 常态只取目标格纹。换景期间按浪头位置混合来源，再叠加动态战斗信息。
+            half3 TileFinish(float2 id, float2 p, float diamond, float rim, half pulse)
             {
-                float3 theme = LandWeights(_Passage.y);
+                half3 color = ReadTile(p, _Passage.y);
                 float flash = 0;
-                float t = _EffectTime;
                 UNITY_BRANCH if (_Passage.x != _Passage.y)
                 {
                     float2 centre = _BoardRect.xy + (id + .5) * _BoardRect.zw / 9;
                     float wake = LandWake(centre) - .065 * length(p);
                     float fill = smoothstep(.018,.166,wake);
-                    theme = lerp(LandWeights(_Passage.x), theme, fill);
+                    color = lerp(ReadTile(p, _Passage.x), color, fill);
                     flash = (1 - smoothstep(.00,.095,abs(wake - .106))) * (.27 + .60 * rim + .41 * diamond);
                     // 卷入时先让棋心点亮一层细金边，换色留到退场。
                     float signal = abs(length(id - 4) * .16 - _Passage.z * 1.18);
                     flash += .6 * rim * (1 - smoothstep(0,.24,signal)) * (1 - _Passage.w);
                 }
 
-                // 线性色值：深色勾缝、上沿受光和交点铆钉让格子在明暗背景上均清楚。
-                float3 base = theme.x * float3(.96,.59,.165) + theme.y * float3(.87,.325,.126) + theme.z * float3(.17,.655,.695);
-                float3 seam = theme.x * float3(.40,.164,.027) + theme.y * float3(.235,.054,.045) + theme.z * float3(.017,.18,.264);
-                float3 enamel = theme.x * float3(1,.88,.465) + theme.y * float3(1,.64,.29) + theme.z * float3(.61,1,.95);
-                float2 q = abs(p);
-                float grain = sin(cell.x * 2.9 - cell.y * 2.1 + sin(cell.y * 3.6));
-                float wave = sin(cell.y * 1.48 - cell.x * .74 - t * 1.9 + grain * .49);
-                // 金麦两侧的穗粒、红砂折线和青瓷上的水环都固定在格内。
-                float bud = frac((p.y + .25) * 6.0) - .5;
-                float leaf = length(float2((q.x - .071 - bud * .09) * 1.5, bud * .1667));
-                float wheat = (1 - smoothstep(.044,.070,leaf)) * (1 - smoothstep(.20,.275,q.y)) + diamond * .46;
-                float rock = Thin(q.y - .095 - .62 * abs(q.x - .175),.011) * (1 - smoothstep(.22,.30,q.x));
-                float ring = length(p);
-                float tide = Thin(ring - .265 - .022 * wave,.010) * (.53 + .45 * sin(7 * p.x + t)) +
-                    Thin(ring - .157 + .018 * wave,.009) * (.5 + .43 * cos(10 * p.y + t));
-                float pattern = dot(theme,float3(wheat, rock * .74 + diamond * .69, tide));
-                float shade = .955 + .12 * (p.y - p.x) + .028 * grain - .073 * fmod(id.x + id.y,2);
-                float3 color = base * shade;
-                // 格面留出柔软的色阶，斜向光晕经过时才点亮浅浮雕。铆钉下方压一圈投影。
-                float gleam = smoothstep(.69,1,wave);
-                color = lerp(color,enamel,(.29 + .20 * gleam) * pattern + .18 * gleam + .15 * rim);
-                color *= 1 - .13 * smoothstep(.28,.45,edge);
-                color *= 1 - .21 * rim * saturate((p.x - p.y) * 1.7);
-                float inset = Thin(edge - .410, .0045);
-                color = lerp(color,seam,.35 * inset + .92 * grid);
-                float pinDistance = 1 - q.x - q.y;
-                color = lerp(color,seam,1 - smoothstep(.085,.11,pinDistance));
-                float pin = 1 - smoothstep(.058,.078,pinDistance);
-                color = lerp(color,enamel,pin);
-                color += enamel * (.12 * rim * saturate(1.8 * (p.y - p.x)) + .22 * Thin(edge - .456,.007));
+                color *= 1 - .072 * frac((id.x + id.y) * .5) * 2;
+                color += (1 - color) * pulse * (.35 + rim);
                 return lerp(color,float3(1,.963,.77),saturate(flash));
             }
 
@@ -115,11 +104,11 @@ Shader "RevGame/Endless/StarGrid"
                 float edge=max(abs(p.x),abs(p.y));
                 float grid=smoothstep(.465,.49,edge);                                          // 格线
                 float rim=smoothstep(.38,.47,edge)*(1-grid);                                   // 格子边缘微光
-                float3 color=TileFinish(cell,id,p,edge,diamond,rim,grid);
+                float3 color=TileFinish(id,p,diamond,rim,i.pulse.z);
 
                 // 中央棋心格：金色聚光，受伤时转红提示危险。
                 float core=pow(saturate(1-length(cell-4.5)*1.1),2);
-                color=lerp(color,float3(1,.80,.36),core*(.42+.08*sin(t*2)));
+                color=lerp(color,float3(1,.80,.36),core*i.pulse.x);
                 color+=float3(1,.08,.02)*core*(1-step(.3,_Heart));
 
                 // 门点预警、破眼预警：沿用原有的朱红色。
@@ -128,7 +117,7 @@ Shader "RevGame/Endless/StarGrid"
                 float4 border=float4(1-step(1,cell.x),step(8,cell.x),1-step(1,cell.y),step(8,cell.y));
                 warn=max(warn,saturate(dot(border,_GateWarning)));
                 warn=max(warn,_BreakCell.z*(1-step(.5,length(id-_BreakCell.xy))));
-                color=lerp(color,float3(.68,.12,.14),warn*(.48+.16*sin(t*7)));
+                color=lerp(color,float3(.68,.12,.14),warn*i.pulse.y);
 
                 // Boss 技能：按格取亮度，再按技能主色染色。格子中间实、边缘亮，像六章的格面脉冲。
                 int index=(int)clamp(id.y*9+id.x,0,80);
