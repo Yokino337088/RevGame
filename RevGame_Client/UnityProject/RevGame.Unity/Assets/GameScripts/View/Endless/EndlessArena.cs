@@ -198,6 +198,9 @@ namespace RevGame.Endless
             _arenaLayoutAspect = float.NaN;
             _arenaSubmittedBoard = Vector4.zero;
             _frameCount = 0;
+#if REV_HORDE_RENDER_CHECKS
+            _interval = default;
+#endif
             _gcBytes = 0;
             _gcObserved = false;
             _hordeLayoutDirty = true;
@@ -453,6 +456,52 @@ namespace RevGame.Endless
             _bindingVersion = GameSpriteAtlasService.BindingVersion;
             return true;
         }
+#if REV_HORDE_RENDER_CHECKS
+        /// <summary>保留整局最长的交战更新间隔，不受固定帧样本数组填满影响。只在查询时装箱。</summary>
+        private CombatInterval _interval;
+
+        /// <summary>对照相邻两次 Update 的墙钟和前一次竞技场提交时间，区分场内与场外开销。</summary>
+        private struct CombatInterval
+        {
+            /// <summary>上一次交战更新的起止时间，单位为系统计数器刻度。</summary>
+            private long _start, _end;
+            /// <summary>上次开始时的托管回收次数。</summary>
+            private int _collections;
+            /// <summary>最长间隔结束帧及其间发生的托管回收次数。</summary>
+            internal int Frame, Collections;
+            /// <summary>最长间隔及其中竞技场 Update 的耗时，单位为毫秒。</summary>
+            internal double GapMs, ArenaMs;
+
+            /// <summary>跳过整备和跨暂停间隔。只保留完整的相邻更新，避免把切场耗时算进战斗。</summary>
+            internal void Begin(bool fighting)
+            {
+                if (!fighting)
+                {
+                    _start = 0;
+                    return;
+                }
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                int gc = GC.CollectionCount(0);
+                double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
+                if (_start != 0 && _end >= _start && (now - _start) * scale > GapMs)
+                {
+                    GapMs = (now - _start) * scale;
+                    ArenaMs = (_end - _start) * scale;
+                    Frame = Time.frameCount;
+                    Collections = gc - _collections;
+                }
+                _collections = gc;
+                _start = now;
+            }
+
+            /// <summary>记录本次竞技场提交结束点，下一帧再配对。</summary>
+            internal void End()
+            {
+                _end = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
+        }
+#endif
+
         /// <summary>按同一个战斗快照提交单位、地貌和棋盘。整屏转场期间暂停棋盘手势。</summary>
         private void Update()
         {
@@ -467,6 +516,9 @@ namespace RevGame.Endless
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.Update");
+#endif
+#if REV_HORDE_RENDER_CHECKS
+            _interval.Begin(service.Run.phase == EndlessPhase.Fighting);
 #endif
             bool atlasReady = RefreshAtlas();
             EndlessRun run = service.Run;
@@ -548,6 +600,9 @@ namespace RevGame.Endless
                 service.ClickCell(Mathf.RoundToInt(world.x), Mathf.RoundToInt(world.y));
             }
             Ready = _pieces.Count == service.Units.Count && _pending.Count == 0 && atlasReady && HeartReady;
+#if REV_HORDE_RENDER_CHECKS
+            _interval.End();
+#endif
         }
 
         /// <summary>让格子换色和背景保护共用真实棋盘屏幕矩形。缓冲像素、安全区或相机宽高变化时重算静态构图。</summary>
@@ -960,6 +1015,10 @@ namespace RevGame.Endless
                 ["gcCounterObservedPositive"] = _gcObserved, ["gcBytesPerSecond"] = seconds > 0 ? _gcBytes / seconds : 0,
                 ["scope"] = Application.isEditor ? "Unity Editor同期整帧，包含编辑器开销" : "Android Player同期整帧",
 #if REV_HORDE_RENDER_CHECKS
+                ["longestGapMs"] = _interval.GapMs,
+                ["gapArenaUpdateMs"] = _interval.ArenaMs,
+                ["gapEndFrame"] = _interval.Frame,
+                ["gapGcCollections"] = _interval.Collections,
                 ["hordePresentation"] = HordePresentationMetrics(),
 #endif
 #if UNITY_EDITOR

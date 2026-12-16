@@ -58,23 +58,29 @@ namespace RevGame.View
             [System.NonSerialized] internal Vector4 Uv;
             // 与Sprite共用战斗图集租约；只在绑定版本变化时读取，不逐弹道查询原生纹理。
             [System.NonSerialized] internal Texture AtlasTexture;
-            /// <summary>确保可用几何。</summary>
-            internal void EnsureGeometry()
+            /// <summary>贴图页就绪后才提交缓存版本。图集晚绑定或旧页已卸载时，允许下次重新读取。</summary>
+            internal bool TryBindGeometry()
             {
-                if (BindingVersion == GameSpriteAtlasService.BindingVersion && BoundSprite == Sprite)
+                if (BindingVersion == GameSpriteAtlasService.BindingVersion && BoundSprite == Sprite && AtlasTexture != null)
                 {
-                    return;
+                    return true;
+                }
+                Texture texture = Sprite != null ? Sprite.texture : null;
+                if (texture == null)
+                {
+                    return false;
                 }
                 BindingVersion = GameSpriteAtlasService.BindingVersion;
                 BoundSprite = Sprite;
                 SpriteSize = Sprite.bounds.size;
                 Uv = DataUtility.GetOuterUV(Sprite);
-                AtlasTexture = Sprite.texture;
+                AtlasTexture = texture;
                 // 每种职业只有一份原画，三层共享材质也只对应这份Sprite。图集晚绑定时统一更新材质UV，
                 // 不再为每发弹道的三个Renderer各传一个相同参数块；仍保留颜色、排序和原画三层。
                 BindMaterial(BodyMaterial);
                 BindMaterial(TrailMaterial);
                 BindMaterial(AuraMaterial);
+                return true;
             }
             /// <summary>绑定材质。</summary>
             private void BindMaterial(Material material)
@@ -566,6 +572,19 @@ namespace RevGame.View
             _animationAttack = attack;
             _animation = DOTween.To(_readProgress, _writeProgress, 1f, duration).SetEase(Ease.Linear).OnComplete(_finishAnimation);
         }
+        /// <summary>入场时检查正式配方对应的图集页。只读精灵，不向共享材质写入临时贴图。</summary>
+        internal bool ProjectileTexturesReady()
+        {
+            foreach (ProjectileAppearance style in projectileStyles)
+            {
+                if (style?.Sprite != null && style.Sprite.texture == null)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>只播放已发生攻击的轨迹；扩大弹头、附带短尾与发射脉冲，动画绝不再次造成伤害。</summary>
         public void ShowProjectile(Vector3 source, Vector3 target, System.Action<BattleEffectView> onFinished, GameSide targetSide = GameSide.Enemy, PieceKind sourceKind = PieceKind.Archer)
         {
@@ -603,7 +622,12 @@ namespace RevGame.View
             spriteRenderer.sprite = style.Sprite;
             spriteRenderer.sharedMaterial = style.BodyMaterial;
             spriteRenderer.drawMode = SpriteDrawMode.Simple;
-            style.EnsureGeometry();
+            // 运行中若发生图集重绑，结束这一发的表现并释放调用方预算，不能向参数块传空纹理。
+            if (!style.TryBindGeometry())
+            {
+                Finish();
+                return;
+            }
             Vector3 size = style.SpriteSize;
             float length = Mathf.Min(style.WorldSize.x, Vector3.Distance(source, target) * 0.8f);
             Vector3 flightScale = new Vector3(length / Mathf.Max(0.01f, size.x), style.WorldSize.y / Mathf.Max(0.01f, size.y), 1f);

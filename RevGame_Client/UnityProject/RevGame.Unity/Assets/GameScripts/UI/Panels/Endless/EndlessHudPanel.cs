@@ -279,10 +279,44 @@ namespace RevGame.Endless
             {
                 throw new InvalidOperationException(_arena == null ? "无尽棋盘预制体加载失败" : _arena.Error);
             }
+            // 图集预载不等于池预制体里的 Sprite 已经绑定。揭幕前借一份，避免第一轮齐射同时冷读。
+            await PrepareFeedbackAsync(version);
             RefreshView();
             progress?.Invoke(1f);
             await RevTask.Yield();
         }
+        /// <summary>短暂等待 Unity 完成晚绑定。非关键视觉资源超时仍允许进入，取消时归还本次租借。</summary>
+        private async RevTask PrepareFeedbackAsync(int version)
+        {
+            var completion = new RevTaskCompletionSource<BattleEffectView>();
+            GamePoolRequests.GetAsync<BattleEffectView>(completion.SetResult);
+            BattleEffectView feedback = await completion.Task;
+            try
+            {
+                float deadline = Time.realtimeSinceStartup + 1f;
+                while (feedback != null && _opening && version == _version && !feedback.ProjectileTexturesReady())
+                {
+                    if (Time.realtimeSinceStartup >= deadline)
+                    {
+                        RevLog.Warn("无尽弹道图集等待超时，发射时重新检查贴图", "RevGame");
+                        break;
+                    }
+                    await RevTask.Yield();
+                }
+                if (!_opening || version != _version)
+                {
+                    throw new OperationCanceledException("无尽预热期间界面已关闭");
+                }
+            }
+            finally
+            {
+                if (feedback != null)
+                {
+                    RevPool.Return(feedback, 0);
+                }
+            }
+        }
+
         /// <summary>只在内容变化时才写文字：给 Text 赋值会让 Canvas 重建，能省则省。</summary>
         private static void Set(Text text, string value)
         {
