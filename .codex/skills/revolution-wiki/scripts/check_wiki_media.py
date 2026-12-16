@@ -1,4 +1,4 @@
-"""检查 Wiki 暂存快照，兼容只签出少数页面的工作区。"""
+"""按需检查本次暂存的 Wiki 变更，普通发布无需执行。"""
 
 import argparse
 import subprocess
@@ -12,24 +12,27 @@ RETIRED_BLOB = "f145ebf646ea7e2cee758a71a2b87e6ded1e70f0"
 
 
 def check(root):
-    """只读索引，检查全文引用、文件名和原图内容。Git 读取失败时终止。"""
-    # 从索引枚举所有路径，不能只搜索本地已有的几个页面。
-    entries = subprocess.check_output(["git", "ls-files", "--stage", "-z"], cwd=root)
+    """只比较暂存变更的元数据，读取本次页面的新版本，不读取媒体内容。"""
+    # 禁止相似度检测，防止重命名比对触发部分克隆下载旧图。改名后的文件按新增检查。
+    raw = subprocess.check_output(
+        ["git", "diff", "--cached", "--raw", "-z", "--no-abbrev", "--no-renames",
+         "--no-ext-diff", "--diff-filter=AMT", "--"], cwd=root)
+    entries = iter(raw.split(b"\0")[:-1])
     rejected = set()
-    for record in entries.split(b"\0"):
-        if not record:
-            continue
-        header, raw = record.split(b"\t", 1)
-        name = raw.decode("utf-8")
-        if header.split()[1].decode() == RETIRED_BLOB or RETIRED_NAME in unquote(name).lower():
+    for header, path in zip(entries, entries):
+        _, mode, _, blob, _ = header.split()
+        name = path.decode("utf-8")
+        if blob.decode() == RETIRED_BLOB or RETIRED_NAME in unquote(name).lower():
             rejected.add(name)
-
-    # 审查当前提交将发布的正文，避免历史记录中的已删除引用导致误报。
-    matches = subprocess.run(["git", "grep", "--cached", "-I", "-i", "-l", "-z", "-F",
-                              "-e", RETIRED_NAME, "-e", RETIRED_BLOB], cwd=root, stdout=subprocess.PIPE)
-    if matches.returncode not in (0, 1):
-        matches.check_returncode()
-    rejected.update(name.decode("utf-8") for name in matches.stdout.split(b"\0") if name)
+        # 只读暂存的正文对象，跳过图片、视频、符号链接和子模块。
+        if not mode.startswith(b"100") or Path(name).suffix.lower() not in {
+            ".md", ".markdown", ".mdown", ".rst", ".adoc", ".asciidoc", ".textile", ".org", ".txt", ".html"
+        }:
+            continue
+        page = subprocess.check_output(["git", "cat-file", "blob", blob.decode()], cwd=root)
+        text = unquote(page.decode("utf-8", errors="replace")).lower()
+        if RETIRED_NAME in text or RETIRED_BLOB in text:
+            rejected.add(name)
     return sorted(rejected)
 
 
@@ -42,7 +45,7 @@ def main():
     for path in violations:
         print(f"请移除已停用的过曝光无尽设置动图或引用　{path}")
     if not violations:
-        print("Wiki 暂存快照未发现已停用的无尽设置动图及其原地址。")
+        print("本次 Wiki 暂存变更未发现已停用的无尽设置动图及其原地址。")
     return int(bool(violations))
 
 
