@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-16 03:44:45",
+  "buildTime": "2026-12-16 04:02:09",
   "integrityVersion": 1,
-  "mainSha256": "b64be3773d347830c36a6e7c4cbc2b9e8dd23b11bdf0a4e4708ef1df273a57ec",
-  "mainManifestSha256": "c03e51f67d15e688db53979e7249d01634b1aa558b2704d63bdb9e4018c53f1e",
+  "mainSha256": "c2288d1ceb62b60c097b1c641e8d70bd094e9b0d49af206ab1d0190d0a445b67",
+  "mainManifestSha256": "a41d8ff18b877067122475f3fbfeff442c0d869537d92f0983915387b4e76b21",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -631,10 +631,10 @@
     },
     {
       "name": "endless_arena",
-      "size": 26390736,
-      "hash": "f6c9b0af4d269a6474eb9d299a059d98",
-      "sha256": "125d37d6af9c2a735148ed5e4f7cc9d1c4a4ef892a82817cfd79ae5c12a868cc",
-      "manifestSha256": "1df7460c2945a313d0b1f1fd26e0052d55f824cc1748423341b97c54e41a7f81"
+      "size": 26029583,
+      "hash": "8f2028d4d94eef9c7da7bf35e8f1ed01",
+      "sha256": "a69619b9d5b2eddd8b756770585f012a71ec61f649d7997a642baf6fea5cb677",
+      "manifestSha256": "14a206348e37521d8ee0cf20d1c84da8eeee4e3ce9d8fd136b39ad1ecd996705"
     },
     {
       "name": "font_cjk",
@@ -882,5 +882,5 @@
       "manifestSha256": "eec9692aebf57cf951200743db16fc38632d9de3ad417b7d0bd6ad3a08fd0f63"
     }
   ],
-  "revGameResourceInput": "12a5b2857431869c9bee4c6b0f740b0eb32153c7197f25adcc5b7232b9397b5f"
+  "revGameResourceInput": "b324abdba81316dc35968afe52df2a4c38132fbe23ca56c7771cf744546e3cb4"
 }
