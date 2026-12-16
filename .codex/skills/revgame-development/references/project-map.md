@@ -10,6 +10,7 @@
 |---|---|---|
 | 全局服务、启动和最终注销 | [GameBootstrap.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameBootstrap.cs) | Bootstrap 只装配；注册/取用/注销与所有者寿命对应；图集监听先于任何 Sprite 消费者安装 |
 | 屏幕、跨场景、加载屏障 | [GameFlow.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.cs)、[GameFlow.Scenes.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Scenes.cs) | FSM 状态管理本域；accepted 与完成分开；错误和取消不能进入半就绪屏幕 |
+| Android 完整离线交付 | [资源压缩与包体优化](offline-android.md) | `GameFlow.Scenes.cs` 等待 `RevOfflineBundles`；制作、选包与验包分别由 RevCLI、GameCI 和项目脚本负责 |
 | 六章玩家操作和节拍 | [BattleLogic.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/Logic/BattleLogic.cs)、[IBattleService.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Contracts/IBattleService.cs) | 交互先过过场/阶段/教学门禁，再由服务改数据 |
 | 布阵、手牌、换位、移除 | [BattleService.PieceManagement.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Preparation/BattleService.PieceManagement.cs)、[BattleService.Placement.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Preparation/BattleService.Placement.cs) | 多格/配额/库存完整预检，成功才原子提交；放 `Services/Battle/Preparation` |
 | 六章伤害与 AI 预判 | [BattleService.Damage.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Support/BattleService.Damage.cs) | 无副作用计算与唯一提交共用公式；预判不扣盾、不抽随机、不发分 |

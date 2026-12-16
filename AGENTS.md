@@ -16,6 +16,8 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 
 **本机验收通过即可随同版源码推送。** 将本次源码、源资源与本机所打平台的发布产物一起提交并推送到 `main`，保留其他本地工作。平台发布目录为 `Assets/StreamingAssets/{PC,Android,WebGL}`。
 
+**Android 完整离线压缩是可选的出包步骤。** 处理首包体积、APK 瘦身、`offline_android`、LZMA 转 LZ4 和启动缓存时，先读 [项目离线压缩专题](.codex/skills/revgame-development/references/offline-android.md) 和 [Revolution 技能](.codex/skills/revolution-offline-bundle/SKILL.md)。默认关闭，出包仍按本轮授权。保留同版原始 AB 与加载页依赖，交付副本不得回写 StreamingAssets。分别核对源文件、还原内容、实际签名 APK 和真机缓存，资源目录大小不能当作 APK 大小。
+
 **云端只补缺少同版产物的平台。** GitHub Actions 的「RevGame 自动补齐三端资源包」按 `GameRes`、`GameShader` 及其目录 `.meta` 的版本复核入库包，复用验过的本机产物。其他平台缺包、损坏或落后时，从同一源码提交补齐，自动合验后由机器人回写本轮云端构建的产物。 [GameCI 交付流程](.codex/skills/revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 ## 项目开发约定

@@ -1,6 +1,6 @@
 ---
 name: revolution-framework
-description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM、RevScope、UI、资源和开发态自动化契约。用于功能实现、UI 预制体和面板自适应、框架改动、排错和代码审查。
+description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM、RevScope、UI、资源和开发态自动化契约。用于功能实现、UI 预制体和面板自适应、框架改动、RevAB 离线首包压缩、排错和代码审查。
 ---
 
 # Revolution 框架开发
@@ -48,6 +48,7 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 | C# 状态驱动 Shader 参数、共材质隔离、回池复位 | [RevShader 开发规范](references/revshader.md) |
 | Shader、材质、纹理与着色问题 | [Revolution-TA](../revolution-ta/SKILL.md)，按管线、采样方式和目标平台选制作或排错流程 |
 | 资源、分包与 Editor Play 粉屏 | [资源和 AB](references/resource-and-ab.md)，平台误选看 §2.1 |
+| 完整离线 APK、首包体积、`RevOfflineBundles`、缓存失败 | [Android 完整离线压缩](../revolution-offline-bundle/SKILL.md)。保留加载页依赖，发行副本验内容、运行缓存验接管、签名 APK 单独计量 |
 | RevAsset 后端、分包规则与签名发版 | [RevAsset](../revolution-revasset/SKILL.md)，先查询实际项目装配的后端 |
 | WebGL 出包、浏览器启动、兼容性与发布排错 | [WebGL 构建与交付](references/webgl-delivery.md)，按加载器、构建器、框架运行时定位 |
 | 策划数值与 Excel | [实现配方](references/playbooks.md) 的 R22，含生成和装配校验 |

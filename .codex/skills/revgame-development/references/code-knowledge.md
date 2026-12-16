@@ -19,6 +19,10 @@
 
 用 `rg --files` 找文件，用 `rg -n` 查调用者、动态拼接注册名或 Prefab/配置引用。静态动作索引包含直接写出的 GM、运行期 action 与编辑器属性注册。进 Play 后以 `rev_discover` 发现的实时注册为准。
 
+## 首包体积、Android 资源压缩与缓存
+
+从 [离线压缩代码地图](offline-android.md#从现象定位源码) 找入口。搜 `ReportOfflineProgress`、`RevOfflineBundles.PrepareAndroidAsync`、`offline_bundle.py`、`offline_delivery.py`、`revab.offline-preview`、`revab.offline-status` 和无参数 GM `资源/离线首包状态`。查云端开关搜 `offline_android`，查双清单搜 `sourceFiles`；离线规则测试另查 `offline-rules`。
+
 ## 用 GM 跑项目测试
 
 在开发态 Play 按 F10 或三指打开游戏内 GM 面板，搜完整指令名。AI 先查 [GM 指令速查表](gm-quick-reference.md)。首次连接、换实例或未命中时，精确 `rev_discover` 核对当前注册。同一会话已核对的常用命令直接执行，RevMCP 仍校验实际签名。既有指令沿用原名称。补登记的各玩法动作按 `测试/玩法组/原动作 ID` 命名，例如 `测试/远征/campaign.card.legal`。面板按顺序填写参数，AI 按实时签名填写 `arg0` 等字段。可选尾参可省略，中间可选参数用 `~` 跳过，数值用半角格式，开关用 `true` 或 `false`。完整清单见 `Bootstrap/Diagnostics/GameGmCommands.TestActions.cs`。跨帧指令接单后通过 `测试/跨帧状态` 核对 `done`、`success` 与 `result`。需要取消时执行 `测试/取消跨帧`，再等状态完成。

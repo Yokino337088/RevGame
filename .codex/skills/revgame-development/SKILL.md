@@ -1,6 +1,6 @@
 ---
 name: revgame-development
-description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
+description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括Android 首包无损压缩、APK 包体优化、首次启动缓存、本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
 ---
 
 # RevGame 项目开发
@@ -40,6 +40,7 @@ Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用�
 | 世界背景、剧情面板等表现代码要提交 Shader 参数 | [RevShader 开发规范与模板](../revolution-framework/references/revshader.md)。战斗背景见 `GamePresentation.Chapters`，剧情材质归属见 `StoryBackdrop`。 |
 | Shader、材质、纹理、特效或渲染排错 | [Revolution-TA](../revolution-ta/SKILL.md)。按场景选 [Shader 索引](../revolution-ta/references/revgame-catalog.md)、现有制作配方及目标画面验收。 |
 | 配置表、场景、Prefab、资源或 AB | 原工程制作和预检走 [Unity 与资源迭代](references/unity-and-assets.md) 与 [编辑器 Skill](../revolution-unity-editor/SKILL.md)，AB 按 [本机首推与云端补包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) 交付。 |
+| Android 包体优化、离线首包、`offline_android`、LZMA / LZ4、CRC、缓存恢复 | 先读 [项目压缩专题](references/offline-android.md) 和 [框架离线技能](../revolution-offline-bundle/SKILL.md)，再按 [GameCI](references/gameci-build-delivery.md) 核实版本、开关、原件与实际 APK。 |
 | Android ARM64 出包、SDK 与 Gradle 预检、包名与手机验包 | [Android 出包和真机回归](references/android-build-and-mobile-ui.md) |
 | 交付 Android、Windows 或 WebGL 测试包或正式包 | 用户在 [GitHub GameCI 出包入口](references/gameci-build-delivery.md) 手动启动，AI 按本轮明确委托处理对应的打包动作 |
 | Play 验收、修 Bug、交付测试包 | [验收范围与交付](references/validation-and-delivery.md) 和命中的 [项目验收细则](references/project-acceptance.md)。缺陷闭环走 [自动化 Skill](../revolution-ai-automation/SKILL.md)。 |

@@ -2,6 +2,10 @@
 
 Unity 路径相对 Assets。只选择当前任务需要的现有证明。正式通道、输出、编译门禁和玩家进度隔离以目标的 AGENTS.md 为准。
 
+## Android 首包压缩
+
+`offline_android` 的交付证据包括同版原件、离线候选、最终签名 APK 和设备缓存。[框架技能](../../revolution-offline-bundle/SKILL.md) · [项目交付专题](https://github.com/Yokino337088/RevGame/blob/main/.codex/skills/revgame-development/references/offline-android.md)。开关默认关闭，勿用资源目录大小判定 APK 达标。
+
 ## 本轮先定位的入口
 
 - 仓库 `.github/workflows/revgame-policy.yml` 和 `tools/RevPolicy/check.py` 是规范检查。修改代码或资产先查工作区，准备提交用 `--staged` 核对应索引。框架包、已有项目生成路径、资源 `.meta` 与业务源文件分别维护其来源。

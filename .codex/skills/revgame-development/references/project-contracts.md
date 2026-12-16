@@ -27,6 +27,10 @@
 
 项目业务代码所有 `if` / `else if` / `else` 分支必须展开：条件独占一行，左大括号独占下一行，代码体缩进，右大括号独占一行。禁止 `if (...) { return; }`。保留类、方法、属性的大括号独占一行，不可为了展开if将其它大括号合到行尾。此要求优先于技能中允许单行if的旧示例。
 
+## Android 离线发行
+
+[包体优化与离线首包](offline-android.md) 沿用原生 AB 和逻辑路径。`Library/RevOfflinePreview`、GameCI 暂存原件与交付副本、`RevOffline/lz4-v1` 缓存不入库。源内容和交付文件分开验，禁止修改原清单掩盖不一致。
+
 ## 不要提交
 
 `Library/`、`Temp/`、`Logs/`、生成的 `*.csproj` / `*.sln`、外部 `AssetBundles/` 导出目录、安装包 —— 详见 `.gitignore`。美术资源、`Assets/`、`策划案/` 是**要**入库的。用户指定的 `Assets/StreamingAssets/` 平台资源允许入库。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Android 离线资源压缩"
+  short_description: "核对 RevAB 无损封装、首启转码、缓存恢复和 APK 体积"
+  default_prompt: "使用 $revolution-offline-bundle 检查完整离线 APK 的资源预算与双重验包。"

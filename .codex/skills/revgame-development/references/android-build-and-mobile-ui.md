@@ -4,6 +4,8 @@
 
 ## 构建与交付
 
+[完整离线包](offline-android.md) 先核对 `offline_android` 选项与实际验包摘要。首启、二启和存储不足分别观察，使用 `资源/离线首包状态` 区分缓存接管与直接读包。
+
 安卓测试包和正式包由用户在 GitHub GameCI 手动生成。Android 为本机目标时，先在原工程打 Android AB 并随同版源码推送。其他情况下按已验产物的来源使用云端补齐的同版 Android 包。下列本地 Player 和 APK 构建步骤按用户本轮明确委托执行。 [GameCI 与 AB 交付](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
 - 在原始 RevGame Git 工作区编写和修改 Unity 源码。Windows 英文目录联接可用于启动编辑器和打包。这两个入口共用工程文件和 `Library`。2026-11-24 的前台出包同时通过英文入口启动 Unity 安装和工程，随后用 RevCLI `--mode live` 核对编辑态与 Android 目标。RevMCP 可通过同一工程联接绑定，绑定后先发现实际能力。

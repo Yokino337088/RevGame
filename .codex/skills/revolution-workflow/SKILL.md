@@ -1,6 +1,6 @@
 ---
 name: revolution-workflow
-description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并联动技能，适用于没有点名技能、只描述现象或同时涉及业务实现、编辑器制作、技术美术、真机、性能、Fantasy、Gal、RevAsset 或 Wiki 的需求。
+description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并联动技能，适用于没有点名技能、只描述现象或同时涉及业务实现、编辑器制作、技术美术、真机、性能、Fantasy、Gal、Android 离线压缩、RevAsset 或 Wiki 的需求。
 ---
 
 # Revolution 技能联动
@@ -27,6 +27,7 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 | 维护已存在的 RevCLI GM scenario、循环预热与采样 | 用 [旧场景测试](../revolution-automation-tester/SKILL.md) 理解现有计划。跨 UI、独立 Player 的业务计划走 AI 自动化，RevGame 的 Play 一律用 RevMCP |
 | 写视觉小说、Gal 节点、主题或会话接入 | 用 [Gal](../revolution-gal/SKILL.md)，需要编辑和流程回归时分别转编辑器和 AI 自动化。若需求只涉及既有 StoryBook，沿项目现有剧情入口 |
 | 接入 Fantasy 协议、服务器、Scene、Session 或 FTask | 用 [Fantasy](../fantasy-net/SKILL.md)。宿主确实启用 Revolution 联动时再读框架接入和实际自动化专题 |
+| APK 包体优化、安装后不下载资源、`offline_android`、LZMA 转 LZ4、首包缓存 | 先读 [Android 完整离线压缩](../revolution-offline-bundle/SKILL.md)。内置 RevAB 保留原件，发行副本另验。涉及真机时接 Android 技能，业务验收走项目约定 |
 | 调整已用的 RevAsset 后端，或明确评估它 | 用 [RevAsset](../revolution-revasset/SKILL.md) 确认扩展、目录、发布和退回的契约。普通 AB 沿原生 AB 链 |
 | 发布攻坚、技术方案、测试复盘或维护 Wiki 目录 | 用 [Wiki](../revolution-wiki/SKILL.md) 沿项目目录写给读者。先拿对应技能产出的实际证据，按本轮授权发布 |
 

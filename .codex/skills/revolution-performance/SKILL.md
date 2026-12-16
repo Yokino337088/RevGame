@@ -45,6 +45,8 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 3. 用隔离存档或可恢复的场景，记录这轮测试拥有的开关、对象和资源。收尾时恢复设置，退出并核对资源释放。
 4. 使用项目现有分析器和测试入口。Revolution 工程沿公开门面实现，RevCLI 操作编辑器，RevMCP 先发现实际动作，再用业务断言和 finally 清理。其他引擎沿自己的回放、帧计时和分析工具执行同一实验。RevGame 的调用与实测见[工程实践索引](../revolution-framework/references/revgame-practice-map.md)和[性能与设备证据](../revolution-framework/references/revgame-delivery.md#性能与目标设备)。
 
+涉及安装下载量、首次本地转码和缓存占用时，查 [Android 完整离线压缩](../revolution-offline-bundle/SKILL.md)。记录同版签名 APK、首次与二次进入大厅的时间、设备和磁盘增量。不要拿 AB 字节差推断运行内存或帧率。
+
 ## 按瓶颈读取
 
 先读测量，按实际运行平台与症状选专题。已有瓶颈证据时，继续读相应实现与回归。

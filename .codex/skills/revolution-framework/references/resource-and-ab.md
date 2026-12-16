@@ -5,6 +5,10 @@
 
 项目选择 RevAsset 时，从同一个门面加载。分包、首包标签和热更使用 [RevAsset Skill](../../revolution-revasset/SKILL.md)。后端仅在启动或空闲交接时装配，业务持有的句柄继续由资源与域系统统一回收。
 
+## Android 全资源离线发行
+
+内置 RevAB 的 `revab-lzma-1` 从已验原件制作独立副本。查 [Android 完整离线压缩](../../revolution-offline-bundle/SKILL.md) 了解 `offline_bundle.py`、`--keep`、Unity 的 `revab.offline-preview` 与 `revab.offline-status`。严禁用发行副本替换仓库基线。先显示保留原格式的加载遮罩，再等 `RevOfflineBundles.PrepareAndroidAsync` 返回。GM `资源/离线首包状态` 可区分新建、复用和回退。原始构建的 LZ4/LZMA 选项和这一交付步骤分别判断。
+
 ## 1. 一条链路（业务只需要记这个）
 
 ```text

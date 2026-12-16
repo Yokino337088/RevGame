@@ -2,6 +2,8 @@
 
 按当前模块读取对应条目，供业务实现与审查核对。
 
+Android 安装后免下载资源时用 [内置 RevAB 离线首包](../../revolution-offline-bundle/SKILL.md)。业务沿用公开门面，由启动流程等待 `RevOfflineBundles.PrepareAndroidAsync`，不自行写入路径解析器。RevGame 项目交付按 [双清单验包](../../revgame-development/references/offline-android.md)。
+
 ## 技术铁律（写代码必须遵守）
 
 **先设计验收，再写业务。** 每个需求先列用例、通过条件和清理方式。可执行需求同时交付测试接口和已注册的 GM 指令，命令调用对应测试接口，供 AI 和用户实际执行。 [框架 Skill 最高开发规范](../SKILL.md#最高开发规范)

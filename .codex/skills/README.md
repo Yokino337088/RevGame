@@ -1,5 +1,7 @@
 # Revolution 官方Skills
 
+RevGame 从 [项目开发](revgame-development/SKILL.md) 和 [技能联动表](revolution-workflow/SKILL.md) 进入。Android 首包瘦身、`offline_android`、LZMA/LZ4 与本地缓存查 [离线资源压缩](revolution-offline-bundle/SKILL.md) 和 [项目交付与排错](revgame-development/references/offline-android.md)。
+
 [Revolution-TA](revolution-ta/SKILL.md) 用于 Unity Shader、材质和技术美术，涵盖制作、图集与 AB、兼容排错和实拍验收。包含 RevGame 的 65 个 Shader 与 5 个共享 include 的 [索引](revolution-ta/references/revgame-catalog.md)，以及 [GitHub 项目实践](revolution-ta/references/open-source-patterns.md)。随完整 Skill 目录和 Revolution 插件发布。
 
 [revolution-gal](revolution-gal/SKILL.md) 支持 Gal 剧情 SO、节点图、RevCLI 自动化、自定义宿主接入与默认面板主题。对应 Unity 扩展随独立的 [gal 分支](https://github.com/Yokino337088/Revolution/tree/gal) 发布。

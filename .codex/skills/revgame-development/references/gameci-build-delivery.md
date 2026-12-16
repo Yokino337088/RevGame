@@ -14,6 +14,8 @@
 
 ## Android 全资源离线压缩（可选）
 
+从 [离线压缩专题](offline-android.md) 查代码、失败回退、体积分账和断网验收。通用制作契约见 [框架技能](../../revolution-offline-bundle/SKILL.md)。
+
 在 Android 测试包、Android 正式包或全平台总出包的 Run workflow 中勾选 `offline_android`。默认不勾选，导入预热、自动补 AB 和其它平台沿用原流程。只用工作流选择的同版 Android AB。不得把离线副本覆盖回仓库的 StreamingAssets。
 
 - 勾选后先查入库 SHA-256，再在临时检出中重封装。加载页及递归依赖保留原格式。核对展开节点、内容字节及 CRC 后才替换交付目录。候选不可用且原始资源复验通过时回退普通包，注意 Actions 警告。最终 APK 仍按实际交付清单逐项验文件、摘要、架构、包名和签名，任何不一致都不能发布。看验包步骤摘要获取 APK 实际字节数，100 MB 为告警线。
@@ -24,6 +26,7 @@
 $project = "RevGame_Client/UnityProject/RevGame.Unity"
 $cli = "RevGame_Client/UnityProject/Revolution.RevCLI"
 python -B "$cli/revautomation/offline_bundle.py" "$project/Assets/StreamingAssets/Android" "$project/Library/RevOfflinePreview/Android" --keep ui_loading
+python -B "$cli/revautomation/offline_bundle.py" "$project/Assets/StreamingAssets/Android" "$project/Library/RevOfflinePreview/Android" --verify
 python "$cli/rev.py" --project $project --mode live call revab.offline-preview
 python "$cli/rev.py" --project $project --mode live call revab.offline-status
 ```

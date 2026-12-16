@@ -20,6 +20,10 @@ description: 在安卓手机上安装、连接和验证 Unity 测试 APK，按�
 3. `mcp --project <工程> --package <包名>` 可同时接已打开的 Editor 和 USB 真机。先 `rev_discover`，分别核对 Editor 与游戏的 action。手机使用 `game`／`gm`。`run` 可直接执行同一份 RevMCP 计划，支持 stdin JSON。连接的 `/health` 只证明到了正确运行时。
 4. Windows 用户手动操作时可构建 [WPF 测试工作台](https://github.com/Yokino337088/Revolution/tree/main/Revolution.Android/Desktop)。先扫描授权与连接方式，再核对 APK 包名和编辑器。选择「连接并启动」后确认手机回执，运行计划及取消沿用 RevMCP。若用户表示接线后另行通知，先准备工具和 APK，等其通知再启动手机测试。
 
+### Android 离线首包
+
+验证 `offline_android` 时读 [Android 完整离线压缩](../revolution-offline-bundle/SKILL.md)，分别记录断网首启、同版二启、缓存修复与磁盘占用，核实 GM `资源/离线首包状态`。启动成功也可能走了 fallback。不要通过清空玩家数据制造冷启。
+
 ## 真机性能验收
 
 - 先用正式入口让游戏进入测量状态，确认真实棋子、攻击或触发路径。用 `runtime.performance.begin/state` 验实际 runId、采样秒数、错误、失焦、P95/P99 和反馈等待。性能验收要适用 [Android 平台测量与取舍](../revolution-performance/references/android-performance.md)。

@@ -11,6 +11,8 @@ description: 在项目已使用或用户明确评估 Revolution.RevAsset 时，�
 
 先确认项目同时安装 Revolution 框架和 `Revolution.RevAsset` 扩展。用 `revasset.status` 核对工程选择、模拟模式和目标平台。业务沿用 `RevResManager`、RevUI、RevPool、RevSound、RevScope 与预加载入口。资源逻辑地址由项目规则和编译时生成的目录决定。
 
+只需全资源离线安装和首启 LZ4 缓存时，查 [Android 完整离线压缩](../revolution-offline-bundle/SKILL.md)。先确认实际解析器所有者，避免把内置 RevAB 离线封装当成 RevAsset 远程版本安装。
+
 ## 采集与分包
 
 打开 `Revolution.Tools → 资源 → RevAsset`，选择项目资源后端。编辑器快速迭代打开模拟，真实回归关闭模拟并准备本机平台首包。

@@ -69,6 +69,10 @@ py -3 -c "import sys;print(sys.executable)"         找到 3.10+ 解释器，不
 
 RevGame 先从原工程构建本机目标的新版 AB，核对映射和文件后与源码同推。GitHub Actions 补齐其他缺少同版资源的目标。禁止为打 AB 另开 Unity 工程、复制工程或使用临时检出。 [RevGame 同版发布流程](../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) · [增量 AB 配方](references/incremental-ab.md)
 
+### Android 离线候选复核
+
+`revab.offline-preview` 仅校验固定的 `Library/RevOfflinePreview/Android`，轮询 `revab.offline-status` 等待全部 CRC 通过。制作候选和排错查 [Android 完整离线压缩](../revolution-offline-bundle/SKILL.md)。普通 AB 构建和 Player 出包分别遵循项目流程。
+
 ## 本机 Player 出包
 
 用户在本轮明确委托本机 Player 出包时，用当前打开的目标工程和 RevCLI `--mode live`。先用 `editor status` 核对实际工程路径，确认编辑态，检查已加载场景的保存状态。平台切换、资源包发布和 Player 构建顺序提交，通过 `editor wait` 与 `build settings` 核对切换后的状态。这个流程禁止另起后台 Unity、使用 batch 或转到临时工程副本。当前工程或工具链卡住时，保留真实报错和当前进度给用户。

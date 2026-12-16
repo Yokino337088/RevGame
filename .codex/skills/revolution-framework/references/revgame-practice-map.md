@@ -13,6 +13,7 @@ RevGame 是框架迭代的常驻业务样本。做 Revolution 功能、排障或
 
 | 任务 | 最小追踪范围 |
 | --- | --- |
+| Android 首包压缩、首次启动与缓存 | [Android 完整离线压缩](../../revolution-offline-bundle/SKILL.md)。项目 `tools/UnityCI/offline_delivery.py` → `GameScripts/Flow/States/GameFlow.Scenes.cs` → `RevOfflineBundles.PrepareAndroidAsync` → `资源/离线首包状态`。查签名 APK 看 `gameci_release.py` |
 | 新工程启动、常驻服务、导表、冷首屏、场景失败恢复 | [启动、流程与长期状态](revgame-lifecycle.md#启动和配置) |
 | 大厅入口、章节解锁、场景域、输入门禁、首屏进度、退场重入 | [启动、流程与长期状态](revgame-lifecycle.md#页面与场景交接) |
 | 章节剧情、首次教程、Gal、鸦鸦、收藏书 | [故事、Gal 与内容生产](revgame-content.md#剧情与教学) |

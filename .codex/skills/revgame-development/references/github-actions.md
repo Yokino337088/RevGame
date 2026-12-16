@@ -33,6 +33,10 @@ python tools/RevPolicy/check.py --staged
 
 默认配置全量由 `offline-rules` 执行。维护数值调参相关断言时，可将合法的时间、倍率或行序变体和能识别规则破坏的反例加入可重复的用例。固定种子和步长，回收事件订阅与状态机。需要报告云端结果时，按提交 SHA 读取实际运行。用户委托的单项本地诊断按指定范围执行。 [远征控制台回归](../../../../RevGame_Client/Tests/CombatAttackRegression/README.md) · [统一日志依赖的修复实例](https://github.com/Yokino337088/RevGame/commit/047381a0bcbbd1718f70df1c51d5630aa45a92e2)
 
+## Android 完整离线包
+
+按 [离线压缩专题](offline-android.md) 定位 `offline_android`。Android 测试包、正式包及总出包可选，默认关闭。压缩只用于实际 Android 出包；云端三端补包和导入预热不参与。核对源文件与交付摘要、回退警告、签名 APK 大小和版本，回归用例在 `tools/UnityCI/test_release_offline.py`。
+
 ## 选择流水线
 
 下列文件位于 `.github/workflows`。涉及资源、出包或发布时先定位源码提交和允许的任务。游戏安装包的手动入口由用户启动，明确委托时按本轮权限执行。推送触发的常规检查、原生校验和 AB 回写按仓库现行配置运行。
