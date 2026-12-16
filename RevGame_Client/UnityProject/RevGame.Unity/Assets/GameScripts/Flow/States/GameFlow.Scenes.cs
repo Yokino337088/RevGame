@@ -162,6 +162,13 @@ namespace RevGame.Flow
         {
             get; private set;
         }
+        /// <summary>同场景切页没有场景加载锁，必须另查当前首页或选关的开窗交付。</summary>
+        internal bool MenuReady => (Screen != GameScreen.Home && Screen != GameScreen.LevelSelect)
+            || (_activePresentation != null && _activePresentation.MenuReady(Screen));
+
+        /// <summary>只暴露本次局外装配的错误，避免离场后带入战斗。</summary>
+        internal string MenuError => !MenuReady && _activePresentation != null ? _activePresentation.MenuError : null;
+
         /// <summary>场景遮挡、章间转场或对白期间暂停备战时钟和玩家输入。章间演出不切换 Unity 场景。</summary>
         public bool IsGameplayBlocked
         {
@@ -174,7 +181,7 @@ namespace RevGame.Flow
                 }
 #endif
                 return IsBossIntroPlaying || IsBossVictoryPlaying || IsChapterPassageActive || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
-                    || IsTransitioning || _loading != null || _battleExitConfirmation?.IsOpen == true || _campaignChoice?.IsOpen == true
+                    || IsTransitioning || _loading != null || !MenuReady || _battleExitConfirmation?.IsOpen == true || _campaignChoice?.IsOpen == true
                     || (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady);
             }
         }

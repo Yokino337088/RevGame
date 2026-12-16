@@ -1,5 +1,11 @@
 # RevGame 专项约定
 
+## 选关与断线验收
+
+在空闲开发态大厅精确发现后通过 RevMCP 执行[选关租约计划](../../../../tools/automation/menu-recovery.json)。快照的 ready 包含当前代次面板交付，核对实际六张卡片、材质、退出与新增异常。先验冷启动，再对照立即返回、错误断言和取消。断线时重新发现，检查 menuLease 与 menuOpenCount。只释放自己持有的页面，禁止按旧状态重发打开。项目 GM `RevGame/限时选关 30` 返回编号，`RevGame/释放选关 <编号>` 提前收尾。
+
+在途工单跨域验证需要用户委托，退出 Play 后用 RevCLI `--mode live --timeout 540 --confirm call game.recovery.reload --detach` 主动触发一次重编。用 `job <ID>` 观察 Running，`job <ID> --wait` 只领原请求。核对同一 session、不同 domainId、同一请求 ID、成功终态及回执清理。具体做法见[断线取证](../../revolution-ai-automation/references/practice-proof.md)。
+
 ## 交付前的自动检查
 
 原工程相邻的 RevCLI 可用 `--project <工程> --mode live --timeout 420 editor verify-compilation` 执行下方编译步骤。成功仍核对请求号、会话和终态，失败保留原诊断，超时先确认工单。只读查询可用 `editor read editor.status scene.list editor.compilation`，旧编译结果不能替代新验收。

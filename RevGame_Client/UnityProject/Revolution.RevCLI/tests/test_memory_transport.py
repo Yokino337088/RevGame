@@ -122,6 +122,26 @@ class MemoryTransportTests(unittest.TestCase):
         self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements), (1, 1, 1))
         self.assertFalse((self.client.root / "jobs").exists())
 
+    def test_discard_one_gm_reply(self):
+        """仅丢弃第一份已完成 GM 回包。原 ID 查询成功后第二条命令正常完成。"""
+        atomic_json(self.client.root / "editor-http.json",
+                    dict(self.info, completionWait=True, submitWait=True, persistentConnections=True))
+        Handler.mode = "joined"
+        sample = {}
+        profile = memory_transport.metrics.set(sample)
+        fault = memory_transport.drop_gm_reply.set(True)
+        try:
+            first = dict(self.payload(), action="gm.exec")
+            second = dict(first, id="b" * 32)
+            self.assertEqual(memory_transport.call(self.client, first)["id"], first["id"])
+            self.assertEqual(sample["lostReplyId"], first["id"])
+            self.assertFalse(memory_transport.drop_gm_reply.get())
+            self.assertEqual(memory_transport.call(self.client, second)["id"], second["id"])
+            self.assertEqual((Handler.posts, Handler.gets, Handler.acknowledgements), (2, 1, 2))
+        finally:
+            memory_transport.metrics.reset(profile)
+            memory_transport.drop_gm_reply.reset(fault)
+
     def test_joined_submit_reuses_connection_for_ack_and_avoids_result_get(self):
         """短工单随 POST 返回终态，确认使用同一 TCP，项目内不建工单目录。"""
         atomic_json(self.client.root / "editor-http.json",
@@ -212,6 +232,24 @@ class MemoryTransportTests(unittest.TestCase):
         self.assertEqual(Handler.posts, 1)
         self.assertEqual(Handler.deletes, 1)
         self.assertFalse((self.client.root / "jobs").exists())
+
+    def test_player_wait_timeout_preserves_original_build(self):
+        """Player 构建首次等待超时后仍可领取真实结果，且无需重发或取消。"""
+        self.client.timeout = .3
+        Handler.mode = "pending"
+        payload = dict(self.payload(), action="build.player")
+        pending = memory_transport.call(self.client, payload)
+        self.assertEqual(pending["error"], "WaitTimeout")
+        self.assertTrue(pending["accepted"] and pending["pending"])
+        ident = pending["id"]
+        receipt = memory_transport.receipt_path(self.client, ident)
+        self.assertTrue(receipt.is_file())
+        self.assertEqual((Handler.posts, Handler.deletes), (1, 0))
+        Handler.mode = "normal"
+        result = self.client.job(ident, wait=True)
+        self.assertTrue(result["success"])
+        self.assertFalse(receipt.exists())
+        self.assertEqual((Handler.posts, Handler.deletes, Handler.acknowledgements), (1, 0, 1))
     def test_post_unknown_result_does_not_fall_back_to_file_transport(self):
         with patch.object(memory_transport, "request", side_effect=[{"success": True}, ConnectionError("lost")]):
             with self.assertRaises(RevError): memory_transport.call(self.client, self.payload())

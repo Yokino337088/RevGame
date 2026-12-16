@@ -348,6 +348,12 @@ def stale_lock(project: Path):
     return True
 
 
+def same_project(value, project):
+    """工程根已在绑定时解析，桥返回完全相同的规范路径时无需逐层访问磁盘。别名仍做实际解析。"""
+    return bool(value) and (value == str(project) or Path(value).resolve() == project)
+
+
+
 class RevClient:
     """把单次动作提交到指定工程，承担文件桥临时文件和后台回执的消费边界。"""
     def __init__(self, project: Path, mode="auto", unity=None, timeout=120.0, graphics=True, *, require_http=False):
@@ -362,9 +368,10 @@ class RevClient:
         self.require_http = require_http
 
     def endpoint(self):
+        """读取真实心跳并核对工程、时间和进程锁，不能跨请求使用旧心跳。"""
         try:
             value = read_json_settled(self.root / "endpoint.json", attempts=3, delay=.002)
-            if not isinstance(value, dict) or Path(value.get("project", "")).resolve() != self.project:
+            if not isinstance(value, dict) or not same_project(value.get("project", ""), self.project):
                 return None
             # Long builds block Unity's main thread; a stale heartbeat is not permission
             # to launch another editor. PID and UnityLockfile are checked below too.
@@ -390,7 +397,11 @@ class RevClient:
             return self.wait_ready()
         request_id = uuid.uuid4().hex
         mode = self.mode
+        from . import memory_transport
+        started = time.perf_counter() if memory_transport.metrics.get() is not None else None
         endpoint = self.ready_endpoint(cancel)
+        if started is not None:
+            memory_transport.record("live", started)
         if mode == "auto":
             mode = "live" if endpoint else "batch"
         if mode == "live" and not endpoint:
@@ -591,6 +602,9 @@ class RevClient:
 
     def consume_http_result(self, response, request_id, action, report_dir=None):
         """清理 HTTP 的外部临时产物，在线 Play 截图沿用其独立的截图目录。"""
+        # 同步 GM 没有文件所有权，直接交回已核对身份的结果。截图仍走专用读取与清理。
+        if action == "gm.exec" and "jobDirectory" not in response:
+            return response
         legacy_work = self.root / "jobs" / request_id
         work = Path(response["jobDirectory"]) if response.get("jobDirectory") else legacy_work
         if action in ("runtime.screenshot", "runtime.call"):

@@ -11,7 +11,7 @@ import sys
 
 
 def main():
-    """命令行与 MCP 共用报告规则，安卓接线器可识别实际调用入口。"""
+    """启动真实工具通道。一次性断线演练只允许本机 Editor 的 stdio 会话显式开启。"""
     root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Revolution 统一 MCP：Editor、游戏运行时、GM、显式注册 CLI/Python")
     parser.add_argument("--project", type=Path, help="Unity 工程目录；Editor 后端只连接已打开的工程")
@@ -24,7 +24,8 @@ def main():
     parser.add_argument("--compact-tools", action="store_true", help="仅暴露三个稳定 MCP 工具；通过 rev_discover 按需查真实能力")
     parser.add_argument("--full", action="store_true", help="discover/call/run 在终端输出完整 JSON")
     sub = parser.add_subparsers(dest="operation", required=True)
-    sub.add_parser("serve", help="MCP stdio 服务；stdout 仅输出 JSON-RPC")
+    serve = sub.add_parser("serve", help="MCP stdio 服务；stdout 仅输出 JSON-RPC")
+    serve.add_argument("--drop-next-gm-reply", action="store_true", help="仅演练首个在线 GM 终态丢失，按原 ID 恢复")
     sub.add_parser("discover", help="读取实际注册能力")
     call = sub.add_parser("call", help="调用真实能力")
     call.add_argument("target", choices=("editor", "game", "gm", "cli"))
@@ -66,7 +67,12 @@ def main():
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     if args.operation == "serve":
-        Server(hub, compact_tools=args.compact_tools).serve()
+        server = Server(hub, compact_tools=args.compact_tools)
+        if args.drop_next_gm_reply:
+            if args.runtime_endpoint or not args.project:
+                parser.error("断线演练仅支持绑定本机在线 Editor")
+            server.drop_next_gm = True
+        server.serve()
         return 0
     try:
         # CLI 与 stdio 共用回环日志，但工具名保留实际子命令。

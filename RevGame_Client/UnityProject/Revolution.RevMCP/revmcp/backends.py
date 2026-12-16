@@ -6,6 +6,7 @@ Player 本机 HTTP）；外部工具走人工登记的可执行文件。这里�
 """
 from __future__ import annotations
 import datetime as dt
+from contextvars import ContextVar
 import hashlib
 import json
 import os
@@ -238,6 +239,11 @@ def gm_line(command, arguments):
     return command["name"] + "".join(' "' + v + '"' for v in values)
 
 
+# 仅一个同步 GM 的两层活动回调和目录预检可以共享心跳。真正提交时 RevClient 仍独立核验。
+single_heartbeat = ContextVar("rev_single_heartbeat", default=None)
+
+
+
 class _PlanCatalog(dict):
     """单份计划的签名索引。只持有本计划的节点引用，不在连接之间共享业务结果。"""
 
@@ -276,9 +282,21 @@ class Hub:
         self._editor_catalog_until = 0.0
         self._runtime_catalog = None
 
+    def _observed_endpoint(self):
+        """只在单次命令的预检期间复用，计划内的每次操作和后台活动都查看当前域。"""
+        bucket = single_heartbeat.get()
+        if bucket is None:
+            return self.editor.endpoint() if self.editor else None
+        if "endpoint" not in bucket:
+            started = time.perf_counter() if memory_transport.metrics.get() is not None else None
+            bucket["endpoint"] = self.editor.endpoint() if self.editor else None
+            if started is not None:
+                memory_transport.record("heartbeat", started)
+        return bucket["endpoint"]
+
     def _activity_subscription(self):
         """从本机心跳捕获会话、脚本域与窗口代际，所有终态继续归到同一订阅。"""
-        endpoint = self.editor.endpoint() if self.editor else None
+        endpoint = self._observed_endpoint()
         if not endpoint or endpoint.get("activityRecording") is not True or not endpoint.get("sessionId"):
             return None
         return endpoint["sessionId"], endpoint.get("domainId"), endpoint.get("activityGeneration")
@@ -300,7 +318,7 @@ class Hub:
 
     def _editor_key(self):
         """目录缓存只在相同进程、域和运行状态下复用。"""
-        endpoint = self.editor.endpoint() if self.editor else None
+        endpoint = self._observed_endpoint()
         if not endpoint:
             return None
         return tuple(endpoint.get(key) for key in
@@ -461,7 +479,10 @@ class Hub:
         with self.activity.scope(description=self.known.get(action, {}).get("description", "")):
             ticket = self.activity.start(target, action, arguments)
         try:
+            started = time.perf_counter() if memory_transport.metrics.get() is not None else None
             catalog = catalog if catalog is not None else self._catalog(target, cancel)
+            if started is not None:
+                memory_transport.record("catalog", started)
             spec = self._lookup(catalog, target, action) or {}
             if ticket is not None:
                 ticket[0]["description"] = spec.get("description", "")

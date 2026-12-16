@@ -1,5 +1,6 @@
 """Editor 本机 HTTP 内存请求：一次 POST，重载只重新连接 GET，绝不重发业务变更。"""
 import atexit
+from contextvars import ContextVar
 from functools import lru_cache
 import hashlib
 import http.client
@@ -19,6 +20,21 @@ from .errors import RevError, RevCancelled
 # 业务与活动日志各在自己的工作线程占用一个回环连接，避免两个通道争抢同一响应流。
 _connections = threading.local()
 _MAX_RESPONSE = 24 * 1024 * 1024
+
+
+# 单次受控 MCP 调用的轻量计时。活动发布线程不继承请求上下文。
+metrics = ContextVar("rev_http_metrics", default=None)
+# 只由测试用 stdio 服务显式启用，限定一个真实 GM 的首个终态响应。
+drop_gm_reply = ContextVar("rev_drop_gm_reply", default=False)
+
+
+def record(key, started):
+    """只记录分段时长和次数，绝不保留请求参数、凭据和业务数据。"""
+    sample = metrics.get()
+    if sample is not None:
+        sample[key + "Ms"] = round(sample.get(key + "Ms", 0) + (time.perf_counter() - started) * 1000, 3)
+        sample[key + "Count"] = sample.get(key + "Count", 0) + 1
+
 
 
 @atexit.register
@@ -50,10 +66,11 @@ class EditorHttpError(RevError):
 
 
 def credentials(client):
-    from .client import read_json_settled
+    """每次向桥接提交前核对回环地址、项目路径与凭据。"""
+    from .client import read_json_settled, same_project
     info = read_json_settled(client.root / "editor-http.json", attempts=3)
     url = urllib.parse.urlsplit(info.get("url", ""))
-    if info.get("protocol") != 1 or Path(info.get("project", "")).resolve() != client.project or not info.get("token") \
+    if info.get("protocol") != 1 or not same_project(info.get("project", ""), client.project) or not info.get("token") \
             or url.scheme != "http" or url.hostname != "127.0.0.1" or url.path not in ("", "/") or url.query or url.fragment or url.username:
         raise RevError("Editor HTTP 凭据身份或本机地址无效")
     return info
@@ -97,6 +114,28 @@ def persistent_request(info, method, path, body, headers, timeout):
 
 
 def request(info, method, path, data=None, timeout=5):
+    """区分提交等待、查询原 ID 和确认领取。断线演练只在接到真实终态后断开。"""
+    sample = metrics.get()
+    if sample is None and not drop_gm_reply.get():
+        return _request(info, method, path, data, timeout)
+    started = time.perf_counter()
+    kind = "ack" if path.endswith("/ack") else "submit" if path.startswith("/call") else "poll"
+    try:
+        response = _request(info, method, path, data, timeout)
+        if (drop_gm_reply.get() and kind == "submit" and data.get("action") == "gm.exec"
+                and response.get("protocol") == 1 and response.get("id") == data.get("id")):
+            # 终态尚未确认领取。关闭当前连接，让正式恢复路径用 GET 取回同一份结果。
+            drop_gm_reply.set(False)
+            close_connection()
+            if sample is not None:
+                sample["lostReplyId"] = response["id"]
+            raise ConnectionResetError("演练丢弃已执行 GM 的终态响应")
+        return response
+    finally:
+        record(kind, started)
+
+
+def _request(info, method, path, data=None, timeout=5):
     """向已核对的 Editor 发一次 HTTP 请求，读取并关闭本次响应。"""
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8") if data is not None else None
     headers = {"Authorization": "Bearer " + info["token"], "X-Rev-Session": info["sessionId"], "Content-Type": "application/json"}
@@ -180,7 +219,7 @@ def consume_receipt(path, result):
     return result
 
 
-def decode_result(client, ident, response, info):
+def decode_result(client, ident, response, info, action=None):
     """解析同一请求的回执，并定位该 Editor 在工程外保存的临时产物。"""
     if response.get("id") != ident:
         raise RevError("Editor HTTP 响应身份不匹配")
@@ -190,6 +229,10 @@ def decode_result(client, ident, response, info):
     if response.get("dataJson"):
         response["data"] = json.loads(response.pop("dataJson"))
     response["transport"] = "http-memory"
+    # GM 只有结构化结果，运行时截图另有独立校验路径。两者都不接收外部工单目录。
+    if action in ("gm.exec", "runtime.call"):
+        response.pop("jobDirectory", None)
+        return response
     work_root = info.get("workRoot")
     if work_root:
         root = Path(work_root)
@@ -208,9 +251,12 @@ def result_path(path, wait_supported, remaining, cancellable=False):
     return f"{path}?waitMs={wait}"
 
 
-def collect_result(client, ident, response, info):
+def collect_result(client, ident, response, info, action=None):
     """校验首个收到的终态，确认成功领取后才允许服务端释放大响应。"""
-    response = decode_result(client, ident, response, info)
+    started = time.perf_counter() if metrics.get() is not None else None
+    response = decode_result(client, ident, response, info, action)
+    if started is not None:
+        record("decode", started)
     if response.get("error") == "ResultExpired":
         raise RevError(response.get("message"))
     acknowledge(info, ident)
@@ -221,7 +267,10 @@ def call(client, payload, cancel=None, *, detach=False):
     """普通请求通过内存领取结果，后台请求仅在跨进程查询必要时创建身份回执。"""
     ident = payload["id"]
     deadline = time.monotonic() + client.timeout
+    started = time.perf_counter() if metrics.get() is not None else None
     info = ready(client, payload["sessionId"], deadline, cancel)
+    if started is not None:
+        record("credentials", started)
     if cancel is not None and cancel.is_set():
         raise RevCancelled("请求提交前已取消")
     receipt = None
@@ -248,7 +297,7 @@ def call(client, payload, cancel=None, *, detach=False):
         submission_uncertain = True
     if not submission_uncertain:
         if not detach and ("protocol" in accepted or accepted.get("error") == "ResultExpired"):
-            return collect_result(client, ident, accepted, info)
+            return collect_result(client, ident, accepted, info, payload["action"])
         if not accepted.get("success") or accepted.get("id") != ident:
             raise RevError(f"Editor HTTP 提交回执不匹配：{ident}；请查询原工单。")
     if detach:
@@ -281,12 +330,13 @@ def call(client, payload, cancel=None, *, detach=False):
                 submission_uncertain = False
                 missing_until = None
                 if not response.get("pending"):
-                    return collect_result(client, ident, response, info)
+                    return collect_result(client, ident, response, info, payload["action"])
                 if info.get("completionWait") and time.monotonic() - started >= .02:
                     continue
             except EditorHttpError as exc:
-                if exc.status == 404 and submission_uncertain:
-                    # 只有重新连通且服务明确不认识原 ID，才启用更短的未知提交确认期限。
+                if exc.status == 404:
+                    # 域重载时监听器可能早于原账本就绪。同一 ID 短暂查不到时也只等原结果。
+                    submission_uncertain = True
                     missing_until = missing_until or min(deadline, time.monotonic() + 2)
                 elif exc.status != 503:
                     raise
@@ -310,6 +360,7 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
         raise RevError("后台工单回执身份无效：" + ident)
     deadline = time.monotonic() + client.timeout
     path = "/jobs/" + ident
+    missing_since = None
     while True:
         waited = False
         try:
@@ -323,6 +374,7 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
             started = time.monotonic()
             get_path = result_path(path, wait and not cancel and info.get("completionWait"), remaining)
             result = decode_result(client, ident, request(info, "GET", get_path, timeout=remaining + .25), info)
+            missing_since = None
             result["action"] = receipt.get("action")
             if cancel and result.get("pending"):
                 cancelled = request(info, "DELETE", path, timeout=remaining)
@@ -336,9 +388,13 @@ def detached_job(client, ident, receipt_file, cancel=False, wait=False):
             waited = bool(info.get("completionWait")) and time.monotonic() - started >= .02
         except EditorHttpError as exc:
             if exc.status == 404:
-                return consume_receipt(receipt_file, dict(success=False, error="JobNotFound", id=ident,
-                    action=receipt.get("action"), transport="http-memory", message="编辑器没有保留该请求。请核对业务状态。"))
-            if exc.status != 503 or not wait or cancel:
+                # 新监听器先恢复，账本可能稍后可见。等待查询给同一身份短暂宽限，绝不重新提交。
+                if missing_since is None:
+                    missing_since = time.monotonic()
+                if not wait or cancel or time.monotonic() - missing_since >= 2:
+                    return consume_receipt(receipt_file, dict(success=False, error="JobNotFound", id=ident,
+                        action=receipt.get("action"), transport="http-memory", message="编辑器没有保留该请求。请核对业务状态。"))
+            elif exc.status != 503 or not wait or cancel:
                 raise
         except OSError as exc:
             if cancel:

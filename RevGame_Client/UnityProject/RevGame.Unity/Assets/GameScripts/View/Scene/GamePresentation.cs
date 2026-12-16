@@ -298,12 +298,19 @@ namespace RevGame.View
             _lastBackgroundUv = rect;
             _backgroundProperties.SetVector(ArtUvRectId, rect);
         }
-        /// <summary>在画面回调中更新场景表现相关状态。</summary>
-        private void OnScreen(GameScreen screen)
+        /// <summary>状态机退出时先撤销本页等待者。随后关闭作用域会同步完成取消票据，早于下一次切页广播。</summary>
+        internal void InvalidateMenu()
         {
-            int version = ++_screenVersion;
+            ++_screenVersion;
             _readyScreen = GameScreen.Exit;
             _loadError = null;
+        }
+
+        /// <summary>先作废上一代等待者，再关闭旧页并开始当前画面的装配。</summary>
+        private void OnScreen(GameScreen screen)
+        {
+            InvalidateMenu();
+            int version = _screenVersion;
 
             if (screen == GameScreen.Battle)
             {
@@ -321,49 +328,61 @@ namespace RevGame.View
             {
                 ShowMenuAsync(screen, version);
             }
-            else
-
-                if (screen == GameScreen.Battle && boardRoot == null)
-                {
-                    _loadError = "战斗场景没有接上棋盘根节点";
-                }
+            else if (screen == GameScreen.Battle && boardRoot == null)
+            {
+                _loadError = "战斗场景没有接上棋盘根节点";
+            }
         }
 
-        /// <summary>局外面板在图集到齐之后才实例化；不能先显示白底，再等Unity稍后修复图片绑定。</summary>
+        /// <summary>当前页面只有在本代票据已交付且面板仍打开时才允许操作。</summary>
+        internal bool MenuReady(GameScreen screen)
+        {
+            return !_released && _readyScreen == screen && _loadError == null
+                && (screen == GameScreen.Home ? RevUI.IsOpen<HomePanel>() : RevUI.IsOpen<LevelSelectPanel>());
+        }
+
+        /// <summary>保留当前代次的真实装配失败，供诊断与交接读取。</summary>
+        internal string MenuError => _loadError;
+
+        /// <summary>切页先递增版本再关闭旧面板。取消会同步唤醒旧等待者，不能由它关闭新页或写入新错误。</summary>
         private async void ShowMenuAsync(GameScreen screen, int version)
         {
             try
             {
                 await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(new[] { "UIMenus", "UIBattle" });
-                if (lobbyScene != null)
-                {
-                    await lobbyScene.PrepareAsync();
-                }
-
-                // | version != _screenVersion)|图集与场景准备期间玩家可能已经切页，只有本回合的屏幕代次仍有效时才允许打开营地界面。
                 if (_released || version != _screenVersion)
                 {
                     return;
                 }
-                RevUIPanel panel;
+                if (lobbyScene != null)
+                {
+                    await lobbyScene.PrepareAsync();
+                }
+                if (_released || version != _screenVersion)
+                {
+                    return;
+                }
 
-                if (screen == GameScreen.Home)
+                // 跟踪票据区分正常撤销和装配失败，避免把切页产生的空回调误报成缺包。
+                RevUIOpenTicket ticket = screen == GameScreen.Home
+                    ? RevUI.OpenTracked<HomePanel>() : RevUI.OpenTracked<LevelSelectPanel>();
+                RevUIOpenStatus status = await ticket.WaitAsync();
+                if (_released || version != _screenVersion)
                 {
-                    panel = await RevUI.OpenAsync<HomePanel>();
+                    return;
                 }
-                else
+                if (status != RevUIOpenStatus.Succeeded || !ticket.FirstScreenReady)
                 {
-                    panel = await RevUI.OpenAsync<LevelSelectPanel>();
+                    throw new InvalidOperationException($"局外面板 {screen} 未交付：{status} {ticket.Stage} {ticket.Reason}");
                 }
-                CheckOpened(panel, screen);
-
-                if (!_released && version == _screenVersion)
-                {
-                    _readyScreen = screen;
-                }
+                _readyScreen = screen;
             }
             catch (Exception error)
             {
+                if (_released || version != _screenVersion)
+                {
+                    return;
+                }
                 _loadError = error.Message;
                 RevLog.Exception(error, "局外面板装配失败", "RevGame");
             }
@@ -418,12 +437,10 @@ namespace RevGame.View
                     }
                 }
 
-                else
-
-                    if (_readyScreen == screen)
-                    {
-                        break;
-                    }
+                else if (MenuReady(screen))
+                {
+                    break;
+                }
                 if (Time.realtimeSinceStartup > deadline)
                 {
                     throw new TimeoutException("画面装配超时：" + screen);
@@ -475,22 +492,6 @@ namespace RevGame.View
             progress?.Invoke(1f);
             await RevTask.Yield();
         }
-        /// <summary>检查已打开。</summary>
-        private void CheckOpened(RevUIPanel panel, GameScreen expected)
-        {
-            if (panel == null)
-            {
-                RevLog.Error("局外面板加载失败：" + expected, "RevGame");
-                return;
-            }
-            GameFlow flow = RevServices.Get<GameFlow>();
-
-            if (_released || flow == null || flow.Screen != expected)
-            {
-                RevUI.Close(panel);
-            }
-        }
-
         /// <summary>对象销毁时释放组件持有的资源和回调。</summary>
         private void OnDestroy()
         {

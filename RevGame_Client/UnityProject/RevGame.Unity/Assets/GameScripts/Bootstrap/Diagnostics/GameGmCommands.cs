@@ -419,6 +419,26 @@ namespace RevGame.Bootstrap
                     return snapshot + (logic == null ? "" : "\n" + logic.Snapshot());
                 });
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/打开选关", "主界面进入选关", args => FlowResult(RevServices.GetRequired<GameFlow>().OpenLevels()));
+                // 仅限明确申请的诊断页面。进程被强杀时由本局的时钟兜底，普通选关不创建租约。
+                RegisterCommand("RevGame/限时选关", "从就绪首页打开选关并返回租约编号，超时自动收尾", args =>
+                {
+                    GameFlow flow = RevServices.GetRequired<GameFlow>();
+                    if (!flow.OpenLeasedLevels(args.Int(0, 30)))
+                    {
+                        throw new RevGMUsageException("请从就绪首页申请 2 至 120 秒的选关验收");
+                    }
+                    return flow.MenuLease;
+                }, RevGMArg.Int("秒数", 30));
+                // 用打开时的编号释放，重连后不得直接关闭不属于本次验收的界面。
+                RegisterCommand("RevGame/释放选关", "按本次限时选关返回的编号提前收尾", args =>
+                {
+                    if (!RevServices.GetRequired<GameFlow>().ReleaseMenu(args.Str(0, string.Empty)))
+                    {
+                        throw new RevGMUsageException("租约无效或页面已经切换");
+                    }
+                    return "released";
+                }, RevGMArg.Str("租约编号"));
+
                 RegisterCommand("RevGame/选关图片悬停", "向已打开的章节图片发送指针进出事件；用状态快照核对缩放",
                     args =>
                     {
@@ -1294,7 +1314,7 @@ namespace RevGame.Automation
                 }
                 if (flow.Screen == GameScreen.Home)
                 {
-                    return "clean";
+                    return flow.MenuReady && !flow.IsGameplayBlocked ? "clean" : "loading";
                 }
                 if (!flow.ReturnHome())
                 {

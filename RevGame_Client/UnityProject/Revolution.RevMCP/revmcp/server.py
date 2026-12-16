@@ -11,6 +11,8 @@ from pathlib import Path
 import queue
 import sys
 import threading
+import time
+from revautomation import memory_transport
 
 from .schema import object_schema, validate
 from .reporting import run_with_reports
@@ -25,6 +27,7 @@ DISCOVER_SCHEMA = object_schema({"target": {"type": "string", "enum": ["editor",
     "limit": {"type": "integer", "minimum": 1, "maximum": 500}, "full": {"type": "boolean"}})
 CALL_SCHEMA = object_schema({"target": {"type": "string", "enum": ["editor", "game", "gm", "cli"]},
     "action": STRING, "arguments": {"type": "object"}, "confirm": {"type": "boolean"}, "full": {"type": "boolean"},
+    "timing": {"type": "boolean", "description": "返回本次调用的本机分段计时，不收集参数"},
     "intent": {"type": "string", "maxLength": 512, "description": "给用户的一句话目的：为什么调用这个动作；不参与业务参数校验"}}, ("target", "action"))
 # 计划仍由 workflow 校验步骤，这里让客户端直接发现可选的报告字段。
 RUN_SCHEMA = object_schema({"plan": {"type": "object", "properties": {
@@ -74,6 +77,8 @@ class Server:
     """将 MCP 工具请求转换为 Hub 调用，并把图片作为 image 内容返回 Agent。"""
     def __init__(self, hub, stdin=None, stdout=None, compact_tools=False):
         self.hub = hub
+        # 故障演练仅由本地启动参数开启，首条 GM 后自动解除。
+        self.drop_next_gm = False
         self.compact_tools = compact_tools
         self.stdin, self.stdout = stdin or sys.stdin.buffer, stdout or sys.stdout.buffer
         self.write_lock = threading.Lock()
@@ -121,16 +126,38 @@ class Server:
         return dict(tools=tools)
 
     def call(self, params, token):
-        """在当前线程附上实际调用的 MCP 工具名，供安卓测试台的电脑端显示。"""
+        """绑定本次调用的来源和计时作用域，失败或取消也必须释放心跳与演练标记。"""
         arguments = params.get("arguments", {})
         intent = arguments.get("intent", "") if isinstance(arguments, dict) else ""
         if params.get("name") == "rev_run" and isinstance(arguments, dict) and isinstance(arguments.get("plan"), dict):
             intent = arguments["plan"].get("intent", "")
         # 元数据只记录，不能被解释成需要执行的命令。旧客户端不传 intent 也仍可调用。
         with self.hub.activity.scope(intent=intent if isinstance(intent, str) else "", mcpTool=params.get("name", "")):
-            return self._trace_call(params, token)
+            if params.get("name") != "rev_call" or not isinstance(arguments, dict):
+                return self._trace_call(params, token)
+            from .backends import single_heartbeat
+            is_gm = arguments.get("target") == "gm"
+            drop = self.drop_next_gm and is_gm
+            if drop:
+                self.drop_next_gm = False
+            sample = {} if arguments.get("timing") or drop else None
+            started = time.perf_counter() if sample is not None else None
+            heartbeat = single_heartbeat.set({} if is_gm else None)
+            timer = memory_transport.metrics.set(sample)
+            fault = memory_transport.drop_gm_reply.set(drop)
+            try:
+                result = self._trace_call(params, token)
+                if sample is not None:
+                    sample["serverMs"] = round((time.perf_counter() - started) * 1000, 3)
+                    result["structuredContent"]["timing"] = sample
+                return result
+            finally:
+                memory_transport.drop_gm_reply.reset(fault)
+                memory_transport.metrics.reset(timer)
+                single_heartbeat.reset(heartbeat)
 
     def _trace_call(self, params, token):
+        """只在已有活动订阅时发布本次工具调用的起止与错误。"""
         # 外层工具记录包含 discover、整份计划和参数验证失败；Hub 内层另记实际命令。
         # 这样窗口能分清“Agent 请求成功”和“每一步业务/断言通过”。
         ticket = self.hub.activity.start("mcp", params.get("name", "unknown"), params.get("arguments", {}))

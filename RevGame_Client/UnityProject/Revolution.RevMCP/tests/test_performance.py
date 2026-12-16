@@ -37,6 +37,20 @@ class DiscoveryPerformanceTests(unittest.TestCase):
     def count(self, action):
         return sum(c.args[0] == action for c in self.editor.call.call_args_list)
 
+    def test_gm_preflight_shares_only_current_heartbeat(self):
+        """同一调用复用预检心跳，下一次调用必须发现新域并重新读注册。"""
+        server = Server(self.hub)
+        endpoint = self.editor.endpoint.return_value
+        endpoint.update(playing=True, domainId="first", runtimeCatalogRevision="one")
+        command = dict(name="status", inputSchema=dict(type="object", properties={}))
+        directory = dict(success=True, data=dict(actions=[], gmEnabled=True, commands=[command], catalogRevision="one"))
+        self.hub.game_call.side_effect = [directory, dict(success=True), directory, dict(success=True)]
+        for domain in ("first", "second"):
+            endpoint["domainId"] = domain
+            result = server.call(dict(name="rev_call", arguments=dict(target="gm", action="status", timing=True)), None)
+            self.assertEqual(result["structuredContent"]["timing"]["heartbeatCount"], 1)
+        self.assertEqual(self.hub.game_call.call_count, 4)
+
     def test_short_queries_reuse_editor_catalog_without_runtime_requests(self):
         for _ in range(3):
             self.assertTrue(self.hub.call("editor", "editor.status")["success"])

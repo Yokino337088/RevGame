@@ -1,0 +1,56 @@
+{
+  "name": "选关交付与租约收尾",
+  "intent": "从就绪首页打开六章选关，仅清理自己取得的页面。崩溃或断线后由本局时钟释放。",
+  "steps": [
+    {
+      "id": "home",
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 25},
+      "expect": [
+        {"path": "/data/screen", "equals": "Home"},
+        {"path": "/data/menuReady", "equals": true},
+        {"path": "/data/menuLease", "equals": ""}
+      ]
+    },
+    {
+      "id": "acquire",
+      "target": "gm",
+      "action": "RevGame/限时选关",
+      "arguments": {"arg0": 30},
+      "expect": [{"path": "/data/success", "equals": true}]
+    },
+    {
+      "id": "presented",
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 20},
+      "expect": [
+        {"path": "/data/screen", "equals": "LevelSelect"},
+        {"path": "/data/menuReady", "equals": true},
+        {"path": "/data/chapterSelection/cards/5/title", "exists": true},
+        {"path": "/data/chapterSelection/supported", "equals": true},
+        {"path": "/data/error", "equals": ""}
+      ]
+    }
+  ],
+  "finally": [
+    {
+      "id": "release",
+      "target": "gm",
+      "action": "RevGame/释放选关",
+      "arguments": {"arg0": {"$ref": "acquire#/data/message"}},
+      "expect": [{"path": "/data/message", "equals": "released"}]
+    },
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 20},
+      "expect": [
+        {"path": "/data/screen", "equals": "Home"},
+        {"path": "/data/menuLease", "equals": ""},
+        {"path": "/data/error", "equals": ""}
+      ]
+    }
+  ]
+}

@@ -134,7 +134,10 @@ namespace RevGame.Bootstrap
                 ["screen"] = screen.ToString(),
                 ["transitioning"] = flow.IsTransitioning,
                 ["blocked"] = flow.IsGameplayBlocked,
-                ["error"] = flow.LastError,
+                ["error"] = flow.MenuError ?? flow.LastError,
+                ["menuReady"] = flow.MenuReady,
+                ["menuLease"] = flow.MenuLease,
+                ["menuOpenCount"] = flow.MenuOpenCount,
                 ["isolated"] = RevServices.GetRequired<StoryProgress>().IsIsolated,
                 ["frame"] = Time.frameCount,
                 ["simulationSeconds"] = Time.timeAsDouble,
@@ -142,7 +145,8 @@ namespace RevGame.Bootstrap
                 ["campaign"] = null,
                 ["endless"] = null,
                 ["pvp"] = null,
-                ["chapterSelection"] = RevUI.Get<RevGame.UI.LevelSelectPanel>()?.ArtworkForCheck()
+                ["chapterSelection"] = screen == RevGame.Core.GameScreen.LevelSelect && flow.MenuReady
+                    ? RevUI.Get<RevGame.UI.LevelSelectPanel>()?.ArtworkForCheck() : null
             };
             if (screen == RevGame.Core.GameScreen.Battle)
             {

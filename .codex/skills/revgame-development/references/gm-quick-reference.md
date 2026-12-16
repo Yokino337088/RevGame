@@ -6,7 +6,8 @@
 
 | 你想做什么 | 使用入口 | 参数与通过信号 |
 | --- | --- | --- |
-| 现在在哪个页面，有没有隔离，读条能否操作 | GM `RevGame/状态快照`，或动作 `game.snapshot` | `{}`。看 `screen`、`isolated`、`ready` 和 `error` |
+| 现在在哪个页面，有没有隔离，读条能否操作 | GM `RevGame/状态快照`，或动作 `game.snapshot` | `{}`。看 `screen`、`isolated`、`ready` 和 `error`。同场景切页再查 menuReady 和实际卡片 |
+| 大厅限时验收选关，断线后自动收尾 | GM `RevGame/限时选关 30`，提前结束用 `RevGame/释放选关 <编号>` | 秒数 2 至 120，默认 30。保存首次返回的编号，只对仍归本次持有的页面生效。[可执行计划](../../../../tools/automation/menu-recovery.json) |
 | 章节列表、哪个回合是 Boss、棋子类型 | GM `RevGame/章回目录` | `{}`。本表基准为六章，每章第 10 回合是 Boss |
 | 正常从大厅进选关和已解锁章节 | GM `RevGame/打开选关`、`RevGame/进入战斗` | 进入战斗传 `{"arg0":3}`。等快照进入 Battle 且可操作 |
 | 直达第三章第一回合，或跳到指定章回 | GM `RevGame/跳转章回` | 隔离测试。例 `{"arg0":3,"arg1":1}`。接单后读就绪 |

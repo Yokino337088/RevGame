@@ -156,6 +156,51 @@ namespace RevGame.Flow
                     ReturnHome();
                 }
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本次自动化打开的选关页编号，空表示没有自动化所有权，随机编号防止重连误领新局。</summary>
+        internal string MenuLease { get; private set; } = string.Empty;
+
+        /// <summary>每次真实提交选关递增，供断线后复核是否重复执行。</summary>
+        internal int MenuOpenCount { get; private set; }
+
+        /// <summary>限时打开一次选关。调用者退出后由 Unity 时钟兜底，切到其它页面立即失效。</summary>
+        internal bool OpenLeasedLevels(int seconds)
+        {
+            if (seconds < 2 || seconds > 120 || MenuLease.Length != 0 || !OpenLevels())
+            {
+                return false;
+            }
+            MenuLease = Guid.NewGuid().ToString("N");
+            ExpireMenuAsync(MenuLease, UnityEngine.Time.realtimeSinceStartupAsDouble + seconds);
+            return true;
+        }
+
+        /// <summary>只有原页仍归本次调用持有时才返回大厅，拒绝迟到的清理和玩家打开的浮层。</summary>
+        internal bool ReleaseMenu(string lease)
+        {
+            if (_disposed || string.IsNullOrEmpty(lease) || MenuLease != lease || Screen != GameScreen.LevelSelect)
+            {
+                return false;
+            }
+            if (IsTransitioning || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying || _campaignChoice?.IsOpen == true)
+            {
+                MenuLease = string.Empty;
+                return false;
+            }
+            return ReturnHome();
+        }
+
+        /// <summary>使用非缩放实时时钟，仅开发态申请租约后运行，退出或页面换代后放弃回收。</summary>
+        private async void ExpireMenuAsync(string lease, double deadline)
+        {
+            while (!_disposed && MenuLease == lease && UnityEngine.Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                await RevTask.Yield();
+            }
+            ReleaseMenu(lease);
+        }
+#endif
+
         /// <summary>提交 FSM 和域。需要分帧预建的战斗先提交域，等预建完成后再发布视图事件。</summary>
         private void Change(GameScreen screen, bool publish = true)
         {
@@ -163,6 +208,14 @@ namespace RevGame.Flow
             {
                 CloseOwnedGalPanel();
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            // 任何真实切页都解除旧租约，后续延迟收尾不得碰玩家重新打开的同名面板。
+            MenuLease = string.Empty;
+            if (screen == GameScreen.LevelSelect)
+            {
+                MenuOpenCount++;
+            }
+#endif
             _fsm.ChangeTo(_states[screen]);
             LastError = string.Empty;
             if (publish)
@@ -339,9 +392,13 @@ namespace RevGame.Flow
                     }
                 }
             }
-            /// <summary>在退出回调中更新场景流程相关状态。</summary>
+            /// <summary>先撤销旧页的异步交付，再退出作用域。关闭中的票据不能污染下一页的就绪状态。</summary>
             public override void OnExit()
             {
+                if ((_screen == GameScreen.Home || _screen == GameScreen.LevelSelect) && _owner._activePresentation != null)
+                {
+                    _owner._activePresentation.InvalidateMenu();
+                }
                 if (_screen == GameScreen.Battle)
                 {
                     _owner.EndCampaignCheckpointSession();

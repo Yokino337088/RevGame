@@ -71,3 +71,9 @@ python Revolution.RevMCP/tests/verify_unity.py --project $project --output .code
 先对目标执行 `rev_discover`。显式发现仍查现场，目标发现成功后沿用同会话短期缓存，分页不裁掉缓存。Editor Play 的 GM 和业务动作共用注册版本，计划也保留版本。独立 Player 不套用编辑器缓存。错误、切换和注册变化按目标失效，不自动重放操作。
 
 只需要确认整份计划执行结果时，在 `rev_run` 的 `plan` 同级传 `"receipt": true`。成功时保留每步身份、轮询次数、耗时与清理状态。业务数值先在计划内断言，需要返回数据就省略该选项。`full: true` 优先。失败步骤保留原诊断，截图按原有媒体选项返回。这个选项不会打开报告或改变执行顺序。
+
+## GM 调用计时和断线演练
+
+在 rev_call 的 arguments 外层（与 target、action 同级）传 `timing: true` 查看分段毫秒与次数。heartbeat 是活动订阅与目录预检共享的单次快照。live 会再次验证实际进程和锁。catalog 可能包含注册目录的额外请求，submit 包含 Unity 调度等待，server 包含前述各阶段。不可把重叠阶段相加。通过同负载交替采样判断差异。
+
+受控测试可在绑定本地编辑器的 stdio 进程使用 `serve --drop-next-gm-reply`。只作用于首个 rev_call GM 的同步终态，未收到同步终态就不会注入。它在客户端已经读取终态而尚未确认领取时丢弃响应并关闭连接。恢复只查询原 ID。比对 timing.lostReplyId、返回 ID 和业务计数。强杀进程不能保证 finally，此时必须靠业务持有的限时授权和重连后的状态核对。禁止直接重试结果未知的变更。
