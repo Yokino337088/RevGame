@@ -1,0 +1,4 @@
+interface:
+  display_name: "画质与特效预算"
+  short_description: "接入双档画质和特效偏好、设备保护与独立帧率策略，排查设置失效"
+  default_prompt: "用 $revolution-visual-settings 核对画质和特效的独立选择、设备保护与帧率请求。"

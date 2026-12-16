@@ -34,6 +34,8 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 - 新增或调整 UI 动画优先使用项目已有的 DOTween。动画由对应面板或控件持有和回收，快速切换时从当前状态接续，离场或回池时停止并复位。涉及特殊表现、时钟、目标平台或框架生命周期要求时，按本轮实际需求分析并选择方案。 [UI 动画约定](.codex/skills/revgame-development/SKILL.md#ui-动画约定)
 - 修改 Shader、材质、纹理和渲染特效时读 [Revolution-TA](.codex/skills/revolution-ta/SKILL.md)。Shader 位于 `Assets/GameShader`，材质位于 `Assets/GameRes/Material/<模块>`。按实际管线、纹理用途与目标 AB 验证画面和资源归属。
 - 编写、修改或审查战斗、逐帧更新、密集 UI/特效及其它性能敏感代码时，核对 CPU 逻辑与提交、GPU、内存与 GC、缓存失效与所有权。有本轮实测委托时，按相同负载验证受影响的规则、画面与收益。 [性能 Skill](.codex/skills/revolution-performance/SKILL.md) · [RevGame 新手指南](RevGame_Client/文档/战斗性能优化规则/RevGame性能优化实践_新手指南.html)
+- 画质、特效分档和设备保护先读 [画面设置技能](.codex/skills/revolution-visual-settings/SKILL.md)。只保存玩家选择，保护上限只影响生效值，帧率请求独立管理。
+- 两个 Wiki 永久停用过曝光的无尽旧版声音设置动图及其衍生画面。按 [Wiki 媒体检查](.codex/skills/revolution-wiki/SKILL.md#发布前检查已停用的画面) 核对全部引用、改名副本和图注。
 - 攻坚和高技术含量任务交付时，新建或实质更新 [RevGame Wiki](https://github.com/Yokino337088/RevGame/wiki) 的对应案例。使用 [Revolution Wiki Skill](https://github.com/Yokino337088/Revolution/blob/main/Skills/revolution-wiki/SKILL.md)，写清问题、定位过程、取舍、实测和边界，按任务已有授权发布。
 - 导入前先在 AssetDatabase 核对已有资产、逻辑路径和包归属，只补项目缺少的资源。相同内容复用一份正式资产，打包时同一目标平台只归一个 AB，在用 Sprite 只归一个 Sprite Atlas V2。跨包通过依赖复用，发布前核对实际依赖、清单和包体。见 [Unity 与资源迭代](.codex/skills/revgame-development/references/unity-and-assets.md)。
 - 最后一次影响 Unity 编译的改动后，在目标在线编辑器确认编辑态，依次刷新导入、`editor.recompile`、`editor wait`、`editor.compilation`。确认 `requestId` 对应、`finished=true`、无 Error 后再进 Play 或交付。用户对局先交接，验收后改脚本须重跑。

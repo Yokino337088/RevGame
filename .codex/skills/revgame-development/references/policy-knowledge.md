@@ -8,6 +8,7 @@
 | C#、Prefab 和编辑器工具 | [代码与中文注释](code-and-comments.md)、[编辑器代码](editor-code.md)、[实现与交付](implementation-workflow.md) | 项目运行时放 `Assets/GameScripts`，业务编辑器放 `Assets/Editor`。按接口和生命周期结构逐项注释，质量门禁用 RevPolicy |
 | 场景、存档、面板 | [项目契约](project-contracts.md)、[自动交付](automatic-delivery.md)、[框架自动交付](../../revolution-framework/references/automatic-delivery.md) | Flow 管过场和域，Service 管玩家状态。核对异步接单、实际提交、失败恢复和 Panel/Part 归属 |
 | 图片、图集、字体、AB | [Unity 与资源迭代](unity-and-assets.md)、[章节与材质](../../revolution-ta/references/revgame-integration.md) | AssetDatabase 先查已有 GUID、用途与逻辑地址。同内容一个资产，一个目标一个 AB。Sprite Atlas V2 唯一归属，跨包走真实依赖。导表或字体走现有源与生成器 |
+| 设置页画质和特效 | [画面偏好](../../revolution-visual-settings/SKILL.md) | Choice 保存偏好，Effective 分配表现，GameFramePacing 独立持有同步与最高可用帧率请求 |
 | Shader 和移动性能 | [TA 技能](../../revolution-ta/SKILL.md)、[性能技能](../../revolution-performance/SKILL.md) | Shader 放 `Assets/GameShader`，材质放 `Assets/GameRes/Material/<模块>`。对照 CPU、GPU、分配和资源寿命，固定负载核对画面、规则与指标 |
 | APK 体积、Android 完整离线压缩 | [项目入口与排错](offline-android.md)、[框架技能](../../revolution-offline-bundle/SKILL.md) | `offline_android` 默认关闭。保护原包和首屏依赖，核对还原内容、交付清单、APK 与本地缓存，回退必须披露 |
 | Windows、安卓和 WebGL | [安卓实包](android-build-and-mobile-ui.md)、[WebGL 验收](webgl-delivery.md)、[GameCI](gameci-build-delivery.md) | Unity 编译、平台 AB、实际包身份分开核对。只打用户选定的测试包/正式包和目标平台，保持构建、校验、发布同目标 |

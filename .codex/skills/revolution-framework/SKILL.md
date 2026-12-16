@@ -39,6 +39,7 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 
 | 任务 | 资料 |
 |---|---|
+| RevVisualSettings、画质与特效偏好、设备保护 | [画面与特效](../revolution-visual-settings/SKILL.md) 先定位偏好所有者，再查实际表现与帧率请求 |
 | 框架选型、API 存不存在 | [决策与不存在清单](references/decision-guide.md)。签名不明确就定位公开定义和同类调用 |
 | 启动、场景与生命周期 | [启动与平台](references/startup-and-platform.md)、[核心门面](references/modules-core.md) 的 RevScene 和 RevScope |
 | 业务只声明条件，框架执行切场、异步、UI、启动、存档与交付 | [业务自动交付契约](references/automatic-delivery.md) |

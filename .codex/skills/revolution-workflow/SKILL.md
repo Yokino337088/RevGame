@@ -18,6 +18,7 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 | 加玩法、UI、场景交接、存档、服务和运行时数据 | 按 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范) 先列用例，实施时交付测试接口及调用这些接口的 GM 指令。Unity 制作用编辑器技能，用户委托本地玩家路径验收时用 AI 自动化技能 |
 | 摆场景、绑组件、改 Prefab、导表、编译或打包 | 用 [Unity 编辑器](../revolution-unity-editor/SKILL.md) 和 RevCLI。原生 AB 的资源归属配合框架分包专题。进入 Play 后按项目的测试通道 |
 | 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |
+| 画质和特效分档、设备推荐、震屏、热保护和帧率解耦 | 用 [画面与特效](../revolution-visual-settings/SKILL.md) 区分选择、实际预算与交帧。实测再读性能技能 |
 | 低端机卡顿、掉帧、显存、GC、启动或逐帧开销 | 用 [性能优化](../revolution-performance/SKILL.md) 定义固定负载和指标。真实业务采样配合自动化，安卓 App 真机连接另读安卓技能 |
 | 保持画质并优化密集战斗、动态网格或背景提交 | 先用 [性能优化](../revolution-performance/references/incremental-rendering.md) 区分提交与绘制成本。技术美术核对贴图、透明顺序和同时间点的渲染，自动化验证画面、实际路径、上传量和清理 |
 | 安卓手机跑 APK、ADB 身份、授权或 runtimeEndpoint | 先用 [安卓真机测试](../revolution-android-testing/SKILL.md) 核对设备、包和连接，再用业务自动化及性能技能。只制作 APK 时走项目出包或编辑器技能 |

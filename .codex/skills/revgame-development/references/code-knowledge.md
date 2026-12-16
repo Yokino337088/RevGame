@@ -1,5 +1,7 @@
 # RevGame 代码搜索库
 
+查画面档位从 [画面与特效技能](../../revolution-visual-settings/SKILL.md) 入手。搜 ConfigureVisuals、PublishVisuals、ApplyManualQuality、OrdinaryProjectileCapacity、BindVisualSettings 和 GameFramePacing，区分界面、保存、有效预算与显示节奏。
+
 先查需求涉及的状态所有者，再从真实入口追到实际写入和订阅者。下面的目录相对 Unity 的 `Assets/GameScripts`。准确的文件地址、符号行号和工具注册从当前工作区生成。
 
 ## 查一个目录或符号
