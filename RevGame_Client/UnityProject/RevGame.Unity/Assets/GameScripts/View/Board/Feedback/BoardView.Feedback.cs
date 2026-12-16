@@ -30,8 +30,12 @@ namespace RevGame.View
         /// <summary>弹道单独计数；数字尚未消失时，也不能无限申请新的子弹特效。</summary>
         public const int MaxProjectiles = UseBrowserFeedbackBudget ? 24 : 35;
         /// <summary>当前真实远程普攻的活动和异步预约上限。技能和伤害提示各用原预算。</summary>
-        internal static int OrdinaryProjectileCapacity => GameBattleDevicePolicy.Current.OrdinaryProjectileBudget(
-            MaxProjectiles, MaxProjectiles * 3 / 4);
+        internal static int OrdinaryProjectileCapacity => RevGame.Services.GameDisplaySettings.Visuals?.Choice.Effects == RevVisualLevel.Auto
+            ? GameBattleDevicePolicy.Current.OrdinaryProjectileBudget(MaxProjectiles, MaxProjectiles * 3 / 4)
+            : RevGame.Services.GameDisplaySettings.Budget.EffectBudget((MaxProjectiles + 1) / 2, MaxProjectiles * 3 / 4, MaxProjectiles);
+
+        /// <summary>只缩减新发起的飘字，不改现有数组或强行回收本帧在播的提示。</summary>
+        private static int TextCapacity => RevGame.Services.GameDisplaySettings.Budget.EffectBudget(MaxFloatingTexts / 2, MaxFloatingTexts * 3 / 4, MaxFloatingTexts);
         /// <summary>近战短效独占表现预算，含异步预约，和远程弹道各自计数。</summary>
         public const int MaxMeleeEffects = UseBrowserFeedbackBudget ? 12 : 16;
         /// <summary>把近战效果存为去重集合，供棋盘表现检查是否已经包含该项。</summary>
@@ -191,7 +195,7 @@ namespace RevGame.View
             {
                 return false;
             }
-            if (_textEffects.Count + _pendingTextLoads >= MaxFloatingTexts)
+            if (_textEffects.Count + _pendingTextLoads >= TextCapacity)
             {
                 return false;
             }
@@ -259,7 +263,7 @@ namespace RevGame.View
         /// <summary>把已结算伤害放入有界显示队列；队列满时略过显示，绝不能因此撤销或重复扣血。</summary>
         private void QueueDamageText(BattleHitInfo hit, Vector3 position)
         {
-            if (hit.Damage <= 0)
+            if (hit.Damage <= 0 || !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Damage))
             {
                 return;
             }
@@ -352,7 +356,12 @@ namespace RevGame.View
                 return;
             }
 
-            int limit = _damageBatch.Length;
+            if (!RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Damage))
+            {
+                _pendingDamage.Clear();
+                return;
+            }
+            int limit = RevGame.Services.GameDisplaySettings.Budget.EffectBudget(4, 6, _damageBatch.Length);
             int replaceThroughOrder = int.MaxValue;
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
             // 预选同一批最老记录。需要补处理时使用现有八个槽，不重复扫描或扩大活动字池。
@@ -433,7 +442,7 @@ namespace RevGame.View
         /// <summary>尝试显示已入选的数字。网页只替换本批开始前已有的数字，无法预约时保留队列记录。</summary>
         private bool FlushOneDamageText(PendingDamageText oldest, int replaceThroughOrder)
         {
-            if (_textEffects.Count + _pendingTextLoads >= MaxFloatingTexts)
+            if (_textEffects.Count + _pendingTextLoads >= TextCapacity)
             {
                 BattleEffectView retire = null;
                 foreach (BattleEffectView text in _textEffects)
@@ -458,7 +467,7 @@ namespace RevGame.View
                 }
             }
 
-            if (_textEffects.Count + _pendingTextLoads >= MaxFloatingTexts)
+            if (_textEffects.Count + _pendingTextLoads >= TextCapacity)
             {
                 return false;
             }
@@ -493,7 +502,11 @@ namespace RevGame.View
                 return;
             }
             _pendingTextLoads--;
-
+            if (effect != null && !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Damage))
+            {
+                RevPool.Return(effect, 0);
+                return;
+            }
             if (effect == null)
             {
                 RevLog.Warn("伤害文字加载失败", "RevGame");

@@ -19,7 +19,7 @@ namespace RevGame.UI
         /// <summary>由面板绑定阶段填入的耀斑控件引用。</summary>
         [RevBind] private Image _flare;
         /// <summary>保存动画的动画引用，供远征战斗界面停止或替换本次播放。</summary>
-        private Tween _animation;
+        private Sequence _animation;
         /// <summary>绑定预制体控件，在面板开始接收数据前完成事件和初始显示装配。</summary>
         protected override void OnBindView()
         {
@@ -40,14 +40,22 @@ namespace RevGame.UI
         {
             _banner.localScale = Vector3.one * .4f;
             _animation = DOTween.Sequence().SetUpdate(true)
-                .Append(_banner.DOScale(1.12f, .3f).SetEase(Ease.OutBack))
-                .Append(_banner.DOShakeAnchorPos(.25f, new Vector2(18, 8), 14, 80, false, true))
+                .Append(_banner.DOScale(1.12f, .3f).SetEase(Ease.OutBack));
+            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
+            {
+                _animation.Append(_banner.DOShakeAnchorPos(.25f, new Vector2(18, 8), 14, 80, false, true));
+            }
+            else
+            {
+                _animation.AppendInterval(.25f);
+            }
+            _animation
                 .Append(_banner.DOScale(1, .18f)).OnComplete(() => { _animation = null; onDone(); });
         }
         /// <summary>0～1由入场序列传入。文字每秒约两次轻闪，黑底保持半透明，缩放让提示更有冲击。</summary>
         public void SetFlashProgress(float progress)
         {
-            float flash = .5f + .5f * Mathf.Sin(progress * Mathf.PI * 10);
+            float flash = !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) ? 0f : .5f + .5f * Mathf.Sin(progress * Mathf.PI * 10);
             _flare.color = Color.clear;
             _headline.color = Color.Lerp(new Color(.85f, .9f, 1f), Color.white, flash);
             _banner.localScale = Vector3.one * (1 + flash * .035f);

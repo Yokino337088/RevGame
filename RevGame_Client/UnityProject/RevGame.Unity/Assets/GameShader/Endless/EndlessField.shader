@@ -67,6 +67,11 @@ Shader "RevGame/Endless/SunwindBackdrop"
             // 相邻帧插值后只做一次原画偏移和受光。棋盘已遮住内部，边界仍由 ChapterArt 收束。
             fixed4 SunwindFragment(FieldInput i) : SV_Target
             {
+                // 静态档只采一次地貌原画，跳过两帧波形、遮罩和受光计算。
+                UNITY_BRANCH if (_Strength <= 0)
+                {
+                    return fixed4(ChapterArt(i.uv, float2(0, 0), 0) * i.color.rgb, 1);
+                }
                 half3 first = tex2D(_MotionBake, i.frames.xy).rgb;
                 half3 second = tex2D(_MotionBake, i.frames.zw).rgb;
                 half3 land = i.weights.xyz;

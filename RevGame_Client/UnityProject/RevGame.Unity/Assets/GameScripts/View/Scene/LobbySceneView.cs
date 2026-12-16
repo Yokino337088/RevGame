@@ -248,6 +248,11 @@ namespace RevGame.View
             return true;
         }
 
+        /// <summary>只在动态背景开关变化时覆盖大厅环境时钟，保留其它材质参数和角色待机。</summary>
+        private MaterialPropertyBlock _motionBlock;
+        /// <summary>记录上一次已提交的环境开关。</summary>
+        private bool? _motionEnabled;
+
         /// <summary>可见时才计算原画和角色布局。隐藏期间改分辨率，恢复的第一帧按最新视口定位。</summary>
         public void FitCamera()
         {
@@ -255,6 +260,15 @@ namespace RevGame.View
                 (Application.isPlaying && (!Ready || !cottageRenderer.enabled)))
             {
                 return;
+            }
+            bool moving = RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Background);
+            if (Application.isPlaying && _motionEnabled != moving)
+            {
+                _motionBlock ??= new MaterialPropertyBlock();
+                cottageRenderer.GetPropertyBlock(_motionBlock);
+                _motionBlock.SetFloat("_StaticBackdrop", moving ? 0f : 1f);
+                cottageRenderer.SetPropertyBlock(_motionBlock);
+                _motionEnabled = moving;
             }
             var pixels = new Vector2Int(lobbyCamera.pixelWidth, lobbyCamera.pixelHeight);
             Rect safeArea = GameBattleLayout.SafeViewport();

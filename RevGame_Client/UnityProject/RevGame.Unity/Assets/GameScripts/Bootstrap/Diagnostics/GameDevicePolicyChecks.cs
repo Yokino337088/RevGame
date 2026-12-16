@@ -2,12 +2,51 @@
 using System;
 using System.Collections.Generic;
 using RevGame.Core;
+using Revolution;
 
 namespace RevGame.Bootstrap
 {
     /// <summary>给 RevMCP 与 GM 复用的无副作用验证。通过真实策略用模拟硬件值核对各平台请求。</summary>
     internal static class GameDevicePolicyChecks
     {
+        /// <summary>用临时偏好键模拟重开，验证每种档位组合均保持显示请求。无论结果如何删除临时键。</summary>
+        internal static string CheckVisualSettings()
+        {
+            string key = "RevGame.Visual.Check." + Guid.NewGuid().ToString("N");
+            int rate = UnityEngine.Application.targetFrameRate;
+            int sync = UnityEngine.QualitySettings.vSyncCount;
+            var options = new RevVisualOptions(RevVisualLevel.High, RevVisualLevel.Low, RevVisualMute.Shake | RevVisualMute.Flash);
+            try
+            {
+                using (var settings = new RevVisualSettings(key, RevVisualLevel.Medium))
+                {
+                    for (int q = 0; q <= 3; q++)
+                    {
+                        for (int e = 0; e <= 3; e++)
+                        {
+                            settings.Set(new RevVisualOptions((RevVisualLevel)q, (RevVisualLevel)e, RevVisualMute.None));
+                            var effective = settings.Effective;
+                            Check((int)effective.Quality == (q == 0 ? 2 : q) && (int)effective.Effects == (e == 0 ? 2 : e),
+                                "双档必须独立");
+                            Check(rate == UnityEngine.Application.targetFrameRate && sync == UnityEngine.QualitySettings.vSyncCount,
+                                "表现偏好不得改写帧率或同步");
+                        }
+                    }
+                    settings.Set(options);
+                    settings.SetDevice(RevVisualLevel.Low, RevVisualLevel.Low, RevVisualLevel.Low);
+                    settings.Flush();
+                }
+                using var restored = new RevVisualSettings(key, RevVisualLevel.Low);
+                Check(restored.Choice.Equals(options) && restored.Effective.Equals(options), "临时保护不得覆盖设备偏好");
+                return "16 组画质与特效、帧率独立、保存重开通过";
+            }
+            finally
+            {
+                UnityEngine.PlayerPrefs.DeleteKey(key);
+                UnityEngine.PlayerPrefs.Save();
+            }
+        }
+
         /// <summary>验证显示模式选择、反馈边界和 GPU 能力，失败时指出全部平台共用的具体契约。</summary>
         public static object Run()
         {

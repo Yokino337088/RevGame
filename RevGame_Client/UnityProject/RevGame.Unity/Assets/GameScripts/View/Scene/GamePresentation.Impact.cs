@@ -54,6 +54,10 @@ namespace RevGame.View
         /// <summary>相机只有一条衰减Tween，新的轻击保留已有重击强度；偏移由FitCamera统一叠加。</summary>
         private void BeginImpact(float amplitude, float seconds)
         {
+            if (!RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
+            {
+                return;
+            }
             _impactTween?.Kill(false);
             _impactStarted = Time.unscaledTime;
             _impactAmplitude = Mathf.Max(_impactAmplitude, amplitude);
@@ -72,7 +76,7 @@ namespace RevGame.View
         /// <summary>返回本帧的世界坐标震动偏移。空闲时直接返回零，命中特效仍沿用原时钟和幅度曲线。</summary>
         private Vector3 EnergyShakeOffset()
         {
-            if (_impactAmplitude == 0f)
+            if (_impactAmplitude == 0f || !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
             {
                 return Vector3.zero;
             }

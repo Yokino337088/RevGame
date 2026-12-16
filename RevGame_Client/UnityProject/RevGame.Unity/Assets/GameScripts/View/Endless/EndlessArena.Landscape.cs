@@ -15,6 +15,12 @@ namespace RevGame.Endless
         /// <summary>全屏前景的共享模板。演出只写自己借出的副本。</summary>
         [SerializeField] private Material crossingTemplate;
 
+        /// <summary>无尽三地的背景动效倍率，不影响退场幕布、棋格和战斗时钟。</summary>
+        private static readonly int LandStrengthId = RevShader.Id("_Strength");
+        /// <summary>地貌改变时再读材质的原始强度，避免覆盖后续主题单独调校的数值。</summary>
+        private Material _strengthMaterial;
+        /// <summary>缓存当前地貌原始动效强度。</summary>
+        private float _landStrength;
         /// <summary>同一套参数同时传给棋盘和前景，依次是来源、目标、覆盖进度、揭幕进度。</summary>
         private static readonly int PassageId = RevShader.Id("_Passage");
         /// <summary>之前暂停过的棋局时钟以外，画面在布阵和换景时也有自己的连续秒数。</summary>
@@ -143,7 +149,15 @@ namespace RevGame.Endless
             float seconds = battleSeconds + _landExtraTime;
             _gridProperties.SetVector(PassageId, _passage);
             _gridProperties.SetFloat(BackgroundTimeId, seconds);
-            _backgroundProperties.SetFloat(BackgroundTimeId, seconds);
+            var budget = RevGame.Services.GameDisplaySettings.Budget;
+            bool motion = budget.Enabled(RevVisualMute.Background);
+            _backgroundProperties.SetFloat(BackgroundTimeId, motion ? seconds : 0f);
+            if (backgroundRenderer.sharedMaterial != _strengthMaterial)
+            {
+                _strengthMaterial = backgroundRenderer.sharedMaterial;
+                _landStrength = _strengthMaterial != null ? _strengthMaterial.GetFloat(LandStrengthId) : 0f;
+            }
+            _backgroundProperties.SetFloat(LandStrengthId, motion ? _landStrength * budget.EffectBudget(55, 80, 100) / 100f : 0f);
             _backgroundProperties.SetVector(PassageId, _passage);
             if (CrossingActive)
             {
@@ -197,6 +211,7 @@ namespace RevGame.Endless
         private void ReleaseLandscape()
         {
             _landRunner?.StopAll();
+            _strengthMaterial = null;
             _landRunner?.Dispose();
             _landRunner = null;
             _landHandle = default;

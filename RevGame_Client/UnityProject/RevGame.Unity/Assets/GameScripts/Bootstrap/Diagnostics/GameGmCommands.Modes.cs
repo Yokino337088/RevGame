@@ -14,6 +14,22 @@ namespace RevGame.Bootstrap
     /// <summary>补齐运行时测试面板的游戏模式入口。自动化与 GM 共用玩家业务路径和参数校验。</summary>
     public static partial class GameGmCommands
     {
+        /// <summary>只允许隔离环境通过测试接口改档，正式玩家从设置面板修改。</summary>
+        private static string SetVisualBudget(int quality, int effects, int muted)
+        {
+            if ((uint)quality > 3 || (uint)effects > 3 || (uint)muted > 15)
+            {
+                throw new RevGMUsageException("画质、特效取 0～3，关闭项为背景 1、数字 2、震动 4、闪光 8 的和");
+            }
+            if (!RevServices.GetRequired<StoryProgress>().IsIsolated)
+            {
+                throw new RevGMUsageException("请在隔离会话中修改表现预算");
+            }
+            var visual = GameDisplaySettings.Visuals;
+            visual.Set(new RevVisualOptions((RevVisualLevel)quality, (RevVisualLevel)effects, (RevVisualMute)muted));
+            return $"画质 {visual.Effective.Quality}，特效 {visual.Effective.Effects}，关闭 {visual.Effective.Muted}";
+        }
+
         /// <summary>登记对战、无尽和测试包诊断指令。所有名称由启动宿主统一注销。</summary>
         private static void RegisterModeCommands()
         {
@@ -23,6 +39,10 @@ namespace RevGame.Bootstrap
             RegisterCommand("测试包/性能面板", "显示或隐藏游戏内帧率和性能面板", args =>
                 InvokeTestAction("game.performance.panel", new Dictionary<string, object> { ["visible"] = args.Bool(0, true) }),
                 RevGMArg.Bool("显示", true));
+            RegisterCommand("画面/档位保存检查", "临时槽检查双档组合与保存恢复", _ => GameDevicePolicyChecks.CheckVisualSettings());
+            RegisterCommand("画面/设置预算", "画质、特效分别为 0 自动、1 低、2 中、3 高，关闭项按位相加", args =>
+                SetVisualBudget(args.Int(0), args.Int(1), args.Int(2, 0)), RevGMArg.IntRequired("画质"),
+                RevGMArg.IntRequired("特效"), RevGMArg.Int("关闭项", 0));
             RegisterAction("测试包/设备状态", "读取实际设备、战斗画质预算与显示状态", "game.device-optimization.state");
             RegisterAction("测试包/性能状态", "读取开发测试负载和资源交接现状", "game.performance.state");
             RegisterCommand("画面/窗口状态", "读取窗口或屏幕像素、全屏和切换状态", _ => DisplayState());

@@ -10,6 +10,21 @@ namespace RevGame.Services
         /// <summary>窗口状态或同步偏好变化时刷新设置页与帧调度。</summary>
         public const string ChangedEvent = "RevGame.Settings.DisplayChanged";
 
+        /// <summary>一个显示会话共享同一份画面偏好，场景只读取有效快照。</summary>
+        public static RevVisualSettings Visuals { get; private set; }
+
+        /// <summary>旧场景独立预览或启动器未装配时，零值保留原效果。</summary>
+        public static RevVisualOptions Budget => Visuals?.Effective ?? default;
+
+        /// <summary>设备识别后初始化，首次沿用旧无尽震屏偏好。隔离会话不读写玩家键。</summary>
+        public void ConfigureVisuals(RevVisualLevel recommended, bool isolated)
+        {
+            Visuals?.Dispose();
+            bool shake = isolated || PlayerPrefs.GetInt("RevGame.Settings.Endless.v1.ScreenShake", 1) == 1;
+            Visuals = new RevVisualSettings(isolated ? null : "RevGame.Settings.Visual.v1", recommended,
+                default(RevVisualOptions).WithEnabled(RevVisualMute.Shake, shake));
+        }
+
         /// <summary>独立的 Windows 同步键，旧设置里缺少这个键时按关闭处理。</summary>
         private const string VerticalSyncKey = "RevGame.Settings.Display.v1.VerticalSync";
 
@@ -297,6 +312,7 @@ namespace RevGame.Services
         /// <summary>关面板或退出进程时显式保存窗口与同步偏好。</summary>
         public void Save()
         {
+            Visuals?.Flush();
             _verticalSync?.Flush();
 #if UNITY_STANDALONE && !UNITY_EDITOR
             _preferences.Flush();
@@ -306,6 +322,8 @@ namespace RevGame.Services
         /// <summary>解除桌面观测，并归还模型、保存本轮未落盘的偏好。</summary>
         public void Dispose()
         {
+            Visuals?.Dispose();
+            Visuals = null;
             _verticalSync?.Dispose();
 #if UNITY_STANDALONE && !UNITY_EDITOR
             RevMono.RemoveAllOf(this);

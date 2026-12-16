@@ -85,6 +85,11 @@ Shader "RevGame/Background/Chapter03_Lake"
             // 坡度和余波可离屏采集，场景播放时按实时波面从高清原画取色。
             fixed4 LakeFrag(ChapterFragment input) : SV_Target
             {
+                // 玩家关闭背景动效时只采原画。仍用各章原有的裁边、乘色，避开预烘制作分支。
+                UNITY_BRANCH if (_Strength <= 0 && _MotionBakeEnabled < 0.5)
+                {
+                    return ChapterOutput(ChapterArtRect(input.uv, float2(0, 0), 0, _ArtUVRect), input, 0);
+                }
                 float2 uv = input.uv;
                 float2 p = ChapterPlane(uv);
                 float time = ChapterClock();

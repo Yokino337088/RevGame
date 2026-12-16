@@ -148,11 +148,13 @@ namespace RevGame.View
         private static readonly int BoardProtectionId = RevShader.Id("_BoardProtection");
         /// <summary>原画宽高比，材质按此矫正坐标。</summary>
         private static readonly int AspectId = RevShader.Id("_Aspect");
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>控制背景装饰动效，不改变棋盘或风险提示。</summary>
+        private float _baseStrength;
         /// <summary>用于同口径画面对照的动效强度。</summary>
         private static readonly int StrengthId = RevShader.Id("_Strength");
         /// <summary>最近应用的测试强度。编辑器修改检测与正常帧共用，无改动时跳过属性写入。</summary>
         private float _lastBackgroundStrength;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>用于同口径画面对照的播放速度。</summary>
         private static readonly int SpeedId = RevShader.Id("_Speed");
 #endif
@@ -410,9 +412,8 @@ namespace RevGame.View
             _lastBackgroundUv = Vector4.zero;
             _lastBackgroundBoardRect = Vector4.zero;
             _lastBackgroundTransition = float.NaN;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _baseStrength = _currentBackground.Material.GetFloat(StrengthId);
             _lastBackgroundStrength = float.NaN;
-#endif
 
             if (_activeBackgroundChapter == 1)
             {
@@ -429,15 +430,21 @@ namespace RevGame.View
                 return;
             }
             float time = Time.unscaledTime;
-            _backgroundProperties.SetFloat(EffectTimeId, time);
+            var budget = RevGame.Services.GameDisplaySettings.Budget;
+            bool motion = budget.Enabled(Revolution.RevVisualMute.Background);
+            _backgroundProperties.SetFloat(EffectTimeId, motion ? time : 0f);
+            float strength = motion ? _baseStrength * budget.EffectBudget(55, 80, 100) / 100f : 0f;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            float strength = _previewBackgroundStrength >= 0f ? _previewBackgroundStrength : _currentBackground.Material.GetFloat(StrengthId);
+            if (_previewBackgroundStrength >= 0f)
+            {
+                strength = _previewBackgroundStrength;
+            }
+#endif
             if (!_lastBackgroundStrength.Equals(strength))
             {
                 _lastBackgroundStrength = strength;
                 _backgroundProperties.SetFloat(StrengthId, strength);
             }
-#endif
             float transition = Mathf.Clamp01((time - _backgroundArrivalTime) / Mathf.Max(0.1f, backgroundArrivalSeconds));
             if (!_lastBackgroundTransition.Equals(transition))
             {

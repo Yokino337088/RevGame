@@ -186,6 +186,11 @@ Shader "RevGame/Background/Chapter04_Swamp"
                 chapter.uv = input.uv;
                 chapter.screen = input.screen;
                 chapter.color = input.color;
+                // 玩家关闭背景动效时只采原画。仍用各章原有的裁边、乘色，避开预烘制作分支。
+                UNITY_BRANCH if (_Strength <= 0 && _MotionBakeEnabled < 0.5)
+                {
+                    return ChapterOutput(ChapterArtRect(input.uv, float2(0, 0), 0, _ArtUVRect), chapter, 0);
+                }
                 // 预烘路径在水流、排气口和雾的逐像素计算之前返回。
                 [branch] if (_MotionBakeEnabled > 0.5)
                 {

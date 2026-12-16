@@ -445,7 +445,7 @@ namespace RevGame.View
             }
             else
             {
-                int flash = Take(glow, FxMode.Explosion, tint, 0.35f, ImpactOrder);
+                int flash = Take(glow, FxMode.Explosion, tint, RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) ? .35f : 0f, ImpactOrder);
                 Place(flash, center, _cellSize * 4.5f);
                 TweenProgress(flash, 0f, 1f, 0.75f);
                 Shockwave(center, Consts.BoardSize * _cellSize * 1.45f, tint, 0.85f);
@@ -978,6 +978,10 @@ namespace RevGame.View
         /// <summary>命中瞬间的星芒闪光：迅速放大再淡出。</summary>
         private void Flash(Vector3 world, float worldSize, float duration)
         {
+            if (!RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) || RevGame.Services.GameDisplaySettings.Budget.Effects == Revolution.RevVisualLevel.Low)
+            {
+                return;
+            }
             int f = Take(star, FxMode.Sprite, Color.white, 0.9f, ImpactOrder + 2);
             Place(f, world, worldSize * 0.4f);
             Transform t = _renderers[f].transform;

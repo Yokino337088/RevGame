@@ -17,8 +17,22 @@ namespace RevGame.Endless
         /// <summary>本机无尽震屏偏好。缺少该键时保持原有的开启效果。</summary>
         private const string ScreenShakePreferenceKey = "RevGame.Settings.Endless.v1.ScreenShake";
 
-        /// <summary>只在新局或恢复正式存档时读取设置，交火中的表现直接读取当前局状态。</summary>
-        private static bool SavedScreenShake => PlayerPrefs.GetInt(ScreenShakePreferenceKey, 1) == 1;
+        /// <summary>借用启动宿主的偏好模型，避免暂停按钮、GM 与设置页分别写入不同的值。</summary>
+        private RevVisualSettings _visuals;
+
+        /// <summary>新局或续玩读取统一的震屏偏好，独立运行且未装配时兼容旧设备键。</summary>
+        private bool SavedScreenShake => _visuals != null ? _visuals.Choice.Enabled(RevVisualMute.Shake) :
+            PlayerPrefs.GetInt(ScreenShakePreferenceKey, 1) == 1;
+
+        /// <summary>首局可能先于画面交接创建，绑定时补齐正式局。隔离局保留自己的表现状态。</summary>
+        public void BindVisualSettings(RevVisualSettings settings)
+        {
+            _visuals = settings;
+            if (!Isolated && Run != null)
+            {
+                Run.shake = SavedScreenShake;
+            }
+        }
 
         /// <summary>保存棋盘，供无尽对局读取。</summary>
         public readonly BoardModel Board = new BoardModel(9, new BoardPos(4, 4));
@@ -294,9 +308,16 @@ namespace RevGame.Endless
             {
                 try
                 {
-                    // 只在玩家明确修改时写设置，使下次新局或续玩继续使用这次选择。
-                    PlayerPrefs.SetInt(ScreenShakePreferenceKey, enabled ? 1 : 0);
-                    PlayerPrefs.Save();
+                    if (_visuals != null)
+                    {
+                        _visuals.Set(_visuals.Choice.WithEnabled(RevVisualMute.Shake, enabled));
+                        _visuals.Flush();
+                    }
+                    else
+                    {
+                        PlayerPrefs.SetInt(ScreenShakePreferenceKey, enabled ? 1 : 0);
+                        PlayerPrefs.Save();
+                    }
                 }
                 catch (PlayerPrefsException error)
                 {
@@ -540,6 +561,7 @@ namespace RevGame.Endless
         /// <summary>离场先收齐已提交的磁盘任务，再释放当前棋局和所有战斗数据。</summary>
         public void Dispose()
         {
+            _visuals = null;
             Clear();
         }
         /// <summary>新局、读档和离场先结清此前检查点及隔离试验，再重置棋盘、回执与缓存。</summary>

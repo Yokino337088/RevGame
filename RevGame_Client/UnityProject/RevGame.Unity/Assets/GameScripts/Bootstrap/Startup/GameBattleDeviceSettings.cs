@@ -104,6 +104,15 @@ namespace RevGame.Bootstrap
         private bool _thermalUnavailable;
 #endif
 
+        /// <summary>用户档位与自动算法分开保存；自动观察只调整用户交给系统的项目。</summary>
+        private readonly RevVisualSettings _visuals;
+        /// <summary>记住上一次选择，开关变化不重建世界画布。</summary>
+        private RevVisualOptions _lastChoice;
+        /// <summary>手动缩放的归属和退出清理由本局设备宿主持有。</summary>
+        private readonly GameManualWorldScale _manual = new GameManualWorldScale();
+        /// <summary>热上限变化与自动升降档分开处理。</summary>
+        private RevVisualLevel _lastLimit = RevVisualLevel.High;
+
         /// <summary>由启动器装配，读取本地能力并订阅游戏屏幕。读取失败使用未知或兼容档。</summary>
         public GameBattleDeviceSettings()
         {
@@ -124,7 +133,13 @@ namespace RevGame.Bootstrap
                     ? GameBattleDeviceTier.Balanced : GameBattleDeviceTier.High;
             _explicitBenchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-revBenchmark") >= 0;
             _fixedTest = _explicitBenchmark || RevServices.GetRequired<StoryProgress>().IsIsolated;
-            _framePacing = new GameFramePacing(_platform, _explicitBenchmark, RevServices.GetRequired<GameDisplaySettings>());
+            var display = RevServices.GetRequired<GameDisplaySettings>();
+            _framePacing = new GameFramePacing(_platform, _explicitBenchmark, display);
+            display.ConfigureVisuals(Level(_initial), _fixedTest || Array.IndexOf(Environment.GetCommandLineArgs(), "-revTestSession") >= 0);
+            _visuals = GameDisplaySettings.Visuals;
+            _lastChoice = _visuals.Choice;
+            _visuals.Changed += OnChoiceChanged;
+            PublishVisuals(_initial);
             GameBattleDevicePolicy.Publish(Create(_initial));
             UpdateLobbyPixels(_flow.Screen);
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreen, owner: this);
@@ -148,6 +163,13 @@ namespace RevGame.Bootstrap
                 ["renderThreaded"] = SystemInfo.graphicsMultiThreaded,
                 ["renderThreadingMode"] = SystemInfo.renderingThreadingMode.ToString(),
                 ["tier"] = plan.Tier.ToString(),
+                ["qualityChoice"] = _visuals.Choice.Quality.ToString(),
+                ["effectsChoice"] = _visuals.Choice.Effects.ToString(),
+                ["qualityEffective"] = _visuals.Effective.Quality.ToString(),
+                ["effectsEffective"] = _visuals.Effective.Effects.ToString(),
+                ["visualLimit"] = _visuals.Limit.ToString(),
+                ["disabledVisuals"] = _visuals.Choice.Muted.ToString(),
+                ["manualWorldScale"] = _manual.Scale,
                 ["active"] = _active,
                 ["fixedTest"] = FixedTest,
                 ["normalAndroidTest"] = _normalAndroidTest,
@@ -171,9 +193,11 @@ namespace RevGame.Bootstrap
                 ["verticalSyncAvailable"] = display.VerticalSyncAvailable,
                 ["verticalSyncEnabled"] = display.VerticalSyncEnabled,
                 ["androidWorld"] = _androidPixels?.Snapshot(AndroidBattleScene()),
-                ["webPixels"] = plan.WebPixelBudget,
+                ["webPixels"] = WebPixels(plan),
                 ["webPixelTrial"] = _webTrialPrevious.HasValue,
-                ["ordinaryProjectileLimit"] = plan.LimitOrdinaryProjectiles,
+                // 只在自动档使用平台计划。手选中低档收紧额度，选高时按设备保护后的实际档判断。
+                ["ordinaryProjectileLimit"] = _visuals.Choice.Effects == RevVisualLevel.Auto
+                    ? plan.LimitOrdinaryProjectiles : _visuals.Effective.Effects != RevVisualLevel.High,
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 // 弹道容量只通过开发诊断跨程序集读取，发布编译不开放 BoardView 的内部成员。
                 ["campaignOrdinaryProjectileCapacity"] = BoardView.OrdinaryProjectileCapacity,
@@ -249,6 +273,83 @@ namespace RevGame.Bootstrap
                 constrainedBrowser: _initial == GameBattleDeviceTier.Economy);
         }
 
+        /// <summary>项目档位从经济档起算，框架的零号位置留给自动。</summary>
+        private static RevVisualLevel Level(GameBattleDeviceTier tier) => (RevVisualLevel)((int)tier + 1);
+
+        /// <summary>固定负载默认用完整效果；Web 反馈不跟随单项像素对照。温度未知时沿用保守上限。</summary>
+        private void PublishVisuals(GameBattleDeviceTier tier)
+        {
+            var auto = FixedTest ? RevVisualLevel.High : Level(tier);
+            var effects = _platform == GameBattlePlatform.Web && !FixedTest ? Level(_initial) : auto;
+            _lastLimit = _active && !FixedTest && _platform == GameBattlePlatform.Android
+                ? Level(AllowedTier()) : RevVisualLevel.High;
+            _visuals.SetDevice(auto, effects, _lastLimit);
+        }
+
+        /// <summary>保留自动网页策略；显式选择只改绘制像素，不改浏览器帧请求。</summary>
+        private int WebPixels(GameBattleDevicePlan plan)
+        {
+            if (_platform != GameBattlePlatform.Web || _visuals.Choice.Quality == RevVisualLevel.Auto)
+            {
+                return plan.WebPixelBudget;
+            }
+            return _visuals.Effective.Quality switch
+            {
+                RevVisualLevel.Low => 1280 * 720,
+                RevVisualLevel.Medium => 1600 * 900,
+                _ => 1920 * 1080
+            };
+        }
+
+        /// <summary>手动改变画质时撤销旧试档；手动特效改变只废弃旧样本，下一次发射即按新额度。</summary>
+        private void OnChoiceChanged(bool manual)
+        {
+            if (!manual)
+            {
+                return;
+            }
+            var choice = _visuals.Choice;
+            bool qualityChanged = choice.Quality != _lastChoice.Quality;
+            bool shakeChanged = choice.Enabled(RevVisualMute.Shake) != _lastChoice.Enabled(RevVisualMute.Shake);
+            _lastChoice = choice;
+            if (!_active)
+            {
+                return;
+            }
+            if (shakeChanged && _flow.Screen == GameScreen.Endless)
+            {
+                var run = RevServices.Get<EndlessService>()?.Run;
+                if (run != null)
+                {
+                    run.shake = choice.Enabled(RevVisualMute.Shake);
+                }
+            }
+            if (qualityChanged)
+            {
+                _webTrialPrevious = null;
+                _webAcceptedStage = _webRejectedStage = 0;
+                _observationStage = 0;
+                _androidPixels?.Reset();
+                Apply(GameBattleDevicePolicy.Current.Tier, "player-quality");
+            }
+            else
+            {
+                _androidPixels?.CancelTrial();
+                CancelWebTrial("player-effects");
+                DiscardEvidence();
+            }
+        }
+
+        /// <summary>在界面交接后选择手动世界画面路径，自动档归还全部临时目标。</summary>
+        private void ApplyManualQuality()
+        {
+            var level = _visuals.Choice.Quality == RevVisualLevel.Auto ? RevVisualLevel.Auto : _visuals.Effective.Quality;
+            if (_platform != GameBattlePlatform.Web)
+            {
+                _manual.Set(AndroidBattleScene(), level);
+            }
+        }
+
         /// <summary>随实际界面更新大厅的画质申请。选关沿用同一底图，切到其他界面时归还。</summary>
         private static void UpdateLobbyPixels(GameScreen screen)
         {
@@ -276,6 +377,10 @@ namespace RevGame.Bootstrap
                 _platform, _fixedTest, _explicitBenchmark,
                 RevServices.Get<RevGame.Automation.GamePlayerPerformanceSession>()?.UsesFixedChapterBudget == true);
 #endif
+            if (screen == GameScreen.Endless)
+            {
+                RevServices.GetRequired<EndlessService>().BindVisualSettings(_visuals);
+            }
             Apply(_initial, "battle-enter");
             if (!FixedTest && (_platform == GameBattlePlatform.Android || _platform == GameBattlePlatform.Web))
             {
@@ -303,6 +408,12 @@ namespace RevGame.Bootstrap
                 _thermal = ReadThermal();
                 GameBattleDeviceTier allowed = AllowedTier();
                 var currentPlan = GameBattleDevicePolicy.Current;
+                if (_lastLimit != Level(allowed))
+                {
+                    PublishVisuals(currentPlan.Tier);
+                    ApplyManualQuality();
+                    DiscardEvidence();
+                }
                 if (currentPlan.Tier > allowed)
                 {
                     _androidPixels?.CancelTrial();
@@ -335,7 +446,7 @@ namespace RevGame.Bootstrap
             }
             if (stage != _observationStage)
             {
-                if (_androidPixels != null)
+                if (_androidPixels != null && _visuals.Choice.Quality == RevVisualLevel.Auto)
                 {
                     if (stage > 0 && _observationStage > 0 && stage / 100 == _observationStage / 100)
                     {
@@ -428,11 +539,15 @@ namespace RevGame.Bootstrap
                 _lastAndroidAtOrOver35 = androidLate;
                 _lastAndroidAtOrOver40 = androidAtOrOver40;
             }
-            if (_androidPixels != null && ObserveAndroidPixels(plan, stage, seconds, frames, androidLate))
+            if (_visuals.Choice.Quality == RevVisualLevel.Auto && _androidPixels != null && ObserveAndroidPixels(plan, stage, seconds, frames, androidLate))
             {
                 return;
             }
 
+            if (_platform == GameBattlePlatform.Web && _visuals.Choice.Quality != RevVisualLevel.Auto)
+            {
+                return;
+            }
             if (_slowWindows >= 2 && current > GameBattleDeviceTier.Economy)
             {
                 if (_platform == GameBattlePlatform.Web)
@@ -647,10 +762,12 @@ namespace RevGame.Bootstrap
         {
             var plan = Create(tier);
             GameBattleDevicePolicy.Publish(plan);
+            PublishVisuals(tier);
+            ApplyManualQuality();
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
-            if (plan.WebPixelBudget > 0)
+            if (WebPixels(plan) > 0)
             {
-                RevGame_SetBattlePixelBudget(plan.WebPixelBudget);
+                RevGame_SetBattlePixelBudget(WebPixels(plan));
             }
 #endif
             _changedAt = Time.realtimeSinceStartup;
@@ -696,10 +813,11 @@ namespace RevGame.Bootstrap
             }
 
             _active = false;
+            _manual.Reset();
             RevMono.RemoveAllOf(this);
             _androidPixels?.Reset();
 #if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
-            if (GameBattleDevicePolicy.Current.WebPixelBudget > 0)
+            if (WebPixels(GameBattleDevicePolicy.Current) > 0)
             {
                 RevGame_SetBattlePixelBudget(0);
             }
@@ -722,6 +840,7 @@ namespace RevGame.Bootstrap
             _webAcceptedSize = default;
             _webTrialPrevious = null;
             _lastDecision = "battle-exit";
+            PublishVisuals(_initial);
             GameBattleDevicePolicy.Publish(Create(_initial));
         }
 
@@ -735,6 +854,7 @@ namespace RevGame.Bootstrap
         public void Dispose()
         {
             Restore();
+            _visuals.Changed -= OnChoiceChanged;
             _framePacing.Dispose();
             GameWebBackgroundPixels.Set(GameWebBackgroundPixels.Lobby, false);
             RevEvent.RemoveAllByOwner(this);

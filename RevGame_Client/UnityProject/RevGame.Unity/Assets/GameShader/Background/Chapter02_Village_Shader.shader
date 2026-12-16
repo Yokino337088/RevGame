@@ -70,6 +70,11 @@ Shader "RevGame/Background/Chapter02_Village"
             // 草地仍在高清图上沿原来的坐标微动。预烘只替代叠加光场的逐像素计算。
             fixed4 VillageFrag(ChapterFragment input) : SV_Target
             {
+                // 玩家关闭背景动效时只采原画。仍用各章原有的裁边、乘色，避开预烘制作分支。
+                UNITY_BRANCH if (_Strength <= 0 && _MotionBakeEnabled < 0.5)
+                {
+                    return ChapterOutput(ChapterArt(input.uv, float2(0, 0), 0), input, 0);
+                }
                 float2 uv = input.uv;
                 float2 p = ChapterPlane(uv);
                 float time = ChapterClock();

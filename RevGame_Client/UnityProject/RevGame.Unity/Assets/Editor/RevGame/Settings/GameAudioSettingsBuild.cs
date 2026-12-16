@@ -601,6 +601,17 @@ namespace RevGame.Editor
                     Canvas.ForceUpdateCanvases();
                     string path = output + "/ChapterReplayLayout.png";
                     Capture(camera, target, readback, path);
+                    using var visual = new RevVisualSettings(null, RevVisualLevel.Medium);
+                    panel.PreviewVisualSettings(visual, false);
+                    Canvas.ForceUpdateCanvases();
+                    Capture(camera, target, readback, output + "/General.png");
+                    panel.PreviewVisualSettings(visual, true);
+                    Canvas.ForceUpdateCanvases();
+                    Capture(camera, target, readback, output + "/Visual.png");
+                    visual.Set(new RevVisualOptions(RevVisualLevel.High, RevVisualLevel.Low, RevVisualMute.Flash | RevVisualMute.Shake));
+                    panel.PreviewVisualSettings(visual, true);
+                    Canvas.ForceUpdateCanvases();
+                    Capture(camera, target, readback, output + "/Custom.png");
                     return Path.GetFullPath(path);
                 }
 

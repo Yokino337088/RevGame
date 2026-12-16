@@ -17,7 +17,7 @@ namespace RevGame.UI
         /// <summary>由面板绑定阶段填入的横幅控件引用。</summary>
         [RevBind] private RectTransform _banner;
         /// <summary>保存动画的动画引用，供远征战斗界面停止或替换本次播放。</summary>
-        private Tween _animation;
+        private Sequence _animation;
         /// <summary>绑定预制体控件，在面板开始接收数据前完成事件和初始显示装配。</summary>
         protected override void OnBindView()
         {
@@ -38,8 +38,16 @@ namespace RevGame.UI
         {
             _banner.localScale = Vector3.one * .55f;
             _animation = DOTween.Sequence().SetUpdate(true)
-                .Append(_banner.DOScale(1.06f, .27f).SetEase(Ease.OutBack))
-                .Append(_banner.DOShakeAnchorPos(.28f, new Vector2(13, 6), 12, 80, false, true))
+                .Append(_banner.DOScale(1.06f, .27f).SetEase(Ease.OutBack));
+            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
+            {
+                _animation.Append(_banner.DOShakeAnchorPos(.28f, new Vector2(13, 6), 12, 80, false, true));
+            }
+            else
+            {
+                _animation.AppendInterval(.28f);
+            }
+            _animation
                 .Append(_banner.DOScale(1f, .15f))
                 .OnComplete(() => { _animation = null; onDone(); });
         }

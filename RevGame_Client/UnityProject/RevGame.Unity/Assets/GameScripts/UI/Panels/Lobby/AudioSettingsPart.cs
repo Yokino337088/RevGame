@@ -8,7 +8,7 @@ namespace RevGame.UI
 {
     /// <summary>设置内容由当前页面持有。沿用同一预制体显示声音、章节重放和平台显示偏好。</summary>
     [RevUIPart(AudioSettingsPart.ResourceRoot, AudioSettingsPart.ResourceName)]
-    public abstract class AudioSettingsPart : RevUIPart
+    public abstract partial class AudioSettingsPart : RevUIPart
     {
         /// <summary>设置预制体在大厅、选关和玩法之间复用的现有逻辑根。</summary>
         public const string ResourceRoot = "UI/Panel/Settings";
@@ -90,7 +90,7 @@ namespace RevGame.UI
             BindCampaignStoryReplay();
             if (RevServices.GetRequired<GameDisplaySettings>().VerticalSyncAvailable)
             {
-                BindVerticalSync();
+                BindVerticalSync(GameDisplaySettings.Available);
             }
             _sldSfx = transform.Find("card/sldSfx")?.GetComponent<Slider>();
             _sfxVolumeText = transform.Find("card/sfxVolumeText")?.GetComponent<Text>();
@@ -98,6 +98,7 @@ namespace RevGame.UI
             {
                 BindSfxPreview();
             }
+            BuildSettingsPages(GameDisplaySettings.Visuals, _tglVerticalSync != null, GameDisplaySettings.Available);
         }
 
         /// <summary>用正式布局创建远征选项，再把本面板的保存回调接到复选框。</summary>
@@ -141,11 +142,11 @@ namespace RevGame.UI
         }
 
         /// <summary>在既有显示卡中复用静音复选框和原字体，预览保留同步行，独立包同时显示窗口行。</summary>
-        private void BindVerticalSync()
+        private void BindVerticalSync(bool windowModes)
         {
             var card = (RectTransform)_displayModes.transform;
             const float HalfExtraHeight = 40f;
-            if (GameDisplaySettings.Available)
+            if (windowModes)
             {
                 // 保留原窗口行的位置，只向下扩展卡片，为同步控件增加一行。
                 card.sizeDelta += new Vector2(0f, HalfExtraHeight * 2f);
@@ -163,7 +164,7 @@ namespace RevGame.UI
                 }
             }
 
-            float rowY = GameDisplaySettings.Available ? -45f : 0f;
+            float rowY = windowModes ? -45f : 0f;
             _tglVerticalSync = Instantiate(_tglMute, card, false);
             _tglVerticalSync.name = "tglVerticalSync";
             ((RectTransform)_tglVerticalSync.transform).anchoredPosition = new Vector2(-238f, rowY);
@@ -200,6 +201,7 @@ namespace RevGame.UI
         /// <summary>每次展开都读取最新设置，再接入本轮变更通知与淡入。</summary>
         protected override void OnPartOpen()
         {
+            _visual.Changed += DrawVisualState;
             _closing = false;
             _input.interactable = true;
             _tglCampaignStoryReplay.SetIsOnWithoutNotify(RevServices.GetRequired<StoryProgress>().ReplayCampaignChapters);
@@ -340,6 +342,8 @@ namespace RevGame.UI
                 _tglVerticalSync.SetIsOnWithoutNotify(display.VerticalSyncEnabled);
                 _verticalSyncStatus.text = display.VerticalSyncEnabled ? "跟随显示器刷新率" : "不限帧";
             }
+            // 移动端没有同步控件，重开停留在画面页时也需要刷新生效档位。
+            DrawVisualState(false);
         }
 
         /// <summary>玩家点选复用的复选框，交给全局显示服务立即应用并保存偏好。</summary>
@@ -365,6 +369,10 @@ namespace RevGame.UI
         /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
+            if (_visual != null)
+            {
+                _visual.Changed -= DrawVisualState;
+            }
             _subscription.Dispose();
             _subscription = default;
             _model = default;
@@ -381,6 +389,10 @@ namespace RevGame.UI
         /// <summary>外部销毁时兜底断开模型和缓动，随后交给框架归还资源租约。</summary>
         protected override void OnDestroy()
         {
+            if (_visual != null)
+            {
+                _visual.Changed -= DrawVisualState;
+            }
             _subscription.Dispose();
             if (_tglVerticalSync != null)
             {

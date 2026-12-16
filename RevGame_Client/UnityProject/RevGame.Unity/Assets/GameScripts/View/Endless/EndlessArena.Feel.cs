@@ -119,6 +119,10 @@ namespace RevGame.Endless
         /// <summary>剑气闪光回执：点亮这枚棋子的剑气，并给一声刀切音。</summary>
         private void FlashAura(int pieceId)
         {
+            if (!RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash))
+            {
+                return;
+            }
             _auraFlash[pieceId] = Time.unscaledTime;
             _auraFlashes++;
             PlayFeelSound(SoundSlash);

@@ -15,6 +15,7 @@ Shader "RevGame/Background/LobbyMagicCottage"
         _CottageMagic ("小屋魔法扫光与光点", Range(0,1)) = .38
         _SmokeAmount ("烟囱烟雾摆动", Range(0,.01)) = .003
         _SkyGlow ("天空日照变化", Range(0,.15)) = .025
+        [HideInInspector] _StaticBackdrop ("静态背景", Float) = 0
         _EffectTime ("时钟 -1跟随Unity", Float) = -1
     }
     SubShader
@@ -35,7 +36,7 @@ Shader "RevGame/Background/LobbyMagicCottage"
             // xy 是原画每个像素的 UV 尺寸，zw 是保留原始分辨率的宽高。
             float4 _ChapterTex_TexelSize;
             float _WaterAmount, _WaterSpeed, _WaterLight, _WindAmount, _WindSpeed;
-            float _MagicGlow, _CottageMagic, _SmokeAmount, _SkyGlow, _EffectTime;
+            float _MagicGlow, _CottageMagic, _SmokeAmount, _SkyGlow, _EffectTime, _StaticBackdrop;
             struct app { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
             struct v2f { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; };
             v2f vert(app v)
@@ -88,6 +89,11 @@ Shader "RevGame/Background/LobbyMagicCottage"
             // 先按罩图计算水面、草木与烟雾位移，再按实际画幅还原原画颜色，最后叠上原有局部发光。
             float4 frag(v2f i):SV_Target
             {
+                // 静态时保留大屏原画重建，跳过风、雾、水纹和两张遮罩。
+                UNITY_BRANCH if (_StaticBackdrop > .5)
+                {
+                    return float4(SampleCottage(i.uv, ddx(i.uv), ddy(i.uv)), 1);
+                }
                 float t=_EffectTime>=0?_EffectTime:_Time.y;
                 float3 mask=tex2D(_RegionMask,i.uv).rgb;
                 float3 nature=tex2D(_NatureMask,i.uv).rgb;

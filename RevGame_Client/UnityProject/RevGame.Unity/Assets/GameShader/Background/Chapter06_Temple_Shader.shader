@@ -64,6 +64,11 @@ Shader "RevGame/Background/Chapter06_Temple"
             // 神殿的原画没有折射，低频圣光可以直接叠在原尺寸采样上。
             fixed4 TempleFrag(ChapterFragment input) : SV_Target
             {
+                // 玩家关闭背景动效时只采原画。仍用各章原有的裁边、乘色，避开预烘制作分支。
+                UNITY_BRANCH if (_Strength <= 0 && _MotionBakeEnabled < 0.5)
+                {
+                    return ChapterOutput(ChapterArt(input.uv, float2(0, 0), 0), input, 0);
+                }
                 // 世界渲染器借用颜色差图集时，只采样原画和相邻两帧动效。
                 [branch] if (_MotionBakeEnabled > 0.5)
                 {

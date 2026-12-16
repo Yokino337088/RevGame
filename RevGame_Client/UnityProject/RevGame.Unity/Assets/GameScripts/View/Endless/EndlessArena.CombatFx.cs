@@ -458,7 +458,7 @@ namespace RevGame.Endless
                     Spawn(new FxRequest { Kind = FxKind.Projectile, From = from, To = to, Piece = kind, Side = side });
                 }
             }
-            else if (CanSpawn(FxKind.Melee, MaxMeleeEffects))
+            else if (CanSpawn(FxKind.Melee, RevGame.Services.GameDisplaySettings.Budget.EffectBudget(12, 18, MaxMeleeEffects)))
             {
                 Spawn(new FxRequest { Kind = FxKind.Melee, From = from, To = to, Piece = kind, Side = side });
             }
@@ -467,6 +467,10 @@ namespace RevGame.Endless
         /// <summary>手机与桌面沿用既有低档额度，受限浏览器分配较保守的削减，棋心专用弹道仍单独准入。</summary>
         private static int OrdinaryProjectileCapacity(bool lowEffects)
         {
+            if (RevGame.Services.GameDisplaySettings.Visuals?.Choice.Effects != RevVisualLevel.Auto)
+            {
+                return RevGame.Services.GameDisplaySettings.Budget.EffectBudget(24, 36, MaxProjectiles);
+            }
             if (lowEffects)
             {
                 return MaxProjectiles / 2;
@@ -554,7 +558,7 @@ namespace RevGame.Endless
         private void TryAttackText(EndlessRun run, int sourceId, PieceKind kind, Vector3 position)
         {
             float now = Time.time;
-            if (run.lowEffects || now < _nextAttackTextAt || TextCount() >= MaxFloatingTexts || AttackTextCount() >= MaxAttackTexts)
+            if (run.lowEffects || RevGame.Services.GameDisplaySettings.Budget.Effects == RevVisualLevel.Low || now < _nextAttackTextAt || TextCount() >= RevGame.Services.GameDisplaySettings.Budget.EffectBudget(12, 18, MaxFloatingTexts) || AttackTextCount() >= MaxAttackTexts)
             {
                 return;
             }
@@ -584,6 +588,13 @@ namespace RevGame.Endless
         private void ReadDamage(EndlessService service)
         {
             int latest = service.DamageSerial;
+            if (!RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Damage))
+            {
+                // 关闭时也消费序号，重开不补播旧伤害。
+                _damageRead = latest;
+                _pendingTexts.Clear();
+                return;
+            }
             if (latest < _damageRead)
             {
                 // 服务重新开局会把序号清零；旧读数比它大时直接对齐，否则会一直“等”到序号追上来。
@@ -652,14 +663,14 @@ namespace RevGame.Endless
             {
                 _pendingTexts.Remove(_expiredTexts[i]);
             }
-            int perFrame = run.lowEffects ? MaxTextsPerFrame / 2 : MaxTextsPerFrame;
+            int perFrame = run.lowEffects ? MaxTextsPerFrame / 2 : RevGame.Services.GameDisplaySettings.Budget.EffectBudget(4, 6, MaxTextsPerFrame);
             for (int i = 0; i < count && i < perFrame; i++)
             {
-                if (TextCount() >= MaxFloatingTexts)
+                if (TextCount() >= RevGame.Services.GameDisplaySettings.Budget.EffectBudget(12, 18, MaxFloatingTexts))
                 {
                     RetireOldestText();
                 }
-                if (TextCount() >= MaxFloatingTexts)
+                if (TextCount() >= RevGame.Services.GameDisplaySettings.Budget.EffectBudget(12, 18, MaxFloatingTexts))
                 {
                     break;
                 }
@@ -759,6 +770,11 @@ namespace RevGame.Endless
                 return;
             }
             _pendingFx[(int)request.Kind]--;
+            if (effect != null && request.Kind == FxKind.Damage && !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Damage))
+            {
+                RevPool.Return(effect, 0);
+                return;
+            }
             if (effect == null)
             {
                 RevLog.Warn("无尽战斗反馈加载失败：" + request.Kind, "RevGame");

@@ -138,12 +138,12 @@ namespace RevGame.Endless
                     {
                         if (BossExpandedGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, info.Index, new BoardPos(x, y)))
                         {
-                            _cellFx[y * 9 + x] = 1;
+                            _cellFx[y * 9 + x] = RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) ? 1f : .3f;
                         }
                     }
                 }
                 _cellFxDirty = true;
-                _shock = new Vector4(info.A.X, info.A.Y, run.seconds, cast.exclusive ? 1f : .6f);
+                _shock = new Vector4(info.A.X, info.A.Y, run.seconds, !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) ? 0f : cast.exclusive ? 1f : .6f);
                 if (run.shake)
                 {
                     _shakeBoost = cast.exclusive ? .14f : .06f;

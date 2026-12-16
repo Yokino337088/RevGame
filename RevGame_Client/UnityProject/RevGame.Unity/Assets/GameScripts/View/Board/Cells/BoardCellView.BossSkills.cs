@@ -40,7 +40,7 @@ namespace RevGame.View
             _bossTileTween = DOTween.To(() => _bossTilePulse, value =>
             {
                 _bossTilePulse = value;
-                float flash = (1f - value) * (.74f + .26f * Mathf.Cos(value * Mathf.PI * 8f));
+                float flash = !RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) ? .25f * (1f - value) : (1f - value) * (.74f + .26f * Mathf.Cos(value * Mathf.PI * 8f));
                 _bossTileProperties.SetFloat("_BossPulse", flash);
                 _surfaceRenderer.SetPropertyBlock(_bossTileProperties);
                 // 复用已有的纯视觉起伏层：只动Sprite，绝不移动根节点上的格子碰撞器。

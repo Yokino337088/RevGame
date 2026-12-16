@@ -905,7 +905,7 @@ namespace RevGame.View
             }
             else
 
-                if (hit.HasAttacker && !hit.FromSkill && _meleeEffects.Count + _pendingMeleeLoads < MaxMeleeEffects)
+                if (hit.HasAttacker && !hit.FromSkill && _meleeEffects.Count + _pendingMeleeLoads < RevGame.Services.GameDisplaySettings.Budget.EffectBudget(MaxMeleeEffects / 2, MaxMeleeEffects * 3 / 4, MaxMeleeEffects))
                 {
                     _pendingMeleeLoads++;
                     ShowEffect(BattleEffectKind.Melee, source, 0, hit.TargetSide, target, hit.SourceKind);

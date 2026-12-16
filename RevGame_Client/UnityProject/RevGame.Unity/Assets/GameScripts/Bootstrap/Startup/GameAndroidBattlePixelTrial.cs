@@ -194,6 +194,12 @@ namespace RevGame.Bootstrap
             _retainedScale = 1f;
         }
 
+        /// <summary>独立持有手动比例，仍遵守相机资格和短边限制，不覆盖自动试档记录。</summary>
+        internal bool ApplyManual(string scene, float scale, int minimum)
+        {
+            return TryScale(scene, scale, minimum, allowCompactViewport: true);
+        }
+
         /// <summary>隔离测试切换单一像素变量。显式省电档也可测试较小画布，按短边对齐实际档位。失败表示相机不能应用这次请求。</summary>
         public bool SetForComparison(string scene, bool reduced, bool economy = false, bool deepEconomy = false)
         {
