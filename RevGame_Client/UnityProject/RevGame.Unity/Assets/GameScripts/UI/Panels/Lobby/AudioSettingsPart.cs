@@ -79,8 +79,7 @@ namespace RevGame.UI
         /// <summary>设置卡和章节选项进入安全区，最上层透明输入面继续覆盖屏幕。</summary>
         protected override void OnBindView()
         {
-            ButtonFeedback.Attach(transform, "card/btnDefault", "card/btnClose", "displayModes/btnWindowed",
-                "displayModes/btnFullscreen");
+            // 新底图由子节点承载，按下效果直接使用按钮的 ColorTint，避免给旧图片装配动效。
             GameMobileLayout.StretchToParent((RectTransform)transform);
             transform.SetAsLastSibling();
             GameMobileLayout.EnableSafePanel(transform);
@@ -334,6 +333,7 @@ namespace RevGame.UI
             var display = RevServices.GetRequired<GameDisplaySettings>();
             if (GameDisplaySettings.Available)
             {
+                RenderModes(display.Fullscreen);
                 _btnWindowed.interactable = !display.Switching && display.Fullscreen;
                 _btnFullscreen.interactable = !display.Switching && !display.Fullscreen;
             }

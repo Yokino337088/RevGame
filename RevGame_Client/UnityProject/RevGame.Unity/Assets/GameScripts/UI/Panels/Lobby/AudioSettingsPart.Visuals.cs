@@ -7,7 +7,7 @@ using Ink = RevGame.UI.SettingsInk.Style;
 
 namespace RevGame.UI
 {
-    /// <summary>复用声音页的九宫格、字体和关闭入口。两个分页都归同一 Part，切页不重新暂停或关闭游戏。</summary>
+    /// <summary>复用声音页的字体和交互入口。两个分页都归同一 Part，切页不重新暂停或关闭游戏。</summary>
     public abstract partial class AudioSettingsPart
     {
         /// <summary>档位编号直接对应 RevVisualLevel，翻译只在界面内使用。</summary>
@@ -17,7 +17,7 @@ namespace RevGame.UI
         /// <summary>四个装饰开关和可选的 Windows 桌面同步。</summary>
         private static readonly string[] FeatureNames = { "动态背景", "伤害数字", "屏幕震动", "技能闪光", "垂直同步" };
         /// <summary>统一使用纸面墨色。</summary>
-        private static readonly Color DarkInk = new Color32(49, 58, 47, 255);
+        private static readonly Color DarkInk = new Color32(35, 64, 57, 255);
         /// <summary>青玉强调色。</summary>
         private static readonly Color JadeInk = new Color32(21, 89, 72, 255);
         /// <summary>当前宿主的画面设置。按打开期订阅。</summary>
@@ -34,14 +34,14 @@ namespace RevGame.UI
         private Text _recommend, _effective, _cadence, _visualHint;
         /// <summary>所有标签沿用设置预制体持有的字体引用。</summary>
         private Font _bookFont;
-        /// <summary>旧版显示卡的实际可用性，由平台决定。</summary>
+        /// <summary>平台支持窗口模式或垂直同步时，通用页才需要显示卡。</summary>
         private bool _hasDisplay;
 
         /// <summary>只在创建面板时搭建两页；不替换现有绑定，关闭时随原预制体释放。</summary>
         private void BuildSettingsPages(RevVisualSettings visual, bool sync, bool windowModes)
         {
             _visual = visual;
-            _hasDisplay = _displayModes.activeSelf;
+            _hasDisplay = sync || windowModes;
             _bookFont = _volumeText.font;
             _card.sizeDelta = new Vector2(1160, 816);
             _card.anchoredPosition = Vector2.zero;
@@ -52,7 +52,12 @@ namespace RevGame.UI
                     _generalControls.Add(control.gameObject);
                 }
             }
-            Locate(_card, "btnClose", 469, 326);
+            // 底板在通用页列表收集后加入，两页共用。原卡片继续负责关闭时的整体动画。
+            _card.GetComponent<Image>().enabled = false;
+            var panel = Draw(_card, Ink.Landscape, 0, 0, 1160, 816);
+            panel.transform.SetAsFirstSibling();
+            panel.raycastTarget = true;
+            SkinButton(_card, "btnClose", Ink.Close, 493, 326, 74, 74);
             var title = _card.Find("title").GetComponent<Text>();
             title.rectTransform.sizeDelta = new Vector2(220, 72);
             title.rectTransform.anchoredPosition = new Vector2(-345, 326);
@@ -64,6 +69,7 @@ namespace RevGame.UI
             _choices[1] = Pick(_card, "tabVisual", "画面与特效", 173, 326, 222, 68, () => SelectPage(true));
             Draw(_card, Ink.Rule, 0, 267, 1042, 16);
             LayoutAudio(windowModes);
+            Draw(_card, Ink.Rule, 0, -301, 1036, 18);
 
             _visualPage = Node(_card, "visualPage", 0, 0, 1100, 800);
             _recommend = Label(_visualPage, "", -325, 214, 370, 48, 26, JadeInk, TextAnchor.MiddleLeft);
@@ -79,68 +85,177 @@ namespace RevGame.UI
                 AddSwitch(4, -267, -256, Ink.Sync);
             }
             _cadence = Label(_visualPage, "", sync ? 267 : 0, -256, sync ? 502 : 1036, 60, 27, JadeInk);
-            Draw(_visualPage, Ink.Rule, 0, -301, 1036, 18);
             _visualHint = Label(_visualPage, "", -164, -343, 692, 56, 23, DarkInk, TextAnchor.MiddleLeft);
             var reset = Pick(_visualPage, "btnResetVisual", "恢复自动推荐", 353, -341, 310, 61, ResetVisualChoices);
             reset.Configure(Ink.Gold);
             SelectPage(false);
         }
 
-        /// <summary>声音页保留拖动、试听、静音和重放，桌面显示组仍在原来的层级。</summary>
+        /// <summary>平台缺少窗口或同步选项时，把多出的空间分给两路音量和开关。</summary>
         private void LayoutAudio(bool windowModes)
         {
-            float offset = _hasDisplay ? 0f : -55f;
-            Locate(_card, "bgmLabel", -373, 189 + offset);
-            Locate(_card, "volumeText", 407, 189 + offset);
-            Locate(_card, "sldBgm", 0, 135 + offset, 873);
-            Locate(_card, "sfxLabel", -373, 65 + offset);
-            Locate(_card, "sfxVolumeText", 407, 65 + offset);
-            Locate(_card, "sldSfx", 0, 11 + offset, 873);
-            foreach (var name in new[] { "sldBgm", "sldSfx" })
+            int rows = (windowModes ? 1 : 0) + (_tglVerticalSync != null ? 1 : 0);
+            float extra = (2 - rows) * 47;
+            SkinVolume("sldBgm", "bgmLabel", "volumeText", Ink.Music, 183 - extra * .36f, extra);
+            SkinVolume("sldSfx", "sfxLabel", "sfxVolumeText", Ink.Speaker, 54 - extra * 1.17f, extra);
+            SkinToggle(_tglMute, Ink.Mute, -267, -61 - 2 * extra, 502);
+            SkinToggle(_card.Find("tglCampaignStoryReplay").GetComponent<Toggle>(), Ink.Replay, 267, -61 - 2 * extra, 502);
+
+            var preview = SkinButton(_card, "btnPreviewSfx", Ink.Choice, 154, -341, 204, 60);
+            if (preview != null)
             {
-                if (_card.Find(name) is RectTransform slider)
-                {
-                    // 同步扩展滑块行程和固定在原点的裁剪填充，避免音量值与图形脱节。
-                    Locate(slider, "fillArea", 0, 0, 837);
-                    Locate(slider, "handleArea", 0, 0, 837);
-                    if (slider.Find("fillArea/clip/fill") is RectTransform fill)
-                    {
-                        fill.sizeDelta = new Vector2(873, 0);
-                    }
-                }
+                var label = preview.transform.parent.GetComponentInChildren<Text>(true);
+                StyleLabel(label, 16, 0, 120, 27, DarkInk);
+                Draw(preview.rectTransform, Ink.Play, -41, 0, 32, 32);
             }
-            Locate(_card, "tglMute", -340, -80 + offset);
-            Locate(_card, "tglCampaignStoryReplay", -340, -158 + offset);
-            Locate(_card, "btnPreviewSfx", 372, -80 + offset, 204);
-            Locate(_card, "btnDefault", 372, -158 + offset, 204);
-            Locate(_card, "help", 0, -353);
+            SkinButton(_card, "btnDefault", Ink.Gold, 397, -341, 239, 60);
+            StyleLabel(_card.Find("help").GetComponent<Text>(), -257, -342, 505, 23, DarkInk, TextAnchor.MiddleLeft);
+
             var modes = (RectTransform)_displayModes.transform;
             modes.GetComponent<Image>().enabled = false;
-            var backing = Draw(modes, Ink.Paper, 0, 0, 1010, windowModes ? 148 : 86);
-            backing.transform.SetAsFirstSibling();
-            modes.anchoredPosition = new Vector2(0, -268);
-            modes.sizeDelta = new Vector2(1010, windowModes ? 148 : 86);
+            Place(modes, 0, -202 - extra, 1036, 180);
             if (windowModes)
             {
-                Locate(modes, "btnWindowed", 35, 33);
-                Locate(modes, "btnFullscreen", 292, 33);
-                Locate(modes, "displayModeLabel", -326, 33);
-                Locate(modes, "tglVerticalSync", -291, -37);
-                Locate(modes, "verticalSyncStatus", 237, -37);
+                float y = rows == 2 ? 47 : 0;
+                var plate = Draw(modes, Ink.Paper, 0, y, 1036, 82);
+                plate.transform.SetAsFirstSibling();
+                Draw(modes, Ink.Monitor, -465, y, 44, 44);
+                StyleLabel(modes.Find("displayModeLabel").GetComponent<Text>(), -293, y, 250, 29, DarkInk, TextAnchor.MiddleLeft);
+                _windowChip = SkinButton(modes, "btnWindowed", Ink.Choice, 95, y, 244, 58);
+                _fullChip = SkinButton(modes, "btnFullscreen", Ink.Choice, 365, y, 254, 58);
+                RenderModes(false);
+            }
+            if (_tglVerticalSync != null)
+            {
+                float y = windowModes ? -47 : 0;
+                SkinToggle(_tglVerticalSync, Ink.Sync, 0, y, 1036);
+                StyleLabel(_verticalSyncStatus, 170, y, 355, 26, JadeInk, TextAnchor.MiddleRight);
             }
         }
 
-        /// <summary>在原有中点锚位上放置控件，允许缺少音效滑杆的早期设置资源。</summary>
-        private static void Locate(RectTransform parent, string name, float x, float y, float width = 0)
+        /// <summary>窗口与无边框全屏按钮沿用相同的选择高亮。</summary>
+        private SettingsInk _windowChip, _fullChip;
+
+        /// <summary>读取窗口回执刷新选中态，禁用当前模式时仍显示清晰的白字。</summary>
+        private void RenderModes(bool fullscreen)
         {
-            if (parent.Find(name) is RectTransform rect)
+            if (_windowChip != null && _fullChip != null)
             {
-                rect.anchoredPosition = new Vector2(x, y);
-                if (width > 0)
-                {
-                    rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
-                }
+                TintChoice(_windowChip, !fullscreen);
+                TintChoice(_fullChip, fullscreen);
             }
+        }
+
+        /// <summary>按设计框中心定位，清掉旧预制体为木纹素材留下的偏移。</summary>
+        private static void Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        /// <summary>原文字仍由音量模型更新，统一字体尺寸、色彩和对齐。</summary>
+        private static void StyleLabel(Text label, float x, float y, float width, int size, Color tint,
+            TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            Place(label.rectTransform, x, y, width, 52);
+            label.alignment = align;
+            label.color = tint;
+            label.fontSize = size;
+            label.raycastTarget = false;
+        }
+
+        /// <summary>原按钮保留事件和路径。用子图形接收按下颜色，图片本身不再参与渲染。</summary>
+        private static SettingsInk SkinButton(RectTransform root, string name, Ink style, float x, float y, float width, float height)
+        {
+            if (!(root.Find(name) is RectTransform rect))
+            {
+                return null;
+            }
+            Place(rect, x, y, width, height);
+            var button = rect.GetComponent<Button>();
+            rect.GetComponent<Image>().enabled = false;
+            var chip = Draw(rect, style, 0, 0, width, height);
+            chip.transform.SetAsFirstSibling();
+            button.targetGraphic = chip;
+            button.transition = Selectable.Transition.ColorTint;
+            var tint = ColorBlock.defaultColorBlock;
+            tint.disabledColor = Color.white;
+            tint.pressedColor = new Color(.81f, .9f, .86f);
+            button.colors = tint;
+            var label = rect.GetComponentInChildren<Text>(true);
+            if (style == Ink.Close)
+            {
+                label.enabled = false;
+            }
+            else
+            {
+                StyleLabel(label, 0, 0, width - 8, 27, DarkInk);
+            }
+            return chip;
+        }
+
+        /// <summary>开关仍由 Toggle 驱动。开启层覆盖关闭层，静默回读存档也能更新图形。</summary>
+        private static void SkinToggle(Toggle toggle, Ink icon, float x, float y, float width)
+        {
+            var rect = (RectTransform)toggle.transform;
+            Place(rect, x, y, width, 80);
+            var label = toggle.GetComponentInChildren<Text>(true);
+            rect.Find("box").gameObject.SetActive(false);
+            var plate = Draw(rect, Ink.Paper, 0, 0, width, 80);
+            plate.raycastTarget = true;
+            plate.transform.SetAsFirstSibling();
+            Draw(rect, icon, 53 - width / 2, 0, 44, 44);
+            StyleLabel(label, 238 - width / 2, 0, 280, 28, DarkInk, TextAnchor.MiddleLeft);
+            float switchX = width / 2 - 84;
+            Draw(rect, Ink.Switch, switchX, 0, 90, 46);
+            var on = Draw(rect, Ink.Switch, switchX, 0, 90, 46);
+            on.Configure(Ink.Switch, true);
+            toggle.targetGraphic = plate;
+            toggle.toggleTransition = Toggle.ToggleTransition.None;
+            toggle.graphic = on;
+            on.canvasRenderer.SetAlpha(toggle.isOn ? 1 : 0);
+        }
+
+        /// <summary>两路声音沿用原 Slider 的拖动和裁剪，珠子中心与填充边缘共用行程。</summary>
+        private void SkinVolume(string sliderName, string labelName, string amountName, Ink icon, float y, float extra)
+        {
+            if (!(_card.Find(sliderName) is RectTransform rect))
+            {
+                return;
+            }
+            float offset = 24 + extra * .08f;
+            const float Width = 936;
+            var slider = rect.GetComponent<Slider>();
+            Place(rect, 0, y - offset, Width, 54);
+            var paper = Draw(_card, Ink.Paper, 0, y, 1036, 115 + extra * .65f);
+            paper.transform.SetSiblingIndex(1);
+            _generalControls.Add(paper.gameObject);
+            _generalControls.Add(Draw(_card, icon, -465, y + offset, 44, 44).gameObject);
+            var label = _card.Find(labelName).GetComponent<Text>();
+            StyleLabel(label, -291, y + offset, 254, 29, DarkInk, TextAnchor.MiddleLeft);
+            var amount = _card.Find(amountName).GetComponent<Text>();
+            StyleLabel(amount, 424, y + offset, 125, 27, JadeInk);
+            var badge = Draw(_card, Ink.Badge, 424, y + offset, 122, 42);
+            badge.transform.SetSiblingIndex(amount.transform.GetSiblingIndex());
+            _generalControls.Add(badge.gameObject);
+
+            rect.GetComponent<Image>().enabled = false;
+            var rail = Draw(rect, Ink.Track, 0, 0, Width, 54);
+            rail.raycastTarget = true;
+            rail.transform.SetAsFirstSibling();
+            Place((RectTransform)slider.handleRect.parent, 0, 0, Width - 36, 46);
+            Place((RectTransform)slider.fillRect.parent, 0, 0, Width - 36, 46);
+            var fill = (RectTransform)slider.fillRect.Find("fill");
+            fill.sizeDelta = new Vector2(Width, 0);
+            fill.GetComponent<Image>().enabled = false;
+            var color = Draw(fill, Ink.Track, 0, 0, Width, 46);
+            color.Configure(Ink.Track, true);
+            slider.handleRect.GetComponent<Image>().enabled = false;
+            slider.handleRect.sizeDelta = new Vector2(44, 6);
+            var handle = Draw(slider.handleRect, Ink.Knob, 0, 0, 46, 46);
+            slider.targetGraphic = handle;
+            handle.raycastTarget = true;
         }
 
         /// <summary>每一行使用独立的取值和持久化回调。</summary>
@@ -240,7 +355,9 @@ namespace RevGame.UI
         private static void TintChoice(SettingsInk chip, bool selected)
         {
             chip.Configure(Ink.Choice, selected);
-            var label = chip.GetComponentInChildren<Text>(true);
+            // 新档位按钮把文字放在自身下面，旧窗口按钮的文字和底色是同级节点。
+            var owner = chip.TryGetComponent<Button>(out _) ? chip.transform : chip.transform.parent;
+            var label = owner.GetComponentInChildren<Text>(true);
             label.color = selected ? new Color32(255, 248, 219, 255) : DarkInk;
             label.rectTransform.anchoredPosition = new Vector2(selected ? 6 : 0, 0);
         }
@@ -291,20 +408,24 @@ namespace RevGame.UI
 
 #if UNITY_EDITOR
         /// <summary>编辑器离屏复用正式组装和绘制，测试模型不访问玩家持久化存储。</summary>
-        public void PreviewVisualSettings(RevVisualSettings visual, bool showVisual)
+        public void PreviewVisualSettings(RevVisualSettings visual, bool showVisual, bool windowModes = true, bool sync = true)
         {
             if (_visualPage == null)
             {
                 _card = (RectTransform)transform.Find("card");
                 _displayModes = transform.Find("displayModes").gameObject;
-                _displayModes.SetActive(false);
+                _displayModes.SetActive(windowModes);
                 _volumeText = _card.Find("volumeText").GetComponent<Text>();
                 _tglMute = _card.Find("tglMute").GetComponent<Toggle>();
-                BindVerticalSync(true);
-                _verticalSyncStatus.text = "不限帧";
+                CreateCampaignStoryReplayRow(_card, (RectTransform)_displayModes.transform, _tglMute).SetIsOnWithoutNotify(false);
+                if (sync)
+                {
+                    BindVerticalSync(windowModes);
+                    _verticalSyncStatus.text = "不限帧";
+                }
                 _volumeText.text = "60%";
                 BindSfxPreview();
-                BuildSettingsPages(visual, true, true);
+                BuildSettingsPages(visual, sync, windowModes);
             }
             SelectPage(showVisual);
         }

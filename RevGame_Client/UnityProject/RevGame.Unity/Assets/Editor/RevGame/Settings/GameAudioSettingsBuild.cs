@@ -591,20 +591,31 @@ namespace RevGame.Editor
                 Slider slider = instance.GetComponentInChildren<Slider>(true);
                 Toggle toggle = instance.GetComponentInChildren<Toggle>(true);
                 Text volume = instance.transform.Find("card/volumeText").GetComponent<Text>();
+                // 两种预览都经过运行时的换肤入口，避免导出仍显示旧背景的预制体原图。
+                using var visual = new RevVisualSettings(null, RevVisualLevel.Medium);
                 if (layoutOnly)
                 {
-                    var card = (RectTransform)instance.transform.Find("card");
-                    var displayModes = (RectTransform)instance.transform.Find("displayModes");
-                    AudioSettingsPart.CreateCampaignStoryReplayRow(card, displayModes, toggle).SetIsOnWithoutNotify(false);
-                    volume.text = "100%";
-                    instance.transform.Find("card/sfxVolumeText").GetComponent<Text>().text = "100%";
+                    // 在独立实例上绘制没有桌面选项的布局，避免改变后续桌面预览的控件层级。
+                    var compact = UnityEngine.Object.Instantiate(instance, canvas.transform, false);
+                    instance.SetActive(false);
+                    var compactPanel = compact.GetComponent<AudioSettingsPanel>();
+                    compactPanel.PreviewVisualSettings(visual, false, false, false);
                     Canvas.ForceUpdateCanvases();
-                    string path = output + "/ChapterReplayLayout.png";
+                    Capture(camera, target, readback, output + "/Compact.png");
+                    compactPanel.PreviewVisualSettings(visual, true, false, false);
+                    Canvas.ForceUpdateCanvases();
+                    Capture(camera, target, readback, output + "/CompactVisual.png");
+                    compact.SetActive(false);
+                    instance.SetActive(true);
+                }
+                panel.PreviewVisualSettings(visual, false);
+                Canvas.ForceUpdateCanvases();
+                if (layoutOnly)
+                {
+                    string path = output + "/General.png";
                     Capture(camera, target, readback, path);
-                    using var visual = new RevVisualSettings(null, RevVisualLevel.Medium);
-                    panel.PreviewVisualSettings(visual, false);
-                    Canvas.ForceUpdateCanvases();
-                    Capture(camera, target, readback, output + "/General.png");
+                    // 兼容旧入口读取的文件名，两条路径均提供新版通用页。
+                    System.IO.File.Copy(path, output + "/ChapterReplayLayout.png", true);
                     panel.PreviewVisualSettings(visual, true);
                     Canvas.ForceUpdateCanvases();
                     Capture(camera, target, readback, output + "/Visual.png");
