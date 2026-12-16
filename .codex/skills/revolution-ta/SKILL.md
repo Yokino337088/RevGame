@@ -19,8 +19,10 @@ description: 在 Unity 与 Revolution 项目中从零设计和制作角色展示
 | 当前工作 | 读取入口 |
 |---|---|
 | 设计或复刻角色展示、分镜、过场、灯光、声音与待机 | [角色展示的设计与移植](references/showcase-production.md) |
+| 用纯 C# 在 2D／3D 播演出、重绑角色、固定秒数取样 | [ShowTime](../revolution-showtime/SKILL.md) |
+| 角色卡片拖动、布光切换、逐帧取样与切镜历史重置 | [ShowTime 单包舞台](../revolution-showtime/references/stage.md) |
 | 安装模板、自动生成场景、GM 取样与同机位对拍 | [展示工具的生成与验收](references/showcase-automation.md) |
-| C# 状态改变 Shader 参数、共享材质隔离或回池 | [RevShader 参数绑定](../revolution-framework/references/revshader.md) |
+| C# 按状态改变 Shader 参数、共享材质隔离、对象回池 | [RevShader 参数绑定](../revolution-framework/references/revshader.md) |
 | 新增 Shader、调整材质或复用一个视觉效果 | [Shader 与材质制作](references/shader-and-material.md) |
 | 卡通光照分带、描边、线框、素描或排线 | [风格化着色](references/stylized-shading.md) |
 | 地表与岩壁分层、三平面投影、高度混合或去平铺 | [地表分层与三平面投影](references/layered-surface-materials.md) |
@@ -36,9 +38,9 @@ description: 在 Unity 与 Revolution 项目中从零设计和制作角色展示
 | 局部雾、体积光、云层、低分辨率漏雾或历史拖影 | [体积雾、云与重投影](references/volumetric-effects.md) |
 | 顶点动画烘焙、大量同类动画、角色表面发射粒子 | [VAT 与蒙皮表面特效](references/vertex-animation-and-mesh-vfx.md) |
 | 距离场图标、缩小后镂空消失、压缩后遮罩串色 | [距离场与纹理处理](references/distance-fields-and-texture-processing.md) |
-| 密集透明对象改网格提交、跨平台保持动画和原画，或图集换页后背景异常 | [增量渲染与同画质对照](../revolution-performance/references/incremental-rendering.md)。以实际图集页、UV、混合顺序和稳定画面区域验收 |
 | 植被风动、远景网格 LOD 或多视角替身 | [植被与远景 LOD](references/vegetation-and-impostors.md) |
 | 实例提交瓶颈、BRG、间接绘制、Hi-Z 遮挡或可见列表 | [实例提交与 GPU 遮挡裁剪](references/gpu-driven-rendering.md) |
+| 密集透明对象改网格提交、跨平台保持动画和原画，或图集换页后背景异常 | [增量渲染与同画质对照](../revolution-performance/references/incremental-rendering.md)。以实际图集页、UV、混合顺序和稳定画面区域验收 |
 | 贴图通道打包、材质面板、预览与批量导入 | [材质与贴图制作工具](references/material-authoring-tools.md) |
 | RevGame 开发，查资产目录、真实消费者、图集与 AB 归属 | [RevGame 接入与交付](references/revgame-integration.md) |
 | 找 RevGame 现有 Shader、关键参数和制作位置 | [RevGame Shader 全量索引](references/revgame-catalog.md) |

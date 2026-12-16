@@ -1,0 +1,19 @@
+{
+  "fantasy-net/LICENSE": "保留完整许可文字，移除文件末尾多余空行，满足 git diff --check",
+  "fantasy-net/templates/Fantasy.xsd": "项目已入库的本地模板，框架发行清单不含此文件",
+  "revolution-ai-automation/references/report.md": "保留项目明确要求报告时的动态证据规范",
+  "revolution-android-testing/SKILL.md": "保留设备状态、PSS 和帧时分位数核对",
+  "revolution-framework/SKILL.md": "项目 CI 路由与本机目标 AB 同版首推",
+  "revolution-framework/references/automatic-delivery.md": "项目 ship 复用已验同版 AB 的条件",
+  "revolution-framework/references/resource-and-ab.md": "项目增量发布和云端补版",
+  "revolution-framework/references/revgame-delivery.md": "本机工作区和暂存区 RevPolicy",
+  "revolution-framework/references/revgame-editor-practice.md": "原工程资源与本机目标 AB 同推",
+  "revolution-framework/references/technical-rules.md": "项目离线首包双清单验包",
+  "revolution-gal/references/ui-resources.md": "项目剧情图集与本机 AB 交付",
+  "revolution-performance/SKILL.md": "远征和无尽的帧归因入口",
+  "revolution-ta/references/revgame-integration.md": "本机实包验收和体积核对",
+  "revolution-unity-editor/SKILL.md": "项目在线编辑、Play 渠道与编译门禁",
+  "revolution-unity-editor/references/android-build-and-verification.md": "项目 Android 目标与原工程验收",
+  "revolution-unity-editor/references/fullchain.md": "项目出包权限与同版 AB 来源",
+  "revolution-unity-editor/references/incremental-ab.md": "原工程增量 AB 和显式目标"
+}

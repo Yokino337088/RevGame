@@ -15,7 +15,7 @@ GM 回归或循环采样先查 [RevGame 业务和负载例子](../revolution-fra
 
 ## 真实工程示例
 
-维护项目测试/GM接线时，先在 [RevGame GitHub工程](https://github.com/Yokino337088/RevGame) 阅读同类真实指针、GM、规则或Play检查，按 [RevGame测试规范](../revolution-ai-automation/references/revgame-testing.md) 提取契约与失败/清理边界。该参考未随单独安装分发时，从官方Skills源读取或直接查RevGame代码；样本参数与命令必须适配目标项目。用户/AGENTS证据策略优先，RevGame禁止报告ZIP和提交.codex。
+维护测试或 GM 接线时先查目标工程已有实现，按 [RevGame 测试规范](../revolution-ai-automation/references/revgame-testing.md) 核对真实指针、命令、断言与清理。缺少样本时先查本机源码与插件，必要时查官方仓库。RevGame 的 `.codex/skills` 和项目协作说明随源码入库。`.codex/work`、机器证据、临时工单、连接配置和凭据不入库，禁止生成报告 ZIP。
 
 ## 一句话执行协议（优先于后文的通用说明）
 

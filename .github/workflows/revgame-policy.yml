@@ -49,6 +49,10 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 对已提交的共享技能与审核基线做离线检查，项目自有技能只检查链接。
+      - name: 核对技能分发差异与本地链接
+        run: python -B tools/check_skill_sync.py
+
       # 对验包和发布门禁工具本身执行自动回归。
       - name: 验包工具和已有 CI 门禁回归
         # 运行 UnityCI 中发布和验包相关测试，覆盖出包前置工具。

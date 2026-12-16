@@ -116,6 +116,8 @@ RevGame 先从原工程构建本机目标的新版 AB，核对映射和文件后
 
 编写或修改 Unity 脚本、生成器或 Editor 接线时，按 [新手注释规范](../revolution-framework/references/code-style.md#3-面向新手的中文注释是交付门禁) 逐项注释并核对 diff。让读者能看清写入对象、修改时机、失败和清理。
 
+同一批独立脚本改动完成后统一执行完整编译。后续步骤依赖新类型、注册或编译结果时先编译再继续。串行等待导入与编译终态，任何后续影响编译的改动都要重新完成最终验收。
+
 **编译是交付门槛。** 改动 Unity C#、程序集定义、编译配置、脚本包或生成代码前先确认目标编辑器已退出 Play。遇到用户原有 Play 先交接。最后一次写入后，在同一在线工程串行调用 `editor.refresh` → 等导入稳定 → `editor.recompile` → `editor wait` → `editor.compilation`。记录重编回执的 `id`，确认诊断 `requestId` 相同、`finished=true`、`compiling=false`、`failed=false` 且无 Error；缺少这些证据时继续检查，禁止按接单或旧结果报通过。编译成功即可按项目要求交付。需要执行用户本轮委托的 Play 验收时，先重新发现能力。验收后若又改了脚本，重复此流程。
 
 在同一个在线工程中直接读取结构化诊断：

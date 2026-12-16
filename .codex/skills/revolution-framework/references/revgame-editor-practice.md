@@ -49,7 +49,7 @@ python $revCli --project $gameProject --mode live call game.helper.rules
 python $revCli --project $gameProject --mode live call game.resources.configure
 ```
 
-资源预检和开发验收通过后，首推本轮源码、源资产和配套 `.meta`。后续使用 [GitHub Actions 合验并回写的三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。给编辑器动作传嵌套参数时使用 UTF-8 JSON 文件。
+RevGame 在原工程先构建并校验本机目标 AB，验收后将对应产物、清单、映射、配套 `.meta` 与同版源码和源资源一起推送。[云端仅补齐缺版平台](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。给编辑器动作传嵌套参数时使用 UTF-8 JSON 文件。
 
 导表仍调用框架真实 `excel.export`。需要显式配置源列表时用 JSON 文件：
 

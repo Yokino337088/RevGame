@@ -25,4 +25,4 @@
 
 框架演示在 `RevAutomationDemo` 的开发态 Play 中运行 `Shader演示/上色 0.85`、`Shader演示/还原`、`Shader演示/清理`。RevMCP 可发现同名 GM 和 `demo.shader.state`，核对 `publishedLevel`、`marker`、`rightUnchanged` 和退出后的 `active=false`。
 
-[单 Renderer 与模型联动 C# 模板](../templates/RevShaderFloatView.cs.txt) · [模块使用说明](../../../Revolution.Document/着色参数/RevShader使用说明.md) · [架构解析](../../../Revolution.Document/着色参数/RevShader架构解析.md)
+[单 Renderer 与模型联动 C# 模板](../templates/RevShaderFloatView.cs.txt) · [模块使用说明](https://github.com/Yokino337088/Revolution/blob/main/Revolution.Document/着色参数/RevShader使用说明.md) · [架构解析](https://github.com/Yokino337088/Revolution/blob/main/Revolution.Document/着色参数/RevShader架构解析.md)

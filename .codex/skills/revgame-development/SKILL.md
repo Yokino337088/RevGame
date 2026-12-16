@@ -5,7 +5,7 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 # RevGame 项目开发
 
-用户可以直接描述需求、画面现象或验收目标。按现在要做的事选主技能，跨编辑、原生 AB、真机、性能或 Wiki 时再接相应专题。所有阶段按本项目的工具、资源与交付约定。 [技能联动表](../revolution-workflow/SKILL.md)
+按[任务分级](../revolution-workflow/SKILL.md#按任务分级)选择范围。L0 只读查询，L1 局部修复，L2 标准功能，L3 复杂攻坚。按风险升级，分级不改变任何适用门禁。项目根约定管交付，本页管业务入口，专项技能管操作。已确认且未变化的规范同一会话只读一次。
 
 ## 最高交付规范
 
@@ -23,13 +23,13 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 ## 开发与验收入口
 
-以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，再按 [项目地图](references/project-map.md) 找状态所有者。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。
+以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，已知所有者时直接核对本地实现，需要追踪职责时再查 [项目地图](references/project-map.md)。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。
 
 做局内测试或读现场时，先按自然语言目标查 [GM 指令速查表](references/gm-quick-reference.md)。同一实例已核对且命中完整命令和参数时，直接执行或组成一份 `rev_run`。首次连接、换包、域重载或查询失败时再做精准 `rev_discover`。修改高频 GM 时同步更新表里的意图、参数和读回条件。
 
-每个需求先设计验收。明确正常操作、拒绝和退出重入等相关用例，再查现有 GM 和测试接口能否覆盖。缺项随需求实现，通过现有注册入口补齐调用测试接口的 GM 指令。记录完整命令名、参数、前置条件、返回语义和执行示例，供用户和 AI 调用。测试夹具使用隔离数据并沿真实服务或流程入口执行。 [框架 Skill 最高开发规范](../revolution-framework/SKILL.md#最高开发规范) · [项目验收细则](references/project-acceptance.md#功能完整性与缺陷修复闭环)
+每个需求先设计验收。明确正常操作、拒绝和退出重入等相关用例，再查现有 GM 和测试接口能否覆盖。按操作、结果和复位核对覆盖面，完整覆盖时直接交付现有命令。缺项随需求实现，通过现有注册入口补齐调用测试接口的 GM 指令。记录完整命令名、参数、前置条件、返回语义和执行示例，供用户和 AI 调用。测试夹具使用隔离数据并沿真实服务或流程入口执行。 [框架 Skill 最高开发规范](../revolution-framework/SKILL.md#最高开发规范) · [项目验收细则](references/project-acceptance.md#功能完整性与缺陷修复闭环)
 
-Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用项目 RevMCP，执行真实发现、动作、断言及清理。禁止 AI 新写 Python 脚本驱动 Play 或直接调用运行时协议。已有 RevCLI、RevMCP、RevPolicy、导表与字体工具沿用正式入口。通道缺项优先修复连接或补受控接线。 [编译与验收细则](references/project-acceptance.md)
+Unity 编辑器操作必须用项目 RevCLI。Play 里的业务测试必须用项目 RevMCP，执行真实发现、动作、断言及清理。首次连接、换实例或域重载后精确发现。先读 `game.snapshot`，按需查专项状态，稳定步骤合并到 `rev_run`，视觉验收和关键结果仍须真实截图。禁止 AI 新写 Python 脚本驱动 Play 或直接调用运行时协议。已有 RevCLI、RevMCP、RevPolicy、导表与字体工具沿用正式入口。通道缺项优先修复连接或补受控接线。 [编译与验收细则](references/project-acceptance.md)
 
 | 任务 | 读取入口 |
 | --- | --- |

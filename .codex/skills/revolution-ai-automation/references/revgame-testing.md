@@ -2,7 +2,7 @@
 
 ## 选择实际示例
 
-业务自动化先参考 [RevGame GitHub工程](https://github.com/Yokino337088/RevGame)，阅读目标相近的动作接线与断言，再适配目标项目实际注册能力。基线提交 `ed8e3627963d3eabc21b9ef21806e9445cb1f8fb`（2026-10-28）；main可能继续变动，不用历史通过率替代本次运行。
+业务自动化优先查本地实际工程，缺少样本再查本机框架与插件，必要时参考 [RevGame 官方仓库](https://github.com/Yokino337088/RevGame)，阅读目标相近的动作接线与断言，再适配目标项目实际注册能力。基线提交 `ed8e3627963d3eabc21b9ef21806e9445cb1f8fb`（2026-10-28）；main可能继续变动，不用历史通过率替代本次运行。
 
 下面路径相对 `RevGame_Client/UnityProject/RevGame.Unity/Assets/`：
 

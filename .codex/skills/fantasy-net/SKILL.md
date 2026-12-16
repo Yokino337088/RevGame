@@ -9,6 +9,10 @@ Unity 宿主确实使用 Revolution 时，从 [技能联动表](../revolution-wo
 
 Fantasy is a high-performance C# distributed game server framework based on ECS architecture, using `FTask` for async operations.
 
+## Revolution 可选联动
+
+当项目显式启用 Revolution 自动化时，先定位工程的 `ExporterSettings.json`、`Fantasy.config` 和真实宿主。按 [Revolution 联动工作流](references/revolution.md) 依次核对协议、客户端与服务端产物、编译和回环验收。Fantasy 的网络回调保留 `FTask`、Scene 所有权与源码生成器注册。RevCLI 和 RevMCP 执行固定工具、读取已完成回执并按计划收尾。
+
 ## Core Principles
 
 ### Fantasy Technical Specifications
@@ -137,6 +141,7 @@ Read the corresponding file based on the requirement; for complex tasks, read mu
 | `references/protocol/define-inner.md` | Inner protocol: server↔server messages, `IAddressMessage` / `IAddressRequest` / `IAddressResponse`; **read only when defining Inner protocols** |
 | `references/protocol/define-common.md` | Protocol common features: fields, collections, Map, enums, serialization, code injection; **read only when field or serialization details are needed** |
 | `references/protocol/export.md` | Protocol export: check tool, run export, verify results; **read after protocol definition is complete or when user requests re-export** |
+| `references/revolution.md` | Optional Revolution integration: RevCLI, RevMCP, Codex binding, protocol drift, configuration, .NET/Unity RPC verification |
 | `references/protocol/export-install.md` | Export tool installation and `ExporterSettings.json` configuration; **read when tool is not installed or paths are not configured** |
 | `references/server/server-message-handler.md` | Server-side Handler for client messages, **only for messages implementing IMessage/IRequest/IResponse interfaces**; Message\<T\>/MessageRPC\<TReq,TRes\> templates, reply() usage, error code patterns, Session push; see respective files for Addressable/Roaming |
 | `references/server/server-message-handler-check.md` | Server message Handler review checklist: base class selection, error codes, reply(), Session lifecycle, duplicate Handler common issues; **read when user wants to check client message Handlers** |

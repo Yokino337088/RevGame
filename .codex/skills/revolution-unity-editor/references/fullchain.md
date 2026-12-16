@@ -11,7 +11,7 @@ AI 从一句话需求做到验证和提交的路径。所有命令都是 `<pytho
 3. 搭场景：`scene new` → `scene compose` → `scene capture` 看结果 → `scene save`。
 4. 做资产：材质、动画、Prefab、UI。
 5. 验证：`editor play` → 读回或 GM → `editor stop`。
-6. 验收通过后按授权直接提交并推送。RevGame 在原工程验收，首推本轮源码、源资产及配套 `.meta`，由 [GitHub Actions 回写三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。游戏出包由用户在 GitHub Actions 手动启动。
+6. RevGame 在原工程先构建并校验本机目标 AB，验收后将对应产物、清单、映射、配套 `.meta` 与同版源码和源资源一起推送。[云端仅补齐缺版平台](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。游戏出包由用户在 GitHub Actions 手动启动。
 
 每一步都读回断言。写脚本成功不等于编译通过，编译通过不等于挂上了，挂上了不等于在运行。
 
@@ -158,7 +158,7 @@ clip.create → clip.curve → animator.create → animator.parameter → animat
 
 ## 一键打整包
 
-本机生成 Player 按用户本轮明确委托执行。从用户当前打开的目标工程运行，先用 `editor status` 核对同一工程。Android 出包前按 [Android 构建与验包](android-build-and-verification.md) 隔离其他平台 AB。下面的 RevGame 示例使用已回写的目标 AB。
+本机生成 Player 按用户本轮明确委托执行。从用户当前打开的目标工程运行，先用 `editor status` 核对同一工程。Android 出包前按 [Android 构建与验包](android-build-and-verification.md) 隔离其他平台 AB。下面的 RevGame 示例复用已验收的同版目标 AB。
 
 ```text
 rev.py --project <原始工程绝对路径> --mode live ship --target StandaloneWindows64 --excel none --no-ab --player <空目录>/Game.exe --backend il2cpp

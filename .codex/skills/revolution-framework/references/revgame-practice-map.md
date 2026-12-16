@@ -1,5 +1,7 @@
 # RevGame 工程实践索引
 
+[画面与特效偏好](../../revolution-visual-settings/SKILL.md) 由 RevVisualSettings 保存 Choice，宿主用 SetDevice 计算 Effective。对照 RevGame 的 GameDisplaySettings、GameBattleDeviceSettings 和 GameFramePacing，检查保护解除、退出保存和帧率独立。
+
 RevGame 是框架迭代的常驻业务样本。做 Revolution 功能、排障或自动化时，先定位职责相近的实际玩家路径。目标工程的版本、规则、平台、资源归属和用户授权决定最终做法。
 
 ## 用证据选择实践

@@ -1,4 +1,16 @@
-# Revolution 官方Skills
+# RevGame 项目技能与 Revolution 通用技能
+
+按[任务分级](revolution-workflow/SKILL.md#按任务分级)选范围。项目最高门禁由根 AGENTS.md 维护。共享技能跟随 Revolution 插件的可移植导出，项目规则放在 revgame-development。新增例外在 [差异清单](revolution.overrides.json) 逐个说明。保留本项目的专用约束，合并通用变更时检查例外文件的实际 diff。
+
+同步时先在框架主仓库运行插件导出及检查，提交后再合并到项目。暂存新增文件和路径变更，保证工作区与待交付内容一致。在项目根运行以下命令，源仓库位置可替换。第一条只读，确认每个差异的来源并审查两个版本后才运行第二条，随本次变动提交版本基线 `revolution.lock.json`。
+
+```powershell
+python tools/check_skill_sync.py --source ../RevolutionFramework
+python tools/check_skill_sync.py --source ../RevolutionFramework --update
+python tools/check_skill_sync.py
+```
+
+日常 CI 不访问远端。它检查本地 Markdown 文件链接、清单与项目内容摘要。只有带 `--source` 时才对照框架提交、插件版本及实际文件，不自动覆盖项目文件。
 
 RevGame 从 [项目开发](revgame-development/SKILL.md) 和 [技能联动表](revolution-workflow/SKILL.md) 进入。Android 首包瘦身、`offline_android`、LZMA/LZ4 与本地缓存查 [离线资源压缩](revolution-offline-bundle/SKILL.md) 和 [项目交付与排错](revgame-development/references/offline-android.md)。
 
@@ -12,11 +24,11 @@ RevGame 从 [项目开发](revgame-development/SKILL.md) 和 [技能联动表](r
 
 2026-10-31 新增 [MCP 与 CLI 的 token 成本](revolution-ai-automation/references/token-cost.md)：框架本体工程实测全量 MCP 每轮 17,255、紧凑 MCP 325、CLI 无固定开销且结果约为 MCP 一半。
 
-2026-11-01 通道规则：**按轻重选**：编辑器操作和轻量运行时操作（`game gm`）走 RevCLI；长自动化测试、要带截图和 GIF 的 HTML 报告走 RevMCP `rev_run`（[判定规则](revolution-ai-automation/references/channel-choice.md)），选择依据见 [RevCLI 与 RevMCP 怎么选](https://github.com/Yokino337088/Revolution/blob/main/Revolution.Document/自动化工具/RevCLI与RevMCP怎么选.md)。[revolution-unity-editor](revolution-unity-editor/SKILL.md) 新增 [重启后重新连接](revolution-unity-editor/references/reconnect.md) 与 [全链路开发](revolution-unity-editor/references/fullchain.md)，覆盖写脚本挂载、一份 JSON 搭场景、动画、烘焙、导表、打 AB 和一键打整包。
+按目标工程选通道。RevGame 用项目 RevCLI 在线编辑，Play 内业务只用项目 RevMCP。其他工程见[通道选择](revolution-ai-automation/references/channel-choice.md)。
 
 编写、修改或审查战斗、密集 UI/特效及其他性能敏感代码时，使用 [revolution-performance](revolution-performance/SKILL.md)。检查 CPU、GPU、内存、缓存与资源寿命，从 RevGame 的逻辑与表现分离、网格和图集实践中选同类参考，按固定负载验证。安装时使用完整 `revolution-performance/` 目录，业务门面和实际测试分别配合框架与自动化技能。
 
-2026-10-28：加入 [RevGame真实工程架构/编程参考](revolution-framework/references/revgame-engineering.md)、[Unity编辑器实践](revolution-framework/references/revgame-editor-practice.md)、[AI开发闭环](revolution-framework/references/revgame-ai-workflow.md) 和 [自动化测试实践](revolution-ai-automation/references/revgame-testing.md)。AI写Revolution业务前须按职责读取 [RevGame工程](https://github.com/Yokino337088/RevGame) 的同类源码，记录参考版本与契约，再适配目标项目；Demo补模块用法，项目样本不替代当前API/用户规则。
+2026-10-28：加入 [RevGame真实工程架构/编程参考](revolution-framework/references/revgame-engineering.md)、[Unity编辑器实践](revolution-framework/references/revgame-editor-practice.md)、[AI开发闭环](revolution-framework/references/revgame-ai-workflow.md) 和 [自动化测试实践](revolution-ai-automation/references/revgame-testing.md)。先查本地同类源码，缺少资料再按需核对官方仓库。
 
 2026-10-22 新增 [revolution-ai-automation](revolution-ai-automation/SKILL.md)：一句话驱动 RevMCP 发现真实 Editor/GM/业务/UI/截图/外部工具，执行断言和清理。仓库同时维护框架开发 Skill 与旧 GM scenario 测试 Skill；跨接口测试用新 Skill，循环采样可继续用 revolution-automation-tester。安装时把对应完整目录复制进所用 Agent 的 skills 目录。教程见 [RevMCP 使用说明](https://github.com/Yokino337088/Revolution/blob/main/Revolution.Document/自动化工具/RevMCP使用说明.html)。
 

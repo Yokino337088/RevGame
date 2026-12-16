@@ -120,7 +120,7 @@ if (!h.IsLoaded) { RevLog.Error($"加载失败：{h.ErrorReason}", "Res"); }
 
 ## 7. 写业务的四条硬规则
 
-RevGame 在原工程完成资源迭代和开发验收，通过 [GitHub Actions 构建并回写三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。采用本地增量流程的项目可用 RevCLI 的构建、映射检查和发布，三步使用同一 BuildTarget，发布回执返回实际更新与移除数量。见 [增量 AB 配方](../../revolution-unity-editor/references/incremental-ab.md)。
+RevGame 在原工程先构建并校验本机目标 AB，验收后将对应产物、清单、映射、配套 `.meta` 与同版源码和源资源一起推送。[云端仅补齐缺版平台](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。采用本地增量流程的项目可用 RevCLI 的构建、映射检查和发布，三步使用同一 BuildTarget，发布回执返回实际更新与移除数量。见 [增量 AB 配方](../../revolution-unity-editor/references/incremental-ab.md)。
 
 1. **只写逻辑路径**：用 `RevResPath.*` 生成常量（`Assets/Revolution/Generation/RevResPath.cs`）或两段式参数；**禁止** `StreamingAssets` / `dataPath` / `Resources.Load` 自己拼路径。
 2. **成对 Release**：`Load`/`LoadAsync` 每次都要有对应释放点（面板 `OnClose` / 状态退出 / 分组卸载）。

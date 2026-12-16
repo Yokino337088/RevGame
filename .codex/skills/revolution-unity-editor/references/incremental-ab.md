@@ -1,6 +1,6 @@
 # RevCLI 增量构建与发布 AB
 
-本配方记录采用本地构建的工程如何执行增量命令和读取回执。RevGame 在原工程编辑与验收，推送本轮源码、源资源及配套 `.meta`，由 [GitHub Actions 构建合验并回写三端 AB](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。禁止为打 RevGame 的 AB 另开 Unity 工程、复制工程或使用临时检出。
+RevGame 在原工程先构建并校验本机目标 AB，验收后将对应产物、清单、映射、配套 `.meta` 与同版源码和源资源一起推送。[云端仅补齐缺版平台](../../revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)。禁止为打 RevGame 的 AB 另开 Unity 工程、复制工程或使用临时检出。
 
 使用 Python 3.10+。下例把 `<工程>` 替换为目标 Unity 工程路径，把平台替换为实际 BuildTarget。Windows Editor 的 AB 验收使用 `StandaloneWindows64`，Android 发布使用 `Android`。每个平台独立执行整条流程。
 

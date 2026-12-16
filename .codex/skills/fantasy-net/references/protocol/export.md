@@ -35,6 +35,8 @@ dotnet Fantasy.ProtocolExportTool.dll export --silent  # 跨平台静默模式
 
 ### 第 4 步：验证生成结果
 
+使用 fork 源码版导出器时，可以追加 `--check` 在临时目录复用正式生成器，比较当前客户端、服务器和 OpCode.Cache 内容，返回 2 代表存在待生成的差异。通过 `--config` 传显式配置路径。Revolution 项目可走 [可选自动化联动](../revolution.md)。
+
 导出成功后，项目中会出现（或更新）对应的 `.cs` 文件。
 
 > **不要手动修改这些生成文件**，每次导出都会覆盖。
