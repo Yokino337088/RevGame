@@ -195,8 +195,14 @@ namespace RevGame.Endless
                 AddCandidate(_outside[i], x0, y0, x1, y1, result);
             }
             // 恢复原始槽位顺序，让同距离选目标与逐次结算的顺序不被分桶改变。
-            result.Sort();
+            // 空集合和单目标已有序。Mono 的默认比较路径会临时创建比较委托，复用同一个升序比较。
+            if (result.Count > 1)
+            {
+                result.Sort(CompareSlots);
+            }
         }
+        /// <summary>只比较槽位，不访问战斗状态；嵌套查询也能安全共用。</summary>
+        private static readonly Comparison<int> CompareSlots = (left, right) => left.CompareTo(right);
         /// <summary>添加候选。</summary>
         private void AddCandidate(int slot, float x0, float y0, float x1, float y1, List<int> result)
         {

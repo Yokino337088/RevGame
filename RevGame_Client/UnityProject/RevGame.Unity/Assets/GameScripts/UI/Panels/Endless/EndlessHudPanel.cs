@@ -916,6 +916,12 @@ namespace RevGame.Endless
         {
             _heartTween = null;
         }
+        /// <summary>缓存面板自身的读写回调，连续击杀只重建补间，不反复创建闭包。</summary>
+        private DG.Tweening.Core.DOGetter<float> _readXp;
+        /// <summary>写当前绑定的填充图片，面板复用后不持有旧图片。</summary>
+        private DG.Tweening.Core.DOSetter<float> _writeXp;
+        /// <summary>经验动画结束或重定向时统一清理。</summary>
+        private TweenCallback _xpKilled;
         /// <summary>清理经验值补间动画。</summary>
         private void ClearXpTween()
         {
@@ -925,9 +931,10 @@ namespace RevGame.Endless
         /// <summary>把经验百分比从左到右裁进固定槽位，已有九宫格资源仍按原矩形宽度推进。</summary>
         private void TweenExperience(float fraction)
         {
+            _xpKilled ??= ClearXpTween;
             if (_xpFill.type != Image.Type.Filled)
             {
-                TweenBar(ref _xpTween, _xpFill.rectTransform, fraction, ClearXpTween);
+                TweenBar(ref _xpTween, _xpFill.rectTransform, fraction, _xpKilled);
                 return;
             }
             if (Mathf.Abs(_xpFill.fillAmount - fraction) < .001f)
@@ -935,8 +942,10 @@ namespace RevGame.Endless
                 return;
             }
             _xpTween?.Kill(false);
-            _xpTween = DOTween.To(() => _xpFill.fillAmount, value => _xpFill.fillAmount = value, fraction, .28f)
-                .SetEase(Ease.OutCubic).SetUpdate(true).OnKill(ClearXpTween);
+            _readXp ??= () => _xpFill.fillAmount;
+            _writeXp ??= value => _xpFill.fillAmount = value;
+            _xpTween = DOTween.To(_readXp, _writeXp, fraction, .28f)
+                .SetEase(Ease.OutCubic).SetUpdate(true).OnKill(_xpKilled);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

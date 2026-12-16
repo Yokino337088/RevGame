@@ -200,6 +200,10 @@ namespace RevGame.Endless
             _frameCount = 0;
 #if REV_HORDE_RENDER_CHECKS
             _interval = default;
+#if UNITY_EDITOR
+            _frameChecks.Reset();
+            _interval.Checks = _frameChecks;
+#endif
 #endif
             _gcBytes = 0;
             _gcObserved = false;
@@ -497,6 +501,10 @@ namespace RevGame.Endless
             /// <summary>最长间隔及其中竞技场 Update 的耗时，单位为毫秒。</summary>
             internal double GapMs, ArenaMs;
 
+#if UNITY_EDITOR
+            /// <summary>每次取池后重新接入本场的长帧观察器。</summary>
+            internal FrameChecks Checks;
+#endif
             /// <summary>跳过整备和跨暂停间隔。只保留完整的相邻更新，避免把切场耗时算进战斗。</summary>
             internal void Begin(bool fighting)
             {
@@ -517,6 +525,9 @@ namespace RevGame.Endless
                 }
                 if (_start != 0 && _end >= _start)
                 {
+#if UNITY_EDITOR
+                    Checks.Record(_start, _end, now, gc - _collections, _spawnCount, _spawnTicks);
+#endif
                     double updateMs = (_end - _start) * scale;
                     if (updateMs > PeakUpdateMs)
                     {
@@ -1097,6 +1108,7 @@ namespace RevGame.Endless
                 ["hordePresentation"] = HordePresentationMetrics(),
 #endif
 #if UNITY_EDITOR
+                ["slowFrames"] = _frameChecks.Snapshot(),
                 ["guardSelection"] = GuardSelectionMetrics(),
                 ["localEffects"] = new Dictionary<string, object>
                 {

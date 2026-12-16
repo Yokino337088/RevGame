@@ -190,9 +190,38 @@ namespace RevGame.View
                 return _locked;
             }
         }
-        /// <summary>Unity 初始化组件时取得后续逻辑依赖的引用。</summary>
+        /// <summary>复用每次入池出池的精灵计时回调，不跨实例共享。</summary>
+        private System.Action _spriteTick;
+        /// <summary>只给真正移动或播放攻击姿态的棋子登记逐帧回调。</summary>
+        private System.Action _moveTick;
+        /// <summary>避免一次借用期间反复注册。停用和死亡时随 owner 一起撤销。</summary>
+        private bool _moveRegistered;
+        /// <summary>每个池对象只创建一次出生动画的读写委托。</summary>
+        private DG.Tweening.Core.DOGetter<float> _readBirth;
+        /// <summary>写入当前对象的出生进度。</summary>
+        private DG.Tweening.Core.DOSetter<float> _writeBirth;
+        /// <summary>死亡进度只从本实例读取，不捕获上次绑定的回收方。</summary>
+        private DG.Tweening.Core.DOGetter<float> _readDeath;
+        /// <summary>写入当前对象的溶解进度。</summary>
+        private DG.Tweening.Core.DOSetter<float> _writeDeath;
+        /// <summary>出生结束、溶解完成和句柄清理各有独立回调，沿用原有顺序。</summary>
+        private TweenCallback _birthDone, _deathDone, _clearVisual;
+        /// <summary>独立到期保护沿用当前绑定的回收方。</summary>
+        private System.Action _deathTimeout;
+
+        /// <summary>初始化渲染状态和可跨次复用的委托。</summary>
         private void Awake()
         {
+            _spriteTick = OnTick;
+            _moveTick = AdvanceMove;
+            _readBirth = () => _birthProgress;
+            _writeBirth = SetBirthProgress;
+            _readDeath = () => _deathProgress;
+            _writeDeath = SetDeathProgress;
+            _birthDone = FinishBodyVisual;
+            _deathDone = CompleteDissolveTween;
+            _clearVisual = ClearVisualTween;
+            _deathTimeout = FinishDeathDissolve;
             _visualProperties = new MaterialPropertyBlock();
 
             if (bodyRenderer != null)
@@ -211,8 +240,21 @@ namespace RevGame.View
         private void OnEnable()
         {
             // ★ 回池会停用物体，Awake 不会再次执行；所以动画在 OnEnable 启动，在 OnDisable 停止。
-            RevTimer.Every(tickInterval, OnTick, -1, RevTimeDomain.Scaled, this);
-            RevMono.AddUpdate(AdvanceMove, owner: this);
+            RevTimer.Every(tickInterval, _spriteTick, -1, RevTimeDomain.Scaled, this);
+            if (_moving || _attackPulseEndsAt > 0f)
+            {
+                EnsureMoveTick();
+            }
+        }
+
+        /// <summary>出生和溶解视图只做定位，无需每次出池都触发 RevMono 重建监听快照。</summary>
+        private void EnsureMoveTick()
+        {
+            if (!_moveRegistered && isActiveAndEnabled)
+            {
+                RevMono.AddUpdate(_moveTick, owner: this);
+                _moveRegistered = true;
+            }
         }
         /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
@@ -223,6 +265,7 @@ namespace RevGame.View
             StopBodyVisual();
             RevTimer.CancelAllOf(this);
             RevMono.RemoveAllOf(this);
+            _moveRegistered = false;
         }
         /// <summary>实例从池中取出时重置本次使用所需的状态。</summary>
         public void OnPoolGet()
@@ -259,8 +302,8 @@ namespace RevGame.View
             SetBirthProgress(0.001f);
             // 这里推进的是时间，不是亮度。Linear 让火舌匀速向上翻卷；渐燃/渐熄由 Shader 单独计算，
             // 不能再用收尾闪光来掩盖“带火身体 → 普通身体”的切换。
-            _visualTween = DOTween.To(() => _birthProgress, SetBirthProgress, 1f, BirthSeconds)
-                .SetEase(Ease.Linear).OnComplete(FinishBodyVisual).OnKill(ClearVisualTween);
+            _visualTween = DOTween.To(_readBirth, _writeBirth, 1f, BirthSeconds)
+                .SetEase(Ease.Linear).OnComplete(_birthDone).OnKill(_clearVisual);
         }
         /// <summary>原位升级后由同一颗棋子的身体掀起闪电与雷暴，反复升级会中断旧效果而非叠加实例。</summary>
         public void PlayUpgradeStorm()
@@ -271,7 +314,7 @@ namespace RevGame.View
             }
             SetStormProgress(0.001f);
             _visualTween = DOTween.To(() => _stormProgress, SetStormProgress, 1f, StormSeconds)
-                .SetEase(Ease.Linear).OnComplete(FinishBodyVisual).OnKill(ClearVisualTween);
+                .SetEase(Ease.Linear).OnComplete(_birthDone).OnKill(_clearVisual);
         }
         /// <summary>返回棋子表现的准备占用范围视觉结果。</summary>
         private bool PrepareBodyVisual(int shaderProperty)
@@ -349,6 +392,7 @@ namespace RevGame.View
             // 冻住死亡瞬间的动画帧并隐藏血条/锁死标识等非身体层；不再从模型读取已死棋子。
             RevTimer.CancelAllOf(this);
             RevMono.RemoveAllOf(this);
+            _moveRegistered = false;
             _frames = null;
 
             if (baseRenderer != null)
@@ -376,15 +420,18 @@ namespace RevGame.View
             _onDeathFinished = onFinished;
             // 这是纯表现的游戏时间期限（动画1.05秒 + 0.10秒调度余量），不是延迟模型死亡。
             // 即使 Tween 被外部误停，独立的 owner 计时器仍会归还尸体；暂停游戏时它随战斗一起暂停。
-            _deathRecycleTimer = RevTimer.After(DeathSeconds + 0.10f, FinishDeathDissolve, owner: this);
-            _visualTween = DOTween.To(() => _deathProgress, SetDeathProgress, 1f, DeathSeconds)
-                .SetEase(Ease.Linear).OnComplete(() =>
-                {
-                    _visualTween = null;
-                    FinishDeathDissolve();
-                }).OnKill(ClearVisualTween);
+            _deathRecycleTimer = RevTimer.After(DeathSeconds + 0.10f, _deathTimeout, owner: this);
+            _visualTween = DOTween.To(_readDeath, _writeDeath, 1f, DeathSeconds)
+                .SetEase(Ease.Linear).OnComplete(_deathDone).OnKill(_clearVisual);
             return true;
         }
+        /// <summary>自然结束先摘掉句柄，再交给统一回收逻辑，避免重入终止当前 Tween。</summary>
+        private void CompleteDissolveTween()
+        {
+            _visualTween = null;
+            FinishDeathDissolve();
+        }
+
         /// <summary>外部中断也要解除句柄，防止回收期限再去Kill已经被复用给其他对象的Tween。</summary>
         private void ClearVisualTween()
         {
@@ -434,6 +481,7 @@ namespace RevGame.View
             {
                 return;
             }
+            EnsureMoveTick();
             _attackPulseEndsAt = Time.time + AttackPulseSeconds;
             // 当场轻压，让刚出手的棋子这一帧就有动作；下一帧再逐渐回弹，不等待额外的特效加载。
             bodyRenderer.transform.localScale = Vector3.Scale(_bodyRestScale, new Vector3(1.10f, 0.92f, 1f));
@@ -582,6 +630,7 @@ namespace RevGame.View
             _moveTarget = position;
             _moveElapsed = 0f;
             _moving = true;
+            EnsureMoveTick();
         }
         /// <summary>集结时沿抛物线跃入阵位，身体伴随已有雷光Shader。0.65秒和弧高是纯美术表现，不改变占格时间。</summary>
         /// <summary>敌近战接敌跳跃；模型已原子Move，Tween只画0.28秒弧线。复用已有回收停止契约。</summary>
