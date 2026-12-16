@@ -149,7 +149,7 @@ namespace RevGame.Bootstrap
             }
         }
 
-        /// <summary>诊断记录真实的预算、引擎绘制线程和当前排队策略，不上传设备数据。</summary>
+        /// <summary>诊断记录预算、世界画面提交帧、原生回退和引擎排队策略，不上传设备数据。</summary>
         public object Snapshot()
         {
             var plan = GameBattleDevicePolicy.Current;
@@ -170,6 +170,9 @@ namespace RevGame.Bootstrap
                 ["visualLimit"] = _visuals.Limit.ToString(),
                 ["disabledVisuals"] = _visuals.Choice.Muted.ToString(),
                 ["manualWorldScale"] = _manual.Scale,
+                ["deviceSnapshotFrame"] = Time.frameCount,
+                ["manualWorldBlitFrame"] = _manual.LastBlitFrame,
+                ["manualWorldFallback"] = _manual.NativeFallback,
                 ["active"] = _active,
                 ["fixedTest"] = FixedTest,
                 ["normalAndroidTest"] = _normalAndroidTest,
