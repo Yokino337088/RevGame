@@ -105,7 +105,7 @@ namespace RevGame.UI
         {
             _tween?.Kill(false);
             _tween = null;
-            _scale = 1f;
+            ApplyScale(1f);
             base.OnDisable();
         }
 
@@ -124,14 +124,24 @@ namespace RevGame.UI
                 .Append(AnimateTo(1f, .14f));
         }
 
-        /// <summary>只在动画刷新时重建当前按钮的绘制顶点。</summary>
+        /// <summary>使用不受暂停影响的时钟，让按钮反馈从当前倍率接续。</summary>
         private Tween AnimateTo(float scale, float duration)
         {
-            return DOTween.To(() => _scale, value =>
+            return DOTween.To(() => _scale, ApplyScale, scale, duration).SetEase(Ease.OutQuad);
+        }
+
+        /// <summary>大厅矢量层在原按钮下方单独绘制。只缩放其画面，保留原按钮的文字和输入范围。</summary>
+        private void ApplyScale(float value)
+        {
+            _scale = value;
+            if (_button != null && _button.targetGraphic is SettingsInk ink && ink.transform.parent == transform)
             {
-                _scale = value;
+                ink.rectTransform.localScale = Vector3.one * value;
+            }
+            else if (graphic != null && isActiveAndEnabled)
+            {
                 graphic.SetVerticesDirty();
-            }, scale, duration).SetEase(Ease.OutQuad);
+            }
         }
     }
 }

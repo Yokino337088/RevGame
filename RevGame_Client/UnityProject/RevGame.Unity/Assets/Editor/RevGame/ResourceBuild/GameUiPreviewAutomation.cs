@@ -49,7 +49,13 @@ namespace RevGame.Editor
         public static object Capture(RevAutomationRequest request)
         {
             Args args = JsonUtility.FromJson<Args>(request.payloadJson);
-            return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, null);
+            // 大厅使用离屏副本执行运行时布局。保留 plain 原始预制体视图，不在 Prefab Stage 修改对象。
+            Action<GameObject> prepare = null;
+            if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/HomePanel.prefab")
+            {
+                prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home });
+            }
+            return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, prepare);
         }
 
         /// <summary>复用隔离相机和画布。专用配方只能在预览副本上摆放示例状态，结束后关闭临时场景。</summary>

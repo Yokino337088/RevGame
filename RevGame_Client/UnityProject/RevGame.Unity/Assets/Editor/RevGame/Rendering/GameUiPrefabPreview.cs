@@ -149,6 +149,28 @@ namespace RevGame.Editor
             return path is Story or HandCard or Prepare or Reward;
         }
 
+        /// <summary>离屏大厅沿用正式按钮排版，借用小屋底画与待机首帧作为静态参照，随预览场景释放。</summary>
+        public static void PrepareHome(GameObject root)
+        {
+            root.GetComponent<HomePanel>().PreviewMenuArt();
+            var backdrop = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/GameRes/Lobby/MagicCottage.png");
+            var idle = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/GameRes/Art/Characters/Yaya/Idle24/frame_000.png");
+            var frame = ((RectTransform)root.transform).rect.size;
+            float cover = Mathf.Max(frame.x / backdrop.width, frame.y / backdrop.height);
+            var scene = new GameObject("CottagePreview", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            scene.rectTransform.SetParent(root.transform, false);
+            scene.rectTransform.SetAsFirstSibling();
+            scene.rectTransform.sizeDelta = new Vector2(backdrop.width, backdrop.height) * cover;
+            scene.texture = backdrop;
+            var portrait = new GameObject("IdlePreview", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            portrait.rectTransform.SetParent(scene.transform, false);
+            portrait.rectTransform.anchorMin = portrait.rectTransform.anchorMax = new Vector2(.255f, .195f);
+            portrait.rectTransform.pivot = new Vector2(.5f, 0);
+            portrait.rectTransform.anchoredPosition = Vector2.zero;
+            portrait.rectTransform.sizeDelta = new Vector2(idle.width, idle.height) * Mathf.Min(frame.y * .76f / idle.height, frame.x * .38f / idle.width);
+            portrait.texture = idle;
+        }
+
         private void ShowOpening()
         {
             var backgroundSlot = _root.transform.Find("storyBackdrop")?.GetComponent<RawImage>();

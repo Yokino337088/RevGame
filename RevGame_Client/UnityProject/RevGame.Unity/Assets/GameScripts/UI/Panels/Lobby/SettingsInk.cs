@@ -5,7 +5,7 @@ namespace RevGame.UI
 {
     /// <summary>设置页山景、玉色按钮和棋子纹章共用 UGUI 白图。只在布局或选择变化时重建顶点。</summary>
     [ExecuteAlways, RequireComponent(typeof(CanvasRenderer))]
-    public sealed class SettingsInk : MaskableGraphic
+    public sealed partial class SettingsInk : MaskableGraphic
     {
         /// <summary>控件外观，四种开关分别使用独立图标。</summary>
         public enum Style
@@ -53,7 +53,17 @@ namespace RevGame.UI
             /// <summary>同步。</summary>
             Sync,
             /// <summary>分隔线。</summary>
-            Rule
+            Rule,
+            /// <summary>远征山旗。</summary>
+            Campaign,
+            /// <summary>无尽沙漏。</summary>
+            Hourglass,
+            /// <summary>对战双子。</summary>
+            Match,
+            /// <summary>退出门扉。</summary>
+            Exit,
+            /// <summary>开源代码。</summary>
+            Source
         }
 
         /// <summary>由创建方指定的图形种类。</summary>
@@ -96,6 +106,13 @@ namespace RevGame.UI
             Vector2 origin = Vector2.zero;
             switch (_style)
             {
+                case Style.Campaign:
+                case Style.Hourglass:
+                case Style.Match:
+                case Style.Exit:
+                case Style.Source:
+                    DrawLobby(vh, size);
+                    break;
                 case Style.Landscape:
                     DrawLandscape(vh, size);
                     break;

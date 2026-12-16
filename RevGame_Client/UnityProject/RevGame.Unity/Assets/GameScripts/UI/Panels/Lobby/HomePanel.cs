@@ -28,7 +28,7 @@ namespace RevGame.UI
             portrait: new GamePortraitReference { Atlas = "YayaExpressions", SpriteName = "YayaExpression_13" },
             portraitArea: new Rect(.035f, .045f, .32f, .91f),
             titleArea: new Rect(.37f, .42f, .60f, .33f));
-        /// <summary>无尽模式入口，保留原图和文字作为错误提示的样式来源。</summary>
+        /// <summary>无尽模式入口，保留原有文字节点以显示加载状态。</summary>
         [RevBind("btnEndless")] private Button _endlessEntry;
         /// <summary>九路对战入口，与无尽入口共用在途请求门禁。</summary>
         [RevBind("btnPvP")] private Button _pvpEntry;
@@ -65,10 +65,25 @@ namespace RevGame.UI
         {
             ButtonFeedback.Attach(transform, "btnPlay", "btnEndless", "btnPvP", "btnCottageStory", "btnMemories",
                 "btnProjectOpenSource", "btnSettings", "btnQuit", "lanInvite/accept", "lanInvite/decline");
-            GameLobbyLayout.ConfigureContent(transform);
+            PrepareMenuArt();
             BindCottageStoryEntry();
             GameMobileLayout.EnableSafePanel(transform);
         }
+
+        /// <summary>绑定和编辑器预览都先完成原有安全区排版，再按五个入口分别绘制。</summary>
+        private void PrepareMenuArt()
+        {
+            GameLobbyLayout.ConfigureContent(transform);
+            SettingsInk.DressLobby(transform);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>仅供隔离的预览实例使用，不进入游戏流程或注册点击事件。</summary>
+        public void PreviewMenuArt()
+        {
+            PrepareMenuArt();
+        }
+#endif
 
         /// <summary>框架按按钮节点名自动接线，面板复用时不会叠加手动监听。</summary>
         [RevButtonClick("btnPlay")]
