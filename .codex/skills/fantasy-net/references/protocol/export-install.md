@@ -29,7 +29,14 @@ fantasy add -t protocolexporttool
 
 ## 方式 2：从 GitHub 仓库下载
 
-前往 https://github.com/qq362946/Fantasy 下载或 Clone 整个仓库，工具已预编译好，位于仓库的 `Tools/ProtocolExportTool/` 目录，直接使用，无需编译。
+先查项目已有的导出工具。缺少时只取 [Fantasy](https://github.com/qq362946/Fantasy) 对应版本的工具目录。以下示例使用默认分支，项目锁定版本时在克隆命令中指定对应的分支或标签。
+
+```bash
+git clone --depth 1 --single-branch --filter=blob:none --sparse https://github.com/qq362946/Fantasy.git fantasy-export
+git -C fantasy-export sparse-checkout set Tools/ProtocolExportTool
+```
+
+在 `fantasy-export/Tools/ProtocolExportTool/` 核对预编译入口。版本目录不同时先查该版本的工具路径，按需补齐依赖。
 
 ---
 

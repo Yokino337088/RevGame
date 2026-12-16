@@ -136,8 +136,8 @@ if (result.Success == false)
 ## 8. 装法与分支
 
 ```text
-git clone -b package   https://github.com/Yokino337088/Revolution.git Assets/Revolution
-git clone -b hotupdate https://github.com/Yokino337088/Revolution.git Assets/Revolution.HotUpdate
+git clone --depth 1 --single-branch -b package   https://github.com/Yokino337088/Revolution.git Assets/Revolution
+git clone --depth 1 --single-branch -b hotupdate https://github.com/Yokino337088/Revolution.git Assets/Revolution.HotUpdate
 ```
 
 - `hotupdate` 是**生成分支**（CI 从 `main` 的 `Assets/Revolution.HotUpdate/` 整份重建），不要往上提交。

@@ -71,9 +71,9 @@ Revolution.Document/
   skill      ← Skills/**                       给 AI Agent 用的技能包（克隆进 .codebuddy/skills 等目录即可）
 
 工程内安装（两种都行）：
-  git clone -b package   https://github.com/Yokino337088/Revolution.git Assets/Revolution
-  git clone -b demo      https://github.com/Yokino337088/Revolution.git Assets/Revolution.Demo
-  git clone -b hotupdate https://github.com/Yokino337088/Revolution.git Assets/Revolution.HotUpdate
+  git clone --depth 1 --single-branch -b package   https://github.com/Yokino337088/Revolution.git Assets/Revolution
+  git clone --depth 1 --single-branch -b demo      https://github.com/Yokino337088/Revolution.git Assets/Revolution.Demo
+  git clone --depth 1 --single-branch -b hotupdate https://github.com/Yokino337088/Revolution.git Assets/Revolution.HotUpdate
 （也可以子模块 / UPM git URL；框架本体零第三方依赖）
 
 UPM 安装注意：包目录只读时，`RevResPath.cs` / `ResMap.txt` / 音效路径常量这类**生成物写不进去**，
