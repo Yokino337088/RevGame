@@ -12,7 +12,14 @@ namespace RevGame.Endless
         internal Dictionary<string, object> BackdropForCheck()
         {
             Material material = backgroundRenderer?.sharedMaterial;
-            Texture2D bake = ChapterBackgroundMotionBake.GetAtlas(material);
+            Texture2D bake = ChapterBackgroundMotionBake.GetAtlas(material, endless: true);
+            // 仅在 GM 查询时逐个核对实例，防止同名贴图被装载多份。内存按共享对象计一次。
+            bool shared = bake != null && landscapes?.Length == 3;
+            for (int i = 0; shared && i < landscapes.Length; ++i)
+            {
+                shared = ChapterBackgroundMotionBake.GetAtlas(landscapes[i], endless: true) == bake;
+            }
+            Material gridMaterial = gridRenderer.sharedMaterial;
             Vector4 board = _backgroundProperties?.GetVector(BackgroundBoardId) ?? Vector4.zero;
             bool baked = bake != null && material.GetFloat(ChapterBackgroundMotionBake.EnabledId) > .5f;
             Vector4 grid = _gridProperties?.GetVector(PassageId) ?? Vector4.zero;
@@ -25,8 +32,8 @@ namespace RevGame.Endless
                 ["curtain"] = _curtain != null && _curtain.isActiveAndEnabled,
                 // 预制体首次取用时贴图槽可能是 Unity 的空引用占位对象，必须走引擎的判空。
                 ["crest"] = _curtain != null && _curtain.texture != null ? _curtain.texture.name : "",
-                ["gridTiles"] = gridRenderer.sharedMaterial.GetTexture("_Tiles")?.name ?? "",
-                ["gridShader"] = gridRenderer.sharedMaterial.shader.name,
+                ["gridTiles"] = gridMaterial.HasProperty("_Tiles") ? gridMaterial.GetTexture("_Tiles")?.name ?? "" : "",
+                ["gridShader"] = gridMaterial.shader.name,
                 ["gridFrom"] = grid.x, ["gridTo"] = grid.y, ["cover"] = grid.z, ["reveal"] = grid.w,
 #if UNITY_EDITOR
                 ["captureDirectory"] = _landCaptureDirectory,
@@ -38,6 +45,8 @@ namespace RevGame.Endless
                 ["mask"] = material != null && material.HasProperty("_MotionMask") ? material.GetTexture("_MotionMask")?.name ?? "" : "",
                 ["baked"] = baked,
                 ["atlas"] = bake != null ? bake.name : "",
+                ["sharedAtlas"] = shared,
+                ["atlasRuntimeBytes"] = bake != null ? UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(bake) : 0L,
                 ["format"] = bake != null ? bake.format.ToString() : "",
                 ["width"] = bake != null ? bake.width : 0,
                 ["height"] = bake != null ? bake.height : 0,

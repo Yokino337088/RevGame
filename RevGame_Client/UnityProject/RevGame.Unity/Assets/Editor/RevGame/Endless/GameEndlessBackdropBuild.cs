@@ -32,7 +32,7 @@ namespace RevGame.Editor
                     EndlessSurfaceBake.Generate();
                     BindSurfaces();
                     GameResourceBuild.ConfigureEndlessBackdropAssets();
-                    return "三地循环帧和棋格已烘焙并绑定";
+                    return "三地共用半尺寸循环图集，棋格已烘焙并绑定";
                 case "portal":
                     PreparePortal();
                     InstallPortal();
@@ -130,9 +130,9 @@ namespace RevGame.Editor
         {
             ImportTexture(GameResourceBuild.EndlessArenaMotion, linear: true, baked: true);
             Texture2D motion = Require<Texture2D>(GameResourceBuild.EndlessArenaMotion);
-            if (!ChapterBackgroundMotionBake.IsAtlasLayout(motion))
+            if (!ChapterBackgroundMotionBake.IsEndlessAtlasLayout(motion) || motion.isReadable)
             {
-                throw new InvalidOperationException("晴风光场图集尺寸或 mip 与 Shader 寻址不一致。");
+                throw new InvalidOperationException("无尽波形图集需要半尺寸布局、单层 mip 并关闭 CPU 读写。");
             }
             foreach (string name in GameResourceBuild.EndlessLandNames)
             {

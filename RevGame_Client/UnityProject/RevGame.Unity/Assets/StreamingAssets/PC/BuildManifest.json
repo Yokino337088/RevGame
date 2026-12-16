@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-16 11:32:32",
+  "buildTime": "2026-12-16 11:53:52",
   "integrityVersion": 1,
-  "mainSha256": "4052cd57b38a45337e9317b1b4d1f1ad1e5f2a1182f6025cef52b687a4d70058",
-  "mainManifestSha256": "36cf536746a4cd531196f705f7cc05696a058506e19a1ae34623272d5e66c303",
+  "mainSha256": "deeb5bd45f15dac425682b623dc8be78f0cbbb27380f00a993afee760d0ca17f",
+  "mainManifestSha256": "96e5206c221033f90eef965114430409c783f169a88a1dc6e71f5341d4a92067",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -631,10 +631,10 @@
     },
     {
       "name": "endless_arena",
-      "size": 29210110,
-      "hash": "85b6148913d52a2151bf984423539b4f",
-      "sha256": "817663a99ad81086071dba5f77ac586260b061f7058a14b46e38cec378d58193",
-      "manifestSha256": "cf68b3f06506c48f1821eb68d6210691f10e3c3ab50afc80d9b18ce525d72b6a"
+      "size": 28544986,
+      "hash": "d86950247f4db355c49a4222873ba77d",
+      "sha256": "10e32f5843214cfd32420694b3c90115c8d15caad47efacdc7717a9fd6d9a266",
+      "manifestSha256": "b1598b389f20768092a7ca4e53336549724475f95df15f8c6674c3a03964fbbc"
     },
     {
       "name": "font_cjk",
@@ -688,9 +688,9 @@
     {
       "name": "material_combat",
       "size": 4196,
-      "hash": "4be617dd953ccc097d462311cf1eeb3d",
+      "hash": "d692fc0a2ff5ce329304c7ea0f2e8720",
       "sha256": "090bb2046d9841c03485a63e0b450ca88f255d55291d0a81bf1bab8e828b1153",
-      "manifestSha256": "dc444de5ed6ba6b343e675db4e98bb19d6476ba3d904be3a6db485b3cd9e5ad3"
+      "manifestSha256": "c2606bbfc72922956f2336f90283b2f2ad7e9b186e8e6a84c02a80faef801e1b"
     },
     {
       "name": "material_pieces",
@@ -882,5 +882,5 @@
       "manifestSha256": "e977ab7a7b46f84839e00bcf25d40c0878670f2091f640a6a3f17df9a1998006"
     }
   ],
-  "revGameResourceInput": "12a5b2857431869c9bee4c6b0f740b0eb32153c7197f25adcc5b7232b9397b5f"
+  "revGameResourceInput": "b324abdba81316dc35968afe52df2a4c38132fbe23ca56c7771cf744546e3cb4"
 }

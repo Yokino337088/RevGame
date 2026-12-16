@@ -15,23 +15,25 @@ namespace RevGame.Editor
         /// <summary>按章节图集的行列和保护边生成循环帧，棋盘另存为单行三格。</summary>
         internal static void Generate()
         {
-            int w = Layout.FrameWidth + 2 * Layout.Padding;
-            int h = Layout.FrameHeight + 2 * Layout.Padding;
+            // 直接在半尺寸像素中心计算波形。每格 132×76，压缩块不会跨帧，四周各复制两列或两行。
+            const int border = Layout.Padding / Layout.EndlessScaleDivisor;
+            const int w = Layout.FrameWidth / Layout.EndlessScaleDivisor + 2 * border;
+            const int h = Layout.FrameHeight / Layout.EndlessScaleDivisor + 2 * border;
             Write(GameResourceBuild.EndlessArenaMotion, w * Layout.Columns, h * Layout.Rows, (x, y) =>
             {
                 int frame = x / w + y / h * Layout.Columns;
                 float phase = 2 * Mathf.PI * frame / (Layout.Columns * Layout.Rows);
-                return Waves(Local(x, w), Local(y, h), phase);
+                return Waves(Local(x, w, border), Local(y, h, border), phase);
             });
             Write(Tiles, TileSize * 3, TileSize, (x, y) =>
                 Enamel(x / TileSize, Local(x, TileSize) - .5f, Local(y, TileSize) - .5f));
         }
 
-        /// <summary>重复边缘像素，使双线性过滤在帧边界也只读本帧。</summary>
-        private static float Local(int pixel, int stride)
+        /// <summary>棋格仍用四像素保护边，循环帧传入缩放后的边宽。重复边缘像素，使双线性过滤在帧边界也只读本帧。</summary>
+        private static float Local(int pixel, int stride, int padding = Layout.Padding)
         {
-            int size = stride - 2 * Layout.Padding;
-            return (Mathf.Clamp(pixel % stride - Layout.Padding, 0, size - 1) + .5f) / size;
+            int size = stride - 2 * padding;
+            return (Mathf.Clamp(pixel % stride - padding, 0, size - 1) + .5f) / size;
         }
 
         /// <summary>红为麦浪，绿为热流，蓝为潮汐。时间仅以整数倍相位进入三角函数，回绕时速度连续。</summary>

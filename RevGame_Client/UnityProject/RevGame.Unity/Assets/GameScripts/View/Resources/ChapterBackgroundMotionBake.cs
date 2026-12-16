@@ -19,6 +19,8 @@ namespace RevGame.View
         public const int Columns = 6;
         /// <summary>图集从底到顶存放四行，总共存放 24 个时间点。</summary>
         public const int Rows = 4;
+        /// <summary>无尽仅存三路低频波形，帧和保护边等比缩小，复用 ChapterMotionUv 的归一化坐标。</summary>
+        public const int EndlessScaleDivisor = 2;
         /// <summary>原 Shader 固定预览时钟从第 8 秒开始取样。</summary>
         public const float SourceStart = 8f;
         /// <summary>每 6 秒循环一次，材质仍按其制作时速度解算原特效。</summary>
@@ -49,6 +51,14 @@ namespace RevGame.View
             return (atlas.width == width && atlas.height == height) || IsWebDeltaLayout(atlas, width, height);
         }
 
+        /// <summary>无尽单独检查半尺寸图集，避免让普通章节误收缩小的原图。</summary>
+        public static bool IsEndlessAtlasLayout(Texture2D atlas)
+        {
+            return atlas != null && atlas.mipmapCount == 1
+                && atlas.width == Columns * (FrameWidth + 2 * Padding) / EndlessScaleDivisor
+                && atlas.height == Rows * (FrameHeight + 2 * Padding) / EndlessScaleDivisor;
+        }
+
         /// <summary>网页色差图用逐通道线性字节保留细小颜色变化。完整尺寸的源图按比例导入。</summary>
         private static bool IsWebDeltaLayout(Texture2D atlas, int sourceWidth, int sourceHeight)
         {
@@ -56,15 +66,16 @@ namespace RevGame.View
                 && Mathf.Abs(atlas.height * sourceWidth - sourceHeight * WebDeltaWidth) <= sourceWidth;
         }
 
-        /// <summary>只认已经绑定且尺寸符合合同的图集。旧版材质、默认黑图或缺失资源都返回空。</summary>
-        public static Texture2D GetAtlas(Material material)
+        /// <summary>按普通章节或无尽各自的布局读取已绑定图集。旧版材质、默认黑图或缺失资源都返回空。</summary>
+        public static Texture2D GetAtlas(Material material, bool endless = false)
         {
             if (material == null || !material.HasProperty(AtlasId))
             {
                 return null;
             }
             var atlas = material.GetTexture(AtlasId) as Texture2D;
-            return IsAtlasLayout(atlas) ? atlas : null;
+            bool valid = endless ? IsEndlessAtlasLayout(atlas) : IsAtlasLayout(atlas);
+            return valid ? atlas : null;
         }
     }
 }
