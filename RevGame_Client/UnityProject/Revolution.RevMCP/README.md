@@ -65,3 +65,9 @@ python Revolution.RevMCP/tests/verify_unity.py --project $project --output .code
 ```
 
 截至 2026-10-22：Python 13 项通过；实际 MCP → Editor 与 Windows 开发版 Player 的 UI/GM/断言/截图/清理已通过。设备与其他平台没有以此冒充已验收。
+
+## 计划回执与目录复用
+
+先对目标执行 `rev_discover`。显式发现仍查现场，目标发现成功后沿用同会话短期缓存，分页不裁掉缓存。Editor Play 的 GM 和业务动作共用注册版本，计划也保留版本。独立 Player 不套用编辑器缓存。错误、切换和注册变化按目标失效，不自动重放操作。
+
+只需要确认整份计划执行结果时，在 `rev_run` 的 `plan` 同级传 `"receipt": true`。成功时保留每步身份、轮询次数、耗时与清理状态。业务数值先在计划内断言，需要返回数据就省略该选项。`full: true` 优先。失败步骤保留原诊断，截图按原有媒体选项返回。这个选项不会打开报告或改变执行顺序。

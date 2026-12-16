@@ -1,3 +1,3 @@
 repository = https://github.com/Yokino337088/Revolution
 path = Plugin/revolution/policy
-commit = a24e7a548ce902b3129e56faec1a675a1c81afc5
+commit = 867423b68febf0e1fbf67ead7ea007d642456f7f

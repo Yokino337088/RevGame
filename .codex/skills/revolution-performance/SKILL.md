@@ -5,6 +5,8 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 
 # Revolution 性能优化
 
+按需查[普通局、压力场与网页长帧归因](references/practice-attribution.md)。
+
 画面分档和特效预算用 [画质与特效偏好](../revolution-visual-settings/SKILL.md)。固定负载时同步记录玩家选择、有效档位、像素与热状态，分别对照自动档和手动档。
 
 **本地自动化断言和回归按本轮明确委托执行。** 默认由 GitHub Actions 执行已配置的测试。本技能中的本地测试步骤用于用户委托的范围。 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)

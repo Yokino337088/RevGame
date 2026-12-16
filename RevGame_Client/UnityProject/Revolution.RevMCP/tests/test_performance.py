@@ -91,6 +91,42 @@ class DiscoveryPerformanceTests(unittest.TestCase):
             self.hub.call("editor", "editor.status", cancel=token)
         self.assertEqual(self.count("editor.status"), 0)
 
+    def test_fresh_discovery_primes_next_plan(self):
+        """显式发现查现场，连续计划复用签名但仍执行真实查询。"""
+        self.hub.discover_target("editor")
+        catalog = self.hub.discover_for_plan({"editor"})
+        self.hub.call("editor", "editor.status", catalog=catalog)
+        self.assertEqual(self.count("editor.capabilities"), 1)
+        self.assertEqual(self.count("editor.status"), 1)
+        self.hub.discover_target("editor")
+        self.assertEqual(self.count("editor.capabilities"), 2)
+
+    def test_plan_retains_revision(self):
+        """游戏和 GM 共用一次发现，实际调用携带预检版本。"""
+        self.editor.endpoint.return_value.update(playing=True, runtimeCatalogRevision="r1")
+        data = dict(actions=[dict(id="state", inputSchema={"type": "object"})],
+                    commands=[], gmEnabled=True, catalogRevision="r1")
+        self.hub.game_call.side_effect = [dict(success=True, data=data), dict(success=True)]
+        catalog = self.hub.discover_for_plan({"game", "gm"})
+        self.hub.call("game", "state", catalog=catalog)
+        self.assertEqual(self.hub.game_call.call_count, 2)
+        self.assertEqual(self.hub.game_call.call_args.kwargs["revision"], "r1")
+
+    def test_receipt_preserves_errors_and_cleanup(self):
+        """精简只作用于成功回执，失败清理的证据不可截断。"""
+        server = Server(self.hub)
+        params = dict(name="rev_run", arguments=dict(receipt=True, plan={"steps": []}))
+        for success in (True, False):
+            response = dict(success=success, data={"reason": "x" * 4100})
+            report = dict(success=success, steps=[], cleanup=[dict(action="reset", response=response)])
+            with patch("revmcp.server.run_with_reports", return_value=report):
+                out = server._call(params, None)["structuredContent"]
+                if success:
+                    self.assertTrue(out["cleanup"][0]["success"])
+                    self.assertNotIn("response", out["cleanup"][0])
+                else:
+                    self.assertEqual(out["cleanup"][0]["response"], response)
+
     def test_cli_does_not_need_unity_discovery(self):
         with patch("revmcp.backends.player.execute", return_value=dict(success=True)):
             self.hub.call("cli", "player.status", {"directory": str(self.root)})

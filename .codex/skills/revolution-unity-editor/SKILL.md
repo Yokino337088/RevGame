@@ -5,6 +5,8 @@ description: 用 Revolution RevCLI 操作 Unity 编辑器、场景、脚本挂�
 
 # Revolution Unity 编辑器操作
 
+按需查[从资源提交到下载验包与缓存排错](references/practice-release.md)。
+
 从代码装配、资源制作过渡到 Play 时，按 [技能联动表](../revolution-workflow/SKILL.md) 选择业务自动化和目标设备专题。实际通道以项目规则为准。
 
 RevGame 在原始 Unity 工程编辑和验收。编辑器操作必须使用项目 RevCLI，已在线的目标用 `--mode live`，包括进入和退出 Play。Play 的业务及 UI 测试必须由项目 RevMCP 执行。该项目不使用自写 Python 测试驱动。
@@ -117,6 +119,8 @@ RevGame 先从原工程构建本机目标的新版 AB，核对映射和文件后
 编写或修改 Unity 脚本、生成器或 Editor 接线时，按 [新手注释规范](../revolution-framework/references/code-style.md#3-面向新手的中文注释是交付门禁) 逐项注释并核对 diff。让读者能看清写入对象、修改时机、失败和清理。
 
 同一批独立脚本改动完成后统一执行完整编译。后续步骤依赖新类型、注册或编译结果时先编译再继续。串行等待导入与编译终态，任何后续影响编译的改动都要重新完成最终验收。
+
+新版项目 RevCLI 支持 `--mode live editor read editor.status scene.list editor.compilation` 一次读取三项，支持其中任意子集。构建设置单独查。最终验收优先用 `--mode live --timeout 420 editor verify-compilation`，它串行完成下方在线步骤并校验真实诊断。传全局 `--full` 读各步原文。旧版不支持组合命令时执行原步骤。请求超时先查同会话工单与诊断，不自动重发。
 
 **编译是交付门槛。** 改动 Unity C#、程序集定义、编译配置、脚本包或生成代码前先确认目标编辑器已退出 Play。遇到用户原有 Play 先交接。最后一次写入后，在同一在线工程串行调用 `editor.refresh` → 等导入稳定 → `editor.recompile` → `editor wait` → `editor.compilation`。记录重编回执的 `id`，确认诊断 `requestId` 相同、`finished=true`、`compiling=false`、`failed=false` 且无 Error；缺少这些证据时继续检查，禁止按接单或旧结果报通过。编译成功即可按项目要求交付。需要执行用户本轮委托的 Play 验收时，先重新发现能力。验收后若又改了脚本，重复此流程。
 

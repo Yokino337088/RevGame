@@ -38,6 +38,38 @@ def parser():
     return _PARSER
 
 
+# 每条命令都指向场景实际挂接的运行时 DTO，缺模块时由目标明确拒绝。
+_STAGE_OPERATIONS = {
+    "portrait": {"state": (), "yaw": (("degrees", float),), "resize": (("width", int), ("height", int))},
+    "light": {"state": (), "blend": (("mix", float),), "restore": ()},
+    "history": {"state": (), "reset": ()},
+}
+
+
+def showtime_request(args):
+    """把原有播放命令与可选舞台动作映射到同一游戏会话，不在 CLI 保存舞台状态。"""
+    if args.operation in _STAGE_OPERATIONS:
+        fields = _STAGE_OPERATIONS[args.operation][args.stage_action]
+        payload = {key: getattr(args, key) for key, _ in fields}
+        if "mix" in payload and not 0 <= payload["mix"] <= 1:
+            raise RevError("布光比例需要在 0 到 1 之间")
+        if "degrees" in payload and not math.isfinite(payload["degrees"]):
+            raise RevError("卡片旋转角度必须是有限数")
+        if "width" in payload and not all(1 <= n <= 4096 for n in payload.values()):
+            raise RevError("纹理尺寸需要在 1 到 4096 像素之间，实际最大值还受设备限制")
+        return f"showtime.{args.operation}.{args.stage_action}", payload
+    if args.operation == "state":
+        return "showtime.state", {}
+    payload = {"operation": args.operation}
+    if args.operation in ("seek", "advance"):
+        if not math.isfinite(args.seconds) or args.seconds < 0:
+            raise RevError("演出秒数需要是有限的非负数")
+        payload["seconds"] = args.seconds
+    if args.operation == "seek":
+        payload["phase"] = args.phase
+    return "showtime.control", payload
+
+
 def _build_parser():
     """为注册动作生成命令组，为常用参数补直接可输入的选项。"""
     p = argparse.ArgumentParser(description="Revolution 编辑器与 GM 自动化（Python 3.10+，无需 pip）")
@@ -159,6 +191,22 @@ def _build_parser():
             command.add_argument("name", help="游戏能力 id，例如 ui.click")
             command.add_argument("--json", type=Path, help="参数 JSON 文件")
             command.add_argument("--set", action="append", default=[], metavar="KEY=JSON")
+    showtime = sub.add_parser("showtime", help="控制已登记的 ShowTime 演出并读取状态")
+    showtime_ops = showtime.add_subparsers(dest="operation", required=True)
+    for module, operations in _STAGE_OPERATIONS.items():
+        actions = showtime_ops.add_parser(module).add_subparsers(dest="stage_action", required=True)
+        for action, fields in operations.items():
+            command = actions.add_parser(action)
+            command.add_argument("--session", help="独立 Player 的会话目录")
+            for key, kind in fields:
+                command.add_argument(key, type=kind)
+    for operation in ("state", "pause", "resume", "seek", "advance", "refresh", "exit", "stop"):
+        command = showtime_ops.add_parser(operation)
+        command.add_argument("--session", help="独立 Player 的会话目录")
+        if operation == "seek":
+            command.add_argument("phase", choices=("Entrance", "Idle", "Exit"))
+        if operation in ("seek", "advance"):
+            command.add_argument("seconds", type=float, help="阶段或推进的秒数")
     families = {}
     for spec in read_json(ROOT / "commands.json")["actions"]:
         family, operation = spec["id"].split(".", 1)
@@ -166,6 +214,11 @@ def _build_parser():
     for family, operations in families.items():
         group = sub.add_parser(family)
         ops = group.add_subparsers(dest="operation", required=True)
+        if family == "editor":
+            ops.add_parser("verify-compilation", help="在线刷新、完整重编并核对同会话诊断")
+            queries = ops.add_parser("read", help="同帧读取多个无参数只读动作")
+            queries.add_argument("queries", nargs="+", metavar="ACTION")
+
         for operation in operations:
             action = ops.add_parser(operation)
             action.add_argument("--json", type=Path, help="完整动作参数，见 commands.json")
@@ -731,7 +784,7 @@ def run_frame(args):
 
 
 def main(argv=None):
-    """分发 CLI 动作并输出 JSON。只有命令行明确指定的导出路径才会落盘。"""
+    """分发 CLI 动作并输出 JSON。在线组合查询保留完整数据，编译失败保留原始诊断。"""
     raw = list(sys.argv[1:] if argv is None else argv)
     cli_parser = parser()
     args = cli_parser.parse_args(raw)
@@ -808,6 +861,11 @@ def main(argv=None):
                         payload[key] = value
             result = game.run(args.operation, args.project, args.session, args.timeout, args.confirm,
                               getattr(args, "name", None), getattr(args, "values", ()), payload, getattr(args, "query", None))
+        elif args.family == "showtime":
+            from . import game
+            # 使用同一运行时会话和 Schema，不在命令行维护第二份演出状态。
+            name, payload = showtime_request(args)
+            result = game.run("call", args.project, args.session, args.timeout, args.confirm, name, (), payload)
         elif args.family == "player":
             from . import player
             payload = dict(directory=args.directory)
@@ -851,7 +909,16 @@ def main(argv=None):
             result = pipelines.run(None, args.file, args.confirm, invoke_action, validate_action, read_json(ROOT / "commands.json"), validate_only=True)
         else:
             client = RevClient(args.project, args.mode, args.unity, args.timeout, not args.no_graphics)
-            if args.family == "job":
+            if args.family == "editor" and args.operation in ("verify-compilation", "read"):
+                from . import editor_checks
+                if args.mode != "live":
+                    raise RevError("组合操作只支持 --mode live")
+                action = "editor." + args.operation
+                if args.operation == "read":
+                    result = editor_checks.read_batch(client, args.queries, read_json(ROOT / "commands.json"))
+                else:
+                    result = editor_checks.verify_compilation(client, args.full)
+            elif args.family == "job":
                 result = client.job(args.id, args.cancel, args.wait)
                 result = editor_outcome(result.get("action"), result)
             elif args.family == "capture":
@@ -895,7 +962,7 @@ def main(argv=None):
         if args.output:
             atomic_json(args.output, result)
         # Console 已由 Unity 分页；编译结果的行列和整条报错用于直接修复，两者都保留完整响应。
-        visible = result if args.full or action in ("editor.console", "editor.compilation") else summarize(result)
+        visible = result if args.full or action in ("editor.console", "editor.compilation", "editor.verify-compilation", "editor.read") else summarize(result)
         # 默认摘要只从当前响应提取。只有显式 --output 才提供可再次打开的路径。
         if visible is not result and args.output:
             visible["detailsPath"] = str(args.output)

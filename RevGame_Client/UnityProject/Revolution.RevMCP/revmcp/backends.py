@@ -22,6 +22,7 @@ import uuid
 from revautomation.client import RevClient, RevError, RevCancelled, read_json
 from revautomation.cli import editor_outcome, validate_action
 from .schema import validate, check_schema, object_schema
+from . import wiki_media
 from .activity import Activity, ActivityPublisher, safe_text
 from .reporting import check_output_path, workspace_for
 from revautomation import frame, memory_transport, player
@@ -237,6 +238,23 @@ def gm_line(command, arguments):
     return command["name"] + "".join(' "' + v + '"' for v in values)
 
 
+class _PlanCatalog(dict):
+    """单份计划的签名索引。只持有本计划的节点引用，不在连接之间共享业务结果。"""
+
+    def __init__(self, catalog):
+        """按目标和名称建立唯一索引，重复注册直接拒绝以免预检和执行选中不同实现。"""
+        super().__init__(catalog)
+        # 索引属于该计划，字典序列化时仍只有公开字段。
+        self.by_key = {}
+        for item in self["actions"]:
+            self.by_key[(item["target"], item["id"])] = item
+        for item in self["commands"]:
+            self.by_key[("gm", item["name"])] = item
+        if len(self.by_key) != len(self["actions"]) + len(self["commands"]):
+            raise RevError("计划目录存在重复注册，请核对目标实例")
+
+
+
 class Hub:
     """统一目录与调度器。先 discover 查实际接口，再按 target/action 精确调用。"""
     def __init__(self, project=None, runtime_endpoint=None, cli_root=None, external_manifest=None, reports=None, timeout=120):
@@ -288,12 +306,18 @@ class Hub:
         return tuple(endpoint.get(key) for key in
                      ("sessionId", "domainId", "playing", "paused", "compiling", "updating", "compilationFailed", "runtimeCatalogRevision"))
 
-    def _catalog(self, target, cancel=None):
+    def _catalog(self, target, cancel=None, *, fresh=False):
         """先选单一真实目录。Editor Play 的游戏和 GM 共用带注册代际的签名快照。"""
         if cancel is not None and cancel.is_set():
             raise RevCancelled("Capability lookup cancelled")
         if target == "cli":
-            return dict(success=True, actions=player.specs() + frame.specs() + external_specs(self.external_manifest), commands=[], unavailable=[])
+            return dict(success=True, actions=player.specs() + frame.specs() + wiki_media.specs() + external_specs(self.external_manifest), commands=[], unavailable=[])
+        # 显式发现必须访问现场。先丢弃同类旧目录，失败时也不能让下一次操作沿用它。
+        if fresh:
+            if target == "editor":
+                self._editor_catalog = None
+            elif target in ("game", "gm"):
+                self._runtime_catalog = None
         key = self._editor_key()
         if target in ("game", "gm"):
             cacheable = not self.runtime_endpoint and key is not None and key[2] is True and bool(key[-1])
@@ -301,17 +325,17 @@ class Hub:
                 previous, expiry, result = self._runtime_catalog
                 if previous == key and time.monotonic() < expiry:
                     return result
-            result = self.discover_target("game", cancel)
+            result = self._fetch_catalog("game", cancel)
             if cacheable and not result["unavailable"] and result.get("runtimeCatalogRevision") == key[-1]:
                 self._runtime_catalog = key, time.monotonic() + 2.0, result
             return result
         if target != "editor":
-            return self.discover_target(target, cancel)
+            return self._fetch_catalog(target, cancel)
         if key is not None:
             key = key[:-1]
         if self._editor_catalog is not None and key is not None and key == self._editor_catalog_key and time.monotonic() < self._editor_catalog_until:
             return self._editor_catalog
-        result = self.discover_target("editor", cancel)
+        result = self._fetch_catalog("editor", cancel)
         if key is not None and not result["unavailable"]:
             self._editor_catalog, self._editor_catalog_key = result, key
             self._editor_catalog_until = time.monotonic() + 2.0
@@ -362,12 +386,20 @@ class Hub:
         return self.discover_target("editor" if editor_only else None, cancel)
 
     def discover_target(self, target, cancel=None):
+        """显式发现强制刷新。成功后短时复用完整目标目录，分页只改变返回视图。"""
+        if target in ("editor", "game", "gm"):
+            return self._catalog(target, cancel, fresh=True)
+        if target is None:
+            self._editor_catalog = self._runtime_catalog = None
+        return self._fetch_catalog(target, cancel)
+
+    def _fetch_catalog(self, target, cancel=None):
         """只读取目标涉及的实时目录。游戏和 GM 同源，CLI 能力无需往返 Unity。"""
         # 编辑模式没有游戏能力时仍可返回 Editor 能力，并把缺项放进 unavailable。
         # 不能拿 commands.json 里的离线说明冒充目标工程已经安装的工具。
         result = dict(success=True, actions=[], commands=[], unavailable=[])
         if target in (None, "cli"):
-            result["actions"].extend(player.specs() + frame.specs() + external_specs(self.external_manifest))
+            result["actions"].extend(player.specs() + frame.specs() + wiki_media.specs() + external_specs(self.external_manifest))
         if self.editor and target in (None, "editor"):
             try:
                 response = self.editor.call("editor.capabilities", {}, cancel=cancel)
@@ -401,25 +433,36 @@ class Hub:
         return result
 
     def discover_for_plan(self, targets, cancel=None):
-        """只读计划实际用到的目录；快照用于预校验，执行仍走 Unity 的真实注册表。"""
+        """只合并计划所需的签名和注册版本。每一步仍由目标运行时核对。"""
         selected = set("game" if target == "gm" else target for target in targets)
         result = dict(success=True, actions=[], commands=[], unavailable=[])
         for target in ("editor", "game", "cli"):
             if target in selected:
                 catalog = self._catalog(target, cancel)
+                # 运行时继续核对预检时的注册版本，避免合并目录后失去旧签名保护。
+                if target == "game" and catalog.get("runtimeCatalogRevision"):
+                    result["runtimeCatalogRevision"] = catalog["runtimeCatalogRevision"]
                 for field in ("actions", "commands", "unavailable"):
                     result[field].extend(catalog[field])
-        return result
+        return _PlanCatalog(result)
+
+    @staticmethod
+    def _lookup(catalog, target, action):
+        """在本次目录内按目标和动作查签名，换页或重新发现后自然使用新表。"""
+        if isinstance(catalog, _PlanCatalog):
+            return catalog.by_key.get((target, action))
+        if target == "gm":
+            return next((c for c in catalog["commands"] if c["name"] == action), None)
+        return next((s for s in catalog["actions"] if s["target"] == target and s["id"] == action), None)
 
     def call(self, target, action, arguments=None, confirm=False, cancel=None, catalog=None):
+        """记录活动和执行真实命令，失败时令缓存失效，不重放请求。"""
         # 用实时注册说明解释操作用途；intent 来自 Agent 明确提供的元数据，不从业务参数猜测。
         with self.activity.scope(description=self.known.get(action, {}).get("description", "")):
             ticket = self.activity.start(target, action, arguments)
         try:
             catalog = catalog if catalog is not None else self._catalog(target, cancel)
-            specs = catalog.get("commands", []) if target == "gm" else catalog.get("actions", [])
-            spec = next((s for s in specs if (s.get("name") if target == "gm" else s.get("id")) == action
-                         and (target == "gm" or s.get("target") == target)), {})
+            spec = self._lookup(catalog, target, action) or {}
             if ticket is not None:
                 ticket[0]["description"] = spec.get("description", "")
             response = self._call(target, action, arguments, confirm, cancel, catalog)
@@ -436,10 +479,11 @@ class Hub:
         return response
 
     def _call(self, target, action, arguments=None, confirm=False, cancel=None, catalog=None):
+        """从当前目录解析能力，按原通道传递参数、取消信号和注册版本。"""
         arguments = arguments or {}
         catalog = catalog if catalog is not None else self._catalog(target, cancel)
         if target == "gm":
-            command = next((c for c in catalog["commands"] if c["name"] == action), None)
+            command = self._lookup(catalog, target, action)
             if command is None:
                 raise RevError("GM is not currently registered: " + action)
             if command.get("highRisk") and not confirm:
@@ -447,7 +491,7 @@ class Hub:
             revision = catalog.get("runtimeCatalogRevision")
             return self.game_call("gm.exec", {"command": gm_line(command, arguments)}, confirm, cancel,
                                   **({"revision": revision} if revision else {}))
-        spec = next((s for s in catalog["actions"] if s["target"] == target and s["id"] == action), None)
+        spec = self._lookup(catalog, target, action)
         if spec is None:
             raise RevError(f"Capability not currently available: {target}/{action}")
         if target == "editor":
@@ -462,6 +506,10 @@ class Hub:
             revision = catalog.get("runtimeCatalogRevision")
             return self.game_call(action, arguments, confirm, cancel, **({"revision": revision} if revision else {}))
         if target == "cli":
+            if action == "wiki.screenshot":
+                return wiki_media.screenshot(self, arguments, cancel, catalog)
+            if action == "wiki.gif":
+                return wiki_media.encode_gif(self, arguments)
             if action in ("player.launch", "player.status", "player.stop"):
                 return player.execute(action, arguments, cancel)
             if action in ("frame.inspect", "frame.compare"):
@@ -470,15 +518,16 @@ class Hub:
         raise RevError("Unknown target")
 
     def validate_call(self, target, action, arguments, confirm, catalog):
+        """利用同一目录检查参数与确认权限，执行时仍重新校验真实调用。"""
         if target == "gm":
-            spec = next((c for c in catalog["commands"] if c["name"] == action), None)
+            spec = self._lookup(catalog, target, action)
             if spec is None:
                 raise RevError("GM unavailable: " + action)
             gm_line(spec, arguments)
             if spec.get("highRisk") and not confirm:
                 raise RevError("High-risk GM requires confirm=true")
             return
-        spec = next((s for s in catalog["actions"] if s["target"] == target and s["id"] == action), None)
+        spec = self._lookup(catalog, target, action)
         if spec is None:
             raise RevError("Capability unavailable: " + action)
         if spec.get("confirm") and not confirm:

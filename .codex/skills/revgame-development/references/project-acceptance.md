@@ -2,6 +2,8 @@
 
 ## 交付前的自动检查
 
+原工程相邻的 RevCLI 可用 `--project <工程> --mode live --timeout 420 editor verify-compilation` 执行下方编译步骤。成功仍核对请求号、会话和终态，失败保留原诊断，超时先确认工单。只读查询可用 `editor read editor.status scene.list editor.compilation`，旧编译结果不能替代新验收。
+
 - 完成功能后，最后一次影响 Unity 编译的改动必须在目标在线编辑器主动完整重编译并验收，再进入 Play 或交付。先确认编辑态。用户正在运行的对局先交接。用 RevCLI 刷新导入并等待稳定，依次运行 `editor recompile`、`editor wait`、`editor compilation`。诊断的 `requestId` 必须对应重编回执的 `id`，同时满足 `finished=true`、`compiling=false`、`failed=false` 且无 Error。验收后再改脚本须重跑。
 - 直接执行 `editor console --severity error --limit 50` 查 Unity Console，用 `--query` 按原文或源文件筛选。若 `editor wait` 返回非零，读取随附的同一编辑器会话诊断，再到 `editor compilation` 核对本次结果。根据文件、行列与错误信息修复任务范围内的问题，再重编并复测。
 

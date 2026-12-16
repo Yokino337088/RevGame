@@ -21,6 +21,8 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 **AB 交付默认只验本机目标平台。** 需要真包运行时，在该目标验证本次改动。完成本机校验后，把源码、源资源和本机平台发布产物随同版提交推送。 [本机首推与云端补包](references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
+已存在本地工程时直接查当前源码和约定，无需访问 GitHub 或克隆其他仓库。按问题从[全栈案例](../revolution-framework/references/revgame-practice-map.md#按问题选一条实践)只选相关条目。仅远端状态、明确联网委托或本地证据不足时查相应来源。
+
 ## 开发与验收入口
 
 以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，已知所有者时直接核对本地实现，需要追踪职责时再查 [项目地图](references/project-map.md)。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。

@@ -31,7 +31,26 @@ RUN_SCHEMA = object_schema({"plan": {"type": "object", "properties": {
     "report": {"type": "boolean", "description": "用户明确要求报告时才设为 true"},
     "reportDirectory": {"type": "string", "minLength": 1, "description": "用户指定的项目内报告目录，可单独启用导出"},
     "benchmark": {"type": "object", "description": "同负载重复预热和采样，使用实际断言及 finally 完成比较"},
-}}, "full": {"type": "boolean"}}, ("plan",))
+}}, "full": {"type": "boolean"},
+    "receipt": {"type": "boolean", "description": "仅对普通成功计划省略各步数据，保留动作、轮询、耗时和清理。失败返回诊断。"}}, ("plan",))
+
+
+def plan_receipt(report):
+    """只压缩已成功的普通步骤，遇到不完整回执或警告时原样保留。"""
+    output = dict(report)
+    for phase in ("steps", "cleanup"):
+        rows = []
+        for row in report.get(phase, []):
+            response = row.get("response") or {}
+            if response.get("success") is not True or any(response.get(k) for k in
+                    ("warning", "warnings", "error", "jobCleanupError", "reportError", "evidenceError")):
+                return report
+            item = {key: value for key, value in row.items() if key != "response"}
+            item.update(success=True, requestId=response.get("id"))
+            rows.append(item)
+        output[phase] = rows
+    return dict(output, receipt=True)
+
 
 
 def action_schema(spec, manifest):
@@ -195,7 +214,18 @@ class Server:
                     return [strip_images(item) for item in value]
                 return value
             result = strip_images(result)
-            if name != "rev_discover":
+            # 所有断言、清理和报告均先消费完整结果。只有显式请求的成功计划才隐藏数据。
+            if (name == "rev_run" and arguments.get("receipt") and result.get("success") is True
+                    and not arguments["plan"].get("benchmark") and not result.get("evidenceError")
+                    and not result.get("reportError")):
+                result = plan_receipt(result)
+            elif name == "rev_run" and result.get("success") is False and not arguments["plan"].get("benchmark"):
+                # 失败可能出在最后的清理步骤，完整保留失败项及断言，压缩无关成功数据。
+                for phase in ("steps", "cleanup"):
+                    for row in result.get(phase, []):
+                        if (row.get("response") or {}).get("success") is True:
+                            row["response"] = summarize(row["response"])
+            elif name != "rev_discover" and result.get("success") is not False:
                 result = summarize(result)
         status = "失败" if result.get("success") is False else "完成"
         message = result.get("evidencePath") or result.get("evidenceError") or result.get("message")

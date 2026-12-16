@@ -5,6 +5,8 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 
 # Revolution AI 自动化
 
+按需查[从真实输入到业务判定与失败清理](references/practice-proof.md)。
+
 ## 最高执行规范
 
 **自动化断言和回归默认交由 GitHub Actions，只有用户本轮明确要求才在本地执行。** 次数未指定时执行一轮。功能实现、修复、加载本技能或维护测试计划均不触发本地测试。继续交付测试接口和 GM，推荐把可重复执行的计划接入 GitHub Actions。详见 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)。
@@ -20,6 +22,8 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 ## 功能完整性与缺陷闭环
 
 首次连接、切换实例或域重载后用 `rev_discover` 精确发现。实例、目录版本和签名未变时复用已核对的命令，未命中或签名变化时重查相关项。稳定的连续步骤合并进带断言与 `finally` 的 `rev_run`，用状态等待代替固定长等待。超时先查实际结果，禁止盲目重放写操作。
+
+新版 RevMCP 的定向发现仍查现场，后续同目标调用短期复用完整签名，计划保留注册版本。仅需要执行回执时可在 `rev_run` 的 `plan` 同级传 `receipt: true`，成功步骤返回身份、耗时与轮询数。业务预期仍在计划内逐项断言。要看具体值就省略该选项，要原文用 `full: true`。失败查首个错误和清理详情，勿重放已执行的写入。
 
 **常规测试先读状态快照，再决定下一次输入。** 按需定位目标实例的业务快照、状态查询与真实 UI 入口。读取当前流程、阶段、帧、可操作条件和本用例的后置值，优先用 `rev_run` 的只读等待、断言和 `finally` 收尾。RevGame 可从 `game.snapshot` 或 GM `RevGame/状态快照` 入手，再按需读 `campaign.board`、`endless.state` 或 `pvp.state`。把截图留给画面、布局、动效和要求展示的关键真实结果。
 

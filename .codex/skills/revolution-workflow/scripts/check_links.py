@@ -25,7 +25,7 @@ def check_links(root):
             if fence:
                 continue
             for match in re.finditer(r"\]\((?:<([^>]+)>|([^\s)]+))", line):
-                target = re.split(r"[?#]", match[1] or match[2], 1)[0]
+                target = re.split(r"[?#]", match[1] or match[2], maxsplit=1)[0]
                 if not target or re.match(r"^(?:[a-zA-Z][\w+.-]*:|//)", target):
                     continue
                 if not (path.parent / unquote(target)).exists():

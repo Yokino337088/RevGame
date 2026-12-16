@@ -21,8 +21,11 @@ def run(hub, plan, cancel=None):
                if isinstance(step, dict) and isinstance(step.get("target"), str)}
     discover_for_plan = getattr(hub, "discover_for_plan", None)
     catalog = discover_for_plan(targets, cancel) if discover_for_plan else hub.discover(cancel)
-    known = {(s["target"], s["id"]): s for s in catalog["actions"]}
-    known.update({("gm", c["name"]): c for c in catalog["commands"]})
+    # 原生 Hub 在合并目标时建好索引，其他适配器仍可提供普通字典。
+    known = getattr(catalog, "by_key", None)
+    if known is None:
+        known = {(s["target"], s["id"]): s for s in catalog["actions"]}
+        known.update({("gm", c["name"]): c for c in catalog["commands"]})
     ids = set()
     # 浏览器级动作在文档切换前后都可发现；游戏、输入和 GM 必须取新绑定的真实清单。
     browser_actions = {key for key, spec in known.items() if spec.get("edgeBrowserControl") is True}

@@ -4,10 +4,24 @@
 
 RevGame 是框架迭代的常驻业务样本。做 Revolution 功能、排障或自动化时，先定位职责相近的实际玩家路径。目标工程的版本、规则、平台、资源归属和用户授权决定最终做法。
 
+## 按问题选一条实践
+
+| 需要作出的判断 | 查阅案例 |
+| --- | --- |
+| 立项先验证什么，切场、拖牌、存档何时提交 | [首个可玩流程](practice-vertical.md) |
+| 联机谁有权写，发生分歧从哪一帧查 | [房间、重连与帧同步](../../fantasy-net/references/practice-authority.md) |
+| 大量敌人、换章、真包粉屏怎样缩小范围 | [绘制和资源](../../revolution-ta/references/practice-presentation.md) |
+| 设置层重影、画质降档后如何恢复 | [画面提交](../../revolution-visual-settings/references/practice-output.md) |
+| 满盘不卡而普通局慢，网页长帧是否来自脚本 | [性能归因](../../revolution-performance/references/practice-attribution.md) |
+| 真机是否装对包，如何区分热态与负载 | [设备核验](../../revolution-android-testing/references/practice-device.md) |
+| APK 首启、缓存与资源体积如何取舍 | [离线空间预算](../../revolution-offline-bundle/references/practice-size.md) |
+| 从提交到下载、上线，旧资源在哪一层混入 | [全流程交付](../../revolution-unity-editor/references/practice-release.md) |
+| 验收是否足以发现接单后失败 | [输入、结果和退出](../../revolution-ai-automation/references/practice-proof.md) |
+
 ## 用证据选择实践
 
 1. 先读目标项目约定和已安装的包版本。嵌入 Unity 的框架快照可通过 `Assets/Revolution/PACKAGE_VERSION.txt` 定位来源。记录目标的渲染管线、资源模式和当前 Editor/Player 状态。
-2. 优先打开本机已知的 RevGame checkout，读相应的 `AGENTS.md` 和下面的最小示例组。本机没有副本时读 [官方 RevGame 源码](https://github.com/Yokino337088/RevGame)。例子应能串出玩家入口、业务提交、状态观察和退出。表中资产路径均相对 `RevGame_Client/UnityProject/RevGame.Unity/Assets/`，其余路径明确标记仓库相对位置。
+2. 有本地工程直接查目标入口，无需联网或克隆 RevGame。需要样本时从下表只选一个最接近的案例，按本机版本复核。跨模块再追到依赖。仅本地证据不足、核对远端事实或用户要求时查对应原文。表中资产路径相对 `RevGame_Client/UnityProject/RevGame.Unity/Assets/`。
 3. 提炼生命周期、数据所有权、失败语义与验证口径。联机协议、棋盘规则、服务端权威来源、UI 用途和资源分组按目标项目适配。框架 API 以目标源码、包版本和在线能力为准。历史报告用于理解固定条件和已见故障。
 4. 记录“RevGame 来源及版本 → 采用契约 → 项目差异及原因 → 本轮有效证据”。从当前登记能力构造测试，旧样例中没出现的路径单独确认。找不到对应用例时用目标项目相近实现补足证据。
 

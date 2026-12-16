@@ -2,7 +2,7 @@
 
 自动化断言和回归通过项目 GitHub Actions 默认执行。推荐用版本化的测试入口接上 push/PR 工作流，保留失败退出码与同一 SHA 的日志。只有用户本轮明确要求时，才本地执行所委托的测试，次数未指定时执行一轮。没有 CI 覆盖的用例如实注明。 [框架最高开发规范](../SKILL.md#最高开发规范)
 
-先在目标项目的 `.github/workflows` 找当前入口。核对触发事件、路径过滤、目标 SHA、runner、SDK、任务依赖和失败条件。对照同一个 SHA 的步骤日志和发布回执。已委托本地复现时，将其实测和 CI 日志对照。`success`、`failure`、`skipped` 与 `cancelled` 各有含义。保留原始非零退出码，恢复后再取目标版本的新结果。 [Actions 表达式](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions)
+发布、分支或运行状态需要当下的远端证据。定位实现和检查规则时先在目标项目的 `.github/workflows` 找当前入口。核对触发事件、路径过滤、目标 SHA、runner、SDK、任务依赖和失败条件。对照同一个 SHA 的步骤日志和发布回执。已委托本地复现时，将其实测和 CI 日志对照。`success`、`failure`、`skipped` 与 `cancelled` 各有含义。保留原始非零退出码，恢复后再取目标版本的新结果。 [Actions 表达式](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions)
 
 ## Android 可选离线出包
 

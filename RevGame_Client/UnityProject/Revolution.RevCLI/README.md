@@ -110,3 +110,17 @@ Unity 接线位于 Assets/Revolution/Editor/RevAutomation，运行时共用模�
 执行结果默认通过终端返回，`--full` 可展开完整 JSON。旧文件桥的临时工单在领取终态后立即永久删除。只有明确传 `scenario run <文件> --report-dir <项目文档目录>` 时才导出报告，导出完成后回收逐轮中间文件。超时后通过原 ID 和实际状态核对，工具不会自动重放变更。
 
 截至 2026-10-22：Python 19 项与 Unity EditMode 24 项通过；真实 MCP 到 Editor 的按钮、GM、断言、PNG、清理链路已运行。详见文档中的脱敏验证记录。
+
+## 在线编辑器的组合操作
+
+用 Python 3.10 以上版本，先核对工程路径。下列命令不启动 Unity，不切换 Play，也不出包。旧常驻进程还未加载新版本时加全局 `--no-daemon`。
+
+```powershell
+python Revolution.RevCLI/rev.py --project $project --mode live editor read editor.status scene.list editor.compilation
+python Revolution.RevCLI/rev.py --project $project --mode live --timeout 420 editor verify-compilation
+python Revolution.RevCLI/tests/benchmark_editor_reads.py --project $project --samples 10
+```
+
+`editor read` 只接受示例中的三个无参数只读动作，1 至 64 步，同帧返回有序结果。读取上次诊断不能代替主动编译。构建设置单独读。组合编译先确认原工程空闲编辑态，刷新等待后主动重编一次，再等稳定并核对会话、工单、完成标记与错误。成功保留各步耗时，传全局 `--full` 查看各步原文。超时保留已取得的工单号，先查原请求，禁止盲目重发。
+
+对照脚本仅通过项目 RevCLI 查询编辑态。排除首轮预热，逐轮交换顺序，核对所有返回数据，计算进程端到端耗时、输出大小和 CLI 调用数。固定现场且不运行其他任务，记录平台与活动窗口状态。结果不代表帧率或网络请求数。

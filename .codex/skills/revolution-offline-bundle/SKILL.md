@@ -5,6 +5,8 @@ description: 处理 Revolution 内置 RevAB 的 Android 全资源离线压缩、
 
 # Android 全资源离线压缩
 
+按需查[离线首包的空间、时间和恢复代价](references/practice-size.md)。
+
 先确认目标是减少安装下载量、降低首次等待，还是减少长期占用。三者分开量。用户只想评估时只读清单和现有交付物。出包、触发工作流和设备验收按本轮授权执行，项目自动化回归默认由 GitHub Actions 接续。
 
 ## 选对交付方式

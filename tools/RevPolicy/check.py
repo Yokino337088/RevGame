@@ -137,6 +137,9 @@ def changed_guid_error(path, source, data):
 
 def check_assets(snapshot, policy, assets, changes):
     """检查本次改动涉及的资源目录、配对、稳定 GUID 和重复 GUID。"""
+    # 目录索引只用于 Assets 下的配对。移动和删除必须同时检查旧路径，避免漏掉孤立的 meta。
+    if not any(path and path.startswith(assets + "/") for pair in changes for path in pair):
+        return set()
     errors = set()
     changed_meta = {}
     meta_changes = {after: before for before, after in changes if after and after.endswith(".meta")}

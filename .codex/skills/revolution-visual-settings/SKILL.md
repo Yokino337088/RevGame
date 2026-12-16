@@ -5,6 +5,8 @@ description: 在 Revolution 或 RevGame 中接入和排查 RevVisualSettings、�
 
 # 画面清晰度与特效预算
 
+按需查[切画质时辨认输入、暂停与画面重影](references/practice-output.md)。
+
 先问清楚要改变哪一层。对齐玩家操作、两项生效值、消费预算的代码和实际画面。纯文档、查接口和查代码不启动 Unity。
 
 ## 先查入口与边界
