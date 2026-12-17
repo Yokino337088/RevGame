@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="710" height="52" viewBox="0 0 710 52">
+<defs>
+<radialGradient id="darkGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#5d817b" stop-opacity="1"/>
+<stop offset="0.500" stop-color="#224444" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#102e34" stop-opacity="1"/>
+</radialGradient>
+<radialGradient id="whiteGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#ffffff" stop-opacity="1"/>
+<stop offset="0.500" stop-color="#fffbe6" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#ecd8ab" stop-opacity="1"/>
+</radialGradient>
+</defs>
+<path d="M8 26L300 26" fill="none" stroke="#cbab68" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
+<path d="M410 26L702 26" fill="none" stroke="#cbab68" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
+<g transform="translate(290 26) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#b57736" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(420 26) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#b57736" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(355 25) rotate(0) scale(1.03)" opacity="1" >
+<ellipse cx="-10" cy="-2.58" rx="18" ry="16.38" fill="#143434" stroke="none" stroke-width="1" opacity="0.25"/>
+<ellipse cx="-11" cy="-6" rx="18" ry="16.560" fill="url(#darkGo)" stroke="#123f3d" stroke-width="1" opacity="1"/>
+<ellipse cx="-17.12" cy="-13.380" rx="4.32" ry="2.520" fill="white" stroke="none" stroke-width="1" opacity="0.34"/>
+<ellipse cx="12" cy="9.23" rx="17" ry="15.47" fill="#143434" stroke="none" stroke-width="1" opacity="0.25"/>
+<ellipse cx="11" cy="6" rx="17" ry="15.64" fill="url(#whiteGo)" stroke="#c2a477" stroke-width="1" opacity="1"/>
+<ellipse cx="5.22" cy="-0.970" rx="4.08" ry="2.380" fill="white" stroke="none" stroke-width="1" opacity="0.9"/>
+<g transform="translate(17 -16) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffbf54" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+</svg>

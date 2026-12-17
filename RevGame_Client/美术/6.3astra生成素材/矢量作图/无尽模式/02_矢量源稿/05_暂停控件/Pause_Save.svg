@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="902" height="128" viewBox="0 0 902 128">
+<defs>
+<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fffef4" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#fff5d8" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<rect x="6" y="11" width="890" height="112" rx="35" fill="#a8702b" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="6" y="2" width="890" height="112" rx="35" fill="url(#paper)" stroke="#c59345" stroke-width="3" opacity="1"/>
+<rect x="14" y="9" width="874" height="97" rx="29" fill="none" stroke="#ffedb7" stroke-width="2" opacity="1"/>
+<g transform="translate(758 75) rotate(0) scale(1.01 1.01)" opacity="1" >
+<path d="M0 0Q22 0 53-26" fill="none" stroke="#ca8c37" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" opacity="1"/>
+<g transform="translate(10 -2) rotate(-29) scale(1)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(10 -2) rotate(78) scale(0.83)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(21 -7) rotate(-21) scale(1)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(21 -7) rotate(69) scale(0.83)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(32 -12) rotate(-13) scale(1)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(32 -12) rotate(60) scale(0.83)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(43 -17) rotate(-5) scale(1)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(43 -17) rotate(51) scale(0.83)" opacity="1" >
+<path d="M0 0Q-4-13 8-21Q12-11 0 0Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+<g transform="translate(833 53) rotate(0) scale(1.3)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(798 35) rotate(0) scale(0.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ca8c37" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<path d="M147 31L147 87" fill="none" stroke="#ca8c37" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="0.68"/>
+</svg>

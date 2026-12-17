@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="120" height="120" viewBox="0 0 120 120">
+<defs>
+</defs>
+<g transform="translate(60 60) rotate(0) scale(1)" opacity="1" >
+<g transform="translate(0 0) rotate(-13) scale(1)" opacity="1" >
+<rect x="-36" y="-43" width="70" height="86" rx="10" fill="#905433" stroke="#123f3d" stroke-width="3" opacity="1"/>
+<rect x="-32" y="-37" width="64" height="74" rx="5" fill="#fff0b2" stroke="#b57736" stroke-width="2" opacity="1"/>
+<rect x="-38" y="-45" width="69" height="72" rx="7" fill="#277d71" stroke="#123f3d" stroke-width="4" opacity="1"/>
+<rect x="-30" y="-39" width="56" height="59" rx="4" fill="none" stroke="#ffbf54" stroke-width="2" opacity="1"/>
+<path d="M-22-41V21" fill="none" stroke="#ffcc66" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" opacity="1"/>
+<g transform="translate(4 -10) rotate(0) scale(2.0)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffdb82" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<path d="M0 30H15V51L8 45L0 51Z" fill="#bd4841" stroke="#a9582b" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
+</g>
+</g>
+</svg>

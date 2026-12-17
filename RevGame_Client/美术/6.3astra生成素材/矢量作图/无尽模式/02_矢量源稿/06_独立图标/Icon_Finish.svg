@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="120" height="120" viewBox="0 0 120 120">
+<defs>
+</defs>
+<g transform="translate(60 60) rotate(0) scale(1)" opacity="1" >
+<g transform="translate(-6 0) rotate(8) scale(0.9)" opacity="1" >
+<path d="M-27 -41L-27 43" fill="none" stroke="#123f3d" stroke-linejoin="round" stroke-linecap="round" stroke-width="9" opacity="1"/>
+<path d="M-27 -41L-27 43" fill="none" stroke="#b57736" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" opacity="1"/>
+<path d="M-27-34Q-9-47 16-34Q34-24 59-37L45-13L58 8Q40 19 16 6Q-5-7-27 8Z" fill="#c64738" stroke="#983a27" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
+<path d="M-26-32Q-9-45 16-32Q34-22 56-35" fill="none" stroke="#ffbf54" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" opacity="1"/>
+<g transform="translate(0 -18) rotate(0) scale(1.6)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffdd7b" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<ellipse cx="-27" cy="-40" rx="7" ry="7" fill="#ffbf54" stroke="#633a2b" stroke-width="2" opacity="1"/>
+<path d="M-41 44H-13" fill="none" stroke="#123f3d" stroke-linejoin="round" stroke-linecap="round" stroke-width="7" opacity="1"/>
+</g>
+</g>
+</svg>

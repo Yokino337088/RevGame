@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+</defs>
+<rect x="6" y="6" width="1908" height="1068" rx="32" fill="none" stroke="#123f3d" stroke-width="13" opacity="1"/>
+<rect x="16" y="16" width="1888" height="1048" rx="24" fill="none" stroke="#f4cf83" stroke-width="4" opacity="1"/>
+<rect x="24" y="24" width="1872" height="1032" rx="18" fill="none" stroke="#ffe9a3" stroke-width="1.6" opacity="0.83"/>
+<g transform="translate(0 0) rotate(0) scale(1 1)" opacity="1" >
+<path d="M14 128V41Q14 14 41 14H128Q32 22 14 128Z" fill="#ffbf54" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<g transform="translate(34 34) rotate(0) scale(1.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffe499" stroke="#123f3d" stroke-linejoin="round" stroke-linecap="round" stroke-width="0.9" opacity="1"/>
+</g>
+<g transform="translate(61 22) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(22 61) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+<g transform="translate(1920 0) rotate(0) scale(-1 1)" opacity="1" >
+<path d="M14 128V41Q14 14 41 14H128Q32 22 14 128Z" fill="#ffbf54" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<g transform="translate(34 34) rotate(0) scale(1.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffe499" stroke="#123f3d" stroke-linejoin="round" stroke-linecap="round" stroke-width="0.9" opacity="1"/>
+</g>
+<g transform="translate(61 22) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(22 61) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+<g transform="translate(0 1080) rotate(0) scale(1 -1)" opacity="1" >
+<path d="M14 128V41Q14 14 41 14H128Q32 22 14 128Z" fill="#ffbf54" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<g transform="translate(34 34) rotate(0) scale(1.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffe499" stroke="#123f3d" stroke-linejoin="round" stroke-linecap="round" stroke-width="0.9" opacity="1"/>
+</g>
+<g transform="translate(61 22) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(22 61) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+<g transform="translate(1920 1080) rotate(0) scale(-1 -1)" opacity="1" >
+<path d="M14 128V41Q14 14 41 14H128Q32 22 14 128Z" fill="#ffbf54" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<g transform="translate(34 34) rotate(0) scale(1.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#ffe499" stroke="#123f3d" stroke-linejoin="round" stroke-linecap="round" stroke-width="0.9" opacity="1"/>
+</g>
+<g transform="translate(61 22) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(22 61) rotate(0) scale(0.8)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+</svg>

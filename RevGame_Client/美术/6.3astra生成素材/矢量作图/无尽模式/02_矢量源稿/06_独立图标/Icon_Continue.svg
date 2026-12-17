@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="120" height="120" viewBox="0 0 120 120">
+<defs>
+<linearGradient id="goldrim" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fff7be" stop-opacity="1"/>
+<stop offset="0.500" stop-color="#ffbd49" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#c48021" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<g transform="translate(60 60) rotate(0) scale(1)" opacity="1" >
+<ellipse cx="0" cy="3" rx="43" ry="43" fill="#95602d" stroke="none" stroke-width="1" opacity="1"/>
+<ellipse cx="0" cy="0" rx="43" ry="43" fill="url(#goldrim)" stroke="#fff9df" stroke-width="3" opacity="1"/>
+<ellipse cx="0" cy="0" rx="34" ry="34" fill="#1c7468" stroke="#123f3d" stroke-width="3" opacity="1"/>
+<path d="M-10-20L20 0L-10 20Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<g transform="translate(28 -32) rotate(0) scale(1.2)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+</svg>
