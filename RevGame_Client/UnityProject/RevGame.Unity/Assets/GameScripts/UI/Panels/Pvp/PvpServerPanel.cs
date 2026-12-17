@@ -23,7 +23,7 @@ namespace RevGame.Pvp
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "connect", "match", "mode", "back");
-            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[] { "screenBackground" });
+            RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             transform.Find("heading").GetComponent<Text>().text = PageTitle;
             _endpointLabel.text = ServerAddressLabel;
             _endpoint.characterLimit = ServerAddressLimit;

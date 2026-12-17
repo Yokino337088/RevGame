@@ -106,7 +106,6 @@ namespace RevGame.UI
             ButtonFeedback.Attach(transform, "Navigation/btnPrevious", "Navigation/btnNext", "Navigation/btnClose",
                 "Pages/Overview/btnRepository", "Pages/Overview/btnCopyRepository", "Pages/Overview/btnJoinGroup",
                 "Pages/Overview/btnCopyGroup");
-            GameMobileLayout.EnableSafePanel(transform, "Backdrop");
             // 动画只修改当前实例。将相框区域移出 UV，保留纸张原图上的完整留白。
             _paperMaterial = new Material(_paper.material);
             _paperMaterial.SetVector(PhotoRect, new Vector4(2f, 2f, 3f, 3f));

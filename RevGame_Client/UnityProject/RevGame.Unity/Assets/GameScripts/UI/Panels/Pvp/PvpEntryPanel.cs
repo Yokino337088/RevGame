@@ -22,10 +22,10 @@ namespace RevGame.Pvp
             SetEntryTitle("lan", "局域网联机", "同一 Wi-Fi");
             SetEntryTitle("computer", "本地人机", "离线练习");
             SetEntryTitle("local", "本地双人", "同一设备轮流下");
-            GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[]
+            GameMobileLayout.EnableFramedPanel(transform, new[]
             {
                 "screenBackground", "tutorialChoice/" + GameMobileLayout.ViewportVeil
-            });
+            }, "westBorder");
         }
 
         /// <summary>为常规菜单说明各模式需要的连接和设备，首次教学询问仍沿用自己的文字。</summary>

@@ -118,7 +118,6 @@ namespace RevGame.UI
         protected override void OnBindView()
         {
             ButtonFeedback.Attach(transform, "btnPrevious", "btnNext", "btnClose");
-            GameMobileLayout.EnableSafePanel(transform, "Backdrop");
             _challenge = Instantiate(_nextButton, _nextButton.transform.parent, false);
             _challenge.name = "btnChallenge";
             var challengeRect = (RectTransform)_challenge.transform;

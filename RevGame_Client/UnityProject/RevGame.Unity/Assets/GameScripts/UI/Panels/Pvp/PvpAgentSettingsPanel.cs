@@ -63,7 +63,7 @@ namespace RevGame.Pvp
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "enable", "disable", "back");
-            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[] { "screenBackground" });
+            RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             _key.contentType = InputField.ContentType.Password;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _keyLabel.text = "API Key（浏览器加密保存）";

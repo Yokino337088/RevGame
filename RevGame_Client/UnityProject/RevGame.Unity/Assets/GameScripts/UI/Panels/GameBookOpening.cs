@@ -99,6 +99,8 @@ namespace RevGame.UI
             rect.sizeDelta = reference.sizeDelta;
             rect.anchoredPosition3D = reference.anchoredPosition3D;
             rect.SetSiblingIndex(cover.transform.GetSiblingIndex());
+            // 开书动画节点创建后再登记，横屏刘海和窗口变化时三层书面同步铺满。
+            GameMobileLayout.EnableFramedPanel(parent, new[] { "Backdrop" }, "Paper", "Cover", "BookOpening");
             _leaves.Bind(paper.texture);
 
             _cover.material.SetFloat(Tilt, 0f);

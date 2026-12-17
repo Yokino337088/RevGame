@@ -94,7 +94,7 @@ namespace RevGame.Pvp
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "search", "presence", "back");
-            RevGame.UI.GameMobileLayout.EnableBoardFrame(transform, fullBleedPaths: new[] { "screenBackground" });
+            RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             _template.gameObject.SetActive(false);
             _searchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
         }

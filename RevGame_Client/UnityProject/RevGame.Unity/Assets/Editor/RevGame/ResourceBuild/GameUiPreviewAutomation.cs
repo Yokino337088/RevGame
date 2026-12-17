@@ -18,6 +18,64 @@ namespace RevGame.Editor
 {
     public static class GameUiPreviewAutomation
     {
+        /// <summary>暂存本次宽屏预览前的尺寸选项，跨 Play 域重载后仍能恢复。</summary>
+        private const string PreviousView = "RevGame.UI.WidePreview.Previous";
+
+        /// <summary>在真实 Game View 验证宽屏边界；重复准备时保留首次进入前的设置。</summary>
+        [RevAutomationAction("game.ui.wide-preview", Environment = "edit", Keys = new string[0], Description = "临时切换 Game View 到 2640×1200，退出后调用 game.ui.wide-restore")]
+        public static object WidePreview(RevAutomationRequest request)
+        {
+            return ChangeWideView(false);
+        }
+
+        /// <summary>退出预览并恢复此前的 Game View 选项，不改项目分辨率。</summary>
+        [RevAutomationAction("game.ui.wide-restore", Environment = "edit", Keys = new string[0], Description = "恢复宽屏预览前的 Game View")]
+        public static object WideRestore(RevAutomationRequest request)
+        {
+            return ChangeWideView(true);
+        }
+
+        /// <summary>按原选项索引恢复，避免把自由比例窗口固化成像素尺寸。模拟器有自己的安全区，保持原样。</summary>
+        private static object ChangeWideView(bool restore)
+        {
+            if (PlayModeWindow.GetViewType() != PlayModeWindow.PlayModeViewTypes.GameView)
+            {
+                throw new InvalidOperationException("宽屏预览只支持 Game View");
+            }
+            var type = typeof(EditorWindow).Assembly.GetType("UnityEditor.PlayModeView", true);
+            var getter = type.GetMethod("GetMainPlayModeView", System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            var view = getter?.Invoke(null, null) as EditorWindow;
+            var index = view?.GetType().GetProperty("selectedSizeIndex", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            if (index == null || !index.CanWrite)
+            {
+                throw new InvalidOperationException("当前版本无法恢复 Game View 尺寸");
+            }
+            int previous = SessionState.GetInt(PreviousView, -1);
+            if (restore && previous >= 0)
+            {
+                index.SetValue(view, previous);
+                SessionState.EraseInt(PreviousView);
+                view.Repaint();
+            }
+            else if (!restore && previous < 0)
+            {
+                SessionState.SetInt(PreviousView, (int)index.GetValue(view));
+                try
+                {
+                    PlayModeWindow.SetCustomRenderingResolution(2640, 1200, "RevGame Wide");
+                }
+                catch
+                {
+                    ChangeWideView(true);
+                    throw;
+                }
+            }
+            PlayModeWindow.GetRenderingResolution(out uint width, out uint height);
+            return new RevAutomationActions.RevAutomationText($"{width}x{height}");
+        }
+
         [Serializable] private sealed class Args
         {
             public string prefab;

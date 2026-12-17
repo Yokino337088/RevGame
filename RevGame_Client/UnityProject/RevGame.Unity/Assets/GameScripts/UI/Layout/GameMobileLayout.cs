@@ -98,6 +98,23 @@ namespace RevGame.UI
             layout.ActivateLayout();
         }
 
+        /// <summary>背景等比铺满。装饰边框与翻书画布共用整屏边界，保留完整 UV，文字和按钮仍在安全框。</summary>
+        internal static void EnableFramedPanel(Transform panel, string[] artwork, params string[] surfaces)
+        {
+            GameMobileLayout layout = GetLayout(panel);
+            layout._boardFrame = true;
+            layout._lastSize = Vector2.zero;
+            layout._fullBleed = ReadFullBleed(panel, artwork);
+            // 这些节点只参与锚点反算。若再按 Cover 裁图，书角和翻页着色器的触点就会错位。
+            int start = layout._fullBleed.Length;
+            System.Array.Resize(ref layout._fullBleed, start + surfaces.Length);
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                layout._fullBleed[start + i].Transform = panel.Find(surfaces[i]) as RectTransform;
+            }
+            layout.ActivateLayout();
+        }
+
         /// <summary>把全屏底色或点击面转移到子节点。小窗传 false，只保留框外的射线拦截。</summary>
         internal static void SeparateViewportVeil(Transform owner, bool showBackground = true)
         {
