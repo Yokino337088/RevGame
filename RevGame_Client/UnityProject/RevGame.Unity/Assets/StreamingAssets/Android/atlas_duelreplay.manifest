@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3133721060
+CRC: 1022646030
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 930f0646cd90a35a74fa0f4534d6f088
+    Hash: 556d78097df8fd458a9ef4a0961715f2
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 930f0646cd90a35a74fa0f4534d6f088
+    Hash: 556d78097df8fd458a9ef4a0961715f2
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -24,5 +24,6 @@ Assets:
 - Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayArchivePlate.png
 - Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayClose.png
 - Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayEmpty.png
+- Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayHeading.png
 - Assets/GameRes/Art/UI/PvpDuelReplay/DuelReplayRow.png
 Dependencies: []

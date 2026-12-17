@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2260158740
+CRC: 3652220177
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5038ec9d324fc7a897f35b7259d420bf
+    Hash: bb600171ced074f4b32e613f9f077584
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 30d6f412937380b2697dfab3b73a1996
+    Hash: 14fae2dbea18a69f439c881db68876ab
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5038ec9d324fc7a897f35b7259d420bf
+    Hash: bb600171ced074f4b32e613f9f077584
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -23,13 +23,13 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: 9085046f02f69544eb97fd06b6048fe2, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7b4e7149d7ed4d569ef1514841227a3d, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7232ccd7868a55848bd78238ca285df4, type: 3}
 - Class: 115
@@ -68,5 +68,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

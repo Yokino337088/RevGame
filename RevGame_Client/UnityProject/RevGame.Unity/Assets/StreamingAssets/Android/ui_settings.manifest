@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3098043440
+CRC: 1666945182
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 407c859e35002cac30442787ca76c86f
+    Hash: f84842ba8f642830061000ec3e5ff783
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 4d8b2890878d1af2b2d6a13aba2be5c2
+    Hash: 14fae2dbea18a69f439c881db68876ab
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 407c859e35002cac30442787ca76c86f
+    Hash: f84842ba8f642830061000ec3e5ff783
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -23,11 +23,15 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: 9085046f02f69544eb97fd06b6048fe2, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7b4e7149d7ed4d569ef1514841227a3d, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 7232ccd7868a55848bd78238ca285df4, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -64,6 +68,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uibattle
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

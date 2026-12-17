@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2355690979
+CRC: 22204932
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -209,8 +209,7 @@ AssetBundleManifest:
       Name: ui_settings
       Dependencies:
         Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uibattle
-        Dependency_2: font_cjk
+        Dependency_1: font_cjk
     Info_55:
       Name: battle_boss
       Dependencies:

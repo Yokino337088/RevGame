@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 4217429755
+CRC: 1127981707
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -426,9 +426,8 @@ AssetBundleManifest:
     Info_111:
       Name: ui_settings
       Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_uimenus
-        Dependency_2: font_cjk
+        Dependency_0: atlas_uimenus
+        Dependency_1: font_cjk
     Info_112:
       Name: ui_items
       Dependencies:

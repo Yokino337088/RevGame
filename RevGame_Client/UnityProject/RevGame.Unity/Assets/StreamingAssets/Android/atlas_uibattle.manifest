@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1249015195
+CRC: 3295283015
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a08ab56c3c7fc8e32c97dc277ee476cf
+    Hash: 58e215f2b2d095eab2c885fecc655e66
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a08ab56c3c7fc8e32c97dc277ee476cf
+    Hash: 58e215f2b2d095eab2c885fecc655e66
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,46 +20,76 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanButton.png
 - Assets/GameRes/Art/UI/UI_Setting_Background.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpDayPlate.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpServerMatch.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAgentKey.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_matchOn.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Panel_1176x756.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Whale.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_link.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_board.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_442.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_358.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Field_506.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_search.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Base_Mode.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_216.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Bot.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_key.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_mail.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_trash.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_danger_484.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_disabled_366.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server_Press.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_248.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Castle.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Menu.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Valley.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_438.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Base_Invite.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Post.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Border.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpMatchButton.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Server.png
+- Assets/GameRes/Art/UI/UI_Setting_Checkmark.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_host.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_replay.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_302.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Library.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Local_Press.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_210.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Peer_Busy.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Field_768_active.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Observatory.png
 - Assets/GameRes/Art/UI/UI_Game_imgMobilityBK.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpServerConnect.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpNickname.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAgentLibrary.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpMenuPlate.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpServerMode.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_lock.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Switch_on.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Bot_Press.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDuelChallenge.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanCourt.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpServerMatchLocked.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanAllowed.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanBack.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanAllow.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpPeerBusy.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Rule.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_swap.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Agent.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_456.png
 - Assets/GameRes/Art/UI/UI_Pvp_imgBK.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanSearch.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpGoTutorialButton.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpDuelReplayButton.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Field_768.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_LAN.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_back.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_agent.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Local.png
 - Assets/GameRes/Art/UI/UI_Game_imgEnemyMobility.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAgentDisable.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Peer_Ready.png
 - Assets/GameRes/Art/UI/UI_roleItem_roleItem.png
 - Assets/GameRes/Art/UI/UI_roleItem_imgBK.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLanMail.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAddress.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpComputerButton.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpLocalButton.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAgentModel.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpServerButton.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpMatchButton.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Switch_off.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_366.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_tutorial.png
 - Assets/GameRes/Atlases/UIBattle.spriteatlasv2
-- Assets/GameRes/Art/UI/UI_Setting_Checkmark.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpPeerAvailable.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAgentEnable.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpAgentButton.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_LAN_Press.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpDayBack.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpServerSummit.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Field_972.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_LAN.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_user.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_check.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_278.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDialogPlate.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_shield.png
 Dependencies: []
