@@ -53,6 +53,10 @@ def prepare(build_target, platform, offline=False):
     if any(path.exists() or path.is_symlink() for path in (ENTRY, entry_meta, KEYSTORE)):
         raise ValueError("GameCI 临时入口或密钥库路径已经存在。")
     expected = release.bundle_inventory(streaming, build_target, platform)
+    # 先加载离线工具，检出缺失时不要创建暂存目录或移动其它平台的包。
+    if offline and platform == "Android":
+        import offline_delivery
+
     STASH.mkdir(exist_ok=False)
     for item in sorted(streaming.iterdir()):
         folder = release.platform_entry(item.name)
@@ -64,7 +68,6 @@ def prepare(build_target, platform, offline=False):
     release.assert_selected_streaming(streaming, platform)
     inventory = {"target": build_target, "files": expected}
     if offline and platform == "Android":
-        import offline_delivery
         delivery = offline_delivery.stage(streaming, STASH, expected)
         if delivery is not None:
             inventory.update(sourceFiles=expected, files=delivery)

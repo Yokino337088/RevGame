@@ -118,9 +118,10 @@ jobs:
         with:
           # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
           # 取本轮实际用于 Unity 导入、资源构建或回写的工程。
-          # 取本流程所需的构建、验包或发布脚本。
+          # Android 离线交付的准备、验包和还原共用同版 RevCLI 的 revautomation。
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity
+            RevGame_Client/UnityProject/Revolution.RevCLI/revautomation
             tools/UnityCI
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
