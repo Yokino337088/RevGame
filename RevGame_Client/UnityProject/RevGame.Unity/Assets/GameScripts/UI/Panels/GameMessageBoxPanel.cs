@@ -7,7 +7,7 @@ namespace RevGame.UI
 {
     /// <summary>通用提示与二次确认视图。覆盖剧情引导和普通面板，只渲染队列交付的当前请求。</summary>
     [RevUIPanel("UI/Panel", RevUILayer.Top)]
-    public sealed class GameMessageBoxPanel : RevUIPanel<GameConfirmation>
+    public sealed partial class GameMessageBoxPanel : RevUIPanel<GameConfirmation>
     {
         /// <summary>自定义尺寸至少留出两枚按钮，最大仍放在横屏安全设计框内。</summary>
         private static readonly Vector2 MinimumPanelSize = new Vector2(740f, 340f);
@@ -52,6 +52,12 @@ namespace RevGame.UI
             GameMobileLayout.EnableSafePanel(transform, "veil");
             ButtonFeedback.Attach(_confirm);
             ButtonFeedback.Attach(_cancel);
+            RememberLayout();
+        }
+
+        /// <summary>在改变任何尺寸前记录预制体的默认排版，编辑器的隔离副本也用同一入口。</summary>
+        private void RememberLayout()
+        {
             _card = (RectTransform)_title.transform.parent;
             _portraitSlot = _card.Find("portrait") as RectTransform;
             _defaultSize = _card.sizeDelta;
@@ -61,14 +67,18 @@ namespace RevGame.UI
                 _title.rectTransform.anchorMax.x, _title.rectTransform.anchorMax.y);
         }
 
-        /// <summary>把键盘或手柄的默认焦点交给取消侧，打开窗口不会自动确认。</summary>
+        /// <summary>优先聚焦安全的退出操作。选章时等专用关闭按钮创建后再交接焦点。</summary>
         protected override void OnOpen()
         {
             _events = EventSystem.current;
             if (_events != null)
             {
                 _previousSelection = _events.currentSelectedGameObject;
-                _events.SetSelectedGameObject(_cancel.gameObject);
+                _focusChapter = Data != null && Data.Layout.EntryChapter > 0;
+                if (!_focusChapter)
+                {
+                    _events.SetSelectedGameObject(_cancel.gameObject);
+                }
             }
         }
 
@@ -79,18 +89,29 @@ namespace RevGame.UI
             {
                 return;
             }
-            bool twoButtons = Data.NeedsConfirmation;
-            _title.text = Data.Title;
-            _message.text = Data.Message;
-            _confirmLabel.text = Data.ConfirmLabel;
-            _cancelLabel.text = Data.CancelLabel;
+            var levels = Data.Layout.EntryChapter > 0 ? RevUI.Get<LevelSelectPanel>() : null;
+            RenderRequest(Data.Title, Data.Message, Data.ConfirmLabel, Data.CancelLabel, Data.NeedsConfirmation,
+                Data.Layout, Data.Portrait, levels);
+        }
+
+        /// <summary>先按共用契约摆放原按钮，再按当前请求选择是否绘制章节横幅。</summary>
+        private void RenderRequest(string title, string message, string primary, string secondary, bool twoButtons,
+            GameMessageBoxLayout layout, Sprite portrait, LevelSelectPanel levels)
+        {
+            if (layout.EntryChapter == 0)
+            {
+                ClearChapter();
+            }
+            _title.text = title;
+            _message.text = message;
+            _confirmLabel.text = primary;
+            _cancelLabel.text = secondary;
             _confirm.gameObject.SetActive(twoButtons);
-            GameMessageBoxLayout layout = Data.Layout;
             Vector2 size = layout.PanelSize ?? _defaultSize;
             _card.sizeDelta = new Vector2(ClampFinite(size.x, MinimumPanelSize.x, MaximumPanelSize.x, _defaultSize.x),
                 ClampFinite(size.y, MinimumPanelSize.y, MaximumPanelSize.y, _defaultSize.y));
             SetArea(_title.rectTransform, layout.TitleArea ?? _defaultTitleArea);
-            SetPortrait(Data.Portrait, layout.PortraitArea ?? DefaultPortraitArea);
+            SetPortrait(portrait, layout.PortraitArea ?? DefaultPortraitArea);
             Vector2 confirm = PlaceButton(_confirm, layout.ConfirmPosition ?? _defaultConfirmPosition);
             Vector2 cancel = PlaceButton(_cancel, layout.CancelPosition ?? (twoButtons
                 ? _defaultCancelPosition : new Vector2(0f, _defaultCancelPosition.y)));
@@ -98,6 +119,10 @@ namespace RevGame.UI
                 ? LinkButton(confirm - cancel, _confirm)
                 : new Navigation { mode = Navigation.Mode.None };
             _confirm.navigation = LinkButton(cancel - confirm, _cancel);
+            if (layout.EntryChapter > 0)
+            {
+                PresentChapter(levels, layout.EntryChapter);
+            }
         }
 
         /// <summary>把预制体按钮的原始锚点和偏移换算成相对卡片中心的设计像素。</summary>
@@ -190,9 +215,27 @@ namespace RevGame.UI
             }
             _events = null;
             _previousSelection = null;
+            _focusChapter = false;
+            ClearChapter();
             SetPortrait(null, DefaultPortraitArea);
             Data?.Dismiss();
         }
+
+#if UNITY_EDITOR
+        /// <summary>仅在离屏副本里装配实际控件和示例存档，不登记队列、不操作玩家文件。</summary>
+        public void PreviewChapterEntry(LevelSelectPanel levels, int chapter, int round, bool damaged)
+        {
+            _title = transform.Find("card/title").GetComponent<Text>();
+            _message = transform.Find("card/message").GetComponent<Text>();
+            _confirm = transform.Find("card/confirm").GetComponent<Button>();
+            _cancel = transform.Find("card/cancel").GetComponent<Button>();
+            _confirmLabel = _confirm.transform.Find("label").GetComponent<Text>();
+            _cancelLabel = _cancel.transform.Find("label").GetComponent<Text>();
+            RememberLayout();
+            var prompt = new ChapterEntryPrompt(chapter, round, damaged);
+            RenderRequest(prompt.Title, prompt.Message, prompt.Confirm, prompt.Cancel, true, prompt.Layout, null, levels);
+        }
+#endif
 
         /// <summary>只有已打开且正在画对应请求才判定可见。</summary>
         internal bool Displays(GameConfirmation request)

@@ -82,6 +82,10 @@ namespace RevGame.Automation
                     return RevUI.Get<YayaMemoryBookPanel>();
                 case "LevelSelectPanel":
                     return RevUI.Get<LevelSelectPanel>();
+                case "GameMessageBoxPanel":
+                    // 通用队列也承载退出等操作，此处只允许点击选章请求。
+                    var dialog = RevUI.Get<GameMessageBoxPanel>();
+                    return dialog != null && dialog.ShowingChapterEntry ? dialog : null;
                 case "PreparePanel":
                     return RevUI.Get<PreparePanel>();
                 case "SettlePanel":

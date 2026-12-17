@@ -34,10 +34,13 @@ namespace RevGame.UI
         internal readonly Rect? PortraitArea;
         /// <summary>标题在卡片内的归一化矩形，从卡片左下角起算。</summary>
         internal readonly Rect? TitleArea;
+        /// <summary>仅选关入口传入一至六章，零表示保持通用弹窗布局。</summary>
+        internal readonly int EntryChapter;
 
         /// <summary>用可选命名参数调整本次排版。按钮偏移向右和向上为正，安全区仍由窗体约束。</summary>
         public GameMessageBoxLayout(Vector2? panelSize = null, Vector2? confirmPosition = null,
-            Vector2? cancelPosition = null, GamePortraitReference? portrait = null, Rect? portraitArea = null, Rect? titleArea = null)
+            Vector2? cancelPosition = null, GamePortraitReference? portrait = null, Rect? portraitArea = null, Rect? titleArea = null,
+            int entryChapter = 0)
         {
             PanelSize = panelSize;
             ConfirmPosition = confirmPosition;
@@ -45,6 +48,7 @@ namespace RevGame.UI
             Portrait = portrait;
             PortraitArea = portraitArea;
             TitleArea = titleArea;
+            EntryChapter = entryChapter;
         }
     }
 

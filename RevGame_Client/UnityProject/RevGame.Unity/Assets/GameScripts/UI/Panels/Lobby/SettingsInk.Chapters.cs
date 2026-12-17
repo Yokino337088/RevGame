@@ -9,6 +9,49 @@ namespace RevGame.UI
         /// <summary>图片静止的裁切框。放大只改变里面的图片，不改变开窗范围。</summary>
         private RectTransform _previewFrame;
 
+        /// <summary>横幅开窗复用选关卡框的几何结构。图像和文字都由当前弹窗持有。</summary>
+        internal void ConfigureEntryFrame(RectTransform window)
+        {
+            _previewFrame = window;
+            Configure(Style.EntryFrame);
+        }
+
+        /// <summary>用渐变托住明暗不同的章节名，在画面与正文之间放置黑白棋和两侧金线。</summary>
+        private void DrawEntryFrame(VertexHelper vh, Vector2 size)
+        {
+            if (_previewFrame == null)
+            {
+                return;
+            }
+            var window = _previewFrame.rect;
+            window.position += (Vector2)_previewFrame.localPosition;
+            Box(vh, Vector2.down * 7, size, 20, new Color32(6, 43, 37, 132), rim: 11);
+            Box(vh, window.center, window.size, 12, new Color32(5, 37, 36, 203), new Color32(7, 51, 43, 81));
+            DrawMat(vh, size, window, Cream);
+            Box(vh, Vector2.zero, size, 20, Ink, Jade, 5);
+            Box(vh, Vector2.zero, size - Vector2.one * 9, 16, new Color32(225, 179, 102, 255), Cream, 2);
+
+            // 沿用大厅的浅山剪影，收在按钮下方，不占用存档说明的空间。
+            Ridge(vh, -426, 96, -266, 45, new Color32(114, 179, 147, 102), 1);
+            Ridge(vh, -205, 427, -266, 51, new Color32(83, 161, 138, 103), 2);
+            Ridge(vh, -424, -30, -266, 32, new Color32(57, 138, 123, 95), 3);
+            float seam = window.yMin;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Triangle(vh, new Vector2(41 * side, seam + 3), new Vector2(41 * side, seam - 3),
+                    new Vector2(212 * side, seam), Amber);
+                Spark(vh, new Vector2(268 * side, window.center.y), 11, new Color32(255, 216, 123, 255));
+            }
+            Disc(vh, 0, seam, 41, new Color32(218, 176, 103, 255));
+            Disc(vh, 0, seam, 38, Cream);
+            Disc(vh, -9, seam + 6, 19, Ink);
+            Disc(vh, -14, seam + 12, 5, new Color32(109, 151, 126, 255));
+            Disc(vh, 10, seam - 7, 18, Ink);
+            Disc(vh, 10, seam - 7, 15, new Color32(249, 231, 179, 255));
+            Disc(vh, 10, seam - 5, 13, Cream);
+            Spark(vh, new Vector2(16, seam + 17), 8, Amber);
+        }
+
         /// <summary>标题、设置和返回沿用大厅的字体效果与按钮着色，提示独立衬底以避开台阶上的亮纹。</summary>
         internal static void DressChapterPage(Transform panel, Text hint)
         {

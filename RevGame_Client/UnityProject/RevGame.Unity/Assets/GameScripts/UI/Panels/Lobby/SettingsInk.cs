@@ -87,7 +87,9 @@ namespace RevGame.UI
             /// <summary>选关回到大厅。</summary>
             Back,
             /// <summary>选关提示衬底。</summary>
-            Note
+            Note,
+            /// <summary>选章确认的山景底板和棋子纹章。</summary>
+            EntryFrame
         }
 
         /// <summary>由创建方指定的图形种类。</summary>
@@ -130,6 +132,9 @@ namespace RevGame.UI
             Vector2 origin = Vector2.zero;
             switch (_style)
             {
+                case Style.EntryFrame:
+                    DrawEntryFrame(vh, size);
+                    break;
                 case Style.Recommended:
                 case Style.Ready:
                 case Style.Cleared:

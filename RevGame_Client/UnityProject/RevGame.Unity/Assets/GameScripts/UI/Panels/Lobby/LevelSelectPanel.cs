@@ -148,6 +148,17 @@ namespace RevGame.UI
         }
 #endif
 
+        /// <summary>向当前确认框借出已装配的章节标题与预览图，随选关页的资源租约一起结束。</summary>
+        internal (string title, Sprite picture) ChapterHeading(int chapter)
+        {
+            if (_chapters == null || chapter < 1 || chapter > _chapters.Length)
+            {
+                return default;
+            }
+            var card = _chapters[chapter - 1];
+            return (card.Status != null ? card.Title.text : null, card.Preview != null ? card.Preview.overrideSprite : null);
+        }
+
         /// <summary>点选章节后先显示存档状态，由二次确认提交进入请求。</summary>
         private void OnChapter(int chapter)
         {

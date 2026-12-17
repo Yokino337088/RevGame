@@ -36,18 +36,17 @@ namespace RevGame.Flow
                 return false;
             }
             var slot = _campaignCheckpoints.Read(chapter, CampaignIsolated);
+            var prompt = new ChapterEntryPrompt(chapter, slot.checkpoint?.round ?? 0, slot.damaged);
+            // 续档时保留“读取”和“重新开始”两个原动作。右上角关闭只撤销本次选择。
             if (slot.checkpoint != null)
             {
-                _campaignChoice = new GameConfirmation($"第 {chapter} 章有续档",
-                    $"已保存到第 {slot.checkpoint.round} 回合的备战开局。读取可从该回合继续。\n重新开始会在本章第 1 回合就绪后替换旧档。",
-                    "读取存档", "重新开始", () => EnterCampaign(chapter, slot), () => EnterBattle(chapter));
+                _campaignChoice = new GameConfirmation(prompt.Title, prompt.Message, prompt.Confirm, prompt.Cancel,
+                    () => EnterCampaign(chapter, slot), () => EnterBattle(chapter), layout: prompt.Layout);
             }
             else
             {
-                string detail = slot.damaged ? "本章存档无法读取。确认后从第 1 回合重新挑战。"
-                    : "本章没有待续存档。确认后从第 1 回合开始。";
-                _campaignChoice = new GameConfirmation($"挑战第 {chapter} 章？", detail, "开始挑战", "取消",
-                    () => EnterBattle(chapter));
+                _campaignChoice = new GameConfirmation(prompt.Title, prompt.Message, prompt.Confirm, prompt.Cancel,
+                    () => EnterBattle(chapter), layout: prompt.Layout);
             }
             return true;
         }

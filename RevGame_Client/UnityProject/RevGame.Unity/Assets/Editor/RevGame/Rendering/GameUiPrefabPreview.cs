@@ -172,10 +172,27 @@ namespace RevGame.Editor
         }
 
         /// <summary>在离屏副本中读取项目真实六章标题，示例状态只影响本次预览。</summary>
-        public static void PrepareChapters(GameObject root, bool progress)
+        public static void PrepareChapters(GameObject root, bool progress, int entryChapter, int entryRound)
         {
             var book = AssetDatabase.LoadAssetAtPath<StoryBook>("Assets/GameRes/Config/Story/StoryBook.asset");
-            root.GetComponent<LevelSelectPanel>().PreviewChapterArt(book, progress);
+            var levels = root.GetComponent<LevelSelectPanel>();
+            levels.PreviewChapterArt(book, progress);
+            if (entryChapter == 0)
+            {
+                return;
+            }
+            if (entryChapter < 1 || entryChapter > Consts.ChapterCount || entryRound < -1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(entryChapter), "请指定实际章节和合法的示例回合");
+            }
+            // 只在隔离预览画布上叠放现有通用弹窗，不加载关卡也不触碰存档。
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab");
+            var dialog = Object.Instantiate(prefab, root.transform.parent, false);
+            var rect = (RectTransform)dialog.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            dialog.GetComponent<GameMessageBoxPanel>().PreviewChapterEntry(levels, entryChapter, entryRound, entryRound == -1);
         }
 
         private void ShowOpening()
