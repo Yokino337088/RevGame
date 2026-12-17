@@ -649,6 +649,30 @@ internal static class GoKcpLoadProbe
             string duelId;
             // 同一探针可分别从两席验证开发入口，测试分支不提交任何棋步。
             var requester = testSeat == "white" ? white : black;
+            // 测试模式使用第二条 KCP 连接替换发起人的会话，覆盖创建结果迟到的窗口。
+            if (Environment.GetEnvironmentVariable("REVGO_DUEL_SWAP") == "1")
+            {
+                Check(testSeat == "black", "换连接注入须指定黑方测试席");
+                string originalRoom = requester.Room;
+                string savedToken = requester.Token;
+                int seat = requester.Side;
+                restored = Connect(scene, endpoint, rules, "rookie");
+                await WaitConnected(scene, restored);
+                SubmitBeforeReplacement(requester, force ? DuelAuthority.TestChallenge : DuelAuthority.Challenge).Coroutine();
+                await scene.TimerComponent.Net.WaitAsync(400);
+                await Hello(restored, savedToken);
+                await ReadRoom(restored, go.Sequence, go.StateHash.ToString());
+                Check(restored.Room == originalRoom && restored.Side == seat, "重连时原房间和座位不变");
+                await scene.TimerComponent.Net.WaitAsync(2100);
+                using var state = (G2C_GoSyncResponse)await restored.Session.Call(new C2G_GoSyncRequest());
+                using var other = (G2C_GoSyncResponse)await white.Session.Call(new C2G_GoSyncRequest());
+                using var replay = await AskDuel(restored, force ? DuelAuthority.TestChallenge : DuelAuthority.Challenge);
+                Console.WriteLine($"DUEL_SWAP room={originalRoom} seat={seat} sync={state.State.DuelId} peer={other.State.DuelId} retry={replay.DuelId} result={replay.ErrorCode}");
+                Check(!string.IsNullOrEmpty(state.State.DuelId) && state.State.DuelId == other.State.DuelId &&
+                    replay.ErrorCode == 0 && replay.DuelId == state.State.DuelId, "接管两端一致且重试未重复创建");
+                return;
+            }
+
             using (var open = await AskDuel(requester, force ? DuelAuthority.TestChallenge : DuelAuthority.Challenge))
             {
                 Check(open.ErrorCode == 0 && !string.IsNullOrEmpty(open.DuelId), force ? "空棋盘测试决斗" : "第 50 手劣势方单方发起决斗");
@@ -862,6 +886,21 @@ internal static class GoKcpLoadProbe
     }
 
     // 向真实 KCP 连接发送一次决斗请求。样本为 0 时只携带游标和意图。
+    /// <summary>旧连接可能被服务器关闭。最终以新连接与对手的权威状态判定，旧连接异常只记录类型。</summary>
+    private static async FTask SubmitBeforeReplacement(GoLoadPeer peer, int operation)
+    {
+        try
+        {
+            using var response = await AskDuel(peer, operation);
+            Console.WriteLine($"DUEL_OLD result={response.ErrorCode}");
+        }
+        catch (Exception error)
+        {
+            Console.WriteLine($"DUEL_OLD disconnected={error.GetType().Name}");
+        }
+    }
+
+
     private static async FTask<G2C_GoDuelResponse> AskDuel(GoLoadPeer peer, int operation, int afterFrame = 0, int inputSequence = 0, int input = 0, int hashFrame = 0, int hash = 0)
     {
         return (G2C_GoDuelResponse)await peer.Session.Call(new C2G_GoDuelRequest

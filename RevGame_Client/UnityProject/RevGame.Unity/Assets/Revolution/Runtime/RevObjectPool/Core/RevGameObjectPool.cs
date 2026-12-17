@@ -225,6 +225,8 @@ namespace Revolution
         private void OnTake(GameObject item)
         {
             // ★ OnPoolGet 先重置业务状态，再激活触发 OnEnable。
+            RevPooledMember member = item.GetComponent<RevPooledMember>();
+            long version = member != null ? member.BeginRent() : 0;
             Transform t = item.transform;
             if (_takeParent != null)
             {
@@ -239,9 +241,11 @@ namespace Revolution
                 if (active.IsValid() && item.scene != active) SceneManager.MoveGameObjectToScene(item, active);
             }
 
-            RevPooledMember member = item.GetComponent<RevPooledMember>();
-            if (member != null) member.NotifyPoolGet();
-            if (item != null)
+            if (member != null && member.RentVersion == version && member.PoolId == PoolId)
+            {
+                member.NotifyPoolGet();
+            }
+            if (item != null && member != null && member.RentVersion == version && member.PoolId == PoolId)
             {
                 item.SetActive(true);
             }

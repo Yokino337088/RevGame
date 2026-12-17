@@ -20,6 +20,12 @@
 
 迁移时先确认具体传输和权威节点。局域网房主封帧、中心服仲裁和客户端预测的责任不同。服务端出包、进程启动、外部通告和两台客户端完成同一局分别取证。
 
+## 在真实回包与重连之间注入延迟
+
+在本机 Debug 服务端设置 REVGO_DELAY_DUEL_REPLY=1。正式 KCP 探针用 REVGO_LOAD_ENDPOINT 指向该实例，同时设置 REVGO_DUEL_PROBE=1、REVGO_DUEL_TEST_PROBE=black 和 REVGO_DUEL_SWAP=1。先核对 held 和 resumed 的 sameRoom=True、replaced=True，才采信 DUEL_SWAP 中双方同步和重试取得的 ID。没有换代证据不能把偶然同步通过算作故障覆盖。
+
+RevGame 的实际结果说明，连接被替换不等于权威创建结果作废。先查房间运行身份、节点、局面序号和创建所有权。允许同房间接管已完成的权威结果，旧请求失去回复与后续操作权限。客户端用 pvp.late-push 验证回环 KCP 的真实握手状态在断开到 Poll 清理之间重投。比较 before 与 after，确认通知已发生且原会话仍在窗口内。
+
 ## 复核来源
 
 RevGame 本地代码 `cbfd92e7`，Wiki 快照 `4c89d54`。先按文中的文件或符号查本地对应版本。以下链接供追溯，案例中的平台、数字和业务约束只适用于原项目。

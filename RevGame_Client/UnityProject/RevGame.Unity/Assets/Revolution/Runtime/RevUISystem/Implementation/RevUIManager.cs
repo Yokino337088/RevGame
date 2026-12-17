@@ -228,6 +228,7 @@ namespace Revolution
                     InvokeAll(callbacks, null);
                     return null;
                 }
+                RevPanelLifetime delivery = opened.CaptureLifetime();
                 BringToTop(opened);
                 if (data != null)
                 {
@@ -237,10 +238,16 @@ namespace Revolution
                 {
                     opened.RefreshView();
                 }
+                if (!delivery.IsCurrent)
+                {
+                    FinishTicket(ticket, RevUIOpenStatus.Cancelled, "closed-during-refresh");
+                    InvokeAll(callbacks, null);
+                    return null;
+                }
                 ticket.FirstScreenReady = true;
                 ticket.ResourceDisposition = "Panel";
                 FinishTicket(ticket, RevUIOpenStatus.Succeeded, "already-open");
-                InvokeAll(callbacks, opened);
+                InvokeAll(callbacks, opened, delivery);
                 return opened;
             }
 
@@ -1243,8 +1250,10 @@ namespace Revolution
                 _loading.Remove(request.Meta.Key);
             }
             RevTimer.CancelAllOf(request);
+            // 票据完成会同步唤醒等待者，必须在它关闭或重新打开页面前记录代次。
+            RevPanelLifetime delivery = panel != null ? panel.CaptureLifetime() : default;
             FinishTicket(request.Ticket, status, reason);
-            InvokeAll(request.Callbacks, panel);
+            InvokeAll(request.Callbacks, panel, delivery);
         }
 
         /// <summary>退出、根节点更换等全局清理，释放在途候选的引用和回调。</summary>
@@ -1332,7 +1341,7 @@ namespace Revolution
         }
 
         /// <summary>隔离每个旧 API 等待者的回调错误，并清掉引用。</summary>
-        private static void InvokeAll(List<Action<RevUIPanel>> callbacks, RevUIPanel panel)
+        private static void InvokeAll(List<Action<RevUIPanel>> callbacks, RevUIPanel panel, RevPanelLifetime delivery = default)
         {
             if (callbacks == null) return;
 
@@ -1341,7 +1350,13 @@ namespace Revolution
                 if (callbacks[i] == null) continue;
 
                 // 隔离：一个业务回调抛异常，不该影响其它等待者
-                try { callbacks[i](panel); }
+                // 前一个回调也可能同步切页，逐一复核。过期等待者按原有失败约定完成，不能悬挂。
+                bool stale = !ReferenceEquals(panel, null) && !delivery.IsCurrent;
+                if (stale)
+                {
+                    RevLifetimeDiagnostics.RejectUi();
+                }
+                try { callbacks[i](stale ? null : panel); }
                 catch (Exception e) { RevUILog.Error($"打开回调抛异常（已隔离）：{e}"); }
             }
 

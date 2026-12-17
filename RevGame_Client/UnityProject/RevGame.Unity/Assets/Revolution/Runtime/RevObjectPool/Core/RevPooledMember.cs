@@ -32,6 +32,16 @@ namespace Revolution
     {
         private static readonly IRevPoolable[] Empty = new IRevPoolable[0];
 
+        /// <summary>奇数表示已借出，偶数表示归还中或空闲。代次随实例保留。</summary>
+        internal long RentVersion { get; private set; }
+
+        /// <summary>在改变父节点或触发用户回调前进入新代次。</summary>
+        internal long BeginRent()
+        {
+            RentVersion = (RentVersion + 1) | 1L;
+            return RentVersion;
+        }
+
         private int _poolId;
         private IRevPoolable[] _poolables;
 
@@ -55,6 +65,7 @@ namespace Revolution
         /// <summary>取出时回调仍存活的组件（由池调用）。</summary>
         internal void NotifyPoolGet()
         {
+            long version = RentVersion;
             IRevPoolable[] list = _poolables;
             if (list == null) return;
 
@@ -67,6 +78,10 @@ namespace Revolution
                 }
                 try
                 {
+                    if (version != RentVersion || _poolId == 0)
+                    {
+                        return;
+                    }
                     list[i].OnPoolGet();
                 }
                 catch (System.Exception e)
@@ -80,6 +95,8 @@ namespace Revolution
         /// <summary>归还时在对象失活前回调仍存活的组件（由池调用）。</summary>
         internal void NotifyPoolReturn()
         {
+            // 先撤销外部凭证，再允许归还回调同步重入。
+            RentVersion = (RentVersion & ~1L) + 2;
             IRevPoolable[] list = _poolables;
             if (list == null) return;
 

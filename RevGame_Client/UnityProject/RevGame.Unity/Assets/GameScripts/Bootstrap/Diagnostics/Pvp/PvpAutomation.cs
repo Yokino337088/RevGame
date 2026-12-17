@@ -130,6 +130,12 @@ namespace RevGame.Pvp
             }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.kcp-opponent-state", "读取独立KCP对手协议、序号和指纹", Empty,
                 _ => _kcpOpponent == null ? (object)new Dictionary<string, object> { ["running"] = false } : _kcpOpponent.State(), readOnly: true, owner: Owner);
+#if UNITY_EDITOR
+            // 验证真实握手和断线窗口，专用服务未启动时返回失败。
+            RevRuntimeAutomation.Register("pvp.late-push", "本机 KCP 断开后重投同一连接的历史握手快照", Empty,
+                _ => new FantasyGoTransport.LatePushProbe(), owner: Owner);
+#endif
+
             RevRuntimeAutomation.Register("pvp.drop-socket", "开发态释放当前真实Fantasy Session和Socket，保留棋谱供正式连接入口恢复", Empty,
                 _ => Result(FantasyGoTransport.Active != null && FantasyGoTransport.Active.DropSocketForCheck(), "真实Socket断开请求"), owner: Owner);
             RevRuntimeAutomation.Register("pvp.enter", "从大厅经正式GameFlow进入九路围棋；需等待过场完成再操作", Empty, _ =>

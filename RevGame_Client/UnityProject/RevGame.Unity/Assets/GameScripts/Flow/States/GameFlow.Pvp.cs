@@ -166,21 +166,38 @@ namespace RevGame.Flow
             EnterPvpDuelAsync();
         }
 
-        // GameFlow 保留旧棋盘域和连接，依次打开选角、显示真实预加载、等待权威放行。
+        /// <summary>本次交接是否仍持有切场锁，与连接是否已重建分别判断。</summary>
+        private int _duelTransition;
+
+        /// <summary>保留旧棋盘域和连接，异步返回后按切场身份、对局代次和决斗号核对写入权。</summary>
         private async void EnterPvpDuelAsync()
         {
             var service = RevServices.GetRequired<PvpService>();
             string duelId = service.DuelId;
+            int transition = ++_duelTransition;
+            int generation = service.DuelGeneration;
+            // 退出先撤销交接。同号重连的旧请求仍可清理自己持有的过场，但不能中止新决斗。
+            bool OwnsTransition() => !_disposed && transition == _duelTransition && Screen == GameScreen.Pvp;
+            bool SameDuel() => OwnsTransition() && generation == service.DuelGeneration && service.DuelId == duelId;
+            bool Preparing() => SameDuel() && !service.DuelPreparationFailed;
             bool completed = false;
             GameSpriteAtlasService.ScopedAtlasLease atlas = null;
             try
             {
                 atlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas("DuelPrep");
                 await atlas.WaitReadyAsync();
+                if (!Preparing())
+                {
+                    return;
+                }
                 ThrowIfDisposed();
                 // 收掉旧棋盘的面板、弹窗与通知，保留 PvP 域的连接和权威准备时钟。
                 RevUI.Close<PvpPanel>();
                 var select = await RevUI.OpenAsync<DuelSelectPanel, DuelPrepViewData>(DuelViewData(service));
+                if (!Preparing())
+                {
+                    return;
+                }
                 if (select == null)
                 {
                     throw new InvalidOperationException("决斗选角面板加载失败。");
@@ -188,16 +205,20 @@ namespace RevGame.Flow
                 _duelPreparationPanel = select;
                 _duelPainted = default;
                 service.ShowDuelSelection();
-                while (DuelStillPreparing(service, duelId) &&
+                while (Preparing() &&
                     (service.DuelPrep == null || service.DuelPrep.phase <= DuelPrepPhase.Choosing))
                 {
                     await RevTask.Yield();
                 }
-                if (!DuelStillPreparing(service, duelId))
+                if (!Preparing())
                 {
                     return;
                 }
                 var loading = await RevUI.OpenAsync<DuelLoadingPanel, DuelPrepViewData>(DuelViewData(service));
+                if (!Preparing())
+                {
+                    return;
+                }
                 if (loading == null)
                 {
                     throw new InvalidOperationException("决斗加载面板加载失败。");
@@ -209,28 +230,41 @@ namespace RevGame.Flow
                 _duelHudAtlas = atlases.AcquireScopedAtlas("DuelHud");
                 _duelDefeatAtlas = atlases.AcquireScopedAtlas("PvpDefeat");
                 await _duelHudAtlas.WaitReadyAsync();
+                if (!Preparing())
+                {
+                    return;
+                }
                 await _duelDefeatAtlas.WaitReadyAsync();
                 ThrowIfDisposed();
-                if (!DuelStillPreparing(service, duelId))
+                if (!Preparing())
                 {
                     return;
                 }
                 // 先准备真正的 Unity 场景。不到预加载完成的门禁回调，任何帧都不能上报 100%。
-                await RevScene.LoadWhenReadyAsync(DuelSceneName, value => service.ReportDuelSceneProgress(Mathf.FloorToInt(value * 99f)),
-                    () => WaitForDuelActivation(service, duelId), minSeconds: .55f);
+                await RevScene.LoadWithGateAsync(DuelSceneName, value =>
+                {
+                    if (Preparing())
+                    {
+                        service.ReportDuelSceneProgress(Mathf.FloorToInt(value * 99f));
+                    }
+                }, token => WaitForDuelActivation(service, Preparing, token), _flowCancellation.Token, minSeconds: .55f);
                 ThrowIfDisposed();
-                if (RevScene.CurrentName != DuelSceneName || !DuelStillPreparing(service, duelId))
+                if (RevScene.CurrentName != DuelSceneName || !Preparing())
                 {
                     return;
                 }
                 var view = UnityEngine.Object.FindObjectOfType<PvpDuelView>();
                 var hud = await RevUI.OpenAsync<DuelHudPanel>();
+                if (!Preparing())
+                {
+                    return;
+                }
                 ThrowIfDisposed();
                 if (view == null || hud == null)
                 {
                     throw new InvalidOperationException("决斗场景或 HUD 尚未就绪。");
                 }
-                if (!DuelStillPreparing(service, duelId))
+                if (!Preparing())
                 {
                     return;
                 }
@@ -238,45 +272,59 @@ namespace RevGame.Flow
                 service.MarkDuelSceneReady();
                 double deadline = Time.realtimeSinceStartupAsDouble + DuelPreparation.StageTimeoutMs / 1000.0;
                 // 激活后仍保留原 Ready 屏障，直到双端场景对象已可用才移开遮挡。
-                while (!service.DuelBothReady && DuelStillPreparing(service, duelId) && Time.realtimeSinceStartupAsDouble < deadline)
+                while (!service.DuelBothReady && Preparing() && Time.realtimeSinceStartupAsDouble < deadline)
                 {
                     await RevTask.Yield();
                 }
-                completed = service.DuelBothReady && DuelStillPreparing(service, duelId);
+                completed = service.DuelBothReady && Preparing();
             }
             catch (Exception error)
             {
+                if (!SameDuel())
+                {
+                    return;
+                }
                 LastError = error.Message;
                 service.SetDuelError(error.Message);
-                service.AbortDuelPreparation();
                 RevLog.Exception(error, "决斗切场失败", "Pvp");
             }
             finally
             {
-                if (!completed && service.DuelId == duelId)
+                try
                 {
-                    service.AbortDuelPreparation();
+                    if (!completed && SameDuel())
+                    {
+                        service.AbortDuelPreparation();
+                    }
+                    if (OwnsTransition())
+                    {
+                        if (!completed)
+                        {
+                            CloseDuelHud();
+                        }
+                        _duelPreparationPanel = null;
+                        RevUI.Close<DuelSelectPanel>();
+                        RevUI.Close<DuelLoadingPanel>();
+                        double deadline = Time.realtimeSinceStartupAsDouble + 1;
+                        while (OwnsTransition() && (RevUI.Get<DuelSelectPanel>() != null || RevUI.Get<DuelLoadingPanel>() != null)
+                            && Time.realtimeSinceStartupAsDouble < deadline)
+                        {
+                            await RevTask.Yield();
+                        }
+                    }
                 }
-                if (!completed)
+                finally
                 {
-                    CloseDuelHud();
-                }
-                _duelPreparationPanel = null;
-                RevUI.Close<DuelSelectPanel>();
-                RevUI.Close<DuelLoadingPanel>();
-                // 收完两张面板的淡出才归还图集，避免退场尾帧的立绘变白。
-                double deadline = Time.realtimeSinceStartupAsDouble + 1;
-                while ((RevUI.Get<DuelSelectPanel>() != null || RevUI.Get<DuelLoadingPanel>() != null) &&
-                    Time.realtimeSinceStartupAsDouble < deadline)
-                {
-                    await RevTask.Yield();
-                }
-                atlas?.Dispose();
-                IsTransitioning = false;
-                if (!completed && Screen == GameScreen.Pvp &&
-                    (service.DuelId.Length == 0 || service.DuelId == duelId))
-                {
-                    ReturnHome();
+                    // 私有图集必须归还。只有原交接仍有效时才释放互斥，旧错误不能把已恢复的新局送回大厅。
+                    atlas?.Dispose();
+                    if (OwnsTransition())
+                    {
+                        IsTransitioning = false;
+                        if (!completed && generation == service.DuelGeneration && (SameDuel() || service.DuelId.Length == 0))
+                        {
+                            ReturnHome();
+                        }
+                    }
                 }
             }
         }
@@ -292,23 +340,21 @@ namespace RevGame.Flow
         }
 
         // 门禁只等待网络状态，不请求新的 Unity AsyncOperation；否则挂起的加载队列无法继续。
-        private async RevTask<bool> WaitForDuelActivation(PvpService service, string duelId)
+        private async RevTask<bool> WaitForDuelActivation(PvpService service, Func<bool> preparing, RevCancellationToken token)
         {
+            if (token.IsCancelled || !preparing())
+            {
+                return false;
+            }
             service.ReportDuelSceneProgress(100);
-            while (DuelStillPreparing(service, duelId) && service.DuelPrep?.phase != DuelPrepPhase.Released)
+            while (!token.IsCancelled && preparing() && service.DuelPrep?.phase != DuelPrepPhase.Released)
             {
                 await RevTask.Yield();
             }
-            return DuelStillPreparing(service, duelId) && service.DuelPrep?.phase == DuelPrepPhase.Released;
+            return !token.IsCancelled && preparing() && service.DuelPrep?.phase == DuelPrepPhase.Released;
         }
 
-        // 阶段和决斗号都匹配时才允许异步链继续，拒绝晚到的旧局回包。
-        private static bool DuelStillPreparing(PvpService service, string duelId)
-        {
-            return service.DuelId == duelId && !service.DuelPreparationFailed;
-        }
-
-        // 生成准备页快照。两席共用固定阵容，面板只读取确认许可和当前业务状态。
+        /// <summary>取当前对局的选角与加载展示数据。</summary>
         private static DuelPrepViewData DuelViewData(PvpService service)
         {
             return new DuelPrepViewData
@@ -359,8 +405,8 @@ namespace RevGame.Flow
             {
                 if (!completed && invitation != null)
                 {
-                    var service = RevServices.GetRequired<PvpService>();
-                    if (ReferenceEquals(service.Lan, invitation))
+                    var service = RevServices.Get<PvpService>();
+                    if (service != null && ReferenceEquals(service.Lan, invitation))
                     {
                         service.Dispose();
                     }

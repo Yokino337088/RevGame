@@ -68,6 +68,88 @@ namespace RevGame.Pvp.Networking
         internal bool CanRequestSync => Connected && _session != null && !_session.IsDisposed;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+#if UNITY_EDITOR
+        /// <summary>仅在本机空闲时建立独立 KCP 连接，断开后在下一次 Poll 前递交保留的真实握手快照。</summary>
+        internal sealed class LatePushProbe : Revolution.RevRuntimeOperation
+        {
+            /// <summary>独占本次测试的传输实例，不复用玩家的会话。</summary>
+            private readonly FantasyGoTransport _probe = new FantasyGoTransport();
+            /// <summary>已确认身份的真实握手回执，复制后才允许跨释放点使用。</summary>
+            private GoRelayState _saved;
+            /// <summary>业务侧收到的消息总数，第二份为演练的迟到消息。</summary>
+            private int _deliveries;
+            /// <summary>连接或握手失败时立即结束，不能将未连通误判为保护生效。</summary>
+            private string _error;
+
+            /// <summary>只连接本机专项端口，未开放时按真实超时返回。</summary>
+            internal LatePushProbe()
+            {
+                if (Active != null)
+                {
+                    throw new InvalidOperationException("请先退出原联机对局");
+                }
+                _probe.StateReceived += Observe;
+                _probe.Error += OnError;
+                _probe.Connect("127.0.0.1", 24279, "迟到推送验收", "{\"komiHalfPoints\":15,\"reconnectWindowSeconds\":90,\"matchTimeoutSeconds\":60}");
+            }
+
+            /// <summary>保留第一份确认快照，后续只统计真实分发次数。</summary>
+            private void Observe(GoRelayState state, bool confirmed)
+            {
+                _deliveries++;
+                if (confirmed)
+                {
+                    _saved = state.DeepCopy();
+                }
+            }
+
+            /// <summary>记下本轮传输失败的原因。</summary>
+            private void OnError(string reason)
+            {
+                _error = reason;
+            }
+
+            /// <summary>在真实断开和延迟释放之间注入同一 Session 的旧消息，检查接收计数。</summary>
+            public override bool Tick()
+            {
+                _probe.Poll();
+                if (_error != null)
+                {
+                    Success = false;
+                    Message = _error;
+                    return true;
+                }
+                if (!_probe.Connected || _saved == null)
+                {
+                    return false;
+                }
+                Session session = _probe._session;
+                int generation = _probe._generation;
+                int before = _deliveries;
+                _probe.DropSocketForCheck();
+                // 部分平台断开通知晚一帧，显式触发同一失败入口以固定注入窗口。
+                bool notified = generation != _probe._generation;
+                if (!notified)
+                {
+                    _probe.Fail(generation, "验收连接已断开");
+                }
+                _probe.Receive(session, _saved);
+                Result = new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["before"] = before, ["after"] = _deliveries, ["socketNotified"] = notified,
+                    ["deferred"] = _probe._deferredFailure != null, ["sameSession"] = _probe._session == session
+                };
+                return true;
+            }
+
+            /// <summary>收回测试连接，取消和异常共用同一出口。</summary>
+            public override void Dispose()
+            {
+                _probe.Dispose();
+            }
+        }
+#endif
+
         /// <summary>开发态断网夹具：释放真实Session及Socket，保留Service持有的棋谱与恢复令牌。</summary>
         internal bool DropSocketForCheck()
         {
@@ -374,7 +456,8 @@ namespace RevGame.Pvp.Networking
         /// <summary>只转发属于当前会话的服务端推送，旧连接上的状态不交给业务层。</summary>
         internal void Receive(Session session, GoRelayState state)
         {
-            if (_session == session && !_disposed)
+            // Fail 先撤销代次，Poll 才能安全销毁底层对象。期间同一引用也不能再交付推送。
+            if (!_disposed && _deferredFailure == null && session != null && !session.IsDisposed && _session == session)
             {
                 Receive(state);
             }

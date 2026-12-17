@@ -129,10 +129,12 @@ namespace RevGame.Pvp
                 return;
             }
 
+            // 同名面板可被缓存复用，保存返回时只能刷新原来的那次打开。
+            var lifetime = CaptureLifetime();
             var pending = service.ConfigureSavedAgent(key, enable ? _model.text : service.AgentSettings.Model, enable);
             RefreshView();
             await pending;
-            if (this == null || !IsOpened)
+            if (!lifetime.IsCurrent)
             {
                 return;
             }

@@ -160,8 +160,18 @@ namespace RevGame.Flow
         /// <summary>跨整个加载及淡出期间的互斥锁。战斗Logic据此暂停Tick，防止准备增益被遮罩吃掉。</summary>
         public bool IsTransitioning
         {
-            get; private set;
+            get => _transitioning;
+            private set
+            {
+                if (value)
+                {
+                    ++_failureRequest;
+                }
+                _transitioning = value;
+            }
         }
+        /// <summary>仅由过场属性更新的互斥状态。</summary>
+        private bool _transitioning;
         /// <summary>同场景切页没有场景加载锁，必须另查当前首页或选关的开窗交付。</summary>
         internal bool MenuReady => (Screen != GameScreen.Home && Screen != GameScreen.LevelSelect)
             || (_activePresentation != null && _activePresentation.MenuReady(Screen));
@@ -210,6 +220,8 @@ namespace RevGame.Flow
 
         /// <summary>当前接管业务画面的场景表现对象；场景交接前按旧状态使用。</summary>
         private GamePresentation _activePresentation;
+        /// <summary>错误遮挡的请求代次。新交接或新提示先撤销旧请求的写入权。</summary>
+        private int _failureRequest;
         /// <summary>本次交接已完成的分段工作量，范围 0~1，供诊断和面板读取。</summary>
         public float LoadProgress
         {
@@ -582,28 +594,14 @@ namespace RevGame.Flow
             await plan.RunAsync(_flowCancellation.Token);
         }
         /// <summary>连续通章不重载场景；背景失败仍走既有错误面板和返回流程，而非留在冻结的棋盘上。</summary>
-        public async void ShowChapterBackgroundFailure(string reason)
+        public void ShowChapterBackgroundFailure(string reason)
         {
             if (_disposed || IsTransitioning || Screen != GameScreen.Battle)
             {
                 return;
             }
             LastError = "章节背景失败：" + reason;
-            try
-            {
-                // 错误界面需要异步打开，随后还要检查场景是否已切走，避免旧章节的报错盖住新界面。
-                LoadingPanel panel = await RevUI.OpenAsync<LoadingPanel>();
-
-                if (_disposed || IsTransitioning || Screen != GameScreen.Battle)
-                {
-                    return;
-                }
-                _loading = panel;
-                RevScope.Detach(panel);
-                panel.ResetCover();
-                panel.SetData(new LoadingPanel.ProgressData(0f, "背景未就绪", LastError));
-            }
-            catch (Exception error) { RevLog.Exception(error, "章节背景错误面板打开失败", "RevGame"); }
+            ShowStoryFailureAsync(LastError, "背景未就绪");
         }
         /// <summary>只在过场失败后可用。回退同样通过RevScene和资源屏障，不直接删UI或重初始化框架。</summary>
         public void DismissLoadingFailure()

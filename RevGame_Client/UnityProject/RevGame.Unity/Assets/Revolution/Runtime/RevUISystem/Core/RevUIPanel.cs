@@ -35,6 +35,25 @@ using UnityEngine;
 
 namespace Revolution
 {
+    /// <summary>面板本次打开的凭证。即使同一实例关闭后立即复用，旧等待者也没有交付权限。</summary>
+    public readonly struct RevPanelLifetime
+    {
+        /// <summary>捕获时的面板对象，仅与本次版本配对使用。</summary>
+        private readonly RevUIPanel _panel;
+        /// <summary>打开和关闭都会更新版本，防止引用相同的两次打开混淆。</summary>
+        private readonly int _version;
+
+        /// <summary>在发起异步操作前记录当前面板版本。</summary>
+        internal RevPanelLifetime(RevUIPanel panel)
+        {
+            _panel = panel;
+            _version = panel.LifetimeVersion;
+        }
+
+        /// <summary>回调提交前检查面板仍处于同一次打开。</summary>
+        public bool IsCurrent => _panel != null && _panel.IsOpened && _panel.LifetimeVersion == _version;
+    }
+
     /// <summary>面板基类：所有界面都继承它（无数据的面板直接继承这个，有数据的继承 <see cref="RevUIPanel{TData}"/>）</summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(RectTransform))]
@@ -67,6 +86,9 @@ namespace Revolution
 
         // 宿主关闭/复用时失效，异步 Part 创建不能跨越一次打开生命周期。
         internal int LifetimeVersion { get; private set; }
+
+        /// <summary>捕获当前开窗生命周期，不分配托管对象。</summary>
+        public RevPanelLifetime CaptureLifetime() => new RevPanelLifetime(this);
         private bool _released;
         /// <summary>本次关闭是否已通知业务。退域可抢在动画完成前收尾，OnClose 只执行一次。</summary>
         private bool _closeNotified;

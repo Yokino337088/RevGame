@@ -58,6 +58,29 @@ using System;
 
 namespace Revolution
 {
+    /// <summary>当前脚本域主线程的异常路径计数。只在开发态记录，不扫描对象或保存参数。</summary>
+    public static class RevLifetimeDiagnostics
+    {
+        /// <summary>开窗完成期间被前序回调作废的交付次数。</summary>
+        public static int StaleUi { get; private set; }
+        /// <summary>旧借用凭证被拒绝的次数。</summary>
+        public static int StalePool { get; private set; }
+        /// <summary>场景门禁因超时被撤销的次数。</summary>
+        public static int GateTimeouts { get; private set; }
+
+        /// <summary>旧界面回调只能获得空结果。</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD"), System.Diagnostics.Conditional("REV_AUTOMATION")]
+        internal static void RejectUi() => StaleUi++;
+
+        /// <summary>原借用已结束，禁止操作后来借出的实例。</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD"), System.Diagnostics.Conditional("REV_AUTOMATION")]
+        internal static void RejectPool() => StalePool++;
+
+        /// <summary>只在门禁真实超时时增加，不把主动取消计入超时。</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD"), System.Diagnostics.Conditional("REV_AUTOMATION")]
+        internal static void GateTimeout() => GateTimeouts++;
+    }
+
     /// <summary>作用域门面：进入 / 退出一个域，查询当前域，暂停整个域的每帧逻辑，诊断。</summary>
     public static class RevScope
     {

@@ -54,6 +54,12 @@ namespace RevGame.Bootstrap
                 Empty, _ => RevServices.GetRequired<GameFlow>().ChapterPassageState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("story.campaign-preferences-check", "用临时键核对章间转场范围、首回合对白资格和重放设置保存",
                 Empty, _ => StoryProgress.CheckCampaignStoryPreferences(), owner: Owner);
+            // 诊断只读主线程计数，业务循环不扫描对象、不分配报告。
+            RevRuntimeAutomation.Register("game.lifetime.state", "读取作用域、过期 UI 与借用、门禁超时和资源计数",
+                Empty, _ => LifetimeState(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("game.lifetime.check", "隔离对象池 ABA、借出重入和提前结案测试",
+                Empty, _ => CheckLifetime(), owner: Owner);
+
             RevRuntimeAutomation.Register("game.snapshot", "只读当前流程、模拟帧、隔离标记和本模式的真实业务摘要",
                 Empty, _ => GameSnapshot(), readOnly: true, owner: Owner);
             const string roundSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1},\"round\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"chapter\",\"round\"],\"additionalProperties\":false}";
@@ -121,6 +127,77 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("tutorial.finish", "完成实操后进入第一章", Empty, _ => Accepted(RevServices.GetRequired<GameFlow>().CompleteTutorial()), owner: Owner);
             RevRuntimeAutomation.Register("story.preview", "原地预览对白与篇章背景，不更改战役或存档", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"additionalProperties\":false}", json =>
                 Accepted(RevServices.GetRequired<GameFlow>().PreviewStoryForTest(JsonUtility.FromJson<PreviewArgs>(json).id)), owner: Owner);
+        }
+
+        /// <summary>只在明确查询时汇总，计数随脚本域重建清零。</summary>
+        private static object LifetimeState()
+        {
+            GameFlow flow = RevServices.GetRequired<GameFlow>();
+            return new Dictionary<string, object>
+            {
+                ["scope"] = RevScope.CurrentName,
+                ["staleUi"] = RevLifetimeDiagnostics.StaleUi,
+                ["stalePool"] = RevLifetimeDiagnostics.StalePool,
+                ["gateTimeouts"] = RevLifetimeDiagnostics.GateTimeouts,
+                ["cached"] = RevResManager.CachedCount,
+                ["unused"] = RevResManager.UnusedCount,
+                ["transitioning"] = flow.IsTransitioning,
+                ["menuReady"] = flow.MenuReady,
+                ["duelGeneration"] = RevServices.Get<RevGame.Pvp.PvpService>()?.DuelGeneration ?? 0
+            };
+        }
+
+        /// <summary>使用独立临时实例和交接追踪器制造重入，不能切换玩家场景或清空其它对象池。</summary>
+        private static object CheckLifetime()
+        {
+            var prefab = new GameObject("LifetimeCheck");
+            prefab.SetActive(false);
+            try
+            {
+                GameObject first = RevPool.Get(prefab);
+                RevPoolLease old = RevPool.CaptureLease(first);
+                bool returned = old.TryReturn(0);
+                GameObject second = RevPool.Get(prefab);
+                RevPoolLease current = RevPool.CaptureLease(second);
+                bool protectedReuse = first == second && returned && !old.TryReturn(0) && current.IsCurrent;
+                bool released = current.TryReturn(0);
+
+                // 取出回调内立即归还。同一实例不能同时交给外层和空闲池。
+                RevPoolCore<object> local = null;
+                local = new RevPoolCore<object>("LifetimeProbe", 1, () => new object(), null, value => local.Return(value));
+                bool reentry = local.Get() == null && local.IdleCount == 1 && local.ActiveCount == 0;
+
+                // 原交接在覆盖回调内被提前结案，私有清理仍执行，不能再发布旧状态。
+                var tracker = new RevSceneHandoffTracker();
+                int published = 0;
+                int cleaned = 0;
+                RevSceneHandoffExecution.Start(tracker, new RevSceneHandoffPlan
+                {
+                    TargetScene = RevScene.CurrentName,
+                    ReadActualState = () => "fixture",
+                    Cover = handoff =>
+                    {
+                        tracker.TryComplete(handoff, RevSceneHandoffStatus.Cancelled, "fixture", true);
+                        return RevTask.Completed;
+                    },
+                    Cleanup = _ =>
+                    {
+                        cleaned++;
+                        return RevTask.Completed;
+                    },
+                    BeforePublish = (_, status) => published++
+                });
+                return new Dictionary<string, object>
+                {
+                    ["reuse"] = protectedReuse, ["released"] = released, ["reentry"] = reentry,
+                    ["oldPublications"] = published, ["cleaned"] = cleaned
+                };
+            }
+            finally
+            {
+                RevPool.DestroyPool(prefab);
+                Object.Destroy(prefab);
+            }
         }
 
         /// <summary>在 Unity 主线程一次读取实际流程和当前玩法。观察空场景时不创建服务或修改选择。</summary>

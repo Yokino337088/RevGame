@@ -797,6 +797,14 @@ namespace RevGame.Bootstrap
             RegisterCommand("RevGame/退出游戏", "与首页退出按钮一致；结束本次Play或Player", args => ClickPlayerButton("HomePanel/btnQuit"));
             RegisterCommand("RevGame/玩家操作目录", "只读：当前版本全部人工动作与GM映射", args =>
                 "首页/选关/回家=打开选关,进入战斗,返回主界面；六张手牌=选牌,落子,刷新手牌；眼石=选择眼石,点格子；移动/换位=点棋盘；长按=攻击范围,收起攻击范围；开战/跳过/继续/三选一=开始战斗,跳过,下一回合,选奖励；PvP/退出/加载失败=玩家对战,退出游戏,故障返回；真实按钮=点击 面板名/节点名；状态=流程状态,手牌,棋子,落点,奖励");
+            RegisterAction("RevGame/生命周期状态", "按需读取作用域、失效回调和资源计数", "game.lifetime.state");
+            RegisterAction("RevGame/生命周期检查", "用独立的池和交接器检查重入与提前结案", "game.lifetime.check");
+#if UNITY_EDITOR
+            RegisterAction("RevGame/领主外观失败一次", "只在无尽隔离局注入一次配置交付失败", "endless.art-fault");
+            RegisterAction("RevGame/领主外观状态", "读取领主外观和租约状态", "endless.art-state");
+            RegisterAction("RevGame/断线迟到推送", "仅空闲本机 KCP 24279，断线与清理之间重投握手状态", "pvp.late-push");
+#endif
+
             RegisterAction("RevGame/状态快照", "只读 JSON：观察当前画面、模拟帧、隔离会话和玩法状态，供自动化选择下一步", "game.snapshot");
             RegisterCommand("RevGame/流程状态", "只读JSON：请求accepted后等待transitioning=false并核对screen/blocked/error", args =>
             {

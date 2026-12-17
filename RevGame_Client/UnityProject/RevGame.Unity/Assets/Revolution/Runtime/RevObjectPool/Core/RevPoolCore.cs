@@ -60,6 +60,8 @@ namespace Revolution
         // 延迟回收队列 + 对应的引用相等集合：延迟期间重复归还也要拦（否则同一实例会同时躺在延迟队列和空闲列表）
         private readonly List<DelayEntry> _delaying = new List<DelayEntry>();
         private readonly HashSet<T> _delayingSet = new HashSet<T>(ReferenceComparer.Instance);
+        /// <summary>当前嵌套取出栈，归还时清空对应槽。复用容量，不给每次取出创建对象。</summary>
+        private readonly List<T> _taking = new List<T>(1);
         private readonly HashSet<T> _activeSet = new HashSet<T>(ReferenceComparer.Instance);
         private readonly HashSet<T> _returningSet = new HashSet<T>(ReferenceComparer.Instance);
 
@@ -143,11 +145,25 @@ namespace Revolution
             return Take(created);
         }
 
-        /// <summary>先登记借出再执行取用回调，回调销毁对象时同步剔除记录并返回空。</summary>
+        /// <summary>只有取用回调没有同步归还这次借用，才把实例交给调用方。</summary>
         private T Take(T item)
         {
             _activeSet.Add(item);
-            _onTake?.Invoke(item);
+            int slot = _taking.Count;
+            _taking.Add(item);
+            try
+            {
+                _onTake?.Invoke(item);
+                if (ReferenceEquals(_taking[slot], null))
+                {
+                    // 可能已经回收又借给内层调用，外层不可再交付或移除内层的活跃记录。
+                    return null;
+                }
+            }
+            finally
+            {
+                _taking.RemoveAt(slot);
+            }
             if (_isAlive(item))
             {
                 return item;
@@ -202,6 +218,15 @@ namespace Revolution
             // 归还时框架会调用业务的 OnPoolReturn 来清状态。这个业务回调也可能再次调用 Return（例如清理函数间接触发了回收）。
             // 此时对象还在“借出中”集合里，也还没进入空闲或延迟队列；如果不额外标记“正在归还”，第二次 Return 就会再清一次、再入池一次，
             // 最后同一个对象可能被 Get 两次发给不同业务方。先加入 _returningSet，直到回调结束后再移除，专门挡住这类递归归还。
+            // 只有借出回调重入归还时才有待交付的槽，正常归还不扫描活跃对象。
+            for (int i = _taking.Count - 1; i >= 0; --i)
+            {
+                if (ReferenceEquals(_taking[i], item))
+                {
+                    _taking[i] = null;
+                    break;
+                }
+            }
             _returningSet.Add(item);
             try { _onPut?.Invoke(item); }        // 业务清理 / 失活 / 挂回池节点
             finally { _returningSet.Remove(item); }
@@ -291,6 +316,10 @@ namespace Revolution
         {
             if (_activeSet.Count == 0) return 0;
 
+            for (int i = 0; i < _taking.Count; ++i)
+            {
+                _taking[i] = null;
+            }
             var active = new List<T>(_activeSet);
             _activeSet.Clear();
             int removed = 0;

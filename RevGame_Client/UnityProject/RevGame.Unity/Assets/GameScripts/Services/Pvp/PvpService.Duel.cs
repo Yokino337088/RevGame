@@ -97,6 +97,8 @@ namespace RevGame.Pvp
         private double _duelChallengeUntil;
         // 当前决斗标识。空串表示仍在围棋或已经退场。
         public string DuelId { get; private set; } = "";
+        /// <summary>断线重建可能沿用决斗号，销毁旧副本时额外递增本机代次。</summary>
+        internal int DuelGeneration { get; private set; }
         // 切场、插件或指纹错误，场景 HUD 可直接展示。
         public string DuelError { get; private set; } = "";
         // 本端最近已执行的快照；未创建副本时返回空值。
@@ -772,6 +774,8 @@ namespace RevGame.Pvp
         // 离开或换连接时清空决斗状态，成对释放权威和本端副本。
         private void ResetDuel()
         {
+            // 先收回等待者的权限，再归还原生副本和准备数据。
+            ++DuelGeneration;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             DuelLastAttackIntentForCheck = 0;
             DuelLastAttackIntentFrameForCheck = 0;

@@ -374,21 +374,49 @@ namespace RevGame.Flow
         /// <summary>剧情或后续切章失败时打开带返回入口的错误提示，玩家可回大厅再选关。</summary>
         private async void ShowStoryFailureAsync(string reason, string title = "剧情加载失败")
         {
+            if (_disposed || IsTransitioning || _loading != null)
+            {
+                return;
+            }
+            int story = _storyVersion;
+            int request = ++_failureRequest;
+            GameScreen original = Screen;
             try
             {
-                var panel = await RevUI.OpenAsync<LoadingPanel>();
-
-                if (_disposed)
+                RevUIOpenTicket ticket = RevUI.OpenTracked<LoadingPanel>();
+                RevUIOpenStatus status = await ticket.WaitAsync();
+                if (_disposed || request != _failureRequest || IsTransitioning || _loading != null || status == RevUIOpenStatus.Cancelled)
                 {
+                    return;
+                }
+                // 仅在没有后续遮挡接管时撤掉本请求交付的过期面板。
+                if (story != _storyVersion || Screen != original)
+                {
+                    if (status == RevUIOpenStatus.Succeeded)
+                    {
+                        RevUI.Close<LoadingPanel>();
+                    }
+                    return;
+                }
+                LoadingPanel panel = RevUI.Get<LoadingPanel>();
+                if (status != RevUIOpenStatus.Succeeded || panel == null || !panel.IsOpened)
+                {
+                    RevLog.Error("错误提示未能交付：" + ticket.Reason, "RevGame");
                     return;
                 }
                 _loading = panel;
                 RevScope.Detach(panel);
                 panel.ResetCover();
                 LastError = reason;
-                panel.SetData(new LoadingPanel.ProgressData(0f, title, LastError));
+                panel.SetData(new LoadingPanel.ProgressData(0f, title, reason));
             }
-            catch (Exception error) { RevLog.Exception(error, "剧情错误提示打开失败", "RevGame"); }
+            catch (Exception error)
+            {
+                if (!_disposed && request == _failureRequest && !IsTransitioning)
+                {
+                    RevLog.Exception(error, "剧情错误提示打开失败", "RevGame");
+                }
+            }
         }
         /// <summary>把当前语句、表情及可用的原画加载方式交给面板。</summary>
         private StoryPanel.Frame StoryFrame()

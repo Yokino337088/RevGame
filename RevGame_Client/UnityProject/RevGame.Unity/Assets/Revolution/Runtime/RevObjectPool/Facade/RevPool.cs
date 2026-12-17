@@ -41,9 +41,49 @@ using UnityEngine;
 
 namespace Revolution
 {
+    /// <summary>按值保存一次 GameObject 借用，延迟回调需用原凭证检查写入与归还权限。</summary>
+    public readonly struct RevPoolLease
+    {
+        /// <summary>实例标记不随同一对象的再次借出而更换。</summary>
+        private readonly RevPooledMember _member;
+        /// <summary>借出时的池身份，重绑后旧凭证失效。</summary>
+        private readonly int _pool;
+        /// <summary>本次借用代次，归还前立即失效。</summary>
+        private readonly long _version;
+
+        /// <summary>捕获现有借用，空对象和非池对象得到无效凭证。</summary>
+        internal RevPoolLease(RevPooledMember member)
+        {
+            _member = member;
+            _pool = member != null ? member.PoolId : 0;
+            _version = member != null ? member.RentVersion : 0;
+        }
+
+        /// <summary>同时核对实例、池和本次借用，不依赖激活状态。</summary>
+        public bool IsCurrent => _pool != 0 && (_version & 1L) != 0 && _member != null
+            && _member.PoolId == _pool && _member.RentVersion == _version;
+
+        /// <summary>只归还本次借用，重复或迟到的请求不会碰新使用者。</summary>
+        public bool TryReturn(int delayFrames = -1)
+        {
+            if (!IsCurrent)
+            {
+                RevLifetimeDiagnostics.RejectPool();
+                return false;
+            }
+            return RevPool.Return(_member, delayFrames);
+        }
+    }
+
     /// <summary>Unity 对象池门面（GameObject / 组件）。一行取出、一行归还。</summary>
     public static class RevPool
     {
+        /// <summary>取出后立即捕获，异步完成时使用保存的原值，不能重新从实例捕获。</summary>
+        public static RevPoolLease CaptureLease(GameObject item)
+        {
+            return new RevPoolLease(item != null ? item.GetComponent<RevPooledMember>() : null);
+        }
+
         private static int _maxIdlePerPool = 64;
         private static int _delayRecycleFrames;
 

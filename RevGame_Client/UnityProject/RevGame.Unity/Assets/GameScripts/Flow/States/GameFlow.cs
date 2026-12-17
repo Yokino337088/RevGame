@@ -244,6 +244,7 @@ namespace RevGame.Flow
         public void Dispose()
         {
             _disposed = true;
+            ++_duelTransition;
             DismissBattleExitConfirmation();
             EndCampaignCheckpointSession();
             _flowCancellation.Cancel();

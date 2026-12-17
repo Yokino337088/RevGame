@@ -120,6 +120,12 @@ namespace Revolution
         public static RevTask LoadWhenReadyAsync(string sceneName, Action<float> onProgress, Func<RevTask<bool>> readyToActivate, float minSeconds, float activationTimeoutSeconds)
             => RevSceneLoader.LoadWhenReadyAsync(sceneName, onProgress, ResolveMinSeconds(minSeconds), readyToActivate, activationTimeoutSeconds);
 
+        /// <summary>带撤销通知的激活门禁。门禁应在每次异步返回后核对令牌，再写入自己的状态。</summary>
+        public static RevTask LoadWithGateAsync(string sceneName, Action<float> onProgress, Func<RevCancellationToken, RevTask<bool>> gate, RevCancellationToken owner = null, float minSeconds = -1f, float timeoutSeconds = 60f)
+        {
+            return RevSceneLoader.LoadWhenReadyAsync(sceneName, onProgress, ResolveMinSeconds(minSeconds), gate, timeoutSeconds, owner);
+        }
+
         /// <summary>按 buildIndex 异步切换场景（场景名其实更稳，改名不会失效）。</summary>
         /// <param name="buildIndex">Build Settings 里的序号</param>
         /// <param name="onProgress">进度回调（0~1，可选）</param>

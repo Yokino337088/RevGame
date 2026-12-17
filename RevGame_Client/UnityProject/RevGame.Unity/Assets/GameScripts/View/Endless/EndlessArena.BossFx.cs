@@ -74,6 +74,16 @@ namespace RevGame.Endless
         private BossChapterArtConfig _bossArt;
         /// <summary>当前美术对应第几章；0 表示没有加载任何 Boss 美术。</summary>
         private int _bossArtChapter;
+        /// <summary>当前完成交割的原配置租约，不能根据同名路径归还。</summary>
+        private RevResLease _bossConfig;
+        /// <summary>请求中的章节，阻止同帧重复发起。</summary>
+        private int _loadingBossChapter;
+        /// <summary>记录需要退避的章节，换章立即允许请求。</summary>
+        private int _failedBossChapter;
+        /// <summary>同一次出场最多尝试三次。</summary>
+        private int _bossArtAttempts;
+        /// <summary>下次可重试时间，以未缩放秒计。</summary>
+        private double _bossRetryAt;
         /// <summary>Boss 图集的使用凭证：拿着它图集才不会被卸载，退出时归还。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _bossAtlas;
         /// <summary>加载版本号。换章或退出时递增，迟到的异步结果发现版本不对就自己作废。</summary>
@@ -228,44 +238,103 @@ namespace RevGame.Endless
         /// 按章节加载 Boss 外观。流程和六章 BoardView 一致：先拿图集凭证，再读配置，
         /// 每一步异步回来都核对版本号，防止退出或换章后把旧结果绑到新棋子上。
         /// </summary>
-        private async void EnsureBossArt(int chapter)
+        private void EnsureBossArt(int chapter)
         {
-            if (chapter == _bossArtChapter || chapter <= 0)
+            if (chapter <= 0 || chapter == _bossArtChapter || chapter == _loadingBossChapter)
             {
                 return;
             }
-            int version = ++_bossArtVersion;
-            // 先按旧章名称释放旧配置，再记录新章；否则Release会错误扣减新章引用。
+            if (_failedBossChapter == chapter && (_bossArtAttempts >= 3 || Time.realtimeSinceStartupAsDouble < _bossRetryAt))
+            {
+                return;
+            }
+            int attempt = _failedBossChapter == chapter ? _bossArtAttempts + 1 : 1;
             ReleaseBossArt();
-            _bossArtChapter = chapter;
-            string name = BossChapterArtConfig.ResourceName(chapter);
-            GameSpriteAtlasService.ScopedAtlasLease lease = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas(BossChapterArtConfig.AtlasName(chapter));
-            await lease.WaitReadyAsync();
-            if (!_active || version != _bossArtVersion)
+            _bossArtAttempts = attempt;
+            _loadingBossChapter = chapter;
+            LoadBossArtAsync(chapter, _bossArtVersion).Forget();
+        }
+
+        /// <summary>先持有两份本地租约，校验通过再一起转移。退出、超时或换章只清理本次未提交的资源。</summary>
+        private async RevTask LoadBossArtAsync(int chapter, int version)
+        {
+            GameSpriteAtlasService.ScopedAtlasLease atlas = null;
+            RevResLease config = null;
+            try
             {
-                lease.Dispose();
-                return;
+                atlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas(BossChapterArtConfig.AtlasName(chapter));
+                await atlas.WaitReadyAsync();
+                if (!_active || version != _bossArtVersion)
+                {
+                    return;
+                }
+                config = RevResManager.LoadOwnedAsync(BossArtRoot, BossChapterArtConfig.ResourceName(chapter),
+                    typeof(BossChapterArtConfig), nameof(EndlessArena), group: RevResGroup.Scene);
+#if UNITY_EDITOR
+                // 隔离验收在已经借到配置和图集后中断一次，覆盖 finally 的两份归还。
+                if (_failArtOnce)
+                {
+                    _failArtOnce = false;
+                    throw new System.InvalidOperationException("隔离演练：首轮配置交付中断");
+                }
+#endif
+
+                double deadline = Time.realtimeSinceStartupAsDouble + 30;
+                while (config.Handle.IsLoading && _active && version == _bossArtVersion)
+                {
+                    if (Time.realtimeSinceStartupAsDouble >= deadline)
+                    {
+                        throw new System.TimeoutException("领主配置超时");
+                    }
+                    await RevTask.Yield();
+                }
+                if (!_active || version != _bossArtVersion)
+                {
+                    return;
+                }
+                var art = config.Handle.Content as BossChapterArtConfig;
+                if (!config.Handle.IsLoaded || art == null || art.Chapter != chapter)
+                {
+                    throw new System.InvalidOperationException("领主配置无效：" + config.Handle.ErrorReason);
+                }
+                _bossArt = art;
+                _bossArtChapter = chapter;
+                _bossConfig = config;
+                _bossAtlas = atlas;
+                atlas = null;
+                config = null;
             }
-            // 领主美术配置由当前 arena 的章节代次持有，换领主时允许提前归还。
-            RevResHandle handle = RevResManager.LoadAsync(BossArtRoot, name, typeof(BossChapterArtConfig), null, RevResGroup.Scene, lifetime: RevResLifetime.Manual);
-            while (handle.IsLoading && _active && version == _bossArtVersion)
+            catch (System.Exception error)
             {
-                await RevTask.Yield();
+                if (_active && version == _bossArtVersion)
+                {
+                    _failedBossChapter = chapter;
+                    _bossRetryAt = Time.realtimeSinceStartupAsDouble + _bossArtAttempts;
+                    if (_bossArtAttempts >= 3)
+                    {
+                        RevLog.Exception(error, "领主外观重试耗尽：" + chapter, "RevGame");
+                    }
+                    else
+                    {
+                        RevLog.Warn("领主外观稍后重试：" + error.Message, "RevGame");
+                    }
+                }
             }
-            if (!_active || version != _bossArtVersion || !handle.IsLoaded)
+            finally
             {
-                RevResManager.Release(BossArtRoot, name, RevResLifetime.Manual);
-                lease.Dispose();
-                return;
+                if (version == _bossArtVersion)
+                {
+                    _loadingBossChapter = 0;
+                }
+                config?.Dispose();
+                atlas?.Dispose();
             }
-            _bossAtlas = lease;
-            _bossArt = handle.Content as BossChapterArtConfig;
         }
 
         /// <summary>把 Boss 美术应用到棋子上。每帧调用但只在真正变化时生效（由 _bossArtBound 判断）。</summary>
         private void BindBossArt(EndlessService service, EndlessUnit boss)
         {
-            if (boss == null && _bossArt != null)
+            if (boss == null && (_bossArt != null || _loadingBossChapter != 0 || _failedBossChapter != 0))
             {
                 // Boss尸体完成六章溶解后才归还帧，保留完整死亡表现。
                 if (_dissolving.Count == 0)
@@ -286,14 +355,43 @@ namespace RevGame.Endless
             }
         }
 
-        /// <summary>归还 Boss 美术占用的配置和图集。</summary>
+#if UNITY_EDITOR
+        /// <summary>只在无尽隔离局由显式命令置位，回池时清空。</summary>
+        private bool _failArtOnce;
+
+        /// <summary>仅在本局尚无首领资源时接受请求，避免撤销玩家已有外观。</summary>
+        internal bool ArmBossFailure()
+        {
+            if (!_active || _loadingBossChapter != 0 || _bossArtChapter != 0 || _failedBossChapter != 0)
+            {
+                return false;
+            }
+            _failArtOnce = true;
+            return true;
+        }
+
+        /// <summary>读取真实图集、配置和棋子绑定状态，不触发新请求。</summary>
+        internal object BossLeaseState()
+        {
+            return new Dictionary<string, object>
+            {
+                ["attempts"] = _bossArtAttempts, ["loading"] = _loadingBossChapter,
+                ["chapter"] = _bossArtChapter, ["bound"] = _bossArtBound >= 0 && _bossArt != null,
+                ["atlas"] = _bossAtlas != null, ["config"] = _bossConfig != null
+            };
+        }
+#endif
+
+        /// <summary>先撤销旧代次，再归还首领配置和图集，禁止释放同名新句柄。</summary>
         private void ReleaseBossArt()
         {
-            if (_bossArt != null)
-            {
-                RevResManager.Release(BossArtRoot, BossChapterArtConfig.ResourceName(_bossArtChapter), RevResLifetime.Manual);
-                _bossArt = null;
-            }
+            ++_bossArtVersion;
+            _loadingBossChapter = 0;
+            _failedBossChapter = 0;
+            _bossArtAttempts = 0;
+            _bossArt = null;
+            _bossConfig?.Dispose();
+            _bossConfig = null;
             _bossAtlas?.Dispose();
             _bossAtlas = null;
             _bossArtChapter = 0;
@@ -348,7 +446,9 @@ namespace RevGame.Endless
                 RevSound.Unload(alias);
             }
             _skillSounds.Clear();
-            _bossArtVersion++;
+#if UNITY_EDITOR
+            _failArtOnce = false;
+#endif
             ReleaseBossArt();
             System.Array.Clear(_cellFx, 0, _cellFx.Length);
             _castSerial = 0;

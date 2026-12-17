@@ -147,7 +147,7 @@ namespace RevGame.View
                         {
                             RevPool.Return(view);
                             // 只清刚还回的空闲对象，不能销毁可能已被新场景复用的活动池对象。
-                            RevPool.Clear<YayaReactionView>();
+                            // 只归还刚取得的对象，不能从过期回调清空新一轮的缓存。
                         }
                         return;
                     }
@@ -179,7 +179,15 @@ namespace RevGame.View
                 _view = loaded;
                 _loading = false;
                 // 场景归属为当前场景；Show回池不挂在UIRoot，场景根生命周期负责清理。
-                _view.Play(sprite, line, _camera, _area, behindBattle: UsesMobileEndlessLayout, endless: _mode == 2, finished: Hide);
+                RevPoolLease rental = RevPool.CaptureLease(loaded.gameObject);
+                _view.Play(sprite, line, _camera, _area, behindBattle: UsesMobileEndlessLayout, endless: _mode == 2, finished: () =>
+                {
+                    // 动画完成时对象可能已归还又借出，必须同时持有这次展示与借用。
+                    if (IsCurrent(version) && rental.IsCurrent)
+                    {
+                        Hide();
+                    }
+                });
                 ShownCount++;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 _recentStarts[0] = _recentStarts[1];

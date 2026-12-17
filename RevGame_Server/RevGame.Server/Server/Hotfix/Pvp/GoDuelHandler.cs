@@ -46,6 +46,8 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
         }
         long roomId = room.RuntimeId;
         long epoch = room.DuelSeatEpochs[seat];
+        // 同一席可以重连，只有原房间同一局面才能接管已经创建的权威结果。
+        int boardSequence = room.Commands.Count;
         long worker = room.WorkerAddress;
         string roomKey = room.RoomId;
         room.DuelRequestsInFlight[seat]++;
@@ -61,7 +63,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             route.RoomId = roomKey;
             route.Side = side;
             route.SeatEpoch = epoch;
-            route.BoardSequence = room.Commands.Count;
+            route.BoardSequence = boardSequence;
             route.Operation = request.Operation;
             route.AfterFrame = request.AfterFrame;
             route.InputFrame = request.InputFrame;
@@ -69,7 +71,19 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             route.HashFrame = request.HashFrame;
             route.Hash = request.Hash;
             using var answer = await lobby.Scene.Call(worker, route);
-            if (room.RuntimeId != roomId || room.ClosedAt != 0)
+#if DEBUG
+            // 只在本机显式演练时挂起已拿到权威结果的请求，让另一个真实 KCP 连接接管同一席。
+            if (creating && request.Operation == DuelAuthority.TestChallenge && Environment.GetEnvironmentVariable("REVGO_DELAY_DUEL_REPLY") == "1")
+            {
+                Log.Info($"[DuelRace] held id={roomKey} epoch={epoch}");
+                await lobby.Scene.TimerComponent.Net.WaitAsync(1800);
+                Log.Info($"[DuelRace] resumed sameRoom={room.RuntimeId == roomId} replaced={room.RuntimeId == roomId && room.DuelSeatEpochs[seat] != epoch}");
+            }
+#endif
+
+            if (lobby.Closing || room.RuntimeId != roomId || room.ClosedAt != 0 ||
+                room.RoomId != roomKey || room.WorkerAddress != worker || room.WorkerReleased ||
+                room.Commands.Count != boardSequence)
             {
                 response.ErrorCode = 30;
                 response.Reason = "决斗房间已关闭。";
@@ -82,8 +96,16 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                 return;
             }
             var state = result.State;
+            // 权威创建结果属于原房间。旧连接无权继续操作，但新连接必须能同步到同一决斗。
+            bool ownsSeat = room.DuelSeatEpochs[seat] == epoch && lobby.Player(session) == player;
             if (creating)
             {
+                if (!room.DuelOpeningInFlight || (room.DuelId.Length != 0 && room.DuelId != state.DuelId))
+                {
+                    response.ErrorCode = 30;
+                    response.Reason = "决斗创建请求已被替换。";
+                    return;
+                }
                 room.DuelOpening = false;
                 if (state.DuelId.Length != 0)
                 {
@@ -91,7 +113,8 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                     lobby.Broadcast(room);
                 }
             }
-            if (room.DuelSeatEpochs[seat] != epoch || lobby.Player(session) != player)
+            // 广播可能触发断开，再次确认当前收件人。
+            if (!ownsSeat || room.DuelSeatEpochs[seat] != epoch || lobby.Player(session) != player)
             {
                 response.ErrorCode = 30;
                 response.Reason = "决斗连接已被替换。";

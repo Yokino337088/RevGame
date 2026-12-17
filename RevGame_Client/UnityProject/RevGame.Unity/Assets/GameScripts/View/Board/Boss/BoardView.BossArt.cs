@@ -15,8 +15,8 @@ namespace RevGame.View
         private BossChapterArtConfig _bossArt;
         /// <summary>当前章图集的独立租约，释放顺序晚于所有借帧的视图。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _bossAtlas;
-        /// <summary>用于成对归还资源门面的逻辑名，不拼运行时磁盘路径。</summary>
-        private string _bossArtName;
+        /// <summary>当前配置的原始句柄租约，与实际交付的图集同时更换。</summary>
+        private RevResLease _bossArtLease;
         /// <summary>0表示普通回合；相同章节不重复发起资源请求。</summary>
         private int _bossRequestedChapter;
         /// <summary>每次换章/退场递增，旧异步结果只能自行清理。</summary>
@@ -166,7 +166,7 @@ namespace RevGame.View
             _bossArtReady = chapter == 0;
             int version = ++_bossArtVersion;
             string name = chapter == 0 ? null : BossChapterArtConfig.ResourceName(chapter);
-            bool requested = false;
+            RevResLease pending = null;
             bool adopted = false;
             GameSpriteAtlasService.ScopedAtlasLease atlas = null;
             try
@@ -183,9 +183,9 @@ namespace RevGame.View
                     {
                         return;
                     }
-                    requested = true;
                     // 立绘配置由视图按章替换，释放时以本次装配代次为准。
-                    RevResHandle handle = RevResManager.LoadAsync(BossArtRoot, name, typeof(BossChapterArtConfig), null, RevResGroup.Scene, lifetime: RevResLifetime.Manual);
+                    pending = RevResManager.LoadOwnedAsync(BossArtRoot, name, typeof(BossChapterArtConfig), nameof(BoardView), group: RevResGroup.Scene);
+                    RevResHandle handle = pending.Handle;
                     float deadline = Time.realtimeSinceStartup + 30f;
                     while (handle.IsLoading && !_released && version == _bossArtVersion)
                     {
@@ -217,10 +217,10 @@ namespace RevGame.View
                     return;
                 }
                 GameSpriteAtlasService.ScopedAtlasLease oldAtlas = _bossAtlas;
-                string oldName = _bossArtName;
+                RevResLease previous = _bossArtLease;
                 _bossArt = config;
                 _bossAtlas = atlas;
-                _bossArtName = name;
+                _bossArtLease = pending;
                 adopted = true;
                 foreach (var pair in _pieces)
                 {
@@ -242,10 +242,7 @@ namespace RevGame.View
                 }
                 oldAtlas?.Dispose();
 
-                if (oldName != null)
-                {
-                    RevResManager.Release(BossArtRoot, oldName, RevResLifetime.Manual);
-                }
+                previous?.Dispose();
                 // 资源句柄完成后再等主将当前帧像素绑定；期间保持原来的场景屏障，不提前播放出生Shader。
                 float frameDeadline = Time.realtimeSinceStartup + 15f;
                 while (!_released && version == _bossArtVersion && config != null)
@@ -301,10 +298,7 @@ namespace RevGame.View
                 {
                     atlas?.Dispose();
 
-                    if (requested)
-                    {
-                        RevResManager.Release(BossArtRoot, name, RevResLifetime.Manual);
-                    }
+                    pending?.Dispose();
                 }
             }
         }
@@ -327,11 +321,8 @@ namespace RevGame.View
             _bossAtlas?.Dispose();
             _bossAtlas = null;
 
-            if (_bossArtName != null)
-            {
-                RevResManager.Release(BossArtRoot, _bossArtName, RevResLifetime.Manual);
-            }
-            _bossArtName = null;
+            _bossArtLease?.Dispose();
+            _bossArtLease = null;
             _bossArt = null;
             _bossRequestedChapter = 0;
             _bossArtReady = true;

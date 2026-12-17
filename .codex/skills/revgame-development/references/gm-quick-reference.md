@@ -7,6 +7,10 @@
 | 你想做什么 | 使用入口 | 参数与通过信号 |
 | --- | --- | --- |
 | 现在在哪个页面，有没有隔离，读条能否操作 | GM `RevGame/状态快照`，或动作 `game.snapshot` | `{}`。看 `screen`、`isolated`、`ready` 和 `error`。同场景切页再查 menuReady 和实际卡片 |
+| 读取当前脚本域的回调风险计数 | GM `RevGame/生命周期状态` 或 `game.lifetime.state` | 无参。对照同一脚本域内的差值，正常回池不计入拒绝 |
+| 检查旧借用、归还重入与提前结案 | GM `RevGame/生命周期检查` 或 `game.lifetime.check` | 无参。应为 reuse、released、reentry 均真，oldPublications 为 0，cleaned 为 1。仅临时池 |
+| 连接失效到 Poll 之前的迟到消息 | GM `RevGame/断线迟到推送` 或 `pvp.late-push` | 仅 Editor，本机 127.0.0.1 端口 24279 启动独立 KCP Gate，空闲大厅执行。before 与 after 均为 1，核对 socketNotified、deferred、sameSession |
+| 无尽 Boss 图集与配置异常恢复 | GM `RevGame/领主外观失败一次`、`RevGame/领主外观状态` 或 `endless.art-fault`、`endless.art-state` | Editor 无尽隔离局、无现存领主，先置位再用 endless.boss-spawn 传 {"chapter":1}。等第二次同章请求绑定成功，退出回大厅 |
 | 大厅限时验收选关，断线后自动收尾 | GM `RevGame/限时选关 30`，提前结束用 `RevGame/释放选关 <编号>` | 秒数 2 至 120，默认 30。保存首次返回的编号，只对仍归本次持有的页面生效。[可执行计划](../../../../tools/automation/menu-recovery.json) |
 | 章节列表、哪个回合是 Boss、棋子类型 | GM `RevGame/章回目录` | `{}`。本表基准为六章，每章第 10 回合是 Boss |
 | 正常从大厅进选关和已解锁章节 | GM `RevGame/打开选关`、`RevGame/进入战斗` | 进入战斗传 `{"arg0":3}`。等快照进入 Battle 且可操作 |

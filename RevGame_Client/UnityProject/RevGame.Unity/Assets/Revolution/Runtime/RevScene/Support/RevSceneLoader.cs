@@ -59,6 +59,17 @@ namespace Revolution
         /// <summary>使用可撤回的附加预加载；旧活动场景一直保留到业务放行。</summary>
         internal static RevTask LoadWhenReadyAsync(string sceneName, Action<float> onProgress, float minSeconds, Func<RevTask<bool>> gate, float activationTimeoutSeconds)
         {
+            if (gate == null)
+            {
+                throw new ArgumentNullException(nameof(gate));
+            }
+            return LoadWhenReadyAsync(sceneName, onProgress, minSeconds, _ => gate(), activationTimeoutSeconds, null);
+        }
+
+        /// <summary>受控门禁只在目标场景准备完成时创建独立取消源，旧调用仍走相同的预检。</summary>
+        internal static RevTask LoadWhenReadyAsync(string sceneName, Action<float> onProgress, float minSeconds, Func<RevCancellationToken, RevTask<bool>> gate, float activationTimeoutSeconds, RevCancellationToken owner)
+        {
+            owner?.ThrowIfCancelled();
             if (string.IsNullOrEmpty(sceneName) || gate == null)
             {
                 throw new ArgumentException("预加载需要场景名和激活门禁。");
@@ -86,11 +97,11 @@ namespace Revolution
                     }
                 }
             }
-            return RunAsync(sceneName, index, onProgress, minSeconds, gate, activationTimeoutSeconds);
+            return RunAsync(sceneName, index, onProgress, minSeconds, gate, activationTimeoutSeconds, owner);
         }
 
         /// <summary>统一执行单场景切换与门禁交接，确保后续请求能观察终态。</summary>
-        private static async RevTask RunAsync(string sceneName, int buildIndex, Action<float> onProgress, float minSeconds, Func<RevTask<bool>> gate = null, float activationTimeoutSeconds = 0f)
+        private static async RevTask RunAsync(string sceneName, int buildIndex, Action<float> onProgress, float minSeconds, Func<RevCancellationToken, RevTask<bool>> gate = null, float activationTimeoutSeconds = 0f, RevCancellationToken owner = null)
         {
             bool useIndex = sceneName == null;
             string label = useIndex ? ("buildIndex " + buildIndex) : sceneName;
@@ -152,7 +163,7 @@ namespace Revolution
                             string gateError = null;
                             try
                             {
-                                allowed = await WaitForGateAsync(gate, activationTimeoutSeconds);
+                                allowed = await WaitForGateAsync(gate, activationTimeoutSeconds, owner);
                             }
                             catch (Exception e)
                             {
@@ -235,19 +246,42 @@ namespace Revolution
         }
 
         /// <summary>等待门禁时按实时时钟限时，暂停游戏时间也不会无限阻塞 Unity 队列。</summary>
-        private static async RevTask<bool> WaitForGateAsync(Func<RevTask<bool>> gate, float timeoutSeconds)
+        internal static async RevTask<bool> WaitForGateAsync(Func<RevCancellationToken, RevTask<bool>> gate, float timeoutSeconds, RevCancellationToken owner)
         {
             double deadline = Time.realtimeSinceStartupAsDouble + timeoutSeconds;
-            var pending = gate().GetAwaiter();
-            while (!pending.IsCompleted)
+            var lifetime = new RevCancellationTokenSource();
+            bool accepted = false;
+            try
             {
-                if (Time.realtimeSinceStartupAsDouble >= deadline)
+                if (owner?.IsCancelled == true)
                 {
-                    throw new TimeoutException("等待业务放行超时。");
+                    return false;
                 }
-                await RevTaskScheduler.NextFrame();
+                var pending = gate(lifetime.Token).GetAwaiter();
+                while (!pending.IsCompleted)
+                {
+                    if (owner?.IsCancelled == true)
+                    {
+                        return false;
+                    }
+                    if (Time.realtimeSinceStartupAsDouble >= deadline)
+                    {
+                        RevLifetimeDiagnostics.GateTimeout();
+                        throw new TimeoutException("等待业务放行超时。");
+                    }
+                    await RevTaskScheduler.NextFrame();
+                }
+                accepted = pending.GetResult() && owner?.IsCancelled != true;
+                return accepted;
             }
-            return pending.GetResult();
+            finally
+            {
+                // 先撤销仍在运行的门禁，再由上层激活并卸载 Unity 已经发出的附加场景。
+                if (!accepted)
+                {
+                    lifetime.Cancel();
+                }
+            }
         }
 
         // 只卸载明确属于本次交接的场景，保留其它附加场景和常驻对象。

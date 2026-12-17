@@ -107,7 +107,12 @@ namespace Revolution
             var callbacks = request.Callbacks.ToArray();
             request.Callbacks.Clear();
             foreach (Action<RevUIPart> callback in callbacks)
-                RevUILog.Guard("Part 创建回调", () => callback(part));
+            {
+                // 上一个订阅者可能同步销毁宿主或回收子界面。只交付本代仍打开的实例。
+                bool current = part != null && part.IsOpened && IsHostAlive(request.Host) && request.Host.IsHostOpened
+                    && (!(request.Host is RevUIPanel panel) || panel.LifetimeVersion == request.Version);
+                RevUILog.Guard("Part 创建回调", () => callback(current ? part : null));
+            }
         }
 
         // ============================================================

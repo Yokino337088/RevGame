@@ -24,6 +24,8 @@ namespace Revolution
         public Func<RevSceneHandoff, RevTask> Load;
         /// <summary>标准加载的可选放行门禁。已有场景保持活动直到放行。</summary>
         public Func<RevTask<bool>> CanActivate;
+        /// <summary>可取消门禁优先于旧入口，收到取消后不得提交业务状态。</summary>
+        public Func<RevCancellationToken, RevTask<bool>> CanActivateWithToken;
         /// <summary>放行等待上限，单位为秒。只用于标准加载加门禁的路径。</summary>
         public float ActivationTimeoutSeconds = 60;
         /// <summary>准备目标业务，之后再调用独立的 Commit。</summary>
@@ -110,9 +112,9 @@ namespace Revolution
             {
                 await StepAsync(tracker, plan, handoff, RevSceneHandoffStage.Covering, plan.Cover);
                 await StepAsync(tracker, plan, handoff, RevSceneHandoffStage.PreparingResources, plan.Preload);
-                await StepAsync(tracker, plan, handoff, RevSceneHandoffStage.LoadingScene, plan.Load ?? (item => LoadAsync(plan)));
+                await StepAsync(tracker, plan, handoff, RevSceneHandoffStage.LoadingScene, plan.Load ?? (item => LoadAsync(plan, item)));
                 await StepAsync(tracker, plan, handoff, RevSceneHandoffStage.PreparingGameplay, plan.Prepare);
-                if (plan.Commit != null)
+                if (plan.Commit != null && !handoff.IsCompleted)
                 {
                     plan.Cancellation?.ThrowIfCancelled();
                     commitStarted = true;
@@ -127,7 +129,10 @@ namespace Revolution
                 }
                 cleanupSucceeded = true;
                 await StepAsync(tracker, plan, handoff, RevSceneHandoffStage.Revealing, plan.Reveal);
-                handoff.Resources.CaptureReady();
+                if (!handoff.IsCompleted)
+                {
+                    handoff.Resources.CaptureReady();
+                }
             }
             catch (Exception error)
             {
@@ -157,7 +162,7 @@ namespace Revolution
                 var failure = new RevSceneHandoffFailure(handoff, status, commitStarted, error);
                 try
                 {
-                    if (plan.Recover != null)
+                    if (!handoff.IsCompleted && plan.Recover != null)
                     {
                         await plan.Recover(failure);
                     }
@@ -174,8 +179,15 @@ namespace Revolution
                 try
                 {
                     // 调用顺序保证下一次交接等待者取得终态时，业务已解除本次互斥。
-                    plan.BeforePublish?.Invoke(handoff, status);
-                    actual = plan.ReadActualState();
+                    // 退出可提前结案。私有资源仍由上方释放，旧计划不能再次发布或解除下一轮的锁。
+                    if (!handoff.IsCompleted)
+                    {
+                        plan.BeforePublish?.Invoke(handoff, status);
+                        if (!handoff.IsCompleted)
+                        {
+                            actual = plan.ReadActualState();
+                        }
+                    }
                 }
                 catch (Exception error)
                 {
@@ -195,11 +207,19 @@ namespace Revolution
         {
             plan.Cancellation?.ThrowIfCancelled();
             Advance(tracker, plan, handoff, stage);
+            if (handoff.IsCompleted)
+            {
+                throw new RevOperationCanceledException();
+            }
             if (callback != null)
             {
                 await callback(handoff);
             }
             plan.Cancellation?.ThrowIfCancelled();
+            if (handoff.IsCompleted)
+            {
+                throw new RevOperationCanceledException();
+            }
             plan.Progress?.Invoke(stage, 1);
         }
 
@@ -214,25 +234,34 @@ namespace Revolution
         }
 
         /// <summary>按目标加载场景，使用真实激活结果判断成功。存在放行门禁时沿用标准回退。</summary>
-        private static async RevTask LoadAsync(RevSceneHandoffPlan plan)
+        private static async RevTask LoadAsync(RevSceneHandoffPlan plan, RevSceneHandoff handoff)
         {
             if (IsTarget(plan.TargetScene))
             {
                 return;
             }
-            Action<float> progress = value => plan.Progress?.Invoke(RevSceneHandoffStage.LoadingScene, value);
-            if (plan.CanActivate == null)
+            Action<float> progress = value =>
+            {
+                if (!handoff.IsCompleted && plan.Cancellation?.IsCancelled != true)
+                {
+                    plan.Progress?.Invoke(RevSceneHandoffStage.LoadingScene, value);
+                }
+            };
+            if (plan.CanActivate == null && plan.CanActivateWithToken == null)
             {
                 await RevScene.LoadAsync(plan.TargetScene, progress);
             }
             else
             {
-                await RevScene.LoadWhenReadyAsync(plan.TargetScene, progress, async () =>
+                await RevScene.LoadWithGateAsync(plan.TargetScene, progress, async token =>
                 {
-                    plan.Cancellation?.ThrowIfCancelled();
-                    bool allowed = await plan.CanActivate();
-                    return allowed && plan.Cancellation?.IsCancelled != true;
-                }, -1, plan.ActivationTimeoutSeconds);
+                    if (handoff.IsCompleted)
+                    {
+                        return false;
+                    }
+                    bool allowed = await (plan.CanActivateWithToken != null ? plan.CanActivateWithToken(token) : plan.CanActivate());
+                    return allowed && !handoff.IsCompleted && !token.IsCancelled;
+                }, plan.Cancellation, -1, plan.ActivationTimeoutSeconds);
             }
             plan.Cancellation?.ThrowIfCancelled();
             if (!IsTarget(plan.TargetScene))

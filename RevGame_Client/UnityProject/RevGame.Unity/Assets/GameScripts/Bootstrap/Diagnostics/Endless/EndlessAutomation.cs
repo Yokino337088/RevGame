@@ -184,6 +184,14 @@ namespace RevGame.Endless
             RevRuntimeAutomation.Register("endless.rules", "隔离实例验证占格、暂停、存档随机源、上限和重复结算", Empty, _ => EndlessChecks.Run(), owner: Owner);
             RevRuntimeAutomation.Register("endless.boss-rules", "隔离实例跑完六章领主：招式归属、专属技周期、献祭潮掉血与预警一致性", Empty, _ => EndlessService.CheckBossSkills(), owner: Owner);
             const string chapterSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6}},\"required\":[\"chapter\"],\"additionalProperties\":false}";
+#if UNITY_EDITOR
+            // 只用隔离的无尽实例验证一次性中断和同章重试，不向玩家存档写入。
+            RevRuntimeAutomation.Register("endless.art-fault", "中断下一次领主外观加载一次", Empty,
+                _ => Accepted(Service.Isolated && UnityEngine.Object.FindObjectOfType<EndlessArena>()?.ArmBossFailure() == true), owner: Owner);
+            RevRuntimeAutomation.Register("endless.art-state", "读取领主外观重试、图集与配置租约", Empty,
+                _ => UnityEngine.Object.FindObjectOfType<EndlessArena>()?.BossLeaseState(), readOnly: true, owner: Owner);
+#endif
+
             RevRuntimeAutomation.Register("endless.boss-spawn", "隔离局立刻召唤指定章节的领主，正式局拒绝", chapterSchema, json => Accepted(Service.DebugSpawnBoss(JsonUtility.FromJson<ChapterArgs>(json).chapter)), owner: Owner);
             RevRuntimeAutomation.Register("endless.music", "只读BGM轮播状态与内存中实际存在的曲目", Empty, _ => UnityEngine.Object.FindObjectOfType<EndlessArena>()?.MusicSnapshot(), readOnly: true, owner: Owner);
             const string seekSchema = "{\"type\":\"object\",\"properties\":{\"remaining\":{\"type\":\"number\",\"minimum\":0,\"maximum\":600}},\"required\":[\"remaining\"],\"additionalProperties\":false}";

@@ -16,6 +16,10 @@ namespace RevGame.View
     {
         /// <summary>跟踪战斗表现的已释放是否成立。</summary>
         private bool _released;
+        /// <summary>组件重新启用时旧异步等待者即使看到相同阶段，也不能操作新面板。</summary>
+        private int _lifetime;
+        /// <summary>回合阶段变化先撤销旧等待者，HUD 的生命周期独立。</summary>
+        private int _phase;
         // 当前结算所对应的章与轮。换轮、领赏或离场都会取消待推进。
         private int _settledChapter, _settledRound;
         /// <summary>保存胜方，供战斗表现读取。</summary>
@@ -26,6 +30,7 @@ namespace RevGame.View
         /// <summary>组件启用时恢复本次可见期间需要的处理。</summary>
         private void OnEnable()
         {
+            ++_lifetime;
             _released = false;
             RevEvent.AddEventListener<int>(Events.PhaseEnterPrepare, OnPrepare, owner: this);
             RevEvent.AddEventListener<int>(Events.PhaseEnterBattle, OnBattle, owner: this);
@@ -33,7 +38,7 @@ namespace RevGame.View
             RevEvent.AddEventListener<BossDefeatedInfo>(Events.BossVictoryPresentationFinished, OnBossVictoryFinished, owner: this);
             RevEvent.AddEventListener(Events.BossIntroFinished, OnBossIntroFinished, owner: this);
             RevEvent.AddEventListener(Events.PhaseEnterReward, OnReward, owner: this);
-            RevUI.Open<BattleHudPanel>(panel => ValidatePanel(panel, null));
+            DeliverAsync<BattleHudPanel>(RevUI.OpenTracked<BattleHudPanel>(), null).Forget();
             IBattleService battle = RevServices.GetRequired<IBattleService>();
 
             if (battle.Phase == GamePhase.Prepare)
@@ -53,19 +58,11 @@ namespace RevGame.View
         /// <summary>让手牌随新章正常装配，进入 Boss 或章间消散时先保持隐藏，演出结束后再恢复交互。</summary>
         private void OnPrepare(int round)
         {
+            ++_phase;
             _settledRound = 0;
             RevUI.Close<SettlePanel>();
             RevUI.Close<RewardPanel>();
-            RevUI.Open<PreparePanel>(panel =>
-            {
-                ValidatePanel(panel, GamePhase.Prepare);
-                var flow = RevServices.Get<RevGame.Flow.GameFlow>();
-
-                if (flow != null && (flow.IsBossIntroPlaying || flow.IsChapterPassageActive))
-                {
-                    flow.SetPrepareHidden(true);
-                }
-            });
+            DeliverAsync<PreparePanel>(RevUI.OpenTracked<PreparePanel>(), GamePhase.Prepare).Forget();
         }
         /// <summary>在首领入场已结束回调中更新战斗表现相关状态。</summary>
         private void OnBossIntroFinished()
@@ -85,11 +82,13 @@ namespace RevGame.View
         /// <summary>在战斗回调中更新战斗表现相关状态。</summary>
         private void OnBattle(int round)
         {
+            ++_phase;
             RevUI.Close<PreparePanel>();
         }
         /// <summary>收到对局结算后刷新当前结算流程。</summary>
         private void OnSettle(GameSide winner)
         {
+            ++_phase;
             IBattleService battle = RevServices.GetRequired<IBattleService>();
             RevUI.Close<PreparePanel>();
 
@@ -137,10 +136,10 @@ namespace RevGame.View
             // 比如 Boss 阵形无法落在继承下来的棋盘上，沿用面板报告原因并保留重试入口。
             if (RevLogic.Get<BattleLogic>()?.ContinueToNextRound() != true)
             {
-                RevUI.Open<SettlePanel, SettlePanel.SettleData>(new SettlePanel.SettleData
+                DeliverAsync<SettlePanel>(RevUI.OpenTracked<SettlePanel, SettlePanel.SettleData>(new SettlePanel.SettleData
                 {
                     Winner = _winner, Chapter = battle.Chapter, Round = battle.Round, LastRoundOfChapter = battle.IsBossRound
-                }, panel => ValidatePanel(panel, GamePhase.Settle));
+                }), GamePhase.Settle).Forget();
             }
         }
 
@@ -160,25 +159,29 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>校验面板。</summary>
-        private void ValidatePanel(RevUIPanel panel, GamePhase? expected)
+        /// <summary>等待本次开窗票据。正常撤销不报错，仍属于当前阶段的真实失败保留原因。</summary>
+        private async RevTask DeliverAsync<T>(RevUIOpenTicket ticket, GamePhase? expected) where T : RevUIPanel
         {
-            if (panel == null)
+            int lifetime = _lifetime;
+            int phase = _phase;
+            RevUIOpenStatus status = await ticket.WaitAsync();
+            if (this == null || _released || lifetime != _lifetime || status == RevUIOpenStatus.Cancelled ||
+                (expected.HasValue && (phase != _phase || RevServices.GetRequired<IBattleService>().Phase != expected.Value)))
             {
-                RevLog.Error("战斗面板加载失败，请检查 GameRes/UI 的预制体", "RevGame");
                 return;
             }
-            if (_released || this == null)
+            T panel = RevUI.Get<T>();
+            if (status != RevUIOpenStatus.Succeeded || panel == null || !panel.IsOpened)
             {
-                RevUI.Close(panel);
+                RevLog.Error($"战斗面板 {typeof(T).Name} 交付失败：{ticket.Stage} {ticket.Reason}", "RevGame");
                 return;
             }
-            if (expected.HasValue && RevServices.GetRequired<IBattleService>().Phase != expected.Value)
+            GameFlow flow = RevServices.Get<GameFlow>();
+            if (expected == GamePhase.Prepare && flow != null && (flow.IsBossIntroPlaying || flow.IsChapterPassageActive))
             {
-                RevUI.Close(panel);
-                return;
+                flow.SetPrepareHidden(true);
             }
-            if (expected == GamePhase.Settle && RevServices.GetRequired<RevGame.Flow.GameFlow>().IsBossVictoryPlaying)
+            if (expected == GamePhase.Settle && flow != null && flow.IsBossVictoryPlaying)
             {
                 RevUI.Close(panel);
                 return;
@@ -192,28 +195,28 @@ namespace RevGame.View
             {
                 settle.SetData(new SettlePanel.SettleData { Winner = current.LastWinner.Value, Chapter = current.Chapter, Round = current.Round, LastRoundOfChapter = current.IsBossRound });
             }
-            else
-
-                if (panel is RewardPanel reward)
-                {
-                    reward.SetData(new RewardPanel.RewardData { Options = current.Rewards });
-                }
+            else if (panel is RewardPanel reward)
+            {
+                reward.SetData(new RewardPanel.RewardData { Options = current.Rewards });
+            }
         }
 
         /// <summary>在奖励回调中更新战斗表现相关状态。</summary>
         private void OnReward()
         {
+            ++_phase;
             _settledRound = 0;
             RevUI.Close<SettlePanel>();
             var data = new RewardPanel.RewardData
             {
                 Options = RevServices.GetRequired<IBattleService>().Rewards
             };
-            RevUI.Open<RewardPanel, RewardPanel.RewardData>(data, panel => ValidatePanel(panel, GamePhase.Reward));
+            DeliverAsync<RewardPanel>(RevUI.OpenTracked<RewardPanel, RewardPanel.RewardData>(data), GamePhase.Reward).Forget();
         }
         /// <summary>组件停用时撤销本次启用留下的状态。</summary>
         private void OnDisable()
         {
+            ++_lifetime;
             _released = true;
             _settledRound = 0;
             RevEvent.RemoveAllByOwner(this);
