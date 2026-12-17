@@ -17,10 +17,21 @@ function Get-RevWarmScriptMetadata([string]$LogPath, [string]$ProjectRoot) {
     }
 }
 
-# 每次独立记录编辑器输出，避免下一次错误被上一次的 GUID 警告误判。
+# 仅识别 Unity 官方包源在依赖解析阶段返回的限流或临时服务错误。
+function Test-RevWarmRegistryFailure([string]$LogPath)
+{
+    $pattern = 'Request \[GET https://packages\.unity\.com/[^\]\s]+\] failed with status code \[(429|500|502|503|504)\]'
+    return (Select-String -LiteralPath $LogPath -SimpleMatch 'An error occurred while resolving packages:' -Quiet -Encoding UTF8) -and
+        (Select-String -LiteralPath $LogPath -Pattern $pattern -Quiet -Encoding UTF8)
+}
+
+# 每次独立记录编辑器输出，避免读取之前的包源故障或 GUID 警告。
 $logIndex = [array]::IndexOf($unityArgs, '-logfile')
 $BUILD_EXIT_CODE = 1
-for ($attempt = 1; $attempt -le 2; $attempt++) {
+# 网络恢复和合法 GUID 复扫各有独立次数上限，最多启动四次。
+$registryRetries = 0
+$metadataRetried = $false
+for ($attempt = 1; $attempt -le 4; $attempt++) {
     $logPath = $null
     try {
         if ($logIndex -lt 0 -or ($attempt -eq 1 -and $unityArgs[$logIndex + 1] -ne '-')) {
@@ -35,12 +46,22 @@ for ($attempt = 1; $attempt -le 2; $attempt++) {
         $BUILD_EXIT_CODE = $unityProcess.ExitCode
         Get-Content -LiteralPath $logPath -Encoding UTF8 -ReadCount 256 | ForEach-Object { Write-Output $_ }
         $metas = @(Get-RevWarmScriptMetadata $logPath $Env:UNITY_PROJECT_PATH)
+        if ($BUILD_EXIT_CODE -eq 1 -and $registryRetries -lt 2 -and (Test-RevWarmRegistryFailure $logPath))
+        {
+            # 在同一容器内复用已下载的包，重试耗尽后保留 Unity 的失败码。
+            $delaySeconds = @(15, 45)[$registryRetries]
+            $registryRetries++
+            Write-Output "Unity registry temporarily unavailable. Retrying Windows import in $delaySeconds seconds ($registryRetries/2)."
+            Start-Sleep -Seconds $delaySeconds
+            continue
+        }
         if (!$metas.Count) { break }
-        if ($BUILD_EXIT_CODE -ne 1 -or $attempt -eq 2) {
+        if ($BUILD_EXIT_CODE -ne 1 -or $metadataRetried) {
             if ($BUILD_EXIT_CODE -eq 0) { $BUILD_EXIT_CODE = 1 }
             break
         }
         # 让下次 AssetDatabase 扫描重新读取受影响的条目，保留其它导入缓存。
+        $metadataRetried = $true
         foreach ($meta in $metas) {
             Write-Output "Retrying Windows import once after verifying $meta"
             [IO.File]::SetLastWriteTimeUtc($meta, [DateTime]::UtcNow)

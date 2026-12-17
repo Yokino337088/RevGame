@@ -57,6 +57,10 @@ jobs:
       - name: 验包工具和已有 CI 门禁回归
         # 运行 UnityCI 中发布和验包相关测试，覆盖出包前置工具。
         run: python -B -m unittest discover -s tools/UnityCI -p 'test_release*.py'
+      # 用模拟编辑器日志验证预热重试次数与真实退出码，不启动 Unity。
+      - name: 检查 Windows 包源临时故障恢复
+        shell: pwsh
+        run: ./tools/UnityCI/test-windows-warm-import.ps1
       # 验证 Pages 版生成器的试玩及隔离入口契约。
       - name: 核对 Pages 试玩与隔离测试入口
         # 执行 Pages 转换与隔离入口的 Node.js 测试。
