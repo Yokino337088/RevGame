@@ -208,8 +208,18 @@ class AssetBundleSyncTests(unittest.TestCase):
             path.write_bytes(self.pack_map(text, 0) if relative == ab.PACKED_MAP else text)
         self.write_platform(self.streaming, "Android", b"new stamp", fingerprint)
         self.assertCountEqual(ab.missing_platforms(self.repo), ["PC"])
+        # 出包和自动补包共用同一份公共文件校验，不能只看包体摘要。
+        ab.check_player(self.repo, "android")
+        with self.assertRaisesRegex(ValueError, "公共文件摘要"):
+            ab.check_player(self.repo, "windows")
         (self.assets / "Revolution/Generation/RevResPath.cs").write_bytes(b"old paths")
         self.assertCountEqual(ab.missing_platforms(self.repo), ["PC", "Android"])
+        with self.assertRaisesRegex(ValueError, "公共文件摘要"):
+            ab.check_player(self.repo, "android")
+        self.resource.write_bytes(b"new resource")
+        self.commit("源资源已更新，但尚未补包")
+        with self.assertRaisesRegex(ValueError, "资源版本已落后"):
+            ab.check_player(self.repo, "android")
 
     def test_stage_and_install_require_three_matching_outputs(self):
         """模拟 Unity 刚完成发布，验收只有三端同源、公共映射一致时才允许整批替换。"""

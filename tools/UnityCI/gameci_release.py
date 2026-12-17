@@ -43,6 +43,15 @@ def streaming_root():
     return streaming
 
 
+def install_entry():
+    """让编译探针和实际构建使用同一路径、同一程序集及同一 GUID，不调用出包方法。"""
+    meta = ENTRY.with_suffix(".cs.meta")
+    if any(path.exists() or path.is_symlink() for path in (ENTRY, meta)):
+        raise ValueError("GameCI 临时入口或其 .meta 已存在，拒绝覆盖。")
+    shutil.copyfile(Path(__file__).with_name(ENTRY.name), ENTRY)
+    meta.write_text(f"fileFormatVersion: 2\nguid: {ENTRY_GUID}\n", encoding="utf-8")
+
+
 def prepare(build_target, platform, offline=False):
     """验收检出里的目标 AB，记录摘要，再隔离其它平台并安装本次 Editor 入口。"""
     streaming = streaming_root()
@@ -77,8 +86,7 @@ def prepare(build_target, platform, offline=False):
     version = release.PROJECT / "ProjectSettings/ProjectVersion.txt"
     version.write_text("m_EditorVersion: 2022.3.15f1\nm_EditorVersionWithRevision: 2022.3.15f1 (b58023a2b463)\n",
                        encoding="utf-8")
-    shutil.copyfile(Path(__file__).with_name(ENTRY.name), ENTRY)
-    entry_meta.write_text(f"fileFormatVersion: 2\nguid: {ENTRY_GUID}\n", encoding="utf-8")
+    install_entry()
 
 
 def restore():
@@ -103,6 +111,24 @@ def restore():
     STASH.rmdir()
 
 
+def android_tools():
+    """按数字版本从两个 SDK 环境变量中选出同时具备可执行 aapt、apksigner 的稳定版本。"""
+    for key in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        sdk = os.environ.get(key)
+        if not sdk:
+            continue
+        candidates = []
+        for folder in (Path(sdk) / "build-tools").glob("*"):
+            if not re.fullmatch(r"\d+(?:\.\d+)+", folder.name):
+                continue
+            if all((folder / tool).is_file() and os.access(folder / tool, os.X_OK)
+                   for tool in ("aapt", "apksigner")):
+                candidates.append(folder)
+        if candidates:
+            return max(candidates, key=lambda path: tuple(map(int, path.name.split("."))))
+    raise ValueError("Android SDK 缺少同版本可执行的 aapt 和 apksigner，请检查 Runner 的 build-tools。")
+
+
 def verify(target, build_target, platform, test_package=False):
     """核验本轮 BuildReport、实际资源和原生库，同时检查 Android 成品的应用身份与签名。"""
     streaming = streaming_root()
@@ -118,6 +144,10 @@ def verify(target, build_target, platform, test_package=False):
         saved_bytes = offline_delivery.verify(streaming, STASH, receipt)
     output = release.REPO / "build" / build_target
     report = json.loads((output / "rev-build.json").read_text(encoding="utf-8-sig"))
+    # 总发布和 Pages 都按 32 位十六进制 Build ID 认领产物，上传前就拦截无效回执。
+    build_id = report.get("buildId")
+    if not isinstance(build_id, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", build_id):
+        raise ValueError("Unity BuildReport 缺少有效的 Build ID，不能上传该 Player。")
     # WebGL 正式包也编入按需页内桥，其他正式 Player 沿用自己的发布配置。
     automation = test_package or target == "webgl"
     if (report["result"] != "Succeeded" or report["errors"] != 0 or report["backend"] != "IL2CPP"
@@ -140,12 +170,9 @@ def verify(target, build_target, platform, test_package=False):
     else:
         apk = output / "RevGame.apk"
         release.check_android(apk, expected)
-        sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
-        tools = sorted((Path(sdk) / "build-tools").glob("*/apksigner"), reverse=True) if sdk else []
-        if not tools:
-            raise ValueError("GitHub runner 没有可用于验签的 Android apksigner。")
+        tools = android_tools()
         # 从最终 APK 读取实际桌面名称和应用 ID，校验构建阶段设置确实进入产物。
-        badging = release.run_tool([str(tools[0].with_name("aapt")), "dump", "badging", str(apk)],
+        badging = release.run_tool([str(tools / "aapt"), "dump", "badging", str(apk)],
                                    "Android APK 应用身份校验", output, 180)
         package = re.search(r"^package: name='([^']+)'", badging, re.MULTILINE)
         label = re.search(r"^application-label:'([^']+)'$", badging, re.MULTILINE)
@@ -153,7 +180,7 @@ def verify(target, build_target, platform, test_package=False):
         if not package or not label or (package.group(1), label.group(1)) != (application_id, product_name):
             raise ValueError("Android APK 的应用 ID 或桌面名称与本轮出包配置不符。")
         print(f"Android 应用 {label.group(1)} ({package.group(1)})")
-        signature = release.run_tool([str(tools[0]), "verify", "--print-certs", str(apk)],
+        signature = release.run_tool([str(tools / "apksigner"), "verify", "--print-certs", str(apk)],
                                      "Android APK 签名校验", output, 180)
         cert = re.search(r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", signature)
         if not cert:
@@ -177,14 +204,19 @@ def verify(target, build_target, platform, test_package=False):
 def main():
     """从 Actions 运行 prepare、verify 或 restore，错误消息不含凭据。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "verify", "restore"))
+    parser.add_argument("operation", choices=("prepare", "verify", "restore", "compile-entry"))
     parser.add_argument("--target", choices=GAMECI_TARGETS, required=True)
     parser.add_argument("--test-package", action="store_true", help="按带自动化和帧时采样的测试包验收")
     parser.add_argument("--offline", action="store_true", help="仅 Android 手动出包启用完整离线封装")
     args = parser.parse_args()
     require_checkout()
     _, build_target, platform = GAMECI_TARGETS[args.target]
-    if args.operation == "prepare":
+    if args.operation == "compile-entry":
+        install_entry()
+    elif args.operation == "prepare":
+        # 预热不产出 APK，只有真实出包需要在移动资源前确认验包工具齐备。
+        if args.target == "android" and os.environ.get("REVGAME_FLAVOR") in ("official", "test"):
+            print(f"Android 验包工具：{android_tools()}")
         prepare(build_target, platform, args.offline)
     elif args.operation == "verify":
         verify(args.target, build_target, platform, args.test_package)

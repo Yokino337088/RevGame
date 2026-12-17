@@ -1,0 +1,81 @@
+"""把每个稀疏检出任务的磁盘依赖与工作流声明核对，不依赖 Runner 上额外安装 YAML 包。"""
+
+from pathlib import Path, PurePosixPath
+import re
+import unittest
+
+import native_windows
+import offline_delivery
+import release
+import release_asset_bundles as ab
+
+
+# 只列运行时必须落盘的输入。git ls-tree 读取的树对象无需展开为工作区文件。
+PROJECT = release.PROJECT.relative_to(release.REPO).as_posix()
+# 资源校验会解压映射并比较所有公共路径常量，缺一项都无法复用旧包。
+PUBLIC = [f"{PROJECT}/Assets/{relative}" for relative in ab.GENERATED]
+# 两个 Windows 原生库检查入口共用构建回执和三份实际产物。
+NATIVE = [native_windows.RECEIPT, *native_windows.PRODUCTS, "tools/UnityCI/native_windows.py"]
+# 检出范围的变更应同时更新相应任务的实际输入，避免只在正式出包时暴露缺失。
+INPUTS = {
+    ("asset-bundles", "detect"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py",
+                                  *[f"{PROJECT}/Assets/StreamingAssets/{platform}/BuildManifest.json"
+                                    for platform in ab.TARGETS]],
+    ("asset-bundles", "build"): ["tools/font-subset.py", "tools/font-subset-requirements.txt",
+                                 "tools/UnityCI/gameci_cache.py", f"{PROJECT}/Packages/manifest.json"],
+    ("asset-bundles", "publish"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py", "tools/RevPolicy/check.py"],
+    ("bundle-release", "prepare-release-tag"): ["tools/UnityCI/publish_bundle.sh"],
+    ("bundle-release", "publish"): [native_windows.RECEIPT, "tools/UnityCI/release_bundle.py",
+                                    "tools/UnityCI/publish_bundle.sh"],
+    ("gameci-personal-release", "release"): [
+        *PUBLIC, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
+        "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/gameci_release.py",
+        "tools/UnityCI/gameci_cache.py",
+        Path(offline_delivery.__file__).resolve().relative_to(release.REPO).as_posix(),
+        Path(offline_delivery.offline_bundle.__file__).resolve().relative_to(release.REPO).as_posix(),
+    ],
+    ("native-windows", "detect"): NATIVE,
+    ("release-checks", "ci"): [*NATIVE, "tools/UnityCI/release_checks.py"],
+    ("revolution-compatibility", "source"): [f"{PROJECT}/Assets/Revolution/PACKAGE_VERSION.txt"],
+    ("webgl-browser-smoke", "browser-smoke"): ["tools/WebGLPreview/prepare-github-pages.mjs",
+        "tools/WebGLPreview/smoke-github-pages.mjs", "tools/WebGLPreview/package-lock.json"],
+    ("webgl-publish-pages", "publish-pages"): ["tools/WebGLPreview/prepare-github-pages.mjs"],
+}
+
+
+class CheckoutTests(unittest.TestCase):
+    """检查项目当前使用的单行路径和多行目录清单，兼容目录锥形模式。"""
+
+    def test_sparse_inputs(self):
+        """逐任务核对磁盘文件、精确路径及锥形模式下祖先目录的直接文件。"""
+        seen = set()
+        for file in (release.REPO / ".github/workflows").glob("revgame-*.yml"):
+            source = file.read_text(encoding="utf-8").splitlines()
+            job = None
+            for index, line in enumerate(source):
+                match = re.fullmatch(r"  ([\w-]+):\s*", line)
+                if match:
+                    job = match[1]
+                if not line.startswith("          sparse-checkout: "):
+                    continue
+                key = (file.stem.removeprefix("revgame-"), job)
+                seen.add(key)
+                value = line.split(": ", 1)[1].strip()
+                entries = [] if value == "|" else [value]
+                for entry in source[index + 1:]:
+                    if not entry.startswith("            "):
+                        break
+                    entries.append(entry.strip())
+                roots = [PurePosixPath(entry.strip("/")) for entry in entries]
+                step = source[index + 1:]
+                end = next((i for i, row in enumerate(step) if row.startswith("      - ")), len(step))
+                cone = not any(row.strip() == "sparse-checkout-cone-mode: false" for row in step[:end])
+                for name in INPUTS[key]:
+                    with self.subTest(workflow=key, path=name):
+                        path = PurePosixPath(name)
+                        # 尚待补齐的平台可以暂缺清单；扫描器仍须能看到它的检出位置。
+                        if key != ("asset-bundles", "detect") or path.name != "BuildManifest.json":
+                            self.assertTrue((release.REPO / path).is_file())
+                        self.assertTrue(any(path.is_relative_to(root) or
+                                            (cone and root.is_relative_to(path.parent)) for root in roots))
+        self.assertEqual(seen, set(INPUTS))

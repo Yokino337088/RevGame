@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import json
 import os
 import re
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -97,6 +99,34 @@ def read_checks(fetch, repository, sha, server_url):
     return results
 
 
+def wait_for_checks(read, timeout=900, interval=30):
+    """只等待目标提交尚在运行的检查，失败、取消、跳过或回执不匹配时立即阻断。"""
+    deadline = time.monotonic() + timeout
+    transient_errors = 0
+    while True:
+        try:
+            results = read()
+        except (URLError, TimeoutError, ConnectionError) as error:
+            # 只重试读取回执的瞬时错误，不重发构建、推送或发布请求。
+            if isinstance(error, HTTPError) and error.code not in (429, 500, 502, 503, 504):
+                raise
+            if transient_errors >= 2 or time.monotonic() + interval >= deadline:
+                raise
+            transient_errors += 1
+            print(f"读取 CI 回执暂时失败，{interval} 秒后重试（{transient_errors}/2）。", flush=True)
+            time.sleep(interval)
+            continue
+        pending = [item for item in results if item.status != "success"]
+        if not pending or any(item.status not in ("queued", "in_progress", "waiting", "pending", "requested")
+                              for item in pending):
+            return results
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return results
+        print("等待同一提交的检查完成：" + "、".join(item.name for item in pending), flush=True)
+        time.sleep(min(interval, remaining))
+
+
 def main():
     """读取本次出包上下文，写入 Actions 摘要并用退出码控制后续任务。"""
     repository = os.environ["GITHUB_REPOSITORY"]
@@ -106,7 +136,7 @@ def main():
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     token = os.environ.get("GH_TOKEN")
-    results = read_checks(lambda path: github_get(path, api, token), repository, sha, server)
+    results = wait_for_checks(lambda: read_checks(lambda path: github_get(path, api, token), repository, sha, server))
     report = f"### 正式出包前已有的 CI 回执\n\n提交 `{sha}`\n\n"
     for result in results:
         report += f"- [{result.name}]({result.url}) · {result.status}\n"

@@ -171,6 +171,9 @@ jobs:
             "$project/Assets/Scenes/StartScene.unity" "$project/Assets/Scenes/StartScene.unity.meta"
             # 导入探针自身变更时也需要重新验证。
             tools/UnityCI/RevGameGameCiImportProbe.cs
+            # 临时注入的出包入口也依赖框架公开接口，不能等到手动出包才编译。
+            tools/UnityCI/RevGameGameCiRelease.cs
+            tools/UnityCI/gameci_release.py
           # 结束固定路径列表。
           )
           # 依次补上 C#、程序集配置、编译参数和预编译库的扩展名。
@@ -263,6 +266,8 @@ jobs:
             > "$project/ProjectSettings/ProjectVersion.txt"
           # 把编译和首场景导入探针放进此次 Unity 工程的 Editor 目录。
           cp tools/UnityCI/RevGameGameCiImportProbe.cs "$probe"
+          # 同步编译真实 Player 入口，但本任务仍然只执行导入探针。
+          python3 -B tools/UnityCI/gameci_release.py compile-entry --target windows
 
       # 使用固定编辑器容器完成真实运行时和 Editor 脚本编译。
       - name: 云端编译运行时与编辑器脚本并导入启动场景

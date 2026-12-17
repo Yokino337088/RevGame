@@ -140,6 +140,11 @@ jobs:
           # 固定网页转换和浏览器预览所用的 Node.js 22。
           node-version: '22'
 
+      # 预热可与补包并行；实际 Player 只接受本提交的同版 AB。
+      - name: 核对出包源码和目标平台资源版本
+        if: '!inputs.import_only'
+        run: python -B tools/UnityCI/release_asset_bundles.py check-player ${{ inputs.platform }}
+
       # 校验选定平台的已提交 AB，在本轮工作区准备独立目标。
       - name: 核对已提交 AB 并隔离其它平台资源
         # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。

@@ -3,7 +3,10 @@
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from release_checks import REQUIRED, read_checks
+from unittest.mock import Mock
+from urllib.error import HTTPError
+
+from release_checks import REQUIRED, CheckResult, read_checks, wait_for_checks
 
 
 # 固定的目标提交，用于区分其他提交、在途运行和历史尝试。
@@ -49,6 +52,30 @@ class ReleaseChecksTests(unittest.TestCase):
             return {"jobs": self.jobs[int(identifier)]}
 
         return read_checks(fetch, REPO, SHA, "https://github.com")
+
+    def test_wait_for_pending_only(self):
+        """同一提交在途可恢复，超时、真实失败和缺少回执都不能放行。"""
+        pending = [CheckResult("policy", "in_progress", "url")]
+        green = self.read()
+        read = Mock(side_effect=[pending, green])
+        self.assertEqual(wait_for_checks(read, interval=0), green)
+        self.assertEqual(wait_for_checks(lambda: pending, timeout=0), pending)
+        for status in ("failure", "cancelled", "skipped", "缺少任务结果"):
+            blocked = pending + [CheckResult("compile", status, "url")]
+            read = Mock(side_effect=[blocked, green])
+            self.assertEqual(wait_for_checks(read, interval=0), blocked)
+            read.assert_called_once()
+
+    def test_retry_transient_api_errors(self):
+        """仅重试临时 API 故障，权限失败直接上报，连续故障有次数上限。"""
+        green = self.read()
+        read = Mock(side_effect=[TimeoutError(), HTTPError("url", 503, "busy", {}, None), green])
+        self.assertEqual(wait_for_checks(read, interval=0), green)
+        for code, attempts in ((403, 1), (503, 3)):
+            read = Mock(side_effect=HTTPError("url", code, "error", {}, None))
+            with self.assertRaises(HTTPError):
+                wait_for_checks(read, interval=0)
+            self.assertEqual(read.call_count, attempts)
 
     def test_all_green(self):
         """每个预期任务都已成功时返回四个绿色任务链接。"""

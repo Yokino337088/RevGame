@@ -2,6 +2,7 @@
 
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -14,6 +15,23 @@ import release
 
 class ReleaseTests(unittest.TestCase):
     """在临时工程模拟同一个检出里存在三平台 AB 和各自的 GUID 元文件。"""
+
+    def test_complete_android_toolchain(self):
+        """缺少 aapt 的新版 SDK 不可用于验包，回退目录按数字版本选取。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.dict(os.environ, {"ANDROID_HOME": str(root / "empty"), "ANDROID_SDK_ROOT": directory}):
+                with self.assertRaisesRegex(ValueError, "aapt"):
+                    gameci_release.android_tools()
+                for version in ("9.0.0", "34.0.0", "35.0.0", "36.0.0-rc1"):
+                    folder = root / "build-tools" / version
+                    folder.mkdir(parents=True)
+                    for name in ("aapt", "apksigner"):
+                        if version == "35.0.0" and name == "aapt":
+                            continue
+                        (folder / name).touch()
+                        (folder / name).chmod(0o755)
+                self.assertEqual(gameci_release.android_tools().name, "34.0.0")
 
     def setUp(self):
         """每个测试各自持有临时工程，避免读写打开的 RevGame。"""
@@ -181,6 +199,7 @@ class ReleaseTests(unittest.TestCase):
         app_info = data / "app.info"
         app_info.write_text("DefaultCompany\n围棋大作战test\n", encoding="utf-8")
         build_report = {
+            "buildId": "a" * 32,
             "result": "Succeeded", "errors": 0, "backend": "IL2CPP", "target": "StandaloneWindows64",
             "unityVersion": "2022.3.15f1", "development": False, "automation": True, "frameTiming": True,
         }
@@ -200,6 +219,11 @@ class ReleaseTests(unittest.TestCase):
                 gameci_release.verify("windows", "StandaloneWindows64", "PC")
             app_info.write_text("DefaultCompany\n围棋大作战\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "实际产品名"):
+                gameci_release.verify("windows", "StandaloneWindows64", "PC", test_package=True)
+            # 回执缺少构建标识时，单个平台就应拒绝交给下游汇总。
+            del build_report["buildId"]
+            (output / "rev-build.json").write_text(json.dumps(build_report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Build ID"):
                 gameci_release.verify("windows", "StandaloneWindows64", "PC", test_package=True)
 
 

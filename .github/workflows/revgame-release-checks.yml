@@ -23,8 +23,8 @@ jobs:
     if: github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main'
     # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
-    # 为该作业设置 4 分钟的硬上限，超时后由 Actions 结束。
-    timeout-minutes: 4
+    # 最多等待在途检查 15 分钟，另留检出、API 和写摘要的时间。
+    timeout-minutes: 20
     # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
       # 把本轮需要的 Git 源码检出到 Runner 的工作区。

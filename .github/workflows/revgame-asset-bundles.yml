@@ -69,10 +69,13 @@ jobs:
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
           # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
-          # 取三平台 StreamingAssets 中已入库的 AB 和构建清单。
-          # 取本流程所需的构建、验包或发布脚本。
+          # 复用已提交的 AB 时还要读取公共映射、压缩映射和两份生成常量。
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Editor/RevResourceSystem
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Resources/ResourceSystem
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Generation
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevSoundSystem/Generated
             tools/UnityCI
       # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
@@ -319,6 +322,8 @@ jobs:
           ref: ${{ needs.detect.outputs.source }}
           # 自动回写或手动允许发布时保留检出凭据，手动验包运行仅验证内容。
           persist-credentials: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+          # 复用无指纹历史包时，合验与扫描必须看到同一次资源修改的父提交。
+          fetch-depth: 0
           # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
           # 取本轮实际用于 Unity 导入、资源构建或回写的工程。
           # 取本流程所需的构建、验包或发布脚本。

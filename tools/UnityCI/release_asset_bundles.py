@@ -124,6 +124,20 @@ def verify_current_platform(repo, streaming, platform, expected_input, before):
         raise ValueError("自最近一次资源变更以来没有更新实际包文件。")
 
 
+def check_player(repo, target):
+    """打包前核对所选平台的资源指纹和公共文件，禁止混用新代码与未回写的旧 AB。"""
+    platform = gameci_release.GAMECI_TARGETS[target][2]
+    streaming = repo / ASSETS / "StreamingAssets"
+    manifest = json.loads((streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
+    if INPUT_FIELD not in manifest:
+        raise ValueError(f"{platform} 清单无资源指纹，需先在自动补包工作流完整构建并回写。")
+    try:
+        verify_current_platform(repo, streaming, platform, resource_input(repo), None)
+    except ValueError as error:
+        raise ValueError(f"{platform} 未通过同版检查：{error} 请从同版 AB 已回写的提交启动出包。") from error
+    print(f"{platform} 已核对源码、公共文件、包摘要及配对 .meta。")
+
+
 def missing_platforms(repo):
     """逐端判断当前 main 仍缺哪些同版资源包。"""
     before = previous_resource_revision(repo)
@@ -329,6 +343,8 @@ def main():
     stamp_parser.add_argument("platform", choices=TARGETS)
     stamp_parser.add_argument("expected_input", help="开始构建前由 local-input 读取的指纹")
     scan_parser = commands.add_parser("scan")
+    player_parser = commands.add_parser("check-player", help="核对实际出包提交的资源版本")
+    player_parser.add_argument("target", choices=gameci_release.GAMECI_TARGETS)
     scan_parser.add_argument("--force", action="store_true", help="手动验收时构建完整三端产物")
     prepare_parser = commands.add_parser("prepare")
     prepare_parser.add_argument("platform", choices=TARGETS)
@@ -346,6 +362,9 @@ def main():
         return
     if args.operation == "stamp-local":
         stamp_local(repo, args.platform, args.expected_input)
+        return
+    if args.operation == "check-player":
+        check_player(repo, args.target)
         return
     if args.operation == "scan":
         source = git(repo, "rev-parse", "HEAD").decode().strip()

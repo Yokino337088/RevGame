@@ -70,7 +70,9 @@ jobs:
           python -B -m unittest discover -s tools/UnityCI -p test_release.py
           # 发布工具回归失败时传递原始退出码。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # 根据所选平台检查提交内的 AB 清单和内容。
+          # 先按同一提交核对资源指纹和公共文件，再检查隔离布局。
+          python -B tools/UnityCI/release_asset_bundles.py check-player $env:REVGAME_PLATFORM
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/UnityCI/release.py assets --target $env:REVGAME_PLATFORM
           # 保留 AB 预检失败的退出码，阻止正式出包。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

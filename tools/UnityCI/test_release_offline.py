@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-import re
 import struct
 import tempfile
 import unittest
@@ -13,21 +12,6 @@ import zlib
 import gameci_release
 import offline_delivery
 import release
-
-
-class OfflineCheckoutTests(unittest.TestCase):
-    """完整仓库能导入依赖，还要检查出包工作流实际选取的目录。"""
-
-    def test_gameci_checkout_includes_offline_tools(self):
-        """对照首次检出的目录清单，防止正式包和测试包遗漏离线交付模块。"""
-        workflow = release.REPO / ".github/workflows/revgame-gameci-personal-release.yml"
-        source = workflow.read_text(encoding="utf-8")
-        checkout = re.search(r"(?m)^([ ]+)sparse-checkout: \|\n((?:\1  [^\n]+\n)+)", source)
-        self.assertIsNotNone(checkout, "GameCI 检出格式已变化，请同步核对离线工具来源")
-        roots = [Path(line.strip()) for line in checkout.group(2).splitlines()]
-        for module in (offline_delivery, offline_delivery.offline_bundle):
-            path = Path(module.__file__).resolve().relative_to(release.REPO)
-            self.assertTrue(any(root in path.parents for root in roots), f"GameCI 检出缺少 {path}")
 
 
 class OfflineDeliveryTests(unittest.TestCase):
