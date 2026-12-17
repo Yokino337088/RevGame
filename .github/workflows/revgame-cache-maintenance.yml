@@ -1,0 +1,58 @@
+name: RevGame 构建后缓存维护
+
+on:
+  # 可复用 GameCI 任务归属调用者，等整个矩阵结束，避免在平台间抢删缓存。
+  workflow_run:
+    workflows:
+      - RevGame 推送后预热三端 Unity 缓存
+      - RevGame Unity 编译检查
+      - RevGame 自动补齐三端资源包
+      - RevGame 全平台总出包并发布到 Releases
+      - RevGame GameCI Android 手动出包
+      - RevGame GameCI Windows 手动出包
+      - RevGame GameCI WebGL 正式包
+      - RevGame GameCI Android 测试包
+      - RevGame GameCI Windows 测试包
+      - RevGame GameCI WebGL 测试包
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 执行删除（默认仅预览）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: revgame-cache-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintain:
+    if: >-
+      github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event != 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # 只执行默认分支上的维护工具，不读取上游产物或恢复任何可执行缓存。
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/UnityCI
+      - name: 按容量检查并保护构建缓存
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLY: ${{ github.event_name == 'workflow_run' || inputs.apply }}
+        run: |
+          args=()
+          if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          python3 -B tools/UnityCI/cache_maintenance.py "${args[@]}"
