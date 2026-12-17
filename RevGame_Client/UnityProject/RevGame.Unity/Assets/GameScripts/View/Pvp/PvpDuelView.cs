@@ -252,7 +252,7 @@ namespace RevGame.View
             _inputFeedbackUntil = Time.unscaledTime + .85f;
         }
 
-        // 在独立播放时钟上取样。到包可以批量推进原生世界，画面仍按相邻已确认帧插值。
+        // 联机直接显示最新权威状态，离线按播放时钟取样。两条路径只共享只读的绘制坐标。
         /// <summary>从实战或回放显示环采样，再使用同一套演员、效果与 HUD 绘制。</summary>
         private void LateUpdate()
         {
@@ -264,32 +264,24 @@ namespace RevGame.View
             DuelPlayback display = _replay?.Display ?? service.DuelDisplay;
             bool networked = service != null && service.Mode != PvpConnectionMode.Local;
             if (!display.Sample(Time.unscaledDeltaTime, networked,
-                out DuelSnapshot view, out DuelSnapshot next, out float fraction))
+                out DuelSnapshot view, out DuelDrawPose pose, out float fraction))
             {
                 return;
             }
-            int firstMove = next.FirstX.CompareTo(view.FirstX);
-            int secondMove = next.SecondX.CompareTo(view.SecondX);
-            if (next.Frame == view.Frame && view.Frame > 0 && view.Result == 0)
-            {
-                // 到达连续上界时位置停在最后一帧，姿态继续沿用已确认的运动，避免每次等包都切回待机。
-                DuelSnapshot previous = display.Get(view.Frame - 1);
-                firstMove = view.FirstX.CompareTo(previous.FirstX);
-                secondMove = view.SecondX.CompareTo(previous.SecondX);
-            }
-            // 出招按权威朝向绘制。跑动朝向取自正在播放的位移区间，松手或转向时不会被旧目标拉住。
+            int firstMove = pose.FirstMove;
+            int secondMove = pose.SecondMove;
+            // 出招使用原生朝向。跑动使用已确认的运动方向，坐标追赶不改变转身判定。
             int firstFacing = view.FirstAction == 0 && firstMove != 0 ? firstMove : view.FirstFacing;
             int secondFacing = view.SecondAction == 0 && secondMove != 0 ? secondMove : view.SecondFacing;
-            Vector2 firstPosition = ActorPosition(view.FirstX, view.FirstY, next.FirstX, next.FirstY, fraction);
-            Vector2 secondPosition = ActorPosition(view.SecondX, view.SecondY, next.SecondX, next.SecondY, fraction);
-            // 镜头跟随两张已确认快照；预测只影响当前操作者的角色层坐标。
+            Vector2 firstPosition = new Vector2(pose.FirstX * ArenaScale, pose.FirstY * HeightScale);
+            Vector2 secondPosition = new Vector2(pose.SecondX * ArenaScale, pose.SecondY * HeightScale);
+            // 镜头使用确认轨迹，沙盒只能替换本席的角色绘制，不能改变事件和 HUD。
             float confirmedFirstX = firstPosition.x;
             float confirmedSecondX = secondPosition.x;
-            int firstAltitude = view.FirstY;
-            // 白方的贴图和屏幕坐标使用同一插值高度，起跳与触地不会错开一帧。
-            int secondAltitude = Mathf.RoundToInt(Mathf.Lerp(view.SecondY, next.SecondY, fraction));
-            // 只替换自己这一席的运动表现。下方血量、出招、命中特效和结果继续消费原来的权威播放头。
-            if (networked)
+            int firstAltitude = networked ? Mathf.RoundToInt(pose.FirstY) : view.FirstY;
+            int secondAltitude = Mathf.RoundToInt(pose.SecondY);
+            // 终局不再叠加预测退出时的短暂纠偏，结算姿态直接对齐权威位置。
+            if (networked && view.Result == 0)
             {
                 if (service.MySide == GoSide.Black)
                 {
@@ -474,12 +466,6 @@ namespace RevGame.View
             {
                 CameraRig.Kick(impact);
             }
-        }
-
-        // 逻辑坐标用千分格保存，只有绘制时才换算到屏幕单位。
-        private static Vector2 ActorPosition(int x, int y, int nextX, int nextY, float fraction)
-        {
-            return new Vector2(Mathf.Lerp(x, nextX, fraction) * ArenaScale, Mathf.Lerp(y, nextY, fraction) * HeightScale);
         }
 
         // 更新屏幕位置和镜像方向，只修改 RectTransform。

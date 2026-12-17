@@ -1,0 +1,126 @@
+#nullable enable annotations
+using System;
+using System.Collections.Generic;
+
+namespace RevGame.Pvp.Duel
+{
+    /// <summary>每局由服务线程独占。暂存缺口后的整帧，已执行到哪里始终以原生副本为准。</summary>
+    internal sealed class DuelFrameWindow
+    {
+        // 两批的距离允许后一批先到。窗口之外不分配空间，仍从已执行帧请求原历史。
+        private const int Capacity = DuelAuthority.MaxBatch * 2;
+
+        // 帧号和命令一起保存。零命令是有效空操作，空槽只用帧号零表示。
+        private struct Slot
+        {
+            // 从一开始的绝对帧号，取模相同不代表同一帧。
+            internal int Frame;
+            // 已验证的黑白双席输入，入窗后不再从网络数组读取。
+            internal int Packed;
+            // 只在回包末帧保留本席回执。传输层已将回包从消息池复制到独立对象。
+            internal DuelReply? Receipt;
+        }
+
+        // 在运行期间复用固定槽位，成功执行或离场后释放持有的回执。
+        private readonly Slot[] _slots = new Slot[Capacity];
+        // 已接纳的最高帧号，可能高于可执行帧，只供诊断。
+        internal int HighestSeen { get; private set; }
+        // 超出容量而需按原游标重取的包数，换局清零。
+        internal int OutsideWindow { get; private set; }
+
+        /// <summary>先检查整包再占槽。冲突或非法输入终止同步，超窗留待重取，重叠部分只核对不重播。</summary>
+        internal bool Offer(DuelReply reply, int executed, IReadOnlyList<DuelReplayFrame> history)
+        {
+            int[] frames = reply.frames;
+            if (frames == null || frames.Length > DuelAuthority.MaxBatch || reply.afterFrame < 0 ||
+                reply.afterFrame >= int.MaxValue - frames.Length)
+            {
+                throw new InvalidOperationException("决斗补帧范围无效。");
+            }
+            int end = reply.afterFrame + frames.Length;
+            if (reply.inputAckFrame != 0 && reply.inputAckFrame != end)
+            {
+                throw new InvalidOperationException("决斗输入回执与包尾帧不一致。");
+            }
+            if (end - executed > Capacity)
+            {
+                OutsideWindow++;
+                return false;
+            }
+
+            // 整包通过前不写窗口，避免尾部损坏时先把开头送入原生世界。
+            for (int i = 0; i < frames.Length; i++)
+            {
+                int frame = reply.afterFrame + i + 1;
+                int packed = frames[i];
+                if (!DuelCorePipe.ValidInput(packed & DuelCorePipe.InputMask) ||
+                    !DuelCorePipe.ValidInput(packed >> DuelCorePipe.InputBits))
+                {
+                    throw new InvalidOperationException("决斗联机输入非法，帧号 " + frame);
+                }
+                if (frame <= executed)
+                {
+                    // 超过录像保留长度后，旧帧只按已执行游标去重。
+                    if (frame <= history.Count && history[frame - 1].Packed != packed)
+                    {
+                        throw new InvalidOperationException("决斗已执行帧冲突，帧号 " + frame);
+                    }
+                    continue;
+                }
+                ref Slot slot = ref _slots[frame % Capacity];
+                if (slot.Frame != 0 && (slot.Frame != frame || slot.Packed != packed))
+                {
+                    throw new InvalidOperationException("决斗待执行帧冲突，帧号 " + frame);
+                }
+            }
+
+            // 回执可能先于缺帧到达。没有回执的历史重发不能覆盖早先收到的有效锚点。
+            for (int i = Math.Max(0, executed - reply.afterFrame); i < frames.Length; i++)
+            {
+                int frame = reply.afterFrame + i + 1;
+                ref Slot slot = ref _slots[frame % Capacity];
+                slot.Frame = frame;
+                slot.Packed = frames[i];
+                if (frame == end && (reply.inputAckFrame == end || slot.Receipt == null))
+                {
+                    slot.Receipt = reply;
+                }
+            }
+            if (frames.Length > 0)
+            {
+                HighestSeen = Math.Max(HighestSeen, end);
+            }
+            return true;
+        }
+
+        /// <summary>仅探测已执行帧的紧邻后继。即使后面有整批数据，也不跳过缺口。</summary>
+        internal bool TryPeek(int executed, out int packed)
+        {
+            int next = executed + 1;
+            ref Slot slot = ref _slots[next % Capacity];
+            packed = slot.Packed;
+            return slot.Frame == next;
+        }
+
+        /// <summary>原生执行和历史记录都成功后释放该槽，只有对应帧能取走它的回执。</summary>
+        internal DuelReply? Commit(int frame)
+        {
+            ref Slot slot = ref _slots[frame % Capacity];
+            if (slot.Frame != frame)
+            {
+                throw new InvalidOperationException("决斗提交帧与接收窗口不一致。");
+            }
+            DuelReply? receipt = slot.Receipt;
+            slot = default;
+            return receipt;
+        }
+
+        /// <summary>离场时收回未执行的输入和回执，防止下一局复用相同帧号。</summary>
+        internal void Reset()
+        {
+            Array.Clear(_slots, 0, _slots.Length);
+            HighestSeen = 0;
+            OutsideWindow = 0;
+        }
+    }
+}

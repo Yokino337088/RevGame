@@ -56,10 +56,36 @@ namespace RevGame.Pvp
             public int stallMs;
         }
 
+        /// <summary>只读当前服务。收包和绘制可能在同一轮更新的不同阶段，采样帧为负表示还没有绘制。</summary>
+        private static Dictionary<string, object> ReadDuelSyncState()
+        {
+            var service = Service;
+            int executed = service.DuelSnapshot.Frame;
+            int seen = service.DuelHighestSeenForCheck;
+            return new Dictionary<string, object>
+            {
+                ["active"] = service.DuelId.Length != 0, ["mode"] = service.Mode.ToString(),
+                ["highestSeen"] = seen, ["executed"] = executed, ["sampled"] = service.DuelDisplay.SampledFrame,
+                ["missing"] = seen > executed ? executed + 1 : 0, ["outsideWindow"] = service.DuelOutsideWindowForCheck,
+                ["error"] = service.DuelError
+            };
+        }
+
+        /// <summary>GM 面板与自动化共用观测入口，不主动采样画面或拉取网络历史。</summary>
+        private static string FormatDuelSyncState()
+        {
+            var state = ReadDuelSyncState();
+            return $"决斗 {state["mode"]} 已见 {state["highestSeen"]}，执行 {state["executed"]}，显示 {state["sampled"]}，" +
+                $"缺口 {state["missing"]}，超窗 {state["outsideWindow"]}，错误 {state["error"]}";
+        }
+
         // 注册本机、P2P 与只读快照查询，支持场景、封帧、动画和特效断言。
         private static void RegisterDuelAutomation()
         {
             RegisterDuelHudAutomation();
+            RevGM.Register("围棋对战/决斗帧同步状态", "读取联机收帧、缺口、原生执行和显示进度", _ => FormatDuelSyncState());
+            RevRuntimeAutomation.Register("pvp.duel-sync-state", "只读当前决斗接收窗口和显示进度", Empty,
+                _ => ReadDuelSyncState(), readOnly: true, owner: Owner);
             RegisterDuelReplayCheck();
             RegisterDuelPreparationAutomation();
             RevGM.Register(ComputerDuelGm, "从大厅或本地人机棋局重开测试局，构造劣势后挑战电脑", _ => BeginComputerDuel());

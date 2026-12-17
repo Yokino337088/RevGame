@@ -2,13 +2,39 @@ using System;
 
 namespace RevGame.Pvp.Duel
 {
-    // 只保存连续执行后的只读快照。服务写入，场景按自己的播放时钟采样，不影响原生或输入。
+    /// <summary>绘制用的两席坐标和方向。它没有血量、事件或指纹，不能拿来恢复世界。</summary>
+    internal readonly struct DuelDrawPose
+    {
+        // 黑方横向位置，单位千分格，允许插值小数。
+        internal readonly float FirstX;
+        // 黑方离地高度，使用与横向相同的时间比例。
+        internal readonly float FirstY;
+        // 白方横向位置，单位千分格。
+        internal readonly float SecondX;
+        // 白方离地高度，供屏幕坐标与姿态共用。
+        internal readonly float SecondY;
+        // 黑方最近确认的水平运动方向，零表示静止。
+        internal readonly int FirstMove;
+        // 白方最近确认的水平运动方向，零表示静止。
+        internal readonly int SecondMove;
+
+        /// <summary>从刚才画出的位置接近目标。姿态看确认位移，不用纠偏方向推断玩家转身。</summary>
+        internal DuelDrawPose(DuelDrawPose from, DuelSnapshot target, DuelSnapshot previous, float progress)
+        {
+            FirstX = from.FirstX + (target.FirstX - from.FirstX) * progress;
+            FirstY = from.FirstY + (target.FirstY - from.FirstY) * progress;
+            SecondX = from.SecondX + (target.SecondX - from.SecondX) * progress;
+            SecondY = from.SecondY + (target.SecondY - from.SecondY) * progress;
+            FirstMove = target.FirstX.CompareTo(previous.FirstX);
+            SecondMove = target.SecondX.CompareTo(previous.SecondX);
+        }
+    }
+
+    /// <summary>服务逐帧发布值快照。联机直接读取最新结果，人机和回放保留独立播放时钟。</summary>
     internal sealed class DuelPlayback
     {
         // 保留最近 32 帧供插值和取表现事件，旧内容可由新快照覆盖。
         private const int Capacity = 32;
-        // 联机在连续上界后约一帧半绘制远端，给下一张快照留到达时间。
-        private const double NetworkDelayFrames = 1.5;
         // 落后超过六帧时跳过过期画面。权威事件和逻辑历史已在服务中逐帧消费。
         private const double MaxDisplayLagFrames = 6;
         // 按逻辑帧号取模访问。有效窗口由最新连续帧决定，退出时只需复位游标。
@@ -17,8 +43,14 @@ namespace RevGame.Pvp.Duel
         private int _latest = -1;
         // 当前播放时刻，小数部分用于画面插值，与网络补帧游标独立。
         private double _cursor;
-        // 第一次采样直接对准最近可显示位置，避免进场或重连重播积压。
-        private bool _started;
+        // 上次采样真正交给 HUD 的逻辑帧，尚未采样时为 -1。
+        internal int SampledFrame { get; private set; } = -1;
+        // 上一次联机采样的位置，仅用于新目标到达时连续接续。
+        private DuelDrawPose _drawn;
+        // 当前联机位移段的固定起点，避免每次渲染按比例递减造成拖尾。
+        private DuelDrawPose _origin;
+        // 距离本段起点的时间，单位为逻辑步，最多走到已知目标。
+        private double _progress;
 
         // 原生成功执行一整帧后写入其值副本；开局也记录帧零以支持首帧插值。
         public void Record(DuelSnapshot snapshot)
@@ -32,45 +64,70 @@ namespace RevGame.Pvp.Duel
         {
             _latest = -1;
             _cursor = 0;
-            _started = false;
+            SampledFrame = -1;
+            _origin = _drawn = default;
+            _progress = 0;
         }
 
-        // 取得仍在环内的表现帧。调用者必须保证帧号在最近 32 帧内，过期槽位已被新帧覆盖。
+        /// <summary>按绝对帧号读取，拒绝过期、跨局或被取模覆盖的画面。</summary>
         public DuelSnapshot Get(int frame)
         {
+            if (frame < 0 || frame > _latest || _latest - frame >= Capacity || _snapshots[frame % Capacity].Frame != frame)
+            {
+                throw new InvalidOperationException("决斗显示帧已过期或尚未发布。");
+            }
             return _snapshots[frame % Capacity];
         }
 
-        // 根据本地秒数推进小数帧，在两张已执行快照之间采样。缺新帧时最多走到最后一张。
-        public bool Sample(float deltaSeconds, bool networked, out DuelSnapshot current, out DuelSnapshot next, out float fraction)
+        /// <summary>返回原始确认结果和独立的绘制位置。只对坐标做平滑，绝不改写环内快照。</summary>
+        public bool Sample(float deltaSeconds, bool networked, out DuelSnapshot current, out DuelDrawPose pose, out float fraction)
         {
-            current = next = default;
+            current = default;
+            pose = default;
             fraction = 0;
             if (_latest < 0)
             {
                 return false;
             }
-
-            double delay = networked ? NetworkDelayFrames : 1;
-            int earliest = Math.Max(0, _latest - Capacity + 1);
-            if (!_started || _latest - _cursor > MaxDisplayLagFrames)
+            double elapsed = Math.Max(0, deltaSeconds) * 1000d / DuelConfig.FrameMs;
+            if (networked)
             {
-                _cursor = Math.Max(earliest, _latest - delay);
-                _started = true;
+                current = Get(_latest);
+                if (SampledFrame != _latest)
+                {
+                    // 收到新结果立刻切换离散状态。首次绘制、长追帧和终局直接对齐，避免穿过旧场景。
+                    _origin = _drawn;
+                    _progress = SampledFrame < 0 || _latest - SampledFrame > MaxDisplayLagFrames || current.Result != 0 ? 1 : 0;
+                }
+                // 连续提前到包时从上次实际位置接续。没有新包也只走到当前目标，不推测下一次移动。
+                _progress = Math.Min(1, _progress + elapsed);
+                fraction = (float)_progress;
+                DuelSnapshot previous = _latest > 0 && current.Result == 0 ? Get(_latest - 1) : current;
+                pose = _drawn = new DuelDrawPose(_origin, current, previous, fraction);
             }
             else
             {
-                // 小幅加减速吸收网络抖动。终局时恢复正常速度，播完最后一段再显示结果。
-                double rate = Get(_latest).Result == 0
-                    ? 1 + Math.Max(-.10, Math.Min(.20, (_latest - _cursor - delay) * .12))
-                    : 1;
-                _cursor = Math.Min(_latest, _cursor + Math.Max(0, deltaSeconds) * 1000 / DuelConfig.FrameMs * rate);
+                // 人机和录像按原有的一步间距播放，渲染时钟只在已执行的相邻快照间移动。
+                if (SampledFrame < 0 || _latest - _cursor > MaxDisplayLagFrames)
+                {
+                    _cursor = Math.Max(0, _latest - 1);
+                }
+                else
+                {
+                    double rate = Get(_latest).Result == 0
+                        ? 1 + Math.Max(-.10, Math.Min(.20, (_latest - _cursor - 1) * .12))
+                        : 1;
+                    _cursor = Math.Min(_latest, _cursor + elapsed * rate);
+                }
+                int frame = (int)_cursor;
+                current = Get(frame);
+                DuelSnapshot next = Get(Math.Min(frame + 1, _latest));
+                DuelSnapshot previous = frame == _latest && frame > 0 && current.Result == 0 ? Get(frame - 1) : current;
+                fraction = (float)(_cursor - frame);
+                var start = new DuelDrawPose(default, current, current, 1);
+                pose = new DuelDrawPose(start, next, previous, fraction);
             }
-            int frame = (int)_cursor;
-            // 对手使用两张已执行的快照。到连续上界时 next 等于 current，不用当前方向猜未来位置。
-            current = Get(frame);
-            next = Get(Math.Min(frame + 1, _latest));
-            fraction = (float)(_cursor - frame);
+            SampledFrame = current.Frame;
             return true;
         }
     }

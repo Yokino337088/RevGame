@@ -8,6 +8,8 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckReceiveWindow();
+        CheckImmediateDisplay();
         CheckLateJumpAndRollback();
         CheckPendingAttackReceipt();
         CheckLongCatchUpAndReconnect();
@@ -16,7 +18,108 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS receiveWindow, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>故意把同一权威的两批历史倒序送达。补洞后直接执行，逐轮跨过取模边界并对账。</summary>
+    private static void CheckReceiveWindow()
+    {
+        const string id = "duel-window";
+        using var authority = new DuelAuthority(id);
+        using var replica = new DuelCorePipe(id);
+        ReadyBoth(authority);
+        var window = new DuelFrameWindow();
+        var history = new List<DuelReplayFrame>();
+        for (int round = 0; round < 2; round++)
+        {
+            int start = authority.Frame;
+            // 先送一帧非零方向，确保跨轮校验包含真实移动。
+            Exchange(authority, 1, DuelAuthority.Input, start * DuelConfig.FrameMs, start, round + 1, round + 1);
+            for (int i = 0; i < DuelAuthority.MaxBatch * 2; i++)
+            {
+                authority.AdvanceNetwork((authority.Frame + 1) * DuelConfig.FrameMs);
+            }
+            int now = authority.Frame * DuelConfig.FrameMs;
+            var early = Exchange(authority, 1, DuelAuthority.Read, now, start + DuelAuthority.MaxBatch);
+            var gap = Exchange(authority, 1, DuelAuthority.Read, now, start);
+            Check(window.Offer(early, start, history) && window.Offer(early, start, history) &&
+                window.HighestSeen == authority.Frame && !window.TryPeek(start, out _), "后半批重复到达不能越过缺口");
+            Check(!window.Offer(new DuelReply { afterFrame = authority.Frame, frames = new[] { 0 } }, start, history) &&
+                window.OutsideWindow == round + 1, "超过窗口不能覆盖最早的待收槽");
+            Check(window.Offer(gap, start, history), "补洞包必须能进入原窗口");
+            DuelReply tail = null;
+            while (window.TryPeek(replica.Snapshot.Frame, out int packed))
+            {
+                replica.Append(replica.Snapshot.Frame + 1, packed);
+                history.Add(new DuelReplayFrame(packed, replica.Snapshot));
+                tail = window.Commit(replica.Snapshot.Frame);
+            }
+            Check(history.Count == authority.Frame && replica.Snapshot.Hash == authority.Snapshot.Hash &&
+                tail?.inputAckFrame == authority.Frame && tail.inputAckSequence == round + 1, "补齐后一次追到权威末帧并取回对应回执");
+            Check(window.Offer(early, authority.Frame, history) && !window.TryPeek(authority.Frame, out _), "历史重复不再执行");
+        }
+
+        // 一条坏输入或冲突不能让同包合法前缀提前入窗。清理后帧号从一重新使用。
+        ExpectRejected(window, history, history.Count - 1, history[^1].Packed ^ DuelCorePipe.Jump);
+        window.Reset();
+        history.Clear();
+        ExpectRejected(window, history, 0, 0, DuelCorePipe.NoDamageFrame);
+        ExpectRejected(window, history, 0, 0, 3);
+        ExpectRejected(window, history, int.MaxValue, 0);
+        window.Offer(new DuelReply { afterFrame = 1, frames = new[] { 1 } }, 0, history);
+        ExpectRejected(window, history, 0, 0, 2);
+        Check(!window.TryPeek(0, out _), "非法包和冲突包不能留下前缀");
+        window.Reset();
+        Check(window.HighestSeen == 0 && window.OutsideWindow == 0 && !window.TryPeek(1, out _), "换局不残留帧和计数");
+        window.Offer(new DuelReply(), 0, history);
+        Check(!window.TryPeek(0, out _), "空回复不产生逻辑帧");
+        window.Offer(new DuelReply { frames = new[] { 0 } }, 0, history);
+        Check(window.TryPeek(0, out int empty) && empty == 0, "首个显式空操作帧立即开放");
+    }
+
+    /// <summary>拒绝协议错误与正常的超窗重取分开验证，避免把静默丢弃判成冲突检测成功。</summary>
+    private static void ExpectRejected(DuelFrameWindow window, List<DuelReplayFrame> history, int after, params int[] frames)
+    {
+        try
+        {
+            window.Offer(new DuelReply { afterFrame = after, frames = frames }, history.Count, history);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+        throw new InvalidOperationException("决斗窗口未拒绝错误输入");
+    }
+
+    /// <summary>同一快照在联机立即发布离散状态，离线沿用相邻插值。延时只影响绘制坐标。</summary>
+    private static void CheckImmediateDisplay()
+    {
+        var display = new DuelPlayback();
+        display.Record(default);
+        display.Sample(0, true, out _, out _, out _);
+        display.Record(new DuelSnapshot { Frame = 1, FirstX = 100, FirstHit = 15, SecondHealth = 285 });
+        Check(display.Sample(.025f, true, out var view, out var pose, out _) && view.Frame == 1 &&
+            view.FirstHit == 15 && view.SecondHealth == 285 && Math.Abs(pose.FirstX - 50) < .01f,
+            "半步时命中已确认，只有坐标在过渡");
+        display.Record(new DuelSnapshot { Frame = 2, FirstX = -50 });
+        display.Sample(0, true, out view, out pose, out _);
+        Check(view.Frame == 2 && Math.Abs(pose.FirstX - 50) < .01f && pose.FirstMove == -1, "提前转向从实际位置接续");
+        display.Sample(1, true, out view, out pose, out _);
+        Check(view.Frame == 2 && pose.FirstX == -50 && display.Get(1).FirstX == 100, "断包停止在目标，历史保持原样");
+        for (int i = 3; i <= 40; i++)
+        {
+            display.Record(new DuelSnapshot { Frame = i, FirstX = i });
+        }
+        display.Sample(0, true, out view, out pose, out _);
+        Check(view.Frame == 40 && pose.FirstX == 40, "长追帧不重播过期画面");
+        display.Record(new DuelSnapshot { Frame = 41, Result = 1, FirstX = 77 });
+        display.Sample(0, true, out view, out pose, out _);
+        Check(view.Result == 1 && pose.FirstX == 77, "终局立即对齐");
+        display.Reset();
+        Check(display.SampledFrame == -1 && !display.Sample(0, true, out _, out _, out _), "离场清除显示状态");
+        display.Record(default);
+        display.Record(new DuelSnapshot { Frame = 1 });
+        Check(display.Sample(0, false, out view, out _, out _) && view.Frame == 0, "人机和录像保留原播放起点");
     }
 
     // 用非 50 毫秒整数倍的渲染轮询覆盖本地封帧节拍，并模拟一次主线程长停顿。
