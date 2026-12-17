@@ -306,6 +306,9 @@ namespace RevGame.Pvp.Networking
             ResetConnection("已取消邀请，可以重新选择玩家", false);
         }
 
+        /// <summary>只在没有积压时允许可选的历史预取，正常输入和连接控制优先。</summary>
+        internal bool CanPrefetchDuel => IsConnected && _outbox.Count == 0;
+
         /// <summary>将待发内容交给直连或桥接的有界队列，业务层仍需核对对手收到的回合序号。</summary>
         public bool Send(string payload, out string reason)
         {

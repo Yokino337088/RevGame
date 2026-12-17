@@ -276,6 +276,9 @@ namespace RevGame.Pvp.Networking
             StartRequest(4, null);
         }
 
+        /// <summary>额外补帧请求必须给下一条正常输入保留一个在途名额。</summary>
+        internal bool CanPrefetchDuel => Connected && _duelInFlight < DuelExchangeWindow - 1;
+
         /// <summary>决斗使用独立 RPC 窗口；围棋同步与心跳不能覆盖它的输入回执。</summary>
         // 连接有效且独立窗口有空位即可发起。返回 true 只表示上行，真正确认来自封帧回执。
         public bool ExchangeDuel(DuelRequest request, Action<DuelReply> onReply)

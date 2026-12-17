@@ -12,7 +12,7 @@ namespace RevGame.Pvp.Duel
         public int operation;
         // 网络协议与规则的联合指纹，不同版本拒绝混用。
         public int fingerprint;
-        // 请求端已消费的最大连续帧，权威方从下一帧起补发。
+        // 请求端已连续持有的历史游标，可为窗口容量回退。权威从下一帧补发，对账仍用执行帧。
         public int afterFrame;
         // 联机时是本席本次连接的单调输入序号，本地人机时是下一逻辑帧号。afterFrame 独立用于补帧。
         public int inputFrame;

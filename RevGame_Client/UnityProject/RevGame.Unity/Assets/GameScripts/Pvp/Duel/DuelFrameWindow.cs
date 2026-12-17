@@ -7,7 +7,7 @@ namespace RevGame.Pvp.Duel
     /// <summary>每局由服务线程独占。暂存缺口后的整帧，已执行到哪里始终以原生副本为准。</summary>
     internal sealed class DuelFrameWindow
     {
-        // 两批的距离允许后一批先到。窗口之外不分配空间，仍从已执行帧请求原历史。
+        // 两批的距离允许后一批先到。窗口之外不分配空间，仍按连续接收边界请求历史。
         private const int Capacity = DuelAuthority.MaxBatch * 2;
 
         // 帧号和命令一起保存。零命令是有效空操作，空槽只用帧号零表示。
@@ -23,10 +23,24 @@ namespace RevGame.Pvp.Duel
 
         // 在运行期间复用固定槽位，成功执行或离场后释放持有的回执。
         private readonly Slot[] _slots = new Slot[Capacity];
-        // 已接纳的最高帧号，可能高于可执行帧，只供诊断。
+        // 已接纳的最高帧号，可能高于连续上界，用来发现乱序缺口。
         internal int HighestSeen { get; private set; }
+        // 首个缺口之前的最后一帧。执行预算耗尽时，这个位置仍可继续前移。
+        internal int ContiguousThrough { get; private set; }
+        // 只有看到了缺口之后的材料才能定位缺帧。积压中的整帧不算丢失。
+        internal int MissingFrame => HighestSeen > ContiguousThrough ? ContiguousThrough + 1 : 0;
+        // 满批没有附末帧回执，说明权威还有历史可取。
+        internal bool MoreHistory { get; private set; }
         // 超出容量而需按原游标重取的包数，换局清零。
         internal int OutsideWindow { get; private set; }
+
+        /// <summary>请求跳过已持有的连续历史，同时为一整批回复留位置。窗口紧张时允许部分重叠。</summary>
+        internal int RequestAfter(int executed)
+        {
+            return ContiguousThrough - executed > Capacity - DuelAuthority.MaxBatch
+                ? executed + (Capacity - DuelAuthority.MaxBatch)
+                : ContiguousThrough;
+        }
 
         /// <summary>先检查整包再占槽。冲突或非法输入终止同步，超窗留待重取，重叠部分只核对不重播。</summary>
         internal bool Offer(DuelReply reply, int executed, IReadOnlyList<DuelReplayFrame> history)
@@ -86,9 +100,25 @@ namespace RevGame.Pvp.Duel
                     slot.Receipt = reply;
                 }
             }
-            if (frames.Length > 0)
+            // 连续游标只跨过带正确绝对帧号的槽。乱序包可以提升最高已见帧，但不能越过中间的洞。
+            if (frames.Length > 0 && end > HighestSeen)
             {
-                HighestSeen = Math.Max(HighestSeen, end);
+                HighestSeen = end;
+                MoreHistory = frames.Length == DuelAuthority.MaxBatch && reply.inputAckFrame == 0;
+            }
+            if (end == HighestSeen && end > 0 && reply.inputAckFrame == end)
+            {
+                MoreHistory = false;
+                // 预取期间空数组也可能附上同号回执，保留到真正执行这一帧时再校正预测。
+                ref Slot last = ref _slots[end % Capacity];
+                if (last.Frame == end)
+                {
+                    last.Receipt = reply;
+                }
+            }
+            while (ContiguousThrough < HighestSeen && _slots[(ContiguousThrough + 1) % Capacity].Frame == ContiguousThrough + 1)
+            {
+                ContiguousThrough++;
             }
             return true;
         }
@@ -120,6 +150,8 @@ namespace RevGame.Pvp.Duel
         {
             Array.Clear(_slots, 0, _slots.Length);
             HighestSeen = 0;
+            ContiguousThrough = 0;
+            MoreHistory = false;
             OutsideWindow = 0;
         }
     }

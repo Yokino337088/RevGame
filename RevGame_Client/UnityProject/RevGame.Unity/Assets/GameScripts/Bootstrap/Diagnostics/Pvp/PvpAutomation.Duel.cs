@@ -62,11 +62,16 @@ namespace RevGame.Pvp
             var service = Service;
             int executed = service.DuelSnapshot.Frame;
             int seen = service.DuelHighestSeenForCheck;
+            int received = service.DuelReceivedForCheck;
+            var pacing = service.DuelPacingForCheck;
             return new Dictionary<string, object>
             {
                 ["active"] = service.DuelId.Length != 0, ["mode"] = service.Mode.ToString(),
                 ["highestSeen"] = seen, ["executed"] = executed, ["sampled"] = service.DuelDisplay.SampledFrame,
-                ["missing"] = seen > executed ? executed + 1 : 0, ["outsideWindow"] = service.DuelOutsideWindowForCheck,
+                ["received"] = received, ["backlog"] = Math.Max(0, received - executed),
+                ["missing"] = service.DuelMissingForCheck, ["outsideWindow"] = service.DuelOutsideWindowForCheck,
+                ["jitterMs"] = Math.Round(pacing.JitterMs, 1), ["silenceMs"] = pacing.SilenceMs, ["blocked"] = pacing.Blocked,
+                ["repairReads"] = pacing.RepairReads, ["budgetYields"] = pacing.YieldCount,
                 ["error"] = service.DuelError
             };
         }
@@ -76,7 +81,9 @@ namespace RevGame.Pvp
         {
             var state = ReadDuelSyncState();
             return $"决斗 {state["mode"]} 已见 {state["highestSeen"]}，执行 {state["executed"]}，显示 {state["sampled"]}，" +
-                $"缺口 {state["missing"]}，超窗 {state["outsideWindow"]}，错误 {state["error"]}";
+                $"连续 {state["received"]}，缺口 {state["missing"]}，积压 {state["backlog"]}，超窗 {state["outsideWindow"]}，" +
+                $"抖动 {state["jitterMs"]} ms，停滞 {state["silenceMs"]} ms，阻塞 {state["blocked"]}，" +
+                $"补取 {state["repairReads"]}，让出 {state["budgetYields"]}，错误 {state["error"]}";
         }
 
         // 注册本机、P2P 与只读快照查询，支持场景、封帧、动画和特效断言。

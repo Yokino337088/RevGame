@@ -9,6 +9,7 @@ internal static class Program
     private static void Main()
     {
         CheckReceiveWindow();
+        CheckNetworkPacing();
         CheckImmediateDisplay();
         CheckLateJumpAndRollback();
         CheckPendingAttackReceipt();
@@ -18,17 +19,20 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS receiveWindow, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
     }
 
-    /// <summary>故意把同一权威的两批历史倒序送达。补洞后直接执行，逐轮跨过取模边界并对账。</summary>
+    /// <summary>故意把同一权威的两批历史倒序送达。补洞后按预算续跑，跨过取模边界并逐帧对账。</summary>
     private static void CheckReceiveWindow()
     {
         const string id = "duel-window";
         using var authority = new DuelAuthority(id);
         using var replica = new DuelCorePipe(id);
         ReadyBoth(authority);
+        using var baseline = new DuelCorePipe(id);
         var window = new DuelFrameWindow();
+        var pacing = new DuelNetworkPacing();
+        int update = 1;
         var history = new List<DuelReplayFrame>();
         for (int round = 0; round < 2; round++)
         {
@@ -46,16 +50,39 @@ internal static class Program
                 window.HighestSeen == authority.Frame && !window.TryPeek(start, out _), "后半批重复到达不能越过缺口");
             Check(!window.Offer(new DuelReply { afterFrame = authority.Frame, frames = new[] { 0 } }, start, history) &&
                 window.OutsideWindow == round + 1, "超过窗口不能覆盖最早的待收槽");
-            Check(window.Offer(gap, start, history), "补洞包必须能进入原窗口");
+            Check(window.MissingFrame == start + 1 && window.RequestAfter(start) == start, "请求不能越过缺口");
+            Check(window.Offer(gap, start, history) && window.ContiguousThrough == authority.Frame &&
+                window.MissingFrame == 0 && window.RequestAfter(start) == start + DuelAuthority.MaxBatch,
+                "满窗时给下一批预留容量，积压不能误报缺包");
             DuelReply tail = null;
+            DuelReplay replay = authority.CaptureReplay();
+            int firstUpdate = ++update;
             while (window.TryPeek(replica.Snapshot.Frame, out int packed))
             {
+                // 同一画面的第二次收包不能绕开预算。下一轮无需新包就能继续同一槽。
+                if (!pacing.CanStep(update))
+                {
+                    Check(!pacing.CanStep(update) && window.TryPeek(replica.Snapshot.Frame, out int next) && next == packed,
+                        "让出时仍保留下一帧");
+                    update++;
+                }
+                Check(pacing.CanStep(update), "新一轮必须有首步额度");
                 replica.Append(replica.Snapshot.Frame + 1, packed);
                 history.Add(new DuelReplayFrame(packed, replica.Snapshot));
                 tail = window.Commit(replica.Snapshot.Frame);
+                pacing.Charge(0);
+                replay.Step(baseline);
+                Check(replica.Snapshot.Hash == baseline.Snapshot.Hash && replica.Snapshot.FirstHit == baseline.Snapshot.FirstHit &&
+                    replica.Snapshot.SecondHit == baseline.Snapshot.SecondHit, "追帧与逐步录像结果不一致");
+            }
+            Check(update - firstUpdate + 1 == 2 * DuelAuthority.MaxBatch / DuelNetworkPacing.MaxSteps,
+                "仅步数触顶时整窗按预算分轮消费");
+            if (round == 0)
+            {
+                Check(pacing.YieldCount == update - firstUpdate, "多回调共享同一轮让出计数");
             }
             Check(history.Count == authority.Frame && replica.Snapshot.Hash == authority.Snapshot.Hash &&
-                tail?.inputAckFrame == authority.Frame && tail.inputAckSequence == round + 1, "补齐后一次追到权威末帧并取回对应回执");
+                tail?.inputAckFrame == authority.Frame && tail.inputAckSequence == round + 1, "分轮追到权威末帧并取回对应回执");
             Check(window.Offer(early, authority.Frame, history) && !window.TryPeek(authority.Frame, out _), "历史重复不再执行");
         }
 
@@ -75,6 +102,61 @@ internal static class Program
         Check(!window.TryPeek(0, out _), "空回复不产生逻辑帧");
         window.Offer(new DuelReply { frames = new[] { 0 } }, 0, history);
         Check(window.TryPeek(0, out int empty) && empty == 0, "首个显式空操作帧立即开放");
+    }
+
+    /// <summary>使用手动单调时刻复现短抖动、长断流、补洞与回执，脱离实际设备帧率。</summary>
+    private static void CheckNetworkPacing()
+    {
+        var pacing = new DuelNetworkPacing();
+        Check(pacing.CanStep(1), "首帧不能等待");
+        pacing.Charge(DuelNetworkPacing.BudgetTicks);
+        Check(!pacing.CanStep(1) && pacing.CanStep(2), "耗时先触顶也必须让出");
+
+        // 两次正常进度间隔 90 毫秒，偏差 40 的八分之一进入估计。
+        pacing.Observe(0, 1);
+        pacing.Observe(90, 2);
+        pacing.Sent(new DuelRequest { operation = DuelAuthority.Input, input = 1 }, 180, false, false);
+        pacing.Observe(199, 2);
+        Check(pacing.JitterMs == 5 && !pacing.Blocked, "抖动调整阻塞门槛");
+        pacing.Observe(200, 2);
+        Check(pacing.Blocked && pacing.DeferHeartbeat(200, 1) && !pacing.DeferHeartbeat(200, 2) &&
+            !pacing.DeferHeartbeat(200, 1 | DuelCorePipe.Jump) && !pacing.DeferHeartbeat(280, 1), "只合并未变方向的重复心跳");
+        pacing.Sent(new DuelRequest { operation = DuelAuthority.Input }, 5100, false, false);
+        pacing.Observe(5300, 2);
+        Check(pacing.DeferHeartbeat(5300, 0) && !pacing.DeferHeartbeat(5600, 0), "长断流空闲心跳退避有界");
+        pacing.Observe(5600, 66);
+        Check(!pacing.Blocked && pacing.JitterMs == 5, "批量恢复不能污染正常到包估计");
+
+        // 满批无回执时可预取。先到的空回执应保留到最后一步，不能被旧历史覆盖。
+        var window = new DuelFrameWindow();
+        var empty = Array.Empty<DuelReplayFrame>();
+        var batch = new DuelReply { frames = new int[DuelAuthority.MaxBatch] };
+        window.Offer(batch, 0, empty);
+        Check(pacing.NeedsRead(window, 0, 5600), "满批后应主动续取");
+        pacing.Sent(new DuelRequest { afterFrame = window.RequestAfter(0) }, 5600, true, true);
+        Check(!pacing.NeedsRead(window, 0, 5700) && pacing.RepairReads == 1, "同一缺口不重复抢发");
+        var receipt = new DuelReply { afterFrame = DuelAuthority.MaxBatch, inputAckFrame = DuelAuthority.MaxBatch };
+        window.Offer(receipt, 0, empty);
+        window.Offer(batch, 0, empty);
+        Check(!window.MoreHistory, "重复历史不能撤回末帧回执");
+        for (int frame = 1; frame < DuelAuthority.MaxBatch; frame++)
+        {
+            Check(window.Commit(frame) == null, "回执不能提前确认");
+        }
+        Check(window.Commit(DuelAuthority.MaxBatch) == receipt, "预取回执留给原生末帧");
+
+        // 抖动只允许给持续地面移动多留四分之一步，攻击与转向不能继承这个余量。
+        var display = new DuelPlayback();
+        display.Record(default);
+        display.Sample(0, true, out _, out _, out _);
+        display.Record(new DuelSnapshot { Frame = 1, FirstX = 100 });
+        display.Sample(.05f, true, out _, out _, out _);
+        display.Record(new DuelSnapshot { Frame = 2, FirstX = 200 }, 100);
+        display.Sample(.05f, true, out var view, out var pose, out _);
+        Check(view.Frame == 2 && Math.Abs(pose.FirstX - 180) < .01f, "抖动平滑有界且离散帧直通");
+        display.Record(new DuelSnapshot { Frame = 3, FirstX = 50, FirstAction = 1 }, 100);
+        display.Sample(.05f, true, out view, out pose, out _);
+        Check(view.FirstAction == 1 && pose.FirstX == 50, "转向与出招回到正常时长");
     }
 
     /// <summary>拒绝协议错误与正常的超窗重取分开验证，避免把静默丢弃判成冲突检测成功。</summary>
@@ -210,6 +292,9 @@ internal static class Program
 
         prediction.RecordSent(2, 4);
         prediction.RecordSent(3, 0);
+        prediction.PauseMotion();
+        Check(prediction.PendingCount == 2 && !prediction.TrySample(0, .05f, out _),
+            "弱网仅暂停显示，保留未确认点按供后续同帧回执核对");
         Exchange(authority, 2, DuelAuthority.Input, 60, sequence: 2, packed: 4);
         Exchange(authority, 2, DuelAuthority.Input, 70, sequence: 3);
         authority.AdvanceNetwork(100);

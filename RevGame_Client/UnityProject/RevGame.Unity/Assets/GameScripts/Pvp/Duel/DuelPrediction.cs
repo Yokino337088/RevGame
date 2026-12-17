@@ -238,11 +238,17 @@ namespace RevGame.Pvp.Duel
             return _black ? snapshot.FirstY : snapshot.SecondY;
         }
 
-        // 失焦、掉线、追帧或退场时丢弃临时轨迹和输入，等下一份新基线再开启。
+        // 失焦、掉线或退场时丢弃临时轨迹和输入，等下一份新基线再开启。
         public void Suspend()
         {
             _count = 0;
             _lostThrough = 0;
+            PauseMotion();
+        }
+
+        /// <summary>追帧和弱网超时只丢弃旧轨迹。已上行但尚未确认的输入留给同号回执裁剪。</summary>
+        public void PauseMotion()
+        {
             _checkpointBytes = 0;
             _pathStart = -1;
             _preview = -1;

@@ -49,12 +49,17 @@ namespace RevGame.Pvp.Duel
         private DuelDrawPose _drawn;
         // 当前联机位移段的固定起点，避免每次渲染按比例递减造成拖尾。
         private DuelDrawPose _origin;
+        // 最新确认帧对应的到包间隔偏差，单位毫秒，仅影响连续地面移动。
+        private double _jitterMs;
+        // 本段绘制耗时与一个逻辑步的比值，换目标时只确定一次。
+        private double _duration = 1;
         // 距离本段起点的时间，单位为逻辑步，最多走到已知目标。
         private double _progress;
 
         // 原生成功执行一整帧后写入其值副本；开局也记录帧零以支持首帧插值。
-        public void Record(DuelSnapshot snapshot)
+        public void Record(DuelSnapshot snapshot, double jitterMs = 0)
         {
+            _jitterMs = jitterMs;
             _snapshots[snapshot.Frame % Capacity] = snapshot;
             _latest = snapshot.Frame;
         }
@@ -66,7 +71,8 @@ namespace RevGame.Pvp.Duel
             _cursor = 0;
             SampledFrame = -1;
             _origin = _drawn = default;
-            _progress = 0;
+            _progress = _jitterMs = 0;
+            _duration = 1;
         }
 
         /// <summary>按绝对帧号读取，拒绝过期、跨局或被取模覆盖的画面。</summary>
@@ -93,17 +99,25 @@ namespace RevGame.Pvp.Duel
             if (networked)
             {
                 current = Get(_latest);
+                DuelSnapshot previous = _latest > 0 && current.Result == 0 ? Get(_latest - 1) : current;
                 if (SampledFrame != _latest)
                 {
                     // 收到新结果立刻切换离散状态。首次绘制、长追帧和终局直接对齐，避免穿过旧场景。
                     _origin = _drawn;
+                    // 只给持续同向的地面移动留至多四分之一步的平滑时间。前一段没走完时禁止叠加拖尾。
+                    bool steady = _progress >= _duration && _latest == SampledFrame + 1 && current.Result == 0 &&
+                        current.FirstY == 0 && current.SecondY == 0 && previous.FirstY == 0 && previous.SecondY == 0 &&
+                        current.FirstAction == 0 && current.SecondAction == 0 && current.FirstStun == 0 && current.SecondStun == 0 &&
+                        current.FirstHit == 0 && current.SecondHit == 0 && (_drawn.FirstMove != 0 || _drawn.SecondMove != 0) &&
+                        current.FirstX.CompareTo(previous.FirstX) == _drawn.FirstMove &&
+                        current.SecondX.CompareTo(previous.SecondX) == _drawn.SecondMove;
+                    _duration = steady ? 1 + Math.Min(.25, _jitterMs / DuelConfig.FrameMs) : 1;
                     _progress = SampledFrame < 0 || _latest - SampledFrame > MaxDisplayLagFrames || current.Result != 0 ? 1 : 0;
                 }
                 // 连续提前到包时从上次实际位置接续。没有新包也只走到当前目标，不推测下一次移动。
-                _progress = Math.Min(1, _progress + elapsed);
-                fraction = (float)_progress;
-                DuelSnapshot previous = _latest > 0 && current.Result == 0 ? Get(_latest - 1) : current;
-                pose = _drawn = new DuelDrawPose(_origin, current, previous, fraction);
+                _progress = Math.Min(_duration, _progress + elapsed);
+                fraction = (float)Math.Min(1, _progress);
+                pose = _drawn = new DuelDrawPose(_origin, current, previous, (float)(_progress / _duration));
             }
             else
             {

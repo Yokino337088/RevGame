@@ -15,11 +15,23 @@ namespace RevGame.Pvp
         private DuelAuthority _duelAuthority;
         // 本端显示副本，按收到的权威整帧重放并生成快照。
         private DuelCorePipe _duelPipe;
-        // 收包和原生步进都在服务线程执行。只用窗口消除乱序，不设攒帧门槛。
+        // 收包和原生步进都在服务线程执行。窗口保留乱序与待追整帧，不设攒帧门槛。
         private readonly DuelFrameWindow _duelWindow = new DuelFrameWindow();
+        // 每个连接代次有独立的抖动统计和追帧预算，正常心跳与只读补洞共用它。
+        private DuelNetworkPacing _duelPacing = new DuelNetworkPacing();
+        // 攻击点按尚未上行时的单调毫秒期限，防止断流导致执行帧不动时一直保留旧输入。
+        private long _duelActionDeadline;
+        // 跳跃单独计时，新攻击不能延长旧跳跃的有效期。
+        private long _duelJumpDeadline;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 开发态只读窗口指标，逻辑和表现的采样帧由各自的所有者报告。
         internal int DuelHighestSeenForCheck => _duelWindow.HighestSeen;
+        // 接收和执行两个进度相减得到尚待执行的整帧数。
+        internal int DuelReceivedForCheck => _duelWindow.ContiguousThrough;
+        // 首个后面已有数据的缺口，无缺口时为零。
+        internal int DuelMissingForCheck => _duelWindow.MissingFrame;
+        // 诊断只读取当前代次的调度指标，不触发发送或消费。
+        internal DuelNetworkPacing DuelPacingForCheck => _duelPacing;
         // 超窗包会从原游标重取，累计数可区分普通抖动和重复越界。
         internal int DuelOutsideWindowForCheck => _duelWindow.OutsideWindow;
 #endif
@@ -260,11 +272,13 @@ namespace RevGame.Pvp
                 // 触点可能位于两帧之间。本机可以等到允许起跳，联机由宿主按现有规则消费。
                 _duelQueuedJump = true;
                 _duelJumpLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, true);
+                _duelJumpDeadline = _clock.ElapsedMilliseconds + DuelAttackBufferFrames * DuelConfig.FrameMs;
             }
             if (action >= 1 && action <= DuelCorePipe.MaxActionInput)
             {
                 _duelQueuedAction = action;
                 _duelActionLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, false);
+                _duelActionDeadline = _clock.ElapsedMilliseconds + DuelAttackBufferFrames * DuelConfig.FrameMs;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 DuelAttackExpiredAtFrameForCheck = 0;
 #endif
@@ -298,6 +312,7 @@ namespace RevGame.Pvp
             _duelQueuedJump = false;
             _duelActionLastFrame = 0;
             _duelJumpLastFrame = 0;
+            _duelActionDeadline = _duelJumpDeadline = 0;
             _duelPrediction?.Suspend();
         }
 
@@ -310,9 +325,10 @@ namespace RevGame.Pvp
             {
                 return false;
             }
-            if (_clock.Elapsed.TotalSeconds - _duelPredictionAnchorAt > DuelPredictionStaleSeconds)
+            if (_duelWindow.HighestSeen > DuelSnapshot.Frame || _duelWindow.MoreHistory ||
+                _clock.Elapsed.TotalSeconds - _duelPredictionAnchorAt > DuelPredictionStaleSeconds)
             {
-                _duelPrediction.Suspend();
+                _duelPrediction.PauseMotion();
                 return false;
             }
             try
@@ -384,12 +400,12 @@ namespace RevGame.Pvp
             DuelError = error;
         }
 
-        // 用本端已消费帧号和共享配置指纹创建请求。
+        // 联机优先续取已连续持有的历史，绝不越过缺口。输入序号和已执行指纹独立传送。
         private DuelRequest DuelRequestFor(int operation)
         {
             return new DuelRequest { operation = operation,
                 fingerprint = Mode == PvpConnectionMode.Local ? DuelConfig.Fingerprint : DuelAuthority.NetworkFingerprint,
-                afterFrame = DuelSnapshot.Frame };
+                afterFrame = Mode == PvpConnectionMode.Local ? DuelSnapshot.Frame : _duelWindow.RequestAfter(DuelSnapshot.Frame) };
         }
 
         // 由 PvP 业务宿主每帧轮询。联机走独立权威时钟，本地人机仍锁定两席下一帧的输入。
@@ -458,47 +474,84 @@ namespace RevGame.Pvp
             }
         }
 
-        // 先推进本机持有的联机权威，再按独立时钟送方向和点按。补帧游标落后也可以继续送输入。
+        // 先续跑已收齐的整帧，再按独立时钟送方向和点按。预算用尽不阻塞本机封帧和上行。
         private void PollNetworkDuel()
         {
             if (!_duelSceneReady || !Connected || DuelError.Length != 0)
             {
                 return;
             }
+            // 上轮可能已经收齐整批但用尽了执行预算。即便没有新回包也必须继续消费。
+            if (_duelWindow.ContiguousThrough > DuelSnapshot.Frame)
+            {
+                DrainDuelWindow(null);
+                if (DuelError.Length != 0)
+                {
+                    return;
+                }
+            }
             long now = _clock.ElapsedMilliseconds;
+            if (DuelBothReady && DuelSnapshot.Result == 0)
+            {
+                _duelPacing.Observe(now, _duelWindow.ContiguousThrough);
+            }
             _duelAuthority?.AdvanceNetwork(now);
             double seconds = _clock.Elapsed.TotalSeconds;
             // 房主可能在两次上行采样之间完成封帧。立即读取本机已封历史，不为显示再等一次发包。
-            if (_duelAuthority != null && seconds < _duelNextSend && _duelAuthority.Frame > DuelSnapshot.Frame)
+            if (_duelAuthority != null && seconds < _duelNextSend && _duelAuthority.Frame > _duelWindow.ContiguousThrough)
             {
                 AcceptDuelReply(_duelAuthority.Exchange((int)MySide, DuelRequestFor(DuelAuthority.Read), now));
                 return;
             }
             DuelSnapshot snapshot = DuelSnapshot;
             bool finished = snapshot.Result != 0;
-            if (seconds < _duelNextSend || (finished &&
+            bool repair = !finished && DuelBothReady && _duelAuthority == null &&
+                (_duelWindow.MissingFrame != 0 || _duelWindow.MoreHistory);
+            bool extraRead = seconds < _duelNextSend && repair && _duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now) &&
+                (Mode == PvpConnectionMode.Server ? _server?.CanPrefetchDuel == true : Lan?.CanPrefetchDuel == true);
+            if ((seconds < _duelNextSend && !extraRead) || (finished &&
                 (DuelHashMatchedFrame >= snapshot.Frame || seconds >= _duelTerminalHashUntil)))
             {
                 return;
             }
 
-            var request = DuelRequestFor(finished ? DuelAuthority.Read : DuelBothReady ? DuelAuthority.Input : DuelAuthority.Ready);
-            if (request.operation == DuelAuthority.Input)
+            // 到期的普通输入自带补帧游标。只有两次正常发送之间才额外发只读请求。
+            int operation = finished || extraRead ? DuelAuthority.Read : DuelBothReady ? DuelAuthority.Input : DuelAuthority.Ready;
+            int input = 0;
+            if (operation == DuelAuthority.Input)
             {
-                // 保留 int.MaxValue 给沙盒内部的未发送预览序号。真实序号不能回绕成负数。
                 if (_duelInputSequence == int.MaxValue - 1)
                 {
                     SetDuelError("本次连接的决斗输入序号已耗尽。");
                     return;
                 }
-                if (snapshot.Frame > _duelActionLastFrame)
+                // 只在本地可靠队列尚未接纳时过期。已经送出的按键仍由权威决定，不能在追帧后再发一次。
+                // 追帧一次可跨过多步，不能让历史步数吃掉玩家刚刚按下的按钮。
+                if (now > _duelActionDeadline)
                 {
                     _duelQueuedAction = 0;
                 }
-                request.inputFrame = _duelInputSequence + 1;
-                request.input = PackDuelInput(_duelQueuedAction);
+                if (now > _duelJumpDeadline)
+                {
+                    _duelQueuedJump = false;
+                }
+                input = PackDuelInput(_duelQueuedAction);
+                if (_duelAuthority == null && (!repair || !_duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now)) &&
+                    _duelPacing.DeferHeartbeat(now, input))
+                {
+                    return;
+                }
             }
-            AttachDuelHashSample(request, seconds);
+            var request = DuelRequestFor(operation);
+            if (operation == DuelAuthority.Input)
+            {
+                request.inputFrame = _duelInputSequence + 1;
+                request.input = input;
+            }
+            if (!extraRead)
+            {
+                AttachDuelHashSample(request, seconds);
+            }
             bool sent;
             if (Mode == PvpConnectionMode.Server)
             {
@@ -516,6 +569,11 @@ namespace RevGame.Pvp
             if (!sent)
             {
                 // 可靠通道暂时没有空间时仍保留点按和待送样本，下一次轮询可继续送。
+                return;
+            }
+            _duelPacing.Sent(request, now, extraRead, repair);
+            if (extraRead)
+            {
                 return;
             }
             double interval = finished ? DuelHashRetrySeconds : DuelConfig.FrameMs / 1000.0;
@@ -648,7 +706,26 @@ namespace RevGame.Pvp
                 // 非法包不能提前确认本端的对账样本。就绪掩码单调增加，避免迟到的早期回复清掉它。
                 ObserveDuelHashReceipt(reply, true);
                 _duelReadyMask |= reply.readyMask;
-                // 不等待下一个轮询周期。缺口补齐后，连同先到的后续整帧在本回调中依序执行。
+                if (DuelBothReady && Mode != PvpConnectionMode.Local && DuelSnapshot.Result == 0)
+                {
+                    _duelPacing.Observe(_clock.ElapsedMilliseconds, _duelWindow.ContiguousThrough);
+                }
+            }
+            catch (Exception error)
+            {
+                SetDuelError(error.Message);
+                _duelPrediction?.Suspend();
+                return;
+            }
+            DrainDuelWindow(reply);
+        }
+
+        /// <summary>收包立即执行，积压跨画面续跑。多个回调共享同一份主线程预算，只有成功执行才释放输入槽。</summary>
+        private void DrainDuelWindow(DuelReply reply)
+        {
+            int current = DuelSnapshot.Frame;
+            try
+            {
                 DuelReply tail = reply;
                 while (_duelWindow.TryPeek(DuelSnapshot.Frame, out int packed))
                 {
@@ -656,8 +733,14 @@ namespace RevGame.Pvp
                     {
                         throw new InvalidOperationException("决斗终局后收到额外帧。");
                     }
+                    if (!_duelPacing.CanStep(Time.frameCount))
+                    {
+                        break;
+                    }
+                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
                     AcceptDuelFrame(DuelSnapshot.Frame + 1, packed);
                     tail = _duelWindow.Commit(DuelSnapshot.Frame);
+                    _duelPacing.Charge(System.Diagnostics.Stopwatch.GetTimestamp() - started);
                 }
                 // 只有包尾的回执对应最终基线。整段跨过多包时不能用补洞包的回执提前裁剪输入。
                 if (DuelSnapshot.Result != 0 && tail != null && DuelSnapshot.Frame == tail.afterFrame + tail.frames.Length)
@@ -667,6 +750,12 @@ namespace RevGame.Pvp
                         throw new InvalidOperationException("决斗同帧指纹不一致。");
                     }
                     MarkReplayTerminal();
+                }
+                if (_duelWindow.HighestSeen > DuelSnapshot.Frame || _duelWindow.MoreHistory)
+                {
+                    // 不能从中途的旧快照做预测。保留输入日志，直到追到带有本席确认的权威末帧。
+                    _duelPrediction?.PauseMotion();
+                    return;
                 }
                 RebaseDuelPrediction(tail, current);
             }
@@ -691,7 +780,7 @@ namespace RevGame.Pvp
                 _acceptedReplayFrames.Add(new DuelReplayFrame(packed, _duelPipe.Snapshot));
             }
             _duelLastPacked = packed;
-            DuelDisplay.Record(_duelPipe.Snapshot);
+            DuelDisplay.Record(_duelPipe.Snapshot, _duelPacing.JitterMs);
             DuelPreviousSnapshot = before;
             RecordDuelHashSample(before);
         }
@@ -712,7 +801,7 @@ namespace RevGame.Pvp
             int advanced = DuelSnapshot.Frame - beforeFrame;
             if (advanced > DuelPrediction.MaxLead || (advanced > 0 && reply?.inputAckFrame != DuelSnapshot.Frame))
             {
-                _duelPrediction?.Suspend();
+                _duelPrediction?.PauseMotion();
             }
             if (reply == null || reply.inputAckFrame == 0 || reply.inputAckFrame != DuelSnapshot.Frame)
             {
@@ -808,6 +897,7 @@ namespace RevGame.Pvp
             _acceptedReplayFrames.Clear();
             DuelPreviousSnapshot = default;
             _duelWindow.Reset();
+            _duelPacing = new DuelNetworkPacing();
             DuelDisplay.Reset();
             _duelComputer.Reset();
             _duelPrediction?.Dispose();
