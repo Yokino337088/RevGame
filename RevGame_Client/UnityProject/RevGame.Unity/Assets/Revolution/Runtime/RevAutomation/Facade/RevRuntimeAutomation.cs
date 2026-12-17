@@ -19,9 +19,21 @@ namespace Revolution
         public object Result { get; protected set; }
         /// <summary>只在 Unity 主线程调用。完成前设置 Result、Success 和 Message。</summary>
         public abstract bool Tick();
+        /// <summary>由运行时声明只读等待，活动追踪包装时保留原有身份。</summary>
+        public bool IsObservation { get; internal set; }
         // 取消不是数据库回滚：已经加过的道具、发出的网络请求需要业务自己的 finally 接口清理。
         public virtual void Cancel() { Success = false; Message = "操作已取消；已发生的业务副作用不会回滚"; }
         public virtual void Dispose() { }
+    }
+
+    /// <summary>显式声明的被动只读等待。不得写业务、持有输入或要求排他执行，取消和 Dispose 必须幂等。</summary>
+    public abstract class RevRuntimeObservation : RevRuntimeOperation
+    {
+        /// <summary>只供不写入业务的派生操作使用，注册入口还会复核只读声明。</summary>
+        protected RevRuntimeObservation()
+        {
+            IsObservation = true;
+        }
     }
 
     /// <summary>
@@ -39,6 +51,10 @@ namespace Revolution
             /// <summary>类型化登记生成的输出描述。旧登记没有此项。</summary>
             public Dictionary<string, object> OutputSchema;
             public bool ReadOnly, Confirm;
+            /// <summary>同一所有者登记的只读就绪快照，卸载或重注册后不得跨代沿用。</summary>
+            public Entry ReadyWait;
+            /// <summary>可唤醒的配对观察入口，解绑或替换后必须重新核对双向引用。</summary>
+            public Entry Snapshot;
             public object Owner;
             public Func<string, object> Handler;
         }
@@ -151,6 +167,49 @@ namespace Revolution
                 Unregister(name);
             }
         }
+        /// <summary>关联无参快照与返回同一数据结构的就绪等待。只允许同一宿主的非高危只读能力。</summary>
+        public static void BindReadyWait(string snapshot, string wait, object owner)
+        {
+            MainThread();
+            if (owner == null || snapshot == wait || !Entries.TryGetValue(snapshot, out Entry source)
+                || !Entries.TryGetValue(wait, out Entry observer) || !ReferenceEquals(source.Owner, owner)
+                || !ReferenceEquals(observer.Owner, owner) || !source.ReadOnly || !observer.ReadOnly || source.Confirm || observer.Confirm)
+            {
+                throw new ArgumentException("快照和等待入口必须由同一所有者显式注册为只读");
+            }
+            if (source.ReadyWait != null && source.ReadyWait.Snapshot == source)
+            {
+                source.ReadyWait.Snapshot = null;
+            }
+            if (observer.Snapshot != null && observer.Snapshot.ReadyWait == observer)
+            {
+                observer.Snapshot.ReadyWait = null;
+            }
+            observer.Snapshot = source;
+            source.ReadyWait = observer;
+            ++_catalogRevision;
+        }
+
+        /// <summary>用实际注册表判定是否允许主线程在额外调度点执行这个轻量快照。</summary>
+        public static bool IsBoundSnapshot(string name)
+        {
+            if (name == null || !Entries.TryGetValue(name, out Entry entry))
+            {
+                return false;
+            }
+            Entry source = entry.Snapshot;
+            return BoundWait(entry) != null || (source != null && Entries.TryGetValue(source.Name, out Entry current)
+                && ReferenceEquals(source, current) && BoundWait(source) == name);
+        }
+
+        /// <summary>同名入口被替换时旧映射失效，重新绑定由当前注册方负责。</summary>
+        private static string BoundWait(Entry entry)
+        {
+            Entry wait = entry.ReadyWait;
+            return wait != null && ReferenceEquals(wait.Snapshot, entry) && Entries.TryGetValue(wait.Name, out Entry current) && ReferenceEquals(current, wait)
+                ? wait.Name : null;
+        }
+
         private static void EnsureBuiltins() { if (!_builtins) { _builtins = true; RevRuntimeTools.Register(); } }
         /// <summary>返回此刻真实注册表、类型化输出契约与 GM 参数；切换后重新发现。</summary>
         public static object Capabilities()
@@ -159,7 +218,7 @@ namespace Revolution
             return new Dictionary<string, object> { ["playing"] = Application.isPlaying, ["gmEnabled"] = RevGM.Enabled, ["catalogRevision"] = CatalogRevision,
                 ["actions"] = Entries.Values.OrderBy(e => e.Name).Select(e => new Dictionary<string, object> {
                     ["id"] = e.Name, ["description"] = e.Description, ["inputSchema"] = e.Schema, ["outputSchema"] = e.OutputSchema,
-                    ["readOnly"] = e.ReadOnly, ["confirm"] = e.Confirm }).ToArray(),
+                    ["readOnly"] = e.ReadOnly, ["confirm"] = e.Confirm, ["readyWait"] = BoundWait(e) }).ToArray(),
                 ["commands"] = RevGM.Commands.Select(GMInfo).ToArray() };
         }
 
@@ -195,6 +254,7 @@ namespace Revolution
                 Entries.TryGetValue(action, out Entry entry) ? entry.Description : null);
         }
 
+        /// <summary>在主线程复核参数、授权和只读观察身份，避免写操作占用观察链。</summary>
         private static object InvokeCore(string action, string payloadJson, bool confirm)
         {
             MainThread(); if (!Application.isPlaying) { throw new InvalidOperationException("游戏能力需要 Play/Player"); }
@@ -203,7 +263,13 @@ namespace Revolution
             if (!Entries.TryGetValue(action, out Entry entry)) { throw new ArgumentException("未注册的游戏能力：" + action); }
             RevAutomationJson.Validate(RevAutomationJson.Parse(payloadJson), entry.Schema);
             if (entry.Confirm && !confirm) { throw new InvalidOperationException("该能力要求显式 confirm=true"); }
-            return entry.Handler(payloadJson);
+            object result = entry.Handler(payloadJson);
+            if (result is RevRuntimeObservation observation && (!entry.ReadOnly || entry.Confirm))
+            {
+                observation.Dispose();
+                throw new InvalidOperationException("被动等待只允许非高危只读入口");
+            }
+            return result;
         }
         public static object ExecuteGM(string commandLine, bool confirm)
         {

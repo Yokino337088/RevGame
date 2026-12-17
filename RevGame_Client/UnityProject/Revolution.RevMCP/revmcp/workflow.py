@@ -2,11 +2,42 @@
 import time
 from contextlib import nullcontext
 from revautomation.client import RevError, RevCancelled
-from revautomation.pipeline import argument_references, map_arguments, resolve, matches, validate_condition
+from revautomation.pipeline import argument_references, map_arguments, resolve, matches, validate_condition, pointer
+
+
+def ready_method(known, key, step, timeout):
+    """仅将无参、就绪为真的只读等待交给同一目录声明的等价动作。"""
+    until = step.get("until") or {}
+    if (key[0] != "game" or step.get("arguments") or until.get("path") != "/data/ready"
+            or until.get("equals") is not True or until.get("mode", "auto") != "auto" or timeout < .01):
+        return None
+    source = known.get(key) or {}
+    name = source.get("readyWait")
+    if not isinstance(name, str) or not name or name == key[1]:
+        return None
+    target = known.get(("game", name)) or {}
+    if any(spec.get("readOnly") is not True or spec.get("confirm") for spec in (source, target)):
+        return None
+    return name
+
+
+def next_interval(until, response, last, delay):
+    """显式固定间隔维持兼容。自动模式遇进度推进立即缩短，同一状态则退避到上限。"""
+    ceiling = until.get("intervalSeconds", .2)
+    if until.get("mode") == "poll" or ("intervalSeconds" in until and until.get("mode") != "adaptive"):
+        return None, ceiling
+    try:
+        watched = pointer(response, until["path"])
+    except RevError:
+        watched = None
+    data = response.get("data")
+    # 只比较状态、进度和目标值，帧号或时钟变化不能让退避失效。
+    marker = (watched, data.get("screen"), data.get("progress"), data.get("stage")) if isinstance(data, dict) else watched
+    return marker, min(ceiling, .04 if not delay or marker != last else delay * 2)
 
 
 def run(hub, plan, cancel=None):
-    """先校验整份计划，再执行 steps；无论失败或取消，最后逐条尝试 finally。
+    """先校验整份计划与快照复用条件，执行后无论失败或取消都逐条尝试 finally。
 
     $ref 保留原始 JSON 类型，不能把对象/数字先转成字符串。until 只重复只读
     查询；业务变更只执行一次。断言检查 response 内的精确值，不解析自然语言。
@@ -40,8 +71,9 @@ def run(hub, plan, cancel=None):
     checkpoint = None
     page_steps = {}
     for phase in ("steps", "finally"):
+        previous = None
         for step in plan.get(phase, []):
-            if not isinstance(step, dict) or set(step) - {"id", "target", "action", "arguments", "confirm", "expect", "until", "intent"}:
+            if not isinstance(step, dict) or set(step) - {"id", "target", "action", "arguments", "confirm", "expect", "until", "intent", "reuse"}:
                 raise RevError("Unknown plan step fields")
             if not isinstance(step.get("intent", ""), str) or len(step.get("intent", "")) > 512:
                 raise RevError("step intent requires a string of at most 512 characters")
@@ -64,15 +96,27 @@ def run(hub, plan, cancel=None):
                 validate_condition(condition)
             until = step.get("until")
             if until is not None:
-                if not isinstance(until, dict) or set(until) - {"path", "equals", "exists", "timeoutSeconds", "intervalSeconds"}:
+                if not isinstance(until, dict) or set(until) - {"path", "equals", "exists", "timeoutSeconds", "intervalSeconds", "mode"}:
                     raise RevError("Invalid until fields")
                 if not deferred and not spec.get("readOnly", False):
                     raise RevError("until can only repeat explicitly readOnly queries")
-                validate_condition({k: v for k, v in until.items() if k not in ("timeoutSeconds", "intervalSeconds")})
+                if until.get("mode", "auto") not in ("auto", "poll", "adaptive"):
+                    raise RevError("until.mode 仅支持 auto、poll 或 adaptive")
+                validate_condition({k: v for k, v in until.items() if k not in ("timeoutSeconds", "intervalSeconds", "mode")})
                 for key, default in (("timeoutSeconds", 30), ("intervalSeconds", .2)):
                     number = until.get(key, default)
                     if type(number) not in (int, float) or not 0 < number <= 3600:
                         raise RevError("Invalid until duration")
+            if "reuse" in step:
+                # 不跨写入、不跨 finally、不跨文档或实例，不允许把复用当成一次新观察。
+                if (phase != "steps" or not previous or deferred or key[0] != "game" or until is not None
+                        or not step["reuse"] or step["reuse"] != previous.get("id") or previous.get("reuse")
+                        or key != (previous["target"], previous["action"]) or not spec.get("readOnly")
+                        or spec.get("confirm") or step.get("arguments") or previous.get("arguments")
+                        or step.get("confirm") or previous.get("confirm")):
+                    raise RevError("reuse 只允许复核上一步同名无参只读快照")
+            previous = step
+
             if step.get("id") is not None:
                 name = step["id"]
                 if not isinstance(name, str) or not name or "#" in name or name in ids:
@@ -107,7 +151,7 @@ def run(hub, plan, cancel=None):
         return row
 
     def execute_core(step, token):
-        """执行一笔动作或只读轮询，网页切换后仅使用该文档的新能力目录。"""
+        """原子观察优先，轮询兼容旧目录。只要发出请求就不因失败改走另一条路径。"""
         nonlocal bound_checkpoint, catalog_checkpoint, page_catalog
         started = time.monotonic()
         until = step.get("until")
@@ -134,11 +178,26 @@ def run(hub, plan, cancel=None):
             if until and not spec.get("readOnly"):
                 raise RevError("until can only repeat explicitly readOnly queries")
             active_catalog = page_catalog
+        timeout = until.get("timeoutSeconds", 30) if until else 0
+        wait = ready_method(known, key, step, timeout) if until and expected_page is None and timeout <= hub.timeout else None
+        delay, last = 0, None
         while True:
+            if token is not None and token.is_set():
+                raise RevCancelled("Plan cancelled")
             action = step["action"] if step["target"] == "editor" else None
             arguments = map_arguments(action, step.get("arguments", {}), lambda value: resolve(value, responses))
             if expected_page is not None:
                 hub.validate_call(key[0], key[1], arguments, step.get("confirm", False), active_catalog)
+            if step.get("reuse"):
+                response = responses[step["reuse"]]
+                break
+            if wait:
+                # 只提交一次。宿主返回的业务数据仍需经过与轮询相同的后置判断。
+                response = hub.call("game", wait, {"timeoutSeconds": timeout}, False, token, active_catalog)
+                count = 1
+                if response.get("success") and (not matches(response, until) or time.monotonic() > deadline):
+                    response = dict(response, success=False, error="ConditionTimeout")
+                break
             response = hub.call(key[0], key[1], arguments, step.get("confirm", False), token, active_catalog)
             count += 1
             if not response.get("success") or not until or matches(response, until):
@@ -146,10 +205,12 @@ def run(hub, plan, cancel=None):
             if time.monotonic() >= deadline:
                 response = dict(response, success=False, error="ConditionTimeout")
                 break
-            if token is not None and token.wait(min(until.get("intervalSeconds", .2), max(0, deadline - time.monotonic()))):
+            last, delay = next_interval(until, response, last, delay)
+            seconds = min(delay, max(0, deadline - time.monotonic()))
+            if token is not None and token.wait(seconds):
                 raise RevCancelled("Plan cancelled")
             if token is None:
-                time.sleep(min(until.get("intervalSeconds", .2), max(0, deadline - time.monotonic())))
+                time.sleep(seconds)
         # 调用失败或等待超时时保留首个错误和现场。只有完成的动作才检查后置断言。
         if response.get("success"):
             for condition in step.get("expect", []):
@@ -160,7 +221,13 @@ def run(hub, plan, cancel=None):
             responses[step["id"]] = response
         if is_binding and response.get("success"):
             bound_checkpoint = id(step)
-        return dict(id=step.get("id"), target=step["target"], action=step["action"], response=response, polls=count, seconds=time.monotonic() - started)
+        row = dict(id=step.get("id"), target=step["target"], action=step["action"], response=response,
+                   polls=count, seconds=time.monotonic() - started)
+        if wait:
+            row["waitAction"] = wait
+        if step.get("reuse"):
+            row["reusedFrom"] = step["reuse"]
+        return row
 
     try:
         for step in plan["steps"]:

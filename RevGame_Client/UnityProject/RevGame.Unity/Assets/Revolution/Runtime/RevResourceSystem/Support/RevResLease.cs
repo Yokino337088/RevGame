@@ -26,6 +26,9 @@ namespace Revolution
             }
         }
 
+        /// <summary>缓存被替换、引用已归还或加载失效后不能沿用旧租约。</summary>
+        public bool IsReady => _ownerHandle != null && RevResManager.IsCurrent(Handle) && Handle.IsLoaded;
+
         /// <summary>撤销本次具名持有并归还实际引用。重复释放或缓存换代时不会减新资源的引用数。</summary>
         public void Dispose()
         {

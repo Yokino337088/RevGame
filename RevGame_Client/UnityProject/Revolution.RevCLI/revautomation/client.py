@@ -335,8 +335,9 @@ def stale_lock(project: Path):
     断电或强杀后 Unity 来不及删除这个文件，只看"文件是否存在"就会把重启后的工程误判成"已打开"。
     Windows 上 Unity 独占打开它，所以能否打开才是真实依据。
     """
+    # 一次打开同时区分锁占用、可打开的死锁和路径缺失，避免每条 HTTP 命令额外探测磁盘。
     path = Path(project) / "Temp/UnityLockfile"
-    if not path.exists() or os.name != "nt":
+    if os.name != "nt":
         return None
     try:
         handle = os.open(path, os.O_RDWR)
@@ -366,6 +367,16 @@ class RevClient:
         self.root = self.project / "Library/RevolutionAutomation"
         self.mode, self.unity, self.timeout, self.graphics = mode, unity, timeout, graphics
         self.require_http = require_http
+
+    def activity_endpoint(self):
+        """活动旁路只认可显式订阅，关闭时不做额外锁检查。开启时仍走完整身份校验。"""
+        try:
+            state = read_json_settled(self.root / "endpoint.json", attempts=2, delay=.002)
+            if not isinstance(state, dict) or state.get("activityRecording") is not True:
+                return None
+        except (OSError, ValueError):
+            return None
+        return self.endpoint()
 
     def endpoint(self):
         """读取真实心跳并核对工程、时间和进程锁，不能跨请求使用旧心跳。"""
@@ -673,10 +684,17 @@ class RevClient:
         if endpoint or self.mode == "batch" or not self._editor_open():
             return endpoint
         deadline = time.monotonic() + min(self.timeout, 15)
+        # 心跳替换窗口通常很短。只重读身份，未发出业务请求时才允许这种退避。
+        delay = .008
         while time.monotonic() < deadline:
             if cancel is not None and cancel.is_set():
                 raise RevCancelled("等待编辑器恢复心跳时取消，未提交新动作")
-            time.sleep(.1)
+            pause = min(delay, max(0, deadline - time.monotonic()))
+            if cancel is None:
+                time.sleep(pause)
+            elif cancel.wait(pause):
+                raise RevCancelled("等待编辑器恢复心跳时取消，未提交新动作")
+            delay = min(.1, delay * 2)
             endpoint = self.endpoint()
             if endpoint:
                 return endpoint

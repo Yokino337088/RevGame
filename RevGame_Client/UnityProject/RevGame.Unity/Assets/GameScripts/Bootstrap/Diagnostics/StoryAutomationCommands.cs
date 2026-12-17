@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
 using System.Collections.Generic;
 using RevGame.Flow;
+using GameScreen = RevGame.Core.GameScreen;
 using RevGame.Pvp;
 using RevGame.Services;
 using Revolution;
@@ -55,6 +56,11 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.Register("story.campaign-preferences-check", "用临时键核对章间转场范围、首回合对白资格和重放设置保存",
                 Empty, _ => StoryProgress.CheckCampaignStoryPreferences(), owner: Owner);
             // 诊断只读主线程计数，业务循环不扫描对象、不分配报告。
+#if UNITY_EDITOR
+            RevRuntimeAutomation.Register("game.menu-trim", "仅隔离大厅演练菜单低内存回收", Empty,
+                _ => Accepted(RevServices.GetRequired<GameFlow>().TrimMenuForCheck()), owner: Owner);
+#endif
+
             RevRuntimeAutomation.Register("game.lifetime.state", "读取作用域、过期 UI 与借用、门禁超时和资源计数",
                 Empty, _ => LifetimeState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("game.lifetime.check", "隔离对象池 ABA、借出重入和提前结案测试",
@@ -62,6 +68,11 @@ namespace RevGame.Bootstrap
 
             RevRuntimeAutomation.Register("game.snapshot", "只读当前流程、模拟帧、隔离标记和本模式的真实业务摘要",
                 Empty, _ => GameSnapshot(), readOnly: true, owner: Owner);
+            const string waitSchema = "{\"type\":\"object\",\"properties\":{\"screen\":{\"type\":\"string\",\"maxLength\":48},\"timeoutSeconds\":{\"type\":\"number\",\"minimum\":0.01,\"maximum\":3600}},\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("game.wait-ready", "在游戏侧等待真实页面就绪，返回同一次快照，默认超时 15 秒",
+                waitSchema, json => WaitReady(JsonUtility.FromJson<WaitOptions>(json)), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.BindReadyWait("game.snapshot", "game.wait-ready", Owner);
+
             const string roundSchema = "{\"type\":\"object\",\"properties\":{\"chapter\":{\"type\":\"integer\",\"minimum\":1},\"round\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"chapter\",\"round\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("campaign.round.ready", "只读指定章回的真实准备状态，可等待 ready=true", roundSchema, json =>
             {
@@ -139,6 +150,8 @@ namespace RevGame.Bootstrap
                 ["staleUi"] = RevLifetimeDiagnostics.StaleUi,
                 ["stalePool"] = RevLifetimeDiagnostics.StalePool,
                 ["gateTimeouts"] = RevLifetimeDiagnostics.GateTimeouts,
+                ["menuAssetCount"] = flow.MenuAssetCount,
+                ["menuFastHits"] = flow.MenuFastHits,
                 ["cached"] = RevResManager.CachedCount,
                 ["unused"] = RevResManager.UnusedCount,
                 ["transitioning"] = flow.IsTransitioning,
@@ -197,6 +210,83 @@ namespace RevGame.Bootstrap
             {
                 RevPool.DestroyPool(prefab);
                 Object.Destroy(prefab);
+            }
+        }
+
+        /// <summary>只允许等指定界面和有限时间，不接受任意表达式或写入。</summary>
+        [System.Serializable]
+        private sealed class WaitOptions
+        {
+            /// <summary>可选目标画面，空字符串表示任意就绪画面。</summary>
+            public string screen;
+            /// <summary>实时时钟上限，省略时由入口设置默认值。</summary>
+            public float timeoutSeconds;
+        }
+
+        /// <summary>当前已经就绪时同步交付；未就绪才占用一个有期限的观察名额。</summary>
+        private static object WaitReady(WaitOptions options)
+        {
+            var flow = RevServices.GetRequired<GameFlow>();
+            GameScreen? target = null;
+            if (!string.IsNullOrEmpty(options.screen))
+            {
+                if (!System.Enum.TryParse(options.screen, false, out GameScreen screen) || screen.ToString() != options.screen ||
+                    !System.Enum.IsDefined(typeof(GameScreen), screen))
+                {
+                    throw new System.ArgumentException("未知目标界面：" + options.screen);
+                }
+                target = screen;
+            }
+            if (CanDeliver(flow, target))
+            {
+                return GameSnapshot();
+            }
+            return new ReadyObservation(flow, target, options.timeoutSeconds);
+        }
+
+        /// <summary>与快照的 ready 使用同一门禁，不能只靠流程枚举提前判断。</summary>
+        private static bool CanDeliver(GameFlow flow, GameScreen? target)
+        {
+            return !flow.IsTransitioning && !flow.IsGameplayBlocked &&
+                (!target.HasValue || flow.Screen == target.Value);
+        }
+
+        /// <summary>每次只检查宿主和就绪标记。仅成功、失败或超时时才构造完整业务快照。</summary>
+        private sealed class ReadyObservation : RevRuntimeObservation
+        {
+            /// <summary>创建时的宿主，不能用重启后的新实例补交旧请求。</summary>
+            private readonly GameFlow _flow;
+            /// <summary>本次约定的画面。</summary>
+            private readonly GameScreen? _target;
+            /// <summary>等待的截止时间，暂停玩法时仍然生效。</summary>
+            private readonly double _deadline;
+
+            /// <summary>按实际时间启动等待，不改变流程与时间倍率。</summary>
+            internal ReadyObservation(GameFlow flow, GameScreen? target, float seconds)
+            {
+                _flow = flow;
+                _target = target;
+                _deadline = Time.realtimeSinceStartupAsDouble + (seconds > 0 ? seconds : 15);
+            }
+
+            /// <summary>宿主替换立即终止；就绪后只读一次真实数据，失败保留原业务错误。</summary>
+            public override bool Tick()
+            {
+                if (!ReferenceEquals(_flow, RevServices.Get<GameFlow>()))
+                {
+                    Success = false;
+                    Message = "等待期间游戏会话已更换";
+                    return true;
+                }
+                bool ready = CanDeliver(_flow, _target);
+                if (!ready && string.IsNullOrEmpty(_flow.MenuError) && Time.realtimeSinceStartupAsDouble < _deadline)
+                {
+                    return false;
+                }
+                Result = GameSnapshot();
+                Success = ready;
+                Message = ready ? "页面就绪" : _flow.MenuError ?? "ConditionTimeout";
+                return true;
             }
         }
 

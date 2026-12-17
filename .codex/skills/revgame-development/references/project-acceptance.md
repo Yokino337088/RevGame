@@ -6,6 +6,12 @@
 
 在途工单跨域验证需要用户委托，退出 Play 后用 RevCLI `--mode live --timeout 540 --confirm call game.recovery.reload --detach` 主动触发一次重编。用 `job <ID>` 观察 Running，`job <ID> --wait` 只领原请求。核对同一 session、不同 domainId、同一请求 ID、成功终态及回执清理。具体做法见[断线取证](../../revolution-ai-automation/references/practice-proof.md)。
 
+## 同负载测菜单往返
+
+从同一原工程空闲大厅开始。主计划依次查 Home、GM 打开选关、等就绪并验六卡及背景、状态 GM、再次确认、GM 返回、等首页就绪、finally 独立复核。不要用复用代替这八个独立观察与操作。每组预热后至少一百份计划，每份前另量一次相同的状态 GM。用 `timing: true` 核对计划内的 submitCount、pollCount 和 ackCount，首次发现、外层 GM 另计。线上必须走 HTTP 内存桥，按请求逐条确认。断开、取消、超时、重载和关域分别核实身份与收尾。复核 `game.lifetime.state` 中额外资源持有量，离场或显式模拟内存压力后应为零。
+
+同一版本应区分编译后首次 Play 和重进。端到端计时和面板内部等待可重叠，不能直接相加。记录活动开关、分辨率、画面负载和帧时间，保留未达标轮。故障复验与性能采样分离。
+
 ## 交付前的自动检查
 
 原工程相邻的 RevCLI 可用 `--project <工程> --mode live --timeout 420 editor verify-compilation` 执行下方编译步骤。成功仍核对请求号、会话和终态，失败保留原诊断，超时先确认工单。只读查询可用 `editor read editor.status scene.list editor.compilation`，旧编译结果不能替代新验收。

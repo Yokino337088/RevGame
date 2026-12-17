@@ -275,6 +275,28 @@ class CompactToolsTests(unittest.TestCase):
             self.assertEqual(game_call.call_count, 2)
         hub.editor.call.assert_not_called()
 
+    def test_catalog_renewal_requires_new_live_heartbeat(self):
+        """同一代次的新心跳可以证明目录有效。旧心跳或域变化必须重新发现。"""
+        import time
+        hub = Hub(cli_root=ROOT.parent / "Revolution.RevCLI")
+        hub.editor = Mock()
+        endpoint = dict(sessionId="s", domainId="d", playing=True, runtimeCatalogRevision="v",
+                        heartbeatUnix=time.time() - 1)
+        hub.editor.endpoint.return_value = endpoint
+        with patch.object(hub, "game_call") as call:
+            call.return_value = dict(success=True, data=dict(actions=[], commands=[], catalogRevision="v"))
+            with patch("revmcp.backends.time.monotonic", return_value=1):
+                first = hub._catalog("game")
+            endpoint["heartbeatUnix"] = time.time()
+            with patch("revmcp.backends.time.monotonic", return_value=4):
+                self.assertIs(first, hub._catalog("gm"))
+            self.assertEqual(call.call_count, 1)
+            with patch("revmcp.backends.time.monotonic", return_value=7):
+                hub._catalog("game")
+            endpoint["domainId"] = "other"
+            hub._catalog("game")
+            self.assertEqual(call.call_count, 3)
+
     def test_filtered_discovery_pages_without_losing_failure_reasons(self):
         hub = Mock()
         hub.discover_target.return_value = dict(success=True, actions=[dict(id="material.inspect", target="editor"), dict(id="material.set", target="editor"),

@@ -106,6 +106,10 @@ namespace RevGame.View
         /// <summary>装配当前场景的表现订阅和剧情相机层，首帧沿用流程持有的剧情状态。</summary>
         private void Start()
         {
+            if (lobbyScene != null)
+            {
+                Application.lowMemory += TrimMenuAssets;
+            }
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreen, owner: this);
             RevEvent.AddEventListener<EnergyBombInfo>(Events.EnergyBombImpact, OnEnergyImpact, owner: this);
             RevEvent.AddEventListener<BattleHitInfo>(Events.BattleHit, OnBossSkillHit, owner: this);
@@ -344,12 +348,68 @@ namespace RevGame.View
         /// <summary>保留当前代次的真实装配失败，供诊断与交接读取。</summary>
         internal string MenuError => _loadError;
 
+        /// <summary>大厅两个页面共享的现有图集，按场景首屏成功后的绑定代次复用。</summary>
+        private static readonly string[] MenuAtlases = { "UIMenus", "UIBattle" };
+        /// <summary>只保留预制体引用，不缓存打开过的界面实例。</summary>
+        private RevResLease _homeAsset;
+        /// <summary>首次实际打开选关后才持有，未浏览过的玩家不额外占用。</summary>
+        private RevResLease _levelsAsset;
+        /// <summary>首次进入、内存压力或重绑时回到完整图集路径。</summary>
+        private int _menuBinding = -1;
+        /// <summary>低内存后本场景停止额外保留，避免回收和立刻重新申请。</summary>
+        private bool _trimmed;
+
+        /// <summary>撤销场景额外的两份引用。面板自身仍持有的资源不会被提前回收。</summary>
+        private void TrimMenuAssets()
+        {
+            _trimmed = true;
+            _menuBinding = -1;
+            _homeAsset?.Dispose();
+            _homeAsset = null;
+            _levelsAsset?.Dispose();
+            _levelsAsset = null;
+        }
+
+        /// <summary>在成功交付后捕获当前实际使用的资源。缓存换代时只归还自己的旧句柄。</summary>
+        private void KeepMenuAsset<T>(ref RevResLease asset) where T : RevUIPanel
+        {
+            if (_trimmed || (asset != null && asset.IsReady))
+            {
+                return;
+            }
+            asset?.Dispose();
+            asset = RevUI.RetainLoadedPrefab<T>(nameof(GamePresentation));
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+#if UNITY_EDITOR
+        /// <summary>隔离验收通过同一低内存回调释放两份额外引用，不卸载活动面板。</summary>
+        internal void TrimForCheck() => TrimMenuAssets();
+#endif
+
+        /// <summary>按需查询当前场景内的实际有效预制体借据，供退场对照。</summary>
+        internal int HeldMenuAssets => (_homeAsset?.IsReady == true ? 1 : 0) + (_levelsAsset?.IsReady == true ? 1 : 0);
+        /// <summary>同场景中只走已验证热图集的次数。</summary>
+        internal int AtlasFastHits { get; private set; }
+#endif
+
         /// <summary>切页先递增版本再关闭旧面板。取消会同步唤醒旧等待者，不能由它关闭新页或写入新错误。</summary>
         private async void ShowMenuAsync(GameScreen screen, int version)
         {
             try
             {
-                await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(new[] { "UIMenus", "UIBattle" });
+                var atlases = RevServices.GetRequired<GameSpriteAtlasService>();
+                // 新场景或图集版本变化仍经完整屏障。热切页也必须等待面板票据与原始转场动画。
+                if (lobbyScene == null || !lobbyScene.Ready || !atlases.HasReadyAtlases(MenuAtlases, _menuBinding))
+                {
+                    await atlases.PreloadAsync(MenuAtlases);
+                }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                else
+                {
+                    ++AtlasFastHits;
+                }
+#endif
                 if (_released || version != _screenVersion)
                 {
                     return;
@@ -374,6 +434,18 @@ namespace RevGame.View
                 if (status != RevUIOpenStatus.Succeeded || !ticket.FirstScreenReady)
                 {
                     throw new InvalidOperationException($"局外面板 {screen} 未交付：{status} {ticket.Stage} {ticket.Reason}");
+                }
+                if (lobbyScene != null && !_trimmed)
+                {
+                    if (screen == GameScreen.Home)
+                    {
+                        KeepMenuAsset<HomePanel>(ref _homeAsset);
+                    }
+                    else
+                    {
+                        KeepMenuAsset<LevelSelectPanel>(ref _levelsAsset);
+                    }
+                    _menuBinding = GameSpriteAtlasService.BindingVersion;
                 }
                 _readyScreen = screen;
             }
@@ -496,6 +568,8 @@ namespace RevGame.View
         private void OnDestroy()
         {
             _released = true;
+            Application.lowMemory -= TrimMenuAssets;
+            TrimMenuAssets();
             DisposeChapterBackground();
             RevEvent.RemoveAllByOwner(this);
             RevTimer.CancelAllOf(this);

@@ -13,3 +13,9 @@
 **顺序是契约。** 先撤销旧业务写入权，再退出作用域。取消通知、关闭 UI 和完成票据都可能当场执行下一段代码。成功、catch、finally、计时器与动画完成均检查同一个所有权条件。新旧路径共用资源时不能仅凭字符串释放。门禁取消属于协作式取消，旧签名不能中断任意用户任务。
 
 开发态主线程用 RevLifetimeDiagnostics.StaleUi、StalePool、GateTimeouts 读取累积值。按同一脚本域取前后差值。RevGame 已注册 game.lifetime.state 和 game.lifetime.check，前者只查询，后者在临时池与独立交接器中制造重入，执行后销毁临时实例。网络注入仅在本机独立调试环境启用。未调用凭证接口的历史代码仍需逐个迁移。
+
+## 同场景往返的资源和时钟
+
+先测请求到预制体可用、实例和绑定、首屏转场、最后一次观察的独立区间。面板等待与外部轮询在时间上重叠，禁止合并为总耗时。需要频繁重开的页面可在交付成功后用 `RevUI.RetainLoadedPrefab<T>(holder)` 获取已有预制体的具名引用，失败返回 null。持有者用 `lease.IsReady` 复核原缓存代次。不得用同一路径释放替代原始凭证。宿主销毁及低内存时归还。未访问的页面不提前加载，不改完整面板的缓存策略。
+
+图集热路径同时核对本场景首屏、实际图集、资源凭证及注册版本。首次加载、替换或回收继续走完整准备和原动画。主动等待调用由宿主注册只读快照与等价观察动作，再通过 `RevRuntimeAutomation.BindReadyWait` 绑定。等待对象继承 RevRuntimeObservation，无写入、无占有玩家输入，完成时返回同一快照。按需查[精确验收](../../revolution-ai-automation/references/practice-proof.md#就绪通知旧目录与快照复用)。

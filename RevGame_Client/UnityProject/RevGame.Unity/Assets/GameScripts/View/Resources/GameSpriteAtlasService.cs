@@ -258,11 +258,26 @@ namespace RevGame.View
         {
             await PreloadAsync(GameSpriteAtlases.SceneNames);
         }
-        /// <summary>
-        /// 面板打开前的图集屏障。必须先等本屏所需的图集完成，再实例化UI；否则原Sprite已经被AB剥离像素，
-        /// Image会暂时使用白纹理。不能把“预制体句柄已成功”当成“依赖的图集已经可渲染”。
-        /// 已驻留的图集也记入本次首屏依赖。每项确认可用后可向过场报告已完成比例。
-        /// </summary>
+        /// <summary>仅在同一绑定代次的所有图集与原始租约仍有效时跳过重复的逐帧屏障。</summary>
+        public bool HasReadyAtlases(string[] names, int bindingVersion)
+        {
+            if (_disposed || bindingVersion != BindingVersion)
+            {
+                return false;
+            }
+            foreach (string name in names)
+            {
+                if (!_entries.TryGetValue(name, out Entry entry) || !entry.Finished || entry.Released ||
+                    entry.Atlas == null || entry.Resource == null || !entry.Resource.IsReady)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>冷加载和绑定换代仍逐项等待图集与引擎刷新，保留原来的首帧屏障。</summary>
+
         public async RevTask PreloadAsync(string[] names, RevSceneHandoffResources trace = null, Action<float> progress = null)
         {
             for (int i = 0; i < names.Length; i++)

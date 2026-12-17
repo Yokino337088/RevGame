@@ -295,8 +295,11 @@ class Hub:
         return bucket["endpoint"]
 
     def _activity_subscription(self):
-        """从本机心跳捕获会话、脚本域与窗口代际，所有终态继续归到同一订阅。"""
-        endpoint = self._observed_endpoint()
+        """未订阅时只读活动标记，避免为日志重复检查 Unity 进程锁。实际提交仍独立核验。"""
+        if single_heartbeat.get() is None and isinstance(self.editor, RevClient):
+            endpoint = self.editor.activity_endpoint()
+        else:
+            endpoint = self._observed_endpoint()
         if not endpoint or endpoint.get("activityRecording") is not True or not endpoint.get("sessionId"):
             return None
         return endpoint["sessionId"], endpoint.get("domainId"), endpoint.get("activityGeneration")
@@ -316,9 +319,9 @@ class Hub:
         for row in rows:
             memory_transport.request(info, "POST", "/activity", row, timeout=.25)
 
-    def _editor_key(self):
-        """目录缓存只在相同进程、域和运行状态下复用。"""
-        endpoint = self._observed_endpoint()
+    @staticmethod
+    def _editor_key(endpoint):
+        """使用同一次在线确认的进程、域、状态和目录代际，不另读第二份心跳。"""
         if not endpoint:
             return None
         return tuple(endpoint.get(key) for key in
@@ -336,16 +339,27 @@ class Hub:
                 self._editor_catalog = None
             elif target in ("game", "gm"):
                 self._runtime_catalog = None
-        key = self._editor_key()
+        endpoint = self._observed_endpoint()
+        key = self._editor_key(endpoint)
         if target in ("game", "gm"):
             cacheable = not self.runtime_endpoint and key is not None and key[2] is True and bool(key[-1])
             if cacheable and self._runtime_catalog is not None:
-                previous, expiry, result = self._runtime_catalog
-                if previous == key and time.monotonic() < expiry:
-                    return result
+                previous, expiry, result, stamp = self._runtime_catalog
+                if previous == key:
+                    now = time.monotonic()
+                    if now < expiry:
+                        return result
+                    # 两秒后只接受本会话新发布的、明确带版本的心跳。Unity 在执行前仍逐次核对注册版本。
+                    observed = endpoint.get("heartbeatUnix")
+                    if (key[0] and key[1] and not any(key[3:7]) and isinstance(stamp, (float, int))
+                            and isinstance(observed, (float, int)) and observed > stamp
+                            and 0 <= time.time() - observed < 2):
+                        self._runtime_catalog = key, now + 2, result, observed
+                        return result
+            self._runtime_catalog = None
             result = self._fetch_catalog("game", cancel)
             if cacheable and not result["unavailable"] and result.get("runtimeCatalogRevision") == key[-1]:
-                self._runtime_catalog = key, time.monotonic() + 2.0, result
+                self._runtime_catalog = key, time.monotonic() + 2.0, result, endpoint.get("heartbeatUnix")
             return result
         if target != "editor":
             return self._fetch_catalog(target, cancel)

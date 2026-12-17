@@ -7,6 +7,8 @@
 | 你想做什么 | 使用入口 | 参数与通过信号 |
 | --- | --- | --- |
 | 现在在哪个页面，有没有隔离，读条能否操作 | GM `RevGame/状态快照`，或动作 `game.snapshot` | `{}`。看 `screen`、`isolated`、`ready` 和 `error`。同场景切页再查 menuReady 和实际卡片 |
+| 等当前实际界面可操作 | GM `RevGame/等待就绪`，或 `game.wait-ready` | GM 无参，默认 15 秒。动作可传 `{"screen":"LevelSelect","timeoutSeconds":18}`，核对实际卡片和 supported。等待不负责开页 |
+| 验证低内存归还与重新开页 | GM `RevGame/菜单资源回收`，或 `game.menu-trim` | 仅编辑器隔离就绪首页，无参。在 game.lifetime.state 核对 menuAssetCount 回到 0，再切页检查原有图集路径与实际画面 |
 | 读取当前脚本域的回调风险计数 | GM `RevGame/生命周期状态` 或 `game.lifetime.state` | 无参。对照同一脚本域内的差值，正常回池不计入拒绝 |
 | 检查旧借用、归还重入与提前结案 | GM `RevGame/生命周期检查` 或 `game.lifetime.check` | 无参。应为 reuse、released、reentry 均真，oldPublications 为 0，cleaned 为 1。仅临时池 |
 | 连接失效到 Poll 之前的迟到消息 | GM `RevGame/断线迟到推送` 或 `pvp.late-push` | 仅 Editor，本机 127.0.0.1 端口 24279 启动独立 KCP Gate，空闲大厅执行。before 与 after 均为 1，核对 socketNotified、deferred、sameSession |

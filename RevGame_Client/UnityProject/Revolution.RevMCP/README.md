@@ -77,3 +77,7 @@ python Revolution.RevMCP/tests/verify_unity.py --project $project --output .code
 在 rev_call 的 arguments 外层（与 target、action 同级）传 `timing: true` 查看分段毫秒与次数。heartbeat 是活动订阅与目录预检共享的单次快照。live 会再次验证实际进程和锁。catalog 可能包含注册目录的额外请求，submit 包含 Unity 调度等待，server 包含前述各阶段。不可把重叠阶段相加。通过同负载交替采样判断差异。
 
 受控测试可在绑定本地编辑器的 stdio 进程使用 `serve --drop-next-gm-reply`。只作用于首个 rev_call GM 的同步终态，未收到同步终态就不会注入。它在客户端已经读取终态而尚未确认领取时丢弃响应并关闭连接。恢复只查询原 ID。比对 timing.lostReplyId、返回 ID 和业务计数。强杀进程不能保证 finally，此时必须靠业务持有的限时授权和重连后的状态核对。禁止直接重试结果未知的变更。
+
+## 游戏侧就绪等待
+
+当同一宿主的两个只读动作在目录中配有 readyWait 时，计划中无参快照的 `until: {"path":"/data/ready","equals":true}` 自动使用真实观察入口。保留原始 expect、取消与 finally。可用 `until.mode` 选择 auto、poll（固定间隔）和 adaptive（从 40 ms 退避至 intervalSeconds）。旧目录仍可用原查询。复核紧邻的同名无参只读结果可在后一步写 `"reuse":"原步骤ID"`，不得跨写入或 finally。rev_run 的 timing=true 按完整计划统计实际 HTTP 提交、查询和 ACK。每个工单仍单独确认。

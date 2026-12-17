@@ -332,7 +332,13 @@ namespace Revolution
             private readonly RevRuntimeOperation _inner;
             private readonly Ticket _ticket;
             private bool _done;
-            public TracedOperation(RevRuntimeOperation inner, Ticket ticket) { _inner = inner; _ticket = ticket; }
+            /// <summary>追踪不改变操作调度语义，开关活动窗口时使用同一等待通道。</summary>
+            public TracedOperation(RevRuntimeOperation inner, Ticket ticket)
+            {
+                _inner = inner;
+                _ticket = ticket;
+                IsObservation = inner.IsObservation;
+            }
             public override bool Tick()
             {
                 try

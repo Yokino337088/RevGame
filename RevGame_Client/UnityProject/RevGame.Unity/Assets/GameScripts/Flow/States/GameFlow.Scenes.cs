@@ -176,6 +176,27 @@ namespace RevGame.Flow
         internal bool MenuReady => (Screen != GameScreen.Home && Screen != GameScreen.LevelSelect)
             || (_activePresentation != null && _activePresentation.MenuReady(Screen));
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+#if UNITY_EDITOR
+        /// <summary>只允许在隔离的就绪首页触发本场景额外引用的回收。</summary>
+        internal bool TrimMenuForCheck()
+        {
+            if (Screen != GameScreen.Home || IsGameplayBlocked || _activePresentation == null ||
+                !RevServices.GetRequired<StoryProgress>().IsIsolated)
+            {
+                return false;
+            }
+            _activePresentation.TrimForCheck();
+            return true;
+        }
+#endif
+
+        /// <summary>离开大厅后只观察当前表现，不保存旧场景引用。</summary>
+        internal int MenuAssetCount => _activePresentation != null ? _activePresentation.HeldMenuAssets : 0;
+        /// <summary>本次场景图集热路径命中数。</summary>
+        internal int MenuFastHits => _activePresentation != null ? _activePresentation.AtlasFastHits : 0;
+#endif
+
         /// <summary>只暴露本次局外装配的错误，避免离场后带入战斗。</summary>
         internal string MenuError => !MenuReady && _activePresentation != null ? _activePresentation.MenuError : null;
 

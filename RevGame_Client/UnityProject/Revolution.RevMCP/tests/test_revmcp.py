@@ -158,6 +158,51 @@ class RevMCPTests(unittest.TestCase):
         self.assertTrue(report["cleanup"][0]["response"]["success"])
         self.assertEqual(hub.count, 0)
 
+    def test_readiness_binding_and_adjacent_reuse(self):
+        """宿主声明的只读就绪动作只执行一次；相邻复用仍独立判断，不能跨写入或清理。"""
+        class WaitHub(FakeHub):
+            """以实际目录约定模拟同一份就绪回执。"""
+            timeout = 60
+
+            def discover(self, cancel=None):
+                """同一目标同时登记快照和带等待的入口。"""
+                catalog = super().discover(cancel)
+                catalog["actions"][0]["readyWait"] = "observe"
+                catalog["actions"].append(dict(target="game", id="observe", readOnly=True))
+                return catalog
+
+            def call(self, target, action, arguments, confirm=False, cancel=None, catalog=None):
+                """记录真实选择的命令，返回可供两次断言的同一快照。"""
+                self.calls.append(action)
+                return dict(success=True, data={"ready": True, "count": 3})
+
+        first = dict(id="a", target="game", action="state", until=dict(path="/data/ready", equals=True))
+        reuse = dict(target="game", action="state", reuse="a", expect=[dict(path="/data/count", equals=4)])
+        hub = WaitHub()
+        result = run(hub, {"steps": [first, reuse], "finally": [dict(target="game", action="reset")]})
+        self.assertEqual(hub.calls, ["observe", "reset"])
+        self.assertEqual(result["steps"][0]["waitAction"], "observe")
+        self.assertEqual(result["steps"][1]["polls"], 0)
+        self.assertEqual(result["steps"][1]["response"]["error"], "AssertionFailed")
+        self.assertTrue(result["steps"][0]["response"]["success"])
+        with self.assertRaises(RevError):
+            run(hub, {"steps": [first, dict(target="game", action="add"), reuse]})
+        with self.assertRaises(RevError):
+            run(hub, {"steps": [first], "finally": [reuse]})
+
+    def test_adaptive_backoff_and_progress(self):
+        """慢任务退避，真实进度变化后缩短等待，显式固定间隔保持不变。"""
+        from revmcp.workflow import next_interval
+        until = dict(path="/data/ready", equals=True)
+        result = dict(data=dict(ready=False, progress=0))
+        marker, delay = next_interval(until, result, None, 0)
+        self.assertEqual(delay, .04)
+        self.assertEqual(next_interval(until, result, marker, delay)[1], .08)
+        result["data"]["progress"] = .5
+        self.assertEqual(next_interval(until, result, marker, .2)[1], .04)
+        self.assertEqual(next_interval(dict(until, intervalSeconds=.12), result, None, 0)[1], .12)
+
+
     def test_mutation_cannot_be_retried_by_until(self):
         hub = FakeHub()
         with self.assertRaises(RevError):

@@ -805,6 +805,12 @@ namespace RevGame.Bootstrap
             RegisterAction("RevGame/断线迟到推送", "仅空闲本机 KCP 24279，断线与清理之间重投握手状态", "pvp.late-push");
 #endif
 
+#if UNITY_EDITOR
+            RegisterAction("RevGame/菜单资源回收", "仅隔离大厅演练低内存回收，不关闭当前页面", "game.menu-trim");
+#endif
+
+            RegisterAction("RevGame/等待就绪", "等待当前流程和面板都可操作，默认 15 秒，跨帧结果由原测试入口回读", "game.wait-ready");
+
             RegisterAction("RevGame/状态快照", "只读 JSON：观察当前画面、模拟帧、隔离会话和玩法状态，供自动化选择下一步", "game.snapshot");
             RegisterCommand("RevGame/流程状态", "只读JSON：请求accepted后等待transitioning=false并核对screen/blocked/error", args =>
             {

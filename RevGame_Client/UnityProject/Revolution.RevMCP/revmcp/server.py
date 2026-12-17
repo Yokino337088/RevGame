@@ -35,6 +35,7 @@ RUN_SCHEMA = object_schema({"plan": {"type": "object", "properties": {
     "reportDirectory": {"type": "string", "minLength": 1, "description": "用户指定的项目内报告目录，可单独启用导出"},
     "benchmark": {"type": "object", "description": "同负载重复预热和采样，使用实际断言及 finally 完成比较"},
 }}, "full": {"type": "boolean"},
+    "timing": {"type": "boolean", "description": "按计划统计真实 HTTP 提交、原 ID 轮询和确认次数"},
     "receipt": {"type": "boolean", "description": "仅对普通成功计划省略各步数据，保留动作、轮询、耗时和清理。失败返回诊断。"}}, ("plan",))
 
 
@@ -126,17 +127,17 @@ class Server:
         return dict(tools=tools)
 
     def call(self, params, token):
-        """绑定本次调用的来源和计时作用域，失败或取消也必须释放心跳与演练标记。"""
+        """绑定调用来源，单步与整份计划分别计时，异常和取消都恢复上下文。"""
         arguments = params.get("arguments", {})
         intent = arguments.get("intent", "") if isinstance(arguments, dict) else ""
         if params.get("name") == "rev_run" and isinstance(arguments, dict) and isinstance(arguments.get("plan"), dict):
             intent = arguments["plan"].get("intent", "")
         # 元数据只记录，不能被解释成需要执行的命令。旧客户端不传 intent 也仍可调用。
         with self.hub.activity.scope(intent=intent if isinstance(intent, str) else "", mcpTool=params.get("name", "")):
-            if params.get("name") != "rev_call" or not isinstance(arguments, dict):
+            if params.get("name") not in ("rev_call", "rev_run") or not isinstance(arguments, dict) or (params["name"] == "rev_run" and not arguments.get("timing")):
                 return self._trace_call(params, token)
             from .backends import single_heartbeat
-            is_gm = arguments.get("target") == "gm"
+            is_gm = params["name"] == "rev_call" and arguments.get("target") == "gm"
             drop = self.drop_next_gm and is_gm
             if drop:
                 self.drop_next_gm = False

@@ -110,6 +110,27 @@ namespace Revolution
             return source.Task;
         }
 
+        /// <summary>只为已经加载的面板预制体增加一份宿主引用。没有预制体时不发起加载，也不持有实例。</summary>
+        public static RevResLease RetainLoadedPrefab<T>(string holder) where T : RevUIPanel
+        {
+            if (string.IsNullOrWhiteSpace(holder))
+            {
+                throw new ArgumentException("必须指定预制体持有者", nameof(holder));
+            }
+            if (!RevUIPanelMeta.TryResolve(typeof(T), out RevUIPanelMeta meta, out _))
+            {
+                return null;
+            }
+            RevResHandle handle = RevResManager.Get(meta.Root, meta.Name);
+            if (!handle.IsLoaded || !(handle.Content is GameObject) || !RevResManager.IsCurrent(handle))
+            {
+                return null;
+            }
+            // 只在主线程从当前句柄取得独立引用，切换业务域时由外层场景负责最终释放。
+            RevResManager.AddRef(handle.Key, RevResLifetime.Manual);
+            return RevResManager.OwnReference(handle, holder);
+        }
+
         /// <summary>返回可等待的开窗票据；重量级面板可请求在帧预算内装配已缓存的预制体。</summary>
         public static RevUIOpenTicket OpenTracked<T>(bool deferAssembly = false) where T : RevUIPanel
         {

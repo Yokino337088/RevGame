@@ -30,6 +30,45 @@ namespace Revolution.Editor
         public static string Url => _url;
         public static bool Available => _listener != null && _listener.IsListening;
 
+        /// <summary>Unity 主线程在启动监听时提供的调度上下文。接收线程只投递通知。</summary>
+        private static SynchronizationContext _main;
+        /// <summary>合并并发的唤醒请求，避免每次提交都产生多次更新。</summary>
+        private static int _posted;
+        /// <summary>每个游戏帧最多额外接收一个白名单快照，保留原有 Update 兜底。</summary>
+        private static int _lastReadFrame = -1;
+
+        /// <summary>唤醒预检只读动作名，避免为每个请求反序列化整套编辑器选项。</summary>
+        [Serializable]
+        private sealed class ReadHint
+        {
+            /// <summary>来自请求的候选名称，必须再查实际注册表，权限由正式入口复核。</summary>
+            public string runtimeAction = "";
+        }
+
+        /// <summary>队首若已被消费或换成写操作，立即退出。只在原主线程按原协议执行。</summary>
+        private static void WakeRead(object state)
+        {
+            Interlocked.Exchange(ref _posted, 0);
+            if (_stopping || !RevAutomationBridge.CanReadNow || _lastReadFrame == Time.frameCount)
+            {
+                return;
+            }
+            var first = Jobs.Peek();
+            if (first == null || first.action != "runtime.call")
+            {
+                return;
+            }
+            ReadHint options;
+            try { options = JsonUtility.FromJson<ReadHint>(first.payload); }
+            catch (ArgumentException) { return; }
+            if (options == null || !RevRuntimeAutomation.IsBoundSnapshot(options.runtimeAction))
+            {
+                return;
+            }
+            _lastReadFrame = Time.frameCount;
+            Pump();
+        }
+
         static RevAutomationHttp()
         {
             AssemblyReloadEvents.beforeAssemblyReload += BeforeReload;
@@ -40,6 +79,11 @@ namespace Revolution.Editor
         {
             if (Application.isBatchMode || Available) { return; }
             _session = session; _stopping = false;
+            _main = SynchronizationContext.Current;
+            if (_main?.GetType().FullName != "UnityEngine.UnitySynchronizationContext")
+            {
+                _main = null;
+            }
             _token = SessionState.GetString("RevAutomation.Http.Token", "");
             if (_token.Length == 0) { _token = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"); SessionState.SetString("RevAutomation.Http.Token", _token); }
             int port = SessionState.GetInt("RevAutomation.Http.Port", 0);
@@ -212,6 +256,12 @@ namespace Revolution.Editor
                         Jobs.Add(new RevAutomationMemoryJobs.Job { id = id, action = action, payload = payload, confirm = confirm,
                             fingerprint = RevAutomationMemoryJobs.Fingerprint(body), deadlineTicks = deadline.UtcDateTime.Ticks, expirable = true }, DateTime.UtcNow);
                     }
+                    // 主线程额外调度只服务已声明的只读快照。失败时由正常 Update 领取原 ID。
+                    if (action == "runtime.call" && _main != null && Interlocked.Exchange(ref _posted, 1) == 0)
+                    {
+                        try { _main.Post(WakeRead, null); }
+                        catch (Exception) { Interlocked.Exchange(ref _posted, 0); }
+                    }
                     if (wait > 0)
                     {
                         // 在提交锁外等待。到期限仍未完成时保留同一工单，供客户端继续查原 ID。
@@ -277,6 +327,7 @@ namespace Revolution.Editor
             }
             _shutdown?.Cancel();
             _listener.Close(); _thread?.Join(500); _listener = null;
+            RevAutomationBridge.StopObservations();
             var jobs = Jobs.Snapshot();
             int responseBudget = 256 * 1024;
             foreach (var job in jobs)

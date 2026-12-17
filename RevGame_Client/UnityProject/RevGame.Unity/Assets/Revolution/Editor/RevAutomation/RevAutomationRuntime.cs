@@ -15,6 +15,10 @@ namespace Revolution.Editor
     {
         [Serializable] private sealed class StartOptions { public int port = 18766; }
         [Serializable] private sealed class Endpoint { public string endpointFile; }
+        /// <summary>只有运行时显式标记的观察操作可以脱离排他槽，普通跨帧业务仍串行。</summary>
+        internal static bool IsObservation(RevAutomationOperation operation) => operation is Adapter adapter && adapter.Passive;
+
+
         private static object Wrap(object result) => result is RevRuntimeOperation operation ? new Adapter(operation) : result;
         private static object Invoke(RevAutomationRequest request) => Wrap(RevRuntimeAutomation.Invoke(request.action, request.payloadJson ?? "{}", request.confirm));
         /// <summary>让 Editor 工单跟随发起它的 Play。在退出时停止业务推进，由桥完成结果交付。</summary>
@@ -24,6 +28,8 @@ namespace Revolution.Editor
             private readonly RevRuntimeOperation _operation;
             /// <summary>原 Play 已退出，后续 Tick 只交回最终回执。</summary>
             private bool _playExited;
+            /// <summary>仅观察等待可暂停，不能把普通运行期命令变成并发任务。</summary>
+            internal bool Passive => _operation.IsObservation;
 
             /// <summary>接管运行期操作并监听该次 Play 的退出。</summary>
             public Adapter(RevRuntimeOperation operation)

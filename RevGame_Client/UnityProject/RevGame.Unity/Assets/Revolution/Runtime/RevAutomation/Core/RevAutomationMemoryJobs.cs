@@ -66,6 +66,17 @@ namespace Revolution
                 _jobs.Add(job.id, job); _queue.Enqueue(job); return true;
             }
         }
+        /// <summary>仅检查队首类型，不改变请求归属，真正消费仍由 Take 执行。</summary>
+        public Job Peek()
+        {
+            lock (_gate)
+            {
+                return _queue.Count == 0 ? null : _queue.Peek();
+            }
+        }
+
+        /// <summary>唯一主线程消费者按顺序领取，不允许跳过前面的写操作。</summary>
+
         public Job Take()
         {
             lock (_gate)

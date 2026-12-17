@@ -74,6 +74,60 @@ namespace Revolution.Editor
             }
         }
 
+        /// <summary>少量只读观察者留在原 HTTP 账本，不占用主动操作槽。只由编辑器主线程访问。</summary>
+        private static readonly List<(RevAutomationRequest request, RevAutomationOperation operation)> Observers =
+            new List<(RevAutomationRequest, RevAutomationOperation)>(4);
+
+        /// <summary>额外调度点只在空闲 Play 开放，禁止与导入、重载和普通操作交叉。</summary>
+        internal static bool CanReadNow => _recovered && !_batch && !_quitting && _active == null &&
+            EditorApplication.isPlaying && !EditorApplication.isPaused && !EditorApplication.isCompiling &&
+            !EditorApplication.isUpdating && !RevRuntimeAutomation.HasPendingWork;
+
+        /// <summary>观察者按帧检查轻量标志，每帧最多结案一份快照，取消与超时不再等待就绪。</summary>
+        private static void TickObservers(bool shutdown = false)
+        {
+            for (int i = 0; i < Observers.Count; )
+            {
+                var (request, operation) = Observers[i];
+                string error = null;
+                string message = null;
+                try
+                {
+                    if (shutdown || RevAutomationHttp.Cancelled(request.id) || DeadlinePassed(request))
+                    {
+                        operation.Cancel();
+                        error = shutdown ? "InterruptedByReload" : "Cancelled";
+                    }
+                    else if (!operation.Tick())
+                    {
+                        ++i;
+                        continue;
+                    }
+                    else if (!operation.Success)
+                    {
+                        error = operation.Message == "ConditionTimeout" ? "ConditionTimeout" : "OperationFailed";
+                    }
+                    message = operation.Message;
+                }
+                catch (Exception e)
+                {
+                    error = e.GetType().Name;
+                    message = e.Message;
+                }
+                Observers.RemoveAt(i);
+                try { operation.Dispose(); }
+                catch (Exception e) { error = "DisposeFailed"; message = e.Message; }
+                Reply(request, error == null, error, message, operation.Result);
+                if (!shutdown)
+                {
+                    break;
+                }
+            }
+        }
+
+        /// <summary>跨域前撤销观察者。写入检查点的只有原请求的终态，不会在新域重新执行。</summary>
+        internal static void StopObservations() => TickObservers(true);
+
         static RevAutomationBridge()
         {
             Session = SessionState.GetString(SessionKey, "");
@@ -283,6 +337,20 @@ namespace Revolution.Editor
                 if (result is RevAutomationOperation operation)
                 {
                     _operation = operation;
+                    if (request.memoryTransport && !batch && RevAutomationRuntime.IsObservation(operation))
+                    {
+                        if (Observers.Count >= 4)
+                        {
+                            Complete(false, "Busy", "只读观察已满", null);
+                            return;
+                        }
+                        Observers.Add((request, operation));
+                        _operation = null;
+                        _active = null;
+                        RevRuntimeAutomation.EditorBusy = false;
+                        SessionState.EraseString(ActiveKey);
+                        return;
+                    }
                     // 同步 Player 构建此时已有真实 BuildReport，必须在同一帧发布，避免下一帧的等待超时改写终态。
                     if (operation.CompletedOnReturn)
                     {
@@ -314,6 +382,11 @@ namespace Revolution.Editor
             {
                 // 首次心跳和后续请求发现必须晚于 HTTP 账本恢复，避免发布半初始化的域。
                 if (!_recovered && !EditorApplication.isCompiling && !EditorApplication.isUpdating) { Recover(); }
+                // 等待期间仍接受其他客户端的取消、恢复和查询。业务写入只走原来的单一入口。
+                if (Observers.Count != 0 && _active == null && !EditorApplication.isCompiling && !EditorApplication.isUpdating)
+                {
+                    TickObservers();
+                }
                 if (now >= _heartbeat)
                 {
                     _heartbeat = now + 1;
@@ -492,9 +565,11 @@ namespace Revolution.Editor
             Reply(request, success, error, message, data);
         }
 
+        /// <summary>退出前先结束观察者，再处理原有主动操作和心跳清理。</summary>
         private static void OnQuit()
         {
             _quitting = true;
+            StopObservations();
             if (_active != null) { Complete(false, "EditorQuit", "编辑器退出，操作未完成", null); }
             string endpoint = Path.Combine(Root, "endpoint.json");
             if (File.Exists(endpoint)) { File.Delete(endpoint); }
