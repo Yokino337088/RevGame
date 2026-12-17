@@ -1,13 +1,4 @@
 ﻿分类,素材名,宽度px,高度px,文字
-01_棋阵角色,Hero_Ember,240,240,无字
-01_棋阵角色,Hero_Sanctum,240,240,无字
-01_棋阵角色,Hero_Volley,240,240,无字
-02_棋阵牌,Card_Ember,348,370,无字
-02_棋阵牌,Card_Ember_Selected,348,370,无字
-02_棋阵牌,Card_Sanctum,348,370,无字
-02_棋阵牌,Card_Sanctum_Selected,348,370,无字
-02_棋阵牌,Card_Volley,348,370,无字
-02_棋阵牌,Card_Volley_Selected,348,370,无字
 03_选阵控件,Entry_Best,414,66,无字
 03_选阵控件,Entry_Resume,366,106,无字
 03_选阵控件,Entry_Resume_Pressed,366,106,无字
@@ -15,7 +6,7 @@
 03_选阵控件,Entry_Start_Pressed,448,106,无字
 03_选阵控件,Entry_Summary,1240,219,无字
 04_暂停底图,Pause_Border,1920,1080,无字
-04_暂停底图,Pause_Garden,1920,1080,无字
+04_暂停底图,Pause_Wheat,1920,1080,无字
 05_暂停控件,Pause_Continue,902,128,无字
 05_暂停控件,Pause_Continue_Pressed,902,128,无字
 05_暂停控件,Pause_Finish,902,128,无字
