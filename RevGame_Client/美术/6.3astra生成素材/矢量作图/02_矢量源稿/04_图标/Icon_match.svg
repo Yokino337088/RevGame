@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="72" height="72" viewBox="0 0 72 72">
+<defs>
+</defs>
+<g transform="translate(36 36) rotate(0) scale(1)" opacity="1" >
+<ellipse cx="-7" cy="-6" rx="15" ry="15" fill="none" stroke="#156e60" stroke-width="4" opacity="1"/>
+<ellipse cx="9" cy="8" rx="15" ry="15" fill="#156e60" stroke="#fff9df" stroke-width="2" opacity="1"/>
+<ellipse cx="5" cy="3" rx="4" ry="4" fill="#fff9df" stroke="none" stroke-width="1" opacity="1"/>
+</g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="72" height="72" viewBox="0 0 72 72">
+<defs>
+</defs>
+<g transform="translate(36 36) rotate(0) scale(1)" opacity="1" >
+<rect x="-23" y="-16" width="46" height="32" rx="4" fill="none" stroke="#156e60" stroke-width="4" opacity="1"/>
+<path d="M-21-14L0 3L21-14" fill="none" stroke="#156e60" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" opacity="1"/>
+<ellipse cx="0" cy="4" rx="6" ry="6" fill="#ffbf54" stroke="none" stroke-width="1" opacity="1"/>
+</g>
+</svg>
