@@ -58,6 +58,11 @@ namespace RevGame.UI
             var button = rect.GetComponent<Button>();
             // 克隆仅复用画面，点击进入对应的正式重玩入口。
             button.onClick = new Button.ButtonClickedEvent();
+            // 编辑器只预览布局，空动作不创建监听，也不会触及运行时服务。
+            if (onClick == null)
+            {
+                return;
+            }
             button.onClick.AddListener(() =>
             {
                 if (!_openingBook && !IsCovered)

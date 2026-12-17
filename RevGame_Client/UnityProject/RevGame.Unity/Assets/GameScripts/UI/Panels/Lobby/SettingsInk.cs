@@ -63,7 +63,19 @@ namespace RevGame.UI
             /// <summary>退出门扉。</summary>
             Exit,
             /// <summary>开源代码。</summary>
-            Source
+            Source,
+            /// <summary>标题黑白棋纹章。</summary>
+            Crest,
+            /// <summary>大厅设置入口。</summary>
+            Gear,
+            /// <summary>鸦鸦的收藏册。</summary>
+            Album,
+            /// <summary>小屋剧情。</summary>
+            Cottage,
+            /// <summary>网页回看序章。</summary>
+            Opening,
+            /// <summary>网页重玩教学。</summary>
+            Tutorial
         }
 
         /// <summary>由创建方指定的图形种类。</summary>
@@ -106,6 +118,18 @@ namespace RevGame.UI
             Vector2 origin = Vector2.zero;
             switch (_style)
             {
+                case Style.Crest:
+                    DrawCrest(vh);
+                    break;
+                case Style.Gear:
+                    DrawGear(vh, size);
+                    break;
+                case Style.Album:
+                case Style.Cottage:
+                case Style.Opening:
+                case Style.Tutorial:
+                    DrawStoryEntry(vh, size);
+                    break;
                 case Style.Campaign:
                 case Style.Hourglass:
                 case Style.Match:

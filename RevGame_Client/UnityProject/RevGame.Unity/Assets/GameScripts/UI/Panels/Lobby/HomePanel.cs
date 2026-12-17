@@ -65,23 +65,27 @@ namespace RevGame.UI
         {
             ButtonFeedback.Attach(transform, "btnPlay", "btnEndless", "btnPvP", "btnCottageStory", "btnMemories",
                 "btnProjectOpenSource", "btnSettings", "btnQuit", "lanInvite/accept", "lanInvite/decline");
-            PrepareMenuArt();
+            // 浏览器要从原小屋按钮复制两份入口，复制后再分别生成各自的矢量图形。
+            GameLobbyLayout.ConfigureContent(transform);
             BindCottageStoryEntry();
+            SettingsInk.DressLobby(transform);
             GameMobileLayout.EnableSafePanel(transform);
         }
 
-        /// <summary>绑定和编辑器预览都先完成原有安全区排版，再按五个入口分别绘制。</summary>
-        private void PrepareMenuArt()
+#if UNITY_EDITOR
+        /// <summary>离屏预览可展示网页版最长底栏和两个未读点，不改正式存档或触发游戏流程。</summary>
+        public void PreviewMenuArt(bool showExtras)
         {
             GameLobbyLayout.ConfigureContent(transform);
+            if (showExtras)
+            {
+                _cottageStory = transform.Find("btnCottageStory").GetComponent<Button>();
+                CreateBrowserStoryButton("btnReplayOpening", "回看序章", 1, null);
+                CreateBrowserStoryButton("btnReplayTutorial", "重玩教学", 2, null);
+                transform.Find("btnMemories/Unread").gameObject.SetActive(true);
+                transform.Find("btnCottageStory/Unread").gameObject.SetActive(true);
+            }
             SettingsInk.DressLobby(transform);
-        }
-
-#if UNITY_EDITOR
-        /// <summary>仅供隔离的预览实例使用，不进入游戏流程或注册点击事件。</summary>
-        public void PreviewMenuArt()
-        {
-            PrepareMenuArt();
         }
 #endif
 

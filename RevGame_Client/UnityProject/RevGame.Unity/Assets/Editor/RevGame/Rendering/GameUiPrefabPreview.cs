@@ -150,9 +150,9 @@ namespace RevGame.Editor
         }
 
         /// <summary>离屏大厅沿用正式按钮排版，借用小屋底画与待机首帧作为静态参照，随预览场景释放。</summary>
-        public static void PrepareHome(GameObject root)
+        public static void PrepareHome(GameObject root, bool showExtras)
         {
-            root.GetComponent<HomePanel>().PreviewMenuArt();
+            root.GetComponent<HomePanel>().PreviewMenuArt(showExtras);
             var backdrop = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/GameRes/Lobby/MagicCottage.png");
             var idle = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/GameRes/Art/Characters/Yaya/Idle24/frame_000.png");
             var frame = ((RectTransform)root.transform).rect.size;

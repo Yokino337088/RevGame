@@ -20,7 +20,7 @@ namespace RevGame.Bootstrap
                     return "六章插画已解锁，unlocked=" + progress.Unlocked;
                 });
 #endif
-            RegisterCommand("RevGame/鸦鸦点滴/打开", "从大厅左上角的真实按钮打开收藏书",
+            RegisterCommand("RevGame/鸦鸦点滴/打开", "从大厅左下角的与鸦鸦的点滴按钮打开收藏书",
                 _ => ClickPlayerButton("HomePanel/btnMemories"));
             RegisterCommand("RevGame/鸦鸦点滴/翻页", "点击实际翻页按钮，方向1下一页、-1上一页；锁页保留提示",
                 args =>

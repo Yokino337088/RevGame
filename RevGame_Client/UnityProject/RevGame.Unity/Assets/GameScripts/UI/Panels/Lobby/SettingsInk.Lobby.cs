@@ -3,12 +3,18 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>大厅五个入口与设置页共用圆角、青玉色和棋子图形。一次绑定一张矢量底图。</summary>
+    /// <summary>大厅标题与各入口与设置页共用圆角、青玉色和棋子图形。一次绑定一张矢量底图。</summary>
     public sealed partial class SettingsInk
     {
         /// <summary>选项名称和进入游戏的行为留给原按钮，样式只表达入口层级。</summary>
         internal static void DressLobby(Transform panel)
         {
+            DressTitle(panel);
+            DressEntry(panel, "btnSettings", Style.Gear);
+            DressEntry(panel, "btnMemories", Style.Album);
+            DressEntry(panel, "btnCottageStory", Style.Cottage);
+            DressEntry(panel, "btnReplayOpening", Style.Opening);
+            DressEntry(panel, "btnReplayTutorial", Style.Tutorial);
             DressEntry(panel, "btnPlay", Style.Campaign);
             DressEntry(panel, "btnEndless", Style.Hourglass);
             DressEntry(panel, "btnPvP", Style.Match);
@@ -21,7 +27,7 @@ namespace RevGame.UI
         {
             var entry = panel.Find(path);
             if (entry == null || !entry.TryGetComponent(out Button button) || button.targetGraphic is SettingsInk ||
-                !entry.TryGetComponent(out Image old) || !(entry.Find("label")?.GetComponent<Text>() is Text label))
+                !entry.TryGetComponent(out Image old) || !((entry.Find("label") ?? entry.Find("Label"))?.GetComponent<Text>() is Text label))
             {
                 return;
             }
@@ -41,6 +47,12 @@ namespace RevGame.UI
             old.canvasRenderer.cullTransparentMesh = true;
             button.targetGraphic = face;
 
+            if (style == Style.Gear)
+            {
+                label.enabled = false;
+                return;
+            }
+
             // 为较长的“正在打开…”留出缩字号空间。次级入口仍由 GameLobbyLayout 缩放。
             bool compact = style == Style.Exit || style == Style.Source;
             label.color = style == Style.Campaign ? Cream : Ink;
@@ -50,7 +62,8 @@ namespace RevGame.UI
                 effect.enabled = false;
             }
             label.fontStyle = FontStyle.Normal;
-            label.fontSize = label.resizeTextMaxSize = compact ? 44 : 50;
+            bool story = style == Style.Album || style == Style.Cottage || style == Style.Opening || style == Style.Tutorial;
+            label.fontSize = label.resizeTextMaxSize = story ? 31 : compact ? 44 : 50;
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 26;
             label.alignment = TextAnchor.MiddleCenter;
@@ -58,6 +71,121 @@ namespace RevGame.UI
             label.rectTransform.anchorMin = new Vector2(compact ? .21f : .19f, .05f);
             label.rectTransform.anchorMax = new Vector2(compact ? .85f : .81f, .95f);
             label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            if (story)
+            {
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = new Vector2(70, 0);
+                label.rectTransform.offsetMax = new Vector2(-16, 0);
+            }
+        }
+
+        /// <summary>在真实标题上保留可读取的五个字，棋子纹章只作装饰，不阻挡右上角的设置入口。</summary>
+        private static void DressTitle(Transform panel)
+        {
+            if (panel.Find("title") is RectTransform rect && rect.TryGetComponent(out Text title) &&
+                !rect.TryGetComponent<LobbyTitleInk>(out _))
+            {
+                foreach (var effect in title.GetComponents<Shadow>())
+                {
+                    effect.enabled = false;
+                }
+                title.color = Cream;
+                title.fontSize = 104;
+                title.fontStyle = FontStyle.Bold;
+                title.alignment = TextAnchor.MiddleCenter;
+                title.raycastTarget = false;
+                title.gameObject.AddComponent<LobbyTitleInk>();
+                var crown = new GameObject("GoCrest", typeof(RectTransform)).GetComponent<RectTransform>();
+                crown.SetParent(rect, false);
+                crown.sizeDelta = new Vector2(720, 270);
+                crown.gameObject.AddComponent<SettingsInk>().Configure(Style.Crest);
+            }
+        }
+
+        /// <summary>黑白棋与星光组成标题上方的纹章，两端的金星和细线呼应主菜单。</summary>
+        private static void DrawCrest(VertexHelper vh)
+        {
+            var gold = new Color32(255, 201, 80, 255);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // 左右两翼各用一段渐细的金线，把视线引向中央棋子。
+                Triangle(vh, new Vector2(45 * side, 110), new Vector2(45 * side, 103), new Vector2(166 * side, 106), Ink);
+                Triangle(vh, new Vector2(45 * side, 109), new Vector2(45 * side, 105), new Vector2(162 * side, 106), gold);
+                Spark(vh, new Vector2(187 * side, 106), 12, Ink);
+                Spark(vh, new Vector2(187 * side, 106), 8, gold);
+                Spark(vh, new Vector2(314 * side, 21), 20, Ink);
+                Spark(vh, new Vector2(314 * side, 21), 15, gold);
+                Spark(vh, new Vector2(335 * side, 1), 7, Cream);
+            }
+            Disc(vh, -15, 113, 24, Cream);
+            Disc(vh, -15, 113, 21, Ink);
+            Disc(vh, -21, 120, 6, new Color32(99, 153, 132, 255));
+            Disc(vh, 14, 103, 23, Ink);
+            Disc(vh, 14, 103, 20, new Color32(249, 224, 166, 255));
+            Disc(vh, 14, 106, 17, Cream);
+            Disc(vh, 9, 112, 6, Color.white);
+            Spark(vh, new Vector2(24, 134), 12, Ink);
+            Spark(vh, new Vector2(24, 134), 8, gold);
+        }
+
+        /// <summary>暖白圆钮上的青玉齿轮。齿面与内圈使用同一半径基准，中央金点呼应音量旋钮。</summary>
+        private static void DrawGear(VertexHelper vh, Vector2 size)
+        {
+            float r = Mathf.Min(size.x, size.y) * .5f;
+            Disc(vh, 0, -4, r, Ink);
+            Disc(vh, 0, 0, r, new Color32(235, 189, 108, 255));
+            Disc(vh, 0, 0, r - 3, Cream);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4;
+                Vector2 normal = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                Vector2 end = normal * (r * .62f);
+                Line(vh, normal.x * 15, normal.y * 15, end.x, end.y, 12, Jade);
+                // 齿尖保留一段平边，两侧各补一个圆角。
+                Vector2 shoulder = new Vector2(-normal.y, normal.x) * 4;
+                Line(vh, end.x, end.y, end.x + normal.x * 2, end.y + normal.y * 2, 8, Jade);
+                Disc(vh, end.x + shoulder.x, end.y + shoulder.y, 2, Jade);
+                Disc(vh, end.x - shoulder.x, end.y - shoulder.y, 2, Jade);
+            }
+            Disc(vh, 0, 0, r * .49f, Jade);
+            Disc(vh, 0, 0, 11, Cream);
+            Disc(vh, 0, 0, 6, Amber);
+        }
+
+        /// <summary>收藏书、暖灯小屋和网页回看图标共用同一枚圆章。文字和未读点由原控件持有。</summary>
+        private void DrawStoryEntry(VertexHelper vh, Vector2 size)
+        {
+            float radius = size.y / 2;
+            Box(vh, Vector2.down * 4, size, radius, Ink, rim: 10);
+            Box(vh, Vector2.zero, size, radius, new Color32(225, 184, 111, 255), Cream, 5);
+            Box(vh, Vector2.zero, size - Vector2.one * 6, radius - 3, new Color32(252, 240, 208, 255), Cream);
+            float x = -size.x / 2 + radius + 4;
+            Disc(vh, x, 0, 28, _style == Style.Cottage ? new Color32(255, 223, 162, 255) : new Color32(202, 232, 214, 255));
+            if (_style == Style.Cottage)
+            {
+                Box(vh, new Vector2(x, -5), new Vector2(29, 23), 4, Jade);
+                Box(vh, new Vector2(x + 10, 10), new Vector2(6, 13), 1, Ink);
+                Triangle(vh, new Vector2(x - 21, -1), new Vector2(x, 19), new Vector2(x + 21, -1), Ink);
+                Box(vh, new Vector2(x, -10), new Vector2(10, 14), 4, Cream);
+                Disc(vh, x, 5, 3, Amber);
+            }
+            else if (_style == Style.Album)
+            {
+                Box(vh, new Vector2(x, -2), new Vector2(37, 31), 5, Ink);
+                Box(vh, new Vector2(x, 0), new Vector2(31, 29), 3, Cream);
+                Box(vh, new Vector2(x - 10, 0), new Vector2(4, 29), 1, Jade);
+                Spark(vh, new Vector2(x + 4, 1), 9, new Color32(221, 140, 31, 255));
+                Triangle(vh, new Vector2(x + 6, 15), new Vector2(x + 13, 15), new Vector2(x + 10, 7), Jade);
+            }
+            else
+            {
+                Triangle(vh, new Vector2(x - 8, 14), new Vector2(x + 14, 0), new Vector2(x - 8, -14), Jade);
+                if (_style == Style.Tutorial)
+                {
+                    Line(vh, x + 16, 12, x + 16, -12, 4, Ink);
+                }
+            }
         }
 
         /// <summary>入口的整体轮廓适应按钮宽高。主入口突出金色前进标记，次级入口减少装饰。</summary>

@@ -29,8 +29,8 @@ namespace RevGame.UI
         {
             if (panel.Find("title") is RectTransform titleRect && titleRect.TryGetComponent(out Text title))
             {
-                titleRect.anchorMin = new Vector2(.58f, .718f);
-                titleRect.anchorMax = new Vector2(.97f, .886f);
+                titleRect.anchorMin = new Vector2(.59f, .685f);
+                titleRect.anchorMax = new Vector2(.98f, .875f);
                 titleRect.offsetMin = titleRect.offsetMax = Vector2.zero;
 
                 // 固定单行标题。动态字体按画布缩放取整，旧截断设置会在行高超过盒子时整行丢弃。
@@ -39,16 +39,18 @@ namespace RevGame.UI
                 title.verticalOverflow = VerticalWrapMode.Overflow;
             }
 
-            PlaceBottomEntry(panel.Find("btnMemories") as RectTransform, 32f, new Vector2(292f, 72f));
-            PlaceBottomEntry(panel.Find("btnCottageStory") as RectTransform, 344f, new Vector2(260f, 72f));
+            PlaceBottomEntry(panel.Find("btnMemories") as RectTransform, 32f, new Vector2(324f, 78f));
+            PlaceBottomEntry(panel.Find("btnCottageStory") as RectTransform, 376f, new Vector2(236f, 78f));
             PlaceSupportingEntry(panel.Find("btnQuit") as RectTransform);
             PlaceSupportingEntry(panel.Find("btnProjectOpenSource") as RectTransform);
             if (panel.Find("btnCottageStory")?.GetComponentInChildren<Text>(true) is Text cottage)
             {
-                cottage.text += "\n小屋剧情";
-                cottage.resizeTextMinSize = 18;
-                cottage.resizeTextMaxSize = 26;
-                cottage.resizeTextForBestFit = true;
+                // 按功能命名单行入口。剧情名、进度和锁定提示仍由原剧情服务处理。
+                cottage.text = "小屋剧情";
+            }
+            if (panel.Find("btnSettings") is RectTransform settings)
+            {
+                settings.sizeDelta = new Vector2(86, 86);
             }
             PlaceMemorySpeech(panel.Find("MemorySpeech") as RectTransform);
             PlaceHint(panel.Find("CottageStoryTip") as RectTransform, .19f);

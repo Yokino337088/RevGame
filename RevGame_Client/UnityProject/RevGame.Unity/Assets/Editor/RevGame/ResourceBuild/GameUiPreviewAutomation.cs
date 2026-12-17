@@ -23,6 +23,8 @@ namespace RevGame.Editor
             public string prefab;
             public string output;
             public bool plain;
+            /// <summary>仅大厅预览使用，展示额外的网页入口和未读示例。</summary>
+            public bool lobbyExtras;
         }
         [Serializable] private sealed class Result
         {
@@ -45,7 +47,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>普通预览保留设计分辨率与编辑器补图选项。</summary>
-        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain" }, Description = "离屏渲染 UI 预制体；plain=true 查看未经编辑态补图的原始画面")]
+        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "lobbyExtras" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，lobbyExtras=true 看网页入口和未读点")]
         public static object Capture(RevAutomationRequest request)
         {
             Args args = JsonUtility.FromJson<Args>(request.payloadJson);
@@ -53,7 +55,7 @@ namespace RevGame.Editor
             Action<GameObject> prepare = null;
             if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/HomePanel.prefab")
             {
-                prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home });
+                prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home, args.lobbyExtras });
             }
             return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, prepare);
         }
