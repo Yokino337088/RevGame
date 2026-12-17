@@ -52,6 +52,8 @@ namespace RevGame.Endless
         private Text _resumeLabel;
         /// <summary>选阵下方的开局预览，早期预制体没有此节点。</summary>
         private Text _formationPreview;
+        /// <summary>保留完整三行描述给现有诊断入口。</summary>
+        private string _description;
         /// <summary>上次显示的棋阵编号，重开时重新读取正式表。</summary>
         private int _shownFormation = -1;
         /// <summary>隔离 Play 的新开和续玩都走内存槽，界面不会写玩家存档。</summary>
@@ -187,7 +189,20 @@ namespace RevGame.Endless
         {
             if (_formationPreview != null && _shownFormation != _formation)
             {
-                _formationPreview.text = DescribeFormation(_formation);
+                _description = DescribeFormation(_formation);
+                var hand = transform.Find("handRow");
+                if (hand != null)
+                {
+                    // 每次换阵只更新一次三行，列名由新版预制体持有。
+                    var rows = _description.Split('\n');
+                    _formationPreview.text = rows[0].Replace("开局棋子  ", "");
+                    hand.GetComponent<Text>().text = rows.Length > 1 ? rows[1].Replace("起手手牌  ", "") : "";
+                    transform.Find("tipRow").GetComponent<Text>().text = rows.Length > 2 ? rows[2].Replace("首波打法  ", "") : "";
+                }
+                else
+                {
+                    _formationPreview.text = _description;
+                }
                 _shownFormation = _formation;
             }
             bool hasSave = !string.IsNullOrEmpty(_savedRun.Description);
@@ -200,6 +215,17 @@ namespace RevGame.Endless
                 _resumeLabel.text = _savedRun.Settled ? "查看上局战绩" : "继续上局";
             }
             long best = BestScore();
+            var trophy = transform.Find("trophy");
+            if (trophy != null)
+            {
+                // 无续档时把唯一操作居中。首局提示使用整块战绩栏。
+                trophy.gameObject.SetActive(best > 0);
+                _best.rectTransform.anchoredPosition = new Vector2(best > 0 ? 30 : 0, 350);
+                _best.rectTransform.sizeDelta = new Vector2(best > 0 ? 320 : 382, 53);
+                ((RectTransform)transform.Find("start")).anchoredPosition = new Vector2(hasSave ? -198 : 0, -397);
+                _resume.transform.Find("continueIcon").gameObject.SetActive(!_savedRun.Settled);
+                _resume.transform.Find("recordsIcon").gameObject.SetActive(_savedRun.Settled);
+            }
             string text = best > 0 ? "最高战绩 " + best : hasSave ? "选择棋阵，开始新的挑战" : "第一次挑战，选一个棋阵吧";
             if (_best.text != text)
             {
@@ -328,7 +354,7 @@ namespace RevGame.Endless
         }
 
         /// <summary>开发态读取已显示的阵型文案，旧预制体缺少节点时返回空串。</summary>
-        internal string FormationPreviewText => _formationPreview != null ? _formationPreview.text : string.Empty;
+        internal string FormationPreviewText => _description ?? string.Empty;
         /// <summary>把阵型 0 操作交给 Pick，复用无尽界面的原有处理。</summary>
         [RevButtonClick("formation0")] private void Formation0()
         {
