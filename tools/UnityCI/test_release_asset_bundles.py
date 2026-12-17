@@ -58,6 +58,9 @@ class AssetBundleSyncTests(unittest.TestCase):
         }
         if fingerprint:
             manifest[ab.INPUT_FIELD] = fingerprint
+            # 模拟同一工程产出的平台包，允许坏包场景单独构造缺少公共文件的清单。
+            if (self.assets / ab.READABLE_MAP).is_file():
+                manifest[ab.GENERATED_FIELD] = ab.generated_digest(self.assets)
         (folder / "BuildManifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         for file in folder.iterdir():
             if file.suffix != ".meta":
@@ -166,13 +169,13 @@ class AssetBundleSyncTests(unittest.TestCase):
         self.resource.write_bytes(b"new card")
         self.commit("修改资源")
         fingerprint = ab.resource_input(self.repo)
-        for platform in ("PC", "WebGL"):
-            self.write_platform(self.streaming, platform, b"locally verified pack", fingerprint)
         map_text = b"ui/card|ui|card\n"
         for relative in ab.GENERATED:
             path = self.assets / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(self.pack_map(map_text, 0) if relative == ab.PACKED_MAP else map_text)
+        for platform in ("PC", "WebGL"):
+            self.write_platform(self.streaming, platform, b"locally verified pack", fingerprint)
         self.commit("提交新版 PC、WebGL 及公共映射")
         source = ab.git(self.repo, "rev-parse", "HEAD").decode().strip()
         self.assertEqual(ab.missing_platforms(self.repo), ["Android"])
@@ -193,6 +196,20 @@ class AssetBundleSyncTests(unittest.TestCase):
         staged = ab.git(self.repo, "diff", "--cached", "--name-only").decode().splitlines()
         self.assertTrue(staged)
         self.assertTrue(all("/StreamingAssets/Android/" in path for path in staged))
+
+    def test_rebuild_when_generated_files_are_left_behind(self):
+        """源资源指纹相同，旧清单未绑定映射或漏交路径常量时也要补建。"""
+        fingerprint = ab.resource_input(self.repo)
+        self.write_platform(self.streaming, "PC", b"old stamp", fingerprint)
+        text = b"ui/card|ui|card\n"
+        for relative in ab.GENERATED:
+            path = self.assets / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.pack_map(text, 0) if relative == ab.PACKED_MAP else text)
+        self.write_platform(self.streaming, "Android", b"new stamp", fingerprint)
+        self.assertCountEqual(ab.missing_platforms(self.repo), ["PC"])
+        (self.assets / "Revolution/Generation/RevResPath.cs").write_bytes(b"old paths")
+        self.assertCountEqual(ab.missing_platforms(self.repo), ["PC", "Android"])
 
     def test_stage_and_install_require_three_matching_outputs(self):
         """模拟 Unity 刚完成发布，验收只有三端同源、公共映射一致时才允许整批替换。"""

@@ -35,6 +35,8 @@ GENERATED = (
 )
 # 本机和云端使用同一个清单字段，历史清单允许没有此字段。
 INPUT_FIELD = "revGameResourceInput"
+# 将平台包绑定到构建时的公共映射和路径常量，防止仅提交平台目录后误复用。
+GENERATED_FIELD = "revGameGeneratedSha256"
 # 两个不同的 GitHub 任务用这份回执认领同一源码提交。
 SOURCE_FILE = "source.txt"
 
@@ -114,6 +116,9 @@ def verify_current_platform(repo, streaming, platform, expected_input, before):
     if INPUT_FIELD in manifest:
         if manifest[INPUT_FIELD] != expected_input:
             raise ValueError("构建清单记录的资源版本已落后。")
+        # 旧版资源指纹只覆盖源素材，首次升级需重新生成可核对的清单。
+        if manifest.get(GENERATED_FIELD) != generated_digest(streaming.parent):
+            raise ValueError("平台清单缺少公共文件摘要或与已提交的映射、路径常量不符。")
     elif before and payload_tree(repo, before, platform) == payload_tree(repo, "HEAD", platform):
         # 兼容旧清单时看实际包内容，单独补交清单和 .meta 不视为更新。
         raise ValueError("自最近一次资源变更以来没有更新实际包文件。")
@@ -168,6 +173,7 @@ def stage(repo, platform, candidate):
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(checked_file(streaming / platform, streaming / platform / relative), path)
     manifest[INPUT_FIELD] = resource_input(repo)
+    manifest[GENERATED_FIELD] = generated_digest(assets)
     (folder / "BuildManifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                                encoding="utf-8", newline="\n")
     verify_platform(candidate / "StreamingAssets", platform)
@@ -201,6 +207,19 @@ def verify_packed_map(path, expected_text):
         raise ValueError(f"压缩资源映射与公共资源映射正文不一致：{path}")
 
 
+def generated_digest(assets):
+    """先核对压缩映射，再按固定顺序汇总规范正文摘要，忽略跨系统换行和 gzip 头差异。"""
+    digest = hashlib.sha256()
+    for relative in GENERATED:
+        if relative == PACKED_MAP:
+            continue
+        text = canonical_text(checked_file(assets, assets / relative).read_bytes())
+        if relative == READABLE_MAP:
+            verify_packed_map(checked_file(assets, assets / PACKED_MAP), text)
+        digest.update(hashlib.sha256(text).digest())
+    return digest.hexdigest()
+
+
 def stamp_local(repo, platform, expected_input):
     """确认本机发布与编译前暂存的资源指纹一致，再原子写入发布清单供云端复用。"""
     if staged_resource_input(repo) != expected_input:
@@ -211,17 +230,20 @@ def stamp_local(repo, platform, expected_input):
     built = checked_file(assets.parent, assets.parent / "AssetBundles" / platform / "BuildManifest.json")
     manifest = json.loads(published.read_text(encoding="utf-8-sig"))
     already_stamped = manifest.pop(INPUT_FIELD, None)
+    previous_digest = manifest.pop(GENERATED_FIELD, None)
     if already_stamped not in (None, expected_input) or manifest != json.loads(built.read_text(encoding="utf-8-sig")):
         raise ValueError(f"{platform} 尚未通过 RevAB 发布本轮构建。")
     files = verify_platform(streaming, platform)
-    map_text = canonical_text(checked_file(assets, assets / READABLE_MAP).read_bytes())
-    verify_packed_map(checked_file(assets, assets / PACKED_MAP), map_text)
+    current_digest = generated_digest(assets)
+    if previous_digest not in (None, current_digest):
+        raise ValueError(f"{platform} 盖章后公共文件已变化，请重新构建。")
 
     # 在忽略的 AssetBundles 下完成写入，再在同一工程盘替换正式清单，避免中断留下半份 JSON。
-    if already_stamped is None:
+    if already_stamped is None or previous_digest is None:
         with tempfile.TemporaryDirectory(dir=built.parent) as scratch:
             replacement = Path(scratch) / published.name
             manifest[INPUT_FIELD] = expected_input
+            manifest[GENERATED_FIELD] = current_digest
             replacement.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                    encoding="utf-8", newline="\n")
             replacement.replace(published)
@@ -245,6 +267,8 @@ def install(repo, artifacts, source, platforms=None):
         platform = planned[0]
         if not candidates[platform].exists() and (artifacts / SOURCE_FILE).is_file():
             candidates[platform] = artifacts
+    # 先保留各端构建时的摘要，等正文和压缩包通过逐项核对后再比对。
+    candidate_digests = {}
     for platform, candidate in candidates.items():
         if checked_file(artifacts, candidate / SOURCE_FILE).read_text(encoding="utf-8").strip() != source:
             raise ValueError(f"{platform} 产物源码回执不一致。")
@@ -253,6 +277,7 @@ def install(repo, artifacts, source, platforms=None):
         manifest = json.loads((candidate_streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
         if manifest.get(INPUT_FIELD) != expected_input:
             raise ValueError(f"{platform} 的资源版本与当前提交不一致。")
+        candidate_digests[platform] = manifest.get(GENERATED_FIELD)
 
     reused = [platform for platform in TARGETS if platform not in candidates]
     if reused:
@@ -263,12 +288,14 @@ def install(repo, artifacts, source, platforms=None):
     shared = assets if reused else next(iter(candidates.values()))
     text_outputs = {relative: canonical_text(checked_file(shared, shared / relative).read_bytes())
                     for relative in GENERATED if relative != PACKED_MAP}
-    verify_packed_map(checked_file(shared, shared / PACKED_MAP), text_outputs[READABLE_MAP])
-    for candidate in candidates.values():
+    expected_digest = generated_digest(shared)
+    for platform, candidate in candidates.items():
         for relative, expected in text_outputs.items():
             if canonical_text(checked_file(candidate, candidate / relative).read_bytes()) != expected:
                 raise ValueError(f"三端公共资源映射或路径常量不一致：{relative}")
         verify_packed_map(checked_file(candidate, candidate / PACKED_MAP), text_outputs[READABLE_MAP])
+        if candidate_digests[platform] != expected_digest:
+            raise ValueError(f"{platform} 候选清单与公共文件摘要不一致。")
 
     # 发布只在 Actions 专用检出执行。整端换包同时清除已废弃的旧包。
     if streaming.resolve() != streaming:

@@ -171,6 +171,8 @@ namespace RevGame.Pvp.Networking
         public event Action<Fantasy.GoRelayState, bool> StateReceived;
         /// <summary>离线传输只有标记为已连接时才接纳同步意图。</summary>
         public bool CanRequestSync => Connected;
+        /// <summary>离线桩没有在途决斗请求，连接后即可预取。</summary>
+        internal bool CanPrefetchDuel => Connected;
         /// <summary>离线桩保留房间确认回调签名，连接状态仍由测试输入和真实服务门禁决定。</summary>
         public void ConfirmRoom(string id)
         {
@@ -281,6 +283,8 @@ namespace RevGame.Pvp.Networking
         public event Action<string> Disconnected;
         public event Action Changed;
         public bool IsConnected;
+        /// <summary>离线桩没有待发队列，连接后即可预取。</summary>
+        internal bool CanPrefetchDuel => IsConnected;
         /// <summary>纯规则宿主没有网页桥会话，始终按本地路径展示。</summary>
         public bool UsesBridge => false;
         /// <summary>离线测试没有 UDP 发现通道，始终处于未开启状态。</summary>
