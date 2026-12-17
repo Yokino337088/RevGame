@@ -22,12 +22,12 @@ namespace RevGame.UI
         /// <summary>围棋入口依赖的公共 UI 图集。</summary>
         private static readonly string[] PvpEntryAtlases = { "UIBattle", "UIMenus" };
         /// <summary>退出确认把正式表情 13 放左侧。右半边排一行提示，两枚按钮与提示同心。</summary>
-        private static readonly GameMessageBoxLayout QuitLayout = new GameMessageBoxLayout(
-            panelSize: new Vector2(1320f, 610f), confirmPosition: new Vector2(405f, -166f),
-            cancelPosition: new Vector2(45f, -166f),
+        internal static readonly GameMessageBoxLayout QuitLayout = new GameMessageBoxLayout(
+            panelSize: new Vector2(1140f, 514f), confirmPosition: new Vector2(372f, -131f),
+            cancelPosition: new Vector2(38f, -131f),
             portrait: new GamePortraitReference { Atlas = "YayaExpressions", SpriteName = "YayaExpression_13" },
-            portraitArea: new Rect(.035f, .045f, .32f, .91f),
-            titleArea: new Rect(.37f, .42f, .60f, .33f));
+            portraitArea: new Rect(.025f, .06f, .34f, .88f),
+            titleArea: new Rect(.37f, .525f, .62f, .20f), quit: true);
         /// <summary>无尽模式入口，保留原有文字节点以显示加载状态。</summary>
         [RevBind("btnEndless")] private Button _endlessEntry;
         /// <summary>九路对战入口，与无尽入口共用在途请求门禁。</summary>
@@ -187,6 +187,11 @@ namespace RevGame.UI
             _loadingModeTitle = null;
         }
 
+        /// <summary>正式请求和编辑器预览共享告别文案。</summary>
+        internal const string QuitTitle = "要退出游戏吗？";
+        /// <summary>由鸦鸦告别，避免用指责性文案催促玩家。</summary>
+        internal const string QuitMessage = "下次见，冒险家。鸦鸦会在小屋等你。";
+
         /// <summary>从大厅入口打开退出确认。只有确认且仍属于本次大厅才调用正式退出流程。</summary>
         [RevButtonClick("btnQuit")]
         private void OnQuit()
@@ -196,7 +201,7 @@ namespace RevGame.UI
             {
                 return;
             }
-            _quitPrompt = new GameConfirmation("冒险家，你真的要离开鸦鸦吗", null, "狠心离开", "留下来吧", () =>
+            _quitPrompt = new GameConfirmation(QuitTitle, QuitMessage, "退出游戏", "留下来吧", () =>
             {
                 if (this != null && IsOpened && flow.Screen == GameScreen.Home && !flow.IsTransitioning)
                 {

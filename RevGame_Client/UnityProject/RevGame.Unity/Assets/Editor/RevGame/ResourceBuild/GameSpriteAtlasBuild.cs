@@ -213,7 +213,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>按实际使用情况重建指定图集，只清理没有其他消费者的旧资源标记。</summary>
-        private static void RefreshUsedAtlas(string name)
+        internal static void RefreshUsedAtlas(string name)
         {
             string[] used = CollectTextures();
             var members = used.Where(path => GroupFor(path) == name).ToList();

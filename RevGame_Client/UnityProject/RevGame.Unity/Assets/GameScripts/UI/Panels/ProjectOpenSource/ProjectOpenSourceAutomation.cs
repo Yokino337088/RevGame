@@ -129,7 +129,8 @@ namespace RevGame.UI
                 ["externalUrl"] = _lastUrl,
                 ["copiedRepository"] = clipboard == ProjectOpenSourcePanel.RepositoryUrl,
                 ["copiedGroup"] = clipboard == ProjectOpenSourcePanel.GroupNumber,
-                ["entrySpriteShared"] = entry != null && entry.GetComponent<Image>().sprite == home.transform.Find("btnEndless").GetComponent<Image>().sprite,
+                ["entrySpriteShared"] = entry != null && entry.GetComponent<Button>().image?.sprite != null &&
+                    entry.GetComponent<Button>().image.sprite == home.transform.Find("btnEndless").GetComponent<Button>().image?.sprite,
                 ["entryBelowQuit"] = entry is RectTransform entryRect
                     && entryRect.anchorMax.y < ((RectTransform)home.transform.Find("btnQuit")).anchorMin.y,
                 ["entrySecondary"] = entry != null && entry.localScale.x < home.transform.Find("btnEndless").localScale.x

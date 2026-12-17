@@ -35,6 +35,16 @@ namespace RevGame.Editor
             Type type = Type.GetType("RevGame.Editor.GameLobbySceneBuild, Assembly-CSharp-Editor", true);
             return new Result { text = (string)type.GetMethod("Configure").Invoke(null, null) };
         }
+        /// <summary>迁移四张正式面板的绘制层，然后从实际依赖重收菜单图集。</summary>
+        [RevAutomationAction("game.ui.bake-jade", Environment = "edit", Keys = new string[0], Description = "将矢量组件写入大厅、选关、设置和确认预制体并解绑旧图")]
+        public static object BakeJade(RevAutomationRequest request)
+        {
+            Type type = Type.GetType("RevGame.Editor.GameLobbyButtonBuild, Assembly-CSharp-Editor", true);
+            var result = (string)type.GetMethod("BakePanels").Invoke(null, null);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIMenus");
+            return new Result { text = result };
+        }
+
         /// <summary>从引用自动化程序集的桥接层装配大厅按钮，制作配方只负责保存 Unity 资产。</summary>
         [RevAutomationAction("game.lobby.buttons", Environment = "edit", Keys = new string[0], Description = "装配正式大厅的五个浅色入口")]
         public static object ConfigureLobbyButtons(RevAutomationRequest request)

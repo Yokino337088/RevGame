@@ -3,9 +3,9 @@ using UnityEngine.UI;
 
 namespace RevGame.UI
 {
-    /// <summary>设置页山景、玉色按钮和棋子纹章共用 UGUI 白图。只在布局或选择变化时重建顶点。</summary>
+    /// <summary>用图集切片显示山景、按钮和棋子。只有制作素材或旧包缺图时才生成原始矢量。</summary>
     [ExecuteAlways, RequireComponent(typeof(CanvasRenderer))]
-    public sealed partial class SettingsInk : MaskableGraphic
+    public sealed partial class SettingsInk : Image
     {
         /// <summary>控件外观，四种开关分别使用独立图标。</summary>
         public enum Style
@@ -89,15 +89,17 @@ namespace RevGame.UI
             /// <summary>选关提示衬底。</summary>
             Note,
             /// <summary>选章确认的山景底板和棋子纹章。</summary>
-            EntryFrame
+            EntryFrame,
+            /// <summary>通用确认卡片，选中态为大厅告别主题。</summary>
+            Dialog
         }
 
         /// <summary>由创建方指定的图形种类。</summary>
-        private Style _style;
+        [SerializeField] private Style _style;
         /// <summary>首次配置需要设置命中状态，后续相同外观复用已生成的网格。</summary>
         private bool _configured;
         /// <summary>控件当前是否点亮。</summary>
-        private bool _selected;
+        [SerializeField] private bool _selected;
         /// <summary>轮廓深色墨线。</summary>
         private static readonly Color Ink = new Color32(22, 68, 61, 255);
         /// <summary>青玉描边。</summary>
@@ -107,8 +109,8 @@ namespace RevGame.UI
         /// <summary>金色装饰。</summary>
         private static readonly Color Amber = new Color32(244, 177, 67, 255);
 
-        /// <summary>纸面与开关共享引擎白色纹理，不依赖相邻图集的透明边。</summary>
-        public override Texture mainTexture => Texture2D.whiteTexture;
+        /// <summary>已装配的图片交给 Image 管理图集晚绑定；无图片的制作网格使用白色纹理。</summary>
+        public override Texture mainTexture => sprite != null && sprite.texture != null ? base.mainTexture : Texture2D.whiteTexture;
 
         /// <summary>静态图形不拦截点按；按钮仅在选中变化时标脏。</summary>
         public void Configure(Style style, bool selected = false)
@@ -120,18 +122,108 @@ namespace RevGame.UI
             _configured = true;
             _style = style;
             _selected = selected;
+            BindPicture(GetComponentInParent<JadePalette>(true));
             raycastTarget = style == Style.Choice || style == Style.Gold || style == Style.Close;
             SetVerticesDirty();
         }
 
+        /// <summary>每次切换状态只读取本页切片，沿用 Image 的延迟图集绑定与材质更新。</summary>
+        internal void BindPicture(JadePalette palette)
+        {
+            if (palette != null)
+            {
+                sprite = palette.Read(_style, _selected);
+            }
+        }
+
+        /// <summary>小图标保留设计尺寸，长条按切片边距延展中段，其余图形保留透明外沿和阴影。</summary>
+        private void PopulatePicture(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect area = rectTransform.rect;
+            Vector4 border = sprite.border;
+            Vector2 original = sprite.rect.size;
+            if (_style is Style.Crest or Style.Stones or Style.Music or Style.Mute or Style.Replay or Style.Play
+                or Style.Number or Style.Shake or Style.Sync or Style.Mountain or Style.Star or Style.Monitor or Style.Speaker)
+            {
+                area = new Rect(-original * .5f, original);
+            }
+            else
+            {
+                area = new Rect(area.min - Vector2.one * 10, area.size + Vector2.one * 20);
+            }
+            // 轨道的点击面比可见进度更高，填充和空轨仍使用相同的中线与像素厚度。
+            if (_style == Style.Track)
+            {
+                area.y = -original.y * .5f;
+                area.height = original.y;
+            }
+            // 延展按钮中段时保留左侧星标，避免选中状态的小星被拉成长条。
+            if (_style == Style.Choice)
+            {
+                border.x = 44;
+                border.y = border.w = 22;
+            }
+            Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(sprite);
+            bool sliced = border != Vector4.zero;
+            int count = sliced ? 4 : 2;
+            for (int row = 0; row < count; row++)
+            {
+                for (int col = 0; col < count; col++)
+                {
+                    float x = SlicePosition(col, count, area.width, border.x, border.z);
+                    float y = SlicePosition(row, count, area.height, border.y, border.w);
+                    float u = SlicePosition(col, count, original.x, border.x, border.z) / original.x;
+                    float v = SlicePosition(row, count, original.y, border.y, border.w) / original.y;
+                    int i = vh.currentVertCount;
+                    vh.AddVert(area.min + new Vector2(x, y), color, new Vector2(Mathf.Lerp(uv.x, uv.z, u), Mathf.Lerp(uv.y, uv.w, v)));
+                    if (row > 0 && col > 0)
+                    {
+                        vh.AddTriangle(i - count - 1, i - 1, i);
+                        vh.AddTriangle(i, i - count, i - count - 1);
+                    }
+                }
+            }
+        }
+
+        /// <summary>两端固定像素，窄按钮等比收缩边界，防止中间片翻转。</summary>
+        private static float SlicePosition(int index, int count, float length, float start, float end)
+        {
+            if (index == 0 || index == count - 1)
+            {
+                return index == 0 ? 0 : length;
+            }
+            float scale = Mathf.Min(1, length / Mathf.Max(1, start + end));
+            return index == 1 ? start * scale : length - end * scale;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>只在隔离的编辑器副本把原始矢量网格交给素材生成器，正式图集不会被反向采样。</summary>
+        public void GenerateSource(Mesh target, RectTransform window)
+        {
+            _previewFrame = window;
+            using var vertices = new VertexHelper();
+            OnPopulateMesh(vertices);
+            vertices.FillMesh(target);
+        }
+#endif
+
         /// <summary>在中心锚点坐标系内绘制，图标均为矢量，可以跟随安全区缩放。</summary>
         protected override void OnPopulateMesh(VertexHelper vh)
         {
+            if (sprite != null && sprite.texture != null)
+            {
+                PopulatePicture(vh);
+                return;
+            }
             vh.Clear();
             Vector2 size = rectTransform.rect.size;
             Vector2 origin = Vector2.zero;
             switch (_style)
             {
+                case Style.Dialog:
+                    DrawDialog(vh, size);
+                    break;
                 case Style.EntryFrame:
                     DrawEntryFrame(vh, size);
                     break;

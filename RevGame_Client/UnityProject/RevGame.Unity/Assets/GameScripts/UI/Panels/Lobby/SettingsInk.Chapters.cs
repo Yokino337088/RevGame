@@ -7,7 +7,7 @@ namespace RevGame.UI
     public sealed partial class SettingsInk
     {
         /// <summary>图片静止的裁切框。放大只改变里面的图片，不改变开窗范围。</summary>
-        private RectTransform _previewFrame;
+        [SerializeField] private RectTransform _previewFrame;
 
         /// <summary>横幅开窗复用选关卡框的几何结构。图像和文字都由当前弹窗持有。</summary>
         internal void ConfigureEntryFrame(RectTransform window)
@@ -86,11 +86,9 @@ namespace RevGame.UI
             {
                 backing.enabled = false;
             }
-            var rect = new GameObject("ChapterInk", typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(root, false);
-            rect.SetSiblingIndex(frame.GetSiblingIndex() + 1);
-            GameMobileLayout.StretchToParent(rect);
-            var ink = rect.gameObject.AddComponent<SettingsInk>();
+            var ink = Face(root, "ChapterInk", Style.Ready);
+            ink.transform.SetAsLastSibling();
+            ink.transform.SetSiblingIndex(frame.GetSiblingIndex() + 1);
             ink._previewFrame = frame;
             ink.raycastTarget = false;
             var original = button.image;

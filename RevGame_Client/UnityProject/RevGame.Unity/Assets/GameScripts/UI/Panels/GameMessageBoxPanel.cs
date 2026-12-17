@@ -65,6 +65,7 @@ namespace RevGame.UI
             _defaultCancelPosition = ReadCenterOffset((RectTransform)_cancel.transform);
             _defaultTitleArea = Rect.MinMaxRect(_title.rectTransform.anchorMin.x, _title.rectTransform.anchorMin.y,
                 _title.rectTransform.anchorMax.x, _title.rectTransform.anchorMax.y);
+            BindDialogArt();
         }
 
         /// <summary>优先聚焦安全的退出操作。选章时等专用关闭按钮创建后再交接焦点。</summary>
@@ -122,6 +123,10 @@ namespace RevGame.UI
             if (layout.EntryChapter > 0)
             {
                 PresentChapter(levels, layout.EntryChapter);
+            }
+            else
+            {
+                ShowDialogArt(layout.Quit, twoButtons);
             }
         }
 
@@ -222,8 +227,8 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR
-        /// <summary>仅在离屏副本里装配实际控件和示例存档，不登记队列、不操作玩家文件。</summary>
-        public void PreviewChapterEntry(LevelSelectPanel levels, int chapter, int round, bool damaged)
+        /// <summary>离屏预览只读取原有节点，不连接弹窗队列。</summary>
+        private void BindPreview()
         {
             _title = transform.Find("card/title").GetComponent<Text>();
             _message = transform.Find("card/message").GetComponent<Text>();
@@ -232,6 +237,19 @@ namespace RevGame.UI
             _confirmLabel = _confirm.transform.Find("label").GetComponent<Text>();
             _cancelLabel = _cancel.transform.Find("label").GetComponent<Text>();
             RememberLayout();
+        }
+
+        /// <summary>使用正式退出布局与原立绘，不会退出游戏。</summary>
+        public void PreviewQuit(Sprite portrait)
+        {
+            BindPreview();
+            RenderRequest(HomePanel.QuitTitle, HomePanel.QuitMessage, "退出游戏", "留下来吧", true, HomePanel.QuitLayout, portrait, null);
+        }
+
+        /// <summary>仅在离屏副本里装配示例存档，不操作玩家文件。</summary>
+        public void PreviewChapterEntry(LevelSelectPanel levels, int chapter, int round, bool damaged)
+        {
+            BindPreview();
             var prompt = new ChapterEntryPrompt(chapter, round, damaged);
             RenderRequest(prompt.Title, prompt.Message, prompt.Confirm, prompt.Cancel, true, prompt.Layout, null, levels);
         }

@@ -58,6 +58,8 @@ namespace RevGame.Editor
                 AddText("message", card, font, 32, 22, new Vector2(.12f, .32f), new Vector2(.88f, .70f));
                 AddButton("cancel", card, font, -190f, new Color32(222, 213, 193, 255));
                 AddButton("confirm", card, font, 190f, Color.white);
+                SettingsInk.BakePanel(root);
+                JadeSpriteBuild.Assign(root);
                 Save(root, PrefabPath);
             }
             finally

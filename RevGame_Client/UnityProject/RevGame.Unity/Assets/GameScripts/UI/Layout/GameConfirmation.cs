@@ -36,11 +36,13 @@ namespace RevGame.UI
         internal readonly Rect? TitleArea;
         /// <summary>仅选关入口传入一至六章，零表示保持通用弹窗布局。</summary>
         internal readonly int EntryChapter;
+        /// <summary>仅首页退出请求使用告别画面，默认操作是留下。</summary>
+        internal readonly bool Quit;
 
         /// <summary>用可选命名参数调整本次排版。按钮偏移向右和向上为正，安全区仍由窗体约束。</summary>
         public GameMessageBoxLayout(Vector2? panelSize = null, Vector2? confirmPosition = null,
             Vector2? cancelPosition = null, GamePortraitReference? portrait = null, Rect? portraitArea = null, Rect? titleArea = null,
-            int entryChapter = 0)
+            int entryChapter = 0, bool quit = false)
         {
             PanelSize = panelSize;
             ConfirmPosition = confirmPosition;
@@ -49,6 +51,7 @@ namespace RevGame.UI
             PortraitArea = portraitArea;
             TitleArea = titleArea;
             EntryChapter = entryChapter;
+            Quit = quit;
         }
     }
 

@@ -5,57 +5,48 @@ using UnityEngine.UI;
 
 namespace RevGame.Editor
 {
-    /// <summary>装配大厅五个常用入口的浅色插画和文字，保留现有预制体布局与按钮回调。</summary>
+    /// <summary>装配大厅入口的图集切片和文字，保留现有预制体布局与按钮回调。</summary>
     internal static class GameLobbyButtonBuild
     {
         /// <summary>无尽入口首次生成和修改已有预制体时使用的同一文案。</summary>
         internal const string EndlessTitle = "无尽模式";
 
-        /// <summary>大厅入口独立插画的正式 Sprite 目录，由大厅共用图集打包。</summary>
-        private const string Art = "Assets/GameRes/Art/UI/LobbyButtons/";
+        /// <summary>保留邀请卡的文字颜色。</summary>
+        private static readonly Color32 Ink = new Color32(20, 41, 48, 255);
 
-        /// <summary>浅色纸面上的深墨色，沿用对战标题的字色。</summary>
-        private static readonly Color32 Ink = new Color32(0x14, 0x29, 0x30, 255);
-
-        /// <summary>按现有按钮名选择插画，把文字放入避开左侧图案的区域。素材或组件缺失时阻止保存。</summary>
+        /// <summary>重建入口也使用矢量控件，防止旧插画重新进入包。</summary>
         internal static void Apply(Button button)
         {
-            string spriteName = button.name switch
-            {
-                "btnPlay" => "LobbyStartButton",
-                "btnEndless" => "LobbyEndlessButton",
-                "btnPvP" => "LobbyPvpButton",
-                "btnQuit" => "LobbyQuitButton",
-                "btnProjectOpenSource" => "LobbyOpenSourceButton",
-                _ => throw new InvalidOperationException("不是大厅常用入口：" + button.name)
-            };
-            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(Art + spriteName + ".png");
-            var image = button.targetGraphic as Image;
-            Text label = button.transform.Find("label")?.GetComponent<Text>();
-            if (sprite == null || image == null || label == null)
-            {
-                throw new InvalidOperationException("大厅入口缺少插画、图层或文案节点：" + button.name);
-            }
-
-            // 插画和圆角已经按入口比例绘制，整张采样能保留两端的细节。
-            image.sprite = sprite;
-            image.type = Image.Type.Simple;
-            image.material = null;
-            image.preserveAspect = false;
-            image.color = Color.white;
-            label.color = Ink;
-            label.fontSize = 56;
-            // 常态使用同一字号。加载失败等长文案仍能在留字区内缩小显示。
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 28;
-            label.resizeTextMaxSize = 56;
-            label.rectTransform.anchorMin = new Vector2(.21f, .05f);
-            label.rectTransform.anchorMax = new Vector2(.87f, .95f);
-            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
             if (button.name == "btnEndless")
             {
-                label.text = EndlessTitle;
+                button.transform.Find("label").GetComponent<Text>().text = EndlessTitle;
             }
+            RevGame.UI.SettingsInk.BakeEntry(button);
+        }
+
+        /// <summary>只覆盖四个原预制体，保留 GUID 和层级绑定。每份内容保存后立即卸载。</summary>
+        public static string BakePanels()
+        {
+            JadeSpriteBuild.Generate();
+            foreach (string name in new[] { "HomePanel", "LevelSelectPanel", "Settings/AudioSettingsPanel", "GameMessageBoxPanel" })
+            {
+                string path = "Assets/GameRes/UI/Panel/" + name + ".prefab";
+                var root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    RevGame.UI.SettingsInk.BakePanel(root);
+                    JadeSpriteBuild.Assign(root);
+                    if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                    {
+                        throw new InvalidOperationException("矢量预制体保存失败 " + path);
+                    }
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+            return "已烘焙并绑定四个面板的菜单图集切片";
         }
 
         /// <summary>在编辑态重装现有大厅的五个入口，只在全部装配成功后保存并卸载预制体内容。</summary>

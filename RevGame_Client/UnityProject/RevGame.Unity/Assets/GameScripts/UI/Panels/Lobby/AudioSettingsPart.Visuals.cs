@@ -47,7 +47,7 @@ namespace RevGame.UI
             _card.anchoredPosition = Vector2.zero;
             foreach (RectTransform control in _card)
             {
-                if (control.name != "btnClose" && control.name != "title")
+                if (control.name != "btnClose" && control.name != "title" && control.name != "VectorBase")
                 {
                     _generalControls.Add(control.gameObject);
                 }
@@ -209,7 +209,7 @@ namespace RevGame.UI
             StyleLabel(label, 238 - width / 2, 0, 280, 28, DarkInk, TextAnchor.MiddleLeft);
             float switchX = width / 2 - 84;
             Draw(rect, Ink.Switch, switchX, 0, 90, 46);
-            var on = Draw(rect, Ink.Switch, switchX, 0, 90, 46);
+            var on = Node(rect, "SwitchOn", switchX, 0, 90, 46).gameObject.AddComponent<SettingsInk>();
             on.Configure(Ink.Switch, true);
             toggle.targetGraphic = plate;
             toggle.toggleTransition = Toggle.ToggleTransition.None;
@@ -391,7 +391,25 @@ namespace RevGame.UI
         /// <summary>添加装饰或控件底色，所有形状随面板释放。</summary>
         private static SettingsInk Draw(Transform parent, Ink style, float x, float y, float width, float height)
         {
-            var shape = Node(parent, style.ToString(), x, y, width, height).gameObject.AddComponent<SettingsInk>();
+            // 只复用已写入预制体的固定槽；分页中的动态控件各自持有新图层。
+            string slot = style switch
+            {
+                Ink.Landscape => "VectorBase",
+                Ink.Close or Ink.Choice or Ink.Gold => "VectorFace",
+                Ink.Track => "VectorTrack",
+                Ink.Knob => "VectorKnob",
+                Ink.Switch => "VectorSwitch",
+                _ => null
+            };
+            var shape = slot != null ? parent.Find(slot)?.GetComponent<SettingsInk>() : null;
+            if (shape == null)
+            {
+                shape = Node(parent, style.ToString(), x, y, width, height).gameObject.AddComponent<SettingsInk>();
+            }
+            else
+            {
+                Place(shape.rectTransform, x, y, width, height);
+            }
             shape.Configure(style);
             return shape;
         }

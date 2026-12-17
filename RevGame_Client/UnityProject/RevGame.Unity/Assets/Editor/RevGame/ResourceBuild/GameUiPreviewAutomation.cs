@@ -25,6 +25,8 @@ namespace RevGame.Editor
             public bool plain;
             /// <summary>仅大厅预览使用，展示额外的网页入口和未读示例。</summary>
             public bool lobbyExtras;
+            /// <summary>在静态大厅上预览退出确认，不调用退出服务。</summary>
+            public bool quit;
             /// <summary>选关离屏预览时展示两章通关、第三章可玩及其余章节锁定。</summary>
             public bool chapterProgress;
             /// <summary>选填一至六章，在选关预览上展示对应的确认弹窗。</summary>
@@ -53,7 +55,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>普通预览保留设计分辨率与编辑器补图选项。</summary>
-        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "lobbyExtras", "chapterProgress", "entryChapter", "entryRound" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，lobbyExtras=true 看网页入口和未读点，chapterProgress=true 看部分通关，entryChapter=1 和 entryRound=0 看入场确认")]
+        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "lobbyExtras", "quit", "chapterProgress", "entryChapter", "entryRound" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，lobbyExtras=true 看网页入口和未读点，chapterProgress=true 看部分通关，entryChapter=1 和 entryRound=0 看入场确认")]
         public static object Capture(RevAutomationRequest request)
         {
             Args args = JsonUtility.FromJson<Args>(request.payloadJson);
@@ -61,7 +63,7 @@ namespace RevGame.Editor
             Action<GameObject> prepare = null;
             if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/HomePanel.prefab")
             {
-                prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home, args.lobbyExtras });
+                prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home, args.lobbyExtras, args.quit });
             }
             else if (!args.plain && args.prefab == GameResourceBuild.ChapterSelectPrefab)
             {

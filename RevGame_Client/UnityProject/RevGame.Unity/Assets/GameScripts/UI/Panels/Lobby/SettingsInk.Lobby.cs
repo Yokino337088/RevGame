@@ -32,14 +32,7 @@ namespace RevGame.UI
                 return;
             }
 
-            var rect = new GameObject("LobbyInk", typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(entry, false);
-            rect.SetAsFirstSibling();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            var face = rect.gameObject.AddComponent<SettingsInk>();
-            face.Configure(style);
+            var face = Face(entry, "LobbyInk", style);
             // 输入始终落在原矩形上。悬停和按压只缩放子图，透明旧图由画布剔除。
             face.raycastTarget = false;
             old.raycastTarget = true;

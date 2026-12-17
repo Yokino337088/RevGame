@@ -81,6 +81,8 @@ namespace RevGame.Editor
                 BuildDisplayModes(root.transform, card);
                 ArrangeSoundRows(card.rectTransform);
 
+                RevGame.UI.SettingsInk.BakePanel(root);
+                JadeSpriteBuild.Assign(root);
                 if (PrefabUtility.SaveAsPrefabAsset(root, Folder + "/AudioSettingsPanel.prefab") == null)
                 {
                     throw new InvalidOperationException("声音设置预制体保存失败");
@@ -161,7 +163,7 @@ namespace RevGame.Editor
                 if (root.transform.Find("displayModes") == null)
                 {
                     var card = root.transform.Find("card")?.GetComponent<UnityEngine.UI.Image>();
-                    if (card == null || card.sprite == null)
+                    if (card == null)
                     {
                         throw new InvalidOperationException("声音设置面板缺少现有底板。");
                     }
@@ -367,6 +369,10 @@ namespace RevGame.Editor
         internal static bool ApplyEntrySkin(Transform entry)
         {
             var image = entry.GetComponent<Image>();
+            if (entry.Find("LobbyInk") != null)
+            {
+                return false;
+            }
             Sprite gear = Sprite("UI_ChooseLevel_btnSetting");
             var size = new Vector2(76f, 76f);
             Transform label = entry.Find("label");
@@ -553,14 +559,9 @@ namespace RevGame.Editor
                 GameObject instance = UnityEngine.Object.Instantiate(prefab, canvas.transform, false);
                 // 非Play编辑器不保证atlasRequested立即完成；隔离夹具显式借真实AB图集Sprite绘制布局。
                 // 每个名字只克隆一次并在finally销毁。这只验证包中素材与UGUI排版，不冒充运行时首次自动绑定。
-                foreach (Image image in instance.GetComponentsInChildren<Image>(true))
+                // 页面初始图与切换状态共用克隆表，退出预览时由 finally 统一归还。
+                Sprite ResolvePreviewSprite(string spriteName)
                 {
-                    if (image.sprite == null)
-                    {
-                        continue;
-                    }
-                    string spriteName = image.sprite.name;
-
                     if (!previewSprites.TryGetValue(spriteName, out Sprite sprite))
                     {
                         foreach (SpriteAtlas atlas in atlases.Values)
@@ -579,7 +580,16 @@ namespace RevGame.Editor
                         }
                         previewSprites.Add(spriteName, sprite);
                     }
-                    image.sprite = sprite;
+                    return sprite;
+                }
+                instance.GetComponent<RevGame.UI.JadePalette>()?.BindPreview(ResolvePreviewSprite);
+                foreach (Image image in instance.GetComponentsInChildren<Image>(true))
+                {
+                    if (image.sprite == null)
+                    {
+                        continue;
+                    }
+                    image.sprite = ResolvePreviewSprite(image.sprite.name);
                     image.SetAllDirty();
                 }
                 var panel = instance.GetComponent<AudioSettingsPanel>();

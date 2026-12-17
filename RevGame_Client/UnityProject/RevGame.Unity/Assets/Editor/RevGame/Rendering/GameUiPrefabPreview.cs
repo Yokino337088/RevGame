@@ -150,7 +150,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>离屏大厅沿用正式按钮排版，借用小屋底画与待机首帧作为静态参照，随预览场景释放。</summary>
-        public static void PrepareHome(GameObject root, bool showExtras)
+        public static void PrepareHome(GameObject root, bool showExtras, bool quit)
         {
             root.GetComponent<HomePanel>().PreviewMenuArt(showExtras);
             var backdrop = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/GameRes/Lobby/MagicCottage.png");
@@ -169,6 +169,17 @@ namespace RevGame.Editor
             portrait.rectTransform.anchoredPosition = Vector2.zero;
             portrait.rectTransform.sizeDelta = new Vector2(idle.width, idle.height) * Mathf.Min(frame.y * .76f / idle.height, frame.x * .38f / idle.width);
             portrait.texture = idle;
+            if (quit)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab");
+                var dialog = Object.Instantiate(prefab, root.transform.parent, false);
+                var rect = (RectTransform)dialog.transform;
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                dialog.GetComponent<GameMessageBoxPanel>().PreviewQuit(AssetDatabase.LoadAssetAtPath<Sprite>(
+                    "Assets/GameRes/Art/Characters/Yaya/Expressions/YayaExpression_13.png"));
+            }
         }
 
         /// <summary>在离屏副本中读取项目真实六章标题，示例状态只影响本次预览。</summary>

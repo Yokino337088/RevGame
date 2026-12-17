@@ -75,15 +75,6 @@ namespace RevGame.UI
         /// <summary>创建独立背景、章节横幅和关闭按钮。沿用共用面板现有的两个业务按钮和事件。</summary>
         private void BuildChapterSurface()
         {
-            RectTransform message = _message.rectTransform;
-            _messageArea = Rect.MinMaxRect(message.anchorMin.x, message.anchorMin.y, message.anchorMax.x, message.anchorMax.y);
-            _titleInk = _title.color;
-            _bodyInk = _message.color;
-            _bodyMax = _message.resizeTextMaxSize;
-            _confirmInk = _confirmLabel.color;
-            _confirmBase = _confirm.image.color;
-            _cancelBase = _cancel.image.color;
-            _veilColor = transform.Find("veil").GetComponent<Image>().color;
             _chapterSurface = new GameObject("ChapterSurface", typeof(RectTransform)).GetComponent<RectTransform>();
             _chapterSurface.SetParent(_card, false);
             _chapterSurface.SetAsFirstSibling();
@@ -117,18 +108,49 @@ namespace RevGame.UI
             _chapterClose = cross.gameObject.AddComponent<Button>();
             _chapterClose.targetGraphic = cross;
             _chapterClose.onClick.AddListener(DismissChapter);
-            _chapterConfirm = MakeChapterButton(_confirm, true);
-            _chapterCancel = MakeChapterButton(_cancel, false);
         }
 
-        /// <summary>装饰底图放在原文字后面，按钮节点和键盘导航目标保持不变。</summary>
-        private static SettingsInk MakeChapterButton(Button button, bool primary)
+        /// <summary>静态图层保存在通用预制体中。初始化一次，保留旧包回退和默认文本参数。</summary>
+        private void BindDialogArt()
         {
-            var ink = EntryLayer<SettingsInk>(button.transform, "EntryButton", Vector2.zero, ((RectTransform)button.transform).sizeDelta);
-            ink.rectTransform.SetAsFirstSibling();
-            ink.Configure(SettingsInk.Style.Choice, primary);
-            ink.raycastTarget = false;
-            return ink;
+            RectTransform message = _message.rectTransform;
+            _messageArea = Rect.MinMaxRect(message.anchorMin.x, message.anchorMin.y, message.anchorMax.x, message.anchorMax.y);
+            _titleInk = _title.color;
+            _bodyInk = _message.color;
+            _bodyMax = _message.resizeTextMaxSize;
+            _confirmInk = _confirmLabel.color;
+            _confirmBase = _confirm.image.color;
+            _cancelBase = _cancel.image.color;
+            _veilColor = transform.Find("veil").GetComponent<Image>().color;
+            _dialogArt = SettingsInk.Face(_card, "DialogInk", SettingsInk.Style.Dialog);
+            _chapterConfirm = SettingsInk.Face(_confirm.transform, "EntryButton", SettingsInk.Style.Choice, true);
+            _chapterCancel = SettingsInk.Face(_cancel.transform, "EntryButton", SettingsInk.Style.Choice);
+        }
+
+        /// <summary>通用卡片与退出专用的山景装饰，选关使用独立的横幅卡片。</summary>
+        private SettingsInk _dialogArt;
+
+        /// <summary>退出时强调左侧留下按钮，确认退出仍在右侧，保持既有焦点与回调。</summary>
+        private void ShowDialogArt(bool quit, bool twoButtons)
+        {
+            _card.GetComponent<Image>().color = Color.clear;
+            _dialogArt.gameObject.SetActive(true);
+            _dialogArt.Configure(SettingsInk.Style.Dialog, quit);
+            _dialogArt.raycastTarget = true;
+            _chapterConfirm.Configure(SettingsInk.Style.Choice, !quit);
+            _chapterCancel.Configure(SettingsInk.Style.Choice, quit || !twoButtons);
+            SetEntryButton(_confirm, _chapterConfirm, true, _confirmBase);
+            SetEntryButton(_cancel, _chapterCancel, true, _cancelBase);
+            _title.color = new Color32(22, 68, 61, 255);
+            _confirmLabel.color = quit ? _title.color : Color.white;
+            _cancelLabel.color = quit || !twoButtons ? Color.white : _title.color;
+            if (quit)
+            {
+                transform.Find("veil").GetComponent<Image>().color = new Color32(6, 32, 30, 170);
+                SetArea(_message.rectTransform, new Rect(.37f, .375f, .62f, .13f));
+                _message.resizeTextMaxSize = 29;
+                _message.color = new Color32(63, 94, 82, 255);
+            }
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -153,6 +175,10 @@ namespace RevGame.UI
             {
                 BuildChapterSurface();
             }
+            _dialogArt.gameObject.SetActive(false);
+            _chapterConfirm.Configure(SettingsInk.Style.Choice, true);
+            _chapterCancel.Configure(SettingsInk.Style.Choice);
+            _cancelLabel.color = _titleInk;
             _chapterSurface.gameObject.SetActive(true);
             _card.GetComponent<Image>().enabled = false;
             transform.Find("veil").GetComponent<Image>().color = new Color32(7, 34, 32, 164);
@@ -202,6 +228,7 @@ namespace RevGame.UI
                 ink.CrossFadeColor(Color.white, 0f, true, true);
             }
             ink.gameObject.SetActive(active);
+            ink.raycastTarget = false;
             image.color = active ? Color.clear : original;
             image.canvasRenderer.cullTransparentMesh = true;
             button.targetGraphic = active ? (Graphic)ink : image;
@@ -210,12 +237,15 @@ namespace RevGame.UI
         /// <summary>面板关闭或换成其他请求时清除图集引用，并把共用面板恢复到预制体的外观。</summary>
         private void ClearChapter()
         {
-            if (_chapterSurface == null || !_chapterSurface.gameObject.activeSelf)
+            if (_dialogArt == null)
             {
                 return;
             }
-            _chapterScene.sprite = null;
-            _chapterSurface.gameObject.SetActive(false);
+            if (_chapterSurface != null)
+            {
+                _chapterScene.sprite = null;
+                _chapterSurface.gameObject.SetActive(false);
+            }
             _card.GetComponent<Image>().enabled = true;
             transform.Find("veil").GetComponent<Image>().color = _veilColor;
             _title.color = _titleInk;
