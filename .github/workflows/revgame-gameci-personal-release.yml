@@ -152,14 +152,20 @@ jobs:
         # 核对当前目标的已提交 AB 并临时隔离其它平台的资源。
         run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }} ${{ inputs.offline_android && inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
 
-      # 计算精确资产键和导入兼容前缀。
-      - name: 计算 Unity 导入缓存键
+      # 从检出和资源准备之后开始测量，单独区分缓存准备和 GameCI 调用。
+      - name: 记录缓存准备起点
+        continue-on-error: true
+        run: python -B tools/UnityCI/compile_metrics.py start
+
+      - name: 计算 Unity 导入和分层编译缓存键
         # 用此步骤 ID 读取精确导入键和兼容前缀。
         id: import-cache-key
         # 缓存键计算异常时允许后续按无缓存路径运行。
         continue-on-error: true
         env:
-          # 将出包和预热实际使用的平台与镜像传给共用工具。
+          # 仅关闭编译缓存；资源导入照常运行。更换代号可以隔离旧缓存。
+          REVGAME_DISABLE_COMPILE_CACHE: ${{ vars.REVGAME_DISABLE_COMPILE_CACHE }}
+          REVGAME_CACHE_EPOCH: ${{ vars.REVGAME_CACHE_EPOCH }}
           REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
           # 只隔离缓存键，不改变实际 Unity 镜像与原有三平台预热键。
           REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}${{ inputs.offline_android && inputs.platform == 'android' && !inputs.import_only && '-offline-v1' || '' }}
@@ -168,7 +174,7 @@ jobs:
         # 与 AB 工作流共用三端导入配置指纹。
         run: python -B tools/UnityCI/gameci_cache.py player
 
-      # 只查询本次精确键，两个探测使用和实际恢复相同的路径来匹配缓存版本。
+      # 只查询本次精确键，三个探测使用和实际恢复相同的路径来匹配缓存版本。
       - name: 查询本轮 Unity 导入缓存
         id: import-cache-probe
         if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.key != ''
@@ -182,9 +188,20 @@ jobs:
           key: ${{ steps.import-cache-key.outputs.key }}
           lookup-only: true
 
+      # Editor 程序集只接受同一编译输入，禁止用旧键前缀恢复已删除的 DLL。
+      - name: 查询本轮 Editor 程序集
+        id: script-probe
+        if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.scripts != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: &script-path RevGame_Client/UnityProject/RevGame.Unity/Library/ScriptAssemblies
+          key: &script-key ${{ steps.import-cache-key.outputs.scripts }}
+          lookup-only: true
+
       - name: 查询本轮 Bee 预热缓存
         id: bee-cache-probe
-        if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.key != ''
+        if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.bee != ''
         uses: actions/cache/restore@v5
         continue-on-error: true
         with:
@@ -193,17 +210,17 @@ jobs:
             ${{ env.REVGAME_BEE_DIRECTORY }}/artifacts
             ${{ env.REVGAME_BEE_DIRECTORY }}/TundraBuildState.state*
             ${{ env.REVGAME_BEE_DIRECTORY }}/tundra.digestcache
-          key: &bee-cache-key revgame-bee-v2-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.key }}
+          key: &bee-cache-key ${{ steps.import-cache-key.outputs.bee }}
           lookup-only: true
 
       - name: 记录已预热的平台
         id: warm-cache
-        if: steps.import-cache-probe.outputs.cache-hit == 'true' && steps.bee-cache-probe.outputs.cache-hit == 'true'
+        if: steps.import-cache-probe.outputs.cache-hit == 'true' && steps.bee-cache-probe.outputs.cache-hit == 'true' && steps.script-probe.outputs.cache-hit == 'true'
         shell: pwsh
         run: |
-          # 两个精确键都命中才跳过，任一缺失时沿用正常导入流程。
+          # 三个精确键都命中才跳过，任一缺失时沿用正常导入流程。
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value 'skip=true'
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "$env:REVGAME_TARGET 的 Unity 导入和 Bee 预热缓存均已就绪，跳过 Unity 导入。"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "$env:REVGAME_TARGET 的 Unity 导入、Editor 程序集和工程 Bee 预热缓存均已就绪，跳过 Unity 导入。"
 
       # 先确认 Unity 激活和目标平台所需的签名输入齐全。
       - name: 检查授权和目标签名
@@ -315,8 +332,14 @@ jobs:
         if: runner.os == 'Linux' && steps.warm-cache.outputs.skip != 'true' && steps.import-cache-key.outputs.key != ''
         continue-on-error: true
         shell: bash
+        env:
+          MACHINE_PATH: ${{ !inputs.import_only && steps.import-cache-key.outputs.machine-path || '' }}
         run: |
           mkdir -p -- "$REVGAME_BEE_DIRECTORY"
+          # GameCI 把 _github_home 挂载到容器 /root，先由 Runner 创建专用子目录。
+          if [[ -n "$MACHINE_PATH" ]]; then
+            mkdir -p -- "$MACHINE_PATH"
+          fi
 
       # 补齐 GameCI v5 在 Windows 容器中设置的机器缓存路径，Unity 会新建其余内容。
       - name: 准备 Windows Bee 机器缓存目录
@@ -325,10 +348,29 @@ jobs:
         shell: pwsh
         run: New-Item -ItemType Directory -Force -Path Library/bee_cache | Out-Null
 
+      - name: 精确恢复预热的 Editor 程序集
+        id: script-cache
+        if: steps.warm-cache.outputs.skip != 'true' && steps.import-cache-key.outputs.scripts != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: *script-path
+          key: *script-key
+
+      # 机器缓存可含 libIL2CPP 等跨构建产物。只恢复本平台、包型和环境的专用目录。
+      - name: 恢复 Player 机器 Bee 缓存
+        id: machine-cache
+        if: "!inputs.import_only && steps.import-cache-key.outputs.machine != ''"
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: &machine-path ${{ steps.import-cache-key.outputs.machine-path }}
+          key: &machine-key ${{ steps.import-cache-key.outputs.machine }}
+
       # 以平台、包型和输入环境组合项目内实际生成的 Bee 对象。
       - name: 复用同平台同包型的 Bee 构建缓存
         id: bee-cache
-        if: steps.warm-cache.outputs.skip != 'true' && steps.import-cache-key.outputs.key != ''
+        if: steps.warm-cache.outputs.skip != 'true' && steps.import-cache-key.outputs.bee != ''
         # 先恢复缓存，保存前另行核对 Linux 目录权限。
         uses: actions/cache/restore@v5
         # 缓存步骤出错时继续实际构建，避免缓存服务成为发布前提。
@@ -337,10 +379,12 @@ jobs:
         with:
           # 保留 Unity 编译对象和 Tundra 状态。Gradle 工程在 Bee/Android/Prj，位于归档范围外。
           path: *bee-cache-paths
-          # 用包型和精确导入输入组合 Bee 缓存身份。
+          # 按编译输入和包型分开归档，不让单纯贴图修改产生新编译键。
           key: *bee-cache-key
-          # 精确键未命中时按同包型、同导入环境回退。
-          restore-keys: revgame-bee-v2-${{ env.REVGAME_FLAVOR }}-${{ steps.import-cache-key.outputs.prefix }}
+          # 先复用同包型历史节点；首次出包可从相同代码的纯导入任务起步，交给 Bee 逐节点判断。
+          restore-keys: |
+            ${{ steps.import-cache-key.outputs.bee-prefix }}
+            ${{ steps.import-cache-key.outputs.seed }}
 
       # Windows 预热在独立目录使用固定提交的 GameCI，调整仅作用于本次预热。
       - name: 准备 Windows 导入预热的 GameCI Action
@@ -388,6 +432,11 @@ jobs:
           Set-Content -LiteralPath $path -Value $patched -Encoding utf8BOM
 
       # Linux 预热只导入工程，其它模式使用现有资源构建 Player。
+      - name: 记录 Unity 启动前的 DLL 摘要
+        if: steps.warm-cache.outputs.skip != 'true'
+        continue-on-error: true
+        run: python -B tools/UnityCI/compile_metrics.py ready
+
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
         # Android 的重试判断用此 ID 获取首次构建结果与引擎退出码。
         id: player-build
@@ -490,6 +539,15 @@ jobs:
         # 重试直接复用首次构建的完整参数。
         with: *player-build-inputs
 
+      # 失败时也记录耗时；实际存储仍需后续导入、验包和清理全部通过。
+      - name: 记录 GameCI 结束时间与编译产物
+        id: compile-files
+        if: "!cancelled() && steps.warm-cache.outputs.skip != 'true'"
+        continue-on-error: true
+        env:
+          MACHINE_PATH: ${{ !inputs.import_only && steps.import-cache-key.outputs.machine-path || '' }}
+        run: python -B tools/UnityCI/compile_metrics.py built
+
       # 用实际回执和缓存目录一起确认导入预热成功。
       - name: 核对本轮导入回执和资产缓存
         # 仅导入预热模式需要核对导入回执和可复用的缓存。
@@ -562,6 +620,35 @@ jobs:
           # 归档路径与恢复步骤保持一致，以便跨 Runner 恢复。
           path: *bee-cache-paths
           key: ${{ steps.bee-cache.outputs.cache-primary-key }}
+
+      # 只允许成功导入的任务提供 Editor DLL，构建测试包时不能污染正式 Editor 缓存。
+      - name: 保存预热的 Editor 程序集
+        if: inputs.import_only && steps.script-cache.outputs.cache-primary-key != '' && steps.script-cache.outputs.cache-hit != 'true' && steps.compile-files.outputs.scripts == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: *script-path
+          key: *script-key
+
+      - name: 保存有实际产物的机器 Bee 缓存
+        if: steps.machine-cache.outputs.cache-primary-key != '' && steps.machine-cache.outputs.cache-hit != 'true' && steps.compile-files.outputs.machine == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: *machine-path
+          key: *machine-key
+
+      - name: 汇总缓存与 Bee 编译记录
+        if: "!cancelled() && steps.warm-cache.outputs.skip != 'true'"
+        continue-on-error: true
+        env:
+          IMPORT_HIT: ${{ steps.import-cache.outputs.cache-hit }}
+          SCRIPT_HIT: ${{ steps.script-cache.outputs.cache-hit }}
+          BEE_HIT: ${{ steps.bee-cache.outputs.cache-hit }}
+          BEE_MATCH: ${{ steps.bee-cache.outputs.cache-matched-key }}
+          BEE_SEED: ${{ steps.import-cache-key.outputs.seed }}
+          MACHINE_HIT: ${{ steps.machine-cache.outputs.cache-hit }}
+        run: python -B tools/UnityCI/compile_metrics.py summary
 
       # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6

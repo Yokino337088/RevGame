@@ -79,3 +79,48 @@ class GameCiCacheTests(unittest.TestCase):
             self.assertNotEqual(compatibility, changed_settings)
             commit_fixture(repo, {manifest: b'{"dependencies":{"example":"1.0.0"}}'})
             self.assertNotEqual(changed_settings, gameci_cache.import_compatibility(repo))
+
+    def test_compile_inputs_and_player_boundaries(self):
+        """比较纯素材、资源回写、编译输入和平台切换，确认旧键复用范围。"""
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            project = gameci_cache.PROJECT
+            asset = f"{project}/Assets"
+            script = f"{asset}/GameScripts/Board.cs"
+            commit_fixture(repo, {script: b"v1", gameci_cache.PLAYER_SETTINGS: b"initial",
+                                  "tools/UnityCI/RevGameGameCiRelease.cs": b"entry"})
+
+            def keys(flavor="official", **options):
+                """固定镜像和平台，让每一轮只改变一个待考察的输入。"""
+                return gameci_cache.compile_keys(repo, "android", "image", "Linux", "X64", flavor, **options)
+
+            baseline = keys()
+            warm = keys("import")
+            self.assertEqual(baseline["seed"], warm["bee"])
+            for other in (warm, keys("test"), keys(offline=True)):
+                self.assertEqual(baseline["scripts"], other["scripts"])
+                self.assertFalse(other["bee"].startswith(baseline["bee-prefix"]))
+                self.assertNotEqual(baseline["machine"], other["machine"])
+            for other in (keys(epoch="reset"),
+                          gameci_cache.compile_keys(repo, "webgl", "image", "Linux", "X64", "official"),
+                          gameci_cache.compile_keys(repo, "android", "new-image", "Linux", "X64", "official")):
+                self.assertNotEqual(baseline["scripts"], other["scripts"])
+                self.assertNotEqual(baseline["bee-prefix"], other["bee-prefix"])
+
+            commit_fixture(repo, {f"{asset}/GameRes/UI/Card.png": b"new",
+                                  f"{asset}/StreamingAssets/PC/BuildManifest.json": b"updated"})
+            self.assertEqual(keys(), baseline)
+            for path in (script, script + ".meta", f"{asset}/Rules.asmdef", f"{asset}/csc.rsp",
+                         f"{asset}/Plugins/Dependency.dll.meta"):
+                previous = keys()
+                commit_fixture(repo, {path: b"changed"})
+                self.assertNotEqual(previous["scripts"], keys()["scripts"])
+                self.assertNotEqual(previous["bee"], keys()["bee"])
+                self.assertEqual(previous["bee-prefix"], keys()["bee-prefix"])
+            previous = keys()
+            commit_fixture(repo, {f"{asset}/Native/Engine.cpp": b"code"})
+            self.assertNotEqual(previous["machine"], keys()["machine"])
+            self.assertNotEqual(previous["bee"], keys()["bee"])
+            commit_fixture(repo, {gameci_cache.PLAYER_SETTINGS: b"new settings"})
+            self.assertNotEqual(previous["bee-prefix"], keys()["bee-prefix"])

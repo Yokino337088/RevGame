@@ -30,7 +30,7 @@ INPUTS = {
     ("gameci-personal-release", "release"): [
         *PUBLIC, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
         "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/gameci_release.py",
-        "tools/UnityCI/gameci_cache.py",
+        "tools/UnityCI/gameci_cache.py", "tools/UnityCI/compile_metrics.py",
         Path(offline_delivery.__file__).resolve().relative_to(release.REPO).as_posix(),
         Path(offline_delivery.offline_bundle.__file__).resolve().relative_to(release.REPO).as_posix(),
     ],
