@@ -306,7 +306,7 @@
       }
 
       const buildUrl = "Build/";
-      const streamingAssetsUrl = "StreamingAssets/9f61a2e8240d9be4";
+      const streamingAssetsUrl = "StreamingAssets/573f85f999ab2ead";
       const contentVersioned = /^StreamingAssets\/[a-f0-9]{16}$/.test(streamingAssetsUrl);
       const bundleRoot = new URL(streamingAssetsUrl + "/WebGL/", document.baseURI);
       const buildRoot = new URL(buildUrl, document.baseURI);
@@ -357,9 +357,9 @@
       // 画布缓冲已由网页像素预算控制，Unity 使用相同缓冲和输入映射。
       const config = {
         matchWebGLToCanvasSize: false,
-        dataUrl: buildUrl + "RevGame.data?v=4f5ffe0c4d6d797a",
-        frameworkUrl: buildUrl + "RevGame.framework.js?v=e25ff48d10055c23",
-        codeUrl: buildUrl + "RevGame.wasm?v=634d7856a8928f06",
+        dataUrl: buildUrl + "RevGame.data?v=51bc5053ea222360",
+        frameworkUrl: buildUrl + "RevGame.framework.js?v=40586c7c29b42b57",
+        codeUrl: buildUrl + "RevGame.wasm?v=a16d2285b86f6e7e",
         streamingAssetsUrl: new URL(streamingAssetsUrl, document.baseURI).href,
         cacheControl,
         companyName: "DefaultCompany",
