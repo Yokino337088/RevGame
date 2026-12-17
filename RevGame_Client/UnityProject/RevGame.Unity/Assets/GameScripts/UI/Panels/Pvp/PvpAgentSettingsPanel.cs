@@ -100,7 +100,10 @@ namespace RevGame.Pvp
         /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
         protected override void OnRefreshView()
         {
-            _state.text = RevServices.GetRequired<PvpService>().AgentStatus;
+            var service = RevServices.GetRequired<PvpService>();
+            _state.text = service.AgentStatus;
+            // 只展示当前授权状态，密钥始终留在原密码控件内。
+            transform.Find("westActive")?.gameObject.SetActive(service.AgentSettings.Enabled);
         }
         /// <summary>只在玩家点击授权时从当前输入取 Key，并交给同一个业务入口。</summary>
         [RevButtonClick("enable")]

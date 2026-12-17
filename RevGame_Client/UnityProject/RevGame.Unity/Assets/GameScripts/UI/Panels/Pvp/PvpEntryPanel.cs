@@ -18,7 +18,7 @@ namespace RevGame.Pvp
             RevGame.UI.ButtonFeedback.Attach(transform, "local", "computer", "lan", "server", "agentSettings", "duelReplays",
                 "tutorialReplay", "back");
             BindTutorialChoice();
-            SetEntryTitle("server", PvpServerPanel.PageTitle);
+            SetEntryTitle("server", PvpServerPanel.PageTitle, "在线匹配");
             SetEntryTitle("lan", "局域网联机", "同一 Wi-Fi");
             SetEntryTitle("computer", "本地人机", "离线练习");
             SetEntryTitle("local", "本地双人", "同一设备轮流下");
@@ -32,7 +32,8 @@ namespace RevGame.Pvp
         private void SetEntryTitle(string path, string title, string detail = null)
         {
             Text label = transform.Find(path).GetComponentInChildren<Text>(true);
-            label.text = detail == null ? title : title + "\n<size=27><color=#263845>" + detail + "</color></size>";
+            string tint = path == "server" ? "#D5F3DD" : "#527871";
+            label.text = detail == null ? title : title + "\n<size=27><color=" + tint + ">" + detail + "</color></size>";
         }
 
         /// <summary>入口的转场接单锁，防止连点打开两个页面。</summary>
@@ -94,6 +95,9 @@ namespace RevGame.Pvp
             PvpTutorialControls.SetRect(plate.rectTransform, .15f, .12f, .85f, .88f);
             RectTransform popup = plate.rectTransform;
             var heading = Instantiate(transform.Find("heading").GetComponent<Text>(), popup, false);
+            // 首次教学借用标题文字，普通菜单则使用独立标题切片。
+            heading.enabled = true;
+            heading.color = new Color32(18, 63, 61, 255);
             heading.fontSize = 43;
             PvpTutorialControls.SetRect(heading.rectTransform, .12f, .71f, .88f, .87f);
             heading.text = "开始九路围棋";
@@ -111,7 +115,10 @@ namespace RevGame.Pvp
             {
                 if (label.transform.parent != popup)
                 {
-                    label.fontSize = 27;
+                    label.fontSize = label.resizeTextMaxSize = 27;
+                    label.alignment = TextAnchor.MiddleCenter;
+                    // 复制的横牌按教学弹窗宽度重新限定文字区域。
+                    PvpTutorialControls.SetRect(label.rectTransform, .2f, .06f, .88f, .94f);
                 }
             }
             _menuContent = new[]

@@ -85,6 +85,9 @@ namespace RevGame.Pvp
             bool ready = room.Allows(PvpRoomAction.Match);
             _match.interactable = ready;
             _match.image.sprite = ready ? matchReady : matchLocked;
+            // 禁用使用锁图标，可匹配及排队状态显示棋子。
+            _match.transform.Find("westIcon")?.gameObject.SetActive(!ready);
+            _match.transform.Find("westReady")?.gameObject.SetActive(ready);
             _matchLabel.color = ready ? new Color32(255, 247, 218, 255) : new Color32(57, 54, 50, 255);
             _connect.interactable = room.Allows(PvpRoomAction.Connect);
             _mode.interactable = room.Allows(PvpRoomAction.ChangeMode);
