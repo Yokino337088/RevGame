@@ -18,7 +18,7 @@ namespace RevGame.Editor
         /// <summary>回放页独占的美术子目录，图集随本次档案打开和关闭。</summary>
         private const string ReplayArt = "PvpDuelReplay/";
 
-        /// <summary>仅导入流金时廊并重制档案，保留玩家对战入口和结算面板原有配置。</summary>
+        /// <summary>仅导入溪谷回放矢量切片并重制档案，保留玩家对战入口和结算面板原有配置。</summary>
         public static void ImportReplayArt()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -26,13 +26,13 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("请在编辑态关闭回放档案预制体后制作");
             }
-            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../美术/6.3astra生成素材/B_晨光棋院_决斗回放"));
-            ImportPaperSprite(ReplayArt + "DuelReplayArchivePlate", File.ReadAllBytes(Path.Combine(folder, "01_流金时廊.png")), Vector4.zero);
-            ImportPaperSprite(ReplayArt + "DuelReplayClose", File.ReadAllBytes(Path.Combine(folder, "02_珐琅金叉_关闭.png")), Vector4.zero, 256);
-            ImportPaperSprite(ReplayArt + "DuelReplayEmpty", File.ReadAllBytes(Path.Combine(folder, "03_时光卷轴_空档.png")), Vector4.zero, 1024);
-            // 透明原图只取中间的横条，左右保留播放章、沙漏和两根竖线。
-            ImportPaperRows(ReplayArt, Path.Combine(folder, "04_鎏金回放条.png"), 2172, 724, 314, 314,
-                ("DuelReplayRow", new RectInt(30, 266, 2112, 192)));
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../美术/6.3astra生成素材/矢量作图/07_决斗对局回放"));
+            ImportPaperSprite(ReplayArt + "DuelReplayArchivePlate", File.ReadAllBytes(Path.Combine(folder, "DuelReplayArchivePlate.png")), Vector4.zero);
+            ImportPaperSprite(ReplayArt + "DuelReplayClose", File.ReadAllBytes(Path.Combine(folder, "DuelReplayClose.png")), Vector4.zero, 256);
+            ImportPaperSprite(ReplayArt + "DuelReplayEmpty", File.ReadAllBytes(Path.Combine(folder, "DuelReplayEmpty.png")), Vector4.zero, 1024);
+            ImportPaperSprite(ReplayArt + "DuelReplayHeading", File.ReadAllBytes(Path.Combine(folder, "DuelReplayHeading.png")), Vector4.zero);
+            // 仅拉伸中央留给日期和玩家名的区域，播放章与沙漏保持原比例。
+            ImportPaperSprite(ReplayArt + "DuelReplayRow", File.ReadAllBytes(Path.Combine(folder, "DuelReplayRow.png")), new Vector4(196, 0, 196, 0));
             _font = GameAssetBuilder.Font();
             BuildReplayArchive();
             AssetDatabase.SaveAssets();
@@ -111,22 +111,18 @@ namespace RevGame.Editor
                 frame.gameObject.AddComponent<RevUIAdaptiveLayout>()
                     .Configure(RevUIAdaptiveLayoutMode.FitDesignFrame, GameBattleLayout.DesignResolution);
                 RectTransform card = Rect("Card", frame, 0, 0, 1, 1);
-                Color navy = new Color32(19, 47, 76, 255);
-                ReplayLabel(card, "Heading", "决斗对局回放", 117, 670, 108, 62, navy);
-                foreach (int sign in new[] { -1, 1 })
-                {
-                    DayTrim(card, sign, "rule", 320, 132, 2, 0, 122);
-                    DayTrim(card, sign, "tip", 394, 8, 8, 45, 122);
-                    DayTrim(card, sign, "gem", 231, 15, 15, 45, 122);
-                }
+                // 标题跟随安全框，宽屏裁切背景时保留两侧星芒和完整文字。
+                Image heading = Plate(Rect("Heading", card, 0, 0, 1, 1), ReplayArt + "DuelReplayHeading", Color.white);
+                heading.raycastTarget = false;
+                PlaceDay(heading.rectTransform, 960, 90, 1080, 142);
                 // 空目录的插画与保存引导整体显隐，不占用列表滚动空间。
                 RectTransform empty = Rect("Empty", card, 0, 0, 1, 1);
                 Image book = Plate(Rect("Book", empty, 0, 0, 1, 1), ReplayArt + "DuelReplayEmpty", Color.white);
                 book.type = Image.Type.Simple;
                 book.preserveAspect = true;
                 PlaceDay(book.rectTransform, 960, 455, 708, 354);
-                ReplayLabel(empty, "Title", "还没有保存的决斗回放", 704, 950, 82, 40, navy);
-                ReplayLabel(empty, "Hint", "决斗结束后，点击“保存决斗回放”即可在这里查看。", 783, 1000, 72, 30, new Color32(102, 65, 38, 255));
+                ReplayLabel(empty, "Title", "还没有保存的决斗回放", 704, 950, 82, 40, new Color32(18, 63, 61, 255));
+                ReplayLabel(empty, "Hint", "决斗结束后，点击“保存决斗回放”即可在这里查看。", 783, 1000, 72, 30, new Color32(67, 108, 99, 255));
                 ReplayLabel(card, "Message", "", 963, 1040, 112, 30, new Color32(13, 65, 62, 255));
 
                 RectTransform close = Rect("Close", card, 0, 0, 1, 1);
@@ -179,7 +175,7 @@ namespace RevGame.Editor
             row.gameObject.AddComponent<Button>().targetGraphic = image;
 
             Text caption = Label("label", row, "", .17f, .11f, .83f, .89f, 30, true);
-            caption.color = new Color32(20, 43, 54, 255);
+            caption.color = new Color32(18, 63, 61, 255);
             caption.supportRichText = false;
             caption.resizeTextForBestFit = true;
             caption.resizeTextMinSize = 16;

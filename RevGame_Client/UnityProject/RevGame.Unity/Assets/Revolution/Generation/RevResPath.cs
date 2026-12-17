@@ -98,7 +98,9 @@ namespace Revolution
         public const string Art_UI_ChapterSelect = "Art/UI/ChapterSelect/";
         public const string Art_UI_EndlessBackdrop = "Art/UI/EndlessBackdrop/";
         public const string Art_UI_EndlessMenu = "Art/UI/EndlessMenu/";
+        public const string Art_UI_EndlessMenu_Wheat = "Art/UI/EndlessMenu/Wheat/";
         public const string Art_UI_Gal = "Art/UI/Gal/";
+        public const string Art_UI_Jade = "Art/UI/Jade/";
         public const string Art_UI_Loading = "Art/UI/Loading/";
         public const string Art_UI_LobbyButtons = "Art/UI/LobbyButtons/";
         public const string Art_UI_MessageBox = "Art/UI/MessageBox/";
@@ -111,6 +113,7 @@ namespace Revolution
         public const string Art_UI_PvpDuelPrep = "Art/UI/PvpDuelPrep/";
         public const string Art_UI_PvpDuelReplay = "Art/UI/PvpDuelReplay/";
         public const string Art_UI_PvpMenu = "Art/UI/PvpMenu/";
+        public const string Art_UI_PvpMenu_West = "Art/UI/PvpMenu/West/";
         public const string Art_UI_YayaMemories = "Art/UI/YayaMemories/";
         public const string Atlases = "Atlases/";
         public const string Audio = "Audio/";

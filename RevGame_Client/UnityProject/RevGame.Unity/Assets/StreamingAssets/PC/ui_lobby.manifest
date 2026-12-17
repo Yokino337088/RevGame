@@ -3,13 +3,13 @@ CRC: 1985789318
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 3d1de35edaf45ee763a3ac8a562686e1
+    Hash: 311da9d327db8d6ab2ba8583e609db60
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 905bf4948b1bd13f80016b4da20dc12f
+    Hash: 2394ef7879c0fdbdec75ea1cd364fa36
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 3d1de35edaf45ee763a3ac8a562686e1
+    Hash: 311da9d327db8d6ab2ba8583e609db60
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -29,15 +29,15 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 02f7065cb2fb0d1449699e45bb0a2516, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 02f7065cb2fb0d1449699e45bb0a2516, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: f4492fb3accc641489b92baffa1ab136, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 7232ccd7868a55848bd78238ca285df4, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: f4492fb3accc641489b92baffa1ab136, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -70,6 +70,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/HomePanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
