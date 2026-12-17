@@ -75,7 +75,19 @@ namespace RevGame.UI
             /// <summary>网页回看序章。</summary>
             Opening,
             /// <summary>网页重玩教学。</summary>
-            Tutorial
+            Tutorial,
+            /// <summary>选关推荐入口。</summary>
+            Recommended,
+            /// <summary>可挑战的章节。</summary>
+            Ready,
+            /// <summary>已通关的章节。</summary>
+            Cleared,
+            /// <summary>尚未解锁的章节。</summary>
+            Locked,
+            /// <summary>选关回到大厅。</summary>
+            Back,
+            /// <summary>选关提示衬底。</summary>
+            Note
         }
 
         /// <summary>由创建方指定的图形种类。</summary>
@@ -118,6 +130,16 @@ namespace RevGame.UI
             Vector2 origin = Vector2.zero;
             switch (_style)
             {
+                case Style.Recommended:
+                case Style.Ready:
+                case Style.Cleared:
+                case Style.Locked:
+                    DrawChapter(vh, size);
+                    break;
+                case Style.Back:
+                case Style.Note:
+                    DrawChapterNavigation(vh, size);
+                    break;
                 case Style.Crest:
                     DrawCrest(vh);
                     break;

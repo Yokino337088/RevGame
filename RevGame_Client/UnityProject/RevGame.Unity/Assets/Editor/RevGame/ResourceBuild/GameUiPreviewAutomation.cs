@@ -25,6 +25,8 @@ namespace RevGame.Editor
             public bool plain;
             /// <summary>仅大厅预览使用，展示额外的网页入口和未读示例。</summary>
             public bool lobbyExtras;
+            /// <summary>选关离屏预览时展示两章通关、第三章可玩及其余章节锁定。</summary>
+            public bool chapterProgress;
         }
         [Serializable] private sealed class Result
         {
@@ -47,7 +49,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>普通预览保留设计分辨率与编辑器补图选项。</summary>
-        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "lobbyExtras" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，lobbyExtras=true 看网页入口和未读点")]
+        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "lobbyExtras", "chapterProgress" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，lobbyExtras=true 看网页入口和未读点，chapterProgress=true 看部分通关示例")]
         public static object Capture(RevAutomationRequest request)
         {
             Args args = JsonUtility.FromJson<Args>(request.payloadJson);
@@ -56,6 +58,10 @@ namespace RevGame.Editor
             if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/HomePanel.prefab")
             {
                 prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home, args.lobbyExtras });
+            }
+            else if (!args.plain && args.prefab == GameResourceBuild.ChapterSelectPrefab)
+            {
+                prepare = levels => PreviewType.GetMethod("PrepareChapters").Invoke(null, new object[] { levels, args.chapterProgress });
             }
             return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, prepare);
         }
@@ -88,8 +94,18 @@ namespace RevGame.Editor
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = camera;
                 canvas.planeDistance = 10;
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                instance.transform.SetParent(canvasObject.transform, false);
+                // 选关的悬停框会把图片挂到等大裁切节点下。离屏实例使用与运行时相同的普通克隆，
+                // 避免编辑器禁止调整已连接预制体的子层级。其他面板仍按原路径保留预制体连接。
+                GameObject instance;
+                if (!plain && path == GameResourceBuild.ChapterSelectPrefab)
+                {
+                    instance = UnityEngine.Object.Instantiate(prefab, canvasObject.transform, false);
+                }
+                else
+                {
+                    instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                    instance.transform.SetParent(canvasObject.transform, false);
+                }
                 using IDisposable preview = plain ? null : (IDisposable)PreviewType.GetMethod("Attach").Invoke(null, new object[] { path, instance });
                 var rect = instance.transform as RectTransform;
                 if (rect != null)

@@ -171,6 +171,13 @@ namespace RevGame.Editor
             portrait.texture = idle;
         }
 
+        /// <summary>在离屏副本中读取项目真实六章标题，示例状态只影响本次预览。</summary>
+        public static void PrepareChapters(GameObject root, bool progress)
+        {
+            var book = AssetDatabase.LoadAssetAtPath<StoryBook>("Assets/GameRes/Config/Story/StoryBook.asset");
+            root.GetComponent<LevelSelectPanel>().PreviewChapterArt(book, progress);
+        }
+
         private void ShowOpening()
         {
             var backgroundSlot = _root.transform.Find("storyBackdrop")?.GetComponent<RawImage>();

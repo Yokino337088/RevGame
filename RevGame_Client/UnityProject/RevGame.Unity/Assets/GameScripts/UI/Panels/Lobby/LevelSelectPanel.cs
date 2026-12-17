@@ -23,21 +23,32 @@ namespace RevGame.UI
         [RevBind]
         private Text _hint;
         /// <summary>六章卡片的控件引用。较早资源包可以只有原标签，选关仍可操作。</summary>
-        private (Button Button, Text Title, Image Preview, Text Status, ChapterPreviewHover Hover)[] _chapters;
+        private (Button Button, Text Title, Image Preview, Text Status, ChapterPreviewHover Hover, SettingsInk Art)[] _chapters;
 
         /// <summary>让传送门背景铺满视口，再绑定六个章节入口及各自独立的图片悬停动效。</summary>
         protected override void OnBindView()
         {
             ButtonFeedback.Attach(transform, "btnHome", "btnSettings");
             GameMobileLayout.EnableSafePanel(transform, "screenBackground");
-            _chapters = new (Button, Text, Image, Text, ChapterPreviewHover)[Core.Consts.ChapterCount];
+            BindChapterCards();
+        }
+
+        /// <summary>预览和正式面板共同装配。只读预制体中的六章位置、大小和图片，不重排网格。</summary>
+        private void BindChapterCards()
+        {
+            SettingsInk.DressChapterPage(transform, _hint);
+            _chapters = new (Button, Text, Image, Text, ChapterPreviewHover, SettingsInk)[Core.Consts.ChapterCount];
             for (int i = 0; i < _chapters.Length; i++)
             {
                 Transform card = transform.Find("chapter" + (i + 1));
                 Image preview = card.Find("chapterPreview")?.GetComponent<Image>();
-                _chapters[i] = (card.GetComponent<Button>(), card.Find("label").GetComponent<Text>(),
-                    preview, card.Find("chapterStatus")?.GetComponent<Text>(),
-                    preview != null ? ChapterPreviewHover.Attach(preview) : null);
+                var button = card.GetComponent<Button>();
+                var title = card.Find("label").GetComponent<Text>();
+                var status = card.Find("chapterStatus")?.GetComponent<Text>();
+                var hover = preview != null ? ChapterPreviewHover.Attach(preview) : null;
+                var art = hover != null && status != null
+                    ? SettingsInk.DressChapter(button, (RectTransform)hover.transform, title, status) : null;
+                _chapters[i] = (button, title, preview, status, hover, art);
             }
         }
 
@@ -47,6 +58,12 @@ namespace RevGame.UI
             int unlocked = RevServices.GetRequired<IBattleService>().UnlockedChapter;
             int cleared = RevServices.GetRequired<YayaMemoryProgress>().Cleared;
             var book = RevServices.GetRequired<GameFlow>().StoryContent;
+            RenderChapters(book, unlocked, cleared, Balance.NormalRoundsPerChapter);
+        }
+
+        /// <summary>由同一份进度得出按钮许可和状态文字，换肤只使用计算结果。</summary>
+        private void RenderChapters(StoryBook book, int unlocked, int cleared, int rounds)
+        {
             bool foundNext = false;
             for (int i = 0; i < _chapters.Length; i++)
             {
@@ -65,13 +82,21 @@ namespace RevGame.UI
                 }
                 card.Title.text = title;
                 card.Status.text = status;
-                card.Status.color = next ? new Color32(255, 216, 132, 255) : new Color32(195, 209, 232, 255);
-                card.Button.image.color = next ? new Color32(231, 182, 96, 255)
-                    : available ? new Color32(126, 155, 179, 255) : new Color32(89, 106, 136, 255);
+                card.Art.ShowChapter(card.Title, card.Status, available, completed, next);
                 card.Preview.color = available ? Color.white : new Color32(158, 171, 194, 255);
             }
-            _hint.text = $"每章 {Balance.NormalRoundsPerChapter} 个普通回合 + 1 个 Boss 回合，回合间继承棋盘\n战败退回上一回合，首回合原地重试；离场后可续玩存档。";
+            _hint.text = $"每章 {rounds} 个普通回合 + 1 个 Boss 回合，回合间继承棋盘\n战败退回上一回合，首回合原地重试。离场后可续玩存档。";
         }
+
+#if UNITY_EDITOR
+        /// <summary>用正式章节文案和示例进度绘制离屏副本，跳过服务注册、存档写入与战斗初始化。</summary>
+        public void PreviewChapterArt(StoryBook book, bool progress)
+        {
+            _hint = transform.Find("hint").GetComponent<Text>();
+            BindChapterCards();
+            RenderChapters(book, progress ? 3 : _chapters.Length, progress ? 3 : 0, 9);
+        }
+#endif
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>开发态将指针进出事件投递给实际图片框。返回失败时说明没有可操作的图片。</summary>

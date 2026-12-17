@@ -62,7 +62,7 @@ namespace RevGame.UI
                 effect.enabled = false;
             }
             label.fontStyle = FontStyle.Normal;
-            bool story = style == Style.Album || style == Style.Cottage || style == Style.Opening || style == Style.Tutorial;
+            bool story = style == Style.Album || style == Style.Cottage || style == Style.Opening || style == Style.Tutorial || style == Style.Back;
             label.fontSize = label.resizeTextMaxSize = story ? 31 : compact ? 44 : 50;
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 26;
@@ -80,8 +80,8 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>在真实标题上保留可读取的五个字，棋子纹章只作装饰，不阻挡右上角的设置入口。</summary>
-        private static void DressTitle(Transform panel)
+        /// <summary>保留大厅和选关各自的真实标题，棋子纹章只作装饰，不阻挡右上角的设置入口。</summary>
+        private static void DressTitle(Transform panel, bool chapters = false)
         {
             if (panel.Find("title") is RectTransform rect && rect.TryGetComponent(out Text title) &&
                 !rect.TryGetComponent<LobbyTitleInk>(out _))
@@ -91,7 +91,11 @@ namespace RevGame.UI
                     effect.enabled = false;
                 }
                 title.color = Cream;
-                title.fontSize = 104;
+                title.fontSize = chapters ? 78 : 104;
+                if (chapters)
+                {
+                    rect.anchoredPosition = new Vector2(0, 394);
+                }
                 title.fontStyle = FontStyle.Bold;
                 title.alignment = TextAnchor.MiddleCenter;
                 title.raycastTarget = false;
@@ -99,12 +103,18 @@ namespace RevGame.UI
                 var crown = new GameObject("GoCrest", typeof(RectTransform)).GetComponent<RectTransform>();
                 crown.SetParent(rect, false);
                 crown.sizeDelta = new Vector2(720, 270);
-                crown.gameObject.AddComponent<SettingsInk>().Configure(Style.Crest);
+                crown.gameObject.AddComponent<SettingsInk>().Configure(Style.Crest, chapters);
+                if (chapters)
+                {
+                    // 选关标题下方的棋子作为分隔，避开背景拱门上的纹饰。
+                    crown.localScale = Vector3.one * .68f;
+                    crown.anchoredPosition = new Vector2(0, -141);
+                }
             }
         }
 
-        /// <summary>黑白棋与星光组成标题上方的纹章，两端的金星和细线呼应主菜单。</summary>
-        private static void DrawCrest(VertexHelper vh)
+        /// <summary>两页共用棋子与金线。选关缩小并下移纹章后，把两侧星光移回标题两端。</summary>
+        private void DrawCrest(VertexHelper vh)
         {
             var gold = new Color32(255, 201, 80, 255);
             for (int side = -1; side <= 1; side += 2)
@@ -114,9 +124,10 @@ namespace RevGame.UI
                 Triangle(vh, new Vector2(45 * side, 109), new Vector2(45 * side, 105), new Vector2(162 * side, 106), gold);
                 Spark(vh, new Vector2(187 * side, 106), 12, Ink);
                 Spark(vh, new Vector2(187 * side, 106), 8, gold);
-                Spark(vh, new Vector2(314 * side, 21), 20, Ink);
-                Spark(vh, new Vector2(314 * side, 21), 15, gold);
-                Spark(vh, new Vector2(335 * side, 1), 7, Cream);
+                float y = _selected ? 208 : 21;
+                Spark(vh, new Vector2(314 * side, y), 20, Ink);
+                Spark(vh, new Vector2(314 * side, y), 15, gold);
+                Spark(vh, new Vector2(335 * side, y - 20), 7, Cream);
             }
             Disc(vh, -15, 113, 24, Cream);
             Disc(vh, -15, 113, 21, Ink);
