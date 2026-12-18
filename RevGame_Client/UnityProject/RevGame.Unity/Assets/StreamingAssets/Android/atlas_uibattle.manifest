@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 438534810
+CRC: 2752395910
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: e0520162f9ae98e8c80e6b9a2fc91331
+    Hash: 96839bbf09bb598872c0bcf3291638cd
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: e0520162f9ae98e8c80e6b9a2fc91331
+    Hash: 96839bbf09bb598872c0bcf3291638cd
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -24,6 +24,8 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_matchOn.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Panel_1176x756.png
 - Assets/GameRes/Art/UI/UI_Setting_Background.png
+- Assets/GameRes/Art/UI/PvpMenu/MatchScore.png
+- Assets/GameRes/Art/UI/PvpMenu/MatchInvite.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Show.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Flag.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_358.png
@@ -134,6 +136,5 @@ Assets:
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_LAN.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_user.png
-- Assets/GameRes/Art/UI/PvpMenu/PvpDialogPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Whale.png
 Dependencies: []
