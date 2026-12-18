@@ -61,7 +61,7 @@ namespace RevGame.Pvp.Duel
     }
 
     /// <summary>与封帧器同线程的准备规则。仅保存本房间两席的意图、锁定、进度和单调时间。</summary>
-    internal sealed class DuelPreparation
+    internal sealed partial class DuelPreparation
     {
         // 连接、面板或磁盘故障的操作超时，保证退出时不会长期占住 Unity 场景队列。
         internal const int StageTimeoutMs = 45000;

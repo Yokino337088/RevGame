@@ -74,6 +74,7 @@ namespace RevGame.Pvp
                 ["coldAnchor"] = service.ColdAnchor, ["coldSteps"] = service.ColdSteps,
                 ["archiveMissing"] = service.MissingReplayFrames,
                 ["coldRestored"] = service.ColdRestored,
+                ["serverRecoveries"] = service.ServerRecoveries,
                 ["recovering"] = service.DuelRecovering, ["autoRetries"] = service.DuelRetries,
                 ["queuedButtons"] = service.DuelInputs.Count, ["pendingInputs"] = service.DuelInputs.Pending,
                 ["redundantCopies"] = service.DuelInputs.Copies, ["droppedButtons"] = service.DuelInputs.Dropped,
@@ -95,6 +96,7 @@ namespace RevGame.Pvp
                 $"连续 {state["received"]}，缺口 {state["missing"]}，积压 {state["backlog"]}，超窗 {state["outsideWindow"]}，" +
                 $"抖动 {state["jitterMs"]} ms，停滞 {state["silenceMs"]} ms，阻塞 {state["blocked"]}，" +
                 $"基线 {state["coldAnchor"]}，增量 {state["coldSteps"]}，录像缺 {state["archiveMissing"]}，" +
+                $"节点恢复 {state["serverRecoveries"]}，" +
                 $"冷启动 {state["coldRestored"]}，恢复中 {state["recovering"]}，重试 {state["autoRetries"]}，" +
                 $"待发 {state["queuedButtons"]}，待确认 {state["pendingInputs"]}，冗余 {state["redundantCopies"]}，" +
                 $"未送出 {state["droppedButtons"]}，序号 {state["lastSequence"]}，" +

@@ -5,6 +5,7 @@
     <GameAssets>../../RevGame_Client/UnityProject/RevGame.Unity/Assets</GameAssets>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../RevGame_Server/RevGame.Server/Server/Entity/Pvp/DuelJournal.cs" Link="Duel/DuelJournal.cs" />
     <Compile Include="$(GameAssets)/GameScripts/Pvp/Duel/*.cs" Link="Duel/%(Filename)%(Extension)" />
     <Compile Include="$(GameAssets)/GameScripts/Pvp/Core/*.cs" Link="GoCore/%(Filename)%(Extension)" />
     <None Include="$(GameAssets)/Plugins/RevGameCore/x86_64/RevGameCore.dll" Link="RevGameCore.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(OS)' == 'Windows_NT'" />

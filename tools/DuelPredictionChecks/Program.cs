@@ -8,6 +8,7 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckServerJournal();
         CheckSnapshotRecovery(12000);
         CheckSnapshotRecovery(12007);
         CheckColdStart();
@@ -25,7 +26,87 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS snapshotRecovery, coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS serverJournal, snapshotRecovery, coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>完全释放原生世界后从磁盘恢复检查点和尾段，核对重复回执、半条写入和坏记录。</summary>
+    private static void CheckServerJournal()
+    {
+        const string id = "server-recovery";
+        string path = System.IO.Path.GetTempFileName();
+        System.IO.File.Delete(path);
+        try
+        {
+            long[] epochs = { 7, 9 };
+            int hash;
+            int jump = (1 << DuelCorePipe.InputBits) | DuelCorePipe.Jump;
+            int attack = (jump << DuelCorePipe.InputBits) | 4;
+            using (var original = new DuelAuthority(id))
+            {
+                ReadyBoth(original);
+                using var journal = DuelAuthority.Journal.Create(path, original, epochs);
+                Exchange(original, 1, DuelAuthority.Input, 1, sequence: 1, packed: jump);
+                journal.Commit(original, epochs);
+                for (int frame = 1; frame <= 59; frame++)
+                {
+                    original.AdvanceNetwork(frame * DuelConfig.FrameMs);
+                    journal.Commit(original, epochs);
+                }
+                hash = original.Snapshot.Hash;
+                Exchange(original, 1, DuelAuthority.Input, 2951, 59, 2, attack);
+                journal.Commit(original, epochs);
+            }
+            // 写入长度字段的一部分，模拟进程在追加开头被终止。
+            long valid = new System.IO.FileInfo(path).Length;
+            using (var tail = new System.IO.FileStream(path, System.IO.FileMode.Append))
+            {
+                tail.Write(new byte[] { 42, 0, 0 });
+            }
+            long[] restored = new long[2];
+            using (var log = DuelAuthority.Journal.Open(path, id, restored, out var world))
+            using (world)
+            {
+                Check(new System.IO.FileInfo(path).Length == valid && restored[0] == 7 && restored[1] == 9,
+                    "半条日志回退到完整记录并保留代次");
+                world.AdvanceNetwork(5000);
+                Check(world.Frame == 59 && world.Snapshot.Hash == hash, "恢复后不按停机时间补空帧");
+                for (int seat = 1; seat <= 2; seat++)
+                {
+                    var reply = world.Exchange(seat, new DuelRequest { operation = DuelAuthority.Resume,
+                        fingerprint = DuelAuthority.NetworkFingerprint, afterFrame = 59, hash = hash,
+                        inputFrame = seat == 1 ? 2 : 0 }, 5000);
+                    Check(reply.error.Length == 0 && reply.readyMask == (seat == 1 ? 1 : 3), "双方逐席确认原世界");
+                }
+                Exchange(world, 1, DuelAuthority.Input, 5001, 59, 2, attack);
+                world.AdvanceNetwork(5100);
+                log.Commit(world, restored);
+                var result = Exchange(world, 1, DuelAuthority.Read, 5100);
+                Check(result.frames.Length == 61 && result.frames[0] == DuelCorePipe.Jump &&
+                    result.frames[59] == 4 && result.frames[60] == 0 && result.inputAckSequence == 2,
+                    "旧跳跃不重放，已落盘攻击只封一次");
+                using var baseline = new DuelCorePipe(id);
+                world.CaptureReplay().ReplayInto(baseline);
+                Check(world.Snapshot.Hash == baseline.Snapshot.Hash, "重启后与从零复算结果一致");
+            }
+            // 完整写入后再篡改摘要，不允许像半条尾记录一样截断并继续。
+            byte[] corrupted = System.IO.File.ReadAllBytes(path);
+            corrupted[^1] ^= 1;
+            System.IO.File.WriteAllBytes(path, corrupted);
+            try
+            {
+                using var log = DuelAuthority.Journal.Open(path, id, restored, out var unexpected);
+                unexpected.Dispose();
+                throw new InvalidOperationException("损坏的战斗日志不得恢复");
+            }
+            catch (System.IO.InvalidDataException)
+            {
+                Check(new System.IO.FileInfo(path).Length == corrupted.Length, "损坏日志原样保留");
+            }
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
     }
 
     /// <summary>模拟十分钟长局。跨过检查点的跳跃必须保留垂直速度，恢复后下一次周期对账仍能通过。</summary>

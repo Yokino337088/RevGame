@@ -36,6 +36,7 @@ INPUTS = {
     ],
     # 决斗和围棋服务已独立检出；各自的编译入口、运行依赖与协议替身都要在工作区中可见。
     ("policy", "duel-prediction"): [
+        "RevGame_Server/RevGame.Server/Server/Entity/Pvp/DuelJournal.cs",
         "tools/DuelPredictionChecks/DuelPredictionChecks.csproj", "tools/DuelPredictionChecks/Program.cs",
         f"{PROJECT}/Assets/GameScripts/Pvp/Core/GoCore.cs", f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
         f"{PROJECT}/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll",

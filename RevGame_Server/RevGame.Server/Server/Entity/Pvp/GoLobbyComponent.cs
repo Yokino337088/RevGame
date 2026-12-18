@@ -24,6 +24,8 @@ public sealed class GoLobbyComponent : Entity
     public long SweepTimer;
     /// <summary>大厅销毁开始时置为真，让握手和异步收尾识别停机状态。</summary>
     public bool Closing;
+    /// <summary>周期刷新活跃房间的恢复期限，避免每个输入都重写棋谱。</summary>
+    public long NextLeaseRefresh;
 }
 
 /// <summary>匿名玩家身份归大厅所有，Session 只是可替换的连接；令牌不可公开或写日志。</summary>
@@ -112,6 +114,8 @@ public sealed class GoRoomEntity : Entity
     public string DuelId = "";
     /// <summary>创建请求发出但尚未获得明确结果，保持围棋冻结直至重试确认。</summary>
     public bool DuelOpening;
+    // 双方正式就绪后已生成跨进程房间记录。
+    public bool DurableDuel;
     /// <summary>创建决斗 RPC 进行中，阻止同房间同时发起两次创建。</summary>
     public bool DuelOpeningInFlight;
     /// <summary>每席连接代际。断线、顶号推进代际，旧请求归属即刻失效。</summary>

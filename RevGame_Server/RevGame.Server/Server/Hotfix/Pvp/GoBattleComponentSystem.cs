@@ -66,6 +66,9 @@ public sealed class GoBattleDuelDestroySystem : DestroySystem<GoBattleDuel>
     /// <summary>从所属 Battle 释放原生实例，历史随本局一起销毁。</summary>
     protected override void Destroy(GoBattleDuel self)
     {
+        self.Journal?.Dispose();
+        self.Journal = null;
+        self.RecoveryMask = 0;
         self.Authority?.Dispose();
         self.Authority = null!;
     }
@@ -83,6 +86,28 @@ internal static class GoBattleComponentSystem
         long now = NowMilliseconds();
         try
         {
+            // 重启后按原房间延迟装载，避免启动阶段为所有离线房间分配原生实例。
+            if (duel == null && !opening)
+            {
+                string path = DuelStorage.FileFor(battle.Scene.Address, request.RoomId, ".wal");
+                if (File.Exists(path))
+                {
+                    duel = Entity.Create<GoBattleDuel>(battle.Scene, false, false);
+                    try
+                    {
+                        duel.Journal = DuelAuthority.Journal.Open(path, request.RoomId, duel.SeatEpochs, out var restored);
+                        duel.Authority = restored;
+                        duel.RecoveryMask = restored.Stopped ? 0 : 3;
+                        battle.Duels.Add(request.RoomId, duel);
+                    }
+                    catch
+                    {
+                        duel.Dispose();
+                        duel = null;
+                        throw;
+                    }
+                }
+            }
             if (duel == null)
             {
                 if (!opening || !battle.CanChallenge(request, test))
@@ -104,6 +129,14 @@ internal static class GoBattleComponentSystem
                 response.Reason = "决斗已停止或连接已被替换。";
                 return;
             }
+            // Battle 单独重启时，旧 Gate 的心跳仍然会到达。只在新连接核对过状态后接纳操作。
+            int bit = 1 << (request.Side - 1);
+            if ((duel.RecoveryMask & bit) != 0 &&
+                request.Operation is not (DuelAuthority.Resume or DuelAuthority.ColdStart or DuelAuthority.SnapshotStart))
+            {
+                response.ReadyMask = DuelAuthority.ServerRestored;
+                return;
+            }
             var result = duel.Authority.Exchange(request.Side, new DuelRequest
             {
                 operation = opening ? DuelAuthority.Read : request.Operation, fingerprint = DuelAuthority.NetworkFingerprint,
@@ -115,6 +148,22 @@ internal static class GoBattleComponentSystem
                 response.ErrorCode = 32;
                 response.Reason = result.error;
                 return;
+            }
+            if (request.Operation == DuelAuthority.Resume && (result.readyMask & bit) != 0)
+            {
+                duel.RecoveryMask &= ~bit;
+            }
+            // 首次双就绪落下基线。输入、恢复、对账和快照许可都在回复前提交，同号重发也遵循此边界。
+            if (duel.Journal == null && result.readyMask == 3)
+            {
+                duel.Journal = DuelAuthority.Journal.Create(DuelStorage.FileFor(battle.Scene.Address, request.RoomId, ".wal"),
+                    duel.Authority, duel.SeatEpochs);
+            }
+            else if (duel.Journal != null && (request.HashFrame != 0 || request.Operation is DuelAuthority.Input or
+                DuelAuthority.Resume or DuelAuthority.SnapshotStart or DuelAuthority.ColdStart or DuelAuthority.Ready ||
+                request.Operation > DuelAuthority.RangeInputBase))
+            {
+                duel.Journal.Commit(duel.Authority, duel.SeatEpochs);
             }
             if (duel.Authority.Stopped || result.readyMask != 3)
             {
@@ -186,7 +235,13 @@ internal static class GoBattleComponentSystem
             var duel = battle.ActiveDuels[index];
             try
             {
+                int before = duel.Authority.Frame;
                 duel.Authority.AdvanceNetwork(now);
+                if (duel.Authority.Frame != before)
+                {
+                    // 本轮可能封多帧。刷盘失败会进入下方停机分支，未提交结果不能流出。
+                    duel.Journal!.Commit(duel.Authority, duel.SeatEpochs);
+                }
             }
             catch (Exception error)
             {

@@ -142,6 +142,12 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             if (state.Result != 0)
             {
                 room.Finished = true;
+                DuelStorage.Retire(room);
+            }
+            if (state.ReadyMask == 3 && state.Result == 0 && !room.DurableDuel)
+            {
+                // 房间令牌索引和棋谱也持久化以后，才向客户端确认开局。
+                DuelStorage.Save(room);
             }
             CopyReply(state, response);
             // 候选读通原局才可申请连续交接。它仍无权提交输入，身份由后续握手独立验证。

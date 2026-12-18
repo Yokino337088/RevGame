@@ -27,6 +27,10 @@ public sealed class GoBattleDuel : Entity
     public readonly long[] SeatEpochs = new long[2];
     /// <summary>原生执行失败后停止推进，关房时仍需清理本局资源。</summary>
     public bool Failed;
+    /// <summary>本局的独占日志，关房和场景退出时释放。</summary>
+    public DuelAuthority.Journal? Journal;
+    /// <summary>进程恢复后仍需重新验证的座位掩码。</summary>
+    public int RecoveryMask;
 }
 
 /// <summary>由所属 Battle 场景维护的单房状态。关房后两块棋盘跟随同一条索引释放。</summary>

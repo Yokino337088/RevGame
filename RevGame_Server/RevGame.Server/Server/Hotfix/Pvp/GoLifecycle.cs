@@ -32,6 +32,26 @@ public sealed class OnCreateScene_InitializeGoLobby : AsyncEventSystem<OnCreateS
                         FTask.OnceTimer(scene, 1, () => WarmWorker(lobby, worker.Address).Coroutine());
                     }
                 }
+                DuelStorage.Restore(lobby, workers.Where(w => w.WorldConfigId == scene.SceneConfig.WorldConfigId)
+                    .Select(w => w.Address).ToHashSet());
+                // 下一轮撤销旧连接，不在根场景的创建栈上向其他场景发消息。
+                FTask.OnceTimer(scene, 1, () =>
+                {
+                    foreach (var room in lobby.Rooms.Values)
+                    {
+                        if (room.DurableDuel && lobby.WorkerLoads.ContainsKey(room.WorkerAddress))
+                        {
+                            if (room.Black?.Connection == null)
+                            {
+                                room.Black?.InvalidateDuelSeat();
+                            }
+                            if (room.White?.Connection == null)
+                            {
+                                room.White?.InvalidateDuelSeat();
+                            }
+                        }
+                    }
+                });
                 Log.Info($"[PVP/大厅] 围棋大厅已就绪 Battle节点={lobby.WorkerLoads.Count}");
             }
             else if (scene.SceneType == SceneType.GoBattle)
@@ -61,7 +81,19 @@ public sealed class OnCreateScene_InitializeGoLobby : AsyncEventSystem<OnCreateS
             }
             if (reply is B2G_GoBattleReadyResponse { ErrorCode: 0 })
             {
-                lobby.WorkerLoads.Add(address, 0);
+                var restored = lobby.Rooms.Values.Where(r => r.WorkerAddress == address && !r.WorkerReleased).ToArray();
+                lobby.WorkerLoads.Add(address, restored.Length);
+                foreach (var room in restored)
+                {
+                    if (room.Black?.Connection == null)
+                    {
+                        room.Black?.InvalidateDuelSeat();
+                    }
+                    if (room.White?.Connection == null)
+                    {
+                        room.White?.InvalidateDuelSeat();
+                    }
+                }
                 Log.Info($"[PVP/节点] Battle 内网就绪 节点={address} 可分配节点数={lobby.WorkerLoads.Count}");
                 return;
             }
@@ -196,6 +228,7 @@ public sealed class GoRoomEntityDestroySystem : DestroySystem<GoRoomEntity>
         self.RatingFinalized = false;
         self.BlackRatingDelta = 0;
         self.DuelId = "";
+        self.DurableDuel = false;
         self.DuelOpening = false;
         self.DuelOpeningInFlight = false;
         Array.Clear(self.DuelSeatEpochs);

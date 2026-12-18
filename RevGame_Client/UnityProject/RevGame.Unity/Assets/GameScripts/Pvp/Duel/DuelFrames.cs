@@ -77,7 +77,7 @@ namespace RevGame.Pvp.Duel
     }
 
     /// <summary>每局一个权威封帧器。服务端归 Gate 线程，P2P 归黑方宿主线程，本机人机由本机所有。</summary>
-    public sealed class DuelAuthority : IDisposable
+    public sealed partial class DuelAuthority : IDisposable
     {
         // 只读取就绪与连续历史。
         public const int Read = 0;
@@ -100,7 +100,7 @@ namespace RevGame.Pvp.Duel
         /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
-        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x76000000 ^ DuelConfig.PickDurationMs;
+        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x77000000 ^ DuelConfig.PickDurationMs;
         // 只读补段用 input 表示请求长度，起点为 afterFrame 加一，不占用输入序号。
         public const int ReadRange = 10;
         // 同一进程恢复。afterFrame 和 hash 证明执行边界，input 与 inputFrame 是确认和发送序号。
@@ -111,6 +111,8 @@ namespace RevGame.Pvp.Duel
         public const int SnapshotStart = 13;
         // 只读补齐快照之前的录像，不参与实时封帧、预测和对账。
         public const int ArchivePage = 14;
+        // 战斗进程恢复后，仍在线的旧连接也要先提交同帧指纹。此值不包含任何就绪位。
+        public const int ServerRestored = 4;
         // 每条录像记录四个整数，单页最多一百二十八条。
         internal const int ArchiveLimit = 128;
         // 仅在联机封帧后分配一次，后续覆盖同一块原生检查点空间。
@@ -557,7 +559,7 @@ namespace RevGame.Pvp.Duel
     }
 
     // 权威与预测使用同一套输入邮箱规则。邮箱只决定送什么给 C++，出招、跳跃和命中是否成立由内核判断。
-    internal struct DuelInputMailbox
+    internal partial struct DuelInputMailbox
     {
         // 如果没有更新，方向和等待中的招式各允许留四个待封帧，单位为逻辑帧。
         private const int HoldFrames = 4;

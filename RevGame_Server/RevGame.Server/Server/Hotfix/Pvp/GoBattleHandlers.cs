@@ -115,6 +115,11 @@ public sealed class G2B_CloseGoRoomHandler : Address<Scene, G2B_CloseGoRoom>
                 battle.RemoveActiveDuel(duel);
                 duel.Dispose();
             }
+            // 仅明确关房删除这一局日志，进程回收实体时保留文件以便重启。
+            if (Guid.TryParseExact(message.RoomId, "N", out _))
+            {
+                File.Delete(DuelStorage.FileFor(scene.Address, message.RoomId, ".wal"));
+            }
         }
         await FTask.CompletedTask;
     }

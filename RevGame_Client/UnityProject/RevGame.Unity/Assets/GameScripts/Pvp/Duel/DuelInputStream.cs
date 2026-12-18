@@ -137,7 +137,7 @@ namespace RevGame.Pvp.Duel
     }
 
     /// <summary>权威侧的有序输入。每席独占固定窗口，按原序号还原重叠包，不把重发当作新的操作。</summary>
-    internal sealed class DuelOrderedInputs
+    internal sealed partial class DuelOrderedInputs
     {
         // 尚未进入邮箱的连续输入，过期标记只填补缺口，不撤销已接纳内容。
         private readonly int[] _words = new int[DuelInputStream.Width];

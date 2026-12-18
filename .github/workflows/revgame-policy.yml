@@ -181,6 +181,7 @@ jobs:
         with:
           sparse-checkout: |
             tools/DuelPredictionChecks
+            RevGame_Server/RevGame.Server/Server/Entity/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64

@@ -88,7 +88,8 @@ public static class GoLobbyComponentSystem
                 reason = "恢复令牌无效，请重新匹配。";
                 return 4;
             }
-            if (!self.Players.TryGetValue(token, out player))
+            if (!self.Players.TryGetValue(token, out player) &&
+                !self.Players.TryGetValue(DuelStorage.Identity(token), out player))
             {
                 reason = "恢复令牌已过期，请重新匹配。";
                 return 4;
@@ -124,6 +125,14 @@ public static class GoLobbyComponentSystem
         }
         if (player != null)
         {
+            // 磁盘只保存单向摘要，验证原房和规则后才用玩家出示的真实令牌重建在线索引。
+            if (player.Token.StartsWith('#'))
+            {
+                string actual = request.ResumeToken.Length == 64 ? request.ResumeToken : request.ResumeToken.Substring(3, 64);
+                self.Players.Remove(player.Token);
+                player.Token = actual;
+                self.Players.Add(actual, player);
+            }
             // 恢复令牌持有者接管旧连接；先解除关联，旧连接销毁就不会把新连接标为掉线。
             var previous = player.Connection;
             player.Connection = null;
@@ -513,7 +522,8 @@ public static class GoLobbyComponentSystem
         }
         // 先记已释放，再扣计数，后续关房路径不会重复扣减。
         room.WorkerReleased = true;
-        int workerLoad = --self.WorkerLoads[room.WorkerAddress];
+        DuelStorage.Retire(room);
+        int workerLoad = self.WorkerLoads.ContainsKey(room.WorkerAddress) ? --self.WorkerLoads[room.WorkerAddress] : 0;
         Log.Info($"[PVP/节点] 房间={room.RoomId} 节点={room.WorkerAddress} 事件=释放计算席位 节点在局={workerLoad}");
     }
 
@@ -666,6 +676,7 @@ public static class GoLobbyComponentSystem
     public static void Sweep(this GoLobbyComponent self)
     {
         long now = Now();
+        DuelStorage.Refresh(self, now);
         // 扫描过程中会移除条目，先取索引快照以便安全遍历。
         foreach (var player in self.Players.Values.ToArray())
         {
@@ -729,7 +740,7 @@ public static class GoLobbyComponentSystem
     }
 
     /// <summary>读取握手必需的规则项。成功时输出两个毫秒窗口和半目贴目，格式或取值不合规时返回 false。</summary>
-    private static bool TryReadRules(string rulesJson, out long reconnectMs, out long matchMs, out int komi)
+    internal static bool TryReadRules(string rulesJson, out long reconnectMs, out long matchMs, out int komi)
     {
         reconnectMs = 0;
         matchMs = 0;

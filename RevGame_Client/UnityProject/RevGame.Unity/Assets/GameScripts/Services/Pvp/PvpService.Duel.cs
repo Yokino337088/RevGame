@@ -42,12 +42,14 @@ namespace RevGame.Pvp
         private bool _resumePending;
         // 断线后下一次自动握手的单调毫秒，零表示未安排。
         private long _duelRetryAt;
-        // 每轮断线最多三次，恢复完成后清零，手动入口不受次数限制。
+        // 每轮断线最多八次，恢复完成后清零，手动入口不受次数限制。
         private int _duelRetries;
         // 诊断只读当前恢复状态。
         internal bool DuelRecovering => _duelRecovering;
         // 本次中断已发起的自动连接次数。
         internal int DuelRetries => _duelRetries;
+        // 主连接未断开、由战斗节点重启通知触发的恢复次数。
+        internal int ServerRecoveries { get; private set; }
         // 联机采集和重发只认这条输入流。在线切网保留，普通重连换代后重建。
         internal DuelInputStream DuelInputs { get; private set; } = new DuelInputStream();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -588,7 +590,7 @@ namespace RevGame.Pvp
                 return;
             }
             _snapshotAck = 0;
-            AcceptDuelReply(reply);
+            ApplyDuelReply(reply);
             if (DuelError.Length == 0 && (reply.readyMask & (1 << ((int)MySide - 1))) != 0)
             {
                 _duelRecovering = false;
@@ -601,7 +603,7 @@ namespace RevGame.Pvp
         private void PollNetworkDuel()
         {
             if (!Connected && Mode == PvpConnectionMode.Server && CanResumeDuel && _duelRetryAt > 0 &&
-                _clock.ElapsedMilliseconds >= _duelRetryAt && _duelRetries < 3 && !ServerHandshakePending &&
+                _clock.ElapsedMilliseconds >= _duelRetryAt && _duelRetries < 8 && !ServerHandshakePending &&
                 !string.IsNullOrEmpty(_resumeToken))
             {
                 _duelRetries++;
@@ -857,6 +859,16 @@ namespace RevGame.Pvp
         // 核对房间，按连续游标补帧并消费结果。每个权威帧只能执行一次，回执必须等相应快照提交。
         private void AcceptDuelReply(DuelReply reply)
         {
+            // 主链仍在线时，旧请求可能在重启通知之后返回。恢复期间只接纳专用回执。
+            if (!_duelRecovering)
+            {
+                ApplyDuelReply(reply);
+            }
+        }
+
+        // 收包和已校验的恢复回执共用同一条原生步进路径。
+        private void ApplyDuelReply(DuelReply reply)
+        {
             if (reply == null)
             {
                 return;
@@ -870,6 +882,16 @@ namespace RevGame.Pvp
             ActivateDuel(reply.id);
             if (_duelPipe == null || reply.id != DuelId)
             {
+                return;
+            }
+            // 只有战斗节点重启时主连接不会自动换代。丢弃旧回调的就绪位，按同帧指纹重新接续。
+            if (reply.readyMask == DuelAuthority.ServerRestored && Mode == PvpConnectionMode.Server)
+            {
+                if (!_duelRecovering && _duelSceneReady)
+                {
+                    ServerRecoveries++;
+                    BeginDuelRecovery();
+                }
                 return;
             }
             ApplyDuelPreparation(reply.preparation);
@@ -1106,6 +1128,7 @@ namespace RevGame.Pvp
             DuelPreviousSnapshot = default;
             _lastRange = DuelRangeRequests = 0;
             _duelRecovering = _resumePending = false;
+            ServerRecoveries = 0;
             _duelRetryAt = _duelRetries = 0;
             _duelWindow.Reset();
             _duelPacing = new DuelNetworkPacing();
