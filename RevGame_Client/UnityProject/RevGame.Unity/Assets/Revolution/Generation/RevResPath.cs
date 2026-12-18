@@ -113,6 +113,7 @@ namespace Revolution
         public const string Art_UI_PvpDuelPrep = "Art/UI/PvpDuelPrep/";
         public const string Art_UI_PvpDuelReplay = "Art/UI/PvpDuelReplay/";
         public const string Art_UI_PvpMenu = "Art/UI/PvpMenu/";
+        public const string Art_UI_PvpMenu_GoHud = "Art/UI/PvpMenu/GoHud/";
         public const string Art_UI_PvpMenu_West = "Art/UI/PvpMenu/West/";
         public const string Art_UI_YayaMemories = "Art/UI/YayaMemories/";
         public const string Atlases = "Atlases/";

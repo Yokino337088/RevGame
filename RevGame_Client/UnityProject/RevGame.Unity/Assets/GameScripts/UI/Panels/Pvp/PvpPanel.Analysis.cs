@@ -15,8 +15,8 @@ namespace RevGame.Pvp
         private RectTransform _analysisHud, _analysisBlackMask, _analysisBlack;
         /// <summary>保存分析局内信息栏分组，供对战界面读取。</summary>
         private CanvasGroup _analysisHudGroup;
-        /// <summary>负责绘制分析光照的图像控件；负责绘制分析暗色的图像控件。</summary>
-        private Image _analysisLight, _analysisDark;
+        /// <summary>显示白方胜率底轨，持有当前租约取出的图集副本。</summary>
+        private Image _analysisLight;
         /// <summary>负责显示分析黑方标签的文字控件；负责显示分析白方标签的文字控件。</summary>
         private Text _analysisBlackLabel, _analysisWhiteLabel;
         /// <summary>保存分析补间动画的动画引用，供对战界面停止或替换本次播放。</summary>
@@ -40,82 +40,44 @@ namespace RevGame.Pvp
         internal bool AnalysisSkinPacked => _analysisLight.sprite != null && _analysisLight.sprite.packed;
 #endif
 
-        /// <summary>占用棋盘和按钮之间的留白，两色共用同一个九宫格进度条素材。</summary>
+        /// <summary>胜率游标跟随裁切边界，不单独启动动画。</summary>
+        private RectTransform _rateCursor;
+
+        /// <summary>直接绑定预制体上的分析条，在首帧交接时借用胜率图集。</summary>
         private void BindAnalysisHud()
         {
-            _analysisHud = AnalysisRect("winRate", transform, .21f, .101f, .79f, .146f);
-            _analysisHud.SetSiblingIndex(transform.Find("invite").GetSiblingIndex());
+            _analysisHud = (RectTransform)transform.Find("winRate");
             _analysisHudGroup = _analysisHud.gameObject.AddComponent<CanvasGroup>();
             _analysisHudGroup.blocksRaycasts = false;
-            RectTransform track = AnalysisRect("bar", _analysisHud, .20f, .22f, .80f, .78f);
-            _analysisLight = AnalysisSegment("whiteFill", track, new Color(1f, .98f, .88f));
-            _analysisBlackMask = AnalysisRect("blackMask", track, 0, 0, .5f, 1);
-            _analysisBlackMask.gameObject.AddComponent<RectMask2D>();
-            _analysisDark = AnalysisSegment("blackFill", _analysisBlackMask, new Color(.25f, .27f, .34f));
-            _analysisBlack = _analysisDark.rectTransform;
-            _analysisBlackLabel = AnalysisLabel("blackPercent", 0f, .19f);
-            _analysisWhiteLabel = AnalysisLabel("whitePercent", .81f, 1f);
+            var track = _analysisHud.Find("bar");
+            _rateCursor = (RectTransform)track.Find("cursor");
+            _analysisLight = track.Find("whiteFill").GetComponent<Image>();
+            // 预制体保留底轨用于编辑态预览。运行时只释放租约取出的副本，不能销毁源 Sprite。
+            _analysisLight.sprite = null;
+            _analysisBlackMask = (RectTransform)track.Find("blackMask");
+            _analysisBlack = (RectTransform)_analysisBlackMask.Find("blackFill");
+            _analysisBlackLabel = _analysisHud.Find("blackPercent").GetComponent<Text>();
+            _analysisWhiteLabel = _analysisHud.Find("whitePercent").GetComponent<Text>();
             ResetAnalysisHud();
         }
 
-        /// <summary>返回对战界面的分析矩形结果。</summary>
-        private static RectTransform AnalysisRect(string name, Transform parent, float xMin, float yMin, float xMax, float yMax)
-        {
-            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(xMin, yMin);
-            rect.anchorMax = new Vector2(xMax, yMax);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            return rect;
-        }
-
-        /// <summary>返回对战界面的分析分段结果。</summary>
-        private static Image AnalysisSegment(string name, Transform parent, Color color)
-        {
-            RectTransform rect = AnalysisRect(name, parent, 0, 0, 1, 1);
-            Image segment = rect.gameObject.AddComponent<Image>();
-            segment.type = Image.Type.Sliced;
-            segment.color = color;
-            segment.raycastTarget = false;
-            return segment;
-        }
-
-        /// <summary>入场只取一次打包 Sprite，双色条共享副本。离场先解绑再归还图集。</summary>
+        /// <summary>入场只取一次打包 Sprite，黑方使用预制体深色切片。离场先解绑再归还图集。</summary>
         private void BindAnalysisSkin(GameSpriteAtlasService.ScopedAtlasLease atlas)
         {
             ReleaseAnalysisSkin();
             Sprite skin = atlas.GetPackedSprite("PvpWinRateTrack");
             _analysisLight.sprite = skin;
-            _analysisDark.sprite = skin;
         }
 
         /// <summary>归还分析皮肤。</summary>
         private void ReleaseAnalysisSkin()
         {
             Sprite skin = _analysisLight.sprite;
-            _analysisLight.sprite = _analysisDark.sprite = null;
+            _analysisLight.sprite = null;
             if (skin != null)
             {
                 Destroy(skin);
             }
-        }
-
-        /// <summary>返回对战界面的分析标签结果。</summary>
-        private Text AnalysisLabel(string name, float xMin, float xMax)
-        {
-            RectTransform rect = AnalysisRect(name, _analysisHud, xMin, 0, xMax, 1);
-            Text label = rect.gameObject.AddComponent<Text>();
-            label.font = _black.font;
-            label.fontSize = 26;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = _black.color;
-            label.raycastTarget = false;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            label.verticalOverflow = VerticalWrapMode.Overflow;
-            var outline = rect.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(.13f, .09f, .07f, .96f);
-            outline.effectDistance = new Vector2(2, -2);
-            return label;
         }
 
         /// <summary>刷新分析局内信息栏。</summary>
@@ -154,6 +116,7 @@ namespace RevGame.Pvp
         private void RenderAnalysisRatio(float ratio)
         {
             _shownBlackRatio = ratio;
+            _rateCursor.anchoredPosition = new Vector2((ratio - .5f) * 648f, 0);
             _analysisBlackMask.anchorMax = new Vector2(ratio, 1);
             // 裁切边跟随比例移动，素材仍和底图一样宽，所以分界处不会出现两个圆角。
             _analysisBlack.anchorMax = new Vector2(ratio > 0 ? 1 / ratio : 1, 1);

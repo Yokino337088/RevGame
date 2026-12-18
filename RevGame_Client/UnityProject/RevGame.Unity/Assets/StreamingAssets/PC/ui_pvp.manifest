@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1960001990
+CRC: 1080901096
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 8abcfb3934274fb32cf921ce4943b2cf
+    Hash: 4e004f0c57be9dcf1c2bf4e5bebbc687
   TypeTreeHash:
     serializedVersion: 2
     Hash: 1120902c6b504bf2ffc144f48bdfad6a
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 8abcfb3934274fb32cf921ce4943b2cf
+    Hash: 4e004f0c57be9dcf1c2bf4e5bebbc687
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -89,8 +89,9 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab
 - Assets/GameRes/UI/Panel/Pvp/Menu/PvpAgentSettingsPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_yaya
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpagent
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_yaya
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

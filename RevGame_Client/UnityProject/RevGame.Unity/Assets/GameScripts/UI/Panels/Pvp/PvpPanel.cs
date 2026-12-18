@@ -38,7 +38,7 @@ namespace RevGame.Pvp
         private static readonly string[] BottomAnchorPaths =
         {
             "winRate", "controls/back", "controls/agent", "controls/agentSettings", "controls/toggleHints",
-            "controls/pass", "controls/resign", "controls/hint",
+            "controls/pass", "controls/pass", "controls/resign", "controls/hint",
             "tutorialControls/tutorialExit", "tutorialControls/tutorialRetry",
             "tutorialControls/tutorialPass", "tutorialControls/tutorialConfirmScore"
         };
@@ -61,11 +61,14 @@ namespace RevGame.Pvp
         /// <summary>绑定结果底色和联机邀请小窗，再读取设计坐标和全屏背景路径。</summary>
         protected override void OnBindView()
         {
-            RevGame.UI.ButtonFeedback.Attach(transform, "controls/resign", "controls/hint", "controls/toggleHints",
+            RevGame.UI.ButtonFeedback.Attach(transform, "controls/pass", "controls/resign", "controls/hint", "controls/toggleHints",
                 "scoring/resume", "result/replayPrevious", "result/replayNext", "result/replayExit", "result/newGame",
                 "controls/back", "controls/agentSettings", "controls/agent");
             GameMobileLayout.UseBlackBackdrop(_defeat.transform.Find("backdrop").GetComponent<Image>());
             BindOutcomeTitle();
+            _leftSeat = new SeatDisplay(transform.Find("top/leftSeat"));
+            _rightSeat = new SeatDisplay(transform.Find("top/rightSeat"));
+            _rail = transform.Find("controls/rail").gameObject;
             BindAnalysisHud();
             BindTutorialHud();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -455,6 +458,7 @@ namespace RevGame.Pvp
         {
             if (_battleVisible && Menu == "Tutorial" && Service.Tutorial != null)
             {
+                ShowSeats(false);
                 RefreshTutorialHud(Service.Tutorial);
                 return;
             }
@@ -490,8 +494,21 @@ namespace RevGame.Pvp
             Show(_toggleHints.gameObject, hasGame);
             Show(_reconnect.gameObject, room.ShowReconnect);
             _back.interactable = room.Allows(PvpRoomAction.Leave);
+            ShowSeats(true);
+            Show(_rail, playing || expanding);
+            if (hasGame)
+            {
+                var turn = service.DisplayCore.Turn;
+                _leftSeat.Paint(room.BlackName, room.BlackText, !finished && turn == GoSide.Black);
+                _rightSeat.Paint(room.WhiteName, room.WhiteText, !finished && turn == GoSide.White);
+            }
+            Alternate(_toggleHints, !service.HintsVisible);
+            Alternate(_agent, service.AgentControlsHumanSeat);
+            Alternate(_hint, !_hint.interactable);
             _resign.interactable = room.Allows(PvpRoomAction.Resign);
             _hint.interactable = room.Allows(PvpRoomAction.Hint);
+            // 等待或非己方回合使用浅色禁用底，保持图标与文字对比度。
+            _hintLabel.color = _hint.interactable ? new Color32(255,249,223,255) : new Color32(80,111,100,255);
             Set(_hintLabel, room.HintLabel);
             Set(_toggleLabel, service.HintsVisible ? "隐藏辅助" : "显示辅助");
             Set(_scoringText, room.ResultText);
