@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3949029973
+CRC: 2928163304
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: dcecfe34bb851cde923bbf33159cf727
+    Hash: ba16cec49dc8039d25e1f0beeac2657d
   TypeTreeHash:
     serializedVersion: 2
-    Hash: b30fce1a9ad74efb72be6c308c56e365
+    Hash: b90360021f95c293bf3f1bef88434a62
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: dcecfe34bb851cde923bbf33159cf727
+    Hash: ba16cec49dc8039d25e1f0beeac2657d
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -17,6 +17,8 @@ ClassTypes:
 - Class: 28
   Script: {instanceID: 0}
 - Class: 48
+  Script: {instanceID: 0}
+- Class: 213
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
@@ -28,4 +30,5 @@ Assets:
 - Assets/GameRes/Material/Helper/HelperChapter06.mat
 - Assets/GameRes/ChapterBackground/Chapter06_Temple.png
 - Assets/GameShader/Board/Chapter06_Temple_SurfaceShader.shader
+- Assets/GameRes/Material/Board/Chapter06_Temple_Frames.png
 Dependencies: []
