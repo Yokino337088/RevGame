@@ -2,6 +2,7 @@
 Shader "RevGame/Board/Chapter01_Tutorial" { Properties {
  [PerRendererData] _BossPulse ("Boss技能格面脉冲", Float) = 0
  [PerRendererData] _BossTint ("Boss技能主色", Color) = (1,1,1,1)
+ [NoScaleOffset] _BoardFrames("棋盘光照双帧",2D)="black"{}
  [PerRendererData] _MainTex ("Sprite",2D)="white"{}
 _Color("Color",Color)=(1,1,1,1)
 _Tint("底色",Color)=(.65,.6,.8,1)
@@ -17,10 +18,15 @@ _RimStrength("格子边缘微光",Range(0,1))=.2
 _CellSize("格宽",Float)=1.15
 _Origin("棋盘原点",Float)=-5.175
 [HideInInspector] _PreviewTime("验收固定时间",Float)=-1 } SubShader { Tags { "Queue"="Transparent" "RenderType"="Transparent" "CanUseSpriteAtlas"="True" } Cull Off Lighting Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha Pass { CGPROGRAM
+#pragma multi_compile_local _ REVGAME_BOARD_LITE
+#pragma shader_feature_local _ REVGAME_BOARD_BAKE
 #pragma vertex vert
 #pragma fragment frag
 #include "BoardMagicCommon.cginc"
 float _NebulaStrength, _StarStrength, _StarDensity, _StarSize, _PatternScale, _RimStrength;
+#if defined(REVGAME_BOARD_LITE)
+fixed4 frag(v2f i):SV_Target { return bakedTile(i); }
+#else
 fixed4 frag(v2f i):SV_Target {
  float2 p=tileLocal(i.world); float t=clockTime();
  float2 drift=i.world*_PatternScale+float2(-t*.07,t*.025);
@@ -33,4 +39,5 @@ fixed4 frag(v2f i):SV_Target {
  float light=innerMask(p)*(glint*_StarStrength+cloud*_NebulaStrength)+rim(p)*_RimStrength;
  return finishTileShaded(i,light,(cloud-.5)*_NebulaStrength*.3);
 }
+#endif
 ENDCG } } }

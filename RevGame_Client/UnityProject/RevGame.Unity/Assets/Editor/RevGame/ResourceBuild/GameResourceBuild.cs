@@ -63,9 +63,15 @@ namespace RevGame.Editor
             EndlessPortalMaterial, EndlessPortalShader
         };
 
-        /// <summary>全幅 UI 贴图由对应面板包直接收集，图集工具既不收录，也不清空它们的独立包标记。</summary>
-        internal static bool IsStandaloneUiTexture(string path)
+        /// <summary>全幅 UI 和棋盘光照贴图由对应资源包直接收集，图集工具既不收录，也不清空它们的独立包标记。</summary>
+        internal static bool IsStandaloneTexture(string path)
         {
+            // 按世界坐标采样的光照图需要完整 UV，不能旋转、裁边或合并到 Sprite 图集。
+            if (path.StartsWith("Assets/GameRes/Material/Board/Chapter", StringComparison.Ordinal) &&
+                path.EndsWith("_Frames.png", StringComparison.Ordinal))
+            {
+                return true;
+            }
             return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
         }
 
@@ -366,6 +372,8 @@ namespace RevGame.Editor
                 string bundle = "background_" + name.ToLowerInvariant();
                 desired["Assets/GameShader/Board/" + name + "_SurfaceShader.shader"] = bundle;
                 desired["Assets/GameRes/Material/Board/" + name + "_Surface.mat"] = bundle;
+                // 光照数据与本章材质同包，不进入通用 Sprite 图集。
+                desired["Assets/GameRes/Material/Board/" + name + "_Frames.png"] = bundle;
             }
             desired["Assets/GameRes/Material/Board/PlacementMagic.mat"] = "material_board";
             // 棋盘深度材质按正式路径取得，Shader 沿已有 GameShader 规则归到共享 Shader 包。

@@ -2,6 +2,7 @@
 Shader "RevGame/Board/Chapter05_Ice" { Properties {
  [PerRendererData] _BossPulse ("Boss技能格面脉冲", Float) = 0
  [PerRendererData] _BossTint ("Boss技能主色", Color) = (1,1,1,1)
+ [NoScaleOffset] _BoardFrames("棋盘光照双帧",2D)="black"{}
  [PerRendererData] _MainTex ("Sprite",2D)="white"{}
 _Color("Color",Color)=(1,1,1,1)
 _Tint("底色",Color)=(.72,.82,.88,1)
@@ -27,11 +28,16 @@ _RimStrength("格子边缘微光",Range(0,1))=.25
 _CellSize("格宽",Float)=1.15
 _Origin("棋盘原点",Float)=-5.175
 [HideInInspector] _PreviewTime("验收固定时间",Float)=-1 } SubShader { Tags { "Queue"="Transparent" "RenderType"="Transparent" "CanUseSpriteAtlas"="True" } Cull Off Lighting Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha Pass { CGPROGRAM
+#pragma multi_compile_local _ REVGAME_BOARD_LITE
+#pragma shader_feature_local _ REVGAME_BOARD_BAKE
 #pragma vertex vert
 #pragma fragment frag
 #include "BoardMagicCommon.cginc"
 float _CrystalStrength, _GlintStrength, _GlintSpeed, _CrystalScale, _CrackStrength, _CrackWidth;
 float _FrostStrength, _FrostWidth, _FrostSpeed, _SnowStrength, _SnowDensity, _SnowSpeed, _SnowSize, _ColdShade, _IceContrast, _RimStrength;
+#if defined(REVGAME_BOARD_LITE)
+fixed4 frag(v2f i):SV_Target { return bakedTile(i); }
+#else
 fixed4 frag(v2f i):SV_Target {
  float2 p=tileLocal(i.world); float t=clockTime(); float2 id=tileId(i.world);
  float2 crystalLocal=p*_CrystalScale;
@@ -48,4 +54,5 @@ fixed4 frag(v2f i):SV_Target {
  float light=innerMask(p)*(crystal*(_CrystalStrength+_GlintStrength*sweep)+branch+snow*_SnowStrength)+frost*_FrostStrength+rim(p)*_RimStrength;
  return finishTileShaded(i,light,-_ColdShade+sweep*_IceContrast);
 }
+#endif
 ENDCG } } }

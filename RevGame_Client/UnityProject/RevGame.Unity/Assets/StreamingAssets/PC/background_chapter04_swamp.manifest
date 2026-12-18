@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4278780731
+CRC: 4226493465
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 8960061ccd18f2bc4629844a254e9e93
+    Hash: 481080535a30a4151efdb7fa95c3c7be
   TypeTreeHash:
     serializedVersion: 2
-    Hash: b30fce1a9ad74efb72be6c308c56e365
+    Hash: b90360021f95c293bf3f1bef88434a62
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 8960061ccd18f2bc4629844a254e9e93
+    Hash: 481080535a30a4151efdb7fa95c3c7be
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -18,9 +18,12 @@ ClassTypes:
   Script: {instanceID: 0}
 - Class: 48
   Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Helper/HelperChapter04.mat
+- Assets/GameRes/Material/Board/Chapter04_Swamp_Frames.png
 - Assets/GameShader/Helper/HelperChapter04_Shader.shader
 - Assets/GameRes/Material/Board/Chapter04_Swamp_Surface.mat
 - Assets/GameRes/ChapterBackground/Chapter04_SwampNoise.png

@@ -125,7 +125,7 @@ namespace RevGame.Editor
                 string path = AssetDatabase.GUIDToAssetPath(guid);
 
                 // 全幅背景及数据遮罩由面板分包配方管理，图集只清理普通闲置源图的标记。
-                if (!GameResourceBuild.IsStandaloneUiTexture(path) && !usedSources.Contains(path))
+                if (!GameResourceBuild.IsStandaloneTexture(path) && !usedSources.Contains(path))
                 {
                     GameResourceBuild.SetBundleIfChanged(AssetImporter.GetAtPath(path), string.Empty);
                 }
@@ -161,8 +161,8 @@ namespace RevGame.Editor
                     && !p.StartsWith("Assets/GameRes/HelperTextures/", StringComparison.Ordinal)
                     // 大厅小屋原画和RGB遮罩由专用Shader采样完整UV，非Sprite，随lobby_cottage独立包交付。
                     && !p.StartsWith("Assets/GameRes/Lobby/", StringComparison.Ordinal)
-                    // 加载和选关的全幅图由专用材质采样，保持独立纹理及原有的面板包。
-                    && !GameResourceBuild.IsStandaloneUiTexture(p)
+                    // 加载、选关与棋盘的全幅图由专用材质采样，保持独立纹理及原有的面板包。
+                    && !GameResourceBuild.IsStandaloneTexture(p)
                     // 主将材质按八列六行的完整坐标读取逐帧表面数据；只将普通 Sprite 编入图集。
                     && p != GameBossShowcaseBuild.MaskPath
                     && p != GameBossShowcaseBuild.FieldPath

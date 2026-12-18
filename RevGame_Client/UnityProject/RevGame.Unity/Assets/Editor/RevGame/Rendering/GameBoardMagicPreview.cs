@@ -18,14 +18,140 @@ namespace RevGame.Editor
         {
             new[] { "_NebulaStrength", "_StarStrength", "_RimStrength" },
             new[] { "_SunlightStrength", "_DappleStrength", "_FireflyStrength", "_RimStrength" },
-            new[] { "_WaveStrength", "_CausticStrength", "_ReflectionStrength", "_RippleStrength", "_RimStrength" },
+            new[] { "_SoftLight", "_SoftShade", "_RimStrength" },
             new[] { "_MudStrength", "_MudContrast", "_EddyStrength", "_BubbleStrength", "_RimStrength" },
             new[] { "_CrystalStrength", "_GlintStrength", "_CrackStrength", "_FrostStrength", "_SnowStrength", "_ColdShade", "_IceContrast", "_RimStrength" },
             new[] { "_RayStrength", "_HaloStrength", "_DiamondStrength", "_ShaftStrength", "_LightContrast", "_RimStrength", "_RimPulse" }
         };
         private const int Size = 960;
 
+        /// <summary>每格 96 像素，整盘 RGBA32 约 2.85 MiB。只给当前章保留一张图。</summary>
+        private const int Resolution = 864;
+
+        /// <summary>在编辑态按实际战斗变体烘焙，临时渲染资源由本次请求持有。</summary>
+        public static string Bake()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                throw new InvalidOperationException("只允许编辑态重烘棋盘");
+            }
+            bool asyncCompilation = ShaderUtil.allowAsyncCompilation;
+            bool srgb = GL.sRGBWrite;
+            RenderTexture previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(Resolution, Resolution, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var pixels = new Texture2D(Resolution, Resolution, TextureFormat.RGBA32, false, true);
+            try
+            {
+                ShaderUtil.allowAsyncCompilation = false;
+                foreach (string name in Names)
+                {
+                    BakeChapter(name, target, pixels);
+                }
+                AssetDatabase.SaveAssets();
+                GL.sRGBWrite = srgb;
+                return CaptureBoard(true);
+            }
+            finally
+            {
+                ShaderUtil.allowAsyncCompilation = asyncCompilation;
+                GL.sRGBWrite = srgb;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.DestroyImmediate(pixels);
+            }
+        }
+
+        /// <summary>第四章只保留实战底层。编辑器的完整特效仍供调参预览。</summary>
+        private static void UseBattlePattern(Material material, string name)
+        {
+            if (name == "Chapter04_Swamp")
+            {
+                material.EnableKeyword("REVGAME_SWAMP_BOARD_BASE");
+            }
+        }
+
+        /// <summary>一次读回一组线性光照，保持行序与世界坐标从下到上一致。</summary>
+        private static Color32[] Sample(Material material, RenderTexture target, Texture2D pixels, float seconds)
+        {
+            material.SetFloat("_PreviewTime", seconds);
+            GL.sRGBWrite = false;
+            Graphics.Blit(Texture2D.whiteTexture, target, material, 0);
+            RenderTexture.active = target;
+            pixels.ReadPixels(new Rect(0, 0, Resolution, Resolution), 0, 0);
+            return pixels.GetPixels32();
+        }
+
+        /// <summary>两次采样合并成一张独立 Sprite。透明通道存数据，禁止透明扩边和有损压缩。</summary>
+        private static void BakeChapter(string name, RenderTexture target, Texture2D pixels)
+        {
+            string prefix = "Assets/GameRes/Material/Board/" + name;
+            var asset = AssetDatabase.LoadAssetAtPath<Material>(prefix + "_Surface.mat");
+            var source = new Material(asset);
+            string path = prefix + "_Frames.png";
+            try
+            {
+                UseBattlePattern(source, name);
+                source.EnableKeyword("REVGAME_BOARD_BAKE");
+                Color32[] first = Sample(source, target, pixels, 0);
+                Color32[] last = Sample(source, target, pixels, 4);
+                if (ShaderUtil.ShaderHasError(source.shader) || Difference(first, last) < .00001)
+                {
+                    throw new InvalidOperationException("烘焙失败或没有动态差异：" + name);
+                }
+                for (int i = 0; i < first.Length; i++)
+                {
+                    first[i].b = last[i].r;
+                    first[i].a = last[i].g;
+                }
+                pixels.SetPixels32(first);
+                File.WriteAllBytes(path, pixels.EncodeToPNG());
+            }
+            finally
+            {
+                Object.DestroyImmediate(source);
+            }
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.sRGBTexture = false;
+            importer.alphaIsTransparency = false;
+            importer.mipmapEnabled = false;
+            importer.isReadable = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            settings.spriteGenerateFallbackPhysicsShape = false;
+            importer.SetTextureSettings(settings);
+            importer.assetBundleName = "background_" + name.ToLowerInvariant();
+            importer.SaveAndReimport();
+            var frame = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (frame == null || frame.texture.width != Resolution || frame.texture.height != Resolution)
+            {
+                throw new InvalidOperationException("检查棋盘光照图尺寸：" + path);
+            }
+            // Sprite.texture 可能是编辑器的临时打包页，必须绑定源文件的持久化 Texture2D。
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture == null || !EditorUtility.IsPersistent(texture))
+            {
+                throw new InvalidOperationException("格面贴图缺少持久化引用：" + path);
+            }
+            asset.SetTexture("_BoardFrames", texture);
+            EditorUtility.SetDirty(asset);
+        }
+
+        /// <summary>普通预览保留原始调参路径。</summary>
         public static string Capture()
+        {
+            return CaptureBoard(false);
+        }
+
+        /// <summary>同相机、相同格面、同一落点帧比较两条路径。只在重烘时额外测量。</summary>
+        private static string CaptureBoard(bool compare)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -128,10 +254,28 @@ namespace RevGame.Editor
                         }
                     }
 
+                    if (compare)
+                    {
+                        UseBattlePattern(surface, name);
+                        string prefix = folder + "/" + name;
+                        var before = Render(camera, target, readback, surface, placement, 0, prefix + "_source.png");
+                        var end = Render(camera, target, readback, surface, placement, 4, null);
+                        surface.EnableKeyword("REVGAME_BOARD_LITE");
+                        var after = Render(camera, target, readback, surface, placement, 0, prefix + "_lite.png");
+                        var last = Render(camera, target, readback, surface, placement, 4, prefix + "_lite4.png");
+                        Render(camera, target, readback, surface, placement, 2, prefix + "_mid.png");
+                        double error = Math.Max(Difference(before, after), Difference(end, last));
+                        if (error > .012 || Difference(after, last) < .0003)
+                        {
+                            throw new InvalidOperationException("格面端点或动态不符：" + name + " / " + error + " / " + Difference(after, last));
+                        }
+                        results[chapter] = name + " 端点误差=" + error.ToString("F5") +
+                            " 动态=" + Difference(after, last).ToString("F5") + " " + CompareCost(camera, target, readback, surface);
+                    }
                     Object.DestroyImmediate(surface);
                     surface = null;
                 }
-                return "真实格子离屏预览：" + folder + "；六章" + controlCount + "项材质强度调节均改变GPU输出；四秒格面差异 " + string.Join(", ", results);
+                return "真实格子离屏预览：" + folder + "；六章" + controlCount + "项材质强度调节均改变GPU输出；格面数据 " + string.Join(", ", results);
             }
             finally
             {
@@ -157,6 +301,47 @@ namespace RevGame.Editor
                 EditorSceneManager.ClosePreviewScene(scene);
             }
         }
+        /// <summary>交替顺序预热再测中位数。包含相机提交与读回等待，仅用于同机相对比较。</summary>
+        private static string CompareCost(Camera camera, RenderTexture target, Texture2D pixels, Material surface)
+        {
+            var old = new double[9];
+            var lite = new double[9];
+            for (int pair = -1; pair < old.Length; pair++)
+            {
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    bool baked = ((pair + pass) & 1) == 0;
+                    if (baked)
+                    {
+                        surface.EnableKeyword("REVGAME_BOARD_LITE");
+                    }
+                    else
+                    {
+                        surface.DisableKeyword("REVGAME_BOARD_LITE");
+                    }
+                    camera.Render();
+                    RenderTexture.active = target;
+                    pixels.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    for (int frame = 0; frame < 8; frame++)
+                    {
+                        camera.Render();
+                    }
+                    RenderTexture.active = target;
+                    pixels.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                    timer.Stop();
+                    if (pair >= 0)
+                    {
+                        (baked ? lite : old)[pair] = timer.Elapsed.TotalMilliseconds / 8;
+                    }
+                }
+            }
+            Array.Sort(old);
+            Array.Sort(lite);
+            return "离屏中位毫秒 " + old[4].ToString("F3") + " -> " + lite[4].ToString("F3");
+        }
+
+        /// <summary>固定落点时钟，读取同一相机的完整画面。</summary>
         private static Color32[] Render(Camera camera, RenderTexture target, Texture2D readback, Material surface, Material placement, float seconds, string path)
         {
             surface.SetFloat("_PreviewTime", seconds);

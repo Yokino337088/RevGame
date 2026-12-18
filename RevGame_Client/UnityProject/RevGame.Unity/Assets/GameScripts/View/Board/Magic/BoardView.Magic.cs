@@ -155,6 +155,11 @@ namespace RevGame.View
         internal static Material CreateChapterSurfaceMaterial(Material material, int chapter)
         {
             var nextOwned = new Material(material);
+            // 双帧图由章节材质和背景包持有。旧包或缺图沿用程序纹样，不额外持有纹理租约。
+            if (material.HasProperty("_BoardFrames") && material.GetTexture("_BoardFrames") != null)
+            {
+                nextOwned.EnableKeyword("REVGAME_BOARD_LITE");
+            }
             if (chapter == 4)
             {
                 // 格线也使用材质的整体发光倍率。只关泥流亮纹、泥涡和气泡，保留格线、底色起伏与 Boss 脉冲。

@@ -23,12 +23,17 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BoardFrames:
+        m_Texture: {fileID: 2800000, guid: 2e9ddd4e0822dcc4fbbde63cb278975f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BossPulse: 0
     - _CausticStrength: 0.513
     - _CellSize: 1.15
     - _Origin: -5.1749997
@@ -37,10 +42,13 @@ Material:
     - _ReflectionStrength: 0.016
     - _RimStrength: 1
     - _RippleStrength: 0.494
+    - _SoftLight: 0.16
+    - _SoftShade: 0.24
     - _Speed: 0.7
     - _Strength: 0.35
     - _WaveStrength: 1
     m_Colors:
+    - _BossTint: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Glow: {r: 0.34, g: 0.85, b: 1, a: 1}
     - _Tint: {r: 0.48, g: 0.65, b: 0.78, a: 1}

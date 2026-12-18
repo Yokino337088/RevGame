@@ -23,12 +23,17 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BoardFrames:
+        m_Texture: {fileID: 2800000, guid: d02c326def6fcde4ab23caf3c7e79222, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BossPulse: 0
     - _CellSize: 1.15
     - _NebulaStrength: 0.513
     - _Origin: -5.1749997
@@ -41,6 +46,7 @@ Material:
     - _StarStrength: 1.34
     - _Strength: 1
     m_Colors:
+    - _BossTint: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Glow: {r: 0.68, g: 0.49, b: 1, a: 1}
     - _Tint: {r: 0.62, g: 0.57, b: 0.76, a: 1}

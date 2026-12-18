@@ -35,6 +35,21 @@ namespace RevGame.Editor
             }
         }
 
+        /// <summary>固定六章原材质离屏烘焙，并在预览场景比较真实棋格。</summary>
+        [RevAutomationAction("game.board-magic.bake", Environment = "edit", Keys = new string[0], Description = "重烘六章格面双帧并对照原版")]
+        public static object Bake(RevAutomationRequest request)
+        {
+            Type type = Type.GetType("RevGame.Editor.GameBoardMagicPreview, Assembly-CSharp-Editor", true);
+            try
+            {
+                return new Result { text = (string)type.GetMethod("Bake").Invoke(null, null) };
+            }
+            catch (System.Reflection.TargetInvocationException error)
+            {
+                throw error.InnerException ?? error;
+            }
+        }
+
         [RevAutomationAction("game.board-magic.configure", Environment = "edit", Keys = new string[0], Description = "装配六章棋盘材质、绿色落点及眼睛序列帧并配置AB")]
         public static object Configure(RevAutomationRequest request)
         {

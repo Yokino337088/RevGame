@@ -23,34 +23,40 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BoardFrames:
+        m_Texture: {fileID: 2800000, guid: a70e083efc92a76418f40d998f203322, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BossPulse: 0
     - _CellSize: 1.15
-    - _Origin: -5.1749997
-    - _PreviewTime: -1
-    - _Speed: 0.68
-    - _Strength: 0.5
-    - _CrystalStrength: 0.33
-    - _GlintStrength: 0.53
-    - _GlintSpeed: 1
-    - _CrystalScale: 1
+    - _ColdShade: 0.15
     - _CrackStrength: 0.32
     - _CrackWidth: 0.004
+    - _CrystalScale: 1
+    - _CrystalStrength: 0.33
+    - _FrostSpeed: 1
     - _FrostStrength: 0.43
     - _FrostWidth: 0.18
-    - _FrostSpeed: 1
-    - _SnowStrength: 0.56
-    - _SnowDensity: 1
-    - _SnowSpeed: 1
-    - _SnowSize: 0.02
-    - _ColdShade: 0.15
+    - _GlintSpeed: 1
+    - _GlintStrength: 0.53
     - _IceContrast: 0.27
+    - _Origin: -5.1749997
+    - _PreviewTime: -1
     - _RimStrength: 0.25
+    - _SnowDensity: 1
+    - _SnowSize: 0.02
+    - _SnowSpeed: 1
+    - _SnowStrength: 0.56
+    - _Speed: 0.68
+    - _Strength: 0.5
     m_Colors:
+    - _BossTint: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Glow: {r: 0.7, g: 0.94, b: 1, a: 1}
     - _Tint: {r: 0.72, g: 0.82, b: 0.88, a: 1}

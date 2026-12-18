@@ -2,12 +2,25 @@
 // 世界坐标转棋格坐标，不把Sprite Atlas UV当作0~1；图集采样仍使用Unity传入的原UV。
 #include "UnityCG.cginc"
 struct appdata { float4 vertex:POSITION; float4 color:COLOR; float2 uv:TEXCOORD0; };
-struct v2f { float4 vertex:SV_POSITION; float4 color:COLOR; float2 uv:TEXCOORD0; float2 world:TEXCOORD1; };
+struct v2f { float4 vertex:SV_POSITION; float4 color:COLOR; float2 uv:TEXCOORD0; float2 world:TEXCOORD1;
+#if defined(REVGAME_BOARD_LITE)
+ float3 board:TEXCOORD2;
+#endif
+ };
 sampler2D _MainTex;
 fixed4 _Color, _Tint, _Glow, _BossTint;
 float _BossPulse;
 float _Strength, _Speed, _CellSize, _Origin, _PreviewTime;
-v2f vert(appdata v) { v2f o; o.vertex=UnityObjectToClipPos(v.vertex); o.world=mul(unity_ObjectToWorld,v.vertex).xy; o.uv=v.uv; o.color=v.color*_Color; return o; }
+v2f vert(appdata v) { v2f o; o.vertex=UnityObjectToClipPos(v.vertex); o.world=mul(unity_ObjectToWorld,v.vertex).xy; o.uv=v.uv; o.color=v.color*_Color;
+#if defined(REVGAME_BOARD_BAKE)
+ // 离屏四边形覆盖完整九路棋盘，纹样按原世界坐标取样。
+ o.world=_Origin+v.uv*(_CellSize*9.0);
+#elif defined(REVGAME_BOARD_LITE)
+ // 顶点计算棋盘坐标与八秒往返权重，不把图集 UV 当作整盘坐标。
+ float seconds=_PreviewTime>=0 ? _PreviewTime : _Time.y;
+ o.board=float3((o.world-_Origin)/(_CellSize*9.0),.5-.5*cos(seconds*.7853981634));
+#endif
+ return o; }
 float clockTime() { return (_PreviewTime >= 0 ? _PreviewTime : _Time.y)*_Speed; }
 float hash21(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
 // 平滑插值相邻随机值，得到没有固定条带方向的柔和云团；只供需要此形态的章节调用。
@@ -48,6 +61,10 @@ fixed4 finishTile(v2f i,float light) {
 }
 // 明暗起伏只作用于底色的小范围，棋子与格线始终保留足够对比度。
 fixed4 finishTileShaded(v2f i,float light,float shade) {
+#if defined(REVGAME_BOARD_BAKE)
+ // 绿色记录有符号明暗，保留原着色器的裁剪范围。
+ return float4(saturate(light),clamp(shade,-.7,1)*.5+.5,0,1);
+#endif
  fixed4 base=tex2D(_MainTex,i.uv)*i.color;
  base.rgb*= _Tint.rgb*(1+clamp(shade,-.7,1)*.18);
  base.rgb+=_Glow.rgb*saturate(light)*_Strength;
@@ -55,3 +72,16 @@ fixed4 finishTileShaded(v2f i,float light,float shade) {
  base.rgb=bossImpactColor(base.rgb,i.world);
  return base;
 }
+
+#if defined(REVGAME_BOARD_LITE)
+sampler2D _BoardFrames;
+// RG、BA 分别是两帧的亮纹和明暗；原格图继续承担图集、格线、顶点色与透明边缘。
+fixed4 bakedTile(v2f i) {
+ half4 frames=tex2D(_BoardFrames,i.board.xy);
+ half2 field=lerp(frames.rg,frames.ba,i.board.z);
+ fixed4 base=tex2D(_MainTex,i.uv)*i.color;
+ base.rgb=base.rgb*_Tint.rgb*(field.y*.36h+.82h)+_Glow.rgb*(field.x*_Strength);
+ base.rgb=bossImpactColor(base.rgb,i.world);
+ return base;
+}
+#endif

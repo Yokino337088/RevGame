@@ -2,6 +2,7 @@
 Shader "RevGame/Board/Chapter04_Swamp" { Properties {
  [PerRendererData] _BossPulse ("Boss技能格面脉冲", Float) = 0
  [PerRendererData] _BossTint ("Boss技能主色", Color) = (1,1,1,1)
+ [NoScaleOffset] _BoardFrames("棋盘光照双帧",2D)="black"{}
  [PerRendererData] _MainTex ("Sprite",2D)="white"{}
 _Color("Color",Color)=(1,1,1,1)
 _Tint("底色",Color)=(.65,.55,.4,1)
@@ -23,6 +24,8 @@ _RimStrength("格子边缘微光",Range(0,1))=.24
 _CellSize("格宽",Float)=1.15
 _Origin("棋盘原点",Float)=-5.175
 [HideInInspector] _PreviewTime("验收固定时间",Float)=-1 } SubShader { Tags { "Queue"="Transparent" "RenderType"="Transparent" "CanUseSpriteAtlas"="True" } Cull Off Lighting Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha Pass { CGPROGRAM
+#pragma multi_compile_local _ REVGAME_BOARD_LITE
+#pragma shader_feature_local _ REVGAME_BOARD_BAKE
 #pragma vertex vert
 #pragma fragment frag
 #pragma multi_compile_local_fragment _ REVGAME_SWAMP_BOARD_BASE
@@ -30,6 +33,9 @@ _Origin("棋盘原点",Float)=-5.175
 float _MudStrength, _MudContrast, _FlowSpeed, _FlowWarp, _PatternScale;
 float _EddyStrength, _EddyDensity, _BubbleStrength, _BubbleDensity, _BubbleSpeed, _BubbleSize, _RimStrength;
 // 普通战斗的遮挡和提示需要原贴图 alpha、格线、泥面起伏与 Boss 格纹。完整材质预览还可绘制泥涡和气泡。
+#if defined(REVGAME_BOARD_LITE)
+fixed4 frag(v2f i):SV_Target { return bakedTile(i); }
+#else
 fixed4 frag(v2f i):SV_Target {
  float2 p=tileLocal(i.world); float t=clockTime();
  // 图案密度只缩放泥流坐标，不改变棋格坐标，避免调材质时落子位置和格边发生偏移。
@@ -59,4 +65,5 @@ fixed4 frag(v2f i):SV_Target {
  #endif
  return finishTileShaded(i,light,mud*_MudContrast);
 }
+#endif
 ENDCG } } }
