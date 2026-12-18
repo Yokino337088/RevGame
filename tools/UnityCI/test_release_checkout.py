@@ -34,6 +34,19 @@ INPUTS = {
         Path(offline_delivery.__file__).resolve().relative_to(release.REPO).as_posix(),
         Path(offline_delivery.offline_bundle.__file__).resolve().relative_to(release.REPO).as_posix(),
     ],
+    # 决斗和围棋服务已独立检出；各自的编译入口、运行依赖与协议替身都要在工作区中可见。
+    ("policy", "duel-prediction"): [
+        "tools/DuelPredictionChecks/DuelPredictionChecks.csproj", "tools/DuelPredictionChecks/Program.cs",
+        f"{PROJECT}/Assets/GameScripts/Pvp/Core/GoCore.cs", f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
+        f"{PROJECT}/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll",
+    ],
+    ("policy", "pvp-service"): [
+        "tools/PvpServiceChecks/PvpServiceChecks.csproj", "tools/PvpServiceChecks/Stubs.cs",
+        f"{PROJECT}/Assets/GameScripts/Pvp/Agent/PvpAgentSettingsStore.cs",
+        f"{PROJECT}/Assets/GameScripts/Services/Pvp/PvpService.Duel.cs",
+        f"{PROJECT}/Assets/Revolution/Runtime/RevTask/RevTask.cs",
+        f"{PROJECT}/Assets/Revolution/Runtime/RevSave/RevFileSave.cs",
+    ],
     ("native-windows", "detect"): NATIVE,
     ("release-checks", "ci"): [*NATIVE, "tools/UnityCI/release_checks.py"],
     ("revolution-compatibility", "source"): [f"{PROJECT}/Assets/Revolution/PACKAGE_VERSION.txt"],

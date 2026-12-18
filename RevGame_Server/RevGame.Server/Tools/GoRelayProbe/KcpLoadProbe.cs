@@ -798,8 +798,12 @@ internal static class GoKcpLoadProbe
             try
             {
                 await WaitConnected(scene, restored);
-                await Hello(restored, token);
+                // 重启后的新连接必须先证明原房归属，再读取冻结座位；读取元数据不能启动对战。
+                await Hello(restored, "C1:" + token + handoffRoom);
                 await ReadRoom(restored, go.Sequence, go.StateHash.ToString());
+                using var cold = await AskDuel(restored, DuelAuthority.ColdStart);
+                Check(cold.ErrorCode == 0 && cold.DuelId == duelId && cold.InputAckSequence == inputSequence &&
+                    cold.PrepPhase == (int)DuelPrepPhase.Released && cold.Frames.Count == 0, "冷启动恢复原阵容和封口序号");
                 Check(restored.Room == handoffRoom && restored.Side == 1, "新会话恢复原决斗所属的房间和席位");
                 using var paused = await AskDuel(white, DuelAuthority.Read);
                 Check(paused.ReadyMask == 2 && paused.DuelId == duelId, "换连接使权威黑方重新等待 Ready");

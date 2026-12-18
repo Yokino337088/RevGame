@@ -14,6 +14,25 @@ namespace RevGame.Flow
     /// <summary>本部分集中实现游戏流程中的对战相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class GameFlow
     {
+        // 仅在首次大厅到围棋场景的过渡期间持有，不能在普通匹配里复用。
+        private ColdDuel _startupDuel;
+
+        // 让应用重启复用正式场景加载入口。没有可用凭据时照常进入大厅。
+        private bool TryResumeColdDuel()
+        {
+            if (RevServices.GetRequired<StoryProgress>().IsIsolated)
+            {
+                return false;
+            }
+            _startupDuel = PvpService.ReadColdDuel();
+            if (_startupDuel != null && EnterPvp("Entry"))
+            {
+                return true;
+            }
+            _startupDuel = null;
+            return false;
+        }
+
         // 围棋场景。决斗切场前在这里完成房间资格校验。
         public const string PvpSceneName = "PvpScene";
         // 独立决斗表现场景名，与编辑器构建列表保持一致。
@@ -271,9 +290,16 @@ namespace RevGame.Flow
                 view.AttachHud(hud);
                 service.MarkDuelSceneReady();
                 double deadline = Time.realtimeSinceStartupAsDouble + DuelPreparation.StageTimeoutMs / 1000.0;
+                int lastProgress = service.DuelSnapshot.Frame;
                 // 激活后仍保留原 Ready 屏障，直到双端场景对象已可用才移开遮挡。
                 while (!service.DuelBothReady && Preparing() && Time.realtimeSinceStartupAsDouble < deadline)
                 {
+                    // 长局复算按无进展时间超时。持续收到重复包不能借此无限延长加载。
+                    if (service.ColdRestored && service.DuelSnapshot.Frame > lastProgress)
+                    {
+                        lastProgress = service.DuelSnapshot.Frame;
+                        deadline = Time.realtimeSinceStartupAsDouble + DuelPreparation.StageTimeoutMs / 1000.0;
+                    }
                     await RevTask.Yield();
                 }
                 completed = service.DuelBothReady && Preparing();
@@ -428,7 +454,9 @@ namespace RevGame.Flow
             Report(.05f, "正在铺开九路棋盘…");
             await RevDataTableManager.LoadAsync<PvpRuleTable>();
             await RevDataTableManager.LoadAsync<PvpYayaLineTable>();
-            PvpConfig config = PvpConfig.Read(true);
+            ColdDuel startup = _startupDuel;
+            _startupDuel = null;
+            PvpConfig config = PvpConfig.Read(startup?.rookie ?? true);
             await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(new[] { "UIBattle", "UIMenus" });
             ThrowIfDisposed();
             var service = RevServices.GetRequired<PvpService>();
@@ -473,6 +501,10 @@ namespace RevGame.Flow
             RevUI.Close<LoadingPanel>();
             _loading = null;
             LastError = "";
+            if (startup != null)
+            {
+                service.StartColdDuel(startup);
+            }
         }
     }
 }

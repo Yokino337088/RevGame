@@ -80,7 +80,9 @@ public static class GoLobbyComponentSystem
         {
             // 32 字节随机值以十六进制编码，合法长度固定为 64 字符。
             bool handoff = request.ResumeToken.Length == 67 && request.ResumeToken.StartsWith("R1:", StringComparison.Ordinal);
-            string token = handoff ? request.ResumeToken[3..] : request.ResumeToken;
+            // 冷启动令牌附带原房间编号，先验证归属再解绑，旧记录不能接管另一场比赛。
+            bool cold = request.ResumeToken.Length is > 67 and <= 195 && request.ResumeToken.StartsWith("C1:", StringComparison.Ordinal);
+            string token = cold ? request.ResumeToken.Substring(3, 64) : handoff ? request.ResumeToken[3..] : request.ResumeToken;
             if (token.Length != 64)
             {
                 reason = "恢复令牌无效，请重新匹配。";
@@ -89,6 +91,14 @@ public static class GoLobbyComponentSystem
             if (!self.Players.TryGetValue(token, out player))
             {
                 reason = "恢复令牌已过期，请重新匹配。";
+                return 4;
+            }
+            if (cold && (player.Room == null || player.Room.ClosedAt != 0 || player.Room.Finished ||
+                player.Room.DuelId != request.ResumeToken[67..] || player.Room.RoomId != player.Room.DuelId ||
+                request.DuelFingerprint != RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint))
+            {
+                player = null;
+                reason = "原决斗已经结束或协议不匹配。";
                 return 4;
             }
             var proof = session.GetComponent<GoSessionComponent>();

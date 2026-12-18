@@ -453,7 +453,23 @@ namespace RevGame.Pvp
         {
             if (!_duelSceneReady)
             {
-                PollDuelPreparation();
+                // 新进程先拿冻结阵容，禁止普通准备消息在原生复算开始前抢先读历史。
+                if (_coldPending)
+                {
+                    if (!_resumePending && Connected && _server != null)
+                    {
+                        _resumePending = true;
+                        if (!_server.ExchangeDuel(DuelRequestFor(DuelAuthority.ColdStart), AcceptColdDuel))
+                        {
+                            _resumePending = false;
+                        }
+                    }
+                    return;
+                }
+                if (!_duelRecovering)
+                {
+                    PollDuelPreparation();
+                }
                 return;
             }
             if (Mode != PvpConnectionMode.Local)
@@ -690,6 +706,10 @@ namespace RevGame.Pvp
             if (operation == DuelAuthority.Input)
             {
                 DuelInputs.Prepare(request, input, now);
+                if ((input & ~3) != 0 && request.inputFrame > DuelInputs.Last)
+                {
+                    SaveColdDuel(request.inputFrame, input);
+                }
             }
             if (!extraRead)
             {
@@ -865,6 +885,10 @@ namespace RevGame.Pvp
                 // 非法包不能提前确认本端的对账样本。就绪掩码单调增加，避免迟到的早期回复清掉它。
                 ObserveDuelHashReceipt(reply, true);
                 _duelReadyMask |= reply.readyMask;
+                if (DuelBothReady && _journal == null)
+                {
+                    SaveColdDuel();
+                }
                 if (DuelBothReady && Mode != PvpConnectionMode.Local && DuelSnapshot.Result == 0)
                 {
                     _duelPacing.Observe(_clock.ElapsedMilliseconds, _duelWindow.ContiguousThrough);
@@ -939,6 +963,10 @@ namespace RevGame.Pvp
             }
             DuelSnapshot before = _duelPipe.Snapshot;
             _duelPipe.Append(frame, packed);
+            if (_duelPipe.Snapshot.Result != 0)
+            {
+                ForgetColdDuel();
+            }
             if (_acceptedReplayFrames.Count < DuelReplay.MaxRecordedFrames)
             {
                 _acceptedReplayFrames.Add(new DuelReplayFrame(packed, _duelPipe.Snapshot));
@@ -1049,6 +1077,8 @@ namespace RevGame.Pvp
         {
             // 先收回等待者的权限，再归还原生副本和准备数据。
             ++DuelGeneration;
+            _journal = null;
+            _journalFailed = _coldPending = ColdRestored = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             DuelLastAttackIntentForCheck = 0;
             DuelLastAttackIntentFrameForCheck = 0;

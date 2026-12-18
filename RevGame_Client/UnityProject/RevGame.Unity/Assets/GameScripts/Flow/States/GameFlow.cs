@@ -86,7 +86,11 @@ namespace RevGame.Flow
 
             if (!_disposed && string.IsNullOrEmpty(LastError))
             {
-                BeginIntroduction();
+                // 大厅交割完成后只检查一次。隔离会话不能读取玩家的真实凭据。
+                if (!TryResumeColdDuel())
+                {
+                    BeginIntroduction();
+                }
             }
         }
 

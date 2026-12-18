@@ -8,6 +8,7 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckColdStart();
         CheckResumeBoundary();
         CheckOrderedInputs();
         CheckRangeRepair();
@@ -22,7 +23,52 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>丢弃原客户端的内存。新内核从帧零复算，验证已收到未封口、已封口和过期输入。</summary>
+    private static void CheckColdStart()
+    {
+        const string id = "cold-start";
+        using var authority = new DuelAuthority(id);
+        ReadyBoth(authority);
+        int jump = (1 << DuelCorePipe.InputBits) | DuelCorePipe.Jump;
+        Exchange(authority, 1, DuelAuthority.Input, 1, sequence: 1, packed: jump);
+        for (int frame = 1; frame <= 70; frame++)
+        {
+            authority.AdvanceNetwork(frame * DuelConfig.FrameMs);
+        }
+        // 第二次输入已经进权威队列但没封帧。第三次只写到本地，模拟启动耗时已超过按钮期限。
+        Exchange(authority, 1, DuelAuthority.Input, 3501, sequence: 2, packed: (jump << DuelCorePipe.InputBits) | 4);
+        authority.DisconnectNetworkSeat(1);
+        authority.DisconnectNetworkSeat(1);
+        var meta = Exchange(authority, 1, DuelAuthority.ColdStart, 3600);
+        Check(meta.inputAckSequence == 1 && meta.pendingActionSequence == 2 &&
+            meta.preparation.phase == DuelPrepPhase.Released, "冷启动不能把收到当成封口");
+        var fresh = new DuelInputStream();
+        fresh.Restore(meta.inputAckSequence, meta.pendingActionSequence, new[] { 0, 1, 2, 3, 0 },
+            new[] { 0, 32, 4, 8, 0 }, new long[] { 0, 10, 20, 30, 0 }, 5000, 0);
+        Check(fresh.Last == 2 && fresh.Pending == 1, "已收攻击保序，过期未送招式不能重放");
+        using var core = new DuelCorePipe(id, meta.preparation.black, meta.preparation.white);
+        for (int i = 0; i < 3; i++)
+        {
+            var part = authority.Exchange(1, new DuelRequest { operation = DuelAuthority.Resume,
+                fingerprint = DuelAuthority.NetworkFingerprint, afterFrame = core.Snapshot.Frame,
+                hash = i == 0 ? 0 : core.Snapshot.Hash, input = 1, inputFrame = 2 }, 3700);
+            Check(part.error.Length == 0 && part.readyMask == (i == 2 ? 3 : 2), "冷启动按已执行帧分批核验");
+            foreach (int packed in part.frames)
+            {
+                core.Append(core.Snapshot.Frame + 1, packed);
+            }
+        }
+        Check(core.Snapshot.Hash == authority.Snapshot.Hash, "新内核从零恢复到冻结世界");
+        var packet = new DuelRequest();
+        fresh.Prepare(packet, 0, 1);
+        Exchange(authority, 1, DuelAuthority.Input, 3701, 70, packet.inputFrame, packet.input);
+        authority.AdvanceNetwork(3800);
+        var tail = Exchange(authority, 1, DuelAuthority.Read, 3800, 70);
+        Check(tail.frames.Length == 2 && tail.frames[0] == 4 && tail.frames[1] == 0,
+            "已收未封的攻击应执行一次，旧跳跃不重放");
     }
 
     /// <summary>从第 1 帧恢复到第 70 帧，跨两份历史确认；验证回执丢失和未封口的第二次输入。</summary>

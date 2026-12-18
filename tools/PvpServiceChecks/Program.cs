@@ -45,6 +45,20 @@ internal static class Program
         }
         await AgentChecks.Run();
         TacticalSearchChecks.Run();
+        // 使用测试进程的内存偏好和真实 Windows 凭据保护，检查重启记录能读回且可清除。
+        var ticket = new ColdDuel { token = new string('A', 64), endpoint = "127.0.0.1:24279",
+            room = "isolated", side = 1, saved = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            fingerprint = RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint };
+        try
+        {
+            RevGame.Pvp.Agent.PvpAgentSettingsStore.DuelRecord("save", UnityEngine.JsonUtility.ToJson(ticket));
+            Check(PvpService.ReadColdDuel()?.room == ticket.room, "冷启动独立凭据槽可读");
+        }
+        finally
+        {
+            RevGame.Pvp.Agent.PvpAgentSettingsStore.DuelRecord("clear");
+        }
+        Check(PvpService.ReadColdDuel() == null, "明确退房后凭据已清除");
         CheckExpansionThinking();
         CheckExpansionDirectionClicks();
         PvpService service = Local();

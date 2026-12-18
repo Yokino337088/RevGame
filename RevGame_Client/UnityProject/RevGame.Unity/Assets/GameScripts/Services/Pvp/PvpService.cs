@@ -563,6 +563,13 @@ namespace RevGame.Pvp
             }
 
             string roomId = state.RoomId ?? string.Empty;
+            if (_coldPending && (_journal == null || roomId != _journal.room || state.DuelId != roomId ||
+                state.MySide != _journal.side))
+            {
+                ForgetColdDuel();
+                OnNetworkError("原房间或席位已变化。");
+                return;
+            }
             if (_duelRecovering && (roomId != RoomId || state.DuelId != DuelId || state.MySide != (int)MySide))
             {
                 SetDuelError("重连房间、席位或决斗编号不匹配。");
@@ -1213,6 +1220,10 @@ namespace RevGame.Pvp
             {
                 ClearDuelUnsealedInput();
             }
+            if (_coldPending && string.IsNullOrEmpty(_server?.ResumeToken))
+            {
+                ForgetColdDuel();
+            }
             LastNetworkError = reason;
             RevLog.Warn("连接不可用：" + reason, "Pvp");
             if (_server != null)
@@ -1247,6 +1258,7 @@ namespace RevGame.Pvp
         /// <summary>返回对战会话的离开房间结果。</summary>
         public void LeaveRoom()
         {
+            ForgetColdDuel();
             if (_leaving)
             {
                 return;

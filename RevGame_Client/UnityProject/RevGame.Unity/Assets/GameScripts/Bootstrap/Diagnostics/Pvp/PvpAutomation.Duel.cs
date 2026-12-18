@@ -71,6 +71,7 @@ namespace RevGame.Pvp
                 ["received"] = received, ["backlog"] = Math.Max(0, received - executed),
                 ["missing"] = service.DuelMissingForCheck, ["outsideWindow"] = service.DuelOutsideWindowForCheck,
                 ["jitterMs"] = Math.Round(pacing.JitterMs, 1), ["silenceMs"] = pacing.SilenceMs, ["blocked"] = pacing.Blocked,
+                ["coldRestored"] = service.ColdRestored,
                 ["recovering"] = service.DuelRecovering, ["autoRetries"] = service.DuelRetries,
                 ["queuedButtons"] = service.DuelInputs.Count, ["pendingInputs"] = service.DuelInputs.Pending,
                 ["redundantCopies"] = service.DuelInputs.Copies, ["droppedButtons"] = service.DuelInputs.Dropped,
@@ -91,7 +92,7 @@ namespace RevGame.Pvp
             return $"决斗 {state["mode"]} 已见 {state["highestSeen"]}，执行 {state["executed"]}，显示 {state["sampled"]}，" +
                 $"连续 {state["received"]}，缺口 {state["missing"]}，积压 {state["backlog"]}，超窗 {state["outsideWindow"]}，" +
                 $"抖动 {state["jitterMs"]} ms，停滞 {state["silenceMs"]} ms，阻塞 {state["blocked"]}，" +
-                $"恢复中 {state["recovering"]}，重试 {state["autoRetries"]}，" +
+                $"冷启动 {state["coldRestored"]}，恢复中 {state["recovering"]}，重试 {state["autoRetries"]}，" +
                 $"待发 {state["queuedButtons"]}，待确认 {state["pendingInputs"]}，冗余 {state["redundantCopies"]}，" +
                 $"未送出 {state["droppedButtons"]}，序号 {state["lastSequence"]}，" +
                 $"提前输入 {state["earlyInputs"]}，连续换网 {state["continuousChanges"]}，" +

@@ -16,6 +16,17 @@ namespace RevGame.Pvp.Agent
         /// <summary>限制明文 JSON 和浏览器读回缓冲的字节数。</summary>
         private const int RecordSizeLimit = 16384;
 
+        // 复用平台保护实现，决斗独占固定槽，不与玩家的智能助手配置共用密钥别名或存储项。
+        internal static string DuelRecord(string operation, string json = "")
+        {
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
+            // 这两个平台的 Exchange 同步完成。浏览器的异步凭据入口不能在此阻塞等待。
+            return Exchange(operation, "RevGame.Duel.Resume.v1", json).GetAwaiter().GetResult();
+#else
+            return null;
+#endif
+        }
+
         /// <summary>三个平台共同使用的凭据内容，只在内存组装和解析。</summary>
         [Serializable]
         private sealed class Record

@@ -25,6 +25,8 @@ namespace RevGame.Pvp.Duel
         internal int Last { get; private set; }
         // 正在等待封帧确认的输入数。
         internal int Pending => Last - _acked;
+        // 首次发包前写入原始剩余期限，重启不会给旧按钮重新计时。
+        internal long HeadUntil => Count == 0 ? 0 : _queue[_head].Until;
         // 因过期或容量不足未能首次送出的按钮数。
         internal int Dropped { get; private set; }
         // 发送包中额外携带的历史字数量。
@@ -103,6 +105,30 @@ namespace RevGame.Pvp.Duel
             _acked = Math.Max(_acked, sequence);
         }
 
+        // 冷启动由服务器界定已经收到的范围。只补尚未收到且仍有效的按钮，方向不跨进程延续。
+        internal void Restore(int confirmed, int received, int[] ids, int[] words, long[] deadlines, long utc, long now)
+        {
+            if (confirmed < 0 || received < confirmed || received >= int.MaxValue || received - confirmed > Width ||
+                ids.Length != Width || words.Length != Width || deadlines.Length != Width)
+            {
+                throw new InvalidOperationException("决斗恢复输入边界无效。");
+            }
+            Last = _acked = confirmed;
+            for (int i = 1; i <= Width && confirmed < int.MaxValue - i; i++)
+            {
+                int id = confirmed + i;
+                int slot = id % Width;
+                long remain = deadlines[slot] - utc;
+                bool live = id > received && ids[slot] == id && remain > 0 && remain <= LifetimeMs &&
+                    DuelCorePipe.ValidInput(words[slot]) && (words[slot] & ~3) != 0;
+                _sent[slot] = live ? (words[slot], now + remain) : (Skip, now);
+                if (id <= received || live)
+                {
+                    Last = id;
+                }
+            }
+        }
+
         // 失焦只清未发按钮，已发部分仍须保持原序号直到确认。
         internal void ClearButtons()
         {
@@ -119,6 +145,9 @@ namespace RevGame.Pvp.Duel
         private int _received;
         // 本席确定输入格式后不能用单字绕开连续性检查。
         private bool _ordered;
+
+        // 服务器已经连续收到的最后一个序号，可能尚未执行。
+        internal int Received => _received;
 
         // 恢复时只沿用已封口序号。旧连接未封的部分由新链携带原序号补齐。
         internal void Resume(int sequence)

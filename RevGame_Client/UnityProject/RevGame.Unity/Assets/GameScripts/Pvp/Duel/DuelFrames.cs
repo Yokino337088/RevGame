@@ -100,11 +100,13 @@ namespace RevGame.Pvp.Duel
         /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
-        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x74000000 ^ DuelConfig.PickDurationMs;
+        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x75000000 ^ DuelConfig.PickDurationMs;
         // 只读补段用 input 表示请求长度，起点为 afterFrame 加一，不占用输入序号。
         public const int ReadRange = 10;
         // 同一进程恢复。afterFrame 和 hash 证明执行边界，input 与 inputFrame 是确认和发送序号。
         public const int Resume = 11;
+        // 冷启动只读冻结的阵容、封口序号和服务器已接收序号，不允许直接打开时钟。
+        public const int ColdStart = 12;
         // 带输入的补段把长度编码在操作号低位，双席命令、输入序号和指纹字段仍保持原义。
         internal const int RangeInputBase = 100;
         // 单次宿主更新最多补三个固定步长，防止暂停恢复后长时间占用主线程或 Gate。
@@ -142,6 +144,8 @@ namespace RevGame.Pvp.Duel
         private readonly DuelInputMailbox[] _sealedInputs = new DuelInputMailbox[2];
         // 丢失连接时冻结最后一次封帧的邮箱，重复断开不能用空邮箱覆盖它。
         private readonly DuelInputMailbox[] _resumeInputs = new DuelInputMailbox[2];
+        // 暂停时同时保留已验证但尚未消费的队尾。普通 Ready 明确放弃它。
+        private readonly DuelOrderedInputs?[] _frozen = new DuelOrderedInputs?[2];
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 按黑白座位统计通过核对的唯一对账样本，用于验证重试不会重复计数。
         private readonly int[] _hashReportsForCheck = new int[2];
@@ -208,8 +212,9 @@ namespace RevGame.Pvp.Duel
         {
             // 入参可能被传输层重用，归一化只用局部变量。拒绝越界长度和携带对账写入的只读请求。
             int operation = request?.operation ?? -1;
+            bool cold = _networked && operation == ColdStart;
             bool resume = _networked && operation == Resume;
-            if (resume)
+            if (resume || cold)
             {
                 operation = Read;
             }
@@ -236,6 +241,19 @@ namespace RevGame.Pvp.Duel
                 (!preparation && operation != Read && operation != Ready && operation != Input))
             {
                 return new DuelReply { error = "决斗协议或配置版本不一致。" };
+            }
+            if (cold)
+            {
+                // 只对原席位提供冻结数据。此包不含可执行帧，不能提交给正常的输入确认路径。
+                int index = side - 1;
+                var prep = _preparation.Read(now);
+                if (_frozen[index] == null || prep.phase != DuelPrepPhase.Released || Stopped ||
+                    (_readyMask & (1 << index)) != 0 || request.afterFrame != 0)
+                {
+                    return new DuelReply { id = Id, error = "原决斗已结束或没有冻结的座位。" };
+                }
+                return new DuelReply { id = Id, preparation = prep, inputAckSequence = _resumeInputs[index].Sequence,
+                    pendingActionSequence = _frozen[index]!.Received };
             }
             DuelPrepState? draft = null;
             if (Frame == 0 || preparation)
@@ -266,7 +284,7 @@ namespace RevGame.Pvp.Duel
                 int expected = request.afterFrame == 0 ? 0 : _frames[request.afterFrame - 1].Hash;
                 int accepted = _resumeInputs[seat].Sequence;
                 if (request.hashFrame != 0 || request.hash != expected || request.input < 0 ||
-                    request.input > accepted || request.inputFrame < accepted ||
+                    request.input > accepted || request.inputFrame < Math.Max(accepted, _frozen[seat]?.Received ?? 0) ||
                     request.inputFrame - request.input > DuelInputStream.Width)
                 {
                     return new DuelReply { id = Id, error = "决斗恢复帧指纹或输入序号不一致，请重新进入对局。" };
@@ -288,8 +306,16 @@ namespace RevGame.Pvp.Duel
                 if (resume && (_readyMask & bit) == 0)
                 {
                     _networkInputs[seat] = _sealedInputs[seat] = _resumeInputs[seat];
-                    _ordered[seat].Resume(_networkInputs[seat].Sequence);
+                    if (_frozen[seat] != null)
+                    {
+                        _ordered[seat] = _frozen[seat]!;
+                    }
+                    else
+                    {
+                        _ordered[seat].Resume(_networkInputs[seat].Sequence);
+                    }
                 }
+                _frozen[seat] = null;
                 _readyMask |= bit;
                 if (_networked && _readyMask == 3 && _nextSeal == 0)
                 {
@@ -394,6 +420,7 @@ namespace RevGame.Pvp.Duel
             if ((_readyMask & (1 << seat)) != 0)
             {
                 _resumeInputs[seat] = _sealedInputs[seat];
+                _frozen[seat] = _ordered[seat];
                 // 断线期间不能让旧方向持续跑动。已确认但仍待释放的招式保留原到期帧。
                 _resumeInputs[seat].RestoreDirection(0, Frame);
             }
