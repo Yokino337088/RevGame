@@ -16,7 +16,7 @@ namespace RevGame.Pvp.Duel
         public int afterFrame;
         // 联机时是本席本次连接的单调输入序号，本地人机时是下一逻辑帧号。afterFrame 独立用于补帧。
         public int inputFrame;
-        // 单席六位方向、招式和跳跃意图。
+        // 输入操作携带单席六位意图或最多五个连续六位字，其他操作沿用各自参数。
         public int input;
         // 附带的已执行样本帧号。0 表示本次不对账。
         public int hashFrame;
@@ -100,7 +100,7 @@ namespace RevGame.Pvp.Duel
         /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
-        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x72000000 ^ DuelConfig.PickDurationMs;
+        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x73000000 ^ DuelConfig.PickDurationMs;
         // 只读补段用 input 表示请求长度，起点为 afterFrame 加一，不占用输入序号。
         public const int ReadRange = 10;
         // 带输入的补段把长度编码在操作号低位，双席命令、输入序号和指纹字段仍保持原义。
@@ -121,6 +121,8 @@ namespace RevGame.Pvp.Duel
         private readonly bool _networked;
         // 黑白各有一个连接内的输入邮箱，随本局创建，断线时清除未执行意图。
         private readonly DuelInputMailbox[] _networkInputs = new DuelInputMailbox[2];
+        // 服务器和局域网共用按席隔离的接收窗口，在线换网不更换序号空间。
+        private readonly DuelOrderedInputs[] _ordered = { new DuelOrderedInputs(), new DuelOrderedInputs() };
         // 场景加载屏障，双席就绪前不接战斗意图。
         private int _readyMask;
         // 当前帧已经占用的输入槽位，独立于场景就绪。
@@ -269,14 +271,17 @@ namespace RevGame.Pvp.Duel
             }
             else if (operation == Input && _readyMask == 3 && Snapshot.Result == 0)
             {
-                if (!DuelCorePipe.ValidInput(request.input) || request.inputFrame < 1 ||
+                if ((!_networked && !DuelCorePipe.ValidInput(request.input)) || request.inputFrame < 1 ||
                     (!_networked && request.inputFrame > Frame + 1))
                 {
                     return new DuelReply { error = "决斗输入帧不在接收窗口。" };
                 }
                 if (_networked)
                 {
-                    _networkInputs[seat].Stage(request.inputFrame, request.input, Frame);
+                    if (!_ordered[seat].Offer(ref _networkInputs[seat], request.inputFrame, request.input, Frame))
+                    {
+                        return new DuelReply { id = Id, error = "决斗输入不连续或重发内容冲突。" };
+                    }
                 }
                 else if (request.inputFrame == Frame + 1 && (_inputMask & bit) == 0)
                 {
@@ -336,7 +341,8 @@ namespace RevGame.Pvp.Duel
             for (int i = 0; i < MaxCatchUpFrames && now >= _nextSeal && !Stopped; i++)
             {
                 DuelSnapshot before = Snapshot;
-                Seal(_networkInputs[0].Take(before, black: true), _networkInputs[1].Take(before, black: false));
+                Seal(_ordered[0].Take(ref _networkInputs[0], before, true),
+                    _ordered[1].Take(ref _networkInputs[1], before, false));
                 // Take 先消费按钮，Seal 成功后再发布回执。连续帧与回执由同一宿主线程按这个顺序写入。
                 _sealedInputs[0] = _networkInputs[0];
                 _sealedInputs[1] = _networkInputs[1];
@@ -362,6 +368,7 @@ namespace RevGame.Pvp.Duel
             int otherSequence = _networkInputs[other].Sequence;
             Array.Clear(_networkInputs, 0, _networkInputs.Length);
             _networkInputs[other].Sequence = otherSequence;
+            _ordered[side - 1] = new DuelOrderedInputs();
             _sealedInputs[side - 1] = default;
             // 未断线的席位保留序号水位。两边的旧招式都已取消，不能在重连就绪时从旧回执恢复。
             _sealedInputs[other].RestoreAction(0, 0, 0);

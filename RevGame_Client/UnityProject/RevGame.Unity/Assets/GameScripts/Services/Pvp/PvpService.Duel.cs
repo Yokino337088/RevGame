@@ -33,10 +33,8 @@ namespace RevGame.Pvp
         internal bool DuelReaderOnline => _server?.ReaderOnline == true;
         // 仅统计成功返回的辅助历史回复。
         internal int DuelReaderReplies => _server?.ReaderReplies ?? 0;
-        // 攻击点按尚未上行时的单调毫秒期限，防止断流导致执行帧不动时一直保留旧输入。
-        private long _duelActionDeadline;
-        // 跳跃单独计时，新攻击不能延长旧跳跃的有效期。
-        private long _duelJumpDeadline;
+        // 联机采集和重发只认这条输入流。在线切网保留，普通重连换代后重建。
+        internal DuelInputStream DuelInputs { get; private set; } = new DuelInputStream();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 开发态只读窗口指标，逻辑和表现的采样帧由各自的所有者报告。
         internal int DuelHighestSeenForCheck => _duelWindow.HighestSeen;
@@ -85,8 +83,6 @@ namespace RevGame.Pvp
         private int _duelIntent;
         // 当前锁定意图所属帧号，消费新帧后才换下一份。
         private int _duelIntentFrame;
-        // 当前连接已经提交的采样序号，与本机执行或显示到哪一帧无关。
-        private int _duelInputSequence;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 开发验收读取待发送输入、最近锁定的招式及过期帧，区分缓冲丢失与封帧失败。
         internal int DuelQueuedAttackForCheck => _duelQueuedAction;
@@ -281,18 +277,26 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            if (Mode != PvpConnectionMode.Local)
+            {
+                int buttons = (jump ? DuelCorePipe.Jump : 0) |
+                    (action >= 1 && action <= DuelCorePipe.MaxActionInput ? action << 2 : 0);
+                if (buttons != 0)
+                {
+                    DuelInputs.Push(buttons, _clock.ElapsedMilliseconds);
+                }
+                return;
+            }
             if (jump)
             {
                 // 触点可能位于两帧之间。本机可以等到允许起跳，联机由宿主按现有规则消费。
                 _duelQueuedJump = true;
                 _duelJumpLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, true);
-                _duelJumpDeadline = _clock.ElapsedMilliseconds + DuelAttackBufferFrames * DuelConfig.FrameMs;
             }
             if (action >= 1 && action <= DuelCorePipe.MaxActionInput)
             {
                 _duelQueuedAction = action;
                 _duelActionLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, false);
-                _duelActionDeadline = _clock.ElapsedMilliseconds + DuelAttackBufferFrames * DuelConfig.FrameMs;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 DuelAttackExpiredAtFrameForCheck = 0;
 #endif
@@ -321,12 +325,12 @@ namespace RevGame.Pvp
         // 失焦、掉线或退出时丢掉尚未锁定的按键和预测。已经上行的输入仍归权威决定，不会被本端撤销。
         internal void ClearDuelUnsealedInput()
         {
+            DuelInputs.ClearButtons();
             _duelDirection = 0;
             _duelQueuedAction = 0;
             _duelQueuedJump = false;
             _duelActionLastFrame = 0;
             _duelJumpLastFrame = 0;
-            _duelActionDeadline = _duelJumpDeadline = 0;
             _duelPrediction?.Suspend();
         }
 
@@ -347,7 +351,7 @@ namespace RevGame.Pvp
             }
             try
             {
-                return _duelPrediction.TrySample(PackDuelInput(_duelQueuedAction), deltaSeconds, out motion);
+                return _duelPrediction.TrySample(_duelDirection | DuelInputs.Peek(_clock.ElapsedMilliseconds), deltaSeconds, out motion);
             }
             catch (Exception error)
             {
@@ -356,10 +360,14 @@ namespace RevGame.Pvp
             }
         }
 
-        // 把本机方向和仍未送出的点按组成一个输入字。发包和即刻预测使用同一格式。
-        private int PackDuelInput(int action)
+        // 触控回调立即保留点按，方向仍由 Update 采样，避免同一画面多次按下互相覆盖。
+        internal void QueueNetworkPress(int action)
         {
-            return _duelDirection | (action << 2) | (_duelQueuedJump ? DuelCorePipe.Jump : 0);
+            if (Mode != PvpConnectionMode.Local && Connected && DuelBothReady && DuelSnapshot.Result == 0 &&
+                action >= 0 && action <= DuelCorePipe.MaxActionInput)
+            {
+                DuelInputs.Push(action == 0 ? DuelCorePipe.Jump : action << 2, _clock.ElapsedMilliseconds);
+            }
         }
 
         // 下一帧若会结束恢复期，就允许带上缓存的攻击意图。是否成功出招仍由原生内核决定。
@@ -538,6 +546,7 @@ namespace RevGame.Pvp
                 if (_server.RequireRouteReady)
                 {
                     _server.RequireRouteReady = false;
+                    DuelInputs = new DuelInputStream();
                     _duelReadyMask = 0;
                     ClearDuelUnsealedInput();
                     return;
@@ -556,17 +565,10 @@ namespace RevGame.Pvp
                 _server.FetchRange(read, AcceptDuelReply);
                 DuelRangeRequests++;
             }
-            // 先剔除过期按钮，随后让新操作抢在只读预取前发送。没有输入变化时不提高心跳频率。
-            if (now > _duelActionDeadline)
-            {
-                _duelQueuedAction = 0;
-            }
-            if (now > _duelJumpDeadline)
-            {
-                _duelQueuedJump = false;
-            }
-            bool early = seconds < _duelNextSend && !finished && DuelBothReady &&
-                _duelPacing.CanSendEarly(now, PackDuelInput(_duelQueuedAction));
+            // 满窗时只重发原序号。未送的新按钮留在队首，等回执腾出位置。
+            int sampled = _duelDirection | DuelInputs.Peek(now);
+            bool early = seconds < _duelNextSend && !finished && DuelBothReady && DuelInputs.Pending < DuelInputStream.Width &&
+                _duelPacing.CanSendEarly(now, sampled);
             bool extraRead = !early && seconds < _duelNextSend && repair && _duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now) &&
                 (Mode == PvpConnectionMode.Server ? _server?.CanPrefetchDuel == true : Lan?.CanPrefetchDuel == true);
             if ((seconds < _duelNextSend && !extraRead && !early) || (finished &&
@@ -580,12 +582,12 @@ namespace RevGame.Pvp
             int input = 0;
             if (operation == DuelAuthority.Input)
             {
-                if (_duelInputSequence == int.MaxValue - 1)
+                if (DuelInputs.Last == int.MaxValue - 1)
                 {
                     SetDuelError("本次连接的决斗输入序号已耗尽。");
                     return;
                 }
-                input = PackDuelInput(_duelQueuedAction);
+                input = sampled;
                 if (_duelAuthority == null && (!repair || !_duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now)) &&
                     _duelPacing.DeferHeartbeat(now, input))
                 {
@@ -595,8 +597,7 @@ namespace RevGame.Pvp
             var request = DuelRequestFor(operation);
             if (operation == DuelAuthority.Input)
             {
-                request.inputFrame = _duelInputSequence + 1;
-                request.input = input;
+                DuelInputs.Prepare(request, input, now);
             }
             if (!extraRead)
             {
@@ -651,12 +652,10 @@ namespace RevGame.Pvp
             {
                 _duelHashNextSend = seconds + DuelHashRetrySeconds;
             }
-            if (operation == DuelAuthority.Input)
+            // 重发只修复网络历史，不能再向预测世界注入一次相同的跳跃或招式。
+            if (operation == DuelAuthority.Input && DuelInputs.Commit(request.inputFrame, input, now))
             {
-                _duelInputSequence = request.inputFrame;
-                _duelPrediction?.RecordSent(request.inputFrame, request.input);
-                _duelQueuedAction = 0;
-                _duelQueuedJump = false;
+                _duelPrediction?.RecordSent(request.inputFrame, input);
             }
         }
 
@@ -825,6 +824,11 @@ namespace RevGame.Pvp
                     _duelPrediction?.PauseMotion();
                     return;
                 }
+                // 发送确认独立于预测开关。只有已执行同号权威回执能释放重发窗口。
+                if (tail != null && tail.inputAckFrame > 0 && tail.inputAckFrame == DuelSnapshot.Frame)
+                {
+                    DuelInputs.Confirm(tail.inputAckSequence);
+                }
                 RebaseDuelPrediction(tail, current);
             }
             catch (Exception error)
@@ -877,7 +881,7 @@ namespace RevGame.Pvp
             }
             try
             {
-                if (reply.inputAckSequence > _duelInputSequence)
+                if (reply.inputAckSequence > DuelInputs.Last)
                 {
                     throw new InvalidOperationException("决斗回执超出了本端已发送的输入序号。");
                 }
@@ -987,7 +991,7 @@ namespace RevGame.Pvp
             ClearDuelUnsealedInput();
             _duelIntent = 0;
             _duelIntentFrame = 0;
-            _duelInputSequence = 0;
+            DuelInputs = new DuelInputStream();
             _duelNextSend = 0;
             _duelHashPending.Clear();
             _duelHashNextSend = 0;

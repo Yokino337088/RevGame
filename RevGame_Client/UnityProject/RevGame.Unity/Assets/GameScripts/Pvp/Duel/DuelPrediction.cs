@@ -207,12 +207,23 @@ namespace RevGame.Pvp.Duel
             for (int step = 1; step <= MaxLead; step++)
             {
                 int frame = _anchor.Frame + step;
+                // 与权威的逐步消费顺序一致，不能在一次重演中用后一个招式覆盖前一个。
+                bool used = false;
                 while (pendingIndex < _count && Math.Min(limit, _pending[pendingIndex].Frame) <= frame)
                 {
-                    PendingInput input = _pending[pendingIndex++];
+                    PendingInput input = _pending[pendingIndex];
+                    if (input.Sequence > local.Sequence && (input.Packed & ~3) != 0)
+                    {
+                        if (used || local.ActionSequence != 0)
+                        {
+                            break;
+                        }
+                        used = true;
+                    }
+                    pendingIndex++;
                     local.Stage(input.Sequence, input.Packed, frame - 1);
                 }
-                if (frame == previewFrame)
+                if (frame >= previewFrame && pendingIndex == _count && !used && local.ActionSequence == 0)
                 {
                     // 预览没有真实序号，用只在本次重演有效的最大值。它不会进入日志或网络。
                     local.Stage(int.MaxValue, _preview, frame - 1);

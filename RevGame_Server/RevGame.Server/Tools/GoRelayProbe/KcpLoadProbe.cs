@@ -736,7 +736,9 @@ internal static class GoKcpLoadProbe
             int matchedFrame = 0;
             int samples = 0;
             int inputSequence = 1;
-            using (var jump = await AskDuel(black, DuelAuthority.Input, inputSequence: inputSequence, input: 2 | DuelCorePipe.Jump))
+            // 单字冗余包的第六位为结束标记，换网后带原序号重发同一包。
+            int jumpWord = (1 << DuelCorePipe.InputBits) | 2 | DuelCorePipe.Jump;
+            using (var jump = await AskDuel(black, DuelAuthority.Input, inputSequence: inputSequence, input: jumpWord))
             {
                 Check(jump.ErrorCode == 0, "首席可独立提交一次跳跃点按");
             }
@@ -778,11 +780,13 @@ internal static class GoKcpLoadProbe
                 Check(proof.ErrorCode == 0 && proof.Reason == "route-v1", "候选取得在线接续资格");
                 reader.Room = handoffRoom;
                 await Hello(reader, "R1:" + token);
-                using var before = await AskDuel(reader, DuelAuthority.Read);
+                using var before = await AskDuel(reader, DuelAuthority.Input, inputSequence: inputSequence, input: jumpWord);
+                Check(before.ErrorCode == 0, "换网后同序号重发应被幂等接纳");
                 await scene.TimerComponent.Net.WaitAsync(3 * DuelConfig.FrameMs);
                 using var after = await AskDuel(white, DuelAuthority.Read);
                 Check(before.ReadyMask == 3 && before.InputAckSequence == inputSequence &&
-                    after.ReadyMask == 3 && after.Frames.Count > before.Frames.Count,
+                    after.ReadyMask == 3 && after.Frames.Count > before.Frames.Count &&
+                    after.Frames.Count(word => (word & DuelCorePipe.Jump) != 0) == 1,
                     "在线换网应保留输入序号并继续封帧");
             }
             finally

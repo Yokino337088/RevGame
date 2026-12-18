@@ -8,6 +8,7 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckOrderedInputs();
         CheckRangeRepair();
         CheckReceiveWindow();
         CheckNetworkPacing();
@@ -20,7 +21,55 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>模拟旧链丢包、新链携带旧输入、重复回执和连续点按，核对实际封口次序。</summary>
+    private static void CheckOrderedInputs()
+    {
+        var sender = new DuelInputStream();
+        var receiver = new DuelOrderedInputs();
+        DuelInputMailbox mailbox = default;
+        var request = new DuelRequest();
+        sender.Push(4, 0);
+        sender.Push(8, 1);
+        sender.Push(DuelCorePipe.Jump, 2);
+        // 队列背压不提交，尝试两次仍然是同一序号。
+        sender.Prepare(request, sender.Peek(3), 3);
+        Check(request.inputFrame == 1 && sender.Count == 3 && sender.Last == 0, "上行失败保留队首");
+        for (int i = 1; i <= DuelInputStream.Width; i++)
+        {
+            int input = sender.Peek(i + 3);
+            sender.Prepare(request, input, i + 3);
+            Check(sender.Commit(request.inputFrame, input, i + 3), "首次提交必须保留原序号");
+        }
+        // 仅最后一包到达。满窗时不能为同一个按键分配新序号。
+        int wire = request.input;
+        sender.Prepare(request, 2, 100);
+        Check(request.input == wire && !sender.Commit(request.inputFrame, 2, 100), "满窗不得改写旧输入");
+        Check(receiver.Offer(ref mailbox, 5, wire, 0) && receiver.Offer(ref mailbox, 5, wire, 0),
+            "重复包必须幂等");
+        Check(!receiver.Offer(ref mailbox, 5, wire ^ 1, 0), "同序号不同内容不能覆盖");
+        var state = new DuelSnapshot { FirstOptions = 0 };
+        Check(receiver.Take(ref mailbox, state, true) == 0 && mailbox.ActionSequence == 1 && mailbox.Sequence == 1,
+            "第二招不得覆盖等待中的第一招");
+        state.FirstOptions = 15;
+        state.Frame++;
+        Check(receiver.Take(ref mailbox, state, true) == 4, "第一招先进入封帧");
+        state.Frame++;
+        Check(receiver.Take(ref mailbox, state, true) == 8, "第二招随后进入封帧");
+        state.Frame++;
+        Check(receiver.Take(ref mailbox, state, true) == DuelCorePipe.Jump && mailbox.Sequence == 5, "跳跃只消费一次");
+        sender.Confirm(5);
+        sender.Confirm(2);
+        Check(sender.Pending == 0 && receiver.Offer(ref mailbox, 5, wire, 4) &&
+            receiver.Take(ref mailbox, state, true) == 0, "迟到旧包不得重放任何按钮");
+        sender.Push(4, 200);
+        sender.Prepare(request, sender.Peek(200), 200);
+        sender.Commit(6, 4, 200);
+        sender.Prepare(request, 0, 1300);
+        Check(receiver.Offer(ref mailbox, 7, request.input, 5) && receiver.Take(ref mailbox, state, true) == 0 &&
+            mailbox.Sequence == 7, "过期序号只补缺口，不执行旧攻击");
     }
 
     /// <summary>先送第 3 和 6 帧，检查独立缺段、有限回复以及输入确认。</summary>

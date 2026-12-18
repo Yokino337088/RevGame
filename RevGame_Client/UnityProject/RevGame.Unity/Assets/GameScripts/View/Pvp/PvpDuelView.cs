@@ -112,10 +112,16 @@ namespace RevGame.View
             RevEvent.AddEventListener(RevAppLifecycle.Paused, ClearHeldControls, owner: this);
         }
 
-        // 只缓存 UGUI 按下事件，Update 仍负责与键盘合并并调用业务入口。
+        // 联机按回调先后逐次交给服务。人机仍在 Update 合并触控和键盘。
         internal void QueueHudPress(int action)
         {
-            if (action == 0)
+            var service = IsReplay ? null : RevServices.Get<PvpService>();
+            if (service != null && service.Mode != PvpConnectionMode.Local)
+            {
+                service.QueueNetworkPress(action);
+                ShowInputFeedback(service, action, action == 0);
+            }
+            else if (action == 0)
             {
                 _clickedJump = true;
             }
