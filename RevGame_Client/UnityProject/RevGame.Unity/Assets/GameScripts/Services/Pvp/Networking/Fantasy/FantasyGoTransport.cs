@@ -180,6 +180,8 @@ namespace RevGame.Pvp.Networking
             ResumeToken = resumeToken ?? "";
             Busy = true;
             _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
+            _routeHost = host;
+            _routePort = port;
             _duelEndpoint = host + ":" + port;
             ConnectAsync(host, port, _generation).Coroutine();
         }
@@ -247,6 +249,17 @@ namespace RevGame.Pvp.Networking
                     Fail(generation, response.Reason);
                     return;
                 }
+                if (SwitchingRoute)
+                {
+                    if (response.State == null || response.State.RoomId != _roomId || response.State.DuelId != _roomId)
+                    {
+                        Fail(generation, "换网后无法恢复原决斗。");
+                        return;
+                    }
+                    SwitchingRoute = false;
+                    RouteChanges++;
+                    _primaryAt = Time.realtimeSinceStartupAsDouble;
+                }
                 ResumeToken = response.Token;
                 Busy = false;
                 Connected = true;
@@ -291,6 +304,199 @@ namespace RevGame.Pvp.Networking
             _duelInFlight++;
             ExchangeDuelAsync(request, onReply, _generation).Coroutine();
             return true;
+        }
+
+        // 安卓独立路由，只在服务器决斗期间申请第二张网卡。
+        private AndroidJavaObject _routes;
+        // 当前登录所用的目标主机，交给指定网络独立解析。
+        private string _routeHost;
+        // 登录使用的 KCP 端口。
+        private int _routePort;
+        // 设备缺少平台能力时，本次连接保留普通双会话。
+        private bool _routeUnsupported;
+        // 低频查询网络能力的单调秒数。
+        private double _routePollAt;
+        // 候选场景与已接管场景分开，建立失败不能拆掉主链。
+        private Scene _candidateScene;
+        // 接管后保持场景存活，下一次换网或退出再释放。
+        private Scene _boundScene;
+        // 独立场景创建与握手回调的生命周期编号。
+        private int _candidateId;
+        // 当前已接管的路由编号，零表示原始登录连接。
+        private int _boundId;
+        // 候选正在握手时禁止重复创建。
+        private bool _probing;
+        // 已完成网关读取验证，等待主线程交接。
+        private Session _verified;
+        // 失败只在轮询中回收，避免网络回调重入释放。
+        private bool _probeFailed;
+        // 换网登录尚未拿到同房回复，禁止发送新输入。
+        internal bool SwitchingRoute { get; private set; }
+        // 当前连接已成功换网次数。
+        internal int RouteChanges { get; private set; }
+        // 安卓网络类型，负数未知、零蜂窝、一无线局域网。
+        internal int RouteKind { get; private set; } = -1;
+
+        // 在决斗服务主线程检查网络。返回真要求业务重置就绪位并等待重新登录。
+        internal bool PollRoute(bool trouble, int after)
+        {
+            if (Application.platform != RuntimePlatform.Android || _routeUnsupported || SwitchingRoute ||
+                !Connected || _readTicket.Length != 64 || string.IsNullOrEmpty(ResumeToken))
+            {
+                return false;
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now < _routePollAt)
+            {
+                return false;
+            }
+            _routePollAt = now + .25;
+            try
+            {
+                if (_routes == null)
+                {
+                    using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                    if (version.GetStatic<int>("SDK_INT") < 23)
+                    {
+                        _routeUnsupported = true;
+                        return false;
+                    }
+                    using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                    using var activity = unity.GetStatic<AndroidJavaObject>("currentActivity");
+                    _routes = new AndroidJavaObject("com.revgame.duel.DuelAndroidRoute", activity, _routeHost, _routePort);
+                }
+                RouteKind = _routes.Call<int>("primary");
+                int port = _routes.Call<int>("poll", trouble || now - _primaryAt >= .2);
+                if (_probeFailed || port < 0)
+                {
+                    CancelCandidate();
+                }
+                else if (port > 0 && !_probing)
+                {
+                    _probing = true;
+                    ProbeRoute(++_candidateId, port, after).Coroutine();
+                }
+                else if (port > 0 && _verified != null && !_verified.IsDisposed && !Busy)
+                {
+                    // 先撤销旧回调，再使用同一个身份恢复。禁止第二次提交旧座位点按。
+                    SwitchingRoute = Busy = true;
+                    _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
+                    ++_generation;
+                    CloseReader();
+                    _duelInFlight = 0;
+                    _readTicket = "";
+                    _boundId = _candidateId;
+                    _boundScene?.Dispose();
+                    _boundScene = _candidateScene;
+                    _candidateScene = null;
+                    _session = _verified;
+                    _verified = null;
+                    _probing = false;
+                    _routes.Call("promote");
+                    _allowNewIdentity = false;
+                    HelloAsync(_generation).Coroutine();
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                _routeUnsupported = true;
+                if (SwitchingRoute)
+                {
+                    Fail(_generation, "换网交接失败，请重新连接对局。");
+                }
+                else
+                {
+                    CancelCandidate();
+                }
+            }
+            return false;
+        }
+
+        // 候选只能验证本房历史，握手成功不等于已经取得座位。
+        private async FTask ProbeRoute(int id, int port, int after)
+        {
+            try
+            {
+                var scene = await Scene.Create();
+                if (id != _candidateId || !Connected)
+                {
+                    scene.Dispose();
+                    return;
+                }
+                _candidateScene = scene;
+                scene.Connect("127.0.0.1:" + port, NetworkProtocolType.KCP,
+                    () => VerifyRoute(id, scene, after).Coroutine(), () => RouteLost(id), () => RouteLost(id), false, 2500);
+            }
+            catch (Exception)
+            {
+                RouteLost(id);
+            }
+        }
+
+        // 只有从目标网关获得有效回执后才能切换，单纯存在网络图标不足以放行。
+        private async FTask VerifyRoute(int id, Scene scene, int after)
+        {
+            try
+            {
+                if (id != _candidateId || !Connected)
+                {
+                    return;
+                }
+                using var reply = await scene.Session.C2G_GoDuelRequest(_roomId + "|" + _readTicket,
+                    DuelAuthority.ReadRange, DuelAuthority.NetworkFingerprint, after, 0, 1, 0, 0);
+                if (id == _candidateId && Connected && reply.ErrorCode == 0 && reply.DuelId == _roomId)
+                {
+                    _verified = scene.Session;
+                }
+                else
+                {
+                    RouteLost(id);
+                }
+            }
+            catch (Exception)
+            {
+                RouteLost(id);
+            }
+        }
+
+        // 区分当前主链和待验证通道，迟到的旧网络事件无权关闭新连接。
+        private void RouteLost(int id)
+        {
+            if (id == _boundId)
+            {
+                Fail(_generation, "换网后的连接中断，请恢复对局。");
+            }
+            else if (id == _candidateId)
+            {
+                _probeFailed = true;
+            }
+        }
+
+        // 先撤销候选权限，归还独立场景和 Android 网络请求。
+        private void CancelCandidate()
+        {
+            ++_candidateId;
+            _verified = null;
+            _probing = _probeFailed = false;
+            _candidateScene?.Dispose();
+            _candidateScene = null;
+            _routes?.Call("cancel");
+        }
+
+        // 仅释放本连接持有的路由，主菜单与其他玩法继续使用系统默认网络。
+        private void ReleaseRoutes()
+        {
+            _boundId = 0;
+            CancelCandidate();
+            _boundScene?.Dispose();
+            _boundScene = null;
+            _routes?.Call("close");
+            _routes?.Dispose();
+            _routes = null;
+            SwitchingRoute = _routeUnsupported = false;
+            RouteKind = -1;
+            RouteChanges = 0;
         }
 
         // 独立的第二条 KCP 连接只读历史，不接管主会话身份。
@@ -694,6 +900,7 @@ namespace RevGame.Pvp.Networking
         private void Disconnect(bool dispose)
         {
             _deferredFailure = null;
+            ReleaseRoutes();
             CloseReader();
             _readTicket = "";
             _primaryAt = _nextRead = 0;

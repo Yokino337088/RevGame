@@ -23,6 +23,10 @@ namespace RevGame.Pvp
         private int _lastRange;
         // 当前局成功提交的分段请求数。
         internal int DuelRangeRequests { get; private set; }
+        // 换网计数只在原房恢复成功后递增。
+        internal int DuelRouteChanges => _server?.RouteChanges ?? 0;
+        // 当前绑定的安卓传输类型，其他平台为负一。
+        internal int DuelRouteKind => _server?.RouteKind ?? -1;
         // 当前服务器历史读链是否可用。
         internal bool DuelReaderOnline => _server?.ReaderOnline == true;
         // 仅统计成功返回的辅助历史回复。
@@ -515,6 +519,21 @@ namespace RevGame.Pvp
             bool finished = snapshot.Result != 0;
             bool repair = !finished && DuelBothReady && _duelAuthority == null &&
                 (_duelWindow.MissingFrame != 0 || _duelWindow.MoreHistory);
+            // 跨网络不能沿用旧 UDP 地址。候选完成只读验证后重新握手，并从已执行帧继续。
+            if (_server != null && Mode == PvpConnectionMode.Server)
+            {
+                if (_server.SwitchingRoute)
+                {
+                    return;
+                }
+                if (DuelBothReady && !finished && _server.PollRoute(_duelPacing.Blocked, snapshot.Frame))
+                {
+                    _duelReadyMask = 0;
+                    _duelNextSend = 0;
+                    ClearDuelUnsealedInput();
+                    return;
+                }
+            }
             // 主链独占输入与对账。辅助通道仅在缺口或阻塞期间启动，同一窗口对双路回包去重。
             if (Mode == PvpConnectionMode.Server && DuelBothReady && _server != null &&
                 _server.PollReader(_duelPacing.Blocked || _duelWindow.MissingFrame != 0, finished))

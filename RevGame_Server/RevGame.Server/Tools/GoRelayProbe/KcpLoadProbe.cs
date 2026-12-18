@@ -782,6 +782,13 @@ internal static class GoKcpLoadProbe
             try
             {
                 await WaitConnected(scene, restored);
+                // 与安卓切网顺序一致。候选先验证历史，原主链仍在场，再在同一个新会话恢复身份。
+                restored.Room = black.Room + "|" + readTicket;
+                using (var probe = await AskDuel(restored, DuelAuthority.ReadRange, input: 1))
+                {
+                    Check(probe.ErrorCode == 0 && probe.DuelId == duelId && probe.Frames.Count == 1, "换网候选必须先读到原局历史");
+                }
+                restored.Room = "";
                 await Hello(restored, token);
                 await ReadRoom(restored, go.Sequence, go.StateHash.ToString());
                 Check(restored.Room == black.Room && restored.Side == 1, "新会话恢复原决斗所属的房间和席位");
