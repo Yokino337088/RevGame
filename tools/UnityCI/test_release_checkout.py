@@ -47,6 +47,8 @@ INPUTS = {
         f"{PROJECT}/Assets/Revolution/Runtime/RevTask/RevTask.cs",
         f"{PROJECT}/Assets/Revolution/Runtime/RevSave/RevFileSave.cs",
     ],
+    # 缓存维护作业只运行标准库脚本，需保证脚本实际落在检出范围内。
+    ("cache-maintenance", "maintain"): ["tools/UnityCI/cache_maintenance.py"],
     ("native-windows", "detect"): NATIVE,
     ("release-checks", "ci"): [*NATIVE, "tools/UnityCI/release_checks.py"],
     ("revolution-compatibility", "source"): [f"{PROJECT}/Assets/Revolution/PACKAGE_VERSION.txt"],
@@ -83,6 +85,9 @@ class CheckoutTests(unittest.TestCase):
                 step = source[index + 1:]
                 end = next((i for i, row in enumerate(step) if row.startswith("      - ")), len(step))
                 cone = not any(row.strip() == "sparse-checkout-cone-mode: false" for row in step[:end])
+                # 未登记的任务在末尾统一列出差集，避免首个 KeyError 遮住其他遗漏。
+                if key not in INPUTS:
+                    continue
                 for name in INPUTS[key]:
                     with self.subTest(workflow=key, path=name):
                         path = PurePosixPath(name)
