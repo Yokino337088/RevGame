@@ -15,11 +15,6 @@ on:
         required: true
         # 用字符串接收固定的目标名或提交 SHA。
         type: string
-      # 只有显式勾选的 Android Player 使用临时离线副本，预热和其它平台不变。
-      offline_android:
-        description: 保留入库 AB，出包检出使用无损离线交付副本
-        type: boolean
-        default: false
       # 让调用方选择只执行实际导入验证及缓存预热。
       import_only:
         # 说明此参数的作用和操作者可填的范围。
@@ -150,7 +145,7 @@ jobs:
         # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。
         id: prepare
         # 核对当前目标的已提交 AB 并临时隔离其它平台的资源。
-        run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }} ${{ inputs.offline_android && inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
+        run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }} ${{ inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
 
       # 从检出和资源准备之后开始测量，单独区分缓存准备和 GameCI 调用。
       - name: 记录缓存准备起点
@@ -167,8 +162,8 @@ jobs:
           REVGAME_DISABLE_COMPILE_CACHE: ${{ vars.REVGAME_DISABLE_COMPILE_CACHE }}
           REVGAME_CACHE_EPOCH: ${{ vars.REVGAME_CACHE_EPOCH }}
           REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
-          # 只隔离缓存键，不改变实际 Unity 镜像与原有三平台预热键。
-          REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}${{ inputs.offline_android && inputs.platform == 'android' && !inputs.import_only && '-offline-v1' || '' }}
+          # 离线标记仅区分 Player 编译产物，导入和 Editor 共用预热键。
+          REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}${{ inputs.platform == 'android' && !inputs.import_only && '-offline-v1' || '' }}
           # 保留完整旧指纹供已有 v2 缓存迁移时回退。
           REVGAME_LEGACY_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
         # 与 AB 工作流共用三端导入配置指纹。
@@ -321,12 +316,12 @@ jobs:
           path: *import-cache-paths
           # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache-key.outputs.key }}
-          # Android 离线包优先借用同版普通包或 AB 预热，其次查离线及普通兼容缓存。
+          # Android 优先共用预热精确键，再按资源版本、历史离线和普通导入缓存回退。
           # 只恢复导入数据库，Player 编译和离线资源校验仍按原包型隔离。
           restore-keys: |
-            ${{ steps.import-cache-key.outputs.standard-assets }}
+            ${{ steps.import-cache-key.outputs.same-assets }}
+            ${{ steps.import-cache-key.outputs.offline-prefix }}
             ${{ steps.import-cache-key.outputs.prefix }}
-            ${{ steps.import-cache-key.outputs.standard-prefix }}
             ${{ steps.import-cache-key.outputs.legacy-prefix }}
             ${{ steps.import-cache-key.outputs.migration-prefix }}
 
@@ -390,8 +385,8 @@ jobs:
             ${{ steps.import-cache-key.outputs.seed }}
 
       # Windows 预热在独立目录使用固定提交的 GameCI，调整仅作用于本次预热。
-      - name: 准备 Windows 构建与预热共用的 GameCI Action
-        if: inputs.platform == 'windows' && steps.warm-cache.outputs.skip != 'true'
+      - name: 准备 Windows 和 Android Player 的固定版 GameCI Action
+        if: steps.warm-cache.outputs.skip != 'true' && (inputs.platform == 'windows' || (inputs.platform == 'android' && !inputs.import_only))
         uses: actions/checkout@v5
         with:
           repository: game-ci/unity-builder
@@ -399,6 +394,17 @@ jobs:
           ref: adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
           path: .gameci-unity-builder
           persist-credentials: false
+
+      # 强制指向容器内已挂载的工作区，避开 HOME 与镜像默认目录差异。
+      - name: 指定 Android Player 机器 Bee 目录
+        if: inputs.platform == 'android' && !inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          entry=.gameci-unity-builder/dist/platforms/ubuntu/entrypoint.sh
+          grep -q '^#!/usr/bin/env bash' "$entry"
+          sed -i '1a export BEE_CACHE_DIRECTORY="$GITHUB_WORKSPACE/Library/bee_cache"' "$entry"
+          bash -n "$entry"
 
       - name: 延长 Windows Unity 许可证连接等待
         if: inputs.platform == 'windows' && steps.warm-cache.outputs.skip != 'true'
@@ -441,13 +447,8 @@ jobs:
         run: python -B tools/UnityCI/compile_metrics.py ready
 
       - name: ${{ inputs.import_only && '验证 Unity 导入并预热缓存' || '激活个人版并使用现有 AB 构建 Player' }}
-        # Android 的重试判断用此 ID 获取首次构建结果与引擎退出码。
-        id: player-build
-        if: steps.warm-cache.outputs.skip != 'true' && inputs.platform != 'windows'
-        # Android Player 首次失败交给下方判定，允许重试的启动崩溃以重试步骤的结果为准。
-        continue-on-error: ${{ inputs.platform == 'android' && !inputs.import_only }}
-        # 固定支持 Node.js 24 的 GameCI v5.0.1 发布提交，各平台各自使用实际编辑器模块。
-        uses: &unity-builder game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
+        if: steps.warm-cache.outputs.skip != 'true' && (inputs.platform == 'webgl' || (inputs.platform == 'android' && inputs.import_only))
+        uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1
         # 为 Unity 构建设置凭据环境，并保存同组配置供重试复用。
         env: &unity-license
           # 注入 GameCI 激活 Unity 时使用的许可证内容。
@@ -496,6 +497,15 @@ jobs:
         env: *unity-license
         with: *player-build-inputs
 
+      # 复用公共签名和构建参数，只有可重试的引擎启动故障才允许重新执行。
+      - name: 激活 Android 个人版并使用离线资源构建 Player
+        id: player-build
+        if: inputs.platform == 'android' && !inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+        continue-on-error: true
+        uses: ./.gameci-unity-builder
+        env: *unity-license
+        with: *player-build-inputs
+
       # 首次 Android Player 构建失败后判断是否属于允许重启的情况。
       - name: 判定 Android Player 是否可重试
         # 重试步骤读取此 ID 记录的 enabled 决定。
@@ -536,11 +546,21 @@ jobs:
         # 此前步骤明确允许时，才用同一配置重试 Android Player。
         if: steps.android-build-retry.outputs.enabled == 'true'
         # 沿用前面固定的 unity-builder Action 版本，保证重试使用同一构建入口。
-        uses: *unity-builder
+        uses: ./.gameci-unity-builder
         # 重试复用首次构建的 Unity 激活凭据组。
         env: *unity-license
         # 重试直接复用首次构建的完整参数。
         with: *player-build-inputs
+
+      # 容器可能以 root 写入。只归还专用缓存目录，禁止沿链接递归。
+      - name: 归还 Android 机器 Bee 缓存权限
+        if: always() && inputs.platform == 'android' && !inputs.import_only && steps.import-cache-key.outputs.machine != ''
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -L Library && test ! -L Library/bee_cache
+          sudo chown -Rh -- "$(id -u):$(id -g)" Library/bee_cache
 
       # 失败时也记录耗时；实际存储仍需后续导入、验包和清理全部通过。
       - name: 记录 GameCI 结束时间与编译产物
@@ -645,11 +665,15 @@ jobs:
         if: "!cancelled() && steps.warm-cache.outputs.skip != 'true'"
         continue-on-error: true
         env:
+          IMPORT_OUTCOME: ${{ steps.import-cache.outcome }}
           IMPORT_HIT: ${{ steps.import-cache.outputs.cache-hit }}
+          SCRIPT_OUTCOME: ${{ steps.script-cache.outcome }}
           SCRIPT_HIT: ${{ steps.script-cache.outputs.cache-hit }}
+          BEE_OUTCOME: ${{ steps.bee-cache.outcome }}
           BEE_HIT: ${{ steps.bee-cache.outputs.cache-hit }}
           BEE_MATCH: ${{ steps.bee-cache.outputs.cache-matched-key }}
           BEE_SEED: ${{ steps.import-cache-key.outputs.seed }}
+          MACHINE_OUTCOME: ${{ steps.machine-cache.outcome }}
           MACHINE_HIT: ${{ steps.machine-cache.outputs.cache-hit }}
         run: python -B tools/UnityCI/compile_metrics.py summary
 

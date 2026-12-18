@@ -35,7 +35,7 @@ python tools/RevPolicy/check.py --staged
 
 ## Android 完整离线包
 
-按 [离线压缩专题](offline-android.md) 定位 `offline_android`。Android 测试包、正式包及总出包可选，默认关闭。压缩只用于实际 Android 出包；云端三端补包和导入预热不参与。核对源文件与交付摘要、回退警告、签名 APK 大小和版本，回归用例在 `tools/UnityCI/test_release_offline.py`。
+按 [离线压缩专题](offline-android.md) 定位 `--offline`。Android 测试包、正式包及总出包自动压缩。压缩只用于实际 Android 出包；云端三端补包和导入预热不参与。核对源文件与交付摘要、回退警告、签名 APK 大小和版本，回归用例在 `tools/UnityCI/test_release_offline.py`。
 
 ## 选择流水线
 

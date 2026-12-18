@@ -10,7 +10,7 @@
 | 图片、图集、字体、AB | [Unity 与资源迭代](unity-and-assets.md)、[章节与材质](../../revolution-ta/references/revgame-integration.md) | AssetDatabase 先查已有 GUID、用途与逻辑地址。同内容一个资产，一个目标一个 AB。Sprite Atlas V2 唯一归属，跨包走真实依赖。导表或字体走现有源与生成器 |
 | 设置页画质和特效 | [画面偏好](../../revolution-visual-settings/SKILL.md) | Choice 保存偏好，Effective 分配表现，GameFramePacing 独立持有同步与最高可用帧率请求 |
 | Shader 和移动性能 | [TA 技能](../../revolution-ta/SKILL.md)、[性能技能](../../revolution-performance/SKILL.md) | Shader 放 `Assets/GameShader`，材质放 `Assets/GameRes/Material/<模块>`。对照 CPU、GPU、分配和资源寿命，固定负载核对画面、规则与指标 |
-| APK 体积、Android 完整离线压缩 | [项目入口与排错](offline-android.md)、[框架技能](../../revolution-offline-bundle/SKILL.md) | `offline_android` 默认关闭。保护原包和首屏依赖，核对还原内容、交付清单、APK 与本地缓存，回退必须披露 |
+| APK 体积、Android 完整离线压缩 | [项目入口与排错](offline-android.md)、[框架技能](../../revolution-offline-bundle/SKILL.md) | Android Player 自动传入 `--offline`。保护原包和首屏依赖，核对还原内容、交付清单、APK 与本地缓存，回退必须披露 |
 | Windows、安卓和 WebGL | [安卓实包](android-build-and-mobile-ui.md)、[WebGL 验收](webgl-delivery.md)、[GameCI](gameci-build-delivery.md) | Unity 编译、平台 AB、实际包身份分开核对。只打用户选定的测试包/正式包和目标平台，保持构建、校验、发布同目标 |
 | 编译、Play 及异常 | [验收与证据](project-acceptance.md)、[故障处理](incident-playbook.md)、[缺陷闭环](../../revolution-ai-automation/references/defect-closure.md) | RevCLI 负责编辑态动作、编译、进出 Play。Play 里的业务测试走 RevMCP。稳定状态、错误和清理都从实际回执判定 |
 | 代码、插件和规范交付 | [项目 Skill](../SKILL.md)、[项目资产门禁](../../../rev-policy.json)、[Git 钩子](../../../../.githooks/pre-commit) | 粗粒度原则进 AGENTS，深入资料由 Skill 路由。自动化通道由 RevGame 插件的 Codex 钩子提示和检查。已暂存的资源与代码由 RevPolicy 和 CI 检查 |

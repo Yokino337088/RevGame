@@ -1,13 +1,13 @@
 # RevGame Android 全资源离线压缩与 APK 包体优化
 
-检索词：首包体积、无损压缩、安卓安装包瘦身、离线资源、首次启动解压、`offline_android`、`revab-lzma-1`、LZMA、LZ4、CRC、缓存重建、`资源/离线首包状态`。
+检索词：首包体积、无损压缩、安卓安装包瘦身、离线资源、首次启动解压、`--offline`、`revab-lzma-1`、LZMA、LZ4、CRC、缓存重建、`资源/离线首包状态`。
 
 ## 先确认要解决什么
 
 - 玩家安装后不额外下载玩法资源，走本文及 [Revolution 离线技能](../../revolution-offline-bundle/SKILL.md)。保留所有玩法素材，图片、音频、动画、Shader 和导入质量不变。联网对局仍有网络要求。
 - 如果只要评估，优先拆同一提交的正式包和清单，列出预算及取舍。不要直接改压缩参数、降采样、移除内容或改为 CDN 下载。
 - 改源资源、图集或 AB 归属，先按 [原工程 AB 流程](gameci-build-delivery.md#gameres-推送后自动补齐三端-ab) 做同版发布。仅改封装、说明或插件不需要重打原包。普通远征离线规则回归见 [GitHub Actions](github-actions.md)。
-- 用户手动出包。仅本轮明确委托时才代为触发、本机出包、跑本地断言或真机回归，按授权范围分别执行。压缩选项不增加任何执行授权。
+- 用户手动出包。仅本轮明确委托时才代为触发、本机出包、跑本地断言或真机回归，按授权范围分别执行。默认压缩不增加任何执行授权。
 
 ## 从现象定位源码
 
@@ -15,7 +15,7 @@
 
 | 用户问法或错误 | 第一处检查 | 接下来追到 |
 | --- | --- | --- |
-| 找不到选项、为何这次没压缩 | [测试包](../../../../.github/workflows/revgame-gameci-test-android.yml)、[正式包](../../../../.github/workflows/revgame-gameci-personal-android.yml)、[总出包](../../../../.github/workflows/revgame-bundle-release.yml) | [共享工作流](../../../../.github/workflows/revgame-gameci-personal-release.yml) 的 `offline_android`、`--offline`、`-offline-v1`；选项默认关闭，只有 Android 且非 import_only 才生效 |
+| 找不到选项、为何这次没压缩 | [测试包](../../../../.github/workflows/revgame-gameci-test-android.yml)、[正式包](../../../../.github/workflows/revgame-gameci-personal-android.yml)、[总出包](../../../../.github/workflows/revgame-bundle-release.yml) | [共享工作流](../../../../.github/workflows/revgame-gameci-personal-release.yml) 的 `--offline` 和 `-offline-v1`，只有 Android 且非 import_only 才自动启用。导入和 Editor DLL 共用预热键，工程与机器 Bee 按包型隔离 |
 | 普通包与离线包如何切换、出现回退告警 | [gameci_release.py](../../../../tools/UnityCI/gameci_release.py) 的 prepare / verify / restore | [offline_delivery.py](../../../../tools/UnityCI/offline_delivery.py) 的 stage / verify / restore，查看是否返回有效 delivery 和是否记录 sourceFiles |
 | 资源目录大小变化、CRC 不一致 | [RevCLI 封装器](../../../../RevGame_Client/UnityProject/Revolution.RevCLI/revautomation/offline_bundle.py) 的 keep_dependencies、prepare、verify | [Unity 编辑器复核](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Editor/RevResourceSystem/ABTool/Pipeline/RevOfflineBundleAudit.cs) |
 | 进度卡住、启动缓存没复用 | [GameFlow.Scenes.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Scenes.cs) 的 SwitchSceneAsync / ReportOfflineProgress | [RevOfflineBundles.cs](../../../../RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevResourceSystem/Facade/RevOfflineBundles.cs) 的 PrepareAndroidAsync / InspectCache / InstallAsync / Status |
@@ -25,14 +25,14 @@
 
 ```powershell
 ./tools/RevGameSearch.ps1 -Query ReportOfflineProgress -Scope GameScripts/Flow
-rg -n 'offline_android|offline_delivery|sourceFiles|--offline' .github/workflows tools/UnityCI
+rg -n -- 'offline_delivery|sourceFiles|--offline' .github/workflows tools/UnityCI
 rg -n 'revab\.offline-|资源/离线首包状态|RevOfflineBundles|revab-lzma-1' RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution RevGame_Client/UnityProject/Revolution.RevCLI/revautomation
 ```
 
 ## 制作与交付边界
 
 1. 以同版 Android 原件的 `BuildManifest.json` 和 `revGameResourceInput` 为依据，先查平台、主包、业务 AB、依赖清单、映射和 SHA-256。RevGame 使用内置 RevAB。通用封装器及加载器回 Revolution 源仓库改，再同步 RevCLI 和框架包锚点。只读插件缓存，不在那里修源码。
-2. 按 [项目命令](gameci-build-delivery.md#android-全资源离线压缩可选) 在新目录 `Library/RevOfflinePreview/Android` 制作候选，保留 `--keep ui_loading` 和递归依赖。本版包括 atlas_uiloading、font_cjk、material_background、shared_shaders。改启动页要重查依赖，动态引用需显式保留。编辑态以项目 RevCLI `--mode live` 运行 `revab.offline-preview` 并查 `revab.offline-status`。校验结束后只清理本轮创建的候选。
+2. 按 [项目命令](gameci-build-delivery.md#android-全资源离线压缩自动) 在新目录 `Library/RevOfflinePreview/Android` 制作候选，保留 `--keep ui_loading` 和递归依赖。本版包括 atlas_uiloading、font_cjk、material_background、shared_shaders。改启动页要重查依赖，动态引用需显式保留。编辑态以项目 RevCLI `--mode live` 运行 `revab.offline-preview` 并查 `revab.offline-status`。校验结束后只清理本轮创建的候选。
 3. Actions 的隔离检出先验原件，再创建候选，保留原始及交付两份摘要。候选准备可回退时先复验原件并明确标记普通包。源包损坏、构建期间被替换、APK 文件缺失、混平台、签名或身份异常必须阻止交付。无论构建结果如何都检查恢复步骤。不要直接运行受 Actions 检出限制的准备脚本修改本地工程。
 4. 普通 APK、三端自动补包、导入预热、Windows、WebGL 沿用原链路。两种 Android 包的导入缓存隔离。别将交付副本、手机缓存、临时签名文件或本地 APK 写回版本库。
 

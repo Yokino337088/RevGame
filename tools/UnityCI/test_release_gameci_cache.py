@@ -51,18 +51,14 @@ class GameCiCacheTests(unittest.TestCase):
                 player = gameci_cache.import_cache_keys(repo, platform, image, runner, "X64", "player", "old")
                 ab = gameci_cache.import_cache_keys(repo, platform, image, runner, "X64", "ab", "old")
                 self.assertEqual(player["prefix"], ab["prefix"])
-                self.assertEqual(player["standard-prefix"], "")
-                self.assertEqual(ab["standard-assets"], "")
+                self.assertEqual(player["offline-prefix"], "")
                 if platform == "android":
-                    # 同版 AB 和预热都可作为离线导入起点，但离线回写不能被普通构建误命中。
+                    # 正式包、测试包和导入预热共用精确键，保留旧离线缓存迁移路径。
                     offline = gameci_cache.import_cache_keys(
                         repo, platform, image + "-offline-v1", runner, "X64", "player", "old")
-                    self.assertTrue(ab["key"].startswith(offline["standard-assets"]))
-                    self.assertTrue(player["key"].startswith(offline["standard-assets"]))
-                    self.assertEqual(offline["standard-prefix"], ab["prefix"])
-                    self.assertFalse(offline["key"].startswith(ab["prefix"]))
-                    self.assertNotEqual(offline["standard-assets"], offline["standard-prefix"])
-                self.assertNotEqual(player["key"], ab["key"])
+                    self.assertEqual(offline["key"], player["key"])
+                    self.assertTrue(ab["key"].startswith(offline["same-assets"]))
+                    self.assertIn("-offline-v1-", offline["offline-prefix"])
                 self.assertEqual(player["legacy-prefix"], f"revgame-import-v2-{runner}-X64-{platform}-{platform}-old-")
                 before[platform] = player
             self.assertEqual(len({keys["prefix"] for keys in before.values()}), 3)
@@ -122,6 +118,21 @@ class GameCiCacheTests(unittest.TestCase):
             commit_fixture(repo, {f"{asset}/GameRes/UI/Card.png": b"new",
                                   f"{asset}/StreamingAssets/PC/BuildManifest.json": b"updated"})
             self.assertEqual(keys(), baseline)
+
+            def import_key():
+                """按 Android 压缩包的真实调用方式读取导入键。"""
+                return gameci_cache.import_cache_keys(
+                    repo, "android", "image-offline-v1", "Linux", "X64", "player", "")["key"]
+
+            prepared = import_key()
+            commit_fixture(repo, {f"{asset}/StreamingAssets/{name}/BuildManifest.json": b"bot"
+                                  for name in ("PC", "Android", "WebGL")})
+            self.assertEqual(prepared, import_key())
+            commit_fixture(repo, {f"{asset}/StreamingAssets/common.json": b"config"})
+            self.assertNotEqual(prepared, import_key())
+            previous_import = import_key()
+            commit_fixture(repo, {f"{asset}/GameRes/UI/Card.png": b"replacement"})
+            self.assertNotEqual(previous_import, import_key())
             for path in (script, script + ".meta", f"{asset}/Rules.asmdef", f"{asset}/csc.rsp",
                          f"{asset}/Plugins/Dependency.dll.meta"):
                 previous = keys()

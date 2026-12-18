@@ -45,9 +45,26 @@ def import_compatibility(repo):
 def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, legacy_compatibility):
     """返回精确键、兼容前缀和迁移期旧键，隔离平台和编辑器镜像。"""
     context = f"{runner_os}-{runner_arch}-{platform}-{image.rsplit('@sha256:', 1)[-1]}"
+    # 离线封装只改变交付目录。旧离线缓存仍可供 Android Player 迁移。
+    android = platform == "android"
+    offline_context = context if android and image.endswith("-offline-v1") else ""
+    if android:
+        context = context.removesuffix("-offline-v1")
     compatibility = import_compatibility(repo)
     prefix = f"revgame-import-v3-{context}-{compatibility}-"
     assets = git_output(repo, "rev-parse", f"HEAD:{PROJECT}/Assets").decode("ascii").strip()
+    if android:
+        # 仅排除平台发布目录。保留公共 StreamingAssets、导入设置和全部源资产。
+        roots = git_output(repo, "ls-tree", "-z", f"HEAD:{PROJECT}/Assets")
+        stream = b"StreamingAssets"
+        entries = [item for item in roots.split(b"\0") if item]
+        if any(item.endswith(b"\t" + stream) for item in entries):
+            shared = git_output(repo, "ls-tree", "-z", f"HEAD:{PROJECT}/Assets/StreamingAssets")
+            entries = [item for item in entries if not item.endswith(b"\t" + stream)]
+            for item in shared.split(b"\0"):
+                if item and item.split(b"\t", 1)[1].removesuffix(b".meta") not in (b"PC", b"Android", b"WebGL"):
+                    entries.append(stream + b"/" + item)
+            assets = hashlib.sha256(b"\0".join(entries)).hexdigest()[:40]
     # Player 与预热会注入同一个编辑器脚本，精确键跟随该脚本的版本。
     entry = "ab"
     if purpose == "player":
@@ -57,13 +74,10 @@ def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, le
     # 已确认只有 ProMotion 不同的一批旧缓存也可回退，其他配置变化时不启用这一前缀。
     previous = PRE_PROMOTION_V2.get(compatibility)
     migration = f"revgame-import-v2-{context}-{previous}-" if previous and previous != legacy_compatibility else ""
-    # 离线封装只替换 StreamingAssets。仅借用同镜像、同项目配置的导入数据库，
-    # 让 Unity 增量核对变更，写回仍用独立离线键，不污染普通包和 AB 预热。
-    standard = ""
-    if purpose == "player" and platform == "android" and image.endswith("-offline-v1"):
-        standard = f"revgame-import-v3-{context.removesuffix('-offline-v1')}-{compatibility}-"
+    # 同一输入先匹配 AB 导入结果，旧离线键只向出包任务开放。
     return {"key": f"{prefix}{assets}-{entry}", "prefix": prefix,
-            "standard-assets": f"{standard}{assets}-" if standard else "", "standard-prefix": standard,
+            "same-assets": f"{prefix}{assets}-" if android else "",
+            "offline-prefix": f"revgame-import-v3-{offline_context}-{compatibility}-" if offline_context else "",
             "legacy-prefix": legacy, "migration-prefix": migration}
 
 
@@ -126,8 +140,8 @@ def main():
                                  image.removesuffix("-offline-v1"), os.environ["RUNNER_OS"],
                                  os.environ["RUNNER_ARCH"], os.environ["REVGAME_FLAVOR"],
                                  os.environ.get("REVGAME_CACHE_EPOCH", ""), image.endswith("-offline-v1")))
-        # 固定版 GameCI 把 Windows 机器缓存指向工作区；Linux 把 Runner 临时家目录挂到 /root。
-        keys["machine-path"] = ("Library/bee_cache" if os.environ["RUNNER_OS"] == "Windows" else
+        # Android 和 Windows 使用工作区专用目录，WebGL 保留容器用户目录。
+        keys["machine-path"] = ("Library/bee_cache" if os.environ["REVGAME_CACHE_PLATFORM"] in ("windows", "android") else
                                 str(Path(os.environ["RUNNER_TEMP"]) / "_github_home/.cache/unity3d/bee"))
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         for name, value in keys.items():

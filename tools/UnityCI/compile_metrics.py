@@ -131,7 +131,11 @@ def main():
              "", "| 层 | 恢复结果 |", "|---|---|"]
     for layer, key in (("资源导入", "IMPORT"), ("Editor DLL", "SCRIPT"), ("工程 Bee", "BEE"), ("机器 Bee", "MACHINE")):
         status = os.environ.get(key + "_HIT")
-        result = "精确命中" if status == "true" else "无精确命中回执"
+        # actions/cache 兼容恢复返回 false，未找到缓存时输出为空。单独标注跳过和异常。
+        result = {"true": "精确命中", "false": "兼容回退"}.get(status, "未命中")
+        outcome = os.environ.get(key + "_OUTCOME")
+        if outcome and outcome != "success":
+            result = "未执行" if outcome == "skipped" else "恢复异常"
         if key == "BEE" and status != "true" and os.environ.get("BEE_MATCH"):
             result = "同代码预热起步" if os.environ["BEE_MATCH"] == os.environ.get("BEE_SEED") else "同包型兼容回退"
         if key == "MACHINE" and os.environ["REVGAME_FLAVOR"] == "import":

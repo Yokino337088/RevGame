@@ -23,7 +23,7 @@
 
 ## 首包体积、Android 资源压缩与缓存
 
-从 [离线压缩代码地图](offline-android.md#从现象定位源码) 找入口。搜 `ReportOfflineProgress`、`RevOfflineBundles.PrepareAndroidAsync`、`offline_bundle.py`、`offline_delivery.py`、`revab.offline-preview`、`revab.offline-status` 和无参数 GM `资源/离线首包状态`。查云端开关搜 `offline_android`，查双清单搜 `sourceFiles`；离线规则测试另查 `offline-rules`。
+从 [离线压缩代码地图](offline-android.md#从现象定位源码) 找入口。搜 `ReportOfflineProgress`、`RevOfflineBundles.PrepareAndroidAsync`、`offline_bundle.py`、`offline_delivery.py`、`revab.offline-preview`、`revab.offline-status` 和无参数 GM `资源/离线首包状态`。查云端自动压缩搜 `--offline`，查双清单搜 `sourceFiles`；离线规则测试另查 `offline-rules`。
 
 ## 用 GM 跑项目测试
 
