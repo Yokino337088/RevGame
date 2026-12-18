@@ -173,6 +173,38 @@ namespace RevGame.Pvp.Networking
         public bool CanRequestSync => Connected;
         /// <summary>离线桩没有在途决斗请求，连接后即可预取。</summary>
         internal bool CanPrefetchDuel => Connected;
+        // 离线服务没有物理网络，诊断字段只表示未启用。
+        internal int RouteChanges => 0;
+        // 夹具不进行在线网卡交接。
+        internal int ContinuousChanges => 0;
+        // 无平台路由可读时返回正式接口的未知值。
+        internal int RouteKind => -1;
+        // 无独立历史连接。
+        internal bool ReaderOnline => false;
+        // 离线环境不会收到辅助回包。
+        internal int ReaderReplies => 0;
+        // 无握手中的候选通道。
+        internal bool SwitchingRoute => false;
+        // 可由夹具模拟普通恢复后的一次就绪要求。
+        internal bool RequireRouteReady { get; set; }
+
+        // 围棋离线用例不发起平台换网。
+        internal bool PollRoute(bool trouble, int after)
+        {
+            return false;
+        }
+
+        // 关闭可选的预取，禁止离线回归建立真实网络。
+        internal bool PollReader(bool trouble, bool finished)
+        {
+            return false;
+        }
+
+        // 一旦业务绕过读链许可就明确失败，不能伪造成功回执。
+        internal void FetchRange(RevGame.Pvp.Duel.DuelRequest request, Action<RevGame.Pvp.Duel.DuelReply> reply)
+        {
+            throw new NotSupportedException("离线围棋夹具不提供决斗读链");
+        }
         /// <summary>离线桩保留房间确认回调签名，连接状态仍由测试输入和真实服务门禁决定。</summary>
         public void ConfirmRoom(string id)
         {

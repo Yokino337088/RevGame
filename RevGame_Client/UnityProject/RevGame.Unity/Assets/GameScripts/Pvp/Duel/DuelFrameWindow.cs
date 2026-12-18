@@ -190,12 +190,12 @@ namespace RevGame.Pvp.Duel
             return receipt;
         }
 
-        /// <summary>离场时收回未执行的输入和回执，防止下一局复用相同帧号。</summary>
-        internal void Reset()
+        /// <summary>重连以已执行帧为收包起点，清掉旧连接的输入和回执。离场默认回到零。</summary>
+        internal void Reset(int executed = 0)
         {
             Array.Clear(_slots, 0, _slots.Length);
-            HighestSeen = 0;
-            ContiguousThrough = 0;
+            HighestSeen = executed;
+            ContiguousThrough = executed;
             MoreHistory = false;
             OutsideWindow = 0;
         }

@@ -33,6 +33,21 @@ namespace RevGame.Pvp
         internal bool DuelReaderOnline => _server?.ReaderOnline == true;
         // 仅统计成功返回的辅助历史回复。
         internal int DuelReaderReplies => _server?.ReaderReplies ?? 0;
+        // 只允许同一进程的已加载决斗从完整原生状态恢复。
+        private bool CanResumeDuel => _duelSceneReady && _duelPipe != null && DuelId.Length > 0 &&
+            DuelError.Length == 0 && DuelSnapshot.Result == 0;
+        // 服务器恢复阶段禁止发送新输入，先核对历史再恢复预测。
+        private bool _duelRecovering;
+        // 同一连接只允许一份恢复请求在途，避免晚到的旧游标重置序号。
+        private bool _resumePending;
+        // 断线后下一次自动握手的单调毫秒，零表示未安排。
+        private long _duelRetryAt;
+        // 每轮断线最多三次，恢复完成后清零，手动入口不受次数限制。
+        private int _duelRetries;
+        // 诊断只读当前恢复状态。
+        internal bool DuelRecovering => _duelRecovering;
+        // 本次中断已发起的自动连接次数。
+        internal int DuelRetries => _duelRetries;
         // 联机采集和重发只认这条输入流。在线切网保留，普通重连换代后重建。
         internal DuelInputStream DuelInputs { get; private set; } = new DuelInputStream();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -268,7 +283,10 @@ namespace RevGame.Pvp
         {
             if (Mode != PvpConnectionMode.Local && !Connected)
             {
-                ClearDuelUnsealedInput();
+                if (Mode != PvpConnectionMode.Server || !CanResumeDuel)
+                {
+                    ClearDuelUnsealedInput();
+                }
                 return;
             }
             _duelDirection = direction < 0 ? 1 : direction > 0 ? 2 : 0;
@@ -496,9 +514,80 @@ namespace RevGame.Pvp
             }
         }
 
+        // 废弃旧链乱序槽和预测轨迹，保留已执行世界、录像、指纹队列和未确认输入。
+        private void BeginDuelRecovery()
+        {
+            _duelRecovering = true;
+            _resumePending = false;
+            _duelReadyMask = 0;
+            _duelRetryAt = 0;
+            _duelNextSend = 0;
+            _duelWindow.Reset(DuelSnapshot.Frame);
+            _duelPrediction?.PauseMotion();
+        }
+
+        // 等本批全部执行完再报新指纹。空回复只有在本席就绪后才能结束恢复。
+        private void PollDuelRecovery()
+        {
+            if (_resumePending || _server == null || _duelWindow.ContiguousThrough != DuelSnapshot.Frame)
+            {
+                return;
+            }
+            var request = DuelRequestFor(DuelAuthority.Resume);
+            request.hash = DuelSnapshot.Frame == 0 ? 0 : DuelSnapshot.Hash;
+            request.inputFrame = DuelInputs.Last;
+            request.input = DuelInputs.Last - DuelInputs.Pending;
+            _resumePending = true;
+            if (!_server.ExchangeDuel(request, AcceptDuelRecovery))
+            {
+                _resumePending = false;
+            }
+        }
+
+        // 正式传输已经按连接代次过滤。错误、错局和无进展都不能放行旧按钮。
+        private void AcceptDuelRecovery(DuelReply reply)
+        {
+            _resumePending = false;
+            if (!_duelRecovering)
+            {
+                return;
+            }
+            if (reply == null)
+            {
+                SetDuelError("决斗恢复未收到有效回执。");
+                return;
+            }
+            if (reply.id == DuelId && reply.hashMismatchFrame > 0)
+            {
+                ObserveDuelHashReceipt(reply, true);
+                return;
+            }
+            if (!string.IsNullOrEmpty(reply.error) || reply.id != DuelId || reply.afterFrame != DuelSnapshot.Frame ||
+                reply.frames == null || (reply.frames.Length == 0 && (reply.readyMask & (1 << ((int)MySide - 1))) == 0))
+            {
+                SetDuelError(string.IsNullOrEmpty(reply.error) ? "决斗恢复回执与本局进度不一致。" : reply.error);
+                return;
+            }
+            AcceptDuelReply(reply);
+            if (DuelError.Length == 0 && (reply.readyMask & (1 << ((int)MySide - 1))) != 0)
+            {
+                _duelRecovering = false;
+                _duelRetries = 0;
+                _duelNextSend = 0;
+            }
+        }
+
         // 先续跑已收齐的整帧，再按独立时钟送方向和点按。预算用尽不阻塞本机封帧和上行。
         private void PollNetworkDuel()
         {
+            if (!Connected && Mode == PvpConnectionMode.Server && CanResumeDuel && _duelRetryAt > 0 &&
+                _clock.ElapsedMilliseconds >= _duelRetryAt && _duelRetries < 3 && !ServerHandshakePending &&
+                !string.IsNullOrEmpty(_resumeToken))
+            {
+                _duelRetries++;
+                StartServer(Endpoint, Nickname);
+                return;
+            }
             if (!_duelSceneReady || !Connected || DuelError.Length != 0)
             {
                 return;
@@ -511,6 +600,11 @@ namespace RevGame.Pvp
                 {
                     return;
                 }
+            }
+            if (_duelRecovering)
+            {
+                PollDuelRecovery();
+                return;
             }
             long now = _clock.ElapsedMilliseconds;
             if (DuelBothReady && DuelSnapshot.Result == 0)
@@ -546,9 +640,7 @@ namespace RevGame.Pvp
                 if (_server.RequireRouteReady)
                 {
                     _server.RequireRouteReady = false;
-                    DuelInputs = new DuelInputStream();
-                    _duelReadyMask = 0;
-                    ClearDuelUnsealedInput();
+                    BeginDuelRecovery();
                     return;
                 }
             }
@@ -969,6 +1061,8 @@ namespace RevGame.Pvp
             _acceptedReplayFrames.Clear();
             DuelPreviousSnapshot = default;
             _lastRange = DuelRangeRequests = 0;
+            _duelRecovering = _resumePending = false;
+            _duelRetryAt = _duelRetries = 0;
             _duelWindow.Reset();
             _duelPacing = new DuelNetworkPacing();
             DuelDisplay.Reset();

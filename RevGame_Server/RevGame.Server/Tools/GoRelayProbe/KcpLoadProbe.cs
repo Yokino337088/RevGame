@@ -806,6 +806,13 @@ internal static class GoKcpLoadProbe
                 await scene.TimerComponent.Net.WaitAsync(3 * DuelConfig.FrameMs);
                 using var stillPaused = await AskDuel(white, DuelAuthority.Read);
                 Check(stillPaused.Frames.SequenceEqual(paused.Frames), "断开席位时 Battle 没有继续封帧");
+                // 帧零的接续请求只能拿到缺失历史，不得提前放行。错误指纹也不能开启时钟。
+                using var partialHistory = await AskDuel(restored, DuelAuthority.Resume, inputSequence: inputSequence);
+                Check(partialHistory.ErrorCode == 0 && partialHistory.ReadyMask == 2 &&
+                    partialHistory.Frames.SequenceEqual(paused.Frames), "恢复补帧必须保留暂停屏障");
+                using var corrupted = await AskDuel(restored, DuelAuthority.Resume, inputSequence: inputSequence, hash: 1);
+                Check(corrupted.ErrorCode != 0, "错误恢复指纹必须拒绝");
+                // 普通冷启动仍能显式舍弃旧输入流。
                 using var reopened = await AskDuel(restored, DuelAuthority.Ready);
                 Check(reopened.ReadyMask == 3 && reopened.Frames.SequenceEqual(paused.Frames), "重连接续原来的完整历史");
                 black = restored;

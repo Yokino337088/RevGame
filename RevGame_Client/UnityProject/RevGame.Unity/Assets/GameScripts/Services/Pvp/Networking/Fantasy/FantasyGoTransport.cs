@@ -658,7 +658,7 @@ namespace RevGame.Pvp.Networking
                     else if (response.ErrorCode == 0)
                     {
                         _primaryAt = Time.realtimeSinceStartupAsDouble;
-                        if (request.operation == DuelAuthority.Ready && response.Reason?.Length == 64)
+                        if ((request.operation == DuelAuthority.Ready || request.operation == DuelAuthority.Resume) && response.Reason?.Length == 64)
                         {
                             _readTicket = response.Reason;
                         }

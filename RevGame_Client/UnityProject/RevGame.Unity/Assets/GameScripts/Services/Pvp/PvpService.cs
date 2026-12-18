@@ -289,7 +289,8 @@ namespace RevGame.Pvp
             }
             string requestedEndpoint = (endpoint ?? string.Empty).Trim();
             bool resume = Mode == PvpConnectionMode.Server && Core != null && !string.IsNullOrEmpty(_resumeToken) && requestedEndpoint == Endpoint;
-            CloseConnection();
+            // 只有原地址、原身份且仍持有有效决斗内核时才保留执行进度，其他入口照常清场。
+            CloseConnection(resume && CanResumeDuel);
             Mode = PvpConnectionMode.Server;
             Endpoint = requestedEndpoint;
             Nickname = CleanName(nickname);
@@ -562,6 +563,11 @@ namespace RevGame.Pvp
             }
 
             string roomId = state.RoomId ?? string.Empty;
+            if (_duelRecovering && (roomId != RoomId || state.DuelId != DuelId || state.MySide != (int)MySide))
+            {
+                SetDuelError("重连房间、席位或决斗编号不匹配。");
+                return;
+            }
             string expectedRoom = string.IsNullOrEmpty(RoomId) ? _pendingRoomId : RoomId;
             bool lobbyPhase = state.Phase == "idle" || state.Phase == "queued";
             if (expectedRoom.Length != 0 && roomId != expectedRoom && (roomId.Length != 0 || lobbyPhase))
@@ -1196,7 +1202,17 @@ namespace RevGame.Pvp
         /// <summary>在网络错误回调中更新对战会话相关状态。</summary>
         private void OnNetworkError(string reason)
         {
-            ClearDuelUnsealedInput();
+            if (CanResumeDuel && Mode == PvpConnectionMode.Server)
+            {
+                // 临时掉线保留未过期输入。断线中的方向不能沿用，重连后重新采样。
+                _duelDirection = 0;
+                _duelPrediction?.PauseMotion();
+                _duelRetryAt = _clock.ElapsedMilliseconds + (300L << Math.Min(3, _duelRetries));
+            }
+            else
+            {
+                ClearDuelUnsealedInput();
+            }
             LastNetworkError = reason;
             RevLog.Warn("连接不可用：" + reason, "Pvp");
             if (_server != null)
@@ -1275,13 +1291,21 @@ namespace RevGame.Pvp
             Revision++;
         }
         /// <summary>先回收本局试验，再使连接回调过期并收回会话和同步状态。</summary>
-        private void CloseConnection()
+        // 仅已校验地址的同局重连传入 keepDuel，保留完整原生世界与录像历史。
+        private void CloseConnection(bool keepDuel = false)
         {
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
             ClearAndroidTacticalTrial();
 #endif
-            // 断开旧连接时连同决斗副本一起释放，防止迟到消息污染下一局。
-            ResetDuel();
+            // 重连只回收网络窗口。明确离开、切房和新局仍释放所有原生实例。
+            if (keepDuel)
+            {
+                BeginDuelRecovery();
+            }
+            else
+            {
+                ResetDuel();
+            }
             CancelAgent();
             ClearAnalysis();
             AgentControlsHumanSeat = false;

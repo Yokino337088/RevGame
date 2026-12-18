@@ -120,7 +120,7 @@ internal static class GoBattleComponentSystem
             {
                 battle.RemoveActiveDuel(duel);
             }
-            else if (request.Operation == DuelAuthority.Ready && !battle.ActiveDuels.Contains(duel))
+            else if ((request.Operation == DuelAuthority.Ready || request.Operation == DuelAuthority.Resume) && !battle.ActiveDuels.Contains(duel))
             {
                 battle.ActiveDuels.Add(duel);
                 if (battle.DuelTimer == 0)

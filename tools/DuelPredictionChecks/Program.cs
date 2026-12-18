@@ -8,6 +8,7 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckResumeBoundary();
         CheckOrderedInputs();
         CheckRangeRepair();
         CheckReceiveWindow();
@@ -21,7 +22,76 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>从第 1 帧恢复到第 70 帧，跨两份历史确认；验证回执丢失和未封口的第二次输入。</summary>
+    private static void CheckResumeBoundary()
+    {
+        const string id = "resume-boundary";
+        using var authority = new DuelAuthority(id);
+        using var client = new DuelCorePipe(id);
+        ReadyBoth(authority);
+        var sender = new DuelInputStream();
+        var packet = new DuelRequest();
+        sender.Push(DuelCorePipe.Jump, 0);
+        sender.Prepare(packet, sender.Peek(0), 0);
+        sender.Commit(1, DuelCorePipe.Jump, 0);
+        Exchange(authority, 1, DuelAuthority.Input, 0, sequence: 1, packed: packet.input);
+        authority.AdvanceNetwork(50);
+        var first = Exchange(authority, 1, DuelAuthority.Read, 50);
+        client.Append(1, first.frames[0]);
+        for (int i = 2; i <= 70; i++)
+        {
+            authority.AdvanceNetwork(i * DuelConfig.FrameMs);
+        }
+        // 第二次点按送到服务器，但在下一次封帧之前连接被替换。
+        sender.Push(4, 3500);
+        sender.Prepare(packet, 4, 3500);
+        sender.Commit(2, 4, 3500);
+        Exchange(authority, 1, DuelAuthority.Input, 3500, sequence: 2, packed: packet.input);
+        authority.DisconnectNetworkSeat(1);
+        authority.DisconnectNetworkSeat(1);
+        var request = new DuelRequest { operation = DuelAuthority.Resume, fingerprint = DuelAuthority.NetworkFingerprint,
+            afterFrame = 1, hash = client.Snapshot.Hash ^ 1, inputFrame = 2 };
+        Check(authority.Exchange(1, request, 3510).error.Length > 0, "错误世界不得恢复");
+        request.hash = client.Snapshot.Hash;
+        request.input = 2;
+        Check(authority.Exchange(1, request, 3510).error.Length > 0, "不能确认尚未封帧的输入");
+        request.input = 0;
+        var window = new DuelFrameWindow();
+        window.Reset(1);
+        Check(window.RequestAfter(1) == 1 && window.MissingFrame == 0, "放弃旧连接未执行槽，保留执行边界");
+        for (int batch = 0; batch < 2; batch++)
+        {
+            var part = authority.Exchange(1, request, 3520);
+            Check(part.error.Length == 0 && part.readyMask == 2 && part.inputAckFrame == 0 &&
+                part.frames.Length == (batch == 0 ? 64 : 5), "分批补帧不能提前确认输入和就绪");
+            foreach (int packed in part.frames)
+            {
+                client.Append(client.Snapshot.Frame + 1, packed);
+            }
+            request.afterFrame = client.Snapshot.Frame;
+            request.hash = client.Snapshot.Hash;
+        }
+        authority.AdvanceNetwork(3600);
+        Check(authority.Frame == 70 && client.Snapshot.Hash == authority.Snapshot.Hash, "恢复末帧等待同号指纹");
+        var resumed = authority.Exchange(1, request, 3600);
+        Check(resumed.readyMask == 3 && resumed.inputAckSequence == 1 && resumed.inputAckFrame == 70,
+            "只确认已经封帧的第一次操作");
+        sender.Confirm(resumed.inputAckSequence);
+        sender.Prepare(packet, 0, 3601);
+        Exchange(authority, 1, DuelAuthority.Input, 3601, 70, packet.inputFrame, packet.input);
+        Exchange(authority, 1, DuelAuthority.Input, 3602, 70, packet.inputFrame, packet.input);
+        authority.AdvanceNetwork(3700);
+        var tail = Exchange(authority, 1, DuelAuthority.Read, 3700, 70);
+        Check(tail.frames.Length == 2 && tail.frames[0] == 4 && tail.frames[1] == 0 &&
+            tail.inputAckSequence == 3, "第二次操作只执行一次，不重复跳跃");
+        foreach (int packed in tail.frames)
+        {
+            client.Append(client.Snapshot.Frame + 1, packed);
+        }
+        Check(client.Snapshot.Hash == authority.Snapshot.Hash, "恢复后继续同帧对账");
     }
 
     /// <summary>模拟旧链丢包、新链携带旧输入、重复回执和连续点按，核对实际封口次序。</summary>

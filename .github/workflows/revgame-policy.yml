@@ -172,31 +172,39 @@ jobs:
         if: ${{ !cancelled() && steps.offline-dotnet.outcome == 'success' }}
         # 运行围棋规则的独立 .NET 回归入口。
         run: dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
-  # 在 Windows 以原生库验证决斗预测和服务端业务规则。
+  # 决斗仅检出原生库和共享规则，验证预测、整帧顺序及重连一致性。
   duel-prediction:
-    # 校验回写通知携带的 SHA，只有它与当前运行提交一致才检查该版本。
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
-    # 在托管 Windows Runner 上使用 Windows 工具链或运行时。
     runs-on: windows-latest
-    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
-      # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
-      # 安装本轮编译和测试所需的 .NET SDK。
-      - uses: actions/setup-dotnet@v4
-        # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
-          # 安装本组原生和服务端回归项目各自要求的 SDK。
-          # 使用 .NET 8 构建原生决斗预测回归。
-          # 使用 .NET 10 构建服务端业务回归。
-          dotnet-version: |
-            8.0.x
-            10.0.x
-      # 以实际 Windows 决斗库回归客户端帧预测。
-      - name: 原生决斗预测回归
-        # 在 Windows 调用 C# 决斗预测回归入口，覆盖实际原生桥。
+          sparse-checkout: |
+            tools/DuelPredictionChecks
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 原生决斗预测、输入和恢复
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
-      # 验证围棋服务的操作、读秒、棋力估计和 Agent 路径。
+
+  # 围棋凭据存储依赖真实 Windows DPAPI，独立报告服务替身和 Agent 回归。
+  pvp-service:
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/PvpServiceChecks
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevTask
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevSave
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: 围棋服务、读秒、棋力和 Agent 离线回归
-        # 运行围棋服务、读秒以及 Agent 接入的离线回归。
         run: dotnet run --project tools/PvpServiceChecks/PvpServiceChecks.csproj -c Release

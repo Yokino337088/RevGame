@@ -155,7 +155,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                 response.Reason = "route-v1";
             }
             // 仅在主链就绪成功时借用成功回复的空原因字段发放随机票据，不发送身份恢复令牌。
-            if (request.Operation == DuelAuthority.Ready && response.ErrorCode == 0 && (response.ReadyMask & (1 << seat)) != 0)
+            if ((request.Operation == DuelAuthority.Ready || request.Operation == DuelAuthority.Resume) && response.ErrorCode == 0 && (response.ReadyMask & (1 << seat)) != 0)
             {
                 var binding = session.GetComponent<GoSessionComponent>();
                 if (binding.DuelReadRoom != roomId || binding.DuelReadTicket.Length == 0)

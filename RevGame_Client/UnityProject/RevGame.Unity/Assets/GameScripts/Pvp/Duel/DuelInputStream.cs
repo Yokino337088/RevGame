@@ -120,6 +120,13 @@ namespace RevGame.Pvp.Duel
         // 本席确定输入格式后不能用单字绕开连续性检查。
         private bool _ordered;
 
+        // 恢复时只沿用已封口序号。旧连接未封的部分由新链携带原序号补齐。
+        internal void Resume(int sequence)
+        {
+            _received = sequence;
+            _ordered = true;
+        }
+
         // 检查整包后再落槽。旧工具的单字输入与新窗口在同一席不能混用。
         internal bool Offer(ref DuelInputMailbox mailbox, int last, int wire, int frame)
         {
