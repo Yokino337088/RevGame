@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 22204932
+CRC: 3763834537
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -85,8 +85,9 @@ AssetBundleManifest:
         Dependency_0: atlas_uimenus
         Dependency_1: atlas_pvpdefeat
         Dependency_2: atlas_uibattle
-        Dependency_3: config_yaya
-        Dependency_4: font_cjk
+        Dependency_3: atlas_pvpagent
+        Dependency_4: config_yaya
+        Dependency_5: font_cjk
     Info_21:
       Name: lobby_cottage
       Dependencies:

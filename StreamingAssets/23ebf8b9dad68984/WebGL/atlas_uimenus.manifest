@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 612069062
+CRC: 227386031
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 845bbeb63be418b8f495d61c2f4b0a01
+    Hash: fe497ca352d3d5bdc20c01572efa1bc8
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 845bbeb63be418b8f495d61c2f4b0a01
+    Hash: fe497ca352d3d5bdc20c01572efa1bc8
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -21,18 +21,20 @@ ClassTypes:
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Crest.png
+- Assets/GameRes/Art/UI/Journey/JourneyAdvance.png
 - Assets/GameRes/Art/UI/Jade/Jade_Back.png
 - Assets/GameRes/Art/UI/UI_Buy_btnClose.png
 - Assets/GameRes/Art/UI/Jade/Jade_Opening.png
 - Assets/GameRes/Art/UI/Jade/Jade_Stones.png
+- Assets/GameRes/Art/UI/Journey/JourneyBook.png
 - Assets/GameRes/Art/UI/Jade/Jade_Choice.png
 - Assets/GameRes/Art/UI/Jade/Jade_Tutorial.png
 - Assets/GameRes/Art/UI/Jade/Jade_Choice_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Source.png
+- Assets/GameRes/Art/UI/Journey/JourneySkip.png
 - Assets/GameRes/Art/UI/Jade/Jade_EntryFrame.png
 - Assets/GameRes/Art/UI/Jade/Jade_Hourglass.png
 - Assets/GameRes/Art/UI/Jade/Jade_Speaker.png
-- Assets/GameRes/Art/UI/UI_ChooseLevel_imgTip2.png
 - Assets/GameRes/Art/UI/Jade/Jade_Shake.png
 - Assets/GameRes/Art/UI/Jade/Jade_Sync.png
 - Assets/GameRes/Art/UI/Jade/Jade_Ready.png
@@ -42,6 +44,7 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog.png
 - Assets/GameRes/Art/UI/Jade/Jade_Exit.png
+- Assets/GameRes/Art/UI/Journey/JourneyCard.png
 - Assets/GameRes/Art/UI/UI_Settlement_imgBK.png
 - Assets/GameRes/Art/UI/Jade/Jade_Mute.png
 - Assets/GameRes/Art/UI/Jade/Jade_Album.png
@@ -49,16 +52,16 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Track.png
 - Assets/GameRes/Art/UI/Jade/Jade_Crest_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Replay.png
-- Assets/GameRes/Art/UI/Jade/Jade_Match.png
 - Assets/GameRes/Art/UI/Jade/Jade_Gear.png
 - Assets/GameRes/Art/UI/Jade/Jade_Badge.png
 - Assets/GameRes/Art/UI/Jade/Jade_Star.png
 - Assets/GameRes/Art/UI/UI_ChooseLevel_btnSetting.png
-- Assets/GameRes/Art/UI/Jade/Jade_Cleared.png
 - Assets/GameRes/Art/UI/Jade/Jade_Gold.png
+- Assets/GameRes/Art/UI/Jade/Jade_Cleared.png
 - Assets/GameRes/Art/UI/Jade/Jade_Locked.png
 - Assets/GameRes/Art/UI/Jade/Jade_Music.png
 - Assets/GameRes/Art/UI/Jade/Jade_Switch_On.png
+- Assets/GameRes/Art/UI/Jade/Jade_Match.png
 - Assets/GameRes/Art/UI/Jade/Jade_Monitor.png
 - Assets/GameRes/Art/UI/UI_Tavern_btnClose.png
 - Assets/GameRes/Art/UI/Jade/Jade_Close.png
@@ -70,6 +73,8 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Landscape.png
 - Assets/GameRes/Art/UI/UI_Tip_imgBK.png
 - Assets/GameRes/Art/UI/Jade/Jade_Play.png
+- Assets/GameRes/Art/UI/Journey/JourneyName.png
+- Assets/GameRes/Art/UI/Journey/JourneyBack.png
 - Assets/GameRes/Art/UI/Jade/Jade_Track_On.png
 - Assets/GameRes/Art/UI/UI_Tavern_Background.png
 - Assets/GameRes/Atlases/UIMenus.spriteatlasv2
