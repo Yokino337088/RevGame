@@ -42,6 +42,51 @@ namespace RevGame.Pvp.Duel
                 : ContiguousThrough;
         }
 
+        /// <summary>按连续缺段轮转，只请求已见范围中的空槽，单段不超过一份权威回复。</summary>
+        internal bool SelectRange(DuelRequest request, int previousStart)
+        {
+            int first = MissingFrame;
+            if (first == 0)
+            {
+                return false;
+            }
+            int start = first;
+            int length = 0;
+            for (int frame = first; frame < HighestSeen;)
+            {
+                if (_slots[frame % Capacity].Frame == frame)
+                {
+                    frame++;
+                    continue;
+                }
+                int begin = frame;
+                while (frame < HighestSeen && frame - begin < DuelAuthority.MaxBatch && _slots[frame % Capacity].Frame != frame)
+                {
+                    frame++;
+                }
+                if (begin == first || begin > previousStart)
+                {
+                    start = begin;
+                    length = frame - begin;
+                }
+                if (begin > previousStart)
+                {
+                    break;
+                }
+            }
+            request.afterFrame = start - 1;
+            if (request.operation == DuelAuthority.Input)
+            {
+                request.operation = DuelAuthority.RangeInputBase + length;
+            }
+            else
+            {
+                request.operation = DuelAuthority.ReadRange;
+                request.input = length;
+            }
+            return true;
+        }
+
         /// <summary>先检查整包再占槽。冲突或非法输入终止同步，超窗留待重取，重叠部分只核对不重播。</summary>
         internal bool Offer(DuelReply reply, int executed, IReadOnlyList<DuelReplayFrame> history)
         {

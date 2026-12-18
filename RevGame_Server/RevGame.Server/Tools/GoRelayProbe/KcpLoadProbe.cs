@@ -719,8 +719,11 @@ internal static class GoKcpLoadProbe
             {
                 Check(loaded.PrepPhase == (int)DuelPrepPhase.Released && loaded.WhiteLoad == 100, "双方加载完成后放行");
             }
+            string readTicket;
             using (var ready = await AskDuel(black, DuelAuthority.Ready))
             {
+                readTicket = ready.Reason;
+                Check(readTicket?.Length == 64, "主链未取得只读凭据");
                 Check(ready.ErrorCode == 0 && ready.DuelId == duelId && ready.ReadyMask == 1 && ready.Frames.Count == 0, "单边就绪不能出帧");
             }
             using (var ready = await AskDuel(white, DuelAuthority.Ready))
@@ -752,6 +755,26 @@ internal static class GoKcpLoadProbe
                 Check(echoed.InputAckFrame == echoed.AfterFrame + echoed.Frames.Count &&
                     echoed.InputAckSequence == inputSequence && echoed.PendingActionSequence == 0,
                     "KCP 下行只回显本席已封口输入序号，跳跃不再待执行");
+            }
+            // 用独立会话核对补段内容和权限，断开读链不影响主连接。
+            var reader = Connect(scene, endpoint, rules, "rookie");
+            try
+            {
+                await WaitConnected(scene, reader);
+                reader.Room = black.Room;
+                using var denied = await AskDuel(reader, DuelAuthority.ReadRange, input: 2);
+                Check(denied.ErrorCode != 0, "未授权读取必须拒绝");
+                reader.Room += "|" + readTicket;
+                using var part = await AskDuel(reader, DuelAuthority.ReadRange, afterFrame: 1, input: 2);
+                using var original = await AskDuel(black, DuelAuthority.Read);
+                Check(part.ErrorCode == 0 && part.AfterFrame == 1 && part.Frames.Count == 2 &&
+                    part.Frames.SequenceEqual(original.Frames.Skip(1).Take(2)), "辅链只读第 2、3 帧");
+                using var rejected = await AskDuel(reader, DuelAuthority.Input, inputSequence: 2, input: 1);
+                Check(rejected.ErrorCode != 0, "只读凭据不能提交意图");
+            }
+            finally
+            {
+                reader.Network.Dispose();
             }
             // 真正换 Socket。另一席的历史必须停住，重连席重新 Ready 后仍从原有帧继续。
             string token = black.Token;

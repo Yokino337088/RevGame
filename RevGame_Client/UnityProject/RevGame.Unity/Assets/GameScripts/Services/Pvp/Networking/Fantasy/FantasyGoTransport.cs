@@ -180,6 +180,7 @@ namespace RevGame.Pvp.Networking
             ResumeToken = resumeToken ?? "";
             Busy = true;
             _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
+            _duelEndpoint = host + ":" + port;
             ConnectAsync(host, port, _generation).Coroutine();
         }
 
@@ -276,14 +277,14 @@ namespace RevGame.Pvp.Networking
             StartRequest(4, null);
         }
 
-        /// <summary>额外补帧请求必须给下一条正常输入保留一个在途名额。</summary>
-        internal bool CanPrefetchDuel => Connected && _duelInFlight < DuelExchangeWindow - 1;
+        /// <summary>主链预取为下一条输入和独立读链各保留一个在途名额。</summary>
+        internal bool CanPrefetchDuel => Connected && _duelInFlight < DuelExchangeWindow - 2;
 
         /// <summary>决斗使用独立 RPC 窗口；围棋同步与心跳不能覆盖它的输入回执。</summary>
-        // 连接有效且独立窗口有空位即可发起。返回 true 只表示上行，真正确认来自封帧回执。
+        // 拿到只读票据后主链最多占七个名额，避免下行阻塞时无法启用辅链。返回 true 只表示上行，真正确认来自封帧回执。
         public bool ExchangeDuel(DuelRequest request, Action<DuelReply> onReply)
         {
-            if (!Connected || _duelInFlight >= DuelExchangeWindow || _session == null || _session.IsDisposed)
+            if (!Connected || _duelInFlight >= DuelExchangeWindow - (_readTicket.Length == 64 ? 1 : 0) || _session == null || _session.IsDisposed)
             {
                 return false;
             }
@@ -292,15 +293,152 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
-        // 用现有房间发送一条决斗 RPC。回包先核对连接代际，再复制数据，避免引用已回池对象。
-        private async FTask ExchangeDuelAsync(DuelRequest request, Action<DuelReply> onReply, int generation)
+        // 独立的第二条 KCP 连接只读历史，不接管主会话身份。
+        private Scene _readScene;
+        // 辅助连接的会话由独立场景持有。
+        private Session _reader;
+        // 主连接的目标地址，辅链使用独立套接字连接同一 Gate。
+        private string _duelEndpoint;
+        // 主会话就绪时收到的限房间只读凭据，绝不写日志。
+        private string _readTicket = "";
+        // 辅链生命周期编号，异步连接与迟到回复均需核对。
+        private int _readEpoch;
+        // 从开始连接到释放都占用创建许可。
+        private bool _openingReader;
+        // 断开通知延迟到业务轮询释放，避免重入网络销毁。
+        private bool _readerFailed;
+        // 辅链同时最多一个请求。
+        private bool _reading;
+        // 辅链最早可再次请求或连接的时刻，单位为秒。
+        private double _nextRead;
+        // 最近一次主链有效回包时间，只由主链更新。
+        private double _primaryAt;
+        // 连续健康期起点，负值表示尚未进入恢复。
+        private double _healthySince = -1;
+        // 辅链请求开始时刻，超时则关闭并冷却。
+        private double _readStarted;
+        // 诊断用连接状态，不暴露票据。
+        internal bool ReaderOnline { get; private set; }
+        // 当前连接代次收到的辅助历史回复数量。
+        internal int ReaderReplies { get; private set; }
+
+        /// <summary>主链静默或出现缺口时启用独立读链，连续健康三秒后退回单链。</summary>
+        internal bool PollReader(bool trouble, bool finished)
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (!Connected || finished || _readerFailed || (_reading && now - _readStarted > 2))
+            {
+                CloseReader();
+                _nextRead = now + 2;
+                return false;
+            }
+            if (trouble || (_primaryAt > 0 && now - _primaryAt >= .2))
+            {
+                _healthySince = -1;
+                if (!_openingReader && _readTicket.Length == 64 && now >= _nextRead)
+                {
+                    _openingReader = true;
+                    OpenReader(++_readEpoch).Coroutine();
+                }
+            }
+            else if (_openingReader)
+            {
+                if (_healthySince < 0)
+                {
+                    _healthySince = now;
+                }
+                if (now - _healthySince >= 3)
+                {
+                    CloseReader();
+                }
+            }
+            return ReaderOnline && !_reading && now >= _nextRead && _duelInFlight < DuelExchangeWindow;
+        }
+
+        /// <summary>独立场景只管理第二条连接，过期创建结果由本协程自行回收。</summary>
+        private async FTask OpenReader(int epoch)
         {
             try
             {
-                using var response = await _session.C2G_GoDuelRequest(_roomId, request.operation, request.fingerprint,
-                    request.afterFrame, request.inputFrame, request.input, request.hashFrame, request.hash);
-                if (IsCurrent(generation))
+                var scene = await Scene.Create();
+                if (epoch != _readEpoch || !Connected)
                 {
+                    scene.Dispose();
+                    return;
+                }
+                _readScene = scene;
+                _reader = scene.Connect(_duelEndpoint, NetworkProtocolType.KCP,
+                    () => ReaderChanged(epoch, true), () => ReaderChanged(epoch, false),
+                    () => ReaderChanged(epoch, false), false, 2000);
+            }
+            catch (Exception)
+            {
+                ReaderChanged(epoch, false);
+            }
+        }
+
+        // 过期回调不得影响新读链或报告主会话断线。
+        private void ReaderChanged(int epoch, bool online)
+        {
+            if (epoch == _readEpoch)
+            {
+                ReaderOnline = online;
+                _readerFailed = !online;
+            }
+        }
+
+        // 主线程先撤销回调权限，再释放独立场景和在途许可。
+        private void CloseReader()
+        {
+            ++_readEpoch;
+            _readerFailed = _reading = _openingReader = ReaderOnline = false;
+            _healthySince = -1;
+            _reader = null;
+            _readScene?.Dispose();
+            _readScene = null;
+        }
+
+        // 辅链只接受无输入、无指纹的分段请求。失败不影响正常心跳续取。
+        internal void FetchRange(DuelRequest request, Action<DuelReply> onReply)
+        {
+            if (!ReaderOnline || _reading || request.operation != DuelAuthority.ReadRange)
+            {
+                return;
+            }
+            _reading = true;
+            _readStarted = Time.realtimeSinceStartupAsDouble;
+            _nextRead = _readStarted + .1;
+            ExchangeDuelAsync(request, onReply, _generation, _readEpoch).Coroutine();
+        }
+
+        // 用现有房间发送一条决斗 RPC。回包先核对连接代际，再复制数据，避免引用已回池对象。
+        private async FTask ExchangeDuelAsync(DuelRequest request, Action<DuelReply> onReply, int generation, int? readEpoch = null)
+        {
+            try
+            {
+                var session = readEpoch.HasValue ? _reader : _session;
+                string route = readEpoch.HasValue ? _roomId + "|" + _readTicket : _roomId;
+                using var response = await session.C2G_GoDuelRequest(route, request.operation, request.fingerprint,
+                    request.afterFrame, request.inputFrame, request.input, request.hashFrame, request.hash);
+                if (IsCurrent(generation) && (!readEpoch.HasValue || readEpoch == _readEpoch))
+                {
+                    if (readEpoch.HasValue)
+                    {
+                        if (response.ErrorCode != 0)
+                        {
+                            _readerFailed = true;
+                            return;
+                        }
+                        ReaderReplies++;
+                    }
+                    else if (response.ErrorCode == 0)
+                    {
+                        _primaryAt = Time.realtimeSinceStartupAsDouble;
+                        if (request.operation == DuelAuthority.Ready && response.Reason?.Length == 64)
+                        {
+                            _readTicket = response.Reason;
+                        }
+                    }
                     // 响应回池前复制准备快照，普通战斗回复没有准备状态。
                     DuelPrepState preparation = response.PrepRevision == 0 ? null : new DuelPrepState
                     {
@@ -320,12 +458,23 @@ namespace RevGame.Pvp.Networking
             }
             catch (Exception error)
             {
-                Fail(generation, "决斗通信中断：" + error.Message);
+                if (readEpoch.HasValue)
+                {
+                    ReaderChanged(readEpoch.Value, false);
+                }
+                else
+                {
+                    Fail(generation, "决斗通信中断：" + error.Message);
+                }
             }
             // 请求成功、异常或回执过期都会经过这里，本代请求才负责归还自己的在途状态。
             finally
             {
-                if (IsCurrent(generation))
+                if (readEpoch == _readEpoch)
+                {
+                    _reading = false;
+                }
+                else if (!readEpoch.HasValue && IsCurrent(generation))
                 {
                     _duelInFlight--;
                 }
@@ -545,6 +694,10 @@ namespace RevGame.Pvp.Networking
         private void Disconnect(bool dispose)
         {
             _deferredFailure = null;
+            CloseReader();
+            _readTicket = "";
+            _primaryAt = _nextRead = 0;
+            ReaderReplies = 0;
             _duelInFlight = 0;
             ++_generation;
             Connected = false;

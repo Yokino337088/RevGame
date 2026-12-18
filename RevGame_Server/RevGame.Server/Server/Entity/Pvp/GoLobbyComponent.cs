@@ -129,4 +129,8 @@ public sealed class GoSessionComponent : Entity
     public bool SupportsDelta;
     /// <summary>本次握手声明的决斗网络协议与配置联合指纹。旧客户端默认发 0。</summary>
     public int DuelFingerprint;
+    /// <summary>仅授权当前主连接所在房间的历史读取，断线或换局立即失效。</summary>
+    public string DuelReadTicket = "";
+    /// <summary>签发读取凭据时的房间运行编号，防止同一会话跨房复用。</summary>
+    public long DuelReadRoom;
 }

@@ -115,7 +115,7 @@ namespace RevGame.Pvp.Duel
                 RepairReads++;
                 _repairAt = now;
             }
-            if (request.operation == DuelAuthority.Input)
+            if (request.operation == DuelAuthority.Input || request.operation > DuelAuthority.RangeInputBase)
             {
                 _sentAt = now;
                 _direction = request.input & 3;

@@ -100,7 +100,11 @@ namespace RevGame.Pvp.Duel
         /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
-        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x71000000 ^ DuelConfig.PickDurationMs;
+        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x72000000 ^ DuelConfig.PickDurationMs;
+        // 只读补段用 input 表示请求长度，起点为 afterFrame 加一，不占用输入序号。
+        public const int ReadRange = 10;
+        // 带输入的补段把长度编码在操作号低位，双席命令、输入序号和指纹字段仍保持原义。
+        internal const int RangeInputBase = 100;
         // 单次宿主更新最多补三个固定步长，防止暂停恢复后长时间占用主线程或 Gate。
         private const int MaxCatchUpFrames = 3;
         // 单个回复最多 64 帧，落后端按连续游标分批补。
@@ -196,11 +200,29 @@ namespace RevGame.Pvp.Duel
         // 按已认证座位收意图和对账样本，返回游标后的连续历史。
         public DuelReply Exchange(int side, DuelRequest? request, long now)
         {
+            // 入参可能被传输层重用，归一化只用局部变量。拒绝越界长度和携带对账写入的只读请求。
+            int operation = request?.operation ?? -1;
+            int limit = MaxBatch;
+            if (request != null && operation == ReadRange)
+            {
+                if (!_networked || request.input < 1 || request.input > MaxBatch || request.inputFrame != 0 ||
+                    request.hashFrame != 0 || request.hash != 0)
+                {
+                    return new DuelReply { error = "决斗补段参数无效。" };
+                }
+                limit = request.input;
+                operation = Read;
+            }
+            else if (_networked && operation > RangeInputBase && operation <= RangeInputBase + MaxBatch)
+            {
+                limit = operation - RangeInputBase;
+                operation = Input;
+            }
             bool preparation = request != null && request.operation >= PrepVisible && request.operation <= PrepAbort;
             if (side < 1 || side > 2 || request == null ||
                 request.fingerprint != (_networked ? NetworkFingerprint : DuelConfig.Fingerprint) ||
                 request.afterFrame < 0 || request.afterFrame > Frame ||
-                (!preparation && request.operation != Read && request.operation != Ready && request.operation != Input))
+                (!preparation && operation != Read && operation != Ready && operation != Input))
             {
                 return new DuelReply { error = "决斗协议或配置版本不一致。" };
             }
@@ -245,7 +267,7 @@ namespace RevGame.Pvp.Duel
                     _nextSeal = now + DuelConfig.FrameMs;
                 }
             }
-            else if (request.operation == Input && _readyMask == 3 && Snapshot.Result == 0)
+            else if (operation == Input && _readyMask == 3 && Snapshot.Result == 0)
             {
                 if (!DuelCorePipe.ValidInput(request.input) || request.inputFrame < 1 ||
                     (!_networked && request.inputFrame > Frame + 1))
@@ -270,7 +292,7 @@ namespace RevGame.Pvp.Duel
                 ScheduleNextLocalFrame(now);
             }
             // 只返回请求游标之后的已执行帧，避免客户端自行填空或重播已经消费的输入。
-            int count = Math.Min(MaxBatch, Frame - request.afterFrame);
+            int count = Math.Min(limit, Frame - request.afterFrame);
             int[] frames = count == 0 ? Array.Empty<int>() : new int[count];
             for (int i = 0; i < count; i++)
             {

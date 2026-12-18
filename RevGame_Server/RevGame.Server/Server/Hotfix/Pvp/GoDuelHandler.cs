@@ -13,8 +13,26 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
     {
         var lobby = session.Scene.GetComponent<GoLobbyComponent>();
         var player = lobby.Player(session);
+        // 辅链只允许限定长度的历史读取，不登录、不绑定座位，也不能替主连接提交输入或对账。
+        Session owner = session;
+        string key = request.RoomId;
+        if (player == null && request.Operation == DuelAuthority.ReadRange && request.InputFrame == 0 &&
+            request.HashFrame == 0 && request.Hash == 0 && key is { Length: > 0 and <= 160 })
+        {
+            int split = key.IndexOf('|');
+            if (split > 0 && lobby.Rooms.TryGetValue(key[..split], out var target))
+            {
+                string ticket = key[(split + 1)..];
+                player = Reader(target.Black, target.RuntimeId, ticket) ?? Reader(target.White, target.RuntimeId, ticket);
+                if (player?.Connection != null)
+                {
+                    owner = player.Connection;
+                    key = target.RoomId;
+                }
+            }
+        }
         var room = player?.Room;
-        if (player == null || room == null || room.RoomId != request.RoomId || room.ClosedAt != 0 ||
+        if (player == null || room == null || room.RoomId != key || room.ClosedAt != 0 ||
             request.Fingerprint != DuelAuthority.NetworkFingerprint || !GoLobbyComponentSystem.RateAllowed(player))
         {
             response.ErrorCode = 30;
@@ -97,7 +115,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             }
             var state = result.State;
             // 权威创建结果属于原房间。旧连接无权继续操作，但新连接必须能同步到同一决斗。
-            bool ownsSeat = room.DuelSeatEpochs[seat] == epoch && lobby.Player(session) == player;
+            bool ownsSeat = room.DuelSeatEpochs[seat] == epoch && lobby.Player(owner) == player;
             if (creating)
             {
                 if (!room.DuelOpeningInFlight || (room.DuelId.Length != 0 && room.DuelId != state.DuelId))
@@ -114,7 +132,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                 }
             }
             // 广播可能触发断开，再次确认当前收件人。
-            if (!ownsSeat || room.DuelSeatEpochs[seat] != epoch || lobby.Player(session) != player)
+            if (!ownsSeat || room.DuelSeatEpochs[seat] != epoch || lobby.Player(owner) != player)
             {
                 response.ErrorCode = 30;
                 response.Reason = "决斗连接已被替换。";
@@ -125,6 +143,17 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                 room.Finished = true;
             }
             CopyReply(state, response);
+            // 仅在主链就绪成功时借用成功回复的空原因字段发放随机票据，不发送身份恢复令牌。
+            if (request.Operation == DuelAuthority.Ready && response.ErrorCode == 0 && (response.ReadyMask & (1 << seat)) != 0)
+            {
+                var binding = session.GetComponent<GoSessionComponent>();
+                if (binding.DuelReadRoom != roomId || binding.DuelReadTicket.Length == 0)
+                {
+                    binding.DuelReadRoom = roomId;
+                    binding.DuelReadTicket = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+                }
+                response.Reason = binding.DuelReadTicket;
+            }
         }
         catch (Exception error)
         {
@@ -150,7 +179,15 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
         }
     }
 
-    // 外网响应已由框架分配。复制到它的池化列表，归还内网回包后不会引用旧消息。
+    // 票据只允许读取仍由同一主会话持有的席位，主会话退出后不保留权限。
+    private static GoPlayerEntity? Reader(GoPlayerEntity? candidate, long room, string ticket)
+    {
+        var binding = candidate?.Connection?.GetComponent<GoSessionComponent>();
+        return ticket.Length == 64 && binding != null && binding.Player == candidate &&
+            binding.DuelReadRoom == room && binding.DuelReadTicket == ticket ? candidate : null;
+    }
+
+    /// <summary>复制到外网响应的池化列表，归还内网回包后不会引用旧消息。</summary>
     private static void CopyReply(G2C_GoDuelResponse state, G2C_GoDuelResponse response)
     {
         response.ErrorCode = state.ErrorCode;

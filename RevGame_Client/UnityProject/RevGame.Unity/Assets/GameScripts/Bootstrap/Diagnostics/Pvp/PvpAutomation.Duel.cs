@@ -71,6 +71,8 @@ namespace RevGame.Pvp
                 ["received"] = received, ["backlog"] = Math.Max(0, received - executed),
                 ["missing"] = service.DuelMissingForCheck, ["outsideWindow"] = service.DuelOutsideWindowForCheck,
                 ["jitterMs"] = Math.Round(pacing.JitterMs, 1), ["silenceMs"] = pacing.SilenceMs, ["blocked"] = pacing.Blocked,
+                ["readerOnline"] = service.DuelReaderOnline, ["readerReplies"] = service.DuelReaderReplies,
+                ["rangeRequests"] = service.DuelRangeRequests,
                 ["repairReads"] = pacing.RepairReads, ["budgetYields"] = pacing.YieldCount,
                 ["error"] = service.DuelError
             };
@@ -83,6 +85,7 @@ namespace RevGame.Pvp
             return $"决斗 {state["mode"]} 已见 {state["highestSeen"]}，执行 {state["executed"]}，显示 {state["sampled"]}，" +
                 $"连续 {state["received"]}，缺口 {state["missing"]}，积压 {state["backlog"]}，超窗 {state["outsideWindow"]}，" +
                 $"抖动 {state["jitterMs"]} ms，停滞 {state["silenceMs"]} ms，阻塞 {state["blocked"]}，" +
+                $"辅链 {state["readerOnline"]}，辅助回复 {state["readerReplies"]}，分段 {state["rangeRequests"]}，" +
                 $"补取 {state["repairReads"]}，让出 {state["budgetYields"]}，错误 {state["error"]}";
         }
 

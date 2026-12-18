@@ -8,6 +8,7 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckRangeRepair();
         CheckReceiveWindow();
         CheckNetworkPacing();
         CheckImmediateDisplay();
@@ -20,6 +21,33 @@ internal static class Program
         CheckLocalCadence();
         CheckLocalFrameAllocations();
         Console.WriteLine("DUEL_PREDICTION_PASS receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>先送第 3 和 6 帧，检查独立缺段、有限回复以及输入确认。</summary>
+    private static void CheckRangeRepair()
+    {
+        using var authority = new DuelAuthority("ranges");
+        ReadyBoth(authority);
+        for (int i = 1; i <= 6; i++)
+        {
+            authority.AdvanceNetwork(i * DuelConfig.FrameMs);
+        }
+        var window = new DuelFrameWindow();
+        var history = Array.Empty<DuelReplayFrame>();
+        window.Offer(Exchange(authority, 1, DuelAuthority.ReadRange, 300, 2, packed: 1), 0, history);
+        window.Offer(Exchange(authority, 1, DuelAuthority.ReadRange, 300, 5, packed: 1), 0, history);
+        var read = new DuelRequest { operation = DuelAuthority.Read };
+        Check(window.SelectRange(read, 1) && read.afterFrame == 3 && read.input == 2, "轮转跳过已收第 3 帧");
+        var part = Exchange(authority, 1, read.operation, 300, read.afterFrame, packed: read.input);
+        Check(part.frames.Length == 2 && part.inputAckFrame == 0, "缺段不能携带未来回执");
+        window.Offer(part, 0, history);
+        var input = new DuelRequest { operation = DuelAuthority.Input };
+        Check(window.SelectRange(input, 0) && input.afterFrame == 0, "正常输入优先补首段");
+        var first = Exchange(authority, 1, input.operation, 300, sequence: 1, packed: 2);
+        Check(first.frames.Length == 2 && window.Offer(first, 0, history) && window.ContiguousThrough == 6,
+            "补两个缺段后恢复全部六帧");
+        authority.AdvanceNetwork(350);
+        Check(Exchange(authority, 1, DuelAuthority.Read, 350, 6).inputAckSequence == 1, "分段回复不丢上行");
     }
 
     /// <summary>故意把同一权威的两批历史倒序送达。补洞后按预算续跑，跨过取模边界并逐帧对账。</summary>

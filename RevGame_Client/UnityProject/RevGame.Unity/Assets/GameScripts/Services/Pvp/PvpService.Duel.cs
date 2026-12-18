@@ -19,6 +19,14 @@ namespace RevGame.Pvp
         private readonly DuelFrameWindow _duelWindow = new DuelFrameWindow();
         // 每个连接代次有独立的抖动统计和追帧预算，正常心跳与只读补洞共用它。
         private DuelNetworkPacing _duelPacing = new DuelNetworkPacing();
+        // 上次请求的缺段首帧，下一次轮转到后续缺口，正常输入仍优先补最早缺段。
+        private int _lastRange;
+        // 当前局成功提交的分段请求数。
+        internal int DuelRangeRequests { get; private set; }
+        // 当前服务器历史读链是否可用。
+        internal bool DuelReaderOnline => _server?.ReaderOnline == true;
+        // 仅统计成功返回的辅助历史回复。
+        internal int DuelReaderReplies => _server?.ReaderReplies ?? 0;
         // 攻击点按尚未上行时的单调毫秒期限，防止断流导致执行帧不动时一直保留旧输入。
         private long _duelActionDeadline;
         // 跳跃单独计时，新攻击不能延长旧跳跃的有效期。
@@ -507,6 +515,19 @@ namespace RevGame.Pvp
             bool finished = snapshot.Result != 0;
             bool repair = !finished && DuelBothReady && _duelAuthority == null &&
                 (_duelWindow.MissingFrame != 0 || _duelWindow.MoreHistory);
+            // 主链独占输入与对账。辅助通道仅在缺口或阻塞期间启动，同一窗口对双路回包去重。
+            if (Mode == PvpConnectionMode.Server && DuelBothReady && _server != null &&
+                _server.PollReader(_duelPacing.Blocked || _duelWindow.MissingFrame != 0, finished))
+            {
+                var read = DuelRequestFor(DuelAuthority.ReadRange);
+                read.input = DuelAuthority.MaxBatch;
+                if (_duelWindow.SelectRange(read, _lastRange))
+                {
+                    _lastRange = read.afterFrame + 1;
+                }
+                _server.FetchRange(read, AcceptDuelReply);
+                DuelRangeRequests++;
+            }
             bool extraRead = seconds < _duelNextSend && repair && _duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now) &&
                 (Mode == PvpConnectionMode.Server ? _server?.CanPrefetchDuel == true : Lan?.CanPrefetchDuel == true);
             if ((seconds < _duelNextSend && !extraRead) || (finished &&
@@ -552,6 +573,8 @@ namespace RevGame.Pvp
             {
                 AttachDuelHashSample(request, seconds);
             }
+            // 普通输入顺带补最早的洞，只读请求按段轮换，避免在两段之间重复传送已收到的历史。
+            bool segment = repair && _duelWindow.SelectRange(request, extraRead ? _lastRange : 0);
             bool sent;
             if (Mode == PvpConnectionMode.Server)
             {
@@ -571,6 +594,14 @@ namespace RevGame.Pvp
                 // 可靠通道暂时没有空间时仍保留点按和待送样本，下一次轮询可继续送。
                 return;
             }
+            if (segment)
+            {
+                DuelRangeRequests++;
+                if (extraRead)
+                {
+                    _lastRange = request.afterFrame + 1;
+                }
+            }
             _duelPacing.Sent(request, now, extraRead, repair);
             if (extraRead)
             {
@@ -583,7 +614,7 @@ namespace RevGame.Pvp
             {
                 _duelHashNextSend = seconds + DuelHashRetrySeconds;
             }
-            if (request.operation == DuelAuthority.Input)
+            if (operation == DuelAuthority.Input)
             {
                 _duelInputSequence = request.inputFrame;
                 _duelPrediction?.RecordSent(request.inputFrame, request.input);
@@ -896,6 +927,7 @@ namespace RevGame.Pvp
             _replayInfo = null;
             _acceptedReplayFrames.Clear();
             DuelPreviousSnapshot = default;
+            _lastRange = DuelRangeRequests = 0;
             _duelWindow.Reset();
             _duelPacing = new DuelNetworkPacing();
             DuelDisplay.Reset();
