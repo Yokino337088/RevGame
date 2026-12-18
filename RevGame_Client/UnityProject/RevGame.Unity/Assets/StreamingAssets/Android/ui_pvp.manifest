@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3563147846
+CRC: 4045623695
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a021e88a85bf117d7fd936b363ecdda0
+    Hash: 424e04804915e6f497561174406c0ac2
   TypeTreeHash:
     serializedVersion: 2
     Hash: 1120902c6b504bf2ffc144f48bdfad6a
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a021e88a85bf117d7fd936b363ecdda0
+    Hash: 424e04804915e6f497561174406c0ac2
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -89,6 +89,7 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab
 - Assets/GameRes/UI/Panel/Pvp/Menu/PvpAgentSettingsPanel.prefab
 Dependencies:
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpagent
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpdefeat
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uibattle
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus

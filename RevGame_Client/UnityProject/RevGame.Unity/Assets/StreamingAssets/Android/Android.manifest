@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1127981707
+CRC: 691916448
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -286,8 +286,9 @@ AssetBundleManifest:
         Dependency_0: atlas_uibattle
         Dependency_1: atlas_pvpdefeat
         Dependency_2: atlas_uimenus
-        Dependency_3: config_yaya
-        Dependency_4: font_cjk
+        Dependency_3: atlas_pvpagent
+        Dependency_4: config_yaya
+        Dependency_5: font_cjk
     Info_76:
       Name: audio_boss_chapter02
       Dependencies: {}
