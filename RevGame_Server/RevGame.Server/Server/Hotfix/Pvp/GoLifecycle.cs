@@ -128,6 +128,7 @@ public sealed class GoSessionComponentDestroySystem : DestroySystem<GoSessionCom
         self.DuelFingerprint = 0;
         self.DuelReadTicket = "";
         self.DuelReadRoom = 0;
+        self.ProbeOwner = self.ProbeRoom = self.ProbeUntil = 0;
         // 重连可能已把玩家绑定到新 Session。旧连接的销毁回调不能覆盖新状态。
         if (player == null || player.IsDisposed || player.Connection != self.Parent)
         {

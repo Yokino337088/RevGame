@@ -757,6 +757,8 @@ internal static class GoKcpLoadProbe
                     "KCP 下行只回显本席已封口输入序号，跳跃不再待执行");
             }
             // 用独立会话核对补段内容和权限，断开读链不影响主连接。
+            string token = black.Token;
+            string handoffRoom = black.Room;
             var reader = Connect(scene, endpoint, rules, "rookie");
             try
             {
@@ -771,27 +773,30 @@ internal static class GoKcpLoadProbe
                     part.Frames.SequenceEqual(original.Frames.Skip(1).Take(2)), "辅链只读第 2、3 帧");
                 using var rejected = await AskDuel(reader, DuelAuthority.Input, inputSequence: 2, input: 1);
                 Check(rejected.ErrorCode != 0, "只读凭据不能提交意图");
+                // 同一候选先读一帧再恢复，不能要求对手等新一轮 Ready。
+                using var proof = await AskDuel(reader, DuelAuthority.ReadRange, input: 1);
+                Check(proof.ErrorCode == 0 && proof.Reason == "route-v1", "候选取得在线接续资格");
+                reader.Room = handoffRoom;
+                await Hello(reader, "R1:" + token);
+                using var before = await AskDuel(reader, DuelAuthority.Read);
+                await scene.TimerComponent.Net.WaitAsync(3 * DuelConfig.FrameMs);
+                using var after = await AskDuel(white, DuelAuthority.Read);
+                Check(before.ReadyMask == 3 && before.InputAckSequence == inputSequence &&
+                    after.ReadyMask == 3 && after.Frames.Count > before.Frames.Count,
+                    "在线换网应保留输入序号并继续封帧");
             }
             finally
             {
                 reader.Network.Dispose();
             }
             // 真正换 Socket。另一席的历史必须停住，重连席重新 Ready 后仍从原有帧继续。
-            string token = black.Token;
             restored = Connect(scene, endpoint, rules, "rookie");
             try
             {
                 await WaitConnected(scene, restored);
-                // 与安卓切网顺序一致。候选先验证历史，原主链仍在场，再在同一个新会话恢复身份。
-                restored.Room = black.Room + "|" + readTicket;
-                using (var probe = await AskDuel(restored, DuelAuthority.ReadRange, input: 1))
-                {
-                    Check(probe.ErrorCode == 0 && probe.DuelId == duelId && probe.Frames.Count == 1, "换网候选必须先读到原局历史");
-                }
-                restored.Room = "";
                 await Hello(restored, token);
                 await ReadRoom(restored, go.Sequence, go.StateHash.ToString());
-                Check(restored.Room == black.Room && restored.Side == 1, "新会话恢复原决斗所属的房间和席位");
+                Check(restored.Room == handoffRoom && restored.Side == 1, "新会话恢复原决斗所属的房间和席位");
                 using var paused = await AskDuel(white, DuelAuthority.Read);
                 Check(paused.ReadyMask == 2 && paused.DuelId == duelId, "换连接使权威黑方重新等待 Ready");
                 await scene.TimerComponent.Net.WaitAsync(3 * DuelConfig.FrameMs);

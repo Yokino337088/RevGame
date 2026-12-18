@@ -133,4 +133,10 @@ public sealed class GoSessionComponent : Entity
     public string DuelReadTicket = "";
     /// <summary>签发读取凭据时的房间运行编号，防止同一会话跨房复用。</summary>
     public long DuelReadRoom;
+    // 候选连接最近一次验证时的主会话和房间运行编号，不保存身份令牌。
+    public long ProbeOwner;
+    // 只允许在同一房间接续，不跨局迁移。
+    public long ProbeRoom;
+    // 验证后短期可用，单位为大厅单调毫秒。
+    public long ProbeUntil;
 }

@@ -25,6 +25,8 @@ namespace RevGame.Pvp
         internal int DuelRangeRequests { get; private set; }
         // 换网计数只在原房恢复成功后递增。
         internal int DuelRouteChanges => _server?.RouteChanges ?? 0;
+        // 在线换网中未要求双方重新就绪的次数。
+        internal int DuelContinuousChanges => _server?.ContinuousChanges ?? 0;
         // 当前绑定的安卓传输类型，其他平台为负一。
         internal int DuelRouteKind => _server?.RouteKind ?? -1;
         // 当前服务器历史读链是否可用。
@@ -528,8 +530,15 @@ namespace RevGame.Pvp
                 }
                 if (DuelBothReady && !finished && _server.PollRoute(_duelPacing.Blocked, snapshot.Frame))
                 {
-                    _duelReadyMask = 0;
+                    // 暂停预测轨迹但保留尚未确认的日志。交接中采集的新按钮仍受各自期限约束。
                     _duelNextSend = 0;
+                    _duelPrediction?.PauseMotion();
+                    return;
+                }
+                if (_server.RequireRouteReady)
+                {
+                    _server.RequireRouteReady = false;
+                    _duelReadyMask = 0;
                     ClearDuelUnsealedInput();
                     return;
                 }
@@ -547,9 +556,20 @@ namespace RevGame.Pvp
                 _server.FetchRange(read, AcceptDuelReply);
                 DuelRangeRequests++;
             }
-            bool extraRead = seconds < _duelNextSend && repair && _duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now) &&
+            // 先剔除过期按钮，随后让新操作抢在只读预取前发送。没有输入变化时不提高心跳频率。
+            if (now > _duelActionDeadline)
+            {
+                _duelQueuedAction = 0;
+            }
+            if (now > _duelJumpDeadline)
+            {
+                _duelQueuedJump = false;
+            }
+            bool early = seconds < _duelNextSend && !finished && DuelBothReady &&
+                _duelPacing.CanSendEarly(now, PackDuelInput(_duelQueuedAction));
+            bool extraRead = !early && seconds < _duelNextSend && repair && _duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now) &&
                 (Mode == PvpConnectionMode.Server ? _server?.CanPrefetchDuel == true : Lan?.CanPrefetchDuel == true);
-            if ((seconds < _duelNextSend && !extraRead) || (finished &&
+            if ((seconds < _duelNextSend && !extraRead && !early) || (finished &&
                 (DuelHashMatchedFrame >= snapshot.Frame || seconds >= _duelTerminalHashUntil)))
             {
                 return;
@@ -564,16 +584,6 @@ namespace RevGame.Pvp
                 {
                     SetDuelError("本次连接的决斗输入序号已耗尽。");
                     return;
-                }
-                // 只在本地可靠队列尚未接纳时过期。已经送出的按键仍由权威决定，不能在追帧后再发一次。
-                // 追帧一次可跨过多步，不能让历史步数吃掉玩家刚刚按下的按钮。
-                if (now > _duelActionDeadline)
-                {
-                    _duelQueuedAction = 0;
-                }
-                if (now > _duelJumpDeadline)
-                {
-                    _duelQueuedJump = false;
                 }
                 input = PackDuelInput(_duelQueuedAction);
                 if (_duelAuthority == null && (!repair || !_duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now)) &&
@@ -628,7 +638,15 @@ namespace RevGame.Pvp
             }
             double interval = finished ? DuelHashRetrySeconds : DuelConfig.FrameMs / 1000.0;
             // 保留正常采样相位。跨过一个以上周期时，从现在重新计时，避免短时间补发旧方向。
-            _duelNextSend = _duelNextSend + interval > seconds ? _duelNextSend + interval : seconds + interval;
+            if (early)
+            {
+                _duelPacing.MarkEarly(now);
+                _duelNextSend = seconds + interval;
+            }
+            else
+            {
+                _duelNextSend = _duelNextSend + interval > seconds ? _duelNextSend + interval : seconds + interval;
+            }
             if (request.hashFrame > 0)
             {
                 _duelHashNextSend = seconds + DuelHashRetrySeconds;

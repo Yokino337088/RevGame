@@ -74,19 +74,36 @@ public static class GoLobbyComponentSystem
             return 0;
         }
         // 有令牌时走恢复路径。校验失败交还客户端处理，避免旧局被当成新身份。
+        // 只有明确申请且经过同房探测的在线换网才保留封帧状态，普通恢复一律重新就绪。
+        bool preserve = false;
         if (!string.IsNullOrEmpty(request.ResumeToken))
         {
             // 32 字节随机值以十六进制编码，合法长度固定为 64 字符。
-            if (request.ResumeToken.Length != 64)
+            bool handoff = request.ResumeToken.Length == 67 && request.ResumeToken.StartsWith("R1:", StringComparison.Ordinal);
+            string token = handoff ? request.ResumeToken[3..] : request.ResumeToken;
+            if (token.Length != 64)
             {
                 reason = "恢复令牌无效，请重新匹配。";
                 return 4;
             }
-            if (!self.Players.TryGetValue(request.ResumeToken, out player))
+            if (!self.Players.TryGetValue(token, out player))
             {
                 reason = "恢复令牌已过期，请重新匹配。";
                 return 4;
             }
+            var proof = session.GetComponent<GoSessionComponent>();
+            if (handoff && (proof == null || proof.ProbeRoom != player.Room?.RuntimeId ||
+                (player.Connection != null && proof.ProbeOwner != player.Connection.RuntimeId)))
+            {
+                player = null;
+                reason = "换网验证已被其他连接替换。";
+                return 5;
+            }
+            preserve = handoff && proof != null && proof.ProbeUntil >= Environment.TickCount64 &&
+                player.Connection is { IsDisposed: false } previousOwner && previousOwner.RuntimeId == proof.ProbeOwner &&
+                self.Player(previousOwner) == player && player.Room is { ClosedAt: 0, Finished: false } live &&
+                live.RuntimeId == proof.ProbeRoom && live.DuelId.Length > 0 &&
+                request.DuelFingerprint == RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint;
             // 恢复继续使用原来的规则和场次，防止中途更改配置导致双方棋谱分叉。
             if (player.RulesJson != request.RulesJson || player.MatchKind != request.MatchKind)
             {
@@ -135,7 +152,7 @@ public static class GoLobbyComponentSystem
         string identity = string.IsNullOrEmpty(request.ResumeToken) ? "新建" : "恢复连接";
         Log.Info($"[PVP/连接] 玩家={GoEventLog.PlayerLabel(player)} 事件=握手或恢复成功 身份={identity} 房间={player.Room?.RoomId ?? "无"}");
         // 建立玩家和当前连接的双向绑定，并结束断线计时。
-        if (player.Connection != session)
+        if (!preserve && player.Connection != session)
         {
             player.InvalidateDuelSeat();
         }
@@ -143,6 +160,14 @@ public static class GoLobbyComponentSystem
         player.DisconnectedAt = 0;
         var binding = session.GetOrAddComponent<GoSessionComponent>();
         binding.Player = player;
+        binding.ProbeOwner = binding.ProbeRoom = binding.ProbeUntil = 0;
+        if (preserve)
+        {
+            // 传输连接变了，战斗输入流继续使用原来的单调序号。旧连接已解绑，换发新读票。
+            binding.DuelReadRoom = player.Room!.RuntimeId;
+            binding.DuelReadTicket = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            reason = "R1:" + binding.DuelReadTicket;
+        }
         binding.SupportsDelta = request.SupportsDelta;
         // 握手能力随 Session 绑定；换连接时按新握手重新确认版本。
         binding.DuelFingerprint = request.DuelFingerprint;

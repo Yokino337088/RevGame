@@ -14,6 +14,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
         var lobby = session.Scene.GetComponent<GoLobbyComponent>();
         var player = lobby.Player(session);
         // 辅链只允许限定长度的历史读取，不登录、不绑定座位，也不能替主连接提交输入或对账。
+        long candidateId = session.RuntimeId;
         Session owner = session;
         string key = request.RoomId;
         if (player == null && request.Operation == DuelAuthority.ReadRange && request.InputFrame == 0 &&
@@ -143,6 +144,16 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                 room.Finished = true;
             }
             CopyReply(state, response);
+            // 候选读通原局才可申请连续交接。它仍无权提交输入，身份由后续握手独立验证。
+            if (session != owner && !session.IsDisposed && session.RuntimeId == candidateId &&
+                request.Input == 1 && state.ReadyMask == 3 && state.Result == 0 && state.ErrorCode == 0)
+            {
+                var candidate = session.GetOrAddComponent<GoSessionComponent>();
+                candidate.ProbeOwner = owner.RuntimeId;
+                candidate.ProbeRoom = roomId;
+                candidate.ProbeUntil = Environment.TickCount64 + 2000;
+                response.Reason = "route-v1";
+            }
             // 仅在主链就绪成功时借用成功回复的空原因字段发放随机票据，不发送身份恢复令牌。
             if (request.Operation == DuelAuthority.Ready && response.ErrorCode == 0 && (response.ReadyMask & (1 << seat)) != 0)
             {

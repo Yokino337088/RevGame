@@ -226,7 +226,8 @@ namespace RevGame.Pvp.Networking
             try
             {
                 // 同时声明围棋增量能力和决斗指纹。对端必须匹配当前规则才显示新入口。
-                using var response = await _session.C2G_GoHelloRequest(ProtocolVersion, _nickname, ResumeToken, _rulesJson, _matchKind,
+                string token = SwitchingRoute && _continuousProbe ? "R1:" + ResumeToken : ResumeToken;
+                using var response = await _session.C2G_GoHelloRequest(ProtocolVersion, _nickname, token, _rulesJson, _matchKind,
                     supportsDelta: true, duelFingerprint: DuelAuthority.NetworkFingerprint);
                 // 网络回应可能晚于退出或重连，只有同一代连接仍在用时才允许更新对局身份。
                 if (!IsCurrent(generation))
@@ -255,6 +256,12 @@ namespace RevGame.Pvp.Networking
                     {
                         Fail(generation, "换网后无法恢复原决斗。");
                         return;
+                    }
+                    RequireRouteReady = response.Reason?.Length != 67 || !response.Reason.StartsWith("R1:", StringComparison.Ordinal);
+                    if (!RequireRouteReady)
+                    {
+                        _readTicket = response.Reason.Substring(3);
+                        ContinuousChanges++;
                     }
                     SwitchingRoute = false;
                     RouteChanges++;
@@ -332,6 +339,14 @@ namespace RevGame.Pvp.Networking
         private bool _probeFailed;
         // 换网登录尚未拿到同房回复，禁止发送新输入。
         internal bool SwitchingRoute { get; private set; }
+        // 只有可丢弃的常规心跳允许被已验证的新连接抢占，退房等业务请求仍等待结果。
+        private bool _heartbeatPending;
+        // 候选网关支持同房接续时才发送扩展握手，旧服务器继续普通恢复。
+        private bool _continuousProbe;
+        // 普通恢复需要业务重新提交就绪，交接成功的下一次轮询取走一次。
+        internal bool RequireRouteReady { get; set; }
+        // 当前连接真正保留封帧状态的换网次数。
+        internal int ContinuousChanges { get; private set; }
         // 当前连接已成功换网次数。
         internal int RouteChanges { get; private set; }
         // 安卓网络类型，负数未知、零蜂窝、一无线局域网。
@@ -346,7 +361,7 @@ namespace RevGame.Pvp.Networking
                 return false;
             }
             double now = Time.realtimeSinceStartupAsDouble;
-            if (now < _routePollAt)
+            if (now < _routePollAt && _verified == null && !_probeFailed)
             {
                 return false;
             }
@@ -376,9 +391,10 @@ namespace RevGame.Pvp.Networking
                     _probing = true;
                     ProbeRoute(++_candidateId, port, after).Coroutine();
                 }
-                else if (port > 0 && _verified != null && !_verified.IsDisposed && !Busy)
+                else if (port > 0 && _verified != null && !_verified.IsDisposed && (!Busy || _heartbeatPending))
                 {
                     // 先撤销旧回调，再使用同一个身份恢复。禁止第二次提交旧座位点按。
+                    _heartbeatPending = false;
                     SwitchingRoute = Busy = true;
                     _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
                     ++_generation;
@@ -447,6 +463,7 @@ namespace RevGame.Pvp.Networking
                     DuelAuthority.ReadRange, DuelAuthority.NetworkFingerprint, after, 0, 1, 0, 0);
                 if (id == _candidateId && Connected && reply.ErrorCode == 0 && reply.DuelId == _roomId)
                 {
+                    _continuousProbe = reply.Reason == "route-v1";
                     _verified = scene.Session;
                 }
                 else
@@ -496,7 +513,8 @@ namespace RevGame.Pvp.Networking
             _routes = null;
             SwitchingRoute = _routeUnsupported = false;
             RouteKind = -1;
-            RouteChanges = 0;
+            _heartbeatPending = _continuousProbe = RequireRouteReady = false;
+            ContinuousChanges = RouteChanges = 0;
         }
 
         // 独立的第二条 KCP 连接只读历史，不接管主会话身份。
@@ -708,6 +726,7 @@ namespace RevGame.Pvp.Networking
             }
             Busy = true;
             _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
+            _heartbeatPending = operation == 6;
             RequestAsync(operation, command, _generation, localRating).Coroutine();
         }
 

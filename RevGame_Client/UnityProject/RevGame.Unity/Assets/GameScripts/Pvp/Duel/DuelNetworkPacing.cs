@@ -20,6 +20,24 @@ namespace RevGame.Pvp.Duel
         private long _progressAt = -1;
         // 已纳入统计的最后一个连续帧号，旧包、重复和空回复不能刷新计时。
         private int _received;
+        // 提前发送的冷却时刻。每 100 毫秒至多一次，避免快速摇杆摆动占满网关配额。
+        private long _edgeAfter;
+        // 实际被可靠通道接纳的提前输入数量。
+        internal int EarlyInputs { get; private set; }
+
+        /// <summary>方向变化、松手、跳跃或攻击可以提前。持续按住的方向仍按常规心跳续期。</summary>
+        internal bool CanSendEarly(long now, int input)
+        {
+            return now >= _edgeAfter && input != _direction;
+        }
+
+        /// <summary>仅在通道接纳后开始冷却，背压时下一次轮询仍有机会。</summary>
+        internal void MarkEarly(long now)
+        {
+            _edgeAfter = now + 2 * DuelConfig.FrameMs;
+            EarlyInputs++;
+        }
+
         // 最近一次普通输入被可靠通道接纳的时刻，负值表示还未上行。
         private long _sentAt = -1;
         // 上次成功发送的方向，两位方向之外的按钮不参与心跳合并。
@@ -93,7 +111,7 @@ namespace RevGame.Pvp.Duel
         {
             int cursor = window.ContiguousThrough;
             return (window.MissingFrame != 0 || window.MoreHistory) && window.RequestAfter(executed) == cursor &&
-                cursor != _repairCursor && now - _repairAt >= DuelConfig.FrameMs;
+                cursor != _repairCursor && now - _repairAt >= 2 * DuelConfig.FrameMs;
         }
 
         /// <summary>下行停滞时减少相同心跳占用。按键和方向变化仍走原采样节奏，移动续期短于权威方向有效期。</summary>

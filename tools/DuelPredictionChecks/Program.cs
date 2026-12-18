@@ -144,6 +144,12 @@ internal static class Program
         pacing.Observe(0, 1);
         pacing.Observe(90, 2);
         pacing.Sent(new DuelRequest { operation = DuelAuthority.Input, input = 1 }, 180, false, false);
+        // 心跳刚发出时，松手与新点按允许提前。模拟队列拒绝，只有确认提交才消耗额度。
+        Check(!pacing.CanSendEarly(181, 1) && pacing.CanSendEarly(181, 0) &&
+            pacing.CanSendEarly(182, 1 | DuelCorePipe.Jump), "新动作可提前，持续方向不抢发");
+        pacing.MarkEarly(182);
+        Check(!pacing.CanSendEarly(281, 2) && pacing.CanSendEarly(282, 2) &&
+            pacing.EarlyInputs == 1, "提前输入冷却到期");
         pacing.Observe(199, 2);
         Check(pacing.JitterMs == 5 && !pacing.Blocked, "抖动调整阻塞门槛");
         pacing.Observe(200, 2);
