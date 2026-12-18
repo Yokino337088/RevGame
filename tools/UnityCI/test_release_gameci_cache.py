@@ -51,6 +51,17 @@ class GameCiCacheTests(unittest.TestCase):
                 player = gameci_cache.import_cache_keys(repo, platform, image, runner, "X64", "player", "old")
                 ab = gameci_cache.import_cache_keys(repo, platform, image, runner, "X64", "ab", "old")
                 self.assertEqual(player["prefix"], ab["prefix"])
+                self.assertEqual(player["standard-prefix"], "")
+                self.assertEqual(ab["standard-assets"], "")
+                if platform == "android":
+                    # 同版 AB 和预热都可作为离线导入起点，但离线回写不能被普通构建误命中。
+                    offline = gameci_cache.import_cache_keys(
+                        repo, platform, image + "-offline-v1", runner, "X64", "player", "old")
+                    self.assertTrue(ab["key"].startswith(offline["standard-assets"]))
+                    self.assertTrue(player["key"].startswith(offline["standard-assets"]))
+                    self.assertEqual(offline["standard-prefix"], ab["prefix"])
+                    self.assertFalse(offline["key"].startswith(ab["prefix"]))
+                    self.assertNotEqual(offline["standard-assets"], offline["standard-prefix"])
                 self.assertNotEqual(player["key"], ab["key"])
                 self.assertEqual(player["legacy-prefix"], f"revgame-import-v2-{runner}-X64-{platform}-{platform}-old-")
                 before[platform] = player

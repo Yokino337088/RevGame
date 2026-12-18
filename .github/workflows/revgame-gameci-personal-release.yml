@@ -321,9 +321,12 @@ jobs:
           path: *import-cache-paths
           # 优先按精确输入键命中本次 Unity 导入缓存。
           key: ${{ steps.import-cache-key.outputs.key }}
-          # 优先恢复新缓存，其次迁移配置相同或只差 ProMotion 的已知旧缓存。
+          # Android 离线包优先借用同版普通包或 AB 预热，其次查离线及普通兼容缓存。
+          # 只恢复导入数据库，Player 编译和离线资源校验仍按原包型隔离。
           restore-keys: |
+            ${{ steps.import-cache-key.outputs.standard-assets }}
             ${{ steps.import-cache-key.outputs.prefix }}
+            ${{ steps.import-cache-key.outputs.standard-prefix }}
             ${{ steps.import-cache-key.outputs.legacy-prefix }}
             ${{ steps.import-cache-key.outputs.migration-prefix }}
 

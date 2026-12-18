@@ -57,7 +57,13 @@ def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, le
     # 已确认只有 ProMotion 不同的一批旧缓存也可回退，其他配置变化时不启用这一前缀。
     previous = PRE_PROMOTION_V2.get(compatibility)
     migration = f"revgame-import-v2-{context}-{previous}-" if previous and previous != legacy_compatibility else ""
+    # 离线封装只替换 StreamingAssets。仅借用同镜像、同项目配置的导入数据库，
+    # 让 Unity 增量核对变更，写回仍用独立离线键，不污染普通包和 AB 预热。
+    standard = ""
+    if purpose == "player" and platform == "android" and image.endswith("-offline-v1"):
+        standard = f"revgame-import-v3-{context.removesuffix('-offline-v1')}-{compatibility}-"
     return {"key": f"{prefix}{assets}-{entry}", "prefix": prefix,
+            "standard-assets": f"{standard}{assets}-" if standard else "", "standard-prefix": standard,
             "legacy-prefix": legacy, "migration-prefix": migration}
 
 
