@@ -518,7 +518,8 @@ Art/UI/PvpMenu/GoHud/Go_Seat_Turn|atlas_uibattle|Go_Seat_Turn
 Art/UI/PvpMenu/GoHud/Go_Stone_Black|atlas_uibattle|Go_Stone_Black
 Art/UI/PvpMenu/GoHud/Go_Stone_White|atlas_uibattle|Go_Stone_White
 Art/UI/PvpMenu/GoHud/Go_Trim_Title|atlas_uibattle|Go_Trim_Title
-Art/UI/PvpMenu/PvpDialogPlate|atlas_uibattle|PvpDialogPlate
+Art/UI/PvpMenu/MatchInvite|atlas_uibattle|MatchInvite
+Art/UI/PvpMenu/MatchScore|atlas_uibattle|MatchScore
 Art/UI/PvpMenu/PvpDuelChallenge|atlas_uibattle|PvpDuelChallenge
 Art/UI/PvpMenu/PvpMatchButton|atlas_uibattle|PvpMatchButton
 Art/UI/PvpMenu/West/West_BG_Castle|atlas_uibattle|West_BG_Castle

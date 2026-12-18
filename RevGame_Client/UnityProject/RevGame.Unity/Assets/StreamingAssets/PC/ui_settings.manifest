@@ -3,13 +3,13 @@ CRC: 2260158740
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1890a70175b90aeffc2a2257ec4afd47
+    Hash: 5038ec9d324fc7a897f35b7259d420bf
   TypeTreeHash:
     serializedVersion: 2
     Hash: 30d6f412937380b2697dfab3b73a1996
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1890a70175b90aeffc2a2257ec4afd47
+    Hash: 5038ec9d324fc7a897f35b7259d420bf
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -68,5 +68,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"

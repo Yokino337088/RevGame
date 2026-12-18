@@ -50,6 +50,9 @@ namespace RevGame.Pvp
         /// <summary>预制体中 defeat 对应的击败节点，由面板在绑定阶段取得。</summary>
         [RevBind("defeat")] private GameObject _defeat;
 
+        /// <summary>结算入口同时提供无图标的青玉按钮模板。</summary>
+        [RevBind("defeat/closeDefeat")] private Button _scoreAction;
+
         /// <summary>沿用生效入节点层级作为当前击败可见，从同一处读取该值。</summary>
         internal bool DefeatVisible => _defeat.activeInHierarchy;
 
@@ -194,9 +197,9 @@ namespace RevGame.Pvp
             RectTransform actions = PvpTutorialControls.Rect("actions", victory, 0f, 0f, 1f, 1f);
             _victoryActions = actions.gameObject;
             _victoryActions.layer = gameObject.layer;
-            PvpTutorialControls.Button("returnHome", _back, actions, "返回大厅", .55f, .19f, .72f, .265f, Back);
-            PvpTutorialControls.Button("viewScore", _back, actions, "查看结算", .74f, .19f, .91f, .265f, FinishOutcome);
-            PvpTutorialControls.Button("returnHome", _back, _defeat.transform, "返回大厅", .76f, .22f, .93f, .29f, Back);
+            PvpTutorialControls.Button("returnHome", _newGame, actions, "返回大厅", .55f, .19f, .72f, .265f, Back);
+            PvpTutorialControls.Button("viewScore", _scoreAction, actions, "查看结算", .74f, .19f, .91f, .265f, FinishOutcome);
+            PvpTutorialControls.Button("returnHome", _newGame, _defeat.transform, "返回大厅", .76f, .22f, .93f, .29f, Back);
             Show(_victoryActions, false);
         }
 

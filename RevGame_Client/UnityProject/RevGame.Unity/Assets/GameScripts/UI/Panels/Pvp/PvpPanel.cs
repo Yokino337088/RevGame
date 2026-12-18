@@ -236,6 +236,8 @@ namespace RevGame.Pvp
         [RevBind("result/replayPrevious/label")] private Text _previousLabel;
         /// <summary>预制体中 result/replayNext 对应的下一个按钮，面板绑定时装配。</summary>
         [RevBind("result/replayNext")] private Button _next;
+        /// <summary>复盘到末步时随按钮禁用底切换字色。</summary>
+        [RevBind("result/replayNext/label")] private Text _nextLabel;
         /// <summary>预制体中 result/replayExit 对应的回放退出按钮，面板绑定时装配。</summary>
         [RevBind("result/replayExit")] private Button _replayExit;
         /// <summary>预制体中 result/newGame 对应的新游戏按钮，面板绑定时装配。</summary>
@@ -518,12 +520,35 @@ namespace RevGame.Pvp
             Show(_next.gameObject, !_settling && replaying);
             Show(_replayExit.gameObject, !_settling && (replaying || localGame));
             Show(_newGame.gameObject, !_settling && !replaying);
+            // 单个动作居中，复盘时左右分列。仅在结果可见且模式变化时改锚点。
+            if (_result.activeSelf)
+            {
+                AlignResultAction(_previous, replaying, false, .32f);
+                AlignResultAction(_newGame, localGame, true, .14f);
+                AlignResultAction(_replayExit, !replaying, false, .14f);
+            }
             Set(_previousLabel, replaying ? "上一步" : "复盘棋局");
             Set(_replayExitLabel, replaying ? "返回终局" : "切换对战方式");
             Set(_newGameLabel, localGame ? "再来一局" : "切换对战方式");
             _previous.interactable = finished && !_settling && service.Moves.Count > 0 && service.ReplayStep != 0;
             _next.interactable = finished && !_settling && service.ReplayStep >= 0 && service.ReplayStep < service.Moves.Count;
+            Color32 enabledInk = new Color32(255,249,223,255);
+            Color32 mutedInk = new Color32(55,85,76,255);
+            _previousLabel.color = _previous.interactable ? enabledInk : mutedInk;
+            _nextLabel.color = _next.interactable ? enabledInk : mutedInk;
             _replayExit.interactable = finished && !_settling && (replaying || localGame);
+        }
+
+        /// <summary>同一行两个按钮各占一侧，单按钮保留足够空间显示六字文案。</summary>
+        private static void AlignResultAction(Button button, bool pair, bool right, float bottom)
+        {
+            var rect = (RectTransform)button.transform;
+            float left = pair ? (right ? .515f : .055f) : .14f;
+            float end = pair ? (right ? .945f : .485f) : .86f;
+            if (rect.anchorMin.x != left || rect.anchorMax.x != end)
+            {
+                PvpTutorialControls.SetRect(rect, left, bottom, end, bottom + .115f);
+            }
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

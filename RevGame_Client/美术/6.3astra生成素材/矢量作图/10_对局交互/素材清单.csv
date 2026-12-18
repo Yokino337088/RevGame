@@ -1,0 +1,11 @@
+﻿界面,用途,常态,按下,禁用
+联机,邀请底板,MatchInvite,,
+围棋,计分底板,MatchScore,,
+手牌,刷新手牌,Go_Btn_ivory_356,Go_Btn_ivory_356_Down,Go_Btn_muted_356
+手牌,开始战斗或落子提示,Go_Btn_jade_270,Go_Btn_jade_270_Down,Go_Btn_muted_356
+联机,接受邀请,Go_Btn_jade_270,Go_Btn_jade_270_Down,Go_Btn_muted_356
+联机,暂不接受,Go_Btn_ivory_356,Go_Btn_ivory_356_Down,Go_Btn_muted_356
+胜负,返回大厅,Go_Btn_ivory_356,Go_Btn_ivory_356_Down,Go_Btn_muted_356
+胜负,查看结算,Go_Btn_jade_270,Go_Btn_jade_270_Down,Go_Btn_muted_356
+围棋,复盘棋局及上一步下一步,Go_Btn_jade_270,Go_Btn_jade_270_Down,Go_Btn_muted_356
+围棋,切换对战方式及返回终局和再来一局,Go_Btn_ivory_356,Go_Btn_ivory_356_Down,Go_Btn_muted_356

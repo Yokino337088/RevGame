@@ -173,6 +173,8 @@ namespace RevGame.UI
             int readySeconds = guided ? (lesson.Step == TutorialStep.Ready ? -3 : -1)
                 : !battle.HasDeployedPlayerPieces ? -2 : battle.PreparationWaitSeconds;
             _btnReady.interactable = battle.Phase == GamePhase.Prepare && !flipping && readySeconds == 0;
+            // 翻牌也会切换禁用底色，不能只跟随倒计时刷新字色。
+            _readyLabel.color = _btnReady.interactable ? new UnityEngine.Color32(255,249,223,255) : new UnityEngine.Color32(55,85,76,255);
             int readyRemaining = readySeconds == 0 && battle.Chapter == 1 && battle.Round == 1
                 ? Math.Min(battle.CardsRemaining, battle.Hand.Count) : 0;
             if (_shownReadySeconds != readySeconds || _shownReadyRemaining != readyRemaining)
