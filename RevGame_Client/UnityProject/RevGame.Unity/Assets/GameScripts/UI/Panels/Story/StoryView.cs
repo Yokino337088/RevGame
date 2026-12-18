@@ -99,18 +99,22 @@ namespace RevGame.UI
             _dialogue.supportRichText = false;
             _dialogue.alignment = TextAnchor.UpperLeft;
             _normalDialogueFontSize = _dialogue.fontSize;
-            // 标题、署名、正文与页脚各有明确的竖向区间，正文可以占用卡片的主要高度。
-            SetVerticalAnchors(_title.rectTransform, .86f, .95f);
-            SetVerticalAnchors(_speaker.rectTransform, .75f, .85f);
-            SetVerticalAnchors(_dialogue.rectTransform, .17f, .74f);
-            SetVerticalAnchors(_counter.rectTransform, .035f, .145f);
-            // 标题靠近卡片上缘，神殿高光会压低浅金字的对比。只在绑定时配置一次深色描边，翻页不重复创建。
-            if (!_title.TryGetComponent(out Outline titleOutline))
+            // 新卡片的章名、署名和正文位置直接来自预制体。旧版继续使用深底布局。
+            if (_card.Find("namePlate") == null)
             {
-                titleOutline = _title.gameObject.AddComponent<Outline>();
+                // 标题、署名、正文与页脚各有明确的竖向区间，正文可以占用卡片的主要高度。
+                SetVerticalAnchors(_title.rectTransform, .86f, .95f);
+                SetVerticalAnchors(_speaker.rectTransform, .75f, .85f);
+                SetVerticalAnchors(_dialogue.rectTransform, .17f, .74f);
+                SetVerticalAnchors(_counter.rectTransform, .035f, .145f);
+                // 标题靠近卡片上缘，神殿高光会压低浅金字的对比。只在绑定时配置一次深色描边，翻页不重复创建。
+                if (!_title.TryGetComponent(out Outline titleOutline))
+                {
+                    titleOutline = _title.gameObject.AddComponent<Outline>();
+                }
+                titleOutline.effectColor = new Color(0.04f, 0.07f, 0.12f, 1f);
+                titleOutline.effectDistance = new Vector2(2f, -2f);
             }
-            titleOutline.effectColor = new Color(0.04f, 0.07f, 0.12f, 1f);
-            titleOutline.effectDistance = new Vector2(2f, -2f);
             _guideAnchors = ReadAnchors(_guide.rectTransform);
             _cardAnchors = ReadAnchors(_card);
             _cardAnchors.yMax = Mathf.Max(_cardAnchors.yMax, DefaultCardTop);

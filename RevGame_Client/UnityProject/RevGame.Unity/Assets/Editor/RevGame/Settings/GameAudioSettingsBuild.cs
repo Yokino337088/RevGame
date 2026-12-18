@@ -369,7 +369,7 @@ namespace RevGame.Editor
         internal static bool ApplyEntrySkin(Transform entry)
         {
             var image = entry.GetComponent<Image>();
-            if (entry.Find("LobbyInk") != null)
+            if (entry.Find("LobbyInk") != null || (image.sprite != null && image.sprite.name == "Jade_Gear"))
             {
                 return false;
             }

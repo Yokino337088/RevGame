@@ -196,28 +196,11 @@ namespace RevGame.Editor
                 click.raycastTarget = true;
                 click.gameObject.AddComponent<Button>().transition = Selectable.Transition.None;
                 var card = Node("DialogueCard", view, new Vector2(.46f, .08f), new Vector2(.965f, .40f)).gameObject.AddComponent<Image>();
-                card.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/UI_ChooseLevel_imgTip2.png");
-                card.type = Image.Type.Sliced;
-                card.raycastTarget = false;
-                if (card.sprite == null)
-                {
-                    throw new InvalidOperationException("对话框原图UI_ChooseLevel_imgTip2不存在");
-                }
-                // 原对话框必须配置九宫格，四角不随右侧宽框拉伸；修改Importer保留原GUID。
-                var cardImporter = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(card.sprite));
-                if (card.sprite.border == Vector4.zero)
-                {
-                    cardImporter.spriteBorder = new Vector4(32, 32, 32, 32);
-                    cardImporter.SaveAndReimport();
-                    card.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/UI_ChooseLevel_imgTip2.png");
-                }
                 Label("title", card.transform, new Vector2(.08f, .77f), new Vector2(.93f, .94f), 26);
                 Label("speaker", card.transform, new Vector2(.08f, .62f), new Vector2(.93f, .78f), 30);
                 Label("dialogue", card.transform, new Vector2(.08f, .18f), new Vector2(.93f, .61f), 32);
                 Label("counter", card.transform, new Vector2(.08f, .03f), new Vector2(.93f, .17f), 20);
                 var skip = Node("btnSkip", view, new Vector2(.85f, .90f), new Vector2(.98f, .975f)).gameObject.AddComponent<Image>();
-                skip.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/UI_Tavern_btnClose.png");
-                skip.type = Image.Type.Sliced;
                 skip.gameObject.AddComponent<Button>().targetGraphic = skip;
                 Text skipText = Label("label", skip.transform, Vector2.zero, Vector2.one, 28);
                 skipText.text = "跳过剧情";
@@ -227,6 +210,7 @@ namespace RevGame.Editor
                 guide.preserveAspect = true;
                 guide.raycastTarget = false;
                 guide.transform.SetAsLastSibling();
+                JourneyUiBuild.Dialogue(view);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally

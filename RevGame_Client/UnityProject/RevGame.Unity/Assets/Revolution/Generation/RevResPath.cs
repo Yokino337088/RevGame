@@ -101,6 +101,7 @@ namespace Revolution
         public const string Art_UI_EndlessMenu_Wheat = "Art/UI/EndlessMenu/Wheat/";
         public const string Art_UI_Gal = "Art/UI/Gal/";
         public const string Art_UI_Jade = "Art/UI/Jade/";
+        public const string Art_UI_Journey = "Art/UI/Journey/";
         public const string Art_UI_Loading = "Art/UI/Loading/";
         public const string Art_UI_LobbyButtons = "Art/UI/LobbyButtons/";
         public const string Art_UI_MessageBox = "Art/UI/MessageBox/";
