@@ -302,7 +302,8 @@ namespace RevGame.View
             if (newFrame)
             {
                 // 正常跨帧时依序消费特效；重连或长停顿后只保留最近四帧的短时表现。
-                for (int frame = Mathf.Max(_seenFrame + 1, view.Frame - 3); frame <= view.Frame; frame++)
+                int firstEvent = display.Baseline > 0 ? Mathf.Max(_seenFrame + 1, display.Baseline + 1) : _seenFrame + 1;
+                for (int frame = Mathf.Max(firstEvent, view.Frame - 3); frame <= view.Frame; frame++)
                 {
                     PaintDuelEvents(display.Get(frame), frame > 0 ? display.Get(frame - 1) : default);
                 }

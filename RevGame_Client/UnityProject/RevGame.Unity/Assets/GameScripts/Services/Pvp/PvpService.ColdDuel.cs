@@ -40,6 +40,14 @@ namespace RevGame.Pvp
     // 持久记录仅用于真实服务器房间，离线夹具和隔离会话不访问正式槽。
     public sealed partial class PvpService
     {
+        // 快照不可用时仅降级一次，原局仍按帧零恢复协议核对。
+        private bool _coldFallback;
+        // 首次向服务器报告的快照末帧，确认后清零，不影响以后普通断线。
+        private int _snapshotAck;
+        // 本次冷启动实际加载的原生检查点帧号。
+        internal int ColdAnchor { get; private set; }
+        // 从检查点补算至冻结末帧的步数，不含恢复以后的普通对战。
+        internal int ColdSteps { get; private set; }
         // 当前进程正在更新的恢复记录，离场后释放。
         private ColdDuel _journal;
         // 等待新连接读回冻结元数据期间阻止普通准备命令。
@@ -163,7 +171,7 @@ namespace RevGame.Pvp
                 "C1:" + data.token + data.room, allowNewIdentity: false);
         }
 
-        // 校验原身份握手返回的房间与席位后，重新取得阵容和服务器已接纳的序号，随后从帧零复算。
+        // 校验原身份握手返回的房间与席位后，重新取得阵容和服务器已接纳的序号，先在独立原生实例中验证全量和增量。
         private void AcceptColdDuel(DuelReply reply)
         {
             _resumePending = false;
@@ -183,8 +191,47 @@ namespace RevGame.Pvp
             {
                 return;
             }
-            DuelInputs.Restore(reply.inputAckSequence, reply.pendingActionSequence, _journal.ids, _journal.words,
-                _journal.until, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _clock.ElapsedMilliseconds);
+            DuelCorePipe candidate = null;
+            try
+            {
+                int anchor = 0;
+                int packed = 0;
+                if (!_coldFallback && reply.frames != null && reply.frames.Length != 0)
+                {
+                    candidate = DuelRecoverySnapshot.Restore(reply, out anchor, out packed);
+                }
+                var inputs = new DuelInputStream();
+                inputs.Restore(reply.inputAckSequence, reply.pendingActionSequence, _journal.ids, _journal.words,
+                    _journal.until, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _clock.ElapsedMilliseconds);
+                // 所有字段都已核对才移交句柄。重建显示基线，不能把增量的最后一次命中再播放一遍。
+                if (candidate != null)
+                {
+                    var old = _duelPipe;
+                    _duelPipe = candidate;
+                    candidate = null;
+                    old.Dispose();
+                    _snapshotAck = _archiveEnd = DuelSnapshot.Frame;
+                    _archiveHash = DuelSnapshot.Hash;
+                    _duelLastPacked = packed;
+                    ColdAnchor = anchor;
+                    ColdSteps = _snapshotAck - anchor;
+                    DuelPreviousSnapshot = DuelSnapshot;
+                    DuelDisplay.Restore(DuelSnapshot);
+                }
+                DuelInputs = inputs;
+            }
+            catch (Exception)
+            {
+                candidate?.Dispose();
+                if (_coldFallback)
+                {
+                    SetDuelError("决斗恢复序号无效。");
+                    return;
+                }
+                _coldFallback = true;
+                RevLog.Warn("决斗快照校验失败，改用权威完整历史复算。", "PvP");
+                return;
+            }
             _coldPending = false;
             ColdRestored = true;
             BeginDuelRecovery();

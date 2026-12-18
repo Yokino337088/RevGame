@@ -688,7 +688,15 @@ namespace RevGame.Pvp.Networking
                 }
                 else
                 {
-                    Fail(generation, "决斗通信中断：" + error.Message);
+                    // 可选录像请求失败只释放本页，实时输入与回执仍由正常通道维护。
+                    if (request.operation == DuelAuthority.ArchivePage && IsCurrent(generation))
+                    {
+                        onReply(null);
+                    }
+                    else
+                    {
+                        Fail(generation, "决斗通信中断：" + error.Message);
+                    }
                 }
             }
             // 请求成功、异常或回执过期都会经过这里，本代请求才负责归还自己的在途状态。

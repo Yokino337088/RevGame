@@ -39,6 +39,8 @@ namespace RevGame.Pvp.Duel
         private const double MaxDisplayLagFrames = 6;
         // 按逻辑帧号取模访问。有效窗口由最新连续帧决定，退出时只需复位游标。
         private readonly DuelSnapshot[] _snapshots = new DuelSnapshot[Capacity];
+        // 从检查点恢复时不再播放基线及之前的特效。
+        internal int Baseline { get; private set; }
         // 已记录的最后一个逻辑帧。-1 表示未创建决斗。
         private int _latest = -1;
         // 当前播放时刻，小数部分用于画面插值，与网络补帧游标独立。
@@ -64,9 +66,19 @@ namespace RevGame.Pvp.Duel
             _latest = snapshot.Frame;
         }
 
+        // 恢复时只保留状态，不发布过去的命中事件。第一张画面没有前驱快照。
+        internal void Restore(DuelSnapshot state)
+        {
+            Reset();
+            Baseline = state.Frame;
+            state.FirstHit = state.SecondHit = 0;
+            Record(state);
+        }
+
         // 丢弃上一场的播放窗口，原生规则和回放记录有独立的所有者。
         public void Reset()
         {
+            Baseline = 0;
             _latest = -1;
             _cursor = 0;
             SampledFrame = -1;
@@ -78,7 +90,7 @@ namespace RevGame.Pvp.Duel
         /// <summary>按绝对帧号读取，拒绝过期、跨局或被取模覆盖的画面。</summary>
         public DuelSnapshot Get(int frame)
         {
-            if (frame < 0 || frame > _latest || _latest - frame >= Capacity || _snapshots[frame % Capacity].Frame != frame)
+            if (frame < Baseline || frame > _latest || _latest - frame >= Capacity || _snapshots[frame % Capacity].Frame != frame)
             {
                 throw new InvalidOperationException("决斗显示帧已过期或尚未发布。");
             }
@@ -99,7 +111,7 @@ namespace RevGame.Pvp.Duel
             if (networked)
             {
                 current = Get(_latest);
-                DuelSnapshot previous = _latest > 0 && current.Result == 0 ? Get(_latest - 1) : current;
+                DuelSnapshot previous = _latest > Baseline && current.Result == 0 ? Get(_latest - 1) : current;
                 if (SampledFrame != _latest)
                 {
                     // 收到新结果立刻切换离散状态。首次绘制、长追帧和终局直接对齐，避免穿过旧场景。

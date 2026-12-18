@@ -801,6 +801,10 @@ internal static class GoKcpLoadProbe
                 // 重启后的新连接必须先证明原房归属，再读取冻结座位；读取元数据不能启动对战。
                 await Hello(restored, "C1:" + token + handoffRoom);
                 await ReadRoom(restored, go.Sequence, go.StateHash.ToString());
+                // 快照必须跨过 Gate 和 Battle 的两次复制，不能误走正常输入窗口。
+                using var snapshotReply = await AskDuel(restored, DuelAuthority.SnapshotStart);
+                Check(snapshotReply.ErrorCode == 0 && snapshotReply.Frames.Count > 0 &&
+                    snapshotReply.PrepPhase == (int)DuelPrepPhase.Released, "网关应原样转发快照与阵容");
                 using var cold = await AskDuel(restored, DuelAuthority.ColdStart);
                 Check(cold.ErrorCode == 0 && cold.DuelId == duelId && cold.InputAckSequence == inputSequence &&
                     cold.PrepPhase == (int)DuelPrepPhase.Released && cold.Frames.Count == 0, "冷启动恢复原阵容和封口序号");

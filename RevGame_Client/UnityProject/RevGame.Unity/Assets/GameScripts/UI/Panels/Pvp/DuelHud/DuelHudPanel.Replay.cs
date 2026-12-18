@@ -52,10 +52,13 @@ namespace RevGame.UI
         {
             try
             {
-                var archive = RevServices.GetRequired<PvpService>().GetDuelReplayForSave();
+                var service = RevServices.GetRequired<PvpService>();
+                var archive = service.GetDuelReplayForSave();
                 if (archive == null)
                 {
-                    _replayStatus.text = "完整终局尚未确认，暂不能保存";
+                    _replayStatus.text = service.MissingReplayFrames > 0
+                        ? "正在补齐录像，还差 " + service.MissingReplayFrames + " 帧"
+                        : "完整终局尚未确认，暂不能保存";
                     return;
                 }
                 DuelReplayStore.Save(archive);

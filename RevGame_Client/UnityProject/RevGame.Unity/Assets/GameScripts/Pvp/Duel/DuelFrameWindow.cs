@@ -119,8 +119,9 @@ namespace RevGame.Pvp.Duel
                 }
                 if (frame <= executed)
                 {
-                    // 超过录像保留长度后，旧帧只按已执行游标去重。
-                    if (frame <= history.Count && history[frame - 1].Packed != packed)
+                    // 快照恢复后实时录像只保存后缀，按实际起始帧换算，不用历史帧号直接作下标。
+                    int index = history.Count == 0 ? -1 : frame - history[0].Frame;
+                    if (index >= 0 && index < history.Count && history[index].Packed != packed)
                     {
                         throw new InvalidOperationException("决斗已执行帧冲突，帧号 " + frame);
                     }

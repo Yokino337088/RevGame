@@ -8,6 +8,8 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckSnapshotRecovery(12000);
+        CheckSnapshotRecovery(12007);
         CheckColdStart();
         CheckResumeBoundary();
         CheckOrderedInputs();
@@ -23,7 +25,76 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS snapshotRecovery, coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>模拟十分钟长局。跨过检查点的跳跃必须保留垂直速度，恢复后下一次周期对账仍能通过。</summary>
+    private static void CheckSnapshotRecovery(int target)
+    {
+        const string id = "long-snapshot";
+        using var authority = new DuelAuthority(id);
+        ReadyBoth(authority);
+        for (int i = 1; i <= target; i++)
+        {
+            if (i == 11999)
+            {
+                Exchange(authority, 1, DuelAuthority.Input, (i - 1) * DuelConfig.FrameMs, i - 1, 1,
+                    (1 << DuelCorePipe.InputBits) | DuelCorePipe.Jump | 2);
+            }
+            authority.AdvanceNetwork(i * DuelConfig.FrameMs);
+        }
+        int now = target * DuelConfig.FrameMs;
+        authority.DisconnectNetworkSeat(1);
+        var reply = Exchange(authority, 1, DuelAuthority.SnapshotStart, now);
+        // 破坏摘要和跨局种子时必须拒绝；原权威和下一次重试保持可用。
+        reply.frames[^1] ^= 1;
+        ExpectSnapshotRejected(reply);
+        reply.frames[^1] ^= 1;
+        reply.id = "wrong-world";
+        ExpectSnapshotRejected(reply);
+        reply.id = id;
+        using var restored = DuelRecoverySnapshot.Restore(reply, out int anchor, out int packed);
+        Check(anchor == 12000 && restored.Snapshot.Frame == target && restored.Snapshot.Hash == authority.Snapshot.Hash &&
+            target - anchor < DuelRecoverySnapshot.Interval, "全量与尾段必须到达相同世界");
+        var display = new DuelPlayback();
+        display.Restore(restored.Snapshot);
+        Check(display.Sample(0, true, out var first, out _, out _) && first.Frame == target &&
+            first.FirstHit == 0 && first.SecondHit == 0, "重建首屏不能访问缺失前驱或重复命中");
+        var confirm = new DuelRequest { operation = DuelAuthority.Resume, fingerprint = DuelAuthority.NetworkFingerprint,
+            input = 1, inputFrame = 1, hashFrame = target, afterFrame = target, hash = restored.Snapshot.Hash ^ 1 };
+        Check(authority.Exchange(1, confirm, now).error.Length > 0, "错误快照末帧不得开钟");
+        confirm.hash = restored.Snapshot.Hash;
+        Check(authority.Exchange(1, confirm, now).readyMask == 3, "快照核对后恢复就绪");
+        var archive = Exchange(authority, 1, DuelAuthority.ArchivePage, now, target - 2, packed: 2);
+        Check(archive.frames.Length == 8 + DuelRecoverySnapshot.DigestWords && DuelRecoverySnapshot.ValidDigest(archive.frames) &&
+            archive.frames[4] == packed && archive.frames[5] == restored.Snapshot.Hash,
+            "录像前缀边界必须与恢复世界一致");
+        for (int i = target + 1; i <= 12040; i++)
+        {
+            authority.AdvanceNetwork(i * DuelConfig.FrameMs);
+            var next = Exchange(authority, 1, DuelAuthority.Read, i * DuelConfig.FrameMs, i - 1);
+            restored.Append(i, next.frames[0]);
+            Check(restored.Snapshot.Hash == authority.Snapshot.Hash, "恢复后的隐藏状态不能分叉");
+        }
+        var audit = authority.Exchange(1, new DuelRequest { operation = DuelAuthority.Read,
+            fingerprint = DuelAuthority.NetworkFingerprint, afterFrame = 12040, hashFrame = 12040,
+            hash = restored.Snapshot.Hash }, 12040 * DuelConfig.FrameMs);
+        Check(audit.hashAckFrame == 12040 && audit.hashMismatchFrame == 0, "恢复后直接核对下一个采样点");
+        Console.WriteLine($"SNAPSHOT target={target} anchor={anchor} delta={target - anchor} bytes={reply.frames.Length * 4}");
+    }
+
+    /// <summary>损坏或错局的恢复材料不能生成可供接管的原生句柄。</summary>
+    private static void ExpectSnapshotRejected(DuelReply reply)
+    {
+        try
+        {
+            using var unexpected = DuelRecoverySnapshot.Restore(reply, out _, out _);
+        }
+        catch (System.IO.InvalidDataException)
+        {
+            return;
+        }
+        throw new InvalidOperationException("错误快照被接纳");
     }
 
     /// <summary>丢弃原客户端的内存。新内核从帧零复算，验证已收到未封口、已封口和过期输入。</summary>

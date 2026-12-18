@@ -459,7 +459,7 @@ namespace RevGame.Pvp
                     if (!_resumePending && Connected && _server != null)
                     {
                         _resumePending = true;
-                        if (!_server.ExchangeDuel(DuelRequestFor(DuelAuthority.ColdStart), AcceptColdDuel))
+                        if (!_server.ExchangeDuel(DuelRequestFor(_coldFallback ? DuelAuthority.ColdStart : DuelAuthority.SnapshotStart), AcceptColdDuel))
                         {
                             _resumePending = false;
                         }
@@ -535,6 +535,7 @@ namespace RevGame.Pvp
         {
             _duelRecovering = true;
             _resumePending = false;
+            _archivePending = false;
             _duelReadyMask = 0;
             _duelRetryAt = 0;
             _duelNextSend = 0;
@@ -550,6 +551,8 @@ namespace RevGame.Pvp
                 return;
             }
             var request = DuelRequestFor(DuelAuthority.Resume);
+            // 只有通过全部增量校验的首次恢复才携带快照确认，普通重连仍为零。
+            request.hashFrame = _snapshotAck;
             request.hash = DuelSnapshot.Frame == 0 ? 0 : DuelSnapshot.Hash;
             request.inputFrame = DuelInputs.Last;
             request.input = DuelInputs.Last - DuelInputs.Pending;
@@ -584,6 +587,7 @@ namespace RevGame.Pvp
                 SetDuelError(string.IsNullOrEmpty(reply.error) ? "决斗恢复回执与本局进度不一致。" : reply.error);
                 return;
             }
+            _snapshotAck = 0;
             AcceptDuelReply(reply);
             if (DuelError.Length == 0 && (reply.readyMask & (1 << ((int)MySide - 1))) != 0)
             {
@@ -637,6 +641,11 @@ namespace RevGame.Pvp
             }
             DuelSnapshot snapshot = DuelSnapshot;
             bool finished = snapshot.Result != 0;
+            // 不占用掉线补洞、输入和换网的通道。录像分段从不回写战斗窗口。
+            if (_archiveEnd > 0 && DuelBothReady && (finished || !_duelPacing.Blocked) && _duelWindow.HighestSeen == snapshot.Frame)
+            {
+                PollArchivePrefix(now);
+            }
             bool repair = !finished && DuelBothReady && _duelAuthority == null &&
                 (_duelWindow.MissingFrame != 0 || _duelWindow.MoreHistory);
             // 跨网络不能沿用旧 UDP 地址。候选完成只读验证后重新握手，并从已执行帧继续。
@@ -648,6 +657,7 @@ namespace RevGame.Pvp
                 }
                 if (DuelBothReady && !finished && _server.PollRoute(_duelPacing.Blocked, snapshot.Frame))
                 {
+                    _archivePending = false;
                     // 暂停预测轨迹但保留尚未确认的日志。交接中采集的新按钮仍受各自期限约束。
                     _duelNextSend = 0;
                     _duelPrediction?.PauseMotion();
@@ -967,7 +977,7 @@ namespace RevGame.Pvp
             {
                 ForgetColdDuel();
             }
-            if (_acceptedReplayFrames.Count < DuelReplay.MaxRecordedFrames)
+            if (frame <= DuelReplay.MaxRecordedFrames)
             {
                 _acceptedReplayFrames.Add(new DuelReplayFrame(packed, _duelPipe.Snapshot));
             }
@@ -1089,6 +1099,10 @@ namespace RevGame.Pvp
 #endif
             _replayInfo = null;
             _acceptedReplayFrames.Clear();
+            _archivePrefix.Clear();
+            _archiveEnd = _archiveHash = _snapshotAck = ColdAnchor = ColdSteps = 0;
+            _archivePending = _coldFallback = false;
+            _archiveNext = 0;
             DuelPreviousSnapshot = default;
             _lastRange = DuelRangeRequests = 0;
             _duelRecovering = _resumePending = false;

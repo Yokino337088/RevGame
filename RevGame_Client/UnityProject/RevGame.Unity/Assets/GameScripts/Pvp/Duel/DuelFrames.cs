@@ -37,7 +37,7 @@ namespace RevGame.Pvp.Duel
         public int readyMask;
         // 这份回复的起算游标；第一个元素的帧号等于该值加一。
         public int afterFrame;
-        // 从 afterFrame + 1 起的连续完整帧，每项含两席意图。
+        // 普通回复为连续整帧，快照及录像专用回复由各自回调解码，禁止送入实时窗口。
         public int[] frames = Array.Empty<int>();
         // 最新胜负码，0 进行中、1 黑胜、2 白胜、3 平局。
         public int result;
@@ -100,13 +100,25 @@ namespace RevGame.Pvp.Duel
         /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
-        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x75000000 ^ DuelConfig.PickDurationMs;
+        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x76000000 ^ DuelConfig.PickDurationMs;
         // 只读补段用 input 表示请求长度，起点为 afterFrame 加一，不占用输入序号。
         public const int ReadRange = 10;
         // 同一进程恢复。afterFrame 和 hash 证明执行边界，input 与 inputFrame 是确认和发送序号。
         public const int Resume = 11;
         // 冷启动只读冻结的阵容、封口序号和服务器已接收序号，不允许直接打开时钟。
         public const int ColdStart = 12;
+        // 冷启动优先取一份全量检查点和增量输入，失败时仍可使用原有逐帧恢复。
+        public const int SnapshotStart = 13;
+        // 只读补齐快照之前的录像，不参与实时封帧、预测和对账。
+        public const int ArchivePage = 14;
+        // 每条录像记录四个整数，单页最多一百二十八条。
+        internal const int ArchiveLimit = 128;
+        // 仅在联机封帧后分配一次，后续覆盖同一块原生检查点空间。
+        private DuelRecoverySnapshot? _recovery;
+        // 最后一次发给各席的快照末帧，必须同号核对后才能调整后续采样起点。
+        private readonly int[] _offered = new int[2];
+        // 已验证恢复帧之前无需重新上报的采样边界，不能冒充双方已对账进度。
+        private readonly int[] _sampleBase = new int[2];
         // 带输入的补段把长度编码在操作号低位，双席命令、输入序号和指纹字段仍保持原义。
         internal const int RangeInputBase = 100;
         // 单次宿主更新最多补三个固定步长，防止暂停恢复后长时间占用主线程或 Gate。
@@ -212,9 +224,11 @@ namespace RevGame.Pvp.Duel
         {
             // 入参可能被传输层重用，归一化只用局部变量。拒绝越界长度和携带对账写入的只读请求。
             int operation = request?.operation ?? -1;
-            bool cold = _networked && operation == ColdStart;
+            bool snapshotStart = _networked && operation == SnapshotStart;
+            bool archive = _networked && operation == ArchivePage;
+            bool cold = _networked && (operation == ColdStart || snapshotStart);
             bool resume = _networked && operation == Resume;
-            if (resume || cold)
+            if (resume || cold || archive)
             {
                 operation = Read;
             }
@@ -242,6 +256,26 @@ namespace RevGame.Pvp.Duel
             {
                 return new DuelReply { error = "决斗协议或配置版本不一致。" };
             }
+            if (archive)
+            {
+                // 独立回包只在双方就绪后读取，长度和位置必须落在现有历史里。
+                if (_readyMask != 3 || request.input < 1 || request.input > ArchiveLimit ||
+                    request.input > Frame - request.afterFrame || request.hashFrame != 0 || request.hash != 0)
+                {
+                    return new DuelReply { id = Id, error = "录像分段范围无效。" };
+                }
+                var page = new int[request.input * 4 + DuelRecoverySnapshot.DigestWords];
+                for (int i = 0; i < request.input; i++)
+                {
+                    var item = _frames[request.afterFrame + i];
+                    page[i * 4] = item.Packed;
+                    page[i * 4 + 1] = item.Hash;
+                    page[i * 4 + 2] = item.FirstHit;
+                    page[i * 4 + 3] = item.SecondHit;
+                }
+                DuelRecoverySnapshot.WriteDigest(page);
+                return new DuelReply { id = Id, afterFrame = request.afterFrame, frames = page, readyMask = _readyMask };
+            }
             if (cold)
             {
                 // 只对原席位提供冻结数据。此包不含可执行帧，不能提交给正常的输入确认路径。
@@ -252,8 +286,18 @@ namespace RevGame.Pvp.Duel
                 {
                     return new DuelReply { id = Id, error = "原决斗已结束或没有冻结的座位。" };
                 }
-                return new DuelReply { id = Id, preparation = prep, inputAckSequence = _resumeInputs[index].Sequence,
-                    pendingActionSequence = _frozen[index]!.Received };
+                int confirmed = _resumeInputs[index].Sequence;
+                int received = _frozen[index]!.Received;
+                var reply = new DuelReply { id = Id, preparation = prep, inputAckSequence = confirmed,
+                    pendingActionSequence = received };
+                _offered[index] = 0;
+                if (snapshotStart && Frame > 0)
+                {
+                    _recovery ??= new DuelRecoverySnapshot();
+                    reply.frames = _recovery.Encode(_judge, _frames, confirmed, received);
+                    _offered[index] = reply.frames.Length == 0 ? 0 : Frame;
+                }
+                return reply;
             }
             DuelPrepState? draft = null;
             if (Frame == 0 || preparation)
@@ -283,12 +327,19 @@ namespace RevGame.Pvp.Duel
                 // 恢复校验与周期对账分开。只接受与历史同号、且覆盖服务器封口水位的客户端日志。
                 int expected = request.afterFrame == 0 ? 0 : _frames[request.afterFrame - 1].Hash;
                 int accepted = _resumeInputs[seat].Sequence;
-                if (request.hashFrame != 0 || request.hash != expected || request.input < 0 ||
+                bool snapshotAck = request.hashFrame > 0 && request.hashFrame == _offered[seat] &&
+                    request.afterFrame == request.hashFrame;
+                // 确认回包丢失后再次掉线，权威可能已多走几步。旧基线仍要核对，后续按普通增量补取。
+                if ((request.hashFrame != 0 && !snapshotAck) || request.hash != expected || request.input < 0 ||
                     request.input > accepted || request.inputFrame < Math.Max(accepted, _frozen[seat]?.Received ?? 0) ||
                     request.inputFrame - request.input > DuelInputStream.Width)
                 {
                     return new DuelReply { id = Id, error = "决斗恢复帧指纹或输入序号不一致，请重新进入对局。" };
                 }
+            }
+            if (resume && request.hashFrame > 0 && _hashMismatchFrame == 0)
+            {
+                _sampleBase[seat] = request.afterFrame - request.afterFrame % DuelConfig.HashSampleFrames;
             }
             if (!resume && _hashMismatchFrame == 0 && !AcceptHashSample(seat, request))
             {
@@ -450,6 +501,11 @@ namespace RevGame.Pvp.Duel
 #endif
             _judge.Append(Frame + 1, packed);
             _frames.Add(new DuelReplayFrame(packed, Snapshot));
+            if (_networked && Snapshot.Result == 0 && Frame % DuelRecoverySnapshot.Interval == 0)
+            {
+                _recovery ??= new DuelRecoverySnapshot();
+                _recovery.Capture(_judge);
+            }
             return packed;
         }
 
@@ -468,7 +524,7 @@ namespace RevGame.Pvp.Duel
             {
                 return false;
             }
-            int accepted = _hashAccepted[seat];
+            int accepted = Math.Max(_hashAccepted[seat], _sampleBase[seat]);
             int next = accepted + DuelConfig.HashSampleFrames;
             if (finished)
             {
