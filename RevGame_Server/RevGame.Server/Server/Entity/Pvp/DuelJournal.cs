@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace RevGame.Pvp.Duel;
 
@@ -100,6 +102,10 @@ public sealed partial class DuelAuthority
         private readonly FileStream _file;
         // 每个房间复用编码缓冲，避免输入高峰反复创建大数组。
         private readonly MemoryStream _buffer = new MemoryStream(MaxBytes);
+        // 全进程共享磁盘并发上限。同一个日志始终只有一份写盘任务。
+        private static readonly SemaphoreSlim DiskSlots = new SemaphoreSlim(4);
+        // 分组提交最多包含十六个连续逻辑帧，旧的单轮提交记录仍可读取。
+        internal const int MaxFramesPerRecord = 16;
         // 文件内连续提交序号，阻止记录缺失或重复。
         private long _serial;
         // 已发布的最后一帧。
@@ -112,10 +118,16 @@ public sealed partial class DuelAuthority
         // 新对局不得覆盖同名旧日志；恢复必须打开已有文件。
         private Journal(string path, FileMode mode)
         {
-            _file = new FileStream(path, mode, FileAccess.ReadWrite, FileShare.Read);
+            _file = new FileStream(path, mode, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete);
         }
 
-        /// <summary>首次双就绪时先落下帧零，再向双方开放对战。</summary>
+        // 线上在首次就绪时打开新文件，实际内容交给后台提交。
+        internal static Journal Start(string path)
+        {
+            return new Journal(path, FileMode.CreateNew);
+        }
+
+        /// <summary>离线验证使用的同步入口。首次双就绪后写入完整基线。</summary>
         public static Journal Create(string path, DuelAuthority world, long[] epochs)
         {
             var journal = new Journal(path, FileMode.CreateNew);
@@ -134,8 +146,14 @@ public sealed partial class DuelAuthority
         /// <summary>原生执行完成或输入入窗后提交。任何写入失败由调用方冻结房间。</summary>
         public void Commit(DuelAuthority world, long[] epochs)
         {
+            Write(Stage(world, epochs));
+        }
+
+        /// <summary>所属 Battle 线程生成不可变记录。原生句柄和输入邮箱留在原线程。</summary>
+        internal byte[] Stage(DuelAuthority world, long[] epochs)
+        {
             int count = world.Frame - _through;
-            if (count < 0 || count > MaxCatchUpFrames)
+            if (count < 0 || count > MaxFramesPerRecord)
             {
                 throw new InvalidDataException("帧日志提交不连续");
             }
@@ -182,13 +200,12 @@ public sealed partial class DuelAuthority
             }
             var body = _buffer.GetBuffer().AsSpan(0, length);
             byte[] digest = SHA256.HashData(body);
-            using var output = new BinaryWriter(_file, Encoding.UTF8, true);
-            output.Write(length);
-            output.Write(~length);
-            output.Write(body);
-            output.Write(digest);
-            output.Flush();
-            _file.Flush(true);
+            // 写线程只持有完整字节，不读可变世界。沿用现有文件布局与摘要链。
+            var record = new byte[8 + length + digest.Length];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0, 4), length);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(4, 4), ~length);
+            body.CopyTo(record.AsSpan(8));
+            digest.CopyTo(record, 8 + length);
             _previous = digest;
             _serial++;
             _through = world.Frame;
@@ -196,6 +213,31 @@ public sealed partial class DuelAuthority
             {
                 _anchor = _through;
             }
+            return record;
+        }
+
+        // 每份提交只刷一次盘。失败的任务由场景观察，不能再向该文件排入后续记录。
+        private void Write(byte[] record)
+        {
+            _file.Write(record);
+            _file.Flush(true);
+        }
+
+        // 只在后台等待磁盘名额。每房间的顺序由调用方保证。
+        internal Task WriteAsync(byte[] record)
+        {
+            return Task.Run(async () =>
+            {
+                await DiskSlots.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    Write(record);
+                }
+                finally
+                {
+                    DiskSlots.Release();
+                }
+            });
         }
 
         /// <summary>扫描摘要链建立历史，只从最近完整快照执行后续增量。失败不向场景发布候选实例。</summary>
@@ -262,7 +304,7 @@ public sealed partial class DuelAuthority
                     throw new InvalidDataException("决斗阵容或帧序错误");
                 }
                 int count = r.ReadInt32();
-                if (count < 0 || count > MaxCatchUpFrames)
+                if (count < 0 || count > MaxFramesPerRecord)
                 {
                     throw new InvalidDataException("决斗增量数量错误");
                 }
@@ -326,5 +368,90 @@ public sealed partial class DuelAuthority
             _file.Dispose();
             _buffer.Dispose();
         }
+    }
+}
+
+/// <summary>同一房间最多一份写盘任务和一组待合并的状态。只在 Battle 线程更新可见提交序号。</summary>
+internal sealed class DuelCommitGroup : IDisposable
+{
+    // 相近的接收、封帧与对账合并，避免每个包各等一次刷盘。
+    internal const int DelayMs = 15;
+    // 盘慢时只限制本房间。附加一次调度最多三帧，仍在日志单记录上限内。
+    internal const int FrameLimit = 8;
+    // 每房间的单一 WAL，释放前等待已交给后台的任务归还句柄。
+    private readonly DuelAuthority.Journal _journal;
+    // 生产写入器负责并发限制，回归可依次放行不同批次。
+    private readonly Func<byte[], Task> _write;
+    // 当前唯一的后台任务。
+    private Task? _inFlight;
+    // 后台任务涵盖的最后一个序号及帧号。
+    private long _writing;
+    // 后台任务已经编码到的执行帧。
+    private int _writingFrame;
+    // 当前收集组最早可开始写入的单调毫秒。
+    private long _due;
+    // 最近一组已接纳的内存修改，回复用它作为发布条件。
+    internal long Latest { get; private set; }
+    // 只有后台完整写入并刷盘后由场景前移。
+    internal long Durable { get; private set; }
+    // 已确认持久化的逻辑帧号。
+    internal int DurableFrame { get; private set; }
+    // 只在有等待写入或正在写入时保留轮询。
+    internal bool Pending => Latest != Durable;
+
+    // Open 从已验证历史进入，Start 从帧零创建。
+    internal DuelCommitGroup(DuelAuthority.Journal journal, int frame, Func<byte[], Task>? write = null)
+    {
+        _journal = journal;
+        _write = write ?? journal.WriteAsync;
+        DurableFrame = frame;
+    }
+
+    // 所有还没有编码的修改共享一个序号。编码后的新输入自然进入下一组。
+    internal void Dirty(long now)
+    {
+        if (Latest == _writing)
+        {
+            Latest++;
+            _due = now + DelayMs;
+        }
+    }
+
+    // 检查后台结果和下一批是否到期。抛出时业务冻结并拒绝所有未发布结果。
+    internal void Poll(DuelAuthority world, long[] epochs, long now)
+    {
+        if (_inFlight != null)
+        {
+            if (!_inFlight.IsCompleted)
+            {
+                return;
+            }
+            _inFlight.GetAwaiter().GetResult();
+            _inFlight = null;
+            Durable = _writing;
+            DurableFrame = _writingFrame;
+        }
+        if (Latest != _writing && now >= _due)
+        {
+            byte[] record = _journal.Stage(world, epochs);
+            _writing = Latest;
+            _writingFrame = world.Frame;
+            _inFlight = _write(record);
+        }
+    }
+
+    // 已交给后台的任务只拥有字节和日志。退出时无须等待磁盘，也不会关闭正在使用的句柄。
+    public void Dispose()
+    {
+        if (_inFlight == null)
+        {
+            _journal.Dispose();
+            return;
+        }
+        _ = _inFlight.ContinueWith(completed =>
+        {
+            _ = completed.Exception;
+            _journal.Dispose();
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 }

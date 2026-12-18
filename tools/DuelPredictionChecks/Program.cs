@@ -8,6 +8,7 @@ internal static class Program
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
     private static void Main()
     {
+        CheckGroupedDurability();
         CheckServerJournal();
         CheckSnapshotRecovery(12000);
         CheckSnapshotRecovery(12007);
@@ -26,7 +27,103 @@ internal static class Program
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
-        Console.WriteLine("DUEL_PREDICTION_PASS serverJournal, snapshotRecovery, coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+        Console.WriteLine("DUEL_PREDICTION_PASS groupedDurability, serverJournal, snapshotRecovery, coldStart, resumeBoundary, orderedInputs, receiveWindow, networkPacing, immediateDisplay, lateJump, rollback, anchorHash, bufferedAttack, duplicate, catchUp, staleAnchor, reconnect, journalOverflow, blackAndWhite, computerCombo");
+    }
+
+    /// <summary>阻塞磁盘时继续接纳下一组，只发布已刷盘的序号。用真实文件复核失败后保留的边界。</summary>
+    private static void CheckGroupedDurability()
+    {
+        const string id = "grouped-durability";
+        string path = System.IO.Path.GetTempFileName();
+        System.IO.File.Delete(path);
+        try
+        {
+            using var world = new DuelAuthority(id);
+            ReadyBoth(world);
+            long[] epochs = { 2, 2 };
+            var journal = DuelAuthority.Journal.Create(path, world, epochs);
+            var writes = new List<(byte[] Record, System.Threading.Tasks.TaskCompletionSource<bool> Completion)>();
+            using (var group = new DuelCommitGroup(journal, 0, record =>
+            {
+                var completion = new System.Threading.Tasks.TaskCompletionSource<bool>();
+                writes.Add((record, completion));
+                return completion.Task;
+            }))
+            {
+                int jump = (1 << DuelCorePipe.InputBits) | DuelCorePipe.Jump;
+                Exchange(world, 1, DuelAuthority.Input, 40, sequence: 1, packed: jump);
+                group.Dirty(40);
+                world.AdvanceNetwork(50);
+                group.Dirty(50);
+                group.Poll(world, epochs, 54);
+                Check(writes.Count == 0 && group.Latest == 1, "输入与随后的封帧应归入同一组");
+                group.Poll(world, epochs, 55);
+                Check(writes.Count == 1 && group.Durable == 0, "写盘任务开始时不得发布帧和回执");
+
+                int attack = (jump << DuelCorePipe.InputBits) | 4;
+                Exchange(world, 1, DuelAuthority.Input, 60, 1, 2, attack);
+                group.Dirty(60);
+                world.AdvanceNetwork(100);
+                group.Dirty(100);
+                group.Poll(world, epochs, 100);
+                Check(writes.Count == 1 && group.DurableFrame == 0 && group.Latest == 2,
+                    "上一组阻塞时只收集下一组，不能并行写同一个文件");
+                CheckPeerJournalDuringStall(path + ".peer", epochs);
+                Check(group.Durable == 0, "其他房间刷盘不得提前打开当前房间的发布边界");
+
+                journal.WriteAsync(writes[0].Record).GetAwaiter().GetResult();
+                writes[0].Completion.SetResult(true);
+                group.Poll(world, epochs, 101);
+                Check(group.Durable == 1 && group.DurableFrame == 1 && group.Pending && writes.Count == 2,
+                    "第一组已发布，第二组隐含的攻击仍须等它自己的刷盘结果");
+                writes[1].Completion.SetException(new System.IO.IOException("磁盘写入失败夹具"));
+                bool failed = false;
+                try
+                {
+                    group.Poll(world, epochs, 102);
+                }
+                catch (System.IO.IOException)
+                {
+                    failed = true;
+                }
+                Check(failed && group.Durable == 1 && group.DurableFrame == 1, "写入失败不得发布第二组");
+            }
+            using var reopened = DuelAuthority.Journal.Open(path, id, epochs, out var replica);
+            using (replica)
+            {
+                var frames = Exchange(replica, 1, DuelAuthority.Read, 200);
+                Check(replica.Frame == 1 && frames.frames[0] == DuelCorePipe.Jump,
+                    "重启只保留已刷盘的跳跃和对应状态");
+            }
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    /// <summary>第一局的写入尚未放行时，另一局可以实际提交自己的第一帧。</summary>
+    private static void CheckPeerJournalDuringStall(string path, long[] epochs)
+    {
+        try
+        {
+            using var peer = new DuelAuthority("peer-journal");
+            ReadyBoth(peer);
+            var journal = DuelAuthority.Journal.Create(path, peer, epochs);
+            System.Threading.Tasks.Task disk = null;
+            using var group = new DuelCommitGroup(journal, 0, bytes => disk = journal.WriteAsync(bytes));
+            peer.AdvanceNetwork(50);
+            group.Dirty(50);
+            group.Poll(peer, epochs, 65);
+            Check(disk != null, "另一房间应有自己的写盘任务");
+            disk.GetAwaiter().GetResult();
+            group.Poll(peer, epochs, 66);
+            Check(group.Durable == 1 && group.DurableFrame == 1, "慢房间不能阻止正常房间发布");
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
     }
 
     /// <summary>完全释放原生世界后从磁盘恢复检查点和尾段，核对重复回执、半条写入和坏记录。</summary>

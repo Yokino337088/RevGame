@@ -16,6 +16,8 @@ public sealed class GoBattleComponent : Entity
     public readonly List<GoBattleDuel> ActiveDuels = new();
     /// <summary>每个 Battle 至多一个封帧调度器，无活跃决斗时休眠。</summary>
     public long DuelTimer;
+    // 仅含当前还有待刷盘数据的房间，暂停的房间也可能在这里等待。
+    internal readonly List<GoBattleDuel> PendingCommits = new();
 }
 
 /// <summary>Battle 拥有的单局决斗。终局保留权威历史，关房时随原生实例一并释放。</summary>
@@ -28,7 +30,9 @@ public sealed class GoBattleDuel : Entity
     /// <summary>原生执行失败后停止推进，关房时仍需清理本局资源。</summary>
     public bool Failed;
     /// <summary>本局的独占日志，关房和场景退出时释放。</summary>
-    public DuelAuthority.Journal? Journal;
+    internal DuelCommitGroup? Commits;
+    // 回包的边界和专属等待句柄。由 Battle 线程发布成功或拒绝。
+    internal readonly List<(long Revision, FTask<bool> Completion)> CommitWaiters = new();
     /// <summary>进程恢复后仍需重新验证的座位掩码。</summary>
     public int RecoveryMask;
 }

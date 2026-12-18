@@ -112,6 +112,7 @@ public sealed class G2B_CloseGoRoomHandler : Address<Scene, G2B_CloseGoRoom>
             battle.Rooms.Remove(message.RoomId);
             if (battle.Duels.Remove(message.RoomId, out var duel))
             {
+                battle.PendingCommits.Remove(duel);
                 battle.RemoveActiveDuel(duel);
                 duel.Dispose();
             }
@@ -134,6 +135,7 @@ public sealed class GoBattleComponentDestroySystem : DestroySystem<GoBattleCompo
         self.Rooms.Clear();
         FTask.RemoveTimer(self.Scene, ref self.DuelTimer);
         self.ActiveDuels.Clear();
+        self.PendingCommits.Clear();
         foreach (var duel in self.Duels.Values)
         {
             duel.Dispose();

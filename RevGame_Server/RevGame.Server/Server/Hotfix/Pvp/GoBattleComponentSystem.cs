@@ -25,7 +25,12 @@ public sealed class G2B_GoDuelRequestHandler : AddressRPC<Scene, G2B_GoDuelReque
             state.Reason = "决斗节点或席位无效。";
             return;
         }
-        battle.ExchangeDuel(request, state);
+        var pending = battle.ExchangeDuel(request, state);
+        if (pending != null && !await pending)
+        {
+            // 失败时替换整份结果，避免把未刷盘的帧、回执或就绪状态交给 Gate。
+            response.State = new G2C_GoDuelResponse { ErrorCode = 33, Reason = "决斗存储暂不可用。" };
+        }
     }
 }
 
@@ -41,6 +46,10 @@ public sealed class G2B_GoDuelSeatChangedHandler : Address<Scene, G2B_GoDuelSeat
             message.SeatEpoch > duel.SeatEpochs[message.Side - 1])
         {
             duel.AcceptEpoch(message.Side, message.SeatEpoch);
+            if (!duel.Failed && duel.Commits != null)
+            {
+                battle.QueueCommit(duel, Environment.TickCount64);
+            }
             battle.RemoveActiveDuel(duel);
         }
     }
@@ -66,8 +75,9 @@ public sealed class GoBattleDuelDestroySystem : DestroySystem<GoBattleDuel>
     /// <summary>从所属 Battle 释放原生实例，历史随本局一起销毁。</summary>
     protected override void Destroy(GoBattleDuel self)
     {
-        self.Journal?.Dispose();
-        self.Journal = null;
+        self.Commits?.Dispose();
+        self.Commits = null;
+        GoBattleComponentSystem.CompleteWaiters(self, false);
         self.RecoveryMask = 0;
         self.Authority?.Dispose();
         self.Authority = null!;
@@ -77,8 +87,8 @@ public sealed class GoBattleDuelDestroySystem : DestroySystem<GoBattleDuel>
 /// <summary>在 Battle 线程执行挑战、输入与补帧。单 Scene 只在存在可封帧房间时持有一个计时器。</summary>
 internal static class GoBattleComponentSystem
 {
-    /// <summary>创建或读取房间的决斗，只有当前连接的输入可改变权威状态。</summary>
-    public static void ExchangeDuel(this GoBattleComponent battle, G2B_GoDuelRequest request, G2C_GoDuelResponse response)
+    /// <summary>创建或读取决斗。返回等待句柄时，回包只能在所属日志刷盘成功后发布。</summary>
+    public static FTask<bool>? ExchangeDuel(this GoBattleComponent battle, G2B_GoDuelRequest request, G2C_GoDuelResponse response)
     {
         bool test = request.Operation == DuelAuthority.TestChallenge;
         bool opening = request.Operation == DuelAuthority.Challenge || test;
@@ -95,8 +105,9 @@ internal static class GoBattleComponentSystem
                     duel = Entity.Create<GoBattleDuel>(battle.Scene, false, false);
                     try
                     {
-                        duel.Journal = DuelAuthority.Journal.Open(path, request.RoomId, duel.SeatEpochs, out var restored);
+                        var journal = DuelAuthority.Journal.Open(path, request.RoomId, duel.SeatEpochs, out var restored);
                         duel.Authority = restored;
+                        duel.Commits = new DuelCommitGroup(journal, restored.Frame);
                         duel.RecoveryMask = restored.Stopped ? 0 : 3;
                         battle.Duels.Add(request.RoomId, duel);
                     }
@@ -114,7 +125,7 @@ internal static class GoBattleComponentSystem
                 {
                     response.ErrorCode = 31;
                     response.Reason = "当前局面不满足决斗条件。";
-                    return;
+                    return null;
                 }
                 // 先初始化原生实例，成功后才登记 Entity；挑战重发查到的是同一权威。
                 var authority = new DuelAuthority(request.RoomId, now: now);
@@ -123,11 +134,18 @@ internal static class GoBattleComponentSystem
                 battle.Duels.Add(request.RoomId, duel);
             }
             response.DuelId = duel.Authority.Id;
+            bool newerSeat = request.SeatEpoch > duel.SeatEpochs[request.Side - 1];
             if (duel.Failed || !duel.AcceptEpoch(request.Side, request.SeatEpoch))
             {
                 response.ErrorCode = 30;
                 response.Reason = "决斗已停止或连接已被替换。";
-                return;
+                return null;
+            }
+            if (duel.Commits != null && (newerSeat || request.HashFrame != 0 || request.Operation is DuelAuthority.Input or
+                DuelAuthority.Resume or DuelAuthority.SnapshotStart or DuelAuthority.ColdStart or DuelAuthority.Ready ||
+                request.Operation > DuelAuthority.RangeInputBase))
+            {
+                battle.QueueCommit(duel, Environment.TickCount64);
             }
             // Battle 单独重启时，旧 Gate 的心跳仍然会到达。只在新连接核对过状态后接纳操作。
             int bit = 1 << (request.Side - 1);
@@ -135,7 +153,7 @@ internal static class GoBattleComponentSystem
                 request.Operation is not (DuelAuthority.Resume or DuelAuthority.ColdStart or DuelAuthority.SnapshotStart))
             {
                 response.ReadyMask = DuelAuthority.ServerRestored;
-                return;
+                return RequireCommit(duel);
             }
             var result = duel.Authority.Exchange(request.Side, new DuelRequest
             {
@@ -147,23 +165,18 @@ internal static class GoBattleComponentSystem
             {
                 response.ErrorCode = 32;
                 response.Reason = result.error;
-                return;
+                return null;
             }
             if (request.Operation == DuelAuthority.Resume && (result.readyMask & bit) != 0)
             {
                 duel.RecoveryMask &= ~bit;
             }
-            // 首次双就绪落下基线。输入、恢复、对账和快照许可都在回复前提交，同号重发也遵循此边界。
-            if (duel.Journal == null && result.readyMask == 3)
+            // 第一份日志的基线与开战回执使用相同的发布条件。打开新文件后由后台写入。
+            if (duel.Commits == null && result.readyMask == 3)
             {
-                duel.Journal = DuelAuthority.Journal.Create(DuelStorage.FileFor(battle.Scene.Address, request.RoomId, ".wal"),
-                    duel.Authority, duel.SeatEpochs);
-            }
-            else if (duel.Journal != null && (request.HashFrame != 0 || request.Operation is DuelAuthority.Input or
-                DuelAuthority.Resume or DuelAuthority.SnapshotStart or DuelAuthority.ColdStart or DuelAuthority.Ready ||
-                request.Operation > DuelAuthority.RangeInputBase))
-            {
-                duel.Journal.Commit(duel.Authority, duel.SeatEpochs);
+                var journal = DuelAuthority.Journal.Start(DuelStorage.FileFor(battle.Scene.Address, request.RoomId, ".wal"));
+                duel.Commits = new DuelCommitGroup(journal, 0);
+                battle.QueueCommit(duel, Environment.TickCount64);
             }
             if (duel.Authority.Stopped || result.readyMask != 3)
             {
@@ -172,12 +185,10 @@ internal static class GoBattleComponentSystem
             else if ((request.Operation == DuelAuthority.Ready || request.Operation == DuelAuthority.Resume) && !battle.ActiveDuels.Contains(duel))
             {
                 battle.ActiveDuels.Add(duel);
-                if (battle.DuelTimer == 0)
-                {
-                    battle.DuelTimer = FTask.RepeatedTimer(battle.Scene, 10, battle.AdvanceDuels);
-                }
+                battle.EnsureDuelTimer();
             }
             WriteState(response, result);
+            return RequireCommit(duel);
         }
         catch (Exception error)
         {
@@ -189,6 +200,7 @@ internal static class GoBattleComponentSystem
             Log.Error($"[PVP/决斗] 房间={request.RoomId} 权威处理失败：{error.Message}");
             response.ErrorCode = 33;
             response.Reason = "决斗内核不可用。";
+            return null;
         }
     }
 
@@ -230,17 +242,22 @@ internal static class GoBattleComponentSystem
     private static void AdvanceDuels(this GoBattleComponent battle)
     {
         long now = NowMilliseconds();
+        long diskNow = Environment.TickCount64;
         for (int index = battle.ActiveDuels.Count - 1; index >= 0; index--)
         {
             var duel = battle.ActiveDuels[index];
             try
             {
                 int before = duel.Authority.Frame;
+                // 磁盘长时间停滞时限制该房间积压，让其他房间照常推进。
+                if (duel.Commits == null || before - duel.Commits.DurableFrame >= DuelCommitGroup.FrameLimit)
+                {
+                    continue;
+                }
                 duel.Authority.AdvanceNetwork(now);
                 if (duel.Authority.Frame != before)
                 {
-                    // 本轮可能封多帧。刷盘失败会进入下方停机分支，未提交结果不能流出。
-                    duel.Journal!.Commit(duel.Authority, duel.SeatEpochs);
+                    battle.QueueCommit(duel, diskNow);
                 }
             }
             catch (Exception error)
@@ -253,7 +270,83 @@ internal static class GoBattleComponentSystem
                 battle.ActiveDuels.RemoveAt(index);
             }
         }
+        battle.PollCommits(diskNow);
         battle.StopIdleTimer();
+    }
+
+    // 只在房间首次有待提交内容时加入队列，等待中的活动或离线房间共用一份定时器。
+    internal static void QueueCommit(this GoBattleComponent battle, GoBattleDuel duel, long now)
+    {
+        if (!duel.Commits!.Pending)
+        {
+            battle.PendingCommits.Add(duel);
+        }
+        duel.Commits.Dirty(now);
+        battle.EnsureDuelTimer();
+    }
+
+    // 准备好的回包只记录所依赖的最新提交编号，普通读也必须等待同一边界。
+    private static FTask<bool>? RequireCommit(GoBattleDuel duel)
+    {
+        var commits = duel.Commits;
+        if (commits == null || !commits.Pending)
+        {
+            return null;
+        }
+        var completion = FTask<bool>.Create();
+        duel.CommitWaiters.Add((commits.Latest, completion));
+        return completion;
+    }
+
+    // 只在 Battle 线程查收后台结果。磁盘失败时该房间未发布的回复一律作废。
+    private static void PollCommits(this GoBattleComponent battle, long now)
+    {
+        for (int i = battle.PendingCommits.Count - 1; i >= 0; i--)
+        {
+            var duel = battle.PendingCommits[i];
+            try
+            {
+                if (!duel.Failed)
+                {
+                    duel.Commits!.Poll(duel.Authority, duel.SeatEpochs, now);
+                }
+            }
+            catch (Exception error)
+            {
+                duel.Failed = true;
+                Log.Error($"[PVP/决斗] 房间={duel.Authority.Id} 持久化失败 类型={error.GetType().Name}");
+            }
+            if (duel.Failed || !duel.Commits!.Pending)
+            {
+                battle.PendingCommits.RemoveAt(i);
+            }
+            if (duel.Failed)
+            {
+                battle.RemoveActiveDuel(duel);
+            }
+            CompleteWaiters(duel, !duel.Failed);
+        }
+    }
+
+    // 完成条件按调用方登记的编号检查。退房和场景销毁统一拒绝尚未发布的回复。
+    internal static void CompleteWaiters(GoBattleDuel duel, bool success)
+    {
+        var waiters = duel.CommitWaiters;
+        while (waiters.Count > 0 && (!success || waiters[0].Revision <= duel.Commits!.Durable))
+        {
+            var waiter = waiters[0];
+            waiters.RemoveAt(0);
+            waiter.Completion.SetResult(success);
+        }
+    }
+
+    // 保证只有一份逻辑与持久化调度器。启动条件不依赖是否有双方在线。
+    private static void EnsureDuelTimer(this GoBattleComponent battle)
+    {
+        if (battle.DuelTimer == 0)
+        {
+            battle.DuelTimer = FTask.RepeatedTimer(battle.Scene, 10, battle.AdvanceDuels);
+        }
     }
 
     /// <summary>结束本局的定时推进，房间仍保留连续帧供两席查询。</summary>
@@ -266,7 +359,7 @@ internal static class GoBattleComponentSystem
     /// <summary>没有双席就绪的活跃房间时停止 Battle 的推进计时器。</summary>
     private static void StopIdleTimer(this GoBattleComponent battle)
     {
-        if (battle.ActiveDuels.Count == 0 && battle.DuelTimer != 0)
+        if (battle.ActiveDuels.Count == 0 && battle.PendingCommits.Count == 0 && battle.DuelTimer != 0)
         {
             FTask.RemoveTimer(battle.Scene, ref battle.DuelTimer);
         }
