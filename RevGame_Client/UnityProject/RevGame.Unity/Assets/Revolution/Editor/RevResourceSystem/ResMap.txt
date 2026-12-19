@@ -522,6 +522,9 @@ Art/UI/PvpMenu/MatchInvite|atlas_uibattle|MatchInvite
 Art/UI/PvpMenu/MatchScore|atlas_uibattle|MatchScore
 Art/UI/PvpMenu/PvpDuelChallenge|atlas_uibattle|PvpDuelChallenge
 Art/UI/PvpMenu/PvpMatchButton|atlas_uibattle|PvpMatchButton
+Art/UI/PvpMenu/PvpScoreConfirm|atlas_uibattle|PvpScoreConfirm
+Art/UI/PvpMenu/PvpScorePlate|atlas_uibattle|PvpScorePlate
+Art/UI/PvpMenu/PvpScoreResume|atlas_uibattle|PvpScoreResume
 Art/UI/PvpMenu/West/West_BG_Castle|atlas_uibattle|West_BG_Castle
 Art/UI/PvpMenu/West/West_BG_Library|atlas_uibattle|West_BG_Library
 Art/UI/PvpMenu/West/West_BG_Observatory|atlas_uibattle|West_BG_Observatory

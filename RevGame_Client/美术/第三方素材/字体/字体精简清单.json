@@ -1,12 +1,12 @@
 {
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
-  "outputSha256": "aefc80acd14e921cf22a95dd37fcfff693ffff3034e1243a8c46ad99af3908f3",
-  "inputDigest": "8d3a5bf6030ab376e37569f27686513a1eed572217932fb6387385b90f146e9e",
+  "outputSha256": "1c3aa8babb1b8abe7a868d8aef9182aeed624747ce92e887b1024ea28f25628d",
+  "inputDigest": "5f1b6e50c670fa641a8efeebe1cb66f3b508108aca28bf6439cc9588db3f37e6",
   "originalBytes": 17002248,
-  "outputBytes": 905412,
-  "characterCount": 2001,
-  "glyphCount": 3954,
+  "outputBytes": 919012,
+  "characterCount": 2029,
+  "glyphCount": 4004,
   "codepoints": [
     32,
     33,
@@ -109,6 +109,7 @@
     183,
     215,
     247,
+    8209,
     8211,
     8212,
     8216,
@@ -313,6 +314,7 @@
     20801,
     20803,
     20805,
+    20806,
     20808,
     20809,
     20811,
@@ -339,6 +341,7 @@
     20877,
     20882,
     20885,
+    20887,
     20889,
     20891,
     20896,
@@ -386,7 +389,6 @@
     21069,
     21073,
     21076,
-    21093,
     21095,
     21097,
     21098,
@@ -413,6 +415,7 @@
     21253,
     21270,
     21271,
+    21273,
     21305,
     21306,
     21311,
@@ -455,7 +458,6 @@
     21464,
     21472,
     21475,
-    21476,
     21477,
     21478,
     21482,
@@ -597,6 +599,7 @@
     22788,
     22791,
     22797,
+    22805,
     22806,
     22810,
     22812,
@@ -847,6 +850,7 @@
     25152,
     25153,
     25159,
+    25161,
     25163,
     25165,
     25166,
@@ -858,6 +862,7 @@
     25191,
     25193,
     25195,
+    25196,
     25197,
     25200,
     25206,
@@ -900,6 +905,7 @@
     25320,
     25321,
     25324,
+    25329,
     25331,
     25335,
     25340,
@@ -1024,15 +1030,18 @@
     26152,
     26159,
     26165,
+    26172,
     26174,
     26179,
     26187,
     26194,
     26197,
     26202,
+    26216,
     26222,
     26223,
     26224,
+    26228,
     26230,
     26234,
     26242,
@@ -1077,6 +1086,7 @@
     26497,
     26500,
     26512,
+    26519,
     26522,
     26524,
     26525,
@@ -1194,6 +1204,7 @@
     27973,
     27974,
     27979,
+    27982,
     27983,
     28010,
     28014,
@@ -1229,6 +1240,7 @@
     28304,
     28322,
     28330,
+    28335,
     28342,
     28369,
     28378,
@@ -1237,6 +1249,7 @@
     28388,
     28404,
     28418,
+    28422,
     28431,
     28436,
     28457,
@@ -1309,6 +1322,7 @@
     29536,
     29572,
     29575,
+    29577,
     29579,
     29609,
     29615,
@@ -1319,8 +1333,10 @@
     29702,
     29923,
     29926,
+    29943,
     29983,
     29992,
+    30000,
     30001,
     30002,
     30003,
@@ -1414,6 +1430,7 @@
     31119,
     31163,
     31169,
+    31179,
     31181,
     31185,
     31186,
@@ -1428,7 +1445,7 @@
     31264,
     31283,
     31295,
-    31348,
+    31319,
     31350,
     31351,
     31353,
@@ -1437,6 +1454,7 @@
     31361,
     31364,
     31383,
+    31389,
     31397,
     31435,
     31446,
@@ -1452,7 +1470,6 @@
     31561,
     31563,
     31568,
-    31569,
     31570,
     31572,
     31574,
@@ -1575,7 +1592,6 @@
     33050,
     33073,
     33080,
-    33098,
     33104,
     33109,
     33150,
@@ -1594,6 +1610,7 @@
     33310,
     33322,
     33324,
+    33391,
     33394,
     33402,
     33410,
@@ -1607,6 +1624,7 @@
     33539,
     33609,
     33616,
+    33618,
     33633,
     33655,
     33713,
@@ -1636,7 +1654,9 @@
     34503,
     34507,
     34560,
+    34562,
     34588,
+    34593,
     34701,
     34746,
     34880,
@@ -1647,6 +1667,7 @@
     34915,
     34917,
     34920,
+    34924,
     34928,
     34955,
     34987,
@@ -1654,6 +1675,7 @@
     35009,
     35010,
     35013,
+    35065,
     35088,
     35199,
     35201,
@@ -1715,6 +1737,7 @@
     35905,
     35910,
     35937,
+    35980,
     36125,
     36127,
     36129,
@@ -1739,6 +1762,7 @@
     36192,
     36194,
     36196,
+    36203,
     36208,
     36214,
     36215,
@@ -1842,19 +1866,21 @@
     37322,
     37324,
     37325,
+    37326,
     37327,
     37329,
     37492,
+    37775,
     38024,
     38045,
     38047,
     38050,
+    38053,
     38057,
     38062,
     38065,
     38075,
     38081,
-    38108,
     38134,
     38138,
     38142,
@@ -1880,6 +1906,7 @@
     38391,
     38392,
     38395,
+    38401,
     38405,
     38408,
     38431,
@@ -1981,6 +2008,7 @@
     40481,
     40483,
     40486,
+    40614,
     40635,
     40644,
     40655,
@@ -2161,7 +2189,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/PvpYayaLine.txt",
-      "sha256": "1994dd943d87c64fe29467e46c0a91c77fc66a2c343c615d7514a7aa926df91f"
+      "sha256": "ed85332dce1c74cc8395263274556bcb070127ff7d53ed5c88d82d2110492a69"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/RewardBoostConfig.txt",
@@ -2213,7 +2241,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Endless/EndlessArena.prefab",
-      "sha256": "1f5cc71c63078fc3197b59a242c1cf0fa29efaffa3327ebdb8f22d1de9b2ab95"
+      "sha256": "729768be5f0f9adf466c022dfa56bb96606864498ea07f2ed0f44eb40db3f9db"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Gal/Stories/yaya_days_together.asset",
@@ -2257,7 +2285,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/BattleHudPanel.prefab",
-      "sha256": "a37fba9702eda4dbcb4f1b9f7d6576508a84d0450342b15c9c3563f20f6977a1"
+      "sha256": "8d5c046d5e6ec22dc6ef38a8ad53fa4c366f6b46cce4b28639b13b3612eeaccb"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Diagnostics/PerformanceMonitorPanel.prefab",
@@ -2265,27 +2293,31 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Endless/EndlessEntryPanel.prefab",
-      "sha256": "89f3bdd156cb86504bbb02fc01af9c6ddcfbc15f7eb6bd124ef5385e6042386b"
+      "sha256": "9258108114fd191a30959b7b8da9a3a35fcc5474b6831b4b6bf8591a5f365d78"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab",
-      "sha256": "73c5e8f70518be8163bd7a84bc70c8037b72c722c031b7ef8f2744787621d8df"
+      "sha256": "e7f45492001054fcc40ca62bc43c9cb61cf6ecb33c83293f5a4d8f79a88d44e1"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab",
+      "sha256": "e0bf43e7620fb93264f52b15155b48093f4720e3dd65ba4dc32225dec602ca73"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/HomePanel.prefab",
-      "sha256": "8d6204cc8368e64c6070511a6e34cdb4456303effac83501fdfba47cc8ea3762"
+      "sha256": "43de3b75dac0533ffd7656568abe2e16362b02bbb7db4cd1f39d47a8b395d328"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/LevelSelectPanel.prefab",
-      "sha256": "2b6414ce068aef293fa7d908a2058ff2ace6ca0fab0aba95241082c5f7fc6b82"
+      "sha256": "b9044049713da4bc61b07f2ece77b908ffd162020a26c71f85bf6c29f4f510f7"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Loading/LoadingPanel.prefab",
-      "sha256": "717199573992309db97127e0a2491bcfd8419181ad621d0048f910d25e34d2b3"
+      "sha256": "006897314d0db377a978999543c19192f6bf844b50be26b2d2ec9114a05a3e1d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/PreparePanel.prefab",
-      "sha256": "6ebca08fe459183ceac942d067da3cd60e8434db836f6722c6d56c1b95531f35"
+      "sha256": "7077effef2248ffa2f3557f842f983981ae78be84f98d609deb7d6c969ea5183"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourceConfig.asset",
@@ -2309,19 +2341,19 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart.prefab",
-      "sha256": "7e34c780d86a07d27813e212ce63567b3ff75f5c3520f8e3c7bcff9f5482bb63"
+      "sha256": "a56b7a9ee09adba18900b3b0ea4f7269c46934b8b26e330f460e47fde2531041"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/Menu/PvpAgentSettingsPanel.prefab",
-      "sha256": "7601f496ccae827d985ae92654087d022a8ce267973d8be00b5324d78bfea78f"
+      "sha256": "8f16526116a4a882e25fba421cfe7e47c6059fd60a6d486cb1143308bfdc56e7"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/Menu/PvpEntryPanel.prefab",
-      "sha256": "db008797a99703ef00d588ed0b2f5a379bc6f1dcc35f959555800cf448955a9d"
+      "sha256": "a954459eece856b474a56796ecdb6468b2447ba87336bf1528ecf11ba6adba39"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/Menu/PvpLanPanel.prefab",
-      "sha256": "6c4ba72b35d9c470e0526247faf749552af2432942655f3f56515b113771969c"
+      "sha256": "8ef1011ffaaf28ad5056d8fca44d884895db20b7c382382958f328313637cd81"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/Menu/PvpNoticePanel.prefab",
@@ -2329,11 +2361,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/Menu/PvpServerPanel.prefab",
-      "sha256": "51e28d2fd4040ad999c158041a36639741ae5ed7df1aa314f31b873171738422"
+      "sha256": "5ffd3ed51fc85d67fb70c7dc38b01fae2996b115b6565c6821b3d6ab99c2edbc"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab",
-      "sha256": "82814208902123425edba048dc512106c754959252b3ee6ee27352157a1453af"
+      "sha256": "836a61f3bf297f0c58cfd200167095451fc786ce8a3d78368845e861b8de0c05"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/RewardPanel.prefab",
@@ -2341,7 +2373,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab",
-      "sha256": "e6bda4bd88a159329ada10531cece06de2ba60c97dae6212227a36bc3b15a66e"
+      "sha256": "7e9af1be7e187200b81ff37c96020841a89e0347048da73de8df11216e863875"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/SettlePanel.prefab",
@@ -2349,7 +2381,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Story/StoryPanel.prefab",
-      "sha256": "29352f08b4da1b950446fe8a930d228025a8ceea9102b2a4cb3cf44cbbae0934"
+      "sha256": "17b40d68696f76fe4fe117ccc1a9265e8641820aff0b8f835d3e15c81251f783"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Story/TutorialPanel.prefab",
@@ -2413,7 +2445,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Automation/Diagnostics/GamePlayerPerformanceSession.cs",
-      "sha256": "3de8ec0a160578ab7e4e015940cd916370ed707701cfcb5fef35c3661121050d"
+      "sha256": "a905b118543116849a1887cdc7201eb87a3e8995cc6f5be6df4a1ea4d4a6acb5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Automation/Fixtures/BattleService.Automation.cs",
@@ -2425,7 +2457,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Automation/Input/GamePointerInput.cs",
-      "sha256": "eb841a51b56bb7c8bc15750b5d4347fec431a2bd0c06b4db4cb860edfc5ef126"
+      "sha256": "46e8c1d624a07868aca7428bb280a2dfd6f1ef05cf4deee0e02e413a67226c09"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Battle/AI/Boss/BossAI.cs",
@@ -2461,7 +2493,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Battle/AI/Boss/BossTactics.cs",
-      "sha256": "3d16591eacd3dce8f887e7f9077b7a246a46781b1ad120aed344938b44b4f11e"
+      "sha256": "6a4209aaef8d5bcce76ecffc5f4f87f0c59a40155d608c9a1fff1a650fd2fe44"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Battle/AI/Enemy/EnemyAI.cs",
@@ -2497,7 +2529,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Battle/AssemblyInfo.cs",
-      "sha256": "9c344b763c8df4433c2d454fd378560c8a957509237d9b29c4aa68cc54a037f3"
+      "sha256": "0ddaa661c53ff0b1934777408d614dcdd935462b8d2da0a6deae6bb7a8ce07ca"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Battle/Hand/HandModel.cs",
@@ -2517,7 +2549,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Board/Model/BoardModel.Queries.cs",
-      "sha256": "a0039ab9c1de224949a2bf4bf3adddfbab7d1f85610f63b32a55d248419c571c"
+      "sha256": "5467202d265991fa75c083ade2b160f340efe56e93439ba908045558be13d21f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Board/Model/Cell.cs",
@@ -2536,6 +2568,10 @@
       "sha256": "f4002b4fa32ad1709017bd9fadbbe1f560cc80cf1ee99e6eab22c3741f7e36f1"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/CampaignGroundGeometryChecks.cs",
+      "sha256": "04c0607789d5c9dcf70ca8b5342b9c42f47ed9041ca5321c3e35fb72db9e8f58"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/CampaignLoopCapture.cs",
       "sha256": "7d5b1fbe031b979edcc7386adb36ab1bda113035299274c045ed774b9ed8dc57"
     },
@@ -2544,8 +2580,12 @@
       "sha256": "793bd146fa8b6b75e808d4811f842053d44e7ac56112591fc3b3b9f99f623aa5"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/CardFoilChecks.cs",
+      "sha256": "d60c37928f024f65a2f2cb51827bfb3f6a434d4d87834d217337390a3e86d0b0"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Endless/EndlessAutomation.cs",
-      "sha256": "8cea7de8d3e85b13ee6b61c3f68903ddab461ddb10bdf0a9ce1d89b8f0a6769a"
+      "sha256": "2a46ae43e414078871adf34251573c887a850386b156c1075db8a28d330a732c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Endless/EndlessDragInput.cs",
@@ -2557,7 +2597,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Endless/EndlessHordePresentationChecks.cs",
-      "sha256": "3bc64c639fe92453f67c22fd1aa41a016333722d6dd827f4d6412dbb43b56d19"
+      "sha256": "e4e2f63ff75b58b4bd19471930b62afb8901cd2a7dad61333e5206f1a2cdea9b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Endless/EndlessVisualCapture.cs",
@@ -2566,6 +2606,10 @@
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Endless/MathAbScenarios.Endless.cs",
       "sha256": "3f11559e20cfbda34ba079db8b0f349d2d3c3e0507a5c159dadec00734e2f1bc"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameDevicePolicyChecks.cs",
+      "sha256": "da8e5381ef3a5cd6e0c818c30113605dae9d187d670e7cc07cced6b80999e0e6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameDomainChecks.cs",
@@ -2577,11 +2621,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.CampaignTesting.cs",
-      "sha256": "fddb434d298cd9471e37e1784ead7fbc074c29bf2339d8c31c345b10356791f7"
+      "sha256": "0eaca0a9cc3a074e54c47246deb437a7e5d7f68f071465fb9652931ddd086221"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.cs",
-      "sha256": "8bcae6aee0cf7bdb4f207f11e72d8defe55b6e9577586cacb62bab8a0bb1e877"
+      "sha256": "9ee72f30c621adec1902ea98bf6f472b6edafdfc446ae2be4a08d8996af7ac2d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.Gal.cs",
@@ -2589,23 +2633,23 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.Modes.cs",
-      "sha256": "571e3ac54d752c7bbe5bcf345e7eb9920439dece343343b6825a8ade9233849d"
+      "sha256": "bd24827ec7a4b23bd09257d8d4c09a649de064daee27d18def5a0b54297bb791"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.PvpTutorial.cs",
-      "sha256": "06b0fa30880b7231c37ac7a315dcb66cf5c9ef90470875e8657b3f8a77e498a4"
+      "sha256": "0c84ed834e7267cf952ed8c476a104cc4a6610a03f7f7f09ddfc1838e0961ae3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.Story.cs",
-      "sha256": "2a97f084853b2b7544e133df4dff69ec05d7b22598c734e97b95258833dd893d"
+      "sha256": "51edb7d54ac4a3a6509125aee676a32254cc4a785853498612d162094ec90ee6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.TestActions.cs",
-      "sha256": "81bc303d23983befc224b5e4f343d945a061f226f0c6fd056a4d30eaf3817a24"
+      "sha256": "7d3024b1a6ed27f770d00abd5730afb4db7cce50e8dfedb675a2d6fd305346e8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmCommands.YayaMemories.cs",
-      "sha256": "afa66ec88c884947b10aa96c6220562558e79226abe483dc27b2d8a9c5a26a44"
+      "sha256": "81aacb0f49eda962a5c8d872d83dccaabfcbe3af9a95c79f30ea402aa2444e50"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/GameGmPanelLauncher.cs",
@@ -2629,7 +2673,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAgentChecks.cs",
-      "sha256": "7b40d1b7228f4c6d903a3f0ce0cbb61670815c74cd13fd15d8b4b6a16c3206c0"
+      "sha256": "9c418e6e8de1531b06dbf27625e7bfb375f83cf55fc855ec93dab4c502a4ba74"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.AndroidTactical.cs",
@@ -2637,11 +2681,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.cs",
-      "sha256": "0a9ca8d2ad809792ecd32c1d302562207680f2acfb4e76e0b56f4ca9c6b0a723"
+      "sha256": "02ceb67623f5fd55934972fd08fc91954e0e7379cec2b1b1aa9b8ca083c51f28"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.Duel.cs",
-      "sha256": "19b6aada2b0e7872514a080543859a8d6647ea55d9b7b6e260be5fc5ccb98efe"
+      "sha256": "2f0d57e883089d56e9b1fc1fdd9788465873592e7836a4cb5baf4ea77ef0d7c7"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.DuelArena.cs",
@@ -2657,11 +2701,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.DuelReplay.cs",
-      "sha256": "6ff5bb353e6f9f24ca3b87aeed10c47d62c06a6274e220632a973ce08c1e2c21"
+      "sha256": "f9b1ce00d8e2413f286bcd19fb4537b911424605f1a2509ac03386d2dbecf5b9"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.Expansion.cs",
+      "sha256": "bac8841b2607f6fff37efcadbdfdacd8f8b6a67fda511b0dcbc9b47a46018d16"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.Presentation.cs",
-      "sha256": "39fa5fe116db1afe04dc815c4af0c9fab50055efe3f6623648ebf778556093f5"
+      "sha256": "03fc1cc74d1ec8124842ef0f5e8c5209fa277e2f3a79294ed82defc9d6aa84bb"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.RoomSnapshot.cs",
@@ -2669,7 +2717,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.Tutorial.cs",
-      "sha256": "8a3e260393651498f40b09affaf9f84e7bc14c1c3e3713eab61f24278f6f2871"
+      "sha256": "02f69b082ab3af663aba25a103a3dea6cb02873c0d03d7ab549cf7bead6a12f5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.UiCache.cs",
@@ -2681,15 +2729,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpKcpOpponentCheck.cs",
-      "sha256": "2f8aa44b9348d3e02ec34d4710ddaf75c67c3293eeca0035ec6be2263b9a8292"
+      "sha256": "6f9a049d62ef946120715b0d044150c910dabe1dc9cce5aabdc1f90855ee4918"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpLanGameChecks.cs",
-      "sha256": "290e59c3c9c9eee79c8816401a6e14400941e5102a5f4e640fa242c54a6807f9"
+      "sha256": "e03d8a7ab2e89cf4914da166509e157e872ef474b2d47aff13312a09d3f9d4b7"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs",
-      "sha256": "a5fd2c4d8c0962a6a75f22fe893bd273c3d35ac2fef3d580e5f18e69ea849886"
+      "sha256": "8f776e46900d43cae1812a57ef9c1b813a33f149f696454973d703bfc96fe4e6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryPresentationPreview.cs",
@@ -2705,19 +2753,31 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameAndroidBattlePixelTrial.cs",
-      "sha256": "34506a6aaa4b502c03446e9fbdceb456455e97cbee3a9714446d40d09955b2c0"
+      "sha256": "fb0b08f5794fadbcc8c859cd1d3129f47a1ee508a125d82ec11aa2b8824086b9"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameBattleDeviceSettings.cs",
-      "sha256": "7385f25ef8964b343bc5b248335fef8efdaf4008d76eb420bd6ea5ca22e6177b"
+      "sha256": "6689d2cb8ac84b5b8131bef008d123a515b35f45f05a3eb29a65acefeda92d81"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameBootstrap.cs",
-      "sha256": "517ed592fd6c2f5a1808181b2d7cce8d6dbb6edca67e864846dec19506c0c9d8"
+      "sha256": "61cf6c240cb90f1b10f5cccf01b3c74dc72b16b1f4234e865c33158fa8e01c5c"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameFramePacing.cs",
+      "sha256": "160de961efd2afeff0a69784f8d50622b4562f9e65bd008f96384bc78e01ce67"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameManualWorldScale.cs",
+      "sha256": "07dc2632785f93b6d5ae4f51a98c3a8be4363e9bc94b18e67c82013ee2479050"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameWindowsGpu.cs",
       "sha256": "c85f64078231a6e5edd8c58afe762a470901f2004700b523c823dc668289aa48"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Startup/GameWorldPresenter.cs",
+      "sha256": "487a050942150053119487762cee4cd45c3031f0f52b0e8ae9f8661158032330"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core/Board/BoardPos.cs",
@@ -2785,7 +2845,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core/Performance/GameBattleDevicePolicy.cs",
-      "sha256": "29a78fb3ed447e660fb66a217867772cc5771a64f6e84319690b1b847cd76a6a"
+      "sha256": "59031536563eea50e8d91f3882729c641bc4e579b6d6c6e3a10ab992957aad04"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core/Performance/GameWebBackgroundPixels.cs",
+      "sha256": "65fc011598f6126c0c3c042061051b540587b045784b579de77813b8d89ddcd0"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core/YayaPortraitGroups.cs",
@@ -2881,15 +2945,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/Loading/SceneResourceWarmup.cs",
-      "sha256": "c36cfaa8f075b0abe0829de3ca91f2223ab8f860cf3aa72ed2d425866b2466c9"
+      "sha256": "03e0fb73a976be66d7eca520943ff908ea6bef75f90ba4fec855ff1d7f449ecb"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/Logic/BattleLogic.cs",
-      "sha256": "35ba0eaf7d390340998bb4453ca5bd804919a7c3571c6c42c2f126aa0fcfaeac"
+      "sha256": "f925536ffa9026f823e0affc956f117f3ec70ab0130ebe9f9ae2f7e68522df6e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/Logic/Endless/EndlessLogic.cs",
-      "sha256": "5e029dee2e1b7b6818908a70b6be82bae46392430c45c41402f5fd1c6d0d9284"
+      "sha256": "065f66fc4cece2ca28588ca3e8d0e78c45bc07e0e46138f2a873b718fd21cc05"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/Logic/Pvp/PvpLogic.cs",
@@ -2905,7 +2969,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/Boss/GameFlow.BossDevelopment.cs",
-      "sha256": "da532f5e686ecc347cf8748c9cd8089cb901c8624942bc8493077f15b2369008"
+      "sha256": "b0bcd1655b66297b4e0ae9ec397ce9bee1d30551faba44a2c0810aa7a28e8c05"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/Boss/GameFlow.BossIntro.cs",
@@ -2917,15 +2981,27 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/Boss/GameFlow.BossVictory.cs",
-      "sha256": "78f8b4b859af50e4dac7c950af1702ab5e7437eafb73c2ccc4aba3780967c5ff"
+      "sha256": "37fe3bc0407f5c88892e9e65d31eb20ce06e753be537e025122485b8f879333b"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/CampaignCheckpointStore.cs",
+      "sha256": "b9b7017fddf24cd7732867aa4df77bcf008c53f6bc10b9ca10ff15d17f978e84"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.AudioSettings.cs",
       "sha256": "c99e7d76dfd52ff14722c3d383dc2feff689cd426ec30fa763c60c92c2be1891"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.CampaignCheckpoint.cs",
+      "sha256": "7332a02d330e0cb243b50ddaea8156f88bb3907db96b1289526dee6d0144fe58"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.ChapterPassage.cs",
+      "sha256": "68bbd49c57392803ffbddb2e13e43a44cde49daa1a93464af3ad5cae5a7459a7"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.cs",
-      "sha256": "5505fee8a091ce504a3d889b99dbd568f31e7473805791e09dbc3a9f406798bb"
+      "sha256": "64d879401193914fb97549ddf68f5b5afee3f3a587ff938111838396144a6d6c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.DuelReplay.cs",
@@ -2933,7 +3009,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Endless.cs",
-      "sha256": "fce93ab3e128a40108ea568abd402698511ac363e51d30edcfcd22ea79c1ca1c"
+      "sha256": "732e05aa4d4c28f23b6d50b4547e3383a28b6f21e543bef35a17aa7c9dff0386"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Gal.cs",
@@ -2941,15 +3017,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Pvp.cs",
-      "sha256": "43fd7297cfcfc0ebef291e8841a2f60a4df40b2d390ef16e8ead39e79ff1e588"
+      "sha256": "92531df726d84a1893c5bbfac6832582772eed84d6b75b92ddf0f768145e883d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Scenes.cs",
-      "sha256": "9ac4d4f4fabdc5e86c953e77867b2cf4945be12a22541214477bb275e996e751"
+      "sha256": "32d5de4f78bd4363a207dbef844399fc6fd0104e8378f69d996a9a171f9e725c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Flow/States/GameFlow.Story.cs",
-      "sha256": "cda23f9b3c45faddfa2dcbb3c0d49df97de69cdb2d6ec172e1e44a9a05e9057c"
+      "sha256": "4e4d984face904e3aabd29f0b68635511776a9af2b72062bf9f8ef7790d4400c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pieces/Model/Piece.cs",
@@ -2957,11 +3033,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/DeepSeekGoRequest.cs",
-      "sha256": "9df8c4bda134851512c86bbb9fddf064b070bbac591947386a73d9792af60ca8"
+      "sha256": "b79781547cf1eedd03c7655ee7e852d8cb73057765a414cd12c71841511dbf12"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/GoAgentPosition.cs",
-      "sha256": "fc5e9fd8d3932776911d8dead89fe563802d51bb0f399129c0e6d10ed8615abb"
+      "sha256": "8eb59923a29096dc6977f7a595284b0f213c509fb569299ad49ab58cf97b4290"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/GoPositionAnalysis.cs",
@@ -2976,8 +3052,12 @@
       "sha256": "be5a5dca27746a6fb0abe2ebc932f4b9a97a3f91b2efbe49ff61e45634a3c04a"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/PvpAgentSettingsStore.Android.cs",
+      "sha256": "54d5108b0ad2c2fb5813980b5f6a90d00d0c7cc43dca70a7ca9bdb62e9257958"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/PvpAgentSettingsStore.cs",
-      "sha256": "36ccd5d7eb91149b2b0524c2971d0501555bfae289604206ddb6c3d352a1e752"
+      "sha256": "7561cb86d84ca06f3181d1a1357d5ed617d4262766d4dfcc9c4e1d4aec04c935"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/AssemblyInfo.cs",
@@ -2993,11 +3073,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core/GoCore.cs",
-      "sha256": "a07ed7bcdde92b032ca45f2606bbab5e32e372402386ad9efa44e2d593a04641"
+      "sha256": "b6148b09268c5bd69af6d90323978bdec0b8999d7df53b0aaf60f00c0524459a"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core/GoCore.Expansion.cs",
+      "sha256": "f2cafe75ab5a3aec0ff6dcce46a8750c1b0f58b9cb9f924d1f71f13204390bd8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core/GoTypes.cs",
-      "sha256": "2a75e05853afcce13185f5d0add56e4c2c408f2332d6cb02539c4fcde7fd2004"
+      "sha256": "7f49f2bbe3a86779b81991774709eff5cfa4cf4561da9184b8c931936eef5548"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelComputerBrain.cs",
@@ -3013,19 +3097,35 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
-      "sha256": "b3f86066dc6db04f3c5516e16226f9b83013fcc00e2d25a3e8ea128249aa489d"
+      "sha256": "af2b145f8c7431b8d1c0f1d1d5ede088b896ad54a45d7a42ffb54b191fa3e4a9"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelFrameWindow.cs",
+      "sha256": "5a9f33bf796ae98671ae1fa39587064341fd97fec3ca7582dc59ed34bf7cab46"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelInputStream.cs",
+      "sha256": "2163c6dae07e0eef8c7332cec9c64c15634b8100efd7582169692c8a592560ce"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelNetworkPacing.cs",
+      "sha256": "fbf95c4eac59fb05c459ceeebbf9c92f0d7cf37a16ceff6085216c3f2091aeae"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelPlayback.cs",
-      "sha256": "1a09ad2c8d885403704eb02980a3af53205109615e5e80782e309c157a4f793d"
+      "sha256": "0da31c7057882bf97d8079f6a2e68d8f5fedf21032a32a570f2ad37e0c1cc5e0"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelPrediction.cs",
-      "sha256": "a5d9cd4f5957f57be3017e91a98551efa22900c19b08a6deefb4d62d01d652be"
+      "sha256": "d417d0db97c1f40c1d08938cb0c340084b058f4831754430a1143f9c26d334fe"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelPreparation.cs",
-      "sha256": "6e5f814ad98235715095920ee377a87821f8ca5eeb385ef33d1ff3d6be125c9e"
+      "sha256": "6d2928935e67c7299c998614b02741ba09d8fe7576a2bd9b22724d443f577ac8"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelRecoverySnapshot.cs",
+      "sha256": "72fd4e22375d08ef4320e80fc272234b8a70c87be0a26e23ca21dccf27d7f234"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelReplay.cs",
@@ -3073,7 +3173,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/AssemblyInfo.cs",
-      "sha256": "2fdbb5a73c055019aaa49133d0439665f5157a27eade6234ec8c3d1ba324946a"
+      "sha256": "4f2763e427a81a4aac3debb70d3ab506b1a2d47b085961955cc31386b4aad20b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Contracts/IBattleService.cs",
@@ -3085,7 +3185,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Diagnostics/Balance/BattleService.BalanceTesting.cs",
-      "sha256": "0af21bfdc6497190aa59b036228927565d7bc40293f9e04d088daed7b57fd51e"
+      "sha256": "564c2102d2d092d0415ad2d0262db42637eddf392878f5d0d916255847e669cd"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Diagnostics/Balance/BattleService.EnemyRangedChecks.cs",
@@ -3216,8 +3316,12 @@
       "sha256": "b22c5f8155a57c926f58edc5cae9a9797964650a94bc450fe941324d673d9afe"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Progression/BattleService.CampaignCheckpoint.cs",
+      "sha256": "f17e55ba456ad6cadfa9598bf2653fd6a0bf60e314ba030964d629049c06b149"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Progression/BattleService.Progression.cs",
-      "sha256": "ca026f1b6ef9c36eef21371859aeeaa00bb951359774e43f2b7074b6412bb679"
+      "sha256": "670b7e6358623ab83317651b6c364d0f320207c9313e0bd0ce2ea2ed058023d8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Scoring/BattleService.LogCache.cs",
@@ -3229,7 +3333,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Simulation/BattleService.cs",
-      "sha256": "4b608661bb89b884835cd2ef8f14ce48ff702cfa85fc2ae125519cef9e074805"
+      "sha256": "6f13914d2e2ac7f9acd739bcbd30853357c968f4d7b129ff2f66ffa4b03313f8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Battle/Support/BattleService.CombatPacing.cs",
@@ -3285,11 +3389,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Diagnostics/EndlessService.EcsChecks.cs",
-      "sha256": "5c40f9a027cfa2961a337f3e9a79fa863c99f6e114ef71950427a0070c24ee9f"
+      "sha256": "04863126f0574dacd2e12a914c6a912015e6357778b95bba714cef0b8ea89d62"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Diagnostics/EndlessService.GuardChecks.cs",
-      "sha256": "7ca583f1397ba25982d0ea27ef9fe9c54412b240085b460b38265a697260d012"
+      "sha256": "def1aa4620a32975124d98e162ea55e673d99661c304b63f1a5472cdb6f225dc"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Diagnostics/EndlessService.SnowballChecks.cs",
@@ -3305,7 +3409,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Ecs/EndlessActorComponents.cs",
-      "sha256": "228bf1d73fdafcab59082df331bbf65b2048aa75aded421256a60dab1e2e584a"
+      "sha256": "da433f290c90c1335a10ce7cfeea8227812391dfc1c2405be2e50c3464790894"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Ecs/EndlessEcsSystems.cs",
@@ -3313,7 +3417,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Ecs/EndlessEcsWorld.cs",
-      "sha256": "1c81c070dace2f3dd08db9b1126a14be7251702cbfce93d900ffab40d7590438"
+      "sha256": "692d94f7ff8e87585d314b993f18ea6db89ed90a6fe58309d45b13eff8dbfef0"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/Ecs/EndlessHordeComponents.cs",
@@ -3333,7 +3437,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Combat.cs",
-      "sha256": "2292353de9ce62531b27ec92051407251aa2a2df96f4dd9dc9c1c7e8f6660d3b"
+      "sha256": "fe550f072e32f2f4a336cdecb5c9dbf1ab204a889263b25f109831cdda152e08"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Content.cs",
@@ -3341,15 +3445,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.cs",
-      "sha256": "7a8fdd7cae432ddbf59dcae092c1e643a4a72354e37b68c8644c903a4e750133"
+      "sha256": "66d365a5c355fd7ee6003398a68507b8dd52ed9f473db32ac549e83888356b1d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Director.cs",
-      "sha256": "5c9367832fc0bcfc1024e77ce90dd069894b6e5b6d12d68eae20ad871f3944fe"
+      "sha256": "a4f32b420bc21d87729326c370d0bee130dcc49e45542b27cfd829dda0c0990a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Feel.cs",
-      "sha256": "b99b374d54366ac5837f5836acb7fc4eb8ef37925d415b954b442045a139efd7"
+      "sha256": "ba26934506f94bfa4351621c3684cfb3e6e59228bce114bd4d69cca5bc897e1e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Growth.cs",
@@ -3357,7 +3461,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Guard.cs",
-      "sha256": "d535f6b562f68bc7261b7082fc650351ebf02ec216da34f2d897526e6b3720ae"
+      "sha256": "9285d39282f31faa9994cc8ed9661435ac454af9b3fbca5f31fdf5df01386bd6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.OutsideBoss.cs",
@@ -3365,11 +3469,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Save.cs",
-      "sha256": "032188e7b11e8ed3d38b759da91f6c52e4dfeca3aa5d65c97f05cf4dbdc6e872"
+      "sha256": "e8809daaaf4ebeeb0c3b17f37ca5311852cef47b2f8ccd1a0ce63a976f25701c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.Snowball.cs",
-      "sha256": "8f6a5fd269401220825ac3e5d73f9b884c8349b900ca4dd4e26ce74b5e5b7856"
+      "sha256": "204085f4ac8497b3eb1faa51abe0797f9ba44f9a251b4c1db42369d75bc7152b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.SpecialRules.cs",
@@ -3385,7 +3489,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Progression/GameDisplaySettings.cs",
-      "sha256": "ea3ec4cbb1d9601298dc3a7c15112ab1e2846bbb353079886580b3607a632deb"
+      "sha256": "ceab4e95ae21e5d2891f084f31f4b9f48c80dca143d2732d958465fbd41a9110"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Progression/IScoreProgress.cs",
@@ -3397,7 +3501,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Progression/StoryProgress.cs",
-      "sha256": "16347165fb70d5ed2c931de35ba7f293bcba3c58de10272ef624057681ce96f1"
+      "sha256": "4918baa293385c746ff10100b9c3298ea8708538a4502b595588ee79b557bc37"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Progression/YayaMemoryProgress.cs",
@@ -3413,31 +3517,43 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Fantasy/FantasyGoTransport.cs",
-      "sha256": "efa9ba519fd0127f21c5c2bfcfc6b2baed4b1e82a8dd406a976cc09b9e2442e1"
+      "sha256": "2ce6dd955f6c398a14f73b0c23d8ee60e337d63856d91060def31e3b3f524a18"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Fantasy/G2C_GoStateHandler.cs",
       "sha256": "851b279a36097400f55aeaee611e9189b750500f26116a93b2449a73c1ec1597"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanBridgeChannel.cs",
+      "sha256": "299e86b01f46800fdcf33b2d0bff6d75b7f31fdf6233a5a5065e385221ee4d62"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanPeerOptions.cs",
-      "sha256": "b29d150681f2d840af0cfbe09fade6914132025ee07722da50f65a584e46bd95"
+      "sha256": "f11d0e2e3bb178947e26307fbdec1adb0fc80b3047ef2b25013944e68225b6a7"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanPeerTransport.Bridge.cs",
+      "sha256": "8a2f03add09085d7fa0efde9ac565cf5e10eeea379920921ae3fe749dcc8bb69"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanPeerTransport.cs",
-      "sha256": "b7555f02c11835f0086f7467360f49b598ed2e599e8ecff7af23d910cc57229e"
+      "sha256": "6a4ce7ece62769039c6da91a0724e75717c3acc1519aa8730770a2578becdba5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanPeerTransport.Discovery.cs",
-      "sha256": "f45440ce98b3c9702213cdd4b40df459cce1ca8565c603c088b96bab0a5d3660"
+      "sha256": "cd0202b712974f98dcffe1a1d1db3578328295884c4ae10eb60463f666e2adfe"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanPeerTransport.Driver.cs",
-      "sha256": "42c130beb17b1c483f35272e4a4a3098a70290e37cdce7f7304f4e13e890b143"
+      "sha256": "f334853e9a7a2553baafe2a6f48d0431fe25ff6c6fb145e759d93781ad55a12f"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanPeerTransport.Platform.cs",
+      "sha256": "82a04629fbbc1ac9ab57316739e3e1b9765b406e1dc10c4dcf635237b7189289"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/Networking/Lan/LanTransportChecks.cs",
-      "sha256": "57d7a1a079515d9c5ec1e4e3a98f4b7945e86c2943863ebeb1f25cdd7fd6d7f8"
+      "sha256": "644f9a4f2754d4219dd87a35013dc224bd0afb98b54c767edcdf8377507ac8ce"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpAndroidTacticalTrial.cs",
@@ -3445,23 +3561,27 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Agent.cs",
-      "sha256": "51ebe037c78f7e4c44b4544d3b7269e78fd373a216ef4d525b5d307426e85790"
+      "sha256": "16b41c2928e1ef5f270c9b163bf5f7b1ddb051709b11e32f4ec0fab5209409a3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Analysis.cs",
       "sha256": "4513b67b0cf023ee9234356eb0b04449b7693c7110623f7883a4f797e78c4501"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.ColdDuel.cs",
+      "sha256": "93331917ca57614af390bbe1d574a4d8a9a43cb277e88c1e4332bccca882f1d5"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Computer.cs",
-      "sha256": "bb56d1441ce6fa4e63f1c54e32845bac61c5774515ac0c207d8b99ec7c80e9ca"
+      "sha256": "b4eb05d097034ee18ca489e674912ca5b9354b8d908994b84cf489b82673c7c5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.cs",
-      "sha256": "bc32c501d314950bdb882fa671c1dec8ac0b08e78ddaca64eca7f037479f691b"
+      "sha256": "66fab7a5ee1d62c9cac842a05fd0321a44628b2bb545ae6dd4318fb7fbf1bb31"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Duel.cs",
-      "sha256": "3f5b87a067c540a1c951aa52b1f8f23afed39482cf2323efab163cd6eec247db"
+      "sha256": "b098a4f0aa6dcb90800a78885777f7f38f81002bdc835fe3282c53bb87056516"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.DuelPreparation.cs",
@@ -3469,27 +3589,31 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.DuelReplay.cs",
-      "sha256": "e70331df2c9d21831c573a7d475bdc9387010b5c15b36011a9f979b4d9f597e4"
+      "sha256": "be145adc43ef285a005fe2d30154881b9033f9b46ecc67cacd258a08beff86f8"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Expansion.cs",
+      "sha256": "e5db992b2a50c4fd0087fedd7dc2166c30d4853fdd002b674aee84691afa1123"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.LobbyLan.cs",
-      "sha256": "0bcb15c225db7e4aa0acf8260a9b1bf1071844915b238284e997d9b4fa02aa53"
+      "sha256": "612f54d93100098602ff0f9b35fda94496a934d23326116a6346c7e295652122"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Presentation.cs",
-      "sha256": "15ad0c92519930c6d338f3b8102c922c5a284c61834290f30f8c2bdd920690fd"
+      "sha256": "7eb2ceb07b8d1fe2274f9f5b98bc49abe330991407056ff19837379e877683f2"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.RoomSnapshot.cs",
-      "sha256": "5026f43b4fa5b745d2a905aac5e6bd809560e797325d61296e2cf9a34b9ca9ee"
+      "sha256": "7d4d3363abae12d75a5c69d9057b51d3e728bf4f38a5a86dd4ecb7086a1df40f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Tutorial.cs",
-      "sha256": "4b327b5574799e2c06a8175c291e2e5bb0357f1676a1fdca019e9f92b015d23c"
+      "sha256": "1a90c69ed34f0edf74a7e054c8b6ce6bec489468db0904a0daec3a4eefeeb44f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpTutorial.cs",
-      "sha256": "7b9956e7a123e81c41976b365a204f8f98e0388e088b587474ed929ded80d87b"
+      "sha256": "7b011bc0d6fb88c098ff3299be0df8fd002d1ea3f7ef35e75c12aab4b8d9c66b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Effects/ArcaneImageCoordinates.cs",
@@ -3501,11 +3625,19 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Effects/ButtonFeedback.cs",
-      "sha256": "c26f6836b63bd8af5e7a6d1b5b47bfe9744f758dcf2d57dd0b53e5a1f1489ce8"
+      "sha256": "e47f5b248bdceca82cf64433ead2c1860a5abc409d17a60ef515d0706a33229a"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Effects/CardFoilInteraction.cs",
+      "sha256": "2af382615d1d87080c841968aa12ff57c61c2025120ec895c6dc7c827b34233f"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Effects/CardFoilMesh.cs",
+      "sha256": "425712fb456918795ce2405d047ed97eed48deb3e8c2652de5d8acdc7b2bce45"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Items/Cards/CardItem.cs",
-      "sha256": "e2764dc1d46c14d3ba59249810d556e835a6cec5bb1ab3870b721cff8bf1cdf5"
+      "sha256": "7b03124b40212ae94c75ba26482e61966ad3a589f246fd881a0cb125289207d8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Layout/GameBattleLayout.cs",
@@ -3513,27 +3645,27 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Layout/GameConfirmation.cs",
-      "sha256": "dad984dcdbf4cfbf176bc4f10a825b06d7d851a10cb0a4c87f19633b36c7a678"
+      "sha256": "ef3536c6e06bdd7e41db4450059e9b156f15a344a5aa17cf5a77547e646a5d98"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Layout/GameLobbyLayout.cs",
-      "sha256": "26a0432911f1e9a2f7c3ad3f8e2b742a3e5b1d31976fa12d457e05dbc04157c1"
+      "sha256": "4bdc6079aaaeb2fcd132cfb547b3c659cf8d895ce18ba2ac938077445774a115"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Layout/GameMobileLayout.cs",
-      "sha256": "5434ea4360f8f795c136669083a27f6d4d238e6b32286a4d9b55c959057c9d72"
+      "sha256": "807f3752fe164d293c42294f1f84afc73ff0fbd068c1aaebce14bbb2f8ce6263"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Boss/BossIntroPanel.cs",
-      "sha256": "f8efb10b28073d40597ee5ff1d9598ae50d2687cae247593090791fd4240c6e7"
+      "sha256": "ca4f3d16eb54e05dfea32e719354e03a66dc61a756fe05558cd1af8d30fbf3d9"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Boss/BossVictoryPanel.cs",
-      "sha256": "7b9d39db2cb14c3abe990492eae710c8b42b97d8a1a7207783e73b78f7a33b46"
+      "sha256": "5148e2d478e6d418c95486b1a4a5804da7a0512ecacf021a428c94fa91f37ad1"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Hud/BattleHudPanel.cs",
-      "sha256": "d684c25cca5d3f0039ff2cbae05946044134c0a534711731ccc796337706b329"
+      "sha256": "c755c26d1fcc1eb5358e6113372d3f5b4bcc5be6bddb5b92c9aa0908a07c65d1"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Hud/BattleHudPanel.PieceManagement.cs",
@@ -3549,15 +3681,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Preparation/PreparePanel.cs",
-      "sha256": "326c39f0452f90011b0af07cf632e2d104582c2aefa6591234354881cb0f324d"
+      "sha256": "08f8cf71441c5c87ee84cb3b35f8860ef1f0c019e349e6866e9cc7fb0d729c9c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Results/RewardPanel.cs",
-      "sha256": "ded973c395afab7b3174bf91d4ab00595143fd5a1b81dc745ed85ae680905356"
+      "sha256": "85a6e8f20bd99c9926a49a52a5304ba231601be9369a9ea1c1a10bdf1d8fc246"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Battle/Results/SettlePanel.cs",
-      "sha256": "1c5b49a614f3bc36d9cfbd5c132b81081cf85e21b86794404f038ecbc43cb4a4"
+      "sha256": "a6d08019a93f649aff91eb963c5bd60eb56d5c87b70ee5084ed5a3125990c582"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Diagnostics/GameGmPanel.cs",
@@ -3581,19 +3713,19 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessEntryPanel.cs",
-      "sha256": "02514d96821d62fc3e7ee0c5dd6f121e18012d5b3abdf773e000af03dab9a5f9"
+      "sha256": "cda355c458c2c3a04f8fc80bcf72008df5b426c47496b60910fb4b789d5953c3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessHudPanel.cs",
-      "sha256": "5790176dd0720b882d5889c8d64a978fe1453c85a3278dfd56028650c5d15a07"
+      "sha256": "b2351b51363e8f95a6978177494b47d98f7f3fba8d53d200d59116d5ba8fa5a9"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessHudPanel.Drag.cs",
-      "sha256": "8d9bf9d1eb75e0a3f56c6bae705547261397202811fbfa97ca2b9ce4814e4b47"
+      "sha256": "eb03b6089ca083982dd8906b8b6d0574c792078b47a320e340df40b0d72b94a3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessRunModalPart.cs",
-      "sha256": "3f12aeee380fab19fc326ba3a58c99133566f5e654132ebe7d45da095b980e25"
+      "sha256": "d7b236dcb62a0b6df96ac26346f945e2cb240f6332428df675c860f5e586cb24"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/GameBookDragInput.cs",
@@ -3601,15 +3733,23 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/GameBookOpening.cs",
-      "sha256": "34a922f5773430d2b79490414599accaad2afad6ec7419f985d3b04e802548b9"
+      "sha256": "6af6c6c115fabf8efbd885e0e66d3e7b9c2e7602ac628a7af3c9280346d57772"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/GameBookOpeningGraphic.cs",
       "sha256": "338834a3520b19efb01ba3bf256eefb1758982b6c693aa72e4834fa63e56fa5b"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/GameMessageBoxPanel.Chapter.cs",
+      "sha256": "098467fcf0b06088d3a7ab216c8004154a3bd8842b23d80e1a9ee0d079f4c1c2"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/GameMessageBoxPanel.cs",
+      "sha256": "182364a07a3f675c9dbb39f9f6eeae9d3b5322c2a32c6efe2a593bad0e6ba05c"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Loading/LoadingPanel.cs",
-      "sha256": "90ad79297d1f8ffb44b99f02d43fcbf5107cb87f4b86521658e29d2184a45bdd"
+      "sha256": "3b066395bc43bd225e43ef9a2109a07782140f01492b4d9125ad9e70b7c437b9"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/AudioSettingsPanel.cs",
@@ -3617,7 +3757,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/AudioSettingsPart.cs",
-      "sha256": "16ebb581d29253f3edde0707037547e1ab87e92d6cf1f99690b043f5aa6c9a38"
+      "sha256": "78505d6bb9f6d2dc8ef1a9a608670a056e368410d867c6fe30cda3c718316e59"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/AudioSettingsPart.Visuals.cs",
+      "sha256": "27f3f74ea4e9786428b615e763b75986bbc253cdb587d5745fc354946c1a5c6b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/ChapterPreviewHover.cs",
@@ -3629,31 +3773,55 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/HomePanel.CottageStory.cs",
-      "sha256": "54f07866d4659b005429a57188163c7b33148f2aeedf63c39d6611ed8e163976"
+      "sha256": "f453209cde2d6699d67d00287d1b9b58a77e04fc69964b4b11a725d6c5425ca0"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/HomePanel.cs",
-      "sha256": "8b25f91fc3027223b5d65dc517cd5e3f7ace75e3e7c5b6b111432745d040c596"
+      "sha256": "885c4c6b062c2d37d10e23d8200eabbacb8faef2d9f36cfa0f583963c588687e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/HomePanel.Lan.cs",
-      "sha256": "19d1059327a2faef6b5159c65b92e9c0800a7019bf7582b899708757eb6d2f38"
+      "sha256": "aa3ad5d41507438b4d2b87158e0bfe048d3e8d0da70d60f4a7a0551a996ef680"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/HomePanel.Memories.cs",
-      "sha256": "dc5e6c5322af3e7f3f1772c7a4ef46152a5575ec3b13af4fd589133103d4cea9"
+      "sha256": "0a273ac55b267395515b02725f8671fb71cc24c87515da4cc3e6cc99c0404422"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/JadePalette.cs",
+      "sha256": "df26b919b0f97b35073b037d654f0bb03004c321f8f07efddc06ba28d3b1eb1f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/LevelSelectPanel.cs",
-      "sha256": "bad5bc3ca2ae48ffc9273aa5dfca62a6cf13032462b1e32398216047a25ffee7"
+      "sha256": "1d3b512f537e1395b7238636429c61825473fe70f787a1d357f2916746bde282"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/LobbyTitleInk.cs",
+      "sha256": "76ffa7545b0ff9b463e98ee76abf529d5f5f7a29440f7067057092b493327d62"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/SettingsInk.Chapters.cs",
+      "sha256": "e0b7c8467ddcfa6b496d868969f269660736124049592494f611005dfa7abfef"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/SettingsInk.cs",
+      "sha256": "0aa2d897f10b13da6ebc77abd6811ae868f481312f2e44355e57fb4931ab0eb2"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/SettingsInk.Dialog.cs",
+      "sha256": "e5fc5995355f29eab43b47ffdc7ad890c7cacb80be0cdd70d7e2deb704dba5b7"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/SettingsInk.Lobby.cs",
+      "sha256": "1f6455d5748c955eb734ed005449b41c85a3e7cf7b91b1b6b8984f3b2e2b2281"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/ProjectOpenSource/ProjectOpenSourceAutomation.cs",
-      "sha256": "e5b0bb52f6057f29d924fdc8240c470dd8fd96a9015fa76d5996b8f618ab9a4f"
+      "sha256": "73487588db2339f86273091301c9007d3031293b1bff5bb9333840deefbaa988"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/ProjectOpenSource/ProjectOpenSourcePanel.cs",
-      "sha256": "6de8cae6a9ecb450d4ac612ec76dc2e28b298b675e78e9504dab7860ea4394bd"
+      "sha256": "f578ffac584594ae5dbc91462e434f6193967569b7f5ad1f242f3fe6056eb89c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/DuelHud/DuelHudPanel.cs",
@@ -3661,11 +3829,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/DuelHud/DuelHudPanel.Replay.cs",
-      "sha256": "d87de8412546eadfe76439c50c5efa653101a891caa1e5faf2fbab491c3e5971"
+      "sha256": "eed3f3d5bbbe2ce80a39948c54fffa3bc7cfe6beffe935dd2ec5e23163c54077"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/DuelHud/DuelReplayLibraryPart.cs",
-      "sha256": "79c52e4cf32be6b0b716655b19f0652c3bb28727e2b2ea085d1fc100f731712f"
+      "sha256": "df97b2166a4cc3c3afd6cdd05bf94258b3a3fde0c73a353528b274bfd37148c3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/DuelPreparation/DuelLoadingPanel.cs",
@@ -3685,15 +3853,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpAgentSettingsPanel.cs",
-      "sha256": "87088925205adfc04a5fd735feeffabf8b68657339b6ef6a888f7f5f1857a702"
+      "sha256": "9af538f3e93fdac9efedbee797b00f7a4612839e7c1eb4ac5329f1a20377094c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpEntryPanel.cs",
-      "sha256": "961bd2c27c4e9812125f6c735655c46ff1f699ab1094094648af272fabf1589b"
+      "sha256": "b7b48776d839481459042c46a5c9ff9440b2c940334de5b9c5d4ebd43da71aba"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpLanPanel.cs",
-      "sha256": "eea59777cc8eb160086f66dd40fb6159ab8c5bc07aff0487e528c9cfb60667ad"
+      "sha256": "07c35f02e4bddc6a5bbe048f441eadb670ceff552c679b4494475de52dc53826"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpLanPanel.ListBenchmark.cs",
@@ -3705,11 +3873,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Analysis.cs",
-      "sha256": "c41b6d8748adb1968ce29d2e5b956f6a8a1791d395eefc77675c18cf4e71b8e9"
+      "sha256": "87e484223d5a722cdc3fef4539a67f99a9fac1ec3bb81363a4bbc5b889077cc3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.cs",
-      "sha256": "e147d4f11fab39781f9e1cb92788128168610940488118088680ff309b72119e"
+      "sha256": "ed6856e2c4fda0f16fc471d88cbbbe709cf3bfaccbc5f534f2a7223dbdd4135e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Navigation.cs",
@@ -3717,19 +3885,23 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.PopupChecks.cs",
-      "sha256": "a25d58f75686163f7b2fafff1d65382413f145db48fb0a6c83585ab16b290fa0"
+      "sha256": "f06d805e7a1d0d8af1de0e10fcf0e82bcf1f2ec2804975dd519097286e62156d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Presentation.cs",
-      "sha256": "4354420be0785fe58ebcc11fcc7d4ccde80745bab81cd10c3e74aaf3ea86c63a"
+      "sha256": "2750fbc993f1fdef4996dc68876f11e910d471b2794041ec56947b3c130671d9"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Seats.cs",
+      "sha256": "00c6373c963162a72d0567709de5df90bafee27db4e8e191fb76983c476c9abb"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Tutorial.cs",
-      "sha256": "fc50abcaad72518da78a90126d57f2a72429b492834d5e1cbcb0d21ecd4cb0f8"
+      "sha256": "faf412f1fa70e5757d5a474daf5e21ea8a2ef6e33ebaf12b6978bace3436bce6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpServerPanel.cs",
-      "sha256": "6e8a5d4ef655d70214bb05ed22f7875810857e7314589314c2766fcd7d9bd435"
+      "sha256": "3443d27c275009973fb2c230dc77559b429bd26783d4cf7bd4d82972eb8ac6c6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Story/GalStoryPlayback.cs",
@@ -3737,7 +3909,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Story/StoryPanel.cs",
-      "sha256": "62be02c3452f3115ec672abdfb670a5ab9e4ed871882a3351e05e1509c4e6df5"
+      "sha256": "f27076550d5c57d79e9fb3913b684488efe88135f2b6ab073fd6e224bdecfdc6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Story/StoryTypingSound.cs",
@@ -3745,7 +3917,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Story/StoryView.cs",
-      "sha256": "c3d8b350a0065e51e24b41f9ca2c433e515c659f03f325c6fc7cbf7b80f92f63"
+      "sha256": "f7642a3dc70571be436404912b0ba7f6b7adc50562628be68300e0ddbe84945b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Story/TutorialPanel.cs",
@@ -3753,7 +3925,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/YayaMemories/YayaMemoryBookPanel.cs",
-      "sha256": "72bc4d1d0a5fbc18e2b7933fd61cf23b24fe9aeb83ed1db28f08c1fa503d6e74"
+      "sha256": "a6ecc0905d53bb4adb6c47640254fa39d26340f576870aec2b0c03027c528c7a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/YayaMemories/YayaMemoryIllustration.cs",
@@ -3785,11 +3957,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/BoardView.cs",
-      "sha256": "c93e1481d832fb2b9f5a558c7b0624195318523279326c32f947e1ca3149ba5c"
+      "sha256": "23eaf13229fba65177057cec7e2bbc719d092007a815dd4ebd8faec7ef73f8bd"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Boss/BoardView.BossArt.cs",
-      "sha256": "0c25783691cb318fd245c5fb71213e39b987e5b827ab6bf41edca3ecac11843d"
+      "sha256": "1ed61cf3bd0c583b53d56cead53ca22666d54dc51508bf04241a4cd3640811c5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Boss/BoardView.BossIntro.cs",
@@ -3797,7 +3969,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Boss/BoardView.BossSkills.cs",
-      "sha256": "7f7a3ba183a8acd740ed22d42177e85140a9b0ebf32002d789a5ae2b1d765f5f"
+      "sha256": "11a23c0737797ad85b30df3ea15b3e250823c8cde184bf34db960709ac109531"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Boss/BoardView.BossVictory.cs",
@@ -3805,7 +3977,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Cells/BoardCellView.BossSkills.cs",
-      "sha256": "5936c77662c0eedd8d9b5b0f4f7452fb86b3618abb069fccfe701531737589c1"
+      "sha256": "f90e714d8fcf600685e5867cfbb952f16c2fc1fc84ed86792eece307cb88d092"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Cells/BoardCellView.cs",
@@ -3825,11 +3997,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Feedback/BoardView.CombatPacing.cs",
-      "sha256": "424ddc3e16d90172a737f022d3adb2475395bafa48ba9036bf6bd46cd60c6f92"
+      "sha256": "c43e704ea2fb722538ff7f0599ef060f7520eb90b539b6670ec05c546c45ad7f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Feedback/BoardView.Feedback.cs",
-      "sha256": "4b59c055fed7099caa9295d1432a18efb035d8931f506b9261642d2d42b4c4b8"
+      "sha256": "cc281067256551de400caf2f82386cf5a1c6d9bffb4a2c88e2a9d1c6333e91cb"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Feedback/BoardView.PiecePatterns.cs",
@@ -3837,15 +4009,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Feedback/BoardView.SkillScheduling.cs",
-      "sha256": "63567a2c19498cb50f1fab1fbe95a1d3cc994f024d9a608692a9a1959e9db718"
+      "sha256": "1f6e5b285626b4e8816165f8a989c08b2b9891a34427c2acf62585d9f6681bb8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Helper/BoardView.Helper.cs",
-      "sha256": "1ec400fbc6594810b7afe63532978ae20f064f50e3f5ec6ca097f173901ae07c"
+      "sha256": "89980383191f186baf9931e20a99b142bd8d36c7e3af5ad2f9787580477ad238"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Magic/BoardView.Magic.cs",
-      "sha256": "df30b8ae9d689675a22c064e1aa38e723d78f6bddd043be9fec9e8089c8e1a2b"
+      "sha256": "566ed8a082fa532902ab1fde809f1cb06f8b4b476eec104a8ae95e2a9e34ca2d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Board/Magic/BoardView.MagicDiagnostics.cs",
@@ -3853,7 +4025,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/BattlePresentation.cs",
-      "sha256": "bf5ff7dedb448459c831e9aaa2eb3a2956691d5eb7a8090e79dbbf2c50fe7b78"
+      "sha256": "9b4c45dde55f562b45c0a29a6caa01fe1c61549109363634f95c969e2d7bdbbf"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Diagnostics/GameCampaignFireCheck.cs",
@@ -3861,7 +4033,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/BattleEffectView.cs",
-      "sha256": "45f60f2e253c66af49111b6a6fea51bfab2447adfc8daea93754dc06e8fb9c34"
+      "sha256": "f44ff598247790b07db9f9462bb9fe531be181f7dc833aaca1abca9caedeefce"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/BattleEffectView.Pattern.cs",
@@ -3869,23 +4041,27 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.cs",
-      "sha256": "387c3fce7c53d33a6b1b181b2de166fa413d35c69a323151dc00c0430d94ba34"
+      "sha256": "be86e8a41aa2d8ecea104b94d232959275ad11225d4d03e3f0177975d0af29e6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.Exclusive.cs",
-      "sha256": "b9595b945128140c22a7a4a2ec046e1fd5d1a30483e3e2d7ff0107355da021de"
+      "sha256": "0bd160eece302bcb91f54578d2000c1d146eb2ee477be7c301d6cf80a759b621"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.Expanded.cs",
-      "sha256": "1017fd27064dba7d9e41d8a30acd9d310e3370a2ed57fa762949b10ac6d9a120"
+      "sha256": "cfa737a5a5e4f3f6a529ec90e15562ea429f250df98f84132efe76db02ad509b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillFxView.Tiles.cs",
-      "sha256": "be66fec4e7441b4915b2f44ff88db5cdf79661decc5f2bd4c32e14716994ef53"
+      "sha256": "c35b0333f8ae1b5e90638894dc84563af9660b8ff87b5164f8d2eb56fbeaac8b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossSkillVisualStyle.cs",
       "sha256": "7e97c70ba0f62ded6f2fc77e33df5470249fd97a6aa2b958f08dfe58ee4cf8f4"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/Boss/BossTileCoverage.cs",
+      "sha256": "3e3fdc2d6bd80e4b83c546073102bfb7d9838c69ee59b887d4c325dd92e6b60c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Effects/FeedbackProjection.cs",
@@ -3921,11 +4097,19 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Yaya/YayaReactionPresenter.cs",
-      "sha256": "c7c0a086ea1528ced915d3aa978449065a06a1f086871e860e008ee5e867571e"
+      "sha256": "c99dff334edcdcd5efcdd6f040a321f07451aea3e6cb2355298a1b7f60313b3c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Combat/Yaya/YayaReactionView.cs",
       "sha256": "3dcc15a3525d97acf771e16725b693b914cbbbc0e815a5818683bd8e7c61f0bf"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/Diagnostics/EndlessArena.BackdropChecks.cs",
+      "sha256": "3a4b2b4518838566ac4acc4947d949fd7428c2f57c11be402fd69094b82a3185"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/Diagnostics/EndlessArena.FrameChecks.cs",
+      "sha256": "b370276f225d060eefebd0126b19d9b61e6bdc6ab3286633cbb80088e3bb8d0f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/Diagnostics/EndlessArena.VisualPreview.cs",
@@ -3933,27 +4117,31 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.BossFx.cs",
-      "sha256": "3ba30b45f040cb301ae567d8758171c4e11aed0a7284ba2e3bfda8d1a2503fc6"
+      "sha256": "a2a1f207cf7c73e69e64da30127412dbb820efcd1ea07eadbd55aeade825670a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.CombatFx.cs",
-      "sha256": "0dce83a69bbcd9fd4da64a7ebf641e5872c6d907e3629252d381b6ca99376c62"
+      "sha256": "7300d136f8ed2289ea842d0e3dd62f3799893fab255727e6359b0a3873a94d35"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.cs",
-      "sha256": "555840da4d3b594c7d9ec730b704d37e46063e9538d75b6f8f3d8d00a015a0fc"
+      "sha256": "620b6d36a7afc253572a0fadfb2390e44c5bf7aecde570293ba95c960f4fb2df"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.Feel.cs",
-      "sha256": "0583bb3c030284ca0c0919c2f7d8e242acdb2e04760a8a16ea65aa13fb11f329"
+      "sha256": "9980f0ac9a9f30ac097f32f3aa6927fb417d2e87a4e10c03f6f4b81a681ec093"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.Guard.cs",
-      "sha256": "f29090ddf7643073d2bc31659a4d753db67f8da06457cf1e67305ed71d8cf2e3"
+      "sha256": "ce153f25ff03433808734769ce1b733d61e0bd53b94f180798615a79408d3ea4"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.Heart.cs",
       "sha256": "5df34e95fe09fe312711cbcc463db4bcb9f579c8193fb21568a82b28f94c665e"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.Landscape.cs",
+      "sha256": "e06e2bb94495ab1c65235f9b2b64e944796226652ec485ff5deca10ed99b8401"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessArena.Placement.cs",
@@ -3969,7 +4157,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessHordePresentation.cs",
-      "sha256": "a715a872e3f7897bffda73b21f5fdf38af16fda9cb5f284875667d85ac7a5c54"
+      "sha256": "02a232f27ecbc3a1f1957b16643330a96b5255a3b362bdc74745538d98af93d6"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessMusicPlaylist.cs",
@@ -3977,7 +4165,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessQuadBatch.cs",
-      "sha256": "8d02e1e0c0034ee6fdde0c77d2a45397dcb6b21b971078291431145c3f38fbba"
+      "sha256": "36c5d554290906a80b91fa3445ef622813ef121986272d3fd4e5d98f3c72ac22"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Endless/EndlessQuadBatch.Parallel.cs",
+      "sha256": "c99050beb32b929ff4f90c7e1a5a6686bdf76951240b7cb1f930829f742eecbb"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pieces/Boss/BossChapterArtConfig.cs",
@@ -4005,7 +4197,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pieces/PieceView.cs",
-      "sha256": "bf2b35c8a60f803873f26b5cd1566011e2a5097671c6b92a8806ecea526988e5"
+      "sha256": "5029517b5311c14df6c7151f96def778bd752634bb22a5083b9c13e00c4f599d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/DuelActorAnimator.cs",
@@ -4041,7 +4233,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/PvpBoardView.cs",
-      "sha256": "e58f05d51924a2a40c28d04e3d1220bcb8d944b525811961678632ef4a26a48e"
+      "sha256": "84c9de4307bd81ac1bf4812806e20a8a7652858faac7974059b63db443a76faa"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/PvpBoardView.Expansion.cs",
+      "sha256": "9621d15e06e77af453e3e7a0528b43e4d614c2fb80686cb7a1121b23f9fed26a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/PvpBoardView.Scoring.cs",
@@ -4049,7 +4245,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/PvpDuelView.cs",
-      "sha256": "5beebfc2c220f386e266d011d5efcecb3de098013a75aad938b355ad6db5cbae"
+      "sha256": "bc3ed055ca0763aa185907c942564aa89bdd708f83873ba203eb069045de4b20"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/PvpDuelView.Roster.cs",
@@ -4061,7 +4257,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Resources/ChapterBackgroundMotionBake.cs",
-      "sha256": "fbb24bb4bc553a1feac2cd7f87fe80fb4341113d2afb706b0f92cfc102d371da"
+      "sha256": "9e1aaa1b32152620f9190ddaded5d6ae273174ea2b09978f30100882df19e8ca"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Resources/GamePoolRequests.cs",
@@ -4077,7 +4273,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Resources/GameSpriteAtlasService.cs",
-      "sha256": "22b8231656b979f09722914dff739349f10bb5c20dfc126d1832e770ea90c968"
+      "sha256": "3d61547655cdcd70eac92dbf31d8ea483a74adfb1fd6a5ee921a71d0d013b054"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/BossPortraitShot.cs",
@@ -4085,31 +4281,43 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/ChapterBackgroundLease.cs",
-      "sha256": "a0261b6df05a06d053a3f257f856944534dd674a442fb94d0601edbf39e3dbab"
+      "sha256": "7e2b3f44e3587fa8fcc0c11b88dd5dd222f693376f72df962e32fcbf1c3d0b8c"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/ChapterPassage.cs",
+      "sha256": "5ceddb475044fa8be64b46f4ba42ff37f6514f65bb225eee55507fcd82064fce"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/ChapterPassage.Scenery.cs",
+      "sha256": "dfc1e618f7e7cd40e81912a9c263ba9ef90bb6e15277a4d24a5642b085f8544b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.BossFocus.cs",
       "sha256": "436eb2c02f061ef41526111b8b1bf583ea8f63507c1b8f49969f3350520b6cd8"
     },
     {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.ChapterPassagePreview.cs",
+      "sha256": "7156a6a7a6580c9c0bb5fb8b3e868e58df23111410fec1861c9b0a35d01ae3ff"
+    },
+    {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.Chapters.cs",
-      "sha256": "24ce3bac6168e2c01d64583a21abed1280a0b222bf836c83620d0ed598d559bd"
+      "sha256": "1634421d8a917a206da50bc59336fcfadd6a8b6580345de1a0c863be9c424f81"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.cs",
-      "sha256": "5267c7161cbf9eef4ddbda7ebb9ce8d17d460bcb96975b70dfb5dfb4e8d8e509"
+      "sha256": "deec4ef43a45ecd23a6a7f1c6f374fa3601ae51e4e2833ac4dbfceebcdcdb9e5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/GamePresentation.Impact.cs",
-      "sha256": "a5649b4929c19666576ce0d910134265f8bf3a6621223334d20d74b1176f4f97"
+      "sha256": "deefefc3c60e5d7861afa1a42fb754cc5a85a26fba29ca8611fe68b30c72ff33"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/LobbySceneView.cs",
-      "sha256": "45d698104023f8010aac16f8dd663d2152f7bcbc5b0102c8ea02a1c39b9d1046"
+      "sha256": "dcd21a835009806690bb7b933cb97ab7d95e7887afe772e5d2d8c1041c048a2f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Scene/StoryBackdrop.cs",
-      "sha256": "9a00f7ad5ff6a8ae8bf3cc4e6caf84d1e004832e07860e6bc04c27572069ed70"
+      "sha256": "b6a2873dc21e4bdd4c744e983c9e9a7b5e5f04e76f1152476e3a8409270b98d2"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Text/GameTextConfig.cs",
@@ -4153,7 +4361,7 @@
     },
     {
       "path": "RevGame_Client/配置表/九路围棋鸦鸦台词.xlsx",
-      "sha256": "a7a5432c8f72a4b38587c190a9bf20c1583297d30c40ef0d81e5c5a8c8645bce"
+      "sha256": "9dae8057d9bfe016fc602134ffaf6dba0cd58f5b47883267bdb5d7413d885a66"
     },
     {
       "path": "RevGame_Client/配置表/关卡与奖励配置.xlsx",

@@ -155,6 +155,9 @@ namespace RevGame.Editor
             }
             challenge.gameObject.SetActive(false);
 
+            // 计分窗单独换肤，避免影响共用提示底图的结算界面。
+            Transform scoring = root.Find("scoring");
+            GameCombatUiBuild.ApplyArt(scoring.GetComponent<Image>(), "PvpMenu/PvpScorePlate", true);
             foreach (Button button in root.GetComponentsInChildren<Button>(true))
             {
                 Text label = button.transform.Find("label")?.GetComponent<Text>();
@@ -162,7 +165,17 @@ namespace RevGame.Editor
                 {
                     continue;
                 }
-                GameCombatUiBuild.ApplyArt(image, button == challenge ? "PvpMenu/PvpDuelChallenge" : "PvpMenu/PvpMatchButton", true);
+                string art = button == challenge ? "PvpMenu/PvpDuelChallenge" : "PvpMenu/PvpMatchButton";
+                if (button.transform.parent == scoring)
+                {
+                    art = button.name switch
+                    {
+                        "confirmScore" => "PvpMenu/PvpScoreConfirm",
+                        "resume" => "PvpMenu/PvpScoreResume",
+                        _ => art
+                    };
+                }
+                GameCombatUiBuild.ApplyArt(image, art, true);
                 label.color = GameCombatUiBuild.Ink;
             }
         }
