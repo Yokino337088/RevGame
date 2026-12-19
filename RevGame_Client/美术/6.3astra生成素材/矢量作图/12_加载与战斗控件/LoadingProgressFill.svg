@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="728" height="38" viewBox="0 0 728 38">
+  <defs>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#b1eee6"/>
+      <stop offset=".5" stop-color="#7addbf"/>
+      <stop offset="1" stop-color="#39ae99"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="726" height="36" rx="18" fill="url(#water)" stroke="#bde3c9" stroke-width="2"/>
+  <path d="M10 11Q13 6 20 6H708Q715 6 718 11" stroke="#e6f6dd" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>
+</svg>

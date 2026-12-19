@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 982996108
+CRC: 2864717750
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -10,7 +10,6 @@ AssetBundleManifest:
         Dependency_2: material_cards
         Dependency_3: material_ui
         Dependency_4: atlas_uibattle
-        Dependency_5: atlas_uimenus
     Info_1:
       Name: font_cjk
       Dependencies: {}
@@ -124,7 +123,8 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: font_cjk
         Dependency_1: material_ui
-        Dependency_2: atlas_uimenus
+        Dependency_2: atlas_uibattle
+        Dependency_3: atlas_uimenus
     Info_30:
       Name: config_story
       Dependencies: {}
@@ -175,7 +175,7 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: font_cjk
         Dependency_1: material_ui
-        Dependency_2: atlas_uimenus
+        Dependency_2: atlas_uibattle
     Info_44:
       Name: ui_settings
       Dependencies:

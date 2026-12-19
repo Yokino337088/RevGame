@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="64" viewBox="0 0 768 64">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fff5d8"/>
+      <stop offset=".52" stop-color="#ffdf8c"/>
+      <stop offset="1" stop-color="#d39c54"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="0" y2="1">
+      <stop stop-color="#279882"/>
+      <stop offset="1" stop-color="#0e645c"/>
+    </linearGradient>
+    <linearGradient id="inset" x2="0" y2="1">
+      <stop stop-color="#102e34"/>
+      <stop offset="1" stop-color="#215456"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="2" width="766" height="62" rx="31" fill="#102e34"/>
+  <rect x="2" y="1" width="764" height="60" rx="30" fill="url(#rim)" stroke="#224444" stroke-width="2"/>
+  <rect x="5" y="4" width="758" height="54" rx="27" fill="url(#jade)"/>
+  <rect x="17" y="10" width="734" height="44" rx="22" fill="url(#inset)" stroke="#8fdac3" stroke-width="1.5"/>
+  <path fill="#fff3cc" d="M12 23Q13 31 18 32Q13 33 12 41Q11 33 6 32Q11 31 12 23M756 23Q757 31 762 32Q757 33 756 41Q755 33 750 32Q755 31 756 23"/>
+</svg>

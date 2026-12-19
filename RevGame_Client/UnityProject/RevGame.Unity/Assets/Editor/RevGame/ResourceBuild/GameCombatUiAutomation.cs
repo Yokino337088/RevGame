@@ -6,6 +6,15 @@ namespace RevGame.Editor
     /// <summary>编辑器自动化桥接层，调用既定的战斗 UI 资产装配入口。</summary>
     public static class GameCombatUiAutomation
     {
+        /// <summary>仅换绑战斗、教学和结算的控件，保持选阵背景和各类卡牌的现有引用。</summary>
+        [RevAutomationAction("game.combat.hud-art", Environment = "edit", Keys = new string[0], Description = "装配战斗矢量控件")]
+        public static object ConfigureHudArt(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("ConfigureHudArt").Invoke(null, null);
+            return new Result { text = "已更新战斗、教学和结算控件" };
+        }
+
         /// <summary>仅重制战况牌并从保存后的预制体渲染三行属性样例，不修改对局数据。</summary>
         [RevAutomationAction("game.combat.info-art", Environment = "edit", Keys = new string[0], Description = "更新章节战况牌并预览深底白字")]
         public static object ConfigureInfo(RevAutomationRequest request)

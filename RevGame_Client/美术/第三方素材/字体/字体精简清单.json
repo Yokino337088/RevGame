@@ -2,7 +2,7 @@
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
   "outputSha256": "d5a87e05d7ea88799cfa4bb2227d8bf7027252a18bca5f31efd7f8df38cef811",
-  "inputDigest": "ed2e5d723aa420d061f7e40c972434d1c394e907c0f7d0c3627b515ec31d4a8a",
+  "inputDigest": "51ff6a2d6a5d1dfc17fe309b8d99c1e56347760f2e02c9bfa593b4ebccc2006c",
   "originalBytes": 17002248,
   "outputBytes": 921112,
   "characterCount": 2032,
@@ -2284,11 +2284,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Item/Notice/BattleEventNotice.prefab",
-      "sha256": "89002eb305f0766a152e48779e84f4b3c345a858fffdae49dc0b78f3b0c3bdb7"
+      "sha256": "4086fa5811e8ba1a617ae3e67a7d32a842dfd6b1766dac946147d9717ed4d3f1"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/BattleHudPanel.prefab",
-      "sha256": "8d5c046d5e6ec22dc6ef38a8ad53fa4c366f6b46cce4b28639b13b3612eeaccb"
+      "sha256": "073e1581eb9d6ca9854a40c770951c72e4d4fc5db540f9750eb1a7d66c01fd5f"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Diagnostics/PerformanceMonitorPanel.prefab",
@@ -2300,7 +2300,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab",
-      "sha256": "e7f45492001054fcc40ca62bc43c9cb61cf6ecb33c83293f5a4d8f79a88d44e1"
+      "sha256": "a88eee8089b7498299cbbe5cac90b5708e84ba46998525fa3417f6b1b33ac01e"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab",
@@ -2320,7 +2320,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/PreparePanel.prefab",
-      "sha256": "7077effef2248ffa2f3557f842f983981ae78be84f98d609deb7d6c969ea5183"
+      "sha256": "dea5d55d8b9db274c33bb5a82aab3a3b3b258f71ebfb04eb548ac0ad86b0825a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourceConfig.asset",
@@ -2372,7 +2372,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/RewardPanel.prefab",
-      "sha256": "f53df1fadb29f9d97ecc8dee5041493d305de9ad1f39632a405242672c8085c8"
+      "sha256": "2d28f94a44d797c433570abe8eb73ea0d11c86e2f526ebc7fd68134e82e74ad3"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab",
@@ -2380,7 +2380,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/SettlePanel.prefab",
-      "sha256": "73f7850c35c5c966e66e0dfe37820d393f1516d998642f40c7c64eaba52a4157"
+      "sha256": "c3781b0a8a07ea14045a8ae8c27d71519e8afd880c9d0cd8a21a8014fe1a7bd7"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Story/StoryPanel.prefab",
@@ -2388,15 +2388,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Story/TutorialPanel.prefab",
-      "sha256": "d9dd87ffcea79043e09f804b503354815ed94bcae709fb757f8e990360f9865e"
+      "sha256": "466e42a67964db82b6c86b11ca1be4e2643d7d205482096cc9722373f01bc1a8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Victory/BossIntroPanel.prefab",
-      "sha256": "a9ba78ece7fc2d4c30d55354c85be530828bcefc7c94cb909929ea50363f19b6"
+      "sha256": "9073c05543b169df446603328b90b4dbf651cb3fc442ca85021b4d2cc96f8808"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Victory/BossVictoryPanel.prefab",
-      "sha256": "a4d26687d76dc4c976f3818f9c0d60c9272d48b21211983b1f26d8a62c4ce083"
+      "sha256": "718596c7c0362506a15251d0b1a8d913e4810079398a5413406419fc925b45f8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBook.asset",

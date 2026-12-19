@@ -287,8 +287,8 @@ namespace RevGame.Editor
                     require(panelPrefab != null, "AB弹幕预制体存在");
                     GameObject obj = UnityEngine.Object.Instantiate(panelPrefab, canvas.transform, false);
                     Image bannerImage = obj.transform.Find("banner").GetComponent<Image>();
-                    require(bannerImage.sprite != null && bannerImage.sprite.name == "UI_Tip_imgBK"
-                        && bannerImage.material != null && bannerImage.material.name == "ArcanePanel", "实际AB弹幕使用HUD魔法提示图片和共享材质");
+                    require(bannerImage.sprite != null && bannerImage.sprite.name == "JadeHudPlate"
+                        && bannerImage.material != null && bannerImage.material.name == "ArcanePanel", "实际AB横幅使用战斗矢量底板和共享材质");
                     require(bannerImage.GetComponent<ArcaneImageCoordinates>() != null && bannerImage.GetComponent<AtlasImageBinding>() != null,
                         "实际AB弹幕拥有UV1与图集刷新组件");
                     // 原始资源名在测试克隆前检查；Atlas.GetSprite返回名带(Clone)，不能拿它冒充资源名错误。

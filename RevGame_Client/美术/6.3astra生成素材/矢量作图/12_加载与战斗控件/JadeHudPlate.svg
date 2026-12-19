@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="164" viewBox="0 0 336 164">
+<defs>
+  <linearGradient id="face" x2="0" y2="1">
+    <stop stop-color="#215752"/>
+    <stop offset="1" stop-color="#103836"/>
+  </linearGradient>
+  <path id="sprig" fill="#ffdf96" d="M19 19 Q32 16 39 19 Q31 22 19 19 Q22 32 19 39 Q16 32 19 19 M24 24 Q33 24 35 35 Q24 33 24 24"/>
+</defs>
+<rect x="2" y="7" width="332" height="156" rx="30" fill="#0d2b2b"/>
+<rect x="3" y="3" width="330" height="154" rx="29" fill="url(#face)" stroke="#378777" stroke-width="5"/>
+<rect x="11" y="11" width="314" height="138" rx="21" fill="none" stroke="#e4bf75" stroke-width="2"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#sprig"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#sprig" transform="translate(336 0) scale(-1 1)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#sprig" transform="translate(0 160) scale(1 -1)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#sprig" transform="translate(336 160) scale(-1 -1)"/>
+</svg>
