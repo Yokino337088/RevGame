@@ -116,6 +116,8 @@ namespace RevGame.Pvp
             RegisterDuelReplayCheck();
             RegisterDuelPreparationAutomation();
             RevGM.Register(ComputerDuelGm, "从大厅或本地人机棋局重开测试局，构造劣势后挑战电脑", _ => BeginComputerDuel());
+            // 选角快捷入口与旧指令共用过场和防重复点击逻辑，保留玩家手动确认参战的步骤。
+            RevGM.Register("围棋对战/一键进入本地人机决斗选角", "从大厅打开决斗选角。已有本地人机棋局会重开，白方由电脑控制", _ => BeginComputerDuel());
             RevGM.Register("围棋对战/决斗双方无敌", "本地人机决斗专用。1 双方免伤，0 恢复伤害", SetDuelNoDamage, RevGMArg.Int("开关", 1));
             RevGM.Register("围棋对战/暂停决斗敌人AI", "本地人机决斗专用。1 暂停白方主动操作，0 恢复，离场自动复位",
                 SetDuelComputerAiPaused, RevGMArg.Int("开关", 1));
