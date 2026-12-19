@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2054981052
+CRC: 2673540135
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 14f6a015602cebfcf9c46c8f47d80632
+    Hash: 7e7f2e7ab84f8207b6627bb866a219a0
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 14f6a015602cebfcf9c46c8f47d80632
+    Hash: 7e7f2e7ab84f8207b6627bb866a219a0
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -27,17 +27,19 @@ Assets:
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_02.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/ClockFrame.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_22.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/DuelHudIvory.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/EnergyFrame.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/DuelHudPlate.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Raven.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_19.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Flock.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_23.png
 - Assets/GameRes/Art/UI/PvpDuelHud/DuelVictoryArt.png
-- Assets/GameRes/Art/UI/PvpDuelHud/Controls/SmallFrame.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/PortraitFrame.png
 - Assets/GameRes/Atlases/DuelHud.spriteatlasv2
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Ring.png
-- Assets/GameRes/Art/UI/PvpDuelHud/Controls/PortraitFrame.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Talon.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/DuelHudJade.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Dividers.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/StickKnob.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/StickBase.png
