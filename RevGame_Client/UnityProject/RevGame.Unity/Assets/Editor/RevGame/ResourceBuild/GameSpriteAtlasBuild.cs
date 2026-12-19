@@ -199,6 +199,13 @@ namespace RevGame.Editor
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>仅重装选角与载入共用图集，让新增的圆章、进度槽和标题装饰沿用原包。</summary>
+        public static void ConfigureDuelPrepAtlas()
+        {
+            RefreshUsedAtlas("DuelPrep");
+            AssetDatabase.SaveAssets();
+        }
+
         /// <summary>选阵卡换图时只更新无尽菜单，棋子和木牌继续由原图集提供。</summary>
         internal static void ConfigureEndlessMenuAtlas()
         {

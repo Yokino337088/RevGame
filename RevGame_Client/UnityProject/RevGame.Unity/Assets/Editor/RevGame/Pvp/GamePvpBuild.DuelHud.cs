@@ -47,6 +47,7 @@ namespace RevGame.Editor
         {
             _font = GameAssetBuilder.Font();
             BuildDuelHud();
+            GameSpriteAtlasBuild.ConfigureDuelHudAtlas();
             const string path = "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab";
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
@@ -76,6 +77,11 @@ namespace RevGame.Editor
         // 保存全屏 RevUI 预制体并装配两席共用的鸦鸦头像差分。
         private static void BuildDuelHud()
         {
+            // 导入设计稿拆出的原尺寸底板，长条提示只拉伸中段。
+            foreach (string key in new[] { "DuelHudPlate", "DuelHudJade", "DuelHudIvory" })
+            {
+                ImportPrepSprite(key, DuelHudArt + "Controls/");
+            }
             PrepareDuelHudBorders();
             if (!AssetDatabase.IsValidFolder("Assets/GameRes/UI/Panel/Pvp/DuelHud"))
             {
@@ -190,69 +196,68 @@ namespace RevGame.Editor
         // 上方从外向内排布头像、玩家名、生命和能量，时钟保持居中。
         private static void BuildDuelHeader(Transform hud)
         {
-            // 用独立浅底隔开城镇背景，保留血条和能量条各自的运行时绑定。
-            HudImage(HudBox("BlackPlate", hud, 151, 930, 730, 146), "SmallFrame");
-            HudImage(HudBox("WhitePlate", hud, 1039, 930, 730, 146), "SmallFrame");
-            MakePortrait(hud, "BlackPortrait", "1P", 52, BlackHud, false);
-            MakePortrait(hud, "WhitePortrait", "2P", 1772, WhiteHud, true);
-            MakePlayerName(hud, "BlackName", 168, TextAnchor.MiddleCenter, PrepInk);
-            MakePlayerName(hud, "WhiteName", 1051, TextAnchor.MiddleCenter, PrepInk);
-            MakeMeter(hud, "BlackHealth", 162, 971, BlackHud, false, false);
-            MakeMeter(hud, "WhiteHealth", 1050, 971, WhiteHud, true, false);
-            MakeMeter(hud, "BlackEnergy", 162, 943, EnergyHud, false, true);
-            MakeMeter(hud, "WhiteEnergy", 1050, 943, EnergyHud, true, true);
-            HudText("BlackHp", hud, DuelConfig.Health.ToString(), 183, 971, 82, 43, 27, TextAnchor.MiddleLeft);
-            HudText("WhiteHp", hud, DuelConfig.Health.ToString(), 1655, 971, 82, 43, 27, TextAnchor.MiddleRight);
-            HudImage(HudBox("ClockPlate", hud, 899, 948, 122, 105), "ClockFrame");
-            HudText("Clock", hud, "∞", 899, 948, 122, 105, 55);
+            // 设计稿坐标以左上角为原点，HudBox 使用左下角。两侧数值始终在完整轨道中心。
+            HudImage(HudBox("BlackPlate", hud, 145, 923, 730, 144), "DuelHudPlate");
+            HudImage(HudBox("WhitePlate", hud, 1045, 923, 730, 144), "DuelHudPlate");
+            MakePortrait(hud, "BlackPortrait", 19, false);
+            MakePortrait(hud, "WhitePortrait", 1765, true);
+            MakePlayerName(hud, "BlackName", 160, TextAnchor.MiddleCenter, PrepInk);
+            MakePlayerName(hud, "WhiteName", 1060, TextAnchor.MiddleCenter, PrepInk);
+            MakeMeter(hud, "BlackHealth", 160, 964, BlackHud, false, false);
+            MakeMeter(hud, "WhiteHealth", 1060, 964, WhiteHud, true, false);
+            MakeMeter(hud, "BlackEnergy", 160, 937, EnergyHud, false, true);
+            MakeMeter(hud, "WhiteEnergy", 1060, 937, EnergyHud, true, true);
+            HudText("BlackHp", hud, DuelConfig.Health.ToString(), 160, 964, 700, 49, 27).color = PrepLight;
+            HudText("WhiteHp", hud, DuelConfig.Health.ToString(), 1060, 964, 700, 49, 27).color = PrepInk;
+            HudImage(HudBox("ClockPlate", hud, 877, 935, 166, 127), "ClockFrame");
+            HudText("Clock", hud, "∞", 877, 946, 166, 126, 73);
             HudText("BlackCombo", hud, "", 174, 804, 290, 79, 52, TextAnchor.MiddleLeft).color = BlackHud;
             HudText("WhiteCombo", hud, "", 1456, 804, 290, 79, 52, TextAnchor.MiddleRight).color = WhiteHud;
-            HudText("Banner", hud, "等待双方进入决斗场", 410, 767, 1100, 107, 52);
+            HudText("Banner", hud, "", 410, 767, 1100, 107, 52);
         }
 
         // 左手只负责走位与跳跃。右手以最大普攻为中心，上方和左侧分布三种技能。
         private static void BuildDuelControls(Transform hud)
         {
-            RectTransform stick = HudBox("MoveStick", hud, 51, 61, 229, 229);
+            RectTransform stick = HudBox("MoveStick", hud, 57, 65, 244, 244);
             HudImage(stick, "StickBase", true);
             stick.gameObject.AddComponent<DuelCircleHitArea>();
             var movement = stick.gameObject.AddComponent<DuelMoveStick>();
-            movement.Knob = HudBox("Knob", stick, 69, 69, 91, 91, 229, 229);
+            movement.Knob = HudBox("Knob", stick, 74, 74, 96, 96, 244, 244);
             HudImage(movement.Knob, "StickKnob");
 
-            MakeRoundAction(hud, "Jump", "Jump", "跳跃", "↑", 325, 257, 104, WhiteHud);
-            MakeRoundAction(hud, "Jab", "YayaFx_Toe", "普攻", "J", 1748, 156, 164, BlackHud);
-            MakeRoundAction(hud, "Skill", "YayaFx_Raven", "鸦袭", "K", 1555, 125, 124, EnergyHud);
-            MakeRoundAction(hud, "SkillTwo", "YayaFx_Talon", "掠羽", "L", 1573, 280, 124, WhiteHud);
-            MakeRoundAction(hud, "Ultimate", "YayaFx_Flock", "鸦宴", "I", 1739, 354, 136, WhiteHud);
-            MakeHudLink(hud, "Back", "返回大厅", 51);
-            MakeHudLink(hud, "Reconnect", "重连", 220).gameObject.SetActive(false);
+            MakeRoundAction(hud, "Jump", "Jump", "跳跃", 320, 288, 104);
+            MakeRoundAction(hud, "Jab", "YayaFx_Toe", "普攻", 1738, 157, 196);
+            MakeRoundAction(hud, "Skill", "YayaFx_Talon", "鸦袭", 1525, 142, 132);
+            MakeRoundAction(hud, "SkillTwo", "YayaFx_Raven", "掠羽", 1560, 309, 132);
+            MakeRoundAction(hud, "Ultimate", "YayaFx_Flock", "鸦宴", 1746, 370, 132);
+            MakeHudLink(hud, "Back", "返回大厅", 18);
+            MakeHudLink(hud, "Reconnect", "重连", 204).gameObject.SetActive(false);
 
-            // 单独的桌面键盘图例在缩小的 Game View 中仍有足够字号。
-            RectTransform guide = HudBox("KeyboardGuide", hud, 408, 26, 1040, 52);
-            HudImage(guide, "HealthFrame");
-            Label("Keys", guide, "A/D 移动    SPACE 跳跃    J 普攻    K 鸦袭    L 掠羽    I 鸦宴",
-                .025f, 0, .975f, 1, 28);
+            // 快捷键集中在桌面提示条，触摸按钮只保留图标和动作名称。
+            RectTransform guide = HudBox("KeyboardGuide", hud, 460, 18.5f, 1000, 65);
+            HudImage(guide, "DuelHudJade");
+            Text keys = Label("Keys", guide, "A / D 移动    SPACE 跳跃    J 普攻    K 鸦袭    L 掠羽    I 鸦宴",
+                .025f, 0, .975f, 1, 26);
+            keys.color = PrepLight;
+            keys.fontStyle = FontStyle.Bold;
             HudText("InputFeedback", hud, "", 460, 82, 960, 58, 30);
         }
 
-        // 两席头像使用同一张鸦鸦待机图，按席位方向镜像并添加各自的编号。
-        private static void MakePortrait(Transform hud, string name, string seat, float x, Color tint, bool mirror)
+        // 保留表情切换使用的根节点路径，头像内缩七像素，席位标识由人物上方的铭牌承担。
+        private static void MakePortrait(Transform hud, string name, float x, bool mirror)
         {
-            HudImage(HudBox(name + "Frame", hud, x, 939, 96, 96), "PortraitFrame");
-            Image art = HudBox(name, hud, x + 5, 944, 86, 86).gameObject.AddComponent<Image>();
+            HudImage(HudBox(name + "Frame", hud, x, 926, 136, 136), "PortraitFrame");
+            Image art = HudBox(name, hud, x + 7, 937, 122, 119).gameObject.AddComponent<Image>();
             art.sprite = LoadYayaDuelPortrait(YayaPortraitExpressions[0]);
             art.raycastTarget = false;
             art.rectTransform.localScale = new Vector3(mirror ? -1 : 1, 1, 1);
-            RectTransform badge = HudBox(name + "Badge", hud, x + 24, 923, 48, 27);
-            HudImage(badge, "SmallFrame").color = Color.Lerp(Color.white, tint, .18f);
-            Label("Seat", badge, seat, 0, 0, 1, 1, 18).color = PrepInk;
         }
 
         // 两席先显示鸦鸦，进局后补上玩家昵称，按单行缩放适配可用宽度。
         private static Text MakePlayerName(Transform hud, string name, float x, TextAnchor alignment, Color tint)
         {
-            Text label = HudText(name, hud, "鸦鸦", x, 1018, 701, 50, 28, alignment);
+            Text label = HudText(name, hud, "鸦鸦", x, 1012, 700, 50, 28, alignment);
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 17;
             label.resizeTextMaxSize = 28;
@@ -263,9 +268,9 @@ namespace RevGame.Editor
         // 生命与能量从两侧镜像填充，能量分格纹理盖在填充之上。
         private static Image MakeMeter(Transform hud, string name, float x, float y, Color tint, bool mirror, bool energy)
         {
-            RectTransform box = HudBox(name, hud, x, y, 708, energy ? 21 : 43);
-            HudImage(box, energy ? "EnergyFrame" : "HealthFrame");
-            RectTransform strip = Rect("Fill", box, .012f, energy ? .16f : .19f, .988f, energy ? .84f : .81f);
+            RectTransform box = HudBox(name, hud, x, y, 700, energy ? 20 : 49);
+            HudImage(box, energy ? "EnergyFrame" : "HealthFrame").type = Image.Type.Simple;
+            RectTransform strip = Rect("Fill", box, energy ? .0057f : .0071f, energy ? .15f : .102f, energy ? .9943f : .9929f, energy ? .85f : .898f);
             Image fill = HudImage(strip, "MeterFill");
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
@@ -278,16 +283,17 @@ namespace RevGame.Editor
             return fill;
         }
 
-        // 圆键的图标、名称和键位均不接收射线，底板负责整个可见圆的命中。
-        private static Button MakeRoundAction(Transform hud, string name, string glyph, string caption, string key, float centerX, float centerY, float diameter, Color tint)
+        // 圆键的图标和名称均不接收射线，底板负责整个可见圆的命中。
+        private static Button MakeRoundAction(Transform hud, string name, string glyph, string caption, float centerX, float centerY, float diameter)
         {
             RectTransform rect = HudBox(name, hud, centerX - diameter * .5f, centerY - diameter * .5f, diameter, diameter);
             Image disc = HudImage(rect, "Disc", true);
             rect.gameObject.AddComponent<DuelCircleHitArea>();
-            HudImage(Rect("Ring", rect, 0, 0, 1, 1), "Ring").color = Color.Lerp(Color.white, tint, .15f);
-            HudImage(Rect("Icon", rect, .27f, .46f, .73f, .92f), glyph).preserveAspect = true;
-            Label("Caption", rect, caption, .10f, .245f, .90f, .495f, diameter > 140 ? 27 : 21).color = PrepInk;
-            Label("Key", rect, key, .25f, .115f, .75f, .29f, 17).color = PrepJade;
+            HudImage(Rect("Ring", rect, 0, 0, 1, 1), "Ring");
+            HudImage(Rect("Icon", rect, .205f, .335f, .795f, .925f), glyph).preserveAspect = true;
+            Text title = Label("Caption", rect, caption, .06f, .10f, .94f, .42f, Mathf.RoundToInt(diameter * .18f));
+            title.color = PrepInk;
+            title.fontStyle = FontStyle.Bold;
             Button button = rect.gameObject.AddComponent<DuelPressButton>();
             button.targetGraphic = disc;
             return button;
@@ -296,9 +302,11 @@ namespace RevGame.Editor
         // 返回和重连属于状态操作，收在头像下方的小型斜角底板中。
         private static Button MakeHudLink(Transform hud, string name, string label, float x)
         {
-            RectTransform rect = HudBox(name, hud, x, 862, 151, 42);
-            Image image = HudImage(rect, "SmallFrame", true);
-            Label("Label", rect, label, 0, 0, 1, 1, 20).color = PrepInk;
+            RectTransform rect = HudBox(name, hud, x, 850.5f, 170, 57);
+            Image image = HudImage(rect, "DuelHudIvory", true);
+            Text title = Label("Label", rect, label, 0, 0, 1, 1, 26);
+            title.color = PrepInk;
+            title.fontStyle = FontStyle.Bold;
             Button button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             return button;
@@ -317,8 +325,9 @@ namespace RevGame.Editor
             text.alignment = alignment;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             // 浅底时钟和昵称使用实色文字，只有叠在场景或血条上的文字需要描边。
-            if (name == "Clock" || name == "BlackName" || name == "WhiteName")
+            if (name is "Clock" or "BlackName" or "WhiteName" or "BlackHp" or "WhiteHp")
             {
+                text.fontStyle = FontStyle.Bold;
                 text.color = PrepInk;
                 return text;
             }

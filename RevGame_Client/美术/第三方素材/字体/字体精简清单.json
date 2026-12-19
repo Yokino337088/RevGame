@@ -1,12 +1,12 @@
 {
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
-  "outputSha256": "1c3aa8babb1b8abe7a868d8aef9182aeed624747ce92e887b1024ea28f25628d",
-  "inputDigest": "5f1b6e50c670fa641a8efeebe1cb66f3b508108aca28bf6439cc9588db3f37e6",
+  "outputSha256": "df5180e42cc95e974bcc4a3c237d9529d7173a4a0d12f302d7d69a76dabc52c5",
+  "inputDigest": "71c5f8572763889c0389c0807f7dc51d0b30b4e0ec40d1345f914f58b656e80e",
   "originalBytes": 17002248,
-  "outputBytes": 919012,
-  "characterCount": 2029,
-  "glyphCount": 4004,
+  "outputBytes": 919504,
+  "characterCount": 2030,
+  "glyphCount": 4006,
   "codepoints": [
     32,
     33,
@@ -117,6 +117,7 @@
     8220,
     8221,
     8230,
+    8249,
     8451,
     8592,
     8593,
@@ -2329,15 +2330,15 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab",
-      "sha256": "a153887d310b4972fb1a27859077cc8aee062614443022193c83bb01f50fce1d"
+      "sha256": "f22a0091d0e4ae0eb279f6bb79b796458d1e66324a15193cd918b33e5ee80a6c"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab",
-      "sha256": "b2639cd0773f66cb8bf5264cd6613715e2489bb35492f27d048cc3417beb170b"
+      "sha256": "6e4d59af35b8e8a5466106ef0740fe95594d768dc95824f342d30715f8003bed"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelSelectPanel.prefab",
-      "sha256": "5e10fd4d05702ce07bf98db6ad1905f1aba75f7d316a5b83804df3258cc1e314"
+      "sha256": "08c65e59ee7c5b365b72439103b6798573465a35f2ef00631f0bbf22e05346b7"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart.prefab",
@@ -2365,7 +2366,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab",
-      "sha256": "836a61f3bf297f0c58cfd200167095451fc786ce8a3d78368845e861b8de0c05"
+      "sha256": "7bb6133e15dba95dc36ca31d95a788c2d8c8778d3835a8047ef9288ff920fccd"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/RewardPanel.prefab",
@@ -2685,7 +2686,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.Duel.cs",
-      "sha256": "2f0d57e883089d56e9b1fc1fdd9788465873592e7836a4cb5baf4ea77ef0d7c7"
+      "sha256": "b0804a8da29b703351c6fc76c7c0692acd69127d4792d960ce892f2e3ea50f06"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.DuelArena.cs",
@@ -3581,7 +3582,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Duel.cs",
-      "sha256": "b098a4f0aa6dcb90800a78885777f7f38f81002bdc835fe3282c53bb87056516"
+      "sha256": "69706858e1b3cc0821f45b2a72ce84e9a87b09b5d5b37270d86f29351ae729fc"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.DuelPreparation.cs",
@@ -3845,11 +3846,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/DuelPreparation/DuelPrepPanelBase.cs",
-      "sha256": "7eaf175c68b90789f7bf5730d6850238b581a555b0312c2c86c910b6ba1bd42c"
+      "sha256": "f1e0e8da7c08b0f91fdb1b6acf3448e69570151c2f49ee74ceca7d4684d05894"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/DuelPreparation/DuelSelectPanel.cs",
-      "sha256": "48479dd6364d3beb81418af7e15ee077812f96a8e9287859ee1975e6f8ade353"
+      "sha256": "82f14b89688e959e676094a5b057e0d6d76888c1c8bdb34d2dd5cdf9a8a76a2d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpAgentSettingsPanel.cs",
@@ -4249,7 +4250,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Pvp/PvpDuelView.Roster.cs",
-      "sha256": "e67af8bb00acaff7e2dea05dd7b0ebcb8b7a54139ef179aa75ffd5a846fa1d51"
+      "sha256": "21af93a31f2fd518b2c678aca1f300cf554f4fd21d908edb09aba4af0f462647"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/View/Resources/AssemblyInfo.cs",

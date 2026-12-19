@@ -13,8 +13,11 @@ SpriteAtlasAsset:
     packables:
     - {fileID: 2800000, guid: 66b7bb42608a06b479b14ff60443e31f, type: 3}
     - {fileID: 2800000, guid: 64baa6c50bd0b3740a64664918f72939, type: 3}
+    - {fileID: 2800000, guid: 5430e8af500951d4f959532c99a8b397, type: 3}
     - {fileID: 2800000, guid: d6a0f53a70799904eb33bc7698f329e0, type: 3}
     - {fileID: 2800000, guid: 7fe64f75f1559384688dee3f6dd7ed6b, type: 3}
     - {fileID: 2800000, guid: 51df0a661e1bf5b479915c52f03916ec, type: 3}
+    - {fileID: 2800000, guid: 89a2c58400dad354a8d12f2c0f0fc225, type: 3}
+    - {fileID: 2800000, guid: 435dd72a60614d048b4b18cb53e0d531, type: 3}
     - {fileID: 2800000, guid: 8c85c71f768218048b1cbb72b0d79590, type: 3}
   m_IsVariant: 0

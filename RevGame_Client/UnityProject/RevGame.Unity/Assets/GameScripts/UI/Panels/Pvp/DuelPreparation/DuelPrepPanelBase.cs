@@ -47,7 +47,7 @@ namespace RevGame.Pvp
         internal void Paint(string player, string seat, bool locked, int progress, bool own)
         {
             Player.text = seat + "  /  " + (own ? "你" : ShortPlayerName(player));
-            Status.text = Meter != null ? (progress == 100 ? "加载完成" : "正在准备") : (locked ? "已锁定" : "待确认");
+            Status.text = Meter != null ? (progress == 100 ? "鸦鸦 · 载入完成" : "鸦鸦 · 正在载入") : (locked ? "已锁定" : "待确认");
             if (!_locked && locked)
             {
                 Status.rectTransform.DOKill();
@@ -120,7 +120,11 @@ namespace RevGame.Pvp
         {
             _fade?.Kill(false);
             _cover.alpha = 0;
-            _pulse = Accent.DOScale(1.065f, 1.25f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
+            // 仅选角倒计时呼吸；载入页保持圆章与文字同心，淡入完成回调两页共用。
+            if (BlackSeat.Meter == null)
+            {
+                _pulse = Accent.DOScale(1.065f, 1.25f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
+            }
             _fade = _cover.DOFade(1, .28f).SetEase(Ease.OutCubic).SetUpdate(true).OnComplete(() => onDone?.Invoke());
         }
 
