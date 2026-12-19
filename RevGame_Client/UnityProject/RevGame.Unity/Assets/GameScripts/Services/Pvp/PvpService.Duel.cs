@@ -1210,6 +1210,18 @@ namespace RevGame.Pvp
             return true;
         }
 
+        /// <summary>仅供 GM 直达选角。跳过劣势棋步，仍由本地权威创建电脑席位并驱动正式准备流程。</summary>
+        internal bool OpenComputerDuelSelection()
+        {
+            // 禁止替换联机房间或正在准备的决斗，允许从旧指令遗留的双人棋盘恢复。
+            if (_leaving || Mode != PvpConnectionMode.Local || Core == null || DuelId.Length != 0)
+            {
+                return false;
+            }
+            StartComputer();
+            return OpenOwnedDuel(false, DuelAuthority.TestChallenge);
+        }
+
         /// <summary>以正常动作提交第 50 手并造出黑方劣势，再接管为本地人机，用于测试正式挑战按钮。</summary>
         public bool PrepareDuelFixture()
         {

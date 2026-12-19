@@ -117,7 +117,7 @@ namespace RevGame.Pvp
             RegisterDuelPreparationAutomation();
             RevGM.Register(ComputerDuelGm, "从大厅或本地人机棋局重开测试局，构造劣势后挑战电脑", _ => BeginComputerDuel());
             // 选角快捷入口与旧指令共用过场和防重复点击逻辑，保留玩家手动确认参战的步骤。
-            RevGM.Register("围棋对战/一键进入本地人机决斗选角", "从大厅打开决斗选角。已有本地人机棋局会重开，白方由电脑控制", _ => BeginComputerDuel());
+            RevGM.Register("围棋对战/一键进入本地人机决斗选角", "从大厅直达决斗选角，已有本地棋局会重开，白方由电脑控制", _ => BeginComputerDuel(directSelection: true));
             RevGM.Register("围棋对战/决斗双方无敌", "本地人机决斗专用。1 双方免伤，0 恢复伤害", SetDuelNoDamage, RevGMArg.Int("开关", 1));
             RevGM.Register("围棋对战/暂停决斗敌人AI", "本地人机决斗专用。1 暂停白方主动操作，0 恢复，离场自动复位",
                 SetDuelComputerAiPaused, RevGMArg.Int("开关", 1));
@@ -635,8 +635,8 @@ namespace RevGame.Pvp
             return paused == 1 ? "敌人 AI 已暂停，已起手的动作会正常收完。" : "敌人 AI 已恢复。";
         }
 
-        // GM 回调只接收请求。大厅走正式人机入口，已有棋局仅允许在本地人机模式下重开。
-        private static string BeginComputerDuel()
+        // GM 回调只接收请求。大厅走正式人机入口，仅选角快捷入口允许从本地双人棋盘重开。
+        private static string BeginComputerDuel(bool directSelection = false)
         {
             if (_computerDuelPending || Flow.IsTransitioning)
             {
@@ -650,25 +650,25 @@ namespace RevGame.Pvp
                     throw new RevGMUsageException(Flow.LastError);
                 }
             }
-            else if (!IsLocalComputerBoard())
+            else if (!CanStartComputerDuel(directSelection))
             {
-                throw new RevGMUsageException("请从大厅或本地人机围棋执行此命令。");
+                throw new RevGMUsageException("请回大厅后再执行此命令。");
             }
 
             _computerDuelPending = true;
-            EnterComputerDuelWhenReady().Forget();
+            EnterComputerDuelWhenReady(directSelection).Forget();
             return "已受理，等棋盘就绪后进入决斗，白方由电脑控制。";
         }
 
-        // Screen 与玩法模式一起检查。仅判断 Local 会把本地双人或尚未开局的棋盘也纳入。
-        private static bool IsLocalComputerBoard()
+        // 普通挑战仍限定人机局，快捷选角也允许从已有双人局重开。
+        private static bool CanStartComputerDuel(bool directSelection)
         {
             return Flow.Screen == GameScreen.Pvp && Service.Mode == PvpConnectionMode.Local
-                && Service.IsComputerGame && Service.Core != null && Service.DuelId.Length == 0;
+                && (directSelection || Service.IsComputerGame) && Service.Core != null && Service.DuelId.Length == 0;
         }
 
-        // RevTask 逐帧等待正式场景过场。棋盘就绪后用合法棋步重建测试局，再调用玩家按钮使用的挑战入口。
-        private static async RevTask EnterComputerDuelWhenReady()
+        // RevTask 逐帧等待正式场景过场。棋盘就绪后按入口选择直接选角或模拟正式挑战。
+        private static async RevTask EnterComputerDuelWhenReady(bool directSelection)
         {
             try
             {
@@ -678,14 +678,17 @@ namespace RevGame.Pvp
                     await RevTask.Yield();
                 }
 
-                if (Flow.IsTransitioning || !IsLocalComputerBoard())
+                if (Flow.IsTransitioning || !CanStartComputerDuel(directSelection))
                 {
                     RevLog.Warn("本地人机决斗未启动：等待棋盘就绪失败。" + Flow.LastError, "PvP");
                     return;
                 }
 
-                // 测试夹具只准备劣势局面，匹配、场景就绪、封帧和电脑输入仍由正式玩法负责。
-                if (!Service.PrepareDuelFixture() || !Service.ChallengeDuel())
+                // 快捷选角不经过模拟落子，避免棋步非法时停留在本地双人棋盘。
+                bool started = directSelection
+                    ? Service.OpenComputerDuelSelection()
+                    : Service.PrepareDuelFixture() && Service.ChallengeDuel();
+                if (!started)
                 {
                     RevLog.Warn("本地人机决斗未启动：" + Service.Status, "PvP");
                 }
