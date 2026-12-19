@@ -16,8 +16,8 @@ namespace RevGame.View
         // HUD 字体就绪后建立席位徽记。两席的角色和特效已由场景装配。
         private void BuildMirrorBadges()
         {
-            _blackBadge = BuildMirrorBadge(First, "◆ 1P 黑方", new Color(1f, .53f, .36f));
-            _whiteBadge = BuildMirrorBadge(Second, "◇ 2P 白方", new Color(.44f, .92f, 1f));
+            _blackBadge = BuildMirrorBadge(First, "◆ 1P 黑方", new Color32(110, 244, 208, 255));
+            _whiteBadge = BuildMirrorBadge(Second, "◇ 2P 白方", new Color32(255, 243, 199, 255));
         }
 
         // 徽记用场景既有字体。颜色加轮廓、实心/空心符号和文字三重区别，不要求玩家辨认颜色。
@@ -40,7 +40,7 @@ namespace RevGame.View
             text.color = color;
             text.raycastTarget = false;
             text.text = label;
-            node.GetComponent<Outline>().effectColor = new Color(.03f, .03f, .06f, 1f);
+            node.GetComponent<Outline>().effectColor = new Color32(16, 65, 57, 255);
             return badge;
         }
 

@@ -178,6 +178,7 @@ namespace RevGame.Editor
                 GameCombatUiBuild.ApplyArt(image, art, true);
                 label.color = GameCombatUiBuild.Ink;
             }
+            ApplyDuelBoardInk(root);
         }
 
         /// <summary>用 Unity 默认纯色底和既有败北立绘重建结算层，关闭后返回计分结果。</summary>

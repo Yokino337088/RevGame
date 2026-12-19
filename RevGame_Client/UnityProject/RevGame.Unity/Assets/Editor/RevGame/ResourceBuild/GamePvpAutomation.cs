@@ -177,6 +177,14 @@ namespace RevGame.Editor
             return Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true).GetMethod("BuildMatchHud").Invoke(null, null);
         }
 
+        /// <summary>仅更新局内决斗和计分 UI，保留原有对局场景。</summary>
+        [RevAutomationAction("game.pvp.duel-ui", Environment = "edit", Keys = new string[0], Description = "更新决斗 HUD 和局内计分挑战控件")]
+        public static object RefreshDuelUi(RevAutomationRequest request)
+        {
+            return Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("RefreshDuelUi").Invoke(null, null);
+        }
+
         /// <summary>调用固定的决斗准备面板制作配方，不接收任意脚本或保存路径。</summary>
         [RevAutomationAction("game.pvp.duel-prep", Environment = "edit", Keys = new string[0], Description = "保存决斗角色选择与双人加载预制体")]
         public static object BuildDuelPrep(RevAutomationRequest request)

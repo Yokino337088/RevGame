@@ -81,6 +81,8 @@ namespace RevGame.Editor
             public string prefab;
             public string output;
             public bool plain;
+            // 仅在棋盘离屏副本上显示指定的局内状态，原预制体仍由业务控制显隐。
+            public string boardState;
             /// <summary>仅大厅预览使用，展示额外的网页入口和未读示例。</summary>
             public bool lobbyExtras;
             /// <summary>在静态大厅上预览退出确认，不调用退出服务。</summary>
@@ -113,7 +115,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>普通预览保留设计分辨率与编辑器补图选项。</summary>
-        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "lobbyExtras", "quit", "chapterProgress", "entryChapter", "entryRound" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，lobbyExtras=true 看网页入口和未读点，chapterProgress=true 看部分通关，entryChapter=1 和 entryRound=0 看入场确认")]
+        [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "boardState", "lobbyExtras", "quit", "chapterProgress", "entryChapter", "entryRound" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，boardState 可选 challenge 或 scoring，lobbyExtras=true 看网页入口和未读点，chapterProgress=true 看部分通关，entryChapter=1 和 entryRound=0 看入场确认")]
         public static object Capture(RevAutomationRequest request)
         {
             Args args = JsonUtility.FromJson<Args>(request.payloadJson);
@@ -126,6 +128,17 @@ namespace RevGame.Editor
             else if (!args.plain && args.prefab == GameResourceBuild.ChapterSelectPrefab)
             {
                 prepare = levels => PreviewType.GetMethod("PrepareChapters").Invoke(null, new object[] { levels, args.chapterProgress, args.entryChapter, args.entryRound });
+            }
+            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab" &&
+                (args.boardState == "challenge" || args.boardState == "scoring"))
+            {
+                // 两种状态互斥。这里不启动对局，也不修改真实房间的挑战资格或数子结果。
+                prepare = board =>
+                {
+                    bool scoring = args.boardState == "scoring";
+                    board.transform.Find("controls/DuelChallenge").gameObject.SetActive(!scoring);
+                    board.transform.Find("scoring").gameObject.SetActive(scoring);
+                };
             }
             return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, prepare);
         }

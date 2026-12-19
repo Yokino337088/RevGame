@@ -17,12 +17,12 @@ namespace RevGame.Editor
         // RevUIPanel 的逻辑根和此生成目录对应。
         private const string DuelHudPrefabPath = "Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab";
         private const string DuelVictoryArtPath = DuelHudArt + "DuelVictoryArt.png";
-        // 黑方标识和血条使用红色。
-        private static readonly Color BlackHud = new Color(1f, .34f, .37f);
-        // 白方标识和血条使用冰蓝色。
-        private static readonly Color WhiteHud = new Color(.32f, .85f, 1f);
-        // 双方能量使用同一暖金色，和血量明确区分。
-        private static readonly Color EnergyHud = new Color(1f, .75f, .37f);
+        // 黑方标识和血条使用青绿色。
+        private static readonly Color BlackHud = new Color32(26, 142, 121, 255);
+        // 白方标识和血条使用暖金色。
+        private static readonly Color WhiteHud = new Color32(247, 174, 63, 255);
+        // 双方能量使用同一浅青色，和血量明确区分。
+        private static readonly Color EnergyHud = new Color32(104, 220, 196, 255);
         // 仅长条和斜角底板切九宫格。尺寸以实际源图为上限，圆键保留原有轮廓。
         private static void PrepareDuelHudBorders()
         {
@@ -40,6 +40,37 @@ namespace RevGame.Editor
                     importer.SaveAndReimport();
                 }
             }
+        }
+
+        /// <summary>仅重装战斗 HUD 和当前棋盘内的计分、挑战控件，不重建场景或替换棋盘。</summary>
+        public static string RefreshDuelUi()
+        {
+            _font = GameAssetBuilder.Font();
+            BuildDuelHud();
+            const string path = "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab";
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                ApplyDuelBoardInk(root.transform);
+                if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                {
+                    throw new InvalidOperationException("保存局内挑战与计分控件失败。");
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+            return "已更新决斗 HUD 和棋盘内控件。";
+        }
+
+        // 在原有业务节点上按底板明暗设置文字，保留计分状态、按钮回调和挑战显示条件。
+        private static void ApplyDuelBoardInk(Transform root)
+        {
+            root.Find("controls/DuelChallenge/label").GetComponent<Text>().color = PrepInk;
+            root.Find("scoring/text").GetComponent<Text>().color = PrepInk;
+            root.Find("scoring/resume/label").GetComponent<Text>().color = PrepInk;
+            root.Find("scoring/confirmScore/label").GetComponent<Text>().color = PrepLight;
         }
 
         // 保存全屏 RevUI 预制体并装配两席共用的鸦鸦头像差分。
@@ -129,7 +160,7 @@ namespace RevGame.Editor
 
             RectTransform victory = Rect("Victory", result, 0, 0, 1, 1);
             MakeResultArt(victory, DuelVictoryArtPath, .13f, .055f, .53f, .945f);
-            HudText("Title", victory, "决斗胜利", 1010, 571, 805, 128, 82).color = EnergyHud;
+            HudText("Title", victory, "决斗胜利", 1010, 571, 805, 128, 82).color = new Color(1f, .75f, .37f);
             Text line = HudText("Line", victory, "强者会得到本鸦的奖励", 1010, 473, 805, 80, 50);
             line.horizontalOverflow = HorizontalWrapMode.Overflow;
 
@@ -159,10 +190,13 @@ namespace RevGame.Editor
         // 上方从外向内排布头像、玩家名、生命和能量，时钟保持居中。
         private static void BuildDuelHeader(Transform hud)
         {
+            // 用独立浅底隔开城镇背景，保留血条和能量条各自的运行时绑定。
+            HudImage(HudBox("BlackPlate", hud, 151, 930, 730, 146), "SmallFrame");
+            HudImage(HudBox("WhitePlate", hud, 1039, 930, 730, 146), "SmallFrame");
             MakePortrait(hud, "BlackPortrait", "1P", 52, BlackHud, false);
             MakePortrait(hud, "WhitePortrait", "2P", 1772, WhiteHud, true);
-            MakePlayerName(hud, "BlackName", 168, TextAnchor.MiddleLeft, BlackHud);
-            MakePlayerName(hud, "WhiteName", 1051, TextAnchor.MiddleRight, WhiteHud);
+            MakePlayerName(hud, "BlackName", 168, TextAnchor.MiddleCenter, PrepInk);
+            MakePlayerName(hud, "WhiteName", 1051, TextAnchor.MiddleCenter, PrepInk);
             MakeMeter(hud, "BlackHealth", 162, 971, BlackHud, false, false);
             MakeMeter(hud, "WhiteHealth", 1050, 971, WhiteHud, true, false);
             MakeMeter(hud, "BlackEnergy", 162, 943, EnergyHud, false, true);
@@ -190,7 +224,7 @@ namespace RevGame.Editor
             MakeRoundAction(hud, "Jab", "YayaFx_Toe", "普攻", "J", 1748, 156, 164, BlackHud);
             MakeRoundAction(hud, "Skill", "YayaFx_Raven", "鸦袭", "K", 1555, 125, 124, EnergyHud);
             MakeRoundAction(hud, "SkillTwo", "YayaFx_Talon", "掠羽", "L", 1573, 280, 124, WhiteHud);
-            MakeRoundAction(hud, "Ultimate", "YayaFx_Flock", "鸦宴", "I", 1739, 354, 136, new Color(1f, .44f, .65f));
+            MakeRoundAction(hud, "Ultimate", "YayaFx_Flock", "鸦宴", "I", 1739, 354, 136, WhiteHud);
             MakeHudLink(hud, "Back", "返回大厅", 51);
             MakeHudLink(hud, "Reconnect", "重连", 220).gameObject.SetActive(false);
 
@@ -205,14 +239,14 @@ namespace RevGame.Editor
         // 两席头像使用同一张鸦鸦待机图，按席位方向镜像并添加各自的编号。
         private static void MakePortrait(Transform hud, string name, string seat, float x, Color tint, bool mirror)
         {
-            HudImage(HudBox(name + "Frame", hud, x, 939, 96, 96), "PortraitFrame").color = tint;
+            HudImage(HudBox(name + "Frame", hud, x, 939, 96, 96), "PortraitFrame");
             Image art = HudBox(name, hud, x + 5, 944, 86, 86).gameObject.AddComponent<Image>();
             art.sprite = LoadYayaDuelPortrait(YayaPortraitExpressions[0]);
             art.raycastTarget = false;
             art.rectTransform.localScale = new Vector3(mirror ? -1 : 1, 1, 1);
             RectTransform badge = HudBox(name + "Badge", hud, x + 24, 923, 48, 27);
-            HudImage(badge, "SmallFrame").color = tint;
-            Label("Seat", badge, seat, 0, 0, 1, 1, 18);
+            HudImage(badge, "SmallFrame").color = Color.Lerp(Color.white, tint, .18f);
+            Label("Seat", badge, seat, 0, 0, 1, 1, 18).color = PrepInk;
         }
 
         // 两席先显示鸦鸦，进局后补上玩家昵称，按单行缩放适配可用宽度。
@@ -250,10 +284,10 @@ namespace RevGame.Editor
             RectTransform rect = HudBox(name, hud, centerX - diameter * .5f, centerY - diameter * .5f, diameter, diameter);
             Image disc = HudImage(rect, "Disc", true);
             rect.gameObject.AddComponent<DuelCircleHitArea>();
-            HudImage(Rect("Ring", rect, 0, 0, 1, 1), "Ring").color = tint;
-            HudImage(Rect("Icon", rect, .29f, .41f, .71f, .83f), glyph).preserveAspect = true;
-            Label("Caption", rect, caption, .10f, .20f, .90f, .45f, diameter > 140 ? 27 : 21);
-            Label("Key", rect, key, .25f, .075f, .75f, .25f, 24).color = tint;
+            HudImage(Rect("Ring", rect, 0, 0, 1, 1), "Ring").color = Color.Lerp(Color.white, tint, .15f);
+            HudImage(Rect("Icon", rect, .27f, .46f, .73f, .92f), glyph).preserveAspect = true;
+            Label("Caption", rect, caption, .10f, .245f, .90f, .495f, diameter > 140 ? 27 : 21).color = PrepInk;
+            Label("Key", rect, key, .25f, .115f, .75f, .29f, 17).color = PrepJade;
             Button button = rect.gameObject.AddComponent<DuelPressButton>();
             button.targetGraphic = disc;
             return button;
@@ -264,7 +298,7 @@ namespace RevGame.Editor
         {
             RectTransform rect = HudBox(name, hud, x, 862, 151, 42);
             Image image = HudImage(rect, "SmallFrame", true);
-            Label("Label", rect, label, 0, 0, 1, 1, 20);
+            Label("Label", rect, label, 0, 0, 1, 1, 20).color = PrepInk;
             Button button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             return button;
@@ -282,6 +316,12 @@ namespace RevGame.Editor
             Text text = Label(name, parent, value, x / 1920, y / 1080, (x + width) / 1920, (y + height) / 1080, size);
             text.alignment = alignment;
             text.verticalOverflow = VerticalWrapMode.Truncate;
+            // 浅底时钟和昵称使用实色文字，只有叠在场景或血条上的文字需要描边。
+            if (name == "Clock" || name == "BlackName" || name == "WhiteName")
+            {
+                text.color = PrepInk;
+                return text;
+            }
             var outline = text.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0, 0, 0, .88f);
             outline.effectDistance = new Vector2(1.6f, -1.6f);

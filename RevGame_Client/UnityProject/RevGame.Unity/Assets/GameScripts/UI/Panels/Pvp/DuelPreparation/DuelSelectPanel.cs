@@ -35,7 +35,7 @@ namespace RevGame.Pvp
             bool choosing = Data.State?.phase == DuelPrepPhase.Choosing;
             _timer.text = choosing ? Data.Seconds.ToString("00") : "—";
             bool urgent = choosing && Data.Seconds <= 5;
-            _timer.color = urgent ? new Color(1f, .5f, .36f) : new Color(1f, .87f, .61f);
+            _timer.color = urgent ? new Color32(173, 52, 28, 255) : new Color32(18, 104, 94, 255);
             if (urgent && _paintedSeconds != Data.Seconds)
             {
                 _timer.rectTransform.DOKill();
