@@ -1,12 +1,12 @@
 {
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
-  "outputSha256": "df5180e42cc95e974bcc4a3c237d9529d7173a4a0d12f302d7d69a76dabc52c5",
-  "inputDigest": "71c5f8572763889c0389c0807f7dc51d0b30b4e0ec40d1345f914f58b656e80e",
+  "outputSha256": "d5a87e05d7ea88799cfa4bb2227d8bf7027252a18bca5f31efd7f8df38cef811",
+  "inputDigest": "ed2e5d723aa420d061f7e40c972434d1c394e907c0f7d0c3627b515ec31d4a8a",
   "originalBytes": 17002248,
-  "outputBytes": 919504,
-  "characterCount": 2030,
-  "glyphCount": 4006,
+  "outputBytes": 921112,
+  "characterCount": 2032,
+  "glyphCount": 4010,
   "codepoints": [
     32,
     33,
@@ -1643,6 +1643,7 @@
     34013,
     34109,
     34180,
+    34183,
     34255,
     34276,
     34321,
@@ -1760,6 +1761,7 @@
     36182,
     36186,
     36187,
+    36190,
     36192,
     36194,
     36196,
@@ -2326,7 +2328,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab",
-      "sha256": "89ced0597395b20737900e738b142b287dcd54692c76775f648d15fe3d64e99a"
+      "sha256": "6017c097b7804107e0df6f9c747124ff26778c88cfc9b978ceec08f4308ccc62"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab",
@@ -2334,11 +2336,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab",
-      "sha256": "6e4d59af35b8e8a5466106ef0740fe95594d768dc95824f342d30715f8003bed"
+      "sha256": "c953e37151d302441c323738263d44a29e50663756219fe899c54f11beeda536"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelSelectPanel.prefab",
-      "sha256": "08c65e59ee7c5b365b72439103b6798573465a35f2ef00631f0bbf22e05346b7"
+      "sha256": "a24e9ac48de985b155506ad1e2ab46347a3b934575de7c7468678c4316e4e537"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/DuelReplay/DuelReplayLibraryPart.prefab",
