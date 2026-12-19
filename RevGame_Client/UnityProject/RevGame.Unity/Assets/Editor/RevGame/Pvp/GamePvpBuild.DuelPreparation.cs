@@ -144,13 +144,12 @@ namespace RevGame.Editor
             }
         }
 
-        // 两席用相同鸦鸦立绘，通过朝向、席位色和编号区别。加载页另外预留进度条。
+        // 两席都保留鸦鸦立绘的原始朝向，通过席位色和编号区别。加载页另外预留进度条。
         private static DuelPrepSeatView BuildPrepSeat(RectTransform layout, bool white, bool loading, Font font, Sprite sprite)
         {
             // 两页共用同一组脚底位置，日月分居左右，倒计时区域保持留白。
             float x = white ? .775f : .225f;
             RectTransform seat = PrepAt(white ? "whiteSeat" : "blackSeat", layout, x, .5f, 540, 1000);
-            var facing = new Vector3(white ? 1 : -1, 1, 1);
             PrepImage(PrepAt("sigil", seat, .5f, .17f, 410, 68), "DuelSigil", Color.white);
             RectTransform portraitRect = PrepAt("portrait", seat, .5f, .149f, 486, SelectYayaPortraitSize);
             portraitRect.pivot = new Vector2(.5f, 0);
@@ -158,7 +157,7 @@ namespace RevGame.Editor
             portrait.sprite = sprite;
             portrait.preserveAspect = true;
             portrait.raycastTarget = false;
-            portraitRect.localScale = facing;
+            portraitRect.localScale = Vector3.one;
             float badgeY = .855f;
             PrepImage(PrepAt("seatBadge", seat, .5f, badgeY, 425, 68), white ? "DuelPlate" : "DuelButton", Color.white, true);
             var player = PrepText(seat, "player", white ? "2P · 白方  /  白方棋友" : "1P · 黑方  /  你",
