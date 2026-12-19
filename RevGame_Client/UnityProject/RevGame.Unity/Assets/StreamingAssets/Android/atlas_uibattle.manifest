@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2752395910
+CRC: 3224930043
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 96839bbf09bb598872c0bcf3291638cd
+    Hash: 334be4e43e690569a9e49ca9a0471823
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 96839bbf09bb598872c0bcf3291638cd
+    Hash: 334be4e43e690569a9e49ca9a0471823
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -78,6 +78,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Hint.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_278.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_muted_270.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpScoreConfirm.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_link.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_board.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_442.png
@@ -109,6 +110,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_302.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Auto.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Local_Press.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpScoreResume.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Reconnect.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Peer_Busy.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Observatory.png
@@ -132,9 +134,10 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Hide.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_jade_270.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_326.png
-- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_check.png
+- Assets/GameRes/Art/UI/PvpMenu/PvpScorePlate.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_LAN.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_check.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_user.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Whale.png
 Dependencies: []
