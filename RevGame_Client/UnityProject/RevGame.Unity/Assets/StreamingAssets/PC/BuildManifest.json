@@ -1,10 +1,10 @@
 ﻿{
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-19 19:48:14",
+  "buildTime": "2026-12-19 20:02:27",
   "integrityVersion": 1,
-  "mainSha256": "53b0d46dbee618cbf6e0ca89d3af2c0795e4db53b669dc27dd702a10ee82d43d",
-  "mainManifestSha256": "0194aa6c8ec3b546a87a3b7e3e4c7678f82b7510ce3a2f746f69b051f440b962",
+  "mainSha256": "73a19758eea2b0434ed05f1b7b2a59974b8f72ad7c7b624b141b13d87b6e4083",
+  "mainManifestSha256": "5ed55fb02c0701d7ff64c9eddc6bb6dab4da5b8656889315b4e907306ed5fd91",
   "bundles": [
     { "name": "atlas_boardstatus", "size": 277850, "hash": "8fff080015d02bb71395f9e86b1c8918", "sha256": "8d692cf62d4f354c384d0f56f3465db9187f08f8b5d5fabf7bcbebe2fd4e15fc", "manifestSha256": "4ce9452981e5a0de85cc66bba84ecf0c92b8976b3e28bce3a7c19a559c9656f4" },
     { "name": "atlas_bosschapter01frames", "size": 884881, "hash": "9f56b026222d9cd32b5a0e823f4f9420", "sha256": "57f6f60a977030ad9d9b7a706f083e72835acce5b96d79a5351f483c1c530cf0", "manifestSha256": "c196cb58c112a8cf9679560871b63d7af957a97cf44af98f40921451e65d4696" },
@@ -22,7 +22,7 @@
     { "name": "atlas_cottagelivingatlas", "size": 773697, "hash": "496b1f988e9d6a58337bf124307a4c57", "sha256": "44ce7afa41e00890be580f76a67345faaae73e24fcaad777f2b6967430564368", "manifestSha256": "c8af7ffa2a3b65d242393b671310fe47a93338f0808f29d19d7c2b7183b0feae" },
     { "name": "atlas_cottagemagicpovatlas", "size": 762840, "hash": "de4e108fd2e3a5f6345393e8a13bc02f", "sha256": "844b09c993d42d0acaebaa4b5e738245ded34e801130fb8204d1c2e854fe3862", "manifestSha256": "0609b8cce43bd70fb8c0fd01a511a7344d11adbd0e4e7edcfe8634c0b8f18617" },
     { "name": "atlas_duelhud", "size": 785954, "hash": "76232328dffbe7c8ccc2fef4296c2aff", "sha256": "b527785e6c952842cc89db398d2241bc0e04d0ece5045228b39456eb2790275b", "manifestSha256": "2a07c82dafeea62773d0312ae56a00701f1027defa0b44e9d559b535016ad4ac" },
-    { "name": "atlas_duelprep", "size": 914572, "hash": "dcbe4bf30eb349b1fd9328206625b31f", "sha256": "9c8e95f68db7db718b563abb75bf06d9a80b4d13d755c4b2625c936a5daa6831", "manifestSha256": "63f0999307a824aba182056e6992b45121cbd3dc3b42ee41bd2a3d2deb58efd4" },
+    { "name": "atlas_duelprep", "size": 444489, "hash": "7ab33e90ace44e3890b0d3e0d3213203", "sha256": "47e61e4d4b1b04a1a6af807e40e1cc45f10a9e5bf1d3e99d05143ab8c58a1481", "manifestSha256": "ec4cd8581504ac2e2383201ad579d1bd485b8a203adcfba0a79e15bda495684d" },
     { "name": "atlas_duelreplay", "size": 337122, "hash": "bcd0090b07efccd56387d3f62ac530f1", "sha256": "c97aaec6da9aaefe68ca7de13a628a3a9ab2f7f4d6cce0c4c89f5d8a048a8612", "manifestSha256": "15302b690f7e69eb597ca03aff1efa4538dcc60548b7b116a490c96cb4b9c83e" },
     { "name": "atlas_endlesscardarrow", "size": 28333, "hash": "291c8423bd0e9fabef5344bf64165bdb", "sha256": "b7bc09107c08608c8f96ef9ed29ce8ba5cdda7b6143ca5159a8ce621efae09ca", "manifestSha256": "ee8739f826835a75e401b5ecce29a79370ece801101a7dea322cf1627bd341eb" },
     { "name": "atlas_endlesshearteye", "size": 13477, "hash": "ad8aa584543c19058433b924d84bde99", "sha256": "ec486819bd6adf4b7483bcaee472944b4b8bc250bdcb60c32345d6394ab6c740", "manifestSha256": "72968b7c1f2684881a62e91f0964072592fdc78fa2968360d578d7d0c7e90359" },
