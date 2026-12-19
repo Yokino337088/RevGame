@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-18 14:45:16",
+  "buildTime": "2026-12-19 11:59:41",
   "integrityVersion": 1,
-  "mainSha256": "732024b2410562bdb60d28fba198c575a3d295e566e40da695d601e5a23e1835",
-  "mainManifestSha256": "88ec157cc921ef94b15e819738a07edfef335c15ef5c746c9d3843577fbb887c",
+  "mainSha256": "dfb97d4fe01ce4e38732cd530769ecc8b342847cb84c22711ab06d8b1b3176c9",
+  "mainManifestSha256": "57796b7468ad172b2827ab95070d692a086bdd1406c3c56b0e86bfd3b54cc7d5",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -113,17 +113,17 @@
     },
     {
       "name": "atlas_duelhud",
-      "size": 787300,
-      "hash": "9757452f2651b95adb5fd679c566c0b2",
-      "sha256": "9dd2e9409a887a4077c151206edce8f944195391b2ab244dfe8c791d52809adb",
-      "manifestSha256": "1132279c3c33f55a8c79d3ecc8d2574bcec0568a5bc160d7ea6c393b95686ec6"
+      "size": 787439,
+      "hash": "02a6ab744e7d27c22acb39a5b59954e4",
+      "sha256": "8fbc4602b95fbdc07d456323c5bbc1abf7953f0026a8df4d37dd093cfbe53116",
+      "manifestSha256": "8c87e48d809b4992e6c816ad3dffc7c5ce8c1bf1003dd08ba0967148da4961f8"
     },
     {
       "name": "atlas_duelprep",
-      "size": 911187,
-      "hash": "cb0345e9c33d08218fe23c14b75ecdc8",
-      "sha256": "ea13d68938385f32b6ac007032c99528c4c9564fd6fc6ef2563e2c4c9b197cd9",
-      "manifestSha256": "2eb518132b0382eb4f6df91a6da35efc21a4a383fb57bdcb572ddcb47d096c9e"
+      "size": 914671,
+      "hash": "edd224c65a33e6335505e07247e07e12",
+      "sha256": "dafe60485ad463eef032ef892de14b1dc0041db65e65c9297a9d8b505d29af88",
+      "manifestSha256": "63831260f9766ea56a7d012b5177805a9fd63f1c09634311e17e816d6d7f5f9f"
     },
     {
       "name": "atlas_duelreplay",
@@ -246,10 +246,10 @@
     },
     {
       "name": "atlas_uibattle",
-      "size": 2076313,
-      "hash": "f43889efd5b9606f2679479c82abd09a",
-      "sha256": "57d35f7c120441fe545aeb6de0ab854e68d771bbf1d6f05c64cc84f61ee4e2c8",
-      "manifestSha256": "a07e50c65fdad16b05cc1451ba204d05c368b1fa2395e35c547c8aae43232a46"
+      "size": 2048452,
+      "hash": "41f0d4f11bbfb0df2a7f798d282a6afa",
+      "sha256": "ced7f18024a2bff471be6bfc0b596134d69917840f9faecca013d7ddc0ee6a5a",
+      "manifestSha256": "60031b88915410dc81bf40d12cb1a863af621f01197239b3846df42248ebe4dd"
     },
     {
       "name": "atlas_uichapterreward",
@@ -638,10 +638,10 @@
     },
     {
       "name": "font_cjk",
-      "size": 834034,
-      "hash": "351010b893417289857caddb702793a5",
-      "sha256": "8a85beaecd573a657a01b287aa26fac79e06861e01a895fce2570cc59a2684ef",
-      "manifestSha256": "61f05b1885fb088eacd79c912f759da53c547c25c429c1695100bbea9a631ccb"
+      "size": 847097,
+      "hash": "65d84185b0785c36fe62047554cc4d58",
+      "sha256": "54c495f4c9ab00b42faee3aa86828c9c4a87e6d721b74234ea5031666c73655c",
+      "manifestSha256": "3b3b582e8fb891a0e71f7eda18c80c7edc442964c88c0f507e42e7f007feaacb"
     },
     {
       "name": "gal_story_yaya_days_together",
@@ -778,10 +778,10 @@
     },
     {
       "name": "ui_pvp",
-      "size": 52886,
-      "hash": "beab2dca274c9dfd31ae5368a0c4c698",
-      "sha256": "e978c989e975a52efa0b3ead620a69410df9a1671e2cfec9a213172e054a6cda",
-      "manifestSha256": "2e35e8fff5e8bb80be298b007191cfc62ac3cb1af1cdb53a14309d33b0cda21a"
+      "size": 52944,
+      "hash": "50315cd3a8e2a446e6cd33c955f8bc27",
+      "sha256": "5a1ed0064013619d03652289a638c8c8847753cc5734dcaa8776dbcf3fc65f06",
+      "manifestSha256": "9889a58fed3ce569e4d0e09d3d609fef76bd92f8ef20079fdc5716602bd729a6"
     },
     {
       "name": "ui_pvp_duelhud",
@@ -882,6 +882,6 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "6a4c8f9caab7997e3c2ed09a284db037df4ac443f3979384bb21af5f8329ca51",
-  "revGameGeneratedSha256": "93cbcd3da1cb07d267b70c96fb7afd59d9dd0e8a29982ed8e46a7383433a7a7b"
+  "revGameResourceInput": "2cdbba2eae6bfa11472f982f6401a1b07da5b7428e09bf38bc5cf38dfd40aa7e",
+  "revGameGeneratedSha256": "2543bd34bd31c12bf8c345ca20befafba9adf4398f09bf877c9d110bd097a3c1"
 }
