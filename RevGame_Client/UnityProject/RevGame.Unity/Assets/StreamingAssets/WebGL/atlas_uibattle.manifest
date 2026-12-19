@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 654173445
+CRC: 3825300207
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 4892661ab1ee318baeadf32c1c2a3bce
+    Hash: 5d79343677b7936528206953fa042d6e
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 4892661ab1ee318baeadf32c1c2a3bce
+    Hash: 5d79343677b7936528206953fa042d6e
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -27,6 +27,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/MatchScore.png
 - Assets/GameRes/Art/UI/PvpMenu/MatchInvite.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Show.png
+- Assets/GameRes/Art/UI/BattleHud/JadeHudPaper.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Flag.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_358.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_326_Down.png
@@ -35,12 +36,13 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_246_Down.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server_Press.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_248.png
+- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_CapturesLight.png
+- Assets/GameRes/Art/UI/BattleHud/JadeHudPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_356_Down.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Valley.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Menu.png
-- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_CapturesLight.png
-- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Header_Tray.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Seat_Turn.png
+- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Header_Tray.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_438.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Server.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server.png
@@ -49,7 +51,6 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_210.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Field_768_active.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_ClockLow.png
-- Assets/GameRes/Art/UI/UI_Game_imgMobilityBK.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Bot_Press.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_272_Down.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Rule.png
@@ -122,18 +123,19 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Rate_Cursor.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Rate_Dark.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_swap.png
-- Assets/GameRes/Art/UI/UI_Pvp_imgBK.png
+- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Stone_White.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_LAN.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Wait.png
-- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Stone_White.png
+- Assets/GameRes/Art/UI/BattleHud/JadeHudFill.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Back.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Stone_Black.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Agent.png
-- Assets/GameRes/Art/UI/UI_Game_imgEnemyMobility.png
+- Assets/GameRes/Art/UI/BattleHud/JadeHudTrack.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Switch_off.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Hide.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_jade_270.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_326.png
+- Assets/GameRes/Art/UI/BattleHud/JadeHudCheck.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpScorePlate.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_LAN.png
