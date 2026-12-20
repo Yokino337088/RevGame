@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="180" height="128" viewBox="0 0 180 128" stroke-linejoin="round" stroke-linecap="round">
+<defs><radialGradient id="darkGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#5d817b" stop-opacity="1"/>
+<stop offset="0.500" stop-color="#224444" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#102e34" stop-opacity="1"/>
+</radialGradient>
+<radialGradient id="whiteGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#ffffff" stop-opacity="1"/>
+<stop offset="0.500" stop-color="#fffbe6" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#ecd8ab" stop-opacity="1"/>
+</radialGradient></defs>
+<ellipse cx="68" cy="61" rx="48" ry="43.68" fill="#235046" stroke="none" stroke-width="1" opacity="0.22"/><ellipse cx="66" cy="56" rx="48" ry="43.68" fill="url(#darkGo)" stroke="#173739" stroke-width="1.4" opacity="1"/><ellipse cx="52.08" cy="36.8" rx="12.96" ry="6.720000000000001" fill="#fff" stroke="none" stroke-width="1" opacity="0.35"/><ellipse cx="121" cy="81" rx="42" ry="38.22" fill="#235046" stroke="none" stroke-width="1" opacity="0.22"/><ellipse cx="119" cy="76" rx="42" ry="38.22" fill="url(#whiteGo)" stroke="#b7915b" stroke-width="1.4" opacity="1"/><ellipse cx="106.82" cy="59.2" rx="11.34" ry="5.880000000000001" fill="#fff" stroke="none" stroke-width="1" opacity="0.9"/><g transform="translate(136 26) rotate(0) scale(1.38)" opacity="1"><path d="M0-13 C1-4 3-2 10 0 C3 2 1 4 0 13 C-1 4-3 2-10 0 C-3-2-1-4 0-13Z" fill="#bf8839" stroke="none" stroke-width="1" opacity="1"/></g></svg>

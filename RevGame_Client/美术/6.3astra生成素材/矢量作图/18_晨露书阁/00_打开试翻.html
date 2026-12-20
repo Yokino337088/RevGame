@@ -1,0 +1,237 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>晨露书阁 · 书册试翻</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#275d56,#102e30);color:#fffbe7;font-family:"Microsoft YaHei",sans-serif;display:flex;min-height:100dvh;flex-direction:column;justify-content:center;align-items:center}header,footer{width:min(96vw,1580px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;padding:10px 0}strong{font-size:17px;letter-spacing:3px;color:#f3da9f}small{font-size:13px;color:#cee5d9}header span{margin:auto}button{font:inherit;font-size:14px;padding:8px 15px;border:1px solid #85bfae;color:#ebf6eb;background:#26534e;border-radius:24px;cursor:pointer}button:disabled{opacity:.36;cursor:default}button:not(:disabled):hover{background:#427768}button[aria-pressed=true]{color:#133d37;background:#fffae8;border-color:#ead19b}main{position:relative;width:min(100vw,calc((100dvh - 132px)*16/9));aspect-ratio:16/9}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer;user-select:none;border-radius:8px;box-shadow:0 12px 45px #00191680}#msg{position:absolute;bottom:19%;left:50%;transform:translateX(-50%);background:#10483ff2;border:1px solid #ecd18b;color:#fffdef;border-radius:18px;padding:10px 18px;max-width:80%;text-align:center;pointer-events:none}#info{font-size:14px;min-width:124px;text-align:center}.gap{margin-left:10px}button:focus-visible,canvas:focus-visible{outline:3px solid #ffd36c;outline-offset:3px} @media(max-width:900px),(max-height:610px){header,footer{padding:5px;gap:5px}button{font-size:12px;padding:6px 10px}strong,small,header span{display:none}main{width:min(100vw,calc((100dvh - 92px)*16/9))}#info{font-size:12px;min-width:70px}#msg{font-size:12px}}
+</style></head><body>
+<header><strong>✦ 晨露书阁</strong><button id="proj">项目开源</button><button id="mem">与鸦鸦的点滴</button><span></span><button id="locked">未解锁页</button><button id="newPage">收录提示</button><button id="slow">慢放</button><button id="loop">自动演示</button></header>
+<main><canvas width="1920" height="1080" tabindex="0" aria-label="点封面翻开。拖动左右书角或使用方向键翻页，Esc 合书。"></canvas><div id="msg" role="status">正在铺开书页…</div></main>
+<footer><button id="prev">← 上一页</button><div id="info" aria-live="polite"></div><button id="next">下一页 →</button><button id="cover">合上书</button><small class="gap">拖动纸角 · 方向键翻页 · Esc 合书 · 仅作动效选审，不访问网络</small></footer>
+<script>
+'use strict'
+const files=["01_项目开源_封面","02_项目开源_总览","03_项目开源_作者的话","04_与鸦鸦的点滴_封面","05_回忆_星落小径","06_回忆_青藤村","07_回忆_镜湖","08_回忆_迷雾沼泽","09_回忆_寒星原","10_回忆_象牙金神殿","11_回忆_未解锁","12_回忆_收录提示"], $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),c=canvas.getContext('2d',{alpha:false})
+const imgs=[],cache=new Map, W=1920,H=1080,spine=960,topY=98,height=863,pageW=811
+let mode=0,page=0,open=false,busy=false,slow=false,auto=false,special=0,drag=null,hover='',pressed='',loaded=false,loopTimer,toastTimer,token=0
+const dirs=['01_设计稿/','03_PNG素材/01_书本/','03_PNG素材/04_翻页效果/']
+const paths=files.map(f=>dirs[0]+f+'.png').concat(['ReadingRoom','OpeningPaper','BookCover_Project','BookCover_Memory'].map(f=>dirs[1]+f+'.png'),['Twinkle','Petal','Leaf','Dust'].map(f=>dirs[2]+f+'.png'))
+// 只预载当前书和相邻一页。离线读取本目录中的设计图，反馈不触发游戏操作。
+function get(i){
+ if(cache.has(i))return cache.get(i)
+ let pic=new Image()
+ pic.src=paths[i]
+ const ready=pic.decode().then(()=>{imgs[i]=pic;return pic}).catch(e=>{msg('请从完整的美术目录打开预览，缺少 '+paths[i],0);throw e})
+ cache.set(i,ready)
+ return ready
+}
+const count=()=>mode?6:2,coverIndex=()=>mode?3:0,idx=i=>mode?4+i:1+i,current=()=>special||idx(page)
+const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+function msg(text,time=1500){clearTimeout(toastTimer);$('msg').textContent=text;$('msg').hidden=!text;if(time)toastTimer=setTimeout(()=>$('msg').hidden=true,time)}
+function flag(id,on){$(id).setAttribute('aria-pressed',on?'true':'false')}
+function ui(){
+ flag('proj',!mode);flag('mem',mode);flag('slow',slow);flag('loop',auto);flag('locked',special==10);flag('newPage',special==11)
+ $('prev').disabled=!open||page===0||busy;$('next').disabled=busy||open&&page===count()-1
+ $('next').textContent=open?'下一页 →':'翻开 →';$('cover').disabled=!open||busy
+ $('info').textContent=open?(page+1)+' / '+count():'封面'
+ $('loop').textContent=auto?'停止演示':'自动演示'
+}
+function paint(i,a=1){if(!imgs[i])return;c.globalAlpha=clamp(a);c.drawImage(imgs[i],0,0,W,H);c.globalAlpha=1}
+function rest(){hover='';paint(open?current():coverIndex());ui()}
+function preload(){[page-1,page,page+1].filter(i=>i>=0&&i<count()).forEach(i=>get(idx(i)))}
+function stop(){clearTimeout(loopTimer);auto=false;ui()}
+async function choose(m,preview=0,automatic=false){
+ if(!automatic)stop()
+ const t=++token;mode=m;page=preview===10?3:preview===11?2:0;special=preview;open=!!preview;drag=null;busy=true;msg('');ui()
+ await Promise.all([get(coverIndex()),get(current()),get(12),get(13),get(14+m),...([16,17,18,19].map(get))])
+ if(token!==t)return
+ busy=false;loaded=true;rest();preload();if(auto)schedule()
+}
+// 翻动的是纸张，书签、导航、标题另做淡出和淡入。不能让同一张按钮跟随两张纸同时出现。
+const bare=new Map()
+function pageArt(i){
+ if(i===13)return imgs[13]
+ if(bare.has(i))return bare.get(i)
+ if(bare.size>3)bare.delete(bare.keys().next().value)
+ const art=document.createElement('canvas')
+ art.width=W;art.height=H
+ let ctx=art.getContext('2d');ctx.drawImage(imgs[i],0,0)
+ ctx.drawImage(imgs[13],0,0,W,172,0,0,W,172)
+ ctx.drawImage(imgs[13],0,858,W,222,0,858,W,222)
+ // 书签固定在封底，不随活动纸页复制。
+ ctx.drawImage(imgs[13],1140,901,220,60,1385,901,220,60)
+ bare.set(i,art)
+ return art
+}
+// 书脊固定，沿纸面弧长积分转角，每一条带按当前法线选择正反面和受光量。
+function leaf(front,back,p,dir,tilt){
+ const s=Math.sin(Math.PI*p),N=124,theta=p*Math.PI,orient=dir
+ const frontPic=pageArt(front),backPic=pageArt(back)
+ const shape=(t)=>{
+  const bend=.89*s,angle=theta+bend*(.58-1.16*t)
+  const proj=bend<.00001?t*Math.cos(theta):(Math.sin(theta+.58*bend)-Math.sin(angle))/(1.16*bend)
+  const z=bend<.00001?t*Math.sin(theta):(Math.cos(angle)-Math.cos(theta+.58*bend))/(1.16*bend)
+  const y=tilt*s*t*66
+  return [spine+orient*pageW*proj,topY-z*49+y,height+z*98,angle,z]
+ }
+ let points=Array.from({length:N+1},(_,i)=>shape(i/N)),last=points[N],edge=last[0]
+ let low=Math.min(...points.map(v=>v[0])),high=Math.max(...points.map(v=>v[0]))
+ // 纸边后的投影在纸张抬高时变宽。
+ c.save();c.beginPath();c.rect(145,topY,1630,height);c.clip()
+ let size=12+158*s
+ const shadow=c.createLinearGradient(edge-size,0,edge+size,0)
+ shadow.addColorStop(0,'rgba(46,48,25,0)');shadow.addColorStop(.5,'rgba(46,48,25,'+.36*s+')');shadow.addColorStop(1,'rgba(46,48,25,0)')
+ c.fillStyle=shadow;c.fillRect(edge-size,topY,2*size,height);c.restore()
+ // 由内向外绘制连续采样，压住条带之间的亚像素间隙。
+ for(let i=0;i<N;i++){
+  const a=points[i],b=points[i+1],dx=b[0]-a[0],face=dx*dir>=0
+  if(Math.abs(dx)<.02)continue
+  const source=face?frontPic:backPic,step=pageW/N,sign=face?dir:-dir
+  const sx=spine+(sign>0?i*step:-(i+1)*step)
+  const x=Math.min(a[0],b[0]),y=(a[1]+b[1])/2,h=(a[2]+b[2])/2,w=Math.abs(dx)
+  c.drawImage(source,Math.max(0,sx-.35),topY,step+.7,height,x-.45,y,w+.9,h)
+ }
+ c.save();c.beginPath();c.moveTo(spine,topY)
+ for(let a of points)c.lineTo(a[0],a[1])
+ for(let a of points.slice().reverse())c.lineTo(a[0],a[1]+a[2])
+ c.closePath();c.clip()
+ let grad=c.createLinearGradient(low,0,high+.1,0)
+ let stops=(edge>spine)?[0,.37,.7,.89,1]:[1,.89,.7,.37,0]
+ const lights=['rgba(55,51,36,.23)','rgba(69,56,28,.13)','rgba(255,253,225,.08)','rgba(255,240,183,.28)','rgba(72,51,26,.24)']
+ stops.forEach((n,i)=>grad.addColorStop(n,lights[i]))
+ c.globalAlpha=s;c.fillStyle=grad;c.fillRect(0,0,W,H);c.restore()
+ c.save();c.strokeStyle='rgba(255,242,192,'+(.94*s)+')';c.lineWidth=4;c.beginPath();c.moveTo(edge,last[1]);c.lineTo(edge,last[1]+last[2]);c.stroke();c.restore()
+}
+function turn(from,to,p,dir=1,tilt=.18){
+ if(p<=0||p>=1){paint(p<=0?from:to);return}
+ c.drawImage(pageArt(from),0,0)
+ c.save();c.beginPath();c.rect(dir===1?spine:0,0,spine,H);c.clip();c.drawImage(pageArt(to),0,0);c.restore()
+ leaf(from,to,p,dir,tilt)
+ // 跨页信息区只在纸页接近平放时出现，避免中缝切断标题。
+ const left=1-ease(p/.12),right=ease((p-.88)/.12)
+ if(left>0)paint(from,left)
+ if(right>0)paint(to,right)
+ motes(p,dir)
+}
+// 页角附近的短促星点与花瓣。固定轨迹支持反向拖页与回弹。
+function motes(p,dir=1){
+ if(p<=0||p>=1)return
+ for(let j=0;j<13;j++){
+  const t=clamp((p-(j%4)*.055)/.83),a=Math.sin(t*Math.PI)
+  if(a<.01)continue
+  const x=spine+dir*(718-1070*t+Math.sin(j*28+t*3)*127),y=900-(j%5)*146-135*t+40*Math.cos(13*j+t*4)
+  let l=(j%4===0?31:20)*(1+.4*Math.sin(j))*a
+  c.save();c.translate(x,y);c.rotate(t*2+j);c.globalAlpha=a*.78;c.drawImage(imgs[j%5===0?17:j%7===0?18:16],-l/2,-l/2,l,l);c.restore()
+ }
+}
+// 书脊由合书位置移到屏幕中线，封面先立起，再向左展开；四张空白书页接续翻动。
+function opening(p,which,first){
+ if(p<=0){paint(which?3:0);return}
+ if(p>=1){paint(first);return}
+ const a=ease((p-.034)/.385),angle=Math.PI*a,s=Math.sin(angle)
+ const baseX=526+434*a,edge=Math.cos(angle)
+ paint(12)
+ c.drawImage(imgs[13],960,40,880,1000,baseX,55-15*a,840+40*a,952+48*a)
+ if(edge>0){
+  c.drawImage(imgs[which?3:0],526,63,840,940,baseX,63-26*s,840*edge,940+52*s)
+ }else if(edge<0){
+  c.drawImage(imgs[13],80,40,880,1000,baseX+880*edge,40-26*s,-880*edge,1000+52*s)
+ }
+ if(p<.15)paint(which?3:0,1-ease(p/.15))
+ if(a>.90)paint(13,ease((a-.90)/.10))
+ if(p>.35){
+  for(let j=0;j<4;j++){
+   const t=clamp((p-.35-.086*j)/.26)
+   if(t>0&&t<1)leaf(13,13,ease(t),1,.12-j*.055)
+  }
+ }
+ if(p>.78)paint(first,ease((p-.78)/.22))
+ motes(p)
+}
+function animate(ms,draw,end){
+ const t=token;let start
+ busy=true;ui()
+ function tick(now){
+  if(t!==token)return
+  if(start==null)start=now
+  const s=clamp((now-start)/(ms*(slow?2.5:1)))
+  draw(s)
+  if(s>=1){busy=false;end();rest();preload();schedule()}else requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick)
+}
+async function flipBook(){
+ if(busy||!loaded)return
+ const t=token,m=mode,f=current(),closing=open
+ busy=true;ui();await get(f);if(t!==token)return
+ animate(910,p=>opening(closing?1-p:p,m,f),()=>{open=!closing;if(!open){page=0;special=0;if(auto){mode=1-mode;get(coverIndex());get(idx(0))}}})
+}
+async function go(dir,start=0,tilt=.22,commit=true){
+ if(busy||!loaded)return
+ if(!open){if(dir===1)flipBook();return}
+ const dest=page+dir,f=current(),t=token
+ if(dest<0||dest>=count()){rest();return}
+ busy=true;ui();await get(idx(dest));if(t!==token)return
+ const ms=commit?(mode?740:530)*(1-start)+(mode?220:200)*start:mode?290:270
+ animate(ms,p=>turn(f,idx(dest),start+((commit?1:0)-start)*ease(p),dir,tilt),()=>{if(commit){page=dest;special=0}})
+}
+function schedule(){clearTimeout(loopTimer);if(!auto||busy)return
+ loopTimer=setTimeout(()=>{if(!open)flipBook();else if(page<count()-1)go(1);else{flipBook()}},open?1850:950)
+}
+function coords(e){const a=canvas.getBoundingClientRect();return [(e.clientX-a.left)*W/a.width,(e.clientY-a.top)*H/a.height]}
+function hit(x,y){
+ if(!open)return 'open'
+ if(x>1448&&x<1630&&y>96&&y<168)return 'close'
+ if(y>853&&y<966&&x<450&&page>0)return 'prev'
+ if(y>853&&y<966&&x>1470&&page<count()-1)return 'next'
+ if(!mode&&!page&&x>=1094&&x<=1654){
+  if(y>406&&y<480)return x<1365?'repo':'copy'
+  if(y>755&&y<830)return x<1365?'qq':'number'
+ }
+ if(special===10&&y>570&&y<698&&x>773&&x<1147)return 'challenge'
+ return ''
+}
+function run(k){
+ if(k=='open'||k=='close')flipBook()
+ else if(k==='next'||k==='prev')go(k==='next'?1:-1)
+ else if(k)msg(({repo:'仓库预览 · github.com/Yokino337088/RevGame',qq:'群号预览 · 1130932807',copy:'复制地址 · 仅演示反馈',number:'复制群号 · 仅演示反馈',challenge:'选稿预览 · 不跳转至关卡'})[k])
+}
+const spots={close:[1455,102,168,60],prev:[250,871,190,66],next:[1480,871,190,66],repo:[1094,407,264,72],copy:[1390,407,264,72],qq:[1094,756,264,72],number:[1390,756,264,72],challenge:[803,590,314,74]}
+function glow(key,down=false){paint(open?current():coverIndex());if(!spots[key])return
+ const [x,y,w,h]=spots[key];c.save();c.fillStyle=down?'#13473d47':'#fff9cc35';c.beginPath();c.roundRect(x+4,y+3,w-8,h-10,22);c.fill();c.restore()
+}
+canvas.onpointerdown=e=>{
+ if(!loaded||busy||drag)return
+ stop();const [x,y]=coords(e),k=hit(x,y),dir=x>spine?1:-1
+ const active=(mode?Math.abs(x/W-.5)>.07:Math.abs(x/W-.5)>=.25)&&page+dir>=0&&page+dir<count()
+ if(!active&&!k)return
+ canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x,y,k,dir,slide:open&&active&&['','next','prev'].includes(k),p:0,tilt:(.5-y/H)*.65}
+ if(k)glow(k,true)
+}
+canvas.onpointermove=e=>{
+ if(!loaded||busy)return
+ const [x,y]=coords(e)
+ if(!drag){const k=hit(x,y);if(k!==hover){hover=k;glow(k)}canvas.style.cursor=k?'pointer':'grab';return}
+ if(drag.id!==e.pointerId||!drag.slide)return
+ drag.p=clamp((drag.x-x)*drag.dir/W/.72)
+ if(imgs[idx(page+drag.dir)])turn(current(),idx(page+drag.dir),drag.p,drag.dir,drag.tilt)
+}
+function release(e,cancel){
+ if(!drag||e.pointerId!==drag.id)return
+ let d=drag;drag=null;hover='';const [x,y]=coords(e)
+ if(d.slide&&d.p>.005)go(d.dir,d.p,d.tilt,!cancel&&d.p>=.32)
+ else if(!cancel&&d.k&&d.k===hit(x,y)){rest();run(d.k)}
+ else if(!cancel&&!d.k&&d.slide&&(x<220||x>1700)&&Math.abs(x-d.x)<12)go(d.dir)
+ else rest()
+}
+canvas.onpointerup=e=>release(e,false);canvas.onpointercancel=e=>release(e,true)
+canvas.onpointerleave=()=>{if(!busy&&!drag&&loaded){hover='';rest()}}
+$('proj').onclick=()=>choose(0);$('mem').onclick=()=>choose(1)
+$('locked').onclick=()=>choose(1,10);$('newPage').onclick=()=>choose(1,11)
+$('slow').onclick=()=>{slow=!slow;ui()}
+$('loop').onclick=()=>{if(auto)stop();else{auto=true;get(mode?0:3);ui();schedule()}}
+for(const key of ['next','prev','cover'])$(key).onclick=()=>{stop();run(key==='cover'?'close':key)}
+window.onkeydown=e=>{if(busy||!loaded||drag)return
+ if(e.key==='Escape'&&open){stop();flipBook()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){stop();go(e.key==='ArrowLeft'?-1:1)}
+}
+choose(location.hash==='#memory'?1:0)
+</script></body></html>
