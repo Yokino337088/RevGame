@@ -116,6 +116,14 @@ namespace Revolution
             }
         }
 
+        /// <summary>按帧号读回共享预算。宿主未开窗或已切换帧时明确标为缺测，不能借用邻帧结果。</summary>
+        internal void ReadFrame(int frame, out int steps, out double spentMs)
+        {
+            bool current = _open && frame == _frame;
+            steps = current ? Steps : -1;
+            spentMs = current ? SpentMs : -1;
+        }
+
         /// <summary>宿主停止时拒绝旧请求。下一次开窗会清空统计，不会继续运行上一局的任务。</summary>
         public void Close()
         {

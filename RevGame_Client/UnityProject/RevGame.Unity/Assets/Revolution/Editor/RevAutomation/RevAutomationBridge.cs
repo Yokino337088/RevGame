@@ -52,7 +52,22 @@ namespace Revolution.Editor
         private static RevAutomationRequest _active;
         private static RevAutomationScenario _scenario;
         private static RevAutomationOperation _operation;
+        /// <summary>下一次端点发布时刻。普通心跳间隔仍为一秒。</summary>
         private static double _heartbeat;
+        /// <summary>每个脚本域一条写入通道，重载时必须先停止旧通道。</summary>
+        private static readonly RevEndpointPublisher Publisher = new RevEndpointPublisher();
+        /// <summary>缓存进程标识，避免每秒创建一个未释放的 Process 包装对象。</summary>
+        private static readonly int ProcessId = ReadProcessId();
+
+        /// <summary>同一脚本域不会更换进程。</summary>
+        private static int ReadProcessId()
+        {
+            using (var process = Process.GetCurrentProcess())
+            {
+                return process.Id;
+            }
+        }
+
         private static double _poll;
         /// <summary>窗口订阅变化时让下一次 Editor Update 立即公布状态。</summary>
         internal static void ActivityChanged() => _heartbeat = 0;
@@ -138,6 +153,7 @@ namespace Revolution.Editor
             }
             Directory.CreateDirectory(Inbox);
             RevAutomationActivity.RecoverAbandoned(RevMCPWindow.ActivityQueue);
+            AssemblyReloadEvents.beforeAssemblyReload += Publisher.Stop;
             AssemblyReloadEvents.beforeAssemblyReload += RevAutomationActivity.StopRecording;
             EditorApplication.quitting += RevAutomationActivity.StopRecording;
             EditorApplication.update += Update;
@@ -387,12 +403,14 @@ namespace Revolution.Editor
                 {
                     TickObservers();
                 }
-                if (now >= _heartbeat)
+                if (!_quitting && now >= _heartbeat)
                 {
                     _heartbeat = now + 1;
-                    WriteJson(Path.Combine(Root, "endpoint.json"), new RevAutomationEndpoint
+                    // 只在主线程访问 Unity。传给后台的是已经冻结的文本，不携带场景对象或请求引用。
+                    long started = Stopwatch.GetTimestamp();
+                    var endpoint = new RevAutomationEndpoint
                     {
-                        pid = Process.GetCurrentProcess().Id, sessionId = Session, domainId = DomainId, project = Path.GetFullPath("."),
+                        pid = ProcessId, sessionId = Session, domainId = DomainId, project = Path.GetFullPath("."),
                         unityVersion = Application.unityVersion, heartbeatUnix = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d,
                         playing = EditorApplication.isPlaying, compiling = EditorApplication.isCompiling,
                         paused = EditorApplication.isPaused, updating = EditorApplication.isUpdating,
@@ -402,7 +420,8 @@ namespace Revolution.Editor
                         activityGeneration = RevAutomationActivity.RecordingGeneration,
                         runtimeCatalogRevision = EditorApplication.isPlaying ? RevRuntimeAutomation.CatalogRevision : null,
                         memoryRequired = !Application.isBatchMode
-                    });
+                    };
+                    Publisher.Publish(Path.Combine(Root, "endpoint.json"), JsonUtility.ToJson(endpoint, true), started);
                 }
                 if (_active != null)
                 {
@@ -569,6 +588,7 @@ namespace Revolution.Editor
         private static void OnQuit()
         {
             _quitting = true;
+            Publisher.Stop();
             StopObservations();
             if (_active != null) { Complete(false, "EditorQuit", "编辑器退出，操作未完成", null); }
             string endpoint = Path.Combine(Root, "endpoint.json");

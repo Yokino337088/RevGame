@@ -91,6 +91,11 @@ namespace Revolution
                 return;
             }
 #endif
+#if UNITY_EDITOR
+            // 只读桥接层计数，不通过本指令写端点或启动采集窗口。
+            RevGM.Register("性能/编辑器心跳", "查看心跳入队与上次后台写盘耗时、合并及失败数",
+                _ => RevAutomationJson.Write(RevFrameBudget.HeartbeatState()));
+#endif
             RevGM.Register("性能/帧归因开始", "短窗采集主线程。基线跳过区段，可另开分配与原生引擎计时。",
                 args => RevAutomationJson.Write(RevFrameBudget.Begin(args.Int(0, 60), args.Int(1, 12), args.Bool(2), args.Bool(3), args.Bool(4), null)),
                 RevGMArg.Int("帧数", 60), RevGMArg.Int("预热帧", 12), RevGMArg.Bool("基线"), RevGMArg.Bool("托管分配"), RevGMArg.Bool("原生计时"));

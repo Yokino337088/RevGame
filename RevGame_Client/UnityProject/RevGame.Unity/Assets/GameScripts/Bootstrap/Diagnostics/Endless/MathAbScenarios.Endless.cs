@@ -37,6 +37,23 @@ namespace RevGame.Bootstrap
                 throw new InvalidOperationException("无尽对照开打前须清掉已有选中提示");
             }
 
+            arena.SetVolleyReference(run.ReferenceFx);
+            try
+            {
+                yield return MeasureEndless(run, service, arena, match);
+            }
+            finally
+            {
+                if (arena != null)
+                {
+                    arena.SetVolleyReference(false);
+                }
+            }
+        }
+
+        /// <summary>让同一份正式棋阵、选择输入和时间窗同时用于两种特效路径。</summary>
+        private static IEnumerator MeasureEndless(MathAbRun run, EndlessService service, EndlessArena arena, EndlessRun match)
+        {
             // 固定阵的盾战开局落在 (1,4)。记录身份，避免采样点把后来占格的棋子误认成原来的盾战。
             var shieldPos = new BoardPos(1, 4);
             int shieldId = service.Board.GetPiece(shieldPos)?.Id ?? 0;
@@ -107,6 +124,7 @@ namespace RevGame.Bootstrap
 
             // 指纹和汇总放在计时窗外。保留落点、击杀与受击回执等数值以定位规则差异。
             ulong fingerprint = EndlessAbFingerprint(service);
+            run.RecordRule(arena.VolleyReceipt());
             run.RecordRule($"预排|采用={service.ReusedMarchSlots - reusedBefore}|失效={service.InvalidMarchSlots - invalidBefore}");
             run.RecordRule(FormattableString.Invariant(
                 $"endless seed={match.seed} formation={match.formation} initialHorde={EndlessEnemyLoad} fixedSteps={EndlessEndStep} logicSeconds={match.seconds:F3} shieldAtInput={shieldPos.X},{shieldPos.Y} hints={hints} heart={match.heart:R} kills={match.kills} invaderKills={match.invaderKills} score={match.score} level={match.level} random={match.random} units={service.Units.Count} liveHorde={service.HordeCount()} impacts={service.ImpactSerial} damageReceipts={service.DamageSerial} state={fingerprint:x16}"));

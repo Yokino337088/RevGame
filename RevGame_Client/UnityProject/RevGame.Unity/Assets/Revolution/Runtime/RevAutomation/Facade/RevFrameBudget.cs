@@ -56,6 +56,43 @@ namespace Revolution
             }
         }
 
+#if UNITY_EDITOR
+        /// <summary>心跳采集和入队耗时，只在 Editor 主线程更新。</summary>
+        private static long _heartbeatCapture;
+        /// <summary>后台上一次写操作的耗时。它可以与游戏并行，绝不累加到当前主线程。</summary>
+        private static long _heartbeatWrite;
+        /// <summary>本域提交的快照数。</summary>
+        private static int _published;
+        /// <summary>上次开窗时桥接层已完成的写入数。</summary>
+        private static int _committed;
+        /// <summary>等待写盘时被新快照取代的心跳数。</summary>
+        private static int _merged;
+        /// <summary>写者已上报的失败次数。</summary>
+        private static int _failed;
+
+        /// <summary>只接受主线程发布的数字。后台上次完成值和本次捕获分别保留，不读取文件或保存敏感字段。</summary>
+        public static void RecordHeartbeat(long capture, long write, int committed, int merged, int failed)
+        {
+            _heartbeatCapture = capture;
+            _heartbeatWrite = write;
+            _published++;
+            _committed = committed;
+            _merged = merged;
+            _failed = failed;
+        }
+
+        /// <summary>按需返回编辑器本域累计结果。后台状态在下一次心跳上报，首次写入前无耗时。</summary>
+        internal static object HeartbeatState()
+        {
+            return new Dictionary<string, object>
+            {
+                ["published"] = _published, ["committed"] = _committed, ["merged"] = _merged, ["failed"] = _failed,
+                ["mainMs"] = _published == 0 ? -1 : Milliseconds(_heartbeatCapture),
+                ["previousWorkerMs"] = _heartbeatWrite == 0 ? -1 : Milliseconds(_heartbeatWrite)
+            };
+        }
+#endif
+
         /// <summary>给主线程上的一段同步工作计时。name 应为稳定的常量，不在调用时拼接字符串。</summary>
         public static Scope Measure(RevFramePhase phase, string name)
         {

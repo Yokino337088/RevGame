@@ -41,6 +41,7 @@ namespace RevGame.Bootstrap
                 ["marchUsed"] = endless?.ReusedMarchSlots ?? 0, ["marchRejected"] = endless?.InvalidMarchSlots ?? 0
             };
 #if UNITY_EDITOR
+            result["volleyHeld"] = EndlessArena.HeldForCheck;
             var pvp = RevServices.Get<PvpService>();
             result["searchSlices"] = pvp?.SearchSlices ?? 0;
             result["peakMs"] = (pvp?.SearchPeakTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;
@@ -54,6 +55,8 @@ namespace RevGame.Bootstrap
         {
             RegisterPvpModeCommands();
 #if UNITY_EDITOR
+            RegisterCommand("性能/齐射画面对照", "在隔离无尽用三对真实弹道核对四个时刻的本体、拖尾、描边与独立退场",
+                _ => RevAutomationJson.Write(RevGame.View.BattleEffectView.CompareVolley()));
             RegisterCommand("性能/单核固定输入", "隔离会话测走位、整队、敌潮最近目标和九路建议，返回每次微秒及分配量",
                 _ => RevAutomationJson.Write(CpuWorkSamples.Measure()));
 #endif

@@ -1,5 +1,5 @@
 // RevFrameBudgetDriver.cs —— 仅在一次短窗内用早期 Update 对齐连续两帧。
-// 平时没有 MonoBehaviour、PlayerLoop 注入或常驻 Recorder。由 RevFrameBudget 维护单轮所有权。
+// 仅详细采样期间安装循环首尾探针。平时没有 MonoBehaviour、PlayerLoop 注入或常驻 Recorder。由 RevFrameBudget 维护单轮所有权。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
 using System;
 using System.Collections.Generic;
@@ -31,6 +31,9 @@ namespace Revolution
 
         /// <summary>仅测帧间隔的对照模式。</summary>
         private bool _baseline;
+
+        /// <summary>详细采样期间临时持有的循环边界，基线模式不安装。</summary>
+        private RevFrameLoopTrace _loop;
 
         /// <summary>实际可读的主线程托管分配计数。先在采样窗外验证平台确实会递增。</summary>
         private bool _allocatedSupported;
@@ -98,6 +101,10 @@ namespace Revolution
                 ["targetFrameRate"] = Application.targetFrameRate, ["vSyncCount"] = QualitySettings.vSyncCount
             };
             _deadline = Stopwatch.GetTimestamp() + 60 * Stopwatch.Frequency;
+            if (!baseline)
+            {
+                _loop = new RevFrameLoopTrace(frames);
+            }
         }
 
         /// <summary>部分 Mono/IL2CPP 版本可能不实现分配 API。只在预热前做一次有实际分配的能力探测。</summary>
@@ -173,6 +180,8 @@ namespace Revolution
 #endif
             if (_opened)
             {
+                // 两相邻 Update 之间只接受恰好一个循环尾和下一循环头，漏点时显示缺测。
+                _loop?.Record(Samples.Completed, _frame, now);
                 Samples.Close(frame, now, allocated);
                 if (Samples.Completed == Samples.Rows.Length)
                 {
@@ -190,6 +199,7 @@ namespace Revolution
             _native?.Advance(true);
             _opened = true;
             _frame = frame;
+            _loop?.Open(now);
             Samples.Open(frame, now, allocated);
         }
 
@@ -197,6 +207,7 @@ namespace Revolution
         internal void Close(string status)
         {
             _status = status;
+            _loop?.Dispose();
             Samples.Stop();
             _native?.Seal();
             RevFrameBudget.Seal(this);
@@ -209,6 +220,7 @@ namespace Revolution
         {
             if (_status == "running" && Samples != null)
             {
+                _loop?.Dispose();
                 _status = "cancelled";
                 Samples.Stop();
                 RevFrameBudget.Seal(this);
@@ -249,6 +261,11 @@ namespace Revolution
                     ["frame"] = row.Frame, ["ms"] = RevFrameBudget.Milliseconds(row.Elapsed)
                 }).ToArray(),
                 ["selected"] = Samples.Describe(rows[selected]), ["environment"] = _environment,
+                ["loopTiming"] = _loop?.Describe(selected),
+                ["windowWork"] = Samples.Summarize(),
+#if UNITY_EDITOR
+                ["editorHeartbeat"] = RevFrameBudget.HeartbeatState(),
+#endif
                 ["startScene"] = _startScene, ["endScene"] = _endScene, ["endFocused"] = _endFocused,
                 ["memory"] = new Dictionary<string, object>
                 {

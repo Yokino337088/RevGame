@@ -111,6 +111,97 @@ namespace RevGame.Endless
 
         /// <summary>特效挂点，缩放 1/1.15，见文件头说明。随竞技场一起复用，只创建一次。</summary>
         private Transform _fxRoot;
+        /// <summary>本局已从 RevPool 借到的待用槽，至多占用预热额度；离场统一交还。</summary>
+        private readonly BattleEffectView[] _standby = new BattleEffectView[MaxProjectiles];
+        /// <summary>待用栈的有效前缀，已播放的对象只属于活动集合。</summary>
+        private int _standbyCount;
+        /// <summary>缓存完成回调，避免每发临时生成一个委托。</summary>
+        private System.Func<BattleEffectView, bool> _keepEffect;
+        /// <summary>按同一轮命中回执、精确飞行时长共享进度；不绑定伤害逻辑。</summary>
+        private readonly BattleEffectView.FlightSet _flights = new BattleEffectView.FlightSet();
+        /// <summary>只有同步消费本批命中时才能合并飞行动画。冷资源到达仍单发播放。</summary>
+        private bool _readingVolley;
+        /// <summary>只在编辑器隔离对照中切换。恢复正式路径时不重播或补发正在飞行的箭。</summary>
+        private bool _referenceFx;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本局避免再次向共享池取用的次数。</summary>
+        private int _standbyHits;
+        /// <summary>同一轮读到的全部效果启动耗时，含同步交付，排除异步等待。</summary>
+        private long _launchTicks;
+        /// <summary>实际装配的反馈请求数。用作比较平均耗时的分母。</summary>
+        private int _launchCount;
+#endif
+
+        /// <summary>同一场景内接回已播完的原实例，保留父级和资源租约。容量不足时照常交回 RevPool。</summary>
+        private bool KeepEffect(BattleEffectView effect)
+        {
+            if (!_active || !_fxBegun || _referenceFx || _standbyCount >= _warmEffectCount ||
+                effect == null || !effect.gameObject.activeSelf)
+            {
+                return false;
+            }
+            effect.HideStandby();
+            _standby[_standbyCount++] = effect;
+#if UNITY_EDITOR
+            _heldForCheck++;
+#endif
+            return true;
+        }
+
+        /// <summary>先摘下槽位再复用。被外部销毁的对象不能挡住正常取池路径。</summary>
+        private BattleEffectView TakeStandby()
+        {
+            while (_standbyCount > 0)
+            {
+                var item = _standby[--_standbyCount];
+                _standby[_standbyCount] = null;
+#if UNITY_EDITOR
+                _heldForCheck--;
+#endif
+                if (item != null)
+                {
+                    return item;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>域关闭和开始原路径对照前，成对归还本局持有的所有备用对象。</summary>
+        private void ReleaseStandby()
+        {
+            while (_standbyCount > 0)
+            {
+                var item = TakeStandby();
+                if (item != null)
+                {
+                    RevPool.Return(item, 0);
+                }
+            }
+        }
+
+#if UNITY_EDITOR
+        /// <summary>所有存活竞技场当前占用的备用槽，返回大厅后必须为零。</summary>
+        private static int _heldForCheck;
+        /// <summary>供隔离测试确认离场后已归还本局借用。</summary>
+        internal static int HeldForCheck => _heldForCheck;
+
+        /// <summary>只在独立性能场景切换借用和时钟策略，其他预算、素材、伤害与排序不变。</summary>
+        internal void SetVolleyReference(bool reference)
+        {
+            _referenceFx = reference;
+            if (reference)
+            {
+                ReleaseStandby();
+            }
+        }
+
+        /// <summary>精确逻辑步终点的累计次数，避免窗口外截图时间不同导致多统计若干发。</summary>
+        internal string VolleyReceipt()
+        {
+            return System.FormattableString.Invariant($"齐射|申请={_launchCount}|耗时微秒={_launchTicks * 1000000d / System.Diagnostics.Stopwatch.Frequency:F2}|复用={_standbyHits}|合并={_flights.Shared}|弹道={_fxShown[0]}|近战={_fxShown[1]}|范围={_fxShown[2]}|伤害字={_fxShown[3]}|口号={_fxShown[4]}");
+        }
+#endif
+
         /// <summary>整备期间同时借出多个实例，避免反复预热同一个对象。退出和提前开战时全部归还。</summary>
         private readonly Component[] _warmFeedback = new Component[MaxProjectiles + MaxCorpses + MaxHordeBirths];
         /// <summary>先准备弹道，余下的槽位给敌人出生和溶解共用的棋子视图。</summary>
@@ -193,7 +284,15 @@ namespace RevGame.Endless
                 return true;
             }
             _warmFeedback[_warmHeld++] = item;
-            item.gameObject.SetActive(false);
+            if (item is BattleEffectView view && !_referenceFx)
+            {
+                // 预热时就隐藏所有绘制层，开战后无需再激活整棵对象树。
+                view.HideStandby();
+            }
+            else
+            {
+                item.gameObject.SetActive(false);
+            }
             if (_warmHeld >= _warmTarget)
             {
                 _warmTarget = 0;
@@ -207,6 +306,10 @@ namespace RevGame.Endless
         {
             Component effect = _warmFeedback[--_warmHeld];
             _warmFeedback[_warmHeld] = null;
+            if (effect is BattleEffectView view && KeepEffect(view))
+            {
+                return;
+            }
             if (effect != null)
             {
                 RevPool.Return(effect, 0);
@@ -297,6 +400,7 @@ namespace RevGame.Endless
                 _fxRoot.SetParent(transform, false);
                 _fxRoot.localScale = Vector3.one / Consts.CellSize;
                 _fxFinished = OnFxFinished;
+                _keepEffect = KeepEffect;
                 _arrangeText = ArrangeText;
                 _corpseFinished = OnCorpseFinished;
             }
@@ -388,14 +492,30 @@ namespace RevGame.Endless
                 // 服务重新开局会把序号清零；旧读数比它大时直接对齐，否则会一直“等”到序号追上来。
                 _impactRead = latest;
             }
-            int first = Mathf.Max(_impactRead + 1, latest - service.Impacts.Length + 1);
-            for (int serial = first; serial <= latest; serial++)
+            if (_impactRead == latest)
             {
-                EndlessImpact hit = service.Impacts[serial % service.Impacts.Length];
-                if (hit.serial == serial)
+                return;
+            }
+            _readingVolley = !_referenceFx;
+            if (_readingVolley)
+            {
+                _flights.Begin();
+            }
+            try
+            {
+                int first = Mathf.Max(_impactRead + 1, latest - service.Impacts.Length + 1);
+                for (int serial = first; serial <= latest; serial++)
                 {
-                    PlayImpact(service.Run, hit);
+                    EndlessImpact hit = service.Impacts[serial % service.Impacts.Length];
+                    if (hit.serial == serial)
+                    {
+                        PlayImpact(service.Run, hit);
+                    }
                 }
+            }
+            finally
+            {
+                _readingVolley = false;
             }
             _impactRead = latest;
         }
@@ -743,7 +863,15 @@ namespace RevGame.Endless
 #endif
             _pendingFx[(int)request.Kind]++;
             int generation = _fxGeneration;
-            if (GamePoolRequests.TryGetReady<BattleEffectView>(out BattleEffectView ready, _fxRoot))
+            BattleEffectView ready = _referenceFx ? null : TakeStandby();
+            if (ready != null)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                _standbyHits++;
+#endif
+                PresentFx(ready, request, generation);
+            }
+            else if (GamePoolRequests.TryGetReady<BattleEffectView>(out ready, _fxRoot))
             {
                 PresentFx(ready, request, generation);
             }
@@ -752,6 +880,8 @@ namespace RevGame.Endless
                 LoadFx(request, generation);
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _launchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - began;
+            _launchCount++;
             _interval.RecordSpawn(began);
 #endif
         }
@@ -783,12 +913,14 @@ namespace RevGame.Endless
                 return;
             }
             // 先登记再播放：极短弹道会在 Show 里立即结束并回调，回调要能找到并移除它。
+            effect.BindVolleyOwner(_referenceFx ? null : _keepEffect);
             _activeFx[(int)request.Kind].Add(effect);
             _fxShown[(int)request.Kind]++;
             switch (request.Kind)
             {
                 case FxKind.Projectile:
-                    effect.ShowProjectile(request.From, request.To, _fxFinished, request.Side, request.Piece);
+                    effect.StartFlight(request.From, request.To, _fxFinished, request.Side, request.Piece,
+                        _readingVolley ? _flights : null);
                     break;
                 case FxKind.Melee:
                     effect.ShowMelee(request.From, request.To, request.Piece, _fxFinished);
@@ -1168,6 +1300,11 @@ namespace RevGame.Endless
             }
             return new Dictionary<string, object>
             {
+                ["volleyShared"] = _flights.Shared, ["standbyCount"] = _standbyCount,
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                ["standbyHits"] = _standbyHits, ["launchCount"] = _launchCount,
+                ["launchMs"] = _launchTicks * 1000d / System.Diagnostics.Stopwatch.Frequency,
+#endif
                 ["fireCorrect"] = fireCorrect && _fireParametersCorrect, ["activeFire"] = fires, ["fireShown"] = _fireShown,
                 ["placementHints"] = PlacementHintCount,
                 ["ordinaryProjectileCapacity"] = OrdinaryProjectileCapacity(RevServices.Get<EndlessService>()?.Run?.lowEffects == true),
@@ -1192,8 +1329,17 @@ namespace RevGame.Endless
         private void ReleaseCombatFx()
         {
             _fxGeneration++;
-            ReturnWarmFeedback();
             _fxBegun = false;
+            _readingVolley = false;
+            _flights.Clear();
+            ReturnWarmFeedback();
+            ReleaseStandby();
+            _referenceFx = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _standbyHits = 0;
+            _launchTicks = 0;
+            _launchCount = 0;
+#endif
             for (int i = 0; i < _activeFx.Length; i++)
             {
                 // BattleEffectView 回池时 Kill(false)，不会触发完成回调，遍历中集合不会被修改。

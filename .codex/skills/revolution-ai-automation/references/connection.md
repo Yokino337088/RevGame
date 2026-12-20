@@ -29,3 +29,9 @@ Editor 模式可使用既有的 Automation 桥。HTTP 模式先在 Play 调用 E
 输入契约只接受明确的 JSON Schema 子集：type/properties/required/additionalProperties/items/enum、数值和长度边界。未知关键字拒绝注册。不要伪造未支持的 $ref/oneOf。query 只有无副作用才标 readOnly。
 
 外部 CLI/Python 从显式 `--external-manifest` 读取：绝对 executable、固定参数数组、cwd、inputSchema；Agent 参数走 UTF-8 JSON stdin，结果走 JSON stdout。用 Python 可执行文件运行 py，shell=False，不把模型输入拼接成命令。工具必须由项目信任并配置，不扫描任意脚本自动执行。完整示例在 `Revolution.RevMCP/examples/external-tools.example.json`。
+
+## 编辑器心跳与后台文件发布
+
+`endpoint.json` 是发现和状态提示。确认动作仍看 HTTP 的原请求回执。不要用文件修改时间宣布完成，也不要在等待期间改写端点。心跳由主线程读取 Unity 状态并生成独立文本，单写者在后台更新临时文件并原子替换。等待槽只保留最新一次，忙时允许合并。任务结果、凭据和不可丢的业务写入不得使用这条合并路径。
+
+运行时发现无参 GM `性能/编辑器心跳` 后检查同域的完成计数能否前进。上一笔后台耗时滞后发布，和主线程入队耗时分开看。域重载或退出先停止接单、唤醒退避、等待旧写者离开，再由新域发布。检测旧域、新域、进程会话和命令目录，连接断开只查询原 ID。遇到频繁重试，先核对文件权限与占用，不降低发现新鲜度和身份校验。更多诊断见[分开测主循环与心跳](../../revolution-performance/references/frame-budget.md)。

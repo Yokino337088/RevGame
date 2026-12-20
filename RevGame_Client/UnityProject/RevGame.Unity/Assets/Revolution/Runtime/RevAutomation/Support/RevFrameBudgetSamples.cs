@@ -212,6 +212,46 @@ namespace Revolution
             return result;
         }
 
+        /// <summary>封窗后才合并固定名称，每行的最大值按整帧独占时间计算。缺失或嵌套失配的帧单列。</summary>
+        internal object Summarize()
+        {
+            if (_segments == null)
+            {
+                return null;
+            }
+            int valid = 0;
+            var sums = new Dictionary<string, (long total, long peak, int frame, int calls)>();
+            var current = new Dictionary<string, long>();
+            foreach (Row row in Rows)
+            {
+                if (!row.Valid)
+                {
+                    continue;
+                }
+                valid++;
+                current.Clear();
+                for (int i = row.First; i < row.First + row.Count; i++)
+                {
+                    Segment segment = _segments[i];
+                    current.TryGetValue(segment.Name, out long ticks);
+                    ticks += segment.Self;
+                    current[segment.Name] = ticks;
+                    sums.TryGetValue(segment.Name, out var sum);
+                    sums[segment.Name] = (sum.total + segment.Self, Math.Max(ticks, sum.peak),
+                        ticks > sum.peak ? row.Frame : sum.frame, sum.calls + 1);
+                }
+            }
+            return new Dictionary<string, object>
+            {
+                ["validFrames"] = valid, ["invalidFrames"] = Rows.Length - valid,
+                ["markers"] = sums.OrderByDescending(pair => pair.Value.total).Select(pair => new Dictionary<string, object>
+                {
+                    ["name"] = pair.Key, ["calls"] = pair.Value.calls, ["totalMs"] = RevFrameBudget.Milliseconds(pair.Value.total),
+                    ["peakMs"] = RevFrameBudget.Milliseconds(pair.Value.peak), ["peakFrame"] = pair.Value.frame
+                }).ToArray()
+            };
+        }
+
         /// <summary>给每个类别返回相同分母的耗时和占比。</summary>
         private static object Share(long ticks, long frame) => new Dictionary<string, object>
         {

@@ -214,6 +214,27 @@ namespace RevGame.View
         [SerializeField] private TextMesh[] damageOutlines = new TextMesh[0];
         // 每个池对象只拥有一条动画。回池 Kill(false)：停止即可，不能强制完成再触发回池回调。
         private Tween _animation;
+        /// <summary>同一批等时弹道的共享时钟。临时脱离时只解除自己，不能 Kill 其他弹道。</summary>
+        private FlightClock _flight;
+        /// <summary>仅由本次借出者提供的续用入口。普通远征效果始终按原路径归池。</summary>
+        private System.Func<BattleEffectView, bool> _retain;
+
+        /// <summary>借用期间允许竞技场接回已播完的对象。冷回执和退场归池都会清掉该引用。</summary>
+        internal void BindVolleyOwner(System.Func<BattleEffectView, bool> retain)
+        {
+            _retain = retain;
+        }
+
+        /// <summary>休眠只隐藏根精灵、两层弹道和文字子树，绝不让上一笔数字留在屏幕上。</summary>
+        internal void HideStandby()
+        {
+            HideProjectileLayers();
+            spriteRenderer.enabled = false;
+            damageText.gameObject.SetActive(false);
+            IsFloatingText = IsAttackText = false;
+            _projection = null;
+        }
+
         // 当前借用这件池对象的BoardView回调；Finish先清字段再调用，回池后不能继续引用旧棋盘。
         private System.Action<BattleEffectView> _onFinished;
         // 当前动画统一进度0～1。DOTween只推进此值，位置/缩放/透明度由WriteAnimationProgress一起计算。
@@ -467,7 +488,7 @@ namespace RevGame.View
         {
             get
             {
-                return IsPatternActive || (_animation != null && _animation.IsActive());
+                return IsPatternActive || _flight != null || (_animation != null && _animation.IsActive());
             }
         }
         /// <summary>伤害只显示已结算数值；arrange在创建Tween前安排位置，避免动画下一帧把避让位置覆盖掉。</summary>
@@ -584,6 +605,13 @@ namespace RevGame.View
         /// <summary>只播放已发生攻击的轨迹；扩大弹头、附带短尾与发射脉冲，动画绝不再次造成伤害。</summary>
         public void ShowProjectile(Vector3 source, Vector3 target, System.Action<BattleEffectView> onFinished, GameSide targetSide = GameSide.Enemy, PieceKind sourceKind = PieceKind.Archer)
         {
+            StartFlight(source, target, onFinished, targetSide, sourceKind, null);
+        }
+
+        /// <summary>同步齐射仅替换进度来源。短距离、图集、三层材质和排序继续走同一份初始化。</summary>
+        internal void StartFlight(Vector3 source, Vector3 target, System.Action<BattleEffectView> onFinished,
+            GameSide targetSide, PieceKind sourceKind, FlightSet flights)
+        {
             ResetVisual(source, onFinished);
             Vector3 direction = target - source;
             float distance = direction.magnitude;
@@ -650,6 +678,11 @@ namespace RevGame.View
             _animationStart = source;
             _animationEnd = target;
             _animationScale = normalScale;
+            if (flights != null)
+            {
+                _flight = flights.Join(this, duration);
+                return;
+            }
             _animation = DOTween.To(_readProgress, _writeProgress, 1f, duration).SetEase(Ease.Linear).OnComplete(_finishAnimation);
         }
         /// <summary>从池预制体的配方里按职业取第一份正式弹道引用。没有匹配时交给调用方处理。</summary>
@@ -893,12 +926,19 @@ namespace RevGame.View
             _animation = null;
             System.Action<BattleEffectView> callback = _onFinished;
             _onFinished = null;
+            var retain = _retain;
+            _retain = null;
             callback?.Invoke(this);
-            RevPool.Return(this, 0);
+            if (retain == null || !retain(this))
+            {
+                RevPool.Return(this, 0);
+            }
         }
         // 先置空句柄再Kill(false)，停止旧动画但不强制完成；避免完成回调二次归池或误用被池复用的Tween。
         private void StopAnimation()
         {
+            // 已经超时或主动离开的成员由批次在下次更新时跳过。即使在同帧重借也不会驱动新效果。
+            _flight = null;
             Tween previous = _animation;
             _animation = null;
             previous?.Kill(false);
@@ -914,6 +954,7 @@ namespace RevGame.View
         // 保留字符串只省下一次相同字形的重建，不意味着该字仍在屏幕渲染。
         public void OnPoolReturn()
         {
+            _retain = null;
             _projection = null;
             StopAnimation();
             HideProjectileLayers();
