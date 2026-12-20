@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1667456997
+CRC: 3818814499
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 30563d2913ece7b5e01bcdcdc93850ea
+    Hash: 58571f9d373980e735cbf11ad62b0f4a
   TypeTreeHash:
     serializedVersion: 2
     Hash: 62fe6f203fe29321d633f2589750ae93
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 30563d2913ece7b5e01bcdcdc93850ea
+    Hash: 58571f9d373980e735cbf11ad62b0f4a
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -67,12 +67,15 @@ SerializeReferenceClassIdentifiers:
   ClassName: UnityEngine.UI.SpriteState
 Assets:
 - Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBookPanel.prefab
+- Assets/GameRes/UI/Panel/YayaMemories/Book/ProjectFront.png
 - Assets/GameRes/Material/UI/YayaMemories/BookPaper.mat
-- Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBook.asset
+- Assets/GameRes/UI/Panel/YayaMemories/Book/ProjectPaper.png
 - Assets/GameRes/UI/Panel/YayaMemories/Book/BookCover.png
+- Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBook.asset
 - Assets/GameRes/Material/UI/YayaMemories/BookCoverFace.mat
 - Assets/GameRes/UI/Panel/YayaMemories/Book/OpenBook.png
 - Assets/GameRes/Material/UI/YayaMemories/MemorySceneComposite.mat
+- Assets/GameRes/UI/Panel/YayaMemories/Book/ReadingRoom.png
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uiyayamemories
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

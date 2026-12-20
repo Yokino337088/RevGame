@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3639964416
+CRC: 4183779913
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 9dca6677c708dff21cad26634ba3fdef
+    Hash: 3f88d0e8392a76e34bcd61d84a149dd7
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 4700e99ac2a94f532dc6a7848e62e3c5
+    Hash: dd2f7f02dade3cec455ba4f8b759286a
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 9dca6677c708dff21cad26634ba3fdef
+    Hash: 3f88d0e8392a76e34bcd61d84a149dd7
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -35,9 +35,9 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 3245ec927659c4140ac4f8d17403cc18, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 585a5d6e509614e48913bbbb087d7390, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: cecd45845e4c7fd4b809e3cc1615aec9, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 585a5d6e509614e48913bbbb087d7390, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -73,7 +73,7 @@ Assets:
 - Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab
 - Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourceConfig.asset
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiprojectopensource"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_yaya_memories"
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiprojectopensource
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_yaya_memories

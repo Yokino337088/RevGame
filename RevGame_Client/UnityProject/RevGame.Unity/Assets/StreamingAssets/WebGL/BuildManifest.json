@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-20 09:54:57",
+  "buildTime": "2026-12-20 10:34:46",
   "integrityVersion": 1,
-  "mainSha256": "b863c5ee32e9d2cd75a7a4c1220b22599d58127f14e99ac98704f6e50d886991",
-  "mainManifestSha256": "3e7f2536b1ed3c1ba0e0dcf59d6008452026887b19208bba8d6e25d8908d341f",
+  "mainSha256": "a5136d8998c78540c9a805210fc40bbc3ba51ace1b44eab02aef25443e1514f2",
+  "mainManifestSha256": "aea6734191211334a4e968817838b83e4b29566e95d8dd5d82843dd57e4e619c",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -288,17 +288,17 @@
     },
     {
       "name": "atlas_uiprojectopensource",
-      "size": 218106,
-      "hash": "f8cba3c64b030829fa9aaf0feda95352",
-      "sha256": "d23dbd2aabb41c26cf173f18e420391898d1bf6db6b7a03daae4e75e5ee3a479",
-      "manifestSha256": "c4f2153e1b1f7d6797e03efcc0cd1d5e77998837636cb9ff791595e554c86339"
+      "size": 73795,
+      "hash": "1a0c35c8ee42fa5f2276fe645ed2ee96",
+      "sha256": "ceab29bf150343264714128d84166d6a4df845be51d1f69f75aed97b9175b05c",
+      "manifestSha256": "2e58fc88380fa427b344fe9f7d69b031e4314d64b125f6bdf195406c3e9c3e31"
     },
     {
       "name": "atlas_uiyayamemories",
-      "size": 194733,
-      "hash": "c1f5eeb932560de7787f4d9d2878fcff",
-      "sha256": "46df2170d3f18840aca607d1326739bf8b95387a335a54901a769bf615c1b4b7",
-      "manifestSha256": "944794cd96876fc05f196c54bd4c06814052191048cba7b30ada7354ad188699"
+      "size": 57577,
+      "hash": "eb04e4bfb89aa15bfb7fc7058ac336c4",
+      "sha256": "181495d3cbb1d6a00e0c3ee828d369517d320dccba8a31571b4ecd13bbbe4aaf",
+      "manifestSha256": "e9932eecd4a7898da9adc302caaa4f37d66ef4448e4cd6da06ba409bc279b10e"
     },
     {
       "name": "atlas_yayacombatexpressions",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 215688,
-      "hash": "843769d617ffa2e8f4bcd922faefb784",
-      "sha256": "bc4be4ab2922d0b12df4aebdb01f837853deb5531ea2b9ea36e34adef95b6115",
-      "manifestSha256": "48fbecf46fc1171e81d314fe41bb8d5d41e8116d24e81df8066b65dfc4121d98"
+      "size": 215551,
+      "hash": "be78cc79bbc2dd2deee50095956760ff",
+      "sha256": "78dd4501050c470e125d464870afac196f050cccab7073f566f91f035b881e1c",
+      "manifestSha256": "2ded76ba3ad88a9a6f221c3a458de89a6ec3301c7912134b681754b5a248878d"
     },
     {
       "name": "ui_chapters_shared",
@@ -771,10 +771,10 @@
     },
     {
       "name": "ui_project_open_source",
-      "size": 13899,
-      "hash": "4a2cfa57ddc976e99ad7d025c8ce1ed5",
-      "sha256": "16c58e509a7512d73dcb04e6d8264dfb72690a923ab2b7a6d5c86da2913869c7",
-      "manifestSha256": "4e6da68d8e2fd4cdd93771e30a7876680adc6040a1e82d9dd2561f2b9b17caf2"
+      "size": 16218,
+      "hash": "e725e61a2892d73b5a69420ba269742b",
+      "sha256": "f6af8f7e446be7f660f9bd6d6b86ccad80b4a9846cd5cf603ffe8725c130a8bb",
+      "manifestSha256": "81da419ff6c54a504e89fb9b9655eae3e491c77bdbf7a1e707072d199f9e36c0"
     },
     {
       "name": "ui_pvp",
@@ -827,10 +827,10 @@
     },
     {
       "name": "ui_yaya_memories",
-      "size": 7073841,
-      "hash": "ad0e2b3391273f3c4da57de634d05409",
-      "sha256": "bedd52da6f67f8699233391ea745f6ad2a13ea23eca9b75b73a1975aa8e80cab",
-      "manifestSha256": "1f502cf45c667d8f62f018f1b8a32b3e04360f6688ec1c529620157e3ffaaec2"
+      "size": 951654,
+      "hash": "0d07c34cb4fbffd742287e0086f1c97d",
+      "sha256": "f5c3c140118d583eccb1403bf50a11f1eb91f7e8de766684eb8089cb947e5fc8",
+      "manifestSha256": "f2143b85f5e31835313a5c032111f0c824e9cb13321b86d880d2467612fc9bfb"
     },
     {
       "name": "yaya_memories_chapter01",
@@ -882,6 +882,6 @@
       "manifestSha256": "6975ea356d3a258dcf00ba899ac498d287523b5b1e9dccb0334622e02003e813"
     }
   ],
-  "revGameResourceInput": "012be36601634843ef920e12d7581097818a8721cd2bf95bc9fa68e081d83133",
-  "revGameGeneratedSha256": "84137c0f6c073f14ab7116f7c72ce9a4fc5b12fe091d97a0340697532678d18d"
+  "revGameResourceInput": "4116d3fd2c9f4849235b43cd15198a394bd3c557efa4393625e6d9b82ccd51cd",
+  "revGameGeneratedSha256": "6b9bd3623a3e68e4c5e6791c52b31ed3033dec5d334194d5079d5296c68f8174"
 }
