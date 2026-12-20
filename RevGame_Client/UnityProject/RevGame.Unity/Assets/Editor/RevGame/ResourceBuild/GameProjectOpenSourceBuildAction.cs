@@ -51,6 +51,34 @@ namespace RevGame.Editor
                 });
         }
 
+        /// <summary>在编辑态装配项目书的微信赞助入口。</summary>
+        [RevAutomationAction("game.book.sponsor", Environment = "edit", Keys = new string[0], Description = "装配项目书赞助入口")]
+        public static object Sponsor(RevAutomationRequest request)
+        {
+            try
+            {
+                Type.GetType("RevGame.Editor.AbbeyBookBuild, Assembly-CSharp-Editor", true).GetMethod("BakeSponsor").Invoke(null, null);
+            }
+            catch (TargetInvocationException error)
+            {
+                throw new InvalidOperationException(error.InnerException?.ToString() ?? error.Message, error);
+            }
+            return new Result { text = "赞助入口已装配" };
+        }
+
+        /// <summary>从正式预制体渲染赞助弹层，检查原图和交互文字。</summary>
+        [RevAutomationAction("game.book.sponsor-preview", Environment = "edit", Keys = new string[0], Description = "预览赞助弹层")]
+        public static object SponsorPreview(RevAutomationRequest request)
+        {
+            return GameUiPreviewAutomation.CapturePrefab("Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab",
+                "Temp/Abbey/sponsor.png", 1920,1080,true, root =>
+                {
+                    root.transform.Find("Cover").gameObject.SetActive(false);
+                    root.transform.Find("CoverTitle").gameObject.SetActive(false);
+                    root.transform.Find("Sponsor").gameObject.SetActive(true);
+                });
+        }
+
         [Serializable]
         private sealed class Result
         {

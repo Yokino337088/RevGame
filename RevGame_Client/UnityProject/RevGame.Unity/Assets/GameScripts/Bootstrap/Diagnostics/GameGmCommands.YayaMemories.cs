@@ -44,6 +44,10 @@ namespace RevGame.Bootstrap
                 _ => ClickPlayerButton("YayaMemoryBookPanel/Cover/ReadBook"));
             RegisterCommand("RevGame/鸦鸦点滴/关闭", "点击封面右上角关闭并淡出",
                 _ => ClickPlayerButton("YayaMemoryBookPanel/Cover/ExitBook"));
+            RegisterCommand("RevGame/开源书/赞助", "打开微信赞助弹层",
+                _ => ClickPlayerButton("ProjectOpenSourcePanel/Pages/Overview/btnSponsor"));
+            RegisterCommand("RevGame/开源书/关闭赞助", "关闭赞助弹层",
+                _ => ClickPlayerButton("ProjectOpenSourcePanel/Sponsor/btnCloseSponsor"));
             RegisterCommand("RevGame/开源书/合上", "合上项目书并停在封面",
                 _ => ClickPlayerButton("ProjectOpenSourcePanel/Navigation/btnClose"));
             RegisterCommand("RevGame/开源书/重读", "重新翻开项目书",

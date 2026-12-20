@@ -160,6 +160,7 @@ namespace RevGame.UI
         /// <summary>停止阅读翻页后从当前开书进度倒放，逐页合拢后交回关闭回调。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
+            HideSponsor();
             if (_opening.Folded)
             {
                 _phase = Phase.Closing;
@@ -297,7 +298,7 @@ namespace RevGame.UI
         /// <summary>验证左键、阅读阶段和书角位置，再让本次指针独占拖页。</summary>
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (_phase != Phase.Idle || eventData.button != PointerEventData.InputButton.Left
+            if (transform.Find("Sponsor")?.gameObject.activeSelf == true || _phase != Phase.Idle || eventData.button != PointerEventData.InputButton.Left
                 || !PagePoint(eventData.pressPosition, eventData, out Vector2 uv)
                 || uv.y < 0f || uv.y > 1f || uv.x < 0f || uv.x > 1f)
             {
@@ -356,6 +357,23 @@ namespace RevGame.UI
                 _phase = Phase.Idle;
                 ShowPage();
             });
+        }
+
+        /// <summary>在总览页显示赞助弹层，保留当前书页。</summary>
+        [RevButtonClick("btnSponsor")]
+        private void ShowSponsor()
+        {
+            if (_phase == Phase.Idle && _page == 0)
+            {
+                transform.Find("Sponsor")?.gameObject.SetActive(true);
+            }
+        }
+
+        /// <summary>关闭赞助弹层并回到项目总览。</summary>
+        [RevButtonClick("btnCloseSponsor")]
+        private void HideSponsor()
+        {
+            transform.Find("Sponsor")?.gameObject.SetActive(false);
         }
 
         /// <summary>请求打开项目仓库的完整链接，走统一外链入口。</summary>

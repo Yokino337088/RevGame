@@ -184,6 +184,83 @@ namespace RevGame.Editor
             root.Find("Notice/Fill").GetComponent<Image>().color = Color.white;
         }
 
+        /// <summary>为正式项目书装配赞助按钮和弹层。</summary>
+        public static void BakeSponsor()
+        {
+            const string prefab = "Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab";
+            const string texture = Book + "WeChatSponsor.png";
+            File.Copy(Path.Combine(Application.dataPath, "../../../../docs/images/wechat-sponsor.png"), texture, true);
+            AssetDatabase.ImportAsset(texture, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(texture);
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.mipmapEnabled = false;
+            importer.filterMode = FilterMode.Point;
+            importer.SaveAndReimport();
+            var root = PrefabUtility.LoadPrefabContents(prefab);
+            try
+            {
+                var overview = root.transform.Find("Pages/Overview");
+                var template = overview.Find("btnCopyGroup");
+                if (overview.Find("btnSponsor") == null)
+                {
+                    UnityEngine.Object.Instantiate(template, overview, false).name = "btnSponsor";
+                }
+                Action(overview,"btnSponsor","Secondary","team",541,898,245,62,false);
+                overview.Find("btnSponsor").GetComponentInChildren<Text>().text = "赞助作者";
+                var layer = root.transform.Find("Sponsor");
+                if (layer == null)
+                {
+                    layer = new GameObject("Sponsor",typeof(RectTransform),typeof(Image)).transform;
+                    layer.SetParent(root.transform,false);
+                    var rect = (RectTransform)layer;
+                    rect.anchorMin = Vector2.zero;
+                    rect.anchorMax = Vector2.one;
+                    rect.offsetMin = rect.offsetMax = Vector2.zero;
+                    layer.GetComponent<Image>().color = new Color(.08f,.26f,.23f,.58f);
+                    new GameObject("Code",typeof(RectTransform),typeof(RawImage)).transform.SetParent(layer,false);
+                    UnityEngine.Object.Instantiate(overview.Find("RepositoryAddress"),layer,false).name = "Thanks";
+                    UnityEngine.Object.Instantiate(template,layer,false).name = "btnCloseSponsor";
+                }
+                layer.SetAsLastSibling();
+                // 纸面按弹层尺寸烘焙，保留细描边和圆角。
+                const string cardPath = Book + "SponsorCard.png";
+                File.Copy(Path.Combine(Application.dataPath, "../../../美术/6.3astra生成素材/矢量作图/18_晨露书阁/赞助卡/SponsorCard.png"), cardPath, true);
+                AssetDatabase.ImportAsset(cardPath, ImportAssetOptions.ForceSynchronousImport);
+                var cardImporter = (TextureImporter)AssetImporter.GetAtPath(cardPath);
+                cardImporter.alphaIsTransparency = true;
+                cardImporter.mipmapEnabled = false;
+                cardImporter.npotScale = TextureImporterNPOTScale.None;
+                cardImporter.SaveAndReimport();
+                if (layer.Find("Card") != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(layer.Find("Card").gameObject);
+                }
+                var card = new GameObject("Card", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+                card.transform.SetParent(layer, false);
+                card.transform.SetAsFirstSibling();
+                card.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(cardPath);
+                card.raycastTarget = false;
+                Place(card.transform, 960, 534, 722, 910);
+                var qr = layer.Find("Code").GetComponent<RawImage>();
+                qr.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texture);
+                qr.raycastTarget = false;
+                Place(qr.transform,960,532,501,501f*qr.texture.height/qr.texture.width);
+                Label(layer,"Thanks",960,142,590,58,36).text = "感谢各位同志的支持";
+                Action(layer,"btnCloseSponsor","Close","close",960,919,174,60,false);
+                layer.Find("btnCloseSponsor").GetComponentInChildren<Text>().text = "关闭";
+                layer.gameObject.SetActive(false);
+                if (PrefabUtility.SaveAsPrefabAsset(root,prefab)==null)
+                {
+                    throw new InvalidOperationException(prefab);
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>项目联系信息保持实时文本，按钮保留原点击路径。两侧各有独立正文栏。</summary>
         private static void StyleProject(Transform root)
         {

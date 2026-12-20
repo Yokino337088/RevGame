@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3299531437
+CRC: 996450143
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 230ba761e67f694e69814823beef0303
+    Hash: 921c8ee0d069987e49f9fdd490236c1e
   TypeTreeHash:
     serializedVersion: 2
     Hash: ce98e64ab3d485de470e8215c0110b8c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 230ba761e67f694e69814823beef0303
+    Hash: 921c8ee0d069987e49f9fdd490236c1e
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -42,4 +42,4 @@ Assets:
 - Assets/GameRes/Art/Boss/Chapter04_Assassin/Boss04_Assassin_Idle_08.png
 - Assets/GameRes/Art/Boss/Chapter04_Assassin/Boss04_Assassin_Idle_03.png
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/boss_showcase_masks
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/boss_showcase_masks"
