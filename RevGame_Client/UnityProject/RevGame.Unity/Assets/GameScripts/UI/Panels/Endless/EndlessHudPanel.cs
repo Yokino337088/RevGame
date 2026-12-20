@@ -55,6 +55,8 @@ namespace RevGame.Endless
         [RevBind("level/label")] private Text _level;
         /// <summary>经验条的填充图，渲染时按比例裁出纹理；旧版 AB 仍可按原来的宽度显示。</summary>
         [RevBind("xpTrack/xpFill")] private Image _xpFill;
+        /// <summary>白棋跟随当前显示的经验进度。旧资源包没有此节点，仍可单独显示填充。</summary>
+        private RectTransform _xpStone;
         /// <summary>现有预制体上的共用弹层节点。装配时把它交给节点级 Part。</summary>
         [RevBind("modal")] private GameObject _modal;
 
@@ -187,10 +189,11 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .15f, onDone, owner: this);
         }
-        /// <summary>绑定安全区、手牌和两套弹层。旧资源包未提供暂停插画时保留原来的暂停入口。</summary>
+        /// <summary>绑定安全区、经验白棋、手牌和两套弹层。旧资源包未提供暂停插画时保留原来的暂停入口。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "pause");
+            _xpStone = transform.Find("xpTrack/xpStone") as RectTransform;
             // 顶部状态和底部手牌分别使用对应安全边缘，中间棋盘与弹窗按设计框布局。
             RevGame.UI.GameMobileLayout.EnableBoardFrame(transform,
                 leftNodes: new[] { "level", "boss", "tip" },
@@ -928,7 +931,18 @@ namespace RevGame.Endless
             _xpTween = null;
         }
 
-        /// <summary>把经验百分比从左到右裁进固定槽位，已有九宫格资源仍按原矩形宽度推进。</summary>
+        /// <summary>水纹和白棋共用同一个缓动值。两端各保留 39 像素给装饰，经验值本身仍覆盖完整水面。</summary>
+        private void SetExperienceProgress(float value)
+        {
+            _xpFill.fillAmount = value;
+            if (_xpStone != null)
+            {
+                float x = Mathf.Clamp(12f + 744f * value, 39f, 729f);
+                _xpStone.anchoredPosition = new Vector2(x, -1f);
+            }
+        }
+
+        /// <summary>把经验百分比从左到右裁进固定槽位并带动白棋，已有九宫格资源仍按原矩形宽度推进。</summary>
         private void TweenExperience(float fraction)
         {
             _xpKilled ??= ClearXpTween;
@@ -943,7 +957,7 @@ namespace RevGame.Endless
             }
             _xpTween?.Kill(false);
             _readXp ??= () => _xpFill.fillAmount;
-            _writeXp ??= value => _xpFill.fillAmount = value;
+            _writeXp ??= SetExperienceProgress;
             _xpTween = DOTween.To(_readXp, _writeXp, fraction, .28f)
                 .SetEase(Ease.OutCubic).SetUpdate(true).OnKill(_xpKilled);
         }
@@ -1026,10 +1040,10 @@ namespace RevGame.Endless
             _heartTween?.Kill(false);
             _xpTween?.Kill(false);
             _bossTween?.Kill(false);
-            // 同一 HUD 可能重用。先清空经验条，再由新棋局第一次刷新落屏。
+            // 同一 HUD 可能重用。先清空经验条并将白棋归位，再由新棋局第一次刷新落屏。
             if (_xpFill.type == Image.Type.Filled)
             {
-                _xpFill.fillAmount = 0f;
+                SetExperienceProgress(0f);
             }
             RevUIAnim.Stop(_startBreath);
             _startBreath = RevUIAnimHandle.None;

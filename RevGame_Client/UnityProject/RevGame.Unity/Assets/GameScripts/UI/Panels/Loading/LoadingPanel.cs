@@ -61,12 +61,16 @@ namespace RevGame.UI
         private Image _progressTrack;
         /// <summary>Slider 填充图层，按进度裁切一部分固定宽度的图。</summary>
         private Image _progressFill;
+        /// <summary>新进度条的棋子游标，旧预制体没有此节点时只更新填充和文字。</summary>
+        private Image _progressStone;
         /// <summary>当前打开过程持有的图集租约，也用来识别过期的加载结果。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _progressAtlas;
         /// <summary>本次过场取得的底槽 Sprite 副本，和租约一并释放。</summary>
         private Sprite _packedTrack;
         /// <summary>本次过场取得的填充 Sprite 副本，和租约一并释放。</summary>
         private Sprite _packedFill;
+        /// <summary>棋子的图集副本，关闭面板时与填充一起回收。</summary>
+        private Sprite _packedStone;
 
         /// <summary>过场底图完全不透明时可停止大厅绘制，开始淡出后立即让下方场景重新参与渲染。</summary>
         internal bool IsOpaque => _cover != null && _cover.alpha >= 1f;
@@ -78,6 +82,7 @@ namespace RevGame.UI
             _cover = GetComponent<CanvasGroup>();
             _progressTrack = _progress.GetComponent<Image>();
             _progressFill = _progress.fillRect.GetComponent<Image>();
+            _progressStone = _progress.transform.Find("stone")?.GetComponent<Image>();
         }
 
         /// <summary>按预制体选择启用一层背景。旧包里没有新节点时仍由原漩涡承接全屏遮挡。</summary>
@@ -115,10 +120,14 @@ namespace RevGame.UI
             }
             // AB 首次打开可能早于 Sprite 自动绑定。先避开白块，已选背景继续提供遮挡。
             _progressTrack.enabled = _progressFill.enabled = false;
+            if (_progressStone != null)
+            {
+                _progressStone.enabled = false;
+            }
             LoadProgressArtAsync(onDone).Forget();
         }
 
-        /// <summary>显式取到图集像素后一次赋给两张图。资源失败时百分比和原有遮挡流程仍可用。</summary>
+        /// <summary>用同一份图集绑定底槽、填充和可选的棋子。资源失败时百分比和原有遮挡流程仍可用。</summary>
         private async RevTask LoadProgressArtAsync(Action onDone)
         {
             GameSpriteAtlasService.ScopedAtlasLease lease = null;
@@ -137,6 +146,12 @@ namespace RevGame.UI
                 _progressTrack.overrideSprite = _packedTrack;
                 _progressFill.overrideSprite = _packedFill;
                 _progressTrack.enabled = _progressFill.enabled = true;
+                if (_progressStone != null && _progressStone.sprite != null)
+                {
+                    _packedStone = lease.GetPackedSprite(_progressStone.sprite.name);
+                    _progressStone.overrideSprite = _packedStone;
+                    _progressStone.enabled = true;
+                }
             }
             catch (Exception error)
             {
@@ -193,11 +208,18 @@ namespace RevGame.UI
             SetDisplayed(Mathf.MoveTowards(_displayed, _targetProgress, speed * Time.unscaledDeltaTime));
         }
 
-        /// <summary>用同一个显示值驱动 Slider 和百分比，只在跨过整数时更新文字。</summary>
+        /// <summary>用同一个显示值驱动填充、棋子和百分比，只在跨过整数时更新文字。</summary>
         private void SetDisplayed(float value)
         {
             _displayed = value;
             _progress.SetValueWithoutNotify(value);
+            if (_progressStone != null)
+            {
+                // 以底槽左上角为原点跟随填充前缘，两端留出装饰空间，不让棋子压住边框。
+                float x = Mathf.Clamp(42f + 684f * value, 88f, 680f);
+                float scale = _progressTrack.rectTransform.rect.width / 768f;
+                _progressStone.rectTransform.anchoredPosition = new Vector2(x, -59f) * scale;
+            }
             int percent = Mathf.FloorToInt(value * 100f);
             if (percent != _displayedPercent)
             {
@@ -257,6 +279,12 @@ namespace RevGame.UI
                 _progressFill.overrideSprite = null;
                 Destroy(_packedFill);
                 _packedFill = null;
+            }
+            if (_packedStone != null)
+            {
+                _progressStone.overrideSprite = null;
+                Destroy(_packedStone);
+                _packedStone = null;
             }
             _progressAtlas?.Dispose();
             _progressAtlas = null;

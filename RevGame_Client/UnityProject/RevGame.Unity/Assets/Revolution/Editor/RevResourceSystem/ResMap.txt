@@ -349,6 +349,7 @@ Art/UI/ChapterSelect/ChapterPortalPlate|ui_chapterselect|ChapterPortalPlate
 Art/UI/ChapterSelect/ChapterPreviews|atlas_uichapterselect|ChapterPreviews
 Art/UI/EndlessMenu/EndlessChoiceRow|atlas_endlessmenu|EndlessChoiceRow
 Art/UI/EndlessMenu/EndlessExperienceFill|atlas_endlessmenu|EndlessExperienceFill
+Art/UI/EndlessMenu/EndlessExperienceStone|atlas_endlessmenu|EndlessExperienceStone
 Art/UI/EndlessMenu/EndlessExperienceTrack|atlas_endlessmenu|EndlessExperienceTrack
 Art/UI/EndlessMenu/EndlessPause|atlas_endlessmenu|EndlessPause
 Art/UI/EndlessMenu/EndlessSanctuaryPlate|atlas_endlessmenu|EndlessSanctuaryPlate
@@ -441,6 +442,7 @@ Art/UI/Journey/JourneyName|atlas_uimenus|JourneyName
 Art/UI/Journey/JourneySkip|atlas_uimenus|JourneySkip
 Art/UI/Loading/LoadingPortalBackdrop|ui_loading|LoadingPortalBackdrop
 Art/UI/Loading/LoadingProgressFill|atlas_uiloading|LoadingProgressFill
+Art/UI/Loading/LoadingProgressStone|atlas_uiloading|LoadingProgressStone
 Art/UI/Loading/LoadingProgressTrack|atlas_uiloading|LoadingProgressTrack
 Art/UI/ProjectOpenSource/ProjectBookPrimary|atlas_uiprojectopensource|ProjectBookPrimary
 Art/UI/ProjectOpenSource/ProjectBookSecondary|atlas_uiprojectopensource|ProjectBookSecondary

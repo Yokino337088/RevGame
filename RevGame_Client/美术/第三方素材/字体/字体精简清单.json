@@ -2,7 +2,7 @@
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
   "outputSha256": "d5a87e05d7ea88799cfa4bb2227d8bf7027252a18bca5f31efd7f8df38cef811",
-  "inputDigest": "51ff6a2d6a5d1dfc17fe309b8d99c1e56347760f2e02c9bfa593b4ebccc2006c",
+  "inputDigest": "e10d6a3c38d7c60e6875ea051e5b0c59d2435dd9cee71fb0bc06325f7eb71050",
   "originalBytes": 17002248,
   "outputBytes": 921112,
   "characterCount": 2032,
@@ -2300,7 +2300,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab",
-      "sha256": "a88eee8089b7498299cbbe5cac90b5708e84ba46998525fa3417f6b1b33ac01e"
+      "sha256": "68951591acfd7e7d980ff9fb29256d8ab327f6dec2f62d3cd055d42fcd1b6e66"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab",
@@ -2316,7 +2316,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Loading/LoadingPanel.prefab",
-      "sha256": "006897314d0db377a978999543c19192f6bf844b50be26b2d2ec9114a05a3e1d"
+      "sha256": "04e5990f7759a845361666597b22a1d4fe6f7c906509113837469a8ba26ed2ba"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/PreparePanel.prefab",
@@ -3720,7 +3720,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessHudPanel.cs",
-      "sha256": "b2351b51363e8f95a6978177494b47d98f7f3fba8d53d200d59116d5ba8fa5a9"
+      "sha256": "dd9f3059a6ff924db8c930ad334231b5a8ca3a22f10c78dce81b622775683079"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Endless/EndlessHudPanel.Drag.cs",
@@ -3752,7 +3752,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Loading/LoadingPanel.cs",
-      "sha256": "3b066395bc43bd225e43ef9a2109a07782140f01492b4d9125ad9e70b7c437b9"
+      "sha256": "f988d5f45defe5933d36841022beaf10311379c0f9eb4c051d23711d45f58e1a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Lobby/AudioSettingsPanel.cs",

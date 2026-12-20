@@ -334,16 +334,17 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>沿用 Slider 控制进度。背景和填充共用等比缩放，Slider 只改变横向可见范围。</summary>
+        /// <summary>按进度条原稿装配底槽、填充和棋子，保留 Slider 对填充图的横向裁切。</summary>
         private static void ConfigureLoadingProgress(Transform root)
         {
             Sprite trackSprite = AssetDatabase.LoadAssetAtPath<Sprite>(LoadingArtPath + "LoadingProgressTrack.png");
             Sprite fillSprite = AssetDatabase.LoadAssetAtPath<Sprite>(LoadingArtPath + "LoadingProgressFill.png");
+            Sprite stoneSprite = AssetDatabase.LoadAssetAtPath<Sprite>(LoadingArtPath + "LoadingProgressStone.png");
             Image track = root.Find("progress")?.GetComponent<Image>();
             Image fill = root.Find("progress/fill")?.GetComponent<Image>();
             RectTransform percent = root.Find("percent") as RectTransform;
             Slider slider = track != null ? track.GetComponent<Slider>() : null;
-            if (trackSprite == null || fillSprite == null || slider == null || fill == null || percent == null)
+            if (trackSprite == null || fillSprite == null || stoneSprite == null || slider == null || fill == null || percent == null)
             {
                 throw new InvalidOperationException("加载面板缺少进度条 Sprite、Slider 或百分比节点");
             }
@@ -352,10 +353,9 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("加载进度条填充原画应完全位于底槽尺寸内");
             }
 
-            // 固定底槽的宽度按比例求高，留出边框对应的上下左右内边距。
-            float scale = LoadingTrackWidth / trackSprite.rect.width;
-            Vector2 trackSize = trackSprite.rect.size * scale;
-            Vector2 fillInset = (trackSize - fillSprite.rect.size * scale) * .5f;
+            // 使用 768×90 设计坐标，导入缩放或二倍图都不改变各层之间的相对位置。
+            float scale = LoadingTrackWidth / 768f;
+            Vector2 trackSize = new Vector2(LoadingTrackWidth, 90f * scale);
             track.sprite = trackSprite;
             track.color = Color.white;
             track.type = Image.Type.Simple;
@@ -374,11 +374,23 @@ namespace RevGame.Editor
             fill.fillAmount = 0f;
             fill.raycastTarget = false;
             Stretch(fill.rectTransform);
-            fill.rectTransform.offsetMin = fillInset;
-            fill.rectTransform.offsetMax = -fillInset;
+            // 原稿左上角为原点，填充从上方 48 到 70，转换成 Unity 下边距是 20。
+            fill.rectTransform.offsetMin = new Vector2(42f, 20f) * scale;
+            fill.rectTransform.offsetMax = new Vector2(-42f, -48f) * scale;
             slider.fillRect = fill.rectTransform;
             slider.direction = Slider.Direction.LeftToRight;
             slider.SetValueWithoutNotify(0f);
+
+            // 棋子覆盖在填充上方，以底槽左上角为锚点，由面板按当前显示进度更新。
+            Image stone = track.transform.Find("stone")?.GetComponent<Image>() ?? NewImage(track.transform, "stone", Color.white);
+            stone.sprite = stoneSprite;
+            stone.raycastTarget = false;
+            RectTransform cursor = stone.rectTransform;
+            cursor.SetAsLastSibling();
+            cursor.anchorMin = cursor.anchorMax = Vector2.up;
+            cursor.pivot = new Vector2(.5f, .5f);
+            cursor.sizeDelta = new Vector2(56f, 56f) * scale;
+            cursor.anchoredPosition = new Vector2(88f, -59f) * scale;
 
             // 百分比随新底槽高度向下留出间距，避免文字压到金边。
             percent.anchoredPosition = new Vector2(percent.anchoredPosition.x,
