@@ -57,6 +57,62 @@ namespace RevGame.Editor
             image.raycastTarget = raycast;
         }
 
+        /// <summary>无尽战斗控件独立存放，避免改动普通战斗、领主和弹窗共用的底板。</summary>
+        private const string HudArt = "EndlessMenu/Wheat/Wheat_Hud";
+
+        /// <summary>只导入审定的七张无字控件，暂停常态沿用原 GUID。导入完成后只保存无尽战斗面板。</summary>
+        public static void ImportEndlessHud()
+        {
+            const string source = "../../../美术/6.3astra生成素材/矢量作图/无尽模式/06_战斗HUD/03_PNG素材";
+            foreach (string key in new[] { "Level", "Status", "Track", "Fill", "Tutorial", "Pause", "Pause_Pressed" })
+            {
+                string name = key == "Pause" ? "EndlessMenu/EndlessPause" : HudArt + key;
+                string path = Art + name + ".png";
+                System.IO.File.Copy(System.IO.Path.Combine(Application.dataPath, source, key + ".png"), path, true);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                ImportHudSprite(name, key == "Fill" ? new Vector4(6, 0, 6, 0) : Vector4.zero);
+            }
+            Update("Endless/EndlessHudPanel", ApplyEndlessHud);
+        }
+
+        /// <summary>复用原有安全区、棋心动画和动态文本。整图移除旧流光，棋心填充按左右端帽切片。</summary>
+        internal static void ApplyEndlessHud(Transform root)
+        {
+            ApplyArt(root.Find("level").GetComponent<Image>(), HudArt + "Level", false);
+            ApplyArt(root.Find("top").GetComponent<Image>(), HudArt + "Status", false);
+            ApplyArt(root.Find("tip").GetComponent<Image>(), HudArt + "Tutorial", false);
+            var track = root.Find("top/heartTrack").GetComponent<Image>();
+            ApplyArt(track, HudArt + "Track", false);
+            track.rectTransform.anchorMin = new Vector2(38f / 716f, 16f / 96f);
+            track.rectTransform.anchorMax = new Vector2(678f / 716f, 34f / 96f);
+            var fill = track.transform.Find("heartFill").GetComponent<Image>();
+            ApplyArt(fill, HudArt + "Fill", false);
+            fill.type = Image.Type.Sliced;
+            // 动画直接写横向锚点，只收窄上下边距并让零血量时宽度归零。
+            fill.rectTransform.offsetMin = new Vector2(0, 2.5f);
+            fill.rectTransform.offsetMax = new Vector2(0, -2.5f);
+
+            var ink = new Color32(0x15, 0x4e, 0x45, 255);
+            root.Find("top/status").GetComponent<Text>().color = ink;
+            var tip = root.Find("tip/text").GetComponent<Text>();
+            tip.color = ink;
+            // 左侧四分之一留给书本和分隔线，长引导仍能缩小显示两行。
+            tip.rectTransform.anchorMin = new Vector2(.265f, .1f);
+            tip.rectTransform.anchorMax = new Vector2(.965f, .94f);
+            tip.resizeTextForBestFit = true;
+            tip.resizeTextMinSize = 16;
+            tip.resizeTextMaxSize = 24;
+
+            var pause = root.Find("pause").GetComponent<Button>();
+            ApplyArt(pause.image, "EndlessMenu/EndlessPause", true);
+            pause.transition = Selectable.Transition.SpriteSwap;
+            pause.spriteState = new SpriteState
+            {
+                pressedSprite = AssetDatabase.LoadAssetAtPath<Sprite>(Art + HudArt + "Pause_Pressed.png")
+                    ?? throw new InvalidOperationException("缺少暂停按下态")
+            };
+        }
+
         /// <summary>局部更新战斗和教学控件，按节点换图，避免牵连共用旧图的卡牌及其他模式。</summary>
         public static void ConfigureHudArt()
         {
@@ -73,10 +129,10 @@ namespace RevGame.Editor
             ImportHudSprite("BattleHud/JadeHudCheck", Vector4.zero);
             Update("Endless/EndlessHudPanel", root =>
             {
-                BindHud(root, paper, "top");
-                BindHud(root, dark, "boss", "banner", "tip", "boon", "level");
-                BindHud(root, track, "top/heartTrack", "boss/bossTrack");
-                BindHud(root, fill, "top/heartTrack/heartFill", "boss/bossTrack/bossFill");
+                ApplyEndlessHud(root);
+                BindHud(root, dark, "boss", "banner", "boon");
+                BindHud(root, track, "boss/bossTrack");
+                BindHud(root, fill, "boss/bossTrack/bossFill");
                 BindHud(root, button, "start");
                 root.Find("start/label").GetComponent<Text>().color = Ink;
                 BindHud(root, "Jade/Jade_Close", "modal/modalClose");

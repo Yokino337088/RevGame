@@ -9,6 +9,18 @@ namespace RevGame.Editor
     /// <summary>只公开固定无尽资产制作配方，不提供任意反射执行入口。</summary>
     public static class GameEndlessAutomation
     {
+        /// <summary>只更新局内战斗控件，原面板保存成功后再按真实引用收集图集。</summary>
+        [RevAutomationAction("game.endless.hud-art", Environment = "edit", Keys = new string[0],
+            Description = "导入晨光棋院无尽战斗控件并更新无尽菜单图集")]
+        public static object HudArt(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("ImportEndlessHud").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigureEndlessMenuAtlas();
+            AssetDatabase.SaveAssets();
+            return new Result { text = "无尽战斗控件已装配" };
+        }
+
         /// <summary>先写回无尽 HUD 的插画引用，再按预制体实际依赖收集图集成员。</summary>
         [RevAutomationAction("game.endless.pause-art", Environment = "edit", Keys = new string[0],
             Description = "从晨光棋院无字原图装配云庭沙漏暂停菜单，刷新无尽菜单图集")]

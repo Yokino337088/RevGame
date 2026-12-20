@@ -298,6 +298,7 @@ namespace RevGame.Editor
                 GameArcaneArtBuilder.StyleGeneratedPanel(root);
                 ConfigureModalArt(root.transform);
                 ConfigureExperienceBar(root.transform);
+                GameCombatUiBuild.ApplyEndlessHud(root.transform);
                 InstallCardDrag(root);
                 GameEndlessBackdropBuild.InstallCurtain(root);
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab");

@@ -1,9 +1,13 @@
 ---
 name: revgame-development
-description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括Android 首包无损压缩、APK 包体优化、首次启动缓存、本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
+description: 生成和替换 RevGame 晨光棋院风格的矢量 UI 素材、SVG、PNG 和设计稿。根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括Android 首包无损压缩、APK 包体优化、首次启动缓存、本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
 ---
 
 # RevGame 项目开发
+
+## 默认 UI 美术风格
+
+生成或替换 UI 素材时，先读[晨光棋院矢量 UI](references/vector-ui.md)，以 `RevGame_Client/美术/6.3astra生成素材/矢量作图/03_PNG素材` 及配套 SVG 为准。默认使用青绿与奶油白、圆角单描边、短高光和轻下沿，按用户指定路径交付可编辑 SVG、透明 PNG 和设计稿。用户明确指定的风格与交付范围优先。
 
 按[任务分级](../revolution-workflow/SKILL.md#按任务分级)选择范围。L0 只读查询，L1 局部修复，L2 标准功能，L3 复杂攻坚。按风险升级，分级不改变任何适用门禁。项目根约定管交付，本页管业务入口，专项技能管操作。已确认且未变化的规范同一会话只读一次。
 

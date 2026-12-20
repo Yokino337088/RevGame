@@ -20,6 +20,10 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 
 **云端只补缺少同版产物的平台。** GitHub Actions 的「RevGame 自动补齐三端资源包」按 `GameRes`、`GameShader` 及其目录 `.meta` 的版本复核入库包，复用验过的本机产物。其他平台缺包、损坏或落后时，从同一源码提交补齐，自动合验后由机器人回写本轮云端构建的产物。 [GameCI 交付流程](.codex/skills/revgame-development/references/gameci-build-delivery.md#gameres-推送后自动补齐三端-ab)
 
+## UI 素材默认风格与交付
+
+生成、补画或替换 UI 素材时，默认以 `RevGame_Client/美术/6.3astra生成素材/矢量作图/03_PNG素材` 和同级 `02_矢量源稿` 为美术基准。遵循[晨光棋院矢量 UI](.codex/skills/revgame-development/references/vector-ui.md)，先比对同类控件，再用矢量绘制青绿与奶油白、圆角单描边、短高光和轻下沿。按用户指定路径交付可编辑 SVG、烘焙透明 PNG 和设计稿，未指定路径时归入该矢量作图目录的对应模块。用户另指定风格、格式或路径时以本轮要求为准。要求拍板时先交稿，确认后再替换正式资源。
+
 ## 项目开发约定
 
 - 编写和修改 Unity 源码时，在原始 RevGame Git 工作区操作。需要英文路径时使用指向原工程的既有目录联接。
