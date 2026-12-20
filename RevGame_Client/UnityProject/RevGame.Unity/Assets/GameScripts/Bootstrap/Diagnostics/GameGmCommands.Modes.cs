@@ -53,6 +53,22 @@ namespace RevGame.Bootstrap
         /// <summary>登记对战、无尽和测试包诊断指令。所有名称由启动宿主统一注销。</summary>
         private static void RegisterModeCommands()
         {
+#if UNITY_EDITOR
+            RegisterCommand("性能/首战开始", "隔离大厅开始记录首击，布阵借用上限 -1 不限，停留帧数默认 0", args =>
+            {
+                if (!RevServices.GetRequired<StoryProgress>().IsIsolated || RevServices.GetRequired<GameFlow>().Screen != GameScreen.Home)
+                {
+                    throw new RevGMUsageException("仅限隔离大厅");
+                }
+                return OpeningTrace.Begin(args.Int(0, -1), args.Int(1, 0));
+            }, RevGMArg.Int("布阵上限", -1), RevGMArg.Int("停留帧", 0));
+            RegisterCommand("性能/首战结果", "查看加载、整备、交火前和首批实际耗时", _ => RevAutomationJson.Write(OpeningTrace.State()));
+            RegisterCommand("性能/首战清理", "取消首击记录并清除整备限制", _ =>
+            {
+                OpeningTrace.Reset();
+                return "cleared";
+            });
+#endif
             RegisterPvpModeCommands();
 #if UNITY_EDITOR
             RegisterCommand("性能/齐射画面对照", "在隔离无尽用三对真实弹道核对四个时刻的本体、拖尾、描边与独立退场",

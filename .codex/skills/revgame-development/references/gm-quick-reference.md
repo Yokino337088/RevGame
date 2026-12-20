@@ -30,6 +30,7 @@
 | 背景用实时和预烘做同一帧对拍 | 动作 `game.performance.background-bake` | 在已就绪隔离性能交火中，例 `{"enabled":true,"previewSeconds":10}`。`-1` 表示正常播放。退场走 `game.performance.cleanup` |
 | 网页平均 FPS、P95、最长帧 | 动作 `web.frames.start`、`web.frames.stop` | Revolution Edge 前台可见页。起停之间固定尺寸和玩法阶段，读取 `valid`。异常用 `web.frames.cancel` |
 | 只读网页视口、DPR 或游戏设备档 | 动作 `web.viewport`、GM `测试包/设备状态` | `{}`。对照可见性与设备档，实际绘制尺寸从采帧回执读 |
+| 冷首击、零预热、提前开战 | 隔离大厅 GM `性能/首战开始 -1 0`，再进普通远征或炎环阵 | 首参 -1 默认，11 或 0 限制无尽布阵时借用量，第二参为夹具额外停留帧数（0–180）。首击后 `性能/首战结果` 看 done、load、setup、lead、hit、tick、feedback、held 和 peak；finally 执行 `性能/首战清理` 并回大厅 |
 | 遇到周期性停顿 | GM `性能/编辑器心跳`，无参数 | 读最近一次主线程准备和上一笔后台写盘，配合 `runtime.frame-budget.state` 的 `loopTiming`，两者不能相加 |
 | 无尽弹道等时对照 | GM `性能/齐射画面对照`，无参数 | 在隔离 Editor 无尽就绪后核对三对弹道的三个图层、四个时刻与独立退场。另用 `mathab.start` 的 `referenceFx` 切换计时。回大厅检查 `性能/分片状态` 的 `volleyHeld=0` |
 | 从大厅开无尽隔离局 | GM `无尽/选择棋阵测试局`，或动作 `endless.enter` | GM 的 `arg0` 或动作的 `formation` 是 0 弩雨、1 炎环、2 守眼 |

@@ -276,6 +276,9 @@ namespace RevGame.Automation
                     throw new InvalidOperationException(flow.LastError);
                 }
                 await Wait(() => !flow.IsTransitioning && !flow.IsGameplayBlocked && b.Phase == GamePhase.Prepare, version);
+#if UNITY_EDITOR
+                OpeningTrace.Mark(1);
+#endif
                 if (cards == 0 && !b.LoadPerformanceScenario(chapter, pieces))
                 {
                     throw new InvalidOperationException(b.LastError);
@@ -294,6 +297,15 @@ namespace RevGame.Automation
                 _initialEnemies = b.EnemyPieces.Count;
                 _attacks = 0;
                 RevEvent.AddEventListener<PieceAttackInfo>(Events.PieceAttacked, _ => _attacks++, owner: _loadOwner);
+#if UNITY_EDITOR
+                // 模拟玩家观察棋盘，默认立即开始。使用相同的退出检查，不能复活被取消的测量。
+                int startFrame = Time.frameCount;
+                if (OpeningTrace.Hold > 0)
+                {
+                    await Wait(() => Time.frameCount - startFrame >= OpeningTrace.Hold, version);
+                }
+                OpeningTrace.Mark(2);
+#endif
                 if (!logic.BeginBattle())
                 {
                     throw new InvalidOperationException(b.LastError);

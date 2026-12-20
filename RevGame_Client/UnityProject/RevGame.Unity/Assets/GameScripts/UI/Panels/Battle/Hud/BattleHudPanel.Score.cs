@@ -83,7 +83,8 @@ namespace RevGame.UI
         {
             _pendingVisualGain = _pendingVisualGain > long.MaxValue - info.Added ? long.MaxValue : _pendingVisualGain + info.Added;
 
-            if (_noticeClosed || _noticeRoot == null || scoreFrame == null)
+            // 计分与待显示总量已经提交。没有飞星名额时跳过相机和两次坐标换算，不丢积分或修改显示顺序。
+            if (_noticeClosed || _noticeRoot == null || scoreFrame == null || _scoreSparks.Count + _scoreLoading >= MaxScoreSparks)
             {
                 return;
             }

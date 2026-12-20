@@ -156,6 +156,9 @@ namespace RevGame.Flow
                 finally
                 {
                     double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+#if UNITY_EDITOR
+                    OpeningTrace.Tick(elapsed);
+#endif
                     MeasuredTickCount++;
                     MeasuredTickTotalMs += elapsed;
                     MeasuredTickMaxMs = System.Math.Max(MeasuredTickMaxMs, elapsed);

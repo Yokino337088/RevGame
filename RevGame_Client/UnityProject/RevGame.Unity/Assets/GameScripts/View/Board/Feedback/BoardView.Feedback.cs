@@ -303,6 +303,9 @@ namespace RevGame.View
 #if UNITY_EDITOR
             using var campaignFeedback = BeginCampaignFeedbackTiming(CampaignFeedbackStage.Frame);
 #endif
+#if UNITY_EDITOR
+            long openingStart = OpeningTrace.Hitting ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+#endif
             using (FeedbackFrameMarker.Auto())
             {
                 FlushSkillTileQueue();
@@ -347,6 +350,12 @@ namespace RevGame.View
                 }
                 // 计算完就清引用，不让工作数组在回池之后还持有上一回合的视图。
                 System.Array.Clear(_textSnapshot, 0, count);
+#if UNITY_EDITOR
+                if (openingStart != 0)
+                {
+                    OpeningTrace.Feedback(openingStart, false, false);
+                }
+#endif
             }
         }
         /// <summary>每帧从已结算的队列取最老字条。浏览器给启动留出数量和时间预算，余项在下帧重新挑选。</summary>

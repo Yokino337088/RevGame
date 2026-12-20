@@ -57,6 +57,13 @@ namespace RevGame.Bootstrap
             // 固定阵的盾战开局落在 (1,4)。记录身份，避免采样点把后来占格的棋子误认成原来的盾战。
             var shieldPos = new BoardPos(1, 4);
             int shieldId = service.Board.GetPiece(shieldPos)?.Id ?? 0;
+#if UNITY_EDITOR
+            for (int i = 0; i < OpeningTrace.Hold; i++)
+            {
+                yield return null;
+            }
+            OpeningTrace.Mark(2);
+#endif
             long startStep = service.TickCount;
             if (!service.DebugStress(EndlessEnemyLoad) || service.HordeCount() != EndlessEnemyLoad)
             {

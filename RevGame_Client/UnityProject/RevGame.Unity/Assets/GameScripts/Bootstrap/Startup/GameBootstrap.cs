@@ -257,6 +257,9 @@ namespace RevGame.Bootstrap
                 return;
             }
             // 不改变玩家的帧率选择。没有显式请求时按 60 帧估计，至少留半帧给后续提交与渲染。
+#if UNITY_EDITOR
+            RevGame.Core.OpeningTrace.Sample();
+#endif
             int requested = Application.targetFrameRate;
             double target = 1000d / Mathf.Clamp(requested > 0 ? requested : 60, 30, 240);
             RevFrameScheduler.Shared.BeginFrame(Time.frameCount, target, Time.unscaledDeltaTime * 1000d, target * .5, 1);
@@ -271,6 +274,9 @@ namespace RevGame.Bootstrap
                 return;
             }
             _released = true;
+#if UNITY_EDITOR
+            RevGame.Core.OpeningTrace.Reset();
+#endif
             RevFrameScheduler.Shared.Close();
             _instance = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

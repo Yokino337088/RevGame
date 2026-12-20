@@ -112,3 +112,5 @@ python scripts/analyze-results.py before.json --after after.json
 ## 独立Player、IL2CPP与真机性能面板
 
 涉及CLI打包到指定路径、Player启动/连接/退出、运行时GM/MCP、非开发自动化包或性能面板时，先读 [独立Player测试](references/player-testing.md)。复用现有RevRuntimeAutomation与RevMCP，项目负责隔离/业务负载，框架提供通用采样与构建；不要另造通信系统。
+
+首次攻击慢、对象预热不足、提前开战或加载变慢，先看[有期限的预热](references/frame-scheduling.md#有期限的预热)与[首击显示准备](references/ui-feedback.md#首击显示准备)。冷启动、整备、开战至首击、首击单帧和整局分别验收。

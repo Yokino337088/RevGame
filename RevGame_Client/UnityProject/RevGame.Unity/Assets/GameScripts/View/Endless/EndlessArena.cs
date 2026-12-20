@@ -600,9 +600,9 @@ namespace RevGame.Endless
                 // 竞技场在服务开局前就被取出（例如自动化先取池）时，第一帧补做初始化。
                 BeginCombatFx(service);
             }
-            if (_warmTarget > 0 || _warmHeld > 0)
+            if (_warmTarget > 0 || _warmHeld > 0 || _firstTarget > 0)
             {
-                WarmFeedbackSlice(run.phase == EndlessPhase.Formation);
+                WarmFeedbackSlice(service);
             }
             // 顺序有讲究：先读死亡回执，SyncPieces 才知道消失的棋子该溶解；出生视图要在画批量网格前确定，网格才知道隐藏谁。
 #if REV_HORDE_RENDER_CHECKS

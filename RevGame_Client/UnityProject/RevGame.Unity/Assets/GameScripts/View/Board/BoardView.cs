@@ -173,6 +173,12 @@ namespace RevGame.View
                 _arrangeTextCallback = ArrangeFloatingText;
             }
             _released = false;
+            _opening.Reset();
+            _openingStep = 0;
+            _openingAt = -1;
+#if UNITY_EDITOR
+            _editorTurn = false;
+#endif
             LoadError = null;
             _cellsReady = false;
             int generation = ++_generation;
@@ -334,6 +340,10 @@ namespace RevGame.View
                 return;
             }
 
+            if (_openingStep >= 0)
+            {
+                PumpOpening();
+            }
             AnimateBoardEyes();
 
             if (!_attackRangeVisible || !Input.GetMouseButtonDown(0))
@@ -889,7 +899,10 @@ namespace RevGame.View
         /// <summary>在伤害回调中更新棋盘表现相关状态。</summary>
         private void OnDamage(BattleHitInfo hit)
         {
+            // 真实命中取得本帧优先权，后续不再试播。
+            _openingStep = -1;
 #if UNITY_EDITOR
+            OpeningTrace.Mark(3);
             using var campaignFeedback = BeginCampaignFeedbackTiming(CampaignFeedbackStage.Intake);
 #endif
             Vector3 target = hit.Position.ToWorldPosition(Consts.CellSize, Consts.BoardOriginOffset);

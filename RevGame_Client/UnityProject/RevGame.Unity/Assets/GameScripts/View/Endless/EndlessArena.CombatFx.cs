@@ -221,9 +221,15 @@ namespace RevGame.Endless
         internal void ScheduleFeedbackWarmup(EndlessRun run)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+#if UNITY_EDITOR
+            OpeningTrace.Mark(1);
+#endif
             _warmPeak = 0;
             _warmMaxMs = 0;
 #endif
+            _openingBudget.Reset();
+            _fighting = _recipeTurn = false;
+            _recipe = _atStart = _notReady = _firstTarget = 0;
             _warmTarget = 0;
             if (run == null || run.phase != EndlessPhase.Formation)
             {
@@ -231,34 +237,147 @@ namespace RevGame.Endless
             }
             int budget = OrdinaryProjectileCapacity(run.lowEffects);
             _warmEffectCount = Mathf.Min(budget, RevPool.MaxIdlePerPool);
+            // 标准首批最多补到实测三十二个，不提高机型本身的表现上限。
+            _firstTarget = Mathf.Min(_warmEffectCount, 32);
             // 出生和溶解可能同帧交叠。240 敌首波实测最多额外借用 36 份，低档按弹道比例缩减。
             int pieces = Mathf.Min(36, MaxHordeBirths + MaxCorpses) * budget / MaxProjectiles;
             _warmTarget = _warmEffectCount + Mathf.Min(pieces, RevPool.MaxIdlePerPool);
         }
 
-        /// <summary>在整备期按帧余量准备齐射和溶解对象。开战立即交还所有借用，不推迟真实反馈。</summary>
-        private void WarmFeedbackSlice(bool arranging)
+        /// <summary>入场一次的预算记录。战斗可以立即开始，不等待后台准备。</summary>
+        private readonly RevDeadlineSlice _openingBudget = new RevDeadlineSlice();
+        /// <summary>试播时钟独立于真实回执，准备结束后清空所有成员。</summary>
+        private readonly BattleEffectView.FlightSet _previewFlights = new BattleEffectView.FlightSet();
+        /// <summary>下一个待处理的显示配方。</summary>
+        private int _recipe;
+        /// <summary>已经离开布阵，之后只补首批刚需，不继续占用额外棋子。</summary>
+        private bool _fighting;
+        /// <summary>首次交火前最多补到这里，始终受原有效容量限制。</summary>
+        private int _firstTarget;
+        /// <summary>离开整备时实际备好的表现对象数。</summary>
+        private int _atStart;
+        /// <summary>首轮补齐截止时间，使用本局逻辑秒；真实命中提前到达时立即结束。</summary>
+        private float _deadline;
+        /// <summary>取池失败只暂停本次尝试，记录失败次数供退出后排查。</summary>
+        private int _notReady;
+        /// <summary>下一次是否轮到准备一条配方，数量储备不被单个不可用资源饿死。</summary>
+        private bool _recipeTurn;
+
+        /// <summary>离开布阵后，在首次回执到来前继续填缺口。每个动作都受原有全局预算约束。</summary>
+        private void WarmFeedbackSlice(EndlessService service)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            double start = Time.realtimeSinceStartupAsDouble;
+            var run = service.Run;
+            bool arranging = run.phase == EndlessPhase.Formation;
+            if (arranging)
+            {
+                // 整备期只执行原有取还对象。不在布阵时启动动画、写字形或准备脚本入口。
+                if (_warmTarget == 0 && _warmHeld == 0)
+                {
+                    return;
+                }
+#if UNITY_EDITOR
+                if (_warmTarget > 0 && OpeningTrace.Limit >= 0 && _warmHeld >= OpeningTrace.Limit)
+                {
+                    return;
+                }
 #endif
-            if (!arranging)
-            {
-                ReturnWarmFeedback();
+                _openingBudget.Pump(Time.frameCount, this, _warmTarget > 0 ? _warmTarget - _warmHeld : _warmHeld, 1, 4, 1);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                _warmPeak = Mathf.Max(_warmPeak, _warmHeld + _standbyCount);
+                _warmMaxMs = _openingBudget.PeakMs;
+#endif
+                return;
             }
-            else
+            if (!_fighting)
             {
-                RevFrameScheduler.Shared.Run(Time.frameCount, this, 4);
+                _fighting = true;
+                _atStart = _standbyCount + Mathf.Min(_warmHeld, _warmEffectCount);
+                // 已到位的对象按原所有权交接。暂停和退场不会在过期的局面补工作。
+                ReturnWarmFeedback();
+                _deadline = run.seconds + 3f;
+                if (!_referenceFx && _standbyCount < _firstTarget)
+                {
+                    _warmTarget = _firstTarget;
+                }
+            }
+            if (run.phase != EndlessPhase.Fighting || run.seconds >= _deadline ||
+                service.ImpactSerial != _impactRead || service.DamageSerial != _damageRead || _referenceFx)
+            {
+                _warmTarget = 0;
+                _firstTarget = 0;
+                return;
+            }
+            int left = _firstTarget - _standbyCount;
+            int recipes = BattleEffectView.OpeningSteps - _recipe;
+#if UNITY_EDITOR
+            recipes += OpeningEditorMethods.HordeLeft;
+#endif
+            if (left <= 0 && recipes <= 0)
+            {
+                _firstTarget = _warmTarget = 0;
+                return;
+            }
+            // 用逻辑时间估计剩余的保守机会数。紧急时仍受共享余量约束。
+            int frames = Mathf.Clamp(Mathf.CeilToInt((_deadline - run.seconds) * 5f), 1, 12);
+            try
+            {
+                _openingBudget.Pump(Time.frameCount, this, Mathf.Max(0, left) + recipes, frames, 4, .55);
+            }
+            catch (System.Exception error)
+            {
+                _firstTarget = 0;
+                ReturnWarmFeedback();
+                RevLog.Warn("首轮准备已停止 " + error.Message, "RevGame");
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            _warmPeak = Mathf.Max(_warmPeak, _warmHeld);
-            _warmMaxMs = System.Math.Max(_warmMaxMs, (Time.realtimeSinceStartupAsDouble - start) * 1000);
+            _warmPeak = Mathf.Max(_warmPeak, _warmHeld + _standbyCount);
+            _warmMaxMs = _openingBudget.PeakMs;
+#if UNITY_EDITOR
+            OpeningTrace.Work(_recipe, _openingBudget.PeakMs, _openingBudget.TotalMs, _openingBudget.MissedFrames);
+#endif
 #endif
         }
 
-        /// <summary>一个不可分割的工作块只借出或归还一个对象。达到峰值后等下帧再还，避免反复取到同一个。</summary>
+        /// <summary>每次只准备一个实例或一种真实显示路径。已出手的特效永远不参加试播。</summary>
         bool IRevFrameWork.Step()
         {
+#if UNITY_EDITOR
+            if (_fighting && _standbyCount >= _firstTarget && OpeningEditorMethods.Next(true))
+            {
+                return true;
+            }
+#endif
+            _recipeTurn = _fighting && !_recipeTurn;
+            if (_fighting && _recipe < BattleEffectView.OpeningSteps && (_recipeTurn || _standbyCount >= _firstTarget))
+            {
+                var preview = _standbyCount > 0 ? _standby[_standbyCount - 1] : null;
+                if (preview != null)
+                {
+                    if (preview.PrepareOpening(_recipe, PieceKind.Archer, null, _previewFlights))
+                    {
+                        _recipe++;
+                    }
+                    return true;
+                }
+            }
+            if (_fighting)
+            {
+                if (_standbyCount >= _firstTarget)
+                {
+                    return true;
+                }
+                if (GamePoolRequests.TryGetReady<BattleEffectView>(out var extra, _fxRoot) && extra != null)
+                {
+                    if (!KeepEffect(extra))
+                    {
+                        RevPool.Return(extra, 0);
+                        return true;
+                    }
+                    return false;
+                }
+                _notReady++;
+                return true;
+            }
             if (_warmTarget == 0)
             {
                 if (_warmHeld > 0)
@@ -267,6 +386,12 @@ namespace RevGame.Endless
                 }
                 return _warmHeld == 0;
             }
+#if UNITY_EDITOR
+            if (OpeningTrace.Limit >= 0 && _warmHeld >= OpeningTrace.Limit)
+            {
+                return true;
+            }
+#endif
             Component item;
             if (_warmHeld < _warmEffectCount)
             {
@@ -280,7 +405,7 @@ namespace RevGame.Endless
             }
             if (item == null)
             {
-                _warmTarget = 0;
+                _notReady++;
                 return true;
             }
             _warmFeedback[_warmHeld++] = item;
@@ -861,9 +986,15 @@ namespace RevGame.Endless
             // 从借用前计时，覆盖首轮创建、同步绑定和播放，不能把等待异步资源的整段时间算成主线程开销。
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
+#if UNITY_EDITOR
+            OpeningTrace.Mark(3);
+#endif
             _pendingFx[(int)request.Kind]++;
             int generation = _fxGeneration;
             BattleEffectView ready = _referenceFx ? null : TakeStandby();
+#if UNITY_EDITOR
+            bool standbyHit = ready != null;
+#endif
             if (ready != null)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -882,6 +1013,9 @@ namespace RevGame.Endless
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _launchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - began;
             _launchCount++;
+#if UNITY_EDITOR
+            OpeningTrace.Feedback(began, true, standbyHit);
+#endif
             _interval.RecordSpawn(began);
 #endif
         }
@@ -1300,6 +1434,9 @@ namespace RevGame.Endless
             }
             return new Dictionary<string, object>
             {
+                ["openingAtStart"] = _atStart, ["openingRecipes"] = _recipe, ["openingMisses"] = _notReady,
+                ["openingIdleMisses"] = _openingBudget.MissedFrames, ["openingSteps"] = _openingBudget.Steps,
+                ["openingTotalMs"] = _openingBudget.TotalMs, ["openingPeakMs"] = _openingBudget.PeakMs,
                 ["volleyShared"] = _flights.Shared, ["standbyCount"] = _standbyCount,
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 ["standbyHits"] = _standbyHits, ["launchCount"] = _launchCount,
@@ -1332,6 +1469,8 @@ namespace RevGame.Endless
             _fxBegun = false;
             _readingVolley = false;
             _flights.Clear();
+            _previewFlights.Clear();
+            _firstTarget = 0;
             ReturnWarmFeedback();
             ReleaseStandby();
             _referenceFx = false;
