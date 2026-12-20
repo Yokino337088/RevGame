@@ -79,11 +79,43 @@ namespace RevGame.UI
         /// <summary>记录阅读节点的当前可见性，只在演出交接的边界切换。</summary>
         private bool _showReading;
 
+        /// <summary>封面中央重新阅读的点击区，只在合书完成后显示。</summary>
+        private readonly Button _read;
+        /// <summary>封面右上角独立退出按钮，复用书内按钮样式。</summary>
+        private readonly Button _exit;
+        /// <summary>整本书统一淡出，包含书衣、标题、背景与操作按钮。</summary>
+        private readonly CanvasGroup _window;
+        /// <summary>停在封面时面板仍在窗口栈内，只有退出按钮才启动关窗。</summary>
+        internal bool Folded { get; private set; }
+
         /// <summary>贴着原纸面的安全区装配绘制层。叶片位于阅读内容之上、原封面之下。</summary>
-        internal GameBookOpening(RawImage paper, RawImage cover, CanvasGroup title)
+        internal GameBookOpening(RawImage paper, RawImage cover, CanvasGroup title, Button close, Action exit)
         {
             _cover = cover;
             _title = title;
+            _window = paper.transform.parent.GetComponent<CanvasGroup>();
+            // 使用画幅内的相对锚点，避免宽屏下关闭按钮跑到封面图的外侧。
+            _exit = Object.Instantiate(close, cover.transform, false);
+            _exit.name = "ExitBook";
+            var corner = (RectTransform)_exit.transform;
+            corner.anchorMin = corner.anchorMax = new Vector2(.925f, .925f);
+            corner.anchoredPosition = Vector2.zero;
+            _exit.GetComponentInChildren<Text>(true).text = "关闭";
+            _exit.onClick = new Button.ButtonClickedEvent();
+            _exit.onClick.AddListener(() => exit());
+            _exit.gameObject.SetActive(false);
+
+            var hit = new GameObject("ReadBook", typeof(RectTransform), typeof(Image), typeof(Button));
+            hit.layer = cover.gameObject.layer;
+            var area = (RectTransform)hit.transform;
+            area.SetParent(cover.transform, false);
+            area.anchorMin = new Vector2(.272f, .05f);
+            area.anchorMax = new Vector2(.724f, .95f);
+            area.offsetMin = area.offsetMax = Vector2.zero;
+            hit.GetComponent<Image>().color = Color.clear;
+            _read = hit.GetComponent<Button>();
+            _read.transition = Selectable.Transition.None;
+            hit.SetActive(false);
             Transform parent = paper.transform.parent;
             _backdrop = parent.Find("Backdrop");
             var surface = new GameObject("BookOpening", typeof(RectTransform), typeof(CanvasRenderer), typeof(CanvasGroup));
@@ -118,9 +150,44 @@ namespace RevGame.UI
         internal void Play(Action onDone)
         {
             Stop();
+            _window.alpha = 1f;
             TakeReadingNodes();
             _closing = false;
             Animate(0f, TimelineDuration, onDone);
+        }
+
+        /// <summary>停在合拢的最后一帧，保留原页和资源。再次点击书衣时沿原时间轴展开。</summary>
+        internal void Fold(Action settled, Action reopening, Action resumed)
+        {
+            Close(() =>
+            {
+                Folded = true;
+                _leaves.gameObject.SetActive(false);
+                _exit.gameObject.SetActive(true);
+                _read.gameObject.SetActive(true);
+                _read.onClick.AddListener(() =>
+                {
+                    if (!Folded)
+                    {
+                        return;
+                    }
+                    reopening();
+                    Play(resumed);
+                });
+                settled();
+            });
+        }
+
+        /// <summary>已合书时不再倒放一次。退出期间屏蔽重复点击，完成后交给面板回收资源。</summary>
+        internal void FadeOut(Action done)
+        {
+            _read.interactable = _exit.interactable = false;
+            _tween = _window.DOFade(0f, .28f).SetEase(Ease.InOutSine).SetUpdate(true).SetRecyclable(false)
+                .OnComplete(() =>
+                {
+                    _tween = null;
+                    done();
+                });
         }
 
         /// <summary>从当前画面逆序向右翻页。若打开中途返回，从已播到的时刻原地倒放。</summary>
@@ -143,6 +210,11 @@ namespace RevGame.UI
         {
             _tween?.Kill();
             _tween = null;
+            Folded = false;
+            _read.onClick.RemoveAllListeners();
+            _read.gameObject.SetActive(false);
+            _exit.gameObject.SetActive(false);
+            _read.interactable = _exit.interactable = true;
             if (_playing)
             {
                 Restore();
@@ -290,7 +362,8 @@ namespace RevGame.UI
             Rect rect = _leaves.rectTransform.rect;
             return new Dictionary<string, object>
             {
-                ["active"] = _playing,
+                ["active"] = _playing && !Folded,
+                ["folded"] = Folded,
                 ["seconds"] = (_closing ? TimelineDuration - _time : _time) / PlaybackSpeed,
                 ["direction"] = _closing ? "LeftToRight" : "RightToLeft",
                 ["startedLeaves"] = started,

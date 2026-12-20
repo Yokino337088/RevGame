@@ -38,8 +38,18 @@ namespace RevGame.Bootstrap
                     var page = YayaMemoryAutomation.Drag(args.Int(0, 1), args.Float(1, .5f), args.Bool(2, true));
                     return "phase=" + page["phase"] + ",page=" + page["chapter"] + ",target=" + page["target"] + ",amount=" + page["amount"];
                 }, RevGMArg.Int("方向", 1), RevGMArg.Float("幅度", .5f), RevGMArg.Bool("松手", true));
-            RegisterCommand("RevGame/鸦鸦点滴/合上", "点击收藏书原位合上按钮，动画结束后归还图层",
+            RegisterCommand("RevGame/鸦鸦点滴/合上", "点击合上按钮并停留在收藏书封面",
                 _ => ClickPlayerButton("YayaMemoryBookPanel/btnClose"));
+            RegisterCommand("RevGame/鸦鸦点滴/重读", "点击封面展开原章节",
+                _ => ClickPlayerButton("YayaMemoryBookPanel/Cover/ReadBook"));
+            RegisterCommand("RevGame/鸦鸦点滴/关闭", "点击封面右上角关闭并淡出",
+                _ => ClickPlayerButton("YayaMemoryBookPanel/Cover/ExitBook"));
+            RegisterCommand("RevGame/开源书/合上", "合上项目书并停在封面",
+                _ => ClickPlayerButton("ProjectOpenSourcePanel/Navigation/btnClose"));
+            RegisterCommand("RevGame/开源书/重读", "重新翻开项目书",
+                _ => ClickPlayerButton("ProjectOpenSourcePanel/Cover/ReadBook"));
+            RegisterCommand("RevGame/开源书/关闭", "从封面淡出项目书",
+                _ => ClickPlayerButton("ProjectOpenSourcePanel/Cover/ExitBook"));
             RegisterCommand("RevGame/鸦鸦点滴/状态", "只读实际通关、已阅位图、大厅提示和活动书页",
                 args =>
                 {

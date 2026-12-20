@@ -35,6 +35,8 @@ namespace RevGame.UI
             // 纸页从当前卷曲位置完成翻转或回弹。
             Turning,
             // 整本书向回合拢，完成后释放面板。
+            // 书已合拢，保留当前页，等待重读或关闭。
+            Folded,
             Closing
         }
 
@@ -114,7 +116,7 @@ namespace RevGame.UI
             _coverMaterial = new Material(_cover.material);
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
-            _opening = new GameBookOpening(_paper, _cover, _coverTitle);
+            _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("Navigation/btnClose").GetComponent<Button>(), CloseSelf);
             // 从配置中间附近的标点分栏，保留原文；两栏共用同一滚动内容，长文仍可阅读。
             string message = configuration.AuthorMessage ?? "";
             int cut = message.Length / 2;
@@ -158,6 +160,12 @@ namespace RevGame.UI
         /// <summary>停止阅读翻页后从当前开书进度倒放，逐页合拢后交回关闭回调。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
+            if (_opening.Folded)
+            {
+                _phase = Phase.Closing;
+                _opening.FadeOut(onDone);
+                return;
+            }
             StopPageMotion();
             _phase = Phase.Closing;
             ShowPage();
@@ -333,11 +341,21 @@ namespace RevGame.UI
             return hit;
         }
 
-        /// <summary>合书按钮通过面板自己的关闭入口进入完整合书转场。</summary>
+        /// <summary>阅读时合上书只回到封面，不弹出窗口栈；翻动期间不重复提交。</summary>
         [RevButtonClick("btnClose")]
         private void CloseBook()
         {
-            CloseSelf();
+            if (_phase != Phase.Idle)
+            {
+                return;
+            }
+            StopPageMotion();
+            _phase = Phase.Closing;
+            _opening.Fold(() => _phase = Phase.Folded, () => _phase = Phase.Opening, () =>
+            {
+                _phase = Phase.Idle;
+                ShowPage();
+            });
         }
 
         /// <summary>请求打开项目仓库的完整链接，走统一外链入口。</summary>

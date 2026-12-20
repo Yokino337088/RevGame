@@ -3,9 +3,12 @@
 <title>晨露书阁 · 书册试翻</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#275d56,#102e30);color:#fffbe7;font-family:"Microsoft YaHei",sans-serif;display:flex;min-height:100dvh;flex-direction:column;justify-content:center;align-items:center}header,footer{width:min(96vw,1580px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;padding:10px 0}strong{font-size:17px;letter-spacing:3px;color:#f3da9f}small{font-size:13px;color:#cee5d9}header span{margin:auto}button{font:inherit;font-size:14px;padding:8px 15px;border:1px solid #85bfae;color:#ebf6eb;background:#26534e;border-radius:24px;cursor:pointer}button:disabled{opacity:.36;cursor:default}button:not(:disabled):hover{background:#427768}button[aria-pressed=true]{color:#133d37;background:#fffae8;border-color:#ead19b}main{position:relative;width:min(100vw,calc((100dvh - 132px)*16/9));aspect-ratio:16/9}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer;user-select:none;border-radius:8px;box-shadow:0 12px 45px #00191680}#msg{position:absolute;bottom:19%;left:50%;transform:translateX(-50%);background:#10483ff2;border:1px solid #ecd18b;color:#fffdef;border-radius:18px;padding:10px 18px;max-width:80%;text-align:center;pointer-events:none}#info{font-size:14px;min-width:124px;text-align:center}.gap{margin-left:10px}button:focus-visible,canvas:focus-visible{outline:3px solid #ffd36c;outline-offset:3px} @media(max-width:900px),(max-height:610px){header,footer{padding:5px;gap:5px}button{font-size:12px;padding:6px 10px}strong,small,header span{display:none}main{width:min(100vw,calc((100dvh - 92px)*16/9))}#info{font-size:12px;min-width:70px}#msg{font-size:12px}}
+main{background:center/cover url('03_PNG素材/01_书本/ReadingRoom.png');container-type:inline-size}
+#exitBook{position:absolute;right:2.9%;top:4.5%;width:9.2%;height:6%;background:center/100% 100% url('03_PNG素材/02_控件/Close.png');font:bold 1.44cqw "Microsoft YaHei";color:#184f4d;border:none;padding:0 0 .28cqw;letter-spacing:.07em}
+#exitBook:hover{filter:brightness(1.04)}#exitBook:active{transform:translateY(2px)}
 </style></head><body>
 <header><strong>✦ 晨露书阁</strong><button id="proj">项目开源</button><button id="mem">与鸦鸦的点滴</button><span></span><button id="locked">未解锁页</button><button id="newPage">收录提示</button><button id="slow">慢放</button><button id="loop">自动演示</button></header>
-<main><canvas width="1920" height="1080" tabindex="0" aria-label="点封面翻开。拖动左右书角或使用方向键翻页，Esc 合书。"></canvas><div id="msg" role="status">正在铺开书页…</div></main>
+<main><canvas width="1920" height="1080" tabindex="0" aria-label="点封面翻开。拖动左右书角或使用方向键翻页，Esc 合书。"></canvas><button id="exitBook" hidden>✕　关闭</button><div id="msg" role="status">正在铺开书页…</div></main>
 <footer><button id="prev">← 上一页</button><div id="info" aria-live="polite"></div><button id="next">下一页 →</button><button id="cover">合上书</button><small class="gap">拖动纸角 · 方向键翻页 · Esc 合书 · 仅作动效选审，不访问网络</small></footer>
 <script>
 'use strict'
@@ -27,7 +30,9 @@ const count=()=>mode?6:2,coverIndex=()=>mode?3:0,idx=i=>mode?4+i:1+i,current=()=
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)}
 function msg(text,time=1500){clearTimeout(toastTimer);$('msg').textContent=text;$('msg').hidden=!text;if(time)toastTimer=setTimeout(()=>$('msg').hidden=true,time)}
 function flag(id,on){$(id).setAttribute('aria-pressed',on?'true':'false')}
+let exited=false
 function ui(){
+ $('exitBook').hidden=busy||open||exited||!loaded
  flag('proj',!mode);flag('mem',mode);flag('slow',slow);flag('loop',auto);flag('locked',special==10);flag('newPage',special==11)
  $('prev').disabled=!open||page===0||busy;$('next').disabled=busy||open&&page===count()-1
  $('next').textContent=open?'下一页 →':'翻开 →';$('cover').disabled=!open||busy
@@ -40,7 +45,7 @@ function preload(){[page-1,page,page+1].filter(i=>i>=0&&i<count()).forEach(i=>ge
 function stop(){clearTimeout(loopTimer);auto=false;ui()}
 async function choose(m,preview=0,automatic=false){
  if(!automatic)stop()
- const t=++token;mode=m;page=preview===10?3:preview===11?2:0;special=preview;open=!!preview;drag=null;busy=true;msg('');ui()
+ exited=false;canvas.style.opacity='1';$('exitBook').style.opacity='1';const t=++token;mode=m;page=preview===10?3:preview===11?2:0;special=preview;open=!!preview;drag=null;busy=true;msg('');ui()
  await Promise.all([get(coverIndex()),get(current()),get(12),get(13),get(14+m),...([16,17,18,19].map(get))])
  if(token!==t)return
  busy=false;loaded=true;rest();preload();if(auto)schedule()
@@ -159,10 +164,11 @@ function animate(ms,draw,end){
  requestAnimationFrame(tick)
 }
 async function flipBook(){
+ if(exited){choose(mode);return}
  if(busy||!loaded)return
  const t=token,m=mode,f=current(),closing=open
  busy=true;ui();await get(f);if(t!==token)return
- animate(910,p=>opening(closing?1-p:p,m,f),()=>{open=!closing;if(!open){page=0;special=0;if(auto){mode=1-mode;get(coverIndex());get(idx(0))}}})
+ animate(910,p=>opening(closing?1-p:p,m,f),()=>{open=!closing;if(!open&&auto){page=0;special=0;{mode=1-mode;get(coverIndex());get(idx(0))}}})
 }
 async function go(dir,start=0,tilt=.22,commit=true){
  if(busy||!loaded)return
@@ -178,7 +184,7 @@ function schedule(){clearTimeout(loopTimer);if(!auto||busy)return
 }
 function coords(e){const a=canvas.getBoundingClientRect();return [960+((e.clientX-a.left)*W/a.width-960)/1.04881,534+((e.clientY-a.top)*H/a.height-534)/1.04881]}
 function hit(x,y){
- if(!open)return 'open'
+ if(!open)return x>530&&x<1360?'open':''
  if(x>1448&&x<1630&&y>96&&y<168)return 'close'
  if(y>853&&y<966&&x<450&&page>0)return 'prev'
  if(y>853&&y<966&&x>1470&&page<count()-1)return 'next'
@@ -189,6 +195,23 @@ function hit(x,y){
  if(special===10&&y>570&&y<698&&x>773&&x<1147)return 'challenge'
  return ''
 }
+// 预览用阅读室模拟退出后的底层；再次点击可重新选书。
+function exitBook(){
+ if(busy||open||exited)return
+ stop()
+ const t=token
+ busy=true
+ const start=performance.now()
+ function fade(now){
+  if(t!==token)return
+  const elapsed=clamp((now-start)/280)
+  canvas.style.opacity=$('exitBook').style.opacity=1-ease(elapsed)
+  if(elapsed<1){requestAnimationFrame(fade);return}
+  exited=true;busy=false;ui();msg('已退出 · 点选上方书名可再次打开')
+ }
+ requestAnimationFrame(fade)
+}
+$('exitBook').onclick=exitBook
 function run(k){
  if(k=='open'||k=='close')flipBook()
  else if(k==='next'||k==='prev')go(k==='next'?1:-1)
@@ -200,6 +223,7 @@ function glow(key,down=false){paint(open?current():coverIndex());if(!spots[key])
 }
 canvas.onpointerdown=e=>{
  if(!loaded||busy||drag)return
+ if(exited){choose(mode);return}
  stop();const [x,y]=coords(e),k=hit(x,y),dir=x>spine?1:-1
  const active=(mode?Math.abs(x/W-.5)>.07:Math.abs(x/W-.5)>=.25)&&page+dir>=0&&page+dir<count()
  if(!active&&!k)return
@@ -230,7 +254,7 @@ $('slow').onclick=()=>{slow=!slow;ui()}
 $('loop').onclick=()=>{if(auto)stop();else{auto=true;get(mode?0:3);ui();schedule()}}
 for(const key of ['next','prev','cover'])$(key).onclick=()=>{stop();run(key==='cover'?'close':key)}
 window.onkeydown=e=>{if(busy||!loaded||drag)return
- if(e.key==='Escape'&&open){stop();flipBook()}
+ if(e.key==='Escape'){stop();if(open)flipBook();else exitBook()}
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){stop();go(e.key==='ArrowLeft'?-1:1)}
 }
 choose(location.hash==='#memory'?1:0)

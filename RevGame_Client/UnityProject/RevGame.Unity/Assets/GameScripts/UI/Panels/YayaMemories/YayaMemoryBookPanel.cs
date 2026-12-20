@@ -28,6 +28,8 @@ namespace RevGame.UI
             // 正在翻到目标页或回弹到原页。
             Turning,
             // 正在从当前书面合回封面，之后归还插画资源。
+            // 书已合拢，保留当前页，等待重读或关闭。
+            Folded,
             Closing }
 
         /// <summary>收藏书配置资产，提供章节页内容和插画定义。</summary>
@@ -134,7 +136,7 @@ namespace RevGame.UI
             _paperMaterial.SetVector("_PhotoRect", new Vector4(.18369f,.2116f,.81631f,.84422f));
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
-            _opening = new GameBookOpening(_paper, _cover, _coverTitle);
+            _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("btnClose").GetComponent<Button>(), CloseSelf);
         }
 
         /// <summary>从上次阅读的位置打开。首张插画和入场并行，纸落稳后才允许翻页和提交已读。</summary>
@@ -180,6 +182,12 @@ namespace RevGame.UI
         /// <summary>失效待完成的开书请求，按当前位置逐张反向合页，并在关窗时统一回收插画。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
+            if (_opening.Folded)
+            {
+                _phase = Phase.Closing;
+                _opening.FadeOut(onDone);
+                return;
+            }
             // 先使旧的首图请求回调失效，再倒放当前开合进度，避免等待图时已关闭的书重新落屏。
             ++_version;
             StopPageMotion();
@@ -343,7 +351,8 @@ namespace RevGame.UI
                 return;
             }
             _challengeChapter = ReachableChapter();
-            CloseBook();
+            // 挑战需要离开书册并切换关卡，不能停在封面。
+            RevUI.Close(this);
         }
 
         /// <summary>把上一个操作交给 Nudge，复用收藏书的原有处理。</summary>
@@ -369,11 +378,17 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>关闭书本。</summary>
+        /// <summary>阅读时合上书只回到封面，不弹出窗口栈；翻动期间不重复提交。</summary>
         [RevButtonClick("btnClose")]
         private void CloseBook()
         {
-            RevUI.Close(this);
+            if (_phase != Phase.Idle)
+            {
+                return;
+            }
+            StopPageMotion();
+            _phase = Phase.Closing;
+            _opening.Fold(() => _phase = Phase.Folded, () => _phase = Phase.Opening, LandOnPage);
         }
 
         /// <summary>启动手番。</summary>
