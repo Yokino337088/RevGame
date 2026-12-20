@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2905387872
+CRC: 4140915418
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: c9018b77998f4b34248bca26b86bc685
+    Hash: df8c165e2e7687cdf760c5311f3b39c4
   TypeTreeHash:
     serializedVersion: 2
     Hash: 52ad49051a5b50904d76007a1ce98e51
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: c9018b77998f4b34248bca26b86bc685
+    Hash: df8c165e2e7687cdf760c5311f3b39c4
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -82,4 +82,3 @@ Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uimenus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_cards
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_ui

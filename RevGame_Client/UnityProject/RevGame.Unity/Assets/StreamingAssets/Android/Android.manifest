@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3144274388
+CRC: 2808674454
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -74,8 +74,7 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: atlas_duelhud
         Dependency_1: atlas_pvpdefeat
-        Dependency_2: atlas_uimenus
-        Dependency_3: font_cjk
+        Dependency_2: font_cjk
     Info_20:
       Name: atlas_pvpdefeat
       Dependencies: {}
@@ -99,7 +98,8 @@ AssetBundleManifest:
     Info_26:
       Name: ui_diagnostics
       Dependencies:
-        Dependency_0: font_cjk
+        Dependency_0: atlas_uimenus
+        Dependency_1: font_cjk
     Info_27:
       Name: atlas_combatframes
       Dependencies: {}
@@ -309,9 +309,8 @@ AssetBundleManifest:
         Dependency_2: atlas_endlesscardarrow
         Dependency_3: atlas_uimenus
         Dependency_4: atlas_endlessmenu
-        Dependency_5: material_ui
-        Dependency_6: font_cjk
-        Dependency_7: material_cards
+        Dependency_5: font_cjk
+        Dependency_6: material_cards
     Info_81:
       Name: yaya_memories_chapter04
       Dependencies: {}
@@ -379,10 +378,9 @@ AssetBundleManifest:
     Info_99:
       Name: ui_story
       Dependencies:
-        Dependency_0: atlas_uibattle
-        Dependency_1: atlas_uimenus
-        Dependency_2: material_ui
-        Dependency_3: font_cjk
+        Dependency_0: atlas_uimenus
+        Dependency_1: material_ui
+        Dependency_2: font_cjk
     Info_100:
       Name: atlas_townmarketatlas
       Dependencies: {}

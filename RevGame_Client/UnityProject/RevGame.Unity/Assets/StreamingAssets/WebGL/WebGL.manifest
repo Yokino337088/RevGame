@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2089891961
+CRC: 1319116648
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -290,10 +290,9 @@ AssetBundleManifest:
     Info_77:
       Name: ui_pvp_duelhud
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_pvpdefeat
-        Dependency_2: atlas_duelhud
-        Dependency_3: font_cjk
+        Dependency_0: atlas_pvpdefeat
+        Dependency_1: atlas_duelhud
+        Dependency_2: font_cjk
     Info_78:
       Name: atlas_uichapterselect
       Dependencies: {}
@@ -316,7 +315,8 @@ AssetBundleManifest:
     Info_82:
       Name: ui_diagnostics
       Dependencies:
-        Dependency_0: font_cjk
+        Dependency_0: atlas_uimenus
+        Dependency_1: font_cjk
     Info_83:
       Name: material_background
       Dependencies:
@@ -351,9 +351,8 @@ AssetBundleManifest:
       Name: ui_story
       Dependencies:
         Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uibattle
-        Dependency_2: material_ui
-        Dependency_3: font_cjk
+        Dependency_1: material_ui
+        Dependency_2: font_cjk
     Info_91:
       Name: atlas_heartpeakphotocgatlas
       Dependencies: {}
@@ -379,11 +378,10 @@ AssetBundleManifest:
         Dependency_0: atlas_uimenus
         Dependency_1: atlas_pieceframes
         Dependency_2: atlas_uibattle
-        Dependency_3: material_ui
-        Dependency_4: atlas_endlessmenu
-        Dependency_5: atlas_endlesscardarrow
-        Dependency_6: material_cards
-        Dependency_7: font_cjk
+        Dependency_3: atlas_endlessmenu
+        Dependency_4: atlas_endlesscardarrow
+        Dependency_5: material_cards
+        Dependency_6: font_cjk
     Info_97:
       Name: ui_victory
       Dependencies:

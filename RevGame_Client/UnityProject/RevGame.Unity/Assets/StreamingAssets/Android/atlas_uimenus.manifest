@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1963393908
+CRC: 2371330341
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 934289dcc8bf8a845feb7f626c3f15b6
+    Hash: 2c28801c0c6ea248552254e9e6555287
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 934289dcc8bf8a845feb7f626c3f15b6
+    Hash: 2c28801c0c6ea248552254e9e6555287
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -31,6 +31,7 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Choice_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Source.png
 - Assets/GameRes/Art/UI/Journey/JourneySkip.png
+- Assets/GameRes/Art/UI/InkCommonSecondary.png
 - Assets/GameRes/Art/UI/Jade/Jade_EntryFrame.png
 - Assets/GameRes/Art/UI/Jade/Jade_Hourglass.png
 - Assets/GameRes/Art/UI/Jade/Jade_Speaker.png
@@ -39,14 +40,16 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Ready.png
 - Assets/GameRes/Art/UI/Jade/Jade_Note.png
 - Assets/GameRes/Art/UI/Jade/Jade_Number.png
+- Assets/GameRes/Art/UI/InkCommonToast.png
+- Assets/GameRes/Art/UI/InkCommonPrimary.png
 - Assets/GameRes/Art/UI/Jade/Jade_Mountain.png
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog.png
 - Assets/GameRes/Art/UI/Jade/Jade_Exit.png
+- Assets/GameRes/Art/UI/InkCommonBubble.png
 - Assets/GameRes/Art/UI/Journey/JourneyCard.png
 - Assets/GameRes/Art/UI/Jade/Jade_Mute.png
 - Assets/GameRes/Art/UI/Jade/Jade_Album.png
-- Assets/GameRes/Art/UI/UI_achieveItem_imgBK.png
 - Assets/GameRes/Art/UI/Jade/Jade_Track.png
 - Assets/GameRes/Art/UI/Jade/Jade_Crest_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Replay.png
@@ -61,13 +64,14 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Switch_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Match.png
 - Assets/GameRes/Art/UI/Jade/Jade_Monitor.png
-- Assets/GameRes/Art/UI/UI_Tavern_btnClose.png
+- Assets/GameRes/Art/UI/Jade/Jade_Recommended.png
 - Assets/GameRes/Art/UI/Jade/Jade_Close.png
 - Assets/GameRes/Art/UI/Jade/Jade_Cottage.png
 - Assets/GameRes/Art/UI/Jade/Jade_Knob.png
-- Assets/GameRes/Art/UI/Jade/Jade_Recommended.png
+- Assets/GameRes/Art/UI/InkCommonPanel.png
 - Assets/GameRes/Art/UI/Jade/Jade_Rule.png
 - Assets/GameRes/Art/UI/Jade/Jade_Paper.png
+- Assets/GameRes/Art/UI/InkCommonStatus.png
 - Assets/GameRes/Art/UI/Jade/Jade_Landscape.png
 - Assets/GameRes/Art/UI/UI_Tip_imgBK.png
 - Assets/GameRes/Art/UI/Jade/Jade_Play.png

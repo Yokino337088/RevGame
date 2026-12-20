@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2403035952
+CRC: 888584996
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a0bd4ccf9bb834824207f698e137ee87
+    Hash: 5257970e838f3e195bb3862404c99b1a
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 597ff65b0b5805584ce760352a2e73fd
+    Hash: 3098f21bc57ebeab9d8f85f5221142fc
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a0bd4ccf9bb834824207f698e137ee87
+    Hash: 5257970e838f3e195bb3862404c99b1a
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -30,6 +30,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -64,5 +66,4 @@ Assets:
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelhud
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpdefeat
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1643176493
+CRC: 2361361451
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 278bde17a59d3a231f23f86be69cf112
+    Hash: ed1edec71d753accda2b3c9ab6a4faea
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 3bb72d0c45611a9c493e0b688c5cccd2
+    Hash: b816e5abe3ef4f65bf904e78e552b7c4
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 278bde17a59d3a231f23f86be69cf112
+    Hash: ed1edec71d753accda2b3c9ab6a4faea
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -26,6 +26,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 6797f9bdd44e5d84c8248e67a89c1bae, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
