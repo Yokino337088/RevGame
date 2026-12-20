@@ -341,6 +341,7 @@ namespace RevGame.Editor
                             SetImage(root.transform.Find("btnRefresh").GetComponent<Image>(), "UI_Tavern_Background.png", false);
                             RectTransform hint = root.transform.Find("hintText").GetComponent<RectTransform>();
                             Image plate = EnsurePicture(root, "hintPlate", "UI_Tip_imgBK.png", hint.sizeDelta + new Vector2(24, 20), hint.anchoredPosition);
+                            GameCombatUiBuild.ApplyCampaignPlate(plate, "Prepare");
                             GameAssetBuilder.Anchor(plate.rectTransform, hint.anchorMin);
                             plate.preserveAspect = false;
                             plate.transform.SetAsFirstSibling();
@@ -364,6 +365,7 @@ namespace RevGame.Editor
                 assist.fontStyle = FontStyle.Bold;
                 assist.color = Color.white;
                 Image plate = EnsurePicture(root, "assistPlate", "UI_Tip_imgBK.png", new Vector2(610, 90), assist.rectTransform.anchoredPosition);
+                GameCombatUiBuild.ApplyCampaignPlate(plate, "Assist");
                 GameAssetBuilder.Anchor(plate.rectTransform, new Vector2(1, 1));
                 plate.preserveAspect = false;
                 plate.transform.SetSiblingIndex(assist.transform.GetSiblingIndex());

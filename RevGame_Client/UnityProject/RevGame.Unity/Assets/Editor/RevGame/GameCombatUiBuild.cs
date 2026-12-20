@@ -1,4 +1,5 @@
 using System;
+using RevGame.UI;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -30,14 +31,56 @@ namespace RevGame.Editor
             Update("BattleHudPanel", StyleBattleInfo);
         }
 
-        /// <summary>复用深色提示框的九宫格边缘，属性、敌我人数和主将血量统一使用不透明白字。</summary>
+        /// <summary>复用暖褐属性底板和流光，属性、敌我人数和主将血量统一使用不透明白字。</summary>
         internal static void StyleBattleInfo(Transform root)
         {
             Image plate = root.Find("infoPlate").GetComponent<Image>();
-            ApplyArt(plate, "BattleHud/JadeHudPlate", false);
-            plate.type = Image.Type.Sliced;
+            ApplyCampaignPlate(plate, "Stats");
+            plate.raycastTarget = false;
             root.Find("countText").GetComponent<Text>().color = Color.white;
             root.Find("bossText").GetComponent<Text>().color = Color.white;
+        }
+
+        /// <summary>暖褐底板各自使用完整原图，共用流光材质。独立的 UV1 保持流光连续，晚绑定时刷新图集。</summary>
+        internal static void ApplyCampaignPlate(Image image, string key)
+        {
+            ApplyArt(image, "BattleHud/CampaignPlate_" + key, image.raycastTarget);
+            image.material = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/UI/ArcanePanel.mat")
+                ?? throw new InvalidOperationException("缺少远征面板流光材质");
+            if (!image.TryGetComponent<ArcaneImageCoordinates>(out _))
+            {
+                image.gameObject.AddComponent<ArcaneImageCoordinates>();
+            }
+            if (!image.TryGetComponent<AtlasImageBinding>(out _))
+            {
+                image.gameObject.AddComponent<AtlasImageBinding>();
+            }
+        }
+
+        /// <summary>仅更新远征信息框，不重制无尽、教学白底、按钮、进度条和卡牌。</summary>
+        public static void ConfigureCampaignPlates()
+        {
+            const string source = "../../../美术/6.3astra生成素材/矢量作图/14_远征半透明底板/03_PNG素材/B_暖褐";
+            // 固定清单避免导入待审稿。先完成全部贴图导入，再统一更新预制体。
+            foreach (string key in new[] { "Stats", "Assist", "Score", "Notice", "Prepare", "Intro", "Victory", "Event" })
+            {
+                string name = "BattleHud/CampaignPlate_" + key;
+                string path = Art + name + ".png";
+                System.IO.File.Copy(System.IO.Path.Combine(Application.dataPath, source, key + ".png"), path, true);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                ImportHudSprite(name, Vector4.zero);
+            }
+            Update("BattleHudPanel", root =>
+            {
+                ApplyCampaignPlate(root.Find("infoPlate").GetComponent<Image>(), "Stats");
+                ApplyCampaignPlate(root.Find("assistPlate").GetComponent<Image>(), "Assist");
+                ApplyCampaignPlate(root.Find("scoreFrame").GetComponent<Image>(), "Score");
+                ApplyCampaignPlate(root.Find("notice").GetComponent<Image>(), "Notice");
+            });
+            Update("PreparePanel", root => ApplyCampaignPlate(root.Find("hintPlate").GetComponent<Image>(), "Prepare"));
+            Update("Victory/BossIntroPanel", root => ApplyCampaignPlate(root.Find("banner").GetComponent<Image>(), "Intro"));
+            Update("Victory/BossVictoryPanel", root => ApplyCampaignPlate(root.Find("banner").GetComponent<Image>(), "Victory"));
+            Update("Notice/BattleEventNotice", root => ApplyCampaignPlate(root.GetComponent<Image>(), "Event"), "Item");
         }
 
         /// <summary>用整图显示准备好的圆角透明 Sprite，去掉旧材质和颜色覆盖，按用途设置点击。</summary>
@@ -139,7 +182,6 @@ namespace RevGame.Editor
             });
             Update("BattleHudPanel", root =>
             {
-                BindHud(root, dark, "infoPlate", "assistPlate", "scoreFrame", "notice");
                 BindHud(root, paper, "phaseIcon");
                 BindHud(root, track, "progressBar", "bossFrame");
                 BindHud(root, fill, "progressFill", "bossBar");
@@ -148,7 +190,6 @@ namespace RevGame.Editor
             Update("PreparePanel", root =>
             {
                 BindHud(root, button, "btnEye", "btnSkip");
-                BindHud(root, dark, "hintPlate");
             });
             Update("SettlePanel", root =>
             {
@@ -157,11 +198,9 @@ namespace RevGame.Editor
             });
             Update("RewardPanel", root => BindHud(root, "Jade/Jade_Dialog", "background"));
             Update("Story/TutorialPanel", root => BindHud(root, paper, "Hint"));
-            Update("Victory/BossIntroPanel", root => BindHud(root, dark, "banner"));
-            Update("Victory/BossVictoryPanel", root => BindHud(root, dark, "banner"));
+            ConfigureCampaignPlates();
             Update("Notice/BattleEventNotice", root =>
             {
-                BindHud(root, dark, "");
                 BindHud(root, "BattleHud/JadeHudCheck", "icon");
             }, "Item");
         }

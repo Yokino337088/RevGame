@@ -92,7 +92,7 @@ namespace RevGame.Editor
             AssetDatabase.SaveAssets();
             return "积分HUD、三组滚筒、共享Shader飞星已装配；待统一资源配置及真实AB验收";
         }
-        /// <summary>积分区复用弹幕九宫格，放大三行字号并留出滚筒窗口；完整重建和局部更新共用此配方。</summary>
+        /// <summary>积分区使用暖褐半透明底板，放大三行字号并留出滚筒窗口；完整重建和局部更新共用此配方。</summary>
         public static void ApplyReadableLayout(Transform frame)
         {
             var rect = (RectTransform)frame;
@@ -100,13 +100,7 @@ namespace RevGame.Editor
             rect.anchorMax = new Vector2(.25f, .99f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             Image background = frame.GetComponent<Image>();
-            background.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/UI_Tip_imgBK.png");
-            if (background.sprite == null)
-            {
-                throw new InvalidOperationException("积分背景缺少弹幕共用Sprite");
-            }
-            background.type = Image.Type.Sliced;
-            background.color = Color.white;
+            GameCombatUiBuild.ApplyCampaignPlate(background, "Score");
             background.raycastTarget = false;
             frame.Find("GoldRule").gameObject.SetActive(false);
             PlaceScore(frame, "RoundCaption", new Vector2(0, 65), new Vector2(400, 28), 22, 1);

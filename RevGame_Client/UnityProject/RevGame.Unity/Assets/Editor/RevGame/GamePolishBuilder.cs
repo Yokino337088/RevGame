@@ -139,7 +139,7 @@ namespace RevGame.Editor
                     title.color = Color.white;
                     GameObject notice = GameAssetBuilder.Rect("notice", root.transform, new Vector2(650, 150), new Vector2(0, 160));
                     var image = notice.AddComponent<Image>();
-                    image.sprite = GameAssetBuilder.Sprite("界面/新版/UI_Tip_imgBK.png");
+                    GameCombatUiBuild.ApplyCampaignPlate(image, "Notice");
                     image.raycastTarget = false;
                     GameAssetBuilder.Picture("eventIcon", notice.transform, null, new Vector2(90, 90), new Vector2(-225, 0));
                     GameAssetBuilder.Label("eventText", notice.transform, "", new Vector2(430, 90), new Vector2(45, 0), 40);

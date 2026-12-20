@@ -1,0 +1,9 @@
+﻿用途,预制体节点,参考宽,参考高,文件名
+积分牌,BattleHudPanel/scoreFrame,451,173,Score
+属性牌,BattleHudPanel/infoPlate,473,229,Stats
+辅助提示,BattleHudPanel/assistPlate,422,97,Assist
+战斗通知,BattleHudPanel/notice,650,150,Notice
+备战提示,PreparePanel/hintPlate,473,156,Prepare
+首领登场,BossIntroPanel/banner,1040,300,Intro
+首领胜利,BossVictoryPanel/banner,960,300,Victory
+战斗事件,BattleEventNotice,920,148,Event

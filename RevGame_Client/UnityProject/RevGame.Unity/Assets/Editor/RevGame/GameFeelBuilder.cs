@@ -210,7 +210,7 @@ namespace RevGame.Editor
                 CanvasGroup group = root.AddComponent<CanvasGroup>();
                 group.blocksRaycasts = false;
                 Image background = root.AddComponent<Image>();
-                background.sprite = GameAssetBuilder.Sprite("界面/新版/UI_Tip_imgBK.png");
+                GameCombatUiBuild.ApplyCampaignPlate(background, "Event");
                 background.raycastTarget = false;
                 // 金色侧条、粗体大字和黑描边增加冲击感，仍只引用用户指定的新版图片。
                 Image icon = GameAssetBuilder.Picture("icon", root.transform, GameAssetBuilder.Sprite("界面/新版/UI_Setting_Checkmark.png"), new Vector2(72, 72), new Vector2(-340, 0));

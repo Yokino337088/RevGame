@@ -6,6 +6,17 @@ namespace RevGame.Editor
     /// <summary>编辑器自动化桥接层，调用既定的战斗 UI 资产装配入口。</summary>
     public static class GameCombatUiAutomation
     {
+        /// <summary>按远征面板清单恢复底板和流光，保留其他玩法的同名控件。</summary>
+        [RevAutomationAction("game.combat.campaign-plates", Environment = "edit", Keys = new string[0], Description = "恢复远征暖褐底板和流光")]
+        public static object CampaignPlates(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("ConfigureCampaignPlates").Invoke(null, null);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            UnityEditor.AssetDatabase.SaveAssets();
+            return new Result { text = "已更新远征战斗、备战、首领和事件底板" };
+        }
+
         /// <summary>仅换绑战斗、教学和结算的控件，保持选阵背景和各类卡牌的现有引用。</summary>
         [RevAutomationAction("game.combat.hud-art", Environment = "edit", Keys = new string[0], Description = "装配战斗矢量控件")]
         public static object ConfigureHudArt(RevAutomationRequest request)
