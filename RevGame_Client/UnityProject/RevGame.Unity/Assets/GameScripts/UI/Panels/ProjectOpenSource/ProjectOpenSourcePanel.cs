@@ -107,6 +107,10 @@ namespace RevGame.UI
         /// <summary>绑定书本材质、正文和只在开合期间绘制的纸页层。</summary>
         protected override void OnBindView()
         {
+#if UNITY_ANDROID || UNITY_EDITOR
+            // 先创建按钮，再绑定点击反馈。正式桌面与网页版本沿用单个关闭按钮。
+            BuildWeChatEntry();
+#endif
             ButtonFeedback.Attach(transform, "Navigation/btnPrevious", "Navigation/btnNext", "Navigation/btnClose",
                 "Pages/Overview/btnRepository", "Pages/Overview/btnCopyRepository", "Pages/Overview/btnJoinGroup",
                 "Pages/Overview/btnCopyGroup");
@@ -358,6 +362,66 @@ namespace RevGame.UI
                 ShowPage();
             });
         }
+
+#if UNITY_ANDROID || UNITY_EDITOR
+        /// <summary>复用当前书页的青色按钮和图标。旧预制体缺少赞助层时跳过。</summary>
+        private void BuildWeChatEntry()
+        {
+            var layer = transform.Find("Sponsor");
+            if (layer == null || layer.Find("btnWeChat") != null)
+            {
+                return;
+            }
+            var close = (RectTransform)layer.Find("btnCloseSponsor");
+            var template = transform.Find("Pages/Overview/btnRepository").GetComponent<Button>();
+            var entry = Instantiate(template, layer, false);
+            entry.name = "btnWeChat";
+            var rect = (RectTransform)entry.transform;
+            rect.sizeDelta = new Vector2(245f, 62f);
+            rect.anchoredPosition = new Vector2(-110f, -426f);
+            close.anchoredPosition = new Vector2(125f, -426f);
+            entry.GetComponentInChildren<Text>(true).text = "前往微信";
+            entry.onClick = new Button.ButtonClickedEvent();
+
+            // 为同一手机上的扫码步骤留出一行，收款码等比缩放。
+            var code = (RectTransform)layer.Find("Code");
+            code.sizeDelta *= .94f;
+            code.anchoredPosition = new Vector2(0f, 32f);
+            var hint = Instantiate(layer.Find("Thanks").GetComponent<Text>(), layer, false);
+            hint.name = "WeChatHint";
+            hint.rectTransform.anchoredPosition = new Vector2(0f, -355f);
+            hint.rectTransform.sizeDelta = new Vector2(680f, 46f);
+            hint.resizeTextMaxSize = hint.fontSize = 25;
+            hint.raycastTarget = false;
+            hint.text = "请先截图，再到微信「扫一扫」从相册选择截图";
+            entry.onClick.AddListener(() => OpenWeChat(hint));
+            ButtonFeedback.Attach(layer, "btnWeChat");
+        }
+
+        /// <summary>限定微信包名并请求系统启动应用，付款由用户在微信内扫码确认。</summary>
+        private static void OpenWeChat(Text hint)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.MAIN");
+                using var target = intent.Call<AndroidJavaObject>("setPackage", "com.tencent.mm");
+                using var launcher = intent.Call<AndroidJavaObject>("addCategory", "android.intent.category.LAUNCHER");
+                using var flags = intent.Call<AndroidJavaObject>("addFlags", 0x10200000);
+                activity.Call("startActivity", intent);
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("微信启动失败：" + error.Message);
+                hint.text = "无法打开微信，请检查是否已安装微信，或使用另一台设备扫码";
+            }
+#else
+            hint.text = "安卓设备可前往微信，请先截图再从扫一扫的相册选择";
+#endif
+        }
+#endif
 
         /// <summary>在总览页显示赞助弹层，保留当前书页。</summary>
         [RevButtonClick("btnSponsor")]

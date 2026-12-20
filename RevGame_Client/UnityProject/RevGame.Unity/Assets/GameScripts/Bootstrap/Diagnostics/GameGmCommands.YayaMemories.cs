@@ -46,6 +46,10 @@ namespace RevGame.Bootstrap
                 _ => ClickPlayerButton("YayaMemoryBookPanel/Cover/ExitBook"));
             RegisterCommand("RevGame/开源书/赞助", "打开微信赞助弹层",
                 _ => ClickPlayerButton("ProjectOpenSourcePanel/Pages/Overview/btnSponsor"));
+#if UNITY_ANDROID || UNITY_EDITOR
+            RegisterCommand("RevGame/开源书/前往微信", "点击赞助页的前往微信按钮，编辑器显示操作说明",
+                _ => ClickPlayerButton("ProjectOpenSourcePanel/Sponsor/btnWeChat"));
+#endif
             RegisterCommand("RevGame/开源书/关闭赞助", "关闭赞助弹层",
                 _ => ClickPlayerButton("ProjectOpenSourcePanel/Sponsor/btnCloseSponsor"));
             RegisterCommand("RevGame/开源书/合上", "合上项目书并停在封面",
