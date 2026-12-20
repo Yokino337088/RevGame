@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 221895037
+CRC: 1108253167
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0b8784f5b7065911998af4c92fd14f1c
+    Hash: b9c014ccbe48bb671ab6b9c1541b4d2a
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0b8784f5b7065911998af4c92fd14f1c
+    Hash: b9c014ccbe48bb671ab6b9c1541b4d2a
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -37,12 +37,11 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server_Press.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_248.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_CapturesLight.png
-- Assets/GameRes/Art/UI/BattleHud/JadeHudPlate.png
-- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_356_Down.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Valley.png
+- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_356_Down.png
+- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Header_Tray.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Menu.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Seat_Turn.png
-- Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Header_Tray.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_438.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Server.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server.png

@@ -349,7 +349,6 @@ Art/UI/BattleHud/CampaignPlate_Victory|atlas_uibattle|CampaignPlate_Victory
 Art/UI/BattleHud/JadeHudCheck|atlas_uibattle|JadeHudCheck
 Art/UI/BattleHud/JadeHudFill|atlas_uibattle|JadeHudFill
 Art/UI/BattleHud/JadeHudPaper|atlas_uibattle|JadeHudPaper
-Art/UI/BattleHud/JadeHudPlate|atlas_uibattle|JadeHudPlate
 Art/UI/BattleHud/JadeHudTrack|atlas_uibattle|JadeHudTrack
 Art/UI/ChapterReward/ChapterRewardIcons|atlas_uichapterreward|ChapterRewardIcons
 Art/UI/ChapterSelect/ChapterPortalMask|ui_chapterselect|ChapterPortalMask
@@ -399,6 +398,9 @@ Art/UI/EndlessMenu/Wheat/Wheat_Pause_Save_Pressed|atlas_endlessmenu|Wheat_Pause_
 Art/UI/EndlessMenu/Wheat/Wheat_Pause_Summary|atlas_endlessmenu|Wheat_Pause_Summary
 Art/UI/EndlessMenu/Wheat/Wheat_Pause_SwitchRail|atlas_endlessmenu|Wheat_Pause_SwitchRail
 Art/UI/EndlessMenu/Wheat/Wheat_Pause_Wheat|atlas_endlessmenu|Wheat_Pause_Wheat
+Art/UI/EndlessMenu/Wheat/Wheat_PlateBanner|atlas_endlessmenu|Wheat_PlateBanner
+Art/UI/EndlessMenu/Wheat/Wheat_PlateBoon|atlas_endlessmenu|Wheat_PlateBoon
+Art/UI/EndlessMenu/Wheat/Wheat_PlateBoss|atlas_endlessmenu|Wheat_PlateBoss
 Art/UI/EndlessMenu/Wheat/Wheat_Switch_Off|atlas_endlessmenu|Wheat_Switch_Off
 Art/UI/EndlessMenu/Wheat/Wheat_Switch_On|atlas_endlessmenu|Wheat_Switch_On
 Art/UI/Gal/GalControlsSheet|atlas_uigalcottage|GalControlsSheet
