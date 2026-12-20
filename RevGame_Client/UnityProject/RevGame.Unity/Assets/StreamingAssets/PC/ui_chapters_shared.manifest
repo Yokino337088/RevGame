@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3938359785
+CRC: 245798115
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: d976479ffad6e2ff2eb0298ff6774eaf
+    Hash: c9f47945e612cdaaf4de9a9ce45048d3
   TypeTreeHash:
     serializedVersion: 2
     Hash: 47a49a134a5b26e0d93b80daf3c897a9
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d976479ffad6e2ff2eb0298ff6774eaf
+    Hash: c9f47945e612cdaaf4de9a9ce45048d3
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -94,10 +94,10 @@ Assets:
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 - Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui

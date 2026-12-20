@@ -362,6 +362,12 @@ Art/UI/EndlessMenu/Wheat/Wheat_Entry_Start_Pressed|atlas_endlessmenu|Wheat_Entry
 Art/UI/EndlessMenu/Wheat/Wheat_Entry_Summary|atlas_endlessmenu|Wheat_Entry_Summary
 Art/UI/EndlessMenu/Wheat/Wheat_Heading_Entry|atlas_endlessmenu|Wheat_Heading_Entry
 Art/UI/EndlessMenu/Wheat/Wheat_Heading_Pause|atlas_endlessmenu|Wheat_Heading_Pause
+Art/UI/EndlessMenu/Wheat/Wheat_HudFill|atlas_endlessmenu|Wheat_HudFill
+Art/UI/EndlessMenu/Wheat/Wheat_HudLevel|atlas_endlessmenu|Wheat_HudLevel
+Art/UI/EndlessMenu/Wheat/Wheat_HudPause_Pressed|atlas_endlessmenu|Wheat_HudPause_Pressed
+Art/UI/EndlessMenu/Wheat/Wheat_HudStatus|atlas_endlessmenu|Wheat_HudStatus
+Art/UI/EndlessMenu/Wheat/Wheat_HudTrack|atlas_endlessmenu|Wheat_HudTrack
+Art/UI/EndlessMenu/Wheat/Wheat_HudTutorial|atlas_endlessmenu|Wheat_HudTutorial
 Art/UI/EndlessMenu/Wheat/Wheat_Icon_Continue|atlas_endlessmenu|Wheat_Icon_Continue
 Art/UI/EndlessMenu/Wheat/Wheat_Icon_Finish|atlas_endlessmenu|Wheat_Icon_Finish
 Art/UI/EndlessMenu/Wheat/Wheat_Icon_Hand|atlas_endlessmenu|Wheat_Icon_Hand

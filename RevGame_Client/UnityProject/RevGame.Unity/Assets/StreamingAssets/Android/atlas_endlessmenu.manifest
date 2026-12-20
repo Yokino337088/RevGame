@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3159529176
+CRC: 2070558037
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0fb0fb75c63be3ad7b2daf78b5ecfa7b
+    Hash: 5c46c91f0a0eabc352864aada986a6ff
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0fb0fb75c63be3ad7b2daf78b5ecfa7b
+    Hash: 5c46c91f0a0eabc352864aada986a6ff
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,45 +20,51 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Switch_Off.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Play.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Best.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Finish.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Trophy.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Summary.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_HudPause_Pressed.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Start.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceStone.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceTrack.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Continue.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Shake.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Border.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_HudTutorial.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Start_Pressed.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Continue.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_HudFill.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Play.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Lineup.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Switch_Off.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessChoiceRow.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Records.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Finish_Pressed.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Finish.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_HudTrack.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Heading_Pause.png
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessChoiceRow.png
-- Assets/GameRes/Atlases/EndlessMenu.spriteatlasv2
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Trophy.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Resume_Pressed.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Summary.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceFill.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Continue_Pressed.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Start.png
+- Assets/GameRes/Art/UI/EndlessMenu/EndlessPause.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Heading_Entry.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Nav_ClosePressed.png
 - Assets/GameRes/Art/UI/EndlessMenu/EndlessSanctuaryPlate.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_HudLevel.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Save_Pressed.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Summary.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Tips.png
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceTrack.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Resume.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Summary.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Nav_Close.png
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessExperienceStone.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Continue.png
-- Assets/GameRes/Art/UI/EndlessMenu/EndlessPause.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_HudStatus.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Resume.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Save.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Shake.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Border.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Start_Pressed.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Resume.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Hand.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Finish.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Wheat.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Continue.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Switch_On.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Save.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_SwitchRail.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Decor_Divider.png
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Lineup.png
+- Assets/GameRes/Atlases/EndlessMenu.spriteatlasv2
 Dependencies: []
