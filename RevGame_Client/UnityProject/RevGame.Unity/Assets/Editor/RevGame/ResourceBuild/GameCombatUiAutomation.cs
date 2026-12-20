@@ -6,6 +6,17 @@ namespace RevGame.Editor
     /// <summary>编辑器自动化桥接层，调用既定的战斗 UI 资产装配入口。</summary>
     public static class GameCombatUiAutomation
     {
+        /// <summary>按真实使用关系更新通用图集，避免旧控件仍占用包体。</summary>
+        [RevAutomationAction("game.combat.common-art", Environment = "edit", Keys = new string[0], Description = "装配青白通用控件与无流光提示底板")]
+        public static object CommonArt(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("ImportCommonControls").Invoke(null, null);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIMenus");
+            UnityEditor.AssetDatabase.SaveAssets();
+            return new Result { text = "通用控件和战斗底板已更新" };
+        }
+
         /// <summary>按远征面板清单装配半透明底板，保留其他玩法的同名控件。</summary>
         [RevAutomationAction("game.combat.campaign-plates", Environment = "edit", Keys = new string[0], Description = "装配远征暖褐半透明底板")]
         public static object CampaignPlates(RevAutomationRequest request)

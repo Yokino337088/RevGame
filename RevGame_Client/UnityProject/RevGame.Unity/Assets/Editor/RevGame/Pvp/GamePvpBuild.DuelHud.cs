@@ -180,6 +180,7 @@ namespace RevGame.Editor
 
             HudText("Draw", result, "决斗平局", 560, 456, 800, 175, 82);
             Button("Back", result, "返回大厅", .032f, .895f, .158f, .966f, 32);
+            GameCombatUiBuild.StyleResultBack(result);
             result.gameObject.SetActive(false);
         }
 

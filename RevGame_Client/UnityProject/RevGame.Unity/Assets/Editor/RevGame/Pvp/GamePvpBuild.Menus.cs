@@ -93,7 +93,7 @@ namespace RevGame.Editor
                 banner.pivot = new Vector2(.5f, 1);
                 banner.sizeDelta = new Vector2(0, 100);
                 banner.anchoredPosition = new Vector2(0, 150);
-                Plate(banner, "UI_achieveItem_imgBK", Color.white);
+                Plate(banner, "InkCommonStatus", Color.white);
                 Label("text", banner, "", .04f, .08f, .96f, .92f, 28, true);
                 PrefabUtility.SaveAsPrefabAsset(notice, "Assets/GameRes/UI/Panel/Pvp/Menu/PvpNoticePanel.prefab");
             }

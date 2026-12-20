@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace RevGame.Editor
 {
     /// <summary>装配对局按钮、战况牌和无尽菜单，供原配方和局部更新共用。</summary>
-    internal static class GameCombatUiBuild
+    internal static partial class GameCombatUiBuild
     {
         /// <summary>正式 UI 插画的根目录，图集与包由项目分包规则管理。</summary>
         private const string Art = "Assets/GameRes/Art/UI/";
@@ -287,7 +287,7 @@ namespace RevGame.Editor
                 BindHud(root, "Jade/Jade_Dialog", "background");
             });
             Update("RewardPanel", root => BindHud(root, "Jade/Jade_Dialog", "background"));
-            Update("Story/TutorialPanel", root => BindHud(root, paper, "Hint"));
+            ConfigureCommonControls();
             ConfigureCampaignPlates();
             Update("Notice/BattleEventNotice", root =>
             {
@@ -349,6 +349,12 @@ namespace RevGame.Editor
         private static void Update(string name, Action<Transform> apply, string folder = "Panel")
         {
             string path = "Assets/GameRes/UI/" + folder + "/" + name + ".prefab";
+            UpdateAtPath(path, apply);
+        }
+
+        /// <summary>兼容角色对白等面板目录以外的预制体，统一负责加载和异常时的收尾。</summary>
+        private static void UpdateAtPath(string path, Action<Transform> apply)
+        {
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
             {

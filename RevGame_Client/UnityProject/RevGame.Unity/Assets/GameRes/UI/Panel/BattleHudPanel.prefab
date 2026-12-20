@@ -69,14 +69,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   eventIcons:
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
-  - {fileID: 21300000, guid: 72f8a156ce687d9419394c191e931d42, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  - {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
   removePieceButton: {fileID: 3082653986190171949}
   helperScoreLabel: {fileID: 8177678132909761109}
   roundReel: {fileID: 8186626107999703524}
