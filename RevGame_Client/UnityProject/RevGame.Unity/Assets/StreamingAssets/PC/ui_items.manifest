@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3218476510
+CRC: 2443879233
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 2839ed83a3a40c41f42bfceb2dc088a4
+    Hash: b2ad8927dab097c94e98cae80e3de867
   TypeTreeHash:
     serializedVersion: 2
     Hash: d3ef5472257805b6dbb0512ab25a3306
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 2839ed83a3a40c41f42bfceb2dc088a4
+    Hash: b2ad8927dab097c94e98cae80e3de867
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -71,4 +71,3 @@ Dependencies:
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
 - C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui

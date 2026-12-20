@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 476569279
+CRC: 770740306
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -388,8 +388,7 @@ AssetBundleManifest:
       Name: ui_victory
       Dependencies:
         Dependency_0: atlas_uibattle
-        Dependency_1: material_ui
-        Dependency_2: font_cjk
+        Dependency_1: font_cjk
     Info_98:
       Name: audio_boss_chapter06
       Dependencies: {}
@@ -442,10 +441,9 @@ AssetBundleManifest:
       Name: ui_items
       Dependencies:
         Dependency_0: atlas_uibattle
-        Dependency_1: material_ui
-        Dependency_2: material_cards
-        Dependency_3: config_piece_art
-        Dependency_4: font_cjk
+        Dependency_1: material_cards
+        Dependency_2: config_piece_art
+        Dependency_3: font_cjk
     Info_113:
       Name: atlas_heartpeakreturnatlas
       Dependencies: {}

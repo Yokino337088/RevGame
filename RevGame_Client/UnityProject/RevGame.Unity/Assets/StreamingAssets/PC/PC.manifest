@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2068202871
+CRC: 208814986
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -464,8 +464,7 @@ AssetBundleManifest:
         Dependency_0: font_cjk
         Dependency_1: atlas_uibattle
         Dependency_2: config_piece_art
-        Dependency_3: material_ui
-        Dependency_4: material_cards
+        Dependency_3: material_cards
     Info_120:
       Name: yaya_memories_chapter04
       Dependencies: {}
@@ -484,4 +483,3 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: font_cjk
         Dependency_1: atlas_uibattle
-        Dependency_2: material_ui

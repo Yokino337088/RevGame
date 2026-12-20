@@ -338,6 +338,14 @@ Art/Status/EyeBlink/EyeBlink_01|atlas_boardstatus|EyeBlink_01
 Art/Status/EyeBlink/EyeBlink_02|atlas_boardstatus|EyeBlink_02
 Art/Status/EyeBlink/EyeBlink_03|atlas_boardstatus|EyeBlink_03
 Art/UI/BattleHud/BattleInfoPlate|atlas_uibattle|BattleInfoPlate
+Art/UI/BattleHud/CampaignPlate_Assist|atlas_uibattle|CampaignPlate_Assist
+Art/UI/BattleHud/CampaignPlate_Event|atlas_uibattle|CampaignPlate_Event
+Art/UI/BattleHud/CampaignPlate_Intro|atlas_uibattle|CampaignPlate_Intro
+Art/UI/BattleHud/CampaignPlate_Notice|atlas_uibattle|CampaignPlate_Notice
+Art/UI/BattleHud/CampaignPlate_Prepare|atlas_uibattle|CampaignPlate_Prepare
+Art/UI/BattleHud/CampaignPlate_Score|atlas_uibattle|CampaignPlate_Score
+Art/UI/BattleHud/CampaignPlate_Stats|atlas_uibattle|CampaignPlate_Stats
+Art/UI/BattleHud/CampaignPlate_Victory|atlas_uibattle|CampaignPlate_Victory
 Art/UI/BattleHud/JadeHudCheck|atlas_uibattle|JadeHudCheck
 Art/UI/BattleHud/JadeHudFill|atlas_uibattle|JadeHudFill
 Art/UI/BattleHud/JadeHudPaper|atlas_uibattle|JadeHudPaper
