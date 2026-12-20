@@ -10,10 +10,10 @@
 <script>
 'use strict'
 const files=["01_项目开源_封面","02_项目开源_总览","03_项目开源_作者的话","04_与鸦鸦的点滴_封面","05_回忆_星落小径","06_回忆_青藤村","07_回忆_镜湖","08_回忆_迷雾沼泽","09_回忆_寒星原","10_回忆_象牙金神殿","11_回忆_未解锁","12_回忆_收录提示"], $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),c=canvas.getContext('2d',{alpha:false})
-const imgs=[],cache=new Map, W=1920,H=1080,spine=960,topY=98,height=863,pageW=811
+const imgs=[],cache=new Map, W=1920,H=1080,spine=960,topY=88,height=890,pageW=849
 let mode=0,page=0,open=false,busy=false,slow=false,auto=false,special=0,drag=null,hover='',pressed='',loaded=false,loopTimer,toastTimer,token=0
 const dirs=['01_设计稿/','03_PNG素材/01_书本/','03_PNG素材/04_翻页效果/']
-const paths=files.map(f=>dirs[0]+f+'.png').concat(['ReadingRoom','OpeningPaper','BookCover_Project','BookCover_Memory'].map(f=>dirs[1]+f+'.png'),['Twinkle','Petal','Leaf','Dust'].map(f=>dirs[2]+f+'.png'))
+const paths=files.map(f=>dirs[0]+f+'.png').concat(['ReadingRoom','ProjectPaper','BookCover_Project','BookCover_Memory'].map(f=>dirs[1]+f+'.png'),['Twinkle','Petal','Leaf','Dust'].map(f=>dirs[2]+f+'.png'))
 // 只预载当前书和相邻一页。离线读取本目录中的设计图，反馈不触发游戏操作。
 function get(i){
  if(cache.has(i))return cache.get(i)
@@ -54,10 +54,10 @@ function pageArt(i){
  const art=document.createElement('canvas')
  art.width=W;art.height=H
  let ctx=art.getContext('2d');ctx.drawImage(imgs[i],0,0)
- ctx.drawImage(imgs[13],0,0,W,172,0,0,W,172)
- ctx.drawImage(imgs[13],0,858,W,222,0,858,W,222)
+ ctx.drawImage(imgs[13],0,0,W,151,0,0,W,151)
+ ctx.drawImage(imgs[13],0,863,W,217,0,863,W,217)
  // 书签固定在封底，不随活动纸页复制。
- ctx.drawImage(imgs[13],1140,901,220,60,1385,901,220,60)
+ ctx.drawImage(imgs[13],1140,925,220,55,1385,925,220,55)
  bare.set(i,art)
  return art
 }
@@ -176,7 +176,7 @@ async function go(dir,start=0,tilt=.22,commit=true){
 function schedule(){clearTimeout(loopTimer);if(!auto||busy)return
  loopTimer=setTimeout(()=>{if(!open)flipBook();else if(page<count()-1)go(1);else{flipBook()}},open?1850:950)
 }
-function coords(e){const a=canvas.getBoundingClientRect();return [(e.clientX-a.left)*W/a.width,(e.clientY-a.top)*H/a.height]}
+function coords(e){const a=canvas.getBoundingClientRect();return [960+((e.clientX-a.left)*W/a.width-960)/1.04881,534+((e.clientY-a.top)*H/a.height-534)/1.04881]}
 function hit(x,y){
  if(!open)return 'open'
  if(x>1448&&x<1630&&y>96&&y<168)return 'close'
@@ -196,7 +196,7 @@ function run(k){
 }
 const spots={close:[1455,102,168,60],prev:[250,871,190,66],next:[1480,871,190,66],repo:[1094,407,264,72],copy:[1390,407,264,72],qq:[1094,756,264,72],number:[1390,756,264,72],challenge:[803,590,314,74]}
 function glow(key,down=false){paint(open?current():coverIndex());if(!spots[key])return
- const [x,y,w,h]=spots[key];c.save();c.fillStyle=down?'#13473d47':'#fff9cc35';c.beginPath();c.roundRect(x+4,y+3,w-8,h-10,22);c.fill();c.restore()
+ const [x,y,w,h]=spots[key];c.save();c.translate(960,534);c.scale(1.04881,1.04881);c.translate(-960,-534);c.fillStyle=down?'#13473d47':'#fff9cc35';c.beginPath();c.roundRect(x+4,y+3,w-8,h-10,22);c.fill();c.restore()
 }
 canvas.onpointerdown=e=>{
  if(!loaded||busy||drag)return

@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-20 17:37:56",
+  "buildTime": "2026-12-20 18:25:11",
   "integrityVersion": 1,
-  "mainSha256": "8797a6f76bd5be8050edb078d4bc9b62a1730877ac1ff6cf952580c4b226ee63",
-  "mainManifestSha256": "50d68db16e3d670641e4d0eedbb5c12c8cfec89506db4738880db4a71193a8cd",
+  "mainSha256": "d3b77334365578dd7b461c4fb9d7efb75c7775996f90a728bf623e4780572335",
+  "mainManifestSha256": "621d470160ebac833d3d3d4051ae22c6281042ad6259b1c53371add00bd31d10",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -288,17 +288,17 @@
     },
     {
       "name": "atlas_uiprojectopensource",
-      "size": 218108,
-      "hash": "4d027615c17e76baf671a380bb6158d6",
-      "sha256": "a5c69273f950f3289a42e21bb69789f99640af3b26c091d3617977d38b5fe17d",
-      "manifestSha256": "b209a2a96d96eeacbe1f3b5f5e8a17f2cf5b38d5d8e6a0cea3135f90ae6193a0"
+      "size": 73893,
+      "hash": "5115028833cd2b3486f9988b264d8a7c",
+      "sha256": "709c6a8173d4a3f6810e37c91d856a0021352fc895aaff2c86da540ab74902f4",
+      "manifestSha256": "97b5bebe102f437f55d494a6ad0bbc4e77d96a2f30372c85932fd35cadb3157a"
     },
     {
       "name": "atlas_uiyayamemories",
-      "size": 194620,
-      "hash": "49dee4b09a3318fc4dab290540b050fa",
-      "sha256": "291841d1bba08f8998efb5a522502fab5506aeead480437c33acb48a3ec4bbbd",
-      "manifestSha256": "6dcbdc5977ec7458c0f63a51a1456637ba411200fa5473bce6dacaf8e7f5518c"
+      "size": 57112,
+      "hash": "c32f039703e89bc70f86467ae994c2c1",
+      "sha256": "dde0fd5b17b6ce542c92de1deabe1ca3151d499aaaacfd83376c3923f9bf03e1",
+      "manifestSha256": "e5ec91cc425b8f8c629d8e6b81360359d213a605be20ba7f00bad6488008e853"
     },
     {
       "name": "atlas_yayacombatexpressions",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 153504,
-      "hash": "3d3b9dc12243c2a69764efca6b03724a",
-      "sha256": "1ac24bde457cb0a575aeb43f05af1aca01e7a0bfbea31e922ff165e2f249f075",
-      "manifestSha256": "16a7b1de64344b28fbf8e60dbc98928186150853d75960a30e8d5dffaed63b18"
+      "size": 153232,
+      "hash": "b808afc08318c1ad104bafc25347f055",
+      "sha256": "2adcb3b88f37c8bf2b2dfaf5f1b3298b7caee63a46fa24043df8ea6cf3ac6931",
+      "manifestSha256": "417abf13945d761f74fb4925cd2e28d23a5d5747bf2743ed25f2c08ba3a612cb"
     },
     {
       "name": "ui_chapters_shared",
@@ -771,10 +771,10 @@
     },
     {
       "name": "ui_project_open_source",
-      "size": 13899,
-      "hash": "4910eaccb1605e74ba1e3cd8bd8bf79c",
-      "sha256": "feab93c89747d0ed94fcd133a63fe446326da24829ff17c228596fcd01147c73",
-      "manifestSha256": "002737d727495b5e03dc7aa9921642cf0389c8587f571dd9d27b385a4cb6e59f"
+      "size": 16217,
+      "hash": "9dca6677c708dff21cad26634ba3fdef",
+      "sha256": "75f8136b623e738f94cc72d057eb24c52fdec1e461093d80292239cefce15c8e",
+      "manifestSha256": "bd82aa58c21e5fe05f075eb53d3ee6172c011b49189a61261dec0443f91c4e84"
     },
     {
       "name": "ui_pvp",
@@ -827,10 +827,10 @@
     },
     {
       "name": "ui_yaya_memories",
-      "size": 7073360,
-      "hash": "9b782a86fadea28b29fdb5ceed2a3031",
-      "sha256": "76e96cc92425c7a7b0b4a596a49ebd83ebeba3981a60d2c839065bed76f79d51",
-      "manifestSha256": "6743362643d26bd3f6a5fefe8958e8d9580806ebcfb8ad1e48917f93b0293bee"
+      "size": 950762,
+      "hash": "4ed960e3d400ed536c94f75e10984f6f",
+      "sha256": "6bbe35403153690c3e7a942ac329955f2c7ac13f267c9efb5d175510c14c6043",
+      "manifestSha256": "8149c845ef38daef933561d0ed44b9a0966f429c1b4160ae41d3c0a4e3effc97"
     },
     {
       "name": "yaya_memories_chapter01",
@@ -882,6 +882,6 @@
       "manifestSha256": "58e03b717bb7a0be3b495b725a1cae5a27b32fbc19b8cbb2887738142378c682"
     }
   ],
-  "revGameResourceInput": "012be36601634843ef920e12d7581097818a8721cd2bf95bc9fa68e081d83133",
-  "revGameGeneratedSha256": "84137c0f6c073f14ab7116f7c72ce9a4fc5b12fe091d97a0340697532678d18d"
+  "revGameResourceInput": "4116d3fd2c9f4849235b43cd15198a394bd3c557efa4393625e6d9b82ccd51cd",
+  "revGameGeneratedSha256": "6b9bd3623a3e68e4c5e6791c52b31ed3033dec5d334194d5079d5296c68f8174"
 }

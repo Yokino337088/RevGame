@@ -3,7 +3,7 @@
 01_书本,BookCover_Project,840,940,项目开源封面，不含中文标题
 01_书本,BookCover_Memory,840,940,回忆册封面，不含中文标题
 01_书本,OpenBook,1760,1000,共用摊开底图，画面起点 80 / 40
-01_书本,MemoryPictureFrame,1344,798,插画压边，四周各预留 40 px 供花叶伸出
+01_书本,MemoryPictureFrame,1344,798,备用柔影，不镶金边
 01_书本,PageRight,824,936,翻页纸背，左页镜像
 02_控件,BookHeading,660,100,章节和项目标题，文字独立
 02_控件,PageDot,24,24,
@@ -61,3 +61,9 @@
 03_纹章与花饰,MoonFeather,704,576,新月与羽毛，封面章饰
 03_纹章与花饰,GoStones,180,128,
 03_纹章与花饰,SealStamp,96,96,书签封印
+01_书本,MemoryPaper,1920,1080,回忆册无金边纸面
+01_书本,ProjectPaper,1920,1080,项目书纸面
+01_书本,MemoryFront,1920,1080,放大版书衣
+01_书本,ProjectFront,1920,1080,放大版书衣
+03_纹章与花饰,ProjectSignature,660,490,章鱼猫与字标
+03_纹章与花饰,LockedLandscape,1160,652,锁页

@@ -154,7 +154,7 @@ namespace RevGame.UI
                 ["entrance"] = _opening.Inspect(),
                 ["previousVisible"] = _previous.gameObject.activeSelf,
                 ["nextVisible"] = _next.gameObject.activeSelf,
-                ["authorText"] = _authorBody.text,
+                ["authorText"] = _authorBody.text + _rightColumn?.text,
                 ["authorTextHeight"] = _authorBody.preferredHeight,
                 ["authorViewportHeight"] = _authorScroll.viewport.rect.height,
                 ["authorBodyHeight"] = _authorBody.rectTransform.rect.height,

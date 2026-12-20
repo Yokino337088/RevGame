@@ -21,6 +21,36 @@ namespace RevGame.Editor
             }
         }
 
+        /// <summary>原工程内只装配书册，复用原有两个主题图集。</summary>
+        [RevAutomationAction("game.book.abbey", Environment = "edit", Keys = new string[0], Description = "装配晨露书阁两本书")]
+        public static object Abbey(RevAutomationRequest request)
+        {
+            try
+            {
+                Type.GetType("RevGame.Editor.AbbeyBookBuild, Assembly-CSharp-Editor", true).GetMethod("Bake").Invoke(null, null);
+            }
+            catch (TargetInvocationException ex)
+            {
+                throw new InvalidOperationException(ex.InnerException?.ToString() ?? ex.Message, ex);
+            }
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIYayaMemories");
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIProjectOpenSource");
+            UnityEditor.AssetDatabase.SaveAssets();
+            return new Result { text = "两本书已更新" };
+        }
+
+        /// <summary>仅在隔离预览场景揭开封面检查项目总览，不改变游戏场景或存档。</summary>
+        [RevAutomationAction("game.book.preview-overview", Environment = "edit", Keys = new string[0], Description = "预览开源书总览")]
+        public static object PreviewOverview(RevAutomationRequest request)
+        {
+            return GameUiPreviewAutomation.CapturePrefab("Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab",
+                "Temp/Abbey/overview.png", 1920,1080,true, root =>
+                {
+                    root.transform.Find("Cover").gameObject.SetActive(false);
+                    root.transform.Find("CoverTitle").gameObject.SetActive(false);
+                });
+        }
+
         [Serializable]
         private sealed class Result
         {

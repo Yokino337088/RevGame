@@ -54,6 +54,8 @@ namespace RevGame.UI
         [RevBind("Pages/Author/Message")] private ScrollRect _authorScroll;
         /// <summary>由项目配置填充的作者正文。</summary>
         [RevBind("Pages/Author/Message/Body")] private Text _authorBody;
+        /// <summary>作者正文的右栏与左栏同步滚动。</summary>
+        private Text _rightColumn;
         /// <summary>展示复制仓库地址、群号等操作反馈的提示文字。</summary>
         [RevBind("Pages/Overview/Notice")] private Text _notice;
         /// <summary>显示当前阅读页码的文字控件。</summary>
@@ -113,11 +115,28 @@ namespace RevGame.UI
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
             _opening = new GameBookOpening(_paper, _cover, _coverTitle);
-            _authorBody.text = configuration.AuthorMessage ?? "";
-            // 使用两页合起来的可读纸面，两边留出翻页边缘。
-            _authorScroll.viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 1420f);
+            // 从配置中间附近的标点分栏，保留原文；两栏共用同一滚动内容，长文仍可阅读。
+            string message = configuration.AuthorMessage ?? "";
+            int cut = message.Length / 2;
+            int next = message.IndexOfAny(new[] { '，', '。', '！', '？' }, cut);
+            if (next >= 0 && next - cut < 24)
+            {
+                cut = next + 1;
+            }
+            _authorBody.text = message.Substring(0, cut);
             _authorBody.fontSize = 28;
-            _authorBody.lineSpacing = 1.05f;
+            _authorBody.lineSpacing = 1.08f;
+            _authorBody.alignment = TextAnchor.UpperLeft;
+            RectTransform left = _authorBody.rectTransform;
+            left.anchorMax = new Vector2(.438f,1f);
+            _rightColumn = Instantiate(_authorBody,left,false);
+            _rightColumn.name = "RightColumn";
+            _rightColumn.text = message.Substring(cut);
+            RectTransform right = _rightColumn.rectTransform;
+            right.anchorMin = right.anchorMax = new Vector2(1f,1f);
+            right.pivot = new Vector2(0f,1f);
+            right.anchoredPosition = new Vector2(154,0);
+            right.sizeDelta = new Vector2(692,0);
             _authorScroll.scrollSensitivity = 56f;
         }
 
@@ -231,11 +250,14 @@ namespace RevGame.UI
         private void FitAuthorPage()
         {
             float available = _authorScroll.viewport.rect.height;
-            while (_authorBody.fontSize > 24 && _authorBody.preferredHeight > available)
+            while (_authorBody.fontSize > 24 && Mathf.Max(_authorBody.preferredHeight, _rightColumn.preferredHeight) > available)
             {
                 _authorBody.fontSize--;
+                _rightColumn.fontSize = _authorBody.fontSize;
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(_authorBody.rectTransform);
+            _authorBody.GetComponent<ContentSizeFitter>().enabled = false;
+            _authorBody.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(_authorBody.preferredHeight, _rightColumn.preferredHeight));
             _authorScroll.StopMovement();
             _authorScroll.verticalNormalizedPosition = 1f;
         }

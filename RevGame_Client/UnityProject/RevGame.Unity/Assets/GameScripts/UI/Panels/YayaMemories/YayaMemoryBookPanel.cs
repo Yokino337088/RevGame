@@ -130,6 +130,8 @@ namespace RevGame.UI
             _paperMaterial = new Material(_paper.material);
             _coverMaterial = new Material(_cover.material);
             _sceneMaterial = new Material(sceneTemplate);
+            // 插画保持 16:9，位置对应放大后的无框纸面，避免沿用旧相框的区域。
+            _paperMaterial.SetVector("_PhotoRect", new Vector4(.18369f,.2116f,.81631f,.84422f));
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
             _opening = new GameBookOpening(_paper, _cover, _coverTitle);
@@ -310,6 +312,7 @@ namespace RevGame.UI
             _caption.text = page.Image != null ? entry.Caption : "";
             _unavailable.text = page.Unlocked ? "插画暂时无法展开" : "通关第" + _chapter + "章后，这一页就会写满回忆";
             _unavailable.gameObject.SetActive(page.Image == null);
+            _words.transform.Find("Locked")?.gameObject.SetActive(page.Image == null);
             _challenge.gameObject.SetActive(!page.Unlocked);
             if (!page.Unlocked)
             {

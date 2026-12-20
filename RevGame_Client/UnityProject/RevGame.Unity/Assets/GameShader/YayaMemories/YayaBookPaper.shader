@@ -65,7 +65,7 @@ Shader "RevGame/YayaMemories/PaperCurl"
 
             float LeafEdge(float2 uv)
             {
-                float2 inset = lerp(float2(.043,.033), float2(0,0), _CoverMode);
+                float2 inset = lerp(float2(.029,.045), float2(0,0), _CoverMode);
                 float2 edge = min(uv, 1 - uv) - inset;
                 return min(edge.x, edge.y);
             }
@@ -78,10 +78,8 @@ Shader "RevGame/YayaMemories/PaperCurl"
                 float2 pictureMax = _PhotoRect.zw;
                 float2 edge = min(uv - pictureMin, pictureMax - uv);
                 float d = min(edge.x, edge.y * .5625);
-                float mount = smoothstep(-.009, -.008, d);
-                float rule = smoothstep(-.007, -.005, d) - smoothstep(-.0035, -.003, d);
-                half3 baseColor = lerp(parchment, half3(.93,.785,.533), mount * lerp(.11, .6, enabled));
-                baseColor *= 1 - rule * lerp(.13, .36, enabled);
+                // 原画直接落在奶白纸面，保留采样边缘抗锯齿。
+                half3 baseColor = parchment;
                 [branch] if (enabled > .5 && d > -.001)
                 {
                     float2 imageUV = (uv - pictureMin) / (pictureMax - pictureMin);
@@ -109,7 +107,7 @@ Shader "RevGame/YayaMemories/PaperCurl"
                 return half4(Printed(uv, _Next, _HasNext) * (1 - shadow), 1);
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 PaperFace(Varyings input)
             {
                 float2 uv = input.uv;
                 if (_Progress <= .0001 || LeafEdge(uv) < 0)
@@ -166,7 +164,7 @@ Shader "RevGame/YayaMemories/PaperCurl"
                     // 小幅透墨与纸纤维，折脊高光和遮蔽随翻页方向移动。
                     float2 grainUV = lerp(float2(.55,.17), float2(.91,.89), saturate(reverseUV));
                     half3 grain = tex2D(_MainTex, grainUV).rgb;
-                    half3 underside = lerp(half3(.92,.79,.58), grain, .32);
+                    half3 underside = lerp(half3(1,.975,.88), grain, .32);
                     if (_CoverMode < .5)
                     {
                         underside = lerp(underside, Printed(saturate(reverseUV), _Current, _HasCurrent), .14);
@@ -177,6 +175,26 @@ Shader "RevGame/YayaMemories/PaperCurl"
                     visible = lerp(visible, half4(underside,1), smoothstep(-.0007,.0007,backEdge));
                 }
                 return visible * input.tint;
+            }
+            // 只有翻动中的纸边出现星光和花瓣。以进度驱动，拖回或合书时沿原路消失。
+            half4 Frag(Varyings input) : SV_Target
+            {
+                half4 col = PaperFace(input);
+                [branch] if (_Progress > .001 && _Progress < .999 && _CoverMode < .5)
+                {
+                    float2 pos = OriginalUV(input.uv);
+                    float row = floor(pos.y * 9);
+                    float t = _Progress;
+                    float phase = frac(row * .618);
+                    float2 delta = float2((pos.x - lerp(1.08, -.08, t) - (phase-.5)*.21) * 1.778,
+                        frac(pos.y * 9 - t * .68 + phase) * .11111 - .05556);
+                    float2 d = abs(delta) * 74;
+                    float star = 1 - smoothstep(.78,1.,d.x + d.y + 3*d.x*d.y);
+                    float petal = 1 - smoothstep(.32,.5,length(float2(delta.x + delta.y*.55,delta.y*.63))*78);
+                    float fade = saturate(4*t*(1-t)) * smoothstep(.02,.14,pos.y) * smoothstep(.02,.14,1-pos.y);
+                    col.rgb = lerp(col.rgb, half3(1,.88,.53), lerp(star,petal,step(.7,phase))*fade*.88);
+                }
+                return col;
             }
             ENDCG
         }
