@@ -1,6 +1,6 @@
-// ArcanePiece —— 史莱姆身体的青绿脉动与战斗反馈。
+// ArcanePiece —— 棋子原始序列帧与战斗反馈。
 // 为什么用单Pass：棋子数量多，描边额外Pass/屏幕抓取会放大手机透明过绘成本。
-// 待机保持克制光泽；入场为炽烈火舌，升级为蓝色分叉雷电，死亡真正侵蚀原图alpha。
+// 待机直接显示当前帧；入场为炽烈火舌，升级为蓝色分叉雷电，死亡真正侵蚀原图alpha。
 // 三种效果都在原棋子上完成，避免额外特效对象；死亡多采样一次原图，只用来表现液体拖拽。
 Shader "RevGame/Pieces/ArcanePiece"
 {
@@ -8,9 +8,6 @@ Shader "RevGame/Pieces/ArcanePiece"
     {
         [PerRendererData] _MainTex ("棋子当前动画帧", 2D) = "white" {}
         _Color ("整体颜色", Color) = (1,1,1,1)
-        _ArcaneColor ("青绿魔力", Color) = (0.22,0.79,0.72,1)
-        _Strength ("魔光强度（建议0.15至0.35）", Range(0,1)) = 0.28
-        _Speed ("魔力脉动速度", Range(0,1)) = 0.24
         // 仅死亡中的原棋子通过 MaterialPropertyBlock 逐实例写入；存活棋子保持 0，不改共享材质。
         [PerRendererData] _Dissolve ("死亡溶解进度", Range(0,1)) = 0
         [PerRendererData] _Birth ("落子身体燃烧进度（首尾均无火）", Range(0,1)) = 0
@@ -55,9 +52,6 @@ Shader "RevGame/Pieces/ArcanePiece"
             #include "../BossDeath/BossCinematicFields.cginc"
             float _BossElement;
             float4 _BossStroke;
-            fixed4 _ArcaneColor;
-            half _Strength;
-            half _Speed;
             half _Dissolve;
             half _Birth;
             half _Storm;
@@ -114,10 +108,6 @@ Shader "RevGame/Pieces/ArcanePiece"
                     source.rgb = lerp(source.rgb, dragged.rgb, dragged.a * _Dissolve * 0.85);
                 }
                 half lightness = dot(source.rgb, half3(0.299, 0.587, 0.114));
-                // 待机只保留原有青绿脉动；不再按图集坐标计算掠过身体的斜向高光。
-                half pulse = 0.5 + 0.5 * sin(_Time.y * _Speed * 2.0 + input.texcoord.y * 7.0);
-                half3 glow = _ArcaneColor.rgb * pulse * lightness * 0.18;
-                source.rgb = saturate(source.rgb + glow * _Strength);
                 if (_Dissolve > 0.0)
                 {
                     // 从多处破口侵蚀，而不是整张图逐渐透明。distance<0的像素已被吃掉，
