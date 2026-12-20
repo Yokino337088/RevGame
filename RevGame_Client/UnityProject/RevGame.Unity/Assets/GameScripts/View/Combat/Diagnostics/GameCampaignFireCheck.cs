@@ -44,11 +44,7 @@ namespace RevGame.View
             BattleEffectView effect = null;
             try
             {
-                flow.OpenLevels();
-                if (!flow.EnterBattle(1))
-                {
-                    throw new InvalidOperationException(flow.LastError);
-                }
+                await flow.EnterCampaignForCheckAsync(1);
                 float deadline = Time.realtimeSinceStartup + 35;
                 while (flow.IsTransitioning)
                 {

@@ -58,6 +58,7 @@ namespace RevGame.Editor
             return State();
         }
 
+        /// <summary>元素和九棋种检查共用异步选关交接，再按各自的画面条件取证。</summary>
         private static async RevTask Run(bool elementalOnly)
         {
             GameFlow flow = RevServices.GetRequired<GameFlow>();
@@ -75,7 +76,7 @@ namespace RevGame.Editor
                 }
                 Directory.CreateDirectory(output);
                 await GameSceneTransitionChecks.ReturnHomeAsync(flow);
-                Require(flow.OpenLevels() && flow.EnterBattle(1), "正式流程接受进入战斗");
+                await flow.EnterCampaignForCheckAsync(1);
                 if (elementalOnly)
                 {
                     await WaitElementalFlowAsync(flow);

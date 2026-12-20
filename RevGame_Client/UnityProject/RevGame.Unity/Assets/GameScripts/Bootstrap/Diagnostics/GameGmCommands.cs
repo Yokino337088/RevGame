@@ -225,62 +225,9 @@ namespace RevGame.Bootstrap
                     // 返回固定字符串，自动化脚本才能用 assert 精确比较（expected 是精确相等，不是包含）。
                     return "ok";
                 }, RevGMArg.Int("技能", 0));
-                // 自动化专用：幂等地把游戏推进到“Boss 回合已开战”。
-                // 流程：主界面 → 选关 → 进入战斗域（异步，返回 loading）→ 已到战斗屏后加载 boss 夹具并开战（返回 ready）。
-                // 场景脚本用 until 轮询本条，直到返回 ready，避免用 wait 猜加载时间。
-                RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/Boss准备", "自动化：进入战斗域并直接开始 Boss 回合；loading=加载中，ready=已开战", args =>
-                {
-                    int chapter = args.Int(0, 1);
-                    GameFlow flow = RevServices.GetRequired<GameFlow>();
-
-                    // 过场没结束前绝不能开战：此时准备面板还没打开，提前切到战斗会让
-                    // GamePresentation.WaitUntilReadyAsync 永远等不到 PreparePanel，过场最终超时。
-                    if (flow.IsTransitioning)
-                    {
-                        return "loading";
-                    }
-                    if (flow.Screen != GameScreen.Battle)
-                    {
-                        if (flow.Screen == GameScreen.Home && !flow.OpenLevels())
-                        {
-                            throw new RevGMUsageException(flow.LastError);
-                        }
-                        if (!flow.EnterBattle(chapter))
-                        {
-                            throw new RevGMUsageException(flow.LastError);
-                        }
-                        return "loading";
-                    }
-                    var battle = (BattleService)RevServices.GetRequired<IBattleService>();
-
-                    if (battle.Phase == Core.GamePhase.Battle && battle.IsBossRound)
-                    {
-                        return "ready";
-                    }
-                    if (battle.Phase == Core.GamePhase.Prepare && battle.IsBossRound)
-                    {
-                        // 夹具已加载：补满准备 3 秒发放增益，然后开战。
-                        battle.Tick(Balance.PrepDelaySeconds);
-
-                        if (!battle.StartBattle())
-                        {
-                            throw new RevGMUsageException(battle.LastError);
-                        }
-                        return "ready";
-                    }
-                    // 首次进入：加载固定的 boss 夹具（第 11 回合、含一颗我方大棋），再发增益、开战。
-                    if (!battle.LoadDevelopmentScenario("boss"))
-                    {
-                        throw new RevGMUsageException(battle.LastError);
-                    }
-                    battle.Tick(Balance.PrepDelaySeconds);
-
-                    if (!battle.StartBattle())
-                    {
-                        throw new RevGMUsageException(battle.LastError);
-                    }
-                    return "ready";
-                }, RevGMArg.Int("章节", 1));
+                // 与六章直达指令共用同一入口。首次提交不要求调用者再发命令才能抵达目标回合。
+                RegisterCommand("RevGame/Boss准备", "直达指定章 Boss 备战，省略章号沿用当前战场或默认第一章。继续轮询会布阵开战，ready 表示已开战",
+                    PrepareBossRound, RevGMArg.Int("章节", 1));
                 // 自动化查询：把 Boss 状态折叠成稳定字符串，供 until/assert 精确比较。
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/Boss查询", "自动化：Boss 状态 idle / casting / dead / stopped / none", args =>
                 {
@@ -532,7 +479,7 @@ namespace RevGame.Bootstrap
                     return "攻击范围已收起，本次显示过 " + count + " 格";
                 });
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/选奖励", "选择0~2号奖励", args => BattleResult(Logic().ChooseReward(args.Int(0, 0))), RevGMArg.Int("选项"));
-                RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/跳过", "第10回合未落牌时跳过换攻击强化", args => BattleResult(Logic().SkipRound()));
+                RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/跳过", "最后一个普通回合未落牌时跳过换攻击强化，回合号见章回目录", args => BattleResult(Logic().SkipRound()));
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/战斗事件", "战斗中按BattleEventKind编号触发事件，含攻击/防御/攻速/生命；受导表冷却与次数约束", args =>
                 {
                     Logic();
@@ -544,7 +491,7 @@ namespace RevGame.Bootstrap
                     }
                     return BattleResult(RevServices.GetRequired<IBattleService>().TriggerBattleEvent((BattleEventKind)id));
                 }, RevGMArg.Int("事件编号"));
-                RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/载入验收场景", "预定义场景；blocked-next 仅隔离第一章模拟结算后无法进入 Boss 回合", args =>
+                RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/载入验收场景", "沿用当前章节，boss/reward 到 Boss 回合，round10 到普通末轮；blocked-next 仅隔离第一章", args =>
                 {
                     Logic();
                     var battle = (BattleService)RevServices.GetRequired<IBattleService>();

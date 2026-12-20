@@ -130,6 +130,7 @@ namespace RevGame.Editor
             _round.decisions.Add("牌#" + id + "落" + pos + "：" + reason);
             await RevTask.Yield();
         }
+        /// <summary>每次重新进章都先等大厅和选关就绪，等待期间继续响应数值测试取消。</summary>
         private static async void RunAsync(int seed, bool careless, int first, int last, bool continuous, float speed, int maxCards, int lastRound)
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -180,14 +181,11 @@ namespace RevGame.Editor
                         if (flow.Screen != GameScreen.Home)
                         {
                             flow.ReturnHome();
-                            await Until(() => flow.Screen == GameScreen.Home && !flow.IsTransitioning, 25, "返回首页失败");
+                            await Until(() => flow.Screen == GameScreen.Home && !flow.IsGameplayBlocked, 25, "返回首页失败");
                         }
                         flow.SetBalanceTestSeed(seed + chapter * 101);
 
-                        if (!flow.OpenLevels() || !flow.EnterBattle(chapter))
-                        {
-                            throw new InvalidOperationException(flow.LastError);
-                        }
+                        await flow.EnterCampaignForCheckAsync(chapter, Check);
                     }
 
                     for (int number = 1; number <= Math.Min(Balance.RoundsPerChapter, lastRound); number++)

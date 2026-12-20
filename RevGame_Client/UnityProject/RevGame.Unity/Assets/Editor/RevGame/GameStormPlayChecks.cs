@@ -66,6 +66,7 @@ namespace RevGame.Editor
                 await RevTask.Yield();
             }
         }
+        /// <summary>等选关交付后进入战斗，沿原来的真实入口核对风暴并释放监听。</summary>
         private static async void Run()
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -86,8 +87,7 @@ namespace RevGame.Editor
             try
             {
                 Time.timeScale = 1;
-                flow.OpenLevels();
-                Check(flow.EnterBattle(1), "正式GameFlow接受入场");
+                await flow.EnterCampaignForCheckAsync(1);
                 await Wait(() => !flow.IsGameplayBlocked && battle.Phase == GamePhase.Prepare, "准备态未就绪");
                 Check(battle.LoadHelperPreview(1, false), "建立隔离高生命视觉输入，不用于Boss时长统计");
                 await Wait(() => UnityEngine.Object.FindObjectOfType<BoardView>()?.HelperVisualReady == true, "帮手资源未就绪");

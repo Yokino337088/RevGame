@@ -83,7 +83,8 @@ namespace RevGame.Editor
             {
                 battle = new BattleService();
                 battle.StartRound(chapter, Balance.BossRoundIndex);
-                int expected = chapter <= 2 ? 1 : (chapter <= 4 ? 2 : (chapter == 5 ? 3 : 2));
+                // 和生产布阵读取同一章配置。旧的多主将数量表早于每章唯一主将规则。
+                int expected = LevelCatalog.BossOf(chapter).BodySizes.Count;
                 int bosses = 0;
                 int kings = 0;
                 foreach (Piece piece in battle.EnemyPieces)
@@ -98,7 +99,7 @@ namespace RevGame.Editor
                     }
                 }
 
-                Check(bosses == expected && kings == 1, "第 " + chapter + " 章大棋和主将数量");
+                Check(expected == 1 && bosses == expected && kings == 1, "第 " + chapter + " 章大棋和主将数量");
                 Check(float.IsPositiveInfinity(battle.BattleDuration), "Boss 不按60秒判负");
             }
             foreach (BattleEventKind kind in System.Enum.GetValues(typeof(BattleEventKind)))

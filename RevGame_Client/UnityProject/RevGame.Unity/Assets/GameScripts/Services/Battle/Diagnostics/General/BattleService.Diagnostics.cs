@@ -66,11 +66,17 @@ namespace RevGame.Services
             {
                 return Reject("只允许 merge / large-merge / boss / events / reward / round10 / enemy-one-eye / enemy-two-eyes 场景");
             }
+            // 正在战场中时沿用真实章节。独立规则检查新建服务时尚未开章，才使用第一章。
+            int chapter = Chapter > 0 ? Chapter : 1;
+            int round = name == "boss" || name == "reward" ? Balance.BossRoundIndex
+                : name == "round10" || name == "enemy-two-eyes" ? Balance.NormalRoundsPerChapter : 1;
+            if (LevelCatalog.GetRound(chapter, round) == null)
+            {
+                return Reject("当前章节没有对应的验收回合");
+            }
+            // StartRound 已负责释放旧敌人和重建棋盘。只清玩家名单，避免重复清场和提前丢掉旧主将。
             _playerPieces.Clear();
-            _enemyPieces.Clear();
-            _board.Reset();
-
-            if (!StartRound(1, name == "enemy-two-eyes" ? 9 : (name == "round10" ? Balance.NormalRoundsPerChapter : (name == "boss" || name == "reward" ? Balance.BossRoundIndex : 1))))
+            if (!StartRound(chapter, round))
             {
                 return false;
             }
@@ -87,32 +93,17 @@ namespace RevGame.Services
                 StarTier star = name == "merge" ? StarTier.One : StarTier.Two;
                 _playedPairs.Clear();
                 _playedPairs[PieceKind.Shield] = 1;
-                for (int i = 0; i < 1; i++)
-                {
-                    var p = new Piece(_nextPieceId++, PieceCatalog.Get(PieceKind.Shield, star), GameSide.Player);
-                    _board.Place(p, new BoardPos(i, 0));
-                    _playerPieces.Add(p);
-                }
+                PlaceScenarioPlayer(PieceKind.Shield, star, new BoardPos(0, 0));
                 _hand.Add(PieceKind.Shield, star);
             }
             else
             {
                 _hand.Add(PieceKind.Shield, StarTier.One);
                 _hand.Add(PieceKind.Archer, StarTier.One);
-                var p = new Piece(_nextPieceId++, PieceCatalog.Get(PieceKind.HeavySword, StarTier.Three), GameSide.Player);
-                _board.Place(p, new BoardPos(5, 4));
-                _playerPieces.Add(p);
-
+                Piece p = PlaceScenarioPlayer(PieceKind.HeavySword, StarTier.Three, new BoardPos(5, 4));
                 if (name == "boss")
                 {
-                    // 再放一颗 1×1 小棋：Boss 技能验收需要“贴身”目标，而 3★ 大棋占 2×2，
-                    // 贴脸格往往放不下；小棋让横扫等近身技能始终有合法目标。
-                    var small = new Piece(_nextPieceId++, PieceCatalog.Get(PieceKind.Shield, StarTier.One), GameSide.Player);
-
-                    if (_board.Place(small, new BoardPos(3, 3)))
-                    {
-                        _playerPieces.Add(small);
-                    }
+                    PlaceScenarioPlayer(PieceKind.Shield, StarTier.One, new BoardPos(3, 3));
                 }
 
                 if (name == "reward")
@@ -132,6 +123,43 @@ namespace RevGame.Services
             RefreshGoState();
             RevEvent.DispatchEvent(Events.HandChanged);
             RevEvent.DispatchEvent<int>(Events.PhaseEnterPrepare, Round);
+            return true;
+        }
+
+        /// <summary>不同章节的护卫可能占用旧夹具的固定格。先检查完整身体，冲突时按行寻找合法空位。</summary>
+        private Piece PlaceScenarioPlayer(PieceKind kind, StarTier star, BoardPos preferred)
+        {
+            int size = PieceCatalog.PlayerBodySize(star);
+            if (_board.CanFit(preferred, size, GameSide.Player))
+            {
+                return AddCheckPiece(GameSide.Player, kind, preferred, star);
+            }
+            for (int i = 0; i < _board.Size * _board.Size; i++)
+            {
+                var cell = BoardPos.FromIndex(i, _board.Size);
+                if (_board.CanFit(cell, size, GameSide.Player))
+                {
+                    return AddCheckPiece(GameSide.Player, kind, cell, star);
+                }
+            }
+            throw new System.InvalidOperationException("本章验收阵容没有合法落点：" + kind);
+        }
+
+        /// <summary>在已交付的空白 Boss 准备盘补两枚技能目标。保留真实主将、护卫、手牌和入场进度。</summary>
+        internal bool DeployBossScenarioPlayers()
+        {
+            if (!IsBossRound || Round != Balance.BossRoundIndex || Phase != GamePhase.Prepare || _playerPieces.Count != 0)
+            {
+                return Reject("需要没有己方棋子的 Boss 准备回合");
+            }
+            Piece sword = PlaceScenarioPlayer(PieceKind.HeavySword, StarTier.Three, new BoardPos(5, 4));
+            Piece shield = PlaceScenarioPlayer(PieceKind.Shield, StarTier.One, new BoardPos(3, 3));
+            ApplyPreparationToNewPiece(sword);
+            ApplyPreparationToNewPiece(shield);
+            RefreshGoState();
+            RevEvent.DispatchEvent<int>(Events.PiecePlaced, sword.Id);
+            RevEvent.DispatchEvent<int>(Events.PiecePlaced, shield.Id);
+            LastError = string.Empty;
             return true;
         }
 

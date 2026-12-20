@@ -19,6 +19,56 @@ namespace RevGame.Flow
             }
             ((BattleService)RevServices.GetRequired<IBattleService>()).SetBalanceTestSeed(seed);
         }
+        /// <summary>
+        /// 隔离 GM 从首页按正常解锁规则进章。打开选关只表示接单，必须等本次界面交付后才可进入战场。
+        /// 由调用者继续等待目标玩法；中途被取消或重开选关，旧请求不再拥有进入权限。
+        /// </summary>
+        public async RevTask EnterCampaignForCheckAsync(int chapter, System.Action checkCancellation = null)
+        {
+            if (!RevServices.GetRequired<StoryProgress>().IsIsolated)
+            {
+                throw new System.InvalidOperationException("普通章节验收需要隔离会话");
+            }
+            double deadline = UnityEngine.Time.realtimeSinceStartupAsDouble + 35;
+            int generation = MenuOpenCount;
+            foreach (GameScreen page in new[] { GameScreen.Home, GameScreen.LevelSelect })
+            {
+                while (true)
+                {
+                    checkCancellation?.Invoke();
+                    if (_disposed || Screen != page || MenuOpenCount != generation)
+                    {
+                        throw new System.OperationCanceledException("验收等待期间已离开原页面");
+                    }
+                    if (!string.IsNullOrEmpty(MenuError))
+                    {
+                        throw new System.InvalidOperationException(MenuError);
+                    }
+                    if (!IsGameplayBlocked)
+                    {
+                        break;
+                    }
+                    if (UnityEngine.Time.realtimeSinceStartupAsDouble >= deadline)
+                    {
+                        throw new System.TimeoutException("远征验收等待页面交付超时：" + page);
+                    }
+                    await RevTask.Yield();
+                }
+                if (page == GameScreen.Home)
+                {
+                    if (!OpenLevels())
+                    {
+                        throw new System.InvalidOperationException(LastError);
+                    }
+                    generation = MenuOpenCount;
+                }
+            }
+            if (!EnterBattle(chapter))
+            {
+                throw new System.InvalidOperationException(LastError);
+            }
+        }
+
         /// <summary>开发启动装配提供自动化运行状态，流程只读取状态以避免两类测试入口争用。</summary>
         internal System.Func<bool> IsAutomationRunningForDevelopment { get; set; }
 

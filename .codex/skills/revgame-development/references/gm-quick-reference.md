@@ -17,6 +17,8 @@
 | 章节列表、哪个回合是 Boss、棋子类型 | GM `RevGame/章回目录` | `{}`。本表基准为六章，每章第 10 回合是 Boss |
 | 正常从大厅进选关和已解锁章节 | GM `RevGame/打开选关`、`RevGame/进入战斗` | 进入战斗传 `{"arg0":3}`。等快照进入 Battle 且可操作 |
 | 直达第三章第一回合，或跳到指定章回 | GM `RevGame/跳转章回` | 隔离测试。例 `{"arg0":3,"arg1":1}`。接单后读就绪 |
+| 旧 Boss 自动化入口 | GM `RevGame/Boss准备 3` | 从大厅、普通回合或其他章执行一次，直接进入第三章 Boss 备战，接单返回 loading。只观察请使用 `RevGame/章回就绪 3 10`。继续调用动作会给空盘布置两枚测试棋并开战，ready 专指已开战。[跨章回归计划](../../../../tools/automation/boss-chapter-routing.json) |
+| 验收场景保持当前章节 | GM `RevGame/载入验收场景 boss` | boss 和 reward 进入本章 Boss 回合；round10 是历史名称，进入本章最后一个普通回合，可用 `RevGame/跳过`。blocked-next 仍限隔离第一章。 |
 | 直达某一章 Boss，先留在布阵 | GM `RevGame/进入Boss关卡` | 隔离测试。例 `{"arg0":6}`。随后核对第 10 回合 |
 | 目标章回真能操作了吗 | GM `RevGame/章回就绪`，或动作 `campaign.round.ready` | GM 传章、回合。动作例 `{"chapter":6,"round":10}`。读实际 `ready`、章回和错误 |
 | 固定本次测试的抽牌和敌阵 | GM `RevGame/固定测试种子` | 隔离大厅内传整数 `arg0`。换章前按该用例设置 |

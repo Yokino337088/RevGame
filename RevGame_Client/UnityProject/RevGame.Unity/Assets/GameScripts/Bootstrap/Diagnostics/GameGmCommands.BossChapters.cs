@@ -168,7 +168,61 @@ namespace RevGame.Bootstrap
                 return board.AreBossViewsReady(chapter) ? "ready" : "loading";
             }, RevGMArg.Int("章节", 1));
         }
-        /// <summary>返回诊断用例的进入首领章节结果。</summary>
+        /// <summary>
+        /// 单次操作直接交付真实 Boss 准备局。原 boss-ai 场景会继续轮询，等过场、入场、增益和棋盘齐备再开战。
+        /// 不能把上一章的 Boss 当作新目标，也不能在轮询时反复重载敌阵。
+        /// </summary>
+        private static string PrepareBossRound(RevGMArgs args)
+        {
+            if (args.Count > 1)
+            {
+                throw new RevGMUsageException("用法：RevGame/Boss准备 [章节号]");
+            }
+            int chapter = args.Int(0, 1);
+            ValidateBossChapter(chapter);
+            var flow = RevServices.GetRequired<GameFlow>();
+            if (flow.IsTransitioning || flow.IsBossDevelopmentEntering)
+            {
+                return "loading";
+            }
+
+            var battle = (BattleService)RevServices.GetRequired<IBattleService>();
+            if (args.IsEmpty && flow.Screen == GameScreen.Battle && battle.Chapter > 0)
+            {
+                chapter = battle.Chapter;
+            }
+            bool target = flow.Screen == GameScreen.Battle && RevScene.CurrentName == GameFlow.BattleSceneName &&
+                battle.Chapter == chapter && battle.Round == Balance.BossRoundIndex && battle.IsBossRound;
+            if (!target || (battle.Phase != GamePhase.Prepare && battle.Phase != GamePhase.Battle))
+            {
+                EnterBossChapter(chapter);
+                return "loading";
+            }
+            if (battle.Phase == GamePhase.Battle)
+            {
+                return "ready";
+            }
+            if (!IsCampaignPreparationReady(flow, battle))
+            {
+                return "loading";
+            }
+            if (!battle.HasDeployedPlayerPieces)
+            {
+                // 仅给空盘补验收目标，已有手动阵容原样保留。等真实棋子视图就绪后再开战。
+                if (!battle.DeployBossScenarioPlayers())
+                {
+                    throw new RevGMUsageException(battle.LastError);
+                }
+                return "loading";
+            }
+            if (!Logic().BeginBattle())
+            {
+                throw new RevGMUsageException(battle.LastError);
+            }
+            return "ready";
+        }
+
+        /// <summary>章别按钮、通用直达和旧自动化入口都由战斗域按配置消费目标回合。</summary>
         private static string EnterBossChapter(int chapter)
         {
             ValidateBossChapter(chapter);

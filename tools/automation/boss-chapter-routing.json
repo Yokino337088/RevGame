@@ -1,0 +1,100 @@
+{
+  "name": "Boss准备单次直达、跨章和旧轮询兼容",
+  "intent": "仅在隔离大厅执行。每次跳章只发一条动作，使用独立只读查询等棋盘就绪，防止重复调用掩盖第一回合错误。",
+  "steps": [
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 30},
+      "expect": [
+        {"path": "/data/isolated", "equals": true},
+        {"path": "/data/screen", "equals": "Home"}
+      ]
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/Boss准备",
+      "arguments": {"arg0": 3},
+      "expect": [{"path": "/data/message", "equals": "loading"}]
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {"chapter": 3, "round": 10},
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 120},
+      "expect": [
+        {"path": "/data/chapter", "equals": 3},
+        {"path": "/data/round", "equals": 10},
+        {"path": "/data/boss", "equals": true}
+      ]
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/Boss准备",
+      "arguments": {"arg0": 6},
+      "expect": [{"path": "/data/message", "equals": "loading"}]
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {"chapter": 6, "round": 10},
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 120},
+      "expect": [
+        {"path": "/data/chapter", "equals": 6},
+        {"path": "/data/round", "equals": 10},
+        {"path": "/data/boss", "equals": true}
+      ]
+    },
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "expect": [
+        {"path": "/data/campaign/phase", "equals": "Prepare"},
+        {"path": "/data/campaign/playerCount", "equals": 0}
+      ]
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/Boss准备",
+      "arguments": {"arg0": 6},
+      "expect": [{"path": "/data/message", "equals": "loading"}]
+    },
+    {
+      "target": "game",
+      "action": "campaign.round.ready",
+      "arguments": {"chapter": 6, "round": 10},
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 30}
+    },
+    {
+      "target": "gm",
+      "action": "RevGame/Boss准备",
+      "arguments": {"arg0": 6},
+      "expect": [{"path": "/data/message", "equals": "ready"}]
+    },
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "expect": [
+        {"path": "/data/campaign/chapter", "equals": 6},
+        {"path": "/data/campaign/round", "equals": 10},
+        {"path": "/data/campaign/boss", "equals": true},
+        {"path": "/data/campaign/phase", "equals": "Battle"},
+        {"path": "/data/campaign/playerCount", "equals": 2}
+      ]
+    }
+  ],
+  "finally": [
+    {"target": "gm", "action": "RevGame/返回主界面"},
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/screen", "equals": "Home", "timeoutSeconds": 60}
+    },
+    {
+      "target": "game",
+      "action": "game.snapshot",
+      "until": {"path": "/data/ready", "equals": true, "timeoutSeconds": 60},
+      "expect": [{"path": "/data/screen", "equals": "Home"}]
+    }
+  ]
+}
