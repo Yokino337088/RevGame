@@ -12,6 +12,8 @@ namespace RevGame.Endless
     {
         /// <summary>位置组件，单位为棋格；槽位复用时必须由创建入口覆盖。</summary>
         public readonly Vector2[] Positions;
+        /// <summary>只有跨桶、增删、存活变化或整体清空才要求重建桶链。</summary>
+        internal int BucketVersion { get; private set; }
         /// <summary>生命组件。x为当前生命，y为上限，伤害只由无尽服务提交。</summary>
         private readonly Vector2[] _health;
         /// <summary>每个字覆盖 64 个槽号。置位表示敌人仍在场且生命已到零，等待按槽号结算。</summary>
@@ -98,6 +100,13 @@ namespace RevGame.Endless
             set
             {
                 bool activationChanged = _state[slot].active != value.active;
+                // 索引只依赖桶归属与存活集合，精确命中始终读取最新坐标。保留原位置版本供外部观察。
+                if (activationChanged || (_health[slot].x > 0) != (value.hp > 0) ||
+                    (Positions[slot].x != value.x && Mathf.FloorToInt(Positions[slot].x) != Mathf.FloorToInt(value.x)) ||
+                    (Positions[slot].y != value.y && Mathf.FloorToInt(Positions[slot].y) != Mathf.FloorToInt(value.y)))
+                {
+                    BucketVersion++;
+                }
                 if (activationChanged || Positions[slot].x != value.x || Positions[slot].y != value.y)
                 {
                     SpatialVersion++;
@@ -278,6 +287,7 @@ namespace RevGame.Endless
             _activeDirty = true;
             _birthOrderDirty = true;
             SpatialVersion++;
+            BucketVersion++;
             PresentationVersion++;
         }
         /// <summary>按原槽号导出独立快照，省略最后一个活跃槽之后的空槽。无敌人时返回空数组。</summary>

@@ -174,34 +174,43 @@ namespace RevGame.Pvp
             int best = int.MinValue;
             for (int point = 0; point < PointCount; point++)
             {
-                if (_board[point] != (byte)side || LargeStoneOriginAt(point) >= 0)
+                if (RankAnchor(side, point, ref best, ref anchor, ref corner, rank))
+                {
+                    return true;
+                }
+            }
+            return anchor >= 0;
+        }
+
+        /// <summary>同步与分片共用同一个锚点的试算、同分顺序与首次合法提前退出条件。</summary>
+        internal bool RankAnchor(GoSide side, int point, ref int best, ref int anchor, ref int corner, bool rank)
+        {
+            if (_board[point] != (byte)side || LargeStoneOriginAt(point) >= 0)
+            {
+                return false;
+            }
+
+            for (int direction = 0; direction < 4; direction++)
+            {
+                if (!TryPreviewExpansion(side, point, direction, out GoExpansion expansion, out _))
                 {
                     continue;
                 }
 
-                for (int direction = 0; direction < 4; direction++)
+                int score = expansion.SwallowedCount * 16 + expansion.Liberties;
+                if (score > best)
                 {
-                    if (!TryPreviewExpansion(side, point, direction, out GoExpansion expansion, out _))
-                    {
-                        continue;
-                    }
+                    best = score;
+                    anchor = point;
+                    corner = direction;
+                }
 
-                    int score = expansion.SwallowedCount * 16 + expansion.Liberties;
-                    if (score > best)
-                    {
-                        best = score;
-                        anchor = point;
-                        corner = direction;
-                    }
-
-                    if (!rank)
-                    {
-                        return true;
-                    }
+                if (!rank)
+                {
+                    return true;
                 }
             }
-
-            return anchor >= 0;
+            return false;
         }
 
         /// <summary>与界面和代理共用扩张日程，只有即将操作的手号是扩张手时才切换阶段。</summary>

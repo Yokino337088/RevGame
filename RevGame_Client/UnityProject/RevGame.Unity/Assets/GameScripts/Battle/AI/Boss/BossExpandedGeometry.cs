@@ -59,7 +59,7 @@ namespace RevGame.Battle
                 }
                 for (int index = 0; index < def.Count; index++)
                 {
-                    if (Touches(p, kind, plan.A, plan.B, plan.C, def.Radius, index))
+                    if (Touches(p, new BossSkillInfo(boss.Id, kind, boss.Pos, boss.Size, plan.A, plan.B, plan.C, def.Radius, def.Windup, index, def.Count, false), board.SkillCoverage))
                     {
                         hits++;
                         break;
@@ -157,13 +157,13 @@ namespace RevGame.Battle
             }
         }
         /// <summary>大棋的任意身体格相交即可命中，但名单里只加入一次，避免按占格重复扣血。</summary>
-        private static bool Touches(Piece p, BossSkillKind kind, BoardPos a, BoardPos b, BoardPos c, int radius, int index)
+        private static bool Touches(Piece p, BossSkillInfo info, BossCoverage coverage)
         {
             for (int y = 0; y < p.Size; y++)
             {
                 for (int x = 0; x < p.Size; x++)
                 {
-                    if (Contains(kind, a, b, c, radius, index, new BoardPos(p.Pos.X + x, p.Pos.Y + y)))
+                    if (coverage.Covers(info, new BoardPos(p.Pos.X + x, p.Pos.Y + y)))
                     {
                         return true;
                     }
@@ -177,11 +177,74 @@ namespace RevGame.Battle
             result.Clear();
             foreach (Piece p in board.Pieces)
             {
-                if (p.Side == GameSide.Player && p.IsAlive && !p.BossHidden && Touches(p, info.Kind, info.A, info.B, info.C, info.Radius, info.Index))
+                if (p.Side == GameSide.Player && p.IsAlive && !p.BossHidden && Touches(p, info, board.SkillCoverage))
                 {
                     result.Add(p);
                 }
             }
+        }
+    }
+    /// <summary>每张棋盘独占一份纯几何草稿。只缓存九路格子，不提前读取目标或写入伤害。</summary>
+    public sealed class BossCoverage
+#if UNITY_5_3_OR_NEWER
+        : Revolution.IRevFrameWork
+#endif
+    {
+        /// <summary>完整的技能形状与段号，换招后旧结果不能直接复用。</summary>
+        private BossSkillInfo _info;
+        /// <summary>已经写好的连续格数，负值表示没有预警。</summary>
+        private int _cursor = -1;
+        /// <summary>前六十四格的覆盖位。</summary>
+        private ulong _low;
+        /// <summary>余下十七格的覆盖位。</summary>
+        private ulong _high;
+        /// <summary>是否仍有尚未准备的格子。</summary>
+        public bool Pending => _cursor >= 0 && _cursor < 81;
+
+        /// <summary>同一攻击段由预警或上一段结束时登记，不改变技能时钟。</summary>
+        public void Begin(BossSkillInfo info)
+        {
+            _info = info;
+            _cursor = 0;
+            _low = _high = 0;
+        }
+
+        /// <summary>每步只写一行，保持与正式命中完全相同的判断。</summary>
+        public bool Step()
+        {
+            if (!Pending)
+            {
+                return true;
+            }
+            int end = _cursor + 9;
+            while (_cursor < end)
+            {
+                int i = _cursor++;
+                if (BossExpandedGeometry.Contains(_info.Kind, _info.A, _info.B, _info.C, _info.Radius, _info.Index, BoardPos.FromIndex(i, 9)))
+                {
+                    if (i < 64)
+                    {
+                        _low |= 1UL << i;
+                    }
+                    else
+                    {
+                        _high |= 1UL << (i - 64);
+                    }
+                }
+            }
+            return !Pending;
+        }
+
+        /// <summary>仅整表完成且所有几何输入相同时读取。越界或来不及时直接走原判定。</summary>
+        public bool Covers(BossSkillInfo info, BoardPos cell)
+        {
+            if (_cursor == 81 && cell.IsInside(9) && _info.Kind == info.Kind && _info.Index == info.Index &&
+                _info.Radius == info.Radius && _info.A.Equals(info.A) && _info.B.Equals(info.B) && _info.C.Equals(info.C))
+            {
+                int i = cell.ToIndex(9);
+                return i < 64 ? (_low & (1UL << i)) != 0 : (_high & (1UL << (i - 64))) != 0;
+            }
+            return BossExpandedGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, info.Index, cell);
         }
     }
 }

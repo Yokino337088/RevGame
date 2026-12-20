@@ -117,10 +117,20 @@ namespace RevGame.Flow
             }
         }
 
+        /// <summary>显示帧只推动私有草稿，固定步仍是唯一的规则提交者。</summary>
+        protected override void OnTick(float deltaTime)
+        {
+            if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked && Battle is BattleService service)
+            {
+                service.PrepareTactics(UnityEngine.Time.frameCount);
+            }
+        }
+
         /// <summary>域退出先停止敌方状态机；基类同时回收本Logic计时器，旧AI不再持有旧棋子。</summary>
         protected override void OnStop()
         {
             BattleService service = RevServices.Get<IBattleService>() as BattleService;
+            service?.FormationDraft.Cancel();
             service?.StopEnemyAI();
             service?.FlushScore();
         }

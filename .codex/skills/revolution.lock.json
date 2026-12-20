@@ -1,10 +1,10 @@
 {
-  "commit": "eff3916878ba20698eb9707b646537101e8032d1",
+  "commit": "ea9f11ca45af58cb41db6862b0b3d54e3bf6f0ae",
   "plugins": {
-    "revolution": "0.9.78",
-    "revgame": "0.1.51"
+    "revolution": "0.9.79",
+    "revgame": "0.1.52"
   },
-  "export": "bc7dce6966e9ac8f29cc8d64defafc43a27d1b1f9041b0060795d6bd8c3dd611",
-  "project": "f06ce3c61a5d26de4df7153ad87ddba3373411013859a9e4a5396d257d12c3c0",
+  "export": "4ccb7454addf4a398d030e79b43338d26b21e9ae8d18407d2cd6fda08fad9f8b",
+  "project": "0913792ae063c4bfbcf45bc0934059dd124760076aadad05e267ce75b1fd5d68",
   "overrides": "7e803a60875b97223d8515f77d00d99ee44c718202e513cabd166ea7c6873975"
 }

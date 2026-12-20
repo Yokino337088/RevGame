@@ -106,6 +106,60 @@ namespace RevGame.Pvp
             return name.Length <= 96 ? name : name.Substring(0, 96);
         }
 
+        /// <summary>最多缓存一万二千八百帧，约二百五十 KiB。后续记录仍在保存时由原序列化器完成。</summary>
+        private sealed class ReplayPreparation : Revolution.IRevFrameWork
+        {
+            /// <summary>只有当前局已接纳的后缀，断线补前缀的局不走提前编码。</summary>
+            internal readonly List<DuelReplayFrame> Frames;
+            /// <summary>分块写入独立内存，绝不访问磁盘或原生模拟器。</summary>
+            private readonly System.IO.MemoryStream _stream = new System.IO.MemoryStream();
+            /// <summary>写入固定长度整数，无文本编码状态。</summary>
+            private readonly System.IO.BinaryWriter _writer;
+            /// <summary>已封好的完整帧数。</summary>
+            internal int Count;
+            /// <summary>独立保留本局的成本历史。</summary>
+            internal readonly Revolution.RevSliceCost Cost = new Revolution.RevSliceCost();
+
+            /// <summary>新对局首个完整块到来后建立，不保存实盘对象。</summary>
+            internal ReplayPreparation(List<DuelReplayFrame> frames)
+            {
+                Frames = frames;
+                _writer = new System.IO.BinaryWriter(_stream);
+            }
+
+            /// <summary>每次至多写六十四帧。实际入口已确认整块存在。</summary>
+            public bool Step()
+            {
+                int end = Count + 64;
+                while (Count < end)
+                {
+                    DuelReplay.WriteRecord(_writer, Frames[Count++]);
+                }
+                return true;
+            }
+
+            /// <summary>交给独立录像的副本不受退场清理影响。</summary>
+            internal byte[] Copy() => _stream.ToArray();
+        }
+
+        /// <summary>当前对局的可丢弃前缀，恢复局保持原有完整编码。</summary>
+        private ReplayPreparation _preparedReplay;
+        /// <summary>只读统计当前对局已预先编码的权威帧数。</summary>
+        internal int PreparedReplayFrames => _preparedReplay?.Count ?? 0;
+
+        /// <summary>在输入、确认及追帧之后尝试，落后或正在恢复时让出全部预算。</summary>
+        private void PrepareReplay()
+        {
+            int ready = PreparedReplayFrames;
+            if (_duelPipe == null || _archiveEnd != 0 || _duelRecovering || _duelWindow.MoreHistory ||
+                _duelWindow.HighestSeen > DuelSnapshot.Frame || ready >= 12800 || _acceptedReplayFrames.Count < ready + 64)
+            {
+                return;
+            }
+            _preparedReplay ??= new ReplayPreparation(_acceptedReplayFrames);
+            Revolution.RevFrameScheduler.Shared.RunPredicted(UnityEngine.Time.frameCount, _preparedReplay, 1, .12, _preparedReplay.Cost);
+        }
+
         /// <summary>由玩家保存动作取得完整帧流的独立副本。原局随后可以退出。</summary>
         internal DuelReplayArchive GetDuelReplayForSave()
         {
@@ -116,7 +170,7 @@ namespace RevGame.Pvp
             var frames = new DuelReplayFrame[DuelSnapshot.Frame];
             _archivePrefix.CopyTo(frames, 0);
             _acceptedReplayFrames.CopyTo(frames, _archiveEnd);
-            var replay = new DuelReplay(DuelId, frames, _duelPipe.FirstRole, _duelPipe.SecondRole);
+            var replay = new DuelReplay(DuelId, frames, _duelPipe.FirstRole, _duelPipe.SecondRole, _archiveEnd == 0 ? _preparedReplay?.Copy() : null);
             return new DuelReplayArchive(_replayInfo, replay);
         }
     }

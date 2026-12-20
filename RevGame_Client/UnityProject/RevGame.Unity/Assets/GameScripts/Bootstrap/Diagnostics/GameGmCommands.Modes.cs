@@ -42,7 +42,15 @@ namespace RevGame.Bootstrap
             };
 #if UNITY_EDITOR
             result["volleyHeld"] = EndlessArena.HeldForCheck;
+            var battle = RevServices.Get<IBattleService>() as BattleService;
+            result["formationUsed"] = battle?.FormationDraft.Used ?? 0;
+            result["formationExpired"] = battle?.FormationDraft.Expired ?? 0;
+            result["formationBlocks"] = battle?.FormationDraft.Cost.Blocks ?? 0;
+            result["marchDeferred"] = endless?.MarchCost.Deferred ?? 0;
+            result["coverageRows"] = endless?.CoverageCost.Blocks ?? 0;
             var pvp = RevServices.Get<PvpService>();
+            result["rankUses"] = pvp?.PreparedRankUses ?? 0;
+            result["replayFrames"] = pvp?.PreparedReplayFrames ?? 0;
             result["searchSlices"] = pvp?.SearchSlices ?? 0;
             result["peakMs"] = (pvp?.SearchPeakTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;
             result["totalMs"] = (pvp?.SearchTotalTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;

@@ -245,6 +245,10 @@ namespace RevGame.Battle
             Piece boss = Owner.Boss;
             Info = new BossSkillInfo(boss.Id, Kind, boss.Pos, boss.Size, Plan.A, Plan.B, Plan.C, Def.Radius, Def.Windup, 0, Def.Count, Owner.Enraged);
             Owner.Announce(Info, true);
+            if (this is BossExpandedState && !BossSkillCatalog.IsSpecial(Kind))
+            {
+                Owner.Board.SkillCoverage.Begin(Info);
+            }
         }
         /// <summary>计划确定后、广播预警前的钩子：子类可以在这里锁定目标（例如汲取锁定残血棋子）。</summary>
         protected virtual void OnPlanned()
@@ -275,6 +279,10 @@ namespace RevGame.Battle
                 }
                 // 先结算再广播：表现层收到命中事件时，伤害数字与死亡已经发生，二者在画面上同步。
                 Owner.Announce(Info.WithIndex(index), false);
+                if (_hits < count && this is BossExpandedState && !BossSkillCatalog.IsSpecial(Kind))
+                {
+                    Owner.Board.SkillCoverage.Begin(Info.WithIndex(_hits));
+                }
 
                 if (Owner.KingCaptured || !Owner.Boss.IsAlive)
                 {

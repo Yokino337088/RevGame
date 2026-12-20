@@ -175,7 +175,7 @@ namespace RevGame.Pvp
         /// <summary>本地电脑和云端失败回退共用合法选择，仍沿正常命令入口提交。</summary>
         private void ApplyBestExpansion(GoSide side)
         {
-            if (Core.TryChooseExpansion(side, out int anchor, out int corner))
+            if (_advice.Choose(Core, side, out int anchor, out int corner))
             {
                 SubmitActor(GoAction.Expand, side, anchor, corner);
             }

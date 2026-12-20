@@ -1131,6 +1131,7 @@ namespace RevGame.Pvp
             DuelComputerAiPaused = false;
 #endif
             _replayInfo = null;
+            _preparedReplay = null;
             _acceptedReplayFrames.Clear();
             _archivePrefix.Clear();
             _archiveEnd = _archiveHash = _snapshotAck = ColdAnchor = ColdSteps = 0;

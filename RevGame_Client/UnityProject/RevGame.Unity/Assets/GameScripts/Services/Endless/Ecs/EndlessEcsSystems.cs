@@ -8,7 +8,7 @@ namespace RevGame.Endless
         {
             service.UpdateDirector(step);
             service.UpdateHorde(step);
-            service.World.InvalidateSpatial();
+            // 位置写回时已登记跨桶与生死变化，桶内移动继续使用原链表。
         }
         /// <summary>各演员攻击/领主技能、气眼武器与持续地面效果按旧顺序执行，不改变随机源顺序。</summary>
         public static void Combat(EndlessService service, float step)

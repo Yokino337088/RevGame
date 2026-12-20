@@ -1170,6 +1170,7 @@ namespace RevGame.Pvp
             {
                 // 围棋冻结后只推进决斗收发和补帧。前面的退出分支仍可正常退房。
                 PollDuel();
+                PrepareReplay();
                 return;
             }
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
@@ -1201,6 +1202,7 @@ namespace RevGame.Pvp
                     SubmitActor(GoAction.Timeout, Core.Turn);
                 }
             }
+            PrepareAdvice();
             if (Queued && _clock.Elapsed.TotalSeconds - _queueStarted >= Config.matchTimeoutSeconds)
             {
                 Status = "当前匹配人数较少，可继续等待、取消或改用局域网对战";

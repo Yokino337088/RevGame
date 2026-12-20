@@ -60,9 +60,23 @@ namespace RevGame.Pvp.Duel
         // 由创建者转移所有权。类不暴露数组，存档和回放可读同一份数据。
         private readonly DuelReplayFrame[] _frames;
 
-        // 封帧器或校验后的加载器移交数组所有权，构造后不再追加。
-        internal DuelReplay(string duelId, DuelReplayFrame[] frames, DuelRole firstRole, DuelRole secondRole)
+        /// <summary>仅包含本局连续权威帧的已编码前缀，传入后只读。加载旧录像时为空。</summary>
+        private readonly byte[]? _encodedPrefix;
+
+        /// <summary>正式序列化和局内分片共用同一条小端写入路径。</summary>
+        internal static void WriteRecord(BinaryWriter writer, DuelReplayFrame frame)
         {
+            writer.Write(frame.Frame);
+            writer.Write(frame.Packed);
+            writer.Write(frame.Hash);
+            writer.Write(frame.FirstHit);
+            writer.Write(frame.SecondHit);
+        }
+
+        // 封帧器或校验后的加载器移交数组所有权，构造后不再追加。
+        internal DuelReplay(string duelId, DuelReplayFrame[] frames, DuelRole firstRole, DuelRole secondRole, byte[]? encodedPrefix = null)
+        {
+            _encodedPrefix = encodedPrefix;
             DuelId = duelId;
             _frames = frames;
             FirstRole = firstRole;
@@ -101,13 +115,15 @@ namespace RevGame.Pvp.Duel
             writer.Write((int)FirstRole);
             writer.Write((int)SecondRole);
             writer.Write(identity);
-            foreach (DuelReplayFrame frame in _frames)
+            int ready = 0;
+            if (_encodedPrefix != null && _encodedPrefix.Length % FrameBytes == 0 && _encodedPrefix.Length / FrameBytes <= FrameCount)
             {
-                writer.Write(frame.Frame);
-                writer.Write(frame.Packed);
-                writer.Write(frame.Hash);
-                writer.Write(frame.FirstHit);
-                writer.Write(frame.SecondHit);
+                writer.Write(_encodedPrefix);
+                ready = _encodedPrefix.Length / FrameBytes;
+            }
+            for (int i = ready; i < _frames.Length; i++)
+            {
+                WriteRecord(writer, _frames[i]);
             }
             writer.Flush();
             writer.Write(Checksum(output.GetBuffer(), (int)output.Length));

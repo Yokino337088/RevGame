@@ -10,6 +10,21 @@ namespace Revolution
         bool Step();
     }
 
+    /// <summary>一个独立任务的片段成本。调用方持有游标与有效版本，调度器不保存业务对象。</summary>
+    public sealed class RevSliceCost
+    {
+        /// <summary>平滑后的单块成本，单位为单调时钟刻度。高峰立即生效，回落逐步发生。</summary>
+        internal long Estimate;
+        /// <summary>连续因预测过大而跳过的次数，只衰减预测，不强行突破预算。</summary>
+        internal int Skips;
+        /// <summary>本任务实际进入的块数。</summary>
+        public long Blocks { get; internal set; }
+        /// <summary>本任务累计因预测成本而放弃的机会。</summary>
+        public long Deferred { get; internal set; }
+        /// <summary>最近的单块估计毫秒数，未执行时为零。</summary>
+        public double ExpectedMs => Estimate * 1000d / Stopwatch.Frequency;
+    }
+
     /// <summary>
     /// 同一主线程共享的可选工作预算。宿主在每帧前段开窗，业务按优先级调用 Run。
     /// 不保留任务引用，不改变 RevTask 续体顺序。取消时由持有者丢弃自己的游标。
@@ -75,6 +90,12 @@ namespace Revolution
         /// </summary>
         public bool Run(int frame, IRevFrameWork work, int maxSteps, double sliceMs = double.PositiveInfinity)
         {
+            return RunPredicted(frame, work, maxSteps, sliceMs, null);
+        }
+
+        /// <summary>按工作块历史成本决定是否再开始一步。冷任务首次只试一块，未完成的业务必须保留同步兜底。</summary>
+        public bool RunPredicted(int frame, IRevFrameWork work, int maxSteps, double sliceMs, RevSliceCost cost)
+        {
             if (work == null)
             {
                 throw new ArgumentNullException(nameof(work));
@@ -93,18 +114,42 @@ namespace Revolution
             {
                 left = (long)(sliceMs * TicksPerMs);
             }
+            if (cost != null && cost.Estimate == 0)
+            {
+                maxSteps = 1;
+            }
             long now = start;
             _running = true;
             try
             {
                 for (int i = 0; _open && i < maxSteps && now - start < left; i++)
                 {
+                    if (cost != null && cost.Estimate > left - (now - start))
+                    {
+                        cost.Deferred++;
+                        // 早先的冷调用不应永久封死任务。只有未取得任何机会的调用才逐步重估。
+                        if (i == 0 && ++cost.Skips >= 4)
+                        {
+                            cost.Estimate /= 2;
+                            cost.Skips = 0;
+                        }
+                        break;
+                    }
                     Steps++;
-                    if (work.Step())
+                    bool done = work.Step();
+                    long end = Stopwatch.GetTimestamp();
+                    if (cost != null)
+                    {
+                        long ticks = Math.Max(1, end - now);
+                        cost.Estimate = Math.Max(ticks, (cost.Estimate * 7 + ticks) / 8);
+                        cost.Blocks++;
+                        cost.Skips = 0;
+                    }
+                    if (done)
                     {
                         return true;
                     }
-                    now = Stopwatch.GetTimestamp();
+                    now = end;
                 }
                 return false;
             }
@@ -114,6 +159,15 @@ namespace Revolution
                 _spent += Stopwatch.GetTimestamp() - start;
                 _running = false;
             }
+        }
+
+        /// <summary>两个同级任务轮换先手，每个最多领取半个局部额度。不同期限的工作仍由宿主按期限先后调用。</summary>
+        public void Alternate(int frame, IRevFrameWork first, RevSliceCost firstCost, IRevFrameWork second, RevSliceCost secondCost, int blocks, double totalMs, ref bool reverse)
+        {
+            bool swap = reverse;
+            reverse = !reverse;
+            RunPredicted(frame, swap ? second : first, blocks, totalMs * .5, swap ? secondCost : firstCost);
+            RunPredicted(frame, swap ? first : second, blocks, totalMs * .5, swap ? firstCost : secondCost);
         }
 
         /// <summary>按帧号读回共享预算。宿主未开窗或已切换帧时明确标为缺测，不能借用邻帧结果。</summary>

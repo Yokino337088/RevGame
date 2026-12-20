@@ -22,7 +22,7 @@ namespace RevGame.Battle
         }
     }
     /// <summary>无资源和动画依赖的整队算法；只产生计划，不修改实战棋盘，不持有跨轮次缓存。</summary>
-    // 远程整队是同步纯规划：一张独立试盘依次试摆，返回Id和落点给服务顺序提交。
+    // 同步入口与分片共用纯规划：一张独立试盘依次试摆，返回Id和落点给服务顺序提交。
     // 本次只复用棋盘工作区，保留守眼、禁动、身体空间、阵型气数和安全距离条件。
     public static class RangedFormationPlanner
     {
@@ -33,6 +33,16 @@ namespace RevGame.Battle
         /// 这是有界贪心整理，不是全局最优阵型搜索；评分只是候选偏好，不是可调战斗数值。
         /// </summary>
         public static void Plan(BoardModel board, float elapsed, int minimumCount, int safeDistance, List<FormationMove> result)
+        {
+            using var steps = Iterate(board, elapsed, minimumCount, safeDistance, result);
+            while (steps.MoveNext())
+            {
+                // 没有可用草稿时，同一套遍历一次做完。
+            }
+        }
+
+        /// <summary>迭代器只在棋子与候选格之间暂停，暂停期间只保留独立试盘。</summary>
+        private static IEnumerator<int> Iterate(BoardModel board, float elapsed, int minimumCount, int safeDistance, List<FormationMove> result)
         {
             result.Clear();
             // 实盘候选名单借用专门的FormationRanged，不借Allies/Players，防止辅助评分把正在遍历的整队名单覆盖。
@@ -48,7 +58,7 @@ namespace RevGame.Battle
 
             if (ranged.Count < minimumCount)
             {
-                return;
+                yield break;
             }
             ranged.Sort((a, b) => a.Id.CompareTo(b.Id));
             // 锚点优先选已有最多相邻同伴的远程，减少移动人数；同分保留最早入场的棋。
@@ -79,7 +89,7 @@ namespace RevGame.Battle
 
             if (connected.Count == ranged.Count)
             {
-                return;
+                yield break;
             }
             // 完整深试盘本轮只建立/刷新一次。copies指向试盘Piece，移动它们不改变真实棋子。
             // 候选循环照常Evaluate，最终只把已确认计划写入result，实际提交时服务仍复核。
@@ -92,6 +102,7 @@ namespace RevGame.Battle
             }
             foreach (Piece original in ranged)
             {
+                yield return 0;
                 if (connected.Contains(original.Id) || original.IsLocked || original.EyeCount > 0 || elapsed < original.NextMoveAt)
                 {
                     continue;
@@ -116,6 +127,8 @@ namespace RevGame.Battle
                 }
                 foreach (BoardPos pos in cells)
                 {
+                    // 每次只验证一个候选，同分顺序与原同步遍历一致。
+                    yield return 0;
                     if (moving.Pos != start)
                     {
                         trial.Move(moving, start, respectEnemyEyes: false);
@@ -177,6 +190,139 @@ namespace RevGame.Battle
                 GrowConnected(copies, connected);
             }
         }
+#if UNITY_5_3_OR_NEWER
+        /// <summary>仅预排下一固定步即将到期的整队。独立副本不占用实盘的临时查询区。</summary>
+        public sealed class Draft : Revolution.IRevFrameWork
+        {
+            /// <summary>服务本局拥有的深快照工作区。</summary>
+            private BoardModel.TacticsWorkspace _workspace;
+            /// <summary>正在读取的实盘身份。</summary>
+            private BoardModel _source;
+            /// <summary>本轮不可变的基准阵型。</summary>
+            private BoardModel _snapshot;
+            /// <summary>占格、目标和参战名单任一变动都使草稿过期。</summary>
+            private int _topology;
+            /// <summary>目标存活和可见性版本。</summary>
+            private int _targets;
+            /// <summary>阵容职业版本。</summary>
+            private int _roster;
+            /// <summary>本轮计算依据的整队阈值与退让距离。</summary>
+            private int _minimum;
+            /// <summary>保持的最小退让距离。</summary>
+            private int _distance;
+            /// <summary>目标模拟秒，手动移动冷却按这个时间判断。</summary>
+            private float _at;
+            /// <summary>停止时释放候选枚举器，草稿不交给事件监听者。</summary>
+            private IEnumerator<int> _steps;
+            /// <summary>直到复核完成前只在私有列表里保存移动结果。</summary>
+            private readonly List<FormationMove> _moves = new List<FormationMove>(81);
+            /// <summary>本轮是否完成，避免反复试算。</summary>
+            private bool _done;
+            /// <summary>最近的单块成本和累计尝试次数。</summary>
+            public readonly Revolution.RevSliceCost Cost = new Revolution.RevSliceCost();
+            /// <summary>本服务成功沿用的规划次数。</summary>
+            public int Used { get; private set; }
+            /// <summary>到点校验未通过的预排次数。</summary>
+            public int Expired { get; private set; }
+
+            /// <summary>只登记输入，深复制也要在时间片内领取。</summary>
+            public bool Arm(BoardModel board, float at, int minimum, int distance)
+            {
+                if (_source == board && _at == at)
+                {
+                    return !_done;
+                }
+                Cancel();
+                _source = board;
+                _at = at;
+                _minimum = minimum;
+                _distance = distance;
+                return true;
+            }
+
+            /// <summary>先冻结独立基准，再逐格试排。试盘移动不影响基准。</summary>
+            public bool Step()
+            {
+                if (_done || _source == null)
+                {
+                    return true;
+                }
+                if (_steps == null)
+                {
+                    _workspace ??= new BoardModel.TacticsWorkspace(_source.Size);
+                    _topology = _source.TopologyVersion;
+                    _targets = _source.TargetVersion;
+                    _roster = _source.RosterVersion;
+                    _snapshot = _workspace.Trial(_source);
+                    _steps = Iterate(_snapshot, _at, _minimum, _distance, _moves);
+                    return false;
+                }
+                _done = !_steps.MoveNext();
+                return _done;
+            }
+
+            /// <summary>版本外再核对冻结、锁定、眼、气和冷却，任一变化必须走原计划。</summary>
+            private bool Matches(BoardModel board, float at, int minimum, int distance)
+            {
+                if (board != _source || _steps == null || at != _at || minimum != _minimum || distance != _distance ||
+                    board.TopologyVersion != _topology || board.TargetVersion != _targets || board.RosterVersion != _roster)
+                {
+                    return false;
+                }
+                foreach (Piece p in board.Pieces)
+                {
+                    Piece copy = _snapshot.FindPiece(p.Id);
+                    if (copy == null || p.Def != copy.Def || p.IsAlive != copy.IsAlive || p.BossHidden != copy.BossHidden ||
+                        p.BossFrozen != copy.BossFrozen || p.IsLocked != copy.IsLocked || p.EyeCount != copy.EyeCount ||
+                        p.Liberties != copy.Liberties || p.NextMoveAt != copy.NextMoveAt)
+                    {
+                        return false;
+                    }
+                }
+                for (int i = 0; i < board.Size * board.Size; i++)
+                {
+                    var pos = BoardPos.FromIndex(i, board.Size);
+                    if (board.GetCell(pos).EyeGarrisonId != _snapshot.GetCell(pos).EyeGarrisonId)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            /// <summary>同盘续完尾部，再整体交还。失效时不暴露半份计划。</summary>
+            public bool Take(BoardModel board, float at, int minimum, int distance, List<FormationMove> result)
+            {
+                if (!Matches(board, at, minimum, distance))
+                {
+                    if (_steps != null)
+                    {
+                        Expired++;
+                    }
+                    Cancel();
+                    return false;
+                }
+                while (!Step())
+                {
+                    // 到期只补剩余候选，不能延迟战斗。
+                }
+                result.Clear();
+                result.AddRange(_moves);
+                Used++;
+                Cancel();
+                return true;
+            }
+
+            /// <summary>丢弃枚举进度并断开实盘引用。</summary>
+            public void Cancel()
+            {
+                _steps?.Dispose();
+                _steps = null;
+                _source = null;
+                _done = false;
+            }
+        }
+#endif
         /// <summary>四邻身体连接就是有效火力阵，不强制视觉对称，不拆玩家已经摆好的队形。</summary>
         private static void GrowConnected(List<Piece> pieces, HashSet<int> connected)
         {

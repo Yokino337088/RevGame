@@ -122,7 +122,7 @@ namespace RevGame.Endless
         /// <summary>构造空间。</summary>
         private void BuildSpatial()
         {
-            if (_spatialReady && _spatialVersion == Horde.SpatialVersion)
+            if (_spatialReady && _spatialVersion == Horde.BucketVersion)
             {
                 return;
             }
@@ -164,7 +164,7 @@ namespace RevGame.Endless
                 _heads[cell] = slot;
             }
             _spatialReady = true;
-            _spatialVersion = Horde.SpatialVersion;
+            _spatialVersion = Horde.BucketVersion;
             SpatialBuilds++;
         }
         /// <summary>

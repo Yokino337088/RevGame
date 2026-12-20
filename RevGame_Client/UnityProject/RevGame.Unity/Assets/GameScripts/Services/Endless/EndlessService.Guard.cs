@@ -48,11 +48,17 @@ namespace RevGame.Endless
             x0 = p.Pos.X - offset;
             y0 = p.Pos.Y - offset;
         }
+        /// <summary>按枚举顺序保存所有实际盾区的左下格与尺寸，不用哈希近似判断。</summary>
+        private readonly (int x, int y, int size)[] _shieldRects = new (int, int, int)[81];
+        /// <summary>负数要求首次或重开后完整重建。</summary>
+        private int _shieldCount = -1;
+
         /// <summary>重算防御区并集；形状有变化才递增版本。盾战石子（守眼骨架）不提供防御区。</summary>
         private void RefreshShieldZones()
         {
             // 用现场存活的护盾棋子重算覆盖区，已离场或失效的棋子不会保留上一轮的屏障。
-            System.Array.Clear(_zoneScratch, 0, _zoneScratch.Length);
+            int count = 0;
+            bool dirty = false;
             for (int i = 0; i < Units.Count; i++)
             {
                 EndlessUnit u = Units[i];
@@ -61,7 +67,20 @@ namespace RevGame.Endless
                 {
                     continue;
                 }
-                ShieldZoneRect(p, out int x0, out int y0, out int size);
+                ShieldZoneRect(p, out int x, out int y, out int side);
+                var old = _shieldRects[count];
+                dirty |= old.x != x || old.y != y || old.size != side;
+                _shieldRects[count++] = (x, y, side);
+            }
+            if (!dirty && count == _shieldCount)
+            {
+                return;
+            }
+            _shieldCount = count;
+            System.Array.Clear(_zoneScratch, 0, _zoneScratch.Length);
+            for (int i = 0; i < count; i++)
+            {
+                var (x0, y0, size) = _shieldRects[i];
                 for (int y = Mathf.Max(0, y0); y < Mathf.Min(9, y0 + size); y++)
                 {
                     for (int x = Mathf.Max(0, x0); x < Mathf.Min(9, x0 + size); x++)
@@ -127,7 +146,7 @@ namespace RevGame.Endless
             int bestDirection = -1, bestCount = 0;
             for (int d = 0; d < ThrustDirections.Length; d++)
             {
-                int count = CountOnRay(from, ThrustDirections[d], length);
+                int count = CountOnRay(p, from, d, length);
                 if (count > bestCount)
                 {
                     bestCount = count;
@@ -179,11 +198,94 @@ namespace RevGame.Endless
             ImpactFx(from, from + ray * length, ThrustRoute, 0, p.Id, PieceKind.Assassin, true, 0);
             TryCombo(unit, first, damage);
         }
-        /// <summary>按突刺结算同样的射线和体型补偿，统计当前方向能打中的活敌数，供刺客选向。</summary>
-        private int CountOnRay(Vector2 from, Vector2 ray, float length)
+#if UNITY_5_3_OR_NEWER
+        /// <summary>只在冷却期间预备静态矩形，每块查看一个单位，不持有移动目标。</summary>
+        private sealed class RayDraft : Revolution.IRevFrameWork
         {
+            /// <summary>本局数据由服务拥有。</summary>
+            internal EndlessService Owner;
+            /// <summary>下一名待检查的演员。</summary>
+            internal int Cursor;
+            /// <summary>四个方向依次轮换。</summary>
+            internal int Direction;
+            /// <summary>位置变化后重新分派；更细的职业与升星变化由出手入口复核。</summary>
+            internal int Version = -1;
+            /// <summary>几何准备独占的历史成本。</summary>
+            internal readonly Revolution.RevSliceCost Cost = new Revolution.RevSliceCost();
+
+            /// <summary>名单缩短时从头重启，实际出手仍按实时起点和长度复核。</summary>
+            public bool Step()
+            {
+                if (Cursor >= Owner.Units.Count)
+                {
+                    Cursor = 0;
+                    Direction++;
+                    return true;
+                }
+                var actor = Owner.Units[Cursor++];
+                Piece p = actor.Piece;
+                if (!actor.Stone && p.IsAlive && p.Side == GameSide.Player && p.Def.Kind == PieceKind.Assassin &&
+                    actor.AttackAt > Owner.Run.seconds && p.Pos.IsInside(9))
+                {
+                    Owner.RayBounds(p, Position(p), Direction, V("AssassinRange") + (p.Size - 1) * .5f);
+                }
+                return false;
+            }
+        }
+
+        /// <summary>本次阵型的四向准备，全部方向检查完后交给实时回退。</summary>
+        private readonly RayDraft _rayDraft = new RayDraft();
+#endif
+
+        /// <summary>每个起点最多四条方向，缓存几何，不缓存随敌潮移动和死亡变化的候选。</summary>
+        private readonly RayBox[] _rayBoxes = new RayBox[81 * 4];
+
+        /// <summary>同一发射格换星级时，起点和长度也要重新比对。</summary>
+        private struct RayBox
+        {
+            /// <summary>发射中心，使用精确分量比较。</summary>
+            internal Vector2 Origin;
+            /// <summary>射线长度。</summary>
+            internal float Length;
+            /// <summary>已经写入有效几何。</summary>
+            internal bool Ready;
+            /// <summary>和原查询同样的覆盖左下界。</summary>
+            internal Vector2 Min;
+            /// <summary>和原查询同样的覆盖右上界。</summary>
+            internal Vector2 Max;
+        }
+
+        /// <summary>冷却时和正式选向共用同一份矩形定义，起点在盘内且来自驻场棋。</summary>
+        private ref RayBox RayBounds(Piece p, Vector2 from, int direction, float length)
+        {
+            ref RayBox box = ref _rayBoxes[p.Pos.ToIndex(9) * 4 + direction];
+            if (!box.Ready || box.Origin.x != from.x || box.Origin.y != from.y || box.Length != length)
+            {
+                box.Origin = from;
+                box.Length = length;
+                Vector2 end = from + ThrustDirections[direction] * length;
+                box.Min = Vector2.Min(from, end) - Vector2.one * .7f;
+                box.Max = Vector2.Max(from, end) + Vector2.one * .7f;
+                box.Ready = true;
+            }
+            return ref box;
+        }
+
+        /// <summary>按突刺结算同样的射线和体型补偿，统计当前方向能打中的活敌数，供刺客选向。</summary>
+        private int CountOnRay(Piece actor, Vector2 from, int direction, float length)
+        {
+            Vector2 ray = ThrustDirections[direction];
             int count = 0;
-            QueryRay(from, ray, length, _rayCandidates);
+            // 计数不需要槽序；只有胜出方向在实际逐击提交前仍按原槽序排序。
+            if (actor.Pos.IsInside(9))
+            {
+                ref RayBox box = ref RayBounds(actor, from, direction, length);
+                World.Collect(box.Min.x, box.Min.y, box.Max.x, box.Max.y, _rayCandidates);
+            }
+            else
+            {
+                QueryRay(from, ray, length, _rayCandidates, nearestOnly: true);
+            }
             for (int cursor = 0; cursor < _rayCandidates.Count; cursor++)
             {
                 int i = _rayCandidates[cursor];

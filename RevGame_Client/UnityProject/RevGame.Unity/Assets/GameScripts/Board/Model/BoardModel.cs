@@ -26,6 +26,8 @@ namespace RevGame.Board
     {
         /// <summary>正方形棋盘每边的格数，决定格子数组和边界检查的范围。</summary>
         private readonly int _size;
+        /// <summary>只为当前棋盘缓存领主技能格子，不共享目标引用。</summary>
+        public RevGame.Battle.BossCoverage SkillCoverage { get; } = new RevGame.Battle.BossCoverage();
         /// <summary>按列、行保存每一个格子，格子的 Occupant 是占格的最终依据。</summary>
         private readonly Cell[,] _cells;
         /// <summary>用棋子的落点坐标索引当前在场棋子，多格棋子的身体格由格子数组维护。</summary>

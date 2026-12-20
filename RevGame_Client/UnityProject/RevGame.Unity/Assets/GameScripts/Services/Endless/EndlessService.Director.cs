@@ -272,6 +272,14 @@ namespace RevGame.Endless
         public bool ImmediateMarchForCheck { get; set; }
 #endif
 
+#if UNITY_5_3_OR_NEWER
+        /// <summary>两个同级预排任务分别计费，交替获得第一次机会。</summary>
+        public readonly RevSliceCost MarchCost = new RevSliceCost();
+        /// <summary>预警覆盖一行的历史成本。</summary>
+        public readonly RevSliceCost CoverageCost = new RevSliceCost();
+        /// <summary>两种准备同时存在时，下次交换执行次序。</summary>
+        private bool _coverageFirst;
+#endif
         /// <summary>趁两次行军之间有时间先算排位，下一步预计刷怪时不抢算。不生成敌人或修改坐标。</summary>
         public void PrepareMarch(int frame, float step)
         {
@@ -281,16 +289,42 @@ namespace RevGame.Endless
                 return;
             }
 #endif
-            if (Run == null || Run.phase != EndlessPhase.Fighting || Run.seconds + step >= Run.nextSpawn ||
-                (_rankSource != null && _rankCursor == _rankCount))
+            if (Run == null || Run.phase != EndlessPhase.Fighting)
             {
                 return;
             }
-            // 只有大群才需要跨帧。短阵列在固定步直接算更便宜。
-            if (Horde.ActiveCount >= 64)
+            bool march = Run.seconds + step < Run.nextSpawn && Horde.ActiveCount >= 64 &&
+                (_rankSource != Horde || _rankVersion != Horde.PresentationVersion || _rankCursor != _rankCount);
+#if UNITY_5_3_OR_NEWER
+            var scheduler = RevFrameScheduler.Shared;
+            if (Board.SkillCoverage.Pending && march)
+            {
+                scheduler.Alternate(frame, this, MarchCost, Board.SkillCoverage, CoverageCost, 4, .25, ref _coverageFirst);
+            }
+            else if (Board.SkillCoverage.Pending)
+            {
+                scheduler.RunPredicted(frame, Board.SkillCoverage, 4, .15, CoverageCost);
+            }
+            else if (march)
+            {
+                scheduler.RunPredicted(frame, this, 4, .25, MarchCost);
+            }
+            if (_rayDraft.Version != Board.TopologyVersion)
+            {
+                _rayDraft.Version = Board.TopologyVersion;
+                _rayDraft.Owner = this;
+                _rayDraft.Direction = _rayDraft.Cursor = 0;
+            }
+            if (_rayDraft.Direction < 4 && Units.Count > 0)
+            {
+                scheduler.RunPredicted(frame, _rayDraft, 3, .06, _rayDraft.Cost);
+            }
+#else
+            if (march)
             {
                 RevFrameScheduler.Shared.Run(frame, this, 4, .25);
             }
+#endif
         }
 
         /// <summary>每块只计三十二个活跃槽。版本变更时重置上一批的排位和计数。</summary>
@@ -443,16 +477,26 @@ namespace RevGame.Endless
                     TryEnterBoard(i);
                 }
             }
+            int arrived = 0;
+            bool gatesRead = false;
             for (int gate = 0; gate < Run.gateWarnings.Length; gate++)
             {
                 if (Run.gateWarnings[gate] > 0 && Run.gateWarnings[gate] <= Run.seconds)
                 {
-                    bool alive = false;
-                    for (int i = 0; i < Horde.Length; i++)
+                    // 只在首个到期门点扫描一次行军结束后的活跃槽。伤害条件和逐门提交次序保持原样。
+                    if (!gatesRead)
                     {
-                        alive |= Horde[i].active && Horde[i].gate == gate && Horde[i].arrivedAt > 0;
+                        for (int cursor = 0; cursor < Horde.ActiveCount; cursor++)
+                        {
+                            var current = Horde[Horde.ActiveSlot(cursor)];
+                            if (current.arrivedAt > 0 && (uint)current.gate < 4)
+                            {
+                                arrived |= 1 << current.gate;
+                            }
+                        }
+                        gatesRead = true;
                     }
-                    if (alive)
+                    if ((arrived & (1 << gate)) != 0)
                     {
                         if (Run.riskKind == 0 && Run.relicGate == gate)
                         {

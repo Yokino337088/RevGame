@@ -575,6 +575,7 @@ namespace RevGame.Endless
             LastCardTarget = 0;
             Banner = MajorBanner = MajorBannerColor = "";
             BlockSerial = 0;
+            _shieldCount = -1;
             System.Array.Clear(ShieldZone, 0, ShieldZone.Length);
             ShieldZoneVersion++;
             Array.Clear(DamageReceipts, 0, DamageReceipts.Length);

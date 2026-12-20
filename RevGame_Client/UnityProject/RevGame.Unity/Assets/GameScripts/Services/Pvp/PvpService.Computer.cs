@@ -185,6 +185,11 @@ namespace RevGame.Pvp
                 return count;
             }
 #endif
+            if (_advice.ReadRank(Core, destination, out int prepared, out bait))
+            {
+                PreparedRankUses++;
+                return prepared;
+            }
             _tacticalSearch ??= new GoTacticalSearch(Core);
             return _tacticalSearch.Rank(Core, destination, out bait);
         }
@@ -292,9 +297,153 @@ namespace RevGame.Pvp
         }
 #endif
 
+        /// <summary>建议和云端短名单要完整排序，不能与只求第一名的白方搜索共享中间分数。</summary>
+        private sealed class AdviceDraft : Revolution.IRevFrameWork
+        {
+            /// <summary>来源按引用、手号、阶段及行棋方四项核验。</summary>
+            private GoCore Source;
+            /// <summary>复制前记下的历史序号。</summary>
+            private int _sequence;
+            /// <summary>当前服务的棋手。</summary>
+            private GoSide _side;
+            /// <summary>扩张时使用独立棋盘，普通行棋使用搜索器自带副本。</summary>
+            private GoCore _expansion;
+            /// <summary>同一局内复用完整搜索工作区。</summary>
+            private GoTacticalSearch _search;
+            /// <summary>下一枚锚点，严格沿原枚举顺序。</summary>
+            private int _point;
+            /// <summary>迄今最优分数。</summary>
+            private int _best;
+            /// <summary>当前最优锚点和方向，完整后才能发布。</summary>
+            private int _anchor;
+            /// <summary>同分保留最早试算的方向。</summary>
+            private int _corner;
+            /// <summary>是否已经完成本手。</summary>
+            internal bool Done;
+            /// <summary>单块成本随同类试算复用。</summary>
+            internal readonly Revolution.RevSliceCost Cost = new Revolution.RevSliceCost();
+
+            /// <summary>检查同一实盘原地推进以及换盘，避免把上一手的合法点交给新棋手。</summary>
+            internal bool Matches(GoCore core)
+            {
+                return Source != null && ReferenceEquals(Source, core) && core.Sequence == _sequence && core.Turn == _side &&
+                    (_point < 0 || core.Phase == (_expansion != null ? GoPhase.Expanding : GoPhase.Playing));
+            }
+
+            /// <summary>切换棋盘时重启，不消费提示周期、棋钟或随机数。</summary>
+            internal void Begin(GoCore core)
+            {
+                Source = core;
+                _sequence = core.Sequence;
+                _side = core.Turn;
+                Done = false;
+                _point = -1;
+                _expansion = null;
+            }
+
+            /// <summary>首次领取只复制，之后每块试算一个锚点的四个方向或八个普通搜索点。</summary>
+            public bool Step()
+            {
+                if (_point < 0)
+                {
+                    _point = 0;
+                    if (Source.Phase == GoPhase.Expanding)
+                    {
+                        _expansion = Source.Clone();
+                        _anchor = _corner = -1;
+                        _best = int.MinValue;
+                    }
+                    else
+                    {
+                        _search ??= new GoTacticalSearch(Source, maxPartitions: 1);
+                        _search.BeginSlices(Source, firstOnly: false);
+                    }
+                    return false;
+                }
+                if (_expansion == null)
+                {
+                    Done = _search.Step();
+                }
+                else
+                {
+                    _expansion.RankAnchor(_side, _point++, ref _best, ref _anchor, ref _corner, true);
+                    Done = _point == GoCore.PointCount;
+                }
+                return Done;
+            }
+
+            /// <summary>按原期限补完完整排名，没有启动时仍用原同步算法。</summary>
+            internal bool ReadRank(GoCore core, GoHint[] destination, out int count, out GoHint bait)
+            {
+                count = 0;
+                bait = default;
+                if (_point < 0 || _expansion != null || !Matches(core) || core.Phase != GoPhase.Playing)
+                {
+                    return false;
+                }
+                count = _search.FinishSlices(destination, out bait);
+                Done = true;
+                return true;
+            }
+
+            /// <summary>扩张时只补未试算的尾部，非法扩张仍返回跳过。</summary>
+            internal bool Choose(GoCore core, GoSide side, out int anchor, out int corner)
+            {
+                if (_expansion == null || !Matches(core) || side != _side)
+                {
+                    return core.TryChooseExpansion(side, out anchor, out corner);
+                }
+                while (!Done)
+                {
+                    Step();
+                }
+                anchor = _anchor;
+                corner = _corner;
+                return anchor >= 0;
+            }
+        }
+
+        /// <summary>仅在人机需要诱饵、云端等待或扩张阶段推进。</summary>
+        private AdviceDraft _advice = new AdviceDraft();
+        /// <summary>已实际采用的完整排名数。</summary>
+        internal int PreparedRankUses { get; private set; }
+
+        /// <summary>本帧网络、棋钟及正式请求先行。没有等待窗口时绝不多等一帧。</summary>
+        private void PrepareAdvice()
+        {
+            if (Core == null || _awaiting || _leaving || _disposed || ComputerPreviewPoint >= 0 || DuelId.Length != 0)
+            {
+                return;
+            }
+#if UNITY_EDITOR
+            if (ReferenceSearchForCheck)
+            {
+                return;
+            }
+#endif
+            bool expansion = Core.Phase == GoPhase.Expanding && (IsComputerGame || HintPending);
+            bool bait = IsComputerGame && IsHintTurn() && Config.localBaitEvery > 0 &&
+                !ReferenceEquals(_baitBoard, Core) && (_advisedTurns + 1) % Config.localBaitEvery == 0;
+            bool cloud = IsComputerGame && UseCloudOpponent && Core.Turn == GoSide.White && _agentRequest == null && Core.ConsecutivePasses == 0;
+            if (!expansion && (Core.Phase != GoPhase.Playing || (!bait && !cloud)))
+            {
+                return;
+            }
+            if (!_advice.Matches(Core))
+            {
+                _advice.Begin(Core);
+            }
+            if (!_advice.Done)
+            {
+                Revolution.RevFrameScheduler.Shared.RunPredicted(UnityEngine.Time.frameCount, _advice, 12, .35, _advice.Cost);
+            }
+        }
+
         /// <summary>释放上一局的预告、落子表现和战术搜索工作区及试验状态。</summary>
         private void ResetComputerPresentation()
         {
+            _advice = new AdviceDraft();
+            PreparedRankUses = 0;
             _previewPosition = _landingPosition = null;
             _previewPoint = _landingPoint = -1;
             _thinkingBoard = null;

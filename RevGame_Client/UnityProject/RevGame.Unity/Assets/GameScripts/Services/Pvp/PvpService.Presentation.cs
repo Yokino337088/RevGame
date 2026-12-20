@@ -292,7 +292,7 @@ namespace RevGame.Pvp
         {
             if (Core.Phase == GoPhase.Expanding)
             {
-                if (!Core.TryChooseExpansion(Core.Turn, out int anchor, out int corner) ||
+                if (!_advice.Choose(Core, Core.Turn, out int anchor, out int corner) ||
                     !TryPublishExpansionHint(anchor, corner, "HintExpansionLocal"))
                 {
                     PublishHint("HintExpansionSkip", 0);

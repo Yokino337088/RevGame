@@ -142,11 +142,12 @@ namespace RevGame.Endless
             {
                 PlaySkillSound(info.Kind);
                 // 命中格立刻最亮，然后在 UpdateCellFx 里衰减，形成棋盘被震亮的效果。
+                var coverage = Revolution.RevServices.GetRequired<EndlessService>().Board.SkillCoverage;
                 for (int y = 0; y < 9; y++)
                 {
                     for (int x = 0; x < 9; x++)
                     {
-                        if (BossExpandedGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, info.Index, new BoardPos(x, y)))
+                        if (coverage.Covers(info, new BoardPos(x, y)))
                         {
                             _cellFx[y * 9 + x] = RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Flash) ? 1f : .3f;
                         }

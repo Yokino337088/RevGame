@@ -128,6 +128,27 @@ internal static class TacticalSearchChecks
                     // 测试不同中断深度和到期兜底，全部应手必须与原始排序一致。
                     scheduler.Run(frame, sliced, capacity == 10 ? 150 : capacity * 9);
                     int slicedCount = sliced.FinishSlices(slicedHints, out GoHint slicedBait);
+                    // 两个同级任务轮换先手。零余量时都不能执行，正常帧也不依赖机器实际速度来判定结果。
+                    var primary = new Revolution.RevSliceCost();
+                    var secondary = new Revolution.RevSliceCost();
+                    var alternate = new GoTacticalSearch(position, 1);
+                    alternate.BeginSlices(position);
+                    sliced.BeginSlices(position);
+                    bool reverse = false;
+                    scheduler.BeginFrame(++frame, 16, 40, 4, 1);
+                    scheduler.Alternate(frame, sliced, primary, alternate, secondary, 4, 1, ref reverse);
+                    Check(reverse && primary.Blocks == 0 && secondary.Blocks == 0, name + " 无余量不得提前试算");
+                    scheduler.BeginFrame(++frame, 1000, 0, 0, 100);
+                    scheduler.Alternate(frame, sliced, primary, alternate, secondary, 4, 100, ref reverse);
+                    Check(!reverse && primary.Blocks <= 1 && secondary.Blocks <= 1, name + " 冷任务首轮最多试一块");
+                    var predicted = new GoHint[capacity];
+                    int predictedCount = alternate.FinishSlices(predicted, out GoHint predictedBait);
+                    Check(predictedCount == singleCount && SameHint(predictedBait, singleBait), name + " 预测分片补算结果不一致");
+                    for (int p = 0; p < predictedCount; p++)
+                    {
+                        Check(SameHint(singleHints[p], predicted[p]), name + " 预测分片改变同分顺序");
+                    }
+                    checks += 3 + predictedCount;
                     Check(slicedCount == singleCount && SameHint(slicedBait, singleBait), name + " 分片数量或诱敌不一致");
                     var best = new GoHint[1];
                     sliced.BeginSlices(position, firstOnly: true);

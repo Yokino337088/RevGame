@@ -111,6 +111,7 @@ namespace RevGame.Endless
             boss.WarningAt = Run.seconds + def.Windup;
             BossBanner = exclusive ? row.Name + "：" + row.Hint : def.Name + "：" + def.Hint;
             PushCast(boss, true);
+            Board.SkillCoverage.Begin(MakeInfo(boss));
             if (exclusive)
             {
                 // 献祭潮在蓄力开始时就涌入：玩家一边躲招一边清怪，这才是割草节奏。
@@ -172,7 +173,7 @@ namespace RevGame.Endless
             {
                 HurtPlayer(Find(_skillHits[i].Id), damage, boss, damageKind);
             }
-            if (BossExpandedGeometry.Contains(kind, info.A, info.B, info.C, info.Radius, info.Index, new BoardPos(4, 4)))
+            if (Board.SkillCoverage.Covers(info, new BoardPos(4, 4)))
             {
                 DamageHeart(V("BossSkillHeartDamage"), def.Name);
             }
@@ -184,6 +185,7 @@ namespace RevGame.Endless
             if (boss.SkillStage < def.Count)
             {
                 boss.WarningAt = Run.seconds + Mathf.Max(def.Interval, V("SimulationStep"));
+                Board.SkillCoverage.Begin(MakeInfo(boss));
                 return;
             }
             boss.WarningAt = 0;
@@ -217,7 +219,7 @@ namespace RevGame.Endless
                     h.frozenUntil = Run.seconds + V("FreezeSeconds");
                 }
                 var cell = new BoardPos(Mathf.Clamp(Mathf.RoundToInt(h.x), 0, 8), Mathf.Clamp(Mathf.RoundToInt(h.y), 0, 8));
-                bool struck = BossExpandedGeometry.Contains(info.Kind, info.A, info.B, info.C, info.Radius, info.Index, cell);
+                bool struck = Board.SkillCoverage.Covers(info, cell);
                 if (struck && stageEffect == 2)
                 {
                     // 怒潮回卷：朝杂兵来的方向推回去。门点 0左 1右 2下 3上，和出生坐标同一约定。
