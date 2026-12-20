@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-19 14:57:00",
+  "buildTime": "2026-12-19 16:36:01",
   "integrityVersion": 1,
-  "mainSha256": "10ad056294b17c717ee6bd7709c04fd6b82e41c1278fa82f25e06478d40a7709",
-  "mainManifestSha256": "10dc1f07b13f29f54a607dc2780a193e57cc226e09ca0a5154ed181adee89686",
+  "mainSha256": "667588c05397a936b24a9db1d217c7ef41f8a6832a58c47517b7c8f94b24a9ca",
+  "mainManifestSha256": "401f6b64a960bac5b7b094092c3c709cf56dba80055b25eb102a449bf3ca0b90",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -148,10 +148,10 @@
     },
     {
       "name": "atlas_endlessmenu",
-      "size": 876879,
-      "hash": "309f99409099edd2a18ea3c6dc194b5e",
-      "sha256": "8a978425b16070ff89b93b3ccfa2f72383bfe1f95c0ca90a396191c87826c08b",
-      "manifestSha256": "a34c9fb615a785de4e711d7e23b3ded2d1f8b4e6212a53d656a1057ba3f009e3"
+      "size": 516833,
+      "hash": "ddc88f27217001f4ee9f1a0121e477a2",
+      "sha256": "b59d7e50d958ca9f03d850c9f7e441edcd39ccfd17893522a35a814517a52e90",
+      "manifestSha256": "e63dbb8de0e69c171487a337f7d298d299388fbd77ef210067129a6ad1cd0e65"
     },
     {
       "name": "atlas_galcottageportraits",
@@ -246,10 +246,10 @@
     },
     {
       "name": "atlas_uibattle",
-      "size": 2037591,
-      "hash": "4892661ab1ee318baeadf32c1c2a3bce",
-      "sha256": "551250a14e5e181308b57109f623edb47f21a1095c0f474bcc54ee502bcbf9c7",
-      "manifestSha256": "5ca78d05d6e56e2ef68577b3e9cac5c14fd041a14895101ee2fd79afce8e31de"
+      "size": 1800136,
+      "hash": "5d79343677b7936528206953fa042d6e",
+      "sha256": "a7944521bccb7e1a38e4c9b0f28cf7d37a65f34923b512cb0e313cb7ac855afb",
+      "manifestSha256": "b56d7aeb494bb84d8343be5f44a97188d7680ea3eb1b2b23f6754af29ad6ed44"
     },
     {
       "name": "atlas_uichapterreward",
@@ -274,17 +274,17 @@
     },
     {
       "name": "atlas_uiloading",
-      "size": 35889,
-      "hash": "fa9a88bc358f854f9686656e87c98332",
-      "sha256": "e30527851c4fda2f1e0850771afcbafe888940f383e7909a643ef3bfe6873ba8",
-      "manifestSha256": "f89c8b322fa08caccd0265d5020500d73191654c5085bd3b272767d4c1342ec6"
+      "size": 9527,
+      "hash": "4eb96fb5b34b2e0f85736e328f19264b",
+      "sha256": "8df1278269c4dd50b523ba294d38089ec4efc3b0a86c350d31b7cf257e97c33e",
+      "manifestSha256": "b66d775f58b835cf68b4f84af33fabaf76e88b4bdc0fc3b5b71f8271e26e1047"
     },
     {
       "name": "atlas_uimenus",
-      "size": 535143,
-      "hash": "fe497ca352d3d5bdc20c01572efa1bc8",
-      "sha256": "9d835239d8e95beeadec5865130be0163adc8625d945290bd7fc009fe36d032c",
-      "manifestSha256": "96eb07c5e4744adb5523aec874fdd233b92b3cd83c3213d7e2ca73e5d0e11196"
+      "size": 355333,
+      "hash": "b4adc273b8bd4be800d9a7431797b666",
+      "sha256": "ce860e01f9d89b97ea70f26e3f43f40ea56ad24f625b2d3f7b31369e2d620894",
+      "manifestSha256": "cd11f4e02297954b91f741c6bbf46682757a18acccbd341ceeeade5c1fdb5a26"
     },
     {
       "name": "atlas_uiprojectopensource",
@@ -638,10 +638,10 @@
     },
     {
       "name": "font_cjk",
-      "size": 847355,
-      "hash": "0dc0bc9f145fe6bcb3f73657484ad867",
-      "sha256": "d5b08a13698042d28e75f2aa079c5f1fb3622909a6d05c890f53bf74b22389d6",
-      "manifestSha256": "bd087ba5bd6804081e14d8fab4deadd696fdc5af96073ceb5bea61849105af5b"
+      "size": 849030,
+      "hash": "fda9487fd9a9f767716220b421ea4f61",
+      "sha256": "db8bd8d86b800b84dbc5a93f766963490bb4eccd99cf1796909dfe9d0a2c59c9",
+      "manifestSha256": "95c913f006e01f5d965517c7bdd56fe68df57ebf57ef86f94d777c6ae16fe311"
     },
     {
       "name": "gal_story_yaya_days_together",
@@ -722,10 +722,10 @@
     },
     {
       "name": "ui_chapters_shared",
-      "size": 33828,
-      "hash": "6d992dd7f2097eb5d37ce82aa6b5d051",
-      "sha256": "3167ed15fc4e76e063aca5539968e478ecd55ef446ddb10814db030b00473247",
-      "manifestSha256": "a74b289998c13b0a37865b1beeb1563976984a0b8aa82bcdd2fa2649ba667b50"
+      "size": 33804,
+      "hash": "57e3ab673b9c7635415297cb27153a48",
+      "sha256": "78cea2b4eb3623c099ea83f4cb1ef32ca31edba4a04184400fcbc024e6f23c4b",
+      "manifestSha256": "ab910c696e56827ac4171c37ae3daee085418cf8f04ed3d3d8920242226a49e8"
     },
     {
       "name": "ui_chapterselect",
@@ -743,17 +743,17 @@
     },
     {
       "name": "ui_endless",
-      "size": 77577,
-      "hash": "4c66ebbf210a3cc4abdfbfc2ac8b9c99",
-      "sha256": "51d092c9cb64cbd0aa536fe8fe37b1bd936824ec9ea5bca428967fa16bd547fc",
-      "manifestSha256": "05a08e7d0e7c4145e262ced991bc4e84678dff849d9470fd1e15d4f3ca71e231"
+      "size": 77574,
+      "hash": "6d670e9af764e8632dd7da3a3bd98af0",
+      "sha256": "3c7ad159970bc158a8492bd2595e4cba5ca4fbfa717cce0846a977877fd015eb",
+      "manifestSha256": "8f2b38ce150e936e34a7a616b6dd965ab7e550ce107de5f99d2f01ae0ffc3724"
     },
     {
       "name": "ui_items",
-      "size": 8233,
-      "hash": "c5b39a35fd5ab56ba33a5100692791b8",
-      "sha256": "ea09103cdbd0166649cc5f236e27083eb6270ac27ed736d564f9f30600513f6b",
-      "manifestSha256": "38908d1476612a2089dc1939a7b6a1a4570c11243a9e367a375d60d8e49ae117"
+      "size": 8178,
+      "hash": "2e882132a0e4c998b7ba3d65530d890b",
+      "sha256": "5e82f3de2ba0fb0e55bc7f51a59a1c5048e99f5af34e821c1b90e53a3326f80d",
+      "manifestSha256": "54ec6e52c72d020df81fe79fd0aaaefc5c227eccfb8f75db2b6feffcfcdd52f6"
     },
     {
       "name": "ui_loading",
@@ -771,10 +771,10 @@
     },
     {
       "name": "ui_project_open_source",
-      "size": 13737,
-      "hash": "af90dd9f14c5275d6f561362ad79bf57",
-      "sha256": "c82d215e8dd4c21431b1b440d8618f6cc9997cd145d5060219bcfb91a00fe8ca",
-      "manifestSha256": "0313e75c9a5d6211020441ae0392c15ff8a0fdb4fa7ffee7c84d6e1e44f70be3"
+      "size": 13899,
+      "hash": "4a2cfa57ddc976e99ad7d025c8ce1ed5",
+      "sha256": "16c58e509a7512d73dcb04e6d8264dfb72690a923ab2b7a6d5c86da2913869c7",
+      "manifestSha256": "4e6da68d8e2fd4cdd93771e30a7876680adc6040a1e82d9dd2561f2b9b17caf2"
     },
     {
       "name": "ui_pvp",
@@ -813,17 +813,17 @@
     },
     {
       "name": "ui_story",
-      "size": 9192,
-      "hash": "1c91635e114dc0fa8e6eda5403e68b5b",
-      "sha256": "bf521f02751e0516cae496970fa06356a3d3ed0cc939978971feab197353ce17",
-      "manifestSha256": "bb9f412c2ffad3d644563021fd222e599a1fe817d373fee0e5d0cc939c884d10"
+      "size": 9242,
+      "hash": "dde5daec66aaf4458680b5ac4438a12f",
+      "sha256": "7a6ce3716830bec836c67423d25f2e46b019fb782de606f40ba8e969452fb395",
+      "manifestSha256": "e56dd5e495a3088ee99ff8828092059826e01d374af838ec3880ebe35c3b70fc"
     },
     {
       "name": "ui_victory",
-      "size": 5964,
-      "hash": "c194ff40d82140aa527914b49ca8d370",
-      "sha256": "3a680ddd57eba4a1f847c5d53967408caf380e919b638d0f479b93327e019358",
-      "manifestSha256": "c66f151ffb21092a82aeb79ec26b869b1ca26467c67a051e7bc45eae8b9aaa49"
+      "size": 5966,
+      "hash": "1315cbc8fa35690dfe3dec3b9e3396a7",
+      "sha256": "e1f2c6caf835c544ac54e39887c711ea7370fec72cad9917acab7c94b97f8def",
+      "manifestSha256": "a1144536f6fd6c073381e73c3db70c2a37743bf036beb03dbb603bb32569558f"
     },
     {
       "name": "ui_yaya_memories",
@@ -882,6 +882,6 @@
       "manifestSha256": "835e7e469bb4d99460be1e520004e0c2148913902ec5c9338c9f5fa1237c5423"
     }
   ],
-  "revGameResourceInput": "fbb30ea4da5ec9418c89dd37d1ea6f8e4c27463d27934baefee88c73e67abc03",
-  "revGameGeneratedSha256": "3ada20bbc8ee3180cc843b075a177f44d247ec3fd35ffd50478a725cabbf92eb"
+  "revGameResourceInput": "19581b4925b8bc1ed68e03d04693dc4d9ee0b80008152156182a906553fa3b1a",
+  "revGameGeneratedSha256": "7820e6734646e9e63955e3bac5b11809f03368e218eccac076ee54ddf0dadfe7"
 }

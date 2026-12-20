@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 911299287
+CRC: 3262644019
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -351,8 +351,9 @@ AssetBundleManifest:
       Name: ui_story
       Dependencies:
         Dependency_0: atlas_uimenus
-        Dependency_1: material_ui
-        Dependency_2: font_cjk
+        Dependency_1: atlas_uibattle
+        Dependency_2: material_ui
+        Dependency_3: font_cjk
     Info_91:
       Name: atlas_heartpeakphotocgatlas
       Dependencies: {}
@@ -386,7 +387,7 @@ AssetBundleManifest:
     Info_97:
       Name: ui_victory
       Dependencies:
-        Dependency_0: atlas_uimenus
+        Dependency_0: atlas_uibattle
         Dependency_1: material_ui
         Dependency_2: font_cjk
     Info_98:
@@ -440,12 +441,11 @@ AssetBundleManifest:
     Info_112:
       Name: ui_items
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uibattle
-        Dependency_2: material_ui
-        Dependency_3: material_cards
-        Dependency_4: config_piece_art
-        Dependency_5: font_cjk
+        Dependency_0: atlas_uibattle
+        Dependency_1: material_ui
+        Dependency_2: material_cards
+        Dependency_3: config_piece_art
+        Dependency_4: font_cjk
     Info_113:
       Name: atlas_heartpeakreturnatlas
       Dependencies: {}

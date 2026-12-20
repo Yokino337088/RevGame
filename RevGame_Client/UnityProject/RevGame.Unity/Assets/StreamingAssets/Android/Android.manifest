@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2879599664
+CRC: 1677614547
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -230,7 +230,7 @@ AssetBundleManifest:
     Info_62:
       Name: ui_victory
       Dependencies:
-        Dependency_0: atlas_uimenus
+        Dependency_0: atlas_uibattle
         Dependency_1: material_ui
         Dependency_2: font_cjk
     Info_63:
@@ -380,9 +380,10 @@ AssetBundleManifest:
     Info_99:
       Name: ui_story
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: material_ui
-        Dependency_2: font_cjk
+        Dependency_0: atlas_uibattle
+        Dependency_1: atlas_uimenus
+        Dependency_2: material_ui
+        Dependency_3: font_cjk
     Info_100:
       Name: atlas_townmarketatlas
       Dependencies: {}
@@ -433,11 +434,10 @@ AssetBundleManifest:
       Name: ui_items
       Dependencies:
         Dependency_0: atlas_uibattle
-        Dependency_1: atlas_uimenus
-        Dependency_2: config_piece_art
-        Dependency_3: material_ui
-        Dependency_4: font_cjk
-        Dependency_5: material_cards
+        Dependency_1: config_piece_art
+        Dependency_2: material_ui
+        Dependency_3: font_cjk
+        Dependency_4: material_cards
     Info_113:
       Name: yaya_memories_chapter06
       Dependencies: {}

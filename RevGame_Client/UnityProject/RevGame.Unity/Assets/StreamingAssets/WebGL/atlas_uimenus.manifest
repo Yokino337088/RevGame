@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 227386031
+CRC: 3287060809
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: fe497ca352d3d5bdc20c01572efa1bc8
+    Hash: b4adc273b8bd4be800d9a7431797b666
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: fe497ca352d3d5bdc20c01572efa1bc8
+    Hash: b4adc273b8bd4be800d9a7431797b666
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -23,7 +23,6 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Crest.png
 - Assets/GameRes/Art/UI/Journey/JourneyAdvance.png
 - Assets/GameRes/Art/UI/Jade/Jade_Back.png
-- Assets/GameRes/Art/UI/UI_Buy_btnClose.png
 - Assets/GameRes/Art/UI/Jade/Jade_Opening.png
 - Assets/GameRes/Art/UI/Jade/Jade_Stones.png
 - Assets/GameRes/Art/UI/Journey/JourneyBook.png
@@ -45,7 +44,6 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog.png
 - Assets/GameRes/Art/UI/Jade/Jade_Exit.png
 - Assets/GameRes/Art/UI/Journey/JourneyCard.png
-- Assets/GameRes/Art/UI/UI_Settlement_imgBK.png
 - Assets/GameRes/Art/UI/Jade/Jade_Mute.png
 - Assets/GameRes/Art/UI/Jade/Jade_Album.png
 - Assets/GameRes/Art/UI/UI_achieveItem_imgBK.png
@@ -76,7 +74,6 @@ Assets:
 - Assets/GameRes/Art/UI/Journey/JourneyName.png
 - Assets/GameRes/Art/UI/Journey/JourneyBack.png
 - Assets/GameRes/Art/UI/Jade/Jade_Track_On.png
-- Assets/GameRes/Art/UI/UI_Tavern_Background.png
 - Assets/GameRes/Atlases/UIMenus.spriteatlasv2
 - Assets/GameRes/Art/UI/Jade/Jade_Campaign.png
 - Assets/GameRes/Art/UI/Jade/Jade_Switch.png
