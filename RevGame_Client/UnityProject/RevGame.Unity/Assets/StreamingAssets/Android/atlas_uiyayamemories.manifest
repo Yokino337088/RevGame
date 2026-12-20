@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2114830285
+CRC: 1575074086
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 37960f88ce5f18480e54c390e3b712ed
+    Hash: dee286cfa7aa63350cded0a63051f509
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 37960f88ce5f18480e54c390e3b712ed
+    Hash: dee286cfa7aa63350cded0a63051f509
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -21,6 +21,19 @@ ClassTypes:
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Atlases/UIYayaMemories.spriteatlasv2
-- Assets/GameRes/Art/UI/YayaMemories/MemoryBookButton.png
-- Assets/GameRes/Art/UI/YayaMemories/MemoryBookTitle.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyIcon_prev.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyPageCurl.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyPrevious.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyIcon_next.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyLockedLandscape.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyClose.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeySecondary.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyIcon_link.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyBookHeading.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyIcon_copy.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyBookNotice.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyIcon_team.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyNext.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyIcon_close.png
+- Assets/GameRes/Art/UI/YayaMemories/AbbeyPrimary.png
 Dependencies: []
