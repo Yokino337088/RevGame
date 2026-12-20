@@ -55,6 +55,10 @@ namespace RevGame.Bootstrap
             }
             CheckEndlessAbStep(service, match, startStep, EndlessWarmupSteps, deadline);
             run.BeginFrames();
+            // 只改变计时窗口内的排位方式，预热阶段的计数不能冒充窗口内采用量。
+            long reusedBefore = service.ReusedMarchSlots;
+            long invalidBefore = service.InvalidMarchSlots;
+            service.ImmediateMarchForCheck = run.ReferencePath;
             int hints = 0;
             try
             {
@@ -97,11 +101,13 @@ namespace RevGame.Bootstrap
             finally
             {
                 // 编排器负责返回大厅；这里先结束本次采样，异常会让编排器拒绝本轮。
+                service.ImmediateMarchForCheck = false;
                 run.EndFrames();
             }
 
             // 指纹和汇总放在计时窗外。保留落点、击杀与受击回执等数值以定位规则差异。
             ulong fingerprint = EndlessAbFingerprint(service);
+            run.RecordRule($"预排|采用={service.ReusedMarchSlots - reusedBefore}|失效={service.InvalidMarchSlots - invalidBefore}");
             run.RecordRule(FormattableString.Invariant(
                 $"endless seed={match.seed} formation={match.formation} initialHorde={EndlessEnemyLoad} fixedSteps={EndlessEndStep} logicSeconds={match.seconds:F3} shieldAtInput={shieldPos.X},{shieldPos.Y} hints={hints} heart={match.heart:R} kills={match.kills} invaderKills={match.invaderKills} score={match.score} level={match.level} random={match.random} units={service.Units.Count} liveHorde={service.HordeCount()} impacts={service.ImpactSerial} damageReceipts={service.DamageSerial} state={fingerprint:x16}"));
         }

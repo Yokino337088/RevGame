@@ -5,6 +5,8 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 
 # Revolution 性能优化
 
+单核空闲时间片、分帧试算、峰值与反馈延迟先查[按帧余量推进可暂停的计算](references/frame-scheduling.md)。先去掉重复工作，确定结果必须交付的时刻，再选分片和超时策略。
+
 按需查[普通局、压力场与网页长帧归因](references/practice-attribution.md)。
 
 画面分档和特效预算用 [画质与特效偏好](../revolution-visual-settings/SKILL.md)。固定负载时同步记录玩家选择、有效档位、像素与热状态，分别对照自动档和手动档。

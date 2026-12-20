@@ -576,13 +576,19 @@ namespace RevGame.Pvp
         /// </summary>
         internal bool TryAlternativePlayFrom(GoCore parent, int point)
         {
+            return TryAlternativePlayFrom(parent, point, out _);
+        }
+
+        /// <summary>给提示调用者保留提子结果，避免每个候选重复克隆历史。调用者只传父盘的行棋方。</summary>
+        internal bool TryAlternativePlayFrom(GoCore parent, int point, out GoPlayResult result)
+        {
             // 只有成功试放才增加一个落子计数和精确键。超级劫检查保证该键原先不在父盘历史中。
             if (PlacementCount > parent.PlacementCount)
             {
                 _positions.Remove(_positionKey);
             }
             CopyPositionStateFrom(parent);
-            return TryPlay(point % BoardSize, point / BoardSize, out _);
+            return TryPlay(point % BoardSize, point / BoardSize, out result);
         }
 
         /// <summary>覆盖独立试盘的棋面和规则状态。完整复制或同一父盘的试放分别管理精确键集合。</summary>

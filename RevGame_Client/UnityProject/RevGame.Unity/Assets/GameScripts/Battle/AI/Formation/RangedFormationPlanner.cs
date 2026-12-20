@@ -100,63 +100,61 @@ namespace RevGame.Battle
                 BoardPos start = moving.Pos;
                 BoardPos best = start;
                 int bestScore = int.MinValue;
+                // 上一枚棋的最终移动已重算过全盘。趁试盘仍在原位按行预检，只保留同一批合法格。
+                List<BoardPos> cells = board.Tactics.FormationCells;
+                cells.Clear();
                 for (int y = 0; y <= board.Size - moving.Size; y++)
                 {
                     for (int x = 0; x <= board.Size - moving.Size; x++)
                     {
                         var pos = new BoardPos(x, y);
-
-                        if (moving.Pos != start)
+                        if (pos != start && trial.CanFit(pos, moving.Size, moving.Side, moving))
                         {
-                            trial.Move(moving, start, respectEnemyEyes: false);
+                            cells.Add(pos);
                         }
-                        GoRules.Evaluate(trial);
-
-                        if (pos == start || !trial.CanFit(pos, moving.Size, moving.Side, moving))
+                    }
+                }
+                foreach (BoardPos pos in cells)
+                {
+                    if (moving.Pos != start)
+                    {
+                        trial.Move(moving, start, respectEnemyEyes: false);
+                    }
+                    int links = 0;
+                    int nearestEnemy = board.Size * 2;
+                    foreach (Piece other in trial.Pieces)
+                    {
+                        int distance = Distance(pos, moving.Size, other);
+                        if (other.Side == GameSide.Enemy)
                         {
-                            continue;
+                            nearestEnemy = Math.Min(nearestEnemy, distance);
                         }
-                        int links = 0;
-                        int nearestEnemy = board.Size * 2;
-                        foreach (Piece other in trial.Pieces)
+                        else if (connected.Contains(other.Id) && distance == 1)
                         {
-                            int distance = Distance(pos, moving.Size, other);
-
-                            if (other.Side == GameSide.Enemy)
-                            {
-                                nearestEnemy = Math.Min(nearestEnemy, distance);
-                            }
-                            else
-
-                                if (connected.Contains(other.Id) && distance == 1)
-                                {
-                                    links++;
-                                }
+                            links++;
                         }
-
-                        if (links == 0 || nearestEnemy <= safeDistance)
-                        {
-                            continue;
-                        }
-                        if (!trial.Move(moving, pos))
-                        {
-                            continue;
-                        }
-                        GoRules.Evaluate(trial);
-
-                        if (!PreservesPlayers(board, trial))
-                        {
-                            continue;
-                        }
-                        int travel = Math.Abs(pos.X - start.X) + Math.Abs(pos.Y - start.Y);
-                        int anchorDistance = Distance(pos, moving.Size, trial.FindPiece(anchor.Id));
-                        int score = links * 200 - anchorDistance * 40 + Math.Min(nearestEnemy, 5) * 20 - travel;
-
-                        if (score > bestScore)
-                        {
-                            best = pos;
-                            bestScore = score;
-                        }
+                    }
+                    if (links == 0 || nearestEnemy <= safeDistance)
+                    {
+                        continue;
+                    }
+                    // 已在本枚棋的基准阵型里查过眼位，不能沿用上个候选的眼标记。
+                    if (!trial.Move(moving, pos, respectEnemyEyes: false))
+                    {
+                        continue;
+                    }
+                    GoRules.Evaluate(trial);
+                    if (!PreservesPlayers(board, trial))
+                    {
+                        continue;
+                    }
+                    int travel = Math.Abs(pos.X - start.X) + Math.Abs(pos.Y - start.Y);
+                    int anchorDistance = Distance(pos, moving.Size, trial.FindPiece(anchor.Id));
+                    int score = links * 200 - anchorDistance * 40 + Math.Min(nearestEnemy, 5) * 20 - travel;
+                    if (score > bestScore)
+                    {
+                        best = pos;
+                        bestScore = score;
                     }
                 }
                 if (moving.Pos != start)

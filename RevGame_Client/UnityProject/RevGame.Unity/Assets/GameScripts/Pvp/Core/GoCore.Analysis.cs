@@ -86,6 +86,8 @@ namespace RevGame.Pvp
             int count = 0;
             GoBoardAnalysis before = new GoBoardAnalysis();
             Analyze(before);
+            // 父盘在本次调用期间只读，私有副本只复制一次完整劫历史。
+            GoCore preview = Clone();
             for (int i = 0; i < PointCount; i++)
             {
                 if (_board[i] != 0)
@@ -93,10 +95,9 @@ namespace RevGame.Pvp
                     continue;
                 }
                 // 在副本上用正式落子规则试算，提子、禁着和劫历史都以同一套校验为准。
-                GoCore preview = Clone();
                 int x = i % BoardSize;
                 int y = i / BoardSize;
-                if (!preview.TryPlay(side, x, y, out GoPlayResult play))
+                if (!preview.TryAlternativePlayFrom(this, i, out GoPlayResult play))
                 {
                     continue;
                 }

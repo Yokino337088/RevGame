@@ -30,10 +30,35 @@ namespace RevGame.Bootstrap
             return $"画质 {visual.Effective.Quality}，特效 {visual.Effective.Effects}，关闭 {visual.Effective.Muted}";
         }
 
+        /// <summary>只读帧内统计。跨帧累计由各自业务持有，退出域后不为诊断保留旧服务。</summary>
+        private static object FrameWorkState()
+        {
+            var scheduler = RevFrameScheduler.Shared;
+            var endless = RevServices.Get<EndlessService>();
+            var result = new Dictionary<string, object>
+            {
+                ["frame"] = Time.frameCount, ["steps"] = scheduler.Steps, ["spentMs"] = scheduler.SpentMs,
+                ["marchUsed"] = endless?.ReusedMarchSlots ?? 0, ["marchRejected"] = endless?.InvalidMarchSlots ?? 0
+            };
+#if UNITY_EDITOR
+            var pvp = RevServices.Get<PvpService>();
+            result["searchSlices"] = pvp?.SearchSlices ?? 0;
+            result["peakMs"] = (pvp?.SearchPeakTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+            result["totalMs"] = (pvp?.SearchTotalTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+#endif
+            return result;
+        }
+
         /// <summary>登记对战、无尽和测试包诊断指令。所有名称由启动宿主统一注销。</summary>
         private static void RegisterModeCommands()
         {
             RegisterPvpModeCommands();
+#if UNITY_EDITOR
+            RegisterCommand("性能/单核固定输入", "隔离会话测走位、整队、敌潮最近目标和九路建议，返回每次微秒及分配量",
+                _ => RevAutomationJson.Write(CpuWorkSamples.Measure()));
+#endif
+            RegisterCommand("性能/分片状态", "查看当前帧分片数量、时间、无尽已采用的行军名次和编辑器本手人机峰值",
+                _ => RevAutomationJson.Write(FrameWorkState()));
             RegisterEndlessModeCommands();
             RegisterCommand("测试包/开放状态", "读取测试包和 Editor 预览标记、章节、棋种、插画和续篇开放情况", _ => ContentAccessState());
             RegisterCommand("测试包/性能面板", "显示或隐藏游戏内帧率和性能面板", args =>

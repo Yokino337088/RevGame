@@ -29,7 +29,7 @@ namespace RevGame.View
 {
     /// <summary>把一次 Boss 或能量炸弹快照画成池化特效，动画完成或战斗退出后由调用方收回。</summary>
     [RevPoolPrefab(RevResPath.Effects_Combat, "BossSkillFx", Group = RevResGroup.Battle)]
-    public sealed partial class BossSkillFxView : MonoBehaviour, IRevPoolable
+    public sealed partial class BossSkillFxView : MonoBehaviour, IRevPoolable, IRevFrameWork
     {
         /// <summary>Shader 的效果模式；数值必须与 BossSkill.shader 里的分支一致。</summary>
         private enum FxMode
@@ -283,18 +283,34 @@ namespace RevGame.View
                 {
                     throw new OperationCanceledException("技能特效分帧预热已取消");
                 }
+                // 本组必须最终交付，先保留一个必要创建。其余至多五片与同帧其他预热共享剩余额度。
+                _warmThrough = Mathf.Min(slotCount, _createdSlots + 6);
                 double start = Time.realtimeSinceStartupAsDouble;
-                int limit = Mathf.Min(slotCount, _createdSlots + 6);
-                do
+                CreateSlot();
+                double remainingMs = 3 - (Time.realtimeSinceStartupAsDouble - start) * 1000;
+                if (_createdSlots < _warmThrough && remainingMs > 0)
                 {
-                    CreateSlot();
-                } while (_createdSlots < limit && Time.realtimeSinceStartupAsDouble - start < .003);
+                    RevFrameScheduler.Shared.Run(Time.frameCount, this, 5, remainingMs);
+                }
 
                 // 创建完成才记账，下一帧可以先把进度绘到遮挡上，再继续下一批。
                 progress?.Invoke(_createdSlots / (float)slotCount);
                 await RevTask.Yield();
             }
         }
+        /// <summary>本帧提前创建的槽位尾界，下一次调用由持有者重新写入。</summary>
+        private int _warmThrough;
+
+        /// <summary>创建一个未启用的节点。显示、预警和命中仍在原来那一帧绑定。</summary>
+        bool IRevFrameWork.Step()
+        {
+            if (_createdSlots < _warmThrough)
+            {
+                CreateSlot();
+            }
+            return _createdSlots >= _warmThrough;
+        }
+
         /// <summary>单个Unity组件创建不可拆分；正式过场预热覆盖上限，未经过过场的开发夹具仍能按需兜底。</summary>
         private void CreateSlot()
         {

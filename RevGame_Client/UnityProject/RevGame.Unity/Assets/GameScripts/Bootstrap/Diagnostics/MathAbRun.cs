@@ -48,6 +48,8 @@ namespace RevGame.Bootstrap
         private string _case;
         /// <summary>宿主确认并传入的源码分支标签，用来匹配回执。</summary>
         private string _variant;
+        /// <summary>只供同进程隔离配对，按模式关闭一个可选优化；版本标签本身不控制实现。</summary>
+        internal bool ReferencePath { get; private set; }
         /// <summary>首个异常文本。空串表示当前未发现失败。</summary>
         private string _error = string.Empty;
         /// <summary>整个工单已经结束，帧计数、规则结果和反馈均停止变化。</summary>
@@ -87,6 +89,8 @@ namespace RevGame.Bootstrap
             public bool controlledClock;
             /// <summary>远征定位慢帧时打开分段探针，缺省为常规轻量采样。</summary>
             public bool profileFrames;
+            /// <summary>为真时本轮使用原有即时排名、实时占位或即时行军排位，默认保留生产路径。</summary>
+            public bool referencePath;
         }
 
         /// <summary>本地 Play 启动后注册三条测试能力。开始动作另外验证隔离状态。</summary>
@@ -95,7 +99,7 @@ namespace RevGame.Bootstrap
         {
             RevRuntimeAutomation.UnregisterAllOf(Owner);
             const string empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
-            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
+            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("mathab.start", "启动本地隔离的玩法对照，完成后读 mathab.state", options,
                 json => StartRun(JsonUtility.FromJson<Args>(json)), owner: Owner);
             RevRuntimeAutomation.Register("mathab.state", "只读当前对照是否完成、帧样本和规则、反馈摘要", empty,
@@ -118,9 +122,9 @@ namespace RevGame.Bootstrap
             {
                 return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "请先启动隔离 Play，并等待上一轮完成" };
             }
-            if (args.mode == "campaign-current" && args.controlledClock)
+            if (args.mode == "campaign-current" && (args.controlledClock || args.referencePath))
             {
-                return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "普通交火观察需要保留原模型时钟" };
+                return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "普通交火观察需要保留原模型时钟和正式路径" };
             }
             if (_current != null)
             {
@@ -132,6 +136,7 @@ namespace RevGame.Bootstrap
             MathAbRun run = root.AddComponent<MathAbRun>();
             run._case = args.mode;
             run._variant = args.variant;
+            run.ReferencePath = args.referencePath;
             run._profileFrames = args.mode == "campaign-current" || (args.profileFrames && args.mode == "campaign");
             run._previousCaptureStep = Time.captureDeltaTime;
             if (args.controlledClock && args.mode != "pvp")
@@ -305,7 +310,7 @@ namespace RevGame.Bootstrap
         {
             var state = new Dictionary<string, object>
             {
-                ["active"] = !_finished, ["finished"] = _finished, ["mode"] = _case, ["variant"] = _variant, ["error"] = _error
+                ["active"] = !_finished, ["finished"] = _finished, ["mode"] = _case, ["variant"] = _variant, ["referencePath"] = ReferencePath, ["error"] = _error
             };
             if (_finished)
             {

@@ -595,6 +595,11 @@ namespace RevGame.Endless
             world.Query(0, 0, 2, 2, result);
             Check(result.Count == 2 && result[0] == 0 && result[1] == 1, "同桶占位只登记一次，保留槽顺序", passed);
 
+            // 两个槽在同一位置，桶链表顺序与原始槽序相反。另验开区间与已命中排除。
+            var skip = new[] { 0 };
+            Check(world.Nearest(Vector2.one, 1, result, skip, 0) == 0 &&
+                world.Nearest(Vector2.one, 1, result, skip, 1) == 1 &&
+                world.Nearest(Vector2.right, 1, result, skip, 0) == -1, "同距取小槽、排除已命中且圆周不命中", passed);
             world.Horde[0] = new EndlessHorde { active = true, id = 1, hp = 10, maxHp = 10, x = 8, y = 8 };
             world.Horde[1] = new EndlessHorde { active = true, id = 2, hp = 10, maxHp = 10, x = 38, y = 40 };
             world.Query(0, 0, 2, 2, result);

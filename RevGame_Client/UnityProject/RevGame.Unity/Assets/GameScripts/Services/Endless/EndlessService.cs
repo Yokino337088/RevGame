@@ -252,18 +252,10 @@ namespace RevGame.Endless
             }
             return cells;
         }
-        /// <summary>返回无尽对局的敌群数量结果。</summary>
+        /// <summary>沿用已有活跃名单。待结算死亡仍计入，和逐槽读取 active 一致。</summary>
         public int HordeCount()
         {
-            int count = 0;
-            for (int i = 0; i < Horde.Length; i++)
-            {
-                if (Horde[i].active)
-                {
-                    count++;
-                }
-            }
-            return count;
+            return Horde.ActiveCount;
         }
         /// <summary>启动波次。</summary>
         public bool StartWave()
@@ -587,6 +579,11 @@ namespace RevGame.Endless
             ShieldZoneVersion++;
             Array.Clear(DamageReceipts, 0, DamageReceipts.Length);
             Array.Clear(DeathReceipts, 0, DeathReceipts.Length);
+            _rankSource = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            ReusedMarchSlots = 0;
+            InvalidMarchSlots = 0;
+#endif
             TickCount = 0;
             TickMilliseconds = MaxTickMilliseconds = 0;
             _saveAtStepEnd = false;

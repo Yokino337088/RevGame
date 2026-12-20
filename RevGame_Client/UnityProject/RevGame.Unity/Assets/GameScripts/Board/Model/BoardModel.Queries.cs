@@ -250,6 +250,8 @@ namespace RevGame.Board
             internal readonly List<Piece> FormationRanged = new List<Piece>(81);
             // 上面远程名单对应的试盘副本；移动副本不会改实棋，最终只输出Id和目标格。
             internal readonly List<Piece> FormationCopies = new List<Piece>(81);
+            /// <summary>当前整队棋子在本次基准阵型中可以进入的位置。每换一枚棋重新检查整块身体。</summary>
+            internal readonly List<BoardPos> FormationCells = new List<BoardPos>(81);
             // 本次已与阵型相连的Id集合；GrowConnected迭代扩展，下一次Plan必须Clear。
             internal readonly HashSet<int> FormationConnected = new HashSet<int>();
             // 追击距离场BFS队列，容量预留整盘格数；每次搜索先Clear，距离单位为可走的格步。
@@ -303,6 +305,7 @@ namespace RevGame.Board
                 Queue.Clear();
                 FormationRanged.Clear();
                 FormationCopies.Clear();
+                FormationCells.Clear();
                 FormationConnected.Clear();
             }
             // 每轮试算入口：把源盘当前状态完整覆盖到独立试盘，返回可修改副本。

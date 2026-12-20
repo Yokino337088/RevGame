@@ -205,17 +205,21 @@ namespace RevGame.Endless
                 for (int shot = 0; shot < MaxAttacksPerStep; shot++)
                 {
                     fresh = default;
-                    s.SelectOuterTarget(unit.Piece, from, ref fresh);
+                    s.SelectOuterTarget(unit.Piece, from, false, ref fresh);
                 }
                 freshChecks += s.World.CandidateChecks - before;
                 before = s.World.CandidateChecks;
                 OuterVolley shared = default;
                 for (int shot = 0; shot < MaxAttacksPerStep; shot++)
                 {
-                    s.SelectOuterTarget(unit.Piece, from, ref shared);
+                    s.SelectOuterTarget(unit.Piece, from, false, ref shared);
                     same &= fresh.Best == shared.Best;
                 }
                 sharedChecks += s.World.CandidateChecks - before;
+                // 穿透模式保留槽序；只选主目标时需与它逐棋一致，额外对照不计入上面的访问量。
+                OuterVolley ordered = default;
+                s.SelectOuterTarget(unit.Piece, from, true, ref ordered);
+                same &= ordered.Best == shared.Best;
             }
             Check(s.PlayerCount() == 54 && same && sharedChecks > 0 && freshChecks == MaxAttacksPerStep * sharedChecks,
                 "54 枚守军各查四发，目标一致，外围候选检查次数为逐发重查的四分之一", passed);

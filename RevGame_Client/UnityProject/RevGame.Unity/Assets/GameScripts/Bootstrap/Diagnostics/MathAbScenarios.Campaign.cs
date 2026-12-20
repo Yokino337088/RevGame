@@ -48,7 +48,18 @@ namespace RevGame.Bootstrap
                     yield return home.Current;
                 }
                 battle.UnlockAllChaptersForDevelopment();
-                if (!flow.OpenLevels() || !flow.EnterBattle(CampaignChapter))
+                if (!flow.OpenLevels())
+                {
+                    throw new InvalidOperationException("无法进入选关：" + flow.LastError);
+                }
+                // 正式选关会异步交付，接单后须等流程归还操作权。
+                IEnumerator levels = CampaignWait(flow, () => flow.Screen == GameScreen.LevelSelect && !flow.IsGameplayBlocked &&
+                    !flow.IsTransitioning, "选关尚未交付");
+                while (levels.MoveNext())
+                {
+                    yield return levels.Current;
+                }
+                if (!flow.EnterBattle(CampaignChapter))
                 {
                     throw new InvalidOperationException("无法从正式入口进入第三章：" + flow.LastError);
                 }
@@ -135,6 +146,7 @@ namespace RevGame.Bootstrap
                 CampaignMix(ref trace, 3, id - firstId, 0);
             }, owner: owner);
 
+            board.LiveReservationsForCheck = run.ReferencePath;
             bool framesStarted = false;
             try
             {
@@ -218,6 +230,10 @@ namespace RevGame.Bootstrap
             }
             finally
             {
+                if (board != null)
+                {
+                    board.LiveReservationsForCheck = false;
+                }
                 if (pointer.IsPressed)
                 {
                     pointer.Release(click: false);

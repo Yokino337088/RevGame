@@ -249,6 +249,19 @@ namespace RevGame.Bootstrap
                 RevLog.Exception(error, "游戏启动失败：请检查过场面板与资源配置", "RevGame");
             }
         }
+        /// <summary>宿主比玩法更早更新，按未缩放帧长为当前帧所有可延后工作共同开窗。</summary>
+        private void Update()
+        {
+            if (!_ownsServices || _released)
+            {
+                return;
+            }
+            // 不改变玩家的帧率选择。没有显式请求时按 60 帧估计，至少留半帧给后续提交与渲染。
+            int requested = Application.targetFrameRate;
+            double target = 1000d / Mathf.Clamp(requested > 0 ? requested : 60, 30, 240);
+            RevFrameScheduler.Shared.BeginFrame(Time.frameCount, target, Time.unscaledDeltaTime * 1000d, target * .5, 1);
+        }
+
         /// <summary>停开发入口、退出游戏流和释放常驻服务，设备服务同时还原自己借用的显示设置。</summary>
         private void OnDestroy()
         {
@@ -258,6 +271,7 @@ namespace RevGame.Bootstrap
                 return;
             }
             _released = true;
+            RevFrameScheduler.Shared.Close();
             _instance = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             // 必须先停测试再退出游戏域：测试可能还按着按钮，不能对已销毁的旧面板补发松手/点击。

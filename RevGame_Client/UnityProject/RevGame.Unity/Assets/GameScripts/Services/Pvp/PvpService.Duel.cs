@@ -371,6 +371,10 @@ namespace RevGame.Pvp
             }
             try
             {
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME))
+                // 预测重建属于显示准备，不能与权威补帧混在一起计时。
+                using var motionBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Duel.PredictedMotion");
+#endif
                 return _duelPrediction.TrySample(_duelDirection | DuelInputs.Peek(_clock.ElapsedMilliseconds), deltaSeconds, out motion);
             }
             catch (Exception error)
@@ -720,6 +724,10 @@ namespace RevGame.Pvp
                 DuelInputs.Prepare(request, input, now);
                 if ((input & ~3) != 0 && request.inputFrame > DuelInputs.Last)
                 {
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME))
+                    // 单独记录首次按键上行前的持久化，不记录输入内容或凭据，也不改变发包顺序。
+                    using var saveInput = RevFrameBudget.Measure(RevFramePhase.Logic, "RevGame.Duel.SaveInput");
+#endif
                     SaveColdDuel(request.inputFrame, input);
                 }
             }
@@ -938,6 +946,9 @@ namespace RevGame.Pvp
         /// <summary>收包立即执行，积压跨画面续跑。多个回调共享同一份主线程预算，只有成功执行才释放输入槽。</summary>
         private void DrainDuelWindow(DuelReply reply)
         {
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME))
+            using var drain = RevFrameBudget.Measure(RevFramePhase.Logic, "RevGame.Duel.DrainWindow");
+#endif
             int current = DuelSnapshot.Frame;
             try
             {

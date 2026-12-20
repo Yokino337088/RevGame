@@ -265,7 +265,13 @@ namespace RevGame.Automation
                 await Wait(() => flow.Screen == GameScreen.Home && !flow.IsTransitioning && !flow.IsGameplayBlocked, version);
                 var b = (BattleService)RevServices.GetRequired<IBattleService>();
                 b.UnlockAllChaptersForDevelopment();
-                if (!flow.OpenLevels() || !flow.EnterBattle(chapter))
+                if (!flow.OpenLevels())
+                {
+                    throw new InvalidOperationException(flow.LastError);
+                }
+                // 选关是异步交接。等页面归还控制权再进战斗，否则冷进会被正式入口拒绝。
+                await Wait(() => flow.Screen == GameScreen.LevelSelect && !flow.IsTransitioning && !flow.IsGameplayBlocked, version);
+                if (!flow.EnterBattle(chapter))
                 {
                     throw new InvalidOperationException(flow.LastError);
                 }

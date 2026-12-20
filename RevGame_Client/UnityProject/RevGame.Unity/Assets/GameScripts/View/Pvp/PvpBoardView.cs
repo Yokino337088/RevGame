@@ -33,6 +33,18 @@ namespace RevGame.Pvp
         private int _eyeFrame = -1;
         /// <summary>保存 analyzed 核心，供围棋棋盘表现读取。</summary>
         private GoCore _analyzedCore;
+        /// <summary>与缓存棋局成对检查，避免同一对象的后续手数沿用旧分析。</summary>
+        private int _analyzedSequence;
+        /// <summary>仅属于当前棋盘的底层标记，悬停时恢复气口和大棋角，再叠选中高亮。</summary>
+        private readonly Vector4[] _baseMarks = new Vector4[GoCore.PointCount];
+        /// <summary>构建格面时的只读棋局引用。新局、落子、回放和面板复用都要失效。</summary>
+        private GoCore _paintedBoard;
+        /// <summary>缓存生成时的棋局序号，兼顾同实例更新的教学棋盘。</summary>
+        private int _paintedSequence;
+        /// <summary>数字通道在气数和数子次序之间切换时必须重建。</summary>
+        private bool _paintedCounting;
+        /// <summary>独占的悬停试盘，换父盘时重建，绝不写入实盘。</summary>
+        private GoCore _hoverTrial;
         /// <summary>保存上一个眼位，供围棋棋盘表现读取。</summary>
         private GoPointSet _previousEyes;
         /// <summary>保存眼位图集版本，供围棋棋盘表现读取。</summary>
@@ -131,6 +143,8 @@ namespace RevGame.Pvp
 #endif
             _previousEyes = default;
             _analyzedCore = null;
+            _paintedBoard = null;
+            _hoverTrial = null;
             ResetExpansionMotion();
             _boardBlock = _boardBlock ?? new MaterialPropertyBlock();
             _backgroundBlock = _backgroundBlock ?? new MaterialPropertyBlock();
@@ -255,33 +269,58 @@ namespace RevGame.Pvp
         private void RefreshBoard(PvpService service)
         {
             GoCore core = service.DisplayCore;
-            for (int i = 0; i < 81; i++)
+            bool counting = core != null && ReferenceEquals(_scoreCore, core);
+            bool rebuild = core == null || !ReferenceEquals(_paintedBoard, core) ||
+                _paintedSequence != core.Sequence || _paintedCounting != counting;
+            if (rebuild)
             {
-                _cells[i] = Vector4.zero;
-                _marks[i] = Vector4.zero;
+                _paintedBoard = core;
+                _paintedSequence = core?.Sequence ?? 0;
+                _paintedCounting = counting;
+                _hoverTrial = null;
+                System.Array.Clear(_marks, 0, _marks.Length);
+                VisibleTerritoryCount = 0;
+                VisibleEyeCount = 0;
+                if (core == null)
+                {
+                    System.Array.Clear(_cells, 0, _cells.Length);
+                }
+            }
+            else
+            {
+                System.Array.Copy(_baseMarks, _marks, _marks.Length);
             }
             int selected = core != null && core.Phase == GoPhase.Playing && service.ReplayStep < 0
                 ? (service.SelectedPoint >= 0 ? service.SelectedPoint : _hover) : -1;
             int last = -1;
             if (core != null)
             {
-                AnalyzeBoard(core, service.ReplayStep < 0);
-                bool counting = ReferenceEquals(_scoreCore, core);
-                VisibleTerritoryCount = 0;
-                VisibleEyeCount = 0;
-                for (int i = 0; i < GoCore.PointCount; i++)
+                if (rebuild)
                 {
-                    bool open = core.Phase == GoPhase.Playing && _analysis.OpenTerritory[i];
-                    int owner = open ? 0 : _analysis.Territory[i];
-                    int eye = core.Phase == GoPhase.Playing && _analysis.Eye[i] == 1 ? 1 : 0;
-                    _cells[i] = new Vector4((int)core.GetStone(i), counting ? _scoreOrder[i] : _analysis.Liberties[i], owner, eye);
-                    int origin = core.LargeStoneOriginAt(i);
-                    int offset = i - origin;
-                    int packedCorner = origin < 0 ? 0 : offset % GoCore.BoardSize + 2 * (offset / GoCore.BoardSize) + 1;
-                    // 低位沿用死子标记，高位保存大棋的角编号，避免为 81 点增加一个 Shader 数组。
-                    _marks[i].w = packedCorner * 2 + (core.DeadStones.Contains(i) ? 1 : 0);
-                    VisibleTerritoryCount += owner == 0 ? 0 : 1;
-                    VisibleEyeCount += eye;
+                    AnalyzeBoard(core, service.ReplayStep < 0);
+                    for (int i = 0; i < GoCore.PointCount; i++)
+                    {
+                        bool open = core.Phase == GoPhase.Playing && _analysis.OpenTerritory[i];
+                        int owner = open ? 0 : _analysis.Territory[i];
+                        int eye = core.Phase == GoPhase.Playing && _analysis.Eye[i] == 1 ? 1 : 0;
+                        _cells[i] = new Vector4((int)core.GetStone(i), counting ? _scoreOrder[i] : _analysis.Liberties[i], owner, eye);
+                        int origin = core.LargeStoneOriginAt(i);
+                        int offset = i - origin;
+                        int packedCorner = origin < 0 ? 0 : offset % GoCore.BoardSize + 2 * (offset / GoCore.BoardSize) + 1;
+                        // 低位沿用死子标记，高位保存大棋的角编号，避免为 81 点增加一个 Shader 数组。
+                        _marks[i].w = packedCorner * 2 + (core.DeadStones.Contains(i) ? 1 : 0);
+                        VisibleTerritoryCount += owner == 0 ? 0 : 1;
+                        VisibleEyeCount += eye;
+                    }
+                    // 两气以内的棋块常显气口，悬停只在这份底图上叠临时标记。
+                    for (int i = 0; i < 81; i++)
+                    {
+                        if (_analysis.Group[i] == i && _analysis.Liberties[i] <= 2)
+                        {
+                            MarkLiberties(core, i);
+                        }
+                    }
+                    System.Array.Copy(_marks, _baseMarks, _marks.Length);
                 }
                 int visibleMoves = service.ReplayStep >= 0 ? service.ReplayStep : service.Moves.Count;
                 if (visibleMoves > 0)
@@ -302,20 +341,12 @@ namespace RevGame.Pvp
                     {
                         MarkLiberties(core, selected);
                     }
-                    else if (core.TryPreview(core.Turn, selected % 9, selected / 9, out GoPlayResult preview))
+                    else if ((_hoverTrial ??= core.Clone()).TryAlternativePlayFrom(core, selected, out GoPlayResult preview))
                     {
                         for (int i = 0; i < 81; i++)
                         {
                             _marks[i].y = preview.Captured.Contains(i) ? 1 : 0;
                         }
-                    }
-                }
-                // 两气以内的棋块常显气口，玩家无需悬停也能发现危险。
-                for (int i = 0; i < 81; i++)
-                {
-                    if (_analysis.Group[i] == i && _analysis.Liberties[i] <= 2)
-                    {
-                        MarkLiberties(core, i);
                     }
                 }
                 for (int i = 0; i < service.SuggestionCount; i++)
@@ -339,7 +370,10 @@ namespace RevGame.Pvp
                     last = service.Tutorial.LastPoint;
                 }
             }
-            _boardBlock.SetVectorArray("_Cells", _cells);
+            if (rebuild)
+            {
+                _boardBlock.SetVectorArray("_Cells", _cells);
+            }
             _boardBlock.SetVectorArray("_Marks", _marks);
             _boardBlock.SetFloat("_ShowHints", service.HintsVisible || service.Tutorial != null ? 1 : 0);
             _boardBlock.SetFloat("_Selected", selected);
@@ -364,13 +398,14 @@ namespace RevGame.Pvp
         /// <summary>返回围棋棋盘表现的 Analyze 棋盘结果。</summary>
         private void AnalyzeBoard(GoCore core, bool live)
         {
-            if (ReferenceEquals(core, _analyzedCore))
+            if (ReferenceEquals(core, _analyzedCore) && _analyzedSequence == core.Sequence)
             {
                 return;
             }
             // 棋局实例变化才刷新整个分析缓冲，用户反馈与地盘、眼位使用同一份分析。
             core.Analyze(_analysis);
             _analyzedCore = core;
+            _analyzedSequence = core.Sequence;
             if (live && core.Phase == GoPhase.Playing)
             {
                 GoPointSet eyes = default;
@@ -457,6 +492,8 @@ namespace RevGame.Pvp
             _analysisPoint = -1;
             _hover = -1;
             _analyzedCore = null;
+            _paintedBoard = null;
+            _hoverTrial = null;
             ResetExpansionMotion();
             ResetScoreCount();
             if (boardRenderer != null)

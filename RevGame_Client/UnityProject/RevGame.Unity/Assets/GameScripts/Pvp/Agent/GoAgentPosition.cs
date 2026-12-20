@@ -68,7 +68,7 @@ namespace RevGame.Pvp.Agent
             return core != null && core.Sequence == _sequence && core.StateHash == _hash;
         }
 
-        /// <summary>创建当前 AI 对战接入。</summary>
+        /// <summary>从一次只读棋面生成候选与请求。复用试盘时每个候选仍校验完整劫历史和执棋方。</summary>
         public static GoAgentPosition Create(GoCore core, GoSide side, bool advice = false, GoHint[] shortlist = null, int shortlistCount = 0, bool analysis = false)
         {
             var result = new GoAgentPosition { _sequence = core.Sequence, _hash = core.StateHash };
@@ -112,13 +112,15 @@ namespace RevGame.Pvp.Agent
             }
             else if (core.Phase == GoPhase.Playing)
             {
-                GoCore trial = snapshot.CreateEmptyReplay();
+                // 合法名单按行扫描，同一次请求复用私有试盘，绝不与异步返回的候选共享可变对象。
+                GoCore trial = snapshot.Clone();
                 for (int y = 0; y < 9; y++)
                 {
                     for (int x = 0; x < 9; x++)
                     {
-                        trial.CopyPositionFrom(snapshot);
-                        if (trial.TryApply(GoAction.Play, side, x, y, out _))
+                        int point = y * GoCore.BoardSize + x;
+                        if (side == snapshot.Turn && snapshot.GetStone(point) == GoSide.Empty &&
+                            trial.TryAlternativePlayFrom(snapshot, point))
                         {
                             result._actions.Add(new GoAgentAction { Id = "play_" + x + "_" + y, Kind = GoAction.Play, X = x, Y = y });
                         }

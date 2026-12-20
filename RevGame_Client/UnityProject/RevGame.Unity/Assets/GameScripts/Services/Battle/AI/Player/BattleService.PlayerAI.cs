@@ -73,8 +73,7 @@ namespace RevGame.Services
                     {
                         trial.Move(copy, piece.Pos, respectEnemyEyes: false);
                     }
-                    GoRules.Evaluate(trial);
-
+                    // 合法性与破眼资格已在实盘读完。试盘复位和试走只看占格，落到候选格后再完整重算一次。
                     if (!trial.Move(copy, pos, respectEnemyEyes: false))
                     {
                         continue;

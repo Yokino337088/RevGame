@@ -25,6 +25,8 @@ description: 根据用户需求处理 RevGame 的玩法、UI、资源、特效�
 
 ## 开发与验收入口
 
+远征走位、无尽行军与九路选点涉及单核时间片时读[动态预算与到期补算](../revolution-performance/references/frame-scheduling.md)。先在服务入口保住原始提交顺序，再量单帧最重区段、整手累计耗时、实际画面和棋局结果。使用 `性能/分片状态` 核对预排是否被消费，`性能/单核固定输入` 只在隔离 Editor 里测函数成本。
+
 以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，已知所有者时直接核对本地实现，需要追踪职责时再查 [项目地图](references/project-map.md)。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。
 
 做局内测试或读现场时，先按自然语言目标查 [GM 指令速查表](references/gm-quick-reference.md)。同一实例已核对且命中完整命令和参数时，直接执行或组成一份 `rev_run`。首次连接、换包、域重载或查询失败时再做精准 `rev_discover`。修改高频 GM 时同步更新表里的意图、参数和读回条件。

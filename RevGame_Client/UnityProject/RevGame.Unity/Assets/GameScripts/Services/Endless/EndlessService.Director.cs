@@ -7,7 +7,7 @@ using UnityEngine;
 namespace RevGame.Endless
 {
     /// <summary>推进无尽的固定步、波次和敌人出生。导演通过本局组件池提交新敌人。</summary>
-    public sealed partial class EndlessService
+    public sealed partial class EndlessService : IRevFrameWork
     {
         /// <summary>先接收后台存档回执，再推进唯一固定步。暂停期间仍接收回执，战斗时间保持暂停。</summary>
         public void Tick(float realStep)
@@ -252,30 +252,103 @@ namespace RevGame.Endless
         private int[] _queueRank = new int[0];
         /// <summary>队伍桶：4 个门点 × 16 个行列号 × 2（杂兵/入侵者各排各的）。结构容量，不是策划数值。</summary>
         private readonly int[] _laneCounts = new int[4 * 16 * 2];
-        /// <summary>
-        /// 同一队按出生编号发号（0 为排头）。世界提供可复用的出生顺序。
-        /// 每个模拟步读取最新门点和行列，击退或变道后会立即进对应的队。
-        /// </summary>
+        /// <summary>正在预排的敌潮实例。重开或读档时，即使版本号相同也不得复用。</summary>
+        private EndlessHordeComponents _rankSource;
+        /// <summary>预排开始时的完整写入版本，包括位置、身份、种类与门点。</summary>
+        private uint _rankVersion;
+        /// <summary>按出生顺序已经处理的活跃数。移动前必须补完余项。</summary>
+        private int _rankCursor;
+        /// <summary>此次快照中的活跃数量，只有同一版本内可使用。</summary>
+        private int _rankCount;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本局真正被固定步复用的预排槽数，不计失效或未消费的工作。</summary>
+        public long ReusedMarchSlots { get; private set; }
+        /// <summary>出生、击退等写入使预排作废时丢掉的槽数。</summary>
+        public long InvalidMarchSlots { get; private set; }
+#endif
+
+#if UNITY_EDITOR
+        /// <summary>仅隔离对照窗口禁用行军预排，保留相同的正式固定步与出手顺序。</summary>
+        public bool ImmediateMarchForCheck { get; set; }
+#endif
+
+        /// <summary>趁两次行军之间有时间先算排位，下一步预计刷怪时不抢算。不生成敌人或修改坐标。</summary>
+        public void PrepareMarch(int frame, float step)
+        {
+#if UNITY_EDITOR
+            if (ImmediateMarchForCheck)
+            {
+                return;
+            }
+#endif
+            if (Run == null || Run.phase != EndlessPhase.Fighting || Run.seconds + step >= Run.nextSpawn ||
+                (_rankSource != null && _rankCursor == _rankCount))
+            {
+                return;
+            }
+            // 只有大群才需要跨帧。短阵列在固定步直接算更便宜。
+            if (Horde.ActiveCount >= 64)
+            {
+                RevFrameScheduler.Shared.Run(frame, this, 4, .25);
+            }
+        }
+
+        /// <summary>每块只计三十二个活跃槽。版本变更时重置上一批的排位和计数。</summary>
+        bool IRevFrameWork.Step()
+        {
+            EnsureMarchOrder();
+            RankThrough(Math.Min(_rankCount, _rankCursor + 32));
+            return _rankCursor == _rankCount;
+        }
+
+        /// <summary>在最新刷怪结果上复核预排，来不及的工作在原来的行军入口同步补完。</summary>
         private void RankHordeQueues()
         {
+            EnsureMarchOrder();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            ReusedMarchSlots += _rankCursor;
+#endif
+            RankThrough(_rankCount);
+            _rankSource = null;
+        }
+
+        /// <summary>只有快照身份、所有写入及槽位顺序均未改变才能继续。旧名次只会被当前活跃槽覆盖后读取。</summary>
+        private void EnsureMarchOrder()
+        {
             EndlessHordeComponents horde = Horde;
-            int length = horde.Length;
-            if (_queueRank.Length != length)
+            if (ReferenceEquals(_rankSource, horde) && _rankVersion == horde.PresentationVersion)
             {
-                _queueRank = new int[length];
+                return;
             }
-            int count = horde.RefreshBirthOrder();
-            Array.Clear(_queueRank, 0, length);
-            Array.Clear(_laneCounts, 0, _laneCounts.Length);
-            for (int n = 0; n < count; n++)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            if (_rankSource != null)
             {
-                int slot = horde.BirthSlot(n);
-                EndlessHorde h = horde[slot];
-                // 杂兵和入侵者各排各的队：入侵者停在棋盘边等进盘，杂兵要涌进去，混排会互相卡位。
+                InvalidMarchSlots += _rankCursor;
+            }
+#endif
+            if (_queueRank.Length != horde.Length)
+            {
+                _queueRank = new int[horde.Length];
+            }
+            _rankCount = horde.RefreshBirthOrder();
+            Array.Clear(_laneCounts, 0, _laneCounts.Length);
+            _rankCursor = 0;
+            _rankSource = horde;
+            _rankVersion = horde.PresentationVersion;
+        }
+
+        /// <summary>沿原出生序累加每个门、行和敌种的名次。游标指向下一枚，无需清空一千多个空槽。</summary>
+        private void RankThrough(int end)
+        {
+            while (_rankCursor < end)
+            {
+                int slot = _rankSource.BirthSlot(_rankCursor++);
+                EndlessHorde h = _rankSource[slot];
                 int bucket = LaneOf(h) * 2 + (h.kind == 0 ? 0 : 1);
                 _queueRank[slot] = _laneCounts[bucket]++;
             }
         }
+
         /// <summary>出生口编号：哪一侧 × 第几行。旧存档里上下门点的敌人也有自己的口，不会和左右混排。</summary>
         private static int LaneOf(EndlessHorde h)
         {
@@ -297,10 +370,8 @@ namespace RevGame.Endless
             {
                 _marchSlots = new int[Horde.Length];
             }
-            for (int cursor = 0; cursor < active; cursor++)
-            {
-                _marchSlots[cursor] = Horde.ActiveSlot(cursor);
-            }
+            // 行军会改成员，按原槽序冻结本步入口名单。新生槽仍留到下一步参加行军。
+            Horde.CopyActiveTo(_marchSlots);
             for (int cursor = 0; cursor < active; cursor++)
             {
                 int i = _marchSlots[cursor];

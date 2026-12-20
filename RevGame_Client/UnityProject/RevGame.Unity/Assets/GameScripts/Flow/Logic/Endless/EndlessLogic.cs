@@ -17,6 +17,15 @@ namespace RevGame.Endless
             RevEvent.AddEventListener(RevAppLifecycle.Paused, OnSuspending, owner: this);
             RevEvent.AddEventListener(RevAppLifecycle.Quitting, OnSuspending, owner: this);
         }
+        /// <summary>显示帧只预排下次行军的队形，不推进战斗时钟。退出玩法域后逻辑一起停止。</summary>
+        protected override void OnTick(float deltaTime)
+        {
+            if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked && RevUI.Get<EndlessHudPanel>()?.LandscapeBusy != true)
+            {
+                RevServices.GetRequired<EndlessService>().PrepareMarch(UnityEngine.Time.frameCount, _step);
+            }
+        }
+
         /// <summary>全屏换景时暂停当前无尽域的固定步，揭幕后沿下个正常节拍恢复，避免遮挡期间扣血。</summary>
         private void Step()
         {

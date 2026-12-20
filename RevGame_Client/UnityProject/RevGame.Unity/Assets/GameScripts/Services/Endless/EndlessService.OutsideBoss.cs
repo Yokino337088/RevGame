@@ -49,12 +49,18 @@ namespace RevGame.Endless
             return actor == null ? Vector2.zero : actor.Outside ? actor.Center : Position(actor.Piece);
         }
         /// <summary>射线先取覆盖矩形，精确宽度仍由OnRay校验；结果归调用者，不缓存随HP变化的目标。</summary>
-        private void QueryRay(Vector2 origin, Vector2 direction, float length, System.Collections.Generic.List<int> buffer)
+        private void QueryRay(Vector2 origin, Vector2 direction, float length, System.Collections.Generic.List<int> buffer, bool nearestOnly = false)
         {
             Vector2 end = origin + direction * length;
             const float padding = .7f; // 与现有穿刺几何容差配对，非伤害参数。
-            World.Query(Mathf.Min(origin.x, end.x) - padding, Mathf.Min(origin.y, end.y) - padding,
-                Mathf.Max(origin.x, end.x) + padding, Mathf.Max(origin.y, end.y) + padding, buffer);
+            Vector2 min = Vector2.Min(origin, end) - Vector2.one * padding;
+            Vector2 max = Vector2.Max(origin, end) + Vector2.one * padding;
+            if (nearestOnly)
+            {
+                World.Collect(min.x, min.y, max.x, max.y, buffer);
+                return;
+            }
+            World.Query(min.x, min.y, max.x, max.y, buffer);
         }
         /// <summary>
         /// 所有领主伤害共用本步总预算。入口演出期间可见但尚未交战；之后持续有效掉血，

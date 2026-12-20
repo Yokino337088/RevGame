@@ -187,6 +187,13 @@ namespace RevGame.Endless
         {
             return _active[cursor];
         }
+        /// <summary>一次复制当前有效前缀，行军期间死亡和刷新不改变本步读取顺序。</summary>
+        internal void CopyActiveTo(int[] destination)
+        {
+            RefreshActive();
+            Array.Copy(_active, destination, _activeCount);
+        }
+
         /// <summary>排队前取本世界按出生编号排序的活跃槽数量。只有成员或身份变化才重排。</summary>
         internal int RefreshBirthOrder()
         {

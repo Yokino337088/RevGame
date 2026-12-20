@@ -14,7 +14,7 @@ using System.Threading;
 namespace RevGame.Pvp
 {
     /// <summary>九路人机的有界两手搜索。先挑当前看起来好的着法，再逐一让对手走出最强的一手。</summary>
-    internal sealed class GoTacticalSearch
+    internal sealed class GoTacticalSearch : Revolution.IRevFrameWork
     {
         /// <summary>首轮评分保留的候选数上限，沿用原两手搜索宽度。</summary>
         private const int ShortlistSize = 10;
@@ -85,26 +85,7 @@ namespace RevGame.Pvp
                     continue;
                 }
                 emptyPoints++;
-                if (!main.TryMove(_source, i, out int score))
-                {
-                    continue;
-                }
-                int insert = count;
-                while (insert > 0 && score > _ranked[insert - 1].Score)
-                {
-                    insert--;
-                }
-                if (insert == _ranked.Length)
-                {
-                    continue;
-                }
-                int last = Math.Min(count, _ranked.Length - 1);
-                for (int j = last; j > insert; j--)
-                {
-                    _ranked[j] = _ranked[j - 1];
-                }
-                _ranked[insert] = new GoHint { X = i % GoCore.BoardSize, Y = i / GoCore.BoardSize, Score = score };
-                count = Math.Min(count + 1, _ranked.Length);
+                ConsiderMove(i, ref count);
             }
 
             if (count == 0)
@@ -113,6 +94,141 @@ namespace RevGame.Pvp
             }
             ScoreReplies(side, count, emptyPoints, partitionLimit);
 
+            return WriteRanking(count, best, out bait);
+        }
+
+        /// <summary>首手扫描位置，走到棋盘末尾后改为试应手。</summary>
+        private int _point;
+        /// <summary>当前首手短名单长度，沿原顺序保留至多十个候选。</summary>
+        private int _count;
+        /// <summary>下一个待评估的短名单下标，回合之间不共用。</summary>
+        private int _candidate;
+        /// <summary>当前候选已检查到的应手位置，零代表尚未准备子盘。</summary>
+        private int _replyPoint;
+        /// <summary>当前候选已经遇到的最差应手分，初值表示还没有合法应手。</summary>
+        private int _worst;
+        /// <summary>本地白方只需冠军。给建议与诱敌的完整排名禁止提前终止。</summary>
+        private bool _firstOnly;
+        /// <summary>已算完所有应手的最高分候选下标。没有可靠下界时为负一。</summary>
+        private int _winner;
+        /// <summary>一次只检查八个交叉点，避免把整张应手盘当成不可分的一步。</summary>
+        private const int PointsPerStep = 8;
+
+        /// <summary>以本手私有副本开始单线程试算。重开覆盖全部游标，绝不在真实棋面落子。</summary>
+        internal void BeginSlices(GoCore position, bool firstOnly = false)
+        {
+            _firstOnly = firstOnly;
+            _winner = -1;
+            LastPartitionCount = 1;
+            _source.CopyPositionFrom(position);
+            _workspaces[0].PrepareMoves(_source);
+            _point = position.Phase == GoPhase.Playing ? 0 : GoCore.PointCount;
+            _count = _candidate = _replyPoint = 0;
+        }
+
+        /// <summary>推进一小块并保留循环位置。只在整手算完时返回 true，未完成的分数不对外可见。</summary>
+        public bool Step()
+        {
+            if (_point < GoCore.PointCount)
+            {
+                int end = Math.Min(_point + PointsPerStep, GoCore.PointCount);
+                while (_point < end)
+                {
+                    int point = _point++;
+                    if (_source.GetStone(point) == GoSide.Empty)
+                    {
+                        ConsiderMove(point, ref _count);
+                    }
+                }
+                if (_point == GoCore.PointCount)
+                {
+                    _workspaces[0].PrepareMoves(_source);
+                }
+                return _point == GoCore.PointCount && _count == 0;
+            }
+            if (_candidate < _count)
+            {
+                GoHint move = _ranked[_candidate];
+                if (_replyPoint == 0)
+                {
+                    _worst = int.MaxValue;
+                }
+                _workspaces[0].AdvanceReply(_source, _source.Turn, move, ref _replyPoint, ref _worst, PointsPerStep);
+                // 继续找对手应手只能让最低分持平或更低。同分保留先出现者，故此时已不可能换冠军。
+                if (_firstOnly && _winner >= 0 && _worst <= _replyScores[_winner])
+                {
+                    _candidate++;
+                    _replyPoint = 0;
+                }
+                else if (_replyPoint == GoCore.PointCount)
+                {
+                    _replyScores[_candidate] = _worst == int.MaxValue ? move.Score : _worst;
+                    if (_winner < 0 || _replyScores[_candidate] > _replyScores[_winner])
+                    {
+                        _winner = _candidate;
+                    }
+                    _candidate++;
+                    _replyPoint = 0;
+                }
+            }
+            return _candidate == _count;
+        }
+
+        /// <summary>到原定出手时刻，补齐尚未执行的尾段。未减搜索宽度，也不延迟预告。</summary>
+        internal int FinishSlices(GoHint[] best, out GoHint bait)
+        {
+            while (!Step())
+            {
+                // 剩余工作严格受棋盘点数和短名单长度限制。
+            }
+            if (_firstOnly)
+            {
+                // 淘汰的项没有完整分数，绝不能交给需要完整候选或诱敌提示的调用方。
+                bait = default;
+                if (_winner < 0 || best.Length == 0)
+                {
+                    return 0;
+                }
+                best[0] = _ranked[_winner];
+                best[0].Score = _replyScores[_winner];
+                return 1;
+            }
+            return WriteRanking(_count, best, out bait);
+        }
+
+        /// <summary>两条搜索路径共用同一个稳定插入算法，分片边界不会改变同分顺序。</summary>
+        private void ConsiderMove(int i, ref int count)
+        {
+            if (!_workspaces[0].TryMove(_source, i, out int score))
+            {
+                return;
+            }
+            int insert = count;
+            while (insert > 0 && score > _ranked[insert - 1].Score)
+            {
+                insert--;
+            }
+            if (insert == _ranked.Length)
+            {
+                return;
+            }
+            int last = Math.Min(count, _ranked.Length - 1);
+            for (int j = last; j > insert; j--)
+            {
+                _ranked[j] = _ranked[j - 1];
+            }
+            _ranked[insert] = new GoHint { X = i % GoCore.BoardSize, Y = i / GoCore.BoardSize, Score = score };
+            count = Math.Min(count + 1, _ranked.Length);
+        }
+
+        /// <summary>所有应手完成后才写出完整排名和诱敌建议。没有合法点则由上层按原有规则停手。</summary>
+        private int WriteRanking(int count, GoHint[] best, out GoHint bait)
+        {
+            bait = default;
+            if (count == 0 || best.Length == 0)
+            {
+                return 0;
+            }
             // 保持原有同分与诱敌顺序。各组完成的时间完全不参与排位。
             int written = 0;
             for (int i = 0; i < count; i++)
@@ -332,21 +448,34 @@ namespace RevGame.Pvp
             /// <summary>复用包含候选首手的历史，取全部合法应手中的最低分。无应手或已终局则沿用首轮评分。</summary>
             internal int ScoreReply(GoCore source, GoSide side, GoHint candidate)
             {
-                // 首轮已用同一源盘确认过此落点。应手需要把它也当成曾经出现过的棋面。
-                _move.TryAlternativePlayFrom(source, candidate.Y * GoCore.BoardSize + candidate.X);
+                int cursor = 0;
                 int worst = int.MaxValue;
-                if (_move.Phase == GoPhase.Playing)
+                AdvanceReply(source, side, candidate, ref cursor, ref worst, GoCore.PointCount);
+                return worst == int.MaxValue ? candidate.Score : worst;
+            }
+
+            /// <summary>一份首手历史可供多块应手使用。只有第一块复制父盘，以后从保存的交叉点继续。</summary>
+            internal void AdvanceReply(GoCore source, GoSide side, GoHint candidate, ref int cursor, ref int worst, int points)
+            {
+                if (cursor == 0)
                 {
-                    _reply.CopyPositionFrom(_move);
-                    for (int i = 0; i < GoCore.PointCount; i++)
+                    _move.TryAlternativePlayFrom(source, candidate.Y * GoCore.BoardSize + candidate.X);
+                    if (_move.Phase != GoPhase.Playing)
                     {
-                        if (_move.GetStone(i) == GoSide.Empty && _reply.TryAlternativePlayFrom(_move, i))
-                        {
-                            worst = Math.Min(worst, Evaluate(_reply, side));
-                        }
+                        cursor = GoCore.PointCount;
+                        return;
+                    }
+                    _reply.CopyPositionFrom(_move);
+                }
+                int end = Math.Min(cursor + points, GoCore.PointCount);
+                while (cursor < end)
+                {
+                    int i = cursor++;
+                    if (_move.GetStone(i) == GoSide.Empty && _reply.TryAlternativePlayFrom(_move, i))
+                    {
+                        worst = Math.Min(worst, Evaluate(_reply, side));
                     }
                 }
-                return worst == int.MaxValue ? candidate.Score : worst;
             }
 
             /// <summary>从固定执棋方计算原有气眼、叫吃与影响分。终局直接沿用正式数子结果。</summary>

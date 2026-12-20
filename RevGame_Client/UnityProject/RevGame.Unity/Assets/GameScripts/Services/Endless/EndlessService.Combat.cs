@@ -126,11 +126,12 @@ namespace RevGame.Endless
                 return;
             }
             Vector2 from = Position(p);
-            if (_targets.Count == 0 && !SelectOuterTarget(p, from, ref volley))
+            int route = p.Def.Kind == PieceKind.MageFire ? 1 : p.Def.Kind == PieceKind.Priest ? 2 : p.Def.Kind == PieceKind.MageWater ? 4 : p.Def.IsRanged ? 0 : 5;
+            bool pierces = route == 0 && Run.mains[0] > 0;
+            if (_targets.Count == 0 && !SelectOuterTarget(p, from, pierces, ref volley))
             {
                 return;
             }
-            int route = p.Def.Kind == PieceKind.MageFire ? 1 : p.Def.Kind == PieceKind.Priest ? 2 : p.Def.Kind == PieceKind.MageWater ? 4 : p.Def.IsRanged ? 0 : 5;
             // BoonDamage：领主奖励累计的伤害加成（滚雪球），所有己方主动伤害都乘它。
             float damage = p.Def.Attack * p.AttackScale * p.EyeAttackMultiplier * BoonDamage();
             if (Run.rare[0] && p.ConnectedCells <= p.Size * p.Size)
@@ -174,7 +175,7 @@ namespace RevGame.Endless
             }
             Impact(from, to, route, 0, p);
             // 派生链只在主攻击这里展开；Area/Hit不会递归重新调用PlayerAttack，天然没有无限反应链。
-            if (route == 0 && Run.mains[0] > 0)
+            if (pierces)
             {
                 int remaining = Mathf.Min(N("PierceLimit"), Run.mains[0] + (Run.evolved[0] ? 1 : 0));
                 Vector2 ray = (to - from).normalized;
@@ -207,7 +208,7 @@ namespace RevGame.Endless
             TryCombo(unit, to, damage);
         }
         /// <summary>选择当前仍存活的最近目标。返回 true 时，Best 非负表示杂兵，负值表示盘外领主。</summary>
-        private bool SelectOuterTarget(Piece p, Vector2 from, ref OuterVolley volley)
+        private bool SelectOuterTarget(Piece p, Vector2 from, bool pierces, ref OuterVolley volley)
         {
             if (!volley.Ready)
             {
@@ -219,7 +220,16 @@ namespace RevGame.Endless
                 {
                     volley.Range = Mathf.Min(outer, volley.Range * (1 + V("LoneRangeBonus")));
                 }
-                World.Query(from.x - outer, from.y - outer, from.x + outer, from.y + outer, _attackCandidates);
+                if (pierces)
+                {
+                    World.Query(from.x - outer, from.y - outer, from.x + outer, from.y + outer, _attackCandidates);
+                }
+                else
+                {
+                    // 无穿透时只取真实射程内的槽，后续同距比较不依赖网格返回的次序。
+                    float range = volley.Range;
+                    World.Collect(from.x - range, from.y - range, from.x + range, from.y + range, _attackCandidates);
+                }
                 volley.Lord = BossUnit();
                 volley.Ready = true;
             }
@@ -247,8 +257,9 @@ namespace RevGame.Endless
                 int slot = _attackCandidates[cursor];
                 Vector2 delta = Horde.Positions[slot] - from;
                 float distance = delta.sqrMagnitude;
-                // 候选按槽号递增，严格小于才能替换，同距时保留先到的槽。
-                if (distance < nearest && Horde.IsAlive(slot) && OuterInRange(p, delta, ref volley))
+                // 原先按槽号升序、严格小于才替换，同距等价于取较小槽号。每发仍复核死亡和炮架。
+                if ((distance < nearest || (distance == nearest && slot < volley.Best)) &&
+                    Horde.IsAlive(slot) && OuterInRange(p, delta, ref volley))
                 {
                     nearest = distance;
                     volley.Best = slot;
@@ -320,29 +331,8 @@ namespace RevGame.Endless
             int count = 1, limit = Math.Min(_chainHit.Length, Math.Min(N("ChainLimit"), Run.mains[3] + 1));
             while (count < limit)
             {
-                int best = -1;
-                float nearest = V("AreaLimit") * V("AreaLimit");
-                float reach = V("AreaLimit");
-                World.Query(origin.x - reach, origin.y - reach, origin.x + reach, origin.y + reach, _chainCandidates);
-                for (int cursor = 0; cursor < _chainCandidates.Count; cursor++)
-                {
-                    int i = _chainCandidates[cursor];
-                    if (!Horde[i].active || Horde[i].hp <= 0)
-                    {
-                        continue;
-                    }
-                    bool seen = false;
-                    for (int n = 0; n < count; n++)
-                    {
-                        seen |= _chainHit[n] == i;
-                    }
-                    float distance = (new Vector2(Horde[i].x, Horde[i].y) - origin).sqrMagnitude;
-                    if (!seen && distance < nearest)
-                    {
-                        best = i;
-                        nearest = distance;
-                    }
-                }
+                // 每跳的圆心都不同。先筛同一空间桶，再按距离和原顺序选唯一目标。
+                int best = World.Nearest(origin, V("AreaLimit"), _chainCandidates, _chainHit, count);
                 if (best < 0)
                 {
                     break;
@@ -414,8 +404,7 @@ namespace RevGame.Endless
             for (int cursor = 0; cursor < _areaCandidates.Count; cursor++)
             {
                 int i = _areaCandidates[cursor];
-                EndlessHorde h = Horde[i];
-                if (h.active && (new Vector2(h.x, h.y) - center).sqrMagnitude <= squared)
+                if (Horde.IsAlive(i) && (Horde.Positions[i] - center).sqrMagnitude <= squared)
                 {
                     HitHorde(i, damage, route);
                 }

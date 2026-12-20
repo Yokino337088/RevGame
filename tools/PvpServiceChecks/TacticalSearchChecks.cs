@@ -99,6 +99,9 @@ internal static class TacticalSearchChecks
             GoCore first = positions[indices[0]].Position;
             var serial = new GoTacticalSearch(first, 1);
             var parallel = new GoTacticalSearch(first, 4);
+            var sliced = new GoTacticalSearch(first, 1);
+            var scheduler = new Revolution.RevFrameScheduler();
+            int frame = 0;
             foreach (int index in indices)
             {
                 var (name, position, expected) = positions[index];
@@ -111,6 +114,29 @@ internal static class TacticalSearchChecks
                     int singleCount = serial.Rank(position, singleHints, out GoHint singleBait);
                     int multiCount = parallel.Rank(position, multiHints, out GoHint multiBait);
                     sawParallel |= parallel.LastPartitionCount > 1;
+
+                    // 刻意中断一次，再换父盘。重复开同一帧不得续费，零余量与旧帧不得提前推进。
+                    var slicedHints = new GoHint[capacity];
+                    sliced.BeginSlices(first);
+                    sliced.Step();
+                    sliced.BeginSlices(position);
+                    scheduler.BeginFrame(++frame, 16, 40, 4, 1);
+                    scheduler.BeginFrame(frame, 16, 0, 0, 5);
+                    Check(!scheduler.Run(frame, sliced, 1) && scheduler.Steps == 0, name + " 超时帧错误执行");
+                    scheduler.BeginFrame(++frame, 1000, 0, 0, 100);
+                    Check(!scheduler.Run(frame - 1, sliced, 1), name + " 旧帧不得领取");
+                    // 测试不同中断深度和到期兜底，全部应手必须与原始排序一致。
+                    scheduler.Run(frame, sliced, capacity == 10 ? 150 : capacity * 9);
+                    int slicedCount = sliced.FinishSlices(slicedHints, out GoHint slicedBait);
+                    Check(slicedCount == singleCount && SameHint(slicedBait, singleBait), name + " 分片数量或诱敌不一致");
+                    var best = new GoHint[1];
+                    sliced.BeginSlices(position, firstOnly: true);
+                    scheduler.BeginFrame(++frame, 1000, 0, 0, 100);
+                    scheduler.Run(frame, sliced, capacity * 7);
+                    int chosen = sliced.FinishSlices(best, out _);
+                    Check(chosen == Math.Min(1, singleCount) && (chosen == 0 || SameHint(singleHints[0], best[0])),
+                        name + " 只取首选时不能改变落点或分数");
+                    checks += 4;
 
                     Check(singleCount == multiCount, name + " 候选数量不同");
                     Check(SameHint(singleBait, multiBait), name + " 诱敌选择不同");
@@ -126,7 +152,8 @@ internal static class TacticalSearchChecks
                     {
                         Check(SameHint(singleHints[i], multiHints[i]), name + " 候选顺序或分数不一致 #" + i);
                         Check(position.TryPreview(position.Turn, multiHints[i].X, multiHints[i].Y, out _), name + " 返回了非法候选");
-                        checks += 2;
+                        Check(SameHint(singleHints[i], slicedHints[i]), name + " 分片顺序或评分不同 #" + i);
+                        checks += 3;
                     }
                     if (capacity == 10)
                     {

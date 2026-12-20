@@ -7,6 +7,16 @@ namespace RevGame.Pvp
     /// <summary>本部分集中实现对战服务中的电脑棋手相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class PvpService
     {
+#if UNITY_EDITOR
+        /// <summary>隔离计时临时跳过提前试算，恢复原本到点集中排名的路径。</summary>
+        internal bool ReferenceSearchForCheck { get; set; }
+        /// <summary>编辑器同盘对照只统计本手实际搜索区段的峰值刻度。</summary>
+        internal long SearchPeakTicks { get; private set; }
+        /// <summary>本手搜索累计刻度，不包括等待下一帧和预告动画。</summary>
+        internal long SearchTotalTicks { get; private set; }
+        /// <summary>本手真正推进了搜索的轮询次数。</summary>
+        internal int SearchSlices { get; private set; }
+#endif
         // 这是棋面表现的时长。时钟仍由 SubmitActor 核验，回放也只记录真正落下的一手。
         private const double PreviewSeconds = .8;
         /// <summary>Landing，单位为秒。</summary>
@@ -36,12 +46,32 @@ namespace RevGame.Pvp
         /// <summary>对战会话读取的电脑棋手 Landing 存续时长，由当前实例提供。</summary>
         public float ComputerLandingAge => (float)(_clock.Elapsed.TotalSeconds - _landedAt);
 
-        /// <summary>电脑只从当前快照选点。加了盘面高亮也仍走和玩家相同的提交、计时和提子入口。</summary>
+        /// <summary>仅在本地白方原有等待期内持有父盘，换盘时旧进度立即失效。</summary>
+        private GoCore _thinkingBoard;
+        /// <summary>同一盘内的位置版本，防止恢复或换手后误用上次结果。</summary>
+        private int _thinkingSequence;
+        /// <summary>已经算完时只等待原定时刻，不再消耗其他帧的额度。</summary>
+        private bool _thinkingDone;
+
+        /// <summary>黑方落子后利用原来的思考等待分片计算。到期才按原入口预告，不提前下棋。</summary>
         private void PollComputer()
         {
-            if (UseCloudOpponent || !IsComputerGame || Core == null || !CanAct || ComputerPreviewPoint >= 0 ||
-                _clock.Elapsed.TotalSeconds < _computerAt)
+            if (UseCloudOpponent || !IsComputerGame || Core == null || !CanAct || ComputerPreviewPoint >= 0)
             {
+                _thinkingBoard = null;
+                return;
+            }
+            if (!ReferenceEquals(Core, _thinkingBoard) || Core.Sequence != _thinkingSequence)
+            {
+                _thinkingBoard = null;
+            }
+            if (_clock.Elapsed.TotalSeconds < _computerAt)
+            {
+                // 停一手、计分和扩张继续走原决策。试验分组保持同步，避免污染单组与多组对照。
+                if (Core.Phase == GoPhase.Playing && Core.Turn == GoSide.White && Core.ConsecutivePasses == 0)
+                {
+                    ThinkAhead();
+                }
                 return;
             }
             if (Core.Phase == GoPhase.Scoring)
@@ -62,12 +92,88 @@ namespace RevGame.Pvp
                 _computerAt = _clock.Elapsed.TotalSeconds + .35;
                 return;
             }
-            QueueBestComputerMove();
+#if UNITY_EDITOR
+            long started = Stopwatch.GetTimestamp();
+#endif
+            bool prepared = _thinkingBoard != null;
+            if (prepared)
+            {
+                // 到期仍需得出准确的第一名。不得把未完成的局面拿去预告或多等一帧。
+                _thinkingBoard = null;
+                int count = _tacticalSearch.FinishSlices(_computerHints, out _);
+                QueueRankedMove(count);
+            }
+            else
+            {
+                QueueBestComputerMove();
+            }
+#if UNITY_EDITOR
+            NoteSearch(started, !prepared);
+#endif
         }
+
+        /// <summary>只推进当前帧被允许的小块，首次等待不足时保留原平台的即时搜索。</summary>
+        private void ThinkAhead()
+        {
+#if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
+            if (AndroidTacticalTrial != null)
+            {
+                return;
+            }
+#endif
+#if UNITY_EDITOR
+            if (ReferenceSearchForCheck)
+            {
+                return;
+            }
+#endif
+            bool first = _thinkingBoard == null;
+            if (!first && _thinkingDone)
+            {
+                return;
+            }
+            var scheduler = Revolution.RevFrameScheduler.Shared;
+#if UNITY_EDITOR
+            long started = Stopwatch.GetTimestamp();
+            int previous = scheduler.Steps;
+#endif
+            if (first)
+            {
+                // 剩余时间过短时直接使用既有的同步路径，避免派发后马上收尾。
+                if (_computerAt - _clock.Elapsed.TotalSeconds < .05)
+                {
+                    return;
+                }
+                _tacticalSearch ??= new GoTacticalSearch(Core);
+                _tacticalSearch.BeginSlices(Core, firstOnly: true);
+                _thinkingBoard = Core;
+                _thinkingSequence = Core.Sequence;
+            }
+            _thinkingDone = scheduler.Run(UnityEngine.Time.frameCount, _tacticalSearch, 24, .75);
+#if UNITY_EDITOR
+            if (first || scheduler.Steps != previous)
+            {
+                NoteSearch(started, first);
+            }
+#endif
+        }
+
+#if UNITY_EDITOR
+        /// <summary>累计同一手的各次计算，允许直接比较整手总耗时与单帧尖峰。</summary>
+        private void NoteSearch(long started, bool first)
+        {
+            long ticks = Stopwatch.GetTimestamp() - started;
+            SearchTotalTicks = (first ? 0 : SearchTotalTicks) + ticks;
+            SearchPeakTicks = first ? ticks : System.Math.Max(SearchPeakTicks, ticks);
+            SearchSlices = first ? 1 : SearchSlices + 1;
+        }
+#endif
 
         /// <summary>本局共用搜索工作区。等待全部候选分数后才交给预告或提示，实盘提交仍走原入口。</summary>
         private int RankComputerMoves(GoHint[] destination, out GoHint bait)
         {
+            // 诱敌或云端回退共用试盘，先使未提交的预计算失效。
+            _thinkingBoard = null;
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
             if (AndroidTacticalTrial is { } trial)
             {
@@ -97,7 +203,12 @@ namespace RevGame.Pvp
         /// <summary>返回对战会话的队列最优电脑棋手移动结果。</summary>
         private void QueueBestComputerMove()
         {
-            int count = ComputerShouldPass() ? 0 : RankComputerMoves(_computerHints, out _);
+            QueueRankedMove(ComputerShouldPass() ? 0 : RankComputerMoves(_computerHints, out _));
+        }
+
+        /// <summary>两条路径共享停手和预告，最终的落子、提子和超时仍沿 SubmitActor 校验。</summary>
+        private void QueueRankedMove(int count)
+        {
             if (count == 0)
             {
                 ApplyComputer(GoAction.Pass, -1, -1);
@@ -159,6 +270,7 @@ namespace RevGame.Pvp
             }
             if (AndroidTacticalTrial == null)
             {
+                _thinkingBoard = null;
                 _tacticalSearch = null;
                 AndroidTacticalTrial = new PvpAndroidTacticalTrial();
             }
@@ -173,6 +285,7 @@ namespace RevGame.Pvp
             {
                 AndroidTacticalTrial.Dispose();
                 AndroidTacticalTrial = null;
+                _thinkingBoard = null;
                 _tacticalSearch = null;
             }
             AndroidTacticalSearchMs = 0;
@@ -184,6 +297,7 @@ namespace RevGame.Pvp
         {
             _previewPosition = _landingPosition = null;
             _previewPoint = _landingPoint = -1;
+            _thinkingBoard = null;
             _tacticalSearch = null;
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
             ClearAndroidTacticalTrial();

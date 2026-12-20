@@ -33,7 +33,7 @@ using UnityEngine;
 namespace RevGame.Endless
 {
     /// <summary>本部分集中实现无尽模式场地中的战斗特效相关逻辑，和同名的其他部分一起使用。</summary>
-    public sealed partial class EndlessArena
+    public sealed partial class EndlessArena : IRevFrameWork
     {
         // 以下是渲染预算，不是战斗数值，所以不进表。无尽要“满屏弹幕”，在六章（弹道35/近战16/文字20）基础上适度放宽；
         // 仍然有上限并且全部走对象池，超出只少画、不少算伤害。改动后需重新测帧时间（见 EndlessArena.Metrics）。
@@ -145,63 +145,61 @@ namespace RevGame.Endless
             _warmTarget = _warmEffectCount + Mathf.Min(pieces, RevPool.MaxIdlePerPool);
         }
 
-        /// <summary>每帧最多处理四个对象，单次操作完成后检查一毫秒预算。资源未就绪时仍由正常路径加载。</summary>
+        /// <summary>在整备期按帧余量准备齐射和溶解对象。开战立即交还所有借用，不推迟真实反馈。</summary>
         private void WarmFeedbackSlice(bool arranging)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             double start = Time.realtimeSinceStartupAsDouble;
+#endif
             if (!arranging)
             {
-                // 开战优先，不能一边持有闲置实例，一边在齐射时重新创建。
                 ReturnWarmFeedback();
             }
             else
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    if (_warmTarget > 0)
-                    {
-                        Component item;
-                        if (_warmHeld < _warmEffectCount)
-                        {
-                            GamePoolRequests.TryGetReady<BattleEffectView>(out var effect, _fxRoot);
-                            item = effect;
-                        }
-                        else
-                        {
-                            GamePoolRequests.TryGetReady<PieceView>(out var piece, transform);
-                            item = piece;
-                        }
-                        if (item == null)
-                        {
-                            _warmTarget = 0;
-                            break;
-                        }
-                        _warmFeedback[_warmHeld++] = item;
-                        item.gameObject.SetActive(false);
-                        if (_warmHeld >= _warmTarget)
-                        {
-                            _warmTarget = 0;
-                            break;
-                        }
-                    }
-                    else if (_warmHeld > 0)
-                    {
-                        ReturnOneWarmFeedback();
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (Time.realtimeSinceStartupAsDouble - start >= .001)
-                    {
-                        break;
-                    }
-                }
+                RevFrameScheduler.Shared.Run(Time.frameCount, this, 4);
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _warmPeak = Mathf.Max(_warmPeak, _warmHeld);
             _warmMaxMs = System.Math.Max(_warmMaxMs, (Time.realtimeSinceStartupAsDouble - start) * 1000);
 #endif
+        }
+
+        /// <summary>一个不可分割的工作块只借出或归还一个对象。达到峰值后等下帧再还，避免反复取到同一个。</summary>
+        bool IRevFrameWork.Step()
+        {
+            if (_warmTarget == 0)
+            {
+                if (_warmHeld > 0)
+                {
+                    ReturnOneWarmFeedback();
+                }
+                return _warmHeld == 0;
+            }
+            Component item;
+            if (_warmHeld < _warmEffectCount)
+            {
+                GamePoolRequests.TryGetReady<BattleEffectView>(out var effect, _fxRoot);
+                item = effect;
+            }
+            else
+            {
+                GamePoolRequests.TryGetReady<PieceView>(out var piece, transform);
+                item = piece;
+            }
+            if (item == null)
+            {
+                _warmTarget = 0;
+                return true;
+            }
+            _warmFeedback[_warmHeld++] = item;
+            item.gameObject.SetActive(false);
+            if (_warmHeld >= _warmTarget)
+            {
+                _warmTarget = 0;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>先清暂借槽位再通知对象池，避免回收回调重复处理同一实例。</summary>
@@ -349,6 +347,10 @@ namespace RevGame.Endless
         {
             EndlessRun run = service.Run;
             UpdateHordeBirths(service.Horde.Length, hordeChanged, hordeBlend);
+            // 已发生的齐射和扣血必须在本帧读取。只让预热和队形草稿使用可让出的时间片。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var intake = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Feedback");
+#endif
             ReadImpacts(service);
             ReadDamage(service);
             FlushDamageTexts(run);

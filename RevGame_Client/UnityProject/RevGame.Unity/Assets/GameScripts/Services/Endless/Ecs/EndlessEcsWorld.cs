@@ -173,6 +173,18 @@ namespace RevGame.Endless
         /// </summary>
         public void Query(float x0, float y0, float x1, float y1, List<int> result)
         {
+            Collect(x0, y0, x1, y1, result);
+            // 恢复原始槽位顺序，让同距离选目标与逐次结算的顺序不被分桶改变。
+            // 空集合和单目标已有序。Mono 的默认比较路径会临时创建比较委托，复用同一个升序比较。
+            if (result.Count > 1)
+            {
+                result.Sort(CompareSlots);
+            }
+        }
+
+        /// <summary>单目标查询只收集有效槽，调用方必须显式处理平局。逐次伤害和随机下标仍使用有序 Query。</summary>
+        internal void Collect(float x0, float y0, float x1, float y1, List<int> result)
+        {
             result.Clear();
             BuildSpatial();
             int left = Mathf.Clamp(Mathf.FloorToInt(x0) - GridOrigin, 0, GridSide - 1);
@@ -194,13 +206,36 @@ namespace RevGame.Endless
             {
                 AddCandidate(_outside[i], x0, y0, x1, y1, result);
             }
-            // 恢复原始槽位顺序，让同距离选目标与逐次结算的顺序不被分桶改变。
-            // 空集合和单目标已有序。Mono 的默认比较路径会临时创建比较委托，复用同一个升序比较。
-            if (result.Count > 1)
-            {
-                result.Sort(CompareSlots);
-            }
         }
+
+        /// <summary>雷链在开区间内取最近的未命中目标，同距保留原升序中的较小槽。借用调用者缓冲，不保留任何引用。</summary>
+        public int Nearest(Vector2 center, float radius, List<int> scratch, int[] excluded, int count)
+        {
+            Collect(center.x - radius, center.y - radius, center.x + radius, center.y + radius, scratch);
+            float nearest = radius * radius;
+            int best = -1;
+            for (int cursor = 0; cursor < scratch.Count; cursor++)
+            {
+                int slot = scratch[cursor];
+                float distance = (Horde.Positions[slot] - center).sqrMagnitude;
+                if (distance > nearest || (distance == nearest && (best < 0 || slot >= best)))
+                {
+                    continue;
+                }
+                int n = 0;
+                while (n < count && excluded[n] != slot)
+                {
+                    n++;
+                }
+                if (n == count)
+                {
+                    nearest = distance;
+                    best = slot;
+                }
+            }
+            return best;
+        }
+
         /// <summary>只比较槽位，不访问战斗状态；嵌套查询也能安全共用。</summary>
         private static readonly Comparison<int> CompareSlots = (left, right) => left.CompareTo(right);
         /// <summary>添加候选。</summary>

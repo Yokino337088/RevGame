@@ -403,6 +403,7 @@ namespace RevGame.Endless
                 ["isolated"] = s.Isolated, ["settled"] = r?.settled ?? false, ["random"] = r?.random ?? 0,
                 ["tickCount"] = s.TickCount, ["tickTotalMs"] = s.TickMilliseconds, ["tickMaxMs"] = s.MaxTickMilliseconds,
                 ["simulationTiming"] = s.World.SimulationTiming(),
+                ["reusedMarchSlots"] = s.ReusedMarchSlots, ["invalidMarchSlots"] = s.InvalidMarchSlots,
                 ["checkpoints"] = s.DebugCheckpointState(),
                 ["units"] = s.Units.Count, ["logicCount"] = RevLogic.Count, ["pool"] = RevPool.DumpStats(),
                 ["hasEnemies"] = r != null && (s.HordeCount() > 0 || s.Occupied(GameSide.Enemy) > 0),

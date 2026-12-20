@@ -335,12 +335,13 @@ namespace RevGame.Endless
                 Vector2 ray = Quaternion.Euler(0, 0, angle) * forward;
                 int best = -1;
                 float nearest = float.MaxValue;
-                QueryRay(from, ray, length, _comboCandidates);
+                // 散射的每条射线只取一个最近命中，平局保留较小槽。
+                QueryRay(from, ray, length, _comboCandidates, nearestOnly: true);
                 for (int cursorIndex = 0; cursorIndex < _comboCandidates.Count; cursorIndex++)
                 {
                     int i = _comboCandidates[cursorIndex];
-                    EndlessHorde h = Horde[i];
-                    if (h.active && h.hp > 0 && OnRay(from, ray, new Vector2(h.x, h.y), length, out float along) && along < nearest)
+                    if (Horde.IsAlive(i) && OnRay(from, ray, Horde.Positions[i], length, out float along) &&
+                        (along < nearest || (along == nearest && i < best)))
                     {
                         best = i;
                         nearest = along;
@@ -403,7 +404,8 @@ namespace RevGame.Endless
             Vector2 cursor = from;
             float squared = radius * radius;
             // 连斩始终以出手棋为圆心，只有表现起点随命中移动。多段共享一次查询，仍逐段排除阵亡和已命中槽。
-            World.Query(from.x - radius, from.y - radius, from.x + radius, from.y + radius, _comboCandidates);
+            // 组合雷链对同一个起点反复取最近目标。原有 <= 让同距时最后一个大槽获胜。
+            World.Collect(from.x - radius, from.y - radius, from.x + radius, from.y + radius, _comboCandidates);
             for (int n = 0; n < count && n < _chainHit.Length; n++)
             {
                 int best = -1;
@@ -421,7 +423,7 @@ namespace RevGame.Endless
                         seen |= _chainHit[k] == i;
                     }
                     float distance = (Horde.Positions[i] - from).sqrMagnitude;
-                    if (!seen && distance <= nearest)
+                    if (!seen && (distance < nearest || (distance == nearest && i > best)))
                     {
                         best = i;
                         nearest = distance;
