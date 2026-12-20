@@ -1,6 +1,8 @@
 using System;
 using RevGame.UI;
 using UnityEditor;
+using UnityEditor.U2D;
+using UnityEngine.U2D;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -44,7 +46,13 @@ namespace RevGame.Editor
         /// <summary>按原图透明度显示暖褐底板，图集晚到时仍能刷新。</summary>
         internal static void ApplyCampaignPlate(Image image, string key)
         {
-            ApplyArt(image, "BattleHud/CampaignPlate_" + key, image.raycastTarget);
+            ApplyPlainPlate(image, "BattleHud/CampaignPlate_" + key);
+        }
+
+        /// <summary>半透明底图保留节点的命中设置，仅使用默认材质和图集刷新。</summary>
+        private static void ApplyPlainPlate(Image image, string name)
+        {
+            ApplyArt(image, name, image.raycastTarget);
             // ApplyArt 已恢复默认 UI 材质，旧预制体不再需要为流光生成第二套纹理坐标。
             if (image.TryGetComponent<ArcaneImageCoordinates>(out var coordinates))
             {
@@ -102,6 +110,91 @@ namespace RevGame.Editor
         /// <summary>无尽战斗控件独立存放，避免改动普通战斗、领主和弹窗共用的底板。</summary>
         private const string HudArt = "EndlessMenu/Wheat/Wheat_Hud";
 
+        /// <summary>无尽暖褐与 GM 青白矢量素材仅从本组无字 PNG 导入。</summary>
+        private const string WarmSource = "../../../美术/6.3astra生成素材/矢量作图/15_无尽暖褐与GM青白/03_PNG素材";
+
+        /// <summary>导入无尽三块独立底板，旧版战斗 HUD 的七张控件不重复导入。</summary>
+        public static void ImportWarmPlates()
+        {
+            foreach (string key in new[] { "Boss", "Banner", "Boon" })
+            {
+                string name = "EndlessMenu/Wheat/Wheat_Plate" + key;
+                ImportWarmSprite(key, Art + name + ".png", 0);
+            }
+            Update("Endless/EndlessHudPanel", ApplyWarmPlates);
+        }
+
+        /// <summary>按原版画幅分别绑定领主、战斗提示、恩赐，文字与血量动画仍由 HUD 管理。</summary>
+        private static void ApplyWarmPlates(Transform root)
+        {
+            ApplyPlainPlate(root.Find("boss").GetComponent<Image>(), "EndlessMenu/Wheat/Wheat_PlateBoss");
+            ApplyPlainPlate(root.Find("banner").GetComponent<Image>(), "EndlessMenu/Wheat/Wheat_PlateBanner");
+            ApplyPlainPlate(root.Find("boon").GetComponent<Image>(), "EndlessMenu/Wheat/Wheat_PlateBoon");
+        }
+
+        /// <summary>保留已有 GUID，配置完整矩形和九宫格。无尽使用原尺寸，GM 控件共用可拉伸切片。</summary>
+        private static Sprite ImportWarmSprite(string key, string path, int border)
+        {
+            System.IO.File.Copy(System.IO.Path.Combine(Application.dataPath, WarmSource, key + ".png"), path, true);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            ConfigureSprite(path, Vector4.one * border);
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path) ?? throw new InvalidOperationException(path);
+        }
+
+        /// <summary>测试面板走原 Resources 入口，预制体直接持有切片，无需运行时查找或加载战斗包。</summary>
+        public static void ImportGmSkin()
+        {
+            const string folder = "Assets/Resources/RevGameTest/";
+            const string path = folder + "GameGmPanel.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var data = new SerializedObject(root.GetComponent<GameGmPanel>());
+                string[] keys = { "Card", "Entry", "Well", "Row", "Close", "Execute" };
+                var textures = new UnityEngine.Object[keys.Length];
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    string key = keys[i];
+                    string asset = folder + "GmSkin" + key + ".png";
+                    var sprite = ImportWarmSprite("Gm" + key, asset, key == "Card" ? 34 : 20);
+                    data.FindProperty("_skin" + key).objectReferenceValue = sprite;
+                    textures[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(asset);
+                }
+                data.ApplyModifiedPropertiesWithoutUndo();
+                SaveGmAtlas(folder + "GmSkin.spriteatlasv2", textures);
+                if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                {
+                    throw new InvalidOperationException(path);
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>内置指令面板独立打成一张小图集，禁用旋转与紧密裁切，保证九宫格拉伸。</summary>
+        private static void SaveGmAtlas(string path, UnityEngine.Object[] textures)
+        {
+            var atlas = new SpriteAtlasAsset();
+            try
+            {
+                atlas.Add(textures);
+                SpriteAtlasAsset.Save(atlas, path);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (SpriteAtlasImporter)AssetImporter.GetAtPath(path);
+            importer.includeInBuild = true;
+            importer.packingSettings = new SpriteAtlasPackingSettings { enableRotation = false, enableTightPacking = false, padding = 4 };
+            importer.textureSettings = new SpriteAtlasTextureSettings { readable = false, generateMipMaps = false, sRGB = true, filterMode = FilterMode.Bilinear };
+            importer.SetPlatformSettings(new TextureImporterPlatformSettings { name = "DefaultTexturePlatform", maxTextureSize = 512, textureCompression = TextureImporterCompression.Uncompressed });
+            importer.SaveAndReimport();
+        }
+
         /// <summary>只导入审定的七张无字控件，暂停常态沿用原 GUID。导入完成后只保存无尽战斗面板。</summary>
         public static void ImportEndlessHud()
         {
@@ -120,6 +213,7 @@ namespace RevGame.Editor
         /// <summary>复用原有安全区、棋心动画和动态文本。整图移除旧流光，棋心填充按左右端帽切片。</summary>
         internal static void ApplyEndlessHud(Transform root)
         {
+            ApplyWarmPlates(root);
             ApplyArt(root.Find("level").GetComponent<Image>(), HudArt + "Level", false);
             ApplyArt(root.Find("top").GetComponent<Image>(), HudArt + "Status", false);
             ApplyArt(root.Find("tip").GetComponent<Image>(), HudArt + "Tutorial", false);
@@ -158,13 +252,11 @@ namespace RevGame.Editor
         /// <summary>局部更新战斗和教学控件，按节点换图，避免牵连共用旧图的卡牌及其他模式。</summary>
         public static void ConfigureHudArt()
         {
-            const string dark = "BattleHud/JadeHudPlate";
             const string paper = "BattleHud/JadeHudPaper";
             const string track = "BattleHud/JadeHudTrack";
             const string fill = "BattleHud/JadeHudFill";
             const string button = "Jade/Jade_Choice";
             // 底板四角保留叶饰，条槽只保护两端，允许窄血条纵向压缩。
-            ImportHudSprite(dark, new Vector4(39, 39, 39, 39));
             ImportHudSprite(paper, new Vector4(39, 39, 39, 39));
             ImportHudSprite(track, new Vector4(21, 0, 21, 0));
             ImportHudSprite(fill, new Vector4(21, 0, 21, 0));
@@ -172,7 +264,6 @@ namespace RevGame.Editor
             Update("Endless/EndlessHudPanel", root =>
             {
                 ApplyEndlessHud(root);
-                BindHud(root, dark, "boss", "banner", "boon");
                 BindHud(root, track, "boss/bossTrack");
                 BindHud(root, fill, "boss/bossTrack/bossFill");
                 BindHud(root, button, "start");
@@ -207,10 +298,16 @@ namespace RevGame.Editor
         /// <summary>只配置本批新增的独立控件，整矩形网格保留透明边距和九宫格切片。</summary>
         private static void ImportHudSprite(string name, Vector4 border)
         {
-            var importer = AssetImporter.GetAtPath(Art + name + ".png") as TextureImporter;
+            ConfigureSprite(Art + name + ".png", border);
+        }
+
+        /// <summary>两种资源入口都按完整矩形导入透明底图，切片边距由调用方指定。</summary>
+        private static void ConfigureSprite(string path, Vector4 border)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null)
             {
-                throw new InvalidOperationException("缺少战斗控件源图 " + name);
+                throw new InvalidOperationException("缺少战斗控件源图 " + path);
             }
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;

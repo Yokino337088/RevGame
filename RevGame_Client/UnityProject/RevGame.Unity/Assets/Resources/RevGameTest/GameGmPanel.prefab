@@ -48,3 +48,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28d5c1524caf44c2adbb805dd2ebbf68, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  _skinCard: {fileID: 21300000, guid: f2811fc60d8489d45a807e38001a0acb, type: 3}
+  _skinEntry: {fileID: 21300000, guid: a699ed69e44a2e74da52f8db852db6e4, type: 3}
+  _skinWell: {fileID: 21300000, guid: d6cb658db6a01f44c82b10833603f636, type: 3}
+  _skinRow: {fileID: 21300000, guid: a4cd079cd1987ee4da4671be0f611f47, type: 3}
+  _skinClose: {fileID: 21300000, guid: c687ce4c56810fa4489ab785aeba8aa4, type: 3}
+  _skinExecute: {fileID: 21300000, guid: eff0fd936d1a03549a7048c2423d18be, type: 3}

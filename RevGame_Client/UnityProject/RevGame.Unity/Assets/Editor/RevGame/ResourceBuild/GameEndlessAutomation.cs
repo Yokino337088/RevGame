@@ -9,6 +9,19 @@ namespace RevGame.Editor
     /// <summary>只公开固定无尽资产制作配方，不提供任意反射执行入口。</summary>
     public static class GameEndlessAutomation
     {
+        /// <summary>先保存两份预制体，再将旧绿底移出战斗图集并核对无尽菜单的新增引用。</summary>
+        [RevAutomationAction("game.endless.warm-art", Environment = "edit", Keys = new string[0], Description = "装配无尽暖褐底板及青白测试指令面板")]
+        public static object WarmArt(RevAutomationRequest request)
+        {
+            var builder = Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true);
+            builder.GetMethod("ImportWarmPlates").Invoke(null, null);
+            builder.GetMethod("ImportGmSkin").Invoke(null, null);
+            GameSpriteAtlasBuild.ConfigureEndlessMenuAtlas();
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            AssetDatabase.SaveAssets();
+            return new Result { text = "已装配无尽三处底板与 GM 控件" };
+        }
+
         /// <summary>只更新局内战斗控件，原面板保存成功后再按真实引用收集图集。</summary>
         [RevAutomationAction("game.endless.hud-art", Environment = "edit", Keys = new string[0],
             Description = "导入晨光棋院无尽战斗控件并更新无尽菜单图集")]
