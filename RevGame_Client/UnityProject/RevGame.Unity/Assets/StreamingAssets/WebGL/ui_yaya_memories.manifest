@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2605633502
+CRC: 2691858369
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0d07c34cb4fbffd742287e0086f1c97d
+    Hash: 060e2322b3cfd434dc49e1304643cd00
   TypeTreeHash:
     serializedVersion: 2
     Hash: 62fe6f203fe29321d633f2589750ae93
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0d07c34cb4fbffd742287e0086f1c97d
+    Hash: 060e2322b3cfd434dc49e1304643cd00
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -74,8 +74,10 @@ Assets:
 - Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBook.asset
 - Assets/GameRes/Material/UI/YayaMemories/BookCoverFace.mat
 - Assets/GameRes/UI/Panel/YayaMemories/Book/OpenBook.png
+- Assets/GameRes/UI/Panel/YayaMemories/Book/SponsorCard.png
 - Assets/GameRes/Material/UI/YayaMemories/MemorySceneComposite.mat
 - Assets/GameRes/UI/Panel/YayaMemories/Book/ReadingRoom.png
+- Assets/GameRes/UI/Panel/YayaMemories/Book/WeChatSponsor.png
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_uiyayamemories
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/font_cjk

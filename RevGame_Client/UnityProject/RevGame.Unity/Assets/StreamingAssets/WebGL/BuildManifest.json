@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-20 10:34:46",
+  "buildTime": "2026-12-20 12:13:06",
   "integrityVersion": 1,
-  "mainSha256": "a5136d8998c78540c9a805210fc40bbc3ba51ace1b44eab02aef25443e1514f2",
-  "mainManifestSha256": "aea6734191211334a4e968817838b83e4b29566e95d8dd5d82843dd57e4e619c",
+  "mainSha256": "e27bd8b6dd07b4525f2b60aaca9724ad8e4585dfc72bfc84a4d3c5484fad3765",
+  "mainManifestSha256": "35deaf086fc27e3dba82e25a589b86580b873787dd2c33db267b7b48f0231fd5",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -771,10 +771,10 @@
     },
     {
       "name": "ui_project_open_source",
-      "size": 16218,
-      "hash": "e725e61a2892d73b5a69420ba269742b",
-      "sha256": "f6af8f7e446be7f660f9bd6d6b86ccad80b4a9846cd5cf603ffe8725c130a8bb",
-      "manifestSha256": "81da419ff6c54a504e89fb9b9655eae3e491c77bdbf7a1e707072d199f9e36c0"
+      "size": 207151,
+      "hash": "f94ebb59d92b5796abd9ac151c1c105b",
+      "sha256": "ab901a7b7967e4f057ddfe9cc6c3dc98aa5242cb156706859b5185e515ac1d55",
+      "manifestSha256": "51fa043bd44a5ee354690d4e930d947f1a72922cf14f544d2be6f1a8dd88a44b"
     },
     {
       "name": "ui_pvp",
@@ -827,10 +827,10 @@
     },
     {
       "name": "ui_yaya_memories",
-      "size": 951654,
-      "hash": "0d07c34cb4fbffd742287e0086f1c97d",
-      "sha256": "f5c3c140118d583eccb1403bf50a11f1eb91f7e8de766684eb8089cb947e5fc8",
-      "manifestSha256": "f2143b85f5e31835313a5c032111f0c824e9cb13321b86d880d2467612fc9bfb"
+      "size": 1143222,
+      "hash": "060e2322b3cfd434dc49e1304643cd00",
+      "sha256": "c83567a007eee82f8c8dabe03bd8eec9fa5749cbac953f15f169a530b5d0c7de",
+      "manifestSha256": "b5f2c625ea04145460d29f7673a4ae36cad1dd99ff811d96d55ad21424360929"
     },
     {
       "name": "yaya_memories_chapter01",
@@ -882,6 +882,6 @@
       "manifestSha256": "6975ea356d3a258dcf00ba899ac498d287523b5b1e9dccb0334622e02003e813"
     }
   ],
-  "revGameResourceInput": "4116d3fd2c9f4849235b43cd15198a394bd3c557efa4393625e6d9b82ccd51cd",
-  "revGameGeneratedSha256": "6b9bd3623a3e68e4c5e6791c52b31ed3033dec5d334194d5079d5296c68f8174"
+  "revGameResourceInput": "487acb9d88ccb073028024223275ee43a3a71829eb491663e1062a46dfd84c16",
+  "revGameGeneratedSha256": "d88bf527f65b6667fdc3f12d515e120baa29ff98fdbc99cb455d78db07f54504"
 }

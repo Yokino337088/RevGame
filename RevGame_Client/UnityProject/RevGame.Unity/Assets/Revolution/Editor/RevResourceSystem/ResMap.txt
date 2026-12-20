@@ -1091,6 +1091,8 @@ UI/Panel/YayaMemories/Book/OpenBook|ui_yaya_memories|OpenBook
 UI/Panel/YayaMemories/Book/ProjectFront|ui_yaya_memories|ProjectFront
 UI/Panel/YayaMemories/Book/ProjectPaper|ui_yaya_memories|ProjectPaper
 UI/Panel/YayaMemories/Book/ReadingRoom|ui_yaya_memories|ReadingRoom
+UI/Panel/YayaMemories/Book/SponsorCard|ui_yaya_memories|SponsorCard
+UI/Panel/YayaMemories/Book/WeChatSponsor|ui_yaya_memories|WeChatSponsor
 UI/Panel/YayaMemories/YayaMemoryBook|ui_yaya_memories|YayaMemoryBook
 UI/Panel/YayaMemories/YayaMemoryBookPanel|ui_yaya_memories|YayaMemoryBookPanel
 YayaMemories/Chapter01/Atmosphere|yaya_memories_chapter01|Atmosphere
