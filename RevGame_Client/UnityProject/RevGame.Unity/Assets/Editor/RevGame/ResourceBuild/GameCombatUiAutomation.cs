@@ -6,8 +6,8 @@ namespace RevGame.Editor
     /// <summary>编辑器自动化桥接层，调用既定的战斗 UI 资产装配入口。</summary>
     public static class GameCombatUiAutomation
     {
-        /// <summary>按远征面板清单恢复底板和流光，保留其他玩法的同名控件。</summary>
-        [RevAutomationAction("game.combat.campaign-plates", Environment = "edit", Keys = new string[0], Description = "恢复远征暖褐底板和流光")]
+        /// <summary>按远征面板清单装配半透明底板，保留其他玩法的同名控件。</summary>
+        [RevAutomationAction("game.combat.campaign-plates", Environment = "edit", Keys = new string[0], Description = "装配远征暖褐半透明底板")]
         public static object CampaignPlates(RevAutomationRequest request)
         {
             Type.GetType("RevGame.Editor.GameCombatUiBuild, Assembly-CSharp-Editor", true)

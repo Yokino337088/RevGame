@@ -31,7 +31,7 @@ namespace RevGame.Editor
             Update("BattleHudPanel", StyleBattleInfo);
         }
 
-        /// <summary>复用暖褐属性底板和流光，属性、敌我人数和主将血量统一使用不透明白字。</summary>
+        /// <summary>复用暖褐属性底板，属性、敌我人数和主将血量统一使用不透明白字。</summary>
         internal static void StyleBattleInfo(Transform root)
         {
             Image plate = root.Find("infoPlate").GetComponent<Image>();
@@ -41,15 +41,14 @@ namespace RevGame.Editor
             root.Find("bossText").GetComponent<Text>().color = Color.white;
         }
 
-        /// <summary>暖褐底板各自使用完整原图，共用流光材质。独立的 UV1 保持流光连续，晚绑定时刷新图集。</summary>
+        /// <summary>按原图透明度显示暖褐底板，图集晚到时仍能刷新。</summary>
         internal static void ApplyCampaignPlate(Image image, string key)
         {
             ApplyArt(image, "BattleHud/CampaignPlate_" + key, image.raycastTarget);
-            image.material = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/UI/ArcanePanel.mat")
-                ?? throw new InvalidOperationException("缺少远征面板流光材质");
-            if (!image.TryGetComponent<ArcaneImageCoordinates>(out _))
+            // ApplyArt 已恢复默认 UI 材质，旧预制体不再需要为流光生成第二套纹理坐标。
+            if (image.TryGetComponent<ArcaneImageCoordinates>(out var coordinates))
             {
-                image.gameObject.AddComponent<ArcaneImageCoordinates>();
+                UnityEngine.Object.DestroyImmediate(coordinates);
             }
             if (!image.TryGetComponent<AtlasImageBinding>(out _))
             {

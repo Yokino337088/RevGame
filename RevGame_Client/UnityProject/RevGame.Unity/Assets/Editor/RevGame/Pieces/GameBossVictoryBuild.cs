@@ -135,7 +135,7 @@ namespace RevGame.Editor
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
-        /// <summary>登场与胜利分别使用暖褐横幅，共用流光材质。只改背景，保留已有横幅位置、尺寸、标题与动画绑定。</summary>
+        /// <summary>登场与胜利分别使用暖褐横幅，使用默认 UI 材质。只改背景，保留已有横幅位置、尺寸、标题与动画绑定。</summary>
         private static void StyleBanner(string name)
         {
             string path = PanelRoot + "/" + name + ".prefab";
