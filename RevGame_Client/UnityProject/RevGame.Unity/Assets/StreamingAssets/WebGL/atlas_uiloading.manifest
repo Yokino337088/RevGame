@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3790635546
+CRC: 3696253458
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 4eb96fb5b34b2e0f85736e328f19264b
+    Hash: e6ed7b840bba4f275465d0f0d3c6ed18
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 4eb96fb5b34b2e0f85736e328f19264b
+    Hash: e6ed7b840bba4f275465d0f0d3c6ed18
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -21,6 +21,7 @@ ClassTypes:
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Atlases/UILoading.spriteatlasv2
+- Assets/GameRes/Art/UI/Loading/LoadingProgressStone.png
 - Assets/GameRes/Art/UI/Loading/LoadingProgressTrack.png
 - Assets/GameRes/Art/UI/Loading/LoadingProgressFill.png
 Dependencies: []
