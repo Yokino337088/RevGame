@@ -150,7 +150,7 @@ namespace RevGame.Editor
                 icons.arraySize = 8;
                 for (int i = 0; i < 8; i++)
                 {
-                    icons.GetArrayElementAtIndex(i).objectReferenceValue = GameAssetBuilder.Sprite("界面/新版/UI_Setting_Checkmark.png");
+                    icons.GetArrayElementAtIndex(i).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/BattleHud/JadeHudCheck.png");
                 }
                 so.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, path);

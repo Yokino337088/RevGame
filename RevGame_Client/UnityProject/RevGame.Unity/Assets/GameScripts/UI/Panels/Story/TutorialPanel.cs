@@ -24,7 +24,7 @@ namespace RevGame.UI
         /// <summary>已在场景交接中预载的公共 UI 图集名。</summary>
         private const string HintAtlasName = "UIMenus";
         /// <summary>从项目现有图集中取用的深色提示底图。</summary>
-        private const string HintSpriteName = "UI_Tip_imgBK";
+        private const string HintSpriteName = "InkCommonToast";
         /// <summary>预制体中提示框的背景 Image，由绑定阶段缓存。</summary>
         private Image _hintBackground;
         /// <summary>本次打开从图集取得的 Sprite 副本，关闭后释放。</summary>

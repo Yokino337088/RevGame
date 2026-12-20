@@ -83,7 +83,7 @@ namespace RevGame.Editor
             }
 
             RectTransform toast = Rect("boardToast", root, .022f, .59f, .226f, .72f);
-            Plate(toast, "UI_Tip_imgBK", Color.white);
+            Plate(toast, "InkCommonToast", Color.white);
             toast.gameObject.AddComponent<CanvasGroup>();
             var notice = Label("text", toast, "", .08f, .08f, .92f, .92f, 26);
             notice.verticalOverflow = VerticalWrapMode.Truncate;
@@ -100,17 +100,14 @@ namespace RevGame.Editor
             // 右侧气泡向上扩展，保留鸦鸦脸部空间。固定字号让长短句都同样清楚。
             RectTransform bubble = Rect("yayaBubble", root, .74f, .623f, .985f, .755f);
             bubble.pivot = new Vector2(.5f, 0);
-            Plate(bubble, "UI_Tip_imgBK", Color.white);
+            Plate(bubble, "InkCommonBubble", Color.white);
             var bubbleGroup = bubble.gameObject.AddComponent<CanvasGroup>();
             bubbleGroup.blocksRaycasts = false;
             var line = Label("text", bubble, "", 0, 0, 1, 1, 34);
             line.rectTransform.offsetMin = new Vector2(22, 16);
             line.rectTransform.offsetMax = new Vector2(-22, -16);
-            line.color = new Color(1, .98f, .92f);
+            line.color = new Color32(21, 65, 58, 255);
             line.lineSpacing = 1.14f;
-            var outline = line.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(.075f, .047f, .035f, .94f);
-            outline.effectDistance = new Vector2(1.6f, -1.6f);
             bubble.gameObject.SetActive(false);
 
             foreach (string name in new[] { "scoring", "result" })

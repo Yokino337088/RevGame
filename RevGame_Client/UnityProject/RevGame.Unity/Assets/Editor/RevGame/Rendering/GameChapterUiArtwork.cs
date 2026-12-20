@@ -23,7 +23,7 @@ namespace RevGame.Editor
         /// <summary>透明原图以单张图片交付，导入后切出四类奖励。</summary>
         private const string RewardIconPath = "Assets/GameRes/Art/UI/ChapterReward/ChapterRewardIcons.png";
         /// <summary>领取对勾复用项目已经使用的原图。</summary>
-        private const string ClaimedIconPath = "Assets/GameRes/Art/UI/UI_Setting_Checkmark.png";
+        private const string ClaimedIconPath = "Assets/GameRes/Art/UI/BattleHud/JadeHudCheck.png";
         /// <summary>六章低分辨率预览共用一张源图，运行时无需加载对应战斗背景。</summary>
         private const string PreviewPath = "Assets/GameRes/Art/UI/ChapterSelect/ChapterPreviews.png";
         /// <summary>单个预览的像素宽度。以卡片可见区域的比例裁切章画。</summary>

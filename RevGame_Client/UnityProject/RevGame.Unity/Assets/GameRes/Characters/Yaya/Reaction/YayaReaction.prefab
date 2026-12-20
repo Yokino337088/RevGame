@@ -60,6 +60,7 @@ GameObject:
   - component: {fileID: 2129457507663406882}
   - component: {fileID: 8983163387514420560}
   - component: {fileID: 7439940856074057976}
+  - component: {fileID: 6509427353683461115}
   m_Layer: 0
   m_Name: Background
   m_TagString: Untagged
@@ -114,7 +115,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: a5fe288ed36ab5d49b71d04c48f09fcb, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9f699f88e80af9a449cf5060c6ba10b1, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -124,6 +125,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &6509427353683461115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7419612955082377324}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1 &7848460701310732380
 GameObject:
   m_ObjectHideFlags: 0

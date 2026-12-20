@@ -191,7 +191,7 @@ namespace RevGame.Editor
                 background.rectTransform.anchorMin = Vector2.zero;
                 background.rectTransform.anchorMax = Vector2.one;
                 background.rectTransform.offsetMin = background.rectTransform.offsetMax = Vector2.zero;
-                background.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/UI_Tip_imgBK.png");
+                background.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/GameRes/Art/UI/InkCommonToast.png");
                 background.type = Image.Type.Sliced;
                 background.raycastTarget = false;
                 var label = new GameObject("SpeechText", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
