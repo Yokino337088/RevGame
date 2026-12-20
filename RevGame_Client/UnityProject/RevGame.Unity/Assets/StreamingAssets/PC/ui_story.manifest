@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1972776883
+CRC: 189703279
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7ce6b4554fa4b95f6b2da2555caf8f23
+    Hash: cb153b891cc0efd895b4adeba8a54421
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 04fae7d4296ce5553a1666ae42066650
+    Hash: 78442aa45650801750878943ee13b8ca
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7ce6b4554fa4b95f6b2da2555caf8f23
+    Hash: cb153b891cc0efd895b4adeba8a54421
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -28,6 +28,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: b795a3946d049284d98daf7c81aeb4f7, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: cb48f4b48a144d54883ab06b9b3a8537, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 1486929e0348668459a52e23613edfdb, type: 3}
 - Class: 114
@@ -65,7 +67,6 @@ Assets:
 - Assets/GameRes/UI/Panel/Story/TutorialPanel.prefab
 - Assets/GameRes/UI/Panel/Story/StoryPanel.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"

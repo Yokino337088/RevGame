@@ -404,6 +404,12 @@ Art/UI/EndlessMenu/Wheat/Wheat_PlateBoss|atlas_endlessmenu|Wheat_PlateBoss
 Art/UI/EndlessMenu/Wheat/Wheat_Switch_Off|atlas_endlessmenu|Wheat_Switch_Off
 Art/UI/EndlessMenu/Wheat/Wheat_Switch_On|atlas_endlessmenu|Wheat_Switch_On
 Art/UI/Gal/GalControlsSheet|atlas_uigalcottage|GalControlsSheet
+Art/UI/InkCommonBubble|atlas_uimenus|InkCommonBubble
+Art/UI/InkCommonPanel|atlas_uimenus|InkCommonPanel
+Art/UI/InkCommonPrimary|atlas_uimenus|InkCommonPrimary
+Art/UI/InkCommonSecondary|atlas_uimenus|InkCommonSecondary
+Art/UI/InkCommonStatus|atlas_uimenus|InkCommonStatus
+Art/UI/InkCommonToast|atlas_uimenus|InkCommonToast
 Art/UI/Jade/Jade_Album|atlas_uimenus|Jade_Album
 Art/UI/Jade/Jade_Back|atlas_uimenus|Jade_Back
 Art/UI/Jade/Jade_Badge|atlas_uimenus|Jade_Badge
@@ -616,9 +622,7 @@ Art/UI/PvpMenu/West/West_Switch_on|atlas_uibattle|West_Switch_on
 Art/UI/UI_ChooseLevel_btnSetting|atlas_uimenus|UI_ChooseLevel_btnSetting
 Art/UI/UI_Setting_Background|atlas_uibattle|UI_Setting_Background
 Art/UI/UI_Setting_Checkmark|atlas_uibattle|UI_Setting_Checkmark
-Art/UI/UI_Tavern_btnClose|atlas_uimenus|UI_Tavern_btnClose
 Art/UI/UI_Tip_imgBK|atlas_uimenus|UI_Tip_imgBK
-Art/UI/UI_achieveItem_imgBK|atlas_uimenus|UI_achieveItem_imgBK
 Art/UI/UI_roleItem_imgBK|atlas_uibattle|UI_roleItem_imgBK
 Art/UI/UI_roleItem_roleItem|atlas_uibattle|UI_roleItem_roleItem
 Art/UI/YayaMemories/MemoryBookButton|atlas_uiyayamemories|MemoryBookButton

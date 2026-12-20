@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3885755617
+CRC: 1351401608
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -122,8 +122,7 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: font_cjk
         Dependency_1: material_ui
-        Dependency_2: atlas_uibattle
-        Dependency_3: atlas_uimenus
+        Dependency_2: atlas_uimenus
     Info_30:
       Name: config_story
       Dependencies: {}
@@ -223,6 +222,7 @@ AssetBundleManifest:
       Name: ui_diagnostics
       Dependencies:
         Dependency_0: font_cjk
+        Dependency_1: atlas_uimenus
     Info_58:
       Name: endless_arena
       Dependencies:
@@ -236,12 +236,11 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: font_cjk
         Dependency_1: material_cards
-        Dependency_2: material_ui
-        Dependency_3: atlas_pieceframes
-        Dependency_4: atlas_uibattle
-        Dependency_5: atlas_uimenus
-        Dependency_6: atlas_endlesscardarrow
-        Dependency_7: atlas_endlessmenu
+        Dependency_2: atlas_pieceframes
+        Dependency_3: atlas_uibattle
+        Dependency_4: atlas_uimenus
+        Dependency_5: atlas_endlesscardarrow
+        Dependency_6: atlas_endlessmenu
     Info_60:
       Name: ui_chapters_shared
       Dependencies:
@@ -341,9 +340,8 @@ AssetBundleManifest:
       Name: ui_pvp_duelhud
       Dependencies:
         Dependency_0: font_cjk
-        Dependency_1: atlas_uimenus
-        Dependency_2: atlas_pvpdefeat
-        Dependency_3: atlas_duelhud
+        Dependency_1: atlas_pvpdefeat
+        Dependency_2: atlas_duelhud
     Info_84:
       Name: atlas_duelhud
       Dependencies: {}

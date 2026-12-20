@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 489238305
+CRC: 844093931
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7612f600e563a471debadaf4231f859b
+    Hash: f2dc98fb278baac673f6a35a09934863
   TypeTreeHash:
     serializedVersion: 2
     Hash: 56a637723aeeccef25ec17f8f4f78a7b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7612f600e563a471debadaf4231f859b
+    Hash: f2dc98fb278baac673f6a35a09934863
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -82,4 +82,3 @@ Dependencies:
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1028600912
+CRC: 1058020361
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5c752d903eea33c3536d3d64c77814ac
+    Hash: 14f87ff7b9fbf3e69367f56ad3f30d9f
   TypeTreeHash:
     serializedVersion: 2
-    Hash: c9c10430237b07113e9c15597518836a
+    Hash: ff5f398c219cfddad0114ff6b8310587
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5c752d903eea33c3536d3d64c77814ac
+    Hash: 14f87ff7b9fbf3e69367f56ad3f30d9f
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -22,9 +22,13 @@ ClassTypes:
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 6f2ec6e23ed34d6d8ec36bba6f8b8130, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
+  Script: {instanceID: 0}
+- Class: 213
   Script: {instanceID: 0}
 - Class: 222
   Script: {instanceID: 0}
@@ -52,4 +56,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Diagnostics/PerformanceMonitorPanel.prefab
 Dependencies:
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
