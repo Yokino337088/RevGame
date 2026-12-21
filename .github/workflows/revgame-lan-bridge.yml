@@ -1,0 +1,46 @@
+# 两个发布入口都从调用方的同一提交生成 Windows 单文件网桥。
+name: RevGame WebGL 局域网桥
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/RevGameLanBridge
+            tools/RevGameLanBridgeChecks
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 发布独立运行的桥接程序
+        run: >-
+          dotnet publish tools/RevGameLanBridge/RevGameLanBridge.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=None -o "${{ runner.temp }}/lan-bridge"
+      # 直接验证准备上传的单文件程序，只监听回环，失败时也回收进程。
+      - name: 验证网页与原生端双向发现、邀请和消息转发
+        shell: pwsh
+        run: |
+          dotnet build tools/RevGameLanBridgeChecks -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $env:RUNNER_TEMP 'lan-bridge/RevGameLanBridge.exe'
+          $bridge = Start-Process -FilePath $exe -ArgumentList '--lan-ip','127.0.0.1' -WindowStyle Hidden -PassThru
+          try {
+            dotnet tools/RevGameLanBridgeChecks/bin/Release/net8.0/RevGameLanBridgeChecks.dll
+            if ($LASTEXITCODE -ne 0 -or $bridge.HasExited) { throw '网桥联机验收失败' }
+          } finally {
+            if (!$bridge.HasExited) { $bridge.Kill($true) }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RevGame-LAN-Bridge-win-x64
+          path: ${{ runner.temp }}/lan-bridge/RevGameLanBridge.exe
+          if-no-files-found: error

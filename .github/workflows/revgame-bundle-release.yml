@@ -169,6 +169,12 @@ jobs:
       # 仅向 Android 构建传递解锁 Android 签名私钥的口令。
       REVGAME_ANDROID_KEY_PASS: ${{ matrix.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
+  # 网桥随同一提交构建，独立于 Unity 和服务端出包。
+  lan-bridge:
+    # 同一轮构建并验证 WebGL 玩家配套的 Windows 网桥。
+    needs: prepare-release-tag
+    uses: ./.github/workflows/revgame-lan-bridge.yml
+
   # 同一源码还要生成经过联机验收的两份服务端部署包。
   server:
     # 先绑定本轮发布标签，再用其指向的源码生成交付物。
@@ -186,9 +192,9 @@ jobs:
   # 汇齐六份客户端包和两份服务端包，核对后发布到同一条 Release。
   publish:
     # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
-    name: 核对八份成品并公开一条 Release
+    name: 核对九份成品并公开一条 Release
     # 成品汇集前等待四路构建及 WebGL 首屏观察全部结束。
-    needs: [official, official-webgl, tests, server, browser-smoke]
+    needs: [official, official-webgl, tests, server, lan-bridge, browser-smoke]
     # 保留首屏任务现有观察口径，实际构建和包体验收必须全数成功。
     # 限定为项目主仓库的 main 且本轮未取消。
     # Windows、Android 与 WebGL 正式构建必须成功。
@@ -196,7 +202,7 @@ jobs:
     if: >-
       github.repository == 'Yokino337088/RevGame' && github.ref == 'refs/heads/main' && !cancelled() &&
       needs.official.result == 'success' && needs.official-webgl.result == 'success' &&
-      needs.tests.result == 'success' && needs.server.result == 'success'
+      needs.tests.result == 'success' && needs.server.result == 'success' && needs.lan-bridge.result == 'success'
     # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
     # 为该作业设置 35 分钟的硬上限，超时后由 Actions 结束。
@@ -247,9 +253,15 @@ jobs:
           pattern: RevGame-Server-*-${{ github.sha }}
           # 把上游产物下载到 Release 统一验收目录。
           path: ${{ runner.temp }}/revgame-bundle-input
+      # 只接收本轮通过联机验收的网桥，按独立子目录交给组包入口。
+      - name: 下载 Windows x64 局域网桥
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: RevGame-LAN-Bridge-win-x64
+          path: ${{ runner.temp }}/revgame-bundle-input/RevGame-LAN-Bridge-win-x64
       # 将收集的文件整理为具体附件，并核对版本与下载摘要。
       - name: 验收附件并生成下载摘要
-        # 校验下载目录里的八份产物，并组装 Release 上传目录。
+        # 校验下载目录里的九份产物，并组装 Release 上传目录。
         run: python -B tools/UnityCI/release_bundle.py prepare "$RUNNER_TEMP/revgame-bundle-input" "$RUNNER_TEMP/revgame-release-files"
       # 由发布脚本维护草稿、附件、说明和最终公开顺序。
       - name: 上传草稿、回读摘要并发布

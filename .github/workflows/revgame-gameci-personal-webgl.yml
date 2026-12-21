@@ -49,25 +49,7 @@ jobs:
   lan-bridge:
     name: 生成局域网桥 Windows x64
     needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-      - name: 发布独立运行的桥接程序
-        run: >-
-          dotnet publish tools/RevGameLanBridge/RevGameLanBridge.csproj -c Release -r win-x64
-          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true -p:DebugType=None -o "${{ runner.temp }}/lan-bridge"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RevGame-LAN-Bridge-win-x64
-          path: ${{ runner.temp }}/lan-bridge/RevGameLanBridge.exe
-          if-no-files-found: error
+    uses: ./.github/workflows/revgame-lan-bridge.yml
 
   # 用正式 WebGL 产物收集 Chromium 的实际启动证据。
   browser-smoke:

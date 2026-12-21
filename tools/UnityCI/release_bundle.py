@@ -120,7 +120,7 @@ def server_assets(artifacts, output, sha, dll_hash):
 
 
 def prepare(artifacts, output, sha, run_url, native):
-    """准备八个下载包、附件摘要和人可读的 Release 说明。任一缺失时，后续无发布权限操作。"""
+    """准备九个下载包、附件摘要和人可读的 Release 说明。任一缺失时，后续无发布权限操作。"""
     if re.fullmatch(r"[0-9a-f]{40}", sha) is None:
         raise ValueError("总发布需要使用本轮的完整提交 SHA。")
     output.mkdir()
@@ -128,6 +128,14 @@ def prepare(artifacts, output, sha, run_url, native):
     packages = [client_asset(artifacts, output, sha, platform, test, dll_hash)
                 for platform in TARGETS for test in (False, True)]
     packages.extend(server_assets(artifacts, output, sha, dll_hash))
+    # 单文件网桥只允许带上已验收的 EXE，避免将其他构建输出一起公开。
+    bridge = artifacts / "RevGame-LAN-Bridge-win-x64"
+    require_files(bridge, "RevGameLanBridge.exe")
+    if set(bridge.iterdir()) != {bridge / "RevGameLanBridge.exe"}:
+        raise ValueError("局域网桥产物包含非预期文件")
+    destination = output / (bridge.name + ".zip")
+    zip_folder(bridge, destination)
+    packages.append({"name": destination.name, "platform": "win-x64", "kind": "lan-bridge"})
     for package in packages:
         file = output / package["name"]
         size = file.stat().st_size
@@ -142,11 +150,12 @@ def prepare(artifacts, output, sha, run_url, native):
     (output / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8", newline="\n")
     notes = [f"源码提交 `{sha}`", "", f"[本轮构建与验收]({run_url})", "",
              "| 下载附件 | 包型 | Unity Build ID |", "| --- | --- | --- |"]
-    kinds = {"release": "正式包", "test": "测试包", "server": "自包含服务端"}
-    notes.extend(f"| `{package['name']}` | {kinds[package['kind']]} | {package.get('buildId', '由服务端验收记录标识')} |"
+    kinds = {"release": "正式包", "test": "测试包", "server": "自包含服务端", "lan-bridge": "WebGL 局域网桥"}
+    notes.extend(f"| `{package['name']}` | {kinds[package['kind']]} | {package.get('buildId', '不适用')} |"
                  for package in packages)
     notes.extend(["", "Windows 客户端解压后运行 RevGame.exe。Android 下载对应的 APK。",
                   "WebGL 解压后从 HTTP 静态服务启动 RevGame/index.html。",
+                  "网页局域网联机请解压 RevGame-LAN-Bridge-win-x64.zip，在同网一台 Windows 电脑上运行 RevGameLanBridge.exe，保持窗口打开，按提示打开网页链接。",
                   "服务端解压后，在目录中运行 Main.exe --m Release --pid 1 或 ./Main --m Release --pid 1。",
                   "下载后可使用 SHA256SUMS.txt 核对文件。", ""])
     (output / "release-notes.md").write_text("\n".join(notes), encoding="utf-8")

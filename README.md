@@ -6,7 +6,7 @@
 
 ### 🌐 网页和 Windows、安卓在同一局域网下联机
 
-1. **在同网的一台电脑上启动一份桥。** 使用包含桥接功能的同版网页和客户端。从 [WebGL 正式包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-webgl.yml) 对应构建下载 `RevGame-LAN-Bridge-win-x64`，解压运行 `RevGameLanBridge.exe`，保持窗口打开。开发者也可在仓库根目录用 .NET 8 SDK 执行 `dotnet run --project tools/RevGameLanBridge`。多网卡时可在命令末尾追加 `-- --lan-ip 192.168.1.20`，地址换成这台电脑的实际私网 IPv4。
+1. **在同网的一台电脑上启动一份桥。** 使用包含桥接功能的同版网页和客户端。从 [Releases](https://github.com/Yokino337088/RevGame/releases) 下载同版的 `RevGame-LAN-Bridge-win-x64.zip`，或从 [WebGL 正式包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-webgl.yml) 对应构建下载 `RevGame-LAN-Bridge-win-x64`，解压运行 `RevGameLanBridge.exe`，保持窗口打开。开发者也可在仓库根目录用 .NET 8 SDK 执行 `dotnet run --project tools/RevGameLanBridge`。多网卡时可在命令末尾追加 `-- --lan-ip 192.168.1.20`，地址换成这台电脑的实际私网 IPv4。
 2. **打开桥接窗口打印的网页链接。** 在这台电脑上选「同机网页入口」，其他设备选带 `?lanBridge=...` 的「同网网页入口」。推荐使用新版 Chrome，按提示允许[访问本地网络](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)。Windows 和安卓游戏会自动识别同网桥。
 3. **只需一方搜索。** 在「局域网联机」开启「允许空闲时接收邀请」，保持游戏在前台大厅或局域网页。另一方点「搜索同网设备」，选择昵称发出邀请。网页和原生客户端都能当邀请方。受邀者点接受后才建立对局。
 

@@ -131,6 +131,7 @@ class BundleReleaseTests(unittest.TestCase):
         for name in ("Main.exe", "Hotfix.dll", "Fantasy.config", "RevGameCore.dll"):
             self.write(f"RevGame-Server-win-x64-{COMMIT}/{name}", CORE_BYTES)
         self.write(f"RevGame-Server-linux-x64-{COMMIT}/RevGame-Server-linux-x64.tar.gz")
+        self.write("RevGame-LAN-Bridge-win-x64/RevGameLanBridge.exe", b"bridge")
         self.native = {"files": {PLUGIN: sha256(self.root / f"RevGame-Server-win-x64-{COMMIT}/RevGameCore.dll")}}
 
     def write(self, filename, content=b"fixture bytes"):
@@ -145,12 +146,15 @@ class BundleReleaseTests(unittest.TestCase):
         prepare(self.root, self.output, COMMIT, "https://github.com/owner/repo/actions/runs/1", self.native)
 
     def test_composes_all_platforms(self):
-        """八份包和两份校验数据齐备，压缩包可从约定位置打开。"""
+        """九份包和两份校验数据齐备，压缩包可从约定位置打开。"""
         self.prepare()
         records = json.loads((self.output / "release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(records["sourceCommit"], COMMIT)
-        self.assertEqual(len(records["packages"]), 8)
-        self.assertEqual(len(list(self.output.iterdir())), 11)
+        self.assertEqual(len(records["packages"]), 9)
+        self.assertEqual(len(list(self.output.iterdir())), 12)
+        with ZipFile(self.output / "RevGame-LAN-Bridge-win-x64.zip") as archive:
+            self.assertEqual(archive.namelist(), ["RevGameLanBridge.exe"])
+            self.assertEqual(archive.read("RevGameLanBridge.exe"), b"bridge")
         with ZipFile(self.output / "RevGame-webgl-test.zip") as archive:
             self.assertIn("RevGame/index.html", archive.namelist())
         self.assertEqual((self.output / "RevGame-android-release.apk").read_bytes(), b"fixture bytes")
@@ -169,6 +173,12 @@ class BundleReleaseTests(unittest.TestCase):
         data["frameTiming"] = True
         report.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "与构建回执不符"):
+            self.prepare()
+
+    def test_missing_bridge_blocks_release(self):
+        """网桥缺失时不得发布不完整的总包。"""
+        (self.root / "RevGame-LAN-Bridge-win-x64/RevGameLanBridge.exe").unlink()
+        with self.assertRaisesRegex(ValueError, "RevGameLanBridge.exe"):
             self.prepare()
 
     def test_rejects_windows_backup(self):
