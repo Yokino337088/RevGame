@@ -11,6 +11,8 @@ description: 在 Revolution Unity 项目中执行真实测试、检查功能完�
 
 **自动化断言和回归默认交由 GitHub Actions，只有用户本轮明确要求才在本地执行。** 次数未指定时执行一轮。功能实现、修复、加载本技能或维护测试计划均不触发本地测试。继续交付测试接口和 GM，推荐把可重复执行的计划接入 GitHub Actions。详见 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范)。
 
+调度回归按[分片验收口径](../revolution-performance/references/frame-budget.md#区分申报与实际交付)区分独立 `性能/调度自检` 与实局 `性能/分片状态`。本地执行仍需本轮委托，核对实际注册和派发帧号。自检通过不能替代同盘结果、首击和预告时刻。
+
 复现前读项目验收规则，出现证据后按根因进入框架、TA 或性能专题。多阶段和设备任务使用 [技能联动表](../revolution-workflow/SKILL.md)。
 
 在 RevGame 中遵循仓库根 AGENTS.md 的渠道门禁。编辑器操作用 RevCLI，Play 业务测试必须用项目 RevMCP 的发现、调用或计划入口。下文框架通用的通道选择适用于其它工程。RevGame 的测试过程禁止自写 Python 驱动或直接拼运行时工单。

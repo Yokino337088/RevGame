@@ -50,3 +50,12 @@ SimulateFixedStep();
 ```
 
 空闲时不会读取时钟或创建采样对象。仅在短窗内更新预分配的值类型数组。关闭归因后才汇总、排序和返回 JSON。若需要查具体 Draw 或 Shader Pass，另取一轮使用现有渲染诊断，并单独记录该轮的画面条件。
+
+## 区分申报与实际交付
+
+仅在本轮委托的本地验证范围内执行 GM。先核对目标版本和已注册命令，分别保留窗口、业务采用和最终时序三类证据。
+
+- `性能/调度自检` 无参数，在独立实例验证升降档、同帧重开、迟帧停工、排序、去重、过期与异常释放。预期 `passed=true`、`trace=123`、`light≈2`、`reduced≈0.25`。内部自动关闭，不用清理共享时钟。合成值不能当作设备实测。
+- RevGame 的 `性能/分片状态` 无参数。读取可能早于派发，`frame/steps/spentMs` 是查询时刻。`dispatchFrame` 对应 `LastDispatch`，派发字段缺席表示尚无完整样本。按同一个派发帧核对 `offered`、`dispatchSteps`、`dispatchMs`、`limitMs`、`peakBlockMs`、`overruns`。步数含直接领取，申请数只计队列。超支可发生在局部上限或实时窗口，不能只和整帧上限比。
+- `invalidated` 高先查切场和输入变化。`missed` 和 `longestWait` 高查停工、紧急档、同帧先占与成本估值。`Deferred` 只代表成本预测拒绝，不能和空等数相加。快照不累计历史，跨窗口比较用同一局、同一固定步范围的业务计数差值。
+- 远征 `formationPartial` 是 `formationUsed` 中仍须补尾的次数，`formationExpired` 查过期。无尽 `marchUsed` 加 `marchImmediate` 是实际交付的槽数，`marchRejected` 另列。编辑器围棋 `searchWidth` 是当前分块点数，`lastSearchNeededTail` 也包括没有提前启动的同步搜索。核对预告、命中与实际提交时间，再对照总 CPU、渲染提交、分配和温度。

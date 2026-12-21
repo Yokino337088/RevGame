@@ -12,6 +12,7 @@ RevGame 是框架迭代的常驻业务样本。做 Revolution 功能、排障或
 | 联机谁有权写，发生分歧从哪一帧查 | [房间、重连与帧同步](../../fantasy-net/references/practice-authority.md) |
 | 大量敌人、换章、真包粉屏怎样缩小范围 | [绘制和资源](../../revolution-ta/references/practice-presentation.md) |
 | 设置层重影、画质降档后如何恢复 | [画面提交](../../revolution-visual-settings/references/practice-output.md) |
+| 谁先领取主线程余量、换局时谁负责取消 | [期限、游标和零预算回退](../../revolution-performance/references/frame-scheduling.md#自适应开窗与同帧派发) · [RevGame 业务实例](https://github.com/Yokino337088/RevGame/wiki/备战时先算什么，开战时怎样准时交付) |
 | 满盘不卡而普通局慢，网页长帧是否来自脚本 | [性能归因](../../revolution-performance/references/practice-attribution.md) |
 | 真机是否装对包，如何区分热态与负载 | [设备核验](../../revolution-android-testing/references/practice-device.md) |
 | APK 首启、缓存与资源体积如何取舍 | [离线空间预算](../../revolution-offline-bundle/references/practice-size.md) |

@@ -15,6 +15,10 @@ description: 在 Revolution 或 RevGame 中接入和排查 RevVisualSettings、�
 2. 记录要保留的东西。固定相同种子、棋阵、章节、波次与操作，要求命中、伤害、危险预警、结算与输入位置不随预算变化。分开验证档位变化、设备保护，以及关闭再打开。退出要归还相机、材质参数与事件订阅，隔离验证不改正式键。
 3. 框架提供设备偏好与解析，不推断硬件、不设置帧率、不直接控制渲染。设备识别、热状态、像素下限、对象池预约和提示优先级归宿主。查 [框架教程](https://github.com/Yokino337088/Revolution/wiki/画质与特效偏好如何跟随设备) 和 [项目实践](https://github.com/Yokino337088/RevGame/wiki/高清画面与低特效怎样一起生效)。
 
+## 热状态和主线程余量
+
+排查热机后提前准备变少时，先区分画质生效档、帧率请求与可选计算额度。RevGame 的 `GameBattleDeviceSettings.OptionalWorkLimitMs` 读取已有热状态，安卓未知上限 1ms，状态 0 或 1 上限 2ms，状态 2 上限 0.25ms，状态 3 及以上停工。`BeginAdaptiveFrame` 还会按迟帧和剩余时间收紧。禁止把临时上限写回玩家选择、逐帧查询原生热服务，或因停工推迟出手。核对工程实际版本，参考 [动态调度](https://github.com/Yokino337088/Revolution/wiki/怎样按帧负载和使用期限调度主线程任务)。
+
 ## 接入顺序
 
 - 每个会话由一个宿主持有 `new RevVisualSettings(key, recommended, initial)`。正式设备用非空独立键，隔离和预览用空键。旧设置只作首次默认值。推荐和设备输入只取 Low、Medium、High，只有玩家选择允许 Auto。不要在每次开面板时重建模型。

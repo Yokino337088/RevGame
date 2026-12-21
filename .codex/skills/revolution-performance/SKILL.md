@@ -1,11 +1,11 @@
 ---
 name: revolution-performance
-description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并验证优化收益。涵盖动态网格与 GPU 提交、Unity Jobs、Burst，以及 Windows、安卓和 WebGL 的同画质渲染。按实际玩法、画质、设备和负载选择测法与实现。
+description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并验证优化收益。涵盖主线程动态预算、任务期限与跨帧试算、动态网格与 GPU 提交、Unity Jobs、Burst，以及 Windows、安卓和 WebGL 的同画质渲染。按实际玩法、画质、设备和负载选择测法与实现。
 ---
 
 # Revolution 性能优化
 
-单核空闲时间片、分帧试算、峰值与反馈延迟先查[按帧余量推进可暂停的计算](references/frame-scheduling.md)。先去掉重复工作，确定结果必须交付的时刻，再选分片和超时策略。
+单核空闲时间片、分帧试算、峰值与反馈延迟先查[按帧余量推进可暂停的计算](references/frame-scheduling.md)。先去掉重复工作，再定正式提交点和零预算回退。涉及 `BeginAdaptiveFrame`、`Offer`、`Dispatch`、热保护或到期补算时，按[自适应开窗与同帧派发](references/frame-scheduling.md#自适应开窗与同帧派发)选择调用时机并核对 `LastDispatch`。
 
 按需查[普通局、压力场与网页长帧归因](references/practice-attribution.md)。
 
