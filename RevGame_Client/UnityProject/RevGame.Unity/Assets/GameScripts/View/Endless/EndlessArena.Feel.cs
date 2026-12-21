@@ -1,7 +1,7 @@
 // ============================================================
 // EndlessArena.Feel.cs —— 剑气、外围血条、组合技喊招、割草音效（新手先读这段）
 //
-// 【剑气】所有近战棋的剑气画在一张动态网格里（RevGame/Endless/SwordAura），一枚棋子一个方块，整场 1 次绘制。
+// 【剑气】所有近战棋的剑气画在一张动态网格里（RevGame/Endless/SwordAura），正式场景一枚棋子一个方块，整场 1 次绘制。
 //         方块大小直接取 EndlessService.AuraRadius —— 和伤害判定同一个数，画面上的圈就是真实切割范围。
 //         切中敌人时服务写一条“剑气闪光”回执，这里把对应棋子的闪光强度拉满再在 0.25 秒内衰减。
 // 【血条】外围杂兵没有 PieceView，另用一张动态网格（RevGame/Endless/HpBar）画头顶血条，只画受过伤的敌人。
@@ -181,6 +181,41 @@ namespace RevGame.Endless
 
         /// <summary>当前隔离局的计时器，离场显式释放。</summary>
         private RenderProbe _renderProbe;
+        /// <summary>只有隔离对照临时保存原始四角几何，正式场景始终保留原路径。</summary>
+        private EndlessEffectBatch _originalAura;
+
+        /// <summary>切换外切几何对照。重写本帧批次，避免切换时出现空帧。</summary>
+        public string CompareAuraGeometry(EndlessService service, bool circle)
+        {
+            if (!service.Isolated || _renderProbe != null || _auraBatch == null || !_active)
+            {
+                throw new System.InvalidOperationException("仅允许在隔离局的采样间隙切换几何");
+            }
+            if (circle && _originalAura == null)
+            {
+                var trial = BindEffectBatch(auraRenderer, AuraCapacity, "剑气外切对照", circle: true);
+                _originalAura = _auraBatch;
+                _auraBatch = trial;
+            }
+            else if (!circle)
+            {
+                RestoreAuraGeometry();
+            }
+            UpdateAuras(service);
+            return _originalAura == null ? "quad" : "polygon";
+        }
+
+        /// <summary>原网格跟随场地复用，对照网格仅保留到本次退出。</summary>
+        private void RestoreAuraGeometry()
+        {
+            if (_originalAura != null)
+            {
+                auraRenderer.GetComponent<MeshFilter>().sharedMesh = _originalAura.Mesh;
+                Destroy(_auraBatch.Mesh);
+                _auraBatch = _originalAura;
+                _originalAura = null;
+            }
+        }
         /// <summary>最近一次采样的结果与有效性。</summary>
         public Dictionary<string, object> ProbeResult { get; private set; }
 
@@ -195,7 +230,7 @@ namespace RevGame.Endless
             ProbeResult = new Dictionary<string, object>
             {
                 ["done"] = false, ["width"] = Camera.main.pixelWidth, ["height"] = Camera.main.pixelHeight,
-                ["auraCount"] = AuraCount, ["shieldCount"] = ShieldOrbitCount, ["enemies"] = _hordeQuadCount,
+                ["polygon"] = _originalAura != null, ["auraCount"] = AuraCount, ["shieldCount"] = ShieldOrbitCount, ["enemies"] = _hordeQuadCount,
                 ["barCount"] = HordeBarCount, ["gpu"] = SystemInfo.graphicsDeviceName
             };
             // 以屏幕采样格中心估计剑气圆重叠层数，不把它计作驱动片元数。
@@ -465,6 +500,9 @@ namespace RevGame.Endless
                 RevSound.Unload(FeelSounds[i]);
             }
             _auraFlash.Clear();
+#if UNITY_EDITOR
+            RestoreAuraGeometry();
+#endif
             _auraBatch?.Submit(0);
             AuraCount = HordeBarCount = 0;
         }

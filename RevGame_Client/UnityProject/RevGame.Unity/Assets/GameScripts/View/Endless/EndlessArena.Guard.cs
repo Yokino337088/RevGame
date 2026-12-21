@@ -132,14 +132,14 @@ namespace RevGame.Endless
             _thrustsShown = _blocksShown = 0;
         }
         /// <summary>将批次挂到现有预制体的网格节点。先核对节点再分配，不改变原对象的材质和排序。</summary>
-        private static EndlessEffectBatch BindEffectBatch(MeshRenderer renderer, int capacity, string name)
+        private static EndlessEffectBatch BindEffectBatch(MeshRenderer renderer, int capacity, string name, bool circle = false)
         {
             var filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
             if (filter == null)
             {
                 throw new System.InvalidOperationException(name + "缺少预制体网格节点");
             }
-            var batch = new EndlessEffectBatch(capacity, name);
+            var batch = new EndlessEffectBatch(capacity, name, circle);
             filter.sharedMesh = batch.Mesh;
             return batch;
         }

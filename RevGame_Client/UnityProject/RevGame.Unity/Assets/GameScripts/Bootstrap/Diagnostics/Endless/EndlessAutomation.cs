@@ -37,6 +37,10 @@ namespace RevGame.Endless
                 Service.PrepareRenderLoad();
                 return "ready";
             });
+            // 仅在隔离局对照方形与外切几何，离场自动恢复。
+            RevGM.Register("性能/剑气几何", "true 试用外切十六边形，false 恢复原四角",
+                args => UnityEngine.Object.FindObjectOfType<EndlessArena>().CompareAuraGeometry(Service, args.Bool(0, false)),
+                RevGMArg.Bool("外切", false));
             RevGM.Register("性能/无尽渲染采样", "按实际场景网格轮转测量五组 GPU 时间戳",
                 _ => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>().StartRenderProbe(Service)));
             RevGM.Register("性能/无尽渲染结果", "读取最近一轮 GPU 分层毫秒数",
