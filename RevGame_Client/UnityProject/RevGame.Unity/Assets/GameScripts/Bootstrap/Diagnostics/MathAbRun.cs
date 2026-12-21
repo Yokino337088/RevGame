@@ -207,6 +207,131 @@ namespace RevGame.Bootstrap
             return true;
         }
 
+        /// <summary>仅数字对照启用，正文和四个方向分别按自身偏移烘焙透明度。</summary>
+        private readonly bool _bakeText;
+        /// <summary>线性遮罩图集，只保存本次窗口出现的字串，按页清理。</summary>
+        private RenderTexture _atlas;
+        /// <summary>诊断生成的着色器由窗口独占。</summary>
+        private Shader _maskShader;
+        /// <summary>把字体透明度写进图集的临时材质。</summary>
+        private Material _maskMaterial;
+        /// <summary>本轮新增字形的上传网格。</summary>
+        private readonly RevOrderedDraw _masks = new RevOrderedDraw();
+        /// <summary>按字体、字号和相对位置区分正文与四重描边。像素颜色与动画不写入缓存。</summary>
+        private readonly Dictionary<(Font, int, FontStyle, string, Vector2, float, float), int> _tiles =
+            new Dictionary<(Font, int, FontStyle, string, Vector2, float, float), int>();
+        /// <summary>图集宽度，能整齐容纳八列。</summary>
+        private const int AtlasWidth = 3072;
+        /// <summary>每行可用像素，给上下描边预留余量。</summary>
+        private const int TileHeight = 128;
+        /// <summary>每个字串最多使用的像素宽度。</summary>
+        private const int TileWidth = 384;
+        /// <summary>当前字体版本失效时在下轮重新创建内容。</summary>
+        private bool _resetAtlas = true;
+        /// <summary>本批次若有旧纹理失效，禁止发布半份候选。</summary>
+        private bool _fontChanged;
+        /// <summary>计量新增遮罩的实际 GPU 代价。</summary>
+        private RevGpuBatchTimer _bakeTimer;
+        /// <summary>本次是否在等烘焙时间戳。</summary>
+        private bool _waitingBake;
+        /// <summary>本批独立的新增遮罩数。</summary>
+        private int _newMasks;
+
+        /// <summary>动态字体重建只登记失效，避免在回调中再生成文字。</summary>
+        private void FontChanged(Font font)
+        {
+            _resetAtlas = _fontChanged = true;
+        }
+
+        /// <summary>还原每个图层的相对偏移。只烘焙覆盖，实时时刻仍读取原位置、淡出和遮挡颜色。</summary>
+        private bool AddBakedText(Renderer renderer, TextMesh label, string content)
+        {
+            float scale = label.characterSize * .1f;
+            if (!(scale > 0))
+            {
+                return false;
+            }
+            Vector2 offset = label.transform.localPosition;
+            var key = (label.font, label.fontSize, label.fontStyle, content, offset, label.characterSize, label.lineSpacing);
+            bool fresh = !_tiles.TryGetValue(key, out int tile);
+            if (fresh)
+            {
+                tile = _tiles.Count;
+                if (tile >= 192)
+                {
+                    _resetAtlas = true;
+                    return false;
+                }
+                _tiles.Add(key, tile);
+                _newMasks++;
+            }
+            else
+            {
+                _cacheHits++;
+            }
+            float px = tile % 8 * TileWidth;
+            float py = tile / 8 * TileHeight;
+            Vector2 shift = offset / scale;
+            Vector2 origin = new Vector2(px + TileWidth * .5f, py + TileHeight * .5f) + shift;
+            if (fresh)
+            {
+                var settings = new TextGenerationSettings
+                {
+                    font = label.font, fontSize = label.fontSize, fontStyle = label.fontStyle, color = Color.white,
+                    lineSpacing = label.lineSpacing, scaleFactor = 1, textAnchor = label.anchor,
+                    horizontalOverflow = HorizontalWrapMode.Overflow, verticalOverflow = VerticalWrapMode.Overflow,
+                    generationExtents = Vector2.zero, pivot = new Vector2(.5f, .5f), updateBounds = true
+                };
+                if (!_generator.Populate(content, settings) || _fontChanged)
+                {
+                    return false;
+                }
+                _generator.GetVertices(_letters);
+                if (_letters.Count < 4 || _letters.Count % 4 != 0)
+                {
+                    return false;
+                }
+                // 先把局部字形放到图集槽内，任何跨槽情况都放弃本批，禁止污染相邻文字。
+                for (int i = 0; i < _letters.Count; i += 4)
+                {
+                    var a = _letters[i];
+                    var b = _letters[i + 1];
+                    var c = _letters[i + 2];
+                    var d = _letters[i + 3];
+                    if (a.position == c.position)
+                    {
+                        continue;
+                    }
+                    Vector2 lo = origin + (Vector2)d.position;
+                    Vector2 hi = origin + (Vector2)b.position;
+                    if (lo.x < px + 2 || hi.x > px + TileWidth - 2 || lo.y < py + 2 || hi.y > py + TileHeight - 2)
+                    {
+                        return false;
+                    }
+                    lo /= AtlasWidth;
+                    hi /= AtlasWidth;
+                    _masks.Quad(_maskMaterial, renderer.sharedMaterial.mainTexture, Vector4.zero, Color.white,
+                        lo, new Vector3(hi.x, lo.y), hi, new Vector3(lo.x, hi.y), d.uv0, c.uv0, b.uv0, a.uv0);
+                }
+            }
+            var matrix = renderer.localToWorldMatrix;
+            Vector2 min = (new Vector2(px, py) - origin) * scale;
+            Vector2 max = min + new Vector2(TileWidth, TileHeight) * scale;
+            float left = px / AtlasWidth, right = (px + TileWidth) / AtlasWidth;
+            float bottom = py / AtlasWidth, top = (py + TileHeight) / AtlasWidth;
+            _candidate.Quad(renderer.sharedMaterial, _atlas, Vector4.zero, (Color32)label.color,
+                matrix.MultiplyPoint3x4(min), matrix.MultiplyPoint3x4(new Vector3(max.x, min.y)),
+                matrix.MultiplyPoint3x4(max), matrix.MultiplyPoint3x4(new Vector3(min.x, max.y)),
+                new Vector2(left, bottom), new Vector2(right, bottom), new Vector2(right, top), new Vector2(left, top));
+            return true;
+        }
+
+        /// <summary>仅绘制当前缺少的遮罩。清页与新增提交都在独立查询里结束。</summary>
+        private void DrawMasks()
+        {
+            _masks.Draw(_commands);
+        }
+
         /// <summary>同步生成单行字形，复用原生生成器和顶点列表，避免按外接矩形拉伸正文。</summary>
         private readonly TextGenerator _generator = new TextGenerator(32);
         /// <summary>单次文字的局部顶点，按左上、右上、右下、左下排列。</summary>
@@ -233,6 +358,15 @@ namespace RevGame.Bootstrap
             string content = label.text;
             if (string.IsNullOrEmpty(content) || content.Length > 32 || content.IndexOfAny(Unsupported) >= 0)
             {
+                _unsupportedText++;
+                return false;
+            }
+            if (_bakeText)
+            {
+                if (AddBakedText(renderer, label, content))
+                {
+                    return true;
+                }
                 _unsupportedText++;
                 return false;
             }
@@ -296,6 +430,16 @@ namespace RevGame.Bootstrap
         private bool BuildCandidate()
         {
             _candidate.Begin();
+            if (_bakeText)
+            {
+                _masks.Begin();
+                _fontChanged = false;
+                _newMasks = 0;
+                if (_resetAtlas)
+                {
+                    _tiles.Clear();
+                }
+            }
             _cacheHits = 0;
             if (_atlasRevision != GameSpriteAtlasService.BindingVersion)
             {
@@ -315,12 +459,27 @@ namespace RevGame.Bootstrap
                 previous = order;
                 if (!(_pending == 1 ? AddProjectile(renderer) : AddText(renderer)))
                 {
+                    _resetAtlas = true;
                     return false;
                 }
             }
             if (_candidate.Count == 0)
             {
                 return false;
+            }
+            if (_bakeText && _newMasks > 0)
+            {
+                _masks.Upload();
+                _commands.Clear();
+                _commands.SetRenderTarget(_atlas);
+                _commands.SetViewport(new Rect(0, 0, AtlasWidth, AtlasWidth));
+                if (_resetAtlas)
+                {
+                    _commands.ClearRenderTarget(false, true, Color.clear);
+                }
+                _bakeTimer.Submit(_atlas, _commands, DrawMasks);
+                _waitingBake = true;
+                _resetAtlas = false;
             }
             _candidate.Upload();
             _buildMs = (Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency;
@@ -398,8 +557,9 @@ namespace RevGame.Bootstrap
         /// <summary>在进入统计窗后申请，避免给普通游戏挂常驻探针。</summary>
         internal FightDrawStats(int trialGroup)
         {
-            _trialGroup = trialGroup == 3 ? 1 : trialGroup;
-            _candidate.ReuseGeometry = trialGroup == 3;
+            _bakeText = trialGroup == 4;
+            _trialGroup = _bakeText ? 2 : trialGroup == 3 ? 1 : trialGroup;
+            _candidate.ReuseGeometry = trialGroup == 3 || _bakeText;
             _camera = Camera.main;
             _target = new RenderTexture(_camera.pixelWidth, _camera.pixelHeight, 24, RenderTextureFormat.ARGB32);
             try
@@ -413,6 +573,23 @@ namespace RevGame.Bootstrap
                     _groups[i] = new List<Renderer>(512);
                     _stats.Add(_names[i], new Series());
                     _stats.Add(_names[i] + "Count", new Series());
+                }
+                if (_bakeText)
+                {
+                    _maskShader = RevGpuBatchTimer.CreateGlyphMask();
+                    _maskMaterial = new Material(_maskShader);
+                    _bakeTimer = RevGpuBatchTimer.Create();
+                    _atlas = new RenderTexture(AtlasWidth, AtlasWidth, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
+                    {
+                        filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, useMipMap = false
+                    };
+                    if (!_atlas.Create())
+                    {
+                        throw new InvalidOperationException("无法创建文字遮罩图集");
+                    }
+                    Font.textureRebuilt += FontChanged;
+                    _stats.Add("bakeMs", new Series());
+                    _stats.Add("newMasks", new Series());
                 }
                 _candidateTarget = new RenderTexture(_target.descriptor);
                 if (!_candidateTarget.Create())
@@ -521,6 +698,16 @@ namespace RevGame.Bootstrap
         {
             if (_pending >= 0)
             {
+                if (_waitingBake)
+                {
+                    if (!_bakeTimer.Read(out double cost))
+                    {
+                        return;
+                    }
+                    _stats["bakeMs"].Values.Add(cost);
+                    _stats["newMasks"].Values.Add(_newMasks);
+                    _waitingBake = false;
+                }
                 if (_waitingCandidate)
                 {
                     if (!_candidateTimer.Read(out double trial))
@@ -622,6 +809,20 @@ namespace RevGame.Bootstrap
             _disposed = true;
             _timer.Dispose();
             _candidateTimer.Dispose();
+            if (_bakeText)
+            {
+                Font.textureRebuilt -= FontChanged;
+                _bakeTimer?.Dispose();
+                _tiles.Clear();
+                if (_atlas != null)
+                {
+                    _atlas.Release();
+                    UnityEngine.Object.Destroy(_atlas);
+                }
+                UnityEngine.Object.Destroy(_maskMaterial);
+                UnityEngine.Object.Destroy(_maskShader);
+            }
+            _masks.Dispose();
             _candidate.Dispose();
             _artCache.Clear();
             _lastLine = default;
@@ -702,7 +903,7 @@ namespace RevGame.Bootstrap
         private bool _sampling;
         /// <summary>只在明确请求时打开开销较高的绘制诊断。</summary>
         private bool _renderLayers;
-        /// <summary>零为关闭，一为弹道，二为伤害数字和描边，三为弹道几何缓存。</summary>
+        /// <summary>零为关闭，一为弹道，二为伤害数字和描边，三为弹道几何缓存，四为数字烘焙。</summary>
         private int _trialGroup;
         /// <summary>本窗口的绘制归因，结束时释放原生对象，保留数值供读取。</summary>
         private FightDrawStats _drawStats;
@@ -756,7 +957,7 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.UnregisterAllOf(Owner);
             // 同一夹具从 GM 面板和项目自动化入口调用，启动只表示接单。
             RevGM.Register("性能/保序网格检查", "核对相邻合并、排序屏障、换页与复用", _ => RevAutomationJson.Write(FightDrawStats.CheckSegments()));
-            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始。对照层 0 原始、1 弹道、2 数字、3 缓存弹道",
+            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始。对照层 0 原始、1 弹道、2 数字、3 缓存弹道、4 烘焙数字",
                 args => RevAutomationJson.Write(StartRun(new Args
                 {
                     mode = args.Bool(0, false) ? "late-fight" : "campaign", variant = "before", controlledClock = true, renderLayers = true, trialGroup = args.Int(1, 0)
@@ -771,7 +972,7 @@ namespace RevGame.Bootstrap
                 return "stopped";
             });
             const string empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
-            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":3},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
+            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("mathab.start", "启动本地隔离的玩法对照，完成后读 mathab.state", options,
                 json => StartRun(JsonUtility.FromJson<Args>(json)), owner: Owner);
             RevRuntimeAutomation.Register("mathab.state", "只读当前对照是否完成、帧样本和规则、反馈摘要", empty,
@@ -794,9 +995,9 @@ namespace RevGame.Bootstrap
             {
                 return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "请先启动隔离 Play，并等待上一轮完成" };
             }
-            if (args.trialGroup < 0 || args.trialGroup > 3)
+            if (args.trialGroup < 0 || args.trialGroup > 4)
             {
-                throw new ArgumentException("对照层取零到三");
+                throw new ArgumentException("对照层取零到四");
             }
             if (args.mode == "campaign-current" && (args.controlledClock || args.referencePath))
             {

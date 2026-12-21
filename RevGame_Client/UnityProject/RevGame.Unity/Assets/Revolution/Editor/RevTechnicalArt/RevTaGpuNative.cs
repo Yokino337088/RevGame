@@ -26,6 +26,52 @@ namespace Revolution.Editor
         {
             Create = () => new RevEditorBatchTimer();
             CompileTrial = CompileForProbe;
+            CreateGlyphMask = BuildGlyphMask;
+        }
+
+        /// <summary>在独立线性图集中烘焙字形覆盖。输入顶点由宿主给出归一化图集位置，不改变正式字体或场景。</summary>
+        private static Shader BuildGlyphMask()
+        {
+            const string source = @"Shader ""Hidden/Revolution/GlyphProbe"" {
+                Properties { _MainTex (""Font"", 2D) = ""white"" {} }
+                SubShader { Pass {
+                    ZTest Always ZWrite Off Cull Off Blend One OneMinusSrcAlpha
+                    CGPROGRAM
+                    #pragma vertex vert
+                    #pragma fragment frag
+                    #include ""UnityCG.cginc""
+                    sampler2D _MainTex;
+                    struct Input { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
+                    struct Output { float4 vertex:SV_POSITION; float2 uv:TEXCOORD0; };
+                    Output vert(Input v)
+                    {
+                        Output o;
+                        o.vertex = float4(v.vertex.xy * 2 - 1, 0, 1);
+                        #if UNITY_UV_STARTS_AT_TOP
+                        o.vertex.y = -o.vertex.y;
+                        #endif
+                        o.uv = v.uv;
+                        return o;
+                    }
+                    float4 frag(Output i) : SV_Target
+                    {
+                        float a = tex2Dlod(_MainTex, float4(i.uv,0,0)).a;
+                        return a.xxxx;
+                    }
+                    ENDCG
+                } }
+            }";
+            var shader = UnityEditor.ShaderUtil.CreateShaderAsset(source, false);
+            if (shader == null || !shader.isSupported || UnityEditor.ShaderUtil.ShaderHasError(shader))
+            {
+                if (shader != null)
+                {
+                    UnityEngine.Object.Destroy(shader);
+                }
+                throw new InvalidOperationException("字形覆盖着色器不可用");
+            }
+            shader.hideFlags = HideFlags.HideAndDontSave;
+            return shader;
         }
 
         /// <summary>只允许读取项目内已导入的着色器。变体在内存同步编译，不覆盖正式资产或映射。</summary>

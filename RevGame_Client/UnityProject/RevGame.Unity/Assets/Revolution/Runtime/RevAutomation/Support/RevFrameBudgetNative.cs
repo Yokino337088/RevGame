@@ -15,6 +15,8 @@ namespace Revolution
     {
         /// <summary>由编辑器模块在加载时安装工厂，未安装表示平台不支持。</summary>
         public static Func<RevGpuBatchTimer> Create;
+        /// <summary>只在隔离编辑器创建字体覆盖烘焙着色器。实例和材质由测量窗口销毁。</summary>
+        public static Func<Shader> CreateGlyphMask;
 
         /// <summary>从项目 Shader 源生成临时对照变体。仅供编辑器离屏测量，调用方负责销毁返回对象。</summary>
         public static Func<string, Func<string, string>, Shader> CompileTrial;
