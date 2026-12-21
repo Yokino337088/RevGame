@@ -38,6 +38,8 @@
 | 冷首击、零预热、提前开战 | 隔离大厅 GM `性能/首战开始 -1 0`，再进普通远征或炎环阵 | 首参 -1 默认，11 或 0 限制无尽布阵时借用量，第二参为夹具额外停留帧数（0–180）。首击后 `性能/首战结果` 看 done、load、setup、lead、hit、tick、feedback、held 和 peak；finally 执行 `性能/首战清理` 并回大厅 |
 | 遇到周期性停顿 | GM `性能/编辑器心跳`，无参数 | 读最近一次主线程准备和上一笔后台写盘，配合 `runtime.frame-budget.state` 的 `loopTiming`，两者不能相加 |
 | 无尽弹道等时对照 | GM `性能/齐射画面对照`，无参数 | 在隔离 Editor 无尽就绪后核对三对弹道的三个图层、四个时刻与独立退场。另用 `mathab.start` 的 `referenceFx` 切换计时。回大厅检查 `性能/分片状态` 的 `volleyHeld=0` |
+| 无尽当帧反馈与备用 | `测试/无尽/endless.feedback` 无参数 | 按 sampleFrame 与 arena.feedbackFrame 对照三组 Written / Read 序号。看 ringOverwritten、textPeak、refilled、labelFormats、spatialBuilds，退场查 volleyHeld |
+| 无尽空间桶 | `测试/无尽/endless.ecs-rules` 无参数 | 隔离检查死亡链头过滤、复活、跨桶与外场，临时世界不能污染玩家存档 |
 | 从大厅开无尽隔离局 | GM `无尽/选择棋阵测试局`，或动作 `endless.enter` | GM 的 `arg0` 或动作的 `formation` 是 0 弩雨、1 炎环、2 守眼 |
 | 无尽当前阶段、背景时钟、开始或暂停 | 动作 `endless.state`、`endless.backdrop`；GM `无尽/开始迎战`、`无尽/暂停或继续` | `{}`。背景查询对应 `无尽/背景状态`。暂停是切换动作，先读阶段再用 |
 | 无尽领主换景和棋盘同步 | 从大厅执行 `无尽/选择棋阵测试局 0`，就绪后执行 `测试/无尽/endless.boss-reward`。编辑器要看逐帧画面时可直接执行 `无尽/换景连拍`，对应 `endless.crossing-capture` | 两个触发入口均无参数，每次都会在隔离局发放一次领主奖励。用 `无尽/背景状态` 查 `arena` 中的 `bossKills`、`stage`、`curtain`、`land` 和 `gridTo`。平时为 `idle`，主题 0 麦田、1 荒野、2 浅海。连拍另看 `captureDirectory` 与实际文件。结束用 `RevGame/返回主界面` |

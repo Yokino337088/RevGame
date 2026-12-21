@@ -600,6 +600,18 @@ namespace RevGame.Endless
             world.Query(0, 0, 2, 2, result);
             Check(result.Count == 2 && result[0] == 0 && result[1] == 1, "同桶占位只登记一次，保留槽顺序", passed);
 
+            // 同一轮攻击中击杀链表头，后续查询仍能看到尾部，不得为每次死亡重建全图。
+            long builds = world.SpatialBuilds;
+            var member = world.Horde[1];
+            member.hp = 0;
+            world.Horde[1] = member;
+            world.Query(0, 0, 2, 2, result);
+            Check(result.Count == 1 && result[0] == 0 && world.SpatialBuilds == builds, "死亡过滤不重建桶链", passed);
+            member.hp = 10;
+            world.Horde[1] = member;
+            world.Query(0, 0, 2, 2, result);
+            Check(result.Count == 2 && world.SpatialBuilds == builds + 1, "复活重新纳入索引", passed);
+
             // 两个槽在同一位置，桶链表顺序与原始槽序相反。另验开区间与已命中排除。
             var skip = new[] { 0 };
             Check(world.Nearest(Vector2.one, 1, result, skip, 0) == 0 &&

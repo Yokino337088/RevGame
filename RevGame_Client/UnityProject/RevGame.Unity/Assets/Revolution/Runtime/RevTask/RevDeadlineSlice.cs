@@ -3,6 +3,48 @@ using System.Diagnostics;
 
 namespace Revolution
 {
+    /// <summary>根据最近一批真实缺口，在后续空闲帧申请少量备用对象。只记数量，不持有资源或承诺交付。</summary>
+    public sealed class RevBurstReserve
+    {
+        /// <summary>最近发生缺口的显示帧。有效性由剩余数量指示。</summary>
+        private int _frame;
+        /// <summary>这一批仍可尝试的数量，归零后须等待下次真实需求。</summary>
+        public int Remaining { get; private set; }
+
+        /// <summary>同一帧累加缺口，新的一帧覆盖旧预测，避免连续忙帧积压。</summary>
+        public void Miss(int frame, int maximum)
+        {
+            if (_frame != frame)
+            {
+                Remaining = 0;
+                _frame = frame;
+            }
+            Remaining = (int)Math.Max(0L, Math.Min((long)maximum, Remaining + 1L));
+        }
+
+        /// <summary>仅在接下来的八帧内返回仍可填充的缺口，已有备用抵扣目标。切场、限额耗尽或过期时丢弃。</summary>
+        public int Demand(int frame, int ready, int capacity)
+        {
+            int age = unchecked(frame - _frame);
+            if (Remaining == 0 || age == 0)
+            {
+                return 0;
+            }
+            if (age < 0 || age > 8 || ready < 0 || ready >= capacity || ready >= Remaining)
+            {
+                Reset();
+                return 0;
+            }
+            return Math.Min(Remaining, capacity) - ready;
+        }
+
+        /// <summary>回池、暂停或取用失败时撤销预测。业务自行归还已经借到的对象。</summary>
+        public void Reset()
+        {
+            Remaining = 0;
+        }
+    }
+
     /// <summary>
     /// 一个有使用期限的准备任务。宿主持有业务游标，按最近使用时间先调用重要任务。
     /// 临近使用时只增加允许尝试的小块数，不增加整帧时间预算。到期未就绪仍由正式入口兜底。

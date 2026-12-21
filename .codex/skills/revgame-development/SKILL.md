@@ -29,6 +29,8 @@ description: 生成和替换 RevGame 晨光棋院风格的矢量 UI 素材、SVG
 
 ## 开发与验收入口
 
+无尽密集战斗先分开看[反馈环、短期备用与 HUD](../revolution-performance/references/ui-feedback.md#无尽齐射的当帧消费与短期备用)和[空间查询诊断](../revolution-performance/references/frame-budget.md#无尽战斗反馈快照)。不得延后正式回执或更改命中顺序。
+
 远征整队、无尽行军、九路试算与布阵预热先读[主线程动态预算与派发](../revolution-performance/references/frame-scheduling.md#自适应开窗与同帧派发)。核对 `GameBootstrap` 开窗和派发、流程层有效性检查、服务提交点与零额度回退。按[分片状态](../revolution-performance/references/frame-budget.md#区分申报与实际交付)区分等待、过期和补算。见 [CPU 实践](https://github.com/Yokino337088/RevGame/wiki/备战时先算什么，开战时怎样准时交付)。
 
 以仓库根 [AGENTS.md](../../../AGENTS.md) 为准。开工先查 [代码搜索库](references/code-knowledge.md) 定位符号、实际目录、GM 和 action，已知所有者时直接核对本地实现，需要追踪职责时再查 [项目地图](references/project-map.md)。依据 [项目规范知识库](references/policy-knowledge.md) 加载本次命中的规则。

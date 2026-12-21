@@ -83,10 +83,26 @@ namespace Revolution
                 {
                     throw new InvalidOperationException("异常派发未释放");
                 }
+                // 峰值只影响随后八帧。已有备用抵扣实际需求，换帧不能累计旧债。
+                var reserve = new RevBurstReserve();
+                reserve.Miss(20, 2);
+                reserve.Miss(20, 2);
+                reserve.Miss(20, 2);
+                if (reserve.Demand(20, 0, 8) != 0 || reserve.Demand(21, 1, 8) != 1 ||
+                    reserve.Demand(28, 0, 1) != 1 || reserve.Demand(29, 0, 8) != 0)
+                {
+                    throw new InvalidOperationException("同帧抢占、备用上限或过期处理异常");
+                }
+                reserve.Miss(30, 4);
+                reserve.Reset();
+                if (reserve.Demand(31, 0, 4) != 0)
+                {
+                    throw new InvalidOperationException("换局后仍有备用请求");
+                }
                 // GM 序列化器只直接展开字典；匿名属性交给 JsonUtility 会丢失回执。
                 return new System.Collections.Generic.Dictionary<string, object>
                 {
-                    ["passed"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
+                    ["passed"] = true, ["reserve"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
                 };
             }
             finally

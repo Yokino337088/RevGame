@@ -12,7 +12,7 @@ namespace RevGame.Endless
     {
         /// <summary>位置组件，单位为棋格；槽位复用时必须由创建入口覆盖。</summary>
         public readonly Vector2[] Positions;
-        /// <summary>只有跨桶、增删、存活变化或整体清空才要求重建桶链。</summary>
+        /// <summary>活敌加入、跨桶或整体清空要求重建。死亡只需查询时剔除。</summary>
         internal int BucketVersion { get; private set; }
         /// <summary>生命组件。x为当前生命，y为上限，伤害只由无尽服务提交。</summary>
         private readonly Vector2[] _health;
@@ -102,10 +102,11 @@ namespace RevGame.Endless
             set
             {
                 bool activationChanged = _state[slot].active != value.active;
-                // 索引只依赖桶归属与存活集合，精确命中始终读取最新坐标。保留原位置版本供外部观察。
-                if (activationChanged || (_health[slot].x > 0) != (value.hp > 0) ||
+                // 旧链可以暂留死亡槽，所有内外场查询都经 AddCandidate 复核存活。
+                // 复活、复用空槽或活敌跨桶必须重建，否则新位置可能查不到。精确坐标仍每次写回。
+                if (value.active && value.hp > 0 && (activationChanged || !(_health[slot].x > 0) ||
                     (Positions[slot].x != value.x && Mathf.FloorToInt(Positions[slot].x) != Mathf.FloorToInt(value.x)) ||
-                    (Positions[slot].y != value.y && Mathf.FloorToInt(Positions[slot].y) != Mathf.FloorToInt(value.y)))
+                    (Positions[slot].y != value.y && Mathf.FloorToInt(Positions[slot].y) != Mathf.FloorToInt(value.y))))
                 {
                     BucketVersion++;
                 }

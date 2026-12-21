@@ -59,3 +59,9 @@ SimulateFixedStep();
 - RevGame 的 `性能/分片状态` 无参数。读取可能早于派发，`frame/steps/spentMs` 是查询时刻。`dispatchFrame` 对应 `LastDispatch`，派发字段缺席表示尚无完整样本。按同一个派发帧核对 `offered`、`dispatchSteps`、`dispatchMs`、`limitMs`、`peakBlockMs`、`overruns`。步数含直接领取，申请数只计队列。超支可发生在局部上限或实时窗口，不能只和整帧上限比。
 - `invalidated` 高先查切场和输入变化。`missed` 和 `longestWait` 高查停工、紧急档、同帧先占与成本估值。`Deferred` 只代表成本预测拒绝，不能和空等数相加。快照不累计历史，跨窗口比较用同一局、同一固定步范围的业务计数差值。
 - 远征 `formationPartial` 是 `formationUsed` 中仍须补尾的次数，`formationExpired` 查过期。无尽 `marchUsed` 加 `marchImmediate` 是实际交付的槽数，`marchRejected` 另列。编辑器围棋 `searchWidth` 是当前分块点数，`lastSearchNeededTail` 也包括没有提前启动的同步搜索。核对预告、命中与实际提交时间，再对照总 CPU、渲染提交、分配和温度。
+
+## 无尽战斗反馈快照
+
+明确委托实局复验时，先核对注册。`测试/无尽/endless.feedback` 无参数，`sampleFrame` 是查询时刻，`arena.feedbackFrame` 是最近完成三类读取的帧。比较根级 deathWritten、impactWritten、damageWritten 与 arena 下对应 Read 序号，结合固定步与查询先后判断。deathPeak、impactPeak、damagePeak 是读前最大序号差，ringOverwritten 是超出环容量的序号数，textPeak 是旧文字队列的峰值。refilled 是额外补入数，不等于复用收益。顶层 labelFormats 是本面板三个标签格式化总数，缺面板不能当零。
+
+`测试/无尽/endless.ecs-rules` 无参数。死亡槽允许暂留旧桶链，内外场候选都必须检查 `IsAlive`，复活、新活槽、跨桶、清空重建，不能遗漏链表头后的存活成员。对照相同输入下 spatialBuilds、候选扫描量、受击顺序和战果。隔离场景清理后在编辑器读 `性能/分片状态` 的 volleyHeld。

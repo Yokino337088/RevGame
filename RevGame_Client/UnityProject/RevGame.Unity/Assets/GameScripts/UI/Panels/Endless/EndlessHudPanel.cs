@@ -144,6 +144,16 @@ namespace RevGame.Endless
         private (int wave, int heart, int seconds, int kills)? _statusStamp;
         /// <summary>保存已显示棋心，供无尽界面读取。</summary>
         private float _shownHeart = -1;
+        /// <summary>领主名称只依赖章节与破阵状态，离场后清空。</summary>
+        private (int chapter, bool broken)? _bossLabelStamp;
+        /// <summary>只在阶段或可见倒计时变化时重建开战文字。</summary>
+        private (bool timed, int seconds)? _startLabelStamp;
+        /// <summary>等级标签第一次显示也要写入，独立于升级动画的判定。</summary>
+        private int? _levelStamp;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>当前租期已实际格式化的领主、等级和开战标签总次数。</summary>
+        public int LabelFormats { get; private set; }
+#endif
         /// <summary>保存已显示提示，供无尽界面读取。</summary>
         private string _shownTip = "";
         /// <summary>三条进度条各自的缓动；新目标到来先停旧的，不叠加。</summary>
@@ -397,7 +407,19 @@ namespace RevGame.Endless
             if (boss != null)
             {
                 TweenBar(ref _bossTween, _bossFill, boss.Piece.HpRatio, ClearBossTween);
-                Set(_bossName, boss.BrokenUntil > run.seconds ? "领主破阵！快打" : "第" + boss.BossChapter + "章领主");
+                var label = (chapter: boss.BossChapter, broken: boss.BrokenUntil > run.seconds);
+                if (_bossLabelStamp != label)
+                {
+                    Set(_bossName, label.broken ? "领主破阵！快打" : "第" + label.chapter + "章领主");
+                    _bossLabelStamp = label;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                    LabelFormats++;
+#endif
+                }
+            }
+            else
+            {
+                _bossLabelStamp = null;
             }
         }
         /// <summary>刷新底部手牌、等级、经验条和开战按钮。按服务的选中序号交接金边，空槽直接隐藏。</summary>
@@ -433,7 +455,14 @@ namespace RevGame.Endless
             }
             _shownCards = run.hand.Count;
             _shownPlaySerial = Service.CardPlaySerial;
-            Set(_level, "Lv " + run.level);
+            if (_levelStamp != run.level)
+            {
+                Set(_level, "Lv " + run.level);
+                _levelStamp = run.level;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                LabelFormats++;
+#endif
+            }
             if (_shownLevel > 0 && run.level > _shownLevel)
             {
                 Punch(_levelRect, .18f);
@@ -452,7 +481,20 @@ namespace RevGame.Endless
             _startShown = arranging;
             if (arranging)
             {
-                Set(_startLabel, run.phase == EndlessPhase.Formation ? "开战 · " + Mathf.CeilToInt(run.formationLeft) + "秒后自动" : "立即开战");
+                bool timed = run.phase == EndlessPhase.Formation;
+                int seconds = timed ? Mathf.CeilToInt(run.formationLeft) : 0;
+                if (_startLabelStamp != (timed, seconds))
+                {
+                    Set(_startLabel, timed ? "开战 · " + seconds + "秒后自动" : "立即开战");
+                    _startLabelStamp = (timed, seconds);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                    LabelFormats++;
+#endif
+                }
+            }
+            else
+            {
+                _startLabelStamp = null;
             }
         }
         /// <summary>显示棋盘操作提示及自动存档失败。暂停和结算界面自行显示保存状态。</summary>
@@ -1035,6 +1077,12 @@ namespace RevGame.Endless
             _shownLevel = _shownKills = 0;
             _shownCards = -1;
             _statusStamp = null;
+            _bossLabelStamp = null;
+            _startLabelStamp = null;
+            _levelStamp = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            LabelFormats = 0;
+#endif
             _shownHeart = -1;
             _shownTip = "";
             _heartTween?.Kill(false);

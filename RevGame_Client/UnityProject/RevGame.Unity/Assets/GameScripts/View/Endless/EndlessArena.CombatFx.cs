@@ -132,6 +132,117 @@ namespace RevGame.Endless
         private int _launchCount;
 #endif
 
+        /// <summary>只持有本场地的补充任务，独立于首击准备与真实反馈。退场不跨租期执行。</summary>
+        private BurstRefill _refill;
+
+        /// <summary>只在实际借用出现缺口后补充少量隐藏对象，不读取或改写战斗事件。</summary>
+        private sealed class BurstRefill : IRevFrameWork
+        {
+            /// <summary>场地独占任务，调度器只暂存当帧引用。</summary>
+            private readonly EndlessArena _owner;
+            /// <summary>缓存检查方法，申报时不捕获场地闭包。</summary>
+            private readonly System.Func<bool> _valid;
+            /// <summary>取用与隐藏合成一个不可分步骤，独立估算耗时。</summary>
+            private readonly RevSliceCost _cost = new RevSliceCost();
+            /// <summary>报名时的特效生命周期。</summary>
+            private int _generation;
+            /// <summary>仅记最近八帧以内的缺口，最多四份。</summary>
+            internal readonly RevBurstReserve Demand = new RevBurstReserve();
+            /// <summary>本局真正放入备用池的额外对象数。</summary>
+            internal int Filled;
+
+            /// <summary>每次进入场地创建一次，离场释放。</summary>
+            internal BurstRefill(EndlessArena owner)
+            {
+                _owner = owner;
+                _valid = Valid;
+            }
+
+            /// <summary>只使用原有容量，已播放和正在异步借用的数量也占预算。</summary>
+            private int Missing(EndlessRun run)
+            {
+                int limit = Mathf.Min(_owner._warmEffectCount, OrdinaryProjectileCapacity(run.lowEffects));
+                for (int i = 0; i < _owner._activeFx.Length; i++)
+                {
+                    limit -= _owner._activeFx[i].Count + _owner._pendingFx[i];
+                }
+                return Demand.Demand(Time.frameCount, _owner._standbyCount, limit);
+            }
+
+            /// <summary>本帧仍在发射时不抢占创建时间，首击交接完成后才允许低优先级补充。</summary>
+            internal void Offer(EndlessRun run)
+            {
+                if (Demand.Remaining == 0)
+                {
+                    return;
+                }
+                if (_owner._referenceFx || run.phase != EndlessPhase.Fighting || _owner._firstTarget > 0)
+                {
+                    Demand.Reset();
+                    return;
+                }
+                int left = Missing(run);
+                if (left > 0)
+                {
+                    _generation = _owner._fxGeneration;
+                    RevFrameScheduler.Shared.Offer(Time.frameCount, this, _cost, RevFramePriority.Speculative, 8, left, 1, .18, _valid);
+                }
+            }
+
+            /// <summary>派发时再次确认场地、阶段、画质上限与当前备用量。暂停后不延续预测。</summary>
+            private bool Valid()
+            {
+                var run = RevServices.Get<EndlessService>()?.Run;
+                if (_owner == null || !_owner._active || !_owner._fxBegun || !_owner.isActiveAndEnabled ||
+                    _owner._fxGeneration != _generation || _owner._referenceFx || run?.phase != EndlessPhase.Fighting ||
+                    RevServices.Get<RevGame.Flow.GameFlow>()?.IsGameplayBlocked != false || RevUI.Get<EndlessHudPanel>()?.LandscapeBusy == true)
+                {
+                    Demand.Reset();
+                    return false;
+                }
+                return Missing(run) > 0;
+            }
+
+            /// <summary>只借已加载资源。接管失败当场归还，准备失败不触发加载，不补播旧攻击。</summary>
+            public bool Step()
+            {
+                if (GamePoolRequests.TryGetReady<BattleEffectView>(out var item, _owner._fxRoot) && item != null)
+                {
+                    if (_owner.KeepEffect(item))
+                    {
+                        Filled++;
+                        return true;
+                    }
+                    RevPool.Return(item, 0);
+                }
+                Demand.Reset();
+                return true;
+            }
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本局死亡、攻击与受击在原消费点前的最大序号差。</summary>
+        private int _deathPeak;
+        /// <summary>攻击环在读取前观察到的最大批量。</summary>
+        private int _impactPeak;
+        /// <summary>受击环在读取前观察到的最大批量，包含静音消费。</summary>
+        private int _damagePeak;
+        /// <summary>最近完成三类回执读取的显示帧，负数表示本局尚未消费。</summary>
+        private int _feedbackFrame;
+        /// <summary>本局超过环容量的序号数，含主动静音之前的输入。</summary>
+        private long _ringOverwritten;
+        /// <summary>原文字合并表在挑选显示项之前的最大长度。</summary>
+        private int _textPeak;
+
+        /// <summary>只读观察环中本批新消息，不移动消费位置。序号回退视为换局。</summary>
+        private void ObserveRing(int latest, int read, int capacity, ref int peak)
+        {
+            int incoming = Mathf.Max(0, latest - read);
+            peak = Mathf.Max(peak, incoming);
+            _ringOverwritten += Mathf.Max(0, incoming - capacity);
+        }
+#endif
+
         /// <summary>同一场景内接回已播完的原实例，保留父级和资源租约。容量不足时照常交回 RevPool。</summary>
         private bool KeepEffect(BattleEffectView effect)
         {
@@ -191,6 +302,7 @@ namespace RevGame.Endless
             _referenceFx = reference;
             if (reference)
             {
+                _refill?.Demand.Reset();
                 ReleaseStandby();
             }
         }
@@ -557,6 +669,12 @@ namespace RevGame.Endless
             }
             _fxGeneration++;
             _fxBegun = true;
+            _refill = new BurstRefill(this);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _deathPeak = _impactPeak = _damagePeak = _textPeak = 0;
+            _ringOverwritten = 0;
+            _feedbackFrame = -1;
+#endif
             BeginGuard(service);
             // 从当前序号开始读：读档恢复时不补播存档前的旧回执。
             _impactRead = service.ImpactSerial;
@@ -570,13 +688,20 @@ namespace RevGame.Endless
         /// <summary>每帧入口第一段：读死亡回执。必须在 SyncPieces 之前，否则棋子会先被当成“普通移除”收走。</summary>
         private void ReadDeaths(EndlessService service)
         {
-            EndlessHordeComponents horde = RevServices.GetRequired<EndlessService>().Horde;
             int latest = service.DeathSerial;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            ObserveRing(latest, _deathRead, service.DeathReceipts.Length, ref _deathPeak);
+#endif
+            if (latest == _deathRead)
+            {
+                return;
+            }
             if (latest < _deathRead)
             {
                 // 服务重新开局会把序号清零；旧读数比它大时直接对齐，否则会一直“等”到序号追上来。
                 _deathRead = latest;
             }
+            EndlessHordeComponents horde = service.Horde;
             int first = Mathf.Max(_deathRead + 1, latest - service.DeathReceipts.Length + 1);
             for (int serial = first; serial <= latest; serial++)
             {
@@ -608,7 +733,18 @@ namespace RevGame.Endless
 #endif
             ReadImpacts(service);
             ReadDamage(service);
-            FlushDamageTexts(run);
+            // 即使本帧没有新伤害也要继续按原节奏清理和显示旧文字。
+            if (_pendingTexts.Count > 0)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                _textPeak = Mathf.Max(_textPeak, _pendingTexts.Count);
+#endif
+                FlushDamageTexts(run);
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _feedbackFrame = Time.frameCount;
+#endif
+            _refill?.Offer(run);
         }
 
         /// <summary>范围特效逐帧推进；放在 LateUpdate，保证本帧新出的特效也能立刻画出第一帧。</summary>
@@ -638,6 +774,9 @@ namespace RevGame.Endless
         private void ReadImpacts(EndlessService service)
         {
             int latest = service.ImpactSerial;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            ObserveRing(latest, _impactRead, service.Impacts.Length, ref _impactPeak);
+#endif
             if (latest < _impactRead)
             {
                 // 服务重新开局会把序号清零；旧读数比它大时直接对齐，否则会一直“等”到序号追上来。
@@ -861,6 +1000,9 @@ namespace RevGame.Endless
         private void ReadDamage(EndlessService service)
         {
             int latest = service.DamageSerial;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            ObserveRing(latest, _damageRead, service.DamageReceipts.Length, ref _damagePeak);
+#endif
             if (!RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Damage))
             {
                 // 关闭时也消费序号，重开不补播旧伤害。
@@ -872,6 +1014,10 @@ namespace RevGame.Endless
             {
                 // 服务重新开局会把序号清零；旧读数比它大时直接对齐，否则会一直“等”到序号追上来。
                 _damageRead = latest;
+            }
+            if (latest == _damageRead)
+            {
+                return;
             }
             int first = Mathf.Max(_damageRead + 1, latest - service.DamageReceipts.Length + 1);
             float now = Time.time;
@@ -1030,6 +1176,11 @@ namespace RevGame.Endless
             }
             else if (GamePoolRequests.TryGetReady<BattleEffectView>(out ready, _fxRoot))
             {
+                // 只记真实同步缺口，冷加载不产生额外的准备请求。
+                if (!_referenceFx)
+                {
+                    _refill?.Demand.Miss(Time.frameCount, 4);
+                }
                 PresentFx(ready, request, generation);
             }
             else
@@ -1465,6 +1616,9 @@ namespace RevGame.Endless
                 ["openingTotalMs"] = _openingBudget.TotalMs, ["openingPeakMs"] = _openingBudget.PeakMs,
                 ["volleyShared"] = _flights.Shared, ["standbyCount"] = _standbyCount,
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                ["feedbackFrame"] = _feedbackFrame, ["deathRead"] = _deathRead, ["impactRead"] = _impactRead, ["damageRead"] = _damageRead,
+                ["deathPeak"] = _deathPeak, ["impactPeak"] = _impactPeak, ["damagePeak"] = _damagePeak,
+                ["textPeak"] = _textPeak, ["ringOverwritten"] = _ringOverwritten, ["refilled"] = _refill?.Filled ?? 0,
                 ["standbyHits"] = _standbyHits, ["launchCount"] = _launchCount,
                 ["launchMs"] = _launchTicks * 1000d / System.Diagnostics.Stopwatch.Frequency,
 #endif
@@ -1493,6 +1647,8 @@ namespace RevGame.Endless
         {
             _fxGeneration++;
             _fxBegun = false;
+            _refill?.Demand.Reset();
+            _refill = null;
             _readingVolley = false;
             _flights.Clear();
             _previewFlights.Clear();
