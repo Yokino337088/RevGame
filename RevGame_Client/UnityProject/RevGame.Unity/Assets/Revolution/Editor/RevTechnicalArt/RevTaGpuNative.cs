@@ -10,6 +10,79 @@ using UnityEngine.Rendering;
 
 namespace Revolution.Editor
 {
+    /// <summary>复用技术美术工具的原生查询，提供按实际场景渲染器分组的独立批次测量。</summary>
+    internal sealed class RevEditorBatchTimer : RevGpuBatchTimer
+    {
+        /// <summary>插件的渲染线程回调。</summary>
+        private IntPtr _callback;
+        /// <summary>零表示没有等待中的工单。</summary>
+        private int _ticket;
+        /// <summary>单次查询的最长等待期限。</summary>
+        private double _deadline;
+
+        /// <summary>编辑器加载时注册工厂，无需玩家包依赖原生插件。</summary>
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void Install()
+        {
+            Create = () => new RevEditorBatchTimer();
+        }
+
+        /// <summary>调用者已设置好目标和矩阵，仅给绘制部分插入时间戳。</summary>
+        public override void Submit(RenderTexture target, CommandBuffer commands, Action draw)
+        {
+            if (_ticket != 0 || target == null || commands == null || draw == null)
+            {
+                throw new InvalidOperationException("已有待处理查询或绘制输入无效");
+            }
+            if (!RevTaGpuNative.TryOpen(out _callback, out string reason))
+            {
+                throw new InvalidOperationException(reason);
+            }
+            _ticket = RevTaGpuNative.RevTaGpuCreate(target.GetNativeTexturePtr());
+            if (_ticket <= 0)
+            {
+                _ticket = 0;
+                throw new InvalidOperationException("时间戳工单创建失败");
+            }
+            commands.IssuePluginEvent(_callback, RevTaGpuNative.BeginId(_ticket));
+            draw();
+            commands.IssuePluginEvent(_callback, RevTaGpuNative.EndId(_ticket));
+            Graphics.ExecuteCommandBuffer(commands);
+            _deadline = Time.realtimeSinceStartupAsDouble + 5;
+        }
+
+        /// <summary>等待 GPU 完成，拒绝无效频率、空读数或超时。</summary>
+        public override bool Read(out double milliseconds)
+        {
+            if (_ticket == 0)
+            {
+                throw new InvalidOperationException("没有待处理查询");
+            }
+            int status = RevTaGpuNative.RevTaGpuRead(_ticket, out milliseconds);
+            if (status == 0 && Time.realtimeSinceStartupAsDouble < _deadline)
+            {
+                RevTaGpuNative.Poll(_callback, _ticket);
+                return false;
+            }
+            Dispose();
+            if (status <= 0 || !(milliseconds > 0) || double.IsInfinity(milliseconds))
+            {
+                throw new InvalidOperationException("GPU 时间戳无效或超时，状态 " + status);
+            }
+            return true;
+        }
+
+        /// <summary>可以反复释放，原生端按已发出的渲染事件收尾。</summary>
+        public override void Dispose()
+        {
+            if (_ticket > 0)
+            {
+                RevTaGpuNative.RevTaGpuClose(_ticket);
+                _ticket = 0;
+            }
+        }
+    }
+
     /// <summary>限制原生 D3D11 计时入口到 Windows x64 编辑器，不向 Player 编入此程序集。</summary>
     internal static class RevTaGpuNative
     {

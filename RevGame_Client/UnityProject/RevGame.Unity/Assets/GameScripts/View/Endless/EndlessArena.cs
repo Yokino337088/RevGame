@@ -623,6 +623,9 @@ namespace RevGame.Endless
             UpdateCombatFx(service, hordeChanged, hordeBlend);
             UpdateHordeAndSupportEffects(service, atlasReady, hordeChanged, hordeBlend, sampling);
 #if UNITY_EDITOR
+            PumpRenderProbe();
+#endif
+#if UNITY_EDITOR
             if (sampling)
             {
                 SampleLocalEffects();
@@ -1053,6 +1056,11 @@ namespace RevGame.Endless
                 _gcRecorder.Dispose();
             }
             ReleaseBossFx();
+#if UNITY_EDITOR
+            _renderProbe?.Dispose();
+            _renderProbe = null;
+            ProbeResult = null;
+#endif
             ReleaseCombatFx();
             ReleaseFeel();
             ReleaseGuard();

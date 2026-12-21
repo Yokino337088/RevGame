@@ -24,6 +24,232 @@ namespace RevGame.Endless
     /// <summary>本部分集中实现无尽模式场地中的手感相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessArena
     {
+#if UNITY_EDITOR
+        /// <summary>仅用于隔离场景的四组实际渲染器重绘，不改主相机、模型或表现开关。</summary>
+        private sealed class RenderProbe : System.IDisposable
+        {
+            /// <summary>一组连续重复四次，降低短批次计时量化误差。</summary>
+            private const int Copies = 4;
+            /// <summary>预热后每组有效样本数。</summary>
+            private const int Samples = 24;
+            /// <summary>同一帧中的正式渲染器，保持共享材质和实例属性块。</summary>
+            private readonly MeshRenderer[] _layers;
+            /// <summary>诊断结果的稳定分组名称。</summary>
+            private readonly string[] _names = { "aura", "shields", "horde", "bars", "combined" };
+            /// <summary>每一组的独立时间样本。</summary>
+            private readonly double[][] _times = new double[5][];
+            /// <summary>原场景相机提供投影与尺寸。</summary>
+            private readonly Camera _camera;
+            /// <summary>自有离屏靶，退出时释放。</summary>
+            private readonly RenderTexture _target;
+            /// <summary>只在当前批次使用的绘制命令。</summary>
+            private readonly UnityEngine.Rendering.CommandBuffer _commands;
+            /// <summary>仅允许一个在途时间戳。</summary>
+            private readonly RevGpuBatchTimer _timer;
+            /// <summary>当前轮次，前四轮预热。</summary>
+            private int _round = -4;
+            /// <summary>轮转组号，避免单组连续跑完后才切下一组。</summary>
+            private int _group;
+            /// <summary>等待上次实际提交完成。</summary>
+            private bool _pending;
+
+            /// <summary>先核对所有图层都已交付，避免缺图时量到空批。</summary>
+            internal RenderProbe(EndlessArena arena)
+            {
+                _camera = Camera.main;
+                _layers = new[] { arena.auraRenderer, arena.shieldOrbitRenderer, arena.hordeRenderer, arena.hpBarRenderer };
+                foreach (var layer in _layers)
+                {
+                    if (!layer.enabled || !layer.gameObject.activeInHierarchy || layer.sharedMaterial == null || layer.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0) == 0)
+                    {
+                        throw new System.InvalidOperationException("图层尚未就绪 " + layer.name);
+                    }
+                }
+                for (int i = 0; i < _times.Length; i++)
+                {
+                    _times[i] = new double[Samples];
+                }
+                _timer = RevGpuBatchTimer.Create();
+                _target = new RenderTexture(_camera.pixelWidth, _camera.pixelHeight, 24, RenderTextureFormat.ARGB32);
+                if (!_target.Create())
+                {
+                    Object.Destroy(_target);
+                    throw new System.InvalidOperationException("无法创建独立采样目标");
+                }
+                _commands = new UnityEngine.Rendering.CommandBuffer { name = "无尽分层GPU采样" };
+            }
+
+            /// <summary>一次只读一个已完成批次。相机矩阵和清屏都在起始时间戳之前提交。</summary>
+            internal bool Pump(Dictionary<string, object> result)
+            {
+                if (_pending)
+                {
+                    if (!_timer.Read(out double elapsed))
+                    {
+                        return false;
+                    }
+                    if (_round >= 0)
+                    {
+                        _times[_group][_round] = elapsed / Copies;
+                    }
+                    if (++_group == _times.Length)
+                    {
+                        _group = 0;
+                        if (++_round == Samples)
+                        {
+                            for (int i = 0; i < _times.Length; i++)
+                            {
+                                System.Array.Sort(_times[i]);
+                                result[_names[i]] = new Dictionary<string, object>
+                                {
+                                    ["samples"] = Samples, ["p50Ms"] = _times[i][11], ["p95Ms"] = _times[i][22]
+                                };
+                            }
+                            // 计时结束后读回组合结果，拦截空目标。颜色覆盖不等于片元执行次数。
+                            var old = RenderTexture.active;
+                            var readback = new Texture2D(_target.width, _target.height, TextureFormat.RGBA32, false);
+                            try
+                            {
+                                RenderTexture.active = _target;
+                                readback.ReadPixels(new Rect(0, 0, _target.width, _target.height), 0, 0, false);
+                                int pixels = 0;
+                                foreach (var pixel in readback.GetPixels32())
+                                {
+                                    if (pixel.a != 0)
+                                    {
+                                        pixels++;
+                                    }
+                                }
+                                result["coveredPixels"] = pixels;
+                                // 留一张固定相位的组合图，供同工程对照。文件名不接收外部路径。
+                                string folder = System.IO.Path.GetFullPath("../../../.codex/work");
+                                System.IO.Directory.CreateDirectory(folder);
+                                string file = System.IO.Path.Combine(folder, "gpu-layers-" + System.Guid.NewGuid().ToString("N") + ".png");
+                                System.IO.File.WriteAllBytes(file, readback.EncodeToPNG());
+                                result["image"] = file;
+                                if (pixels == 0)
+                                {
+                                    throw new System.InvalidOperationException("组合批次没有实际颜色覆盖");
+                                }
+                            }
+                            finally
+                            {
+                                RenderTexture.active = old;
+                                Object.Destroy(readback);
+                            }
+                            return true;
+                        }
+                    }
+                }
+                _commands.Clear();
+                _commands.SetRenderTarget(_target);
+                _commands.SetViewport(new Rect(0, 0, _target.width, _target.height));
+                _commands.ClearRenderTarget(true, true, Color.clear);
+                _commands.SetViewProjectionMatrices(_camera.worldToCameraMatrix, GL.GetGPUProjectionMatrix(_camera.projectionMatrix, true));
+                // 在同一批次的命令里锁定材质时间，离屏结束后恢复当前引擎值。
+                _commands.SetGlobalVector("_Time", new Vector4(.0625f, 1.25f, 2.5f, 3.75f));
+                _timer.Submit(_target, _commands, Draw);
+                _pending = true;
+                return false;
+            }
+
+            /// <summary>分层或组合提交，只测实际网格的第一个绘制通道。</summary>
+            private void Draw()
+            {
+                for (int copy = 0; copy < Copies; copy++)
+                {
+                    for (int i = 0; i < _layers.Length; i++)
+                    {
+                        if (_group == i || _group == _layers.Length)
+                        {
+                            _commands.DrawRenderer(_layers[i], _layers[i].sharedMaterial, 0, 0);
+                        }
+                    }
+                }
+                _commands.SetGlobalVector("_Time", Shader.GetGlobalVector("_Time"));
+            }
+
+            /// <summary>正常完成、取消、离场和异常共用同一释放顺序。</summary>
+            public void Dispose()
+            {
+                _timer.Dispose();
+                _commands.Release();
+                _target.Release();
+                Object.Destroy(_target);
+            }
+        }
+
+        /// <summary>当前隔离局的计时器，离场显式释放。</summary>
+        private RenderProbe _renderProbe;
+        /// <summary>最近一次采样的结果与有效性。</summary>
+        public Dictionary<string, object> ProbeResult { get; private set; }
+
+        /// <summary>隔离场地就绪后由 GM 启动，连续轮转四个图层及组合批次。</summary>
+        public object StartRenderProbe(EndlessService service)
+        {
+            if (!service.Isolated || _renderProbe != null || AuraCount != 24 || ShieldOrbitCount != 12 ||
+                _hordeQuadCount != 480 || HordeBarCount != 480 || RevGpuBatchTimer.Create == null)
+            {
+                throw new System.InvalidOperationException($"请先完成隔离造局，剑气 {AuraCount} 盾 {ShieldOrbitCount} 敌 {_hordeQuadCount} 血条 {HordeBarCount}");
+            }
+            ProbeResult = new Dictionary<string, object>
+            {
+                ["done"] = false, ["width"] = Camera.main.pixelWidth, ["height"] = Camera.main.pixelHeight,
+                ["auraCount"] = AuraCount, ["shieldCount"] = ShieldOrbitCount, ["enemies"] = _hordeQuadCount,
+                ["barCount"] = HordeBarCount, ["gpu"] = SystemInfo.graphicsDeviceName
+            };
+            // 以屏幕采样格中心估计剑气圆重叠层数，不把它计作驱动片元数。
+            int[] heat = new int[32 * 18];
+            int peak = 0;
+            var camera = Camera.main;
+            for (int i = 0; i < service.Units.Count; i++)
+            {
+                var unit = service.Units[i];
+                if (!EndlessService.HasAura(unit))
+                {
+                    continue;
+                }
+                Vector2 center = VisualCenter(unit.Piece);
+                float radius = service.AuraRadius(unit.Piece) / AuraRingRatio;
+                for (int cell = 0; cell < heat.Length; cell++)
+                {
+                    Vector2 point = camera.ViewportToWorldPoint(new Vector3((cell % 32 + .5f) / 32, (cell / 32 + .5f) / 18, -.4f - camera.transform.position.z));
+                    if ((point - center).sqrMagnitude <= radius * radius)
+                    {
+                        peak = Mathf.Max(peak, ++heat[cell]);
+                    }
+                }
+            }
+            ProbeResult["auraPeak"] = peak;
+            ProbeResult["auraGrid"] = heat;
+            _renderProbe = new RenderProbe(this);
+            return ProbeResult;
+        }
+
+        /// <summary>主相机仍正常显示。异常写回诊断并立即结束，不影响本局 Update。</summary>
+        private void PumpRenderProbe()
+        {
+            if (_renderProbe == null)
+            {
+                return;
+            }
+            try
+            {
+                if (!_renderProbe.Pump(ProbeResult))
+                {
+                    return;
+                }
+            }
+            catch (System.Exception error)
+            {
+                ProbeResult["error"] = error.Message;
+            }
+            _renderProbe.Dispose();
+            _renderProbe = null;
+            ProbeResult["done"] = true;
+        }
+#endif
+
         /// <summary>保存光环渲染器，供无尽场地表现读取。</summary>
         [Tooltip("近战剑气批量网格，材质 RevGame/Endless/SwordAura，由无尽资产生成器装配。")]
         [SerializeField] private MeshRenderer auraRenderer;

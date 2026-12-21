@@ -9,6 +9,52 @@ namespace RevGame.Endless
     /// <summary>仅开发环境的无尽升级/耐久夹具，使用隔离状态和真实服务入口，不访问玩家存档。</summary>
     public sealed partial class EndlessService
     {
+#if UNITY_EDITOR
+        /// <summary>只在刚进入的隔离布阵局构建密集渲染负载。固定在布阵期，不提交攻击，离场丢弃场景。</summary>
+        public void PrepareRenderLoad()
+        {
+            if (!Isolated || Run == null || Run.phase != EndlessPhase.Formation || Horde.Length < 480)
+            {
+                throw new InvalidOperationException("需要可容纳480敌人的隔离布阵局");
+            }
+            foreach (EndlessUnit unit in Units)
+            {
+                Board.Remove(unit.Piece);
+            }
+            Units.Clear();
+            Horde.Clear();
+            Run.formationLeft = 3600;
+            Run.boonAura = .5f;
+            // 六行密集驻场，四列三星剑士和两列盾战，避开棋心。
+            for (int y = 1; y <= 6; y++)
+            {
+                for (int x = 1; x <= 7; x++)
+                {
+                    if (x == 4)
+                    {
+                        continue;
+                    }
+                    var unit = AddPlayer(x == 1 || x == 7 ? PieceKind.Shield : PieceKind.Swordman, x, y, false);
+                    if (unit == null || !unit.Piece.UpgradeInPlace() || !unit.Piece.UpgradeInPlace())
+                    {
+                        throw new InvalidOperationException("固定棋阵升级失败");
+                    }
+                }
+            }
+            // 两侧各八条队列，多名敌人在同一路重叠，受伤血条也参与正式绘制。
+            for (int i = 0; i < 480; i++)
+            {
+                int gate = i % 2;
+                float offset = .35f + (i / 16) * .05f;
+                Horde[i] = new EndlessHorde
+                {
+                    active = true, id = Run.nextId++, gate = gate, x = gate == 0 ? -offset : 8 + offset,
+                    y = (i / 2) % 8, hp = 60, maxHp = 100
+                };
+            }
+        }
+#endif
+
         /// <summary>
         /// 可复现拖牌美术夹具：仅隔离局开放，经既有出生入口建立两枚同名和法师/刺客。
         /// 两枚弓手都未满星，手牌第一槽固定同名；测试仍走EventSystem拖曳与正式服务提交。

@@ -9,6 +9,22 @@ using UnityEngine;
 
 namespace Revolution
 {
+#if UNITY_EDITOR
+    /// <summary>编辑器为隔离场景提供同一套 GPU 时间戳。调用者持有离屏目标和绘制命令，完成后必须释放查询。</summary>
+    public abstract class RevGpuBatchTimer : IDisposable
+    {
+        /// <summary>由编辑器模块在加载时安装工厂，未安装表示平台不支持。</summary>
+        public static Func<RevGpuBatchTimer> Create;
+
+        /// <summary>围住指定的离屏绘制并提交命令，下一批必须等前一批完成。</summary>
+        public abstract void Submit(RenderTexture target, UnityEngine.Rendering.CommandBuffer commands, Action draw);
+        /// <summary>非阻塞轮询，返回真时毫秒数有效，失败抛出原因。</summary>
+        public abstract bool Read(out double milliseconds);
+        /// <summary>正常、异常和取消时释放当前原生查询。</summary>
+        public abstract void Dispose();
+    }
+#endif
+
     /// <summary>在短窗内申请并去重 Unity FrameTimingManager 数据，独立于业务帧归因。</summary>
     internal sealed class RevFrameBudgetNative
     {

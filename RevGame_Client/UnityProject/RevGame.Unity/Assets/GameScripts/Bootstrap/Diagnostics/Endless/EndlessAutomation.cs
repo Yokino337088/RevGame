@@ -30,6 +30,18 @@ namespace RevGame.Endless
         /// <summary>启动时登记无尽入口、暂停界面查询、隔离震屏开关及规则检查。退出时统一注销。</summary>
         public static void Register()
         {
+#if UNITY_EDITOR
+            // 真实场地中仅隔离局允许替换棋阵。结束走无尽返回大厅，场地释放时清理探针。
+            RevGM.Register("性能/无尽渲染造局", "隔离布阵局建立二十四道三星剑气、十二盾与四百八十敌", _ =>
+            {
+                Service.PrepareRenderLoad();
+                return "ready";
+            });
+            RevGM.Register("性能/无尽渲染采样", "按实际场景网格轮转测量五组 GPU 时间戳",
+                _ => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>().StartRenderProbe(Service)));
+            RevGM.Register("性能/无尽渲染结果", "读取最近一轮 GPU 分层毫秒数",
+                _ => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>()?.ProbeResult));
+#endif
             RevGM.Register(PauseViewCommand, "只读查看暂停界面是否显示、三个按钮文字和屏幕抖动滑块", args => PauseView());
             RevGM.Register("无尽/进入测试局", "从大厅经正式流程进入固定种子隔离无尽局", args =>
             {
