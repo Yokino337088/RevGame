@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2946063757
+CRC: 1754882555
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: f65a2f105db91005fbfa3a74807c3adc
+    Hash: bcbe9229f9c5dead22d1a9a5af917226
   TypeTreeHash:
     serializedVersion: 2
     Hash: 62fe6f203fe29321d633f2589750ae93
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: f65a2f105db91005fbfa3a74807c3adc
+    Hash: bcbe9229f9c5dead22d1a9a5af917226
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -79,6 +79,6 @@ Assets:
 - Assets/GameRes/UI/Panel/YayaMemories/Book/ReadingRoom.png
 - Assets/GameRes/UI/Panel/YayaMemories/Book/WeChatSponsor.png
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uiyayamemories
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uiyayamemories"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders"

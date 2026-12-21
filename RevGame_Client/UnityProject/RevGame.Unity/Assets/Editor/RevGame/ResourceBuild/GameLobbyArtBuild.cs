@@ -8,23 +8,28 @@ namespace RevGame.Editor
     /// <summary>非Sprite的局部效果纹理归lobby_cottage包，运行期不生成像素或单独绕过Rev资源系统。</summary>
     public static class GameLobbyArtBuild
     {
+        /// <summary>大厅和小屋剧情共用的可见色彩图，安卓也保留原始像素。</summary>
+        private const string CottageArtwork = "Assets/GameRes/Lobby/MagicCottage.png";
+
         /// <summary>小屋材质分别读取的完整原画、光水区域与草木/烟雾数据。它们属于同一个大厅包。</summary>
         private static readonly string[] OriginalTextures =
         {
-            "Assets/GameRes/Lobby/MagicCottage.png",
+            CottageArtwork,
             "Assets/GameRes/Lobby/MagicCottageMask.png",
             "Assets/GameRes/Lobby/MagicCottageNatureMask.png"
         };
 
-        /// <summary>桌面质量档使用逐像素 RGB，保留原画和数据罩图的尺寸，避免 4×4 色块被大屏放大。</summary>
-        public static bool ApplyOriginalPixelSettings(TextureImporter importer)
+        /// <summary>桌面和网页保留原像素。指定的全屏色彩图在安卓也用 RGB24，数据罩图仍走原平台格式。</summary>
+        public static bool ApplyOriginalPixelSettings(TextureImporter importer, bool preserveAndroidArtwork = false)
         {
-            const int maxSize = 8192;
             bool changed = importer.npotScale != TextureImporterNPOTScale.None || importer.mipmapEnabled;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.mipmapEnabled = false;
-            foreach (string platform in new[] { "Standalone", "WebGL" })
+            bool preserveAndroid = preserveAndroidArtwork || importer.assetPath == CottageArtwork;
+            foreach (string platform in preserveAndroid ? new[] { "Standalone", "WebGL", "Android" } : new[] { "Standalone", "WebGL" })
             {
+                // 两张安卓原图均小于 2048，保留此上限以约束后续替换原图时的显存占用。
+                int maxSize = platform == "Android" ? 2048 : 8192;
                 TextureImporterPlatformSettings settings = importer.GetPlatformTextureSettings(platform);
                 if (settings.overridden && settings.maxTextureSize == maxSize
                     && settings.format == TextureImporterFormat.RGB24
@@ -43,7 +48,7 @@ namespace RevGame.Editor
             return changed;
         }
 
-        /// <summary>更新大厅三张既有纹理的桌面导入设置，保留原文件、GUID、遮罩颜色空间与安卓格式。</summary>
+        /// <summary>按平台更新大厅原画和罩图，保留原文件、GUID 和罩图颜色空间。</summary>
         public static string ConfigureOriginalTextures()
         {
             foreach (string path in OriginalTextures)
@@ -57,7 +62,7 @@ namespace RevGame.Editor
                     importer.SaveAndReimport();
                 }
             }
-            return "大厅原画与两张遮罩采用原尺寸 RGB24 导入";
+            return "大厅色彩图三端采用原尺寸 RGB24，遮罩维持平台格式";
         }
 
         /// <summary>导入可再生成的自然遮罩并绑定材质，旧材质首次升级参数，之后保留Inspector设置。</summary>

@@ -280,17 +280,14 @@ namespace RevGame.Editor
             rainbow.gameObject.SetActive(!showPortal);
         }
 
-        /// <summary>桌面端保留过场原画像素与宽高比，安卓沿用插画格式。已达标时跳过重导。</summary>
+        /// <summary>三端直接导入过场原画像素，保留渐变与传送门细线。已达标时跳过重导。</summary>
         private static void ConfigureLoadingBackdropImporter(TextureImporter importer)
         {
-            const int maxSize = 2048;
-            TextureImporterPlatformSettings android = importer.GetPlatformTextureSettings("Android");
-            bool updateDesktop = GameLobbyArtBuild.ApplyOriginalPixelSettings(importer);
+            bool platformChanged = GameLobbyArtBuild.ApplyOriginalPixelSettings(importer, preserveAndroidArtwork: true);
             if (importer.textureType == TextureImporterType.Default && importer.alphaSource == TextureImporterAlphaSource.None &&
                 !importer.alphaIsTransparency && !importer.mipmapEnabled && !importer.isReadable && importer.sRGBTexture &&
                 importer.npotScale == TextureImporterNPOTScale.None && importer.wrapMode == TextureWrapMode.Clamp &&
-                importer.filterMode == FilterMode.Bilinear && !updateDesktop && android.overridden &&
-                android.maxTextureSize == maxSize && android.format == TextureImporterFormat.ASTC_6x6)
+                importer.filterMode == FilterMode.Bilinear && !platformChanged)
             {
                 return;
             }
@@ -305,12 +302,6 @@ namespace RevGame.Editor
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
-            // 保留安卓原来的夜景插画压缩，否则只更新桌面和网页的纹理导入。
-            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
-            {
-                name = "Android", overridden = true, maxTextureSize = maxSize,
-                format = TextureImporterFormat.ASTC_6x6, compressionQuality = 100
-            });
             importer.SaveAndReimport();
         }
 

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 888584996
+CRC: 3507697411
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5257970e838f3e195bb3862404c99b1a
+    Hash: 0dfe4674496aeac7a41b40ea6cae1328
   TypeTreeHash:
     serializedVersion: 2
     Hash: 3098f21bc57ebeab9d8f85f5221142fc
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5257970e838f3e195bb3862404c99b1a
+    Hash: 0dfe4674496aeac7a41b40ea6cae1328
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -64,6 +64,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelhud
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpdefeat
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_duelhud"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpdefeat"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"

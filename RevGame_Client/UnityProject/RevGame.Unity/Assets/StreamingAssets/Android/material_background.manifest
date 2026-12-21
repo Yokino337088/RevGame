@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4081457920
+CRC: 2393719470
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 418f2e30ab86c181ec9486589672d803
+    Hash: 912c651a423bc1c9bb1fcfdf739b5e4a
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 418f2e30ab86c181ec9486589672d803
+    Hash: 912c651a423bc1c9bb1fcfdf739b5e4a
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -21,4 +21,4 @@ Assets:
 - Assets/GameRes/Material/Background/ArcaneBackdrop.mat
 - Assets/GameRes/Material/Background/LoadingRainbowBackdrop.mat
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders"

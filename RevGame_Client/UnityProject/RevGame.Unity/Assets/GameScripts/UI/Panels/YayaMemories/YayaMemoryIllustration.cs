@@ -46,20 +46,33 @@ namespace RevGame.UI
         /// <summary>收藏书读取的图像，由当前实例提供。</summary>
         public Texture Image => _image;
 
-        /// <summary>保持同一画幅、同一人物坐标。只有环境和各特效图层由 Shader 取样移动。</summary>
-        public Texture Draw(Material compositor, float now)
+        /// <summary>维持 16:9 合成，每 64 个横向像素换一档，避免拖动窗口时逐像素重建显存。</summary>
+        private const int WidthStep = 64;
+
+        /// <summary>按书页实际占用的屏幕宽度合成原画，保留图层坐标和动画，但不生成超过原画的像素。</summary>
+        public Texture Draw(Material compositor, float now, float photoPixels)
         {
             if (_handle?.Content is not YayaMemoryPageArt art || art.Backdrop == null || art.Cast == null)
             {
                 return null;
             }
-            if (_image != null && now < _nextDraw)
+            if (photoPixels <= 0f)
             {
                 return _image;
             }
-            if (_image == null)
+
+            // 输出覆盖插画的屏幕像素。原画或 GPU 尺寸更小时，以上限继续做一次等比采样。
+            int sourceWidth = Mathf.Min(Mathf.Min(art.Backdrop.width, art.Cast.width), SystemInfo.maxTextureSize);
+            int width = Mathf.Min(Mathf.CeilToInt(photoPixels / WidthStep) * WidthStep, sourceWidth);
+            width = width / 16 * 16;
+            if (_image != null && _image.width == width && _image.IsCreated() && now < _nextDraw)
             {
-                int width = Application.isMobilePlatform ? 960 : 1440;
+                return _image;
+            }
+            if (_image == null || _image.width != width)
+            {
+                // 只重建本页的合成图，当前页与翻页目标由面板在本帧重新绑定。
+                ReleaseImage();
                 _image = new RenderTexture(width, width * 9 / 16, 0, RenderTextureFormat.ARGB32)
                 {
                     name = "Yaya memories " + _chapter, filterMode = FilterMode.Bilinear,

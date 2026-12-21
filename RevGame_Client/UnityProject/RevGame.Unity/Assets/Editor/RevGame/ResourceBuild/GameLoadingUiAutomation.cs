@@ -50,7 +50,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>按正式大厅配方重导原画和遮罩。仅处理三张现有资源。</summary>
-        [RevAutomationAction("game.background-quality.import-lobby", Environment = "edit", Keys = new string[0], Description = "配置大厅原画与罩图的 Windows 和 WebGL 原像素导入")]
+        [RevAutomationAction("game.background-quality.import-lobby", Environment = "edit", Keys = new string[0], Description = "配置大厅原画三端原像素和罩图的桌面导入")]
         public static object ImportLobbyArtwork(RevAutomationRequest request)
         {
             return new Result { text = GameLobbyArtBuild.ConfigureOriginalTextures() };

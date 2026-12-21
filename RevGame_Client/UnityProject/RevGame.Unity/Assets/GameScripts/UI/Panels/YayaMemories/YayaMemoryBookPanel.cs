@@ -17,6 +17,8 @@ namespace RevGame.UI
     {
         /// <summary>开收藏书前需要预热的主题图集。</summary>
         internal static readonly string[] ThemeAtlases = { "UIYayaMemories" };
+        /// <summary>插画在纸面内占用的 UV 矩形，左下与右上。采样尺寸和着色器使用同一份坐标。</summary>
+        private static readonly Vector4 PhotoRect = new Vector4(.18369f, .2116f, .81631f, .84422f);
         /// <summary>记录整本书和单页翻动的阶段，确保读页按钮和拖拽互斥。</summary>
         private enum Phase {
             // 整本书展开中，等待入场演出和首张插画。
@@ -133,7 +135,7 @@ namespace RevGame.UI
             _coverMaterial = new Material(_cover.material);
             _sceneMaterial = new Material(sceneTemplate);
             // 插画保持 16:9，位置对应放大后的无框纸面，避免沿用旧相框的区域。
-            _paperMaterial.SetVector("_PhotoRect", new Vector4(.18369f,.2116f,.81631f,.84422f));
+            _paperMaterial.SetVector("_PhotoRect", PhotoRect);
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
             _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("btnClose").GetComponent<Button>(), CloseSelf);
@@ -243,16 +245,30 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>更新纸面。</summary>
+        /// <summary>更新当前页和翻页目标，二者使用当前安全区内的同一插画像素宽度。</summary>
         private void UpdatePaper()
         {
             float now = Time.unscaledTime - _clockStart;
-            Texture current = Page(_chapter).Draw(_sceneMaterial, now);
-            Texture next = _target == 0 ? null : Page(_target).Draw(_sceneMaterial, now);
+            float photoPixels = MeasurePhotoWidth();
+            Texture current = Page(_chapter).Draw(_sceneMaterial, now, photoPixels);
+            Texture next = _target == 0 ? null : Page(_target).Draw(_sceneMaterial, now, photoPixels);
             _paperMaterial.SetTexture(Current, current);
             _paperMaterial.SetTexture(Next, next);
             _paperMaterial.SetFloat(HasCurrent, current == null ? 0f : 1f);
             _paperMaterial.SetFloat(HasNext, next == null ? 0f : 1f);
+        }
+
+        /// <summary>将照片两侧投影到屏幕，包含安全区、画布缩放及面板变换，返回实际横向像素数。</summary>
+        private float MeasurePhotoWidth()
+        {
+            RectTransform paper = _paper.rectTransform;
+            Rect rect = paper.rect;
+            Canvas canvas = _paper.canvas?.rootCanvas;
+            Camera camera = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            Vector3 left = paper.TransformPoint(rect.xMin + rect.width * PhotoRect.x, rect.center.y, 0f);
+            Vector3 right = paper.TransformPoint(rect.xMin + rect.width * PhotoRect.z, rect.center.y, 0f);
+            return Vector2.Distance(RectTransformUtility.WorldToScreenPoint(camera, left),
+                RectTransformUtility.WorldToScreenPoint(camera, right));
         }
 
         /// <summary>返回收藏书的页面结果。</summary>
@@ -604,6 +620,9 @@ namespace RevGame.UI
                 ["prevSprite"] = previous.name, ["nextSprite"] = next.name, ["closeSprite"] = close.name,
                 ["titleSprite"] = _chapterPlate.sprite.name,
                 ["themePacked"] = previous.packed && next.packed && close.packed && _chapterPlate.sprite.packed,
+                ["photoScreenPixels"] = Mathf.RoundToInt(MeasurePhotoWidth()),
+                ["photoTextureWidth"] = page?.Image?.width ?? 0,
+                ["photoTextureHeight"] = page?.Image?.height ?? 0,
                 ["photoWidth"] = Mathf.RoundToInt((photoRect.z - photoRect.x) * 1000f),
                 ["photoHeight"] = Mathf.RoundToInt((photoRect.w - photoRect.y) * 1000f)
             };

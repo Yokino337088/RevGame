@@ -65,7 +65,8 @@ namespace RevGame.Bootstrap
                     var page = state["book"] as Dictionary<string, object>;
                     return "cleared=" + state["cleared"] + ",read=" + state["read"] + ",unread=" + state["unread"]
                         + ",unlocked=" + state["unlocked"] + ",badge=" + state["badge"] + ",speech=" + state["speech"]
-                        + (page == null ? ",book=closed" : ",page=" + page["chapter"] + ",phase=" + page["phase"] + ",artReady=" + page["artReady"]);
+                        + (page == null ? ",book=closed" : ",page=" + page["chapter"] + ",phase=" + page["phase"] + ",artReady=" + page["artReady"]
+                            + ",photoScreenPixels=" + page["photoScreenPixels"] + ",photoTexture=" + page["photoTextureWidth"] + "x" + page["photoTextureHeight"]);
                 });
         }
     }
