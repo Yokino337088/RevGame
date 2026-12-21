@@ -21,6 +21,52 @@ namespace RevGame.Bootstrap
         /// <summary>同样推进 100 个固定步，后 80 步采集整帧。</summary>
         private const int EndlessEndStep = 100;
 
+        /// <summary>隔离炎环阵进入后构造密集阵容，先让视图接管，再以相同固定步数比较渲染与规则。</summary>
+        internal static IEnumerator LateFight(MathAbRun run)
+        {
+            var service = RevServices.GetRequired<EndlessService>();
+            var arena = UnityEngine.Object.FindObjectOfType<EndlessArena>();
+            var match = service.Run;
+            if (arena == null || !service.Isolated || match == null || match.seed != 1101 || match.formation != 1 ||
+                match.phase != EndlessPhase.Formation || match.seconds != 0 || service.PlayerCount() != 8)
+            {
+                throw new InvalidOperationException("需要全新隔离炎环阵");
+            }
+            service.PrepareLateFight();
+            for (int frame = 0; frame < 90; frame++)
+            {
+                yield return null;
+            }
+            if (arena.AuraCount != 24 || service.PlayerCount() != 80 || service.HordeCount() != 480 || !service.StartWave())
+            {
+                throw new InvalidOperationException("后期阵容未就绪或启动失败");
+            }
+            long start = service.TickCount;
+            double deadline = Time.realtimeSinceStartupAsDouble + 90;
+            while (service.TickCount - start < EndlessWarmupSteps)
+            {
+                CheckEndlessAbProgress(service, match, deadline);
+                yield return null;
+            }
+            CheckEndlessAbStep(service, match, start, EndlessWarmupSteps, deadline);
+            run.BeginFrames();
+            try
+            {
+                while (service.TickCount - start < EndlessEndStep)
+                {
+                    CheckEndlessAbProgress(service, match, deadline);
+                    yield return null;
+                }
+                CheckEndlessAbStep(service, match, start, EndlessEndStep, deadline);
+            }
+            finally
+            {
+                run.EndFrames();
+            }
+            run.RecordRule(arena.VolleyReceipt());
+            run.RecordRule($"后期|步={service.TickCount - start}|出手={service.ImpactSerial}|伤害={service.DamageSerial}|击杀={match.kills}|心={match.heart}|指纹={EndlessAbFingerprint(service):x16}");
+        }
+
         /// <summary>从正常进入的炎环棋阵执行压力对照，核对盾战原位驻守、真实固定步和绿格渲染，离场由作业拥有者执行。</summary>
         internal static IEnumerator Endless(MathAbRun run)
         {

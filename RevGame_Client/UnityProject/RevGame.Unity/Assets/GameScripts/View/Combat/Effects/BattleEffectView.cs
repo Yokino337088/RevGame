@@ -204,6 +204,10 @@ namespace RevGame.View
         }
         /// <summary>沿用精灵图作为当前弹道插画，从同一处读取该值。</summary>
         public Sprite ProjectileArt => spriteRenderer.sprite;
+#if UNITY_EDITOR
+        /// <summary>采样时按弹道层实际启用状态识别，避免近战与范围混入。</summary>
+        internal bool ProbeProjectile => projectileTrail.enabled || projectileOutline.enabled;
+#endif
         /// <summary>保存弹道描边，供战斗表现读取。</summary>
         [Tooltip("同一个池对象内的深色轮廓，保证浅色棋盘上也能看清弹头。")]
         [SerializeField] private SpriteRenderer projectileOutline;

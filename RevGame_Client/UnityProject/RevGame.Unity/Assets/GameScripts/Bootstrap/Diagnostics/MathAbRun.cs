@@ -10,6 +10,214 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace RevGame.Bootstrap
 {
+    /// <summary>隔离实战采样。主相机 GPU 标记与单类渲染器离屏重绘轮转，诊断窗口不用于评估正常帧率。</summary>
+    internal sealed class FightDrawStats : IDisposable
+    {
+        /// <summary>紧凑样本，只在结束后排序。</summary>
+        private sealed class Series
+        {
+            /// <summary>有效观测值，零计数也保留。</summary>
+            internal readonly List<double> Values = new List<double>(640);
+            /// <summary>按最近秩返回中值、长尾和峰值，缺样明确返回空。</summary>
+            internal object Summary()
+            {
+                Values.Sort();
+                int count = Values.Count;
+                if (count == 0)
+                {
+                    return null;
+                }
+                return new Dictionary<string, object>
+                {
+                    ["n"] = count, ["p50"] = Values[(count - 1) / 2], ["p95"] = Values[(int)Math.Ceiling(count * .95) - 1],
+                    ["max"] = Values[count - 1]
+                };
+            }
+        }
+
+        /// <summary>独立 GPU 查询，限制同时在途数量。</summary>
+        private readonly RevGpuBatchTimer _timer = RevGpuBatchTimer.Create();
+        /// <summary>离屏绘制命令，重用同一缓冲。</summary>
+        private readonly UnityEngine.Rendering.CommandBuffer _commands = new UnityEngine.Rendering.CommandBuffer();
+        /// <summary>与游戏相机同规格的离屏靶。</summary>
+        private readonly RenderTexture _target;
+        /// <summary>采样期间的唯一主相机。</summary>
+        private readonly Camera _camera;
+        /// <summary>相机总区间以及可重绘的场景组。</summary>
+        private readonly string[] _names = { "camera", "projectile", "text", "piece", "pattern", "melee", "other" };
+        /// <summary>按层保存当前可提交对象，不包含隐藏和未启用的子节点。</summary>
+        private readonly List<Renderer>[] _groups = new List<Renderer>[7];
+        /// <summary>同一口径的时间与数量序列。</summary>
+        private readonly Dictionary<string, Series> _stats = new Dictionary<string, Series>();
+        /// <summary>引擎全帧数据含编辑器其它绘制。主线程和渲染线程耗时转成毫秒。</summary>
+        private readonly string[] _counterNames = { "Draw Calls Count", "Total Batches Count", "SetPass Calls Count", "Triangles Count", "Vertices Count", "Main Thread", "Render Thread" };
+        /// <summary>按需开启引擎原生计数器。</summary>
+        private readonly Unity.Profiling.ProfilerRecorder[] _recorders = new Unity.Profiling.ProfilerRecorder[7];
+        /// <summary>当前正在等待的组号，负一表示没有。</summary>
+        private int _pending = -1;
+        /// <summary>每次从不同组开始寻找下一批。</summary>
+        private int _cursor;
+        /// <summary>防止取消和正常收尾重复释放。</summary>
+        private bool _disposed;
+
+        /// <summary>在进入统计窗后申请，避免给普通游戏挂常驻探针。</summary>
+        internal FightDrawStats()
+        {
+            _camera = Camera.main;
+            _target = new RenderTexture(_camera.pixelWidth, _camera.pixelHeight, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                if (!_target.Create())
+                {
+                    throw new InvalidOperationException("无法创建战斗采样目标");
+                }
+                for (int i = 0; i < _groups.Length; i++)
+                {
+                    _groups[i] = new List<Renderer>(512);
+                    _stats.Add(_names[i], new Series());
+                    _stats.Add(_names[i] + "Count", new Series());
+                }
+                for (int i = 0; i < _recorders.Length; i++)
+                {
+                    _stats.Add(_counterNames[i], new Series());
+                    var category = i < 5 ? Unity.Profiling.ProfilerCategory.Render : Unity.Profiling.ProfilerCategory.Internal;
+                    _recorders[i] = Unity.Profiling.ProfilerRecorder.StartNew(category, _counterNames[i], 1);
+                }
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>只在离屏取样时枚举，按实际所属对象分类。外层完整相机区间包括未分类内容。</summary>
+        private void Collect()
+        {
+            foreach (var group in _groups)
+            {
+                group.Clear();
+            }
+            foreach (var renderer in UnityEngine.Object.FindObjectsOfType<Renderer>())
+            {
+                if (!renderer.enabled || renderer.forceRenderingOff || !renderer.isVisible ||
+                    (_camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 || renderer.sharedMaterial == null)
+                {
+                    continue;
+                }
+                var effect = renderer.GetComponentInParent<BattleEffectView>();
+                int group = 6;
+                if (effect != null)
+                {
+                    group = effect.IsFloatingText ? 2 : effect.IsPatternActive ? 4 : effect.ProbeProjectile ? 1 : 5;
+                }
+                else if (renderer.GetComponentInParent<PieceView>() != null)
+                {
+                    group = 3;
+                }
+                _groups[group].Add(renderer);
+            }
+            for (int i = 1; i < _groups.Length; i++)
+            {
+                _stats[_names[i] + "Count"].Values.Add(_groups[i].Count);
+            }
+        }
+
+        /// <summary>按同一相机矩阵重绘指定组。此处只用于成本分类，不能代表 Unity 合批后的实际提交顺序。</summary>
+        private void Draw()
+        {
+            foreach (var renderer in _groups[_pending])
+            {
+                _commands.DrawRenderer(renderer, renderer.sharedMaterial, 0, 0);
+            }
+        }
+
+        /// <summary>按主相机与离屏组轮流取样。计数器只记录上一帧没有额外重绘的相机样本。</summary>
+        internal void Sample()
+        {
+            if (_pending >= 0)
+            {
+                if (!_timer.Read(out double ms))
+                {
+                    return;
+                }
+                _stats[_names[_pending]].Values.Add(ms);
+                if (_pending == 0)
+                {
+                    for (int i = 0; i < _recorders.Length; i++)
+                    {
+                        var recorder = _recorders[i];
+                        if (recorder.Valid && recorder.Count > 0)
+                        {
+                            _stats[_counterNames[i]].Values.Add(recorder.LastValue * (i < 5 ? 1d : .000001));
+                        }
+                    }
+                }
+                _pending = -1;
+            }
+            if (_cursor != 0)
+            {
+                Collect();
+                while (_cursor < _groups.Length && _groups[_cursor].Count == 0)
+                {
+                    _cursor++;
+                }
+                _cursor %= _groups.Length;
+            }
+            _pending = _cursor;
+            _cursor = (_cursor + 1) % _groups.Length;
+            if (_pending == 0)
+            {
+                _timer.ObserveCamera(_camera, _target);
+                return;
+            }
+            _commands.Clear();
+            _commands.SetRenderTarget(_target);
+            _commands.ClearRenderTarget(true, true, Color.clear);
+            _commands.SetViewProjectionMatrices(_camera.worldToCameraMatrix, GL.GetGPUProjectionMatrix(_camera.projectionMatrix, true));
+            _timer.Submit(_target, _commands, Draw);
+        }
+
+        /// <summary>结果只含数值，清除场景引用后仍可重复读取。</summary>
+        internal object Result()
+        {
+            var result = new Dictionary<string, object>();
+            foreach (var item in _stats)
+            {
+                if (item.Key != "cameraCount")
+                {
+                    result[item.Key] = item.Value.Summary();
+                }
+            }
+            return result;
+        }
+
+        /// <summary>取消未完成的查询，释放统计器、命令和目标，防止下一局采到旧引用。</summary>
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            _timer.Dispose();
+            foreach (var recorder in _recorders)
+            {
+                if (recorder.Valid)
+                {
+                    recorder.Dispose();
+                }
+            }
+            foreach (var group in _groups)
+            {
+                group?.Clear();
+            }
+            _commands.Release();
+            _target.Release();
+            UnityEngine.Object.Destroy(_target);
+        }
+    }
+
     /// <summary>隔离 Play 会话中的配对测量器。用真实墙钟采样已运行的游戏帧，只在读回时排序和序列化。</summary>
     [DefaultExecutionOrder(10000)]
     internal sealed class MathAbRun : MonoBehaviour
@@ -58,6 +266,10 @@ namespace RevGame.Bootstrap
         private bool _finished;
         /// <summary>当前是否采集稳定阶段帧间隔。</summary>
         private bool _sampling;
+        /// <summary>只在明确请求时打开开销较高的绘制诊断。</summary>
+        private bool _renderLayers;
+        /// <summary>本窗口的绘制归因，结束时释放原生对象，保留数值供读取。</summary>
+        private FightDrawStats _drawStats;
         /// <summary>仅远征的显式定位轮附带分段计时，常规配对继续用原采样。</summary>
         private bool _profileFrames;
         /// <summary>本次窗口的远征帧归因探针。完成后停止采集但保留回执，开新局替换。</summary>
@@ -93,6 +305,8 @@ namespace RevGame.Bootstrap
             public bool profileFrames;
             /// <summary>为真时本轮使用原有即时排名、实时占位或即时行军排位，默认保留生产路径。</summary>
             public bool referencePath;
+            /// <summary>允许记录相机和动态绘制组，独立于原有帧间隔对照。</summary>
+            public bool renderLayers;
             /// <summary>开启后使用原无尽效果取池及逐发 Tween，只在隔离计时中有效。</summary>
             public bool referenceFx;
         }
@@ -102,8 +316,23 @@ namespace RevGame.Bootstrap
         private static void Register()
         {
             RevRuntimeAutomation.UnregisterAllOf(Owner);
+            // 同一夹具从 GM 面板和项目自动化入口调用，启动只表示接单。
+            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始",
+                args => RevAutomationJson.Write(StartRun(new Args
+                {
+                    mode = args.Bool(0, false) ? "late-fight" : "campaign", variant = "before", controlledClock = true, renderLayers = true
+                })), RevGMArg.Bool("无尽", false));
+            RevGM.Register("性能/交火结果", "读取交火采样结果", _ => RevAutomationJson.Write(_current?.State()));
+            RevGM.Register("性能/交火停止", "停止计时并恢复时钟", _ =>
+            {
+                if (_current != null && !_current._finished)
+                {
+                    _current.Finish("手动停止");
+                }
+                return "stopped";
+            });
             const string empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
-            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
+            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("mathab.start", "启动本地隔离的玩法对照，完成后读 mathab.state", options,
                 json => StartRun(JsonUtility.FromJson<Args>(json)), owner: Owner);
             RevRuntimeAutomation.Register("mathab.state", "只读当前对照是否完成、帧样本和规则、反馈摘要", empty,
@@ -139,6 +368,7 @@ namespace RevGame.Bootstrap
             DontDestroyOnLoad(root);
             MathAbRun run = root.AddComponent<MathAbRun>();
             run._case = args.mode;
+            run._renderLayers = args.renderLayers;
             run._variant = args.variant;
             run.ReferencePath = args.referencePath;
             run.ReferenceFx = args.mode == "endless" && args.referenceFx;
@@ -153,6 +383,7 @@ namespace RevGame.Bootstrap
                 "pvp" => MathAbScenarios.Pvp(run),
                 "campaign" => MathAbScenarios.Campaign(run),
                 "campaign-current" => MathAbScenarios.CampaignCurrent(run),
+                "late-fight" => MathAbScenarios.LateFight(run),
                 "endless" => MathAbScenarios.Endless(run),
                 _ => throw new ArgumentOutOfRangeException(nameof(args.mode))
             });
@@ -220,6 +451,10 @@ namespace RevGame.Bootstrap
             {
                 _campaignProbe = new CampaignFrameDiagnostics(FindObjectOfType<BoardView>());
             }
+            if (_renderLayers)
+            {
+                _drawStats = new FightDrawStats();
+            }
             _sampling = true;
         }
 
@@ -227,6 +462,7 @@ namespace RevGame.Bootstrap
         internal void EndFrames()
         {
             _sampling = false;
+            _drawStats?.Dispose();
         }
 
         /// <summary>按实际业务顺序保存一次棋谱或战斗结果。</summary>
@@ -274,6 +510,17 @@ namespace RevGame.Bootstrap
                 }
             }
             _lastFrameAt = now;
+            if (_drawStats != null)
+            {
+                try
+                {
+                    _drawStats.Sample();
+                }
+                catch (Exception error)
+                {
+                    Finish(error.Message);
+                }
+            }
         }
 
         /// <summary>先停止记录，再关闭场景订阅，恢复调用前的模型时钟。可反复调用。</summary>
@@ -320,6 +567,7 @@ namespace RevGame.Bootstrap
             if (_finished)
             {
                 state["frame"] = FrameSummary();
+                state["drawStats"] = _drawStats?.Result();
                 state["feedback"] = _feedback.ConvertAll(sample => new Dictionary<string, object>
                 {
                     ["label"] = sample.Label, ["ms"] = sample.Milliseconds

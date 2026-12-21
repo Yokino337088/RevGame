@@ -35,3 +35,7 @@ Windows DX11 的 `RevGpuBatchTimer.CompileTrial` 只在编辑器根据项目已�
 ## 剑气长时间旋转
 
 沿用[分层场景和诊断参数](../../revolution-performance/references/frame-budget.md#逐刃独立方向与长相位验收)。共享一个旋转坐标会丢失大时间值下各方向的舍入差异。先用原纹素中心独立取 Alpha，逐刃沿用原角度，再测额外缓存、边界判断和混合贡献。固定时钟只说明该相位，不等同于持续运行。检查丢失渲染目标后是否恢复原材质、回池时是否释放独占资源，确认同版目标平台 AB 含本次 Shader。
+
+## 真实交火的相机与图层计时
+
+编辑器在内置前向主相机上用 RevGpuBatchTimer.ObserveCamera 从 BeforeForwardOpaque 到 AfterEverything 计时，下一帧读回或取消时解除事件。分组仅是离屏逐个重绘的估计，不能相加或等同于引擎实际合批。记录渲染器数量、引擎调用数、有效样本和缺测，带探针数据不能用作正常帧率。

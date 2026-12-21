@@ -55,10 +55,17 @@ namespace Revolution.Editor
             return shader;
         }
 
-        /// <summary>调用者已设置好目标和矩阵，仅给绘制部分插入时间戳。</summary>
-        public override void Submit(RenderTexture target, CommandBuffer commands, Action draw)
+        /// <summary>正在观察的相机，跨帧读回前先移除事件，避免重复提交。</summary>
+        private Camera _camera;
+        /// <summary>相机前段时间戳。</summary>
+        private CommandBuffer _begin;
+        /// <summary>相机后段时间戳。</summary>
+        private CommandBuffer _end;
+
+        /// <summary>为原相机或离屏批次创建一张独立工单。</summary>
+        private void Open(RenderTexture target)
         {
-            if (_ticket != 0 || target == null || commands == null || draw == null)
+            if (_ticket != 0 || target == null)
             {
                 throw new InvalidOperationException("已有待处理查询或绘制输入无效");
             }
@@ -72,11 +79,55 @@ namespace Revolution.Editor
                 _ticket = 0;
                 throw new InvalidOperationException("时间戳工单创建失败");
             }
+            _deadline = Time.realtimeSinceStartupAsDouble + 5;
+        }
+
+        /// <summary>仅供内置前向相机。下一帧第一次轮询或取消时解除挂点。</summary>
+        public override void ObserveCamera(Camera camera, RenderTexture anchor)
+        {
+            if (camera == null || camera.actualRenderingPath != RenderingPath.Forward || GraphicsSettings.currentRenderPipeline != null)
+            {
+                throw new InvalidOperationException("场内计时需要内置前向相机");
+            }
+            Open(anchor);
+            _camera = camera;
+            _begin = new CommandBuffer { name = "战斗相机计时开始" };
+            _end = new CommandBuffer { name = "战斗相机计时结束" };
+            _begin.IssuePluginEvent(_callback, RevTaGpuNative.BeginId(_ticket));
+            _end.IssuePluginEvent(_callback, RevTaGpuNative.EndId(_ticket));
+            camera.AddCommandBuffer(CameraEvent.BeforeForwardOpaque, _begin);
+            camera.AddCommandBuffer(CameraEvent.AfterEverything, _end);
+        }
+
+        /// <summary>只解除本次申请的命令，保留相机上已有的其他渲染工作。</summary>
+        private void Detach()
+        {
+            if (_camera != null && _begin != null)
+            {
+                _camera.RemoveCommandBuffer(CameraEvent.BeforeForwardOpaque, _begin);
+            }
+            if (_camera != null && _end != null)
+            {
+                _camera.RemoveCommandBuffer(CameraEvent.AfterEverything, _end);
+            }
+            _begin?.Release();
+            _end?.Release();
+            _begin = _end = null;
+            _camera = null;
+        }
+
+        /// <summary>调用者已设置好目标和矩阵，仅给绘制部分插入时间戳。</summary>
+        public override void Submit(RenderTexture target, CommandBuffer commands, Action draw)
+        {
+            if (commands == null || draw == null)
+            {
+                throw new ArgumentException("缺少绘制输入");
+            }
+            Open(target);
             commands.IssuePluginEvent(_callback, RevTaGpuNative.BeginId(_ticket));
             draw();
             commands.IssuePluginEvent(_callback, RevTaGpuNative.EndId(_ticket));
             Graphics.ExecuteCommandBuffer(commands);
-            _deadline = Time.realtimeSinceStartupAsDouble + 5;
         }
 
         /// <summary>等待 GPU 完成，拒绝无效频率、空读数或超时。</summary>
@@ -86,6 +137,7 @@ namespace Revolution.Editor
             {
                 throw new InvalidOperationException("没有待处理查询");
             }
+            Detach();
             int status = RevTaGpuNative.RevTaGpuRead(_ticket, out milliseconds);
             if (status == 0 && Time.realtimeSinceStartupAsDouble < _deadline)
             {
@@ -103,6 +155,7 @@ namespace Revolution.Editor
         /// <summary>可以反复释放，原生端按已发出的渲染事件收尾。</summary>
         public override void Dispose()
         {
+            Detach();
             if (_ticket > 0)
             {
                 RevTaGpuNative.RevTaGpuClose(_ticket);

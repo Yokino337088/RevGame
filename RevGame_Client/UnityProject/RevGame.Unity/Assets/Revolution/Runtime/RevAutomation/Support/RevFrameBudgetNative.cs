@@ -21,6 +21,8 @@ namespace Revolution
 
         /// <summary>围住指定的离屏绘制并提交命令，下一批必须等前一批完成。</summary>
         public abstract void Submit(RenderTexture target, UnityEngine.Rendering.CommandBuffer commands, Action draw);
+        /// <summary>计算主相机不透明绘制前到所有相机事件结束的 GPU 区间。锚点只提供图形设备，不接管相机输出。</summary>
+        public abstract void ObserveCamera(Camera camera, RenderTexture anchor);
         /// <summary>非阻塞轮询，返回真时毫秒数有效，失败抛出原因。</summary>
         public abstract bool Read(out double milliseconds);
         /// <summary>正常、异常和取消时释放当前原生查询。</summary>

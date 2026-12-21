@@ -10,6 +10,36 @@ namespace RevGame.Endless
     public sealed partial class EndlessService
     {
 #if UNITY_EDITOR
+        /// <summary>固定后期阵容压力局。只准备初始阵容和敌群耐久，开战后沿用世界模拟、技能与回执。</summary>
+        public void PrepareLateFight()
+        {
+            PrepareRenderLoad();
+            for (int y = 0; y < 9; y++)
+            {
+                for (int x = 0; x < 9; x++)
+                {
+                    if ((x == 4 && y == 4) || Board.GetPiece(new BoardPos(x, y)) != null)
+                    {
+                        continue;
+                    }
+                    var kind = y % 3 == 0 ? PieceKind.MageFire : x % 2 == 0 ? PieceKind.Archer : PieceKind.Crossbow;
+                    var unit = AddPlayer(kind, x, y, false);
+                    unit.Piece.UpgradeInPlace();
+                    unit.Piece.UpgradeInPlace();
+                }
+            }
+            // 保证十秒内有持续受击样本，不绕过正式攻击、移动与扣血入口。
+            for (int i = 0; i < 480; i++)
+            {
+                var enemy = Horde[i];
+                enemy.maxHp = 50000;
+                enemy.hp = 40000;
+                Horde[i] = enemy;
+            }
+            Run.level = 20;
+            Run.circuit = 3;
+        }
+
         /// <summary>只在刚进入的隔离布阵局构建密集渲染负载。固定在布阵期，不提交攻击，离场丢弃场景。</summary>
         public void PrepareRenderLoad()
         {
