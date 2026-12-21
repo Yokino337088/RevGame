@@ -30,6 +30,11 @@ namespace RevGame.Services
                 (player ? service._playerPieces : service._enemyPieces).Add(piece);
             }
             GoRules.Evaluate(service._board);
+            if (formation)
+            {
+                // 在计时窗外先核对完整计划。签名相同也不能代替逐项检查。
+                service.CheckFormationSlices();
+            }
             var moves = new List<FormationMove>(4);
             // 走位只消耗行动冷却，下一次测量前还原。整队只读原盘，按输出顺序折叠全部落点。
             int Query()
@@ -50,6 +55,52 @@ namespace RevGame.Services
                 return result;
             }
             return Query;
+        }
+
+        /// <summary>独立试盘在复制、行预检和试摆途中到期时，要求整队名单与同步路径逐项相等。冷却改变则整份拒绝。</summary>
+        private void CheckFormationSlices()
+        {
+            var expected = new List<FormationMove>();
+            var actual = new List<FormationMove>();
+            var draft = new RangedFormationPlanner.Draft();
+            int version = _board.TopologyVersion;
+            RangedFormationPlanner.Plan(_board, 30f, 2, 2, expected);
+            foreach (int stop in new[] { 1, 4, 13, 128 })
+            {
+                draft.Arm(_board, 30f, 2, 2);
+                for (int i = 0; i < stop && !draft.Step(); i++)
+                {
+                    // 不依赖机器耗时，指定试算块数后模拟固定步到来。
+                }
+                if (!draft.Take(_board, 30f, 2, 2, actual) || actual.Count != expected.Count || version != _board.TopologyVersion)
+                {
+                    throw new InvalidOperationException("整队草稿改变了实盘或交付数量");
+                }
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    if (expected[i].PieceId != actual[i].PieceId || expected[i].Position != actual[i].Position)
+                    {
+                        throw new InvalidOperationException("整队草稿改变了落点或提交顺序");
+                    }
+                }
+            }
+            Piece actor = _playerPieces[1];
+            float saved = actor.NextMoveAt;
+            try
+            {
+                draft.Arm(_board, 30f, 2, 2);
+                draft.Step();
+                actor.NextMoveAt = saved == 31f ? 32f : 31f;
+                if (draft.Take(_board, 30f, 2, 2, actual))
+                {
+                    throw new InvalidOperationException("整队错误采用了移动冷却已变的草稿");
+                }
+            }
+            finally
+            {
+                actor.NextMoveAt = saved;
+                draft.Cancel();
+            }
         }
     }
 }

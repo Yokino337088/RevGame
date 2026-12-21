@@ -41,8 +41,8 @@ namespace RevGame.Battle
             }
         }
 
-        /// <summary>迭代器只在棋子与候选格之间暂停，暂停期间只保留独立试盘。</summary>
-        private static IEnumerator<int> Iterate(BoardModel board, float elapsed, int minimumCount, int safeDistance, List<FormationMove> result)
+        /// <summary>迭代器在棋子和候选格之间暂停。可选的行预检切片仅用于独立预排，不暴露半盘。</summary>
+        private static IEnumerator<int> Iterate(BoardModel board, float elapsed, int minimumCount, int safeDistance, List<FormationMove> result, bool sliceRows = false)
         {
             result.Clear();
             // 实盘候选名单借用专门的FormationRanged，不借Allies/Players，防止辅助评分把正在遍历的整队名单覆盖。
@@ -116,6 +116,11 @@ namespace RevGame.Battle
                 cells.Clear();
                 for (int y = 0; y <= board.Size - moving.Size; y++)
                 {
+                    // 预排时每两行允许让出一次。同步路径跳过暂停点，候选仍逐行逐列写入。
+                    if (sliceRows && y > 0 && (y & 1) == 0)
+                    {
+                        yield return 0;
+                    }
                     for (int x = 0; x <= board.Size - moving.Size; x++)
                     {
                         var pos = new BoardPos(x, y);
@@ -224,13 +229,20 @@ namespace RevGame.Battle
             public int Used { get; private set; }
             /// <summary>到点校验未通过的预排次数。</summary>
             public int Expired { get; private set; }
+            /// <summary>版本有效但在固定步仍有候选要同步补完的次数。</summary>
+            public int PartialUses { get; private set; }
 
             /// <summary>只登记输入，深复制也要在时间片内领取。</summary>
             public bool Arm(BoardModel board, float at, int minimum, int distance)
             {
-                if (_source == board && _at == at)
+                if (_source == board && _at == at && _minimum == minimum && _distance == distance)
                 {
-                    return !_done;
+                    // 尚未复制时直接沿用申报。复制之后，版本变动会使所有后继贪心落点都失效。
+                    if (_steps == null || (_topology == board.TopologyVersion && _targets == board.TargetVersion && _roster == board.RosterVersion))
+                    {
+                        return !_done;
+                    }
+                    Expired++;
                 }
                 Cancel();
                 _source = board;
@@ -254,7 +266,7 @@ namespace RevGame.Battle
                     _targets = _source.TargetVersion;
                     _roster = _source.RosterVersion;
                     _snapshot = _workspace.Trial(_source);
-                    _steps = Iterate(_snapshot, _at, _minimum, _distance, _moves);
+                    _steps = Iterate(_snapshot, _at, _minimum, _distance, _moves, sliceRows: true);
                     return false;
                 }
                 _done = !_steps.MoveNext();
@@ -301,6 +313,10 @@ namespace RevGame.Battle
                     }
                     Cancel();
                     return false;
+                }
+                if (!_done)
+                {
+                    PartialUses++;
                 }
                 while (!Step())
                 {

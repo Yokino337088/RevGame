@@ -461,6 +461,11 @@ namespace RevGame.Endless
             pool[0] = first;
             pool[1] = last;
             Check(pool.FirstFree() == -1, "满槽返回不可出生", checks);
+            Check(pool.RefreshBirthOrder() == 2 && pool.BirthSlot(0) == 0 && pool.BirthSlot(1) == 1,
+                "连续出生时槽序和出生序一致", checks);
+            // 低槽位后来者必须排在老成员之后，行军决不能直接按池槽顺序分配名次。
+            Check(restored.Horde.RefreshBirthOrder() == 3 && restored.Horde.BirthSlot(0) == 0 &&
+                restored.Horde.BirthSlot(1) == 2 && restored.Horde.BirthSlot(2) == 1, "跨存档复用低槽后仍按出生顺序行军", checks);
             pool[0] = default;
             Check(pool.FirstFree() == 0, "腾出低位后空槽查询及时回退", checks);
         }

@@ -201,10 +201,35 @@ namespace RevGame.Battle
         /// <summary>是否仍有尚未准备的格子。</summary>
         public bool Pending => _cursor >= 0 && _cursor < 81;
 
+#if UNITY_5_3_OR_NEWER
+        /// <summary>首次观察到这一招时的模拟秒，负数表示新招尚未申报。</summary>
+        private float _noticedAt = -1;
+
+        /// <summary>只估算在命中前还能经历几次固定步。初次可能晚观察一步，多段按紧急处理，永不改写技能时钟。</summary>
+        internal void OfferRows(int frame, float now, float step, Revolution.RevSliceCost cost, System.Func<bool> valid)
+        {
+            if (!Pending)
+            {
+                return;
+            }
+            if (_noticedAt < 0)
+            {
+                _noticedAt = now;
+            }
+            float left = _info.Index == 0 ? _info.Windup - (now - _noticedAt) - step : 0;
+            int chances = step > 0 ? System.Math.Max(1, (int)(left / step)) : 1;
+            var priority = chances <= 1 ? Revolution.RevFramePriority.Due : Revolution.RevFramePriority.Preparation;
+            Revolution.RevFrameScheduler.Shared.Offer(frame, this, cost, priority, chances, (81 - _cursor) / 9, 4, .15, valid);
+        }
+#endif
+
         /// <summary>同一攻击段由预警或上一段结束时登记，不改变技能时钟。</summary>
         public void Begin(BossSkillInfo info)
         {
             _info = info;
+#if UNITY_5_3_OR_NEWER
+            _noticedAt = -1;
+#endif
             _cursor = 0;
             _low = _high = 0;
         }

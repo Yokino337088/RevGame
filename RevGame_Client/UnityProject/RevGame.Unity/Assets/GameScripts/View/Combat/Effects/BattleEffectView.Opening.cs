@@ -25,6 +25,27 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>开头三项只填充字体与颜色缓存，禁止在准备阶段提前播放后续配方。</summary>
+        internal const int TextPreparationSteps = 3;
+
+        /// <summary>供空闲租约使用，不改排序、显示状态、飞行时钟或回调。正式显示仍读取当时的配置。</summary>
+        internal bool PrepareTextData(int step, PieceKind kind)
+        {
+            if (step < 0 || step >= TextPreparationSteps || _animation != null || _flight != null || _onFinished != null)
+            {
+                return false;
+            }
+            if (step == 1)
+            {
+                GameTextConfig.ColorOf(GameTextConfig.Attack(kind));
+            }
+            else
+            {
+                PrepareDigits(step == 0 ? BattleDamageKind.Normal : BattleDamageKind.Critical);
+            }
+            return true;
+        }
+
         /// <summary>用真实显示路径建立字形、几何和动画缓存。无相机时跳过本次，之后沿原入口显示。</summary>
         internal bool PrepareOpening(int step, PieceKind kind, Action<BattleEffectView> arrange, FlightSet flights)
         {
@@ -45,14 +66,9 @@ namespace RevGame.View
                 switch (step)
                 {
                     case 0:
-                        PrepareDigits(BattleDamageKind.Normal);
-                        break;
                     case 1:
-                        GameTextConfig.ColorOf(GameTextConfig.Attack(kind));
-                        break;
                     case 2:
-                        PrepareDigits(BattleDamageKind.Critical);
-                        break;
+                        return PrepareTextData(step, kind);
                     case 3:
                         ShowAttack(GameTextConfig.Attack(kind), from, null);
                         break;

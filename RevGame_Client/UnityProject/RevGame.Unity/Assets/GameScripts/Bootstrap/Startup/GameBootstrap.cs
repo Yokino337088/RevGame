@@ -23,6 +23,8 @@ namespace RevGame.Bootstrap
 
         //作者原话：这个状态变量代表是否已经被释放掉了
         private bool _released;
+        /// <summary>只复用当前宿主登记的设备策略，读热状态上限无需逐帧访问原生服务。</summary>
+        private GameBattleDeviceSettings _budgetDevice;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>本次启动是否装配项目测试服务。启动、补登记和退出共用一次判定。</summary>
@@ -125,7 +127,7 @@ namespace RevGame.Bootstrap
                 .AddService<GameFlow, GameFlow>(this, false, nameof(IBattleService), nameof(RevGame.Endless.EndlessService));
             services.RunAsync().GetAwaiter().GetResult();
             RevServices.Register<GameBattleDeviceSettings, GameBattleDeviceSettings>(owner: this);
-            RevServices.GetRequired<GameBattleDeviceSettings>();
+            _budgetDevice = RevServices.GetRequired<GameBattleDeviceSettings>();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             // 正式 WebGL 仅在独立测试入口隔离进度后装配诊断服务。原有内测包继续支持 GM 面板。
@@ -262,7 +264,17 @@ namespace RevGame.Bootstrap
 #endif
             int requested = Application.targetFrameRate;
             double target = 1000d / Mathf.Clamp(requested > 0 ? requested : 60, 30, 240);
-            RevFrameScheduler.Shared.BeginFrame(Time.frameCount, target, Time.unscaledDeltaTime * 1000d, target * .5, 1);
+            RevFrameScheduler.Shared.BeginAdaptiveFrame(Time.frameCount, target, Time.unscaledDeltaTime * 1000d, target * .5,
+                _budgetDevice?.OptionalWorkLimitMs ?? 1);
+        }
+
+        /// <summary>所有 Update 申报结束后只推进本帧仍有效的草稿。视图的真实回执、动画和固定步都沿原路径执行。</summary>
+        private void LateUpdate()
+        {
+            if (_ownsServices && !_released)
+            {
+                RevFrameScheduler.Shared.Dispatch(Time.frameCount);
+            }
         }
 
         /// <summary>停开发入口、退出游戏流和释放常驻服务，设备服务同时还原自己借用的显示设置。</summary>
@@ -278,6 +290,7 @@ namespace RevGame.Bootstrap
             RevGame.Core.OpeningTrace.Reset();
 #endif
             RevFrameScheduler.Shared.Close();
+            _budgetDevice = null;
             _instance = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             // 必须先停测试再退出游戏域：测试可能还按着按钮，不能对已销毁的旧面板补发松手/点击。

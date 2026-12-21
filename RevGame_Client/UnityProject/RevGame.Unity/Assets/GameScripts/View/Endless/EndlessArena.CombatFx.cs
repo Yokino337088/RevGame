@@ -263,6 +263,21 @@ namespace RevGame.Endless
         /// <summary>下一次是否轮到准备一条配方，数量储备不被单个不可用资源饿死。</summary>
         private bool _recipeTurn;
 
+        /// <summary>超过首批刚需的备用量排在战斗准备之后，单独预测取池成本。</summary>
+        private readonly RevSliceCost _reserveCost = new RevSliceCost();
+        /// <summary>缓存本场地的有效性检查，避免逐帧捕获局面。</summary>
+        private System.Func<bool> _reserveValid;
+        /// <summary>备用任务只认申报时的特效租期。</summary>
+        private int _reserveGeneration;
+
+        /// <summary>战斗已经开始、退场、换景或测试限额生效时，停止额外取用，不推迟正式接管。</summary>
+        private bool CanPrepareReserve()
+        {
+            return this != null && _active && isActiveAndEnabled && _fxBegun && _reserveGeneration == _fxGeneration &&
+                !_fighting && _warmTarget > _warmHeld && RevServices.Get<EndlessService>()?.Run?.phase == EndlessPhase.Formation &&
+                RevServices.Get<RevGame.Flow.GameFlow>()?.IsGameplayBlocked == false && RevUI.Get<EndlessHudPanel>()?.LandscapeBusy != true;
+        }
+
         /// <summary>离开布阵后，在首次回执到来前继续填缺口。每个动作都受原有全局预算约束。</summary>
         private void WarmFeedbackSlice(EndlessService service)
         {
@@ -281,7 +296,18 @@ namespace RevGame.Endless
                     return;
                 }
 #endif
-                _openingBudget.Pump(Time.frameCount, this, _warmTarget > 0 ? _warmTarget - _warmHeld : _warmHeld, 1, 4, 1);
+                if (_warmTarget > 0 && _warmHeld >= _firstTarget)
+                {
+                    // 不改变原有池上限。首批之外的对象可以少借，退出和开战仍在原位置归还。
+                    _reserveValid ??= CanPrepareReserve;
+                    _reserveGeneration = _fxGeneration;
+                    RevFrameScheduler.Shared.Offer(Time.frameCount, this, _reserveCost, RevFramePriority.Speculative, 8,
+                        _warmTarget - _warmHeld, 4, .5, _reserveValid);
+                }
+                else
+                {
+                    _openingBudget.Pump(Time.frameCount, this, _warmTarget > 0 ? _warmTarget - _warmHeld : _warmHeld, 1, 4, 1);
+                }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 _warmPeak = Mathf.Max(_warmPeak, _warmHeld + _standbyCount);
                 _warmMaxMs = _openingBudget.PeakMs;

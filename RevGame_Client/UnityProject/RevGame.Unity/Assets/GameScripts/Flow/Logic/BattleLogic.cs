@@ -117,12 +117,27 @@ namespace RevGame.Flow
             }
         }
 
+        /// <summary>由玩法域复核遮挡与服务身份，战斗程序集无需引用流程或界面。</summary>
+        private System.Func<bool> _validTactics;
+        /// <summary>只保留本域最近一次申报的服务，退出时必须断开。</summary>
+        private BattleService _offeredBattle;
+
+        /// <summary>申报后若已暂停、切场或改变输入，当前帧放弃全部旧草稿。</summary>
+        private bool CanAdvanceTactics()
+        {
+            return IsRunning && _offeredBattle != null && _offeredBattle.TacticsStillCurrent() &&
+                ReferenceEquals(RevServices.Get<IBattleService>(), _offeredBattle) &&
+                RevServices.Get<GameFlow>()?.IsGameplayBlocked == false;
+        }
+
         /// <summary>显示帧只推动私有草稿，固定步仍是唯一的规则提交者。</summary>
         protected override void OnTick(float deltaTime)
         {
             if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked && Battle is BattleService service)
             {
-                service.PrepareTactics(UnityEngine.Time.frameCount);
+                _offeredBattle = service;
+                _validTactics ??= CanAdvanceTactics;
+                service.PrepareTactics(UnityEngine.Time.frameCount, _validTactics);
             }
         }
 
@@ -130,6 +145,7 @@ namespace RevGame.Flow
         protected override void OnStop()
         {
             BattleService service = RevServices.Get<IBattleService>() as BattleService;
+            _offeredBattle = null;
             service?.FormationDraft.Cancel();
             service?.StopEnemyAI();
             service?.FlushScore();

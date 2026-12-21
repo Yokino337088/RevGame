@@ -25,7 +25,27 @@ namespace RevGame.View
         private bool _editorTurn;
 #endif
 
-        /// <summary>只在首章首回合战斗已经开始、首次交火之前做准备。未就绪时保留原路径。</summary>
+        /// <summary>整备时只允许准备数字和颜色。缓存有效性委托，不把相机或租约跨帧保存在调度器。</summary>
+        private Func<bool> _canPrepareText;
+        /// <summary>布阵期独立的块成本，不能用它预测正式动画。</summary>
+        private readonly RevSliceCost _textCost = new RevSliceCost();
+        /// <summary>申报时的视图租用代次，退场重进不能继续旧请求。</summary>
+        private int _textGeneration;
+
+        /// <summary>即使本帧已经点了开战，也不能把布阵期申请变成一次额外的动画试播。</summary>
+        private bool CanPrepareText()
+        {
+            if (this == null || !isActiveAndEnabled || _released || _generation != _textGeneration || !IsReady ||
+                StoryPresentationHidden || _openingStep < 0 || _openingStep >= BattleEffectView.TextPreparationSteps || _textEffects.Count != 0)
+            {
+                return false;
+            }
+            var battle = RevServices.Get<IBattleService>();
+            return battle != null && battle.Chapter == 1 && battle.Round == 1 && battle.Phase == GamePhase.Prepare &&
+                battle.PlayerPieces.Count > 0 && RevServices.Get<Flow.GameFlow>()?.IsGameplayBlocked == false;
+        }
+
+        /// <summary>布阵期只准备静态文字，开战后沿原期限推进余下配方。首击随时可以中断准备。</summary>
         private void PumpOpening()
         {
             if (_openingStep < 0 || _released || !IsReady || _textEffects.Count != 0)
@@ -40,6 +60,14 @@ namespace RevGame.View
             if (battle.Chapter != 1 || battle.Round != 1)
             {
                 _openingStep = -1;
+                return;
+            }
+            if (battle.Phase == GamePhase.Prepare && battle.PlayerPieces.Count > 0 && _openingStep < BattleEffectView.TextPreparationSteps)
+            {
+                _textGeneration = _generation;
+                _canPrepareText ??= CanPrepareText;
+                RevFrameScheduler.Shared.Offer(Time.frameCount, this, _textCost, RevFramePriority.Preparation, 3,
+                    BattleEffectView.TextPreparationSteps - _openingStep, 1, .25, _canPrepareText);
                 return;
             }
             if (battle.Phase != GamePhase.Battle || battle.PlayerPieces.Count == 0)
@@ -62,6 +90,26 @@ namespace RevGame.View
         {
             try
             {
+                var battle = RevServices.GetRequired<IBattleService>();
+                if (battle.Phase == GamePhase.Prepare)
+                {
+                    // 只借已加载的表现对象，取不到便保留配方游标。这里绝不调用 Show 或创建动画。
+                    if (GamePoolRequests.TryGetReady<BattleEffectView>(out var idle, _viewRoot) && idle != null)
+                    {
+                        try
+                        {
+                            if (idle.PrepareTextData(_openingStep, battle.PlayerPieces[0].Def.Kind))
+                            {
+                                _openingStep++;
+                            }
+                        }
+                        finally
+                        {
+                            RevPool.Return(idle, 0);
+                        }
+                    }
+                    return true;
+                }
 #if UNITY_EDITOR
                 _editorTurn = !_editorTurn;
                 if (_editorTurn && OpeningEditorMethods.Next(false))
@@ -69,7 +117,6 @@ namespace RevGame.View
                     return true;
                 }
 #endif
-                var battle = RevServices.GetRequired<IBattleService>();
                 Piece actor = battle.PlayerPieces[0];
                 if (_openingStep < BattleEffectView.OpeningSteps)
                 {

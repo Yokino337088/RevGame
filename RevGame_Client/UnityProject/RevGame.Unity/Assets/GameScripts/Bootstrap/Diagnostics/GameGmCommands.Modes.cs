@@ -38,11 +38,27 @@ namespace RevGame.Bootstrap
             var result = new Dictionary<string, object>
             {
                 ["frame"] = Time.frameCount, ["steps"] = scheduler.Steps, ["spentMs"] = scheduler.SpentMs,
-                ["marchUsed"] = endless?.ReusedMarchSlots ?? 0, ["marchRejected"] = endless?.InvalidMarchSlots ?? 0
+                ["marchUsed"] = endless?.ReusedMarchSlots ?? 0, ["marchRejected"] = endless?.InvalidMarchSlots ?? 0,
+                ["marchImmediate"] = endless?.ImmediateMarchSlots ?? 0
             };
+            // GM 经常先于 LateUpdate 到达。保留原帧内字段，另外给出最近一次完成派发的帧号与整批数据。
+            if (scheduler.LastDispatch is RevFrameScheduler.DispatchSample sample)
+            {
+                result["dispatchFrame"] = sample.Frame;
+                result["offered"] = sample.Offered;
+                result["dispatchSteps"] = sample.Steps;
+                result["dispatchMs"] = sample.SpentMs;
+                result["limitMs"] = sample.LimitMs;
+                result["peakBlockMs"] = sample.PeakBlockMs;
+                result["missed"] = sample.Missed;
+                result["longestWait"] = sample.LongestWait;
+                result["invalidated"] = sample.Invalidated;
+                result["overruns"] = sample.Overruns;
+            }
 #if UNITY_EDITOR
             result["volleyHeld"] = EndlessArena.HeldForCheck;
             var battle = RevServices.Get<IBattleService>() as BattleService;
+            result["formationPartial"] = battle?.FormationDraft.PartialUses ?? 0;
             result["formationUsed"] = battle?.FormationDraft.Used ?? 0;
             result["formationExpired"] = battle?.FormationDraft.Expired ?? 0;
             result["formationBlocks"] = battle?.FormationDraft.Cost.Blocks ?? 0;
@@ -51,6 +67,8 @@ namespace RevGame.Bootstrap
             var pvp = RevServices.Get<PvpService>();
             result["rankUses"] = pvp?.PreparedRankUses ?? 0;
             result["replayFrames"] = pvp?.PreparedReplayFrames ?? 0;
+            result["searchWidth"] = pvp?.SearchWidth ?? 0;
+            result["lastSearchNeededTail"] = pvp?.LastSearchNeededTail ?? false;
             result["searchSlices"] = pvp?.SearchSlices ?? 0;
             result["peakMs"] = (pvp?.SearchPeakTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;
             result["totalMs"] = (pvp?.SearchTotalTicks ?? 0) * 1000d / System.Diagnostics.Stopwatch.Frequency;
@@ -84,7 +102,7 @@ namespace RevGame.Bootstrap
             RegisterCommand("性能/单核固定输入", "隔离会话测走位、整队、敌潮最近目标和九路建议，返回每次微秒及分配量",
                 _ => RevAutomationJson.Write(CpuWorkSamples.Measure()));
 #endif
-            RegisterCommand("性能/分片状态", "查看当前帧分片数量、时间、无尽已采用的行军名次和编辑器本手人机峰值",
+            RegisterCommand("性能/分片状态", "查看当前帧与最近派发的额度、超支、等待、失效、行军复用及编辑器搜索补算",
                 _ => RevAutomationJson.Write(FrameWorkState()));
             RegisterEndlessModeCommands();
             RegisterCommand("测试包/开放状态", "读取测试包和 Editor 预览标记、章节、棋种、插画和续篇开放情况", _ => ContentAccessState());

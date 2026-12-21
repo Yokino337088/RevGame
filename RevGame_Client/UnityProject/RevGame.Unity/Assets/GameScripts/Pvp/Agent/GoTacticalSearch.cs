@@ -111,12 +111,26 @@ namespace RevGame.Pvp
         private bool _firstOnly;
         /// <summary>已算完所有应手的最高分候选下标。没有可靠下界时为负一。</summary>
         private int _winner;
-        /// <summary>一次只检查八个交叉点，避免把整张应手盘当成不可分的一步。</summary>
-        private const int PointsPerStep = 8;
+        /// <summary>每块最多八点；成本偏高时只试四、二或一点，不减少总搜索范围。</summary>
+        internal int PointsPerStep { get; private set; } = 8;
+
+        /// <summary>每轮调度前按上一块预测调节宽度。收缩与恢复使用不同阈值，避免边缘耗时导致反复切换。</summary>
+        internal void AdaptWidth(double expectedMs)
+        {
+            if (expectedMs > .12)
+            {
+                PointsPerStep = Math.Max(1, PointsPerStep / 2);
+            }
+            else if (expectedMs > 0 && expectedMs < .04)
+            {
+                PointsPerStep = Math.Min(8, PointsPerStep * 2);
+            }
+        }
 
         /// <summary>以本手私有副本开始单线程试算。重开覆盖全部游标，绝不在真实棋面落子。</summary>
         internal void BeginSlices(GoCore position, bool firstOnly = false)
         {
+            PointsPerStep = 8;
             _firstOnly = firstOnly;
             _winner = -1;
             LastPartitionCount = 1;
@@ -177,6 +191,8 @@ namespace RevGame.Pvp
         /// <summary>到原定出手时刻，补齐尚未执行的尾段。未减搜索宽度，也不延迟预告。</summary>
         internal int FinishSlices(GoHint[] best, out GoHint bait)
         {
+            // 已到原定交付点，恢复完整块宽度降低收尾开销。首手与应手游标都沿用原位置。
+            PointsPerStep = 8;
             while (!Step())
             {
                 // 剩余工作严格受棋盘点数和短名单长度限制。

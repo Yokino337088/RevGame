@@ -5,7 +5,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 namespace RevGame.Pvp
 {
     /// <summary>本部分集中实现对战服务中的电脑棋手相关逻辑，和同名的其他部分一起使用。</summary>
-    public sealed partial class PvpService
+    public sealed partial class PvpService : Revolution.IRevFrameWork
     {
 #if UNITY_EDITOR
         /// <summary>隔离计时临时跳过提前试算，恢复原本到点集中排名的路径。</summary>
@@ -16,6 +16,10 @@ namespace RevGame.Pvp
         internal long SearchTotalTicks { get; private set; }
         /// <summary>本手真正推进了搜索的轮询次数。</summary>
         internal int SearchSlices { get; private set; }
+        /// <summary>上次电脑到点时是否要同步搜索或补完，用于区分算完等待与到期集中计算。</summary>
+        internal bool LastSearchNeededTail { get; private set; }
+        /// <summary>正在试算的块宽，零表示尚未开始。</summary>
+        internal int SearchWidth => _thinkingBoard == null ? 0 : _tacticalSearch.PointsPerStep;
 #endif
         // 这是棋面表现的时长。时钟仍由 SubmitActor 核验，回放也只记录真正落下的一手。
         private const double PreviewSeconds = .8;
@@ -52,6 +56,22 @@ namespace RevGame.Pvp
         private int _thinkingSequence;
         /// <summary>已经算完时只等待原定时刻，不再消耗其他帧的额度。</summary>
         private bool _thinkingDone;
+        /// <summary>电脑正式决策的成本独立于提示和诱敌，换局重建。</summary>
+        private Revolution.RevSliceCost _computerCost = new Revolution.RevSliceCost();
+
+        /// <summary>首次领取在额度内复制父盘，后续从交叉点继续。这里不能发预告、扣时或执棋。</summary>
+        bool Revolution.IRevFrameWork.Step()
+        {
+            if (_thinkingBoard == null)
+            {
+                _tacticalSearch ??= new GoTacticalSearch(Core);
+                _tacticalSearch.BeginSlices(Core, firstOnly: true);
+                _thinkingBoard = Core;
+                _thinkingSequence = Core.Sequence;
+                return false;
+            }
+            return _tacticalSearch.Step();
+        }
 
         /// <summary>黑方落子后利用原来的思考等待分片计算。到期才按原入口预告，不提前下棋。</summary>
         private void PollComputer()
@@ -96,6 +116,9 @@ namespace RevGame.Pvp
             long started = Stopwatch.GetTimestamp();
 #endif
             bool prepared = _thinkingBoard != null;
+#if UNITY_EDITOR
+            LastSearchNeededTail = !prepared || !_thinkingDone;
+#endif
             if (prepared)
             {
                 // 到期仍需得出准确的第一名。不得把未完成的局面拿去预告或多等一帧。
@@ -137,21 +160,22 @@ namespace RevGame.Pvp
             long started = Stopwatch.GetTimestamp();
             int previous = scheduler.Steps;
 #endif
-            if (first)
+            double remaining = _computerAt - _clock.Elapsed.TotalSeconds;
+            if (first && remaining < .05)
             {
-                // 剩余时间过短时直接使用既有的同步路径，避免派发后马上收尾。
-                if (_computerAt - _clock.Elapsed.TotalSeconds < .05)
-                {
-                    return;
-                }
-                _tacticalSearch ??= new GoTacticalSearch(Core);
-                _tacticalSearch.BeginSlices(Core, firstOnly: true);
-                _thinkingBoard = Core;
-                _thinkingSequence = Core.Sequence;
+                // 来不及建立完整草稿时保留平台原有的即时搜索。
+                return;
             }
-            _thinkingDone = scheduler.Run(UnityEngine.Time.frameCount, _tacticalSearch, 24, .75);
+            if (!first)
+            {
+                _tacticalSearch.AdaptWidth(_computerCost.ExpectedMs);
+            }
+            // 在原定等待期末提高一次申请的步数。未领取的时间不会转成延长等待或提前落子。
+            bool urgent = remaining < .12;
+            double slice = scheduler.LimitMs > 1 ? (urgent ? 1.5 : 1) : .75;
+            _thinkingDone = scheduler.RunPredicted(UnityEngine.Time.frameCount, this, urgent ? 48 : 24, slice, _computerCost);
 #if UNITY_EDITOR
-            if (first || scheduler.Steps != previous)
+            if (scheduler.Steps != previous)
             {
                 NoteSearch(started, first);
             }
@@ -341,7 +365,16 @@ namespace RevGame.Pvp
                 _expansion = null;
             }
 
-            /// <summary>首次领取只复制，之后每块试算一个锚点的四个方向或八个普通搜索点。</summary>
+            /// <summary>提示沿用独立预测。扩张按锚点评分，无需调整普通交叉点的块宽。</summary>
+            internal void AdaptWidth()
+            {
+                if (_point >= 0 && _expansion == null)
+                {
+                    _search.AdaptWidth(Cost.ExpectedMs);
+                }
+            }
+
+            /// <summary>首次领取只复制，之后每块试算一个锚点的四个方向或至多八个普通搜索点。</summary>
             public bool Step()
             {
                 if (_point < 0)
@@ -435,6 +468,7 @@ namespace RevGame.Pvp
             }
             if (!_advice.Done)
             {
+                _advice.AdaptWidth();
                 Revolution.RevFrameScheduler.Shared.RunPredicted(UnityEngine.Time.frameCount, _advice, 12, .35, _advice.Cost);
             }
         }
@@ -443,6 +477,10 @@ namespace RevGame.Pvp
         private void ResetComputerPresentation()
         {
             _advice = new AdviceDraft();
+            _computerCost = new Revolution.RevSliceCost();
+#if UNITY_EDITOR
+            LastSearchNeededTail = false;
+#endif
             PreparedRankUses = 0;
             _previewPosition = _landingPosition = null;
             _previewPoint = _landingPoint = -1;

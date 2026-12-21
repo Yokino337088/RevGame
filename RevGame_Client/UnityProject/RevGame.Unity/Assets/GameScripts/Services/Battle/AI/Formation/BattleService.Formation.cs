@@ -30,6 +30,10 @@ namespace RevGame.Services
             internal BattleService Owner;
             /// <summary>本轮射界准备所依赖的占格版本。</summary>
             internal int Version = -1;
+            /// <summary>目标存活和隐藏变化时重扫，不让旧名单占满后续机会。</summary>
+            internal int Targets = -1;
+            /// <summary>升星和换职业可能改变射界。</summary>
+            internal int Roster = -1;
             /// <summary>双方名单的连续位置。</summary>
             internal int Cursor;
             /// <summary>单次只检查一枚棋的射界。</summary>
@@ -58,33 +62,59 @@ namespace RevGame.Services
         /// <summary>射界步骤独立计费。</summary>
         private readonly RevSliceCost _aimCost = new RevSliceCost();
 
-        /// <summary>仅在即将触发整队的上一个固定步内预排。技能预警先领预算。</summary>
-        public void PrepareTactics(int frame)
+        /// <summary>申报时的阶段，整备与交火不能互借回调。</summary>
+        private GamePhase _offeredPhase;
+        /// <summary>申报后若已经走过固定步，本轮不再推进旧草稿。</summary>
+        private float _offeredTime;
+
+        /// <summary>服务复核阶段、棋面和固定步，流程层另查暂停和离场。提交时还要由各自规则复核实际输入。</summary>
+        internal bool TacticsStillCurrent()
+        {
+            return Phase == _offeredPhase && _battleElapsed == _offeredTime &&
+                _aim.Version == _board.TopologyVersion && _aim.Targets == _board.TargetVersion && _aim.Roster == _board.RosterVersion;
+        }
+
+        /// <summary>整备期先填射界，战斗期加上下一固定步可能用到的整队和技能覆盖。这里只申报，调度器统一排序。</summary>
+        public void PrepareTactics(int frame, Func<bool> valid)
         {
             if (Phase != GamePhase.Battle)
             {
                 FormationDraft.Cancel();
-                return;
+                if (Phase != GamePhase.Prepare)
+                {
+                    return;
+                }
             }
-            if (_board.SkillCoverage.Pending)
-            {
-                RevFrameScheduler.Shared.RunPredicted(frame, _board.SkillCoverage, 3, .15, _skillCost);
-            }
-            if (_aim.Version != _board.TopologyVersion)
+            if (_aim.Version != _board.TopologyVersion || _aim.Targets != _board.TargetVersion || _aim.Roster != _board.RosterVersion)
             {
                 _aim.Version = _board.TopologyVersion;
+                _aim.Targets = _board.TargetVersion;
+                _aim.Roster = _board.RosterVersion;
                 _aim.Owner = this;
                 _aim.Cursor = 0;
             }
-            float next = _battleElapsed + Balance.BattleSimulationStepSeconds;
+            _offeredPhase = Phase;
+            _offeredTime = _battleElapsed;
+            var scheduler = RevFrameScheduler.Shared;
+            int left = _playerPieces.Count + _enemyPieces.Count - _aim.Cursor;
+            if (left > 0)
+            {
+                scheduler.Offer(frame, _aim, _aimCost, RevFramePriority.Speculative, 4, left, 2, .12, valid);
+            }
+            if (Phase != GamePhase.Battle)
+            {
+                return;
+            }
+            float step = Balance.BattleSimulationStepSeconds;
+            _board.SkillCoverage.OfferRows(frame, _battleElapsed, step, _skillCost, valid);
+            float next = _battleElapsed + step;
             if (Balance.RangedFormationEnabled && next >= _nextFormationAt && _playerPieces.Count >= Balance.RangedFormationMinCount &&
                 FormationDraft.Arm(_board, next, Balance.RangedFormationMinCount, Balance.PlayerRetreatDistance))
             {
-                RevFrameScheduler.Shared.RunPredicted(frame, FormationDraft, 8, .35, FormationDraft.Cost);
-            }
-            if (_aim.Cursor < _playerPieces.Count + _enemyPieces.Count)
-            {
-                RevFrameScheduler.Shared.RunPredicted(frame, _aim, 2, .12, _aimCost);
+                // 只在连续轻载的帧放宽每次候选数。下一固定步仍按原先的版本校验提交。
+                bool light = scheduler.LimitMs > 1;
+                scheduler.Offer(frame, FormationDraft, FormationDraft.Cost, RevFramePriority.Due, 1, _playerPieces.Count,
+                    light ? 24 : 8, light ? .8 : .35, valid);
             }
         }
 #endif

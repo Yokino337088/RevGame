@@ -95,6 +95,9 @@ namespace RevGame.Bootstrap
         private string _lastDecision = "startup";
         /// <summary>Android 热等级，-1 表示接口不可用。其他平台也保持 -1。</summary>
         private int _thermal = -1;
+        /// <summary>只读已有的温度采样。安卓未知时不升档，发热时收缩，不从热路径访问系统服务或改玩家偏好。</summary>
+        internal double OptionalWorkLimitMs => _platform != GameBattlePlatform.Android ? 2 :
+            _thermal >= 3 ? 0 : _thermal >= 2 ? .25 : _thermal < 0 ? 1 : 2;
         /// <summary>下次查询系统热状态的时刻，单位秒；失焦后归零，回到前台立即复核。</summary>
         private float _nextThermalAt;
 #if UNITY_ANDROID && !UNITY_EDITOR

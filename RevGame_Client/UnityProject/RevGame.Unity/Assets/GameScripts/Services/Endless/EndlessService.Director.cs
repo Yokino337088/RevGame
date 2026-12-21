@@ -263,6 +263,8 @@ namespace RevGame.Endless
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>本局真正被固定步复用的预排槽数，不计失效或未消费的工作。</summary>
         public long ReusedMarchSlots { get; private set; }
+        /// <summary>固定步仍须按出生序同步补齐的槽数，包括没有提前准备的小波次。</summary>
+        public long ImmediateMarchSlots { get; private set; }
         /// <summary>出生、击退等写入使预排作废时丢掉的槽数。</summary>
         public long InvalidMarchSlots { get; private set; }
 #endif
@@ -273,15 +275,28 @@ namespace RevGame.Endless
 #endif
 
 #if UNITY_5_3_OR_NEWER
-        /// <summary>两个同级预排任务分别计费，交替获得第一次机会。</summary>
+        /// <summary>行军任务独占的成本，拥挤时按实际耗时缩小每块的槽数。</summary>
         public readonly RevSliceCost MarchCost = new RevSliceCost();
         /// <summary>预警覆盖一行的历史成本。</summary>
         public readonly RevSliceCost CoverageCost = new RevSliceCost();
-        /// <summary>两种准备同时存在时，下次交换执行次序。</summary>
-        private bool _coverageFirst;
+        /// <summary>申报时的固定步，若已推进则不再准备旧步。</summary>
+        private long _offeredTick;
+        /// <summary>布阵和交火分别使用自己的准备窗口。</summary>
+        private EndlessPhase _offeredPhase;
+        /// <summary>当前局次的申报身份，重开或读档时清除。</summary>
+        private EndlessRun _offeredRun;
+        /// <summary>预计单块超过十分之一毫秒时使用更小的连续前缀。</summary>
+        private int MarchBlockSize => MarchCost.ExpectedMs > .1 ? 8 : 32;
+
+        /// <summary>服务核对局次、阶段、固定步和棋盘版本，流程层另查暂停和换景。行军组件版本在实际计算时复核。</summary>
+        public bool MarchStillCurrent()
+        {
+            return Run != null && ReferenceEquals(Run, _offeredRun) && Run.phase == _offeredPhase && TickCount == _offeredTick &&
+                Board.TopologyVersion == _rayDraft.Version && Board.RosterVersion == _rayDraft.Roster;
+        }
 #endif
-        /// <summary>趁两次行军之间有时间先算排位，下一步预计刷怪时不抢算。不生成敌人或修改坐标。</summary>
-        public void PrepareMarch(int frame, float step)
+        /// <summary>布阵期只申报静态射线，交火期预排下次行军。预计刷怪时不抢算，不生成敌人或修改坐标。</summary>
+        public void PrepareMarch(int frame, float step, Func<bool> valid = null)
         {
 #if UNITY_EDITOR
             if (ImmediateMarchForCheck)
@@ -289,35 +304,39 @@ namespace RevGame.Endless
                 return;
             }
 #endif
-            if (Run == null || Run.phase != EndlessPhase.Fighting)
+            if (Run == null || (Run.phase != EndlessPhase.Fighting && Run.phase != EndlessPhase.Formation))
             {
                 return;
             }
-            bool march = Run.seconds + step < Run.nextSpawn && Horde.ActiveCount >= 64 &&
+            bool march = Run.phase == EndlessPhase.Fighting && Run.seconds + step < Run.nextSpawn && Horde.ActiveCount >= 64 &&
                 (_rankSource != Horde || _rankVersion != Horde.PresentationVersion || _rankCursor != _rankCount);
 #if UNITY_5_3_OR_NEWER
+            _offeredRun = Run;
+            _offeredPhase = Run.phase;
+            _offeredTick = TickCount;
             var scheduler = RevFrameScheduler.Shared;
-            if (Board.SkillCoverage.Pending && march)
-            {
-                scheduler.Alternate(frame, this, MarchCost, Board.SkillCoverage, CoverageCost, 4, .25, ref _coverageFirst);
-            }
-            else if (Board.SkillCoverage.Pending)
-            {
-                scheduler.RunPredicted(frame, Board.SkillCoverage, 4, .15, CoverageCost);
-            }
-            else if (march)
-            {
-                scheduler.RunPredicted(frame, this, 4, .25, MarchCost);
-            }
-            if (_rayDraft.Version != Board.TopologyVersion)
+            if (_rayDraft.Version != Board.TopologyVersion || _rayDraft.Roster != Board.RosterVersion)
             {
                 _rayDraft.Version = Board.TopologyVersion;
+                _rayDraft.Roster = Board.RosterVersion;
                 _rayDraft.Owner = this;
                 _rayDraft.Direction = _rayDraft.Cursor = 0;
             }
             if (_rayDraft.Direction < 4 && Units.Count > 0)
             {
-                scheduler.RunPredicted(frame, _rayDraft, 3, .06, _rayDraft.Cost);
+                int left = (4 - _rayDraft.Direction) * (Units.Count + 1) - _rayDraft.Cursor;
+                scheduler.Offer(frame, _rayDraft, _rayDraft.Cost, RevFramePriority.Speculative, 6, Math.Max(1, left), 3, .06, valid);
+            }
+            if (Run.phase == EndlessPhase.Fighting)
+            {
+                Board.SkillCoverage.OfferRows(frame, Run.seconds, step, CoverageCost, valid);
+            }
+            if (march)
+            {
+                int ready = _rankSource == Horde && _rankVersion == Horde.PresentationVersion ? _rankCursor : 0;
+                int blocks = (Horde.ActiveCount - ready + MarchBlockSize - 1) / MarchBlockSize;
+                bool light = scheduler.LimitMs > 1;
+                scheduler.Offer(frame, this, MarchCost, RevFramePriority.Due, 1, blocks, light ? 12 : 4, light ? .5 : .25, valid);
             }
 #else
             if (march)
@@ -327,11 +346,19 @@ namespace RevGame.Endless
 #endif
         }
 
-        /// <summary>每块只计三十二个活跃槽。版本变更时重置上一批的排位和计数。</summary>
+        /// <summary>分离名单重建与逐槽名次，始终沿用同一出生序。到期时仍然从实际游标续算。</summary>
         bool IRevFrameWork.Step()
         {
+            bool rebuild = Horde.BirthOrderDirty;
             EnsureMarchOrder();
-            RankThrough(Math.Min(_rankCount, _rankCursor + 32));
+            if (!rebuild)
+            {
+#if UNITY_5_3_OR_NEWER
+                RankThrough(Math.Min(_rankCount, _rankCursor + MarchBlockSize));
+#else
+                RankThrough(Math.Min(_rankCount, _rankCursor + 32));
+#endif
+            }
             return _rankCursor == _rankCount;
         }
 
@@ -341,6 +368,7 @@ namespace RevGame.Endless
             EnsureMarchOrder();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             ReusedMarchSlots += _rankCursor;
+            ImmediateMarchSlots += _rankCount - _rankCursor;
 #endif
             RankThrough(_rankCount);
             _rankSource = null;

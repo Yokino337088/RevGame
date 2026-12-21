@@ -8,6 +8,93 @@ namespace Revolution
 {
     internal static partial class RevRuntimeTools
     {
+        /// <summary>只供独立调度自检使用，记录派发顺序，绝不触碰共享时钟。</summary>
+        private sealed class ScheduleProbe : IRevFrameWork
+        {
+            /// <summary>测试给定的记录动作，每次领取时同步执行一次。</summary>
+            internal Action Record;
+
+            /// <summary>一块即完成，方便核对保序与重复派发。</summary>
+            public bool Step()
+            {
+                Record();
+                return true;
+            }
+        }
+
+        /// <summary>用独立窗口检查收缩、失效、期限排序和异常释放，失败直接报告所在阶段。</summary>
+        internal static object CheckFrameSchedule()
+        {
+            var scheduler = new RevFrameScheduler();
+            int trace = 0;
+            var far = new ScheduleProbe { Record = () => trace = trace * 10 + 3 };
+            var near = new ScheduleProbe { Record = () => trace = trace * 10 + 2 };
+            var due = new ScheduleProbe { Record = () => trace = trace * 10 + 1 };
+            var fault = new ScheduleProbe { Record = () => throw new InvalidOperationException("故障样本") };
+            var cost = new RevSliceCost();
+            try
+            {
+                // 用宽窗口隔离普通设备抖动。合成数值仅验证调度决策，不能代表设备耗时。
+                for (int i = 0; i <= 8; i++)
+                {
+                    scheduler.BeginAdaptiveFrame(i, 1000, 1000, 500, 2);
+                    scheduler.Dispatch(i);
+                }
+                double light = scheduler.LimitMs;
+                scheduler.BeginAdaptiveFrame(9, 1000, 1120, 500, 2);
+                scheduler.BeginAdaptiveFrame(9, 1000, 0, 0, 2);
+                double reduced = scheduler.LimitMs;
+                scheduler.BeginAdaptiveFrame(10, 1000, 1120, 500, 2);
+                scheduler.Offer(10, fault, cost, RevFramePriority.Due, 1, 1, 1, 100);
+                scheduler.Dispatch(10);
+                if (Math.Abs(light - 2) > .001 || Math.Abs(reduced - .25) > .001 || scheduler.LimitMs != 0 || cost.WaitingFrames != 1)
+                {
+                    throw new InvalidOperationException("轻载放宽、同帧重复或连续迟帧保护异常");
+                }
+                // 过期任务不执行。反序申报、重复申报和重复派发仍然只能得到一次 123。
+                scheduler.BeginFrame(11, 1000, 0, 0, 500);
+                scheduler.Offer(11, fault, cost, RevFramePriority.Due, 1, 1, 1, 100);
+                scheduler.BeginFrame(12, 1000, 0, 0, 500);
+                scheduler.Offer(12, far, cost, RevFramePriority.Preparation, 6, 1, 1, 100);
+                bool duplicate = scheduler.Offer(12, far, cost, RevFramePriority.Due, 1, 1, 1, 100);
+                scheduler.Offer(12, near, new RevSliceCost(), RevFramePriority.Preparation, 2, 1, 1, 100);
+                scheduler.Offer(12, fault, new RevSliceCost(), RevFramePriority.Due, 1, 1, 1, 100, () => false);
+                scheduler.Offer(12, due, new RevSliceCost(), RevFramePriority.Due, 1, 1, 1, 100);
+                scheduler.Dispatch(12);
+                scheduler.Dispatch(12);
+                if (duplicate || trace != 123 || scheduler.Invalidated != 1)
+                {
+                    throw new InvalidOperationException("期限排序、去重或过期清理异常");
+                }
+                scheduler.BeginFrame(13, 1000, 0, 0, 500);
+                scheduler.Offer(13, fault, cost, RevFramePriority.Due, 1, 1, 1, 100);
+                bool caught = false;
+                try
+                {
+                    scheduler.Dispatch(13);
+                }
+                catch (InvalidOperationException error) when (error.Message == "故障样本")
+                {
+                    caught = true;
+                }
+                scheduler.BeginFrame(14, 1000, 0, 0, 500);
+                scheduler.Dispatch(14);
+                if (!caught || scheduler.Steps != 0)
+                {
+                    throw new InvalidOperationException("异常派发未释放");
+                }
+                // GM 序列化器只直接展开字典；匿名属性交给 JsonUtility 会丢失回执。
+                return new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["passed"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
+                };
+            }
+            finally
+            {
+                scheduler.Close();
+            }
+        }
+
         /// <summary>限定一次采样的 JSON 参数。全部可选，默认只采短窗内的主线程时间。</summary>
         [Serializable]
         private sealed class FrameBudgetOptions
@@ -96,6 +183,9 @@ namespace Revolution
             RevGM.Register("性能/编辑器心跳", "查看心跳入队与上次后台写盘耗时、合并及失败数",
                 _ => RevAutomationJson.Write(RevFrameBudget.HeartbeatState()));
 #endif
+            // 独立合成任务只验证排队与清理，不参与业务窗口。
+            RevGM.Register("性能/调度自检", "独立检查动态上限、排序、零额度、过期与异常清理",
+                _ => RevAutomationJson.Write(CheckFrameSchedule()));
             RevGM.Register("性能/帧归因开始", "短窗采集主线程。基线跳过区段，可另开分配与原生引擎计时。",
                 args => RevAutomationJson.Write(RevFrameBudget.Begin(args.Int(0, 60), args.Int(1, 12), args.Bool(2), args.Bool(3), args.Bool(4), null)),
                 RevGMArg.Int("帧数", 60), RevGMArg.Int("预热帧", 12), RevGMArg.Bool("基线"), RevGMArg.Bool("托管分配"), RevGMArg.Bool("原生计时"));

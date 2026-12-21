@@ -210,6 +210,8 @@ namespace RevGame.Endless
             internal int Direction;
             /// <summary>位置变化后重新分派；更细的职业与升星变化由出手入口复核。</summary>
             internal int Version = -1;
+            /// <summary>职业或星级更换时重新预备矩形。</summary>
+            internal int Roster = -1;
             /// <summary>几何准备独占的历史成本。</summary>
             internal readonly Revolution.RevSliceCost Cost = new Revolution.RevSliceCost();
 
@@ -225,7 +227,7 @@ namespace RevGame.Endless
                 var actor = Owner.Units[Cursor++];
                 Piece p = actor.Piece;
                 if (!actor.Stone && p.IsAlive && p.Side == GameSide.Player && p.Def.Kind == PieceKind.Assassin &&
-                    actor.AttackAt > Owner.Run.seconds && p.Pos.IsInside(9))
+                    (Owner.Run.phase == EndlessPhase.Formation || actor.AttackAt > Owner.Run.seconds) && p.Pos.IsInside(9))
                 {
                     Owner.RayBounds(p, Position(p), Direction, V("AssassinRange") + (p.Size - 1) * .5f);
                 }

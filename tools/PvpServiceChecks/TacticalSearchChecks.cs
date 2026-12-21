@@ -87,12 +87,59 @@ internal static class TacticalSearchChecks
         }
     }
 
+    /// <summary>记录入场次序的单步任务，避免依赖机器能在一毫秒内完成多少次搜索。</summary>
+    private sealed class TraceStep : Revolution.IRevFrameWork
+    {
+        /// <summary>只操作隔离的整数轨迹。</summary>
+        internal Action Record;
+
+        /// <summary>记录一次即结束，不产生后续任务。</summary>
+        public bool Step()
+        {
+            Record();
+            return true;
+        }
+    }
+
+    /// <summary>对接现有离线回归。零额度只能累计等待，恢复后按期限与等待排序，过期检查不能趁派发重入。</summary>
+    private static int CheckDispatch()
+    {
+        int trace = 0;
+        var scheduler = new Revolution.RevFrameScheduler();
+        var due = new TraceStep { Record = () => trace = trace * 10 + 1 };
+        var waiting = new TraceStep { Record = () => trace = trace * 10 + 2 };
+        var fresh = new TraceStep { Record = () => trace = trace * 10 + 3 };
+        var expired = new TraceStep { Record = () => trace = -1 };
+        var cost = new Revolution.RevSliceCost();
+        var normal = Revolution.RevFramePriority.Preparation;
+        scheduler.BeginAdaptiveFrame(1, 16, 20, 8, 2);
+        scheduler.BeginAdaptiveFrame(2, 16, 20, 8, 2);
+        scheduler.Offer(2, waiting, cost, normal, 3, 2, 1, 100);
+        scheduler.Dispatch(2);
+        Check(trace == 0 && cost.WaitingFrames == 1 && scheduler.LimitMs == 0, "连续迟帧仍在试算");
+        scheduler.BeginFrame(3, 1000, 0, 0, 500);
+        scheduler.Offer(3, fresh, new Revolution.RevSliceCost(), normal, 3, 2, 1, 100);
+        scheduler.Offer(3, waiting, cost, normal, 3, 2, 1, 100);
+        scheduler.Offer(3, expired, new Revolution.RevSliceCost(), normal, 1, 2, 1, 100, () =>
+        {
+            Check(!scheduler.Run(3, expired, 1), "检查有效性时不应允许嵌套执行");
+            return false;
+        });
+        scheduler.Offer(3, due, new Revolution.RevSliceCost(), Revolution.RevFramePriority.Due, 1, 1, 1, 100);
+        scheduler.Dispatch(3);
+        scheduler.Dispatch(3);
+        Check(trace == 123 && cost.WaitingFrames == 0 && scheduler.Invalidated == 1, "紧急、等待补偿或去重错误");
+        scheduler.Close();
+        Check(!scheduler.LastDispatch.HasValue && !scheduler.Run(3, expired, 1), "关闭后仍残留上一局的窗口");
+        return 4;
+    }
+
     /// <summary>复跑固定局面，核对旧版排序、并行排序、诱敌和源棋盘，再检查安卓热态与构建隔离。</summary>
     internal static void Run()
     {
         var positions = CreatePositions();
         bool sawParallel = false;
-        int checks = CheckAndroidTrialPolicy();
+        int checks = CheckAndroidTrialPolicy() + CheckDispatch();
         foreach (var indices in new[] { new[] { 0, 1, 2, 3, 0 }, new[] { 4, 5, 4 } })
         {
             // 同规格的搜索对象常驻并复用。先走密盘和终局，再回头读稀疏盘，防止复用工作区留下旧评分。
@@ -126,6 +173,15 @@ internal static class TacticalSearchChecks
                     scheduler.BeginFrame(++frame, 1000, 0, 0, 100);
                     Check(!scheduler.Run(frame - 1, sliced, 1), name + " 旧帧不得领取");
                     // 测试不同中断深度和到期兜底，全部应手必须与原始排序一致。
+                    // 在首手和应手中途反复切换粒度，确保一、二、四、八点共用同一游标。
+                    for (int block = 0; block < 36; block++)
+                    {
+                        sliced.AdaptWidth(block % 6 < 3 ? .2 : .01);
+                        if (sliced.Step())
+                        {
+                            break;
+                        }
+                    }
                     scheduler.Run(frame, sliced, capacity == 10 ? 150 : capacity * 9);
                     int slicedCount = sliced.FinishSlices(slicedHints, out GoHint slicedBait);
                     // 两个同级任务轮换先手。零余量时都不能执行，正常帧也不依赖机器实际速度来判定结果。
@@ -153,7 +209,13 @@ internal static class TacticalSearchChecks
                     var best = new GoHint[1];
                     sliced.BeginSlices(position, firstOnly: true);
                     scheduler.BeginFrame(++frame, 1000, 0, 0, 100);
-                    scheduler.Run(frame, sliced, capacity * 7);
+                    sliced.AdaptWidth(.25);
+                    sliced.AdaptWidth(.25);
+                    Check(sliced.PointsPerStep == 2, name + " 高成本块没有收缩");
+                    scheduler.Offer(frame, sliced, primary, Revolution.RevFramePriority.Due, 1, 10, capacity * 7, 100);
+                    scheduler.Dispatch(frame);
+                    Check(scheduler.LastDispatch?.Offered == 1, name + " 未记录实际申报");
+                    checks += 2;
                     int chosen = sliced.FinishSlices(best, out _);
                     Check(chosen == Math.Min(1, singleCount) && (chosen == 0 || SameHint(singleHints[0], best[0])),
                         name + " 只取首选时不能改变落点或分数");

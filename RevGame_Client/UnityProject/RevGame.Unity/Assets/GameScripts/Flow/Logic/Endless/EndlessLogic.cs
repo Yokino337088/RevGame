@@ -17,12 +17,27 @@ namespace RevGame.Endless
             RevEvent.AddEventListener(RevAppLifecycle.Paused, OnSuspending, owner: this);
             RevEvent.AddEventListener(RevAppLifecycle.Quitting, OnSuspending, owner: this);
         }
-        /// <summary>显示帧只预排下次行军的队形，不推进战斗时钟。退出玩法域后逻辑一起停止。</summary>
+        /// <summary>本域复用的派发检查，避免服务层依赖流程和 HUD。</summary>
+        private System.Func<bool> _validMarch;
+        /// <summary>申报的服务只在本域内使用。</summary>
+        private EndlessService _offeredService;
+
+        /// <summary>跨过换景、暂停、固定步或局次边界的可选任务必须作废。</summary>
+        private bool CanAdvanceMarch()
+        {
+            return IsRunning && _offeredService != null && _offeredService.MarchStillCurrent() &&
+                ReferenceEquals(_offeredService, RevServices.Get<EndlessService>()) &&
+                RevServices.Get<GameFlow>()?.IsGameplayBlocked == false && RevUI.Get<EndlessHudPanel>()?.LandscapeBusy != true;
+        }
+
+        /// <summary>布阵期申请静态矩形，交火期预排队形，均不推进战斗时钟。</summary>
         protected override void OnTick(float deltaTime)
         {
             if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked && RevUI.Get<EndlessHudPanel>()?.LandscapeBusy != true)
             {
-                RevServices.GetRequired<EndlessService>().PrepareMarch(UnityEngine.Time.frameCount, _step);
+                _offeredService = RevServices.GetRequired<EndlessService>();
+                _validMarch ??= CanAdvanceMarch;
+                _offeredService.PrepareMarch(UnityEngine.Time.frameCount, _step, _validMarch);
             }
         }
 
@@ -37,6 +52,7 @@ namespace RevGame.Endless
         /// <summary>在停止回调中更新场景流程相关状态。</summary>
         protected override void OnStop()
         {
+            _offeredService = null;
             RevEvent.RemoveAllByOwner(this);
             // 正常返回前保存由按钮显式决定；退出不覆盖已经写入的完整快照。
             RevServices.Get<EndlessService>()?.Dispose();

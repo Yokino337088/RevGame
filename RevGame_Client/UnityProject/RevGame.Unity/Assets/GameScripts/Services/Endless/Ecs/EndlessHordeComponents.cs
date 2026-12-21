@@ -42,6 +42,8 @@ namespace RevGame.Endless
         private readonly int[] _birthIds;
         /// <summary>出生、退场或活跃槽换了身份时置位，移动和扣血保留原出生顺序。</summary>
         private bool _birthOrderDirty = true;
+        /// <summary>预排时仅为确实需要重建的名单单独留出一个工作块。</summary>
+        internal bool BirthOrderDirty => _birthOrderDirty;
         /// <summary>所有会改变空间候选的写入版本；直接测试造局也通过同一提交点失效索引。</summary>
         public int SpatialVersion
         {
@@ -209,14 +211,22 @@ namespace RevGame.Endless
             if (_birthOrderDirty)
             {
                 RefreshActive();
-                // 仍从按槽号递增的名单装入编号和槽号，保持旧实现的排序输入与遍历顺序。
+                // 连续出生时槽序常与出生序相同。只在严格递增时省掉排序，重复编号也走原比较路径。
+                bool ascending = true;
                 for (int i = 0; i < _activeCount; i++)
                 {
                     int slot = _active[i];
                     _birthSlots[i] = slot;
                     _birthIds[i] = _state[slot].id;
+                    if (i > 0 && _birthIds[i - 1] >= _birthIds[i])
+                    {
+                        ascending = false;
+                    }
                 }
-                Array.Sort(_birthIds, _birthSlots, 0, _activeCount);
+                if (!ascending)
+                {
+                    Array.Sort(_birthIds, _birthSlots, 0, _activeCount);
+                }
                 _birthOrderDirty = false;
             }
             return _activeCount;

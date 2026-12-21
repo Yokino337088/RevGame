@@ -581,8 +581,12 @@ namespace RevGame.Endless
             Array.Clear(DamageReceipts, 0, DamageReceipts.Length);
             Array.Clear(DeathReceipts, 0, DeathReceipts.Length);
             _rankSource = null;
+#if UNITY_5_3_OR_NEWER
+            _offeredRun = null;
+            _rayDraft.Version = -1;
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            ReusedMarchSlots = 0;
+            ReusedMarchSlots = ImmediateMarchSlots = 0;
             InvalidMarchSlots = 0;
 #endif
             TickCount = 0;
