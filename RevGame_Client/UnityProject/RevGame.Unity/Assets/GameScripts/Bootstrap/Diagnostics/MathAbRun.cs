@@ -44,9 +44,9 @@ namespace RevGame.Bootstrap
         /// <summary>采样期间的唯一主相机。</summary>
         private readonly Camera _camera;
         /// <summary>相机总区间以及可重绘的场景组。</summary>
-        private readonly string[] _names = { "camera", "projectile", "text", "piece", "pattern", "melee", "other" };
+        private readonly string[] _names = { "camera", "projectile", "text", "piece", "pattern", "melee", "other", "attackText" };
         /// <summary>按层保存当前可提交对象，不包含隐藏和未启用的子节点。</summary>
-        private readonly List<Renderer>[] _groups = new List<Renderer>[7];
+        private readonly List<Renderer>[] _groups = new List<Renderer>[8];
         /// <summary>同一口径的时间与数量序列。</summary>
         private readonly Dictionary<string, Series> _stats = new Dictionary<string, Series>();
         /// <summary>引擎全帧数据含编辑器其它绘制。主线程和渲染线程耗时转成毫秒。</summary>
@@ -184,10 +184,96 @@ namespace RevGame.Bootstrap
             return true;
         }
 
+        /// <summary>同步生成单行字形，复用原生生成器和顶点列表，避免按外接矩形拉伸正文。</summary>
+        private readonly TextGenerator _generator = new TextGenerator(32);
+        /// <summary>单次文字的局部顶点，按左上、右上、右下、左下排列。</summary>
+        private readonly List<UIVertex> _letters = new List<UIVertex>(132);
+        /// <summary>未能完整还原的数字批次数，缺字时不能按空图通过。</summary>
+        private int _unsupportedText;
+        /// <summary>第一条文字的排版参数，仅在诊断结束后读出。</summary>
+        private string _layout;
+        /// <summary>同批次、同字体与同字号的相邻描边共享字形几何。换帧立即失效。</summary>
+        private (Font font, string text, int size, FontStyle style, float spacing, Color32 color) _lastLine;
+        /// <summary>保留第一份无法表达的输入原因，不把空批当作成功。</summary>
+        private string _missing;
+
+        /// <summary>按现有中锚点和单行字形排版，同时保留每一层的世界变换、颜色和纹理。</summary>
+        private bool AddText(Renderer renderer)
+        {
+            var label = renderer.GetComponent<TextMesh>();
+            if (label == null || label.font == null || renderer.sharedMaterial.mainTexture == null ||
+                label.anchor != TextAnchor.MiddleCenter || renderer.GetComponentInParent<UnityEngine.Rendering.SortingGroup>() != null)
+            {
+                _unsupportedText++;
+                return false;
+            }
+            string content = label.text;
+            if (string.IsNullOrEmpty(content) || content.Length > 32 || content.IndexOfAny(Unsupported) >= 0)
+            {
+                _unsupportedText++;
+                return false;
+            }
+            var settings = new TextGenerationSettings
+            {
+                font = label.font, fontSize = label.fontSize, fontStyle = label.fontStyle, color = label.color,
+                lineSpacing = label.lineSpacing, scaleFactor = 1, textAnchor = label.anchor, richText = false,
+                horizontalOverflow = HorizontalWrapMode.Overflow, verticalOverflow = VerticalWrapMode.Overflow,
+                generationExtents = Vector2.zero, pivot = new Vector2(.5f, .5f), updateBounds = true
+            };
+            var key = (settings.font, content, settings.fontSize, settings.fontStyle, settings.lineSpacing, (Color32)settings.color);
+            if (!_lastLine.Equals(key))
+            {
+                if (!_generator.Populate(content, settings))
+                {
+                    _missing ??= "排版失败 " + content;
+                    _unsupportedText++;
+                    return false;
+                }
+                _generator.GetVertices(_letters);
+                // 空格参与字距但不产生可见四边形。按生成器给出的顶点数绘制。
+                if (_letters.Count == 0 || _letters.Count % 4 != 0)
+                {
+                    _missing ??= "字形数量不完整 " + content;
+                    _unsupportedText++;
+                    return false;
+                }
+                _lastLine = key;
+            }
+            var matrix = renderer.localToWorldMatrix;
+            var material = renderer.sharedMaterial;
+            var page = material.mainTexture;
+            // 字形颜色使用生成器写出的八位值，避免对已经进入文字网格的颜色再次转换。
+            float scale = label.characterSize * .1f;
+            if (_layout == null)
+            {
+                _layout = $"{content} 字号{label.fontSize} 比例{scale} 原始{renderer.localBounds} 生成{_generator.rectExtents} 首顶点{_letters[0].position}";
+            }
+            for (int i = 0; i < _letters.Count; i += 4)
+            {
+                var a = _letters[i];
+                var b = _letters[i + 1];
+                var c = _letters[i + 2];
+                var d = _letters[i + 3];
+                if (a.position == c.position)
+                {
+                    continue;
+                }
+                _candidate.Quad(material, page, Vector4.zero, a.color,
+                    matrix.MultiplyPoint3x4(d.position * scale), matrix.MultiplyPoint3x4(c.position * scale),
+                    matrix.MultiplyPoint3x4(b.position * scale), matrix.MultiplyPoint3x4(a.position * scale),
+                    d.uv0, c.uv0, b.uv0, a.uv0);
+            }
+            return true;
+        }
+
+        /// <summary>当前单行路径不解析富文本与换行。</summary>
+        private static readonly char[] Unsupported = { '<', '\n', '\r', '\t' };
+
         /// <summary>完整组都能转换才比较。遇到不相关对象必须隔断，不能按材质重新排列。</summary>
         private bool BuildCandidate()
         {
             _candidate.Begin();
+            _lastLine = default;
             long start = Stopwatch.GetTimestamp();
             int previous = -1;
             foreach (var renderer in _groups[_pending])
@@ -198,7 +284,7 @@ namespace RevGame.Bootstrap
                     _candidate.Break();
                 }
                 previous = order;
-                if (!AddProjectile(renderer))
+                if (!(_pending == 1 ? AddProjectile(renderer) : AddText(renderer)))
                 {
                     return false;
                 }
@@ -228,7 +314,7 @@ namespace RevGame.Bootstrap
                 _candidatePixels.ReadPixels(area, 0, 0, false);
                 var a = _referencePixels.GetRawTextureData<Color32>();
                 var b = _candidatePixels.GetRawTextureData<Color32>();
-                int covered = 0, changed = 0, max = 0, output = 0;
+                int covered = 0, changed = 0, max = 0, output = 0, overThree = 0;
                 for (int i = 0; i < a.Length; i++)
                 {
                     var x = a[i];
@@ -245,6 +331,10 @@ namespace RevGame.Bootstrap
                         Math.Max(Math.Abs(x.b - y.b), Math.Abs(x.a - y.a)));
                     if (delta > 0)
                     {
+                        if (delta > 3)
+                        {
+                            overThree++;
+                        }
                         changed++;
                         max = Math.Max(max, delta);
                     }
@@ -252,7 +342,7 @@ namespace RevGame.Bootstrap
                 _comparisons.Add(new Dictionary<string, object>
                 {
                     ["group"] = _names[_pending], ["frame"] = _sourceFrame, ["covered"] = covered,
-                    ["output"] = output, ["changed"] = changed, ["maxDelta"] = max
+                    ["output"] = output, ["changed"] = changed, ["maxDelta"] = max, ["overThree"] = overThree
                 });
             }
             finally
@@ -299,7 +389,7 @@ namespace RevGame.Bootstrap
                 {
                     throw new InvalidOperationException("无法创建候选画面");
                 }
-                foreach (string key in new[] { "projectile" })
+                foreach (string key in new[] { "projectile", "text" })
                 {
                     foreach (string suffix in new[] { "BuildMs", "Segments", "Inputs", "TrialMs", "OriginalMs" })
                     {
@@ -341,7 +431,8 @@ namespace RevGame.Bootstrap
                 int group = 6;
                 if (effect != null)
                 {
-                    group = effect.IsFloatingText ? 2 : effect.IsPatternActive ? 4 : effect.ProbeProjectile ? 1 : 5;
+                    group = effect.IsFloatingText ? (effect.IsAttackText ? 7 : 2) :
+                        effect.IsPatternActive ? 4 : effect.ProbeProjectile ? 1 : 5;
                 }
                 else if (renderer.GetComponentInParent<PieceView>() != null)
                 {
@@ -476,6 +567,9 @@ namespace RevGame.Bootstrap
         {
             var result = new Dictionary<string, object>();
             result["images"] = _comparisons;
+            result["layout"] = _layout;
+            result["missing"] = _missing;
+            result["unsupportedText"] = _unsupportedText;
             foreach (var item in _stats)
             {
                 if (item.Key != "cameraCount")
@@ -497,6 +591,8 @@ namespace RevGame.Bootstrap
             _timer.Dispose();
             _candidateTimer.Dispose();
             _candidate.Dispose();
+            _lastLine = default;
+            ((IDisposable)_generator).Dispose();
             UnityEngine.Object.Destroy(_referencePixels);
             UnityEngine.Object.Destroy(_candidatePixels);
             if (_candidateTarget != null)
@@ -573,7 +669,7 @@ namespace RevGame.Bootstrap
         private bool _sampling;
         /// <summary>只在明确请求时打开开销较高的绘制诊断。</summary>
         private bool _renderLayers;
-        /// <summary>零为关闭，一为弹道同帧对照。</summary>
+        /// <summary>零为关闭，一为弹道，二为伤害数字和描边。</summary>
         private int _trialGroup;
         /// <summary>本窗口的绘制归因，结束时释放原生对象，保留数值供读取。</summary>
         private FightDrawStats _drawStats;
@@ -627,7 +723,7 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.UnregisterAllOf(Owner);
             // 同一夹具从 GM 面板和项目自动化入口调用，启动只表示接单。
             RevGM.Register("性能/保序网格检查", "核对相邻合并、排序屏障、换页与复用", _ => RevAutomationJson.Write(FightDrawStats.CheckSegments()));
-            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始",
+            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始。对照层 0 原始、1 弹道、2 数字",
                 args => RevAutomationJson.Write(StartRun(new Args
                 {
                     mode = args.Bool(0, false) ? "late-fight" : "campaign", variant = "before", controlledClock = true, renderLayers = true, trialGroup = args.Int(1, 0)
@@ -642,7 +738,7 @@ namespace RevGame.Bootstrap
                 return "stopped";
             });
             const string empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
-            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
+            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("mathab.start", "启动本地隔离的玩法对照，完成后读 mathab.state", options,
                 json => StartRun(JsonUtility.FromJson<Args>(json)), owner: Owner);
             RevRuntimeAutomation.Register("mathab.state", "只读当前对照是否完成、帧样本和规则、反馈摘要", empty,
@@ -665,9 +761,9 @@ namespace RevGame.Bootstrap
             {
                 return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "请先启动隔离 Play，并等待上一轮完成" };
             }
-            if (args.trialGroup < 0 || args.trialGroup > 1)
+            if (args.trialGroup < 0 || args.trialGroup > 2)
             {
-                throw new ArgumentException("对照层只能是零或一");
+                throw new ArgumentException("对照层取零、一或二");
             }
             if (args.mode == "campaign-current" && (args.controlledClock || args.referencePath))
             {
