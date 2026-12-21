@@ -97,7 +97,7 @@ namespace RevGame.Bootstrap
         internal static object CheckSegments()
         {
             var material = UnityEngine.UI.Graphic.defaultGraphicMaterial;
-            using var batch = new RevOrderedDraw();
+            using var batch = new RevOrderedDraw { ReuseGeometry = true };
             // 四角数据只进入独立临时网格，不挂到游戏场景。
             void Append(Texture page)
             {
@@ -118,7 +118,10 @@ namespace RevGame.Bootstrap
             batch.Begin();
             Append(Texture2D.blackTexture);
             batch.Upload();
-            if (batch.Count != 1 || batch.Quads != 1)
+            batch.Begin();
+            Append(Texture2D.blackTexture);
+            batch.Upload();
+            if (batch.Count != 1 || batch.Quads != 1 || batch.Reused != 1)
             {
                 throw new InvalidOperationException("复用时残留上次网格");
             }
@@ -152,6 +155,14 @@ namespace RevGame.Bootstrap
         /// <summary>复用属性块，核对每一层原始图集区域。</summary>
         private readonly MaterialPropertyBlock _properties = new MaterialPropertyBlock();
 
+        /// <summary>按精灵和当前图集代次复用局部四角，世界变换、着色与排序始终来自本帧。</summary>
+        private readonly Dictionary<Sprite, (Vector3 min, Vector3 max, Vector4 uv, Texture page)> _artCache =
+            new Dictionary<Sprite, (Vector3, Vector3, Vector4, Texture)>();
+        /// <summary>图集重新绑定时丢弃整份旧模板。</summary>
+        private int _atlasRevision = -1;
+        /// <summary>当前批次真正复用的局部几何份数。</summary>
+        private int _cacheHits;
+
         /// <summary>把原位姿和图集坐标写到四角。紧密网格、翻转、遮罩与排序组另行处理。</summary>
         private bool AddProjectile(Renderer renderer)
         {
@@ -163,21 +174,33 @@ namespace RevGame.Bootstrap
                 return false;
             }
             var art = sprite.sprite;
-            if (UnityEngine.U2D.SpriteDataAccessExtensions.GetVertexCount(art) != 4 ||
-                (art.packed && art.packingRotation != SpritePackingRotation.None))
+            if (!_candidate.ReuseGeometry || !_artCache.TryGetValue(art, out var shape) || shape.page == null)
             {
-                return false;
+                if (UnityEngine.U2D.SpriteDataAccessExtensions.GetVertexCount(art) != 4 ||
+                    (art.packed && art.packingRotation != SpritePackingRotation.None))
+                {
+                    return false;
+                }
+                var bounds = art.bounds;
+                shape = (bounds.min, bounds.max, UnityEngine.Sprites.DataUtility.GetOuterUV(art), art.texture);
+                if (_candidate.ReuseGeometry)
+                {
+                    _artCache[art] = shape;
+                }
+            }
+            else
+            {
+                _cacheHits++;
             }
             sprite.GetPropertyBlock(_properties);
             Vector4 region = _properties.GetVector("_SpriteUV");
-            var uv = UnityEngine.Sprites.DataUtility.GetOuterUV(art);
-            var bounds = art.bounds;
-            var min = bounds.min;
-            var max = bounds.max;
+            var uv = shape.uv;
+            var min = shape.min;
+            var max = shape.max;
             var matrix = sprite.localToWorldMatrix;
             // SpriteRenderer 会按项目色彩空间转换顶点色，普通网格需要显式执行同一转换。
             var color = QualitySettings.activeColorSpace == ColorSpace.Linear ? sprite.color.linear : sprite.color;
-            _candidate.Quad(sprite.sharedMaterial, art.texture, region, (Color32)color,
+            _candidate.Quad(sprite.sharedMaterial, shape.page, region, (Color32)color,
                 matrix.MultiplyPoint3x4(new Vector3(min.x, min.y)), matrix.MultiplyPoint3x4(new Vector3(max.x, min.y)),
                 matrix.MultiplyPoint3x4(new Vector3(max.x, max.y)), matrix.MultiplyPoint3x4(new Vector3(min.x, max.y)),
                 new Vector2(uv.x, uv.y), new Vector2(uv.z, uv.y), new Vector2(uv.z, uv.w), new Vector2(uv.x, uv.w));
@@ -273,6 +296,12 @@ namespace RevGame.Bootstrap
         private bool BuildCandidate()
         {
             _candidate.Begin();
+            _cacheHits = 0;
+            if (_atlasRevision != GameSpriteAtlasService.BindingVersion)
+            {
+                _atlasRevision = GameSpriteAtlasService.BindingVersion;
+                _artCache.Clear();
+            }
             _lastLine = default;
             long start = Stopwatch.GetTimestamp();
             int previous = -1;
@@ -369,7 +398,8 @@ namespace RevGame.Bootstrap
         /// <summary>在进入统计窗后申请，避免给普通游戏挂常驻探针。</summary>
         internal FightDrawStats(int trialGroup)
         {
-            _trialGroup = trialGroup;
+            _trialGroup = trialGroup == 3 ? 1 : trialGroup;
+            _candidate.ReuseGeometry = trialGroup == 3;
             _camera = Camera.main;
             _target = new RenderTexture(_camera.pixelWidth, _camera.pixelHeight, 24, RenderTextureFormat.ARGB32);
             try
@@ -391,7 +421,7 @@ namespace RevGame.Bootstrap
                 }
                 foreach (string key in new[] { "projectile", "text" })
                 {
-                    foreach (string suffix in new[] { "BuildMs", "Segments", "Inputs", "TrialMs", "OriginalMs" })
+                    foreach (string suffix in new[] { "GeometryHits", "StaticSegments", "BuildMs", "Segments", "Inputs", "TrialMs", "OriginalMs" })
                     {
                         _stats.Add(key + suffix, new Series());
                     }
@@ -507,6 +537,8 @@ namespace RevGame.Bootstrap
                 if (_paired)
                 {
                     string key = _names[_pending];
+                    _stats[key + "GeometryHits"].Values.Add(_cacheHits);
+                    _stats[key + "StaticSegments"].Values.Add(_candidate.Reused);
                     _stats[key + "TrialMs"].Values.Add(_trialMs);
                     _stats[key + "BuildMs"].Values.Add(_buildMs);
                     _stats[key + "Segments"].Values.Add(_candidate.Count);
@@ -591,6 +623,7 @@ namespace RevGame.Bootstrap
             _timer.Dispose();
             _candidateTimer.Dispose();
             _candidate.Dispose();
+            _artCache.Clear();
             _lastLine = default;
             ((IDisposable)_generator).Dispose();
             UnityEngine.Object.Destroy(_referencePixels);
@@ -669,7 +702,7 @@ namespace RevGame.Bootstrap
         private bool _sampling;
         /// <summary>只在明确请求时打开开销较高的绘制诊断。</summary>
         private bool _renderLayers;
-        /// <summary>零为关闭，一为弹道，二为伤害数字和描边。</summary>
+        /// <summary>零为关闭，一为弹道，二为伤害数字和描边，三为弹道几何缓存。</summary>
         private int _trialGroup;
         /// <summary>本窗口的绘制归因，结束时释放原生对象，保留数值供读取。</summary>
         private FightDrawStats _drawStats;
@@ -723,7 +756,7 @@ namespace RevGame.Bootstrap
             RevRuntimeAutomation.UnregisterAllOf(Owner);
             // 同一夹具从 GM 面板和项目自动化入口调用，启动只表示接单。
             RevGM.Register("性能/保序网格检查", "核对相邻合并、排序屏障、换页与复用", _ => RevAutomationJson.Write(FightDrawStats.CheckSegments()));
-            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始。对照层 0 原始、1 弹道、2 数字",
+            RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始。对照层 0 原始、1 弹道、2 数字、3 缓存弹道",
                 args => RevAutomationJson.Write(StartRun(new Args
                 {
                     mode = args.Bool(0, false) ? "late-fight" : "campaign", variant = "before", controlledClock = true, renderLayers = true, trialGroup = args.Int(1, 0)
@@ -738,7 +771,7 @@ namespace RevGame.Bootstrap
                 return "stopped";
             });
             const string empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
-            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
+            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":3},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("mathab.start", "启动本地隔离的玩法对照，完成后读 mathab.state", options,
                 json => StartRun(JsonUtility.FromJson<Args>(json)), owner: Owner);
             RevRuntimeAutomation.Register("mathab.state", "只读当前对照是否完成、帧样本和规则、反馈摘要", empty,
@@ -761,9 +794,9 @@ namespace RevGame.Bootstrap
             {
                 return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "请先启动隔离 Play，并等待上一轮完成" };
             }
-            if (args.trialGroup < 0 || args.trialGroup > 2)
+            if (args.trialGroup < 0 || args.trialGroup > 3)
             {
-                throw new ArgumentException("对照层取零、一或二");
+                throw new ArgumentException("对照层取零到三");
             }
             if (args.mode == "campaign-current" && (args.controlledClock || args.referencePath))
             {

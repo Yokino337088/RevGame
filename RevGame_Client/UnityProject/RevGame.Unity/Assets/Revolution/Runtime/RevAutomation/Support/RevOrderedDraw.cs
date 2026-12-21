@@ -30,14 +30,34 @@ namespace Revolution
             internal Texture Page;
             /// <summary>共享材质的局部纹理参数。</summary>
             internal Vector4 Region;
+            /// <summary>上次完整提交的顶点数。未上传的中间帧不能把旧网格标成有效。</summary>
+            internal int Uploaded;
+            /// <summary>本地纹理坐标偏离显卡内容后，直到成功上传才复位。</summary>
+            internal bool UvDirty;
+
+            /// <summary>只更新改变的角，保留高水位容量以便下一批复用。</summary>
+            internal void SetUv(int index, Vector2 value)
+            {
+                if (index == Uvs.Count)
+                {
+                    Uvs.Add(value);
+                }
+                else if (Uvs[index].Equals(value))
+                {
+                    return;
+                }
+                else
+                {
+                    Uvs[index] = value;
+                }
+                UvDirty = true;
+            }
 
             /// <summary>释放本次输入的引用并保留容量。</summary>
             internal void Reset()
             {
                 Positions.Clear();
-                Uvs.Clear();
                 Colors.Clear();
-                Indices.Clear();
                 Properties.Clear();
                 Material = null;
                 Page = null;
@@ -52,6 +72,10 @@ namespace Revolution
         public int Count { get; private set; }
         /// <summary>本轮实际写入的四边形数量。</summary>
         public int Quads { get; private set; }
+        /// <summary>允许同一段复用上一批的索引和纹理坐标，默认关闭以便成对测量。</summary>
+        public bool ReuseGeometry { get; set; }
+        /// <summary>上一批无需重传静态通道的段数。</summary>
+        public int Reused { get; private set; }
 
         /// <summary>上一轮 GPU 查询已完成后才能复用。清除本批所有材质和贴图引用。</summary>
         public void Begin()
@@ -60,7 +84,7 @@ namespace Revolution
             {
                 _segments[i].Reset();
             }
-            Count = Quads = 0;
+            Reused = Count = Quads = 0;
             Break();
         }
 
@@ -99,20 +123,24 @@ namespace Revolution
             _last.Positions.Add(br);
             _last.Positions.Add(tr);
             _last.Positions.Add(tl);
-            _last.Uvs.Add(uvBl);
-            _last.Uvs.Add(uvBr);
-            _last.Uvs.Add(uvTr);
-            _last.Uvs.Add(uvTl);
+            _last.SetUv(first, uvBl);
+            _last.SetUv(first + 1, uvBr);
+            _last.SetUv(first + 2, uvTr);
+            _last.SetUv(first + 3, uvTl);
             for (int i = 0; i < 4; i++)
             {
                 _last.Colors.Add(color);
             }
-            _last.Indices.Add(first);
-            _last.Indices.Add(first + 2);
-            _last.Indices.Add(first + 1);
-            _last.Indices.Add(first);
-            _last.Indices.Add(first + 3);
-            _last.Indices.Add(first + 2);
+            // 同一段的四角绕序固定，只追加容量不够的后缀。
+            if (_last.Indices.Count == first / 4 * 6)
+            {
+                _last.Indices.Add(first);
+                _last.Indices.Add(first + 2);
+                _last.Indices.Add(first + 1);
+                _last.Indices.Add(first);
+                _last.Indices.Add(first + 3);
+                _last.Indices.Add(first + 2);
+            }
             Quads++;
         }
 
@@ -123,11 +151,28 @@ namespace Revolution
             {
                 var segment = _segments[i];
                 var mesh = segment.Geometry;
-                mesh.Clear();
+                int count = segment.Positions.Count;
+                bool same = ReuseGeometry && segment.Uploaded == count;
+                if (!same)
+                {
+                    mesh.Clear();
+                }
                 mesh.SetVertices(segment.Positions);
-                mesh.SetUVs(0, segment.Uvs);
                 mesh.SetColors(segment.Colors);
-                mesh.SetTriangles(segment.Indices, 0);
+                if (!same || segment.UvDirty)
+                {
+                    mesh.SetUVs(0, segment.Uvs, 0, count);
+                }
+                else
+                {
+                    Reused++;
+                }
+                if (!same)
+                {
+                    mesh.SetTriangles(segment.Indices, 0, count / 4 * 6, 0);
+                }
+                segment.UvDirty = false;
+                segment.Uploaded = count;
             }
         }
 
