@@ -25,6 +25,162 @@ namespace RevGame.Endless
     public sealed partial class EndlessArena
     {
 #if UNITY_EDITOR
+        /// <summary>隔离局先将四片剑刃与两道残影绘入独立线性纹理，再由原网格按相位采样并合成能量场。</summary>
+        private sealed class AuraTrial : System.IDisposable
+        {
+            /// <summary>已导入的正式着色器。只读取源文本，两个临时变体随采样销毁。</summary>
+            private const string Source = "Assets/GameShader/Endless/EndlessSwordAura.shader";
+            /// <summary>先画静态刃芯和尾迹，分别存原始最大值和饱和累加值。</summary>
+            private Material _blade;
+            /// <summary>能量场保持原时钟、混合与闪光顺序。</summary>
+            internal Material Field;
+            /// <summary>四向模式使用线性 RGBA8，合成模式使用线性 RGHalf。</summary>
+            internal RenderTexture Mask;
+            /// <summary>两份着色器由本次对照独占。</summary>
+            private Shader _bladeShader;
+            /// <summary>合成通道的临时着色器。</summary>
+            private Shader _fieldShader;
+
+            /// <summary>创建失败也释放已分配的离屏资源。不同刃数、纹理与拖尾参数不能共用一份烘焙。</summary>
+            internal AuraTrial(Material source, int size)
+            {
+                try
+                {
+                    bool packed = size == 256;
+                    var format = packed ? RenderTextureFormat.ARGB32 : RenderTextureFormat.RGHalf;
+                    if (!SystemInfo.SupportsRenderTextureFormat(format))
+                    {
+                        throw new System.InvalidOperationException("缺少线性双通道纹理支持");
+                    }
+                    _bladeShader = RevGpuBatchTimer.CompileTrial(Source, packed ? PackedBlades : BladeSource);
+                    _fieldShader = RevGpuBatchTimer.CompileTrial(Source, packed ? PackedField : FieldSource);
+                    _blade = new Material(_bladeShader);
+                    Field = new Material(_fieldShader);
+                    _blade.CopyPropertiesFromMaterial(source);
+                    Field.CopyPropertiesFromMaterial(source);
+                    Mask = new RenderTexture(size, size, 0, format, RenderTextureReadWrite.Linear)
+                    {
+                        filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, useMipMap = false
+                    };
+                    if (!Mask.Create())
+                    {
+                        throw new System.InvalidOperationException("无法创建剑刃缓存");
+                    }
+                    Field.SetTexture("_TrialMask", Mask);
+                }
+                catch
+                {
+                    Dispose();
+                    throw;
+                }
+            }
+
+            /// <summary>按源码标记替换唯一片段。正式实现改变时拒绝静默测量错误路径。</summary>
+            private static string Replace(string text, string start, string end, string replacement)
+            {
+                int first = text.IndexOf(start, System.StringComparison.Ordinal);
+                int last = first < 0 ? -1 : text.IndexOf(end, first, System.StringComparison.Ordinal);
+                if (first < 0 || last <= first)
+                {
+                    throw new System.InvalidOperationException("剑气着色器结构已变化");
+                }
+                return text.Substring(0, first) + replacement + text.Substring(last);
+            }
+
+            /// <summary>复用原采样函数与权重。在零角度烘焙三星四刃，播放时统一旋转查询坐标。</summary>
+            private static string BladeSource(string source)
+            {
+                string text = source.Replace("RevGame/Endless/SwordAura", "Hidden/RevGame/TrialBlades")
+                    .Replace("Blend SrcAlpha OneMinusSrcAlpha", "Blend Off ZTest Always")
+                    .Replace("float4(v.uv, v.data)", "float4(v.uv, 0, 4)")
+                    .Replace("max(1, v.data.y)", "4.0");
+                text = Replace(text, "float spin =", "float4 angles =", "float spin = 0; ");
+                text = Replace(text, "float flash = i.color.a;", "float count =", "float flash = 0; ");
+                return Replace(text, "trail = saturate(trail);", "ENDCG", "return float4(edge, saturate(trail), 0, 1); }\n");
+            }
+
+            /// <summary>只替换取刃部分。最外两格保留原采样，防止单位圆外插值污染边缘。</summary>
+            private static string FieldSource(string source)
+            {
+                string text = source.Replace("RevGame/Endless/SwordAura", "Hidden/RevGame/TrialField")
+                    .Replace("sampler2D _BladeTex;", "sampler2D _BladeTex; sampler2D _TrialMask; float4 _TrialMask_TexelSize;")
+                    .Replace("_BladeTex (", "_TrialMask (\"Trial Mask\", 2D) = \"black\" {}\n        _BladeTex (");
+                int start = text.IndexOf("addBlade(scaled,", System.StringComparison.Ordinal);
+                int end = start < 0 ? -1 : text.IndexOf("trail = saturate(trail);", start, System.StringComparison.Ordinal);
+                if (end <= start)
+                {
+                    throw new System.InvalidOperationException("正式刃芯合成入口已变化");
+                }
+                string original = text.Substring(start, end - start);
+                string lookup = @"UNITY_BRANCH if (count == 4 && length(scaled) < 1 - 4 * _TrialMask_TexelSize.x)
+                {
+                    float2 axis = i.edge01.xy;
+                    float2 q = float2(axis.x * scaled.x - axis.y * scaled.y, axis.y * scaled.x + axis.x * scaled.y) * .5 + .5;
+                    float2 mask = tex2Dlod(_TrialMask, float4(q, 0, 0)).rg;
+                    edge = mask.r;
+                    trail = mask.g;
+                }
+                else
+                {
+                " + original + " } ";
+                return text.Substring(0, start) + lookup + text.Substring(end);
+            }
+
+            /// <summary>把原图及三次直角旋转存入四个独立通道，仅在原纹素中心读取，避免先合成再插值。</summary>
+            private static string PackedBlades(string source)
+            {
+                return Replace(BladeSource(source), "float2 p = i.uvData.xy", "ENDCG", @"
+                    float2 q = i.uvData.xy;
+                    return float4(tex2Dlod(_BladeTex,float4(q,0,0)).a,
+                                  tex2Dlod(_BladeTex,float4(1-q.y,q.x,0,0)).a,
+                                  tex2Dlod(_BladeTex,float4(1-q.x,1-q.y,0,0)).a,
+                                  tex2Dlod(_BladeTex,float4(q.y,1-q.x,0,0)).a);
+                }
+                ");
+            }
+
+            /// <summary>三星剑气每个角度一次读取四刃，仍按原有次序合计近远拖尾。其他星级继续使用正式函数。</summary>
+            private static string PackedField(string source)
+            {
+                string text = FieldSource(source).Replace("fixed4 frag(v2f i)", @"
+                float4 blades4(float2 p, float2 axis)
+                {
+                    float2 q = float2(axis.x*p.x-axis.y*p.y,axis.y*p.x+axis.x*p.y)*.5+.5;
+                    return tex2Dlod(_TrialMask,float4(q,0,0));
+                }
+                fixed4 frag(v2f i)");
+                return Replace(text, "UNITY_BRANCH if (count == 4", "else", @"
+                UNITY_BRANCH if (count == 4)
+                {
+                    float4 main = blades4(scaled,i.edge01.xy);
+                    float4 tails = blades4(scaled,i.near01.xy)*.55 + blades4(scaled,i.far01.xy)*.28;
+                    edge = max(max(main.x,main.y),max(main.z,main.w));
+                    trail = tails.x + tails.y + tails.z + tails.w;
+                }
+                ");
+            }
+
+            /// <summary>一次独立绘制生成缓存，启动耗时单独计量。</summary>
+            internal void Bake(UnityEngine.Rendering.CommandBuffer commands)
+            {
+                commands.Blit(Texture2D.whiteTexture, Mask, _blade, 0);
+            }
+
+            /// <summary>停止后销毁变体，不改共享材质。</summary>
+            public void Dispose()
+            {
+                if (Mask != null)
+                {
+                    Mask.Release();
+                    Object.Destroy(Mask);
+                }
+                Object.Destroy(Field);
+                Object.Destroy(_blade);
+                Object.Destroy(_fieldShader);
+                Object.Destroy(_bladeShader);
+            }
+        }
+
         /// <summary>仅用于隔离场景的四组实际渲染器重绘，不改主相机、模型或表现开关。</summary>
         private sealed class RenderProbe : System.IDisposable
         {
@@ -52,9 +208,17 @@ namespace RevGame.Endless
             private int _group;
             /// <summary>等待上次实际提交完成。</summary>
             private bool _pending;
+            /// <summary>仅分离方案拥有独立缓存，零分辨率使用原合成。</summary>
+            private readonly AuraTrial _trial;
+            /// <summary>固定测试相位只应用在本次命令缓冲。</summary>
+            private readonly float _time;
+            /// <summary>非零命中对照只更改网格副本的闪光通道，绝不触发实际受击或污染共享网格。</summary>
+            private readonly Mesh _flashMesh;
+            /// <summary>首个 GPU 工单只生成刃芯和尾迹。</summary>
+            private bool _baking;
 
             /// <summary>先核对所有图层都已交付，避免缺图时量到空批。</summary>
-            internal RenderProbe(EndlessArena arena)
+            internal RenderProbe(EndlessArena arena, int size, float time, int flash)
             {
                 _camera = Camera.main;
                 _layers = new[] { arena.auraRenderer, arena.shieldOrbitRenderer, arena.hordeRenderer, arena.hpBarRenderer };
@@ -77,6 +241,31 @@ namespace RevGame.Endless
                     throw new System.InvalidOperationException("无法创建独立采样目标");
                 }
                 _commands = new UnityEngine.Rendering.CommandBuffer { name = "无尽分层GPU采样" };
+                _time = time;
+                try
+                {
+                    if (flash > 0)
+                    {
+                        _flashMesh = Object.Instantiate(arena._auraBatch.Mesh);
+                        Color[] colors = _flashMesh.colors;
+                        for (int i = 0; i < colors.Length; i++)
+                        {
+                            colors[i].a = flash / 100f;
+                        }
+                        _flashMesh.colors = colors;
+                    }
+                    if (size != 0)
+                    {
+                        _trial = new AuraTrial(_layers[0].sharedMaterial, size);
+                        _timer.Submit(_trial.Mask, _commands, () => _trial.Bake(_commands));
+                        _baking = _pending = true;
+                    }
+                }
+                catch
+                {
+                    Dispose();
+                    throw;
+                }
             }
 
             /// <summary>一次只读一个已完成批次。相机矩阵和清屏都在起始时间戳之前提交。</summary>
@@ -86,6 +275,12 @@ namespace RevGame.Endless
                 {
                     if (!_timer.Read(out double elapsed))
                     {
+                        return false;
+                    }
+                    if (_baking)
+                    {
+                        result["bakeMs"] = elapsed;
+                        _baking = _pending = false;
                         return false;
                     }
                     if (_round >= 0)
@@ -147,7 +342,7 @@ namespace RevGame.Endless
                 _commands.ClearRenderTarget(true, true, Color.clear);
                 _commands.SetViewProjectionMatrices(_camera.worldToCameraMatrix, GL.GetGPUProjectionMatrix(_camera.projectionMatrix, true));
                 // 在同一批次的命令里锁定材质时间，离屏结束后恢复当前引擎值。
-                _commands.SetGlobalVector("_Time", new Vector4(.0625f, 1.25f, 2.5f, 3.75f));
+                _commands.SetGlobalVector("_Time", new Vector4(_time / 20, _time, _time * 2, _time * 3));
                 _timer.Submit(_target, _commands, Draw);
                 _pending = true;
                 return false;
@@ -162,7 +357,15 @@ namespace RevGame.Endless
                     {
                         if (_group == i || _group == _layers.Length)
                         {
-                            _commands.DrawRenderer(_layers[i], _layers[i].sharedMaterial, 0, 0);
+                            var material = i == 0 && _trial != null ? _trial.Field : _layers[i].sharedMaterial;
+                            if (i == 0 && _flashMesh != null)
+                            {
+                                _commands.DrawMesh(_flashMesh, _layers[i].localToWorldMatrix, material, 0, 0);
+                            }
+                            else
+                            {
+                                _commands.DrawRenderer(_layers[i], material, 0, 0);
+                            }
                         }
                     }
                 }
@@ -174,6 +377,8 @@ namespace RevGame.Endless
             {
                 _timer.Dispose();
                 _commands.Release();
+                _trial?.Dispose();
+                Object.Destroy(_flashMesh);
                 _target.Release();
                 Object.Destroy(_target);
             }
@@ -220,8 +425,12 @@ namespace RevGame.Endless
         public Dictionary<string, object> ProbeResult { get; private set; }
 
         /// <summary>隔离场地就绪后由 GM 启动，连续轮转四个图层及组合批次。</summary>
-        public object StartRenderProbe(EndlessService service)
+        public object StartRenderProbe(EndlessService service, int size = 0, int phaseMs = 1250, int flash = 0)
         {
+            if ((size != 0 && size != 256 && size != 512 && size != 1024 && size != 2048 && size != 4096) || phaseMs < 0 || phaseMs > 7200000 || flash < 0 || flash > 100)
+            {
+                throw new System.ArgumentException("分辨率取 0、256、512、1024、2048、4096，相位取 0 至 7200000 毫秒，闪光取 0 至 100");
+            }
             if (!service.Isolated || _renderProbe != null || AuraCount != 24 || ShieldOrbitCount != 12 ||
                 _hordeQuadCount + _culledHorde != 480 || HordeBarCount + _culledHorde != 480 || RevGpuBatchTimer.Create == null)
             {
@@ -257,7 +466,10 @@ namespace RevGame.Endless
             }
             ProbeResult["auraPeak"] = peak;
             ProbeResult["auraGrid"] = heat;
-            _renderProbe = new RenderProbe(this);
+            ProbeResult["maskSize"] = size;
+            ProbeResult["phaseMs"] = phaseMs;
+            ProbeResult["flash"] = flash;
+            _renderProbe = new RenderProbe(this, size, phaseMs / 1000f, flash);
             return ProbeResult;
         }
 

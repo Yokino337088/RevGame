@@ -27,3 +27,7 @@ python Revolution.RevCLI/rev.py --project $project --mode live --confirm ta bake
 MCP 先用 `rev_discover(target: "editor", query: "ta.")`，再以 `target: "editor"` 调用真实动作。帧事件和 GPU 计时会跨编辑帧等待，串行执行，计划在 `finally` 归还自己创建的测试文件或场景。用户请求的正式烘焙结果由项目持有。
 
 [Revolution 技术美术能力](https://github.com/Yokino337088/Revolution/wiki/技术美术能力) · [Unity Frame Debugger](https://docs.unity3d.com/2022.3/Documentation/Manual/FrameDebugger.html) · [D3D11 GPU 时间戳](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_query)
+
+## 分离绘制的图像验收
+
+Windows DX11 的 `RevGpuBatchTimer.CompileTrial` 只在编辑器根据项目已导入的 Shader 创建内存变体，使用者负责清理变体、材质、纹理和计时查询。固定相位先测未分层参考，保留原色彩空间、混合、相机和网格。检查缓存分辨率、通道精度、透明边界和旋转角舍入误差。重复绘制折算的时间不能冒充整帧收益。复现步骤见[分层对照](../../revolution-performance/references/frame-budget.md#剑刃缓存与能量场分层对照)。

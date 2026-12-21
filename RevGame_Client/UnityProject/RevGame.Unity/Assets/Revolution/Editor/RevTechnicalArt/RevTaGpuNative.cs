@@ -25,6 +25,34 @@ namespace Revolution.Editor
         private static void Install()
         {
             Create = () => new RevEditorBatchTimer();
+            CompileTrial = CompileForProbe;
+        }
+
+        /// <summary>只允许读取项目内已导入的着色器。变体在内存同步编译，不覆盖正式资产或映射。</summary>
+        private static Shader CompileForProbe(string path, Func<string, string> transform)
+        {
+            if (string.IsNullOrEmpty(path) || !path.StartsWith("Assets/", StringComparison.Ordinal) || path.Contains("..") ||
+                UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(path) == null)
+            {
+                throw new ArgumentException("请指定项目内已导入的 Shader");
+            }
+            string source = System.IO.File.ReadAllText(path);
+            string trial = transform(source);
+            if (string.IsNullOrWhiteSpace(trial) || trial == source)
+            {
+                throw new InvalidOperationException("未生成有效对照变体");
+            }
+            Shader shader = UnityEditor.ShaderUtil.CreateShaderAsset(trial, false);
+            if (shader == null || !shader.isSupported || UnityEditor.ShaderUtil.ShaderHasError(shader))
+            {
+                if (shader != null)
+                {
+                    UnityEngine.Object.Destroy(shader);
+                }
+                throw new InvalidOperationException("离屏对照 Shader 编译失败，请检查控制台");
+            }
+            shader.hideFlags = HideFlags.HideAndDontSave;
+            return shader;
         }
 
         /// <summary>调用者已设置好目标和矩阵，仅给绘制部分插入时间戳。</summary>

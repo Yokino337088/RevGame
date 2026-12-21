@@ -51,6 +51,10 @@ namespace RevGame.Endless
                 RevGMArg.Bool("裁剪", true));
             RevGM.Register("性能/无尽渲染采样", "按实际场景网格轮转测量五组 GPU 时间戳",
                 _ => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>().StartRenderProbe(Service)));
+            // 隔离对照只替换离屏材质，零分辨率为同一相位的原始路径。
+            RevGM.Register("性能/剑气分层", "分辨率 0 为原图，256 四向分层，512 至 4096 的二次幂为分离绘制。相位单位毫秒",
+                args => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>().StartRenderProbe(Service,
+                    args.Int(0, 0), args.Int(1, 1250), args.Int(2, 0))), RevGMArg.Int("分辨率", 0), RevGMArg.Int("相位", 1250), RevGMArg.Int("闪光", 0));
             RevGM.Register("性能/无尽渲染结果", "读取最近一轮 GPU 分层毫秒数",
                 _ => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>()?.ProbeResult));
 #endif
