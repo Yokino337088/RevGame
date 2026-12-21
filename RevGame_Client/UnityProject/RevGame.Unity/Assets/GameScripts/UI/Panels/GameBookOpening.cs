@@ -52,7 +52,7 @@ namespace RevGame.UI
         /// <summary>阅读交接时在实际内容上溶接演出，书底始终覆盖同一个矩形。</summary>
         private readonly CanvasGroup _graphics;
 
-        /// <summary>面板已有的满屏封面和对应的专用材质。</summary>
+        /// <summary>与纸面共用设计框的封面和对应的专用材质。</summary>
         private readonly RawImage _cover;
 
         /// <summary>在封面合拢时显示的原有标题，沿用面板上的位置和字号。</summary>
@@ -131,8 +131,9 @@ namespace RevGame.UI
             rect.sizeDelta = reference.sizeDelta;
             rect.anchoredPosition3D = reference.anchoredPosition3D;
             rect.SetSiblingIndex(cover.transform.GetSiblingIndex());
-            // 开书动画节点创建后再登记，横屏刘海和窗口变化时三层书面同步铺满。
-            GameMobileLayout.EnableFramedPanel(parent, new[] { "Backdrop" }, "Paper", "Cover", "BookOpening");
+            // 只有背景延伸到屏幕边缘。封面、纸面和翻页层跟随 1920×1080 安全框等比缩放，
+            // 让插画、标题和按纸面 UV 计算的拖拽区域在宽屏上仍然对齐。
+            GameMobileLayout.EnableSafePanel(parent, "Backdrop");
             _leaves.Bind(paper.texture);
 
             _cover.material.SetFloat(Tilt, 0f);
