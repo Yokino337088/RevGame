@@ -55,6 +55,36 @@ namespace Revolution
             }
         }
 
+        /// <summary>累计实际工作块刻度，不含等待下一个显示帧的时间。</summary>
+        private long _workTicks;
+        /// <summary>已经结案的工作刻度，用差值计算本批成本。</summary>
+        private long _closedTicks;
+        /// <summary>输入失效时丢弃的已执行工作刻度。</summary>
+        private long _discardedTicks;
+        /// <summary>正式入口补齐余项的累计耗时，与准备时间分开。</summary>
+        private long _tailTicks;
+        /// <summary>本轮提前准备总毫秒，含尚未交付的部分。</summary>
+        public double WorkMs => _workTicks * 1000d / Stopwatch.Frequency;
+        /// <summary>已明确作废的提前准备毫秒。</summary>
+        public double DiscardedMs => _discardedTicks * 1000d / Stopwatch.Frequency;
+        /// <summary>业务在正式入口实测的补算毫秒，不能直接当作节省量。</summary>
+        public double TailMs => _tailTicks * 1000d / Stopwatch.Frequency;
+
+        /// <summary>接收同一单调时钟的非负补算刻度，不影响调度预算。</summary>
+        public void RecordTail(long ticks)
+        {
+            if (ticks > 0)
+            {
+                _tailTicks += ticks;
+            }
+        }
+
+        /// <summary>主动取消时脱离上一批成本，不计作失败或成功。</summary>
+        public void CancelBatch()
+        {
+            _closedTicks = _workTicks;
+        }
+
         /// <summary>只在业务真正使用或作废时报告一次。没有开始的工作不计入，不能用 Step 返回值替代。</summary>
         public void RecordOutcome(bool used)
         {
@@ -65,15 +95,18 @@ namespace Revolution
             }
             else
             {
+                _discardedTicks += _workTicks - _closedTicks;
                 Discarded++;
                 _rejected = Math.Min(3, _rejected + 1);
             }
+            CancelBatch();
         }
 
         /// <summary>新局清空旧预测，不改变正在执行的规则。调用者应在任务停止后使用。</summary>
         public void Reset()
         {
             // 下一次统计必须先覆写全部二十个槽，不需要清空数组。
+            _workTicks = _closedTicks = _discardedTicks = _tailTicks = 0;
             Blocks = Deferred = Used = Discarded = Estimate = _p95 = 0;
             Skips = WaitingFrames = LastOffer = _rejected = 0;
             AtRisk = false;
@@ -83,6 +116,7 @@ namespace Revolution
         /// <summary>保留真实慢块并用最近二十块中的第二大值估计长尾。单次尖峰仍全额扣账。</summary>
         internal void Observe(long ticks)
         {
+            _workTicks += ticks;
             _history[(int)(Blocks % _history.Length)] = ticks;
             Blocks++;
             Skips = 0;

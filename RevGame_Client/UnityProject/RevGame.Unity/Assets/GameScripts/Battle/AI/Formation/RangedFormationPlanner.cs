@@ -323,10 +323,19 @@ namespace RevGame.Battle
                 {
                     PartialUses++;
                 }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                long began = _done ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 while (!Step())
                 {
                     // 到期只补剩余候选，不能延迟战斗。
                 }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                if (began != 0)
+                {
+                    Cost.RecordTail(System.Diagnostics.Stopwatch.GetTimestamp() - began);
+                }
+#endif
                 result.Clear();
                 result.AddRange(_moves);
                 Used++;
@@ -338,6 +347,7 @@ namespace RevGame.Battle
             /// <summary>丢弃枚举进度并断开实盘引用。</summary>
             public void Cancel()
             {
+                Cost.CancelBatch();
                 _steps?.Dispose();
                 _steps = null;
                 _source = null;

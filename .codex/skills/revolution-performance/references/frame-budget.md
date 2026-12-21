@@ -69,3 +69,7 @@ SimulateFixedStep();
 ## 下一步试算观测
 
 `性能/调度自检` 的 history 核对合成分位、连续作废及重置。编辑器 `性能/分片状态` 中，formation 与 march 前缀分别读取 P95Ms、RecentFit、Risk、Probe、AcceptedBatches、DiscardedBatches。批次数不要与采用槽数相加。blockerSteps 表示尝试块数。仅在授权的隔离环境用 `性能/单核固定输入` 比较整队与失效反馈，用 `测试/无尽/endless.march-blockers-check` 逐格比对阻挡、死亡、移动和移除。以上命令均无参数。
+
+## 准备成本与正式补算
+
+`RevSliceCost.WorkMs` 记录实际提前计算的累计毫秒，`DiscardedMs` 是其中被业务明确丢弃的部分，不能再加一次。未开始或主动取消用 `CancelBatch` 截断归属，换局 `Reset`。在正式入口用单调时钟测剩余工作，调用 `RecordTail`。不要在热路径重跑全量对照。相同输入的两版要对比正式入口耗时、总计算与整帧长尾，单独看采用率不能得出净收益。

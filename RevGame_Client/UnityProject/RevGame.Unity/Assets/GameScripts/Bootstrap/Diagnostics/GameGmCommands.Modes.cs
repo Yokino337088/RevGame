@@ -64,6 +64,13 @@ namespace RevGame.Bootstrap
             result["formationBlocks"] = battle?.FormationDraft.Cost.Blocks ?? 0;
             // 批次、槽位和块数分别报告，缺样时不把零值当作实际分位数。
             result["formationP95Ms"] = battle?.FormationDraft.Cost.P95Ms ?? 0;
+            // 同一回合按差值看提前准备、已作废部分与正式入口成本。作废已包含在准备总量内。
+            result["formationWorkMs"] = battle?.FormationDraft.Cost.WorkMs ?? 0;
+            result["formationDiscardedMs"] = battle?.FormationDraft.Cost.DiscardedMs ?? 0;
+            result["formationTailMs"] = battle?.FormationDraft.Cost.TailMs ?? 0;
+            result["marchWorkMs"] = endless?.MarchCost.WorkMs ?? 0;
+            result["marchDiscardedMs"] = endless?.MarchCost.DiscardedMs ?? 0;
+            result["marchTailMs"] = endless?.MarchCost.TailMs ?? 0;
             result["formationRecentFit"] = battle?.FormationDraft.Cost.RecentFit;
             result["marchRecentFit"] = endless?.MarchCost.RecentFit;
             result["formationRisk"] = battle?.FormationDraft.Cost.AtRisk ?? false;

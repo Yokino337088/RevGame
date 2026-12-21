@@ -142,7 +142,14 @@ namespace RevGame.Services
             if (!FormationDraft.Take(_board, _battleElapsed, Balance.RangedFormationMinCount, Balance.PlayerRetreatDistance, _formationMoves))
 #endif
             {
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION)
+                // 完整回退也属于正式时刻承担的工作。
+                long began = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 RangedFormationPlanner.Plan(_board, _battleElapsed, Balance.RangedFormationMinCount, Balance.PlayerRetreatDistance, _formationMoves);
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION)
+                FormationDraft.Cost.RecordTail(System.Diagnostics.Stopwatch.GetTimestamp() - began);
+#endif
             }
             foreach (FormationMove move in _formationMoves)
             {

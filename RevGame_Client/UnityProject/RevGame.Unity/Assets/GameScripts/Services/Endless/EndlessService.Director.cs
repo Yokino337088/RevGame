@@ -371,6 +371,9 @@ namespace RevGame.Endless
         /// <summary>在最新刷怪结果上复核预排，来不及的工作在原来的行军入口同步补完。</summary>
         private void RankHordeQueues()
         {
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION)
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             EnsureMarchOrder();
 #if UNITY_5_3_OR_NEWER
             if (_rankCursor > 0)
@@ -384,6 +387,10 @@ namespace RevGame.Endless
             ImmediateMarchSlots += _rankCount - _rankCursor;
 #endif
             RankThrough(_rankCount);
+#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION)
+            // 包括核对出生序、版本失效后重建和剩余名次，止于真正移动之前。
+            MarchCost.RecordTail(System.Diagnostics.Stopwatch.GetTimestamp() - began);
+#endif
             _rankSource = null;
         }
 

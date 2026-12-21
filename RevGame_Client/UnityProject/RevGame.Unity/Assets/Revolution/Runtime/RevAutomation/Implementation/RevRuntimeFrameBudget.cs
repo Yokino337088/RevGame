@@ -117,15 +117,25 @@ namespace Revolution
                 {
                     throw new InvalidOperationException("采用后未恢复正常领取");
                 }
+                // 第一批失效只计一次。主动取消后的刻度不能被下一批重复认领。
+                history.RecordTail(15);
+                history.Observe(12);
+                history.CancelBatch();
+                history.RecordOutcome(false);
+                if (Math.Abs(history.DiscardedMs * System.Diagnostics.Stopwatch.Frequency / 1000d - 210) > .001 ||
+                    history.TailMs <= 0 || history.WorkMs <= history.DiscardedMs)
+                {
+                    throw new InvalidOperationException("准备、取消或补算重复计费");
+                }
                 history.Reset();
-                if (history.P95Ms != 0 || history.Blocks != 0 || history.ExpectedMs != 0)
+                if (history.WorkMs != 0 || history.DiscardedMs != 0 || history.TailMs != 0 || history.P95Ms != 0 || history.Blocks != 0 || history.ExpectedMs != 0)
                 {
                     throw new InvalidOperationException("成本历史跨局残留");
                 }
                 // GM 序列化器只直接展开字典；匿名属性交给 JsonUtility 会丢失回执。
                 return new System.Collections.Generic.Dictionary<string, object>
                 {
-                    ["passed"] = true, ["reserve"] = true, ["history"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
+                    ["passed"] = true, ["reserve"] = true, ["history"] = true, ["costs"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
                 };
             }
             finally
