@@ -125,6 +125,148 @@ namespace RevGame.Bootstrap
             return new Dictionary<string, object> { ["passed"] = true, ["segments"] = 4, ["reused"] = batch.Count };
         }
 
+        /// <summary>同帧对照的候选网格，原场景始终使用正式路径。</summary>
+        private readonly RevOrderedDraw _candidate = new RevOrderedDraw();
+        /// <summary>候选和原图使用独立时间戳，不能复用同一在途查询。</summary>
+        private readonly RevGpuBatchTimer _candidateTimer = RevGpuBatchTimer.Create();
+        /// <summary>与参考图同尺寸和格式的离屏结果。</summary>
+        private RenderTexture _candidateTarget;
+        /// <summary>候选已经提交但还没有收到计时结果。</summary>
+        private bool _waitingCandidate;
+        /// <summary>当前批次是否有可以逐像素比较的完整候选。</summary>
+        private bool _paired;
+        /// <summary>只在请求的组上构建候选。零用于单纯的场景归因。</summary>
+        private readonly int _trialGroup;
+        /// <summary>只有两张工单均完成后才统计本批，窗口末尾半份记录直接丢弃。</summary>
+        private double _trialMs;
+        /// <summary>准备网格的托管耗时，按完成批次入账。</summary>
+        private double _buildMs;
+        /// <summary>反复使用的原图读回。</summary>
+        private Texture2D _referencePixels;
+        /// <summary>反复使用的候选读回。</summary>
+        private Texture2D _candidatePixels;
+        /// <summary>逐帧记录通道偏差和覆盖，拒绝空画面通过。</summary>
+        private readonly List<object> _comparisons = new List<object>();
+        /// <summary>原帧号，延迟读回时不能用当前帧代替。</summary>
+        private int _sourceFrame;
+        /// <summary>复用属性块，核对每一层原始图集区域。</summary>
+        private readonly MaterialPropertyBlock _properties = new MaterialPropertyBlock();
+
+        /// <summary>把原位姿和图集坐标写到四角。紧密网格、翻转、遮罩与排序组另行处理。</summary>
+        private bool AddProjectile(Renderer renderer)
+        {
+            if (!(renderer is SpriteRenderer sprite) || sprite.sprite == null || sprite.flipX || sprite.flipY ||
+                sprite.drawMode != SpriteDrawMode.Simple || sprite.maskInteraction != SpriteMaskInteraction.None ||
+                sprite.GetComponentInParent<UnityEngine.Rendering.SortingGroup>() != null ||
+                sprite.sharedMaterial.shader.name != "RevGame/Combat/RangedProjectile")
+            {
+                return false;
+            }
+            var art = sprite.sprite;
+            if (UnityEngine.U2D.SpriteDataAccessExtensions.GetVertexCount(art) != 4 ||
+                (art.packed && art.packingRotation != SpritePackingRotation.None))
+            {
+                return false;
+            }
+            sprite.GetPropertyBlock(_properties);
+            Vector4 region = _properties.GetVector("_SpriteUV");
+            var uv = UnityEngine.Sprites.DataUtility.GetOuterUV(art);
+            var bounds = art.bounds;
+            var min = bounds.min;
+            var max = bounds.max;
+            var matrix = sprite.localToWorldMatrix;
+            // SpriteRenderer 会按项目色彩空间转换顶点色，普通网格需要显式执行同一转换。
+            var color = QualitySettings.activeColorSpace == ColorSpace.Linear ? sprite.color.linear : sprite.color;
+            _candidate.Quad(sprite.sharedMaterial, art.texture, region, (Color32)color,
+                matrix.MultiplyPoint3x4(new Vector3(min.x, min.y)), matrix.MultiplyPoint3x4(new Vector3(max.x, min.y)),
+                matrix.MultiplyPoint3x4(new Vector3(max.x, max.y)), matrix.MultiplyPoint3x4(new Vector3(min.x, max.y)),
+                new Vector2(uv.x, uv.y), new Vector2(uv.z, uv.y), new Vector2(uv.z, uv.w), new Vector2(uv.x, uv.w));
+            return true;
+        }
+
+        /// <summary>完整组都能转换才比较。遇到不相关对象必须隔断，不能按材质重新排列。</summary>
+        private bool BuildCandidate()
+        {
+            _candidate.Begin();
+            long start = Stopwatch.GetTimestamp();
+            int previous = -1;
+            foreach (var renderer in _groups[_pending])
+            {
+                int order = _order[renderer];
+                if (order != previous + 1)
+                {
+                    _candidate.Break();
+                }
+                previous = order;
+                if (!AddProjectile(renderer))
+                {
+                    return false;
+                }
+            }
+            if (_candidate.Count == 0)
+            {
+                return false;
+            }
+            _candidate.Upload();
+            _buildMs = (Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency;
+            _sourceFrame = Time.frameCount;
+            return true;
+        }
+
+        /// <summary>同一批的两张图都在 GPU 确认完成后读取，统计差异与参考覆盖的真实像素数。</summary>
+        private void CompareImages()
+        {
+            var old = RenderTexture.active;
+            try
+            {
+                _referencePixels ??= new Texture2D(_target.width, _target.height, TextureFormat.RGBA32, false);
+                _candidatePixels ??= new Texture2D(_target.width, _target.height, TextureFormat.RGBA32, false);
+                var area = new Rect(0, 0, _target.width, _target.height);
+                RenderTexture.active = _target;
+                _referencePixels.ReadPixels(area, 0, 0, false);
+                RenderTexture.active = _candidateTarget;
+                _candidatePixels.ReadPixels(area, 0, 0, false);
+                var a = _referencePixels.GetRawTextureData<Color32>();
+                var b = _candidatePixels.GetRawTextureData<Color32>();
+                int covered = 0, changed = 0, max = 0, output = 0;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    var x = a[i];
+                    var y = b[i];
+                    if ((x.r | x.g | x.b | x.a) != 0)
+                    {
+                        covered++;
+                    }
+                    if ((y.r | y.g | y.b | y.a) != 0)
+                    {
+                        output++;
+                    }
+                    int delta = Math.Max(Math.Max(Math.Abs(x.r - y.r), Math.Abs(x.g - y.g)),
+                        Math.Max(Math.Abs(x.b - y.b), Math.Abs(x.a - y.a)));
+                    if (delta > 0)
+                    {
+                        changed++;
+                        max = Math.Max(max, delta);
+                    }
+                }
+                _comparisons.Add(new Dictionary<string, object>
+                {
+                    ["group"] = _names[_pending], ["frame"] = _sourceFrame, ["covered"] = covered,
+                    ["output"] = output, ["changed"] = changed, ["maxDelta"] = max
+                });
+            }
+            finally
+            {
+                RenderTexture.active = old;
+            }
+        }
+
+        /// <summary>单独提交候选绘制，使用相同视图投影和清屏值。</summary>
+        private void DrawCandidate()
+        {
+            _candidate.Draw(_commands);
+        }
+
         /// <summary>按需开启引擎原生计数器。</summary>
         private readonly Unity.Profiling.ProfilerRecorder[] _recorders = new Unity.Profiling.ProfilerRecorder[7];
         /// <summary>当前正在等待的组号，负一表示没有。</summary>
@@ -135,8 +277,9 @@ namespace RevGame.Bootstrap
         private bool _disposed;
 
         /// <summary>在进入统计窗后申请，避免给普通游戏挂常驻探针。</summary>
-        internal FightDrawStats()
+        internal FightDrawStats(int trialGroup)
         {
+            _trialGroup = trialGroup;
             _camera = Camera.main;
             _target = new RenderTexture(_camera.pixelWidth, _camera.pixelHeight, 24, RenderTextureFormat.ARGB32);
             try
@@ -150,6 +293,18 @@ namespace RevGame.Bootstrap
                     _groups[i] = new List<Renderer>(512);
                     _stats.Add(_names[i], new Series());
                     _stats.Add(_names[i] + "Count", new Series());
+                }
+                _candidateTarget = new RenderTexture(_target.descriptor);
+                if (!_candidateTarget.Create())
+                {
+                    throw new InvalidOperationException("无法创建候选画面");
+                }
+                foreach (string key in new[] { "projectile" })
+                {
+                    foreach (string suffix in new[] { "BuildMs", "Segments", "Inputs", "TrialMs", "OriginalMs" })
+                    {
+                        _stats.Add(key + suffix, new Series());
+                    }
                 }
                 for (int i = 0; i < _recorders.Length; i++)
                 {
@@ -221,14 +376,57 @@ namespace RevGame.Bootstrap
             }
         }
 
+        /// <summary>相同相机与目标规格下交替提交两条路径，避免固定让候选承担第二次切换目标的开销。</summary>
+        private void SubmitLayer(bool trial)
+        {
+            var target = trial ? _candidateTarget : _target;
+            _commands.Clear();
+            _commands.SetRenderTarget(target);
+            _commands.ClearRenderTarget(true, true, Color.clear);
+            _commands.SetViewProjectionMatrices(_camera.worldToCameraMatrix, GL.GetGPUProjectionMatrix(_camera.projectionMatrix, true));
+            if (trial)
+            {
+                _candidateTimer.Submit(target, _commands, DrawCandidate);
+                _waitingCandidate = true;
+            }
+            else
+            {
+                _timer.Submit(target, _commands, Draw);
+            }
+        }
+
         /// <summary>按主相机与离屏组轮流取样。计数器只记录上一帧没有额外重绘的相机样本。</summary>
         internal void Sample()
         {
             if (_pending >= 0)
             {
+                if (_waitingCandidate)
+                {
+                    if (!_candidateTimer.Read(out double trial))
+                    {
+                        return;
+                    }
+                    _waitingCandidate = false;
+                    _trialMs = trial;
+                }
                 if (!_timer.Read(out double ms))
                 {
                     return;
+                }
+                if (_paired)
+                {
+                    string key = _names[_pending];
+                    _stats[key + "TrialMs"].Values.Add(_trialMs);
+                    _stats[key + "BuildMs"].Values.Add(_buildMs);
+                    _stats[key + "Segments"].Values.Add(_candidate.Count);
+                    _stats[key + "Inputs"].Values.Add(_groups[_pending].Count);
+                    var series = _stats[key + "OriginalMs"].Values;
+                    series.Add(ms);
+                    if (series.Count == 2 || series.Count == 9 || series.Count == 16)
+                    {
+                        CompareImages();
+                    }
+                    _paired = false;
                 }
                 _stats[_names[_pending]].Values.Add(ms);
                 if (_pending == 0)
@@ -260,17 +458,24 @@ namespace RevGame.Bootstrap
                 _timer.ObserveCamera(_camera, _target);
                 return;
             }
-            _commands.Clear();
-            _commands.SetRenderTarget(_target);
-            _commands.ClearRenderTarget(true, true, Color.clear);
-            _commands.SetViewProjectionMatrices(_camera.worldToCameraMatrix, GL.GetGPUProjectionMatrix(_camera.projectionMatrix, true));
-            _timer.Submit(_target, _commands, Draw);
+            _paired = _pending == _trialGroup && BuildCandidate();
+            bool first = _paired && (_stats[_names[_pending] + "OriginalMs"].Values.Count & 1) != 0;
+            if (first)
+            {
+                SubmitLayer(true);
+            }
+            SubmitLayer(false);
+            if (_paired && !first)
+            {
+                SubmitLayer(true);
+            }
         }
 
         /// <summary>结果只含数值，清除场景引用后仍可重复读取。</summary>
         internal object Result()
         {
             var result = new Dictionary<string, object>();
+            result["images"] = _comparisons;
             foreach (var item in _stats)
             {
                 if (item.Key != "cameraCount")
@@ -290,6 +495,15 @@ namespace RevGame.Bootstrap
             }
             _disposed = true;
             _timer.Dispose();
+            _candidateTimer.Dispose();
+            _candidate.Dispose();
+            UnityEngine.Object.Destroy(_referencePixels);
+            UnityEngine.Object.Destroy(_candidatePixels);
+            if (_candidateTarget != null)
+            {
+                _candidateTarget.Release();
+                UnityEngine.Object.Destroy(_candidateTarget);
+            }
             foreach (var recorder in _recorders)
             {
                 if (recorder.Valid)
@@ -359,6 +573,8 @@ namespace RevGame.Bootstrap
         private bool _sampling;
         /// <summary>只在明确请求时打开开销较高的绘制诊断。</summary>
         private bool _renderLayers;
+        /// <summary>零为关闭，一为弹道同帧对照。</summary>
+        private int _trialGroup;
         /// <summary>本窗口的绘制归因，结束时释放原生对象，保留数值供读取。</summary>
         private FightDrawStats _drawStats;
         /// <summary>仅远征的显式定位轮附带分段计时，常规配对继续用原采样。</summary>
@@ -398,6 +614,8 @@ namespace RevGame.Bootstrap
             public bool referencePath;
             /// <summary>允许记录相机和动态绘制组，独立于原有帧间隔对照。</summary>
             public bool renderLayers;
+            /// <summary>单次对照选择的绘制层，零只记录原始绘制。</summary>
+            public int trialGroup;
             /// <summary>开启后使用原无尽效果取池及逐发 Tween，只在隔离计时中有效。</summary>
             public bool referenceFx;
         }
@@ -412,8 +630,8 @@ namespace RevGame.Bootstrap
             RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始",
                 args => RevAutomationJson.Write(StartRun(new Args
                 {
-                    mode = args.Bool(0, false) ? "late-fight" : "campaign", variant = "before", controlledClock = true, renderLayers = true
-                })), RevGMArg.Bool("无尽", false));
+                    mode = args.Bool(0, false) ? "late-fight" : "campaign", variant = "before", controlledClock = true, renderLayers = true, trialGroup = args.Int(1, 0)
+                })), RevGMArg.Bool("无尽", false), RevGMArg.Int("对照层", 0));
             RevGM.Register("性能/交火结果", "读取交火采样结果", _ => RevAutomationJson.Write(_current?.State()));
             RevGM.Register("性能/交火停止", "停止计时并恢复时钟", _ =>
             {
@@ -424,7 +642,7 @@ namespace RevGame.Bootstrap
                 return "stopped";
             });
             const string empty = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
-            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
+            const string options = "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"pvp\",\"campaign\",\"campaign-current\",\"endless\",\"late-fight\"]},\"variant\":{\"type\":\"string\",\"enum\":[\"before\",\"after\"]},\"controlledClock\":{\"type\":\"boolean\"},\"profileFrames\":{\"type\":\"boolean\"},\"referencePath\":{\"type\":\"boolean\"},\"trialGroup\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1},\"renderLayers\":{\"type\":\"boolean\"},\"referenceFx\":{\"type\":\"boolean\"}},\"required\":[\"mode\",\"variant\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("mathab.start", "启动本地隔离的玩法对照，完成后读 mathab.state", options,
                 json => StartRun(JsonUtility.FromJson<Args>(json)), owner: Owner);
             RevRuntimeAutomation.Register("mathab.state", "只读当前对照是否完成、帧样本和规则、反馈摘要", empty,
@@ -447,6 +665,10 @@ namespace RevGame.Bootstrap
             {
                 return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "请先启动隔离 Play，并等待上一轮完成" };
             }
+            if (args.trialGroup < 0 || args.trialGroup > 1)
+            {
+                throw new ArgumentException("对照层只能是零或一");
+            }
             if (args.mode == "campaign-current" && (args.controlledClock || args.referencePath))
             {
                 return new Dictionary<string, object> { ["accepted"] = false, ["reason"] = "普通交火观察需要保留原模型时钟和正式路径" };
@@ -460,7 +682,8 @@ namespace RevGame.Bootstrap
             DontDestroyOnLoad(root);
             MathAbRun run = root.AddComponent<MathAbRun>();
             run._case = args.mode;
-            run._renderLayers = args.renderLayers;
+            run._renderLayers = args.renderLayers || args.trialGroup != 0;
+            run._trialGroup = args.trialGroup;
             run._variant = args.variant;
             run.ReferencePath = args.referencePath;
             run.ReferenceFx = args.mode == "endless" && args.referenceFx;
@@ -545,7 +768,7 @@ namespace RevGame.Bootstrap
             }
             if (_renderLayers)
             {
-                _drawStats = new FightDrawStats();
+                _drawStats = new FightDrawStats(_trialGroup);
             }
             _sampling = true;
         }
