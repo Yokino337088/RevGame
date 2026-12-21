@@ -154,7 +154,7 @@ namespace RevGame.Pvp
             _spokenAnalysis = report;
             GoAgentAction move = report.Suggestion;
             string point = move.Kind == GoAction.Play ? PvpService.FormatPoint(move.X, move.Y) : "";
-            ShowYayaLine(report.Cue, point);
+            ShowYayaLine(service, report.Cue, point);
             _analysisSpeech = true;
             _hintSpeech = false;
             return true;

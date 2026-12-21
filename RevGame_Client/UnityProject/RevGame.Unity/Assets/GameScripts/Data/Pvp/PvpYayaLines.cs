@@ -13,6 +13,9 @@ namespace RevGame.Pvp
         /// <summary>保存下一个的键值映射，供配置装配按键重复查询。</summary>
         private readonly Dictionary<string, int> _next = new Dictionary<string, int>(StringComparer.Ordinal);
 
+        /// <summary>旧资源包只有无前缀事件。新版一旦分组，就必须逐组配齐，避免串词。</summary>
+        internal bool HasRoleLines { get; }
+
         /// <summary>由对局面板入场装配，加载并校验台词、表情与落点占位符。</summary>
         public PvpYayaLines(YayaExpressionCatalog catalog)
         {
@@ -30,8 +33,15 @@ namespace RevGame.Pvp
                 }
                 // 入场校验Excel表情，缺图在转场时就能发现。
                 catalog.Find(row.Expression);
-                bool needsPoint = row.Cue.StartsWith("Analysis", StringComparison.Ordinal) ||
-                    row.Cue == "HintCloud" || row.Cue == "HintLocal" || row.Cue == "HintBait";
+                int separator = row.Cue.IndexOf('.');
+                string cue = row.Cue.Substring(separator + 1);
+                bool expansion = cue == "HintExpansionCloud" || cue == "HintExpansionLocal";
+                if (expansion && !row.Line.Contains("{direction}"))
+                {
+                    throw new InvalidOperationException("扩张台词缺少 {direction}，编号 " + row.Id);
+                }
+                bool needsPoint = expansion || cue == "OpponentPlay" || cue.StartsWith("Analysis", StringComparison.Ordinal) ||
+                    cue == "HintCloud" || cue == "HintLocal" || cue == "HintBait";
                 if (needsPoint && !row.Line.Contains("{point}"))
                 {
                     throw new InvalidOperationException("九路围棋落点台词缺少 {point}，编号 " + row.Id);
@@ -39,15 +49,42 @@ namespace RevGame.Pvp
                 entries.Add(row);
             }
 
-            foreach (string cue in new[] { "Opening", "Taunt", "HintThinking", "HintCloud", "HintLocal", "HintPass",
-                "OpponentThinking", "OpponentPlay", "OpponentPass", "OpponentFallback", "HintBait",
+            HasRoleLines = !_lines.ContainsKey("Opening");
+            foreach (string cue in new[] { "Opening", "HintThinking", "HintCloud", "HintLocal", "HintPass",
+                "OpponentThinking", "OpponentPlay", "OpponentPass", "OpponentFallback",
+                "HintExpansionThinking", "HintExpansionCloud", "HintExpansionLocal", "HintExpansionSkip",
                 "AnalysisAttack", "AnalysisDefend", "AnalysisConnect", "AnalysisTerritory", "AnalysisReduce", "AnalysisEndgame", "AnalysisBalance" })
             {
-                if (!_lines.ContainsKey(cue))
+                RequireCue(cue, true);
+                if (HasRoleLines)
                 {
-                    throw new InvalidOperationException("九路围棋鸦鸦台词缺少事件 " + cue);
+                    RequireCue(cue, false);
                 }
             }
+            RequireCue("Taunt", true);
+            RequireCue("HintBait", true);
+        }
+
+        /// <summary>人机由鸦鸦执棋，局域网、自定义服务器和本地双人都由她给真人支招。</summary>
+        private string MatchKey(string cue, bool computer)
+        {
+            return HasRoleLines ? (computer ? "Computer." : "Human.") + cue : cue;
+        }
+
+        /// <summary>入场时直接指出缺失的角色与事件，避免下到一半才发现缺词。</summary>
+        private void RequireCue(string cue, bool computer)
+        {
+            string key = MatchKey(cue, computer);
+            if (!_lines.ContainsKey(key))
+            {
+                throw new InvalidOperationException("九路围棋鸦鸦台词缺少事件 " + key);
+            }
+        }
+
+        /// <summary>用带角色的完整键轮换对局台词，教程仍按独立教学事件读取。</summary>
+        public PvpYayaLine TakeMatch(string cue, bool computer)
+        {
+            return Take(MatchKey(cue, computer));
         }
 
         /// <summary>相同事件轮换整行配置，台词与表情总是成对。</summary>

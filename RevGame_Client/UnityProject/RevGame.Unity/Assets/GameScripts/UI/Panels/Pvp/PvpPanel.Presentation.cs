@@ -354,7 +354,10 @@ namespace RevGame.Pvp
             string cue = "";
             string point = "";
             string direction = "";
-            if (starting && service.IsComputerGame && service.Core.Phase == GoPhase.Playing)
+            // 旧版开场白只适合人机。真人联机仅在新局开始时打招呼，避开回放和中途重连。
+            bool networkOpening = _yayaLines.HasRoleLines && service.Mode != PvpConnectionMode.Local &&
+                service.ReplayStep < 0 && service.Moves.Count == 0;
+            if (starting && (service.IsComputerGame || networkOpening) && service.Core.Phase == GoPhase.Playing)
             {
                 cue = "Opening";
             }
@@ -387,17 +390,17 @@ namespace RevGame.Pvp
             {
                 _analysisSpeech = false;
                 _hintSpeech = cue.StartsWith("Hint", StringComparison.Ordinal);
-                ShowYayaLine(cue, point, direction);
+                ShowYayaLine(service, cue, point, direction);
             }
         }
 
         /// <summary>共用气泡显示建议，从 Excel 取停留时间与表情，填入已验证的坐标和扩张方向。</summary>
-        private void ShowYayaLine(string cue, string point, string direction = "")
+        private void ShowYayaLine(PvpService service, string cue, string point, string direction = "")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             LastCue = cue;
 #endif
-            var line = _yayaLines.Take(cue);
+            var line = _yayaLines.TakeMatch(cue, service.IsComputerGame);
             Set(_speech, line.Line.Replace("{point}", point).Replace("{direction}", direction));
             // 用当前宽度测量换行后的正文。从底边向上留空间，台词再长也维持固定字号。
             var bubbleRect = (RectTransform)_bubble.transform;
