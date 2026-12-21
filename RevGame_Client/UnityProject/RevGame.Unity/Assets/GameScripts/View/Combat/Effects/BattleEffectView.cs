@@ -269,7 +269,49 @@ namespace RevGame.View
         private float _projectileAlpha = -1f;
         // 弹道额外持有寿命上限。即使外部意外 Kill/Pause 了 Tween，也不能留一根永远不动的黄条。
         // 使用游戏时间：正常暂停时整个战斗一起停，恢复后再继续回收。
-        private bool _projectileActive;
+        private static readonly System.Collections.Generic.List<BattleEffectView> ActiveEffects =
+            new System.Collections.Generic.List<BattleEffectView>(256);
+        /// <summary>当前租约的检查槽。停止立即清空旧槽，遍历结束统一压紧。</summary>
+        private int _watchIndex = -1;
+        /// <summary>只登记需要寿命保护的弹道与范围效果，飘字和隐藏备用实例不参加逐帧检查。</summary>
+        private bool _projectileActive
+        {
+            get => _watchIndex >= 0;
+            set
+            {
+                if (value == (_watchIndex >= 0))
+                {
+                    return;
+                }
+                if (value)
+                {
+                    _watchIndex = ActiveEffects.Count;
+                    ActiveEffects.Add(this);
+                }
+                else
+                {
+                    ActiveEffects[_watchIndex] = null;
+                    _watchIndex = -1;
+                }
+            }
+        }
+
+        /// <summary>诊断读取仍需检查的活动数，排除本帧已经回池的空槽。</summary>
+        public static int WatchedCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var item in ActiveEffects)
+                {
+                    if (item != null)
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
         /// <summary>战斗表现用来判定弹道到期时刻的时间点。</summary>
         private float _projectileExpiresAt;
         /// <summary>标记是否飘动文字。</summary>
@@ -699,13 +741,49 @@ namespace RevGame.View
             return null;
         }
 
-        /// <summary>生命周期保险：寿命到期先停止旧动画再归池；不能让失去Tween驱动的弹头永久停留在棋子上。</summary>
-        private void LateUpdate()
+        /// <summary>由唯一宿主在 LateUpdate 调用。只处理进入本轮时的租约，回调中新借出的实例下一帧才检查。</summary>
+        public static void CheckLifetimes()
         {
-            if (_projectileActive && Time.time >= _projectileExpiresAt)
+            int end = ActiveEffects.Count;
+            if (end == 0)
             {
-                StopAnimation();
-                Finish();
+                return;
+            }
+            float now = Time.time;
+            int kept = 0;
+            for (int i = 0; i < end; i++)
+            {
+                BattleEffectView item = ActiveEffects[i];
+                if (ReferenceEquals(item, null))
+                {
+                    continue;
+                }
+                // 先压紧并写回下标。即使完成回调立即复借，旧槽也已摘除。
+                if (kept != i)
+                {
+                    ActiveEffects[kept] = item;
+                    ActiveEffects[i] = null;
+                    item._watchIndex = kept;
+                }
+                kept++;
+                if (now >= item._projectileExpiresAt && item != null && item.isActiveAndEnabled)
+                {
+                    item.StopAnimation();
+                    item.Finish();
+                }
+            }
+            // 保留回调追加的新租约，移动后更新下标。新产生的空洞下一轮清理。
+            if (kept < end)
+            {
+                ActiveEffects.RemoveRange(kept, end - kept);
+                for (int i = kept; i < ActiveEffects.Count; i++)
+                {
+                    var item = ActiveEffects[i];
+                    if (!ReferenceEquals(item, null))
+                    {
+                        item._watchIndex = i;
+                    }
+                }
             }
         }
 
@@ -999,6 +1077,7 @@ namespace RevGame.View
         // Font.textureRebuilt是静态事件，销毁必须退订同一个实例方法，避免字体事件一直引用已销毁池对象。
         private void OnDestroy()
         {
+            _projectileActive = false;
             Font.textureRebuilt -= OnFontTextureRebuilt;
             StopAnimation();
         }

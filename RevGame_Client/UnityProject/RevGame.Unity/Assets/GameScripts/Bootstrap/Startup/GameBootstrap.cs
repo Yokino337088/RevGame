@@ -128,6 +128,8 @@ namespace RevGame.Bootstrap
             services.RunAsync().GetAwaiter().GetResult();
             RevServices.Register<GameBattleDeviceSettings, GameBattleDeviceSettings>(owner: this);
             _budgetDevice = RevServices.GetRequired<GameBattleDeviceSettings>();
+            // 同一宿主只挂一次寿命检查，正常播放仍由原动画时钟驱动。
+            RevMono.AddLateUpdate(RevGame.View.BattleEffectView.CheckLifetimes, owner: this);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             // 正式 WebGL 仅在独立测试入口隔离进度后装配诊断服务。原有内测包继续支持 GM 面板。
@@ -289,6 +291,7 @@ namespace RevGame.Bootstrap
 #if UNITY_EDITOR
             RevGame.Core.OpeningTrace.Reset();
 #endif
+            RevMono.RemoveLateUpdate(RevGame.View.BattleEffectView.CheckLifetimes);
             RevFrameScheduler.Shared.Close();
             _budgetDevice = null;
             _instance = null;
