@@ -422,6 +422,17 @@ namespace RevGame.Endless
                 _bossLabelStamp = null;
             }
         }
+        /// <summary>每个手牌槽最近实际提交的棋种、可用状态和图集版本。空槽与未交付图标不写入。</summary>
+        private readonly (PieceKind kind, bool playable, int atlas)?[] _cardStamps = new (PieceKind, bool, int)?[4];
+        /// <summary>下一次完整复核的未缩放时间，兼顾外部恢复与场景重新启用。</summary>
+        private float _nextHandReview;
+        /// <summary>当前等级的经验需求，升级后重新取配置，经验动画仍在原时刻推进。</summary>
+        private int _experienceRequired;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>已略过名称、图标与底色重绑的手牌槽次数。</summary>
+        public int StableCardSlots { get; private set; }
+#endif
+
         /// <summary>刷新底部手牌、等级、经验条和开战按钮。按服务的选中序号交接金边，空槽直接隐藏。</summary>
         private void RefreshHand(EndlessRun run)
         {
@@ -430,12 +441,23 @@ namespace RevGame.Endless
             bool playable = arranging || run.phase == EndlessPhase.Fighting;
             // 消耗或移除后，后续手牌会前移。不能让新占用者带着上张牌的金边淡出。
             bool replaced = _shownCards < 0 || run.hand.Count < _shownCards || _shownPlaySerial != Service.CardPlaySerial;
+            bool review = _shownCards < 0 || Time.unscaledTime >= _nextHandReview;
+            if (review)
+            {
+                _nextHandReview = Time.unscaledTime + 1f;
+            }
+            int atlas = GameSpriteAtlasService.BindingVersion;
             for (int i = 0; i < _cards.Length; i++)
             {
                 bool has = i < run.hand.Count;
-                Show(_cards[i], has);
+                bool changed = _shownCards < 0 || has != (i < _shownCards);
+                if (review || changed)
+                {
+                    Show(_cards[i], has);
+                }
                 if (!has)
                 {
+                    _cardStamps[i] = null;
                     continue;
                 }
                 if (_shownCards >= 0 && i >= _shownCards)
@@ -444,6 +466,16 @@ namespace RevGame.Endless
                     RevUIAnim.PopIn(_cards[i].transform, .28f, null, this);
                 }
                 var kind = (PieceKind)run.hand[i];
+                var stamp = (kind, playable, atlas);
+                if (!review && !replaced && !changed && _cardStamps[i] == stamp)
+                {
+                    // 触摸、悬停、拖放和选中淡入仍由控件持有。禁用后选中状态可能已经复位。
+                    _cardFoils[i].ShowHandSelection(playable && run.selectedCard == i);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                    StableCardSlots++;
+#endif
+                    continue;
+                }
                 Set(_cardNames[i], PieceCatalog.Get(kind, StarTier.One).DisplayName);
                 _cardFoils[i].ShowHandSelection(playable && run.selectedCard == i, replaced);
                 _cardImages[i].color = playable ? Color.white : DimCard;
@@ -452,6 +484,8 @@ namespace RevGame.Endless
                 {
                     _cardIcons[i].sprite = icon;
                 }
+                // 图集还在交付时下一次继续尝试，不让空图标被当成稳定状态。
+                _cardStamps[i] = icon == null ? null : stamp;
             }
             _shownCards = run.hand.Count;
             _shownPlaySerial = Service.CardPlaySerial;
@@ -467,8 +501,12 @@ namespace RevGame.Endless
             {
                 Punch(_levelRect, .18f);
             }
+            if (review || _shownLevel != run.level || _experienceRequired <= 0)
+            {
+                _experienceRequired = Mathf.Max(1, Service.ExperienceNeeded());
+            }
             _shownLevel = run.level;
-            TweenExperience(Mathf.Clamp01((float)run.xp / Mathf.Max(1, Service.ExperienceNeeded())));
+            TweenExperience(Mathf.Clamp01((float)run.xp / _experienceRequired));
             Show(_start, arranging);
             if (arranging && !_startShown)
             {
@@ -1076,12 +1114,16 @@ namespace RevGame.Endless
             _modalStamp = default;
             _shownLevel = _shownKills = 0;
             _shownCards = -1;
+            Array.Clear(_cardStamps, 0, _cardStamps.Length);
+            _nextHandReview = 0;
+            _experienceRequired = 0;
             _statusStamp = null;
             _bossLabelStamp = null;
             _startLabelStamp = null;
             _levelStamp = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             LabelFormats = 0;
+            StableCardSlots = 0;
 #endif
             _shownHeart = -1;
             _shownTip = "";

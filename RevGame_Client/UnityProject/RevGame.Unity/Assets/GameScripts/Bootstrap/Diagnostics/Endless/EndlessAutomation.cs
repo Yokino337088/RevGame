@@ -317,6 +317,7 @@ namespace RevGame.Endless
             {
                 // 只读当前面板的租期计数，不把未打开的 HUD 当成零次刷新。
                 ["labelFormats"] = RevUI.Get<EndlessHudPanel>()?.LabelFormats,
+                ["stableCardSlots"] = RevUI.Get<EndlessHudPanel>()?.StableCardSlots,
                 ["spatialBuilds"] = Service.World?.SpatialBuilds, ["sampleFrame"] = Time.frameCount,
                 ["deathWritten"] = Service.DeathSerial, ["impactWritten"] = Service.ImpactSerial, ["damageWritten"] = Service.DamageSerial,
                 ["arena"] = UnityEngine.Object.FindObjectOfType<EndlessArena>()?.FeedbackSnapshot(),
