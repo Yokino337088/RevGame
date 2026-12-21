@@ -51,6 +51,80 @@ namespace RevGame.Bootstrap
         private readonly Dictionary<string, Series> _stats = new Dictionary<string, Series>();
         /// <summary>引擎全帧数据含编辑器其它绘制。主线程和渲染线程耗时转成毫秒。</summary>
         private readonly string[] _counterNames = { "Draw Calls Count", "Total Batches Count", "SetPass Calls Count", "Triangles Count", "Vertices Count", "Main Thread", "Render Thread" };
+        /// <summary>可复现的相机排序输入，平局稳定保留收集序号。未知排序组由后续实验显式拒绝。</summary>
+        private struct DrawItem : IComparable<DrawItem>
+        {
+            /// <summary>活动渲染器，按帧释放。</summary>
+            internal Renderer Source;
+            /// <summary>使用实际图层值而非内部 ID。</summary>
+            internal int Layer;
+            /// <summary>透明渲染队列。</summary>
+            internal int Queue;
+            /// <summary>同层次序。</summary>
+            internal int Order;
+            /// <summary>正交镜头的前向距离。</summary>
+            internal float Depth;
+            /// <summary>原始收集序号，仅用于使对照可复现。</summary>
+            internal int Index;
+            /// <summary>本轮归属的测量图层。</summary>
+            internal int Group;
+
+            /// <summary>先按图层与显式次序，再按队列与深度，绝不按材质重排。</summary>
+            public int CompareTo(DrawItem other)
+            {
+                int result = Layer.CompareTo(other.Layer);
+                if (result == 0)
+                {
+                    result = Order.CompareTo(other.Order);
+                }
+                if (result == 0)
+                {
+                    result = Queue.CompareTo(other.Queue);
+                }
+                if (result == 0)
+                {
+                    result = other.Depth.CompareTo(Depth);
+                }
+                return result == 0 ? Index.CompareTo(other.Index) : result;
+            }
+        }
+        /// <summary>所有可见对象共用的候选次序，其他图层作为合并屏障。</summary>
+        private readonly List<DrawItem> _ordered = new List<DrawItem>(1024);
+        /// <summary>每个渲染器在整张列表的位置，用来阻止跨外部对象合并。</summary>
+        private readonly Dictionary<Renderer, int> _order = new Dictionary<Renderer, int>(1024);
+
+        /// <summary>用实际场景材质验证相邻、断开、换纹理和重新开批的行为。</summary>
+        internal static object CheckSegments()
+        {
+            var material = UnityEngine.UI.Graphic.defaultGraphicMaterial;
+            using var batch = new RevOrderedDraw();
+            // 四角数据只进入独立临时网格，不挂到游戏场景。
+            void Append(Texture page)
+            {
+                batch.Quad(material, page, Vector4.zero, Color.white, Vector3.zero, Vector3.right, Vector3.one, Vector3.up,
+                    Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+            }
+            Append(Texture2D.whiteTexture);
+            Append(Texture2D.whiteTexture);
+            batch.Break();
+            Append(Texture2D.whiteTexture);
+            Append(Texture2D.blackTexture);
+            Append(Texture2D.whiteTexture);
+            batch.Upload();
+            if (batch.Count != 4 || batch.Quads != 5)
+            {
+                throw new InvalidOperationException("相邻合并、跨层隔断或换页失败");
+            }
+            batch.Begin();
+            Append(Texture2D.blackTexture);
+            batch.Upload();
+            if (batch.Count != 1 || batch.Quads != 1)
+            {
+                throw new InvalidOperationException("复用时残留上次网格");
+            }
+            return new Dictionary<string, object> { ["passed"] = true, ["segments"] = 4, ["reused"] = batch.Count };
+        }
+
         /// <summary>按需开启引擎原生计数器。</summary>
         private readonly Unity.Profiling.ProfilerRecorder[] _recorders = new Unity.Profiling.ProfilerRecorder[7];
         /// <summary>当前正在等待的组号，负一表示没有。</summary>
@@ -98,6 +172,9 @@ namespace RevGame.Bootstrap
             {
                 group.Clear();
             }
+            _ordered.Clear();
+            _order.Clear();
+            var axis = _camera.transform.forward;
             foreach (var renderer in UnityEngine.Object.FindObjectsOfType<Renderer>())
             {
                 if (!renderer.enabled || renderer.forceRenderingOff || !renderer.isVisible ||
@@ -115,7 +192,19 @@ namespace RevGame.Bootstrap
                 {
                     group = 3;
                 }
-                _groups[group].Add(renderer);
+                _ordered.Add(new DrawItem
+                {
+                    Source = renderer, Group = group, Layer = SortingLayer.GetLayerValueFromID(renderer.sortingLayerID),
+                    Order = renderer.sortingOrder, Queue = renderer.sharedMaterial.renderQueue,
+                    Depth = Vector3.Dot(renderer.bounds.center, axis), Index = _ordered.Count
+                });
+            }
+            _ordered.Sort();
+            for (int i = 0; i < _ordered.Count; i++)
+            {
+                var item = _ordered[i];
+                _groups[item.Group].Add(item.Source);
+                _order.Add(item.Source, i);
             }
             for (int i = 1; i < _groups.Length; i++)
             {
@@ -212,6 +301,8 @@ namespace RevGame.Bootstrap
             {
                 group?.Clear();
             }
+            _ordered.Clear();
+            _order.Clear();
             _commands.Release();
             _target.Release();
             UnityEngine.Object.Destroy(_target);
@@ -317,6 +408,7 @@ namespace RevGame.Bootstrap
         {
             RevRuntimeAutomation.UnregisterAllOf(Owner);
             // 同一夹具从 GM 面板和项目自动化入口调用，启动只表示接单。
+            RevGM.Register("性能/保序网格检查", "核对相邻合并、排序屏障、换页与复用", _ => RevAutomationJson.Write(FightDrawStats.CheckSegments()));
             RevGM.Register("性能/交火采样", "仅隔离局，远征从大厅，无尽从新炎环阵开始",
                 args => RevAutomationJson.Write(StartRun(new Args
                 {

@@ -39,3 +39,7 @@ Windows DX11 的 `RevGpuBatchTimer.CompileTrial` 只在编辑器根据项目已�
 ## 真实交火的相机与图层计时
 
 编辑器在内置前向主相机上用 RevGpuBatchTimer.ObserveCamera 从 BeforeForwardOpaque 到 AfterEverything 计时，下一帧读回或取消时解除事件。分组仅是离屏逐个重绘的估计，不能相加或等同于引擎实际合批。记录渲染器数量、引擎调用数、有效样本和缺测，带探针数据不能用作正常帧率。
+
+## 透明绘制的连续分段与复用
+
+用 `RevOrderedDraw` 做编辑器保序离屏实验，先明确排序层、顺序、队列、深度和同分来源，再按相邻材质、图集页和参数区域合并。跨无关渲染器调用 Break。先 Upload 再 Draw，等 GPU 返回后才 Begin，退出 Dispose。相同排序键不能据此认定实机透明顺序相同。
