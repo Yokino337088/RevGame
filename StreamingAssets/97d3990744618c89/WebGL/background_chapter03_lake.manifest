@@ -1,0 +1,34 @@
+ManifestFileVersion: 0
+CRC: 2789469788
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 2429838b413f3a7b0e2ee74cab0b790f
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: b90360021f95c293bf3f1bef88434a62
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 2429838b413f3a7b0e2ee74cab0b790f
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/ChapterBackground/Chapter03_Lake.png
+- Assets/GameShader/Background/Chapter03_Lake_Shader.shader
+- Assets/GameRes/Material/Board/Chapter03_Lake_Surface.mat
+- Assets/GameRes/Material/Helper/HelperChapter03.mat
+- Assets/GameShader/Helper/HelperChapter03_Shader.shader
+- Assets/GameRes/ChapterBackground/Chapter03_Lake_MotionBake.png
+- Assets/GameShader/Board/Chapter03_Lake_SurfaceShader.shader
+- Assets/GameRes/Material/Board/Chapter03_Lake_Frames.png
+- Assets/GameRes/Material/Background/Chapter03_Lake_Material.mat
+Dependencies: []

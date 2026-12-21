@@ -1,0 +1,26 @@
+ManifestFileVersion: 0
+CRC: 2645488116
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: fda9487fd9a9f767716220b421ea4f61
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 9372662e05ede815898c391bbc5766da
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: fda9487fd9a9f767716220b421ea4f61
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 128
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Fonts/CJK/NotoSansCJKsc-Bold.otf
+Dependencies: []

@@ -1,0 +1,34 @@
+ManifestFileVersion: 0
+CRC: 220908861
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: f3a5d2eb6e57f5acfa4fc9bb9150bae1
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: b90360021f95c293bf3f1bef88434a62
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: f3a5d2eb6e57f5acfa4fc9bb9150bae1
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Material/Board/Chapter02_Village_Surface.mat
+- Assets/GameShader/Background/Chapter02_Village_Shader.shader
+- Assets/GameRes/ChapterBackground/Chapter02_Village_MotionBake.png
+- Assets/GameRes/ChapterBackground/Chapter02_Village.png
+- Assets/GameShader/Board/Chapter02_Village_SurfaceShader.shader
+- Assets/GameRes/Material/Background/Chapter02_Village_Material.mat
+- Assets/GameShader/Helper/HelperChapter02_Shader.shader
+- Assets/GameRes/Material/Board/Chapter02_Village_Frames.png
+- Assets/GameRes/Material/Helper/HelperChapter02.mat
+Dependencies: []

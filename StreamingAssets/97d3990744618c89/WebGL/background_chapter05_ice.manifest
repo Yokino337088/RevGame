@@ -1,0 +1,35 @@
+ManifestFileVersion: 0
+CRC: 1909354767
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 911635f6f1a6ace6b82057459e624630
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: b90360021f95c293bf3f1bef88434a62
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 911635f6f1a6ace6b82057459e624630
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Material/Board/Chapter05_Ice_Frames.png
+- Assets/GameRes/ChapterBackground/Chapter05_Ice.png
+- Assets/GameRes/ChapterBackground/Chapter05_Ice_MotionBake.png
+- Assets/GameShader/Helper/HelperChapter05_Shader.shader
+- Assets/GameRes/Material/Board/Chapter05_Ice_Surface.mat
+- Assets/GameRes/ChapterBackground/Chapter05_IceField.png
+- Assets/GameShader/Board/Chapter05_Ice_SurfaceShader.shader
+- Assets/GameRes/Material/Helper/HelperChapter05.mat
+- Assets/GameRes/Material/Background/Chapter05_Ice_Material.mat
+- Assets/GameShader/Background/Chapter05_Ice_Shader.shader
+Dependencies: []
