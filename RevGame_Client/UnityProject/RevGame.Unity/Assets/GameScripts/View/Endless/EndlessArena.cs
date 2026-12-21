@@ -441,6 +441,76 @@ namespace RevGame.Endless
             Sprite[] frames = art.Find(kind, StarTier.One, GameSide.Player).idleFrames;
             return frames != null && frames.Length > 0 ? frames[0] : null;
         }
+#if UNITY_EDITOR
+        /// <summary>各动画帧的可见区域，按原四角归一化。只为隔离测量持有。</summary>
+        private Rect[] _cropFrames;
+
+        /// <summary>用实际图集第零级的 Alpha 量边界，保留两像素过滤余量，读回在计时窗外进行。</summary>
+        private static Rect MeasureAlpha(Sprite sprite, Vector4 uv)
+        {
+            var texture = sprite.texture;
+            var scale = new Vector2(uv.z - uv.x, uv.w - uv.y);
+            int width = Mathf.RoundToInt(scale.x * texture.width);
+            int height = Mathf.RoundToInt(scale.y * texture.height);
+            if (width < 8 || height < 8 || width > 512 || height > 512 || texture.mipmapCount > 1)
+            {
+                return new Rect(0, 0, 1, 1);
+            }
+            var old = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            try
+            {
+                Graphics.Blit(texture, target, scale, new Vector2(uv.x, uv.y));
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                int left = width, bottom = height, right = 0, top = 0;
+                var data = pixels.GetPixels32();
+                for (int i = 0; i < data.Length; i++)
+                {
+                    if (data[i].a == 0)
+                    {
+                        continue;
+                    }
+                    left = Mathf.Min(left, i % width);
+                    bottom = Mathf.Min(bottom, i / width);
+                    right = Mathf.Max(right, i % width + 1);
+                    top = Mathf.Max(top, i / width + 1);
+                }
+                if (right <= left || top <= bottom)
+                {
+                    return new Rect(0, 0, 1, 1);
+                }
+                return Rect.MinMaxRect(Mathf.Max(0, left - 2) / (float)width, Mathf.Max(0, bottom - 2) / (float)height,
+                    Mathf.Min(width, right + 2) / (float)width, Mathf.Min(height, top + 2) / (float)height);
+            }
+            finally
+            {
+                RenderTexture.active = old;
+                RenderTexture.ReleaseTemporary(target);
+                Destroy(pixels);
+            }
+        }
+
+        /// <summary>在隔离局切换透明边收缩，回传各帧剩余面积。图集变化和退场撤销。</summary>
+        public float[] CompareCrop(EndlessService service, bool enabled)
+        {
+            if (!service.Isolated || _renderProbe != null || !RefreshAtlas())
+            {
+                throw new InvalidOperationException("仅允许在隔离局图集就绪后切换");
+            }
+            var areas = new float[_frames.Length];
+            var bounds = new Rect[_frames.Length];
+            for (int i = 0; i < bounds.Length; i++)
+            {
+                bounds[i] = enabled ? MeasureAlpha(_frames[i], _frameUvs[i]) : new Rect(0, 0, 1, 1);
+                areas[i] = bounds[i].width * bounds[i].height;
+            }
+            _cropFrames = enabled ? bounds : null;
+            _hordeLayoutDirty = true;
+            return areas;
+        }
+#endif
         /// <summary>图集预载完成后，源 Sprite 的纹理还可能等到下一帧才绑定。全部帧可画后才提交绑定版本。</summary>
         private bool RefreshAtlas()
         {
@@ -456,6 +526,9 @@ namespace RevGame.Endless
                 }
                 _frameUvs[i] = UnityEngine.Sprites.DataUtility.GetOuterUV(_frames[i]);
             }
+#if UNITY_EDITOR
+            _cropFrames = null;
+#endif
             BindHordeTexture(_frames[0].texture);
             _bindingVersion = GameSpriteAtlasService.BindingVersion;
             return true;
@@ -961,6 +1034,17 @@ namespace RevGame.Endless
             {
                 BindHordeTexture(_frames[frame].texture);
             }
+#if UNITY_EDITOR
+            // 外观仅依赖当前序列帧。插值的两个端点同时偏移，保持每个有效纹素和原枢轴的位置。
+            Rect crop = _cropFrames == null ? default : _cropFrames[frame];
+            Vector4 clipped = default;
+            if (_cropFrames != null && atlasReady)
+            {
+                Vector4 uv = _frameUvs[frame];
+                clipped = new Vector4(Mathf.Lerp(uv.x, uv.z, crop.xMin), Mathf.Lerp(uv.y, uv.w, crop.yMin),
+                    Mathf.Lerp(uv.x, uv.z, crop.xMax), Mathf.Lerp(uv.y, uv.w, crop.yMax));
+            }
+#endif
             int active = horde.ActiveCount;
             int visible = 0;
             int bars = 0;
@@ -979,7 +1063,17 @@ namespace RevGame.Endless
                 if (atlasReady)
                 {
                     float half = boss ? .8f : HordeQuadHalf;
-                    _hordeBatch.Write(visible++, from, to, half, half, -.3f, _frameUvs[frame], HordeColor(h, run.seconds));
+#if UNITY_EDITOR
+                    if (_cropFrames != null)
+                    {
+                        Vector2 offset = (crop.center * 2 - Vector2.one) * half;
+                        _hordeBatch.Write(visible++, from + offset, to + offset, half * crop.width, half * crop.height, -.3f, clipped, HordeColor(h, run.seconds));
+                    }
+                    else
+#endif
+                    {
+                        _hordeBatch.Write(visible++, from, to, half, half, -.3f, _frameUvs[frame], HordeColor(h, run.seconds));
+                    }
                 }
                 if (h.hp < h.maxHp && h.maxHp > 0)
                 {
@@ -1057,6 +1151,7 @@ namespace RevGame.Endless
             }
             ReleaseBossFx();
 #if UNITY_EDITOR
+            _cropFrames = null;
             _renderProbe?.Dispose();
             _renderProbe = null;
             ProbeResult = null;
