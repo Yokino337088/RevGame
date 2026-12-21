@@ -31,3 +31,7 @@ MCP 先用 `rev_discover(target: "editor", query: "ta.")`，再以 `target: "edi
 ## 分离绘制的图像验收
 
 Windows DX11 的 `RevGpuBatchTimer.CompileTrial` 只在编辑器根据项目已导入的 Shader 创建内存变体，使用者负责清理变体、材质、纹理和计时查询。固定相位先测未分层参考，保留原色彩空间、混合、相机和网格。检查缓存分辨率、通道精度、透明边界和旋转角舍入误差。重复绘制折算的时间不能冒充整帧收益。复现步骤见[分层对照](../../revolution-performance/references/frame-budget.md#剑刃缓存与能量场分层对照)。
+
+## 剑气长时间旋转
+
+沿用[分层场景和诊断参数](../../revolution-performance/references/frame-budget.md#逐刃独立方向与长相位验收)。共享一个旋转坐标会丢失大时间值下各方向的舍入差异。先用原纹素中心独立取 Alpha，逐刃沿用原角度，再测额外缓存、边界判断和混合贡献。固定时钟只说明该相位，不等同于持续运行。检查丢失渲染目标后是否恢复原材质、回池时是否释放独占资源，确认同版目标平台 AB 含本次 Shader。

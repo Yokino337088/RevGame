@@ -36,6 +36,8 @@ Shader "RevGame/Endless/SwordAura"
             CGPROGRAM
             // 和无尽棋盘共用 3.0 能力，分支内显式读取无 Mip 的剑刃原图。
             #pragma target 3.0
+            // 原始、一次提取和逐刃采样互斥。未激活的设备沿用原图与原混合。
+            #pragma multi_compile_local __ REV_AURA_EXTRACT REV_AURA_R8
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
@@ -83,6 +85,10 @@ Shader "RevGame/Endless/SwordAura"
             float blade(float2 p, float2 axis)
             {
                 float2 q = float2(axis.x * p.x - axis.y * p.y, axis.y * p.x + axis.x * p.y) * .5 + .5;
+                // 外层已排除单位圆外片元，闪光只将半径缩小。四向各自旋转，边界由钳制采样保护。
+                #if defined(REV_AURA_R8)
+                return tex2Dlod(_BladeTex, float4(q, 0, 0)).r;
+                #endif
                 float inside = step(0, q.x) * step(q.x, 1) * step(0, q.y) * step(q.y, 1);
                 return tex2Dlod(_BladeTex, float4(q, 0, 0)).a * inside;
             }
@@ -95,6 +101,10 @@ Shader "RevGame/Endless/SwordAura"
             // 原混合下圆外透明，圆内按星级跳过没有贡献的剑刃，保持外圈和能量场。
             fixed4 frag(v2f i) : SV_Target
             {
+                #if defined(REV_AURA_EXTRACT)
+                // 缓存只写原纹素中心的透明度。输出不透明以覆盖整个 R8 目标。
+                return fixed4(tex2Dlod(_BladeTex, float4(i.uvData.xy, 0, 0)).a, 0, 0, 1);
+                #endif
                 float2 p = i.uvData.xy * 2 - 1;
                 float r = length(p);
                 UNITY_BRANCH if (r > 1)
