@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-21 14:22:38",
+  "buildTime": "2026-12-21 14:34:54",
   "integrityVersion": 1,
-  "mainSha256": "bd03c86c6991c9ec370aea75c558cc5f5d50dd1010f7a873ccba5c6a0522710a",
-  "mainManifestSha256": "6f18e1f60070d7d909f2869b11bca329f0875c575807063ec6941658ad736cf1",
+  "mainSha256": "9be03b5fdcd211f5de59854c07ea9e43bca103e8b1f1527612430c3d1bd13ea1",
+  "mainManifestSha256": "f6456cd2290eab80a1783871cb88c54805f4a9a95738343e3ce03143b846e324",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -624,10 +624,10 @@
     },
     {
       "name": "data_tables",
-      "size": 37137,
-      "hash": "8b421b408ff64ce14832ced6c892c6d0",
-      "sha256": "c7ddcd835f231f718c578744c319a2711ddd00c1b018d6028b0fcfa430bbb206",
-      "manifestSha256": "f6bb9f854d93875423d59ac7743c6fa43a017f74f5bf48b593ee4fd0a1a5205d"
+      "size": 38851,
+      "hash": "36bfe99f9936e3f619e9f4ad9d06bf2e",
+      "sha256": "936ecb1d1a09a1bf2b15f55d597b6841801e06a7bbdc4028bce01eda18edc5f5",
+      "manifestSha256": "e2d9a7f801df39c865d799eb001effdfbed527acdcc21b6e02feb372c3942d74"
     },
     {
       "name": "endless_arena",
@@ -882,6 +882,6 @@
       "manifestSha256": "6975ea356d3a258dcf00ba899ac498d287523b5b1e9dccb0334622e02003e813"
     }
   ],
-  "revGameResourceInput": "794828c835aad966ea28bc05957abab2ebba67b0f15a87a9eca352664924020a",
+  "revGameResourceInput": "3f49c97d271c6184c9c9a2419764ba93c503172b5ce8cd24af4b5ec9f1371cee",
   "revGameGeneratedSha256": "d88bf527f65b6667fdc3f12d515e120baa29ff98fdbc99cb455d78db07f54504"
 }
