@@ -37,6 +37,7 @@ namespace RevGame.Bootstrap
             var endless = RevServices.Get<EndlessService>();
             var result = new Dictionary<string, object>
             {
+                ["trackedFonts"] = RevGame.View.BattleEffectView.TrackedFonts,
                 ["watchedEffects"] = RevGame.View.BattleEffectView.WatchedCount,
                 ["frame"] = Time.frameCount, ["steps"] = scheduler.Steps, ["spentMs"] = scheduler.SpentMs,
                 ["marchUsed"] = endless?.ReusedMarchSlots ?? 0, ["marchRejected"] = endless?.InvalidMarchSlots ?? 0,

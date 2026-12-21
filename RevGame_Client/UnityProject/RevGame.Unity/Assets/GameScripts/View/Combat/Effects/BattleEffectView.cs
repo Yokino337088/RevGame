@@ -375,6 +375,7 @@ namespace RevGame.View
         {
             get
             {
+                InvalidateOldBounds();
                 Camera camera = _textCamera != null ? _textCamera : (_textCamera = Camera.main);
 
                 if (camera == null)
@@ -460,6 +461,7 @@ namespace RevGame.View
         /// <summary>只给同一棋盘同步安排的一批新字复用占用范围。调用方保证其它字没有推进动画。</summary>
         internal Rect ReservationForDamageBatch(int batch)
         {
+            InvalidateOldBounds();
             if (_reservationBatch == batch)
             {
                 return _damageBatchReservation;
@@ -468,6 +470,7 @@ namespace RevGame.View
             int revision = _reservationFontGeneration;
             Rect measured = TextReservationRect;
             // 原生字形查询可能触发字体重建，此时下一次仍重新采样。
+            InvalidateOldBounds();
             if (revision == _reservationFontGeneration)
             {
                 _damageBatchReservation = measured;
@@ -505,7 +508,7 @@ namespace RevGame.View
             }
             _textRenderer = damageText.GetComponent<Renderer>();
             // 动态字体扩容会重建字形网格。即使文案没变，也必须重取局部范围，否则避让会读旧宽度。
-            Font.textureRebuilt += OnFontTextureRebuilt;
+            BindFontVersion();
             _outlineRenderers = new Renderer[damageOutlines.Length];
             for (int i = 0; i < damageOutlines.Length; i++)
             {
@@ -575,6 +578,11 @@ namespace RevGame.View
         // 回池不清text，因此相同文案复用有效，但字体图集重建会另行使范围失效。
         private void ConfigureText(BattleText config, string content, Color color)
         {
+            // 字体由预制体绑定，复借时在本次配置中检查，避让内层循环只读托管版本。
+            if (!ReferenceEquals(damageText.font, _trackedFont))
+            {
+                BindFontVersion();
+            }
             _rectFrame = -1;
             spriteRenderer.enabled = false;
             damageText.color = color;
@@ -1061,24 +1069,94 @@ namespace RevGame.View
             spriteRenderer.enabled = false;
             _projectileActive = false;
         }
-        // 动态字体增加字形时可能重建网格；只有本对象使用的Font改变才使bounds缓存失效。
-        // 即使内容与字号相同，也不能继续使用字体重建前的范围。
-        private void OnFontTextureRebuilt(Font font)
+        /// <summary>同一字体的所有特效共享一个版本，最后一个实例销毁时释放。</summary>
+        private sealed class FontVersion
         {
-            if (damageText.font != font)
+            /// <summary>引用这份字体的实例总数，包含暂存在池里的对象。</summary>
+            internal int Users;
+            /// <summary>字体图集重建时递增。使用者下次读取前检查。</summary>
+            internal int Revision;
+        }
+
+        /// <summary>每份活跃字体只保存一个版本对象，不持有表现实例。</summary>
+        private static readonly System.Collections.Generic.Dictionary<Font, FontVersion> FontVersions =
+            new System.Collections.Generic.Dictionary<Font, FontVersion>();
+        /// <summary>本实例当前引用的动态字体。</summary>
+        private Font _trackedFont;
+        /// <summary>文字测量直接读版本，避免遍历所有备用特效。</summary>
+        private FontVersion _fontVersion;
+        /// <summary>开发诊断显示当前按字体合并后的记录数。</summary>
+        public static int TrackedFonts => FontVersions.Count;
+
+        /// <summary>首次绑定和字体替换时登记新字体，切换时禁止复用原有几何。</summary>
+        private void BindFontVersion()
+        {
+            ReleaseFontVersion();
+            _trackedFont = damageText.font;
+            if (_trackedFont != null)
             {
-                return;
+                if (!FontVersions.TryGetValue(_trackedFont, out _fontVersion))
+                {
+                    if (FontVersions.Count == 0)
+                    {
+                        Font.textureRebuilt += OnFontTextureRebuilt;
+                    }
+                    _fontVersion = new FontVersion();
+                    FontVersions.Add(_trackedFont, _fontVersion);
+                }
+                _reservationFontGeneration = _fontVersion.Revision;
+                _fontVersion.Users++;
             }
+            InvalidateTextGeometry();
+        }
+
+        /// <summary>引擎只通知一次。同步标记受影响字体，不在回调里访问对象池或启动排版。</summary>
+        private static void OnFontTextureRebuilt(Font font)
+        {
+            if (font != null && FontVersions.TryGetValue(font, out var version))
+            {
+                version.Revision = unchecked(version.Revision + 1);
+            }
+        }
+
+        /// <summary>在同批次占位与屏幕矩形快径之前复核，测量本身触发重建时再次失效。</summary>
+        private void InvalidateOldBounds()
+        {
+            if (_fontVersion != null && _reservationFontGeneration != _fontVersion.Revision)
+            {
+                _reservationFontGeneration = _fontVersion.Revision;
+                InvalidateTextGeometry();
+            }
+        }
+
+        /// <summary>三份缓存必须同时失效，避免新字形继续使用旧占位。</summary>
+        private void InvalidateTextGeometry()
+        {
             _localTextBoundsValid = false;
             _rectFrame = -1;
             _reservationBatch = 0;
-            _reservationFontGeneration = unchecked(_reservationFontGeneration + 1);
         }
-        // Font.textureRebuilt是静态事件，销毁必须退订同一个实例方法，避免字体事件一直引用已销毁池对象。
+
+        /// <summary>销毁或换字体时减少引用。最后一份字体离开后解除全局事件。</summary>
+        private void ReleaseFontVersion()
+        {
+            if (_fontVersion != null && --_fontVersion.Users == 0)
+            {
+                FontVersions.Remove(_trackedFont);
+                if (FontVersions.Count == 0)
+                {
+                    Font.textureRebuilt -= OnFontTextureRebuilt;
+                }
+            }
+            _fontVersion = null;
+            _trackedFont = null;
+        }
+
+        /// <summary>销毁时释放超时登记、字体引用和残留动画。</summary>
         private void OnDestroy()
         {
             _projectileActive = false;
-            Font.textureRebuilt -= OnFontTextureRebuilt;
+            ReleaseFontVersion();
             StopAnimation();
         }
     }
