@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2569290540
+CRC: 3009581877
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 67d5e534f89f74ee8138764b6e3c7b18
+    Hash: 599113681c46f20ff8625a138ab903f5
   TypeTreeHash:
     serializedVersion: 2
     Hash: 3e8cad45452b4891534f5f37775f1dbd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 67d5e534f89f74ee8138764b6e3c7b18
+    Hash: 599113681c46f20ff8625a138ab903f5
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -75,6 +75,6 @@ Assets:
 - Assets/GameShader/UI/LoadingPortalEffect.shader
 - Assets/GameRes/UI/Panel/Loading/LoadingPanel.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiloading"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_background"
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiloading
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_background
