@@ -748,6 +748,30 @@ namespace RevGame.Endless
                 _gridProperties.SetVector(BackgroundBoardId, board);
             }
         }
+        /// <summary>按场内名单位置缓存已交付的驻守棋。外场、领主和敌人始终走完整表现同步。</summary>
+        private struct StationaryStamp
+        {
+            /// <summary>本次租约的视图，用于检查锁定和驻眼是否被演出改变。</summary>
+            internal PieceView View;
+            /// <summary>升星换绑的只读定义。</summary>
+            internal RevGame.Data.PieceDef Definition;
+            /// <summary>上次交付的左下角。</summary>
+            internal BoardPos Position;
+            /// <summary>位置计算所需的棋子边长。</summary>
+            internal int Size;
+            /// <summary>上次交付的血量比例。</summary>
+            internal float Health;
+        }
+
+        /// <summary>普通九路棋盘只缓存前八十一槽。超出容量继续走原同步。</summary>
+        private readonly StationaryStamp[] _stationary = new StationaryStamp[81];
+        /// <summary>图集换代后重新核对视图，不延用旧的稳定判断。</summary>
+        private int _stationaryAtlas = -1;
+#if REV_HORDE_RENDER_CHECKS
+        /// <summary>本次场地实际跳过的稳定同步次数。</summary>
+        private long _stationarySkips;
+#endif
+
         /// <summary>成员变化时核对退场，每帧仍读当前模型并处理迟到的视图、生命变化、换位与原位升星。</summary>
         private void SyncPieces(EndlessService service)
         {
@@ -755,6 +779,11 @@ namespace RevGame.Endless
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Arena.SyncPieces");
 #endif
             var roster = (service.Units, service.Units.RosterVersion);
+            if (_syncedRoster != roster || _stationaryAtlas != GameSpriteAtlasService.BindingVersion)
+            {
+                Array.Clear(_stationary, 0, _stationary.Length);
+                _stationaryAtlas = GameSpriteAtlasService.BindingVersion;
+            }
             if (_syncedRoster != roster)
             {
                 _remove.Clear();
@@ -777,6 +806,25 @@ namespace RevGame.Endless
             {
                 var unit = service.Units[i];
                 var p = unit.Piece;
+                bool stable = i < _stationary.Length && p.Side == GameSide.Player && !unit.Outside && !p.IsBoss;
+                if (stable)
+                {
+                    ref var last = ref _stationary[i];
+                    // 只比较模型值与视图托管标记。仍由视图自行逐帧采样动画、位移和材质。
+                    if (ReferenceEquals(last.Definition, p.Def) && last.Position == p.Pos && last.Size == p.Size &&
+                        last.Health == p.HpRatio && !ReferenceEquals(last.View, null) && last.View.PieceId == p.Id &&
+                        last.View.IsLockedVisual == p.IsLocked && last.View.IsEyeGarrisonVisual == p.IsEyeGarrison)
+                    {
+#if REV_HORDE_RENDER_CHECKS
+                        _stationarySkips++;
+#endif
+                        continue;
+                    }
+                }
+                else if (i < _stationary.Length)
+                {
+                    _stationary[i] = default;
+                }
                 if (!_pieces.TryGetValue(p.Id, out PieceView view))
                 {
                     if (!_pending.Contains(p.Id))
@@ -786,6 +834,13 @@ namespace RevGame.Endless
                     continue;
                 }
                 SyncPieceView(view, unit, service.ActorPosition(unit), false);
+                if (stable)
+                {
+                    _stationary[i] = new StationaryStamp
+                    {
+                        View = view, Definition = p.Def, Position = p.Pos, Size = p.Size, Health = p.HpRatio
+                    };
+                }
             }
         }
         /// <summary>异步取池后再查当前演员。过期或已阵亡就归还，成功时用最新位置、星级和生命初始化。</summary>
@@ -1009,6 +1064,10 @@ namespace RevGame.Endless
                 RevPool.Return(pair.Value);
             }
             _pieces.Clear();
+            Array.Clear(_stationary, 0, _stationary.Length);
+#if REV_HORDE_RENDER_CHECKS
+            _stationarySkips = 0;
+#endif
             _syncedRoster = default;
             _pending.Clear();
             Ready = false;

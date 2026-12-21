@@ -1616,6 +1616,7 @@ namespace RevGame.Endless
                 ["openingTotalMs"] = _openingBudget.TotalMs, ["openingPeakMs"] = _openingBudget.PeakMs,
                 ["volleyShared"] = _flights.Shared, ["standbyCount"] = _standbyCount,
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                ["stationarySkips"] = _stationarySkips,
                 ["feedbackFrame"] = _feedbackFrame, ["deathRead"] = _deathRead, ["impactRead"] = _impactRead, ["damageRead"] = _damageRead,
                 ["deathPeak"] = _deathPeak, ["impactPeak"] = _impactPeak, ["damagePeak"] = _damagePeak,
                 ["textPeak"] = _textPeak, ["ringOverwritten"] = _ringOverwritten, ["refilled"] = _refill?.Filled ?? 0,
