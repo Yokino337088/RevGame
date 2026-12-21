@@ -964,7 +964,9 @@ namespace RevGame.Endless
             using var frameBudget = RevFrameBudget.Measure(RevFramePhase.RenderPreparation, "RevGame.Endless.Horde.Submit");
 #endif
             int atlas = atlasReady ? _bindingVersion : -1;
-            bool appearanceChanged = sampleChanged || _hordeLayoutDirty || _hordeDrawAtlas != atlas;
+            Rect viewport = HordeViewport();
+            bool appearanceChanged = sampleChanged || _hordeLayoutDirty || _hordeDrawAtlas != atlas || !_hordeViewport.Equals(viewport);
+            _hordeViewport = viewport;
             if (appearanceChanged)
             {
                 RebuildHordeBatches(service.Horde, service.Run, atlasReady);
@@ -1026,6 +1028,67 @@ namespace RevGame.Endless
 #endif
         }
 
+        /// <summary>当前正交画幅在棋盘坐标中的保守矩形，空值表示按原路径提交。</summary>
+        private Rect _hordeViewport;
+        /// <summary>当前批次完全位于视口外的敌人数量，不影响存活名单。</summary>
+        private int _culledHorde;
+#if UNITY_EDITOR
+        /// <summary>隔离对照时允许关闭裁剪，场地回池自动复位。</summary>
+        private bool _fullHordeForCheck;
+
+        /// <summary>固定前一百二十名杂兵到屏外，其余保持原坐标。仅改变隔离造局，true 开启裁剪。</summary>
+        public string CompareViewport(EndlessService service, bool cull)
+        {
+            if (!service.Isolated || service.Run?.phase != EndlessPhase.Formation || service.Horde.ActiveCount != 480 ||
+                _renderProbe != null || AuraCount != 24)
+            {
+                throw new InvalidOperationException("需要隔离密集渲染造局");
+            }
+            for (int i = 0; i < 120; i++)
+            {
+                var actor = service.Horde[i];
+                actor.x = actor.gate == 0 ? -24 : 32;
+                service.Horde[i] = actor;
+            }
+            _fullHordeForCheck = !cull;
+            _hordeLayoutDirty = true;
+            return cull ? "cull" : "full";
+        }
+#endif
+
+        /// <summary>只裁剪单正交相机和原坐标系，留出整个震屏范围。窗口变化强制重交静止批次。</summary>
+        private Rect HordeViewport()
+        {
+#if UNITY_EDITOR
+            if (_fullHordeForCheck)
+            {
+                return default;
+            }
+#endif
+            if (_arenaLayoutSize <= 0 || _camera == null || !_camera.orthographic || Camera.allCamerasCount != 1 ||
+                _camera.transform.rotation != Quaternion.identity || _arenaLayoutPixels != new Vector2Int(_camera.pixelWidth, _camera.pixelHeight) ||
+                !_camera.aspect.Equals(_arenaLayoutAspect) || !hordeRenderer.localToWorldMatrix.isIdentity ||
+                !hpBarRenderer.localToWorldMatrix.isIdentity)
+            {
+                return default;
+            }
+            // 布局中心不跟随瞬时震动。额外四分之一格覆盖最大震幅与边界舍入。
+            float width = _arenaLayoutWidth + .5f;
+            float height = _arenaLayoutSize * 2 + .5f;
+            return new Rect(_arenaLayoutCenter.x - width * .5f, _arenaLayoutCenter.y - height * .5f, width, height);
+        }
+
+        /// <summary>两个插值端点都在同一侧外面才跳过。上沿包括领主最大血条偏移，四边都保留身体半径。</summary>
+        private static bool OutsideHordeViewport(Rect view, Vector2 from, Vector2 to, bool boss)
+        {
+            float half = boss ? .8f : HordeQuadHalf;
+            float scale = boss ? 2.2f : 1f;
+            float horizontal = Mathf.Max(half, BarHalfWidth * scale);
+            float above = Mathf.Max(half, BarOffset * scale + BarHalfHeight * (boss ? 1.5f : 1f));
+            return Mathf.Max(from.x, to.x) + horizontal < view.xMin || Mathf.Min(from.x, to.x) - horizontal > view.xMax ||
+                Mathf.Max(from.y, to.y) + above < view.yMin || Mathf.Min(from.y, to.y) - half > view.yMax;
+        }
+
         /// <summary>按活动槽原顺序排布身体和血条。只在新样本或绘制归属变更时重建，保留原透明排序。</summary>
         private void RebuildHordeBatches(EndlessHordeComponents horde, EndlessRun run, bool atlasReady)
         {
@@ -1048,6 +1111,7 @@ namespace RevGame.Endless
             int active = horde.ActiveCount;
             int visible = 0;
             int bars = 0;
+            _culledHorde = 0;
             for (int cursor = 0; cursor < active; cursor++)
             {
                 int slot = horde.ActiveSlot(cursor);
@@ -1060,6 +1124,11 @@ namespace RevGame.Endless
                 Vector2 from = _hordePresentation.Position(slot, 0f);
                 Vector2 to = new Vector2(h.x, h.y);
                 bool boss = h.kind >= 6;
+                if (_hordeViewport.width > 0 && OutsideHordeViewport(_hordeViewport, from, to, boss))
+                {
+                    _culledHorde++;
+                    continue;
+                }
                 if (atlasReady)
                 {
                     float half = boss ? .8f : HordeQuadHalf;
@@ -1152,6 +1221,7 @@ namespace RevGame.Endless
             ReleaseBossFx();
 #if UNITY_EDITOR
             _cropFrames = null;
+            _fullHordeForCheck = false;
             _renderProbe?.Dispose();
             _renderProbe = null;
             ProbeResult = null;

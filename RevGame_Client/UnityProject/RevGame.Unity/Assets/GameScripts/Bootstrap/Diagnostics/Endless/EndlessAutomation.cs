@@ -45,6 +45,10 @@ namespace RevGame.Endless
             RevGM.Register("性能/敌群裁边", "true 测量并收缩透明边，false 恢复原图",
                 args => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>().CompareCrop(Service, args.Bool(0, false))),
                 RevGMArg.Bool("裁边", false));
+            // 同一组屏外轨迹对比完整提交和保守剔除。
+            RevGM.Register("性能/敌群视口", "先 false 留下屏外参照，再 true 开启剔除。重新造局恢复位置",
+                args => UnityEngine.Object.FindObjectOfType<EndlessArena>().CompareViewport(Service, args.Bool(0, true)),
+                RevGMArg.Bool("裁剪", true));
             RevGM.Register("性能/无尽渲染采样", "按实际场景网格轮转测量五组 GPU 时间戳",
                 _ => RevAutomationJson.Write(UnityEngine.Object.FindObjectOfType<EndlessArena>().StartRenderProbe(Service)));
             RevGM.Register("性能/无尽渲染结果", "读取最近一轮 GPU 分层毫秒数",

@@ -223,14 +223,14 @@ namespace RevGame.Endless
         public object StartRenderProbe(EndlessService service)
         {
             if (!service.Isolated || _renderProbe != null || AuraCount != 24 || ShieldOrbitCount != 12 ||
-                _hordeQuadCount != 480 || HordeBarCount != 480 || RevGpuBatchTimer.Create == null)
+                _hordeQuadCount + _culledHorde != 480 || HordeBarCount + _culledHorde != 480 || RevGpuBatchTimer.Create == null)
             {
                 throw new System.InvalidOperationException($"请先完成隔离造局，剑气 {AuraCount} 盾 {ShieldOrbitCount} 敌 {_hordeQuadCount} 血条 {HordeBarCount}");
             }
             ProbeResult = new Dictionary<string, object>
             {
                 ["done"] = false, ["width"] = Camera.main.pixelWidth, ["height"] = Camera.main.pixelHeight,
-                ["polygon"] = _originalAura != null, ["auraCount"] = AuraCount, ["shieldCount"] = ShieldOrbitCount, ["enemies"] = _hordeQuadCount,
+                ["culled"] = _culledHorde, ["polygon"] = _originalAura != null, ["auraCount"] = AuraCount, ["shieldCount"] = ShieldOrbitCount, ["enemies"] = _hordeQuadCount,
                 ["barCount"] = HordeBarCount, ["gpu"] = SystemInfo.graphicsDeviceName
             };
             // 以屏幕采样格中心估计剑气圆重叠层数，不把它计作驱动片元数。
