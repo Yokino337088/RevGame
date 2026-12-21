@@ -3,13 +3,13 @@ CRC: 909406775
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 1c5fa61f5bb81ddc56dffb80110f72ed
+    Hash: 118c7174e48e45aac8ffe2a32c5d11f3
   TypeTreeHash:
     serializedVersion: 2
     Hash: 57783fec4268435d1a96fd6ff4053d46
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 1c5fa61f5bb81ddc56dffb80110f72ed
+    Hash: 118c7174e48e45aac8ffe2a32c5d11f3
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -76,7 +76,7 @@ Assets:
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalPlate.png
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalMask.png
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterselect
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterselect"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"

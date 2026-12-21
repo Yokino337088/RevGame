@@ -1,57 +1,57 @@
 #PvpYayaLine
 #Id	Cue	Line	Seconds	Expression
 #唯一编号	触发事件	鸦鸦台词，{point}由真实棋盘坐标替换	气泡停留秒数	鸦鸦正式表情编号
-1	Opening	DeepSeek？鸦鸦叫它蓝色大肥鱼。来，下棋。	3.8	8
-2	Taunt	还在想？蓝色大肥鱼算完一手，鸦鸦都够挑三回了。	3.6	23
+1	Opening	这盘鸦鸦陪你下。先说好，问我怎么走，我可也会想办法赢哦。	3.8	8
+2	Taunt	想好了吗？鸦鸦连下一手都想好啦。	3.6	23
 3	Taunt	棋盘那么大，你怎么偏要跟鸦鸦抢地盘？	3.6	26
-4	Taunt	别光盯着大肥鱼的分析。你那串棋还有几口气？	3.8	14
-5	Taunt	蓝色大肥鱼会算胜率。哼，你的表情还得鸦鸦来猜。	3.8	13
+4	Taunt	光顾着盯我的棋啦？数数你那串棋还剩几口气。	3.8	14
+5	Taunt	你一看那个角，鸦鸦就知道你在打什么主意啦。	3.8	13
 6	HintThinking	鸦鸦把棋谱发给蓝色大肥鱼了。等它给个落点。	3.6	2
-7	HintCloud	蓝色大肥鱼推荐 {point}。它只算到这儿，接招你自己想。	4.2	3
-8	HintCloud	鸦鸦给你圈了 {point}，先想想对面会怎么接招！	4.2	8
+7	HintCloud	蓝色大肥鱼推荐 {point}。落子前，先往后多想一手。	4.2	3
+8	HintCloud	鸦鸦给你圈了 {point}。要是这里被挡住，你打算往哪儿走？	4.2	8
 9	HintLocal	鸦鸦先给你一个盘面参考，瞧瞧 {point} 那边！	4	1
-10	HintPass	可以停一手。鸦鸦想看看你敢不敢把先手让出去。	3.8	14
-11	OpponentThinking	嘘，蓝色大肥鱼在算鸦鸦这一手。答案可不给你看。	3.8	2
-12	OpponentPlay	{point}，啪嗒！你刚才是不是也看中了这格？	3.7	26
-13	OpponentPlay	鸦鸦先抢下 {point} 啦，你追得上吗？	3.7	23
-14	OpponentPlay	看好了，鸦鸦的棋子落在 {point}！轮到你伤脑筋啦。	3.8	13
-15	OpponentPass	鸦鸦先停一手，等你看清这盘棋！	3.6	14
-16	OpponentFallback	蓝色大肥鱼这手指望不上。哼，鸦鸦自己来。	3.8	2
-17	HintThinking	蓝色大肥鱼还在算呢。你越催，鸦鸦越想多等会儿。	4	2
+10	HintPass	可以停一手啦。再看看，盘上还有值得抢的地方吗？	3.8	14
+11	OpponentThinking	这手棋还在算呢。嘘，让鸦鸦猜猜会怎么走。	3.8	2
+12	OpponentPlay	啪嗒，落在 {point}！你刚才也在看这里吗？	3.7	26
+13	OpponentPlay	这手选了 {point}。瞧，附近的棋形变了。	3.7	23
+14	OpponentPlay	棋子落在 {point} 啦。猜猜下一手会下在哪儿？	3.8	13
+15	OpponentPass	这一手停了。来，跟鸦鸦一起数数两边的地。	3.6	14
+16	OpponentFallback	蓝色大肥鱼这回没帮上忙，先用本地算的这手吧。	3.8	2
+17	HintThinking	蓝色大肥鱼还在算呢。咱们先数数棋盘上的气。	4	2
 18	HintThinking	哼，鸦鸦正在数气。你在旁边安静地佩服就好。	4.3	23
 19	HintCloud	蓝色大肥鱼选了 {point}。先别急着谢它，鸦鸦也看过了。	4.8	13
-20	HintCloud	{point}。鸦鸦只指这一次，记住是谁救的场。	4.4	26
-21	HintLocal	鸦鸦看的是 {point}。借你一只眼，别连脑子也借。	4.6	23
-22	HintLocal	这手鸦鸦自己算的。{point}，你要是不信就再读一遍。	4.8	14
-23	HintLocal	往 {point} 瞧。猜到鸦鸦留了什么后手，再落子。	4.5	13
-24	HintPass	停一手。你要是非想添子，鸦鸦就等着看你填自己的眼。	4.7	14
-25	HintPass	先停一手。看你舍不舍得把最后一句话留给对面。	4.6	23
+20	HintCloud	瞧瞧 {point}。鸦鸦先点到这儿，下一手你自己想。	4.4	26
+21	HintLocal	鸦鸦看好 {point}。先数数落在这里有几口气。	4.6	23
+22	HintLocal	试着在心里摆一颗到 {point}，看看棋形有什么变化。	4.8	14
+23	HintLocal	往 {point} 瞧。落在这里，接下来还能往哪儿走？	4.5	13
+24	HintPass	先停一手吧。别把自己围好的空又填上啦。	4.7	14
+25	HintPass	鸦鸦觉得可以停一手。把整盘扫一眼，再拿主意。	4.6	23
 26	HintPass	水面都静了，别为了响一声再丢颗石子。停一手。	4.7	8
-27	AnalysisAttack	对面那串棋快喘不过气了。{point}，替鸦鸦敲敲门。	4.7	23
-28	AnalysisAttack	大肥鱼算出对面有弱棋。{point}，替鸦鸦催它走两步。	4.9	13
-29	AnalysisAttack	{point} 把弱棋赶出家门。让对面忙着找路吧。	4.6	26
-30	AnalysisDefend	先下 {point} 护住弱棋。鸦鸦可懒得去捞你。	4.5	23
+27	AnalysisAttack	瞧，那串棋的气有点紧。下在 {point}，再逼它一步。	4.7	23
+28	AnalysisAttack	大肥鱼看出一串弱棋。试试 {point}，能封住它的去路吗？	4.9	13
+29	AnalysisAttack	从 {point} 逼过去，看看那串弱棋还能往哪儿跑。	4.6	26
+30	AnalysisDefend	先补 {point}，护住这串棋。站稳了再想进攻嘛。	4.5	23
 31	AnalysisDefend	蓝色大肥鱼看出你这串棋危险。补 {point}，别等它白算。	4.9	14
-32	AnalysisDefend	还惦记对面的棋？自己的弱棋要跑啦。补 {point}。	4.7	8
+32	AnalysisDefend	先别急着吃子。补在 {point}，让自己的棋喘口气。	4.7	8
 33	AnalysisConnect	两串棋吵什么分家。下 {point}，让它们挨在一起。	4.6	23
 34	AnalysisConnect	大肥鱼说断点在 {point}。哼，鸦鸦就看你接不接。	4.8	14
-35	AnalysisConnect	{point} 把两边接住。要是断了，鸦鸦可只救一边。	4.7	13
+35	AnalysisConnect	下在 {point}，把两边接起来。连成一串才好照应。	4.7	13
 36	AnalysisTerritory	蓝色大肥鱼算了算实地，先收 {point}。鸦鸦也这么看。	4.6	23
 37	AnalysisTerritory	大肥鱼要你下 {point} 把地围实。别急，没人跟你抢功。	4.7	14
 38	AnalysisTerritory	看好 {point}。自己的地先锁门，再惦记别家的。	4.6	13
-39	AnalysisReduce	对面的地还没关门。从 {point} 挤进去，脚步轻点。	4.7	13
-40	AnalysisReduce	大肥鱼说对面的地还没围死。{point}，借条缝挤进去。	4.9	14
-41	AnalysisReduce	{point} 借他们半间屋子。至于还不还，哼。	4.5	23
-42	AnalysisEndgame	最大的官子在 {point}。手慢的话，鸦鸦可替你收了。	4.8	26
+39	AnalysisReduce	这片空还没围严。从 {point} 挤进去，脚步轻点。	4.7	13
+40	AnalysisReduce	大肥鱼发现一条缝。试试 {point}，能把这片空压小些。	4.9	14
+41	AnalysisReduce	看见 {point} 了吗？往这里靠一靠，能少让出一点地。	4.5	23
+42	AnalysisEndgame	收官也得抢呢。鸦鸦看好 {point}，你算算这手值几分？	4.8	26
 43	AnalysisEndgame	大肥鱼比较了官子，{point} 最值。轮到你去收了。	4.7	14
-44	AnalysisEndgame	先抢 {point}。边上的零头，留给还在算账的人。	4.6	13
-45	AnalysisBalance	{point} 两头都照看得到。鸦鸦可没工夫给你救两处。	4.8	23
+44	AnalysisEndgame	先看看 {point} 这处官子。小地方加起来也能定胜负呢。	4.6	13
+45	AnalysisBalance	下在 {point}，两边都能照看。省下一手多划算！	4.8	23
 46	AnalysisBalance	大肥鱼给了 {point}，攻守都顾得到。哼，算它细心。	5	14
 47	AnalysisBalance	下 {point}，进退都有路。你那副要拼命的样子先收收。	4.9	26
 48	HintBait	蓝色大肥鱼会怎么选？哼，鸦鸦看 {point}。	4.8	13
 49	HintBait	{point} 这么漂亮，你还要数气？哼，随你。	4.5	23
 50	HintBait	大肥鱼的推荐？你问的是鸦鸦。听好了，{point}。	4.8	14
-51	HintBait	下 {point}。鸦鸦已经替你想过对面会怎么接……大概。	5	26
+51	HintBait	下 {point} 试试？至于鸦鸦会怎么接……哼，先保密。	5	26
 52	HintBait	{point} 有个现成的便宜。敢不敢捡，你自己说。	4.7	8
 53	TutorialPlace	冒险家，九条横线、九条竖线，棋子下在线交叉的点上。黑先白后，各走一手。你执黑，点亮着的交叉点，给本鸦看看。	6	8
 54	TutorialLiberty	棋子上下左右挨着的空点叫气。中间这一颗有四口气，斜着的空点可别算进去。点亮着的一口气，本鸦检查。	6	1
@@ -70,7 +70,7 @@
 67	TutorialFinish	人机和联机，双方连续停手或累计落子满 68 手时会自动计分。新手场可以先选点再确认。去下一盘吧，忘了就来问本鸦。	6	26
 68	TutorialExpansion	第13手暂停落子。先点流金的黑棋，再点右上金色区域里的任意一格。两颗白棋会被吞掉，黑棋会融合成占四格的大圆棋。	6	8
 69	TutorialExpansionSkip	第14手轮到白棋。扩张时棋钟暂停，可以慢慢选。现在按「跳过扩张」，第15手恢复落子。后两轮在第28、29手和第58、59手。	6	3
-70	HintExpansionThinking	大肥鱼在看哪颗棋值得放大。鸦鸦先数数四周的白棋。	4	2
+70	HintExpansionThinking	鸦鸦来看看，选哪颗棋、往哪边扩张更合适。	4	2
 71	HintExpansionCloud	大肥鱼建议选 {point} 的棋，向{direction}扩张。先点流金棋子，再点金色区域确认。	5.6	8
 72	HintExpansionLocal	鸦鸦建议选 {point} 的棋，向{direction}扩张。先点流金棋子，再点金色区域确认。	5.6	3
-73	HintExpansionSkip	这手找不到合法的扩张方向，鸦鸦建议跳过。	4	14
+73	HintExpansionSkip	鸦鸦建议这回先跳过扩张。	4	14
