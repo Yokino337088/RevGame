@@ -196,7 +196,7 @@ namespace RevGame.Battle
             }
         }
 #if UNITY_5_3_OR_NEWER
-        /// <summary>仅预排下一固定步即将到期的整队。独立副本不占用实盘的临时查询区。</summary>
+        /// <summary>最多提前两个固定步预排整队。独立副本不占用实盘的临时查询区。</summary>
         public sealed class Draft : Revolution.IRevFrameWork
         {
             /// <summary>服务本局拥有的深快照工作区。</summary>
@@ -242,7 +242,11 @@ namespace RevGame.Battle
                     {
                         return !_done;
                     }
+                }
+                if (_steps != null)
+                {
                     Expired++;
+                    Cost.RecordOutcome(false);
                 }
                 Cancel();
                 _source = board;
@@ -310,6 +314,7 @@ namespace RevGame.Battle
                     if (_steps != null)
                     {
                         Expired++;
+                        Cost.RecordOutcome(false);
                     }
                     Cancel();
                     return false;
@@ -325,6 +330,7 @@ namespace RevGame.Battle
                 result.Clear();
                 result.AddRange(_moves);
                 Used++;
+                Cost.RecordOutcome(true);
                 Cancel();
                 return true;
             }

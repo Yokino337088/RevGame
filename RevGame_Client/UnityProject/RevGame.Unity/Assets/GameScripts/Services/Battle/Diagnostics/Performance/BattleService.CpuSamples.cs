@@ -91,7 +91,7 @@ namespace RevGame.Services
                 draft.Arm(_board, 30f, 2, 2);
                 draft.Step();
                 actor.NextMoveAt = saved == 31f ? 32f : 31f;
-                if (draft.Take(_board, 30f, 2, 2, actual))
+                if (draft.Take(_board, 30f, 2, 2, actual) || draft.Cost.Used != 4 || draft.Cost.Discarded != 1)
                 {
                     throw new InvalidOperationException("整队错误采用了移动冷却已变的草稿");
                 }

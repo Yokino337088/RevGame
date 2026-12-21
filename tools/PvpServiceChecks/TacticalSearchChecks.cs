@@ -104,6 +104,23 @@ internal static class TacticalSearchChecks
     /// <summary>对接现有离线回归。零额度只能累计等待，恢复后按期限与等待排序，过期检查不能趁派发重入。</summary>
     private static int CheckDispatch()
     {
+        // 合成刻度覆盖极慢单样本、第二个峰值进入窗口和旧峰值滚出。
+        var costWindow = new Revolution.RevSliceCost();
+        for (int sample = 0; sample < 40; sample++)
+        {
+            costWindow.Observe(sample < 2 ? 500 : 10);
+            if (sample == 19 || sample == 39)
+            {
+                double ticks = costWindow.P95Ms * Stopwatch.Frequency / 1000d;
+                Check(Math.Abs(ticks - (sample == 19 ? 500 : 10)) < .001, "分片 P95 窗口未正确滚动");
+            }
+        }
+        // 四十块以后只剩十刻度样本。按需读取覆盖率，明确区分无申报和零额度。
+        Check(costWindow.RecentFit == null, "无申报时不应推算期限");
+        costWindow.TargetBlockMs = 0;
+        Check(costWindow.RecentFit == 0, "无额度不可能容纳正耗时");
+        costWindow.TargetBlockMs = 20d * 1000 / Stopwatch.Frequency;
+        Check(costWindow.RecentFit == 1, "滚出窗口的峰值不应继续参与命中比例");
         int trace = 0;
         var scheduler = new Revolution.RevFrameScheduler();
         var due = new TraceStep { Record = () => trace = trace * 10 + 1 };
@@ -131,7 +148,7 @@ internal static class TacticalSearchChecks
         Check(trace == 123 && cost.WaitingFrames == 0 && scheduler.Invalidated == 1, "紧急、等待补偿或去重错误");
         scheduler.Close();
         Check(!scheduler.LastDispatch.HasValue && !scheduler.Run(3, expired, 1), "关闭后仍残留上一局的窗口");
-        return 4;
+        return 9;
     }
 
     /// <summary>复跑固定局面，核对旧版排序、并行排序、诱敌和源棋盘，再检查安卓热态与构建隔离。</summary>

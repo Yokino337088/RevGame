@@ -329,6 +329,12 @@ namespace RevGame.Endless
             }
             if (Run.phase == EndlessPhase.Fighting)
             {
+                // 只为已出现在出生序前缀中的横向来敌准备阻挡行，绝不缓存存活结论。
+                if (_blockerDraft.Pending != 0 && _blockerDraft.Version == Board.TopologyVersion)
+                {
+                    scheduler.Offer(frame, _blockerDraft, _blockerDraft.Cost, RevFramePriority.Preparation, 1,
+                        _blockerDraft.Count, 3, .12, valid);
+                }
                 Board.SkillCoverage.OfferRows(frame, Run.seconds, step, CoverageCost, valid);
             }
             if (march)
@@ -354,7 +360,7 @@ namespace RevGame.Endless
             if (!rebuild)
             {
 #if UNITY_5_3_OR_NEWER
-                RankThrough(Math.Min(_rankCount, _rankCursor + MarchBlockSize));
+                RankThrough(Math.Min(_rankCount, _rankCursor + MarchBlockSize), true);
 #else
                 RankThrough(Math.Min(_rankCount, _rankCursor + 32));
 #endif
@@ -366,6 +372,13 @@ namespace RevGame.Endless
         private void RankHordeQueues()
         {
             EnsureMarchOrder();
+#if UNITY_5_3_OR_NEWER
+            if (_rankCursor > 0)
+            {
+                MarchCost.RecordOutcome(true);
+            }
+            _blockerDraft.Clear();
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             ReusedMarchSlots += _rankCursor;
             ImmediateMarchSlots += _rankCount - _rankCursor;
@@ -388,6 +401,13 @@ namespace RevGame.Endless
                 InvalidMarchSlots += _rankCursor;
             }
 #endif
+#if UNITY_5_3_OR_NEWER
+            if (_rankSource != null && _rankCursor > 0)
+            {
+                MarchCost.RecordOutcome(false);
+            }
+            _blockerDraft.Clear();
+#endif
             if (_queueRank.Length != horde.Length)
             {
                 _queueRank = new int[horde.Length];
@@ -400,7 +420,7 @@ namespace RevGame.Endless
         }
 
         /// <summary>沿原出生序累加每个门、行和敌种的名次。游标指向下一枚，无需清空一千多个空槽。</summary>
-        private void RankThrough(int end)
+        private void RankThrough(int end, bool predictRows = false)
         {
             while (_rankCursor < end)
             {
@@ -408,6 +428,16 @@ namespace RevGame.Endless
                 EndlessHorde h = _rankSource[slot];
                 int bucket = LaneOf(h) * 2 + (h.kind == 0 ? 0 : 1);
                 _queueRank[slot] = _laneCounts[bucket]++;
+#if UNITY_5_3_OR_NEWER
+                if (predictRows && h.kind == 0 && h.gate < 2)
+                {
+                    int row = Math.Min(8, (bucket >> 1) & 15);
+                    if (_marchBlockerTopology != Board.TopologyVersion || _marchBlockerCounts[row] < 0)
+                    {
+                        _blockerDraft.Mark(this, row);
+                    }
+                }
+#endif
             }
         }
 
@@ -540,6 +570,70 @@ namespace RevGame.Endless
                 }
             }
         }
+#if UNITY_5_3_OR_NEWER
+        /// <summary>从行军预排名单收集最多九个行号。只在相邻显示帧间保存行号，缓存由原棋盘维护。</summary>
+        private sealed class BlockerDraft : IRevFrameWork
+        {
+            /// <summary>当前无尽服务，不跨局借用。</summary>
+            private EndlessService _owner;
+            /// <summary>尚未填充的行掩码。</summary>
+            internal int Pending;
+            /// <summary>当前行掩码对应的占格版本。</summary>
+            internal int Version;
+            /// <summary>剩余不重复行数，供预算预测。</summary>
+            internal int Count;
+            /// <summary>预备一行的独立成本。</summary>
+            internal readonly RevSliceCost Cost = new RevSliceCost();
+
+            /// <summary>同一行只登记一次。拓扑变化先清理旧行。</summary>
+            internal void Mark(EndlessService owner, int row)
+            {
+                if (Version != owner.Board.TopologyVersion)
+                {
+                    Clear();
+                    Version = owner.Board.TopologyVersion;
+                }
+                _owner = owner;
+                int bit = 1 << row;
+                if ((Pending & bit) == 0)
+                {
+                    Pending |= bit;
+                    Count++;
+                }
+            }
+
+            /// <summary>每次只填一行。失效时交给原查询重新读取，绝不提前移动杂兵。</summary>
+            public bool Step()
+            {
+                if (Pending == 0 || _owner == null || Version != _owner.Board.TopologyVersion)
+                {
+                    Clear();
+                    return true;
+                }
+                int row = 0;
+                while ((Pending & (1 << row)) == 0)
+                {
+                    row++;
+                }
+                Pending &= ~(1 << row);
+                Count--;
+                _owner.ReadMarchBlockers(row);
+                return Pending == 0;
+            }
+
+            /// <summary>固定步、读档或重新排位时撤销未执行的行。</summary>
+            internal void Clear()
+            {
+                Pending = Count = 0;
+                _owner = null;
+            }
+        }
+
+        /// <summary>每个服务独占的行阻挡预排器。</summary>
+        private readonly BlockerDraft _blockerDraft = new BlockerDraft();
+        /// <summary>真正获调度的预排块数，不等于命中次数。</summary>
+        public long BlockerSteps => _blockerDraft.Cost.Blocks;
+#endif
         /// <summary>杂兵停在挡路棋子/棋心前多远（格）：略小于一格，看起来是贴脸肉搏而不是重叠。几何容差，不是数值。</summary>
         private const float ContactGap = .85f;
         /// <summary>无尽盘的边长，单位格。阻挡缓存按固定九路棋盘排列。</summary>

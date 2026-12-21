@@ -15,6 +15,8 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 
 遇到 `RevBurstReserve`、反馈环读写差、空间桶复用或 HUD 标签缓存，先读[无尽反馈诊断](../revolution-performance/references/frame-budget.md#无尽战斗反馈快照)，保留正式时序和原显示限额。
 
+涉及下一固定步准备、成本分位和草稿采用率时，查[固定步与成本反馈](../revolution-performance/references/frame-scheduling.md#下一固定步与成本反馈)。
+
 ## 按任务分级
 
 按风险选择阅读范围，不必单独写分级报告。先确定用例、通过条件和清理方式。分级只减少无关准备工作，项目要求的源码核对、中文注释、用例与 GM、最终编译、静态检查、实包、证据、Wiki 和交付门禁始终按实际改动和授权执行。

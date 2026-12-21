@@ -13,6 +13,101 @@ namespace Revolution
     /// <summary>一个独立任务的片段成本。调用方持有游标与有效版本，等待次数只在连续申报的帧之间继承。</summary>
     public sealed class RevSliceCost
     {
+        /// <summary>最近二十块的实际刻度。固定容量，只在任务创建时分配。</summary>
+        private readonly long[] _history = new long[20];
+        /// <summary>最近一次更新的第十九顺位，未满二十块时不发布。</summary>
+        private long _p95;
+        /// <summary>连续作废的次数，最多累计三次，成功采用后立即恢复。</summary>
+        private int _rejected;
+        /// <summary>最近二十块的近邻秩 P95 毫秒，每四块更新一次。零表示样本不足。</summary>
+        public double P95Ms => _p95 * 1000d / Stopwatch.Frequency;
+        /// <summary>已反馈的有效交付批次，包含被采用的部分前缀。</summary>
+        public long Used { get; private set; }
+        /// <summary>已做过工作却因输入变化而被废弃的批次。</summary>
+        public long Discarded { get; private set; }
+        /// <summary>连续三批作废后限制单次试探量，仍允许恢复。</summary>
+        public bool Probing => _rejected >= 3;
+        /// <summary>按本轮剩余量与单次上限估计的期限风险，不承诺实际完成时间。</summary>
+        public bool AtRisk { get; internal set; }
+
+        /// <summary>最近申报按每次机会均摊之后的单块时限。负值表示尚未申报。</summary>
+        internal double TargetBlockMs = -1;
+
+        /// <summary>按需统计近期块耗时能满足本轮均摊期限的比例。样本不足返回空，不能推断整批一定完成。</summary>
+        public double? RecentFit
+        {
+            get
+            {
+                if (Blocks < _history.Length || TargetBlockMs < 0)
+                {
+                    return null;
+                }
+                int fits = 0;
+                double ticks = TargetBlockMs * Stopwatch.Frequency / 1000d;
+                foreach (long sample in _history)
+                {
+                    if (sample <= ticks)
+                    {
+                        fits++;
+                    }
+                }
+                return (double)fits / _history.Length;
+            }
+        }
+
+        /// <summary>只在业务真正使用或作废时报告一次。没有开始的工作不计入，不能用 Step 返回值替代。</summary>
+        public void RecordOutcome(bool used)
+        {
+            if (used)
+            {
+                Used++;
+                _rejected = 0;
+            }
+            else
+            {
+                Discarded++;
+                _rejected = Math.Min(3, _rejected + 1);
+            }
+        }
+
+        /// <summary>新局清空旧预测，不改变正在执行的规则。调用者应在任务停止后使用。</summary>
+        public void Reset()
+        {
+            // 下一次统计必须先覆写全部二十个槽，不需要清空数组。
+            Blocks = Deferred = Used = Discarded = Estimate = _p95 = 0;
+            Skips = WaitingFrames = LastOffer = _rejected = 0;
+            AtRisk = false;
+            TargetBlockMs = -1;
+        }
+
+        /// <summary>保留真实慢块并用最近二十块中的第二大值估计长尾。单次尖峰仍全额扣账。</summary>
+        internal void Observe(long ticks)
+        {
+            _history[(int)(Blocks % _history.Length)] = ticks;
+            Blocks++;
+            Skips = 0;
+            if (Blocks >= _history.Length && Blocks % 4 == 0)
+            {
+                long first = 0;
+                long second = 0;
+                foreach (long sample in _history)
+                {
+                    if (sample >= first)
+                    {
+                        second = first;
+                        first = sample;
+                    }
+                    else if (sample > second)
+                    {
+                        second = sample;
+                    }
+                }
+                _p95 = second;
+            }
+            // 单次极慢块先保护下一次领取，稳定后再按统计下限和短期趋势恢复。
+            Estimate = Math.Max(ticks, Math.Max(_p95, (Estimate * 7 + ticks) / 8));
+        }
+
         /// <summary>平滑后的单块成本，单位为单调时钟刻度。高峰立即生效，回落逐步发生。</summary>
         internal long Estimate;
         /// <summary>连续因预测过大而跳过的次数，只衰减预测，不强行突破预算。</summary>
@@ -264,9 +359,7 @@ namespace Revolution
                     PeakBlockMs = Math.Max(PeakBlockMs, ticks / TicksPerMs);
                     if (cost != null)
                     {
-                        cost.Estimate = Math.Max(ticks, (cost.Estimate * 7 + ticks) / 8);
-                        cost.Blocks++;
-                        cost.Skips = 0;
+                        cost.Observe(ticks);
                     }
                     if (done)
                     {
@@ -359,7 +452,21 @@ namespace Revolution
             {
                 rank = Math.Max(1, rank);
             }
+            // 只收缩无效预测的可选步数。到期时仍走原入口，不能因此延迟正式提交。
+            if (cost.Probing)
+            {
+                maxSteps = Math.Min(maxSteps, 2);
+            }
             double demand = cost.ExpectedMs * remaining / frames;
+            double allowance = Math.Min(sliceMs, LimitMs);
+            long requiredPerFrame = (remaining + (long)frames - 1) / frames;
+            cost.TargetBlockMs = requiredPerFrame > maxSteps ? 0 : allowance / requiredPerFrame;
+            cost.AtRisk = cost.TargetBlockMs <= 0 || cost.ExpectedMs > cost.TargetBlockMs;
+            // 预计吃不完的任务在同一优先级内提前一个机会，不能跨过紧急档。
+            if (cost.AtRisk && frames > 1 && !cost.Probing)
+            {
+                rank = Math.Max(priority == RevFramePriority.Due ? -31 : 1, rank - 1);
+            }
             int at = _count++;
             while (at > 0 && (_requests[at - 1].Rank > rank || (_requests[at - 1].Rank == rank && _requests[at - 1].Demand < demand)))
             {

@@ -583,6 +583,11 @@ namespace RevGame.Endless
             _rankSource = null;
 #if UNITY_5_3_OR_NEWER
             _offeredRun = null;
+            _blockerDraft.Clear();
+            _blockerDraft.Cost.Reset();
+            MarchCost.Reset();
+            CoverageCost.Reset();
+            _rayDraft.Cost.Reset();
             _rayDraft.Version = -1;
 #endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

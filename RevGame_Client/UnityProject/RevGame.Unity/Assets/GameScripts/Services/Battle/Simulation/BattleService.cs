@@ -287,6 +287,14 @@ namespace RevGame.Services
             // 先归零本轮生命增益，再恢复准备属性；反过来会把上一轮的生命倍率重新套回残局。
             ResetCombatPacing();
             _nextFormationAt = Balance.RangedFormationSeconds;
+#if UNITY_5_3_OR_NEWER
+            // 读档和换回合都可能回到相同的模拟秒，不能复用上一轮试盘与成本判断。
+            FormationDraft.Cancel();
+            FormationDraft.Cost.Reset();
+            _skillCost.Reset();
+            _aimCost.Reset();
+            _aim.Version = -1;
+#endif
             _formationMoves.Clear();
             ResetPreparation();
             _roundSpeedBonus = 0f;

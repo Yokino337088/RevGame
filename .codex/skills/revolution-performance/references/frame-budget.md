@@ -65,3 +65,7 @@ SimulateFixedStep();
 明确委托实局复验时，先核对注册。`测试/无尽/endless.feedback` 无参数，`sampleFrame` 是查询时刻，`arena.feedbackFrame` 是最近完成三类读取的帧。比较根级 deathWritten、impactWritten、damageWritten 与 arena 下对应 Read 序号，结合固定步与查询先后判断。deathPeak、impactPeak、damagePeak 是读前最大序号差，ringOverwritten 是超出环容量的序号数，textPeak 是旧文字队列的峰值。refilled 是额外补入数，不等于复用收益。顶层 labelFormats 是本面板三个标签格式化总数，缺面板不能当零。
 
 `测试/无尽/endless.ecs-rules` 无参数。死亡槽允许暂留旧桶链，内外场候选都必须检查 `IsAlive`，复活、新活槽、跨桶、清空重建，不能遗漏链表头后的存活成员。对照相同输入下 spatialBuilds、候选扫描量、受击顺序和战果。隔离场景清理后在编辑器读 `性能/分片状态` 的 volleyHeld。
+
+## 下一步试算观测
+
+`性能/调度自检` 的 history 核对合成分位、连续作废及重置。编辑器 `性能/分片状态` 中，formation 与 march 前缀分别读取 P95Ms、RecentFit、Risk、Probe、AcceptedBatches、DiscardedBatches。批次数不要与采用槽数相加。blockerSteps 表示尝试块数。仅在授权的隔离环境用 `性能/单核固定输入` 比较整队与失效反馈，用 `测试/无尽/endless.march-blockers-check` 逐格比对阻挡、死亡、移动和移除。以上命令均无参数。

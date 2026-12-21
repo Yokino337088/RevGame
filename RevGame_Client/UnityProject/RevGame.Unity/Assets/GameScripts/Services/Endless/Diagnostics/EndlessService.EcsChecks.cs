@@ -807,6 +807,16 @@ namespace RevGame.Endless
                 checkedQueries += queries.Count;
             }
 
+#if UNITY_5_3_OR_NEWER
+            // 同一行两个来敌只申报一次。先预备部分行，再让原查询按需补齐。
+            service._blockerDraft.Mark(service, 4);
+            service._blockerDraft.Mark(service, 4);
+            service._blockerDraft.Mark(service, 7);
+            if (service._blockerDraft.Count != 2 || service._blockerDraft.Step() || service._blockerDraft.Count != 1)
+            {
+                throw new InvalidOperationException("阻挡行去重或逐行推进异常");
+            }
+#endif
             Compare();
             Piece moved = service.Units[0].Piece;
             bool didMove = false;
@@ -825,6 +835,12 @@ namespace RevGame.Endless
             {
                 throw new InvalidOperationException("挡路缓存对照未找到可移动到另一行的位置");
             }
+#if UNITY_5_3_OR_NEWER
+            if (!service._blockerDraft.Step() || service._blockerDraft.Count != 0)
+            {
+                throw new InvalidOperationException("移动后仍沿用旧阻挡行");
+            }
+#endif
             Compare();
             moved.TakeDamage(moved.Hp);
             Compare();

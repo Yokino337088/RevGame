@@ -99,10 +99,33 @@ namespace Revolution
                 {
                     throw new InvalidOperationException("换局后仍有备用请求");
                 }
+                // 以已知刻度检查第十九顺位、连续作废后的限步和成功恢复。
+                var history = new RevSliceCost();
+                for (int i = 1; i <= 20; i++)
+                {
+                    history.Observe(i);
+                }
+                history.RecordOutcome(false);
+                history.RecordOutcome(false);
+                history.RecordOutcome(false);
+                if (!history.Probing || Math.Abs(history.P95Ms * System.Diagnostics.Stopwatch.Frequency / 1000d - 19) > .001)
+                {
+                    throw new InvalidOperationException("分片长尾或作废保护异常");
+                }
+                history.RecordOutcome(true);
+                if (history.Probing || history.Used != 1 || history.Discarded != 3)
+                {
+                    throw new InvalidOperationException("采用后未恢复正常领取");
+                }
+                history.Reset();
+                if (history.P95Ms != 0 || history.Blocks != 0 || history.ExpectedMs != 0)
+                {
+                    throw new InvalidOperationException("成本历史跨局残留");
+                }
                 // GM 序列化器只直接展开字典；匿名属性交给 JsonUtility 会丢失回执。
                 return new System.Collections.Generic.Dictionary<string, object>
                 {
-                    ["passed"] = true, ["reserve"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
+                    ["passed"] = true, ["reserve"] = true, ["history"] = true, ["trace"] = trace, ["light"] = light, ["reduced"] = reduced
                 };
             }
             finally

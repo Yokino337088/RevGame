@@ -49,7 +49,8 @@ namespace RevGame.Services
                 Cursor++;
                 if (piece.IsAlive && !piece.IsBoss && MoveRules.CanAttack(piece))
                 {
-                    MoveRules.GetAttackTargets(Owner._board, piece, _cells);
+                    // 填充正式射界条目即可，不把位置再复制一遍。出手时依然读取最新实盘。
+                    MoveRules.HasAttackTargets(Owner._board, piece, _cells);
                 }
                 return Cursor >= end;
             }
@@ -108,13 +109,24 @@ namespace RevGame.Services
             float step = Balance.BattleSimulationStepSeconds;
             _board.SkillCoverage.OfferRows(frame, _battleElapsed, step, _skillCost, valid);
             float next = _battleElapsed + step;
+            // 逐次相加，保持与 ResolveOneStep 前的浮点时钟一致。提前一轮只在轻载、近期草稿可用时尝试。
+            bool early = next < _nextFormationAt;
+            if (early)
+            {
+                if (scheduler.LimitMs <= 1 || FormationDraft.Cost.Probing)
+                {
+                    return;
+                }
+                next += step;
+            }
             if (Balance.RangedFormationEnabled && next >= _nextFormationAt && _playerPieces.Count >= Balance.RangedFormationMinCount &&
                 FormationDraft.Arm(_board, next, Balance.RangedFormationMinCount, Balance.PlayerRetreatDistance))
             {
                 // 只在连续轻载的帧放宽每次候选数。下一固定步仍按原先的版本校验提交。
                 bool light = scheduler.LimitMs > 1;
-                scheduler.Offer(frame, FormationDraft, FormationDraft.Cost, RevFramePriority.Due, 1, _playerPieces.Count,
-                    light ? 24 : 8, light ? .8 : .35, valid);
+                var priority = early ? RevFramePriority.Preparation : RevFramePriority.Due;
+                scheduler.Offer(frame, FormationDraft, FormationDraft.Cost, priority, early ? 2 : 1, _playerPieces.Count,
+                    early ? 4 : light ? 24 : 8, early ? .18 : light ? .8 : .35, valid);
             }
         }
 #endif

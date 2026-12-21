@@ -62,6 +62,20 @@ namespace RevGame.Bootstrap
             result["formationUsed"] = battle?.FormationDraft.Used ?? 0;
             result["formationExpired"] = battle?.FormationDraft.Expired ?? 0;
             result["formationBlocks"] = battle?.FormationDraft.Cost.Blocks ?? 0;
+            // 批次、槽位和块数分别报告，缺样时不把零值当作实际分位数。
+            result["formationP95Ms"] = battle?.FormationDraft.Cost.P95Ms ?? 0;
+            result["formationRecentFit"] = battle?.FormationDraft.Cost.RecentFit;
+            result["marchRecentFit"] = endless?.MarchCost.RecentFit;
+            result["formationRisk"] = battle?.FormationDraft.Cost.AtRisk ?? false;
+            result["formationProbe"] = battle?.FormationDraft.Cost.Probing ?? false;
+            result["formationAcceptedBatches"] = battle?.FormationDraft.Cost.Used ?? 0;
+            result["formationDiscardedBatches"] = battle?.FormationDraft.Cost.Discarded ?? 0;
+            result["marchP95Ms"] = endless?.MarchCost.P95Ms ?? 0;
+            result["marchRisk"] = endless?.MarchCost.AtRisk ?? false;
+            result["marchProbe"] = endless?.MarchCost.Probing ?? false;
+            result["marchAcceptedBatches"] = endless?.MarchCost.Used ?? 0;
+            result["marchDiscardedBatches"] = endless?.MarchCost.Discarded ?? 0;
+            result["blockerSteps"] = endless?.BlockerSteps ?? 0;
             result["marchDeferred"] = endless?.MarchCost.Deferred ?? 0;
             result["coverageRows"] = endless?.CoverageCost.Blocks ?? 0;
             var pvp = RevServices.Get<PvpService>();

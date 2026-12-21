@@ -7,6 +7,8 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 
 单核空闲时间片、分帧试算、峰值与反馈延迟先查[按帧余量推进可暂停的计算](references/frame-scheduling.md)。先去掉重复工作，再定正式提交点和零预算回退。涉及 `BeginAdaptiveFrame`、`Offer`、`Dispatch`、热保护或到期补算时，按[自适应开窗与同帧派发](references/frame-scheduling.md#自适应开窗与同帧派发)选择调用时机并核对 `LastDispatch`。
 
+下一固定步试算、阻挡行预读、`RevSliceCost.RecentFit` 与反复作废处理，查[下一固定步与成本反馈](references/frame-scheduling.md#下一固定步与成本反馈)。
+
 排查齐射、敌潮死亡导致的索引重建、备用池和 HUD 重复刷新，先查[当帧消费与短期备用](references/ui-feedback.md#无尽齐射的当帧消费与短期备用)和[无尽反馈快照](references/frame-budget.md#无尽战斗反馈快照)。
 
 按需查[普通局、压力场与网页长帧归因](references/practice-attribution.md)。
