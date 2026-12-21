@@ -101,7 +101,6 @@ Shader "RevGame/Endless/SwordAura"
                 {
                     return 0;
                 }
-                float angle = atan2(p.y, p.x);
                 float flash = i.color.a;
                 float count = i.uvData.w;
                 float2 scaled = p / (1 + flash * .08);
@@ -123,8 +122,13 @@ Shader "RevGame/Endless/SwordAura"
                 trail = saturate(trail);
                 // 外圈：细光环 + 沿圈流动的短划线（12 段），表示切割半径。
                 float ring = 1 - smoothstep(_RingWidth * .4, _RingWidth, abs(r - .93));
-                float dashes = pow(saturate(cos(angle * 12 - _Time.y * 9 - i.uvData.z * 6.28)), 6);
-                ring *= .35 + .65 * dashes;
+                // 只有外圈非零时，方向和流动短划线才会贡献颜色。保留原有幂函数与相位。
+                UNITY_BRANCH if (ring > 0)
+                {
+                    float angle = atan2(p.y, p.x);
+                    float dashes = pow(saturate(cos(angle * 12 - _Time.y * 9 - i.uvData.z * 6.28)), 6);
+                    ring *= .35 + .65 * dashes;
+                }
                 // 中心淡淡的能量场，只在闪光时明显。
                 float field = (1 - smoothstep(.2, .95, r)) * (.06 + flash * .22);
                 float core = saturate(edge * 1.9);
