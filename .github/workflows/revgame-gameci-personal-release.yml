@@ -677,6 +677,16 @@ jobs:
           MACHINE_HIT: ${{ steps.machine-cache.outputs.cache-hit }}
         run: python -B tools/UnityCI/compile_metrics.py summary
 
+      # 与玩家包分开存放，名称避开总发布的下载通配符，按包型和运行次数区分重跑。
+      - name: 单独保存 Windows 调试备份与构建回执
+        if: inputs.platform == 'windows' && !inputs.import_only
+        uses: actions/upload-artifact@v6
+        with:
+          name: RevGame-symbols-windows-${{ inputs.test_package && 'test' || 'release' }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/${{ env.REVGAME_BUILD_TARGET }}-symbols/
+          if-no-files-found: error
+          retention-days: 14
+
       # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v6
         # 实际构建 Player 的运行才有需要校验或上传的正式输出。

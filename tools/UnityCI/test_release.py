@@ -131,6 +131,23 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "混入非目标平台资源"):
             release.check_android(apk, expected)
 
+    def test_windows_debug_files_are_separate(self):
+        """两种包型共用分离入口，保留嵌套源码、符号与回执，玩家 DLL 留在原位。"""
+        output = self.project / "StandaloneWindows64"
+        backup = output / "RevGame_BackUpThisFolder_ButDontShipItWithYourGame"
+        (backup / "il2cppOutput").mkdir(parents=True)
+        (backup / "il2cppOutput/Game.cpp").write_bytes(b"source")
+        (backup / "GameAssembly.pdb").write_bytes(b"symbols")
+        (output / "GameAssembly.dll").write_bytes(b"runtime")
+        (output / "rev-build.json").write_bytes(b"{}")
+        release.separate_windows_symbols(output)
+        symbols = self.project / "StandaloneWindows64-symbols"
+        self.assertFalse(backup.exists())
+        self.assertEqual((symbols / backup.name / "GameAssembly.pdb").read_bytes(), b"symbols")
+        self.assertEqual((symbols / backup.name / "il2cppOutput/Game.cpp").read_bytes(), b"source")
+        self.assertEqual((symbols / "rev-build.json").read_bytes(), b"{}")
+        self.assertEqual((output / "GameAssembly.dll").read_bytes(), b"runtime")
+
     def test_windows_checks_il2cpp_and_actual_pc_files(self):
         """完整 Windows 包的二进制与资源都需要存在，串平台目录会被拦截。"""
         player = self.project / "player"

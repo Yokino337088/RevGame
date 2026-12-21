@@ -123,6 +123,7 @@ class BundleReleaseTests(unittest.TestCase):
                 elif platform == "windows":
                     self.write(f"{artifact}/RevGame.exe")
                     self.write(f"{artifact}/GameAssembly.dll")
+                    self.write(f"{artifact}/RevGame_Data/StreamingAssets/PC/BuildManifest.json")
                     self.write(f"{artifact}/RevGame_Data/Plugins/x86_64/RevGameCore.dll", CORE_BYTES)
                 else:
                     self.write(f"{artifact}/RevGame/index.html")
@@ -168,6 +169,18 @@ class BundleReleaseTests(unittest.TestCase):
         data["frameTiming"] = True
         report.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "与构建回执不符"):
+            self.prepare()
+
+    def test_rejects_windows_backup(self):
+        """即使上游遗漏分离，发布入口也要拒绝带符号备份的玩家包。"""
+        self.write(f"RevGame-gameci-windows-il2cpp-{COMMIT}/RevGame_BackUpThisFolder_ButDontShipItWithYourGame/GameAssembly.pdb")
+        with self.assertRaisesRegex(ValueError, "调试备份"):
+            self.prepare()
+
+    def test_rejects_foreign_test_assets(self):
+        """测试包同样禁止夹带其他平台资源。"""
+        self.write(f"RevGame-gameci-windows-test-il2cpp-{COMMIT}/RevGame_Data/StreamingAssets/Android/Android")
+        with self.assertRaisesRegex(ValueError, "非目标平台"):
             self.prepare()
 
     def test_rejects_old_windows_core(self):

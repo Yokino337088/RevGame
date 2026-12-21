@@ -166,6 +166,29 @@ def check_packaged_paths(names, prefix, platform, expected):
     return shipped
 
 
+def separate_windows_symbols(output):
+    """将 Unity 调试备份连同 Build ID 回执放到玩家上传目录之外。"""
+    symbols = output.with_name(output.name + "-symbols")
+    for backup in output.glob("*_BackUpThisFolder_ButDontShipItWithYourGame"):
+        if backup.is_symlink() or not backup.is_dir():
+            raise ValueError(f"Windows 调试备份目录异常 {backup}")
+        symbols.mkdir(exist_ok=True)
+        backup.rename(symbols / backup.name)
+        if (output / "rev-build.json").is_file():
+            shutil.copyfile(output / "rev-build.json", symbols / "rev-build.json")
+
+    # 独立构建只能统计磁盘字节，最终 ZIP 压缩占用由总发布回读。
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        files = [path for path in output.rglob("*") if path.is_file()]
+        pc = output / "RevGame_Data/StreamingAssets/PC"
+        resources = sum(path.stat().st_size for path in files if path.is_relative_to(pc))
+        total = sum(path.stat().st_size for path in files)
+        debug = sum(path.stat().st_size for path in symbols.rglob("*") if path.is_file())
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+            print(f"Windows 未压缩玩家包 {total / 2**20:.2f} MiB，PC 资源 {resources / 2**20:.2f} MiB，"
+                  f"其余文件 {(total - resources) / 2**20:.2f} MiB，独立调试备份 {debug / 2**20:.2f} MiB。", file=summary)
+
+
 def check_windows(output, expected):
     """从实际 Windows 文件目录验证 IL2CPP、原生决斗库与目标平台的全部 AB。"""
     data = output / "RevGame_Data"
@@ -397,6 +420,7 @@ def release(target, editor, output):
                          dict(target=build_target, path=str(output / "RevGame.exe"), backend="il2cpp",
                               development=False, automation=False, frameTiming=False), scratch, env=build_env)
             check_windows(output, expected)
+            separate_windows_symbols(output)
         else:
             android_build(editor, output, expected, scratch, build_env)
     print(f"{target} IL2CPP Player 验包通过。")

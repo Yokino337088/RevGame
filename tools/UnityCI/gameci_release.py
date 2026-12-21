@@ -162,6 +162,7 @@ def verify(target, build_target, platform, test_package=False):
             identity = (output / "RevGame_Data/app.info").read_text(encoding="utf-8-sig").splitlines()
             if identity[1:2] != [product_name]:
                 raise ValueError("Windows Player 的实际产品名与测试包配置不符。")
+        release.separate_windows_symbols(output)
     elif target == "webgl":
         release.check_webgl(output / "RevGame", expected, product_name)
         index = (output / "RevGame/index.html").read_text(encoding="utf-8-sig")

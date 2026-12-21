@@ -177,6 +177,14 @@ jobs:
           REVGAME_UNITY_PASSWORD: ${{ secrets.REVGAME_UNITY_PASSWORD }}
         # 从刚用于正式出包的编辑器归还授权。
         run: python -B tools/UnityCI/release.py return-license --editor $env:REVGAME_CLOUD_EDITOR
+      # 独立授权构建同样将调试文件保留在玩家包之外。
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.player.outcome == 'success' && inputs.platform == 'windows'
+        with:
+          name: RevGame-symbols-windows-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.REVGAME_RELEASE_OUTPUT }}-symbols/
+          if-no-files-found: error
+          retention-days: 14
       # 把当前 Runner 上的成品或证据上传到这一次工作流运行。
       - uses: actions/upload-artifact@v4
         # 读取 Player 步骤的实际结果，仅上传构建和验包均成功的文件。

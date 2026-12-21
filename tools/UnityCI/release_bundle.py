@@ -42,6 +42,29 @@ def zip_folder(root, destination):
                 archive.write(file, file.relative_to(root).as_posix())
 
 
+def check_windows_zip(destination):
+    """回读实际下载包，拒绝构建备份和跨平台资源，按 ZIP 目录统计压缩占用。"""
+    prefix = "RevGame_Data/StreamingAssets/"
+    resources = 0
+    others = 0
+    with ZipFile(destination) as archive:
+        archive.getinfo(prefix + "PC/BuildManifest.json")
+        for entry in archive.infolist():
+            name = entry.filename
+            if "_backupthisfolder_butdontshipitwithyourgame" in name.casefold():
+                raise ValueError(f"Windows ZIP 混入调试备份 {name}")
+            if name.casefold().startswith(("revgame_data/streamingassets/android/", "revgame_data/streamingassets/webgl/")):
+                raise ValueError(f"Windows ZIP 混入非目标平台资源 {name}")
+            if name.startswith(prefix + "PC/"):
+                resources += entry.compress_size
+            else:
+                others += entry.compress_size
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+            print(f"\n**{destination.name}** 共 {destination.stat().st_size / 2**20:.2f} MiB，"
+                  f"PC 资源 {resources / 2**20:.2f} MiB，其余文件 {others / 2**20:.2f} MiB，另含 ZIP 目录开销。", file=summary)
+
+
 def require_core(binary, expected):
     """核对下载的 Windows 客户端或服务端确实带上同一提交的 DLL。"""
     if sha256(binary) != expected:
@@ -75,6 +98,8 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash):
             require_files(artifact, "RevGame/index.html", "RevGame/StreamingAssets/WebGL/BuildManifest.json")
         destination = output / (name + ".zip")
         zip_folder(artifact, destination)
+        if platform == "windows":
+            check_windows_zip(destination)
 
     return {"name": destination.name, "platform": platform, "kind": flavor,
             "buildId": report["buildId"], "unityVersion": report["unityVersion"]}
