@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-22 07:01:26",
+  "buildTime": "2026-12-22 08:18:04",
   "integrityVersion": 1,
-  "mainSha256": "9cd4562b9b151c0f782ee8d54bfce9d7ff9a1a32c4ef562df3df2f8eb8874602",
-  "mainManifestSha256": "3dfa47ca0df744adeb82b890454988ede667a25ac6f145b4315b61f29e9a45c7",
+  "mainSha256": "731dfa672f80cc17072d22c375a7b4cf52472b2b03c3555984385c0ee35678d8",
+  "mainManifestSha256": "c71c1b555880ff073dacb2bf7a48ff6721e9ffeae9b4da036577598093b21c46",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -715,10 +715,10 @@
     },
     {
       "name": "shared_shaders",
-      "size": 562223,
-      "hash": "78c08c10f7b1cea54fb21100265c8f30",
-      "sha256": "67f764cd4d92814557f8fc0c4bfc6adc7e2d91078c900d23924b4604cd500e93",
-      "manifestSha256": "0cbce2e65883de82a9fb3c14ef7218e95b4bff92f0423edd9d76e146bdd0b7fb"
+      "size": 560745,
+      "hash": "1f8dbb2d612e2dd00695704911ba7f15",
+      "sha256": "5a4a606e56d955caab3f73c45c44ea873d9130fd5cdb134af3a46225139ebde6",
+      "manifestSha256": "e802d0c026e57ed07f98e96eb5dc35f20effea6e90c6e24a4aa8f9ac3c0fa855"
     },
     {
       "name": "ui_chapters_shared",
@@ -882,6 +882,6 @@
       "manifestSha256": "d324bfe09f2f6c02920b510ce11cef730823201223ab213b262759319fdf0865"
     }
   ],
-  "revGameResourceInput": "7eb139ff98e546bec5d4022b8ec351a3618ef6fe7c62651935226e873cfa6039",
+  "revGameResourceInput": "c42abc0161ca2c623833a19ee0c51066191f09b3921c2dfcbc8bbafb8be0a9ef",
   "revGameGeneratedSha256": "d88bf527f65b6667fdc3f12d515e120baa29ff98fdbc99cb455d78db07f54504"
 }
