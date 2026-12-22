@@ -132,6 +132,20 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("决斗动画帧表或采样率异常：" + clipPath);
             }
+            // 制作表、实机采样和技能判定须同时到达接触点；等包期间不能提前画到下一帧。
+            if (pose is "Attack2" or "Attack3" or "Attack4")
+            {
+                int action = pose[6] - '0';
+                int contact = YayaContactKeys[Array.IndexOf(DuelPoses, pose)];
+                int hit = RevGame.Pvp.Duel.DuelConfig.ActionHitFrame(action);
+                float before = DuelActionTiming.Age(hit - 1, 1);
+                if (!Mathf.Approximately(keys[contact].time, hit * DuelActionTiming.Step) ||
+                    DuelActionTiming.SpriteIndex(action, before, contact, frames.Length) >= contact ||
+                    DuelActionTiming.SpriteIndex(action, hit, contact, frames.Length) != contact)
+                {
+                    throw new InvalidOperationException("技能命中点与动作切片不同步：" + clipPath);
+                }
+            }
             bool loop = pose == "Idle" || pose == "Run";
             if (clip.wrapMode != (loop ? WrapMode.Loop : WrapMode.ClampForever) ||
                 (loop && !Mathf.Approximately(clip.length, (pose == "Idle" ? YayaIdleEnds.Last() : frames.Length) / (float)frameRate)))

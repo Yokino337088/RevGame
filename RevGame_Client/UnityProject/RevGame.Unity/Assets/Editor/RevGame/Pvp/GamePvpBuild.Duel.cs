@@ -115,28 +115,36 @@ namespace RevGame.Editor
         // 确保动画素材按单 Sprite、关闭 Mipmap 的设置导入。
         private static void ImportDuelSprites()
         {
-            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { ArcadeArt.TrimEnd('/') }))
+            // 补间帧集中导入，等全部写好后再重建一次角色图集。
+            AssetDatabase.StartAssetEditing();
+            try
             {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                // 角色细线和眼睛保留原色与透明度，特效继续沿用各自的导入策略。
-                bool fighter = path.StartsWith(YayaArt, StringComparison.Ordinal) && YayaPoseFolders.Contains(path.Split('/')[^2]);
-                if (fighter && importer.textureCompression != TextureImporterCompression.Uncompressed)
+                foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { ArcadeArt.TrimEnd('/') }))
                 {
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-                    importer.SaveAndReimport();
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                    bool fighter = path.StartsWith(YayaArt, StringComparison.Ordinal) && YayaPoseFolders.Contains(path.Split('/')[^2]);
+                    bool changeCompression = fighter && importer.textureCompression != TextureImporterCompression.Uncompressed;
+                    if (changeCompression)
+                    {
+                        importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    }
+                    if (changeCompression || importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled ||
+                        importer.npotScale != TextureImporterNPOTScale.None)
+                    {
+                        importer.textureType = TextureImporterType.Sprite;
+                        importer.spriteImportMode = SpriteImportMode.Single;
+                        importer.mipmapEnabled = false;
+                        importer.npotScale = TextureImporterNPOTScale.None;
+                        importer.alphaIsTransparency = true;
+                        importer.wrapMode = TextureWrapMode.Clamp;
+                        importer.SaveAndReimport();
+                    }
                 }
-                if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled ||
-                    importer.npotScale != TextureImporterNPOTScale.None)
-                {
-                    importer.textureType = TextureImporterType.Sprite;
-                    importer.spriteImportMode = SpriteImportMode.Single;
-                    importer.mipmapEnabled = false;
-                    importer.npotScale = TextureImporterNPOTScale.None;
-                    importer.alphaIsTransparency = true;
-                    importer.wrapMode = TextureWrapMode.Clamp;
-                    importer.SaveAndReimport();
-                }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
             }
         }
 
@@ -247,16 +255,14 @@ namespace RevGame.Editor
             {
                 int action = pose[6] - '0';
                 int contact = YayaContactKeys[Array.IndexOf(DuelPoses, pose)];
-                float hit = RevGame.Pvp.Duel.DuelConfig.ActionHitFrame(action);
-                float length = RevGame.Pvp.Duel.DuelConfig.ActionDuration(action) + 1;
-                float step = RevGame.Pvp.Duel.DuelConfig.FrameMs * .001f;
                 var skill = new ObjectReferenceKeyframe[frames.Length + 1];
                 for (int i = 0; i < frames.Length; i++)
                 {
-                    float age = i < contact ? i * hit / contact : hit + (i - contact) * (length - hit) / (frames.Length - contact);
-                    skill[i] = new ObjectReferenceKeyframe { time = age * step, value = frames[i] };
+                    float seconds = DuelActionTiming.KeySeconds(action, i, contact, frames.Length);
+                    skill[i] = new ObjectReferenceKeyframe { time = seconds, value = frames[i] };
                 }
-                skill[frames.Length] = new ObjectReferenceKeyframe { time = length * step - 1 / frameRate, value = frames.Last() };
+                float end = DuelActionTiming.KeySeconds(action, frames.Length, contact, frames.Length);
+                skill[frames.Length] = new ObjectReferenceKeyframe { time = end - 1 / frameRate, value = frames.Last() };
                 return skill;
             }
             bool loop = pose == "Run";

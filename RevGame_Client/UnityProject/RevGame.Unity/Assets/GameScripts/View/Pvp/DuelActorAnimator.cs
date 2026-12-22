@@ -310,11 +310,12 @@ namespace RevGame.View
             {
                 Pose.Idle => .085f,
                 Pose.Run or Pose.Jump => .07f,
-                Pose.Attack2 or Pose.Attack3 or Pose.Attack4 => .045f,
+                Pose.Attack2 or Pose.Attack3 or Pose.Attack4 => .032f,
                 _ => .065f
             };
             _outgoingImage.enabled = true;
-            _fadeStarted = Time.unscaledTime;
+            // 起手第一张就给新图一小段可见时间，避免淡入吞掉短促的第一张补间。
+            _fadeStarted = Time.unscaledTime - (destination is Pose.Attack2 or Pose.Attack3 or Pose.Attack4 ? .008f : 0);
         }
 
         // 用渲染时钟交叠两个图层。逻辑帧照常驱动动作年龄，受击颜色仍由 View 控制。
@@ -368,12 +369,8 @@ namespace RevGame.View
             float sample = SampleOrdinaryPose();
             if (action > 0)
             {
-                int hit = DuelConfig.ActionHitFrame(action);
-                float elapsed = age + frameFraction;
-                sample = elapsed < hit
-                    ? elapsed * _contactIndex / hit
-                    : _contactIndex + (elapsed - hit) * (_playingFrames.Length - _contactIndex) /
-                        (DuelConfig.ActionDuration(action) + 1 - hit);
+                float elapsed = DuelRavenGraphic.IsSpell(action) ? DuelActionTiming.Age(age, frameFraction) : age + frameFraction;
+                sample = DuelActionTiming.SpriteIndex(action, elapsed, _contactIndex, _playingFrames.Length);
             }
             else if (_machine.CurrentStateType == Pose.Jump && jumpSpriteIndex >= 0)
             {

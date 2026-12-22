@@ -80,108 +80,169 @@ Shader "RevGame/UI/Yaya Duel Feather"
             // 有符号距离的柔边覆盖率。过渡带由导数适配镜头和分辨率。
             float Ink(float d)
             {
-                float aa = max(.003, fwidth(d));
+                float aa = clamp(fwidth(d) * .75, .002, .09);
                 return 1 - smoothstep(-aa, aa, d);
             }
 
-            // 以羽轴为中心弯曲的梭形距离，尖端收细，侧缘切出羽片缺口。
+            // 局部羽片的中脊向上弯曲，朝末端收尖。两侧的缺口沿斜羽纹生长。
             float Plume(float2 q)
             {
-                float u = saturate(q.x);
+                float u = q.x;
                 float arch = 4 * u * (1 - u);
-                float barb = frac(13 * u - abs(q.y) * 1.4);
-                float notch = smoothstep(.77, 1, barb) * .14 * u;
-                return max(abs(q.y - arch * .13) - arch * (.67 - .28 * u - notch), abs(q.x - .5) - .5);
+                float v = q.y - arch * (.4 * u - .16);
+                float barb = frac(7 * u - abs(v) * 1.12);
+                float notch = smoothstep(.65, 1, barb) * .14 * u;
+                return abs(v) - arch * (.77 - .34 * u - notch);
             }
 
-            // 朝右的飞鸦。身体、尖喙、尾羽和扇形初级飞羽共享局部坐标，俯冲中连续振翅。
+            // 振翅的轮廓由翅肩、错开的飞羽、弯喙和三叉尾合成。左右镜像沿用相同的局部方向。
             float Raven(float2 p, float phase)
             {
-                // 侧飞时两翼错开，主翼向上扬起，副翼随下拍缩短。
-                float body = length(float2((p.x - .03) * .46, p.y - .1 * p.x)) - .132;
-                float head = length(p - float2(.35, .11)) - .115;
-                float bill = max(abs(p.y - .09 + .15 * (p.x - .45)) - (.68 - p.x) * .30, .38 - p.x);
-                float tail = max(abs(p.x + .48) - .27, abs(p.y + .16 + .24 * p.x) - .045 + p.x * .14);
+                float body = length(float2((p.x - .03) * .42, p.y - .12 * p.x)) - .144;
+                float head = length(p - float2(.36, .115)) - .122;
+                float bill = max(abs(p.y - .103 + .24 * (p.x - .44)) - (.68 - p.x) * .28, .37 - p.x);
+                float tailY = abs(p.y + .04 - .1 * p.x);
+                float tail = max(max(p.x + .15, -.86 - p.x + .14 * abs(sin(21 * tailY))), tailY + .24 * p.x);
                 float d = min(min(body, head), min(bill, tail));
-                float beat = .5 + .5 * cos(phase * 12.56637);
-                float h = p.y - .11 * p.x;
-                float u = abs(h) / (h > 0 ? .63 + .32 * beat : .36 + .32 * (1 - beat));
-                float leading = .18 + u * (.6 - 1.23 * u) + min(h, 0) * .35;
-                float feathers = frac(u * 6.5 + p.x * .75);
-                float cuts = smoothstep(.55, 1, feathers) * .17 * smoothstep(.15, .6, u);
-                float trailing = leading - (.35 + .24 * u) * (1 - pow(saturate(u), 4)) + cuts;
-                float wing = max(max(p.x - leading, trailing - p.x), u - 1);
+                float beat = .5 + .5 * cos(phase * 8.0);
+                float h = p.y - .12 * p.x;
+                float u = abs(h) / (h > 0 ? .58 + .37 * beat : .41 + .32 * (1 - beat));
+                float front = .19 + u * (.76 - 1.33 * u) + min(h, 0) * .26;
+                float tips = .5 + .5 * cos(u * 40 + p.x * 6);
+                float cuts = smoothstep(.54, 1, tips) * .145 * smoothstep(.14, .65, u);
+                float back = front - (.36 + .33 * u) * (1 - pow(saturate(u), 4)) + cuts;
+                float wing = max(max(p.x - front, back - p.x), u - 1);
                 return min(d, wing);
             }
 
-            // UV1.w 区分羽毛、飞鸦、横斩、鸦印、冲击环和星芒。返回预乘色，边缘辉光单独叠加。
+            // 玉绿外晕、明绿主体和薄荷白高光按距离叠加，透明区使用预乘输出。
             half4 RavenMagic(float4 data, half4 tint)
             {
                 float2 p = data.xy * 2 - 1;
                 float t = data.z;
                 float kind = data.w;
-                float3 gold = float3(1, .71, .23);
-                float3 jade = float3(.13, 1, .81);
-                float3 ink = float3(.025, .013, .073);
-                float3 light = lerp(gold, jade, step(.85, tint.g));
+                float3 jade = float3(.003, .9, .22);
+                float3 mint = float3(.71, 1, .78);
+                float3 ink = float3(.001, .016, .017);
+                float3 lime = float3(.26, 1, .035);
+                float3 light = lerp(lime, jade, saturate(tint.b * 1.5 - .38));
+                // 沿两个轴平滑衰减，避免光晕在矩形边缘截断。
+                float2 window = 1 - smoothstep(.66, 1, abs(p));
+                float fade = window.x * window.y * tint.a;
                 float d;
                 float vein = 0;
-                float edgeWidth = .026;
+                float energy = 0;
+                float edgeWidth = .022;
+                UNITY_BRANCH
                 if (kind < 2.5)
                 {
-                    d = Plume(float2(data.x, p.y));
-                    vein = Ink(abs(p.y - .52 * data.x * (1 - data.x)) - .036) * Ink(d);
+                    float u = data.x;
+                    float y = p.y - 4 * u * (1 - u) * (.4 * u - .16);
+                    d = Plume(float2(u, p.y));
+                    float barbs = pow(saturate(.5 + .5 * sin(68 * u - abs(y) * 11)), 6);
+                    vein = .58 * Ink(abs(y) - .022) * Ink(d);
+                    energy = Ink(d) * (.018 + .115 * barbs + .36 * pow(saturate(u), 4));
+                    energy += .23 * exp2(-8 * abs(u - frac(t * 1.2))) * Ink(d);
+                    edgeWidth = .018;
                 }
                 else if (kind < 3.5)
                 {
-                    d = Raven(p, t);
-                    edgeWidth = .016;
-                    vein = Ink(length(p - float2(.38, .124)) - .03);
-                    light = lerp(jade, gold, smoothstep(-.5, .45, p.x));
+                    d = Raven(p * 1.12, t);
+                    edgeWidth = .012;
+                    vein = Ink(length(p - float2(.34, .116)) - .037);
+                    float strands = pow(saturate(.5 + .5 * cos(46 * abs(p.y) + 7 * p.x)), 7);
+                    energy = Ink(d) * (.025 + .18 * strands * smoothstep(.1, .66, abs(p.y)));
+                    light = lerp(jade, lime, smoothstep(-.1, .72, p.x) * .65);
                 }
                 else if (kind < 4.5)
                 {
-                    // 弧刃前缘亮白、后缘墨黑；两侧消隐避免出现矩形裁边。
-                    float h = p.y + .62 * p.x * p.x - .24;
-                    float thick = .18 * (1 - p.x * p.x) * (1.2 + p.x);
+                    // 一条锋面带两道高速流纹，根部散开，前端合拢。负空间保留墨绿的内刃。
+                    float u = data.x;
+                    float shape = saturate(1 - p.x * p.x);
+                    float h = p.y + .44 * p.x * p.x - .18 + .12 * sin(5 * u + 3 * t);
+                    float thick = .33 * shape * (.52 + u);
+                    float crest = h - thick;
+                    float ripple = sin(17 * u - t * 12 + 4 * h) * .06 * shape;
                     d = abs(h) - thick;
-                    vein = Ink(abs(h - .48 * thick) - .027) * saturate(thick * 14);
-                    light = lerp(gold, light, data.x);
-                    edgeWidth = .05;
+                    float slash = Ink(abs(crest + .068 * shape) - .035 * shape);
+                    float threads = Ink(abs(h + ripple + .10 * shape) - .018);
+                    vein = (slash + .68 * threads) * saturate(shape * 6);
+                    energy = (.42 * exp2(-11 * abs(crest)) + .35 * exp2(-40 * abs(h - ripple))) * shape;
+                    energy += .26 * exp2(-9 * abs(crest + .12 + .08 * sin(13 * u - 7 * t))) * Ink(d);
+                    edgeWidth = .021;
+                    fade = tint.a * smoothstep(0, .082, 1 - abs(p.x)) * window.y;
                 }
                 else if (kind < 5.5)
                 {
-                    // 虹膜与菱形瞳孔居中，刻度沿外环递减，镜像双方都能读到剩余时间。
+                    // 目标头顶的鸦眼，刻度外圈显示剩余时间，内层竖瞳始终朝上。
                     float r = length(p);
-                    float theta = atan2(p.x, p.y + .00001) * .159155 + .5;
-                    float eye = abs(p.y) - .32 * (1 - p.x * p.x * 2.7);
-                    d = min(eye, min(abs(r - .69) - .035, abs(p.x) + abs(p.y) - .79));
-                    vein = max(Ink(abs(eye) - .036), Ink(abs(p.x) * 2 + abs(p.y) - .21));
-                    vein = max(vein, Ink(abs(r - .84) - .044) * step(theta, t));
-                    light = gold;
+                    fade = tint.a * (1 - smoothstep(.92, 1, r));
+                    float theta = atan2(p.x, p.y + .00001);
+                    float eye = abs(p.y) - .30 * (1 - p.x * p.x * 2.6);
+                    float diamond = abs(p.x) + abs(p.y);
+                    d = min(r - .63, diamond - .8);
+                    vein = max(Ink(abs(eye) - .026), Ink(abs(p.x) * 2.3 + abs(p.y) - .23));
+                    float dial = Ink(abs(r - .825) - .042) * step(theta * .159155 + .5, t);
+                    energy = dial + .9 * Ink(abs(diamond - .75) - .025);
+                    energy += Ink(eye) * (.9 - .55 * smoothstep(0, .25, r));
+                    energy += .7 * Ink(abs(r - .69) - .038) * step(.4, cos(theta * 12));
                 }
                 else if (kind < 6.5)
                 {
                     float r = length(p);
+                    fade = tint.a * (1 - smoothstep(.92, 1, r));
                     float theta = atan2(p.y, p.x + .00001);
-                    float rays = pow(abs(cos(theta * 8 + t * 6)), 12);
-                    d = abs(r - .69) - (.042 + .12 * rays) * (1 - t);
-                    vein = Ink(abs(r - .53) - .012) * smoothstep(.12, .8, rays);
+                    float petals = pow(abs(cos(theta * 5 + t * 3)), 8);
+                    float echo = cos(theta * 23 - t * 7);
+                    float arc = .65 + petals * .125 * (1 - t) + .026 * echo;
+                    d = abs(r - arc) - .022 - .038 * (1 - t);
+                    vein = Ink(abs(r - arc + .044) - .018);
+                    energy = exp2(-14 * abs(r - arc)) + .85 * exp2(-8 * r) + .56 * Ink(abs(r - .51) - .018);
+                }
+                else if (kind < 7.5)
+                {
+                    // 星芒由窄亮芯和宽外晕组成，避开整张图变白的过曝。
+                    float2 a = abs(p);
+                    float spike = min(a.x, a.y) * (1 + 12 * max(a.x, a.y));
+                    float core = exp2(-9 * spike - 3 * length(p));
+                    float aura = exp2(-10 * length(p));
+                    fade = tint.a * (1 - smoothstep(.4, 1, length(p)));
+                    return half4(mint * core * 1.65 + jade * (aura * 1.65 + core), saturate(core + aura)) * fade;
+                }
+                else if (kind < 8.5)
+                {
+                    // 追踪尾迹在根部和末端同时收细，由两道错相流线组成。
+                    float u = data.x;
+                    float arc = 4 * u * (1 - u);
+                    float v = p.y - arc * (.28 + .19 * sin(8 * u - 12 * t));
+                    float glow = exp2(-7 * abs(v)) * arc * .72;
+                    float lineA = exp2(-27 * abs(v)) * arc;
+                    float lineB = exp2(-33 * abs(v + arc * (.22 + .16 * sin(11 * u + 7 * t)))) * arc;
+                    return half4(light * (glow + lineB) + mint * lineA, glow * .56 + lineA * .36) * fade;
                 }
                 else
                 {
-                    float2 a = abs(p);
-                    float spike = min(a.x, a.y) * (1 + 22 * max(a.x, a.y));
-                    float core = exp2(-7 * spike - 3 * length(p)) * saturate(2 - 2 * length(p));
-                    return half4((gold + jade * core) * core * 2.7, core) * tint.a;
+                    // 召唤阵。内外环反向转动，六瓣尖叶与断续符文随施法进度展开。
+                    float r = length(p);
+                    fade = tint.a * (1 - smoothstep(.92, 1, r));
+                    float angle = atan2(p.y, p.x + .00001);
+                    float leaf = abs(cos(angle * 3 + 2 * t));
+                    float wheel = abs(cos(angle * 6 - 3 * t));
+                    float ticks = cos(angle * 48 - t * 10);
+                    float sigil = abs(r - (.42 + .43 * leaf)) - .009;
+                    float border = min(abs(r - .88) - .009, abs(r - .72) - .008);
+                    d = min(sigil, border);
+                    vein = Ink(abs(r - .804) - .036) * step(.3, ticks);
+                    vein += Ink(abs(r - .56) - .016) * smoothstep(.35, .44, wheel);
+                    energy = .095 * Ink(r - .9) * r * r + .24 * exp2(-18 * abs(r - .74));
+                    energy += Ink(abs(r - .91) - .044) * pow(wheel, 32);
+                    edgeWidth = .009;
                 }
                 float rim = Ink(abs(d) - edgeWidth);
-                float halo = exp2(-abs(d) * 22);
-                float fade = saturate((1 - max(abs(p.x), abs(p.y))) * 13) * tint.a;
+                float halo = exp2(-abs(d) * 25);
                 float fill = Ink(d);
-                float3 violet = float3(.29, .09, .55);
-                float3 rgb = ink * fill + violet * fill * halo + light * (rim + halo * .42) + float3(1, .94, .67) * vein;
-                return half4(rgb, saturate(fill + rim + vein)) * fade;
+                float3 rgb = ink * fill + light * (rim * .85 + halo * .42 + energy) + mint * vein;
+                return half4(rgb, saturate(fill + rim + vein + .33 * energy)) * fade;
             }
 
             // 单次采样。只提亮玉色和金色像素，保留黑鸦轮廓、透明边缘和 UGUI 淡出。

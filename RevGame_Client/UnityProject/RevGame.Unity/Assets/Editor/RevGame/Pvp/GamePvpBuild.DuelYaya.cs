@@ -17,14 +17,14 @@ namespace RevGame.Editor
         {
             "Idle", "Run", "Jump", "LowKick", "Raven", "Flock", "Down", "Talon", "Kick", "Spin", "Hit"
         };
-        // 和目录一一对应。任一帧缺失会中止装配，避免在场景中留下空引用。
+        // 目录中的原画数。三招的相邻原画之间各有一张 a 后缀过渡帧。
         private static readonly int[] YayaFrameCounts = { 12, 12, 4, 4, 12, 18, 1, 12, 4, 8, 12 };
         // 待机按百分之一秒记录累计结束点。站姿留足呼吸时间，眨眼快速闭合，笑容缓慢收回。
         private static readonly int[] YayaIdleEnds = { 30, 58, 85, 91, 98, 106, 148, 162, 180, 194, 212, 240 };
         // 04～07 是插在原来的四张图之间的过渡。保持原图名称和资源引用，02 仍是接触姿势。
         private static readonly int[] YayaHighKickFrameOrder = { 0, 4, 1, 5, 2, 6, 3, 7 };
         // 零基接触帧分别对齐伸指、响指、横扫和腿法的原生命中年龄。
-        private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 4, 10, 0, 5, 2, 4, 0 };
+        private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 8, 20, 0, 10, 2, 4, 0 };
         // 按动作号保留普攻贴图，三个空槽由程序化羽刃和鸦群绘制。
         private static readonly string[] YayaCastArt = { "Toe", null, null, null, "Kick", "Spin" };
         // 音效按逻辑动作号或冲击等级排列，由场景唯一的声源播放。
@@ -63,6 +63,17 @@ namespace RevGame.Editor
             if (pose == "Attack6")
             {
                 order = YayaHighKickFrameOrder;
+            }
+            // 保留原画文件和 GUID，重建时把补间放回相邻原画之间。
+            if (pose is "Attack2" or "Attack3" or "Attack4")
+            {
+                var skill = new Sprite[2 * YayaFrameCounts[index] - 1];
+                for (int i = 0; i < skill.Length; i++)
+                {
+                    string suffix = i % 2 == 0 ? "" : "a";
+                    skill[i] = LoadDuelSpriteAtPath($"{YayaArt}{folder}/Yaya_{folder}_{i / 2:D2}{suffix}.png");
+                }
+                return skill;
             }
             Sprite[] frames = order
                 .Select(frame => LoadDuelSpriteAtPath($"{YayaArt}{folder}/Yaya_{folder}_{frame:D2}.png")).ToArray();

@@ -23,7 +23,11 @@ namespace RevGame.View
             // 外扩冲击环。
             Wave,
             // 四向星芒。
-            Star
+            Star,
+            // 锥形流光，兼作飞行尾迹和命中放射线。
+            Ribbon,
+            // 带羽形刻度的翡翠法阵。
+            Circle
         }
 
         // 每个受击点在命中后独立衰减，出招被取消也能播完命中。
@@ -37,6 +41,12 @@ namespace RevGame.View
             public float Duration;
             // 引爆和大招扩大环形冲击。
             public float Diameter;
+            // 第二重冲击的延迟秒数，普通命中为零。
+            public float Echo;
+            // 用于区分鸦宴的纵向光柱和掠羽的切线。
+            public bool Vertical;
+            // 本次命中方向，后续换边不再改变切线。
+            public int Facing;
         }
 
         // 按出招席位保存两个可同时出现的冲击。
@@ -45,10 +55,14 @@ namespace RevGame.View
         private readonly ParticleSystem.Particle[] _shards = new ParticleSystem.Particle[96];
         // 只借用 Unity 的粒子模拟，关闭三维渲染以适配覆盖式画布。
         private ParticleSystem _system;
+        // 角色背后的羽翼和脚下法阵，单独排序，免去全屏复制。
+        private DuelWingGraphic _wingLayer;
         // 本帧最终落屏的权威动作与印记。
         private DuelSnapshot _state;
         // 与两席角色换图共用的逻辑帧小数部分。
-        private float _fraction;
+        private Vector2 _fraction;
+        // 亮绿色副羽与主羽共用材质，颜色写在顶点。
+        private static readonly Color Lime = new Color(.66f, 1, .22f);
         // 镜头变换前的两个角色中心。
         private readonly Vector2[] _centers = new Vector2[2];
         // 上一帧是否有内容，结束后再清空一次网格。
@@ -64,7 +78,7 @@ namespace RevGame.View
 #endif
 
         /// <summary>跟随擂台原点和摄像机缩放。仅在场景准备时创建一次。</summary>
-        public void Initialize(Image reference)
+        public void Initialize(Image reference, Transform firstActor)
         {
             useLegacyMeshGeneration = false;
             rectTransform.SetParent(reference.transform.parent, false);
@@ -72,6 +86,9 @@ namespace RevGame.View
             rectTransform.anchoredPosition = Vector2.zero;
             rectTransform.sizeDelta = new Vector2(3000, 1800);
             material = reference.material;
+            var wings = new GameObject("RavenWings", typeof(RectTransform), typeof(CanvasRenderer), typeof(DuelWingGraphic));
+            _wingLayer = wings.GetComponent<DuelWingGraphic>();
+            _wingLayer.Initialize(this, firstActor);
             raycastTarget = false;
             // 独立节点隔离 ParticleSystemRenderer 的可见性，画布只由 CanvasRenderer 提交。
             var emitter = new GameObject("RavenShards", typeof(ParticleSystem));
@@ -93,23 +110,39 @@ namespace RevGame.View
         }
 
 #if UNITY_EDITOR
-        // 编辑器离屏预览使用与比赛相同的图元和粒子，采样时把爆点向前推移八十毫秒。
-        public void Preview(DuelSnapshot state, float half, bool burst)
+        // 离屏逐帧重放实际粒子与爆点，切换动作时清空上一招。每次采样按真实时间增量推进。
+        public void Preview(DuelSnapshot state, float half, float fraction, float seconds)
         {
-            if (burst)
+            int action = state.FirstAction;
+            if (seconds == 0)
             {
-                Impact(0, 4, 1, Vector2.right * half, true);
-                _bursts[0].Start -= .08f;
-                _system.Simulate(.08f, false, false);
+                _bursts[0] = default;
+                _system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                _system.Play();
+                Scatter(Vector2.left * half + new Vector2(54, 62), 1, action == 3 ? 7 : 4, false);
             }
-            Present(state, .25f, Vector2.left * half, Vector2.right * half);
+            else
+            {
+                _system.Simulate(1f / 60, false, false, false);
+            }
+            float sinceHit = seconds - DuelConfig.ActionHitFrame(action) * DuelActionTiming.Step;
+            if (sinceHit >= -.00001f)
+            {
+                if (sinceHit < .001f)
+                {
+                    Impact(0, action, 1, Vector2.right * half, action == 4);
+                }
+                _bursts[0].Start = Time.unscaledTime - sinceHit;
+            }
+            Present(state, new Vector2(fraction, 0), Vector2.left * half, Vector2.right * half);
         }
 #endif
 
         // 按当前显示坐标绘制鸦印，预测只会改变图形位置，不改变标记归属。
-        internal void Present(DuelSnapshot state, float fraction, Vector2 first, Vector2 second)
+        internal void Present(DuelSnapshot state, Vector2 fraction, Vector2 first, Vector2 second)
         {
             _state = state;
+            _wingLayer.Present(state.FirstAction == 3 || state.SecondAction == 3);
             _fraction = fraction;
             _centers[0] = first;
             _centers[1] = second;
@@ -144,7 +177,7 @@ namespace RevGame.View
                     startSize = 20 + 9 * (i % 5),
                     angularVelocity = (i % 2 == 0 ? 1 : -1) * (90 + 40 * (i % 4)),
                     rotation = Mathf.Atan2(axis.y, axis.x) * Mathf.Rad2Deg,
-                    startColor = i % 3 == 0 ? new Color(1, .76f, .24f) : new Color(.21f, 1, .81f)
+                    startColor = i % 3 == 0 ? Lime : Color.white
                 };
                 _system.Emit(seed, 1);
             }
@@ -153,7 +186,7 @@ namespace RevGame.View
 #endif
         }
 
-        // 命中后在受击者身上炸开，引爆有独立的金色二次波纹。
+        // 命中后在受击者身上炸开，引爆有独立的翠绿色二次波纹。
         internal void Impact(int seat, int action, int facing, Vector2 target, bool detonated)
         {
             Vector2 point = target + Vector2.up * 26;
@@ -161,7 +194,10 @@ namespace RevGame.View
             _bursts[seat] = new Burst
             {
                 Center = point, Start = Time.unscaledTime, Duration = heavy ? .46f : .3f,
-                Diameter = detonated ? 470 : action == 3 ? 530 : 290
+                Diameter = detonated ? 486 : action == 3 ? 560 : 305,
+                // 鸦印碎裂和鸦宴次重击分别对应音轨第 2500 和 4057 个采样点。
+                Echo = detonated ? 2500f / 44100 : action == 3 ? 4057f / 44100 : 0,
+                Vertical = action == 3, Facing = facing
             };
             Scatter(point, facing, heavy ? 27 : 13, true);
         }
@@ -179,10 +215,6 @@ namespace RevGame.View
             }
             DrawSpell(mesh, 0, _state.FirstAction, _state.FirstAge, _state.FirstFacing);
             DrawSpell(mesh, 1, _state.SecondAction, _state.SecondAge, _state.SecondFacing);
-            for (int i = 0; i < 2; i++)
-            {
-                DrawImpact(mesh, ref _bursts[i]);
-            }
             int count = _system.GetParticles(_shards);
             for (int i = 0; i < count; i++)
             {
@@ -191,6 +223,11 @@ namespace RevGame.View
                 float width = shard.startSize * (.6f + .4f * life);
                 Quad(mesh, Glyph.Feather, shard.position, width, width * .37f, shard.rotation, life, life, shard.startColor);
             }
+            // 在羽片之上画白色亮芯，避免碎羽刚发射时糊成一个黑点。
+            for (int i = 0; i < 2; i++)
+            {
+                DrawImpact(mesh, ref _bursts[i]);
+            }
             DrawSeal(mesh, 0, _state.FirstMark);
             DrawSeal(mesh, 1, _state.SecondMark);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -198,122 +235,204 @@ namespace RevGame.View
 #endif
         }
 
-        // 由权威动作年龄驱动，命中点为 1。提前取消时下一次绘制立即停止尚未释放的招式。
+        // 飞羽、羽刃和鸦群按同一套动作秒数推进；受击后只让已经确认的命中余波继续。
         private void DrawSpell(VertexHelper mesh, int seat, int action, int age, int facing)
         {
             if (!IsSpell(action))
             {
                 return;
             }
-            float phase = (age + _fraction) / DuelConfig.ActionHitFrame(action);
-            float opacity = Mathf.Clamp01(phase * 5) * Mathf.Clamp01((1.55f - phase) / .55f);
-            if (opacity <= 0)
+            float seconds = DuelActionTiming.Age(age, _fraction[seat]) * DuelActionTiming.Step;
+            float contact = DuelConfig.ActionHitFrame(action) * DuelActionTiming.Step;
+            float release = DuelActionTiming.ReleaseSeconds(action);
+            float phase = seconds / contact;
+            float fly = Mathf.InverseLerp(release, contact, seconds);
+            float fade = Mathf.Clamp01(1 - (seconds - contact) / (action == 3 ? .26f : .135f));
+            if (fade <= 0)
             {
                 return;
             }
             Vector2 origin = _centers[seat];
-            // 起手先在掌心聚拢，横扫时追随手腕，响指的星芒停在指尖。
-            float sweep = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.65f, 1, phase));
-            Vector2 hand = action switch
-            {
-                4 => origin + new Vector2(facing * Mathf.Lerp(20, 148, sweep), 10 + 24 * sweep),
-                3 => origin + new Vector2(facing * 36, 106),
-                _ => origin + new Vector2(facing * Mathf.Lerp(10, 90, phase), 75)
-            };
-            float reach = DuelConfig.ActionRange(true, action) * PvpDuelView.ArenaScale;
             Vector2 delta = _centers[1 - seat] - origin;
-            float range = Mathf.Clamp(delta.x * facing, 85, reach);
-            Vector2 end = origin + new Vector2(range * facing, 26 + Mathf.Clamp(delta.y, -65, 65));
-            float glint = action == 3 ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.78f, 1, phase)) : 1;
-            Quad(mesh, Glyph.Star, hand, 135, 135, phase * 65, phase, opacity * glint, Color.white);
+            float reach = DuelConfig.ActionRange(true, action) * PvpDuelView.ArenaScale;
+            float range = Mathf.Clamp(delta.x * facing, 0, reach);
+            // 只对有效高度内的目标吸附，越过头顶时让攻击照常从下方穿过。
+            bool aligned = delta.x * facing >= 0 && Mathf.Abs(delta.y) <= 67;
+            Vector2 end = origin + new Vector2((aligned ? range : reach) * facing, 26 + (aligned ? delta.y : 0));
+            if (action == 3)
+            {
+                DrawFlock(mesh, origin, end, facing, phase, fly, fade);
+                return;
+            }
+            float charge = Mathf.SmoothStep(0, 1, seconds / release);
+            Vector2 hand = action == 2 ? new Vector2(19 + 74 * fly, 74 + 20 * charge) :
+                new Vector2(Mathf.Lerp(8, 148, fly * fly), 10 + 20 * fly);
+            hand.x *= facing;
+            hand += origin;
+            float flare = charge * (1 - .6f * fly) * fade;
+            Quad(mesh, Glyph.Star, hand, 148, 116, 65 * phase, phase, flare, Color.white);
             if (action == 2)
             {
-                // 指尖凝出黑鸦，拖尾逐层追随，飞抵时与命中环重合。
-                for (int k = 3; k >= 0; k--)
-                {
-                    float t = Mathf.Clamp01((phase - .46f - k * .05f) / .54f);
-                    Vector2 center = Vector2.Lerp(hand, end, t) + Vector2.up * (220 * t * (1 - t));
-                    float span = (100 + 108 * t) * (1 - k * .14f);
-                    Quad(mesh, Glyph.Bird, center, span * facing, span, 0, t, opacity * Mathf.Clamp01((1.18f - phase) * 6) * (k == 0 ? 1 : .12f), Color.white);
-                }
-            }
-            else if (action == 4)
-            {
-                // 地面横扫从腰侧展开，刃尖到达配置距离；两道细金线与主刃错峰收束。
-                for (int k = 0; k < 3; k++)
-                {
-                    float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.42f + k * .06f, 1, phase));
-                    float width = reach * t;
-                    Vector2 center = origin + new Vector2(facing * width * .5f, 28 - k * 13);
-                    Quad(mesh, Glyph.Slash, center, facing * width * 1.08f, 225 - k * 52, facing * (8 - k * 7), t,
-                        opacity * t * (1 - k * .24f), k == 0 ? Color.white : new Color(1, .68f, .26f));
-                }
+                // 凝聚、振翅和高速破风。收束点与命中环共用目标中心。
+                Vector2 start = origin + new Vector2(19 * facing, 94);
+                Vector2 bird = Vector2.Lerp(start, end, fly) + Vector2.up * (194 * fly * (1 - fly));
+                float span = charge * (85 + 170 * Mathf.Sqrt(fly));
+                float alpha = fade * Mathf.Clamp01((1.23f - phase) * 4.35f);
+                Ribbon(mesh, start, bird, 114, phase, alpha);
+                Ribbon(mesh, start - Vector2.up * 22, bird, 56, phase + .43f, alpha * .7f);
+                Quad(mesh, Glyph.Bird, bird, span * facing, span * .94f, (19 - 46 * fly) * facing, fly, alpha, Color.white);
+                Quad(mesh, Glyph.Star, bird + new Vector2(facing * span * .17f, span * .05f), 62, 44, 10, fly, alpha, Color.white);
             }
             else
             {
-                DrawFlock(mesh, origin, end, facing, phase, opacity);
-            }
-        }
-
-        // 羽翼按扇骨逐片张开，响指前后黑鸦沿多条弧线俯冲汇于同一点。
-        private static void DrawFlock(VertexHelper mesh, Vector2 origin, Vector2 end, int facing, float phase, float opacity)
-        {
-            float open = Mathf.SmoothStep(0, 1, phase * 1.65f);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (int k = 0; k < 8; k++)
+                // 贴地收腰后一刀扫过。主刃和两条细弧分别贴着手腕、腰线和地面推进。
+                float extent = Mathf.Max(132, aligned ? range : reach) * Mathf.SmoothStep(0, 1, fly);
+                float angle = facing * (22 - 25 * fly);
+                Vector2 center = origin + new Vector2(facing * extent * .5f, 9);
+                Quad(mesh, Glyph.Slash, center, facing * extent * 1.08f, 195, angle, phase, fly * fade, Color.white);
+                Quad(mesh, Glyph.Slash, center - Vector2.up * 12, facing * extent * 1.11f, 106, angle + 9 * facing, phase, fly * fade * .8f, Lime);
+                Quad(mesh, Glyph.Slash, center - Vector2.up * 194, facing * extent, 45, 0, phase, fly * fade * .66f, Lime);
+                for (int k = 0; k < 9; k++)
                 {
-                    float angle = 77 - k * 12 - 34 * (1 - open);
-                    float span = open * (215 + 46 * Mathf.Sin(k * .66f) - k * 10);
-                    Vector2 axis = new Vector2(side * Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
-                    Vector2 root = origin + new Vector2(side * 46, 48);
-                    Quad(mesh, Glyph.Feather, root + axis * span * .55f, side * span, 82, angle * side, open,
-                        opacity * Mathf.Clamp01((1.15f - phase) * 3), k % 4 == 0 ? new Color(1, .74f, .26f) : new Color(.24f, 1, .84f));
+                    float t = Mathf.Repeat(phase * 1.45f + k * .37f, 1);
+                    Vector2 chip = origin + new Vector2(facing * t * extent, 53 - t * 65 + 19 * (k - 4));
+                    Quad(mesh, Glyph.Feather, chip, facing * (23 + k * 3), 14, facing * (60 - k * 11 + phase * 45), phase,
+                        fly * fade * 4 * t * (1 - t), k % 2 == 0 ? Lime : Color.white);
                 }
             }
-            for (int k = 0; k < 11; k++)
+        }
+
+        // 将窄条沿飞行方向放置，尾端固定在发射点。镜像时围绕中心转动，避免穿过施法者。
+        private static void Ribbon(VertexHelper mesh, Vector2 start, Vector2 end, float depth, float phase, float opacity)
+        {
+            Vector2 delta = end - start;
+            float length = delta.magnitude;
+            if (length > 10)
             {
-                float t = Mathf.InverseLerp(.48f + .038f * k, 1 + .026f * k, phase);
-                // 交错远近与入场方向，避免一列图元盖住施法者。
-                Vector2 start = origin + new Vector2(facing * (86 + (k * 173) % 614), 185 + 38 * (k % 4));
-                Vector2 center = Vector2.Lerp(start, end, t * t) + Vector2.up * (k % 3 * 86 * t * (1 - t));
-                float span = 80 + (k % 3) * 25;
-                int direction = start.x > end.x ? -1 : 1;
-                Quad(mesh, Glyph.Bird, center, direction * span, span, -direction * (15 + 45 * t), t,
-                    opacity * Mathf.Clamp01(8 * t) * Mathf.Clamp01(7 * (1 - t)), Color.white);
+                Quad(mesh, Glyph.Ribbon, (start + end) * .5f, length, depth, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg,
+                    phase, opacity * Mathf.Clamp01(length / 90), Color.white);
             }
         }
 
-        // 目标头顶悬浮鸦眼，外圈随倒计时缩短。最终帧由结算界面接管。
+        // 将脚下法阵和羽翼放在角色背后，防止近身时遮挡伸手和受击动作。
+        internal void DrawWings(VertexHelper mesh)
+        {
+            if (_state.FirstAction == 3)
+            {
+                DrawWingPair(mesh, _centers[0], DuelActionTiming.Age(_state.FirstAge, _fraction.x));
+            }
+            if (_state.SecondAction == 3)
+            {
+                DrawWingPair(mesh, _centers[1], DuelActionTiming.Age(_state.SecondAge, _fraction.y));
+            }
+        }
+
+        // 从肩胛沿弯曲的翼骨层层展翅，翼尖的星光随展开进度由内向外点亮。
+        private static void DrawWingPair(VertexHelper mesh, Vector2 origin, float age)
+        {
+            float phase = age / DuelConfig.ActionHitFrame(3);
+            if (phase >= 1.46f)
+            {
+                return;
+            }
+            float open = Mathf.SmoothStep(0, 1, phase * 1.75f);
+            float wings = open * Mathf.Clamp01((1.46f - phase) * 2.1f);
+            Quad(mesh, Glyph.Circle, origin - Vector2.up * 177, 568 * open, 94 * open, 0, phase, wings, Color.white);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 root = origin + new Vector2(side * 15, 53);
+                for (int k = 0; k < 11; k++)
+                {
+                    float angle = 64 - k * 10 - 38 * (1 - open) + 7 * Mathf.Sin(phase * 6 + k * .27f);
+                    float span = open * (269 + 56 * Mathf.Sin(k * .52f) - k * 13);
+                    Vector2 axis = new Vector2(side * Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+                    Vector2 joint = root + Vector2.up * (29 * open * Mathf.Sin(k * .45f));
+                    Quad(mesh, Glyph.Feather, joint + axis * span * .48f, side * span, 76 - k * 2, angle * side,
+                        phase + k * .06f, wings, k % 5 == 0 ? Lime : Color.white);
+                    float spark = Mathf.Clamp01(1 - Mathf.Abs(phase - .34f - k * .054f) * 8);
+                    Quad(mesh, Glyph.Star, joint + axis * span * .84f,
+                        74, 74, angle, phase, spark * wings, Color.white);
+                }
+            }
+        }
+
+        // 第一拍羽翼从肩后舒展，第二拍召唤阵汇聚，响指后沿交错的弧线俯冲。
+        private static void DrawFlock(VertexHelper mesh, Vector2 origin, Vector2 end, int facing, float phase, float snap, float fade)
+        {
+            Vector2 palm = origin + new Vector2(37 * facing, 104);
+            float snapPhase = DuelActionTiming.SnapSeconds / (DuelConfig.ActionHitFrame(3) * DuelActionTiming.Step);
+            float flash = Mathf.Clamp01(1 - Mathf.Abs(phase - snapPhase) * 9);
+            Quad(mesh, Glyph.Star, palm, 230, 168, 36, phase, flash, Color.white);
+            // 羽阵包住目标，中心为真实落点。第一只在命中时到达，后排接续完成第二声重击。
+            float gather = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.35f, snapPhase, phase));
+            Quad(mesh, Glyph.Circle, end, 326 * gather, 326 * gather, 0, phase, gather * .58f * fade * (1 - .82f * snap), Color.white);
+            for (int k = 0; k < 12; k++)
+            {
+                float approach = Mathf.InverseLerp(.32f + .029f * k, snapPhase, phase);
+                float dive = Mathf.InverseLerp(snapPhase, 1 + .025f * k, phase);
+                float t = .34f * approach + .66f * dive;
+                float orbit = k * 2.4f + Mathf.Min(phase, snapPhase) * 1.35f;
+                float spread = Mathf.Cos(orbit) * (238 + 27 * (k % 3));
+                Vector2 start = end + new Vector2(spread * facing, 181 + 86 * Mathf.Sin(orbit) + 12 * (k % 2));
+                Vector2 center = Vector2.Lerp(start, end, t) + Vector2.up * (154 * t * (1 - t));
+                float span = 69 + k % 4 * 15;
+                // 起飞后固定朝向，越过圆心时不反复翻转。
+                int direction = Mathf.Cos(k * 2.4f + 1.35f * snapPhase) * facing > 0 ? -1 : 1;
+                float alpha = fade * Mathf.Clamp01(approach * 4) * Mathf.Clamp01((1 - t) * 6);
+                if (k % 2 == 0)
+                {
+                    Ribbon(mesh, start, center, 44, phase + k, alpha * snap);
+                }
+                Quad(mesh, Glyph.Bird, center, direction * span, span, -direction * (20 + 50 * t), t + k * .21f,
+                    alpha, Color.white);
+            }
+        }
+
+        // 目标头顶的鸦眼不随招式翻转，进度外环以剩余逻辑帧为准。
         private void DrawSeal(VertexHelper mesh, int seat, int remaining)
         {
             if (remaining > 0 && _state.Result == 0)
             {
                 float t = remaining / (float)DuelConfig.RavenMarkFrames;
-                Vector2 center = _centers[seat] + Vector2.up * (196 + 4 * Mathf.Sin(t * 15));
-                Quad(mesh, Glyph.Seal, center, 90, 90, 0, t, 1, Color.white);
+                Vector2 center = _centers[seat] + Vector2.up * (202 + 4 * Mathf.Sin(t * 15));
+                float size = 106 + 28 * Mathf.Clamp01(1 - (1 - t) * 15);
+                Quad(mesh, Glyph.Seal, center, size, size, 0, t, 1, Color.white);
             }
         }
 
-        // 爆点快速亮起后分为内外环，中心尽早让出受击轮廓。
+        // 以声音第二重瞬态为基准再释放一圈碎光。大招沿纵向贯穿，掠羽引爆沿切线迸发。
         private void DrawImpact(VertexHelper mesh, ref Burst burst)
         {
             if (burst.Duration <= 0)
             {
                 return;
             }
-            float t = Mathf.Clamp01((Time.unscaledTime - burst.Start) / burst.Duration);
+            float elapsed = Mathf.Max(0, Time.unscaledTime - burst.Start);
+            float t = Mathf.Clamp01(elapsed / burst.Duration);
             if (t >= 1)
             {
                 burst = default;
                 return;
             }
-            float span = burst.Diameter * (1 - .8f * (1 - t) * (1 - t));
-            Quad(mesh, Glyph.Wave, burst.Center, span, span, t * 55, t, 1 - t, Color.white);
-            Quad(mesh, Glyph.Star, burst.Center, burst.Diameter, burst.Diameter * .7f, -18, t, 1 - t * 2, Color.white);
-            if (burst.Diameter > 400)
+            float size = burst.Diameter;
+            float span = size * (1 - .76f * (1 - t) * (1 - t));
+            float alpha = (1 - t) * (1 - t);
+            Quad(mesh, Glyph.Wave, burst.Center, span, span, t * 52, t, 1 - t, Color.white);
+            Quad(mesh, Glyph.Star, burst.Center, size, size * .64f, -18, t, alpha * alpha, Color.white);
+            if (burst.Echo > 0 && elapsed >= burst.Echo)
             {
-                Quad(mesh, Glyph.Wave, burst.Center, span * .72f, span * .72f, -80 * t, t, 1 - t, new Color(1, .65f, .22f));
+                float echo = (elapsed - burst.Echo) / (burst.Duration - burst.Echo);
+                float diameter = size * Mathf.Sqrt(echo);
+                Quad(mesh, Glyph.Circle, burst.Center, diameter, diameter, -110 * echo, echo, 1 - echo, Lime);
+                Quad(mesh, Glyph.Star, burst.Center, size * 1.4f, 185, burst.Vertical ? 90 : 13 * burst.Facing, echo, 1 - echo * 2, Lime);
+            }
+            int rays = burst.Echo > 0 ? 16 : 9;
+            for (int i = 0; i < rays; i++)
+            {
+                float angle = i * 137.51f;
+                Vector2 axis = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+                float length = (.2f + .052f * (i % 5)) * size * (1 - t);
+                Quad(mesh, Glyph.Ribbon, burst.Center + axis * (span * .4f), length, 12 + i % 4 * 6, angle, t, alpha, Lime);
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             ImpactStages |= 1 << Mathf.Min(4, (int)(t * 5));

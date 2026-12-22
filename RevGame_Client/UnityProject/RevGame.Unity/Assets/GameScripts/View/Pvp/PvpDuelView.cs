@@ -42,6 +42,10 @@ namespace RevGame.View
         public DuelCameraRig CameraRig;
         // 最近一次消费命中或招式事件的帧号，避免同一快照重复播放。
         private int _seenFrame = -1;
+        // 网络位移在收包当帧已经向前插值，技能从零开始，只推进到下一条确认之前。
+        private float _networkSpellFraction;
+        // 鸦宴被打断后按表现秒淡出背景压暗，避免切回白昼时闪屏。
+        private float _eclipse;
         // 终局保留最后一次命中和倒地的表现时间。时钟只驱动结算遮挡，不影响逻辑结果。
         private double _resultAt;
         // HUD 点按后的招式编号，由下一次输入采样取走。
@@ -95,7 +99,7 @@ namespace RevGame.View
             HudPanel = hud;
             hud.Attach(this);
             BuildMirrorBadges();
-            Effects.Prepare();
+            Effects.Prepare(First.transform);
         }
 
         /// <summary>使用实战的场景表现与 HUD，播放域独立回收原生实例。</summary>
@@ -146,6 +150,12 @@ namespace RevGame.View
         private void OnDisable()
         {
             RevEvent.RemoveAllByOwner(this);
+            if (_eclipse > 0 && CameraRig != null && CameraRig.Backdrop != null)
+            {
+                CameraRig.Backdrop.color = Color.white;
+            }
+            _eclipse = 0;
+            _networkSpellFraction = 0;
             ClearHeldControls();
         }
 
@@ -299,13 +309,21 @@ namespace RevGame.View
                 }
             }
             bool newFrame = _seenFrame != view.Frame;
+            // 起手和接触首次落屏必须看到对应原画，不能让网络坐标插值提前跳过关键帧。
+            if (networked)
+            {
+                _networkSpellFraction = newFrame ? 0 : Mathf.Min(.999f, _networkSpellFraction + Time.unscaledDeltaTime / DuelActionTiming.Step);
+            }
+            Vector2 phases = new Vector2(SkillFraction(view.FirstAction, view.FirstAge, fraction, newFrame, networked),
+                SkillFraction(view.SecondAction, view.SecondAge, fraction, newFrame, networked));
             if (newFrame)
             {
                 // 正常跨帧时依序消费特效；重连或长停顿后只保留最近四帧的短时表现。
                 int firstEvent = display.Baseline > 0 ? Mathf.Max(_seenFrame + 1, display.Baseline + 1) : _seenFrame + 1;
                 for (int frame = Mathf.Max(firstEvent, view.Frame - 3); frame <= view.Frame; frame++)
                 {
-                    PaintDuelEvents(display.Get(frame), frame > 0 ? display.Get(frame - 1) : default);
+                    PaintDuelEvents(display.Get(frame), frame > display.Baseline ? display.Get(frame - 1) : default,
+                        frame == view.Frame, firstPosition, secondPosition, phases);
                 }
                 _seenFrame = view.Frame;
             }
@@ -316,12 +334,19 @@ namespace RevGame.View
             }
             PaintActor(First, firstPosition, _firstDrawFacing);
             PaintActor(Second, secondPosition, _secondDrawFacing);
-            Effects.Present(view, fraction, firstPosition, secondPosition);
+            Effects.Present(view, phases, firstPosition, secondPosition);
+            float shade = Mathf.Max(DuelActionTiming.Eclipse(view.FirstAction, view.FirstAge, phases.x),
+                DuelActionTiming.Eclipse(view.SecondAction, view.SecondAge, phases.y));
+            if (shade > 0 || _eclipse > 0)
+            {
+                _eclipse = Mathf.MoveTowards(_eclipse, shade, Time.unscaledDeltaTime * 8);
+                CameraRig.Backdrop.color = DuelActionTiming.ArenaTint(_eclipse);
+            }
             PaintMirrorBadges();
             CameraRig.Paint(confirmedFirstX, confirmedSecondX, Time.unscaledDeltaTime);
-            FirstAnimator.Paint(view.FirstHealth, firstAltitude, view.FirstAction, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, fraction,
+            FirstAnimator.Paint(view.FirstHealth, firstAltitude, view.FirstAction, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
                 SampleYayaJumpPose(0, firstAltitude));
-            SecondAnimator.Paint(view.SecondHealth, secondAltitude, view.SecondAction, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, fraction,
+            SecondAnimator.Paint(view.SecondHealth, secondAltitude, view.SecondAction, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
                 SampleYayaJumpPose(1, secondAltitude));
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             FirstAnimator.ObserveSprite(First.sprite);
@@ -444,16 +469,38 @@ namespace RevGame.View
 #endif
         }
 
-        // 两席特效使用鸦鸦的判定距离。命中和闪光都取自同一个权威逻辑帧。
-        private void PaintDuelEvents(DuelSnapshot view, DuelSnapshot previous)
+        // 帧内进度由角色、声源和技能画布共享，每席独立卡住首次起手和命中。
+        private float SkillFraction(int action, int age, float fraction, bool newFrame, bool networked)
+        {
+            if (!DuelRavenGraphic.IsSpell(action))
+            {
+                return fraction;
+            }
+            if (networked)
+            {
+                return _networkSpellFraction;
+            }
+            if (newFrame && (age == 0 || age == DuelConfig.ActionHitFrame(action)))
+            {
+                return 0;
+            }
+            return fraction;
+        }
+
+        // 追帧只补已确认的打击；技能起手只在当前仍可见时播放，爆点跟随实际显示坐标。
+        private void PaintDuelEvents(DuelSnapshot view, DuelSnapshot previous, bool current, Vector2 first, Vector2 second, Vector2 phases)
         {
             CameraRig.ObserveBounds(view.FirstX, view.SecondX);
-            Vector2 first = new Vector2(view.FirstX * ArenaScale, view.FirstY * HeightScale);
-            Vector2 second = new Vector2(view.SecondX * ArenaScale, view.SecondY * HeightScale);
-            Effects.Observe(0, view.FirstAction, view.Frame - view.FirstAge, view.FirstFacing, first,
-                DuelConfig.ActionRange(true, view.FirstAction) * ArenaScale);
-            Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second,
-                DuelConfig.ActionRange(true, view.SecondAction) * ArenaScale);
+            if (current || !DuelRavenGraphic.IsSpell(view.FirstAction))
+            {
+                Effects.Observe(0, view.FirstAction, view.Frame - view.FirstAge, view.FirstFacing, first,
+                    DuelConfig.ActionRange(true, view.FirstAction) * ArenaScale, view.FirstAge + phases.x);
+            }
+            if (current || !DuelRavenGraphic.IsSpell(view.SecondAction))
+            {
+                Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second,
+                    DuelConfig.ActionRange(true, view.SecondAction) * ArenaScale, view.SecondAge + phases.y);
+            }
             float impact = 0;
             if (view.FirstHit != 0)
             {

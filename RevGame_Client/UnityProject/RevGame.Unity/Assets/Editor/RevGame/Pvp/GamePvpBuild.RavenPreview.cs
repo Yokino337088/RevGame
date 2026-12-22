@@ -34,7 +34,7 @@ namespace RevGame.Editor
                 camera.orthographicSize = target.height * .5f;
                 camera.transform.position = new Vector3(0, 72, -100);
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(.25f, .32f, .42f);
+                camera.backgroundColor = new Color(.102f, .125f, .17f);
                 camera.targetTexture = target;
                 var canvas = new GameObject("Arena", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
                 SceneManager.MoveGameObjectToScene(canvas.gameObject, preview);
@@ -44,6 +44,8 @@ namespace RevGame.Editor
                 var rect = (RectTransform)canvas.transform;
                 rect.sizeDelta = new Vector2(1920, 1080);
                 rect.pivot = new Vector2(.5f, .425f);
+                // 采用正式场景的晴天底图，检查亮背景上的羽刃、鸦印和粒子对比度。
+                Image backdrop = BuildDuelBackdrop(rect);
                 Image actor = AddFighter("Caster", rect, 0);
                 Image enemy = AddFighter("Target", rect, 0);
                 enemy.rectTransform.localScale = new Vector3(-1, 1, 1);
@@ -51,40 +53,58 @@ namespace RevGame.Editor
                 reference.material = AssetDatabase.LoadAssetAtPath<Material>(YayaDuelMaterial);
                 var magic = new GameObject("RavenMagic", typeof(RectTransform), typeof(CanvasRenderer), typeof(DuelRavenGraphic)).GetComponent<DuelRavenGraphic>();
                 SceneManager.MoveGameObjectToScene(magic.gameObject, preview);
-                magic.Initialize(reference);
-                // 每次只创建一个独立预览。最后画引爆，避免上一张的粒子残留。
-                foreach (var sample in new[] { (2, 3, 0), (2, 5, 1), (4, 4, 1), (3, 6, 0), (3, 7, 0), (4, 5, 2) })
+                magic.Initialize(reference, actor.transform);
+                int peakVertices = 0;
+                // 60 Hz 等间距渲染，每三个采样点跨一个逻辑帧。静帧仍保留旧入口的路径。
+                Sprite[] reaction = LoadYayaDuelSequence("Hit");
+                Sprite idle = LoadYayaDuelSequence("Idle")[0];
+                foreach (int action in new[] { 2, 4, 3 })
                 {
-                    int action = sample.Item1;
-                    int age = sample.Item2;
                     int hit = DuelConfig.ActionHitFrame(action);
                     string pose = "Attack" + action;
                     int key = YayaContactKeys[System.Array.IndexOf(DuelPoses, pose)];
                     Sprite[] frames = LoadYayaDuelSequence(pose);
-                    int index = age < hit ? age * key / hit :
-                        key + (age - hit) * (frames.Length - key) / (DuelConfig.ActionDuration(action) + 1 - hit);
-                    actor.sprite = frames[index];
-                    enemy.sprite = sample.Item3 == 2 ? LoadYayaDuelSequence("Hit")[3] : LoadYayaDuelSequence("Idle")[0];
                     float half = action == 4 ? 191 : 232;
                     actor.rectTransform.anchoredPosition = Vector2.left * half;
                     enemy.rectTransform.anchoredPosition = Vector2.right * half;
-                    var state = new DuelSnapshot { FirstAction = action, FirstAge = age, FirstFacing = 1,
-                        SecondMark = sample.Item3 == 1 ? 48 : 0 };
-                    magic.Preview(state, half, sample.Item3 == 2);
-                    Canvas.ForceUpdateCanvases();
-                    magic.Rebuild(CanvasUpdate.PreRender);
-                    camera.Render();
-                    RenderTexture.active = target;
-                    pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
-                    pixels.Apply();
-                    File.WriteAllBytes($"{folder}/{action}-{age}.png", pixels.EncodeToPNG());
+                    int steps = (DuelConfig.ActionDuration(action) + 1) * 3;
+                    for (int sample = 0; sample < steps; sample++)
+                    {
+                        int age = sample / 3;
+                        float fraction = sample % 3 / 3f;
+                        int index = DuelActionTiming.SpriteIndex(action, age + fraction, key, frames.Length);
+                        actor.sprite = frames[index];
+                        int sinceHit = sample - hit * 3;
+                        enemy.sprite = sinceHit < 0 || sinceHit >= reaction.Length * 2 ? idle : reaction[sinceHit / 2];
+                        var state = new DuelSnapshot
+                        {
+                            FirstAction = action, FirstAge = age, FirstFacing = 1,
+                            SecondMark = action == 4 && age < hit ? 48 - age :
+                                action == 2 && age >= hit ? DuelConfig.RavenMarkFrames - age + hit : 0
+                        };
+                        backdrop.color = DuelActionTiming.ArenaTint(DuelActionTiming.Eclipse(action, age, fraction));
+                        magic.Preview(state, half, fraction, sample / 60f);
+                        Canvas.ForceUpdateCanvases();
+                        magic.Rebuild(CanvasUpdate.PreRender);
+                        camera.Render();
+                        peakVertices = Mathf.Max(peakVertices, magic.canvasRenderer.GetMesh()?.vertexCount ?? 0);
+                        RenderTexture.active = target;
+                        pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                        pixels.Apply();
+                        byte[] image = pixels.EncodeToPNG();
+                        File.WriteAllBytes($"{folder}/skill{action}-{sample:D3}.png", image);
+                        if (sample % 3 == 0)
+                        {
+                            File.WriteAllBytes($"{folder}/{action}-{age}.png", image);
+                        }
+                    }
                 }
                 if (ShaderUtil.ShaderHasError(reference.material.shader))
                 {
                     throw new System.InvalidOperationException(string.Join("\n", ShaderUtil.GetShaderMessages(reference.material.shader)
                         .Select(message => message.line + " " + message.message)));
                 }
-                return new System.Collections.Generic.Dictionary<string, object> { ["folder"] = folder, ["vertices"] = magic.canvasRenderer.GetMesh()?.vertexCount, ["materials"] = magic.canvasRenderer.materialCount, ["culled"] = magic.canvasRenderer.cull, ["active"] = magic.isActiveAndEnabled };
+                return new System.Collections.Generic.Dictionary<string, object> { ["folder"] = folder, ["peakVertices"] = peakVertices, ["materials"] = magic.canvasRenderer.materialCount, ["culled"] = magic.canvasRenderer.cull, ["active"] = magic.isActiveAndEnabled };
             }
             finally
             {

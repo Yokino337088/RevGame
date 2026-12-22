@@ -131,7 +131,7 @@ namespace RevGame.View
         }
 
         // 只在进场时找一次四个网格修改器，并预留一组可立即取用的粒子。
-        internal void Prepare()
+        internal void Prepare(Transform firstActor)
         {
             _reveal = new[]
             {
@@ -140,7 +140,15 @@ namespace RevGame.View
             };
             var layer = new GameObject("RavenMagic", typeof(RectTransform), typeof(CanvasRenderer), typeof(DuelRavenGraphic));
             _magic = layer.GetComponent<DuelRavenGraphic>();
-            _magic.Initialize(First);
+            _magic.Initialize(First, firstActor);
+            for (int i = 0; i < _castVoices.Length; i++)
+            {
+                AudioSource voice = Speaker.gameObject.AddComponent<AudioSource>();
+                voice.playOnAwake = false;
+                voice.spatialBlend = 0;
+                voice.outputAudioMixerGroup = Speaker.outputAudioMixerGroup;
+                _castVoices[i] = voice;
+            }
             _poolReady = true;
             for (int index = 0; index < _particles.Length; index++)
             {
@@ -153,26 +161,34 @@ namespace RevGame.View
             }
         }
 
+        // 每席独占一个起手声源，追帧时可从对应采样点播放，命中声仍由公共声源叠加。
+        private readonly AudioSource[] _castVoices = new AudioSource[2];
+
         // 每席按起始帧消费一次权威起手。同角色共用素材，播放状态和去重各自独立。
-        public void Observe(int seat, int action, int startFrame, int facing, Vector2 position, float reach)
+        public void Observe(int seat, int action, int startFrame, int facing, Vector2 position, float reach, float age = 0)
         {
             if (action <= 0 || startFrame <= _lastStart[seat])
             {
                 return;
             }
             _lastStart[seat] = startFrame;
-            if (DuelRavenGraphic.IsSpell(action))
+            bool spell = DuelRavenGraphic.IsSpell(action);
+            if (spell)
             {
                 // 连招取消的前一段普攻及时收尾。法术本体逐帧跟随动作，起手粒子按事件只播一次。
                 (seat == 0 ? First : Second).enabled = false;
-                _magic.Scatter(position + new Vector2(54 * facing, 62), facing, action == 3 ? 7 : 4, false);
+                if (age < DuelConfig.ActionHitFrame(action))
+                {
+                    _magic.Scatter(position + new Vector2(54 * facing, 62), facing, action == 3 ? 7 : 4, false);
+                }
             }
             else
             {
                 CastKick(seat, action, facing, position, reach);
             }
             // 法术起手给命中瞬态留余量，空挥也能听到出招。
-            bool audible = Play(YayaCastSounds[action - 1], DuelRavenGraphic.IsSpell(action) ? .50f : .57f);
+            AudioClip clip = YayaCastSounds[action - 1];
+            bool audible = spell ? PlayCast(seat, clip, age * DuelActionTiming.Step) : Play(clip, .57f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             int bit = 1 << (action - 1);
             CastMaskForCheck |= bit;
@@ -192,8 +208,17 @@ namespace RevGame.View
         }
 
         // 从表现快照同步两席特效，回放和网络追帧都使用角色本身的播放头。
-        internal void Present(DuelSnapshot state, float fraction, Vector2 first, Vector2 second)
+        internal void Present(DuelSnapshot state, Vector2 fraction, Vector2 first, Vector2 second)
         {
+            // 施法中被打断时收掉尚未响起的破风或响指，命中声由另一个声源自然播完。
+            if ((state.FirstStun > 0 || state.FirstHealth == 0) && _castVoices[0].isPlaying)
+            {
+                _castVoices[0].Stop();
+            }
+            if ((state.SecondStun > 0 || state.SecondHealth == 0) && _castVoices[1].isPlaying)
+            {
+                _castVoices[1].Stop();
+            }
             _magic.Present(state, fraction, first, second);
         }
 
@@ -286,6 +311,22 @@ namespace RevGame.View
             layer.rectTransform.localScale = new Vector3(facing < 0 ? -1 : 1, 1, 1);
             layer.enabled = true;
             reveal.Paint(impact ? .73f : 0, radial);
+        }
+
+        // PCM 已在场景中预载。跨过整段起手就跳过，不在命中之后补播一次完整的蓄力。
+        private bool PlayCast(int seat, AudioClip clip, float elapsed)
+        {
+            var voice = _castVoices[seat];
+            voice.Stop();
+            if (!RevSound.Enabled || RevSound.Mute || clip == null || elapsed >= clip.length)
+            {
+                return false;
+            }
+            voice.clip = clip;
+            voice.volume = .5f * RevSound.MasterVolume * RevSound.GetVolume(RevSoundKind.Sfx);
+            voice.timeSamples = Mathf.Min(clip.samples - 1, Mathf.RoundToInt(elapsed * clip.frequency));
+            voice.Play();
+            return true;
         }
 
         // 内置场景的短音效直接从已序列化片段播放，统一使用项目音量与静音开关。
@@ -421,6 +462,13 @@ namespace RevGame.View
         // 场景卸载或组件停用时，先收回所有租约。
         private void OnDisable()
         {
+            foreach (var voice in _castVoices)
+            {
+                if (voice != null)
+                {
+                    voice.Stop();
+                }
+            }
             while (_particleCount > 0)
             {
                 ReturnParticle(_particleCount - 1);

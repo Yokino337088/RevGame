@@ -181,6 +181,9 @@ namespace RevGame.Pvp
                         view.First.sprite.name.StartsWith(Service.DuelRoleFor(1) + "_", StringComparison.Ordinal) &&
                         view.Second.sprite.name.StartsWith(Service.DuelRoleFor(2) + "_", StringComparison.Ordinal),
                     ["mirrorBadges"] = view != null && view.HasMirrorBadges,
+                    // 记录两席实际画出的序列下标，配合命中值和声音掩码核对同一画面的表现。
+                    ["firstSpriteIndex"] = view != null ? view.FirstAnimator.SpriteFrameIndex : -1,
+                    ["secondSpriteIndex"] = view != null ? view.SecondAnimator.SpriteFrameIndex : -1,
                     ["firstSprite"] = view?.First.sprite?.name ?? "",
                     ["yayaSprite"] = view?.Second.sprite?.name ?? "",
                     ["firstPortrait"] = view?.HudPanel?.FirstPortrait?.sprite?.name ?? "",
