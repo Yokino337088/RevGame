@@ -90,8 +90,8 @@ namespace RevGame.Editor
             for (int i = 0; i < DuelPoses.Length; i++)
             {
                 string pose = DuelPoses[i];
-                // 高清待机和受击从拍板稿重新采样。UGUI 按相同方形区域显示，两种分辨率共用中心轴。
-                Vector2 size = Vector2.one * (pose == "Idle" || pose == "Hit" ? 640 : 400);
+                // 所有角色动作共用高清画布和中心轴，防止旧版低分辨率切片混入图集。
+                Vector2 size = Vector2.one * 640;
                 Sprite[] frames = sequences[i];
                 for (int frame = 0; frame < frames.Length; frame++)
                 {
