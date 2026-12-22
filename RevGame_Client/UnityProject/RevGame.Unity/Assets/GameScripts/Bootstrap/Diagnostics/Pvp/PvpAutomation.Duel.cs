@@ -215,6 +215,7 @@ namespace RevGame.Pvp
                     ["sawConfirmedJump"] = view != null && view.SawConfirmedJumpForCheck,
                     ["firstJumpAnimated"] = view != null && view.FirstAnimator.JumpSpriteMotion,
                     ["secondAttackAnimated"] = view != null && view.SecondAnimator.AttackSpriteMotion,
+                    ["hitSoundMask"] = view != null ? view.Effects.HitClipsForCheck : 0,
                     ["magicVisible"] = view != null && view.Effects.HasMagicForCheck,
                     ["strikeVisible"] = view != null && (view.Effects.First.enabled || view.Effects.Second.enabled || view.Effects.HasMagicForCheck),
                     ["firstHealth"] = state.FirstHealth, ["secondHealth"] = state.SecondHealth,

@@ -29,7 +29,8 @@ namespace RevGame.Editor
         private static readonly string[] YayaCastArt = { "Toe", null, null, null, "Kick", "Spin" };
         // 音效按逻辑动作号或冲击等级排列，由场景唯一的声源播放。
         private static readonly string[] YayaCastAudio = { "LowKick", "Raven", "Flock", "Talon", "SnapKick", "SpinKick" };
-        private static readonly string[] YayaImpactAudio = { "KickImpact", "FeatherImpact", "FlockImpact" };
+        // 命中音槽位与 DuelStrikeEffects.Hit 对齐，横扫和引爆各占一槽。
+        private static readonly string[] YayaImpactAudio = { "KickImpact", "FeatherImpact", "FlockImpact", "TalonImpact", "MarkBreak" };
         // 直接从用户差分图取样。顺序与两席 HUD 的表情索引对应。
         private static readonly int[] YayaPortraitExpressions = { 28, 23, 2, 19, 22 };
         // 两席特效共用一份场景材质，每帧只修改顶点颜色和位置。
@@ -78,8 +79,29 @@ namespace RevGame.Editor
         // 预先引用短音效。进入游戏时无需按路径临时查找资源。
         private static AudioClip LoadYayaDuelAudio(string name)
         {
-            return AssetDatabase.LoadAssetAtPath<AudioClip>($"{YayaArt}Audio/Yaya_{name}.wav") ??
+            string path = $"{YayaArt}Audio/Yaya_{name}.wav";
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(path) ??
                 throw new InvalidOperationException("缺少鸦鸦决斗音效：" + name);
+        }
+
+        // 只在装配时设置短音导入参数，图集检查仍可只读核对绑定。
+        private static void ConfigureSpellAudio()
+        {
+            foreach (string name in new[] { "Raven", "Talon", "Flock", "FeatherImpact", "TalonImpact", "MarkBreak", "FlockImpact" })
+            {
+                string path = $"{YayaArt}Audio/Yaya_{name}.wav";
+                var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+                var settings = importer.defaultSampleSettings;
+                if (settings.compressionFormat != AudioCompressionFormat.PCM || !settings.preloadAudioData ||
+                    settings.loadType != AudioClipLoadType.DecompressOnLoad)
+                {
+                    settings.compressionFormat = AudioCompressionFormat.PCM;
+                    settings.loadType = AudioClipLoadType.DecompressOnLoad;
+                    settings.preloadAudioData = true;
+                    importer.defaultSampleSettings = settings;
+                    importer.SaveAndReimport();
+                }
+            }
         }
 
         // 把鸦鸦的序列和音效写入场景，再让四个特效图层共享一份材质。
@@ -87,6 +109,7 @@ namespace RevGame.Editor
         {
             view.Effects.YayaCastSequences = YayaCastArt.Select(name => LoadDuelEffectSequence(YayaPrefix, "Cast", name)).ToArray();
             view.Effects.YayaImpactSequences = ImpactArt.Select(name => LoadDuelEffectSequence(YayaPrefix, "Hit", name)).ToArray();
+            ConfigureSpellAudio();
             view.Effects.YayaCastSounds = YayaCastAudio.Select(LoadYayaDuelAudio).ToArray();
             view.Effects.YayaImpactSounds = YayaImpactAudio.Select(LoadYayaDuelAudio).ToArray();
             Material material = GetDuelEffectMaterial(YayaDuelShader, YayaDuelMaterial);

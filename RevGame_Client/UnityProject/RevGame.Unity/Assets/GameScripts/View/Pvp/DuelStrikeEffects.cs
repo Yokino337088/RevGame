@@ -22,7 +22,7 @@ namespace RevGame.View
         public FrameSequence[] YayaImpactSequences;
         // 鸦鸦每段普攻和每种法术的起手短音效，按动作顺序排列。
         public AudioClip[] YayaCastSounds;
-        // 两席共用的三种命中音色，按普攻、技能和大招排列。
+        // 两席共用五种命中声，前三槽沿用普攻、鸦袭和鸦宴，后两槽分别是横扫和引爆。
         public AudioClip[] YayaImpactSounds;
         // 场景唯一的二维声源。退出场景即释放，音量读取 Revolution 门面。
         public AudioSource Speaker;
@@ -82,6 +82,8 @@ namespace RevGame.View
         private int _kickStages;
         /// <summary>读取当前冲击音效遮罩适用检查，由所属对象在状态变化时更新。</summary>
         internal int ImpactSoundMaskForCheck { get; private set; }
+        // 实际提交的五个命中音槽位，区分掠羽普通命中和引爆。
+        internal int HitClipsForCheck { get; private set; }
 #endif
 
         // 单个表现事件的播放参数，值类型随图层复用。
@@ -169,7 +171,8 @@ namespace RevGame.View
             {
                 CastKick(seat, action, facing, position, reach);
             }
-            bool audible = Play(YayaCastSounds[action - 1], .57f);
+            // 法术起手给命中瞬态留余量，空挥也能听到出招。
+            bool audible = Play(YayaCastSounds[action - 1], DuelRavenGraphic.IsSpell(action) ? .50f : .57f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             int bit = 1 << (action - 1);
             CastMaskForCheck |= bit;
@@ -228,12 +231,16 @@ namespace RevGame.View
             {
                 KickImpact(seat, action, facing, target);
             }
-            bool audible = Play(YayaImpactSounds[tier], tier == 2 ? .93f : tier == 1 ? .84f : .75f);
+            // 只有权威命中才触发撞击。引爆音已包含横扫声，避免同时叠两份低频。
+            int sound = action switch { 4 when detonated => 4, 4 => 3, _ => tier };
+            float gain = sound switch { 0 => .75f, 2 or 4 => .91f, _ => .84f };
+            bool audible = Play(YayaImpactSounds[sound], gain);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             ImpactsForCheck++;
             if (audible)
             {
                 ImpactSoundMaskForCheck |= 1 << tier;
+                HitClipsForCheck |= 1 << sound;
             }
             if (seat == 1)
             {
