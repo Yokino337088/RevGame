@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-22 04:12:25",
+  "buildTime": "2026-12-22 06:36:30",
   "integrityVersion": 1,
   "mainSha256": "9cd4562b9b151c0f782ee8d54bfce9d7ff9a1a32c4ef562df3df2f8eb8874602",
   "mainManifestSha256": "3dfa47ca0df744adeb82b890454988ede667a25ac6f145b4315b61f29e9a45c7",
@@ -882,6 +882,6 @@
       "manifestSha256": "d324bfe09f2f6c02920b510ce11cef730823201223ab213b262759319fdf0865"
     }
   ],
-  "revGameResourceInput": "7e7a78c9717bad8f49b06194b3b7de052d9b288440110a839f7c09ad4ce86c4f",
+  "revGameResourceInput": "dab564f950a0aa12ec9a98a6a056b0029b988f6908bb84e4b5f7ad7346b25f0a",
   "revGameGeneratedSha256": "d88bf527f65b6667fdc3f12d515e120baa29ff98fdbc99cb455d78db07f54504"
 }
