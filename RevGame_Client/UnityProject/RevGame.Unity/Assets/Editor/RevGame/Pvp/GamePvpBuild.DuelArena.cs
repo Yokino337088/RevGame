@@ -54,8 +54,6 @@ namespace RevGame.Editor
         private static Image BuildDuelBackdrop(RectTransform parent)
         {
             RectTransform rect = Rect(DuelBackdropName, parent, .5f, .425f, .5f, .425f);
-            rect.pivot = new Vector2(.5f, .225f);
-            rect.sizeDelta = new Vector2(2684, 1300);
             rect.anchoredPosition = new Vector2(0, -172);
             Image backdrop = rect.gameObject.AddComponent<Image>();
             ApplyDuelBackdrop(backdrop);

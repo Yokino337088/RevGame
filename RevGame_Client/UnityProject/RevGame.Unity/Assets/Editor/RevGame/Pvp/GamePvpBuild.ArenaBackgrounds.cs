@@ -66,6 +66,9 @@ namespace RevGame.Editor
         private static void ApplyDuelBackdrop(Image image)
         {
             image.gameObject.name = DuelBackdropName;
+            // 编辑器中也按飞瀑广场的站立线预览，运行时由镜头适配实际视口。
+            image.rectTransform.pivot = new Vector2(.5f, RevGame.View.DuelCameraRig.FloorRatio);
+            image.rectTransform.sizeDelta = new Vector2(2667, 1330);
             image.sprite = LoadArcadeSprite("SunlitTownArena");
             // 原画由 Image 传入共享材质。Shader 只扭动天空区，擂台边缘和判定坐标保持一致。
             image.material = AssetDatabase.LoadAssetAtPath<Material>(DuelMaterials + "/BoxingRingBackdrop.mat");

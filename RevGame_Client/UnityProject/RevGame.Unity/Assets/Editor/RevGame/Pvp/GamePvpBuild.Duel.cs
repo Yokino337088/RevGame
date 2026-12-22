@@ -123,6 +123,12 @@ namespace RevGame.Editor
                 {
                     string path = AssetDatabase.GUIDToAssetPath(guid);
                     var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                // 全景在横向跟随时需要覆盖整个擂台，保留细小的屋瓦和石栏纹理。
+                if (path == ArcadeArt + "SunlitTownArena.png" && importer.maxTextureSize != 4096)
+                {
+                    importer.maxTextureSize = 4096;
+                    importer.SaveAndReimport();
+                }
                     bool fighter = path.StartsWith(YayaArt, StringComparison.Ordinal) && YayaPoseFolders.Contains(path.Split('/')[^2]);
                     bool changeCompression = fighter && importer.textureCompression != TextureImporterCompression.Uncompressed;
                     if (changeCompression)

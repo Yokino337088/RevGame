@@ -15,7 +15,11 @@ namespace RevGame.View
         public DuelArenaFxGraphic LeftWard, RightWard;
 
         // 全景里两根晶柱中心的横向归一化间距，属于美术定位。
-        private const float PillarSpan = .654f;
+        private const float PillarSpan = .658f;
+        // 广场靠近罗盘的站立线距原画底边四分之一，角色脚底低于自身中心 172 个设计像素。
+        public const float FloorRatio = .25f;
+        // 背景和角色共用同一舞台偏移，避免改变战斗坐标。
+        private float _stageY;
         // 结界扫亮、扩散和回落共占用的表现秒数。
         private const float WardSeconds = .58f;
         // 相机中心是相对舞台原点的设计像素；速度状态由 SmoothDamp 连续积累。
@@ -124,7 +128,7 @@ namespace RevGame.View
                 shake = Mathf.Cos(phase * Mathf.PI * 4) * decay * decay * _impactForce;
                 _impactAge += seconds;
             }
-            var position = new Vector2(-_center * _scale + shake, -shake * .24f);
+            var position = new Vector2(-_center * _scale + shake, _stageY - shake * .24f);
             if (Fighters.anchoredPosition != position)
             {
                 Fighters.anchoredPosition = position;
@@ -146,14 +150,16 @@ namespace RevGame.View
             _scrollLimit = Mathf.Max(0, (artWidth - (viewport.x + 40) / _scale) * .5f);
             Fighters.localScale = new Vector3(_scale, _scale, 1);
             RectTransform art = Backdrop.rectTransform;
-            const float ground = .225f;
             const float artFloor = -172f;
-            float anchorY = viewport.y * Fighters.pivot.y;
+            // 横屏以四分之一屏高为脚底基准。超宽屏避免抬高舞台，震屏时上下各留出余量。
+            _stageY = Mathf.Min(0, viewport.y * (FloorRatio - Fighters.pivot.y) - artFloor * _scale);
+            float anchorY = viewport.y * Fighters.pivot.y + _stageY;
             float bottom = (anchorY + 22) / _scale + artFloor;
             float top = (viewport.y - anchorY + 22) / _scale - artFloor;
             Rect source = sprite.rect;
+            art.pivot = new Vector2(.5f, FloorRatio);
             art.sizeDelta = new Vector2(artWidth, Mathf.Max(artWidth * source.height / source.width,
-                Mathf.Max(bottom / ground, top / (1 - ground))));
+                Mathf.Max(bottom / FloorRatio, top / (1 - FloorRatio))));
             art.anchoredPosition = new Vector2(0, artFloor);
         }
 
