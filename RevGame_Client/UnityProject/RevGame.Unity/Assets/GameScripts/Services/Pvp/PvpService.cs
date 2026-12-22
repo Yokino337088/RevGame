@@ -148,6 +148,10 @@ namespace RevGame.Pvp
         private int _pendingSequence;
         /// <summary>跟踪对战会话的恢复中服务端是否成立。</summary>
         private bool _recoveringServer;
+        /// <summary>普通服务器掉线后的重试次数，手动连接或权威恢复成功时归零。</summary>
+        public int ServerRetryCount { get; private set; }
+        /// <summary>下一次重连的单调时刻，负数表示未安排。决斗由自己的恢复窗口负责。</summary>
+        private double _retryAt = -1;
         // 增量先到或本地缺少前序时，在当前 RPC 完成后请求一份完整棋谱。
         private bool _needsServerSync;
         /// <summary>权威字段缺失时禁止操作，直到合法完整快照恢复。</summary>
@@ -216,7 +220,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>服务器握手开始到取得权威回包之间为真，与已连通后的普通请求分开。</summary>
-        private bool ServerHandshakePending => Mode == PvpConnectionMode.Server && !_leaving &&
+        public bool ServerHandshakePending => Mode == PvpConnectionMode.Server && !_leaving &&
             _server is { Busy: true, Connected: false };
 
         /// <summary>预检并建立连接。同地址的在途握手共享原请求，正式连通仍由 Connected 表示。</summary>
@@ -238,9 +242,20 @@ namespace RevGame.Pvp
                 Revision++;
                 return false;
             }
+            return ConnectServer(endpoint, nickname, host, port, 0);
+        }
+
+        /// <summary>自动重试沿用原身份。清理旧传输后再记录次数，避免失败回调重复排期。</summary>
+        private bool ConnectServer(string endpoint, string nickname, string host, int port, int attempt)
+        {
             FantasyGoTransport connection = PrepareServerConnection(endpoint, nickname);
+            ServerRetryCount = attempt;
+            if (attempt > 0)
+            {
+                Status = $"正在自动重连（{attempt}/8）…";
+            }
             connection.Connect(host, port, Nickname, Config.RulesJson, Config.rookie ? "rookie" : "advanced",
-                _resumeToken, allowNewIdentity: !_recoveringServer);
+                _resumeToken, allowNewIdentity: attempt == 0 && !_recoveringServer);
             return true;
         }
 
@@ -317,6 +332,14 @@ namespace RevGame.Pvp
                 if (ReferenceEquals(connection, _server))
                 {
                     OnNetworkError(reason);
+                    // 只处理已认证传输的错误，棋谱校验失败、房间关闭等业务拒绝不触发自动重试。
+                    if (!_disposed && !_leaving && DuelId.Length == 0 && Mode == PvpConnectionMode.Server &&
+                        !string.IsNullOrEmpty(_resumeToken) && ServerRetryCount < 8)
+                    {
+                        int delay = ServerRetryCount == 0 ? 0 : 1 << Math.Min(3, ServerRetryCount - 1);
+                        _retryAt = _clock.Elapsed.TotalSeconds + delay;
+                        Status = $"网络波动，{delay} 秒后自动重连（{ServerRetryCount + 1}/8）";
+                    }
                 }
             };
             connection.RequestRejected += reason =>
@@ -712,6 +735,8 @@ namespace RevGame.Pvp
             _matchIdentity = (Endpoint, Nickname, Config.RulesJson, Config.rookie ? "rookie" : "advanced", _resumeToken);
             if (newlyConnected)
             {
+                ServerRetryCount = 0;
+                _retryAt = -1;
                 RememberServerAddress();
             }
         }
@@ -1149,6 +1174,13 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            // 在上一帧失败回调完全退栈后创建新连接。主动离场和切换地址优先。
+            if (!_leaving && _retryAt >= 0 && _clock.Elapsed.TotalSeconds >= _retryAt &&
+                !Connected && !ServerHandshakePending && FantasyGoTransport.TryParseEndpoint(Endpoint, out string host, out int port))
+            {
+                ConnectServer(Endpoint, Nickname, host, port, ServerRetryCount + 1);
+                return;
+            }
             _server?.Poll();
             Lan?.Poll();
             PollAnalysis();
@@ -1324,6 +1356,8 @@ namespace RevGame.Pvp
             ClearAnalysis();
             AgentControlsHumanSeat = false;
             IsComputerGame = false;
+            _retryAt = -1;
+            ServerRetryCount = 0;
             FantasyGoTransport previousServer = _server;
             _server = null;
             previousServer?.Dispose();

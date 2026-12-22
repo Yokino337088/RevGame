@@ -2,7 +2,8 @@
 
 import ipaddress
 import os
-from pathlib import Path
+import re
+import threading
 import secrets
 import signal
 import socket
@@ -64,33 +65,46 @@ def verify_route(endpoint):
     raise SystemExit("固定入口双向 UDP 验证超时。请核对分配地址、Agent、UDP 映射和 Proxy Protocol。")
 
 
-def wait_for_gate(server, log):
-    """等待五个场景和外网 KCP 监听均就绪，避免仅凭进程存活宣布开服。"""
+def relay_console(stream, ready):
+    """持续排空标准输出与错误，识别就绪标记，并隔离玩家文本与 Actions 控制指令。"""
+    scenes = listening = False
+    for line in stream:
+        scenes |= "Startup Complete SceneCount:5" in line
+        listening |= f"Outer KCPServer Listen 0.0.0.0:{GATE_PORT}" in line
+        # 昵称等不可信文本不能触发工作流命令；屏蔽恢复凭据和常见密钥字段。
+        text = re.sub(r"(?i)[0-9a-f]{64,}", "[已遮盖]", line.rstrip())
+        text = re.sub(r"(?i)(token|secret_key|password|authorization)\s*[:=].*", r"\1=[已遮盖]", text)
+        print("[服务端] " + text.replace("##[", "# #[").replace("::", ": :"), flush=True)
+        if scenes and listening and not ready.is_set():
+            ready.set()
+
+
+def wait_for_gate(server, ready):
+    """等待读日志线程确认五个场景及 Gate 端口，退出时及时报告错误。"""
     for _ in range(60):
         if server.poll() is not None:
             raise SystemExit(f"服务端启动时退出，退出码 {server.returncode}")
-        output = log.read_text(errors="replace")
-        if "Startup Complete SceneCount:5" in output and (
-            f"Outer KCPServer Listen 0.0.0.0:{GATE_PORT}" in output
-        ):
+        if ready.wait(1):
             return
-        time.sleep(1)
     raise SystemExit("Fantasy 五个场景或 KCP 监听未在 60 秒内就绪。")
 
 
 def serve(endpoint, minutes):
     """实时打印地址并监控服务端，限时结束或取消时先停止游戏进程。"""
-    log = Path(os.environ["RUNNER_TEMP"]) / "revgame-server.log"
-    with log.open("w") as output:
-        server = subprocess.Popen(
-            ["./Main", "--m", "Release", "--pid", "1"],
-            cwd=".linux-server",
-            env={**os.environ, "REVGAME_PUBLIC_HOST": endpoint[0]},
-            stdout=output,
-            stderr=subprocess.STDOUT,
-        )
+    ready = threading.Event()
+    with subprocess.Popen(
+        ["./Main", "--m", "Release", "--pid", "1"],
+        cwd=".linux-server",
+        env={**os.environ, "REVGAME_PUBLIC_HOST": endpoint[0]},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+    ) as server:
+        reader = threading.Thread(target=relay_console, args=(server.stdout, ready), daemon=True)
+        reader.start()
         try:
-            wait_for_gate(server, log)
+            wait_for_gate(server, ready)
             check_agent()
             address = f"{endpoint[0]}:{endpoint[1]}"
             print(f"::notice::玩家连接地址 {address}，本轮测试 {minutes} 分钟")
@@ -113,6 +127,8 @@ def serve(endpoint, minutes):
                 except subprocess.TimeoutExpired:
                     server.kill()
                     server.wait()
+            # 尾部断线和异常信息写完后再关闭管道。
+            reader.join(timeout=2)
 
 
 def cancel(signum, frame):

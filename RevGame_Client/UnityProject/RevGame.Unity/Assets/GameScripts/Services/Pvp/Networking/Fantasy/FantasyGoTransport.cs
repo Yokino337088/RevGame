@@ -18,10 +18,16 @@ namespace RevGame.Pvp.Networking
     {
         /// <summary>登录握手使用围棋规则核心的协议版本，双方按同一份编码交换命令。</summary>
         public const string ProtocolVersion = GoCore.MatchProtocolVersion;
-        /// <summary>单次对战请求等待回应的上限，单位为秒。</summary>
+        /// <summary>握手等待回应的上限，单位为秒。</summary>
         private const float RequestTimeoutSeconds = 6f;
         /// <summary>保持对战身份有效的心跳间隔，单位为秒。</summary>
         private const float HeartbeatIntervalSeconds = 2f;
+        /// <summary>主链持续无响应的容忍时间，单位为秒。</summary>
+        private const float SilenceLimit = 15f;
+        /// <summary>最近一次主链回包时刻，辅链不能掩盖主链故障。</summary>
+        private float _lastReply;
+        /// <summary>限制未完成的探测数，避免断网期间堆积 RPC。</summary>
+        private int _pendingPings;
         /// <summary>运行时消息分发所对应的已启用传输实例。</summary>
         internal static FantasyGoTransport Active;
         /// <summary>当前已建立的 Fantasy 对战连接，由传输实例统一断开。</summary>
@@ -270,7 +276,8 @@ namespace RevGame.Pvp.Networking
                 ResumeToken = response.Token;
                 Busy = false;
                 Connected = true;
-                _heartbeatAt = Time.realtimeSinceStartup + HeartbeatIntervalSeconds;
+                _lastReply = Time.realtimeSinceStartup;
+                _heartbeatAt = _lastReply + HeartbeatIntervalSeconds;
                 Receive(response.State, confirmsMembership: true);
             }
             catch (Exception exception)
@@ -339,8 +346,6 @@ namespace RevGame.Pvp.Networking
         private bool _probeFailed;
         // 换网登录尚未拿到同房回复，禁止发送新输入。
         internal bool SwitchingRoute { get; private set; }
-        // 只有可丢弃的常规心跳允许被已验证的新连接抢占，退房等业务请求仍等待结果。
-        private bool _heartbeatPending;
         // 候选网关支持同房接续时才发送扩展握手，旧服务器继续普通恢复。
         private bool _continuousProbe;
         // 普通恢复需要业务重新提交就绪，交接成功的下一次轮询取走一次。
@@ -391,10 +396,10 @@ namespace RevGame.Pvp.Networking
                     _probing = true;
                     ProbeRoute(++_candidateId, port, after).Coroutine();
                 }
-                else if (port > 0 && _verified != null && !_verified.IsDisposed && (!Busy || _heartbeatPending))
+                else if (port > 0 && _verified != null && !_verified.IsDisposed && !Busy)
                 {
                     // 先撤销旧回调，再使用同一个身份恢复。禁止第二次提交旧座位点按。
-                    _heartbeatPending = false;
+                    _pendingPings = 0;
                     SwitchingRoute = Busy = true;
                     _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
                     ++_generation;
@@ -513,7 +518,7 @@ namespace RevGame.Pvp.Networking
             _routes = null;
             SwitchingRoute = _routeUnsupported = false;
             RouteKind = -1;
-            _heartbeatPending = _continuousProbe = RequireRouteReady = false;
+            _continuousProbe = RequireRouteReady = false;
             ContinuousChanges = RouteChanges = 0;
         }
 
@@ -658,6 +663,7 @@ namespace RevGame.Pvp.Networking
                     else if (response.ErrorCode == 0)
                     {
                         _primaryAt = Time.realtimeSinceStartupAsDouble;
+                        _lastReply = Time.realtimeSinceStartup;
                         if ((request.operation == DuelAuthority.Ready || request.operation == DuelAuthority.Resume) && response.Reason?.Length == 64)
                         {
                             _readTicket = response.Reason;
@@ -733,8 +739,8 @@ namespace RevGame.Pvp.Networking
                 return;
             }
             Busy = true;
-            _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
-            _heartbeatPending = operation == 6;
+            // 业务不能无限挂起，超时后通过重连同步权威结果，禁止自动重发落子。
+            _deadline = Time.realtimeSinceStartup + SilenceLimit;
             RequestAsync(operation, command, _generation, localRating).Coroutine();
         }
 
@@ -758,10 +764,46 @@ namespace RevGame.Pvp.Networking
                 Fail(_generation, "对战服务器回应超时。可返回大厅或重连；其它游戏功能不受影响。");
                 return;
             }
-            if (Connected && !Busy && now >= _heartbeatAt)
+            // 隔离验收没有真实 Socket。换路期间也要等待新握手完成。
+            if (!Connected || SwitchingRoute || _session == null)
             {
-                _heartbeatAt = now + HeartbeatIntervalSeconds;
-                StartRequest(6, null);
+                return;
+            }
+            if (now - _lastReply >= SilenceLimit)
+            {
+                Fail(_generation, "对战主连接连续 15 秒未收到回应。");
+                return;
+            }
+            if (now >= _heartbeatAt && _pendingPings < 3)
+            {
+                // 正常每两秒保活，已有慢心跳时降低探测频率。
+                _heartbeatAt = now + (_pendingPings == 0 ? HeartbeatIntervalSeconds : 4f);
+                _pendingPings++;
+                HeartbeatAsync(_generation).Coroutine();
+            }
+        }
+
+        /// <summary>心跳独立收发。旧连接的心跳不能操作新连接的计数和时钟。</summary>
+        private async FTask HeartbeatAsync(int generation)
+        {
+            try
+            {
+                using var response = await _session.C2G_GoHeartbeatRequest();
+                if (IsCurrent(generation) && response.ErrorCode == 0)
+                {
+                    _lastReply = Time.realtimeSinceStartup;
+                }
+            }
+            catch (Exception)
+            {
+                // 单次失败由下一次探测兜底，持续无响应由 Poll 统一断线。
+            }
+            finally
+            {
+                if (IsCurrent(generation))
+                {
+                    _pendingPings--;
+                }
             }
         }
 
@@ -809,19 +851,13 @@ namespace RevGame.Pvp.Networking
                             state = response.State?.DeepCopy();
                         }
                         break;
-                    case 6:
-                        using (var response = await _session.C2G_GoHeartbeatRequest())
-                        {
-                            code = response.ErrorCode;
-                            reason = response.Reason;
-                        }
-                        break;
                 }
                 // 发出的请求会跨帧；在提交服务端结果前确认当前会话还需要这条回应。
                 if (!IsCurrent(generation))
                 {
                     return;
                 }
+                _lastReply = Time.realtimeSinceStartup;
                 Busy = false;
                 if (state != null)
                 {
@@ -844,6 +880,7 @@ namespace RevGame.Pvp.Networking
             // Fail 先撤销代次，Poll 才能安全销毁底层对象。期间同一引用也不能再交付推送。
             if (!_disposed && _deferredFailure == null && session != null && !session.IsDisposed && _session == session)
             {
+                _lastReply = Time.realtimeSinceStartup;
                 Receive(state);
             }
         }
@@ -933,6 +970,7 @@ namespace RevGame.Pvp.Networking
             _primaryAt = _nextRead = 0;
             ReaderReplies = 0;
             _duelInFlight = 0;
+            _pendingPings = 0;
             ++_generation;
             Connected = false;
             Busy = false;

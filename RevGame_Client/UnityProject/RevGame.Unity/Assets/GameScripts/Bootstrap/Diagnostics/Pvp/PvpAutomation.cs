@@ -383,6 +383,8 @@ namespace RevGame.Pvp
                 ["focused"] = UnityEngine.Application.isFocused, ["background"] = UnityEngine.Application.runInBackground, ["agentStatus"] = service.AgentStatus, ["agentControl"] = service.AgentControlsHumanSeat,
                 ["mode"] = service.Mode.ToString(), ["phase"] = core?.Phase.ToString() ?? "None", ["turn"] = core?.Turn.ToString() ?? "None",
                 ["sequence"] = core?.Sequence ?? 0, ["moveNumber"] = core?.MoveNumber ?? 0, ["stateHash"] = core?.StateHash.ToString() ?? string.Empty,
+                // 复用只读状态接口，排查握手、退避和恢复期间的状态，避免暴露身份凭据。
+                ["serverRetryCount"] = service.ServerRetryCount, ["handshakePending"] = service.ServerHandshakePending,
                 ["positionHash"] = core?.PositionHash.ToString() ?? string.Empty, ["connected"] = service.Connected, ["queued"] = service.Queued,
                 ["status"] = service.Status, ["lastNetworkError"] = service.LastNetworkError, ["transport"] = service.Lan == null ? "Fantasy.KCP" : service.Lan.UsesBridge ? "LAN.WebSocket" : "LAN.UDP", ["mySide"] = service.MySide.ToString(), ["roomId"] = service.RoomId,
                 ["blackName"] = room.BlackName, ["whiteName"] = room.WhiteName, ["blackStones"] = black, ["whiteStones"] = white,

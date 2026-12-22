@@ -144,6 +144,8 @@ public static class GoLobbyComponentSystem
                     // 先解绑旧 Session，再 Dispose，避免其销毁回调进入断线逻辑。
                     flag.Player = null;
                 }
+                // 旧连接先解绑，不会再走断线通知，单独记录接管方便排查网络切换。
+                Log.Info($"[PVP/连接] 事件=新连接接管 旧会话={previous.RuntimeId} 新会话={session.RuntimeId}");
                 previous.Dispose();
             }
         }
@@ -169,7 +171,7 @@ public static class GoLobbyComponentSystem
             self.Players.Add(player.Token, player);
         }
         string identity = string.IsNullOrEmpty(request.ResumeToken) ? "新建" : "恢复连接";
-        Log.Info($"[PVP/连接] 玩家={GoEventLog.PlayerLabel(player)} 事件=握手或恢复成功 身份={identity} 房间={player.Room?.RoomId ?? "无"}");
+        Log.Info($"[PVP/连接] 玩家={GoEventLog.PlayerLabel(player)} 事件=握手或恢复成功 会话={session.RuntimeId} 身份={identity} 房间={player.Room?.RoomId ?? "无"}");
         // 建立玩家和当前连接的双向绑定，并结束断线计时。
         if (!preserve && player.Connection != session)
         {
@@ -660,7 +662,7 @@ public static class GoLobbyComponentSystem
         {
             return;
         }
-        Log.Warning($"[PVP/连接] 玩家={GoEventLog.PlayerLabel(player)} 房间={player.Room?.RoomId ?? "无"} 事件=连接中断/等待重连");
+        Log.Warning($"[PVP/连接] 玩家={GoEventLog.PlayerLabel(player)} 房间={player.Room?.RoomId ?? "无"} 事件=连接中断/等待重连 会话={player.Connection?.RuntimeId}");
         player.InvalidateDuelSeat();
         player.Connection = null;
         // 从现在开始计算重连窗口，排队不跨断线保留。
