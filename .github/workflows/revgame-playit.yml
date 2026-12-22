@@ -1,0 +1,105 @@
+name: RevGame 临时公网联机测试服务器
+run-name: ${{ github.event_name == 'push' && '预构建 Linux 联机服务端' || format('Playit 联机测试 · {0} 分钟', inputs.minutes) }}
+
+on:
+  # 只在服务端及共享规则变化时预热，推送不会开放公网。
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/revgame-playit.yml'
+      - 'RevGame_Server/RevGame.Server/Server/**'
+      - 'RevGame_Client/RevGameCore/**'
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core/**'
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 联机测试时长（分钟）
+        type: choice
+        required: true
+        default: '60'
+        options: ['15', '30', '60', '120', '180', '240', '300']
+
+permissions:
+  contents: read
+
+# 同一个 Agent 只交给一台测试机，预构建不会打断已经开始的对局。
+concurrency:
+  group: revgame-playit-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  server:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      # 只检出构建依赖与启动工具，避免拉取美术、Unity 资源包和历史版本。
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            RevGame_Server/RevGame.Server/Server
+            RevGame_Client/RevGameCore
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel
+
+      - name: 按构建输入计算 Linux 缓存版本
+        id: version
+        shell: bash
+        run: |
+          # 使用目录树对象 ID，新增和删除文件也会使旧缓存失效。
+          rules=RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
+          digest=$(git rev-parse HEAD:RevGame_Server/RevGame.Server/Server HEAD:RevGame_Client/RevGameCore \
+            "HEAD:$rules/Core" "HEAD:$rules/Duel" HEAD:.github/workflows/revgame-playit.yml | sha256sum)
+          echo "key=revgame-linux-x64-${digest%% *}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v4
+        id: bundle
+        with:
+          path: .linux-server
+          key: ${{ steps.version.outputs.key }}
+
+      - uses: actions/setup-dotnet@v5
+        if: steps.bundle.outputs.cache-hit != 'true'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 缓存缺失时构建自包含服务端和原生决斗库
+        if: steps.bundle.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # 与正式版保持相同的热更程序集和运行时布局。
+          dotnet publish RevGame_Server/RevGame.Server/Server/Main/Main.csproj \
+            -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=false \
+            -p:PublishTrimmed=false -o "$PWD/.linux-server"
+          native="$RUNNER_TEMP/revgame-core"
+          cmake -S RevGame_Client/RevGameCore -B "$native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$native" --parallel
+          ctest --test-dir "$native" --output-on-failure --no-tests=error
+          cp "$native/libRevGameCore.so" .linux-server/
+
+      - name: 核对 Linux 启动文件和部署依赖
+        shell: bash
+        run: |
+          cd .linux-server
+          test -x Main
+          for file in Fantasy.config Hotfix.dll Hotfix.pdb libcoreclr.so libRevGameCore.so; do
+            test -s "$file"
+          done
+
+      # 开服之前保存纯程序，缓存里不包含密钥、对局数据和运行日志。
+      - uses: actions/cache/save@v4
+        if: steps.bundle.outputs.cache-hit != 'true'
+        with:
+          path: .linux-server
+          key: ${{ steps.version.outputs.key }}
+
+      - name: 验证固定公网 UDP 映射，启动限时测试并显示玩家地址
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SECRET_KEY: ${{ secrets.PLAYIT_SECRET_KEY }}
+          PLAYIT_ENDPOINT: ${{ vars.PLAYIT_ENDPOINT }}
+          TEST_MINUTES: ${{ inputs.minutes }}
+        run: python3 -u .github/scripts/revgame_playit.py
