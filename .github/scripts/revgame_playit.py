@@ -122,7 +122,8 @@ def cancel(signum, frame):
 
 def main():
     """只向 Docker 传入 Agent 密钥，游戏进程和缓存都不接触该密钥。"""
-    endpoint = read_endpoint()
+    # 首次绑定时 Playit 要求 Agent 先上线，创建隧道后才能取得固定地址。
+    endpoint = read_endpoint() if os.environ.get("PLAYIT_ENDPOINT", "").strip() else None
     minutes = int(os.environ["TEST_MINUTES"])
     if not 1 <= minutes <= 300:
         raise SystemExit("测试时长必须在 1 到 300 分钟之间。")
@@ -138,6 +139,14 @@ def main():
             env={**os.environ, "SECRET_KEY": key},
             check=True,
         )
+        if endpoint is None:
+            # 仓库变量在排队时确定，本次只保留绑定窗口，下次运行才开放游戏服务。
+            print("::notice::首次绑定模式，容器已启动。请在 Playit 确认上线并创建 UDP 隧道，"
+                  "保存 PLAYIT_ENDPOINT 后取消本次运行并重新开服。最多等待 10 分钟。")
+            for _ in range(60):
+                check_agent()
+                time.sleep(10)
+            return
         verify_route(endpoint)
         serve(endpoint, minutes)
     finally:
