@@ -356,7 +356,7 @@ namespace RevGame.View
             _hasPainted = false;
         }
 
-        // 攻击按逻辑年龄插值。待机换图复用姿态过渡层，首尾同样处理。
+        // 攻击按逻辑年龄插值。待机直接显示美术过渡帧，避免每次换图时两层同时变透明。
         private void PaintSpriteFrame(int action, int age, float frameFraction, int jumpSpriteIndex)
         {
             if (_playingFrames == null || _playingFrames.Length == 0)
@@ -384,14 +384,6 @@ namespace RevGame.View
             Sprite frame = _playingFrames[index];
             if (_image.sprite != frame)
             {
-                if (_playingPose == Pose.Idle && !_outgoingImage.enabled && _hasPainted &&
-                    idleFrameEndSeconds != null && idleFrameEndSeconds.Length == _playingFrames.Length)
-                {
-                    // 只在换图时启动短过渡。眨眼保留清晰的闭眼帧，跨周回时让发梢和表情自然接回。
-                    float start = index == 0 ? 0 : idleFrameEndSeconds[index - 1];
-                    BeginPoseFade(Pose.Idle);
-                    _fadeSeconds = Mathf.Clamp((idleFrameEndSeconds[index] - start) * .4f, .02f, .075f);
-                }
                 _image.sprite = frame;
             }
         }

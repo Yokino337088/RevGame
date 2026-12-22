@@ -119,6 +119,13 @@ namespace RevGame.Editor
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                // 角色细线和眼睛保留原色与透明度，特效继续沿用各自的导入策略。
+                bool fighter = path.StartsWith(YayaArt, StringComparison.Ordinal) && YayaPoseFolders.Contains(path.Split('/')[^2]);
+                if (fighter && importer.textureCompression != TextureImporterCompression.Uncompressed)
+                {
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                }
                 if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled ||
                     importer.npotScale != TextureImporterNPOTScale.None)
                 {

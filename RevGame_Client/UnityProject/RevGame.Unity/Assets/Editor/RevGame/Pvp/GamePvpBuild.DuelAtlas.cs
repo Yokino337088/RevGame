@@ -86,11 +86,12 @@ namespace RevGame.Editor
         // 核对鸦鸦切片的画布、轴心和内置归属，每个姿态记录一份动画结果。
         private static void ValidateDuelRoleClips(Sprite[][] sequences, List<DuelAnimationSequenceResult> groups)
         {
-            Vector2 size = sequences[0][0].rect.size;
             float pixelsPerUnit = sequences[0][0].pixelsPerUnit;
             for (int i = 0; i < DuelPoses.Length; i++)
             {
                 string pose = DuelPoses[i];
+                // 高清待机和受击从拍板稿重新采样。UGUI 按相同方形区域显示，两种分辨率共用中心轴。
+                Vector2 size = Vector2.one * (pose == "Idle" || pose == "Hit" ? 640 : 400);
                 Sprite[] frames = sequences[i];
                 for (int frame = 0; frame < frames.Length; frame++)
                 {
@@ -101,6 +102,7 @@ namespace RevGame.Editor
                         sprite.rect.size != size || sprite.pivot != size * .5f || !Mathf.Approximately(sprite.pixelsPerUnit, pixelsPerUnit) ||
                         importer == null || importer.textureType != TextureImporterType.Sprite ||
                         importer.spriteImportMode != SpriteImportMode.Single || importer.mipmapEnabled ||
+                        importer.textureCompression != TextureImporterCompression.Uncompressed ||
                         !string.IsNullOrEmpty(AssetDatabase.GetImplicitAssetBundleName(path)))
                     {
                         throw new InvalidOperationException("决斗切片的顺序、画布、轴心或归属异常：" + path);
@@ -295,15 +297,17 @@ namespace RevGame.Editor
             importer.SetPlatformSettings(new TextureImporterPlatformSettings
             {
                 name = "DefaultTexturePlatform", maxTextureSize = DuelFighterAtlasPageSize,
-                textureCompression = TextureImporterCompression.Compressed
+                textureCompression = TextureImporterCompression.Uncompressed
             });
             importer.SetPlatformSettings(new TextureImporterPlatformSettings
             {
-                name = "Standalone", overridden = true, maxTextureSize = DuelFighterAtlasPageSize, format = TextureImporterFormat.DXT5
+                name = "Standalone", overridden = true, maxTextureSize = DuelFighterAtlasPageSize,
+                textureCompression = TextureImporterCompression.Uncompressed, format = TextureImporterFormat.RGBA32
             });
             importer.SetPlatformSettings(new TextureImporterPlatformSettings
             {
-                name = "Android", overridden = true, maxTextureSize = DuelFighterAtlasPageSize, format = TextureImporterFormat.ETC2_RGBA8
+                name = "Android", overridden = true, maxTextureSize = DuelFighterAtlasPageSize,
+                textureCompression = TextureImporterCompression.Uncompressed, format = TextureImporterFormat.RGBA32
             });
             if (before != EditorJsonUtility.ToJson(importer))
             {
@@ -338,7 +342,11 @@ namespace RevGame.Editor
                     {
                         throw new InvalidOperationException("决斗图集出现未预期的切片或缺失纹理：" + name);
                     }
-                    pages.Add(sprite.texture.GetInstanceID());
+                    // 以实际打出的页格式验收，防止平台覆盖重新启用块压缩。
+                    if (pages.Add(sprite.texture.GetInstanceID()) && sprite.texture.format != TextureFormat.RGBA32)
+                    {
+                        throw new InvalidOperationException("决斗角色图集需要 RGBA32，实际为 " + sprite.texture.format);
+                    }
                 }
                 if (names.Count != 0 || pages.Count == 0)
                 {
