@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1390456216
+CRC: 844093931
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 70768b086dfa036b1eb895f4e9f9dedd
+    Hash: 431b39199bf6c20bcf470f00e5bf35c8
   TypeTreeHash:
     serializedVersion: 2
     Hash: 56a637723aeeccef25ec17f8f4f78a7b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 70768b086dfa036b1eb895f4e9f9dedd
+    Hash: 431b39199bf6c20bcf470f00e5bf35c8
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -75,10 +75,10 @@ Assets:
 - Assets/GameRes/Material/UI/EndlessPortalBackdrop.mat
 - Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesscardarrow
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlessmenu
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pieceframes
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesscardarrow
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlessmenu
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pieceframes
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards

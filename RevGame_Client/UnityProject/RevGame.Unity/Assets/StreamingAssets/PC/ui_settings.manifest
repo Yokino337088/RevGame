@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3652220177
+CRC: 2260158740
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: bb600171ced074f4b32e613f9f077584
+    Hash: 1890a70175b90aeffc2a2257ec4afd47
   TypeTreeHash:
     serializedVersion: 2
     Hash: 14fae2dbea18a69f439c881db68876ab
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: bb600171ced074f4b32e613f9f077584
+    Hash: 1890a70175b90aeffc2a2257ec4afd47
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -68,5 +68,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

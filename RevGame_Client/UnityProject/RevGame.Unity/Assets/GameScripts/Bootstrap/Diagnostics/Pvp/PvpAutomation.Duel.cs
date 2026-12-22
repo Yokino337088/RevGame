@@ -171,6 +171,9 @@ namespace RevGame.Pvp
                     ["airborne"] = state.FirstY > 0, ["firstY"] = state.FirstY,
                     ["bothPlaying"] = view != null && view.FirstAnimator.IsPlaying && view.SecondAnimator.IsPlaying,
                     ["bothAnimated"] = view != null && view.FirstAnimator.HasSpriteMotion && view.SecondAnimator.HasSpriteMotion,
+                    // 配合当前贴图和硬直读数判断两席是否真的播放过受击序列。
+                    ["firstHitAnimated"] = view != null && view.FirstAnimator.HitSpriteMotion,
+                    ["secondHitAnimated"] = view != null && view.SecondAnimator.HitSpriteMotion,
                     ["fightersPacked"] = view != null && view.First.sprite != null && view.Second.sprite != null &&
                         view.First.sprite.packed && view.Second.sprite.packed,
                     ["fightersMatchSeats"] = view != null && view.First.sprite != null && view.Second.sprite != null &&
@@ -200,7 +203,7 @@ namespace RevGame.Pvp
                     ["inputFeedback"] = view != null && view.HudPanel != null ? view.HudPanel.InputFeedback.text : "",
                     ["legacyAnimationWriting"] = view != null && (view.FirstAnimator.GetComponent<Animation>().enabled ||
                         view.SecondAnimator.GetComponent<Animation>().enabled),
-                    ["firstOptions"] = state.FirstOptions, ["secondStun"] = state.SecondStun,
+                    ["firstOptions"] = state.FirstOptions, ["firstStun"] = state.FirstStun, ["secondStun"] = state.SecondStun,
                     ["cameraZoom"] = view != null ? view.CameraRig.Fighters.localScale.x : 0,
                     ["cameraPan"] = view != null ? view.CameraRig.Fighters.anchoredPosition.x : 0,
                     ["castMask"] = view != null ? view.Effects.CastMaskForCheck : 0,

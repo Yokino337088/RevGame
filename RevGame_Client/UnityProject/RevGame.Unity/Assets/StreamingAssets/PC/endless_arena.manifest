@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3666596621
+CRC: 2441973884
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5cd3097e907733a986c654b80a5c0c5f
+    Hash: b1939af786998cc7846686d1423678a1
   TypeTreeHash:
     serializedVersion: 2
     Hash: e18a7dde05386816e61d9f807072c959
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5cd3097e907733a986c654b80a5c0c5f
+    Hash: b1939af786998cc7846686d1423678a1
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -72,8 +72,8 @@ Assets:
 - Assets/GameRes/Endless/Backdrop/EndlessShoalCrest.png
 - Assets/GameRes/Material/Endless/EndlessCardUpgrade.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesshearteye
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_endlesshearteye
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_board
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

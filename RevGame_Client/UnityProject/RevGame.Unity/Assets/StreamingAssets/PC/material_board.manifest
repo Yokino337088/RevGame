@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2398512687
+CRC: 2945752380
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 87444f34bd55c507bdcbd7de6773b898
+    Hash: 9aaa6d74f6d00fd57b8a03b4aee033cb
   TypeTreeHash:
     serializedVersion: 2
     Hash: 5e762ccb57c4caaabbb5a4199ac82c23
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 87444f34bd55c507bdcbd7de6773b898
+    Hash: 9aaa6d74f6d00fd57b8a03b4aee033cb
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -22,4 +22,4 @@ Assets:
 - Assets/GameRes/Material/Board/PlacementMagic.mat
 - Assets/GameRes/Material/Board/BackgroundDepthMask.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

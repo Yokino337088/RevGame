@@ -85,6 +85,8 @@ namespace RevGame.View
         private float _idleResumeSeconds;
         // 同一招式可连续出现。用逻辑起始帧识别每一次，而不是只看招式编号。
         private int _attackStart = -1;
+        // 上一次绘制的生命。连续受击仍在 Hit 状态时，确认的新扣血会重播反应。
+        private int _paintedHealth;
         // 跑步和专门配置的待机循环，其余片段播到最后一张时保持该姿势。
         private bool _loop;
         // 只读播放检查，供验收判断片段确实在运行。
@@ -117,6 +119,8 @@ namespace RevGame.View
         public bool RunSpriteMotion => (_animatedPoses & (1 << (int)Pose.Run)) != 0;
         // 任一权威招式片段是否实际换图。
         public bool AttackSpriteMotion => (_animatedPoses & ((7 << (int)Pose.Attack1) | (7 << (int)Pose.Attack4))) != 0;
+        // 两张不同的受击图曾实际可见，供决斗状态快照检查。
+        internal bool HitSpriteMotion => (_animatedPoses & (1 << (int)Pose.Hit)) != 0;
         // 最近观察到的招式起始逻辑帧。
         internal int LastObservedAttackStart => _lastObservedAttackStart;
         // 验收读取该招式的实际换帧次数。
@@ -201,7 +205,7 @@ namespace RevGame.View
             _machine.ChangeState(Pose.Idle, "场景就绪");
         }
 
-        // 按生命、招式、离地和移动确定表现姿态。没有状态变化时继续原片段。
+        // 按生命、招式、离地和移动确定表现姿态。短硬直结束后，只在站定时补完受击收势。
         public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction, int jumpSpriteIndex = -1)
         {
             Pose next = health == 0 ? Pose.Down : stun > 0 ? Pose.Hit : action switch
@@ -214,6 +218,12 @@ namespace RevGame.View
                 6 => Pose.Attack6,
                 _ => altitude > 0 ? Pose.Jump : moving ? Pose.Run : Pose.Idle
             };
+            if (next == Pose.Idle && _playingPose == Pose.Hit && _sampleRate > 0 &&
+                _playingFrames != null && _poseSeconds * _sampleRate < _playingFrames.Length)
+            {
+                // 补完美术帧不占用逻辑硬直。攻击、移动、跳跃和倒地依然按快照立即切换。
+                next = Pose.Hit;
+            }
             int attackStart = action != 0 && health > 0 && stun == 0 ? frame - age : -1;
             if (_machine.CurrentStateType != next)
             {
@@ -224,7 +234,13 @@ namespace RevGame.View
                 // 连续普攻可能在同一逻辑帧结束旧招并开始新招，状态没有机会经过 Idle。
                 PlayPose(next, next.ToString());
             }
+            else if (next == Pose.Hit && stun > 0 && _hasPainted && health < _paintedHealth)
+            {
+                // 新命中可能发生在上一段硬直内，直接显示新反应的首帧。
+                PlayPose(Pose.Hit, nameof(Pose.Hit));
+            }
             _attackStart = attackStart;
+            _paintedHealth = health;
             _machine.UpdateState(Time.unscaledDeltaTime);
             PaintSpriteFrame(attackStart >= 0 ? action : 0, age, frameFraction, jumpSpriteIndex);
             PaintPoseFade();
@@ -270,6 +286,12 @@ namespace RevGame.View
         // 只在权威姿态或动作实例切换时采样旧画面。过渡中再次切换，沿用当时更清楚的图层。
         private void BeginPoseFade(Pose destination)
         {
+            if (destination == Pose.Hit)
+            {
+                // 命中首帧必须立即可见，收掉可能还在播放的旧姿态淡出层。
+                FinishPoseFade();
+                return;
+            }
             if (!_hasPainted || _image.sprite == null)
             {
                 return;
@@ -283,8 +305,8 @@ namespace RevGame.View
                 _outgoingFacing = _paintedFacing;
             }
             _outgoingStartAlpha = Mathf.Max(incoming, outgoing);
-            // 动作与受击用短过渡，较长的待机过渡只影响贴图透明度。
-            _fadeSeconds = destination switch
+            // 受击离场时缩短叠影，避免抱臂收势或中途打断拖到下一动作。
+            _fadeSeconds = _playingPose == Pose.Hit ? .05f : destination switch
             {
                 Pose.Idle => .14f,
                 Pose.Run or Pose.Jump => .11f,
