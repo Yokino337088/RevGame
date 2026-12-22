@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1779163901
+CRC: 3306962317
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: f11f9a78a115ebfe3cac167465c46318
+    Hash: f4358a20b5d0d98d821cdb51f4ada64c
   TypeTreeHash:
     serializedVersion: 2
     Hash: 57783fec4268435d1a96fd6ff4053d46
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: f11f9a78a115ebfe3cac167465c46318
+    Hash: f4358a20b5d0d98d821cdb51f4ada64c
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -76,7 +76,7 @@ Assets:
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalPlate.png
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalMask.png
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uichapterselect"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_ui"
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uichapterselect
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/material_ui

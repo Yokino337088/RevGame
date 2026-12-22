@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2891741149
+CRC: 2156881419
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b5c34ad5ce95e14251ce63b9eade4b56
+    Hash: d89000ce5aed9345c69a54d1a291c480
   TypeTreeHash:
     serializedVersion: 2
     Hash: e22bb644f6d17c755039684c9be8c752
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: b5c34ad5ce95e14251ce63b9eade4b56
+    Hash: d89000ce5aed9345c69a54d1a291c480
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -40,6 +40,6 @@ Assets:
 - Assets/GameRes/Material/Pvp/Board/PvpIvoryBoard.mat
 - Assets/GameRes/Pvp/PvpBoardView.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders"
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders

@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3798928392
+CRC: 4188773615
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -24,5 +24,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Config/Art/PieceArt.asset
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pieceframes"
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pieceframes

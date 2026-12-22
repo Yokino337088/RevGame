@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-21 15:40:17",
+  "buildTime": "2026-12-22 04:11:47",
   "integrityVersion": 1,
   "mainSha256": "b9c303f61a42d45fe31ce4b4b173c0d59368da06b3c5d471446d274f6d0f3a65",
   "mainManifestSha256": "67276043426adcbf82b578606eea5ea5f925174e5deb9f64df375d3501fc007c",
@@ -882,6 +882,6 @@
       "manifestSha256": "6975ea356d3a258dcf00ba899ac498d287523b5b1e9dccb0334622e02003e813"
     }
   ],
-  "revGameResourceInput": "0d491e852667a99d58fc417cf803832bb41c9dea510aa468b357f6e61c302c4f",
+  "revGameResourceInput": "7e7a78c9717bad8f49b06194b3b7de052d9b288440110a839f7c09ad4ce86c4f",
   "revGameGeneratedSha256": "d88bf527f65b6667fdc3f12d515e120baa29ff98fdbc99cb455d78db07f54504"
 }
