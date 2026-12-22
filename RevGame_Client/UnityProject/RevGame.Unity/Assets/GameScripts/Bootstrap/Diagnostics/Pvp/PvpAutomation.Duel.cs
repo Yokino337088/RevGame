@@ -38,10 +38,10 @@ namespace RevGame.Pvp
         private static string _arcadeError = "";
         // 从开局默认位置到接近后测得的镜头移动量，单位为画布局部像素。
         private static float _arcadePan;
-        // 掠羽起手是否由原生快照确认离地。
-        private static bool _arcadePlungeAirborne;
-        // 掠羽到达命中年龄时，原生快照是否确认已经落地。
-        private static bool _arcadePlungeLanded;
+        // 掠羽起手时目标是否带印且本席贴地。
+        private static bool _arcadeMarked;
+        // 掠羽命中时是否消耗印记并结算额外伤害。
+        private static bool _arcadeDetonated;
 
         // 20 Hz 下等至少一秒再取检查点，之后至少执行 16 个真实逻辑帧。
         private const int RecoveryCheckpointMinimumFrame = 20;
@@ -141,7 +141,7 @@ namespace RevGame.Pvp
                 _ => StartArcadeCheck(prepare: false), owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-arcade-state", "读取真实 HUD 连招和镜头验收结果", Empty,
                 _ => new Dictionary<string, object> { ["stage"] = _arcadeStage, ["error"] = _arcadeError, ["cameraPan"] = _arcadePan,
-                    ["plungeAirborne"] = _arcadePlungeAirborne, ["plungeLanded"] = _arcadePlungeLanded },
+                    ["markedOnGround"] = _arcadeMarked, ["detonated"] = _arcadeDetonated },
                 readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-lan-hash-check", "实际 UTP 双端打到终局，核对周期和终局帧指纹", Empty,
                 _ => BeginLanGameCheck(duel: true, duelHashAudit: true), owner: Owner);
@@ -167,6 +167,7 @@ namespace RevGame.Pvp
                     ["fighting"] = state.Frame >= 5, ["result"] = state.Result, ["hash"] = state.Hash, ["error"] = Service.DuelError,
                     ["resultBackdropFillsScreen"] = BlackBackdropFillsScreen(view?.HudPanel?.transform, "ResultBackdrop"),
                     ["victoryArt"] = VisibleSpriteName(view?.HudPanel?.transform.Find("Result/Victory/Art")?.GetComponent<Image>()),
+                    ["firstMarkFrames"] = state.FirstMark, ["secondMarkFrames"] = state.SecondMark,
                     ["firstX"] = state.FirstX, ["secondX"] = state.SecondX,
                     ["airborne"] = state.FirstY > 0, ["firstY"] = state.FirstY,
                     ["bothPlaying"] = view != null && view.FirstAnimator.IsPlaying && view.SecondAnimator.IsPlaying,
@@ -214,7 +215,8 @@ namespace RevGame.Pvp
                     ["sawConfirmedJump"] = view != null && view.SawConfirmedJumpForCheck,
                     ["firstJumpAnimated"] = view != null && view.FirstAnimator.JumpSpriteMotion,
                     ["secondAttackAnimated"] = view != null && view.SecondAnimator.AttackSpriteMotion,
-                    ["strikeVisible"] = view != null && (view.Effects.First.enabled || view.Effects.Second.enabled),
+                    ["magicVisible"] = view != null && view.Effects.HasMagicForCheck,
+                    ["strikeVisible"] = view != null && (view.Effects.First.enabled || view.Effects.Second.enabled || view.Effects.HasMagicForCheck),
                     ["firstHealth"] = state.FirstHealth, ["secondHealth"] = state.SecondHealth,
                     ["firstHit"] = state.FirstHit, ["secondHit"] = state.SecondHit };
             }, readOnly: true, owner: Owner);
@@ -247,8 +249,8 @@ namespace RevGame.Pvp
             {
                 if (prepare)
                 {
-                    _arcadePlungeAirborne = false;
-                    _arcadePlungeLanded = false;
+                    _arcadeMarked = false;
+                    _arcadeDetonated = false;
                     PressDuelHudButton(stick, pointer, .72f);
                     await WaitForDuelControl(id, () => service.DuelSnapshot.SecondX - service.DuelSnapshot.FirstX <= 910, "接近训练对手");
                     ExecuteEvents.Execute(stick, pointer, ExecuteEvents.pointerUpHandler);
@@ -273,19 +275,20 @@ namespace RevGame.Pvp
                     if (action == 4)
                     {
                         await WaitForDuelControl(id, () => service.DuelSnapshot.FirstAction == 4 &&
-                            service.DuelSnapshot.FirstY > 0, "掠羽离地");
-                        _arcadePlungeAirborne = true;
+                            service.DuelSnapshot.FirstY == 0 && service.DuelSnapshot.SecondMark > 0, "掠羽贴地起手且目标带印");
+                        _arcadeMarked = true;
                     }
                     await WaitForDuelControl(id, () => service.DuelSnapshot.FirstAction == action &&
                         service.DuelSnapshot.FirstCombo == combo, "权威连招第 " + combo + " 段");
                     if (action == 4)
                     {
-                        _arcadePlungeLanded = service.DuelSnapshot.FirstY == 0;
+                        _arcadeDetonated = service.DuelSnapshot.FirstY == 0 && service.DuelSnapshot.SecondMark == 0 &&
+                            service.DuelSnapshot.SecondHealth == DuelConfig.Health - 65 - DuelConfig.RavenBonus;
                     }
                 }
                 await WaitForDuelControl(id, () => view.Effects.ImpactsForCheck >= 6 &&
                     view.Effects.CastMaskForCheck == 63, "六种起手与命中特效");
-                if (service.DuelSnapshot.SecondHealth != 3)
+                if (!_arcadeDetonated || service.DuelSnapshot.SecondHealth != DuelConfig.Health - 97 - DuelConfig.RavenBonus)
                 {
                     throw new InvalidOperationException("实战目标的终段血量与六次封帧命中不一致。");
                 }

@@ -12,8 +12,8 @@ namespace RevGameCore
     class DuelWorld
     {
     public:
-        // 单席检查点包含八项运动和技能字段，以及四项连招状态。
-        static constexpr int32_t FighterWords = 12;
+        // 单席检查点包含八项运动和技能字段，以及四项连招状态和鸦印倒计时。
+        static constexpr int32_t FighterWords = 13;
         // 固定长度的完整原生状态，独立于表现快照。
         // 头部七个字、配置、两席角色、四个随机状态字和一个尾部校验字，每个字四字节。
         static constexpr int32_t CheckpointBytes = (7 + ConfigWords + 2 * FighterWords + 4 + 1) * 4;

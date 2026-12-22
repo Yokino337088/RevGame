@@ -6,7 +6,11 @@
 namespace RevGameCore
 {
     // 开局和整帧包的协议版本。接入方按此校验，旧布局不会进入世界。
-    constexpr int WireVersion = 9;
+    constexpr int WireVersion = 10;
+    // 鸦袭命中后保留的逻辑帧数。
+    constexpr int RavenMarkFrames = 60;
+    // 每次掠羽最多结算一次额外伤害。
+    constexpr int RavenBonus = 10;
     // 每个逻辑帧对应的真实毫秒数，开局配置须与这个固定步长一致。
     constexpr int FrameMilliseconds = 50;
     // 白方六项距离从这里开始。默认用鸦鸦数据，宿主开局时按该席所选角色填值。

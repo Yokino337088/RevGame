@@ -10,7 +10,7 @@ namespace RevGameCore
         // 小端文件标记 RGCP，用于区分检查点、整帧包和录像文件。
         constexpr uint32_t CheckpointMagic = 0x50434752u;
         // 检查点布局版本。与 FIFO 操作的 WireVersion 分开校验。
-        constexpr uint32_t CheckpointSchema = 2;
+        constexpr uint32_t CheckpointSchema = 3;
         // 配置从字节 28 开始，之前依次是文件标记、格式版本、协议版本、帧号、胜负和两字种子。
         constexpr int ConfigOffset = 7 * 4;
         // 单席状态的字节数，包括普通快照未输出的垂直速度。
@@ -57,7 +57,7 @@ namespace RevGameCore
                 // 接着写动作年龄、朝向、高度和垂直速度，后两项保留完整跳跃状态。
                 fighter.Age,          fighter.Facing, fighter.Y.RawValue(), fighter.VerticalSpeed.RawValue(),
                 // 最后写硬直和连段状态，布尔值编码为 0 或 1。
-                fighter.Stun, fighter.Landed ? 1 : 0, fighter.UsedSkills, fighter.ComboHits};
+                fighter.Stun, fighter.Landed ? 1 : 0, fighter.UsedSkills, fighter.ComboHits, fighter.Mark};
             // 按下标依次序列化固定的十二个字段。
             for (std::size_t i = 0; i < values.size(); ++i)
             {
@@ -92,7 +92,9 @@ namespace RevGameCore
                            // 第 10 字是本连段已用的技能掩码。
                            ReadSignedWord(data + 40),
                            // 第 11 字是已经确认的连击数。
-                           ReadSignedWord(data + 44)};
+                           ReadSignedWord(data + 44),
+                           // 第 12 字记录受击者的鸦印，恢复后按剩余帧继续。
+                           ReadSignedWord(data + 48)};
         }
 
         // 原生跳跃逐帧先移动再减重力。由速度反求已经走了几步，再核对高度是否可能。
@@ -136,6 +138,7 @@ namespace RevGameCore
             if (x < -config[1] || x > config[1] || fighter.Hp < 0 || fighter.Hp > config[0] || fighter.Energy < 0 ||
                 fighter.Energy > config[5] || fighter.Action < 0 || fighter.Action > ActionCount || fighter.Age < 0 ||
                 fighter.Stun < 0 || fighter.Stun > 60 || (fighter.UsedSkills & ~10) != 0 ||
+                fighter.Mark < 0 || fighter.Mark > RavenMarkFrames || (frame == 0 && fighter.Mark != 0) ||
                 fighter.ComboHits < 0 || fighter.ComboHits > ActionCount ||
                 (fighter.Facing != 1 && fighter.Facing != -1) || !ValidJump(fighter, config, frame))
             {

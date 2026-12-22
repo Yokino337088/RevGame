@@ -201,6 +201,21 @@ namespace RevGame.Editor
                 .GetMethod("BindExistingDuelSpriteSequences").Invoke(null, null);
         }
 
+        /// <summary>只开放固定的鸦术离屏预览，输出到本工程的临时目录。</summary>
+        [RevAutomationAction("game.pvp.raven-preview", Environment = "edit", Keys = new string[0], Description = "离屏预览鸦鸦三招与鸦印")]
+        public static object PreviewRavenSkills(RevAutomationRequest request)
+        {
+            try
+            {
+                return Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true)
+                    .GetMethod("PreviewRavenSkills").Invoke(null, null);
+            }
+            catch (System.Reflection.TargetInvocationException error)
+            {
+                throw new InvalidOperationException(error.InnerException?.ToString() ?? error.ToString());
+            }
+        }
+
         /// <summary>校验决斗的真实切片和动画引用，打包并读回内置角色图集。</summary>
         [RevAutomationAction("game.pvp.duel-atlas", Environment = "edit", Keys = new string[0], Description = "构建内置决斗 Sprite Atlas V2 并核对两席动画切片")]
         public static object BuildDuelFighterAtlas(RevAutomationRequest request)

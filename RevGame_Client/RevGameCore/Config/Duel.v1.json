@@ -1,5 +1,6 @@
 {
-  "coreProtocol": 9,
+  "coreProtocol": 10,
+  "ravenMark": { "frames": 60, "bonus": 10 },
   "hashSampleFrames": 40,
   "eligibility": { "minimumMove": 24, "minimumLeadHalfPoints": 24 },
   "arena": { "health": 300, "extent": 4500, "movePerFrame": 140, "frameLimit": 0, "spawnOffset": 1700, "energy": 100, "energyPerFrame": 1, "energyPerHit": 12, "frameMilliseconds": 50 },

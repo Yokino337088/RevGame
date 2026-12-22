@@ -286,9 +286,9 @@ namespace RevGame.View
         // 只在权威姿态或动作实例切换时采样旧画面。过渡中再次切换，沿用当时更清楚的图层。
         private void BeginPoseFade(Pose destination)
         {
-            if (destination == Pose.Hit)
+            if (destination == Pose.Hit || destination == Pose.Down)
             {
-                // 命中首帧必须立即可见，收掉可能还在播放的旧姿态淡出层。
+                // 受击和倒地首帧必须立即可见，收掉可能还在播放的旧姿态淡出层。
                 FinishPoseFade();
                 return;
             }
@@ -308,8 +308,9 @@ namespace RevGame.View
             // 受击离场时缩短叠影，避免抱臂收势或中途打断拖到下一动作。
             _fadeSeconds = _playingPose == Pose.Hit ? .05f : destination switch
             {
-                Pose.Idle => .14f,
-                Pose.Run or Pose.Jump => .11f,
+                Pose.Idle => .085f,
+                Pose.Run or Pose.Jump => .07f,
+                Pose.Attack2 or Pose.Attack3 or Pose.Attack4 => .045f,
                 _ => .065f
             };
             _outgoingImage.enabled = true;
@@ -333,9 +334,9 @@ namespace RevGame.View
             }
             float blend = progress * progress * (3 - 2 * progress);
             _outgoingImage.rectTransform.localScale = new Vector3(_outgoingFacing * _paintedFacing, 1, 1);
-            // 两张半透明图叠加会变暗。平方根曲线让中段仍能保持轮廓，同时平滑收掉上一张。
-            _image.canvasRenderer.SetAlpha(Mathf.Sqrt(blend));
-            _outgoingImage.canvasRenderer.SetAlpha(_outgoingStartAlpha * Mathf.Sqrt(1 - blend));
+            // 旧图在子层覆盖新图。新图快速补足底色，旧图平滑收走，减少发暗和双重轮廓。
+            _image.canvasRenderer.SetAlpha(Mathf.Min(1, 2.5f * blend));
+            _outgoingImage.canvasRenderer.SetAlpha(_outgoingStartAlpha * (1 - blend));
         }
 
         // 离场、对象停用或过渡结束时清掉临时图层，重新启用不出现上一局的残影。

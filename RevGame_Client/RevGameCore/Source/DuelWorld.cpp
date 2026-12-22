@@ -189,14 +189,6 @@ namespace RevGameCore
             // 沿角色朝向提交前冲，并限制在场地两端内。
             fighter.X = std::clamp(fighter.X + FixedPoint::FromRaw(fighter.Facing * step),
                 FixedPoint::FromRaw(-Config[1]), FixedPoint::FromRaw(Config[1]));
-            // 坠枪的命中年龄同时落地。下扎发生在伤害阶段前，确保地面目标可被同帧判中。
-            if (fighter.Action == 4 && fighter.Age == Config[AttackOffset(4) + 2])
-            {
-                // 坠枪在命中阶段前贴到地面，好与地面目标判定垂直距离。
-                fighter.Y = ground;
-                // 一并清零垂直速度，下一帧不会沿旧轨迹继续下坠。
-                fighter.VerticalSpeed = ground;
-            }
             // 原招已推进完，本帧不再处理新招或普通走位。
             return;
         }
@@ -226,14 +218,6 @@ namespace RevGameCore
         const auto delta = FixedPoint::FromRaw(step);
         // 把这一步加到原位置，再限制在场地两端内。
         fighter.X = std::clamp(fighter.X + delta, FixedPoint::FromRaw(-Config[1]), FixedPoint::FromRaw(Config[1]));
-        // 坠枪从地面起手时进入与普通跳跃相同的第一步定点状态。检查点可沿用同一高度验证。
-        if (action == 4 && fighter.Y == ground)
-        {
-            // 坠枪从地面起手时，立即到达普通跳跃第一帧的高度。
-            fighter.Y = FixedPoint::FromRaw(Config[24]);
-            // 记录扣过一次重力的速度，让后续帧沿同一套物理规则推进。
-            fighter.VerticalSpeed = FixedPoint::FromRaw(Config[24] - Config[25]);
-        }
         // 真正起手才提交能量与技能使用记录。
         if (action != 0)
         {
@@ -272,6 +256,11 @@ namespace RevGameCore
             for (const Seat seat : SeatOrder)
             {
                 // 只推进该席的走位、跳跃与动作时钟，此时未提交伤害。
+                // 先让上一帧的印记自然过期，再结算本帧双方命中。
+                if (Fighters[seat].Mark > 0)
+                {
+                    --Fighters[seat].Mark;
+                }
                 MoveAndStart(Fighters[seat], inputs[seat]);
             }
             // 两席都先完成移动，再重算朝向。交叉换边时按同一帧最终位置处理，避免先遍历的座位抢判。
@@ -419,14 +408,18 @@ namespace RevGameCore
             hash = Fnv1aWord(hash, fighter.Landed ? 1u : 0u);
             // 混入本连段里已经使用的技能槽。
             hash = Fnv1aWord(hash, static_cast<uint32_t>(fighter.UsedSkills));
-            // 混入当前连段的确认命中数。
-            hash = Fnv1aWord(hash, static_cast<uint32_t>(fighter.ComboHits));
+            // 连击最多六次，占低八位；鸦印放在高位，未施印时沿用原始对账字。
+            const uint32_t comboAndMark = static_cast<uint32_t>(fighter.ComboHits) |
+                (static_cast<uint32_t>(fighter.Mark) << 8);
+            hash = Fnv1aWord(hash, comboAndMark);
             // 输出下一帧可申请的玩家招式槽掩码。
             snapshot[19 + seat] = ActionOptions(fighter);
             // 输出当前连击数供 HUD 读取。
             snapshot[21 + seat] = fighter.ComboHits;
             // 输出剩余硬直帧数供 HUD 读取。
             snapshot[23 + seat] = fighter.Stun;
+            // 同步鸦印并加入对账，确保恢复分支的引爆结果相同。
+            snapshot[25 + seat] = fighter.Mark;
         }
         // 随机状态的高低字按固定顺序混入。读取状态不抽样，避免对账改变战斗结果。
         for (const uint64_t word : Random.StateWords())

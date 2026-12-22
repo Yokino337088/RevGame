@@ -316,6 +316,7 @@ namespace RevGame.View
             }
             PaintActor(First, firstPosition, _firstDrawFacing);
             PaintActor(Second, secondPosition, _secondDrawFacing);
+            Effects.Present(view, fraction, firstPosition, secondPosition);
             PaintMirrorBadges();
             CameraRig.Paint(confirmedFirstX, confirmedSecondX, Time.unscaledDeltaTime);
             FirstAnimator.Paint(view.FirstHealth, firstAltitude, view.FirstAction, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, fraction,
@@ -449,23 +450,23 @@ namespace RevGame.View
             CameraRig.ObserveBounds(view.FirstX, view.SecondX);
             Vector2 first = new Vector2(view.FirstX * ArenaScale, view.FirstY * HeightScale);
             Vector2 second = new Vector2(view.SecondX * ArenaScale, view.SecondY * HeightScale);
-            Effects.Observe(0, view.FirstAction, view.Frame - view.FirstAge, view.FirstFacing, first, second,
+            Effects.Observe(0, view.FirstAction, view.Frame - view.FirstAge, view.FirstFacing, first,
                 DuelConfig.ActionRange(true, view.FirstAction) * ArenaScale);
-            Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second, first,
+            Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second,
                 DuelConfig.ActionRange(true, view.SecondAction) * ArenaScale);
             float impact = 0;
             if (view.FirstHit != 0)
             {
                 // 同帧对打可能已打断出招者。前一帧仍持有命中的动作编号。
                 int action = view.FirstAction != 0 ? view.FirstAction : Mathf.Max(1, previous.FirstAction);
-                Effects.Hit(0, action, view.FirstFacing, second);
+                Effects.Hit(0, action, view.FirstFacing, second, action == 4 && previous.SecondMark > 1 && view.SecondMark == 0);
                 Flash(Second, action);
                 impact = ImpactStrength(action);
             }
             if (view.SecondHit != 0)
             {
                 int action = view.SecondAction != 0 ? view.SecondAction : Mathf.Max(1, previous.SecondAction);
-                Effects.Hit(1, action, view.SecondFacing, first);
+                Effects.Hit(1, action, view.SecondFacing, first, action == 4 && previous.FirstMark > 1 && view.FirstMark == 0);
                 Flash(First, action);
                 impact = Mathf.Max(impact, ImpactStrength(action));
             }

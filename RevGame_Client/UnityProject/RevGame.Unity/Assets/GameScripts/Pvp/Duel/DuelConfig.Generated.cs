@@ -5,7 +5,11 @@ namespace RevGame.Pvp.Duel
     public static class DuelConfig
     {
         // 原生 FIFO 协议版本，同时纳入联机决斗指纹。
-        internal const int CoreProtocol = 9;
+        internal const int CoreProtocol = 10;
+        // 鸦印有效逻辑帧数，重复命中时刷新。
+        public const int RavenMarkFrames = 60;
+        // 掠羽引爆时增加的伤害。
+        public const int RavenBonus = 10;
         // 从第几手开始允许判定中局劣势。
         public const int MinimumMove = 24;
         // 入场最小估算分差，单位为半目。
@@ -77,7 +81,7 @@ namespace RevGame.Pvp.Duel
             };
         }
         // 两席握手比较的 31 位规则指纹。
-        public const int Fingerprint = 1213366621;
+        public const int Fingerprint = 472509436;
         // 每局构造一份配置包内容，调用方可按小端协议写入本端实例。
         public static int[] CreateCoreWords(bool firstYaya = false, bool secondYaya = true)
         {

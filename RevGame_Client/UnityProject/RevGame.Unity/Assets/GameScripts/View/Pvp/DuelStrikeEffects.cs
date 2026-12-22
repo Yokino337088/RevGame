@@ -16,9 +16,9 @@ namespace RevGame.View
         public Image FirstImpact;
         // 白方打出的命中特效，定位到黑方的位置。
         public Image SecondImpact;
-        // 两席共用的起手序列，由内置图集绑定，以原生动作号减一索引。
+        // 普攻起手序列按动作号减一索引，法术槽为空。
         public FrameSequence[] YayaCastSequences;
-        // 两席共用的命中序列，索引与起手表一致。
+        // 普攻命中序列与起手表索引一致，法术命中走程序画布。
         public FrameSequence[] YayaImpactSequences;
         // 鸦鸦每段普攻和每种法术的起手短音效，按动作顺序排列。
         public AudioClip[] YayaCastSounds;
@@ -28,6 +28,8 @@ namespace RevGame.View
         public AudioSource Speaker;
         // 已序列化的短效模板，随内置决斗场景加载，池中所有实例共享一份材质。
         public DuelArenaFxGraphic ParticlePrefab;
+        // 角色层之上的程序化技能画布，两席共用一份材质和粒子池。
+        private DuelRavenGraphic _magic;
         // 两席起手及两席命中的四组网格参数，每组更新自己的出场进度。
         private DuelCastReveal[] _reveal;
         // 每场上限由画面的透明过绘预算决定。过载只跳过装饰火花。
@@ -56,6 +58,8 @@ namespace RevGame.View
         // 两个命中图层可与出招同时播放。
         private readonly Effect[] _impacts = new Effect[2];
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        // 画布提交的法术图元与旧的普攻图层分别可观测。
+        internal bool HasMagicForCheck => _magic != null && _magic.HasGeometry;
         // 已触发的动作类型位，便于验收每种动作都真正使用了不同的序列。
         internal int CastMaskForCheck { get; private set; }
         // 实际提交播放的动作音效类型位。
@@ -69,9 +73,13 @@ namespace RevGame.View
         // 白方实际打出的命中特效次数。
         internal int SecondImpactsForCheck { get; private set; }
         // 已借出的拖尾、碎光及冲击环数量，读取此值可确认真实短效产生。
-        internal int SpawnedParticlesForCheck { get; private set; }
+        internal int SpawnedParticlesForCheck => _pooledParticles + (_magic == null ? 0 : _magic.Emitted);
+        // 普攻向对象池累计借出的图元。
+        private int _pooledParticles;
         // 在实际落屏时累计帧编号和成功提交给声源的命中级别。
-        internal int ImpactFrameMaskForCheck { get; private set; }
+        internal int ImpactFrameMaskForCheck => _kickStages | (_magic == null ? 0 : _magic.ImpactStages);
+        // 实际播放过的普攻命中帧位。
+        private int _kickStages;
         /// <summary>读取当前冲击音效遮罩适用检查，由所属对象在状态变化时更新。</summary>
         internal int ImpactSoundMaskForCheck { get; private set; }
 #endif
@@ -91,8 +99,6 @@ namespace RevGame.View
             public Vector2 Travel;
             // 乌鸦飞到终点所需秒数，以已确认的命中年龄对齐。
             public float TravelSeconds;
-            // 飞行弧线的最高额外偏移，单位画布像素。
-            public float Arc;
             // 播放开始后复用这份 Sprite 引用，序列进度与扫光均由同一时钟驱动。
             public Sprite[] Frames;
             /// <summary>跟踪围棋棋盘表现的冲击是否成立。</summary>
@@ -130,6 +136,9 @@ namespace RevGame.View
                 First.GetComponent<DuelCastReveal>(), Second.GetComponent<DuelCastReveal>(),
                 FirstImpact.GetComponent<DuelCastReveal>(), SecondImpact.GetComponent<DuelCastReveal>()
             };
+            var layer = new GameObject("RavenMagic", typeof(RectTransform), typeof(CanvasRenderer), typeof(DuelRavenGraphic));
+            _magic = layer.GetComponent<DuelRavenGraphic>();
+            _magic.Initialize(First);
             _poolReady = true;
             for (int index = 0; index < _particles.Length; index++)
             {
@@ -143,14 +152,23 @@ namespace RevGame.View
         }
 
         // 每席按起始帧消费一次权威起手。同角色共用素材，播放状态和去重各自独立。
-        public void Observe(int seat, int action, int startFrame, int facing, Vector2 position, Vector2 target, float reach)
+        public void Observe(int seat, int action, int startFrame, int facing, Vector2 position, float reach)
         {
             if (action <= 0 || startFrame <= _lastStart[seat])
             {
                 return;
             }
             _lastStart[seat] = startFrame;
-            CastYaya(seat, action, facing, position, target, reach);
+            if (DuelRavenGraphic.IsSpell(action))
+            {
+                // 连招取消的前一段普攻及时收尾。法术本体逐帧跟随动作，起手粒子按事件只播一次。
+                (seat == 0 ? First : Second).enabled = false;
+                _magic.Scatter(position + new Vector2(54 * facing, 62), facing, action == 3 ? 7 : 4, false);
+            }
+            else
+            {
+                CastKick(seat, action, facing, position, reach);
+            }
             bool audible = Play(YayaCastSounds[action - 1], .57f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             int bit = 1 << (action - 1);
@@ -170,42 +188,26 @@ namespace RevGame.View
 #endif
         }
 
-        // 鸦袭和掠羽沿不同高度的弧线飞行，射程外也飞到配置上限；鸦宴按环形向外释放。
-        private void CastYaya(int seat, int action, int facing, Vector2 position, Vector2 target, float reach)
+        // 从表现快照同步两席特效，回放和网络追帧都使用角色本身的播放头。
+        internal void Present(DuelSnapshot state, float fraction, Vector2 first, Vector2 second)
         {
-            bool bird = action is 2 or 4;
-            bool radial = action == 3;
+            _magic.Present(state, fraction, first, second);
+        }
+
+        // 三段腿法沿用手绘轨迹。普攻可与程序化技能命中层同时存在。
+        private void CastKick(int seat, int action, int facing, Vector2 position, float reach)
+        {
             float contact = ContactSeconds(action);
-            float height = action switch { 1 => -90, 4 => 150, 5 => 15, 6 => 70, _ => 55 };
-            Vector2 origin = position + new Vector2(facing * (radial ? reach * .42f : 65), height);
-            Vector2 size = action switch
-            {
-                2 => new Vector2(268, 198),
-                3 => new Vector2(reach * 1.20f, 445),
-                4 => new Vector2(285, 222),
-                _ => new Vector2(reach * .84f, action == 1 ? 135 : 200)
-            };
+            float height = action switch { 1 => -90, 5 => 15, _ => 70 };
+            Vector2 origin = position + new Vector2(facing * 65, height);
+            Vector2 size = new Vector2(reach * .84f, action == 1 ? 135 : 200);
             ref Effect effect = ref _casts[seat];
             Begin(seat == 0 ? First : Second, _reveal[seat], ref effect, YayaCastSequences[action - 1].Frames, origin, size,
-                contact + (radial ? .32f : .17f), facing, radial, YayaTint);
-            if (bird)
-            {
-                float forward = Mathf.Clamp((target.x - position.x) * facing, 130, reach);
-                float endHeight = Mathf.Clamp(target.y - position.y, -75, 90) + (action == 4 ? -80 : 30);
-                effect.Travel = position + new Vector2(forward * facing, endHeight) - origin;
-                effect.Arc = action == 4 ? 85 : 52;
-            }
-            else if (!radial)
-            {
-                effect.Travel = new Vector2(facing * Mathf.Max(0, reach * .57f - 65), action == 6 ? 30 : 0);
-            }
+                contact + .17f, facing, false, YayaTint);
+            effect.Travel = new Vector2(facing * Mathf.Max(0, reach * .57f - 65), action == 6 ? 30 : 0);
             effect.LaunchDelay = contact * .24f;
             effect.TravelSeconds = contact;
-            effect.Trails = !radial;
-            if (radial)
-            {
-                SpawnRing(origin, new Vector2(reach, 410), YayaTint, .44f);
-            }
+            effect.Trails = true;
         }
 
         // 以原生命中年龄为基准计算图形抵达时刻，单位为表现秒。
@@ -215,24 +217,16 @@ namespace RevGame.View
         }
 
         // 命中由原生结算后落屏。两席用鸦鸦的高度、序列和音色，各自播放到对手身上。
-        public void Hit(int seat, int action, int facing, Vector2 target)
+        public void Hit(int seat, int action, int facing, Vector2 target, bool detonated)
         {
             int tier = Tier(action);
-            Vector2 shape = action == 4 ? new Vector2(630, 360) : Vector2.one * (tier == 2 ? 740 : tier == 1 ? 458 : 294);
-            // 低踢的受击闪光贴近小腿，各招式仍以权威受击者的位置为基准。
-            float impactHeight = action == 1 ? -90 : action == 4 ? -145 : 18;
-            Vector2 origin = target + new Vector2(0, impactHeight);
-            Begin(seat == 0 ? FirstImpact : SecondImpact, _reveal[seat + 2], ref _impacts[seat],
-                YayaImpactSequences[action - 1].Frames, origin, shape, tier == 2 ? .47f : .25f, facing, true, YayaTint, impact: true);
-            SpawnRing(origin, Vector2.one * (tier == 2 ? 620 : 330), YayaTint, tier == 2 ? .39f : .25f);
-            // 碎光沿离开角色的方向散开，不读取随机数或碰撞组件。
-            int count = tier == 2 ? 9 : tier == 1 ? 7 : 4;
-            for (int index = 0; index < count; index++)
+            if (DuelRavenGraphic.IsSpell(action))
             {
-                float angle = Mathf.Lerp(-.88f, .95f, index / (float)(count - 1));
-                Vector2 direction = new Vector2(facing * Mathf.Cos(angle), Mathf.Sin(angle));
-                SpawnParticle(origin, direction * (440 + index * 39), new Vector2(54 + index * 6, 24), YayaTint,
-                    .19f + .017f * index, DuelArenaFxGraphic.Shape.Streak);
+                _magic.Impact(seat, action, facing, target, detonated);
+            }
+            else
+            {
+                KickImpact(seat, action, facing, target);
             }
             bool audible = Play(YayaImpactSounds[tier], tier == 2 ? .93f : tier == 1 ? .84f : .75f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -246,6 +240,22 @@ namespace RevGame.View
                 SecondImpactsForCheck++;
             }
 #endif
+        }
+
+        // 用脚部高度定位命中闪光和由擂台池管理的短拖尾。
+        private void KickImpact(int seat, int action, int facing, Vector2 target)
+        {
+            Vector2 origin = target + new Vector2(0, action == 1 ? -90 : 18);
+            Begin(seat == 0 ? FirstImpact : SecondImpact, _reveal[seat + 2], ref _impacts[seat],
+                YayaImpactSequences[action - 1].Frames, origin, Vector2.one * 294, .25f, facing, true, YayaTint, impact: true);
+            SpawnRing(origin, Vector2.one * 330, YayaTint, .25f);
+            for (int index = 0; index < 4; index++)
+            {
+                float angle = Mathf.Lerp(-.88f, .95f, index / 3f);
+                Vector2 direction = new Vector2(facing * Mathf.Cos(angle), Mathf.Sin(angle));
+                SpawnParticle(origin, direction * (440 + index * 39), new Vector2(54 + index * 6, 24), YayaTint,
+                    .19f + .017f * index, DuelArenaFxGraphic.Shape.Streak);
+            }
         }
 
         // 将六种动作映射为普攻、技能、大招三级强度。普攻段位共享冲击级别，起手仍各有音色。
@@ -333,7 +343,7 @@ namespace RevGame.View
             float size = effect.Impact ? Mathf.Lerp(.66f, 1.17f, 1 - (1 - progress) * (1 - progress)) : Mathf.Lerp(.40f, 1.06f, appear);
             float flight = effect.TravelSeconds > 0 ? Mathf.InverseLerp(effect.LaunchDelay, effect.TravelSeconds, age) : 0;
             float distance = flight * (2 - flight);
-            Vector2 position = effect.Origin + effect.Travel * distance + Vector2.up * (4 * effect.Arc * flight * (1 - flight));
+            Vector2 position = effect.Origin + effect.Travel * distance;
             layer.rectTransform.anchoredPosition = position;
             layer.rectTransform.sizeDelta = effect.Size * size;
             int frame = Mathf.Min((int)(progress * effect.Frames.Length), effect.Frames.Length - 1);
@@ -347,7 +357,7 @@ namespace RevGame.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             if (effect.Impact)
             {
-                ImpactFrameMaskForCheck |= 1 << frame;
+                _kickStages |= 1 << frame;
             }
 #endif
             if (effect.Trails && flight > 0 && flight < 1 && age >= effect.NextTrail)
@@ -389,7 +399,7 @@ namespace RevGame.View
                 Tint = tint, Started = Time.unscaledTime, Lifetime = lifetime, Shape = shape
             };
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            SpawnedParticlesForCheck++;
+            _pooledParticles++;
 #endif
         }
 

@@ -52,6 +52,21 @@ namespace RevGameCore
             {
                 // 取当前要扣血的防守方。
                 Fighter& target = fighters[seat];
+                // 双方候选已固定，印记只写入受击者。空挥与免伤都不能施印或引爆。
+                const Seat source = Opponent(seat);
+                if (hits[source] > 0)
+                {
+                    const int action = fighters[source].Action;
+                    if (action == 2)
+                    {
+                        target.Mark = RavenMarkFrames;
+                    }
+                    else if (action == 4 && target.Mark > 0)
+                    {
+                        target.Mark = 0;
+                        hits[source] += RavenBonus;
+                    }
+                }
                 // 扣掉对手的命中值，血量最低到零。
                 target.Hp = std::max(0, target.Hp - hits[Opponent(seat)]);
             }

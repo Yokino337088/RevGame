@@ -60,6 +60,10 @@ data = json.loads((folder / "Duel.v1.json").read_text(encoding="utf-8"))
 arena = data["arena"]
 # 原生 FIFO 和联机握手共享这个协议版本。
 protocol = data["coreProtocol"]
+# 鸦印参数同时生成到原生和托管端，并纳入联机规则指纹。
+mark = data["ravenMark"]
+if any(type(mark[key]) is not int or not 1 <= mark[key] <= 600 for key in ("frames", "bonus")):
+    raise ValueError("鸦印帧数和额外伤害应为 1 至 600 的整数")
 # 对账间隔以逻辑帧为单位，供托管宿主定时交换指纹。
 hash_sample_frames = data["hashSampleFrames"]
 # 帧上限为零时仍按血量结算，正数开启限时。
@@ -142,7 +146,7 @@ range_cases = "\n".join(f'                {slot} => white ? {yaya_range} : {atta
 # 从约定的规则指纹初值开始。
 fingerprint = 2166136261
 # 依序混入规则字、棋局资格、协议版本和联机采样间隔。
-for word in words + [data["eligibility"]["minimumMove"], data["eligibility"]["minimumLeadHalfPoints"], protocol, hash_sample_frames]:
+for word in words + [data["eligibility"]["minimumMove"], data["eligibility"]["minimumLeadHalfPoints"], protocol, hash_sample_frames, mark["frames"], mark["bonus"]]:
     # 将每次计算结果限制为 32 位，让 Python 大整数遵循协议的回绕方式。
     fingerprint = ((fingerprint ^ word) * 16777619) & 0xffffffff
 # 根据生成器位置找到 Unity 工程中托管配置的固定路径。
@@ -158,6 +162,10 @@ namespace RevGame.Pvp.Duel
     {{
         // 原生 FIFO 协议版本，同时纳入联机决斗指纹。
         internal const int CoreProtocol = {protocol};
+        // 鸦印有效逻辑帧数，重复命中时刷新。
+        public const int RavenMarkFrames = {mark["frames"]};
+        // 掠羽引爆时增加的伤害。
+        public const int RavenBonus = {mark["bonus"]};
         // 从第几手开始允许判定中局劣势。
         public const int MinimumMove = {data["eligibility"]["minimumMove"]};
         // 入场最小估算分差，单位为半目。
@@ -239,6 +247,10 @@ namespace RevGameCore
 {{
     // 开局和整帧包的协议版本。接入方按此校验，旧布局不会进入世界。
     constexpr int WireVersion = {protocol};
+    // 鸦袭命中后保留的逻辑帧数。
+    constexpr int RavenMarkFrames = {mark["frames"]};
+    // 每次掠羽最多结算一次额外伤害。
+    constexpr int RavenBonus = {mark["bonus"]};
     // 每个逻辑帧对应的真实毫秒数，开局配置须与这个固定步长一致。
     constexpr int FrameMilliseconds = {arena["frameMilliseconds"]};
     // 白方六项距离从这里开始。默认用鸦鸦数据，宿主开局时按该席所选角色填值。

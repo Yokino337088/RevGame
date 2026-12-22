@@ -23,7 +23,7 @@ namespace RevGameCore
     // 开局配置的大小随生成的规则字数组确定，FIFO 和检查点共用这一长度。
     constexpr int ConfigWords = static_cast<int>(DefaultDuelSettings.size());
     // 单条表现输出字数。恢复格式另有隐藏状态，字数和快照不同。
-    constexpr int SnapshotWords = 25;
+    constexpr int SnapshotWords = 27;
     // 宿主开局包中按固定下标排列的规则整数，运行期间不变。
     using Settings = std::array<int32_t, ConfigWords>;
     // 原生输出给宿主的值副本，跨 ABI 逐个整数写小端字节。
@@ -107,6 +107,8 @@ namespace RevGameCore
         int32_t UsedSkills = 0;
         // 当前连段已确认命中次数，供 HUD 与原生检查点读取。
         int32_t ComboHits = 0;
+        // 本席身上的鸦印剩余帧数；零表示未标记。
+        int32_t Mark = 0;
     };
 
     // 一局的两席原生状态，所有阶段遍历同一席位顺序。

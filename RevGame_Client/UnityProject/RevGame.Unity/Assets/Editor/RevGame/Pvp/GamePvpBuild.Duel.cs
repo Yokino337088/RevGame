@@ -19,8 +19,8 @@ namespace RevGame.Editor
         private const string DuelArt = "Assets/GameRes/Art/Pvp/Duel/";
         // 决斗当前的角色、招式特效和场景背景从此目录装配。
         private const string ArcadeArt = DuelArt + "Arcade/";
-        // 鸦鸦按原生动作号复用普攻、技能和大招的三种命中序列。
-        private static readonly string[] ImpactArt = { "Light", "Skill", "Ultimate", "Skill", "Light", "Light" };
+        // 普通腿法复用轻击图片，三个技能由程序图元处理命中。
+        private static readonly string[] ImpactArt = { "Light", null, null, null, "Light", "Light" };
         // 与 DuelActorAnimator 的 Pose 顺序对应。制作片段和绑定图片都使用同一张表。
         private static readonly string[] DuelPoses = { "Idle", "Run", "Jump", "Attack1", "Attack2", "Attack3", "Down",
             "Attack4", "Attack5", "Attack6", "Hit" };
@@ -157,6 +157,11 @@ namespace RevGame.Editor
         private static DuelStrikeEffects.FrameSequence LoadDuelEffectSequence(string role, string stage, string shape)
         {
             string name = role + stage + shape;
+            // 程序技能在场景中保留空槽，避免把旧的施法和冲击图打入角色图集。
+            if (shape == null)
+            {
+                return new DuelStrikeEffects.FrameSequence { Frames = Array.Empty<Sprite>() };
+            }
             var frames = new Sprite[DuelStrikeEffects.SequenceFrameCount];
             for (int frame = 0; frame < frames.Length; frame++)
             {
@@ -236,6 +241,23 @@ namespace RevGame.Editor
                 }
                 idle[frames.Length] = new ObjectReferenceKeyframe { time = (YayaIdleEnds.Last() - 1) / frameRate, value = frames.Last() };
                 return idle;
+            }
+            // 技能曲线与运行时共用命中前后两段时间轴，最后一张占满收势。
+            if (pose is "Attack2" or "Attack3" or "Attack4")
+            {
+                int action = pose[6] - '0';
+                int contact = YayaContactKeys[Array.IndexOf(DuelPoses, pose)];
+                float hit = RevGame.Pvp.Duel.DuelConfig.ActionHitFrame(action);
+                float length = RevGame.Pvp.Duel.DuelConfig.ActionDuration(action) + 1;
+                float step = RevGame.Pvp.Duel.DuelConfig.FrameMs * .001f;
+                var skill = new ObjectReferenceKeyframe[frames.Length + 1];
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    float age = i < contact ? i * hit / contact : hit + (i - contact) * (length - hit) / (frames.Length - contact);
+                    skill[i] = new ObjectReferenceKeyframe { time = age * step, value = frames[i] };
+                }
+                skill[frames.Length] = new ObjectReferenceKeyframe { time = length * step - 1 / frameRate, value = frames.Last() };
+                return skill;
             }
             bool loop = pose == "Run";
             var keys = new ObjectReferenceKeyframe[frames.Length + (loop ? 0 : 1)];

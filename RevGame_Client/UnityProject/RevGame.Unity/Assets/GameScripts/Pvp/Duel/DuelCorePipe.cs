@@ -58,6 +58,10 @@ namespace RevGame.Pvp.Duel
         public int FirstStun;
         // 白方剩余受击硬直，单位为逻辑帧。
         public int SecondStun;
+        // 黑方身上的鸦印剩余逻辑帧。
+        public int FirstMark;
+        // 白方身上的鸦印剩余逻辑帧。
+        public int SecondMark;
 
         // 帧零也允许开招。沙盒和封帧器均读取同一掩码，避免托管层重复实现取消规则。
         internal bool CanTakeAction(bool black, int action)
@@ -93,8 +97,8 @@ namespace RevGame.Pvp.Duel
         private readonly Handle _handle;
         // 复用的整帧写缓冲，五项各占四字节。
         private readonly byte[] _frame = new byte[20];
-        // 复用的快照读取缓冲，共 25 个小端整数。
-        private readonly byte[] _output = new byte[100];
+        // 复用的快照读取缓冲，共 27 个小端整数。
+        private readonly byte[] _output = new byte[27 * 4];
         // SafeHandle 管理原生指针生命周期，避免重复释放。
         private sealed class Handle : SafeHandleZeroOrMinusOneIsInvalid
         {
@@ -283,7 +287,8 @@ namespace RevGame.Pvp.Duel
                 SecondX = Read(8), SecondHealth = Read(9), SecondEnergy = Read(10), SecondAction = Read(11),
                 SecondAge = Read(12), SecondFacing = Read(13), FirstHit = Read(14), SecondHit = Read(15), Hash = Read(16),
                 FirstY = Read(17), SecondY = Read(18), FirstOptions = Read(19), SecondOptions = Read(20),
-                FirstCombo = Read(21), SecondCombo = Read(22), FirstStun = Read(23), SecondStun = Read(24) };
+                FirstCombo = Read(21), SecondCombo = Read(22), FirstStun = Read(23), SecondStun = Read(24),
+                FirstMark = Read(25), SecondMark = Read(26) };
         }
 
         // 把指定整数槽拆为四个低位在前的字节；index 是整数下标。

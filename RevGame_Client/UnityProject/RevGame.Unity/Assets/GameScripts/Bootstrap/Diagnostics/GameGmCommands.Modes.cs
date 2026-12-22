@@ -193,6 +193,10 @@ namespace RevGame.Bootstrap
             RegisterAction("围棋对战/托管调用轨迹", "查看托管请求耗时和返回类别，结果不含凭据", "pvp.agent-trace");
             RegisterAction("围棋对战/关闭托管", "关闭当前席位的托管并移除本局测试替身", "pvp.agent-off");
             RegisterAction("围棋对战/挑战决斗", "按正常劣势条件提交决斗挑战", "pvp.duel-challenge");
+            // 隔离训练局通过同一组正式 HUD 输入，验证施印、横扫和引爆。
+            RegisterAction("围棋对战/鸦印准备", "接近隔离训练对手并蓄能", "pvp.duel-arcade-prepare");
+            RegisterAction("围棋对战/鸦印连招", "依次点击三段普攻、鸦袭、掠羽和鸦宴", "pvp.duel-arcade-combo");
+            RegisterAction("围棋对战/鸦印结果", "读取落地、标记和额外伤害结果", "pvp.duel-arcade-state");
             RegisterAction("围棋对战/决斗状态", "查看选角、就绪、帧同步和决斗状态", "pvp.duel-state");
         }
 

@@ -18,15 +18,15 @@ namespace RevGame.Editor
             "Idle", "Run", "Jump", "LowKick", "Raven", "Flock", "Down", "Talon", "Kick", "Spin", "Hit"
         };
         // 和目录一一对应。任一帧缺失会中止装配，避免在场景中留下空引用。
-        private static readonly int[] YayaFrameCounts = { 12, 12, 4, 4, 4, 4, 1, 4, 4, 8, 12 };
+        private static readonly int[] YayaFrameCounts = { 12, 12, 4, 4, 12, 18, 1, 12, 4, 8, 12 };
         // 待机按百分之一秒记录累计结束点。站姿留足呼吸时间，眨眼快速闭合，笑容缓慢收回。
         private static readonly int[] YayaIdleEnds = { 30, 58, 85, 91, 98, 106, 148, 162, 180, 194, 212, 240 };
         // 04～07 是插在原来的四张图之间的过渡。保持原图名称和资源引用，02 仍是接触姿势。
         private static readonly int[] YayaHighKickFrameOrder = { 0, 4, 1, 5, 2, 6, 3, 7 };
-        // 高踢的原接触图现在位于第 5 张，依然对齐原生第 4 帧命中。
-        private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 2, 2, 0, 2, 2, 4, 0 };
-        // 动作号 1～6 对应的鸦鸦特效。两种踢法复用羽刃纹理，动作和音色各自独立。
-        private static readonly string[] YayaCastArt = { "Toe", "Raven", "Flock", "Talon", "Kick", "Spin" };
+        // 零基接触帧分别对齐伸指、响指、横扫和腿法的原生命中年龄。
+        private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 4, 10, 0, 5, 2, 4, 0 };
+        // 按动作号保留普攻贴图，三个空槽由程序化羽刃和鸦群绘制。
+        private static readonly string[] YayaCastArt = { "Toe", null, null, null, "Kick", "Spin" };
         // 音效按逻辑动作号或冲击等级排列，由场景唯一的声源播放。
         private static readonly string[] YayaCastAudio = { "LowKick", "Raven", "Flock", "Talon", "SnapKick", "SpinKick" };
         private static readonly string[] YayaImpactAudio = { "KickImpact", "FeatherImpact", "FlockImpact" };
@@ -50,7 +50,7 @@ namespace RevGame.Editor
         // 受击每秒三十张，前半段快速后仰和卸力，十二张在 0.4 秒内回到抱臂姿态。
         private static int DuelClipFrameRate(string pose)
         {
-            return pose switch { "Idle" => 100, "Run" => 24, "Jump" => 7, "Hit" => 30, _ => 15 };
+            return pose switch { "Idle" => 100, "Run" => 24, "Jump" => 7, "Hit" => 30, "Attack2" or "Attack3" or "Attack4" => 100, _ => 15 };
         }
 
         // 读取一个鸦鸦姿态的有序切片，腿法末尾按需要补回起势图。

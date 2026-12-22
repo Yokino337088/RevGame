@@ -24,6 +24,7 @@ internal static class Program
         CheckLongCatchUpAndReconnect();
         CheckJournalOverflow();
         CheckComboBranches();
+        CheckRavenMark();
         CheckComputerCombo();
         CheckLocalCadence();
         CheckLocalFrameAllocations();
@@ -817,6 +818,42 @@ internal static class Program
         Check(prediction.PendingCount == 0 && prediction.TrySample(2, 0, out _), "权威确认覆盖积压后恢复预测");
     }
 
+    // 双方同时施印时各自持有独立倒计时。检查最后一个有效帧和首个过期帧的伤害边界。
+    private static void CheckRavenMark()
+    {
+        foreach (int offset in new[] { -1, 0 })
+        {
+            using var pipe = new DuelCorePipe("raven-mark-" + offset);
+            // 两边各前进六步，等到能量足够后同时施法。
+            for (int i = 0; i < 60; i++)
+            {
+                pipe.Append(pipe.Snapshot.Frame + 1, i < 6 ? 2 | (1 << DuelCorePipe.InputBits) : 0);
+            }
+            int both = 1 | (1 << DuelCorePipe.InputBits);
+            pipe.Append(pipe.Snapshot.Frame + 1, (2 << 2) * both);
+            for (int i = 0; i < DuelConfig.ActionHitFrame(2); i++)
+            {
+                pipe.Append(pipe.Snapshot.Frame + 1, 0);
+            }
+            Check(pipe.Snapshot.FirstMark == DuelConfig.RavenMarkFrames &&
+                pipe.Snapshot.SecondMark == DuelConfig.RavenMarkFrames, "互击双方独立施印");
+            int fire = pipe.Snapshot.Frame + DuelConfig.RavenMarkFrames + offset - DuelConfig.ActionHitFrame(4);
+            while (pipe.Snapshot.Frame < fire - 1)
+            {
+                pipe.Append(pipe.Snapshot.Frame + 1, 0);
+            }
+            pipe.Append(fire, (4 << 2) * both);
+            for (int i = 0; i < DuelConfig.ActionHitFrame(4); i++)
+            {
+                Check(pipe.Snapshot.FirstY == 0 && pipe.Snapshot.SecondY == 0, "横扫全程贴地");
+                pipe.Append(pipe.Snapshot.Frame + 1, 0);
+            }
+            int expected = 18 + (offset < 0 ? DuelConfig.RavenBonus : 0);
+            Check(pipe.Snapshot.FirstHit == expected && pipe.Snapshot.SecondHit == expected &&
+                pipe.Snapshot.FirstMark == 0 && pipe.Snapshot.SecondMark == 0, "最后一帧引爆，过期仅结算基础伤害");
+        }
+    }
+
     // 用真实原生句柄执行多段普攻与两种技能路线，验证命中、硬直、能量和恢复后的接续资格。
     private static void CheckComboBranches()
     {
@@ -841,23 +878,23 @@ internal static class Program
         StartComboStep(core, 2, 2);
         WaitComboLink(core, 4);
         StartComboStep(core, 4, 4);
-        Check(core.Snapshot.FirstY > 0, "技能二从地面起手后进入原生空中状态");
-        using var airborne = new DuelCorePipe(id);
-        Check(airborne.TryRestoreCheckpoint(core.SaveCheckpoint()), "坠枪起手可从空中检查点恢复");
+        Check(core.Snapshot.FirstY == 0 && core.Snapshot.SecondMark > 0, "掠羽在地面起手，鸦印尚未消耗");
+        using var marked = new DuelCorePipe(id);
+        Check(marked.TryRestoreCheckpoint(core.SaveCheckpoint()) && marked.Snapshot.SecondMark == core.Snapshot.SecondMark, "鸦印检查点恢复");
         WaitComboLink(core, 3);
-        while (airborne.Snapshot.Frame < core.Snapshot.Frame)
+        while (marked.Snapshot.Frame < core.Snapshot.Frame)
         {
-            airborne.Append(airborne.Snapshot.Frame + 1, 0);
+            marked.Append(marked.Snapshot.Frame + 1, 0);
         }
-        Check(core.Snapshot.FirstY == 0 && airborne.Snapshot.Hash == core.Snapshot.Hash,
-            "同一命中帧落地，恢复分支的高度与伤害保持一致");
+        Check(core.Snapshot.FirstY == 0 && marked.Snapshot.Hash == core.Snapshot.Hash && core.Snapshot.SecondMark == 0,
+            "地面斩击消耗鸦印，恢复分支的高度与伤害保持一致");
         Check(!core.Snapshot.CanTakeAction(true, 2), "同一个技能在同一连段内不能循环取消");
         StartComboStep(core, 3, 3);
         for (int i = 0; i < 7; i++)
         {
             core.Append(core.Snapshot.Frame + 1, 0);
         }
-        Check(core.Snapshot.FirstCombo == 6 && core.Snapshot.SecondHealth == DuelConfig.Health - 97,
+        Check(core.Snapshot.FirstCombo == 6 && core.Snapshot.SecondHealth == DuelConfig.Health - 97 - DuelConfig.RavenBonus,
             "普攻三段、两个技能和大招全部产生权威伤害");
 
         StartComboStep(restored, 4, 4);
