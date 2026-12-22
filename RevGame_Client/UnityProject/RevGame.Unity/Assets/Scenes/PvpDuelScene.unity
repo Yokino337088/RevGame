@@ -817,6 +817,10 @@ MonoBehaviour:
     - {fileID: 21300000, guid: b0c7d372cba49db4389d049bc8b3a01b, type: 3}
     - {fileID: 21300000, guid: a2288623b100a844eb82c137b76ba04d, type: 3}
     - {fileID: 21300000, guid: 5f78763a9e9dd2644b7551f0fe053f8f, type: 3}
+    - {fileID: 21300000, guid: fa1925f6084d8d14e800a80bca386d51, type: 3}
+    - {fileID: 21300000, guid: 9c166ce9721b3dc4d989e7c99bcc6d32, type: 3}
+    - {fileID: 21300000, guid: c4bb8b94489a4b8469eaed02e3c81c6d, type: 3}
+    - {fileID: 21300000, guid: 5fafa80093eac0344bd32a0f138d7849, type: 3}
     contactIndex: 0
   - frames:
     - {fileID: 21300000, guid: 8121a0d3d6740314598f9d5af92cd75e, type: 3}
@@ -899,7 +903,19 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 02b64a630e544694888e6aaf0ad7f421, type: 3}
     contactIndex: 0
   animateIdle: 1
-  idleFrameEndSeconds: []
+  idleFrameEndSeconds:
+  - 0.3
+  - 0.58
+  - 0.85
+  - 0.91
+  - 0.98
+  - 1.06
+  - 1.48
+  - 1.62
+  - 1.8
+  - 1.94
+  - 2.12
+  - 2.4
 --- !u!111 &900714051
 Animation:
   m_ObjectHideFlags: 0
@@ -1313,6 +1329,10 @@ MonoBehaviour:
     - {fileID: 21300000, guid: b0c7d372cba49db4389d049bc8b3a01b, type: 3}
     - {fileID: 21300000, guid: a2288623b100a844eb82c137b76ba04d, type: 3}
     - {fileID: 21300000, guid: 5f78763a9e9dd2644b7551f0fe053f8f, type: 3}
+    - {fileID: 21300000, guid: fa1925f6084d8d14e800a80bca386d51, type: 3}
+    - {fileID: 21300000, guid: 9c166ce9721b3dc4d989e7c99bcc6d32, type: 3}
+    - {fileID: 21300000, guid: c4bb8b94489a4b8469eaed02e3c81c6d, type: 3}
+    - {fileID: 21300000, guid: 5fafa80093eac0344bd32a0f138d7849, type: 3}
     contactIndex: 0
   - frames:
     - {fileID: 21300000, guid: 8121a0d3d6740314598f9d5af92cd75e, type: 3}
@@ -1395,7 +1415,19 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 02b64a630e544694888e6aaf0ad7f421, type: 3}
     contactIndex: 0
   animateIdle: 1
-  idleFrameEndSeconds: []
+  idleFrameEndSeconds:
+  - 0.3
+  - 0.58
+  - 0.85
+  - 0.91
+  - 0.98
+  - 1.06
+  - 1.48
+  - 1.62
+  - 1.8
+  - 1.94
+  - 2.12
+  - 2.4
 --- !u!111 &1725187806
 Animation:
   m_ObjectHideFlags: 0

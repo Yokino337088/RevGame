@@ -216,10 +216,21 @@ namespace RevGame.Editor
             return clips;
         }
 
-        // 生成等间隔的鸦鸦曲线。待机和跑步直接回环，其余姿态重复末帧一次用于收招。
+        // 待机末帧补到循环结束前一个采样点，Unity 会把最后一个采样间隔计入片段长度。
         private static ObjectReferenceKeyframe[] BuildDuelClipKeys(string pose, Sprite[] frames, float frameRate)
         {
-            bool loop = pose == "Idle" || pose == "Run";
+            if (pose == "Idle")
+            {
+                var idle = new ObjectReferenceKeyframe[frames.Length + 1];
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    float start = i == 0 ? 0 : YayaIdleEnds[i - 1] / frameRate;
+                    idle[i] = new ObjectReferenceKeyframe { time = start, value = frames[i] };
+                }
+                idle[frames.Length] = new ObjectReferenceKeyframe { time = (YayaIdleEnds.Last() - 1) / frameRate, value = frames.Last() };
+                return idle;
+            }
+            bool loop = pose == "Run";
             var keys = new ObjectReferenceKeyframe[frames.Length + (loop ? 0 : 1)];
             for (int i = 0; i < keys.Length; i++)
             {
@@ -240,12 +251,17 @@ namespace RevGame.Editor
             BindDuelSpriteSequences(presenter, sequences);
         }
 
-        // 写入鸦鸦的姿态与接触帧，清除旧场景的非等长待机表后按片段采样率播放。
+        // 两席共用片段的待机节奏，运行时按累计秒数换帧。
         private static void BindDuelSpriteSequences(DuelActorAnimator presenter, Sprite[][] shared)
         {
             using var data = new SerializedObject(presenter);
             data.FindProperty("animateIdle").boolValue = true;
-            data.FindProperty("idleFrameEndSeconds").arraySize = 0;
+            SerializedProperty ends = data.FindProperty("idleFrameEndSeconds");
+            ends.arraySize = YayaIdleEnds.Length;
+            for (int i = 0; i < ends.arraySize; i++)
+            {
+                ends.GetArrayElementAtIndex(i).floatValue = YayaIdleEnds[i] / (float)DuelClipFrameRate("Idle");
+            }
             SerializedProperty sequences = data.FindProperty("spriteSequences");
             sequences.arraySize = DuelPoses.Length;
             for (int i = 0; i < DuelPoses.Length; i++)

@@ -18,7 +18,9 @@ namespace RevGame.Editor
             "Idle", "Run", "Jump", "LowKick", "Raven", "Flock", "Down", "Talon", "Kick", "Spin", "Hit"
         };
         // 和目录一一对应。任一帧缺失会中止装配，避免在场景中留下空引用。
-        private static readonly int[] YayaFrameCounts = { 8, 12, 4, 4, 4, 4, 1, 4, 4, 8, 12 };
+        private static readonly int[] YayaFrameCounts = { 12, 12, 4, 4, 4, 4, 1, 4, 4, 8, 12 };
+        // 待机按百分之一秒记录累计结束点。站姿留足呼吸时间，眨眼快速闭合，笑容缓慢收回。
+        private static readonly int[] YayaIdleEnds = { 30, 58, 85, 91, 98, 106, 148, 162, 180, 194, 212, 240 };
         // 04～07 是插在原来的四张图之间的过渡。保持原图名称和资源引用，02 仍是接触姿势。
         private static readonly int[] YayaHighKickFrameOrder = { 0, 4, 1, 5, 2, 6, 3, 7 };
         // 高踢的原接触图现在位于第 5 张，依然对齐原生第 4 帧命中。
@@ -44,11 +46,11 @@ namespace RevGame.Editor
         }
 
         // 鸦鸦的十二张跑步图以 24 帧每秒播放，左右两步合计半秒。
-        // 待机每秒五张，八张图一圈 1.6 秒。跳跃的四个姿势覆盖原生起落时段。
+        // 待机以百分之一秒定位非等距关键帧。跳跃的四个姿势覆盖原生起落时段。
         // 受击每秒三十张，前半段快速后仰和卸力，十二张在 0.4 秒内回到抱臂姿态。
         private static int DuelClipFrameRate(string pose)
         {
-            return pose switch { "Idle" => 5, "Run" => 24, "Jump" => 7, "Hit" => 30, _ => 15 };
+            return pose switch { "Idle" => 100, "Run" => 24, "Jump" => 7, "Hit" => 30, _ => 15 };
         }
 
         // 读取一个鸦鸦姿态的有序切片，腿法末尾按需要补回起势图。

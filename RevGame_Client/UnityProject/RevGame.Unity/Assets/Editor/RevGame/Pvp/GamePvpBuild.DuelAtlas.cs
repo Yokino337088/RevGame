@@ -132,7 +132,7 @@ namespace RevGame.Editor
             }
             bool loop = pose == "Idle" || pose == "Run";
             if (clip.wrapMode != (loop ? WrapMode.Loop : WrapMode.ClampForever) ||
-                (loop && !Mathf.Approximately(clip.length, frames.Length / (float)frameRate)))
+                (loop && !Mathf.Approximately(clip.length, (pose == "Idle" ? YayaIdleEnds.Last() : frames.Length) / (float)frameRate)))
             {
                 throw new InvalidOperationException("鸦鸦片段循环设置或长度异常：" + clipPath);
             }
@@ -220,9 +220,18 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("决斗场景角色缺少切片换帧表：" + actor.name);
             }
-            if (data.FindProperty("idleFrameEndSeconds").arraySize != 0)
+            // 防止重新生成片段后，任一席仍引用上版待机节拍。
+            SerializedProperty ends = data.FindProperty("idleFrameEndSeconds");
+            if (ends.arraySize != YayaIdleEnds.Length || ends.arraySize != sequences[0].Length)
             {
-                throw new InvalidOperationException("鸦鸦待机应沿用片段的固定采样率：" + actor.name);
+                throw new InvalidOperationException("鸦鸦待机时长表与切片数量不符：" + actor.name);
+            }
+            for (int i = 0; i < ends.arraySize; i++)
+            {
+                if (!Mathf.Approximately(ends.GetArrayElementAtIndex(i).floatValue, YayaIdleEnds[i] / (float)DuelClipFrameRate("Idle")))
+                {
+                    throw new InvalidOperationException("鸦鸦待机节拍错误：" + actor.name + "/" + i);
+                }
             }
             var clips = AnimationUtility.GetAnimationClips(actor.gameObject).Select(AssetDatabase.GetAssetPath).ToHashSet();
             for (int i = 0; i < sequences.Length; i++)

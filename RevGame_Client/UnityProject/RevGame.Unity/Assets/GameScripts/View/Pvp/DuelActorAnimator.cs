@@ -356,7 +356,7 @@ namespace RevGame.View
             _hasPainted = false;
         }
 
-        // 攻击分为接触前和接触后两段。权威命中帧进入接触姿势，渲染按逻辑年龄插值。
+        // 攻击按逻辑年龄插值。待机换图复用姿态过渡层，首尾同样处理。
         private void PaintSpriteFrame(int action, int age, float frameFraction, int jumpSpriteIndex)
         {
             if (_playingFrames == null || _playingFrames.Length == 0)
@@ -384,6 +384,14 @@ namespace RevGame.View
             Sprite frame = _playingFrames[index];
             if (_image.sprite != frame)
             {
+                if (_playingPose == Pose.Idle && !_outgoingImage.enabled && _hasPainted &&
+                    idleFrameEndSeconds != null && idleFrameEndSeconds.Length == _playingFrames.Length)
+                {
+                    // 只在换图时启动短过渡。眨眼保留清晰的闭眼帧，跨周回时让发梢和表情自然接回。
+                    float start = index == 0 ? 0 : idleFrameEndSeconds[index - 1];
+                    BeginPoseFade(Pose.Idle);
+                    _fadeSeconds = Mathf.Clamp((idleFrameEndSeconds[index] - start) * .4f, .02f, .075f);
+                }
                 _image.sprite = frame;
             }
         }
@@ -402,7 +410,9 @@ namespace RevGame.View
                     idleFrameEndSeconds[last] > 0)
                 {
                     // 先折回这一圈的开始，再找第一张尚未到结束时间的图。
-                    float elapsed = Mathf.Repeat(_poseSeconds, idleFrameEndSeconds[last]);
+                    // 每圈收回已播放的整周期，长时间站立或中断再恢复时仍保留亚帧精度。
+                    _poseSeconds = Mathf.Repeat(_poseSeconds, idleFrameEndSeconds[last]);
+                    float elapsed = _poseSeconds;
                     int index = 0;
                     while (index < last && elapsed >= idleFrameEndSeconds[index])
                     {
