@@ -86,7 +86,7 @@ namespace RevGame.Pvp.Agent
                 HttpStatus = (int)response.StatusCode;
                 if (!response.IsSuccessStatusCode)
                 {
-                    _failure = "TCodex HTTP " + HttpStatus;
+                    _failure = "本机网关 HTTP " + HttpStatus;
                     return;
                 }
                 byte[] data = await response.Content.ReadAsByteArrayAsync();
@@ -96,7 +96,7 @@ namespace RevGame.Pvp.Agent
             }
             catch (OperationCanceledException)
             {
-                _failure = "TCodex 请求取消或超时";
+                _failure = "本机网关 请求取消或超时";
             }
             catch (Exception)
             {
@@ -133,7 +133,7 @@ namespace RevGame.Pvp.Agent
         {
             if (_content == null)
             {
-                throw new GoAgentRequestException(_failure ?? "TCodex 未返回完整结果，请检查模型权限");
+                throw new GoAgentRequestException(_failure ?? "本机网关 未返回完整结果，请检查模型权限");
             }
             if (_settings == null)
             {
@@ -145,7 +145,7 @@ namespace RevGame.Pvp.Agent
             }
             catch (Exception)
             {
-                throw new GoAgentRequestException("TCodex 未返回有效棋局 JSON");
+                throw new GoAgentRequestException("本机网关 未返回有效棋局 JSON");
             }
         }
 

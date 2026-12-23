@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using Revolution;
@@ -50,6 +51,28 @@ namespace RevGame.Pvp.Agent
             public string blackId;
             // 白方配置引用，不复制密钥。
             public string whiteId;
+            // 新版每个连接仅加密保存一份凭据。
+            public Connection[] connections;
+        }
+
+        /// <summary>连接级参数与模型级选项分开，允许保留各模型探测出的输出格式。</summary>
+        [Serializable]
+        private sealed class Connection
+        {
+            // 含地址、协议、密钥及显示名称。
+            public AgentProfile profile;
+            // 各模型的稳定标识和响应格式。
+            public Choice[] models;
+        }
+
+        /// <summary>单个可选模型，不重复保存 API Key。</summary>
+        [Serializable]
+        private sealed class Choice
+        {
+            // 模型引用和实际接口名称。
+            public string id, model, mode;
+            // 部分模型只接受普通分析正文。
+            public bool plainAnalysis;
         }
 
         /// <summary>将已经验证的授权写入指定槽，只有平台持久化完成才返回。</summary>
@@ -122,9 +145,15 @@ namespace RevGame.Pvp.Agent
         /// <summary>把授权编码成供加密使用的 JSON，避免把平台细节写入业务格式。</summary>
         private static string Encode(PvpAgentSettings settings)
         {
-            string json = JsonUtility.ToJson(new Record { version = 2, active = settings.Active.id,
+            var groups = settings.Profiles.GroupBy(item => item.GroupId).Select(group => new Connection
+            {
+                profile = group.First(),
+                models = group.Select(item => new Choice { id = item.id, model = item.model,
+                    mode = item.mode, plainAnalysis = item.plainAnalysis }).ToArray()
+            }).ToArray();
+            string json = JsonUtility.ToJson(new Record { version = 3, active = settings.Active.id,
                 blackId = settings.BlackId, whiteId = settings.WhiteId,
-                profiles = settings.Profiles.ToArray(), enabled = settings.Enabled });
+                connections = groups, enabled = settings.Enabled });
             if (Encoding.UTF8.GetByteCount(json) > RecordSizeLimit)
             {
                 throw new InvalidOperationException("配置过多，请先删除未使用的模型");
@@ -142,6 +171,20 @@ namespace RevGame.Pvp.Agent
 
             var settings = new PvpAgentSettings();
             Record record = JsonUtility.FromJson<Record>(json);
+            if (record != null && record.version == 3 && record.connections != null)
+            {
+                record.profiles = record.connections.SelectMany(group => group.models.Select(choice =>
+                {
+                    var item = group.profile.Copy();
+                    item.providerId = group.profile.GroupId;
+                    item.id = choice.id;
+                    item.model = choice.model;
+                    item.mode = choice.mode;
+                    item.plainAnalysis = choice.plainAnalysis;
+                    return item;
+                })).ToArray();
+                record.version = 2;
+            }
             if (record != null && record.version == 2 && record.enabled && record.profiles != null &&
                 settings.Select(new System.Collections.Generic.List<AgentProfile>(record.profiles), record.active, out _))
             {

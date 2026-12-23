@@ -8,99 +8,13 @@ using UnityEngine.UI;
 using UnityEngine.Networking;
 using Newtonsoft.Json.Linq;
 
+using static RevGame.Pvp.AgentLibraryUI;
+
 namespace RevGame.Pvp
 {
-    /// <summary>复用已有底板和输入框，编辑副本直到玩家授权。</summary>
+    /// <summary>局外连接、模型目录和分席设置。</summary>
     public sealed partial class PvpAgentSettingsPanel
     {
-        // 自定义页附加控件。
-        private readonly List<GameObject> _extras = new List<GameObject>();
-        // 待保存的配置。
-        private AgentProfile _draft;
-        // 自定义页面状态。
-        private bool _custom;
-        // 二次确认删除。
-        private bool _confirm;
-        // 操作反馈。
-        private string _notice;
-        // 地址输入。
-        private InputField _url;
-        // 主页入口。
-        private GameObject _entry;
-        // 首页浏览的配置只记录标识，点击使用时才切换。
-        private string _selectedId;
-        // 当前候选模型与应用按钮。
-        private Text _savedModel;
-        // 显示选中模型是否已经生效。
-        private Text _useModel;
-        // 配置切换。
-        private Text _profiles;
-        // 选择预设时隐藏表单，防止误提交原来的密钥。
-        private bool _picking;
-        // 已存配置和预设共用选择页。
-        private readonly List<GameObject> _choices = new List<GameObject>();
-        // 高级参数按需展开。
-        private readonly List<GameObject> _advanced = new List<GameObject>();
-        // 返回基础配置的按钮。
-        private Text _toggle;
-        // 表单顶部的供应商名称。
-        private Text _provider;
-        // 地址标签根据完整地址模式更新。
-        private Text _urlLabel;
-        // 协议、格式和请求上限。
-        private Text _protocol, _format, _timeout;
-        // 地址、鉴权与模型操作。
-        private Text _address, _auth;
-        // 自定义模型输入框的目录入口，手动输入时暂时隐藏。
-        private GameObject _modelMenu;
-        // 当前站点模型目录。
-        private string[] _models;
-        // 主动检测请求。
-        private IGoAgentRequest _probe;
-        // 目录请求。
-        private UnityWebRequest _catalog;
-        // TCodex 从本机独立目录获取可选模型。
-        private TCodexRequest _localCatalog;
-        // 本地免密提示。
-        private Text _credentialLabel;
-        // 编辑后废弃旧回执。
-        private int _generation;
-        // 已提交配置的所有者。
-        private PvpService Service => RevServices.GetRequired<PvpService>();
-
-        /// <summary>沿用原面板设计像素。</summary>
-        private static void Place(Transform node, float x, float y, float width, float height)
-        {
-            var rect = (RectTransform)node;
-            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(width, height);
-        }
-
-        /// <summary>复用奶油白按钮，按实际宽度延展中段，保留两端圆角。</summary>
-        private Text Control(string name, string title, float x, float y, float width, UnityEngine.Events.UnityAction click)
-        {
-            var button = Instantiate(transform.Find("back").GetComponent<Button>(), transform);
-            button.name = name;
-            button.onClick = new Button.ButtonClickedEvent();
-            button.onClick.AddListener(click);
-            button.transform.Find("westIcon")?.gameObject.SetActive(false);
-            Place(button.transform, x, y, width, 76);
-            button.gameObject.AddComponent<RevGame.UI.AgentButtonCaps>();
-            var label = button.GetComponentInChildren<Text>();
-            Place(label.transform, 0, 3, width - 26, 58);
-            label.alignment = TextAnchor.MiddleCenter;
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 16;
-            label.resizeTextMaxSize = 28;
-            label.supportRichText = false;
-            label.verticalOverflow = VerticalWrapMode.Truncate;
-            label.horizontalOverflow = HorizontalWrapMode.Wrap;
-            label.text = title;
-            _extras.Add(button.gameObject);
-            return label;
-        }
-
         // 自定义页面共用的双色标题。
         private Text _pageTitle;
         // 原始标题图包含首页文字和左右金线星饰。
@@ -141,445 +55,560 @@ namespace RevGame.Pvp
             _pageTitle.enabled = true;
         }
 
-        /// <summary>主页使用完整原图，两个子页面按设计稿划分奶白主词与金黄尾词。</summary>
-        private void ShowHeading(string prefix, string accent)
-        {
-            _homeTitle.SetActive(!_custom);
-            _titleDecor.SetActive(_custom);
-            _disclosure.gameObject.SetActive(!_custom);
-            _pageTitle.gameObject.SetActive(_custom);
-            if (_custom)
-            {
-                _pageTitle.text = $"<color=#FFF9DF>{prefix}</color><color=#FFD061>{accent}</color>";
-            }
-        }
+        // 本次打开的服务商及其模型清单。
+        private AgentProfile _draft;
+        // 当前连接是否已经入库。
+        private bool _existing;
+        // 页面容器和保存提示。
+        private RectTransform _body;
+        // 字段与预制体输入控件分离，保留密码框的平台实现。
+        private InputField _name, _url, _search;
+        // 当前列表滚动区域。
+        private RectTransform _rows;
+        // 搜索和刷新不改变勾选集合。
+        private readonly List<string> _catalogNames = new List<string>();
+        // 用户希望保存的模型。
+        private readonly HashSet<string> _chosen = new HashSet<string>();
+        // 格式探测只用于被测试的模型，避免覆盖同服务商其他模型。
+        private readonly Dictionary<string, (string mode, bool plainAnalysis)> _formats = new Dictionary<string, (string, bool)>();
+        // 明确编辑高级选项时，将连接默认格式应用于当前组。
+        private bool _formatChanged;
+        // 高级设置区域。
+        private bool _advanced;
+        // 防止一次误触删除密钥。
+        private bool _confirm;
+        // 当前布局页。
+        private enum Page { Library, Providers, Connection, Models, Seats, SeatOptions }
+        // 返回操作按当前页决定。
+        private Page _page;
+        // 当前操作状态。
+        private string _notice;
+        // 连接测试、模型目录和本机目录请求。
+        private IGoAgentRequest _probe;
+        private UnityWebRequest _catalog;
+        private TCodexRequest _localCatalog;
+        // 异步请求的版本。
+        private int _generation;
+        // 常驻服务。
+        private PvpService Service => RevServices.GetRequired<PvpService>();
+        // 使用项目中文字库。
+        private Font Face => _keyLabel.font;
 
-        /// <summary>只在首次绑定时创建。</summary>
+        /// <summary>装配标题与动态区域，隐藏旧版固定表单。</summary>
         private void BuildProfiles()
         {
             BuildHeading();
-            Control("customModels", "自定义模型配置", 365, 266, 310, OpenPicker);
-            _entry = _extras[0];
-            _savedModel = Control("savedModel", "", -273, 266, 494, OpenModelList);
-            _useModel = Control("useModel", "", 91, 266, 210, () => UseSaved().Forget());
-            _extras.Clear();
-            BuildSeatControls();
-            Control("tcodex", "TCodex 本机网关 · 6202", 0, 280, 970,
-                () => NewProfile("Responses", AgentProfile.LocalGateway));
-            Control("relay", "中转站 / 自定义", -250, 165, 470, () => NewProfile("Chat", ""));
-            Control("openAI", "OpenAI", 250, 165, 470, () => NewProfile("Responses", "https://api.openai.com/v1"));
-            Control("anthropic", "Claude", -250, 52, 470, () => NewProfile("Claude", "https://api.anthropic.com/v1"));
-            Control("local", "本地模型", 250, 52, 470, () => NewProfile("Chat", "http://127.0.0.1:11434/v1"));
-            _profiles = Control("profiles", "", 0, -112, 970, EditSelected);
-            _choices.AddRange(_extras);
-            _extras.Clear();
-            _protocol = Control("protocol", "", -333, 310, 346, ChangeProtocol);
-            _format = Control("format", "", 21, 310, 342, () =>
-            {
-                _draft.mode = _draft.mode == "Tool" && _draft.protocol != "Claude" ? "JSON" :
-                    _draft.mode == "Text" ? "Tool" : "Text";
-                Edited();
-            });
-            _timeout = Control("timeout", "", 355, 310, 300, () =>
-            {
-                _draft.timeout = _draft.timeout == 15 ? 30 : _draft.timeout == 30 ? 60 : 15;
-                Edited();
-            });
-            _address = Control("address", "", -275, 224, 460, () =>
-            {
-                _draft.exact = !_draft.exact;
-                ResetDestination();
-            });
-            _auth = Control("auth", "", 220, 224, 480, () =>
-            {
-                _draft.bearer = !_draft.bearer;
-                Edited();
-            });
-            _advanced.AddRange(_extras);
-            _extras.Clear();
-            _provider = Control("provider", "", 0, 288, 988, OpenPicker);
-            _urlLabel = Caption("地址", 122);
-            _credentialLabel = Caption("API Key", 22);
-            Caption("模型名称", -78);
-            Control("fetch", "获取模型", 358, -181, 296, () => Fetch().Forget());
-            _modelMenu = Control("modelMenu", "▼", 151, -78, 710, OpenCatalog).transform.parent.gameObject;
-            _modelMenu.GetComponent<Image>().color = Color.clear;
-            var arrow = _modelMenu.GetComponentInChildren<Text>();
-            arrow.alignment = TextAnchor.MiddleRight;
-            Place(arrow.transform, 0, 3, 654, 58);
-            _model.onEndEdit.AddListener(value => _modelMenu.SetActive(_custom && !_picking));
-            _toggle = Control("advanced", "高级设置", -358, -181, 296, () => SetAdvanced(!_advanced[0].activeSelf));
-            Control("probe", "测试连接", 0, -181, 360, () => Probe().Forget());
-            _url = Instantiate(_model, transform);
-            _url.name = "baseUrl";
-            _url.characterLimit = 512;
-            _extras.Add(_url.gameObject);
-            _url.onValueChanged.AddListener(value =>
-            {
-                // 粘贴常见的完整中转接口时自动识别协议，基础地址则保留手动选择。
-                string path = value.Trim().TrimEnd('/');
-                if (path.EndsWith("/messages", StringComparison.Ordinal))
-                {
-                    _draft.protocol = "Claude";
-                }
-                else if (path.EndsWith("/responses", StringComparison.Ordinal))
-                {
-                    _draft.protocol = "Responses";
-                }
-                else if (path.EndsWith("/chat/completions", StringComparison.Ordinal))
-                {
-                    _draft.protocol = "Chat";
-                }
-                ResetDestination();
-            });
-            _model.onValueChanged.AddListener(value => Edited());
-            _key.onValueChanged.AddListener(value => Edited());
-            _disclosure.resizeTextForBestFit = true;
-            _disclosure.resizeTextMinSize = 18;
-            _state.resizeTextForBestFit = true;
-            _state.resizeTextMinSize = 16;
-            _state.resizeTextMaxSize = 28;
-            _state.supportRichText = false;
-            _state.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _state.verticalOverflow = VerticalWrapMode.Truncate;
-            _disclosure.alignment = TextAnchor.MiddleCenter;
-        }
-
-        /// <summary>序号区分同名配置，当前授权不重复写入。</summary>
-        private void RefreshSelection()
-        {
-            var settings = Service.AgentSettings;
-            var list = settings.Profiles;
-            int index = list.FindIndex(item => item.id == _selectedId);
-            var browse = _savedModel.GetComponentInParent<Button>(true);
-            var apply = _useModel.GetComponentInParent<Button>(true);
-            browse.gameObject.SetActive(!_custom);
-            apply.gameObject.SetActive(!_custom);
-            browse.interactable = list.Count > 0 && !Service.AgentStorageBusy;
-            apply.interactable = index >= 0 && _selectedId != settings.Active.id && !Service.AgentStorageBusy;
-            _savedModel.text = index < 0 ? "尚无已保存模型" :
-                $"{index + 1}/{list.Count}  {list[index].protocol} · {list[index].model}" + (_listOpen ? "  ▲" : "  ▼");
-            _useModel.text = index < 0 ? "待配置" : _selectedId == settings.Active.id ? "使用中" : "使用此模型";
-        }
-
-        /// <summary>等待平台密文提交，失败时保留当前模型和编辑草稿。</summary>
-        private async RevTask UseSaved()
-        {
-            if (Service.AgentStorageBusy)
-            {
-                return;
-            }
-            _confirm = false;
-            var lifetime = CaptureLifetime();
-            var pending = Service.SelectSavedAgent(_selectedId);
-            RefreshSelection();
-            bool saved = await pending;
-            if (lifetime.IsCurrent)
-            {
-                RefreshSelection();
-                Notice(saved ? "当前使用 " + Service.AgentSettings.Active.protocol + " · " + Service.AgentSettings.Model : Service.AgentStatus);
-            }
-        }
-
-        /// <summary>普通字段使用静态标题，避免与操作按钮混淆。</summary>
-        private Text Caption(string title, float y)
-        {
-            var label = Instantiate(_keyLabel, transform);
-            label.text = title;
-            label.alignment = TextAnchor.MiddleLeft;
-            Place(label.transform, -355, y, 284, 68);
-            _extras.Add(label.gameObject);
-            return label;
-        }
-
-        /// <summary>高级参数替换顶部预设条，字段和浏览器密码框保持原位。</summary>
-        private void SetAdvanced(bool expanded)
-        {
-            foreach (var item in _advanced)
-            {
-                item.SetActive(expanded);
-            }
-            _toggle.text = expanded ? "收起设置" : "高级设置";
-            _provider.transform.parent.gameObject.SetActive(_custom && !expanded && !_picking);
-        }
-
-        /// <summary>先选择预设，可直接编辑首页选中的已存模型。</summary>
-        private void OpenPicker()
-        {
-            if (Service.AgentStorageBusy)
-            {
-                return;
-            }
-            StopProbe();
-            _picking = true;
-            _custom = true;
-            _confirm = false;
-            SetAdvanced(false);
-            foreach (var item in _extras)
-            {
-                item.SetActive(false);
-            }
-            foreach (var item in _choices)
-            {
-                item.SetActive(true);
-            }
-            _entry.SetActive(false);
-            _seatEntry.SetActive(false);
-            RefreshSelection();
-            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "enable", "disable", "model", "key" })
+            _homeTitle.SetActive(false);
+            _titleDecor.SetActive(true);
+            _disclosure.gameObject.SetActive(false);
+            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "enable", "disable", "westActive" })
             {
                 transform.Find(name).gameObject.SetActive(false);
             }
-#if UNITY_WEBGL && !UNITY_EDITOR
-            RevGame_CloseAgentKey();
-            _browserKeyOpen = false;
-            WebGLInput.captureAllKeyboardInput = _previousKeyboardCapture;
-#endif
-            ShowHeading("选择", "服务商");
-            var selected = SelectedCustom();
-            _profiles.transform.parent.gameObject.SetActive(selected != null);
-            _profiles.text = selected == null ? "" : "编辑已存配置  ·  " + selected.model + "  ·  " + new Uri(selected.url).Host + "  ›";
-            Notice("使用第三方 API 请选择中转站，支持 OpenAI 和 Claude 接口");
-        }
-
-        /// <summary>按首页选择定位，当前为 DeepSeek 时取首个自定义配置。</summary>
-        private AgentProfile SelectedCustom()
-        {
-            var list = Service.AgentSettings.Profiles;
-            return list.Find(item => item.id == _selectedId && item.id != "deepseek") ??
-                list.Find(item => item.id != "deepseek");
-        }
-
-        /// <summary>编辑已存模型时沿用原标识。</summary>
-        private void EditSelected()
-        {
-            var profile = SelectedCustom();
-            if (profile != null)
+            _state.supportRichText = false;
+            _state.resizeTextForBestFit = true;
+            _state.resizeTextMinSize = 15;
+            _state.resizeTextMaxSize = 23;
+            _body = MenuNode(transform, "modelLibrary");
+            _name = CloneField("displayName", 30);
+            _url = CloneField("baseUrl", 512);
+            _search = CloneField("modelSearch", 128);
+            _url.onValueChanged.AddListener(value =>
             {
-                ShowProfile(profile);
-            }
+                StopProbe();
+                _key.SetTextWithoutNotify("");
+#if UNITY_WEBGL && !UNITY_EDITOR
+                RevGame_SetAgentKey("");
+#endif
+                _draft.key = "";
+                _formats.Clear();
+                _draft.exact = false;
+                if (value.EndsWith("/messages", StringComparison.Ordinal))
+                {
+                    _draft.protocol = "Claude";
+                }
+                else if (value.EndsWith("/responses", StringComparison.Ordinal) || AgentProfile.IsTCodex(value))
+                {
+                    _draft.protocol = "Responses";
+                }
+                else if (value.EndsWith("/chat/completions", StringComparison.Ordinal))
+                {
+                    _draft.protocol = "Chat";
+                }
+                _protocolLabel.text = ProtocolText();
+                Notice("地址已修改，请核对协议并重新填写密钥");
+            });
+            _search.onValueChanged.AddListener(value =>
+            {
+                if (_page == Page.Models)
+                {
+                    DrawModels();
+                }
+            });
+            _key.onValueChanged.AddListener(value => StopProbe());
+            _name.onValueChanged.AddListener(value => StopProbe());
         }
 
-        /// <summary>预设只提供协议和地址，绝不沿用其他服务商的密钥。</summary>
-        private void NewProfile(string protocol, string url)
+        /// <summary>输入框复用正式资源。</summary>
+        private InputField CloneField(string name, int limit)
         {
-            ShowProfile(new AgentProfile { id = Guid.NewGuid().ToString("N"), protocol = protocol,
-                url = url, model = "", mode = AgentProfile.IsTCodex(url) ? "Text" : "Tool", timeout = 30 });
+            var field = Instantiate(_model, transform);
+            field.name = name;
+            field.characterLimit = limit;
+            return field;
         }
 
-        /// <summary>同步调整输入裁剪区。</summary>
-        private void Field(InputField field, float y)
+        /// <summary>对齐字段正文，关闭无关图标。</summary>
+        private void Field(InputField field, string value, float x, float y, float w, float height = 84)
         {
-            Place(field.transform, _custom ? 151 : 0, y, _custom ? 710 : 972, _custom ? 84 : 98);
-            Place(field.textComponent.transform, _custom ? 0 : 50, 4, _custom ? 640 : 826, 70);
-            field.transform.Find("westIcon")?.gameObject.SetActive(!_custom);
+            field.gameObject.SetActive(true);
+            field.transform.Find("westIcon")?.gameObject.SetActive(false);
+            Place(field.transform, x, y, w, height);
+            Place(field.textComponent.transform, 0, 3, w - 70, height - 12);
             field.textComponent.supportRichText = false;
-            field.textComponent.fontSize = _custom ? 27 : 32;
+            field.textComponent.fontSize = 28;
+            field.SetTextWithoutNotify(value);
         }
 
-        /// <summary>切换页面时密钥与站点一起替换。</summary>
-        private void ShowProfile(AgentProfile profile)
-        {
-            _picking = false;
-            foreach (var item in _choices)
-            {
-                item.SetActive(false);
-            }
-            foreach (string name in new[] { "enable", "disable", "model", "key" })
-            {
-                transform.Find(name).gameObject.SetActive(true);
-            }
-#if UNITY_WEBGL && !UNITY_EDITOR
-            if (!_browserKeyOpen)
-            {
-                OpenBrowserKey("");
-            }
-#endif
-            _draft = profile.Copy();
-            _custom = profile.id != "deepseek";
-            _models = null;
-            foreach (var item in _extras)
-            {
-                item.SetActive(_custom);
-            }
-            SetAdvanced(false);
-            _seatMenu = false;
-            foreach (var option in _seatControls)
-            {
-                option.SetActive(false);
-            }
-            _seatEntry.SetActive(!_custom);
-            _entry.SetActive(!_custom);
-            _selectedId = _custom ? profile.id : Service.AgentSettings.Active.id;
-            RefreshSelection();
-            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel" })
-            {
-                transform.Find(name)?.gameObject.SetActive(!_custom);
-            }
-            ShowHeading("自定义模型", "配置");
-            _disclosure.text = "云端调用消耗 API 额度，密钥在本机加密保存。";
-            Place(_disclosure.transform, -151, 338, 738, 50);
-            _disclosure.resizeTextMaxSize = 24;
-            _disclosure.fontSize = 24;
-            transform.Find("enable").GetComponentInChildren<Text>().text = _custom ? "保存并授权云端调用" : "保存并使用 DeepSeek";
-            Field(_key, _custom ? 22 : 57);
-            Field(_model, _custom ? -78 : -130);
-            if (_custom)
-            {
-                Place(_model.textComponent.transform, -20, 4, 596, 70);
-            }
-            Field(_url, 122);
-            _url.SetTextWithoutNotify(profile.url);
-            _model.SetTextWithoutNotify(profile.model);
-            PutKey(profile.key);
-            transform.Find("disable").GetComponentInChildren<Text>().text = _custom ? "删除当前配置" : "关闭并清除全部";
-            bool existing = Service.AgentSettings.Profiles.Exists(item => item.id == profile.id);
-            transform.Find("disable").gameObject.SetActive(!_custom || existing);
-            Place(transform.Find("enable"), _custom && !existing ? 0 : -134, -440, 456, 96);
-            Edited();
-            if (_custom)
-            {
-                Notice(AgentProfile.IsTCodex(profile.url) ? "使用本机 TCodex 登录，点击获取模型。测试会消耗额度。" : "测试连接会消耗 API 额度。保存后在本机加密存储。");
-                return;
-            }
-            var active = Service.AgentSettings;
-            Notice((active.Ready ? "使用中  " + active.Model : "尚未启用") +
-                "    Token  输入 " + active.InputTokens + "（缓存 " + active.CachedTokens + "）输出 " + active.OutputTokens);
-        }
-
-        /// <summary>适配浏览器原生密码框。</summary>
-        private void PutKey(string value)
-        {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            RevGame_SetAgentKey(value);
-            _keyLayoutDirty = true;
-#else
-            _key.SetTextWithoutNotify(value);
-#endif
-        }
-
-        /// <summary>编辑使未完成的检测失效。</summary>
-        private void Edited()
+        /// <summary>切页前撤销旧回执和原生输入层。</summary>
+        private void BeginPage(Page page, string first, string last)
         {
             StopProbe();
+            HidePassword();
+            _page = page;
             _confirm = false;
-            _notice = _custom ? "配置已修改，请重新测试连接" : null;
-            _urlLabel.text = _draft.exact ? "完整地址" : "Base URL";
-            string provider = _url.text == "https://api.openai.com/v1" ? "OpenAI" :
-                _url.text == "https://api.anthropic.com/v1" ? "Claude" :
-                Uri.TryCreate(_url.text, UriKind.Absolute, out var address) && address.IsLoopback ? "本地模型" : "中转站 / 自定义";
-            bool localGateway = _custom && AgentProfile.IsTCodex(_url.text);
-            _credentialLabel.text = localGateway ? "免密 · 本机登录" : "API Key";
-            _key.interactable = !localGateway;
-            if (localGateway)
+            _pageTitle.text = $"<color=#FFF9DF>{first}</color><color=#FFD061>{last}</color>";
+            Clear(_body);
+            foreach (var field in new[] { _key, _model, _name, _url, _search })
             {
-                provider = "TCodex · 6202";
-                _draft.protocol = "Responses";
-                _draft.mode = "Text";
+                field.gameObject.SetActive(false);
             }
-            _protocol.GetComponentInParent<Button>(true).interactable = !localGateway;
-            _format.GetComponentInParent<Button>(true).interactable = !localGateway;
-            _provider.text = provider + "    ·    更换预设  ›";
-            _protocol.text = (_draft.protocol == "Chat" ? "OpenAI Chat" : _draft.protocol == "Responses" ? "OpenAI Responses" : "Claude Messages") + "  ›";
-            _format.text = "输出  " + (_draft.mode == "Tool" ? "工具调用" : _draft.mode == "Text" ? "提示词" : "JSON") + "  ›";
-            _address.text = _draft.exact ? "完整地址  ›" : "Base URL  ›";
-            _auth.GetComponentInParent<Button>(true).interactable = _draft.protocol == "Claude";
-            _auth.text = _draft.protocol == "Claude" && !_draft.bearer ? "API Key  ·  x-api-key" : "API Key  ·  Bearer";
-            _timeout.text = "超时  " + _draft.timeout + " 秒  ›";
+            Place(_state.transform, 0, -319, 1000, 48);
+            Notice("");
         }
 
-        /// <summary>新端点必须重新输入密钥。</summary>
-        private void ResetDestination()
+        /// <summary>页面按钮按设计坐标放置。</summary>
+        private Button ButtonAt(string name, string title, float x, float y, float w, UnityEngine.Events.UnityAction click, bool primary = false)
         {
-            Edited();
-            PutKey("");
-            _draft.key = "";
-            _draft.plainAnalysis = false;
-            _models = null;
-            Notice(AgentProfile.IsTCodex(_url.text) ? "本机登录免密，点击获取模型" : "当前接口 " + _draft.protocol + " · 请填写密钥和模型名称，可在高级设置中更改接口");
+            return ActionButton(_body, Face, name, title, x, y, w, 71, click, primary);
         }
 
-        /// <summary>切换官方默认地址，保留玩家填写的中转地址。</summary>
-        private void ChangeProtocol()
+        /// <summary>按稳定连接标识分组，保留现有授权的模型选择。</summary>
+        private void Library()
         {
-            _draft.protocol = _draft.protocol == "Chat" ? "Responses" : _draft.protocol == "Responses" ? "Claude" : "Chat";
-            if ((_url.text == "https://api.openai.com/v1" && _draft.protocol == "Claude") || _url.text == "https://api.anthropic.com/v1")
+            BeginPage(Page.Library, "我的", "模型库");
+            _draft = null;
+            _formats.Clear();
+            _formatChanged = false;
+            Label(_body, Face, "已保存的服务商", -268, 310, 490, 35);
+            ButtonAt("addProvider", "＋ 添加服务商", 381, 310, 280, Providers, true);
+            ButtonAt("modelSeats", "黑白模型对战", 360, -440, 385, OpenSeats, true);
+            var settings = Service.AgentSettings;
+            Place(_state.transform, 0, -341, 950, 42);
+            var groups = settings.Profiles.GroupBy(item => item.GroupId).ToList();
+            if (groups.Count == 0)
             {
-                _url.SetTextWithoutNotify(_draft.protocol == "Claude" ? "https://api.anthropic.com/v1" : "https://api.openai.com/v1");
+                Badge(_body, "DeepSeek", 0, 66, 180);
+                ButtonAt("firstProvider", "添加第一个服务商", 0, -100, 400, Providers);
+                return;
             }
-            _draft.mode = "Tool";
-            _draft.plainAnalysis = false;
-            _draft.bearer = false;
-            ResetDestination();
+            var rows = ListArea(_body, 0, -19, 1056, 540, groups.Count * 180);
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var entries = groups[i].ToList();
+                var item = entries[0];
+                var card = ActionButton(rows, Face, "provider" + i, "", 0, Row(rows, 86 + 180 * i), 1040, 154,
+                    () => Manage(item)).transform;
+                Badge(card, item.Kind, -438, 0, 122);
+                Label(card, Face, item.Title, -231, 35, 250, 32);
+                Label(card, Face, new Uri(item.url).Authority, 118, 35, 415, 23, false, Green);
+                Label(card, Face, "管理  ›", 452, 0, 123, 26, true, Green);
+                float left = -354;
+                for (int j = 0; j < Mathf.Min(3, entries.Count); j++)
+                {
+                    var model = entries[j];
+                    string caption = j == 2 && entries.Count > 3 ? "+" + (entries.Count - 2) : model.model;
+                    float width = Mathf.Clamp(caption.Length * 13 + 38, 95, 228);
+                    var tag = MenuNode(card, "tag", left + width / 2, -29, width, 49);
+                    Plate(tag, model == settings.Active ? Green : Mint, Color.clear, 14).raycastTarget = false;
+                    Label(tag, Face, caption, 0, 0, width - 14, 22, true, model == settings.Active ? Paper : Green);
+                    left += width + 11;
+                }
+            }
+            ButtonAt("defaultModel", "默认 · " + settings.Model, -40, -440, 350, DefaultModels);
         }
 
-        /// <summary>显示脱敏操作结果。</summary>
-        private void Notice(string message)
+        /// <summary>默认模型可跨供应商选取。</summary>
+        private void DefaultModels()
         {
-            _notice = message;
-            _state.text = message;
-            RefreshView();
+            _choosingSeat = false;
+            BeginPage(Page.SeatOptions, "默认", "模型");
+            SavedChoices(Service.AgentSettings.Active.id, item => UseDefault(item).Forget());
         }
 
-        /// <summary>读取未提交的表单。</summary>
+        /// <summary>确认授权落盘后再返回首页。</summary>
+        private async RevTask UseDefault(AgentProfile item)
+        {
+            var lifetime = CaptureLifetime();
+            bool saved = await Service.SelectSavedAgent(item.id);
+            if (lifetime.IsCurrent && saved)
+            {
+                Library();
+            }
+        }
+
+        /// <summary>主推服务商单独占一行，其他入口两列排列。</summary>
+        private void Providers()
+        {
+            BeginPage(Page.Providers, "添加", "服务商");
+            Label(_body, Face, "选择连接方式", -260, 315, 500, 34);
+            Label(_body, Face, "同一个连接可添加多个模型", 330, 315, 390, 24, true, Green);
+            Provider("DeepSeek", "官方接口 · 填写密钥即可获取模型", "DeepSeek", "https://api.deepseek.com", 0, 178);
+            Provider("本机网关", "使用本机登录", "Responses", AgentProfile.LocalGateway, -266, -15);
+            Provider("中转站", "填写自定义 API 地址", "Chat", "", 266, -15);
+            Provider("OpenAI", "官方接口", "Responses", "https://api.openai.com/v1", -266, -204);
+            Provider("Claude", "官方接口", "Claude", "https://api.anthropic.com/v1", 266, -204);
+        }
+
+        /// <summary>新建的模型引用与供应商引用分离。</summary>
+        private void Provider(string title, string detail, string protocol, string url, float x, float y)
+        {
+            float w = x == 0 ? 1042 : 510;
+            var button = ActionButton(_body, Face, title, "", x, y, w, 160, () =>
+            {
+                _existing = false;
+                _advanced = false;
+                _chosen.Clear();
+                _catalogNames.Clear();
+                _draft = new AgentProfile { id = Guid.NewGuid().ToString("N"), providerId = Guid.NewGuid().ToString("N"),
+                    displayName = title, url = url, model = "", protocol = protocol, mode = protocol == "Chat" ? "JSON" :
+                    AgentProfile.IsTCodex(url) ? "Text" : "Tool" };
+                Connection();
+            });
+            if (x == 0)
+            {
+                button.targetGraphic.color = Mint;
+                ((AgentLibraryArt)button.targetGraphic).Edge = Green;
+            }
+            var node = button.transform;
+            Badge(node, title, -w / 2 + 88, 0, 132);
+            Label(node, Face, title, -w / 2 + 302, 24, 264, 34);
+            Label(node, Face, detail, 61, -29, w - 218, 23, false, Green);
+            Label(node, Face, "›", w / 2 - 34, 0, 38, 42, true, Green);
+        }
+        // 协议提示在识别到完整地址时同步更新。
+        private Text _protocolLabel;
+        // 选中数量独立于可见筛选结果。
+        private Text _counter;
+
+        /// <summary>从已有连接恢复多选状态，编辑副本不覆盖正式授权。</summary>
+        private void Manage(AgentProfile item)
+        {
+            _draft = item.Copy();
+            _draft.providerId = item.GroupId;
+            _draft.displayName = item.Title;
+            _existing = true;
+            _advanced = false;
+            _chosen.Clear();
+            _catalogNames.Clear();
+            foreach (var entry in Service.AgentSettings.Profiles.Where(entry => entry.GroupId == item.GroupId))
+            {
+                _catalogNames.Add(entry.model);
+                _chosen.Add(entry.model);
+            }
+            Models();
+        }
+
+        /// <summary>显示请求协议，允许在自动识别后修正。</summary>
+        private string ProtocolText()
+        {
+            return (_draft.protocol == "Chat" ? "OpenAI 兼容" : _draft.protocol) + "    ›";
+        }
+
+        /// <summary>地址和密钥只在连接页填写一次。</summary>
+        private void Connection()
+        {
+            BeginPage(Page.Connection, "编辑", "连接");
+            Badge(_body, _draft.protocol == "DeepSeek" ? "DeepSeek" :
+                _draft.Local ? "本机网关" : _draft.ValidAddress() ? _draft.Kind : "中转站", -466, 300, 112);
+            Label(_body, Face, _draft.displayName, -102, 313, 590, 34);
+            Label(_body, Face, "同一密钥可供多个模型使用", -102, 268, 590, 24, false, Green);
+            Label(_body, Face, "显示名称", -390, 139, 224);
+            Label(_body, Face, "接口地址", -390, 26, 224);
+            Label(_body, Face, "API Key", -390, -87, 224);
+            Label(_body, Face, "接口协议", -390, -200, 224);
+            Field(_name, _draft.displayName, 116, 139, 780);
+            Field(_url, _draft.url, 116, 26, 780);
+            _url.readOnly = _draft.protocol == "DeepSeek";
+            Field(_key, _draft.key, 116, -87, 780);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            OpenBrowserKey(_draft.key);
+#endif
+            var protocol = ButtonAt("protocol", ProtocolText(), 116, -200, 780, () =>
+            {
+                StopProbe();
+                _formats.Clear();
+                _draft.protocol = _draft.protocol == "Responses" ? "Claude" : _draft.protocol == "Claude" ? "Chat" : "Responses";
+                _draft.bearer = false;
+                _draft.plainAnalysis = false;
+                _protocolLabel.text = ProtocolText();
+            });
+            _protocolLabel = protocol.GetComponentInChildren<Text>();
+            protocol.interactable = !_url.readOnly && !AgentProfile.IsTCodex(_draft.url);
+            ButtonAt("advanced", _advanced ? "收起设置" : "高级设置", 390, 300, 229, () =>
+            {
+                Snapshot();
+                _advanced = !_advanced;
+                Connection();
+            });
+            if (_advanced)
+            {
+                Place(_state.transform, 0, -361, 1000, 38);
+                ButtonAt("format", _draft.mode, -377, -296, 229, () =>
+                {
+                    _formatChanged = true;
+                    _formats.Clear();
+                    _draft.mode = _draft.mode == "Tool" ? "JSON" : _draft.mode == "JSON" ? "Text" : "Tool";
+                    RedrawConnection();
+                }).interactable = !_url.readOnly && !AgentProfile.IsTCodex(_draft.url);
+                ButtonAt("timeout", _draft.timeout + " 秒", -124, -296, 229, () =>
+                {
+                    _draft.timeout = _draft.timeout == 15 ? 30 : _draft.timeout == 30 ? 60 : 15;
+                    RedrawConnection();
+                });
+                ButtonAt("exact", _draft.exact ? "完整地址" : "基础地址", 127, -296, 228, () =>
+                {
+                    _draft.exact = !_draft.exact;
+                    RedrawConnection();
+                }).interactable = !_url.readOnly;
+                ButtonAt("auth", _draft.bearer ? "Bearer" : "x-api-key", 378, -296, 228, () =>
+                {
+                    _draft.bearer = !_draft.bearer;
+                    RedrawConnection();
+                }).interactable = _draft.protocol == "Claude";
+            }
+            ButtonAt("fetch", "验证并获取模型", 365, -440, 388, VerifyConnection, true);
+            ButtonAt("manual", "手动配置", -30, -440, 240, () =>
+            {
+                if (CheckConnection())
+                {
+                    Models();
+                }
+            });
+            Notice(_draft.Local ? "本机网关使用本机登录，密钥留空" : "密钥仅在本机加密保存");
+        }
+
+        /// <summary>读取表单前保留网页密码框的真实值。</summary>
         private AgentProfile Snapshot()
         {
-            var item = _draft.Copy();
-            item.url = _url.text.Trim();
-            item.model = _model.text.Trim();
-#if UNITY_WEBGL && !UNITY_EDITOR
-            item.key = ReadBrowserKey().Trim();
-#else
-            item.key = _key.text.Trim();
-#endif
-            if (AgentProfile.IsTCodex(item.url))
+            if (_page == Page.Connection)
             {
-                item.key = "";
+                _draft.displayName = _name.text.Trim();
+                _draft.url = _url.text.Trim();
+#if UNITY_WEBGL && !UNITY_EDITOR
+                _draft.key = ReadBrowserKey().Trim();
+#else
+                _draft.key = _key.text.Trim();
+#endif
+                if (AgentProfile.IsTCodex(_draft.url))
+                {
+                    _draft.key = "";
+                _formats.Clear();
+                    _draft.protocol = "Responses";
+                    _draft.mode = "Text";
+                }
             }
-            return item;
+            return _draft.Copy();
         }
 
-        /// <summary>使用独立候选列表，写入成功后才替换当前授权。</summary>
+        /// <summary>保留已填写信息后刷新高级选项。</summary>
+        private void RedrawConnection()
+        {
+            Snapshot();
+            Connection();
+        }
+
+        /// <summary>手动和在线添加使用同一地址边界。</summary>
+        private bool CheckConnection()
+        {
+            var item = Snapshot();
+            if (!item.ValidAddress() || item.displayName.Length == 0 || !item.Local && item.key.Length == 0)
+            {
+                Notice("请填写显示名称、有效接口地址和对应密钥");
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>读取当前地址提供的模型目录。</summary>
+        private void VerifyConnection()
+        {
+            if (CheckConnection())
+            {
+                Fetch().Forget();
+            }
+        }
+
+        /// <summary>显示同一服务商的模型，切换编辑页保留已选模型。</summary>
+        private void Models()
+        {
+            BeginPage(Page.Models, "配置", "服务商");
+            Badge(_body, _draft.Kind, -467, 298, 110);
+            Label(_body, Face, _draft.Title, -83, 319, 622, 32);
+            Label(_body, Face, new Uri(_draft.url).Authority, -83, 277, 622, 24, false, Green);
+            ButtonAt("edit", "编辑连接", 380, 297, 250, Connection);
+            Label(_body, Face, "可用模型", -365, 167, 294, 32);
+            ButtonAt("add", "＋ 手动添加", 65, 167, 269, AddModel);
+            ButtonAt("refresh", "刷新模型列表", 370, 167, 280, VerifyConnection);
+            Field(_search, "", 0, 76, 1015, 66);
+            ButtonAt("saveModels", "保存所选模型", 369, -440, 385, () => Commit(false).Forget(), true);
+            if (_existing)
+            {
+                ButtonAt("remove", "删除服务商", -210, -440, 218, () => Commit(true).Forget());
+            }
+            ButtonAt("probe", "测试连接", 25, -440, 218, TestSelected);
+            _counter = Label(_body, Face, "", -407, -301, 218, 24, false, Green);
+            Place(_state.transform, 106, -301, 777, 48);
+            Notice("输入名称搜索，或输入完整模型 ID 后点手动添加");
+            DrawModels();
+        }
+
+        /// <summary>搜索框也接收手动输入，避免增加第二个输入步骤。</summary>
+        private void AddModel()
+        {
+            string model = _search.text.Trim();
+            if (model.Length == 0)
+            {
+                Notice("请先输入模型 ID");
+                _search.ActivateInputField();
+                return;
+            }
+            if (!_catalogNames.Contains(model))
+            {
+                _catalogNames.Insert(0, model);
+            }
+            StopProbe();
+            _chosen.Add(model);
+            _draft.model = model;
+            _search.SetTextWithoutNotify("");
+            DrawModels();
+        }
+
+        /// <summary>每次只测试一个明确勾选的模型。</summary>
+        private void TestSelected()
+        {
+            if (_chosen.Count == 0)
+            {
+                Notice("请先勾选要测试的模型");
+                return;
+            }
+            if (!_chosen.Contains(_draft.model))
+            {
+                _draft.model = _catalogNames.First(_chosen.Contains);
+            }
+            Probe().Forget();
+        }
+
+        /// <summary>筛选只影响显示，已勾选但不在目录中的手填模型仍可保存。</summary>
+        private void DrawModels()
+        {
+            if (_page != Page.Models)
+            {
+                return;
+            }
+            if (_rows != null)
+            {
+                _rows.gameObject.SetActive(false);
+                Destroy(_rows.gameObject);
+            }
+            string query = _search.text.Trim();
+            var names = _catalogNames.Where(name => name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            var rows = ListArea(_body, 0, -118, 1020, 307, names.Count * 78);
+            _rows = (RectTransform)rows.parent;
+            _counter.text = $"已选 {_chosen.Count} 个";
+            for (int i = 0; i < names.Count; i++)
+            {
+                string model = names[i];
+                var item = ActionButton(rows, Face, "option" + i, "", 0, Row(rows, 37 + i * 78), 1000, 69, null);
+                var label = Label(item.transform, Face, model, 38, 0, 898);
+                var mark = Label(item.transform, Face, "", -456, 0, 52, 31, true, Green);
+                var plate = (AgentLibraryArt)item.targetGraphic;
+                void Paint()
+                {
+                    bool on = _chosen.Contains(model);
+                    plate.Edge = Color.clear;
+                    plate.color = on ? Mint : Paper;
+                    plate.SetVerticesDirty();
+                    mark.text = on ? "✓" : "□";
+                    label.color = on ? Green : Ink;
+                    _counter.text = $"已选 {_chosen.Count} 个";
+                }
+                Paint();
+                item.onClick.AddListener(() =>
+                {
+                    StopProbe();
+                    _confirm = false;
+                    if (!_chosen.Remove(model))
+                    {
+                        _chosen.Add(model);
+                        _draft.model = model;
+                        Notice("可测试 " + model);
+                    }
+                    Paint();
+                });
+            }
+        }
+
+        /// <summary>同一连接的选项一次性提交，保留仍在使用的模型标识。</summary>
         private async RevTask Commit(bool remove)
         {
             if (Service.AgentStorageBusy)
             {
                 return;
             }
-            var item = Snapshot();
-            var settings = Service.AgentSettings;
-            var list = new List<AgentProfile>(settings.Profiles);
-            int index = list.FindIndex(value => value.id == item.id);
-            if (remove && _custom && index < 0)
-            {
-                Notice("当前配置尚未保存");
-                return;
-            }
             if (remove && !_confirm)
             {
                 _confirm = true;
-                Notice(_custom ? "再次点击删除，若正在使用将切换到首个剩余模型" : "再次点击将删除全部配置和密钥");
+                Notice("再次点击将删除此连接及其全部模型");
                 return;
             }
-            if (remove && !_custom)
+            if (!remove && _chosen.Count == 0)
             {
-                list.Clear();
+                Notice("请至少选择一个模型");
+                return;
             }
-            else if (remove)
+            var settings = Service.AgentSettings;
+            var old = settings.Profiles;
+            var list = old.FindAll(p => p.GroupId != _draft.GroupId);
+            int index = old.FindIndex(p => p.GroupId == _draft.GroupId);
+            if (index < 0)
             {
-                list.RemoveAt(index);
+                index = list.Count;
             }
-            else if (index < 0)
+            if (!remove)
             {
-                list.Add(item);
+                foreach (var name in _catalogNames.Where(_chosen.Contains))
+                {
+                    var match = old.Find(p => p.GroupId == _draft.GroupId && p.model == name);
+                    var item = _draft.Copy();
+                    item.model = name;
+                    item.id = match?.id ?? Guid.NewGuid().ToString("N");
+                    if (_formats.TryGetValue(name, out var tested))
+                    {
+                        item.mode = tested.mode;
+                        item.plainAnalysis = tested.plainAnalysis;
+                    }
+                    else if (match != null && !_formatChanged && match.protocol == item.protocol && match.url == item.url)
+                    {
+                        item.mode = match.mode;
+                        item.plainAnalysis = match.plainAnalysis;
+                    }
+                    list.Insert(index++, item);
+                }
             }
-            else
-            {
-                list[index] = item;
-            }
-            string id = remove ? (settings.Active.id == item.id ? list.FirstOrDefault()?.id : settings.Active.id) : item.id;
             var candidate = new PvpAgentSettings();
-            if (list.Count > 0 && !candidate.Select(list, id, out string reason))
+            string active = list.Exists(item => item.id == settings.Active.id) ? settings.Active.id : list.FirstOrDefault()?.id;
+            if (list.Count > 0 && !candidate.Select(list, active, out string reason))
             {
                 Notice(reason);
                 return;
@@ -591,10 +620,17 @@ namespace RevGame.Pvp
             {
                 if (saved)
                 {
-                    ShowProfile(candidate.Active);
+                    Library();
                 }
                 Notice(Service.AgentStatus);
             }
+        }
+
+        /// <summary>向页面状态区写入反馈。</summary>
+        private void Notice(string message)
+        {
+            _notice = message;
+            _state.text = message;
         }
 
         /// <summary>离开或切换配置后取消网络操作。</summary>
@@ -607,24 +643,6 @@ namespace RevGame.Pvp
             _localCatalog = null;
             _catalog?.Abort();
             _catalog = null;
-        }
-
-        /// <summary>点击输入框读取当前端点，列表首项始终允许手动填写。</summary>
-        private void OpenCatalog()
-        {
-            if (_catalog == null && _localCatalog == null && !Service.AgentStorageBusy)
-            {
-                Fetch().Forget();
-            }
-        }
-
-        /// <summary>目录不可用时直接退回原生编辑，键盘收起后恢复下拉入口。</summary>
-        private void EditModel(string message)
-        {
-            Notice(message);
-            _modelMenu.SetActive(false);
-            _model.Select();
-            _model.ActivateInputField();
         }
 
         /// <summary>只读取合法模型名，忽略网关目录中的其他元数据。</summary>
@@ -642,9 +660,10 @@ namespace RevGame.Pvp
             var profile = Snapshot();
             if (!profile.ValidAddress() || (profile.key.Length == 0 && !profile.Local))
             {
-                EditModel("请先填写地址和密钥，也可以手动输入模型名称");
+                Notice("请先填写地址和密钥，也可以手动输入模型名称");
                 return;
             }
+            string[] models;
             Notice("正在读取模型列表…");
             try
             {
@@ -663,7 +682,7 @@ namespace RevGame.Pvp
                     _localCatalog = null;
                     using (local)
                     {
-                        _models = ModelNames(local.ReadContent(), "models", "slug");
+                        models = ModelNames(local.ReadContent(), "models", "slug");
                     }
                 }
                 else
@@ -673,7 +692,7 @@ namespace RevGame.Pvp
                         _catalog = request;
                         AgentWire.Authorize(request, profile);
                         request.timeout = 12;
-                        request.SendWebRequest();
+                        _ = request.SendWebRequest();
                         while (generation == _generation && !request.isDone)
                         {
                             await RevTask.Yield();
@@ -685,28 +704,29 @@ namespace RevGame.Pvp
                         _catalog = null;
                         if (request.result != UnityWebRequest.Result.Success)
                         {
-                            EditModel($"获取模型失败 HTTP {request.responseCode}，可手动输入");
+                            Notice($"获取模型失败 HTTP {request.responseCode}，可手动输入");
                             return;
                         }
-                        _models = ModelNames(request.downloadHandler.text, "data", "id");
+                        models = ModelNames(request.downloadHandler.text, "data", "id");
                     }
                 }
-                if (_models.Length > 0)
+                if (models.Length == 0)
                 {
-                    _models = new[] { "手动输入模型名称" }.Concat(_models).ToArray();
-                    Notice($"获取成功，共 {_models.Length - 1} 个模型");
-                    ShowList(true, _models.Length, 0);
+                    Notice("未发现模型，可手动添加");
                     return;
                 }
-                _models = null;
-                EditModel("未发现模型，请手动填写");
+                var selected = _catalogNames.Where(_chosen.Contains).ToArray();
+                _catalogNames.Clear();
+                _catalogNames.AddRange(selected.Concat(models).Distinct());
+                Models();
+                Notice($"连接成功，已读取 {models.Length} 个模型");
             }
             catch (Exception)
             {
                 if (generation == _generation)
                 {
                     _catalog = null;
-                    EditModel("无法读取目录，请手动填写模型名称");
+                    Notice("无法读取目录，请手动配置模型");
                 }
             }
         }
@@ -799,10 +819,8 @@ namespace RevGame.Pvp
                     Notice(checkingMove ? reason : "落子通过 · " + reason);
                     return;
                 }
-                _draft.mode = profile.mode;
             }
-            _draft.plainAnalysis = profile.plainAnalysis;
-            Edited();
+            _formats[profile.model] = (profile.mode, profile.plainAnalysis);
             Notice($"连接成功 · 落子和分析通过 · {profile.mode} · {Time.realtimeSinceStartup - start:F1} 秒 · 保存后生效");
         }
     }

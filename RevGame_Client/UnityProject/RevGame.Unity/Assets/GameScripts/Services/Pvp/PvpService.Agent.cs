@@ -62,6 +62,87 @@ namespace RevGame.Pvp
 
         // 本地模型赛独占双方；联机只解析本机实际分配的席位。
         private PvpAgentSettings _blackAgent, _whiteAgent;
+        // 普通人机和联机只覆盖本局对应棋色，始终保留已发请求的独立快照。
+        private string _sessionBlack, _sessionWhite;
+
+        /// <summary>本地观战可切两侧，普通人机仅白方，网络房间仅自己的座位。</summary>
+        internal bool CanChooseModel(GoSide side)
+        {
+            if ((side != GoSide.Black && side != GoSide.White) || Core == null || Core.Phase == GoPhase.Finished || ReplayStep >= 0 || _leaving ||
+                DuelId.Length != 0 || !AgentSettings.Ready || AgentStorageBusy || Tutorial != null)
+            {
+                return false;
+            }
+            return Mode == PvpConnectionMode.Local ? IsComputerGame && (ModelMatch || side == GoSide.White) :
+                side == MySide && Connected;
+        }
+
+        /// <summary>显示下一次请求实际使用的配置。</summary>
+        internal AgentProfile SeatProfile(GoSide side)
+        {
+            if (ModelMatch)
+            {
+                return (side == GoSide.Black ? _blackAgent : _whiteAgent).Active;
+            }
+            string id = side == GoSide.Black ? _sessionBlack : _sessionWhite;
+            if (id == null && Mode != PvpConnectionMode.Local)
+            {
+                id = side == GoSide.Black ? AgentSettings.BlackId : AgentSettings.WhiteId;
+            }
+            return id == null ? AgentSettings.Active : AgentSettings.Profiles.Find(item => item.id == id) ?? AgentSettings.Active;
+        }
+
+        /// <summary>仅切换后续请求的接收方，不取消已付费请求或预览，不写入下局默认值。</summary>
+        internal bool ChooseModel(GoSide side, string id)
+        {
+            if (!CanChooseModel(side))
+            {
+                return false;
+            }
+            var next = AgentSettings.Seat(id);
+            if (next == null)
+            {
+                return false;
+            }
+            if (ModelMatch)
+            {
+                if (side == GoSide.Black)
+                {
+                    _blackAgent = next;
+                }
+                else
+                {
+                    _whiteAgent = next;
+                }
+            }
+            else if (side == GoSide.Black)
+            {
+                _sessionBlack = id;
+            }
+            else
+            {
+                _sessionWhite = id;
+            }
+            if (_agentRequest == null && ComputerPreviewPoint < 0)
+            {
+                UpdateModelNames();
+            }
+            _consecutiveFailures = 0;
+            _cooldownUntil = 0;
+            Revision++;
+            return true;
+        }
+
+        /// <summary>正在思考或预览时保持当前棋手名称，落子完成后再显示新名字。</summary>
+        private void UpdateModelNames()
+        {
+            if (ModelMatch)
+            {
+                BlackName = _blackAgent.Model;
+                WhiteName = _whiteAgent.Model;
+            }
+        }
+
         // 本手在发出时固定授权，直至取消或验收完成。
         private PvpAgentSettings _actingAgent;
         // 本地观战可暂停；失败后也停在原局面，禁止本地搜索代打。
@@ -148,11 +229,7 @@ namespace RevGame.Pvp
             {
                 return side == GoSide.Black ? _blackAgent : _whiteAgent;
             }
-            if (Mode != PvpConnectionMode.Local && AgentSettings.BlackId != null)
-            {
-                return AgentSettings.Seat(side == GoSide.Black ? AgentSettings.BlackId : AgentSettings.WhiteId);
-            }
-            return AgentSettings.Seat(AgentSettings.Active.id);
+            return AgentSettings.Seat(SeatProfile(side).id);
         }
 
         // 每个服务只拥有自己的观测列表；上限防长局常驻增长，导出入口不读取设置对象。
@@ -163,6 +240,7 @@ namespace RevGame.Pvp
         private void ResetAgentRound()
         {
             CancelAgent();
+            _sessionBlack = _sessionWhite = null;
             _agentTrace.Clear();
             _consecutiveFailures = 0;
             _cooldownUntil = 0;
@@ -532,6 +610,7 @@ namespace RevGame.Pvp
                         : DecisionDeadlineSeconds;
                     _requestGeneration = _agentGeneration;
                     _requestSide = side;
+                    UpdateModelNames();
                     _actingAgent = RequestSeat(side);
                     // 限时赛的 DeepSeek 直接输出动作，不再把整手预算耗在长推理中。
                     _agentPosition.DirectDecision = _actingAgent.Active.protocol == "DeepSeek";

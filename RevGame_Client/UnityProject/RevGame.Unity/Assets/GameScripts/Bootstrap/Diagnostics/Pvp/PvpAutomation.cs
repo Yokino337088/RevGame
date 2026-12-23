@@ -74,6 +74,15 @@ namespace RevGame.Pvp
                 _ => Result(Service.PauseModels(true), Service.AgentStatus), owner: Owner);
             RevRuntimeAutomation.Register("pvp.models-resume", "继续本地模型赛，失败时重试原局面", Empty,
                 _ => Result(Service.PauseModels(false), Service.AgentStatus), owner: Owner);
+            const string switchSchema = "{\"type\":\"object\",\"properties\":{\"side\":{\"type\":\"integer\",\"enum\":[1,2]},\"number\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"side\",\"number\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("pvp.models-switch", "只为当前棋局的指定棋色切换下次请求", switchSchema, json =>
+            {
+                var input = JsonUtility.FromJson<SeatSwitch>(json);
+                bool accepted = SwitchSeat(input.side, input.number);
+                return Result(accepted, accepted ? "下次请求生效" : "请核对棋色权限及模型序号");
+            }, owner: Owner);
+            RevGM.Register("围棋/局内切换", "棋色 1黑 2白，模型配置序号，例如 围棋/局内切换 2 3", args =>
+                SwitchSeat(args.Int(0, 0), args.Int(1, 0)) ? "下次请求生效" : "无法切换，请核对棋色和配置");
             RevGM.Register("围棋/模型对战", "黑方配置序号 白方配置序号，使用双方真实额度", args =>
                 StartModels(args.Int(0, 0), args.Int(1, 0)) ? "模型对战已启动" : "请检查配置序号及棋局状态");
             RevGM.Register("围棋/模型暂停", "暂停或继续本地模型赛，1 暂停，0 继续", args =>
@@ -353,6 +362,7 @@ namespace RevGame.Pvp
             _lanGameCheck = null;
             _gameCheckError = string.Empty;
             _gameCheckCancelled = false;
+            RevGM.Unregister("围棋/局内切换");
             RevGM.Unregister("围棋/模型对战");
             RevGM.Unregister("围棋/模型暂停");
             RevGM.Unregister("围棋/模型用量对照");
@@ -830,6 +840,22 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>只接受座位和本机模型编号，不接受外部凭据。</summary>
+        [Serializable]
+        private sealed class SeatSwitch
+        {
+            // 棋色及模型序号。
+            public int side, number;
+        }
+
+        /// <summary>复用正式的当前对局权限检查。</summary>
+        private static bool SwitchSeat(int side, int number)
+        {
+            var list = Service.AgentSettings.Profiles;
+            return (side == 1 || side == 2) && number > 0 && number <= list.Count &&
+                Service.ChooseModel((GoSide)side, list[number - 1].id);
+        }
+
         /// <summary>模型赛参数只接受本机配置序号。</summary>
         [Serializable]
         private sealed class ModelSeats
@@ -970,9 +996,9 @@ namespace RevGame.Pvp
                 !position.TryReadAction(Agent.AgentWire.Read(gateway, Agent.TCodexRequest.Completed(stream), false), out _) ||
                 Agent.AgentProfile.IsTCodex("http://127.0.0.1:62020"))
             {
-                throw new InvalidOperationException("TCodex 回环协议校验失败");
+                throw new InvalidOperationException("本机网关协议校验失败");
             }
-            return "Chat、Responses、Claude、中转站和 TCodex 协议通过";
+            return "Chat、Responses、Claude、中转站和本机网关协议通过";
         }
 
     }

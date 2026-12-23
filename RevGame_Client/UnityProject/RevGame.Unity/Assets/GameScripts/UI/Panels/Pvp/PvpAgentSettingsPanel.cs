@@ -66,13 +66,6 @@ namespace RevGame.Pvp
             RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             _key.contentType = InputField.ContentType.Password;
             BuildProfiles();
-#if UNITY_WEBGL && !UNITY_EDITOR
-            _keyLabel.text = "API Key（浏览器加密保存）";
-            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析\n可调用 DeepSeek 并消耗 API 额度。Key 在当前浏览器加密保存。";
-#else
-            _keyLabel.text = "API Key（本机加密保存）";
-            _disclosure.text = "启用后人机对手、落子建议和自动胜率分析\n可调用 DeepSeek 并消耗 API 额度。Key 在本机加密保存。";
-#endif
         }
 
         /// <summary>等当前宿主的存储读取完成再填充控件，避免迟到的恢复结果覆盖玩家输入。</summary>
@@ -87,63 +80,54 @@ namespace RevGame.Pvp
             return !token.IsCancelled;
         }
 
-        /// <summary>读当前服务配置。网页 Key 放入浏览器密码控件，避免 Unity 输入框截走粘贴事件。</summary>
+        /// <summary>局外入口始终先显示已保存的模型库。</summary>
         protected override void OnOpen()
         {
-            var settings = RevServices.GetRequired<PvpService>().AgentSettings;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            OpenBrowserKey("");
-#endif
-            ShowProfile(settings.Profiles.Find(item => item.id == "deepseek") ?? new Agent.AgentProfile());
+            Library();
         }
-        /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
+
+        /// <summary>表单错误与网络进度只在当前页面显示。</summary>
         protected override void OnRefreshView()
         {
-            var service = RevServices.GetRequired<PvpService>();
-            _state.text = _notice ?? service.AgentStatus;
-            // 只展示当前授权状态，密钥始终留在原密码控件内。
-            transform.Find("westActive")?.gameObject.SetActive(service.AgentSettings.Enabled && !_custom);
-        }
-        /// <summary>只在玩家点击授权时从当前输入取 Key，并交给同一个业务入口。</summary>
-        [RevButtonClick("enable")]
-        private void EnableCloud()
-        {
-            Commit(false).Forget();
+            _state.text = _notice ?? "";
         }
 
-        /// <summary>删除前二次确认。</summary>
-        [RevButtonClick("disable")]
-        private void DisableCloud()
-        {
-            Commit(true).Forget();
-        }
-
-        /// <summary>从配置页返回 DeepSeek 首页，再次返回才关闭。</summary>
+        /// <summary>按页面栈逐级返回，保存提交中禁止重复操作。</summary>
         [RevButtonClick("back")]
         private void Back()
         {
-            if (_listOpen)
+            if (Service.AgentStorageBusy)
             {
-                CloseModelList();
                 return;
             }
-            if (_custom && !_picking)
+            if (_page == Page.Library)
             {
-                OpenPicker();
-                return;
+                CloseSelf();
             }
-            if (_custom)
+            else if (_page == Page.Connection && !_existing)
             {
-                ShowProfile(Service.AgentSettings.Profiles.Find(item => item.id == "deepseek") ?? new Agent.AgentProfile());
-                return;
+                Providers();
             }
-            CloseSelf();
+            else if (_page == Page.SeatOptions && _choosingSeat)
+            {
+                RefreshSeats();
+            }
+            else
+            {
+                Library();
+            }
         }
+
         /// <summary>关页或退域时销毁网页控件、归还键盘焦点并清除控件里的密码。</summary>
         protected override void OnClose()
         {
-            ResetModelList();
+            HidePassword();
             StopProbe();
+        }
+
+        /// <summary>退出连接页时同步移除浏览器输入层。</summary>
+        private void HidePassword()
+        {
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (_browserKeyOpen)
             {
@@ -183,7 +167,7 @@ namespace RevGame.Pvp
         /// <summary>仅在窗口尺寸或 RectTransform 布局变化时对齐 DOM 控件，不逐帧读写文本。</summary>
         private void LateUpdate()
         {
-            if (!_browserKeyOpen || (_listShade != null && _listShade.gameObject.activeSelf))
+            if (!_browserKeyOpen)
             {
                 return;
             }

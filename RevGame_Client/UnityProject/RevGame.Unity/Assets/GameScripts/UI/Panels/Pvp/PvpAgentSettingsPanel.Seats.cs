@@ -9,77 +9,43 @@ namespace RevGame.Pvp
     /// <summary>模型赛与联机托管共用按颜色保存的本机配置。</summary>
     public sealed partial class PvpAgentSettingsPanel
     {
-        // 首屏入口与子页控件由面板统一持有。
-        private GameObject _seatEntry;
-        // 仅在分席页面显示。
-        private readonly List<GameObject> _seatControls = new List<GameObject>();
-        // 当前是否在选择席位。
-        private bool _seatMenu;
-        // 下拉列表的目标棋色。
-        private bool _pickBlack;
-        // 两个选择框只保留本地配置标识。
+        // 黑白选择相互独立。
         private string _blackChoice, _whiteChoice;
-        // 分别展示实际站点和模型，避免同名配置混淆。
-        private Text _blackLabel, _whiteLabel;
-        // 活跃房间只能调整己方联机授权。
-        private GameObject _startMatch;
+        // 选择页来自默认模型时直接返回库。
+        private bool _choosingSeat;
 
-        /// <summary>使用与普通配置相同的底板和动态列表。</summary>
-        private void BuildSeatControls()
-        {
-            _seatEntry = Control("modelSeats", "黑白模型对战", 377, 342, 286, OpenSeats).transform.parent.gameObject;
-            _extras.Clear();
-            _blackLabel = Control("blackModel", "", 0, 200, 964, () => PickSeat(true));
-            _whiteLabel = Control("whiteModel", "", 0, 82, 964, () => PickSeat(false));
-            Control("swapModels", "交换黑白", -246, -28, 462, () =>
-            {
-                (_blackChoice, _whiteChoice) = (_whiteChoice, _blackChoice);
-                RefreshSeats();
-            });
-            Control("saveModels", "保存分席", 246, -28, 462, () => SaveSeats(false, false).Forget());
-            Control("clearModels", "恢复默认托管", -246, -136, 462, () => SaveSeats(false, true).Forget());
-            _startMatch = Control("startModels", "保存并开始自动对战", 246, -136, 462,
-                () => SaveSeats(true, false).Forget()).transform.parent.gameObject;
-            _seatControls.AddRange(_extras);
-            _extras.Clear();
-        }
-
-        /// <summary>复用预设页的密码框收尾，再显示两种棋色的选择。</summary>
+        /// <summary>分席配置仅用于开局，实战切换由棋盘 HUD 负责。</summary>
         private void OpenSeats()
         {
-            if (Service.AgentStorageBusy)
-            {
-                return;
-            }
             var settings = Service.AgentSettings;
             if (!settings.Ready)
             {
                 Notice("请先保存模型配置");
                 return;
             }
-            OpenPicker();
-            _seatMenu = true;
-            foreach (var item in _choices)
-            {
-                item.SetActive(false);
-            }
-            foreach (var item in _seatControls)
-            {
-                item.SetActive(true);
-            }
-            _startMatch.SetActive(Service.Core == null && !Service.Connected && !Service.Queued);
-            ShowHeading("黑白模型", "对战");
             _blackChoice = settings.BlackId ?? settings.Active.id;
             _whiteChoice = settings.WhiteId ?? settings.Profiles.Find(item => item.id != _blackChoice)?.id ?? _blackChoice;
             RefreshSeats();
         }
 
-        /// <summary>明确展示自动对局的付费范围及联机权限。</summary>
+        /// <summary>保留两侧未保存的选择，允许直接互换。</summary>
         private void RefreshSeats()
         {
-            _blackLabel.text = SeatTitle("黑方", _blackChoice);
-            _whiteLabel.text = SeatTitle("白方", _whiteChoice);
-            Notice("本地自动对战消耗双方额度。联机请双方各自点击托管，仅调用本机所执颜色。");
+            BeginPage(Page.Seats, "黑白模型", "对战");
+            ButtonAt("blackModel", SeatTitle("黑方", _blackChoice), 0, 200, 964, () => PickSeat(true));
+            ButtonAt("whiteModel", SeatTitle("白方", _whiteChoice), 0, 82, 964, () => PickSeat(false));
+            ButtonAt("swapModels", "交换黑白", -246, -28, 462, () =>
+            {
+                (_blackChoice, _whiteChoice) = (_whiteChoice, _blackChoice);
+                RefreshSeats();
+            });
+            ButtonAt("saveModels", "保存分席", 246, -28, 462, () => SaveSeats(false, false).Forget());
+            ButtonAt("clearModels", "恢复默认托管", -246, -136, 462, () => SaveSeats(false, true).Forget());
+            if (Service.Core == null && !Service.Connected && !Service.Queued)
+            {
+                ButtonAt("startModels", "保存并开始自动对战", 246, -136, 462, () => SaveSeats(true, false).Forget(), true);
+            }
+            Notice("本地对战消耗双方额度。联机托管只调用己方模型。");
         }
 
         /// <summary>只显示站点主机名，隐藏接口路径。</summary>
@@ -89,12 +55,36 @@ namespace RevGame.Pvp
             return item == null ? side + " · 请选择" : $"{side}    {item.model}    ·    {new Uri(item.url).Host}    ▼";
         }
 
-        /// <summary>下拉框选中位置与当前棋色同步。</summary>
+        /// <summary>棋色选择和默认模型共用完整已授权清单。</summary>
         private void PickSeat(bool black)
         {
+            _choosingSeat = true;
+            BeginPage(Page.SeatOptions, black ? "黑方" : "白方", "模型");
+            SavedChoices(black ? _blackChoice : _whiteChoice, item =>
+            {
+                if (black)
+                {
+                    _blackChoice = item.id;
+                }
+                else
+                {
+                    _whiteChoice = item.id;
+                }
+                RefreshSeats();
+            });
+        }
+
+        /// <summary>同名模型以服务商和主机区分。</summary>
+        private void SavedChoices(string selected, Action<Agent.AgentProfile> choose)
+        {
             var list = Service.AgentSettings.Profiles;
-            _pickBlack = black;
-            ShowList(false, list.Count, list.FindIndex(item => item.id == (black ? _blackChoice : _whiteChoice)));
+            var rows = AgentLibraryUI.ListArea(_body, 0, 20, 1030, 600, list.Count * 100);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var item = list[i];
+                AgentLibraryUI.ActionButton(rows, Face, "choice" + i, item.Title + "  ·  " + item.model + "  ·  " +
+                    new Uri(item.url).Authority, 0, AgentLibraryUI.Row(rows, 48 + 100 * i), 998, 82, () => choose(item), item.id == selected);
+            }
         }
 
         /// <summary>先等待本机加密写入，再通过原菜单转场；离场后禁止发起新棋局。</summary>
@@ -106,7 +96,7 @@ namespace RevGame.Pvp
             }
             var lifetime = CaptureLifetime();
             bool saved = await Service.SaveAgentSeats(clear ? null : _blackChoice, clear ? null : _whiteChoice);
-            if (!lifetime.IsCurrent || !_seatMenu)
+            if (!lifetime.IsCurrent || _page != Page.Seats)
             {
                 return;
             }

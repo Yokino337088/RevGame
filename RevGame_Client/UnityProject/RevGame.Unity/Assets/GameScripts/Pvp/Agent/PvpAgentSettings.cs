@@ -7,7 +7,19 @@ namespace RevGame.Pvp.Agent
     [Serializable]
     internal sealed class AgentProfile
     {
-        // 稳定标识供将来黑白两方独立选择。
+        // 一条连接可以持有多个模型，模型标识仍独立供分席绑定。
+        public string providerId;
+        // 玩家可编辑的服务商名称。
+        public string displayName;
+        // 旧版每条记录独立，缺少连接标识时沿用原模型标识。
+        internal string GroupId => string.IsNullOrEmpty(providerId) ? id : providerId;
+        // 只以受信任的地址和协议识别预设。
+        internal string Kind => protocol == "DeepSeek" ? "DeepSeek" : Local ? "本机网关" :
+            new Uri(url).Host == "api.openai.com" ? "OpenAI" :
+            new Uri(url).Host == "api.anthropic.com" ? "Claude" : "中转站";
+        // 连接别名只用于本机展示。
+        internal string Title => string.IsNullOrWhiteSpace(displayName) ? Kind : displayName;
+        // 稳定标识供黑白两方独立选择。
         public string id = "deepseek";
         // 协议决定请求体和默认鉴权。
         public string protocol = "DeepSeek";
@@ -54,7 +66,7 @@ namespace RevGame.Pvp.Agent
             return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.UserInfo.Length == 0 &&
                 uri.Fragment.Length == 0 && uri.Query.Length == 0 && !url.Contains("\\") &&
                 (uri.Scheme == "https" || uri.Scheme == "http" && uri.IsLoopback) &&
-                (id == "deepseek" ? protocol == "DeepSeek" && url == "https://api.deepseek.com" && !exact :
+                (protocol == "DeepSeek" ? url == "https://api.deepseek.com" && !exact :
                     protocol == "Chat" || protocol == "Responses" || protocol == "Claude");
         }
     }

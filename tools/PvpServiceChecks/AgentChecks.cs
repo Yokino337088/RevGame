@@ -75,6 +75,14 @@ internal static class AgentChecks
         response = new Response { Done = false };
         s.Poll();
         int count = requests;
+        var other = s.AgentSettings.Active.Copy();
+        other.id = "second-model";
+        other.model = "another";
+        s.AgentSettings.Profiles.Add(other);
+        Assert(!s.ChooseModel(GoSide.Black, other.id) && s.ChooseModel(GoSide.White, other.id),
+            "本地人机只能切换电脑席位");
+        Assert(!response.Disposed && s.SeatProfile(GoSide.White).id == other.id &&
+            s.AgentSettings.Active.id == "deepseek", "切换不取消当前请求，也不覆盖局外默认模型");
         s.Poll();
         Assert(count == requests, "等待时不重复请求");
         Assert(!s.Submit(GoAction.Play, 3, 3) && s.Core.Sequence == 1, "玩家不可替白方落子");
@@ -118,6 +126,7 @@ internal static class AgentChecks
             requestedModel = seat.Model;
             return response;
         };
+        Assert(!s.ChooseModel(GoSide.White, "deepseek"), "联机不可替对方换模型");
         Assert(s.SetAgentControl(true), "联机自己的座位可托管");
         s.Poll();
         Assert(requestedModel == "black-model", "匹配服本端使用黑方模型");
@@ -296,6 +305,14 @@ internal static class AgentChecks
         Assert(saved.TrySet("fake-storage-test-key", "deepseek-flash", true, out _), "测试授权可保存");
         try
         {
+            // 同一供应商两个模型共用连接，分别保留配置标识与黑白选择。
+            saved.Active.providerId = "provider";
+            saved.Active.displayName = "本机测试连接";
+            var second = saved.Active.Copy();
+            second.id = "second";
+            second.model = "fixture-pro";
+            saved.Profiles.Add(second);
+            Assert(saved.BindSeats(saved.Active.id, second.id), "保存两个不同的席位");
             // 保存完成后才读取密文和业务配置，覆盖真实加解密的往返过程。
             await PvpAgentSettingsStore.Save(saved, slot);
             string ciphertext = UnityEngine.PlayerPrefs.GetString(slot);
@@ -303,6 +320,9 @@ internal static class AgentChecks
             PvpAgentSettings loaded = await PvpAgentSettingsStore.Load(slot);
             Assert(loaded.Key == saved.Key && loaded.Model == saved.Model && loaded.Enabled, "真实Windows DPAPI往返");
 
+            Assert(loaded.Profiles.Count == 2 && loaded.Seat(loaded.WhiteId)?.Model == second.model &&
+                loaded.Profiles[1].GroupId == loaded.Active.GroupId && loaded.Profiles[1].key == saved.Key,
+                "连接往返保持模型归属、密钥与白方配置");
             // 损坏密文无法解码时，异步加载抛出异常，由上层决定如何关闭授权。
             UnityEngine.PlayerPrefs.SetString(slot, "bad-record");
             try

@@ -312,8 +312,7 @@ namespace RevGame.Pvp
         {
             get
             {
-                return _confirmationDialog?.IsOpen == true || (_invite != null && _invite.activeSelf) ||
-                    (_outcomeBackdrop != null && _outcomeBackdrop.activeSelf) || DefeatVisible || !_battleVisible || _battleTransition;
+                return _pickerLayer != null || IsModalExceptPicker();
             }
         }
 
@@ -488,7 +487,8 @@ namespace RevGame.Pvp
             bool finished = room.Phase == GoPhase.Finished;
             bool localGame = service.Mode == PvpConnectionMode.Local;
             Show(_agent.gameObject, !localGame || service.ModelMatch && !finished);
-            Show(transform.Find("controls/agentSettings").gameObject, !service.ModelMatch);
+            Show(transform.Find("controls/agentSettings").gameObject, !service.ModelMatch && !service.AgentSettings.Ready);
+            RefreshModelPicker();
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
             Set(_agentLabel, room.AgentLabel);
             RefreshMatchFeedback(service, playing || expanding);
@@ -817,6 +817,7 @@ namespace RevGame.Pvp
         /// <summary>关闭本轮对局界面时清理动画、确认队列和画面资源。</summary>
         protected override void OnClose()
         {
+            DismissModels(true);
             HideTutorialHud();
             StopDuelChallenge();
             if (_duelButton != null)
