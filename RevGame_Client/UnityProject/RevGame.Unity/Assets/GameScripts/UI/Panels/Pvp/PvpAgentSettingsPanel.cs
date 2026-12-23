@@ -137,6 +137,7 @@ namespace RevGame.Pvp
         /// <summary>关页或退域时销毁网页控件、归还键盘焦点并清除控件里的密码。</summary>
         protected override void OnClose()
         {
+            ResetModelList();
             StopProbe();
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (_browserKeyOpen)
@@ -177,7 +178,7 @@ namespace RevGame.Pvp
         /// <summary>仅在窗口尺寸或 RectTransform 布局变化时对齐 DOM 控件，不逐帧读写文本。</summary>
         private void LateUpdate()
         {
-            if (!_browserKeyOpen)
+            if (!_browserKeyOpen || (_listShade != null && _listShade.gameObject.activeSelf))
             {
                 return;
             }

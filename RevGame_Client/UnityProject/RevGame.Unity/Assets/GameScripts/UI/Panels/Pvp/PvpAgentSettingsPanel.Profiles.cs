@@ -100,7 +100,7 @@ namespace RevGame.Pvp
         {
             Control("customModels", "自定义模型配置", 365, 266, 310, OpenPicker);
             _entry = _extras[0];
-            _savedModel = Control("savedModel", "", -273, 266, 494, BrowseSaved);
+            _savedModel = Control("savedModel", "", -273, 266, 494, OpenModelList);
             _useModel = Control("useModel", "", 91, 266, 210, () => UseSaved().Forget());
             _extras.Clear();
             Control("relay", "中转站 / 自定义", -250, 165, 470, () => NewProfile("Chat", ""));
@@ -176,22 +176,6 @@ namespace RevGame.Pvp
             _disclosure.alignment = TextAnchor.MiddleCenter;
         }
 
-        /// <summary>浏览全部已存模型，独立于下方 DeepSeek 表单。</summary>
-        private void BrowseSaved()
-        {
-            var list = Service.AgentSettings.Profiles;
-            if (Service.AgentStorageBusy || list.Count == 0)
-            {
-                return;
-            }
-            int index = (list.FindIndex(item => item.id == _selectedId) + 1) % list.Count;
-            _selectedId = list[index].id;
-            _confirm = false;
-            RefreshSelection();
-            Notice("当前使用 " + Service.AgentSettings.Active.protocol + " · " + Service.AgentSettings.Model +
-                "    已选站点 " + new Uri(list[index].url).Host);
-        }
-
         /// <summary>序号区分同名配置，当前授权不重复写入。</summary>
         private void RefreshSelection()
         {
@@ -202,10 +186,10 @@ namespace RevGame.Pvp
             var apply = _useModel.GetComponentInParent<Button>(true);
             browse.gameObject.SetActive(!_custom);
             apply.gameObject.SetActive(!_custom);
-            browse.interactable = list.Count > 1 && !Service.AgentStorageBusy;
+            browse.interactable = list.Count > 0 && !Service.AgentStorageBusy;
             apply.interactable = index >= 0 && _selectedId != settings.Active.id && !Service.AgentStorageBusy;
             _savedModel.text = index < 0 ? "尚无已保存模型" :
-                $"{index + 1}/{list.Count}  {list[index].protocol} · {list[index].model}" + (list.Count > 1 ? "  ›" : "");
+                $"{index + 1}/{list.Count}  {list[index].protocol} · {list[index].model}" + (_listOpen ? "  ▲" : "  ▼");
             _useModel.text = index < 0 ? "待配置" : _selectedId == settings.Active.id ? "使用中" : "使用此模型";
         }
 
@@ -363,7 +347,7 @@ namespace RevGame.Pvp
                 transform.Find(name)?.gameObject.SetActive(!_custom);
             }
             transform.Find("heading")?.gameObject.SetActive(false);
-            _disclosure.text = _custom ? "自定义模型配置" : "点击模型名浏览已存配置。云端调用消耗 API 额度，密钥在本机加密保存。";
+            _disclosure.text = _custom ? "自定义模型配置" : "下拉选择已存模型，点击使用后生效。云端调用消耗 API 额度，密钥在本机加密保存。";
             Place(_disclosure.transform, 0, _custom ? 458 : 335, 1050, _custom ? 100 : 50);
             _disclosure.resizeTextMaxSize = _custom ? 54 : 24;
             _disclosure.fontSize = _custom ? 54 : 24;

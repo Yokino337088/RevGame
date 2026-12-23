@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using DG.Tweening;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RevGame.Pvp
+{
+    /// <summary>模型菜单归设置页持有，选择只改变候选，授权仍由使用按钮提交。</summary>
+    public sealed partial class PvpAgentSettingsPanel
+    {
+        // 行间留出奶油白按钮的下沿。
+        private const float RowHeight = 86f;
+        // 遮罩接收列表外的点击，阻止触发下面的表单。
+        private CanvasGroup _listShade;
+        // 视口负责滚动和裁剪。
+        private ScrollRect _modelScroll;
+        // 同一面板内复用行，关闭面板后随父节点销毁。
+        private readonly List<Button> _modelRows = new List<Button>();
+        // 记录目标状态，允许收起中断展开。
+        private bool _listOpen;
+        // 面板退出时显式回收过渡。
+        private Sequence _listMotion;
+
+        /// <summary>新节点继承 UI 图层，避免独立相机下丢失点击。</summary>
+        private static RectTransform MenuNode(Transform parent, string name)
+        {
+            var node = new GameObject(name, typeof(RectTransform)) { layer = parent.gameObject.layer };
+            node.transform.SetParent(parent, false);
+            return (RectTransform)node.transform;
+        }
+
+        /// <summary>第一次打开时装配遮罩、滚动视口和顶部对齐的内容区。</summary>
+        private void BuildModelList()
+        {
+            var shade = MenuNode(transform, "modelListShade");
+            shade.anchorMin = Vector2.zero;
+            shade.anchorMax = Vector2.one;
+            shade.sizeDelta = Vector2.zero;
+            _listShade = shade.gameObject.AddComponent<CanvasGroup>();
+            _listShade.alpha = 0;
+            var veil = shade.gameObject.AddComponent<Image>();
+            veil.color = new Color(.04f, .21f, .19f, .24f);
+            var dismiss = shade.gameObject.AddComponent<Button>();
+            dismiss.transition = Selectable.Transition.None;
+            dismiss.onClick.AddListener(CloseModelList);
+
+            var viewport = MenuNode(shade, "modelList");
+            viewport.pivot = new Vector2(.5f, 1f);
+            viewport.gameObject.AddComponent<Image>().color = new Color32(23, 104, 92, 255);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _modelScroll = viewport.gameObject.AddComponent<ScrollRect>();
+            _modelScroll.viewport = viewport;
+            _modelScroll.horizontal = false;
+            _modelScroll.movementType = ScrollRect.MovementType.Clamped;
+            _modelScroll.scrollSensitivity = RowHeight;
+            var content = MenuNode(viewport, "models");
+            content.anchorMin = content.anchorMax = content.pivot = new Vector2(.5f, 1f);
+            _modelScroll.content = content;
+        }
+
+        /// <summary>复制已经处理圆角的按钮，回调只捕获固定行号。</summary>
+        private Button AddModelRow(int index)
+        {
+            var row = Instantiate(_savedModel.GetComponentInParent<Button>(), _modelScroll.content);
+            row.name = "modelOption" + index;
+            row.onClick = new Button.ButtonClickedEvent();
+            row.onClick.AddListener(() => PickModel(index));
+            var rect = (RectTransform)row.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1f);
+            rect.sizeDelta = new Vector2(790, 76);
+            rect.anchoredPosition = new Vector2(0, -RowHeight * (index + .5f));
+            var label = row.GetComponentInChildren<Text>();
+            Place(label.transform, 0, 3, 730, 64);
+            label.resizeTextMaxSize = 25;
+            _modelRows.Add(row);
+            return row;
+        }
+
+        /// <summary>每次打开按最新授权重绘，并将当前候选滚入可见范围。</summary>
+        private void OpenModelList()
+        {
+            var settings = Service.AgentSettings;
+            var list = settings.Profiles;
+            if (_custom || Service.AgentStorageBusy || list.Count == 0)
+            {
+                return;
+            }
+            if (_listShade == null)
+            {
+                BuildModelList();
+            }
+            _confirm = false;
+            _listOpen = true;
+            _listShade.gameObject.SetActive(true);
+            _listShade.transform.SetAsLastSibling();
+            _modelScroll.enabled = true;
+            _modelScroll.StopMovement();
+            int visible = Mathf.Min(4, list.Count);
+            Place(_modelScroll.viewport, -120, 220, 802, visible * RowHeight);
+            var content = _modelScroll.content;
+            content.sizeDelta = new Vector2(802, list.Count * RowHeight);
+            int selected = list.FindIndex(item => item.id == _selectedId);
+            content.anchoredPosition = new Vector2(0, Mathf.Clamp(selected - 1, 0, list.Count - visible) * RowHeight);
+            for (int i = 0; i < Mathf.Max(list.Count, _modelRows.Count); i++)
+            {
+                var row = i < _modelRows.Count ? _modelRows[i] : AddModelRow(i);
+                row.gameObject.SetActive(i < list.Count);
+                if (i >= list.Count)
+                {
+                    continue;
+                }
+                var item = list[i];
+                row.interactable = true;
+                row.image.color = i == selected ? new Color32(190, 241, 219, 255) : Color.white;
+                string status = item.id == settings.Active.id ? "  ·  使用中" : i == selected ? "  ·  已选" : "";
+                row.GetComponentInChildren<Text>().text = $"{i + 1}   {item.model}{status}\n{item.protocol}  ·  {new Uri(item.url).Host}";
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // 浏览器密码框在画布外，暂时移出视区以保留尚未保存的输入。
+            RevGame_LayoutAgentKey(-2, -2, .1f, .05f);
+#endif
+            RefreshSelection();
+            AnimateModelList();
+        }
+
+        /// <summary>只选中显示的配置，避免存储操作期间重复切换。</summary>
+        private void PickModel(int index)
+        {
+            var settings = Service.AgentSettings;
+            if (!_listOpen || Service.AgentStorageBusy || index >= settings.Profiles.Count)
+            {
+                return;
+            }
+            var item = settings.Profiles[index];
+            _selectedId = item.id;
+            CloseModelList();
+            Notice("使用中 " + settings.Model + "    已选站点 " + new Uri(item.url).Host);
+        }
+
+        /// <summary>收起期间遮罩继续阻挡穿透点击。</summary>
+        private void CloseModelList()
+        {
+            if (!_listOpen)
+            {
+                return;
+            }
+            _listOpen = false;
+            _modelScroll.StopMovement();
+            RefreshSelection();
+            AnimateModelList();
+        }
+
+        /// <summary>从当前透明度和顶部位置接续，采用不受对局暂停影响的时钟。</summary>
+        private void AnimateModelList()
+        {
+            _listMotion?.Kill();
+            float duration = _listOpen ? .18f : .13f;
+            _listMotion = DOTween.Sequence().SetUpdate(true).SetLink(gameObject);
+            _listMotion.Join(_listShade.DOFade(_listOpen ? 1f : 0f, duration));
+            _listMotion.Join(_modelScroll.viewport.DOAnchorPosY(_listOpen ? 208f : 220f, duration).SetEase(Ease.OutCubic));
+            _listMotion.OnComplete(() =>
+            {
+                _listMotion = null;
+                if (!_listOpen)
+                {
+                    _listShade.gameObject.SetActive(false);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    _keyLayoutDirty = true;
+#endif
+                }
+            });
+        }
+
+        /// <summary>页面销毁前停止动画和惯性滚动。</summary>
+        private void ResetModelList()
+        {
+            _listMotion?.Kill();
+            _listMotion = null;
+            _listOpen = false;
+            if (_listShade != null)
+            {
+                _modelScroll.StopMovement();
+                _listShade.gameObject.SetActive(false);
+            }
+        }
+    }
+}
