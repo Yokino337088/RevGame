@@ -189,7 +189,8 @@ namespace RevGame.Pvp.Agent
                 settings.CachedTokens += (long)info["cached_tokens"];
             }
             settings.OutputTokens += (long?)(usage?["output_tokens"] ?? usage?["completion_tokens"]) ?? 0;
-            bool tool = !analysis && settings.Active.mode == "Tool";
+            bool localGateway = AgentProfile.IsTCodex(settings.Active.url);
+            bool tool = !localGateway && !analysis && settings.Active.mode == "Tool";
             JToken args = null;
             if (settings.Active.protocol == "Claude" && (string)reply["stop_reason"] == (tool ? "tool_use" : "end_turn"))
             {
@@ -202,7 +203,7 @@ namespace RevGame.Pvp.Agent
                 // 自动工具模式允许模型直接给出最终 JSON。只取正文，忽略思考块。
                 args = reply["content"].Single(item => (string)item["type"] == "text")["text"];
             }
-            else if (settings.Active.protocol == "Responses" && (string)reply["status"] == "completed")
+            else if ((localGateway || settings.Active.protocol == "Responses") && (string)reply["status"] == "completed")
             {
                 var output = reply["output"].Single(item => (string)item["type"] == (tool ? "function_call" : "message"));
                 args = tool ? FunctionArgs(output, "arguments") : output["content"].Single(item => (string)item["type"] == "output_text")["text"];

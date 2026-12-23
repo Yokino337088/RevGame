@@ -34,6 +34,17 @@ namespace RevGame.Pvp.Agent
             return (AgentProfile)MemberwiseClone();
         }
 
+        // 固定端口转发器直接接收 Responses，目录由同机独立服务提供。
+        internal const string LocalGateway = "http://127.0.0.1:6202";
+
+        /// <summary>只识别明确的回环基址和常见完整路径，其他端口保留普通协议。</summary>
+        internal static bool IsTCodex(string address)
+        {
+            string root = address?.Trim().TrimEnd('/');
+            return root == LocalGateway || root == LocalGateway + "/v1" ||
+                root == LocalGateway + "/responses" || root == LocalGateway + "/v1/responses";
+        }
+
         // 仅允许本机模型省略密钥。
         internal bool Local => Uri.TryCreate(url, UriKind.Absolute, out var target) && target.IsLoopback;
 

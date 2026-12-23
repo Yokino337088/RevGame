@@ -752,7 +752,7 @@ namespace RevGame.Pvp
         private static CostArgs StartCostCheck(string variant, bool expansion)
         {
             var active = Service.AgentSettings;
-            if (_costRequest != null || !active.Ready || active.Active.protocol != "Chat" ||
+            if (_costRequest != null || !active.Ready || Agent.AgentProfile.IsTCodex(active.Active.url) || active.Active.protocol != "Chat" ||
                 active.Active.exact || Service.Core != null || Array.IndexOf(new[] { "Tool", "JSON", "Text", "Responses", "ResponsesJSON" }, variant) < 0)
             {
                 return new CostArgs { status = "请在空闲页面选择 Chat 基址配置并指定有效模式" };
@@ -960,7 +960,19 @@ namespace RevGame.Pvp
             {
                 // 按预期拒绝未授权工具。
             }
-            return "Chat、Responses、Claude 和中转站协议通过";
+            // 本机网关无密钥，最终事件必须按 Responses 正文解析，并继续检查候选合法性。
+            var local = new Agent.AgentProfile { id = "local", url = Agent.AgentProfile.LocalGateway, protocol = "Responses",
+                model = "fixture", mode = "Text" };
+            var gateway = new Agent.PvpAgentSettings();
+            string stream = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"ignore\"}\n\n" +
+                "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"{\\\"actionIndex\\\":0}\"}]}]}}\n\n";
+            if (!gateway.Select(new List<Agent.AgentProfile> { local }, local.id, out _) || !gateway.Ready ||
+                !position.TryReadAction(Agent.AgentWire.Read(gateway, Agent.TCodexRequest.Completed(stream), false), out _) ||
+                Agent.AgentProfile.IsTCodex("http://127.0.0.1:62020"))
+            {
+                throw new InvalidOperationException("TCodex 回环协议校验失败");
+            }
+            return "Chat、Responses、Claude、中转站和 TCodex 协议通过";
         }
 
     }

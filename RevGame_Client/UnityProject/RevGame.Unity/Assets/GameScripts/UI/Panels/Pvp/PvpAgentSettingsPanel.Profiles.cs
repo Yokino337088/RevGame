@@ -59,6 +59,10 @@ namespace RevGame.Pvp
         private IGoAgentRequest _probe;
         // 目录请求。
         private UnityWebRequest _catalog;
+        // TCodex 从本机独立目录获取可选模型。
+        private TCodexRequest _localCatalog;
+        // 本地免密提示。
+        private Text _credentialLabel;
         // 编辑后废弃旧回执。
         private int _generation;
         // 已提交配置的所有者。
@@ -160,6 +164,8 @@ namespace RevGame.Pvp
             _useModel = Control("useModel", "", 91, 266, 210, () => UseSaved().Forget());
             _extras.Clear();
             BuildSeatControls();
+            Control("tcodex", "TCodex 本机网关 · 6202", 0, 280, 970,
+                () => NewProfile("Responses", AgentProfile.LocalGateway));
             Control("relay", "中转站 / 自定义", -250, 165, 470, () => NewProfile("Chat", ""));
             Control("openAI", "OpenAI", 250, 165, 470, () => NewProfile("Responses", "https://api.openai.com/v1"));
             Control("anthropic", "Claude", -250, 52, 470, () => NewProfile("Claude", "https://api.anthropic.com/v1"));
@@ -193,7 +199,7 @@ namespace RevGame.Pvp
             _extras.Clear();
             _provider = Control("provider", "", 0, 288, 988, OpenPicker);
             _urlLabel = Caption("地址", 122);
-            Caption("API Key", 22);
+            _credentialLabel = Caption("API Key", 22);
             Caption("模型名称", -78);
             Control("fetch", "获取模型", 358, -181, 296, () => Fetch().Forget());
             _modelMenu = Control("modelMenu", "▼", 151, -78, 710, OpenCatalog).transform.parent.gameObject;
@@ -358,7 +364,7 @@ namespace RevGame.Pvp
         private void NewProfile(string protocol, string url)
         {
             ShowProfile(new AgentProfile { id = Guid.NewGuid().ToString("N"), protocol = protocol,
-                url = url, model = "", timeout = 30 });
+                url = url, model = "", mode = AgentProfile.IsTCodex(url) ? "Text" : "Tool", timeout = 30 });
         }
 
         /// <summary>同步调整输入裁剪区。</summary>
@@ -433,7 +439,7 @@ namespace RevGame.Pvp
             Edited();
             if (_custom)
             {
-                Notice("测试连接会消耗 API 额度。保存后在本机加密存储。");
+                Notice(AgentProfile.IsTCodex(profile.url) ? "使用本机 TCodex 登录，点击获取模型。测试会消耗额度。" : "测试连接会消耗 API 额度。保存后在本机加密存储。");
                 return;
             }
             var active = Service.AgentSettings;
@@ -462,6 +468,17 @@ namespace RevGame.Pvp
             string provider = _url.text == "https://api.openai.com/v1" ? "OpenAI" :
                 _url.text == "https://api.anthropic.com/v1" ? "Claude" :
                 Uri.TryCreate(_url.text, UriKind.Absolute, out var address) && address.IsLoopback ? "本地模型" : "中转站 / 自定义";
+            bool localGateway = _custom && AgentProfile.IsTCodex(_url.text);
+            _credentialLabel.text = localGateway ? "免密 · 本机登录" : "API Key";
+            _key.interactable = !localGateway;
+            if (localGateway)
+            {
+                provider = "TCodex · 6202";
+                _draft.protocol = "Responses";
+                _draft.mode = "Text";
+            }
+            _protocol.GetComponentInParent<Button>(true).interactable = !localGateway;
+            _format.GetComponentInParent<Button>(true).interactable = !localGateway;
             _provider.text = provider + "    ·    更换预设  ›";
             _protocol.text = (_draft.protocol == "Chat" ? "OpenAI Chat" : _draft.protocol == "Responses" ? "OpenAI Responses" : "Claude Messages") + "  ›";
             _format.text = "输出  " + (_draft.mode == "Tool" ? "工具调用" : _draft.mode == "Text" ? "提示词" : "JSON") + "  ›";
@@ -479,7 +496,7 @@ namespace RevGame.Pvp
             _draft.key = "";
             _draft.plainAnalysis = false;
             _models = null;
-            Notice("当前接口 " + _draft.protocol + " · 请填写密钥和模型名称，可在高级设置中更改接口");
+            Notice(AgentProfile.IsTCodex(_url.text) ? "本机登录免密，点击获取模型" : "当前接口 " + _draft.protocol + " · 请填写密钥和模型名称，可在高级设置中更改接口");
         }
 
         /// <summary>切换官方默认地址，保留玩家填写的中转地址。</summary>
@@ -515,6 +532,10 @@ namespace RevGame.Pvp
 #else
             item.key = _key.text.Trim();
 #endif
+            if (AgentProfile.IsTCodex(item.url))
+            {
+                item.key = "";
+            }
             return item;
         }
 
@@ -582,6 +603,8 @@ namespace RevGame.Pvp
             _generation++;
             _probe?.Dispose();
             _probe = null;
+            _localCatalog?.Dispose();
+            _localCatalog = null;
             _catalog?.Abort();
             _catalog = null;
         }
@@ -589,7 +612,7 @@ namespace RevGame.Pvp
         /// <summary>点击输入框读取当前端点，列表首项始终允许手动填写。</summary>
         private void OpenCatalog()
         {
-            if (_catalog == null && !Service.AgentStorageBusy)
+            if (_catalog == null && _localCatalog == null && !Service.AgentStorageBusy)
             {
                 Fetch().Forget();
             }
@@ -602,6 +625,13 @@ namespace RevGame.Pvp
             _modelMenu.SetActive(false);
             _model.Select();
             _model.ActivateInputField();
+        }
+
+        /// <summary>只读取合法模型名，忽略网关目录中的其他元数据。</summary>
+        private static string[] ModelNames(string json, string collection, string field)
+        {
+            return JObject.Parse(json)[collection].Select(row => (string)row[field])
+                .Where(name => !string.IsNullOrWhiteSpace(name) && name.Length <= 128).Distinct().ToArray();
         }
 
         /// <summary>目录失败不阻断手动配置。</summary>
@@ -618,13 +648,11 @@ namespace RevGame.Pvp
             Notice("正在读取模型列表…");
             try
             {
-                using (var request = UnityWebRequest.Get(AgentWire.Endpoint(profile, true)))
+                if (AgentProfile.IsTCodex(profile.url))
                 {
-                    _catalog = request;
-                    AgentWire.Authorize(request, profile);
-                    request.timeout = 12;
-                    request.SendWebRequest();
-                    while (generation == _generation && !request.isDone)
+                    var local = new TCodexRequest();
+                    _localCatalog = local;
+                    while (generation == _generation && !local.IsDone)
                     {
                         await RevTask.Yield();
                     }
@@ -632,24 +660,46 @@ namespace RevGame.Pvp
                     {
                         return;
                     }
-                    _catalog = null;
-                    if (request.result != UnityWebRequest.Result.Success)
+                    _localCatalog = null;
+                    using (local)
                     {
-                        EditModel($"获取模型失败 HTTP {request.responseCode}，可手动输入");
-                        return;
+                        _models = ModelNames(local.ReadContent(), "models", "slug");
                     }
-                    _models = JObject.Parse(request.downloadHandler.text)["data"].Select(row => (string)row["id"])
-                        .Where(name => !string.IsNullOrWhiteSpace(name) && name.Length <= 128).Distinct().ToArray();
-                    if (_models.Length > 0)
-                    {
-                        _models = new[] { "手动输入模型名称" }.Concat(_models).ToArray();
-                        Notice($"获取成功，共 {_models.Length - 1} 个模型");
-                        ShowList(true, _models.Length, 0);
-                        return;
-                    }
-                    _models = null;
-                    EditModel("未发现模型，请手动填写");
                 }
+                else
+                {
+                    using (var request = UnityWebRequest.Get(AgentWire.Endpoint(profile, true)))
+                    {
+                        _catalog = request;
+                        AgentWire.Authorize(request, profile);
+                        request.timeout = 12;
+                        request.SendWebRequest();
+                        while (generation == _generation && !request.isDone)
+                        {
+                            await RevTask.Yield();
+                        }
+                        if (generation != _generation)
+                        {
+                            return;
+                        }
+                        _catalog = null;
+                        if (request.result != UnityWebRequest.Result.Success)
+                        {
+                            EditModel($"获取模型失败 HTTP {request.responseCode}，可手动输入");
+                            return;
+                        }
+                        _models = ModelNames(request.downloadHandler.text, "data", "id");
+                    }
+                }
+                if (_models.Length > 0)
+                {
+                    _models = new[] { "手动输入模型名称" }.Concat(_models).ToArray();
+                    Notice($"获取成功，共 {_models.Length - 1} 个模型");
+                    ShowList(true, _models.Length, 0);
+                    return;
+                }
+                _models = null;
+                EditModel("未发现模型，请手动填写");
             }
             catch (Exception)
             {
@@ -688,7 +738,7 @@ namespace RevGame.Pvp
                 string[] formats = checkingMove ? new[] { profile.mode, "Tool", "JSON", "Text" } :
                     profile.protocol == "Claude" || profile.mode == "Text" ? new[] { "Text" } : new[] { "JSON", "Text" };
                 bool passed = false;
-                foreach (string mode in formats.Distinct())
+                foreach (string mode in AgentProfile.IsTCodex(profile.url) ? new[] { "Text" } : formats.Distinct())
                 {
                     if (mode == "JSON" && profile.protocol == "Claude")
                     {

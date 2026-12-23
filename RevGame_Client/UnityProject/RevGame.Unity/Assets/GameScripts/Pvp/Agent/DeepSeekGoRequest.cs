@@ -192,6 +192,10 @@ namespace RevGame.Pvp.Agent
             {
                 throw new InvalidOperationException("尚未授权云端调用");
             }
+            if (AgentProfile.IsTCodex(settings.Active.url))
+            {
+                return new TCodexRequest(settings, serialized, analysis);
+            }
             var result = new DeepSeekGoRequest { _settings = settings, _schemaJson = schema, _analysis = analysis };
             try
             {
