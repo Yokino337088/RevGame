@@ -272,13 +272,24 @@ namespace RevGame.Pvp
                 ButtonAt("firstProvider", "添加第一个服务商", 0, -100, 400, Providers);
                 return;
             }
-            var rows = ListArea(_body, 0, -21, 1056, 540, groups.Count * 182);
+            var active = settings.Active;
+            var bar = Slice(_body, "ActiveBar", 0, 225, "activeModel", DefaultModels).transform;
+            Label(bar, Face, "当前启用", -395, 0, 140, 26, true, Green);
+            Label(bar, Face, active.model, -112, 0, 365, 33);
+            Label(bar, Face, active.Title, 182, 0, 236, 25, false, Green);
+            Label(bar, Face, "切换模型  ›", 411, 0, 160, 25, true, Green);
+            var rows = ListArea(_body, 0, -70, 1056, 472, groups.Count * 158);
             for (int i = 0; i < groups.Count; i++)
             {
                 var entries = groups[i].ToList();
+                if (entries.IndexOf(active) >= 3)
+                {
+                    entries.Remove(active);
+                    entries.Insert(0, active);
+                }
                 var item = entries[0];
-                var card = Slice(rows, "Card", 0, Row(rows, 91 + 182 * i), "provider" + i, () => Manage(item)).transform;
-                Emblem(card, item.Kind, -439, 3, .87f);
+                var card = Slice(rows, "CompactCard", 0, Row(rows, 79 + 158 * i), "provider" + i, () => Manage(item)).transform;
+                Emblem(card, item.Kind, -439, 3, .82f);
                 Label(card, Face, item.Title, -229, 37, 256, 32);
                 Label(card, Face, new Uri(item.url).Authority, 116, 37, 408, 24, false, new Color32(77,114,105,255));
                 float left = -357;
@@ -287,9 +298,12 @@ namespace RevGame.Pvp
                     var model = entries[j];
                     bool more = j == 2 && entries.Count > 3;
                     string caption = more ? "+" + (entries.Count - 2) : model.model;
-                    float width = Mathf.Clamp(caption.Length * 13 + 44, 95, 223);
+                    bool selected = !more && model.id == active.id;
+                    float width = selected ? 245 : Mathf.Clamp(caption.Length * 13 + 44, 95, 223);
                     var tag = MenuNode(card, "tag" + j, left + width / 2, -28, width, 49);
-                    var art = Plate(tag, new Color32(225,242,232,255), Color.clear, 14);
+                    Graphic art = selected ? (Graphic)Slice(tag, "ActiveTag", 0, 0) :
+                        Plate(tag, new Color32(225,242,232,255), Color.clear, 14);
+                    art.raycastTarget = true;
                     var button = tag.gameObject.AddComponent<Button>();
                     button.targetGraphic = art;
                     button.onClick.AddListener(() =>
@@ -303,7 +317,7 @@ namespace RevGame.Pvp
                             UseDefault(model).Forget();
                         }
                     });
-                    Label(tag, Face, caption, 0, 0, width - 14, 22, true, Green);
+                    Label(tag, Face, caption, selected ? 14 : 0, 0, width - (selected ? 45 : 14), 22, true, selected ? Paper : Green);
                     left += width + 14;
                 }
             }
@@ -560,7 +574,7 @@ namespace RevGame.Pvp
             Slice(_body, "Save", 363, -442.5f, "saveModels", () => Commit(false).Forget());
             _counter = Label(_body, Face, "", 64, -438, 165, 28, true, Green);
             Place(_state.transform, 0, -329, 922, 40);
-            Notice("");
+            Notice("所有服务商共用一个默认模型，选中立即生效");
             DrawModels();
         }
 
@@ -639,15 +653,45 @@ namespace RevGame.Pvp
                 image.raycastTarget = true;
                 var item = image.gameObject.AddComponent<Button>();
                 item.targetGraphic = image;
-                Label(item.transform, Face, model, 37, 0, 890);
+                Label(item.transform, Face, model, -128, 0, 560);
+                var radio = MenuNode(item.transform, "default", 330, 0, 308, 68);
+                var hit = radio.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                var select = radio.gameObject.AddComponent<Button>();
+                select.targetGraphic = hit;
+                var mark = Slice(radio, "DefaultOff", -119, 0);
+                var caption = Label(radio, Face, "默认选用该模型", 20, 0, 220, 25);
+                // 以全局持久授权为单一状态来源，跨服务商也只能选一个。
+                bool Current()
+                {
+                    var active = Service.AgentSettings.Active;
+                    return Service.AgentSettings.Ready && active.GroupId == _draft.GroupId && active.model == model;
+                }
+                select.onClick.AddListener(() =>
+                {
+                    if (!Current())
+                    {
+                        Commit(false, model).Forget();
+                    }
+                });
+                // 只有勾选入库的模型才可设为默认。
                 void Paint()
                 {
-                    image.sprite = Art(_chosen.Contains(model) ? "On" : "Off");
+                    bool selected = _chosen.Contains(model);
+                    image.sprite = Art(selected ? "On" : "Off");
+                    radio.gameObject.SetActive(selected);
+                    mark.sprite = Art(Current() ? "DefaultOn" : "DefaultOff");
+                    caption.color = Current() ? Green : new Color32(77,114,105,255);
                     _counter.text = $"已选 {_chosen.Count} 个";
                 }
                 Paint();
                 item.onClick.AddListener(() =>
                 {
+                    if (Service.AgentStorageBusy || Current())
+                    {
+                        Notice("请先选择其他默认模型");
+                        return;
+                    }
                     StopProbe();
                     _confirm = false;
                     if (!_chosen.Remove(model))
@@ -662,7 +706,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>同一连接的选项一次性提交，保留仍在使用的模型标识。</summary>
-        private async RevTask Commit(bool remove)
+        private async RevTask Commit(bool remove, string makeDefault = null)
         {
             if (Service.AgentStorageBusy)
             {
@@ -689,7 +733,10 @@ namespace RevGame.Pvp
             }
             if (!remove)
             {
-                foreach (var name in _catalogNames.Where(_chosen.Contains).Distinct())
+                // 右侧单选只新增被指定的模型，左侧其余勾选仍是草稿，等待显式保存。
+                var names = makeDefault == null ? _catalogNames.Where(_chosen.Contains) :
+                    old.Where(entry => entry.GroupId == _draft.GroupId).Select(entry => entry.model).Concat(new[] { makeDefault });
+                foreach (var name in names.Distinct())
                 {
                     var match = old.Find(p => p.GroupId == _draft.GroupId && p.model == name);
                     var item = _draft.Copy();
@@ -714,6 +761,10 @@ namespace RevGame.Pvp
             }
             var candidate = new PvpAgentSettings();
             string active = list.Exists(item => item.id == settings.Active.id) ? settings.Active.id : list.FirstOrDefault()?.id;
+            if (makeDefault != null)
+            {
+                active = list.First(item => item.GroupId == _draft.GroupId && item.model == makeDefault).id;
+            }
             if (list.Count > 0 && !candidate.Select(list, active, out string reason))
             {
                 Notice(reason);
@@ -721,9 +772,19 @@ namespace RevGame.Pvp
             }
             StopProbe();
             var lifetime = CaptureLifetime();
+            float offset = _rows != null ? _rows.GetComponent<ScrollRect>().verticalNormalizedPosition : 1;
             bool saved = await Service.SaveProfiles(candidate);
             if (lifetime.IsCurrent)
             {
+                if (saved && makeDefault != null)
+                {
+                    _draft.providerId = Service.AgentSettings.Active.GroupId;
+                    _existing = true;
+                    DrawModels();
+                    _rows.GetComponent<ScrollRect>().verticalNormalizedPosition = offset;
+                    Notice("已保存默认模型 · " + makeDefault);
+                    return;
+                }
                 if (saved)
                 {
                     Library();

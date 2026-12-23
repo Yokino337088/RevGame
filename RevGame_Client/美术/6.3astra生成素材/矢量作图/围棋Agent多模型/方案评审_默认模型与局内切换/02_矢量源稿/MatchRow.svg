@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="78" viewBox="1218 434 375 78"><defs>
+<linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#279882" stop-opacity="1" />
+<stop offset="0.500" stop-color="#177666" stop-opacity="1" />
+<stop offset="1.000" stop-color="#0e645c" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fffef4" stop-opacity="1" />
+<stop offset="1.000" stop-color="#fff5d8" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fffff9" stop-opacity="1" />
+<stop offset="1.000" stop-color="#fffbee" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#ffe59b" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ffaf48" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#90d9c7" stop-opacity="1" />
+<stop offset="0.500" stop-color="#56bcb5" stop-opacity="1" />
+<stop offset="1.000" stop-color="#8fdac3" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="cascade" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#e2fff6" stop-opacity="1" />
+<stop offset="0.500" stop-color="#8edece" stop-opacity="1" />
+<stop offset="1.000" stop-color="#b1eee6" stop-opacity="1" />
+</linearGradient>
+<radialGradient id="darkGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#5d817b" stop-opacity="1" />
+<stop offset="0.500" stop-color="#224444" stop-opacity="1" />
+<stop offset="1.000" stop-color="#102e34" stop-opacity="1" />
+</radialGradient>
+<radialGradient id="whiteGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#ffffff" stop-opacity="1" />
+<stop offset="0.500" stop-color="#fffbe6" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ecd8ab" stop-opacity="1" />
+</radialGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#ffdf8c" stop-opacity="1" />
+<stop offset="1.000" stop-color="#efb864" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="whale" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#659fd8" stop-opacity="1" />
+<stop offset="0.500" stop-color="#3372ab" stop-opacity="1" />
+<stop offset="1.000" stop-color="#235281" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="ashlar" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0.000" stop-color="#c08a55" stop-opacity="1" />
+<stop offset="0.200" stop-color="#f8dfad" stop-opacity="1" />
+<stop offset="0.400" stop-color="#ffeaba" stop-opacity="1" />
+<stop offset="0.600" stop-color="#deb884" stop-opacity="1" />
+<stop offset="0.800" stop-color="#be8856" stop-opacity="1" />
+<stop offset="1.000" stop-color="#956343" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="duskroof" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#768eb8" stop-opacity="1" />
+<stop offset="0.500" stop-color="#456099" stop-opacity="1" />
+<stop offset="1.000" stop-color="#253b6b" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="lamplight" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fffaad" stop-opacity="1" />
+<stop offset="0.500" stop-color="#ffb636" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ee7927" stop-opacity="1" />
+</linearGradient>
+<radialGradient id="shimmer" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#fffcd7" stop-opacity="1.0" />
+<stop offset="0.500" stop-color="#ffd252" stop-opacity="0.667" />
+<stop offset="1.000" stop-color="#ffcf54" stop-opacity="0.0" />
+</radialGradient>
+<linearGradient id="evening" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#335c96" stop-opacity="1" />
+<stop offset="0.500" stop-color="#91cee5" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ffebca" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="veil">
+<stop stop-color="#fffaea" stop-opacity="0" />
+<stop offset=".102" stop-color="#fffaea" stop-opacity="0" />
+<stop offset=".257" stop-color="#fffaea" />
+<stop offset=".743" stop-color="#fffaea" />
+<stop offset=".898" stop-color="#fffaea" stop-opacity="0" />
+<stop offset="1" stop-color="#fffaea" stop-opacity="0" />
+</linearGradient>
+</defs>
+<defs><linearGradient id="cTea" x2="0" y2="1"><stop offset="0.0" stop-color="#279882" /><stop offset="0.5" stop-color="#177666" /><stop offset="1.0" stop-color="#0E645C" /></linearGradient><linearGradient id="cMilk" x2="0" y2="1"><stop offset="0.0" stop-color="#fffef4" /><stop offset="1.0" stop-color="#fff5d8" /></linearGradient><linearGradient id="cMint" x2="0" y2="1"><stop offset="0.0" stop-color="#edfbef" /><stop offset="1.0" stop-color="#d5efdc" /></linearGradient><linearGradient id="cPaper" x2="0" y2="1"><stop offset="0.0" stop-color="#fffef8" /><stop offset="1.0" stop-color="#fffaea" /></linearGradient><linearGradient id="cSky" x2="0" y2="1"><stop offset="0.0" stop-color="#8edbe1" /><stop offset="1.0" stop-color="#ecf9df" /></linearGradient></defs><defs>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#ffe59b" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ffaf48" stop-opacity="1" />
+</linearGradient>
+<radialGradient id="darkGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#5d817b" stop-opacity="1" />
+<stop offset="0.500" stop-color="#224444" stop-opacity="1" />
+<stop offset="1.000" stop-color="#102e34" stop-opacity="1" />
+</radialGradient>
+<radialGradient id="whiteGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#ffffff" stop-opacity="1" />
+<stop offset="0.500" stop-color="#fffbe6" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ecd8ab" stop-opacity="1" />
+</radialGradient>
+<linearGradient id="jade" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#278c77" stop-opacity="1" />
+<stop offset="0.500" stop-color="#146c60" stop-opacity="1" />
+<stop offset="1.000" stop-color="#0f5f53" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fffef2" stop-opacity="1" />
+<stop offset="1.000" stop-color="#fff1cb" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="peach" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fff2df" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ffdbc0" stop-opacity="1" />
+</linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#46615e" stop-opacity="1" />
+<stop offset="1.000" stop-color="#203a3a" stop-opacity="1" />
+</linearGradient>
+</defs><rect x="1221" y="437" width="369.0" height="72" rx="18" fill="#fffcf1" stroke="#e6d8b7" stroke-width="2" /></svg>

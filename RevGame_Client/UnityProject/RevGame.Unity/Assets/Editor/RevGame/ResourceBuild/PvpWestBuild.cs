@@ -68,7 +68,23 @@ namespace RevGame.Editor
             {
                 sources.Add("Model_" + Path.GetFileNameWithoutExtension(file), file);
             }
+            string selection = Path.GetFullPath(Path.Combine(source, "../../方案评审_默认模型与局内切换/03_PNG素材"));
+            foreach (string file in Directory.GetFiles(selection, "*.png"))
+            {
+                sources.Add("Model_" + Path.GetFileNameWithoutExtension(file), file);
+            }
             var cache = new Dictionary<string, Sprite>();
+            AttachLibraryArt(prefab, sources, cache, false);
+            AttachLibraryArt("Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab", sources, cache, true);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            AssetDatabase.SaveAssets();
+            return new Result { count = sources.Count };
+        }
+
+        /// <summary>棋盘只引入局内抽屉、分席和共享徽标，模型库保留局外切片。</summary>
+        private static void AttachLibraryArt(string prefab, SortedDictionary<string, string> sources,
+            Dictionary<string, Sprite> cache, bool battle)
+        {
             var root = PrefabUtility.LoadPrefabContents(prefab);
             try
             {
@@ -83,6 +99,11 @@ namespace RevGame.Editor
                 foreach (var entry in sources)
                 {
                     string name = entry.Key.Substring(6);
+                    bool shared = name == "whale" || name == "home" || name == "bridge" || name == "flower" || name == "sun";
+                    if (!shared && battle != (name.StartsWith("Match", StringComparison.Ordinal) || name == "Seat"))
+                    {
+                        continue;
+                    }
                     var node = holder.Find(name);
                     if (node == null)
                     {
@@ -105,9 +126,6 @@ namespace RevGame.Editor
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
-            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
-            AssetDatabase.SaveAssets();
-            return new Result { count = sources.Count };
         }
 
         /// <summary>记录实际导入数量。</summary>

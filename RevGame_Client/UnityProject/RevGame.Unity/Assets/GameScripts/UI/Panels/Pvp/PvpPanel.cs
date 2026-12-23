@@ -817,6 +817,9 @@ namespace RevGame.Pvp
         /// <summary>关闭本轮对局界面时清理动画、确认队列和画面资源。</summary>
         protected override void OnClose()
         {
+            _blackFeedback?.Kill();
+            _whiteFeedback?.Kill();
+            _shownBlack = _shownWhite = null;
             DismissModels(true);
             HideTutorialHud();
             StopDuelChallenge();

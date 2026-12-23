@@ -92,6 +92,16 @@ namespace RevGame.Pvp
             return id == null ? AgentSettings.Active : AgentSettings.Profiles.Find(item => item.id == id) ?? AgentSettings.Active;
         }
 
+        /// <summary>请求或预告仍属于旧模型时，席位卡同时展示正在使用和下手使用的名称。</summary>
+        internal AgentProfile CurrentSeat(GoSide side)
+        {
+            if (side == _requestSide && _actingAgent != null && (_agentRequest != null || ComputerPreviewPoint >= 0))
+            {
+                return _actingAgent.Active;
+            }
+            return SeatProfile(side);
+        }
+
         /// <summary>仅切换后续请求的接收方，不取消已付费请求或预览，不写入下局默认值。</summary>
         internal bool ChooseModel(GoSide side, string id)
         {

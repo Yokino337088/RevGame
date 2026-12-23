@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-23 15:26:35",
+  "buildTime": "2026-12-23 15:55:35",
   "integrityVersion": 1,
-  "mainSha256": "821eb6fd3e470df307afa63c83849daaceae0935c576d665509c37b9c5153f61",
-  "mainManifestSha256": "ba6bde6e4fd11fef65d2ed9272d2544b4a976bd11910962f971ef19f1fdebe23",
+  "mainSha256": "6ff932153f63ac49f2aa478cabd370e2e5b72b9a8861ec813ef46ed0f60c7911",
+  "mainManifestSha256": "8f80dd54c5edb113f82ada9fae2f6fa5b48a25faa3de46225bcf0b1c5973a9a5",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -246,10 +246,10 @@
     },
     {
       "name": "atlas_uibattle",
-      "size": 2009440,
-      "hash": "fedc85c41b7f6a349c46eb5ef02815c7",
-      "sha256": "606fbf1cb23bf59bb97b4120024c4e48c7302d32edf1d624e8d0e866b66c4b9d",
-      "manifestSha256": "9bca99baac6dcc59a7699a823fcf33b6e1984234f27c5852f428d70f4576692b"
+      "size": 2058335,
+      "hash": "44026c83781055dab672672845ceabf4",
+      "sha256": "ec5a2035ab3e246e3833cb82b6c74610f4ebdd0a4e423498620eecbea6a460bf",
+      "manifestSha256": "d45da78a68171760dca28a448eef86bd770151b8fc7f9f4f80228c53b046753b"
     },
     {
       "name": "atlas_uichapterreward",
@@ -778,10 +778,10 @@
     },
     {
       "name": "ui_pvp",
-      "size": 59448,
-      "hash": "bac14e1869f610463be8a4e0dc307fe6",
-      "sha256": "acbdad2bde52b87b5a5bcc087ef52a20e0d1fda5bc1d40be21eec8324a750f75",
-      "manifestSha256": "d056b635062b4deceb6af322c02c8fe219ce0ac1ae068fde1e584ce1fe511007"
+      "size": 63458,
+      "hash": "961ed3fbe2b116f71b919057bd12cc3b",
+      "sha256": "aa58dbf079a849d4127a1c82b9d2325c69a18503e6a3b670aa9bef115059d810",
+      "manifestSha256": "0e154bcf864bd6ac2b4d9e3a38f113c31c76fed93f78bc4c13831f46a5e9cd71"
     },
     {
       "name": "ui_pvp_duelhud",
@@ -882,6 +882,6 @@
       "manifestSha256": "cfb8102af64c02e6df8a56128d43cdeb8ebbe044c745bcb0303a6332f0af5552"
     }
   ],
-  "revGameResourceInput": "61e6ff667581feb30c5a8a1536c88721d0c29d407d0d53802299a47b09ca9473",
-  "revGameGeneratedSha256": "0025a020f18655669ce6bd3b6f780fc4c6a38d45fab756af69943f3b88333d25"
+  "revGameResourceInput": "3073acdfe4e206409a930c22b9adf7f85343f6ff7a4b7af36786f5125faa4caa",
+  "revGameGeneratedSha256": "63a3f8f5aba00181f2fd3395caebdf8a3ac3eab0a74f4883b8d1d49c4c8337e8"
 }
