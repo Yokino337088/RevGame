@@ -13,6 +13,8 @@ namespace RevGame.Pvp
         private const float RowHeight = 86f;
         // 遮罩接收列表外的点击，阻止触发下面的表单。
         private CanvasGroup _listShade;
+        // 底板承载视口，开合时一起移动。
+        private RectTransform _listPlate;
         // 视口负责滚动和裁剪。
         private ScrollRect _modelScroll;
         // 同一面板内复用行，关闭面板后随父节点销毁。
@@ -45,9 +47,12 @@ namespace RevGame.Pvp
             dismiss.transition = Selectable.Transition.None;
             dismiss.onClick.AddListener(CloseModelList);
 
-            var viewport = MenuNode(shade, "modelList");
+            _listPlate = MenuNode(shade, "modelPlate");
+            _listPlate.pivot = new Vector2(.5f, 1f);
+            _listPlate.gameObject.AddComponent<AgentDropdownPlate>();
+            var viewport = MenuNode(_listPlate, "modelList");
             viewport.pivot = new Vector2(.5f, 1f);
-            viewport.gameObject.AddComponent<Image>().color = new Color32(23, 104, 92, 255);
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             _modelScroll = viewport.gameObject.AddComponent<ScrollRect>();
             _modelScroll.viewport = viewport;
@@ -97,7 +102,11 @@ namespace RevGame.Pvp
             _modelScroll.enabled = true;
             _modelScroll.StopMovement();
             int visible = Mathf.Min(4, list.Count);
-            Place(_modelScroll.viewport, -120, 220, 802, visible * RowHeight);
+            Place(_listPlate, -105, 224, 830, visible * RowHeight + 30);
+            var viewport = _modelScroll.viewport;
+            viewport.anchorMin = viewport.anchorMax = new Vector2(.5f, 1f);
+            viewport.anchoredPosition = new Vector2(0, -15);
+            viewport.sizeDelta = new Vector2(802, visible * RowHeight);
             var content = _modelScroll.content;
             content.sizeDelta = new Vector2(802, list.Count * RowHeight);
             int selected = list.FindIndex(item => item.id == _selectedId);
@@ -158,7 +167,7 @@ namespace RevGame.Pvp
             float duration = _listOpen ? .18f : .13f;
             _listMotion = DOTween.Sequence().SetUpdate(true).SetLink(gameObject);
             _listMotion.Join(_listShade.DOFade(_listOpen ? 1f : 0f, duration));
-            _listMotion.Join(_modelScroll.viewport.DOAnchorPosY(_listOpen ? 208f : 220f, duration).SetEase(Ease.OutCubic));
+            _listMotion.Join(_listPlate.DOAnchorPosY(_listOpen ? 212f : 224f, duration).SetEase(Ease.OutCubic));
             _listMotion.OnComplete(() =>
             {
                 _listMotion = null;
