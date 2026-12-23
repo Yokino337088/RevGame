@@ -184,6 +184,26 @@ namespace RevGame.Pvp
             return await SaveProfiles(candidate);
         }
 
+        /// <summary>只切换已保存的标识，避免把编辑框草稿或其他站点的密钥写入授权。</summary>
+        internal async RevTask<bool> SelectSavedAgent(string id)
+        {
+            if (AgentStorageBusy || !AgentSettings.Profiles.Exists(item => item.id == id))
+            {
+                return false;
+            }
+            if (AgentSettings.Active.id == id)
+            {
+                return true;
+            }
+            var candidate = new PvpAgentSettings();
+            if (!candidate.Select(new List<AgentProfile>(AgentSettings.Profiles), id, out string reason))
+            {
+                AgentStatus = reason;
+                return false;
+            }
+            return await SaveProfiles(candidate);
+        }
+
         /// <summary>持久化成功后切换整份配置，同时取消旧棋局请求。</summary>
         internal async RevTask<bool> SaveProfiles(PvpAgentSettings candidate)
         {

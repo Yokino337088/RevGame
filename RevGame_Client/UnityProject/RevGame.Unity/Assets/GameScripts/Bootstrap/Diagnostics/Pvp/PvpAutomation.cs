@@ -64,6 +64,17 @@ namespace RevGame.Pvp
         public static void Register()
         {
             RevGM.Register("围棋/代理协议检查", "用固定棋局检查三种自定义协议，无参数，无网络", args => CheckAgentProtocols());
+            RevGM.Register("围棋/代理切换", "按代理配置列表的序号启用已存模型，例如 围棋/代理切换 1", args =>
+            {
+                int index = args.Int(0, 0) - 1;
+                var list = Service.AgentSettings.Profiles;
+                if (index < 0 || index >= list.Count || Service.AgentStorageBusy)
+                {
+                    throw new RevGMUsageException("请等待存储完成并输入有效配置序号");
+                }
+                SwitchAgent(list[index].id).Forget();
+                return "已请求切换，请用围棋/代理配置列表核对使用状态";
+            });
             RevGM.Register("围棋/代理配置列表", "列出配置序号、协议与当前状态，不输出凭据", args =>
             {
                 var settings = Service.AgentSettings;
@@ -301,6 +312,7 @@ namespace RevGame.Pvp
             RevGM.Unregister("围棋/代理协议检查");
             RevGM.Unregister("围棋/代理用量");
             RevGM.Unregister("围棋/代理配置列表");
+            RevGM.Unregister("围棋/代理切换");
             RevRuntimeAutomation.UnregisterAllOf(Owner);
         }
 
@@ -651,6 +663,15 @@ namespace RevGame.Pvp
             /// <summary>跟踪诊断用例的接单是否成立。</summary>
             public bool accept;
         }
+        /// <summary>复用玩家切换入口，异步提交失败只报告状态。</summary>
+        private static async RevTask SwitchAgent(string id)
+        {
+            if (!await Service.SelectSavedAgent(id))
+            {
+                RevLog.Warn("切换已保存模型失败", "PvpAgent");
+            }
+        }
+
         /// <summary>使用临时内存配置和固定回执，不访问玩家授权或改动对局。</summary>
         private static string CheckAgentProtocols()
         {

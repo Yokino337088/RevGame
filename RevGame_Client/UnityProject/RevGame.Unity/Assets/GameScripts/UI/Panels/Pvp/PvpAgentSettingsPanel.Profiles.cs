@@ -27,6 +27,12 @@ namespace RevGame.Pvp
         private InputField _url;
         // 主页入口。
         private GameObject _entry;
+        // 首页浏览的配置只记录标识，点击使用时才切换。
+        private string _selectedId;
+        // 当前候选模型与应用按钮。
+        private Text _savedModel;
+        // 显示选中模型是否已经生效。
+        private Text _useModel;
         // 配置切换。
         private Text _profiles;
         // 协议、格式和请求上限。
@@ -79,8 +85,10 @@ namespace RevGame.Pvp
         /// <summary>只在首次绑定时创建。</summary>
         private void BuildProfiles()
         {
-            Control("customModels", "自定义模型配置", 305, 284, 380, () => Cycle(true));
+            Control("customModels", "自定义模型配置", 365, 266, 310, () => Cycle(true));
             _entry = _extras[0];
+            _savedModel = Control("savedModel", "", -273, 266, 494, BrowseSaved);
+            _useModel = Control("useModel", "", 91, 266, 210, () => UseSaved().Forget());
             _extras.Clear();
             _profiles = Control("profiles", "", -211, 310, 590, () => Cycle(false));
             Control("newProfile", "＋ 新配置", 310, 310, 390, NewProfile);
@@ -124,6 +132,58 @@ namespace RevGame.Pvp
             _state.horizontalOverflow = HorizontalWrapMode.Wrap;
             _state.verticalOverflow = VerticalWrapMode.Truncate;
             _disclosure.alignment = TextAnchor.MiddleCenter;
+        }
+
+        /// <summary>浏览全部已存模型，独立于下方 DeepSeek 表单。</summary>
+        private void BrowseSaved()
+        {
+            var list = Service.AgentSettings.Profiles;
+            if (Service.AgentStorageBusy || list.Count == 0)
+            {
+                return;
+            }
+            int index = (list.FindIndex(item => item.id == _selectedId) + 1) % list.Count;
+            _selectedId = list[index].id;
+            _confirm = false;
+            RefreshSelection();
+            Notice("当前使用 " + Service.AgentSettings.Active.protocol + " · " + Service.AgentSettings.Model +
+                "    已选站点 " + new Uri(list[index].url).Host);
+        }
+
+        /// <summary>序号区分同名配置，当前授权不重复写入。</summary>
+        private void RefreshSelection()
+        {
+            var settings = Service.AgentSettings;
+            var list = settings.Profiles;
+            int index = list.FindIndex(item => item.id == _selectedId);
+            var browse = _savedModel.GetComponentInParent<Button>(true);
+            var apply = _useModel.GetComponentInParent<Button>(true);
+            browse.gameObject.SetActive(!_custom);
+            apply.gameObject.SetActive(!_custom);
+            browse.interactable = list.Count > 1 && !Service.AgentStorageBusy;
+            apply.interactable = index >= 0 && _selectedId != settings.Active.id && !Service.AgentStorageBusy;
+            _savedModel.text = index < 0 ? "尚无已保存模型" :
+                $"{index + 1}/{list.Count}  {list[index].protocol} · {list[index].model}" + (list.Count > 1 ? "  ›" : "");
+            _useModel.text = index < 0 ? "待配置" : _selectedId == settings.Active.id ? "使用中" : "使用此模型";
+        }
+
+        /// <summary>等待平台密文提交，失败时保留当前模型和编辑草稿。</summary>
+        private async RevTask UseSaved()
+        {
+            if (Service.AgentStorageBusy)
+            {
+                return;
+            }
+            _confirm = false;
+            var lifetime = CaptureLifetime();
+            var pending = Service.SelectSavedAgent(_selectedId);
+            RefreshSelection();
+            bool saved = await pending;
+            if (lifetime.IsCurrent)
+            {
+                RefreshSelection();
+                Notice(saved ? "当前使用 " + Service.AgentSettings.Active.protocol + " · " + Service.AgentSettings.Model : Service.AgentStatus);
+            }
         }
 
         /// <summary>默认使用通用 Chat 协议。</summary>
@@ -172,15 +232,18 @@ namespace RevGame.Pvp
                 item.SetActive(_custom);
             }
             _entry.SetActive(!_custom);
+            _selectedId = Service.AgentSettings.Active.id;
+            RefreshSelection();
             foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "agentTrim" })
             {
                 transform.Find(name)?.gameObject.SetActive(!_custom);
             }
             transform.Find("heading")?.gameObject.SetActive(false);
-            _disclosure.text = _custom ? "自定义模型配置" : "对手、落子建议与胜率分析会消耗 API 额度。\n密钥在本机加密保存。";
-            Place(_disclosure.transform, _custom ? 0 : -204, _custom ? 458 : 282, _custom ? 1050 : 600, 100);
-            _disclosure.resizeTextMaxSize = _custom ? 54 : 26;
-            _disclosure.fontSize = _custom ? 54 : 26;
+            _disclosure.text = _custom ? "自定义模型配置" : "点击模型名浏览已存配置。云端调用消耗 API 额度，密钥在本机加密保存。";
+            Place(_disclosure.transform, 0, _custom ? 458 : 335, 1050, _custom ? 100 : 50);
+            _disclosure.resizeTextMaxSize = _custom ? 54 : 24;
+            _disclosure.fontSize = _custom ? 54 : 24;
+            transform.Find("enable").GetComponentInChildren<Text>().text = _custom ? "保存并授权云端调用" : "保存并使用 DeepSeek";
             Field(_key, _custom ? 40 : 57);
             Field(_model, _custom ? -55 : -130);
             Field(_url, 135);

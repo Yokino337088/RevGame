@@ -11626,10 +11626,16 @@
 <rect x="12" y="11" width="1152" height="727" rx="38" fill="none" stroke="#ddba7a" stroke-width="2" opacity="1"/>
 <path d="M40 744Q140 672 280 744Q355 713 487 744M876 744Q1004 662 1136 744" fill="#a6cba5" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="0" opacity="0.24"/>
 <path d="M54 9L1122 9" fill="none" stroke="#fffffa" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" opacity="0.82"/>
-</g><text x="756" y="247.5" font-family="Microsoft YaHei" font-weight="700" font-size="25" fill="#123f3d" text-anchor="middle">对手、落子建议与胜率分析会消耗 API 额度。</text><text x="756" y="285.5" font-family="Microsoft YaHei" font-weight="700" font-size="25" fill="#123f3d" text-anchor="middle">密钥在本机加密保存。</text><g transform="translate(1075.0 218)"><rect x="5" y="9" width="370" height="67" rx="22" fill="#113c39" opacity=".1"/>
-<rect x="3" y="5" width="374" height="68" rx="22" fill="#a27842"/>
-<rect x="3" y="2" width="374" height="66" rx="22" fill="url(#paper)" stroke="#bd9763" stroke-width="2.5"/>
-<path d="M30 8H350" stroke="#fffffa" stroke-opacity=".82" stroke-width="3" stroke-linecap="round"/></g><text x="1265" y="262.52" font-family="Microsoft YaHei" font-weight="700" font-size="28" fill="#123f3d" text-anchor="middle">自定义模型配置</text><g transform="translate(487.000 310.5) rotate(0) scale(1.1)" opacity="1" data-asset="Decor_Rule">
+</g><text x="960" y="213.16" font-family="Microsoft YaHei" font-weight="700" font-size="24" fill="#123f3d" text-anchor="middle">点击模型名浏览已存配置。云端调用消耗 API 额度，密钥在本机加密保存。</text><g transform="translate(440.0 236)"><rect x="5" y="9" width="484" height="67" rx="22" fill="#113c39" opacity=".1"/>
+<rect x="3" y="5" width="488" height="68" rx="22" fill="#a27842"/>
+<rect x="3" y="2" width="488" height="66" rx="22" fill="url(#paper)" stroke="#bd9763" stroke-width="2.5"/>
+<path d="M30 8H464" stroke="#fffffa" stroke-opacity=".82" stroke-width="3" stroke-linecap="round"/></g><text x="687" y="280.52" font-family="Microsoft YaHei" font-weight="700" font-size="28" fill="#123f3d" text-anchor="middle">2/3  Claude · claude-sonnet  ›</text><g transform="translate(946.0 236)"><rect x="5" y="9" width="200" height="67" rx="22" fill="#113c39" opacity=".1"/>
+<rect x="3" y="5" width="204" height="68" rx="22" fill="#a27842"/>
+<rect x="3" y="2" width="204" height="66" rx="22" fill="url(#paper)" stroke="#bd9763" stroke-width="2.5"/>
+<path d="M30 8H180" stroke="#fffffa" stroke-opacity=".82" stroke-width="3" stroke-linecap="round"/></g><text x="1051" y="280.52" font-family="Microsoft YaHei" font-weight="700" font-size="28" fill="#123f3d" text-anchor="middle">使用此模型</text><g transform="translate(1170.0 236)"><rect x="5" y="9" width="300" height="67" rx="22" fill="#113c39" opacity=".1"/>
+<rect x="3" y="5" width="304" height="68" rx="22" fill="#a27842"/>
+<rect x="3" y="2" width="304" height="66" rx="22" fill="url(#paper)" stroke="#bd9763" stroke-width="2.5"/>
+<path d="M30 8H280" stroke="#fffffa" stroke-opacity=".82" stroke-width="3" stroke-linecap="round"/></g><text x="1325" y="280.52" font-family="Microsoft YaHei" font-weight="700" font-size="28" fill="#123f3d" text-anchor="middle">自定义模型配置</text><g transform="translate(487.000 310.5) rotate(0) scale(1.1)" opacity="1" data-asset="Decor_Rule">
 <path d="M6 25L395 25" fill="none" stroke="#d5b77a" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
 <path d="M465 25L854 25" fill="none" stroke="#d5b77a" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
 <g transform="translate(430 25) rotate(0) scale(0.91)" opacity="1" >
@@ -11699,13 +11705,13 @@
 </g>
 </g>
 <text x="597.0" y="677.4" fill="#123f3d" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="32" font-weight="700" text-anchor="start" >deepseek-flash</text>
-<g transform="translate(696.6 765.6) rotate(0) scale(0.65)" opacity="1" data-asset="Icon_check">
+<g transform="translate(508.6 765.6) rotate(0) scale(0.65)" opacity="1" data-asset="Icon_check">
 <g transform="translate(36 36) rotate(0) scale(1)" opacity="1" >
 <ellipse cx="0" cy="0" rx="22" ry="22" fill="#156e60" stroke="none" stroke-width="1" opacity="1"/>
 <path d="M-11 1L-3 10L12-9" fill="none" stroke="#fff9df" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" opacity="1"/>
 </g>
 </g>
-<text x="760" y="799.3" fill="#156e60" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" text-anchor="start" >已恢复本地加密的 Agent 配置</text>
+<text x="960" y="797" text-anchor="middle" font-size="22" font-weight="700" font-family="Microsoft YaHei" fill="#123f3d">当前使用 DeepSeek · deepseek-flash    已选站点 api.anthropic.com</text>
 <g transform="translate(358.0 932.0) rotate(0) scale(1)" opacity="1" data-asset="Button_vanilla_216">
 <rect x="6" y="11" width="204" height="85" rx="27" fill="#113c39" stroke="none" stroke-width="1" opacity="0.1"/>
 <rect x="3" y="6" width="210" height="86" rx="27" fill="#a27842" stroke="none" stroke-width="1" opacity="1"/>
@@ -11730,7 +11736,7 @@
 <path d="M-10 0L-2 8L11-7" fill="none" stroke="#fff9df" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" opacity="1"/>
 </g>
 </g>
-<text x="848" y="988.4" fill="#fff9df" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="32" font-weight="700" text-anchor="middle" >保存并授权云端调用</text>
+<text x="848" y="988.4" fill="#fff9df" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="32" font-weight="700" text-anchor="middle" >保存并使用 DeepSeek</text>
 <g transform="translate(1078.0 932.0) rotate(0) scale(1)" opacity="1" data-asset="Button_danger_484">
 <rect x="6" y="11" width="472" height="85" rx="27" fill="#113c39" stroke="none" stroke-width="1" opacity="0.1"/>
 <rect x="3" y="6" width="478" height="86" rx="27" fill="#ab5f48" stroke="none" stroke-width="1" opacity="1"/>
