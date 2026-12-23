@@ -19,6 +19,12 @@ namespace RevGame.Pvp
         private ScrollRect _modelScroll;
         // 同一面板内复用行，关闭面板后随父节点销毁。
         private readonly List<Button> _modelRows = new List<Button>();
+        // 服务商目录和首页配置共用滚动框，目录只实例化可见行。
+        private bool _catalogOpen;
+        // 下拉框展开后的顶部位置。
+        private float _listTop;
+        // 目录首条索引，滚动跨行时才更新标签。
+        private int _firstModel;
         // 记录目标状态，允许收起中断展开。
         private bool _listOpen;
         // 面板退出时显式回收过渡。
@@ -67,12 +73,13 @@ namespace RevGame.Pvp
             var content = MenuNode(viewport, "models");
             content.anchorMin = content.anchorMax = content.pivot = new Vector2(.5f, 1f);
             _modelScroll.content = content;
+            _modelScroll.onValueChanged.AddListener(_ => RefreshCatalogRows());
         }
 
         /// <summary>复制已经处理圆角的按钮，回调只捕获固定行号。</summary>
         private Button AddModelRow(int index)
         {
-            var row = Instantiate(_savedModel.GetComponentInParent<Button>(), _modelScroll.content);
+            var row = Instantiate(_savedModel.GetComponentInParent<Button>(true), _modelScroll.content);
             row.name = "modelOption" + index;
             row.image.raycastTarget = true;
             row.onClick = new Button.ButtonClickedEvent();
@@ -82,7 +89,7 @@ namespace RevGame.Pvp
             rect.anchorMax = Vector2.one;
             rect.sizeDelta = new Vector2(-12, 76);
             rect.anchoredPosition = new Vector2(0, -RowHeight * (index + .5f));
-            var label = row.GetComponentInChildren<Text>();
+            var label = row.GetComponentInChildren<Text>(true);
             label.rectTransform.anchorMin = new Vector2(0, .5f);
             label.rectTransform.anchorMax = new Vector2(1, .5f);
             label.rectTransform.sizeDelta = new Vector2(-36, 64);
@@ -106,43 +113,52 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            ShowList(false, list.Count, list.FindIndex(item => item.id == _selectedId));
+        }
+
+        /// <summary>模型名输入框下方只留三行，避免超出屏幕下沿。</summary>
+        private void ShowList(bool catalog, int count, int selected)
+        {
             if (_listShade == null)
             {
                 BuildModelList();
             }
             _confirm = false;
             _listOpen = true;
+            _catalogOpen = catalog;
+            _firstModel = -1;
+            _listTop = catalog ? -126 : 212;
             _listShade.gameObject.SetActive(true);
             _listShade.transform.SetAsLastSibling();
             _modelScroll.enabled = true;
             _modelScroll.StopMovement();
-            int visible = Mathf.Min(4, list.Count);
+            int visible = Mathf.Min(catalog ? 3 : 4, count);
             // 与触发按钮共用中心和实际宽度，裁剪区及行内容依次向内留白。
-            var trigger = (RectTransform)_savedModel.transform.parent;
+            var trigger = (RectTransform)(catalog ? _model.transform : _savedModel.transform.parent);
             float width = trigger.rect.width;
-            Place(_listPlate, trigger.anchoredPosition.x, 224, width, visible * RowHeight + 30);
+            Place(_listPlate, trigger.anchoredPosition.x, _listTop + 12, width, visible * RowHeight + 30);
             var viewport = _modelScroll.viewport;
             viewport.anchorMin = viewport.anchorMax = new Vector2(.5f, 1f);
             viewport.anchoredPosition = new Vector2(0, -15);
             viewport.sizeDelta = new Vector2(width - 28, visible * RowHeight);
             var content = _modelScroll.content;
-            content.sizeDelta = new Vector2(width - 28, list.Count * RowHeight);
-            int selected = list.FindIndex(item => item.id == _selectedId);
-            content.anchoredPosition = new Vector2(0, Mathf.Clamp(selected - 1, 0, list.Count - visible) * RowHeight);
-            for (int i = 0; i < Mathf.Max(list.Count, _modelRows.Count); i++)
+            content.sizeDelta = new Vector2(width - 28, count * RowHeight);
+            content.anchoredPosition = new Vector2(0, Mathf.Clamp(selected - 1, 0, count - visible) * RowHeight);
+            int needed = catalog ? Mathf.Min(4, count) : count;
+            for (int i = 0; i < Mathf.Max(needed, _modelRows.Count); i++)
             {
                 var row = i < _modelRows.Count ? _modelRows[i] : AddModelRow(i);
-                row.gameObject.SetActive(i < list.Count);
-                if (i >= list.Count)
+                row.gameObject.SetActive(i < needed);
+                if (i >= needed || catalog)
                 {
                     continue;
                 }
-                var item = list[i];
-                row.interactable = true;
-                row.image.color = i == selected ? new Color32(190, 241, 219, 255) : Color.white;
+                var settings = Service.AgentSettings;
+                var item = settings.Profiles[i];
                 string status = item.id == settings.Active.id ? "  ·  使用中" : i == selected ? "  ·  已选" : "";
-                row.GetComponentInChildren<Text>().text = $"{i + 1}   {item.model}{status}\n{item.protocol}  ·  {new Uri(item.url).Host}";
+                BindRow(row, i, i == selected, $"{i + 1}   {item.model}{status}\n{item.protocol}  ·  {new Uri(item.url).Host}");
             }
+            RefreshCatalogRows();
 #if UNITY_WEBGL && !UNITY_EDITOR
             // 浏览器密码框在画布外，暂时移出视区以保留尚未保存的输入。
             RevGame_LayoutAgentKey(-2, -2, .1f, .05f);
@@ -151,11 +167,58 @@ namespace RevGame.Pvp
             AnimateModelList();
         }
 
+        /// <summary>滚动时更新行号及屏幕位置，避免大型中转目录产生大量按钮。</summary>
+        private void RefreshCatalogRows()
+        {
+            if (!_listOpen || !_catalogOpen || _models == null)
+            {
+                return;
+            }
+            int first = Mathf.Clamp(Mathf.FloorToInt(_modelScroll.content.anchoredPosition.y / RowHeight),
+                0, Mathf.Max(0, _models.Length - 4));
+            if (_firstModel == first)
+            {
+                return;
+            }
+            _firstModel = first;
+            for (int i = 0; i < Mathf.Min(4, _models.Length); i++)
+            {
+                int index = first + i;
+                string name = _models[index];
+                BindRow(_modelRows[i], index, index > 0 && name == _model.text, index == 0 ? name : $"{index}/{_models.Length - 1}   {name}");
+            }
+        }
+
+        /// <summary>目录和已存配置共用行，更新数据时复位高亮与位置。</summary>
+        private static void BindRow(Button row, int index, bool selected, string title)
+        {
+            ((RectTransform)row.transform).anchoredPosition = new Vector2(0, -RowHeight * (index + .5f));
+            row.interactable = true;
+            row.image.color = selected ? new Color32(190, 241, 219, 255) : Color.white;
+            row.GetComponentInChildren<Text>().text = title;
+        }
+
         /// <summary>点任意行都收起，包括当前使用的唯一配置。存储忙时只关闭。</summary>
         private void PickModel(int index)
         {
             if (!_listOpen)
             {
+                return;
+            }
+            if (_catalogOpen)
+            {
+                int selected = _firstModel + index;
+                CloseModelList();
+                if (selected == 0)
+                {
+                    EditModel("请输入服务商提供的模型名称");
+                    return;
+                }
+                if (_models != null && selected > 0 && selected < _models.Length)
+                {
+                    _model.text = _models[selected];
+                    Notice("已选择 " + _model.text + "，请测试连接后保存");
+                }
                 return;
             }
             var settings = Service.AgentSettings;
@@ -191,7 +254,7 @@ namespace RevGame.Pvp
             float duration = _listOpen ? .18f : .13f;
             _listMotion = DOTween.Sequence().SetUpdate(true).SetRecyclable(false).SetLink(gameObject);
             _listMotion.Join(_listShade.DOFade(_listOpen ? 1f : 0f, duration));
-            _listMotion.Join(_listPlate.DOAnchorPosY(_listOpen ? 212f : 224f, duration).SetEase(Ease.OutCubic));
+            _listMotion.Join(_listPlate.DOAnchorPosY(_listOpen ? _listTop : _listTop + 12, duration).SetEase(Ease.OutCubic));
             // 正常结束和被外部中断都释放遮罩，避免透明层持续拦截后续操作。
             _listMotion.SetAutoKill(true).OnKill(() =>
             {

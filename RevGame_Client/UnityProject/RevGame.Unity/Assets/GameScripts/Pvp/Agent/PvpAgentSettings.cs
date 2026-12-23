@@ -19,6 +19,8 @@ namespace RevGame.Pvp.Agent
         public string model = "deepseek-flash";
         // 连接检测成功后保存实际使用的格式。
         public string mode = "Tool";
+        // 部分网关支持工具调用却不接受分析请求的 JSON 格式参数。
+        public bool plainAnalysis = false;
         // 兼容使用 Bearer 的 Claude 网关。
         public bool bearer = false;
         // 手动指定完整地址时跳过路径拼接。

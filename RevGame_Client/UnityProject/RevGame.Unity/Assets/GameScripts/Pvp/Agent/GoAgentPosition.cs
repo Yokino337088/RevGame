@@ -104,9 +104,13 @@ namespace RevGame.Pvp.Agent
             }
             if (core.Phase == GoPhase.Playing && shortlist != null)
             {
+                // 只传递本地搜索给出的相对分与战术依据，最终仍按同一候选表核验。
+                text.Append("本地试算（分高优先，非胜率）：");
                 for (int i = 0; i < shortlistCount; i++)
                 {
                     GoHint move = shortlist[i];
+                    text.Append("索引").Append(i).Append(" 评分").Append(move.Score)
+                        .Append(" ").Append(move.Reason).Append("；");
                     result._actions.Add(new GoAgentAction { Id = "play_" + move.X + "_" + move.Y, Kind = GoAction.Play, X = move.X, Y = move.Y });
                 }
             }

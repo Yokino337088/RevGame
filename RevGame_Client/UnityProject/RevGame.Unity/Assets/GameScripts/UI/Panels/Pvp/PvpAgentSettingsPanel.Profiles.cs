@@ -50,7 +50,9 @@ namespace RevGame.Pvp
         // 协议、格式和请求上限。
         private Text _protocol, _format, _timeout;
         // 地址、鉴权与模型操作。
-        private Text _address, _auth, _fetch;
+        private Text _address, _auth;
+        // 自定义模型输入框的目录入口，手动输入时暂时隐藏。
+        private GameObject _modelMenu;
         // 当前站点模型目录。
         private string[] _models;
         // 主动检测请求。
@@ -192,7 +194,13 @@ namespace RevGame.Pvp
             _urlLabel = Caption("地址", 122);
             Caption("API Key", 22);
             Caption("模型名称", -78);
-            _fetch = Control("fetch", "获取模型", 358, -181, 296, FetchOrNext);
+            Control("fetch", "获取模型", 358, -181, 296, () => Fetch().Forget());
+            _modelMenu = Control("modelMenu", "▼", 151, -78, 710, OpenCatalog).transform.parent.gameObject;
+            _modelMenu.GetComponent<Image>().color = Color.clear;
+            var arrow = _modelMenu.GetComponentInChildren<Text>();
+            arrow.alignment = TextAnchor.MiddleRight;
+            Place(arrow.transform, 0, 3, 654, 58);
+            _model.onEndEdit.AddListener(value => _modelMenu.SetActive(_custom && !_picking));
             _toggle = Control("advanced", "高级设置", -358, -181, 296, () => SetAdvanced(!_advanced[0].activeSelf));
             Control("probe", "测试连接", 0, -181, 360, () => Probe().Forget());
             _url = Instantiate(_model, transform);
@@ -382,7 +390,6 @@ namespace RevGame.Pvp
             _draft = profile.Copy();
             _custom = profile.id != "deepseek";
             _models = null;
-            _fetch.text = "获取模型";
             foreach (var item in _extras)
             {
                 item.SetActive(_custom);
@@ -403,6 +410,10 @@ namespace RevGame.Pvp
             transform.Find("enable").GetComponentInChildren<Text>().text = _custom ? "保存并授权云端调用" : "保存并使用 DeepSeek";
             Field(_key, _custom ? 22 : 57);
             Field(_model, _custom ? -78 : -130);
+            if (_custom)
+            {
+                Place(_model.textComponent.transform, -20, 4, 596, 70);
+            }
             Field(_url, 122);
             _url.SetTextWithoutNotify(profile.url);
             _model.SetTextWithoutNotify(profile.model);
@@ -438,7 +449,7 @@ namespace RevGame.Pvp
         {
             StopProbe();
             _confirm = false;
-            _notice = null;
+            _notice = _custom ? "配置已修改，请重新测试连接" : null;
             _urlLabel.text = _draft.exact ? "完整地址" : "Base URL";
             string provider = _url.text == "https://api.openai.com/v1" ? "OpenAI" :
                 _url.text == "https://api.anthropic.com/v1" ? "Claude" :
@@ -458,8 +469,8 @@ namespace RevGame.Pvp
             Edited();
             PutKey("");
             _draft.key = "";
+            _draft.plainAnalysis = false;
             _models = null;
-            _fetch.text = "获取模型";
             Notice("当前接口 " + _draft.protocol + " · 请填写密钥和模型名称，可在高级设置中更改接口");
         }
 
@@ -472,6 +483,7 @@ namespace RevGame.Pvp
                 _url.SetTextWithoutNotify(_draft.protocol == "Claude" ? "https://api.anthropic.com/v1" : "https://api.openai.com/v1");
             }
             _draft.mode = "Tool";
+            _draft.plainAnalysis = false;
             _draft.bearer = false;
             ResetDestination();
         }
@@ -480,6 +492,7 @@ namespace RevGame.Pvp
         private void Notice(string message)
         {
             _notice = message;
+            _state.text = message;
             RefreshView();
         }
 
@@ -565,17 +578,22 @@ namespace RevGame.Pvp
             _catalog = null;
         }
 
-        /// <summary>首次获取目录，后续按顺序浏览，也可直接输入。</summary>
-        private void FetchOrNext()
+        /// <summary>点击输入框读取当前端点，列表首项始终允许手动填写。</summary>
+        private void OpenCatalog()
         {
-            if (_models == null)
+            if (_catalog == null && !Service.AgentStorageBusy)
             {
                 Fetch().Forget();
-                return;
             }
-            int index = (Array.IndexOf(_models, _model.text) + 1) % _models.Length;
-            _model.text = _models[index];
-            _fetch.text = $"下一款 {index + 1}/{_models.Length}";
+        }
+
+        /// <summary>目录不可用时直接退回原生编辑，键盘收起后恢复下拉入口。</summary>
+        private void EditModel(string message)
+        {
+            Notice(message);
+            _modelMenu.SetActive(false);
+            _model.Select();
+            _model.ActivateInputField();
         }
 
         /// <summary>目录失败不阻断手动配置。</summary>
@@ -586,7 +604,7 @@ namespace RevGame.Pvp
             var profile = Snapshot();
             if (!profile.ValidAddress() || (profile.key.Length == 0 && !profile.Local))
             {
-                Notice("请填写有效地址与 API Key");
+                EditModel("请先填写地址和密钥，也可以手动输入模型名称");
                 return;
             }
             Notice("正在读取模型列表…");
@@ -609,19 +627,20 @@ namespace RevGame.Pvp
                     _catalog = null;
                     if (request.result != UnityWebRequest.Result.Success)
                     {
-                        Notice("无法获取模型，请检查授权或手动填写模型名称");
+                        EditModel($"获取模型失败 HTTP {request.responseCode}，可手动输入");
                         return;
                     }
                     _models = JObject.Parse(request.downloadHandler.text)["data"].Select(row => (string)row["id"])
                         .Where(name => !string.IsNullOrWhiteSpace(name) && name.Length <= 128).Distinct().ToArray();
                     if (_models.Length > 0)
                     {
-                        FetchOrNext();
-                        Notice("已读取模型，可点击切换或直接编辑");
+                        _models = new[] { "手动输入模型名称" }.Concat(_models).ToArray();
+                        Notice($"获取成功，共 {_models.Length - 1} 个模型");
+                        ShowList(true, _models.Length, 0);
                         return;
                     }
                     _models = null;
-                    Notice("未发现模型，请手动填写");
+                    EditModel("未发现模型，请手动填写");
                 }
             }
             catch (Exception)
@@ -629,7 +648,7 @@ namespace RevGame.Pvp
                 if (generation == _generation)
                 {
                     _catalog = null;
-                    Notice("无法读取目录，请手动填写模型名称");
+                    EditModel("无法读取目录，请手动填写模型名称");
                 }
             }
         }
@@ -643,26 +662,42 @@ namespace RevGame.Pvp
             var settings = new PvpAgentSettings();
             if (!settings.Select(new List<AgentProfile> { profile }, profile.id, out string reason))
             {
-                Notice(reason);
+                Notice("连接测试失败 · " + reason);
                 return;
             }
             var core = new GoCore(Service.Config.komiHalfPoints);
+            core.TryPlay(GoSide.Black, 4, 4, out _);
+            core.TryPlay(GoSide.White, 4, 2, out _);
             var position = GoAgentPosition.Create(core, GoSide.Black);
             var analysis = GoAgentPosition.Create(core, GoSide.Black, analysis: true);
             float start = Time.realtimeSinceStartup;
-            foreach (string mode in new[] { profile.mode, "Tool", "JSON", "Text" }.Distinct())
+            // 先找到可用的落子协议，再单独检测分析。分析失败不重复付费请求落子。
+            for (int step = 0; step < 2; step++)
             {
-                if (mode == "JSON" && profile.protocol == "Claude")
+                bool checkingMove = step == 0;
+                string stage = checkingMove ? "落子" : "局面分析";
+                string[] formats = checkingMove ? new[] { profile.mode, "Tool", "JSON", "Text" } :
+                    profile.protocol == "Claude" || profile.mode == "Text" ? new[] { "Text" } : new[] { "JSON", "Text" };
+                bool passed = false;
+                foreach (string mode in formats.Distinct())
                 {
-                    continue;
-                }
-                profile.mode = mode;
-                Notice("检测落子与分析 · " + mode);
-                try
-                {
-                    for (int step = 0; step < 2; step++)
+                    if (mode == "JSON" && profile.protocol == "Claude")
                     {
-                        _probe = step == 0 ? DeepSeekGoRequest.Start(settings, position) : DeepSeekGoRequest.StartAnalysis(settings, analysis);
+                        continue;
+                    }
+                    if (checkingMove)
+                    {
+                        profile.mode = mode;
+                    }
+                    else
+                    {
+                        profile.plainAnalysis = mode == "Text";
+                    }
+                    Notice($"正在测试连接 · {stage} · {mode}");
+                    long status = 0;
+                    try
+                    {
+                        _probe = checkingMove ? DeepSeekGoRequest.Start(settings, position) : DeepSeekGoRequest.StartAnalysis(settings, analysis);
                         while (generation == _generation && !_probe.IsDone)
                         {
                             await RevTask.Yield();
@@ -672,31 +707,44 @@ namespace RevGame.Pvp
                             return;
                         }
                         string reply = _probe.ReadContent();
-                        if (step == 0 ? !position.TryReadAction(reply, out _) : !GoPositionAnalysis.TryRead(reply, analysis, out _))
+                        if (checkingMove ? !position.TryReadAction(reply, out _) : !GoPositionAnalysis.TryRead(reply, analysis, out _))
                         {
                             throw new GoAgentRequestException("响应未通过棋局校验");
                         }
-                        _probe.Dispose();
-                        _probe = null;
+                        passed = true;
+                        break;
                     }
-                    _draft.mode = mode;
-                    Edited();
-                    Notice($"落子与分析通过 · {mode} · {Time.realtimeSinceStartup - start:F1} 秒 · 保存后生效");
-                    return;
-                }
-                catch (Exception error)
-                {
-                    long status = (_probe as IGoAgentMetrics)?.HttpStatus ?? 0;
-                    _probe?.Dispose();
-                    _probe = null;
-                    reason = error is GoAgentRequestException ? error.Message : "连接失败，请检查地址和跨域权限";
+                    catch (Exception error)
+                    {
+                        status = (_probe as IGoAgentMetrics)?.HttpStatus ?? 0;
+                        string detail = error is GoAgentRequestException ? error.Message : "请检查地址和跨域权限";
+                        string code = status > 0 ? $"HTTP {status} · " : "";
+                        reason = status == 200 ? $"连接成功，{stage}校验失败 · {detail}" :
+                            $"连接测试失败 · {stage} · {code}{detail}";
+                    }
+                    finally
+                    {
+                        if (generation == _generation)
+                        {
+                            _probe?.Dispose();
+                            _probe = null;
+                        }
+                    }
                     if (status != 400 && status != 422 && status != 200)
                     {
                         break;
                     }
                 }
+                if (!passed)
+                {
+                    Notice(checkingMove ? reason : "落子通过 · " + reason);
+                    return;
+                }
+                _draft.mode = profile.mode;
             }
-            Notice(reason);
+            _draft.plainAnalysis = profile.plainAnalysis;
+            Edited();
+            Notice($"连接成功 · 落子和分析通过 · {profile.mode} · {Time.realtimeSinceStartup - start:F1} 秒 · 保存后生效");
         }
     }
 }

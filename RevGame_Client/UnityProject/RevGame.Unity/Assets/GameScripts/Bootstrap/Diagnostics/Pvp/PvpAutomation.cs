@@ -697,7 +697,17 @@ namespace RevGame.Pvp
                     throw new InvalidOperationException(protocols[i] + "协议检查失败");
                 }
             }
-            return "Chat、Responses、Claude 协议通过";
+            // 中转站可把工具结果放进带围栏的正文，必须继续通过本地索引校验。
+            var relay = new Agent.PvpAgentSettings();
+            var custom = new Agent.AgentProfile { id = "relay", protocol = "Chat", key = "fixture",
+                url = "https://example.invalid/v1", model = "fixture" };
+            string wrapped = "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"```json\\n{\\\"actionIndex\\\":0}\\n```\"}}]}";
+            if (!relay.Select(new List<Agent.AgentProfile> { custom }, custom.id, out _) ||
+                !position.TryReadAction(Agent.AgentWire.Read(relay, wrapped, false), out _))
+            {
+                throw new InvalidOperationException("中转站响应检查失败");
+            }
+            return "Chat、Responses、Claude 和中转站协议通过";
         }
 
     }

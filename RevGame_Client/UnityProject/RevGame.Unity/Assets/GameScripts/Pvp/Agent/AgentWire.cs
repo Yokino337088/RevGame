@@ -51,7 +51,7 @@ namespace RevGame.Pvp.Agent
             var original = JObject.Parse(source);
             var messages = (JArray)original["messages"];
             bool tool = !analysis && profile.mode == "Tool";
-            bool json = profile.mode != "Text" && !tool;
+            bool json = profile.mode != "Text" && !tool && !(analysis && profile.plainAnalysis);
             if (!analysis && !tool)
             {
                 messages[1]["content"] = ((string)messages[1]["content"]).Replace(
@@ -66,7 +66,7 @@ namespace RevGame.Pvp.Agent
             {
                 body["input"] = messages;
                 body["store"] = false;
-                body["max_output_tokens"] = 1024;
+                body["max_output_tokens"] = 2048;
                 if (tool)
                 {
                     function["type"] = "function";
@@ -83,7 +83,7 @@ namespace RevGame.Pvp.Agent
             {
                 body["system"] = messages[0]["content"];
                 body["messages"] = new JArray(messages[1]);
-                body["max_tokens"] = 512;
+                body["max_tokens"] = 1024;
                 if (tool)
                 {
                     body["tools"] = new JArray(new JObject { ["name"] = function["name"],
@@ -97,12 +97,12 @@ namespace RevGame.Pvp.Agent
                 body["messages"] = messages;
                 if (new Uri(profile.url).Host == "api.openai.com")
                 {
-                    body["max_completion_tokens"] = 1024;
+                    body["max_completion_tokens"] = 2048;
                     body["store"] = false;
                 }
                 else
                 {
-                    body["max_tokens"] = 512;
+                    body["max_tokens"] = 1024;
                 }
                 if (tool)
                 {
@@ -145,20 +145,29 @@ namespace RevGame.Pvp.Agent
             else if (settings.Active.protocol == "Chat" || settings.Active.protocol == "DeepSeek")
             {
                 var choice = reply["choices"].Single();
-                if ((string)choice["finish_reason"] == (tool ? "tool_calls" : "stop"))
+                string finish = (string)choice["finish_reason"];
+                var message = choice["message"];
+                var calls = message?["tool_calls"] as JArray;
+                if (finish == "length")
                 {
-                    var message = choice["message"];
-                    if (!tool)
+                    throw new GoAgentRequestException("模型输出达到长度上限");
+                }
+                // 兼容中转站把工具完成标为 stop。多调用、错误工具名和截断均拒绝。
+                if (tool && (finish == "tool_calls" || finish == "stop") && calls?.Count == 1)
+                {
+                    var call = calls[0];
+                    if ((string)call["type"] == "function")
                     {
-                        args = message["content"];
+                        args = FunctionArgs(call["function"], "arguments");
                     }
-                    else
+                }
+                else if (finish == "stop" && (calls == null || calls.Count == 0) &&
+                    (!tool || settings.Active.protocol == "Chat"))
+                {
+                    args = message?["content"];
+                    if (args is JArray blocks)
                     {
-                        var call = message["tool_calls"].Single();
-                        if ((string)call["type"] == "function")
-                        {
-                            args = FunctionArgs(call["function"], "arguments");
-                        }
+                        args = blocks.Single(block => (string)block["type"] == "text")["text"];
                     }
                 }
             }
@@ -167,6 +176,21 @@ namespace RevGame.Pvp.Agent
                 throw new GoAgentRequestException("模型输出不完整");
             }
             string result = args.Type == JTokenType.String ? (string)args : args.ToString(Formatting.None);
+            // 仅拆除包住整个结果的 Markdown 围栏，禁止从解释段或推理中提取动作。
+            result = result.Trim();
+            const string fence = "```";
+            if (result.StartsWith(fence, StringComparison.Ordinal) && result.EndsWith(fence, StringComparison.Ordinal))
+            {
+                int line = result.IndexOf('\n');
+                if (line >= 3 && line < result.Length - 3)
+                {
+                    string type = result.Substring(3, line - 3).Trim();
+                    if (type.Length == 0 || type.Equals("json", StringComparison.OrdinalIgnoreCase))
+                    {
+                        result = result.Substring(line + 1, result.Length - line - 4).Trim();
+                    }
+                }
+            }
             if (!analysis && !System.Text.RegularExpressions.Regex.IsMatch(result,
                 "^\\s*\\{\\s*\"actionIndex\"\\s*:\\s*(0|[1-9][0-9]*)\\s*\\}\\s*$"))
             {
