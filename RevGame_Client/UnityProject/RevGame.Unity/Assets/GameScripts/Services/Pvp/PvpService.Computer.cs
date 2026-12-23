@@ -436,7 +436,7 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>仅在人机需要诱饵、云端等待或扩张阶段推进。</summary>
+        /// <summary>仅在人机需要诱饵或扩张建议时推进。</summary>
         private AdviceDraft _advice = new AdviceDraft();
         /// <summary>已实际采用的完整排名数。</summary>
         internal int PreparedRankUses { get; private set; }
@@ -457,8 +457,7 @@ namespace RevGame.Pvp
             bool expansion = Core.Phase == GoPhase.Expanding && (IsComputerGame || HintPending);
             bool bait = IsComputerGame && IsHintTurn() && Config.localBaitEvery > 0 &&
                 !ReferenceEquals(_baitBoard, Core) && (_advisedTurns + 1) % Config.localBaitEvery == 0;
-            bool cloud = IsComputerGame && UseCloudOpponent && Core.Turn == GoSide.White && _agentRequest == null && Core.ConsecutivePasses == 0;
-            if (!expansion && (Core.Phase != GoPhase.Playing || (!bait && !cloud)))
+            if (!expansion && (Core.Phase != GoPhase.Playing || !bait))
             {
                 return;
             }

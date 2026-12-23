@@ -110,6 +110,9 @@ namespace RevGame.Pvp
                 return new Dictionary<string, object> { ["expectedCount"] = position.CopyActionIds().Length,
                     ["wire"] = Agent.DeepSeekGoRequest.InspectWireSchema("deepseek-flash", position) };
             }, readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.agent-local-reference", "只读计算当前白方棋面的本地首选，供对照云端实际落点", Empty,
+                _ => LocalReference(), readOnly: true, owner: Owner);
+            RevGM.Register("围棋/本地选点对照", "白方思考期间查询独立试盘的本地首选，无参数", args => LocalReference()["point"].ToString());
             RevRuntimeAutomation.Register("pvp.agent-profiles", "核对实际启用的模型和接口，仅返回站点主机名及模型标识", Empty,
                 _ => AgentProfiles(), readOnly: true, owner: Owner);
             RevGM.Register("围棋/代理诊断", "查询当前授权的站点、模型和最近一次失败原因", args =>
@@ -315,6 +318,7 @@ namespace RevGame.Pvp
             _gameCheckCancelled = false;
             RevGM.Unregister("围棋/代理协议检查");
             RevGM.Unregister("围棋/代理用量");
+            RevGM.Unregister("围棋/本地选点对照");
             RevGM.Unregister("围棋/代理诊断");
             RevGM.Unregister("围棋/代理配置列表");
             RevGM.Unregister("围棋/代理切换");
@@ -675,6 +679,29 @@ namespace RevGame.Pvp
             {
                 RevLog.Warn("切换已保存模型失败", "PvpAgent");
             }
+        }
+
+        /// <summary>只在诊断调用时对副本试算，结果不进入模型提示词或预览。</summary>
+        private static Dictionary<string, object> LocalReference()
+        {
+            var core = Service.Core;
+            if (!Service.IsComputerGame || core == null || core.Phase != GoPhase.Playing || core.Turn != GoSide.White)
+            {
+                throw new RevGMUsageException("请在本地人机白方落子前查询");
+            }
+            var board = core.Clone();
+            var moves = new GoHint[3];
+            var analysis = new GoBoardAnalysis();
+            board.Analyze(analysis);
+            bool pass = board.ConsecutivePasses > 0 && analysis.Score.Winner == GoSide.White;
+            int count = pass ? 0 : new GoTacticalSearch(board).Rank(board, moves, out _);
+            var points = new List<string>();
+            for (int i = 0; i < count; i++)
+            {
+                points.Add($"play_{moves[i].X}_{moves[i].Y}");
+            }
+            return new Dictionary<string, object> { ["baseSequence"] = board.Sequence,
+                ["point"] = count == 0 ? "pass" : points[0], ["topThree"] = points };
         }
 
         /// <summary>只返回核对路由必需的白名单字段，排除密钥、地址路径和请求内容。</summary>

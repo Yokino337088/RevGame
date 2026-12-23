@@ -77,6 +77,7 @@ namespace RevGame.Pvp
                 ["index"] = _agentTrace.Count + 1, ["baseSequence"] = Core?.Sequence ?? 0,
                 ["side"] = _requestSide.ToString(), ["outcome"] = outcome, ["reason"] = reason,
                 ["action"] = action, ["seconds"] = Math.Max(0, _clock.Elapsed.TotalSeconds - _requestStarted),
+                ["candidateCount"] = _agentPosition?.ActionCount ?? 0,
                 ["protocol"] = AgentSettings.Active.protocol, ["mode"] = AgentSettings.Active.mode,
                 ["model"] = AgentSettings.Model, ["host"] = new Uri(AgentSettings.Active.url).Host,
                 ["budgetSeconds"] = _decisionBudget, ["httpStatus"] = metrics?.HttpStatus ?? 0,
@@ -352,25 +353,8 @@ namespace RevGame.Pvp
                         ApplyAgentFallback(side);
                         return;
                     }
-                    // 真正的本地云端对手只在战术筛过的优质着法中选。固定测试响应仍可使用完整合法棋谱。
-                    if (IsComputerGame && Core.Phase == GoPhase.Playing && AgentRequestFactory == DeepSeekGoRequest.Start)
-                    {
-                        int count = ComputerShouldPass() ? 0 : RankComputerMoves(_computerHints, out _);
-                        if (count == 0)
-                        {
-                            ApplyComputer(GoAction.Pass, -1, -1);
-                            return;
-                        }
-                        while (count > 1 && _computerHints[0].Score - _computerHints[count - 1].Score > 6)
-                        {
-                            count--;
-                        }
-                        _agentPosition = GoAgentPosition.Create(Core, side, shortlist: _computerHints, shortlistCount: count);
-                    }
-                    else
-                    {
-                        _agentPosition = GoAgentPosition.Create(Core, side);
-                    }
+                    // 对手和托管均由模型从完整合法棋谱选点。仅在请求失败后才运行本地应手策略。
+                    _agentPosition = GoAgentPosition.Create(Core, side);
                     _requestStarted = _clock.Elapsed.TotalSeconds;
                     // 普通落子要留出提交时间。扩张的棋钟暂停，模型请求仍按自身等待预算回退。
                     _decisionBudget = Core.Phase == GoPhase.Playing

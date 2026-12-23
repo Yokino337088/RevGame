@@ -55,6 +55,9 @@ namespace RevGame.Pvp.Agent
         private ulong _hash;
         /// <summary>收集 AI 对战接入当前使用的操作条目。</summary>
         private readonly List<GoAgentAction> _actions = new List<GoAgentAction>();
+        /// <summary>记录真正发给模型的候选数，含停一手或跳过扩张。</summary>
+        internal int ActionCount => _actions.Count;
+
         /// <summary>集中处理选择态，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Selection
         {
@@ -69,7 +72,7 @@ namespace RevGame.Pvp.Agent
         }
 
         /// <summary>从一次只读棋面生成候选与请求。复用试盘时每个候选仍校验完整劫历史和执棋方。</summary>
-        public static GoAgentPosition Create(GoCore core, GoSide side, bool advice = false, GoHint[] shortlist = null, int shortlistCount = 0, bool analysis = false)
+        public static GoAgentPosition Create(GoCore core, GoSide side, bool advice = false, bool analysis = false)
         {
             var result = new GoAgentPosition { _sequence = core.Sequence, _hash = core.StateHash };
             GoCore snapshot = core.Clone();
@@ -94,7 +97,7 @@ namespace RevGame.Pvp.Agent
                 AppendLargeStones(text, snapshot);
             }
             text.Append("连续停一手次数=").Append(core.ConsecutivePasses).Append("；当前死子标记=").Append(core.DeadStones.Low).Append(',').Append(core.DeadStones.High).Append('\n');
-            if (analysis)
+            if (snapshot.PlacementLimit > 0)
             {
                 text.Append("剩余落子预算=").Append(snapshot.PlacementLimit - snapshot.PlacementCount).Append('\n');
             }
@@ -102,19 +105,7 @@ namespace RevGame.Pvp.Agent
             {
                 AppendTacticalGroups(text, snapshot);
             }
-            if (core.Phase == GoPhase.Playing && shortlist != null)
-            {
-                // 只传递本地搜索给出的相对分与战术依据，最终仍按同一候选表核验。
-                text.Append("本地试算（分高优先，非胜率）：");
-                for (int i = 0; i < shortlistCount; i++)
-                {
-                    GoHint move = shortlist[i];
-                    text.Append("索引").Append(i).Append(" 评分").Append(move.Score)
-                        .Append(" ").Append(move.Reason).Append("；");
-                    result._actions.Add(new GoAgentAction { Id = "play_" + move.X + "_" + move.Y, Kind = GoAction.Play, X = move.X, Y = move.Y });
-                }
-            }
-            else if (core.Phase == GoPhase.Playing)
+            if (core.Phase == GoPhase.Playing)
             {
                 // 合法名单按行扫描，同一次请求复用私有试盘，绝不与异步返回的候选共享可变对象。
                 GoCore trial = snapshot.Clone();

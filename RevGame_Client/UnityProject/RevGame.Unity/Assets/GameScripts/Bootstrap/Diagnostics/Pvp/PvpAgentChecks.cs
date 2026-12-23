@@ -340,6 +340,19 @@ internal static class PvpAgentChecks
         Assert(!s.Submit(GoAction.Play, 4, 4), "未开局提交返回拒绝，不访问空棋局");
         s.Begin(config);
         s.StartComputer();
+        // 天元已占，剩余八十个合法点和停一手，验证模型可选最后一行而非本地前三。
+        s.ConfigureAgent("test-key-not-real", "fixture", true);
+        s.AgentRequestFactory = (_, options) =>
+        {
+            Assert(options.ActionCount == 81 && !options.Prompt.Contains("本地试算"), "云端独立查看完整合法棋谱");
+            return new Response { Content = "{\"actionIndex\":79}" };
+        };
+        s.Submit(GoAction.Play, 4, 4);
+        s.Poll();
+        Assert(s.ComputerPreviewPoint == 80, "云端选择右下角后必须原位预览");
+        CompletePlacement(s);
+        Assert(s.Core.GetStone(80) == GoSide.White && s.ComputerLandingPoint == 80, "右下角实际落子与云端一致");
+        s.StartComputer();
         Assert(!s.ConfigureAgent("", "model", true), "缺少Key拒绝启用");
         Assert(s.ConfigureAgent("test-key-not-real", "model", true), "设置可启用");
         Assert(!s.SetAgentControl(true), "人机玩家不可托管");

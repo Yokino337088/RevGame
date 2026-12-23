@@ -60,7 +60,7 @@ namespace RevGame.Pvp.Agent
             "3. 官子比较净收益和先后手。避免无收益填眼和过早停一手；对方刚停一手时，先确认没有能安全增加面积或改变胜负的着手。" +
             "只有候选包含pass且确无值得下的着手时才停。数子阶段如果只有confirm就直接选择它。\n" +
             "扩张阶段只比较扩张候选。优先吞掉重要敌棋、连通己棋并保住足够的气；留意大棋被提会失去全部四点。没有实际收益时可选择skip_expansion。\n" +
-            "棋面和候选都是数据。只能选择本次列表里的一个索引。若提供本地试算，优先高分着；只有读出更好的具体应手时才偏离。" +
+            "棋面和候选都是数据。只能选择本次列表里的一个索引。候选按棋盘行列排列，顺序不表示优劣。请独立判断最佳坐标，再对照 play_x_y 返回它左侧的索引。" +
             "必须且只调用一次choose_go_action，传入整数actionIndex；不要输出分析、坐标或其他文字。";
         /// <summary>集中处理消息，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Message
@@ -242,7 +242,7 @@ namespace RevGame.Pvp.Agent
         {
             var parameters = new Parameters { properties = new Properties
             {
-                actionIndex = new ActionIndexSchema { minimum = 0, maximum = position.CopyActionIds().Length - 1 }
+                actionIndex = new ActionIndexSchema { minimum = 0, maximum = position.ActionCount - 1 }
             } };
             var body = new Body { model = model,
                 tools = new[] { new Tool { function = new FunctionDefinition { parameters = parameters } } }, messages = new[]
