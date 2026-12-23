@@ -109,9 +109,18 @@ internal static class AgentChecks
         RevGame.Pvp.Networking.FantasyGoTransport.Latest.Push(state);
         s.ConfigureAgent("test-key-not-real", "model", true);
         response = new Response { Done = false };
-        s.AgentRequestFactory = (_, position) => response;
+        // 匹配服分配的是黑方，不能调用白方或默认配置。
+        s.AgentSettings.Profiles.Add(new AgentProfile { id = "server-black", protocol = "Chat", key = "fixture", model = "black-model" });
+        Assert(s.AgentSettings.BindSeats("server-black", "deepseek"), "匹配服黑白分席");
+        string requestedModel = null;
+        s.AgentRequestFactory = (seat, position) =>
+        {
+            requestedModel = seat.Model;
+            return response;
+        };
         Assert(s.SetAgentControl(true), "联机自己的座位可托管");
         s.Poll();
+        Assert(requestedModel == "black-model", "匹配服本端使用黑方模型");
         Assert(!s.Submit(GoAction.Play, 4, 4), "托管期间人工动作被拒绝");
         RevGame.Pvp.Networking.FantasyGoTransport.Latest.Busy = true;
         s.Poll();

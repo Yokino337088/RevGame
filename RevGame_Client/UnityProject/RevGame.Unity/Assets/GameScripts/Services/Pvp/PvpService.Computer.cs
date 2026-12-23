@@ -39,6 +39,8 @@ namespace RevGame.Pvp
         private GoCore _previewPosition, _landingPosition;
         /// <summary>保存预览点位，供对战会话读取；保存 landing 点位，供对战会话读取。</summary>
         private int _previewPoint = -1, _landingPoint = -1;
+        // 预告时锁定棋色，双模型局黑白共用同一落子动画。
+        private GoSide _previewSide;
         /// <summary>保存预览到期，供对战会话读取；对战会话用来判定已落定时刻的时间点。</summary>
         private double _previewDue, _landedAt;
         /// <summary>对战会话读取的电脑棋手预览点位，由当前实例提供。</summary>
@@ -249,6 +251,7 @@ namespace RevGame.Pvp
         /// <summary>标记只在发起时的棋面有效。换局、认输或超时后自然失效，表现无法写进下一盘棋。</summary>
         private void QueueComputerPlacement(int x, int y)
         {
+            _previewSide = Core.Turn;
             _previewPosition = Core;
             _previewPoint = y * GoCore.BoardSize + x;
             _previewDue = _clock.Elapsed.TotalSeconds + PreviewSeconds;
@@ -265,14 +268,14 @@ namespace RevGame.Pvp
             }
             _previewPosition = null;
             _previewPoint = -1;
-            ApplyComputer(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize);
+            ApplyComputer(GoAction.Play, point % GoCore.BoardSize, point / GoCore.BoardSize, _previewSide);
         }
 
         /// <summary>应用电脑棋手。</summary>
-        private void ApplyComputer(GoAction action, int x, int y)
+        private void ApplyComputer(GoAction action, int x, int y, GoSide side = GoSide.White)
         {
             int placementCount = Core.PlacementCount;
-            if (SubmitActor(action, GoSide.White, x, y))
+            if (SubmitActor(action, side, x, y))
             {
                 if (Core.PlacementCount != placementCount)
                 {
@@ -284,6 +287,11 @@ namespace RevGame.Pvp
                 {
                     SpeakAgent(action == GoAction.Play ? "OpponentPlay" : "OpponentPass", x, y);
                 }
+            }
+            else if (ModelMatch)
+            {
+                PauseModels(true);
+                AgentStatus = "模型落子被拒绝，已暂停";
             }
             _computerAt = _clock.Elapsed.TotalSeconds + .35;
         }

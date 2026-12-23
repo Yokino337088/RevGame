@@ -60,11 +60,31 @@ namespace RevGame.Pvp.Agent
         // 输出用量包括供应商计入的推理消耗。
         internal long OutputTokens { get; set; }
 
-        /// <summary>预留按棋色绑定配置，空标识沿用当前授权。</summary>
-        internal AgentProfile ResolveSeat(bool black, string blackId = null, string whiteId = null)
+        // 两个标识只引用本机密文内的配置，空值表示联机托管使用当前默认模型。
+        internal string BlackId { get; private set; }
+        // 白方独立选用的配置标识。
+        internal string WhiteId { get; private set; }
+
+        /// <summary>恢复或更新绑定时整体校验，删除相关配置后取消旧配对。</summary>
+        internal bool BindSeats(string black, string white)
         {
-            string id = black ? blackId : whiteId;
-            return string.IsNullOrEmpty(id) ? Active : Profiles.Find(item => item.id == id);
+            bool valid = !string.IsNullOrEmpty(black) && !string.IsNullOrEmpty(white) &&
+                Profiles.Exists(item => item.id == black) && Profiles.Exists(item => item.id == white);
+            BlackId = valid ? black : null;
+            WhiteId = valid ? white : null;
+            return valid;
+        }
+
+        /// <summary>创建只含该席授权的请求快照，网络请求和统计不共用可变的当前模型。</summary>
+        internal PvpAgentSettings Seat(string id)
+        {
+            var profile = Profiles.Find(item => item.id == id);
+            if (!Ready || profile == null)
+            {
+                return null;
+            }
+            var seat = new PvpAgentSettings();
+            return seat.Select(new List<AgentProfile> { profile.Copy() }, id, out _) ? seat : null;
         }
 
         /// <summary>在独立快照中校验全部记录，防止恢复错误端点或重复标识。</summary>
@@ -140,6 +160,7 @@ namespace RevGame.Pvp.Agent
                 reason = "启用前请填写Key与模型";
                 return false;
             }
+            BlackId = WhiteId = null;
             Active = new AgentProfile { key = key, model = model };
             Profiles = new List<AgentProfile>();
             if (enabled)

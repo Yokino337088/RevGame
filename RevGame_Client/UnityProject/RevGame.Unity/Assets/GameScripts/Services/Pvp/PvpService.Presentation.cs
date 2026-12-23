@@ -351,7 +351,7 @@ namespace RevGame.Pvp
             {
                 return "--:--";
             }
-            double elapsed = Core.Phase == GoPhase.Playing && Core.Turn == side ? Math.Max(0, _clock.Elapsed.TotalSeconds - _turnStarted) : 0;
+            double elapsed = Core.Phase == GoPhase.Playing && Core.Turn == side ? Math.Max(0, (ModelPaused ? _agentPauseStarted : _clock.Elapsed.TotalSeconds) - _turnStarted) : 0;
             double remaining = _goClock.PeekRemaining(side, elapsed);
             int seconds = (int)Math.Ceiling(Math.Max(0, remaining));
             int periods = _goClock.PeekPeriods(side, elapsed);

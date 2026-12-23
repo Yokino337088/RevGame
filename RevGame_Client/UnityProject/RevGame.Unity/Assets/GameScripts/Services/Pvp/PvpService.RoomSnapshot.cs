@@ -236,7 +236,7 @@ namespace RevGame.Pvp
                     && (string.IsNullOrWhiteSpace(service.BlackName) || string.IsNullOrWhiteSpace(service.WhiteName));
                 BlackName = string.IsNullOrWhiteSpace(service.BlackName) ? "黑方" : service.BlackName;
                 WhiteName = string.IsNullOrWhiteSpace(service.WhiteName) ? "白方" : service.WhiteName;
-                string connection = online ? "服务器匹配" : local ? (service.IsComputerGame ? "本地人机" : "本地双人") : "局域网直连";
+                string connection = service.ModelMatch ? "模型对战" : online ? "服务器匹配" : local ? (service.IsComputerGame ? "本地人机" : "本地双人") : "局域网直连";
                 Title = HasGame ? "九路围棋 · " + connection : "九路围棋";
                 // 复盘侧栏以实际回放棋面为准，终局时钟只在显示真实对局结果时出现。
                 bool replaying = service.ReplayStep >= 0;
@@ -269,7 +269,7 @@ namespace RevGame.Pvp
                 MatchLabel = service.Queued ? "取消匹配" : "开始匹配";
                 ModeLabel = service.Config?.rookie != false ? "新手场 · 二次确认落子" : "进阶场 · 直接落子";
                 HintLabel = service.HintPending ? "鸦鸦思考中" : Phase == GoPhase.Expanding ? "扩张建议" : "落子建议";
-                AgentLabel = service.AgentControlsHumanSeat ? "停止托管" : "Agent托管";
+                AgentLabel = service.ModelMatch ? (service.ModelPaused ? "继续对战" : "暂停对战") : service.AgentControlsHumanSeat ? "停止托管" : "Agent托管";
                 ShowReconnect = online && (HasGame || MissingCriticalState) && (!service.Connected || MissingCriticalState);
 
                 string manual = block.Length != 0 ? block : service.AgentControlsHumanSeat ? "agent_controlled" : string.Empty;

@@ -55,6 +55,9 @@ namespace RevGame.Pvp.Agent
         private ulong _hash;
         /// <summary>收集 AI 对战接入当前使用的操作条目。</summary>
         private readonly List<GoAgentAction> _actions = new List<GoAgentAction>();
+        // 正式限时对弈可直接生成动作，仍由模型自主选择。
+        internal bool DirectDecision { get; set; }
+
         /// <summary>记录真正发给模型的候选数，含停一手或跳过扩张。</summary>
         internal int ActionCount => _actions.Count;
 
@@ -76,34 +79,38 @@ namespace RevGame.Pvp.Agent
         {
             var result = new GoAgentPosition { _sequence = core.Sequence, _hash = core.StateHash };
             GoCore snapshot = core.Clone();
-            var text = new StringBuilder(2400);
-            text.Append("九路围棋。左下角(0,0)，x向右，y向上。0空1黑2白。你执").Append((int)side).Append("。\n");
-            text.Append("阶段=").Append(snapshot.Phase).Append("；已下手数=").Append(snapshot.MoveNumber)
-                .Append("；白方贴目（半目单位）=").Append(snapshot.KomiHalfPoints).Append('\n');
-            text.Append("面积计分：盘上棋子加独占空点，白另加贴目，提子不重复计分。双方连续停一手或达到落子上限进入计分。\n");
+            var text = new StringBuilder(1100);
+            text.Append("9路，阶段=").Append(snapshot.Phase).Append("，你执").Append(side == GoSide.Black ? "黑" : "白")
+                .Append("，第").Append(snapshot.MoveNumber + 1).Append("手。子+独占空，白贴").Append(snapshot.KomiHalfPoints)
+                .Append("半目。双停或满额计分。\n");
             if (!string.IsNullOrEmpty(history))
             {
-                text.Append("近期棋谱（先后顺序，Play 为 x,y；Expand 为锚点格号,角编号）：").Append(history).Append('\n');
+                text.Append("近期棋谱：").Append(history).Append('\n');
             }
             if (snapshot.NextExpansionMove != 0)
             {
-                text.Append("下一扩张手=").Append(snapshot.NextExpansionMove).Append("；每轮双方各一次，扩张将己方普通棋扩为2×2，吞掉覆盖的敌棋并融合己棋，不可覆盖大棋，不消耗普通落子预算。\n");
+                text.Append("下一扩张手=").Append(snapshot.NextExpansionMove).Append("，2×2融合吞子，不占落子额度。\n");
             }
-            text.Append("列x=0 1 2 3 4 5 6 7 8\n");
-            for (int y = 0; y < 9; y++)
+            if (snapshot.Phase != GoPhase.Playing)
             {
-                text.Append("y=").Append(y).Append(':');
-                for (int x = 0; x < 9; x++)
+                text.Append("棋盘自下而上，0空1黑2白：\n");
+                for (int y = 0; y < GoCore.BoardSize; y++)
                 {
-                    text.Append((int)snapshot.GetStone(x, y)).Append(' ');
+                    for (int x = 0; x < GoCore.BoardSize; x++)
+                    {
+                        text.Append((int)snapshot.GetStone(x, y));
+                    }
+                    text.Append('\n');
                 }
-                text.Append('\n');
             }
             if (snapshot.ExpansionEnabled)
             {
                 AppendLargeStones(text, snapshot);
             }
-            text.Append("连续停一手次数=").Append(core.ConsecutivePasses).Append("；当前死子标记=").Append(core.DeadStones.Low).Append(',').Append(core.DeadStones.High).Append('\n');
+            if (core.ConsecutivePasses > 0)
+            {
+                text.Append("上手停一手。\n");
+            }
             if (snapshot.PlacementLimit > 0)
             {
                 text.Append("剩余落子预算=").Append(snapshot.PlacementLimit - snapshot.PlacementCount).Append('\n');
@@ -118,21 +125,38 @@ namespace RevGame.Pvp.Agent
                 // 合法名单按行扫描，同一次请求复用私有试盘，绝不与异步返回的候选共享可变对象。
                 GoCore trial = snapshot.Clone();
                 // 使用同一合法试盘记录事实，按行列顺序列出，避免暗含本地评分或优先级。
-                text.Append("合法候选（索引=动作:提子数/落子后整块气数）：");
-                for (int y = 0; y < 9; y++)
+                // 数字直接标在对应空点，合并棋面和候选表。只额外标注提子或一气的变化。
+                text.Append("左下(0,0)，x向右。B黑 W白 -禁入，数字=可落索引，+n提n子，!落子后仅一气。\n");
+                for (int y = 0; y < GoCore.BoardSize; y++)
                 {
-                    for (int x = 0; x < 9; x++)
+                    text.Append("y=").Append(y).Append(':');
+                    for (int x = 0; x < GoCore.BoardSize; x++)
                     {
                         int point = y * GoCore.BoardSize + x;
-                        if (side == snapshot.Turn && snapshot.GetStone(point) == GoSide.Empty &&
-                            trial.TryAlternativePlayFrom(snapshot, point, out GoPlayResult outcome))
+                        GoSide stone = snapshot.GetStone(point);
+                        if (stone != GoSide.Empty)
                         {
-                            string id = "play_" + x + "_" + y;
-                            text.Append(result._actions.Count).Append('=').Append(id).Append(':').Append(outcome.CapturedCount)
-                                .Append('/').Append(trial.CopyLiberties(point, liberties)).Append(' ');
-                            result._actions.Add(new GoAgentAction { Id = id, Kind = GoAction.Play, X = x, Y = y });
+                            text.Append(stone == GoSide.Black ? "B " : "W ");
+                            continue;
                         }
+                        if (side != snapshot.Turn || !trial.TryAlternativePlayFrom(snapshot, point, out GoPlayResult outcome))
+                        {
+                            text.Append("- ");
+                            continue;
+                        }
+                        text.Append(result._actions.Count);
+                        if (outcome.CapturedCount > 0)
+                        {
+                            text.Append('+').Append(outcome.CapturedCount);
+                        }
+                        if (trial.CopyLiberties(point, liberties) == 1)
+                        {
+                            text.Append('!');
+                        }
+                        text.Append(' ');
+                        result._actions.Add(new GoAgentAction { Id = "play_" + x + "_" + y, Kind = GoAction.Play, X = x, Y = y });
                     }
+                    text.Append('\n');
                 }
                 text.Append(result._actions.Count).Append("=pass");
                 result._actions.Add(new GoAgentAction { Id = "pass", Kind = GoAction.Pass });
@@ -148,7 +172,7 @@ namespace RevGame.Pvp.Agent
             {
                 AppendExpansionActions(text, snapshot, side, result._actions);
             }
-            if (snapshot.Phase != GoPhase.Playing)
+            if (snapshot.Phase == GoPhase.Scoring)
             {
                 text.Append("合法候选：");
                 for (int i = 0; i < result._actions.Count; i++)
@@ -203,6 +227,7 @@ namespace RevGame.Pvp.Agent
                     actions.Add(new GoAgentAction { Id = "expand_" + anchor + "_" + corner, Kind = GoAction.Expand, X = anchor, Y = corner });
                 }
             }
+            text.Append(actions.Count).Append("=skip_expansion");
             actions.Add(new GoAgentAction { Id = "skip_expansion", Kind = GoAction.SkipExpansion, X = -1, Y = -1 });
         }
 
@@ -212,11 +237,11 @@ namespace RevGame.Pvp.Agent
             var analysis = new GoBoardAnalysis();
             snapshot.Analyze(analysis);
             var score = analysis.Score;
-            text.Append("按现状立即数子（未解决的空不保证最终归属）：黑子").Append(score.BlackStones)
+            text.Append("即时数子：黑子").Append(score.BlackStones)
                 .Append(" 空").Append(score.BlackTerritory).Append("，白子").Append(score.WhiteStones)
                 .Append(" 空").Append(score.WhiteTerritory).Append("，中立").Append(score.Neutral)
                 .Append("，含贴目黑减白（半目单位）").Append(score.DifferenceHalfPoints).Append('\n');
-            text.Append("一气或两气的棋块（颜色、代表子坐标、气口坐标）：");
+            text.Append("紧气块（1黑2白）：");
             bool found = false;
             for (int index = 0; index < GoCore.PointCount; index++)
             {

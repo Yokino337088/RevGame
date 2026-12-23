@@ -265,7 +265,14 @@ namespace RevGame.Pvp
         {
             Run(() =>
             {
-                Service.SetAgentControl(!Service.AgentControlsHumanSeat);
+                if (Service.ModelMatch)
+                {
+                    Service.PauseModels(!Service.ModelPaused);
+                }
+                else
+                {
+                    Service.SetAgentControl(!Service.AgentControlsHumanSeat);
+                }
                 PopToast(Service.AgentStatus);
             });
         }
@@ -480,24 +487,25 @@ namespace RevGame.Pvp
             bool scoring = room.Phase == GoPhase.Scoring;
             bool finished = room.Phase == GoPhase.Finished;
             bool localGame = service.Mode == PvpConnectionMode.Local;
-            Show(_agent.gameObject, !localGame);
+            Show(_agent.gameObject, !localGame || service.ModelMatch && !finished);
+            Show(transform.Find("controls/agentSettings").gameObject, !service.ModelMatch);
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
             Set(_agentLabel, room.AgentLabel);
             RefreshMatchFeedback(service, playing || expanding);
             RefreshAnalysisHud(service, _battleVisible && playing);
-            Set(_turn, room.MissingCriticalState ? room.TurnText : _counting ? "终局 · 正在清点" : _settling ? "终局" : room.TurnText);
+            Set(_turn, service.ModelPaused ? service.AgentStatus : room.MissingCriticalState ? room.TurnText : _counting ? "终局 · 正在清点" : _settling ? "终局" : room.TurnText);
             Show(_scoring, _battleVisible && scoring);
             Show(_result, _battleVisible && finished && (_counting || !_settling));
-            Show(_pass.gameObject, playing || expanding);
+            Show(_pass.gameObject, !service.ModelMatch && (playing || expanding));
             Set(_passLabel, room.PassLabel);
             Set(_confirmScoreLabel, room.ConfirmScoreLabel);
-            Show(_resign.gameObject, hasGame && !finished);
-            Show(_hint.gameObject, playing || expanding);
-            Show(_toggleHints.gameObject, hasGame);
+            Show(_resign.gameObject, !service.ModelMatch && hasGame && !finished);
+            Show(_hint.gameObject, !service.ModelMatch && (playing || expanding));
+            Show(_toggleHints.gameObject, !service.ModelMatch && hasGame);
             Show(_reconnect.gameObject, room.ShowReconnect);
             _back.interactable = room.Allows(PvpRoomAction.Leave);
             ShowSeats(true);
-            Show(_rail, playing || expanding);
+            Show(_rail, !service.ModelMatch && (playing || expanding));
             if (hasGame)
             {
                 var turn = service.DisplayCore.Turn;
@@ -529,7 +537,7 @@ namespace RevGame.Pvp
             }
             Set(_previousLabel, replaying ? "上一步" : "复盘棋局");
             Set(_replayExitLabel, replaying ? "返回终局" : "切换对战方式");
-            Set(_newGameLabel, localGame ? "再来一局" : "切换对战方式");
+            Set(_newGameLabel, service.ModelMatch ? "交换黑白再战" : localGame ? "再来一局" : "切换对战方式");
             _previous.interactable = finished && !_settling && service.Moves.Count > 0 && service.ReplayStep != 0;
             _next.interactable = finished && !_settling && service.ReplayStep >= 0 && service.ReplayStep < service.Moves.Count;
             Color32 enabledInk = new Color32(255,249,223,255);
@@ -736,6 +744,10 @@ namespace RevGame.Pvp
                 if (service.Mode != PvpConnectionMode.Local)
                 {
                     OpenModeMenu();
+                }
+                else if (service.ModelMatch)
+                {
+                    service.SwapModelMatch();
                 }
                 else if (service.IsComputerGame)
                 {

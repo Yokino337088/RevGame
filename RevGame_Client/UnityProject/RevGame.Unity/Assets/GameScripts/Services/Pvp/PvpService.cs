@@ -679,6 +679,10 @@ namespace RevGame.Pvp
                 // 身份与路由要晚于棋谱校验。昵称是可选字段，展示层按座位兜底。
                 bool restored = _roomStateIncomplete;
                 bool joined = RoomId.Length == 0;
+                if (joined)
+                {
+                    ResetAgentRound();
+                }
                 AdoptServerConnection(connection);
                 Queued = false;
                 RoomId = roomId;
@@ -778,7 +782,8 @@ namespace RevGame.Pvp
         /// <summary>棋谱和终局校验完成后才写盘。分数和末次房间号一起写，避免重连或重复快照重复记分。</summary>
         private void ApplyLocalRating(GoRelayState state)
         {
-            if (!state.RatingFinalized || Core.Phase != GoPhase.Finished ||
+            // 隔离匹配验收使用独立地址槽，不允许测试房间结算写入玩家积分。
+            if (_serverAddressPreferenceKey != LastServerAddressKey || !state.RatingFinalized || Core.Phase != GoPhase.Finished ||
                 (Core.EndReason != GoEndReason.Scored && Core.EndReason != GoEndReason.Resigned) ||
                 state.RatingDelta < -32 || state.RatingDelta > 32 || !Guid.TryParseExact(RoomId, "N", out _))
             {
@@ -901,6 +906,7 @@ namespace RevGame.Pvp
         /// <summary>执行新游戏，处理本次对战会话操作。</summary>
         private void NewGame()
         {
+            ResetAgentRound();
             Core = Mode == PvpConnectionMode.Local && !IsComputerGame
                 ? new GoCore(Config.komiHalfPoints, Config.localPlacementLimit, expansion: true)
                 : GoCore.CreateMatch(Config.komiHalfPoints);
@@ -1208,6 +1214,11 @@ namespace RevGame.Pvp
 #if UNITY_EDITOR || (UNITY_ANDROID && UNITY_5_3_OR_NEWER && (DEVELOPMENT_BUILD || REV_AUTOMATION))
             AndroidTacticalTrial?.Refresh();
 #endif
+            // 仅双模型本地观战可冻结棋钟，不影响网络心跳或离场。
+            if (ModelPaused)
+            {
+                return;
+            }
             PollComputerPlacement();
             PollExpansion();
             PollAgent();
@@ -1355,6 +1366,8 @@ namespace RevGame.Pvp
             CancelAgent();
             ClearAnalysis();
             AgentControlsHumanSeat = false;
+            _blackAgent = _whiteAgent = null;
+            ModelPaused = false;
             IsComputerGame = false;
             _retryAt = -1;
             ServerRetryCount = 0;

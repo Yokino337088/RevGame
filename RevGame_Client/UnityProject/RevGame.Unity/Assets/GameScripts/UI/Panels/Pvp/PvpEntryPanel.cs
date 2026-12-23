@@ -67,6 +67,12 @@ namespace RevGame.Pvp
         {
             Enter("Computer");
         }
+        /// <summary>通过既有转场锁进入已授权的模型赛。</summary>
+        internal void StartModelMatch()
+        {
+            Enter("ModelMatch");
+        }
+
         /// <summary>把本地操作交给 Enter，复用对战界面的原有处理。</summary>
         [RevButtonClick("local")]
         private void Local()

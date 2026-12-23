@@ -65,10 +65,19 @@ namespace RevGame.Pvp
                 RefreshView();
                 return true;
             }
-            if (destination == "Computer" || destination == "Local")
+            if (destination == "Computer" || destination == "Local" || destination == "ModelMatch")
             {
                 Menu = destination;
-                if (destination == "Computer")
+                if (destination == "ModelMatch")
+                {
+                    var settings = Service.AgentSettings;
+                    if (!Service.StartModelMatch(settings.BlackId, settings.WhiteId))
+                    {
+                        PvpNoticePanel.ShowMessage(Service.AgentStatus);
+                        return false;
+                    }
+                }
+                else if (destination == "Computer")
                 {
                     Service.StartComputer();
                 }

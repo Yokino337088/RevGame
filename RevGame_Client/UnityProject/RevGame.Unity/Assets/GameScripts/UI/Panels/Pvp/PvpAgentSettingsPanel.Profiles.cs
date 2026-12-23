@@ -159,6 +159,7 @@ namespace RevGame.Pvp
             _savedModel = Control("savedModel", "", -273, 266, 494, OpenModelList);
             _useModel = Control("useModel", "", 91, 266, 210, () => UseSaved().Forget());
             _extras.Clear();
+            BuildSeatControls();
             Control("relay", "中转站 / 自定义", -250, 165, 470, () => NewProfile("Chat", ""));
             Control("openAI", "OpenAI", 250, 165, 470, () => NewProfile("Responses", "https://api.openai.com/v1"));
             Control("anthropic", "Claude", -250, 52, 470, () => NewProfile("Claude", "https://api.anthropic.com/v1"));
@@ -317,6 +318,7 @@ namespace RevGame.Pvp
                 item.SetActive(true);
             }
             _entry.SetActive(false);
+            _seatEntry.SetActive(false);
             RefreshSelection();
             foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "enable", "disable", "model", "key" })
             {
@@ -395,6 +397,12 @@ namespace RevGame.Pvp
                 item.SetActive(_custom);
             }
             SetAdvanced(false);
+            _seatMenu = false;
+            foreach (var option in _seatControls)
+            {
+                option.SetActive(false);
+            }
+            _seatEntry.SetActive(!_custom);
             _entry.SetActive(!_custom);
             _selectedId = _custom ? profile.id : Service.AgentSettings.Active.id;
             RefreshSelection();
@@ -403,8 +411,8 @@ namespace RevGame.Pvp
                 transform.Find(name)?.gameObject.SetActive(!_custom);
             }
             ShowHeading("自定义模型", "配置");
-            _disclosure.text = "下拉选择已存模型，点击使用后生效。云端调用消耗 API 额度，密钥在本机加密保存。";
-            Place(_disclosure.transform, 0, 335, 1050, 50);
+            _disclosure.text = "云端调用消耗 API 额度，密钥在本机加密保存。";
+            Place(_disclosure.transform, -151, 338, 738, 50);
             _disclosure.resizeTextMaxSize = 24;
             _disclosure.fontSize = 24;
             transform.Find("enable").GetComponentInChildren<Text>().text = _custom ? "保存并授权云端调用" : "保存并使用 DeepSeek";

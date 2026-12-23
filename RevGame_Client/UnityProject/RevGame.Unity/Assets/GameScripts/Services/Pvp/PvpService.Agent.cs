@@ -60,13 +60,121 @@ namespace RevGame.Pvp
             private set;
         }
 
+        // 本地模型赛独占双方；联机只解析本机实际分配的席位。
+        private PvpAgentSettings _blackAgent, _whiteAgent;
+        // 本手在发出时固定授权，直至取消或验收完成。
+        private PvpAgentSettings _actingAgent;
+        // 本地观战可暂停；失败后也停在原局面，禁止本地搜索代打。
+        private double _agentPauseStarted;
+        // 判断是否正在本地双模型观战。
+        public bool ModelMatch => _blackAgent != null && _whiteAgent != null;
+        // 控制棋钟与请求恢复。
+        public bool ModelPaused { get; private set; }
+
+        /// <summary>保存黑白授权，实际开局和联机托管仍需单独点击。</summary>
+        internal async RevTask<bool> SaveAgentSeats(string black, string white)
+        {
+            if (AgentStorageBusy || ModelMatch || !AgentSettings.Ready)
+            {
+                return false;
+            }
+            var next = new PvpAgentSettings();
+            if (!next.Select(new List<AgentProfile>(AgentSettings.Profiles), AgentSettings.Active.id, out _) ||
+                (black != null || white != null) && !next.BindSeats(black, white))
+            {
+                return false;
+            }
+            return await SaveProfiles(next, true);
+        }
+
+        /// <summary>与人机共用正式规则和计时。启动前验证两份凭据，不能覆盖进行中的棋局。</summary>
+        internal bool StartModelMatch(string black, string white)
+        {
+            var left = AgentSettings.Seat(black);
+            var right = AgentSettings.Seat(white);
+            if (Config == null || _disposed || _leaving || AgentStorageBusy || left == null || right == null ||
+                (Core != null && (Core.Phase != GoPhase.Finished || Mode != PvpConnectionMode.Local)) ||
+                Connected || Queued || Tutorial != null || DuelId.Length != 0)
+            {
+                AgentStatus = "请先结束当前对局，并配置黑白双方模型";
+                return false;
+            }
+            StartComputer();
+            _blackAgent = left;
+            _whiteAgent = right;
+            MySide = GoSide.Empty;
+            AgentControlsHumanSeat = true;
+            BlackName = left.Model;
+            WhiteName = right.Model;
+            AgentStatus = Status = "模型对战 · 黑方先行";
+            Revision++;
+            return true;
+        }
+
+        /// <summary>观战结算后交换黑白开新局，沿用本局选中的两个配置。</summary>
+        internal bool SwapModelMatch()
+        {
+            return ModelMatch && Core?.Phase == GoPhase.Finished &&
+                StartModelMatch(_whiteAgent.Active.id, _blackAgent.Active.id);
+        }
+
+        /// <summary>模型赛暂停时停止在途请求，恢复时扣除暂停时长，预览继续使用原落点。</summary>
+        internal bool PauseModels(bool pause)
+        {
+            if (!ModelMatch || Core == null || Core.Phase == GoPhase.Finished || ModelPaused == pause)
+            {
+                return false;
+            }
+            double now = _clock.Elapsed.TotalSeconds;
+            if (pause)
+            {
+                CancelAgent();
+                _agentPauseStarted = now;
+            }
+            else
+            {
+                _turnStarted += now - _agentPauseStarted;
+            }
+            ModelPaused = pause;
+            AgentStatus = pause ? "模型对战已暂停" : "模型对战已继续";
+            Revision++;
+            return true;
+        }
+
+        /// <summary>只有联机的己方或模型赛使用颜色绑定，普通人机保留原来的单模型授权。</summary>
+        private PvpAgentSettings RequestSeat(GoSide side)
+        {
+            if (ModelMatch)
+            {
+                return side == GoSide.Black ? _blackAgent : _whiteAgent;
+            }
+            if (Mode != PvpConnectionMode.Local && AgentSettings.BlackId != null)
+            {
+                return AgentSettings.Seat(side == GoSide.Black ? AgentSettings.BlackId : AgentSettings.WhiteId);
+            }
+            return AgentSettings.Seat(AgentSettings.Active.id);
+        }
+
         // 每个服务只拥有自己的观测列表；上限防长局常驻增长，导出入口不读取设置对象。
         private readonly List<Dictionary<string, object>> _agentTrace = new List<Dictionary<string, object>>();
         /// <summary>对战会话读取的 AI 助手跟踪，由当前实例提供。</summary>
         public IReadOnlyList<Dictionary<string, object>> AgentTrace => _agentTrace;
-        /// <summary>执行跟踪 AI 助手，处理本次对战会话操作。</summary>
+        /// <summary>新局独立统计。服务器重连沿用房间标识，保留已确认棋谱和诊断记录。</summary>
+        private void ResetAgentRound()
+        {
+            CancelAgent();
+            _agentTrace.Clear();
+            _consecutiveFailures = 0;
+            _cooldownUntil = 0;
+            AgentLastFailure = "";
+            AgentLastSeconds = 0;
+            AgentStatus = AgentSettings.Ready ? "已启用 " + AgentSettings.Model : "Agent 未启用";
+        }
+
+        /// <summary>记录实际请求所属的席位和模型，排查串用默认配置或错误回退。</summary>
         private void TraceAgent(string outcome, string reason, string action = "")
         {
+            var seat = _actingAgent ?? AgentSettings;
             var metrics = _agentRequest as IGoAgentMetrics;
             metrics?.ObserveProgress();
             if (_agentTrace.Count >= 512)
@@ -78,9 +186,11 @@ namespace RevGame.Pvp
                 ["index"] = _agentTrace.Count + 1, ["baseSequence"] = Core?.Sequence ?? 0,
                 ["side"] = _requestSide.ToString(), ["outcome"] = outcome, ["reason"] = reason,
                 ["action"] = action, ["seconds"] = Math.Max(0, _clock.Elapsed.TotalSeconds - _requestStarted),
+                ["inputTokens"] = seat.InputTokens, ["outputTokens"] = seat.OutputTokens,
+                ["directDecision"] = _agentPosition?.DirectDecision ?? false,
                 ["candidateCount"] = _agentPosition?.ActionCount ?? 0,
-                ["protocol"] = AgentSettings.Active.protocol, ["mode"] = AgentSettings.Active.mode,
-                ["model"] = AgentSettings.Model, ["host"] = new Uri(AgentSettings.Active.url).Host,
+                ["protocol"] = seat.Active.protocol, ["mode"] = seat.Active.mode,
+                ["model"] = seat.Model, ["host"] = new Uri(seat.Active.url).Host,
                 ["budgetSeconds"] = _decisionBudget, ["httpStatus"] = metrics?.HttpStatus ?? 0,
                 ["responseBytes"] = metrics?.ResponseBytes ?? 0, ["sentSchema"] = outcome == "request_failed" ? metrics?.SchemaJson ?? "" : "", ["firstByteSeconds"] = metrics?.FirstByteSeconds ?? -1
             });
@@ -92,6 +202,24 @@ namespace RevGame.Pvp
             AgentLastSeconds = Math.Max(0, _clock.Elapsed.TotalSeconds - _requestStarted);
             AgentLastFailure = reason;
             TraceAgent("request_failed", reason);
+            if (AgentControlsHumanSeat && Mode != PvpConnectionMode.Local && AgentSettings.BlackId != null)
+            {
+                // 联机不能暂停对端棋钟。分席请求失败时归还本方操作权，避免本地代下。
+                _agentRequest?.Dispose();
+                _agentRequest = null;
+                SetAgentControl(false);
+                AgentStatus = reason + "，请手动落子或重新托管";
+                Status = AgentStatus;
+                return;
+            }
+            if (ModelMatch)
+            {
+                _agentRequest?.Dispose();
+                _agentRequest = null;
+                PauseModels(true);
+                AgentStatus = reason + "，已暂停，请点击继续重试";
+                return;
+            }
             _consecutiveFailures++;
             if (_consecutiveFailures >= 3)
             {
@@ -117,6 +245,10 @@ namespace RevGame.Pvp
         /// <summary>只有联机自己的座位可托管；本地人机玩家永远手动，电脑只控制白方。</summary>
         public bool SetAgentControl(bool enabled)
         {
+            if (ModelMatch)
+            {
+                return false;
+            }
             if (enabled && (Mode == PvpConnectionMode.Local || Core == null || Core.Phase == GoPhase.Finished || !AgentSettings.Ready))
             {
                 AgentStatus = "托管仅支持联机对局；请先在 Agent 设置保存 Key、模型并授权云端调用";
@@ -124,7 +256,7 @@ namespace RevGame.Pvp
             }
             CancelAgent();
             AgentControlsHumanSeat = enabled;
-            AgentStatus = enabled ? "Agent 已接管本方；可随时停止" : "已停止托管，恢复手动落子";
+            AgentStatus = enabled ? $"已托管{(MySide == GoSide.Black ? "黑方" : "白方")} · {RequestSeat(MySide).Model}" : "已停止托管，恢复手动落子";
             Revision++;
             return true;
         }
@@ -132,6 +264,10 @@ namespace RevGame.Pvp
         /// <summary>配置变更必须使在途结果过期，避免使用玩家刚撤销的授权。</summary>
         public bool ConfigureAgent(string key, string model, bool enabled)
         {
+            if (ModelMatch)
+            {
+                return false;
+            }
             if (!AgentSettings.TrySet(key, model, enabled, out string reason))
             {
                 AgentStatus = reason;
@@ -209,11 +345,20 @@ namespace RevGame.Pvp
         }
 
         /// <summary>持久化成功后切换整份配置，同时取消旧棋局请求。</summary>
-        internal async RevTask<bool> SaveProfiles(PvpAgentSettings candidate)
+        internal async RevTask<bool> SaveProfiles(PvpAgentSettings candidate, bool replaceSeats = false)
         {
             if (AgentStorageBusy)
             {
                 return false;
+            }
+            if (ModelMatch)
+            {
+                AgentStatus = "请结束模型对战后再修改授权";
+                return false;
+            }
+            if (!replaceSeats)
+            {
+                candidate.BindSeats(AgentSettings.BlackId, AgentSettings.WhiteId);
             }
             bool enabled = candidate.Ready;
             AgentStorageBusy = true;
@@ -284,14 +429,15 @@ namespace RevGame.Pvp
             _agentRequest?.Dispose();
             _agentRequest = null;
             _agentPosition = null;
+            _actingAgent = null;
             _fallbackSequence = -1;
         }
 
-        /// <summary>只从当前已提交棋谱取最近十二手，给模型判断节奏、脱先和局部交换。</summary>
+        /// <summary>只从当前已提交棋谱取最近六手，给模型判断节奏、脱先和局部交换。</summary>
         private GoAgentPosition CreateAgentPosition(GoSide side, bool advice = false, bool analysis = false)
         {
             var history = new StringBuilder(256);
-            for (int i = Math.Max(0, _moves.Count - 12); i < _moves.Count; i++)
+            for (int i = Math.Max(0, _moves.Count - 6); i < _moves.Count; i++)
             {
                 var move = _moves[i];
                 var kind = (GoAction)move.kind;
@@ -311,7 +457,7 @@ namespace RevGame.Pvp
         /// </summary>
         private void PollAgent()
         {
-            GoSide side = IsComputerGame ? GoSide.White : MySide;
+            GoSide side = ModelMatch && Core != null ? Core.Turn : IsComputerGame ? GoSide.White : MySide;
             bool active = UseCloudOpponent || AgentControlsHumanSeat;
             if (active && Core != null && Core.Phase == GoPhase.Finished)
             {
@@ -335,6 +481,10 @@ namespace RevGame.Pvp
             if (_agentRequest != null && _clock.Elapsed.TotalSeconds - _requestStarted >= _decisionBudget)
             {
                 AgentFailure("达到本手等待预算");
+                if (ModelPaused || (!UseCloudOpponent && !AgentControlsHumanSeat))
+                {
+                    return;
+                }
             }
             // Fantasy心跳会短暂设置Busy，不能把传输等待当成撤销授权，否则长思考会被反复取消并计费。
             // 保留同一请求，等传输空闲后再消费响应；只有真正断线/换盘/退出才取消。
@@ -381,7 +531,11 @@ namespace RevGame.Pvp
                         : DecisionDeadlineSeconds;
                     _requestGeneration = _agentGeneration;
                     _requestSide = side;
-                    _agentRequest = AgentRequestFactory(AgentSettings, _agentPosition);
+                    _actingAgent = RequestSeat(side);
+                    // 限时赛的 DeepSeek 直接输出动作，不再把整手预算耗在长推理中。
+                    _agentPosition.DirectDecision = _actingAgent.Active.protocol == "DeepSeek";
+                    _actingAgent.InputTokens = _actingAgent.OutputTokens = 0;
+                    _agentRequest = AgentRequestFactory(_actingAgent, _agentPosition);
                     AgentStatus = Core.Phase == GoPhase.Expanding ? "Agent 正在选择扩张方向" : "Agent 正在思考（计时继续）";
                     SpeakAgent("OpponentThinking");
                 }
@@ -395,6 +549,8 @@ namespace RevGame.Pvp
                     return;
                 }
                 string content = _agentRequest.ReadContent();
+                AgentSettings.InputTokens += _actingAgent.InputTokens;
+                AgentSettings.OutputTokens += _actingAgent.OutputTokens;
                 if (!_agentPosition.TryReadAction(content, out GoAgentAction selected))
                 {
                     throw new GoAgentRequestException(_agentPosition.RejectionReason(content));
@@ -416,6 +572,19 @@ namespace RevGame.Pvp
                 if (accepted && (selected.Kind == GoAction.Play || selected.Kind == GoAction.Pass))
                 {
                     SpeakAgent(selected.Kind == GoAction.Play ? "OpponentPlay" : "OpponentPass", selected.X, selected.Y);
+                }
+                if (!accepted && Mode != PvpConnectionMode.Local && AgentSettings.BlackId != null)
+                {
+                    SetAgentControl(false);
+                    AgentStatus = "动作未提交，请手动落子或重新托管";
+                    Status = AgentStatus;
+                    return;
+                }
+                if (!accepted && ModelMatch)
+                {
+                    PauseModels(true);
+                    AgentStatus = "提交被拒绝，模型对战已暂停";
+                    return;
                 }
                 if (!accepted)
                 {

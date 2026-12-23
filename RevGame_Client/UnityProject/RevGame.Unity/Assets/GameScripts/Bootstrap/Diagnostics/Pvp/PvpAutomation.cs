@@ -63,6 +63,21 @@ namespace RevGame.Pvp
         /// <summary>只在 Bootstrap 的开发态分支调用一次。输入Schema限定枚举、坐标与字符串长度，正式包不保留这些入口。</summary>
         public static void Register()
         {
+            const string seats = "{\"type\":\"object\",\"properties\":{\"black\":{\"type\":\"integer\",\"minimum\":1},\"white\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"black\",\"white\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("pvp.models-start", "按已存配置序号启动本地模型赛，会消耗两方额度", seats, json =>
+            {
+                var args = JsonUtility.FromJson<ModelSeats>(json);
+                bool accepted = StartModels(args.black, args.white);
+                return Result(accepted, Service.AgentStatus);
+            }, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.models-pause", "暂停本地模型赛", Empty,
+                _ => Result(Service.PauseModels(true), Service.AgentStatus), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.models-resume", "继续本地模型赛，失败时重试原局面", Empty,
+                _ => Result(Service.PauseModels(false), Service.AgentStatus), owner: Owner);
+            RevGM.Register("围棋/模型对战", "黑方配置序号 白方配置序号，使用双方真实额度", args =>
+                StartModels(args.Int(0, 0), args.Int(1, 0)) ? "模型对战已启动" : "请检查配置序号及棋局状态");
+            RevGM.Register("围棋/模型暂停", "暂停或继续本地模型赛，1 暂停，0 继续", args =>
+                Service.PauseModels(args.Int(0, 1) != 0) ? Service.AgentStatus : "当前状态无法操作");
             RevGM.Register("围棋/代理协议检查", "用固定棋局检查三种自定义协议，无参数，无网络", args => CheckAgentProtocols());
             RevGM.Register("围棋/代理切换", "按代理配置列表的序号启用已存模型，例如 围棋/代理切换 1", args =>
             {
@@ -146,6 +161,18 @@ namespace RevGame.Pvp
             {
                 PvpNoticePanel.ShowMessage("正在寻找棋友…");
                 return Result(true, "已播放真实顶部提示");
+            }, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.models-kcp-check", "仅在空闲围棋页连接本机回环匹配服；分席使用固定 HTTP 回执，退出用 pvp.test-cleanup", Empty, _ =>
+            {
+                if (!Ready(out string reason) || Service.Core != null || Service.Connected || Service.Lan != null || Service.ServerHandshakePending)
+                {
+                    return Result(false, reason.Length == 0 ? "请先退出当前房间" : reason);
+                }
+                Service.Begin(Service.Config, isolateServerAddress: true);
+                Service.SetRookie(true);
+                PvpAgentChecks.InstallLongGame(Service);
+                PvpLanGameChecks.BindModelSeats(Service);
+                return Result(Service.StartServer("127.0.0.1:20000", "分席验收"), Service.Status);
             }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.kcp-long-opponent", "真实KCP独立对手落满68手自动结算，仅开发态", Empty, _ =>
             {
@@ -316,6 +343,8 @@ namespace RevGame.Pvp
             _lanGameCheck = null;
             _gameCheckError = string.Empty;
             _gameCheckCancelled = false;
+            RevGM.Unregister("围棋/模型对战");
+            RevGM.Unregister("围棋/模型暂停");
             RevGM.Unregister("围棋/代理协议检查");
             RevGM.Unregister("围棋/代理用量");
             RevGM.Unregister("围棋/本地选点对照");
@@ -431,6 +460,8 @@ namespace RevGame.Pvp
                 ["blackConfirmed"] = core != null && core.HasConfirmed(GoSide.Black), ["whiteConfirmed"] = core != null && core.HasConfirmed(GoSide.White),
                 ["winner"] = core?.Winner.ToString() ?? "None", ["endReason"] = core?.EndReason.ToString() ?? "None",
                 ["board"] = board, ["historyCount"] = service.Moves.Count, ["revision"] = service.Revision,
+                ["modelMatch"] = service.ModelMatch, ["modelPaused"] = service.ModelPaused,
+                ["differenceHalfPoints"] = core?.Score.DifferenceHalfPoints ?? 0,
                 ["computer"] = service.IsComputerGame, ["menu"] = RevUI.Get<PvpPanel>()?.Menu ?? "",
                 ["blackTerritory"] = blackTerritory, ["whiteTerritory"] = whiteTerritory,
                 ["battleVisible"] = RevUI.Get<PvpPanel>()?.BattleVisible ?? false,
@@ -681,6 +712,24 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>模型赛参数只接受本机配置序号。</summary>
+        [Serializable]
+        private sealed class ModelSeats
+        {
+            // 黑方配置，从一开始。
+            public int black;
+            // 白方配置，从一开始。
+            public int white;
+        }
+
+        /// <summary>测试不改写玩家默认配置，直接走正式开局。</summary>
+        private static bool StartModels(int black, int white)
+        {
+            var list = Service.AgentSettings.Profiles;
+            return Ready(out _) && black > 0 && white > 0 && black <= list.Count && white <= list.Count &&
+                Service.StartModelMatch(list[black - 1].id, list[white - 1].id);
+        }
+
         /// <summary>只在诊断调用时对副本试算，结果不进入模型提示词或预览。</summary>
         private static Dictionary<string, object> LocalReference()
         {
@@ -758,7 +807,7 @@ namespace RevGame.Pvp
             string claude = Agent.AgentWire.Encode(reasoning, wire, false);
             var claudeSettings = new Agent.PvpAgentSettings();
             string final = "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"ignored\"},{\"type\":\"text\",\"text\":\"{\\\"actionIndex\\\":0}\"}]}";
-            if (!responses.Contains("\"effort\":\"high\"") || !chat.Contains("\"reasoning_effort\":\"high\"") ||
+            if (!responses.Contains("\"effort\":\"low\"") || !chat.Contains("\"reasoning_effort\":\"low\"") ||
                 !claude.Contains("\"adaptive\"") || !claude.Contains("\"type\":\"auto\"") ||
                 !claudeSettings.Select(new List<Agent.AgentProfile> { reasoning }, reasoning.id, out _) ||
                 !position.TryReadAction(Agent.AgentWire.Read(claudeSettings, final, false), out _))

@@ -50,9 +50,9 @@ namespace RevGame.Pvp.Agent
         {
             var original = JObject.Parse(source);
             // 实战包含推理和动作，自动分析沿用短响应，避免重复消耗棋钟。
-            int decisionLimit = analysis ? 1024 : 4096;
+            int decisionLimit = analysis ? 1024 : 2048;
             bool officialOpenAI = new Uri(profile.url).Host == "api.openai.com";
-            bool highEffort = !analysis && officialOpenAI && SupportsHighEffort(profile.model);
+            bool fastReasoning = !analysis && (officialOpenAI || profile.model == "gpt-6.2-sol") && SupportsEffort(profile.model);
             var messages = (JArray)original["messages"];
             bool tool = !analysis && profile.mode == "Tool";
             bool json = profile.mode != "Text" && !tool && !(analysis && profile.plainAnalysis);
@@ -71,9 +71,9 @@ namespace RevGame.Pvp.Agent
                 body["input"] = messages;
                 body["store"] = false;
                 body["max_output_tokens"] = analysis ? 2048 : decisionLimit;
-                if (highEffort)
+                if (fastReasoning)
                 {
-                    body["reasoning"] = new JObject { ["effort"] = "high" };
+                    body["reasoning"] = new JObject { ["effort"] = "low" };
                 }
                 if (tool)
                 {
@@ -109,13 +109,13 @@ namespace RevGame.Pvp.Agent
             else
             {
                 body["messages"] = messages;
+                if (fastReasoning)
+                {
+                    body["reasoning_effort"] = "low";
+                }
                 if (officialOpenAI)
                 {
                     body["max_completion_tokens"] = analysis ? 2048 : decisionLimit;
-                    if (highEffort)
-                    {
-                        body["reasoning_effort"] = "high";
-                    }
                     body["store"] = false;
                 }
                 else
@@ -150,8 +150,8 @@ namespace RevGame.Pvp.Agent
             return body.ToString(Formatting.None);
         }
 
-        /// <summary>仅给已知支持推理强度的官方模型传参数，兼容网关和未知模型使用原生默认值。</summary>
-        private static bool SupportsHighEffort(string model)
+        /// <summary>兼容限时快棋的推理型号，未知模型使用原生默认值。</summary>
+        private static bool SupportsEffort(string model)
         {
             return model == "o3" || model == "o3-mini" || model == "o4-mini" ||
                 model == "gpt-5" || model == "gpt-5-mini" || model == "gpt-5-nano" ||

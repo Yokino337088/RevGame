@@ -442,6 +442,8 @@ namespace RevGame.Pvp
                             PvpAgentChecks.Install(_host);
                             PvpAgentChecks.Install(_guest);
                         }
+                        BindModelSeats(_host);
+                        BindModelSeats(_guest);
                         if (!Check(_host.SetAgentControl(true) && _guest.SetAgentControl(true), "双方Agent托管未开启"))
                         {
                             return;
@@ -468,6 +470,10 @@ namespace RevGame.Pvp
                     break;
                 case 20:
                     if (_host.Core.Phase != GoPhase.Finished || _guest.Core.Phase != GoPhase.Finished)
+                    {
+                        return;
+                    }
+                    if (!Check(CorrectSeat(_host, "black-fixture") && CorrectSeat(_guest, "white-fixture"), "联机模型没有按实际座位分配"))
                     {
                         return;
                     }
@@ -731,6 +737,28 @@ namespace RevGame.Pvp
                 Cleaned = true;
             }
         }
+        /// <summary>两端用相同的虚拟配置，验证邀请者与受邀者各自只调用所属棋色。</summary>
+        internal static void BindModelSeats(PvpService service)
+        {
+            var settings = service.AgentSettings;
+            settings.Profiles.Add(new Agent.AgentProfile { id = "black", protocol = "Chat", model = "black-fixture", key = "fixture" });
+            settings.Profiles.Add(new Agent.AgentProfile { id = "white", protocol = "Claude", model = "white-fixture", key = "fixture" });
+            settings.BindSeats("black", "white");
+        }
+
+        /// <summary>只有本端模型成功完成所有己方请求才计为通过。</summary>
+        private static bool CorrectSeat(PvpService service, string expected)
+        {
+            foreach (var record in service.AgentTrace)
+            {
+                if ((string)record["model"] != expected || (string)record["outcome"] != "response_valid")
+                {
+                    return false;
+                }
+            }
+            return service.AgentTrace.Count > 0;
+        }
+
     }
 }
 #endif

@@ -152,11 +152,9 @@ internal static class PvpAgentChecks
             else if (!service.Core.PlacementLimitReached)
             {
                 // 只选生产代码列出的合法候选，落满共享预算后由规则直接结算。
-                int first = position.Prompt.IndexOf("play_", StringComparison.Ordinal);
-                if (first >= 0)
+                if (position.TryGetAction(0, out var first))
                 {
-                    int end = position.Prompt.IndexOf(' ', first);
-                    action = position.Prompt.Substring(first, end - first);
+                    action = first.Id;
                 }
             }
             return new Response { Content = "{\"actionId\":\"" + action + "\"}" };
@@ -323,21 +321,60 @@ internal static class PvpAgentChecks
         Assert(wire.Contains("独立决定") && wire.Contains("对手最强应手") && wire.Contains("顺序与优劣无关"), "提供读棋目标，不限定棋风");
         Assert(wire.Contains("1块(0,0)的气=(0,1)") && wire.Contains("2块(1,0)的气=(2,0)(1,1)"), "实际棋面消息包含双方可核对的气口");
         Assert(wire.Contains("\"strict\":true") && wire.Contains("\"tool_choice\":\"auto\"") &&
-            wire.Contains("\"thinking\":{\"type\":\"enabled\"}") && wire.Contains("\"reasoning_effort\":\"high\""),
+            wire.Contains("\"thinking\":{\"type\":\"enabled\"}") && wire.Contains("\"reasoning_effort\":\"low\""),
             "DeepSeek 思考模式使用自动工具选择和严格动作结构");
+        position.DirectDecision = true;
+        string timed = DeepSeekGoRequest.InspectWireBody(position);
+        Assert(timed.Contains("\"thinking\":{\"type\":\"disabled\"}") && timed.Contains("\"max_tokens\":256"),
+            "限时直出模式只为落子保留短回复");
         string[] candidates = position.CopyActionIds();
         int capture = Array.IndexOf(candidates, "play_0_1");
-        Assert(position.Prompt.Contains(capture + "=play_0_1:1/") && position.Prompt.Contains("含贴目黑减白"), "提供提子事实和计分口径");
+        Assert(position.Prompt.Contains(capture + "+1") && position.Prompt.Contains("含贴目黑减白"), "提供提子事实和计分口径");
         Assert(capture >= 0 && position.TryReadAction("{\"actionIndex\":" + capture + "}", out GoAgentAction move)
             && move.X == 0 && move.Y == 1 && core.TryPreview(GoSide.White, move.X, move.Y, out GoPlayResult result)
             && result.CapturedCount == 1, "候选索引能通过正式规则提一子");
         Assert(core.StateHash == hash && position.Matches(core), "提示词和预演不修改棋局");
     }
 
+    /// <summary>真实棋钟和预览链路，独立验证失败暂停、原位重试、换色和请求归属。</summary>
+    private static void CheckModelMatch(PvpConfig config)
+    {
+        using var game = new PvpService();
+        game.Begin(config);
+        game.ConfigureAgent("fixture", "first", true);
+        game.AgentSettings.Profiles.Add(new AgentProfile { id = "other", protocol = "Chat", key = "fixture", model = "second" });
+        game.AgentRequestFactory = (_, _) => new Response { Content = "{\"actionIndex\":999}" };
+        Assert(game.StartModelMatch("deepseek", "other"), "可启动模型赛");
+        game.Poll();
+        Assert(game.ModelPaused && game.Core.Sequence == 0 && game.ComputerPreviewPoint < 0, "非法动作暂停，严禁本地代打");
+        Assert(!game.Submit(GoAction.Play, 0, 0) && game.PauseModels(false), "拒绝人工干预后原位恢复");
+        game.AgentRequestFactory = (seat, _) => new Response
+        {
+            Content = seat.Model == "first" ? "{\"actionId\":\"play_4_4\"}" : "{\"actionId\":\"play_2_2\"}"
+        };
+        game.Poll();
+        CompletePlacement(game);
+        game.Poll();
+        game.AgentRequestFactory = (_, _) => new Response();
+        CompletePlacement(game);
+        Assert(game.Core.GetStone(40) == GoSide.Black && game.Core.GetStone(20) == GoSide.White, "两席模型按棋色提交");
+        for (int i = 0; i < 3 && game.Core.Phase != GoPhase.Finished; i++)
+        {
+            game.Poll();
+            if (game.ComputerPreviewPoint >= 0)
+            {
+                CompletePlacement(game);
+            }
+        }
+        Assert(game.SwapModelMatch() && game.BlackName == "second" && game.WhiteName == "first" &&
+            game.AgentTrace.Count == 0, "交换黑白后清空上一局请求");
+    }
+
     /// <summary>执行当前诊断用例。</summary>
     public static string Run(PvpConfig config)
     {
         CheckDecisionPrompt(config);
+        CheckModelMatch(config);
         var s = new PvpService();
         s.AnalysisRequestFactory = null;
         Assert(!s.Submit(GoAction.Play, 4, 4), "未开局提交返回拒绝，不访问空棋局");

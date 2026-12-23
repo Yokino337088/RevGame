@@ -127,7 +127,7 @@ namespace RevGame.Pvp
             _listOpen = true;
             _catalogOpen = catalog;
             _firstModel = -1;
-            _listTop = catalog ? -126 : 212;
+            _listTop = catalog ? -126 : _seatMenu ? (_pickBlack ? 152 : 34) : 212;
             _listShade.gameObject.SetActive(true);
             _listShade.transform.SetAsLastSibling();
             _modelScroll.enabled = true;
@@ -135,6 +135,10 @@ namespace RevGame.Pvp
             int visible = Mathf.Min(catalog ? 3 : 4, count);
             // 与触发按钮共用中心和实际宽度，裁剪区及行内容依次向内留白。
             var trigger = (RectTransform)(catalog ? _model.transform : _savedModel.transform.parent);
+            if (_seatMenu)
+            {
+                trigger = (RectTransform)(_pickBlack ? _blackLabel : _whiteLabel).transform.parent;
+            }
             float width = trigger.rect.width;
             Place(_listPlate, trigger.anchoredPosition.x, _listTop + 12, width, visible * RowHeight + 30);
             var viewport = _modelScroll.viewport;
@@ -155,7 +159,7 @@ namespace RevGame.Pvp
                 }
                 var settings = Service.AgentSettings;
                 var item = settings.Profiles[i];
-                string status = item.id == settings.Active.id ? "  ·  使用中" : i == selected ? "  ·  已选" : "";
+                string status = !_seatMenu && item.id == settings.Active.id ? "  ·  使用中" : i == selected ? "  ·  已选" : "";
                 BindRow(row, i, i == selected, $"{i + 1}   {item.model}{status}\n{item.protocol}  ·  {new Uri(item.url).Host}");
             }
             RefreshCatalogRows();
@@ -228,6 +232,20 @@ namespace RevGame.Pvp
                 return;
             }
             var item = settings.Profiles[index];
+            if (_seatMenu)
+            {
+                if (_pickBlack)
+                {
+                    _blackChoice = item.id;
+                }
+                else
+                {
+                    _whiteChoice = item.id;
+                }
+                RefreshSeats();
+                CloseModelList();
+                return;
+            }
             _selectedId = item.id;
             CloseModelList();
             Notice("使用中 " + settings.Model + "    已选站点 " + new Uri(item.url).Host);

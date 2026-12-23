@@ -51,10 +51,7 @@ namespace RevGame.Pvp.Agent
         private const int RequestTimeoutSeconds = 65;
         // 明确计分目标和可执行动作，让不同模型独立形成自己的行棋策略。
         private const string SystemPrompt =
-            "你是九路围棋对局中的实际棋手，目标是按本局规则最大化己方获胜概率。独立决定布局、战斗、取舍和收官策略。\n" +
-            "结合近期棋谱理解对手意图，比较多个可行变化及对手最强应手，检查提子、劫、死活、连接和先后手。局部得失要与全盘面积、贴目、剩余落子数和扩张时机一起判断。\n" +
-            "盘面、气数和即时提子是规则事实，不是推荐或胜率。候选按坐标生成，顺序与优劣无关。停一手可能触发计分，扩张可选择合并、吞子或跳过。数子时可确认当前结果。\n" +
-            "根据本手阶段选一个合法动作，最后核对坐标与索引：play_x_y 表示落子，expand_锚点格号_角编号表示扩张。返回等号左侧的索引，不要把格号当索引。" +
+            "限时九路围棋，独立决定最优着。速判提救、对手最强应手、扩张及全局面积，顺序与优劣无关。选棋面或扩张表中的整数索引，避免过早停手。精简思考，优先及时落子。" +
             "必须且只调用一次choose_go_action，传入整数actionIndex；不要输出分析、坐标或其他文字。";
         /// <summary>集中处理消息，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Message
@@ -130,7 +127,7 @@ namespace RevGame.Pvp.Agent
             /// <summary>保存思考中，供 AI 对战接入读取。</summary>
             public Thinking thinking = new Thinking { type = "enabled" };
             // DeepSeek 思考模式不允许强制指定函数，保留严格工具并在本地核验唯一结果。
-            public string reasoning_effort = "high";
+            public string reasoning_effort = "low";
             // 输出上限覆盖思考和最终动作，实际等待仍由棋钟和授权超时共同限制。
             public int max_tokens = 4096;
             /// <summary>跟踪 AI 对战接入的数据流是否成立。</summary>
@@ -232,6 +229,13 @@ namespace RevGame.Pvp.Agent
                 new Message { role = "system", content = SystemPrompt },
                 new Message { role = "user", content = position.Prompt }
             } };
+            // 限时对弈把预算留给最终动作，避免思考耗尽令牌后没有可执行落点。
+            if (position.DirectDecision)
+            {
+                body.thinking.type = "disabled";
+                body.reasoning_effort = "none";
+                body.max_tokens = 256;
+            }
             return JsonUtility.ToJson(body);
         }
         /// <summary>提取数据结构。</summary>

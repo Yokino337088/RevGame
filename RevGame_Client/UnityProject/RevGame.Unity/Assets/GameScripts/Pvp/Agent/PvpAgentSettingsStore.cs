@@ -46,6 +46,10 @@ namespace RevGame.Pvp.Agent
             public AgentProfile[] profiles;
             // 当前授权对应的配置标识。
             public string active;
+            // 旧版没有分席字段时继续使用默认配置。
+            public string blackId;
+            // 白方配置引用，不复制密钥。
+            public string whiteId;
         }
 
         /// <summary>将已经验证的授权写入指定槽，只有平台持久化完成才返回。</summary>
@@ -119,6 +123,7 @@ namespace RevGame.Pvp.Agent
         private static string Encode(PvpAgentSettings settings)
         {
             string json = JsonUtility.ToJson(new Record { version = 2, active = settings.Active.id,
+                blackId = settings.BlackId, whiteId = settings.WhiteId,
                 profiles = settings.Profiles.ToArray(), enabled = settings.Enabled });
             if (Encoding.UTF8.GetByteCount(json) > RecordSizeLimit)
             {
@@ -140,6 +145,7 @@ namespace RevGame.Pvp.Agent
             if (record != null && record.version == 2 && record.enabled && record.profiles != null &&
                 settings.Select(new System.Collections.Generic.List<AgentProfile>(record.profiles), record.active, out _))
             {
+                settings.BindSeats(record.blackId, record.whiteId);
                 return settings;
             }
             if (record == null || record.version != 1 || !settings.TrySet(record.key, record.model, record.enabled, out _))
