@@ -11,7 +11,7 @@ namespace RevGame.Pvp
 {
     /// <summary>设置只装配和转发。网页使用原生密码输入，关闭时归还浏览器焦点及控件。</summary>
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose, Mask = RevUIMaskMode.ClickBlock)]
-    public sealed class PvpAgentSettingsPanel : RevUIPanel
+    public sealed partial class PvpAgentSettingsPanel : RevUIPanel
     {
         /// <summary>首次AB加载必须异步；迟到回调核对流程，离开PVP后不允许弹出设置。</summary>
         public static void OpenSettings()
@@ -65,6 +65,7 @@ namespace RevGame.Pvp
             RevGame.UI.ButtonFeedback.Attach(transform, "enable", "disable", "back");
             RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             _key.contentType = InputField.ContentType.Password;
+            BuildProfiles();
 #if UNITY_WEBGL && !UNITY_EDITOR
             _keyLabel.text = "API Key（浏览器加密保存）";
             _disclosure.text = "启用后人机对手、落子建议和自动胜率分析\n可调用 DeepSeek 并消耗 API 额度。Key 在当前浏览器加密保存。";
@@ -91,75 +92,47 @@ namespace RevGame.Pvp
         {
             var settings = RevServices.GetRequired<PvpService>().AgentSettings;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            OpenBrowserKey(settings.Key);
-#else
-            _key.SetTextWithoutNotify(settings.Key);
+            OpenBrowserKey("");
 #endif
-            _model.SetTextWithoutNotify(settings.Model);
+            ShowProfile(settings.Profiles.Find(item => item.id == "deepseek") ?? new Agent.AgentProfile());
         }
         /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
         protected override void OnRefreshView()
         {
             var service = RevServices.GetRequired<PvpService>();
-            _state.text = service.AgentStatus;
+            _state.text = _notice ?? service.AgentStatus;
             // 只展示当前授权状态，密钥始终留在原密码控件内。
-            transform.Find("westActive")?.gameObject.SetActive(service.AgentSettings.Enabled);
+            transform.Find("westActive")?.gameObject.SetActive(service.AgentSettings.Enabled && !_custom);
         }
         /// <summary>只在玩家点击授权时从当前输入取 Key，并交给同一个业务入口。</summary>
         [RevButtonClick("enable")]
         private void EnableCloud()
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            string key = ReadBrowserKey();
-#else
-            string key = _key.text;
-#endif
-            ApplyCloudSettings(key, true).Forget();
+            Commit(false).Forget();
         }
-        /// <summary>撤销授权并清空控件，包括浏览器输入中尚未提交的 Key。</summary>
+
+        /// <summary>删除前二次确认。</summary>
         [RevButtonClick("disable")]
         private void DisableCloud()
         {
-            ApplyCloudSettings("", false).Forget();
+            Commit(true).Forget();
         }
 
-        /// <summary>等待服务确认配置，原面板仍在打开时才回写提示和密码控件。</summary>
-        private async RevTask ApplyCloudSettings(string key, bool enable)
-        {
-            var service = RevServices.GetRequired<PvpService>();
-            if (service.AgentStorageBusy)
-            {
-                return;
-            }
-
-            // 同名面板可被缓存复用，保存返回时只能刷新原来的那次打开。
-            var lifetime = CaptureLifetime();
-            var pending = service.ConfigureSavedAgent(key, enable ? _model.text : service.AgentSettings.Model, enable);
-            RefreshView();
-            await pending;
-            if (!lifetime.IsCurrent)
-            {
-                return;
-            }
-
-            if (!enable)
-            {
-#if UNITY_WEBGL && !UNITY_EDITOR
-                RevGame_SetAgentKey("");
-#endif
-                _key.SetTextWithoutNotify("");
-            }
-            RefreshView();
-        }
-        /// <summary>把返回操作交给 CloseSelf，复用对战界面的原有处理。</summary>
+        /// <summary>从配置页返回 DeepSeek 首页，再次返回才关闭。</summary>
         [RevButtonClick("back")]
         private void Back()
         {
+            if (_custom)
+            {
+                ShowProfile(Service.AgentSettings.Profiles.Find(item => item.id == "deepseek") ?? new Agent.AgentProfile());
+                return;
+            }
             CloseSelf();
         }
         /// <summary>关页或退域时销毁网页控件、归还键盘焦点并清除控件里的密码。</summary>
         protected override void OnClose()
         {
+            StopProbe();
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (_browserKeyOpen)
             {

@@ -63,6 +63,21 @@ namespace RevGame.Pvp
         /// <summary>只在 Bootstrap 的开发态分支调用一次。输入Schema限定枚举、坐标与字符串长度，正式包不保留这些入口。</summary>
         public static void Register()
         {
+            RevGM.Register("围棋/代理协议检查", "用固定棋局检查三种自定义协议，无参数，无网络", args => CheckAgentProtocols());
+            RevGM.Register("围棋/代理配置列表", "列出配置序号、协议与当前状态，不输出凭据", args =>
+            {
+                var settings = Service.AgentSettings;
+                var rows = new List<string>();
+                foreach (var item in settings.Profiles)
+                {
+                    rows.Add($"{rows.Count + 1} {item.protocol} {(item == settings.Active ? "使用中" : "已保存")}");
+                }
+                return rows.Count == 0 ? "尚无配置" : string.Join("\\n", rows);
+            });
+            RevGM.Register("围棋/代理用量", "显示当前授权的输入和输出 Token", args =>
+                $"输入 {Service.AgentSettings.InputTokens} 输出 {Service.AgentSettings.OutputTokens}");
+            RevRuntimeAutomation.Register("pvp.agent-protocol-check", "离线检查多模型协议", Empty,
+                _ => Result(true, CheckAgentProtocols()), readOnly: true, owner: Owner);
             RegisterPresentation();
             RegisterRoomSnapshots();
             RegisterUiScale();
@@ -283,6 +298,9 @@ namespace RevGame.Pvp
             _lanGameCheck = null;
             _gameCheckError = string.Empty;
             _gameCheckCancelled = false;
+            RevGM.Unregister("围棋/代理协议检查");
+            RevGM.Unregister("围棋/代理用量");
+            RevGM.Unregister("围棋/代理配置列表");
             RevRuntimeAutomation.UnregisterAllOf(Owner);
         }
 
@@ -633,6 +651,34 @@ namespace RevGame.Pvp
             /// <summary>跟踪诊断用例的接单是否成立。</summary>
             public bool accept;
         }
+        /// <summary>使用临时内存配置和固定回执，不访问玩家授权或改动对局。</summary>
+        private static string CheckAgentProtocols()
+        {
+            var position = Agent.GoAgentPosition.Create(new GoCore(Service.Config.komiHalfPoints), GoSide.Black);
+            string wire = Agent.DeepSeekGoRequest.InspectWireBody(position);
+            string[] protocols = { "Chat", "Responses", "Claude" };
+            string[] replies =
+            {
+                "{\"choices\":[{\"finish_reason\":\"tool_calls\",\"message\":{\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"choose_go_action\",\"arguments\":\"{\\\"actionIndex\\\":0}\"}}]}}]}",
+                "{\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"name\":\"choose_go_action\",\"arguments\":\"{\\\"actionIndex\\\":0}\"}]}",
+                "{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"choose_go_action\",\"input\":{\"actionIndex\":0}}]}"
+            };
+            for (int i = 0; i < protocols.Length; i++)
+            {
+                var profile = new Agent.AgentProfile { id = "fixture", protocol = protocols[i], key = "fixture-only",
+                    url = "https://example.invalid/v1", model = "fixture" };
+                var settings = new Agent.PvpAgentSettings();
+                string body = Agent.AgentWire.Encode(profile, wire, false);
+                if (!settings.Select(new List<Agent.AgentProfile> { profile }, profile.id, out _) ||
+                    body.Contains(profile.key) || body.Contains("\"thinking\"") ||
+                    !position.TryReadAction(Agent.AgentWire.Read(settings, replies[i], false), out _))
+                {
+                    throw new InvalidOperationException(protocols[i] + "协议检查失败");
+                }
+            }
+            return "Chat、Responses、Claude 协议通过";
+        }
+
     }
 }
 #endif

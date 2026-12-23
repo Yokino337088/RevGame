@@ -1,0 +1,184 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEngine.Networking;
+
+namespace RevGame.Pvp.Agent
+{
+    /// <summary>各协议共用候选和工具定义，只转换传输格式。</summary>
+    internal static class AgentWire
+    {
+        /// <summary>从完整地址回推同级模型目录，保留中转站前缀。</summary>
+        internal static string Endpoint(AgentProfile profile, bool models = false)
+        {
+            string path = profile.protocol == "Claude" ? "/messages" :
+                profile.protocol == "Responses" ? "/responses" : "/chat/completions";
+            string root = profile.url.TrimEnd('/');
+            if (root.EndsWith(path, StringComparison.Ordinal))
+            {
+                root = root.Substring(0, root.Length - path.Length);
+            }
+            if (models)
+            {
+                return root + "/models";
+            }
+            return profile.exact ? profile.url : root + path;
+        }
+
+        /// <summary>禁止携带私钥重定向，Claude 原生与网关分别选择鉴权头。</summary>
+        internal static void Authorize(UnityWebRequest request, AgentProfile profile)
+        {
+            request.redirectLimit = 0;
+            if (profile.protocol == "Claude")
+            {
+                request.SetRequestHeader("anthropic-version", "2023-06-01");
+                if (!profile.bearer)
+                {
+                    request.SetRequestHeader("x-api-key", profile.key);
+                    return;
+                }
+            }
+            if (profile.key.Length > 0)
+            {
+                request.SetRequestHeader("Authorization", "Bearer " + profile.key);
+            }
+        }
+
+        /// <summary>分析只要结构化正文，落子按探测结果选择工具或 JSON。</summary>
+        internal static string Encode(AgentProfile profile, string source, bool analysis)
+        {
+            var original = JObject.Parse(source);
+            var messages = (JArray)original["messages"];
+            bool tool = !analysis && profile.mode == "Tool";
+            bool json = profile.mode != "Text" && !tool;
+            if (!analysis && !tool)
+            {
+                messages[1]["content"] = ((string)messages[1]["content"]).Replace(
+                    "调用choose_go_action工具，actionIndex选本次候选的索引。", "actionIndex 只能使用本次候选索引。");
+                string prompt = (string)messages[0]["content"];
+                messages[0]["content"] = prompt.Substring(0, prompt.LastIndexOf("必须且只", StringComparison.Ordinal)) +
+                    "只返回 JSON 对象，格式为 {\"actionIndex\":0}，索引必须为整数。";
+            }
+            var body = new JObject { ["model"] = profile.model };
+            var function = tool ? (JObject)original["tools"][0]["function"] : null;
+            if (profile.protocol == "Responses")
+            {
+                body["input"] = messages;
+                body["store"] = false;
+                body["max_output_tokens"] = 1024;
+                if (tool)
+                {
+                    function["type"] = "function";
+                    body["tools"] = new JArray(function);
+                    body["tool_choice"] = new JObject { ["type"] = "function", ["name"] = "choose_go_action" };
+                    body["parallel_tool_calls"] = false;
+                }
+                else if (json)
+                {
+                    body["text"] = new JObject { ["format"] = original["response_format"] ?? JsonFormat() };
+                }
+            }
+            else if (profile.protocol == "Claude")
+            {
+                body["system"] = messages[0]["content"];
+                body["messages"] = new JArray(messages[1]);
+                body["max_tokens"] = 512;
+                if (tool)
+                {
+                    body["tools"] = new JArray(new JObject { ["name"] = function["name"],
+                        ["description"] = function["description"], ["input_schema"] = function["parameters"] });
+                    body["tool_choice"] = new JObject { ["type"] = "tool", ["name"] = "choose_go_action",
+                        ["disable_parallel_tool_use"] = true };
+                }
+            }
+            else
+            {
+                body["messages"] = messages;
+                if (new Uri(profile.url).Host == "api.openai.com")
+                {
+                    body["max_completion_tokens"] = 1024;
+                    body["store"] = false;
+                }
+                else
+                {
+                    body["max_tokens"] = 512;
+                }
+                if (tool)
+                {
+                    body["tools"] = original["tools"];
+                    body["tool_choice"] = original["tool_choice"];
+                }
+                else if (json)
+                {
+                    body["response_format"] = JsonFormat();
+                }
+            }
+            return body.ToString(Formatting.None);
+        }
+
+        /// <summary>不同请求各自拥有格式节点。</summary>
+        private static JObject JsonFormat()
+        {
+            return new JObject { ["type"] = "json_object" };
+        }
+
+        /// <summary>只取单一完整输出，绝不把推理段、拒绝或截断当作动作。</summary>
+        internal static string Read(PvpAgentSettings settings, string raw, bool analysis)
+        {
+            var reply = JObject.Parse(raw);
+            var usage = reply["usage"];
+            settings.InputTokens += (long?)(usage?["input_tokens"] ?? usage?["prompt_tokens"]) ?? 0;
+            settings.OutputTokens += (long?)(usage?["output_tokens"] ?? usage?["completion_tokens"]) ?? 0;
+            bool tool = !analysis && settings.Active.mode == "Tool";
+            JToken args = null;
+            if (settings.Active.protocol == "Claude" && (string)reply["stop_reason"] == (tool ? "tool_use" : "end_turn"))
+            {
+                var block = reply["content"].Single(item => (string)item["type"] == (tool ? "tool_use" : "text"));
+                args = tool ? FunctionArgs(block, "input") : block["text"];
+            }
+            else if (settings.Active.protocol == "Responses" && (string)reply["status"] == "completed")
+            {
+                var output = reply["output"].Single(item => (string)item["type"] == (tool ? "function_call" : "message"));
+                args = tool ? FunctionArgs(output, "arguments") : output["content"].Single(item => (string)item["type"] == "output_text")["text"];
+            }
+            else if (settings.Active.protocol == "Chat" || settings.Active.protocol == "DeepSeek")
+            {
+                var choice = reply["choices"].Single();
+                if ((string)choice["finish_reason"] == (tool ? "tool_calls" : "stop"))
+                {
+                    var message = choice["message"];
+                    if (!tool)
+                    {
+                        args = message["content"];
+                    }
+                    else
+                    {
+                        var call = message["tool_calls"].Single();
+                        if ((string)call["type"] == "function")
+                        {
+                            args = FunctionArgs(call["function"], "arguments");
+                        }
+                    }
+                }
+            }
+            if (args == null || args.Type == JTokenType.Null)
+            {
+                throw new GoAgentRequestException("模型输出不完整");
+            }
+            string result = args.Type == JTokenType.String ? (string)args : args.ToString(Formatting.None);
+            if (!analysis && !System.Text.RegularExpressions.Regex.IsMatch(result,
+                "^\\s*\\{\\s*\"actionIndex\"\\s*:\\s*(0|[1-9][0-9]*)\\s*\\}\\s*$"))
+            {
+                throw new GoAgentRequestException("模型必须只返回动作索引");
+            }
+            return result;
+        }
+
+        /// <summary>拒绝其他工具名，参数仍由棋局校验。</summary>
+        private static JToken FunctionArgs(JToken call, string field)
+        {
+            return (string)call["name"] == "choose_go_action" ? call[field] : null;
+        }
+    }
+}

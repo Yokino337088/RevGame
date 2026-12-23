@@ -42,6 +42,10 @@ namespace RevGame.Pvp.Agent
 
             /// <summary>玩家是否授权使用云端。</summary>
             public bool enabled;
+            // 第二版保存全部配置和当前标识，旧记录仍按单个 DeepSeek 恢复。
+            public AgentProfile[] profiles;
+            // 当前授权对应的配置标识。
+            public string active;
         }
 
         /// <summary>将已经验证的授权写入指定槽，只有平台持久化完成才返回。</summary>
@@ -114,7 +118,13 @@ namespace RevGame.Pvp.Agent
         /// <summary>把授权编码成供加密使用的 JSON，避免把平台细节写入业务格式。</summary>
         private static string Encode(PvpAgentSettings settings)
         {
-            return JsonUtility.ToJson(new Record { key = settings.Key, model = settings.Model, enabled = settings.Enabled });
+            string json = JsonUtility.ToJson(new Record { version = 2, active = settings.Active.id,
+                profiles = settings.Profiles.ToArray(), enabled = settings.Enabled });
+            if (Encoding.UTF8.GetByteCount(json) > RecordSizeLimit)
+            {
+                throw new InvalidOperationException("配置过多，请先删除未使用的模型");
+            }
+            return json;
         }
 
         /// <summary>验证解密后的版本、模型和授权，再创建可供业务使用的设置。</summary>
@@ -127,6 +137,11 @@ namespace RevGame.Pvp.Agent
 
             var settings = new PvpAgentSettings();
             Record record = JsonUtility.FromJson<Record>(json);
+            if (record != null && record.version == 2 && record.enabled && record.profiles != null &&
+                settings.Select(new System.Collections.Generic.List<AgentProfile>(record.profiles), record.active, out _))
+            {
+                return settings;
+            }
             if (record == null || record.version != 1 || !settings.TrySet(record.key, record.model, record.enabled, out _))
             {
                 throw new InvalidOperationException("Agent 配置格式无效");

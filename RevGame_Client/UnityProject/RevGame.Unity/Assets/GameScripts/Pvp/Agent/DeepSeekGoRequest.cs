@@ -130,28 +130,6 @@ namespace RevGame.Pvp.Agent
             /// <summary>保存函数，供 AI 对战接入读取。</summary>
             public FunctionName function = new FunctionName();
         }
-        /// <summary>集中处理工具函数，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class ToolFunction
-        {
-            /// <summary>保存名称，供 AI 对战接入读取；保存参数，供 AI 对战接入读取。</summary>
-            public string name, arguments;
-        }
-        /// <summary>集中处理工具调用，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class ToolCall
-        {
-            /// <summary>记录工具调用采用的分类，供后续分支选择。</summary>
-            public string type;
-            /// <summary>保存函数，供 AI 对战接入读取。</summary>
-            public ToolFunction function;
-        }
-        /// <summary>集中处理回执消息，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class ReplyMessage
-        {
-            /// <summary>保存内容，供 AI 对战接入读取。</summary>
-            public string content;
-            /// <summary>保存工具调用的一组值，由 AI 对战接入按索引使用。</summary>
-            public ToolCall[] tool_calls;
-        }
         /// <summary>集中处理思考中，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Thinking
         {
@@ -196,20 +174,6 @@ namespace RevGame.Pvp.Agent
             /// <summary>保存上限令牌，供 AI 对战接入读取。</summary>
             public int max_tokens = 160;
         }
-        /// <summary>集中处理选项，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class Choice
-        {
-            /// <summary>保存消息，供 AI 对战接入读取。</summary>
-            public ReplyMessage message;
-            /// <summary>保存完成原因，供 AI 对战接入读取。</summary>
-            public string finish_reason;
-        }
-        /// <summary>集中处理回执，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class Reply
-        {
-            /// <summary>保存选项的一组值，由 AI 对战接入按索引使用。</summary>
-            public Choice[] choices;
-        }
         /// <summary>判断此刻是否处于已完成状态。</summary>
         public bool IsDone => _request != null && _request.isDone;
 
@@ -237,6 +201,8 @@ namespace RevGame.Pvp.Agent
 
         /// <summary>跟踪 AI 对战接入的分析是否成立。</summary>
         private bool _analysis;
+        // 请求固定使用发起时的配置，统计也归属同一授权。
+        private PvpAgentSettings _settings;
 
         /// <summary>发送当前 AI 对战接入。</summary>
         private static IGoAgentRequest Send(PvpAgentSettings settings, string serialized, string schema, bool analysis)
@@ -245,17 +211,22 @@ namespace RevGame.Pvp.Agent
             {
                 throw new InvalidOperationException("尚未授权云端调用");
             }
-            var result = new DeepSeekGoRequest { _schemaJson = schema, _analysis = analysis };
+            var result = new DeepSeekGoRequest { _settings = settings, _schemaJson = schema, _analysis = analysis };
             try
             {
                 string url = analysis ? "https://api.deepseek.com/chat/completions" : "https://api.deepseek.com/beta/chat/completions";
+                if (settings.Active.protocol != "DeepSeek")
+                {
+                    serialized = AgentWire.Encode(settings.Active, serialized, analysis);
+                    url = AgentWire.Endpoint(settings.Active);
+                }
                 result._request = new UnityWebRequest(url, "POST");
                 result._request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(serialized));
                 result._request.downloadHandler = new DownloadHandlerBuffer();
-                result._request.timeout = analysis ? 12 : RequestTimeoutSeconds;
+                result._request.timeout = Math.Min(settings.Active.timeout, analysis ? 12 : RequestTimeoutSeconds);
                 result._request.redirectLimit = 0;
                 result._request.SetRequestHeader("Content-Type", "application/json");
-                result._request.SetRequestHeader("Authorization", "Bearer " + settings.Key);
+                AgentWire.Authorize(result._request, settings.Active);
                 result._request.SendWebRequest();
                 return result;
             }
@@ -308,27 +279,19 @@ namespace RevGame.Pvp.Agent
             if (!IsDone || _request.result != UnityWebRequest.Result.Success)
             {
                 string kind = _request == null ? "已取消" : _request.responseCode == 401 || _request.responseCode == 403 ? "认证失败" :
+                    _request.responseCode == 404 ? "接口或模型不存在" :
                     _request.responseCode == 402 ? "余额不足" : _request.responseCode == 429 ? "供应商限流" :
                     _request.responseCode >= 500 ? "供应商服务错误" : _request.responseCode >= 400 ? "请求参数错误" : NetworkFailure(_request.error);
                 throw new GoAgentRequestException(kind);
             }
-            Reply reply = JsonUtility.FromJson<Reply>(_request.downloadHandler.text);
-            string finish = _analysis ? "stop" : "tool_calls";
-            if (reply?.choices == null || reply.choices.Length != 1 || reply.choices[0]?.finish_reason != finish)
+            try
             {
-                throw new GoAgentRequestException("响应截断或格式不完整");
+                return AgentWire.Read(_settings, _request.downloadHandler.text, _analysis);
             }
-            if (_analysis)
+            catch (Exception)
             {
-                return reply.choices[0].message?.content;
+                throw new GoAgentRequestException("模型响应不完整或格式不匹配");
             }
-            ToolCall[] calls = reply.choices[0].message?.tool_calls;
-            if (calls == null || calls.Length != 1 || calls[0].type != "function" || calls[0].function?.name != "choose_go_action")
-            {
-                throw new GoAgentRequestException("模型没有返回唯一的选择动作工具");
-            }
-            // 工具不会自行执行。参数仍交给候选校验和统一SubmitActor，严格Schema不替代本地权限/规则。
-            return calls[0].function.arguments;
         }
 
         /// <summary>底层异常只映射到白名单分类，不把响应正文或认证标头带进日志。</summary>

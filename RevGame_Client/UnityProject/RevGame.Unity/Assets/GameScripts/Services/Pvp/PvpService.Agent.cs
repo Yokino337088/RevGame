@@ -12,6 +12,7 @@ namespace RevGame.Pvp
         public PvpAgentSettings AgentSettings
         {
             get;
+            private set;
         } = new PvpAgentSettings();
         /// <summary>跟踪对战会话的 AI 助手控制 HumanSeat 是否成立。</summary>
         public bool AgentControlsHumanSeat
@@ -132,7 +133,15 @@ namespace RevGame.Pvp
                 AgentStatus = reason;
                 return false;
             }
+            return ApplyAgent(AgentSettings);
+        }
+
+        /// <summary>取消旧授权的落子、建议与分析后再切换服务。</summary>
+        private bool ApplyAgent(PvpAgentSettings settings)
+        {
             CancelAgent();
+            AgentSettings = settings;
+            bool enabled = settings.Enabled;
             ClearAnalysis();
             _consecutiveFailures = 0;
             _cooldownUntil = 0;
@@ -162,6 +171,27 @@ namespace RevGame.Pvp
                 AgentStatus = reason;
                 return false;
             }
+            if (enabled)
+            {
+                var profiles = AgentSettings.Profiles.FindAll(item => item.id != "deepseek");
+                profiles.Insert(0, candidate.Active);
+                if (!candidate.Select(profiles, "deepseek", out reason))
+                {
+                    AgentStatus = reason;
+                    return false;
+                }
+            }
+            return await SaveProfiles(candidate);
+        }
+
+        /// <summary>持久化成功后切换整份配置，同时取消旧棋局请求。</summary>
+        internal async RevTask<bool> SaveProfiles(PvpAgentSettings candidate)
+        {
+            if (AgentStorageBusy)
+            {
+                return false;
+            }
+            bool enabled = candidate.Ready;
             AgentStorageBusy = true;
             try
             {
@@ -169,7 +199,7 @@ namespace RevGame.Pvp
                 {
                     AgentStatus = "正在加密保存 Key";
                     await PvpAgentSettingsStore.Save(candidate);
-                    ConfigureAgent(candidate.Key, candidate.Model, true);
+                    ApplyAgent(candidate);
                     AgentStatus = "Key 已加密保存，下次打开自动恢复";
                 }
                 else
@@ -202,7 +232,7 @@ namespace RevGame.Pvp
             try
             {
                 PvpAgentSettings restored = await PvpAgentSettingsStore.Load();
-                ConfigureAgent(restored.Key, restored.Model, restored.Enabled);
+                ApplyAgent(restored);
                 if (restored.Ready)
                 {
                     AgentStatus = "已恢复本地加密的 Agent 配置";

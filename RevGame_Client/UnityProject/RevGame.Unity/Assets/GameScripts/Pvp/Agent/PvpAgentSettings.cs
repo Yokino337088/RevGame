@@ -1,8 +1,106 @@
+using System;
+using System.Collections.Generic;
+
 namespace RevGame.Pvp.Agent
 {
+    /// <summary>保存协议和端点，不从模型名称猜测供应商。</summary>
+    [Serializable]
+    internal sealed class AgentProfile
+    {
+        // 稳定标识供将来黑白两方独立选择。
+        public string id = "deepseek";
+        // 协议决定请求体和默认鉴权。
+        public string protocol = "DeepSeek";
+        // 基址或完整接口地址。
+        public string url = "https://api.deepseek.com";
+        // 只随整份配置加密写入。
+        public string key = "";
+        // 保留服务商要求的原始模型名。
+        public string model = "deepseek-flash";
+        // 连接检测成功后保存实际使用的格式。
+        public string mode = "Tool";
+        // 兼容使用 Bearer 的 Claude 网关。
+        public bool bearer = false;
+        // 手动指定完整地址时跳过路径拼接。
+        public bool exact = false;
+        // 限制单次请求时间，棋钟另行约束。
+        public int timeout = 65;
+
+        /// <summary>编辑副本，取消时不影响已授权的配置。</summary>
+        internal AgentProfile Copy()
+        {
+            return (AgentProfile)MemberwiseClone();
+        }
+
+        // 仅允许本机模型省略密钥。
+        internal bool Local => Uri.TryCreate(url, UriKind.Absolute, out var target) && target.IsLoopback;
+
+        /// <summary>公网只接受 HTTPS，本机回环可用 HTTP。</summary>
+        internal bool ValidAddress()
+        {
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.UserInfo.Length == 0 &&
+                uri.Fragment.Length == 0 && uri.Query.Length == 0 && !url.Contains("\\") &&
+                (uri.Scheme == "https" || uri.Scheme == "http" && uri.IsLoopback) &&
+                (id == "deepseek" ? protocol == "DeepSeek" && url == "https://api.deepseek.com" && !exact :
+                    protocol == "Chat" || protocol == "Responses" || protocol == "Claude");
+        }
+    }
+
     /// <summary>运行时配置。持久化由独立存储类按平台写入本地，联机服务器无需持有 Key。</summary>
     public sealed class PvpAgentSettings
     {
+        // 当前配置及同一加密槽内的可切换配置。
+        internal AgentProfile Active { get; private set; } = new AgentProfile();
+        // 只在候选配置验证通过后替换列表。
+        internal List<AgentProfile> Profiles { get; private set; } = new List<AgentProfile>();
+        // 统计供应商实际返回的用量。
+        internal long InputTokens { get; set; }
+        // 输出用量包括供应商计入的推理消耗。
+        internal long OutputTokens { get; set; }
+
+        /// <summary>预留按棋色绑定配置，空标识沿用当前授权。</summary>
+        internal AgentProfile ResolveSeat(bool black, string blackId = null, string whiteId = null)
+        {
+            string id = black ? blackId : whiteId;
+            return string.IsNullOrEmpty(id) ? Active : Profiles.Find(item => item.id == id);
+        }
+
+        /// <summary>在独立快照中校验全部记录，防止恢复错误端点或重复标识。</summary>
+        internal bool Select(List<AgentProfile> profiles, string id, out string reason)
+        {
+            reason = "请检查模型、地址和密钥";
+            var ids = new HashSet<string>();
+            foreach (var item in profiles)
+            {
+                if (item == null || string.IsNullOrEmpty(item.id) || !ids.Add(item.id) || !item.ValidAddress() ||
+                    item.timeout < 1 || item.timeout > 120 || (item.mode != "Tool" && item.mode != "JSON" && item.mode != "Text") ||
+                    !ValidFields(item))
+                {
+                    return false;
+                }
+            }
+            var current = profiles.Find(item => item.id == id);
+            if (current == null)
+            {
+                return false;
+            }
+            Key = current.key;
+            Model = current.model;
+            Enabled = true;
+            reason = "";
+            Profiles = profiles;
+            Active = current;
+            return true;
+        }
+
+        /// <summary>同一校验覆盖表单和解密恢复，密钥不可包含控制字符。</summary>
+        private static bool ValidFields(AgentProfile item)
+        {
+            return item.key != null && item.key.Length <= 512 && (item.Local || !string.IsNullOrWhiteSpace(item.key)) &&
+                !string.IsNullOrWhiteSpace(item.model) && item.model.Length <= 128 &&
+                !Array.Exists(item.key.ToCharArray(), char.IsControl) && !Array.Exists(item.model.ToCharArray(), char.IsControl);
+        }
+
         /// <summary>读取当前键，由所属对象在状态变化时更新。</summary>
         public string Key
         {
@@ -22,7 +120,7 @@ namespace RevGame.Pvp.Agent
             private set;
         }
         /// <summary>AI 对战接入读取的就绪，由当前实例提供。</summary>
-        public bool Ready => Enabled && !string.IsNullOrWhiteSpace(Key) && !string.IsNullOrWhiteSpace(Model);
+        public bool Ready => Enabled && (Active.Local || !string.IsNullOrWhiteSpace(Key)) && !string.IsNullOrWhiteSpace(Model);
 
         /// <summary>尝试设置当前 AI 对战接入，并通过输出参数带回本次判断所需的结果。</summary>
         public bool TrySet(string key, string model, bool enabled, out string reason)
@@ -39,6 +137,12 @@ namespace RevGame.Pvp.Agent
             {
                 reason = "启用前请填写Key与模型";
                 return false;
+            }
+            Active = new AgentProfile { key = key, model = model };
+            Profiles = new List<AgentProfile>();
+            if (enabled)
+            {
+                Profiles.Add(Active);
             }
             Key = key;
             Model = model;
