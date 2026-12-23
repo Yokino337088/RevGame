@@ -1,6 +1,7 @@
 """检查 Unity 项目的本次改动。工作区、暂存区和 CI 分别读取对应的 Git 快照。"""
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -360,6 +361,21 @@ def check_play_drivers(snapshot, changes):
             yield Diagnostic(after, "REV130", "Play 测试使用 RevMCP 发现、调用和断言，不直接拼运行时 HTTP。")
 
 
+def check_font_pair(snapshot, assets, changes):
+    """从同一 Git 视图核对字库和制作清单，防止本机未暂存的清单掩盖漏交。"""
+    font = f"{assets}/GameRes/Fonts/CJK/NotoSansCJKsc-Bold.otf"
+    manifest = "RevGame_Client/美术/第三方素材/字体/字体精简清单.json"
+    if not any(path in (font, manifest) for pair in changes for path in pair):
+        return
+    for path in (font, manifest):
+        if path not in snapshot.files:
+            yield Diagnostic(path, "REV131", "运行时字库与制作清单必须配套提交。")
+            return
+    expected = json.loads(snapshot.read(manifest).decode("utf-8-sig"))["outputSha256"]
+    if hashlib.sha256(snapshot.read(font)).hexdigest() != expected:
+        yield Diagnostic(manifest, "REV131", "字库摘要不一致，请同时暂存同一批生成的 OTF 和字体精简清单。")
+
+
 def main():
     """统一给终端、Git hook 与 CI 返回可定位的诊断和退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -392,6 +408,7 @@ def main():
         errors.update(Diagnostic(*finding) for finding in inspect_layout(snapshot, project.as_posix(), changes))
         errors.update(check_code(snapshot, policy, assets, changes))
         errors.update(check_play_drivers(snapshot, changes))
+        errors.update(check_font_pair(snapshot, assets, changes))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"无法完成规范检查：{exc}", file=sys.stderr)
         return 2
