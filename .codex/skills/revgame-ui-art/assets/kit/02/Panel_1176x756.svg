@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1176" height="756" viewBox="0 0 1176 756">
+<defs>
+<linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#fffff9" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#fffbee" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<rect x="6" y="11" width="1164" height="745" rx="45" fill="#113c39" stroke="none" stroke-width="1" opacity="0.1"/>
+<rect x="3" y="6" width="1170" height="746" rx="45" fill="#2e695c" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="3" y="2" width="1170" height="745" rx="45" fill="url(#light)" stroke="#478879" stroke-width="3" opacity="1"/>
+<rect x="12" y="11" width="1152" height="727" rx="38" fill="none" stroke="#ddba7a" stroke-width="2" opacity="1"/>
+<path d="M40 744Q140 672 280 744Q355 713 487 744M876 744Q1004 662 1136 744" fill="#a6cba5" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="0" opacity="0.24"/>
+<path d="M54 9L1122 9" fill="none" stroke="#fffffa" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" opacity="0.82"/>
+</svg>

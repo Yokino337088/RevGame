@@ -24,7 +24,7 @@ def inventory(folder):
     """按入库路径读取当前文件，排除项目专属入口和未入库的构建缓存。"""
     result = {}
     for name in git(folder, "ls-files", "-z", "--", ".").split("\0"):
-        if not name or "/" not in name or name.startswith("revgame-development/"):
+        if not name or "/" not in name or name.startswith(("revgame-development/", "revgame-ui-art/")):
             continue
         data = (folder / name).read_bytes()
         if b"\0" not in data:

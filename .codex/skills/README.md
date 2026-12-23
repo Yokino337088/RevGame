@@ -1,6 +1,6 @@
 # RevGame 项目技能与 Revolution 通用技能
 
-按[任务分级](revolution-workflow/SKILL.md#按任务分级)选范围。项目最高门禁由根 AGENTS.md 维护。共享技能跟随 Revolution 插件的可移植导出，项目规则放在 revgame-development。新增例外在 [差异清单](revolution.overrides.json) 逐个说明。保留本项目的专用约束，合并通用变更时检查例外文件的实际 diff。
+按[任务分级](revolution-workflow/SKILL.md#按任务分级)选范围。项目最高门禁由根 AGENTS.md 维护。共享技能跟随 Revolution 插件的可移植导出，项目规则放在 revgame-development。项目专属 [晨光棋院 UI 素材](revgame-ui-art/SKILL.md) 与 Revolution 仓库 Plugin/revgame/skills/revgame-ui-art 同步维护，独立于共享技能基线。新增例外在 [差异清单](revolution.overrides.json) 逐个说明。保留本项目的专用约束，合并通用变更时检查例外文件的实际 diff。
 
 同步时先在框架主仓库完成插件导出、检查和提交。使用 Python 3.10 以上版本。在项目共享基线未变且技能区未暂存时运行 `python tools/check_skill_sync.py --source ../RevolutionFramework --sync`。只更新通用文件，删除、改名和项目专属差异手工核对。暂存新增文件和路径变更，保证工作区与待交付内容一致。在项目根运行以下命令，源仓库位置可替换。第一条只读，确认每个差异的来源并审查两个版本后才运行第二条，随本次变动提交版本基线 `revolution.lock.json`。
 

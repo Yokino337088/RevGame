@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="74" viewBox="0 0 100 74">
+<defs>
+<linearGradient id="whale" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0.000" stop-color="#659fd8" stop-opacity="1"/>
+<stop offset="0.500" stop-color="#3372ab" stop-opacity="1"/>
+<stop offset="1.000" stop-color="#235281" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<g transform="translate(46 45) rotate(-15) scale(0.225)" opacity="1" >
+<path d="M-155-12Q-124-106-8-44Q69 1 105-42Q117-60 115-73Q63-80 68-133Q99-136 130-105Q140-146 187-145Q193-88 140-69Q160 7 84 53Q-7 99-96 49Q-147 21-155-12Z" fill="url(#whale)" stroke="#184b70" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" opacity="1"/>
+<path d="M-151-10Q-90 6-52 4Q52 45 112-6Q77 69-18 68Q-122 58-151-10Z" fill="#def4ed" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<path d="M-149-9Q-113 8-88 5M-122 12Q-91 42-47 45M-108 15Q-58 49-1 48M-71 59Q-40 64-16 62" fill="none" stroke="#71b8c3" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" opacity="1"/>
+<path d="M-25 11Q-8 83 56 92Q77 59 45 19" fill="url(#whale)" stroke="#25557f" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" opacity="1"/>
+<path d="M-120-38Q-90-72-37-51M76-126Q99-119 113-96" fill="none" stroke="#b6e2ee" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" opacity="1"/>
+<ellipse cx="-92" cy="-14" rx="7" ry="7" fill="#123f3d" stroke="none" stroke-width="1" opacity="1"/>
+<ellipse cx="-94" cy="-17" rx="2.5" ry="2.5" fill="white" stroke="none" stroke-width="1" opacity="1"/>
+<path d="M-63-34L-9-17L34-23L58-5L89-14" fill="none" stroke="#b5e4f4" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.5" opacity="1"/>
+<g transform="translate(-63 -34) rotate(0) scale(0.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(-9 -17) rotate(0) scale(0.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(34 -23) rotate(0) scale(0.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(58 -5) rotate(0) scale(0.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<g transform="translate(89 -14) rotate(0) scale(0.7)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#fff9df" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+<path d="M-54-61Q-80-130-109-81Q-94-102-54-61M-55-61Q-38-134-17-99Q-40-105-55-61" fill="#53bcd8" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+<ellipse cx="-108" cy="-72" rx="5" ry="5" fill="#67c8de" stroke="none" stroke-width="1" opacity="1"/>
+<ellipse cx="-9" cy="-94" rx="4" ry="4" fill="#67c8de" stroke="none" stroke-width="1" opacity="1"/>
+</g>
+</svg>

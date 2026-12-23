@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晨光棋院 · 矢量参考册</title>
+<style>
+*{box-sizing:border-box}body{background:#eef5ed;color:#123f3d;margin:0 auto;max-width:1520px;padding:3vw;font:16px/1.55 "Microsoft YaHei",sans-serif}
+h1{margin:0}header{border-bottom:2px solid #ddba7a;padding-bottom:16px}
+nav{position:sticky;top:0;background:#eef5edf5;padding:12px 0;display:flex;gap:12px;flex-wrap:wrap}
+a{color:#156e60;text-underline-offset:4px}input,select{padding:10px 16px;border:2px solid #82b3a1;border-radius:16px;background:#fffff9;color:inherit;font:inherit}
+section{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+#pages{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))}
+article{background:#fffef4;border:1px solid #bd9763;box-shadow:0 3px #d4dcc5;border-radius:20px;padding:14px;overflow-wrap:anywhere}
+img{display:block;width:100%;height:134px;object-fit:contain;margin-bottom:8px;border-radius:10px;background:var(--ground,#dcece2)}
+#pages img{height:clamp(180px,20vw,340px)}article a{margin-right:12px}small{display:block;color:#536d64}
+</style>
+<header><h1>晨光棋院 · 矢量参考册</h1>点图查看原尺寸。整页用于对照构图，切图按角色和状态配套选取。</header>
+<h2>整页设计与控件拼版</h2><section id="pages"></section>
+<h2>素材库</h2>
+<nav><input id="search" placeholder="搜索名称或模块" aria-label="搜索名称或模块">
+<select id="family" aria-label="模块"><option value="">全部模块</option></select>
+<select id="ground" aria-label="预览底色"><option value="#dcece2">浅绿底</option><option value="#123f3d">深青底</option><option value="#fff">白底</option></select></nav>
+<section id="pieces"></section>
+<script>
+const kit = {"02": ["Base_danger", "Base_dangerPressed", "Base_disabled", "Base_green", "Base_greenPressed", "Base_vanilla", "Base_vanillaPressed", "Button_disabled_366", "Button_green_366", "Button_vanilla_210", "Decor_Border", "Decor_Go", "Decor_Rule", "Decor_Star", "Decor_Whale", "Field_506", "Field_768", "Field_768_active", "Heading_Menu", "Heading_Server", "Icon_agent", "Icon_back", "Icon_board", "Icon_check", "Icon_host", "Icon_key", "Icon_link", "Icon_lock", "Icon_mail", "Icon_match", "Icon_matchOn", "Icon_replay", "Icon_search", "Icon_shield", "Icon_swap", "Icon_trash", "Icon_tutorial", "Icon_user", "Icon_warning", "Icon_wifi", "Mode_Bot", "Mode_Bot_Press", "Mode_LAN", "Mode_LAN_Press", "Panel_1176x756", "Peer_Busy", "Peer_Ready", "Switch_off", "Switch_on"], "07": ["DuelReplayClose", "DuelReplayHeading", "DuelReplayRow"], "08": ["Btn_Replay", "Btn_Replay_Down", "Btn_Secondary", "Btn_Secondary_Down", "Result_Divider", "Result_Panel", "Score_Normal", "Score_Winner", "Stone_Black", "Stone_White"], "09": ["JourneyAdvance", "JourneyBook", "JourneyCard", "JourneyName"], "10": ["MatchInvite", "MatchScore"], "11": ["DuelButton", "DuelHudIvory", "DuelHudJade", "DuelTitleLine", "EnergyFrame", "HealthFrame", "Jump", "MeterFill", "PvpDuelChallenge", "StickBase", "StickKnob"], "12": ["JadeHudFill", "JadeHudPlate", "JadeHudTrack", "LoadingProgressFill", "LoadingProgressTrack"], "14": ["Event", "Notice", "Prepare", "Score"], "15": ["Banner", "Boon", "Boss", "GmCard", "GmClose", "GmEntry", "GmExecute", "GmRow", "GmWell"], "16": ["Bubble", "Panel", "Primary", "Secondary", "Status", "Toast"], "18": ["BookHeading", "BookNotice", "Bookmark", "Flourish", "FoldLight", "FoldShadow", "Lily", "Next", "Next_Disabled", "Next_Pressed", "OpenBook", "PageCurl", "Primary", "Primary_Pressed", "SpineShade", "Sprig"], "agent": ["ActiveBar", "Button_agent_300", "CompactCard", "Dropdown_cream_3", "Dropdown_row", "Dropdown_selected", "MatchDrawer", "MatchRow", "MatchTick", "bridge", "whale"], "endless": ["Entry_Best", "Entry_Start", "Entry_Start_Pressed", "Entry_Summary", "Fill", "Level", "Pause", "Pause_Continue", "Pause_Continue_Pressed", "Pause_Finish", "Pause_Finish_Pressed", "Pause_Pressed", "Pause_Summary", "Status", "Track", "Tutorial"], "cloud": ["EndlessExperienceFill", "EndlessExperienceStone", "EndlessExperienceTrack", "LoadingProgressFill", "LoadingProgressStone", "LoadingProgressTrack"]};
+const labels = {"02":"晨光棋院基础","07":"决斗回放","08":"晨岚结算","09":"远征剧情","10":"邀请与计分","11":"决斗与摇杆","12":"加载与战斗","14":"远征暖褐","15":"无尽与 GM","16":"通用与性能","18":"晨露书阁",agent:"模型库",endless:"无尽模式",cloud:"云外落子"};
+const layouts = {menu:"玩家对战",server:"服务器表单",models:"模型库",result:"晨岚结算",book:"晨露书阁装帧",common:"通用控件",warm:"无尽暖褐",gm:"GM 面板"};
+const byId = id => document.getElementById(id);
+function card(title, png, svg, detail) {
+  const item = document.createElement("article");
+  item.innerHTML = `<a href="${png}"><img loading="lazy" alt="${title}" src="${png}"></a><b>${title}</b><small>${detail}</small>`;
+  for (const [url,label] of [[svg,"SVG"],[png,"PNG"]]) {
+    if (url) item.append(Object.assign(document.createElement("a"), {href:url,textContent:label}));
+  }
+  return item;
+}
+for (const [key,title] of Object.entries(layouts)) {
+  byId("pages").append(card(title,"previews/"+key+".png","templates/"+key+".svg",key));
+}
+for (const [group,names] of Object.entries(kit)) {
+  byId("family").add(new Option(labels[group],group));
+  for (const name of names) {
+    const cloud = group === "cloud";
+    const item = card(name,(cloud?"cloud/":"png/"+group+"/")+name+".png",cloud?null:"kit/"+group+"/"+name+".svg",labels[group]);
+    item.dataset.group = group;
+    byId("pieces").append(item);
+  }
+}
+function filter() {
+  for (const item of byId("pieces").children) {
+    item.hidden = (byId("family").value && item.dataset.group !== byId("family").value) ||
+      !item.textContent.toLowerCase().includes(byId("search").value.trim().toLowerCase());
+  }
+}
+byId("search").oninput = filter;
+byId("family").onchange = filter;
+byId("ground").onchange = event => document.body.style.setProperty("--ground",event.target.value);
+</script></html>

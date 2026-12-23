@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="72" height="72" viewBox="0 0 72 72">
+<defs>
+</defs>
+<g transform="translate(36 36) rotate(0) scale(1)" opacity="1" >
+<path d="M0-12Q-12-21-24-17V16Q-10 12 0 20Q14 12 24 16V-17Q12-21 0-12V19" fill="none" stroke="#156e60" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" opacity="1"/>
+<g transform="translate(12 -3) rotate(0) scale(0.9)" opacity="1" >
+<path d="M0-10Q1.2-1.4 8 0Q1.3 1.4 0 10Q-1.3 1.4-8 0Q-1.2-1.4 0-10Z" fill="#b57736" stroke="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1" opacity="1"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,6 @@
+interface:
+  display_name: "RevGame · 晨光棋院 UI 素材"
+  short_description: "从项目矢量模板绘制整页评审稿，拍板后拆分 SVG 并烘焙透明 PNG"
+  default_prompt: "请用 $revgame-ui-art 按当前页面的同类原稿制作 UI 素材，先给我整页设计稿拍板。"
+policy:
+  allow_implicit_invocation: true
