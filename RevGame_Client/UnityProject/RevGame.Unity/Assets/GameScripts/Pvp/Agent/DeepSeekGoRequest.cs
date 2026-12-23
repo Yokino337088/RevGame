@@ -50,8 +50,10 @@ namespace RevGame.Pvp.Agent
         // 通信保护参数是工程上限，不是对局规则；实际超时胜负始终由原有GoClock决定。
         private const int RequestTimeoutSeconds = 65;
         // 明确计分目标和可执行动作，让不同模型独立形成自己的行棋策略。
-        private const string SystemPrompt =
-            "限时九路围棋，独立决定最优着。速判提救、对手最强应手、扩张及全局面积，顺序与优劣无关。选棋面或扩张表中的整数索引，避免过早停手。精简思考，优先及时落子。" +
+        internal const string DecisionGoal =
+            "限时九路围棋，独立决定最优着。速判提救、对手最强应手、扩张及全局面积，顺序与优劣无关。选棋面或扩张表中的整数索引，避免过早停手。精简思考，优先及时落子。";
+        // 严格工具与普通 JSON 分开声明，不依赖中文提示词截断。
+        private const string SystemPrompt = DecisionGoal +
             "必须且只调用一次choose_go_action，传入整数actionIndex；不要输出分析、坐标或其他文字。";
         /// <summary>集中处理消息，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Message
@@ -200,7 +202,9 @@ namespace RevGame.Pvp.Agent
                     url = AgentWire.Endpoint(settings.Active);
                 }
                 result._request = new UnityWebRequest(url, "POST");
-                result._request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(serialized));
+                byte[] bytes = Encoding.UTF8.GetBytes(serialized);
+                settings.RequestBytes = bytes.Length;
+                result._request.uploadHandler = new UploadHandlerRaw(bytes);
                 result._request.downloadHandler = new DownloadHandlerBuffer();
                 result._request.timeout = Math.Min(settings.Active.timeout, analysis ? 12 : RequestTimeoutSeconds);
                 result._request.redirectLimit = 0;

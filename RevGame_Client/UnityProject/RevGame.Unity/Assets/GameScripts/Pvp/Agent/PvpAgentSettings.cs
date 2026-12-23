@@ -57,6 +57,10 @@ namespace RevGame.Pvp.Agent
         internal List<AgentProfile> Profiles { get; private set; } = new List<AgentProfile>();
         // 统计供应商实际返回的用量。
         internal long InputTokens { get; set; }
+        // 缓存命中属于输入总量的子集，不能重复累加。
+        internal long CachedTokens { get; set; }
+        // 最近一次实际上传的 UTF-8 正文字节数，不含鉴权头。
+        internal int RequestBytes { get; set; }
         // 输出用量包括供应商计入的推理消耗。
         internal long OutputTokens { get; set; }
 

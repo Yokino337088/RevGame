@@ -58,11 +58,8 @@ namespace RevGame.Pvp.Agent
             bool json = profile.mode != "Text" && !tool && !(analysis && profile.plainAnalysis);
             if (!analysis && !tool)
             {
-                messages[1]["content"] = ((string)messages[1]["content"]).Replace(
-                    "调用choose_go_action工具，actionIndex选本次候选的索引。", "actionIndex 只能使用本次候选索引。");
-                string prompt = (string)messages[0]["content"];
-                messages[0]["content"] = prompt.Substring(0, prompt.LastIndexOf("必须且只", StringComparison.Ordinal)) +
-                    "只返回 JSON 对象，格式为 {\"actionIndex\":0}，索引必须为整数。";
+                // 与工具请求共用相同的棋局和策略目标，仅更换输出契约。
+                messages[0]["content"] = DeepSeekGoRequest.DecisionGoal + "只返回 JSON 对象，actionIndex 为所选整数索引。";
             }
             var body = new JObject { ["model"] = profile.model };
             var function = tool ? (JObject)original["tools"][0]["function"] : null;
@@ -70,7 +67,7 @@ namespace RevGame.Pvp.Agent
             {
                 body["input"] = messages;
                 body["store"] = false;
-                body["max_output_tokens"] = analysis ? 2048 : decisionLimit;
+                body["max_output_tokens"] = decisionLimit;
                 if (fastReasoning)
                 {
                     body["reasoning"] = new JObject { ["effort"] = "low" };
@@ -115,7 +112,7 @@ namespace RevGame.Pvp.Agent
                 }
                 if (officialOpenAI)
                 {
-                    body["max_completion_tokens"] = analysis ? 2048 : decisionLimit;
+                    body["max_completion_tokens"] = decisionLimit;
                     body["store"] = false;
                 }
                 else
@@ -186,6 +183,11 @@ namespace RevGame.Pvp.Agent
             var reply = JObject.Parse(raw);
             var usage = reply["usage"];
             settings.InputTokens += (long?)(usage?["input_tokens"] ?? usage?["prompt_tokens"]) ?? 0;
+            var details = usage?["input_tokens_details"] ?? usage?["prompt_tokens_details"];
+            if (details is JObject info && info["cached_tokens"]?.Type == JTokenType.Integer)
+            {
+                settings.CachedTokens += (long)info["cached_tokens"];
+            }
             settings.OutputTokens += (long?)(usage?["output_tokens"] ?? usage?["completion_tokens"]) ?? 0;
             bool tool = !analysis && settings.Active.mode == "Tool";
             JToken args = null;

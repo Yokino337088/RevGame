@@ -438,7 +438,7 @@ namespace RevGame.Pvp
             }
             var active = Service.AgentSettings;
             Notice((active.Ready ? "使用中  " + active.Model : "尚未启用") +
-                "    Token  输入 " + active.InputTokens + "  输出 " + active.OutputTokens);
+                "    Token  输入 " + active.InputTokens + "（缓存 " + active.CachedTokens + "）输出 " + active.OutputTokens);
         }
 
         /// <summary>适配浏览器原生密码框。</summary>

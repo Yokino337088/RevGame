@@ -207,7 +207,7 @@ internal static class AgentChecks
                     adviceRequests++;
                     return new Response { Content = "{\"actionId\":\"expand_30_0\"}" };
                 }
-                Assert(position.Prompt.Contains("左下(6,6)") && Array.FindIndex(ids, id => id.StartsWith("play_")) < 0,
+                Assert(position.Prompt.Contains("/66/") && Array.FindIndex(ids, id => id.StartsWith("play_")) < 0,
                     "扩张请求只带合法扩张与跳过候选");
                 requestedExpansion++;
                 int expand = Array.IndexOf(ids, "expand_60_0");

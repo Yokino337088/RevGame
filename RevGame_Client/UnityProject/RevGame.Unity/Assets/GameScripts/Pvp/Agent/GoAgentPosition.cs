@@ -180,12 +180,12 @@ namespace RevGame.Pvp.Agent
                     text.Append(i).Append('=').Append(result._actions[i].Id).Append(' ');
                 }
             }
-            text.Append(analysis ? "\n请按要求返回胜率估计和本次候选索引。" : "\n调用choose_go_action工具，actionIndex选本次候选的索引。");
+
             if (advice)
             {
                 text.Append(snapshot.Phase == GoPhase.Expanding
-                    ? "\n这是给玩家的扩张建议。比较能吞掉的敌棋、融合后的气和对手可能的反击，独立选择扩张方向或跳过。"
-                    : "\n这是给玩家的落子建议。优先指出当下最值得考虑的一手；有意义的着手尚存时不要停一手。");
+                    ? "\n这是给玩家的扩张建议。可跳过。"
+                    : "\n这是给玩家的落子建议。");
             }
             result.Prompt = text.ToString();
             return result;
@@ -194,11 +194,16 @@ namespace RevGame.Pvp.Agent
         /// <summary>棋色矩阵上补充不可被覆盖的大棋位置，坐标表示 2×2 左下角。</summary>
         private static void AppendLargeStones(StringBuilder text, GoCore snapshot)
         {
-            text.Append("现存大棋左下坐标：");
+            bool any = false;
             for (int origin = 0; origin < GoCore.PointCount; origin++)
             {
                 if (snapshot.LargeStoneOriginAt(origin) == origin)
                 {
+                    if (!any)
+                    {
+                        text.Append("大棋左下：");
+                        any = true;
+                    }
                     text.Append('(').Append(origin % GoCore.BoardSize).Append(',').Append(origin / GoCore.BoardSize).Append(") ");
                 }
             }
@@ -208,7 +213,7 @@ namespace RevGame.Pvp.Agent
         /// <summary>列出合法扩张范围、吞子数和气数。建议、对手和托管都可选择跳过。</summary>
         private static void AppendExpansionActions(StringBuilder text, GoCore snapshot, GoSide side, List<GoAgentAction> actions)
         {
-            text.Append("扩张阶段：选已有普通棋并覆盖2×2。范围内敌棋全部移除，己棋融合，已有大棋不可覆盖。").Append('\n');
+            text.Append("扩张阶段：己子覆盖2×2，不可盖大棋。每行=索引:锚XY/左下XY/吞子数/气数，XY各一位。").Append('\n');
             for (int anchor = 0; anchor < GoCore.PointCount; anchor++)
             {
                 if (snapshot.GetStone(anchor) != side || snapshot.LargeStoneOriginAt(anchor) >= 0)
@@ -221,9 +226,9 @@ namespace RevGame.Pvp.Agent
                     {
                         continue;
                     }
-                    text.Append(actions.Count).Append(" 锚(").Append(anchor % GoCore.BoardSize).Append(',').Append(anchor / GoCore.BoardSize)
-                        .Append(") 左下(").Append(expansion.Origin % GoCore.BoardSize).Append(',').Append(expansion.Origin / GoCore.BoardSize)
-                        .Append(") 吞").Append(expansion.SwallowedCount).Append(" 气").Append(expansion.Liberties).Append('\n');
+                    text.Append(actions.Count).Append(':').Append(anchor % GoCore.BoardSize).Append(anchor / GoCore.BoardSize)
+                        .Append('/').Append(expansion.Origin % GoCore.BoardSize).Append(expansion.Origin / GoCore.BoardSize)
+                        .Append('/').Append(expansion.SwallowedCount).Append('/').Append(expansion.Liberties).Append('\n');
                     actions.Add(new GoAgentAction { Id = "expand_" + anchor + "_" + corner, Kind = GoAction.Expand, X = anchor, Y = corner });
                 }
             }

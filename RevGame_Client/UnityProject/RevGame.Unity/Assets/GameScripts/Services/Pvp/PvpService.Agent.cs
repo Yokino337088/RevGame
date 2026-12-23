@@ -186,6 +186,7 @@ namespace RevGame.Pvp
                 ["index"] = _agentTrace.Count + 1, ["baseSequence"] = Core?.Sequence ?? 0,
                 ["side"] = _requestSide.ToString(), ["outcome"] = outcome, ["reason"] = reason,
                 ["action"] = action, ["seconds"] = Math.Max(0, _clock.Elapsed.TotalSeconds - _requestStarted),
+                ["bytesSent"] = seat.RequestBytes, ["cachedTokens"] = seat.CachedTokens,
                 ["inputTokens"] = seat.InputTokens, ["outputTokens"] = seat.OutputTokens,
                 ["directDecision"] = _agentPosition?.DirectDecision ?? false,
                 ["candidateCount"] = _agentPosition?.ActionCount ?? 0,
@@ -534,7 +535,7 @@ namespace RevGame.Pvp
                     _actingAgent = RequestSeat(side);
                     // 限时赛的 DeepSeek 直接输出动作，不再把整手预算耗在长推理中。
                     _agentPosition.DirectDecision = _actingAgent.Active.protocol == "DeepSeek";
-                    _actingAgent.InputTokens = _actingAgent.OutputTokens = 0;
+                    _actingAgent.InputTokens = _actingAgent.OutputTokens = _actingAgent.CachedTokens = 0;
                     _agentRequest = AgentRequestFactory(_actingAgent, _agentPosition);
                     AgentStatus = Core.Phase == GoPhase.Expanding ? "Agent 正在选择扩张方向" : "Agent 正在思考（计时继续）";
                     SpeakAgent("OpponentThinking");
@@ -549,6 +550,7 @@ namespace RevGame.Pvp
                     return;
                 }
                 string content = _agentRequest.ReadContent();
+                AgentSettings.CachedTokens += _actingAgent.CachedTokens;
                 AgentSettings.InputTokens += _actingAgent.InputTokens;
                 AgentSettings.OutputTokens += _actingAgent.OutputTokens;
                 if (!_agentPosition.TryReadAction(content, out GoAgentAction selected))

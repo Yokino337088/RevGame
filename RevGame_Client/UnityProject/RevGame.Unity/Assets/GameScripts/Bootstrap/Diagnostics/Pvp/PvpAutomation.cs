@@ -101,7 +101,17 @@ namespace RevGame.Pvp
                 return rows.Count == 0 ? "尚无配置" : string.Join("\\n", rows);
             });
             RevGM.Register("围棋/代理用量", "显示当前授权的输入和输出 Token", args =>
-                $"输入 {Service.AgentSettings.InputTokens} 输出 {Service.AgentSettings.OutputTokens}");
+                $"输入 {Service.AgentSettings.InputTokens} 其中缓存 {Service.AgentSettings.CachedTokens} 输出 {Service.AgentSettings.OutputTokens}");
+            const string comparison = "{\"type\":\"object\",\"properties\":{\"variant\":{\"type\":\"string\",\"enum\":[\"Tool\",\"JSON\",\"Text\",\"Responses\",\"ResponsesJSON\"]},\"expansion\":{\"type\":\"boolean\"}},\"required\":[\"variant\"],\"additionalProperties\":false}";
+            RevRuntimeAutomation.Register("pvp.agent-cost", "当前 Chat 授权的固定棋面单次付费对照，不写配置", comparison,
+                json =>
+                {
+                    var input = JsonUtility.FromJson<CostArgs>(json);
+                    return StartCostCheck(input.variant, input.expansion);
+                }, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.agent-cost-state", "只读对照用量及合法性", Empty, _ => _cost, readOnly: true, owner: Owner);
+            RevGM.Register("围棋/模型用量对照", "Tool、JSON、Text、Responses、ResponsesJSON [1测扩张] 单次付费；无参数查结果", args =>
+                string.IsNullOrEmpty(args.Str(0)) ? JsonUtility.ToJson(_cost) : StartCostCheck(args.Str(0), args.Int(1, 0) == 1).status);
             RevRuntimeAutomation.Register("pvp.agent-protocol-check", "离线检查多模型协议", Empty,
                 _ => Result(true, CheckAgentProtocols()), readOnly: true, owner: Owner);
             RegisterPresentation();
@@ -345,6 +355,9 @@ namespace RevGame.Pvp
             _gameCheckCancelled = false;
             RevGM.Unregister("围棋/模型对战");
             RevGM.Unregister("围棋/模型暂停");
+            RevGM.Unregister("围棋/模型用量对照");
+            _costRequest?.Dispose();
+            _costRequest = null;
             RevGM.Unregister("围棋/代理协议检查");
             RevGM.Unregister("围棋/代理用量");
             RevGM.Unregister("围棋/本地选点对照");
@@ -709,6 +722,111 @@ namespace RevGame.Pvp
             if (!await Service.SelectSavedAgent(id))
             {
                 RevLog.Warn("切换已保存模型失败", "PvpAgent");
+            }
+        }
+
+        /// <summary>固定棋面的请求参数和脱敏统计。</summary>
+        [Serializable]
+        private sealed class CostArgs
+        {
+            // 预设协议。
+            public string variant;
+            // 是否使用第十四手扩张棋面。
+            public bool expansion;
+            // 用量对照状态。
+            public string status;
+            // 输入、输出、缓存命中和实际字节。
+            public long input, output, cached, bytes;
+            // 往返秒数。
+            public float seconds;
+            // 通过棋规核验的动作。
+            public string move;
+        }
+
+        // 同时最多一条对照请求。
+        private static Agent.IGoAgentRequest _costRequest;
+        // 结果不包含地址、凭据或模型原文。
+        private static CostArgs _cost = new CostArgs { status = "idle" };
+
+        /// <summary>只允许同一已授权站点，完全独立于实盘。</summary>
+        private static CostArgs StartCostCheck(string variant, bool expansion)
+        {
+            var active = Service.AgentSettings;
+            if (_costRequest != null || !active.Ready || active.Active.protocol != "Chat" ||
+                active.Active.exact || Service.Core != null || Array.IndexOf(new[] { "Tool", "JSON", "Text", "Responses", "ResponsesJSON" }, variant) < 0)
+            {
+                return new CostArgs { status = "请在空闲页面选择 Chat 基址配置并指定有效模式" };
+            }
+            var snapshot = active.Seat(active.Active.id);
+            snapshot.Active.mode = variant;
+            if (variant == "Responses" || variant == "ResponsesJSON")
+            {
+                snapshot.Active.mode = variant == "Responses" ? "Tool" : "JSON";
+                snapshot.Active.protocol = "Responses";
+            }
+            _cost = new CostArgs { variant = variant, expansion = expansion, status = "running" };
+            MeasureCost(snapshot, _cost).Forget();
+            return _cost;
+        }
+
+        /// <summary>以同一白方应手验证真实协议，退出后不再消费回执。</summary>
+        private static async RevTask MeasureCost(Agent.PvpAgentSettings snapshot, CostArgs result)
+        {
+            var board = GoCore.CreateMatch(15);
+            board.TryPlay(GoSide.Black, 4, 4, out _);
+            string history = "1黑Play(4,4) ";
+            if (result.expansion)
+            {
+                // 固定黑白交替的正式棋谱，便于跨协议逐次比较同一手。
+                foreach (int point in new[] { 20, 57, 60, 64, 25, 37, 41, 10, 30, 58, 42 })
+                {
+                    if (!board.TryPlay(board.Turn, point % 9, point / 9, out _))
+                    {
+                        result.status = "fixture-error";
+                        return;
+                    }
+                }
+                if (!board.TryApply(GoAction.Expand, GoSide.Black, 58, 0, out _))
+                {
+                    result.status = "fixture-error";
+                    return;
+                }
+                history = "8白Play(5,4) 9黑Play(1,1) 10白Play(3,3) 11黑Play(4,6) 12白Play(6,4) 13黑Expand(58,0) ";
+            }
+            var position = Agent.GoAgentPosition.Create(board, GoSide.White, history: history);
+            float start = Time.realtimeSinceStartup;
+            try
+            {
+                var request = Agent.DeepSeekGoRequest.Start(snapshot, position);
+                _costRequest = request;
+                while (_costRequest == request && !request.IsDone)
+                {
+                    await RevTask.Yield();
+                }
+                if (_costRequest != request)
+                {
+                    return;
+                }
+                bool valid = position.TryReadAction(request.ReadContent(), out var move);
+                result.move = move?.Id;
+                result.status = valid ? "ok" : "invalid";
+            }
+            catch (Exception error)
+            {
+                result.status = error is Agent.GoAgentRequestException ? error.Message : "failed";
+            }
+            finally
+            {
+                result.seconds = Time.realtimeSinceStartup - start;
+                result.input = snapshot.InputTokens;
+                result.output = snapshot.OutputTokens;
+                result.cached = snapshot.CachedTokens;
+                result.bytes = snapshot.RequestBytes;
+                if (result == _cost)
+                {
+                    _costRequest?.Dispose();
+                    _costRequest = null;
+                }
             }
         }
 
