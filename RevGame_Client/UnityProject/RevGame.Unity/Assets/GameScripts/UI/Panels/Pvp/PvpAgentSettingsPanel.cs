@@ -122,6 +122,11 @@ namespace RevGame.Pvp
         [RevButtonClick("back")]
         private void Back()
         {
+            if (_custom && !_picking)
+            {
+                OpenPicker();
+                return;
+            }
             if (_custom)
             {
                 ShowProfile(Service.AgentSettings.Profiles.Find(item => item.id == "deepseek") ?? new Agent.AgentProfile());

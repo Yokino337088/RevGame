@@ -35,6 +35,18 @@ namespace RevGame.Pvp
         private Text _useModel;
         // 配置切换。
         private Text _profiles;
+        // 选择预设时隐藏表单，防止误提交原来的密钥。
+        private bool _picking;
+        // 已存配置和预设共用选择页。
+        private readonly List<GameObject> _choices = new List<GameObject>();
+        // 高级参数按需展开。
+        private readonly List<GameObject> _advanced = new List<GameObject>();
+        // 返回基础配置的按钮。
+        private Text _toggle;
+        // 表单顶部的供应商名称。
+        private Text _provider;
+        // 地址标签根据完整地址模式更新。
+        private Text _urlLabel;
         // 协议、格式和请求上限。
         private Text _protocol, _format, _timeout;
         // 地址、鉴权与模型操作。
@@ -86,42 +98,71 @@ namespace RevGame.Pvp
         /// <summary>只在首次绑定时创建。</summary>
         private void BuildProfiles()
         {
-            Control("customModels", "自定义模型配置", 365, 266, 310, () => Cycle(true));
+            Control("customModels", "自定义模型配置", 365, 266, 310, OpenPicker);
             _entry = _extras[0];
             _savedModel = Control("savedModel", "", -273, 266, 494, BrowseSaved);
             _useModel = Control("useModel", "", 91, 266, 210, () => UseSaved().Forget());
             _extras.Clear();
-            _profiles = Control("profiles", "", -211, 310, 590, () => Cycle(false));
-            Control("newProfile", "＋ 新配置", 310, 310, 390, NewProfile);
-            _protocol = Control("protocol", "", -333, 228, 346, ChangeProtocol);
-            _format = Control("format", "", 21, 228, 342, () =>
+            Control("relay", "中转站 / 自定义", -250, 165, 470, () => NewProfile("Chat", ""));
+            Control("openAI", "OpenAI", 250, 165, 470, () => NewProfile("Responses", "https://api.openai.com/v1"));
+            Control("anthropic", "Claude", -250, 52, 470, () => NewProfile("Claude", "https://api.anthropic.com/v1"));
+            Control("local", "本地模型", 250, 52, 470, () => NewProfile("Chat", "http://127.0.0.1:11434/v1"));
+            _profiles = Control("profiles", "", 0, -112, 970, EditSelected);
+            _choices.AddRange(_extras);
+            _extras.Clear();
+            _protocol = Control("protocol", "", -333, 310, 346, ChangeProtocol);
+            _format = Control("format", "", 21, 310, 342, () =>
             {
                 _draft.mode = _draft.mode == "Tool" && _draft.protocol != "Claude" ? "JSON" :
                     _draft.mode == "Text" ? "Tool" : "Text";
                 Edited();
             });
-            _timeout = Control("timeout", "", 355, 228, 300, () =>
+            _timeout = Control("timeout", "", 355, 310, 300, () =>
             {
                 _draft.timeout = _draft.timeout == 15 ? 30 : _draft.timeout == 30 ? 60 : 15;
                 Edited();
             });
-            _address = Control("address", "", -360, 135, 292, () =>
+            _address = Control("address", "", -275, 224, 460, () =>
             {
                 _draft.exact = !_draft.exact;
                 ResetDestination();
             });
-            _auth = Control("auth", "", -360, 40, 292, () =>
+            _auth = Control("auth", "", 220, 224, 480, () =>
             {
                 _draft.bearer = !_draft.bearer;
                 Edited();
             });
-            _fetch = Control("fetch", "模型名称 · 获取", -360, -55, 292, FetchOrNext);
-            Control("probe", "测试连接 · 会消耗额度", 0, -162, 548, () => Probe().Forget());
+            _advanced.AddRange(_extras);
+            _extras.Clear();
+            _provider = Control("provider", "", 0, 288, 988, OpenPicker);
+            _urlLabel = Caption("地址", 122);
+            Caption("API Key", 22);
+            Caption("模型名称", -78);
+            _fetch = Control("fetch", "获取模型", 358, -181, 296, FetchOrNext);
+            _toggle = Control("advanced", "高级设置", -358, -181, 296, () => SetAdvanced(!_advanced[0].activeSelf));
+            Control("probe", "测试连接", 0, -181, 360, () => Probe().Forget());
             _url = Instantiate(_model, transform);
             _url.name = "baseUrl";
             _url.characterLimit = 512;
             _extras.Add(_url.gameObject);
-            _url.onValueChanged.AddListener(value => ResetDestination());
+            _url.onValueChanged.AddListener(value =>
+            {
+                // 粘贴常见的完整中转接口时自动识别协议，基础地址则保留手动选择。
+                string path = value.Trim().TrimEnd('/');
+                if (path.EndsWith("/messages", StringComparison.Ordinal))
+                {
+                    _draft.protocol = "Claude";
+                }
+                else if (path.EndsWith("/responses", StringComparison.Ordinal))
+                {
+                    _draft.protocol = "Responses";
+                }
+                else if (path.EndsWith("/chat/completions", StringComparison.Ordinal))
+                {
+                    _draft.protocol = "Chat";
+                }
+                ResetDestination();
+            });
             _model.onValueChanged.AddListener(value => Edited());
             _key.onValueChanged.AddListener(value => Edited());
             _disclosure.resizeTextForBestFit = true;
@@ -187,26 +228,92 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>默认使用通用 Chat 协议。</summary>
-        private void NewProfile()
+        /// <summary>普通字段使用静态标题，避免与操作按钮混淆。</summary>
+        private Text Caption(string title, float y)
         {
-            ShowProfile(new AgentProfile { id = Guid.NewGuid().ToString("N"), protocol = "Chat",
-                url = "https://api.openai.com/v1", model = "", timeout = 30 });
+            var label = Instantiate(_keyLabel, transform);
+            label.text = title;
+            label.alignment = TextAnchor.MiddleLeft;
+            Place(label.transform, -355, y, 284, 68);
+            _extras.Add(label.gameObject);
+            return label;
         }
 
-        /// <summary>浏览保存的模型，保存后生效。</summary>
-        private void Cycle(bool open)
+        /// <summary>高级参数替换顶部预设条，字段和浏览器密码框保持原位。</summary>
+        private void SetAdvanced(bool expanded)
         {
-            var settings = Service.AgentSettings;
-            var list = settings.Profiles.FindAll(item => item.id != "deepseek");
-            if (list.Count == 0)
+            foreach (var item in _advanced)
             {
-                NewProfile();
+                item.SetActive(expanded);
+            }
+            _toggle.text = expanded ? "收起设置" : "高级设置";
+            _provider.transform.parent.gameObject.SetActive(_custom && !expanded && !_picking);
+        }
+
+        /// <summary>先选择预设，可直接编辑首页选中的已存模型。</summary>
+        private void OpenPicker()
+        {
+            if (Service.AgentStorageBusy)
+            {
                 return;
             }
-            int index = open ? Math.Max(0, list.IndexOf(settings.Active)) :
-                (list.FindIndex(item => item.id == _draft.id) + 1) % list.Count;
-            ShowProfile(list[index]);
+            StopProbe();
+            _picking = true;
+            _custom = true;
+            _confirm = false;
+            SetAdvanced(false);
+            foreach (var item in _extras)
+            {
+                item.SetActive(false);
+            }
+            foreach (var item in _choices)
+            {
+                item.SetActive(true);
+            }
+            _entry.SetActive(false);
+            RefreshSelection();
+            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "agentTrim", "enable", "disable", "model", "key" })
+            {
+                transform.Find(name).gameObject.SetActive(false);
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            RevGame_CloseAgentKey();
+            _browserKeyOpen = false;
+            WebGLInput.captureAllKeyboardInput = _previousKeyboardCapture;
+#endif
+            _disclosure.text = "选择服务商";
+            Place(_disclosure.transform, 0, 458, 1050, 100);
+            _disclosure.resizeTextMaxSize = 54;
+            _disclosure.fontSize = 54;
+            var selected = SelectedCustom();
+            _profiles.transform.parent.gameObject.SetActive(selected != null);
+            _profiles.text = selected == null ? "" : "编辑已存配置  ·  " + selected.model + "  ·  " + new Uri(selected.url).Host + "  ›";
+            Notice("使用第三方 API 请选择中转站，支持 OpenAI 和 Claude 接口");
+        }
+
+        /// <summary>按首页选择定位，当前为 DeepSeek 时取首个自定义配置。</summary>
+        private AgentProfile SelectedCustom()
+        {
+            var list = Service.AgentSettings.Profiles;
+            return list.Find(item => item.id == _selectedId && item.id != "deepseek") ??
+                list.Find(item => item.id != "deepseek");
+        }
+
+        /// <summary>编辑已存模型时沿用原标识。</summary>
+        private void EditSelected()
+        {
+            var profile = SelectedCustom();
+            if (profile != null)
+            {
+                ShowProfile(profile);
+            }
+        }
+
+        /// <summary>预设只提供协议和地址，绝不沿用其他服务商的密钥。</summary>
+        private void NewProfile(string protocol, string url)
+        {
+            ShowProfile(new AgentProfile { id = Guid.NewGuid().ToString("N"), protocol = protocol,
+                url = url, model = "", timeout = 30 });
         }
 
         /// <summary>同步调整输入裁剪区。</summary>
@@ -222,18 +329,34 @@ namespace RevGame.Pvp
         /// <summary>切换页面时密钥与站点一起替换。</summary>
         private void ShowProfile(AgentProfile profile)
         {
+            _picking = false;
+            foreach (var item in _choices)
+            {
+                item.SetActive(false);
+            }
+            foreach (string name in new[] { "enable", "disable", "model", "key" })
+            {
+                transform.Find(name).gameObject.SetActive(true);
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!_browserKeyOpen)
+            {
+                OpenBrowserKey("");
+            }
+#endif
             _draft = profile.Copy();
             _custom = profile.id != "deepseek";
             // 原页面的装饰由独立层输出，避免自定义标题与鲸鱼标题重叠。
             transform.Find("agentTrim/westHeading")?.gameObject.SetActive(!_custom);
             _models = null;
-            _fetch.text = "模型名称 · 获取";
+            _fetch.text = "获取模型";
             foreach (var item in _extras)
             {
                 item.SetActive(_custom);
             }
+            SetAdvanced(false);
             _entry.SetActive(!_custom);
-            _selectedId = Service.AgentSettings.Active.id;
+            _selectedId = _custom ? profile.id : Service.AgentSettings.Active.id;
             RefreshSelection();
             foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "agentTrim" })
             {
@@ -245,16 +368,22 @@ namespace RevGame.Pvp
             _disclosure.resizeTextMaxSize = _custom ? 54 : 24;
             _disclosure.fontSize = _custom ? 54 : 24;
             transform.Find("enable").GetComponentInChildren<Text>().text = _custom ? "保存并授权云端调用" : "保存并使用 DeepSeek";
-            Field(_key, _custom ? 40 : 57);
-            Field(_model, _custom ? -55 : -130);
-            Field(_url, 135);
+            Field(_key, _custom ? 22 : 57);
+            Field(_model, _custom ? -78 : -130);
+            Field(_url, 122);
             _url.SetTextWithoutNotify(profile.url);
             _model.SetTextWithoutNotify(profile.model);
             PutKey(profile.key);
             transform.Find("disable").GetComponentInChildren<Text>().text = _custom ? "删除当前配置" : "关闭并清除全部";
-            int number = Service.AgentSettings.Profiles.FindAll(item => item.id != "deepseek").FindIndex(item => item.id == profile.id) + 1;
-            _profiles.text = number > 0 ? $"切换配置 {number}  ·  {profile.model}  ›" : "选择已存配置  ›";
+            bool existing = Service.AgentSettings.Profiles.Exists(item => item.id == profile.id);
+            transform.Find("disable").gameObject.SetActive(!_custom || existing);
+            Place(transform.Find("enable"), _custom && !existing ? 0 : -134, -440, 456, 96);
             Edited();
+            if (_custom)
+            {
+                Notice("测试连接会消耗 API 额度。保存后在本机加密存储。");
+                return;
+            }
             var active = Service.AgentSettings;
             Notice((active.Ready ? "使用中  " + active.Model : "尚未启用") +
                 "    Token  输入 " + active.InputTokens + "  输出 " + active.OutputTokens);
@@ -277,10 +406,15 @@ namespace RevGame.Pvp
             StopProbe();
             _confirm = false;
             _notice = null;
+            _urlLabel.text = _draft.exact ? "完整地址" : "Base URL";
+            string provider = _url.text == "https://api.openai.com/v1" ? "OpenAI" :
+                _url.text == "https://api.anthropic.com/v1" ? "Claude" :
+                Uri.TryCreate(_url.text, UriKind.Absolute, out var address) && address.IsLoopback ? "本地模型" : "中转站 / 自定义";
+            _provider.text = provider + "    ·    更换预设  ›";
             _protocol.text = (_draft.protocol == "Chat" ? "OpenAI Chat" : _draft.protocol == "Responses" ? "OpenAI Responses" : "Claude Messages") + "  ›";
             _format.text = "输出  " + (_draft.mode == "Tool" ? "工具调用" : _draft.mode == "Text" ? "提示词" : "JSON") + "  ›";
             _address.text = _draft.exact ? "完整地址  ›" : "Base URL  ›";
-            _auth.GetComponentInParent<Button>().interactable = _draft.protocol == "Claude";
+            _auth.GetComponentInParent<Button>(true).interactable = _draft.protocol == "Claude";
             _auth.text = _draft.protocol == "Claude" && !_draft.bearer ? "API Key  ·  x-api-key" : "API Key  ·  Bearer";
             _timeout.text = "超时  " + _draft.timeout + " 秒  ›";
         }
@@ -292,15 +426,15 @@ namespace RevGame.Pvp
             PutKey("");
             _draft.key = "";
             _models = null;
-            _fetch.text = "模型名称 · 获取";
-            Notice("地址已变更，请重新填写 API Key 和模型名称");
+            _fetch.text = "获取模型";
+            Notice("当前接口 " + _draft.protocol + " · 请填写密钥和模型名称，可在高级设置中更改接口");
         }
 
         /// <summary>切换官方默认地址，保留玩家填写的中转地址。</summary>
         private void ChangeProtocol()
         {
             _draft.protocol = _draft.protocol == "Chat" ? "Responses" : _draft.protocol == "Responses" ? "Claude" : "Chat";
-            if (_url.text == "https://api.openai.com/v1" || _url.text == "https://api.anthropic.com/v1")
+            if ((_url.text == "https://api.openai.com/v1" && _draft.protocol == "Claude") || _url.text == "https://api.anthropic.com/v1")
             {
                 _url.SetTextWithoutNotify(_draft.protocol == "Claude" ? "https://api.anthropic.com/v1" : "https://api.openai.com/v1");
             }
