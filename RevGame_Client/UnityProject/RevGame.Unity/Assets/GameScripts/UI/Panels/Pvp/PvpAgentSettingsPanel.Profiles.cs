@@ -65,6 +65,8 @@ namespace RevGame.Pvp
         private InputField _name, _url, _search;
         // 当前列表滚动区域。
         private RectTransform _rows;
+        // 搜索结果对应的进度条。
+        private RectTransform _track;
         // 搜索和刷新不改变勾选集合。
         private readonly List<string> _catalogNames = new List<string>();
         // 用户希望保存的模型。
@@ -73,6 +75,8 @@ namespace RevGame.Pvp
         private readonly Dictionary<string, (string mode, bool plainAnalysis)> _formats = new Dictionary<string, (string, bool)>();
         // 明确编辑高级选项时，将连接默认格式应用于当前组。
         private bool _formatChanged;
+        // 只有主动修改连接超时时才覆盖旧版模型的不同超时。
+        private bool _timeoutChanged;
         // 高级设置区域。
         private bool _advanced;
         // 防止一次误触删除密钥。
@@ -93,6 +97,38 @@ namespace RevGame.Pvp
         private PvpService Service => RevServices.GetRequired<PvpService>();
         // 使用项目中文字库。
         private Font Face => _keyLabel.font;
+
+        /// <summary>引用预制体里的正式图集切片，按源稿画布原尺寸摆放。</summary>
+        private Sprite Art(string name)
+        {
+            return transform.Find("libraryArt/" + name).GetComponent<Image>().sprite;
+        }
+
+        /// <summary>静态画稿不拦截输入，按钮仅用画稿边界作为点击区。</summary>
+        private Image Slice(Transform parent, string key, float x, float y, string name = null,
+            UnityEngine.Events.UnityAction click = null)
+        {
+            var sprite = Art(key);
+            var node = MenuNode(parent, name ?? key, x, y, sprite.rect.width, sprite.rect.height);
+            var image = node.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = click != null;
+            if (click != null)
+            {
+                var button = node.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                button.onClick.AddListener(click);
+            }
+            return image;
+        }
+
+        /// <summary>图标直接使用审核稿同源的透明 PNG。</summary>
+        private void Emblem(Transform parent, string kind, float x, float y, float scale)
+        {
+            string key = kind == "DeepSeek" ? "whale" : kind == "本机网关" ? "home" :
+                kind == "OpenAI" ? "flower" : kind == "Claude" ? "sun" : "bridge";
+            Slice(parent, key, x, y).transform.localScale = Vector3.one * scale;
+        }
 
         /// <summary>装配标题与动态区域，隐藏旧版固定表单。</summary>
         private void BuildProfiles()
@@ -162,6 +198,14 @@ namespace RevGame.Pvp
         private void Field(InputField field, string value, float x, float y, float w, float height = 84)
         {
             field.gameObject.SetActive(true);
+            field.GetComponent<Image>().color = Color.clear;
+            foreach (Transform child in field.transform)
+            {
+                if (child != field.textComponent.transform && child != field.placeholder?.transform)
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
             field.transform.Find("westIcon")?.gameObject.SetActive(false);
             Place(field.transform, x, y, w, height);
             Place(field.textComponent.transform, 0, 3, w - 70, height - 12);
@@ -176,9 +220,24 @@ namespace RevGame.Pvp
             StopProbe();
             HidePassword();
             _page = page;
+            _state.alignment = TextAnchor.MiddleCenter;
             _confirm = false;
             _pageTitle.text = $"<color=#FFF9DF>{first}</color><color=#FFD061>{last}</color>";
             Clear(_body);
+            int title = page == Page.Providers ? 1 : page == Page.Library ? 2 : page == Page.Models ? 3 : page == Page.Connection ? 5 : 0;
+            _pageTitle.gameObject.SetActive(title == 0);
+            _titleDecor.SetActive(title == 0);
+            if (title != 0)
+            {
+                Slice(_body, "Title" + title, 0, 469);
+            }
+            var back = transform.Find("back").GetComponent<Image>();
+            back.sprite = Art(page == Page.Providers ? "BackPlain" : "Back");
+            Place(back.transform, page == Page.Providers ? -445 : -450, -442.5f, back.sprite.rect.width, 95);
+            foreach (Transform child in back.transform)
+            {
+                child.gameObject.SetActive(false);
+            }
             foreach (var field in new[] { _key, _model, _name, _url, _search })
             {
                 field.gameObject.SetActive(false);
@@ -200,42 +259,54 @@ namespace RevGame.Pvp
             _draft = null;
             _formats.Clear();
             _formatChanged = false;
-            Label(_body, Face, "已保存的服务商", -268, 310, 490, 35);
-            ButtonAt("addProvider", "＋ 添加服务商", 381, 310, 280, Providers, true);
-            ButtonAt("modelSeats", "黑白模型对战", 360, -440, 385, OpenSeats, true);
+            Slice(_body, "LibraryHeading", -255, 310);
+            Slice(_body, "Add", 381, 309, "addProvider", Providers);
+            Slice(_body, "Battle", 363, -442.5f, "modelSeats", OpenSeats);
             var settings = Service.AgentSettings;
             Place(_state.transform, 0, -341, 950, 42);
-            var groups = settings.Profiles.GroupBy(item => item.GroupId).ToList();
+            var groups = settings.Profiles.GroupBy(item => item.GroupId)
+                .OrderBy(group => group.First().Kind == "DeepSeek" ? 0 : group.First().Local ? 2 : 1).ToList();
             if (groups.Count == 0)
             {
-                Badge(_body, "DeepSeek", 0, 66, 180);
+                Emblem(_body, "DeepSeek", 0, 66, 1.2f);
                 ButtonAt("firstProvider", "添加第一个服务商", 0, -100, 400, Providers);
                 return;
             }
-            var rows = ListArea(_body, 0, -19, 1056, 540, groups.Count * 180);
+            var rows = ListArea(_body, 0, -21, 1056, 540, groups.Count * 182);
             for (int i = 0; i < groups.Count; i++)
             {
                 var entries = groups[i].ToList();
                 var item = entries[0];
-                var card = ActionButton(rows, Face, "provider" + i, "", 0, Row(rows, 86 + 180 * i), 1040, 154,
-                    () => Manage(item)).transform;
-                Badge(card, item.Kind, -438, 0, 122);
-                Label(card, Face, item.Title, -231, 35, 250, 32);
-                Label(card, Face, new Uri(item.url).Authority, 118, 35, 415, 23, false, Green);
-                Label(card, Face, "管理  ›", 452, 0, 123, 26, true, Green);
-                float left = -354;
+                var card = Slice(rows, "Card", 0, Row(rows, 91 + 182 * i), "provider" + i, () => Manage(item)).transform;
+                Emblem(card, item.Kind, -439, 3, .87f);
+                Label(card, Face, item.Title, -229, 37, 256, 32);
+                Label(card, Face, new Uri(item.url).Authority, 116, 37, 408, 24, false, new Color32(77,114,105,255));
+                float left = -357;
                 for (int j = 0; j < Mathf.Min(3, entries.Count); j++)
                 {
                     var model = entries[j];
-                    string caption = j == 2 && entries.Count > 3 ? "+" + (entries.Count - 2) : model.model;
-                    float width = Mathf.Clamp(caption.Length * 13 + 38, 95, 228);
-                    var tag = MenuNode(card, "tag", left + width / 2, -29, width, 49);
-                    Plate(tag, model == settings.Active ? Green : Mint, Color.clear, 14).raycastTarget = false;
-                    Label(tag, Face, caption, 0, 0, width - 14, 22, true, model == settings.Active ? Paper : Green);
-                    left += width + 11;
+                    bool more = j == 2 && entries.Count > 3;
+                    string caption = more ? "+" + (entries.Count - 2) : model.model;
+                    float width = Mathf.Clamp(caption.Length * 13 + 44, 95, 223);
+                    var tag = MenuNode(card, "tag" + j, left + width / 2, -28, width, 49);
+                    var art = Plate(tag, new Color32(225,242,232,255), Color.clear, 14);
+                    var button = tag.gameObject.AddComponent<Button>();
+                    button.targetGraphic = art;
+                    button.onClick.AddListener(() =>
+                    {
+                        if (more)
+                        {
+                            DefaultModels();
+                        }
+                        else
+                        {
+                            UseDefault(model).Forget();
+                        }
+                    });
+                    Label(tag, Face, caption, 0, 0, width - 14, 22, true, Green);
+                    left += width + 14;
                 }
             }
-            ButtonAt("defaultModel", "默认 · " + settings.Model, -40, -440, 350, DefaultModels);
         }
 
         /// <summary>默认模型可跨供应商选取。</summary>
@@ -254,6 +325,7 @@ namespace RevGame.Pvp
             if (lifetime.IsCurrent && saved)
             {
                 Library();
+                Notice("默认模型 · " + item.model);
             }
         }
 
@@ -261,20 +333,18 @@ namespace RevGame.Pvp
         private void Providers()
         {
             BeginPage(Page.Providers, "添加", "服务商");
-            Label(_body, Face, "选择连接方式", -260, 315, 500, 34);
-            Label(_body, Face, "同一个连接可添加多个模型", 330, 315, 390, 24, true, Green);
-            Provider("DeepSeek", "官方接口 · 填写密钥即可获取模型", "DeepSeek", "https://api.deepseek.com", 0, 178);
-            Provider("本机网关", "使用本机登录", "Responses", AgentProfile.LocalGateway, -266, -15);
-            Provider("中转站", "填写自定义 API 地址", "Chat", "", 266, -15);
-            Provider("OpenAI", "官方接口", "Responses", "https://api.openai.com/v1", -266, -204);
-            Provider("Claude", "官方接口", "Claude", "https://api.anthropic.com/v1", 266, -204);
+            Slice(_body, "PresetHeading", 0, 317);
+            Provider("DeepSeek", "DeepSeek", "DeepSeek", "https://api.deepseek.com", 0, 175.5f);
+            Provider("本机网关", "Local", "Responses", AgentProfile.LocalGateway, -266, -17.5f);
+            Provider("中转站", "Relay", "Chat", "", 266, -17.5f);
+            Provider("OpenAI", "OpenAI", "Responses", "https://api.openai.com/v1", -266, -205.5f);
+            Provider("Claude", "Claude", "Claude", "https://api.anthropic.com/v1", 266, -205.5f);
         }
 
-        /// <summary>新建的模型引用与供应商引用分离。</summary>
-        private void Provider(string title, string detail, string protocol, string url, float x, float y)
+        /// <summary>卡片文字、插图、装饰和背景均来自同一份矢量源稿。</summary>
+        private void Provider(string title, string key, string protocol, string url, float x, float y)
         {
-            float w = x == 0 ? 1042 : 510;
-            var button = ActionButton(_body, Face, title, "", x, y, w, 160, () =>
+            Slice(_body, key, x, y, title, () =>
             {
                 _existing = false;
                 _advanced = false;
@@ -285,17 +355,8 @@ namespace RevGame.Pvp
                     AgentProfile.IsTCodex(url) ? "Text" : "Tool" };
                 Connection();
             });
-            if (x == 0)
-            {
-                button.targetGraphic.color = Mint;
-                ((AgentLibraryArt)button.targetGraphic).Edge = Green;
-            }
-            var node = button.transform;
-            Badge(node, title, -w / 2 + 88, 0, 132);
-            Label(node, Face, title, -w / 2 + 302, 24, 264, 34);
-            Label(node, Face, detail, 61, -29, w - 218, 23, false, Green);
-            Label(node, Face, "›", w / 2 - 34, 0, 38, 42, true, Green);
         }
+
         // 协议提示在识别到完整地址时同步更新。
         private Text _protocolLabel;
         // 选中数量独立于可见筛选结果。
@@ -305,6 +366,7 @@ namespace RevGame.Pvp
         private void Manage(AgentProfile item)
         {
             _draft = item.Copy();
+            _timeoutChanged = false;
             _draft.providerId = item.GroupId;
             _draft.displayName = item.Title;
             _existing = true;
@@ -322,21 +384,21 @@ namespace RevGame.Pvp
         /// <summary>显示请求协议，允许在自动识别后修正。</summary>
         private string ProtocolText()
         {
-            return (_draft.protocol == "Chat" ? "OpenAI 兼容" : _draft.protocol) + "    ›";
+            return (_draft.protocol == "Chat" ? "OpenAI 兼容" : _draft.protocol);
         }
 
         /// <summary>地址和密钥只在连接页填写一次。</summary>
         private void Connection()
         {
             BeginPage(Page.Connection, "编辑", "连接");
-            Badge(_body, _draft.protocol == "DeepSeek" ? "DeepSeek" :
-                _draft.Local ? "本机网关" : _draft.ValidAddress() ? _draft.Kind : "中转站", -466, 300, 112);
-            Label(_body, Face, _draft.displayName, -102, 313, 590, 34);
-            Label(_body, Face, "同一密钥可供多个模型使用", -102, 268, 590, 24, false, Green);
-            Label(_body, Face, "显示名称", -390, 139, 224);
-            Label(_body, Face, "接口地址", -390, 26, 224);
-            Label(_body, Face, "API Key", -390, -87, 224);
-            Label(_body, Face, "接口协议", -390, -200, 224);
+            Emblem(_body, _draft.protocol == "DeepSeek" ? "DeepSeek" :
+                _draft.Local ? "本机网关" : _draft.ValidAddress() ? _draft.Kind : "中转站", -465, 297, .8f);
+            Label(_body, Face, _draft.displayName, _advanced ? -307 : -102, 313, _advanced ? 180 : 590, 34);
+            if (!_advanced)
+            {
+                Label(_body, Face, "同一密钥可供多个模型使用", -102, 268, 590, 24, false, Green);
+            }
+            Slice(_body, "Fields", 0, -8.5f);
             Field(_name, _draft.displayName, 116, 139, 780);
             Field(_url, _draft.url, 116, 26, 780);
             _url.readOnly = _draft.protocol == "DeepSeek";
@@ -353,14 +415,39 @@ namespace RevGame.Pvp
                 _draft.plainAnalysis = false;
                 _protocolLabel.text = ProtocolText();
             });
+            ((AgentLibraryArt)protocol.targetGraphic).Edge = Color.clear;
+            protocol.targetGraphic.color = Color.clear;
             _protocolLabel = protocol.GetComponentInChildren<Text>();
+            _protocolLabel.alignment = TextAnchor.MiddleLeft;
+            Place(_protocolLabel.transform, 0, 0, 704, 58);
             protocol.interactable = !_url.readOnly && !AgentProfile.IsTCodex(_draft.url);
-            ButtonAt("advanced", _advanced ? "收起设置" : "高级设置", 390, 300, 229, () =>
+            if (!_advanced)
+            {
+                Slice(_body, "Advanced", 440, -298.5f, "advanced", RedrawAdvanced);
+                Place(_state.transform, -190, -302, 620, 53);
+                _state.alignment = TextAnchor.MiddleLeft;
+            }
+            else
+            {
+                ButtonAt("advanced", "收起设置", 390, 300, 229, RedrawAdvanced);
+                if (_existing)
+                {
+                    ButtonAt("remove", "删除服务商", 136, 300, 225, () => Commit(true).Forget());
+                }
+                ButtonAt("probe", "测试连接", -100, 300, 200, () =>
+                {
+                    if (CheckConnection())
+                    {
+                        TestSelected();
+                    }
+                });
+            }
+            void RedrawAdvanced()
             {
                 Snapshot();
                 _advanced = !_advanced;
                 Connection();
-            });
+            }
             if (_advanced)
             {
                 Place(_state.transform, -156, -438, 199, 72);
@@ -373,6 +460,7 @@ namespace RevGame.Pvp
                 }).interactable = !_url.readOnly && !AgentProfile.IsTCodex(_draft.url);
                 ButtonAt("timeout", _draft.timeout + " 秒", -124, -296, 229, () =>
                 {
+                    _timeoutChanged = true;
                     _draft.timeout = _draft.timeout == 15 ? 30 : _draft.timeout == 30 ? 60 : 15;
                     RedrawConnection();
                 });
@@ -387,14 +475,15 @@ namespace RevGame.Pvp
                     RedrawConnection();
                 }).interactable = _draft.protocol == "Claude";
             }
-            ButtonAt("fetch", "验证并获取模型", 365, -440, 388, VerifyConnection, true);
-            ButtonAt("manual", "手动配置", _advanced ? 56 : -30, -440, _advanced ? 200 : 240, () =>
+            Slice(_body, "Verify", 363, -442.5f, "fetch", VerifyConnection);
+            ButtonAt("manual", "手动配置", 56, -440, 200, () =>
             {
                 if (CheckConnection())
                 {
                     Models();
                 }
             });
+            _body.Find("manual").gameObject.SetActive(_advanced);
             Notice(_advanced ? "" : _draft.Local ? "本机网关使用本机登录，密钥留空" : "密钥仅在本机加密保存");
         }
 
@@ -453,29 +542,25 @@ namespace RevGame.Pvp
         private void Models()
         {
             BeginPage(Page.Models, "配置", "服务商");
-            Badge(_body, _draft.Kind, -467, 298, 110);
+            Emblem(_body, _draft.Kind, -470, 301, .72f);
             Label(_body, Face, _draft.Title, -83, 319, 622, 32);
-            Label(_body, Face, new Uri(_draft.url).Authority, -83, 277, 622, 24, false, Green);
-            ButtonAt("edit", "编辑连接", 380, 297, 250, Connection);
-            Label(_body, Face, "可用模型", -365, 167, 294, 32);
-            ButtonAt("add", "＋ 手动添加", 65, 167, 269, AddModel);
-            ButtonAt("refresh", "刷新模型列表", 370, 167, 280, VerifyConnection);
-            Field(_search, "", 0, 76, 1015, 66);
+            Label(_body, Face, new Uri(_draft.url).Authority + new Uri(_draft.url).AbsolutePath.TrimEnd('/'), -83, 277, 622, 24, false, Green);
+            Slice(_body, "Edit", 383, 300, "edit", Connection);
+            Slice(_body, "Tools", 1, 191);
+            Slice(_body, "Manual", 70, 166.5f, "add", AddModel);
+            Slice(_body, "Refresh", 369, 166.5f, "refresh", VerifyConnection);
+            Slice(_body, "Search", -1.5f, 76);
+            Field(_search, "", 27, 76, 945, 66);
             if (_search.placeholder == null)
             {
-                var prompt = Label(_search.transform, Face, "搜索模型名称或输入完整 ID", 0, 3, 920, 25, false, Green);
+                var prompt = Label(_search.transform, Face, "搜索模型名称或 ID", 0, 3, 920, 25, false, Green);
                 _search.placeholder = prompt;
                 _search.ForceLabelUpdate();
             }
-            ButtonAt("saveModels", "保存所选模型", 369, -440, 385, () => Commit(false).Forget(), true);
-            if (_existing)
-            {
-                ButtonAt("remove", "删除服务商", -210, -440, 218, () => Commit(true).Forget());
-            }
-            ButtonAt("probe", "测试连接", 25, -440, 218, TestSelected);
-            _counter = Label(_body, Face, "", -407, -301, 218, 24, false, Green);
-            Place(_state.transform, 106, -301, 777, 48);
-            Notice("输入名称搜索，或输入完整模型 ID 后点手动添加");
+            Slice(_body, "Save", 363, -442.5f, "saveModels", () => Commit(false).Forget());
+            _counter = Label(_body, Face, "", 64, -438, 165, 28, true, Green);
+            Place(_state.transform, 0, -329, 922, 40);
+            Notice("");
             DrawModels();
         }
 
@@ -529,24 +614,35 @@ namespace RevGame.Pvp
             }
             string query = _search.text.Trim();
             var names = _catalogNames.Where(name => name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            var rows = ListArea(_body, 0, -118, 1020, 307, names.Count * 78);
+            var rows = ListArea(_body, -14, -137, 998, 336, names.Count * 85);
+            // 标尺跟随真实滚动量；筛选后重建时随列表一并释放。
+            if (_track != null)
+            {
+                Destroy(_track.gameObject);
+            }
+            var track = MenuNode(_body, "scrollTrack", 502, -137, 8, 320);
+            _track = track;
+            Plate(track, new Color32(228,234,215,255), Color.clear, 4).raycastTarget = false;
+            float height = Mathf.Clamp(320f * 336 / rows.sizeDelta.y, 42, 320);
+            var thumb = MenuNode(track, "thumb", 0, (320 - height) * .5f, 8, height);
+            Plate(thumb, new Color32(119,183,165,255), Color.clear, 4).raycastTarget = false;
+            rows.parent.GetComponent<ScrollRect>().onValueChanged.AddListener(value =>
+            {
+                thumb.anchoredPosition = new Vector2(0, (Mathf.Clamp01(value.y) - .5f) * (320 - height));
+            });
             _rows = (RectTransform)rows.parent;
             _counter.text = $"已选 {_chosen.Count} 个";
             for (int i = 0; i < names.Count; i++)
             {
                 string model = names[i];
-                var item = ActionButton(rows, Face, "option" + i, "", 0, Row(rows, 37 + i * 78), 1000, 69, null);
-                var label = Label(item.transform, Face, model, 38, 0, 898);
-                var mark = Label(item.transform, Face, "", -456, 0, 52, 31, true, Green);
-                var plate = (AgentLibraryArt)item.targetGraphic;
+                var image = Slice(rows, "Off", 0, Row(rows, 41 + i * 85), "option" + i, null);
+                image.raycastTarget = true;
+                var item = image.gameObject.AddComponent<Button>();
+                item.targetGraphic = image;
+                Label(item.transform, Face, model, 37, 0, 890);
                 void Paint()
                 {
-                    bool on = _chosen.Contains(model);
-                    plate.Edge = Color.clear;
-                    plate.color = on ? Mint : Paper;
-                    plate.SetVerticesDirty();
-                    mark.text = on ? "✓" : "□";
-                    label.color = on ? Green : Ink;
+                    image.sprite = Art(_chosen.Contains(model) ? "On" : "Off");
                     _counter.text = $"已选 {_chosen.Count} 个";
                 }
                 Paint();
@@ -593,12 +689,16 @@ namespace RevGame.Pvp
             }
             if (!remove)
             {
-                foreach (var name in _catalogNames.Where(_chosen.Contains))
+                foreach (var name in _catalogNames.Where(_chosen.Contains).Distinct())
                 {
                     var match = old.Find(p => p.GroupId == _draft.GroupId && p.model == name);
                     var item = _draft.Copy();
                     item.model = name;
                     item.id = match?.id ?? Guid.NewGuid().ToString("N");
+                    if (match != null && !_timeoutChanged)
+                    {
+                        item.timeout = match.timeout;
+                    }
                     if (_formats.TryGetValue(name, out var tested))
                     {
                         item.mode = tested.mode;

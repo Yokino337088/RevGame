@@ -446,6 +446,15 @@ namespace RevGame.Pvp
                 if (enabled)
                 {
                     AgentStatus = "正在加密保存 Key";
+                    // 只操作候选副本，平台写入失败时当前授权仍完整可用。
+                    var isolated = new PvpAgentSettings();
+                    if (!isolated.Select(candidate.Profiles.ConvertAll(profile => profile.Copy()), candidate.Active.id, out _))
+                    {
+                        return false;
+                    }
+                    isolated.BindSeats(candidate.BlackId, candidate.WhiteId);
+                    isolated.MergeConnections();
+                    candidate = isolated;
                     await PvpAgentSettingsStore.Save(candidate);
                     ApplyAgent(candidate);
                     AgentStatus = "Key 已加密保存，下次打开自动恢复";

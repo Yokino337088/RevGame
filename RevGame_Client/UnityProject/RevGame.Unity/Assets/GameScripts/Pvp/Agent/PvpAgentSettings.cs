@@ -114,6 +114,69 @@ namespace RevGame.Pvp.Agent
             return seat.Select(new List<AgentProfile> { profile.Copy() }, id, out _) ? seat : null;
         }
 
+        /// <summary>旧版按模型分槽。同一实际连接共用卡片，密钥、路径或协议不同的连接仍独立。</summary>
+        internal static bool SameConnection(AgentProfile left, AgentProfile right)
+        {
+            if (AgentProfile.IsTCodex(left.url) && AgentProfile.IsTCodex(right.url))
+            {
+                return true;
+            }
+            return left.protocol == right.protocol && left.bearer == right.bearer &&
+                left.key == right.key && left.exact == right.exact &&
+                string.Equals(left.url.TrimEnd('/'), right.url.TrimEnd('/'), StringComparison.Ordinal);
+        }
+
+        /// <summary>仅对已校验的解密记录做归并，旧默认和分席标识随重复模型重定向。</summary>
+        internal void MergeConnections()
+        {
+            var merged = new List<AgentProfile>();
+            foreach (var item in Profiles)
+            {
+                if (AgentProfile.IsTCodex(item.url))
+                {
+                    item.protocol = "Responses";
+                    item.mode = "Text";
+                    item.url = AgentProfile.LocalGateway;
+                    item.key = "";
+                    item.exact = false;
+                    item.bearer = false;
+                }
+                var root = merged.Find(profile => SameConnection(profile, item));
+                item.providerId = root?.GroupId ?? item.GroupId;
+                if (root != null && string.IsNullOrEmpty(root.displayName))
+                {
+                    root.displayName = item.displayName;
+                }
+                var duplicate = merged.Find(profile => profile.GroupId == item.GroupId && profile.model == item.model);
+                if (duplicate == null)
+                {
+                    merged.Add(item);
+                    continue;
+                }
+                if (item.id == Active.id)
+                {
+                    duplicate.mode = item.mode;
+                    duplicate.plainAnalysis = item.plainAnalysis;
+                    duplicate.timeout = item.timeout;
+                    Active = duplicate;
+                }
+                if (BlackId == item.id)
+                {
+                    BlackId = duplicate.id;
+                }
+                if (WhiteId == item.id)
+                {
+                    WhiteId = duplicate.id;
+                }
+            }
+            foreach (var item in merged)
+            {
+                item.displayName = merged.Find(first => first.GroupId == item.GroupId).displayName;
+            }
+            Profiles = merged;
+            Key = Active.key;
+        }
+
         /// <summary>在独立快照中校验全部记录，防止恢复错误端点或重复标识。</summary>
         internal bool Select(List<AgentProfile> profiles, string id, out string reason)
         {

@@ -56,6 +56,60 @@ namespace RevGame.Editor
             return new Result { count = cache.Count };
         }
 
+        /// <summary>从批准的模型管理源稿导入透明控件，通过预制体显式依赖加入现有战斗图集。</summary>
+        [RevAutomationAction("game.pvp.library-art", Environment = "edit", Keys = new string[0], Description = "导入模型管理切片并更新 UIBattle")]
+        public static object LibraryArt(RevAutomationRequest request)
+        {
+            const string prefab = "Assets/GameRes/UI/Panel/Pvp/Menu/PvpAgentSettingsPanel.prefab";
+            string source = Path.GetFullPath(Path.Combine(Application.dataPath,
+                "../../../美术/6.3astra生成素材/矢量作图/围棋Agent多模型/方案评审_棋院模型管理/03_PNG素材"));
+            var sources = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string file in Directory.GetFiles(source, "*.png", SearchOption.AllDirectories))
+            {
+                sources.Add("Model_" + Path.GetFileNameWithoutExtension(file), file);
+            }
+            var cache = new Dictionary<string, Sprite>();
+            var root = PrefabUtility.LoadPrefabContents(prefab);
+            try
+            {
+                var holder = root.transform.Find("libraryArt");
+                if (holder == null)
+                {
+                    holder = new GameObject("libraryArt", typeof(RectTransform)).transform;
+                    holder.SetParent(root.transform, false);
+                }
+                holder.gameObject.SetActive(false);
+                var recipe = new Menu(root.transform, new Dictionary<string, string>(sources), cache);
+                foreach (var entry in sources)
+                {
+                    string name = entry.Key.Substring(6);
+                    var node = holder.Find(name);
+                    if (node == null)
+                    {
+                        node = new GameObject(name, typeof(RectTransform), typeof(Image)).transform;
+                        node.SetParent(holder, false);
+                    }
+                    string path = Folder + "/West_" + entry.Key + ".png";
+                    var existing = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                    var image = node.GetComponent<Image>();
+                    image.raycastTarget = false;
+                    image.sprite = existing != null && System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(path), File.ReadAllBytes(entry.Value))
+                        ? existing : recipe.Art(entry.Key);
+                }
+                if (PrefabUtility.SaveAsPrefabAsset(root, prefab) == null)
+                {
+                    throw new InvalidOperationException(prefab);
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            AssetDatabase.SaveAssets();
+            return new Result { count = sources.Count };
+        }
+
         /// <summary>记录实际导入数量。</summary>
         [Serializable] private sealed class Result
         {
@@ -82,7 +136,7 @@ namespace RevGame.Editor
             }
 
             /// <summary>原始切片不重复压缩，最终由图集统一决定平台格式。</summary>
-            private Sprite Art(string key)
+            internal Sprite Art(string key)
             {
                 if (cache.TryGetValue(key, out var sprite))
                 {

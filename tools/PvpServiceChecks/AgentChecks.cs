@@ -55,6 +55,7 @@ internal static class AgentChecks
     public static async RevTask Run()
     {
         await CheckProtectedStorage();
+        CheckLegacyProviders();
 
         var s = new PvpService();
         Assert(!s.Submit(GoAction.Play, 4, 4), "未开局提交返回拒绝，不访问空棋局");
@@ -295,6 +296,26 @@ internal static class AgentChecks
         service.Poll();
         Assert(service.ExpansionHint == null && string.IsNullOrEmpty(service.HintSource) && service.Moves.Count == 13,
             "换手后旧回复不能显示高光，也不能替玩家扩张");
+    }
+
+    /// <summary>旧本机网关多条配置合并为一张卡，去重仍保留默认模型和两侧绑定。</summary>
+    private static void CheckLegacyProviders()
+    {
+        var profiles = new System.Collections.Generic.List<AgentProfile>();
+        foreach (string id in new[] { "one", "two", "duplicate" })
+        {
+            profiles.Add(new AgentProfile { id = id, protocol = "Responses", url = AgentProfile.LocalGateway,
+                model = id == "two" ? "astra" : "sol" });
+        }
+        profiles.Add(new AgentProfile { id = "remote", protocol = "Chat", url = "https://example.invalid/v1",
+            model = "sol", key = "fixture" });
+        var settings = new PvpAgentSettings();
+        Assert(settings.Select(profiles, "duplicate", out _) && settings.BindSeats("duplicate", "two"), "旧配置可读");
+        settings.MergeConnections();
+        settings.MergeConnections();
+        Assert(settings.Profiles.Count == 3 && settings.BlackId == "one" && settings.WhiteId == "two" &&
+            settings.Active.id == "one" && settings.Profiles[1].GroupId == settings.Active.GroupId &&
+            settings.Profiles[2].GroupId != settings.Active.GroupId, "重复迁移保持凭据边界、去重和分席");
     }
 
     /// <summary>等待真实 Windows DPAPI 存储回执，损坏记录必须被拒绝，最后清理独立槽。</summary>

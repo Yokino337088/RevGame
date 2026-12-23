@@ -71,6 +71,8 @@ namespace RevGame.Pvp.Agent
         {
             // 模型引用和实际接口名称。
             public string id, model, mode;
+            // 合并前各模型可具有不同超时。
+            public int timeout;
             // 部分模型只接受普通分析正文。
             public bool plainAnalysis;
         }
@@ -149,7 +151,7 @@ namespace RevGame.Pvp.Agent
             {
                 profile = group.First(),
                 models = group.Select(item => new Choice { id = item.id, model = item.model,
-                    mode = item.mode, plainAnalysis = item.plainAnalysis }).ToArray()
+                    mode = item.mode, timeout = item.timeout, plainAnalysis = item.plainAnalysis }).ToArray()
             }).ToArray();
             string json = JsonUtility.ToJson(new Record { version = 3, active = settings.Active.id,
                 blackId = settings.BlackId, whiteId = settings.WhiteId,
@@ -180,6 +182,10 @@ namespace RevGame.Pvp.Agent
                     item.id = choice.id;
                     item.model = choice.model;
                     item.mode = choice.mode;
+                    if (choice.timeout > 0)
+                    {
+                        item.timeout = choice.timeout;
+                    }
                     item.plainAnalysis = choice.plainAnalysis;
                     return item;
                 })).ToArray();
@@ -189,6 +195,7 @@ namespace RevGame.Pvp.Agent
                 settings.Select(new System.Collections.Generic.List<AgentProfile>(record.profiles), record.active, out _))
             {
                 settings.BindSeats(record.blackId, record.whiteId);
+                settings.MergeConnections();
                 return settings;
             }
             if (record == null || record.version != 1 || !settings.TrySet(record.key, record.model, record.enabled, out _))
