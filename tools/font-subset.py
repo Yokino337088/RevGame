@@ -39,7 +39,8 @@ def inputs():
                 files.append(path)
     files.extend(path for path in (CLIENT / "配置表").glob("*.xlsx") if not path.name.startswith("~$"))
     files.append(EXTRA)
-    return sorted(set(files))
+    # 沿用 Windows 制作机逐段忽略大小写的次序，避免 Linux 对同一批输入算出不同摘要。
+    return sorted(set(files), key=lambda path: (tuple(part.lower() for part in path.parts), path.parts))
 
 
 def unescape(text):
@@ -116,6 +117,7 @@ def main():
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         assert manifest["sourceSha256"] == sha(original), "字体原件改变"
         assert manifest["inputDigest"] == input_digest, "文案/配置改变，请重新生成字库"
+        assert manifest["inputs"] == records, "字库逐文件输入记录与当前内容不一致"
         assert manifest["outputSha256"] == sha(TARGET.read_bytes()), "运行时字库被其它工具覆盖"
         assert manifest["codepoints"] == keep, "字符清单不一致"
         current = TTFont(TARGET).getBestCmap()

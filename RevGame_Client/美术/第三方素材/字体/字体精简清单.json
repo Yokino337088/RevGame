@@ -1,12 +1,12 @@
 {
   "revision": 1,
   "sourceSha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a",
-  "outputSha256": "7e296c98f0a7583931913d6e9585abd7ab58a7b81b75295fa1c7054967d15da9",
-  "inputDigest": "075000d484f7d0dfae76c1cb24cbed2551d868fe35b2dd37c09cd41d89592d77",
+  "outputSha256": "2d62c1905a98303dc7ff171cc9637fbe34da6fe709c902fd043bbbcd97b958dc",
+  "inputDigest": "6894cc153c3462ccf929add159ea00635f2936b39dfc5604fd56d4579b98594d",
   "originalBytes": 17002248,
-  "outputBytes": 936628,
-  "characterCount": 2055,
-  "glyphCount": 4064,
+  "outputBytes": 936880,
+  "characterCount": 2058,
+  "glyphCount": 4065,
   "codepoints": [
     32,
     33,
@@ -710,6 +710,7 @@
     23646,
     23665,
     23681,
+    23706,
     23721,
     23736,
     23792,
@@ -2056,7 +2057,9 @@
     65295,
     65306,
     65307,
+    65308,
     65309,
+    65310,
     65311,
     65339,
     65341,
@@ -2215,7 +2218,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/PvpYayaLine.txt",
-      "sha256": "610d20942180ae86f2b68a55b70361529b0d2d56975eeab997d275f5de68554d"
+      "sha256": "7e8a18dd49c442890dca9b459c231d3d32e2007420ef3c565fd4b32bb233c18a"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/RewardBoostConfig.txt",
@@ -2391,7 +2394,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab",
-      "sha256": "6a400353eed62f5ff81c4ff5cbabddd502271219c68f7cc61b8928330453cfa7"
+      "sha256": "2d7f711474527b42800ff6a16871bc8863325289441ae42e72ff3fcfa399c8b5"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/UI/Panel/RewardPanel.prefab",
@@ -2703,7 +2706,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAgentChecks.cs",
-      "sha256": "a2b1ce52ddd67e379529f5d8f218c12324c7fba656349ea02538164b4bab82d7"
+      "sha256": "df9cb1cb19d7d1b90213ad2365b46b375a5606017af9a02679c4d743bcfff7c0"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.AndroidTactical.cs",
@@ -2711,7 +2714,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.cs",
-      "sha256": "56bb271bc68b1055f7ae6405ee84b44853985eca9e04324f4695b7511cd62d47"
+      "sha256": "2d0bc66c77e5028dc11bc52742a989e5627810ce2339eac13259d57342a47152"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpAutomation.Duel.cs",
@@ -2763,7 +2766,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/Pvp/PvpLanGameChecks.cs",
-      "sha256": "a7d7e8503e9766e178290f557a5bc06b38132ff7331982ffb2a4b0675c0611df"
+      "sha256": "4485790b004ef7b1e39a109a038e54f14f425886b65c2194899e4a41f2efe25b"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Bootstrap/Diagnostics/StoryAutomationCommands.cs",
@@ -2951,7 +2954,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Data/Pvp/PvpYayaLines.cs",
-      "sha256": "ee014b2552ee37c997c6dc9c1bbf7a6431ba8f78822b73cb2e18f5a553096fb6"
+      "sha256": "ae08778a3356aec8fa66819f9a79aa7c1699117fc044c7b44d6ac82ce3b503c8"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Data/Story/StoryBook.cs",
@@ -3623,7 +3626,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.cs",
-      "sha256": "53a31a14421db49dcd5d722f17974a76f0612d7d2fe5c5f991c6887c92e9bab8"
+      "sha256": "591cfce5717c832c6baca4218a8d113c6d9c62b4ffae298e68da88a715ad7331"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Duel.cs",
@@ -3647,7 +3650,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.Presentation.cs",
-      "sha256": "5dde7566005810060002aab38a9f26526af2cdec218164e7d4f4dc8801582d7d"
+      "sha256": "415d7f610133b6fda28af6db546822f8b3886c19e930ca3c87508a28c7491425"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.RoomSnapshot.cs",
@@ -3955,7 +3958,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.cs",
-      "sha256": "0608a807b83c205eb918e11b2b056b0d9e5f3decda5337a275445001be17f220"
+      "sha256": "64c234e1506d90d0776b619b32e75676e3e678b6b6de2d24e19b358f5fd6217d"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.ModelPicker.cs",
@@ -3971,7 +3974,11 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Presentation.cs",
-      "sha256": "1e73fe36a611e0d21f43843f2872a7f441654f35bfaa9aef3f2a2a6c2fd11d3f"
+      "sha256": "c069ca6a65e03778b9961adc4da5857ec0b00bd7865bcbca18d5dfbda4affb36"
+    },
+    {
+      "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.ScoreCard.cs",
+      "sha256": "360168cf43726be29dfe15229bf99aa8acf59e8aa23b9a69aec58959ea5bc314"
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/UI/Panels/Pvp/PvpPanel.Seats.cs",
@@ -4463,7 +4470,7 @@
     },
     {
       "path": "RevGame_Client/UnityProject/RevGame.Unity/Assets/Scenes/TestScene.unity",
-      "sha256": "cb1ebf34bd131c59452f7b9b98a331d2046d9e00d6cf2ad6b187fe93b4d68a45"
+      "sha256": "03151cc833e78d2f1421570ac962b7722338003a84e7374747807d054f7b97f1"
     },
     {
       "path": "RevGame_Client/美术/第三方素材/字体/额外保留字符.txt",
@@ -4475,7 +4482,7 @@
     },
     {
       "path": "RevGame_Client/配置表/九路围棋鸦鸦台词.xlsx",
-      "sha256": "b0e23deb2a054108850d49fbeb4df074d1d9f6ede926c3181e5b6717824e2df2"
+      "sha256": "0c43f33b8a50f897657f783f1c63543c1635a9cffa6c3715b676d464bc0b277a"
     },
     {
       "path": "RevGame_Client/配置表/关卡与奖励配置.xlsx",

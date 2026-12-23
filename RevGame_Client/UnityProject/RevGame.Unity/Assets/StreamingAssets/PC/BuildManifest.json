@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "StandaloneWindows64",
-  "buildTime": "2026-12-23 16:43:23",
+  "buildTime": "2026-12-23 17:21:01",
   "integrityVersion": 1,
-  "mainSha256": "ff3397d26a9e876fd8f833ce43abccf245baa5c2fff203ec86cb4d6a1c1ed6e3",
-  "mainManifestSha256": "c708cb405d8bd434f4c76a7b7499bd2eae5d1ae3c6e77bf6b006834c5e1d3baf",
+  "mainSha256": "7e05f320864328417d357ee3e6c1254f4b189065ddc2083d5bdc9f930f700f54",
+  "mainManifestSha256": "c3ca63e6636b3f9ac79898c5da895e27ed98f0803eed754033ccf59189fd0d81",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -638,10 +638,10 @@
     },
     {
       "name": "font_cjk",
-      "size": 862849,
-      "hash": "f4e9f61c6cb87b1d22f450544317d54b",
-      "sha256": "cfc81857ad1d9ea029c3f8ba6482d2e35a7e65e38a1fcbc91b0fe06de6a9b23b",
-      "manifestSha256": "d8d04d832dc85d6c917e2023a8ab087b76aa239aacf8dca45398b7107336cdff"
+      "size": 863111,
+      "hash": "178222514f671882c789de1342b2b1ca",
+      "sha256": "3e1c8df4f697920294c19ba0faca34b8366dbbfd63e3a16fc7aa6e9137030864",
+      "manifestSha256": "420de45d1efce7ebb1f73b0fd57191b6ddfc01962bc9cab6038b59e8a1285d91"
     },
     {
       "name": "gal_story_yaya_days_together",
@@ -882,6 +882,6 @@
       "manifestSha256": "cfb8102af64c02e6df8a56128d43cdeb8ebbe044c745bcb0303a6332f0af5552"
     }
   ],
-  "revGameResourceInput": "04d0bb6cad167854a6f89d799a993c4e52a3b35f01992a056f8cb0b88d9062cf",
+  "revGameResourceInput": "3d5a214217a6ffe2595f74e579c11322c7e2a36f571e8461d7636fd3c1473956",
   "revGameGeneratedSha256": "b9168db87e833b2cc644e8b94c27df8cf2c2ee891a81cd19666448a56eeb4daa"
 }
