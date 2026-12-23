@@ -128,8 +128,8 @@
 2005	Cast.Play	{side} {model} · 第{hand}手，落在{point}。这步没提子，后续变化还得看。	4.5	3
 2006	Cast.Capture	{side} {model} · 第{hand}手，落在{point}。好手！一口吃下{count}子。	4.5	1
 2007	Cast.Capture	{side} {model} · 第{hand}手，落在{point}。提了{count}子，这笔先入账！	4.5	1
-2008	Cast.Brilliant	{side} {model} · 第{hand}手，落在{point}。妙手！一手提掉{count}子，还留了{air}口气。	4.5	10
-2009	Cast.Brilliant	{side} {model} · 第{hand}手，落在{point}。好一手！吃下{count}子，自己还有{air}气。	4.5	10
+2008	Cast.Brilliant	{side} {model} · 第{hand}手，落在{point}。妙手！一手提掉{count}子，还留了{air}口气。	4.5	1
+2009	Cast.Brilliant	{side} {model} · 第{hand}手，落在{point}。好一手！吃下{count}子，自己还有{air}气。	4.5	8
 2010	Cast.Save	{side} {model} · 第{hand}手，落在{point}。妙手！这块棋从一气缓到{air}气。	4.5	1
 2011	Cast.Save	{side} {model} · 第{hand}手，落在{point}。救回来了！原本只剩一气，现在有{air}气。	4.5	1
 2012	Cast.Atari	{side} {model} · 第{hand}手，落在{point}。打吃！对方这块只剩一口气。	4.5	2
@@ -146,8 +146,8 @@
 2023	Cast.Expand	{side} {model} · 第{hand}手，{point}向{direction}扩张。四格连成一片！这块有{air}气。	4.5	3
 2024	Cast.Swallow	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩张吞掉{count}子，整块还剩{air}气。	4.5	1
 2025	Cast.Swallow	{side} {model} · 第{hand}手，{point}向{direction}扩张。这一扩，吃进{count}子，自己留了{air}气。	4.5	1
-2026	Cast.GreatExpand	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩张妙手！吞了{count}子，还留下{air}气。	4.5	10
-2027	Cast.GreatExpand	{side} {model} · 第{hand}手，{point}向{direction}扩张。漂亮！一扩吞掉{count}子，整块有{air}气。	4.5	10
+2026	Cast.GreatExpand	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩张妙手！吞了{count}子，还留下{air}气。	4.5	1
+2027	Cast.GreatExpand	{side} {model} · 第{hand}手，{point}向{direction}扩张。漂亮！一扩吞掉{count}子，整块有{air}气。	4.5	8
 2028	Cast.ExpandRisk	{side} {model} · 第{hand}手，{point}向{direction}扩张。这块大棋只剩一气，小心被提！	4.5	2
 2029	Cast.ExpandRisk	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩完只剩一气，四个点都有危险。	4.5	2
 2030	Cast.Skip	{side} {model} · 第{hand}手。跳过扩张，把棋权交给对方。	4.5	3

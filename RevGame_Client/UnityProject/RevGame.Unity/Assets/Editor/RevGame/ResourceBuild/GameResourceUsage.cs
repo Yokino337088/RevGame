@@ -218,12 +218,44 @@ namespace RevGame.Editor
                 excludedSourceBytes = rows.Where(r => r.path.StartsWith(ArtRoot + "/", StringComparison.Ordinal) && !r.required).Sum(r => r.sourceBytes)
             };
         }
+        /// <summary>打包前逐行验证围棋表情与正式目录，报出错误台词编号，避免加载时才发现缺图。</summary>
+        private static void ValidateGoExpressions()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<YayaExpressionCatalog>(ResourceRoot + "/Config/Yaya/YayaExpressionCatalog.asset");
+            if (catalog == null)
+            {
+                throw new InvalidOperationException("缺少鸦鸦互动立绘目录");
+            }
+            catalog.Find(26);
+            foreach (string line in File.ReadLines(ResourceRoot + "/Data/PvpYayaLine.txt"))
+            {
+                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                string[] cells = line.Split('\t');
+                if (cells.Length != 5 || !int.TryParse(cells[4], out int id))
+                {
+                    throw new InvalidOperationException("鸦鸦台词表情列无效，台词编号 " + cells[0]);
+                }
+                try
+                {
+                    catalog.Find(id);
+                }
+                catch (InvalidOperationException error)
+                {
+                    throw new InvalidOperationException($"九路围棋鸦鸦台词.xlsx 编号 {cells[0]} 缺立绘 {id}", error);
+                }
+            }
+        }
+
         /// <summary>
         /// 打包前检查真实标记和图集闭包。禁止只关闭框架漏标检查来消除警告：该进包的图片仍必须有标记，
         /// 不该进包的图片既不能有标记，也不能藏在已打包图集的packables中。
         /// </summary>
         public static string Validate()
         {
+            ValidateGoExpressions();
             int materials = ValidateAssetLayout();
             AuditResult report = Audit();
             foreach (AssetRow row in report.assets)
