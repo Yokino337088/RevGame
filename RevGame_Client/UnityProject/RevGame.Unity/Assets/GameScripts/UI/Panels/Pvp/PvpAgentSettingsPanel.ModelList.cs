@@ -41,18 +41,23 @@ namespace RevGame.Pvp
             shade.sizeDelta = Vector2.zero;
             _listShade = shade.gameObject.AddComponent<CanvasGroup>();
             _listShade.alpha = 0;
-            var veil = shade.gameObject.AddComponent<Image>();
-            veil.color = new Color(.04f, .21f, .19f, .24f);
-            var dismiss = shade.gameObject.AddComponent<Button>();
-            dismiss.transition = Selectable.Transition.None;
-            dismiss.onClick.AddListener(CloseModelList);
+            // 点击层和列表互为兄弟节点，行按钮和滚动手势不会冒泡到关闭层。
+            var outside = MenuNode(shade, "dismissModelList");
+            outside.anchorMin = Vector2.zero;
+            outside.anchorMax = Vector2.one;
+            outside.offsetMin = outside.offsetMax = Vector2.zero;
+            // 全透明热区只接收输入，展开列表时保持页面原有亮度。
+            var hitArea = outside.gameObject.AddComponent<Image>();
+            hitArea.raycastTarget = true;
+            hitArea.color = Color.clear;
+            outside.gameObject.AddComponent<AgentDropdownDismiss>().Dismiss = CloseModelList;
 
             _listPlate = MenuNode(shade, "modelPlate");
             _listPlate.pivot = new Vector2(.5f, 1f);
-            _listPlate.gameObject.AddComponent<AgentDropdownPlate>();
+            _listPlate.gameObject.AddComponent<AgentDropdownPlate>().raycastTarget = false;
             var viewport = MenuNode(_listPlate, "modelList");
             viewport.pivot = new Vector2(.5f, 1f);
-            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+            // 空白间距透给关闭层，行内拖动由父级 ScrollRect 处理。
             viewport.gameObject.AddComponent<RectMask2D>();
             _modelScroll = viewport.gameObject.AddComponent<ScrollRect>();
             _modelScroll.viewport = viewport;
@@ -69,6 +74,7 @@ namespace RevGame.Pvp
         {
             var row = Instantiate(_savedModel.GetComponentInParent<Button>(), _modelScroll.content);
             row.name = "modelOption" + index;
+            row.image.raycastTarget = true;
             row.onClick = new Button.ButtonClickedEvent();
             row.onClick.AddListener(() => PickModel(index));
             var rect = (RectTransform)row.transform;
@@ -89,6 +95,11 @@ namespace RevGame.Pvp
         /// <summary>每次打开按最新授权重绘，并将当前候选滚入可见范围。</summary>
         private void OpenModelList()
         {
+            if (_listOpen)
+            {
+                CloseModelList();
+                return;
+            }
             var settings = Service.AgentSettings;
             var list = settings.Profiles;
             if (_custom || Service.AgentStorageBusy || list.Count == 0)
@@ -140,12 +151,17 @@ namespace RevGame.Pvp
             AnimateModelList();
         }
 
-        /// <summary>只选中显示的配置，避免存储操作期间重复切换。</summary>
+        /// <summary>点任意行都收起，包括当前使用的唯一配置。存储忙时只关闭。</summary>
         private void PickModel(int index)
         {
-            var settings = Service.AgentSettings;
-            if (!_listOpen || Service.AgentStorageBusy || index >= settings.Profiles.Count)
+            if (!_listOpen)
             {
+                return;
+            }
+            var settings = Service.AgentSettings;
+            if (Service.AgentStorageBusy || index >= settings.Profiles.Count)
+            {
+                CloseModelList();
                 return;
             }
             var item = settings.Profiles[index];
@@ -171,14 +187,16 @@ namespace RevGame.Pvp
         private void AnimateModelList()
         {
             _listMotion?.Kill();
+            bool closing = !_listOpen;
             float duration = _listOpen ? .18f : .13f;
-            _listMotion = DOTween.Sequence().SetUpdate(true).SetLink(gameObject);
+            _listMotion = DOTween.Sequence().SetUpdate(true).SetRecyclable(false).SetLink(gameObject);
             _listMotion.Join(_listShade.DOFade(_listOpen ? 1f : 0f, duration));
             _listMotion.Join(_listPlate.DOAnchorPosY(_listOpen ? 212f : 224f, duration).SetEase(Ease.OutCubic));
-            _listMotion.OnComplete(() =>
+            // 正常结束和被外部中断都释放遮罩，避免透明层持续拦截后续操作。
+            _listMotion.SetAutoKill(true).OnKill(() =>
             {
                 _listMotion = null;
-                if (!_listOpen)
+                if (closing && !_listOpen && _listShade != null)
                 {
                     _listShade.gameObject.SetActive(false);
 #if UNITY_WEBGL && !UNITY_EDITOR

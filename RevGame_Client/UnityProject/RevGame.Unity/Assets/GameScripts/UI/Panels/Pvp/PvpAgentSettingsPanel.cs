@@ -122,6 +122,11 @@ namespace RevGame.Pvp
         [RevButtonClick("back")]
         private void Back()
         {
+            if (_listOpen)
+            {
+                CloseModelList();
+                return;
+            }
             if (_custom && !_picking)
             {
                 OpenPicker();
