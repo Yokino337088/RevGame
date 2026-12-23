@@ -83,6 +83,8 @@ namespace RevGame.Pvp
             }, owner: Owner);
             RevGM.Register("围棋/局内切换", "棋色 1黑 2白，模型配置序号，例如 围棋/局内切换 2 3", args =>
                 SwitchSeat(args.Int(0, 0), args.Int(1, 0)) ? "下次请求生效" : "无法切换，请核对棋色和配置");
+            RevGM.Register("围棋/战况播报", "读取模型对战当前播报，无参数", args =>
+                Service.ModelMatch ? RevUI.Get<PvpPanel>()?.VisibleSpeech ?? "" : "当前不是模型赛");
             RevGM.Register("围棋/模型对战", "黑方配置序号 白方配置序号，使用双方真实额度", args =>
                 StartModels(args.Int(0, 0), args.Int(1, 0)) ? "模型对战已启动" : "请检查配置序号及棋局状态");
             RevGM.Register("围棋/模型暂停", "暂停或继续本地模型赛，1 暂停，0 继续", args =>
@@ -363,6 +365,7 @@ namespace RevGame.Pvp
             _gameCheckError = string.Empty;
             _gameCheckCancelled = false;
             RevGM.Unregister("围棋/局内切换");
+            RevGM.Unregister("围棋/战况播报");
             RevGM.Unregister("围棋/模型对战");
             RevGM.Unregister("围棋/模型暂停");
             RevGM.Unregister("围棋/模型用量对照");

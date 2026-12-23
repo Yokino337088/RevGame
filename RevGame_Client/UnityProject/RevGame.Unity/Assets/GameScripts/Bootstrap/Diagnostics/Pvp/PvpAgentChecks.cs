@@ -357,6 +357,8 @@ internal static class PvpAgentChecks
         game.Poll();
         game.AgentRequestFactory = (_, _) => new Response();
         CompletePlacement(game);
+        Assert(game.CastHand == 2 && game.CastSide == GoSide.White && game.CastModel == "second" &&
+            game.SpeechPoint == "C3" && game.SpeechCue == "Play", "按实际白方落点播报，下一手思考不会覆盖台词");
         Assert(game.Core.GetStone(40) == GoSide.Black && game.Core.GetStone(20) == GoSide.White, "两席模型按棋色提交");
         for (int i = 0; i < 3 && game.Core.Phase != GoPhase.Finished; i++)
         {

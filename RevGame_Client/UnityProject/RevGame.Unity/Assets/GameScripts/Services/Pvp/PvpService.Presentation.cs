@@ -49,9 +49,134 @@ namespace RevGame.Pvp
             FeedbackVersion++;
         }
 
+        // 模型赛只记录提交时的棋手与棋局事实。落子后下一方可能立即发起请求。
+        internal string CastModel { get; private set; }
+        // 记录最近一次播报的手数。
+        internal int CastHand { get; private set; }
+        // 执行这手的棋色。
+        internal GoSide CastSide { get; private set; }
+        // 提子数、落子后气数和己方棋块大小。
+        internal int CastCaptured, CastAir, CastSize;
+        // 扩张由所选锚点朝哪个方向生长。
+        internal string CastDirection { get; private set; }
+        // 每局复用分析缓冲，只有提交后才读取气数。
+        private GoBoardAnalysis _castBefore, _castAfter;
+        // 棋评试提使用独立气口数组，不写实盘。
+        private readonly int[] _castLiberties = new int[GoCore.PointCount];
+
+        /// <summary>根据已确认的动作制作播报，绝不为点评额外发起模型请求。</summary>
+        private void ReportModelMove(PvpMove move, GoCore before, GoCore after, int captured)
+        {
+            CastSide = (GoSide)move.side;
+            var action = (GoAction)move.kind;
+            bool forced = action == GoAction.SkipExpansion && !before.HasLegalExpansion(CastSide);
+            CastModel = !forced && _requestSide == CastSide && _actingAgent != null
+                ? _actingAgent.Model : SeatProfile(CastSide).model;
+            CastHand = before.MoveNumber + 1;
+            CastCaptured = captured;
+            CastAir = CastSize = 0;
+            CastDirection = "";
+            SpeechPoint = "";
+            if (action == GoAction.Play || action == GoAction.Expand)
+            {
+                bool expanding = action == GoAction.Expand;
+                int point = expanding ? move.x : move.y * GoCore.BoardSize + move.x;
+                SpeechPoint = FormatPoint(point % GoCore.BoardSize, point / GoCore.BoardSize);
+                _castAfter ??= new GoBoardAnalysis();
+                after.Analyze(_castAfter);
+                CastAir = _castAfter.Liberties[point];
+                if (expanding)
+                {
+                    CastDirection = move.y switch { 0 => "右上", 1 => "左上", 2 => "右下", _ => "左下" };
+                    SpeechCue = CastAir == 1 ? "ExpandRisk" : captured >= 2 && CastAir >= 3 ? "GreatExpand" :
+                        captured > 0 ? "Swallow" : "Expand";
+                }
+                else
+                {
+                    SpeechCue = JudgePlay(before, after, point);
+                }
+            }
+            else
+            {
+                SpeechCue = action switch
+                {
+                    GoAction.SkipExpansion => forced ? "Forced" : "Skip",
+                    GoAction.Pass => before.ConsecutivePasses > 0 ? "DoublePass" : "Pass",
+                    _ => "Timeout"
+                };
+            }
+            SpeechVersion++;
+        }
+
+        /// <summary>局部点评优先核对可执行的反提，再看提子、救棋、叫吃和连接；无确切依据用中性台词。</summary>
+        private string JudgePlay(GoCore before, GoCore after, int point)
+        {
+            if (CastAir == 1 && after.Phase == GoPhase.Playing)
+            {
+                for (int i = 0; i < GoCore.PointCount; i++)
+                {
+                    if (_castAfter.Group[i] == _castAfter.Group[point])
+                    {
+                        CastSize++;
+                    }
+                }
+                if (CastSize >= 2 && CastSize > CastCaptured && after.CopyLiberties(point, _castLiberties) == 1)
+                {
+                    int reply = _castLiberties[0];
+                    if (after.TryPreview(after.Turn, reply % 9, reply / 9, out GoPlayResult result) &&
+                        result.CapturedCount >= CastSize)
+                    {
+                        return "Blunder";
+                    }
+                }
+                return "Risk";
+            }
+            if (CastCaptured > 0)
+            {
+                return CastCaptured >= 2 && CastAir >= 3 ? "Brilliant" : "Capture";
+            }
+            _castBefore ??= new GoBoardAnalysis();
+            before.Analyze(_castBefore);
+            bool atari = false, connects = false;
+            int group = -1;
+            for (int i = 0; i < GoCore.PointCount; i++)
+            {
+                if (Math.Abs(i % 9 - point % 9) + Math.Abs(i / 9 - point / 9) != 1)
+                {
+                    continue;
+                }
+                if (before.GetStone(i) == CastSide)
+                {
+                    if (_castBefore.Liberties[i] == 1 && CastAir >= 3)
+                    {
+                        return "Save";
+                    }
+                    connects |= group >= 0 && group != _castBefore.Group[i];
+                    group = _castBefore.Group[i];
+                }
+                else if (after.GetStone(i) == GoCore.Opponent(CastSide) && _castAfter.Liberties[i] == 1)
+                {
+                    atari = true;
+                }
+            }
+            if (atari && after.Phase == GoPhase.Playing)
+            {
+                return "Atari";
+            }
+            if (_castBefore.Eye[point] == 1 && _castBefore.EyeOwner[point] == (byte)CastSide && !connects)
+            {
+                return "Slow";
+            }
+            return connects && CastAir >= 3 ? "Connect" : "Play";
+        }
+
         /// <summary>执行 SpeakAI 助手，处理本次对战会话操作。</summary>
         private void SpeakAgent(string cue, int x = -1, int y = -1)
         {
+            if (ModelMatch)
+            {
+                return;
+            }
             SpeechCue = cue;
             SpeechPoint = x < 0 ? "" : FormatPoint(x, y);
             SpeechVersion++;
@@ -450,6 +575,8 @@ namespace RevGame.Pvp
             Feedback = "";
             SpeechCue = "";
             CancelHint();
+            CastHand = 0;
+            CastModel = "";
             ResetComputerPresentation();
         }
     }

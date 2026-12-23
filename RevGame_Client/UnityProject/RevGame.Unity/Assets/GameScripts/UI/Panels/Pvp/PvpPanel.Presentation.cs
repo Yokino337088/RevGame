@@ -345,6 +345,16 @@ namespace RevGame.Pvp
         /// <summary>接收本帧的建议或事件，按 Excel 台词组轮换，同一报告只播一次。</summary>
         private void RefreshSpeech(PvpService service, bool starting)
         {
+            if (service.ModelMatch)
+            {
+                if (service.ReplayStep < 0 && (starting || _speechVersion != service.SpeechVersion))
+                {
+                    _speechVersion = service.SpeechVersion;
+                    ShowYayaLine(service, service.CastHand == 0 ? "Opening" : service.SpeechCue,
+                        service.SpeechPoint, service.CastDirection);
+                }
+                return;
+            }
             if (RefreshAnalysisSpeech(service))
             {
                 _hintVersion = service.HintRevision;
@@ -394,14 +404,34 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>保留模型名首尾，避免富文本或过长标识撑出气泡。</summary>
+        private static string CastName(string name)
+        {
+            string value = (name ?? "").Replace('<', '＜').Replace('>', '＞').Replace('{', '｛').Replace('}', '｝');
+            return value.Length <= 32 ? value : value.Substring(0, 17) + "…" + value.Substring(value.Length - 12);
+        }
+
         /// <summary>共用气泡显示建议，从 Excel 取停留时间与表情，填入已验证的坐标和扩张方向。</summary>
         private void ShowYayaLine(PvpService service, string cue, string point, string direction = "")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             LastCue = cue;
 #endif
-            var line = _yayaLines.TakeMatch(cue, service.IsComputerGame);
-            Set(_speech, line.Line.Replace("{point}", point).Replace("{direction}", direction));
+            var line = service.ModelMatch ? _yayaLines.Commentary(cue) : _yayaLines.TakeMatch(cue, service.IsComputerGame);
+            if (string.IsNullOrEmpty(line.Line))
+            {
+                return;
+            }
+            string words = line.Line.Replace("{point}", point ?? "").Replace("{direction}", direction ?? "");
+            if (service.ModelMatch)
+            {
+                words = words.Replace("{hand}", service.CastHand.ToString())
+                    .Replace("{side}", service.CastSide == GoSide.Black ? "黑方" : "白方")
+                    .Replace("{count}", service.CastCaptured.ToString()).Replace("{air}", service.CastAir.ToString())
+                    .Replace("{size}", service.CastSize.ToString()).Replace("{black}", CastName(service.BlackName))
+                    .Replace("{white}", CastName(service.WhiteName)).Replace("{model}", CastName(service.CastModel));
+            }
+            Set(_speech, words);
             // 用当前宽度测量换行后的正文。从底边向上留空间，台词再长也维持固定字号。
             var bubbleRect = (RectTransform)_bubble.transform;
             float height = Mathf.Ceil(_speech.preferredHeight + _speech.rectTransform.offsetMin.y - _speech.rectTransform.offsetMax.y);

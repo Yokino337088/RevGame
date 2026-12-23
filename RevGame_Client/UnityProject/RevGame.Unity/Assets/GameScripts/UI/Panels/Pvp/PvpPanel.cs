@@ -491,7 +491,7 @@ namespace RevGame.Pvp
             RefreshModelPicker();
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
             Set(_agentLabel, room.AgentLabel);
-            RefreshMatchFeedback(service, playing || expanding);
+            RefreshMatchFeedback(service, playing || expanding || (service.ModelMatch && finished && service.ReplayStep < 0 && (_countCore == null || _countTween?.IsActive() == true)));
             RefreshAnalysisHud(service, _battleVisible && playing);
             Set(_turn, service.ModelPaused ? service.AgentStatus : room.MissingCriticalState ? room.TurnText : _counting ? "终局 · 正在清点" : _settling ? "终局" : room.TurnText);
             Show(_scoring, _battleVisible && scoring);

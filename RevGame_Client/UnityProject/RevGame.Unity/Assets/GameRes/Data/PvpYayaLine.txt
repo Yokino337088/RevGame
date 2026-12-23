@@ -121,3 +121,39 @@
 1071	Human.HintExpansionCloud	大肥鱼建议选 {point}，向{direction}扩张。看看能吃到谁的棋？	5.6	8
 1072	Human.HintExpansionLocal	选 {point}，向{direction}扩张。金色那块，看清了再点哦。	5.6	3
 1073	Human.HintExpansionSkip	这回先跳过扩张。别一看棋能变大就急着点！	4	14
+2001	Cast.Opening	黑方 {black}，白方 {white}。鸦鸦来解说！	4.5	3
+2002	Cast.Opening	{black} 执黑先行，{white} 执白。开局啦！	4.5	3
+2003	Cast.Play	{side} {model} · 第{hand}手，落在{point}。本手。先占住这里，看对手怎么接。	4.5	3
+2004	Cast.Play	{side} {model} · 第{hand}手，落在{point}。这手稳稳落下，接下来轮到对方。	4.5	3
+2005	Cast.Play	{side} {model} · 第{hand}手，落在{point}。这步没提子，后续变化还得看。	4.5	3
+2006	Cast.Capture	{side} {model} · 第{hand}手，落在{point}。好手！一口吃下{count}子。	4.5	1
+2007	Cast.Capture	{side} {model} · 第{hand}手，落在{point}。提了{count}子，这笔先入账！	4.5	1
+2008	Cast.Brilliant	{side} {model} · 第{hand}手，落在{point}。妙手！一手提掉{count}子，还留了{air}口气。	4.5	10
+2009	Cast.Brilliant	{side} {model} · 第{hand}手，落在{point}。好一手！吃下{count}子，自己还有{air}气。	4.5	10
+2010	Cast.Save	{side} {model} · 第{hand}手，落在{point}。妙手！这块棋从一气缓到{air}气。	4.5	1
+2011	Cast.Save	{side} {model} · 第{hand}手，落在{point}。救回来了！原本只剩一气，现在有{air}气。	4.5	1
+2012	Cast.Atari	{side} {model} · 第{hand}手，落在{point}。打吃！对方这块只剩一口气。	4.5	2
+2013	Cast.Atari	{side} {model} · 第{hand}手，落在{point}。这一手叫吃，救还是弃？	4.5	2
+2014	Cast.Connect	{side} {model} · 第{hand}手，落在{point}。好手！两边的棋连成一块了。	4.5	3
+2015	Cast.Connect	{side} {model} · 第{hand}手，落在{point}。这手接得稳，断点补上了。	4.5	3
+2016	Cast.Slow	{side} {model} · 第{hand}手，落在{point}。鸦鸦看着像俗手，填了自己的眼。	4.5	14
+2017	Cast.Slow	{side} {model} · 第{hand}手，落在{point}。这手有点俗，往自家眼里填了一子。	4.5	14
+2018	Cast.Risk	{side} {model} · 第{hand}手，落在{point}。有点险！落下去只剩一口气。	4.5	2
+2019	Cast.Risk	{side} {model} · 第{hand}手，落在{point}。这手自紧一气，是想弃子吗？	4.5	2
+2020	Cast.Blunder	{side} {model} · 第{hand}手，落在{point}。怕是臭棋！{size}子只剩一气，对方能提。	4.5	14
+2021	Cast.Blunder	{side} {model} · 第{hand}手，落在{point}。这手够呛！对手能一口吃掉{size}子。	4.5	14
+2022	Cast.Expand	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩成大棋了，整块还有{air}气。	4.5	3
+2023	Cast.Expand	{side} {model} · 第{hand}手，{point}向{direction}扩张。四格连成一片！这块有{air}气。	4.5	3
+2024	Cast.Swallow	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩张吞掉{count}子，整块还剩{air}气。	4.5	1
+2025	Cast.Swallow	{side} {model} · 第{hand}手，{point}向{direction}扩张。这一扩，吃进{count}子，自己留了{air}气。	4.5	1
+2026	Cast.GreatExpand	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩张妙手！吞了{count}子，还留下{air}气。	4.5	10
+2027	Cast.GreatExpand	{side} {model} · 第{hand}手，{point}向{direction}扩张。漂亮！一扩吞掉{count}子，整块有{air}气。	4.5	10
+2028	Cast.ExpandRisk	{side} {model} · 第{hand}手，{point}向{direction}扩张。这块大棋只剩一气，小心被提！	4.5	2
+2029	Cast.ExpandRisk	{side} {model} · 第{hand}手，{point}向{direction}扩张。扩完只剩一气，四个点都有危险。	4.5	2
+2030	Cast.Skip	{side} {model} · 第{hand}手。跳过扩张，把棋权交给对方。	4.5	3
+2031	Cast.Skip	{side} {model} · 第{hand}手。这一轮选择不扩张。	4.5	3
+2032	Cast.Forced	{side} {model} · 第{hand}手。没有合法扩张方向，按规则跳过。	4.5	3
+2033	Cast.Pass	{side} {model} · 第{hand}手。停一手，看看对方愿不愿意收官。	4.5	3
+2034	Cast.Pass	{side} {model} · 第{hand}手。停一手！对方也停就数子了。	4.5	3
+2035	Cast.DoublePass	{side} {model} · 第{hand}手。停一手。双方双停，开始数子！	4.5	1
+2036	Cast.Timeout	{side} {model} · 第{hand}手。棋钟走完了，这一手超时。	4.5	14

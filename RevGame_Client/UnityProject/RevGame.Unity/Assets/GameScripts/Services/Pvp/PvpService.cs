@@ -1014,6 +1014,10 @@ namespace RevGame.Pvp
             }
             int captured = next.BlackCaptures + next.WhiteCaptures - Core.BlackCaptures - Core.WhiteCaptures;
             // 下一局面和棋钟先在候选状态通过校验，随后才一并替换，旧局面的提示也在此取消。
+            if (ModelMatch)
+            {
+                ReportModelMove(move, Core, next, captured);
+            }
             RecordExpansionEffect(move);
             CancelHint();
             Core = next;

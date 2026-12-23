@@ -33,6 +33,11 @@ namespace RevGame.Pvp
                 }
                 // 入场校验Excel表情，缺图在转场时就能发现。
                 catalog.Find(row.Expression);
+                if (row.Cue.StartsWith("Cast.", StringComparison.Ordinal) && row.Cue != "Cast.Opening" &&
+                    (!row.Line.Contains("{side}") || !row.Line.Contains("{model}") || !row.Line.Contains("{hand}")))
+                {
+                    throw new InvalidOperationException("模型赛播报缺少棋色、棋手或手数 " + row.Id);
+                }
                 int separator = row.Cue.IndexOf('.');
                 string cue = row.Cue.Substring(separator + 1);
                 bool expansion = cue == "HintExpansionCloud" || cue == "HintExpansionLocal";
@@ -85,6 +90,13 @@ namespace RevGame.Pvp
         public PvpYayaLine TakeMatch(string cue, bool computer)
         {
             return Take(MatchKey(cue, computer));
+        }
+
+        /// <summary>老包没有解说表时保持安静，避免误用电脑棋手的第一人称台词。</summary>
+        internal PvpYayaLine Commentary(string cue)
+        {
+            string key = "Cast." + cue;
+            return _lines.ContainsKey(key) ? Take(key) : default;
         }
 
         /// <summary>相同事件轮换整行配置，台词与表情总是成对。</summary>
