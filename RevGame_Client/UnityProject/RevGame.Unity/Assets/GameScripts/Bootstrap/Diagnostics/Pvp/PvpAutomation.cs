@@ -83,6 +83,10 @@ namespace RevGame.Pvp
             }, owner: Owner);
             RevGM.Register("围棋/局内切换", "棋色 1黑 2白，模型配置序号，例如 围棋/局内切换 2 3", args =>
                 SwitchSeat(args.Int(0, 0), args.Int(1, 0)) ? "下次请求生效" : "无法切换，请核对棋色和配置");
+            RevGM.Register("围棋/结算检查", "查询当前结算、复盘和模型赛按钮，无参数", args =>
+                RevUI.Get<PvpPanel>()?.ScoreCardState() ?? "未打开棋盘");
+            RevRuntimeAutomation.Register("pvp.score-card", "读取可见结算面板和按钮状态", Empty,
+                _ => new Dictionary<string, object> { ["text"] = RevUI.Get<PvpPanel>()?.ScoreCardState() ?? "" }, readOnly: true, owner: Owner);
             RevGM.Register("围棋/战况播报", "读取模型对战当前播报，无参数", args =>
                 Service.ModelMatch ? RevUI.Get<PvpPanel>()?.VisibleSpeech ?? "" : "当前不是模型赛");
             RevGM.Register("围棋/模型对战", "黑方配置序号 白方配置序号，使用双方真实额度", args =>
@@ -329,6 +333,8 @@ namespace RevGame.Pvp
 
             RevRuntimeAutomation.Register("pvp.lan-check-begin", "创建隔离双端 UDP/UTP 夹具，验证单端查询、空闲被发现、邀请拒绝重试、握手、分片与清理", Empty, _ => BeginLanCheck(), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-check-state", "只读真实局域网传输夹具的完成、断言与清理结果", Empty, _ => LanCheckState(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan-score-visible", "回环双端联机，保留终局供复盘验收，使用 pvp.test-cleanup 收尾", Empty,
+                _ => BeginLanGameCheck(true, true, visibleDuel: true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-agent-long", "真实UTP双端Agent落满68手自动结算，验证后半局仍推进，不访问付费API", Empty, _ => BeginLanGameCheck(true, true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-long-fixture", "为本机KCP测试安装68手合法候选策略，仅替换HTTP", Empty,
                 _ => { PvpAgentChecks.InstallLongGame(Service); return Result(true, "已安装长局策略"); }, owner: Owner);
@@ -365,6 +371,7 @@ namespace RevGame.Pvp
             _gameCheckError = string.Empty;
             _gameCheckCancelled = false;
             RevGM.Unregister("围棋/局内切换");
+            RevGM.Unregister("围棋/结算检查");
             RevGM.Unregister("围棋/战况播报");
             RevGM.Unregister("围棋/模型对战");
             RevGM.Unregister("围棋/模型暂停");

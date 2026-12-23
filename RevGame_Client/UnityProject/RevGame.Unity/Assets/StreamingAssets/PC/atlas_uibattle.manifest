@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1175154450
+CRC: 328014991
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 44026c83781055dab672672845ceabf4
+    Hash: c2ca81c04a3a49012ecbd0dfeeedb393
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 44026c83781055dab672672845ceabf4
+    Hash: c2ca81c04a3a49012ecbd0dfeeedb393
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -24,6 +24,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_matchOn.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Panel_1176x756.png
 - Assets/GameRes/Art/UI/UI_Setting_Background.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Title_Black.png
 - Assets/GameRes/Art/UI/PvpMenu/MatchScore.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_flower.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_ActiveBar.png
@@ -44,6 +45,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_green_438.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_sun.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Stone_White.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Library.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Claude.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchWhite.png
@@ -57,13 +59,17 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_356.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Relay.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Add.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Title_White.png
 - Assets/GameRes/Art/UI/UI_roleItem_roleItem.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_272.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_246.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Score_Winner.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_On.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Back.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Verify.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_tutorial.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Btn_Replay_Down.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Result_Neutral.png
 - Assets/GameRes/Art/UI/BattleHud/CampaignPlate_Notice.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_OpenAI.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_link.png
@@ -84,12 +90,14 @@ Assets:
 - Assets/GameRes/Art/UI/UI_Setting_Checkmark.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Seat.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Auto.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Btn_Replay.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpScoreResume.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Peer_Busy.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_lock.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_red_246_Down.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Switch_on.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Rate_Cursor.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Btn_Secondary_Down.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Rate_Dark.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Tools.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_swap.png
@@ -101,12 +109,14 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Switch_off.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Save.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Hide.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Result_Panel.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_DefaultOff.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpScorePlate.png
 - Assets/GameRes/Art/UI/BattleHud/BattleInfoPlate.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Refresh.png
-- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_check.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Btn_Secondary.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_user.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_check.png
 - Assets/GameRes/Art/UI/PvpMenu/MatchInvite.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Flag.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_326_Down.png
@@ -118,12 +128,15 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Castle.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_Server_Press.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_DeepSeek.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Result_Divider.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Menu.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Seat_Turn.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchTick.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Heading_Server.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Title_Draw.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Title2.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_replay.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Stone_Black.png
 - Assets/GameRes/Art/UI/BattleHud/CampaignPlate_Event.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_ActiveTag.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Button_vanilla_210.png
@@ -187,6 +200,7 @@ Assets:
 - Assets/GameRes/Art/UI/BattleHud/JadeHudFill.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchDrawer.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Back.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Icon_Review.png
 - Assets/GameRes/Art/UI/BattleHud/CampaignPlate_Victory.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchApply.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_LibraryHeading.png
@@ -195,5 +209,6 @@ Assets:
 - Assets/GameRes/Art/UI/BattleHud/JadeHudCheck.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Mode_LAN.png
 - Assets/GameRes/Art/UI/BattleHud/CampaignPlate_Stats.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Score_Normal.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Whale.png
 Dependencies: []

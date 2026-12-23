@@ -684,6 +684,7 @@ namespace RevGame.Pvp
                 ? progress < _board.CountStoneTotal ? "逐子清点" : progress < GoCore.PointCount ? "逐格清点" : "白方贴目"
                 : _countCore.Winner == GoSide.Empty ? "和棋" :
                     (_countCore.Winner == GoSide.Black ? "黑方胜  " : "白方胜  ") + (Math.Abs(_countCore.Score.DifferenceHalfPoints) / 2f).ToString("0.0") + " 目";
+            PaintScoreCard(_counting ? score : _countCore.Score, komi, _counting ? stage : null);
             Set(_resultText, "<color=#FFD586><b>" + stage + "</b></color>\n" +
                 "黑  " + score.BlackStones + " 子 + " + score.BlackTerritory + " 空 = " + score.BlackArea + "\n" +
                 "白  " + score.WhiteStones + " 子 + " + score.WhiteTerritory + " 空 + " + komi.ToString("0.0") + "\n" +

@@ -496,6 +496,13 @@ namespace RevGame.Pvp
                         return;
                     }
                     Winner = _host.Core.Winner.ToString();
+                    if (_visibleHost != null && !_duel)
+                    {
+                        // HUD 验收保留双端终局，等待显式清理，原来的超时保护仍有效。
+                        Detail = "双端计分一致，等待查看结算";
+                        _step = 11;
+                        break;
+                    }
                     _host.LeaveRoom();
                     Next("等待真实离开消息送达并关闭连接");
                     break;

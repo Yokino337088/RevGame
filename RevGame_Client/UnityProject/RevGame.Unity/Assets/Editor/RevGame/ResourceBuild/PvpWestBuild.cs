@@ -81,6 +81,24 @@ namespace RevGame.Editor
             return new Result { count = sources.Count };
         }
 
+        /// <summary>晨岚结算切片只挂到对局预制体，分数与目差由真实对局填入。</summary>
+        [RevAutomationAction("game.pvp.result-art", Environment = "edit", Keys = new string[0], Description = "导入九路围棋结算面板与按钮状态")]
+        public static object ResultArt(RevAutomationRequest request)
+        {
+            string source = Path.GetFullPath(Path.Combine(Application.dataPath,
+                "../../../美术/6.3astra生成素材/矢量作图/08_九路围棋局内/05_晨岚结算/03_PNG素材"));
+            var sources = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string file in Directory.GetFiles(source, "*.png"))
+            {
+                string key = Path.GetFileNameWithoutExtension(file).Replace("黑方胜", "Black").Replace("白方胜", "White").Replace("和棋", "Draw");
+                sources.Add("Model_MatchResult_" + key, file);
+            }
+            AttachLibraryArt("Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab", sources, new Dictionary<string, Sprite>(), true);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            AssetDatabase.SaveAssets();
+            return new Result { count = sources.Count };
+        }
+
         /// <summary>棋盘只引入局内抽屉、分席和共享徽标，模型库保留局外切片。</summary>
         private static void AttachLibraryArt(string prefab, SortedDictionary<string, string> sources,
             Dictionary<string, Sprite> cache, bool battle)
