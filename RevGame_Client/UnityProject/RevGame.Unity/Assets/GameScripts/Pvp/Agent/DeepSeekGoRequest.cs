@@ -282,7 +282,11 @@ namespace RevGame.Pvp.Agent
                     _request.responseCode == 404 ? "接口或模型不存在" :
                     _request.responseCode == 402 ? "余额不足" : _request.responseCode == 429 ? "供应商限流" :
                     _request.responseCode >= 500 ? "供应商服务错误" : _request.responseCode >= 400 ? "请求参数错误" : NetworkFailure(_request.error);
-                throw new GoAgentRequestException(kind);
+                if (HttpStatus == 400 || HttpStatus == 422)
+                {
+                    kind = AgentWire.RejectedParameter(_request.downloadHandler.text);
+                }
+                throw new GoAgentRequestException(HttpStatus >= 400 ? $"HTTP {HttpStatus} {kind}" : kind);
             }
             try
             {

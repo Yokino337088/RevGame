@@ -665,7 +665,8 @@ namespace RevGame.Pvp
                 Notice("连接测试失败 · " + reason);
                 return;
             }
-            var core = new GoCore(Service.Config.komiHalfPoints);
+            // 大厅尚未加载对局表，测试棋盘可独立使用六目半贴目。
+            var core = new GoCore(Service.Config?.komiHalfPoints ?? 13);
             core.TryPlay(GoSide.Black, 4, 4, out _);
             core.TryPlay(GoSide.White, 4, 2, out _);
             var position = GoAgentPosition.Create(core, GoSide.Black);
@@ -718,7 +719,7 @@ namespace RevGame.Pvp
                     {
                         status = (_probe as IGoAgentMetrics)?.HttpStatus ?? 0;
                         string detail = error is GoAgentRequestException ? error.Message : "请检查地址和跨域权限";
-                        string code = status > 0 ? $"HTTP {status} · " : "";
+                        string code = status > 0 && !detail.StartsWith("HTTP ", StringComparison.Ordinal) ? $"HTTP {status} · " : "";
                         reason = status == 200 ? $"连接成功，{stage}校验失败 · {detail}" :
                             $"连接测试失败 · {stage} · {code}{detail}";
                     }

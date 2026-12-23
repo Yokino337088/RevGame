@@ -106,6 +106,20 @@ namespace RevGame.Pvp.Agent
                 }
                 if (tool)
                 {
+                    if (new Uri(profile.url).Host != "api.openai.com")
+                    {
+                        // 中转站上游可能只支持基础函数协议。去掉供应商扩展和范围关键字，
+                        // 对本手候选使用整数枚举；本地仍检查索引、回合和规则。
+                        function.Remove("strict");
+                        var index = (JObject)function["parameters"]["properties"]["actionIndex"];
+                        int maximum = (int)index["maximum"];
+                        if (maximum >= 0)
+                        {
+                            index["enum"] = new JArray(Enumerable.Range(0, maximum + 1));
+                        }
+                        index.Remove("minimum");
+                        index.Remove("maximum");
+                    }
                     body["tools"] = original["tools"];
                     body["tool_choice"] = original["tool_choice"];
                 }
@@ -121,6 +135,20 @@ namespace RevGame.Pvp.Agent
         private static JObject JsonFormat()
         {
             return new JObject { ["type"] = "json_object" };
+        }
+
+        /// <summary>上游可能在错误中回显敏感数据，只输出匹配的固定参数名。</summary>
+        internal static string RejectedParameter(string raw)
+        {
+            foreach (string field in new[] { "max_completion_tokens", "max_tokens", "max_output_tokens",
+                "response_format", "tool_choice", "tools", "strict", "json_schema", "model", "messages" })
+            {
+                if (!string.IsNullOrEmpty(raw) && raw.IndexOf(field, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return "请求参数错误，涉及 " + field;
+                }
+            }
+            return "请求参数错误";
         }
 
         /// <summary>只取单一完整输出，绝不把推理段、拒绝或截断当作动作。</summary>
@@ -153,15 +181,22 @@ namespace RevGame.Pvp.Agent
                     throw new GoAgentRequestException("模型输出达到长度上限");
                 }
                 // 兼容中转站把工具完成标为 stop。多调用、错误工具名和截断均拒绝。
-                if (tool && (finish == "tool_calls" || finish == "stop") && calls?.Count == 1)
+                bool chat = settings.Active.protocol == "Chat";
+                var legacy = message?["function_call"] as JObject;
+                if (chat && tool && legacy != null && (finish == "function_call" || finish == "stop") &&
+                    (calls == null || calls.Count == 0))
+                {
+                    args = FunctionArgs(legacy, "arguments");
+                }
+                else if (legacy == null && tool && (finish == "tool_calls" || finish == "stop") && calls?.Count == 1)
                 {
                     var call = calls[0];
-                    if ((string)call["type"] == "function")
+                    if ((string)call["type"] == "function" || (chat && call["type"] == null))
                     {
                         args = FunctionArgs(call["function"], "arguments");
                     }
                 }
-                else if (finish == "stop" && (calls == null || calls.Count == 0) &&
+                else if (legacy == null && finish == "stop" && (calls == null || calls.Count == 0) &&
                     (!tool || settings.Active.protocol == "Chat"))
                 {
                     args = message?["content"];
@@ -169,6 +204,18 @@ namespace RevGame.Pvp.Agent
                     {
                         args = blocks.Single(block => (string)block["type"] == "text")["text"];
                     }
+                }
+            }
+            if (!analysis && settings.Active.protocol == "Chat" && args is JObject parameters &&
+                parameters.Count == 1 && parameters["actionIndex"]?.Type == JTokenType.String)
+            {
+                // 部分转发器把整数转成十进制字符串。只接收非负、无符号的完整数字。
+                string digits = (string)parameters["actionIndex"];
+                if (int.TryParse(digits, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int number) &&
+                    digits == number.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                {
+                    parameters["actionIndex"] = number;
                 }
             }
             if (args == null || args.Type == JTokenType.Null)

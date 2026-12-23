@@ -77,6 +77,8 @@ namespace RevGame.Pvp
                 ["index"] = _agentTrace.Count + 1, ["baseSequence"] = Core?.Sequence ?? 0,
                 ["side"] = _requestSide.ToString(), ["outcome"] = outcome, ["reason"] = reason,
                 ["action"] = action, ["seconds"] = Math.Max(0, _clock.Elapsed.TotalSeconds - _requestStarted),
+                ["protocol"] = AgentSettings.Active.protocol, ["mode"] = AgentSettings.Active.mode,
+                ["model"] = AgentSettings.Model, ["host"] = new Uri(AgentSettings.Active.url).Host,
                 ["budgetSeconds"] = _decisionBudget, ["httpStatus"] = metrics?.HttpStatus ?? 0,
                 ["responseBytes"] = metrics?.ResponseBytes ?? 0, ["sentSchema"] = outcome == "request_failed" ? metrics?.SchemaJson ?? "" : "", ["firstByteSeconds"] = metrics?.FirstByteSeconds ?? -1
             });

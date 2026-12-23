@@ -103,13 +103,17 @@ namespace RevGame.Pvp
                 _ => new UiScaleOperation(PvpAgentChecks.ClearStorageCheck), owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-schema-check", "仅检查两手示例棋局的实际序列化工具Schema，不发送HTTP，不读取Key", Empty, payload =>
             {
-                var core = new GoCore(Service.Config.komiHalfPoints);
+                var core = new GoCore(Service.Config?.komiHalfPoints ?? 13);
                 core.TryPlay(GoSide.Black, 4, 4, out _);
                 core.TryPlay(GoSide.White, 4, 2, out _);
                 var position = Agent.GoAgentPosition.Create(core, GoSide.Black);
                 return new Dictionary<string, object> { ["expectedCount"] = position.CopyActionIds().Length,
                     ["wire"] = Agent.DeepSeekGoRequest.InspectWireSchema("deepseek-flash", position) };
             }, readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.agent-profiles", "核对实际启用的模型和接口，仅返回站点主机名及模型标识", Empty,
+                _ => AgentProfiles(), readOnly: true, owner: Owner);
+            RevGM.Register("围棋/代理诊断", "查询当前授权的站点、模型和最近一次失败原因", args =>
+                $"{Service.AgentSettings.Active.protocol} · {Service.AgentSettings.Model} · {Service.AgentLastFailure}");
             RevRuntimeAutomation.Register("pvp.agent-trace", "只读导出每手请求耗时/HTTP分类，不返回Key、响应正文或设置对象", Empty,
                 _ => new Dictionary<string, object> { ["ready"] = Service.AgentSettings.Ready, ["realTransport"] = Service.AgentRequestFactory.Method.DeclaringType == typeof(Agent.DeepSeekGoRequest), ["records"] = Service.AgentTrace, ["moves"] = Service.Moves }, readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.agent-live", "使用启动时已解密的本地真实Key开启本方Agent，不安装任何响应替身", Empty,
@@ -311,6 +315,7 @@ namespace RevGame.Pvp
             _gameCheckCancelled = false;
             RevGM.Unregister("围棋/代理协议检查");
             RevGM.Unregister("围棋/代理用量");
+            RevGM.Unregister("围棋/代理诊断");
             RevGM.Unregister("围棋/代理配置列表");
             RevGM.Unregister("围棋/代理切换");
             RevRuntimeAutomation.UnregisterAllOf(Owner);
@@ -672,10 +677,27 @@ namespace RevGame.Pvp
             }
         }
 
+        /// <summary>只返回核对路由必需的白名单字段，排除密钥、地址路径和请求内容。</summary>
+        private static Dictionary<string, object> AgentProfiles()
+        {
+            var settings = Service.AgentSettings;
+            var profiles = new List<Dictionary<string, object>>();
+            foreach (var profile in settings.Profiles)
+            {
+                profiles.Add(new Dictionary<string, object>
+                {
+                    ["number"] = profiles.Count + 1, ["active"] = settings.Ready && profile.id == settings.Active.id,
+                    ["host"] = new Uri(profile.url).Host, ["model"] = profile.model, ["protocol"] = profile.protocol,
+                    ["mode"] = profile.mode, ["timeout"] = profile.timeout, ["plainAnalysis"] = profile.plainAnalysis
+                });
+            }
+            return new Dictionary<string, object> { ["profiles"] = profiles };
+        }
+
         /// <summary>使用临时内存配置和固定回执，不访问玩家授权或改动对局。</summary>
         private static string CheckAgentProtocols()
         {
-            var position = Agent.GoAgentPosition.Create(new GoCore(Service.Config.komiHalfPoints), GoSide.Black);
+            var position = Agent.GoAgentPosition.Create(new GoCore(Service.Config?.komiHalfPoints ?? 13), GoSide.Black);
             string wire = Agent.DeepSeekGoRequest.InspectWireBody(position);
             string[] protocols = { "Chat", "Responses", "Claude" };
             string[] replies =
@@ -706,6 +728,24 @@ namespace RevGame.Pvp
                 !position.TryReadAction(Agent.AgentWire.Read(relay, wrapped, false), out _))
             {
                 throw new InvalidOperationException("中转站响应检查失败");
+            }
+            // 复现不支持严格结构参数的兼容网关及旧式函数回执，错误工具和越界值必须被拒绝。
+            string payload = Agent.AgentWire.Encode(custom, wire, false);
+            string legacy = "{\"choices\":[{\"finish_reason\":\"function_call\",\"message\":{\"function_call\":{\"name\":\"choose_go_action\",\"arguments\":{\"actionIndex\":\"0\"}}}}]}";
+            if (payload.Contains("\"strict\"") || payload.Contains("\"maximum\"") || !payload.Contains("\"enum\"") ||
+                !position.TryReadAction(Agent.AgentWire.Read(relay, legacy, false), out _) ||
+                position.TryReadAction(Agent.AgentWire.Read(relay, legacy.Replace("\"0\"", "\"9999\""), false), out _))
+            {
+                throw new InvalidOperationException("兼容网关工具参数检查失败");
+            }
+            try
+            {
+                Agent.AgentWire.Read(relay, legacy.Replace("choose_go_action", "unknown"), false);
+                throw new InvalidOperationException("错误工具被接受");
+            }
+            catch (Agent.GoAgentRequestException)
+            {
+                // 按预期拒绝未授权工具。
             }
             return "Chat、Responses、Claude 和中转站协议通过";
         }
