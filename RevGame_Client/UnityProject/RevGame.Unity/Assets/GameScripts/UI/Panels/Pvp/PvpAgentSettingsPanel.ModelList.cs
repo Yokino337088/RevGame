@@ -72,11 +72,15 @@ namespace RevGame.Pvp
             row.onClick = new Button.ButtonClickedEvent();
             row.onClick.AddListener(() => PickModel(index));
             var rect = (RectTransform)row.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1f);
-            rect.sizeDelta = new Vector2(790, 76);
+            rect.anchorMin = new Vector2(0, 1);
+            rect.anchorMax = Vector2.one;
+            rect.sizeDelta = new Vector2(-12, 76);
             rect.anchoredPosition = new Vector2(0, -RowHeight * (index + .5f));
             var label = row.GetComponentInChildren<Text>();
-            Place(label.transform, 0, 3, 730, 64);
+            label.rectTransform.anchorMin = new Vector2(0, .5f);
+            label.rectTransform.anchorMax = new Vector2(1, .5f);
+            label.rectTransform.sizeDelta = new Vector2(-36, 64);
+            label.rectTransform.anchoredPosition = new Vector2(0, 3);
             label.resizeTextMaxSize = 25;
             _modelRows.Add(row);
             return row;
@@ -102,13 +106,16 @@ namespace RevGame.Pvp
             _modelScroll.enabled = true;
             _modelScroll.StopMovement();
             int visible = Mathf.Min(4, list.Count);
-            Place(_listPlate, -105, 224, 830, visible * RowHeight + 30);
+            // 与触发按钮共用中心和实际宽度，裁剪区及行内容依次向内留白。
+            var trigger = (RectTransform)_savedModel.transform.parent;
+            float width = trigger.rect.width;
+            Place(_listPlate, trigger.anchoredPosition.x, 224, width, visible * RowHeight + 30);
             var viewport = _modelScroll.viewport;
             viewport.anchorMin = viewport.anchorMax = new Vector2(.5f, 1f);
             viewport.anchoredPosition = new Vector2(0, -15);
-            viewport.sizeDelta = new Vector2(802, visible * RowHeight);
+            viewport.sizeDelta = new Vector2(width - 28, visible * RowHeight);
             var content = _modelScroll.content;
-            content.sizeDelta = new Vector2(802, list.Count * RowHeight);
+            content.sizeDelta = new Vector2(width - 28, list.Count * RowHeight);
             int selected = list.FindIndex(item => item.id == _selectedId);
             content.anchoredPosition = new Vector2(0, Mathf.Clamp(selected - 1, 0, list.Count - visible) * RowHeight);
             for (int i = 0; i < Mathf.Max(list.Count, _modelRows.Count); i++)
