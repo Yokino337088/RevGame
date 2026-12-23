@@ -95,9 +95,63 @@ namespace RevGame.Pvp
             return label;
         }
 
+        // 自定义页面共用的双色标题。
+        private Text _pageTitle;
+        // 原始标题图包含首页文字和左右金线星饰。
+        private GameObject _homeTitle;
+        // 裁剪出的装饰随自定义标题一起显示。
+        private GameObject _titleDecor;
+
+        /// <summary>从 1080 × 142 原图两端各取 210 像素，保持星饰与首页位置一致。</summary>
+        private void BuildHeading()
+        {
+            var trim = transform.Find("agentTrim");
+            var original = trim.Find("westHeading");
+            _homeTitle = original.gameObject;
+            var decor = MenuNode(trim, "modelTitleDecor");
+            Place(decor, 0, 469, 1080, 142);
+            _titleDecor = decor.gameObject;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var clip = MenuNode(decor, side < 0 ? "leftStar" : "rightStar");
+                Place(clip, side * 435, 0, 210, 142);
+                clip.gameObject.AddComponent<RectMask2D>();
+                var artwork = Instantiate(original, clip);
+                Place(artwork, -side * 435, 0, 1080, 142);
+                artwork.gameObject.SetActive(true);
+            }
+
+            // 独立标题避免说明文本的自动缩放改变字号。
+            _pageTitle = transform.Find("heading").GetComponent<Text>();
+            Place(_pageTitle.transform, 0, 456, 740, 120);
+            _pageTitle.alignment = TextAnchor.MiddleCenter;
+            _pageTitle.alignByGeometry = true;
+            _pageTitle.resizeTextForBestFit = false;
+            _pageTitle.fontSize = 58;
+            _pageTitle.supportRichText = true;
+            _pageTitle.color = Color.white;
+            _pageTitle.raycastTarget = false;
+            _pageTitle.gameObject.AddComponent<AgentHeadingOutline>();
+            _pageTitle.enabled = true;
+        }
+
+        /// <summary>主页使用完整原图，两个子页面按设计稿划分奶白主词与金黄尾词。</summary>
+        private void ShowHeading(string prefix, string accent)
+        {
+            _homeTitle.SetActive(!_custom);
+            _titleDecor.SetActive(_custom);
+            _disclosure.gameObject.SetActive(!_custom);
+            _pageTitle.gameObject.SetActive(_custom);
+            if (_custom)
+            {
+                _pageTitle.text = $"<color=#FFF9DF>{prefix}</color><color=#FFD061>{accent}</color>";
+            }
+        }
+
         /// <summary>只在首次绑定时创建。</summary>
         private void BuildProfiles()
         {
+            BuildHeading();
             Control("customModels", "自定义模型配置", 365, 266, 310, OpenPicker);
             _entry = _extras[0];
             _savedModel = Control("savedModel", "", -273, 266, 494, OpenModelList);
@@ -256,7 +310,7 @@ namespace RevGame.Pvp
             }
             _entry.SetActive(false);
             RefreshSelection();
-            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "agentTrim", "enable", "disable", "model", "key" })
+            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "enable", "disable", "model", "key" })
             {
                 transform.Find(name).gameObject.SetActive(false);
             }
@@ -265,10 +319,7 @@ namespace RevGame.Pvp
             _browserKeyOpen = false;
             WebGLInput.captureAllKeyboardInput = _previousKeyboardCapture;
 #endif
-            _disclosure.text = "选择服务商";
-            Place(_disclosure.transform, 0, 458, 1050, 100);
-            _disclosure.resizeTextMaxSize = 54;
-            _disclosure.fontSize = 54;
+            ShowHeading("选择", "服务商");
             var selected = SelectedCustom();
             _profiles.transform.parent.gameObject.SetActive(selected != null);
             _profiles.text = selected == null ? "" : "编辑已存配置  ·  " + selected.model + "  ·  " + new Uri(selected.url).Host + "  ›";
@@ -330,8 +381,6 @@ namespace RevGame.Pvp
 #endif
             _draft = profile.Copy();
             _custom = profile.id != "deepseek";
-            // 原页面的装饰由独立层输出，避免自定义标题与鲸鱼标题重叠。
-            transform.Find("agentTrim/westHeading")?.gameObject.SetActive(!_custom);
             _models = null;
             _fetch.text = "获取模型";
             foreach (var item in _extras)
@@ -342,15 +391,15 @@ namespace RevGame.Pvp
             _entry.SetActive(!_custom);
             _selectedId = _custom ? profile.id : Service.AgentSettings.Active.id;
             RefreshSelection();
-            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel", "agentTrim" })
+            foreach (string name in new[] { "westRule", "modelLabel", "keyLabel" })
             {
                 transform.Find(name)?.gameObject.SetActive(!_custom);
             }
-            transform.Find("heading")?.gameObject.SetActive(false);
-            _disclosure.text = _custom ? "自定义模型配置" : "下拉选择已存模型，点击使用后生效。云端调用消耗 API 额度，密钥在本机加密保存。";
-            Place(_disclosure.transform, 0, _custom ? 458 : 335, 1050, _custom ? 100 : 50);
-            _disclosure.resizeTextMaxSize = _custom ? 54 : 24;
-            _disclosure.fontSize = _custom ? 54 : 24;
+            ShowHeading("自定义模型", "配置");
+            _disclosure.text = "下拉选择已存模型，点击使用后生效。云端调用消耗 API 额度，密钥在本机加密保存。";
+            Place(_disclosure.transform, 0, 335, 1050, 50);
+            _disclosure.resizeTextMaxSize = 24;
+            _disclosure.fontSize = 24;
             transform.Find("enable").GetComponentInChildren<Text>().text = _custom ? "保存并授权云端调用" : "保存并使用 DeepSeek";
             Field(_key, _custom ? 22 : 57);
             Field(_model, _custom ? -78 : -130);
