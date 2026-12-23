@@ -16,6 +16,8 @@ public static class GoLobbyComponentSystem
 {
     /// <summary>握手使用的围棋规则版本。版本不同的客户端不能进入同一套棋规。</summary>
     public const string CoreVersion = GoCore.MatchProtocolVersion;
+    // 仅限时联机服允许跨段测试，开关由服务端进程设置，客户端不能自行指定。
+    private static readonly bool PlayitTest = Environment.GetEnvironmentVariable("REVGAME_PLAYIT_TEST") == "1";
     // 以下是服务运维边界，不是棋力/棋规数值。限制无身份连接造成的内存和广播放大。
     /// <summary>大厅最多保留的匿名身份数，包含重连等待期内的离线身份。</summary>
     public const int MaxPlayers = 1024;
@@ -262,7 +264,10 @@ public static class GoLobbyComponentSystem
                 continue;
             }
             // 用双方较短的等待时间计算可接受分差，避免把刚入队的人拉入过宽的窗口。
-            int distance = GoMatchPolicy.Distance(player.QueuedRating, candidate.QueuedRating, Math.Min(playerWaitMs, candidateWaitMs));
+            // 限时服仍优先选同队列中分数最近的玩家，结算保留双方真实分数。
+            int distance = PlayitTest
+                ? Math.Abs(player.QueuedRating - candidate.QueuedRating)
+                : GoMatchPolicy.Distance(player.QueuedRating, candidate.QueuedRating, Math.Min(playerWaitMs, candidateWaitMs));
             // 只替换成更接近的人。相同分差时按链表顺序保留先到者。
             if (distance >= 0 && distance < bestDistance)
             {

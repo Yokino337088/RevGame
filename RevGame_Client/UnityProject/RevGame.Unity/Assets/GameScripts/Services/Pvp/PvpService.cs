@@ -152,6 +152,10 @@ namespace RevGame.Pvp
         public int ServerRetryCount { get; private set; }
         /// <summary>下一次重连的单调时刻，负数表示未安排。决斗由自己的恢复窗口负责。</summary>
         private double _retryAt = -1;
+        // 仅在自动重连期间携带原排队期限，取消、主动切服或离开时清除。
+        private double _restoreQueueUntil;
+        // 取消请求发出后到回包之间，断线也不能重新申请匹配。
+        private bool _cancelMatchPending;
         // 增量先到或本地缺少前序时，在当前 RPC 完成后请求一份完整棋谱。
         private bool _needsServerSync;
         /// <summary>权威字段缺失时禁止操作，直到合法完整快照恢复。</summary>
@@ -248,7 +252,9 @@ namespace RevGame.Pvp
         /// <summary>自动重试沿用原身份。清理旧传输后再记录次数，避免失败回调重复排期。</summary>
         private bool ConnectServer(string endpoint, string nickname, string host, int port, int attempt)
         {
+            double restoreUntil = attempt > 0 ? _restoreQueueUntil : 0;
             FantasyGoTransport connection = PrepareServerConnection(endpoint, nickname);
+            _restoreQueueUntil = restoreUntil;
             ServerRetryCount = attempt;
             if (attempt > 0)
             {
@@ -331,6 +337,11 @@ namespace RevGame.Pvp
             {
                 if (ReferenceEquals(connection, _server))
                 {
+                    // 服务端在断开时退队。只延续已确认的排队，不延长原等待窗口。
+                    if (Queued && !_cancelMatchPending && Core == null)
+                    {
+                        _restoreQueueUntil = _queueStarted + Config.matchTimeoutSeconds;
+                    }
                     OnNetworkError(reason);
                     // 只处理已认证传输的错误，棋谱校验失败、房间关闭等业务拒绝不触发自动重试。
                     if (!_disposed && !_leaving && DuelId.Length == 0 && Mode == PvpConnectionMode.Server &&
@@ -362,6 +373,7 @@ namespace RevGame.Pvp
                 Status = MatchReasonText(blocked);
                 return;
             }
+            _cancelMatchPending = Queued;
             _server.Match(Queued, Queued ? 0 : ReadLocalRating(out _));
             if (!Queued)
             {
@@ -623,8 +635,18 @@ namespace RevGame.Pvp
             {
                 if (roomId.Length == 0 && lobbyPhase)
                 {
+                    // 仅重连握手能证明旧队列已丢失。先消费意图，防止重复回包触发第二次匹配。
+                    bool restore = confirmsMembership && ServerRetryCount > 0 && !Connected &&
+                        _restoreQueueUntil > _clock.Elapsed.TotalSeconds && state.Phase == "idle" &&
+                        string.IsNullOrEmpty(state.Reason);
                     AdoptServerConnection(connection);
                     Queued = state.Phase == "queued";
+                    if (restore)
+                    {
+                        Match();
+                        Revision++;
+                        return;
+                    }
                     Status = !string.IsNullOrEmpty(state.Reason) ? state.Reason : Queued ? "正在匹配，可随时取消" : "服务器已连接";
                     Revision++;
                     return;
@@ -739,6 +761,7 @@ namespace RevGame.Pvp
             _matchIdentity = (Endpoint, Nickname, Config.RulesJson, Config.rookie ? "rookie" : "advanced", _resumeToken);
             if (newlyConnected)
             {
+                _restoreQueueUntil = 0;
                 ServerRetryCount = 0;
                 _retryAt = -1;
                 RememberServerAddress();
@@ -1293,6 +1316,7 @@ namespace RevGame.Pvp
         /// <summary>请求拒绝不同于连接断开；释放本次等待锁，并保留可重试的棋局、连接与原始时钟。</summary>
         private void OnRequestRejected(string reason)
         {
+            _cancelMatchPending = false;
             _awaiting = false;
             _pendingSequence = 0;
             Status = "操作未被接受：" + reason;
@@ -1374,6 +1398,8 @@ namespace RevGame.Pvp
             ModelPaused = false;
             IsComputerGame = false;
             _retryAt = -1;
+            _restoreQueueUntil = 0;
+            _cancelMatchPending = false;
             ServerRetryCount = 0;
             FantasyGoTransport previousServer = _server;
             _server = null;

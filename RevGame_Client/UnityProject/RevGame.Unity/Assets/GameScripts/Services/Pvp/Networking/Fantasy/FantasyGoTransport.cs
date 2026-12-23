@@ -18,8 +18,12 @@ namespace RevGame.Pvp.Networking
     {
         /// <summary>登录握手使用围棋规则核心的协议版本，双方按同一份编码交换命令。</summary>
         public const string ProtocolVersion = GoCore.MatchProtocolVersion;
-        /// <summary>握手等待回应的上限，单位为秒。</summary>
+        /// <summary>已验证备用链路的换网交接上限，单位为秒。</summary>
         private const float RequestTimeoutSeconds = 6f;
+        // 公网中继允许 KCP 重发建连包，业务登录从建连成功起单独计时。
+        private const int ConnectTimeoutMs = 12000;
+        // 创建 Session 早于收到 KCP 确认包，不能用 Session 是否存在推断建连成功。
+        private bool _socketReady;
         /// <summary>保持对战身份有效的心跳间隔，单位为秒。</summary>
         private const float HeartbeatIntervalSeconds = 2f;
         /// <summary>主链持续无响应的容忍时间，单位为秒。</summary>
@@ -185,7 +189,8 @@ namespace RevGame.Pvp.Networking
             _allowNewIdentity = allowNewIdentity;
             ResumeToken = resumeToken ?? "";
             Busy = true;
-            _deadline = Time.realtimeSinceStartup + RequestTimeoutSeconds;
+            _socketReady = false;
+            _deadline = Time.realtimeSinceStartup + ConnectTimeoutMs / 1000f + 1f;
             _routeHost = host;
             _routePort = port;
             _duelEndpoint = host + ":" + port;
@@ -198,9 +203,9 @@ namespace RevGame.Pvp.Networking
             try
             {
                 // PvP外网固定使用Fantasy原生KCP；业务心跳继续验证身份，不另造可靠UDP或TCP回退。
-                Session connected = await Runtime.Connect(host, port, FantasyRuntime.NetworkProtocolType.KCP, false, 5000, false, 0, 0, 0, 0,
+                Session connected = await Runtime.Connect(host, port, FantasyRuntime.NetworkProtocolType.KCP, false, ConnectTimeoutMs, false, 0, 0, 0, 0,
                     () => OnSocketConnected(generation),
-                    () => Fail(generation, "暂时无法连接对战服务器。你仍可游玩远征、无尽或局域网对战。"),
+                    () => Fail(generation, "KCP 建连失败，请核对本次开服的公网 UDP 地址及端口"),
                     () => Fail(generation, "服务器连接已中断，可重连恢复对局；其它游戏功能不受影响。"));
                 if (generation == _generation && !_disposed)
                 {
@@ -223,6 +228,8 @@ namespace RevGame.Pvp.Networking
             }
             // Runtime 已持有连接；完成回调可能早于 ConnectAsync 赋值语句。
             _session = Runtime.Session;
+            _socketReady = true;
+            _deadline = Time.realtimeSinceStartup + SilenceLimit;
             HelloAsync(generation).Coroutine();
         }
 
@@ -761,7 +768,9 @@ namespace RevGame.Pvp.Networking
             float now = Time.realtimeSinceStartup;
             if (Busy && now >= _deadline)
             {
-                Fail(_generation, "对战服务器回应超时。可返回大厅或重连；其它游戏功能不受影响。");
+                string stage = SwitchingRoute ? "换网交接" : Connected ? "对战请求" :
+                    _socketReady ? "服务器登录" : "公网 KCP 建连";
+                Fail(_generation, stage + "超时，请检查网络后重连");
                 return;
             }
             // 隔离验收没有真实 Socket。换路期间也要等待新握手完成。

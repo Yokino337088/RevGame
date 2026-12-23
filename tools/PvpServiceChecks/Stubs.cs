@@ -260,8 +260,21 @@ namespace RevGame.Pvp.Networking
             AllowsNewIdentity = allowNewIdentity;
         }
         public int SubmittedRating;
+        // 记录发起次数，便于区分恢复排队、重复入队和取消。
+        public int MatchStarts;
+        /// <summary>从正常错误订阅通知服务，让下一帧走真实重连流程。</summary>
+        public void DropConnection()
+        {
+            Connected = false;
+            Error?.Invoke("测试连接中断");
+        }
+        /// <summary>记录匹配请求，权威回执由用例单独投递。</summary>
         public void Match(bool cancel, int localRating = 0)
         {
+            if (!cancel)
+            {
+                MatchStarts++;
+            }
             SubmittedRating = localRating;
         }
         // 离线传输替身没有对端，拒绝决斗 RPC，真实联机由 KCP / UTP 探针验收。

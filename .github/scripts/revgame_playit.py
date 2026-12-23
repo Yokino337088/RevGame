@@ -95,7 +95,8 @@ def serve(endpoint, minutes):
     with subprocess.Popen(
         ["./Main", "--m", "Release", "--pid", "1"],
         cwd=".linux-server",
-        env={**os.environ, "REVGAME_PUBLIC_HOST": endpoint[0]},
+        # 限时联机服允许同场次同规则的测试者跨分段配对。
+        env={**os.environ, "REVGAME_PUBLIC_HOST": endpoint[0], "REVGAME_PLAYIT_TEST": "1"},
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         encoding="utf-8",

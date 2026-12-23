@@ -43,6 +43,7 @@ internal static class Program
             Console.WriteLine("PASS: " + _checks + " local rating assertions.");
             return;
         }
+        CheckQueueRecovery();
         await AgentChecks.Run();
         TacticalSearchChecks.Run();
         // 使用测试进程的内存偏好和真实 Windows 凭据保护，检查重启记录能读回且可清除。
@@ -143,6 +144,33 @@ internal static class Program
     {
         typeof(PvpService).GetField("_previewDue", Private).SetValue(service, 0d);
         service.Poll();
+    }
+
+    /// <summary>断线后只补一次丢失的排队，已取消或仍在队列时禁止重复发起。</summary>
+    private static void CheckQueueRecovery()
+    {
+        foreach (string scenario in new[] { "idle", "queued", "cancel" })
+        {
+            using var service = new PvpService();
+            service.Begin(new PvpConfig());
+            service.StartServer("127.0.0.1:20000", "重连验收");
+            var first = FantasyGoTransport.Latest;
+            first.Push(new GoRelayState { Phase = "idle" });
+            service.Match();
+            first.Push(new GoRelayState { Phase = "queued" });
+            if (scenario == "cancel")
+            {
+                service.Match();
+            }
+            first.DropConnection();
+            service.Poll();
+            var next = FantasyGoTransport.Latest;
+            Check(next != first && next.SubmittedToken == first.ResumeToken, "排队断线后恢复原身份");
+            var reply = new GoRelayState { Phase = scenario == "queued" ? "queued" : "idle" };
+            next.Push(reply);
+            next.Push(reply);
+            Check(next.MatchStarts == (scenario == "idle" ? 1 : 0), "恢复排队次数 " + scenario);
+        }
     }
 
     private static void CheckLocalRating()
