@@ -94,11 +94,14 @@ namespace RevGame.Pvp
             outside.gameObject.AddComponent<Image>().color = Color.clear;
             outside.gameObject.AddComponent<AgentDropdownDismiss>().Dismiss = () => DismissModels(false);
             _drawer = MenuNode(_pickerLayer, "drawer", 1260, -15, 531, 830);
+            _drawer.gameObject.AddComponent<CanvasGroup>();
             Plate(_drawer, Paper, Green, 32);
             var font = _turn.font;
             Label(_drawer, font, side == GoSide.Black ? "切换黑方模型" : "切换白方模型", -43, 348, 350, 35);
             ActionButton(_drawer, font, "close", "×", 200, 348, 65, 65, () => DismissModels(false));
-            var groups = Service.AgentSettings.Profiles.GroupBy(p => p.GroupId).ToList();
+            // 优先展示当前服务商，打开时即使模型很多也能看见正在使用的配置。
+            var groups = Service.AgentSettings.Profiles.GroupBy(p => p.GroupId)
+                .OrderByDescending(group => group.Key == _choice.GroupId).ToList();
             var content = ListArea(_drawer, 0, 4, 485, 593, groups.Count * 76 + Service.AgentSettings.Profiles.Count * 83);
             float top = 0;
             foreach (var group in groups)
@@ -107,7 +110,7 @@ namespace RevGame.Pvp
                 Badge(content, provider.Kind, -208, Row(content, top + 38), 60);
                 Label(content, font, provider.Title, 28, Row(content, top + 38), 392, 25, false, Green);
                 top += 76;
-                foreach (var item in group)
+                foreach (var item in group.OrderByDescending(profile => profile.id == _choice.id))
                 {
                     var button = ActionButton(content, font, "option" + top, "", 0, Row(content, top + 38), 465, 69, null);
                     Label(button.transform, font, item.model, -45, 0, 330, 26);
@@ -144,6 +147,7 @@ namespace RevGame.Pvp
         {
             if (Service.ChooseModel(_pickerSide, _choice.id))
             {
+                _toast.transform.SetAsLastSibling();
                 PopToast(Service.Mode != PvpConnectionMode.Local && !Service.AgentControlsHumanSeat
                     ? "已选择，点击托管后生效" : "下次请求使用 " + _choice.model);
                 RefreshModelPicker();
@@ -168,8 +172,7 @@ namespace RevGame.Pvp
                 _choice = null;
                 return;
             }
-            var gate = _drawer.GetComponent<CanvasGroup>() ?? _drawer.gameObject.AddComponent<CanvasGroup>();
-            gate.interactable = false;
+            _drawer.GetComponent<CanvasGroup>().interactable = false;
             _slide = _drawer.DOAnchorPosX(1260, .16f).SetEase(Ease.InCubic).SetUpdate(true)
                 .SetLink(gameObject).OnComplete(() =>
                 {

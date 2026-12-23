@@ -363,7 +363,7 @@ namespace RevGame.Pvp
             });
             if (_advanced)
             {
-                Place(_state.transform, 0, -361, 1000, 38);
+                Place(_state.transform, -156, -438, 199, 72);
                 ButtonAt("format", _draft.mode, -377, -296, 229, () =>
                 {
                     _formatChanged = true;
@@ -381,21 +381,21 @@ namespace RevGame.Pvp
                     _draft.exact = !_draft.exact;
                     RedrawConnection();
                 }).interactable = !_url.readOnly;
-                ButtonAt("auth", _draft.bearer ? "Bearer" : "x-api-key", 378, -296, 228, () =>
+                ButtonAt("auth", _draft.Local ? "本机登录" : _draft.protocol == "Claude" && !_draft.bearer ? "x-api-key" : "Bearer", 378, -296, 228, () =>
                 {
                     _draft.bearer = !_draft.bearer;
                     RedrawConnection();
                 }).interactable = _draft.protocol == "Claude";
             }
             ButtonAt("fetch", "验证并获取模型", 365, -440, 388, VerifyConnection, true);
-            ButtonAt("manual", "手动配置", -30, -440, 240, () =>
+            ButtonAt("manual", "手动配置", _advanced ? 56 : -30, -440, _advanced ? 200 : 240, () =>
             {
                 if (CheckConnection())
                 {
                     Models();
                 }
             });
-            Notice(_draft.Local ? "本机网关使用本机登录，密钥留空" : "密钥仅在本机加密保存");
+            Notice(_advanced ? "" : _draft.Local ? "本机网关使用本机登录，密钥留空" : "密钥仅在本机加密保存");
         }
 
         /// <summary>读取表单前保留网页密码框的真实值。</summary>
@@ -461,6 +461,12 @@ namespace RevGame.Pvp
             ButtonAt("add", "＋ 手动添加", 65, 167, 269, AddModel);
             ButtonAt("refresh", "刷新模型列表", 370, 167, 280, VerifyConnection);
             Field(_search, "", 0, 76, 1015, 66);
+            if (_search.placeholder == null)
+            {
+                var prompt = Label(_search.transform, Face, "搜索模型名称或输入完整 ID", 0, 3, 920, 25, false, Green);
+                _search.placeholder = prompt;
+                _search.ForceLabelUpdate();
+            }
             ButtonAt("saveModels", "保存所选模型", 369, -440, 385, () => Commit(false).Forget(), true);
             if (_existing)
             {

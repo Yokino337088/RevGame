@@ -4,6 +4,7 @@ using UnityEngine.UI;
 namespace RevGame.Pvp
 {
     /// <summary>按晨光棋院设计像素绘制圆角底板和供应商图标，避免不同尺寸的卡片拉伸。</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class AgentLibraryArt : MaskableGraphic
     {
         // 空名称绘制底板，非空绘制对应服务商徽标。
