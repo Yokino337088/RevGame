@@ -38,6 +38,19 @@ INPUTS = {
         Path(offline_delivery.__file__).resolve().relative_to(release.REPO).as_posix(),
         Path(offline_delivery.offline_bundle.__file__).resolve().relative_to(release.REPO).as_posix(),
     ],
+    # Playit 命中缓存时仍需启动脚本，冷构建还需要服务端、共享棋规和原生库测试源码。
+    ("playit", "server"): [
+        ".github/scripts/revgame_playit.py",
+        "RevGame_Server/RevGame.Server/Server/Main/Main.csproj",
+        "RevGame_Server/RevGame.Server/Server/Entity/Entity.csproj",
+        "RevGame_Server/RevGame.Server/Server/Entity/Fantasy.config",
+        "RevGame_Server/RevGame.Server/Server/Hotfix/Hotfix.csproj",
+        "RevGame_Client/RevGameCore/CMakeLists.txt",
+        "RevGame_Client/RevGameCore/Source/GameCoreExport.cpp",
+        "RevGame_Client/RevGameCore/Tests/PipeChecks.cpp",
+        f"{PROJECT}/Assets/GameScripts/Pvp/Core/GoCore.cs",
+        f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
+    ],
     # 决斗和围棋服务已独立检出；各自的编译入口、运行依赖与协议替身都要在工作区中可见。
     ("policy", "duel-prediction"): [
         "RevGame_Server/RevGame.Server/Server/Entity/Pvp/DuelJournal.cs",
