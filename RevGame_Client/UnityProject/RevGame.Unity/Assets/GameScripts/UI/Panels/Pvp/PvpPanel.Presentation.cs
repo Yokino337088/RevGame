@@ -334,7 +334,7 @@ namespace RevGame.Pvp
                 BeginResult(service, core);
             }
             // 大字退场后才展示败北面板。关闭后同一局不会再次弹出。
-            if (!_settling && core.Phase == GoPhase.Finished && service.MySide != GoSide.Empty &&
+            if (!service.ModelMatch && !_settling && core.Phase == GoPhase.Finished && service.MySide != GoSide.Empty &&
                 core.Winner == GoCore.Opponent(service.MySide) && !ReferenceEquals(_shownDefeat, core))
             {
                 _shownDefeat = core;
@@ -533,6 +533,27 @@ namespace RevGame.Pvp
             HideOutcome();
             _settling = true;
             int version = _leaseVersion;
+            if (service.ModelMatch)
+            {
+                // 最后一手的气泡已在本次刷新启动，接在原退场回调之后，保留 Excel 配置的完整播报时间。
+                if (_speechTween != null && _speechTween.IsActive() && _bubble.gameObject.activeSelf)
+                {
+                    _speechTween.onComplete += () =>
+                    {
+                        if (IsCurrentOutcome(core, version) && ReferenceEquals(service.Core, core))
+                        {
+                            _speechTween = null;
+                            FinishModelCommentary(service, core);
+                            RefreshView();
+                        }
+                    };
+                }
+                else
+                {
+                    FinishModelCommentary(service, core);
+                }
+                return;
+            }
             // 双人共屏用胜方名称展示胜局。平局和本方败北继续使用各自的结果表现。
             if (core.Winner != GoSide.Empty && (core.Winner == service.MySide || service.MySide == GoSide.Empty))
             {
@@ -556,6 +577,21 @@ namespace RevGame.Pvp
             }
             AppendScoreCount(sequence, core);
             sequence.OnComplete(() => ShowOutcomeAsync(service, core, version).Forget());
+        }
+
+        /// <summary>观战没有玩家胜负立绘，先收净播报再一次性展示终局棋面和计分卡。</summary>
+        private void FinishModelCommentary(PvpService service, GoCore core)
+        {
+            Show(_bubble.gameObject, false);
+            Show(_portrait.gameObject, false);
+            if (core.EndReason == GoEndReason.Scored)
+            {
+                _board.BeginScoreCount(core);
+                _board.SetScoreProgress(GoCore.PointCount + 4);
+            }
+            Set(_resultText, service.RoomSnapshot.ResultText);
+            PlayMatchSound(ResultSound, .52f);
+            _settling = false;
         }
 
         /// <summary>执行 Append 积分数量，处理本次对战界面操作。</summary>
