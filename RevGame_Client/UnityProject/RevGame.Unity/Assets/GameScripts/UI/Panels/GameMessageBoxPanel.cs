@@ -45,6 +45,8 @@ namespace RevGame.UI
         private Vector2 _defaultCancelPosition;
         /// <summary>无标题覆盖时的预制体归一化文字范围。</summary>
         private Rect _defaultTitleArea;
+        // 回池时恢复原卡片的绘制方式。
+        private Image.Type _originalCardType;
 
         /// <summary>覆盖实际视口，并保留安全区内的卡片和原有按钮反馈。</summary>
         protected override void OnBindView()
@@ -59,6 +61,7 @@ namespace RevGame.UI
         private void RememberLayout()
         {
             _card = (RectTransform)_title.transform.parent;
+            _originalCardType = _card.GetComponent<Image>().type;
             _portraitSlot = _card.Find("portrait") as RectTransform;
             _defaultSize = _card.sizeDelta;
             _defaultConfirmPosition = ReadCenterOffset((RectTransform)_confirm.transform);
@@ -112,7 +115,7 @@ namespace RevGame.UI
             _card.sizeDelta = new Vector2(ClampFinite(size.x, MinimumPanelSize.x, MaximumPanelSize.x, _defaultSize.x),
                 ClampFinite(size.y, MinimumPanelSize.y, MaximumPanelSize.y, _defaultSize.y));
             SetArea(_title.rectTransform, layout.TitleArea ?? _defaultTitleArea);
-            SetPortrait(portrait, layout.PortraitArea ?? DefaultPortraitArea);
+            SetPortrait(layout.LanInvite ? null : portrait, layout.PortraitArea ?? DefaultPortraitArea);
             Vector2 confirm = PlaceButton(_confirm, layout.ConfirmPosition ?? _defaultConfirmPosition);
             Vector2 cancel = PlaceButton(_cancel, layout.CancelPosition ?? (twoButtons
                 ? _defaultCancelPosition : new Vector2(0f, _defaultCancelPosition.y)));
@@ -127,6 +130,26 @@ namespace RevGame.UI
             else
             {
                 ShowDialogArt(layout.Quit, twoButtons);
+                if (layout.LanInvite)
+                {
+                    ShowLanInvite(portrait);
+                }
+            }
+        }
+
+        /// <summary>共用围棋邀请底图和矢量按钮，正文置于金线之上。旧包缺图时保留通用矢量卡。</summary>
+        private void ShowLanInvite(Sprite paper)
+        {
+            SetArea(_message.rectTransform, new Rect(.06f, .465f, .88f, .14f));
+            _message.color = new Color32(22, 68, 61, 255);
+            _message.resizeTextMaxSize = 30;
+            if (paper != null)
+            {
+                _dialogArt.gameObject.SetActive(false);
+                var image = _card.GetComponent<Image>();
+                image.overrideSprite = paper;
+                image.type = Image.Type.Simple;
+                image.color = Color.white;
             }
         }
 

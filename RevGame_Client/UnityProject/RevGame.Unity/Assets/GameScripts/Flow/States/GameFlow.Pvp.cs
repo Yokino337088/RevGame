@@ -16,6 +16,8 @@ namespace RevGame.Flow
     {
         // 仅在首次大厅到围棋场景的过渡期间持有，不能在普通匹配里复用。
         private ColdDuel _startupDuel;
+        // 对战首屏装配期间，原邀请已交给切场任务，阻止全局轮询另开端口。
+        private bool _acceptingLan;
 
         // 让应用重启复用正式场景加载入口。没有可用凭据时照常进入大厅。
         private bool TryResumeColdDuel()
@@ -89,7 +91,7 @@ namespace RevGame.Flow
             if (origin == GameScreen.Home)
             {
                 // 从大厅走原有的场景交接和棋盘首屏，开场此时已经归还背景和立绘。
-                if (!EnterPvp("Tutorial", false))
+                if (!EnterPvpFromHome("Tutorial"))
                 {
                     PvpNoticePanel.ShowMessage(LastError);
                 }
@@ -135,32 +137,20 @@ namespace RevGame.Flow
         /// <summary>从大厅选择对战方式。教学请求先由统一的开场入口接单。</summary>
         public bool EnterPvp(string destination = "Entry")
         {
-            return destination == "Tutorial" ? EnterPvpTutorial() : EnterPvp(destination, false);
+            return destination == "Tutorial" ? EnterPvpTutorial() : EnterPvpFromHome(destination);
         }
 
-        /// <summary>接受大厅的一条真实局域网邀请，移交被动监听的票据给对战域。</summary>
-        internal bool EnterPvpFromLobbyInvite()
-        {
-            return EnterPvp("Lan", true);
-        }
-
-        /// <summary>验证大厅和邀请状态后接单。取走的接收器由切场流程负责释放或交给围棋服务。</summary>
-        private bool EnterPvp(string destination, bool useLobbyInvitation)
+        /// <summary>主动进入围棋时检查大厅门禁，被动邀请另走跨页交接。</summary>
+        private bool EnterPvpFromHome(string destination)
         {
             if (IsGameplayBlocked || Screen != GameScreen.Home)
             {
                 LastError = "请从大厅进入九路围棋";
                 return false;
             }
-            LanPeerTransport invitation = useLobbyInvitation ? RevServices.GetRequired<PvpService>().TakeLobbyLanInvitation() : null;
-            if (useLobbyInvitation && invitation == null)
-            {
-                LastError = "这条局域网邀请已失效";
-                return false;
-            }
             PvpDestination = destination;
             IsTransitioning = true;
-            EnterPvpFromButton(invitation);
+            EnterPvpFromButton(null);
             return true;
         }
 
@@ -411,6 +401,7 @@ namespace RevGame.Flow
         /// <summary>Unity 按钮异步适配。切场失败时归还邀请端口和棋局接入状态。</summary>
         private async void EnterPvpFromButton(LanPeerTransport invitation)
         {
+            _acceptingLan = invitation != null;
             // 切场的完成标记只在正式入口返回后设置，异常分支仍要结束过场并给出错误。
             bool completed = false;
             try
@@ -429,6 +420,7 @@ namespace RevGame.Flow
             }
             finally
             {
+                _acceptingLan = false;
                 if (!completed && invitation != null)
                 {
                     var service = RevServices.Get<PvpService>();
@@ -447,6 +439,8 @@ namespace RevGame.Flow
         /// <summary>装配围棋域、棋盘与首屏菜单，交割通过之后才撤掉场景遮挡。</summary>
         private async RevTask EnterPvpAsync(LanPeerTransport invitation)
         {
+            // 图集加载期间邀请方可能取消，稍后只允许回复玩家亲自确认的那一张票据。
+            var confirmedPeer = invitation?.IncomingInvitation;
             _loading = await RevUI.OpenAsync<LoadingPanel>();
             ThrowIfDisposed();
             RevScope.Detach(_loading);
@@ -463,6 +457,15 @@ namespace RevGame.Flow
             // 围棋服务沿用当前启动会话的隔离选择，测试连通不会改写玩家记住的地址。
             service.Begin(config, isolateServerAddress: RevServices.GetRequired<StoryProgress>().IsIsolated);
             RevTimerHandle receiveDuringLoad = default;
+            if (invitation != null)
+            {
+                invitation.Poll();
+                if (confirmedPeer == null || !ReferenceEquals(confirmedPeer, invitation.IncomingInvitation))
+                {
+                    invitation.Dispose();
+                    invitation = null;
+                }
+            }
             if (invitation != null && service.AdoptLobbyLanInvitation(invitation))
             {
                 // 加载阶段 PvP Logic 尚未运行，短暂推进原传输，避免对方已接受后卡在握手。

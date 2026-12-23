@@ -36,7 +36,7 @@ namespace RevGame.UI
         /// <summary>只持有本次打开大厅的播放请求，避免迟到的关闭回调停止下一首曲目。</summary>
         private RevSoundHandle _lobbyMusic;
 
-        /// <summary>打开大厅时循环播放主题曲，并装配收藏提示、邀请监听与浏览器入口预热。</summary>
+        /// <summary>打开大厅时循环播放主题曲，并装配收藏提示与浏览器入口预热。</summary>
         protected override void OnOpen()
         {
             if (_lobbyMusic.IsEmpty)
@@ -49,7 +49,6 @@ namespace RevGame.UI
             memory.Bind(flags => flags, _ => OnMemoryProgressChanged());
             RefreshMemoryEntry(true);
             RefreshCottageStoryEntry();
-            OpenLobbyLanAsync().Forget();
             QueueBrowserEntryWarmup();
         }
 
@@ -81,7 +80,6 @@ namespace RevGame.UI
             _modeError = null;
             _quitPrompt?.Dispose();
             _quitPrompt = null;
-            CloseLobbyLan();
             StopMemoryPulse();
             HideMemorySpeech();
             HideCottageStoryTip();

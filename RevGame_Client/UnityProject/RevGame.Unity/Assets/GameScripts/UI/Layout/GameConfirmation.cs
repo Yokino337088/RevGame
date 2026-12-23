@@ -38,11 +38,13 @@ namespace RevGame.UI
         internal readonly int EntryChapter;
         /// <summary>仅首页退出请求使用告别画面，默认操作是留下。</summary>
         internal readonly bool Quit;
+        // 邀请通过原有图集租约借用整张棋子卡面。
+        internal readonly bool LanInvite;
 
         /// <summary>用可选命名参数调整本次排版。按钮偏移向右和向上为正，安全区仍由窗体约束。</summary>
         public GameMessageBoxLayout(Vector2? panelSize = null, Vector2? confirmPosition = null,
             Vector2? cancelPosition = null, GamePortraitReference? portrait = null, Rect? portraitArea = null, Rect? titleArea = null,
-            int entryChapter = 0, bool quit = false)
+            int entryChapter = 0, bool quit = false, bool lanInvite = false)
         {
             PanelSize = panelSize;
             ConfirmPosition = confirmPosition;
@@ -52,6 +54,7 @@ namespace RevGame.UI
             TitleArea = titleArea;
             EntryChapter = entryChapter;
             Quit = quit;
+            LanInvite = lanInvite;
         }
     }
 

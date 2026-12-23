@@ -64,7 +64,7 @@ namespace RevGame.UI
         protected override void OnBindView()
         {
             ButtonFeedback.Attach(transform, "btnPlay", "btnEndless", "btnPvP", "btnCottageStory", "btnMemories",
-                "btnProjectOpenSource", "btnSettings", "btnQuit", "lanInvite/accept", "lanInvite/decline");
+                "btnProjectOpenSource", "btnSettings", "btnQuit");
             // 浏览器要从原小屋按钮复制两份入口，复制后再分别生成各自的矢量图形。
             GameLobbyLayout.ConfigureContent(transform);
             BindCottageStoryEntry();

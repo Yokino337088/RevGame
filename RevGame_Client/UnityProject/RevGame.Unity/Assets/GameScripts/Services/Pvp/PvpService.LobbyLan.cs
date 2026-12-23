@@ -13,7 +13,10 @@ namespace RevGame.Pvp
         /// <summary>大厅持有的空闲接收器。被对局接管后此处立即清空。</summary>
         private LanPeerTransport _lobbyLan;
 
-        /// <summary>玩家是否允许在前台大厅被同网棋友发现。</summary>
+        /// <summary>跨页监听是否已持有端口。</summary>
+        internal bool LobbyLanListening => _lobbyLan != null;
+
+        /// <summary>玩家是否允许在前台各页面被同网棋友发现。</summary>
         internal static bool LobbyLanAllowed => PlayerPrefs.GetInt(LobbyLanPermissionKey, 0) == 1;
 
         /// <summary>大厅监听和局域网页共用玩家上一次明确保存的昵称。</summary>

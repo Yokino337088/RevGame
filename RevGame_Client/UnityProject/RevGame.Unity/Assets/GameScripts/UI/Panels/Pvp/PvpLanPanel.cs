@@ -196,7 +196,7 @@ namespace RevGame.Pvp
                 target.sprite = _presenceAllowed && !_waitingForBridge ? presenceOn : presenceOff;
                 _presenceLabel.text = !LanPeerTransport.SupportsDiscovery ? "当前平台不支持同网发现"
                     : _waitingForBridge ? "取消连接局域网桥"
-                    : _presenceAllowed ? "撤回空闲接收邀请权限" : "允许空闲时接收邀请";
+                    : _presenceAllowed ? "关闭跨界面接收邀请" : "允许在各界面接收邀请";
             }
         }
 

@@ -314,11 +314,17 @@ namespace RevGame.Pvp
             const string acceptSchema = "{\"type\":\"object\",\"properties\":{\"accept\":{\"type\":\"boolean\"}},\"required\":[\"accept\"],\"additionalProperties\":false}";
             RevRuntimeAutomation.Register("pvp.accept", "通过玩家真实入口接受或拒绝当前局域网邀请", acceptSchema, json =>
             {
+                bool accept = JsonUtility.FromJson<AcceptArgs>(json).accept;
+                if (Flow.LanInviteVisible)
+                {
+                    bool handled = Flow.ReplyGlobalInvitation(Service.LobbyLanInvitation, accept);
+                    return Result(handled, handled ? string.Empty : "当前邀请已失效");
+                }
                 if (!Ready(out string reason) || Service.Lan?.IncomingInvitation == null)
                 {
                     return Result(false, string.IsNullOrEmpty(reason) ? "没有待处理邀请" : reason);
                 }
-                bool accepted = Service.ReplyInvitation(JsonUtility.FromJson<AcceptArgs>(json).accept);
+                bool accepted = Service.ReplyInvitation(accept);
                 return Result(accepted, accepted ? string.Empty : Service.Status);
             }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.cancel-invite", "取消本端未完成邀请，连接建立后不会误关闭棋局", Empty, _ =>
@@ -508,8 +514,10 @@ namespace RevGame.Pvp
                 ["lanAnnouncementError"] = service.Lan?.AnnouncementError ?? string.Empty, ["lanStatus"] = service.Lan?.Status ?? string.Empty,
                 ["lanBridgeReady"] = service.Lan?.BridgeReady ?? false, ["lanBridgePending"] = service.Lan?.BridgePending ?? false,
                 ["lanViaBridge"] = service.Lan?.UsesBridge ?? false,
-                ["incomingPeerId"] = service.Lan?.IncomingInvitation?.Id ?? string.Empty,
-                ["incomingPeerName"] = service.Lan?.IncomingInvitation?.Name ?? string.Empty,
+                ["globalLanListening"] = service.LobbyLanListening,
+                ["globalLanInviteVisible"] = Flow.LanInviteVisible,
+                ["incomingPeerId"] = service.Lan?.IncomingInvitation?.Id ?? service.LobbyLanInvitation?.Id ?? string.Empty,
+                ["incomingPeerName"] = service.Lan?.IncomingInvitation?.Name ?? service.LobbyLanInvitation?.Name ?? string.Empty,
                 ["pvpDomain"] = RevScope.IsActive(GameDomain.Pvp), ["logicCount"] = RevLogic.Count,
                 ["monoCount"] = RevMono.Count, ["abMode"] = abMode
             };

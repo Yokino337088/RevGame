@@ -246,7 +246,10 @@ namespace RevGame.UI
                 _chapterScene.sprite = null;
                 _chapterSurface.gameObject.SetActive(false);
             }
-            _card.GetComponent<Image>().enabled = true;
+            var cardImage = _card.GetComponent<Image>();
+            cardImage.enabled = true;
+            cardImage.overrideSprite = null;
+            cardImage.type = _originalCardType;
             transform.Find("veil").GetComponent<Image>().color = _veilColor;
             _title.color = _titleInk;
             _message.color = _bodyInk;
