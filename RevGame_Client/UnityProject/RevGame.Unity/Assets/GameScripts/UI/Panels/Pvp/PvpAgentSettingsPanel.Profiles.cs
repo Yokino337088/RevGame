@@ -59,7 +59,7 @@ namespace RevGame.Pvp
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        /// <summary>沿用奶油白按钮和原有字体。</summary>
+        /// <summary>复用奶油白按钮，按实际宽度延展中段，保留两端圆角。</summary>
         private Text Control(string name, string title, float x, float y, float width, UnityEngine.Events.UnityAction click)
         {
             var button = Instantiate(transform.Find("back").GetComponent<Button>(), transform);
@@ -68,6 +68,7 @@ namespace RevGame.Pvp
             button.onClick.AddListener(click);
             button.transform.Find("westIcon")?.gameObject.SetActive(false);
             Place(button.transform, x, y, width, 76);
+            button.gameObject.AddComponent<RevGame.UI.AgentButtonCaps>();
             var label = button.GetComponentInChildren<Text>();
             Place(label.transform, 0, 3, width - 26, 58);
             label.alignment = TextAnchor.MiddleCenter;
