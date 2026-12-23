@@ -42,9 +42,13 @@ namespace RevGame.Pvp
             private set;
         } = "";
 
+        /// <summary>记录提示对应的棋谱序号，防止两次快速点按之间没有刷新就读出上一手的确认提示。</summary>
+        internal int FeedbackSequence { get; private set; }
+
         /// <summary>只发布确实发生的对局事件，鼠标移过棋盘不会不断重播弹幕。</summary>
         private void NotifyBoard(string text)
         {
+            FeedbackSequence = Core.Sequence;
             Feedback = text;
             FeedbackVersion++;
         }

@@ -64,6 +64,8 @@ namespace RevGame.Pvp
         }
         /// <summary>保存反馈版本，供对战界面读取；保存对话气泡版本，供对战界面读取；保存提示版本，供对战界面读取；保存移动光标，供对战界面读取；保存提子数，供对战界面读取；保存眼位版本，供对战界面读取。</summary>
         private int _feedbackVersion, _speechVersion, _hintVersion, _moveCursor, _captures, _eyeVersion;
+        // 试落和扩张反馈只解释当前棋面，确认落子后立即收起旧提示。
+        private int _feedbackSequence = -1;
         /// <summary>保存下一个嘲讽，供对战界面读取。</summary>
         private float _nextTaunt;
         /// <summary>分别表示棋盘正在清点和仍在展示终局演出，用于控制棋盘结算动作。</summary>
@@ -131,6 +133,8 @@ namespace RevGame.Pvp
         internal bool PortraitPackedForCheck => PortraitVisible && _portrait.sprite.packed;
         /// <summary>对战界面读取的气泡宽度比例，由当前实例提供。</summary>
         internal float BubbleWidthFraction => ((RectTransform)_bubble.transform).rect.width / ((RectTransform)transform).rect.width;
+        /// <summary>比较气泡与立绘相对各自设计锚点的横向位移，宽屏下两者应同步。</summary>
+        internal float BubbleAnchorDelta => ((RectTransform)_bubble.transform).anchoredPosition.x - _portrait.rectTransform.anchoredPosition.x;
         /// <summary>对战界面读取的气泡高度比例，由当前实例提供。</summary>
         internal float BubbleHeightFraction => ((RectTransform)_bubble.transform).rect.height / ((RectTransform)transform).rect.height;
         /// <summary>对战界面读取的气泡已有标题，由当前实例提供。</summary>
@@ -263,6 +267,7 @@ namespace RevGame.Pvp
             Show(_defeat, false);
             _moveCursor = _captures = _eyeVersion = 0;
             _feedbackVersion = _speechVersion = _hintVersion = 0;
+            _feedbackSequence = -1;
             _nextTaunt = 0;
             _counting = _settling = false;
             HideOutcome();
@@ -309,17 +314,29 @@ namespace RevGame.Pvp
             }
             _lastPresented = core;
 
-            if (_feedbackVersion != service.FeedbackVersion)
+            bool newFeedback = _feedbackVersion != service.FeedbackVersion && service.FeedbackSequence == core.Sequence;
+            _feedbackVersion = service.FeedbackVersion;
+            if (_feedbackSequence >= 0 && (_feedbackSequence != core.Sequence || service.ReplayStep >= 0))
             {
-                _feedbackVersion = service.FeedbackVersion;
-                PopToast(service.Feedback);
+                _feedbackSequence = -1;
+                _speechTween?.Kill(false);
+                Show(_bubble.gameObject, false);
+                _portrait.sprite = _idlePortrait;
             }
             RefreshSounds(service, core);
 
             Show(_portrait.gameObject, showSpeech);
             if (showSpeech)
             {
-                RefreshSpeech(service, starting);
+                // 模型赛已有逐手解说。普通对局优先回应玩家刚点的棋格，避免同帧闲聊覆盖。
+                if (newFeedback && !service.ModelMatch && service.ReplayStep < 0 && !string.IsNullOrEmpty(service.Feedback))
+                {
+                    ShowBoardFeedback(service, service.Feedback);
+                }
+                else
+                {
+                    RefreshSpeech(service, starting);
+                }
             }
             else
             {
@@ -327,6 +344,10 @@ namespace RevGame.Pvp
                 _speechTween = null;
                 Show(_bubble.gameObject, false);
                 _portrait.sprite = _idlePortrait;
+                if (newFeedback && !service.ModelMatch)
+                {
+                    PopToast(service.Feedback);
+                }
             }
 
             if (core.Phase == GoPhase.Finished && !ReferenceEquals(_countCore, core))
@@ -353,6 +374,11 @@ namespace RevGame.Pvp
                     ShowYayaLine(service, service.CastHand == 0 ? "Opening" : service.SpeechCue,
                         service.SpeechPoint, service.CastDirection);
                 }
+                return;
+            }
+            // 自动分析等操作提示读完再说，玩家主动请求的建议可以立即接管。
+            if (_feedbackSequence >= 0 && _bubble.gameObject.activeSelf && _hintVersion == service.HintRevision)
+            {
                 return;
             }
             if (RefreshAnalysisSpeech(service))
@@ -431,6 +457,24 @@ namespace RevGame.Pvp
                     .Replace("{size}", service.CastSize.ToString()).Replace("{black}", CastName(service.BlackName))
                     .Replace("{white}", CastName(service.WhiteName)).Replace("{model}", CastName(service.CastModel));
             }
+            _feedbackSequence = -1;
+            PresentSpeech(words, GetMatchPortrait(line.Expression), line.Seconds);
+        }
+
+        /// <summary>把棋盘操作结果交给鸦鸦，沿用业务原文中的提子数、禁着原因和确认要求。</summary>
+        private void ShowBoardFeedback(PvpService service, string text)
+        {
+            _analysisSpeech = _hintSpeech = false;
+            _feedbackSequence = service.Core.Sequence;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            LastCue = "BoardFeedback";
+#endif
+            PresentSpeech(text.Replace('<', '＜').Replace('>', '＞'), _idlePortrait, 2.6f);
+        }
+
+        /// <summary>操作反馈和表格对白共用文字测量、表情与退场动画。</summary>
+        private void PresentSpeech(string words, Sprite portrait, float seconds)
+        {
             Set(_speech, words);
             // 用当前宽度测量换行后的正文。从底边向上留空间，台词再长也维持固定字号。
             var bubbleRect = (RectTransform)_bubble.transform;
@@ -439,35 +483,39 @@ namespace RevGame.Pvp
             bubbleRect.sizeDelta = new Vector2(bubbleRect.sizeDelta.x, Mathf.Max(0, height - normalHeight));
             _speechTween?.Kill(false);
             // 先停旧动画再换表情，避免旧回调把新台词的立绘切回默认图。
-            _portrait.sprite = GetMatchPortrait(line.Expression);
-            _speechTween = SlideMessage(_bubble, 50, line.Seconds, () => _portrait.sprite = _idlePortrait);
+            _portrait.sprite = portrait;
+            _speechTween = FadeMessage(_bubble, seconds, () => _portrait.sprite = _idlePortrait);
             _nextTaunt = Time.unscaledTime + TauntGapSeconds;
         }
 
-        /// <summary>执行弹出短提示，处理本次对战界面操作。</summary>
+        /// <summary>对局中由鸦鸦提示，计分等立绘隐藏的阶段才使用独立提示。</summary>
         private void PopToast(string text)
         {
             if (_battleVisible && !string.IsNullOrEmpty(text))
             {
+                if (PortraitVisible && Service.Core != null && Service.Tutorial == null && Service.Core.Phase != GoPhase.Finished)
+                {
+                    ShowBoardFeedback(Service, text);
+                    return;
+                }
                 Set(_toastText, text);
                 _toastTween?.Kill(false);
-                _toastTween = SlideMessage(_toast, -92, 1.7f);
+                _toastTween = FadeMessage(_toast, 1.7f);
             }
         }
 
-        /// <summary>返回对战界面的 Slide 消息结果。</summary>
-        private static Tween SlideMessage(CanvasGroup group, float offset, float seconds, Action onHidden = null)
+        /// <summary>安全区布局独占横坐标。切换对白时从当前透明度接续，避免覆盖宽屏偏移。</summary>
+        private static Tween FadeMessage(CanvasGroup group, float seconds, Action onHidden = null)
         {
-            var rect = (RectTransform)group.transform;
-            group.alpha = 0;
-            rect.anchoredPosition = new Vector2(offset, rect.anchoredPosition.y);
+            if (!group.gameObject.activeSelf)
+            {
+                group.alpha = 0;
+            }
             Show(group.gameObject, true);
             return DOTween.Sequence().SetUpdate(true)
-                .Append(rect.DOAnchorPosX(0, .34f).SetEase(Ease.OutBack))
-                .Join(group.DOFade(1, .20f))
+                .Append(group.DOFade(1, .20f))
                 .AppendInterval(seconds)
                 .Append(group.DOFade(0, .24f))
-                .Join(rect.DOAnchorPosX(offset * .30f, .24f))
                 .OnComplete(() =>
                 {
                     Show(group.gameObject, false);

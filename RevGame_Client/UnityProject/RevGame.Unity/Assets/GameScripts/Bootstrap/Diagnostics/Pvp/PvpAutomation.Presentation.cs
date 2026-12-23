@@ -169,6 +169,7 @@ namespace RevGame.Pvp
                 ["portraitSprite"] = panel?.PortraitSpriteForCheck ?? "",
                 ["portraitPacked"] = panel?.PortraitPackedForCheck ?? false,
                 ["bubbleWidth"] = System.Math.Round(panel?.BubbleWidthFraction ?? 0, 3),
+                ["bubbleAnchorDelta"] = System.Math.Round(panel?.BubbleAnchorDelta ?? 0, 2),
                 ["bubbleHeight"] = System.Math.Round(panel?.BubbleHeightFraction ?? 0, 3),
                 ["bubbleHasTitle"] = panel?.BubbleHasTitle ?? false,
                 ["speechMaxFontSize"] = panel?.SpeechMaxFontSize ?? 0,

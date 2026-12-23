@@ -1173,7 +1173,7 @@ namespace RevGame.Pvp
             Revision++;
         }
 
-        /// <summary>返回对战会话的预览结果。</summary>
+        /// <summary>在副本上试落。新手场由鸦鸦指出坐标和预计提子数，第二次点击才提交。</summary>
         public void Preview(int x, int y)
         {
             if (Core == null || Core.Phase != GoPhase.Playing)
@@ -1183,10 +1183,16 @@ namespace RevGame.Pvp
             GoCore next = Core.Clone();
             if (next.TryPlay(Core.Turn, x, y, out GoPlayResult result))
             {
-                PreviewText = result.CapturedCount > 0 ? "这一手提 " + result.CapturedCount + " 子" : "合法落点";
                 if (Config.rookie)
                 {
-                    PreviewText += " · 再点一次确认";
+                    string point = FormatPoint(x, y);
+                    PreviewText = result.CapturedCount > 0
+                        ? $"下在 {point} 能提 {result.CapturedCount} 子！再点一次确认落子。"
+                        : $"{point} 可以下哦，再点一次确认落子。";
+                }
+                else
+                {
+                    PreviewText = result.CapturedCount > 0 ? "这一手提 " + result.CapturedCount + " 子" : "合法落点";
                 }
             }
             else
