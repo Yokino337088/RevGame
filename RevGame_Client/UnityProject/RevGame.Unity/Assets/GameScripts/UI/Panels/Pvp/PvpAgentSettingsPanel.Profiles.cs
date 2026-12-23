@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DG.Tweening;
+using UnityEngine.EventSystems;
 using RevGame.Pvp.Agent;
 using Revolution;
 using UnityEngine;
@@ -149,6 +151,10 @@ namespace RevGame.Pvp
             _name = CloneField("displayName", 30);
             _url = CloneField("baseUrl", 512);
             _search = CloneField("modelSearch", 128);
+            foreach (var field in new[] { _name, _url, _key, _search })
+            {
+                BindCaret(field);
+            }
             _url.onValueChanged.AddListener(value =>
             {
                 StopProbe();
@@ -194,18 +200,45 @@ namespace RevGame.Pvp
             return field;
         }
 
-        /// <summary>对齐字段正文，关闭无关图标。</summary>
+        /// <summary>只在编辑期间让原生光标呼吸，选区、滚动和插入位置仍由输入框管理。</summary>
+        private static void BindCaret(InputField field)
+        {
+            var ink = new Color32(0, 107, 91, 255);
+            field.customCaretColor = true;
+            field.caretColor = ink;
+            field.caretWidth = 4;
+            field.caretBlinkRate = 0;
+            Tween pulse = null;
+            var select = new EventTrigger.Entry { eventID = EventTriggerType.Select };
+            // 同一字段再次选中时从亮色开始，避免暂停游戏时光标也停止。
+            select.callback.AddListener(_ =>
+            {
+                if (field.readOnly || !field.isActiveAndEnabled)
+                {
+                    return;
+                }
+                pulse?.Kill();
+                field.caretColor = ink;
+                pulse = DOTween.ToAlpha(() => field.caretColor, color => field.caretColor = color, .18f, .55f)
+                    .SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true)
+                    .SetLink(field.gameObject, LinkBehaviour.KillOnDisable);
+            });
+            field.gameObject.AddComponent<EventTrigger>().triggers.Add(select);
+            // 失焦和提交都会结束编辑，切页禁用由 SetLink 兜底。
+            field.onEndEdit.AddListener(_ =>
+            {
+                pulse?.Kill();
+                pulse = null;
+                field.caretColor = ink;
+            });
+        }
+
+        /// <summary>让正文及光标显示在表单切片上方，只隐藏预制体中的旧图标。</summary>
         private void Field(InputField field, string value, float x, float y, float w, float height = 84)
         {
             field.gameObject.SetActive(true);
             field.GetComponent<Image>().color = Color.clear;
-            foreach (Transform child in field.transform)
-            {
-                if (child != field.textComponent.transform && child != field.placeholder?.transform)
-                {
-                    child.gameObject.SetActive(false);
-                }
-            }
+            field.transform.SetAsLastSibling();
             field.transform.Find("westIcon")?.gameObject.SetActive(false);
             Place(field.transform, x, y, w, height);
             Place(field.textComponent.transform, 0, 3, w - 70, height - 12);
@@ -401,6 +434,24 @@ namespace RevGame.Pvp
             return (_draft.protocol == "Chat" ? "OpenAI 兼容" : _draft.protocol);
         }
 
+#if UNITY_EDITOR || UNITY_STANDALONE
+        /// <summary>玩家主动点击时才读取剪贴板，用完整单行密钥替换旧值，避免截断后误提交。</summary>
+        private void PasteKey()
+        {
+            string value = GUIUtility.systemCopyBuffer?.Trim();
+            if (string.IsNullOrEmpty(value) || value.Length > _key.characterLimit ||
+                value.Contains("\r") || value.Contains("\n") || value.Contains("\0"))
+            {
+                Notice("请复制完整的单行 API Key（最多 512 个字符）");
+                return;
+            }
+            _key.text = value;
+            Notice("已粘贴密钥，请验证并获取模型");
+            _key.Select();
+            _key.ActivateInputField();
+        }
+#endif
+
         /// <summary>地址和密钥只在连接页填写一次。</summary>
         private void Connection()
         {
@@ -416,7 +467,12 @@ namespace RevGame.Pvp
             Field(_name, _draft.displayName, 116, 139, 780);
             Field(_url, _draft.url, 116, 26, 780);
             _url.readOnly = _draft.protocol == "DeepSeek";
+#if UNITY_EDITOR || UNITY_STANDALONE
+            Field(_key, _draft.key, 56, -87, 660);
+            ActionButton(_body, Face, "pasteKey", "粘贴", 438, -87, 110, 62, PasteKey);
+#else
             Field(_key, _draft.key, 116, -87, 780);
+#endif
 #if UNITY_WEBGL && !UNITY_EDITOR
             OpenBrowserKey(_draft.key);
 #endif
