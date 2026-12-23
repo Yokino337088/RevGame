@@ -155,7 +155,7 @@ static void Ranking(string host, int port, string rules)
     {
         Check(winner.Match().State.Phase == "queued", "固定赢家先进入队列");
         var room = loser.Match().State;
-        Check(room.Phase == "playing", "尚在初始棋力窗时立即配对");
+        Check(room.Phase == "playing", "同规则双方立即配对");
         var core = GoCore.CreateMatch(komi);
         var black = room.MySide == 1 ? loser : winner;
         var white = room.MySide == 2 ? loser : winner;
@@ -196,33 +196,24 @@ static void Ranking(string host, int port, string rules)
     a.Leave();
     b.Leave();
     Thread.Sleep(1100);
-    Check(a.Match().State.Phase == "queued" && b.Match().State.Phase == "queued", "三次数子加一次认输后超出初始棋力窗");
-    var wait = System.Diagnostics.Stopwatch.StartNew();
-    while (wait.Elapsed.TotalSeconds < 11)
-    {
-        Thread.Sleep(250);
-        var stateA = a.Sync().State;
-        var stateB = b.Sync().State;
-        if (stateA.Phase == "playing" && stateB.RoomId == stateA.RoomId)
-        {
-            Check(wait.Elapsed.TotalSeconds >= 7.9, "双方等待满 8 秒才放宽，定时扫描配成同一房间");
-            a.Leave();
-            b.Leave();
-            break;
-        }
-    }
-    Check(a.Sync().State.Phase == "idle" && b.Sync().State.Phase == "idle", "放宽后对局可正常退出");
-    using var c = new RelayClient(host, port) { LocalRating = 1500 };
-    using var d = new RelayClient(host, port) { LocalRating = 1500 };
-    Check(c.Hello("棋力验收丙", rules).ErrorCode == 0 && d.Hello("棋力验收丁", rules).ErrorCode == 0, "新玩家从初始棋力分入场");
-    // 甲额外赢一局，离 1500 分更远。让甲先排队，丁入队后仍应优先选更接近的乙。
-    ScoreWin(a, c);
-    Check(a.Match().State.Phase == "queued" && b.Match().State.Phase == "queued", "两个分差过大的候选保持等待");
-    var preferred = d.Match().State;
-    Check(preferred.Phase == "playing" && b.Sync().State.RoomId == preferred.RoomId && a.Sync().State.Phase == "queued",
-        "同段内优先选分差更小的对手");
-    a.Match(true);
+    // 两人已经拉开分差，第二人的匹配回包应直接携带房间。
+    Check(a.Match().State.Phase == "queued", "首位玩家等待对手");
+    var paired = b.Match().State;
+    Check(paired.Phase == "playing" && paired.RoomId.Length > 0 && a.Sync().State.RoomId == paired.RoomId,
+        "跨越原初始棋力窗口也能立即同房");
+    a.Leave();
     b.Leave();
+    Check(a.Sync().State.Phase == "idle" && b.Sync().State.Phase == "idle", "跨段对局可正常退出");
+
+    // 使用允许的两个边界值，覆盖旧策略等待再久也无法配对的情况。
+    using var c = new RelayClient(host, port) { LocalRating = 100 };
+    using var d = new RelayClient(host, port) { LocalRating = 3000 };
+    Check(c.Hello("棋力验收丙", rules).ErrorCode == 0 && d.Hello("棋力验收丁", rules).ErrorCode == 0, "极端分差双方握手");
+    Check(c.Match().State.Phase == "queued", "低分玩家先入队");
+    var extreme = d.Match().State;
+    Check(extreme.Phase == "playing" && extreme.RoomId.Length > 0 && c.Sync().State.RoomId == extreme.RoomId,
+        "相差 2900 分的唯一对手立即同房");
+    c.Leave();
     d.Leave();
     if (ruleDocument.RootElement.GetProperty("reconnectWindowSeconds").GetInt32() == 1)
     {
@@ -238,9 +229,12 @@ static void Ranking(string host, int port, string rules)
             "两名玩家建立全新匿名连接");
         returnedA.LocalRating = a.LocalRating;
         returnedB.LocalRating = b.LocalRating;
-        Check(returnedA.Match().State.Phase == "queued" && returnedB.Match().State.Phase == "queued", "重建连接后仍保留棋力分差");
-        returnedA.Match(true);
-        returnedB.Match(true);
+        Check(returnedA.Match().State.Phase == "queued", "重建连接后首位玩家入队");
+        var recoveredRoom = returnedB.Match().State;
+        Check(recoveredRoom.Phase == "playing" && returnedA.Sync().State.RoomId == recoveredRoom.RoomId,
+            "重建连接后携带原棋力也能立即同房");
+        returnedA.Leave();
+        returnedB.Leave();
     }
     Console.WriteLine("GO_RELAY_RANKING_PASS");
 }
