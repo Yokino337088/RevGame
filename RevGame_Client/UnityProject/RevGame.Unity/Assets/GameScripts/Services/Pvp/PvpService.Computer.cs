@@ -455,7 +455,7 @@ namespace RevGame.Pvp
             }
 #endif
             bool expansion = Core.Phase == GoPhase.Expanding && (IsComputerGame || HintPending);
-            bool bait = IsComputerGame && IsHintTurn() && Config.localBaitEvery > 0 &&
+            bool bait = !AgentSettings.Ready && IsComputerGame && IsHintTurn() && Config.localBaitEvery > 0 &&
                 !ReferenceEquals(_baitBoard, Core) && (_advisedTurns + 1) % Config.localBaitEvery == 0;
             if (!expansion && (Core.Phase != GoPhase.Playing || !bait))
             {

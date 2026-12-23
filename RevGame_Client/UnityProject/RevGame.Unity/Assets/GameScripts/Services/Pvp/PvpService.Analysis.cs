@@ -79,7 +79,7 @@ namespace RevGame.Pvp
                     _analysisAttempt = Core;
                     _analysisStarted = now;
                     _analysisNext = now + AnalysisMinInterval;
-                    _analysisPosition = GoAgentPosition.Create(Core, MySide, analysis: true);
+                    _analysisPosition = CreateAgentPosition(MySide, analysis: true);
                     _analysisRequest = AnalysisRequestFactory(AgentSettings, _analysisPosition);
                 }
                 if (!_analysisRequest.IsDone)
@@ -96,8 +96,8 @@ namespace RevGame.Pvp
                 }
 
                 _analysisBoard = Core;
-                // 胜率仍描述当前棋局。仅人机模式可以更换推荐点；不修改云端原报告或实盘。
-                PositionAnalysis = TryGetYayaBait(out GoHint bait) ? result.WithBait(bait) : result;
+                // 胜率、推荐点和局势说明必须来自同一次云端分析。
+                PositionAnalysis = result;
                 AnalysisFailure = "";
                 ReleaseAnalysisRequest();
             }

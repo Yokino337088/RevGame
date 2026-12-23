@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using RevGame.Pvp.Agent;
 using Revolution;
 
@@ -286,6 +287,24 @@ namespace RevGame.Pvp
             _fallbackSequence = -1;
         }
 
+        /// <summary>只从当前已提交棋谱取最近十二手，给模型判断节奏、脱先和局部交换。</summary>
+        private GoAgentPosition CreateAgentPosition(GoSide side, bool advice = false, bool analysis = false)
+        {
+            var history = new StringBuilder(256);
+            for (int i = Math.Max(0, _moves.Count - 12); i < _moves.Count; i++)
+            {
+                var move = _moves[i];
+                var kind = (GoAction)move.kind;
+                history.Append(move.sequence).Append(move.side == (int)GoSide.Black ? "黑" : "白").Append(kind);
+                if (kind == GoAction.Play || kind == GoAction.ToggleDead || kind == GoAction.Expand)
+                {
+                    history.Append('(').Append(move.x).Append(',').Append(move.y).Append(')');
+                }
+                history.Append(' ');
+            }
+            return GoAgentPosition.Create(Core, side, advice, analysis, history.ToString());
+        }
+
         /// <summary>
         /// 与网络轮询共用PVP域的主线程Tick，不创建线程或另一套异步调度器。
         /// 每手仅一项HTTP操作；退出、切控制方式、同步换盘后，旧结果不能再次进入提交入口。
@@ -354,7 +373,7 @@ namespace RevGame.Pvp
                         return;
                     }
                     // 对手和托管均由模型从完整合法棋谱选点。仅在请求失败后才运行本地应手策略。
-                    _agentPosition = GoAgentPosition.Create(Core, side);
+                    _agentPosition = CreateAgentPosition(side);
                     _requestStarted = _clock.Elapsed.TotalSeconds;
                     // 普通落子要留出提交时间。扩张的棋钟暂停，模型请求仍按自身等待预算回退。
                     _decisionBudget = Core.Phase == GoPhase.Playing

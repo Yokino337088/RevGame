@@ -49,6 +49,10 @@ namespace RevGame.Pvp.Agent
         internal static string Encode(AgentProfile profile, string source, bool analysis)
         {
             var original = JObject.Parse(source);
+            // 实战包含推理和动作，自动分析沿用短响应，避免重复消耗棋钟。
+            int decisionLimit = analysis ? 1024 : 4096;
+            bool officialOpenAI = new Uri(profile.url).Host == "api.openai.com";
+            bool highEffort = !analysis && officialOpenAI && SupportsHighEffort(profile.model);
             var messages = (JArray)original["messages"];
             bool tool = !analysis && profile.mode == "Tool";
             bool json = profile.mode != "Text" && !tool && !(analysis && profile.plainAnalysis);
@@ -66,7 +70,11 @@ namespace RevGame.Pvp.Agent
             {
                 body["input"] = messages;
                 body["store"] = false;
-                body["max_output_tokens"] = 2048;
+                body["max_output_tokens"] = analysis ? 2048 : decisionLimit;
+                if (highEffort)
+                {
+                    body["reasoning"] = new JObject { ["effort"] = "high" };
+                }
                 if (tool)
                 {
                     function["type"] = "function";
@@ -83,30 +91,40 @@ namespace RevGame.Pvp.Agent
             {
                 body["system"] = messages[0]["content"];
                 body["messages"] = new JArray(messages[1]);
-                body["max_tokens"] = 1024;
+                body["max_tokens"] = decisionLimit;
+                // Claude 的自适应思考与强制函数选择不兼容。其他型号沿用供应商默认能力。
+                if (!analysis && new Uri(profile.url).Host == "api.anthropic.com" &&
+                    (profile.model == "claude-opus-4-6" || profile.model == "claude-sonnet-4-6"))
+                {
+                    body["thinking"] = new JObject { ["type"] = "adaptive" };
+                }
                 if (tool)
                 {
                     body["tools"] = new JArray(new JObject { ["name"] = function["name"],
                         ["description"] = function["description"], ["input_schema"] = function["parameters"] });
-                    body["tool_choice"] = new JObject { ["type"] = "tool", ["name"] = "choose_go_action",
+                    body["tool_choice"] = new JObject { ["type"] = "auto",
                         ["disable_parallel_tool_use"] = true };
                 }
             }
             else
             {
                 body["messages"] = messages;
-                if (new Uri(profile.url).Host == "api.openai.com")
+                if (officialOpenAI)
                 {
-                    body["max_completion_tokens"] = 2048;
+                    body["max_completion_tokens"] = analysis ? 2048 : decisionLimit;
+                    if (highEffort)
+                    {
+                        body["reasoning_effort"] = "high";
+                    }
                     body["store"] = false;
                 }
                 else
                 {
-                    body["max_tokens"] = 1024;
+                    body["max_tokens"] = decisionLimit;
                 }
                 if (tool)
                 {
-                    if (new Uri(profile.url).Host != "api.openai.com")
+                    if (!officialOpenAI)
                     {
                         // 中转站上游可能只支持基础函数协议。去掉供应商扩展和范围关键字，
                         // 对本手候选使用整数枚举；本地仍检查索引、回合和规则。
@@ -121,7 +139,8 @@ namespace RevGame.Pvp.Agent
                         index.Remove("maximum");
                     }
                     body["tools"] = original["tools"];
-                    body["tool_choice"] = original["tool_choice"];
+                    body["tool_choice"] = new JObject { ["type"] = "function",
+                        ["function"] = new JObject { ["name"] = "choose_go_action" } };
                 }
                 else if (json)
                 {
@@ -129,6 +148,16 @@ namespace RevGame.Pvp.Agent
                 }
             }
             return body.ToString(Formatting.None);
+        }
+
+        /// <summary>仅给已知支持推理强度的官方模型传参数，兼容网关和未知模型使用原生默认值。</summary>
+        private static bool SupportsHighEffort(string model)
+        {
+            return model == "o3" || model == "o3-mini" || model == "o4-mini" ||
+                model == "gpt-5" || model == "gpt-5-mini" || model == "gpt-5-nano" ||
+                model == "gpt-5.1" || model == "gpt-5.2" || model == "gpt-5.4" ||
+                model == "gpt-6.1-sol" || model == "gpt-6.2-sol" || model == "gpt-6.2-astra" ||
+                model == "gpt-6.3-astra";
         }
 
         /// <summary>不同请求各自拥有格式节点。</summary>
@@ -165,6 +194,12 @@ namespace RevGame.Pvp.Agent
                 var block = reply["content"].Single(item => (string)item["type"] == (tool ? "tool_use" : "text"));
                 args = tool ? FunctionArgs(block, "input") : block["text"];
             }
+            else if (settings.Active.protocol == "Claude" && tool && (string)reply["stop_reason"] == "end_turn" &&
+                !reply["content"].Any(item => (string)item["type"] == "tool_use"))
+            {
+                // 自动工具模式允许模型直接给出最终 JSON。只取正文，忽略思考块。
+                args = reply["content"].Single(item => (string)item["type"] == "text")["text"];
+            }
             else if (settings.Active.protocol == "Responses" && (string)reply["status"] == "completed")
             {
                 var output = reply["output"].Single(item => (string)item["type"] == (tool ? "function_call" : "message"));
@@ -196,8 +231,7 @@ namespace RevGame.Pvp.Agent
                         args = FunctionArgs(call["function"], "arguments");
                     }
                 }
-                else if (legacy == null && finish == "stop" && (calls == null || calls.Count == 0) &&
-                    (!tool || settings.Active.protocol == "Chat"))
+                else if (legacy == null && finish == "stop" && (calls == null || calls.Count == 0))
                 {
                     args = message?["content"];
                     if (args is JArray blocks)

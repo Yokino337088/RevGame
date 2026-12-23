@@ -320,11 +320,14 @@ internal static class PvpAgentChecks
         ulong hash = core.StateHash;
         var position = GoAgentPosition.Create(core, GoSide.White);
         string wire = DeepSeekGoRequest.InspectWireBody(position);
-        Assert(wire.Contains("Ke Jie") && wire.Contains("对手最强应手") && wire.Contains("领先时"), "实际系统消息包含读棋和攻守取舍");
+        Assert(wire.Contains("独立决定") && wire.Contains("对手最强应手") && wire.Contains("顺序与优劣无关"), "提供读棋目标，不限定棋风");
         Assert(wire.Contains("1块(0,0)的气=(0,1)") && wire.Contains("2块(1,0)的气=(2,0)(1,1)"), "实际棋面消息包含双方可核对的气口");
-        Assert(wire.Contains("\"strict\":true") && wire.Contains("\"tool_choice\":{\"type\":\"function\"") && wire.Contains("\"thinking\":{\"type\":\"disabled\"}"), "保留严格工具和强制调用协议");
+        Assert(wire.Contains("\"strict\":true") && wire.Contains("\"tool_choice\":\"auto\"") &&
+            wire.Contains("\"thinking\":{\"type\":\"enabled\"}") && wire.Contains("\"reasoning_effort\":\"high\""),
+            "DeepSeek 思考模式使用自动工具选择和严格动作结构");
         string[] candidates = position.CopyActionIds();
         int capture = Array.IndexOf(candidates, "play_0_1");
+        Assert(position.Prompt.Contains(capture + "=play_0_1:1/") && position.Prompt.Contains("含贴目黑减白"), "提供提子事实和计分口径");
         Assert(capture >= 0 && position.TryReadAction("{\"actionIndex\":" + capture + "}", out GoAgentAction move)
             && move.X == 0 && move.Y == 1 && core.TryPreview(GoSide.White, move.X, move.Y, out GoPlayResult result)
             && result.CapturedCount == 1, "候选索引能通过正式规则提一子");
@@ -345,6 +348,7 @@ internal static class PvpAgentChecks
         s.AgentRequestFactory = (_, options) =>
         {
             Assert(options.ActionCount == 81 && !options.Prompt.Contains("本地试算"), "云端独立查看完整合法棋谱");
+            Assert(options.Prompt.Contains("1黑Play(4,4)"), "按正式棋谱传递上一手");
             return new Response { Content = "{\"actionIndex\":79}" };
         };
         s.Submit(GoAction.Play, 4, 4);

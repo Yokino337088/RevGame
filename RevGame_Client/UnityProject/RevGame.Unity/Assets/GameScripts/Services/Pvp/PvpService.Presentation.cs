@@ -180,7 +180,7 @@ namespace RevGame.Pvp
                 _expansionAdviceAttempt = Core;
                 _expansionHint = null;
             }
-            else if (TryGetYayaBait(out GoHint bait))
+            else if (!AgentSettings.Ready && TryGetYayaBait(out GoHint bait))
             {
                 _suggestions[0] = bait;
                 PublishHint("HintBait", 1);
@@ -191,7 +191,7 @@ namespace RevGame.Pvp
                 try
                 {
                     _hintCore = Core;
-                    _hintPosition = Agent.GoAgentPosition.Create(Core, Core.Turn, advice: true);
+                    _hintPosition = CreateAgentPosition(Core.Turn, advice: true);
                     _hintDeadline = _clock.Elapsed.TotalSeconds + DecisionDeadlineSeconds;
                     _hintRequest = AgentRequestFactory(AgentSettings, _hintPosition);
                     PublishHint(expanding ? "HintExpansionThinking" : "HintThinking", 0);
@@ -260,6 +260,12 @@ namespace RevGame.Pvp
                         CancelHint();
                         if (Core.Phase == GoPhase.Expanding)
                         {
+                            // 跳过也是模型可选择的合法建议，不能再用本地默认方向替换。
+                            if (action.Kind == GoAction.SkipExpansion)
+                            {
+                                PublishHint("HintExpansionSkip", 0);
+                                return;
+                            }
                             if (action.Kind != GoAction.Expand || !TryPublishExpansionHint(action.X, action.Y, "HintExpansionCloud"))
                             {
                                 PublishLocalHint();

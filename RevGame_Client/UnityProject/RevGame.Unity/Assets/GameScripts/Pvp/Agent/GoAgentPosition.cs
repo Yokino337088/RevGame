@@ -72,23 +72,30 @@ namespace RevGame.Pvp.Agent
         }
 
         /// <summary>从一次只读棋面生成候选与请求。复用试盘时每个候选仍校验完整劫历史和执棋方。</summary>
-        public static GoAgentPosition Create(GoCore core, GoSide side, bool advice = false, bool analysis = false)
+        public static GoAgentPosition Create(GoCore core, GoSide side, bool advice = false, bool analysis = false, string history = null)
         {
             var result = new GoAgentPosition { _sequence = core.Sequence, _hash = core.StateHash };
             GoCore snapshot = core.Clone();
-            var text = new StringBuilder("九路围棋。坐标x向右、y按下列行号递增，范围0..8。0空1黑2白。你执" + (int)side + "。\n");
+            var text = new StringBuilder(2400);
+            text.Append("九路围棋。左下角(0,0)，x向右，y向上。0空1黑2白。你执").Append((int)side).Append("。\n");
             text.Append("阶段=").Append(snapshot.Phase).Append("；已下手数=").Append(snapshot.MoveNumber)
                 .Append("；白方贴目（半目单位）=").Append(snapshot.KomiHalfPoints).Append('\n');
+            text.Append("面积计分：盘上棋子加独占空点，白另加贴目，提子不重复计分。双方连续停一手或达到落子上限进入计分。\n");
+            if (!string.IsNullOrEmpty(history))
+            {
+                text.Append("近期棋谱（先后顺序，Play 为 x,y；Expand 为锚点格号,角编号）：").Append(history).Append('\n');
+            }
             if (snapshot.NextExpansionMove != 0)
             {
-                text.Append("下一扩张手=").Append(snapshot.NextExpansionMove).Append("；扩张占用一手。\n");
+                text.Append("下一扩张手=").Append(snapshot.NextExpansionMove).Append("；每轮双方各一次，扩张将己方普通棋扩为2×2，吞掉覆盖的敌棋并融合己棋，不可覆盖大棋，不消耗普通落子预算。\n");
             }
+            text.Append("列x=0 1 2 3 4 5 6 7 8\n");
             for (int y = 0; y < 9; y++)
             {
                 text.Append("y=").Append(y).Append(':');
                 for (int x = 0; x < 9; x++)
                 {
-                    text.Append((int)snapshot.GetStone(x, y));
+                    text.Append((int)snapshot.GetStone(x, y)).Append(' ');
                 }
                 text.Append('\n');
             }
@@ -101,26 +108,33 @@ namespace RevGame.Pvp.Agent
             {
                 text.Append("剩余落子预算=").Append(snapshot.PlacementLimit - snapshot.PlacementCount).Append('\n');
             }
-            if (snapshot.Phase == GoPhase.Playing)
+            var liberties = new int[GoCore.PointCount];
+            if (snapshot.Phase == GoPhase.Playing || snapshot.Phase == GoPhase.Expanding)
             {
-                AppendTacticalGroups(text, snapshot);
+                AppendTacticalGroups(text, snapshot, liberties);
             }
             if (core.Phase == GoPhase.Playing)
             {
                 // 合法名单按行扫描，同一次请求复用私有试盘，绝不与异步返回的候选共享可变对象。
                 GoCore trial = snapshot.Clone();
+                // 使用同一合法试盘记录事实，按行列顺序列出，避免暗含本地评分或优先级。
+                text.Append("合法候选（索引=动作:提子数/落子后整块气数）：");
                 for (int y = 0; y < 9; y++)
                 {
                     for (int x = 0; x < 9; x++)
                     {
                         int point = y * GoCore.BoardSize + x;
                         if (side == snapshot.Turn && snapshot.GetStone(point) == GoSide.Empty &&
-                            trial.TryAlternativePlayFrom(snapshot, point))
+                            trial.TryAlternativePlayFrom(snapshot, point, out GoPlayResult outcome))
                         {
-                            result._actions.Add(new GoAgentAction { Id = "play_" + x + "_" + y, Kind = GoAction.Play, X = x, Y = y });
+                            string id = "play_" + x + "_" + y;
+                            text.Append(result._actions.Count).Append('=').Append(id).Append(':').Append(outcome.CapturedCount)
+                                .Append('/').Append(trial.CopyLiberties(point, liberties)).Append(' ');
+                            result._actions.Add(new GoAgentAction { Id = id, Kind = GoAction.Play, X = x, Y = y });
                         }
                     }
                 }
+                text.Append(result._actions.Count).Append("=pass");
                 result._actions.Add(new GoAgentAction { Id = "pass", Kind = GoAction.Pass });
                 // 认输由玩家明确决定，首版不让付费模型意外替玩家结束整局。
             }
@@ -132,18 +146,21 @@ namespace RevGame.Pvp.Agent
             }
             else if (core.Phase == GoPhase.Expanding && core.Turn == side)
             {
-                AppendExpansionActions(text, snapshot, side, result._actions, advice);
+                AppendExpansionActions(text, snapshot, side, result._actions);
             }
-            text.Append("合法候选：");
-            for (int i = 0; i < result._actions.Count; i++)
+            if (snapshot.Phase != GoPhase.Playing)
             {
-                text.Append(i).Append('=').Append(result._actions[i].Id).Append(' ');
+                text.Append("合法候选：");
+                for (int i = 0; i < result._actions.Count; i++)
+                {
+                    text.Append(i).Append('=').Append(result._actions[i].Id).Append(' ');
+                }
             }
             text.Append(analysis ? "\n请按要求返回胜率估计和本次候选索引。" : "\n调用choose_go_action工具，actionIndex选本次候选的索引。");
             if (advice)
             {
                 text.Append(snapshot.Phase == GoPhase.Expanding
-                    ? "\n这是给玩家的扩张建议。比较能吞掉的敌棋、融合后的气和对手可能的反击，挑一个最有利的扩张方案。"
+                    ? "\n这是给玩家的扩张建议。比较能吞掉的敌棋、融合后的气和对手可能的反击，独立选择扩张方向或跳过。"
                     : "\n这是给玩家的落子建议。优先指出当下最值得考虑的一手；有意义的着手尚存时不要停一手。");
             }
             result.Prompt = text.ToString();
@@ -164,8 +181,8 @@ namespace RevGame.Pvp.Agent
             text.Append('\n');
         }
 
-        /// <summary>列出合法扩张范围、吞子数和气数。建议存在可用方向时优先提供实际扩张，托管仍可选跳过。</summary>
-        private static void AppendExpansionActions(StringBuilder text, GoCore snapshot, GoSide side, List<GoAgentAction> actions, bool advice)
+        /// <summary>列出合法扩张范围、吞子数和气数。建议、对手和托管都可选择跳过。</summary>
+        private static void AppendExpansionActions(StringBuilder text, GoCore snapshot, GoSide side, List<GoAgentAction> actions)
         {
             text.Append("扩张阶段：选已有普通棋并覆盖2×2。范围内敌棋全部移除，己棋融合，已有大棋不可覆盖。").Append('\n');
             for (int anchor = 0; anchor < GoCore.PointCount; anchor++)
@@ -186,18 +203,19 @@ namespace RevGame.Pvp.Agent
                     actions.Add(new GoAgentAction { Id = "expand_" + anchor + "_" + corner, Kind = GoAction.Expand, X = anchor, Y = corner });
                 }
             }
-            if (!advice || actions.Count == 0)
-            {
-                actions.Add(new GoAgentAction { Id = "skip_expansion", Kind = GoAction.SkipExpansion, X = -1, Y = -1 });
-            }
+            actions.Add(new GoAgentAction { Id = "skip_expansion", Kind = GoAction.SkipExpansion, X = -1, Y = -1 });
         }
 
         /// <summary>用独立棋面快照列出双方一气、两气棋块的气口。这里给的是可核对的几何事实，读棋仍需考虑应手。</summary>
-        private static void AppendTacticalGroups(StringBuilder text, GoCore snapshot)
+        private static void AppendTacticalGroups(StringBuilder text, GoCore snapshot, int[] liberties)
         {
             var analysis = new GoBoardAnalysis();
             snapshot.Analyze(analysis);
-            var liberties = new int[GoCore.PointCount];
+            var score = analysis.Score;
+            text.Append("按现状立即数子（未解决的空不保证最终归属）：黑子").Append(score.BlackStones)
+                .Append(" 空").Append(score.BlackTerritory).Append("，白子").Append(score.WhiteStones)
+                .Append(" 空").Append(score.WhiteTerritory).Append("，中立").Append(score.Neutral)
+                .Append("，含贴目黑减白（半目单位）").Append(score.DifferenceHalfPoints).Append('\n');
             text.Append("一气或两气的棋块（颜色、代表子坐标、气口坐标）：");
             bool found = false;
             for (int index = 0; index < GoCore.PointCount; index++)

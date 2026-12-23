@@ -40,12 +40,6 @@ namespace RevGame.Pvp.Agent
             Cue = cue;
         }
 
-        /// <summary>保留胜率估计，给本地人机的台词和高亮同时换成可被反制的着手。</summary>
-        internal GoPositionAnalysis WithBait(GoHint bait)
-        {
-            return new GoPositionAnalysis(BlackPercent, new GoAgentAction { Kind = GoAction.Play, X = bait.X, Y = bait.Y }, "HintBait");
-        }
-
         /// <summary>接受合法候选索引和白名单事件。非法回复不会生成报告或建议。</summary>
         internal static bool TryRead(string json, GoAgentPosition position, out GoPositionAnalysis result)
         {

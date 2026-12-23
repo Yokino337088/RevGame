@@ -746,6 +746,25 @@ namespace RevGame.Pvp
                     throw new InvalidOperationException(protocols[i] + "协议检查失败");
                 }
             }
+            // 校验推理参数只进入支持该能力的官方协议，不把思考块当作棋步。
+            var reasoning = new Agent.AgentProfile { id = "thinking", protocol = "Responses", model = "gpt-5",
+                url = "https://api.openai.com/v1", key = "fixture" };
+            string responses = Agent.AgentWire.Encode(reasoning, wire, false);
+            reasoning.protocol = "Chat";
+            string chat = Agent.AgentWire.Encode(reasoning, wire, false);
+            reasoning.protocol = "Claude";
+            reasoning.url = "https://api.anthropic.com/v1";
+            reasoning.model = "claude-sonnet-4-6";
+            string claude = Agent.AgentWire.Encode(reasoning, wire, false);
+            var claudeSettings = new Agent.PvpAgentSettings();
+            string final = "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"ignored\"},{\"type\":\"text\",\"text\":\"{\\\"actionIndex\\\":0}\"}]}";
+            if (!responses.Contains("\"effort\":\"high\"") || !chat.Contains("\"reasoning_effort\":\"high\"") ||
+                !claude.Contains("\"adaptive\"") || !claude.Contains("\"type\":\"auto\"") ||
+                !claudeSettings.Select(new List<Agent.AgentProfile> { reasoning }, reasoning.id, out _) ||
+                !position.TryReadAction(Agent.AgentWire.Read(claudeSettings, final, false), out _))
+            {
+                throw new InvalidOperationException("推理协议参数或最终落子校验失败");
+            }
             // 中转站可把工具结果放进带围栏的正文，必须继续通过本地索引校验。
             var relay = new Agent.PvpAgentSettings();
             var custom = new Agent.AgentProfile { id = "relay", protocol = "Chat", key = "fixture",

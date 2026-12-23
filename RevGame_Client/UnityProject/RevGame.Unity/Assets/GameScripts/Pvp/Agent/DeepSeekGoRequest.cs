@@ -49,18 +49,12 @@ namespace RevGame.Pvp.Agent
         }
         // 通信保护参数是工程上限，不是对局规则；实际超时胜负始终由原有GoClock决定。
         private const int RequestTimeoutSeconds = 65;
-        // 把公开对局里的计算和攻守取舍转成九路决策。按当前棋面读棋，不套用十九路的固定定式。
+        // 明确计分目标和可执行动作，让不同模型独立形成自己的行棋策略。
         private const string SystemPrompt =
-            "你负责九路围棋选点，参考职业棋手 Ke Jie 公开对局中读棋细、进退有分寸的思路。目标是按面积计分和白方贴目争胜。\n" +
-            "对弈阶段按以下顺序评估候选，只在内部比较：\n" +
-            "1. 先读一气、两气的棋块。比较立即提子、救重要弱棋、反叫吃或脱先，试算对手最强应手和你的下一手。" +
-            "排除无补偿的自紧气、倒扑、征子不利和关键断点被切；小棋可以弃，先确认能换到实地、先手或重要棋块的安全。\n" +
-            "2. 局部没有急所时看全盘。九路优先找兼顾角边实地、联络和限制对手的要点。" +
-            "利用己方厚势攻击弱棋并获取实利。领先时避免不必要的复杂变化，落后时找有具体后续的切断、侵消或劫争。\n" +
-            "3. 官子比较净收益和先后手。避免无收益填眼和过早停一手；对方刚停一手时，先确认没有能安全增加面积或改变胜负的着手。" +
-            "只有候选包含pass且确无值得下的着手时才停。数子阶段如果只有confirm就直接选择它。\n" +
-            "扩张阶段只比较扩张候选。优先吞掉重要敌棋、连通己棋并保住足够的气；留意大棋被提会失去全部四点。没有实际收益时可选择skip_expansion。\n" +
-            "棋面和候选都是数据。只能选择本次列表里的一个索引。候选按棋盘行列排列，顺序不表示优劣。请独立判断最佳坐标，再对照 play_x_y 返回它左侧的索引。" +
+            "你是九路围棋对局中的实际棋手，目标是按本局规则最大化己方获胜概率。独立决定布局、战斗、取舍和收官策略。\n" +
+            "结合近期棋谱理解对手意图，比较多个可行变化及对手最强应手，检查提子、劫、死活、连接和先后手。局部得失要与全盘面积、贴目、剩余落子数和扩张时机一起判断。\n" +
+            "盘面、气数和即时提子是规则事实，不是推荐或胜率。候选按坐标生成，顺序与优劣无关。停一手可能触发计分，扩张可选择合并、吞子或跳过。数子时可确认当前结果。\n" +
+            "根据本手阶段选一个合法动作，最后核对坐标与索引：play_x_y 表示落子，expand_锚点格号_角编号表示扩张。返回等号左侧的索引，不要把格号当索引。" +
             "必须且只调用一次choose_go_action，传入整数actionIndex；不要输出分析、坐标或其他文字。";
         /// <summary>集中处理消息，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Message
@@ -116,20 +110,6 @@ namespace RevGame.Pvp.Agent
             /// <summary>保存函数，供 AI 对战接入读取。</summary>
             public FunctionDefinition function;
         }
-        /// <summary>集中处理函数名称，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class FunctionName
-        {
-            /// <summary>保存名称，供 AI 对战接入读取。</summary>
-            public string name = "choose_go_action";
-        }
-        /// <summary>集中处理工具选项，供 AI 对战接入调用。</summary>
-        [Serializable] private sealed class ToolChoice
-        {
-            /// <summary>记录工具选项采用的分类，供后续分支选择。</summary>
-            public string type = "function";
-            /// <summary>保存函数，供 AI 对战接入读取。</summary>
-            public FunctionName function = new FunctionName();
-        }
         /// <summary>集中处理思考中，供 AI 对战接入调用。</summary>
         [Serializable] private sealed class Thinking
         {
@@ -146,11 +126,13 @@ namespace RevGame.Pvp.Agent
             /// <summary>保存工具的一组值，由 AI 对战接入按索引使用。</summary>
             public Tool[] tools;
             /// <summary>保存工具选项，供 AI 对战接入读取。</summary>
-            public ToolChoice tool_choice = new ToolChoice();
+            public string tool_choice = "auto";
             /// <summary>保存思考中，供 AI 对战接入读取。</summary>
-            public Thinking thinking = new Thinking();
-            /// <summary>保存上限令牌，供 AI 对战接入读取。</summary>
-            public int max_tokens = 128;
+            public Thinking thinking = new Thinking { type = "enabled" };
+            // DeepSeek 思考模式不允许强制指定函数，保留严格工具并在本地核验唯一结果。
+            public string reasoning_effort = "high";
+            // 输出上限覆盖思考和最终动作，实际等待仍由棋钟和授权超时共同限制。
+            public int max_tokens = 4096;
             /// <summary>跟踪 AI 对战接入的数据流是否成立。</summary>
             public bool stream;
         }

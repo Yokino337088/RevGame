@@ -243,8 +243,9 @@ internal static class AgentChecks
         {
             string[] ids = position.CopyActionIds();
             Assert(position.Prompt.Contains("这是给玩家的扩张建议") && Array.IndexOf(ids, "expand_30_0") >= 0 &&
-                Array.TrueForAll(ids, id => id.StartsWith("expand_", StringComparison.Ordinal)),
-                "有合法方向时，给玩家的候选都是扩张");
+                Array.IndexOf(ids, "skip_expansion") >= 0 &&
+                Array.TrueForAll(ids, id => id.StartsWith("expand_", StringComparison.Ordinal) || id == "skip_expansion"),
+                "有合法方向时，模型仍可建议跳过扩张");
             return pending = new Response { Content = "{\"actionId\":\"expand_30_0\"}" };
         };
         service.RequestHint();
@@ -255,6 +256,13 @@ internal static class AgentChecks
             "云端候选给出正确棋子、2×2 区域和方向");
         Assert(service.Core.StateHash == before && service.Moves.Count == 12 && service.SelectedPoint == -1,
             "建议仅显示，棋谱和玩家的点选保持原值");
+
+        // 即使本地有可扩张方向，也必须按模型的跳过建议显示，不产生本地高亮。
+        service.AgentRequestFactory = (_, _) => new Response { Content = "{\"actionId\":\"skip_expansion\"}" };
+        service.RequestHint();
+        service.Poll();
+        Assert(service.HintSource == "HintExpansionSkip" && !service.ExpansionHint.HasValue &&
+            service.Core.StateHash == before, "模型自主跳过扩张，保留玩家最终操作权");
 
         service.AgentRequestFactory = (_, _) => new Response { Content = "{\"actionIndex\":999}" };
         service.RequestHint();
