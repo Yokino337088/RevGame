@@ -179,6 +179,12 @@ namespace RevGame.Pvp.Networking
         // 和正式连接接收同样的分席推送回调，不在同步请求里伪造推送。
         internal Action<RevGame.Pvp.Duel.DuelReply, int, int> OnFrames;
         public bool Connected, Busy;
+        /// <summary>离线聊天按连接状态返回发送结果，不模拟对端消息。</summary>
+        internal void Chat(string room, string text, Action<bool> done)
+        {
+            done?.Invoke(Connected && !Busy);
+        }
+
         public string ResumeToken = "test-token";
         public string SubmittedToken;
         public bool AllowsNewIdentity;
