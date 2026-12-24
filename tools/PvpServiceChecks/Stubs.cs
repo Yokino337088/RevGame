@@ -162,6 +162,10 @@ namespace RevGame.Pvp.Networking
     public sealed class FantasyGoTransport : IDisposable
     {
         public static FantasyGoTransport Latest;
+        // 离线夹具不经过网络，零样本让预测沿用默认提前量。
+        internal double ExchangeMs => 0;
+        // 和正式连接接收同样的分席推送回调，不在同步请求里伪造推送。
+        internal Action<RevGame.Pvp.Duel.DuelReply, int, int> OnFrames;
         public bool Connected, Busy;
         public string ResumeToken = "test-token";
         public string SubmittedToken;

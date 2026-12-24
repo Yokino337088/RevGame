@@ -30,6 +30,23 @@ public sealed class OnCreateScene_RunGoLoadProbe : AsyncEventSystem<OnCreateScen
 /// <summary>挂在探针自己的客户端 Session 上。收到推送只记数量和最后一手，不能把消息池里的状态对象保存下来。</summary>
 public sealed class GoLoadPeer : Entity
 {
+    // 按会话保存推送中的整帧输入值，独立于 RPC 拉取的历史，消息归池后仍可对照。
+    internal readonly Dictionary<int, int> PushedFrames = new();
+    // 只统计推送与读取都实际覆盖的帧。
+    internal int ComparedFrames;
+    // 在两席共同历史上检查本席推送，不能用推送本身替代读回验收。
+    internal void ComparePush(int frame, int packed)
+    {
+        if (PushedFrames.TryGetValue(frame, out int pushed))
+        {
+            if (pushed != packed)
+            {
+                throw new InvalidOperationException($"决斗推送与读取第{frame}帧不一致");
+            }
+            ComparedFrames++;
+        }
+    }
+
     public AClientNetwork Network;
     public Session Session;
     public bool Connected;
@@ -77,6 +94,7 @@ public sealed class GoLoadPeer : Entity
 /// <summary>Net 包没有启用客户端回包分发。仅在探针进程接收本协议的回包，收发仍走原生 Fantasy KCP。</summary>
 internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageScheduler(scene)
 {
+    // 主动消息没有待完成的请求，按协议号分流后再处理 RPC。
     public override async FTask Scheduler(Session session, APackInfo packet)
     {
         var peer = session.GetComponent<GoLoadPeer>();
@@ -90,6 +108,26 @@ internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageSchedu
                     peer.Observe(message.State);
                     peer.LastPushSequence = Math.Max(peer.LastPushSequence, message.State.BaseSequence + message.State.Commands.Count);
                     peer.PushedCommandRows += message.State.Commands.Count;
+                }
+                return;
+            }
+            if (packet.ProtocolCode == OuterOpcode.G2C_DuelPush)
+            {
+                using var push = (G2C_DuelPush)packet.Deserialize(typeof(G2C_DuelPush));
+                var state = push.State;
+                if (peer == null || state == null || state.DuelId != peer.Room || state.AfterFrame < 0 ||
+                    state.Frames.Count is < 1 or > 3 || state.InputAckFrame != state.AfterFrame + state.Frames.Count)
+                {
+                    throw new InvalidOperationException("决斗推送房间、尾帧或回执错误");
+                }
+                for (int i = 0; i < state.Frames.Count; i++)
+                {
+                    int frame = state.AfterFrame + i + 1;
+                    if (peer.PushedFrames.TryGetValue(frame, out int previous) && previous != state.Frames[i])
+                    {
+                        throw new InvalidOperationException($"决斗重复推送第{frame}帧内容冲突");
+                    }
+                    peer.PushedFrames[frame] = state.Frames[i];
                 }
                 return;
             }
@@ -855,6 +893,8 @@ internal static class GoKcpLoadProbe
                 {
                     int frame = previous + i + 1;
                     Check(a.Frames[i] == b.Frames[i], "同一已封口帧的输入一致");
+                    black.ComparePush(frame, a.Frames[i]);
+                    white.ComparePush(frame, b.Frames[i]);
                     replicaA.Append(frame, a.Frames[i]);
                     replicaB.Append(frame, b.Frames[i]);
                     if ((a.Frames[i] & DuelCorePipe.Jump) != 0)
@@ -894,6 +934,8 @@ internal static class GoKcpLoadProbe
             }
             Check(replicaA.Snapshot.Result == 1 && matchedFrame == replicaA.Snapshot.Frame && samples >= 2,
                 "黑方决斗获胜且周期样本与终局都已确认");
+            Check(black.ComparedFrames > 0 && white.ComparedFrames > 0, "两席均应收到与 RPC 历史一致的主动推送");
+            Console.WriteLine($"GO_KCP_PUSH_PASS black={black.ComparedFrames} white={white.ComparedFrames}");
             using (var replay = await AskDuel(white, DuelAuthority.Read, 0))
             {
                 Check(replay.Frames.Count > 0 && replay.Frames.Count <= 64, "按连续窗口拉取已提交历史");
