@@ -70,7 +70,9 @@ internal static class Program
                 group.Dirty(50);
                 group.Poll(world, epochs, 54);
                 Check(writes.Count == 0 && group.Latest == 1, "输入与随后的封帧应归入同一组");
-                group.Poll(world, epochs, 55);
+                // 通知只能唤醒所属场景，不能直接把未检查的版本标为成功。
+                using var completed = new System.Threading.ManualResetEventSlim();
+                group.Poll(world, epochs, 55, completed.Set);
                 Check(writes.Count == 1 && group.Durable == 0, "写盘任务开始时不得发布帧和回执");
 
                 int attack = (jump << DuelCorePipe.InputBits) | 4;
@@ -86,6 +88,7 @@ internal static class Program
 
                 journal.WriteAsync(writes[0].Record).GetAwaiter().GetResult();
                 writes[0].Completion.SetResult(true);
+                Check(completed.Wait(2000) && group.Durable == 0, "写完须发通知并等待场景确认");
                 group.Poll(world, epochs, 101);
                 Check(group.Durable == 1 && group.DurableFrame == 1 && group.Pending && writes.Count == 2,
                     "第一组已发布，第二组隐含的攻击仍须等它自己的刷盘结果");

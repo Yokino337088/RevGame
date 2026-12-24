@@ -136,6 +136,8 @@ public sealed class GoBattleComponentDestroySystem : DestroySystem<GoBattleCompo
         FTask.RemoveTimer(self.Scene, ref self.DuelTimer);
         self.ActiveDuels.Clear();
         self.PendingCommits.Clear();
+        // 复用组件时重新捕获新场景的线程和代次。
+        self.NotifyCommit = null;
         foreach (var duel in self.Duels.Values)
         {
             duel.Dispose();

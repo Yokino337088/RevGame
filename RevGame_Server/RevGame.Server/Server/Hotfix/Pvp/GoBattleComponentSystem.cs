@@ -79,6 +79,10 @@ public sealed class GoBattleDuelDestroySystem : DestroySystem<GoBattleDuel>
         self.Commits = null;
         GoBattleComponentSystem.CompleteWaiters(self, false);
         self.RecoveryMask = 0;
+        // 日志失败或退房时丢弃尚未发布的消息，旧席位不能继承推送权限。
+        self.Pushes.Clear();
+        self.PushGate = self.LastSealAt = 0;
+        Array.Clear(self.CompactUntil);
         self.Authority?.Dispose();
         self.Authority = null!;
     }
@@ -334,6 +338,35 @@ internal static class GoBattleComponentSystem
         return completion;
     }
 
+    // 只捕获当前场景的投递入口。多房同一轮刷完时合并唤醒，旧代回调不得访问复用后的实体。
+    private static Action CreateCommitNotifier(GoBattleComponent battle)
+    {
+        var context = battle.Scene.ThreadSynchronizationContext;
+        long generation = battle.RuntimeId;
+        // 后台只竞争这个局部标志，消费前先清零，避免漏掉下一份完成结果。
+        int posted = 0;
+        // 无论正常还是异常，必须回到 Battle 的同一条提交路径。
+        void Collect()
+        {
+            Interlocked.Exchange(ref posted, 0);
+            if (battle.IsDisposed || battle.RuntimeId != generation || battle.PendingCommits.Count == 0)
+            {
+                return;
+            }
+            battle.PollCommits(Environment.TickCount64);
+            battle.StopIdleTimer();
+        }
+
+        // Post 只排队，不在磁盘线程释放玩家等待者。
+        return () =>
+        {
+            if (Interlocked.Exchange(ref posted, 1) == 0)
+            {
+                context.Post(Collect);
+            }
+        };
+    }
+
     // 只在 Battle 线程查收后台结果。磁盘失败时该房间未发布的回复一律作废。
     private static void PollCommits(this GoBattleComponent battle, long now)
     {
@@ -344,7 +377,10 @@ internal static class GoBattleComponentSystem
             {
                 if (!duel.Failed)
                 {
-                    duel.Commits!.Poll(duel.Authority, duel.SeatEpochs, now);
+                    // 小负载时立即消费完成通知，高负载沿用定时分组以限制遍历次数。
+                    Action? notify = battle.PendingCommits.Count <= 8
+                        ? (battle.NotifyCommit ??= CreateCommitNotifier(battle)) : null;
+                    duel.Commits!.Poll(duel.Authority, duel.SeatEpochs, now, notify);
                     // 先确认日志版本，再释放对应批次。失败时不能泄露未持久化的结果。
                     while (duel.Pushes.TryPeek(out var push) && push.Revision <= duel.Commits.Durable)
                     {

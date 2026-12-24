@@ -18,6 +18,8 @@ public sealed class GoBattleComponent : Entity
     public long DuelTimer;
     // 仅含当前还有待刷盘数据的房间，暂停的房间也可能在这里等待。
     internal readonly List<GoBattleDuel> PendingCommits = new();
+    // 每个场景只创建一次唤醒委托，完成线程不直接访问房间或网络连接。
+    internal Action? NotifyCommit;
 }
 
 /// <summary>Battle 拥有的单局决斗。终局保留权威历史，关房时随原生实例一并释放。</summary>

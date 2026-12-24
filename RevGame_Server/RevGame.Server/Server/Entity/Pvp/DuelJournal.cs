@@ -418,7 +418,7 @@ internal sealed class DuelCommitGroup : IDisposable
     }
 
     // 检查后台结果和下一批是否到期。抛出时业务冻结并拒绝所有未发布结果。
-    internal void Poll(DuelAuthority world, long[] epochs, long now)
+    internal void Poll(DuelAuthority world, long[] epochs, long now, Action? notify = null)
     {
         if (_inFlight != null)
         {
@@ -437,6 +437,12 @@ internal sealed class DuelCommitGroup : IDisposable
             _writing = Latest;
             _writingFrame = world.Frame;
             _inFlight = _write(record);
+            // 只通知所属场景回来检查，结果和异常仍由下一次 Poll 统一接收。
+            if (notify != null)
+            {
+                _ = _inFlight.ContinueWith(static (_, state) => ((Action)state!).Invoke(), notify,
+                    CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
         }
     }
 
