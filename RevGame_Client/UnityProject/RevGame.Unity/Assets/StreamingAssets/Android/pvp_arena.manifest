@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2156881419
+CRC: 1246606172
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: d89000ce5aed9345c69a54d1a291c480
+    Hash: 030b04589148db38f3613e4994db02f5
   TypeTreeHash:
     serializedVersion: 2
     Hash: e22bb644f6d17c755039684c9be8c752
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d89000ce5aed9345c69a54d1a291c480
+    Hash: 030b04589148db38f3613e4994db02f5
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -39,6 +39,7 @@ Assets:
 - Assets/GameRes/Material/Pvp/Board/PvpTemple.mat
 - Assets/GameRes/Material/Pvp/Board/PvpIvoryBoard.mat
 - Assets/GameRes/Pvp/PvpBoardView.prefab
+- Assets/GameRes/Material/Pvp/Board/JingYuPair.png
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_boardstatus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/background_temple_shared
