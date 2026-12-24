@@ -5,6 +5,14 @@ name: RevGame GameCI Android 手动出包
 on:
   # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    inputs:
+      # 两种客户端共用同一份已验资源，网页固定沿用 Pages 包。
+      package_mode:
+        description: Full 全资源离线版 / Lite 按需下载版 / Both 同时出两版
+        type: choice
+        required: true
+        default: Full
+        options: [Full, Lite, Both]
 
 # 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
@@ -32,6 +40,7 @@ jobs:
     uses: ./.github/workflows/revgame-gameci-personal-release.yml
     # 向共享工作流传递这次运行专用的构建或检查参数。
     with:
+      package_mode: ${{ inputs.package_mode }}
       # 把共享 GameCI 出包或预热的目标固定为 android。
       platform: android
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。

@@ -71,10 +71,11 @@ def require_core(binary, expected):
         raise ValueError(f"Windows 包的决斗内核与当前提交不一致：{binary}")
 
 
-def client_asset(artifacts, output, sha, platform, test, dll_hash):
+def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None):
     """检查 IL2CPP 构建报告和包型。Android 上传 APK，其它客户端保留成品目录结构。"""
     flavor = "test" if test else "release"
-    artifact = artifacts / f"RevGame-gameci-{platform}{'-test' if test else ''}-il2cpp-{sha}"
+    suffix = "-" + mode if mode else ""
+    artifact = artifacts / f"RevGame-gameci-{platform}{suffix}{'-test' if test else ''}-il2cpp-{sha}"
     require_files(artifact, "rev-build.json")
     report = json.loads((artifact / "rev-build.json").read_text(encoding="utf-8-sig"))
     automation = test or platform == "webgl"
@@ -84,7 +85,10 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash):
             or re.fullmatch(r"[0-9a-fA-F]{32}", report["buildId"]) is None):
         raise ValueError(f"{artifact.name} 的平台、正式或测试身份与构建回执不符。")
 
-    name = f"RevGame-{platform}-{flavor}"
+    if mode and (report.get("packageMode") != mode or
+                 (mode == "Lite" and not re.fullmatch("[0-9a-f]{64}", report.get("resourceVersion") or ""))):
+        raise ValueError("客户端资源包型或分包版本与构建回执不匹配")
+    name = f"RevGame-{platform}-{flavor}{suffix}"
     if platform == "android":
         require_files(artifact, "RevGame.apk")
         destination = output / (name + ".apk")
@@ -102,6 +106,7 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash):
             check_windows_zip(destination)
 
     return {"name": destination.name, "platform": platform, "kind": flavor,
+            "packageMode": mode, "resourceVersion": report.get("resourceVersion"),
             "buildId": report["buildId"], "unityVersion": report["unityVersion"]}
 
 
@@ -119,14 +124,16 @@ def server_assets(artifacts, output, sha, dll_hash):
             {"name": linux_name, "platform": "linux-x64", "kind": "server"}]
 
 
-def prepare(artifacts, output, sha, run_url, native):
-    """准备九个下载包、附件摘要和人可读的 Release 说明。任一缺失时，后续无发布权限操作。"""
+def prepare(artifacts, output, sha, run_url, native, package_mode=None):
+    """准备所选包型、附件摘要和人可读的 Release 说明。任一缺失时，后续无发布权限操作。"""
     if re.fullmatch(r"[0-9a-f]{40}", sha) is None:
         raise ValueError("总发布需要使用本轮的完整提交 SHA。")
     output.mkdir()
     dll_hash = native["files"][PLUGIN]
-    packages = [client_asset(artifacts, output, sha, platform, test, dll_hash)
-                for platform in TARGETS for test in (False, True)]
+    modes = ["Full", "Lite"] if package_mode == "Both" else [package_mode]
+    packages = [client_asset(artifacts, output, sha, platform, test, dll_hash, mode)
+                for platform in TARGETS for test in (False, True)
+                for mode in ([None] if platform == "webgl" else modes)]
     packages.extend(server_assets(artifacts, output, sha, dll_hash))
     # 单文件网桥只允许带上已验收的 EXE，避免将其他构建输出一起公开。
     bridge = artifacts / "RevGame-LAN-Bridge-win-x64"
@@ -153,6 +160,9 @@ def prepare(artifacts, output, sha, run_url, native):
     kinds = {"release": "正式包", "test": "测试包", "server": "自包含服务端", "lan-bridge": "WebGL 局域网桥"}
     notes.extend(f"| `{package['name']}` | {kinds[package['kind']]} | {package.get('buildId', '不适用')} |"
                  for package in packages)
+    if package_mode:
+        notes.extend(["", "Full 内置全部资源，适合离线安装。Lite 内置远征、主线与大厅，进入可选玩法时联网下载。",
+                      "Windows 请解压到有写权限的目录，可选资源存放在游戏目录的 HotUpdate/PC 下。"])
     notes.extend(["", "Windows 客户端解压后运行 RevGame.exe。Android 下载对应的 APK。",
                   "WebGL 解压后从 HTTP 静态服务启动 RevGame/index.html。",
                   "网页局域网联机请解压 RevGame-LAN-Bridge-win-x64.zip，在同网一台 Windows 电脑上运行 RevGameLanBridge.exe，保持窗口打开，按提示打开网页链接。",
@@ -176,6 +186,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     packaging = commands.add_parser("prepare")
+    packaging.add_argument("--package-mode", choices=("Full", "Lite", "Both"))
     packaging.add_argument("artifacts", type=Path)
     packaging.add_argument("output", type=Path)
     verifying = commands.add_parser("verify")
@@ -186,7 +197,7 @@ def main():
         repo_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
         run_url = f"{repo_url}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         native = json.loads((ROOT / RECEIPT).read_text(encoding="utf-8"))
-        prepare(args.artifacts, args.output, os.environ["GITHUB_SHA"], run_url, native)
+        prepare(args.artifacts, args.output, os.environ["GITHUB_SHA"], run_url, native, args.package_mode)
     else:
         verify_remote(args.output, args.uploaded)
 

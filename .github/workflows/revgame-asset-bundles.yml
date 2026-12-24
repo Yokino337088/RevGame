@@ -15,6 +15,12 @@ on:
   workflow_dispatch:
     # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
+      # 只改变本次分包清单审计范围，三端 AB 仍按同一版本合验。
+      package_mode:
+        description: 选择首包资源范围校验，自动回写始终发布完整资源源站
+        type: choice
+        default: Both
+        options: [Full, Lite, Both]
       # 控制手动触发时是否将同版三端资源包回写主分支。
       publish:
         # 说明此参数的作用和操作者可填的范围。
@@ -355,6 +361,7 @@ jobs:
           python -B tools/UnityCI/release_asset_bundles.py install "$RUNNER_TEMP/revgame-ab" "$SOURCE" --platforms "${platforms[@]}"
           # 仅针对暂存的回写结果运行项目规范，错误以 GitHub 注解展示。
           python -B tools/RevPolicy/check.py --staged --format github
+          python -B tools/UnityCI/resource_groups.py --audit ${{ inputs.package_mode || 'Both' }}
       # 只有本轮允许发布时才回写候选资源并通知常规检查。
       - name: 推送三端资源包并通知常规 CI
         # 自动触发的候选会回写。手动运行由 publish 开关决定是否推送。
@@ -429,3 +436,37 @@ jobs:
           fi
           # 通过 revgame-ab-synced 告知常规 CI 精确检查这个回写 SHA。
           gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-ab-synced -F "client_payload[sha]=$synced"
+
+  # 包型只决定 Player 内置范围，资源分支始终提供完整的 PC 和 Android 目录。
+  distribute:
+    name: 发布已验收资源到 game-assets
+    needs: [detect, publish]
+    if: >-
+      always() && !cancelled() && needs.detect.result == 'success' &&
+      (needs.detect.outputs.needed != 'true' || needs.publish.result == 'success') &&
+      (github.event_name != 'workflow_dispatch' || inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: |
+            RevGame_Client/UnityProject/RevGame.Unity/Assets
+            tools/UnityCI
+      - name: 安装清单签名工具
+        run: python -m pip install cryptography==46.0.5
+      - name: 核对平台原件并原子发布资源索引
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/UnityCI/release_asset_bundles.py check-player windows
+          python -B tools/UnityCI/release_asset_bundles.py check-player android
+          python -B tools/UnityCI/resource_groups.py --audit ${{ inputs.package_mode || 'Both' }}
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: 仅在签名步骤读取发布私钥
+        env:
+          REVGAME_ASSET_SIGNATURE_KEY: ${{ secrets.REVGAME_ASSET_SIGNATURE_KEY }}
+        run: python -B tools/UnityCI/resource_groups.py

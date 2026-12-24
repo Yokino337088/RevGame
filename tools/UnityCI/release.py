@@ -389,7 +389,7 @@ def android_build(editor, output, expected, scratch, build_env):
     check_android(destination, expected)
 
 
-def release(target, editor, output):
+def release(target, editor, output, package_mode="Full"):
     """在本轮检出隔离并核对已有 AB，使用构建前记录的摘要验收 Player。"""
     if not editor.is_file() or not PROJECT.is_dir():
         raise ValueError("Unity Editor 或 RevGame 工程不存在")
@@ -410,10 +410,23 @@ def release(target, editor, output):
     if stale_lock(PROJECT) is False:
         raise ValueError("Unity 已打开此工程，请为正式出包使用独立检出")
     build_env = {key: value for key, value in os.environ.items() if key not in UNITY_SECRETS + ANDROID_SECRETS}
-    with tempfile.TemporaryDirectory(prefix="revgame-release-") as folder, isolate_streaming(PROJECT, platform) as streaming:
+    from contextlib import ExitStack
+    with tempfile.TemporaryDirectory(prefix="revgame-release-", dir=PROJECT.parent) as folder, isolate_streaming(PROJECT, platform) as streaming, ExitStack() as cleanup:
         scratch = Path(folder)
         assert_selected_streaming(streaming, platform)
         expected = bundle_inventory(streaming, build_target, platform)
+        if package_mode == "Lite":
+            import resource_groups
+            # 临时目录在 finally 删除，切换过程中失败也必须先归还原包。
+            cleanup.callback(resource_groups.restore, streaming, scratch)
+            expected = resource_groups.stage(streaming, scratch, platform)
+        if target == "android":
+            import offline_delivery
+            encoded = offline_delivery.stage(streaming, scratch, expected)
+            if encoded is not None:
+                cleanup.callback(offline_delivery.restore, streaming, scratch)
+                offline_delivery.verify(streaming, scratch, {"sourceFiles": expected})
+                expected = encoded
         print(f"本轮直接使用检出中的 {platform} AB，已核对 {len(expected)} 个清单文件。")
         if target == "windows":
             batch_action(editor, flag, "build.player",
@@ -433,6 +446,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("assets", "credentials", "activate", "return-license", "build"))
     parser.add_argument("--target", choices=TARGETS)
+    parser.add_argument("--package-mode", choices=("Full", "Lite"), default="Full")
     parser.add_argument("--editor", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -455,7 +469,7 @@ def main():
         elif args.operation in ("activate", "return-license"):
             license_command(args.editor.resolve(), args.operation == "activate")
         else:
-            release(args.target, args.editor.resolve(), args.output.resolve())
+            release(args.target, args.editor.resolve(), args.output.resolve(), args.package_mode)
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired) as failure:
         print(str(failure), file=sys.stderr)
         return 1

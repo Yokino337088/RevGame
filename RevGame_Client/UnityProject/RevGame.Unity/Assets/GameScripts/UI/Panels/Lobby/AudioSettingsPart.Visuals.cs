@@ -109,7 +109,19 @@ namespace RevGame.UI
                 Draw(preview.rectTransform, Ink.Play, -41, 0, 32, 32);
             }
             SkinButton(_card, "btnDefault", Ink.Gold, 397, -341, 239, 60);
-            StyleLabel(_card.Find("help").GetComponent<Text>(), -257, -342, 505, 23, DarkInk, TextAnchor.MiddleLeft);
+            // 普通帮助文字默认不接收点击，精简版在同一行复用可交互的设置按钮。
+            var help = _card.Find("help").GetComponent<Text>();
+            if (Revolution.RevBundleGroups.Enabled)
+            {
+                _generalControls.Remove(help.gameObject);
+                help.gameObject.SetActive(false);
+                var manage = Pick(_card, "btnResourceGroups", "资源管理", -363, -341, 306, 60, () => GameDownloads.Manage());
+                _generalControls.Add(manage.gameObject);
+            }
+            else
+            {
+                StyleLabel(help, -257, -342, 505, 23, DarkInk, TextAnchor.MiddleLeft);
+            }
 
             var modes = (RectTransform)_displayModes.transform;
             modes.GetComponent<Image>().enabled = false;

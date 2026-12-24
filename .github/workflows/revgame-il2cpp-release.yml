@@ -7,6 +7,13 @@ on:
   workflow_dispatch:
     # 定义维护者点击 Run workflow 时可填写的选项。
     inputs:
+      # 两种客户端共用同一份已验资源，网页固定沿用 Pages 包。
+      package_mode:
+        description: Full 全资源离线版 / Lite 按需下载版 / Both 同时出两版
+        type: choice
+        required: true
+        default: Full
+        options: [Full, Lite, Both]
       # 选择需要构建和验收的目标平台。
       platform:
         # 说明此参数的作用和操作者可填的范围。
@@ -79,6 +86,11 @@ jobs:
 
   # 预检通过后安装编辑器、激活授权并交付 IL2CPP Player。
   release:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: ${{ fromJSON(inputs.package_mode == 'Both' && '["Full","Lite"]' || inputs.package_mode == 'Lite' && '["Lite"]' || '["Full"]') }}
     # 用输入的平台或包型生成这次实际作业的显示名。
     name: 正式包 ${{ inputs.platform }}
     # 只有所选平台的资源预检通过才进行正式出包。
@@ -164,7 +176,7 @@ jobs:
           # 提供解锁 Android 签名私钥的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
         # 指定目标、编辑器与输出目录，在构建入口中执行正式验包。
-        run: python -B tools/UnityCI/release.py build --target $env:TARGET --editor $env:REVGAME_CLOUD_EDITOR --output $env:REVGAME_RELEASE_OUTPUT
+        run: python -B tools/UnityCI/release.py build --package-mode ${{ matrix.mode }} --target $env:TARGET --editor $env:REVGAME_CLOUD_EDITOR --output $env:REVGAME_RELEASE_OUTPUT
       # 构建结束后归还可能占用的 Unity 授权。
       - name: 归还本次 Unity 授权
         # 激活步骤只要实际尝试过，收尾阶段就执行许可证归还。
@@ -181,7 +193,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.player.outcome == 'success' && inputs.platform == 'windows'
         with:
-          name: RevGame-symbols-windows-release-${{ github.sha }}-${{ github.run_attempt }}
+          name: RevGame-symbols-windows-release-${{ matrix.mode }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ env.REVGAME_RELEASE_OUTPUT }}-symbols/
           if-no-files-found: error
           retention-days: 14
@@ -192,7 +204,7 @@ jobs:
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
           # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
-          name: RevGame-${{ inputs.platform }}-il2cpp-${{ github.sha }}
+          name: RevGame-${{ inputs.platform }}-${{ matrix.mode }}-il2cpp-${{ github.sha }}
           # 从正式出包入口提供的输出目录读取 Player 与回执。
           path: ${{ env.REVGAME_RELEASE_OUTPUT }}/
           # 缺少预期的交付文件时让上传步骤失败。

@@ -364,6 +364,8 @@ namespace RevGame.Flow
                             await RevOfflineBundles.PrepareAndroidAsync(ReportOfflineProgress, _flowCancellation.Token);
                             ThrowIfDisposed();
                         }
+                        // 等 Android 离线缓存接管内置包后再挂载可选资源，网页由 Pages 直接交付。
+                        await RevBundleGroups.InitializePlayerAsync();
                         await LoadStartupDataAsync();
                     }
                     await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(

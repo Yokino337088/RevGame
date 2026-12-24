@@ -1,6 +1,10 @@
 """Actions 离线分发回归，隔离目录、模拟签名包的成员和清单，无需启动 Unity。"""
 
+import base64
+import hashlib
+import io
 import json
+import resource_groups
 from pathlib import Path
 import struct
 import tempfile
@@ -67,6 +71,27 @@ class OfflineDeliveryTests(unittest.TestCase):
         self.assertEqual((self.streaming / "PC/PC").read_bytes(), b"UnityFS\0pc")
         self.assertTrue((self.streaming / "PC.meta").exists())
         self.assertFalse(self.stash.exists())
+
+    def test_lite_before_offline_and_restore(self):
+        """模拟签名目录的网络读取，确认剥离顺序、保留主包和失败收尾。"""
+        source = json.loads((self.folder / "BuildManifest.json").read_bytes())
+        item = next(row for row in source["bundles"] if row["name"] == "arena")
+        optional = dict(name="arena", size=item["size"], sha256=item["sha256"], groups=["Endless"])
+        plan = dict(compatibility="b" * 64, files=[optional])
+        raw = resource_groups.encode(plan)
+        signed = dict(version=hashlib.sha256(raw).hexdigest(), files=[optional],
+                      compatibility=plan["compatibility"], generation=1)
+        envelope = json.dumps({"payload": base64.b64encode(resource_groups.encode(signed)).decode()}).encode()
+        with patch.object(resource_groups, "catalog", return_value=plan), \
+             patch.object(resource_groups.subprocess, "check_output", return_value="a" * 40), \
+             patch.object(resource_groups.urllib.request, "urlopen", side_effect=[io.BytesIO(raw), io.BytesIO(envelope)]):
+            gameci_release.prepare("Android", "Android", offline=True, package_mode="Lite")
+        self.assertFalse((self.folder / "arena").exists())
+        self.assertTrue((self.folder / "Android").exists())
+        self.assertTrue((self.folder / "ui_loading").exists())
+        self.assertEqual(json.loads((self.folder / "BuildManifest.json").read_bytes())["delivery"]["files"], [optional])
+        gameci_release.restore()
+        self.assertEqual(self.before, release.bundle_inventory(self.streaming, "Android", "Android"))
 
     def test_default_does_not_compress(self):
         """默认 Android 入口仍为入库原文件。"""

@@ -299,7 +299,7 @@ namespace Revolution
         }
 
         /// <summary>只允许 64 位小写十六进制摘要作为缓存文件名。</summary>
-        private static bool IsHash(string value)
+        internal static bool IsHash(string value)
         {
             if (value == null || value.Length != 64)
             {
@@ -316,7 +316,7 @@ namespace Revolution
         }
 
         /// <summary>以流方式计算磁盘文件 SHA-256，不将整包复制到托管堆。</summary>
-        private static string ComputeHash(string path)
+        internal static string ComputeHash(string path)
         {
             using (var stream = File.OpenRead(path))
             using (var hash = SHA256.Create())
@@ -326,7 +326,7 @@ namespace Revolution
         }
 
         /// <summary>后台只做磁盘读写。通过易失读写发布完成状态，回到 RevTask 主线程后再传递异常。</summary>
-        private static async RevTask DiskAsync(Action action)
+        internal static async RevTask DiskAsync(Action action)
         {
             Exception failure = null;
             int finished = 0;

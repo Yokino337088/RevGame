@@ -406,6 +406,12 @@ namespace RevGame.Flow
             bool completed = false;
             try
             {
+                // 邀请、恢复与直接进入也必须经过同一资源门禁。
+                if (!await RevGame.UI.GameDownloads.RequireAsync("Pvp"))
+                {
+                    LastError = "未完成资源准备";
+                    return;
+                }
                 await EnterPvpAsync(invitation);
                 completed = true;
             }

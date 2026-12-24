@@ -35,6 +35,7 @@ INPUTS = {
                                     for platform in ab.TARGETS]],
     ("asset-bundles", "build"): ["tools/font-subset.py", "tools/font-subset-requirements.txt",
                                  "tools/UnityCI/gameci_cache.py", f"{PROJECT}/Packages/manifest.json"],
+    ("asset-bundles", "distribute"): [*PUBLIC, "tools/UnityCI/resource_groups.py", "tools/UnityCI/asset_public_key.txt"],
     ("asset-bundles", "publish"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py", "tools/RevPolicy/check.py"],
     ("lan-bridge", "windows"): ["tools/RevGameLanBridge/RevGameLanBridge.csproj",
                                 "tools/RevGameLanBridge/Program.cs", "tools/RevGameLanBridge/BridgeRoom.cs",

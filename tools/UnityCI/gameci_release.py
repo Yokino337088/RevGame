@@ -52,7 +52,7 @@ def install_entry():
     meta.write_text(f"fileFormatVersion: 2\nguid: {ENTRY_GUID}\n", encoding="utf-8")
 
 
-def prepare(build_target, platform, offline=False):
+def prepare(build_target, platform, offline=False, package_mode="Full"):
     """验收检出里的目标 AB，记录摘要，再隔离其它平台并安装本次 Editor 入口。"""
     streaming = streaming_root()
     selected = streaming / platform
@@ -75,7 +75,12 @@ def prepare(build_target, platform, offline=False):
                 raise ValueError(f"非目标 StreamingAssets 路径异常 {item.name}。")
             item.rename(saved)
     release.assert_selected_streaming(streaming, platform)
-    inventory = {"target": build_target, "files": expected}
+    inventory = {"target": build_target, "files": expected, "packageMode": package_mode}
+    if package_mode == "Lite":
+        import resource_groups
+        inventory["originalFiles"] = expected
+        expected = resource_groups.stage(streaming, STASH, platform)
+        inventory["files"] = expected
     if offline and platform == "Android":
         delivery = offline_delivery.stage(streaming, STASH, expected)
         if delivery is not None:
@@ -100,6 +105,9 @@ def restore():
     if (STASH / "offline").exists():
         import offline_delivery
         offline_delivery.restore(streaming, STASH)
+    if (STASH / "lite").exists():
+        import resource_groups
+        resource_groups.restore(streaming, STASH)
     (STASH / INVENTORY_NAME).unlink(missing_ok=True)
     for item in sorted(STASH.iterdir()):
         destination = streaming / item.name
@@ -135,6 +143,9 @@ def verify(target, build_target, platform, test_package=False):
     release.assert_selected_streaming(streaming, platform)
     receipt = json.loads((STASH / INVENTORY_NAME).read_text(encoding="utf-8"))
     expected = receipt["files"]
+    if receipt.get("packageMode") == "Lite":
+        if release.bundle_inventory(STASH / "lite", build_target, platform) != receipt["originalFiles"]:
+            raise ValueError("精简前原件发生变化")
     if receipt["target"] != build_target or release.bundle_inventory(streaming, build_target, platform) != expected:
         raise ValueError("目标 AB 在 Player 构建期间发生变化，请检查本次出包检出。")
     if "sourceFiles" in receipt:
@@ -144,6 +155,13 @@ def verify(target, build_target, platform, test_package=False):
         saved_bytes = offline_delivery.verify(streaming, STASH, receipt)
     output = release.REPO / "build" / build_target
     report = json.loads((output / "rev-build.json").read_text(encoding="utf-8-sig"))
+    if target != "webgl":
+        manifest = json.loads((streaming / platform / "BuildManifest.json").read_text(encoding="utf-8-sig"))
+        mode = receipt.get("packageMode", "Full")
+        if bool(manifest.get("delivery")) != (mode == "Lite"):
+            raise ValueError("包型与安装包内置清单不一致")
+        report.update(packageMode=mode, resourceVersion=manifest.get("delivery", {}).get("version"))
+        (output / "rev-build.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     # 总发布和 Pages 都按 32 位十六进制 Build ID 认领产物，上传前就拦截无效回执。
     build_id = report.get("buildId")
     if not isinstance(build_id, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", build_id):
@@ -208,6 +226,7 @@ def main():
     parser.add_argument("operation", choices=("prepare", "verify", "restore", "compile-entry"))
     parser.add_argument("--target", choices=GAMECI_TARGETS, required=True)
     parser.add_argument("--test-package", action="store_true", help="按带自动化和帧时采样的测试包验收")
+    parser.add_argument("--package-mode", choices=("Full", "Lite"), default="Full")
     parser.add_argument("--offline", action="store_true", help="仅 Android 手动出包启用完整离线封装")
     args = parser.parse_args()
     require_checkout()
@@ -218,7 +237,7 @@ def main():
         # 预热不产出 APK，只有真实出包需要在移动资源前确认验包工具齐备。
         if args.target == "android" and os.environ.get("REVGAME_FLAVOR") in ("official", "test"):
             print(f"Android 验包工具：{android_tools()}")
-        prepare(build_target, platform, args.offline)
+        prepare(build_target, platform, args.offline, args.package_mode)
     elif args.operation == "verify":
         verify(args.target, build_target, platform, args.test_package)
     else:

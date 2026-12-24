@@ -7,6 +7,10 @@ on:
   workflow_call:
     # 声明上游调用共享流程时可传入的参数。
     inputs:
+      # 旧调用默认使用完整包。
+      package_mode:
+        type: string
+        default: Full
       # 选择需要构建和验收的目标平台。
       platform:
         # 说明此参数的作用和操作者可填的范围。
@@ -83,6 +87,11 @@ concurrency:
 jobs:
   # 在适合目标平台的 Runner 上预检、构建并验收本轮产物。
   release:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: ${{ fromJSON((inputs.platform == 'webgl' || inputs.import_only) && '["Full"]' || inputs.package_mode == 'Both' && '["Full","Lite"]' || inputs.package_mode == 'Lite' && '["Lite"]' || '["Full"]') }}
     # 用输入的平台或包型生成这次实际作业的显示名。
     name: ${{ inputs.import_only && 'GameCI 导入预热' || inputs.test_package && 'GameCI 测试包' || 'GameCI 正式包' }} ${{ inputs.platform }}
     # 共享出包仅接受项目主仓库的 main，以及已配置过的三个目标平台。
@@ -145,7 +154,7 @@ jobs:
         # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。
         id: prepare
         # 核对当前目标的已提交 AB 并临时隔离其它平台的资源。
-        run: python -B tools/UnityCI/gameci_release.py prepare --target ${{ inputs.platform }} ${{ inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
+        run: python -B tools/UnityCI/gameci_release.py prepare --package-mode ${{ matrix.mode }} --target ${{ inputs.platform }} ${{ inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
 
       # 从检出和资源准备之后开始测量，单独区分缓存准备和 GameCI 调用。
       - name: 记录缓存准备起点
@@ -682,7 +691,7 @@ jobs:
         if: inputs.platform == 'windows' && !inputs.import_only
         uses: actions/upload-artifact@v6
         with:
-          name: RevGame-symbols-windows-${{ inputs.test_package && 'test' || 'release' }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: RevGame-symbols-windows-${{ matrix.mode }}-${{ inputs.test_package && 'test' || 'release' }}-${{ github.sha }}-${{ github.run_attempt }}
           path: build/${{ env.REVGAME_BUILD_TARGET }}-symbols/
           if-no-files-found: error
           retention-days: 14
@@ -694,7 +703,7 @@ jobs:
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
           # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
-          name: RevGame-gameci-${{ inputs.platform }}${{ inputs.test_package && '-test' || '' }}-il2cpp-${{ github.sha }}
+          name: RevGame-gameci-${{ inputs.platform }}${{ inputs.platform != 'webgl' && format('-{0}', matrix.mode) || '' }}${{ inputs.test_package && '-test' || '' }}-il2cpp-${{ github.sha }}
           # 上传 Unity 对应目标实际生成的 Player 与构建证据。
           path: build/${{ env.REVGAME_BUILD_TARGET }}/
           # 缺少预期的交付文件时让上传步骤失败。

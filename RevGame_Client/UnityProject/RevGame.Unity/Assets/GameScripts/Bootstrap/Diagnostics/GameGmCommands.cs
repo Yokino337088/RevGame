@@ -31,6 +31,8 @@ namespace RevGame.Bootstrap
             }
             try
             {
+                RegisterCommand("资源/分包状态", "查看内置或可选包占用", _ => RevBundleGroups.Status());
+                RegisterCommand("资源/管理分包", "在大厅打开下载、校验和清理窗口", _ => GameDownloads.Manage());
                 GameCombatGmCommands.RegisterGroup();
                 RevGame.Automation.GameAttributeGmCommands.RegisterGroup();
                 RevGame.Automation.GameAutomationCommands.RegisterGroup();

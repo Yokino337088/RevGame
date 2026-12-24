@@ -130,6 +130,12 @@ namespace RevGame.UI
             _loadingModeLabel.text = "正在打开…";
             try
             {
+                // 可选包必须先于入口图集、表格和面板加载。
+                if (!await GameDownloads.RequireAsync(entry == _endlessEntry ? "Endless" : "Pvp") ||
+                    version != _modeRequestVersion || !CanPresentModeEntry(flow))
+                {
+                    return;
+                }
                 // 图集像素交付后才创建菜单。玩家可能已去了选关或设置，旧请求此时直接收尾。
                 await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(atlases);
                 if (version != _modeRequestVersion || !CanPresentModeEntry(flow))

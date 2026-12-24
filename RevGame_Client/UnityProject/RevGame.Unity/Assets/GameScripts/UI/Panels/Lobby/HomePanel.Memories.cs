@@ -122,6 +122,10 @@ namespace RevGame.UI
             HideMemorySpeech();
             try
             {
+                if (typeof(TBook) == typeof(YayaMemoryBookPanel) && !await GameDownloads.RequireAsync("Memories"))
+                {
+                    return;
+                }
                 await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(atlases);
                 if (this != null && State == RevUIPanelState.Opened && !IsCovered && !flow.IsGameplayBlocked && flow.Screen == GameScreen.Home)
                 {

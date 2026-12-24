@@ -5,6 +5,14 @@ name: RevGame 全平台总出包并发布到 Releases
 on:
   # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
+    inputs:
+      # 两种客户端共用同一份已验资源，网页固定沿用 Pages 包。
+      package_mode:
+        description: Full 全资源离线版 / Lite 按需下载版 / Both 同时出两版
+        type: choice
+        required: true
+        default: Full
+        options: [Full, Lite, Both]
 
 # 限定本流程默认的 GitHub API 权限，个别发布任务在自己的范围内单独声明写权限。
 permissions:
@@ -88,6 +96,7 @@ jobs:
     with:
       # 将矩阵当前项的平台传给共享构建。
       platform: ${{ matrix.platform }}
+      package_mode: ${{ inputs.package_mode }}
       # 走正式包校验与命名，使用该流程要求的正式产物标识。
       test_package: false
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
@@ -150,6 +159,7 @@ jobs:
     with:
       # 将矩阵当前项的平台传给共享构建。
       platform: ${{ matrix.platform }}
+      package_mode: ${{ inputs.package_mode }}
       # 启用测试包标记，让运行时验证能够发现所需的 Revolution 能力。
       test_package: true
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
@@ -189,7 +199,7 @@ jobs:
     # 复用以实际 WebGL 成品启动 Chromium 的首屏检查。
     uses: ./.github/workflows/revgame-webgl-browser-smoke.yml
 
-  # 汇齐六份客户端包和两份服务端包，核对后发布到同一条 Release。
+  # 汇齐所选客户端包和两份服务端包，核对后发布到同一条 Release。
   publish:
     # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
     name: 核对九份成品并公开一条 Release
@@ -234,12 +244,12 @@ jobs:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
       # 从本次运行汇集三个平台各两种包型的客户端交付物。
-      - name: 下载同一运行、同一提交的六份客户端包
+      - name: 下载同一运行、同一提交的所选客户端包
         # 按条件从这一次工作流下载上游作业上传的成品或证据。
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
-          # 匹配本轮同一源码的六份客户端正式与测试包。
+          # 匹配本轮同一源码的所选客户端正式与测试包。
           pattern: RevGame-gameci-*-il2cpp-${{ github.sha }}
           # 把上游产物下载到 Release 统一验收目录。
           path: ${{ runner.temp }}/revgame-bundle-input
@@ -262,7 +272,7 @@ jobs:
       # 将收集的文件整理为具体附件，并核对版本与下载摘要。
       - name: 验收附件并生成下载摘要
         # 校验下载目录里的九份产物，并组装 Release 上传目录。
-        run: python -B tools/UnityCI/release_bundle.py prepare "$RUNNER_TEMP/revgame-bundle-input" "$RUNNER_TEMP/revgame-release-files"
+        run: python -B tools/UnityCI/release_bundle.py prepare --package-mode ${{ inputs.package_mode }} "$RUNNER_TEMP/revgame-bundle-input" "$RUNNER_TEMP/revgame-release-files"
       # 由发布脚本维护草稿、附件、说明和最终公开顺序。
       - name: 上传草稿、回读摘要并发布
         # 以下变量只供这个步骤及其启动的程序读取。

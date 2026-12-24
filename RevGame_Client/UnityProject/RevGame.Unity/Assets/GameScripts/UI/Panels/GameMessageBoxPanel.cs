@@ -283,5 +283,14 @@ namespace RevGame.UI
         {
             return IsOpened && ReferenceEquals(Data, request);
         }
+
+        /// <summary>队列仍显示本次下载时才更新进度，避免覆盖下一张提示卡。</summary>
+        internal void ShowDownload(GameConfirmation request, int percent)
+        {
+            if (Displays(request))
+            {
+                _message.text = $"正在下载资源 {percent}%";
+            }
+        }
     }
 }

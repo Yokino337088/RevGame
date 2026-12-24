@@ -145,6 +145,24 @@ class BundleReleaseTests(unittest.TestCase):
         """走正式组包入口，使测试覆盖同一个包清单。"""
         prepare(self.root, self.output, COMMIT, "https://github.com/owner/repo/actions/runs/1", self.native)
 
+    def test_both_keeps_one_webgl_pair(self):
+        """正式与测试各两种资源包，网页和服务端只随总发布收集一次。"""
+        for platform in ("windows", "android"):
+            for label in ("", "-test"):
+                original = self.root / f"RevGame-gameci-{platform}{label}-il2cpp-{COMMIT}"
+                for mode in ("Full", "Lite"):
+                    path = self.root / f"RevGame-gameci-{platform}-{mode}{label}-il2cpp-{COMMIT}"
+                    shutil.copytree(original, path)
+                    report = path / "rev-build.json"
+                    metadata = json.loads(report.read_text(encoding="utf-8"))
+                    metadata.update(packageMode=mode, resourceVersion="a" * 64 if mode == "Lite" else None)
+                    report.write_text(json.dumps(metadata), encoding="utf-8")
+        prepare(self.root, self.output, COMMIT, "https://github.com/owner/repo/actions/runs/1", self.native, "Both")
+        records = json.loads((self.output / "release-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(records["packages"]), 13)
+        self.assertEqual(len(list(self.output.glob("RevGame-webgl-*.zip"))), 2)
+        self.assertEqual(len(list(self.output.glob("RevGame-android-*.apk"))), 4)
+
     def test_composes_all_platforms(self):
         """九份包和两份校验数据齐备，压缩包可从约定位置打开。"""
         self.prepare()
