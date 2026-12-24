@@ -234,6 +234,30 @@ namespace RevGame.Pvp
             bubble.anchoredPosition = new Vector2(bubble.anchoredPosition.x, Mathf.Min(0, limit - top));
         }
 
+        /// <summary>只对显示副本标注缺字。代理对合并为一个码点，原消息与网络传输保持原文。</summary>
+        private string ChatDisplayText(string body)
+        {
+            System.Text.StringBuilder result = null;
+            for (int i = 0; i < body.Length; i++)
+            {
+                char value = body[i];
+                if (!char.IsSurrogate(value) && _turn.font.HasCharacter(value))
+                {
+                    result?.Append(value);
+                    continue;
+                }
+                result ??= new System.Text.StringBuilder(body.Length + 10).Append(body, 0, i);
+                int code = value;
+                if (char.IsSurrogatePair(body, i))
+                {
+                    code = char.ConvertToUtf32(body, i);
+                    i++;
+                }
+                result.Append("[U+").Append(code.ToString("X4")).Append(']');
+            }
+            return result?.ToString() ?? body;
+        }
+
         /// <summary>小窗折叠长句，展开后按正文排版高度换行，列表默认停在最新一条。</summary>
         private void PaintChat()
         {
@@ -253,8 +277,8 @@ namespace RevGame.Pvp
                 var name = tag.transform.GetChild(0).GetComponent<Text>();
                 name.color = line.Mine ? Green : new Color32(134,84,35,255);
                 Set(name, line.Mine ? "我" : "对手");
-                int end = line.Body.Length > 10 && char.IsHighSurrogate(line.Body[9]) ? 9 : 10;
-                Set(_recent[i], line.Body.Length > 10 ? line.Body.Substring(0, end) + "…" : line.Body);
+                string preview = ChatDisplayText(line.Body);
+                Set(_recent[i], preview.Length > 10 ? preview.Substring(0, 10) + "…" : preview);
             }
             if (!_expandedChat)
             {
@@ -274,7 +298,7 @@ namespace RevGame.Pvp
                 var row = _rowsChat[i];
                 var line = lines[i];
                 Show(row.Bubble.gameObject, true);
-                Set(row.Body, line.Body);
+                Set(row.Body, ChatDisplayText(line.Body));
                 float width = Mathf.Clamp(row.Body.preferredWidth + 46, 118, 454);
                 row.Body.rectTransform.sizeDelta = new Vector2(width - 40, 56);
                 float height = Mathf.Max(65, row.Body.preferredHeight + 26);

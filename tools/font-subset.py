@@ -111,6 +111,11 @@ def main():
     missing = sorted(ord(c) for c in required if ord(c) not in cmap)
     if missing:
         raise RuntimeError("原字体也不包含必需字符：" + ", ".join(f"U+{n:04X}" for n in missing))
+    # 对局聊天来自玩家，扫描静态文案无法预测。保留原字体中的基本汉字、扩展 A、
+    # 拉丁字母、希腊和西里尔字母、日文假名、注音及全角标点，限于 UGUI 支持的 BMP。
+    for start, end in ((0xA0, 0x250), (0x370, 0x530), (0x2000, 0x2070),
+                       (0x3000, 0x3200), (0x3400, 0xA000), (0xFF01, 0xFFF0)):
+        chars.update(chr(code) for code in range(start, end) if chr(code).isprintable())
     keep = sorted(ord(c) for c in chars if ord(c) in cmap)
     input_digest = sha(json.dumps(records, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     if args.check:

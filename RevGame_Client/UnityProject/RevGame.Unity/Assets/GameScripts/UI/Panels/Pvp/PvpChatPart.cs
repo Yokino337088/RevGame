@@ -20,6 +20,24 @@ namespace RevGame.Pvp
         protected override void OnBindView()
         {
             _field.characterLimit = 80;
+            _field.lineType = InputField.LineType.SingleLine;
+            if (UnityEngine.Application.isEditor || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WindowsPlayer ||
+                UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WebGLPlayer)
+            {
+                PvpAgentSettingsPanel.BindCaret(_field);
+                // 只在原生提交时发送，点击别处、收起和取消编辑均保留草稿。
+                _field.onSubmit.AddListener(SubmitLine);
+            }
+        }
+
+        /// <summary>输入法仍在组合候选字时，回车交给输入法处理。</summary>
+        private void SubmitLine(string body)
+        {
+            if (IsOpened && !_field.wasCanceled && !string.IsNullOrWhiteSpace(body) &&
+                string.IsNullOrEmpty(UnityEngine.Input.compositionString))
+            {
+                Send();
+            }
         }
 
         /// <summary>宿主换房后更换会话。</summary>

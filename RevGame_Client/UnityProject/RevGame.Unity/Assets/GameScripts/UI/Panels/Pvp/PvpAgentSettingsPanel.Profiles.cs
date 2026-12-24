@@ -201,7 +201,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>只在编辑期间让原生光标呼吸，选区、滚动和插入位置仍由输入框管理。</summary>
-        private static void BindCaret(InputField field)
+        internal static void BindCaret(InputField field)
         {
             var ink = new Color32(0, 107, 91, 255);
             field.customCaretColor = true;
