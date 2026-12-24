@@ -54,6 +54,29 @@ jobs:
           if text.count(call) != 1:
               raise RuntimeError('日志入口已变化')
           path.write_text(text.replace(call, '                    if (System.Environment.GetEnvironmentVariable("REVGO_TEST_PROFILE") == "disk") { await Task.Delay(40); }\n' + call))
+          # 仅记录单调时间、席位与序号，不记录凭据或原始网络内容。
+          gate = path.parents[2] / "Hotfix/Pvp/GoDuelHandler.cs"
+          text = gate.read_text()
+          point = "        int seat = side - 1;"
+          if text.count(point) != 1:
+              raise RuntimeError("输入检查入口已变化")
+          gate.write_text(text.replace(point, point + """
+                  if (request.Operation == DuelAuthority.Input && request.InputFrame > 0)
+                  {
+                      System.Console.WriteLine($"C1_RX {side} {request.InputFrame} {System.Diagnostics.Stopwatch.GetTimestamp()}");
+                  }
+          """))
+          world = Path("RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelFrames.cs")
+          text = world.read_text()
+          point = "                _sealedInputs[1] = _networkInputs[1];"
+          if text.count(point) != 1:
+              raise RuntimeError("封帧入口已变化")
+          world.write_text(text.replace(point, point + """
+                          for (int traceSeat = 0; traceSeat < 2; traceSeat++)
+                          {
+                              System.Console.WriteLine($"C1_SEAL {traceSeat + 1} {_sealedInputs[traceSeat].Sequence} {System.Diagnostics.Stopwatch.GetTimestamp()}");
+                          }
+          """))
           PY
           dotnet publish "$base/Server/Main" -c Release -o bench/server
           cp "$base/Server/Entity/Fantasy.config" bench/server/

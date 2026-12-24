@@ -83,6 +83,10 @@ internal sealed class DuelTrial : IDisposable
     internal readonly Dictionary<int, int> History = new();
     // 首次实际发送时刻。
     internal readonly double[] Sent = new double[256];
+    // 同一台 Linux Runner 使用单调时钟对齐发出、Gate 接收、封帧和本机确认。
+    internal readonly long[] SendStamp = new long[256];
+    // 与操作序号逐一对应，不能把帧号当按钮编号。
+    internal readonly List<long> AckStamp = new();
     // 按序记录每次确认对应的真实时间，首项为序号一。
     internal readonly List<double> Ack = new();
     // 从计划采集时刻到确认的时间。
@@ -101,6 +105,8 @@ internal sealed class DuelTrial : IDisposable
     internal int Direct, Reliable;
     // 已经发出的最大按钮编号。
     internal int Last;
+    // 不能只等本席确认，双方共同历史必须包含两个末次按钮所在的权威帧。
+    internal int LatestActionFrame;
     // 只保留第一个失败供主循环抛出。
     internal Exception Error;
     // 上次连续历史前进时刻。
@@ -161,6 +167,8 @@ internal sealed class DuelTrial : IDisposable
             while (Ack.Count < sequence)
             {
                 int id = Ack.Count + 1;
+                LatestActionFrame = ackFrame;
+                AckStamp.Add(Stopwatch.GetTimestamp());
                 Ack.Add(now - Sent[id]);
                 EndToEnd.Add(now - (id - 1) * 1200);
             }
@@ -193,6 +201,7 @@ internal sealed class DuelTrial : IDisposable
         }
         for (int i = Last + 1; i <= last; i++)
         {
+            SendStamp[i] = Stopwatch.GetTimestamp();
             Sent[i] = Clock.Elapsed.TotalMilliseconds - Origin;
             Queued.Add(Sent[i] - (i - 1) * 1200);
         }
@@ -343,7 +352,8 @@ internal static partial class GoKcpLoadProbe
             }
             if (now >= origin + tick * 50)
             {
-                if (tick < end || pair.Any(t => t.Ack.Count != actions || t.Through < end - 5))
+                int required = Math.Max(end - 5, Math.Max(a.LatestActionFrame, b.LatestActionFrame));
+                if (tick < end || pair.Any(t => t.Ack.Count != actions || t.Through < required))
                 {
                     foreach (var t in pair)
                     {
@@ -387,7 +397,8 @@ internal static partial class GoKcpLoadProbe
                 }
             }
         }
-        Check(jumps.All(n => n == actions), "按钮重复或漏跳");
+        Check(jumps.All(n => n == actions),
+            $"按钮重复或漏跳 {jumps[0]}/{jumps[1]} 共同上界 {common} 确认帧 {a.LatestActionFrame}/{b.LatestActionFrame}");
         Check(pair.All(t => t.Live == null || t.Direct > 0 && t.Live.Packets > 0), "副链未传输实际业务");
         if (mode == "udp" && Environment.GetEnvironmentVariable("REVGO_TEST_PROFILE") == "fallback")
         {
@@ -395,7 +406,8 @@ internal static partial class GoKcpLoadProbe
         }
         Console.WriteLine("TRIAL_PASS " + JsonSerializer.Serialize(new
         {
-            mode, common, jumps,
+            mode, common, jumps, frequency = Stopwatch.Frequency,
+            stamps = pair.Select(t => new { sent = t.SendStamp.Skip(1).Take(actions), ack = t.AckStamp }),
             ack = pair.SelectMany(t => t.Ack), total = pair.SelectMany(t => t.EndToEnd),
             queue = pair.SelectMany(t => t.Queued), gap = pair.SelectMany(t => t.Gap),
             blocked = pair.Sum(t => t.Blocked), direct = pair.Sum(t => t.Direct), reliable = pair.Sum(t => t.Reliable),

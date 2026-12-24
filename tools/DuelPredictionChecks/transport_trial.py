@@ -10,7 +10,7 @@ import sys
 import kcp_compare as bench
 
 # 每个分组的取值是单次实际确认，跨种子时合并样本后再取分位数。
-MEASURES = ("ack", "queue", "total", "gap")
+MEASURES = ("ack", "queue", "total", "gap", "up", "seal", "delivery")
 MODES = ("primary", "dual", "udp")
 
 
@@ -30,7 +30,7 @@ def collect(rows):
                 raise RuntimeError(profile + " 缺少 " + mode)
             metrics = {k: sum(r[k] for r in group) for k in
                        ("bytes", "blocked", "direct", "reliable", "dropped", "timeouts", "repairs",
-                        "fallbacks", "activations", "retransmits", "common")}
+                        "fallbacks", "activations", "retransmits", "common", "fastEstimate")}
             metrics["hol"] = max(r["hol"] for r in group)
             metrics["peak"] = max(r["peak"] for r in group)
             for name in MEASURES:

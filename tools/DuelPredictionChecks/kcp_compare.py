@@ -75,6 +75,8 @@ class Route(aio.DatagramProtocol):
                 if cmd == 81:
                     if sn in self.seen:
                         stats["retransmits"] += 1
+                        if self.direction == 0 and (self.index >= 4) == stats["secondary"]:
+                            stats["measuredResends"] += 1
                     self.seen.add(sn)
                 offset += 24 + length
         if seat and profile == "fallback" and self.index >= 4 and 1000 <= elapsed < 3500:
@@ -119,7 +121,8 @@ async def run(folder, mode, profile):
     trace, output = folder / (mode + ".log"), folder / (mode + ".client")
     stats = dict(marker=marker, seats=[], start=None, bytes=0, dropped=0, finish=[0, 0], profile=profile)
     trial = mode in ("primary", "dual", "udp")
-    stats.update(seed=int(os.environ.get("REVGO_SEED", 0)), retransmits=0)
+    stats.update(seed=int(os.environ.get("REVGO_SEED", 0)), retransmits=0,
+                 secondary=mode == "dual", measuredResends=0)
     client, routes = None, []
     with trace.open("wb") as log, output.open("wb") as out:
         service = await aio.create_subprocess_exec("dotnet", "Main.dll", "--m", "Release", "--pid", "1",
@@ -151,6 +154,24 @@ async def run(folder, mode, profile):
                 result = json.loads(next(x.split("TRIAL_PASS ", 1)[1] for x in lines if "TRIAL_PASS " in x))
                 result.update(profile=profile, bytes=stats["bytes"], dropped=stats["dropped"],
                               retransmits=stats["retransmits"])
+                # 官方实现的 Transmissions 记录超时重传。代理按原发送端重复序号估计其余快速重传。
+                result["fastEstimate"] = max(0, stats["measuredResends"] - result["timeouts"])
+                events = {"C1_RX": [[], []], "C1_SEAL": [[], []]}
+                for row in trace.read_text(errors="replace").splitlines():
+                    for event, groups in events.items():
+                        if row.startswith(event + " "):
+                            _, side, seq, stamp = row.split()
+                            groups[int(side) - 1].append((int(seq), int(stamp)))
+                # 同机单调时钟以序号关联；累计上界越过某序号也代表携带了该按钮。
+                result.update(up=[], seal=[], delivery=[])
+                for side, pair in enumerate(result.pop("stamps")):
+                    for seq, (sent, ack) in enumerate(zip(pair["sent"], pair["ack"]), 1):
+                        rx, sealed = (next(t for n, t in events[key][side] if n >= seq)
+                                      for key in ("C1_RX", "C1_SEAL"))
+                        if not sent <= rx <= sealed <= ack:
+                            raise RuntimeError("操作时间线次序错误")
+                        for key, ticks in (("up", rx - sent), ("seal", sealed - rx), ("delivery", ack - sealed)):
+                            result[key].append(round(ticks * 1000 / result["frequency"], 3))
                 return result
             result = json.loads(next(x.split("LINK_PASS ", 1)[1] for x in lines if "LINK_PASS " in x))
             result.update(profile=profile, bytes=stats["bytes"], dropped=stats["dropped"])
