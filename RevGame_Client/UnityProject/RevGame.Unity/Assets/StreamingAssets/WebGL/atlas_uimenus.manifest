@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4093952808
+CRC: 1768399274
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: df41b3c15201424eebdbf403e7f49aa5
+    Hash: 17dc3d94c2af94921388db3d8e321c5d
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: df41b3c15201424eebdbf403e7f49aa5
+    Hash: 17dc3d94c2af94921388db3d8e321c5d
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -31,6 +31,7 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Choice_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Source.png
 - Assets/GameRes/Art/UI/Journey/JourneySkip.png
+- Assets/GameRes/Art/UI/Jade/Jade_DownloadCottage.png
 - Assets/GameRes/Art/UI/InkCommonSecondary.png
 - Assets/GameRes/Art/UI/Jade/Jade_EntryFrame.png
 - Assets/GameRes/Art/UI/Jade/Jade_Hourglass.png
@@ -44,15 +45,18 @@ Assets:
 - Assets/GameRes/Art/UI/InkCommonPrimary.png
 - Assets/GameRes/Art/UI/Jade/Jade_Mountain.png
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog_On.png
+- Assets/GameRes/Art/UI/Jade/Jade_DownloadMemories.png
 - Assets/GameRes/Art/UI/Jade/Jade_Dialog.png
 - Assets/GameRes/Art/UI/Jade/Jade_Exit.png
 - Assets/GameRes/Art/UI/InkCommonBubble.png
 - Assets/GameRes/Art/UI/Journey/JourneyCard.png
 - Assets/GameRes/Art/UI/Jade/Jade_Mute.png
+- Assets/GameRes/Art/UI/Jade/Jade_DownloadEndless.png
 - Assets/GameRes/Art/UI/Jade/Jade_Album.png
 - Assets/GameRes/Art/UI/Jade/Jade_Track.png
 - Assets/GameRes/Art/UI/Jade/Jade_Crest_On.png
 - Assets/GameRes/Art/UI/Jade/Jade_Replay.png
+- Assets/GameRes/Art/UI/Jade/Jade_DownloadDone.png
 - Assets/GameRes/Art/UI/Jade/Jade_Gear.png
 - Assets/GameRes/Art/UI/Jade/Jade_Badge.png
 - Assets/GameRes/Art/UI/Jade/Jade_Star.png
@@ -81,4 +85,5 @@ Assets:
 - Assets/GameRes/Atlases/UIMenus.spriteatlasv2
 - Assets/GameRes/Art/UI/Jade/Jade_Campaign.png
 - Assets/GameRes/Art/UI/Jade/Jade_Switch.png
+- Assets/GameRes/Art/UI/Jade/Jade_DownloadArrow.png
 Dependencies: []
