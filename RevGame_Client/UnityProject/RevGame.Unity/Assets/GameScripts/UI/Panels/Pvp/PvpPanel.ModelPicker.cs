@@ -214,6 +214,7 @@ namespace RevGame.Pvp
                     if (online)
                     {
                         row.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 49);
+                        row.gameObject.AddComponent<PvpRoundedSprite>();
                     }
                     row.name = "option" + top;
                     row.raycastTarget = true;
@@ -253,7 +254,10 @@ namespace RevGame.Pvp
             if (compact)
             {
                 ((RectTransform)_applyModel.transform).sizeDelta = new Vector2(244, 68);
+                _applyModel.gameObject.AddComponent<PvpRoundedSprite>();
                 var agent = PictureButton(_drawer, "MatchChatSend", "agentToggle", -129, -258, ToggleFromPicker);
+                ((RectTransform)agent.transform).sizeDelta = new Vector2(132, 68);
+                agent.gameObject.AddComponent<PvpRoundedSprite>();
                 Label(agent.transform, font, Service.AgentControlsHumanSeat ? "停止托管" : "开启托管", 0, 3, 112, 24, true, Paper);
                 agent.interactable = _agent.interactable;
             }
