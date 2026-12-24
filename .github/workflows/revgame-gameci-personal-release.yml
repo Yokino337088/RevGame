@@ -11,6 +11,10 @@ on:
       package_mode:
         type: string
         default: Full
+      # 独立 Android 出包入口只交付 APK，总出包使用回执配对各平台成品。
+      android_apk_only:
+        type: boolean
+        default: false
       # 选择需要构建和验收的目标平台。
       platform:
         # 说明此参数的作用和操作者可填的范围。
@@ -617,7 +621,7 @@ jobs:
 
       # Android 容器可能以 root 写出回执。宿主核验需要在原文件补写包型和资源版本。
       - name: 将 Android 构建回执交给 Runner
-        if: inputs.platform == 'android' && !inputs.import_only
+        if: inputs.platform == 'android' && !inputs.import_only && !inputs.android_apk_only
         shell: bash
         run: |
           receipt=build/Android/rev-build.json
@@ -635,7 +639,7 @@ jobs:
         # 实际构建 Player 的运行才有需要校验或上传的正式输出。
         if: '!inputs.import_only'
         # 验证实际构建目标和包内数据，测试包同时验自动化相关标记。
-        run: python -B tools/UnityCI/gameci_release.py verify --target ${{ inputs.platform }} ${{ inputs.test_package && '--test-package' || '' }}
+        run: python -B tools/UnityCI/gameci_release.py verify --target ${{ inputs.platform }} ${{ inputs.test_package && '--test-package' || '' }} ${{ inputs.android_apk_only && '--apk-only' || '' }}
 
       # 用恢复入口收回临时平台资源隔离和 APK 签名文件。
       - name: 恢复平台资源并清除临时签名
@@ -719,8 +723,8 @@ jobs:
         with:
           # 把平台、用途和对应的源码提交写入产物名，供下游准确配对。
           name: RevGame-gameci-${{ inputs.platform }}${{ inputs.platform != 'webgl' && format('-{0}', matrix.mode) || '' }}${{ inputs.test_package && '-test' || '' }}-il2cpp-${{ github.sha }}
-          # 上传 Unity 对应目标实际生成的 Player 与构建证据。
-          path: build/${{ env.REVGAME_BUILD_TARGET }}/
+          # 独立 Android 出包直接上传签名 APK，总出包按目标目录收集下游验收所需文件。
+          path: ${{ inputs.android_apk_only && 'build/Android/RevGame.apk' || format('build/{0}/', env.REVGAME_BUILD_TARGET) }}
           # 缺少预期的交付文件时让上传步骤失败。
           if-no-files-found: error
           # 产物保留三天，供随后验包、发布或问题复查。

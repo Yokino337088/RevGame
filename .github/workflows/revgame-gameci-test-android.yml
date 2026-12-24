@@ -30,6 +30,7 @@ jobs:
       package_mode: ${{ inputs.package_mode }}
       # 把共享 GameCI 出包或预热的目标固定为 android。
       platform: android
+      android_apk_only: true
       # 启用测试包标记，让运行时验证能够发现所需的 Revolution 能力。
       test_package: true
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。

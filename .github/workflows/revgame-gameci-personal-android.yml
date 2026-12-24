@@ -43,6 +43,7 @@ jobs:
       package_mode: ${{ inputs.package_mode }}
       # 把共享 GameCI 出包或预热的目标固定为 android。
       platform: android
+      android_apk_only: true
     # 通过 Actions 的 secrets 通道显式把本任务所需凭据传给共享工作流。
     secrets:
       # 注入 GameCI 激活 Unity 时使用的许可证内容。

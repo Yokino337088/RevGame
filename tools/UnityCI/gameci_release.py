@@ -137,8 +137,8 @@ def android_tools():
     raise ValueError("Android SDK 缺少同版本可执行的 aapt 和 apksigner，请检查 Runner 的 build-tools。")
 
 
-def verify(target, build_target, platform, test_package=False):
-    """核验本轮 BuildReport、实际资源和原生库，同时检查 Android 成品的应用身份与签名。"""
+def verify(target, build_target, platform, test_package=False, *, apk_only=False):
+    """核验实包与构建回执。仅交付 APK 时只读取回执，供 Runner 完成同样的校验。"""
     streaming = streaming_root()
     release.assert_selected_streaming(streaming, platform)
     receipt = json.loads((STASH / INVENTORY_NAME).read_text(encoding="utf-8"))
@@ -160,8 +160,10 @@ def verify(target, build_target, platform, test_package=False):
         mode = receipt.get("packageMode", "Full")
         if bool(manifest.get("delivery")) != (mode == "Lite"):
             raise ValueError("包型与安装包内置清单不一致")
-        report.update(packageMode=mode, resourceVersion=manifest.get("delivery", {}).get("version"))
-        (output / "rev-build.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+        # 总出包依赖回执中的包型和资源版本，独立 APK 下载只需在内存中完成检查。
+        if not apk_only:
+            report.update(packageMode=mode, resourceVersion=manifest.get("delivery", {}).get("version"))
+            (output / "rev-build.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     # 总发布和 Pages 都按 32 位十六进制 Build ID 认领产物，上传前就拦截无效回执。
     build_id = report.get("buildId")
     if not isinstance(build_id, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", build_id):
@@ -228,7 +230,10 @@ def main():
     parser.add_argument("--test-package", action="store_true", help="按带自动化和帧时采样的测试包验收")
     parser.add_argument("--package-mode", choices=("Full", "Lite"), default="Full")
     parser.add_argument("--offline", action="store_true", help="仅 Android 手动出包启用完整离线封装")
+    parser.add_argument("--apk-only", action="store_true", help="独立 Android 验包只读构建回执")
     args = parser.parse_args()
+    if args.apk_only and (args.operation != "verify" or args.target != "android"):
+        parser.error("--apk-only 仅适用于 Android verify")
     require_checkout()
     _, build_target, platform = GAMECI_TARGETS[args.target]
     if args.operation == "compile-entry":
@@ -239,7 +244,7 @@ def main():
             print(f"Android 验包工具：{android_tools()}")
         prepare(build_target, platform, args.offline, args.package_mode)
     elif args.operation == "verify":
-        verify(args.target, build_target, platform, args.test_package)
+        verify(args.target, build_target, platform, args.test_package, apk_only=args.apk_only)
     else:
         restore()
 
