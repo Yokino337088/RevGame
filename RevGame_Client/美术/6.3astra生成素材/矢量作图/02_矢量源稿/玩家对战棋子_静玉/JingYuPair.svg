@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="256" viewBox="-112 -112 448 224">
+<defs>
+<radialGradient id="ink" cx="35%" cy="23%" r="76%">
+<stop offset="0.0" stop-color="#475359"/>
+<stop offset="0.2" stop-color="#283238"/>
+<stop offset="0.4" stop-color="#171e23"/>
+<stop offset="0.6" stop-color="#101519"/>
+<stop offset="0.8" stop-color="#0a0e11"/>
+<stop offset="1.0" stop-color="#222a2c"/>
+</radialGradient>
+<radialGradient id="pearl" cx="35%" cy="23%" r="76%">
+<stop offset="0.0" stop-color="#ffffff"/>
+<stop offset="0.2" stop-color="#fffef9"/>
+<stop offset="0.4" stop-color="#faf9f3"/>
+<stop offset="0.6" stop-color="#f3f1e8"/>
+<stop offset="0.8" stop-color="#dedacf"/>
+<stop offset="1.0" stop-color="#fffdf7"/>
+</radialGradient>
+<radialGradient id="light">
+<stop stop-color="white" stop-opacity=".45"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="sh">
+<stop offset=".7" stop-color="#352215" stop-opacity=".47"/>
+<stop offset="1" stop-color="#352215" stop-opacity="0"/>
+</radialGradient>
+<g id="inkStone">
+ <ellipse cx="3" cy="7" rx="104" ry="101" fill="url(#sh)"/>
+ <circle r="94" fill="url(#ink)" stroke="#0b1013" stroke-width="1.7"/>
+ <g transform="rotate(32)">
+ <path d="M0 -91 A91 91 0 0 0 0 91 C60 91 60 0 0 0 C-60 0 -60 -91 0 -91" fill="#abcbca" opacity="0.082"/>
+ <path d="M0 -91 C-60 -91 -60 0 0 0 C60 0 60 91 0 91 C57 90 59 1 0 1 C-62 1 -61 -92 0 -91" fill="white" opacity="0.14"/>
+ </g>
+ <ellipse cx="-34" cy="-59" rx="47" ry="17" transform="rotate(-31 -34 -59)" fill="url(#light)" opacity="0.63"/>
+ <path d="M-80 -41 Q-60 -83 -11 -89 Q-57 -80 -80 -41" fill="white" opacity="0.35"/>
+ </g>
+<g id="pearlStone">
+ <ellipse cx="3" cy="7" rx="104" ry="101" fill="url(#sh)"/>
+ <circle r="94" fill="url(#pearl)" stroke="#b6ab97" stroke-width="1.7"/>
+ <g transform="rotate(32)">
+ <path d="M0 -91 A91 91 0 0 0 0 91 C60 91 60 0 0 0 C-60 0 -60 -91 0 -91" fill="#baac92" opacity="0.12"/>
+ <path d="M0 -91 C-60 -91 -60 0 0 0 C60 0 60 91 0 91 C57 90 59 1 0 1 C-62 1 -61 -92 0 -91" fill="white" opacity="0.65"/>
+ </g>
+ <ellipse cx="-34" cy="-59" rx="47" ry="17" transform="rotate(-31 -34 -59)" fill="url(#light)" opacity="1"/>
+ <path d="M-80 -41 Q-60 -83 -11 -89 Q-57 -80 -80 -41" fill="white" opacity="0.9"/>
+ </g>
+</defs>
+<use x="0" xlink:href="#inkStone"/>
+<use x="224" xlink:href="#pearlStone"/>
+</svg>

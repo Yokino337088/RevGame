@@ -7,6 +7,7 @@ Shader "RevGame/Pvp/IvoryGoBoard"
         _Ivory("象牙白棋盘",Color)=(.95,.91,.81,1)
         _Gold("神殿金线",Color)=(.70,.51,.24,1)
         _EyeTex("双眼图集",2D)="white" {}
+        [NoScaleOffset] _JingYuPair("静玉棋子（左黑右白）",2D)="black" {}
         [HideInInspector] _AnalysisPoint("鸦鸦建议点",Float)=-1
         [HideInInspector] _ExpansionAnchor("扩张锚点格号",Float)=-1
         [HideInInspector] _ExpansionOrigins("可选扩张的左下格号",Vector)=(-1,-1,-1,-1)
@@ -26,6 +27,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
             float4 _Cells[81], _Marks[81];
             float4 _Ivory, _Gold, _EyeUv;
             sampler2D _EyeTex;
+            // 两枚静玉共用一张带透明投影的贴图，整盘沿用同一个材质。
+            sampler2D _JingYuPair;
             float _Clock, _ShowHints, _ShowTerritory, _Selected, _Last, _Turn, _ScoreProgress;
             struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
             V vert(appdata_base v)
@@ -429,24 +432,31 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                     float drop = abs(index-_ComputerLand)<.1 ? _ComputerDrop : 1;
                     float2 stonePoint = p - float2(0,(1-drop)*.17);
                     float stoneRadius = lerp(.27,.395,drop);
-                    float shadow=Disk(length(p-float2(.035,-.055)),.42)*.22*drop;
-                    col*=1-shadow;
                     float mask=Disk(length(stonePoint),stoneRadius);
-                    float2 normalXY=stonePoint/(stoneRadius+.005);
-                    float z=sqrt(saturate(1-dot(normalXY,normalXY)));
-                    float3 normal=float3(normalXY,z);
-                    float light=saturate(dot(normal,normalize(float3(-.45,.65,1))));
-                    float spec=pow(saturate(dot(normal,normalize(float3(-.28,.38,1)))),32);
-                    float3 body=stone<1.5?float3(.025,.035,.045)+light*.065+spec*.25:float3(.66,.68,.69)+light*.28+spec*.12;
-                    // 复用普通棋子的圆形遮罩与凸面法线。流动计算只发生在被推荐棋子的可见像素里。
-                    UNITY_BRANCH if(liquidAdviceStone && mask>0)
+                    float4 piece;
+                    // 推荐特效仍使用原来的凸面和动态阴影，避免在静玉底图上重复投影。
+                    UNITY_BRANCH if(liquidAdviceStone)
                     {
-                        body=LiquidGoldStone(normalXY,normal,stone,t);
+                        col*=1-Disk(length(p-float2(.035,-.055)),.42)*.22*drop;
+                        piece=float4(0,0,0,mask);
+                        UNITY_BRANCH if(mask>0)
+                        {
+                            float2 normalXY=stonePoint/(stoneRadius+.005);
+                            float3 normal=float3(normalXY,sqrt(saturate(1-dot(normalXY,normalXY))));
+                            piece.rgb=LiquidGoldStone(normalXY,normal,stone,t);
+                        }
                         liquidCoverage=mask;
+                    }
+                    else
+                    {
+                        // 原稿每格宽 224，含描边半径约 95。先限制在本格透明留边，再选左右半图，防止落子缩放串色。
+                        float2 uv=clamp(.5+stonePoint*(95.0/224.0)/stoneRadius,.003,.997);
+                        uv.x=(uv.x+step(1.5,stone))*.5;
+                        piece=tex2Dlod(_JingYuPair,float4(uv,0,0));
                     }
                     float opacity=preview?.38:1;
                     if(dead>.5) opacity=.35;
-                    col=lerp(col,body,mask*opacity);
+                    col=lerp(col,piece.rgb,piece.a*opacity);
                     if(_ShowHints>.5&&!scoring&&cell.y==1)
                     {
                         float pulse=.58+.42*sin(t*10.472);

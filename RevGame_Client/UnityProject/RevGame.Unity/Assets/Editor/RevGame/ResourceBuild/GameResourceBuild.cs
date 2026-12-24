@@ -63,7 +63,10 @@ namespace RevGame.Editor
             EndlessPortalMaterial, EndlessPortalShader
         };
 
-        /// <summary>全幅 UI 和棋盘光照贴图由对应资源包直接收集，图集工具既不收录，也不清空它们的独立包标记。</summary>
+        /// <summary>静玉左右各占半张贴图，随棋盘材质目录进入对战包。</summary>
+        public const string JingYuPair = "Assets/GameRes/Material/Pvp/Board/JingYuPair.png";
+
+        /// <summary>全幅 UI、棋子和棋盘光照贴图由对应资源包直接收集，保持完整采样坐标。</summary>
         internal static bool IsStandaloneTexture(string path)
         {
             // 按世界坐标采样的光照图需要完整 UV，不能旋转、裁边或合并到 Sprite 图集。
@@ -72,7 +75,7 @@ namespace RevGame.Editor
             {
                 return true;
             }
-            return path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
+            return path == JingYuPair || path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
         }
 
         /// <summary>局部制作使用全量分包配置的同一份无尽背景清单，保留其他模块状态。</summary>

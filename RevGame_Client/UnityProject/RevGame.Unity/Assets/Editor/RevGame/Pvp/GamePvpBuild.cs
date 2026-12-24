@@ -99,10 +99,17 @@ namespace RevGame.Editor
             renderer.receiveShadows = false;
             return renderer;
         }
+        /// <summary>重建九路棋盘时同步绑定静玉双子贴图，避免新材质丢失落子外观。</summary>
         private static void BuildBoard()
         {
+            Texture2D stones = AssetDatabase.LoadAssetAtPath<Texture2D>(GameResourceBuild.JingYuPair);
+            if (stones == null)
+            {
+                throw new InvalidOperationException("缺少静玉棋子贴图：" + GameResourceBuild.JingYuPair);
+            }
             Material background = GetTempleArenaMaterial();
             Material board = Material("PvpIvoryBoard", Shader.Find("RevGame/Pvp/IvoryGoBoard"));
+            board.SetTexture("_JingYuPair", stones);
             Material endlessGrid = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Endless/EndlessGrid.mat");
             if (endlessGrid == null)
             {
