@@ -191,9 +191,9 @@ namespace RevGame.Pvp
             // 优先展示当前服务商，打开时即使模型很多也能看见正在使用的配置。
             var groups = Service.AgentSettings.Profiles.GroupBy(p => p.GroupId)
                 .OrderByDescending(group => group.Key == _choice.GroupId).ToList();
-            // 仅压缩联机列表的行间距，不压缩字体和勾选标记，更多模型通过原滚动视口查看。
-            int groupHeight = online ? 60 : 76;
-            int itemHeight = online ? 64 : 83;
+            // 联机视口可完整显示三个服务商和五个模型，更多配置仍通过滚动查看。
+            int groupHeight = online ? 54 : 76;
+            int itemHeight = online ? 53 : 83;
             var content = ListArea(_drawer, 0, online ? 4 : 0, 390, online ? 432 : 608,
                 groups.Count * groupHeight + Service.AgentSettings.Profiles.Count * itemHeight);
             float top = 0;
@@ -210,10 +210,10 @@ namespace RevGame.Pvp
                     bool current = item.id == Service.CurrentSeat(side).id;
                     // 观战席位持有凭据副本，必须按稳定标识匹配模型库行。
                     bool selected = item.id == _choice.id;
-                    var row = Picture(content, selected ? "MatchActive" : "MatchRow", 0, Row(content, top + (online ? 32 : 38)));
+                    var row = Picture(content, selected ? "MatchActive" : "MatchRow", 0, Row(content, top + (online ? itemHeight * .5f : 38)));
                     if (online)
                     {
-                        row.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 56);
+                        row.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 49);
                     }
                     row.name = "option" + top;
                     row.raycastTarget = true;
