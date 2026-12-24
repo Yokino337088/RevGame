@@ -210,6 +210,9 @@ class ReleaseTests(unittest.TestCase):
 
     def test_gameci_separates_test_capabilities_and_checks_windows_product_name(self):
         """带自动化与帧时统计的 Windows 包须用测试名称，并且无法冒充正式包。"""
+        # 验包先从内置清单核对 Full 包型，再检查测试能力与产品名。
+        self.write_pc_bundle_manifest()
+        inventory = release.bundle_inventory(self.streaming, "StandaloneWindows64", "PC")
         output = self.project / "build/StandaloneWindows64"
         data = output / "RevGame_Data"
         data.mkdir(parents=True)
@@ -224,12 +227,12 @@ class ReleaseTests(unittest.TestCase):
         stash = self.project / "stash"
         stash.mkdir()
         (stash / gameci_release.INVENTORY_NAME).write_text(
-            json.dumps({"target": "StandaloneWindows64", "files": {}}), encoding="utf-8")
+            json.dumps({"target": "StandaloneWindows64", "files": inventory}), encoding="utf-8")
         with patch.object(gameci_release, "STASH", stash), patch.object(
             gameci_release, "streaming_root", return_value=self.streaming
         ), patch.multiple(
             release, REPO=self.project, assert_selected_streaming=lambda *_: None,
-            bundle_inventory=lambda *_: {}, check_windows=lambda *_: None,
+            check_windows=lambda *_: None,
         ):
             gameci_release.verify("windows", "StandaloneWindows64", "PC", test_package=True)
             with self.assertRaisesRegex(ValueError, "测试能力配置不匹配"):
