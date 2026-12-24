@@ -66,6 +66,8 @@ namespace Revolution
             public long size;
             /// <summary>需要此包的入口列表。</summary>
             public string[] groups;
+            /// <summary>当前目录中通过摘要校验的文件时间，只在本次运行中有效。</summary>
+            [NonSerialized] public long verifiedTicks;
         }
 
         /// <summary>只有整组通过复核才写入主线程路由。</summary>
@@ -239,7 +241,7 @@ namespace Revolution
                 {
                     foreach (var file in next.files)
                     {
-                        if (!Valid(Local(file), file))
+                        if (!ReuseOrVerify(Local(file), file))
                         {
                             total += file.size;
                             pending.Add(file);
@@ -359,6 +361,29 @@ namespace Revolution
         }
 #endif
 
+        /// <summary>只有当前目录已挂载且文件未变化时，玩法入口才能直接使用整组资源。</summary>
+        public static bool IsGroupReady(string group)
+        {
+            bool found = false;
+            foreach (var file in Select(group))
+            {
+                found = true;
+                if (!Routes.TryGetValue(file.name, out string path) || path != Local(file) || !IsVerified(path, file))
+                {
+                    return false;
+                }
+            }
+            return found;
+        }
+
+        /// <summary>用文件长度与写入时间识别缓存失效，跨组共享文件复用首次校验结果。</summary>
+        private static bool IsVerified(string path, Entry file)
+        {
+            var info = new FileInfo(path);
+            return file.verifiedTicks != 0 && info.Exists && info.Length == file.size &&
+                info.LastWriteTimeUtc.Ticks == file.verifiedTicks;
+        }
+
         /// <summary>预估未下载的字节数，实际启用前还要检查内容摘要。</summary>
         public static long MissingBytes(string group)
         {
@@ -415,7 +440,8 @@ namespace Revolution
                     foreach (var file in entries)
                     {
                         string path = Local(file);
-                        if (!Valid(path, file))
+                        // 同一摘要的文件可跨玩法、跨启动复用。
+                        if (!ReuseOrVerify(path, file))
                         {
                             pending.Add(file);
                             total += file.size;
@@ -443,6 +469,55 @@ namespace Revolution
 #if UNITY_EDITOR
                 _abort = false;
 #endif
+            }
+        }
+
+        /// <summary>摘要已包含在文件名中。只对旧缓存或发生变化的文件重新计算 SHA-256。</summary>
+        private static bool ReuseOrVerify(string path, Entry file)
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length != file.size)
+            {
+                file.verifiedTicks = 0;
+                return false;
+            }
+            long ticks = info.LastWriteTimeUtc.Ticks;
+            if (file.verifiedTicks == ticks)
+            {
+                return true;
+            }
+            file.verifiedTicks = 0;
+            try
+            {
+                if (File.Exists(path + ".verified") && File.ReadAllText(path + ".verified") == ticks.ToString())
+                {
+                    file.verifiedTicks = ticks;
+                    return true;
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                // 记录不可读时按旧版缓存处理，仍可离线使用完好的包。
+            }
+            if (!Valid(path, file))
+            {
+                return false;
+            }
+            RememberVerified(path, file, ticks);
+            return true;
+        }
+
+        /// <summary>只在摘要通过后记录写入时间，记录写入失败时本次运行仍可复用。</summary>
+        private static void RememberVerified(string path, Entry file, long ticks)
+        {
+            file.verifiedTicks = ticks;
+            try
+            {
+                File.WriteAllText(path + ".verified", ticks.ToString());
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                // 只读安装目录无需为保存加速记录而重复下载。
             }
         }
 
@@ -552,6 +627,8 @@ namespace Revolution
                     {
                         File.Delete(final);
                         File.Move(part, final);
+                        // 临时文件已通过 SHA-256，原子改名后直接记录最终文件的时间。
+                        RememberVerified(final, file, File.GetLastWriteTimeUtc(final).Ticks);
                         installed = true;
                     }
                     else if (response == 416 || File.Exists(part) && new FileInfo(part).Length >= file.size)
@@ -593,12 +670,16 @@ namespace Revolution
             }
             File.Delete(Receipt);
             _delivery = _builtin;
+            foreach (var file in _delivery.files)
+            {
+                file.verifiedTicks = 0;
+            }
             Routes.Clear();
             foreach (string path in Directory.GetFiles(_folder))
             {
                 string name = Path.GetFileName(path);
                 if (name.Length > 64 && RevOfflineBundles.IsHash(name.Substring(0, 64)) &&
-                    (name.Substring(64) == ".ab" || name.Substring(64) == ".ab.part" || name.Substring(64) == ".ab.part.range"))
+                    (name.Substring(64) == ".ab" || name.Substring(64) == ".ab.verified" || name.Substring(64) == ".ab.part" || name.Substring(64) == ".ab.part.range"))
                 {
                     File.Delete(path);
                 }

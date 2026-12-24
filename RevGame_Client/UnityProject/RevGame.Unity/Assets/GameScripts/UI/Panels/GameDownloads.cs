@@ -29,7 +29,7 @@ namespace RevGame.UI
             return answer == true;
         }
 
-        /// <summary>所有入口等待同一批资源，只有完整校验后才允许加载图集。</summary>
+        /// <summary>已验收的组直接进入，冷启动静默恢复已验记录，只在实际下载时显示进度。</summary>
         public static async RevTask<bool> RequireAsync(string group)
         {
             if (!RevBundleGroups.Enabled)
@@ -54,6 +54,10 @@ namespace RevGame.UI
                 {
                     await RevTask.Yield();
                 }
+                if (RevBundleGroups.IsGroupReady(group))
+                {
+                    return true;
+                }
                 long bytes = RevBundleGroups.MissingBytes(group);
                 if (bytes > 0 && !await Ask(title, $"需下载 {bytes / 1000000f:F2} MB，完成后可离线使用。", "下载"))
                 {
@@ -64,21 +68,36 @@ namespace RevGame.UI
                     string failure;
                     try
                     {
-                        using var progress = new GameConfirmation(title, "正在校验资源…", null, "取消");
+                        // 重启后本地文件尚未挂载，静默恢复记录。遇到损坏需要补下载时再显示进度。
+                        GameConfirmation progress = null;
                         int last = -1;
                         // 进度有整数变化时才刷新，避免逐帧创建文本。
                         void Report(long done, long total)
                         {
-                            int percent = total > 0 ? (int)(100 * done / total) : 100;
+                            if (total <= 0)
+                            {
+                                return;
+                            }
+                            progress ??= new GameConfirmation(title, "正在下载资源…", null, "取消");
+                            int percent = (int)(100 * done / total);
                             if (last != percent && progress.IsVisible)
                             {
                                 last = percent;
                                 RevUI.Get<GameMessageBoxPanel>().ShowDownload(progress, percent);
                             }
                         }
-                        await RevBundleGroups.EnsureGroupAsync(group, Report, () => !progress.IsOpen);
-                        progress.Dispose();
-                        await RevTask.Yield();
+                        try
+                        {
+                            await RevBundleGroups.EnsureGroupAsync(group, Report, () => progress != null && !progress.IsOpen);
+                        }
+                        finally
+                        {
+                            progress?.Dispose();
+                        }
+                        if (progress != null)
+                        {
+                            await RevTask.Yield();
+                        }
                         return true;
                     }
                     catch (OperationCanceledException)

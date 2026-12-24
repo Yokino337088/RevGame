@@ -211,6 +211,8 @@ namespace Revolution
             foreach (var file in Select(group))
             {
                 string path = Local(file);
+                File.Delete(path + ".verified");
+                file.verifiedTicks = 0;
                 File.Delete(path);
                 File.Delete(path + ".part");
                 File.Delete(path + ".part.range");
@@ -232,6 +234,9 @@ namespace Revolution
                 string path = Local(file);
                 if (File.Exists(path) && new FileInfo(path).Length == file.size)
                 {
+                    // 强制撤销记录，覆盖文件系统时间精度不足的等长损坏场景。
+                    File.Delete(path + ".verified");
+                    file.verifiedTicks = 0;
                     using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
                     int first = stream.ReadByte();
                     stream.Position = 0;
