@@ -81,6 +81,24 @@ namespace RevGame.Pvp
                 bool accepted = SwitchSeat(input.side, input.number);
                 return Result(accepted, accepted ? "下次请求生效" : "请核对棋色权限及模型序号");
             }, owner: Owner);
+            RevGM.Register("围棋/进入聊天测试局", "从空闲围棋入口开始一局回环联机，结束用 围棋/退出聊天测试局", args =>
+            {
+                var result = (Dictionary<string, object>)BeginLanGameCheck(visibleDuel: true, chatPreview: true);
+                return (bool)result["accepted"] ? "正在连接回环对手" : result["reason"].ToString();
+            });
+            RevGM.Register("围棋/发送测试消息", "在聊天测试局发送一行正文，省略正文发送 你好，请多指教！", args =>
+                _gameCheckRunning && _lanGameCheck?.ChatPreview == true &&
+                Service.SendChat(string.IsNullOrWhiteSpace(args.Text) ? "你好，请多指教！" : args.Text)
+                    ? "测试消息已发送" : "未进入聊天测试局、连接尚未就绪或消息无效");
+            RevGM.Register("围棋/退出聊天测试局", "关闭回环测试并退出对局", args =>
+            {
+                if (!_gameCheckRunning || _lanGameCheck?.ChatPreview != true)
+                {
+                    return "当前没有聊天测试局";
+                }
+                Cleanup();
+                return "聊天测试局已清理";
+            });
             RevGM.Register("围棋/发送聊天", "联机局内发送一行消息，例如 围棋/发送聊天 你好", args =>
                 Service.SendChat(args.Text) ? "消息已提交" : "未连接、内容无效或发送过快");
             RevGM.Register("围棋/聊天窗口", "0 收起，1 展开，2 打开本人模型，3 提示气泡，默认查询", args =>

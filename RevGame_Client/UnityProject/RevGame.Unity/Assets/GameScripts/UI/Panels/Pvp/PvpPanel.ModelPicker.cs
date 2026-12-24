@@ -255,7 +255,8 @@ namespace RevGame.Pvp
             {
                 ((RectTransform)_applyModel.transform).sizeDelta = new Vector2(244, 68);
                 _applyModel.gameObject.AddComponent<PvpRoundedSprite>();
-                var agent = PictureButton(_drawer, "MatchChatSend", "agentToggle", -129, -258, ToggleFromPicker);
+                // 并排按钮共用原确认底图，使可见上沿和阴影底沿也完全齐平。
+                var agent = PictureButton(_drawer, "MatchApply", "agentToggle", -129, -258, ToggleFromPicker);
                 ((RectTransform)agent.transform).sizeDelta = new Vector2(132, 68);
                 agent.gameObject.AddComponent<PvpRoundedSprite>();
                 Label(agent.transform, font, Service.AgentControlsHumanSeat ? "停止托管" : "开启托管", 0, 3, 112, 24, true, Paper);
