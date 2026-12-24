@@ -38,6 +38,19 @@ namespace RevGame.Pvp
             if (_online)
             {
                 Align(anchor);
+                // 小窗口下按双倍字号生成动态字形，再缩回原布局，避免小字号采样丢失笔画。
+                foreach (var label in _panel.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+                {
+                    if (label.font == null || !label.font.dynamic)
+                    {
+                        continue;
+                    }
+                    label.rectTransform.sizeDelta *= 2;
+                    label.rectTransform.localScale *= .5f;
+                    label.fontSize *= 2;
+                    label.resizeTextMaxSize = label.fontSize;
+                    label.resizeTextMinSize *= 2;
+                }
                 _group.alpha = 0;
                 _motion = _group.DOFade(1, .16f).SetUpdate(true).SetLink(gameObject);
             }
@@ -54,7 +67,7 @@ namespace RevGame.Pvp
             {
                 return;
             }
-            const float height = 642;
+            const float height = 692;
             _panel.sizeDelta = new Vector2(anchor.rect.width, height);
             _panel.anchoredPosition = anchor.anchoredPosition - Vector2.up * (anchor.rect.height / 2 + 12 + height / 2);
         }

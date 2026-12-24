@@ -171,31 +171,33 @@ namespace RevGame.Pvp
             outside.anchorMax = Vector2.one;
             outside.gameObject.AddComponent<Image>().color = Color.clear;
             outside.gameObject.AddComponent<AgentDropdownDismiss>();
-            _drawer = Picture(_pickerLayer, "MatchDrawer", 1260, -16).rectTransform;
+            _drawer = Picture(_pickerLayer, online ? "MatchChatPickerPanel" : "MatchDrawer", 1260, -16).rectTransform;
             _drawer.name = "drawer";
             _drawer.GetComponent<Image>().raycastTarget = true;
             _drawer.gameObject.AddComponent<CanvasGroup>();
             var font = _turn.font;
             if (online)
             {
-                Picture(_drawer, side == GoSide.Black ? "MatchChatBlack" : "MatchChatWhite", -178, 265);
-                Label(_drawer, font, "切换我的模型", -15, 265, 265, 29);
+                Picture(_drawer, side == GoSide.Black ? "MatchChatBlack" : "MatchChatWhite", -178, 276);
+                Label(_drawer, font, "切换我的模型", -15, 276, 265, 30);
             }
             else
             {
                 Label(_drawer, font, side == GoSide.Black ? "●  切换黑方模型" : "○  切换白方模型", -42, 354, 305, 32);
             }
-            var close = MenuNode(_drawer, "close", online ? 156 : 168, online ? 265 : 360, 85, 85);
+            var close = MenuNode(_drawer, "close", online ? 156 : 168, online ? 276 : 360, 85, 85);
             close.gameObject.AddComponent<Image>().color = Color.clear;
             close.gameObject.AddComponent<Button>();
             // 优先展示当前服务商，打开时即使模型很多也能看见正在使用的配置。
             var groups = Service.AgentSettings.Profiles.GroupBy(p => p.GroupId)
                 .OrderByDescending(group => group.Key == _choice.GroupId).ToList();
             // 联机视口可完整显示三个服务商和五个模型，更多配置仍通过滚动查看。
-            int groupHeight = online ? 54 : 76;
-            int itemHeight = online ? 53 : 83;
-            var content = ListArea(_drawer, 0, online ? 4 : 0, 390, online ? 432 : 608,
+            int groupHeight = online ? 52 : 76;
+            int itemHeight = online ? 60 : 83;
+            var content = ListArea(_drawer, 0, online ? -10 : 0, 390, online ? 460 : 608,
                 groups.Count * groupHeight + Service.AgentSettings.Profiles.Count * itemHeight);
+            string normalKey = online ? "MatchChatPickerRow" : "MatchRow";
+            string activeKey = online ? "MatchChatPickerActive" : "MatchActive";
             float top = 0;
             foreach (var group in groups)
             {
@@ -210,19 +212,18 @@ namespace RevGame.Pvp
                     bool current = item.id == Service.CurrentSeat(side).id;
                     // 观战席位持有凭据副本，必须按稳定标识匹配模型库行。
                     bool selected = item.id == _choice.id;
-                    var row = Picture(content, selected ? "MatchActive" : "MatchRow", 0, Row(content, top + (online ? itemHeight * .5f : 38)));
+                    var row = Picture(content, selected ? activeKey : normalKey, 0, Row(content, top + (online ? itemHeight * .5f : 38)));
                     if (online)
                     {
-                        row.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 49);
-                        row.gameObject.AddComponent<PvpRoundedSprite>();
+                        row.rectTransform.sizeDelta = new Vector2(376, 56);
                     }
                     row.name = "option" + top;
                     row.raycastTarget = true;
                     string name = item.model + (item.id == Service.AgentSettings.Active.id ? " · 默认" : "");
-                    Label(row.transform, font, name, -42, 0, 252, 23);
+                    Label(row.transform, font, name, -42, 0, 252, online ? 25 : 23);
                     if (current)
                     {
-                        Label(row.transform, font, "使用中", 133, 0, 85, 21, true, new Color32(153,86,30,255));
+                        Label(row.transform, font, "使用中", 133, 0, 85, online ? 22 : 21, true, new Color32(153,86,30,255));
                     }
                     var tick = Picture(row.transform, "MatchTick", 143, 0);
                     tick.gameObject.SetActive(!current && selected);
@@ -232,10 +233,10 @@ namespace RevGame.Pvp
                     }
                     row.gameObject.AddComponent<Button>().onClick.AddListener(() =>
                     {
-                        _highlight.sprite = transform.Find("libraryArt/MatchRow").GetComponent<Image>().sprite;
+                        _highlight.sprite = transform.Find("libraryArt/" + normalKey).GetComponent<Image>().sprite;
                         _highlight.transform.Find("MatchTick").gameObject.SetActive(false);
                         _highlight = row;
-                        row.sprite = transform.Find("libraryArt/MatchActive").GetComponent<Image>().sprite;
+                        row.sprite = transform.Find("libraryArt/" + activeKey).GetComponent<Image>().sprite;
                         tick.gameObject.SetActive(!current);
                         _choice = item;
                         _applyModel.interactable = item.id != Service.SeatProfile(side).id;
@@ -250,14 +251,13 @@ namespace RevGame.Pvp
             }
             // 桌面端将托管入口与本局选择放在一起，手机继续使用左侧按钮。
             bool compact = online && DesktopBoard;
-            _applyModel = PictureButton(_drawer, "MatchApply", "apply", compact ? 71 : 0, online ? -258 : -362, ApplyModel);
+            _applyModel = PictureButton(_drawer, compact ? "MatchChatPickerApply" : "MatchApply", "apply", compact ? 71 : 0, online ? -290 : -362, ApplyModel);
             if (compact)
             {
-                ((RectTransform)_applyModel.transform).sizeDelta = new Vector2(244, 68);
-                _applyModel.gameObject.AddComponent<PvpRoundedSprite>();
-                // 并排按钮共用原确认底图，使可见上沿和阴影底沿也完全齐平。
-                var agent = PictureButton(_drawer, "MatchApply", "agentToggle", -129, -258, ToggleFromPicker);
-                ((RectTransform)agent.transform).sizeDelta = new Vector2(132, 68);
+                ((RectTransform)_applyModel.transform).sizeDelta = new Vector2(244, 80);
+                // 并排按钮共用二倍图，短按钮仅缩短中段，使可见上沿和阴影底沿也完全齐平。
+                var agent = PictureButton(_drawer, "MatchChatPickerApply", "agentToggle", -129, -290, ToggleFromPicker);
+                ((RectTransform)agent.transform).sizeDelta = new Vector2(132, 80);
                 agent.gameObject.AddComponent<PvpRoundedSprite>();
                 Label(agent.transform, font, Service.AgentControlsHumanSeat ? "停止托管" : "开启托管", 0, 3, 112, 24, true, Paper);
                 agent.interactable = _agent.interactable;
