@@ -114,7 +114,7 @@ namespace RevGame.Flow
         /// <summary>选关返回只切页，战斗返回先停掉章间绘制再卸载 GameScene。场景交接期间保留在途句柄。</summary>
         public bool ReturnHome()
         {
-            if (IsTransitioning || Screen == GameScreen.Home || Screen == GameScreen.Exit)
+            if (_chapterDownloadPending || IsTransitioning || Screen == GameScreen.Home || Screen == GameScreen.Exit)
             {
                 LastError = "当前已经离开战斗";
                 return false;

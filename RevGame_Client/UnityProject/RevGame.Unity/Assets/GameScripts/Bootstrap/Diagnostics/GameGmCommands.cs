@@ -44,6 +44,9 @@ namespace RevGame.Bootstrap
                     return RevBundleGroups.Status();
                 });
 #endif
+                RegisterCommand("资源/章节预取", "查看当前备战预取任务和已校验章节", _ =>
+                    (RevLogic.Get<BattleLogic>()?.DownloadStatus ?? "未在远征中") +
+                    $" 已就绪={RevServices.GetRequired<GameFlow>().PreparedChapter} 下载中={RevBundleGroups.Busy}");
                 RegisterCommand("资源/分包状态", "查看内置或可选包占用", _ => RevBundleGroups.Status());
                 RegisterCommand("资源/管理分包", "在大厅打开下载、校验和清理窗口", _ => GameDownloads.Manage());
                 GameCombatGmCommands.RegisterGroup();

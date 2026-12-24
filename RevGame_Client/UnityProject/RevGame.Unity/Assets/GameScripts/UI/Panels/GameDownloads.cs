@@ -45,6 +45,15 @@ namespace RevGame.UI
             {
                 string title = group == "Endless" ? "无尽模式" : group == "Pvp" ? "围棋与决斗" :
                     group == "Memories" ? "鸦鸦回忆" : group == "Cottage" ? "小屋剧情" : "全部可选资源";
+                if (group != null && group.StartsWith("Chapter", StringComparison.Ordinal))
+                {
+                    title = "远征第" + group.Substring(7) + "章";
+                }
+                // 备战中返回大厅后，先让旧请求完成取消，再启动玩家指定的下载。
+                while (RevBundleGroups.Busy)
+                {
+                    await RevTask.Yield();
+                }
                 long bytes = RevBundleGroups.MissingBytes(group);
                 if (bytes > 0 && !await Ask(title, $"需下载 {bytes / 1000000f:F2} MB，完成后可离线使用。", "下载"))
                 {

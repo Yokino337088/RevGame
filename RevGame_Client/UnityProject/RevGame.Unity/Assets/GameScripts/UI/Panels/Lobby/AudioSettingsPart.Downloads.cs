@@ -9,13 +9,20 @@ namespace RevGame.UI
     /// <summary>大厅精简版使用的可选玩法页，沿用设置卡设计坐标和安全区。</summary>
     public abstract partial class AudioSettingsPart
     {
-        /// <summary>顺序与画稿一致，独立小屋追加在回忆下方。</summary>
+        /// <summary>前四行是独立玩法，后五行按远征章节排序。</summary>
+        private const int ModeCount = 4;
+        /// <summary>同一张下载清单驱动两个分页，组名与发布端保持一致。</summary>
         private static readonly (string Key, string Title, string Note, Ink Icon)[] Packs =
         {
             ("Endless", "无尽模式", "无尽战场与专属音乐", Ink.DownloadEndless),
             ("Pvp", "围棋与决斗", "九路围棋、联机与决斗演出", Ink.Stones),
             ("Memories", "鸦鸦回忆", "章节回忆与收藏插画", Ink.DownloadMemories),
-            ("Cottage", "小屋剧情", "小屋场景、立绘与剧情", Ink.DownloadCottage)
+            ("Cottage", "小屋剧情", "小屋场景、立绘与剧情", Ink.DownloadCottage),
+            ("Chapter02", "第二章", "村庄", Ink.Mountain),
+            ("Chapter03", "第三章", "湖畔", Ink.Mountain),
+            ("Chapter04", "第四章", "沼泽", Ink.Mountain),
+            ("Chapter05", "第五章", "冰原", Ink.Mountain),
+            ("Chapter06", "第六章", "神殿", Ink.Mountain)
         };
 
         /// <summary>行内引用只在创建时解析。</summary>
@@ -23,6 +30,8 @@ namespace RevGame.UI
         {
             /// <summary>常态说明。</summary>
             public Text Note;
+            /// <summary>章节下载时标题向上让出进度条。</summary>
+            public Text Title;
             /// <summary>总大小与下载进度。</summary>
             public Text Size;
             /// <summary>操作按钮。</summary>
@@ -43,6 +52,19 @@ namespace RevGame.UI
         private RectTransform _downloadPage;
         /// <summary>当前页高亮。</summary>
         private SettingsInk _downloadTab;
+        /// <summary>两个列表互斥，切换时复用同一次下载。</summary>
+        private RectTransform _modeList, _chapterList;
+        /// <summary>页内分组选择按钮。</summary>
+        private SettingsInk _modes, _chapters;
+
+        /// <summary>按玩法和章节切换列表，统一显示整个客户端的下载总量。</summary>
+        private void SelectDownloads(bool chapters)
+        {
+            _modeList.gameObject.SetActive(!chapters);
+            _chapterList.gameObject.SetActive(chapters);
+            TintChoice(_modes, !chapters);
+            TintChoice(_chapters, chapters);
+        }
         /// <summary>模式对应的行控件。</summary>
         private DownloadRow[] _packRows;
         /// <summary>磁盘汇总。</summary>
@@ -60,18 +82,24 @@ namespace RevGame.UI
             _downloadTab = Pick(_card, "tabDownloads", "资源下载", 201, 326, 174, 68, () => SelectPage(false, true));
             _downloadTab.GetComponentInChildren<Text>().fontSize = 25;
             _downloadPage = Node(_card, "downloads", 0, 0, 1100, 800);
-            Label(_downloadPage, "按需下载", -339, 224, 350, 48, 32, DarkInk, TextAnchor.MiddleLeft);
+            _modeList = Node(_downloadPage, "modes", 0, 0, 1050, 580);
+            _chapterList = Node(_downloadPage, "chapters", 0, 0, 1050, 580);
+            _modes = Pick(_downloadPage, "modePacks", "玩法资源", -414, 223, 200, 54, () => SelectDownloads(false));
+            _chapters = Pick(_downloadPage, "chapterPacks", "远征章节", -199, 223, 200, 54, () => SelectDownloads(true));
             _totalLabel = Label(_downloadPage, "", 240, 224, 540, 46, 25, JadeInk, TextAnchor.MiddleRight);
             _packRows = new DownloadRow[Packs.Length];
             for (int i = 0; i < Packs.Length; i++)
             {
                 int index = i;
                 var pack = Packs[i];
-                var row = Node(_downloadPage, pack.Key, 0, 132 - i * 122, 1038, 112);
-                Draw(row, Ink.Paper, 0, 0, 1038, 112);
+                bool chapter = i >= ModeCount;
+                float height = chapter ? 88 : 110;
+                float y = chapter ? 145 - (i - ModeCount) * 96 : 131 - i * 121;
+                var row = Node(chapter ? _chapterList : _modeList, pack.Key, 0, y, 1038, height);
+                Draw(row, Ink.Paper, 0, 0, 1038, height);
                 Draw(row, pack.Icon, -446, 0, 64, 64);
-                Label(row, pack.Title, -198, 22, 350, 58, 31, DarkInk, TextAnchor.MiddleLeft);
-                var item = new DownloadRow();
+                var title = Label(row, chapter ? pack.Title + " · " + pack.Note : pack.Title, -198, chapter ? 0 : 22, 350, 58, 31, DarkInk, TextAnchor.MiddleLeft);
+                var item = new DownloadRow { Title = title };
                 _packRows[i] = item;
                 item.Note = Label(row, pack.Note, -141, -22, 464, 40, 24, JadeInk, TextAnchor.MiddleLeft);
                 item.Size = Label(row, "", 126, 0, 218, 48, 26, DarkInk, TextAnchor.MiddleRight);
@@ -83,7 +111,8 @@ namespace RevGame.UI
                 item.Arrow = Draw(item.Action.transform, Ink.DownloadArrow, -47, 0, 16, 16);
                 item.Done = Draw(row, Ink.DownloadDone, 330, 0, 14, 14);
             }
-            Label(_downloadPage, "远征和主线剧情已内置", -284, -342, 454, 46, 24, DarkInk, TextAnchor.MiddleLeft);
+            SelectDownloads(false);
+            Label(_downloadPage, "第一章已内置，备战时预取下一章", -284, -342, 454, 46, 24, DarkInk, TextAnchor.MiddleLeft);
             _managePacks = Pick(_downloadPage, "managePacks", "资源管理", 130, -342, 210, 64, () => GameDownloads.Manage());
             _allPacks = Pick(_downloadPage, "allPacks", "全部下载", 386, -342, 244, 64, () => StartPack(Packs.Length));
             _allPacks.Configure(Ink.Gold);
@@ -106,18 +135,25 @@ namespace RevGame.UI
                 var row = _packRows[i];
                 bool active = i == _downloadIndex;
                 bool done = !active && RevBundleGroups.MissingBytes(Packs[i].Key) == 0;
-                row.Note.gameObject.SetActive(!active);
+                row.Note.gameObject.SetActive(!active && i < ModeCount);
+                if (i >= ModeCount)
+                {
+                    row.Title.rectTransform.anchoredPosition = new Vector2(-198, active ? 14 : 0);
+                }
                 row.Track.gameObject.SetActive(active);
                 row.Fill.gameObject.SetActive(active);
-                row.Size.text = $"{RevBundleGroups.TotalBytes(Packs[i].Key)/1000000f:F2} MB";
+                long size = done ? RevBundleGroups.TotalBytes(Packs[i].Key) : RevBundleGroups.MissingBytes(Packs[i].Key);
+                row.Size.text = $"{size/1000000f:F2} MB";
                 row.Action.GetComponent<Button>().interactable = !done && (_downloadIndex < 0 || active);
                 row.Action.enabled = !done;
                 row.Arrow.gameObject.SetActive(!done && !active);
                 row.Done.gameObject.SetActive(done);
-                row.Caption.text = done ? "已下载" : active ? "取消" : "下载";
+                row.Caption.text = done ? (size == 0 ? "已内置" : "已下载") : active ? "取消" : "下载";
                 row.Caption.rectTransform.anchoredPosition = new Vector2(active ? 0 : 24, 0);
                 row.Caption.color = done ? JadeInk : DarkInk;
             }
+            _modes.GetComponent<Button>().interactable = _downloadIndex < 0;
+            _chapters.GetComponent<Button>().interactable = _downloadIndex < 0;
             bool all = _downloadIndex == Packs.Length;
             _managePacks.GetComponent<Button>().interactable = _downloadIndex < 0;
             _allPacks.GetComponent<Button>().interactable = all || (_downloadIndex < 0 && left > 0);

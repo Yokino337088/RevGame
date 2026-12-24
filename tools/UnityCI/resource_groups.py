@@ -27,6 +27,13 @@ RAW = "https://raw.githubusercontent.com/Yokino337088/RevGame"
 TARGETS = {"PC": "StandaloneWindows64", "Android": "Android"}
 
 
+# 按章节拆出背景、音乐、首领序列帧和音效。第一章与公共表格仍在核心中。
+for chapter in range(2, 7):
+    number = f"{chapter:02d}"
+    ROOTS["Chapter" + number] = ("background_chapter" + number + "_", "audio_bgm_chapter" + number,
+                                 "atlas_bosschapter" + number + "frames", "audio_boss_chapter" + number)
+
+
 def encode(value):
     """固定字段顺序和换行，跨平台计算同一内容地址。"""
     return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
@@ -60,6 +67,10 @@ def catalog(folder):
         return result
 
     groups = {key: {name for name in rows if name.startswith(prefix)} for key, prefix in ROOTS.items()}
+    # 无尽会直接召唤各章首领，复用同一内容地址，无需下载整章背景和音乐。
+    for name, members in groups.items():
+        if name.startswith("Chapter"):
+            groups["Endless"].update(key for key in members if key.startswith(("atlas_bosschapter", "audio_boss_chapter")))
     core = closure(set(rows).difference(*groups.values()))
     if not {"ui_loading", "font_cjk"}.issubset(core):
         raise ValueError("启动依赖缺失")
@@ -236,6 +247,13 @@ def audit(mode):
                     grouped = {item["name"] for item in files if group in item["groups"]}
                     if required - grouped:
                         raise ValueError(f"{platform} {group} 缺少独立资源或被首包反向引用：{sorted(required - grouped)}")
+                for chapter in range(1, 7):
+                    key = f"Chapter{chapter:02d}"
+                    prefixes = ROOTS.get(key, tuple(prefix.replace("02", "01") for prefix in ROOTS["Chapter02"]))
+                    for prefix in prefixes:
+                        if not any(row["name"].startswith(prefix) and
+                                   (not row["groups"] if chapter == 1 else key in row["groups"]) for row in files):
+                            raise ValueError(f"{platform} 章节归属异常：{prefix}")
             if kind == "Lite" and available != set(ROOTS):
                 raise ValueError("可选玩法未形成独立资源组")
             total = sum(item["size"] for item in files)

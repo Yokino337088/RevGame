@@ -9,6 +9,53 @@ namespace RevGame.Flow
     /// <summary>负责选关决策、场景交接的存档提交点与挑战结束。棋局序列化和规则验证由各自服务执行。</summary>
     public sealed partial class GameFlow
     {
+        /// <summary>仅在当前进场或章间交接期间信任已完整校验的章节。</summary>
+        internal int PreparedChapter { get; set; }
+        /// <summary>资源未就绪时禁止重复选章或重复提交奖励。</summary>
+        private bool _chapterDownloadPending;
+
+        /// <summary>与发布工具的资源组名一致。</summary>
+        internal static string ChapterGroup(int chapter)
+        {
+            return "Chapter" + chapter.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>完整包、第一章和旧版内置章节可直接进入。</summary>
+        internal bool NeedsChapter(int chapter)
+        {
+            return chapter >= 2 && chapter <= Consts.ChapterCount && RevBundleGroups.Enabled && PreparedChapter != chapter &&
+                RevBundleGroups.TotalBytes(ChapterGroup(chapter)) > 0;
+        }
+
+        /// <summary>直达选章、续档和领奖共用等待逻辑。取消后不消费存档或奖励。</summary>
+        private async void AwaitChapter(int chapter, Action resume)
+        {
+            _chapterDownloadPending = true;
+            try
+            {
+                while (RevBundleGroups.Busy && !_disposed)
+                {
+                    await RevTask.Yield();
+                }
+                if (_disposed || !await GameDownloads.RequireAsync(ChapterGroup(chapter)) || _disposed)
+                {
+                    return;
+                }
+                PreparedChapter = chapter;
+            }
+            catch (Exception error)
+            {
+                LastError = error.Message;
+                RevLog.Exception(error, "远征章节准备失败", "RevGame");
+                return;
+            }
+            finally
+            {
+                _chapterDownloadPending = false;
+            }
+            resume();
+        }
+
         /// <summary>每章一个续档槽，和已通关收藏、历史积分分开。</summary>
         private readonly CampaignCheckpointStore _campaignCheckpoints = new CampaignCheckpointStore();
         /// <summary>本次选章或跨章覆盖确认框的归属，等待和打开期间都挡住重复输入。</summary>
@@ -74,6 +121,13 @@ namespace RevGame.Flow
             {
                 return false;
             }
+            // 选关前可能已在大厅清理过资源，主动进场必须重新核对本地文件。
+            if (NeedsChapter(chapter))
+            {
+                AwaitChapter(chapter, () => EnterCampaign(chapter, slot));
+                return true;
+            }
+            PreparedChapter = 0;
             LastError = string.Empty;
             int round = slot?.checkpoint?.round ?? 1;
             if (!PlayCampaignChapterStory(chapter, round, () => BeginCampaignEntry(chapter, slot)))
@@ -113,6 +167,19 @@ namespace RevGame.Flow
                 return battle.ChooseReward(index);
             }
             int destination = battle.Chapter + 1;
+            // 在奖励消费和预览读取之前等齐下一章。失败保持当前奖励，可重新选择。
+            if (NeedsChapter(destination))
+            {
+                AwaitChapter(destination, () =>
+                {
+                    if (ReferenceEquals(battle, RevServices.Get<IBattleService>()) && battle.Phase == GamePhase.Reward &&
+                        battle.Chapter + 1 == destination)
+                    {
+                        ChooseCampaignReward(index);
+                    }
+                });
+                return true;
+            }
             if (!StoryProgress.ShouldPlayCampaignPassage(destination))
             {
                 return battle.ChooseReward(index);
@@ -125,12 +192,26 @@ namespace RevGame.Flow
         /// <summary>当下一章另有挑战存档时，领取奖励前确认是否沿本次挑战覆盖。返回大厅可以从选关读取原存档。</summary>
         internal bool RequestCampaignContinuation(Action confirmed)
         {
-            if (_campaignChoice?.IsOpen == true)
+            if (_campaignChoice?.IsOpen == true || _chapterDownloadPending)
             {
                 return true;
             }
             var battle = RevServices.GetRequired<IBattleService>();
             int chapter = battle.Chapter;
+            // 在奖励面板锁定卡片之前完成下载，取消时玩家仍可重选，也不触发存档覆盖。
+            if (!IsGameplayBlocked && Screen == GameScreen.Battle && battle.Phase == GamePhase.Reward &&
+                NeedsChapter(chapter + 1))
+            {
+                AwaitChapter(chapter + 1, () =>
+                {
+                    if (Screen == GameScreen.Battle && ReferenceEquals(battle, RevServices.Get<IBattleService>()) &&
+                        chapter == battle.Chapter && battle.Phase == GamePhase.Reward && !RequestCampaignContinuation(confirmed))
+                    {
+                        confirmed();
+                    }
+                });
+                return true;
+            }
             if (_campaignAttempt == null || Screen != GameScreen.Battle || battle.Phase != GamePhase.Reward ||
                 chapter >= Consts.ChapterCount || IsGameplayBlocked)
             {

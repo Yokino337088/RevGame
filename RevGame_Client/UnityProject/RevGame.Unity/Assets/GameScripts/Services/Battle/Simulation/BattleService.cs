@@ -540,6 +540,13 @@ namespace RevGame.Services
             {
                 return Reject("开战前请等待准备增益，约 " + waitSeconds + " 秒");
             }
+#if UNITY_5_3_OR_NEWER
+            // 直接调用、教学与自动操作也不能绕过下载停机屏障。
+            if (RevBundleGroups.Busy)
+            {
+                return Reject("正在停止下载，请稍后开战");
+            }
+#endif
             // 开战前清掉准备期的选牌状态，并按新阶段重置战斗时钟后通知界面。
             SelectedCardId = 0;
             SelectedPieceId = 0;

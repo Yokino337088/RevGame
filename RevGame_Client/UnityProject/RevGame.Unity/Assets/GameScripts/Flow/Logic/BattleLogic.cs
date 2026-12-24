@@ -26,7 +26,7 @@ namespace RevGame.Flow
     /// 这就是战斗的业务总控门面
     /// </summary>
     [RevLogic(GameDomain.Battle)]
-    public sealed class BattleLogic : RevLogicBase
+    public sealed partial class BattleLogic : RevLogicBase
     {
 #if UNITY_EDITOR
         // 仅Editor诊断计数，涵盖Tick内同步规则和事件回调；不包含后续帧Tween/GPU，也不写Profiler录制。
@@ -133,6 +133,11 @@ namespace RevGame.Flow
         /// <summary>显示帧只推动私有草稿，固定步仍是唯一的规则提交者。</summary>
         protected override void OnTick(float deltaTime)
         {
+            // 清掉旧请求后才能提交开战。战斗帧不扫描磁盘、不查询下载状态。
+            if (RevBundleGroups.Enabled && Battle.Phase == GamePhase.Prepare)
+            {
+                TickChapterDownload();
+            }
             if (!RevServices.GetRequired<GameFlow>().IsGameplayBlocked && Battle is BattleService service)
             {
                 _offeredBattle = service;
@@ -145,6 +150,7 @@ namespace RevGame.Flow
         protected override void OnStop()
         {
             BattleService service = RevServices.Get<IBattleService>() as BattleService;
+            StopChapterDownload();
             _offeredBattle = null;
             service?.FormationDraft.Cancel();
             service?.StopEnemyAI();
@@ -214,6 +220,19 @@ namespace RevGame.Flow
             if (RevServices.GetRequired<GameFlow>().IsTutorialActive)
             {
                 return RevServices.GetRequired<GameFlow>().CompleteTutorial();
+            }
+            if (_startAfterDownload)
+            {
+                return true;
+            }
+            if (RevBundleGroups.Enabled && RevBundleGroups.Busy)
+            {
+                // 只接单一次，等框架已停止网络和磁盘工作，再重新检查棋局身份。
+                _stopDownload = true;
+                _startAfterDownload = true;
+                _requestedRound = Battle.Round;
+                _requestedChapter = Battle.Chapter;
+                return true;
             }
             return Battle.StartBattle();
         }

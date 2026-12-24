@@ -211,7 +211,7 @@ namespace RevGame.Flow
                     return true;
                 }
 #endif
-                return IsBossIntroPlaying || IsBossVictoryPlaying || IsChapterPassageActive || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
+                return _chapterDownloadPending || IsBossIntroPlaying || IsBossVictoryPlaying || IsChapterPassageActive || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
                     || IsTransitioning || _loading != null || !MenuReady || _battleExitConfirmation?.IsOpen == true || _campaignChoice?.IsOpen == true
                     || (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady);
             }
