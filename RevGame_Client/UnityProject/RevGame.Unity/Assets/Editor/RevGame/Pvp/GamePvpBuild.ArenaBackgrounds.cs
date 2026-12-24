@@ -11,8 +11,8 @@ namespace RevGame.Editor
     /// <summary>在编辑器保存两张背景的引用。正式运行时直接随决斗场景或围棋棋盘资源加载。</summary>
     public static partial class GamePvpBuild
     {
-        /// <summary>围棋神殿自己的正式原画，重建围棋材质时直接读取。</summary>
-        private const string PvpTempleTexture = "Assets/GameRes/ChapterBackground/EndlessTemple.png";
+        /// <summary>围棋原画随棋盘材质入包，重建时使用同一个绢本纹理路径。</summary>
+        private const string PvpLandscape = GameResourceBuild.PvpInkLandscape;
         // 决斗底图是画布第一层，之后的角色和按钮依照现有层级绘制。
         private const string DuelBackdropName = "SunlitTownBackdrop";
         // 透过材质选择场景样式，两个背景复用同一个 Shader。
@@ -34,7 +34,7 @@ namespace RevGame.Editor
             }
 
             // 围棋 Prefab 已引用此材质，保留 GUID 即可更新显示，无需重新保存棋盘。
-            GetTempleArenaMaterial();
+            GetInkLandscapeMaterial();
             Scene prior = SceneManager.GetActiveScene();
             Scene duel = wasLoaded ? existing : EditorSceneManager.OpenScene(DuelScenePath, OpenSceneMode.Additive);
             try
@@ -60,7 +60,7 @@ namespace RevGame.Editor
             }
 
             AssetDatabase.SaveAssets();
-            return "已保存决斗晴天小镇擂台，并更新围棋的神殿背景绑定。";
+            return "已保存决斗晴天小镇擂台，并更新围棋的烟岚对弈背景绑定。";
         }
 
         // 决斗新建场景与现有场景升级共用同一套绑定。背景不可接收点击，避免拦住格斗控件。
@@ -80,13 +80,13 @@ namespace RevGame.Editor
             image.raycastTarget = false;
         }
 
-        /// <summary>更新围棋专属背景，保留 PvpTemple 的 GUID 和 AB 逻辑路径。</summary>
-        private static Material GetTempleArenaMaterial()
+        /// <summary>绑定烟岚对弈背景，保留 PvpTemple 的 GUID 和 AB 逻辑路径。</summary>
+        private static Material GetInkLandscapeMaterial()
         {
-            Texture art = AssetDatabase.LoadAssetAtPath<Texture2D>(PvpTempleTexture);
+            Texture art = AssetDatabase.LoadAssetAtPath<Texture2D>(PvpLandscape);
             if (art == null)
             {
-                throw new InvalidOperationException("围棋神殿原画缺失：" + PvpTempleTexture);
+                throw new InvalidOperationException("烟岚对弈原画缺失：" + PvpLandscape);
             }
 
             return SaveArenaMaterial("Assets/GameRes/Material/Pvp/Board/PvpTemple.mat", 1, art);

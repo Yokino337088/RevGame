@@ -2,11 +2,11 @@ Shader "RevGame/Pvp/ArenaBackdrop"
 {
     Properties
     {
-        // 决斗 Image 传入擂台图，围棋背景网格从自己的材质读取无尽神殿原画。
+        // 决斗 Image 传入擂台图，围棋背景网格从自己的材质读取烟岚对弈绢本原画。
         _MainTex ("背景原画", 2D) = "white" {}
-        // 0 为拳击擂台，1 为无尽神殿。每个场景用一份共享材质设置。
-        [Enum(BoxingRing,0,EndlessTemple,1)] _Style ("场景风格", Float) = 0
-        // 光效强度，0 时显示原画，1 时使用美术设定的完整效果。
+        // 0 为拳击擂台，1 为烟岚对弈。每个场景用一份共享材质设置。
+        [Enum(BoxingRing,0,InkLandscape,1)] _Style ("场景风格", Float) = 0
+        // 决斗擂台光效强度，0 时显示原画，1 时使用美术设定的完整效果。
         _Strength ("光效强度", Range(0,1)) = 1
     }
 
@@ -87,28 +87,7 @@ Shader "RevGame/Pvp/ArenaBackdrop"
                     + dust * warm * half3(.58h, .39h, .13h);
             }
 
-            // 拱顶投下金色光束，两侧柱廊映出紫色魔力和上升的星火。棋盘中心由棋盘自身遮盖。
-            float3 TempleLights(float2 uv, float time)
-            {
-                float2 sun = uv - float2(.50, 1.14);
-                float rays = pow(.5 + .5 * sin(atan2(sun.x, -sun.y) * 25 + time * .85), 5);
-                float sky = smoothstep(.32, .84, uv.y);
-                float pulse = .65 + .21 * sin(time * 2.5) + .12 * sin(time * 5.4);
-                float colonnade = Glow(uv, float2(.19, .45), .32) + Glow(uv, float2(.81, .45), .32);
-
-                // 以 UV 网格给每颗火星一个固定种子。时间只移动网格，GPU 不用创建游戏对象。
-                float2 drift = uv * float2(42, 25) - float2(.12, time * 1.85);
-                float seed = frac(sin(dot(floor(drift), float2(21.23, 71.91))) * 43758.54);
-                float2 sparkCenter = float2(.25 + seed * .5, .5);
-                float spark = 1 - smoothstep(.03, .15, length(frac(drift) - sparkCenter));
-                float wings = smoothstep(.18, .36, abs(uv.x - .5));
-                float embers = spark * step(.75, seed) * wings * smoothstep(.18, .41, uv.y);
-
-                return rays * sky * float3(.42, .25, .10) + colonnade * pulse * float3(.29, .07, .50)
-                    + embers * float3(.65, .44, .18);
-            }
-
-            // 只采样一次原画。亮度随原画本身抬升，暗处保留层次，透明度交回原始渲染流程。
+            // 决斗沿用擂台光效，围棋仅采样绢本原色，避免动态光斑盖住纸纹和远山。
             half4 frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -122,7 +101,6 @@ Shader "RevGame/Pvp/ArenaBackdrop"
                 else
                 {
                     art = tex2D(_MainTex, uv);
-                    art.rgb += TempleLights(uv, _Time.y) * (.42 + .58 * art.rgb) * _Strength;
                 }
                 return art * input.tint;
             }

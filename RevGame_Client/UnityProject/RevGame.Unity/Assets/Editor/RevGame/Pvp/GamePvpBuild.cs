@@ -99,7 +99,7 @@ namespace RevGame.Editor
             renderer.receiveShadows = false;
             return renderer;
         }
-        /// <summary>重建九路棋盘时同步绑定静玉双子贴图，避免新材质丢失落子外观。</summary>
+        /// <summary>重建九路棋盘时同步绑定绢本背景和静玉双子贴图，避免新材质丢失落子外观。</summary>
         private static void BuildBoard()
         {
             Texture2D stones = AssetDatabase.LoadAssetAtPath<Texture2D>(GameResourceBuild.JingYuPair);
@@ -107,7 +107,7 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("缺少静玉棋子贴图：" + GameResourceBuild.JingYuPair);
             }
-            Material background = GetTempleArenaMaterial();
+            Material background = GetInkLandscapeMaterial();
             Material board = Material("PvpIvoryBoard", Shader.Find("RevGame/Pvp/IvoryGoBoard"));
             board.SetTexture("_JingYuPair", stones);
             Material endlessGrid = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Endless/EndlessGrid.mat");
@@ -122,7 +122,7 @@ namespace RevGame.Editor
             try
             {
                 var data = new SerializedObject(root.GetComponent<PvpBoardView>());
-                data.FindProperty("backgroundRenderer").objectReferenceValue = Quad(root.transform, "无尽神殿背景", background,
+                data.FindProperty("backgroundRenderer").objectReferenceValue = Quad(root.transform, "烟岚对弈背景", background,
                     new Vector3(4, 4, 5), new Vector3(23, 12.94f, 1));
                 data.FindProperty("boardRenderer").objectReferenceValue = Quad(root.transform, "无尽同款象牙金格棋盘", board,
                     new Vector3(4, 4, 2), new Vector3(9, 9, 1));

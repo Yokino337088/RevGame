@@ -1118,6 +1118,7 @@ Material/Helper/HelperStorm|battle_helper_fx|HelperStorm
 Material/Lobby/MagicCottageMaterial|lobby_cottage|MagicCottageMaterial
 Material/Pieces/ArcanePiece|material_pieces|ArcanePiece
 Material/Pvp/Board/JingYuPair|pvp_arena|JingYuPair
+Material/Pvp/Board/PvpInkLandscape|pvp_arena|PvpInkLandscape
 Material/Pvp/Board/PvpIvoryBoard|pvp_arena|PvpIvoryBoard
 Material/Pvp/Board/PvpTemple|pvp_arena|PvpTemple
 Material/UI/ArcanePanel|material_ui|ArcanePanel

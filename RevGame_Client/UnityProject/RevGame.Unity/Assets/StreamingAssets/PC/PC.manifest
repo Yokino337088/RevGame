@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2323809251
+CRC: 3228684607
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -300,7 +300,6 @@ AssetBundleManifest:
       Dependencies:
         Dependency_0: shared_shaders
         Dependency_1: atlas_boardstatus
-        Dependency_2: background_temple_shared
     Info_75:
       Name: background_temple_shared
       Dependencies: {}
