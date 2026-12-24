@@ -16,11 +16,11 @@ try
     {
         $file = Join-Path $PSScriptRoot $relative
         $source = [System.IO.File]::ReadAllText($file)
-        $pattern = if ($relative.EndsWith('InnerMessage.cs')) { 'G2B_GoDuelRequest|B2G_GoDuelResponse|G2B_GoDuelSeatChanged|G2B_GoBattleReadyRequest|B2G_GoBattleReadyResponse|B2G_DuelPush' } else { 'G2C_DuelPush' }
+        $pattern = if ($relative.EndsWith('InnerMessage.cs')) { 'G2B_GoDuelRequest|B2G_GoDuelResponse|G2B_GoDuelSeatChanged|G2B_GoBattleReadyRequest|B2G_GoBattleReadyResponse|B2G_DuelPush' } else { 'G2C_DuelPush|C2G_DuelStream|G2C_DuelStream' }
         $source = [regex]::Replace($source, "(?ms)^    public partial class ($pattern) : .*?^    }", {
             param($match)
             $body = $match.Value -replace '[ \t]+(?=\r?\n)', ''
-            if ($match.Groups[1].Value.EndsWith('_DuelPush'))
+            if ($match.Groups[1].Value -match '_Duel(Push|Stream)$')
             {
                 $body = $body.Replace('if (!IsPool()) return;', "if (!IsPool())`n            {`n                return;`n            }")
             }

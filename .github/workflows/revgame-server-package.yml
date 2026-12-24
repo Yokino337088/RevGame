@@ -276,9 +276,9 @@ jobs:
             # 通过地址检查后，继续核对监听端口。
             }
             # 使用日志核对 Gate 在所有 IPv4 网卡监听真实 KCP 端口。
-            if (!(Select-String -LiteralPath $stdout -SimpleMatch "networkTarget = Outer KCPServer Listen 0.0.0.0:$gatePort" -Quiet)) {
+            if (!(Select-String -LiteralPath $stdout -SimpleMatch "UDP mux Listen 0.0.0.0:$gatePort" -Quiet)) {
               # 缺少该监听证据时拒绝发布。
-              throw 'Gate 未在全部 IPv4 网卡监听 KCP。'
+              throw '公网分流器未在 Gate 原端口监听 UDP。'
             # Gate 的外部监听核对结束。
             }
             # 核对正式配置中登记的每个内部 TCP 端口。

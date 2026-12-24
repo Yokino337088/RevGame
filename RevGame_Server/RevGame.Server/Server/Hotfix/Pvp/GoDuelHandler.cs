@@ -11,6 +11,12 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
     /// <summary>向固定 Battle 发出当前席位的请求，回包时重新核对房间和连接身份。</summary>
     protected override async FTask Run(Session session, C2G_GoDuelRequest request, G2C_GoDuelResponse response, Action reply)
     {
+        await Exchange(session, request, response);
+    }
+
+    // 只有认证成功的实时数据报以及原 RPC 可以调用；两者共用同一个限流和席位检查。
+    internal static async FTask Exchange(Session session, C2G_GoDuelRequest request, G2C_GoDuelResponse response)
+    {
         var lobby = session.Scene.GetComponent<GoLobbyComponent>();
         var player = lobby.Player(session);
         // 辅链只允许限定长度的历史读取，不登录、不绑定座位，也不能替主连接提交输入或对账。
@@ -175,6 +181,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
                     binding.DuelReadTicket = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
                 }
                 response.Reason = binding.DuelReadTicket;
+                response.RealtimeGrant = DuelGateway.Live?.Grant(session, roomKey, epoch) ?? "";
             }
         }
         catch (Exception error)
@@ -281,7 +288,10 @@ public sealed class B2G_DuelPushHandler : Address<Scene, B2G_DuelPush>
         var player = seat == 0 ? room.Black : room.White;
         if (player?.Connection is { IsDisposed: false } connection && lobby.Player(connection) == player && player.Room == room)
         {
-            connection.Send(message.Payload);
+            if (DuelGateway.Live?.Push(connection, message.Payload, message.SeatEpoch) != true)
+            {
+                connection.Send(message.Payload);
+            }
         }
     }
 }

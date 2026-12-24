@@ -243,6 +243,9 @@ namespace RevGame.Bootstrap
 
             RegisterTestCommand("围棋对战/决斗回放测试准备", "pvp.duel-replay-test-arm", catalog);
             RegisterTestCommand("围棋对战/决斗回放列表预览", "pvp.duel-replay-preview", catalog);
+            RegisterTestCommand("围棋对战/决斗单KCP", "pvp.duel-link-primary", catalog);
+            RegisterTestCommand("围棋对战/决斗双KCP", "pvp.duel-link-dual", catalog);
+            RegisterTestCommand("围棋对战/决斗实时UDP", "pvp.duel-link-udp", catalog);
             RegisterTestCommand("围棋对战/决斗网络诊断", "pvp.duel-net-stats", catalog);
             RegisterTestCommand("围棋对战/决斗预测统计", "pvp.duel-net-prediction", catalog);
             RegisterTestCommand("围棋对战/决斗网络面板开启", "pvp.duel-net-show", catalog);

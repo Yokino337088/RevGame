@@ -183,6 +183,8 @@ message G2C_GoDuelResponse // IResponse
     int32 WhiteLoad = 22;
     /// 权威选角剩余时间，单位毫秒。
     int32 PrepRemainingMs = 23;
+    /// 仅在已认证主连接就绪时下发的短期实时通道授权。
+    string RealtimeGrant = 24;
 }
 
 message G2C_DuelPush // IMessage
@@ -198,4 +200,16 @@ message G2C_DuelPush // IMessage
     int32 MotionFrame = 6;
     /// 日志版本就绪前等待的单调毫秒。
     int32 CommitMs = 7;
+}
+
+message C2G_DuelStream // IMessage
+{
+    /// 第二条 KCP 只承载与 UDP 相同的签名战斗帧。
+    bytes Data = 1;
+}
+
+message G2C_DuelStream // IMessage
+{
+    /// 只传输过认证的窗口批次。
+    bytes Data = 1;
 }

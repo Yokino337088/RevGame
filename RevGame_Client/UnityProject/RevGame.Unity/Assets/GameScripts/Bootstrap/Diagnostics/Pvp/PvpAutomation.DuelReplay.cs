@@ -38,6 +38,24 @@ namespace RevGame.Pvp
                     bool shown = RevServices.GetRequired<StoryProgress>().IsIsolated && archive != null && archive.PreviewRowsForCheck();
                     return Result(shown, shown ? "已显示回放样例" : "请先准备隔离录像并打开回放档案");
                 }, owner: Owner);
+            // 下次授权才换链，避免中途重置操作序号。
+            RevRuntimeAutomation.Register("pvp.duel-link-primary", "下次决斗使用单KCP", Empty, _ =>
+            {
+                RevGame.Pvp.Networking.FantasyGoTransport.PreferredLink = 0;
+                return Result(true, "下一次决斗授权使用单KCP");
+            }, owner: Owner);
+            // 下次授权才换链，避免中途重置操作序号。
+            RevRuntimeAutomation.Register("pvp.duel-link-dual", "下次决斗使用双KCP", Empty, _ =>
+            {
+                RevGame.Pvp.Networking.FantasyGoTransport.PreferredLink = 1;
+                return Result(true, "下一次决斗授权使用双KCP");
+            }, owner: Owner);
+            // 下次授权才换链，避免中途重置操作序号。
+            RevRuntimeAutomation.Register("pvp.duel-link-udp", "下次决斗使用实时UDP", Empty, _ =>
+            {
+                RevGame.Pvp.Networking.FantasyGoTransport.PreferredLink = 2;
+                return Result(true, "下一次决斗授权使用实时UDP");
+            }, owner: Owner);
             // 决斗网络诊断，不写入权威世界。
             RevRuntimeAutomation.Register("pvp.duel-net-stats", "决斗网络诊断", Empty, _ =>
             {

@@ -334,12 +334,128 @@ namespace RevGame.Pvp.Networking
         }
 
         // 补读必须给实时操作留下额度。
+        internal DuelRealtime Realtime { get; private set; }
+        // 一局仅协商一次，按钮序号与链路选择无关。
+        private string _liveGrant = "";
+        // 0 仅主链，1 独立 KCP，2 优先实时 UDP。切换在新会话生效。
+        internal static int PreferredLink = 2;
+        // 当前授权对应的模式，诊断时区分探测与已接管。
+        internal int LinkMode { get; private set; }
+        // 第二 KCP 的专属场景，与只读补帧链分离。
+        private Scene _secondScene;
+        // 第二 KCP 只发送经过认证的实时数据。
+        private Session _secondSession;
+        // 换路和结束时令等待中的异步连接失效。
+        private int _streamEpoch;
+        // 用相同单调时钟计算探测往返。
+        private static long LinkNow => (long)(Time.realtimeSinceStartupAsDouble * 1000);
+
+        // 旧版本或网络不可用时保留主链，授权不写入偏好和日志。
+        private void OpenStream(string grant)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (string.IsNullOrEmpty(grant) || _liveGrant == grant || PreferredLink == 0)
+            {
+                return;
+            }
+            CloseStream();
+            _liveGrant = grant;
+            LinkMode = PreferredLink;
+            if (LinkMode == 1)
+            {
+                OpenSecond(_streamEpoch).Coroutine();
+                return;
+            }
+            try
+            {
+                Realtime = new DuelRealtime(_roomId, grant, _session.RemoteEndPoint, DeliverStream);
+            }
+            catch (Exception)
+            {
+                CloseStream();
+            }
+#endif
+        }
+
+        // 独立有序流用相同报文作对照，主会话继续负责登录、结算、恢复。
+        private async FTask OpenSecond(int epoch)
+        {
+            try
+            {
+                var scene = await Scene.Create();
+                if (epoch != _streamEpoch || !Connected)
+                {
+                    scene.Dispose();
+                    return;
+                }
+                _secondScene = scene;
+                _secondSession = scene.Connect(_duelEndpoint, NetworkProtocolType.KCP, () =>
+                {
+                    if (epoch == _streamEpoch && Connected)
+                    {
+                        Realtime = new DuelRealtime(_roomId, _liveGrant, null, DeliverStream, data =>
+                            _secondSession.Send(new C2G_DuelStream { Data = data }));
+                    }
+                }, () => StopSecond(epoch), () => StopSecond(epoch), false, ConnectTimeoutMs);
+            }
+            catch (Exception)
+            {
+                StopSecond(epoch);
+            }
+        }
+
+        // 不在底层断线栈中销毁场景，由主连接统一回收。
+        private void StopSecond(int epoch)
+        {
+            if (epoch == _streamEpoch)
+            {
+                Realtime?.Dispose();
+                Realtime = null;
+            }
+        }
+
+        // 旧场景回调不得跨局投递。
+        internal void ReceiveSecond(Session session, byte[] data)
+        {
+            if (session == _secondSession && data != null)
+            {
+                Realtime?.Receive(data, data.Length, LinkNow);
+            }
+        }
+
+        // 对账以已执行的帧为准，探测不算权威前进。
+        private void DeliverStream(DuelReply reply, int gap, int lag)
+        {
+            _primaryAt = Time.realtimeSinceStartupAsDouble;
+            OnFrames?.Invoke(reply, gap, lag);
+        }
+
+        // 离场、换路或重新授权一律回收端口，清除密钥材料。
+        internal void CloseStream()
+        {
+            _streamEpoch++;
+            Realtime?.Dispose();
+            Realtime = null;
+            _secondSession = null;
+            _secondScene?.Dispose();
+            _secondScene = null;
+            _liveGrant = "";
+            LinkMode = 0;
+        }
+
+        // 预取不得挤占输入额度。
         internal bool CanPrefetchDuel => Connected && _duelInFlight < DuelExchangeWindow - 2;
 
         /// <summary>决斗使用独立 RPC 窗口；围棋同步与心跳不能覆盖它的输入回执。</summary>
         // 拿到只读票据后主链最多占七个名额，避免下行阻塞时无法启用辅链。返回 true 只表示上行，真正确认来自封帧回执。
         public bool ExchangeDuel(DuelRequest request, Action<DuelReply> onReply)
         {
+            if (Connected && _session != null && !_session.IsDisposed && request.operation == DuelAuthority.Input &&
+                request.hashFrame == 0 && request.motionStamp > 0 && Realtime != null &&
+                Realtime.TrySend(request.motionStamp, request.inputFrame, request.buttonsA, request.buttonsB, LinkNow))
+            {
+                return true;
+            }
             if (!Connected || _duelInFlight >= DuelExchangeWindow - (_readTicket.Length == 64 ? 1 : 0) || _session == null || _session.IsDisposed)
             {
                 return false;
@@ -439,6 +555,7 @@ namespace RevGame.Pvp.Networking
                     _boundScene?.Dispose();
                     _boundScene = _candidateScene;
                     _candidateScene = null;
+                    CloseStream();
                     _session = _verified;
                     _verified = null;
                     _probing = false;
@@ -703,6 +820,7 @@ namespace RevGame.Pvp.Networking
                         if ((request.operation == DuelAuthority.Ready || request.operation == DuelAuthority.Resume) && response.Reason?.Length == 64)
                         {
                             _readTicket = response.Reason;
+                            OpenStream(response.RealtimeGrant);
                         }
                     }
                     // 响应回池前复制准备快照，普通战斗回复没有准备状态。
@@ -806,6 +924,11 @@ namespace RevGame.Pvp.Networking
             if (!Connected || SwitchingRoute || _session == null)
             {
                 return;
+            }
+            Realtime?.Poll(LinkNow);
+            if (Realtime?.Active == true && Realtime.Rtt > 0)
+            {
+                ExchangeMs = Realtime.Rtt;
             }
             if (now - _lastReply >= SilenceLimit)
             {
@@ -1002,6 +1125,7 @@ namespace RevGame.Pvp.Networking
         private void Disconnect(bool dispose)
         {
             _deferredFailure = null;
+            CloseStream();
             ReleaseRoutes();
             CloseReader();
             _readTicket = "";

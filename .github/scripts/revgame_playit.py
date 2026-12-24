@@ -70,7 +70,9 @@ def relay_console(stream, ready):
     scenes = listening = False
     for line in stream:
         scenes |= "Startup Complete SceneCount:5" in line
-        listening |= f"Outer KCPServer Listen 0.0.0.0:{GATE_PORT}" in line
+        # 新版公网分流器持有原 UDP 端口，关闭实时链时仍兼容直连模式。
+        listening |= (f"Outer KCPServer Listen 0.0.0.0:{GATE_PORT}" in line or
+                      f"UDP mux Listen 0.0.0.0:{GATE_PORT} KCP loopback" in line)
         # 昵称等不可信文本不能触发工作流命令；屏蔽恢复凭据和常见密钥字段。
         text = re.sub(r"(?i)[0-9a-f]{64,}", "[已遮盖]", line.rstrip())
         text = re.sub(r"(?i)(token|secret_key|password|authorization)\s*[:=].*", r"\1=[已遮盖]", text)

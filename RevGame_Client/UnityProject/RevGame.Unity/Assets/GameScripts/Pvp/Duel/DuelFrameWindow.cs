@@ -23,6 +23,25 @@ namespace RevGame.Pvp.Duel
 
         // 在运行期间复用固定槽位，成功执行或离场后释放持有的回执。
         private readonly Slot[] _slots = new Slot[Capacity];
+        // 位零对应连续上界之后第一帧。只确认绝对帧号匹配的槽，不跨过空洞。
+        internal int SelectiveMask
+        {
+            get
+            {
+                int mask = 0;
+                int end = Math.Min(32, HighestSeen - ContiguousThrough);
+                for (int offset = 1; offset <= end; offset++)
+                {
+                    int frame = ContiguousThrough + offset;
+                    if (_slots[frame % Capacity].Frame == frame)
+                    {
+                        mask |= 1 << (offset - 1);
+                    }
+                }
+                return mask;
+            }
+        }
+
         // 已接纳的最高帧号，可能高于连续上界，用来发现乱序缺口。
         internal int HighestSeen { get; private set; }
         // 首个缺口之前的最后一帧。执行预算耗尽时，这个位置仍可继续前移。

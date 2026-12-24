@@ -166,6 +166,14 @@ namespace RevGame.Pvp.Networking
         public static FantasyGoTransport Latest;
         // 离线夹具不经过网络，零样本让预测沿用默认提前量。
         internal double ExchangeMs => 0;
+        // 离线检查不建立实时套接字。
+        internal RevGame.Pvp.Duel.DuelRealtime Realtime => null;
+        // 模拟不支持实时链的旧端。
+        internal int LinkMode => 0;
+        // 便于服务复用正式退场路径。
+        internal void CloseStream()
+        {
+        }
         // 和正式连接接收同样的分席推送回调，不在同步请求里伪造推送。
         internal Action<RevGame.Pvp.Duel.DuelReply, int, int> OnFrames;
         public bool Connected, Busy;

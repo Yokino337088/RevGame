@@ -139,6 +139,30 @@ namespace Fantasy
 			session.Send(G2C_DuelPush_message);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static void C2G_DuelStream(this Session session, C2G_DuelStream C2G_DuelStream_message)
+		{
+			session.Send(C2G_DuelStream_message);
+		}
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static void C2G_DuelStream(this Session session, byte[] data)
+		{
+			using var C2G_DuelStream_message = Fantasy.C2G_DuelStream.Create();
+			C2G_DuelStream_message.Data = data;
+			session.Send(C2G_DuelStream_message);
+		}
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static void G2C_DuelStream(this Session session, G2C_DuelStream G2C_DuelStream_message)
+		{
+			session.Send(G2C_DuelStream_message);
+		}
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static void G2C_DuelStream(this Session session, byte[] data)
+		{
+			using var G2C_DuelStream_message = Fantasy.G2C_DuelStream.Create();
+			G2C_DuelStream_message.Data = data;
+			session.Send(G2C_DuelStream_message);
+		}
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static void C2G_TestMessage(this Session session, C2G_TestMessage C2G_TestMessage_message)
 		{
 			session.Send(C2G_TestMessage_message);

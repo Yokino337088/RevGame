@@ -5,6 +5,17 @@ using RevGame.Pvp.Networking;
 
 namespace Fantasy
 {
+    /// <summary>独立 KCP 数据在场景归还消息池前完成认证和解码。</summary>
+    public sealed class G2C_DuelStreamHandler : Message<G2C_DuelStream>
+    {
+        // 只接收当前第二会话的回包。
+        protected override async FTask Run(Session session, G2C_DuelStream message)
+        {
+            FantasyGoTransport.Active?.ReceiveSecond(session, message.Data);
+            await FTask.CompletedTask;
+        }
+    }
+
     /// <summary>实时帧由主会话接收，统一走业务窗口。</summary>
     public sealed class G2C_DuelPushHandler : Message<G2C_DuelPush>
     {

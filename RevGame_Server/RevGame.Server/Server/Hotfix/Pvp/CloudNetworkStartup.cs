@@ -38,6 +38,7 @@ public sealed class CloudNetworkStartup : IEntryInitializeHook
             Log.Info($"[RevGame] Machine {machine.Id} advertised host: {machine.OuterIP}");
         }
 
+        DuelGateway.Install();
         return Task.CompletedTask;
     }
 

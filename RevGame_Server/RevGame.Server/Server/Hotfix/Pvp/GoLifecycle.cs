@@ -18,6 +18,10 @@ public sealed class OnCreateScene_InitializeGoLobby : AsyncEventSystem<OnCreateS
             if (scene.SceneType == SceneType.Gate)
             {
                 var lobby = scene.AddComponent<GoLobbyComponent>(false);
+                if (DuelGateway.Live != null)
+                {
+                    DuelGateway.Live.Dispatch = scene.ThreadSynchronizationContext.Post;
+                }
                 // 固定拓扑按 World 隔离。配置中的 Address 可路由到其它进程，使 Battle 可与 Gate 分开部署。
                 var workers = SceneConfigData.Instance.GetSceneBySceneType(SceneType.GoBattle);
                 foreach (var worker in workers.Where(worker => worker.WorldConfigId == scene.SceneConfig.WorldConfigId).OrderBy(worker => worker.Id))
@@ -128,6 +132,7 @@ public sealed class GoLobbyComponentDestroySystem : DestroySystem<GoLobbyCompone
     {
         // 先标记停机，防止后续回调继续把大厅当成可写状态。
         self.Closing = true;
+        DuelGateway.Live?.Dispose();
         // 计时器归所属 Scene 管理，销毁时用保存的句柄取消。
         FTask.RemoveTimer(self.Scene, ref self.SweepTimer);
         self.Waiting.Clear();
@@ -154,6 +159,10 @@ public sealed class GoSessionComponentDestroySystem : DestroySystem<GoSessionCom
     /// <summary>清空会话绑定与协商能力，必要时通知大厅开始重连保留。</summary>
     protected override void Destroy(GoSessionComponent self)
     {
+        if (self.Parent is Fantasy.Network.Session owner)
+        {
+            DuelGateway.Live?.Revoke(owner);
+        }
         var player = self.Player;
         self.Player = null;
         self.SupportsDelta = false;

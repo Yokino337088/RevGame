@@ -10,6 +10,7 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "--weak-network")
         {
+            CheckDatagram();
             CheckAdaptiveMotion();
             CheckWideButtons();
             CheckLocalStartup();
@@ -1063,6 +1064,29 @@ internal static class Program
         }, now);
         Check(string.IsNullOrEmpty(reply.error), "权威拒绝了验收请求：" + reply.error);
         return reply;
+    }
+
+    // 只验证端到端认证、重复拒绝和乱序边界，不需要实际网络。
+    private static void CheckDatagram()
+    {
+        string grant = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(40));
+        using var client = new DuelWire(grant, false);
+        using var server = new DuelWire(grant, true);
+        var first = client.Seal(2, new[] { 41, 42 });
+        var second = client.Seal(2, new[] { 43 });
+        Span<int> words = stackalloc int[32];
+        Check(server.Open(second, second.Length, words, out byte kind, out int count) &&
+            count == 1 && kind == 2 && words[0] == 43 && server.Holes == 1, "后到的序号必须能先入窗");
+        Check(server.Open(first, first.Length, words, out _, out _) && !server.Newest && server.Holes == 0 &&
+            !server.Open(first, first.Length, words, out _, out _), "乱序补洞且不能重放");
+        var damaged = client.Seal(2, new[] { 5 });
+        damaged[16] ^= 1;
+        Check(!server.Open(damaged, damaged.Length, words, out _, out _) &&
+            !client.Open(second, second.Length, words, out _, out _), "损坏与方向错误必须拒绝");
+        var window = new DuelFrameWindow();
+        window.Offer(new DuelReply { afterFrame = 1, frames = new[] { 0, 0 } }, 0, Array.Empty<DuelReplayFrame>());
+        Check(window.SelectiveMask == 6 && window.ContiguousThrough == 0, "位图不能越过缺失的首帧");
+        Console.WriteLine("DUEL_DATAGRAM_PASS reorder, duplicate, damaged, direction, selectiveAck");
     }
 
     // 连续方向有自己的确认时间线；精简回包不放行逻辑，推送中断必须能用原读取补回。

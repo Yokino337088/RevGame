@@ -1316,6 +1316,7 @@ namespace Fantasy
             BlackLoad = default;
             WhiteLoad = default;
             PrepRemainingMs = default;
+            RealtimeGrant = default;
             MessageObjectPool<G2C_GoDuelResponse>.Return(this);
         }
 
@@ -1348,6 +1349,7 @@ namespace Fantasy
             other.BlackLoad = BlackLoad;
             other.WhiteLoad = WhiteLoad;
             other.PrepRemainingMs = PrepRemainingMs;
+            other.RealtimeGrant = RealtimeGrant;
 
         }
 
@@ -1467,6 +1469,11 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(23)]
         public int PrepRemainingMs { get; set; }
+        /// <summary>
+        /// 仅在已认证主连接就绪时下发的短期实时通道授权。
+        /// </summary>
+        [ProtoMember(24)]
+        public string RealtimeGrant { get; set; }
     }
     [Serializable]
     [ProtoContract]
@@ -1568,6 +1575,134 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(7)]
         public int CommitMs { get; set; }
+    }
+    [Serializable]
+    [ProtoContract]
+    public partial class C2G_DuelStream : AMessage, IMessage
+    {
+        public static C2G_DuelStream Create(bool autoReturn = true)
+        {
+            var c2G_DuelStream = MessageObjectPool<C2G_DuelStream>.Rent();
+            c2G_DuelStream.AutoReturn = autoReturn;
+
+            if (!autoReturn)
+            {
+                c2G_DuelStream.SetIsPool(false);
+            }
+
+            return c2G_DuelStream;
+        }
+
+        public void Return()
+        {
+            if (!AutoReturn)
+            {
+                SetIsPool(true);
+                AutoReturn = true;
+            }
+            else if (!IsPool())
+            {
+                return;
+            }
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (!IsPool())
+            {
+                return;
+            }
+            Data = null;
+            MessageObjectPool<C2G_DuelStream>.Return(this);
+        }
+
+        public void CopyTo(ref C2G_DuelStream other)
+        {
+            if (other == null)
+            {
+                other = Create(false);
+            }
+            other.Data = Data?.Clone() as byte[];
+
+        }
+
+        public C2G_DuelStream DeepCopy()
+        {
+            var other = Create(false);
+            CopyTo(ref other);
+            return other;
+        }
+        public uint OpCode() { return OuterOpcode.C2G_DuelStream; }
+        /// <summary>
+        /// 第二条 KCP 只承载与 UDP 相同的签名战斗帧。
+        /// </summary>
+        [ProtoMember(1)]
+        public byte[] Data { get; set; }
+    }
+    [Serializable]
+    [ProtoContract]
+    public partial class G2C_DuelStream : AMessage, IMessage
+    {
+        public static G2C_DuelStream Create(bool autoReturn = true)
+        {
+            var g2C_DuelStream = MessageObjectPool<G2C_DuelStream>.Rent();
+            g2C_DuelStream.AutoReturn = autoReturn;
+
+            if (!autoReturn)
+            {
+                g2C_DuelStream.SetIsPool(false);
+            }
+
+            return g2C_DuelStream;
+        }
+
+        public void Return()
+        {
+            if (!AutoReturn)
+            {
+                SetIsPool(true);
+                AutoReturn = true;
+            }
+            else if (!IsPool())
+            {
+                return;
+            }
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (!IsPool())
+            {
+                return;
+            }
+            Data = null;
+            MessageObjectPool<G2C_DuelStream>.Return(this);
+        }
+
+        public void CopyTo(ref G2C_DuelStream other)
+        {
+            if (other == null)
+            {
+                other = Create(false);
+            }
+            other.Data = Data?.Clone() as byte[];
+
+        }
+
+        public G2C_DuelStream DeepCopy()
+        {
+            var other = Create(false);
+            CopyTo(ref other);
+            return other;
+        }
+        public uint OpCode() { return OuterOpcode.G2C_DuelStream; }
+        /// <summary>
+        /// 只传输过认证的窗口批次。
+        /// </summary>
+        [ProtoMember(1)]
+        public byte[] Data { get; set; }
     }
     [Serializable]
     [ProtoContract]
