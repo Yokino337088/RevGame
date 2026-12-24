@@ -37,6 +37,21 @@ namespace RevGame.Pvp
         private void RefreshModelPicker()
         {
             bool available = !IsModalExceptPicker();
+            bool online = Service.Mode != PvpConnectionMode.Local;
+            RefreshOnlineHud(available && online);
+            if (online)
+            {
+                if (_blackCard != null)
+                {
+                    Show(_blackCard.gameObject, false);
+                    Show(_whiteCard.gameObject, false);
+                }
+                if (_pickerLayer != null && (!available || !Service.CanChooseModel(_pickerSide)))
+                {
+                    DismissModels(true);
+                }
+                return;
+            }
             bool black = available && Service.CanChooseModel(GoSide.Black);
             bool white = available && Service.CanChooseModel(GoSide.White);
             if (_blackCard == null && (black || white))
@@ -217,7 +232,15 @@ namespace RevGame.Pvp
             _applyModel = PictureButton(_drawer, "MatchApply", "apply", 0, -362, ApplyModel);
             Label(_applyModel.transform, font, "仅本局切换 · " + caption, 0, 4, 340, 24, true, Paper);
             _applyModel.interactable = false;
-            _slide = _drawer.DOAnchorPosX(695, .22f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
+            // 联机抽屉从安全区右侧滑入，给上方的模型按钮和下方的辅助开关留空。
+            bool online = Service.Mode != PvpConnectionMode.Local;
+            if (online)
+            {
+                _drawer.localScale = Vector3.one * .76f;
+                _drawer.anchoredPosition = new Vector2(_onlineRight + 300, -56);
+                _bubble.transform.localScale = Vector3.zero;
+            }
+            _slide = _drawer.DOAnchorPosX(online ? _onlineRight - 183 : 695, .22f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
         }
 
         /// <summary>提交前再次检查所属棋色；飞行中的请求和已亮格的位置保持原决定。</summary>
@@ -241,6 +264,7 @@ namespace RevGame.Pvp
             }
             if (immediate)
             {
+                _bubble.transform.localScale = Vector3.one;
                 _pickerLayer.gameObject.SetActive(false);
                 Destroy(_pickerLayer.gameObject);
                 _pickerLayer = null;
@@ -248,7 +272,7 @@ namespace RevGame.Pvp
                 return;
             }
             _drawer.GetComponent<CanvasGroup>().interactable = false;
-            _slide = _drawer.DOAnchorPosX(1260, .16f).SetEase(Ease.InCubic).SetUpdate(true)
+            _slide = _drawer.DOAnchorPosX(Mathf.Max(1260, _onlineRight + 300), .16f).SetEase(Ease.InCubic).SetUpdate(true)
                 .SetLink(gameObject).OnComplete(() =>
                 {
                     _slide = null;

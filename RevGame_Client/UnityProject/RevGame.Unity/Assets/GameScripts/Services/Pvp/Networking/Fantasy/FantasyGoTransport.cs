@@ -1083,6 +1083,29 @@ namespace RevGame.Pvp.Networking
             }
         }
 
+        /// <summary>聊天不占用落子请求的忙标记，失败只通知输入框。</summary>
+        internal void Chat(string room, string text, Action<bool> done)
+        {
+            ChatAsync(room, text, _generation, done).Coroutine();
+        }
+
+        /// <summary>仅接受同一代连接的成功回执，不能让旧房间的回调写入新棋局。</summary>
+        private async FTask ChatAsync(string room, string text, int generation, Action<bool> done)
+        {
+            bool sent = false;
+            try
+            {
+                using var reply = await _session.C2G_GoCommandRequest(room, new GoRelayCommand { Kind = -1, Payload = text });
+                sent = IsCurrent(generation) && reply.ErrorCode == 0 && room == _roomId;
+            }
+            catch (Exception)
+            {
+                // 心跳负责断线处理，聊天失败不触发补谱。
+                sent = false;
+            }
+            done(sent);
+        }
+
         /// <summary>复制并转交快照，房间路由由服务校验后提交。</summary>
         private void Receive(GoRelayState state, bool confirmsMembership = false)
         {

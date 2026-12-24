@@ -151,7 +151,7 @@ namespace RevGame.Pvp
         /// <summary>资格变化时启动一次出现动画，之后保持一个呼吸 Tween，状态相同不重启。</summary>
         private void RefreshDuelChallenge()
         {
-            bool visible = _opening && !IsModalOpen && Service.CanChallengeDuel;
+            bool visible = _opening && !IsModalOpen && !ChatCoversControls && Service.CanChallengeDuel;
             if (_duelButton == null || _duelButton.gameObject.activeSelf == visible)
             {
                 return;
@@ -476,7 +476,7 @@ namespace RevGame.Pvp
             PvpService.PvpRoomSnapshot room = service.RoomSnapshot;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _presentedRoom = room;
-            Show(_duelTestButton.gameObject, !IsModalOpen && service.CanTestDuel);
+            Show(_duelTestButton.gameObject, !IsModalOpen && !ChatCoversControls && service.CanTestDuel);
 #endif
             _roomBinding?.Refresh();
             bool hasGame = room.HasGame;
@@ -486,12 +486,13 @@ namespace RevGame.Pvp
             bool scoring = room.Phase == GoPhase.Scoring;
             bool finished = room.Phase == GoPhase.Finished;
             bool localGame = service.Mode == PvpConnectionMode.Local;
-            Show(_agent.gameObject, !localGame || service.ModelMatch && !finished);
-            Show(transform.Find("controls/agentSettings").gameObject, !service.ModelMatch && !service.AgentSettings.Ready);
+            Show(_agent.gameObject, !ChatCoversControls && (!localGame || service.ModelMatch && !finished));
+            Show(transform.Find("controls/agentSettings").gameObject, !ChatCoversControls && !service.ModelMatch && !service.AgentSettings.Ready);
             RefreshModelPicker();
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
             Set(_agentLabel, room.AgentLabel);
             RefreshMatchFeedback(service, playing || expanding || (service.ModelMatch && finished && service.ReplayStep < 0 && (!ReferenceEquals(_countCore, service.Core) || _settling)));
+            FitSpeechBelowModel();
             RefreshAnalysisHud(service, _battleVisible && playing);
             Set(_turn, service.ModelPaused ? service.AgentStatus : room.MissingCriticalState ? room.TurnText : _counting ? "终局 · 正在清点" : _settling ? "终局" : room.TurnText);
             Show(_scoring, _battleVisible && scoring);
@@ -502,7 +503,7 @@ namespace RevGame.Pvp
             Show(_resign.gameObject, !service.ModelMatch && hasGame && !finished);
             Show(_hint.gameObject, !service.ModelMatch && (playing || expanding));
             Show(_toggleHints.gameObject, !service.ModelMatch && hasGame);
-            Show(_reconnect.gameObject, room.ShowReconnect);
+            Show(_reconnect.gameObject, room.ShowReconnect && !ChatCoversControls);
             _back.interactable = room.Allows(PvpRoomAction.Leave);
             ShowSeats(true);
             Show(_rail, !service.ModelMatch && (playing || expanding));
@@ -788,6 +789,7 @@ namespace RevGame.Pvp
         /// <summary>关闭本轮对局界面时清理动画、确认队列和画面资源。</summary>
         protected override void OnClose()
         {
+            ResetOnlineHud();
             _blackFeedback?.Kill();
             _whiteFeedback?.Kill();
             _shownBlack = _shownWhite = null;

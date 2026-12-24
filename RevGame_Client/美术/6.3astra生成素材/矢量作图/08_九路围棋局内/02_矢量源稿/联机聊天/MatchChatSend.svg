@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="76" viewBox="372 628 132 76"><defs><linearGradient id="tea" x2="0" y2="1"><stop stop-color="#279882" /><stop offset="1" stop-color="#0e645c" /></linearGradient><linearGradient id="milk" x2="0" y2="1"><stop stop-color="#fffef4" /><stop offset="1" stop-color="#fff4d9" /></linearGradient><radialGradient id="darkGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#5d817b" stop-opacity="1" />
+<stop offset="0.500" stop-color="#224444" stop-opacity="1" />
+<stop offset="1.000" stop-color="#102e34" stop-opacity="1" />
+</radialGradient>
+<radialGradient id="whiteGo" cx="35%" cy="22%" r="80%">
+<stop offset="0.000" stop-color="#ffffff" stop-opacity="1" />
+<stop offset="0.500" stop-color="#fffbe6" stop-opacity="1" />
+<stop offset="1.000" stop-color="#ecd8ab" stop-opacity="1" />
+</radialGradient>
+</defs><rect x="374" y="634" width="128" height="68" rx="20" fill="#0c4c41" stroke="none" stroke-width="2" /><rect x="374" y="630" width="128" height="68" rx="20" fill="url(#tea)" stroke="#123f3d" stroke-width="2" /><path d="M395 637H481" stroke="#79beaa" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none" /></svg>

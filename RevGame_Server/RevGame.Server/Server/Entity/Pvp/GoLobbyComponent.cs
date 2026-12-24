@@ -47,6 +47,8 @@ public sealed class GoPlayerEntity : Entity
     public GoRoomEntity? Room;
     /// <summary>断线的 UTC Unix 毫秒，0 表示当前无待恢复的断线。</summary>
     public long DisconnectedAt;
+    /// <summary>聊天单独限速，避免占满棋局请求额度。</summary>
+    public long NextChatTick;
     /// <summary>入队的 UTC Unix 毫秒，0 表示未排队。</summary>
     public long QueuedAt;
     /// <summary>在匹配链表中的节点，退队可直接摘除，避免遍历队列。</summary>

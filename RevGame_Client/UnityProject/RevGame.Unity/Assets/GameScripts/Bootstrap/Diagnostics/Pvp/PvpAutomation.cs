@@ -81,6 +81,10 @@ namespace RevGame.Pvp
                 bool accepted = SwitchSeat(input.side, input.number);
                 return Result(accepted, accepted ? "下次请求生效" : "请核对棋色权限及模型序号");
             }, owner: Owner);
+            RevGM.Register("围棋/发送聊天", "联机局内发送一行消息，例如 围棋/发送聊天 你好", args =>
+                Service.SendChat(args.Text) ? "消息已提交" : "未连接、内容无效或发送过快");
+            RevGM.Register("围棋/聊天窗口", "0 收起，1 展开，2 打开本人模型，3 提示气泡，默认查询", args =>
+                RevUI.Get<PvpPanel>()?.ChatControls(args.Int(0, -1)) ?? "未打开棋盘");
             RevGM.Register("围棋/局内切换", "棋色 1黑 2白，模型配置序号，例如 围棋/局内切换 2 3", args =>
                 SwitchSeat(args.Int(0, 0), args.Int(1, 0)) ? "下次请求生效" : "无法切换，请核对棋色和配置");
             RevGM.Register("围棋/结算检查", "查询当前结算、复盘和模型赛按钮，无参数", args =>
@@ -339,6 +343,8 @@ namespace RevGame.Pvp
 
             RevRuntimeAutomation.Register("pvp.lan-check-begin", "创建隔离双端 UDP/UTP 夹具，验证单端查询、空闲被发现、邀请拒绝重试、握手、分片与清理", Empty, _ => BeginLanCheck(), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-check-state", "只读真实局域网传输夹具的完成、断言与清理结果", Empty, _ => LanCheckState(), readOnly: true, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.chat-visible", "真实回环双方互发，使用 pvp.test-cleanup 收尾", Empty,
+                _ => BeginLanGameCheck(visibleDuel: true, chatPreview: true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-score-visible", "回环双端联机，保留终局供复盘验收，使用 pvp.test-cleanup 收尾", Empty,
                 _ => BeginLanGameCheck(true, true, visibleDuel: true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-agent-long", "真实UTP双端Agent落满68手自动结算，验证后半局仍推进，不访问付费API", Empty, _ => BeginLanGameCheck(true, true), owner: Owner);
@@ -625,7 +631,7 @@ namespace RevGame.Pvp
         }
 
         // 开启真实 UTP 夹具。画面用例把黑方交给当前场景，其余用例使用两份隔离服务。
-        private static object BeginLanGameCheck(bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, bool visibleDuel = false, bool manualPreparation = false)
+        private static object BeginLanGameCheck(bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, bool visibleDuel = false, bool manualPreparation = false, bool chatPreview = false)
         {
             if (_gameCheckRunning)
             {
@@ -644,6 +650,7 @@ namespace RevGame.Pvp
             _gameCheckError = string.Empty;
             _lanGameCheck = new PvpLanGameChecks(Service.Config, agents, longGame, duel, duelHashAudit, duelHashMismatch,
                 duelTestEntry, analysis, visibleDuel ? Service : null, manualPreparation);
+            _lanGameCheck.ChatPreview = chatPreview;
             if (!_lanGameCheck.Start(out reason))
             {
                 return Result(false, reason);

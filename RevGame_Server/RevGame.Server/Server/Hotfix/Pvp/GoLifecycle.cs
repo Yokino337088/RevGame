@@ -199,6 +199,7 @@ public sealed class GoPlayerEntityDestroySystem : DestroySystem<GoPlayerEntity>
         self.MatchKind = "";
         // 时间窗、队列节点和限流计数从默认状态开始，避免复用后提前过期。
         self.DisconnectedAt = 0;
+        self.NextChatTick = 0;
         self.QueuedAt = 0;
         self.WaitingNode = null;
         self.LastRequestAt = 0;

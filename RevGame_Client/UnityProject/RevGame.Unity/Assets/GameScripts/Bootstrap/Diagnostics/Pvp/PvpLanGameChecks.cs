@@ -64,6 +64,8 @@ namespace RevGame.Pvp
         private PvpService _guest;
         /// <summary>保存截止时间，供诊断用例读取。</summary>
         private double _deadline;
+        /// <summary>显式启动聊天验收时保留可见棋局，直到清理或超时。</summary>
+        internal bool ChatPreview { get; set; }
         /// <summary>保存步骤，供诊断用例读取。</summary>
         private int _step;
         /// <summary>跟踪诊断用例的已释放是否成立。</summary>
@@ -176,7 +178,7 @@ namespace RevGame.Pvp
                 reason = "局域网业务夹具已使用或缺少真实导表配置。";
                 return false;
             }
-            _deadline = Now + (_longGame ? 120 : _duel ? 45 : 20);
+            _deadline = Now + (ChatPreview ? 300 : _longGame ? 120 : _duel ? 45 : 20);
             _host = _visibleHost ?? new PvpService();
             _guest = new PvpService();
             try
@@ -272,6 +274,24 @@ namespace RevGame.Pvp
                 case 2:
                     if (!_host.Connected || !_guest.Connected || _host.Core == null || _guest.Core == null)
                     {
+                        return;
+                    }
+                    if (ChatPreview)
+                    {
+                        // 双端都通过正常发送接口投递，先等白方消息到达再回话。
+                        if (_guest.ChatLines.Count == 0)
+                        {
+                            _guest.SendChat("你好，请多指教！");
+                        }
+                        else if (_host.ChatLines.Count == 1)
+                        {
+                            _host.SendChat("请多指教！");
+                        }
+                        else if (_guest.ChatLines.Count == 2 && _guest.ChatLines[1].Body == "请多指教！")
+                        {
+                            _guest.SendChat("这局一起加油！");
+                        }
+                        Detail = $"聊天回环 黑方{_host.ChatLines.Count} 白方{_guest.ChatLines.Count}";
                         return;
                     }
                     if (_analysis && !_host.AnalysisFresh)

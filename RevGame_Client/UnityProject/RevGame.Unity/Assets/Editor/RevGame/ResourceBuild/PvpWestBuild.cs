@@ -81,6 +81,24 @@ namespace RevGame.Editor
             return new Result { count = sources.Count };
         }
 
+        /// <summary>联机聊天沿用棋局图集和隐藏引用，避免运行时重复加载。</summary>
+        [RevAutomationAction("game.pvp.chat-art", Environment = "edit", Keys = new string[0], Description = "导入联机聊天与模型按钮")]
+        public static object ChatArt(RevAutomationRequest request)
+        {
+            string source = Path.GetFullPath(Path.Combine(Application.dataPath,
+                "../../../美术/6.3astra生成素材/矢量作图/08_九路围棋局内/03_PNG素材/联机聊天"));
+            var sources = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string file in Directory.GetFiles(source, "*.png"))
+            {
+                string key = Path.GetFileNameWithoutExtension(file);
+                sources.Add("Model_" + key, file);
+            }
+            AttachLibraryArt("Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab", sources, new Dictionary<string, Sprite>(), true);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            AssetDatabase.SaveAssets();
+            return new Result { count = sources.Count };
+        }
+
         /// <summary>晨岚结算切片只挂到对局预制体，分数与目差由真实对局填入。</summary>
         [RevAutomationAction("game.pvp.result-art", Environment = "edit", Keys = new string[0], Description = "导入九路围棋结算面板与按钮状态")]
         public static object ResultArt(RevAutomationRequest request)

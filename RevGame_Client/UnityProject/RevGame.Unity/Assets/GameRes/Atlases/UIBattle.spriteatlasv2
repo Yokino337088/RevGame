@@ -152,6 +152,16 @@ SpriteAtlasAsset:
     - {fileID: 2800000, guid: c6243b9643214314c8768ed4b76fed4c, type: 3}
     - {fileID: 2800000, guid: 3cc5de6e880071e4598302869f303295, type: 3}
     - {fileID: 2800000, guid: b1baddd64bce8ec4f80e612bb6d6435b, type: 3}
+    - {fileID: 2800000, guid: 274c18811a8b9d84d804cc224eb44f1a, type: 3}
+    - {fileID: 2800000, guid: 1d2137f5d5024e54181b8db0f3441a50, type: 3}
+    - {fileID: 2800000, guid: 8c47b63db0fbcc145b2b02da253987ac, type: 3}
+    - {fileID: 2800000, guid: 50ddaa432186ba74196301423c98cb3d, type: 3}
+    - {fileID: 2800000, guid: ea581c5d1bd2dfc4690706e55181a627, type: 3}
+    - {fileID: 2800000, guid: 2324118b7e78aa3498368153518a4df9, type: 3}
+    - {fileID: 2800000, guid: ba8b388c3aa345546a77ebbcf13d510b, type: 3}
+    - {fileID: 2800000, guid: 4e6927147693f024fb1d6cec02d220ca, type: 3}
+    - {fileID: 2800000, guid: 862b48b8cc344c049b61e8a1293c170a, type: 3}
+    - {fileID: 2800000, guid: 415c79113bed04249ba750a9930893a4, type: 3}
     - {fileID: 2800000, guid: 642ccd99e62c8c748a05471c19681404, type: 3}
     - {fileID: 2800000, guid: 07bdd685eb111384fb9d2665e8a2885a, type: 3}
     - {fileID: 2800000, guid: 8b43b2d85840c10408baf53d0f892be0, type: 3}

@@ -39,7 +39,7 @@ namespace RevGame.Pvp
         public string version;
         // 围棋握手的规则文本。决斗开始通知复用此槽核对开始前的棋盘指纹。
         public string rules;
-        // 握手昵称或决斗局号，含义由 type 决定。
+        // 握手昵称、聊天正文或决斗局号，含义由 type 决定。
         public string name;
         // 单手围棋动作。决斗开始后不再接纳。
         public PvpMove move;
@@ -213,6 +213,7 @@ namespace RevGame.Pvp
                 return;
             }
             CloseConnection();
+            ClearChat();
             RoomId = string.Empty;
             Mode = PvpConnectionMode.Local;
             IsComputerGame = computer;
@@ -319,6 +320,7 @@ namespace RevGame.Pvp
             _recoveringServer = resume;
             if (!resume)
             {
+                ClearChat();
                 RoomId = string.Empty;
                 MySide = GoSide.Empty;
                 BlackName = "黑方";
@@ -410,6 +412,7 @@ namespace RevGame.Pvp
                 return;
             }
             CloseConnection();
+            ClearChat();
             RoomId = string.Empty;
             Mode = PvpConnectionMode.Lan;
             Nickname = CleanName(nickname);
@@ -509,6 +512,11 @@ namespace RevGame.Pvp
                     throw new InvalidOperationException("尚未完成规则握手");
                 }
                 // 先路由决斗消息。进入决斗后不再接纳迟到的围棋落子。
+                if (message.type == "chat")
+                {
+                    ReceiveChat(message.name);
+                    return;
+                }
                 if (ReceiveLanDuel(message) || (DuelId.Length != 0 && message.type == "move"))
                 {
                     return;
@@ -599,6 +607,15 @@ namespace RevGame.Pvp
             }
 
             string roomId = state.RoomId ?? string.Empty;
+            // 消息不带棋谱，必须先于快照校验分流。
+            if (state.Phase == "chat")
+            {
+                if (Mode == PvpConnectionMode.Server && RoomId.Length != 0 && RoomId == roomId)
+                {
+                    ReceiveChat(state.Reason);
+                }
+                return;
+            }
             if (_coldPending && (_journal == null || roomId != _journal.room || state.DuelId != roomId ||
                 state.MySide != _journal.side))
             {
@@ -708,6 +725,10 @@ namespace RevGame.Pvp
                 }
                 AdoptServerConnection(connection);
                 Queued = false;
+                if (RoomId != roomId)
+                {
+                    ClearChat();
+                }
                 RoomId = roomId;
                 connection.ConfirmRoom(roomId);
                 MySide = side;
@@ -930,6 +951,7 @@ namespace RevGame.Pvp
         /// <summary>执行新游戏，处理本次对战会话操作。</summary>
         private void NewGame()
         {
+            ClearChat();
             ResetAgentRound();
             Core = Mode == PvpConnectionMode.Local && !IsComputerGame
                 ? new GoCore(Config.komiHalfPoints, Config.localPlacementLimit, expansion: true)
@@ -1374,6 +1396,7 @@ namespace RevGame.Pvp
         private void FinishLeave()
         {
             CloseConnection();
+            ClearChat();
             RoomId = string.Empty;
             Core = null;
             _moves.Clear();
@@ -1435,6 +1458,7 @@ namespace RevGame.Pvp
             ExitTutorial();
             StopLobbyLan();
             CloseConnection();
+            ClearChat();
             RoomId = string.Empty;
         }
     }

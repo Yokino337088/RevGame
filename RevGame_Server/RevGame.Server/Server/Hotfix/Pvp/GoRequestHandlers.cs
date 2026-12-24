@@ -62,6 +62,35 @@ public sealed class C2G_GoCommandRequestHandler : MessageRPC<C2G_GoCommandReques
             response.Reason = "请先连接服务器，或稍后再试。";
             return;
         }
+        // 负号保留给房内临时消息，不进入 Battle、棋谱、棋钟或断线补谱。
+        if (request.Command?.Kind == -1)
+        {
+            var room = player.Room;
+            var text = request.Command.Payload;
+            long now = Environment.TickCount64;
+            if (player.Connection != session || room == null || room.RoomId != request.RoomId ||
+                room.ClosedAt != 0 || room.DuelOpening || room.DuelId.Length != 0 ||
+                now < player.NextChatTick || string.IsNullOrWhiteSpace(text) || text.Length > 80 || text.Any(char.IsControl))
+            {
+                response.ErrorCode = 21;
+                response.Reason = "消息无效或发送太快";
+                return;
+            }
+            // 只从认证会话推导收件人，不采用客户端传来的棋色和名字。
+            var peer = room.Black == player ? room.White : room.White == player ? room.Black : null;
+            if (peer?.Connection == null || peer.Room != room || peer.Connection.IsDisposed)
+            {
+                response.ErrorCode = 22;
+                response.Reason = "对手已离线";
+                return;
+            }
+            player.NextChatTick = now + 600;
+            peer.Connection.Send(new G2C_GoState
+            {
+                State = new GoRelayState { RoomId = room.RoomId, Phase = "chat", Reason = text.Trim() }
+            });
+            return;
+        }
         // 压测开关关闭时返回空。采样对象仅记录这一次请求的各阶段耗时。
         var timing = GoMoveTiming.Start();
         // 等待时 Gate 仍能处理其它事件。拿到的是大厅校验和 Battle 裁决的结果。
