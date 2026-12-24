@@ -170,6 +170,8 @@ namespace RevGame.Pvp.Networking
         internal RevGame.Pvp.Duel.DuelRealtime Realtime => null;
         // 模拟不支持实时链的旧端。
         internal int LinkMode => 0;
+        // 该夹具没有原生传输队列。
+        internal string KcpStats => "";
         // 便于服务复用正式退场路径。
         internal void CloseStream()
         {

@@ -122,6 +122,17 @@ namespace RevGame.Pvp.Duel
     /// <summary>主线程持有的实时端点。双 KCP 对照与 UDP 共用相同的帧号、授权、按钮及回退状态机。</summary>
     public sealed class DuelRealtime : IDisposable
     {
+        // 最近一秒的链路变化决定冗余，累计丢包不能让余下整局锁死在最高档。
+        private long _gradeAt;
+        // 分档时的累计缺口基线。
+        private int _oldHoles;
+        // 分档时的乱序基线。
+        private int _oldReordered;
+        // 连续稳定才逐级减少冗余。
+        private int _stable;
+        // 正常两帧，抖动四帧，高延迟或明显丢包六帧。
+        public int Copies { get; private set; } = 3;
+
         // 探测和正式数据共享重放保护，探测包不带任何操作。
         private readonly DuelWire _wire;
         // 房间由主链绑定，数据包不能改写。
@@ -235,9 +246,22 @@ namespace RevGame.Pvp.Duel
             }
             try
             {
-                int copies = Rtt > 400 || Holes > 4 ? 6 : Rtt > 150 || Reordered > 2 ? 4 : 2;
+                if (now >= _gradeAt)
+                {
+                    int lost = Holes - _oldHoles;
+                    int disorder = Reordered - _oldReordered;
+                    int target = Rtt > 400 || lost > 1 ? 6 : Rtt > 150 || disorder > 1 || lost > 0 ? 4 : 2;
+                    if (target >= Copies || ++_stable >= 3)
+                    {
+                        Copies = target;
+                        _stable = 0;
+                    }
+                    _gradeAt = now + 1000;
+                    _oldHoles = Holes;
+                    _oldReordered = Reordered;
+                }
                 Span<int> input = stackalloc int[10] { stamp, sequence, (int)first, (int)(first >> 32),
-                    (int)second, (int)(second >> 32), _through, _mask, copies, (int)now };
+                    (int)second, (int)(second >> 32), _through, _mask, Copies, (int)now };
                 Send(_wire.Seal(2, input));
                 return true;
             }

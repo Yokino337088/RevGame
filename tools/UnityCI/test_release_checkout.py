@@ -26,6 +26,7 @@ INPUTS = {
                              "RevGame_Server/RevGame.Server/Tools/GoRelayProbe/DuelLinkSample.cs",
                              "tools/DuelPredictionChecks/kcp_compare.py"],
     ("duel-link", "build-baseline"): LINK,
+    ("duel-stream", "build-baseline"): LINK,
     ("duel-stream", "build"): [*LINK, "RevGame_Client/RevGameCore/CMakeLists.txt",
                                "RevGame_Server/RevGame.Server/Tools/GoRelayProbe/DuelTrial.cs",
                                "tools/DuelPredictionChecks/kcp_compare.py", "tools/DuelPredictionChecks/transport_trial.py"],
@@ -104,8 +105,8 @@ class CheckoutTests(unittest.TestCase):
                     continue
                 key = (file.stem.removeprefix("revgame-"), job)
                 # 同任务的第二份检出只编译历史服务端，探针来自第一份。
-                if key == ("duel-link", "build") and key in seen:
-                    key = ("duel-link", "build-baseline")
+                if key in (("duel-link", "build"), ("duel-stream", "build")) and key in seen:
+                    key = (key[0], "build-baseline")
                 seen.add(key)
                 value = line.split(": ", 1)[1].strip()
                 entries = [] if value == "|" else [value]

@@ -34,6 +34,14 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
             RevGame_Client/RevGameCore
             tools/DuelPredictionChecks
+      - uses: actions/checkout@v5
+        with:
+          ref: 00afb5bd449d66c8b4df2fa053202c91f4c8f047
+          path: baseline
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Server/RevGame.Server/Server
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
@@ -45,7 +53,10 @@ jobs:
           base=RevGame_Server/RevGame.Server
           dotnet build "$base/Tools/GoRelayProbe" -c Release -o bench/probe
           # 只修改 Runner 的夹具构建，模拟后台磁盘等待，保留真实写入和刷盘。
-          python - "$base/Server/Entity/Pvp/DuelJournal.cs" <<'PY'
+          for version in original server; do
+            root=.
+            if [[ "$version" == original ]]; then root=baseline; fi
+            python - "$root/$base/Server/Entity/Pvp/DuelJournal.cs" "$root" <<'PY'
           from pathlib import Path
           import sys
           path = Path(sys.argv[1])
@@ -66,7 +77,7 @@ jobs:
                       System.Console.WriteLine($"C1_RX {side} {request.InputFrame} {System.Diagnostics.Stopwatch.GetTimestamp()}");
                   }
           """))
-          world = Path("RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelFrames.cs")
+          world = Path(sys.argv[2]) / Path("RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelFrames.cs")
           text = world.read_text()
           point = "                _sealedInputs[1] = _networkInputs[1];"
           if text.count(point) != 1:
@@ -78,9 +89,10 @@ jobs:
                           }
           """))
           PY
-          dotnet publish "$base/Server/Main" -c Release -o bench/server
-          cp "$base/Server/Entity/Fantasy.config" bench/server/
-          for dir in server probe; do cp native/libRevGameCore.so "bench/$dir/"; done
+            dotnet publish "$root/$base/Server/Main" -c Release -o "bench/$version"
+            cp "$root/$base/Server/Entity/Fantasy.config" "bench/$version/"
+          done
+          for dir in original server probe; do cp native/libRevGameCore.so "bench/$dir/"; done
           cp tools/DuelPredictionChecks/{kcp_compare,transport_trial}.py bench/
           tar czf bench.tgz bench
       - uses: actions/upload-artifact@v4

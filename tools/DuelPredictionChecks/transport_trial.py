@@ -49,7 +49,7 @@ def execute(path, profile, seed, actions):
     if seed % 2:
         order = order[::-1]
     for mode in order:
-        shutil.copytree(path / "server", path / mode)
+        shutil.copytree(path / ("original" if mode == "primary" else "server"), path / mode)
         result = asyncio.run(bench.run(path, mode, profile))
         if result["jumps"] != [actions, actions] or len(result["total"]) != actions * 2:
             raise RuntimeError("跳跃样本不足")

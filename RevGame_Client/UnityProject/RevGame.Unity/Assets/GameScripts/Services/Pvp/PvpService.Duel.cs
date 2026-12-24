@@ -185,7 +185,7 @@ namespace RevGame.Pvp
         {
             return (page % 3) switch
             {
-                0 => $"RPC {_server?.ExchangeMs ?? 0:F0}ms  抖动 {_duelPacing.JitterMs:F0}ms",
+                0 => $"{(_server?.Realtime?.Active == true ? (_server.LinkMode == 1 ? "双KCP" : "UDP") : "KCP")} {_server?.ExchangeMs ?? 0:F0}ms  抖动 {_duelPacing.JitterMs:F0}ms",
                 1 => $"预测 {PredictionLead}帧  待确认 {DuelInputs.Pending}/16",
                 _ => $"封帧 {_sealGap}ms  推送 {_pushCount}"
             };
@@ -196,10 +196,10 @@ namespace RevGame.Pvp
         internal bool NetworkPanel;
         // 诊断只公开统计，不返回端点、授权、报文内容。
         internal string TransportStats => _server?.Realtime is { } live
-            ? $"模式 {(_server.LinkMode == 1 ? "双KCP" : "UDP")} {(live.Active ? "已接管" : "主链兜底")} RTT {live.Rtt:F0}ms 实时包 {live.Packets} 乱序 {live.Reordered} 缺口 {live.Holes} 修复 {live.Repairs} 回退 {live.Fallbacks} 接管 {live.Activations}"
+            ? $"模式 {(_server.LinkMode == 1 ? "双KCP" : "UDP")} {(live.Active ? "已接管" : "主链兜底")} RTT {live.Rtt:F0}ms 冗余 {live.Copies} 实时包 {live.Packets} 乱序 {live.Reordered} 缺口 {live.Holes} 修复 {live.Repairs} 回退 {live.Fallbacks} 接管 {live.Activations}"
             : "单KCP";
         // 查看当前局的网络和预测状态。
-        internal string NetworkStats => TransportStats + $"  往返 {_server?.ExchangeMs ?? 0:F0}ms  抖动 {_duelPacing.JitterMs:F0}ms  按钮确认 {DuelInputs.AckMs}ms  帧 {DuelSnapshot.Frame}  预测上限 {PredictionLead}  修正 {Math.Max(0, (_duelPrediction?.MotionCorrections ?? 0) - _correctionBase)}  待确认 {DuelInputs.Pending}/16  满窗 {DuelInputs.FullCount}  拒发 {_sendBlocked}  丢弃 {DuelInputs.Dropped}  推送 {_pushCount}  封帧 {_sealGap}ms  待写 {_diskLag}帧  到帧P95/P99 {_duelPacing.GapPercentile(95)}/{_duelPacing.GapPercentile(99)}ms  预测耗尽 {_exhausted}  排队 {DuelInputs.QueueMs}ms" +
+        internal string NetworkStats => TransportStats + " " + _server?.KcpStats + $"  往返 {_server?.ExchangeMs ?? 0:F0}ms  抖动 {_duelPacing.JitterMs:F0}ms  按钮确认 {DuelInputs.AckMs}ms  帧 {DuelSnapshot.Frame}  预测上限 {PredictionLead}  修正 {Math.Max(0, (_duelPrediction?.MotionCorrections ?? 0) - _correctionBase)}  待确认 {DuelInputs.Pending}/16  满窗 {DuelInputs.FullCount}  拒发 {_sendBlocked}  丢弃 {DuelInputs.Dropped}  推送 {_pushCount}  封帧 {_sealGap}ms  待写 {_diskLag}帧  到帧P95/P99 {_duelPacing.GapPercentile(95)}/{_duelPacing.GapPercentile(99)}ms  预测耗尽 {_exhausted}  排队 {DuelInputs.QueueMs}ms" +
             $"  已发/已收/已封 {DuelInputs.Last}/{DuelInputs.ReceivedThrough}/{DuelInputs.Last - DuelInputs.Pending}  封帧招式 {_executedActions}  追帧峰值 {_peakDrainMs:F2}ms  最大纠偏 {_peakCorrection:F1}px" +
             $"  方向确认 {_duelPrediction?.DirectionAck ?? 0}  方向积压 {_duelPrediction?.DirectionCount ?? 0}  位置均差 {_duelPrediction?.MeanError ?? 0}  日志等待 {_commitMs}ms  轻回执 {_thinRequests}  重叠帧 {_repeatRows}  按钮持久化 {_lastSaveMs}ms" +
             $"  按键排队/确认P95 {DuelInputs.P95(false)}/{DuelInputs.P95(true)}ms  满窗采样 {_fullSamples}/{_networkSamples}  预测耗尽采样 {_exhausted}/{_predictionSamples}  最长停滞 {_longestSilence}ms";

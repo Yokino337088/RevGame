@@ -335,6 +335,43 @@ namespace RevGame.Pvp.Networking
 
         // 补读必须给实时操作留下额度。
         internal DuelRealtime Realtime { get; private set; }
+
+        // 仅按需读取当前传输实例的计数，普通游戏帧不反射，不保留底层会话引用。
+        internal string KcpStats
+        {
+            get
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                try
+                {
+                    var session = LinkMode == 1 && Realtime?.Active == true ? _secondSession : _session;
+                    if (session == null || session.IsDisposed)
+                    {
+                        return "未连接";
+                    }
+                    const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    var channel = typeof(Session).GetProperty("Channel", flags)?.GetValue(session);
+                    var engine = channel?.GetType().GetField("_kcp", flags)?.GetValue(channel);
+                    if (engine == null || !(engine.GetType().GetProperty("IsSet")?.GetValue(engine) is true))
+                    {
+                        return "当前平台无 KCP 计数";
+                    }
+                    // 仅绑定已确认的包装层属性，裁剪后的设备不猜内部布局。
+                    object Read(string name) => engine.GetType().GetProperty(name)?.GetValue(engine) ?? "未知";
+                    return $"KCP SRTT/RTO {Read("RxSrtt")}/{Read("RxRto")}ms 超时重传 {Read("Transmissions")} " +
+                        $"发送队列/缓冲 {Read("SendQueueCount")}/{Read("SendBufferCount")} 收包队列/缓冲 {Read("ReceiveQueueCount")}/{Read("ReceiveBufferCount")} " +
+                        $"待收片段 {Read("ReceiveNext")} RPC在途 {_duelInFlight}";
+                }
+                catch (Exception)
+                {
+                    return "当前平台无 KCP 计数";
+                }
+#else
+                return "";
+#endif
+            }
+        }
         // 一局仅协商一次，按钮序号与链路选择无关。
         private string _liveGrant = "";
         // 0 仅主链，1 独立 KCP，2 优先实时 UDP。切换在新会话生效。
