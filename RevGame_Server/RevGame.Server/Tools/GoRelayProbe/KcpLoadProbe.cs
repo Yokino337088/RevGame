@@ -34,6 +34,8 @@ public sealed class GoLoadPeer : Entity
     internal readonly Dictionary<int, int> PushedFrames = new();
     // 只统计推送与读取都实际覆盖的帧。
     internal int ComparedFrames;
+    // 混合对局反复发送同一个跳跃，只有第一次能进入权威帧。
+    internal int JumpFrames;
     // 在两席共同历史上检查本席推送，不能用推送本身替代读回验收。
     internal void ComparePush(int frame, int packed)
     {
@@ -427,6 +429,10 @@ internal static class GoKcpLoadProbe
                 using var ack = await AskDuel(peer, DuelAuthority.Read, replay[peer].Snapshot.Frame);
                 Check(ack.HashMatchedFrame == DuelConfig.HashSampleFrames, "双方取得共同确认帧");
             });
+            // 两个席位都必须实际收到推送，并且只封入一次本席跳跃。
+            Check(duel.All(peer => peer.ComparedFrames > 0 && peer.JumpFrames == 1),
+                "混合对局缺少推送对照或同号跳跃执行次数错误");
+            Console.WriteLine($"GO_KCP_MIXED_PUSH_PASS seats={duel.Length} minCompared={duel.Min(peer => peer.ComparedFrames)} jumpsPerSeat=1");
             Check(go.Phase == GoPhase.Finished && chess.All(peer => !peer.InvalidHistory && peer.SeenSequence == chessTurns &&
                 peer.SeenHash == go.StateHash.ToString()), "所有围棋席收到同一终局");
             await Phase(peers, async peer =>
@@ -479,6 +485,7 @@ internal static class GoKcpLoadProbe
             });
         }
 
+        // 混合对局以不同方向采样号重发同一按钮，回包独立推进原生副本。
         async FTask<double> DuelWave(GoLoadPeer[] seats, int operation, int inputSequence = 0, int input = 0)
         {
             return await Phase(seats, async peer =>
@@ -486,7 +493,8 @@ internal static class GoKcpLoadProbe
                 replay.TryGetValue(peer, out var pipe);
                 int after = pipe?.Snapshot.Frame ?? 0;
                 long sent = Stopwatch.GetTimestamp();
-                using var response = await AskDuel(peer, operation, after, inputSequence, input);
+                using var response = await AskDuel(peer, operation, after, inputSequence, input,
+                    repeatJump: operation == DuelAuthority.Input);
                 long received = Stopwatch.GetTimestamp();
                 Check(response.ErrorCode == 0 && !string.IsNullOrEmpty(response.DuelId), "混合决斗操作 " + operation + " " + response.Reason);
                 if (operation == DuelAuthority.Input)
@@ -510,6 +518,12 @@ internal static class GoKcpLoadProbe
                     foreach (int packed in response.Frames)
                     {
                         int next = pipe.Snapshot.Frame + 1;
+                        peer.ComparePush(next, packed);
+                        int local = peer.Side == 1 ? packed : packed >> DuelCorePipe.InputBits;
+                        if ((local & DuelCorePipe.Jump) != 0)
+                        {
+                            peer.JumpFrames++;
+                        }
                         pipe.Append(next, packed);
                         if (next % DuelConfig.HashSampleFrames == 0)
                         {
@@ -997,12 +1011,16 @@ internal static class GoKcpLoadProbe
     }
 
 
-    private static async FTask<G2C_GoDuelResponse> AskDuel(GoLoadPeer peer, int operation, int afterFrame = 0, int inputSequence = 0, int input = 0, int hashFrame = 0, int hash = 0)
+    // 混合对局按正式六位字格式携带一个跳跃和空的第二组，其他探针继续覆盖原单字输入。
+    private static async FTask<G2C_GoDuelResponse> AskDuel(GoLoadPeer peer, int operation, int afterFrame = 0, int inputSequence = 0, int input = 0, int hashFrame = 0, int hash = 0, bool repeatJump = false)
     {
         return (G2C_GoDuelResponse)await peer.Session.Call(new C2G_GoDuelRequest
         {
             RoomId = peer.Room, Operation = operation, Fingerprint = DuelAuthority.NetworkFingerprint,
-            AfterFrame = afterFrame, InputFrame = inputSequence, Input = input, HashFrame = hashFrame, Hash = hash
+            AfterFrame = afterFrame, InputFrame = repeatJump ? 1 : inputSequence, Input = input, HashFrame = hashFrame, Hash = hash,
+            MotionStamp = repeatJump ? inputSequence << 2 : 0,
+            ButtonsA = repeatJump ? (1 << DuelCorePipe.InputBits) | DuelCorePipe.Jump : 0,
+            ButtonsB = repeatJump ? 1 : 0
         });
     }
 
