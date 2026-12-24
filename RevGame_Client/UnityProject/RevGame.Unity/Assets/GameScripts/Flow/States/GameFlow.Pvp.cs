@@ -35,6 +35,32 @@ namespace RevGame.Flow
             return false;
         }
 
+        /// <summary>实战和录像共用同一份决斗资源，单独持有到场景销毁。</summary>
+        private static RevResLease LoadArena()
+        {
+            return RevResManager.LoadOwnedAsync("Pvp", "DuelArenaView", typeof(GameObject), "DuelArena", group: RevResGroup.Scene);
+        }
+
+        /// <summary>编辑器使用制作场景，玩家版将加载租约移交给表现根。</summary>
+        private static PvpDuelView MountArena(ref RevResLease arena)
+        {
+            if (arena == null)
+            {
+                return UnityEngine.Object.FindObjectOfType<PvpDuelView>();
+            }
+            var prefab = arena.Handle.Content as GameObject;
+            if (prefab == null || !prefab.GetComponent<PvpDuelView>())
+            {
+                throw new InvalidOperationException("决斗表现预制体缺失");
+            }
+            var host = UnityEngine.Object.Instantiate(prefab);
+            host.name = "Duel";
+            var view = host.GetComponent<PvpDuelView>();
+            view.ArenaLease = arena;
+            arena = null;
+            return view;
+        }
+
         // 围棋场景。决斗切场前在这里完成房间资格校验。
         public const string PvpSceneName = "PvpScene";
         // 独立决斗表现场景名，与编辑器构建列表保持一致。
@@ -191,6 +217,7 @@ namespace RevGame.Flow
             bool Preparing() => SameDuel() && !service.DuelPreparationFailed;
             bool completed = false;
             GameSpriteAtlasService.ScopedAtlasLease atlas = null;
+            RevResLease arena = null;
             try
             {
                 atlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas("DuelPrep");
@@ -249,6 +276,23 @@ namespace RevGame.Flow
                 {
                     return;
                 }
+                // 玩家版只内置相机，必须在向对手报告场景就绪前拿到全部决斗资源。
+                if (!Application.isEditor)
+                {
+                    arena = LoadArena();
+                    while (arena.Handle.IsLoading && Preparing())
+                    {
+                        await RevTask.Yield();
+                    }
+                    if (!Preparing())
+                    {
+                        return;
+                    }
+                    if (arena.Handle.Content == null)
+                    {
+                        throw new InvalidOperationException("决斗资源加载失败");
+                    }
+                }
                 // 先准备真正的 Unity 场景。不到预加载完成的门禁回调，任何帧都不能上报 100%。
                 await RevScene.LoadWithGateAsync(DuelSceneName, value =>
                 {
@@ -262,7 +306,7 @@ namespace RevGame.Flow
                 {
                     return;
                 }
-                var view = UnityEngine.Object.FindObjectOfType<PvpDuelView>();
+                var view = MountArena(ref arena);
                 var hud = await RevUI.OpenAsync<DuelHudPanel>();
                 if (!Preparing())
                 {
@@ -332,6 +376,7 @@ namespace RevGame.Flow
                 finally
                 {
                     // 私有图集必须归还。只有原交接仍有效时才释放互斥，旧错误不能把已恢复的新局送回大厅。
+                    arena?.Dispose();
                     atlas?.Dispose();
                     if (OwnsTransition())
                     {
@@ -457,7 +502,7 @@ namespace RevGame.Flow
             ColdDuel startup = _startupDuel;
             _startupDuel = null;
             PvpConfig config = PvpConfig.Read(startup?.rookie ?? true);
-            await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(new[] { "UIBattle", "UIMenus" });
+            await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(new[] { "UIBattle", "UIMenus", "PvpMenu" });
             ThrowIfDisposed();
             var service = RevServices.GetRequired<PvpService>();
             // 围棋服务沿用当前启动会话的隔离选择，测试连通不会改写玩家记住的地址。

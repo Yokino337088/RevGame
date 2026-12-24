@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4139221813
+CRC: 4084543413
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: ae6ea553aac1405683cec94ac9aa3e0b
+    Hash: 3d5acfd3dfa1713e7d480fc66f50b4a8
   TypeTreeHash:
     serializedVersion: 2
     Hash: dac566098aae5e75a787cd49e59995a1
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: ae6ea553aac1405683cec94ac9aa3e0b
+    Hash: 3d5acfd3dfa1713e7d480fc66f50b4a8
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -93,6 +93,7 @@ Assets:
 Dependencies:
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpagent
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpmenu
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_yaya

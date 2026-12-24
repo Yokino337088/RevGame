@@ -13,7 +13,7 @@ namespace RevGame.Editor
     {
         /// <summary>沿用原有对局预制体的路径和 GUID。</summary>
         private const string Panel = "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab";
-        /// <summary>公共绘制层归入对局已加载的 UIBattle 图集。</summary>
+        /// <summary>专属图形归入 PvpMenu，跨玩法按钮保留在 UIBattle。</summary>
         private const string Folder = "Assets/GameRes/Art/UI/PvpMenu/GoHud";
         /// <summary>暗色文字。</summary>
         private static readonly Color Ink = new Color32(18,63,61,255);

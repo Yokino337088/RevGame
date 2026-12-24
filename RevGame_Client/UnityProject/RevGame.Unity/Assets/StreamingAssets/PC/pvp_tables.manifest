@@ -1,0 +1,20 @@
+ManifestFileVersion: 0
+CRC: 1976570168
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: c29640625c88d5f2faffbb5756579400
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 5ad585dd02dfb5016c0dad519eab8f49
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: c29640625c88d5f2faffbb5756579400
+HashAppended: 0
+ClassTypes:
+- Class: 49
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Data/PvpYayaLine.txt
+Dependencies: []

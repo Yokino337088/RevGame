@@ -240,6 +240,12 @@ namespace RevGame.Editor
                 desired[path] = Groups[i, 1];
             }
             GameGalResourceBuild.Configure(desired, config.resRoot);
+            // 大型角色序列帧随单独的表现预制体交付，棋盘打开时无需加载。
+            desired[DuelDelivery.Prefab] = DuelDelivery.Bundle;
+            foreach (var table in DuelDelivery.OptionalTables())
+            {
+                desired[table.Key] = table.Value;
+            }
             // 六章出场、退场和施法都引用同一份逐帧表面数据，重算包标记时保留其独立归属。
             desired[GameBossShowcaseBuild.MaskPath] = GameBossShowcaseBuild.MaskBundle;
             desired[GameBossShowcaseBuild.FieldPath] = GameBossShowcaseBuild.MaskBundle;

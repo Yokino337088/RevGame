@@ -262,13 +262,13 @@ namespace RevGame.Editor
             {
                 bool marked = !string.IsNullOrEmpty(row.markedBundle);
 
-                // 决斗随内置场景直接加载角色序列帧和擂台。禁止把这组图片再分进AB或接到其他入口，
+                // 制作场景和分发预制体共用原始序列帧和擂台。禁止把这组图片再分进AB或接到其他入口，
                 // 否则播放器会重复携带资源，擂台的 Shader 也会误把图集坐标当成原画坐标。
                 if (IsDuelSceneArt(row.path) || IsDuelSceneOnly(row.path))
                 {
-                    if (marked || row.referencedBy.Any(owner => owner != "Assets/Scenes/PvpDuelScene.unity"))
+                    if (marked || row.referencedBy.Any(owner => owner != DuelDelivery.ScenePath && owner != DuelDelivery.Prefab))
                     {
-                        throw new InvalidOperationException("内置决斗资源只能随决斗场景交付：" + row.path);
+                        throw new InvalidOperationException("决斗专属资源只能用于制作场景与分包预制体：" + row.path);
                     }
                     continue;
                 }
@@ -338,7 +338,7 @@ namespace RevGame.Editor
                 path.StartsWith(ResourceRoot + "/" + DuelSceneEffects + "/", StringComparison.Ordinal);
         }
 
-        /// <summary>识别只随内置决斗场景交付的美术目录。它们不走 AB，但仍接受真实引用与包标记校验。</summary>
+        /// <summary>识别由决斗预制体隐式携带的美术目录。它们不单独打标，但仍接受真实引用与包标记校验。</summary>
         internal static bool IsDuelSceneArt(string path)
         {
             return path.StartsWith(ArtRoot + "/Pvp/Duel/", StringComparison.Ordinal);

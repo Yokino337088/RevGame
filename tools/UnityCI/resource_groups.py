@@ -229,6 +229,13 @@ def audit(mode):
         files = plan["files"]
         available = {group for item in files for group in item["groups"]}
         for kind in (("Full", "Lite") if mode == "Both" else (mode,)):
+            # 不能只检查组名存在，否则独立面板被核心引用拖回首包时，仍会显示一个很小的下载项。
+            if kind == "Lite":
+                for group, required in (("Pvp", {"atlas_pvpmenu", "pvp_duel_arena", "ui_pvp", "pvp_arena", "pvp_tables"}),
+                                        ("Endless", {"endless_tables", "endless_arena", "ui_endless"})):
+                    grouped = {item["name"] for item in files if group in item["groups"]}
+                    if required - grouped:
+                        raise ValueError(f"{platform} {group} 缺少独立资源或被首包反向引用：{sorted(required - grouped)}")
             if kind == "Lite" and available != set(ROOTS):
                 raise ValueError("可选玩法未形成独立资源组")
             total = sum(item["size"] for item in files)

@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 579067382
+CRC: 495576018
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -318,6 +318,7 @@ AssetBundleManifest:
         Dependency_3: config_yaya
         Dependency_4: atlas_pvpagent
         Dependency_5: atlas_pvpdefeat
+        Dependency_6: atlas_pvpmenu
     Info_78:
       Name: audio_pvp
       Dependencies: {}
@@ -480,4 +481,17 @@ AssetBundleManifest:
       Dependencies: {}
     Info_124:
       Name: atlas_uichapterselect
+      Dependencies: {}
+    Info_125:
+      Name: pvp_duel_arena
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_126:
+      Name: atlas_pvpmenu
+      Dependencies: {}
+    Info_127:
+      Name: endless_tables
+      Dependencies: {}
+    Info_128:
+      Name: pvp_tables
       Dependencies: {}

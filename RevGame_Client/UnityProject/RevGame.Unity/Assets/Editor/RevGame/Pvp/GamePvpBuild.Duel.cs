@@ -91,6 +91,7 @@ namespace RevGame.Editor
                 {
                     throw new InvalidOperationException("决斗场景保存失败。");
                 }
+                DuelDelivery.SavePresentation(scene);
                 if (!scenes.Exists(entry => entry.path == DuelScenePath))
                 {
                     scenes.Add(new EditorBuildSettingsScene(DuelScenePath, true));
@@ -344,6 +345,7 @@ namespace RevGame.Editor
                 {
                     throw new InvalidOperationException("决斗角色序列帧保存失败。");
                 }
+                DuelDelivery.SavePresentation(duel);
                 return new { scene = DuelScenePath, actors = 2, posesPerActor = DuelPoses.Length };
             }
             finally

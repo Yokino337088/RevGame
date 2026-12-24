@@ -155,7 +155,7 @@ namespace RevGame.Editor
                 // 章节背景是独立 GPU 纹理（显式 _ChapterTex 采样），按需租约，不纳入 Sprite 图集预热。
                 // 第一章也归档进 ChapterBackground，但仍是 Sprite，必须保留图集；其余五章是独立采样的 Default 纹理。
                 .Where(p => AssetImporter.GetAtPath(p) is TextureImporter importer
-                    // 决斗场景直接持有序列帧与全 UV 擂台图，由场景打包；引用边界由 GameResourceUsage.Validate 检查。
+                    // 决斗场景直接持有序列帧与全 UV 擂台图，由决斗表现预制体隐式打包；引用边界由 GameResourceUsage.Validate 检查。
                     && !GameResourceUsage.IsDuelSceneArt(p)
                     // 激光是LineRenderer非Sprite采样纹理，保持完整0～1UV；禁止误归Sprite图集。
                     && !p.StartsWith("Assets/GameRes/HelperTextures/", StringComparison.Ordinal)
@@ -180,8 +180,10 @@ namespace RevGame.Editor
         /// <summary>新增入口底图和返回键沿用已有的公共图集，不改变大厅的预热列表。</summary>
         internal static void ConfigurePvpEntryAtlas()
         {
-            const string name = "UIBattle";
-            ConfigureAtlas(name, CollectTextures().Where(path => GroupFor(path) == name).ToList());
+            RefreshUsedAtlas("UIBattle");
+            RefreshUsedAtlas("PvpMenu");
+            WriteCatalog(RevGame.Generated.GameSpriteAtlases.Names.Concat(new[] { "PvpMenu" })
+                .Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal));
         }
 
         /// <summary>回放从菜单和决斗结算按需打开，四张图只进入档案图集。</summary>
@@ -215,7 +217,7 @@ namespace RevGame.Editor
         /// <summary>同步设置页与胜率条的图集，移除已由新输入框取代的独立鲸鱼图标。</summary>
         internal static void ConfigureAgentAtlases()
         {
-            RefreshUsedAtlas("UIBattle");
+            ConfigurePvpEntryAtlas();
             RefreshUsedAtlas("PvpAgent");
         }
 
@@ -362,8 +364,17 @@ namespace RevGame.Editor
                     return "UIProjectOpenSource";
                 }
                 // 对战按钮和战况牌沿用各自首屏已经预热的公共战斗图集。
-                if (path.StartsWith("Assets/GameRes/Art/UI/PvpMenu/", StringComparison.Ordinal) ||
-                    path.StartsWith("Assets/GameRes/Art/UI/BattleHud/", StringComparison.Ordinal))
+                if (path.StartsWith("Assets/GameRes/Art/UI/PvpMenu/", StringComparison.Ordinal))
+                {
+                    // 大厅匹配入口和远征备战共用六张切片，不能从首包反向依赖整套棋局。
+                    return Path.GetFileNameWithoutExtension(path) switch
+                    {
+                        "PvpMatchButton" or "Go_Btn_muted_356" or "Go_Btn_jade_270" or "Go_Btn_jade_270_Down"
+                            or "Go_Btn_ivory_356_Down" or "Go_Btn_ivory_356" => "UIBattle",
+                        _ => "PvpMenu"
+                    };
+                }
+                if (path.StartsWith("Assets/GameRes/Art/UI/BattleHud/", StringComparison.Ordinal))
                 {
                     return "UIBattle";
                 }

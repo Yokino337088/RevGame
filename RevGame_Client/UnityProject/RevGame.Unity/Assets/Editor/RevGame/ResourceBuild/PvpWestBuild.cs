@@ -11,7 +11,7 @@ namespace RevGame.Editor
     /// <summary>用评审通过的西欧魔幻切片重装四张对战菜单，保留原节点、脚本和交互绑定。</summary>
     public static class PvpWestBuild
     {
-        /// <summary>单独目录避免与其他玩法的切片同名，沿用首屏已有的 UIBattle 图集。</summary>
+        /// <summary>单独目录避免与其他玩法的切片同名，沿用首屏已有的 PvpMenu 图集。</summary>
         private const string Folder = "Assets/GameRes/Art/UI/PvpMenu/West";
         /// <summary>共用墨色。</summary>
         private static readonly Color Ink = new Color32(18, 63, 61, 255);
@@ -52,12 +52,12 @@ namespace RevGame.Editor
                     PrefabUtility.UnloadPrefabContents(root);
                 }
             }
-            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
             return new Result { count = cache.Count };
         }
 
         /// <summary>从批准的模型管理源稿导入透明控件，通过预制体显式依赖加入现有战斗图集。</summary>
-        [RevAutomationAction("game.pvp.library-art", Environment = "edit", Keys = new string[0], Description = "导入模型管理切片并更新 UIBattle")]
+        [RevAutomationAction("game.pvp.library-art", Environment = "edit", Keys = new string[0], Description = "导入模型管理切片并更新 PvpMenu")]
         public static object LibraryArt(RevAutomationRequest request)
         {
             const string prefab = "Assets/GameRes/UI/Panel/Pvp/Menu/PvpAgentSettingsPanel.prefab";
@@ -76,7 +76,7 @@ namespace RevGame.Editor
             var cache = new Dictionary<string, Sprite>();
             AttachLibraryArt(prefab, sources, cache, false);
             AttachLibraryArt("Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab", sources, cache, true);
-            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
             AssetDatabase.SaveAssets();
             return new Result { count = sources.Count };
         }
@@ -94,7 +94,7 @@ namespace RevGame.Editor
                 sources.Add("Model_" + key, file);
             }
             AttachLibraryArt("Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab", sources, new Dictionary<string, Sprite>(), true);
-            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
             AssetDatabase.SaveAssets();
             return new Result { count = sources.Count };
         }
@@ -112,7 +112,7 @@ namespace RevGame.Editor
                 sources.Add("Model_MatchResult_" + key, file);
             }
             AttachLibraryArt("Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab", sources, new Dictionary<string, Sprite>(), true);
-            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
             AssetDatabase.SaveAssets();
             return new Result { count = sources.Count };
         }

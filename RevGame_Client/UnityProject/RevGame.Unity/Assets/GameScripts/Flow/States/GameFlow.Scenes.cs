@@ -403,7 +403,21 @@ namespace RevGame.Flow
 #endif
                     if (enteringReplay)
                     {
-                        replayView = UnityEngine.Object.FindObjectOfType<RevGame.View.PvpDuelView>();
+                        // 回放从大厅和决斗结算均可进入，切场后重新装配一份显示实例。
+                        var arena = Application.isEditor ? null : LoadArena();
+                        try
+                        {
+                            while (arena != null && arena.Handle.IsLoading)
+                            {
+                                await RevTask.Yield();
+                                ThrowIfDisposed();
+                            }
+                            replayView = MountArena(ref arena);
+                        }
+                        finally
+                        {
+                            arena?.Dispose();
+                        }
                         if (replayView == null)
                         {
                             throw new InvalidOperationException("决斗回放场景缺少显示组件");

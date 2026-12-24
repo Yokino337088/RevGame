@@ -20,7 +20,7 @@ namespace RevGame.UI
         /// <summary>选阵页显示局内木牌与三枚主力棋子，打开前让底图和棋子的原图集都完成绑定。</summary>
         private static readonly string[] EndlessEntryAtlases = { "UIBattle", "UIMenus", "EndlessMenu", "PieceFrames" };
         /// <summary>围棋入口依赖的公共 UI 图集。</summary>
-        private static readonly string[] PvpEntryAtlases = { "UIBattle", "UIMenus" };
+        private static readonly string[] PvpEntryAtlases = { "UIBattle", "UIMenus", "PvpMenu" };
         /// <summary>退出确认把正式表情 13 放左侧。右半边排一行提示，两枚按钮与提示同心。</summary>
         internal static readonly GameMessageBoxLayout QuitLayout = new GameMessageBoxLayout(
             panelSize: new Vector2(1140f, 514f), confirmPosition: new Vector2(372f, -131f),

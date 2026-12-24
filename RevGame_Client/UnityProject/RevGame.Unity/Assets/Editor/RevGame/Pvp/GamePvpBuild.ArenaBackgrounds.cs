@@ -48,6 +48,7 @@ namespace RevGame.Editor
                 {
                     throw new InvalidOperationException("决斗场景背景保存失败。");
                 }
+                DuelDelivery.SavePresentation(duel);
             }
             finally
             {

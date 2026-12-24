@@ -1,0 +1,27 @@
+ManifestFileVersion: 0
+CRC: 3466624858
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: cfa5dea98c5f81376e1be44ef6b8e2c1
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 5ad585dd02dfb5016c0dad519eab8f49
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: cfa5dea98c5f81376e1be44ef6b8e2c1
+HashAppended: 0
+ClassTypes:
+- Class: 49
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Data/EndlessRule.txt
+- Assets/GameRes/Data/EndlessRoute.txt
+- Assets/GameRes/Data/EndlessBoss.txt
+- Assets/GameRes/Data/EndlessCombo.txt
+- Assets/GameRes/Data/EndlessMusic.txt
+- Assets/GameRes/Data/EndlessBossSkill.txt
+- Assets/GameRes/Data/EndlessBoon.txt
+- Assets/GameRes/Data/EndlessFormation.txt
+Dependencies: []

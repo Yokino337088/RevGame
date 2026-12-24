@@ -12,6 +12,16 @@ namespace RevGame.View
     /// <summary>独立决斗场景的表现消费者。屏幕刷新只读快照，插值和特效不会写回战斗世界。</summary>
     public sealed partial class PvpDuelView : MonoBehaviour
     {
+        /// <summary>玩家版的擂台、角色与特效由场景实例持有。</summary>
+        internal RevResLease ArenaLease;
+
+        /// <summary>卸载场景时归还专属资源。</summary>
+        private void OnDestroy()
+        {
+            ArenaLease?.Dispose();
+            ArenaLease = null;
+        }
+
         // 黑方角色图层，位置和镜像每次渲染时更新。
         public Image First;
         // 白方角色图层。场景配方在编辑器中绑定，运行时不重建。

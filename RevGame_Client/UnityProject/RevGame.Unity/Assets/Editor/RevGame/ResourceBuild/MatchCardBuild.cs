@@ -60,7 +60,7 @@ namespace RevGame.Editor
                 Style(root, "result/replayNext", true, 27);
                 Fit((RectTransform)root.Find("result/replayNext"), .515f, .32f, .945f, .435f);
             }
-            GameSpriteAtlasBuild.RefreshUsedAtlas("UIBattle");
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
             AssetDatabase.SaveAssets();
             return Preview(request);
         }
