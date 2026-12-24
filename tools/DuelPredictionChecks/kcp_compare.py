@@ -8,7 +8,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 # 往返毫秒、单向抖动幅度、时间格丢弃概率。
-PROFILES = dict(clean=(0, 0, 0), near=(50, 5, 0), medium=(150, 20, 1), far=(250, 40, 2),
+PROFILES = dict(steady300=(300, 0, 0), clean=(0, 0, 0), near=(50, 5, 0), medium=(150, 20, 1), far=(250, 40, 2),
                 high=(350, 80, 3), extreme=(500, 100, 5), asym=(400, 20, 0), single=(300, 40, 5),
                 burst=(150, 5, 0), spike=(150, 5, 0), outage=(150, 5, 0), limited=(150, 5, 0),
                 disk=(50, 5, 0))
@@ -117,6 +117,12 @@ async def run(folder, mode, profile):
             lines = output.read_text(errors="replace").splitlines()
             result = json.loads(next(x.split("LINK_PASS ", 1)[1] for x in lines if "LINK_PASS " in x))
             result.update(profile=profile, bytes=stats["bytes"], dropped=stats["dropped"])
+            # 单调时间由实际处理 RPC 的服务器记录。缺样本必须失败，避免把网络往返标成处理时间。
+            timings = sorted(int(row.split("LINK_SERVER_US ")[-1]) for row in trace.read_text(errors="replace").splitlines()
+                             if "LINK_SERVER_US " in row)
+            if len(timings) != result["requests"]:
+                raise RuntimeError(f"服务器与客户端计数不符 {len(timings)} / {result['requests']}")
+            result["serverP95"] = timings[(len(timings) * 95 + 99) // 100 - 1] / 1000
             print("KCP_RESULT", json.dumps(result), flush=True)
             return result
         except Exception:
