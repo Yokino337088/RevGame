@@ -134,6 +134,9 @@ jobs:
           dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
           # C# 回归出错时终止，候选 DLL 不会通过上传步骤。
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 用同一份候选内核验证两端在弱网下的逐帧一致性。
+          dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release -- --weak-network
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # 准备候选 DLL、构建记录及 Windows 回放证据。
           python -B tools/UnityCI/native_windows.py stage (Join-Path $env:RUNNER_TEMP 'revgame-native-candidate') $dll (Join-Path $build 'Release/RevGameCoreChecks.exe')
           # 用候选收集命令的实际退出码结束构建步骤。

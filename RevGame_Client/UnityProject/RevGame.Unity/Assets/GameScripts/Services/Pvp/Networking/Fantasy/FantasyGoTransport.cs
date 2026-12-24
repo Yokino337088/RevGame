@@ -56,7 +56,7 @@ namespace RevGame.Pvp.Networking
         private bool _disposed;
         // 当前连接是否有决斗请求在途，避免每次轮询并发发送同一输入。
         // 20Hz 采样允许少量 RPC 在途，消除一次往返才允许下一次采样的限制。
-        private const int DuelExchangeWindow = 8;
+        private const int DuelExchangeWindow = 16;
         // 仅统计当前连接的请求，重连时清零，旧回调不能扣新连接的额度。
         private int _duelInFlight;
         /// <summary>等待退出网络回调栈后再向业务层派发的异常原因。</summary>
@@ -311,7 +311,28 @@ namespace RevGame.Pvp.Networking
             StartRequest(4, null);
         }
 
-        /// <summary>主链预取为下一条输入和独立读链各保留一个在途名额。</summary>
+        /// <summary>实时输入请求的平滑往返时间，包含处理与持久化等待。</summary>
+        internal double ExchangeMs { get; private set; }
+        // 回调只绑定当前服务实例，异步消息不得跨连接转交。
+        internal Action<DuelReply, int, int> OnFrames;
+
+        // 复制消息池中的数据后交给同一连续窗口，不保留 Fantasy 对象。
+        internal void ReceiveFrames(Session session, G2C_DuelPush push)
+        {
+            var state = push.State;
+            if (session != _session || !Connected || state == null || state.DuelId != _roomId ||
+                state.Frames.Count < 1 || state.Frames.Count > 3)
+            {
+                return;
+            }
+            OnFrames?.Invoke(new DuelReply { id = state.DuelId, readyMask = state.ReadyMask, receivedSequence = push.Received,
+                afterFrame = state.AfterFrame, frames = state.Frames.ToArray(), result = state.Result,
+                finalHash = state.FinalHash, inputAckFrame = state.InputAckFrame, inputAckSequence = state.InputAckSequence,
+                pendingActionSequence = state.PendingActionSequence, pendingActionUntil = state.PendingActionUntil },
+                push.SealGapMs, push.DiskLag);
+        }
+
+        // 补读必须给实时操作留下额度。
         internal bool CanPrefetchDuel => Connected && _duelInFlight < DuelExchangeWindow - 2;
 
         /// <summary>决斗使用独立 RPC 窗口；围棋同步与心跳不能覆盖它的输入回执。</summary>
@@ -472,7 +493,7 @@ namespace RevGame.Pvp.Networking
                     return;
                 }
                 using var reply = await scene.Session.C2G_GoDuelRequest(_roomId + "|" + _readTicket,
-                    DuelAuthority.ReadRange, DuelAuthority.NetworkFingerprint, after, 0, 1, 0, 0);
+                    DuelAuthority.ReadRange, DuelAuthority.NetworkFingerprint, after, 0, 1, 0, 0, 0, 0, 0);
                 if (id == _candidateId && Connected && reply.ErrorCode == 0 && reply.DuelId == _roomId)
                 {
                     _continuousProbe = reply.Reason == "route-v1";
@@ -653,9 +674,11 @@ namespace RevGame.Pvp.Networking
             try
             {
                 var session = readEpoch.HasValue ? _reader : _session;
+                double sentAt = Time.realtimeSinceStartupAsDouble;
                 string route = readEpoch.HasValue ? _roomId + "|" + _readTicket : _roomId;
                 using var response = await session.C2G_GoDuelRequest(route, request.operation, request.fingerprint,
-                    request.afterFrame, request.inputFrame, request.input, request.hashFrame, request.hash);
+                    request.afterFrame, request.inputFrame, request.input, request.hashFrame, request.hash,
+                    request.motionStamp, request.buttonsA, request.buttonsB);
                 if (IsCurrent(generation) && (!readEpoch.HasValue || readEpoch == _readEpoch))
                 {
                     if (readEpoch.HasValue)
@@ -670,6 +693,11 @@ namespace RevGame.Pvp.Networking
                     else if (response.ErrorCode == 0)
                     {
                         _primaryAt = Time.realtimeSinceStartupAsDouble;
+                        if (request.motionStamp != 0)
+                        {
+                            double sample = (_primaryAt - sentAt) * 1000;
+                            ExchangeMs = ExchangeMs == 0 ? sample : ExchangeMs + (sample - ExchangeMs) / 8;
+                        }
                         _lastReply = Time.realtimeSinceStartup;
                         if ((request.operation == DuelAuthority.Ready || request.operation == DuelAuthority.Resume) && response.Reason?.Length == 64)
                         {

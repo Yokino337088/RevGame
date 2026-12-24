@@ -103,7 +103,7 @@ namespace Fantasy
 			return (G2C_GoDuelResponse)await session.Call(C2G_GoDuelRequest_request);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		public static async FTask<G2C_GoDuelResponse> C2G_GoDuelRequest(this Session session, string roomId, int operation, int fingerprint, int afterFrame, int inputFrame, int input, int hashFrame, int hash)
+		public static async FTask<G2C_GoDuelResponse> C2G_GoDuelRequest(this Session session, string roomId, int operation, int fingerprint, int afterFrame, int inputFrame, int input, int hashFrame, int hash, int motionStamp, long buttonsA, long buttonsB)
 		{
 			using var C2G_GoDuelRequest_request = Fantasy.C2G_GoDuelRequest.Create();
 			C2G_GoDuelRequest_request.RoomId = roomId;
@@ -114,7 +114,25 @@ namespace Fantasy
 			C2G_GoDuelRequest_request.Input = input;
 			C2G_GoDuelRequest_request.HashFrame = hashFrame;
 			C2G_GoDuelRequest_request.Hash = hash;
+			C2G_GoDuelRequest_request.MotionStamp = motionStamp;
+			C2G_GoDuelRequest_request.ButtonsA = buttonsA;
+			C2G_GoDuelRequest_request.ButtonsB = buttonsB;
 			return (G2C_GoDuelResponse)await session.Call(C2G_GoDuelRequest_request);
+		}
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static void G2C_DuelPush(this Session session, G2C_DuelPush G2C_DuelPush_message)
+		{
+			session.Send(G2C_DuelPush_message);
+		}
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static void G2C_DuelPush(this Session session, G2C_GoDuelResponse state, int sealGapMs, int diskLag, int received)
+		{
+			using var G2C_DuelPush_message = Fantasy.G2C_DuelPush.Create();
+			G2C_DuelPush_message.State = state;
+			G2C_DuelPush_message.SealGapMs = sealGapMs;
+			G2C_DuelPush_message.DiskLag = diskLag;
+			G2C_DuelPush_message.Received = received;
+			session.Send(G2C_DuelPush_message);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static void C2G_TestMessage(this Session session, C2G_TestMessage C2G_TestMessage_message)

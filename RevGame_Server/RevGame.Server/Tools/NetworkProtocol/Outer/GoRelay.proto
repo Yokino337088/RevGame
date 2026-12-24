@@ -127,6 +127,11 @@ message C2G_GoDuelRequest // IRequest,G2C_GoDuelResponse
     int32 HashFrame = 7;
     /// 同一逻辑帧的本地指纹。指纹本身允许为 0，以 HashFrame 判断是否上报。
     int32 Hash = 8;
+    /// 高位为方向采样序号，低两位为方向。
+    int32 MotionStamp = 9;
+    /// 两组各八个按钮字，高位结束标记保留空队列。
+    int64 ButtonsA = 10;
+    int64 ButtonsB = 11;
 }
 
 /// 权威决斗的连续帧响应。封帧回执仅归本次请求的认证席位。
@@ -176,4 +181,13 @@ message G2C_GoDuelResponse // IResponse
     int32 WhiteLoad = 22;
     /// 权威选角剩余时间，单位毫秒。
     int32 PrepRemainingMs = 23;
+}
+
+message G2C_DuelPush // IMessage
+{
+    G2C_GoDuelResponse State = 1;
+    int32 SealGapMs = 2;
+    int32 DiskLag = 3;
+    /// 已持久化的接收上界。只允许停止冗余，不能裁剪预测。
+    int32 Received = 4;
 }

@@ -15,6 +15,7 @@ namespace Fantasy
         public const uint C2G_GoSyncRequest = 268445462;
         public const uint C2G_TestMessage = 134227729;
         public const uint C2G_TestRequest = 268445463;
+        public const uint G2C_DuelPush = 134227731;
         public const uint G2C_GoCommandResponse = 402663185;
         public const uint G2C_GoDuelResponse = 402663192;
         public const uint G2C_GoHeartbeatResponse = 402663186;

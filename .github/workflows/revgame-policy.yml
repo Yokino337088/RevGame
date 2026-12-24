@@ -188,6 +188,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: 双端弱网帧同步（延迟、抖动、丢包、重复和短时断网）
+        run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release -- --weak-network
       - name: 原生决斗预测、输入和恢复
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
 

@@ -332,6 +332,7 @@ namespace RevGame.Pvp
             Status = resume ? "正在恢复服务器对局，原有棋谱与思考时间已保留…" : "正在连接匹配服务器…";
             var connection = new FantasyGoTransport();
             _server = connection;
+            connection.OnFrames = ReceiveDuelFrames;
             connection.StateReceived += (state, confirmsMembership) => ReceiveServer(connection, state, confirmsMembership);
             connection.Error += reason =>
             {

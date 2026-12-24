@@ -22,19 +22,54 @@ namespace RevGame.Pvp.Duel
         private int _received;
         // 提前发送的冷却时刻。每 100 毫秒至多一次，避免快速摇杆摆动占满网关配额。
         private long _edgeAfter;
+        // 按钮不占方向边沿的额度。每秒额外最多二十次，给补洞和对账留空间。
+        private long _buttonAfter;
+        // 以十毫秒为桶统计连续历史推进间隔，最后一桶合并长停顿。
+        private readonly int[] _gaps = new int[101];
+        // 样本数只包含连续历史前进的包。
+        private int _samples;
+
+        // 同一份直方图按需计算分位数，不在每帧排序。
+        internal int GapPercentile(int percentile)
+        {
+            int target = (_samples * percentile + 99) / 100;
+            for (int i = 0; i < _gaps.Length; i++)
+            {
+                target -= _gaps[i];
+                if (target <= 0)
+                {
+                    return i * 10;
+                }
+            }
+            return 1000;
+        }
+
+        // 只清统计，不改抖动滤波和补洞节奏。
+        internal void ResetSamples()
+        {
+            Array.Clear(_gaps, 0, _gaps.Length);
+            _samples = 0;
+        }
         // 实际被可靠通道接纳的提前输入数量。
         internal int EarlyInputs { get; private set; }
 
         /// <summary>方向变化、松手、跳跃或攻击可以提前。持续按住的方向仍按常规心跳续期。</summary>
         internal bool CanSendEarly(long now, int input)
         {
-            return now >= _edgeAfter && input != _direction;
+            return (input & ~3) != 0 ? now >= _buttonAfter : now >= _edgeAfter && input != _direction;
         }
 
         /// <summary>仅在通道接纳后开始冷却，背压时下一次轮询仍有机会。</summary>
-        internal void MarkEarly(long now)
+        internal void MarkEarly(long now, bool button = false)
         {
-            _edgeAfter = now + 2 * DuelConfig.FrameMs;
+            if (button)
+            {
+                _buttonAfter = now + DuelConfig.FrameMs;
+            }
+            else
+            {
+                _edgeAfter = now + 2 * DuelConfig.FrameMs;
+            }
             EarlyInputs++;
         }
 
@@ -94,6 +129,11 @@ namespace RevGame.Pvp.Duel
             if (_progressAt < 0 || contiguous > _received)
             {
                 int advance = contiguous - _received;
+                if (_received > 0 && advance > 0)
+                {
+                    _gaps[(int)Math.Min(100, Math.Max(0, now - _progressAt + 9) / 10)]++;
+                    _samples++;
+                }
                 if (_received > 0 && advance > 0 && advance <= DuelPrediction.MaxLead)
                 {
                     // 以这批实际覆盖的逻辑时长为基准，截断离开前台等长停顿造成的异常值。
@@ -136,7 +176,7 @@ namespace RevGame.Pvp.Duel
             if (request.operation == DuelAuthority.Input || request.operation > DuelAuthority.RangeInputBase)
             {
                 _sentAt = now;
-                _direction = request.input & 3;
+                _direction = (request.motionStamp != 0 ? request.motionStamp : request.input) & 3;
             }
             if (requestsRepair)
             {

@@ -1160,6 +1160,9 @@ namespace Fantasy
             Input = default;
             HashFrame = default;
             Hash = default;
+            MotionStamp = default;
+            ButtonsA = default;
+            ButtonsB = default;
             MessageObjectPool<C2G_GoDuelRequest>.Return(this);
         }
 
@@ -1177,6 +1180,9 @@ namespace Fantasy
             other.Input = Input;
             other.HashFrame = HashFrame;
             other.Hash = Hash;
+            other.MotionStamp = MotionStamp;
+            other.ButtonsA = ButtonsA;
+            other.ButtonsB = ButtonsB;
 
         }
 
@@ -1229,6 +1235,18 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(8)]
         public int Hash { get; set; }
+        /// <summary>
+        /// 高位为方向采样序号，低两位为方向。
+        /// </summary>
+        [ProtoMember(9)]
+        public int MotionStamp { get; set; }
+        /// <summary>
+        /// 两组各八个按钮字，高位结束标记保留空队列。
+        /// </summary>
+        [ProtoMember(10)]
+        public long ButtonsA { get; set; }
+        [ProtoMember(11)]
+        public long ButtonsB { get; set; }
     }
     /// <summary>
     /// 权威决斗的连续帧响应。封帧回执仅归本次请求的认证席位。
@@ -1442,6 +1460,86 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(23)]
         public int PrepRemainingMs { get; set; }
+    }
+    [Serializable]
+    [ProtoContract]
+    public partial class G2C_DuelPush : AMessage, IMessage
+    {
+        public static G2C_DuelPush Create(bool autoReturn = true)
+        {
+            var g2C_DuelPush = MessageObjectPool<G2C_DuelPush>.Rent();
+            g2C_DuelPush.AutoReturn = autoReturn;
+
+            if (!autoReturn)
+            {
+                g2C_DuelPush.SetIsPool(false);
+            }
+
+            return g2C_DuelPush;
+        }
+
+        public void Return()
+        {
+            if (!AutoReturn)
+            {
+                SetIsPool(true);
+                AutoReturn = true;
+            }
+            else if (!IsPool())
+            {
+                return;
+            }
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (!IsPool())
+            {
+                return;
+            }
+            if (State != null)
+            {
+                State.Dispose();
+                State = null;
+            }
+            SealGapMs = default;
+            DiskLag = default;
+            Received = default;
+            MessageObjectPool<G2C_DuelPush>.Return(this);
+        }
+
+        public void CopyTo(ref G2C_DuelPush other)
+        {
+            if (other == null)
+            {
+                other = Create(false);
+            }
+            other.State = State?.DeepCopy();
+            other.SealGapMs = SealGapMs;
+            other.DiskLag = DiskLag;
+            other.Received = Received;
+
+        }
+
+        public G2C_DuelPush DeepCopy()
+        {
+            var other = Create(false);
+            CopyTo(ref other);
+            return other;
+        }
+        public uint OpCode() { return OuterOpcode.G2C_DuelPush; }
+        [ProtoMember(1)]
+        public G2C_GoDuelResponse State { get; set; }
+        [ProtoMember(2)]
+        public int SealGapMs { get; set; }
+        [ProtoMember(3)]
+        public int DiskLag { get; set; }
+        /// <summary>
+        /// 已持久化的接收上界。只允许停止冗余，不能裁剪预测。
+        /// </summary>
+        [ProtoMember(4)]
+        public int Received { get; set; }
     }
     [Serializable]
     [ProtoContract]

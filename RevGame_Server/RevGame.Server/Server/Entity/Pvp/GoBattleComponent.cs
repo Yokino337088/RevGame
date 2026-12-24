@@ -25,6 +25,12 @@ public sealed class GoBattleDuel : Entity
 {
     /// <summary>本房唯一原生实例及封帧历史，由销毁系统统一释放。</summary>
     public DuelAuthority Authority = null!;
+    // 由受信任的内网请求登记推送目的地。
+    public long PushGate;
+    // 单调时钟只用于统计，不进入原生模拟。
+    public long LastSealAt;
+    // 已封口未落盘的两席快照，受日志最大积压帧数约束。
+    public readonly Queue<(long Revision, B2G_DuelPush Message)> Pushes = new();
     /// <summary>各席最近收到的 Gate 连接代际，用于拒绝迟到的旧连接输入。</summary>
     public readonly long[] SeatEpochs = new long[2];
     /// <summary>原生执行失败后停止推进，关房时仍需清理本局资源。</summary>

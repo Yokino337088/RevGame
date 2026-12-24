@@ -18,6 +18,12 @@ namespace RevGame.Pvp.Duel
         public int inputFrame;
         // 输入操作携带单席六位意图或最多五个连续六位字，其他操作沿用各自参数。
         public int input;
+        // 移动独立编号，按钮重试不能倒退方向。
+        public int motionStamp;
+        // 较早的八个未确认按钮。
+        public long buttonsA;
+        // 后续八个未确认按钮。
+        public long buttonsB;
         // 附带的已执行样本帧号。0 表示本次不对账。
         public int hashFrame;
         // 样本帧的完整原生世界指纹。指纹本身可以为 0。
@@ -53,6 +59,8 @@ namespace RevGame.Pvp.Duel
         public int inputAckFrame;
         // 回执帧已处理到的本席序号。方向和跳跃可退出预测重演，等待恢复期的招式见下两项。
         public int inputAckSequence;
+        // 仅实时主动帧提供本席已接收的按钮上界。
+        public int receivedSequence;
         // 回执帧之后仍在等恢复期结束的招式序号。0 表示没有等待的招式。
         public int pendingActionSequence;
         // 上述招式最后可进入的权威帧，包含本帧。由权威确定，回滚重演不能延长它。
@@ -100,7 +108,7 @@ namespace RevGame.Pvp.Duel
         /// <summary>准备阶段中止的统一取值，在本模块内复用。</summary>
         public const int PrepAbort = 9;
         /// <summary>包含准备屏障和第 50 手授权规则的联机版本，避免不同授权规则的客户端互相开启决斗。</summary>
-        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x77000000 ^ DuelConfig.PickDurationMs;
+        public const int NetworkFingerprint = DuelConfig.Fingerprint ^ 0x78000000 ^ DuelConfig.PickDurationMs;
         // 只读补段用 input 表示请求长度，起点为 afterFrame 加一，不占用输入序号。
         public const int ReadRange = 10;
         // 同一进程恢复。afterFrame 和 hash 证明执行边界，input 与 inputFrame 是确认和发送序号。
@@ -377,14 +385,14 @@ namespace RevGame.Pvp.Duel
             }
             else if (operation == Input && _readyMask == 3 && Snapshot.Result == 0)
             {
-                if ((!_networked && !DuelCorePipe.ValidInput(request.input)) || request.inputFrame < 1 ||
+                if ((!_networked && !DuelCorePipe.ValidInput(request.input)) || request.inputFrame < (_networked && request.motionStamp > 0 ? 0 : 1) ||
                     (!_networked && request.inputFrame > Frame + 1))
                 {
                     return new DuelReply { error = "决斗输入帧不在接收窗口。" };
                 }
                 if (_networked)
                 {
-                    if (!_ordered[seat].Offer(ref _networkInputs[seat], request.inputFrame, request.input, Frame))
+                    if (!_ordered[seat].Accept(ref _networkInputs[seat], request, Frame))
                     {
                         return new DuelReply { id = Id, error = "决斗输入不连续或重发内容冲突。" };
                     }
@@ -425,6 +433,22 @@ namespace RevGame.Pvp.Duel
                 hashAckFrame = request.hashFrame, hashMatchedFrame = announce,
                 inputAckFrame = includesReceipt ? Frame : 0, inputAckSequence = receipt.Sequence,
                 pendingActionSequence = receipt.ActionSequence, pendingActionUntil = receipt.ActionUntil, preparation = draft };
+        }
+
+        // 推送只复制最近三帧及本席同帧确认。缺口由原有历史读取修复。
+        public DuelReply PushTail(int seat)
+        {
+            int start = Math.Max(0, Frame - 3);
+            var tail = new int[Frame - start];
+            for (int i = 0; i < tail.Length; i++)
+            {
+                tail[i] = _frames[start + i].Packed;
+            }
+            var receipt = _sealedInputs[seat];
+            return new DuelReply { id = Id, readyMask = _readyMask, afterFrame = start, frames = tail,
+                result = Snapshot.Result, finalHash = Snapshot.Result == 0 ? 0 : Snapshot.Hash,
+                inputAckFrame = Frame, inputAckSequence = receipt.Sequence, receivedSequence = _ordered[seat].Received, pendingActionSequence = receipt.ActionSequence,
+                pendingActionUntil = receipt.ActionUntil };
         }
 
         // 锁角后才确定真实角色规则。替换只发生在第 0 帧，不影响已有帧或录像。
@@ -473,6 +497,7 @@ namespace RevGame.Pvp.Duel
             if ((_readyMask & (1 << seat)) != 0)
             {
                 _resumeInputs[seat] = _sealedInputs[seat];
+                _ordered[seat].ResetMotion();
                 _frozen[seat] = _ordered[seat];
                 // 断线期间不能让旧方向持续跑动。已确认但仍待释放的招式保留原到期帧。
                 _resumeInputs[seat].RestoreDirection(0, Frame);

@@ -5,10 +5,29 @@ namespace RevGame.Pvp.Duel
     // 每局本机一个预测副本，由 PvP 服务在 Unity 主线程持有。完整检查点只从已确认副本流向这个沙盒。
     internal sealed class DuelPrediction : IDisposable
     {
-        // 50 毫秒步长下最多提前四帧。远端长期静默时不能让本机角色无限向前跑。
-        internal const int MaxLead = 4;
+        // 50 毫秒步长下最多提前十帧。远端长期静默时不能让本机角色无限向前跑。
+        internal const int MaxLead = 10;
+        // 默认四帧；在锚点推进时依据实测更新。
+        private int _lead = 4;
+        // 当前沙盒有效路径长度，避免读取旧尾部。
+        private int _built;
+        // 仅返回本机可撤销的动作姿态。
+        internal int PreviewAction { get; private set; }
+        // 到达有限路径尾部时只等待权威推进。
+        internal bool Exhausted => _cursor >= _anchor.Frame + _lead;
+
+        // 缩窗不能倒播已画出的轨迹，随新锚点自然收敛。
+        internal void SetLead(int lead)
+        {
+            int next = Math.Min(MaxLead, Math.Max(1, Math.Max(lead, (int)Math.Ceiling(_cursor) - _anchor.Frame)));
+            if (next != _lead)
+            {
+                _lead = next;
+                _dirty = true;
+            }
+        }
         // 日志上限高于可靠 RPC 在途窗口，覆盖暂时积压的输入。溢出时等待权威确认后再打开预测。
-        private const int Capacity = 24;
+        private const int Capacity = 32;
         // 输入日志与最近一次预测轨迹由本实例复用，不为每个渲染帧申请数组。
         private readonly PendingInput[] _pending = new PendingInput[Capacity];
         // 第 0 个槽是已确认锚点，其余是同一原生算法试算出的未来帧。
@@ -106,7 +125,7 @@ namespace RevGame.Pvp.Duel
             }
 
             int previousIndex = confirmed.Frame - _pathStart;
-            if (_pathStart >= 0 && previousIndex > 0 && previousIndex <= MaxLead)
+            if (_pathStart >= 0 && previousIndex > 0 && previousIndex <= _built)
             {
                 DuelSnapshot predicted = _path[previousIndex];
                 if (predicted.Hash != confirmed.Hash)
@@ -159,7 +178,7 @@ namespace RevGame.Pvp.Duel
             {
                 return false;
             }
-            int limit = _anchor.Frame + MaxLead;
+            int limit = _anchor.Frame + _lead;
             _cursor = Math.Min(limit, Math.Max(_anchor.Frame + 1, _cursor + Math.Max(0, deltaSeconds) * 1000.0 / DuelConfig.FrameMs));
             if (preview != _preview)
             {
@@ -174,9 +193,10 @@ namespace RevGame.Pvp.Duel
             }
             int index = (int)_cursor - _pathStart;
             DuelSnapshot from = _path[index];
-            DuelSnapshot to = _path[Math.Min(index + 1, MaxLead)];
+            PreviewAction = _black ? from.FirstAction : from.SecondAction;
+            DuelSnapshot to = _path[Math.Min(index + 1, _lead)];
             float blend = (float)(_cursor - Math.Floor(_cursor));
-            int movement = index == MaxLead
+            int movement = index == _lead
                 ? LocalX(from).CompareTo(LocalX(_path[index - 1]))
                 : LocalX(to).CompareTo(LocalX(from));
             motion = new DuelPredictedMotion(
@@ -197,14 +217,14 @@ namespace RevGame.Pvp.Duel
             _path[0] = _anchor;
             DuelInputMailbox local = _confirmedMailbox;
             int pendingIndex = 0;
-            int limit = _anchor.Frame + MaxLead;
+            int limit = _anchor.Frame + _lead;
             // 预览排在已送意图之后。最迟只在预测窗最后一帧试算，绝不占用权威时钟。
             int previewFrame = Math.Max(_anchor.Frame + 1, Math.Min(limit, _previewFrame));
             if (_count > 0)
             {
                 previewFrame = Math.Max(previewFrame, Math.Min(limit, _pending[_count - 1].Frame));
             }
-            for (int step = 1; step <= MaxLead; step++)
+            for (int step = 1; step <= _lead; step++)
             {
                 int frame = _anchor.Frame + step;
                 // 与权威的逐步消费顺序一致，不能在一次重演中用后一个招式覆盖前一个。
@@ -229,11 +249,16 @@ namespace RevGame.Pvp.Duel
                     local.Stage(int.MaxValue, _preview, frame - 1);
                 }
                 // 对手只猜方向，两席六位字按真实封帧顺序进入同一个 C++ 入口。
+                if (frame >= _previewFrame && _preview >= 0)
+                {
+                    local.RestoreDirection(_preview & 3, frame - 1);
+                }
                 int own = local.Take(_sandbox.Snapshot, _black);
                 int packed = _black ? own | (_otherDirection << DuelCorePipe.InputBits) : _otherDirection | (own << DuelCorePipe.InputBits);
                 _sandbox.Append(frame, packed);
                 _path[step] = _sandbox.Snapshot;
             }
+            _built = _lead;
             _dirty = false;
         }
 

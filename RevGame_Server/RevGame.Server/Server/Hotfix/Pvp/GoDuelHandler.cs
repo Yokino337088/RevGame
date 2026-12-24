@@ -57,7 +57,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             return;
         }
         int seat = side - 1;
-        if (room.DuelRequestsInFlight[seat] >= 8)
+        if (room.DuelRequestsInFlight[seat] >= 16)
         {
             response.ErrorCode = 30;
             response.Reason = "决斗请求过多。";
@@ -87,6 +87,10 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             route.AfterFrame = request.AfterFrame;
             route.InputFrame = request.InputFrame;
             route.Input = request.Input;
+            route.MotionStamp = request.MotionStamp;
+            route.ButtonsA = request.ButtonsA;
+            route.ButtonsB = request.ButtonsB;
+            route.GateAddress = lobby.Scene.Address;
             route.HashFrame = request.HashFrame;
             route.Hash = request.Hash;
             using var answer = await lobby.Scene.Call(worker, route);
@@ -256,5 +260,27 @@ internal static class GoDuelRoomRules
         message.Side = player.Side;
         message.SeatEpoch = ++room.DuelSeatEpochs[player.Side - 1];
         room.Scene.Send(room.WorkerAddress, message);
+    }
+}
+
+/// <summary>仅向仍持有该代席位的连接投递已落盘的权威帧。</summary>
+public sealed class B2G_DuelPushHandler : Address<Scene, B2G_DuelPush>
+{
+    // 座位换代和房间销毁都会让途中推送失效。
+    protected override async FTask Run(Scene scene, B2G_DuelPush message)
+    {
+        await FTask.CompletedTask;
+        var lobby = scene.GetComponent<GoLobbyComponent>();
+        int seat = message.Side - 1;
+        if (lobby == null || seat is < 0 or > 1 || !lobby.Rooms.TryGetValue(message.RoomId, out var room) ||
+            room.WorkerReleased || room.DuelId != message.Payload.State.DuelId || room.DuelSeatEpochs[seat] != message.SeatEpoch)
+        {
+            return;
+        }
+        var player = seat == 0 ? room.Black : room.White;
+        if (player?.Connection is { IsDisposed: false } connection && lobby.Player(connection) == player && player.Room == room)
+        {
+            connection.Send(message.Payload);
+        }
     }
 }

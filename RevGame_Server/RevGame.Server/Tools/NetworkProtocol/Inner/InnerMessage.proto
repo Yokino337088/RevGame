@@ -67,6 +67,12 @@ message G2B_GoDuelRequest // IAddressRequest,B2G_GoDuelResponse
     int32 Input = 8;
     int32 HashFrame = 9;
     int32 Hash = 10;
+    /// 高位为方向采样序号，低两位为方向。
+    int32 MotionStamp = 11;
+    /// 两组各八个按钮字，高位结束标记保留空队列。
+    int64 ButtonsA = 12;
+    int64 ButtonsB = 13;
+    int64 GateAddress = 14;
 }
 
 message B2G_GoDuelResponse // IAddressResponse
@@ -91,3 +97,11 @@ message B2G_GoBattleReadyResponse // IAddressResponse
 {
 }
 
+
+message B2G_DuelPush // IAddressMessage
+{
+    string RoomId = 1;
+    int32 Side = 2;
+    int64 SeatEpoch = 3;
+    G2C_DuelPush Payload = 4;
+}

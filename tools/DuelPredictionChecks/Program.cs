@@ -6,8 +6,19 @@ using RevGame.Pvp.Duel;
 internal static class Program
 {
     // 整帧确认前后的位移差、隐藏状态恢复与回执边界都要通过，任意失败使进程非零退出。
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--weak-network")
+        {
+            CheckWideButtons();
+            CheckLocalStartup();
+            foreach (var profile in new[] { (50, 5, 0, 0), (150, 20, 1, 0), (250, 40, 2, 0),
+                (350, 80, 3, 0), (500, 100, 5, 0), (250, 40, 2, 1000), (250, 40, 2, 2000), (250, 40, 2, 3000) })
+            {
+                CheckWeakNetwork(profile.Item1, profile.Item2, profile.Item3, profile.Item4);
+            }
+            return;
+        }
         CheckGroupedDurability();
         CheckServerJournal();
         CheckSnapshotRecovery(12000);
@@ -296,8 +307,8 @@ internal static class Program
         Check(meta.inputAckSequence == 1 && meta.pendingActionSequence == 2 &&
             meta.preparation.phase == DuelPrepPhase.Released, "冷启动不能把收到当成封口");
         var fresh = new DuelInputStream();
-        fresh.Restore(meta.inputAckSequence, meta.pendingActionSequence, new[] { 0, 1, 2, 3, 0 },
-            new[] { 0, 32, 4, 8, 0 }, new long[] { 0, 10, 20, 30, 0 }, 5000, 0);
+        fresh.Restore(meta.inputAckSequence, meta.pendingActionSequence, new int[16] { 0, 1, 2, 3, 0,0,0,0,0,0,0,0,0,0,0,0 },
+            new int[16] { 0, 32, 4, 8, 0,0,0,0,0,0,0,0,0,0,0,0 }, new long[16] { 0, 10, 20, 30, 0,0,0,0,0,0,0,0,0,0,0,0 }, 5000, 0);
         Check(fresh.Last == 2 && fresh.Pending == 1, "已收攻击保序，过期未送招式不能重放");
         using var core = new DuelCorePipe(id, meta.preparation.black, meta.preparation.white);
         for (int i = 0; i < 3; i++)
@@ -403,7 +414,7 @@ internal static class Program
         // 队列背压不提交，尝试两次仍然是同一序号。
         sender.Prepare(request, sender.Peek(3), 3);
         Check(request.inputFrame == 1 && sender.Count == 3 && sender.Last == 0, "上行失败保留队首");
-        for (int i = 1; i <= DuelInputStream.Width; i++)
+        for (int i = 1; i <= DuelInputStream.LegacyWidth; i++)
         {
             int input = sender.Peek(i + 3);
             sender.Prepare(request, input, i + 3);
@@ -806,7 +817,7 @@ internal static class Program
         ReadyBoth(authority);
         authority.AdvanceNetwork(50);
         Apply(replica, prediction, Exchange(authority, 1, DuelAuthority.Read, 50));
-        const int queued = 30;
+        const int queued = 40;
         for (int sequence = 1; sequence <= queued; sequence++)
         {
             prediction.RecordSent(sequence, 2);
@@ -1048,6 +1059,190 @@ internal static class Program
         }, now);
         Check(string.IsNullOrEmpty(reply.error), "权威拒绝了验收请求：" + reply.error);
         return reply;
+    }
+
+    // 预测可以立刻给出起手，不能在权威确认以前改动对手血量或本机动作。
+    private static void CheckLocalStartup()
+    {
+        const string id = "weak-preview";
+        using var authority = new DuelAuthority(id);
+        using var core = new DuelCorePipe(id);
+        using var prediction = new DuelPrediction(id, true);
+        ReadyBoth(authority);
+        authority.AdvanceNetwork(50);
+        Apply(core, prediction, authority.PushTail(0));
+        int hash = core.Snapshot.Hash;
+        prediction.SetLead(10);
+        Check(prediction.TrySample(4, 0, out _) && prediction.PreviewAction == 1 &&
+            core.Snapshot.FirstAction == 0 && core.Snapshot.Hash == hash, "起手预演污染权威状态");
+        prediction.TrySample(0, 1, out _);
+        Check(prediction.Exhausted && core.Snapshot.Hash == hash, "停止收包时不能无限预测");
+        prediction.PauseMotion();
+        Check(!prediction.TrySample(0, 0, out _), "停机后仍在显示过期预测");
+    }
+
+    // 末包单独到达时必须能重建两个半窗，满窗松手不等待按钮确认。
+    private static void CheckWideButtons()
+    {
+        var sender = new DuelInputStream();
+        var receiver = new DuelOrderedInputs();
+        var box = new DuelInputMailbox();
+        var request = new DuelRequest();
+        for (int i = 0; i < 16; i++)
+        {
+            sender.Push(DuelCorePipe.Jump, i);
+            sender.PrepareLive(request, DuelCorePipe.Jump | 2, i);
+            Check(sender.Commit(request.inputFrame, DuelCorePipe.Jump, i), "按钮入窗失败");
+        }
+        var stop = new DuelRequest();
+        sender.Push(4, 17);
+        sender.PrepareLive(stop, 4, 17);
+        Check(receiver.Accept(ref box, stop, 0) && receiver.Accept(ref box, request, 0) &&
+            receiver.Received == 16 && sender.Count == 1 && sender.FullCount == 1, "满窗冗余或方向乱序错误");
+        for (int i = 0; i < 16; i++)
+        {
+            int word = receiver.Take(ref box, new DuelSnapshot { Frame = i }, true);
+            Check(word == DuelCorePipe.Jump && box.Sequence == i + 1, "按钮重复、漏序或方向回退");
+        }
+        Check(receiver.Take(ref box, new DuelSnapshot { Frame = 16 }, true) == 0, "重复包多执行一次跳跃");
+        sender.ObserveReceipt(16);
+        sender.PrepareLive(stop, sender.Peek(799), 799);
+        Check(stop.buttonsA == 1 && stop.buttonsB == 1 && sender.Pending == 16 &&
+            receiver.Accept(ref box, stop, 17), "已接收只停冗余，不能替代封帧确认");
+        sender.Confirm(16, 800);
+        sender.PrepareLive(stop, sender.Peek(800), 800);
+        Check(stop.inputFrame == 17 && sender.Commit(17, 4, 800), "满窗后的操作未释放");
+    }
+
+    // 可复现的虚拟时钟按双向延迟投递生产请求、回包与主动帧。断网期间服务端继续封帧。
+    private static void CheckWeakNetwork(int rtt, int jitter, int loss, int outage)
+    {
+        string id = $"weak-{rtt}-{outage}";
+        using var authority = new DuelAuthority(id);
+        ReadyBoth(authority);
+        using var black = new DuelCorePipe(id);
+        using var white = new DuelCorePipe(id);
+        using var first = new DuelPrediction(id, true);
+        using var second = new DuelPrediction(id, false);
+        var cores = new[] { black, white };
+        var predictions = new[] { first, second };
+        var inputs = new[] { new DuelInputStream(), new DuelInputStream() };
+        var windows = new[] { new DuelFrameWindow(), new DuelFrameWindow() };
+        var logs = new[] { new List<DuelReplayFrame>(), new List<DuelReplayFrame>() };
+        var hashes = new List<int> { authority.Snapshot.Hash };
+        var jumpCounts = new int[2];
+        var up = new PriorityQueue<(int Seat, DuelRequest Packet), int>();
+        var down = new PriorityQueue<(int Seat, DuelReply Packet), int>();
+        var rng = new Random(rtt + outage);
+        int now = 0;
+        // 两个方向分别抽样，丢包不会为权威端伪造空输入。
+        int Arrival()
+        {
+            return now + Math.Max(1, rtt / 2 + rng.Next(-jitter, jitter + 1));
+        }
+        // 同一批次偶尔重复投递，覆盖旧回执迟到。
+        void Deliver(int seat, DuelReply packet)
+        {
+            if (now < 2000 + outage && now >= 2000 || rng.Next(100) < loss)
+            {
+                return;
+            }
+            down.Enqueue((seat, packet), Arrival());
+            if (rng.Next(10) == 0)
+            {
+                down.Enqueue((seat, packet), Arrival() + 80);
+            }
+        }
+        // 只按连续帧消费，每次提交立即与同号权威 Hash 比较。
+        void Consume(int seat, DuelReply packet)
+        {
+            inputs[seat].ObserveReceipt(packet.receivedSequence);
+            var log = logs[seat];
+            var window = windows[seat];
+            var core = cores[seat];
+            window.Offer(packet, log.Count, log);
+            while (window.TryPeek(log.Count, out int packed))
+            {
+                core.Append(log.Count + 1, packed);
+                log.Add(new DuelReplayFrame(packed, core.Snapshot));
+                if (((packed >> (seat * DuelCorePipe.InputBits)) & DuelCorePipe.Jump) != 0)
+                {
+                    jumpCounts[seat]++;
+                }
+                Check(core.Snapshot.Hash == hashes[log.Count], $"{id} 席位{seat} 第{log.Count}帧分歧");
+                var receipt = window.Commit(log.Count);
+                if (receipt != null && receipt.inputAckFrame == log.Count)
+                {
+                    inputs[seat].Confirm(receipt.inputAckSequence, now);
+                    predictions[seat].Rebase(core, receipt, packed);
+                }
+            }
+        }
+        for (now = 0; now <= 12000; now += 5)
+        {
+            bool offline = now >= 2000 && now < 2000 + outage;
+            if (now % 50 == 0 && now < 10000)
+            {
+                for (int seat = 0; seat < 2; seat++)
+                {
+                    var sender = inputs[seat];
+                    if (now < 8000 && now % 400 == seat * 50)
+                    {
+                        sender.Push(now % 800 < 100 ? DuelCorePipe.Jump : 4, now);
+                    }
+                    var request = new DuelRequest { operation = DuelAuthority.Input,
+                        fingerprint = DuelAuthority.NetworkFingerprint, afterFrame = logs[seat].Count };
+                    int button = sender.Peek(now);
+                    int direction = (now / 500 + seat) % 3;
+                    sender.PrepareLive(request, button | direction, now);
+                    if (sender.Commit(request.inputFrame, button, now))
+                    {
+                        predictions[seat].RecordSent(request.inputFrame, button);
+                    }
+                    if (!offline && rng.Next(100) >= loss)
+                    {
+                        up.Enqueue((seat, request), Arrival());
+                    }
+                    predictions[seat].SetLead(Math.Clamp(rtt / 50 + 1, 3, 10));
+                    predictions[seat].TrySample(direction, .05f, out _);
+                }
+            }
+            while (up.TryPeek(out _, out int arrival) && arrival <= now)
+            {
+                var item = up.Dequeue();
+                if (!offline)
+                {
+                    var reply = authority.Exchange(item.Seat + 1, item.Packet, now);
+                    Check(string.IsNullOrEmpty(reply.error), id + reply.error);
+                    Deliver(item.Seat, reply);
+                }
+            }
+            if (now > 0 && now <= 10500 && now % 50 == 0)
+            {
+                authority.AdvanceNetwork(now);
+                Check(authority.Frame == hashes.Count, "服务端封帧停滞");
+                hashes.Add(authority.Snapshot.Hash);
+                Deliver(0, authority.PushTail(0));
+                Deliver(1, authority.PushTail(1));
+            }
+            while (down.TryPeek(out _, out int due) && due <= now)
+            {
+                var item = down.Dequeue();
+                if (!offline)
+                {
+                    Consume(item.Seat, item.Packet);
+                }
+            }
+        }
+        for (int seat = 0; seat < 2; seat++)
+        {
+            // 每席发送十次跳跃。断网时过期允许跳过，但绝不能因重复包多跳。
+            Check(jumpCounts[seat] <= 10 && (outage != 0 || jumpCounts[seat] == 10), "跳跃漏发或重复执行");
+            Check(logs[seat].Count >= 190 && inputs[seat].Pending == 0, "正常网络恢复后仍有积压");
+            Consume(seat, Exchange(authority, seat + 1, DuelAuthority.Read, now, logs[seat].Count));
+            Check(logs[seat].Count == authority.Frame && cores[seat].Snapshot.Hash == authority.Snapshot.Hash, "最终补洞失败");
+        }
+        Console.WriteLine($"DUEL_WEAK_PASS RTT={rtt} jitter={jitter} loss={loss}% outage={outage} frames={authority.Frame}");
     }
 
     // 失败保留具体契约说明，方便从首个错误回溯到对应的时间与帧号。

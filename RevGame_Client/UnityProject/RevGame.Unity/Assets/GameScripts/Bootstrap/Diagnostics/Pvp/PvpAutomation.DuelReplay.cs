@@ -38,6 +38,39 @@ namespace RevGame.Pvp
                     bool shown = RevServices.GetRequired<StoryProgress>().IsIsolated && archive != null && archive.PreviewRowsForCheck();
                     return Result(shown, shown ? "已显示回放样例" : "请先准备隔离录像并打开回放档案");
                 }, owner: Owner);
+            // 决斗网络诊断，不写入权威世界。
+            RevRuntimeAutomation.Register("pvp.duel-net-stats", "决斗网络诊断", Empty, _ =>
+            {
+                var service = RevServices.GetRequired<PvpService>();
+                return Result(true, service.NetworkStats);
+            }, owner: Owner);
+            // 决斗预测统计，不写入权威世界。
+            RevRuntimeAutomation.Register("pvp.duel-net-prediction", "决斗预测统计", Empty, _ =>
+            {
+                var service = RevServices.GetRequired<PvpService>();
+                return Result(true, service.NetworkStats);
+            }, owner: Owner);
+            // 决斗网络面板开启，不写入权威世界。
+            RevRuntimeAutomation.Register("pvp.duel-net-show", "决斗网络面板开启", Empty, _ =>
+            {
+                var service = RevServices.GetRequired<PvpService>();
+                service.NetworkPanel = true;
+                return Result(true, service.NetworkStats);
+            }, owner: Owner);
+            // 决斗网络面板关闭，不写入权威世界。
+            RevRuntimeAutomation.Register("pvp.duel-net-hide", "决斗网络面板关闭", Empty, _ =>
+            {
+                var service = RevServices.GetRequired<PvpService>();
+                service.NetworkPanel = false;
+                return Result(true, service.NetworkStats);
+            }, owner: Owner);
+            // 决斗网络统计重置，不写入权威世界。
+            RevRuntimeAutomation.Register("pvp.duel-net-reset", "决斗网络统计重置", Empty, _ =>
+            {
+                var service = RevServices.GetRequired<PvpService>();
+                service.ResetNetworkStats();
+                return Result(true, service.NetworkStats);
+            }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-replay-state", "只读实际存档头、显示的列表行和播放到的已校验帧",
                 Empty, _ =>
                 {

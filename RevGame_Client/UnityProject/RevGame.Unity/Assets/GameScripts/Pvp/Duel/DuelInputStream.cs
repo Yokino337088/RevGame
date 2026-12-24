@@ -5,8 +5,66 @@ namespace RevGame.Pvp.Duel
     /// <summary>联机每席一个发送队列。按钮按采集顺序等待，新方向只在真正发包时采样。</summary>
     internal sealed class DuelInputStream
     {
-        // 五个六位字加一位结束标记仍是正整数，沿用现有传输字段。
-        internal const int Width = 5;
+        // 服务器模式每席保留十六个待封口按钮，方向不占用槽位。
+        internal const int Width = 16;
+        // 兼容单整数发送的局域网路径。
+        internal const int LegacyWidth = 5;
+        // 单调方向序号独立于按钮确认窗口。
+        private int _motion;
+        // 环形计时记录只用于诊断，不能参与战斗逻辑。
+        private readonly long[] _sentAt = new long[32];
+        // 最近一次累计确认中最晚发出的按钮耗时。
+        internal long AckMs { get; private set; }
+        // 首次发出时的按钮排队毫秒数。
+        internal long QueueMs { get; private set; }
+        // 统计按钮无法取得序号的次数。
+        internal int FullCount { get; private set; }
+
+        // 接收确认只减少重复上行，正式确认和历史释放仍以同号权威帧为准。
+        internal int ReceivedThrough { get; private set; }
+        // 收到较早的推送时不能倒退本席接收上界。
+        internal void ObserveReceipt(int received)
+        {
+            if (received > ReceivedThrough && received <= Last)
+            {
+                ReceivedThrough = received;
+            }
+        }
+
+        // 不重置发送时间，未确认的按钮仍能计算耗时。
+        internal void ResetStats()
+        {
+            FullCount = Dropped = 0;
+            AckMs = QueueMs = 0;
+        }
+
+        // 每个字只含按钮。零按钮时也能发方向，两个标记字支持重发完整未确认区间。
+        internal void PrepareLive(DuelRequest request, int input, long now)
+        {
+            bool add = (input & ~3) != 0 && Pending < Width;
+            if (!add && (input & ~3) != 0)
+            {
+                FullCount++;
+            }
+            request.motionStamp = (++_motion << 2) | (input & 3);
+            request.inputFrame = Last + (add ? 1 : 0);
+            request.buttonsA = request.buttonsB = 1;
+            int start = Math.Max(_acked, ReceivedThrough);
+            for (int i = request.inputFrame - start - 1; i >= 0; i--)
+            {
+                int id = start + 1 + i;
+                var saved = _sent[id % Width];
+                int word = id > Last ? input & ~3 : now > saved.Until ? Skip : saved.Input;
+                if (i < 8)
+                {
+                    request.buttonsA = (request.buttonsA << 6) | word;
+                }
+                else
+                {
+                    request.buttonsB = (request.buttonsB << 6) | word;
+                }
+            }
+        }
         // 非法方向和招式组合，专门表示此序号已过期，不允许送入原生内核。
         internal const int Skip = 63;
         // 一秒上限只管还未被权威接纳的按钮，不续期已接纳招式。
@@ -66,7 +124,7 @@ namespace RevGame.Pvp.Duel
         // 低位先放最新输入，向高位追溯到最早未确认序号。满窗时只重发，绝不覆盖。
         internal void Prepare(DuelRequest request, int input, long now)
         {
-            int add = Pending < Width ? 1 : 0;
+            int add = Pending < LegacyWidth ? 1 : 0;
             request.inputFrame = Last + add;
             int wire = 1;
             for (int i = 0; i < Pending; i++)
@@ -87,22 +145,29 @@ namespace RevGame.Pvp.Duel
             }
             bool button = (input & ~3) != 0;
             _sent[sequence % Width] = (input, button ? _queue[_head].Until : now + LifetimeMs);
+            _sentAt[sequence % _sentAt.Length] = now;
             Last = sequence;
             if (button)
             {
+                QueueMs = now + LifetimeMs - _queue[_head].Until;
                 Pop();
             }
             return true;
         }
 
         // 回执必须对应已经执行的末帧。旧回包不允许倒退，超前回执不能删掉待发输入。
-        internal void Confirm(int sequence)
+        internal void Confirm(int sequence, long now = 0)
         {
             if (sequence < 0 || sequence > Last)
             {
                 throw new InvalidOperationException("决斗输入确认超出本席发送范围。");
             }
-            _acked = Math.Max(_acked, sequence);
+            if (sequence > _acked)
+            {
+                AckMs = Math.Max(0, now - _sentAt[sequence % _sentAt.Length]);
+                _acked = sequence;
+                ObserveReceipt(sequence);
+            }
         }
 
         // 冷启动由服务器界定已经收到的范围。只补尚未收到且仍有效的按钮，方向不跨进程延续。
@@ -114,6 +179,7 @@ namespace RevGame.Pvp.Duel
                 throw new InvalidOperationException("决斗恢复输入边界无效。");
             }
             Last = _acked = confirmed;
+            ReceivedThrough = received;
             for (int i = 1; i <= Width && confirmed < int.MaxValue - i; i++)
             {
                 int id = confirmed + i;
@@ -154,6 +220,83 @@ namespace RevGame.Pvp.Duel
         {
             _received = sequence;
             _ordered = true;
+        }
+
+        // 最新方向只在收到更新时续期，不因旧按钮重发而反向。
+        private int _motionStamp;
+        // 用逻辑帧记录方向的有效期。
+        private int _motionFrame;
+
+        // 席位换代只保留未消费按钮，新连接从自己的方向序号开始。
+        internal void ResetMotion()
+        {
+            _motionStamp = _motionFrame = 0;
+        }
+
+        // 先验证完整按钮批次，再一次提交。重复和乱序包只补连续的新序号。
+        internal bool Accept(ref DuelInputMailbox mailbox, DuelRequest request, int frame)
+        {
+            if (request.motionStamp == 0)
+            {
+                return _motionStamp == 0 && Offer(ref mailbox, request.inputFrame, request.input, frame);
+            }
+            int last = request.inputFrame;
+            if ((!_ordered && mailbox.Sequence != 0) || request.motionStamp < 4 || (request.motionStamp & 3) == 3 || last < 0 || last == int.MaxValue ||
+                last - mailbox.Sequence > _words.Length || request.buttonsA < 1 || request.buttonsB < 1)
+            {
+                return false;
+            }
+            Span<int> batch = stackalloc int[DuelInputStream.Width];
+            int count = 0;
+            for (int half = 0; half < 2; half++)
+            {
+                long bits = half == 0 ? request.buttonsA : request.buttonsB;
+                if (half == 1 && count != 8 && bits != 1)
+                {
+                    return false;
+                }
+                while (bits > 1 && count < (half + 1) * 8)
+                {
+                    int word = (int)(bits & 63);
+                    if (word != DuelInputStream.Skip && (word == 0 || (word & 3) != 0 || !DuelCorePipe.ValidInput(word)))
+                    {
+                        return false;
+                    }
+                    batch[count++] = word;
+                    bits >>= 6;
+                }
+                if (bits != 1)
+                {
+                    return false;
+                }
+            }
+            int start = last - count;
+            if (start < 0 || start > _received)
+            {
+                return false;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                int id = start + i + 1;
+                int old = _words[id % _words.Length];
+                if (id > mailbox.Sequence && id <= _received && old != batch[i] &&
+                    old != DuelInputStream.Skip && batch[i] != DuelInputStream.Skip)
+                {
+                    return false;
+                }
+            }
+            for (int id = _received + 1; id <= last; id++)
+            {
+                _words[id % _words.Length] = batch[id - start - 1];
+            }
+            _ordered = true;
+            _received = Math.Max(last, _received);
+            if ((request.motionStamp >> 2) > (_motionStamp >> 2))
+            {
+                _motionStamp = request.motionStamp;
+                _motionFrame = frame;
+            }
+            return true;
         }
 
         // 检查整包后再落槽。旧工具的单字输入与新窗口在同一席不能混用。
@@ -229,6 +372,10 @@ namespace RevGame.Pvp.Duel
                     used = true;
                 }
                 mailbox.Stage(next, word, before.Frame);
+            }
+            if (_motionStamp != 0)
+            {
+                mailbox.RestoreDirection(_motionStamp & 3, _motionFrame);
             }
             return mailbox.Take(before, black);
         }

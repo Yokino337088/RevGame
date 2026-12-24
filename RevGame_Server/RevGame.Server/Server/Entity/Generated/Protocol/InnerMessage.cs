@@ -423,6 +423,10 @@ namespace Fantasy
             Input = default;
             HashFrame = default;
             Hash = default;
+            MotionStamp = default;
+            ButtonsA = default;
+            ButtonsB = default;
+            GateAddress = default;
             MessageObjectPool<G2B_GoDuelRequest>.Return(this);
         }
 
@@ -442,6 +446,10 @@ namespace Fantasy
             other.Input = Input;
             other.HashFrame = HashFrame;
             other.Hash = Hash;
+            other.MotionStamp = MotionStamp;
+            other.ButtonsA = ButtonsA;
+            other.ButtonsB = ButtonsB;
+            other.GateAddress = GateAddress;
 
         }
 
@@ -474,6 +482,20 @@ namespace Fantasy
         public int HashFrame { get; set; }
         [ProtoMember(10)]
         public int Hash { get; set; }
+        /// <summary>
+        /// 高位为方向采样序号，低两位为方向。
+        /// </summary>
+        [ProtoMember(11)]
+        public int MotionStamp { get; set; }
+        /// <summary>
+        /// 两组各八个按钮字，高位结束标记保留空队列。
+        /// </summary>
+        [ProtoMember(12)]
+        public long ButtonsA { get; set; }
+        [ProtoMember(13)]
+        public long ButtonsB { get; set; }
+        [ProtoMember(14)]
+        public long GateAddress { get; set; }
     }
     [Serializable]
     [ProtoContract]
@@ -716,5 +738,78 @@ namespace Fantasy
         public uint OpCode() { return InnerOpcode.B2G_GoBattleReadyResponse; }
         [ProtoMember(1)]
         public uint ErrorCode { get; set; }
+    }
+    [Serializable]
+    [ProtoContract]
+    public partial class B2G_DuelPush : AMessage, IAddressMessage
+    {
+        public static B2G_DuelPush Create(bool autoReturn = true)
+        {
+            var b2G_DuelPush = MessageObjectPool<B2G_DuelPush>.Rent();
+            b2G_DuelPush.AutoReturn = autoReturn;
+
+            if (!autoReturn)
+            {
+                b2G_DuelPush.SetIsPool(false);
+            }
+
+            return b2G_DuelPush;
+        }
+
+        public void Return()
+        {
+            if (!AutoReturn)
+            {
+                SetIsPool(true);
+                AutoReturn = true;
+            }
+            else if (!IsPool())
+            {
+                return;
+            }
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (!IsPool())
+            {
+                return;
+            }
+            RoomId = default;
+            Side = default;
+            SeatEpoch = default;
+            Payload = default;
+            MessageObjectPool<B2G_DuelPush>.Return(this);
+        }
+
+        public void CopyTo(ref B2G_DuelPush other)
+        {
+            if (other == null)
+            {
+                other = Create(false);
+            }
+            other.RoomId = RoomId;
+            other.Side = Side;
+            other.SeatEpoch = SeatEpoch;
+            other.Payload = Payload;
+
+        }
+
+        public B2G_DuelPush DeepCopy()
+        {
+            var other = Create(false);
+            CopyTo(ref other);
+            return other;
+        }
+        public uint OpCode() { return InnerOpcode.B2G_DuelPush; }
+        [ProtoMember(1)]
+        public string RoomId { get; set; }
+        [ProtoMember(2)]
+        public int Side { get; set; }
+        [ProtoMember(3)]
+        public long SeatEpoch { get; set; }
+        [ProtoMember(4)]
+        public G2C_DuelPush Payload { get; set; }
     }
 }

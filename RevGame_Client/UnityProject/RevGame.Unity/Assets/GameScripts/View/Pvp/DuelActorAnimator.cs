@@ -205,8 +205,11 @@ namespace RevGame.View
             _machine.ChangeState(Pose.Idle, "场景就绪");
         }
 
+        // 同一招从本机预演切换到权威起手时沿用现有姿态，不能每个网络帧重启一次。
+        private bool _previewing;
+
         // 按生命、招式、离地和移动确定表现姿态。短硬直结束后，只在站定时补完受击收势。
-        public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction, int jumpSpriteIndex = -1)
+        public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction, int jumpSpriteIndex = -1, bool previewing = false)
         {
             Pose next = health == 0 ? Pose.Down : stun > 0 ? Pose.Hit : action switch
             {
@@ -229,7 +232,7 @@ namespace RevGame.View
             {
                 _machine.ChangeState(next, "收到决斗快照");
             }
-            else if (attackStart >= 0 && attackStart != _attackStart)
+            else if (attackStart >= 0 && attackStart != _attackStart && !previewing && !_previewing)
             {
                 // 连续普攻可能在同一逻辑帧结束旧招并开始新招，状态没有机会经过 Idle。
                 PlayPose(next, next.ToString());
@@ -239,6 +242,7 @@ namespace RevGame.View
                 // 新命中可能发生在上一段硬直内，直接显示新反应的首帧。
                 PlayPose(Pose.Hit, nameof(Pose.Hit));
             }
+            _previewing = previewing && attackStart >= 0;
             _attackStart = attackStart;
             _paintedHealth = health;
             _machine.UpdateState(Time.unscaledDeltaTime);

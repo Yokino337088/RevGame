@@ -6,6 +6,7 @@ namespace Fantasy
     /// </summary>
     public static partial class InnerOpcode
     {
+        public const uint B2G_DuelPush = 939534099;
         public const uint B2G_GoBatchResponse = 1207969554;
         public const uint B2G_GoBattleReadyResponse = 1207969555;
         public const uint B2G_GoDuelResponse = 1207969556;

@@ -159,6 +159,7 @@ internal static class GoBattleComponentSystem
             {
                 operation = opening ? DuelAuthority.Read : request.Operation, fingerprint = DuelAuthority.NetworkFingerprint,
                 afterFrame = request.AfterFrame, inputFrame = request.InputFrame, input = request.Input,
+                motionStamp = request.MotionStamp, buttonsA = request.ButtonsA, buttonsB = request.ButtonsB,
                 hashFrame = request.HashFrame, hash = request.Hash
             }, now);
             if (!string.IsNullOrEmpty(result.error))
@@ -167,6 +168,7 @@ internal static class GoBattleComponentSystem
                 response.Reason = result.error;
                 return null;
             }
+            duel.PushGate = request.GateAddress;
             if (request.Operation == DuelAuthority.Resume && (result.readyMask & bit) != 0)
             {
                 duel.RecoveryMask &= ~bit;
@@ -258,6 +260,20 @@ internal static class GoBattleComponentSystem
                 if (duel.Authority.Frame != before)
                 {
                     battle.QueueCommit(duel, diskNow);
+                    if (duel.PushGate != 0)
+                    {
+                        for (int seat = 0; seat < 2; seat++)
+                        {
+                            var state = new G2C_GoDuelResponse { DuelId = duel.Authority.Id };
+                            var tail = duel.Authority.PushTail(seat);
+                            WriteState(state, tail);
+                            var payload = new G2C_DuelPush { State = state, Received = tail.receivedSequence, DiskLag = state.InputAckFrame - duel.Commits.DurableFrame,
+                                SealGapMs = duel.LastSealAt == 0 ? 0 : (int)(diskNow - duel.LastSealAt) };
+                            duel.Pushes.Enqueue((duel.Commits.Latest, new B2G_DuelPush { RoomId = duel.Authority.Id,
+                                Side = seat + 1, SeatEpoch = duel.SeatEpochs[seat], Payload = payload }));
+                        }
+                        duel.LastSealAt = diskNow;
+                    }
                 }
             }
             catch (Exception error)
@@ -309,6 +325,15 @@ internal static class GoBattleComponentSystem
                 if (!duel.Failed)
                 {
                     duel.Commits!.Poll(duel.Authority, duel.SeatEpochs, now);
+                    // 先确认日志版本，再释放对应批次。失败时不能泄露未持久化的结果。
+                    while (duel.Pushes.TryPeek(out var push) && push.Revision <= duel.Commits.Durable)
+                    {
+                        duel.Pushes.Dequeue();
+                        if (duel.SeatEpochs[push.Message.Side - 1] == push.Message.SeatEpoch)
+                        {
+                            battle.Scene.Send(duel.PushGate, push.Message);
+                        }
+                    }
                 }
             }
             catch (Exception error)

@@ -296,9 +296,11 @@ namespace RevGame.View
             float confirmedSecondX = secondPosition.x;
             int firstAltitude = networked ? Mathf.RoundToInt(pose.FirstY) : view.FirstY;
             int secondAltitude = Mathf.RoundToInt(pose.SecondY);
+            _previewPose = 0;
             // 终局不再叠加预测退出时的短暂纠偏，结算姿态直接对齐权威位置。
             if (networked && view.Result == 0)
             {
+                PaintRemoteMotion(display, view, service, ref firstPosition, ref secondPosition);
                 if (service.MySide == GoSide.Black)
                 {
                     PaintLocalMotion(service, view.FirstAction, ref firstPosition, ref firstMove, ref firstFacing, ref firstAltitude);
@@ -344,10 +346,13 @@ namespace RevGame.View
             }
             PaintMirrorBadges();
             CameraRig.Paint(confirmedFirstX, confirmedSecondX, Time.unscaledDeltaTime);
-            FirstAnimator.Paint(view.FirstHealth, firstAltitude, view.FirstAction, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
-                SampleYayaJumpPose(0, firstAltitude));
-            SecondAnimator.Paint(view.SecondHealth, secondAltitude, view.SecondAction, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
-                SampleYayaJumpPose(1, secondAltitude));
+            // 只替换角色起手姿态，命中特效、镜头、扣血和技能阶段仍读取权威快照。
+            int firstPose = _previewPose != 0 && service.MySide == GoSide.Black ? _previewPose : view.FirstAction;
+            int secondPose = _previewPose != 0 && service.MySide == GoSide.White ? _previewPose : view.SecondAction;
+            FirstAnimator.Paint(view.FirstHealth, firstAltitude, firstPose, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
+                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction);
+            SecondAnimator.Paint(view.SecondHealth, secondAltitude, secondPose, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
+                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             FirstAnimator.ObserveSprite(First.sprite);
             SecondAnimator.ObserveSprite(Second.sprite);
@@ -382,6 +387,16 @@ namespace RevGame.View
                 !service.DuelBothReady ? "等待双方进入决斗场" :
                 frame.Result == 0 ? (frame.Frame < 18 ? "开打！" : "") :
                 frame.Result == 3 ? "平局" : (frame.Result == (int)service.MySide ? "决斗胜利" : "决斗落败");
+            if (service != null && service.NetworkPanel && !disconnected && frame.Result == 0 && service.DuelError.Length == 0)
+            {
+                int sample = (int)(Time.unscaledTime * 4);
+                if (_networkSample != sample)
+                {
+                    _networkSample = sample;
+                    _networkLine = service.NetworkLine(sample / 8);
+                }
+                banner = _networkLine;
+            }
             int black = YayaExpression(frame.FirstAction, frame.FirstHealth, frame.FirstStun, frame.FirstY, firstMove != 0, FirstAnimator);
             int white = YayaExpression(frame.SecondAction, frame.SecondHealth, frame.SecondStun, frame.SecondY, secondMove != 0, SecondAnimator);
             if (!newFrame && _hudData.Banner == banner && _hudData.Feedback == _inputFeedback &&
@@ -428,6 +443,49 @@ namespace RevGame.View
             return health == 0 ? 4 : stun > 0 ? 3 : playful ? 2 : action != 0 || altitude > 0 ? 1 : 0;
         }
 
+        // 每次绘制前清空，预测失效或权威接管即停止预演。
+        private int _previewPose;
+        // 诊断文字每秒最多刷新四次。
+        private int _networkSample = -1;
+        // 复用两次刷新间的文字。
+        private string _networkLine;
+        // 对手显示游标独立于本机。连续运动最多落后三帧。
+        private double _remoteCursor;
+
+        // 仅对地面连续位移做历史插值，受击、起跳、攻击、恢复或长追帧时立即对齐。
+        private void PaintRemoteMotion(DuelPlayback display, DuelSnapshot view, PvpService service, ref Vector2 first, ref Vector2 second)
+        {
+            bool black = service.MySide == GoSide.White;
+            int delay = System.Math.Min(3, (int)(service.OpponentJitter / 12));
+            if (delay == 0 || view.Frame <= display.Baseline + delay || view.Frame - _remoteCursor > 5 ||
+                _remoteCursor > view.Frame || view.FirstAction != 0 || view.SecondAction != 0 ||
+                view.FirstStun != 0 || view.SecondStun != 0 || view.FirstY != 0 || view.SecondY != 0)
+            {
+                _remoteCursor = view.Frame;
+                return;
+            }
+            double rate = System.Math.Max(.55, System.Math.Min(1.4, 1 + (view.Frame - delay - _remoteCursor) * .25));
+            _remoteCursor = System.Math.Min(view.Frame, System.Math.Max(view.Frame - delay, _remoteCursor + Time.unscaledDeltaTime * rate * 1000 / DuelConfig.FrameMs));
+            int start = (int)_remoteCursor;
+            var left = display.Get(start);
+            var right = display.Get(System.Math.Min(start + 1, view.Frame));
+            if (left.FirstHit != 0 || left.SecondHit != 0 || left.FirstStun != 0 || left.SecondStun != 0 ||
+                left.FirstY != 0 || left.SecondY != 0 || left.FirstAction != 0 || left.SecondAction != 0)
+            {
+                _remoteCursor = view.Frame;
+                return;
+            }
+            float t = (float)(_remoteCursor - start);
+            if (black)
+            {
+                first.x = Mathf.Lerp(left.FirstX, right.FirstX, t) * ArenaScale;
+            }
+            else
+            {
+                second.x = Mathf.Lerp(left.SecondX, right.SecondX, t) * ArenaScale;
+            }
+        }
+
         // 把预测修正限制在本机的绘制坐标。转向立即换姿态，收到不同结果时位置在很短时间内归位。
         private void PaintLocalMotion(PvpService service, int confirmedAction, ref Vector2 position, ref int move, ref int facing, ref int altitude)
         {
@@ -438,6 +496,7 @@ namespace RevGame.View
                 position = new Vector2(predicted.X * ArenaScale, predicted.Y * HeightScale);
                 if (confirmedAction == 0)
                 {
+                    _previewPose = service.DuelPreviewAction;
                     move = predicted.Movement;
                     altitude = Mathf.RoundToInt(predicted.Y);
                     if (move != 0)
@@ -451,6 +510,7 @@ namespace RevGame.View
             {
                 // 用上一帧已经显示的位置起步，禁止把偏移喂回预测或权威副本。
                 Vector2 difference = _lastLocalDrawn - position;
+                service.ObserveDuelCorrection(difference.magnitude);
                 _correctionOffset = difference.sqrMagnitude < CorrectionSnapDistance * CorrectionSnapDistance
                     ? difference
                     : Vector2.zero;
