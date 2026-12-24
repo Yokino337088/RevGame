@@ -32,8 +32,13 @@ namespace RevGame.Bootstrap
             try
             {
 #if UNITY_EDITOR
-                RegisterCommand("资源/预览下载页", "打开设置前传入本机预览清单，结束时传入 exit", args =>
+                RegisterDownloadCommands();
+                RegisterCommand("资源/预览下载页", "无参从 GitHub 连接 PC，兼容原预览清单，退出传 exit", args =>
                 {
+                    if (args.IsEmpty)
+                    {
+                        return GameDownloads.StartEditor("PC");
+                    }
                     if (args.Str(0) == "exit")
                     {
                         RevBundleGroups.EndPreview();

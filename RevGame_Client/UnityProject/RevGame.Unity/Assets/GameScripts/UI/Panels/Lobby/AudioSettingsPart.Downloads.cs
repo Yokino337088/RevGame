@@ -127,6 +127,28 @@ namespace RevGame.UI
             {
                 return;
             }
+#if UNITY_EDITOR
+            bool waiting = !RevBundleGroups.Enabled || GameDownloads.Connecting;
+            if (waiting)
+            {
+                _totalLabel.text = GameDownloads.Connecting ? "正在读取 GitHub 清单…" : "清单未就绪，请重试";
+                foreach (var entry in _packRows)
+                {
+                    entry.Size.text = "—";
+                    entry.Action.enabled = true;
+                    entry.Caption.text = "下载";
+                    entry.Arrow.gameObject.SetActive(true);
+                    entry.Action.GetComponent<Button>().interactable = false;
+                    entry.Track.gameObject.SetActive(false);
+                    entry.Fill.gameObject.SetActive(false);
+                    entry.Done.gameObject.SetActive(false);
+                }
+                _managePacks.GetComponent<Button>().interactable = false;
+                _allPacks.GetComponentInChildren<Text>().text = "重新连接";
+                _allPacks.GetComponent<Button>().interactable = !GameDownloads.Connecting;
+                return;
+            }
+#endif
             long total = RevBundleGroups.TotalBytes(null);
             long left = RevBundleGroups.MissingBytes(null);
             _totalLabel.text = $"已下载  {(total-left)/1000000f:F2} / {total/1000000f:F2} MB";
@@ -154,6 +176,31 @@ namespace RevGame.UI
             }
             _modes.GetComponent<Button>().interactable = _downloadIndex < 0;
             _chapters.GetComponent<Button>().interactable = _downloadIndex < 0;
+#if UNITY_EDITOR
+            if (RevBundleGroups.PreviewPlatform != null)
+            {
+                _totalLabel.text = RevBundleGroups.PreviewPlatform + "  " + _totalLabel.text;
+                if (GameDownloads.CommandBusy)
+                {
+                    _totalLabel.text = "GM 下载中";
+                    foreach (var item in _packRows)
+                    {
+                        item.Action.GetComponent<Button>().interactable = false;
+                    }
+                    _allPacks.GetComponent<Button>().interactable = false;
+                    _managePacks.GetComponent<Button>().interactable = false;
+                    return;
+                }
+                for (int i = 0; i < Packs.Length; i++)
+                {
+                    if (RevBundleGroups.TotalBytes(Packs[i].Key) == 0)
+                    {
+                        _packRows[i].Caption.text = "未发布";
+                        _packRows[i].Done.gameObject.SetActive(false);
+                    }
+                }
+            }
+#endif
             bool all = _downloadIndex == Packs.Length;
             _managePacks.GetComponent<Button>().interactable = _downloadIndex < 0;
             _allPacks.GetComponent<Button>().interactable = all || (_downloadIndex < 0 && left > 0);
@@ -163,6 +210,13 @@ namespace RevGame.UI
         /// <summary>重复点击当前下载按钮表示取消，其余入口等待本次完成。</summary>
         private void StartPack(int index)
         {
+#if UNITY_EDITOR
+            if (!RevBundleGroups.Enabled)
+            {
+                GameDownloads.StartEditor(GameDownloads.DefaultPlatform);
+                return;
+            }
+#endif
             if (_downloadIndex >= 0)
             {
                 _cancelDownload = true;

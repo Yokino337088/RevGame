@@ -8,7 +8,7 @@ using UnityEngine;
 namespace RevGame.UI
 {
     /// <summary>统一管理可选玩法的下载确认、进度和重试，完整包直接进入玩法。</summary>
-    public static class GameDownloads
+    public static partial class GameDownloads
     {
         /// <summary>包含等待玩家选择的阶段，避免多次点击重复弹窗。</summary>
         private static bool _opening;

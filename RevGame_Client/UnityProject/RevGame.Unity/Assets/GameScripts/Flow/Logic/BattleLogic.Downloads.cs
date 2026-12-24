@@ -29,6 +29,12 @@ namespace RevGame.Flow
         /// <summary>只允许前台、非蜂窝网络且玩家处在可操作的准备阶段。</summary>
         private bool AllowDownload(GameFlow flow)
         {
+#if UNITY_EDITOR
+            if (RevBundleGroups.PreviewOffline)
+            {
+                return false;
+            }
+#endif
             return IsRunning && !flow.IsGameplayBlocked && !flow.IsTutorialActive && flow.Screen == GameScreen.Battle
                 && Battle.Phase == GamePhase.Prepare && Application.isFocused
                 && Application.internetReachability == NetworkReachability.ReachableViaLocalAreaNetwork;

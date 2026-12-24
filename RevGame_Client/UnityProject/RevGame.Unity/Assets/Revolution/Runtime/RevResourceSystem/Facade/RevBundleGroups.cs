@@ -9,7 +9,7 @@ using UnityEngine.Networking;
 namespace Revolution
 {
     /// <summary>读取发行包内的可选资源清单。内置资源仍由 RevAB 和 Android 离线缓存负责。</summary>
-    public static class RevBundleGroups
+    public static partial class RevBundleGroups
     {
         /// <summary>只读取 BuildManifest 中的分包字段，完整包没有该字段。</summary>
         [Serializable]
@@ -164,19 +164,7 @@ namespace Revolution
         /// <summary>只允许替换已知分组的内容，不允许远端增加文件名或改变依赖关系。</summary>
         private static Delivery Verify(string json)
         {
-            var envelope = JsonUtility.FromJson<Envelope>(json);
-            byte[] bytes = Convert.FromBase64String(envelope.payload);
-            using var rsa = RSA.Create();
-            rsa.ImportParameters(new RSAParameters
-            {
-                Modulus = Convert.FromBase64String(_builtin.modulus),
-                Exponent = new byte[] { 1, 0, 1 }
-            });
-            if (!rsa.VerifyData(bytes, Convert.FromBase64String(envelope.signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
-            {
-                throw new InvalidDataException("资源清单签名无效");
-            }
-            var plan = JsonUtility.FromJson<Delivery>(Encoding.UTF8.GetString(bytes));
+            var plan = ReadSigned(json, _builtin.modulus);
             if (plan.compatibility != _builtin.compatibility || plan.files.Length != _builtin.files.Length)
             {
                 throw new InvalidDataException("核心资源已更新，请安装新版客户端");
@@ -193,6 +181,24 @@ namespace Revolution
             return plan;
         }
 
+        /// <summary>先验原始字节签名，再读取清单，编辑器和玩家共用相同的信任检查。</summary>
+        private static Delivery ReadSigned(string json, string modulus)
+        {
+            var envelope = JsonUtility.FromJson<Envelope>(json);
+            byte[] bytes = Convert.FromBase64String(envelope.payload);
+            using var rsa = RSA.Create();
+            rsa.ImportParameters(new RSAParameters
+            {
+                Modulus = Convert.FromBase64String(modulus),
+                Exponent = new byte[] { 1, 0, 1 }
+            });
+            if (!rsa.VerifyData(bytes, Convert.FromBase64String(envelope.signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
+            {
+                throw new InvalidDataException("资源清单签名无效");
+            }
+            return JsonUtility.FromJson<Delivery>(Encoding.UTF8.GetString(bytes));
+        }
+
         /// <summary>只有设置页主动请求才访问最新索引。旧路由持续有效，重启后启用新版本。</summary>
         public static async RevTask<bool> UpdateAsync(Action<long, long> progress, Func<bool> cancel)
         {
@@ -203,6 +209,12 @@ namespace Revolution
             Busy = true;
             try
             {
+#if UNITY_EDITOR
+                if (PreviewOffline)
+                {
+                    throw new IOException("模拟断网，无法查询更新");
+                }
+#endif
                 using var request = UnityWebRequest.Get(_builtin.latest);
                 request.timeout = 20;
                 var operation = request.SendWebRequest();
@@ -258,6 +270,9 @@ namespace Revolution
             finally
             {
                 Busy = false;
+#if UNITY_EDITOR
+                _abort = false;
+#endif
             }
         }
 
@@ -308,6 +323,7 @@ namespace Revolution
             {
                 throw new InvalidOperationException("请先结束下载");
             }
+            EndPreview();
             var plan = JsonUtility.FromJson<Manifest>(json).delivery;
             foreach (var file in plan.files)
             {
@@ -328,12 +344,18 @@ namespace Revolution
             {
                 return;
             }
+            if (PreviewPlatform != null)
+            {
+                LeavePreview(false);
+                return;
+            }
             Clear();
             if (Directory.Exists(_folder))
             {
                 Directory.Delete(_folder);
             }
             _builtin = _delivery = null;
+            ResetTrace();
         }
 #endif
 
@@ -418,6 +440,9 @@ namespace Revolution
             finally
             {
                 Busy = false;
+#if UNITY_EDITOR
+                _abort = false;
+#endif
             }
         }
 
@@ -431,6 +456,12 @@ namespace Revolution
         /// <summary>只有由窗口发起的取消才按正常退出处理。</summary>
         private static void CheckCancel(Func<bool> cancel)
         {
+#if UNITY_EDITOR
+            if (_abort)
+            {
+                throw new OperationCanceledException();
+            }
+#endif
             if (cancel?.Invoke() == true)
             {
                 throw new OperationCanceledException();
@@ -453,6 +484,15 @@ namespace Revolution
                 }
                 long response;
                 bool append;
+#if UNITY_EDITOR
+                if (PreviewOffline)
+                {
+                    throw new IOException("模拟断网，缺少 " + file.name);
+                }
+                _lastUrl = root + file.sha256 + ".ab";
+                _requestedOffset = offset;
+                _requests++;
+#endif
                 using (var request = new UnityWebRequest(root + file.sha256 + ".ab", "GET"))
                 {
                     request.timeout = 90;
@@ -464,7 +504,12 @@ namespace Revolution
                     var operation = request.SendWebRequest();
                     while (!operation.isDone)
                     {
-                        if (cancel?.Invoke() == true || request.downloadedBytes > (ulong)file.size)
+                        bool stop = cancel?.Invoke() == true;
+#if UNITY_EDITOR
+                        stop |= _abort || PreviewOffline;
+                        _inFlight = (long)request.downloadedBytes;
+#endif
+                        if (stop || request.downloadedBytes > (ulong)file.size)
                         {
                             request.Abort();
                             break;
@@ -474,6 +519,20 @@ namespace Revolution
                         await RevTask.Yield();
                     }
                     response = request.responseCode;
+#if UNITY_EDITOR
+                    _received += (long)request.downloadedBytes;
+                    _inFlight = 0;
+                    _http = response;
+                    _error = request.error;
+                    if (offset > 0)
+                    {
+                        _resumeInfo = $"上次续传 {file.name} 起点={offset} HTTP={response}";
+                    }
+                    if (response != 200 && response != 206)
+                    {
+                        _failureInfo = $"上次异常 {file.name} 第{attempt + 1}次 HTTP={response} {_error}";
+                    }
+#endif
                     append = response == 206 && offset > 0 &&
                         (request.GetResponseHeader("Content-Range") ?? "").StartsWith("bytes " + offset + "-", StringComparison.Ordinal);
                 }
@@ -500,10 +559,26 @@ namespace Revolution
                         File.Delete(part);
                     }
                 });
+#if UNITY_EDITOR
+                if (installed)
+                {
+                    _verified++;
+                }
+#endif
                 CheckCancel(cancel);
                 if (installed)
                 {
                     return;
+                }
+                // 临时限流或源站不可用时退避，等待期间仍响应开战取消。
+                if (attempt < 2 && (response == 429 || response >= 500 || response == 0))
+                {
+                    float retryAt = Time.realtimeSinceStartup + (1 << attempt);
+                    while (Time.realtimeSinceStartup < retryAt)
+                    {
+                        CheckCancel(cancel);
+                        await RevTask.Yield();
+                    }
                 }
             }
             throw new IOException("下载或校验失败 " + file.name);
