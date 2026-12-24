@@ -476,7 +476,7 @@ namespace RevGame.Pvp
             PvpService.PvpRoomSnapshot room = service.RoomSnapshot;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _presentedRoom = room;
-            Show(_duelTestButton.gameObject, !IsModalOpen && !ChatCoversControls && service.CanTestDuel);
+            Show(_duelTestButton.gameObject, !DesktopOnline && !IsModalOpen && !ChatCoversControls && service.CanTestDuel);
 #endif
             _roomBinding?.Refresh();
             bool hasGame = room.HasGame;
@@ -486,8 +486,8 @@ namespace RevGame.Pvp
             bool scoring = room.Phase == GoPhase.Scoring;
             bool finished = room.Phase == GoPhase.Finished;
             bool localGame = service.Mode == PvpConnectionMode.Local;
-            Show(_agent.gameObject, !ChatCoversControls && (!localGame || service.ModelMatch && !finished));
-            Show(transform.Find("controls/agentSettings").gameObject, !ChatCoversControls && !service.ModelMatch && !service.AgentSettings.Ready);
+            Show(_agent.gameObject, !DesktopOnline && !ChatCoversControls && (!localGame || service.ModelMatch && !finished));
+            Show(transform.Find("controls/agentSettings").gameObject, !DesktopOnline && !ChatCoversControls && !service.ModelMatch && !service.AgentSettings.Ready);
             RefreshModelPicker();
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
             Set(_agentLabel, room.AgentLabel);
@@ -510,8 +510,8 @@ namespace RevGame.Pvp
             if (hasGame)
             {
                 var turn = service.DisplayCore.Turn;
-                _leftSeat.Paint(room.BlackName, room.BlackText, !finished && turn == GoSide.Black);
-                _rightSeat.Paint(room.WhiteName, room.WhiteText, !finished && turn == GoSide.White);
+                _leftSeat.Paint(DesktopOnline ? (service.MySide == GoSide.Black ? "我" : "对手") : room.BlackName, room.BlackText, !finished && turn == GoSide.Black);
+                _rightSeat.Paint(DesktopOnline ? (service.MySide == GoSide.White ? "我" : "对手") : room.WhiteName, room.WhiteText, !finished && turn == GoSide.White);
             }
             Alternate(_toggleHints, !service.HintsVisible);
             Alternate(_agent, service.AgentControlsHumanSeat);

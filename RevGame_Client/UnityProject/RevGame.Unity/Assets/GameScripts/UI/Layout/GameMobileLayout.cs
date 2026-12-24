@@ -28,6 +28,20 @@ namespace RevGame.UI
         private bool _applying;
         /// <summary>跟踪本模块的棋盘帧是否成立。</summary>
         private bool _boardFrame;
+        /// <summary>桌面联机局保留设计框四边的原始坐标，其余场景沿用可用安全空间。</summary>
+        private bool _keepDesignEdges;
+
+        /// <summary>棋局切换时立即从装配时记录的位置恢复，避免宽屏偏移叠加。</summary>
+        public void KeepBoardDesignEdges(bool enabled)
+        {
+            if (_keepDesignEdges == enabled)
+            {
+                return;
+            }
+            _keepDesignEdges = enabled;
+            _lastSize = Vector2.zero;
+            ApplyLayout();
+        }
         /// <summary>保存帧缩放比例，供本模块读取。</summary>
         private float _frameScale;
         /// <summary>附在拟合内容下的独立全屏底色，也用作原有的点击面。</summary>
@@ -760,8 +774,8 @@ namespace RevGame.UI
             _lastSafe = safe;
             root.pivot = Vector2.one * .5f;
             _frameScale = Revolution.RevUIViewport.ApplyDesignFrame(root, frame, GameBattleLayout.DesignResolution);
-            Vector2 sidebar = GameBattleLayout.SidebarOffsets(safe, frame);
-            Vector2 vertical = GameBattleLayout.VerticalEdgeOffsets(safe, frame);
+            Vector2 sidebar = _keepDesignEdges ? Vector2.zero : GameBattleLayout.SidebarOffsets(safe, frame);
+            Vector2 vertical = _keepDesignEdges ? Vector2.zero : GameBattleLayout.VerticalEdgeOffsets(safe, frame);
             MoveEdgeNodes(_leftSidebar, sidebar.x, vertical: false);
             MoveEdgeNodes(_rightSidebar, sidebar.y, vertical: false);
             MoveEdgeNodes(_bottomAnchors, vertical.x, vertical: true);

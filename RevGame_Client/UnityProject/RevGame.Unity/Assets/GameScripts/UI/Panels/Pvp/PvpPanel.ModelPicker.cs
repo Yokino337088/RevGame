@@ -1,4 +1,5 @@
 using System.Linq;
+using Revolution;
 using DG.Tweening;
 using RevGame.Pvp.Agent;
 using UnityEngine;
@@ -22,8 +23,8 @@ namespace RevGame.Pvp
         private string _shownBlack, _shownWhite;
         // 透明关闭热区及位于棋盘右侧的选择器。
         private RectTransform _pickerLayer, _drawer;
-        // 入场和退场在同一位置接续。
-        private Tween _slide;
+        /// <summary>动态选择层持有自己的输入、返回和动画。</summary>
+        private PvpModelPickerPart _modelPart;
         // 点击确认前仅保留候选引用。
         private AgentProfile _choice;
         // 联机不能替对方切换。
@@ -159,6 +160,7 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            bool online = Service.Mode != PvpConnectionMode.Local;
             _pickerSide = side;
             _choice = Service.SeatProfile(side);
             _pickerLayer = MenuNode(transform, "matchModelPicker", 0, 0, 0, 0);
@@ -168,35 +170,51 @@ namespace RevGame.Pvp
             outside.anchorMin = Vector2.zero;
             outside.anchorMax = Vector2.one;
             outside.gameObject.AddComponent<Image>().color = Color.clear;
-            outside.gameObject.AddComponent<AgentDropdownDismiss>().Dismiss = () => DismissModels(false);
+            outside.gameObject.AddComponent<AgentDropdownDismiss>();
             _drawer = Picture(_pickerLayer, "MatchDrawer", 1260, -16).rectTransform;
             _drawer.name = "drawer";
             _drawer.GetComponent<Image>().raycastTarget = true;
             _drawer.gameObject.AddComponent<CanvasGroup>();
             var font = _turn.font;
-            Label(_drawer, font, side == GoSide.Black ? "●  切换黑方模型" : "○  切换白方模型", -42, 354, 305, 32);
-            var close = MenuNode(_drawer, "close", 168, 360, 85, 85);
+            if (online)
+            {
+                Picture(_drawer, side == GoSide.Black ? "MatchChatBlack" : "MatchChatWhite", -178, 265);
+                Label(_drawer, font, "切换我的模型", -15, 265, 265, 29);
+            }
+            else
+            {
+                Label(_drawer, font, side == GoSide.Black ? "●  切换黑方模型" : "○  切换白方模型", -42, 354, 305, 32);
+            }
+            var close = MenuNode(_drawer, "close", online ? 156 : 168, online ? 265 : 360, 85, 85);
             close.gameObject.AddComponent<Image>().color = Color.clear;
-            close.gameObject.AddComponent<Button>().onClick.AddListener(() => DismissModels(false));
+            close.gameObject.AddComponent<Button>();
             // 优先展示当前服务商，打开时即使模型很多也能看见正在使用的配置。
             var groups = Service.AgentSettings.Profiles.GroupBy(p => p.GroupId)
                 .OrderByDescending(group => group.Key == _choice.GroupId).ToList();
-            var content = ListArea(_drawer, 0, 0, 390, 608, groups.Count * 76 + Service.AgentSettings.Profiles.Count * 83);
+            // 仅压缩联机列表的行间距，不压缩字体和勾选标记，更多模型通过原滚动视口查看。
+            int groupHeight = online ? 60 : 76;
+            int itemHeight = online ? 64 : 83;
+            var content = ListArea(_drawer, 0, online ? 4 : 0, 390, online ? 432 : 608,
+                groups.Count * groupHeight + Service.AgentSettings.Profiles.Count * itemHeight);
             float top = 0;
             foreach (var group in groups)
             {
                 var provider = group.First();
                 string key = provider.Kind == "DeepSeek" ? "whale" : provider.Local ? "home" :
                     provider.Kind == "Claude" ? "sun" : provider.Kind == "OpenAI" ? "flower" : "bridge";
-                Picture(content, key, -155, Row(content, top + 38)).transform.localScale = Vector3.one * .43f;
-                Label(content, font, provider.Title, 28, Row(content, top + 38), 280, 25, false, Green);
-                top += 76;
+                Picture(content, key, -155, Row(content, top + groupHeight * .5f)).transform.localScale = Vector3.one * .43f;
+                Label(content, font, provider.Title, 28, Row(content, top + groupHeight * .5f), 280, 25, false, Green);
+                top += groupHeight;
                 foreach (var item in group.OrderByDescending(profile => profile.id == _choice.id))
                 {
                     bool current = item.id == Service.CurrentSeat(side).id;
                     // 观战席位持有凭据副本，必须按稳定标识匹配模型库行。
                     bool selected = item.id == _choice.id;
-                    var row = Picture(content, selected ? "MatchActive" : "MatchRow", 0, Row(content, top + 38));
+                    var row = Picture(content, selected ? "MatchActive" : "MatchRow", 0, Row(content, top + (online ? 32 : 38)));
+                    if (online)
+                    {
+                        row.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 56);
+                    }
                     row.name = "option" + top;
                     row.raycastTarget = true;
                     string name = item.model + (item.id == Service.AgentSettings.Active.id ? " · 默认" : "");
@@ -221,7 +239,7 @@ namespace RevGame.Pvp
                         _choice = item;
                         _applyModel.interactable = item.id != Service.SeatProfile(side).id;
                     });
-                    top += 83;
+                    top += itemHeight;
                 }
             }
             string caption = side == GoSide.Black ? "黑方下一手生效" : "白方下一手生效";
@@ -229,18 +247,33 @@ namespace RevGame.Pvp
             {
                 caption = "选择后点击托管生效";
             }
-            _applyModel = PictureButton(_drawer, "MatchApply", "apply", 0, -362, ApplyModel);
-            Label(_applyModel.transform, font, "仅本局切换 · " + caption, 0, 4, 340, 24, true, Paper);
+            // 桌面端将托管入口与本局选择放在一起，手机继续使用左侧按钮。
+            bool compact = online && DesktopBoard;
+            _applyModel = PictureButton(_drawer, "MatchApply", "apply", compact ? 71 : 0, online ? -258 : -362, ApplyModel);
+            if (compact)
+            {
+                ((RectTransform)_applyModel.transform).sizeDelta = new Vector2(244, 68);
+                var agent = PictureButton(_drawer, "MatchChatSend", "agentToggle", -129, -258, ToggleFromPicker);
+                Label(agent.transform, font, Service.AgentControlsHumanSeat ? "停止托管" : "开启托管", 0, 3, 112, 24, true, Paper);
+                agent.interactable = _agent.interactable;
+            }
+            string action = compact ? "仅本局切换" : online && Service.AgentControlsHumanSeat ? "仅本局切换 · 下一手生效" : "仅本局切换 · " + caption;
+            Label(_applyModel.transform, font, action, 0, 4, compact ? 226 : 340, 24, true, Paper);
             _applyModel.interactable = false;
-            // 联机抽屉从安全区右侧滑入，给上方的模型按钮和下方的辅助开关留空。
-            bool online = Service.Mode != PvpConnectionMode.Local;
+            _modelPart = RevUIPart.Attach<PvpModelPickerPart>(this, _pickerLayer.gameObject);
+            _modelPart.Present(online ? _myModel : null, () => DismissModels(false));
             if (online)
             {
-                _drawer.localScale = Vector3.one * .76f;
-                _drawer.anchoredPosition = new Vector2(_onlineRight + 300, -56);
                 _bubble.transform.localScale = Vector3.zero;
+                Show(_upArrow, true);
             }
-            _slide = _drawer.DOAnchorPosX(online ? _onlineRight - 183 : 695, .22f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
+        }
+
+        /// <summary>托管沿用原按钮行为，先退出弹窗，避免被模态拦截。</summary>
+        private void ToggleFromPicker()
+        {
+            DismissModels(true);
+            ToggleAgent();
         }
 
         /// <summary>提交前再次检查所属棋色；飞行中的请求和已亮格的位置保持原决定。</summary>
@@ -253,31 +286,36 @@ namespace RevGame.Pvp
             DismissModels(false);
         }
 
-        /// <summary>关闭前拦截点击，切页时立即销毁且不再引用旧棋局。</summary>
+        /// <summary>由选择器 Part 拦截重复关闭，切页时立即释放并恢复提示气泡。</summary>
         private void DismissModels(bool immediate)
         {
-            _slide?.Kill();
-            _slide = null;
             if (_pickerLayer == null)
             {
                 return;
             }
-            if (immediate)
+            if (!immediate && _modelPart != null)
             {
-                _bubble.transform.localScale = Vector3.one;
-                _pickerLayer.gameObject.SetActive(false);
-                Destroy(_pickerLayer.gameObject);
-                _pickerLayer = null;
-                _choice = null;
+                _modelPart.Hide(() => DismissModels(true));
                 return;
             }
-            _drawer.GetComponent<CanvasGroup>().interactable = false;
-            _slide = _drawer.DOAnchorPosX(Mathf.Max(1260, _onlineRight + 300), .16f).SetEase(Ease.InCubic).SetUpdate(true)
-                .SetLink(gameObject).OnComplete(() =>
-                {
-                    _slide = null;
-                    DismissModels(true);
-                });
+            if (_upArrow != null)
+            {
+                Show(_upArrow, false);
+            }
+            _bubble.transform.localScale = Vector3.one;
+            _pickerLayer.gameObject.SetActive(false);
+            if (_modelPart != null)
+            {
+                _modelPart.ClosePart();
+            }
+            else
+            {
+                Destroy(_pickerLayer.gameObject);
+            }
+            _modelPart = null;
+            _pickerLayer = null;
+            _drawer = null;
+            _choice = null;
         }
     }
 }

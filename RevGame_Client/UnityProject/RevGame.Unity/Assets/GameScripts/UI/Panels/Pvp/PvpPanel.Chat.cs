@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DG.Tweening;
 using RevGame.UI;
+using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
 using static RevGame.Pvp.AgentLibraryUI;
@@ -12,22 +13,36 @@ namespace RevGame.Pvp
     {
         /// <summary>左侧两种状态共用一个锚点，右侧独立显示本人模型。</summary>
         private RectTransform _chatMini, _chatFull, _myModel, _chatRows;
-        /// <summary>模型名和发送状态。</summary>
-        private Text _myModelName, _chatNotice;
+        /// <summary>本人当前使用的模型名称。</summary>
+        private Text _myModelName;
         /// <summary>棋子跟随本方执色。</summary>
         private Image _myStone;
+        /// <summary>复用按钮原图的箭头局部，展开时单独翻转。</summary>
+        private GameObject _upArrow;
         /// <summary>仅换色时重新查询图集。</summary>
         private bool _myStoneBlack = true;
         /// <summary>展开窗口占用左栏时，暂停显示背后的按钮。</summary>
         private bool ChatCoversControls => _expandedChat && Service.CanChat && !IsModalExceptPicker();
-        /// <summary>单行输入，收起保留草稿。</summary>
-        private InputField _chatInput;
         /// <summary>小窗只更新最近三条。</summary>
         private readonly Text[] _recent = new Text[3];
         /// <summary>复用有限行，避免重复销毁滚动列表。</summary>
         private readonly List<(Image Bubble, Text Name, Text Body)> _rowsChat = new List<(Image, Text, Text)>();
-        /// <summary>安全区内右边界和统一缩放。</summary>
-        private float _onlineRight;
+        /// <summary>展开聊天的输入、收起和返回由节点级 Part 管理。</summary>
+        private PvpChatPart _chatPart;
+        /// <summary>桌面和网页沿用设计框，只有移动端展开额外安全区。</summary>
+        private static bool DesktopBoard
+        {
+            get
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                return true;
+#else
+                return !UnityEngine.Device.Application.isMobilePlatform;
+#endif
+            }
+        }
+        /// <summary>桌面托管操作在本人模型抽屉中，避免占用聊天上方。</summary>
+        private bool DesktopOnline => DesktopBoard && Service.Mode != PvpConnectionMode.Local && Service.CanChat;
         /// <summary>当前房间和已绘制的消息版本。</summary>
         private int _chatRoom = -1, _painted = -1;
         /// <summary>只持有本窗口的展开动画。</summary>
@@ -38,6 +53,8 @@ namespace RevGame.Pvp
         private Vector2 _oldAgent, _oldSettings, _oldChallenge;
         /// <summary>当前正在显示联机布局。</summary>
         private bool _onlineVisible;
+        /// <summary>与原有顶部、底栏和气泡共用设计框。</summary>
+        private GameMobileLayout _chatLayout;
         /// <summary>设置按钮沿用原有配置入口。</summary>
         private RectTransform _settingsChat;
 
@@ -50,9 +67,17 @@ namespace RevGame.Pvp
         /// <summary>只在首次进入可聊天房间时创建控件。</summary>
         private void BuildChat()
         {
+            _chatLayout = GetComponent<GameMobileLayout>();
             _settingsChat = (RectTransform)transform.Find("controls/agentSettings");
             var font = _turn.font;
             _myModel = (RectTransform)PictureButton(transform, "MatchChatModel", "myModel", 0, 0, ChooseMine).transform;
+            // 裁切到箭头内部，保留原按钮描边、下沿以及标题方向。
+            var arrow = MenuNode(_myModel, "arrowUp", 183, 3, 34, 22);
+            arrow.gameObject.AddComponent<RectMask2D>();
+            var icon = Picture(arrow, "MatchChatModel", -183, 3);
+            icon.rectTransform.localScale = new Vector3(1, -1, 1);
+            _upArrow = arrow.gameObject;
+            Show(_upArrow, false);
             _myStone = Picture(_myModel, "MatchChatBlack", -183, 1);
             Label(_myModel, font, "我的模型", -96, 2, 114, 26, true, new Color32(134,84,35,255));
             _myModelName = Label(_myModel, font, "", 70, 2, 190, 28, true);
@@ -69,22 +94,25 @@ namespace RevGame.Pvp
             _chatFull.GetComponent<Image>().raycastTarget = true;
             var head = MenuNode(_chatFull, "collapse", 0, 322, 518, 80);
             head.gameObject.AddComponent<Image>().color = Color.clear;
-            head.gameObject.AddComponent<Button>().onClick.AddListener(() => SetChat(false));
+            head.gameObject.AddComponent<Button>();
             Label(head, font, "对局聊天", -83, 0, 180, 33, false, Paper);
-            _chatNotice = Label(head, font, "", 56, 0, 235, 23, true, Paper);
+            Label(head, font, "", 56, 0, 235, 23, true, Paper).name = "notice";
             _chatRows = ListArea(_chatFull, 0, 19, 494, 526, 526);
             var field = MenuNode(_chatFull, "message", -71, -302, 340, 68);
             var hit = field.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
             var body = Label(field, font, "", 0, 0, 306, 29);
             body.resizeTextForBestFit = false;
-            _chatInput = field.gameObject.AddComponent<InputField>();
-            _chatInput.targetGraphic = hit;
-            _chatInput.textComponent = body;
-            _chatInput.placeholder = Label(field, font, "说点什么…", 0, 0, 306, 27, false, Color.gray);
-            _chatInput.characterLimit = 80;
-            var send = PictureButton(_chatFull, "MatchChatSend", "send", 177, -304, SubmitChat);
+            var input = field.gameObject.AddComponent<InputField>();
+            input.targetGraphic = hit;
+            input.textComponent = body;
+            input.placeholder = Label(field, font, "说点什么…", 0, 0, 306, 27, false, Color.gray);
+            var send = Picture(_chatFull, "MatchChatSend", 177, -304);
+            send.name = "send";
+            send.raycastTarget = true;
+            send.gameObject.AddComponent<Button>().targetGraphic = send;
             Label(send.transform, font, "发送", 0, 3, 110, 30, true, Paper);
+            _chatPart = RevUIPart.Attach<PvpChatPart>(this, _chatFull.gameObject);
         }
 
         /// <summary>未配置时仍可进入原设置页。</summary>
@@ -98,20 +126,6 @@ namespace RevGame.Pvp
             OpenModels(Service.MySide);
         }
 
-        /// <summary>仅在提交成功后清空输入，限速时保留原文。</summary>
-        private void SubmitChat()
-        {
-            if (Service.SendChat(_chatInput.text))
-            {
-                _chatInput.text = "";
-                Set(_chatNotice, Service.ChatStatus);
-            }
-            else
-            {
-                Set(_chatNotice, "请检查内容或稍后再试");
-            }
-        }
-
         /// <summary>从左下角向上展开，切换时停止旧动画并释放输入焦点。</summary>
         private void SetChat(bool expanded)
         {
@@ -121,7 +135,7 @@ namespace RevGame.Pvp
             {
                 _chatFull.SetAsLastSibling();
             }
-            _chatInput.DeactivateInputField();
+            _chatPart.ReleaseFocus();
             _painted = -1;
             RefreshView();
             var target = expanded ? _chatFull : _chatMini;
@@ -129,7 +143,7 @@ namespace RevGame.Pvp
             _chatTween = target.DOScale(1f, .18f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
         }
 
-        /// <summary>用面板实际宽高换算刘海边距，窄屏先缩侧栏，给棋盘保留中央区域。</summary>
+        /// <summary>按设计稿摆放联机侧栏，移动端共享棋盘安全区偏移。</summary>
         private void RefreshOnlineHud(bool available)
         {
             if (!available || !Service.CanChat)
@@ -151,19 +165,29 @@ namespace RevGame.Pvp
             if (_chatRoom != Service.ChatRoom)
             {
                 _chatRoom = Service.ChatRoom;
-                _chatInput.text = "";
+                _chatPart.Configure(Service, () => SetChat(false));
+                _chatPart.ClearDraft();
                 _expandedChat = false;
                 _painted = -1;
             }
             // 棋盘已经由 GameMobileLayout 内接安全框，不能再把屏幕像素当成设计坐标扣一次刘海。
-            var safe = GameBattleLayout.SafeViewport();
-            var frame = GameBattleLayout.FitBoardViewport(new Vector2(Screen.width, Screen.height), safe);
-            var edges = GameBattleLayout.SidebarOffsets(safe, frame);
-            float left = -928 + edges.x;
-            _onlineRight = 922 + edges.y;
+            _chatLayout.KeepBoardDesignEdges(DesktopBoard);
+            var edges = Vector2.zero;
+            if (!DesktopBoard)
+            {
+                var safe = GameBattleLayout.SafeViewport();
+                var frame = GameBattleLayout.FitBoardViewport(new Vector2(Screen.width, Screen.height), safe);
+                edges = GameBattleLayout.SidebarOffsets(safe, frame);
+            }
+            // 设计稿底图各带两像素透明出血，按可见轮廓对齐 x=32、1440。
+            float left = -930 + edges.x;
             _chatMini.anchoredPosition = new Vector2(left + 221, -225);
             _chatFull.anchoredPosition = new Vector2(left + 263, 12);
-            _myModel.anchoredPosition = new Vector2(_onlineRight - 223, 335);
+            _myModel.anchoredPosition = new Vector2(701 + edges.y, 337.5f);
+            if (_modelPart != null)
+            {
+                _modelPart.Align(_myModel);
+            }
             if (_chatTween == null || !_chatTween.IsActive())
             {
                 _chatMini.localScale = _chatFull.localScale = Vector3.one;
@@ -173,6 +197,14 @@ namespace RevGame.Pvp
             _settingsChat.anchoredPosition = new Vector2(left + 178, 201);
             ((RectTransform)_duelButton.transform).anchoredPosition = new Vector2(edges.x, 362);
             Show(_chatMini.gameObject, !_expandedChat);
+            if (_expandedChat && !_chatPart.IsOpened)
+            {
+                RevUIPart.Attach<PvpChatPart>(this, _chatFull.gameObject);
+            }
+            else if (!_expandedChat && _chatPart.IsOpened)
+            {
+                _chatPart.ClosePart(false);
+            }
             Show(_chatFull.gameObject, _expandedChat);
             Show(_myModel.gameObject, true);
             bool black = Service.MySide == GoSide.Black;
@@ -206,7 +238,7 @@ namespace RevGame.Pvp
         private void PaintChat()
         {
             var lines = Service.ChatLines;
-            Set(_chatNotice, Service.ChatStatus);
+            _chatPart.RefreshStatus();
             for (int i = 0; i < 3; i++)
             {
                 int index = Mathf.Max(0, lines.Count - 3) + i;
@@ -279,13 +311,13 @@ namespace RevGame.Pvp
             _chatTween = null;
             _expandedChat = false;
             _painted = -1;
-            _chatInput.DeactivateInputField();
             Show(_chatMini.gameObject, false);
-            Show(_chatFull.gameObject, false);
+            _chatPart.ClosePart(false);
             Show(_myModel.gameObject, false);
             ((RectTransform)_agent.transform).anchoredPosition = _oldAgent;
             _settingsChat.anchoredPosition = _oldSettings;
             ((RectTransform)_duelButton.transform).anchoredPosition = _oldChallenge;
+            _chatLayout.KeepBoardDesignEdges(false);
             var bubble = (RectTransform)_bubble.transform;
             bubble.anchoredPosition = new Vector2(bubble.anchoredPosition.x, 0);
         }
@@ -310,7 +342,10 @@ namespace RevGame.Pvp
             {
                 ChooseMine();
             }
-            return $"消息={Service.ChatLines.Count} 展开={_expandedChat} 模型={_myModelName.text} 抽屉={_pickerLayer != null} 屏幕={Screen.width}x{Screen.height}";
+            var button = _myModel.rect;
+            bool aligned = _drawer != null && Mathf.Abs(_drawer.rect.width - button.width) < .01f &&
+                Mathf.Abs(_drawer.anchoredPosition.x - _myModel.anchoredPosition.x) < .01f;
+            return $"消息={Service.ChatLines.Count} 展开={_expandedChat} 模型={_myModelName.text} 抽屉={_pickerLayer != null} 按钮宽={button.width} 抽屉宽={(_drawer == null ? 0 : _drawer.rect.width)} 两边对齐={aligned} 屏幕={Screen.width}x{Screen.height}";
         }
     }
 }
