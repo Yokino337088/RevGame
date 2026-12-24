@@ -38,6 +38,10 @@ public sealed class GoLoadPeer : Entity
     internal int JumpFrames;
     // 仅在弱网对照阶段收集本席的回执和统计。
     internal DuelLinkSample Sample;
+    // 仅在三模式探针中绑定样本，授权不打印。
+    internal DuelTrial Trial;
+    // 房间就绪后由主会话发放的临时授权。
+    internal string Grant;
     // 在两席共同历史上检查本席推送，不能用推送本身替代读回验收。
     internal void ComparePush(int frame, int packed)
     {
@@ -115,6 +119,15 @@ internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageSchedu
                 }
                 return;
             }
+            if (packet.ProtocolCode == OuterOpcode.G2C_DuelStream)
+            {
+                using var stream = (G2C_DuelStream)packet.Deserialize(typeof(G2C_DuelStream));
+                if (peer?.Trial?.Live != null)
+                {
+                    peer.Trial.Live.Receive(stream.Data, stream.Data.Length, peer.Trial.Clock.ElapsedMilliseconds);
+                }
+                return;
+            }
             if (packet.ProtocolCode == OuterOpcode.G2C_DuelPush)
             {
                 using var push = (G2C_DuelPush)packet.Deserialize(typeof(G2C_DuelPush));
@@ -134,6 +147,7 @@ internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageSchedu
                     peer.PushedFrames[frame] = state.Frames[i];
                 }
                 peer.Sample?.Receive(state, push);
+                peer.Trial?.Receive(state.AfterFrame, state.Frames, state.InputAckFrame, state.InputAckSequence);
                 return;
             }
             Type type = packet.ProtocolCode switch
@@ -398,7 +412,14 @@ internal static partial class GoKcpLoadProbe
             await DuelWave(duel, DuelAuthority.Ready);
             if (Environment.GetEnvironmentVariable("REVGO_BENCH") is { } mode)
             {
-                await Benchmark(scene, mode, peers, duel, replay);
+                if (mode is "primary" or "dual" or "udp")
+                {
+                    await RunTrial(scene, mode, peers, duel);
+                }
+                else
+                {
+                    await Benchmark(scene, mode, peers, duel, replay);
+                }
                 return;
             }
             go = GoCore.CreateMatch(15);
@@ -518,6 +539,7 @@ internal static partial class GoKcpLoadProbe
                 }
                 if (operation == DuelAuthority.Ready)
                 {
+                    peer.Grant = response.RealtimeGrant;
                     pipe = new DuelCorePipe(response.DuelId, DuelRole.Yaya, DuelRole.Yaya);
                     replay.Add(peer, pipe);
                     hashes.Add(peer, new SortedDictionary<int, int>());

@@ -26,6 +26,9 @@ INPUTS = {
                              "RevGame_Server/RevGame.Server/Tools/GoRelayProbe/DuelLinkSample.cs",
                              "tools/DuelPredictionChecks/kcp_compare.py"],
     ("duel-link", "build-baseline"): LINK,
+    ("duel-stream", "build"): [*LINK, "RevGame_Client/RevGameCore/CMakeLists.txt",
+                               "RevGame_Server/RevGame.Server/Tools/GoRelayProbe/DuelTrial.cs",
+                               "tools/DuelPredictionChecks/kcp_compare.py", "tools/DuelPredictionChecks/transport_trial.py"],
     ("asset-bundles", "detect"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py",
                                   *[f"{PROJECT}/Assets/StreamingAssets/{platform}/BuildManifest.json"
                                     for platform in ab.TARGETS]],

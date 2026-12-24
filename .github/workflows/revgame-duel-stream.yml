@@ -1,0 +1,113 @@
+name: 决斗三通道弱网与回归
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 五个种子，每席五十次操作
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/revgame-duel-stream.yml'
+      - 'tools/DuelPredictionChecks/**'
+      - 'RevGame_Server/RevGame.Server/Tools/GoRelayProbe/**'
+      - 'RevGame_Server/RevGame.Server/Server/**/Pvp/**'
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/**'
+permissions:
+  contents: read
+env:
+  ACTION_COUNT: ${{ inputs.full && '50' || '5' }}
+  SEED_COUNT: ${{ inputs.full && '5' || '1' }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Server/RevGame.Server/Server
+            RevGame_Server/RevGame.Server/Tools/GoRelayProbe
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
+            RevGame_Client/RevGameCore
+            tools/DuelPredictionChecks
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: 构建三通道共用的测试夹具
+        run: |
+          set -euo pipefail
+          cmake -S RevGame_Client/RevGameCore -B native -DCMAKE_BUILD_TYPE=Release
+          cmake --build native --parallel
+          base=RevGame_Server/RevGame.Server
+          dotnet build "$base/Tools/GoRelayProbe" -c Release -o bench/probe
+          # 只修改 Runner 的夹具构建，模拟后台磁盘等待，保留真实写入和刷盘。
+          python - "$base/Server/Entity/Pvp/DuelJournal.cs" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          text = path.read_text()
+          call = '                    Write(record);'
+          if text.count(call) != 1:
+              raise RuntimeError('日志入口已变化')
+          path.write_text(text.replace(call, '                    if (System.Environment.GetEnvironmentVariable("REVGO_TEST_PROFILE") == "disk") { await Task.Delay(40); }\n' + call))
+          PY
+          dotnet publish "$base/Server/Main" -c Release -o bench/server
+          cp "$base/Server/Entity/Fantasy.config" bench/server/
+          for dir in server probe; do cp native/libRevGameCore.so "bench/$dir/"; done
+          cp tools/DuelPredictionChecks/{kcp_compare,transport_trial}.py bench/
+          tar czf bench.tgz bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-fixture
+          path: bench.tgz
+          retention-days: 1
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [extreme, fallback, clean, near, medium, far, steady300, high, asym, single, burst, spike, outage, limited, disk, reorder, upstream, downstream, ackloss, burst3, burst10, blackout]
+        seed: ${{ fromJSON(inputs.full && '[0,1,2,3,4]' || '[0]') }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stream-fixture
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: 三组独立进程，同一故障表
+        run: |
+          tar xzf bench.tgz
+          python bench/transport_trial.py "${{ matrix.profile }}" "${{ matrix.seed }}" "$ACTION_COUNT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transport-${{ matrix.profile }}-${{ matrix.seed }}
+          path: '${{ matrix.profile }}-${{ matrix.seed }}.json'
+          retention-days: 14
+  summary:
+    needs: compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stream-fixture
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: transport-*
+          merge-multiple: true
+          path: results
+      - name: 合并各次操作样本并核对全部场景
+        run: |
+          tar xzf bench.tgz
+          python bench/transport_trial.py report "$SEED_COUNT" "$ACTION_COUNT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-summary
+          path: summary.json
+          retention-days: 30
