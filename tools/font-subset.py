@@ -111,14 +111,13 @@ def main():
     missing = sorted(ord(c) for c in required if ord(c) not in cmap)
     if missing:
         raise RuntimeError("原字体也不包含必需字符：" + ", ".join(f"U+{n:04X}" for n in missing))
-    # 对局聊天来自玩家，扫描静态文案无法预测。保留原字体中的基本汉字、扩展 A、
-    # 拉丁字母、希腊和西里尔字母、日文假名、注音及全角标点，限于 UGUI 支持的 BMP。
-    for start, end in ((0xA0, 0x250), (0x370, 0x530), (0x2000, 0x2070),
-                       (0x3000, 0x3200), (0x3400, 0xA000), (0xFF01, 0xFFF0)):
-        chars.update(chr(code) for code in range(start, end) if chr(code).isprintable())
     keep = sorted(ord(c) for c in chars if ord(c) in cmap)
     input_digest = sha(json.dumps(records, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    # 聊天与静态文案共用字库，生成和验收均按十进制字节限制。
+    limit = 2_000_000
     if args.check:
+        if TARGET.stat().st_size > limit:
+            raise RuntimeError("运行字体超过 2 MB，请精简额外保留字符")
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         assert manifest["sourceSha256"] == sha(original), "字体原件改变"
         assert manifest["inputDigest"] == input_digest, "文案/配置改变，请重新生成字库"
@@ -155,6 +154,8 @@ def main():
             generated_glyphs[generated.getBestCmap()[n]].draw(generated_pen)
             assert original_pen.value == generated_pen.value, f"字形轮廓改变 U+{n:04X}"
         data = temp.read_bytes()
+        if len(data) > limit:
+            raise RuntimeError(f"运行字体 {len(data)} 字节超过 2 MB，请精简额外保留字符")
         if not TARGET.exists() or TARGET.read_bytes() != data:
             temp.replace(TARGET)
         else:
