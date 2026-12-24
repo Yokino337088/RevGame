@@ -135,6 +135,12 @@ internal static partial class GoKcpLoadProbe
         foreach (var peer in duel)
         {
             peer.Sample = new DuelLinkSample { Candidate = mode == "after", Clock = clock };
+            // 就绪回执到达前可能已经封帧。用已到的推送建立前缀，避免第一个精简回执留下旧洞。
+            foreach (var row in peer.PushedFrames)
+            {
+                peer.Sample.Frames[row.Key] = row.Value;
+                peer.Sample.Rows++;
+            }
         }
         // 文件只在当前 CI 临时目录使用，记录真实席位和代理端口的对应关系。
         File.WriteAllText("start.tmp", string.Join(",", duel.OrderBy(peer => peer.Side).Select(peer => Array.IndexOf(peers, peer))));

@@ -31,7 +31,7 @@ class Route(aio.DatagramProtocol):
     def datagram_received(self, data, addr):
         # 为服务器回包记录实际的客户端端口。
         if self.direction == 0:
-            self.other.target = addr
+            self.target = addr
         loop = aio.get_running_loop()
         now = loop.time()
         stats = self.stats

@@ -17,7 +17,15 @@ PUBLIC = [f"{PROJECT}/Assets/{relative}" for relative in ab.GENERATED]
 # 两个 Windows 原生库检查入口共用构建回执和三份实际产物。
 NATIVE = [native_windows.RECEIPT, *native_windows.PRODUCTS, "tools/UnityCI/native_windows.py"]
 # 检出范围的变更应同时更新相应任务的实际输入，避免只在正式出包时暴露缺失。
+# 两个检出目录分别构建当前和历史服务端，共享规则路径必须同时存在。
+LINK = ["RevGame_Server/RevGame.Server/Server/Main/Main.csproj",
+        "RevGame_Server/RevGame.Server/Server/Entity/Pvp/DuelJournal.cs",
+        f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs"]
 INPUTS = {
+    ("duel-link", "build"): [*LINK, "RevGame_Client/RevGameCore/CMakeLists.txt",
+                             "RevGame_Server/RevGame.Server/Tools/GoRelayProbe/DuelLinkSample.cs",
+                             "tools/DuelPredictionChecks/kcp_compare.py"],
+    ("duel-link", "build-baseline"): LINK,
     ("asset-bundles", "detect"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py",
                                   *[f"{PROJECT}/Assets/StreamingAssets/{platform}/BuildManifest.json"
                                     for platform in ab.TARGETS]],
@@ -92,6 +100,9 @@ class CheckoutTests(unittest.TestCase):
                 if not line.startswith("          sparse-checkout: "):
                     continue
                 key = (file.stem.removeprefix("revgame-"), job)
+                # 同任务的第二份检出只编译历史服务端，探针来自第一份。
+                if key == ("duel-link", "build") and key in seen:
+                    key = ("duel-link", "build-baseline")
                 seen.add(key)
                 value = line.split(": ", 1)[1].strip()
                 entries = [] if value == "|" else [value]
