@@ -73,7 +73,9 @@ namespace UnityEngine
     internal static class Application
     {
         public static RuntimePlatform platform => RuntimePlatform.WindowsPlayer;
-        public static string persistentDataPath => throw new PlatformNotSupportedException("仅验证 Windows 本地设置");
+        // 仅供决斗持久化检查使用，其他测试若意外访问磁盘仍然拒绝。
+        internal static string ButtonDirectory;
+        public static string persistentDataPath => ButtonDirectory ?? throw new PlatformNotSupportedException("仅验证 Windows 本地设置");
     }
 
     // 测试内存槽仅替代Unity的注册表读写；加密仍调用Windows真实DPAPI。

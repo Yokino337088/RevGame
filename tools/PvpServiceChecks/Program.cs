@@ -46,6 +46,7 @@ internal static class Program
         CheckQueueRecovery();
         await AgentChecks.Run();
         TacticalSearchChecks.Run();
+        CheckButtonPersistence();
         // 使用测试进程的内存偏好和真实 Windows 凭据保护，检查重启记录能读回且可清除。
         var ticket = new ColdDuel { token = new string('A', 64), endpoint = "127.0.0.1:24279",
             room = "isolated", side = 1, saved = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
@@ -383,6 +384,39 @@ internal static class Program
         if (!condition)
         {
             throw new InvalidOperationException(name);
+        }
+    }
+    // 在隔离目录验证真实 Windows 保护、后台落盘、同号重试与冷启动读回。
+    private static void CheckButtonPersistence()
+    {
+        var folder = System.IO.Directory.CreateTempSubdirectory("rev-duel-");
+        UnityEngine.Application.ButtonDirectory = folder.FullName;
+        var ticket = new ColdDuel { token = new string('A', 64), endpoint = "127.0.0.1:24279",
+            room = "button-check", batch = Guid.NewGuid().ToString("N"), side = 1,
+            saved = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            fingerprint = RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint };
+        try
+        {
+            RevGame.Pvp.Agent.PvpAgentSettingsStore.DuelRecord("save", UnityEngine.JsonUtility.ToJson(ticket));
+            var service = new PvpService();
+            typeof(PvpService).GetField("_journal", Private).SetValue(service, ticket);
+            typeof(PvpService).GetField("_server", Private).SetValue(service, new FantasyGoTransport());
+            var prepare = typeof(PvpService).GetMethod("PrepareButton", Private);
+            service.DuelInputs.Push(4, 0);
+            // 轮询只读完成标志，绝不在测试线程直接调用后台写入方法。
+            bool Ready() => (bool)prepare.Invoke(service, new object[] { 4 });
+            Check(!Ready() && System.Threading.SpinWait.SpinUntil(Ready, 5000), "按钮必须在后台保存后才可发送");
+            Check(Ready() && ticket.batch != null, "同序号重试必须复用成功记录");
+            var restored = PvpService.ReadColdDuel();
+            Check(restored?.ids[1] == 1 && restored.words[1] == 4, "确认前闪退应能读回待发按钮");
+            Check(!System.IO.File.Exists(System.IO.Path.Combine(folder.FullName, "duel.buttons.bak")), "重试不能写第二次");
+            Console.WriteLine("DUEL_BUTTON_SAVE_PASS encrypted, durable, retry, restore");
+        }
+        finally
+        {
+            RevGame.Pvp.Agent.PvpAgentSettingsStore.DuelRecord("clear");
+            UnityEngine.Application.ButtonDirectory = null;
+            folder.Delete(true);
         }
     }
 }

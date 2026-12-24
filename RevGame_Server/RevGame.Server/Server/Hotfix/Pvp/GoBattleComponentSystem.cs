@@ -141,7 +141,11 @@ internal static class GoBattleComponentSystem
                 response.Reason = "决斗已停止或连接已被替换。";
                 return null;
             }
-            if (duel.Commits != null && (newerSeat || request.HashFrame != 0 || request.Operation is DuelAuthority.Input or
+            // 方向本身只存于易失邮箱。新按钮、换席、对账和封帧仍走落盘屏障。
+            bool motionOnly = request.Operation == DuelAuthority.Input && request.MotionStamp > 0 &&
+                duel.Authority.IsMotionOnly(request.Side - 1, request.InputFrame);
+            if (duel.Commits != null && (newerSeat || request.HashFrame != 0 || (!motionOnly && request.Operation == DuelAuthority.Input) ||
+                request.Operation is
                 DuelAuthority.Resume or DuelAuthority.SnapshotStart or DuelAuthority.ColdStart or DuelAuthority.Ready ||
                 request.Operation > DuelAuthority.RangeInputBase))
             {
@@ -169,6 +173,11 @@ internal static class GoBattleComponentSystem
                 return null;
             }
             duel.PushGate = request.GateAddress;
+            if (request.Operation == DuelAuthority.Input || request.Operation > DuelAuthority.RangeInputBase || newerSeat)
+            {
+                duel.CompactUntil[request.Side - 1] = !newerSeat && request.PushHealthy &&
+                    request.Operation == DuelAuthority.Input ? Environment.TickCount64 + 200 : 0;
+            }
             if (request.Operation == DuelAuthority.Resume && (result.readyMask & bit) != 0)
             {
                 duel.RecoveryMask &= ~bit;
@@ -190,6 +199,13 @@ internal static class GoBattleComponentSystem
                 battle.EnsureDuelTimer();
             }
             WriteState(response, result);
+            // 纯方向的空应答不含确认、帧或对账结果。权威发布仍只来自已提交版本。
+            if (motionOnly && !newerSeat && request.PushHealthy && request.HashFrame == 0 &&
+                result.readyMask == 3 && result.frames.Length == 0 && result.inputAckFrame == 0 &&
+                result.result == 0 && result.hashMatchedFrame == 0 && result.hashMismatchFrame == 0)
+            {
+                return null;
+            }
             return RequireCommit(duel);
         }
         catch (Exception error)
@@ -265,7 +281,8 @@ internal static class GoBattleComponentSystem
                         for (int seat = 0; seat < 2; seat++)
                         {
                             var state = new G2C_GoDuelResponse { DuelId = duel.Authority.Id };
-                            var tail = duel.Authority.PushTail(seat);
+                            bool compact = duel.CompactUntil[seat] > diskNow && duel.Authority.Frame == before + 1;
+                            var tail = duel.Authority.PushTail(seat, compact);
                             WriteState(state, tail);
                             var payload = new G2C_DuelPush { State = state, Received = tail.receivedSequence,
                                 MotionStamp = tail.motionStamp, MotionFrame = tail.motionFrame, DiskLag = state.InputAckFrame - duel.Commits.DurableFrame,

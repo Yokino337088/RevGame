@@ -26,6 +26,103 @@ namespace RevGame.Pvp.Duel
                 _dirty = true;
             }
         }
+        // 按采样编号保存方向，心跳同样需要序号以核对实际生效帧。
+        private readonly (int Stamp, int Frame)[] _directions = new (int, int)[64];
+        // 队首指向尚未由已执行权威帧确认的最早方向。
+        private int _firstDirection;
+        // 环形区有效条数。
+        internal int DirectionCount { get; private set; }
+        // 本席已执行到的采样编号，不能被 RPC 的空回执倒退。
+        internal int DirectionAck { get; private set; }
+        // 最近一次方向应用所在的权威帧。
+        internal int DirectionFrame { get; private set; }
+        // 近二十个确认帧的预测位置偏差，单位千分格。
+        private readonly int[] _errors = new int[20];
+        // 同一逻辑帧只计一次误差。
+        private int _errorTotal;
+        // 一秒内有位移纠正的帧数。
+        private int _corrections;
+        // 连续安全帧达标后才允许升档。
+        private int _stable;
+        // 目标提前量与实际游标分开，缩窗不得倒播。
+        internal int RiskLimit { get; private set; } = MaxLead;
+        // 受击期间完全使用确认位置，恢复时重建。
+        internal bool HeldByHit => (_black ? _anchor.FirstStun : _anchor.SecondStun) > 0;
+        // 只公开统计，不影响权威结果。
+        internal int MeanError => _errorTotal / _errors.Length;
+
+        // 传输成功后登记预计显示帧。过期覆盖只影响本地预测，下一锚点会重新对齐。
+        internal void RecordDirection(int stamp)
+        {
+            if (stamp < 4 || (stamp >> 2) <= DirectionAck)
+            {
+                return;
+            }
+            if (DirectionCount == _directions.Length)
+            {
+                _firstDirection = (_firstDirection + 1) % _directions.Length;
+                DirectionCount--;
+            }
+            int frame = Math.Max(_anchor.Frame + 1, (int)Math.Ceiling(_cursor));
+            _directions[(_firstDirection + DirectionCount++) % _directions.Length] = (stamp, frame);
+            _dirty = true;
+        }
+
+        // 仅使用与确认帧绑定的方向回执；冷重连和失焦会清除旧连接的预测时间线。
+        internal void ConfirmDirection(DuelReply reply, int frame)
+        {
+            int sequence = reply.motionStamp >> 2;
+            if (sequence <= DirectionAck || reply.motionFrame < 1 || reply.motionFrame > frame)
+            {
+                return;
+            }
+            DirectionAck = sequence;
+            DirectionFrame = reply.motionFrame;
+            while (DirectionCount > 0 && (_directions[_firstDirection].Stamp >> 2) <= sequence)
+            {
+                _firstDirection = (_firstDirection + 1) % _directions.Length;
+                DirectionCount--;
+            }
+        }
+
+        // 以确认帧为时钟。纠偏越多、距离越近，允许自主推演的范围越短。
+        private void ObserveRisk(DuelSnapshot confirmed, int error)
+        {
+            int elapsed = Math.Min(_errors.Length, confirmed.Frame - _anchor.Frame);
+            for (int i = 0; i < elapsed; i++)
+            {
+                int slot = (confirmed.Frame - i) % _errors.Length;
+                int next = i == 0 ? error : 0;
+                _errorTotal += next - _errors[slot];
+                _corrections += (next > 0 ? 1 : 0) - (_errors[slot] > 0 ? 1 : 0);
+                _errors[slot] = next;
+            }
+            int distance = Math.Abs(confirmed.FirstX - confirmed.SecondX);
+            int limit = distance <= 1600 ? 3 : distance <= 3600 ? 6 : MaxLead;
+            if (confirmed.FirstY > 0 || confirmed.SecondY > 0)
+            {
+                limit = Math.Min(limit, 8);
+            }
+            if (confirmed.FirstAction != 0 || confirmed.SecondAction != 0)
+            {
+                limit = Math.Min(limit, 4);
+            }
+            if (_corrections >= 5 || MeanError > 150)
+            {
+                limit = Math.Min(limit, 3);
+            }
+            if (limit <= RiskLimit)
+            {
+                RiskLimit = limit;
+                _stable = 0;
+            }
+            else if (++_stable >= 4)
+            {
+                RiskLimit++;
+                _stable = 0;
+            }
+        }
+
         // 日志上限高于可靠 RPC 在途窗口，覆盖暂时积压的输入。溢出时等待权威确认后再打开预测。
         private const int Capacity = 32;
         // 输入日志与最近一次预测轨迹由本实例复用，不为每个渲染帧申请数组。
@@ -124,6 +221,7 @@ namespace RevGame.Pvp.Duel
                 throw new InvalidOperationException("决斗预测回执的序号、到期帧或可预测范围无效。");
             }
 
+            int error = 0;
             int previousIndex = confirmed.Frame - _pathStart;
             if (_pathStart >= 0 && previousIndex > 0 && previousIndex <= _built)
             {
@@ -133,6 +231,7 @@ namespace RevGame.Pvp.Duel
                     RollbackCount++;
                     if (LocalX(predicted) != LocalX(confirmed) || LocalY(predicted) != LocalY(confirmed))
                     {
+                        error = Math.Abs(LocalX(predicted) - LocalX(confirmed)) + Math.Abs(LocalY(predicted) - LocalY(confirmed));
                         MotionCorrections++;
                     }
                 }
@@ -164,6 +263,8 @@ namespace RevGame.Pvp.Duel
             _confirmedMailbox.Sequence = reply.inputAckSequence;
             _confirmedMailbox.RestoreDirection((packed >> (_black ? 0 : DuelCorePipe.InputBits)) & 3, confirmed.Frame);
             _otherDirection = (packed >> (_black ? DuelCorePipe.InputBits : 0)) & 3;
+            ConfirmDirection(reply, confirmed.Frame);
+            ObserveRisk(confirmed, error);
             _anchor = confirmed;
             _checkpointBytes = authoritative.SaveCheckpoint(_checkpoint);
             _dirty = true;
@@ -217,6 +318,9 @@ namespace RevGame.Pvp.Duel
             _path[0] = _anchor;
             DuelInputMailbox local = _confirmedMailbox;
             int pendingIndex = 0;
+            int directionIndex = 0;
+            int latest = -1;
+            int applied = 0;
             int limit = _anchor.Frame + _lead;
             // 预览排在已送意图之后。最迟只在预测窗最后一帧试算，绝不占用权威时钟。
             int previewFrame = Math.Max(_anchor.Frame + 1, Math.Min(limit, _previewFrame));
@@ -248,13 +352,32 @@ namespace RevGame.Pvp.Duel
                     // 预览没有真实序号，用只在本次重演有效的最大值。它不会进入日志或网络。
                     local.Stage(int.MaxValue, _preview, frame - 1);
                 }
-                // 对手只猜方向，两席六位字按真实封帧顺序进入同一个 C++ 入口。
+                // 方向先按原预计帧重放。按钮不能覆盖独立方向，当前触控只替换播放头以后的样本。
+                while (directionIndex < DirectionCount)
+                {
+                    var sample = _directions[(_firstDirection + directionIndex) % _directions.Length];
+                    if (sample.Frame > frame)
+                    {
+                        break;
+                    }
+                    latest = sample.Stamp & 3;
+                    applied = Math.Max(_anchor.Frame, sample.Frame - 1);
+                    directionIndex++;
+                }
+                if (latest >= 0)
+                {
+                    local.RestoreDirection(latest, applied);
+                }
                 if (frame >= _previewFrame && _preview >= 0)
                 {
                     local.RestoreDirection(_preview & 3, frame - 1);
                 }
                 int own = local.Take(_sandbox.Snapshot, _black);
-                int packed = _black ? own | (_otherDirection << DuelCorePipe.InputBits) : _otherDirection | (own << DuelCorePipe.InputBits);
+                // 对端最后方向最多延续四步，出现受击或出招时不猜下一次移动。
+                bool interrupted = _black ? _anchor.SecondStun > 0 || _anchor.SecondAction != 0 :
+                    _anchor.FirstStun > 0 || _anchor.FirstAction != 0;
+                int remote = !interrupted && step <= DuelInputMailbox.HoldFrames ? _otherDirection : 0;
+                int packed = _black ? own | (remote << DuelCorePipe.InputBits) : remote | (own << DuelCorePipe.InputBits);
                 _sandbox.Append(frame, packed);
                 _path[step] = _sandbox.Snapshot;
             }
@@ -279,6 +402,10 @@ namespace RevGame.Pvp.Duel
         {
             _count = 0;
             _lostThrough = 0;
+            _firstDirection = DirectionCount = DirectionAck = DirectionFrame = 0;
+            _errorTotal = _corrections = _stable = 0;
+            Array.Clear(_errors, 0, _errors.Length);
+            RiskLimit = MaxLead;
             PauseMotion();
         }
 

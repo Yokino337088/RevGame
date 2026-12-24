@@ -75,7 +75,9 @@ namespace RevGame.Pvp
         // 超过五个逻辑帧没有新锚点时暂停预测，避免弱网下停留在过期的虚拟位置。
         private double DuelPredictionStaleSeconds => (PredictionLead + 1) * DuelConfig.FrameMs / 1000.0;
         // RPC 往返包含服务器排队时间，采用平滑值和下行抖动，不改变固定步长。
-        private int PredictionLead => _server == null || _server.ExchangeMs <= 0 ? 4 :
+        private int PredictionLead => Math.Min(NetworkLead, _duelPrediction?.RiskLimit ?? DuelPrediction.MaxLead);
+        // 网络时间给出上限，近身与误差控制可以进一步缩短。
+        private int NetworkLead => _server == null || _server.ExchangeMs <= 0 ? 4 :
             Math.Min(DuelPrediction.MaxLead, Math.Max(3, (int)Math.Ceiling((_server.ExchangeMs + 2 * _duelPacing.JitterMs) / DuelConfig.FrameMs) + 1));
 
         // 推送只在本局就绪后生效，恢复和历史追赶仍由分段请求控制。
@@ -84,25 +86,68 @@ namespace RevGame.Pvp
             if (!DuelBothReady || _duelRecovering || _duelPipe == null || reply.id != DuelId || reply.readyMask != 3 ||
                 reply.inputAckFrame != reply.afterFrame + reply.frames.Length || reply.receivedSequence < reply.inputAckSequence ||
                 reply.receivedSequence > DuelInputs.Last ||
-                reply.inputAckFrame <= DuelSnapshot.Frame || reply.inputAckFrame - DuelSnapshot.Frame > DuelAuthority.MaxBatch)
+                reply.inputAckFrame < DuelSnapshot.Frame || reply.inputAckFrame - DuelSnapshot.Frame > DuelAuthority.MaxBatch)
             {
                 return;
             }
+            long now = _clock.ElapsedMilliseconds;
+            if (reply.inputAckFrame > _pushThrough)
+            {
+                _pushStreak = now - _pushAt <= 150 && reply.afterFrame <= _pushThrough ? _pushStreak + 1 : 1;
+                _pushThrough = reply.inputAckFrame;
+                _pushAt = now;
+            }
+            _commitMs = reply.commitMs;
             _sealGap = gap;
             _diskLag = lag;
             _pushCount++;
             DuelInputs.ObserveReceipt(reply.receivedSequence);
+            if (reply.inputAckFrame == DuelSnapshot.Frame)
+            {
+                // RPC 可能先交付了同一帧，此时只补充缺失的方向回执。
+                _duelPrediction?.ConfirmDirection(reply, DuelSnapshot.Frame);
+            }
             AcceptDuelReply(reply);
         }
 
         // 最近两次封帧的间隔。
         private int _sealGap;
+        // 仅连续前进的推送可以开启轻回执，补洞或换链后要重新积累。
+        private int _pushStreak;
+        // 最近一次推送的权威上界。
+        private int _pushThrough;
+        // 推送超时后普通 RPC 自动恢复历史。
+        private long _pushAt;
+        // 服务端从封帧到可交付的等待时间。
+        private int _commitMs;
+        // 实际向服务器请求精简的次数。
+        private int _thinRequests;
+        // 下行两路中重复接收的帧字数。
+        private long _repeatRows;
+        // 以下数据由 GM 与自动化共同读取，重置只影响观测值。
+        internal long DuplicateRows => _repeatRows;
+        // 后台保护与持久化耗时，毫秒。
+        internal long ButtonSaveMs => _lastSaveMs;
+        // 服务器封帧到可交付的等待毫秒。
+        internal int CommitDelayMs => _commitMs;
+        // 位置误差控制提供的提前帧数上限。
+        internal int PredictionRiskLimit => _duelPrediction?.RiskLimit ?? DuelPrediction.MaxLead;
+        // 记录成功发起的精简请求数。
+        internal int ThinRequests => _thinRequests;
         // 封帧时等待落盘的帧数。
         private int _diskLag;
         // 实际接收的新推送批数。
         private int _pushCount;
         // 预测路径消耗到上限的渲染样本数。
         private int _exhausted;
+        // 统一按可预测的渲染采样计算占比，不把长断线算成正常预测。
+        private int _predictionSamples;
+        // 在线轮询次数用于区分窗口满载和高频输入。
+        private int _networkSamples;
+        // 记录满窗轮询次数，包含没有新按键的时刻。
+        private int _fullSamples;
+        // 当前连续历史最长停顿，单位毫秒。
+        private long _longestSilence;
         // 收到权威帧后记录本机实际进入原生世界的招式数。
         private int _executedActions;
         // 单个渲染周期内追帧累计用时峰值。
@@ -144,14 +189,19 @@ namespace RevGame.Pvp
         internal bool NetworkPanel;
         // 查看当前局的网络和预测状态。
         internal string NetworkStats => $"RPC {_server?.ExchangeMs ?? 0:F0}ms  抖动 {_duelPacing.JitterMs:F0}ms  按钮确认 {DuelInputs.AckMs}ms  帧 {DuelSnapshot.Frame}  预测上限 {PredictionLead}  修正 {Math.Max(0, (_duelPrediction?.MotionCorrections ?? 0) - _correctionBase)}  待确认 {DuelInputs.Pending}/16  满窗 {DuelInputs.FullCount}  拒发 {_sendBlocked}  丢弃 {DuelInputs.Dropped}  推送 {_pushCount}  封帧 {_sealGap}ms  待写 {_diskLag}帧  到帧P95/P99 {_duelPacing.GapPercentile(95)}/{_duelPacing.GapPercentile(99)}ms  预测耗尽 {_exhausted}  排队 {DuelInputs.QueueMs}ms" +
-            $"  已发/已收/已封 {DuelInputs.Last}/{DuelInputs.ReceivedThrough}/{DuelInputs.Last - DuelInputs.Pending}  封帧招式 {_executedActions}  追帧峰值 {_peakDrainMs:F2}ms  最大纠偏 {_peakCorrection:F1}px";
+            $"  已发/已收/已封 {DuelInputs.Last}/{DuelInputs.ReceivedThrough}/{DuelInputs.Last - DuelInputs.Pending}  封帧招式 {_executedActions}  追帧峰值 {_peakDrainMs:F2}ms  最大纠偏 {_peakCorrection:F1}px" +
+            $"  方向确认 {_duelPrediction?.DirectionAck ?? 0}  方向积压 {_duelPrediction?.DirectionCount ?? 0}  位置均差 {_duelPrediction?.MeanError ?? 0}  日志等待 {_commitMs}ms  轻回执 {_thinRequests}  重叠帧 {_repeatRows}  按钮持久化 {_lastSaveMs}ms" +
+            $"  按键排队/确认P95 {DuelInputs.P95(false)}/{DuelInputs.P95(true)}ms  满窗采样 {_fullSamples}/{_networkSamples}  预测耗尽采样 {_exhausted}/{_predictionSamples}  最长停滞 {_longestSilence}ms";
         // 清理诊断计数，不触碰确认序号和排队的操作。
         internal void ResetNetworkStats()
         {
             _pushCount = _sendBlocked = _sealGap = _diskLag = 0;
+            _repeatRows = _thinRequests = _commitMs = 0;
             DuelInputs.ResetStats();
             _duelPacing.ResetSamples();
             _exhausted = _executedActions = 0;
+            _predictionSamples = _networkSamples = _fullSamples = 0;
+            _longestSilence = 0;
             _drainTicks = 0;
             _peakDrainMs = 0;
             _peakCorrection = 0;
@@ -386,7 +436,7 @@ namespace RevGame.Pvp
                     (action >= 1 && action <= DuelCorePipe.MaxActionInput ? action << 2 : 0);
                 if (buttons != 0)
                 {
-                    DuelInputs.Push(buttons, _clock.ElapsedMilliseconds);
+                    EnqueueButton(buttons);
                 }
                 return;
             }
@@ -442,7 +492,7 @@ namespace RevGame.Pvp
         {
             motion = default;
             if (_duelPrediction == null || !Connected || !DuelBothReady || DuelSnapshot.Result != 0 ||
-                DuelError.Length != 0 || _duelPrediction.AnchorFrame == 0)
+                DuelError.Length != 0 || _duelPrediction.AnchorFrame == 0 || _duelPrediction.HeldByHit)
             {
                 return false;
             }
@@ -460,6 +510,10 @@ namespace RevGame.Pvp
 #endif
                 _duelPrediction.SetLead(PredictionLead);
                 bool available = _duelPrediction.TrySample(_duelDirection | DuelInputs.Peek(_clock.ElapsedMilliseconds), deltaSeconds, out motion);
+                if (available)
+                {
+                    _predictionSamples++;
+                }
                 if (available && _duelPrediction.Exhausted)
                 {
                     _exhausted++;
@@ -479,7 +533,7 @@ namespace RevGame.Pvp
             if (Mode != PvpConnectionMode.Local && Connected && DuelBothReady && DuelSnapshot.Result == 0 &&
                 action >= 0 && action <= DuelCorePipe.MaxActionInput)
             {
-                DuelInputs.Push(action == 0 ? DuelCorePipe.Jump : action << 2, _clock.ElapsedMilliseconds);
+                EnqueueButton(action == 0 ? DuelCorePipe.Jump : action << 2);
             }
         }
 
@@ -779,7 +833,20 @@ namespace RevGame.Pvp
                 DuelRangeRequests++;
             }
             // 满窗时只重发原序号。未送的新按钮留在队首，等回执腾出位置。
+            if (!finished && DuelBothReady)
+            {
+                _networkSamples++;
+                _longestSilence = Math.Max(_longestSilence, _duelPacing.SilenceMs);
+                if (DuelInputs.Pending >= DuelInputStream.Width)
+                {
+                    _fullSamples++;
+                }
+            }
             int sampled = _duelDirection | DuelInputs.Peek(now);
+            if (!finished && DuelBothReady && !PrepareButton(sampled))
+            {
+                sampled &= 3;
+            }
             bool early = seconds < _duelNextSend && !finished && DuelBothReady && (_server != null || DuelInputs.Pending < DuelInputStream.LegacyWidth) &&
                 _duelPacing.CanSendEarly(now, sampled);
             bool extraRead = !early && seconds < _duelNextSend && repair && _duelPacing.NeedsRead(_duelWindow, snapshot.Frame, now) &&
@@ -812,20 +879,14 @@ namespace RevGame.Pvp
             {
                 if (_server != null)
                 {
+                    request.pushHealthy = _pushStreak >= 3 && now - _pushAt < 150 && !repair &&
+                        !_duelPacing.Blocked && _duelWindow.HighestSeen == _duelWindow.ContiguousThrough;
                     DuelInputs.PrepareLive(request, input, now);
                     input &= ~3;
                 }
                 else
                 {
                     DuelInputs.Prepare(request, input, now);
-                }
-                if ((input & ~3) != 0 && request.inputFrame > DuelInputs.Last)
-                {
-#if UNITY_5_3_OR_NEWER && (UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME))
-                    // 单独记录首次按键上行前的持久化，不记录输入内容或凭据，也不改变发包顺序。
-                    using var saveInput = RevFrameBudget.Measure(RevFramePhase.Logic, "RevGame.Duel.SaveInput");
-#endif
-                    SaveColdDuel(request.inputFrame, input);
                 }
             }
             if (!extraRead)
@@ -860,6 +921,14 @@ namespace RevGame.Pvp
                 if (extraRead)
                 {
                     _lastRange = request.afterFrame + 1;
+                }
+            }
+            if (request.motionStamp > 0)
+            {
+                _duelPrediction?.RecordDirection(request.motionStamp);
+                if (request.pushHealthy && request.hashFrame == 0)
+                {
+                    _thinRequests++;
                 }
             }
             _duelPacing.Sent(request, now, extraRead, repair);
@@ -1015,11 +1084,13 @@ namespace RevGame.Pvp
             int current = DuelSnapshot.Frame;
             try
             {
+                int before = _duelWindow.ContiguousThrough;
                 if (!_duelWindow.Offer(reply, current, _acceptedReplayFrames))
                 {
                     // 超窗不提高请求游标，下一次正常心跳仍从第一处缺口补发。
                     return;
                 }
+                _repeatRows += Math.Min(reply.frames.Length, Math.Max(0, before - reply.afterFrame));
                 // 非法包不能提前确认本端的对账样本。就绪掩码单调增加，避免迟到的早期回复清掉它。
                 ObserveDuelHashReceipt(reply, true);
                 _duelReadyMask |= reply.readyMask;
@@ -1231,6 +1302,7 @@ namespace RevGame.Pvp
         {
             // 先收回等待者的权限，再归还原生副本和准备数据。
             ++DuelGeneration;
+            ResetButtonWrite();
             _journal = null;
             _journalFailed = _coldPending = ColdRestored = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -1276,6 +1348,8 @@ namespace RevGame.Pvp
             _duelIntent = 0;
             _duelIntentFrame = 0;
             DuelInputs = new DuelInputStream();
+            _pushStreak = _pushThrough = 0;
+            _pushAt = 0;
             NetworkPanel = false;
             ResetNetworkStats();
             _duelNextSend = 0;

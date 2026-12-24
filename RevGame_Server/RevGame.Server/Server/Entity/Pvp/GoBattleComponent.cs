@@ -27,6 +27,8 @@ public sealed class GoBattleDuel : Entity
     public DuelAuthority Authority = null!;
     // 由受信任的内网请求登记推送目的地。
     public long PushGate;
+    // 每席仅在最近一次报告健康后的短时间内允许减少冗余。
+    public readonly long[] CompactUntil = new long[2];
     // 单调时钟只用于统计，不进入原生模拟。
     public long LastSealAt;
     // 已封口未落盘的两席快照，受日志最大积压帧数约束。

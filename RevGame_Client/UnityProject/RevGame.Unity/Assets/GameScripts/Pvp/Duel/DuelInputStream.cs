@@ -31,11 +31,35 @@ namespace RevGame.Pvp.Duel
             }
         }
 
+        // 最近一百二十八次按键的主线程排队和已封确认耗时，统计时才复制排序。
+        private readonly long[] _queueTime = new long[128];
+        // 同一批回执包含多次输入时逐个记账。
+        private readonly long[] _confirmTime = new long[128];
+        // 排队采样总数。
+        private int _queuedSamples;
+        // 已确认采样总数。
+        private int _confirmedSamples;
+
+        // 仅供按需诊断，不在每个渲染帧分配。
+        internal long P95(bool confirmation)
+        {
+            int count = Math.Min(_queueTime.Length, confirmation ? _confirmedSamples : _queuedSamples);
+            if (count == 0)
+            {
+                return 0;
+            }
+            var sorted = new long[count];
+            Array.Copy(confirmation ? _confirmTime : _queueTime, sorted, count);
+            Array.Sort(sorted);
+            return sorted[(count * 95 + 99) / 100 - 1];
+        }
+
         // 不重置发送时间，未确认的按钮仍能计算耗时。
         internal void ResetStats()
         {
             FullCount = Dropped = 0;
             AckMs = QueueMs = 0;
+            _queuedSamples = _confirmedSamples = 0;
         }
 
         // 每个字只含按钮。零按钮时也能发方向，两个标记字支持重发完整未确认区间。
@@ -138,7 +162,7 @@ namespace RevGame.Pvp.Duel
         // 传输层接单才固化序号。回调可能先确认旧帧，用请求编号识别纯重发。
         internal bool Commit(int sequence, int input, long now)
         {
-            Copies += Pending;
+            Copies += Last - Math.Max(_acked, ReceivedThrough);
             if (sequence <= Last)
             {
                 return false;
@@ -150,6 +174,7 @@ namespace RevGame.Pvp.Duel
             if (button)
             {
                 QueueMs = now + LifetimeMs - _queue[_head].Until;
+                _queueTime[_queuedSamples++ % _queueTime.Length] = QueueMs;
                 Pop();
             }
             return true;
@@ -164,7 +189,16 @@ namespace RevGame.Pvp.Duel
             }
             if (sequence > _acked)
             {
-                AckMs = Math.Max(0, now - _sentAt[sequence % _sentAt.Length]);
+                // 冷恢复缺少原进程的单调发送时间，不能用本次启动时刻补造。
+                for (int id = _acked + 1; id <= sequence; id++)
+                {
+                    long sent = _sentAt[id % _sentAt.Length];
+                    if (sent > 0 && now >= sent)
+                    {
+                        AckMs = now - sent;
+                        _confirmTime[_confirmedSamples++ % _confirmTime.Length] = AckMs;
+                    }
+                }
                 _acked = sequence;
                 ObserveReceipt(sequence);
             }

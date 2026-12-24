@@ -446,10 +446,16 @@ namespace RevGame.Pvp.Duel
                 pendingActionSequence = receipt.ActionSequence, pendingActionUntil = receipt.ActionUntil, preparation = draft };
         }
 
-        // 推送只复制最近三帧及本席同帧确认。缺口由原有历史读取修复。
-        public DuelReply PushTail(int seat)
+        // 方向采样是瞬时状态，恢复时必须回中。只有新增有序按钮才改变待恢复的队列。
+        public bool IsMotionOnly(int seat, int sequence)
         {
-            int start = Math.Max(0, Frame - 3);
+            return sequence >= 0 && sequence <= _ordered[seat].Received;
+        }
+
+        // 稳态单步发送最新帧，停滞或追赶恢复三帧尾部；缺口继续由历史读取修复。
+        public DuelReply PushTail(int seat, bool compact = false)
+        {
+            int start = Math.Max(0, Frame - (compact && Snapshot.Result == 0 ? 1 : 3));
             var tail = new int[Frame - start];
             for (int i = 0; i < tail.Length; i++)
             {

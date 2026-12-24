@@ -451,12 +451,32 @@ namespace RevGame.View
         private string _networkLine;
         // 对手显示游标独立于本机。连续运动最多落后三帧。
         private double _remoteCursor;
+        // 远端显示余量只在新快照到达时更新，防止 12 ms 附近反复跳档。
+        private int _remoteDelay;
+        // 降低余量前要求连续四个稳定快照。
+        private int _remoteStable;
 
         // 仅对地面连续位移做历史插值，受击、起跳、攻击、恢复或长追帧时立即对齐。
         private void PaintRemoteMotion(DuelPlayback display, DuelSnapshot view, PvpService service, ref Vector2 first, ref Vector2 second)
         {
             bool black = service.MySide == GoSide.White;
-            int delay = System.Math.Min(3, (int)(service.OpponentJitter / 12));
+            if (_seenFrame != view.Frame)
+            {
+                int target = System.Math.Min(3, (int)(service.OpponentJitter / 12));
+                if (target >= _remoteDelay || _remoteCursor > view.Frame)
+                {
+                    _remoteDelay = target;
+                    _remoteStable = 0;
+                }
+                else if (++_remoteStable >= 4)
+                {
+                    _remoteDelay--;
+                    _remoteStable = 0;
+                }
+            }
+            // 近身优先保持可见距离和可命中距离相符，禁止拖着对手穿过本机。
+            int gap = System.Math.Abs(view.FirstX - view.SecondX);
+            int delay = gap <= 1600 ? 0 : gap <= 3600 ? System.Math.Min(1, _remoteDelay) : _remoteDelay;
             if (delay == 0 || view.Frame <= display.Baseline + delay || view.Frame - _remoteCursor > 5 ||
                 _remoteCursor > view.Frame || view.FirstAction != 0 || view.SecondAction != 0 ||
                 view.FirstStun != 0 || view.SecondStun != 0 || view.FirstY != 0 || view.SecondY != 0)
@@ -469,7 +489,9 @@ namespace RevGame.View
             int start = (int)_remoteCursor;
             var left = display.Get(start);
             var right = display.Get(System.Math.Min(start + 1, view.Frame));
-            if (left.FirstHit != 0 || left.SecondHit != 0 || left.FirstStun != 0 || left.SecondStun != 0 ||
+            if (right.FirstHit != 0 || right.SecondHit != 0 || right.FirstAction != 0 || right.SecondAction != 0 ||
+                right.FirstStun != 0 || right.SecondStun != 0 || right.FirstY != 0 || right.SecondY != 0 ||
+                left.FirstHit != 0 || left.SecondHit != 0 || left.FirstStun != 0 || left.SecondStun != 0 ||
                 left.FirstY != 0 || left.SecondY != 0 || left.FirstAction != 0 || left.SecondAction != 0)
             {
                 _remoteCursor = view.Frame;

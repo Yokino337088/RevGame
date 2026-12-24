@@ -17,6 +17,33 @@ namespace RevGame.Pvp.Agent
         /// <summary>限制明文 JSON 和浏览器读回缓冲的字节数。</summary>
         private const int RecordSizeLimit = 16384;
 
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
+        // 工作线程只保护独立的按钮快照，不访问 PlayerPrefs 或游戏对象。
+        internal static byte[] ProtectDuelButtons(byte[] data, bool save)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // 写入使用专用短生命周期线程，加载调用者已在 Unity 主线程。
+            if (save && AndroidJNI.AttachCurrentThread() != 0)
+            {
+                throw new IOException("按钮日志线程未能附加到虚拟机");
+            }
+            try
+            {
+                return TransformAndroid(data, save, "RevGame.Duel.Resume.v1");
+            }
+            finally
+            {
+                if (save)
+                {
+                    AndroidJNI.DetachCurrentThread();
+                }
+            }
+#else
+            return TransformWindows(data, save);
+#endif
+        }
+#endif
+
         // 复用平台保护实现，决斗独占固定槽，不与玩家的智能助手配置共用密钥别名或存储项。
         internal static string DuelRecord(string operation, string json = "")
         {

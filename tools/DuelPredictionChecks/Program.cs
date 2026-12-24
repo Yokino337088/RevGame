@@ -10,6 +10,7 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "--weak-network")
         {
+            CheckAdaptiveMotion();
             CheckWideButtons();
             CheckLocalStartup();
             foreach (var profile in new[] { (50, 5, 0, 0), (150, 20, 1, 0), (250, 40, 2, 0),
@@ -1059,6 +1060,45 @@ internal static class Program
         }, now);
         Check(string.IsNullOrEmpty(reply.error), "权威拒绝了验收请求：" + reply.error);
         return reply;
+    }
+
+    // 连续方向有自己的确认时间线；精简回包不放行逻辑，推送中断必须能用原读取补回。
+    private static void CheckAdaptiveMotion()
+    {
+        const string id = "motion-receipt";
+        using var authority = new DuelAuthority(id);
+        using var core = new DuelCorePipe(id);
+        using var prediction = new DuelPrediction(id, true);
+        ReadyBoth(authority);
+        var stream = new DuelInputStream();
+        for (int i = 1; i <= 6; i++)
+        {
+            var request = new DuelRequest { operation = DuelAuthority.Input, fingerprint = DuelAuthority.NetworkFingerprint,
+                pushHealthy = true, afterFrame = 0 };
+            stream.PrepareLive(request, i % 3, i * 50 - 5);
+            prediction.RecordDirection(request.motionStamp);
+            var ack = authority.Exchange(1, request, i * 50 - 5);
+            Check(string.IsNullOrEmpty(ack.error) && ack.frames.Length == 0 && ack.inputAckFrame == 0, "轻回包错误放行");
+            authority.AdvanceNetwork(i * 50);
+            var tail = authority.PushTail(0, true);
+            Check(tail.frames.Length == 1 && tail.motionFrame == i && tail.motionStamp == request.motionStamp,
+                "方向应用帧或序号不一致");
+            Apply(core, prediction, tail);
+            Check(prediction.DirectionAck == i && prediction.DirectionCount == 0 && core.Snapshot.Hash == authority.Snapshot.Hash,
+                "方向历史未按已执行帧裁剪");
+        }
+        var history = Exchange(authority, 1, DuelAuthority.Read, 310);
+        Check(history.frames.Length == 6 && authority.PushTail(0).frames.Length == 3, "推送退化后的历史不可补齐");
+        for (int i = 7; i <= 80; i++)
+        {
+            prediction.RecordDirection(i << 2);
+        }
+        Check(prediction.DirectionCount == 64, "方向时间线未受限");
+        prediction.ConfirmDirection(new DuelReply { motionStamp = 70 << 2, motionFrame = 7 }, 6);
+        Check(prediction.DirectionAck == 6, "未来回执裁剪了当前方向");
+        prediction.Suspend();
+        Check(prediction.DirectionCount == 0 && prediction.DirectionAck == 0, "失焦未清除预测时间线");
+        Console.WriteLine("DUEL_MOTION_PASS thin, fallback, frameAck, boundedHistory, suspend");
     }
 
     // 预测可以立刻给出起手，不能在权威确认以前改动对手血量或本机动作。

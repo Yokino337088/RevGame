@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Threading;
 using RevGame.Pvp.Agent;
 using RevGame.Pvp.Duel;
 using RevGame.Pvp.Networking;
@@ -29,7 +31,9 @@ namespace RevGame.Pvp
         public string rules;
         // 上次写入的 UTC 毫秒，超过一天不再自动尝试。
         public long saved;
-        // 近期按钮的首次发送序号，按五槽取模。
+        // 本局按钮日志的随机标识。独立于恢复令牌，旧局残留不能覆盖新局。
+        public string batch;
+        // 近期按钮的首次发送序号，按十六槽取模。
         public int[] ids = new int[DuelInputStream.Width];
         // 首次发送的单席输入，恢复时只接受有效按钮。
         public int[] words = new int[DuelInputStream.Width];
@@ -68,6 +72,9 @@ namespace RevGame.Pvp
                     return null;
                 }
                 var data = JsonUtility.FromJson<ColdDuel>(json);
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
+                RestoreButtons(data);
+#endif
                 long age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - data.saved;
                 if (age >= 0 && age <= 86400000 && data.fingerprint == DuelAuthority.NetworkFingerprint &&
                     data.token?.Length == 64 && !string.IsNullOrEmpty(data.room) && data.side is 1 or 2 &&
@@ -103,13 +110,235 @@ namespace RevGame.Pvp
         {
             if (_journal != null)
             {
+                ResetButtonWrite();
                 _journal = null;
                 ClearColdSlot();
             }
             _coldPending = false;
         }
 
-        // 首次双就绪和新按钮首次上行前写入，方向心跳、重复包和渲染帧均不落盘。
+        // 保存最近一次真正完成的写入时间，不把网络等待计入磁盘开销。
+        private long _lastSaveMs;
+        // 持久化成功的新按钮序号，传输拒绝时复用已完成记录。
+        private int _savedButton;
+        // 同一序号可能在队首过期后被新按钮复用。
+        private long _savedUntil;
+
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
+        // 同进程串行发布固定大小的加密快照。只从主线程取得应用目录。
+        private static string ButtonPath => Path.Combine(Application.persistentDataPath, "duel.buttons");
+        // 换局或退出时作废旧工作，后台不再接触当前对局。
+        private static int _buttonGeneration;
+        // 跨局文件提交互斥，只有工作线程持锁。
+        private static readonly object ButtonLock = new object();
+        // 一次只允许一个写入在途。排队期间的方向仍可独立发送。
+        private ButtonWrite _buttonWrite;
+
+        // 仅传入按钮与期限的值副本，不把身份令牌或服务对象带到后台。
+        private sealed class ButtonWrite
+        {
+            // 主线程提交时捕获唯一代次。
+            internal readonly int Generation = Interlocked.Increment(ref _buttonGeneration);
+            // 工作线程不调用 Unity 路径接口。
+            internal readonly string PathName = ButtonPath;
+            // 本轮请求序号。
+            internal int Sequence;
+            // 队首的原始单调期限。
+            internal long Until;
+            // 仅用于计算保存耗时。
+            internal long Started;
+            // 二进制记录只含批次标识、时间和十六组定长字段。
+            internal byte[] Payload;
+            // 主线程观察到完成标记后才能读取结果。
+            internal volatile bool Done;
+            // 保存失败时转入原有同步容错路径。
+            internal bool Failed;
+            // 只测量实际调度和持久化，不含下次绘制前的空闲。
+            internal long CostMs;
+
+            // 密文经框架临时文件写入、校验和原子发布，身份记录不跟随每个按钮重复写盘。
+            internal void Run()
+            {
+                try
+                {
+                    lock (ButtonLock)
+                    {
+                        if (Generation != Volatile.Read(ref _buttonGeneration))
+                        {
+                            return;
+                        }
+                        string value = Convert.ToBase64String(PvpAgentSettingsStore.ProtectDuelButtons(Payload, true));
+                        RevFileSave.Write(PathName, value, actual =>
+                        {
+                            if (actual != value)
+                            {
+                                throw new IOException("按钮日志回读失败");
+                            }
+                        }, false, _ => Failed = true);
+                    }
+                }
+                catch (Exception)
+                {
+                    Failed = true;
+                }
+                finally
+                {
+                    Array.Clear(Payload, 0, Payload.Length);
+                    CostMs = (System.Diagnostics.Stopwatch.GetTimestamp() - Started) * 1000 / System.Diagnostics.Stopwatch.Frequency;
+                    Done = true;
+                }
+            }
+        }
+
+        // 缺少附加记录仍可用服务端的已收序号恢复，绝不拼接另一局的按钮。
+        private static void RestoreButtons(ColdDuel data)
+        {
+            if (data == null || string.IsNullOrEmpty(data.batch) || !RevFileSave.Exists(ButtonPath))
+            {
+                return;
+            }
+            try
+            {
+                byte[] raw = RevFileSave.Read(ButtonPath, value =>
+                    PvpAgentSettingsStore.ProtectDuelButtons(Convert.FromBase64String(value), false), out _);
+                using var reader = new BinaryReader(new MemoryStream(raw));
+                if (reader.ReadString() != data.batch)
+                {
+                    return;
+                }
+                long saved = reader.ReadInt64();
+                if (saved < data.saved || reader.BaseStream.Length - reader.BaseStream.Position != DuelInputStream.Width * 16)
+                {
+                    return;
+                }
+                for (int i = 0; i < DuelInputStream.Width; i++)
+                {
+                    data.ids[i] = reader.ReadInt32();
+                    data.words[i] = reader.ReadInt32();
+                    data.until[i] = reader.ReadInt64();
+                }
+                data.saved = saved;
+            }
+            catch (Exception)
+            {
+                RevLog.Warn("按钮附加日志不可读，沿用原恢复记录。", "PvP");
+            }
+        }
+#endif
+
+        // 输入回调先准备队首，网络轮询只检查完成状态。后续点按不会覆盖正在等待的序号。
+        private void EnqueueButton(int buttons)
+        {
+            long now = _clock.ElapsedMilliseconds;
+            DuelInputs.Push(buttons, now);
+            if (DuelInputs.Count == 1)
+            {
+                PrepareButton(DuelInputs.Peek(now));
+            }
+        }
+
+        // 换局只撤销未完成的发布资格，已写数据由批次标识隔离。
+        private void ResetButtonWrite()
+        {
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
+            if (_buttonWrite != null)
+            {
+                Interlocked.CompareExchange(ref _buttonGeneration, unchecked(_buttonWrite.Generation + 1), _buttonWrite.Generation);
+                _buttonWrite = null;
+            }
+#endif
+            _savedButton = 0;
+            _lastSaveMs = _savedUntil = 0;
+        }
+
+        // 提前准备队首按钮，等待时只让方向和之前的重发通过。
+        private bool PrepareButton(int input)
+        {
+            int sequence = DuelInputs.Last + 1;
+            long until = DuelInputs.HeadUntil;
+            if (_server == null || _journal == null || _journalFailed || (input & ~3) == 0 ||
+                DuelInputs.Pending >= DuelInputStream.Width || (_savedButton == sequence && _savedUntil == until))
+            {
+                return true;
+            }
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
+            if (!string.IsNullOrEmpty(_journal.batch))
+            {
+                if (_buttonWrite != null)
+                {
+                    if (!_buttonWrite.Done)
+                    {
+                        return false;
+                    }
+                    var completed = _buttonWrite;
+                    _buttonWrite = null;
+                    _lastSaveMs = completed.CostMs;
+                    if (completed.Failed)
+                    {
+                        _journal.batch = null;
+                    }
+                    else if (completed.Sequence == sequence && completed.Until == until)
+                    {
+                        _savedButton = sequence;
+                        _savedUntil = until;
+                        return true;
+                    }
+                }
+                if (!string.IsNullOrEmpty(_journal.batch))
+                {
+                    try
+                    {
+                        var job = new ButtonWrite { Sequence = sequence, Until = until,
+                            Started = System.Diagnostics.Stopwatch.GetTimestamp() };
+                        StampButton(sequence, input & ~3);
+                        using var bytes = new MemoryStream(320);
+                        using var writer = new BinaryWriter(bytes);
+                        writer.Write(_journal.batch);
+                        writer.Write(_journal.saved);
+                        for (int i = 0; i < DuelInputStream.Width; i++)
+                        {
+                            writer.Write(_journal.ids[i]);
+                            writer.Write(_journal.words[i]);
+                            writer.Write(_journal.until[i]);
+                        }
+                        job.Payload = bytes.ToArray();
+                        _buttonWrite = job;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                        new Thread(job.Run) { IsBackground = true }.Start();
+#else
+                        if (!ThreadPool.QueueUserWorkItem(_ => job.Run()))
+                        {
+                            throw new IOException("无法调度按钮保存");
+                        }
+#endif
+                        return false;
+                    }
+                    catch (Exception)
+                    {
+                        _buttonWrite = null;
+                        _journal.batch = null;
+                    }
+                }
+            }
+#endif
+            // 旧存档与后台不可用时沿用同步写入，成功后同样不重复提交。
+            SaveColdDuel(sequence, input & ~3);
+            _savedButton = sequence;
+            _savedUntil = until;
+            return true;
+        }
+
+        // 写入当前序号的原始截止时间，重发绝不续期。
+        private void StampButton(int sequence, int input)
+        {
+            _journal.saved = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            int i = sequence % DuelInputStream.Width;
+            _journal.ids[i] = sequence;
+            _journal.words[i] = input;
+            _journal.until[i] = _journal.saved + DuelInputs.HeadUntil - _clock.ElapsedMilliseconds;
+        }
+
+        // 首次双就绪写入身份，旧记录和后台故障沿用同步保存。
         private void SaveColdDuel(int sequence = 0, int input = 0)
         {
             if (Mode != PvpConnectionMode.Server || _journalFailed || _serverAddressPreferenceKey != LastServerAddressKey ||
@@ -122,16 +351,13 @@ namespace RevGame.Pvp
             {
                 return;
             }
-            _journal ??= new ColdDuel { endpoint = Endpoint, nickname = Nickname, room = RoomId,
+            _journal ??= new ColdDuel { batch = Guid.NewGuid().ToString("N"), endpoint = Endpoint, nickname = Nickname, room = RoomId,
                 token = _resumeToken, side = (int)MySide, rookie = Config.rookie, rules = Config.RulesJson,
                 fingerprint = DuelAuthority.NetworkFingerprint };
             _journal.saved = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (sequence > 0)
             {
-                int i = sequence % DuelInputStream.Width;
-                _journal.ids[i] = sequence;
-                _journal.words[i] = input;
-                _journal.until[i] = _journal.saved + DuelInputs.HeadUntil - _clock.ElapsedMilliseconds;
+                StampButton(sequence, input);
             }
             try
             {

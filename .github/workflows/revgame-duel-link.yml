@@ -94,3 +94,39 @@ jobs:
           name: duel-link-${{ matrix.profile }}
           path: '${{ matrix.profile }}.json'
           retention-days: 14
+  summary:
+    needs: compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: duel-link-*
+          merge-multiple: true
+      - name: 汇总同机实测与目标差异
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          paths = sorted(pathlib.Path('.').glob('*.json'))
+          if len(paths) != 13:
+              raise RuntimeError('缺少对照场景')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print('### 同机 KCP 基线 → 候选（毫秒，箭头左侧为 8b2dfde1）', file=report)
+              print('|场景|RPC P95|跳跃确认 P95|连续帧间隔 P99|重复帧字|双向 UDP 字节|限流采样|', file=report)
+              print('|---|---|---|---|---|---|---|', file=report)
+              for path in paths:
+                  rows = json.loads(path.read_text())
+                  if [r['mode'] for r in rows] != ['before','after'] or any(r['jumps'] != [5,5] for r in rows):
+                      raise RuntimeError(path.name)
+                  keys = ['rpc.p95','ack.p95','gap.p99','duplicate','bytes','blocked']
+                  cells = []
+                  for key in keys:
+                      values = []
+                      for row in rows:
+                          value = row
+                          for k in key.split('.'):
+                              value = value[k]
+                          values.append(str(value))
+                      cells.append(' → '.join(values))
+                  print('|' + path.stem + '|' + '|'.join(cells) + '|', file=report)
+              print('RPC 含传输与服务处理。每组跳跃共十次，尾部值受单次停顿影响。此任务不测 Playit 和屏幕响应。', file=report)
+          PY
