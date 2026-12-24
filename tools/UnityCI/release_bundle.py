@@ -161,7 +161,7 @@ def prepare(artifacts, output, sha, run_url, native, package_mode=None):
     notes.extend(f"| `{package['name']}` | {kinds[package['kind']]} | {package.get('buildId', '不适用')} |"
                  for package in packages)
     if package_mode:
-        notes.extend(["", "Full 内置全部资源，适合离线安装。Lite 内置远征、主线与大厅，进入可选玩法时联网下载。",
+        notes.extend(["", "Full 内置全部资源，适合离线安装。Lite 内置大厅、主线与远征第一章，第二至六章可在设置下载，备战时自动预取下一章。",
                       "Windows 请解压到有写权限的目录，可选资源存放在游戏目录的 HotUpdate/PC 下。"])
     notes.extend(["", "Windows 客户端解压后运行 RevGame.exe。Android 下载对应的 APK。",
                   "WebGL 解压后从 HTTP 静态服务启动 RevGame/index.html。",
