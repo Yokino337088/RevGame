@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1207556782
+CRC: 2851031614
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -88,6 +88,7 @@ AssetBundleManifest:
         Dependency_3: atlas_pvpagent
         Dependency_4: config_yaya
         Dependency_5: font_cjk
+        Dependency_6: atlas_pvpmenu
     Info_21:
       Name: lobby_cottage
       Dependencies:
@@ -480,4 +481,17 @@ AssetBundleManifest:
       Dependencies: {}
     Info_124:
       Name: audio_bgm_endless_endless03_unbreakable
+      Dependencies: {}
+    Info_125:
+      Name: atlas_pvpmenu
+      Dependencies: {}
+    Info_126:
+      Name: endless_tables
+      Dependencies: {}
+    Info_127:
+      Name: pvp_duel_arena
+      Dependencies:
+        Dependency_0: shared_shaders
+    Info_128:
+      Name: pvp_tables
       Dependencies: {}

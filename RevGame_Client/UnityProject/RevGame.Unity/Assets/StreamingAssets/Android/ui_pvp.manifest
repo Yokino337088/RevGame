@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1943020055
+CRC: 190289553
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 7c9b7a31ae64b0bb899fc0d478eacecb
+    Hash: 01f6059f4c30fbd9163a0588854e8e66
   TypeTreeHash:
     serializedVersion: 2
     Hash: dac566098aae5e75a787cd49e59995a1
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 7c9b7a31ae64b0bb899fc0d478eacecb
+    Hash: 01f6059f4c30fbd9163a0588854e8e66
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -93,6 +93,7 @@ Assets:
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpagent
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpdefeat
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_pvpmenu
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uibattle
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uimenus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/config_yaya
