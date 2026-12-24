@@ -201,6 +201,64 @@ namespace Revolution
             return JsonUtility.FromJson<Delivery>(Encoding.UTF8.GetString(bytes));
         }
 
+        /// <summary>清单和分包共用无进展重连策略，慢速传输只要持续收到字节就继续等待。</summary>
+        private const double IdleSeconds = 45;
+
+        /// <summary>用实时时钟退避，尊重源站返回的等待秒数，暂停游戏时也能响应取消。</summary>
+        private static async RevTask RetryDelayAsync(int failures, int retryAfter, Func<bool> cancel)
+        {
+            double retryAt = Time.realtimeSinceStartupAsDouble + Math.Max(retryAfter, Math.Min(30, 1 << failures));
+            while (Time.realtimeSinceStartupAsDouble < retryAt)
+            {
+                CheckCancel(cancel);
+                await RevTask.Yield();
+            }
+        }
+
+        /// <summary>手动更新时断网自动恢复。清单很小，每次重新获取整份签名数据。</summary>
+        private static async RevTask<string> ReadIndexAsync(string url, Func<bool> cancel)
+        {
+            int failures = 0;
+            while (true)
+            {
+                CheckCancel(cancel);
+                int retryAfter;
+                using (var request = UnityWebRequest.Get(url))
+                {
+                    request.timeout = 0;
+                    var operation = request.SendWebRequest();
+                    double lastChange = Time.realtimeSinceStartupAsDouble;
+                    ulong previous = 0;
+                    while (!operation.isDone)
+                    {
+                        CheckCancel(cancel);
+                        if (request.downloadedBytes != previous)
+                        {
+                            previous = request.downloadedBytes;
+                            lastChange = Time.realtimeSinceStartupAsDouble;
+                        }
+                        if (Time.realtimeSinceStartupAsDouble - lastChange >= IdleSeconds)
+                        {
+                            request.Abort();
+                            break;
+                        }
+                        await RevTask.Yield();
+                    }
+                    if (request.result == UnityWebRequest.Result.Success)
+                    {
+                        return request.downloadHandler.text;
+                    }
+                    if (request.responseCode == 404 || request.responseCode == 410 || request.responseCode == 401)
+                    {
+                        throw new IOException("资源目录不可用 HTTP=" + request.responseCode);
+                    }
+                    int.TryParse(request.GetResponseHeader("Retry-After"), out retryAfter);
+                }
+                failures = Math.Min(5, failures + 1);
+                await RetryDelayAsync(failures, retryAfter, cancel);
+            }
+        }
+
         /// <summary>只有设置页主动请求才访问最新索引。旧路由持续有效，重启后启用新版本。</summary>
         public static async RevTask<bool> UpdateAsync(Action<long, long> progress, Func<bool> cancel)
         {
@@ -217,19 +275,7 @@ namespace Revolution
                     throw new IOException("模拟断网，无法查询更新");
                 }
 #endif
-                using var request = UnityWebRequest.Get(_builtin.latest);
-                request.timeout = 20;
-                var operation = request.SendWebRequest();
-                while (!operation.isDone)
-                {
-                    CheckCancel(cancel);
-                    await RevTask.Yield();
-                }
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    throw new IOException("无法访问资源服务");
-                }
-                string json = request.downloadHandler.text;
+                string json = await ReadIndexAsync(_builtin.latest, cancel);
                 var next = Verify(json);
                 if (next.version == _delivery.version || next.generation <= _delivery.generation)
                 {
@@ -249,12 +295,7 @@ namespace Revolution
                     }
                 });
                 Directory.CreateDirectory(_folder);
-                long done = 0;
-                foreach (var file in pending)
-                {
-                    await FetchAsync(next.root, file, done, total, progress, cancel);
-                    done += file.size;
-                }
+                await FetchBatchAsync(next.root, pending, total, progress, cancel);
                 CheckCancel(cancel);
                 // 先完整落盘再替换指针。中途被杀时，旧目录和旧文件仍可读取。
                 string temp = Receipt + ".tmp";
@@ -448,14 +489,7 @@ namespace Revolution
                         }
                     }
                 });
-                long done = 0;
-                foreach (var file in pending)
-                {
-                    CheckCancel(cancel);
-                    Directory.CreateDirectory(_folder);
-                    await FetchAsync(_delivery.root, file, done, total, progress, cancel);
-                    done += file.size;
-                }
+                await FetchBatchAsync(_delivery.root, pending, total, progress, cancel);
                 CheckCancel(cancel);
                 foreach (var file in entries)
                 {
@@ -543,95 +577,230 @@ namespace Revolution
             }
         }
 
-        /// <summary>使用独立临时段兼容忽略 Range 的镜像。只有校验成功才将文件改为正式名。</summary>
-        private static async RevTask FetchAsync(string root, Entry file, long done, long total, Action<long, long> progress, Func<bool> cancel)
+        /// <summary>同一摘要只写一次。三个请求共享队列，大包优先，避免最后只剩大包独占慢连接。</summary>
+        private static async RevTask FetchBatchAsync(string root, List<Entry> pending, long total, Action<long, long> progress, Func<bool> cancel)
+        {
+            if (pending.Count == 0)
+            {
+                return;
+            }
+            Directory.CreateDirectory(_folder);
+            var hashes = new HashSet<string>();
+            pending.RemoveAll(file => !hashes.Add(file.sha256));
+            pending.Sort((left, right) => right.size.CompareTo(left.size));
+            long bytes = 0;
+            foreach (var item in pending)
+            {
+                bytes += item.size;
+            }
+            int next = 0;
+            long received = total - bytes;
+            Exception failure = null;
+            // 所有队列和进度操作都在 Unity 线程完成。失败后等在途请求保存断点再交还 Busy。
+            bool Stopped() => failure != null || cancel?.Invoke() == true;
+            async RevTask Worker()
+            {
+                try
+                {
+                    while (next < pending.Count)
+                    {
+                        CheckCancel(Stopped);
+                        var file = pending[next++];
+                        long previous = 0;
+                        // 以当前文件的有效位置替换旧值，重试与续传不会重复累计字节。
+                        void Report(long position)
+                        {
+                            received += position - previous;
+                            previous = position;
+                            progress?.Invoke(received, total);
+                        }
+                        await FetchAsync(root, file, Report, Stopped);
+                        Report(file.size);
+                    }
+                }
+                catch (Exception error)
+                {
+                    failure ??= error;
+                }
+            }
+            var workers = new RevTask[Math.Min(3, pending.Count)];
+            for (int i = 0; i < workers.Length; i++)
+            {
+                workers[i] = Worker();
+            }
+            await RevTask.WhenAll(workers);
+            if (failure != null)
+            {
+                throw failure;
+            }
+        }
+
+        /// <summary>只接受与请求起点及签名清单长度一致的响应。服务器忽略 Range 时按完整文件处理。</summary>
+        private static long ResponseStart(UnityWebRequest request, long offset, long size)
+        {
+            if (request.responseCode == 200)
+            {
+                return 0;
+            }
+            if (request.responseCode == 206 && request.GetResponseHeader("Content-Range") == $"bytes {offset}-{size - 1}/{size}")
+            {
+                return offset;
+            }
+            return -1;
+        }
+
+        /// <summary>合并已确认起点的临时段。中途退出后从已落盘长度继续，重复合并时跳过已写部分。</summary>
+        private static bool CommitSegment(string final, Entry file, long start)
+        {
+            string part = final + ".part";
+            string segment = part + ".range";
+            long length = File.Exists(part) ? new FileInfo(part).Length : 0;
+            if (start >= 0 && start <= length && File.Exists(segment))
+            {
+                long end = start + new FileInfo(segment).Length;
+                if (end > length && end <= file.size)
+                {
+                    if (start == 0)
+                    {
+                        File.Delete(part);
+                        File.Move(segment, part);
+                    }
+                    else
+                    {
+                        using var source = File.OpenRead(segment);
+                        source.Position = length - start;
+                        using var target = new FileStream(part, FileMode.Append, FileAccess.Write);
+                        source.CopyTo(target);
+                    }
+                }
+            }
+            File.Delete(segment);
+            File.Delete(segment + ".offset");
+            if (Valid(part, file))
+            {
+                File.Delete(final);
+                File.Move(part, final);
+                RememberVerified(final, file, File.GetLastWriteTimeUtc(final).Ticks);
+                return true;
+            }
+            if (File.Exists(part) && new FileInfo(part).Length >= file.size)
+            {
+                File.Delete(part);
+            }
+            return false;
+        }
+
+        /// <summary>传输没有总时限。只有无字节进展时重连，掉线后持续退避，玩家取消时保留已收到的内容。</summary>
+        private static async RevTask FetchAsync(string root, Entry file, Action<long> progress, Func<bool> cancel)
         {
             string final = Local(file);
             string part = final + ".part";
             string segment = part + ".range";
-            for (int attempt = 0; attempt < 3; attempt++)
+            string marker = segment + ".offset";
+            string url = root + file.sha256 + ".ab";
+            bool installed = false;
+            // 上次进程被系统关闭时，已确认响应头的临时段仍可接续。
+            if (File.Exists(segment) || File.Exists(marker) || File.Exists(part) && new FileInfo(part).Length >= file.size)
+            {
+                await RevOfflineBundles.DiskAsync(() =>
+                {
+                    long start = File.Exists(marker) && long.TryParse(File.ReadAllText(marker), out long saved) ? saved : -1;
+                    installed = CommitSegment(final, file, start);
+                });
+            }
+            int failures = 0;
+            while (!installed)
             {
                 CheckCancel(cancel);
                 long offset = File.Exists(part) ? new FileInfo(part).Length : 0;
-                if (offset >= file.size)
-                {
-                    offset = 0;
-                }
+                // 等首字节时也要显示真实下载的取消入口，断网不会困住玩家。
+                progress(offset);
+                CheckCancel(cancel);
+                long start = -1;
                 long response;
-                bool append;
+                bool stopped = false;
+                bool diskError;
+                int retryAfter;
 #if UNITY_EDITOR
                 if (PreviewOffline)
                 {
                     throw new IOException("模拟断网，缺少 " + file.name);
                 }
-                _lastUrl = root + file.sha256 + ".ab";
+                _lastUrl = url;
                 _requestedOffset = offset;
                 _requests++;
 #endif
-                using (var request = new UnityWebRequest(root + file.sha256 + ".ab", "GET"))
+                using (var request = new UnityWebRequest(url, "GET"))
                 {
-                    request.timeout = 90;
+                    request.timeout = 0;
                     if (offset > 0)
                     {
                         request.SetRequestHeader("Range", "bytes=" + offset + "-");
                     }
-                    request.downloadHandler = new DownloadHandlerFile(segment);
+                    request.downloadHandler = new DownloadHandlerFile(segment) { removeFileOnAbort = false };
                     var operation = request.SendWebRequest();
+                    double lastChange = Time.realtimeSinceStartupAsDouble;
+                    long previous = 0;
                     while (!operation.isDone)
                     {
-                        bool stop = cancel?.Invoke() == true;
+                        long current = (long)request.downloadedBytes;
+                        if (current > previous)
+                        {
+                            lastChange = Time.realtimeSinceStartupAsDouble;
 #if UNITY_EDITOR
-                        stop |= _abort || PreviewOffline;
-                        _inFlight = (long)request.downloadedBytes;
+                            _received += current - previous;
 #endif
-                        if (stop || request.downloadedBytes > (ulong)file.size)
+                            previous = current;
+                            if (start < 0)
+                            {
+                                start = ResponseStart(request, offset, file.size);
+                                if (start >= 0)
+                                {
+                                    File.WriteAllText(marker, start.ToString());
+                                }
+                            }
+                            if (start >= 0)
+                            {
+                                progress(Math.Max(offset, Math.Min(file.size, start + current)));
+                            }
+                        }
+                        stopped = cancel?.Invoke() == true;
+#if UNITY_EDITOR
+                        stopped |= _abort || PreviewOffline;
+#endif
+                        if (stopped || current > file.size || Time.realtimeSinceStartupAsDouble - lastChange >= IdleSeconds)
                         {
                             request.Abort();
                             break;
                         }
-                        long received = (long)request.downloadedBytes + (request.responseCode == 206 ? offset : 0);
-                        progress?.Invoke(done + received, total);
                         await RevTask.Yield();
                     }
                     response = request.responseCode;
+                    if (start < 0)
+                    {
+                        start = ResponseStart(request, offset, file.size);
+                    }
+                    diskError = request.result == UnityWebRequest.Result.DataProcessingError;
+                    int.TryParse(request.GetResponseHeader("Retry-After"), out retryAfter);
 #if UNITY_EDITOR
-                    _received += (long)request.downloadedBytes;
-                    _inFlight = 0;
+                    _received += Math.Max(0, (long)request.downloadedBytes - previous);
                     _http = response;
                     _error = request.error;
                     if (offset > 0)
                     {
                         _resumeInfo = $"上次续传 {file.name} 起点={offset} HTTP={response}";
                     }
-                    if (response != 200 && response != 206)
+                    if (start < 0)
                     {
-                        _failureInfo = $"上次异常 {file.name} 第{attempt + 1}次 HTTP={response} {_error}";
+                        _failureInfo = $"上次异常 {file.name} HTTP={response} {_error}";
                     }
 #endif
-                    append = response == 206 && offset > 0 &&
-                        (request.GetResponseHeader("Content-Range") ?? "").StartsWith("bytes " + offset + "-", StringComparison.Ordinal);
                 }
-                bool installed = false;
+                // 先释放下载句柄再合并，取消也保存断点。完整包只有通过摘要校验才可安装。
                 await RevOfflineBundles.DiskAsync(() =>
                 {
-                    if (File.Exists(segment) && (response == 200 || append))
-                    {
-                        using (var target = new FileStream(part, append ? FileMode.Append : FileMode.Create, FileAccess.Write))
-                        using (var source = File.OpenRead(segment))
-                        {
-                            source.CopyTo(target);
-                        }
-                    }
-                    File.Delete(segment);
-                    if (Valid(part, file))
-                    {
-                        File.Delete(final);
-                        File.Move(part, final);
-                        // 临时文件已通过 SHA-256，原子改名后直接记录最终文件的时间。
-                        RememberVerified(final, file, File.GetLastWriteTimeUtc(final).Ticks);
-                        installed = true;
-                    }
-                    else if (response == 416 || File.Exists(part) && new FileInfo(part).Length >= file.size)
+                    installed = CommitSegment(final, file, start);
+                    if (!installed && response == 416)
                     {
                         File.Delete(part);
                     }
@@ -647,18 +816,15 @@ namespace Revolution
                 {
                     return;
                 }
-                // 临时限流或源站不可用时退避，等待期间仍响应开战取消。
-                if (attempt < 2 && (response == 429 || response >= 500 || response == 0))
+                // 错误地址和本地写盘失败需要调用方处理。限流、断网、网关错误则自动恢复。
+                if (diskError || response == 404 || response == 410 || response == 401)
                 {
-                    float retryAt = Time.realtimeSinceStartup + (1 << attempt);
-                    while (Time.realtimeSinceStartup < retryAt)
-                    {
-                        CheckCancel(cancel);
-                        await RevTask.Yield();
-                    }
+                    throw new IOException($"资源下载失败 {file.name} HTTP={response}");
                 }
+                long savedBytes = File.Exists(part) ? new FileInfo(part).Length : 0;
+                failures = savedBytes > offset ? 0 : Math.Min(5, failures + 1);
+                await RetryDelayAsync(failures, retryAfter, cancel);
             }
-            throw new IOException("下载或校验失败 " + file.name);
         }
 
         /// <summary>只清理本模块按摘要命名的文件。调用方必须先离开相关玩法。</summary>
@@ -679,7 +845,7 @@ namespace Revolution
             {
                 string name = Path.GetFileName(path);
                 if (name.Length > 64 && RevOfflineBundles.IsHash(name.Substring(0, 64)) &&
-                    (name.Substring(64) == ".ab" || name.Substring(64) == ".ab.verified" || name.Substring(64) == ".ab.part" || name.Substring(64) == ".ab.part.range"))
+                    (name.Substring(64) == ".ab" || name.Substring(64) == ".ab.verified" || name.Substring(64) == ".ab.part" || name.Substring(64) == ".ab.part.range.offset" || name.Substring(64) == ".ab.part.range"))
                 {
                     File.Delete(path);
                 }

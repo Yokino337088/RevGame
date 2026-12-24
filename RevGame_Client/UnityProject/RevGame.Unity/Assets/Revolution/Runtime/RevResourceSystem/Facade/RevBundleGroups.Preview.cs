@@ -21,8 +21,8 @@ namespace Revolution
         private static string _resumeInfo, _failureInfo;
         /// <summary>本次 Play 的实际请求数和成功通过摘要的文件数。</summary>
         private static int _requests, _verified;
-        /// <summary>最近响应、累计接收量、在途字节和续传起点。</summary>
-        private static long _http, _received, _inFlight, _requestedOffset;
+        /// <summary>最近响应、含在途数据的累计接收量和续传起点。</summary>
+        private static long _http, _received, _requestedOffset;
         /// <summary>平台预览之间不共用可写文件。</summary>
         public static string PreviewPlatform { get; private set; }
 
@@ -31,7 +31,7 @@ namespace Revolution
         private static void ResetTrace()
         {
             _requests = _verified = 0;
-            _http = _received = _inFlight = _requestedOffset = 0;
+            _http = _received = _requestedOffset = 0;
             _lastUrl = _error = _resumeInfo = _failureInfo = PreviewPlatform = null;
             PreviewOffline = _abort = Busy = false;
             _delivery = _builtin = null;
@@ -172,7 +172,7 @@ namespace Revolution
             }
             var report = new StringBuilder();
             report.AppendLine($"模拟断网={PreviewOffline} {PreviewPlatform} {Status()} 忙={Busy} 请求={_requests} 新验收={_verified}");
-            report.AppendLine($"HTTP={_http} 实收={_received + _inFlight} 续传起点={_requestedOffset} 断点={partial} {_error}");
+            report.AppendLine($"HTTP={_http} 实收={_received} 续传起点={_requestedOffset} 断点={partial} {_error}");
             if (!string.IsNullOrEmpty(_resumeInfo))
             {
                 report.AppendLine(_resumeInfo);
@@ -216,6 +216,7 @@ namespace Revolution
                 File.Delete(path);
                 File.Delete(path + ".part");
                 File.Delete(path + ".part.range");
+                File.Delete(path + ".part.range.offset");
                 Routes.Remove(file.name);
                 count++;
             }
