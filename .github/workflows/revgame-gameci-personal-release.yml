@@ -615,6 +615,21 @@ jobs:
           # 写出验收与精确缓存命中情况，方便判断预热是否有效。
           Write-Output "Unity 导入验证通过，精确缓存命中=$env:REVGAME_IMPORT_CACHE_HIT"
 
+      # Android 容器可能以 root 写出回执。宿主核验需要在原文件补写包型和资源版本。
+      - name: 将 Android 构建回执交给 Runner
+        if: inputs.platform == 'android' && !inputs.import_only
+        shell: bash
+        run: |
+          receipt=build/Android/rev-build.json
+          # 只交接本轮生成的普通文件，避免提权命令沿符号链接操作其他路径。
+          if [[ -L build || -L build/Android || -L "$receipt" || ! -f "$receipt" ]]; then
+            echo '::error::缺少本轮 Android 构建回执，或回执路径包含符号链接。'
+            exit 1
+          fi
+          sudo chown -h -- "$(id -u):$(id -g)" "$receipt"
+          chmod u+rw -- "$receipt"
+          test -r "$receipt" && test -w "$receipt"
+
       # 正式上传前核对实际 Player、IL2CPP、AB 与包型标记。
       - name: 核验 IL2CPP、目标平台 Player 及 AB
         # 实际构建 Player 的运行才有需要校验或上传的正式输出。
