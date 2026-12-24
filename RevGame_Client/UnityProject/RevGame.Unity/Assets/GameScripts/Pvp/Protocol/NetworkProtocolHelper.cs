@@ -103,7 +103,7 @@ namespace Fantasy
 			return (G2C_GoDuelResponse)await session.Call(C2G_GoDuelRequest_request);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		public static async FTask<G2C_GoDuelResponse> C2G_GoDuelRequest(this Session session, string roomId, int operation, int fingerprint, int afterFrame, int inputFrame, int input, int hashFrame, int hash, int motionStamp, long buttonsA, long buttonsB)
+		public static async FTask<G2C_GoDuelResponse> C2G_GoDuelRequest(this Session session, string roomId, int operation, int fingerprint, int afterFrame, int inputFrame, int input, int hashFrame, int hash, int motionStamp, long buttonsA, long buttonsB, bool pushHealthy)
 		{
 			using var C2G_GoDuelRequest_request = Fantasy.C2G_GoDuelRequest.Create();
 			C2G_GoDuelRequest_request.RoomId = roomId;
@@ -117,6 +117,7 @@ namespace Fantasy
 			C2G_GoDuelRequest_request.MotionStamp = motionStamp;
 			C2G_GoDuelRequest_request.ButtonsA = buttonsA;
 			C2G_GoDuelRequest_request.ButtonsB = buttonsB;
+			C2G_GoDuelRequest_request.PushHealthy = pushHealthy;
 			return (G2C_GoDuelResponse)await session.Call(C2G_GoDuelRequest_request);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -125,13 +126,16 @@ namespace Fantasy
 			session.Send(G2C_DuelPush_message);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		public static void G2C_DuelPush(this Session session, G2C_GoDuelResponse state, int sealGapMs, int diskLag, int received)
+		public static void G2C_DuelPush(this Session session, G2C_GoDuelResponse state, int sealGapMs, int diskLag, int received, int motionStamp, int motionFrame, int commitMs)
 		{
 			using var G2C_DuelPush_message = Fantasy.G2C_DuelPush.Create();
 			G2C_DuelPush_message.State = state;
 			G2C_DuelPush_message.SealGapMs = sealGapMs;
 			G2C_DuelPush_message.DiskLag = diskLag;
 			G2C_DuelPush_message.Received = received;
+			G2C_DuelPush_message.MotionStamp = motionStamp;
+			G2C_DuelPush_message.MotionFrame = motionFrame;
+			G2C_DuelPush_message.CommitMs = commitMs;
 			session.Send(G2C_DuelPush_message);
 		}
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]

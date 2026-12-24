@@ -36,6 +36,8 @@ public sealed class GoLoadPeer : Entity
     internal int ComparedFrames;
     // 混合对局反复发送同一个跳跃，只有第一次能进入权威帧。
     internal int JumpFrames;
+    // 仅在弱网对照阶段收集本席的回执和统计。
+    internal DuelLinkSample Sample;
     // 在两席共同历史上检查本席推送，不能用推送本身替代读回验收。
     internal void ComparePush(int frame, int packed)
     {
@@ -131,6 +133,7 @@ internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageSchedu
                     }
                     peer.PushedFrames[frame] = state.Frames[i];
                 }
+                peer.Sample?.Receive(state, push);
                 return;
             }
             Type type = packet.ProtocolCode switch
@@ -158,7 +161,7 @@ internal sealed class GoLoadClientScheduler(Scene scene) : ANetworkMessageSchedu
     }
 }
 
-internal static class GoKcpLoadProbe
+internal static partial class GoKcpLoadProbe
 {
     /// <summary>探针为普通计时动作写入的模拟用时，单位为毫秒。</summary>
     private const int SampleClockMs = 100;
@@ -227,7 +230,9 @@ internal static class GoKcpLoadProbe
                 string kind = bucket % 2 == 0 ? "rookie" : "advanced";
                 // 两个场次可有相同 RulesJson，验证必须同时按场次与规则分桶。
                 string rules = $"{{\"komiHalfPoints\":15,\"reconnectWindowSeconds\":90,\"matchTimeoutSeconds\":60,\"loadBucket\":{bucket / 2}}}";
-                peers[i] = Connect(scene, endpoint, rules, kind);
+                // 弱网代理每个席位一个本地端口，正常回归仍直连。
+                string target = Environment.GetEnvironmentVariable("REVGO_BENCH") == null ? endpoint : $"127.0.0.1:{22001 + i}";
+                peers[i] = Connect(scene, target, rules, kind);
             }
             await Phase(peers[start..end], async peer =>
             {
@@ -391,6 +396,11 @@ internal static class GoKcpLoadProbe
             await DuelWave(duel, DuelAuthority.PrepLock, input: (int)DuelRole.Yaya);
             await DuelWave(duel, DuelAuthority.PrepLoad, input: 100);
             await DuelWave(duel, DuelAuthority.Ready);
+            if (Environment.GetEnvironmentVariable("REVGO_BENCH") is { } mode)
+            {
+                await Benchmark(scene, mode, peers, duel, replay);
+                return;
+            }
             go = GoCore.CreateMatch(15);
             for (int tick = 1; go.Phase != GoPhase.Finished || (tick & 1) == 0; tick++)
             {

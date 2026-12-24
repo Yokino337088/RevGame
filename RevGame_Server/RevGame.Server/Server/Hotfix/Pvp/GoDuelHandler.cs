@@ -90,6 +90,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
             route.MotionStamp = request.MotionStamp;
             route.ButtonsA = request.ButtonsA;
             route.ButtonsB = request.ButtonsB;
+            route.PushHealthy = request.PushHealthy;
             route.GateAddress = lobby.Scene.Address;
             route.HashFrame = request.HashFrame;
             route.Hash = request.Hash;

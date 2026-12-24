@@ -1,0 +1,96 @@
+name: 决斗真实 KCP 弱网对照
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/revgame-duel-link.yml'
+      - 'tools/DuelPredictionChecks/**'
+      - 'RevGame_Server/RevGame.Server/Tools/GoRelayProbe/**'
+      - 'RevGame_Server/RevGame.Server/Server/**/Pvp/**'
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
+      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Server/RevGame.Server/Server
+            RevGame_Server/RevGame.Server/Tools/GoRelayProbe
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
+            RevGame_Client/RevGameCore
+            tools/DuelPredictionChecks
+      - uses: actions/checkout@v5
+        with:
+          ref: 8b2dfde107efca69d2321c5d0656b7aebf593cc7
+          path: baseline
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Server/RevGame.Server/Server
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: 构建同一探针、原生库和两版服务端
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S RevGame_Client/RevGameCore -B native -DCMAKE_BUILD_TYPE=Release
+          cmake --build native --parallel
+          base=RevGame_Server/RevGame.Server
+          dotnet build "$base/Tools/GoRelayProbe" -c Release -o bench/probe
+          for mode in before after; do
+            src="$base/Server"
+            if [[ "$mode" == before ]]; then src="baseline/$src"; fi
+            # 只在两个测试副本的后台日志写入前提供等量延迟，普通场景不等待。
+            python - "$src/Entity/Pvp/DuelJournal.cs" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          text = path.read_text()
+          call = '                    Write(record);'
+          if text.count(call) != 1:
+              raise RuntimeError('日志入口已变化')
+          path.write_text(text.replace(call, '                    if (System.Environment.GetEnvironmentVariable("REVGO_TEST_PROFILE") == "disk") { await Task.Delay(40); }\n' + call))
+          PY
+            dotnet publish "$src/Main" -c Release -o "bench/$mode"
+            cp "$src/Entity/Fantasy.config" "bench/$mode/"
+          done
+          for dir in before after probe; do cp native/libRevGameCore.so "bench/$dir/"; done
+          cp tools/DuelPredictionChecks/kcp_compare.py bench/
+          tar czf bench.tgz bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duel-link-fixture
+          path: bench.tgz
+          retention-days: 1
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [clean, near, medium, far, high, extreme, asym, single, burst, spike, outage, limited, disk]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: duel-link-fixture
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: 按相同输入及故障时间表对比真实 KCP
+        run: |
+          tar xzf bench.tgz
+          python bench/kcp_compare.py bench "${{ matrix.profile }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duel-link-${{ matrix.profile }}
+          path: '${{ matrix.profile }}.json'
+          retention-days: 14

@@ -427,6 +427,7 @@ namespace Fantasy
             ButtonsA = default;
             ButtonsB = default;
             GateAddress = default;
+            PushHealthy = default;
             MessageObjectPool<G2B_GoDuelRequest>.Return(this);
         }
 
@@ -450,6 +451,7 @@ namespace Fantasy
             other.ButtonsA = ButtonsA;
             other.ButtonsB = ButtonsB;
             other.GateAddress = GateAddress;
+            other.PushHealthy = PushHealthy;
 
         }
 
@@ -496,6 +498,11 @@ namespace Fantasy
         public long ButtonsB { get; set; }
         [ProtoMember(14)]
         public long GateAddress { get; set; }
+        /// <summary>
+        /// 只对正常输入启用轻回执。
+        /// </summary>
+        [ProtoMember(15)]
+        public bool PushHealthy { get; set; }
     }
     [Serializable]
     [ProtoContract]

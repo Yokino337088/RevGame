@@ -326,6 +326,7 @@ namespace RevGame.Pvp.Networking
                 return;
             }
             OnFrames?.Invoke(new DuelReply { id = state.DuelId, readyMask = state.ReadyMask, receivedSequence = push.Received,
+                motionStamp = push.MotionStamp, motionFrame = push.MotionFrame, commitMs = push.CommitMs,
                 afterFrame = state.AfterFrame, frames = state.Frames.ToArray(), result = state.Result,
                 finalHash = state.FinalHash, inputAckFrame = state.InputAckFrame, inputAckSequence = state.InputAckSequence,
                 pendingActionSequence = state.PendingActionSequence, pendingActionUntil = state.PendingActionUntil },
@@ -493,7 +494,7 @@ namespace RevGame.Pvp.Networking
                     return;
                 }
                 using var reply = await scene.Session.C2G_GoDuelRequest(_roomId + "|" + _readTicket,
-                    DuelAuthority.ReadRange, DuelAuthority.NetworkFingerprint, after, 0, 1, 0, 0, 0, 0, 0);
+                    DuelAuthority.ReadRange, DuelAuthority.NetworkFingerprint, after, 0, 1, 0, 0, 0, 0, 0, false);
                 if (id == _candidateId && Connected && reply.ErrorCode == 0 && reply.DuelId == _roomId)
                 {
                     _continuousProbe = reply.Reason == "route-v1";
@@ -678,7 +679,7 @@ namespace RevGame.Pvp.Networking
                 string route = readEpoch.HasValue ? _roomId + "|" + _readTicket : _roomId;
                 using var response = await session.C2G_GoDuelRequest(route, request.operation, request.fingerprint,
                     request.afterFrame, request.inputFrame, request.input, request.hashFrame, request.hash,
-                    request.motionStamp, request.buttonsA, request.buttonsB);
+                    request.motionStamp, request.buttonsA, request.buttonsB, request.pushHealthy);
                 if (IsCurrent(generation) && (!readEpoch.HasValue || readEpoch == _readEpoch))
                 {
                     if (readEpoch.HasValue)

@@ -159,7 +159,7 @@ internal static class GoBattleComponentSystem
             {
                 operation = opening ? DuelAuthority.Read : request.Operation, fingerprint = DuelAuthority.NetworkFingerprint,
                 afterFrame = request.AfterFrame, inputFrame = request.InputFrame, input = request.Input,
-                motionStamp = request.MotionStamp, buttonsA = request.ButtonsA, buttonsB = request.ButtonsB,
+                pushHealthy = request.PushHealthy, motionStamp = request.MotionStamp, buttonsA = request.ButtonsA, buttonsB = request.ButtonsB,
                 hashFrame = request.HashFrame, hash = request.Hash
             }, now);
             if (!string.IsNullOrEmpty(result.error))
@@ -267,9 +267,10 @@ internal static class GoBattleComponentSystem
                             var state = new G2C_GoDuelResponse { DuelId = duel.Authority.Id };
                             var tail = duel.Authority.PushTail(seat);
                             WriteState(state, tail);
-                            var payload = new G2C_DuelPush { State = state, Received = tail.receivedSequence, DiskLag = state.InputAckFrame - duel.Commits.DurableFrame,
+                            var payload = new G2C_DuelPush { State = state, Received = tail.receivedSequence,
+                                MotionStamp = tail.motionStamp, MotionFrame = tail.motionFrame, DiskLag = state.InputAckFrame - duel.Commits.DurableFrame,
                                 SealGapMs = duel.LastSealAt == 0 ? 0 : (int)(diskNow - duel.LastSealAt) };
-                            duel.Pushes.Enqueue((duel.Commits.Latest, new B2G_DuelPush { RoomId = duel.Authority.Id,
+                            duel.Pushes.Enqueue((duel.Commits.Latest, diskNow, new B2G_DuelPush { RoomId = duel.Authority.Id,
                                 Side = seat + 1, SeatEpoch = duel.SeatEpochs[seat], Payload = payload }));
                         }
                         duel.LastSealAt = diskNow;
@@ -297,7 +298,9 @@ internal static class GoBattleComponentSystem
         {
             battle.PendingCommits.Add(duel);
         }
-        duel.Commits.Dirty(now);
+        // 以本 Battle 的活动房间数决定合并期限，已有批次不会反复推迟。
+        int rooms = battle.ActiveDuels.Count;
+        duel.Commits.Dirty(now, rooms <= 2 ? 0 : rooms <= 8 ? 5 : rooms <= 32 ? 10 : DuelCommitGroup.DelayMs);
         battle.EnsureDuelTimer();
     }
 
@@ -331,6 +334,7 @@ internal static class GoBattleComponentSystem
                         duel.Pushes.Dequeue();
                         if (duel.SeatEpochs[push.Message.Side - 1] == push.Message.SeatEpoch)
                         {
+                            push.Message.Payload.CommitMs = (int)Math.Clamp(now - push.SealedAt, 0, int.MaxValue);
                             battle.Scene.Send(duel.PushGate, push.Message);
                         }
                     }

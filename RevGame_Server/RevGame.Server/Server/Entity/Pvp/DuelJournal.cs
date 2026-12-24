@@ -408,12 +408,12 @@ internal sealed class DuelCommitGroup : IDisposable
     }
 
     // 所有还没有编码的修改共享一个序号。编码后的新输入自然进入下一组。
-    internal void Dirty(long now)
+    internal void Dirty(long now, int delayMs = DelayMs)
     {
         if (Latest == _writing)
         {
             Latest++;
-            _due = now + DelayMs;
+            _due = now + Math.Clamp(delayMs, 0, DelayMs);
         }
     }
 

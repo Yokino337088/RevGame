@@ -226,6 +226,10 @@ namespace RevGame.Pvp.Duel
         private int _motionStamp;
         // 用逻辑帧记录方向的有效期。
         private int _motionFrame;
+        // 随本席回执发布，旧格式不会虚构采样号。
+        internal int MotionStamp => _motionStamp;
+        // 收包后的下一帧才会读取邮箱。
+        internal int MotionFrame => _motionStamp == 0 ? 0 : _motionFrame + 1;
 
         // 席位换代只保留未消费按钮，新连接从自己的方向序号开始。
         internal void ResetMotion()

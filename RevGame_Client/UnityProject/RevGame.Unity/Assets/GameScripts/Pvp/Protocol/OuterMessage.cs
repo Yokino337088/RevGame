@@ -1163,6 +1163,7 @@ namespace Fantasy
             MotionStamp = default;
             ButtonsA = default;
             ButtonsB = default;
+            PushHealthy = default;
             MessageObjectPool<C2G_GoDuelRequest>.Return(this);
         }
 
@@ -1183,6 +1184,7 @@ namespace Fantasy
             other.MotionStamp = MotionStamp;
             other.ButtonsA = ButtonsA;
             other.ButtonsB = ButtonsB;
+            other.PushHealthy = PushHealthy;
 
         }
 
@@ -1247,6 +1249,11 @@ namespace Fantasy
         public long ButtonsA { get; set; }
         [ProtoMember(11)]
         public long ButtonsB { get; set; }
+        /// <summary>
+        /// 近期持续收到完整推送时，允许普通输入不带重复历史。
+        /// </summary>
+        [ProtoMember(12)]
+        public bool PushHealthy { get; set; }
     }
     /// <summary>
     /// 权威决斗的连续帧响应。封帧回执仅归本次请求的认证席位。
@@ -1506,6 +1513,9 @@ namespace Fantasy
             SealGapMs = default;
             DiskLag = default;
             Received = default;
+            MotionStamp = default;
+            MotionFrame = default;
+            CommitMs = default;
             MessageObjectPool<G2C_DuelPush>.Return(this);
         }
 
@@ -1519,6 +1529,9 @@ namespace Fantasy
             other.SealGapMs = SealGapMs;
             other.DiskLag = DiskLag;
             other.Received = Received;
+            other.MotionStamp = MotionStamp;
+            other.MotionFrame = MotionFrame;
+            other.CommitMs = CommitMs;
 
         }
 
@@ -1540,6 +1553,21 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(4)]
         public int Received { get; set; }
+        /// <summary>
+        /// 本席当前方向与采样序号，离线换代后从零开始。
+        /// </summary>
+        [ProtoMember(5)]
+        public int MotionStamp { get; set; }
+        /// <summary>
+        /// 该方向首次可进入的权威帧。
+        /// </summary>
+        [ProtoMember(6)]
+        public int MotionFrame { get; set; }
+        /// <summary>
+        /// 日志版本就绪前等待的单调毫秒。
+        /// </summary>
+        [ProtoMember(7)]
+        public int CommitMs { get; set; }
     }
     [Serializable]
     [ProtoContract]

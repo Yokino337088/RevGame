@@ -24,6 +24,8 @@ namespace RevGame.Pvp.Duel
         public long buttonsA;
         // 后续八个未确认按钮。
         public long buttonsB;
+        // 连续收到推送的客户端才能请求精简当前普通输入的回包。
+        public bool pushHealthy;
         // 附带的已执行样本帧号。0 表示本次不对账。
         public int hashFrame;
         // 样本帧的完整原生世界指纹。指纹本身可以为 0。
@@ -61,6 +63,12 @@ namespace RevGame.Pvp.Duel
         public int inputAckSequence;
         // 仅实时主动帧提供本席已接收的按钮上界。
         public int receivedSequence;
+        // 权威封帧时最后使用的方向采样。
+        public int motionStamp;
+        // 方向生效的首帧，供预测重演时计算剩余寿命。
+        public int motionFrame;
+        // 封帧至落盘完成的等待时间。
+        public int commitMs;
         // 回执帧之后仍在等恢复期结束的招式序号。0 表示没有等待的招式。
         public int pendingActionSequence;
         // 上述招式最后可进入的权威帧，包含本帧。由权威确定，回滚重演不能延长它。
@@ -411,7 +419,10 @@ namespace RevGame.Pvp.Duel
                 ScheduleNextLocalFrame(now);
             }
             // 只返回请求游标之后的已执行帧，避免客户端自行填空或重播已经消费的输入。
-            int count = Math.Min(limit, Frame - request.afterFrame);
+            // 精简回执不冒充新的权威帧。对账、补洞、恢复和终局必须保留原有完整路径。
+            bool thin = _networked && request.operation == Input && request.motionStamp > 0 && request.pushHealthy &&
+                _readyMask == 3 && request.hashFrame == 0 && Snapshot.Result == 0;
+            int count = thin ? 0 : Math.Min(limit, Frame - request.afterFrame);
             int[] frames = count == 0 ? Array.Empty<int>() : new int[count];
             for (int i = 0; i < count; i++)
             {
@@ -425,7 +436,7 @@ namespace RevGame.Pvp.Duel
                 _hashAnnounced[seat] = announce;
             }
             // 只有本包能把接收方带到当前权威帧时，才附这个帧的回执，不能用较新的回执清掉旧基线的输入。
-            bool includesReceipt = _networked && Frame > 0 && request.afterFrame + count == Frame &&
+            bool includesReceipt = !thin && _networked && Frame > 0 && request.afterFrame + count == Frame &&
                 (!resume || request.afterFrame == Frame);
             DuelInputMailbox receipt = includesReceipt ? _sealedInputs[seat] : default;
             return new DuelReply { id = Id, readyMask = _readyMask, afterFrame = request.afterFrame, frames = frames,
@@ -447,6 +458,7 @@ namespace RevGame.Pvp.Duel
             var receipt = _sealedInputs[seat];
             return new DuelReply { id = Id, readyMask = _readyMask, afterFrame = start, frames = tail,
                 result = Snapshot.Result, finalHash = Snapshot.Result == 0 ? 0 : Snapshot.Hash,
+                motionStamp = _ordered[seat].MotionStamp, motionFrame = _ordered[seat].MotionFrame,
                 inputAckFrame = Frame, inputAckSequence = receipt.Sequence, receivedSequence = _ordered[seat].Received, pendingActionSequence = receipt.ActionSequence,
                 pendingActionUntil = receipt.ActionUntil };
         }
@@ -587,7 +599,7 @@ namespace RevGame.Pvp.Duel
     internal partial struct DuelInputMailbox
     {
         // 如果没有更新，方向和等待中的招式各允许留四个待封帧，单位为逻辑帧。
-        private const int HoldFrames = 4;
+        internal const int HoldFrames = 4;
         // 已接纳的最大输入序号。严格递增，同序号重试不会重复触发按钮。
         public int Sequence;
         // 当前等待恢复期结束的招式所对应的输入序号。0 代表没有。

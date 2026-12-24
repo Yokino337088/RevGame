@@ -30,7 +30,7 @@ public sealed class GoBattleDuel : Entity
     // 单调时钟只用于统计，不进入原生模拟。
     public long LastSealAt;
     // 已封口未落盘的两席快照，受日志最大积压帧数约束。
-    public readonly Queue<(long Revision, B2G_DuelPush Message)> Pushes = new();
+    public readonly Queue<(long Revision, long SealedAt, B2G_DuelPush Message)> Pushes = new();
     /// <summary>各席最近收到的 Gate 连接代际，用于拒绝迟到的旧连接输入。</summary>
     public readonly long[] SeatEpochs = new long[2];
     /// <summary>原生执行失败后停止推进，关房时仍需清理本局资源。</summary>

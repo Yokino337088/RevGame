@@ -73,6 +73,8 @@ message G2B_GoDuelRequest // IAddressRequest,B2G_GoDuelResponse
     int64 ButtonsA = 12;
     int64 ButtonsB = 13;
     int64 GateAddress = 14;
+    /// 只对正常输入启用轻回执。
+    bool PushHealthy = 15;
 }
 
 message B2G_GoDuelResponse // IAddressResponse
