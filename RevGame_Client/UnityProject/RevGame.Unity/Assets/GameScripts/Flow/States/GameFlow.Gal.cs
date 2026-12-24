@@ -37,6 +37,12 @@ namespace RevGame.Flow
                 LastError = "请在大厅或选关空闲时打开 Gal 剧情";
                 return false;
             }
+            // 小屋独立下载必须在切场和预读剧情之前完成。
+            if (storyPath == CottageStoryPath && (!await RevGame.UI.GameDownloads.RequireAsync("Cottage") || !CanOpenGal))
+            {
+                LastError = "小屋剧情尚未准备好";
+                return false;
+            }
             var request = new RevCancellationTokenSource();
             _galOpening = request;
             IsTransitioning = true;

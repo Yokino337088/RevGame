@@ -33,6 +33,10 @@ namespace RevGame.Editor
                 window.SetParent(root.transform, false);
                 foreach (Ink style in Enum.GetValues(typeof(Ink)))
                 {
+                    if (style >= Ink.DownloadEndless)
+                    {
+                        continue;
+                    }
                     Render(ink, window, mesh, style, false);
                     if (style is Ink.Track or Ink.Switch or Ink.Choice or Ink.Dialog or Ink.Crest)
                     {
@@ -179,6 +183,35 @@ namespace RevGame.Editor
             return pixels;
         }
 
+        /// <summary>导入已确认的下载图标，保留其余设置控件与菜单图集。</summary>
+        public static void DownloadArt()
+        {
+            string source = Path.Combine(Application.dataPath, "../../../美术/6.3astra生成素材/矢量作图/03_PNG素材/资源下载");
+            foreach (Ink style in Enum.GetValues(typeof(Ink)))
+            {
+                if (style < Ink.DownloadEndless)
+                {
+                    continue;
+                }
+                string path = PathFor(style, false);
+                File.Copy(Path.Combine(source, style + ".png"), path, true);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            const string prefab = "Assets/GameRes/UI/Panel/Settings/AudioSettingsPanel.prefab";
+            using (var scope = new PrefabUtility.EditPrefabContentsScope(prefab))
+            {
+                Assign(scope.prefabContentsRoot);
+            }
+
+        }
+
         /// <summary>按用途分配图片，保留动态状态的切换图，避免每个面板都直接持有全套切片。</summary>
         internal static void Assign(GameObject root)
         {
@@ -190,7 +223,7 @@ namespace RevGame.Editor
                 {
                     "HomePanel" => style >= Ink.Campaign && style <= Ink.Tutorial,
                     "LevelSelectPanel" => style is Ink.Back or Ink.Note or Ink.Gear or Ink.Crest || style >= Ink.Recommended && style <= Ink.Locked,
-                    "AudioSettingsPanel" => style <= Ink.Rule,
+                    "AudioSettingsPanel" => style <= Ink.Rule || style >= Ink.DownloadEndless,
                     "GameMessageBoxPanel" => style is Ink.EntryFrame or Ink.Choice or Ink.Close or Ink.Dialog,
                     _ => false
                 };

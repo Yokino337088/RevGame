@@ -423,6 +423,11 @@ Art/UI/Jade/Jade_Crest|atlas_uimenus|Jade_Crest
 Art/UI/Jade/Jade_Crest_On|atlas_uimenus|Jade_Crest_On
 Art/UI/Jade/Jade_Dialog|atlas_uimenus|Jade_Dialog
 Art/UI/Jade/Jade_Dialog_On|atlas_uimenus|Jade_Dialog_On
+Art/UI/Jade/Jade_DownloadArrow|atlas_uimenus|Jade_DownloadArrow
+Art/UI/Jade/Jade_DownloadCottage|atlas_uimenus|Jade_DownloadCottage
+Art/UI/Jade/Jade_DownloadDone|atlas_uimenus|Jade_DownloadDone
+Art/UI/Jade/Jade_DownloadEndless|atlas_uimenus|Jade_DownloadEndless
+Art/UI/Jade/Jade_DownloadMemories|atlas_uimenus|Jade_DownloadMemories
 Art/UI/Jade/Jade_EntryFrame|atlas_uimenus|Jade_EntryFrame
 Art/UI/Jade/Jade_Exit|atlas_uimenus|Jade_Exit
 Art/UI/Jade/Jade_Gear|atlas_uimenus|Jade_Gear

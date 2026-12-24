@@ -289,6 +289,54 @@ namespace Revolution
             }
         }
 
+        /// <summary>按安装版或已激活的更新目录统计，供下载页区分总量和缺失量。</summary>
+        public static long TotalBytes(string group)
+        {
+            long total = 0;
+            foreach (var file in Select(group))
+            {
+                total += file.size;
+            }
+            return total;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>编辑器预览只使用独立目录，不挂载下载文件，也不改变原工程的加载器。</summary>
+        public static void PreviewGroups(string json)
+        {
+            if (Busy)
+            {
+                throw new InvalidOperationException("请先结束下载");
+            }
+            var plan = JsonUtility.FromJson<Manifest>(json).delivery;
+            foreach (var file in plan.files)
+            {
+                if (!RevOfflineBundles.IsHash(file.sha256))
+                {
+                    throw new InvalidDataException("预览摘要无效");
+                }
+            }
+            _folder = Path.Combine(Application.temporaryCachePath, "RevGroupPreview", Guid.NewGuid().ToString("N"));
+            _builtin = _delivery = plan;
+            Routes.Clear();
+        }
+
+        /// <summary>结束预览时只回收本次临时目录。</summary>
+        public static void EndPreview()
+        {
+            if (Busy || !Enabled)
+            {
+                return;
+            }
+            Clear();
+            if (Directory.Exists(_folder))
+            {
+                Directory.Delete(_folder);
+            }
+            _builtin = _delivery = null;
+        }
+#endif
+
         /// <summary>预估未下载的字节数，实际启用前还要检查内容摘要。</summary>
         public static long MissingBytes(string group)
         {

@@ -12,6 +12,8 @@ namespace RevGame.UI
     {
         /// <summary>包含等待玩家选择的阶段，避免多次点击重复弹窗。</summary>
         private static bool _opening;
+        /// <summary>设置窗口从管理和修复返回后重读实际文件。</summary>
+        public static event Action Changed;
 
         /// <summary>等待全局确认框交付结果，返回键和取消都不会开始下载。</summary>
         private static async RevTask<bool> Ask(string title, string message, string accept)
@@ -42,7 +44,7 @@ namespace RevGame.UI
             try
             {
                 string title = group == "Endless" ? "无尽模式" : group == "Pvp" ? "围棋与决斗" :
-                    group == "Memories" ? "鸦鸦回忆" : "全部可选资源";
+                    group == "Memories" ? "鸦鸦回忆" : group == "Cottage" ? "小屋剧情" : "全部可选资源";
                 long bytes = RevBundleGroups.MissingBytes(group);
                 if (bytes > 0 && !await Ask(title, $"需下载 {bytes / 1000000f:F2} MB，完成后可离线使用。", "下载"))
                 {
@@ -89,6 +91,7 @@ namespace RevGame.UI
             finally
             {
                 _opening = false;
+                Changed?.Invoke();
             }
         }
 
@@ -128,6 +131,7 @@ namespace RevGame.UI
             finally
             {
                 _opening = false;
+                Changed?.Invoke();
             }
         }
 
@@ -156,6 +160,7 @@ namespace RevGame.UI
                             try
                             {
                                 RevBundleGroups.Clear();
+                                Changed?.Invoke();
                                 new GameConfirmation("资源管理", RevBundleGroups.Status(), null, "关闭");
                             }
                             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)

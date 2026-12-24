@@ -91,7 +91,17 @@ namespace RevGame.UI
             /// <summary>选章确认的山景底板和棋子纹章。</summary>
             EntryFrame,
             /// <summary>通用确认卡片，选中态为大厅告别主题。</summary>
-            Dialog
+            Dialog,
+            /// <summary>无尽资源的沙漏。</summary>
+            DownloadEndless,
+            /// <summary>回忆资源的书册。</summary>
+            DownloadMemories,
+            /// <summary>小屋资源的房子。</summary>
+            DownloadCottage,
+            /// <summary>下载箭头。</summary>
+            DownloadArrow,
+            /// <summary>已安装标记。</summary>
+            DownloadDone
         }
 
         /// <summary>由创建方指定的图形种类。</summary>

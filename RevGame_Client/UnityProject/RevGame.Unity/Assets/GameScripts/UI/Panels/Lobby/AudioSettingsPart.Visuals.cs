@@ -37,7 +37,7 @@ namespace RevGame.UI
         /// <summary>平台支持窗口模式或垂直同步时，通用页才需要显示卡。</summary>
         private bool _hasDisplay;
 
-        /// <summary>只在创建面板时搭建两页；不替换现有绑定，关闭时随原预制体释放。</summary>
+        /// <summary>只在创建面板时搭建分页；不替换现有绑定，关闭时随原预制体释放。</summary>
         private void BuildSettingsPages(RevVisualSettings visual, bool sync, bool windowModes)
         {
             _visual = visual;
@@ -65,8 +65,16 @@ namespace RevGame.UI
             title.color = DarkInk;
             title.fontSize = 43;
             Draw(_card, Ink.Stones, -480, 326, 72, 70);
-            _choices[0] = Pick(_card, "tabGeneral", "声音与通用", -73, 326, 222, 68, () => SelectPage(false));
-            _choices[1] = Pick(_card, "tabVisual", "画面与特效", 173, 326, 222, 68, () => SelectPage(true));
+            bool lite = RevBundleGroups.Enabled && HostPanel is HomePanel;
+            _choices[0] = Pick(_card, "tabGeneral", "声音与通用", lite ? -161 : -73, 326, lite ? 174 : 222, 68, () => SelectPage(false));
+            _choices[1] = Pick(_card, "tabVisual", "画面与特效", lite ? 20 : 173, 326, lite ? 174 : 222, 68, () => SelectPage(true));
+            if (lite)
+            {
+                title.fontSize = 40;
+                _choices[0].GetComponentInChildren<Text>().fontSize = 25;
+                _choices[1].GetComponentInChildren<Text>().fontSize = 25;
+                BuildDownloads();
+            }
             Draw(_card, Ink.Rule, 0, 267, 1042, 16);
             LayoutAudio(windowModes);
             Draw(_card, Ink.Rule, 0, -301, 1036, 18);
@@ -109,19 +117,7 @@ namespace RevGame.UI
                 Draw(preview.rectTransform, Ink.Play, -41, 0, 32, 32);
             }
             SkinButton(_card, "btnDefault", Ink.Gold, 397, -341, 239, 60);
-            // 普通帮助文字默认不接收点击，精简版在同一行复用可交互的设置按钮。
-            var help = _card.Find("help").GetComponent<Text>();
-            if (Revolution.RevBundleGroups.Enabled)
-            {
-                _generalControls.Remove(help.gameObject);
-                help.gameObject.SetActive(false);
-                var manage = Pick(_card, "btnResourceGroups", "资源管理", -363, -341, 306, 60, () => GameDownloads.Manage());
-                _generalControls.Add(manage.gameObject);
-            }
-            else
-            {
-                StyleLabel(help, -257, -342, 505, 23, DarkInk, TextAnchor.MiddleLeft);
-            }
+            StyleLabel(_card.Find("help").GetComponent<Text>(), -257, -342, 505, 23, DarkInk, TextAnchor.MiddleLeft);
 
             var modes = (RectTransform)_displayModes.transform;
             modes.GetComponent<Image>().enabled = false;
@@ -320,15 +316,24 @@ namespace RevGame.UI
         }
 
         /// <summary>页签只更换内容，原面板遮罩和关闭动画持续有效。</summary>
-        private void SelectPage(bool visual)
+        private void SelectPage(bool visual, bool downloads = false)
         {
+            if (_downloadPage != null)
+            {
+                _downloadPage.gameObject.SetActive(downloads);
+                TintChoice(_downloadTab, downloads);
+                if (downloads)
+                {
+                    RefreshDownloads();
+                }
+            }
             foreach (var control in _generalControls)
             {
-                control.SetActive(!visual);
+                control.SetActive(!visual && !downloads);
             }
-            _displayModes.SetActive(!visual && _hasDisplay);
+            _displayModes.SetActive(!visual && !downloads && _hasDisplay);
             _visualPage.gameObject.SetActive(visual);
-            TintChoice(_choices[0], !visual);
+            TintChoice(_choices[0], !visual && !downloads);
             TintChoice(_choices[1], visual);
             if (visual)
             {

@@ -18,6 +18,9 @@ import release
 ROOTS = {
     "Endless": ("endless_", "audio_endless", "audio_bgm_endless_", "ui_endless", "atlas_endless"),
     "Pvp": ("pvp_", "ui_pvp", "audio_pvp", "atlas_pvp", "atlas_duel"),
+    # 小屋只移出独立 Gal 内容。大厅 MagicCottage 和共用立绘仍随包交付。
+    "Cottage": ("gal_story_yaya_days_together", "atlas_cottage", "atlas_galcottage", "atlas_uigalcottage",
+                "atlas_yayagalcottage", "atlas_heartpeak", "atlas_townbakeryatlas", "atlas_townmarketatlas", "gal_ui"),
     "Memories": ("yaya_memories_", "atlas_uiyayamemories", "ui_yaya_memories"),
 }
 RAW = "https://raw.githubusercontent.com/Yokino337088/RevGame"

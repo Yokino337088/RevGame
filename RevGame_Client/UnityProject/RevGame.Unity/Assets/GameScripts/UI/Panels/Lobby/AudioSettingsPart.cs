@@ -200,6 +200,11 @@ namespace RevGame.UI
         /// <summary>每次展开都读取最新设置，再接入本轮变更通知与淡入。</summary>
         protected override void OnPartOpen()
         {
+            if (_downloadPage != null)
+            {
+                GameDownloads.Changed += RefreshDownloads;
+                SelectPage(false);
+            }
             _visual.Changed += DrawVisualState;
             _closing = false;
             _input.interactable = true;
@@ -369,6 +374,8 @@ namespace RevGame.UI
         /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
+            GameDownloads.Changed -= RefreshDownloads;
+            _cancelDownload = true;
             if (_visual != null)
             {
                 _visual.Changed -= DrawVisualState;

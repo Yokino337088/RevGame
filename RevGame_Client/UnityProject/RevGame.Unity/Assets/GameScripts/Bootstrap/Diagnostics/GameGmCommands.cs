@@ -31,6 +31,19 @@ namespace RevGame.Bootstrap
             }
             try
             {
+#if UNITY_EDITOR
+                RegisterCommand("资源/预览下载页", "打开设置前传入本机预览清单，结束时传入 exit", args =>
+                {
+                    if (args.Str(0) == "exit")
+                    {
+                        RevBundleGroups.EndPreview();
+                        return RevBundleGroups.Status();
+                    }
+                    string json = Encoding.UTF8.GetString(Convert.FromBase64String(args.Str(0)));
+                    RevBundleGroups.PreviewGroups(json);
+                    return RevBundleGroups.Status();
+                });
+#endif
                 RegisterCommand("资源/分包状态", "查看内置或可选包占用", _ => RevBundleGroups.Status());
                 RegisterCommand("资源/管理分包", "在大厅打开下载、校验和清理窗口", _ => GameDownloads.Manage());
                 GameCombatGmCommands.RegisterGroup();

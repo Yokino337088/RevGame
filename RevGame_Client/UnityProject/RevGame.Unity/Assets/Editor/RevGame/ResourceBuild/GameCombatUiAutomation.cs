@@ -6,6 +6,17 @@ namespace RevGame.Editor
     /// <summary>编辑器自动化桥接层，调用既定的战斗 UI 资产装配入口。</summary>
     public static class GameCombatUiAutomation
     {
+        /// <summary>重建设置面板引用后更新菜单图集。</summary>
+        [RevAutomationAction("game.download-art", Environment = "edit", Keys = new string[0], Description = "更新资源下载图标")]
+        public static object DownloadArt(RevAutomationRequest request)
+        {
+            Type.GetType("RevGame.Editor.JadeSpriteBuild, Assembly-CSharp-Editor", true)
+                .GetMethod("DownloadArt").Invoke(null, null);
+            GameSpriteAtlasBuild.RefreshUsedAtlas("UIMenus");
+            UnityEditor.AssetDatabase.SaveAssets();
+            return new Result { text = "资源下载图标已就绪" };
+        }
+
         /// <summary>按真实使用关系更新通用图集，避免旧控件仍占用包体。</summary>
         [RevAutomationAction("game.combat.common-art", Environment = "edit", Keys = new string[0], Description = "装配青白通用控件与无流光提示底板")]
         public static object CommonArt(RevAutomationRequest request)
