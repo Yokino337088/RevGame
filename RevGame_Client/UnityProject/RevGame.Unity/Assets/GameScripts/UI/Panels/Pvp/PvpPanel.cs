@@ -88,11 +88,6 @@ namespace RevGame.Pvp
                 _themePicker = new PvpThemePicker(transform, themeSheet, ink => _board?.SwitchTheme(ink));
                 _themePicker.Launcher.SetActive(false);
             }
-            // 复用原按钮底板，联机托管的机器人标识由面板持有。
-            var badge = AgentLibraryUI.MenuNode(_agent.transform, "aiBadge", -122, 4, 56, 56);
-            // Image 提供 CanvasRenderer 和白纹理，网格效果只替换按钮左端的图形。
-            badge.gameObject.AddComponent<Image>().raycastTarget = false;
-            badge.gameObject.AddComponent<PvpRobotBadge>();
             BindAnalysisHud();
             BindTutorialHud();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -464,6 +459,8 @@ namespace RevGame.Pvp
             }
             _board.BindEyeFrames(eyeAtlas);
             BindAnalysisSkin(agentAtlas);
+            // 棋盘就绪后才展示托管按钮，图集切片由当前面板管理。
+            _mintButton = agentAtlas.GetPackedSprite("PvpAiMint");
             _board.gameObject.SetActive(false);
             _yayaLines = new PvpYayaLines(portraitCatalog);
             PrepareMatchSound();
@@ -525,7 +522,7 @@ namespace RevGame.Pvp
             bool scoring = room.Phase == GoPhase.Scoring;
             bool finished = room.Phase == GoPhase.Finished;
             bool localGame = service.Mode == PvpConnectionMode.Local;
-            Show(_agent.gameObject, !ChatCoversControls && (!localGame || service.ModelMatch && !finished));
+            Show(_agent.gameObject, !ChatCoversControls && (localGame ? service.ModelMatch && !finished : service.CanChat && !IsModalExceptPicker()));
             Show(transform.Find("controls/agentSettings").gameObject, !ChatCoversControls && !service.ModelMatch && !service.AgentSettings.Ready);
             RefreshModelPicker();
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
@@ -553,9 +550,9 @@ namespace RevGame.Pvp
                 _rightSeat.Paint(!localGame ? (service.MySide == GoSide.White ? "我" : "对手") : room.WhiteName, room.WhiteText, !finished && turn == GoSide.White);
             }
             Alternate(_toggleHints, !service.HintsVisible);
-            Show(_agent.transform.Find("aiBadge").gameObject, !localGame && !service.AgentControlsHumanSeat);
+            // 联机底板包含机器人，模型赛沿用原图标。
             Show(_agent.transform.Find("glyph").gameObject, localGame && !service.AgentControlsHumanSeat);
-            Show(_agent.transform.Find("alternate").gameObject, service.AgentControlsHumanSeat);
+            Show(_agent.transform.Find("alternate").gameObject, localGame && service.AgentControlsHumanSeat);
             Alternate(_hint, !_hint.interactable);
             _resign.interactable = room.Allows(PvpRoomAction.Resign);
             _hint.interactable = room.Allows(PvpRoomAction.Hint);
@@ -857,6 +854,11 @@ namespace RevGame.Pvp
             ResetMatchFeedback();
             ReleaseMatchPortraits();
             ReleaseAnalysisSkin();
+            if (_mintButton != null)
+            {
+                Destroy(_mintButton);
+                _mintButton = null;
+            }
             ReleaseMatchSound();
             _yayaLines = null;
             if (_board != null)

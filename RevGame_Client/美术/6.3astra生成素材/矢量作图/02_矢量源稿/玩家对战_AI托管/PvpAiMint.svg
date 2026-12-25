@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="288" height="98" viewBox="0 0 288 98">
+<defs>
+<linearGradient id="mint" x2="0" y2="1"><stop stop-color="#f3fff4"/><stop offset="1" stop-color="#b6ebd4"/></linearGradient>
+ <path id="star" d="M0 -9 Q1 -1 7 0 Q1 1 0 9 Q-1 1 -7 0 Q-1 -1 0 -9" fill="#ffb442"/>
+ </defs>
+
+ <rect x="2" y="7" width="284" height="89" rx="26" fill="#216958"/>
+ <rect x="2" y="2" width="284" height="89" rx="26" fill="url(#mint)" stroke="#216958" stroke-width="3"/>
+ <path d="M30 8H250" stroke="white" opacity=".52" stroke-width="3" stroke-linecap="round"/>
+ <circle cx="54" cy="46" r="38" fill="#207868"/><use xlink:href="#star" x="89" y="23"/>
+ <g transform="translate(54 46)">
+ <path d="M0 -16V-24" stroke="#0a4945" stroke-width="4"/>
+ <circle cy="-25" r="5.5" fill="#ffb446" stroke="#fff5cc" stroke-width="1.6"/>
+ <rect x="-31" y="-6" width="62" height="18" rx="6" fill="#f6a638"/>
+ <g fill="#fff9dc" stroke="#115951" stroke-width="2.4"><rect x="-26" y="-18" width="52" height="41" rx="11"/></g>
+ <rect x="-20" y="-10" width="40" height="26" rx="11" fill="#0b514c"/>
+ <path d="M-9 -2V4 M9 -2V4" stroke="#d8ffe7" stroke-width="5" stroke-linecap="round"/>
+ <path d="M-4 8Q0 12 4 8" fill="none" stroke="#d8ffe7" stroke-width="2.4" stroke-linecap="round"/>
+ </g>
+ </svg>

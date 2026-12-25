@@ -49,6 +49,16 @@ namespace RevGame.Pvp
         private bool _expandedChat;
         /// <summary>托管和设置的原始位置在离开时恢复。</summary>
         private Vector2 _oldAgent, _oldSettings, _oldChallenge;
+        /// <summary>薄荷版按钮共用一张图，托管状态只切换文字。</summary>
+        private Sprite _mintButton;
+        /// <summary>联机前保存原始尺寸和文字位置，离开后恢复模型赛样式。</summary>
+        private Vector2 _oldAgentSize, _oldAgentText;
+        /// <summary>模型赛标题颜色。</summary>
+        private Color _oldAgentColor;
+        /// <summary>模型赛标题字号。</summary>
+        private int _oldAgentFontSize;
+        /// <summary>模型赛使用预制体自适应字号，联机定稿按固定字号绘制。</summary>
+        private bool _oldAgentBestFit;
         /// <summary>当前正在显示联机布局。</summary>
         private bool _onlineVisible;
         /// <summary>与原有顶部、底栏和气泡共用设计框。</summary>
@@ -160,7 +170,18 @@ namespace RevGame.Pvp
             }
             if (!_onlineVisible)
             {
-                _oldAgent = ((RectTransform)_agent.transform).anchoredPosition;
+                var rect = (RectTransform)_agent.transform;
+                _oldAgent = rect.anchoredPosition;
+                _oldAgentSize = rect.sizeDelta;
+                _oldAgentText = _agentLabel.rectTransform.anchoredPosition;
+                _oldAgentColor = _agentLabel.color;
+                _oldAgentFontSize = _agentLabel.fontSize;
+                _oldAgentBestFit = _agentLabel.resizeTextForBestFit;
+                _agentLabel.resizeTextForBestFit = false;
+                _agent.image.overrideSprite = _mintButton;
+                rect.sizeDelta = new Vector2(288, 98);
+                _agentLabel.rectTransform.anchoredPosition = new Vector2(38.5f, 4);
+                _agentLabel.color = new Color32(10, 73, 69, 255);
                 _oldSettings = _settingsChat.anchoredPosition;
                 _oldChallenge = ((RectTransform)_duelButton.transform).anchoredPosition;
                 _onlineVisible = true;
@@ -196,7 +217,10 @@ namespace RevGame.Pvp
                 _chatMini.localScale = _chatFull.localScale = Vector3.one;
             }
             // 左栏常驻时依次排托管、设置、测试、挑战和消息。展开时只留返回大厅。
-            ((RectTransform)_agent.transform).anchoredPosition = new Vector2(left + 178, 337.5f);
+            // 从聊天框左缘和模型菜单中心线计算绝对坐标，屏幕重排时不累计安全区偏移。
+            var agentRect = (RectTransform)_agent.transform;
+            agentRect.anchoredPosition = new Vector2(left + agentRect.rect.width * .5f, _myModel.anchoredPosition.y);
+            _agentLabel.fontSize = Service.AgentControlsHumanSeat ? 33 : 37;
             _settingsChat.anchoredPosition = new Vector2(left + 178, 225);
             ((RectTransform)_duelButton.transform).anchoredPosition = new Vector2(edges.x, 362);
             Show(_chatMini.gameObject, !_expandedChat);
@@ -341,7 +365,14 @@ namespace RevGame.Pvp
             Show(_chatMini.gameObject, false);
             _chatPart.ClosePart(false);
             Show(_myModel.gameObject, false);
-            ((RectTransform)_agent.transform).anchoredPosition = _oldAgent;
+            var rect = (RectTransform)_agent.transform;
+            rect.anchoredPosition = _oldAgent;
+            rect.sizeDelta = _oldAgentSize;
+            _agent.image.overrideSprite = null;
+            _agentLabel.rectTransform.anchoredPosition = _oldAgentText;
+            _agentLabel.color = _oldAgentColor;
+            _agentLabel.fontSize = _oldAgentFontSize;
+            _agentLabel.resizeTextForBestFit = _oldAgentBestFit;
             _settingsChat.anchoredPosition = _oldSettings;
             ((RectTransform)_duelButton.transform).anchoredPosition = _oldChallenge;
             _chatLayout.KeepBoardDesignEdges(false);

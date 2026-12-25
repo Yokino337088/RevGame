@@ -476,6 +476,7 @@ Art/UI/ProjectOpenSource/AbbeyMedallion_team|atlas_uiprojectopensource|AbbeyMeda
 Art/UI/ProjectOpenSource/AbbeyProjectSignature|atlas_uiprojectopensource|AbbeyProjectSignature
 Art/UI/ProjectOpenSource/AbbeyQuill|atlas_uiprojectopensource|AbbeyQuill
 Art/UI/ProjectOpenSource/AbbeyRule|atlas_uiprojectopensource|AbbeyRule
+Art/UI/Pvp/PvpAiMint|atlas_pvpagent|PvpAiMint
 Art/UI/Pvp/PvpWinRateTrack|atlas_pvpagent|PvpWinRateTrack
 Art/UI/PvpDefeat/PvpDefeatArt|atlas_pvpdefeat|PvpDefeatArt
 Art/UI/PvpDuelHud/Controls/ClockFrame|atlas_duelhud|ClockFrame

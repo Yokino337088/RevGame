@@ -3,13 +3,13 @@ CRC: 3792094014
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: e1218d14b0a0e80cdf2089371482a7fa
+    Hash: ba8a4814a3c02068a07938127ed34eff
   TypeTreeHash:
     serializedVersion: 2
     Hash: 62fe6f203fe29321d633f2589750ae93
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: e1218d14b0a0e80cdf2089371482a7fa
+    Hash: ba8a4814a3c02068a07938127ed34eff
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -73,6 +73,6 @@ Assets:
 - Assets/GameRes/Material/UI/YayaMemories/MemorySceneComposite.mat
 - Assets/GameShader/YayaMemories/YayaMemoryScene.shader
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_book_shared
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_book_shared"
