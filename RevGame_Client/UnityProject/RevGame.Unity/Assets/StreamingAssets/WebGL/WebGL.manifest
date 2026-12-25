@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 336686337
+CRC: 3007652874
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -14,9 +14,8 @@ AssetBundleManifest:
     Info_2:
       Name: ui_pvp_duelprep
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_duelprep
-        Dependency_2: font_cjk
+        Dependency_0: atlas_duelprep
+        Dependency_1: font_cjk
     Info_3:
       Name: atlas_helperframes
       Dependencies: {}
@@ -39,11 +38,11 @@ AssetBundleManifest:
     Info_9:
       Name: endless_arena
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_boardstatus
-        Dependency_2: atlas_endlesshearteye
-        Dependency_3: material_board
-        Dependency_4: config_piece_art
+        Dependency_0: atlas_boardstatus
+        Dependency_1: atlas_endlesshearteye
+        Dependency_2: material_board
+        Dependency_3: config_piece_art
+        Dependency_4: endless_shaders
     Info_10:
       Name: atlas_endlesshearteye
       Dependencies: {}
@@ -119,9 +118,8 @@ AssetBundleManifest:
     Info_29:
       Name: gal_ui
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uigalcottage
-        Dependency_2: font_cjk
+        Dependency_0: atlas_uigalcottage
+        Dependency_1: font_cjk
     Info_30:
       Name: yaya_memories_chapter05
       Dependencies: {}
@@ -204,9 +202,9 @@ AssetBundleManifest:
     Info_53:
       Name: ui_yaya_memories
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_uiyayamemories
-        Dependency_2: font_cjk
+        Dependency_0: atlas_uiyayamemories
+        Dependency_1: font_cjk
+        Dependency_2: ui_book_shared
     Info_54:
       Name: ui_settings
       Dependencies:
@@ -232,9 +230,8 @@ AssetBundleManifest:
     Info_60:
       Name: pvp_arena
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_boardstatus
-        Dependency_2: background_temple_shared
+        Dependency_0: atlas_boardstatus
+        Dependency_1: background_temple_shared
     Info_61:
       Name: atlas_cottagebedroommorningatlas
       Dependencies: {}
@@ -270,9 +267,9 @@ AssetBundleManifest:
       Name: ui_project_open_source
       Dependencies:
         Dependency_0: atlas_uiyayamemories
-        Dependency_1: ui_yaya_memories
-        Dependency_2: atlas_uiprojectopensource
-        Dependency_3: font_cjk
+        Dependency_1: atlas_uiprojectopensource
+        Dependency_2: font_cjk
+        Dependency_3: ui_book_shared
     Info_72:
       Name: atlas_galcottageportraits
       Dependencies: {}
@@ -491,7 +488,13 @@ AssetBundleManifest:
     Info_127:
       Name: pvp_duel_arena
       Dependencies:
-        Dependency_0: shared_shaders
+        Dependency_0: pvp_arena
     Info_128:
       Name: pvp_tables
+      Dependencies: {}
+    Info_129:
+      Name: endless_shaders
+      Dependencies: {}
+    Info_130:
+      Name: ui_book_shared
       Dependencies: {}

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2946063757
+CRC: 96151060
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: f65a2f105db91005fbfa3a74807c3adc
+    Hash: 4cf747f341f1722dd977de185fd2564e
   TypeTreeHash:
     serializedVersion: 2
     Hash: 62fe6f203fe29321d633f2589750ae93
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: f65a2f105db91005fbfa3a74807c3adc
+    Hash: 4cf747f341f1722dd977de185fd2564e
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -67,18 +67,12 @@ SerializeReferenceClassIdentifiers:
   ClassName: UnityEngine.UI.SpriteState
 Assets:
 - Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBookPanel.prefab
-- Assets/GameRes/UI/Panel/YayaMemories/Book/ProjectFront.png
-- Assets/GameRes/Material/UI/YayaMemories/BookPaper.mat
-- Assets/GameRes/UI/Panel/YayaMemories/Book/ProjectPaper.png
-- Assets/GameRes/UI/Panel/YayaMemories/Book/BookCover.png
 - Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBook.asset
-- Assets/GameRes/Material/UI/YayaMemories/BookCoverFace.mat
+- Assets/GameRes/UI/Panel/YayaMemories/Book/BookCover.png
 - Assets/GameRes/UI/Panel/YayaMemories/Book/OpenBook.png
-- Assets/GameRes/UI/Panel/YayaMemories/Book/SponsorCard.png
 - Assets/GameRes/Material/UI/YayaMemories/MemorySceneComposite.mat
-- Assets/GameRes/UI/Panel/YayaMemories/Book/ReadingRoom.png
-- Assets/GameRes/UI/Panel/YayaMemories/Book/WeChatSponsor.png
+- Assets/GameShader/YayaMemories/YayaMemoryScene.shader
 Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/atlas_uiyayamemories
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/font_cjk
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/ui_book_shared

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4080957663
+CRC: 731348310
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6f7a052a001070586ad38fe233d7805a
+    Hash: 9ca2d503a0de92cda948d7618e0820e0
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6f7a052a001070586ad38fe233d7805a
+    Hash: 9ca2d503a0de92cda948d7618e0820e0
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -60,22 +60,20 @@ Assets:
 - Assets/GameRes/Art/UI/Jade/Jade_Gear.png
 - Assets/GameRes/Art/UI/Jade/Jade_Badge.png
 - Assets/GameRes/Art/UI/Jade/Jade_Star.png
-- Assets/GameRes/Art/UI/UI_ChooseLevel_btnSetting.png
+- Assets/GameRes/Art/UI/Jade/Jade_Match.png
 - Assets/GameRes/Art/UI/Jade/Jade_Gold.png
 - Assets/GameRes/Art/UI/Jade/Jade_Cleared.png
 - Assets/GameRes/Art/UI/Jade/Jade_Locked.png
 - Assets/GameRes/Art/UI/Jade/Jade_Music.png
 - Assets/GameRes/Art/UI/Jade/Jade_Switch_On.png
-- Assets/GameRes/Art/UI/Jade/Jade_Match.png
-- Assets/GameRes/Art/UI/Jade/Jade_Monitor.png
 - Assets/GameRes/Art/UI/Jade/Jade_Recommended.png
+- Assets/GameRes/Art/UI/Jade/Jade_Monitor.png
 - Assets/GameRes/Art/UI/Jade/Jade_Close.png
 - Assets/GameRes/Art/UI/Jade/Jade_Cottage.png
 - Assets/GameRes/Art/UI/Jade/Jade_Knob.png
 - Assets/GameRes/Art/UI/InkCommonPanel.png
 - Assets/GameRes/Art/UI/Jade/Jade_Rule.png
 - Assets/GameRes/Art/UI/Jade/Jade_Paper.png
-- Assets/GameRes/Art/UI/InkCommonStatus.png
 - Assets/GameRes/Art/UI/Jade/Jade_Landscape.png
 - Assets/GameRes/Art/UI/UI_Tip_imgBK.png
 - Assets/GameRes/Art/UI/Jade/Jade_Play.png

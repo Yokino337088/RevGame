@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1861417904
+CRC: 1373565221
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 909515d7c8481362924c512f7b6e9138
+    Hash: b3573a984b43c1d09e58693252543f0e
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 909515d7c8481362924c512f7b6e9138
+    Hash: b3573a984b43c1d09e58693252543f0e
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,6 +20,7 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/GameRes/Art/UI/UI_ChooseLevel_btnSetting.png
 - Assets/GameRes/Atlases/UIGalCottage.spriteatlasv2
 - Assets/GameRes/Art/UI/Gal/GalControlsSheet.png
 Dependencies: []

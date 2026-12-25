@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3315237979
+CRC: 3970914597
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: cdeef8e84ebbe99e971241c4475b9521
+    Hash: 5a7b7fbb2033166360cac9cdcf0be92a
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: cdeef8e84ebbe99e971241c4475b9521
+    Hash: 5a7b7fbb2033166360cac9cdcf0be92a
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,8 +20,9 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
-- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_SwitchRail.png
+- Assets/GameRes/Art/UI/UI_Setting_Background.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Entry_Best.png
+- Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_SwitchRail.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Finish.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Icon_Trophy.png
 - Assets/GameRes/Art/UI/EndlessMenu/Wheat/Wheat_Pause_Summary.png

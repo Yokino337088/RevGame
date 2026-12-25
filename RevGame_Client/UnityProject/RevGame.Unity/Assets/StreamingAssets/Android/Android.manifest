@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 379612313
+CRC: 1875327906
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -109,9 +109,8 @@ AssetBundleManifest:
     Info_29:
       Name: ui_pvp_duelprep
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_duelprep
-        Dependency_2: font_cjk
+        Dependency_0: atlas_duelprep
+        Dependency_1: font_cjk
     Info_30:
       Name: atlas_bosschapter04frames
       Dependencies:
@@ -175,9 +174,9 @@ AssetBundleManifest:
       Name: ui_project_open_source
       Dependencies:
         Dependency_0: atlas_uiyayamemories
-        Dependency_1: ui_yaya_memories
-        Dependency_2: atlas_uiprojectopensource
-        Dependency_3: font_cjk
+        Dependency_1: atlas_uiprojectopensource
+        Dependency_2: font_cjk
+        Dependency_3: ui_book_shared
     Info_47:
       Name: atlas_helperstormframes
       Dependencies: {}
@@ -206,9 +205,8 @@ AssetBundleManifest:
     Info_55:
       Name: pvp_arena
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_boardstatus
-        Dependency_2: background_temple_shared
+        Dependency_0: atlas_boardstatus
+        Dependency_1: background_temple_shared
     Info_56:
       Name: atlas_duelprep
       Dependencies: {}
@@ -264,9 +262,9 @@ AssetBundleManifest:
     Info_71:
       Name: ui_yaya_memories
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_uiyayamemories
-        Dependency_2: font_cjk
+        Dependency_0: atlas_uiyayamemories
+        Dependency_1: font_cjk
+        Dependency_2: ui_book_shared
     Info_72:
       Name: battle_helper
       Dependencies:
@@ -349,11 +347,11 @@ AssetBundleManifest:
     Info_92:
       Name: endless_arena
       Dependencies:
-        Dependency_0: shared_shaders
-        Dependency_1: atlas_endlesshearteye
-        Dependency_2: atlas_boardstatus
-        Dependency_3: material_board
-        Dependency_4: config_piece_art
+        Dependency_0: atlas_endlesshearteye
+        Dependency_1: atlas_boardstatus
+        Dependency_2: material_board
+        Dependency_3: config_piece_art
+        Dependency_4: endless_shaders
     Info_93:
       Name: audio_boss_chapter01
       Dependencies: {}
@@ -417,9 +415,8 @@ AssetBundleManifest:
     Info_109:
       Name: gal_ui
       Dependencies:
-        Dependency_0: atlas_uimenus
-        Dependency_1: atlas_uigalcottage
-        Dependency_2: font_cjk
+        Dependency_0: atlas_uigalcottage
+        Dependency_1: font_cjk
     Info_110:
       Name: audio_boss_chapter05
       Dependencies: {}
@@ -491,7 +488,13 @@ AssetBundleManifest:
     Info_127:
       Name: pvp_duel_arena
       Dependencies:
-        Dependency_0: shared_shaders
+        Dependency_0: pvp_arena
     Info_128:
       Name: pvp_tables
+      Dependencies: {}
+    Info_129:
+      Name: endless_shaders
+      Dependencies: {}
+    Info_130:
+      Name: ui_book_shared
       Dependencies: {}

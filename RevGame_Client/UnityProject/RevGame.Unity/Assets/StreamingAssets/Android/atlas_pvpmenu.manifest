@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1281156660
+CRC: 3060045427
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: bbb880ffac656bb63716a0bc0e4715cc
+    Hash: 9aa1f434d6addfe6b6b46d383764bf44
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: bbb880ffac656bb63716a0bc0e4715cc
+    Hash: 9aa1f434d6addfe6b6b46d383764bf44
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -58,11 +58,12 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Title_White.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_272.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_ivory_246.png
-- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Score_Winner.png
+- Assets/GameRes/Art/UI/InkCommonStatus.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_On.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Back.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Verify.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Btn_Replay_Down.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Score_Winner.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Icon_tutorial.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Result_Neutral.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchChatModel.png

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3556544830
+CRC: 3141652422
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: caba8b604a50b1ae2819846db3c2da83
+    Hash: becc5ffdf92e2d83cd17100f1c1ac9f8
   TypeTreeHash:
     serializedVersion: 2
     Hash: 7b30d3deff8110dee87af15cf73a7488
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: caba8b604a50b1ae2819846db3c2da83
+    Hash: becc5ffdf92e2d83cd17100f1c1ac9f8
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -75,5 +75,5 @@ Dependencies:
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_endlesshearteye
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/config_piece_art
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/endless_shaders
 - /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/material_board
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/shared_shaders

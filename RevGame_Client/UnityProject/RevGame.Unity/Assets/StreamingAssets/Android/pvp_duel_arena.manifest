@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2263318493
+CRC: 3203645404
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 55c03bf58f2c122256b4a3b1d4b0b551
+    Hash: 034e05409203dd6ed3c65e377fb529b6
   TypeTreeHash:
     serializedVersion: 2
     Hash: db44c8c4e0266bb207f8beb49576a97f
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 55c03bf58f2c122256b4a3b1d4b0b551
+    Hash: 034e05409203dd6ed3c65e377fb529b6
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -66,6 +66,9 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.MaskableGraphic/CullStateChangedEvent
 Assets:
+- Assets/GameShader/Pvp/PvpDuelArenaEnergy.shader
 - Assets/GameRes/Pvp/DuelArenaView.prefab
+- Assets/GameShader/UI/YayaDuelFeather.shader
+- Assets/GameShader/Pvp/PvpDuelStrike.shader
 Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/shared_shaders
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/Android/pvp_arena
