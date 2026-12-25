@@ -84,7 +84,7 @@ flowchart TD
 
 ### 1. 先让 AI 按同一套架构写代码
 
-🏗️ Revolution 为 Unity 提供一套已经接好常用能力的运行时代码架构。界面、场景、资源、事件、异步和对象复用都有公开入口。🔧 新功能先复用这些入口，再填项目自己的规则。♟️ 拿第一章来说，选关按钮提交进入请求，`GameFlow` 管从大厅到战场再返回的流程，`BattleService` 管落棋、伤害和胜负，界面通过 `RevUI` 打开并显示结果。✅ **谁能改变业务状态，在源码里有明确的负责人。** [界面和业务各管什么](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8403-%E7%95%8C%E9%9D%A2%E5%92%8C%E4%B8%9A%E5%8A%A1%E5%90%84%E7%AE%A1%E4%BB%80%E4%B9%88) · [RevGame 项目架构](RevGame_Client/文档/架构/RevGame项目架构与Revolution框架讲解.html)
+🏗️ Revolution 为 Unity 提供一套已经接好常用能力的运行时代码架构。界面、场景、资源、事件、异步和对象复用都有公开入口。🔧 新功能先复用这些入口，再填项目自己的规则。♟️ 拿第一章来说，选关按钮提交进入请求，`GameFlow` 管从大厅到战场再返回的流程，`BattleService` 管落棋、伤害和胜负，界面通过 `RevUI` 打开并显示结果。✅ **谁能改变业务状态，在源码里有明确的负责人。** [界面和业务各管什么](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%B6%E6%9E%8403-%E7%95%8C%E9%9D%A2%E5%92%8C%E4%B8%9A%E5%8A%A1%E5%90%84%E7%AE%A1%E4%BB%80%E4%B9%88)
 
 - 🚪 **跨场景有统一的收尾方式。** `RevScope` 是一段玩法的工作范围。🧹 战斗的监听、任务和资源按归属登记，退出时一起收尾。⏳ `RevTask` 负责跨帧等待，流程可以等资源和界面具备条件再交给玩家。✅ 第一章的退场验收会核对回大厅、旧域关闭和相关资源引用释放。 [新功能怎样接成可验收的流程](https://github.com/Yokino337088/RevGame/wiki/AI%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E4%BD%9C%E6%B5%81-07-%E6%80%8E%E6%A0%B7%E6%8A%8A%E6%96%B0%E5%8A%9F%E8%83%BD%E6%8E%A5%E6%88%90%E5%8F%AF%E9%AA%8C%E6%94%B6%E7%9A%84%E6%B5%81%E7%A8%8B)
 - 📦 **资源和棋子走现成入口。** `RevResManager` 按稳定的逻辑名找资源，平台和包的实际位置由映射处理。♻️ `RevPool` 负责借还可复用的棋子和特效对象。换一章时，游戏规则仍由同一个业务入口提交，界面与特效按各自职责展示。 [资源迭代与真实 AB 验收](.codex/skills/revgame-development/references/unity-and-assets.md)
@@ -178,7 +178,7 @@ flowchart TD
 | 平台 | 当前有据可查的结果 |
 | --- | --- |
 | 🖥️ **Windows** | 有 Editor 诊断，以及 Mono 和 IL2CPP 独立包的实测。2026-10-31，Iris Xe、D3D11、1920 × 1080 窗口、默认 VSync=1，IL2CPP 版六章 81 棋每段热身 5 秒、实采至少 30 秒，平均 **59.86～59.93 FPS**，P95 **18.09～18.23 ms**。🗒️ 原记录同时保留了 48 棋变成 50 棋的失败样本。 [Windows 优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-Windows%E4%BC%98%E5%8C%96) |
-| 📱 **安卓** | 已有 IL2CPP ARM64 的 APK（安卓安装包）构建、签名和验包记录。宽屏 **1.0.1 Release 为 70.93 MiB**，对应当时的资源版本。🧪 现有真机反馈来自旧版，最终包的热态帧率和多轮退场内存仍需在目标机复测。 [安卓优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E5%AE%89%E5%8D%93%E4%BC%98%E5%8C%96) · [安卓构建复盘](RevGame_Client/文档/安卓构建踩坑报告/安卓构建踩坑复盘_2026-11-08.html) |
+| 📱 **安卓** | 已有 IL2CPP ARM64 的 APK（安卓安装包）构建、签名和验包记录。宽屏 **1.0.1 Release 为 70.93 MiB**，对应当时的资源版本。🧪 现有真机反馈来自旧版，最终包的热态帧率和多轮退场内存仍需在目标机复测。 [安卓优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E5%AE%89%E5%8D%93%E4%BC%98%E5%8C%96) |
 | 🌐 **WebGL** | GitHub Pages 提供网页试玩。可按需要查面板首开、真实绘制尺寸、首次特效与飘字的对照。 [Web 端优化](https://github.com/Yokino337088/RevGame/wiki/%E6%94%BB%E5%9D%9A-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-web%E7%AB%AF%E4%BC%98%E5%8C%96) · [网页发布过程](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA-GitHubPages%E9%83%A8%E7%BD%B2WebGL) |
 
 <a name="github-actions"></a>
@@ -389,4 +389,4 @@ dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
 | ☁️ [.github/workflows](.github/workflows/) | 规范、编译、规则回归、原生库与 AB 回写、游戏包构建、WebGL 和服务端发布。 |
 | 📚 [项目 Wiki](https://github.com/Yokino337088/RevGame/wiki) · [项目 Skill](.codex/skills/revgame-development/SKILL.md) | Wiki 分立项、攻坚、构建和开发日志。项目 Skill 把做资源、调试和验收的人带到各自入口。 |
 
-📚 深入阅读可从 [新手代码导读](RevGame_Client/文档/架构/RevGame代码阅读指南-新手版.html)、[RevCLI 使用说明](RevGame_Client/UnityProject/Revolution.RevCLI/README.md) 和 [协作规范](AGENTS.md) 开始。🗂️ 旧版 README 里的早期回归数据、失败记录和鸦鸦待机验证可查阅 [历史 README](https://github.com/Yokino337088/RevGame/blob/262dcf11944c4519328f706db4a13e211081554a/README.md)。
+📚 深入阅读可从 [RevCLI 使用说明](RevGame_Client/UnityProject/Revolution.RevCLI/README.md) 和 [协作规范](AGENTS.md) 开始。🗂️ 旧版 README 里的早期回归数据、失败记录和鸦鸦待机验证可查阅 [历史 README](https://github.com/Yokino337088/RevGame/blob/262dcf11944c4519328f706db4a13e211081554a/README.md)。

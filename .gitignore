@@ -92,8 +92,8 @@ __pycache__/
 .codex/auth.json
 .codex/session*
 
-# 自动化报告只保留文档和必要截图/GIF，原始证据放本机 .codex/work/。
-RevGame_Client/文档/进度同步/**/*.zip
+# 客户端文档仅保留在本机。
+/RevGame_Client/文档/
 
 # ---------------- RevMCP 初始化生成的客户端配置（含本机绝对路径，不入库） ----------------
 tools/revmcp-configs/

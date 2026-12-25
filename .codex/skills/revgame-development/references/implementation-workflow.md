@@ -17,7 +17,7 @@
 - 六章玩法意图查 [玩法拓展策划案](../../../../RevGame_Client/策划案/玩法拓展策划案.html)；无尽查 [无尽模式策划案](../../../../RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html)。无尽专属规则只覆盖无尽。
 - 当前源码、Excel 和实时注册表分别证明已实现行为、实际配置与可调用能力。设计文档的“建议值”“尚未实现”及旧报告路径不能覆盖新实现；实现与目标有差异时说明差异，按本次需求处理。
 - 历史报告只证明对应版本、输入与平台的结果。不要复制旧帧率、图集数量、表数量或文件行号作为本次结论。
-- 遇到已有回归先按 [历史故障与验收对照](incident-playbook.md) 找对应的判别证据。项目来路、架构转折和完整提交索引见 [项目开发复盘](../../../../RevGame_Client/文档/项目开发日志/RevGame项目开发复盘_2026-11-09.html)。
+- 遇到已有回归先按 [历史故障与验收对照](incident-playbook.md) 找对应的判别证据。项目来路、架构转折和完整提交索引见 项目开发复盘（本地 `RevGame_Client/文档/项目开发日志/RevGame项目开发复盘_2026-11-09.html`）。
 
 ## 按任务联动技能
 
@@ -28,7 +28,7 @@
 | 玩法、UI、流程、资源接线、排错或代码审查 | [revolution-framework](../../revolution-framework/SKILL.md) | 找本地同类代码；门面/API 以安装快照为准；用项目现有层次承载业务 |
 | Unity 编辑器、Prefab/场景/材质/动画、导表、AB、出包或连接问题 | [revolution-unity-editor](../../revolution-unity-editor/SKILL.md) | **优先 RevCLI**；显式目标工程；按 [编辑器与资源流程](unity-and-assets.md) 保护现场与资产 GUID |
 | 实际游玩、功能完整性、缺陷定位与回归 | [revolution-ai-automation](../../revolution-ai-automation/SKILL.md) | 游戏测试优先常驻 RevMCP，展示真实 `rev_discover` → `rev_call` / `rev_run` 与业务结果。缺陷从需求覆盖推进到源码、修复和复测 |
-| CPU/GPU、缓存、内存、图集加载或目标设备性能验收 | [revolution-performance](../../revolution-performance/SKILL.md) | 先读项目 [战斗性能规则](../../../../RevGame_Client/文档/战斗性能优化规则/战斗性能优化规则.html)，固定输入先测再改 |
+| CPU/GPU、缓存、内存、图集加载或目标设备性能验收 | [revolution-performance](../../revolution-performance/SKILL.md) | 先读项目 战斗性能规则（本地 `RevGame_Client/文档/战斗性能优化规则/战斗性能优化规则.html`），固定输入先测再改 |
 | 维护已有 GM scenario 循环、预热或性能采样 | [revolution-automation-tester](../../revolution-automation-tester/SKILL.md) | 仅用于既有 scenario 契约；不把普通快速开发自动变成大规模回归 |
 
 跨任务只增加必要技能。Prefab 编辑使用 CLI 与 Play 验收使用 MCP 可以出现在同一迭代；直接 CLI 调用不能写成已执行 MCP。仅改文本、技能或纯代码时不为了“走流程”启动 Unity。API 不确定先查框架 `references/decision-guide.md` §2，再查公开门面与本地同类调用，不凭印象补 API。

@@ -1,6 +1,6 @@
 # RevGame Android 出包、宽屏 UI 与真机回归
 
-本页记录 RevGame 的具体约定。通用步骤见 [Android 构建与验包](../../revolution-unity-editor/references/android-build-and-verification.md) 和 [Android 运行时与宽屏验收](../../revolution-framework/references/android-runtime-and-layout.md)。2026-11-08 原始复盘见 [安卓构建踩坑报告](../../../../RevGame_Client/文档/安卓构建踩坑报告/安卓构建踩坑复盘_2026-11-08.html)。
+本页记录 RevGame 的具体约定。通用步骤见 [Android 构建与验包](../../revolution-unity-editor/references/android-build-and-verification.md) 和 [Android 运行时与宽屏验收](../../revolution-framework/references/android-runtime-and-layout.md)。2026-11-08 原始复盘见 安卓构建踩坑报告（本地 `RevGame_Client/文档/安卓构建踩坑报告/安卓构建踩坑复盘_2026-11-08.html`）。
 
 ## 构建与交付
 

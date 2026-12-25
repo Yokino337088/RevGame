@@ -27,7 +27,7 @@
 
 - 六章、解锁棋子、篇章回放、奖励和鸦鸦小屋采用 `Consts.WebContentOpenByDefault` 的 Web Player 策略。正常入口用 `GameFlow.ReplayOpeningStory` 和 `ReplayTutorial`，开发专用宏只保护诊断注册和预览控制。
 - 内容可访问、序章与教学重看、实际通关与领取状态分别核对。持续使用真实通关记录和奖励条件。浏览器原生全屏与 Unity Player 运行状态分别记录。
-- 证据按本次范围记录。构建、HTTP 预检、编译通过和实际浏览器对局各有自己的结论。历史实测、工单和定位过程见 [WebGL 构建踩坑复盘](../../../../RevGame_Client/文档/安卓构建踩坑报告/WebGL构建踩坑复盘_2026-11-21.html)。
+- 证据按本次范围记录。构建、HTTP 预检、编译通过和实际浏览器对局各有自己的结论。历史实测、工单和定位过程见 WebGL 构建踩坑复盘（本地 `RevGame_Client/文档/安卓构建踩坑报告/WebGL构建踩坑复盘_2026-11-21.html`）。
 
 ## GitHub Pages 发布
 
@@ -44,14 +44,14 @@ py -3 RevGame_Client/UnityProject/Revolution.RevMCP/rev_mcp.py --runtime-endpoin
 ```
 - 发布前核对试玩网址仍为 `https://yokino337088.github.io/RevGame/`。Unity WebGL 根据网页所在目录选择 `Application.persistentDataPath`，游戏进度和设置由同一浏览器配置下的 IndexedDB 保管。更新网页产物时沿用网址和存档键，验收时从旧版保存数据，再用同一浏览器配置与网址打开新版。涉及游戏存档格式的改动还需验旧档读入。 [Unity 持久化路径](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Application-persistentDataPath.html)
 - 正式成品已上传而发布任务失败时，先按失败步骤查分支推送、Pages 构建或公网回读。产物仍在保留期内且站点尚未发布更新一轮时，可以在这条运行记录中选择 **Re-run failed jobs**。两条入口共用网页发布队列，按运行的原始触发时间拒绝过时的发布。同一运行重试且网页文件相同时，复用该运行已有的分支提交。确认线上校验通过后再交接。 [Wiki 发布步骤](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA-GitHubPages%E9%83%A8%E7%BD%B2WebGL#auto-publish)
-- 需要手动整理成品时，运行 `node tools/WebGLPreview/prepare-github-pages.mjs <Web 源目录> <新的暂存目录>`。附带的 WebGL AB 先校验内容再按摘要落到 `StreamingAssets/<版号>/WebGL`。入口使用同一版本目录，Unity 对这部分内容采用 `immutable` 缓存。初次进入一版时低优先级预下载 7 个必要包，分批预热使用已有交接和资源租约。用相同网络条件核对首屏请求是否与引擎启动重叠，分别量冷启动和 HTTP 缓存清理后的 AB 传输量。 [GitHub Pages 部署实战](../../../../RevGame_Client/文档/安卓构建踩坑报告/GitHubPages部署WebGL实战指南_2026-11-21.html)
+- 需要手动整理成品时，运行 `node tools/WebGLPreview/prepare-github-pages.mjs <Web 源目录> <新的暂存目录>`。附带的 WebGL AB 先校验内容再按摘要落到 `StreamingAssets/<版号>/WebGL`。入口使用同一版本目录，Unity 对这部分内容采用 `immutable` 缓存。初次进入一版时低优先级预下载 7 个必要包，分批预热使用已有交接和资源租约。用相同网络条件核对首屏请求是否与引擎启动重叠，分别量冷启动和 HTTP 缓存清理后的 AB 传输量。 GitHub Pages 部署实战（本地 `RevGame_Client/文档/安卓构建踩坑报告/GitHubPages部署WebGL实战指南_2026-11-21.html`）
 - 手动上传中断时回读远端引用。经代理的 Git HTTP 上传无法收尾时，使用发布指南中对当前命令生效的参数重试同一提交。按同样方法核对公开地址返回的首页和本版资源文件。
 
 ## 决斗内核与退出
 
 - `RevGame_Client/RevGameCore/BuildWebGL.py` 使用当前 Unity 的 Windows WebGL 工具链，从同一 C++17 真源产出 `Assets/Plugins/RevGameCore/WebGL/libRevGameCore.a`，用 Node 执行内核现有 FIFO 与检查点测试。WebGL 的 `DuelCorePipe` 经 `__Internal` 解析六个 `GameCore_*` 符号。Editor、桌面与服务端仍各取自己的库。核对归档、IL2CPP 跨语言调用与真实对局入口。
 - 大厅的「我不玩了」沿 `GameFlow.RequestQuit`。先提交待保存的设置和积分。模板通过当前实例的 `Quit()` 收尾，再由 `RevGameBrowser.jslib` 等待已有的文件同步，并把最后的存档写入浏览器 IndexedDB。确认写入后才关页或显示「已保存并退出游戏」。同步失败时保留重试入口。按同一来源和目录验证旧档、设置、无尽续档与退出后重新进入。
-- 编译命令、跨语言接口和退出链详见 [WebGL 原生插件与 P/Invoke 复盘](../../../../RevGame_Client/文档/安卓构建踩坑报告/WebGL原生插件与PInvoke踩坑复盘_2026-11-21.html)。
+- 编译命令、跨语言接口和退出链详见 WebGL 原生插件与 P/Invoke 复盘（本地 `RevGame_Client/文档/安卓构建踩坑报告/WebGL原生插件与PInvoke踩坑复盘_2026-11-21.html`）。
 
 ## 网页 Agent Key
 

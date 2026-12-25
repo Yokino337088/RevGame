@@ -1,6 +1,6 @@
 # RevGame Editor 代码规范
 
-适用于 `Assets/Editor/RevGame` 下的生成、构建、迁移、预览、Inspector、编辑器动作和验收工具。项目以 [AGENTS.md](../../../../AGENTS.md) 为准。命令与操作见 [编辑器与资源流程](unity-and-assets.md)，架构依据见 [RevCLI 与项目 Editor 的职责审查](../../../../RevGame_Client/文档/架构/RevCLI与项目Editor职责审查_2026-11-08.html)。
+适用于 `Assets/Editor/RevGame` 下的生成、构建、迁移、预览、Inspector、编辑器动作和验收工具。项目以 [AGENTS.md](../../../../AGENTS.md) 为准。命令与操作见 [编辑器与资源流程](unity-and-assets.md)，架构依据见 RevCLI 与项目 Editor 的职责审查（本地 `RevGame_Client/文档/架构/RevCLI与项目Editor职责审查_2026-11-08.html`）。
 
 ## 什么时候写 Editor 代码
 

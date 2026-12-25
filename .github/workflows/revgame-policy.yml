@@ -48,8 +48,6 @@ jobs:
             /.githooks/
             /AGENTS.md
             /README.md
-            /RevGame_Client/文档/**/*.html
-            /RevGame_Client/文档/**/*.md
             /RevGame_Client/策划案/**/*.html
             /RevGame_Client/策划案/**/*.md
             /.github/
