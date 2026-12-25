@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2026-12-25 06:52:45",
+  "buildTime": "2026-12-25 16:28:03",
   "integrityVersion": 1,
-  "mainSha256": "83d35671fc82f531d613ed6f48d2431d285e26a93c3c5afec9f53182f8cf8ac3",
-  "mainManifestSha256": "c58e5f181db02ad923924cb9c6800ee9bcb75fdffd495a0c76e538595b12df4b",
+  "mainSha256": "b4ed51b120f1b4e5277d4b91b015ed7bb1cf2809591c11ca4cd510e72ccd4c0e",
+  "mainManifestSha256": "786d20cbccf640583093e32640868f976885e3aa5e7fc7b4d90789eeb03e3f9a",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -218,10 +218,10 @@
     },
     {
       "name": "atlas_pvpagent",
-      "size": 7983,
-      "hash": "7ba96f56fefc6c6226cc7232529b7145",
-      "sha256": "e1388136e4a34d3920a4a48560d01908d4cb25be0479a301fa62cb30984ff7d6",
-      "manifestSha256": "df50470cce3e5dbbb3b22f81c60da2dfdf3b766a8bed94426195bbdbd89eca3b"
+      "size": 16409,
+      "hash": "e765d40054535e35e18b040b0976a671",
+      "sha256": "da97c0111b0a26a9320c5226822186a3e048036b50f82932c9b1092da98a2603",
+      "manifestSha256": "d8f28335c8263bfa03f4f0d13c1b2f9dd9ca8773cac83e9894eea53af1904255"
     },
     {
       "name": "atlas_pvpdefeat",
@@ -823,7 +823,7 @@
       "size": 168924,
       "hash": "e8b9ab746bdf235a0ff30bc15874e677",
       "sha256": "a7adc7db7c031d5d6ce7adc59b5d603d3f8f4f2022a5549a163f874879276b52",
-      "manifestSha256": "a293c2e5674c53ad4b0280316ab777619b0c2fdc464cd384f38df0d265a51da8"
+      "manifestSha256": "a507e27e5a39d7b00920be6ccac9070c224f0fbccd8aeb24e83205357a0f74d3"
     },
     {
       "name": "ui_pvp_duelhud",
@@ -924,6 +924,6 @@
       "manifestSha256": "d324bfe09f2f6c02920b510ce11cef730823201223ab213b262759319fdf0865"
     }
   ],
-  "revGameResourceInput": "6cc10fc085802433359da9c7eaaeeb1e6e8b546bf667b3e6cba4b357d8bb8734",
-  "revGameGeneratedSha256": "3dc35496048289aa0d11ffbde23825010ca3d42b5d19bd987fc5a35fb857a5d9"
+  "revGameResourceInput": "f401e5afc209b9f9d49a8050848e135e79d168952c5fe7886f9511b9b8481a90",
+  "revGameGeneratedSha256": "286eeee1bb59fc75f8526e26faf224af37120d6b9e89e28ac4d53e2913e545cc"
 }

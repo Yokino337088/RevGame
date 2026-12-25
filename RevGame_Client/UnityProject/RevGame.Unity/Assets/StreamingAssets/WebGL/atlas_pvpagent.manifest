@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2109877147
+CRC: 1669095441
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: d190ee1bbccc654c6a021f0fbd7e6b64
+    Hash: a7c6f317871fbeb28c2eaa268e63d901
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d190ee1bbccc654c6a021f0fbd7e6b64
+    Hash: a7c6f317871fbeb28c2eaa268e63d901
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -22,4 +22,5 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Atlases/PvpAgent.spriteatlasv2
 - Assets/GameRes/Art/UI/Pvp/PvpWinRateTrack.png
+- Assets/GameRes/Art/UI/Pvp/PvpAiMint.png
 Dependencies: []

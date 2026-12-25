@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2026-12-25 06:52:46",
+  "buildTime": "2026-12-25 16:26:58",
   "integrityVersion": 1,
-  "mainSha256": "777131cc44fd78b15991a2a0e6e606ef76543458e7d3a5653c985f074d7fda64",
-  "mainManifestSha256": "7385e7afc72cb9e9de5efaff3b4f9531e8dcb34c804799897618fe8d64f5749a",
+  "mainSha256": "63beaaec9c183dfb28a7204e2c5bdd56b24e7dc23ac6e8cf9ad4f04b62103eaf",
+  "mainManifestSha256": "0676f37457dfc1730a1e073102e9b13c020a7504687b2b807d459dd6037fc710",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -218,10 +218,10 @@
     },
     {
       "name": "atlas_pvpagent",
-      "size": 7507,
-      "hash": "d190ee1bbccc654c6a021f0fbd7e6b64",
-      "sha256": "c26009aabfa2508eaa388e20918feb924b9525ecdccdad84ef10b00449d7b6d6",
-      "manifestSha256": "f6e6650661d9aa50e3c718625bea9080a69e896c2dc9cba978ee897c12afe702"
+      "size": 14763,
+      "hash": "a7c6f317871fbeb28c2eaa268e63d901",
+      "sha256": "8d9d0af877c6404e939eaa4bcf64d44e51d9e85c7dbae6887ed6c14ce7f86f83",
+      "manifestSha256": "8d9ace8009cd72f08682819589801ef8fe6a2ac5edfa71527caf8f18d94fd9e4"
     },
     {
       "name": "atlas_pvpdefeat",
@@ -823,7 +823,7 @@
       "size": 129163,
       "hash": "7564d2c7a9e88a12d3083be512651fc5",
       "sha256": "df3b7714b182b1632f9703813d721bec84bb9277fca8fb144d1650ccf81b4733",
-      "manifestSha256": "d216e09bc9a8fb2bbfe1dda6b3df767be076af9f8a7359f75746fb249383e729"
+      "manifestSha256": "f44058b4f045966f8fdcfd479e8d7a14630c2becd4f49521f0284f8f686f1c4b"
     },
     {
       "name": "ui_pvp_duelhud",
@@ -924,6 +924,6 @@
       "manifestSha256": "6975ea356d3a258dcf00ba899ac498d287523b5b1e9dccb0334622e02003e813"
     }
   ],
-  "revGameResourceInput": "6cc10fc085802433359da9c7eaaeeb1e6e8b546bf667b3e6cba4b357d8bb8734",
-  "revGameGeneratedSha256": "3dc35496048289aa0d11ffbde23825010ca3d42b5d19bd987fc5a35fb857a5d9"
+  "revGameResourceInput": "f401e5afc209b9f9d49a8050848e135e79d168952c5fe7886f9511b9b8481a90",
+  "revGameGeneratedSha256": "286eeee1bb59fc75f8526e26faf224af37120d6b9e89e28ac4d53e2913e545cc"
 }
