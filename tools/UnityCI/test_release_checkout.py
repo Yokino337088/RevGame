@@ -46,7 +46,8 @@ INPUTS = {
                                     "tools/UnityCI/publish_bundle.sh"],
     # 编译检查在完整工程内注入导入探针和出包入口，再核对首场景。
     ("gameci-personal-smoke", "import"): [
-        f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectVersion.txt",
+        # ProjectVersion.txt 由工作流写入，检出时需要的是原始工程设置。
+        f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectSettings.asset",
         f"{PROJECT}/Assets/Scenes/StartScene.unity", f"{PROJECT}/Assets/Scenes/StartScene.unity.meta",
         "tools/UnityCI/RevGameGameCiImportProbe.cs", "tools/UnityCI/RevGameGameCiRelease.cs",
         "tools/UnityCI/gameci_release.py", "tools/UnityCI/release.py"],
