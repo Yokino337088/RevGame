@@ -11,6 +11,8 @@ namespace RevGame.Pvp
     {
         // 对端已确认支持当前决斗指纹。旧客户端仍可围棋对弈。
         private bool _duelPeerCompatible;
+        // 对端声明的开发资格独立于正式决斗协议。
+        private bool _lanPeerAllowsTest;
         // 只有本机人机宿主或 LAN 黑方持有的封帧器。服务器模式由远端持有。
         private DuelAuthority _duelAuthority;
         // 本端显示副本，按收到的权威整帧重放并生成快照。
@@ -316,7 +318,7 @@ namespace RevGame.Pvp
         }
 
         // 测试按钮只在开发客户端编译。正式 LAN 客端也据此拒绝测试启动通知。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (REV_AUTOMATION && !UNITY_WEBGL)
         private const bool DuelTestEnabled = true;
 #else
         private const bool DuelTestEnabled = false;
@@ -324,6 +326,7 @@ namespace RevGame.Pvp
 
         // 测试跳过劣势门槛，仍需要已入局、有效座位、同步完成且双方协议兼容。
         internal bool CanTestDuel => DuelTestEnabled && Mode != PvpConnectionMode.Local && CanAct &&
+            (Mode != PvpConnectionMode.Lan || _lanPeerAllowsTest) &&
             _duelPeerCompatible && (MySide == GoSide.Black || MySide == GoSide.White) && Core.Phase == GoPhase.Playing;
 
         /// <summary>经共享规则与连接门禁提交强制决斗意图，权威席位批准后两端同时进入原选角流程。</summary>
@@ -376,8 +379,13 @@ namespace RevGame.Pvp
                 }
                 if (notifyPeer)
                 {
-                    SendLan(new PvpLanMessage { type = "duel-start", name = id, rules = Core.StateHash.ToString(),
-                        duelRequest = DuelRequestFor(operation) });
+                    // 发包失败时撤回本地决斗，避免只有宿主进入选角。
+                    if (!SendLan(new PvpLanMessage { type = "duel-start", name = id, rules = Core.StateHash.ToString(),
+                        duelRequest = DuelRequestFor(operation) }))
+                    {
+                        ResetDuel();
+                        return false;
+                    }
                 }
                 return true;
             }
@@ -1064,6 +1072,11 @@ namespace RevGame.Pvp
             if (!string.IsNullOrEmpty(reply.error))
             {
                 Status = reply.error;
+                // 正式服务器可能拒绝测试操作，棋盘仍可交互时要把回执交给玩家。
+                if (Core != null && DuelId.Length == 0)
+                {
+                    NotifyBoard("决斗未开始：" + reply.error);
+                }
                 Revision++;
                 return;
             }
@@ -1277,15 +1290,30 @@ namespace RevGame.Pvp
                         if ((operation == DuelAuthority.TestChallenge && CanTestDuel) ||
                             (operation == DuelAuthority.Challenge && DuelEligibility.CanChallenge(Core, GoSide.White)))
                         {
-                            OpenOwnedDuel(true, operation);
+                            if (OpenOwnedDuel(true, operation))
+                            {
+                                return true;
+                            }
                         }
+                    }
+                    // 白方请求在传输期间可能遇到落子或同步，明确回执避免按钮看似失效。
+                    if (MySide == GoSide.Black && DuelId.Length == 0 && message.duelRequest?.operation == DuelAuthority.TestChallenge)
+                    {
+                        SendLan(new PvpLanMessage { type = "duel-test-rejected" });
+                    }
+                    return true;
+                case "duel-test-rejected":
+                    if (MySide == GoSide.White && Core != null && DuelId.Length == 0 && _lanPeerAllowsTest)
+                    {
+                        NotifyBoard("对方未能启动决斗，请等棋盘同步后重试");
+                        Revision++;
                     }
                     return true;
                 case "duel-start":
                     if (MySide == GoSide.White && Core != null && message.rules == Core.StateHash.ToString() &&
                         message.duelRequest?.fingerprint == DuelAuthority.NetworkFingerprint &&
                         (message.duelRequest.operation == DuelAuthority.Challenge ||
-                         (DuelTestEnabled && message.duelRequest.operation == DuelAuthority.TestChallenge)))
+                         (DuelTestEnabled && _lanPeerAllowsTest && message.duelRequest.operation == DuelAuthority.TestChallenge)))
                     {
                         ActivateDuel(message.name);
                     }
@@ -1353,6 +1381,7 @@ namespace RevGame.Pvp
             _duelAuthority = null;
             _duelPipe = null;
             _duelPeerCompatible = false;
+            _lanPeerAllowsTest = false;
             DuelId = "";
             DuelError = "";
             _duelSceneReady = false;

@@ -88,6 +88,8 @@ namespace RevGame.Pvp
                 _themePicker = new PvpThemePicker(transform, themeSheet, ink => _board?.SwitchTheme(ink));
                 _themePicker.Launcher.SetActive(false);
             }
+            // 复用原按钮底板，联机托管的机器人标识由面板持有。
+            AgentLibraryUI.MenuNode(_agent.transform, "aiBadge", -122, 4, 56, 56).gameObject.AddComponent<PvpRobotBadge>().raycastTarget = false;
             BindAnalysisHud();
             BindTutorialHud();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -163,7 +165,12 @@ namespace RevGame.Pvp
         // 面板转发测试动作，只有权威回执才能触发换场。
         private void TestDuelFromPanel()
         {
-            Service.TestDuel();
+            if (!Service.TestDuel())
+            {
+                PopToast(Service.DuelError.Length == 0 ? "决斗请求未发出，请检查连接后重试" : Service.DuelError);
+                return;
+            }
+            PopToast("正在请求决斗…");
         }
 #endif
 
@@ -505,7 +512,7 @@ namespace RevGame.Pvp
             PvpService.PvpRoomSnapshot room = service.RoomSnapshot;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             _presentedRoom = room;
-            Show(_duelTestButton.gameObject, !DesktopOnline && !IsModalOpen && !ChatCoversControls && service.CanTestDuel);
+            Show(_duelTestButton.gameObject, !IsModalOpen && !ChatCoversControls && service.CanTestDuel);
 #endif
             _roomBinding?.Refresh();
             bool hasGame = room.HasGame;
@@ -515,8 +522,8 @@ namespace RevGame.Pvp
             bool scoring = room.Phase == GoPhase.Scoring;
             bool finished = room.Phase == GoPhase.Finished;
             bool localGame = service.Mode == PvpConnectionMode.Local;
-            Show(_agent.gameObject, !DesktopOnline && !ChatCoversControls && (!localGame || service.ModelMatch && !finished));
-            Show(transform.Find("controls/agentSettings").gameObject, !DesktopOnline && !ChatCoversControls && !service.ModelMatch && !service.AgentSettings.Ready);
+            Show(_agent.gameObject, !ChatCoversControls && (!localGame || service.ModelMatch && !finished));
+            Show(transform.Find("controls/agentSettings").gameObject, !ChatCoversControls && !service.ModelMatch && !service.AgentSettings.Ready);
             RefreshModelPicker();
             _agent.interactable = room.Allows(PvpRoomAction.Agent);
             Set(_agentLabel, room.AgentLabel);
@@ -539,11 +546,13 @@ namespace RevGame.Pvp
             if (hasGame)
             {
                 var turn = service.DisplayCore.Turn;
-                _leftSeat.Paint(DesktopOnline ? (service.MySide == GoSide.Black ? "我" : "对手") : room.BlackName, room.BlackText, !finished && turn == GoSide.Black);
-                _rightSeat.Paint(DesktopOnline ? (service.MySide == GoSide.White ? "我" : "对手") : room.WhiteName, room.WhiteText, !finished && turn == GoSide.White);
+                _leftSeat.Paint(!localGame ? (service.MySide == GoSide.Black ? "我" : "对手") : room.BlackName, room.BlackText, !finished && turn == GoSide.Black);
+                _rightSeat.Paint(!localGame ? (service.MySide == GoSide.White ? "我" : "对手") : room.WhiteName, room.WhiteText, !finished && turn == GoSide.White);
             }
             Alternate(_toggleHints, !service.HintsVisible);
-            Alternate(_agent, service.AgentControlsHumanSeat);
+            Show(_agent.transform.Find("aiBadge").gameObject, !localGame && !service.AgentControlsHumanSeat);
+            Show(_agent.transform.Find("glyph").gameObject, localGame && !service.AgentControlsHumanSeat);
+            Show(_agent.transform.Find("alternate").gameObject, service.AgentControlsHumanSeat);
             Alternate(_hint, !_hint.interactable);
             _resign.interactable = room.Allows(PvpRoomAction.Resign);
             _hint.interactable = room.Allows(PvpRoomAction.Hint);
@@ -579,6 +588,9 @@ namespace RevGame.Pvp
                 ["blackTitle"] = _black.text.Split('\n')[0],
                 ["whiteTitle"] = _white.text.Split('\n')[0],
                 ["turn"] = _turn.text,
+                ["aiVisible"] = _agent.gameObject.activeInHierarchy,
+                ["aiLabel"] = _agentLabel.text,
+                ["duelTestVisible"] = _duelTestButton.gameObject.activeInHierarchy,
                 ["pass"] = BattleReady && _pass.gameObject.activeInHierarchy && _pass.IsInteractable(),
                 ["resign"] = BattleReady && _resign.gameObject.activeInHierarchy && _resign.IsInteractable(),
                 ["reconnect"] = BattleReady && _reconnect.gameObject.activeInHierarchy && _reconnect.IsInteractable(),

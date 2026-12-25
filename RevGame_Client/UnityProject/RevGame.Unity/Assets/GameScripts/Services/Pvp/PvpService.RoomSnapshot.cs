@@ -269,7 +269,7 @@ namespace RevGame.Pvp
                 MatchLabel = service.Queued ? "取消匹配" : "开始匹配";
                 ModeLabel = service.Config?.rookie != false ? "新手场 · 二次确认落子" : "进阶场 · 直接落子";
                 HintLabel = service.HintPending ? "鸦鸦思考中" : Phase == GoPhase.Expanding ? "扩张建议" : "落子建议";
-                AgentLabel = service.ModelMatch ? (service.ModelPaused ? "继续对战" : "暂停对战") : service.AgentControlsHumanSeat ? "停止托管" : "Agent托管";
+                AgentLabel = service.ModelMatch ? (service.ModelPaused ? "继续对战" : "暂停对战") : service.AgentControlsHumanSeat ? "停止托管" : "AI托管";
                 ShowReconnect = online && (HasGame || MissingCriticalState) && (!service.Connected || MissingCriticalState);
 
                 string manual = block.Length != 0 ? block : service.AgentControlsHumanSeat ? "agent_controlled" : string.Empty;

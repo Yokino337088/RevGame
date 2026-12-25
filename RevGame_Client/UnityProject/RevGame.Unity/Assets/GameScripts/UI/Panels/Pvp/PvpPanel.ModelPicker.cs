@@ -245,30 +245,27 @@ namespace RevGame.Pvp
                 }
             }
             string caption = side == GoSide.Black ? "黑方下一手生效" : "白方下一手生效";
-            if (Service.Mode != PvpConnectionMode.Local && !Service.AgentControlsHumanSeat)
-            {
-                caption = "选择后点击托管生效";
-            }
-            // 桌面端将托管入口与本局选择放在一起，手机继续使用左侧按钮。
-            bool compact = online && DesktopBoard;
-            _applyModel = PictureButton(_drawer, compact ? "MatchChatPickerApply" : "MatchApply", "apply", compact ? 71 : 0, online ? -290 : -362, ApplyModel);
-            if (compact)
+            // 所有联机端共用相同的双按钮抽屉。
+            _applyModel = PictureButton(_drawer, online ? "MatchChatPickerApply" : "MatchApply", "apply", online ? 71 : 0, online ? -290 : -362, ApplyModel);
+            if (online)
             {
                 ((RectTransform)_applyModel.transform).sizeDelta = new Vector2(244, 80);
                 // 并排按钮共用二倍图，短按钮仅缩短中段，使可见上沿和阴影底沿也完全齐平。
                 var agent = PictureButton(_drawer, "MatchChatPickerApply", "agentToggle", -129, -290, ToggleFromPicker);
                 ((RectTransform)agent.transform).sizeDelta = new Vector2(132, 80);
                 agent.gameObject.AddComponent<PvpRoundedSprite>();
-                Label(agent.transform, font, Service.AgentControlsHumanSeat ? "停止托管" : "开启托管", 0, 3, 112, 24, true, Paper);
+                Label(agent.transform, font, Service.AgentControlsHumanSeat ? "停止托管" : "AI托管", 0, 3, 112, 24, true, Paper);
                 agent.interactable = _agent.interactable;
             }
-            string action = compact ? "仅本局切换" : online && Service.AgentControlsHumanSeat ? "仅本局切换 · 下一手生效" : "仅本局切换 · " + caption;
-            Label(_applyModel.transform, font, action, 0, 4, compact ? 226 : 340, 24, true, Paper);
+            string action = online ? "仅本局切换" : "仅本局切换 · " + caption;
+            Label(_applyModel.transform, font, action, 0, 4, online ? 226 : 340, 24, true, Paper);
             _applyModel.interactable = false;
             _modelPart = RevUIPart.Attach<PvpModelPickerPart>(this, _pickerLayer.gameObject);
             _modelPart.Present(online ? _myModel : null, () => DismissModels(false));
             if (online)
             {
+                // 让原按钮位于透明遮罩之上，触摸和鼠标都可再次点击收起。
+                _myModel.SetAsLastSibling();
                 _bubble.transform.localScale = Vector3.zero;
                 Show(_upArrow, true);
             }

@@ -41,8 +41,6 @@ namespace RevGame.Pvp
 #endif
             }
         }
-        /// <summary>桌面托管操作在本人模型抽屉中，避免占用聊天上方。</summary>
-        private bool DesktopOnline => DesktopBoard && Service.Mode != PvpConnectionMode.Local && Service.CanChat;
         /// <summary>当前房间和已绘制的消息版本。</summary>
         private int _chatRoom = -1, _painted = -1;
         /// <summary>只持有本窗口的展开动画。</summary>
@@ -115,9 +113,14 @@ namespace RevGame.Pvp
             _chatPart = RevUIPart.Attach<PvpChatPart>(this, _chatFull.gameObject);
         }
 
-        /// <summary>未配置时仍可进入原设置页。</summary>
+        /// <summary>重复点击本人模型收起抽屉，未配置时进入设置页。</summary>
         private void ChooseMine()
         {
+            if (_pickerLayer != null)
+            {
+                DismissModels(false);
+                return;
+            }
             if (!Service.AgentSettings.Ready)
             {
                 OpenAgentSettings();
@@ -193,8 +196,8 @@ namespace RevGame.Pvp
                 _chatMini.localScale = _chatFull.localScale = Vector3.one;
             }
             // 左栏常驻时依次排托管、设置、测试、挑战和消息。展开时只留返回大厅。
-            ((RectTransform)_agent.transform).anchoredPosition = new Vector2(left + 178, 310);
-            _settingsChat.anchoredPosition = new Vector2(left + 178, 201);
+            ((RectTransform)_agent.transform).anchoredPosition = new Vector2(left + 178, 337.5f);
+            _settingsChat.anchoredPosition = new Vector2(left + 178, 225);
             ((RectTransform)_duelButton.transform).anchoredPosition = new Vector2(edges.x, 362);
             Show(_chatMini.gameObject, !_expandedChat);
             if (_expandedChat && !_chatPart.IsOpened)
@@ -362,6 +365,16 @@ namespace RevGame.Pvp
                 PresentSpeech("好好想一想，这一步落在哪里呢？", _idlePortrait, 60);
                 FitSpeechBelowModel();
             }
+            else if (action == 4 && _agent.IsActive() && _agent.IsInteractable() && !IsModalOpen)
+            {
+                ToggleAgent();
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            else if (action == 5 && _duelTestButton.gameObject.activeInHierarchy && _duelTestButton.IsInteractable())
+            {
+                TestDuelFromPanel();
+            }
+#endif
             else if (action == 2)
             {
                 ChooseMine();
@@ -369,7 +382,7 @@ namespace RevGame.Pvp
             var button = _myModel.rect;
             bool aligned = _drawer != null && Mathf.Abs(_drawer.rect.width - button.width) < .01f &&
                 Mathf.Abs(_drawer.anchoredPosition.x - _myModel.anchoredPosition.x) < .01f;
-            return $"消息={Service.ChatLines.Count} 展开={_expandedChat} 模型={_myModelName.text} 抽屉={_pickerLayer != null} 按钮宽={button.width} 抽屉宽={(_drawer == null ? 0 : _drawer.rect.width)} 两边对齐={aligned} 屏幕={Screen.width}x{Screen.height}";
+            return $"托管={_agentLabel.text} 显示={_agent.gameObject.activeInHierarchy} 消息={Service.ChatLines.Count} 展开={_expandedChat} 模型={_myModelName.text} 抽屉={_pickerLayer != null} 按钮宽={button.width} 抽屉宽={(_drawer == null ? 0 : _drawer.rect.width)} 两边对齐={aligned} 屏幕={Screen.width}x{Screen.height}";
         }
     }
 }

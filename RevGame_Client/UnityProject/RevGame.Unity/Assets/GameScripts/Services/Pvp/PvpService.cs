@@ -37,6 +37,8 @@ namespace RevGame.Pvp
         public string type;
         // 围棋握手版本，决斗版本另外放在 duelRequest 的指纹。
         public string version;
+        // 只有双方都允许开发决斗时才开放测试入口，旧端缺省为关闭。
+        public bool duelTest;
         // 围棋握手的规则文本。决斗开始通知复用此槽核对开始前的棋盘指纹。
         public string rules;
         // 握手昵称、聊天正文或决斗局号，含义由 type 决定。
@@ -478,7 +480,7 @@ namespace RevGame.Pvp
         {
             MySide = isHost ? GoSide.Black : GoSide.White;
             _lanHello = false;
-            SendLan(new PvpLanMessage { type = "hello", version = ProtocolVersion, rules = Config.RulesJson, name = Nickname,
+            SendLan(new PvpLanMessage { type = "hello", duelTest = DuelTestEnabled, version = ProtocolVersion, rules = Config.RulesJson, name = Nickname,
                 duelRequest = DuelRequestFor(RevGame.Pvp.Duel.DuelAuthority.Read) });
             Status = "正在核对双方规则版本…";
         }
@@ -499,6 +501,7 @@ namespace RevGame.Pvp
                         throw new InvalidOperationException("双方版本或场次规则不一致，请使用同一版本和场次");
                     }
                     _lanHello = true;
+                    _lanPeerAllowsTest = message.duelTest;
                     _duelPeerCompatible = message.duelRequest?.fingerprint == RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint;
                     BlackName = MySide == GoSide.Black ? Nickname : CleanName(message.name);
                     WhiteName = MySide == GoSide.White ? Nickname : CleanName(message.name);

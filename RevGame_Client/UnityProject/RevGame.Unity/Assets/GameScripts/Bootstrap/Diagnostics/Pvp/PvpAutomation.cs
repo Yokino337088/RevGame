@@ -104,7 +104,7 @@ namespace RevGame.Pvp
             RevGM.Register("围棋/对战背景", "省略查询，0 神殿，1 水墨，2 打开入口，3 收起，4 打开选择", args =>
                 RevUI.Get<PvpEntryPanel>()?.ThemeControl(args.Int(0, -1)) ??
                 RevUI.Get<PvpPanel>()?.ThemeControl(args.Int(0, -1)) ?? "请先进入玩家对战");
-            RevGM.Register("围棋/聊天窗口", "0 收起，1 展开，2 打开本人模型，3 提示气泡，默认查询", args =>
+            RevGM.Register("围棋/聊天窗口", "0 收起，1 展开，2 展开或收起本人模型，3 提示气泡，4 切换AI托管，5 决斗测试，默认查询", args =>
                 RevUI.Get<PvpPanel>()?.ChatControls(args.Int(0, -1)) ?? "未打开棋盘");
             RevGM.Register("围棋/局内切换", "棋色 1黑 2白，模型配置序号，例如 围棋/局内切换 2 3", args =>
                 SwitchSeat(args.Int(0, 0), args.Int(1, 0)) ? "下次请求生效" : "无法切换，请核对棋色和配置");
