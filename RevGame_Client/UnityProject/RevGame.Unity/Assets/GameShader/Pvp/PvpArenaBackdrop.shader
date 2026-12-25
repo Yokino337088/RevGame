@@ -131,6 +131,43 @@ Shader "RevGame/Pvp/ArenaBackdrop"
                 return art;
             }
 
+            // 两滴墨落在棋盘左右，次级墨滴延后接上主墨团。距离按屏幕高度校正，保持滴形。
+            float3 WetPaper(float2 uv, float3 temple, float3 scroll)
+            {
+                float2 screen = (uv-.5)*_InkViewport.xy;
+                float aspect = 1.77778*_InkViewport.y/_InkViewport.x;
+                float2 paper = screen*float2(aspect,1);
+                float2 seed = float2(.218*aspect,.075);
+                float2 satellite = float2(.385*aspect,-.205);
+                float span = length(float2(.282*aspect,.575));
+                float mainDrop = min(length(paper-seed),length(paper+seed+float2(.015,-.036)));
+                float sideDrop = min(length(paper-satellite),length(paper+satellite-float2(.032,.047)));
+                float distance = min(mainDrop,sideDrop+.34*span)/span;
+
+                // 固定在纸面的吸水差异：大片积水推弯轮廓，细纤维把浓墨拉成分叉的毛边。
+                float2 p = paper*8;
+                float2 warp = float2(PaperNoise(p),PaperNoise(p+17.3))-.5;
+                p += warp*.98;
+                float pool = PaperNoise(p*1.9);
+                float vein = PaperNoise(p*6.2);
+                float fiber = PaperNoise(p*float2(19,41));
+                float variation = dot(warp,float2(.112,.085))+.126*(pool-.5)+.061*(vein-.5)+.022*(fiber-.5);
+                float progress = _InkWave.x;
+                float radius = progress*(1.57-.32*progress)-.07;
+                float wet = radius-distance+variation*smoothstep(0,.13,distance);
+                float reveal = smoothstep(-.038,.038,wet);
+                float3 scene = lerp(temple,scroll,lerp(1-_InkWave.y,_InkWave.y,reveal));
+
+                // 外侧先出现半透明水痕，随后墨粒在干湿交界沉积，内侧余墨慢慢退淡。
+                float wash = smoothstep(-.128,-.018,wet)*(1-smoothstep(.012,.185,wet));
+                float stain = 1-smoothstep(.002,.018+.056*pool,abs(wet+.012));
+                float fringe = 1-smoothstep(.001,.011,abs(wet+.045+.013*vein));
+                float pigment = saturate(.29*wash+.64*stain+.26*fringe)*(.56+.36*vein+.22*fiber);
+                float3 ink = lerp(float3(.008,.017,.019),float3(.088,.145,.127),pool*vein);
+                float fade = smoothstep(0,.075,progress)*(1-smoothstep(.89,1,progress));
+                return lerp(scene,ink,saturate(pigment)*fade);
+            }
+
             // 常态只读当前原画。神殿沿用原来的柱廊光束和火星。
             half4 ArenaArt(float2 uv)
             {
@@ -144,14 +181,7 @@ Shader "RevGame/Pvp/ArenaBackdrop"
                 {
                     return temple;
                 }
-                // 从棋盘两侧同时向远角铺展，按视口归一化，超宽屏也能看见整条墨缘。
-                float2 offset = (uv-.5)*_InkViewport.xy;
-                // 对齐九圈棋格。左右边缘约在第七圈，最远角在第九圈，窄屏和宽屏共用相同尾帧。
-                float2 outside = max(abs(offset)-float2(.20,.30),0);
-                float front = length(outside)*24;
-                // 大尺度洇染打散等距线，卷边仍在最后一圈内收净。
-                front *= .92 + .16*PaperNoise(uv*float2(12,7));
-                temple.rgb = InkReveal(temple.rgb,ScrollArt(uv).rgb,uv*float2(16,9),front);
+                temple.rgb = WetPaper(uv, temple.rgb, ScrollArt(uv).rgb);
                 return temple;
             }
 
