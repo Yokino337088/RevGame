@@ -1,6 +1,6 @@
 // 复用真实 Pages 转换器，验证正式首页和测试入口继续共享同一套发布文件。
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,6 +8,89 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import vm from "node:vm";
+import { PagesBudget } from "./quota/worker.mjs";
+
+// 用内存替身检查月度边界，不连接正式计数器。
+test("预扣不越过月度额度，达到阈值时停止新会话", async () =>
+{
+    let used = 69999999990;
+    const budget = new PagesBudget({ storage: { sql: {
+        exec(query, bytes)
+        {
+            if (query.startsWith("UPDATE"))
+            {
+                used += bytes;
+            }
+            return { one: () => ({ used }) };
+        }
+    } } });
+    budget.files = new Map([["large", 11], ["exact", 10]]);
+    assert.equal((await budget.fetch(new Request("https://internal/?sha=large"))).status, 429);
+    assert.equal(used, 69999999990);
+    assert.equal((await budget.fetch(new Request("https://internal/?sha=exact"))).status, 200);
+    assert.equal((await budget.fetch(new Request("https://internal/"))).status, 429);
+});
+
+// 模拟两个不同版号下的同一 AB，验证缓存命中不发许可请求、不下载文件。
+test("相同包跨目录版号复用，缺包超额时拦截", async () =>
+{
+    const source = readFileSync(new URL("./pages-cache.js", import.meta.url), "utf8");
+    const scope = "https://example.org/RevGame/";
+    const sha = createHash("sha256").update("asset").digest("hex");
+    const stored = new Map();
+    const requests = [];
+    const events = {};
+    // 缓存只提供资源接口，不提供任何访问玩家存档的能力。
+    const cache = {
+        async match(key) { return stored.get(key)?.clone(); },
+        async put(key, value) { stored.set(key, value); }
+    };
+    const files = ["first", "next", "changed"].map(name => ({
+        path: "StreamingAssets/" + name + "/WebGL/example", sha: name === "changed" ? "0".repeat(64) : sha
+    }));
+    vm.runInNewContext(source, {
+        files, URL, Response, crypto: webcrypto, AbortSignal, endpoint: "https://budget.example.org",
+        self: { registration: { scope }, addEventListener(type, fn) { events[type] = fn; } },
+        caches: { open: async () => cache },
+        async fetch(request)
+        {
+            requests.push(request);
+            if (typeof request === "string")
+            {
+                return request.endsWith(sha) ? Response.json({ allowed: true }) : new Response("", { status: 429 });
+            }
+            return new Response("asset");
+        }
+    });
+    // 先完成首次加载，再换版读取相同摘要。
+    function load(file)
+    {
+        let result;
+        events.fetch({ request: new Request(scope + file.path), respondWith(value) { result = value; } });
+        return result;
+    }
+    assert.equal(await (await load(files[0])).text(), "asset");
+    assert.equal(await (await load(files[1])).text(), "asset");
+    assert.equal(requests.length, 2);
+    assert.equal((await load(files[2])).status, 429);
+    assert.equal(requests.length, 3);
+});
+
+// 达到额度时连 Loader 都不能启动，避免在提示玩家之前下载引擎。
+test("超额时直接显示完整版入口", async () =>
+{
+    const panel = { parentElement: { hidden: true }, querySelector: () => ({}) };
+    let loaded = false;
+    const entry = readFileSync(new URL("./pages-entry.js", import.meta.url), "utf8");
+    await vm.runInNewContext(entry + "\nstartPages({}, 'https://budget.example.org', 'test', []);", {
+        location: { origin: "https://yokino337088.github.io" }, AbortSignal,
+        document: { querySelector: () => panel, body: { append() { loaded = true; } } },
+        fetch: async () => new Response("", { status: 429 })
+    });
+    assert.equal(loaded, false);
+    assert.equal(panel.parentElement.hidden, false);
+    assert.match(panel.innerHTML, /RevGame\/releases/);
+});
 
 /** 准备最小 WebGL 成品，引擎文件和 AB 不含项目资源。 */
 function setup(context) {
@@ -34,6 +117,7 @@ const buildUrl = "Build/";
 const streamingAssetsUrl = "StreamingAssets";
 const config = {dataUrl: buildUrl + "Game.data", frameworkUrl: buildUrl + "Game.framework.js", codeUrl: buildUrl + "Game.wasm"};
 loader.src = buildUrl + "Game.loader.js";
+document.body.append(loader);
 </script>`);
     return { source, site: join(root, "site") };
 }
@@ -44,6 +128,18 @@ test("同一份正式构建生成独立测试页，两个入口使用相同文�
     const reply = spawnSync(process.execPath, [converter, source, site], { encoding: "utf8" });
     assert.equal(reply.status, 0, reply.stderr);
     const player = readFileSync(join(site, "index.html"), "utf8");
+    // 入口和控制器共用版本，四份引擎文件、平台主包和单个样例 AB 都需登记。
+    const files = JSON.parse(readFileSync(join(site, "rev-files.json"), "utf8"));
+    assert.equal(files.length, 6);
+    for (const file of files)
+    {
+        const bytes = readFileSync(join(site, file.path.split("?")[0]));
+        assert.equal(file.size, bytes.length);
+        assert.equal(file.sha, createHash("sha256").update(bytes).digest("hex"));
+    }
+    const worker = readFileSync(join(site, "rev-cache.js"), "utf8");
+    assert.ok(player.includes(worker.match(/version = "([a-f0-9]{64})"/)[1]));
+    new vm.Script(worker);
     const testPage = readFileSync(join(site, "automation", "index.html"), "utf8");
     assert.match(player, /content="available"/);
     assert.doesNotMatch(player, /<base href=/);

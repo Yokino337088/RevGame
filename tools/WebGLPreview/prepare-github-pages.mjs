@@ -165,8 +165,34 @@ function preparePages(source, destination)
 
     // 浏览器通过相对路径从仓库子路径取包。文件协议入口改为跳转说明。
     const guide = /(<div id="file-guide" hidden>\s*<div class="panel">\s*<h1>[^<]*<\/h1>)[\s\S]*?(\s*<\/div>)/;
-    const landing = site.replace(streamingReference, `const streamingAssetsUrl = "StreamingAssets/${packageVersion}";`)
+    let landing = site.replace(streamingReference, `const streamingAssetsUrl = "StreamingAssets/${packageVersion}";`)
         .replace(guide, `$1\n        <p>请通过 GitHub Pages 打开游戏。 <a href="${pagesUrl}">在线试玩</a></p>$2`);
+    // 同一份清单驱动浏览器内容缓存和云端预扣，摘要沿用已验证的发布文件。
+    const endpoint = "https://revgame-quota-yokino.pages.dev";
+    const files = [];
+    for (const [name, bytes] of outputs)
+    {
+        const sha = createHash("sha256").update(bytes).digest("hex");
+        files.push({ path: "Build/" + name + "?v=" + sha.slice(0, 16), sha, size: bytes.length });
+    }
+    for (const { name, sha256 } of [{ name: "WebGL", sha256: manifest.mainSha256 }, ...manifest.bundles])
+    {
+        files.push({ path: `StreamingAssets/${packageVersion}/WebGL/${name}`, sha: sha256,
+            size: lstatSync(join(streaming, name)).size });
+    }
+    const catalog = JSON.stringify(files);
+    const worker = readFileSync(new URL("./pages-cache.js", import.meta.url), "utf8");
+    const entry = readFileSync(new URL("./pages-entry.js", import.meta.url), "utf8");
+    const version = createHash("sha256").update(catalog).update(worker).update(endpoint).digest("hex");
+    writeFileSync(join(target, "rev-files.json"), catalog);
+    writeFileSync(join(target, "rev-cache.js"),
+        `const endpoint = "${endpoint}", version = "${version}", files = ${catalog};\n${worker}`);
+    const start = "document.body.append(loader);";
+    if (landing.split(start).length !== 2)
+    {
+        throw new Error("Unity 启动位置发生变化，拒绝发布未经流量检查的页面。");
+    }
+    landing = landing.replace(start, () => `${entry}\nstartPages(loader, "${endpoint}", "${version}", ${catalog});`);
     writeFileSync(join(target, "index.html"), landing);
     if (landing.includes(automationMarker))
     {
