@@ -4,6 +4,11 @@
   "compatibility_date": "2026-05-01",
   "workers_dev": true,
   "preview_urls": false,
+  "ratelimits": [
+    { "name": "BURST", "namespace_id": "7101", "simple": { "limit": 480, "period": 10 } },
+    { "name": "REPEATS", "namespace_id": "7102", "simple": { "limit": 40, "period": 60 } },
+    { "name": "LOOKUPS", "namespace_id": "7103", "simple": { "limit": 120, "period": 60 } }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "QUOTA", "class_name": "PagesBudget" }]
   },

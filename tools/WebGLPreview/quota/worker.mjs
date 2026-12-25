@@ -2,6 +2,38 @@
 const site = "https://yokino337088.github.io";
 const limit = 70_000_000_000;
 const raw = "https://raw.githubusercontent.com/Yokino337088/RevGame";
+// 软限速与月度耗尽分开，Lite 原有退避会读取 Retry-After，网页端等待后重试。
+function slowDown(native)
+{
+    const response = reply(native ? 429 : 503, { allowed: false, reason: "cooldown" });
+    response.headers.set("Retry-After", "3");
+    response.headers.set("Access-Control-Expose-Headers", "Retry-After");
+    return response;
+}
+
+// 每日轮换匿名键，不转发原始 IP。优先按网络挡突发，同一出口下的不同资源互不占用重复次数。
+async function sourceKey(request)
+{
+    const address = request.headers.get("CF-Connecting-IP");
+    if (!address)
+    {
+        return "";
+    }
+    const day = new Date().toISOString().slice(0, 10);
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(day + "/" + address));
+    return Array.from(new Uint8Array(hash, 0, 16), value => value.toString(16).padStart(2, "0")).join("");
+}
+
+// 仅保存活跃窗口。实例回收或淘汰时恢复为按整包预扣，绝不放宽月度硬上限。
+function remember(map, key, state)
+{
+    map.delete(key);
+    if (map.size >= 8192)
+    {
+        map.delete(map.keys().next().value);
+    }
+    map.set(key, state);
+}
 // 只允许本仓库固定提交的 PC 和 Android 内容寻址包。
 const bundlePath = /^\/lite\/([a-f0-9]{64})\/([a-f0-9]{40})\/(PC|Android)\/bundles\/([a-f0-9]{64})\.ab$/;
 
@@ -35,6 +67,10 @@ export class PagesBudget
     constructor(ctx)
     {
         this.catalogs = new Map();
+        // 仅在加载未缓存清单时限制不同版本的探测，正常多包并发共用同一个 Promise。
+        this.lookups = new Map();
+        this.visits = new Map();
+        this.transfers = new Map();
         this.sql = ctx.storage.sql;
         this.sql.exec("CREATE TABLE IF NOT EXISTS budget (id INTEGER PRIMARY KEY, used INTEGER NOT NULL)");
         this.sql.exec("INSERT OR IGNORE INTO budget VALUES (1, 0)");
@@ -52,10 +88,24 @@ export class PagesBudget
         {
             const [, version, commit, platform, hash] = file;
             const base = raw + "/" + commit + "/" + platform;
+            const address = base + "/manifests/" + version + ".json";
+            const network = request.headers.get("X-Rev-Source");
+            if (network && !this.catalogs.has(address))
+            {
+                const time = Date.now();
+                const window = this.lookups.get(network);
+                const lookup = window && time < window.end ? window : { count: 0, end: time + 60000 };
+                if (lookup.count >= 12)
+                {
+                    return slowDown(true);
+                }
+                lookup.count++;
+                remember(this.lookups, network, lookup);
+            }
             let catalog;
             try
             {
-                catalog = await this.nativeFiles(base + "/manifests/" + version + ".json", version);
+                catalog = await this.nativeFiles(address, version);
             }
             catch (error)
             {
@@ -67,7 +117,7 @@ export class PagesBudget
             {
                 return redirectOrStop(410, null, "unknown-bundle");
             }
-            // Raw 有可能忽略 Range 并返回整包，续传同样按完整文件保守预扣。
+            // 新申请按整包计费。已获准的同文件断点在下面检查是否仍处于接续窗口。
             destination = base + "/bundles/" + hash + ".ab";
         }
         else if (digest)
@@ -84,6 +134,34 @@ export class PagesBudget
                 return reply(409, { allowed: false });
             }
         }
+        // 清单读取之后直到写入完成不再 await，避免并发请求重复消耗同一笔额度。
+        const now = Date.now();
+        const source = request.headers.get("X-Rev-Source");
+        const hash = file ? file[4] : digest;
+        const key = source + "/" + hash;
+        const previous = this.transfers.get(key);
+        const recent = previous && now < previous.until;
+        const range = /^bytes=(\d+)-$/.exec(request.headers.get("Range") || "");
+        const offset = range ? Number(range[1]) : 0;
+        // 只有已预扣的同一包、有效且前进的断点能沿用许可，不能靠首次伪造 Range 少交预算。
+        const resume = file && recent && offset > previous.offset && offset < bytes && previous.resumes < 16;
+        if (source && bytes && !resume)
+        {
+            // 大量不同包的首次请求不扣重复预算。同一出口可连续重复下载约八份完整网页。
+            const state = this.visits.get(source) || { credit: 2000000000, at: now };
+            const credit = Math.min(2000000000, state.credit + Math.max(0, now - state.at) * 2000);
+            if (recent && (credit < bytes || previous.tokens + (now - previous.at) / 10000 < 1))
+            {
+                return slowDown(Boolean(file));
+            }
+            remember(this.visits, source, { credit: recent ? credit - bytes : credit, at: now });
+        }
+        if (resume)
+        {
+            previous.offset = offset;
+            previous.resumes++;
+            return redirectOrStop(307, destination);
+        }
         const { used } = this.sql.exec("SELECT used FROM budget WHERE id=1").one();
         if (used >= limit || used + bytes > limit)
         {
@@ -92,8 +170,17 @@ export class PagesBudget
         if (bytes > 0)
         {
             this.sql.exec("UPDATE budget SET used=used+? WHERE id=1", bytes);
+            if (source)
+            {
+                // 允许共享网络下多台设备和正常重连，持续重复申请时每十秒恢复一次。
+                const tokens = recent ? Math.min(20, previous.tokens + (now - previous.at) / 10000) : 20;
+                remember(this.transfers, key, { tokens: tokens - 1, at: now, until: now + 900000,
+                    offset: offset < bytes ? offset : 0, resumes: 0 });
+            }
         }
-        return file ? redirectOrStop(307, destination) : reply(200, { allowed: true, used: used + bytes, limit });
+        return file ? redirectOrStop(307, destination) : reply(200, {
+            allowed: true, used: used + bytes, limit, rateProtected: Boolean(source)
+        });
     }
 
     // 按不可变地址合并同版并发读取，限制驻留版本，失败后允许重试。
@@ -175,6 +262,29 @@ export default {
     {
         const url = new URL(request.url);
         const month = new Date().toISOString().slice(0, 7);
+        const source = await sourceKey(request);
+        const nativePath = url.pathname.startsWith("/lite/");
+        const file = bundlePath.exec(url.pathname);
+        const sha = file ? file[4] : url.searchParams.get("sha");
+        const headers = new Headers();
+        if (source)
+        {
+            headers.set("X-Rev-Source", source);
+            const prefix = (nativePath ? "lite/" : "web/") + source;
+            const range = request.headers.get("Range");
+            if (file && range && /^bytes=\d{1,12}-$/.test(range))
+            {
+                headers.set("Range", range);
+            }
+            // 分开计数续传和从头下载；不允许随机参数、切换提交或更改大小绕过同一文件限速。
+            const repeated = (file || url.pathname === "/reserve") && sha && /^[a-f0-9]{64}$/.test(sha);
+            const limiter = repeated ? env.REPEATS : env.LOOKUPS;
+            const key = repeated ? prefix + "/" + sha + (headers.has("Range") ? "/resume" : "") : prefix;
+            if (!(await env.BURST.limit({ key: prefix })).success || !(await limiter.limit({ key })).success)
+            {
+                return slowDown(nativePath);
+            }
+        }
         if (request.method === "GET" && url.pathname.startsWith("/lite/"))
         {
             // 编辑器预览要求清单与分包根地址同源，清单仍由项目公钥验证。
@@ -190,7 +300,7 @@ export default {
             try
             {
                 const native = env.QUOTA.get(env.QUOTA.idFromName("lite-" + month));
-                return await native.fetch("https://internal" + url.pathname, { redirect: "manual" });
+                return await native.fetch("https://internal" + url.pathname, { redirect: "manual", headers });
             }
             catch
             {
@@ -205,6 +315,6 @@ export default {
             return reply(400, { allowed: false });
         }
         const budget = env.QUOTA.get(env.QUOTA.idFromName(month));
-        return budget.fetch("https://internal/?sha=" + digest);
+        return budget.fetch("https://internal/?sha=" + digest, { headers });
     }
 };

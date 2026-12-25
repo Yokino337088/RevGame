@@ -81,7 +81,17 @@ async function startPages(loader, endpoint, version, files)
     try
     {
         // 额度耗尽时不注册新控制器，不请求 Loader、Wasm 或首屏包。
-        const check = await fetch(endpoint + "/status", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        let check;
+        for (let attempt = 0; attempt < 3; attempt++)
+        {
+            check = await fetch(endpoint + "/status", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+            const delay = Number(check.headers.get("Retry-After"));
+            if (check.status !== 503 || !(delay > 0) || attempt === 2)
+            {
+                break;
+            }
+            await new Promise(resolve => setTimeout(resolve, Math.min(delay, 10) * 1000));
+        }
         if (!check.ok || !(await check.json()).allowed)
         {
             return stop(check.status);

@@ -10,6 +10,92 @@ import test from "node:test";
 import vm from "node:vm";
 import quota, { PagesBudget } from "./quota/worker.mjs";
 
+// 使用同一常驻对象模拟同出口玩家，避免只验证每次新建对象的冷路径。
+test("完整网页可一次申请全部文件，重复刷同一资源不再扣款", async () =>
+{
+    let used = 0;
+    const budget = new PagesBudget({ storage: { sql: {
+        exec(query, bytes)
+        {
+            if (query.startsWith("UPDATE"))
+            {
+                used += bytes;
+            }
+            return { one: () => ({ used }) };
+        }
+    } } });
+    budget.files = new Map(Array.from({ length: 130 }, (_, index) => [String(index), 1000]));
+    // 首次完整加载与多个同网玩家的常规申请均允许。
+    function permit(index, source = "shared")
+    {
+        return budget.fetch(new Request("https://internal/?sha=" + index, { headers: { "X-Rev-Source": source } }));
+    }
+    for (let index = 0; index < 130; index++)
+    {
+        assert.equal((await permit(index)).status, 200);
+    }
+    for (let index = 1; index < 20; index++)
+    {
+        assert.equal((await permit(0)).status, 200);
+    }
+    const limited = await permit(0);
+    assert.equal(limited.status, 503);
+    assert.equal(limited.headers.get("Retry-After"), "3");
+    assert.equal(used, 149000);
+    assert.equal((await permit(1)).status, 200);
+    assert.equal((await permit(0, "another")).status, 200);
+});
+
+// 从公网入口一路传递断点和匿名来源，重复请求不会破坏已预扣文件的继续下载。
+test("Lite 首次 Range 要扣款，前进断点沿用许可，短时限速后仍能续传", async () =>
+{
+    let used = 0;
+    const sha = "e".repeat(64);
+    const url = "https://example.org/lite/" + "a".repeat(64) + "/" + "c".repeat(40) + "/PC/bundles/" + sha + ".ab";
+    const budget = new PagesBudget({ storage: { sql: {
+        exec(query, bytes)
+        {
+            if (query.startsWith("UPDATE"))
+            {
+                used += bytes;
+            }
+            return { one: () => ({ used }) };
+        }
+    } } });
+    // 只替代外部清单读取，保留同版 Promise 合并和版本探测限制。
+    budget.readNative = async () => new Map([[sha, 5000]]);
+    const pass = { limit: async () => ({ success: true }) };
+    const env = { BURST: pass, REPEATS: pass, QUOTA: {
+        idFromName: name => name,
+        get: () => ({ fetch: (address, options) => budget.fetch(new Request(address, options)) })
+    } };
+    // 仅使用文档保留地址，无真实网络请求。
+    function send(offset)
+    {
+        const headers = { "CF-Connecting-IP": "192.0.2.1", Range: "bytes=" + offset + "-" };
+        return quota.fetch(new Request(url, { headers }), env);
+    }
+    assert.equal((await send(100)).status, 307);
+    assert.equal(used, 5000);
+    assert.equal((await send(300)).status, 307);
+    assert.equal(used, 5000);
+    for (let index = 1; index < 20; index++)
+    {
+        assert.equal((await send(300)).status, 307);
+    }
+    const refused = await send(300);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.headers.get("Location"), null);
+    assert.equal(refused.headers.get("Retry-After"), "3");
+    assert.equal((await send(900)).status, 307);
+    assert.equal(used, 100000);
+    env.BURST = { limit: async () => ({ success: false }) };
+    assert.equal((await send(1500)).status, 429);
+    env.BURST = pass;
+    assert.equal((await send(1500)).status, 307);
+    assert.equal(used, 100000);
+});
+
 // 两个平台共用分包计数，网页计数独立。拒绝请求不能返回原件地址。
 test("Lite 跨平台预算、续传、内置包和网页隔离", async () =>
 {
@@ -127,6 +213,34 @@ test("相同包跨目录版号复用，缺包超额时拦截", async () =>
     assert.equal(requests.length, 2);
     assert.equal((await load(files[2])).status, 429);
     assert.equal(requests.length, 3);
+});
+
+// 模拟短时限速与恢复，使用虚拟定时器，不对公网接口发请求。
+test("网页短时限速自动重试，月度不足不再申请", async () =>
+{
+    const script = readFileSync(new URL("./pages-cache.js", import.meta.url), "utf8");
+    let calls = 0;
+    const delays = [];
+    const context = vm.createContext({
+        self: { registration: { scope: "https://example.org/RevGame/" }, addEventListener() {} },
+        files: [], endpoint: "https://budget.example.org", AbortSignal,
+        setTimeout(callback, delay) { delays.push(delay); callback(); },
+        async fetch()
+        {
+            calls++;
+            if (calls === 1)
+            {
+                return new Response("", { status: 503, headers: { "Retry-After": "3" } });
+            }
+            return calls === 2 ? Response.json({ allowed: true }) : new Response("", { status: 429 });
+        }
+    });
+    vm.runInContext(script, context);
+    assert.equal((await context.reserve({ sha: "first" })).status, 200);
+    assert.equal((await context.reserve({ sha: "next" })).status, 429);
+    assert.equal(calls, 3);
+    assert.equal(delays.length, 1);
+    assert.ok(delays[0] >= 3000 && delays[0] < 3300);
 });
 
 // 达到额度时连 Loader 都不能启动，避免在提示玩家之前下载引擎。

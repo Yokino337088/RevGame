@@ -28,6 +28,24 @@ function key(file)
     return root + "__rev_cache__/" + file.sha;
 }
 
+// 只重试明确的短时限速。避免额度耗尽或许可响应丢失时重复预扣。
+async function reserve(file)
+{
+    for (let attempt = 0; ; attempt++)
+    {
+        const response = await fetch(endpoint + "/reserve?sha=" + file.sha, {
+            method: "POST", cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(12000)
+        }).catch(() => null);
+        const delay = Number(response?.headers.get("Retry-After"));
+        if (response?.status !== 503 || !(delay > 0) || attempt >= 4)
+        {
+            return response;
+        }
+        // 略微错开同一时间挂起的并发文件。
+        await new Promise(resolve => setTimeout(resolve, Math.min(delay, 10) * 1000 + Math.random() * 300));
+    }
+}
+
 // 缺包才发起许可申请，拒绝时通知网页显示完整版入口。
 async function download(file, request)
 {
@@ -37,9 +55,7 @@ async function download(file, request)
     {
         return hit;
     }
-    const permit = await fetch(endpoint + "/reserve?sha=" + file.sha, {
-        method: "POST", cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(12000)
-    }).catch(() => null);
+    const permit = await reserve(file);
     if (!permit?.ok || !(await permit.json()).allowed)
     {
         return new Response("", { status: permit?.status === 429 ? 429 : 503 });
