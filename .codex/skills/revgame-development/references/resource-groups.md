@@ -1,6 +1,6 @@
 # 新增资源如何划分首包与下载组
 
-适用 RevGame 的 Windows 和 Android。项目正本在 `.codex/skills/revgame-development/references/resource-groups.md`。插件提供同名副本，在项目中优先使用工作区版本。分组名称和文件匹配规则以本次检出的 `tools/UnityCI/resource_groups.py` 为准。下面的路径从仓库根开始，C# 文件名在 `RevGame_Client/UnityProject/RevGame.Unity/Assets` 内搜索。
+适用 RevGame 的 Windows 和 Android。项目正本在 `.codex/skills/revgame-development/references/resource-groups.md`。插件提供同名副本，在项目中优先使用工作区版本。分组声明以 `tools/UnityCI/resource_ownership.json` 为准，发行脚本 `tools/UnityCI/resource_groups.py` 与 RevPolicy 共读这份规则。下面的路径从仓库根开始，C# 文件名在 `RevGame_Client/UnityProject/RevGame.Unity/Assets` 内搜索。
 
 ## 1. 开工时先填一行判断
 
@@ -30,6 +30,7 @@
 | `Pvp` | 围棋、联机、模型面板、决斗准备、擂台和回放。匹配前准备整组。大厅邀请监听用的 PvpRule 仍在核心 |
 | `Cottage` | 独立剧情、立绘、卧室、小镇和山顶等场景。大厅小屋背景保留在核心 |
 | `Memories` | 回忆书和收藏插画。名字中带章节号的收藏图按消费入口判断 |
+| `ProjectBook` | 开源书与赞助页。与回忆书共用 `ui_book_shared` 和 `atlas_uiyayamemories`，单独准备再开启 |
 | `Chapter02` 至 `Chapter06` | 每章背景、音乐、Boss 序列帧和音效。首章对应内容内置。若扩章，同步章节上限、组名生成、下载页、流程和审计 |
 
 ### 只换原资源，或往已有 AB 加文件
@@ -58,8 +59,11 @@
 
 ## 5. 验收、发布与维护
 
+- 用 `python tools/RevPolicy/check.py --ownership` 全量复核，提交前用 `--staged --ownership`。规则中的 `roots` 是组名到包名前缀，`core` 是允许内置的确切包名，`paths` 按最长路径前缀声明专属使用者，`required` 保护必须存在的组成员。`coreExceptions` 仅列确有大厅或第一章引用的共用切片，`implicitOwners` 限制原始素材由指定预制体携带。`dynamicCore` 列出仅从代码按名字读取的核心消费者和原因。若需更改，写清消费者和实际引用路径。不要仅为消除报错把未知包登记成核心。
+- REV141–142 查包名及平台依赖链；REV143–146 查源目录、图集、预制体与场景的序列化引用；REV147–149 查映射、隐式引用与必需成员。脚本使用 Unity 文本序列化引用。动态字符串、二进制资产和构建期剥离另用 `game.resources.audit`、`game.resources.validate` 与实际产物核实。
+
 - 从仓库根运行。先记录改前同版基线，资源改动按项目 `references/unity-and-assets.md` 和 `references/gameci-build-delivery.md` 在原工程用 RevCLI live 构建本机目标并检查映射、依赖、SHA-256、.meta 和发布清单。核对本平台 `catalog()` 的新增、移除、换组文件以及核心字节变化。只改组规则也要重新计算归属。业务表和逻辑路径变更要查动态读取。
-- `python -B tools/UnityCI/resource_groups.py --audit Both` 同时读取 PC 和 Android 的原件及清单，适用于两端均可核对的检出或云端合验。另一端等待回写时标明本轮本机结论和远端待验范围，遵循项目单平台交付约定。不得用旧端结果推算新端。统计内置、可选和共享去重字节，签名 APK 体积以成品为准。
+- 本机单端使用 `python -B tools/UnityCI/resource_groups.py --audit Both --platform PC`，Android 把 PC 换成 Android。`python -B tools/UnityCI/resource_groups.py --audit Both` 同时读取 PC 和 Android 的原件及清单，适用于两端均可核对的检出或云端合验。另一端等待回写时标明本轮本机结论和远端待验范围，遵循项目单平台交付约定。不得用旧端结果推算新端。统计内置、可选和共享去重字节，签名 APK 体积以成品为准。
 - 交付回归覆盖空缓存、缓存复用、断网、断点、等长损坏、校验失败、清理后重进、Full 离线和首次进入。默认由 Actions 执行。明确委托本地业务验收时，按 `tools/automation/编辑器资源下载测试.md` 使用项目 RevMCP 和 GM，例如 `资源/连接分包 PC`、`资源/下载分包 Chapter02`、`资源/下载详情`、`资源/章节预取`、`资源/清空分包`。编辑器预览能验证网络和缓存，成品挂载及内置剥离需要 Player 证据。
 - 项目代码、规则、资源和本机目标产物随同版提交到 main。自动 AB 流程 `.github/workflows/revgame-asset-bundles.yml` 合验后维护 `game-assets` 的 PC 和 Android 目录。由发布工具生成按摘要命名的文件、版本清单和签名索引，保留旧客户端固定提交，私钥只在签名环境读取。禁止直接改远端清单、覆盖历史文件或把精简交付副本写回 StreamingAssets。
 - 规则变更后，核对是否影响测试包、正式包、Both 矩阵和 Release 回执。完整包、精简包、签名目录必须能追溯到对应的源码和资源版本。游戏出包由用户手动启动。推送完成按仓库规则交付，云端跟进按本轮明确委托。

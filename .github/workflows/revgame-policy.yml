@@ -67,6 +67,13 @@ jobs:
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Scenes/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/WebGLTemplates/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.prefab
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.asset
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.spriteatlasv2
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.mat
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.controller
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.anim
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/WebGL/WebGL.manifest
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC/PC.manifest
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/Android/Android.manifest
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC/BuildManifest.json
@@ -140,7 +147,7 @@ jobs:
           trap 'kill "$bridge_pid" 2>/dev/null || true' EXIT
           dotnet tools/RevGameLanBridgeChecks/bin/Release/net8.0/RevGameLanBridgeChecks.dll
       # 对本轮提交范围执行适用版本的 RevPolicy。
-      - name: 检查提交涉及的资产和代码
+      - name: 检查提交规范、三端 AB 归属和内置场景依赖
         # 以下变量只供这个步骤及其启动的程序读取。
         env:
           # PR 优先取目标基线 SHA，推送取变更前的 SHA。
@@ -162,15 +169,20 @@ jobs:
             # 仅从基线提交提取 RevPolicy 工具。
             git archive "$BASE_SHA" tools/RevPolicy | tar -xC "$checker"
             # 先运行基线版本的规范自身回归。
-            python -B -m unittest discover -s "$checker/tools/RevPolicy" -p test_layout.py
+            python -B -m unittest discover -s "$checker/tools/RevPolicy" -p "test_*.py"
             # 用基线规范检查 PR 差异，并输出 GitHub 可识别的诊断。
-            python "$checker/tools/RevPolicy/check.py" --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --policy-from-base --format github
+            # 首次引入归属门禁的 PR 也遵守基线版本，避免给旧检查器传新参数。
+            flags=()
+            if test -f "$checker/tools/RevPolicy/ownership.py"; then
+              flags+=(--ownership)
+            fi
+            python "$checker/tools/RevPolicy/check.py" --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --policy-from-base "${flags[@]}" --format github
           # 推送和手动检查使用此次检出的规范。
           else
             # 运行当前版本的目录布局回归。
-            python -B -m unittest discover -s tools/RevPolicy -p test_layout.py
+            python -B -m unittest discover -s tools/RevPolicy -p "test_*.py"
             # 检查相对基线的项目改动，并输出 GitHub 诊断。
-            python tools/RevPolicy/check.py --base "$BASE_SHA" --format github
+            python tools/RevPolicy/check.py --base "$BASE_SHA" --ownership --format github
           # 此事件的规范检查执行完毕。
           fi
   # 用 .NET 控制台程序验证远征和围棋的确定性规则场景。

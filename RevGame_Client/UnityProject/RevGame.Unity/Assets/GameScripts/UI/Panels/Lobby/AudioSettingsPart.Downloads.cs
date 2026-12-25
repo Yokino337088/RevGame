@@ -9,8 +9,8 @@ namespace RevGame.UI
     /// <summary>大厅精简版使用的可选玩法页，沿用设置卡设计坐标和安全区。</summary>
     public abstract partial class AudioSettingsPart
     {
-        /// <summary>前四行是独立玩法，后五行按远征章节排序。</summary>
-        private const int ModeCount = 4;
+        /// <summary>前五行是独立玩法和书册，后五行按远征章节排序。</summary>
+        private const int ModeCount = 5;
         /// <summary>同一张下载清单驱动两个分页，组名与发布端保持一致。</summary>
         private static readonly (string Key, string Title, string Note, Ink Icon)[] Packs =
         {
@@ -18,6 +18,7 @@ namespace RevGame.UI
             ("Pvp", "围棋与决斗", "九路围棋、联机与决斗演出", Ink.Stones),
             ("Memories", "鸦鸦回忆", "章节回忆与收藏插画", Ink.DownloadMemories),
             ("Cottage", "小屋剧情", "小屋场景、立绘与剧情", Ink.DownloadCottage),
+            ("ProjectBook", "项目开源", "工程介绍与赞助页", Ink.DownloadMemories),
             ("Chapter02", "第二章", "村庄", Ink.Mountain),
             ("Chapter03", "第三章", "湖畔", Ink.Mountain),
             ("Chapter04", "第四章", "沼泽", Ink.Mountain),
@@ -93,15 +94,15 @@ namespace RevGame.UI
                 int index = i;
                 var pack = Packs[i];
                 bool chapter = i >= ModeCount;
-                float height = chapter ? 88 : 110;
-                float y = chapter ? 145 - (i - ModeCount) * 96 : 131 - i * 121;
+                const float height = 88;
+                float y = 145 - (chapter ? i - ModeCount : i) * 96;
                 var row = Node(chapter ? _chapterList : _modeList, pack.Key, 0, y, 1038, height);
                 Draw(row, Ink.Paper, 0, 0, 1038, height);
-                Draw(row, pack.Icon, -446, 0, 64, 64);
-                var title = Label(row, chapter ? pack.Title + " · " + pack.Note : pack.Title, -198, chapter ? 0 : 22, 350, 58, 31, DarkInk, TextAnchor.MiddleLeft);
+                Draw(row, pack.Icon, -446, 0, 54, 54);
+                var title = Label(row, chapter ? pack.Title + " · " + pack.Note : pack.Title, -198, chapter ? 0 : 18, 350, 52, 29, DarkInk, TextAnchor.MiddleLeft);
                 var item = new DownloadRow { Title = title };
                 _packRows[i] = item;
-                item.Note = Label(row, pack.Note, -141, -22, 464, 40, 24, JadeInk, TextAnchor.MiddleLeft);
+                item.Note = Label(row, pack.Note, -141, -19, 464, 35, 22, JadeInk, TextAnchor.MiddleLeft);
                 item.Size = Label(row, "", 126, 0, 218, 48, 26, DarkInk, TextAnchor.MiddleRight);
                 item.Track = Draw(row, Ink.Track, -176, -22, 382, 34);
                 item.Fill = Draw(row, Ink.Track, -176, -22, 382, 34);

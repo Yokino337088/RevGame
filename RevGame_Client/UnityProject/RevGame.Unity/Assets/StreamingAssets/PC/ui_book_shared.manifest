@@ -1,0 +1,27 @@
+ManifestFileVersion: 0
+CRC: 2417873199
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: e1bfcb428a28fa5c12cc9f8083a5fb5e
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: b30fce1a9ad74efb72be6c308c56e365
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: e1bfcb428a28fa5c12cc9f8083a5fb5e
+HashAppended: 0
+ClassTypes:
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Material/UI/YayaMemories/BookPaper.mat
+- Assets/GameRes/Material/UI/YayaMemories/BookCoverFace.mat
+- Assets/GameShader/YayaMemories/YayaBookPaper.shader
+- Assets/GameRes/UI/Panel/YayaMemories/Book/ReadingRoom.png
+Dependencies: []

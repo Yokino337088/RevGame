@@ -47,6 +47,24 @@ namespace RevGame.Editor
             type.GetMethod("Begin").Invoke(null, null);
             return new PlayCheckOperation(result);
         }
+        /// <summary>从正式配方重算专用着色器、书本与受影响图集，避免重建无关玩法。</summary>
+        [RevAutomationAction("game.resources.ownership", Environment = "edit", Keys = new string[0], Description = "更新可选玩法专属切片和书本分包")]
+        public static object RefreshOwnership(RevAutomationRequest request)
+        {
+            var desired = new System.Collections.Generic.Dictionary<string, string>();
+            GameResourceBuild.AssignOptionalBundles(desired);
+            foreach (var pair in desired)
+            {
+                GameResourceBuild.SetBundleIfChanged(UnityEditor.AssetImporter.GetAtPath(pair.Key), pair.Value);
+            }
+            foreach (string name in new[] { "UIMenus", "UIBattle", "PvpMenu", "EndlessMenu", "UIGalCottage" })
+            {
+                GameSpriteAtlasBuild.RefreshUsedAtlas(name);
+            }
+            UnityEditor.AssetDatabase.SaveAssets();
+            return new Result { text = GameResourceUsage.Validate() };
+        }
+
         /// <summary>独立验证积分正式存储接线，使用临时键并在结束时清理。</summary>
         [RevAutomationAction("game.score.persistence", Environment = "edit", Keys = new string[0], Description = "核对积分旧键格式、延迟标脏、检查点与释放保存")]
         public static object ScorePersistence(RevAutomationRequest request)

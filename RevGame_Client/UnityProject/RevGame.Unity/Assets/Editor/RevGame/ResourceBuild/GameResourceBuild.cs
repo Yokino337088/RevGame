@@ -14,6 +14,36 @@ namespace RevGame.Editor
 {
     public static class GameResourceBuild
     {
+        /// <summary>按首次使用位置登记可选材质依赖和书页，两本书只共享阅读室和翻页效果。</summary>
+        internal static void AssignOptionalBundles(Dictionary<string, string> desired)
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/GameShader/Endless" }))
+            {
+                // 多个技能材质和着色器同名，分开承载以保留两个原有逻辑地址。
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                desired[path] = path == EndlessCrossingShader || path == EndlessArenaShader ? "endless_arena" : "endless_shaders";
+            }
+            // 擂台和棋盘都用到的背景着色器跟随对战公共层，避免打开棋盘即加载决斗角色。
+            const string pvp = "Assets/GameShader/Pvp/";
+            desired[pvp + "PvpArenaBackdrop.shader"] = "pvp_arena";
+            desired[pvp + "PvpGoBoard.shader"] = "pvp_arena";
+            desired[pvp + "PvpDuelStrike.shader"] = "pvp_duel_arena";
+            desired[pvp + "PvpDuelArenaEnergy.shader"] = "pvp_duel_arena";
+            desired["Assets/GameShader/UI/YayaDuelFeather.shader"] = "pvp_duel_arena";
+            desired["Assets/GameShader/UI/DuelPreparationRift.shader"] = "ui_pvp_duelprep";
+            desired["Assets/GameShader/UI/DuelPreparationSigil.shader"] = "ui_pvp_duelprep";
+            desired["Assets/GameShader/YayaMemories/YayaMemoryScene.shader"] = "ui_yaya_memories";
+            const string art = "Assets/GameRes/UI/Panel/YayaMemories/Book/";
+            foreach (string picture in new[] { "ProjectFront", "ProjectPaper", "SponsorCard", "WeChatSponsor" })
+            {
+                desired[art + picture + ".png"] = "ui_project_open_source";
+            }
+            desired[art + "ReadingRoom.png"] = "ui_book_shared";
+            desired["Assets/GameRes/Material/UI/YayaMemories/BookCoverFace.mat"] = "ui_book_shared";
+            desired["Assets/GameRes/Material/UI/YayaMemories/BookPaper.mat"] = "ui_book_shared";
+            desired["Assets/GameShader/YayaMemories/YayaBookPaper.shader"] = "ui_book_shared";
+        }
+
         /// <summary>加载过场 RawImage 独立采样的完整原画，图集工具据此排除单张全幅背景。</summary>
         internal const string LoadingPortalBackdrop = "Assets/GameRes/Art/UI/Loading/LoadingPortalBackdrop.png";
         /// <summary>沿用逻辑地址的选关预制体，单独分包。</summary>
@@ -261,9 +291,7 @@ namespace RevGame.Editor
             // 六章出场、退场和施法都引用同一份逐帧表面数据，重算包标记时保留其独立归属。
             desired[GameBossShowcaseBuild.MaskPath] = GameBossShowcaseBuild.MaskBundle;
             desired[GameBossShowcaseBuild.FieldPath] = GameBossShowcaseBuild.MaskBundle;
-            // 收藏书和翻页材质共用小包。每章原画与纹理形成独立包，不由大厅或封面隐式加载。
-            desired["Assets/GameShader/YayaMemories/YayaBookPaper.shader"] = "ui_yaya_memories";
-            desired["Assets/GameShader/YayaMemories/YayaMemoryScene.shader"] = "ui_yaya_memories";
+            // 每章回忆原画与纹理形成独立包，书页和材质在公共规则之后单独分组。
             for (int chapter = 1; chapter <= 6; chapter++)
             {
                 string suffix = chapter.ToString("D2");
@@ -349,6 +377,8 @@ namespace RevGame.Editor
             {
                 desired[AssetDatabase.GUIDToAssetPath(guid)] = "shared_shaders";
             }
+            // 专属规则必须最后写入，否则公共 Shader 默认值会把它们带回首包。
+            AssignOptionalBundles(desired);
             // 选关专用 Shader 在共享规则之后覆盖标记，原画和遮罩也只随选关面板加载。
             foreach (string path in ChapterSelectAssets)
             {

@@ -122,7 +122,9 @@ namespace RevGame.UI
             HideMemorySpeech();
             try
             {
-                if (typeof(TBook) == typeof(YayaMemoryBookPanel) && !await GameDownloads.RequireAsync("Memories"))
+                // 两本书分别准备专属内容，共享书页只下载一次。旧目录中开源页已随包内置。
+                string group = typeof(TBook) == typeof(YayaMemoryBookPanel) ? "Memories" : "ProjectBook";
+                if (RevBundleGroups.TotalBytes(group) > 0 && !await GameDownloads.RequireAsync(group))
                 {
                     return;
                 }

@@ -44,7 +44,7 @@ namespace RevGame.UI
             try
             {
                 string title = group == "Endless" ? "无尽模式" : group == "Pvp" ? "围棋与决斗" :
-                    group == "Memories" ? "鸦鸦回忆" : group == "Cottage" ? "小屋剧情" : "全部可选资源";
+                    group == "ProjectBook" ? "项目开源" : group == "Memories" ? "鸦鸦回忆" : group == "Cottage" ? "小屋剧情" : "全部可选资源";
                 if (group != null && group.StartsWith("Chapter", StringComparison.Ordinal))
                 {
                     title = "远征第" + group.Substring(7) + "章";

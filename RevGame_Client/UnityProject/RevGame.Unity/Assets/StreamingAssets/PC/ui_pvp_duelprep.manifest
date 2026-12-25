@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2672806202
+CRC: 262528651
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 53652ad620d8bb0294f75dc590a5415b
+    Hash: 294a392219df3abb443d8fdf241afc03
   TypeTreeHash:
     serializedVersion: 2
     Hash: 3c8f72f33f2454c670d03b9362e36b8b
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 53652ad620d8bb0294f75dc590a5415b
+    Hash: 294a392219df3abb443d8fdf241afc03
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -62,11 +62,12 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.SpriteState
 Assets:
+- Assets/GameShader/UI/DuelPreparationSigil.shader
 - Assets/GameRes/Material/UI/PvpDuelPrep/DuelRift.mat
+- Assets/GameShader/UI/DuelPreparationRift.shader
 - Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelSelectPanel.prefab
 - Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab
 - Assets/GameRes/Material/UI/PvpDuelPrep/DuelSigil.mat
 Dependencies:
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelprep
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

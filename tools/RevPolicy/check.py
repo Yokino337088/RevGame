@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 
 from layout import inspect_layout
+from ownership import inspect_ownership
 
 
 POLICY = ".codex/rev-policy.json"
@@ -385,6 +386,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="只验证准备提交的索引。")
     mode.add_argument("--base", help="比较指定引用与 HEAD 的共同祖先至 HEAD。")
+    parser.add_argument("--ownership", action="store_true", help="即使本轮没有资源改动也审计全部分包、公共引用和场景")
     parser.add_argument("--policy-from-base", action="store_true", help="在 PR 中读取目标分支的规则。")
     args = parser.parse_args()
     if args.policy_from_base and not args.base:
@@ -406,6 +408,8 @@ def main():
         changes = list(snapshot.changes())
         errors = check_assets(snapshot, policy, assets, changes) | check_vendor(snapshot, policy, assets, changes)
         errors.update(Diagnostic(*finding) for finding in inspect_layout(snapshot, project.as_posix(), changes))
+        errors.update(Diagnostic(*finding) for finding in inspect_ownership(
+            snapshot, project.as_posix(), changes, args.ownership, args.policy_from_base))
         errors.update(check_code(snapshot, policy, assets, changes))
         errors.update(check_play_drivers(snapshot, changes))
         errors.update(check_font_pair(snapshot, assets, changes))

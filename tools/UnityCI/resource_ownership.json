@@ -1,0 +1,244 @@
+{
+  "roots": {
+    "Endless": [
+      "endless_",
+      "audio_endless",
+      "audio_bgm_endless_",
+      "ui_endless",
+      "atlas_endless",
+      "atlas_bosschapter02frames",
+      "audio_boss_chapter02",
+      "atlas_bosschapter03frames",
+      "audio_boss_chapter03",
+      "atlas_bosschapter04frames",
+      "audio_boss_chapter04",
+      "atlas_bosschapter05frames",
+      "audio_boss_chapter05",
+      "atlas_bosschapter06frames",
+      "audio_boss_chapter06"
+    ],
+    "Pvp": [
+      "pvp_",
+      "ui_pvp",
+      "audio_pvp",
+      "atlas_pvp",
+      "atlas_duel",
+      "background_temple_shared"
+    ],
+    "Cottage": [
+      "gal_story_yaya_days_together",
+      "atlas_cottage",
+      "atlas_galcottage",
+      "atlas_uigalcottage",
+      "atlas_yayagalcottage",
+      "atlas_heartpeak",
+      "atlas_townbakeryatlas",
+      "atlas_townmarketatlas",
+      "gal_ui",
+      "atlas_yayagalshared"
+    ],
+    "Memories": [
+      "yaya_memories_",
+      "atlas_uiyayamemories",
+      "ui_yaya_memories",
+      "ui_book_shared"
+    ],
+    "Chapter02": [
+      "background_chapter02_",
+      "audio_bgm_chapter02",
+      "atlas_bosschapter02frames",
+      "audio_boss_chapter02"
+    ],
+    "Chapter03": [
+      "background_chapter03_",
+      "audio_bgm_chapter03",
+      "atlas_bosschapter03frames",
+      "audio_boss_chapter03"
+    ],
+    "Chapter04": [
+      "background_chapter04_",
+      "audio_bgm_chapter04",
+      "atlas_bosschapter04frames",
+      "audio_boss_chapter04"
+    ],
+    "Chapter05": [
+      "background_chapter05_",
+      "audio_bgm_chapter05",
+      "atlas_bosschapter05frames",
+      "audio_boss_chapter05"
+    ],
+    "Chapter06": [
+      "background_chapter06_",
+      "audio_bgm_chapter06",
+      "atlas_bosschapter06frames",
+      "audio_boss_chapter06"
+    ],
+    "ProjectBook": [
+      "ui_project_open_source",
+      "atlas_uiprojectopensource",
+      "atlas_uiyayamemories",
+      "ui_book_shared"
+    ]
+  },
+  "core": [
+    "atlas_boardstatus",
+    "atlas_bosschapter01frames",
+    "atlas_combatframes",
+    "atlas_helperframes",
+    "atlas_helperstormframes",
+    "atlas_pieceframes",
+    "atlas_uibattle",
+    "atlas_uichapterreward",
+    "atlas_uichapterselect",
+    "atlas_uiloading",
+    "atlas_uimenus",
+    "atlas_yayacombatexpressions",
+    "atlas_yayaexpressions",
+    "atlas_yayaidle24",
+    "atlas_yayastoryjourney",
+    "atlas_yayastoryopening",
+    "audio_bgm",
+    "audio_bgm_chapter01",
+    "audio_boss_chapter01",
+    "audio_boss_common",
+    "audio_helper",
+    "audio_sfx",
+    "background_chapter01_tutorial",
+    "battle_board",
+    "battle_boss",
+    "battle_feedback",
+    "battle_helper",
+    "battle_helper_fx",
+    "battle_units",
+    "boss_showcase_masks",
+    "character_yaya",
+    "config_piece_art",
+    "config_story",
+    "config_yaya",
+    "data_tables",
+    "font_cjk",
+    "lobby_cottage",
+    "material_background",
+    "material_board",
+    "material_cards",
+    "material_combat",
+    "material_pieces",
+    "material_ui",
+    "shared_shaders",
+    "ui_chapters_shared",
+    "ui_chapterselect",
+    "ui_diagnostics",
+    "ui_items",
+    "ui_loading",
+    "ui_lobby",
+    "ui_settings",
+    "ui_story",
+    "ui_victory",
+    "yaya_reaction"
+  ],
+  "paths": {
+    "Pvp": [
+      "Pvp/",
+      "Art/Pvp/",
+      "Art/UI/Pvp",
+      "Art/UI/InkCommonStatus.png",
+      "Material/Pvp/",
+      "Effects/Pvp/",
+      "Material/UI/Pvp",
+      "UI/Panel/Pvp/",
+      "Audio/Sfx/Pvp/",
+      "ChapterBackground/EndlessTemple.png",
+      "Data/PvpYayaLine.txt",
+      "GameShader/Pvp/",
+      "GameShader/UI/DuelPreparation",
+      "GameShader/UI/YayaDuelFeather"
+    ],
+    "Endless": [
+      "Endless/",
+      "Art/Endless/",
+      "Art/UI/Endless",
+      "Art/UI/UI_Setting_Background.png",
+      "UI/Panel/Endless/",
+      "Material/Endless/",
+      "Material/UI/Endless",
+      "Audio/Sfx/Endless/",
+      "Audio/Bgm/Endless/",
+      "Data/Endless",
+      "GameShader/Endless/",
+      "GameShader/UI/Endless"
+    ],
+    "Cottage": [
+      "Art/Characters/Yaya/Expressions/GalYaya_",
+      "Art/Gal/",
+      "Art/UI/Gal/",
+      "Art/UI/UI_ChooseLevel_btnSetting.png",
+      "Art/Background/Gal/",
+      "Gal/Stories/yaya_days_together.asset",
+      "UI/Gal/"
+    ],
+    "Memories": [
+      "YayaMemories/",
+      "UI/Panel/YayaMemories/",
+      "Material/UI/YayaMemories/",
+      "Art/UI/YayaMemories/",
+      "GameShader/YayaMemories/"
+    ],
+    "ProjectBook": [
+      "UI/Panel/ProjectOpenSource/",
+      "Art/UI/ProjectOpenSource/",
+      "UI/Panel/YayaMemories/Book/Project",
+      "UI/Panel/YayaMemories/Book/Sponsor",
+      "UI/Panel/YayaMemories/Book/WeChat"
+    ]
+  },
+  "coreExceptions": [
+    "Art/UI/PvpMenu/PvpMatchButton.png",
+    "Art/UI/PvpMenu/GoHud/Go_Btn_muted_356.png",
+    "Art/UI/PvpMenu/GoHud/Go_Btn_jade_270.png",
+    "Art/UI/PvpMenu/GoHud/Go_Btn_jade_270_Down.png",
+    "Art/UI/PvpMenu/GoHud/Go_Btn_ivory_356.png",
+    "Art/UI/PvpMenu/GoHud/Go_Btn_ivory_356_Down.png"
+  ],
+  "implicitOwners": {
+    "Art/Pvp/Duel/": "pvp_duel_arena",
+    "Material/Pvp/DuelScene/": "pvp_duel_arena",
+    "Effects/Pvp/DuelScene/": "pvp_duel_arena"
+  },
+  "required": {
+    "Pvp": [
+      "atlas_pvpmenu",
+      "pvp_duel_arena",
+      "ui_pvp",
+      "pvp_arena",
+      "pvp_tables",
+      "background_temple_shared"
+    ],
+    "Endless": [
+      "endless_tables",
+      "endless_arena",
+      "ui_endless",
+      "atlas_endlessmenu",
+      "endless_shaders"
+    ],
+    "Cottage": [
+      "atlas_yayagalshared",
+      "atlas_yayagalcottage",
+      "gal_ui",
+      "gal_story_yaya_days_together"
+    ],
+    "Memories": [
+      "atlas_uiyayamemories",
+      "ui_yaya_memories",
+      "ui_book_shared"
+    ],
+    "ProjectBook": [
+      "atlas_uiprojectopensource",
+      "ui_project_open_source",
+      "atlas_uiyayamemories",
+      "ui_book_shared"
+    ]
+  },
+  "dynamicCore": {
+    "Config/Yaya/YayaExpressionCatalog.asset": "YayaReactionPresenter 在远征战斗中通过 RevResManager.LoadAsync 按逻辑名加载表情目录"
+  }
+}

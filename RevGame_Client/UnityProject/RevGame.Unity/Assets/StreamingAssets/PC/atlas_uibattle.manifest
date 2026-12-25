@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1471241215
+CRC: 1571728114
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: cacb1526282a28bbfad6e16543401120
+    Hash: abd4d9e83cc5eee29a28747a4bd2a209
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: cacb1526282a28bbfad6e16543401120
+    Hash: abd4d9e83cc5eee29a28747a4bd2a209
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,7 +20,6 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
-- Assets/GameRes/Art/UI/UI_Setting_Background.png
 - Assets/GameRes/Art/UI/BattleHud/CampaignPlate_Assist.png
 - Assets/GameRes/Art/UI/BattleHud/CampaignPlate_Prepare.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_muted_356.png

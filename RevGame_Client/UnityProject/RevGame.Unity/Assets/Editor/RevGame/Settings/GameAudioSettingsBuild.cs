@@ -373,7 +373,7 @@ namespace RevGame.Editor
             {
                 return false;
             }
-            Sprite gear = Sprite("UI_ChooseLevel_btnSetting");
+            Sprite gear = Sprite("Jade/Jade_Gear");
             var size = new Vector2(76f, 76f);
             Transform label = entry.Find("label");
             if (image.sprite == gear && image.type == UnityEngine.UI.Image.Type.Simple && image.preserveAspect &&

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4049022240
+CRC: 582255608
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 354ff9ee51041de12ab44da2ae152c6b
+    Hash: 2b08a100c43e14c25d777cbf51e12700
   TypeTreeHash:
     serializedVersion: 2
     Hash: e22bb644f6d17c755039684c9be8c752
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 354ff9ee51041de12ab44da2ae152c6b
+    Hash: 2b08a100c43e14c25d777cbf51e12700
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -39,10 +39,11 @@ Assets:
 - Assets/GameRes/Material/Pvp/Board/PvpInkBoard.png
 - Assets/GameRes/Material/Pvp/Board/PvpTemple.mat
 - Assets/GameRes/Material/Pvp/Board/PvpIvoryBoard.mat
+- Assets/GameShader/Pvp/PvpGoBoard.shader
+- Assets/GameShader/Pvp/PvpArenaBackdrop.shader
 - Assets/GameRes/Material/Pvp/Board/PvpInkLandscape.png
 - Assets/GameRes/Pvp/PvpBoardView.prefab
 - Assets/GameRes/Material/Pvp/Board/JingYuPair.png
 Dependencies:
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
 - G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/background_temple_shared
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

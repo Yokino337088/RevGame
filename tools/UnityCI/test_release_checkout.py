@@ -35,7 +35,8 @@ INPUTS = {
                                     for platform in ab.TARGETS]],
     ("asset-bundles", "build"): ["tools/font-subset.py", "tools/font-subset-requirements.txt",
                                  "tools/UnityCI/gameci_cache.py", f"{PROJECT}/Packages/manifest.json"],
-    ("asset-bundles", "distribute"): [*PUBLIC, "tools/UnityCI/resource_groups.py", "tools/UnityCI/asset_public_key.txt",
+    ("asset-bundles", "distribute"): [*PUBLIC, ".codex/rev-policy.json", "tools/RevPolicy/ownership.py",
+                                      f"{PROJECT}/ProjectSettings/EditorBuildSettings.asset", "tools/UnityCI/resource_groups.py", "tools/UnityCI/resource_ownership.json", "tools/UnityCI/asset_public_key.txt",
                                       *[f"{PROJECT}/Assets/StreamingAssets/{name}/BuildManifest.json"
                                         for name in ("PC", "Android")]],
     ("asset-bundles", "publish"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py", "tools/RevPolicy/check.py"],

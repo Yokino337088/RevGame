@@ -14,24 +14,11 @@ import urllib.request
 import release
 
 
-# 未识别的新包一律随首包，主线及启动资源优先于可选分组。
-ROOTS = {
-    "Endless": ("endless_", "audio_endless", "audio_bgm_endless_", "ui_endless", "atlas_endless"),
-    "Pvp": ("pvp_", "ui_pvp", "audio_pvp", "atlas_pvp", "atlas_duel"),
-    # 小屋只移出独立 Gal 内容。大厅 MagicCottage 和共用立绘仍随包交付。
-    "Cottage": ("gal_story_yaya_days_together", "atlas_cottage", "atlas_galcottage", "atlas_uigalcottage",
-                "atlas_yayagalcottage", "atlas_heartpeak", "atlas_townbakeryatlas", "atlas_townmarketatlas", "gal_ui"),
-    "Memories": ("yaya_memories_", "atlas_uiyayamemories", "ui_yaya_memories"),
-}
+# 发行与 RevPolicy 使用同一份分组声明，新增未归组的包不能静默进入 Lite。
+OWNERSHIP = json.loads(Path(__file__).with_name("resource_ownership.json").read_text(encoding="utf-8"))
+ROOTS = {group: tuple(prefixes) for group, prefixes in OWNERSHIP["roots"].items()}
 RAW = "https://raw.githubusercontent.com/Yokino337088/RevGame"
 TARGETS = {"PC": "StandaloneWindows64", "Android": "Android"}
-
-
-# 按章节拆出背景、音乐、首领序列帧和音效。第一章与公共表格仍在核心中。
-for chapter in range(2, 7):
-    number = f"{chapter:02d}"
-    ROOTS["Chapter" + number] = ("background_chapter" + number + "_", "audio_bgm_chapter" + number,
-                                 "atlas_bosschapter" + number + "frames", "audio_boss_chapter" + number)
 
 
 def encode(value):
@@ -67,11 +54,11 @@ def catalog(folder):
         return result
 
     groups = {key: {name for name in rows if name.startswith(prefix)} for key, prefix in ROOTS.items()}
-    # 无尽会直接召唤各章首领，复用同一内容地址，无需下载整章背景和音乐。
-    for name, members in groups.items():
-        if name.startswith("Chapter"):
-            groups["Endless"].update(key for key in members if key.startswith(("atlas_bosschapter", "audio_boss_chapter")))
     core = closure(set(rows).difference(*groups.values()))
+    # 共享内容也须明确登记。发现公共包把可选依赖拖回时应先查实际引用链。
+    unexpected = core - set(OWNERSHIP["core"])
+    if unexpected:
+        raise ValueError(f"{platform} 未登记首包或可选包回流：{sorted(unexpected)}")
     if not {"ui_loading", "font_cjk"}.issubset(core):
         raise ValueError("启动依赖缺失")
     optional = {key: closure(roots) - core for key, roots in groups.items()}
@@ -230,10 +217,12 @@ def restore(streaming, stash):
     shutil.rmtree(work)
 
 
-def audit(mode):
+def audit(mode, selected=None):
     """按包型核对内置范围，报告的是原始 AB 字节数，最终体积以签名成品为准。"""
     lines = ["| 平台 | 包型 | 内置 AB 字节 | 按需 AB 字节 |", "|---|---|---:|---:|"]
     for platform, target in TARGETS.items():
+        if selected and platform != selected:
+            continue
         base = release.PROJECT / "Assets/StreamingAssets"
         release.bundle_inventory(base, target, platform)
         plan = catalog(base / platform)
@@ -242,8 +231,8 @@ def audit(mode):
         for kind in (("Full", "Lite") if mode == "Both" else (mode,)):
             # 不能只检查组名存在，否则独立面板被核心引用拖回首包时，仍会显示一个很小的下载项。
             if kind == "Lite":
-                for group, required in (("Pvp", {"atlas_pvpmenu", "pvp_duel_arena", "ui_pvp", "pvp_arena", "pvp_tables"}),
-                                        ("Endless", {"endless_tables", "endless_arena", "ui_endless"})):
+                for group, names in OWNERSHIP["required"].items():
+                    required = set(names)
                     grouped = {item["name"] for item in files if group in item["groups"]}
                     if required - grouped:
                         raise ValueError(f"{platform} {group} 缺少独立资源或被首包反向引用：{sorted(required - grouped)}")
@@ -268,8 +257,11 @@ def audit(mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", choices=("Full", "Lite", "Both"))
+    parser.add_argument("--platform", choices=tuple(TARGETS), help="只核对本次实际重建的平台，云端默认合验 PC 和 Android")
     args = parser.parse_args()
+    if args.platform and not args.audit:
+        parser.error("--platform 只可用于审计")
     if args.audit:
-        audit(args.audit)
+        audit(args.audit, args.platform)
     else:
         publish()

@@ -1,0 +1,28 @@
+ManifestFileVersion: 0
+CRC: 2597526024
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 6daf3c92a649098f88459fcff445c9bc
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: 0df1dec30b5d061d422d3e6493d27647
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 6daf3c92a649098f88459fcff445c9bc
+HashAppended: 0
+ClassTypes:
+- Class: 48
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameShader/Endless/EndlessGrid.shader
+- Assets/GameShader/Endless/EndlessThrust.shader
+- Assets/GameShader/Endless/EndlessShieldBubble.shader
+- Assets/GameShader/Endless/EndlessSwordAura.shader
+- Assets/GameShader/Endless/EndlessShieldZone.shader
+- Assets/GameShader/Endless/EndlessCardUpgrade.shader
+- Assets/GameShader/Endless/EndlessBatch.shader
+- Assets/GameShader/Endless/EndlessHpBar.shader
+- Assets/GameShader/Endless/EndlessShieldOrbit.shader
+Dependencies: []

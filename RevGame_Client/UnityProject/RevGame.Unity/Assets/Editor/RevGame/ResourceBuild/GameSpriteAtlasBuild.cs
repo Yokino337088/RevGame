@@ -254,7 +254,16 @@ namespace RevGame.Editor
         private static string GroupFor(string path)
         {
             // 续篇控件、常驻角色和当章互动各自归包，打开设置或大厅时不拖入整章大图。
-            if (path.Contains("/Art/UI/Gal/"))
+            // 旧通用名不代表实际共享，按现有面板的首个消费者拆出独占图。
+            if (path == "Assets/GameRes/Art/UI/InkCommonStatus.png")
+            {
+                return "PvpMenu";
+            }
+            if (path == "Assets/GameRes/Art/UI/UI_Setting_Background.png")
+            {
+                return "EndlessMenu";
+            }
+            if (path == "Assets/GameRes/Art/UI/UI_ChooseLevel_btnSetting.png" || path.Contains("/Art/UI/Gal/"))
             {
                 return "UIGalCottage";
             }
