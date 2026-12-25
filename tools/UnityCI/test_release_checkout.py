@@ -44,6 +44,12 @@ INPUTS = {
     ("bundle-release", "prepare-release-tag"): ["tools/UnityCI/publish_bundle.sh"],
     ("bundle-release", "publish"): [native_windows.RECEIPT, "tools/UnityCI/release_bundle.py",
                                     "tools/UnityCI/publish_bundle.sh"],
+    # 编译检查在完整工程内注入导入探针和出包入口，再核对首场景。
+    ("gameci-personal-smoke", "import"): [
+        f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectVersion.txt",
+        f"{PROJECT}/Assets/Scenes/StartScene.unity", f"{PROJECT}/Assets/Scenes/StartScene.unity.meta",
+        "tools/UnityCI/RevGameGameCiImportProbe.cs", "tools/UnityCI/RevGameGameCiRelease.cs",
+        "tools/UnityCI/gameci_release.py", "tools/UnityCI/release.py"],
     ("gameci-personal-release", "release"): [
         *PUBLIC, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
         "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/gameci_release.py",
@@ -65,6 +71,15 @@ INPUTS = {
         f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
     ],
     # 决斗和围棋服务已独立检出；各自的编译入口、运行依赖与协议替身都要在工作区中可见。
+    # 两套离线回归都要覆盖工程入口、链接源码和远征运行时读取的数据表。
+    ("policy", "offline-rules"): [
+        "RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj",
+        "RevGame_Client/Tests/CombatAttackRegression/Program.cs",
+        "tools/PvpRulesChecks/PvpRulesChecks.csproj", "tools/PvpRulesChecks/Program.cs",
+        f"{PROJECT}/Assets/GameScripts/Generated/BattleDataTables.cs",
+        f"{PROJECT}/Assets/GameScripts/Services/Pvp/PvpTutorial.cs",
+        f"{PROJECT}/Assets/Revolution/Runtime/RevTask/RevTask.cs",
+        f"{PROJECT}/Assets/GameRes/Data/PieceConfig.txt", f"{PROJECT}/Assets/GameRes/Data/BalanceRule.txt"],
     ("policy", "duel-prediction"): [
         "RevGame_Server/RevGame.Server/Server/Entity/Pvp/DuelJournal.cs",
         "tools/DuelPredictionChecks/DuelPredictionChecks.csproj", "tools/DuelPredictionChecks/Program.cs",
