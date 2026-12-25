@@ -15,6 +15,29 @@ namespace RevGame.UI
         /// <summary>设置窗口从管理和修复返回后重读实际文件。</summary>
         public static event Action Changed;
 
+        /// <summary>只识别下载器的分包终止回执，普通目录权限和网络错误仍走原来的提示。</summary>
+        internal static bool IsBudgetDenied(Exception error)
+        {
+            return error is IOException && error.Message.StartsWith("资源下载失败 ", StringComparison.Ordinal)
+                && error.Message.EndsWith(" HTTP=401", StringComparison.Ordinal);
+        }
+
+        /// <summary>限额和服务异常都保留本地资源，只有玩家主动确认才打开客户端下载页。</summary>
+        internal static bool ShowBudgetNotice(Exception error)
+        {
+            bool exhausted = IsBudgetDenied(error);
+            if (!exhausted && !(error is IOException && error.Message.StartsWith("资源下载失败 ", StringComparison.Ordinal)
+                && error.Message.EndsWith(" HTTP=410", StringComparison.Ordinal)))
+            {
+                return false;
+            }
+            string message = exhausted ? "本月分包下载额度不足，下月恢复。已下载内容仍可游玩。" :
+                "暂时无法获取分包，请稍后重试。已下载内容仍可游玩。";
+            new GameConfirmation("资源下载", message, "下载完整版", "关闭",
+                () => Application.OpenURL("https://github.com/Yokino337088/RevGame/releases"));
+            return true;
+        }
+
         /// <summary>等待全局确认框交付结果，返回键和取消都不会开始下载。</summary>
         private static async RevTask<bool> Ask(string title, string message, string accept)
         {
@@ -107,6 +130,10 @@ namespace RevGame.UI
                     catch (Exception error)
                     {
                         RevLog.Warn(error.Message, "RevGame");
+                        if (ShowBudgetNotice(error))
+                        {
+                            return false;
+                        }
                         failure = error is UnauthorizedAccessException ? "请将游戏移到有写入权限的目录后重启。" :
                             "请检查网络连接、可用空间和目录写入权限。";
                     }
@@ -154,6 +181,10 @@ namespace RevGame.UI
             catch (Exception error)
             {
                 RevLog.Warn(error.Message, "RevGame");
+                if (ShowBudgetNotice(error))
+                {
+                    return;
+                }
                 new GameConfirmation("更新失败", error is InvalidDataException ? error.Message : "请检查网络和目录权限。", null, "关闭");
             }
             finally

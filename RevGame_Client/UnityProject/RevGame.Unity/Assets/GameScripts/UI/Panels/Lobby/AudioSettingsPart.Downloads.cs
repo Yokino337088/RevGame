@@ -265,7 +265,7 @@ namespace RevGame.UI
             catch (Exception error)
             {
                 RevLog.Warn(error.Message, "RevGame");
-                if (this != null && IsOpened && !_cancelDownload)
+                if (this != null && IsOpened && !_cancelDownload && !GameDownloads.ShowBudgetNotice(error))
                 {
                     new GameConfirmation("下载失败", "请检查网络、磁盘空间和写入权限。", "重试", "关闭", () => StartPack(index));
                 }

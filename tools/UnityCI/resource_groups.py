@@ -18,7 +18,17 @@ import release
 OWNERSHIP = json.loads(Path(__file__).with_name("resource_ownership.json").read_text(encoding="utf-8"))
 ROOTS = {group: tuple(prefixes) for group, prefixes in OWNERSHIP["roots"].items()}
 RAW = "https://raw.githubusercontent.com/Yokino337088/RevGame"
+# 玩家下载前经预算服务取得一次性跳转，原件仍在不可变的 game-assets 提交中。
+LITE_GATE = "https://revgame-quota-yokino.pages.dev/lite/"
 TARGETS = {"PC": "StandaloneWindows64", "Android": "Android"}
+
+
+def bundle_root(commit, platform, version):
+    """只生成能用固定提交复核实际大小的分包地址，禁止客户端传入任意源站。"""
+    if (platform not in TARGETS or not re.fullmatch("[0-9a-f]{40}", commit)
+            or not re.fullmatch("[0-9a-f]{64}", version)):
+        raise ValueError("分包下载入口的版本或平台无效")
+    return f"{LITE_GATE}{version}/{commit}/{platform}/bundles/"
 
 
 def encode(value):
@@ -123,6 +133,9 @@ def publish():
             oid = git("hash-object", "-w", "--stdin", data=data)
             git("update-index", "--add", "--cacheinfo", "100644", oid, path)
 
+        # 即使本次没有更换 AB，下载入口首次上线或迁移也要重新签发两端目录。
+        current.add("lite-gate.txt")
+        put("lite-gate.txt", LITE_GATE.encode("ascii"))
         plans = {}
         for platform, target in TARGETS.items():
             release.bundle_inventory(base, target, platform)
@@ -151,7 +164,7 @@ def publish():
         for platform, (version, plan) in plans.items():
             delivery = dict(version=version, compatibility=plan["compatibility"], generation=generation,
                             files=[item for item in plan["files"] if item["groups"]],
-                            root=f"{RAW}/{commit}/{platform}/bundles/")
+                            root=bundle_root(commit, platform, version))
             put(f"{platform}/latest.json", sign(delivery, key_material))
         commit = git("commit-tree", git("write-tree"), "-p", commit, data=b"Sign resource catalogs\n")
         git("push", "origin", commit + ":" + ref)
@@ -190,7 +203,7 @@ def stage(streaming, stash, platform):
     signed = json.loads(base64.b64decode(envelope["payload"]))
     if signed["version"] != version or signed["files"] != optional or signed["compatibility"] != plan["compatibility"]:
         raise ValueError("远端签名目录与本次 Lite 分包不符")
-    doc["delivery"] = dict(version=version, root=root + "/bundles/", files=optional,
+    doc["delivery"] = dict(version=version, root=bundle_root(commit, platform, version), files=optional,
                            generation=signed["generation"],
                            compatibility=plan["compatibility"], modulus=public_key(),
                            latest=f"{RAW}/game-assets/{platform}/latest.json")

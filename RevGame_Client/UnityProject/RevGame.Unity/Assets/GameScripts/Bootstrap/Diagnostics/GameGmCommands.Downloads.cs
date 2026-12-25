@@ -10,6 +10,8 @@ namespace RevGame.Bootstrap
         /// <summary>操作组名与实际发布目录一致，跨帧结果通过下载详情读取。</summary>
         private static void RegisterDownloadCommands()
         {
+            // 只复现额度提示，避免为了查看弹窗消耗真实下载预算。
+            RegisterCommand("资源/分包限流提示", "在空闲大厅预览月度额度提示，关闭后恢复", _ => GameDownloads.PreviewBudgetNotice());
             RegisterCommand("资源/连接分包", "PC 或 Android，默认按当前预览设备选择，强制读取 GitHub",
                 args => GameDownloads.StartEditor(args.Str(0, GameDownloads.DefaultPlatform)));
             RegisterCommand("资源/下载详情", "读取来源、实际字节、续传、错误与各组校验数量", _ => GameDownloads.EditorStatus());

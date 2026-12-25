@@ -7,6 +7,16 @@ import resource_groups as groups
 class ChapterDeliveryTests(unittest.TestCase):
     """按物理文件核对首章保留、顺序下载和无尽共享。"""
 
+    def test_lite_gate(self):
+        """安装和签名更新共用入口，只接受完整提交、版本和两端平台名。"""
+        commit, version = "3" * 40, "a" * 64
+        for platform in ("PC", "Android"):
+            self.assertEqual(groups.bundle_root(commit, platform, version),
+                             f"https://revgame-quota-yokino.pages.dev/lite/{version}/{commit}/{platform}/bundles/")
+        for values in ((commit, "WebGL", version), ("main", "PC", version), (commit, "Android", "../")):
+            with self.assertRaises(ValueError):
+                groups.bundle_root(*values)
+
     def test_chapter_boundaries(self):
         """两端都要保留第一章，其他章节不能把远征背景带入无尽。"""
         for platform in groups.TARGETS:

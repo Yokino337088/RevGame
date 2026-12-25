@@ -10,6 +10,8 @@ namespace RevGame.Flow
     {
         /// <summary>备战稳定时间和失败重试的最早时刻。</summary>
         private float _nextDownloadTime;
+        /// <summary>额度不足时暂停本局自动预取至下月，主动下载仍由服务端实时判断。</summary>
+        private DateTime _quotaRetryUtc;
         /// <summary>正在准备的章号，零表示没有后台请求。</summary>
         private int _fetching;
         /// <summary>停止本次下载的信号，在新任务开始前才重置。</summary>
@@ -71,7 +73,7 @@ namespace RevGame.Flow
             }
             // 空闲条件不符合时降频探测，避免每帧读取网络类型。
             _nextDownloadTime = Time.unscaledTime + 1f;
-            if (AllowDownload(flow) && flow.NeedsChapter(next))
+            if (DateTime.UtcNow >= _quotaRetryUtc && AllowDownload(flow) && flow.NeedsChapter(next))
             {
                 PrefetchAsync(flow, next).Forget();
             }
@@ -100,6 +102,12 @@ namespace RevGame.Flow
             catch (Exception error)
             {
                 RevLog.Warn("下一章预取暂停：" + error.Message, "RevGame");
+                // 后台任务不弹窗，也不在每个备战回合反复请求已耗尽的月度额度。
+                if (RevGame.UI.GameDownloads.IsBudgetDenied(error))
+                {
+                    DateTime now = DateTime.UtcNow;
+                    _quotaRetryUtc = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
+                }
                 _nextDownloadTime = Time.unscaledTime + 30f;
             }
             finally

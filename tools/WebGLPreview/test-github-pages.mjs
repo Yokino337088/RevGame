@@ -8,7 +8,60 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import vm from "node:vm";
-import { PagesBudget } from "./quota/worker.mjs";
+import quota, { PagesBudget } from "./quota/worker.mjs";
+
+// 两个平台共用分包计数，网页计数独立。拒绝请求不能返回原件地址。
+test("Lite 跨平台预算、续传、内置包和网页隔离", async () =>
+{
+    const counters = new Map();
+    const digest = "a".repeat(64);
+    const revision = "b".repeat(40);
+    const version = "c".repeat(64);
+    const origin = "https://revgame-quota-yokino.pages.dev";
+    // 模拟仅有一个可选包的已核验清单和各月独立的存储。
+    const env = { QUOTA: {
+        idFromName(name) { return name; },
+        get(name)
+        {
+            const budget = new PagesBudget({ storage: { sql: {
+                exec(query, bytes)
+                {
+                    if (query.startsWith("UPDATE"))
+                    {
+                        counters.set(name, (counters.get(name) || 0) + bytes);
+                    }
+                    return { one: () => ({ used: counters.get(name) || 0 }) };
+                }
+            } } });
+            budget.nativeFiles = async () => new Map([[digest, 1234]]);
+            return { fetch: address => budget.fetch(new Request(address)) };
+        }
+    } };
+    // 使用与播放器相同的固定版本路径，禁止测试访问真实网络。
+    function request(platform, hash = digest)
+    {
+        return quota.fetch(new Request(origin + "/lite/" + version + "/" + revision + "/" +
+            platform + "/bundles/" + hash + ".ab", { headers: { Range: "bytes=300-" } }), env);
+    }
+    for (const platform of ["Android", "PC"])
+    {
+        const response = await request(platform);
+        assert.equal(response.status, 307);
+        assert.match(response.headers.get("Cache-Control"), /no-store/);
+        assert.equal(response.headers.get("Location"), "https://raw.githubusercontent.com/Yokino337088/RevGame/" +
+            revision + "/" + platform + "/bundles/" + digest + ".ab");
+    }
+    assert.equal((await request("PC", "d".repeat(64))).status, 410);
+    assert.equal((await request("WebGL")).status, 404);
+    assert.equal((await (await quota.fetch(new Request(origin + "/lite/status"), env)).json()).used, 2468);
+    assert.equal((await (await quota.fetch(new Request(origin + "/status"), env)).json()).used, 0);
+    const [key] = counters.keys();
+    counters.set(key, 69999999999);
+    const denied = await request("Android");
+    assert.equal(denied.status, 401);
+    assert.equal(denied.headers.get("Location"), null);
+    assert.equal(counters.get(key), 69999999999);
+});
 
 // 用内存替身检查月度边界，不连接正式计数器。
 test("预扣不越过月度额度，达到阈值时停止新会话", async () =>

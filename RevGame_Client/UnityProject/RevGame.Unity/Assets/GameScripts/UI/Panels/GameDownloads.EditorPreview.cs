@@ -11,7 +11,7 @@ namespace RevGame.UI
     public static partial class GameDownloads
     {
         /// <summary>地址固定为本项目的公共文件源，GM 不接受任意网络地址。</summary>
-        private const string Source = "https://raw.githubusercontent.com/Yokino337088/RevGame/";
+        private const string Source = "https://revgame-quota-yokino.pages.dev/lite/";
         /// <summary>设备模拟器按手机资源预览，普通 Game View 读 PC。</summary>
         public static string DefaultPlatform => UnityEngine.Device.Application.isMobilePlatform ? "Android" : "PC";
         /// <summary>清单请求期间拦截重复进入。</summary>
@@ -74,6 +74,17 @@ namespace RevGame.UI
         public static string EditorStatus()
         {
             return _catalogState + "\n" + _transferState + "\n" + RevBundleGroups.PreviewDetails();
+        }
+
+        /// <summary>在空闲大厅复用玩家的额度提示，不修改云端计数或本地缓存。</summary>
+        public static string PreviewBudgetNotice()
+        {
+            if (!HomeIdle() || CommandBusy)
+            {
+                return "请在空闲大厅等待下载结束";
+            }
+            ShowBudgetNotice(new IOException("资源下载失败 preview HTTP=401"));
+            return "已显示分包额度提示，关闭即可退出";
         }
 
         /// <summary>只接受清单中存在的组，空白或拼写错误不能触发全部下载。</summary>
