@@ -41,6 +41,32 @@ jobs:
         with:
           # 取完整历史，供基线比较或源码身份核对。
           fetch-depth: 0
+          # 保留完整提交树和基线。门禁工具直接读取源码、表和清单，RevPolicy 按 Git 对象检查变更。
+          sparse-checkout: |
+            /.agents/
+            /.codex/skills/
+            /.github/
+            /tools/
+            /RevGame_Server/
+            /RevGame_Client/RevGameCore/
+            /RevGame_Client/Tests/
+            /RevGame_Client/UnityProject/Revolution.RevCLI/
+            /RevGame_Client/UnityProject/RevGame.Unity/Packages/
+            /RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Editor/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Scenes/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/WebGLTemplates/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC/PC.manifest
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/Android/Android.manifest
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC/BuildManifest.json
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/Android/BuildManifest.json
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/WebGL/BuildManifest.json
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/**/*.meta
+          sparse-checkout-cone-mode: false
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
       # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。

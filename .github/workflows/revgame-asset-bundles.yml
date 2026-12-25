@@ -452,8 +452,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: main
+          # 源资源身份由 HEAD 的目录树给出。分发只读取两端原包及四份公共文件。
           sparse-checkout: |
-            RevGame_Client/UnityProject/RevGame.Unity/Assets
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/Android
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Editor/RevResourceSystem
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Resources/ResourceSystem
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Generation
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevSoundSystem/Generated
             tools/UnityCI
       - name: 安装清单签名工具
         run: python -m pip install cryptography==46.0.5

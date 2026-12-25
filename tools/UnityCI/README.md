@@ -43,7 +43,7 @@ GameCI 按构建平台、Runner 系统与架构、固定编辑器镜像和项目
 
 推送 `main` 后，[三端预热工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-cache-warm.yml) 先比较推送前后的完整目录树。UnityProject、tools/UnityCI、根目录 .gitattributes、预热或共享出包工作流有变化时，才调度 Windows、Android 和 WebGL。无法比较时照常调度。缓存被淘汰或仓库缓存变量更新后，可在该工作流选择 main 手动检查三端。
 
-每个平台的导入、Editor 程序集和 Bee 精确缓存全部命中时跳过导入，缺少任一项时执行导入并保存缓存。正式包仍走手动出包入口。预热判断不控制编译检查、资源补包或业务回归。
+自动预热先检出配置与工具，用同一提交的 Git 目录树计算导入、Editor 程序集和 Bee 精确键。三项全命中时仍补齐目标平台的实际 AB、公共文件和编辑器入口目录，执行原有验包和清理。缺少任一项或探测失败时，先补齐完整工程再导入并保存缓存。统计检出耗时时应合计首次检出和补齐步骤。正式包仍走手动出包入口。预热判断不控制编译检查、资源补包或业务回归。
 
 需要复查导入或补做单平台预热时，在 **Actions → RevGame Unity 编译检查 → Run workflow** 选择 `main`，再选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。兼容前缀命中时，预热回执里的精确命中值可以是 `false`。 [手动导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
 

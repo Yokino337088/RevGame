@@ -122,6 +122,7 @@ jobs:
     steps:
       # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v5
+        if: ${{ !(inputs.import_only && inputs.skip_if_warm) }}
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
           # 只检出下面指定的源码、工具或验收输入，缩小工作区体积。
@@ -133,6 +134,15 @@ jobs:
             tools/UnityCI
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
+      # 自动预热先取计算精确键所需的配置，Assets 的对象 ID 直接从提交树读取。
+      - uses: actions/checkout@v5
+        if: inputs.import_only && inputs.skip_if_warm
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Client/UnityProject/RevGame.Unity/Packages
+            RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings
+            tools/UnityCI
       # 使用 GitHub Actions 的 Python 安装步骤，准备项目工具的运行环境。
       - uses: actions/setup-python@v6
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
@@ -147,6 +157,91 @@ jobs:
         with:
           # 固定网页转换和浏览器预览所用的 Node.js 22。
           node-version: '22'
+
+      # 不读取旧版回退键，探测失败或关闭编译缓存时一律补齐完整工程。
+      - name: 从提交树计算三层预热键
+        id: probe-key
+        if: inputs.import_only && inputs.skip_if_warm
+        continue-on-error: true
+        env:
+          REVGAME_DISABLE_COMPILE_CACHE: ${{ vars.REVGAME_DISABLE_COMPILE_CACHE }}
+          REVGAME_CACHE_EPOCH: ${{ vars.REVGAME_CACHE_EPOCH }}
+          REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
+          REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}
+        run: python -B tools/UnityCI/gameci_cache.py player
+
+      # 只查询本次精确键，三个探测使用和实际恢复相同的路径来匹配缓存版本。
+      - name: 查询本轮 Unity 导入缓存
+        id: import-cache-probe
+        if: inputs.import_only && inputs.skip_if_warm && steps.probe-key.outputs.key != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: &import-cache-paths |
+            RevGame_Client/UnityProject/RevGame.Unity/Library/Artifacts
+            RevGame_Client/UnityProject/RevGame.Unity/Library/ArtifactDB
+            RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
+          key: ${{ steps.probe-key.outputs.key }}
+          lookup-only: true
+
+      # Editor 程序集只接受同一编译输入，禁止用旧键前缀恢复已删除的 DLL。
+      - name: 查询本轮 Editor 程序集
+        id: script-probe
+        if: inputs.import_only && inputs.skip_if_warm && steps.probe-key.outputs.scripts != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: &script-path RevGame_Client/UnityProject/RevGame.Unity/Library/ScriptAssemblies
+          key: ${{ steps.probe-key.outputs.scripts }}
+          lookup-only: true
+
+      - name: 查询本轮 Bee 预热缓存
+        id: bee-cache-probe
+        if: inputs.import_only && inputs.skip_if_warm && steps.probe-key.outputs.bee != ''
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          # 归档编译对象与 Tundra 状态，Gradle 工程在 Bee/Android/Prj。
+          path: &bee-cache-paths |
+            ${{ env.REVGAME_BEE_DIRECTORY }}/artifacts
+            ${{ env.REVGAME_BEE_DIRECTORY }}/TundraBuildState.state*
+            ${{ env.REVGAME_BEE_DIRECTORY }}/tundra.digestcache
+          key: ${{ steps.probe-key.outputs.bee }}
+          lookup-only: true
+
+      - name: 记录已预热的平台
+        id: warm-cache
+        if: steps.import-cache-probe.outputs.cache-hit == 'true' && steps.bee-cache-probe.outputs.cache-hit == 'true' && steps.script-probe.outputs.cache-hit == 'true'
+        shell: pwsh
+        run: |
+          # 三个精确键都命中才跳过，任一缺失时沿用正常导入流程。
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value 'skip=true'
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "$env:REVGAME_TARGET 的 Unity 导入、Editor 程序集和工程 Bee 预热缓存均已就绪，跳过 Unity 导入。"
+
+      # 命中仍执行原 prepare 验包；未命中则在同一提交补齐原预热目录。
+      - name: 补齐目标平台验包或完整导入所需的文件
+        if: inputs.import_only && inputs.skip_if_warm
+        shell: bash
+        env:
+          HIT: ${{ steps.warm-cache.outputs.skip }}
+          PLATFORM: ${{ fromJSON('{"windows":"PC","android":"Android","webgl":"WebGL"}')[inputs.platform] }}
+        run: |
+          project=RevGame_Client/UnityProject/RevGame.Unity
+          if [[ "$HIT" == true ]]; then
+            # 公共目录也参与 StreamingAssets 隔离检查，只排除其他平台成品。
+            stream="$project/Assets/StreamingAssets"
+            paths=("$project/Assets/Editor/RevGame/ResourceBuild" "$stream/$PLATFORM")
+            git ls-tree -dz --name-only "HEAD:$stream" > "$RUNNER_TEMP/stream-dirs"
+            while IFS= read -r -d '' folder; do
+              case "$folder" in
+                PC|Android|WebGL) continue ;;
+              esac
+              paths+=("$stream/$folder")
+            done < "$RUNNER_TEMP/stream-dirs"
+            git sparse-checkout add -- "${paths[@]}"
+          else
+            git sparse-checkout add -- "$project" RevGame_Client/UnityProject/Revolution.RevCLI/revautomation
+          fi
 
       # 预热可与补包并行；实际 Player 只接受本提交的同版 AB。
       - name: 核对出包源码和目标平台资源版本
@@ -168,6 +263,7 @@ jobs:
       - name: 计算 Unity 导入和分层编译缓存键
         # 用此步骤 ID 读取精确导入键和兼容前缀。
         id: import-cache-key
+        if: steps.warm-cache.outputs.skip != 'true'
         # 缓存键计算异常时允许后续按无缓存路径运行。
         continue-on-error: true
         env:
@@ -181,54 +277,6 @@ jobs:
           REVGAME_LEGACY_IMPORT_COMPATIBILITY: ${{ hashFiles('RevGame_Client/UnityProject/RevGame.Unity/Packages/**', 'RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/**') }}
         # 与 AB 工作流共用三端导入配置指纹。
         run: python -B tools/UnityCI/gameci_cache.py player
-
-      # 只查询本次精确键，三个探测使用和实际恢复相同的路径来匹配缓存版本。
-      - name: 查询本轮 Unity 导入缓存
-        id: import-cache-probe
-        if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.key != ''
-        uses: actions/cache/restore@v5
-        continue-on-error: true
-        with:
-          path: &import-cache-paths |
-            RevGame_Client/UnityProject/RevGame.Unity/Library/Artifacts
-            RevGame_Client/UnityProject/RevGame.Unity/Library/ArtifactDB
-            RevGame_Client/UnityProject/RevGame.Unity/Library/SourceAssetDB
-          key: ${{ steps.import-cache-key.outputs.key }}
-          lookup-only: true
-
-      # Editor 程序集只接受同一编译输入，禁止用旧键前缀恢复已删除的 DLL。
-      - name: 查询本轮 Editor 程序集
-        id: script-probe
-        if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.scripts != ''
-        uses: actions/cache/restore@v5
-        continue-on-error: true
-        with:
-          path: &script-path RevGame_Client/UnityProject/RevGame.Unity/Library/ScriptAssemblies
-          key: &script-key ${{ steps.import-cache-key.outputs.scripts }}
-          lookup-only: true
-
-      - name: 查询本轮 Bee 预热缓存
-        id: bee-cache-probe
-        if: inputs.import_only && inputs.skip_if_warm && steps.import-cache-key.outputs.bee != ''
-        uses: actions/cache/restore@v5
-        continue-on-error: true
-        with:
-          # 归档编译对象与 Tundra 状态，Gradle 工程在 Bee/Android/Prj。
-          path: &bee-cache-paths |
-            ${{ env.REVGAME_BEE_DIRECTORY }}/artifacts
-            ${{ env.REVGAME_BEE_DIRECTORY }}/TundraBuildState.state*
-            ${{ env.REVGAME_BEE_DIRECTORY }}/tundra.digestcache
-          key: &bee-cache-key ${{ steps.import-cache-key.outputs.bee }}
-          lookup-only: true
-
-      - name: 记录已预热的平台
-        id: warm-cache
-        if: steps.import-cache-probe.outputs.cache-hit == 'true' && steps.bee-cache-probe.outputs.cache-hit == 'true' && steps.script-probe.outputs.cache-hit == 'true'
-        shell: pwsh
-        run: |
-          # 三个精确键都命中才跳过，任一缺失时沿用正常导入流程。
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value 'skip=true'
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "$env:REVGAME_TARGET 的 Unity 导入、Editor 程序集和工程 Bee 预热缓存均已就绪，跳过 Unity 导入。"
 
       # 先确认 Unity 激活和目标平台所需的签名输入齐全。
       - name: 检查授权和目标签名
@@ -366,7 +414,7 @@ jobs:
         continue-on-error: true
         with:
           path: *script-path
-          key: *script-key
+          key: ${{ steps.import-cache-key.outputs.scripts }}
 
       # 机器缓存可含 libIL2CPP 等跨构建产物。只恢复本平台、包型和环境的专用目录。
       - name: 恢复 Player 机器 Bee 缓存
@@ -391,7 +439,7 @@ jobs:
           # 保留 Unity 编译对象和 Tundra 状态。Gradle 工程在 Bee/Android/Prj，位于归档范围外。
           path: *bee-cache-paths
           # 按编译输入和包型分开归档，不让单纯贴图修改产生新编译键。
-          key: *bee-cache-key
+          key: ${{ steps.import-cache-key.outputs.bee }}
           # 先复用同包型历史节点；首次出包可从相同代码的纯导入任务起步，交给 Bee 逐节点判断。
           restore-keys: |
             ${{ steps.import-cache-key.outputs.bee-prefix }}
@@ -679,7 +727,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: *script-path
-          key: *script-key
+          key: ${{ steps.import-cache-key.outputs.scripts }}
 
       - name: 保存有实际产物的机器 Bee 缓存
         if: steps.machine-cache.outputs.cache-primary-key != '' && steps.machine-cache.outputs.cache-hit != 'true' && steps.compile-files.outputs.machine == 'true'

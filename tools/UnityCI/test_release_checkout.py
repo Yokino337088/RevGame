@@ -35,7 +35,9 @@ INPUTS = {
                                     for platform in ab.TARGETS]],
     ("asset-bundles", "build"): ["tools/font-subset.py", "tools/font-subset-requirements.txt",
                                  "tools/UnityCI/gameci_cache.py", f"{PROJECT}/Packages/manifest.json"],
-    ("asset-bundles", "distribute"): [*PUBLIC, "tools/UnityCI/resource_groups.py", "tools/UnityCI/asset_public_key.txt"],
+    ("asset-bundles", "distribute"): [*PUBLIC, "tools/UnityCI/resource_groups.py", "tools/UnityCI/asset_public_key.txt",
+                                      *[f"{PROJECT}/Assets/StreamingAssets/{name}/BuildManifest.json"
+                                        for name in ("PC", "Android")]],
     ("asset-bundles", "publish"): [*PUBLIC, "tools/UnityCI/release_asset_bundles.py", "tools/RevPolicy/check.py"],
     ("lan-bridge", "windows"): ["tools/RevGameLanBridge/RevGameLanBridge.csproj",
                                 "tools/RevGameLanBridge/Program.cs", "tools/RevGameLanBridge/BridgeRoom.cs",
@@ -51,6 +53,10 @@ INPUTS = {
         f"{PROJECT}/Assets/Scenes/StartScene.unity", f"{PROJECT}/Assets/Scenes/StartScene.unity.meta",
         "tools/UnityCI/RevGameGameCiImportProbe.cs", "tools/UnityCI/RevGameGameCiRelease.cs",
         "tools/UnityCI/gameci_release.py", "tools/UnityCI/release.py"],
+    # 自动预热的第二种检出只算精确键，命中后仍下载目标包进行字节校验。
+    ("gameci-personal-release", "release-probe"): [
+        "tools/UnityCI/gameci_cache.py", "tools/UnityCI/release.py",
+        f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectSettings.asset"],
     ("gameci-personal-release", "release"): [
         *PUBLIC, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
         "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/gameci_release.py",
@@ -71,7 +77,13 @@ INPUTS = {
         f"{PROJECT}/Assets/GameScripts/Pvp/Core/GoCore.cs",
         f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
     ],
-    # 决斗和围棋服务已独立检出；各自的编译入口、运行依赖与协议替身都要在工作区中可见。
+    # 门禁本身会读取章节主清单、网页模板、技能和各条流水线的依赖。
+    ("policy", "revgame-policy"): [
+        ".agents/plugins/marketplace.json", ".codex/skills/revolution.lock.json",
+        "tools/RevPolicy/check.py", "tools/UnityCI/test_release_checkout.py",
+        f"{PROJECT}/Assets/WebGLTemplates/RevGameFullscreen/index.html",
+        *[f"{PROJECT}/Assets/StreamingAssets/{name}/{file}" for name in ("PC", "Android")
+          for file in ("BuildManifest.json", f"{name}.manifest")]],
     # 两套离线回归都要覆盖工程入口、链接源码和远征运行时读取的数据表。
     ("policy", "offline-rules"): [
         "RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj",
@@ -124,6 +136,9 @@ class CheckoutTests(unittest.TestCase):
                 # 同任务的第二份检出只编译历史服务端，探针来自第一份。
                 if key in (("duel-link", "build"), ("duel-stream", "build")) and key in seen:
                     key = (key[0], "build-baseline")
+                # 同一出包任务中，普通检出与自动预热探测使用互斥条件。
+                if key == ("gameci-personal-release", "release") and key in seen:
+                    key = (key[0], "release-probe")
                 seen.add(key)
                 value = line.split(": ", 1)[1].strip()
                 entries = [] if value == "|" else [value]
