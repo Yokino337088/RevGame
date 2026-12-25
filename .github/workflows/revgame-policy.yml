@@ -44,7 +44,14 @@ jobs:
           # 保留完整提交树和基线。门禁工具直接读取源码、表和清单，RevPolicy 按 Git 对象检查变更。
           sparse-checkout: |
             /.agents/
-            /.codex/skills/
+            /.codex/
+            /.githooks/
+            /AGENTS.md
+            /README.md
+            /RevGame_Client/文档/**/*.html
+            /RevGame_Client/文档/**/*.md
+            /RevGame_Client/策划案/**/*.html
+            /RevGame_Client/策划案/**/*.md
             /.github/
             /tools/
             /RevGame_Server/

@@ -80,6 +80,7 @@ INPUTS = {
     # 门禁本身会读取章节主清单、网页模板、技能和各条流水线的依赖。
     ("policy", "revgame-policy"): [
         ".agents/plugins/marketplace.json", ".codex/skills/revolution.lock.json",
+        ".codex/rev-policy.json", ".githooks/pre-commit", "AGENTS.md",
         "tools/RevPolicy/check.py", "tools/UnityCI/test_release_checkout.py",
         f"{PROJECT}/Assets/WebGLTemplates/RevGameFullscreen/index.html",
         *[f"{PROJECT}/Assets/StreamingAssets/{name}/{file}" for name in ("PC", "Android")
