@@ -4,14 +4,45 @@ name: RevGame 推送后预热三端 Unity 缓存
 on:
   push:
     branches: [main]
+  # 缓存被淘汰或更新仓库变量后，可手动重新检查三端。
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  inputs-changed:
+    if: github.repository == 'Yokino337088/RevGame' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      unchanged: ${{ steps.compare.outputs.unchanged }}
+    steps:
+      # 比较整次推送的目录树，避免大提交只检查到部分文件。
+      - name: 检查三端预热输入
+        id: compare
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # 仅取两端提交和目录树，无法比较时保留三端预热。
+          repo="$RUNNER_TEMP/warm-inputs.git"
+          git init --bare --quiet "$repo"
+          if timeout 45s git -C "$repo" fetch --quiet --no-tags --depth=1 --filter=blob:none \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$BEFORE" "$GITHUB_SHA" &&
+             git -C "$repo" diff --quiet --no-renames "$BEFORE" "$GITHUB_SHA" -- \
+              RevGame_Client/UnityProject tools/UnityCI .gitattributes \
+              .github/workflows/revgame-gameci-cache-warm.yml \
+              .github/workflows/revgame-gameci-personal-release.yml; then
+            echo 'unchanged=true' >> "$GITHUB_OUTPUT"
+            echo 'Unity 工程与预热工具未变，跳过三端预热。' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   warm:
-    # 仅在主仓库使用已经配置的 Unity 许可。
-    if: github.repository == 'Yokino337088/RevGame'
+    needs: inputs-changed
+    # 手动运行或检测失败时仍检查三端，取消的运行不再调度。
+    if: >-
+      !cancelled() && github.repository == 'Yokino337088/RevGame' &&
+      github.ref == 'refs/heads/main' && needs.inputs-changed.outputs.unchanged != 'true'
     strategy:
       # 任一平台导入失败时，让其他平台继续保存自己的缓存。
       fail-fast: false

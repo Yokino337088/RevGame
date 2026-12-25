@@ -239,6 +239,10 @@ jobs:
         if: steps.changes.outputs.needed == 'true'
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
+          # 保留整个 Unity 工程和导入工具，避免拉取工程外的美术源稿。
+          sparse-checkout: |
+            RevGame_Client/UnityProject
+            tools/UnityCI
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
 

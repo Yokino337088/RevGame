@@ -150,6 +150,15 @@ jobs:
     steps:
       # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
+        with:
+          # 离线回归链接真实业务和框架源码，保留完整数据表，省去三端成品与美术源稿。
+          persist-credentials: false
+          sparse-checkout: |
+            RevGame_Client/Tests/CombatAttackRegression
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime
+            tools/PvpRulesChecks
       # 围棋步骤单独引用此 ID 判断 .NET SDK 是否可用。
       - id: offline-dotnet
         # 安装本轮编译和测试所需的 .NET SDK。
