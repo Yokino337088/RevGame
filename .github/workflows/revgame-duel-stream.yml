@@ -6,15 +6,6 @@ on:
         description: 五个种子，每席五十次操作
         type: boolean
         default: true
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/revgame-duel-stream.yml'
-      - 'tools/DuelPredictionChecks/**'
-      - 'RevGame_Server/RevGame.Server/Tools/GoRelayProbe/**'
-      - 'RevGame_Server/RevGame.Server/Server/**/Pvp/**'
-      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
-      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/**'
 permissions:
   contents: read
 env:

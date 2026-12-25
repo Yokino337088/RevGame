@@ -1,4 +1,4 @@
-# 正式出包复用此流程，核对指定源码提交的 DLL 及四项既有 CI 结果。
+# 正式出包复用此流程，核对指定源码提交的 DLL 及两项既有 CI 结果。
 name: RevGame 正式出包前核对 CI
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
@@ -57,11 +57,11 @@ jobs:
       - name: 确认当前提交已含匹配的 Windows 决斗库
         # 按本轮使用的提交校验已入库 Windows DLL 和源输入摘要。
         run: python -B tools/UnityCI/native_windows.py check
-      # 按当前提交的精确 SHA 核对四项 CI 作业。
+      # 按当前提交的精确 SHA 核对两项 CI 作业。
       - name: 核对同一提交的规范、离线规则、决斗及 Unity 编译
         # 以下变量只供这个步骤及其启动的程序读取。
         env:
           # 为此步骤的 GitHub CLI 调用提供当前运行的令牌。
           GH_TOKEN: ${{ github.token }}
-        # 读取对应提交的现有四项 CI 检查，并据其结论决定是否放行。
+        # 读取对应提交的现有两项 CI 检查，并据其结论决定是否放行。
         run: python -B tools/UnityCI/release_checks.py

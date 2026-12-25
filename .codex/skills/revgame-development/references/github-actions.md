@@ -6,7 +6,7 @@
 
 ## 改远征规则或排查离线回归
 
-`offline-rules` 在 Ubuntu 使用 .NET 10，依次编译远征控制台项目、执行它的默认全量入口，再执行围棋规则。环境安装成功且没有取消时，围棋步骤在远征失败后也会运行。远征失败仍会使该 job 失败。仓库检查另用 Python 3.11 和 .NET 8 运行资产、语言规范及验包工具回归。Windows 的 `duel-prediction` 负责带原生库的预测和围棋服务回归。 [规范及三项任务](../../../../.github/workflows/revgame-policy.yml) · [Actions 的状态条件](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions)
+日常运行 RevPolicy，资源归属由实际改动触发。`tools/UnityCI/policy_scope.py` 按各测试工程引用的源码和输入选择任务。Ubuntu 的 `offline-rules` 分别选择远征或围棋规则，Windows 的 `duel-prediction` 和 `pvp-service` 独立运行。手动运行[规范检查](../../../../.github/workflows/revgame-policy.yml)覆盖全部规则、弱网模拟及配套工具。真实 KCP 和三通道弱网对照分别在各自工作流手动启动。
 
 用户委托本地规则回归时，在仓库根按范围运行与 CI 同构的对应步骤。测试读取已导出的 `Assets/GameRes/Data`，显示实际完成的场景和断言，失败返回非零。只查 Boss 可将导表目录作为第一个参数，随后传入 `boss`。默认运行不给参数。
 
@@ -31,7 +31,7 @@ python tools/RevPolicy/check.py --staged
 
 事件监听先收集这一模拟步的回执，随后在测试入口断言。`RevEvent` 会隔离监听异常，把断言留在外层，可以直接报出提前出招的章号、技能和两个时间，省去从后续的轮次超时反推第一处错误。
 
-默认配置全量由 `offline-rules` 执行。维护数值调参相关断言时，可将合法的时间、倍率或行序变体和能识别规则破坏的反例加入可重复的用例。固定种子和步长，回收事件订阅与状态机。需要报告云端结果时，按提交 SHA 读取实际运行。用户委托的单项本地诊断按指定范围执行。 [远征控制台回归](../../../../RevGame_Client/Tests/CombatAttackRegression/README.md) · [统一日志依赖的修复实例](https://github.com/Yokino337088/RevGame/commit/047381a0bcbbd1718f70df1c51d5630aa45a92e2)
+命中远征输入时，默认配置全量由 `offline-rules` 执行。维护数值调参相关断言时，可将合法的时间、倍率或行序变体和能识别规则破坏的反例加入可重复的用例。固定种子和步长，回收事件订阅与状态机。需要报告云端结果时，按提交 SHA 读取实际运行。用户委托的单项本地诊断按指定范围执行。 [远征控制台回归](../../../../RevGame_Client/Tests/CombatAttackRegression/README.md) · [统一日志依赖的修复实例](https://github.com/Yokino337088/RevGame/commit/047381a0bcbbd1718f70df1c51d5630aa45a92e2)
 
 ## Android 完整离线包
 
@@ -43,7 +43,7 @@ python tools/RevPolicy/check.py --staged
 
 | 要交付的内容 | 实际入口与验收 |
 | --- | --- |
-| 主分支或 PR 的代码和资产 | `revgame-policy.yml` 核对规范、离线规则、原生决斗预测及围棋服务。`revgame-gameci-personal-smoke.yml` 在通过条件的提交上做 GameCI 导入和 Unity 脚本编译。游戏测试仍走其对应入口。 [规范任务](../../../../.github/workflows/revgame-policy.yml) · [编译任务](../../../../.github/workflows/revgame-gameci-personal-smoke.yml) |
+| 主分支或 PR 的代码和资产 | `revgame-policy.yml` 核对规范，并按改动选择离线规则、决斗预测及围棋服务。`revgame-gameci-personal-smoke.yml` 在通过条件的提交上做 GameCI 导入和 Unity 脚本编译。游戏测试仍走其对应入口。 [规范任务](../../../../.github/workflows/revgame-policy.yml) · [编译任务](../../../../.github/workflows/revgame-gameci-personal-smoke.yml) |
 | 决斗原生接口、协议或库 | `revgame-native-windows.yml` 检测源文件和提交中的清单，Windows 构建 DLL，Linux 验证同版原生代码，合格后回写 Windows 库并通知常规检查。 [原生工作流](../../../../.github/workflows/revgame-native-windows.yml) |
 | 源资源、图集或需要重建的 AB | 默认只验本机目标包，通过后与源码一起推送。`revgame-asset-bundles.yml` 验证已入库的包，只补建缺版目标，自动合验后回写。排查云端产物时核对 `RevGame-AB-Source`、公共映射及清单。 [三端 AB 工作流](../../../../.github/workflows/revgame-asset-bundles.yml) |
 | Revolution 运行库升级和跨 Unity 版本兼容 | `revgame-revolution-compatibility.yml` 从实际导入来源读取包和提交，调用固定版本的 Revolution 可复用兼容性工作流。检查版本矩阵的导入与编译结论。 [兼容性检查](../../../../.github/workflows/revgame-revolution-compatibility.yml) |
@@ -56,7 +56,7 @@ python tools/RevPolicy/check.py --staged
 
 ## 核对回写、缓存和发布边界
 
-- 原生与 AB 回写的普通检查用 `revgame-native-synced` 或 `revgame-ab-synced` 通知。消费者核对 `client_payload.sha` 是否等于本轮 SHA。发布门禁复用该提交已有的规范、离线、决斗预测和 Unity 编译结果。看到旧源码的成功结果时，继续跟到实际回写提交的检查。 [同 SHA 校验实现](../../../../tools/UnityCI/release_checks.py)
+- 原生与 AB 回写的普通检查用 `revgame-native-synced` 或 `revgame-ab-synced` 通知。消费者核对 `client_payload.sha` 是否等于本轮 SHA。发布门禁复用该提交已有的规范和 Unity 编译结果。看到旧源码的成功结果时，继续跟到实际回写提交的检查。 [同 SHA 校验实现](../../../../tools/UnityCI/release_checks.py)
 - 资源改动在本机目标验收通过并推送成功后完成交付。云端补包和回写由工作流后台接续。用户明确委托核对回写时，检查平台清单、哈希、映射与配套文件。GameCI 从所选提交读取该平台 AB。 [GameCI 与回写细节](gameci-build-delivery.md)
 - 导入缓存属于加速。交付证据来自真实的编译、构建和验包回执。定位压缩、资源加载、浏览器首屏或 DLL 时保留目标平台与同一 SHA，选择实际依赖的步骤重验。
 - 修改工作流同时检查权限和失败传播。共享构建参数从调用工作流传入，PR 使用目标基线的 RevPolicy，正式发布只读取同 SHA 的检查。改步骤名称或 job ID 前，先查发布门禁及消费脚本。可验证的失败保留给工作流结果。 [发布门禁实现](../../../../tools/UnityCI/release_checks.py)

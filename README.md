@@ -189,7 +189,7 @@ flowchart TD
 
 | 实际入口 | 它在 RevGame 帮开发者做什么 |
 | --- | --- |
-| ✅ [规范检查](.github/workflows/revgame-policy.yml) 和 [Unity 编译检查](.github/workflows/revgame-gameci-personal-smoke.yml) | 推送主分支或提交相应 PR 后运行。前者检查代码与资产、远征和围棋离线规则，以及 Windows 的决斗预测和围棋服务。后者用 Unity 导入启动场景并编译脚本。缺引用、规则断言或导入出错时，有各自的任务日志可查。 [远征回归实战](https://github.com/Yokino337088/RevGame/wiki/%E8%BF%9C%E5%BE%81%E5%9B%9E%E5%BD%92%E5%AE%9E%E6%88%98-%E4%BB%8EGitHub-Actions%E7%BA%A2%E7%81%AF%E6%9F%A5%E5%88%B0%E8%A7%84%E5%88%99) |
+| ✅ [规范检查](.github/workflows/revgame-policy.yml) 和 [Unity 编译检查](.github/workflows/revgame-gameci-personal-smoke.yml) | 推送主分支或提交相应 PR 后运行。前者检查代码与资产，按实际改动选择远征、围棋规则、决斗预测和围棋服务回归。后者用 Unity 导入启动场景并编译脚本。缺引用、规则断言或导入出错时，有各自的任务日志可查。 [远征回归实战](https://github.com/Yokino337088/RevGame/wiki/%E8%BF%9C%E5%BE%81%E5%9B%9E%E5%BD%92%E5%AE%9E%E6%88%98-%E4%BB%8EGitHub-Actions%E7%BA%A2%E7%81%AF%E6%9F%A5%E5%88%B0%E8%A7%84%E5%88%99) |
 | 📦 [三端 AB 自动补齐](.github/workflows/revgame-asset-bundles.yml) 和 [Windows 决斗 DLL 同步](.github/workflows/revgame-native-windows.yml) | 比较源输入和已有产物。资源包缺失、损坏或过期时，用同一源码提交生成 Windows、Android、WebGL 的包并合验回写。原生内核有变化时编译 Windows DLL，并做 Linux 回放指纹对照。团队可以从实际回写提交取成品，少跑几轮重复构建。 |
 | 🔄 [Revolution 兼容性检查](.github/workflows/revgame-revolution-compatibility.yml) | 更新已导入的框架时，在干净工程里按 Unity 版本矩阵验证导入，及早发现包依赖和版本不兼容。 |
 | 🧪 手动测试包 | 用选定的提交和目标平台 AB 构建 Player（可以独立启动的游戏）。[Windows 测试包](.github/workflows/revgame-gameci-test-windows.yml)、[Android 测试包](.github/workflows/revgame-gameci-test-android.yml)、[WebGL 测试包](.github/workflows/revgame-gameci-test-webgl.yml) 带自动化和帧时采样能力，方便拿到设备上复测。 |

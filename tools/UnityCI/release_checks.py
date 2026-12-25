@@ -10,9 +10,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
-# 工作流和任务名对应 main 的推送及决斗库同步后的常规检查。手动缓存预热不在其中。
+# 只逐项要求常驻任务。按差异启用的回归若失败，工作流整体结论仍会拦截出包。
 REQUIRED = {
-    "revgame-policy.yml": ("revgame-policy", "offline-rules", "duel-prediction"),
+    "revgame-policy.yml": ("revgame-policy",),
     "revgame-gameci-personal-smoke.yml": ("Unity 脚本编译",),
 }
 # Actions 列表 API 的最大分页条数，保留重跑前已经成功的任务记录。

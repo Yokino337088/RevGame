@@ -38,9 +38,9 @@ python "$cli/rev.py" --project $project --mode live call revab.offline-status
 3. 发布下载链接前核对产物名、构建报告、Build ID、Unity、脚本后端、目标架构和测试能力。Android 同时检查实际应用 ID 与签名。WebGL 核对 `index.html` 引用的构建文件、Wasm 和网页启动配置里的产品名。核对下载产物摘要。跨 Windows 本地检出和云端时，清单 JSON 可能出现 CRLF/LF 差异，对照选定提交的 Git 文件，再逐项比较 AB 文件的实际字节。
 4. 把测试运行时的 Build ID 与构建报告对应，再进入隔离真机或独立 Player 测试。Editor、桌面独立包、安卓和浏览器各自报告。需要长期保存的证据遵循项目验收目录约定。
 
-三个 GameCI 正式包入口在启动 Unity 前，确认本轮提交已有匹配源码的 Windows 决斗库，再用完整 SHA 查询 `main` 已有的规范、离线规则、决斗预测和 Unity 脚本编译结果。普通提交使用 push 回执，DLL 和 AB 的机器人提交使用同步完成后显式启动的常规 CI。检查失败、仍在运行或缺少结果时，打开门禁摘要查看对应链接，确认同一提交的常规 CI 通过后重试正式包。[正式包 CI 门禁](../../../../.github/workflows/revgame-release-checks.yml)
+三个 GameCI 正式包入口在启动 Unity 前，确认本轮提交已有匹配源码的 Windows 决斗库，再用完整 SHA 查询 `main` 已有的规范和 Unity 脚本编译结果。普通提交使用 push 回执，DLL 和 AB 的机器人提交使用同步完成后显式启动的常规 CI。检查失败、仍在运行或缺少结果时，打开门禁摘要查看对应链接，确认同一提交的常规 CI 通过后重试正式包。[正式包 CI 门禁](../../../../.github/workflows/revgame-release-checks.yml)
 
-常规规范检查同时运行验包和发布门禁的工具测试。Windows 决斗回归后会运行围棋服务离线测试，覆盖读秒、状态、Agent 和战术搜索。联机和 Player 的实际行为仍走各自的验收入口。[常规规范检查](../../../../.github/workflows/revgame-policy.yml)
+按改动选中的业务回归失败会阻断出包。手动运行规范检查可覆盖验包和发布门禁工具测试。联机和 Player 的实际行为仍走各自的验收入口。[常规规范检查](../../../../.github/workflows/revgame-policy.yml)
 
 ## GameRes 推送后自动补齐三端 AB
 

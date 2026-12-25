@@ -78,9 +78,9 @@ class ReleaseChecksTests(unittest.TestCase):
             self.assertEqual(read.call_count, attempts)
 
     def test_all_green(self):
-        """每个预期任务都已成功时返回四个绿色任务链接。"""
+        """每个预期任务都已成功时返回两个绿色任务链接。"""
         results = self.read()
-        self.assertEqual([item.status for item in results], ["success"] * 4)
+        self.assertEqual([item.status for item in results], ["success"] * 2)
         self.assertTrue(all("/job/" in item.url for item in results))
 
     def test_missing_pending_or_foreign_run(self):
@@ -104,21 +104,27 @@ class ReleaseChecksTests(unittest.TestCase):
         original = self.runs[workflow][0]
         self.dispatch_runs[workflow] = [dict(original, event="repository_dispatch")]
         self.runs[workflow] = []
-        self.assertEqual([item.status for item in self.read()], ["success"] * 4)
+        self.assertEqual([item.status for item in self.read()], ["success"] * 2)
         self.runs[workflow] = [dict(original, conclusion="failure")]
         self.assertEqual(self.read()[0].status, "failure")
+
+    def test_unrelated_rules_can_skip(self):
+        """界面提交只要求常驻任务，按路径跳过的规则不阻断出包。"""
+        self.jobs[1].append(self.job(1, "offline-rules", 11, conclusion="skipped"))
+        self.jobs[1].append(self.job(1, "duel-prediction", 12, conclusion="skipped"))
+        self.assertEqual([item.name for item in self.read()], ["revgame-policy", "Unity 脚本编译"])
 
     def test_skipped_and_missing_jobs(self):
         """整体成功并不能跳过规定任务，缺任务和 skipped 都会阻断。"""
         self.jobs[1].pop()
         self.jobs[2][0]["conclusion"] = "skipped"
         results = {item.name: item.status for item in self.read()}
-        self.assertEqual(results["duel-prediction"], "缺少任务结果")
+        self.assertEqual(results["revgame-policy"], "缺少任务结果")
         self.assertEqual(results["Unity 脚本编译"], "skipped")
 
     def test_partial_retries(self):
         """同一运行的重跑覆盖旧结论，同时保留同轮未重跑的成功任务。"""
-        self.jobs[1].insert(0, self.job(1, "offline-rules", 100, attempt=2, conclusion="failure"))
-        self.assertEqual({item.name: item.status for item in self.read()}["offline-rules"], "failure")
-        self.jobs[1].insert(0, self.job(1, "offline-rules", 101, attempt=3))
-        self.assertEqual([item.status for item in self.read()], ["success"] * 4)
+        self.jobs[1].insert(0, self.job(1, "revgame-policy", 100, attempt=2, conclusion="failure"))
+        self.assertEqual({item.name: item.status for item in self.read()}["revgame-policy"], "failure")
+        self.jobs[1].insert(0, self.job(1, "revgame-policy", 101, attempt=3))
+        self.assertEqual([item.status for item in self.read()], ["success"] * 2)

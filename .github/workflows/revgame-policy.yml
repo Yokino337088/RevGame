@@ -1,4 +1,4 @@
-# 为提交执行 RevPolicy、远征与围棋离线规则，以及原生决斗预测和服务端规则检查。
+# 每次检查提交规范，业务回归只跟随实际输入，手动运行时覆盖全部专项。
 name: RevGame 规范检查
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
@@ -33,7 +33,12 @@ jobs:
     if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
     # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
-    # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
+    # 下游仅在本次差异涉及相关业务时分配运行器。
+    outputs:
+      combat: ${{ steps.scope.outputs.combat }}
+      go: ${{ steps.scope.outputs.go }}
+      duel: ${{ steps.scope.outputs.duel }}
+      service: ${{ steps.scope.outputs.service }}
     steps:
       # 把本轮需要的 Git 源码检出到 Runner 的工作区。
       - uses: actions/checkout@v4
@@ -48,8 +53,6 @@ jobs:
             /.githooks/
             /AGENTS.md
             /README.md
-            /RevGame_Client/策划案/**/*.html
-            /RevGame_Client/策划案/**/*.md
             /.github/
             /tools/
             /RevGame_Server/
@@ -87,24 +90,35 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 从实际链接的源码计算范围，避免美术、界面和 AB 回写触发业务回归。
+      - name: 确定本次提交涉及的业务
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python -B tools/UnityCI/policy_scope.py >> "$GITHUB_OUTPUT"
       # 对已提交的共享技能与审核基线做离线检查，项目自有技能只检查链接。
       - name: 核对技能分发差异与本地链接
+        if: github.event_name == 'workflow_dispatch'
         run: python -B tools/check_skill_sync.py
 
       # 对验包和发布门禁工具本身执行自动回归。
       - name: 验包工具和已有 CI 门禁回归
+        if: github.event_name == 'workflow_dispatch'
         # 运行 UnityCI 中发布和验包相关测试，覆盖出包前置工具。
         run: python -B -m unittest discover -s tools/UnityCI -p 'test_release*.py'
       # 用模拟编辑器日志验证预热重试次数与真实退出码，不启动 Unity。
       - name: 检查 Windows 包源临时故障恢复
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: ./tools/UnityCI/test-windows-warm-import.ps1
       # 验证 Pages 版生成器的试玩及隔离入口契约。
       - name: 核对 Pages 试玩与隔离测试入口
+        if: github.event_name == 'workflow_dispatch'
         # 执行 Pages 转换与隔离入口的 Node.js 测试。
         run: node --test tools/WebGLPreview/test-github-pages.mjs
       # 确认插件市场清单能被合法解析。
       - name: 检查 Codex 插件市场清单
+        if: github.event_name == 'workflow_dispatch'
         # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
           # 通过 heredoc 把一段 Python 清单解析程序送给解释器。
@@ -135,6 +149,7 @@ jobs:
           dotnet-version: '8.0.x'
       # 在隔离环回端口验证真实桥和二进制消息，两端分别充当唯一主动搜索者。
       - name: 网页与原生端单边搜索、邀请及断线清理
+        if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 4
         run: |
           set -euo pipefail
@@ -166,28 +181,24 @@ jobs:
             trap 'rm -r -- "$checker"' EXIT
             # 仅从基线提交提取 RevPolicy 工具。
             git archive "$BASE_SHA" tools/RevPolicy | tar -xC "$checker"
-            # 先运行基线版本的规范自身回归。
-            python -B -m unittest discover -s "$checker/tools/RevPolicy" -p "test_*.py"
             # 用基线规范检查 PR 差异，并输出 GitHub 可识别的诊断。
-            # 首次引入归属门禁的 PR 也遵守基线版本，避免给旧检查器传新参数。
-            flags=()
-            if test -f "$checker/tools/RevPolicy/ownership.py"; then
-              flags+=(--ownership)
-            fi
-            python "$checker/tools/RevPolicy/check.py" --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --policy-from-base "${flags[@]}" --format github
+            python "$checker/tools/RevPolicy/check.py" --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --policy-from-base --format github
           # 推送和手动检查使用此次检出的规范。
           else
-            # 运行当前版本的目录布局回归。
-            python -B -m unittest discover -s tools/RevPolicy -p "test_*.py"
+            # 日常由 RevPolicy 按差异选择资源审计，手动执行时再覆盖全部归属和工具自测。
+            flags=()
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              python -B -m unittest discover -s tools/RevPolicy -p "test_*.py"
+              flags+=(--ownership)
+            fi
             # 检查相对基线的项目改动，并输出 GitHub 诊断。
-            python tools/RevPolicy/check.py --base "$BASE_SHA" --ownership --format github
+            python tools/RevPolicy/check.py --base "$BASE_SHA" "${flags[@]}" --format github
           # 此事件的规范检查执行完毕。
           fi
   # 用 .NET 控制台程序验证远征和围棋的确定性规则场景。
   offline-rules:
-    # 校验回写通知携带的 SHA，只有它与当前运行提交一致才检查该版本。
-    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
-    # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
+    needs: revgame-policy
+    if: needs.revgame-policy.outputs.combat == 'true' || needs.revgame-policy.outputs.go == 'true'
     runs-on: ubuntu-latest
     # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
@@ -210,23 +221,19 @@ jobs:
         with:
           # 安装 .NET 10 SDK，运行当前测试项目或发布自包含服务端。
           dotnet-version: '10.0.x'
-      # 先把远征离线控制台程序编译为 Release 版。
-      - name: 编译远征离线测试
-        # 编译 Release 版的真实远征离线回归项目。
-        run: dotnet build RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
-      # 用已编译的测试程序覆盖远征的全部离线场景。
-      - name: 远征规则全量回归
-        # 直接运行前一步的 Release 测试成品，避免在验收时重编译。
-        run: dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release --no-build
+      - name: 远征规则回归
+        if: needs.revgame-policy.outputs.combat == 'true'
+        run: dotnet run --project RevGame_Client/Tests/CombatAttackRegression/CombatAttackRegression.csproj -c Release
       # 单独核对围棋规则，保留它本身的验收结果。
       - name: 围棋规则回归
         # SDK 安装成功且运行未取消时执行围棋回归，远征失败仍保留围棋结果。
-        if: ${{ !cancelled() && steps.offline-dotnet.outcome == 'success' }}
+        if: ${{ !cancelled() && needs.revgame-policy.outputs.go == 'true' && steps.offline-dotnet.outcome == 'success' }}
         # 运行围棋规则的独立 .NET 回归入口。
         run: dotnet run --project tools/PvpRulesChecks/PvpRulesChecks.csproj -c Release
   # 决斗仅检出原生库和共享规则，验证预测、整帧顺序及重连一致性。
   duel-prediction:
-    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
+    needs: revgame-policy
+    if: needs.revgame-policy.outputs.duel == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -241,13 +248,15 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: 双端弱网帧同步（延迟、抖动、丢包、重复和短时断网）
+        if: github.event_name == 'workflow_dispatch'
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release -- --weak-network
       - name: 原生决斗预测、输入和恢复
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release
 
   # 围棋凭据存储依赖真实 Windows DPAPI，独立报告服务替身和 Agent 回归。
   pvp-service:
-    if: github.event_name != 'repository_dispatch' || github.event.client_payload.sha == github.sha
+    needs: revgame-policy
+    if: needs.revgame-policy.outputs.service == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

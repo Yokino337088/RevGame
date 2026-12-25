@@ -33,7 +33,7 @@
 
 ## 不要提交
 
-`Library/`、`Temp/`、`Logs/`、生成的 `*.csproj` / `*.sln`、外部 `AssetBundles/` 导出目录、安装包 —— 详见 `.gitignore`。美术资源、`Assets/`、`策划案/` 是**要**入库的。用户指定的 `Assets/StreamingAssets/` 平台资源允许入库。
+`Library/`、`Temp/`、`Logs/`、生成的 `*.csproj` / `*.sln`、外部 `AssetBundles/` 导出目录、安装包 —— 详见 `.gitignore`。美术资源和 `Assets/` 按项目规范入库，`RevGame_Client/策划案/` 仅保留在本机。用户指定的 `Assets/StreamingAssets/` 平台资源允许入库。
 
 ## 战斗性能与模块目录（2026-10-18 起）
 

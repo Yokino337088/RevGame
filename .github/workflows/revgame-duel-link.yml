@@ -1,15 +1,6 @@
 name: 决斗真实 KCP 弱网对照
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/revgame-duel-link.yml'
-      - 'tools/DuelPredictionChecks/**'
-      - 'RevGame_Server/RevGame.Server/Tools/GoRelayProbe/**'
-      - 'RevGame_Server/RevGame.Server/Server/**/Pvp/**'
-      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/**'
-      - 'RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/**'
 permissions:
   contents: read
 jobs:
