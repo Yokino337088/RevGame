@@ -18,7 +18,7 @@ on:
         type: choice
         required: true
         default: '60'
-        options: ['15', '30', '60', '120', '180', '240', '300']
+        options: ['15', '30', '60', '120']
 
 permissions:
   contents: read
@@ -32,7 +32,8 @@ jobs:
   server:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    # 联机最多 120 分钟，另留 50 分钟用于构建、连接和清理。
+    timeout-minutes: 170
     steps:
       # 只检出构建依赖与启动工具，避免拉取美术、Unity 资源包和历史版本。
       - uses: actions/checkout@v5

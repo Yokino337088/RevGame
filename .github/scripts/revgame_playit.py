@@ -143,8 +143,9 @@ def main():
     # 首次绑定时 Playit 要求 Agent 先上线，创建隧道后才能取得固定地址。
     endpoint = read_endpoint() if os.environ.get("PLAYIT_ENDPOINT", "").strip() else None
     minutes = int(os.environ["TEST_MINUTES"])
-    if not 1 <= minutes <= 300:
-        raise SystemExit("测试时长必须在 1 到 300 分钟之间。")
+    # 手动菜单之外的调用也必须遵守两小时上限。
+    if not 1 <= minutes <= 120:
+        raise SystemExit("测试时长必须在 1 到 120 分钟之间。")
     key = os.environ.pop("SECRET_KEY", "")
     if not key:
         raise SystemExit("请在仓库 Secrets 设置 PLAYIT_SECRET_KEY。")
