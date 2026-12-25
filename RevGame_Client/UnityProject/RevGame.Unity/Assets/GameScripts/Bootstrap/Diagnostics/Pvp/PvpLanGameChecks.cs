@@ -155,6 +155,10 @@ namespace RevGame.Pvp
         {
             return new Dictionary<string, object>
             {
+                // 可见测试局不强制启用对账注错，直接读取两席当前的编号、就绪与实战帧。
+                ["hostId"] = _host?.DuelId, ["guestId"] = _guest?.DuelId,
+                ["hostReady"] = _host?.DuelBothReady, ["guestReady"] = _guest?.DuelBothReady,
+                ["hostLiveFrame"] = _host?.DuelSnapshot.Frame, ["guestLiveFrame"] = _guest?.DuelSnapshot.Frame,
                 ["enabled"] = _duelHashAudit, ["injectMismatch"] = _duelHashMismatch,
                 ["sampleInterval"] = DuelConfig.HashSampleFrames, ["terminalFrame"] = _duelTerminalFrame,
                 ["firstPeriodicMatchedFrame"] = _firstPeriodicMatchedFrame,
@@ -278,6 +282,14 @@ namespace RevGame.Pvp
                     }
                     if (ChatPreview)
                     {
+                        // 玩家从真实棋盘点击决斗后，回环对手也要选角并报加载进度。
+                        // 转入共用的双端校验步骤，保留玩家已经建立的决斗和棋谱。
+                        if (_host.DuelId.Length != 0 || _guest.DuelId.Length != 0)
+                        {
+                            _step = 31;
+                            Detail = "等待双方进入同一决斗";
+                            return;
+                        }
                         // 双端都通过正常发送接口投递，先等白方消息到达再回话。
                         if (_guest.ChatLines.Count == 0)
                         {

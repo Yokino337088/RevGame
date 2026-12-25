@@ -89,7 +89,10 @@ namespace RevGame.Pvp
                 _themePicker.Launcher.SetActive(false);
             }
             // 复用原按钮底板，联机托管的机器人标识由面板持有。
-            AgentLibraryUI.MenuNode(_agent.transform, "aiBadge", -122, 4, 56, 56).gameObject.AddComponent<PvpRobotBadge>().raycastTarget = false;
+            var badge = AgentLibraryUI.MenuNode(_agent.transform, "aiBadge", -122, 4, 56, 56);
+            // Image 提供 CanvasRenderer 和白纹理，网格效果只替换按钮左端的图形。
+            badge.gameObject.AddComponent<Image>().raycastTarget = false;
+            badge.gameObject.AddComponent<PvpRobotBadge>();
             BindAnalysisHud();
             BindTutorialHud();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

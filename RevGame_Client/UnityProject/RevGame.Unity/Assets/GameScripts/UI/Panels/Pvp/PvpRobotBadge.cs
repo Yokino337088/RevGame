@@ -4,11 +4,16 @@ using UnityEngine.UI;
 namespace RevGame.Pvp
 {
     /// <summary>托管按钮上的机器人徽标，使用同一张 UI 网格绘制天线、耳机和双眼。</summary>
-    internal sealed class PvpRobotBadge : MaskableGraphic
+    [RequireComponent(typeof(Image))]
+    internal sealed class PvpRobotBadge : BaseMeshEffect
     {
         /// <summary>以中心为原点绘制 56 单位图形，随按钮等比缩放。</summary>
-        protected override void OnPopulateMesh(VertexHelper mesh)
+        public override void ModifyMesh(VertexHelper mesh)
         {
+            if (!IsActive())
+            {
+                return;
+            }
             mesh.Clear();
             Color32 jade = new Color32(10, 106, 96, 255);
             Color32 gold = new Color32(236, 152, 44, 255);
