@@ -232,6 +232,14 @@ namespace RevGame.Editor
         }
 
         /// <summary>给 RevCLI 的固定入口，只执行项目中已审查的双背景配方。</summary>
+        /// <summary>只更新对战画境贴图及其直接消费者，保留关卡场景和棋局布局。</summary>
+        [RevAutomationAction("game.pvp.themes", Environment = "edit", Keys = new string[0], Description = "导入九路棋盘与背景选择控件并绑定两套主题")]
+        public static object BuildThemes(RevAutomationRequest request)
+        {
+            var builder = Type.GetType("RevGame.Editor.GamePvpBuild, Assembly-CSharp-Editor", true);
+            return new Result { text = (string)builder.GetMethod("BuildThemes").Invoke(null, null) };
+        }
+
         [RevAutomationAction("game.pvp.arena-backgrounds", Environment = "edit", Keys = new string[0], Description = "更新决斗擂台与围棋无尽神殿的背景 Shader 绑定")]
         public static object ArenaBackgrounds(RevAutomationRequest request)
         {

@@ -12,11 +12,36 @@ namespace RevGame.Pvp
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "PvpMenu", Mask = RevUIMaskMode.None)]
     public sealed class PvpEntryPanel : RevUIPanel
     {
+        /// <summary>面板随包持有的画境控件合图。</summary>
+        [SerializeField] private Texture2D themeSheet;
+        /// <summary>背景选择器与本面板同寿命，复用时只需收起窗口。</summary>
+        private PvpThemePicker _themePicker;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>只允许从当前可见入口检查或切换主题。</summary>
+        internal string ThemeControl(int command)
+        {
+            return _themePicker != null && _themePicker.Launcher.activeInHierarchy
+                ? _themePicker.Inspect(command) : "背景入口未显示";
+        }
+#endif
+
+        /// <summary>关闭菜单时收回背景选择浮层。</summary>
+        protected override void OnClose()
+        {
+            _themePicker?.Close();
+        }
+
         /// <summary>晴昼原画铺满视口，横牌和教学询问保留在等比安全框里。</summary>
         protected override void OnBindView()
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "local", "computer", "lan", "server", "agentSettings", "duelReplays",
                 "tutorialReplay", "back");
+            // 兼容本机仍缓存旧面板的过渡期，缺少合图时隐藏入口。
+            if (themeSheet != null)
+            {
+                _themePicker = new PvpThemePicker(transform, themeSheet);
+            }
             BindTutorialChoice();
             SetEntryTitle("server", PvpServerPanel.PageTitle, "在线匹配");
             SetEntryTitle("lan", "局域网联机", "同一 Wi-Fi");
@@ -24,7 +49,7 @@ namespace RevGame.Pvp
             SetEntryTitle("local", "本地双人", "同一设备轮流下");
             GameMobileLayout.EnableFramedPanel(transform, new[]
             {
-                "screenBackground", "tutorialChoice/" + GameMobileLayout.ViewportVeil
+                "themeOverlay/" + GameMobileLayout.ViewportVeil, "screenBackground", "tutorialChoice/" + GameMobileLayout.ViewportVeil
             }, "westBorder");
         }
 
@@ -145,6 +170,7 @@ namespace RevGame.Pvp
             {
                 item.SetActive(!visible);
             }
+            _themePicker?.Launcher.SetActive(!visible);
             _tutorialChoice.SetActive(visible);
             if (visible)
             {

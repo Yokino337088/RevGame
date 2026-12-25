@@ -110,6 +110,7 @@ namespace RevGame.Editor
             Material background = GetInkLandscapeMaterial();
             Material board = Material("PvpIvoryBoard", Shader.Find("RevGame/Pvp/IvoryGoBoard"));
             board.SetTexture("_JingYuPair", stones);
+            board.SetTexture("_InkBoard", ThemeTexture(GameResourceBuild.PvpInkBoard));
             Material endlessGrid = AssetDatabase.LoadAssetAtPath<Material>("Assets/GameRes/Material/Endless/EndlessGrid.mat");
             if (endlessGrid == null)
             {
@@ -254,6 +255,7 @@ namespace RevGame.Editor
                 scoring.gameObject.SetActive(false);
                 result.gameObject.SetActive(false);
                 ConfigureMatchHud(root.transform);
+                BindThemeSheet(root);
                 PrefabUtility.SaveAsPrefabAsset(root, "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab");
             }
             finally

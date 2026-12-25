@@ -1118,6 +1118,7 @@ Material/Helper/HelperStorm|battle_helper_fx|HelperStorm
 Material/Lobby/MagicCottageMaterial|lobby_cottage|MagicCottageMaterial
 Material/Pieces/ArcanePiece|material_pieces|ArcanePiece
 Material/Pvp/Board/JingYuPair|pvp_arena|JingYuPair
+Material/Pvp/Board/PvpInkBoard|pvp_arena|PvpInkBoard
 Material/Pvp/Board/PvpInkLandscape|pvp_arena|PvpInkLandscape
 Material/Pvp/Board/PvpIvoryBoard|pvp_arena|PvpIvoryBoard
 Material/Pvp/Board/PvpTemple|pvp_arena|PvpTemple
@@ -1164,6 +1165,7 @@ UI/Panel/Pvp/Menu/PvpLanPanel|ui_pvp|PvpLanPanel
 UI/Panel/Pvp/Menu/PvpNoticePanel|ui_pvp|PvpNoticePanel
 UI/Panel/Pvp/Menu/PvpServerPanel|ui_pvp|PvpServerPanel
 UI/Panel/Pvp/PvpPanel|ui_pvp|PvpPanel
+UI/Panel/Pvp/PvpTheme|ui_pvp|PvpTheme
 UI/Panel/RewardPanel|ui_chapters_shared|RewardPanel
 UI/Panel/Settings/AudioSettingsPanel|ui_settings|AudioSettingsPanel
 UI/Panel/SettlePanel|ui_chapters_shared|SettlePanel

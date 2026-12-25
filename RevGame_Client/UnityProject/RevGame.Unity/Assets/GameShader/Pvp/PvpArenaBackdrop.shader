@@ -4,6 +4,9 @@ Shader "RevGame/Pvp/ArenaBackdrop"
     {
         // 决斗 Image 传入擂台图，围棋背景网格从自己的材质读取烟岚对弈绢本原画。
         _MainTex ("背景原画", 2D) = "white" {}
+        [NoScaleOffset] _TempleTex ("希腊神殿", 2D) = "white" {}
+        [HideInInspector] _InkWave ("墨迹进度与主题", Vector) = (1,1,0,0)
+        [HideInInspector] _InkViewport ("原画与视口倍率", Vector) = (1,1,0,0)
         // 0 为拳击擂台，1 为烟岚对弈。每个场景用一份共享材质设置。
         [Enum(BoxingRing,0,InkLandscape,1)] _Style ("场景风格", Float) = 0
         // 决斗擂台光效强度，0 时显示原画，1 时使用美术设定的完整效果。
@@ -21,13 +24,17 @@ Shader "RevGame/Pvp/ArenaBackdrop"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
 
             // 共用一张底图和 Unity 表现时钟，既不分配材质，也不依赖帧同步逻辑帧。
-            sampler2D _MainTex;
+            sampler2D _MainTex, _TempleTex;
+            #include "PvpInkWave.cginc"
             float _Style, _Strength;
+            // 原画铺满后相对于屏幕的倍率。
+            float4 _InkViewport;
 
             // UI 矩形和世界 Quad 共用采样，保留各自的顶点色。
             struct Input
@@ -87,7 +94,68 @@ Shader "RevGame/Pvp/ArenaBackdrop"
                     + dust * warm * half3(.58h, .39h, .13h);
             }
 
-            // 决斗沿用擂台光效，围棋仅采样绢本原色，避免动态光斑盖住纸纹和远山。
+            // 拱顶投下金色光束，两侧柱廊映出紫色魔力和上升的星火。棋盘中心由棋盘自身遮盖。
+            float3 TempleLights(float2 uv, float time)
+            {
+                float2 sun = uv - float2(.50, 1.14);
+                float rays = pow(.5 + .5 * sin(atan2(sun.x, -sun.y) * 25 + time * .85), 5);
+                float sky = smoothstep(.32, .84, uv.y);
+                float pulse = .65 + .21 * sin(time * 2.5) + .12 * sin(time * 5.4);
+                float colonnade = Glow(uv, float2(.19, .45), .32) + Glow(uv, float2(.81, .45), .32);
+
+                // 以 UV 网格给每颗火星一个固定种子。时间只移动网格，GPU 不用创建游戏对象。
+                float2 drift = uv * float2(42, 25) - float2(.12, time * 1.85);
+                float seed = frac(sin(dot(floor(drift), float2(21.23, 71.91))) * 43758.54);
+                float2 sparkCenter = float2(.25 + seed * .5, .5);
+                float spark = 1 - smoothstep(.03, .15, length(frac(drift) - sparkCenter));
+                float wings = smoothstep(.18, .36, abs(uv.x - .5));
+                float embers = spark * step(.75, seed) * wings * smoothstep(.18, .41, uv.y);
+
+                return rays * sky * float3(.42, .25, .10) + colonnade * pulse * float3(.29, .07, .50)
+                    + embers * float3(.65, .44, .18);
+            }
+
+            // 湖面细波只在下方水域折射，山腰云气缓慢平移，保留松枝、亭柱和纸纹。
+            half4 ScrollArt(float2 uv)
+            {
+                float time = _Time.y;
+                float water = smoothstep(.12,.22,uv.y)*(1-smoothstep(.32,.38,uv.y))
+                    * (1-smoothstep(.18,.37,abs(uv.x-.5)));
+                float ripple = sin(uv.y*320 + time*1.8 + sin(uv.x*42+time*.6));
+                uv.y += .00073*water*ripple;
+                half4 art = tex2D(_MainTex,uv);
+                float mist = smoothstep(.36,.51,uv.y)*(1-smoothstep(.53,.74,uv.y));
+                float drift = sin(uv.x*18+uv.y*11-time*.28)*.5+.5;
+                art.rgb = lerp(art.rgb,half3(.99,.94,.84),mist*drift*.105);
+                art.rgb += water*saturate(ripple)*.023;
+                return art;
+            }
+
+            // 常态只读当前原画。神殿沿用原来的柱廊光束和火星。
+            half4 ArenaArt(float2 uv)
+            {
+                if (_InkWave.x >= 1 && _InkWave.y > .5)
+                {
+                    return ScrollArt(uv);
+                }
+                half4 temple = tex2D(_TempleTex,uv);
+                temple.rgb += TempleLights(uv, _Time.y) * (.42 + .58 * temple.rgb) * _Strength;
+                if (_InkWave.x >= 1)
+                {
+                    return temple;
+                }
+                // 从棋盘两侧同时向远角铺展，按视口归一化，超宽屏也能看见整条墨缘。
+                float2 offset = (uv-.5)*_InkViewport.xy;
+                // 对齐九圈棋格。左右边缘约在第七圈，最远角在第九圈，窄屏和宽屏共用相同尾帧。
+                float2 outside = max(abs(offset)-float2(.20,.30),0);
+                float front = length(outside)*24;
+                // 大尺度洇染打散等距线，卷边仍在最后一圈内收净。
+                front *= .92 + .16*PaperNoise(uv*float2(12,7));
+                temple.rgb = InkReveal(temple.rgb,ScrollArt(uv).rgb,uv*float2(16,9),front);
+                return temple;
+            }
+
+            // 决斗擂台不读取围棋主题。
             half4 frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -100,7 +168,7 @@ Shader "RevGame/Pvp/ArenaBackdrop"
                 }
                 else
                 {
-                    art = tex2D(_MainTex, uv);
+                    art = ArenaArt(uv);
                 }
                 return art * input.tint;
             }

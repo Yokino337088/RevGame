@@ -89,7 +89,10 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("烟岚对弈原画缺失：" + PvpLandscape);
             }
 
-            return SaveArenaMaterial("Assets/GameRes/Material/Pvp/Board/PvpTemple.mat", 1, art);
+            Material material = SaveArenaMaterial("Assets/GameRes/Material/Pvp/Board/PvpTemple.mat", 1, art);
+            // 沿用无尽的共享神殿原图，禁止复制进围棋包。
+            material.SetTexture("_TempleTex", ThemeTexture("Assets/GameRes/ChapterBackground/EndlessTemple.png"));
+            return material;
         }
 
         // style 与 Shader 的 _Style 对应。迁移材质时清理旧 Shader 的属性，只保留新 Shader 使用的采样槽。

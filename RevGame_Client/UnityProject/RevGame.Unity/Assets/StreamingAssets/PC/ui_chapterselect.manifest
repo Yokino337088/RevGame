@@ -3,13 +3,13 @@ CRC: 909406775
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 4ddc1c5f56bc6dd4ba780c4ba80c50b7
+    Hash: a1a97cc07571960d65887cbd5885f7d1
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 298d51a0710f9ff53822ea56d7a6639b
+    Hash: 57783fec4268435d1a96fd6ff4053d46
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 4ddc1c5f56bc6dd4ba780c4ba80c50b7
+    Hash: a1a97cc07571960d65887cbd5885f7d1
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -29,19 +29,19 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 36eed134b1e2e084fa2d648bc1fc3d40, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: f4492fb3accc641489b92baffa1ab136, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7232ccd7868a55848bd78238ca285df4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -76,7 +76,7 @@ Assets:
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalPlate.png
 - Assets/GameRes/Art/UI/ChapterSelect/ChapterPortalMask.png
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterselect"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterselect
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui

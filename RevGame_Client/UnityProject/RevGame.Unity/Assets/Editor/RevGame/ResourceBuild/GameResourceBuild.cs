@@ -69,6 +69,12 @@ namespace RevGame.Editor
         /// <summary>九路围棋的绢本原画由网格直接采样，必须保留完整 UV。</summary>
         public const string PvpInkLandscape = "Assets/GameRes/Material/Pvp/Board/PvpInkLandscape.png";
 
+        /// <summary>按整盘 UV 采样，随棋盘材质进入 pvp_arena。</summary>
+        public const string PvpInkBoard = "Assets/GameRes/Material/Pvp/Board/PvpInkBoard.png";
+
+        /// <summary>菜单和对局共用的固定 UV 控件合图，随两个面板进入 ui_pvp。</summary>
+        public const string PvpThemeSheet = "Assets/GameRes/UI/Panel/Pvp/PvpTheme.png";
+
         /// <summary>全幅 UI、棋子、山水背景和棋盘光照贴图由对应资源包直接收集，保持完整采样坐标。</summary>
         internal static bool IsStandaloneTexture(string path)
         {
@@ -78,7 +84,7 @@ namespace RevGame.Editor
             {
                 return true;
             }
-            return path == PvpInkLandscape || path == JingYuPair || path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
+            return path == PvpInkBoard || path == PvpThemeSheet || path == PvpInkLandscape || path == JingYuPair || path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
         }
 
         /// <summary>局部制作使用全量分包配置的同一份无尽背景清单，保留其他模块状态。</summary>

@@ -3,13 +3,13 @@ CRC: 2477949044
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 93c9ba2d216a393f16b5df82067017dd
+    Hash: 6e227fdae5b4730796f4f163eae385e1
   TypeTreeHash:
     serializedVersion: 2
     Hash: 3f623a6ff25a26d3098601e01bb616c0
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 93c9ba2d216a393f16b5df82067017dd
+    Hash: 6e227fdae5b4730796f4f163eae385e1
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -47,5 +47,5 @@ Assets:
 - Assets/GameRes/UI/Panel/Victory/BossVictoryPanel.prefab
 - Assets/GameRes/UI/Panel/Victory/BossIntroPanel.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

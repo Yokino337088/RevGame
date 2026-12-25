@@ -27,9 +27,15 @@ Material:
         m_Texture: {fileID: 2800000, guid: 7900026ff6c46804b9d7326d2f1b52d4, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _TempleTex:
+        m_Texture: {fileID: 2800000, guid: c6c4997676fb0a34a8dc0877c3947603, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Strength: 1
     - _Style: 1
-    m_Colors: []
+    m_Colors:
+    - _InkViewport: {r: 1, g: 1, b: 0, a: 0}
+    - _InkWave: {r: 1, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []

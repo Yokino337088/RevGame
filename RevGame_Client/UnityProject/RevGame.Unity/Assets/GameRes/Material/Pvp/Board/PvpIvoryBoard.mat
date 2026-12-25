@@ -27,6 +27,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _InkBoard:
+        m_Texture: {fileID: 2800000, guid: 544f6e1c1dcfb5c47a4303be8093fc59, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _JingYuPair:
         m_Texture: {fileID: 2800000, guid: b447a6c92c4f4a64280b1aaed2cda023, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -39,5 +43,6 @@ Material:
     - _ExpansionAdvice: {r: -1, g: -1, b: 0, a: 0}
     - _ExpansionOrigins: {r: -1, g: -1, b: -1, a: -1}
     - _Gold: {r: 0.7, g: 0.5099999, b: 0.23999992, a: 1}
+    - _InkWave: {r: 1, g: 1, b: 0, a: 0}
     - _Ivory: {r: 0.95, g: 0.91, b: 0.81, a: 1}
   m_BuildTextureStacks: []

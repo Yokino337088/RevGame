@@ -101,6 +101,9 @@ namespace RevGame.Pvp
             });
             RevGM.Register("围棋/发送聊天", "联机局内发送一行消息，例如 围棋/发送聊天 你好", args =>
                 Service.SendChat(args.Text) ? "消息已提交" : "未连接、内容无效或发送过快");
+            RevGM.Register("围棋/对战背景", "省略查询，0 神殿，1 水墨，2 打开入口，3 收起，4 打开选择", args =>
+                RevUI.Get<PvpEntryPanel>()?.ThemeControl(args.Int(0, -1)) ??
+                RevUI.Get<PvpPanel>()?.ThemeControl(args.Int(0, -1)) ?? "请先进入玩家对战");
             RevGM.Register("围棋/聊天窗口", "0 收起，1 展开，2 打开本人模型，3 提示气泡，默认查询", args =>
                 RevUI.Get<PvpPanel>()?.ChatControls(args.Int(0, -1)) ?? "未打开棋盘");
             RevGM.Register("围棋/局内切换", "棋色 1黑 2白，模型配置序号，例如 围棋/局内切换 2 3", args =>

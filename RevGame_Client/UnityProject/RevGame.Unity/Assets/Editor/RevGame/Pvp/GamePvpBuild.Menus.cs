@@ -179,6 +179,7 @@ namespace RevGame.Editor
                 if (panelType == typeof(PvpEntryPanel))
                 {
                     StyleDayEntry(root.transform);
+                    BindThemeSheet(root);
                 }
                 else if (panelType == typeof(PvpAgentSettingsPanel))
                 {

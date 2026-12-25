@@ -1,9 +1,11 @@
-// 九路围棋使用无尽同款象牙金格外观；每格中心对应一个规则落点，规则数据只由GoCore上传。
+// 九路围棋在云水纹枰和象牙金格之间切换；每格中心对应一个规则落点，规则数据只由GoCore上传。
 // 一个面片、共享材质、81点参数块；所有呼吸光都是表现，不参与提子或死活判定。
 Shader "RevGame/Pvp/IvoryGoBoard"
 {
     Properties
     {
+        [NoScaleOffset] _InkBoard("云水纹枰",2D)="white" {}
+        [HideInInspector] _InkWave("墨迹进度与主题",Vector)=(1,1,0,0)
         _Ivory("象牙白棋盘",Color)=(.95,.91,.81,1)
         _Gold("神殿金线",Color)=(.70,.51,.24,1)
         _EyeTex("双眼图集",2D)="white" {}
@@ -26,7 +28,8 @@ Shader "RevGame/Pvp/IvoryGoBoard"
             #include "UnityCG.cginc"
             float4 _Cells[81], _Marks[81];
             float4 _Ivory, _Gold, _EyeUv;
-            sampler2D _EyeTex;
+            sampler2D _EyeTex, _InkBoard;
+            #include "PvpInkWave.cginc"
             // 两枚静玉共用一张带透明投影的贴图，整盘沿用同一个材质。
             sampler2D _JingYuPair;
             float _Clock, _ShowHints, _ShowTerritory, _Selected, _Last, _Turn, _ScoreProgress;
@@ -310,20 +313,12 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 return gold;
             }
 
-            fixed4 frag(V input):SV_Target
+            // 保留象牙金格的原始材质参数和逐格流光。
+            float3 IvoryPaper(float2 boardPoint,float2 id,float2 p,float edge,float r,float t)
             {
-                float2 boardPoint=input.uv*9-.5;
-                float2 id=clamp(floor(boardPoint+.5),0,8);
-                float2 p=boardPoint-id;
-                int index=(int)(id.y*9+id.x);
-                float4 cell=_Cells[index], mark=_Marks[index];
-                int largeCorner=(int)floor(mark.w*.5)-1;
-                float dead=fmod(mark.w,2);
-                float r=length(p), t=_Clock;
                 float marble=sin(boardPoint.x*2.2+sin(boardPoint.y*1.8))*.012+sin(boardPoint.y*5.1+boardPoint.x*.7)*.006;
                 float3 col=_Ivory.rgb+marble;
                 // 与无尽StarGrid同一格面公式：金线围绕格子，棋子落在格心，不画经典交叉点与星位。
-                float edge=max(abs(p.x),abs(p.y));
                 float grid=smoothstep(.465,.49,edge);
                 float rim=smoothstep(.38,.47,edge)*(1-grid);
                 float angle=atan2(p.y,p.x);
@@ -336,6 +331,44 @@ Shader "RevGame/Pvp/IvoryGoBoard"
                 col*=fmod(id.x+id.y,2)<1?1:.965;
                 col=lerp(col,_Gold.rgb,grid*.78);
                 col+=float3(1,.80,.36)*light*breath*.55;
+                return col;
+            }
+
+            // 内格线按九等分采样。只在最外侧收进边框，避免整体缩图使边格偏移。
+            float3 BoardPaper(float2 uv,float2 boardPoint,float2 id,float2 p,float edge,float r,float t)
+            {
+                if (_InkWave.x>=1 && _InkWave.y<.5)
+                {
+                    return IvoryPaper(boardPoint,id,p,edge,r,t);
+                }
+                float2 frame = smoothstep(.474,.5,abs(uv-.5))*sign(uv-.5);
+                float2 paperUV = (12+uv*900+frame*12)/924;
+                float3 paper = tex2D(_InkBoard,paperUV).rgb;
+                // 淡淡的横向水光只掠过卷底，不挪动棋线。
+                paper += .013*(1-smoothstep(.02,.14,uv.y))*sin(uv.x*18+uv.y*81-t*.72);
+                if (_InkWave.x>=1)
+                {
+                    return paper;
+                }
+                // 无障碍四邻接网格的广度优先层号恰为曼哈顿距离，格内再由近侧向外渗透。
+                float2 delta=abs(id-4);
+                float layer=delta.x+delta.y;
+                float spread=length(p+.28*sign(id-4))*.82;
+                return InkReveal(IvoryPaper(boardPoint,id,p,edge,r,t),paper,boardPoint,layer+spread);
+            }
+
+            fixed4 frag(V input):SV_Target
+            {
+                float2 boardPoint=input.uv*9-.5;
+                float2 id=clamp(floor(boardPoint+.5),0,8);
+                float2 p=boardPoint-id;
+                int index=(int)(id.y*9+id.x);
+                float4 cell=_Cells[index], mark=_Marks[index];
+                int largeCorner=(int)floor(mark.w*.5)-1;
+                float dead=fmod(mark.w,2);
+                float r=length(p), t=_Clock;
+                float edge=max(abs(p.x),abs(p.y));
+                float3 col=BoardPaper(input.uv,boardPoint,id,p,edge,r,t);
                 // 同色空点连成片，轮廓只沿所有权交界流光。终局用同一格序号驱动扫光和右栏计数。
                 bool scoring=_ScoreProgress>=0;
                 float counted=step(cell.y,_ScoreProgress);

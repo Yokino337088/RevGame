@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 702593725
+CRC: 1386070583
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: eb96dd4b2200318fd10d9d186687637b
+    Hash: 74ccb0b14f03ee5ab80fdff389fe5873
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 1e6ccff371d5d8d295451e6843099c41
+    Hash: 14dfbfa3e8ce7430a628503769d20dfc
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: eb96dd4b2200318fd10d9d186687637b
+    Hash: 74ccb0b14f03ee5ab80fdff389fe5873
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -33,17 +33,17 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 9d269eb0109439f48b52fe469796ebee, type: 3}
+  Script: {fileID: 11500000, guid: 92e9154976955b747a978b44b4759a37, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 7e17d1b15be24e43967ee4ea5a96e020, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 9dbe2fe393d11704e84ccaf5a05e09c8, type: 3}
 - Class: 114
+  Script: {fileID: 11500000, guid: 0e2513ba7ceee844f875d91036e5ab56, type: 3}
+- Class: 114
   Script: {fileID: 11500000, guid: 1a27b7101d28d394891ade9b7b31dace, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 92e9154976955b747a978b44b4759a37, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 0e2513ba7ceee844f875d91036e5ab56, type: 3}
+  Script: {fileID: 11500000, guid: 9d269eb0109439f48b52fe469796ebee, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 213
@@ -68,4 +68,4 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Pvp/DuelArenaView.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

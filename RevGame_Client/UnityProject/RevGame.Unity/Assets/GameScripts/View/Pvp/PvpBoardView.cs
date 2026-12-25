@@ -148,6 +148,10 @@ namespace RevGame.Pvp
             ResetExpansionMotion();
             _boardBlock = _boardBlock ?? new MaterialPropertyBlock();
             _backgroundBlock = _backgroundBlock ?? new MaterialPropertyBlock();
+            if (boardRenderer != null && backgroundRenderer != null)
+            {
+                RestoreTheme();
+            }
         }
         /// <summary>驱动真实棋盘交互与时钟效果。练习沿用正常材质，棋局变动时才重建点位标记。</summary>
         private void Update()
@@ -220,6 +224,7 @@ namespace RevGame.Pvp
             Vector2 cover = RevUIViewport.FitArtworkSize(new Vector2(height * aspect, height), art, RevUIArtworkFit.Cover);
             backgroundRenderer.transform.localScale = new Vector3(cover.x, cover.y, 1f);
             _backgroundBlock.SetFloat("_Aspect", art.x / art.y);
+            _backgroundBlock.SetVector("_InkViewport", new Vector4(cover.x / (height * aspect), cover.y / height, 0, 0));
             backgroundRenderer.SetPropertyBlock(_backgroundBlock);
         }
         /// <summary>将玩家点击按棋盘着色器的格界投影，保留格内偏移用于扩张重叠色块。</summary>
@@ -496,6 +501,7 @@ namespace RevGame.Pvp
             _hoverTrial = null;
             ResetExpansionMotion();
             ResetScoreCount();
+            ReleaseTheme();
             if (boardRenderer != null)
             {
                 boardRenderer.SetPropertyBlock(null);

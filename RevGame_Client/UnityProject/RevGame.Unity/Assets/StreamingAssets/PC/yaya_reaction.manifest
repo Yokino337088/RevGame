@@ -3,13 +3,13 @@ CRC: 3049417651
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: e20fdc48037d500a00840c262fa9a46d
+    Hash: 83dc8591591a08ab2ddbf1331775dc34
   TypeTreeHash:
     serializedVersion: 2
     Hash: b816e5abe3ef4f65bf904e78e552b7c4
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: e20fdc48037d500a00840c262fa9a46d
+    Hash: 83dc8591591a08ab2ddbf1331775dc34
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -52,5 +52,5 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/Characters/Yaya/Reaction/YayaReaction.prefab
 Dependencies:
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
-- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

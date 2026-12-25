@@ -21,6 +21,20 @@ namespace RevGame.Pvp
     [RevUIPanel("UI/Panel/Pvp", RevUILayer.Normal)]
     public sealed partial class PvpPanel : RevUIPanel
     {
+        /// <summary>面板随包持有的画境控件合图。</summary>
+        [SerializeField] private Texture2D themeSheet;
+        /// <summary>背景选择器与本面板同寿命，复用时只需收起窗口。</summary>
+        private PvpThemePicker _themePicker;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>只允许从当前可见入口检查或切换主题。</summary>
+        internal string ThemeControl(int command)
+        {
+            return _themePicker != null && _themePicker.Launcher.activeInHierarchy
+                ? _themePicker.Inspect(command) : "背景入口未显示";
+        }
+#endif
+
         // 对局两侧各自使用实际安全宽度；顶部计时与棋盘下方的三个操作留在设计框内。
         private static readonly string[] LeftSidebarPaths =
         {
@@ -30,10 +44,10 @@ namespace RevGame.Pvp
         /// <summary>保存右侧 Sidebar 路径的一组值，由对战界面按索引使用。</summary>
         private static readonly string[] RightSidebarPaths =
         {
-            "controls/toggleHints", "yayaPortrait", "yayaBubble", "scoring", "result"
+            "themeSettings", "controls/toggleHints", "yayaPortrait", "yayaBubble", "scoring", "result"
         };
         /// <summary>随安全顶边定位的棋局状态栏，棋盘和讲解继续共用中间设计框。</summary>
-        private static readonly string[] TopAnchorPaths = { "top" };
+        private static readonly string[] TopAnchorPaths = { "top", "themeSettings" };
         /// <summary>玩家常按的按钮和胜率栏随安全底边定位，保持同组间距。</summary>
         private static readonly string[] BottomAnchorPaths =
         {
@@ -69,6 +83,11 @@ namespace RevGame.Pvp
             _leftSeat = new SeatDisplay(transform.Find("top/leftSeat"));
             _rightSeat = new SeatDisplay(transform.Find("top/rightSeat"));
             _rail = transform.Find("controls/rail").gameObject;
+            if (themeSheet != null)
+            {
+                _themePicker = new PvpThemePicker(transform, themeSheet, ink => _board?.SwitchTheme(ink));
+                _themePicker.Launcher.SetActive(false);
+            }
             BindAnalysisHud();
             BindTutorialHud();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -78,7 +97,7 @@ namespace RevGame.Pvp
             // 动态按钮先创建，再捕获设计锚点。横向仍按侧栏展开，平板多出的高度由上下边缘控件使用。
             GameMobileLayout.EnableBoardFrame(transform, LeftSidebarPaths, RightSidebarPaths,
                 TopAnchorPaths, BottomAnchorPaths, "outcomeBackdrop", "defeat/backdrop",
-                "invite/" + GameMobileLayout.ViewportVeil);
+                "themeOverlay/" + GameMobileLayout.ViewportVeil, "invite/" + GameMobileLayout.ViewportVeil);
         }
 
         /// <summary>在小窗的正文和按钮后放置新版卡片，框外由全屏透明面拦截对棋盘的点击。</summary>
@@ -312,7 +331,7 @@ namespace RevGame.Pvp
         {
             get
             {
-                return _pickerLayer != null || IsModalExceptPicker();
+                return _themePicker?.BlocksBoard == true || _pickerLayer != null || IsModalExceptPicker();
             }
         }
 
@@ -464,6 +483,16 @@ namespace RevGame.Pvp
         /// <summary>依据对战或教学快照落屏，并区分终局入口、复盘导航和正式对局的操作许可。</summary>
         protected override void OnRefreshView()
         {
+            // 结算、邀请和换场优先，窗口关闭时不影响服务端计时。
+            if (_themePicker != null)
+            {
+                bool showTheme = !IsModalExceptPicker() && _pickerLayer == null && Menu != "Tutorial";
+                Show(_themePicker.Launcher, showTheme);
+                if (!showTheme)
+                {
+                    _themePicker.Close();
+                }
+            }
             if (_battleVisible && Menu == "Tutorial" && Service.Tutorial != null)
             {
                 ShowSeats(false);
@@ -789,6 +818,7 @@ namespace RevGame.Pvp
         /// <summary>关闭本轮对局界面时清理动画、确认队列和画面资源。</summary>
         protected override void OnClose()
         {
+            _themePicker?.Close();
             ResetOnlineHud();
             _blackFeedback?.Kill();
             _whiteFeedback?.Kill();
