@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
-# 只逐项要求常驻任务。按差异启用的回归若失败，工作流整体结论仍会拦截出包。
+# 旧提交的编译记录在独立工作流。新提交只读规范工作流内同一运行的编译结论。
 REQUIRED = {
     "revgame-policy.yml": ("revgame-policy",),
     "revgame-gameci-personal-smoke.yml": ("Unity 脚本编译",),
@@ -73,29 +73,43 @@ def read_checks(fetch, repository, sha, server_url):
                 break
         if not runs:
             results.append(CheckResult(workflow, "未找到该提交的 main 常规检查", f"{site}/workflows/{workflow}"))
-            continue
+            break
 
         # 避免同名 PR 任务、手动预热任务或另一个提交的绿灯被采信。
         run = runs[0]
         if (run["head_sha"], run["head_branch"], run["event"]) != (sha, "main", event):
             results.append(CheckResult(workflow, "运行与目标提交或触发来源不符", f"{site}/workflows/{workflow}"))
-            continue
+            break
         run_url = f"{site}/runs/{run['id']}"
         if run["status"] != "completed":
             results.append(CheckResult(workflow, run["status"], run_url))
-            continue
+            break
         if run["conclusion"] != "success":
             results.append(CheckResult(workflow, run["conclusion"] or "未报告结论", run_url))
 
         # 工作流可以在有任务被跳过时得到 success，仍需逐项核对指定任务。
         jobs = latest_jobs(fetch, actions, run["id"], sha)
+        # 旧版规范任务没有合并标识和编译作业，只有这种情况才继续查第二条工作流。
+        policy = jobs.get("revgame-policy", {})
+        steps = {step["name"]: step["conclusion"] for step in policy.get("steps", [])}
+        merged = workflow == "revgame-policy.yml" and (
+            "Unity 脚本编译" in jobs or "判定业务与 Unity 编译输入" in steps)
+        if merged:
+            required_jobs = (*required_jobs, "Unity 脚本编译")
         for name in required_jobs:
             job = jobs.get(name)
             if job is None:
                 results.append(CheckResult(name, "缺少任务结果", run_url))
                 continue
             status = (job["conclusion"] or "未报告结论") if job["status"] == "completed" else job["status"]
-            results.append(CheckResult(name, status, f"{run_url}/job/{job['id']}"))
+            # 无需编译必须有规范任务的明确结论，单独出现 skipped 仍阻断出包。
+            if (merged and name == "Unity 脚本编译" and status == "skipped"
+                    and steps.get("Unity 编译输入未变化") == "success"):
+                results.append(CheckResult("Unity 编译输入未变化", "success", run_url))
+            else:
+                results.append(CheckResult(name, status, f"{run_url}/job/{job['id']}"))
+        if merged:
+            break
     return results
 
 

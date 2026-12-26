@@ -48,7 +48,7 @@ INPUTS = {
     ("bundle-release", "publish"): [native_windows.RECEIPT, "tools/UnityCI/release_bundle.py",
                                     "tools/UnityCI/publish_bundle.sh"],
     # 编译检查在完整工程内注入导入探针和出包入口，再核对首场景。
-    ("gameci-personal-smoke", "import"): [
+    ("policy", "import"): [
         # ProjectVersion.txt 由工作流写入，检出时需要的是原始工程设置。
         f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectSettings.asset",
         f"{PROJECT}/Assets/Scenes/StartScene.unity", f"{PROJECT}/Assets/Scenes/StartScene.unity.meta",

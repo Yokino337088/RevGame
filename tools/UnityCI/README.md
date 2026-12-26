@@ -33,7 +33,7 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 
 在仓库的 Actions Secrets 中添加 `UNITY_LICENSE`、`UNITY_EMAIL` 和 `UNITY_PASSWORD`。`UNITY_LICENSE` 保存 Unity Hub 激活个人版后生成的 `.ulf` 文件全文，另外两项来自同一 Unity 账号。 [GameCI 个人版授权说明](https://game.ci/docs/github/activation/#personal-license)
 
-在 Actions 中手动运行 **RevGame Unity 编译检查**，选择 `main`。该任务用 GitHub 标准 Ubuntu 托管 runner 和国际版 `2022.3.15f1` 导入工程。通过条件是 Unity 完成脚本编译并实际加载启动场景，随后生成本轮回执。通过后才进入 Windows IL2CPP 和 Android 正式签名适配。 [验证工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
+在 Actions 中手动运行 **RevGame 规范检查**，选择 `main` 和 `editor`。该任务用 GitHub 标准 Ubuntu 托管 runner 和国际版 `2022.3.15f1` 导入工程。通过条件是 Unity 完成脚本编译并实际加载启动场景，随后生成本轮回执。通过后才进入 Windows IL2CPP 和 Android 正式签名适配。 [验证工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-policy.yml)
 
 导入验证通过后，按需求单独打开 **RevGame GameCI Windows 手动出包** 或 **RevGame GameCI Android 手动出包**，从 `main` 运行。Windows 在标准托管 Windows runner 构建，ARM64 Android 在标准托管 Ubuntu runner 构建。Android 沿用上文的四项签名 Secrets，验包读取成品中的应用 ID `com.Tangmen.RevGame`、桌面名称「围棋大作战」和公开证书指纹。 [Windows 出包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-windows.yml) · [Android 出包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-android.yml)
 
@@ -45,7 +45,7 @@ GameCI 按构建平台、Runner 系统与架构、固定编辑器镜像和项目
 
 自动预热先检出配置与工具，用同一提交的 Git 目录树计算导入、Editor 程序集和 Bee 精确键。三项全命中时仍补齐目标平台的实际 AB、公共文件和编辑器入口目录，执行原有验包和清理。缺少任一项或探测失败时，先补齐完整工程再导入并保存缓存。统计检出耗时时应合计首次检出和补齐步骤。正式包仍走手动出包入口。预热判断不控制编译检查、资源补包或业务回归。
 
-需要复查导入或补做单平台预热时，在 **Actions → RevGame Unity 编译检查 → Run workflow** 选择 `main`，再选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。兼容前缀命中时，预热回执里的精确命中值可以是 `false`。 [手动导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
+需要复查导入或补做单平台预热时，在 **Actions → RevGame 手动预热单平台缓存 → Run workflow** 选择 `main`，再选 `windows-cache`、`android-cache` 或 `webgl-cache`。预热只需要 Unity 许可，结束时核对目标平台的导入回执。首次构建看 `Cache saved with key`，下一次看 `Cache restored from key`。兼容前缀命中时，预热回执里的精确命中值可以是 `false`。 [手动导入工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)
 
 Unity 在项目的 `Library/Bee` 里保存增量编译对象。Actions 缓存编译对象和 Tundra 状态，按平台及导入预热、正式包、测试包区分，Gradle 工作区及签名文件留在当次任务。Linux 容器退出后先把项目 Bee 目录的权限归还给 Runner，再执行保存。在 **Actions → Caches** 可查看实际保存的键和大小。Git 继续只存构建输入与正式发布资源，Unity `Library` 和 Bee 对象由 Actions 按需恢复和重建。 [仓库缓存](https://github.com/Yokino337088/RevGame/actions/caches)
 
@@ -58,7 +58,7 @@ Windows 通过 `-revAutomation` 显式启动自动化桥，可加 `-revTestSessi
 
 ## PR 脚本编译
 
-目标为 `main` 的 PR 触发 [RevGame Unity 编译检查](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-smoke.yml)。作业先比较目标基线与 GitHub 生成的合并候选提交。分支推送比较推送前后的提交，原生库和 AB 回写比较回写提交与其父提交。涉及 Unity 脚本、编译依赖或启动场景时，使用 GameCI 个人版授权与国际版 `2022.3.15f1` 编译，并核对 RevGame 业务类型和启动场景。同一 PR 有更新时取消旧运行。
+目标为 `main` 的 PR 触发 [RevGame 规范检查](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-policy.yml)。作业先比较目标基线与 GitHub 生成的合并候选提交。分支推送比较推送前后的提交，原生库和 AB 回写比较回写提交与其父提交。涉及 Unity 脚本、编译依赖或启动场景时，使用 GameCI 个人版授权与国际版 `2022.3.15f1` 编译，并核对 RevGame 业务类型和启动场景。同一 PR 有新编译时取消旧编译。
 
 编译输入均未变化时，作业写明跳过 Unity 并成功结束，供分支保护和同一提交的出包门禁读取。手动触发照常编译，比对范围无法确定时也执行编译。
 

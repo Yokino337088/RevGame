@@ -47,6 +47,24 @@ def changed(base, paths):
     return result.returncode == 1
 
 
+def unity_inputs():
+    """匹配工程脚本、编译依赖、临时注入的编辑器工具和启动场景。"""
+    project = "RevGame_Client/UnityProject/RevGame.Unity"
+    for suffix in ("cs", "asmdef", "asmref", "rsp", "dll", "winmd"):
+        yield f":(glob,icase){project}/**/*.{suffix}"
+        yield f":(glob,icase){project}/**/*.{suffix}.meta"
+    yield f"{project}/Packages/manifest.json"
+    yield f"{project}/Packages/packages-lock.json"
+    yield f":(glob){project}/Packages/**/package.json"
+    yield f"{project}/ProjectSettings/ProjectSettings.asset"
+    yield f"{project}/ProjectSettings/ProjectVersion.txt"
+    yield f"{project}/Assets/Scenes/StartScene.unity"
+    yield f"{project}/Assets/Scenes/StartScene.unity.meta"
+    yield "tools/UnityCI/RevGameGameCiImportProbe.cs"
+    yield "tools/UnityCI/RevGameGameCiRelease.cs"
+    yield "tools/UnityCI/gameci_release.py"
+
+
 def delivery_inputs():
     """只对 main 推送分发构建工作流。原生库输入与 native_windows.py 共用一份定义。"""
     import native_windows
@@ -74,6 +92,12 @@ def main():
     base = os.environ.get("BASE_SHA") or "HEAD^"
     if event == "pull_request":
         base = subprocess.check_output(["git", "merge-base", base, "HEAD"], text=True).strip()
+    # 无比较基线、手动验证或编译输入变化时执行完整编译。
+    manual = event == "workflow_dispatch"
+    compile_unity = manual or base == "0" * 40 or changed(base, unity_inputs())
+    print(f"unity={str(compile_unity).lower()}")
+    if manual and os.environ.get("MANUAL_TARGET") == "editor":
+        return
     if event == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         for name, paths in delivery_inputs():
             selected = base == "0" * 40 or changed(base, paths)

@@ -122,6 +122,22 @@ class ReleaseChecksTests(unittest.TestCase):
         self.assertEqual(results["revgame-policy"], "缺少任务结果")
         self.assertEqual(results["Unity 脚本编译"], "skipped")
 
+    def test_merged_compile(self):
+        """新提交只用规范工作流，编译失败、缺失或无依据跳过均拦截。"""
+        del self.runs["revgame-gameci-personal-smoke.yml"]
+        steps = [{"name": "判定业务与 Unity 编译输入", "conclusion": "success"}]
+        self.jobs[1][0]["steps"] = steps
+        self.assertEqual(self.read()[-1].status, "缺少任务结果")
+        compile_job = self.job(1, "Unity 脚本编译", 13)
+        self.jobs[1].append(compile_job)
+        for status in ("success", "failure", "cancelled", "skipped"):
+            compile_job["conclusion"] = status
+            self.assertEqual(self.read()[-1].status, status)
+        steps.append({"name": "Unity 编译输入未变化", "conclusion": "success"})
+        self.assertEqual([result.status for result in self.read()], ["success", "success"])
+        compile_job["conclusion"] = "failure"
+        self.assertEqual(self.read()[-1].status, "failure")
+
     def test_partial_retries(self):
         """同一运行的重跑覆盖旧结论，同时保留同轮未重跑的成功任务。"""
         self.jobs[1].insert(0, self.job(1, "revgame-policy", 100, attempt=2, conclusion="failure"))
