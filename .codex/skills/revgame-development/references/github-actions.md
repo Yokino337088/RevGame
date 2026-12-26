@@ -6,7 +6,7 @@
 
 ## 改远征规则或排查离线回归
 
-日常运行 RevPolicy，资源归属由实际改动触发。主分支规范通过后，按整次推送的文件差异分别发送 `revgame-input-assets`、`revgame-input-native` 和 `revgame-input-warm`，只启动需要的下游工作流。`tools/UnityCI/policy_scope.py` 按各测试工程引用的源码和输入选择任务。Ubuntu 的 `offline-rules` 分别选择远征或围棋规则，Windows 的 `duel-prediction` 和 `pvp-service` 独立运行。手动运行[规范检查](../../../../.github/workflows/revgame-policy.yml)覆盖全部规则、弱网模拟及配套工具。真实 KCP 和三通道弱网对照分别在各自工作流手动启动。
+日常运行 RevPolicy，资源归属由实际改动触发。主分支规范通过后，按整次推送的文件差异分别发送 `revgame-input-assets`、`revgame-input-native` 和 `revgame-input-warm`，只启动需要的下游工作流。普通业务 C# 仍编译，单改运行时脚本或平台 AB 成品时跳过三端预热。源资源、编辑器、插件或导入环境同时变化时保留预热。`tools/UnityCI/policy_scope.py` 按各测试工程引用的源码和输入选择任务。Ubuntu 的 `offline-rules` 分别选择远征或围棋规则，Windows 的 `duel-prediction` 和 `pvp-service` 独立运行。手动运行[规范检查](../../../../.github/workflows/revgame-policy.yml)覆盖全部规则、弱网模拟及配套工具。真实 KCP 和三通道弱网对照分别在各自工作流手动启动。
 
 用户委托本地规则回归时，在仓库根按范围运行与 CI 同构的对应步骤。测试读取已导出的 `Assets/GameRes/Data`，显示实际完成的场景和断言，失败返回非零。只查 Boss 可将导表目录作为第一个参数，随后传入 `boss`。默认运行不给参数。
 

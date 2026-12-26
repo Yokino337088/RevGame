@@ -78,8 +78,17 @@ def delivery_inputs():
                      "tools/UnityCI/resource_groups.py", "tools/UnityCI/resource_ownership.json",
                      "tools/UnityCI/asset_public_key.txt", "tools/UnityCI/release_asset_bundles.py",
                      "tools/UnityCI/release.py"]
-    # 导入预热读取 Unity 工程和实际参与导入的工具，忽略普通 CI 配置与文档。
-    yield "warm", [ASSETS.parent.as_posix(), ".gitattributes", "tools/UnityCI/RevGameGameCiRelease.cs",
+    # 只收窄自动预热范围。普通运行时脚本仍参加编译检查和四层缓存指纹计算。
+    # Editor、插件、程序集定义和导入配置继续预热，避免把导入器变化当成业务改动。
+    exclusions = []
+    for folder in ("GameScripts", "Revolution/Runtime", "Revolution.Gal/Runtime", "Revolution/Generation"):
+        for suffix in ("cs", "cs.meta"):
+            exclusions.append(f":(exclude,glob,icase){ASSETS.as_posix()}/{folder}/**/*.{suffix}")
+    # 发布目录只装交付副本。公共 StreamingAssets 和同次提交的源资源仍按原规则判断。
+    for platform in ("PC", "Android", "WebGL"):
+        directory = (ASSETS / "StreamingAssets" / platform).as_posix()
+        exclusions.extend((f":(exclude){directory}", f":(exclude){directory}.meta"))
+    yield "warm", [ASSETS.parent.as_posix(), *exclusions, ".gitattributes", "tools/UnityCI/RevGameGameCiRelease.cs",
                    "tools/UnityCI/gameci_cache.py", "tools/UnityCI/gameci_release.py",
                    "tools/UnityCI/compile_metrics.py", "tools/UnityCI/release.py",
                    "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/windows-warm-import.ps1",
