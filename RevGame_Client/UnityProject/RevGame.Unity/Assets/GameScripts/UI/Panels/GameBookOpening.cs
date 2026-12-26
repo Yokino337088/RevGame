@@ -61,6 +61,9 @@ namespace RevGame.UI
         /// <summary>背景节点独立于书面，交接过程中始终由面板持有。</summary>
         private readonly Transform _backdrop;
 
+        /// <summary>安全框外的深青色衬底，随面板销毁，开合书时始终可见。</summary>
+        private readonly Transform _matte;
+
         /// <summary>记录本次原本激活的阅读画面，进入卷页时暂停其绘制，交接时恢复。</summary>
         private readonly List<GameObject> _readingNodes = new List<GameObject>();
 
@@ -131,9 +134,17 @@ namespace RevGame.UI
             rect.sizeDelta = reference.sizeDelta;
             rect.anchoredPosition3D = reference.anchoredPosition3D;
             rect.SetSiblingIndex(cover.transform.GetSiblingIndex());
-            // 只有背景延伸到屏幕边缘。封面、纸面和翻页层跟随 1920×1080 安全框等比缩放，
-            // 让插画、标题和按纸面 UV 计算的拖拽区域在宽屏上仍然对齐。
-            GameMobileLayout.EnableSafePanel(parent, "Backdrop");
+            // 封面和纸面已烘焙山景。让开合时露出的原背景也留在同一安全框内，
+            // 仅将纯色衬底铺满屏幕，避免宽屏两侧再次出现缩放不同的山景。
+            var matte = new GameObject("BookMatte", typeof(RectTransform), typeof(Image));
+            matte.layer = parent.gameObject.layer;
+            _matte = matte.transform;
+            _matte.SetParent(parent, false);
+            _matte.SetAsFirstSibling();
+            var fill = matte.GetComponent<Image>();
+            fill.color = new Color32(19, 59, 55, 255);
+            fill.raycastTarget = _backdrop.GetComponent<RawImage>().raycastTarget;
+            GameMobileLayout.EnableSafePanel(parent, matte.name);
             _leaves.Bind(paper.texture);
 
             _cover.material.SetFloat(Tilt, 0f);
@@ -249,7 +260,7 @@ namespace RevGame.UI
             for (int i = 0; i < parent.childCount; i++)
             {
                 Transform child = parent.GetChild(i);
-                if (child != _backdrop && child != _cover.transform && child != _title.transform
+                if (child != _matte && child != _backdrop && child != _cover.transform && child != _title.transform
                     && child != _leaves.transform && child.gameObject.activeSelf)
                 {
                     _readingNodes.Add(child.gameObject);
