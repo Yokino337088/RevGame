@@ -172,6 +172,8 @@ jobs:
         env:
           REVGAME_DISABLE_COMPILE_CACHE: ${{ vars.REVGAME_DISABLE_COMPILE_CACHE }}
           REVGAME_CACHE_EPOCH: ${{ vars.REVGAME_CACHE_EPOCH }}
+          REVGAME_IMPORT_CACHE_EPOCH: ${{ vars.REVGAME_IMPORT_CACHE_EPOCH }}
+          REVGAME_IMPORT_CACHE_VERSION: ${{ vars.REVGAME_IMPORT_CACHE_VERSION }}
           REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
           REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}
         run: python -B tools/UnityCI/gameci_cache.py player
@@ -276,6 +278,8 @@ jobs:
           # 仅关闭编译缓存；资源导入照常运行。更换代号可以隔离旧缓存。
           REVGAME_DISABLE_COMPILE_CACHE: ${{ vars.REVGAME_DISABLE_COMPILE_CACHE }}
           REVGAME_CACHE_EPOCH: ${{ vars.REVGAME_CACHE_EPOCH }}
+          REVGAME_IMPORT_CACHE_EPOCH: ${{ vars.REVGAME_IMPORT_CACHE_EPOCH }}
+          REVGAME_IMPORT_CACHE_VERSION: ${{ vars.REVGAME_IMPORT_CACHE_VERSION }}
           REVGAME_CACHE_PLATFORM: ${{ env.REVGAME_TARGET }}
           # 离线标记仅区分 Player 编译产物，导入和 Editor 共用预热键。
           REVGAME_CACHE_IMAGE: ${{ env.REVGAME_EDITOR_IMAGE }}${{ inputs.platform == 'android' && !inputs.import_only && '-offline-v1' || '' }}
@@ -387,8 +391,9 @@ jobs:
           # 只恢复导入数据库，Player 编译和离线资源校验仍按原包型隔离。
           restore-keys: |
             ${{ steps.import-cache-key.outputs.same-assets }}
-            ${{ steps.import-cache-key.outputs.offline-prefix }}
             ${{ steps.import-cache-key.outputs.prefix }}
+            ${{ steps.import-cache-key.outputs.offline-prefix }}
+            ${{ steps.import-cache-key.outputs.v3-prefix }}
             ${{ steps.import-cache-key.outputs.legacy-prefix }}
             ${{ steps.import-cache-key.outputs.migration-prefix }}
 

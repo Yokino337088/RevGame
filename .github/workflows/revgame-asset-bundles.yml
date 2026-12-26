@@ -214,6 +214,8 @@ jobs:
         continue-on-error: true
         env:
           # 把 AB 平台名称换成客户端出包共用的缓存平台名。
+          REVGAME_IMPORT_CACHE_EPOCH: ${{ vars.REVGAME_IMPORT_CACHE_EPOCH }}
+          REVGAME_IMPORT_CACHE_VERSION: ${{ vars.REVGAME_IMPORT_CACHE_VERSION }}
           REVGAME_CACHE_PLATFORM: ${{ matrix.platform == 'PC' && 'windows' || matrix.platform == 'Android' && 'android' || 'webgl' }}
           # 与出包工作流使用同平台的固定镜像。
           REVGAME_CACHE_IMAGE: ${{ env.AB_EDITOR_IMAGE }}
@@ -240,6 +242,7 @@ jobs:
           # 优先恢复新缓存，其次迁移配置相同或只差 ProMotion 的已知旧缓存。
           restore-keys: |
             ${{ steps.import-cache.outputs.prefix }}
+            ${{ steps.import-cache.outputs.v3-prefix }}
             ${{ steps.import-cache.outputs.legacy-prefix }}
             ${{ steps.import-cache.outputs.migration-prefix }}
       # 通过 Unity Editor 构建并导出当前矩阵项的 AB。

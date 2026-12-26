@@ -25,6 +25,46 @@ def commit_fixture(repo, files):
 class GameCiCacheTests(unittest.TestCase):
     """使用独立的 Git 对象验证三平台工作流共用的缓存规则。"""
 
+    def test_v4_import_scope_and_rollback(self):
+        """用实际 Git 树区分脚本正文、脚本身份、导入工具、旧格式与手动代次。"""
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            root = f"{gameci_cache.PROJECT}/Assets"
+            script = f"{root}/GameScripts/UI/Card.cs"
+            commit_fixture(repo, {script: b"first", script + ".meta": b"guid: a",
+                                  gameci_cache.PLAYER_SETTINGS: b"PlayerSettings:",
+                                  "tools/UnityCI/RevGameGameCiRelease.cs": b"entry"})
+
+            def keys(**options):
+                """Android 离线入口也必须服从手动换代和 v3 回退。"""
+                return gameci_cache.import_cache_keys(
+                    repo, "android", "image-offline-v1", "Linux", "X64", "player", "old", **options)
+
+            original = keys()
+            previous = keys(version="v3")
+            self.assertTrue(original["key"].startswith("revgame-import-v4-"))
+            self.assertEqual(original["v3-prefix"], previous["prefix"])
+            reset = keys(epoch="refresh-1")
+            self.assertNotEqual(reset["prefix"], original["prefix"])
+            self.assertEqual(reset, keys(epoch="refresh-1"))
+            for field in ("v3-prefix", "offline-prefix", "legacy-prefix", "migration-prefix"):
+                self.assertFalse(reset[field])
+            commit_fixture(repo, {script: b"second"})
+            self.assertEqual(original, keys())
+            self.assertNotEqual(previous["key"], keys(version="v3")["key"])
+            for path in (script + ".meta", f"{root}/Editor/Importer.cs", f"{root}/GameScripts/Generated/Table.cs",
+                         f"{root}/GameScripts/UI/Editor/Rules.cs", f"{root}/GameScripts/UI/Card.asmdef",
+                         f"{root}/GameScripts/UI/Another.cs"):
+                commit_fixture(repo, {path: b"first"})
+                before = keys()
+                commit_fixture(repo, {path: b"second"})
+                self.assertEqual(before == keys(), path.endswith("/Another.cs"), path)
+            before = keys()
+            (repo / script).rename(repo / script.replace("Card.cs", "Renamed.cs"))
+            commit_fixture(repo, {})
+            self.assertNotEqual(before, keys())
+
     def test_promotion_keeps_keys_and_other_changes_keep_their_invalidation(self):
         """切换 ProMotion 后复用同键，资产与项目设置按各自范围使缓存失效。"""
         with tempfile.TemporaryDirectory() as directory:

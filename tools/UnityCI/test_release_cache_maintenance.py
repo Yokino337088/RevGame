@@ -27,6 +27,16 @@ def item(number, hours, access=None, prefix=PREFIX):
 class CacheMaintenanceTests(unittest.TestCase):
     """容量压力不允许跨版本、跨包型或跨分支清理。"""
 
+    def test_import_generations(self):
+        """旧代次可按容量回收，保护 v3、AB 和最新 Player 副本。"""
+        env = "Linux-X64-android-" + "a" * 64 + "-" + "b" * 64 + "-"
+        rows = [dict(item(i, i * 30), key=f"revgame-import-v4-{env}{i:016x}-" + "c" * 64 + "-" + "d" * 40)
+                for i in range(1, 4)]
+        rows.append(dict(item(4, 140), key="revgame-import-v3-" + env + "e" * 40 + "-" + "d" * 40))
+        rows.append(dict(item(5, 160), key="revgame-import-v4-" + env + "a" * 16 + "-" + "c" * 64 + "-ab"))
+        rows.append(dict(item(6, 1), key="other", size_in_bytes=cache.LIMIT * 65 // 100))
+        self.assertEqual([row["id"] for row, _ in cache.plan(rows, NOW)], [3])
+
     def test_retired_only(self):
         """退役规则不能匹配仍可回退的导入缓存或其他分支。"""
         retired = dict(item(1, 2), key="revgame-bee-v2-import-revgame-import-v3-Linux-X64-android-old")

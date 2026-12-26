@@ -20,6 +20,9 @@ BEE = re.compile(r"(revgame-bee-v3-(?:windows|android|webgl)-[a-f0-9]{64}-"
                  r"(?:import|official|test)-(?:standard|lzma))-[a-f0-9]{64}-[a-f0-9]{64}")
 IMPORT = re.compile(r"(revgame-import-v3-(?:Windows|Linux)-X64-(?:windows|webgl|android)-"
                     r"[a-f0-9]{64}(?:-offline-v1)?-[a-f0-9]{64})-[a-f0-9]{40}-(ab|[a-f0-9]{40})")
+# 同一环境的 v4 代次共用容量预算，保留最新和最近使用的归档，v3 仍独立保护。
+IMPORT_V4 = re.compile(r"(revgame-import-v4-(?:Windows|Linux)-X64-(?:windows|webgl|android)-"
+                       r"[a-f0-9]{64}-[a-f0-9]{64})-[a-f0-9]{16}-[a-f0-9]{64}-(ab|[a-f0-9]{40})")
 # 只向本项目的固定 API 发请求，凭据不写入日志。
 API = "https://api.github.com/repos/Yokino337088/RevGame/actions/"
 
@@ -43,7 +46,7 @@ def plan(caches, now, retired_only=False):
             total -= item["size_in_bytes"]
         elif match := BEE.fullmatch(key):
             groups[(match[1], item["version"])].append(item)
-        elif match := IMPORT.fullmatch(key):
+        elif match := IMPORT_V4.fullmatch(key) or IMPORT.fullmatch(key):
             # AB 和 Player 使用不同入口，分别保留各自最近可用的结果。
             groups[(match[1], item["version"], match[2] == "ab")].append(item)
     if retired_only or total < LIMIT * 0.85:

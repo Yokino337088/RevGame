@@ -42,16 +42,8 @@ def import_compatibility(repo):
     return digest.hexdigest()
 
 
-def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, legacy_compatibility):
-    """返回精确键、兼容前缀和迁移期旧键，隔离平台和编辑器镜像。"""
-    context = f"{runner_os}-{runner_arch}-{platform}-{image.rsplit('@sha256:', 1)[-1]}"
-    # 离线封装只改变交付目录。旧离线缓存仍可供 Android Player 迁移。
-    android = platform == "android"
-    offline_context = context if android and image.endswith("-offline-v1") else ""
-    if android:
-        context = context.removesuffix("-offline-v1")
-    compatibility = import_compatibility(repo)
-    prefix = f"revgame-import-v3-{context}-{compatibility}-"
+def v3_assets(repo, android):
+    """原样保留 v3 的树指纹，供临时切回旧写入格式时使用。"""
     assets = git_output(repo, "rev-parse", f"HEAD:{PROJECT}/Assets").decode("ascii").strip()
     if android:
         # 仅排除平台发布目录。保留公共 StreamingAssets、导入设置和全部源资产。
@@ -65,6 +57,55 @@ def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, le
                 if item and item.split(b"\t", 1)[1].removesuffix(b".meta") not in (b"PC", b"Android", b"WebGL"):
                     entries.append(stream + b"/" + item)
             assets = hashlib.sha256(b"\0".join(entries)).hexdigest()[:40]
+    return assets
+
+
+# 生成代码和导入工具的依赖继续按内容计算，补充例外时使用 GameScripts 下的相对路径。
+IMPORT_DEPENDENCIES = (b"Generated/",)
+
+
+def import_fingerprint(repo, android):
+    """从 Git 对象读取完整输入，稀疏预热和正式检出使用相同的第一层身份。"""
+    digest = hashlib.sha256()
+    tree = git_output(repo, "ls-tree", "-rz", f"HEAD:{PROJECT}/Assets")
+    for row in tree.split(b"\0"):
+        if not row:
+            continue
+        metadata, path = row.split(b"\t", 1)
+        # Android 交付时会替换三端成品目录，公共文件仍然参与导入。
+        if android and path.startswith(b"StreamingAssets/"):
+            if path.split(b"/", 2)[1].removesuffix(b".meta") in (b"PC", b"Android", b"WebGL"):
+                continue
+        if path.startswith(b"GameScripts/") and path.endswith(b".cs"):
+            relative = path.removeprefix(b"GameScripts/")
+            folders = relative.lower().split(b"/")[:-1]
+            if (metadata.startswith(b"100") and not relative.startswith(IMPORT_DEPENDENCIES)
+                    and not {b"editor", b"plugins", b"analyzers"}.intersection(folders)):
+                # 仅忽略普通脚本的 blob 摘要。保留模式、类型和路径，独立的 .meta 仍取完整记录。
+                metadata = metadata.rsplit(b" ", 1)[0]
+        digest.update(metadata + b"\t" + path + b"\0")
+    return digest.hexdigest()
+
+
+def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, legacy_compatibility,
+                      epoch="", version="v4"):
+    """默认写 v4，兼容旧缓存。手动换代时仅在指定代次中恢复，避免重新取回问题归档。"""
+    context = f"{runner_os}-{runner_arch}-{platform}-{image.rsplit('@sha256:', 1)[-1]}"
+    # 离线封装只改变交付目录。旧离线缓存仍可供 Android Player 迁移。
+    android = platform == "android"
+    offline_context = context if android and image.endswith("-offline-v1") else ""
+    if android:
+        context = context.removesuffix("-offline-v1")
+    compatibility = import_compatibility(repo)
+    v3 = f"revgame-import-v3-{context}-{compatibility}-"
+    if version == "v3":
+        prefix = v3
+        assets = v3_assets(repo, android)
+    else:
+        # 对变量取定长摘要，保证换行、分隔符等内容不会进入 Actions 输出及缓存键。
+        generation = hashlib.sha256(epoch.encode("utf-8")).hexdigest()[:16]
+        prefix = f"revgame-import-v4-{context}-{compatibility}-{generation}-"
+        assets = import_fingerprint(repo, android)
     # Player 与预热会注入同一个编辑器脚本，精确键跟随该脚本的版本。
     entry = "ab"
     if purpose == "player":
@@ -74,11 +115,14 @@ def import_cache_keys(repo, platform, image, runner_os, runner_arch, purpose, le
     # 已确认只有 ProMotion 不同的一批旧缓存也可回退，其他配置变化时不启用这一前缀。
     previous = PRE_PROMOTION_V2.get(compatibility)
     migration = f"revgame-import-v2-{context}-{previous}-" if previous and previous != legacy_compatibility else ""
-    # 同一输入先匹配 AB 导入结果，旧离线键只向出包任务开放。
+    # 默认代次先尝试同代 v4，再按环境匹配旧离线、普通 v3 和历史 v2 缓存。
+    migrate = version == "v3" or not epoch
+    offline = f"revgame-import-v3-{offline_context}-{compatibility}-" if offline_context else ""
     return {"key": f"{prefix}{assets}-{entry}", "prefix": prefix,
             "same-assets": f"{prefix}{assets}-" if android else "",
-            "offline-prefix": f"revgame-import-v3-{offline_context}-{compatibility}-" if offline_context else "",
-            "legacy-prefix": legacy, "migration-prefix": migration}
+            "v3-prefix": v3 if migrate and version != "v3" else "",
+            "offline-prefix": offline if migrate else "",
+            "legacy-prefix": legacy if migrate else "", "migration-prefix": migration if migrate else ""}
 
 
 # 影响编译的源文件、引用、分析器、程序集边界和编译响应文件。元数据决定插件导入平台。
@@ -133,6 +177,8 @@ def main():
         release.REPO, os.environ["REVGAME_CACHE_PLATFORM"], os.environ["REVGAME_CACHE_IMAGE"],
         os.environ["RUNNER_OS"], os.environ["RUNNER_ARCH"], args.purpose,
         os.environ.get("REVGAME_LEGACY_IMPORT_COMPATIBILITY", ""),
+        epoch=os.environ.get("REVGAME_IMPORT_CACHE_EPOCH", "").strip(),
+        version=os.environ.get("REVGAME_IMPORT_CACHE_VERSION", "").strip().lower() or "v4",
     )
     if args.purpose == "player" and os.environ.get("REVGAME_DISABLE_COMPILE_CACHE", "").lower() != "true":
         image = os.environ["REVGAME_CACHE_IMAGE"]
