@@ -104,9 +104,11 @@ def inventory():
 
 def busy():
     """只要还有其它任务正在排队或执行，就把清理留给后续构建的完成事件。"""
+    # 复用维护任务时，当前运行显示为预热工作流，按运行 ID 排除自身。
     for status in ("in_progress", "queued", "waiting", "pending", "requested"):
         data = request(f"runs?status={status}&per_page=100")
         if data["total_count"] > len(data["workflow_runs"]) or any(
+                str(run.get("id")) != os.environ.get("GITHUB_RUN_ID") and
                 run["path"] != ".github/workflows/revgame-cache-maintenance.yml" for run in data["workflow_runs"]):
             return True
     return False

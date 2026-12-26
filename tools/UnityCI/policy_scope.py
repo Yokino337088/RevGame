@@ -39,12 +39,33 @@ def inputs(project):
             yield f"RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/{table}.txt"
 
 
-def changed(base, project):
+def changed(base, paths):
     """关闭重命名合并，让移出某个模块的文件也触发原模块检查。"""
-    result = subprocess.run(["git", "diff", "--quiet", "--no-renames", base, "HEAD", "--", *inputs(project)])
+    result = subprocess.run(["git", "diff", "--quiet", "--no-renames", base, "HEAD", "--", *paths])
     if result.returncode != 1:
         result.check_returncode()
     return result.returncode == 1
+
+
+def delivery_inputs():
+    """只对 main 推送分发构建工作流。原生库输入与 native_windows.py 共用一份定义。"""
+    import native_windows
+    from release_asset_bundles import ASSETS, GENERATED, RESOURCE_INPUTS
+
+    yield "native", [*native_windows.INPUTS, *native_windows.PRODUCTS, native_windows.RECEIPT,
+                     "tools/UnityCI/native_windows.py"]
+    # 成品、共享映射或下载分组改变时也须核验，不能只看源图。
+    yield "assets", [*RESOURCE_INPUTS, (ASSETS / "StreamingAssets").as_posix(),
+                     *((ASSETS / name).as_posix() for name in GENERATED),
+                     "tools/UnityCI/resource_groups.py", "tools/UnityCI/resource_ownership.json",
+                     "tools/UnityCI/asset_public_key.txt", "tools/UnityCI/release_asset_bundles.py",
+                     "tools/UnityCI/release.py"]
+    # 导入预热读取 Unity 工程和实际参与导入的工具，忽略普通 CI 配置与文档。
+    yield "warm", [ASSETS.parent.as_posix(), ".gitattributes", "tools/UnityCI/RevGameGameCiRelease.cs",
+                   "tools/UnityCI/gameci_cache.py", "tools/UnityCI/gameci_release.py",
+                   "tools/UnityCI/compile_metrics.py", "tools/UnityCI/release.py",
+                   "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/windows-warm-import.ps1",
+                   "tools/UnityCI/install-release-editor.ps1"]
 
 
 def main():
@@ -53,8 +74,12 @@ def main():
     base = os.environ.get("BASE_SHA") or "HEAD^"
     if event == "pull_request":
         base = subprocess.check_output(["git", "merge-base", base, "HEAD"], text=True).strip()
+    if event == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
+        for name, paths in delivery_inputs():
+            selected = base == "0" * 40 or changed(base, paths)
+            print(f"{name}={str(selected).lower()}")
     for name, project in PROJECTS.items():
-        selected = event == "workflow_dispatch" or base == "0" * 40 or changed(base, project)
+        selected = event == "workflow_dispatch" or base == "0" * 40 or changed(base, inputs(project))
         print(f"{name}={str(selected).lower()}")
 
 

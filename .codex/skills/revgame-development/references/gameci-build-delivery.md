@@ -64,7 +64,7 @@ python "$cli/rev.py" --project $project --mode live call revab.offline-status
 3. **只在云端补缺的目标。** 「RevGame 自动补齐三端资源包」复验已提交的本机产物，从同一源码提交构建缺包、坏包或版本落后的目标。发布时合验三端和公共映射。已验过的本机产物保持原字节，机器人回写本轮补建的平台。
 4. **确认推送成功即结束本次开发交付。** GitHub Actions 在后台构建、合验和回写缺版资源。云端跟进、回写同步和复验仅在用户本轮明确委托时执行。此时用运行记录、回写提交的 `RevGame-AB-Source` 和目标清单确认版本。
 
-自动检测的资源指纹覆盖 `GameRes`、`GameShader` 和两者的目录 `.meta`。旧清单以最近一次资源变更前后的实际包判断。确实涉及指纹范围外的构建输入时，可以在同一工作流手动发起三端构建。手动运行用 `publish=true` 回写，用 `publish=false` 只验包。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
+规范工作流核对整次推送的差异，资源输入、成品、公共映射或分组发布工具变化时通知自动补包。自动检测的资源指纹覆盖 `GameRes`、`GameShader` 和两者的目录 `.meta`。旧清单以最近一次资源变更前后的实际包判断。确实涉及指纹范围外的构建输入时，可以在同一工作流手动发起三端构建。手动运行用 `publish=true` 回写，用 `publish=false` 只验包。 [自动补包工作流](../../../../.github/workflows/revgame-asset-bundles.yml)
 
 GameCI 复用 Revolution 的 AB 构建、映射检查和发布入口，并保留 RevGame 的图集归属、章节依赖、字体和音频校验。发布任务核对三端的构建目标、依赖、SHA-256、`.meta`、公共映射和 RevPolicy。
 
@@ -76,7 +76,7 @@ AB 任务按实际提交的 GameRes 文案检查字形覆盖，再在 Unity 内�
 
 ## 同步 Windows 决斗内核
 
-每次推送 `main` 时，内核同步工作流对 C++ 文件、CMake、生成器和配置数据取 Git 指纹。摘要匹配时结束检查。需要刷新时，生成两端配置、分别用 MSVC 和 Linux C++ 编译并跑 CTest，再比较同一段 128 帧录像的滚动摘要。Windows 继续用新 DLL 验证 C# 桥。写入步骤重新核对当前 `main`，正常推送 `Plugins/RevGameCore/x86_64/RevGameCore.dll`、必要的生成配置和 `WindowsBuild.json`。在 Actions 可手动重试内核同步，原生构建和正式 Player 出包各有入口。 [Windows 内核同步](../../../../.github/workflows/revgame-native-windows.yml)
+推送 `main` 命中内核源码、生成配置、DLL 或构建回执等输入后，内核同步工作流对 C++ 文件、CMake、生成器和配置数据取 Git 指纹。摘要匹配时结束检查。需要刷新时，生成两端配置、分别用 MSVC 和 Linux C++ 编译并跑 CTest，再比较同一段 128 帧录像的滚动摘要。Windows 继续用新 DLL 验证 C# 桥。写入步骤重新核对当前 `main`，正常推送 `Plugins/RevGameCore/x86_64/RevGameCore.dll`、必要的生成配置和 `WindowsBuild.json`。在 Actions 可手动重试内核同步，原生构建和正式 Player 出包各有入口。 [Windows 内核同步](../../../../.github/workflows/revgame-native-windows.yml)
 
 ## 一次出全平台包并附到 Releases
 

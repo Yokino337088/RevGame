@@ -3,10 +3,9 @@ name: RevGame 决斗内核同步 Windows DLL
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
-  # 在满足下方分支、标签或路径条件的推送后运行。
-  push:
-    # 自动推送触发仅监听 main 分支。
-    branches: [main]
+  # 主分支的完整 Git 差异命中原生输入时才接收通知。
+  repository_dispatch:
+    types: [revgame-input-native]
   # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
 

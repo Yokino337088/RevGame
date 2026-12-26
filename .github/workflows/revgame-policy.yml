@@ -35,6 +35,9 @@ jobs:
     runs-on: ubuntu-latest
     # 下游仅在本次差异涉及相关业务时分配运行器。
     outputs:
+      native: ${{ steps.scope.outputs.native }}
+      assets: ${{ steps.scope.outputs.assets }}
+      warm: ${{ steps.scope.outputs.warm }}
       combat: ${{ steps.scope.outputs.combat }}
       go: ${{ steps.scope.outputs.go }}
       duel: ${{ steps.scope.outputs.duel }}
@@ -195,6 +198,33 @@ jobs:
             python tools/RevPolicy/check.py --base "$BASE_SHA" "${flags[@]}" --format github
           # 此事件的规范检查执行完毕。
           fi
+  # 仅受信任主分支能通知其它工作流。写权限只给不检出、不执行仓库代码的分发任务。
+  dispatch:
+    needs: revgame-policy
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Yokino337088/RevGame' &&
+      (needs.revgame-policy.outputs.native == 'true' || needs.revgame-policy.outputs.assets == 'true' ||
+       needs.revgame-policy.outputs.warm == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 通知对应的内核、资源或预热流程
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE: ${{ needs.revgame-policy.outputs.native }}
+          ASSETS: ${{ needs.revgame-policy.outputs.assets }}
+          WARM: ${{ needs.revgame-policy.outputs.warm }}
+        run: |
+          for target in native assets warm; do
+            flag="${target^^}"
+            if [[ "${!flag}" == true ]]; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" \
+                -f "event_type=revgame-input-$target" -f "client_payload[sha]=$GITHUB_SHA"
+            fi
+          done
+
   # 用 .NET 控制台程序验证远征和围棋的确定性规则场景。
   offline-rules:
     needs: revgame-policy

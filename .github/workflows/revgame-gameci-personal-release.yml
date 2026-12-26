@@ -5,6 +5,10 @@ name: RevGame GameCI 通用出包流程
 on:
   # 接受其它工作流的 uses 调用，沿用调用方的本次运行上下文。
   workflow_call:
+    outputs:
+      imported:
+        description: 实际完成预热并验收时输出 true，缓存命中时留空
+        value: ${{ jobs.release.outputs.imported }}
     # 声明上游调用共享流程时可传入的参数。
     inputs:
       # 旧调用默认使用完整包。
@@ -91,6 +95,8 @@ concurrency:
 jobs:
   # 在适合目标平台的 Runner 上预检、构建并验收本轮产物。
   release:
+    outputs:
+      imported: ${{ steps.import-receipt.outputs.imported }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -634,6 +640,7 @@ jobs:
 
       # 用实际回执和缓存目录一起确认导入预热成功。
       - name: 核对本轮导入回执和资产缓存
+        id: import-receipt
         # 仅导入预热模式需要核对导入回执和可复用的缓存。
         if: inputs.import_only && steps.warm-cache.outputs.skip != 'true'
         # 交给 PowerShell Core 解释本步脚本。
@@ -665,6 +672,7 @@ jobs:
           # 验完全部三种缓存组件后结束循环。
           }
           # 写出验收与精确缓存命中情况，方便判断预热是否有效。
+          "imported=true" >> $env:GITHUB_OUTPUT
           Write-Output "Unity 导入验证通过，精确缓存命中=$env:REVGAME_IMPORT_CACHE_HIT"
 
       # Android 容器可能以 root 写出回执。宿主核验需要在原文件补写包型和资源版本。

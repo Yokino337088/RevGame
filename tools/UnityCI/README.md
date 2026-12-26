@@ -41,7 +41,7 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 
 GameCI 按构建平台、Runner 系统与架构、固定编辑器镜像和项目导入配置缓存 `Library` 的导入产物与索引。Windows、Android、WebGL 的出包、导入预热和 AB 构建共用同平台的兼容前缀。iOS 的 `appleEnableProMotion` 不参与这三端的兼容指纹。精确键未命中时，Unity 以同平台的兼容缓存为起点，重导实际变动的输入。 [GitHub Actions 缓存说明](https://github.com/actions/cache#cache-action)
 
-推送 `main` 后，[三端预热工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-cache-warm.yml) 先比较推送前后的完整目录树。UnityProject、tools/UnityCI、根目录 .gitattributes、预热或共享出包工作流有变化时，才调度 Windows、Android 和 WebGL。无法比较时照常调度。缓存被淘汰或仓库缓存变量更新后，可在该工作流选择 main 手动检查三端。
+推送 `main` 后，规范检查按完整 Git 差异选择下游流程。Unity 工程或参与导入的工具发生变化时，才通知[三端预热工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-cache-warm.yml)。至少一个平台实际导入并通过回执核对，且矩阵成功结束后，才调用一次缓存维护。缓存被淘汰或仓库缓存变量更新后，可在该工作流选择 main 手动检查三端。
 
 自动预热先检出配置与工具，用同一提交的 Git 目录树计算导入、Editor 程序集和 Bee 精确键。三项全命中时仍补齐目标平台的实际 AB、公共文件和编辑器入口目录，执行原有验包和清理。缺少任一项或探测失败时，先补齐完整工程再导入并保存缓存。统计检出耗时时应合计首次检出和补齐步骤。正式包仍走手动出包入口。预热判断不控制编译检查、资源补包或业务回归。
 

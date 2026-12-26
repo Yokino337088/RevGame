@@ -3,14 +3,9 @@ name: RevGame 自动补齐三端资源包
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
 on:
-  # 在满足下方分支、标签或路径条件的推送后运行。
-  push:
-    # 自动推送触发仅监听 main 分支。
-    branches: [main]
-  # 接收内部回写任务发出的指定通知事件。
+  # 资源输入有变化或发布中 main 前进时重扫。原生 DLL 回写无需补包。
   repository_dispatch:
-    # 接受原生库回写通知，或接受主分支前进后要求重扫资源的通知。
-    types: [revgame-native-synced, revgame-ab-recheck]
+    types: [revgame-input-assets, revgame-ab-recheck]
   # 允许维护者在 Actions 界面主动运行该工作流。
   workflow_dispatch:
     # 定义维护者点击 Run workflow 时可填写的选项。
@@ -62,7 +57,6 @@ jobs:
       missing: ${{ steps.scan.outputs.missing }}
       # JSON 数组只包含实际应当启动的构建任务。
       platforms: ${{ steps.scan.outputs.platforms }}
-      distribute: ${{ steps.delivery.outputs.changed }}
     # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
       # 把本轮需要的 Git 源码检出到 Runner 的工作区。
@@ -90,23 +84,6 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
-      # 比较完整推送区间。即使本机已交齐三端，资源或分组变化也要更新下载目录。
-      - name: 核对资源发布输入
-        id: delivery
-        if: github.event_name == 'push'
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          assets=RevGame_Client/UnityProject/RevGame.Unity/Assets
-          if git diff --quiet --no-renames "$BEFORE" HEAD -- \
-            "$assets/GameRes" "$assets/GameRes.meta" "$assets/GameShader" "$assets/GameShader.meta" \
-            "$assets/StreamingAssets" tools/UnityCI/resource_groups.py tools/UnityCI/resource_ownership.json \
-            tools/UnityCI/asset_public_key.txt tools/UnityCI/release.py; then
-            echo 'changed=false' >> "$GITHUB_OUTPUT"
-          else
-            # 首次推送或基线不可读时保留发布核验。
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
-          fi
       # 扫描已提交的清单和包状态，给矩阵构建固定共同的源码。
       - name: 判断缺包平台并固定构建提交
         # 让后续 job 或步骤能通过 scan 读取扫描结果。
@@ -462,7 +439,6 @@ jobs:
     if: >-
       always() && !cancelled() && needs.detect.result == 'success' &&
       (needs.detect.outputs.needed != 'true' || needs.publish.result == 'success') &&
-      (github.event_name != 'push' || needs.detect.outputs.distribute == 'true' || needs.publish.result == 'success') &&
       (github.event_name != 'workflow_dispatch' || inputs.publish)
     runs-on: ubuntu-latest
     permissions:
