@@ -62,6 +62,7 @@ jobs:
       missing: ${{ steps.scan.outputs.missing }}
       # JSON 数组只包含实际应当启动的构建任务。
       platforms: ${{ steps.scan.outputs.platforms }}
+      distribute: ${{ steps.delivery.outputs.changed }}
     # 依次执行需要共享同一 Runner 工作区的准备、处理和验收步骤。
     steps:
       # 把本轮需要的 Git 源码检出到 Runner 的工作区。
@@ -89,6 +90,23 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 比较完整推送区间。即使本机已交齐三端，资源或分组变化也要更新下载目录。
+      - name: 核对资源发布输入
+        id: delivery
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          assets=RevGame_Client/UnityProject/RevGame.Unity/Assets
+          if git diff --quiet --no-renames "$BEFORE" HEAD -- \
+            "$assets/GameRes" "$assets/GameRes.meta" "$assets/GameShader" "$assets/GameShader.meta" \
+            "$assets/StreamingAssets" tools/UnityCI/resource_groups.py tools/UnityCI/resource_ownership.json \
+            tools/UnityCI/asset_public_key.txt tools/UnityCI/release.py; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            # 首次推送或基线不可读时保留发布核验。
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
       # 扫描已提交的清单和包状态，给矩阵构建固定共同的源码。
       - name: 判断缺包平台并固定构建提交
         # 让后续 job 或步骤能通过 scan 读取扫描结果。
@@ -444,6 +462,7 @@ jobs:
     if: >-
       always() && !cancelled() && needs.detect.result == 'success' &&
       (needs.detect.outputs.needed != 'true' || needs.publish.result == 'success') &&
+      (github.event_name != 'push' || needs.detect.outputs.distribute == 'true' || needs.publish.result == 'success') &&
       (github.event_name != 'workflow_dispatch' || inputs.publish)
     runs-on: ubuntu-latest
     permissions:

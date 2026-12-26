@@ -4,9 +4,8 @@ on:
   # 可复用 GameCI 任务归属调用者，等整个矩阵结束，避免在平台间抢删缓存。
   workflow_run:
     workflows:
+      # 每次 main 推送统一在预热流程结束后维护一次，避免编译、补包重复发起清理。
       - RevGame 推送后预热三端 Unity 缓存
-      - RevGame Unity 编译检查
-      - RevGame 自动补齐三端资源包
       - RevGame 全平台总出包并发布到 Releases
       - RevGame GameCI Android 手动出包
       - RevGame GameCI Windows 手动出包
