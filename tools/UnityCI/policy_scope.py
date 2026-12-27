@@ -65,6 +65,20 @@ def unity_inputs():
     yield "tools/UnityCI/gameci_release.py"
 
 
+def patch_inputs():
+    """非规则代码、程序集与宿主依赖变化也要签发新宿主身份，提示旧客户端安装新包。"""
+    project = "RevGame_Client/UnityProject/RevGame.Unity"
+    # 跟 revpatch.host_id 的 Git 输入配套。纯文档、其它工程更新不会误报客户端版本变化。
+    for path in ("Assets", "Packages", "ProjectSettings", "csc.rsp"):
+        yield f"{project}/{path}"
+    yield "tools/Revolution.PatchCompiler"
+    for name in ("revpatch.py", "test_revpatch.py", "revpatch_source.json", "patch_public_key.txt", "patch_lan_public_key.txt",
+                 "release.py", "release_bundle.py", "gameci_release.py", "policy_scope.py",
+                 "RevGameGameCiRelease.cs", "resource_groups.py", "asset_public_key.txt", "resource_ownership.json"):
+        yield "tools/UnityCI/" + name
+    yield ".github/workflows/revgame-asset-bundles.yml"
+
+
 def delivery_inputs():
     """只对 main 推送分发构建工作流。原生库输入与 native_windows.py 共用一份定义。"""
     import native_windows
@@ -73,7 +87,8 @@ def delivery_inputs():
     yield "native", [*native_windows.INPUTS, *native_windows.PRODUCTS, native_windows.RECEIPT,
                      "tools/UnityCI/native_windows.py"]
     # 成品、共享映射或下载分组改变时也须核验，不能只看源图。
-    yield "assets", [*RESOURCE_INPUTS, (ASSETS / "StreamingAssets").as_posix(),
+    # 各类原生增量交付共用 game-assets 的单写者。是否需要构建 AB 仍由独立资源指纹决定。
+    yield "assets", [*patch_inputs(), *RESOURCE_INPUTS, (ASSETS / "StreamingAssets").as_posix(),
                      *((ASSETS / name).as_posix() for name in GENERATED),
                      "tools/UnityCI/resource_groups.py", "tools/UnityCI/resource_ownership.json",
                      "tools/UnityCI/asset_public_key.txt", "tools/UnityCI/release_asset_bundles.py",
@@ -81,7 +96,8 @@ def delivery_inputs():
     # 只收窄自动预热范围。普通运行时脚本仍参加编译检查和四层缓存指纹计算。
     # Editor、插件、程序集定义和导入配置继续预热，避免把导入器变化当成业务改动。
     exclusions = []
-    for folder in ("GameScripts", "Revolution/Runtime", "Revolution.Gal/Runtime", "Revolution/Generation"):
+    for folder in ("GameScripts", "Revolution/Runtime", "Revolution.Gal/Runtime", "Revolution/Generation",
+                   "Revolution.Patch/Runtime"):
         for suffix in ("cs", "cs.meta"):
             exclusions.append(f":(exclude,glob,icase){ASSETS.as_posix()}/{folder}/**/*.{suffix}")
     # 发布目录只装交付副本。公共 StreamingAssets 和同次提交的源资源仍按原规则判断。
@@ -89,6 +105,7 @@ def delivery_inputs():
         directory = (ASSETS / "StreamingAssets" / platform).as_posix()
         exclusions.extend((f":(exclude){directory}", f":(exclude){directory}.meta"))
     yield "warm", [ASSETS.parent.as_posix(), *exclusions, ".gitattributes", "tools/UnityCI/RevGameGameCiRelease.cs",
+                   "tools/Revolution.PatchCompiler", "tools/UnityCI/revpatch.py",
                    "tools/UnityCI/gameci_cache.py", "tools/UnityCI/gameci_release.py",
                    "tools/UnityCI/compile_metrics.py", "tools/UnityCI/release.py",
                    "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/windows-warm-import.ps1",
@@ -107,6 +124,11 @@ def main():
     print(f"unity={str(compile_unity).lower()}")
     if manual and os.environ.get("MANUAL_TARGET") == "editor":
         return
+    patch = manual or base == "0" * 40 or changed(base, patch_inputs())
+    print(f"patch={str(patch).lower()}")
+    if event == "repository_dispatch" and os.environ.get("DISPATCH_ACTION") == "revgame-native-synced":
+        # DLL 由机器人回写，不触发普通 push。只复核新宿主，不递归触发原生库或 AB 回写。
+        print(f"assets={str(patch).lower()}")
     if event == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         for name, paths in delivery_inputs():
             selected = base == "0" * 40 or changed(base, paths)

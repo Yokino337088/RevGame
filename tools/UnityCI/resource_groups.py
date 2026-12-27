@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 
 import release
@@ -91,23 +92,35 @@ def public_key():
     return Path(__file__).with_name("asset_public_key.txt").read_text(encoding="ascii").strip()
 
 
-def sign(payload, key):
-    """对清单原始 UTF-8 字节签名，避免跨语言重新序列化差异。"""
+def sign(payload, key, expected_modulus=None):
+    """对清单原始 UTF-8 字节签名。资源、逻辑、预览各自校对公钥，禁止串用私钥。"""
     from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import padding
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
     private = serialization.load_pem_private_key(key.encode(), password=None)
-    if int.from_bytes(base64.b64decode(public_key()), "big") != private.public_key().public_numbers().n:
-        raise ValueError("资源签名密钥不匹配")
+    expected = expected_modulus if expected_modulus is not None else public_key()
+    if (not isinstance(private, rsa.RSAPrivateKey) or private.public_key().public_numbers().e != 65537
+            or private.key_size < 2048 or int.from_bytes(base64.b64decode(expected, validate=True), "big")
+            != private.public_key().public_numbers().n):
+        raise ValueError("签名密钥与安装包信任根不匹配")
     data = encode(payload)
     signature = private.sign(data, padding.PKCS1v15(), hashes.SHA256())
     private.public_key().verify(signature, data, padding.PKCS1v15(), hashes.SHA256())
-    return encode({"version": payload["version"], "payload": base64.b64encode(data).decode(),
-                   "signature": base64.b64encode(signature).decode()})
+    envelope = dict(payload=base64.b64encode(data).decode(), signature=base64.b64encode(signature).decode())
+    if "version" in payload:
+        # 保留已有 Lite 下载器从外层读取资源版本的格式。
+        envelope["version"] = payload["version"]
+    return encode(envelope)
 
 
-def publish():
-    """先写内容寻址的包和版本目录，再在一次快进中更新两端最新指针。"""
+def publish(revpatch_folder=None):
+    """代码和资源共用一个写入者。先生成不可变内容提交，再一次性更新两端新旧索引。"""
+    import revpatch
     key_material = os.environ.pop("REVGAME_ASSET_SIGNATURE_KEY")
+    patch_key = os.environ.pop("REVGAME_PATCH_SIGNATURE_KEY", "")
+    if revpatch_folder is not None and not patch_key.strip():
+        # 不得用资源私钥代签代码。旧客户端仍可下载资源，已签发的联合版本保持原状。
+        print("::warning::缺少 REVGAME_PATCH_SIGNATURE_KEY，仅发布旧版资源清单，保留原联合更新版本。")
+    build = revpatch.read_build(revpatch_folder) if revpatch_folder is not None and patch_key.strip() else None
     base = release.PROJECT / "Assets/StreamingAssets"
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
@@ -127,6 +140,8 @@ def publish():
         known = set(git("ls-files").splitlines())
         # 避免将不是本轮资源的旧文件带入最新树，旧提交仍为已发行客户端保留。
         current = set()
+        if not build:
+            current.update(name for name in known if re.match(r"^(PC|Android)/(patches|updates)/", name))
 
         def put(path, data):
             """新包按字节写入，不经过检出换行转换或 LFS。"""
@@ -137,6 +152,8 @@ def publish():
         current.add("lite-gate.txt")
         put("lite-gate.txt", LITE_GATE.encode("ascii"))
         plans = {}
+        previous = {}
+        needs_index = False
         for platform, target in TARGETS.items():
             release.bundle_inventory(base, target, platform)
             folder = base / platform
@@ -151,22 +168,85 @@ def publish():
             current.update((f"{platform}/manifests/{version}.json", f"{platform}/latest.json"))
             put(f"{platform}/manifests/{version}.json", payload)
             plans[platform] = (version, plan)
+            if build:
+                # 即使没有一份 .rvp 变化，宿主或契约变更也必须产生新版客户端提示。
+                catalog_key = f"{platform}/patches/catalog.json"
+                # 还要记录本次被联合签发的资源版。若此前因缺代码密钥只发布过资源，恢复密钥后也能补签。
+                patch_catalog = dict(host=revpatch.host_id(platform, build.compiler_host, build.contract),
+                                     keyId=revpatch.sha(revpatch.modulus().encode("ascii")),
+                                     contract=build.contract, codeVersion=build.code_version, files=build.files,
+                                     resourceVersion=version, compatibility=plan["compatibility"])
+                current.add(catalog_key)
+                put(catalog_key, encode(patch_catalog))
+                if catalog_key in known:
+                    previous[platform] = json.loads(git("show", f"{parent[0]}:{catalog_key}"))
+                for digest, blob in build.objects.items():
+                    key = f"{platform}/patches/{digest}.rvp"
+                    current.add(key)
+                    # 方法文件很小，每次都取本次已验证的字节，避免只凭同名文件复用错误对象。
+                    put(key, blob)
+                for channel in revpatch.CHANNELS:
+                    key = f"{platform}/updates/{channel}/latest.json"
+                    current.add(key)
+                    needs_index |= key not in known
         for stale in known - current:
             git("update-index", "--force-remove", "--", stale)
         tree = git("write-tree")
-        if parent and tree == git("rev-parse", parent[0] + "^{tree}"):
-            print("资源已发布", parent[0])
+        if parent and not needs_index and tree == git("rev-parse", parent[0] + "^{tree}"):
+            print("资源与本次可发布的逻辑没有变化", parent[0])
             return
+        source = git("rev-parse", "HEAD")
         commit = git("commit-tree", tree, *(["-p", parent[0]] if parent else []),
-                     data=("Publish bundles " + git("rev-parse", "HEAD") + "\n").encode())
+                     data=("Publish bundles and patches " + source + "\n").encode())
         # 内容提交和签名索引提交一起推送，客户端读取的 URL 指向不可变的父提交。
         generation = int(git("show", "-s", "--format=%ct", commit))
+        if build:
+            # 老资源清单使用秒，联合清单使用毫秒。签名版本不依赖源码提交说明或主分支移动。
+            published = max(time.time_ns() // 1_000_000, revpatch.commit_generation() + 1)
+            for platform in plans:
+                for channel in revpatch.CHANNELS:
+                    key = f"{platform}/updates/{channel}/latest.json"
+                    if (key in known and previous.get(platform, {}).get("keyId") ==
+                            revpatch.sha(revpatch.modulus().encode("ascii"))):
+                        # 换信任根后由新客户端独立计数。旧密钥下的批次不能支配新签名目录。
+                        old = json.loads(git("show", f"{parent[0]}:{key}"))
+                        published = max(published, revpatch.published_generation(old, platform, channel) + 1)
         for platform, (version, plan) in plans.items():
             delivery = dict(version=version, compatibility=plan["compatibility"], generation=generation,
                             files=[item for item in plan["files"] if item["groups"]],
                             root=bundle_root(commit, platform, version))
-            put(f"{platform}/latest.json", sign(delivery, key_material))
+            resource_index = sign(delivery, key_material)
+            put(f"{platform}/latest.json", resource_index)
+            if build:
+                old = previous.get(platform, {})
+                before = {row["id"]: row["sha256"] for row in old.get("files", [])}
+                changed = [item for item in build.files if before.get(item["id"]) != item["sha256"]]
+                # 选择可读的变更方法名。拒绝将不受限制的提交说明直接当游戏富文本。
+                host = revpatch.host_id(platform, build.compiler_host, build.contract)
+                needs_player = bool(old) and (old["host"] != host or old["contract"] != build.contract
+                                               or old.get("compatibility") != plan["compatibility"])
+                notes = "客户端或基础资源变化，旧版需要安装新客户端。" if needs_player else ""
+                if version != old.get("resourceVersion"):
+                    notes += "游戏资源已更新。"
+                notes += f"本次涉及 {len(changed)} 个逻辑方法。"
+                if changed:
+                    notes += " " + "、".join(item["id"] for item in changed[:12])
+                if needs_player:
+                    print(f"::notice::{platform} 包含原生代码或接口修改，旧客户端需要升级，禁止单独激活补丁。")
+                for channel in revpatch.CHANNELS:
+                    snapshot = build.manifest(platform, channel, published, version, resource_index.decode("utf-8"),
+                                              f"{RAW}/{commit}/{platform}/patches/", notes)
+                    put(f"{platform}/updates/{channel}/latest.json", revpatch.signed_index(snapshot, patch_key))
+                summary = (f"{platform} · {'需新版客户端' if needs_player else '兼容主机按需更新'} · "
+                           f"相对上一批新增或改变 {len(changed)} 个方法 / {sum(x['size'] for x in changed)} 字节，"
+                           f"宿主 {host}，逻辑 {build.code_version}，资源 {version}")
+                print(summary)
+                if os.environ.get("GITHUB_STEP_SUMMARY"):
+                    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+                        print(f"- {summary}", file=report)
         commit = git("commit-tree", git("write-tree"), "-p", commit, data=b"Sign resource catalogs\n")
+        if build and git("ls-remote", "--exit-code", "origin", "refs/heads/main").split()[0] != source:
+            raise RuntimeError("main 已前进，禁止将过时的逻辑清单发布到 game-assets")
         git("push", "origin", commit + ":" + ref)
         print(commit)
 
@@ -271,10 +351,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", choices=("Full", "Lite", "Both"))
     parser.add_argument("--platform", choices=tuple(TARGETS), help="只核对本次实际重建的平台，云端默认合验 PC 和 Android")
+    parser.add_argument("--revpatch", type=Path, help="经同一提交的检查通过且已编译的补丁目录")
     args = parser.parse_args()
     if args.platform and not args.audit:
         parser.error("--platform 只可用于审计")
+    if args.revpatch and args.audit:
+        parser.error("只读资源审计不签发补丁")
     if args.audit:
         audit(args.audit, args.platform)
     else:
-        publish()
+        publish(args.revpatch)

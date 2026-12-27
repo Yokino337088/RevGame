@@ -88,6 +88,15 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None):
     if mode and (report.get("packageMode") != mode or
                  (mode == "Lite" and not re.fullmatch("[0-9a-f]{64}", report.get("resourceVersion") or ""))):
         raise ValueError("客户端资源包型或分包版本与构建回执不匹配")
+    # 只有原生 Player 按 Full/Lite 分类。总出包需把代码身份同对应附件一起交给复验者。
+    baseline = report.get("revPatch")
+    if mode and (not isinstance(baseline, dict) or baseline.get("source") != sha
+                 or baseline.get("platform") != ("PC" if platform == "windows" else "Android")
+                 or baseline.get("channel") != ("preview" if test else "release")
+                 or baseline.get("resourceVersion") != report.get("resourceVersion")
+                 or any(not re.fullmatch("[0-9a-f]{64}", baseline.get(field) or "")
+                        for field in ("host", "contract", "codeVersion", "resourceVersion", "sha256", "aotSha256"))):
+        raise ValueError(f"{artifact.name} 的 RevPatch 版本与本次出包不符")
     name = f"RevGame-{platform}-{flavor}{suffix}"
     if platform == "android":
         require_files(artifact, "RevGame.apk")
@@ -106,7 +115,7 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None):
             check_windows_zip(destination)
 
     return {"name": destination.name, "platform": platform, "kind": flavor,
-            "packageMode": mode, "resourceVersion": report.get("resourceVersion"),
+            "packageMode": mode, "resourceVersion": report.get("resourceVersion"), "revPatch": baseline,
             "buildId": report["buildId"], "unityVersion": report["unityVersion"]}
 
 
@@ -134,6 +143,14 @@ def prepare(artifacts, output, sha, run_url, native, package_mode=None):
     packages = [client_asset(artifacts, output, sha, platform, test, dll_hash, mode)
                 for platform in TARGETS for test in (False, True)
                 for mode in ([None] if platform == "webgl" else modes)]
+    if package_mode:
+        # 各平台有独立资源与宿主，同一提交的纯 C# 方法签名和字节码却必须完全相同。
+        bases = [package["revPatch"] for package in packages if package["packageMode"]]
+        if len({(item["contract"], item["codeVersion"], item["aotSha256"]) for item in bases}) != 1:
+            raise ValueError("原生平台的 RevPatch 方法契约、逻辑版本或 AOT 代码不一致")
+        for target in ("PC", "Android"):
+            if len({(item["host"], item["resourceVersion"]) for item in bases if item["platform"] == target}) != 1:
+                raise ValueError(f"{target} 的测试包、正式包或资源包型使用了不同的基础版本")
     packages.extend(server_assets(artifacts, output, sha, dll_hash))
     # 单文件网桥只允许带上已验收的 EXE，避免将其他构建输出一起公开。
     bridge = artifacts / "RevGame-LAN-Bridge-win-x64"

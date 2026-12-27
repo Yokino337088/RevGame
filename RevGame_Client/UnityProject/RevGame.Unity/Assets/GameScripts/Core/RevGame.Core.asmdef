@@ -1,6 +1,6 @@
 {
     "name": "RevGame.Core",
     "rootNamespace": "RevGame",
-    "references": [],
+    "references": ["Revolution.Patch.Runtime"],
     "autoReferenced": true
 }

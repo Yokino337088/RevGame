@@ -141,6 +141,44 @@ def streaming_findings(snapshot, root, changed):
                 yield prefix + name, "REV123", "AB 内容与当前平台构建清单不符，请重新发布目标平台资源。"
 
 
+def patch_snapshot_findings(snapshot, assets, changed):
+    """RevPatch 是独立的第一方扩展，Unity 运行时和配套编译器必须来自同一次上游导出。"""
+    record = "tools/UnityCI/revpatch_source.json"
+    runtime = assets + "Revolution.Patch/"
+    compiler = "tools/Revolution.PatchCompiler/"
+
+    def tracked(path):
+        """目录元数据也属于导出快照，不能在游戏仓库自行替换 GUID。"""
+        return path.startswith((runtime, compiler)) or path == runtime[:-1] + ".meta"
+
+    if record not in changed and not any(map(tracked, changed)):
+        return
+    if record not in changed or record not in snapshot.files:
+        yield record, "REV110", "请从 Revolution 通过 tools/sync-revpatch.py 同步配套扩展和编译器。"
+        return
+    try:
+        manifest = read_object(snapshot, record)
+        files = manifest["files"]
+        if (not isinstance(files, dict) or not files or
+                not re.fullmatch("[a-f0-9]{40}", manifest["source"]) or
+                not all(isinstance(value, str) and DIGEST.fullmatch(value) for value in files.values())):
+            raise ValueError("扩展来源或文本摘要无效。")
+        old = snapshot.git("ls-tree", "--name-only", "-z", snapshot.base, "--", record)
+        if record in set(snapshot.paths(old)) and read_object(snapshot, record, old=True)["source"] == manifest["source"]:
+            raise ValueError("扩展来源提交没有更新。")
+        paths = set(filter(tracked, snapshot.files))
+        if paths != set(files):
+            raise ValueError("扩展或编译器文件清单与实际内容不一致。")
+        for path in sorted(paths):
+            data = snapshot.read(path).replace(b"\r\n", b"\n")
+            if hashlib.sha256(data).hexdigest() != files[path]:
+                yield path, "REV110", "文件摘要与已记录的 RevPatch 导出版本不同。"
+            if path.startswith(runtime) and PurePosixPath(path).suffix.lower() not in {".cs", ".asmdef", ".meta"}:
+                yield path, "REV124", "RevPatch 只允许同步第一方编辑器和运行时脚本及其元数据。"
+    except (ValueError, KeyError, TypeError) as error:
+        yield record, "REV110", "RevPatch 同步记录错误：" + str(error)
+
+
 def inspect_layout(snapshot, project, changes):
     """按目标分支已存在的插件和项目目录检查提交中的变更，输出文件级诊断。"""
     assets = f"{project}/Assets/"
@@ -168,7 +206,7 @@ def inspect_layout(snapshot, project, changes):
         parts = relative.split("/")
         extension = PurePosixPath(relative).suffix.lower()
         # 当前框架快照由 REV110 核对上游锚点，其他已入库插件只允许维护现有文件。
-        snapshot_file = parts[0] == "Revolution"
+        snapshot_file = parts[0] in {"Revolution", "Revolution.Patch"}
         vendor_file = parts[0] in {"Revolution.Gal", "Plugins"} and path in baseline
         if extension in SCRIPTS and not snapshot_file and not vendor_file:
             placed = parts[0] == "Editor" or (parts[0] == "GameScripts" and "editor" not in map(str.lower, parts[1:-1]))
@@ -193,5 +231,6 @@ def inspect_layout(snapshot, project, changes):
         if (parts[0] in {"Plugins", "Revolution.Gal"} and path not in baseline and relative not in NATIVE_PATHS
                 or (extension == ".unitypackage" or parts[-1] == "package.json") and path not in baseline):
             yield path, "REV124", "禁止把 main 中没有的第三方插件文件或导入包带进 PR。"
+    yield from patch_snapshot_findings(snapshot, assets, changed)
     yield from package_findings(snapshot, packages, changed, baseline)
     yield from streaming_findings(snapshot, assets + "StreamingAssets/", changed)

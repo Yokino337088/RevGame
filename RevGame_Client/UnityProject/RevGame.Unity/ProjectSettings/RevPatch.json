@@ -1,0 +1,5 @@
+{
+  "compiler": "../../../tools/Revolution.PatchCompiler",
+  "source": "Assets/GameScripts/Core/Patches",
+  "bridge": "Assets/GameScripts/Core/GameRulesPatch.g.cs"
+}

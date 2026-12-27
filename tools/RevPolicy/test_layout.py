@@ -61,6 +61,20 @@ def bundles(platform):
 class LayoutTests(unittest.TestCase):
     """保持已有合法布局通过，避免 PR 引入目录和供应链违规。"""
 
+    def test_patch_snapshot_tied_to_source(self):
+        """新扩展必须有来源，单独改运行时、伪造缺口或把 DLL 混入快照都要拒绝。"""
+        marker = "tools/UnityCI/revpatch_source.json"
+        script = ASSETS + "Revolution.Patch/Runtime/Core/RevPatch.cs"
+        compiler = "tools/Revolution.PatchCompiler/Program.cs"
+        files = {script: b"runtime", compiler: b"compiler"}
+        source = {"source": "a" * 40, "files": {p: hashlib.sha256(data).hexdigest() for p, data in files.items()}}
+        current = files | {marker: json.dumps(source).encode()}
+        self.assertEqual(report({}, current), set())
+        self.assertIn((marker, "REV110"), report(current, current | {script: b"bad"}))
+        self.assertIn((compiler, "REV110"), report({}, current | {compiler: b"bad"}))
+        dll = ASSETS + "Revolution.Patch/Runtime/extra.dll"
+        self.assertIn((dll, "REV122"), report(current, current | {dll: b"plugin"}))
+
     def test_script_shader_and_library_paths(self):
         """允许业务正位脚本与目标库，拒绝错目录及新增第三方二进制。"""
         files = {

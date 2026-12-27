@@ -14,6 +14,9 @@ import release_asset_bundles as ab
 PROJECT = release.PROJECT.relative_to(release.REPO).as_posix()
 # 资源校验会解压映射并比较所有公共路径常量，缺一项都无法复用旧包。
 PUBLIC = [f"{PROJECT}/Assets/{relative}" for relative in ab.GENERATED]
+# 两个原生 Player 与签名作业都要从同一输入重新生成桥，规避只在本地能找到编译器的情况。
+PATCH = ["tools/UnityCI/revpatch.py", "tools/UnityCI/patch_public_key.txt", "tools/UnityCI/patch_lan_public_key.txt",
+         "tools/Revolution.PatchCompiler/global.json", f"{PROJECT}/Assets/GameScripts/Core/GameRulesPatch.g.cs"]
 # 两个 Windows 原生库检查入口共用构建回执和三份实际产物。
 NATIVE = [native_windows.RECEIPT, *native_windows.PRODUCTS, "tools/UnityCI/native_windows.py"]
 # 检出范围的变更应同时更新相应任务的实际输入，避免只在正式出包时暴露缺失。
@@ -35,7 +38,7 @@ INPUTS = {
                                     for platform in ab.TARGETS]],
     ("asset-bundles", "build"): ["tools/font-subset.py", "tools/font-subset-requirements.txt",
                                  "tools/UnityCI/gameci_cache.py", f"{PROJECT}/Packages/manifest.json"],
-    ("asset-bundles", "distribute"): [*PUBLIC, ".codex/rev-policy.json", "tools/RevPolicy/ownership.py",
+    ("asset-bundles", "distribute"): [*PUBLIC, *PATCH, ".codex/rev-policy.json", "tools/RevPolicy/ownership.py",
                                       f"{PROJECT}/ProjectSettings/EditorBuildSettings.asset", "tools/UnityCI/resource_groups.py", "tools/UnityCI/resource_ownership.json", "tools/UnityCI/asset_public_key.txt",
                                       *[f"{PROJECT}/Assets/StreamingAssets/{name}/BuildManifest.json"
                                         for name in ("PC", "Android")]],
@@ -59,7 +62,7 @@ INPUTS = {
         "tools/UnityCI/gameci_cache.py", "tools/UnityCI/release.py",
         f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectSettings.asset"],
     ("gameci-personal-release", "release"): [
-        *PUBLIC, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
+        *PUBLIC, *PATCH, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
         "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/gameci_release.py",
         "tools/UnityCI/gameci_cache.py", "tools/UnityCI/compile_metrics.py",
         Path(offline_delivery.__file__).resolve().relative_to(release.REPO).as_posix(),
@@ -80,7 +83,7 @@ INPUTS = {
     ],
     # 门禁本身会读取章节主清单、网页模板、技能和各条流水线的依赖。
     ("policy", "revgame-policy"): [
-        ".agents/plugins/marketplace.json", ".codex/skills/revolution.lock.json",
+        *PATCH, ".agents/plugins/marketplace.json", ".codex/skills/revolution.lock.json",
         ".codex/rev-policy.json", ".githooks/pre-commit", "AGENTS.md",
         "tools/RevPolicy/check.py", "tools/UnityCI/test_release_checkout.py",
         f"{PROJECT}/Assets/WebGLTemplates/RevGameFullscreen/index.html",

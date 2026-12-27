@@ -1,0 +1,7 @@
+{
+    "name": "Revolution.Patch.Editor",
+    "rootNamespace": "Revolution.Patch.Editor",
+    "references": ["Revolution.Editor", "Revolution.Runtime", "Revolution.Patch.Runtime"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

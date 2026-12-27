@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- 链接真实业务源文件：修复攻击算法后此处立即验证新实现，不能在测试里复制一套算法。 -->
     <Compile Include="Program.cs;BattleAttackFixture.cs;OfflineHost.cs;FeedbackRegression.cs;BossRegression.cs;CombatPacingRegression.cs" />
+    <!-- 规则桥也跟随实际业务代码编译，离线回归只需无 Unity 引用的纯解释器。 -->
+    <Compile Include="$(GameAssets)/Revolution.Patch/Runtime/Core/*.cs" />
     <Compile Include="$(GameAssets)/GameScripts/Core/**/*.cs" />
     <Compile Include="$(GameAssets)/GameScripts/Board/**/*.cs" />
     <Compile Include="$(GameAssets)/GameScripts/Pieces/**/*.cs" />

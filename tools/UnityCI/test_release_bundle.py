@@ -155,11 +155,16 @@ class BundleReleaseTests(unittest.TestCase):
                     shutil.copytree(original, path)
                     report = path / "rev-build.json"
                     metadata = json.loads(report.read_text(encoding="utf-8"))
-                    metadata.update(packageMode=mode, resourceVersion="a" * 64 if mode == "Lite" else None)
+                    metadata.update(packageMode=mode, resourceVersion="a" * 64,
+                                    revPatch=dict(source=COMMIT, sha256="b" * 64, host="c" * 64, contract="d" * 64,
+                                                  resourceVersion="a" * 64, codeVersion="e" * 64, aotSha256="f" * 64,
+                                                  platform="PC" if platform == "windows" else "Android",
+                                                  channel="preview" if label else "release"))
                     report.write_text(json.dumps(metadata), encoding="utf-8")
         prepare(self.root, self.output, COMMIT, "https://github.com/owner/repo/actions/runs/1", self.native, "Both")
         records = json.loads((self.output / "release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(len(records["packages"]), 13)
+        self.assertEqual(sum(bool(row.get("revPatch")) for row in records["packages"]), 8)
         self.assertEqual(len(list(self.output.glob("RevGame-webgl-*.zip"))), 2)
         self.assertEqual(len(list(self.output.glob("RevGame-android-*.apk"))), 4)
 

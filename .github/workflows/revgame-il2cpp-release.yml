@@ -113,6 +113,12 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 代码基线在不持有 Android 或 Unity 密钥的独立步骤编译。
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 核对并编译 RevPatch 规则
+        run: python -B tools/UnityCI/revpatch.py build --player --out "$env:RUNNER_TEMP/revpatch"
       # 校验授权字段以及目标平台要求的签名材料。
       - name: 检查授权和签名配置
         # 以下变量只供这个步骤及其启动的程序读取。
@@ -176,7 +182,7 @@ jobs:
           # 提供解锁 Android 签名私钥的口令，本字段仅在 Android 目标传入。
           REVGAME_ANDROID_KEY_PASS: ${{ inputs.platform == 'android' && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
         # 指定目标、编辑器与输出目录，在构建入口中执行正式验包。
-        run: python -B tools/UnityCI/release.py build --package-mode ${{ matrix.mode }} --target $env:TARGET --editor $env:REVGAME_CLOUD_EDITOR --output $env:REVGAME_RELEASE_OUTPUT
+        run: python -B tools/UnityCI/release.py build --package-mode ${{ matrix.mode }} --target $env:TARGET --editor $env:REVGAME_CLOUD_EDITOR --output $env:REVGAME_RELEASE_OUTPUT --revpatch "$env:RUNNER_TEMP/revpatch"
       # 构建结束后归还可能占用的 Unity 授权。
       - name: 归还本次 Unity 授权
         # 激活步骤只要实际尝试过，收尾阶段就执行许可证归还。

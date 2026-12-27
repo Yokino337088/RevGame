@@ -6,6 +6,22 @@
 
 中国版 Unity 授权使用 **RevGame IL2CPP 正式出包**。点 **Run workflow**，选 `main` 和单一目标 `windows` 或 `android`。每个目标使用自己的托管 Windows runner、独立检出和按平台区分的并发组。 [中国版工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-il2cpp-release.yml)
 
+## RevPatch 逻辑增量发布
+
+Windows 和 Android 的首个兼容安装包仍需由维护者手动构建。此后修改 `Assets/GameScripts/Core/Patches` 中已登记方法的实现，正常推送到 `main` 就会触发规则编译、调用桥比对及联合清单签发。同版资源齐全时沿用已有 AB。改了宿主代码、函数签名或不兼容的核心资源，旧客户端会要求安装新版。WebGL 沿用 Pages。
+
+在仓库根目录用 Python 3.11 以上及 .NET 8 SDK 生成本机候选。命令要求新的输出目录，只生成补丁、调用桥副本及索引，不签发、不构建 Player。
+
+```powershell
+$out = Join-Path $env:TEMP ("RevPatch-" + [guid]::NewGuid().ToString("N"))
+py -3.13 -B tools/UnityCI/revpatch.py build --out "$out"
+```
+
+- [规范检查](../../.github/workflows/revgame-policy.yml) 比对候选桥和入库的 `GameRulesPatch.g.cs`。修改方法签名时用同版 [Revolution.PatchCompiler](../Revolution.PatchCompiler) 生成新桥并修正调用方。
+- [联合发布](../../.github/workflows/revgame-asset-bundles.yml) 使用已有 `game-assets` 写入入口。`REVGAME_ASSET_SIGNATURE_KEY` 只签资源，`REVGAME_PATCH_SIGNATURE_KEY` 只签代码和配套资源的联合目录。两者都是受信任发布步骤的独立 RSA PEM 私钥，与 `asset_public_key.txt`、`patch_public_key.txt` 中的 Base64 公钥模数配对。禁止把私钥放进源码、构建产物或客户端。未配置代码密钥时保留上一批联合清单，原资源发布继续工作。
+- 设备根据平台检查 `{PC,Android}/updates/{preview,release}/latest.json`。测试包还带 `patch_lan_public_key.txt` 对应的独立预览公钥。预览私钥只留在本机，支持经 `revpatch.py lan --key-file -` 的标准输入传入，不给正式包或云端签名步骤。
+- 两条原生出包入口在独立检出中执行 `build --player`，注入 `RevPatchBase.json` 和 `GameRulesAot.g.cs`，复核并清理临时文件。总发布在 `release-manifest.json` 的 `revPatch` 字段记录源码、宿主、逻辑、资源和 AOT 摘要。缺回执时查同一提交的规范检查和 Unity 脚本编译状态，发版不依赖额外的检查服务。
+
 ## 构建授权与正式签名
 
 仓库管理员在 **Settings → Secrets and variables → Actions** 配置下列 Secrets。Unity 三项使用明确授权给这版 Unity 中国编辑器、可从命令行激活的构建许可。构建结束会尝试归还该次许可。只有一个可用席位时，等当前 Unity 任务结束后再手动运行另一个平台。

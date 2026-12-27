@@ -41,6 +41,7 @@ ProjectVersion.txt
 
 # ---------------- Unity / IDE 生成的工程文件（重新打开会自动重建） ----------------
 *.csproj
+!tools/Revolution.PatchCompiler/Revolution.PatchCompiler.csproj
 *.sln
 *.user
 *.pidb

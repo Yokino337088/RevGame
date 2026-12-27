@@ -138,9 +138,11 @@ def compile_keys(repo, platform, image, runner_os, runner_arch, flavor, epoch=""
     if flavor not in ("import", "official", "test"):
         raise ValueError("未知的 GameCI 编译配置")
     # 用完整设置树隔离编译环境，不沿用资源导入层的历史兼容例外。
+    # 临时 AOT 脚本不会提交，生成器必须进入编译环境指纹，避免代码生成规则变化后复用旧 DLL。
+    generated = [] if platform == "webgl" else ["tools/Revolution.PatchCompiler", "tools/UnityCI/revpatch.py"]
     settings = git_output(repo, "ls-tree", "-z", "HEAD", "--", f"{PROJECT}/Packages",
                           f"{PROJECT}/ProjectSettings", "tools/UnityCI/RevGameGameCiRelease.cs",
-                          "tools/UnityCI/gameci_release.py", f"{PROJECT}/csc.rsp")
+                          "tools/UnityCI/gameci_release.py", f"{PROJECT}/csc.rsp", *generated)
     context = "\0".join((runner_os, runner_arch, platform, image, epoch)).encode()
     environment = hashlib.sha256(context + b"\0" + settings).hexdigest()
     managed, native = hashlib.sha256(), hashlib.sha256()

@@ -79,6 +79,7 @@ jobs:
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Scenes/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/WebGLTemplates/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data/
@@ -109,6 +110,7 @@ jobs:
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DISPATCH_ACTION: ${{ github.event.action }}
         run: python -B tools/UnityCI/policy_scope.py >> "$GITHUB_OUTPUT"
       # 出包只接受同次运行中明确记录的免编译结论。
       - name: Unity 编译输入未变化
@@ -165,6 +167,16 @@ jobs:
         with:
           # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
           dotnet-version: '8.0.x'
+      # 编译输入和调用桥来自同一检出。测试只用临时 RSA 密钥与隔离的本地 Git 远端。
+      - name: 编译 RevPatch 并回归拒绝混发、签名和增量发布
+        if: steps.scope.outputs.patch == 'true'
+        run: |
+          set -euo pipefail
+          python -m pip install cryptography==46.0.5 pyflakes==3.4.0
+          # 名称遮蔽等问题不一定是语法错误，在调用带签名的发布步骤前先检查。
+          python -B -m pyflakes tools/UnityCI/{gameci_cache,gameci_release,policy_scope,release,release_bundle,resource_groups,revpatch,test_release_bundle,test_release_checkout,test_revpatch}.py
+          python -B tools/UnityCI/revpatch.py build --out "$RUNNER_TEMP/revpatch-policy"
+          python -B -m unittest discover -s tools/UnityCI -p 'test_revpatch.py'
       # 在隔离环回端口验证真实桥和二进制消息，两端分别充当唯一主动搜索者。
       - name: 网页与原生端单边搜索、邀请及断线清理
         if: github.event_name == 'workflow_dispatch' && inputs.target == 'full'
@@ -380,7 +392,8 @@ jobs:
   dispatch:
     needs: revgame-policy
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'repository_dispatch' && github.event.action == 'revgame-native-synced')) &&
+      github.ref == 'refs/heads/main' &&
       github.repository == 'Yokino337088/RevGame' &&
       (needs.revgame-policy.outputs.native == 'true' || needs.revgame-policy.outputs.assets == 'true' ||
        needs.revgame-policy.outputs.warm == 'true')
@@ -420,6 +433,7 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameRes/Data
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core
             tools/PvpRulesChecks
       # 围棋步骤单独引用此 ID 判断 .NET SDK 是否可用。
       - id: offline-dotnet
@@ -451,6 +465,8 @@ jobs:
             RevGame_Server/RevGame.Server/Server/Entity/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64
       - uses: actions/setup-dotnet@v4
         with:
@@ -473,6 +489,8 @@ jobs:
             tools/PvpServiceChecks
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevTask
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevSave
       - uses: actions/setup-dotnet@v4

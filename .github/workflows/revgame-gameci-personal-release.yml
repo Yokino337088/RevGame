@@ -138,6 +138,7 @@ jobs:
             RevGame_Client/UnityProject/RevGame.Unity
             RevGame_Client/UnityProject/Revolution.RevCLI/revautomation
             tools/UnityCI
+            tools/Revolution.PatchCompiler
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
       # 自动预热先取计算精确键所需的配置，Assets 的对象 ID 直接从提交树读取。
@@ -255,13 +256,30 @@ jobs:
       - name: 核对出包源码和目标平台资源版本
         if: '!inputs.import_only'
         run: python -B tools/UnityCI/release_asset_bundles.py check-player ${{ inputs.platform }}
+      # 只用本提交生成内置规则摘要，不访问签名私钥，预热和 WebGL 不注入。
+      - uses: actions/setup-dotnet@v4
+        if: "!inputs.import_only && inputs.platform != 'webgl'"
+        with:
+          dotnet-version: '8.0.x'
+      - name: 编译 PC 或 Android 的 RevPatch 基线
+        if: "!inputs.import_only && inputs.platform != 'webgl'"
+        shell: bash
+        run: python -B tools/UnityCI/revpatch.py build --player --out "$RUNNER_TEMP/revpatch"
 
       # 校验选定平台的已提交 AB，在本轮工作区准备独立目标。
       - name: 核对已提交 AB 并隔离其它平台资源
         # 使用此 ID 把预检或准备步骤的实际结果交给后续步骤。
         id: prepare
-        # 核对当前目标的已提交 AB 并临时隔离其它平台的资源。
-        run: python -B tools/UnityCI/gameci_release.py prepare --package-mode ${{ matrix.mode }} --target ${{ inputs.platform }} ${{ inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }}
+        shell: bash
+        # 保留两种导入模式的原路径，真实出包才写入可卸载的基础版本清单。
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$REVGAME_FLAVOR" != import && "$REVGAME_TARGET" != webgl ]]; then
+            args+=(--revpatch "$RUNNER_TEMP/revpatch")
+            if [[ "$REVGAME_FLAVOR" == test ]]; then args+=(--test-package); fi
+          fi
+          python -B tools/UnityCI/gameci_release.py prepare --package-mode ${{ matrix.mode }} --target ${{ inputs.platform }} ${{ inputs.platform == 'android' && !inputs.import_only && '--offline' || '' }} "${args[@]}"
 
       # 从检出和资源准备之后开始测量，单独区分缓存准备和 GameCI 调用。
       - name: 记录缓存准备起点

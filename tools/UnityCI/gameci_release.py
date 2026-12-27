@@ -52,8 +52,8 @@ def install_entry():
     meta.write_text(f"fileFormatVersion: 2\nguid: {ENTRY_GUID}\n", encoding="utf-8")
 
 
-def prepare(build_target, platform, offline=False, package_mode="Full"):
-    """验收检出里的目标 AB，记录摘要，再隔离其它平台并安装本次 Editor 入口。"""
+def prepare(build_target, platform, offline=False, package_mode="Full", patch_folder=None, test_package=False):
+    """先确定原始 AB 和 Lite 缺省范围，再注入补丁信任根，最后完成 Android 离线压缩。"""
     streaming = streaming_root()
     selected = streaming / platform
     if not selected.is_dir() or release.is_link(selected):
@@ -81,6 +81,9 @@ def prepare(build_target, platform, offline=False, package_mode="Full"):
         inventory["originalFiles"] = expected
         expected = resource_groups.stage(streaming, STASH, platform)
         inventory["files"] = expected
+    if patch_folder is not None:
+        import revpatch
+        inventory["revPatch"] = revpatch.stage_player(patch_folder, STASH, platform, package_mode == "Lite", test_package)
     if offline and platform == "Android":
         delivery = offline_delivery.stage(streaming, STASH, expected)
         if delivery is not None:
@@ -108,6 +111,8 @@ def restore():
     if (STASH / "lite").exists():
         import resource_groups
         resource_groups.restore(streaming, STASH)
+    import revpatch
+    revpatch.restore_player(STASH)
     (STASH / INVENTORY_NAME).unlink(missing_ok=True)
     for item in sorted(STASH.iterdir()):
         destination = streaming / item.name
@@ -153,6 +158,14 @@ def verify(target, build_target, platform, test_package=False, *, apk_only=False
             raise ValueError("离线封装只支持 Android")
         import offline_delivery
         saved_bytes = offline_delivery.verify(streaming, STASH, receipt)
+    if "revPatch" in receipt:
+        import revpatch
+        revpatch.verify_player(STASH, receipt["revPatch"])
+        if (receipt["revPatch"]["platform"] != platform
+                or receipt["revPatch"]["channel"] != ("preview" if test_package else "release")):
+            raise ValueError("RevPatch 基线与当前 Player 平台或发布渠道不一致")
+    elif target != "webgl" and os.environ.get("REVGAME_FLAVOR") in ("test", "official"):
+        raise ValueError("原生 Player 缺少 RevPatch 基线回执")
     output = release.REPO / "build" / build_target
     report = json.loads((output / "rev-build.json").read_text(encoding="utf-8-sig"))
     if target != "webgl":
@@ -163,6 +176,8 @@ def verify(target, build_target, platform, test_package=False, *, apk_only=False
         # 总出包依赖回执中的包型和资源版本，独立 APK 下载只需在内存中完成检查。
         if not apk_only:
             report.update(packageMode=mode, resourceVersion=manifest.get("delivery", {}).get("version"))
+            if "revPatch" in receipt:
+                report.update(revPatch=receipt["revPatch"], resourceVersion=receipt["revPatch"]["resourceVersion"])
             (output / "rev-build.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     # 总发布和 Pages 都按 32 位十六进制 Build ID 认领产物，上传前就拦截无效回执。
     build_id = report.get("buildId")
@@ -228,6 +243,7 @@ def main():
     parser.add_argument("operation", choices=("prepare", "verify", "restore", "compile-entry"))
     parser.add_argument("--target", choices=GAMECI_TARGETS, required=True)
     parser.add_argument("--test-package", action="store_true", help="按带自动化和帧时采样的测试包验收")
+    parser.add_argument("--revpatch", type=Path, help="只在原生 Player 出包时挂载同一提交生成的补丁基线")
     parser.add_argument("--package-mode", choices=("Full", "Lite"), default="Full")
     parser.add_argument("--offline", action="store_true", help="仅 Android 手动出包启用完整离线封装")
     parser.add_argument("--apk-only", action="store_true", help="独立 Android 验包只读构建回执")
@@ -242,7 +258,10 @@ def main():
         # 预热不产出 APK，只有真实出包需要在移动资源前确认验包工具齐备。
         if args.target == "android" and os.environ.get("REVGAME_FLAVOR") in ("official", "test"):
             print(f"Android 验包工具：{android_tools()}")
-        prepare(build_target, platform, args.offline, args.package_mode)
+        native = args.target != "webgl" and os.environ.get("REVGAME_FLAVOR") in ("test", "official")
+        if native != bool(args.revpatch) or (native and args.test_package != (os.environ["REVGAME_FLAVOR"] == "test")):
+            parser.error("原生 Player 需提供同版 --revpatch，并按实际渠道指定 --test-package")
+        prepare(build_target, platform, args.offline, args.package_mode, args.revpatch, args.test_package)
     elif args.operation == "verify":
         verify(args.target, build_target, platform, args.test_package, apk_only=args.apk_only)
     else:

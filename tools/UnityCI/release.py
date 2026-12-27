@@ -11,7 +11,6 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -389,8 +388,8 @@ def android_build(editor, output, expected, scratch, build_env):
     check_android(destination, expected)
 
 
-def release(target, editor, output, package_mode="Full"):
-    """在本轮检出隔离并核对已有 AB，使用构建前记录的摘要验收 Player。"""
+def release(target, editor, output, package_mode="Full", patch_folder=None):
+    """用同一源码的游戏逻辑与资源构建 Player，基线注入只在临时出包期间生效。"""
     if not editor.is_file() or not PROJECT.is_dir():
         raise ValueError("Unity Editor 或 RevGame 工程不存在")
     if output.exists() and any(output.iterdir()):
@@ -420,6 +419,10 @@ def release(target, editor, output, package_mode="Full"):
             # 临时目录在 finally 删除，切换过程中失败也必须先归还原包。
             cleanup.callback(resource_groups.restore, streaming, scratch)
             expected = resource_groups.stage(streaming, scratch, platform)
+        if patch_folder is not None:
+            import revpatch
+            cleanup.callback(revpatch.restore_player, scratch)
+            patch_receipt = revpatch.stage_player(patch_folder, scratch, platform, package_mode == "Lite", False)
         if target == "android":
             import offline_delivery
             encoded = offline_delivery.stage(streaming, scratch, expected)
@@ -436,6 +439,8 @@ def release(target, editor, output, package_mode="Full"):
             separate_windows_symbols(output)
         else:
             android_build(editor, output, expected, scratch, build_env)
+        if patch_folder is not None:
+            revpatch.verify_player(scratch, patch_receipt)
     print(f"{target} IL2CPP Player 验包通过。")
 
 
@@ -447,6 +452,7 @@ def main():
     parser.add_argument("operation", choices=("assets", "credentials", "activate", "return-license", "build"))
     parser.add_argument("--target", choices=TARGETS)
     parser.add_argument("--package-mode", choices=("Full", "Lite"), default="Full")
+    parser.add_argument("--revpatch", type=Path, help="正式包只接受已经编译和检查过的本提交代码基线")
     parser.add_argument("--editor", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -454,8 +460,8 @@ def main():
         parser.error("需要 --editor")
     if args.operation in ("assets", "credentials", "build") and args.target is None:
         parser.error("需要 --target")
-    if args.operation == "build" and args.output is None:
-        parser.error("需要 --output")
+    if args.operation == "build" and (args.output is None or args.revpatch is None):
+        parser.error("需要 --output 与 --revpatch")
     try:
         if args.operation == "assets":
             _, build_target, platform = TARGETS[args.target]
@@ -469,7 +475,7 @@ def main():
         elif args.operation in ("activate", "return-license"):
             license_command(args.editor.resolve(), args.operation == "activate")
         else:
-            release(args.target, args.editor.resolve(), args.output.resolve(), args.package_mode)
+            release(args.target, args.editor.resolve(), args.output.resolve(), args.package_mode, args.revpatch)
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.TimeoutExpired) as failure:
         print(str(failure), file=sys.stderr)
         return 1
