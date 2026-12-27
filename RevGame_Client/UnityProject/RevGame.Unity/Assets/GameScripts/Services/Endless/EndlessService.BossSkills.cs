@@ -19,6 +19,7 @@
 // 本类不碰任何 Unity 表现对象，只把“发生了什么”写进 BossCasts 环形缓冲，
 // EndlessArena 每帧读取并播放特效。特效丢了不影响伤害，这是全项目统一的规矩。
 // ============================================================
+using RevGame.Patches;
 using System;
 using System.Collections.Generic;
 using RevGame.Battle;
@@ -138,7 +139,13 @@ namespace RevGame.Endless
             {
                 throw new InvalidOperationException("第" + chapter + "章没有可用于无尽的招式");
             }
-            int roll = Next(total);
+            // 只消费一次存档随机源，补丁仅重排合法权重区间，不改蓄力后已经锁定的格子。
+            int original = Next(total);
+            int roll = GameRulesPatch.SkillRoll(original, total, chapter, WaveNumber);
+            if ((uint)roll >= (uint)total)
+            {
+                roll = original;
+            }
             for (var kind = BossSkillKind.CometRails; kind <= BossSkillKind.FinalEdict; kind++)
             {
                 if (!BossSkillCatalog.IsUnlocked(kind, chapter))

@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -185,12 +186,16 @@ namespace RevGame.UI
             if (_style == Style.Choice)
             {
                 border = new Vector4(44, 0, 37, 0);
-                displayBorder = border * (area.height / original.y);
+                // 在切片网格展开前算一次缩放。源像素和顶点生成仍由此控件持有。
+                float scale = GameRulesPatch.ChoiceScale(area.height, original.y);
+                displayBorder = border * (scale > 0f && scale <= 16f ? scale : area.height / original.y);
             }
             else if (_style == Style.Paper)
             {
                 // 设置行原图的内圆角接近短行高度的三分之一。保留所有源边距，等比收紧四角与下沿。
-                displayBorder = border * .70f;
+                // 传入单位边距，四个方向共用一个结果，避免逐顶点调用补丁。
+                float ratio = GameRulesPatch.PanelBorder(1f);
+                displayBorder = border * (ratio > 0f && ratio <= 1f ? ratio : .70f);
             }
             Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(sprite);
             bool sliced = border != Vector4.zero;

@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using DG.Tweening;
 using RevGame.Core;
 using Revolution;
@@ -33,22 +34,28 @@ namespace RevGame.UI
             _headline.text = "第 " + Data.Chapter + " 章 · BOSS 已击败！";
             _chapterScore.text = "本章总积分  " + Data.ChapterScore.ToString("N0");
         }
-        /// <summary>开始打开转场，在转场准备完成时通知面板框架。</summary>
+        /// <summary>入场时一次性读取表现规则，保留玩家的震动开关、设备保护和原有的完成通知。</summary>
         protected override void PlayOpenTransition(System.Action onDone)
         {
             _banner.localScale = Vector3.one * .55f;
+            const bool victory = true;
+            float scale = Mathf.Clamp(GameRulesPatch.IntroScale(victory), .5f, 1.5f);
+            float approach = Mathf.Clamp(GameRulesPatch.BannerSeconds(victory, 0), .05f, 2f);
+            float pause = Mathf.Clamp(GameRulesPatch.BannerSeconds(victory, 1), .05f, 2f);
+            float settle = Mathf.Clamp(GameRulesPatch.BannerSeconds(victory, 2), .05f, 2f);
             _animation = DOTween.Sequence().SetUpdate(true)
-                .Append(_banner.DOScale(1.06f, .27f).SetEase(Ease.OutBack));
-            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
+                .Append(_banner.DOScale(scale, approach).SetEase(Ease.OutBack));
+            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake)
+                && Data != null && GameRulesPatch.BannerShake(victory, Data.Chapter))
             {
-                _animation.Append(_banner.DOShakeAnchorPos(.28f, new Vector2(13, 6), 12, 80, false, true));
+                _animation.Append(_banner.DOShakeAnchorPos(pause, new Vector2(13, 6), 12, 80, false, true));
             }
             else
             {
-                _animation.AppendInterval(.28f);
+                _animation.AppendInterval(pause);
             }
             _animation
-                .Append(_banner.DOScale(1f, .15f))
+                .Append(_banner.DOScale(1f, settle))
                 .OnComplete(() => { _animation = null; onDone(); });
         }
         /// <summary>开始关闭转场，在可释放界面时通知面板框架。</summary>

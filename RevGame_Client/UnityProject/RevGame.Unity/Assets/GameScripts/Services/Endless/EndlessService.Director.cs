@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using System;
 using RevGame.Core;
 using RevGame.Data;
@@ -165,7 +166,7 @@ namespace RevGame.Endless
         /// 比 0.1 秒的模拟步还密，一步只刷一只就达不到表里的密度。上限防止外围缓冲满后积压的期限一次性喷出一大坨。
         /// </summary>
         private const int MaxSpawnsPerStep = 4;
-        /// <summary>更新波次调度。</summary>
+        /// <summary>仅在实际到达刷怪期限时计算间隔。调度上限、失败退让与领主身份仍由导演维护。</summary>
         internal void UpdateDirector(float step)
         {
             float minute = Run.seconds % V("MinuteSeconds");
@@ -173,8 +174,16 @@ namespace RevGame.Endless
             Run.nextSpawn = Mathf.Max(Run.nextSpawn, Run.seconds - step);
             for (int spawned = 0; spawned < MaxSpawnsPerStep && minute < V("TailStart") && Run.seconds >= Run.nextSpawn; spawned++)
             {
-                float interval = V("SpawnInterval") * (minute >= V("PeakStart") ? V("PeakSpawnFactor") : 1) / (Run.adaptiveBudget * WaveDensityScale());
-                if (Run.affixes.Contains(2) && minute >= V("PeakStart"))
+                bool peak = minute >= V("PeakStart");
+                float basic = V("SpawnInterval");
+                float peakFactor = peak ? V("PeakSpawnFactor") : 1f;
+                float density = WaveDensityScale();
+                float interval = GameRulesPatch.SpawnInterval(basic, peak, peakFactor, Run.adaptiveBudget, density);
+                if (interval <= 0f)
+                {
+                    interval = GameRules.SpawnInterval(basic, peak, peakFactor, Run.adaptiveBudget, density);
+                }
+                if (Run.affixes.Contains(2) && peak)
                 {
                     interval /= V("RiskSpawn");
                 }

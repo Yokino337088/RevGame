@@ -2,6 +2,7 @@
 // LevelSelectPanel.cs —— 六章选关。
 // 每个按钮固定提交章号；是否解锁由服务判定，禁用外观只是提示，不能替代规则校验。
 // ============================================================
+using RevGame.Patches;
 using RevGame.Data;
 using RevGame.Flow;
 using RevGame.Services;
@@ -70,7 +71,9 @@ namespace RevGame.UI
                 var card = _chapters[i];
                 bool available = i < unlocked;
                 bool completed = (cleared & (1 << i)) != 0;
-                bool next = available && !completed && !foundNext;
+                // 推荐规则只影响这个标记。未解锁不能点，同时最多推荐一章。
+                bool next = available && !completed && !foundNext &&
+                    GameRulesPatch.Recommend(i + 1, unlocked, available, completed, foundNext);
                 foundNext |= next;
                 card.Button.interactable = available;
                 string title = book.Find("chapter" + (i + 1)).Title;

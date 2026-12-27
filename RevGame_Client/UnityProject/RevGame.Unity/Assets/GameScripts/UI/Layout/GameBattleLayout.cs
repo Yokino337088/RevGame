@@ -3,6 +3,7 @@
 // 相机、手牌、HUD 和增益提示必须使用同一份区域，否则各自适配后仍可能互相遮挡。
 // 返回的坐标以画布左下角为原点；它不是另一套 UI 管理器，只计算几个矩形。
 // ============================================================
+using RevGame.Patches;
 using Revolution;
 using UnityEngine;
 
@@ -48,10 +49,10 @@ namespace RevGame.UI
         /// <summary>将棋盘设计框之外的安全空间分给两侧控件。返回设计坐标中的偏移，按钮和字体仍等比缩放。</summary>
         public static Vector2 SidebarOffsets(Rect safe, Rect frame)
         {
-            // 用掉八成额外宽度，超宽窗口也保留相邻关系和外侧余量。
-            const float Spread = .8f;
+            // 规则只分配额外空间，不能让按钮越过真实安全边或原生保护上限。
+            float spread = Mathf.Clamp01(GameRulesPatch.SidebarSpread(safe.width, frame.width));
             float limit = DesignResolution.x * .12f;
-            Vector2 offsets = RevUIViewport.GetSafeEdgeOffsets(safe, frame, DesignResolution).Horizontal * Spread;
+            Vector2 offsets = RevUIViewport.GetSafeEdgeOffsets(safe, frame, DesignResolution).Horizontal * spread;
             return new Vector2(Mathf.Max(-limit, offsets.x), Mathf.Min(limit, offsets.y));
         }
 

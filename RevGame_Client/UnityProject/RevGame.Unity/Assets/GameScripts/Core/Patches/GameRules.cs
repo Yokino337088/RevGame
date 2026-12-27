@@ -30,11 +30,11 @@ namespace RevGame.Patches
             return 200f;
         }
 
-        /// <summary>下载文字为箭头留空。完成或取消时由宿主将文字居中。</summary>
+        /// <summary>下载文字为箭头或完成勾选留空，取消时将文字居中。</summary>
         [RevPatchable("UI.DownloadText")]
         public static float DownloadText(bool completed, bool active)
         {
-            return completed || active ? 0f : 24f;
+            return active ? 0f : 24f;
         }
 
         /// <summary>安全框额外水平空间的利用率，最终位移仍由设备安全区限定。</summary>

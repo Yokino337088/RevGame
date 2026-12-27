@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using System;
 using Revolution;
 using UnityEngine;
@@ -124,7 +125,9 @@ namespace RevGame.UI
                 item.Track = Draw(row, Ink.Track, -176, -22, 382, 34);
                 item.Fill = Draw(row, Ink.Track, -176, -22, 382, 34);
                 item.Fill.Configure(Ink.Track, true);
-                item.Action = Pick(row, "download", "下载", 383, 0, 200, 66, () => StartPack(index));
+                // 只改变外观宽度。点击目标仍然绑定到构建时的同一分包索引。
+                float buttonWidth = Mathf.Clamp(GameRulesPatch.DownloadWidth(chapter), 160f, 230f);
+                item.Action = Pick(row, "download", "下载", 383, 0, buttonWidth, 66, () => StartPack(index));
                 item.Caption = item.Action.GetComponentInChildren<Text>();
                 item.Arrow = Draw(item.Action.transform, Ink.DownloadArrow, -47, 0, 16, 16);
                 item.Done = Draw(row, Ink.DownloadDone, 330, 0, 14, 14);
@@ -162,7 +165,7 @@ namespace RevGame.UI
                     entry.Size.text = "—";
                     entry.Action.enabled = true;
                     entry.Caption.text = "下载";
-                    entry.Caption.rectTransform.anchoredPosition = new Vector2(24, 0);
+                    entry.Caption.rectTransform.anchoredPosition = DownloadTextPosition(false, false);
                     entry.Arrow.gameObject.SetActive(true);
                     entry.Action.GetComponent<Button>().interactable = false;
                     entry.Track.gameObject.SetActive(false);
@@ -197,7 +200,7 @@ namespace RevGame.UI
                 row.Arrow.gameObject.SetActive(!done && !active);
                 row.Done.gameObject.SetActive(done);
                 row.Caption.text = done ? (size == 0 ? "已内置" : "已下载") : active ? "取消" : "下载";
-                row.Caption.rectTransform.anchoredPosition = new Vector2(active ? 0 : 24, 0);
+                row.Caption.rectTransform.anchoredPosition = DownloadTextPosition(done, active);
                 row.Caption.color = done ? JadeInk : DarkInk;
             }
             _modes.GetComponent<Button>().interactable = _downloadIndex < 0;
@@ -231,6 +234,13 @@ namespace RevGame.UI
             _managePacks.GetComponent<Button>().interactable = _downloadIndex < 0;
             _allPacks.GetComponent<Button>().interactable = all || (_downloadIndex < 0 && left > 0);
             _allPacks.GetComponentInChildren<Text>().text = all ? "取消下载" : left == 0 ? "已全部下载" : "全部下载";
+        }
+
+        /// <summary>等待清单和正常下载行共用同一条规则，限制位移避免文字挤出点击范围。</summary>
+        private static Vector2 DownloadTextPosition(bool completed, bool active)
+        {
+            float offset = GameRulesPatch.DownloadText(completed, active);
+            return new Vector2(Mathf.Clamp(offset, -32f, 32f), 0f);
         }
 
         /// <summary>重复点击当前下载按钮表示取消，其余入口等待本次完成。</summary>

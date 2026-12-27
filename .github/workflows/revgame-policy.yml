@@ -175,7 +175,10 @@ jobs:
           python -m pip install cryptography==46.0.5 pyflakes==3.4.0
           # 名称遮蔽等问题不一定是语法错误，在调用带签名的发布步骤前先检查。
           python -B -m pyflakes tools/UnityCI/{gameci_cache,gameci_release,policy_scope,release,release_bundle,resource_groups,revpatch,test_release_bundle,test_release_checkout,test_revpatch}.py
-          python -B tools/UnityCI/revpatch.py build --out "$RUNNER_TEMP/revpatch-policy"
+          # --player 仅额外生成随包编译的静态规则模板，不调用 Unity 或产出游戏包。
+          python -B tools/UnityCI/revpatch.py build --player --out "$RUNNER_TEMP/revpatch-policy"
+          (cd tools/Revolution.PatchCompiler && dotnet run -c Release -- build --source ../RevPatchChecks/Candidate --out "$RUNNER_TEMP/revpatch-candidate")
+          dotnet run --project tools/RevPatchChecks/RevPatchChecks.csproj -c Release -p:RuleInput="$RUNNER_TEMP/revpatch-policy" -- "$RUNNER_TEMP/revpatch-policy" "$RUNNER_TEMP/revpatch-candidate"
           python -B -m unittest discover -s tools/UnityCI -p 'test_revpatch.py'
       # 在隔离环回端口验证真实桥和二进制消息，两端分别充当唯一主动搜索者。
       - name: 网页与原生端单边搜索、邀请及断线清理

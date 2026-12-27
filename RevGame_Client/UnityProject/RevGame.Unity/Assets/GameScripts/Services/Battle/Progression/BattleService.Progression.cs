@@ -3,6 +3,7 @@
 // partial 只是把同一个服务按职责拆文件，不是另一份服务或单例。
 // 奖励先生成后消费；只有「选择成功」才会开下一章，重复点击不能重复领奖。
 // ============================================================
+using RevGame.Patches;
 using System;
 using System.Collections.Generic;
 using RevGame.Board;
@@ -277,7 +278,8 @@ namespace RevGame.Services
         private int RewardWeight(RewardKind kind)
         {
             // 基础权重与“人数落后时的额外权重”都来自 RewardConfig；落后判定的倍数来自 Reward.OutnumberedFactor。
-            bool outnumbered = _board.GetPiecesOf(GameSide.Player).Count * Balance.RewardOutnumberedFactor < _board.GetPiecesOf(GameSide.Enemy).Count;
+            bool outnumbered = GameRulesPatch.Outnumbered(_board.GetPiecesOf(GameSide.Player).Count,
+                _board.GetPiecesOf(GameSide.Enemy).Count, Balance.RewardOutnumberedFactor);
             return RewardCatalog.WeightOf(kind, outnumbered);
         }
         /// <summary>

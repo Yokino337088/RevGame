@@ -2,6 +2,7 @@
 // BattleService.Score.cs —— 积分先在真实命中时结算，HUD与飞星只显示。
 // 高频倍率查询按实测人数阈值选择路径；缓存必须覆盖名单、生死、章回与配置，避免画面快了但分数错了。
 // ============================================================
+using RevGame.Patches;
 using System;
 using RevGame.Core;
 using RevGame.Data;
@@ -131,7 +132,10 @@ namespace RevGame.Services
             _scoreCap = cap;
             _scoreRoundGrowth = roundGrowth;
             _scorePieceGrowth = pieceGrowth;
-            _scoreMultiplier = Math.Min(cap, (1f + progress * roundGrowth) * (1f + Math.Max(0, _scoreAlive - 1) * pieceGrowth));
+            // 只在原缓存失效时求一次。无论补丁怎样改，最终积分仍不突破表内上限。
+            float proposed = GameRulesPatch.ScoreMultiplier(progress, _scoreAlive, roundGrowth, pieceGrowth, cap);
+            _scoreMultiplier = proposed > 0f ? Math.Min(cap, proposed) :
+                GameRules.ScoreMultiplier(progress, _scoreAlive, roundGrowth, pieceGrowth, cap);
             return _scoreMultiplier;
         }
         /// <summary>

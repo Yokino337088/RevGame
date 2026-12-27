@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using System;
 using RevGame.Core;
 using RevGame.Data;
@@ -8,19 +9,29 @@ namespace RevGame.Endless
     /// <summary>本部分集中实现无尽模式服务中的成长相关逻辑，和同名的其他部分一起使用。</summary>
     public sealed partial class EndlessService
     {
-        /// <summary>返回无尽对局的经验所需结果。</summary>
+        /// <summary>从当前等级和配置得到经验门槛，拒绝零或负值，避免一次奖励连续跨级。</summary>
         public int ExperienceNeeded()
         {
-            return N("ExperienceBase") + N("ExperienceLinear") * Run.level + N("ExperienceQuadratic") * Run.level * Run.level;
+            int basis = N("ExperienceBase");
+            int linear = N("ExperienceLinear");
+            int quadratic = N("ExperienceQuadratic");
+            int result = GameRulesPatch.ExperienceNeeded(Run.level, basis, linear, quadratic);
+            return result > 0 ? result : Math.Max(1, GameRules.ExperienceNeeded(Run.level, basis, linear, quadratic));
         }
         /// <summary>执行获得经验，处理本次无尽对局操作。</summary>
         private void GainExperience(int amount)
         {
             Run.xp += amount;
             // 一次结算可能获得多级经验，逐级扣除各自门槛并累加待选择的升级次数。
-            while (Run.level < N("LevelMax") && Run.xp >= ExperienceNeeded())
+            while (Run.level < N("LevelMax"))
             {
-                Run.xp -= ExperienceNeeded();
+                // 资格判断和实际扣除只计算一次，防止同一级重复执行复杂规则。
+                int threshold = ExperienceNeeded();
+                if (Run.xp < threshold)
+                {
+                    break;
+                }
+                Run.xp -= threshold;
                 Run.level++;
                 Run.pendingLevels++;
             }
@@ -81,8 +92,8 @@ namespace RevGame.Endless
             return values[route] < N(seal ? "SealMax" : "MainMax") && (values[route] > 0 || SlotCount(values) + (seal ? 0 : RareSlots()) < N(seal ? "SealSlots" : "MainSlots"));
         }
         /// <summary>
-        /// 升级不再弹三选一（会打断割草）：照常抽出三个候选，直接拿第一项——抽签规则本来就让第一项优先强化已有路线，
-        /// 等于替玩家做了最顺手的选择；然后推一条横幅告诉玩家拿到了什么。随机仍走存档随机源，读档结果一致。
+        /// 获取三个候选后再选择一次，默认优先原第一项。规则不能修改候选、随机状态或存档。
+        /// 显示和提交共用同一个下标，实际加成、保存和剩余升级次数只由 Choose 处理。
         /// </summary>
         private void OfferUpgrade()
         {
@@ -92,8 +103,14 @@ namespace RevGame.Endless
             }
             Run.phase = EndlessPhase.Upgrade;
             RollChoices();
-            string text = ChoiceText(Run.choices[0]).Replace("\n", " ");
-            if (Choose(0))
+            int pick = GameRulesPatch.UpgradeChoice(Run.choices[0], Run.choices[1], Run.choices[2],
+                Run.level, Run.formation, Run.heart, V("HeartHp"));
+            if ((uint)pick >= 3u || !LegalChoice(Run.choices[pick]))
+            {
+                pick = 0;
+            }
+            string text = ChoiceText(Run.choices[pick]).Replace("\n", " ");
+            if (Choose(pick))
             {
                 PushBanner("升级 Lv" + Run.level + "！" + text);
             }

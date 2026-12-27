@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameAssets>../../RevGame_Client/UnityProject/RevGame.Unity/Assets</GameAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 同一份入库原生规则、桥、VM，以及发布步骤本次生成的 AOT 模板。变化稿只会编译为补丁。 -->
+    <Compile Include="Program.cs" />
+    <Compile Include="$(GameAssets)/GameScripts/Core/Patches/*.cs" />
+    <Compile Include="$(GameAssets)/GameScripts/Core/GameRulesPatch.g.cs" />
+    <Compile Include="$(GameAssets)/Revolution.Patch/Runtime/Core/*.cs" />
+    <Compile Include="$(RuleInput)/aot.cs" Link="Generated/GameRulesAot.g.cs" />
+  </ItemGroup>
+  <Target Name="CheckRuleInput" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(RuleInput)/aot.cs')" Text="请传入本次 revpatch.py build --player 生成的规则目录 -p:RuleInput=..." />
+  </Target>
+</Project>
