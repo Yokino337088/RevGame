@@ -157,9 +157,14 @@ namespace RevGame.Pvp
             _presenceLabel.verticalOverflow = VerticalWrapMode.Truncate;
             _presenceLabel.alignment = TextAnchor.MiddleCenter;
 
-            // 浅色按钮和信封都来自同一张对战图集，运行时只改实例颜色。
-            _duelSearchButton.image.sprite = transform.Find("back").GetComponent<Image>().sprite;
-            _duelSearchButton.image.color = DuelPaper;
+            // 返回键底图没有九宫格边距。保留搜索按钮的完整点击区，只横向延伸底图中间的直边。
+            Image plate = _duelSearchButton.image;
+            plate.sprite = transform.Find("back").GetComponent<Image>().sprite;
+            plate.type = Image.Type.Simple;
+            plate.useSpriteMesh = false;
+            plate.preserveAspect = false;
+            plate.color = DuelPaper;
+            plate.gameObject.AddComponent<LanButtonCorners>();
             _duelSearchButton.transform.Find("westIcon").GetComponent<Image>().sprite = envelope.sprite;
             title.color = DuelInk;
         }
