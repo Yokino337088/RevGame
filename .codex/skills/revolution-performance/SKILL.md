@@ -5,6 +5,8 @@ description: 为游戏定位卡顿、反馈延迟、加载或内存问题，并�
 
 # Revolution 性能优化
 
+**性能敏感路径一律禁止接入 RevPatch。** 审查实际调用链，反复触发的战斗、渲染、动画、界面刷新和逐实体操作使用原生 C#。模板命中、零分配或微基准成绩都不能放宽这一边界。仅频繁改动、低频触发、无副作用且已登记的规则可用 [RevPatch](../revolution-revpatch/SKILL.md)，其他默认原生。
+
 单核空闲时间片、分帧试算、峰值与反馈延迟先查[按帧余量推进可暂停的计算](references/frame-scheduling.md)。先去掉重复工作，再定正式提交点和零预算回退。涉及 `BeginAdaptiveFrame`、`Offer`、`Dispatch`、热保护或到期补算时，按[自适应开窗与同帧派发](references/frame-scheduling.md#自适应开窗与同帧派发)选择调用时机并核对 `LastDispatch`。
 
 下一固定步试算、阻挡行预读、`RevSliceCost.RecentFit` 与反复作废处理，查[下一固定步与成本反馈](references/frame-scheduling.md#下一固定步与成本反馈)。

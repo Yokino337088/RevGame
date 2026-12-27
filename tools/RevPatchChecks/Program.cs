@@ -31,6 +31,12 @@ namespace RevGame.RevPatchChecks
         private static void Main(string[] args)
         {
             RevPatchCatalog.RegisterAll();
+            // 单独选择性能模式时只准备真实规则和变化稿，避免将任何业务断言计入微基准。
+            if (args.Length == 3 && args[2] == "--bench")
+            {
+                Performance.Compare(RevPatch.Prepare(Read(args[0])), RevPatch.Prepare(Read(args[1])));
+                return;
+            }
             using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(args[0], "index.json")));
             Expect(manifest.RootElement.GetProperty("contract").GetString() == RevPatch.Contract, "宿主签名不匹配");
             int count = manifest.RootElement.GetProperty("files").GetArrayLength();

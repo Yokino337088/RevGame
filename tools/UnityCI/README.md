@@ -81,3 +81,18 @@ Windows 通过 `-revAutomation` 显式启动自动化桥，可加 `-revTestSessi
 编译输入均未变化时，作业写明跳过 Unity 并成功结束，供分支保护和同一提交的出包门禁读取。手动触发照常编译，比对范围无法确定时也执行编译。
 
 仓库内分支可直接运行。对于外部 fork，维护者审核改动后将其提交到仓库内分支送检。仓库的分支保护应要求 `Unity 脚本编译` 检查通过后才能合并。编译失败时在对应运行的 GameCI 步骤查阅 Unity 给出的源码位置和错误码。
+
+## 测试包的局域网预览
+
+只在可信内网使用。电脑需安装 .NET 8 SDK、64 位 Python 3.11+ 和 Git。基础客户端要来自同一宿主、同平台、同资源基线和对应公钥。先改[允许清单](../RevPolicy/revpatch_allowlist.json)中已登记的一个方法体，再从仓库根启动以下任一命令。未登记代码和性能敏感代码一律不进热更新。
+
+```powershell
+./tools/RevPatchPreview.ps1 -Platform PC
+./tools/RevPatchPreview.ps1 -Platform Android -Address 192.168.1.20 -Port 8765
+```
+
+默认读取当前 Windows 用户的 `%LOCALAPPDATA%\Revolution\RevPatch\Yokino337088.RevGame\preview.dpapi`，也可以用 `-KeyFile` 指定仓库外匹配的独立预览私钥。脚本只向指定 IPv4 提供当前平台的签名清单和摘要文件，保存规则后重编，Ctrl+C 停止。服务不会打开系统防火墙。首次运行缺依赖时使用项目忽略目录中的独立 Python 环境。
+
+手机在同一局域网进入测试包，关闭设置，在空闲大厅运行 `热更新/快速预览 192.168.1.20 8765`。同机 PC 用 `热更新/快速预览 127.0.0.1 8765`。通过 `热更新/当前版本` 读回试用状态，重新打开相关界面，确认正常后用 `热更新/确认预览`。未确认直接退出会回退。需要重做菜单状态或重进新局时遵守业务的正常入口，不能在战斗中热切换。更多指令见[GM 速查](../../.codex/skills/revgame-development/references/gm-quick-reference.md)。
+
+原生测试包的构建期允许 UnityWebRequest 使用明文 HTTP，此开关作用于整个测试包。RevPatch 的局域网入口另限私网或回环 IPv4、同源、无重定向、独立预览签名且资源仍为内置版。HTTP 不提供保密性，不能发送敏感内容。正式构建保留原有网络策略，关闭局域网预览能力。

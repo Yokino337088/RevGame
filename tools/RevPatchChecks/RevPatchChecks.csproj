@@ -8,8 +8,8 @@
     <GameAssets>../../RevGame_Client/UnityProject/RevGame.Unity/Assets</GameAssets>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 同一份入库原生规则、桥、VM，以及发布步骤本次生成的 AOT 模板。变化稿只会编译为补丁。 -->
-    <Compile Include="Program.cs" />
+    <!-- 同一份入库原生规则、桥、VM，以及发布步骤本次生成的 AOT 模板。变化稿也编入独立性能宿主作为同版本对照。 -->
+    <Compile Include="Program.cs;Performance.cs;Candidate/Changed.cs" />
     <Compile Include="$(GameAssets)/GameScripts/Core/Patches/*.cs" />
     <Compile Include="$(GameAssets)/GameScripts/Core/GameRulesPatch.g.cs" />
     <Compile Include="$(GameAssets)/Revolution.Patch/Runtime/Core/*.cs" />

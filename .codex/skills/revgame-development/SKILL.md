@@ -1,9 +1,13 @@
 ---
 name: revgame-development
-description: 新增玩法、资源或 AB 时判定 Full/Lite 首包归属、分包下载、章节预取与发布。生成和替换 RevGame 晨光棋院风格的矢量 UI 素材、SVG、PNG 和设计稿。根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括Android 首包无损压缩、APK 包体优化、首次启动缓存、本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
+description: 每次先判定 RevPatch 低频代码热更新边界，性能敏感路径一律原生。新增玩法、资源或 AB 时判定 Full/Lite 首包归属、分包下载、章节预取与发布。生成和替换 RevGame 晨光棋院风格的矢量 UI 素材、SVG、PNG 和设计稿。根据用户需求处理 RevGame 的玩法、UI、资源、特效、编辑器、真机验收和远征离线规则回归。包括Android 首包无损压缩、APK 包体优化、首次启动缓存、本机平台 AB 构建、同版源码推送和 GitHub Actions 缺版补包。
 ---
 
 # RevGame 项目开发
+
+## 开工第一步，确认执行频次和代码交付方式
+
+**性能敏感代码绝对禁止热更新。** 只有开发中反复调整、运行时低频、无副作用且命中项目五项允许清单的判断才能使用 RevPatch。先确认真实调用方与上界，不能把布局、动画、战斗、计分、经验或渲染等热点改成补丁，普通业务默认原生。按[RevGame 的五项边界和禁区](references/revpatch.md)核对，再查[框架的实现与交付](../revolution-revpatch/SKILL.md)。资源分包和业务代码准入分别判断。
 
 ## 玩法和资源需求先做分包判断
 

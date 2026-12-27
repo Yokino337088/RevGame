@@ -1,6 +1,6 @@
 using Revolution;
 
-namespace RevGame.Patches
+namespace RevGame.PreviewCases
 {
     /// <summary>只在云端临时编译的低频业务变化稿，不进入游戏工程或真实发布目录。</summary>
     public static class GameRules

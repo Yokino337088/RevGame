@@ -15,6 +15,10 @@
 | 编译、Play 及异常 | [验收与证据](project-acceptance.md)、[故障处理](incident-playbook.md)、[缺陷闭环](../../revolution-ai-automation/references/defect-closure.md) | RevCLI 负责编辑态动作、编译、进出 Play。Play 里的业务测试走 RevMCP。稳定状态、错误和清理都从实际回执判定 |
 | 代码、插件和规范交付 | [项目 Skill](../SKILL.md)、[项目资产门禁](../../../rev-policy.json)、[Git 钩子](../../../../.githooks/pre-commit) | 粗粒度原则进 AGENTS，深入资料由 Skill 路由。自动化通道由 RevGame 插件的 Codex 钩子提示和检查。已暂存的资源与代码由 RevPolicy 和 CI 检查 |
 
+## RevPatch 与原生代码
+
+改脚本先确认[仅五个允许的业务判断](revpatch.md)，按稳定编号、签名、文件、类型、方法及触发频次逐项核对。性能敏感路径绝不允许，不能用微基准放宽。REV250 在规则编译、常规门禁及签发链路检查声明和调用方。对上游重入、回调和间接转发仍须人工确认。
+
 ## 优先从正式入口改动的内容
 
 - `Assets/Revolution` 是导出快照。框架逻辑回 Revolution 源码，项目资源映射用现有生成器刷新。

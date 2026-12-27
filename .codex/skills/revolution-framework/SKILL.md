@@ -9,6 +9,8 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 
 涉及跨帧提交、作用域关闭、UI 复用、对象归还或重连时按需查[异步交付与退出检查](references/async-ownership.md)。
 
+**业务默认原生 C#。性能敏感路径一律禁止接入 RevPatch。** 仅开发中频繁改动、运行时低频触发、无副作用且在项目允许清单中的业务规则可接入。沿调用方检查最坏频次、原生资格检查和提交边界。未列规则保留原生。见 [RevPatch 选型与执行](../revolution-revpatch/SKILL.md)。
+
 ## 最高开发规范
 
 **按任务范围取证和交付。** 已知工程、模块或文件时直接定位，只沿本次改动的依赖和实际报错扩大范围。日常开发不默认扫描全仓、拉取历史资源、重跑无关任务或等待无关流水线。用户明确委托的审计、项目规定的编译与发布门禁、确有依赖的完整性校验仍按要求执行。
@@ -67,7 +69,8 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 | GitHub Actions、远征离线规则断言或云端出包门禁 | [RevGame 的断言和工作流索引](../revgame-development/references/github-actions.md) |
 | 战斗、逐帧更新、密集 UI/特效与性能敏感代码 | [性能技能](../revolution-performance/SKILL.md)，从设计起核对 CPU、GPU、内存与缓存 |
 | 真机与 Player | [Player 测试](references/player-testing.md) 与 [移动端](references/android-runtime-and-layout.md) |
-| 热更 | [热更](references/hot-update.md) |
+| 资源热更 | [RevHotUpdate](references/hot-update.md) |
+| 业务逻辑补丁、调用桥、增量发版与回滚 | [RevPatch](../revolution-revpatch/SKILL.md) |
 | 排错、审查与交付 | [症状索引](references/troubleshooting.md)、[审查指南](REFERENCE_GUIDELINES.md)、[验证与交付](references/verify-and-test.md) |
 
 ## 编写时守住的契约
@@ -123,4 +126,5 @@ description: 使用或维护 Revolution Unity 框架时选择公开门面、FSM�
 | 关键业务测试接口 | `RevGM.Register` / `RevRuntimeAutomation.Register` | 项目真实业务入口，经 RevMCP 开放给 Agent；Editor 与开发版 Player 共用注册表 | `automation-integration.md`、`playbooks.md` R21 |
 | 读配置表 | `RevDataTableManager` | 表也是资源，走资源系统 | `modules-content.md` §8 |
 | 玩法数值/文案/概率放哪（血攻、倍率、冷却、奖励、关卡） | Excel 导表 | 策划数值进表、代码只读；启动时统一校验 | `playbooks.md` R22 |
+| 低频纯业务规则热更（扩展包） | `RevPatch` | 受限 C#、固定桥、已验补丁快照和内置回退 | [接入范围](../revolution-revpatch/SKILL.md) |
 | 资源热更（扩展包） | `RevHotUpdate` | 清单 + 差量下载 + 版本目录 | `modules-content.md` §9、`hot-update.md` |

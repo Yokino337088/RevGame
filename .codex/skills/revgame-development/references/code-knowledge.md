@@ -4,6 +4,10 @@
 
 先查需求涉及的状态所有者，再从真实入口追到实际写入和订阅者。下面的目录相对 Unity 的 `Assets/GameScripts`。准确的文件地址、符号行号和工具注册从当前工作区生成。
 
+## 先判断补丁范围
+
+查 `Core/Patches/GameRules.cs`、`GameRulesPatch.` 和 [RevPatch 准入表](revpatch.md)。只允许五个指定低频判定；对每个调用者再往上查输入频次与谁提交状态。渲染、战斗循环和任何性能敏感代码都保持原生。
+
 ## 查一个目录或符号
 
 从仓库根运行，默认搜索 `GameScripts`。可把范围收窄到 `GameScripts/View/Board` 等目录，也可切到 `Editor/RevGame`。工具由项目现有 C# 规范检查器共享 Roslyn 和编译条件，使用 .NET 8，不依赖 Unity 生成工程。

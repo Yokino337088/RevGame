@@ -2,6 +2,14 @@
 
 RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Client/UnityProject/RevGame.Unity`。业务使用框架公开门面，异步用 `RevTask`，资源用逻辑路径。`Assets/Revolution` 是导出快照，框架修改回 Revolution 源仓库。
 
+## 每次开工先判定逻辑能否热更新
+
+**性能敏感代码绝对禁止热更新。未列默认原生 C#。** 先查真实触发点、上游最坏调用频次、状态归属和失败回退。只有开发中频繁调整、运行时低频触发、无副作用、命中指定 ID 与调用方法的业务决策才允许 RevPatch。模板命中、低耗时、零分配、仅测试或改成间接调用都不例外。改业务代码或流程前看[项目范围](.codex/skills/revgame-development/references/revpatch.md)、[RevPatch 开发技能](.codex/skills/revolution-revpatch/SKILL.md)和[机器白名单](tools/RevPolicy/revpatch_allowlist.json)。
+
+- 当前仅五项。选关推荐 `Menu.Recommend`、章末奖励劣势判定 `Campaign.Outnumbered`、已解锁眼位石筛选 `Campaign.OfferEyeStone`、新局三牌排列 `Endless.OpeningOrder`、章前对白筛选 `Story.ChapterIntro`。不开放整个模块，业务准入、数值计算与真正的状态写入仍归原生宿主。
+- 逐帧、固定步、战斗循环、经验、伤害、计分、刷怪、技能、AI、逐实体、布局、动画、特效、网格、渲染、热缓存、网络和帧同步不可接入。存档、经济发放、协议、权限与签名不得交给补丁。接口、调用点或用途变化先重新评审，未经明确授权不得扩围。
+- 只改 `Assets/GameScripts/Core/Patches/GameRules.cs` 中已登记方法体才可能单独发逻辑补丁。禁止手改生成桥和扩展快照。使用 `py -3.13 -B tools/RevPolicy/check.py --revpatch-only` 核对全体入口，连同常规工作区和暂存检查执行。回复说清本次是否需要新客户端、能更新的范围和实际验证边界。
+
 ## 新增玩法或资源先判定首包归属
 
 **即使需求只说加玩法、换图、补配音或改入口，也要先判断资源交付范围。** 涉及正式资源、AB、图集、预制体、场景、动态引用、预加载或玩法入口时，改动前先读[分包下载规范](.codex/skills/revgame-development/references/resource-groups.md)。先列清首次使用者、最早读取时机、共享依赖、预期物理 AB、Lite 归属和下载完成前的拦截位置，再动资源。纯设计稿按美术审批流程处理，正式接入时执行本节。
