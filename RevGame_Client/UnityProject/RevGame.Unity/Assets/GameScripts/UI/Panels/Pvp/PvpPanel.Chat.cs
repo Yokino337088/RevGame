@@ -72,6 +72,20 @@ namespace RevGame.Pvp
             return transform.Find("libraryArt/MatchChat" + key).GetComponent<Image>().sprite;
         }
 
+#if UNITY_EDITOR
+        /// <summary>离屏对比最短和多行消息底板，使用现有图集，不连接聊天服务。</summary>
+        public void PreviewChatFrames()
+        {
+            var panel = Picture(transform, "MatchChatFull", 0, 0);
+            var shortLine = Picture(panel.transform, "MatchChatMe", 170, 180);
+            var longLine = Picture(panel.transform, "MatchChatPeer", 0, 30);
+            shortLine.rectTransform.sizeDelta = new Vector2(118, 65);
+            longLine.rectTransform.sizeDelta = new Vector2(454, 156);
+            PvpPanelFrame.Fit(shortLine, 26);
+            PvpPanelFrame.Fit(longLine, 26);
+        }
+#endif
+
         /// <summary>只在首次进入可聊天房间时创建控件。</summary>
         private void BuildChat()
         {
@@ -317,6 +331,8 @@ namespace RevGame.Pvp
                 if (i == _rowsChat.Count)
                 {
                     var bg = Picture(_chatRows, "MatchChatPeer", 0, 0);
+                    // 同一行会在两种发言底图之间复用。保留各自的圆角与下沿，换行只增加直边长度。
+                    PvpPanelFrame.Fit(bg, 26);
                     var title = Label(bg.transform, _turn.font, "", 0, 0, 100, 24);
                     var text = Label(bg.transform, _turn.font, "", 0, 0, 400, 29);
                     text.resizeTextForBestFit = false;

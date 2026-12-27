@@ -188,6 +188,24 @@ namespace RevGame.Editor
             root.GetComponent<RevGame.Pvp.PvpLanPanel>().PreviewInvitations(mode);
         }
 
+        /// <summary>同时覆盖选角和加载页面的实际名牌、倒计时与角色底板。</summary>
+        public static void PrepareDuelFrames(GameObject root)
+        {
+            root.GetComponent<RevGame.Pvp.DuelPrepPanelBase>().FitPreparationFrames();
+        }
+
+        /// <summary>离屏教学询问复用正式动态底板和控件，不开启教学流程。</summary>
+        public static void PrepareTutorialChoice(GameObject root)
+        {
+            root.GetComponent<RevGame.Pvp.PvpEntryPanel>().PreviewTutorialChoice();
+        }
+
+        /// <summary>在棋盘副本上比较双方聊天底板的边角。</summary>
+        public static void PrepareChatFrames(GameObject root)
+        {
+            root.GetComponent<RevGame.Pvp.PvpPanel>().PreviewChatFrames();
+        }
+
         /// <summary>调用正式的棋盘按钮排版，邀请示例只在离屏副本上显示。</summary>
         public static void PrepareBoardButtons(GameObject root, bool invitation)
         {

@@ -124,6 +124,8 @@ namespace RevGame.Pvp
             var plate = Instantiate(transform.Find("background").GetComponent<Image>(), choice, false);
             plate.enabled = true;
             PvpTutorialControls.SetRect(plate.rectTransform, .15f, .12f, .85f, .88f);
+            // 教学卡比菜单宽，单独保护双线框的四角，防止插画和按钮外的底板被横向拉长。
+            PvpPanelFrame.Fit(plate, 64);
             RectTransform popup = plate.rectTransform;
             var heading = Instantiate(transform.Find("heading").GetComponent<Text>(), popup, false);
             // 首次教学借用标题文字，普通菜单则使用独立标题切片。
@@ -162,6 +164,15 @@ namespace RevGame.Pvp
             };
             _tutorialChoice.SetActive(false);
         }
+
+#if UNITY_EDITOR
+        /// <summary>编辑器只装配离屏教学卡，不读取或写入首次教学进度。</summary>
+        public void PreviewTutorialChoice()
+        {
+            BindTutorialChoice();
+            ShowTutorialChoice(true);
+        }
+#endif
 
         /// <summary>在首次询问和常规模式菜单之间交割输入。</summary>
         private void ShowTutorialChoice(bool visible)

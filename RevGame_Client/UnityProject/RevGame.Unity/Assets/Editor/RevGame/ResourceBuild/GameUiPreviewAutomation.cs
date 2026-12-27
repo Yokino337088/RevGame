@@ -129,9 +129,23 @@ namespace RevGame.Editor
             {
                 prepare = levels => PreviewType.GetMethod("PrepareChapters").Invoke(null, new object[] { levels, args.chapterProgress, args.entryChapter, args.entryRound });
             }
+            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/Menu/PvpEntryPanel.prefab" && args.boardState == "tutorial")
+            {
+                prepare = entry => PreviewType.GetMethod("PrepareTutorialChoice").Invoke(null, new object[] { entry });
+            }
+            else if (!args.plain && (args.prefab == "Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelSelectPanel.prefab" ||
+                args.prefab == "Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab"))
+            {
+                // 与选角面板绑定时相同，离屏副本不接收房间状态。
+                prepare = select => PreviewType.GetMethod("PrepareDuelFrames").Invoke(null, new object[] { select });
+            }
             else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/Menu/PvpLanPanel.prefab")
             {
                 prepare = lan => PreviewType.GetMethod("PrepareLan").Invoke(null, new object[] { lan, args.boardState });
+            }
+            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab" && args.boardState == "chat")
+            {
+                prepare = board => PreviewType.GetMethod("PrepareChatFrames").Invoke(null, new object[] { board });
             }
             else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab" &&
                 (args.boardState == "challenge" || args.boardState == "scoring" || args.boardState == "invite"))

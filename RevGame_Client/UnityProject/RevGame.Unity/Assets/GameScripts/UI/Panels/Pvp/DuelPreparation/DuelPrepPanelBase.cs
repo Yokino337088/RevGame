@@ -106,9 +106,29 @@ namespace RevGame.Pvp
         /// <summary>保存脉冲的动画引用，供对战界面停止或替换本次播放。</summary>
         private Tween _pulse;
 
-        // 运行时与 Prefab Mode 的布局都由序列化组件驱动，这里只装配控件行为。
+        /// <summary>选角与加载共用同一排版，编辑器离屏副本也可调用。白底原图的下沿弧线超出了默认切片。</summary>
+        public void FitPreparationFrames()
+        {
+            Accent.GetComponent<Image>().preserveAspect = true;
+            // 保护四角各 48 个源像素，绘制时等比缩小到 26，避免在圆弧中间伸展直边。
+            PvpPanelFrame.Fit(transform.Find("layout/whiteSeat/seatBadge").GetComponent<Image>(), 48, 26);
+            PvpPanelFrame.Fit(transform.Find("layout/blackSeat/namePlate").GetComponent<Image>(), 48, 26);
+            PvpPanelFrame.Fit(transform.Find("layout/whiteSeat/namePlate").GetComponent<Image>(), 48, 26);
+            Transform card = transform.Find("layout/roster/yaya");
+            if (card != null)
+            {
+                PvpPanelFrame.Fit(card.GetComponent<Image>(), 48, 26);
+            }
+            else
+            {
+                PvpPanelFrame.Fit(transform.Find("layout/cancel").GetComponent<Image>(), 48, 26);
+            }
+        }
+
+        /// <summary>首次绑定时修正底板和倒计时，保留原有锚点和呼吸动画。</summary>
         protected override void OnBindView()
         {
+            FitPreparationFrames();
             RevGame.UI.ButtonFeedback.Attach(transform, "layout/confirm", "layout/cancel");
             BlackSeat.Player.supportRichText = false;
             WhiteSeat.Player.supportRichText = false;
