@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using System;
 using RevGame.Core;
 using RevGame.Data;
@@ -253,7 +254,9 @@ namespace RevGame.Flow
         {
             var progress = RevServices.GetRequired<StoryProgress>();
             return !Consts.IsTestPlayer && !IsTutorialActive &&
-                progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared);
+                // 测试包、教学、回合和玩家重播偏好先由宿主判定，规则只能在允许时决定本次是否展示。
+                progress.ShouldPlayCampaignChapter(chapter, round, RevServices.GetRequired<YayaMemoryProgress>().Cleared) &&
+                GameRulesPatch.ChapterIntro(chapter, round, progress.ReplayCampaignChapters);
         }
 
         /// <summary>在目标场地交付前独立播放章前对白。只有读完或跳过后才执行进场回调。</summary>

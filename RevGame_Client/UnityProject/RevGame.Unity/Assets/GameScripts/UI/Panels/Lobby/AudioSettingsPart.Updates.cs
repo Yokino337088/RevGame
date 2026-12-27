@@ -38,6 +38,16 @@ namespace RevGame.UI
         private SettingsInk _restoreAction;
         /// <summary>历史记录每次展示三行，负数表示在查看当前更新。</summary>
         private int _historyIndex = -1;
+        /// <summary>整份更新说明和历史记录都按三行一页显示，避免长说明在小屏上被截断。</summary>
+        private string[] _readingLines = Array.Empty<string>();
+        /// <summary>当前翻阅的是说明还是历史。</summary>
+        private bool _readingNotes;
+        /// <summary>操作序号变化时丢弃旧说明，避免读着旧版本却确认新版本。</summary>
+        private int _readingRequest;
+        /// <summary>查看完整更新说明的入口，不与玩法列表总量同时出现。</summary>
+        private SettingsInk _detailAction;
+        /// <summary>可重新获取版本，避免长时间停留后只能下载陈旧的方案。</summary>
+        private SettingsInk _checkAgain;
         /// <summary>本页主动打开的二次确认。离场时撤销，防止问题框在下一页提交旧操作。</summary>
         private GameConfirmation _updatePrompt;
 
@@ -46,6 +56,8 @@ namespace RevGame.UI
         {
             _updateTab = Pick(_downloadPage, "versionTab", "版本更新", packs ? 10 : -414, 223, 192, 54, ShowUpdates);
             _updatePage = Node(_downloadPage, "updatePanel", 0, 0, 1080, 790);
+            _checkAgain = Pick(_updatePage, "recheck", "重新检查", 207, 223, 162, 54, () => _updates.Check());
+            _detailAction = Pick(_updatePage, "updateNotes", "查看说明", 409, 223, 190, 54, () => ReadVersionText(true));
             _clientVersion = VersionRow("客户端", 150);
             _logicVersion = VersionRow("游戏逻辑", 65);
             _resourceVersion = VersionRow("游戏资源", -20);
@@ -151,16 +163,22 @@ namespace RevGame.UI
                 _modes.GetComponent<Button>().interactable = !_updates.Busy;
                 _chapters.GetComponent<Button>().interactable = !_updates.Busy;
             }
+            if (_readingRequest != _updates.OperationId)
+            {
+                _historyIndex = -1;
+            }
             bool history = _historyIndex >= 0;
+            _checkAgain.gameObject.SetActive(!history && _updates.CanDownload);
+            _detailAction.gameObject.SetActive(!history && !_updates.Busy && _updates.Message.Length > 0);
             VersionButton(_historyAction, history ? "返回版本" : "更新记录", !_updates.Busy);
             if (history)
             {
-                var lines = _updates.History.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                var lines = _readingLines;
                 int pages = Math.Max(1, (lines.Length + 2) / 3);
                 _historyIndex = Mathf.Clamp(_historyIndex, 0, pages - 1);
                 int start = _historyIndex * 3;
                 _updateNote.text = string.Join("\n", lines, start, Math.Min(3, lines.Length - start));
-                _updateSize.text = $"更新记录    {_historyIndex + 1} / {pages}";
+                _updateSize.text = (_readingNotes ? "更新说明" : "更新记录") + $"    {_historyIndex + 1} / {pages}";
                 VersionButton(_rollbackAction, "上一页", _historyIndex > 0);
                 VersionButton(_restoreAction, "下一页", _historyIndex + 1 < pages);
                 VersionButton(_updateAction, "返回", true);
@@ -170,7 +188,7 @@ namespace RevGame.UI
             _updateSize.text = _updates.Sizes;
             VersionButton(_rollbackAction, "回退版本", _updates.CanRollback);
             VersionButton(_restoreAction, "恢复内置", _updates.CanRestore);
-            string title = _updates.Busy ? "取消" : _updates.Pending ? "取消待更新" :
+            string title = _updates.Busy ? "取消" : _updates.LiveTrial ? "确认预览" : _updates.Pending ? "取消待更新" :
                 _updates.CanDownload ? "立即更新" : "检查更新";
             VersionButton(_updateAction, title, _updates.Enabled);
         }
@@ -178,7 +196,38 @@ namespace RevGame.UI
         /// <summary>在同一张卡片展示本地更新历史，没有网络费用。</summary>
         private void ToggleHistory()
         {
-            _historyIndex = _historyIndex < 0 ? 0 : -1;
+            if (_historyIndex < 0)
+            {
+                ReadVersionText(false);
+                return;
+            }
+            _historyIndex = -1;
+            _readingLines = Array.Empty<string>();
+            RefreshUpdatePage();
+        }
+
+        /// <summary>先按换行、再按完整文字元素切段，中文和组合字符不会在翻页时从中间断开。</summary>
+        private void ReadVersionText(bool notes)
+        {
+            if (_updates == null || _updates.Busy)
+            {
+                return;
+            }
+            _readingNotes = notes;
+            _readingRequest = _updates.OperationId;
+            string text = notes ? _updates.Message : _updates.History;
+            var rows = new System.Collections.Generic.List<string>();
+            foreach (var line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int[] starts = System.Globalization.StringInfo.ParseCombiningCharacters(line);
+                for (int index = 0; index < starts.Length; index += 32)
+                {
+                    int end = index + 32 < starts.Length ? starts[index + 32] : line.Length;
+                    rows.Add(line.Substring(starts[index], end - starts[index]));
+                }
+            }
+            _readingLines = rows.ToArray();
+            _historyIndex = 0;
             RefreshUpdatePage();
         }
 
@@ -190,10 +239,16 @@ namespace RevGame.UI
             {
                 return;
             }
+            int request = current.OperationId;
             _updatePrompt = new GameConfirmation(title, body, "确定", "取消", () =>
             {
                 if (this != null && IsOpened && ReferenceEquals(current, _updates))
                 {
+                    if (current.OperationId != request)
+                    {
+                        new GameConfirmation("版本已变化", "刚才的操作没有执行，请重新核对当前版本。", null, "关闭");
+                        return;
+                    }
                     submit(current);
                 }
             });
@@ -233,6 +288,10 @@ namespace RevGame.UI
             else if (_updates.Busy)
             {
                 _updates.Cancel();
+            }
+            else if (_updates.LiveTrial)
+            {
+                ConfirmVersion("确认预览", "保留当前试用的逻辑，重新启动后仍将使用。", updates => updates.ConfirmPreview());
             }
             else if (_updates.Pending)
             {

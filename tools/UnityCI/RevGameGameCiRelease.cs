@@ -130,12 +130,20 @@ namespace RevGame.Editor
             }
 
             BuildTargetGroup group = BuildPipeline.GetBuildTargetGroup(target);
+            // 云端测试包开启 REV_AUTOMATION，但自身仍是非 Development Player。
+            // 只有这个临时构建允许向私网预览服务器发 HTTP 请求，正式包沿用工程的禁用设置。
+            var previousTransport = PlayerSettings.insecureHttpOption;
+            bool localPreview = testPackage && (target == BuildTarget.Android || target == BuildTarget.StandaloneWindows64);
             string previousProductName = PlayerSettings.productName;
             bool hasApplicationId = target != BuildTarget.WebGL;
             string previousApplicationId = hasApplicationId ? PlayerSettings.GetApplicationIdentifier(group) : null;
             string applicationId = testPackage ? TestApplicationId : "com.Tangmen.RevGame";
             try
             {
+                if (localPreview)
+                {
+                    PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+                }
                 // 网页通过启动配置的产品名称识别测试包，应用安装标识只用于原生 Player。
                 PlayerSettings.productName = testPackage ? TestProductName : "围棋大作战";
                 if (hasApplicationId)
@@ -150,6 +158,10 @@ namespace RevGame.Editor
             }
             finally
             {
+                if (localPreview)
+                {
+                    PlayerSettings.insecureHttpOption = previousTransport;
+                }
                 PlayerSettings.productName = previousProductName;
                 if (hasApplicationId)
                 {

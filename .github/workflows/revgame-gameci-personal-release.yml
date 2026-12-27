@@ -139,6 +139,7 @@ jobs:
             RevGame_Client/UnityProject/Revolution.RevCLI/revautomation
             tools/UnityCI
             tools/Revolution.PatchCompiler
+            tools/RevPolicy
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
           persist-credentials: false
       # 自动预热先取计算精确键所需的配置，Assets 的对象 ID 直接从提交树读取。

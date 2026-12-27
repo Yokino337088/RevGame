@@ -4,7 +4,6 @@
 // 自动事件和 GM 共用同一条受控入口；事件有间隔和次数上限，不能在同一秒无限叠增益。
 // 对没有合法目标的事件明确说明替代效果，避免出现「日志说生效，棋盘什么也没变」。
 // ============================================================
-using RevGame.Patches;
 using System.Collections.Generic;
 using RevGame.Battle;
 using RevGame.Board;
@@ -275,13 +274,7 @@ namespace RevGame.Services
                 // 顺序轮换，保证援军、治疗和炮火都会出现，避免连续随机到没有目标的事件。
                 // 轮换顺序来自 EventRotationConfig（同一事件出现几次，就是它的权重）。
                 IReadOnlyList<BattleEventKind> support = BattleEventCatalog.Rotation;
-                int index = GameRulesPatch.SupportIndex(_battleEventCount, support.Count, Chapter, Round);
-                // 不合法的选择沿用内置轮换顺序。补丁无法绕过已有的冷却与触发上限。
-                if ((uint)index >= (uint)support.Count)
-                {
-                    index = _battleEventCount % support.Count;
-                }
-                TriggerBattleEvent(support[index]);
+                TriggerBattleEvent(support[_battleEventCount % support.Count]);
                 return;
             }
             // 先按稀有概率决定抽哪一组，再在组内等概率随机；分组来自 BattleEventConfig.IsRare。

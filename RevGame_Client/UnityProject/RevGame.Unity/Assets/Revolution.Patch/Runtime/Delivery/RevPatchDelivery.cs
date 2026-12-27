@@ -33,6 +33,8 @@ namespace Revolution
         public bool Pending => !string.IsNullOrEmpty(_journal.pending);
         /// <summary>版本已启用，正在等待大厅就绪确认。此时不能再更新或回滚。</summary>
         public bool IsTrial => !string.IsNullOrEmpty(_journal.trial);
+        /// <summary>试运行记录带有签发来源。冷启动接手的局域网预览同样要等开发者主动确认。</summary>
+        public bool IsPreviewTrial => IsTrial && _journal.trial[0] == 'p';
         /// <summary>存在经过确认的上一版，且没有正在进行的事务。</summary>
         public bool CanRollback => _initialized && !Busy && !IsTrial && !Pending && !string.IsNullOrEmpty(_journal.previous);
         /// <summary>当前使用随包版本，无需读取外部签名目录。</summary>

@@ -73,6 +73,9 @@ def patch_inputs():
         yield f"{project}/{path}"
     yield "tools/Revolution.PatchCompiler"
     yield "tools/RevPatchChecks"
+    yield "tools/RevPolicy/revpatch_allowlist.json"
+    yield "tools/UnityCI/revpatch_preview.py"
+    yield "tools/RevPatchPreview.ps1"
     for name in ("revpatch.py", "test_revpatch.py", "revpatch_source.json", "patch_public_key.txt", "patch_lan_public_key.txt",
                  "release.py", "release_bundle.py", "gameci_release.py", "policy_scope.py",
                  "RevGameGameCiRelease.cs", "resource_groups.py", "asset_public_key.txt", "resource_ownership.json"):

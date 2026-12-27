@@ -28,6 +28,8 @@ PROJECT = "RevGame_Client/UnityProject/RevGame.Unity"
 RULES = PROJECT + "/Assets/GameScripts/Core/Patches"
 BRIDGE = PROJECT + "/Assets/GameScripts/Core/GameRulesPatch.g.cs"
 COMPILER = "tools/Revolution.PatchCompiler"
+# 审核目录中的每一项都属于基础包契约，变更必须重新出包。
+ALLOWLIST = "tools/RevPolicy/revpatch_allowlist.json"
 # 生成物只存在于独立的云端构建检出。固定 GUID 令不同包型可复用 Unity 导入缓存。
 BASE = "Assets/Resources/RevPatchBase.json"
 BASE_META = (b"fileFormatVersion: 2\nguid: d43538814bf146deb84aeaee0095f146\nTextScriptImporter:\n"
@@ -91,9 +93,10 @@ def host_id(platform, compiler_host, contract):
     """
     if platform not in groups.TARGETS:
         raise ValueError("RevPatch 仅签发 PC 和 Android 目录")
-    digest = hashlib.sha256(groups.encode([1, platform, compiler_host, contract, modulus(), groups.public_key()]))
+    policy = json.loads((release.REPO / ALLOWLIST).read_text(encoding="utf-8-sig"))
+    digest = hashlib.sha256(groups.encode([1, platform, compiler_host, contract, modulus(), groups.public_key(), policy]))
     paths = (PROJECT + "/Assets", PROJECT + "/Packages", PROJECT + "/ProjectSettings",
-             PROJECT + "/csc.rsp", "tools/UnityCI/RevGameGameCiRelease.cs")
+             PROJECT + "/csc.rsp", "tools/UnityCI/RevGameGameCiRelease.cs", ALLOWLIST)
     # 用 Git 对象和排序，消除 Windows 检出换行、大小写比较及 sparse checkout 的差异。
     for record in git("ls-tree", "-r", "-z", "HEAD", "--", *paths).split(b"\0"):
         if not record:
@@ -200,6 +203,15 @@ def read_build(folder):
         code.update((digest + "\n").encode("ascii"))
     if index["contract"] != contract.hexdigest():
         raise ValueError("RevPatch 声明的方法签名与契约摘要不一致")
+    # 每次读回编译产物都重比对双向全集，不能只校验“收到的方法都允许”而遗漏已删除的规则。
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "RevPolicy"))
+    try:
+        import revpatch_guard
+    finally:
+        sys.path.pop(0)
+    approved = revpatch_guard.rules((release.REPO / ALLOWLIST).read_bytes())
+    if {item["id"]: item["signature"] for item in files} != approved:
+        raise ValueError("REV250 RevPatch 真实方法目录与低频白名单不一致，拒绝签发和出包")
     return Build(source_id(), index["host"], index["contract"], code.hexdigest(), files, objects, aot)
 
 
@@ -210,6 +222,9 @@ def compile_rules(output, player=False):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     head = source_id()
+    # 预览、代码发布、原生出包走同一次静态调用检查。受限编译器的独立教学演示不走项目签发。
+    subprocess.run([sys.executable, "-B", str(release.REPO / "tools/RevPolicy/check.py"), "--revpatch-only"],
+                   cwd=release.REPO, stdin=subprocess.DEVNULL, check=True)
     # 工作目录指向 global.json，避免 Runner 上的 .NET 10 改变 SDK Roslyn 版本。
     arguments = ["dotnet", "run", "-c", "Release", "--", "build", "--source", str(release.REPO / RULES),
                  "--out", str(output), "--bridge", str(output / "bridge.cs")]

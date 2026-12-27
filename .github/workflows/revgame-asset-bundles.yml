@@ -457,7 +457,7 @@ jobs:
             /tools/UnityCI/
             /tools/RevPolicy/
             /tools/Revolution.PatchCompiler/
-            /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core/
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/
             /RevGame_Client/UnityProject/RevGame.Unity/ProjectSettings/EditorBuildSettings.asset
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC/

@@ -237,7 +237,10 @@ namespace RevGame.Services
                 candidates.Add(new RewardDef(RewardKind.NewPiece, locked[_random.Next(locked.Count)], BoostKind.Attack));
             }
             // 测试包和普通网页版开放眼位石的奖励资格，实际数量由玩家领取。
-            if (Consts.ContentOpenByDefault || _campaignsStarted >= RewardCatalog.UnlockAfterCampaigns(RewardKind.EyeStone))
+            bool unlocked = Consts.ContentOpenByDefault ||
+                _campaignsStarted >= RewardCatalog.UnlockAfterCampaigns(RewardKind.EyeStone);
+            // 筛选只能收窄已解锁的候选集合。补丁不能赋予资格、消耗随机数或直接发奖。
+            if (unlocked && GameRulesPatch.OfferEyeStone(Chapter, _campaignsStarted, locked.Count > 0))
             {
                 candidates.Add(new RewardDef(RewardKind.EyeStone, PieceKind.Shield, BoostKind.Liberty));
             }
@@ -247,18 +250,21 @@ namespace RevGame.Services
                 BoostKind other = (BoostKind)(((int)candidates[1].Boost + 1) % 3);
                 candidates.Add(new RewardDef(RewardKind.TeamBoost, duplicate, other));
             }
+            // 章末只判定一次。后面的抽签循环不进入热更新系统，也不改变随机数消耗顺序。
+            bool outnumbered = GameRulesPatch.Outnumbered(_board.GetPiecesOf(GameSide.Player).Count,
+                _board.GetPiecesOf(GameSide.Enemy).Count, Balance.RewardOutnumberedFactor);
             while (_rewards.Count < 3)
             {
                 int total = 0;
                 foreach (var option in candidates)
                 {
-                    total += RewardWeight(option.Kind);
+                    total += RewardCatalog.WeightOf(option.Kind, outnumbered);
                 }
                 int roll = _random.Next(total);
                 int chosen = 0;
                 for (int i = 0; i < candidates.Count; i++)
                 {
-                    roll -= RewardWeight(candidates[i].Kind);
+                    roll -= RewardCatalog.WeightOf(candidates[i].Kind, outnumbered);
 
                     if (roll < 0)
                     {
@@ -270,17 +276,6 @@ namespace RevGame.Services
                 _rewards.Add(candidates[chosen]);
                 candidates.RemoveAt(chosen);
             }
-        }
-        /// <summary>
-        /// 计算某类奖励的抽取权重：人数落后等局势会提高对应奖励的权重。
-        /// 权重值来自配置表，本方法只负责把局势换算成倍率。
-        /// </summary>
-        private int RewardWeight(RewardKind kind)
-        {
-            // 基础权重与“人数落后时的额外权重”都来自 RewardConfig；落后判定的倍数来自 Reward.OutnumberedFactor。
-            bool outnumbered = GameRulesPatch.Outnumbered(_board.GetPiecesOf(GameSide.Player).Count,
-                _board.GetPiecesOf(GameSide.Enemy).Count, Balance.RewardOutnumberedFactor);
-            return RewardCatalog.WeightOf(kind, outnumbered);
         }
         /// <summary>
         /// 领取第 index 个奖励并推进下一章。

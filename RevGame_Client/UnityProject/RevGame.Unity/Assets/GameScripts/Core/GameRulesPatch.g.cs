@@ -5,42 +5,16 @@ namespace Revolution
     /// <summary>由宿主在首次检查补丁之前登记方法清单，避免未使用的规则漏注册。</summary>
     public static partial class RevPatchCatalog
     {
-        /// <summary>Boss.BannerSeconds 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot0 = RevPatch.Register("Boss.BannerSeconds", "float(bool,int)");
-        /// <summary>Boss.BannerShake 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot1 = RevPatch.Register("Boss.BannerShake", "bool(bool,int)");
-        /// <summary>Boss.IntroScale 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot2 = RevPatch.Register("Boss.IntroScale", "float(bool)");
-        /// <summary>Boss.SkillRoll 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot3 = RevPatch.Register("Boss.SkillRoll", "int(int,int,int,int)");
+        /// <summary>Campaign.OfferEyeStone 的直达入口，下标随本次生成结果使用。</summary>
+        internal static readonly RevPatchSlot Slot0 = RevPatch.Register("Campaign.OfferEyeStone", "bool(int,int,bool)");
         /// <summary>Campaign.Outnumbered 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot4 = RevPatch.Register("Campaign.Outnumbered", "bool(int,int,int)");
-        /// <summary>Campaign.ScoreMultiplier 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot5 = RevPatch.Register("Campaign.ScoreMultiplier", "float(int,int,float,float,float)");
-        /// <summary>Campaign.SupportIndex 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot6 = RevPatch.Register("Campaign.SupportIndex", "int(int,int,int,int)");
-        /// <summary>Endless.ExperienceNeeded 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot7 = RevPatch.Register("Endless.ExperienceNeeded", "int(int,int,int,int)");
-        /// <summary>Endless.SpawnInterval 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot8 = RevPatch.Register("Endless.SpawnInterval", "float(float,bool,float,float,float)");
-        /// <summary>Endless.UpgradeChoice 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot9 = RevPatch.Register("Endless.UpgradeChoice", "int(int,int,int,int,int,float,float)");
+        internal static readonly RevPatchSlot Slot1 = RevPatch.Register("Campaign.Outnumbered", "bool(int,int,int)");
+        /// <summary>Endless.OpeningOrder 的直达入口，下标随本次生成结果使用。</summary>
+        internal static readonly RevPatchSlot Slot2 = RevPatch.Register("Endless.OpeningOrder", "int(int)");
         /// <summary>Menu.Recommend 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot10 = RevPatch.Register("Menu.Recommend", "bool(int,int,bool,bool,bool)");
-        /// <summary>Online.BubbleWidth 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot11 = RevPatch.Register("Online.BubbleWidth", "float(float,bool)");
-        /// <summary>Story.TypingSeconds 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot12 = RevPatch.Register("Story.TypingSeconds", "float(int,float,bool)");
-        /// <summary>UI.ChoiceScale 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot13 = RevPatch.Register("UI.ChoiceScale", "float(float,float)");
-        /// <summary>UI.DownloadText 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot14 = RevPatch.Register("UI.DownloadText", "float(bool,bool)");
-        /// <summary>UI.DownloadWidth 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot15 = RevPatch.Register("UI.DownloadWidth", "float(bool)");
-        /// <summary>UI.PanelBorder 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot16 = RevPatch.Register("UI.PanelBorder", "float(float)");
-        /// <summary>UI.SidebarSpread 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot17 = RevPatch.Register("UI.SidebarSpread", "float(float,float)");
+        internal static readonly RevPatchSlot Slot3 = RevPatch.Register("Menu.Recommend", "bool(int,int,bool,bool,bool)");
+        /// <summary>Story.ChapterIntro 的直达入口，下标随本次生成结果使用。</summary>
+        internal static readonly RevPatchSlot Slot4 = RevPatch.Register("Story.ChapterIntro", "bool(int,int,bool)");
         /// <summary>基础包构建可选生成模板表，没有此文件时编译器会消去本调用。</summary>
         static partial void BindTemplates();
         /// <summary>显式类型初始化保证首次调用 RegisterAll 前全部静态槽都已登记。</summary>
@@ -61,38 +35,38 @@ namespace RevGame.Patches
     /// <summary>业务使用此桥调用已标记的规则。没有补丁或执行失败时只调用一次内置实现。</summary>
     public static partial class GameRulesPatch
     {
-        /// <summary>安装包可选的 Boss.BannerSeconds 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot0(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, bool victory, int phase);
-        /// <summary>优先执行已安装的 Boss.BannerSeconds，拒绝时直接使用原生规则。</summary>
+        /// <summary>安装包可选的 Campaign.OfferEyeStone 预编译模板，缺失时走验证后的短公式或解释器。</summary>
+        static partial void __revPatchAot0(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, int chapter, int campaigns, bool hasLockedPieces);
+        /// <summary>优先执行已安装的 Campaign.OfferEyeStone，拒绝时直接使用原生规则。</summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float BannerSeconds(bool victory, int phase)
+        public static bool OfferEyeStone(int chapter, int campaigns, bool hasLockedPieces)
         {
             var __revPatchBody = global::Revolution.RevPatchCatalog.Slot0.Active;
             if (__revPatchBody != null)
             {
                 if (__revPatchBody.TryEnterTemplate())
                 {
-                    float __revPatchResult = default;
+                    bool __revPatchResult = default;
                     bool __revPatchAccepted = false;
-                    __revPatchAot0(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, victory, phase);
+                    __revPatchAot0(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, chapter, campaigns, hasLockedPieces);
                     if (__revPatchAccepted)
                     {
                         return __revPatchResult;
                     }
                     __revPatchBody.RejectTemplate();
                 }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, victory ? 1 : 0, phase))
+                else if (__revPatchBody.TryExecute(out int __revPatchValue, chapter, campaigns, hasLockedPieces ? 1 : 0))
                 {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
+                    return __revPatchValue != 0;
                 }
             }
-            return global::RevGame.Patches.GameRules.BannerSeconds(victory, phase);
+            return global::RevGame.Patches.GameRules.OfferEyeStone(chapter, campaigns, hasLockedPieces);
         }
-        /// <summary>安装包可选的 Boss.BannerShake 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot1(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, bool victory, int chapter);
-        /// <summary>优先执行已安装的 Boss.BannerShake，拒绝时直接使用原生规则。</summary>
+        /// <summary>安装包可选的 Campaign.Outnumbered 预编译模板，缺失时走验证后的短公式或解释器。</summary>
+        static partial void __revPatchAot1(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, int friendly, int enemy, int factor);
+        /// <summary>优先执行已安装的 Campaign.Outnumbered，拒绝时直接使用原生规则。</summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static bool BannerShake(bool victory, int chapter)
+        public static bool Outnumbered(int friendly, int enemy, int factor)
         {
             var __revPatchBody = global::Revolution.RevPatchCatalog.Slot1.Active;
             if (__revPatchBody != null)
@@ -101,88 +75,7 @@ namespace RevGame.Patches
                 {
                     bool __revPatchResult = default;
                     bool __revPatchAccepted = false;
-                    __revPatchAot1(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, victory, chapter);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, victory ? 1 : 0, chapter))
-                {
-                    return __revPatchValue != 0;
-                }
-            }
-            return global::RevGame.Patches.GameRules.BannerShake(victory, chapter);
-        }
-        /// <summary>安装包可选的 Boss.IntroScale 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot2(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, bool victory);
-        /// <summary>优先执行已安装的 Boss.IntroScale，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float IntroScale(bool victory)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot2.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot2(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, victory);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryUnary(out int __revPatchValue, victory ? 1 : 0))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.IntroScale(victory);
-        }
-        /// <summary>安装包可选的 Boss.SkillRoll 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot3(global::Revolution.RevPatchProgram __revPatchBody, ref int __revPatchResult, ref bool __revPatchAccepted, int roll, int weight, int chapter, int wave);
-        /// <summary>优先执行已安装的 Boss.SkillRoll，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static int SkillRoll(int roll, int weight, int chapter, int wave)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot3.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    int __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot3(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, roll, weight, chapter, wave);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, roll, weight, chapter, wave))
-                {
-                    return __revPatchValue;
-                }
-            }
-            return global::RevGame.Patches.GameRules.SkillRoll(roll, weight, chapter, wave);
-        }
-        /// <summary>安装包可选的 Campaign.Outnumbered 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot4(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, int friendly, int enemy, int factor);
-        /// <summary>优先执行已安装的 Campaign.Outnumbered，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static bool Outnumbered(int friendly, int enemy, int factor)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot4.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    bool __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot4(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, friendly, enemy, factor);
+                    __revPatchAot1(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, friendly, enemy, factor);
                     if (__revPatchAccepted)
                     {
                         return __revPatchResult;
@@ -196,155 +89,47 @@ namespace RevGame.Patches
             }
             return global::RevGame.Patches.GameRules.Outnumbered(friendly, enemy, factor);
         }
-        /// <summary>安装包可选的 Campaign.ScoreMultiplier 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot5(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, int progress, int alive, float roundGrowth, float pieceGrowth, float cap);
-        /// <summary>优先执行已安装的 Campaign.ScoreMultiplier，拒绝时直接使用原生规则。</summary>
+        /// <summary>安装包可选的 Endless.OpeningOrder 预编译模板，缺失时走验证后的短公式或解释器。</summary>
+        static partial void __revPatchAot2(global::Revolution.RevPatchProgram __revPatchBody, ref int __revPatchResult, ref bool __revPatchAccepted, int formation);
+        /// <summary>优先执行已安装的 Endless.OpeningOrder，拒绝时直接使用原生规则。</summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float ScoreMultiplier(int progress, int alive, float roundGrowth, float pieceGrowth, float cap)
+        public static int OpeningOrder(int formation)
         {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot5.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot5(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, progress, alive, roundGrowth, pieceGrowth, cap);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, progress, alive, global::Revolution.RevPatchBits.Pack(roundGrowth), global::Revolution.RevPatchBits.Pack(pieceGrowth), global::Revolution.RevPatchBits.Pack(cap)))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.ScoreMultiplier(progress, alive, roundGrowth, pieceGrowth, cap);
-        }
-        /// <summary>安装包可选的 Campaign.SupportIndex 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot6(global::Revolution.RevPatchProgram __revPatchBody, ref int __revPatchResult, ref bool __revPatchAccepted, int used, int count, int chapter, int round);
-        /// <summary>优先执行已安装的 Campaign.SupportIndex，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static int SupportIndex(int used, int count, int chapter, int round)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot6.Active;
+            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot2.Active;
             if (__revPatchBody != null)
             {
                 if (__revPatchBody.TryEnterTemplate())
                 {
                     int __revPatchResult = default;
                     bool __revPatchAccepted = false;
-                    __revPatchAot6(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, used, count, chapter, round);
+                    __revPatchAot2(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, formation);
                     if (__revPatchAccepted)
                     {
                         return __revPatchResult;
                     }
                     __revPatchBody.RejectTemplate();
                 }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, used, count, chapter, round))
+                else if (__revPatchBody.TryUnary(out int __revPatchValue, formation))
                 {
                     return __revPatchValue;
                 }
             }
-            return global::RevGame.Patches.GameRules.SupportIndex(used, count, chapter, round);
-        }
-        /// <summary>安装包可选的 Endless.ExperienceNeeded 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot7(global::Revolution.RevPatchProgram __revPatchBody, ref int __revPatchResult, ref bool __revPatchAccepted, int level, int basis, int linear, int quadratic);
-        /// <summary>优先执行已安装的 Endless.ExperienceNeeded，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static int ExperienceNeeded(int level, int basis, int linear, int quadratic)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot7.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    int __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot7(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, level, basis, linear, quadratic);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, level, basis, linear, quadratic))
-                {
-                    return __revPatchValue;
-                }
-            }
-            return global::RevGame.Patches.GameRules.ExperienceNeeded(level, basis, linear, quadratic);
-        }
-        /// <summary>安装包可选的 Endless.SpawnInterval 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot8(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, float interval, bool peak, float peakFactor, float budget, float density);
-        /// <summary>优先执行已安装的 Endless.SpawnInterval，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float SpawnInterval(float interval, bool peak, float peakFactor, float budget, float density)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot8.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot8(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, interval, peak, peakFactor, budget, density);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, global::Revolution.RevPatchBits.Pack(interval), peak ? 1 : 0, global::Revolution.RevPatchBits.Pack(peakFactor), global::Revolution.RevPatchBits.Pack(budget), global::Revolution.RevPatchBits.Pack(density)))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.SpawnInterval(interval, peak, peakFactor, budget, density);
-        }
-        /// <summary>安装包可选的 Endless.UpgradeChoice 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot9(global::Revolution.RevPatchProgram __revPatchBody, ref int __revPatchResult, ref bool __revPatchAccepted, int first, int second, int third, int level, int formation, float health, float maxHealth);
-        /// <summary>优先执行已安装的 Endless.UpgradeChoice，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static int UpgradeChoice(int first, int second, int third, int level, int formation, float health, float maxHealth)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot9.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    int __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot9(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, first, second, third, level, formation, health, maxHealth);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, first, second, third, level, formation, global::Revolution.RevPatchBits.Pack(health), global::Revolution.RevPatchBits.Pack(maxHealth)))
-                {
-                    return __revPatchValue;
-                }
-            }
-            return global::RevGame.Patches.GameRules.UpgradeChoice(first, second, third, level, formation, health, maxHealth);
+            return global::RevGame.Patches.GameRules.OpeningOrder(formation);
         }
         /// <summary>安装包可选的 Menu.Recommend 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot10(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, int chapter, int unlocked, bool available, bool completed, bool alreadyChosen);
+        static partial void __revPatchAot3(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, int chapter, int unlocked, bool available, bool completed, bool alreadyChosen);
         /// <summary>优先执行已安装的 Menu.Recommend，拒绝时直接使用原生规则。</summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static bool Recommend(int chapter, int unlocked, bool available, bool completed, bool alreadyChosen)
         {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot10.Active;
+            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot3.Active;
             if (__revPatchBody != null)
             {
                 if (__revPatchBody.TryEnterTemplate())
                 {
                     bool __revPatchResult = default;
                     bool __revPatchAccepted = false;
-                    __revPatchAot10(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, chapter, unlocked, available, completed, alreadyChosen);
+                    __revPatchAot3(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, chapter, unlocked, available, completed, alreadyChosen);
                     if (__revPatchAccepted)
                     {
                         return __revPatchResult;
@@ -358,194 +143,32 @@ namespace RevGame.Patches
             }
             return global::RevGame.Patches.GameRules.Recommend(chapter, unlocked, available, completed, alreadyChosen);
         }
-        /// <summary>安装包可选的 Online.BubbleWidth 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot11(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, float textWidth, bool mine);
-        /// <summary>优先执行已安装的 Online.BubbleWidth，拒绝时直接使用原生规则。</summary>
+        /// <summary>安装包可选的 Story.ChapterIntro 预编译模板，缺失时走验证后的短公式或解释器。</summary>
+        static partial void __revPatchAot4(global::Revolution.RevPatchProgram __revPatchBody, ref bool __revPatchResult, ref bool __revPatchAccepted, int chapter, int round, bool replayEnabled);
+        /// <summary>优先执行已安装的 Story.ChapterIntro，拒绝时直接使用原生规则。</summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float BubbleWidth(float textWidth, bool mine)
+        public static bool ChapterIntro(int chapter, int round, bool replayEnabled)
         {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot11.Active;
+            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot4.Active;
             if (__revPatchBody != null)
             {
                 if (__revPatchBody.TryEnterTemplate())
                 {
-                    float __revPatchResult = default;
+                    bool __revPatchResult = default;
                     bool __revPatchAccepted = false;
-                    __revPatchAot11(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, textWidth, mine);
+                    __revPatchAot4(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, chapter, round, replayEnabled);
                     if (__revPatchAccepted)
                     {
                         return __revPatchResult;
                     }
                     __revPatchBody.RejectTemplate();
                 }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, global::Revolution.RevPatchBits.Pack(textWidth), mine ? 1 : 0))
+                else if (__revPatchBody.TryExecute(out int __revPatchValue, chapter, round, replayEnabled ? 1 : 0))
                 {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
+                    return __revPatchValue != 0;
                 }
             }
-            return global::RevGame.Patches.GameRules.BubbleWidth(textWidth, mine);
-        }
-        /// <summary>安装包可选的 Story.TypingSeconds 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot12(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, int count, float perSecond, bool opening);
-        /// <summary>优先执行已安装的 Story.TypingSeconds，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float TypingSeconds(int count, float perSecond, bool opening)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot12.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot12(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, count, perSecond, opening);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, count, global::Revolution.RevPatchBits.Pack(perSecond), opening ? 1 : 0))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.TypingSeconds(count, perSecond, opening);
-        }
-        /// <summary>安装包可选的 UI.ChoiceScale 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot13(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, float height, float sourceHeight);
-        /// <summary>优先执行已安装的 UI.ChoiceScale，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float ChoiceScale(float height, float sourceHeight)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot13.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot13(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, height, sourceHeight);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, global::Revolution.RevPatchBits.Pack(height), global::Revolution.RevPatchBits.Pack(sourceHeight)))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.ChoiceScale(height, sourceHeight);
-        }
-        /// <summary>安装包可选的 UI.DownloadText 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot14(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, bool completed, bool active);
-        /// <summary>优先执行已安装的 UI.DownloadText，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float DownloadText(bool completed, bool active)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot14.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot14(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, completed, active);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, completed ? 1 : 0, active ? 1 : 0))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.DownloadText(completed, active);
-        }
-        /// <summary>安装包可选的 UI.DownloadWidth 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot15(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, bool chapter);
-        /// <summary>优先执行已安装的 UI.DownloadWidth，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float DownloadWidth(bool chapter)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot15.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot15(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, chapter);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryUnary(out int __revPatchValue, chapter ? 1 : 0))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.DownloadWidth(chapter);
-        }
-        /// <summary>安装包可选的 UI.PanelBorder 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot16(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, float border);
-        /// <summary>优先执行已安装的 UI.PanelBorder，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float PanelBorder(float border)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot16.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot16(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, border);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryUnary(out int __revPatchValue, global::Revolution.RevPatchBits.Pack(border)))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.PanelBorder(border);
-        }
-        /// <summary>安装包可选的 UI.SidebarSpread 预编译模板，缺失时走验证后的短公式或解释器。</summary>
-        static partial void __revPatchAot17(global::Revolution.RevPatchProgram __revPatchBody, ref float __revPatchResult, ref bool __revPatchAccepted, float safeWidth, float designWidth);
-        /// <summary>优先执行已安装的 UI.SidebarSpread，拒绝时直接使用原生规则。</summary>
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public static float SidebarSpread(float safeWidth, float designWidth)
-        {
-            var __revPatchBody = global::Revolution.RevPatchCatalog.Slot17.Active;
-            if (__revPatchBody != null)
-            {
-                if (__revPatchBody.TryEnterTemplate())
-                {
-                    float __revPatchResult = default;
-                    bool __revPatchAccepted = false;
-                    __revPatchAot17(__revPatchBody, ref __revPatchResult, ref __revPatchAccepted, safeWidth, designWidth);
-                    if (__revPatchAccepted)
-                    {
-                        return __revPatchResult;
-                    }
-                    __revPatchBody.RejectTemplate();
-                }
-                else if (__revPatchBody.TryExecute(out int __revPatchValue, global::Revolution.RevPatchBits.Pack(safeWidth), global::Revolution.RevPatchBits.Pack(designWidth)))
-                {
-                    return global::Revolution.RevPatchBits.Unpack(__revPatchValue);
-                }
-            }
-            return global::RevGame.Patches.GameRules.SidebarSpread(safeWidth, designWidth);
+            return global::RevGame.Patches.GameRules.ChapterIntro(chapter, round, replayEnabled);
         }
     }
 }

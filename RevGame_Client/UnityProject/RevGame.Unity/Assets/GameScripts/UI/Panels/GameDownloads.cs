@@ -215,10 +215,12 @@ namespace RevGame.UI
                 return message;
             }
             // 接入联合版本后不再允许旧按钮单独提交一份资源目录。
-            new GameConfirmation("资源管理", RevBundleGroups.Status(), flow.Updates.Enabled ? "下载修复" : "下载与更新", "清理资源",
+            // 新原生客户端即使基线读取失败，也不允许退回到只按资源清单提交的旧版更新通道。
+            bool joint = !Application.isEditor || flow.Updates.Enabled;
+            new GameConfirmation("资源管理", RevBundleGroups.Status(), joint ? "下载修复" : "下载与更新", "清理资源",
                 () =>
                 {
-                    if (flow.Updates.Enabled)
+                    if (joint)
                     {
                         RequireAsync(null).Forget();
                         return;

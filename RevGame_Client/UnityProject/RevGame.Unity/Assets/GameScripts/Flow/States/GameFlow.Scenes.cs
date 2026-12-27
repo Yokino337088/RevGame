@@ -521,6 +521,11 @@ namespace RevGame.Flow
                         RevUI.Close<LoadingPanel>();
                         _loading = null;
                         LastError = string.Empty;
+                        // 首次进大厅和错误遮罩后的重试走同一确认点。局域网试用必须由玩家另行确认。
+                        if (target == GameScreen.Home)
+                        {
+                            Updates.ConfirmMenu();
+                        }
                         if (target == GameScreen.Home && _battleHandoff != null)
                         {
                             _battleHandoff.Resources.CaptureExit(handoff.RequestId);

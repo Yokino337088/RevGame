@@ -1,4 +1,3 @@
-using RevGame.Patches;
 using System.Globalization;
 using DG.Tweening;
 using Revolution;
@@ -240,13 +239,6 @@ namespace RevGame.UI
                 ShowCompleteLine();
                 return;
             }
-            // 每句只决策一次。输入跳过、逐字边界和回调归原来的表现对象管理。
-            float duration = GameRulesPatch.TypingSeconds(ends.Length, frame.Book.CharactersPerSecond, _chapterOpening);
-            float original = ends.Length / frame.Book.CharactersPerSecond;
-            if (duration <= 0f || duration > Mathf.Max(60f, original))
-            {
-                duration = original;
-            }
             _typing = DOTween.To(() => VisibleCharacters, count =>
             {
                 if (count == VisibleCharacters)
@@ -258,7 +250,7 @@ namespace RevGame.UI
                 _dialogue.text = line.Text.Substring(0, end);
 
                 _typingSound.OnTextWritten();
-            }, ends.Length, duration).SetEase(Ease.Linear).SetUpdate(true)
+            }, ends.Length, ends.Length / frame.Book.CharactersPerSecond).SetEase(Ease.Linear).SetUpdate(true)
                 .OnComplete(() =>
                 {
                     _typing = null;

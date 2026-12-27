@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 from layout import inspect_layout
 from ownership import inspect_ownership
+import revpatch_guard
 
 
 POLICY = ".codex/rev-policy.json"
@@ -268,8 +269,8 @@ def check_vendor(snapshot, policy, assets, changes):
             for path in protected}
 
 
-def check_code(snapshot, policy, assets, changes):
-    """仅送入变更的业务 C#，由 Roslyn 识别语法并与原有诊断比较。"""
+def check_code(snapshot, policy, assets, changes, from_base=False, patch_only=False):
+    """普通规则比较新旧差异，热更许可每次完整核对调用位置和未改变的方法。"""
     code = policy.get("code")
     if not code:
         return []
@@ -293,7 +294,8 @@ def check_code(snapshot, policy, assets, changes):
         unchanged = [{"BeforeStart": block.a + 1, "AfterStart": block.b + 1, "Count": block.size}
                      for block in SequenceMatcher(None, old_lines, new_lines, autojunk=False).get_matching_blocks() if block.size]
         files.append({"Path": after, "RelativePath": relative, "Before": old, "After": new, "Unchanged": unchanged})
-    if not files:
+    patches = revpatch_guard.scope(snapshot, assets, changes, from_base, patch_only)
+    if not files and not patches:
         return []
 
     directory = Path(__file__).resolve().parent / "CSharp"
@@ -303,7 +305,7 @@ def check_code(snapshot, policy, assets, changes):
     if build.returncode:
         sys.stderr.buffer.write(build.stdout + build.stderr)
         raise ValueError("C# 检查器构建失败，请检查 .NET 8 SDK。")
-    request = {"Files": files, "Bootstraps": code.get("bootstraps", []),
+    request = {"Files": files, "Patches": patches, "Bootstraps": code.get("bootstraps", []),
                "RuntimeDirectories": code.get("runtimeDirectories", []),
                "PanelDirectories": code.get("panelDirectories", []), "InternalTypes": code.get("internalTypes", [])}
     result = subprocess.run(["dotnet", str(output)], cwd=directory, input=json.dumps(request).encode(),
@@ -388,6 +390,7 @@ def main():
     mode.add_argument("--base", help="比较指定引用与 HEAD 的共同祖先至 HEAD。")
     parser.add_argument("--ownership", action="store_true", help="即使本轮没有资源改动也审计全部分包、公共引用和场景")
     parser.add_argument("--policy-from-base", action="store_true", help="在 PR 中读取目标分支的规则。")
+    parser.add_argument("--revpatch-only", action="store_true", help="签发、预览和基础包构建前核对全部热更调用者")
     args = parser.parse_args()
     if args.policy_from_base and not args.base:
         parser.error("--policy-from-base 需要 --base。")
@@ -396,6 +399,14 @@ def main():
         sys.stderr.reconfigure(encoding="utf-8")
     try:
         snapshot = Snapshot(args.repo, args.staged, args.base)
+        if args.revpatch_only:
+            # 稀疏检出只需游戏脚本及固定的本项目名单，不依赖全仓资源和 .codex 目录。
+            errors = check_code(snapshot, {"code": {"directories": []}},
+                                "RevGame_Client/UnityProject/RevGame.Unity/Assets", [], args.policy_from_base, True)
+            for issue in errors:
+                print_diagnostic(issue, args.format == "github")
+            print(f"RevPatch 全量入口检查，{len(errors)} 个问题。")
+            return int(bool(errors))
         if POLICY not in snapshot.files:
             raise ValueError(f"此 Git 视图缺少 {POLICY}。")
         policy = json.loads(snapshot.read(POLICY, old=args.policy_from_base).decode("utf-8-sig"))
@@ -410,7 +421,7 @@ def main():
         errors.update(Diagnostic(*finding) for finding in inspect_layout(snapshot, project.as_posix(), changes))
         errors.update(Diagnostic(*finding) for finding in inspect_ownership(
             snapshot, project.as_posix(), changes, args.ownership, args.policy_from_base))
-        errors.update(check_code(snapshot, policy, assets, changes))
+        errors.update(check_code(snapshot, policy, assets, changes, args.policy_from_base))
         errors.update(check_play_drivers(snapshot, changes))
         errors.update(check_font_pair(snapshot, assets, changes))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as exc:

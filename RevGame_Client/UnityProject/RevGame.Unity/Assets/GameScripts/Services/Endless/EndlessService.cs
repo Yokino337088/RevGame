@@ -1,3 +1,4 @@
+using RevGame.Patches;
 using System;
 using System.Collections.Generic;
 using RevGame.Board;
@@ -140,8 +141,17 @@ namespace RevGame.Endless
         /// <summary>开局手牌与入口预览共用同一顺序。调用方使用已验证的棋阵编号 0～2。</summary>
         public static (PieceKind Primary, PieceKind Guard, PieceKind Ranged) OpeningHand(int formation)
         {
-            return (formation == 0 ? PieceKind.Crossbow : formation == 1 ? PieceKind.MageFire : PieceKind.Priest,
-                PieceKind.Shield, PieceKind.Archer);
+            PieceKind primary = formation == 0 ? PieceKind.Crossbow : formation == 1 ? PieceKind.MageFire : PieceKind.Priest;
+            // 只允许重新排列已经选好的三张牌。入口预览与新局开始共用这次低频判断，续局不重新发牌。
+            return GameRulesPatch.OpeningOrder(formation) switch
+            {
+                1 => (primary, PieceKind.Archer, PieceKind.Shield),
+                2 => (PieceKind.Shield, primary, PieceKind.Archer),
+                3 => (PieceKind.Shield, PieceKind.Archer, primary),
+                4 => (PieceKind.Archer, primary, PieceKind.Shield),
+                5 => (PieceKind.Archer, PieceKind.Shield, primary),
+                _ => (primary, PieceKind.Shield, PieceKind.Archer)
+            };
         }
 
         /// <summary>

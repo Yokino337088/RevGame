@@ -76,6 +76,13 @@ class PatchPublication(unittest.TestCase):
         tools.mkdir(parents=True)
         (tools / "patch_public_key.txt").write_text(self.logic, encoding="ascii")
         (tools / "patch_lan_public_key.txt").write_text(self.lan, encoding="ascii")
+        # 临时工程也必须有与自身两个虚拟规则严格对应的名单，生产代码没有测试绕行开关。
+        allowlist = self.repo / revpatch.ALLOWLIST
+        allowlist.parent.mkdir()
+        entries = [dict(id=name, signature="int(int)", method=name.split(".")[1], file="UI/Mock.cs",
+                        owner="RevGame.Mock", caller="Render", parameters="", reason="隔离发布测试")
+                   for name in ("Endless.Level", "UI.Ratio")]
+        allowlist.write_bytes(groups.encode(dict(schema=1, rules=entries)))
         (self.project / "Assets/Resources").mkdir(parents=True)
         (self.repo / revpatch.RULES).mkdir(parents=True)
         (self.repo / revpatch.BRIDGE).write_text("GeneratedBridge()", encoding="utf-8")
@@ -160,6 +167,23 @@ class PatchPublication(unittest.TestCase):
         third = self.snapshot(self.publish())
         self.assertNotEqual(second["host"], third["host"])
         self.assertIn("新客户端", third["notes"])
+
+    def test_allowlist_is_bound_to_base_and_exact_index(self):
+        """改调用边界即改变宿主；有未授权方法、错签名或缺方法时一律拒绝读回。"""
+        listing = self.repo / revpatch.ALLOWLIST
+        policy = json.loads(listing.read_bytes())
+        before = revpatch.host_id("PC", "a" * 64, "b" * 64)
+        policy["rules"][0]["caller"] = "Open"
+        listing.write_bytes(groups.encode(policy))
+        self.assertNotEqual(before, revpatch.host_id("PC", "a" * 64, "b" * 64))
+        policy["rules"][0]["signature"] = "bool(int)"
+        listing.write_bytes(groups.encode(policy))
+        with self.assertRaisesRegex(ValueError, "REV250"):
+            revpatch.read_build(self.out)
+        policy["rules"] = policy["rules"][1:]
+        listing.write_bytes(groups.encode(policy))
+        with self.assertRaisesRegex(ValueError, "REV250"):
+            revpatch.read_build(self.out)
 
     def test_resource_only_then_restore_signing(self):
         """代码私钥缺失时保留上次联合版本，补回私钥后同样的源树仍能正确补签。"""
@@ -289,6 +313,44 @@ class PatchPublication(unittest.TestCase):
         self.assertEqual((doc["resources"], doc["channel"]), ("", "preview"))
         self.assertEqual(len(list(output.rglob("*.rvp"))), 2)
         self.assertNotIn(self.lan_key.encode(), groups.encode(doc))
+
+
+class PreviewEndpoint(unittest.TestCase):
+    """只在 CI 的本地回环端口检查专用只读服务，不打开工程或连接游戏。"""
+
+    def test_range_and_path_filter(self):
+        """读同一签名对象的全部、末段、越界；拒绝目录、其他平台和任何非清单文件。"""
+        from http.client import HTTPConnection
+        import threading
+        from revpatch_preview import Directory
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "PC/patches" / ("a" * 64 + ".rvp")
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"0123456789")
+            with Directory("127.0.0.1", 0, "PC", Path(temp)) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    def request(relative, headers=None):
+                        """每条请求都释放网络句柄，避免失败后锁住临时目录。"""
+                        connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                        try:
+                            connection.request("GET", relative, headers=headers or {})
+                            response = connection.getresponse()
+                            return response.status, response.read(), response.getheader("Content-Range")
+                        finally:
+                            connection.close()
+
+                    route = "/PC/patches/" + path.name
+                    self.assertEqual(request(route), (200, b"0123456789", None))
+                    self.assertEqual(request(route, {"Range": "bytes=4-"}), (206, b"456789", "bytes 4-9/10"))
+                    self.assertEqual(request(route, {"Range": "bytes=10-"})[0], 416)
+                    for target in ("/", "/PC/../other.pem", route + "?view", "/Android/updates/preview/latest.json"):
+                        self.assertEqual(request(target)[0], 404)
+                finally:
+                    server.shutdown()
+                    thread.join()
 
 
 if __name__ == "__main__":

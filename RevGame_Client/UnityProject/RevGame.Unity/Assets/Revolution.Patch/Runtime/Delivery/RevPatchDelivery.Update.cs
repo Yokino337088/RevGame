@@ -37,7 +37,17 @@ namespace Revolution
                 await RevPatchStore.Background(() =>
                 {
                     document = _trust.Read(envelope, preview, url);
-                    _journal.CheckOrder(document, _trust.Builtin);
+                    // 只有说明文档变动时不会重签资源。首次安装的基线可能比同一份内容的发布时间更新。
+                    // 仅将已验签、完全等同内置、从未接受云端补丁的旧说明视为“无变化”。
+                    // 不移动高水位，不写任何指针；有变化的候选在检查和提交时仍需两次通过批次检查。
+                    bool oldNotice = !preview && IsBuiltin && _journal.generation == 0 &&
+                        document.Release.generation < _current.generation &&
+                        document.Release.codeVersion == _current.codeVersion &&
+                        document.Release.resourceVersion == _current.resourceVersion;
+                    if (!oldNotice)
+                    {
+                        _journal.CheckOrder(document, _trust.Builtin);
+                    }
                 });
                 RevPatchTransfer.CheckCancel(cancel);
                 var target = document.Release;

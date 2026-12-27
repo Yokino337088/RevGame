@@ -375,9 +375,7 @@ namespace RevGame.UI
         /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
-            UnbindUpdates();
-            GameDownloads.Changed -= RefreshDownloads;
-            _cancelDownload = true;
+            DetachDownloads();
             if (_visual != null)
             {
                 _visual.Changed -= DrawVisualState;
@@ -395,9 +393,18 @@ namespace RevGame.UI
             RevServices.Get<GameDisplaySettings>()?.Save();
         }
 
-        /// <summary>外部销毁时兜底断开模型和缓动，随后交给框架归还资源租约。</summary>
+        /// <summary>宿主关闭和外部销毁共用的幂等清理。避免旧回调访问已经销毁的控件。</summary>
+        private void DetachDownloads()
+        {
+            UnbindUpdates();
+            GameDownloads.Changed -= RefreshDownloads;
+            _cancelDownload = true;
+        }
+
+        /// <summary>外部销毁时兜底断开下载、模型和缓动，随后交给框架归还资源租约。</summary>
         protected override void OnDestroy()
         {
+            DetachDownloads();
             if (_visual != null)
             {
                 _visual.Changed -= DrawVisualState;

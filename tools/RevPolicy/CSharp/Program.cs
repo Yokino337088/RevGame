@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Text;
 
 // 输入使用 Git 已选定的旧版和新版文本，检查器不需要 Unity 项目生成的 csproj。
 internal sealed record Request(FileChange[] Files, string[] Bootstraps, string[] RuntimeDirectories,
-    string[] PanelDirectories, string[] InternalTypes);
+    string[] PanelDirectories, string[] InternalTypes, PatchScope? Patches = null);
 
 // RelativePath 以 Assets 为基准。Unchanged 记录 Git 快照间保留的文本行。
 internal sealed record FileChange(string Path, string RelativePath, string Before, string After, LineMatch[] Unchanged);
@@ -45,6 +45,11 @@ internal static class Program
         var request = JsonSerializer.Deserialize<Request>(Console.In.ReadToEnd())
             ?? throw new InvalidOperationException("缺少 C# 检查请求。");
         var diagnostics = new List<Diagnostic>();
+        // 热更资格必须对当次完整方法目录和真实调用点重新判断，不能以旧版本已有违规为由放行。
+        if (request.Patches != null)
+        {
+            diagnostics.AddRange(PatchGuard.Inspect(request.Patches));
+        }
         foreach (FileChange file in request.Files)
         {
             foreach (Finding item in NewFindings(file, request))

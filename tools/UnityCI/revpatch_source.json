@@ -25,9 +25,9 @@
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/RevPatchVerifier.cs": "315807e43f870b4ec330aabc975f14e2dd0551028891581bdfe9956e71d18537",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/RevPatchVerifier.cs.meta": "ea27d35cda7e89b05c941755e90aed5d32468cc5a10986237274e28303d1fa5c",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery.meta": "4ebe653cce7728f67c1a604d958774e3ecf2e8a9c7b4ad250d1da7f1007cf338",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs": "804a3326a7c40c34889448697085ce64d43ad93338516ef0594369a8c963c22c",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs": "9c1a9bd6462ce920a906e2d021103b517cfedf6bccca3b7a07c78354de89f94b",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs.meta": "7876f9856b9fdda566271b3005ca9f07b11c0cf5101d467c7752ed7595580981",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs": "8e68c5302c44fea33ce70ef9b804b7da1dc79ab0eef315f24fddbb044434570d",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs": "b372285c0489846fdff880ad7d03212da07c336eb05acf01ed524a4e4e456316",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs.meta": "5392699b3b3eeaa8cfcbaef4093f92a4edbd9f0e703e66f989223af5f637ba47",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDeliveryConfig.cs": "cab7c19af931d70e2b2a8838d65eb6070e1bd82a165162ae4fdc7bd0c166c7e2",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDeliveryConfig.cs.meta": "c777edcfd383995e0a6bd2276620a3e0cff5db5180a2c0020905f99caf55cbfe",
@@ -62,5 +62,5 @@
     "tools/Revolution.PatchCompiler/TemplateWriter.cs": "db638d58a284a47d9ca6621035cfffdf1262685ce903d1378bf03b9eefee17f9",
     "tools/Revolution.PatchCompiler/global.json": "1fdeb1b73953b98c28deda19adc5fea29f21712fe925ec208457eff1c093b107"
   },
-  "source": "a18e6e3ffc38bdcb1a6a5af6bcadef2aff15ebc3"
+  "source": "f97fd9af77dd2575c2f64b0822607608933296c8"
 }

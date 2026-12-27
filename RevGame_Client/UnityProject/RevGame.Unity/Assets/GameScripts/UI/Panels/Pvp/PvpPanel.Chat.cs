@@ -1,4 +1,3 @@
-using RevGame.Patches;
 using System.Collections.Generic;
 using DG.Tweening;
 using RevGame.UI;
@@ -343,8 +342,7 @@ namespace RevGame.Pvp
                 var line = lines[i];
                 Show(row.Bubble.gameObject, true);
                 Set(row.Body, ChatDisplayText(line.Body));
-                // 仅按本机的实际字宽布局；聊天内容和联机协议始终保持原样。
-                float width = Mathf.Clamp(GameRulesPatch.BubbleWidth(row.Body.preferredWidth, line.Mine), 118, 454);
+                float width = Mathf.Clamp(row.Body.preferredWidth + 46, 118, 454);
                 row.Body.rectTransform.sizeDelta = new Vector2(width - 40, 56);
                 float height = Mathf.Max(65, row.Body.preferredHeight + 26);
                 row.Body.rectTransform.sizeDelta = new Vector2(width - 40, height - 12);

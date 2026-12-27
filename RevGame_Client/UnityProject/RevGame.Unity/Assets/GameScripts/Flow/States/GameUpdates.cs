@@ -42,6 +42,10 @@ namespace RevGame.Flow
         public bool Enabled => _delivery != null;
         /// <summary>从接单到 finally 释放保持独占，禁止把本次网络请求带入一场战斗。</summary>
         public bool Busy { get; private set; }
+        /// <summary>每次重新检查、下载或安排版本操作都改变序号，用来拒绝旧弹窗确认新方案。</summary>
+        public int OperationId { get; private set; }
+        /// <summary>只有本机签发并在安全点主动启用的即时预览需要玩家确认，不随第一次返回大厅自动保留。</summary>
+        public bool LiveTrial { get; private set; }
         /// <summary>有整版等待重启，玩家仍可取消这次更新。</summary>
         public bool Pending => _delivery?.Pending == true;
         /// <summary>只有上一个版本仍有有效引用时才提供回退按钮。</summary>
@@ -98,6 +102,12 @@ namespace RevGame.Flow
                     Origin + "{commit}/" + platform + "/patches/", () => _disposed);
                 _installed = _delivery?.Current;
                 _baseline = _delivery?.Builtin;
+                // 若上次下载完成时被退出，启动接手的局域网版本也不能自动转为永久版本。
+                LiveTrial = _delivery?.IsPreviewTrial == true;
+                if (LiveTrial)
+                {
+                    _message = "本次是局域网试用版本。确认后保留，未确认退出将回退。";
+                }
                 if (_delivery != null && !string.IsNullOrEmpty(_delivery.LastError))
                 {
                     _message = _delivery.LastError;
@@ -120,7 +130,7 @@ namespace RevGame.Flow
         /// <summary>只有首次可用菜单成功交付后才结束启动试用，失败保留中断记录供下次恢复。</summary>
         internal void ConfirmMenu()
         {
-            if (_disposed || _delivery?.IsTrial != true || !_owner.MenuReady)
+            if (_disposed || LiveTrial || _delivery?.IsTrial != true || _owner.Screen != GameScreen.Home || !_owner.MenuReady)
             {
                 return;
             }
@@ -138,6 +148,21 @@ namespace RevGame.Flow
             Changed?.Invoke();
         }
 
+        /// <summary>由玩家明确确认刚刚看到的即时预览。保存失败仍留在试用状态，可以再次确认。</summary>
+        public string ConfirmPreview()
+        {
+            if (!LiveTrial || !Available())
+            {
+                return "请在空闲大厅确认本次预览。";
+            }
+            ++OperationId;
+            LiveTrial = false;
+            ConfirmMenu();
+            LiveTrial = _delivery.IsTrial;
+            Changed?.Invoke();
+            return Status();
+        }
+
         /// <summary>设置弹层本身也会阻塞一般操作，因此单独核对大厅、场景、剧情和另一个下载任务。</summary>
         private bool Ready => !_disposed && _owner.Screen == GameScreen.Home && !_owner.IsTransitioning &&
             _owner.MenuReady && !_owner.IsStoryPlaying && !_owner.IsGalPlaying;
@@ -151,18 +176,22 @@ namespace RevGame.Flow
         /// <summary>只有主动点击或 GM 请求才会获取 GitHub 指针。再次检查会废弃旧方案。</summary>
         public string Check()
         {
-            return Begin(false, null);
+            return Begin(false);
         }
 
         /// <summary>下载仅能消费本次检查保存的原对象。下载后的提示明确需要重启。</summary>
         public string Download()
         {
-            return Begin(true, null);
+            return Begin(true);
         }
 
         /// <summary>先检查资格再同步占用本轮操作，接单和完成通过不同状态呈现。</summary>
-        private string Begin(bool download, string preview)
+        private string Begin(bool download)
         {
+            if (LiveTrial)
+            {
+                return "请先确认预览，或重新打开游戏放弃预览。";
+            }
             if (!Available() || Pending || _delivery.IsTrial)
             {
                 return Refuse();
@@ -171,6 +200,7 @@ namespace RevGame.Flow
             {
                 return "请先检查更新并核对下载量。";
             }
+            ++OperationId;
             Busy = true;
             _cancel = false;
             _lastPercent = -1;
@@ -179,13 +209,13 @@ namespace RevGame.Flow
                 _plan = null;
             }
             _message = download ? "正在准备下载…" : "正在检查游戏逻辑和资源…";
-            ExecuteAsync(download, preview).Forget();
+            ExecuteAsync(download).Forget();
             Changed?.Invoke();
             return Status();
         }
 
         /// <summary>持有方案、取消信号与进度直到下载器退出。任何非成功结果都不发布待启用指针。</summary>
-        private async RevTask ExecuteAsync(bool download, string preview)
+        private async RevTask ExecuteAsync(bool download)
         {
             try
             {
@@ -197,7 +227,7 @@ namespace RevGame.Flow
                 }
                 else
                 {
-                    var plan = preview == null ? await _delivery.CheckAsync(Stop) : await _delivery.CheckPreviewAsync(preview, Stop);
+                    var plan = await _delivery.CheckAsync(Stop);
                     if (Stop())
                     {
                         throw new OperationCanceledException();
@@ -279,6 +309,7 @@ namespace RevGame.Flow
             }
             try
             {
+                ++OperationId;
                 change();
                 _plan = null;
                 _message = success;
@@ -324,7 +355,7 @@ namespace RevGame.Flow
         /// <summary>显示清单中实际方法数和更新状态，异步 GM 通过该入口读回最终结果。</summary>
         public string Status()
         {
-            return $"enabled={Enabled} busy={Busy} pending={Pending} trial={_delivery?.IsTrial == true} canDownload={CanDownload} " +
+            return $"enabled={Enabled} operation={OperationId} livePreview={LiveTrial} busy={Busy} pending={Pending} trial={_delivery?.IsTrial == true} canDownload={CanDownload} " +
                 $"客户端={Host} 逻辑={Logic} 资源={Resources} {Sizes} {Message}";
         }
 

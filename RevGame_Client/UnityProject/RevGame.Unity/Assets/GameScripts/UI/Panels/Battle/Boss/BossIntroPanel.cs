@@ -1,4 +1,3 @@
-using RevGame.Patches;
 using DG.Tweening;
 using RevGame.Core;
 using Revolution;
@@ -36,28 +35,22 @@ namespace RevGame.UI
             _headline.text = "第 " + Data.Chapter + " 章 · BOSS 已出现！";
             _subtitle.text = "强敌降临 · 布阵迎战";
         }
-        /// <summary>入场时一次性读取表现规则，保留玩家的震动开关、设备保护和原有的完成通知。</summary>
+        /// <summary>开始打开转场，在转场准备完成时通知面板框架。</summary>
         protected override void PlayOpenTransition(System.Action onDone)
         {
             _banner.localScale = Vector3.one * .4f;
-            const bool victory = false;
-            float scale = Mathf.Clamp(GameRulesPatch.IntroScale(victory), .5f, 1.5f);
-            float approach = Mathf.Clamp(GameRulesPatch.BannerSeconds(victory, 0), .05f, 2f);
-            float pause = Mathf.Clamp(GameRulesPatch.BannerSeconds(victory, 1), .05f, 2f);
-            float settle = Mathf.Clamp(GameRulesPatch.BannerSeconds(victory, 2), .05f, 2f);
             _animation = DOTween.Sequence().SetUpdate(true)
-                .Append(_banner.DOScale(scale, approach).SetEase(Ease.OutBack));
-            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake)
-                && Data != null && GameRulesPatch.BannerShake(victory, Data.Chapter))
+                .Append(_banner.DOScale(1.12f, .3f).SetEase(Ease.OutBack));
+            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
             {
-                _animation.Append(_banner.DOShakeAnchorPos(pause, new Vector2(18, 8), 14, 80, false, true));
+                _animation.Append(_banner.DOShakeAnchorPos(.25f, new Vector2(18, 8), 14, 80, false, true));
             }
             else
             {
-                _animation.AppendInterval(pause);
+                _animation.AppendInterval(.25f);
             }
             _animation
-                .Append(_banner.DOScale(1f, settle)).OnComplete(() => { _animation = null; onDone(); });
+                .Append(_banner.DOScale(1, .18f)).OnComplete(() => { _animation = null; onDone(); });
         }
         /// <summary>0～1由入场序列传入。文字每秒约两次轻闪，黑底保持半透明，缩放让提示更有冲击。</summary>
         public void SetFlashProgress(float progress)

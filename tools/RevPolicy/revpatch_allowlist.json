@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "rules": [
+    {
+      "id": "Menu.Recommend",
+      "signature": "bool(int,int,bool,bool,bool)",
+      "method": "Recommend",
+      "file": "UI/Panels/Lobby/LevelSelectPanel.cs",
+      "owner": "RevGame.UI.LevelSelectPanel",
+      "caller": "RenderChapters",
+      "parameters": "StoryBook,int,int,int",
+      "reason": "大厅选章页在打开或刷新时计算推荐章节。"
+    },
+    {
+      "id": "Campaign.Outnumbered",
+      "signature": "bool(int,int,int)",
+      "method": "Outnumbered",
+      "file": "Services/Battle/Progression/BattleService.Progression.cs",
+      "owner": "RevGame.Services.BattleService",
+      "caller": "BuildRewards",
+      "parameters": "",
+      "reason": "仅在章节结算构建奖励选项时判断人数条件。"
+    },
+    {
+      "id": "Campaign.OfferEyeStone",
+      "signature": "bool(int,int,bool)",
+      "method": "OfferEyeStone",
+      "file": "Services/Battle/Progression/BattleService.Progression.cs",
+      "owner": "RevGame.Services.BattleService",
+      "caller": "BuildRewards",
+      "parameters": "",
+      "reason": "仅在章节结算判断已解锁的眼位石是否进入候选池。"
+    },
+    {
+      "id": "Endless.OpeningOrder",
+      "signature": "int(int)",
+      "method": "OpeningOrder",
+      "file": "Services/Endless/EndlessService.cs",
+      "owner": "RevGame.Endless.EndlessService",
+      "caller": "OpeningHand",
+      "parameters": "int",
+      "reason": "仅生成无尽开局手牌顺序，局内刷新和战斗步进保持原生执行。"
+    },
+    {
+      "id": "Story.ChapterIntro",
+      "signature": "bool(int,int,bool)",
+      "method": "ChapterIntro",
+      "file": "Flow/States/GameFlow.Story.cs",
+      "owner": "RevGame.Flow.GameFlow",
+      "caller": "ShouldPlayCampaignChapterStory",
+      "parameters": "int,int",
+      "reason": "章前对白，原生资格优先。"
+    }
+  ]
+}
