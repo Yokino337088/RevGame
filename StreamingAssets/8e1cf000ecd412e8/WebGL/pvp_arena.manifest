@@ -1,0 +1,49 @@
+ManifestFileVersion: 0
+CRC: 2604434451
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: ae8d25f34d6d9c6947971b42005a10a4
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: e22bb644f6d17c755039684c9be8c752
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: ae8d25f34d6d9c6947971b42005a10a4
+HashAppended: 0
+ClassTypes:
+- Class: 1
+  Script: {instanceID: 0}
+- Class: 4
+  Script: {instanceID: 0}
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 23
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 33
+  Script: {instanceID: 0}
+- Class: 43
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 114
+  Script: {fileID: 11500000, guid: 302eeeefa74255840bc9dd4821767555, type: 3}
+- Class: 115
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/Material/Pvp/Board/PvpInkBoard.png
+- Assets/GameRes/Material/Pvp/Board/PvpTemple.mat
+- Assets/GameRes/Material/Pvp/Board/PvpIvoryBoard.mat
+- Assets/GameShader/Pvp/PvpGoBoard.shader
+- Assets/GameShader/Pvp/PvpArenaBackdrop.shader
+- Assets/GameRes/Material/Pvp/Board/PvpInkLandscape.png
+- Assets/GameRes/Pvp/PvpBoardView.prefab
+- Assets/GameRes/Material/Pvp/Board/JingYuPair.png
+Dependencies:
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/atlas_boardstatus
+- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/background_temple_shared
