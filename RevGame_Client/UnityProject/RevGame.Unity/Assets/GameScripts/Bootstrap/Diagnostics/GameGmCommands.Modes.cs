@@ -158,14 +158,12 @@ namespace RevGame.Bootstrap
             RegisterCommand("围棋对战/局域网", "打开局域网发现页面，等待页面交付后可以搜索设备", _ => OpenPvpMode("Lan"));
             RegisterCommand("围棋对战/服务器", "打开服务器连接页面，等待页面交付后可以填写地址", _ => OpenPvpMode("Server"));
             RegisterAction("围棋对战/状态", "查看当前页面、对局阶段、联机状态、棋谱序号和指纹", "pvp.state");
-            RegisterCommand("围棋对战/搜索设备", "在局域网页使用指定昵称开始主动搜索", args =>
-            {
-                if (!RevUI.IsOpen<PvpLanPanel>())
-                {
-                    throw new RevGMUsageException("请先打开局域网页，等待过场结束。");
-                }
-                return InvokeTestAction("pvp.lan", new Dictionary<string, object> { ["nickname"] = args.Str(0, "棋友") });
-            }, RevGMArg.Str("昵称", "棋友"));
+            RegisterCommand("围棋对战/搜索设备", "重新搜索并切回普通围棋邀请", args =>
+                SearchLanDevices(args.Str(0, "棋友"), false), RevGMArg.Str("昵称", "棋友"));
+            RegisterCommand("围棋对战/决斗模式邀请", "按昵称重新搜索，再用邀请设备发出决斗邀请", args =>
+                SearchLanDevices(args.Str(0, "棋友"), true), RevGMArg.Str("昵称", "棋友"));
+            RegisterAction("围棋对战/决斗邀请回归", "用隔离双端验证重搜、拒绝重邀和无棋盘开局", "pvp.lan-duel-begin");
+            RegisterAction("围棋对战/决斗邀请回归状态", "核对双端决斗指纹、完成和清理状态", "pvp.lan-game-state");
             RegisterCommand("围棋对战/临时接收邀请", "从空闲局域网页开启本次接收，用状态查看桥接是否就绪", args =>
                 InvokeTestAction("pvp.lan-listen", new Dictionary<string, object> { ["nickname"] = args.Str(0, "棋友") }),
                 RevGMArg.Str("昵称", "棋友"));
@@ -340,7 +338,17 @@ namespace RevGame.Bootstrap
             return lan.Peers;
         }
 
-        /// <summary>设备名字便于人工辨认，完整 ID 供精确邀请使用。</summary>
+        /// <summary>两个搜索指令都要求局域网页已打开，只刷新设备，不代替玩家选人。</summary>
+        private static string SearchLanDevices(string nickname, bool duel)
+        {
+            if (!RevUI.IsOpen<PvpLanPanel>())
+            {
+                throw new RevGMUsageException("请先打开局域网页，等待过场结束。");
+            }
+            return InvokeTestAction(duel ? "pvp.lan-duel" : "pvp.lan", new Dictionary<string, object> { ["nickname"] = nickname });
+        }
+
+        /// <summary>设备名字便于人工辨认，完整 ID 供精确邀请使用。决斗模式标出需要升级的同网端。</summary>
         private static string ListLanDevices()
         {
             IReadOnlyList<LanPeerInfo> peers = ReadLanDevices();
@@ -349,11 +357,13 @@ namespace RevGame.Bootstrap
                 return "暂时没有找到同网设备。";
             }
             var lines = new System.Text.StringBuilder();
+            bool duel = RevServices.GetRequired<PvpService>().Lan.SearchDuel;
             for (int i = 0; i < peers.Count; i++)
             {
                 LanPeerInfo peer = peers[i];
                 lines.Append(i + 1).Append("  ").Append(peer.Name).Append("  ·  ").Append(peer.DeviceModel)
-                    .Append(peer.Busy ? "  ·  忙碌" : "  ·  可邀请").AppendLine().AppendLine(peer.Id);
+                    .Append(peer.Busy ? "  ·  忙碌" : duel && !peer.SupportsDuelInvitation ? "  ·  需升级" :
+                        duel ? "  ·  可邀请决斗" : "  ·  可邀请围棋").AppendLine().AppendLine(peer.Id);
             }
             return lines.ToString();
         }

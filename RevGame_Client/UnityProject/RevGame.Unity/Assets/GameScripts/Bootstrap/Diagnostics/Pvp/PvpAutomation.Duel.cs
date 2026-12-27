@@ -220,6 +220,10 @@ namespace RevGame.Pvp
                     ["castMask"] = view != null ? view.Effects.CastMaskForCheck : 0,
                     ["soundMask"] = view != null ? view.Effects.SoundMaskForCheck : 0,
                     ["impactCount"] = view != null ? view.Effects.ImpactsForCheck : 0,
+                    ["contactActions"] = view != null ? view.ContactActionsForCheck : 0,
+                    ["contactHoldMs"] = view != null ? view.ContactHoldMsForCheck : 0,
+                    ["contactMask"] = view != null ? view.Effects.ContactMaskForCheck : 0,
+                    ["layeredHits"] = view != null ? view.Effects.LayeredHitsForCheck : 0,
                     ["firstIdleAnimated"] = view != null && view.FirstAnimator.IdleSpriteMotion,
                     ["sawPredictedJump"] = view != null && view.SawPredictedJumpForCheck,
                     ["sawConfirmedJump"] = view != null && view.SawConfirmedJumpForCheck,
@@ -249,7 +253,7 @@ namespace RevGame.Pvp
             return Result(true, "");
         }
 
-        // 通过射线和原生命中计数等待每一段。结束或失败都松开指针，避免下一局继承按住状态。
+        /// <summary>通过射线触发六段连招，分别核对确认命中、画面爆点和受击反应。退出时释放摇杆。</summary>
         private static async RevTask RunArcadeCheck(PvpDuelView view, bool prepare)
         {
             PvpService service = Service;
@@ -298,7 +302,8 @@ namespace RevGame.Pvp
                     }
                 }
                 await WaitForDuelControl(id, () => view.Effects.ImpactsForCheck >= 6 &&
-                    view.Effects.CastMaskForCheck == 63, "六种起手与命中特效");
+                    view.Effects.CastMaskForCheck == 63 && view.ContactActionsForCheck == 63 &&
+                    view.Effects.ContactMaskForCheck == 63, "六种起手、确认命中与接触爆点");
                 if (!_arcadeDetonated || service.DuelSnapshot.SecondHealth != DuelConfig.Health - 97 - DuelConfig.RavenBonus)
                 {
                     throw new InvalidOperationException("实战目标的终段血量与六次封帧命中不一致。");

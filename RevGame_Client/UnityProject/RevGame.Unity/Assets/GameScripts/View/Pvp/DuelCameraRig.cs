@@ -1,4 +1,6 @@
 using RevGame.Pvp.Duel;
+using RevGame.Services;
+using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,10 +32,14 @@ namespace RevGame.View
         private Sprite _backdropSprite;
         /// <summary>保存缩放比例，供围棋棋盘表现读取；保存一半视图，供围棋棋盘表现读取；保存滚动限制，供围棋棋盘表现读取。</summary>
         private float _scale, _halfView, _scrollLimit;
-        // 单次权威命中的表现冲击。普通攻击和大招的振幅不同，HUD 不跟随摇动。
-        private const float ImpactSeconds = .19f;
-        /// <summary>保存冲击存续时长，供围棋棋盘表现读取；保存冲击 Force，供围棋棋盘表现读取。</summary>
-        private float _impactAge = ImpactSeconds, _impactForce;
+        /// <summary>本次冲击起点，非缩放秒。直接按时间采样，掉帧时不延长震屏。</summary>
+        private float _impactStart;
+        /// <summary>根据招式确定的衰减时长，零表示无震动。</summary>
+        private float _impactSeconds;
+        /// <summary>峰值振幅，单位为设计像素，小于背景预留的二十像素。</summary>
+        private float _impactForce;
+        /// <summary>出招者朝向。同强度互击为零，仅保留纵向冲击。</summary>
+        private int _impactFacing;
         // 第一次采样直接取开局位置，避免从编辑器构图突然划过场地。
         private bool _initialized;
         // 两席上一次碰到的边界，0 为场内；持续顶住时不会每帧触发。
@@ -81,14 +87,17 @@ namespace RevGame.View
             return x <= -DuelConfig.ArenaExtent ? -1 : x >= DuelConfig.ArenaExtent ? 1 : 0;
         }
 
-        /// <summary>一次命中重启短促衰减，同帧互击由调用方先取较大振幅。</summary>
-        internal void Kick(float pixels)
+        /// <summary>由确认命中触发，轻击短收，重击多留一段衰减。传零或关闭震动时当场取消。</summary>
+        internal void Kick(float pixels, int facing)
         {
             _impactForce = pixels;
-            _impactAge = 0;
+            _impactFacing = facing;
+            _impactStart = Time.unscaledTime;
+            _impactSeconds = pixels > 0 && GameDisplaySettings.Budget.Enabled(RevVisualMute.Shake)
+                ? .081f + pixels * .008f : 0;
         }
 
-        /// <summary>以两席横坐标构图。角色跳跃由舞台内坐标表现，镜头高度保持贴地。</summary>
+        /// <summary>以两席确认坐标构图，方向冲击只叠加在舞台，HUD、触屏坐标和相机跟随速度保持独立。</summary>
         public void Paint(float blackX, float whiteX, float seconds)
         {
             Vector2 viewport = Fighters.rect.size;
@@ -120,15 +129,22 @@ namespace RevGame.View
             float maxCenter = Mathf.Min(_scrollLimit, left - bodyMargin + _halfView);
             desiredCenter = Mathf.Clamp(desiredCenter, minCenter, maxCenter);
             _center = Mathf.Clamp(Mathf.SmoothDamp(_center, desiredCenter, ref _centerSpeed, .35f, 580, dt), minCenter, maxCenter);
-            float shake = 0;
-            if (_impactAge < ImpactSeconds)
+            Vector2 position = new Vector2(-_center * _scale, _stageY);
+            if (_impactSeconds > 0)
             {
-                float phase = _impactAge / ImpactSeconds;
-                float decay = 1 - phase;
-                shake = Mathf.Cos(phase * Mathf.PI * 4) * decay * decay * _impactForce;
-                _impactAge += seconds;
+                float phase = (Time.unscaledTime - _impactStart) / _impactSeconds;
+                if (phase >= 1 || !GameDisplaySettings.Budget.Enabled(RevVisualMute.Shake))
+                {
+                    _impactSeconds = 0;
+                }
+                else
+                {
+                    // 先沿发力方向推，随后反弹并衰减。互击不让镜头偏向某一席。
+                    float pulse = Mathf.Cos(phase * Mathf.PI * 3) * (1 - phase) * (1 - phase) * _impactForce;
+                    position.x += pulse * _impactFacing;
+                    position.y -= pulse * (_impactFacing == 0 ? .7f : .32f);
+                }
             }
-            var position = new Vector2(-_center * _scale + shake, _stageY - shake * .24f);
             if (Fighters.anchoredPosition != position)
             {
                 Fighters.anchoredPosition = position;

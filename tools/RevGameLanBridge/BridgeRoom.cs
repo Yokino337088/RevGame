@@ -39,6 +39,8 @@ internal sealed class BridgeRoom
         internal bool Searching;
         /// <summary>当前是否在处理另一场直连或邀请。</summary>
         internal bool Busy;
+        /// <summary>只有明确声明支持决斗的双方可以使用独立决斗邀请，旧版默认只能约棋。</summary>
+        internal bool SupportsDuelInvitation;
         /// <summary>同一份配对记录由双方共享，接受后允许发送握手与对局数据。</summary>
         internal Pair? Match;
         /// <summary>每条连接最多积压 64 条消息，超出时关闭慢连接以免丢失顺序。</summary>
@@ -54,8 +56,8 @@ internal sealed class BridgeRoom
         }
     }
 
-    /// <summary>一条有效邀请的双方与凭据绑定在一起，只有受邀方能接受。</summary>
-    private sealed record Pair(Member Host, Member Guest, string Ticket)
+    /// <summary>一条有效邀请将双方、票据、玩法绑定在一起，重发不得更换玩法，只有受邀方能接受。</summary>
+    private sealed record Pair(Member Host, Member Guest, string Ticket, string InvitationKind)
     {
         /// <summary>从等待玩家确认到两端完成原有票据握手，状态只能按顺序前进。</summary>
         internal PairStage Stage;
@@ -197,15 +199,20 @@ internal sealed class BridgeRoom
             return true;
         }
         Pair? pair = source.Match;
-        if (kind == "invite" && pair == null)
+        if ((kind == "invite" || kind == "duel-invite") && pair == null)
         {
+            if (kind == "duel-invite" && (!source.SupportsDuelInvitation || !peer.SupportsDuelInvitation))
+            {
+                source.Post(Control("decline", peer, source, ticket));
+                return true;
+            }
             if (!source.Searching || peer.Busy || peer.Match != null)
             {
                 source.Post(Control("busy", peer, source, ticket));
                 return true;
             }
             peer.Post(source.Card);
-            pair = new Pair(source, peer, ticket);
+            pair = new Pair(source, peer, ticket, kind);
             source.Match = peer.Match = pair;
         }
         if (pair == null || peer.Match != pair || pair.Ticket != ticket)
@@ -215,7 +222,7 @@ internal sealed class BridgeRoom
 
         switch (kind)
         {
-            case "invite" when source == pair.Host && pair.Stage == PairStage.Invited:
+            case "invite" or "duel-invite" when source == pair.Host && pair.Stage == PairStage.Invited && pair.InvitationKind == kind:
                 break;
             case "accept" when source == pair.Guest && pair.Stage == PairStage.Invited:
                 pair.Stage = PairStage.Accepted;
@@ -242,7 +249,7 @@ internal sealed class BridgeRoom
         return true;
     }
 
-    /// <summary>把用户选择的昵称和搜索状态登记为名片。刷新只发送给异类终端，双空闲时不互相推送。</summary>
+    /// <summary>把昵称、搜索状态及决斗能力登记为名片。刷新只发送给异类终端，双空闲时不互相推送。</summary>
     private bool Register(Member source, string id, JsonElement packet)
     {
         string nickname = Text(packet, "name");
@@ -260,9 +267,11 @@ internal sealed class BridgeRoom
         }
         source.Searching = packet.TryGetProperty("announceOnly", out var passive) && passive.ValueKind == JsonValueKind.False;
         source.Busy = packet.TryGetProperty("busy", out var busy) && busy.ValueKind == JsonValueKind.True;
+        source.SupportsDuelInvitation = packet.TryGetProperty("supportsDuelInvitation", out var duel) && duel.ValueKind == JsonValueKind.True;
         source.Card = JsonSerializer.SerializeToUtf8Bytes(new
         {
             version = 1, kind = "peer", id, name = nickname, busy = source.Busy || source.Match != null,
+            supportsDuelInvitation = source.SupportsDuelInvitation,
             deviceName = source.Browser ? "网页版" : "客户端",
             deviceModel = source.Browser ? "WebGL" : Text(packet, "deviceModel") == "Android" ? "Android" : "Windows"
         });

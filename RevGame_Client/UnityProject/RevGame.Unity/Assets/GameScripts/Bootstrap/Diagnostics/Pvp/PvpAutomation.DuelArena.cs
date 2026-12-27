@@ -48,7 +48,7 @@ namespace RevGame.Pvp
             return Result(true, "");
         }
 
-        // 一条玩家链依次点击三个普攻、摇杆顶住结界和技能。以权威帧与实际 Sprite、Shader 共同验收。
+        /// <summary>三段空挥不得触发确认命中反馈。随后用结界和技能检查实际贴图、材质及局部爆点。</summary>
         private static async RevTask RunDuelArenaCheck(PvpService service, PvpDuelView view, DuelHudPanel hud, bool pausedBefore)
         {
             string id = service.DuelId;
@@ -80,7 +80,8 @@ namespace RevGame.Pvp
                 }
                 await WaitForDuelControl(id, () => service.DuelSnapshot.FirstAction == 0, "三段完整恢复");
                 if (service.DuelSnapshot.SecondHealth != initial.SecondHealth || view.Effects.ImpactsForCheck != 0 ||
-                    service.DuelSnapshot.FirstCombo != 0)
+                    service.DuelSnapshot.FirstCombo != 0 || view.ContactActionsForCheck != 0 ||
+                    view.Effects.ContactMaskForCheck != 0 || view.Effects.LayeredHitsForCheck != 0)
                 {
                     throw new InvalidOperationException("空挥三段改变了对手血量或真实命中数。");
                 }
@@ -119,6 +120,9 @@ namespace RevGame.Pvp
                 _duelArenaResult["particles"] = view.Effects.SpawnedParticlesForCheck;
                 _duelArenaResult["impactFrameMask"] = view.Effects.ImpactFrameMaskForCheck;
                 _duelArenaResult["impactSoundMask"] = view.Effects.ImpactSoundMaskForCheck;
+                _duelArenaResult["contactMask"] = view.Effects.ContactMaskForCheck;
+                _duelArenaResult["contactHoldMs"] = view.ContactHoldMsForCheck;
+                _duelArenaResult["layeredHits"] = view.Effects.LayeredHitsForCheck;
                 _duelArenaResult["stableStageDepth"] = view.CameraRig.Fighters.anchoredPosition3D.z == 0 &&
                     view.CameraRig.Fighters.localScale == stageScale;
                 _duelArenaResult["arenaShader"] = view.CameraRig.Backdrop.material.shader.name;

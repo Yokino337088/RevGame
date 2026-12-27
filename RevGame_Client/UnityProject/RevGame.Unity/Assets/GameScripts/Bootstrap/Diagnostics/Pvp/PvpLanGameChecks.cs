@@ -24,6 +24,10 @@ namespace RevGame.Pvp
         private readonly bool _analysis;
         // 是否运行本次决斗分支；旧围棋回归仍使用原路径。
         private readonly bool _duel;
+        /// <summary>独立决斗用例从局域网邀请直接选角，整个过程中不能创建九路棋局。</summary>
+        private readonly bool _directInvite;
+        /// <summary>只拒绝首次决斗邀请，第二次由同一设备正式接受。</summary>
+        private bool _declinedOnce;
         // 通过白方真实 UTP 连接验证空棋盘测试入口，不伪造局面或权威回包。
         private readonly bool _duelTestEntry;
         // 对账验收延长决斗到真实终局。错误样本测试只改白方发出的对账值，原生命令和快照均不变。
@@ -100,14 +104,15 @@ namespace RevGame.Pvp
             return !_disposed && _visibleHost == service && service.DuelId.Length != 0;
         }
 
-        // 创建隔离 UTP 夹具，duel 模式验证从棋局到原生封帧。
-        public PvpLanGameChecks(PvpConfig config, bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, PvpService visibleHost = null, bool manualPreparation = false)
+        /// <summary>创建隔离双端。普通决斗走棋局挑战，独立邀请先切换两次玩法验证列表重置。</summary>
+        public PvpLanGameChecks(PvpConfig config, bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, PvpService visibleHost = null, bool manualPreparation = false, bool directInvite = false)
         {
             _config = config;
             _agents = agents;
             _longGame = longGame;
             _analysis = analysis;
-            _duel = duel;
+            _directInvite = directInvite;
+            _duel = duel || directInvite;
             _duelTestEntry = duelTestEntry;
             _duelHashAudit = duelHashAudit;
             _duelHashMismatch = duelHashMismatch;
@@ -174,7 +179,7 @@ namespace RevGame.Pvp
             };
         }
 
-        /// <summary>启动当前诊断用例，并通过输出参数带回本次判断所需的结果。</summary>
+        /// <summary>只绑定回环设备。直接邀请先跑搜索切换，再复用双方原生决斗就绪和封帧检查。</summary>
         public bool Start(out string reason)
         {
             if (_disposed || _host != null || _config == null)
@@ -193,8 +198,9 @@ namespace RevGame.Pvp
                 }
                 _guest.Begin(_config);
                 // 两端都在本机，固定使用回环地址，避免并行广播改变测试夹具的端点选择。
-                _host.StartLan("业务验收黑方", loopbackOnly: true);
+                _host.StartLan("业务验收黑方", loopbackOnly: true, duel: _directInvite);
                 _guest.StartLan("业务验收白方", loopbackOnly: true, listenOnly: true);
+                _step = _directInvite ? -2 : 0;
                 if (_analysis)
                 {
                     PvpAgentChecks.InstallAnalysis(_host, false);
@@ -247,13 +253,41 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>每个变更动作只在进入下一步前执行一次；等待只读状态，不能因超时重放同一手棋。</summary>
+        /// <summary>等待时不重放操作。独立决斗先检查重搜和拒绝重邀，随后跳过建盘与挑战步骤。</summary>
         private void Advance()
         {
+            if (_directInvite && (_host.Core != null || _guest.Core != null))
+            {
+                Fail("决斗邀请错误地建立了围棋对局");
+                return;
+            }
             switch (_step)
             {
+                case -2:
+                case -1:
+                    if (!HasPeer(_host.Lan, _guest.Lan.LocalId))
+                    {
+                        return;
+                    }
+                    // 确认列表非空后再按另一种搜索，避免用初次打开的空列表冒充刷新成功。
+                    bool duel = _step == -1;
+                    if (duel)
+                    {
+                        _host.StartLanDuel("业务验收黑方");
+                    }
+                    else
+                    {
+                        _host.StartLan("业务验收黑方");
+                    }
+                    if (Check(_host.Lan.IsSearching && _host.Lan.SearchDuel == duel && _host.Lan.Peers.Count == 0,
+                        "切换邀请类型必须重新搜索并清空旧列表"))
+                    {
+                        Next(duel ? "等待决斗对手重新出现" : "等待普通围棋搜索结果");
+                    }
+                    return;
                 case 0:
-                    if (!HasPeer(_host.Lan, _guest.Lan.LocalId) || !HasPeer(_guest.Lan, _host.Lan.LocalId))
+                    if (_host.Lan.PendingOutgoingInvitation || !HasPeer(_host.Lan, _guest.Lan.LocalId, requireIdle: true) ||
+                        !HasPeer(_guest.Lan, _host.Lan.LocalId))
                     {
                         return;
                     }
@@ -269,6 +303,21 @@ namespace RevGame.Pvp
                     {
                         return;
                     }
+                    if (!Check(_guest.Lan.IncomingInvitation.DuelInvitation == _directInvite,
+                        "来邀玩法与发出时选择的玩法不一致"))
+                    {
+                        return;
+                    }
+                    if (_directInvite && !_declinedOnce)
+                    {
+                        if (Check(_guest.ReplyInvitation(false) && _guest.Lan.IncomingInvitation == null, "拒绝后未清除原邀请"))
+                        {
+                            _declinedOnce = true;
+                            _step = 0;
+                            Detail = "等待邀请方收到拒绝后重新邀请";
+                        }
+                        return;
+                    }
                     if (!Check(_guest.ReplyInvitation(true), _guest.Status))
                     {
                         return;
@@ -276,6 +325,17 @@ namespace RevGame.Pvp
                     Next("等待双方协议版本和规则握手完成");
                     break;
                 case 2:
+                    if (_directInvite)
+                    {
+                        if (_host.Connected && _guest.Connected &&
+                            Check(_host.MySide == GoSide.Black && _guest.MySide == GoSide.White &&
+                                _host.Lan.DuelInvitation && _guest.Lan.DuelInvitation, "直达决斗的席位或邀请类型错误"))
+                        {
+                            _step = 31;
+                            Detail = "等待决斗邀请双方进入同一选角流程";
+                        }
+                        return;
+                    }
                     if (!_host.Connected || !_guest.Connected || _host.Core == null || _guest.Core == null)
                     {
                         return;
@@ -427,7 +487,8 @@ namespace RevGame.Pvp
                     {
                         Passed = true;
                         Complete = true;
-                        Detail = (_duelTestEntry ? "P2P UTP 空棋盘白方测试入口与封帧通过，棋步=0 帧=" : "P2P UTP 封帧验证通过，帧=") +
+                        Detail = (_directInvite ? "决斗重搜、拒绝重邀、无棋盘选角与封帧通过，帧=" :
+                            _duelTestEntry ? "P2P UTP 空棋盘白方测试入口与封帧通过，棋步=0 帧=" : "P2P UTP 封帧验证通过，帧=") +
                             frame + " 指纹=" + _host.DuelSnapshot.Hash;
                         Dispose();
                     }
@@ -735,12 +796,12 @@ namespace RevGame.Pvp
             Dispose();
         }
 
-        /// <summary>检查当前诊断用例是否包含对端。</summary>
-        private static bool HasPeer(LanPeerTransport transport, string id)
+        /// <summary>拒绝包可能早于新一轮空闲宣告。准备重邀时等对方名片也恢复可用。</summary>
+        private static bool HasPeer(LanPeerTransport transport, string id, bool requireIdle = false)
         {
             foreach (LanPeerInfo peer in transport.Peers)
             {
-                if (peer.Id == id)
+                if (peer.Id == id && (!requireIdle || !peer.Busy))
                 {
                     return true;
                 }

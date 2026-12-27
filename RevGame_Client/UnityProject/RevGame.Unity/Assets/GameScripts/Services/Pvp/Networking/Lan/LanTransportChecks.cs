@@ -84,7 +84,7 @@ namespace RevGame.Pvp.Networking
             return true;
         }
 
-        /// <summary>轮询两个真实 UDP 端口，验证仅一方搜索也能发现、邀请与握手。</summary>
+        /// <summary>轮询两个真实 UDP 端口，验证单端搜索、围棋拒绝、决斗撤回、重新约棋与可靠握手。</summary>
         public void Tick()
         {
             if (Complete || _host == null)
@@ -129,11 +129,12 @@ namespace RevGame.Pvp.Networking
                     {
                         return;
                     }
-                    if (!Check(_guest.ReplyInvitation(false, out string declineReason), declineReason))
+                    if (!Check(!_guest.IncomingInvitation.DuelInvitation, "普通搜索发出的邀请不应显示决斗") ||
+                        !Check(_guest.ReplyInvitation(false, out string declineReason), declineReason))
                     {
                         return;
                     }
-                    Next("等待拒绝送达后重新邀请");
+                    Next("等待拒绝送达后切换决斗搜索");
                     break;
                 case 2:
                     LanPeerInfo peer = FindPeer(_host, _guest.LocalId);
@@ -146,24 +147,69 @@ namespace RevGame.Pvp.Networking
                         return;
                     }
                     _hostSawDisconnect = false;
+                    if (!Check(_host.StartSearching("局域网测试黑方", out string duelReason, duel: true), duelReason) ||
+                        !Check(_host.SearchDuel && _host.Peers.Count == 0, "决斗重搜需要清除旧列表"))
+                    {
+                        return;
+                    }
+                    Next("等待决斗模式重新发现同一台设备");
+                    break;
+                case 3:
+                    LanPeerInfo opponent = FindPeer(_host, _guest.LocalId);
+                    if (opponent == null || opponent.Busy)
+                    {
+                        return;
+                    }
+                    if (!Check(opponent.SupportsDuelInvitation, "新版本必须声明能接收决斗邀请") ||
+                        !Check(_host.Invite(opponent.Id, out string duelInviteReason), duelInviteReason))
+                    {
+                        return;
+                    }
+                    Next("等待空闲接收端收到决斗票据");
+                    break;
+                case 4:
+                    if (_guest.IncomingInvitation == null)
+                    {
+                        return;
+                    }
+                    if (!Check(_guest.IncomingInvitation.DuelInvitation && _host.PendingPeerId == _guest.LocalId &&
+                        !_guest.CanSearch && !_guest.SearchDuel, "来访决斗应冻结玩法且不改变接收端搜索模式"))
+                    {
+                        return;
+                    }
+                    // 原搜索按钮在已发出但未获接受时可撤回决斗，只有新搜索返回的名片才能再次邀约。
+                    if (!Check(_host.StartSearching("局域网测试黑方", out string goReason), goReason) ||
+                        !Check(!_host.SearchDuel && !_host.PendingOutgoingInvitation && _host.Peers.Count == 0, "围棋重搜没有撤回决斗"))
+                    {
+                        return;
+                    }
+                    Next("等待撤回已送达，再次邀请围棋");
+                    break;
+                case 5:
+                    LanPeerInfo refreshed = FindPeer(_host, _guest.LocalId);
+                    if (_guest.IncomingInvitation != null || refreshed == null || refreshed.Busy)
+                    {
+                        return;
+                    }
                     if (!Check(_host.Invite(_guest.LocalId, out string retryReason), retryReason))
                     {
                         return;
                     }
                     Next("重新邀请后等待接受");
                     break;
-                case 3:
+                case 6:
                     if (_guest.IncomingInvitation == null)
                     {
                         return;
                     }
-                    if (!Check(_guest.ReplyInvitation(true, out string acceptReason), acceptReason))
+                    if (!Check(!_guest.IncomingInvitation.DuelInvitation && !_host.DuelInvitation, "围棋重搜后不应复用决斗邀请") ||
+                        !Check(_guest.ReplyInvitation(true, out string acceptReason), acceptReason))
                     {
                         return;
                     }
                     Next("等待 UTP 连接和随机票据握手");
                     break;
-                case 4:
+                case 7:
                     if (!_host.IsConnected || !_guest.IsConnected)
                     {
                         return;
@@ -184,7 +230,7 @@ namespace RevGame.Pvp.Networking
                     }
                     Next("等待双向可靠有序消息与大包分片");
                     break;
-                case 5:
+                case 8:
                     if (_hostReceived.Count < 3 || _guestReceived.Count < 3)
                     {
                         return;
@@ -201,7 +247,7 @@ namespace RevGame.Pvp.Networking
                     _guestClosed = true;
                     Next("等待对方退出通知和端口释放");
                     break;
-                case 6:
+                case 9:
                     if (!_hostSawDisconnect)
                     {
                         return;
@@ -217,7 +263,7 @@ namespace RevGame.Pvp.Networking
                     }
                     Complete = true;
                     Passed = true;
-                    Detail = "真实 UDP 双端发现、邀请拒绝/重试/接受、UTP 双向有序分片、掉线提示和释放全部通过";
+                    Detail = "真实 UDP 双端发现、围棋拒绝、决斗撤回、切回围棋、UTP 双向有序分片、掉线提示和释放全部通过";
                     break;
             }
         }

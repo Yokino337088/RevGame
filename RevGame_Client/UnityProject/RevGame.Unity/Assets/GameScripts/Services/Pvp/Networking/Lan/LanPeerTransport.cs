@@ -13,7 +13,7 @@ namespace RevGame.Pvp.Networking
 {
     /// <summary>
     /// 原生端通过 UDP 发现和邀请、UTP 传输对局。网页跨端对局通过同一局域网内的 WebSocket 桥传递这些消息。
-    /// 邀请者监听临时端口，受邀者连接它；这里的“房主”只是连接角色，不代替共享 GoCore 裁决围棋规则。
+    /// 邀请者监听临时端口，受邀者连接它。传输只确定票据、玩法和席位，具体规则交给围棋或决斗逻辑。
     /// 业务入口由主线程 Poll 推进，桥接通道只收发字节，握手和业务消息都在轮询期间处理。
     /// 退出 PvP 的所有者必须 Dispose，释放 Socket 与 UTP 原生内存，离线模式不会持有这些资源。
     /// </summary>
@@ -73,10 +73,8 @@ namespace RevGame.Pvp.Networking
         private string _name;
         /// <summary>保存票据，供对战会话读取。</summary>
         private string _ticket;
-        /// <summary>保存已拒绝票据，供对战会话读取。</summary>
-        private string _rejectedTicket;
-        /// <summary>对战会话用来判定已拒绝截止的时间点。</summary>
-        private double _rejectedUntil;
+        /// <summary>记住近期结束的来访票据。即使重搜或收到下一张邀请，旧 UDP 重发也不能再次弹窗。</summary>
+        private readonly Queue<(string Ticket, double Until)> _closedInvitations = new Queue<(string, double)>();
         /// <summary>保存下一个播报，供对战会话读取。</summary>
         private double _nextAnnounce;
         /// <summary>是否只公布本机会话并接收邀请。主动搜索还会请求对方回复并展示设备表。</summary>
@@ -108,6 +106,20 @@ namespace RevGame.Pvp.Networking
         public bool IsDiscovering => !_disposed && (_control != null || _bridge != null || _retryBrowser);
         /// <summary>是否正在主动查询和展示设备。只接收邀请的一端仍使用同一个控制端口宣告身份。</summary>
         public bool IsSearching => IsDiscovering && !_listenOnly;
+        /// <summary>本次主动搜索会发出哪种邀请。接到对方的邀请不会改掉玩家选定的模式。</summary>
+        public bool SearchDuel
+        {
+            get;
+            private set;
+        }
+        /// <summary>只看已经绑定当前票据的模式，切换搜索、刷新设备名片均不能改写。</summary>
+        public bool DuelInvitation => _expectedPeer?.DuelInvitation == true;
+        /// <summary>仅发出且尚未被接受的邀请可通过重新搜索撤回。</summary>
+        public bool PendingOutgoingInvitation => IsHost && _expectedPeer != null && !_acceptedInvitation && !IsConnected;
+        /// <summary>只有本端发出且仍待答复的目标行显示等待状态，其他阶段返回空标识。</summary>
+        public string PendingPeerId => PendingOutgoingInvitation ? _expectedPeer.Id : string.Empty;
+        /// <summary>正在收件、握手或对局时由该流程独占连接，避免点击搜索覆盖已同意的邀请。</summary>
+        public bool CanSearch => _expectedPeer == null || PendingOutgoingInvitation;
         /// <summary>读取当前状态，由所属对象在状态变化时更新。</summary>
         public string Status { get; private set; } = "尚未搜索局域网设备";
         /// <summary>读取当前上次错误，由所属对象在状态变化时更新。</summary>
@@ -132,8 +144,8 @@ namespace RevGame.Pvp.Networking
             _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        /// <summary>原生端打开 UDP 发现端口，网页连接同网桥。仅恢复已授权的空闲会话时允许等待稍后上线的桥。</summary>
-        public bool StartDiscovery(string displayName, out string reason, bool listenOnly = false, bool resumeListener = false)
+        /// <summary>原生端打开 UDP 端口，网页连接同网桥。主动搜索选择玩法，授权后的被动接收可等待桥上线。</summary>
+        public bool StartDiscovery(string displayName, out string reason, bool listenOnly = false, bool resumeListener = false, bool duel = false)
         {
             if (_disposed || IsDiscovering)
             {
@@ -142,6 +154,7 @@ namespace RevGame.Pvp.Networking
             }
             _name = SanitizeName(displayName);
             _listenOnly = listenOnly;
+            SearchDuel = !listenOnly && duel;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _retryBrowser = listenOnly && resumeListener;
             return BeginBrowserDiscovery(out reason);
@@ -159,7 +172,7 @@ namespace RevGame.Pvp.Networking
                 RefreshBroadcasts();
                 _nextAnnounce = 0;
                 LastError = string.Empty;
-                Status = listenOnly ? "已开启空闲宣告，等待同网棋友" : "正在搜索同一局域网内的玩家";
+                Status = listenOnly ? "已开启空闲宣告，等待同网棋友" : SearchStatus;
                 reason = string.Empty;
                 Changed?.Invoke();
                 return true;
@@ -176,9 +189,17 @@ namespace RevGame.Pvp.Networking
 #endif
         }
 
-        /// <summary>当前监听切为主动搜索，沿用已公布的设备身份和控制端口，让对方现有列表里的邀请仍能送到。</summary>
-        internal bool StartSearching(string displayName, out string reason)
+        /// <summary>搜索提示和可发出的邀请使用同一模式，避免只靠颜色表达玩法。</summary>
+        private string SearchStatus => SearchDuel ? "正在搜索同网决斗对手" : "正在搜索同网围棋棋友";
+
+        /// <summary>重新搜索沿用本机身份和控制端口，撤回未获接受的旧邀请并立即请求新名片。</summary>
+        internal bool StartSearching(string displayName, out string reason, bool duel = false)
         {
+            if (!IsDiscovering || !CanSearch)
+            {
+                reason = "请先处理当前邀请或等待连接完成";
+                return false;
+            }
             try
             {
                 if (_control != null)
@@ -191,22 +212,27 @@ namespace RevGame.Pvp.Networking
                 reason = "无法刷新局域网搜索：" + error.Message;
                 return false;
             }
+            // 先用原路线撤回，再更新昵称和模式。保留接收端口，不让对方列表多出一个重复的本机。
+            if (PendingOutgoingInvitation)
+            {
+                CancelInvitation();
+            }
+            _peers.Clear();
+            _observedEndpoints.Clear();
             _name = SanitizeName(displayName);
+            SearchDuel = duel;
             _listenOnly = false;
             _nextBridgeHello = 0;
             _bridgeRetryAt = 0;
             _nextAnnounce = 0;
-            if (_expectedPeer == null)
-            {
-                Status = BridgePending && _control == null ? "正在连接局域网桥" : "正在搜索同一局域网内的玩家";
-                LastError = string.Empty;
-            }
+            Status = BridgePending && _control == null ? "正在连接局域网桥" : SearchStatus;
+            LastError = string.Empty;
             Changed?.Invoke();
             reason = string.Empty;
             return true;
         }
 
-        /// <summary>按设备 Id 取当前仍有效的发现路线。忙碌、邀请进行中和记录过期分别提示。</summary>
+        /// <summary>按设备 Id 选定有效路线并冻结玩法，拒绝过期、忙碌或不支持该模式的对端。</summary>
         public bool Invite(string peerId, out string reason)
         {
             if (!IsSearching)
@@ -230,6 +256,11 @@ namespace RevGame.Pvp.Networking
                 reason = "对方正在处理邀请或对局。";
                 return false;
             }
+            if (SearchDuel && !peer.SupportsDuelInvitation)
+            {
+                reason = "对方版本或局域网桥不支持决斗邀请，请更新后重试。";
+                return false;
+            }
             if (peer.ViaBridge && !BridgeReady)
             {
                 reason = "局域网桥尚未就绪，请稍后重新搜索";
@@ -241,10 +272,11 @@ namespace RevGame.Pvp.Networking
             }
             IsHost = true;
             _expectedPeer = CopyPeer(peer);
+            _expectedPeer.DuelInvitation = SearchDuel;
             _ticket = Guid.NewGuid().ToString("N");
             _deadline = Now + _options.InvitationTimeoutSeconds;
             _nextInvite = 0;
-            Status = "已邀请 " + peer.Name + "，等待对方接受";
+            Status = "已邀请 " + peer.Name + (DuelInvitation ? " 决斗" : " 下棋") + "，等待对方接受";
             LastError = string.Empty;
             Changed?.Invoke();
             reason = string.Empty;
@@ -262,8 +294,6 @@ namespace RevGame.Pvp.Networking
             if (!accept)
             {
                 SendControl("decline", _expectedPeer, _ticket);
-                _rejectedTicket = _ticket;
-                _rejectedUntil = Now + _options.InvitationTimeoutSeconds;
                 ResetConnection("已拒绝邀请", false);
                 reason = string.Empty;
                 return true;
@@ -304,6 +334,16 @@ namespace RevGame.Pvp.Networking
             }
             SendControl("cancel", _expectedPeer, _ticket);
             ResetConnection("已取消邀请，可以重新选择玩家", false);
+        }
+
+        /// <summary>可靠连接已建立但玩法握手被拒绝，通知原对端并退回搜索，不能沿失败连接继续开局。</summary>
+        internal void RejectHandshake(string reason)
+        {
+            if (IsConnected && _expectedPeer != null)
+            {
+                SendControl("cancel", _expectedPeer, _ticket);
+                ResetConnection(reason, true);
+            }
         }
 
         /// <summary>只在没有积压时允许可选的历史预取，正常输入和连接控制优先。</summary>
@@ -375,7 +415,7 @@ namespace RevGame.Pvp.Networking
             }
             if (IsHost && _expectedPeer != null && !IsConnected && now >= _nextInvite)
             {
-                SendControl("invite", _expectedPeer, _ticket);
+                SendControl(DuelInvitation ? DuelInviteKind : "invite", _expectedPeer, _ticket);
                 _nextInvite = now + _options.AnnounceSeconds;
             }
             PollDriver();
@@ -404,6 +444,7 @@ namespace RevGame.Pvp.Networking
             CloseSockets();
             _peers.Clear();
             _observedEndpoints.Clear();
+            _closedInvitations.Clear();
             _broadcasts.Clear();
             _localNetworks.Clear();
         }

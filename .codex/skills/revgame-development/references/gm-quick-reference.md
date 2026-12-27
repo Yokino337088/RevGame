@@ -50,6 +50,9 @@
 | 在远征棋盘手动播放章间消散 | GM `远征/预览章节转场`、`远征/停止转场预览` | 预览例 `{"arg0":3,"arg1":4}`。目标填 0 自动取下一章，第六章回看第一章。时长 0.5～10 秒，默认 2.55 秒。画面停留一秒后恢复当前章，停止命令无参数。查 `story.chapter-passage` 的 `preview`、`revealing` 和 `error`。 |
 | 远征首回合按通关状态播放对白 | GM `测试/剧情/story.campaign-preferences-check`，或动作 `story.campaign-preferences-check` | `{}`。开发态用临时键核对 `success`、`unclearedPassageBothSettings`、`clearedPassageBothSettings`、`unclearedRoundOnePlays`、`clearedRoundOneSkips`、`roundTwoSkips` 和 `replayPersists`，完成清除键。章间交接用 `story.state` 区分正在播放的篇章和当前战斗章。 |
 | 网页与 Windows 或安卓单边搜索 | 两端先用 `围棋对战/局域网`，空闲端用 `围棋对战/临时接收邀请`，另一端用 `围棋对战/搜索设备`、`围棋对战/附近设备` | 昵称分别传 `{"arg0":"白棋"}`、`{"arg0":"黑棋"}`。临时监听动作 `pvp.lan-listen` 传 `{"nickname":"白棋"}`，只在没有监听时使用。读 `pvp.state` 的 `lanBridgeReady` 和 `lanSearching`，仅搜索端为主动。用 `围棋对战/邀请设备` 传首参设备 ID，对端用 `围棋对战/处理邀请` 传首参 `true`，两端核对 `lanViaBridge` 和 `connected`。结束后返回主界面 |
+| 直接约战和切回围棋 | 局域网页用 `围棋对战/决斗模式邀请 棋友甲`、`围棋对战/附近设备`、`围棋对战/邀请设备 1`，对端 `围棋对战/处理邀请 true` | 选择模式只搜索。通过 `围棋对战/状态` 核对发起方 `lanSearchDuel`、对端 `incomingDuel`，接受后双方 `duelId` 相同且非空，`hasGoBoard=false`。未接受时用 `围棋对战/搜索设备 棋友甲` 撤回并重搜围棋，等新行出现再邀请。拒绝用 `围棋对战/处理邀请 false`，主动撤回用 `围棋对战/取消邀请`，离场用 `围棋对战/返回大厅`。网页跨端决斗须使用新版桥。 |
+| 双端决斗直达与清理 | 空闲 PvP 菜单用 `围棋对战/决斗邀请回归`，轮询 `围棋对战/决斗邀请回归状态` | 均无参数。隔离双端依次决斗、围棋、决斗重搜，拒绝后重邀，检查没有创建棋盘、两席选角、就绪、首次命中和同帧指纹。等 `complete`、`passed`、`cleaned` 均为真。提前停止用 `测试/围棋/pvp.test-cleanup`。 |
+| 决斗打击反馈 | 新开本地人机决斗后用 `测试/决斗/pvp.duel-arena-check`、`测试/决斗/pvp.duel-arena-state`。可见回环双端局用 `围棋对战/鸦印准备`、`围棋对战/鸦印连招`、`围棋对战/鸦印结果` | 均无参数。空挥不触发命中。可见回环从空闲 PvP 菜单经 `测试/决斗/pvp.duel-prediction-view-check` 建立，完成选角并等待就绪。准备状态为 `ready` 后连招。用 `围棋对战/决斗状态` 分别核对 `contactActions` 和 `contactMask` 均为 63，音效开启时再查 `layeredHits`。结束用 `测试/围棋/pvp.test-cleanup` 和 `围棋对战/返回大厅`。 |
 | 异步任务是否结束或取消 | GM `测试/跨帧状态`、`测试/取消跨帧` | 收到接单回执后等 `done=true`，再核对 `success` 和 `result` |
 | 结束测试回大厅 | GM `RevGame/返回主界面` | `{}`。流程接单后等 `game.snapshot` 的 `screen=Home` 且 `ready=true` |
 

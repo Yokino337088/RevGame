@@ -182,6 +182,12 @@ namespace RevGame.Editor
             }
         }
 
+        /// <summary>只给预览场景里的局域网面板装配运行时双入口和设备行，不切换玩家实际搜索模式。</summary>
+        public static void PrepareLan(GameObject root, string mode)
+        {
+            root.GetComponent<RevGame.Pvp.PvpLanPanel>().PreviewInvitations(mode);
+        }
+
         /// <summary>在离屏副本中读取项目真实六章标题，示例状态只影响本次预览。</summary>
         public static void PrepareChapters(GameObject root, bool progress, int entryChapter, int entryRound)
         {

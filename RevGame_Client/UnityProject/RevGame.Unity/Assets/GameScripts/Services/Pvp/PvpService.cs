@@ -35,11 +35,11 @@ namespace RevGame.Pvp
     {
         // 业务分流标记。决斗的 challenge、start、input、frame 走决斗专属分支。
         public string type;
-        // 围棋握手版本，决斗版本另外放在 duelRequest 的指纹。
+        // 当前玩法的握手结构版本。决斗原生规则另由 duelRequest 的指纹校验。
         public string version;
         // 只有双方都允许开发决斗时才开放测试入口，旧端缺省为关闭。
         public bool duelTest;
-        // 围棋握手的规则文本。决斗开始通知复用此槽核对开始前的棋盘指纹。
+        // 围棋握手发送规则，棋局挑战发送棋盘指纹，独立决斗握手由邀请方发送新局号。
         public string rules;
         // 握手昵称、聊天正文或决斗局号，含义由 type 决定。
         public string name;
@@ -58,7 +58,7 @@ namespace RevGame.Pvp
     }
 
     /// <summary>
-    /// 九路围棋的事实所有者。与六章BattleService、无尽EndlessService没有数据依赖。
+    /// 九路围棋和决斗的会话所有者。与六章BattleService、无尽EndlessService没有数据依赖。
     /// 网络只在进入本模式后创建；失败写Status并保留返回按钮，绝不重启Bootstrap或清其它游戏域。
     /// </summary>
     public sealed partial class PvpService : IDisposable
@@ -386,13 +386,29 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>开始或刷新主动搜索，优先复用当前局域网监听，保持已公布过的身份和端口。</summary>
+        /// <summary>原搜索按钮始终重新查找围棋棋友，清除前一次决斗搜索模式。</summary>
         public void StartLan(string nickname)
         {
+            SearchLan(nickname, false);
+        }
+
+        /// <summary>只改变本轮主动搜索将发出的邀请，接收其它玩家的邀请仍以对方票据为准。</summary>
+        public void StartLanDuel(string nickname)
+        {
+            SearchLan(nickname, true);
+        }
+
+        /// <summary>刷新优先沿用监听和本机身份。连接被占用时保持旧模式，不触碰已接受的对局。</summary>
+        private void SearchLan(string nickname, bool duel)
+        {
+            if (_leaving || DuelId.Length != 0)
+            {
+                return;
+            }
             if (Lan?.IsDiscovering == true)
             {
                 string name = CleanName(nickname);
-                if (Lan.StartSearching(name, out string reason))
+                if (Lan.StartSearching(name, out string reason, duel))
                 {
                     Nickname = name;
                 }
@@ -403,11 +419,11 @@ namespace RevGame.Pvp
                 }
                 return;
             }
-            StartLan(nickname, loopbackOnly: false);
+            StartLan(nickname, loopbackOnly: false, duel: duel);
         }
 
-        /// <summary>开始本轮局域网发现。同机验收可限制广播范围，并使用真实的被动接收模式。</summary>
-        internal void StartLan(string nickname, bool loopbackOnly, bool listenOnly = false)
+        /// <summary>创建本轮局域网发现。同机验收可限制广播范围，主动搜索明确选择玩法，被动接收同时兼容两种邀请。</summary>
+        internal void StartLan(string nickname, bool loopbackOnly, bool listenOnly = false, bool duel = false)
         {
             if (_leaving)
             {
@@ -423,7 +439,7 @@ namespace RevGame.Pvp
             var options = new LanPeerOptions(Config.discoveryPort, Config.announceSeconds, Config.peerExpirySeconds,
                 Config.invitationTimeoutSeconds, Config.connectTimeoutSeconds, loopbackOnly);
             AttachLan(new LanPeerTransport(options));
-            if (!Lan.StartDiscovery(Nickname, out string reason, listenOnly, resumeListener: listenOnly && LobbyLanAllowed))
+            if (!Lan.StartDiscovery(Nickname, out string reason, listenOnly, resumeListener: listenOnly && LobbyLanAllowed, duel: duel))
             {
                 Status = reason;
             }
@@ -442,10 +458,10 @@ namespace RevGame.Pvp
             Lan.Disconnected += OnNetworkError;
             Lan.Changed += OnLanStatusChanged;
         }
-        /// <summary>在局域网状态已变化回调中更新对战会话相关状态。</summary>
+        /// <summary>仅在等待邀请时同步发现状态。传输就绪后的握手、决斗与错误提示不能被设备广播覆盖。</summary>
         private void OnLanStatusChanged()
         {
-            if (Lan != null && Core == null)
+            if (Lan != null && !Lan.IsConnected && Core == null && DuelId.Length == 0)
             {
                 Status = Lan.Status;
                 Revision++;
@@ -475,24 +491,42 @@ namespace RevGame.Pvp
             }
             return accepted;
         }
-        /// <summary>直连或桥接握手成功后声明围棋规则和决斗能力。业务连接仍须等待双方校验。</summary>
+        /// <summary>按票据选定唯一握手类型。普通棋局核对场次，决斗专局交换原生规则指纹和独立局号。</summary>
         private void OnLanConnected(bool isHost)
         {
             MySide = isHost ? GoSide.Black : GoSide.White;
             _lanHello = false;
+            _lanHelloDeadline = _clock.Elapsed.TotalSeconds + Config.connectTimeoutSeconds;
+            if (Lan.DuelInvitation)
+            {
+                BeginLanDuelHandshake(isHost);
+                return;
+            }
             SendLan(new PvpLanMessage { type = "hello", duelTest = DuelTestEnabled, version = ProtocolVersion, rules = Config.RulesJson, name = Nickname,
                 duelRequest = DuelRequestFor(RevGame.Pvp.Duel.DuelAuthority.Read) });
             Status = "正在核对双方规则版本…";
+            Revision++;
         }
-        // 在 PvP 域轮询时解析业务信封。决斗帧先于围棋分支处理，避免旧棋步越过切场边界。
+
+        /// <summary>在 PvP 域轮询时先检查票据模式。独立决斗不进入围棋分支，棋局中发起的挑战仍使用原有规则。</summary>
         private void ReceiveLan(string payload)
         {
+            if (_leaving)
+            {
+                // 已在退房期间，即使迟来的握手通过也不能重新创建棋盘或申请切入决斗。
+                return;
+            }
             try
             {
                 PvpLanMessage message = JsonUtility.FromJson<PvpLanMessage>(payload);
                 if (message == null)
                 {
                     throw new InvalidOperationException("局域网消息为空");
+                }
+                if (Lan.DuelInvitation)
+                {
+                    ReceiveInvitedDuel(message);
+                    return;
                 }
                 if (message.type == "hello")
                 {
@@ -586,7 +620,14 @@ namespace RevGame.Pvp
             }
             catch (Exception error)
             {
-                OnNetworkError("局域网消息被拒绝：" + error.Message);
+                string reason = "局域网消息被拒绝：" + error.Message;
+                if (!_lanHello)
+                {
+                    // 握手失败后主动退回搜索，避免已接通的底层连接锁住搜索按钮。
+                    Lan.RejectHandshake(reason);
+                    return;
+                }
+                OnNetworkError(reason);
             }
         }
         // 返回消息是否进入可靠队列。失败时通知业务连接已不可用。
@@ -1232,7 +1273,7 @@ namespace RevGame.Pvp
             HintsVisible = !HintsVisible;
             Revision++;
         }
-        /// <summary>主线程推进对局与连接，已启用的本地安卓试验在搜索前更新热状态。</summary>
+        /// <summary>主线程先收包再检查局域网握手期限，避免对局在刚收到有效回执时被误判超时。</summary>
         public void Poll()
         {
             if (_disposed)
@@ -1248,6 +1289,10 @@ namespace RevGame.Pvp
             }
             _server?.Poll();
             Lan?.Poll();
+            if (!_lanHello && Lan?.IsConnected == true && !_leaving && _clock.Elapsed.TotalSeconds >= _lanHelloDeadline)
+            {
+                Lan.RejectHandshake("双方规则握手超时，请重新搜索并邀请");
+            }
             PollAnalysis();
             if (_leaving)
             {

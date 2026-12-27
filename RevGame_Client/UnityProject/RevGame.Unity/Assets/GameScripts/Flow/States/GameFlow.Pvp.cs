@@ -443,10 +443,11 @@ namespace RevGame.Flow
                 _duelPreparationPanel.SetData(DuelViewData(service));
             }
         }
-        /// <summary>Unity 按钮异步适配。切场失败时归还邀请端口和棋局接入状态。</summary>
+        /// <summary>下载前固定玩家接受的邀请，回来后再轮询。撤回、过期或被替换时归还端口并留在大厅。</summary>
         private async void EnterPvpFromButton(LanPeerTransport invitation)
         {
             _acceptingLan = invitation != null;
+            var acceptedPeer = invitation?.IncomingInvitation;
             // 切场的完成标记只在正式入口返回后设置，异常分支仍要结束过场并给出错误。
             bool completed = false;
             try
@@ -457,12 +458,23 @@ namespace RevGame.Flow
                     LastError = "未完成资源准备";
                     return;
                 }
+                ThrowIfDisposed();
+                if (invitation != null)
+                {
+                    invitation.Poll();
+                    if (acceptedPeer == null || !ReferenceEquals(acceptedPeer, invitation.IncomingInvitation))
+                    {
+                        LastError = "邀请已失效，请让对方重新邀请。";
+                        new GameConfirmation("局域网邀请", LastError, null, "知道了");
+                        return;
+                    }
+                }
                 await EnterPvpAsync(invitation);
                 completed = true;
             }
             catch (Exception error)
             {
-                LastError = "九路围棋加载失败：" + error.Message;
+                LastError = (acceptedPeer?.DuelInvitation == true ? "决斗加载失败：" : "九路围棋加载失败：") + error.Message;
                 RevLog.Exception(error, LastError, "Pvp");
                 if (_loading != null)
                 {
@@ -487,16 +499,17 @@ namespace RevGame.Flow
                 IsTransitioning = false;
             }
         }
-        /// <summary>装配围棋域、棋盘与首屏菜单，交割通过之后才撤掉场景遮挡。</summary>
+        /// <summary>共用对战域和网络轮询。决斗来邀只展示连接进度，由握手后的决斗号接管选角。</summary>
         private async RevTask EnterPvpAsync(LanPeerTransport invitation)
         {
             // 图集加载期间邀请方可能取消，稍后只允许回复玩家亲自确认的那一张票据。
             var confirmedPeer = invitation?.IncomingInvitation;
+            bool duelInvite = confirmedPeer?.DuelInvitation == true;
             _loading = await RevUI.OpenAsync<LoadingPanel>();
             ThrowIfDisposed();
             RevScope.Detach(_loading);
             _loading.ResetCover();
-            Report(.05f, "正在铺开九路棋盘…");
+            Report(.05f, duelInvite ? "正在准备局域网决斗…" : "正在铺开九路棋盘…");
             await RevDataTableManager.LoadAsync<PvpRuleTable>();
             await RevDataTableManager.LoadAsync<PvpYayaLineTable>();
             ColdDuel startup = _startupDuel;
@@ -524,7 +537,8 @@ namespace RevGame.Flow
             }
             try
             {
-                await RevScene.LoadAsync(PvpSceneName, p => Report(.2f + p * .5f, "正在进入象牙白棋盘…"));
+                await RevScene.LoadAsync(PvpSceneName, p => Report(.2f + p * .5f,
+                    duelInvite ? "正在连接决斗对手…" : "正在进入象牙白棋盘…"));
             }
             finally
             {
@@ -550,11 +564,16 @@ namespace RevGame.Flow
                 throw new InvalidOperationException("九路围棋首屏菜单未完成交割");
             }
             ThrowIfDisposed();
-            Report(1, "九路围棋已就绪");
+            Report(1, duelInvite ? "决斗准备" : "九路围棋已就绪");
             await _loading.FadeOutAsync();
             RevUI.Close<LoadingPanel>();
             _loading = null;
             LastError = "";
+            // 图集准备期间票据失效时，留在局域网页明确提示，绝不沿新票据自动应战。
+            if (confirmedPeer != null && invitation == null)
+            {
+                PvpNoticePanel.ShowMessage("邀请已失效，请让对方重新邀请。");
+            }
             if (startup != null)
             {
                 service.StartColdDuel(startup);

@@ -306,16 +306,10 @@ namespace RevGame.Pvp
             }, owner: Owner);
 
             const string nicknameSchema = "{\"type\":\"object\",\"properties\":{\"nickname\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":24}},\"required\":[\"nickname\"],\"additionalProperties\":false}";
-            RevRuntimeAutomation.Register("pvp.lan", "沿玩家入口开始或刷新同网设备搜索", nicknameSchema, json =>
-            {
-                if (!Ready(out string reason))
-                {
-                    return Result(false, reason);
-                }
-                Service.StartLan(JsonUtility.FromJson<NicknameArgs>(json).nickname);
-                bool accepted = Service.Lan?.IsSearching == true;
-                return Result(accepted, accepted ? string.Empty : Service.Status);
-            }, owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan", "重新搜索同网设备并切回围棋邀请", nicknameSchema,
+                json => SearchLanPeers(json, false), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan-duel", "重新搜索同网设备并切换为直接决斗邀请", nicknameSchema,
+                json => SearchLanPeers(json, true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-listen", "只在当前局域网页启动临时空闲接收，保留本机原授权设置", nicknameSchema, json =>
             {
                 if (!Ready(out string reason) || !RevUI.IsOpen<PvpLanPanel>() || Service.Lan?.IsDiscovering == true)
@@ -362,7 +356,7 @@ namespace RevGame.Pvp
                 return Result(true, Service.Lan.Status);
             }, owner: Owner);
 
-            RevRuntimeAutomation.Register("pvp.lan-check-begin", "创建隔离双端 UDP/UTP 夹具，验证单端查询、空闲被发现、邀请拒绝重试、握手、分片与清理", Empty, _ => BeginLanCheck(), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan-check-begin", "双端验证围棋拒绝、决斗重搜撤回、切回围棋、握手、分片与清理", Empty, _ => BeginLanCheck(), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-check-state", "只读真实局域网传输夹具的完成、断言与清理结果", Empty, _ => LanCheckState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.chat-visible", "真实回环双方互发，使用 pvp.test-cleanup 收尾", Empty,
                 _ => BeginLanGameCheck(visibleDuel: true, chatPreview: true), owner: Owner);
@@ -373,6 +367,8 @@ namespace RevGame.Pvp
                 _ => { PvpAgentChecks.InstallLongGame(Service); return Result(true, "已安装长局策略"); }, owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-agent-begin", "真实UTP双端提子后交给Agent自动停一手与数子，HTTP固定响应，不消费Key", Empty, _ => BeginLanGameCheck(true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-game-begin", "两份隔离PvpService真实局域网对弈：发现邀请、版本握手、提子、双停与自动计分，20秒护栏", Empty, _ => BeginLanGameCheck(), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.lan-duel-begin", "隔离双端切换搜索、拒绝重邀，直接选角并核对决斗帧", Empty,
+                _ => BeginLanGameCheck(duel: true, directInvite: true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-analysis-begin", "真实 UTP 两端验证换手刷新胜率和合法建议，使用固定 HTTP 回复", Empty, _ => BeginLanGameCheck(analysis: true), owner: Owner);
             RevRuntimeAutomation.Register("pvp.lan-game-state", "只读真实局域网业务对局的双端序号、指纹、提子、终局与清理结果", Empty, _ => LanGameCheckState(), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.test-cleanup", "幂等停止测试夹具，并沿正式入口离开当前PvP房间；保留当前场景供后续返回", Empty, _ => Cleanup(), owner: Owner);
@@ -449,7 +445,28 @@ namespace RevGame.Pvp
             };
         }
 
-        /// <summary>只读棋盘、连接和房间显示，房间名称使用和 HUD 相同的快照兜底值。</summary>
+        /// <summary>复用玩家的主动搜索入口。来邀待处理或已开局时不能把上次仍在搜索当成本轮成功。</summary>
+        private static object SearchLanPeers(string json, bool duel)
+        {
+            if (!Ready(out string reason) || Service.Connected || Service.Core != null || Service.DuelId.Length != 0 ||
+                Service.Lan?.CanSearch == false)
+            {
+                return Result(false, string.IsNullOrEmpty(reason) ? "请先处理当前邀请或退出对局" : reason);
+            }
+            string name = JsonUtility.FromJson<NicknameArgs>(json).nickname;
+            if (duel)
+            {
+                Service.StartLanDuel(name);
+            }
+            else
+            {
+                Service.StartLan(name);
+            }
+            bool accepted = Service.Lan?.IsSearching == true && Service.Lan.SearchDuel == duel && Service.Lan.Peers.Count == 0;
+            return Result(accepted, accepted ? string.Empty : Service.Status);
+        }
+
+        /// <summary>分别读回本机搜索模式、来邀票据和实际开局类型，便于核对交叉邀请及切页后的身份。</summary>
         public static object State()
         {
             PvpService service = Service;
@@ -463,7 +480,7 @@ namespace RevGame.Pvp
                     peers.Add(new Dictionary<string, object>
                     {
                         ["id"] = peer.Id, ["name"] = peer.Name, ["address"] = peer.Address, ["viaBridge"] = peer.ViaBridge,
-                        ["controlPort"] = peer.ControlPort, ["busy"] = peer.Busy
+                        ["controlPort"] = peer.ControlPort, ["busy"] = peer.Busy, ["supportsDuel"] = peer.SupportsDuelInvitation
                     });
                 }
             }
@@ -538,6 +555,10 @@ namespace RevGame.Pvp
                 ["rulesVersion"] = PvpService.ProtocolVersion, ["rulesJson"] = service.Config?.RulesJson ?? string.Empty,
                 ["peers"] = peers, ["peerCount"] = peers.Count, ["lanConnected"] = service.Lan?.IsConnected ?? false,
                 ["lanDiscovering"] = service.Lan?.IsDiscovering ?? false, ["lanSearching"] = service.Lan?.IsSearching ?? false,
+                ["lanSearchDuel"] = service.Lan?.SearchDuel ?? false,
+                ["incomingDuel"] = (service.Lan?.IncomingInvitation ?? service.LobbyLanInvitation)?.DuelInvitation ?? false,
+                ["lanDuelInvitation"] = service.Lan?.DuelInvitation ?? false,
+                ["duelId"] = service.DuelId, ["hasGoBoard"] = core != null,
                 ["lanAnnouncementError"] = service.Lan?.AnnouncementError ?? string.Empty, ["lanStatus"] = service.Lan?.Status ?? string.Empty,
                 ["lanBridgeReady"] = service.Lan?.BridgeReady ?? false, ["lanBridgePending"] = service.Lan?.BridgePending ?? false,
                 ["lanViaBridge"] = service.Lan?.UsesBridge ?? false,
@@ -651,8 +672,8 @@ namespace RevGame.Pvp
             };
         }
 
-        // 开启真实 UTP 夹具。画面用例把黑方交给当前场景，其余用例使用两份隔离服务。
-        private static object BeginLanGameCheck(bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, bool visibleDuel = false, bool manualPreparation = false, bool chatPreview = false)
+        /// <summary>开启真实 UTP 夹具。直接邀请用两份隔离服务，不复用棋盘挑战或开发测试入口。</summary>
+        private static object BeginLanGameCheck(bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, bool visibleDuel = false, bool manualPreparation = false, bool chatPreview = false, bool directInvite = false)
         {
             if (_gameCheckRunning)
             {
@@ -670,7 +691,7 @@ namespace RevGame.Pvp
             _gameCheckCancelled = false;
             _gameCheckError = string.Empty;
             _lanGameCheck = new PvpLanGameChecks(Service.Config, agents, longGame, duel, duelHashAudit, duelHashMismatch,
-                duelTestEntry, analysis, visibleDuel ? Service : null, manualPreparation);
+                duelTestEntry, analysis, visibleDuel ? Service : null, manualPreparation, directInvite);
             _lanGameCheck.ChatPreview = chatPreview;
             if (!_lanGameCheck.Start(out reason))
             {

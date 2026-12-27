@@ -8,19 +8,35 @@ foreach (bool webSearches in new[] { true, false })
     using var waiting = await Endpoint.ConnectAsync(!webSearches, limit.Token);
     using var searching = await Endpoint.ConnectAsync(webSearches, limit.Token);
     await waiting.AnnounceAsync(false);
-    await searching.AnnounceAsync(true);
+    await searching.AnnounceAsync(true, duel: true);
     await searching.ExpectAsync("peer", waiting.Id);
     await waiting.ExpectAsync("peer", searching.Id);
 
+    // 旧端没有声明决斗能力。桥必须拒绝，受邀方收到的第一张票据仍应是普通围棋。
+    string unsupported = Guid.NewGuid().ToString("N");
+    await searching.SendAsync("duel-invite", waiting, unsupported);
+    await searching.ExpectAsync("decline", waiting.Id, unsupported);
     string ticket = Guid.NewGuid().ToString("N");
     await searching.SendAsync("invite", waiting, ticket);
     await waiting.ExpectAsync("invite", searching.Id, ticket);
     await waiting.SendAsync("decline", searching, ticket);
     await searching.ExpectAsync("decline", waiting.Id, ticket);
 
+    // 新版主动端和被动端均支持决斗。用同一票据换成围棋必须被忽略，重新搜索才能换一张票。
+    await waiting.AnnounceAsync(false, duel: true);
+    await searching.ExpectAsync("peer", waiting.Id, duel: true);
+    string cancelled = Guid.NewGuid().ToString("N");
+    await searching.SendAsync("duel-invite", waiting, cancelled);
+    await waiting.ExpectAsync("duel-invite", searching.Id, cancelled);
+    await searching.SendAsync("invite", waiting, cancelled);
+    await searching.SendAsync("cancel", waiting, cancelled);
+    await waiting.ExpectAsync("cancel", searching.Id, cancelled);
+
+    // 两轮分别验证决斗与普通围棋都能在撤回后接通，并沿用可靠传输。
     string second = Guid.NewGuid().ToString("N");
-    await searching.SendAsync("invite", waiting, second);
-    await waiting.ExpectAsync("invite", searching.Id, second);
+    string invitation = webSearches ? "duel-invite" : "invite";
+    await searching.SendAsync(invitation, waiting, second);
+    await waiting.ExpectAsync(invitation, searching.Id, second);
     // 过期票据和未接受前的业务消息都不能进入下一条真实握手。
     await waiting.SendAsync("accept", searching, ticket);
     await searching.SendAsync("data", waiting, second, "提前发送");
@@ -75,10 +91,17 @@ internal sealed class Endpoint(ClientWebSocket socket, CancellationToken token) 
         }
     }
 
-    /// <summary>发送登记，收到当前身份的回执后再推进场景。</summary>
-    internal async Task AnnounceAsync(bool searching)
+    /// <summary>显式启用新版能力时才发送字段，缺省仍使用旧版发现包。</summary>
+    internal async Task AnnounceAsync(bool searching, bool duel = false)
     {
-        await SendPacketAsync(new { version = 1, kind = "hello", id = Id, name = "棋友", announceOnly = !searching, busy = false });
+        if (duel)
+        {
+            await SendPacketAsync(new { version = 1, kind = "hello", id = Id, name = "棋友", announceOnly = !searching, busy = false, supportsDuelInvitation = true });
+        }
+        else
+        {
+            await SendPacketAsync(new { version = 1, kind = "hello", id = Id, name = "棋友", announceOnly = !searching, busy = false });
+        }
         await ExpectAsync("ready", Id);
     }
 
@@ -95,8 +118,8 @@ internal sealed class Endpoint(ClientWebSocket socket, CancellationToken token) 
         return socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Binary, true, token);
     }
 
-    /// <summary>按顺序读取一个完整信封，忽略重复名片，逐项核对发送者、票据与业务正文。</summary>
-    internal async Task ExpectAsync(string kind, string id, string? ticket = null, string? body = null)
+    /// <summary>按顺序读取一个完整信封，忽略重复名片，逐项核对发送者、票据、业务正文和指定的决斗能力。</summary>
+    internal async Task ExpectAsync(string kind, string id, string? ticket = null, string? body = null, bool? duel = null)
     {
         var buffer = new byte[16384];
         while (true)
@@ -121,6 +144,7 @@ internal sealed class Endpoint(ClientWebSocket socket, CancellationToken token) 
                 continue;
             }
             if (received != kind || packet.GetProperty("id").GetString() != id ||
+                (duel.HasValue && packet.GetProperty("supportsDuelInvitation").GetBoolean() != duel.Value) ||
                 (ticket != null && (packet.GetProperty("ticket").GetString() != ticket || packet.GetProperty("target").GetString() != Id)) ||
                 (body != null && packet.GetProperty("body").GetString() != body))
             {

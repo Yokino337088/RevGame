@@ -208,8 +208,9 @@ namespace RevGame.View
         // 同一招从本机预演切换到权威起手时沿用现有姿态，不能每个网络帧重启一次。
         private bool _previewing;
 
-        // 按生命、招式、离地和移动确定表现姿态。短硬直结束后，只在站定时补完受击收势。
-        public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction, int jumpSpriteIndex = -1, bool previewing = false)
+        /// <summary>按当前快照选姿态。接触停顿只固定采样图片，不延长规则硬直或阻挡切换到下一招。</summary>
+        public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction,
+            int jumpSpriteIndex = -1, bool previewing = false, bool holdContact = false)
         {
             Pose next = health == 0 ? Pose.Down : stun > 0 ? Pose.Hit : action switch
             {
@@ -246,9 +247,18 @@ namespace RevGame.View
             _attackStart = attackStart;
             _paintedHealth = health;
             _machine.UpdateState(Time.unscaledDeltaTime);
+            // 攻击方定在实际接触原画，受击方立刻切到受击或倒地首图。逻辑年龄与动作实例编号始终使用真值。
+            if (holdContact && attackStart >= 0)
+            {
+                age = DuelConfig.ActionHitFrame(action);
+                frameFraction = 0;
+            }
             PaintSpriteFrame(attackStart >= 0 ? action : 0, age, frameFraction, jumpSpriteIndex);
             PaintPoseFade();
-            _poseSeconds += Mathf.Min(Time.unscaledDeltaTime, .05f);
+            if (!holdContact)
+            {
+                _poseSeconds += Mathf.Min(Time.unscaledDeltaTime, .05f);
+            }
         }
 
         // 读取片段采样率。直接落屏的 UGUI Sprite 只由权威播放头驱动。

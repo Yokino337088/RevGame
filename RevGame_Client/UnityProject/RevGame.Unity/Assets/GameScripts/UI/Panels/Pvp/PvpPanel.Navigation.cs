@@ -1,12 +1,14 @@
 using System;
+using RevGame.Pvp.Networking;
 using RevGame.UI;
 using RevGame.Flow;
 using Revolution;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace RevGame.Pvp
 {
-    /// <summary>本部分集中实现对战面板中的导航相关逻辑，和同名的其他部分一起使用。</summary>
+    /// <summary>负责对战菜单交接、局域网邀请弹窗和普通棋局的入场，独立决斗由流程层接管。</summary>
     public sealed partial class PvpPanel
     {
         /// <summary>跟踪对战界面的战斗可见是否成立；跟踪对战界面的战斗转场是否成立。</summary>
@@ -15,6 +17,10 @@ namespace RevGame.Pvp
         private string _seenStatus = "";
         /// <summary>切菜单或开始对局都会更新版本，旧开窗票据不能重写当前菜单。</summary>
         private int _menuVersion;
+        /// <summary>卡片上实际展示的邀请副本，超时或换人后旧按钮不得回复新邀请。</summary>
+        private LanPeerInfo _presentedInvitation;
+        /// <summary>接受按钮直接写明将进入的玩法，避免玩家仅凭颜色判断。</summary>
+        [RevBind("invite/accept/label")] private Text _acceptInvitationLabel;
         /// <summary>读取当前菜单，由所属对象在状态变化时更新。</summary>
         public string Menu { get; private set; } = "Entry";
         /// <summary>这一轮菜单请求的时间线，供程序判断是否已经交付。</summary>
@@ -24,9 +30,10 @@ namespace RevGame.Pvp
         /// <summary>对战界面读取的战斗就绪，由当前实例提供。</summary>
         internal bool BattleReady => _battleVisible && !_battleTransition;
 
-        /// <summary>邀请沿用HUD已绑定的真实回调；发现页位于Popup层，临时挂到该页上，避免被不透明背景遮挡。</summary>
+        /// <summary>将已绑定回调的邀请卡挂到发现页最上层。退回棋盘前先清除旧邀请，避免复用时闪现。</summary>
         public void MountInvitation(Transform parent)
         {
+            PresentInvitation(parent == null ? null : Service.Lan?.IncomingInvitation);
             _invite.transform.SetParent(parent == null ? transform : parent, false);
             _invite.transform.SetAsLastSibling();
         }
@@ -127,7 +134,7 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>刷新可见棋局和教学。教学复用本面板计时，反馈先显示，时间到再推进。</summary>
+        /// <summary>按实际棋盘状态刷新普通棋局与教学。未开局时接收邀请，决斗专局没有围棋棋盘。</summary>
         private void TickPresentation()
         {
             if (!_opening)
@@ -172,13 +179,32 @@ namespace RevGame.Pvp
                     PvpNoticePanel.ShowMessage(_seenStatus);
                 }
             }
-            var invitation = Service.Lan?.IncomingInvitation;
-            Show(_invite, invitation != null && Service.Core == null);
-            if (invitation != null)
-            {
-                Set(_invitationText, invitation.Name + " 邀请你对局\n" + invitation.DeviceName + " · " + invitation.DeviceModel);
-            }
+            PresentInvitation(Service.Core == null ? Service.Lan?.IncomingInvitation : null);
             RefreshView();
+        }
+
+        /// <summary>仅在邀请换代时重写卡片。显示来自谁和接受后的玩法，与本机正在搜索的模式无关。</summary>
+        private void PresentInvitation(LanPeerInfo invitation)
+        {
+            if (invitation != null && !ReferenceEquals(_presentedInvitation, invitation))
+            {
+                bool duel = invitation.DuelInvitation;
+                string mode = duel ? "决斗" : "围棋";
+                // 昵称与设备型号都可能很长，按卡片可用高度自动缩字，不遮挡接受和拒绝按钮。
+                _invitationText.verticalOverflow = VerticalWrapMode.Truncate;
+                _invitationText.color = duel ? PvpLanPanel.DuelInk : PvpLanPanel.GoInk;
+                Set(_invitationText, "来自 " + invitation.Name + " 的" + mode + "邀请\n"
+                    + invitation.DeviceName + " · " + invitation.DeviceModel);
+                Set(_acceptInvitationLabel, duel ? "接受决斗" : "接受围棋邀请");
+                // 卡片底图由对战面板动态装配，切回围棋时恢复原图颜色。
+                var card = _invite.transform.Find("card");
+                if (card != null && dialogCardSprite != null)
+                {
+                    card.GetComponent<Image>().color = duel ? PvpLanPanel.DuelPaper : Color.white;
+                }
+            }
+            _presentedInvitation = invitation;
+            Show(_invite, invitation != null);
         }
 
         // Unity计时器回调的薄适配；演出失败不吞错，退出版本检查避免旧异步关闭新面板。
@@ -231,22 +257,37 @@ namespace RevGame.Pvp
         {
             ++_menuVersion;
             MenuTicket = null;
+            // 决斗切场先关闭 HUD。此时发现页的 OnClose 可能已取不到宿主，需主动收回卡片。
+            if (_invite.transform.parent != transform)
+            {
+                MountInvitation(null);
+            }
             RevUI.Close<PvpAgentSettingsPanel>();
             RevUI.CloseGroup("PvpMenu");
         }
 
-        /// <summary>接受邀请。</summary>
+        /// <summary>接受卡片上这一份邀请，具体进围棋还是决斗由网络会话的票据决定。</summary>
         [RevButtonClick("accept")]
         private void AcceptInvitation()
         {
-            Run(() => Service.ReplyInvitation(true));
+            ReplyPresentedInvitation(true);
         }
 
-        /// <summary>把拒绝邀请操作交给 Run，复用对战界面的原有处理。</summary>
+        /// <summary>拒绝卡片上这一份邀请，保留玩家自己的搜索模式。</summary>
         [RevButtonClick("decline")]
         private void DeclineInvitation()
         {
-            Run(() => Service.ReplyInvitation(false));
+            ReplyPresentedInvitation(false);
+        }
+
+        /// <summary>点击和刷新可能相隔一个轮询周期，失效时只撤下旧弹窗，留给下一次刷新显示新邀请。</summary>
+        private void ReplyPresentedInvitation(bool accept)
+        {
+            if (_presentedInvitation != null && ReferenceEquals(_presentedInvitation, Service.Lan?.IncomingInvitation))
+            {
+                Run(() => Service.ReplyInvitation(accept));
+            }
+            PresentInvitation(null);
         }
     }
 }

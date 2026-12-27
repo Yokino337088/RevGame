@@ -1,10 +1,12 @@
 using RevGame.Pvp.Duel;
+using RevGame.Services;
+using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    /// <summary>双席共用的鸦术画布。技能读表现快照，碎羽由 Unity 粒子系统推进，统一提交到擂台的 UI 层。</summary>
+    /// <summary>双席共用的鸦术和命中画布。技能跟随快照，已确认的冲击独立收尾，共用擂台材质和网格。</summary>
     [ExecuteAlways]
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class DuelRavenGraphic : MaskableGraphic
@@ -49,7 +51,49 @@ namespace RevGame.View
             public int Facing;
         }
 
-        // 按出招席位保存两个可同时出现的冲击。
+        /// <summary>命中首拍的短促火花。与持续更久的鸦术余波分开，接腿法时不会切掉上一拍的引爆。</summary>
+        private struct Contact
+        {
+            /// <summary>命中当帧的接触点，单位为镜头缩放前的擂台像素。</summary>
+            public Vector2 Center;
+            /// <summary>命中时出招者朝向，左右分别为 -1、1，换边后仍沿原来方向迸射。</summary>
+            public int Facing;
+            /// <summary>确认命中时的本地非缩放时刻，单位秒。</summary>
+            public float Start;
+            /// <summary>火花最长散开距离，单位为擂台像素。零表示本席没有活跃火花。</summary>
+            public float Reach;
+            /// <summary>按低扫、二段踢、旋踢、普通法术、鸦宴和引爆区分形状与配色。</summary>
+            public ContactKind Kind;
+        }
+
+        /// <summary>枚举下标同时对应已提交的命中特效掩码位，便于在同一局分辨六种反馈。</summary>
+        private enum ContactKind
+        {
+            /// <summary>轻快的第一段低扫。</summary>
+            Low,
+            /// <summary>第二段正踢。</summary>
+            Kick,
+            /// <summary>第三段旋踢收招。</summary>
+            Spin,
+            /// <summary>鸦袭及没有引爆的掠羽。</summary>
+            Spell,
+            /// <summary>鸦宴的纵向重击。</summary>
+            Flock,
+            /// <summary>掠羽击碎鸦印。</summary>
+            Detonation
+        }
+
+        /// <summary>先放向前的三根主刺，再按预算补斜刺。向量长度也决定行程，固定扇形不消耗随机数。</summary>
+        private static readonly Vector2[] Fan =
+        {
+            new Vector2(1f, .12f), new Vector2(.59f, .69f), new Vector2(.66f, -.43f),
+            new Vector2(.12f, -.59f), new Vector2(-.26f, .51f), new Vector2(.77f, .39f),
+            new Vector2(.23f, .86f), new Vector2(-.36f, -.27f)
+        };
+
+        /// <summary>每席只显示最近一次确认的命中，两席互击时各有自己的起点和朝向。</summary>
+        private readonly Contact[] _contacts = new Contact[2];
+        // 按出招席位保存两个可同时出现的法术余波。
         private readonly Burst[] _bursts = new Burst[2];
         // 原生粒子一次读取到固定缓冲，限制透明过绘量。
         private readonly ParticleSystem.Particle[] _shards = new ParticleSystem.Particle[96];
@@ -69,10 +113,12 @@ namespace RevGame.View
         private bool _visible;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        // 上一次网格提交是否至少包含一个图元。
+        // 上一次网格提交是否至少包含一个法术图元，独立于腿法火花。
         internal bool HasGeometry { get; private set; }
         // 真实绘制的程序命中阶段位，供现有 HUD 验收读取。
         internal int ImpactStages { get; private set; }
+        /// <summary>写入网格后才记录该类命中，空挥和仅收到尚未呈现的事件不会置位。</summary>
+        internal int ContactMask { get; private set; }
         // 本局粒子系统累计发射数量。
         internal int Emitted { get; private set; }
 #endif
@@ -117,6 +163,7 @@ namespace RevGame.View
             if (seconds == 0)
             {
                 _bursts[0] = default;
+                _contacts[0] = default;
                 _system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 _system.Play();
                 Scatter(Vector2.left * half + new Vector2(54, 62), 1, action == 3 ? 7 : 4, false);
@@ -133,6 +180,7 @@ namespace RevGame.View
                     Impact(0, action, 1, Vector2.right * half, action == 4);
                 }
                 _bursts[0].Start = Time.unscaledTime - sinceHit;
+                _contacts[0].Start = Time.unscaledTime - sinceHit;
             }
             Present(state, new Vector2(fraction, 0), Vector2.left * half, Vector2.right * half);
         }
@@ -148,12 +196,29 @@ namespace RevGame.View
             _centers[1] = second;
             bool active = IsSpell(state.FirstAction) || IsSpell(state.SecondAction) ||
                 state.FirstMark > 0 || state.SecondMark > 0 || _bursts[0].Duration > 0 ||
-                _bursts[1].Duration > 0 || _system.particleCount > 0;
+                _bursts[1].Duration > 0 || _contacts[0].Reach > 0 || _contacts[1].Reach > 0 || _system.particleCount > 0;
             if (active || _visible)
             {
                 SetVerticesDirty();
             }
             _visible = active;
+        }
+
+        /// <summary>擂台停用时清掉双席火花、法术和碎羽，避免短暂隐藏后仍有上一局的冲击残留。</summary>
+        internal void ClearEffects()
+        {
+            _contacts[0] = _contacts[1] = default;
+            _bursts[0] = _bursts[1] = default;
+            _visible = false;
+            if (_system != null)
+            {
+                _system.Clear();
+            }
+            if (_wingLayer != null)
+            {
+                _wingLayer.Present(false);
+            }
+            SetVerticesDirty();
         }
 
         // 逻辑槽 2、3、4 分别表示鸦袭、鸦宴和掠羽。
@@ -162,9 +227,10 @@ namespace RevGame.View
             return action is 2 or 3 or 4;
         }
 
-        // 沿施法方向喷出三至七枚碎羽，命中时再打出放射状的一圈。
+        // 沿施法方向喷出碎羽，普通档和低档减少装饰数量，保留出手方向和命中点。
         internal void Scatter(Vector2 point, int facing, int count, bool impact)
         {
+            count = GameDisplaySettings.Budget.EffectBudget(Mathf.Max(2, count / 3), count * 2 / 3, count);
             for (int i = 0; i < count; i++)
             {
                 float angle = impact ? i * 2.4f : Mathf.Lerp(-.65f, .65f, i / (count - 1f));
@@ -186,10 +252,29 @@ namespace RevGame.View
 #endif
         }
 
-        // 命中后在受击者身上炸开，引爆有独立的翠绿色二次波纹。
-        internal void Impact(int seat, int action, int facing, Vector2 target, bool detonated)
+        /// <summary>仅接收确认过的命中。返回接触位置让手绘腿法与火花对齐，法术另外保留第二拍波纹。</summary>
+        internal Vector2 Impact(int seat, int action, int facing, Vector2 target, bool detonated)
         {
-            Vector2 point = target + Vector2.up * 26;
+            bool spell = IsSpell(action);
+            Vector2 point = target + Vector2.up * (spell ? 26 : action == 1 ? -90 : 18);
+            // 接触瞬间沿攻击方向打开扇形，按收招力度拉开行程，不改变受击者的实际坐标。
+            (ContactKind kind, float reach) = action switch
+            {
+                1 => (ContactKind.Low, 124f),
+                5 => (ContactKind.Kick, 152f),
+                6 => (ContactKind.Spin, 196f),
+                3 => (ContactKind.Flock, 286f),
+                4 when detonated => (ContactKind.Detonation, 254f),
+                _ => (ContactKind.Spell, 202f)
+            };
+            _contacts[seat] = new Contact
+            {
+                Center = point, Start = Time.unscaledTime, Facing = facing, Reach = reach, Kind = kind
+            };
+            if (!spell)
+            {
+                return point;
+            }
             bool heavy = detonated || action == 3;
             _bursts[seat] = new Burst
             {
@@ -200,6 +285,7 @@ namespace RevGame.View
                 Vertical = action == 3, Facing = facing
             };
             Scatter(point, facing, heavy ? 27 : 13, true);
+            return point;
         }
 
         // 一次写完两席特效和所有存活粒子，坐标均为设计像素。
@@ -228,11 +314,15 @@ namespace RevGame.View
             {
                 DrawImpact(mesh, ref _bursts[i]);
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            // 下方的物理打击火花不计入旧的法术可见标志。
+            HasGeometry = mesh.currentVertCount > 0 || ((_state.FirstMark > 0 || _state.SecondMark > 0) && _state.Result == 0);
+#endif
+            DrawContact(mesh, ref _contacts[0]);
+            DrawContact(mesh, ref _contacts[1]);
+            // 鸦印持续时间影响接招判断，始终压在短促装饰之上。
             DrawSeal(mesh, 0, _state.FirstMark);
             DrawSeal(mesh, 1, _state.SecondMark);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            HasGeometry = mesh.currentVertCount > 0;
-#endif
         }
 
         // 飞羽、羽刃和鸦群按同一套动作秒数推进；受击后只让已经确认的命中余波继续。
@@ -400,6 +490,98 @@ namespace RevGame.View
             }
         }
 
+        /// <summary>首拍先压出白芯，随即在受力方向甩开细长的双色火花。只读本地时钟，跟随擂台缩放。</summary>
+        private void DrawContact(VertexHelper mesh, ref Contact hit)
+        {
+            if (hit.Reach <= 0)
+            {
+                return;
+            }
+            // 低扫的火花约 135 毫秒收干净，重击约 210 毫秒，避免下一次连段被长尾盖住。
+            float age = Mathf.Max(0, Time.unscaledTime - hit.Start);
+            float t = age / (.08f + hit.Reach * .00045f);
+            if (t >= 1)
+            {
+                hit = default;
+                return;
+            }
+            RevVisualOptions budget = GameDisplaySettings.Budget;
+            bool flash = budget.Enabled(RevVisualMute.Flash);
+            bool vertical = hit.Kind == ContactKind.Flock;
+            // 腿法用暖金，普通鸦术用青绿，鸦印炸裂时穿插紫色。收窄侧向光束，避免挡住受击方的脸。
+            Color tint = hit.Kind switch
+            {
+                ContactKind.Detonation => new Color(.86f, .32f, 1),
+                ContactKind.Spell or ContactKind.Flock => new Color(.12f, .95f, .91f),
+                _ => new Color(1, .34f, .06f)
+            };
+            float travel = t * (2 - t);
+            float alpha = (1 - t) * (flash ? 1 : .5f);
+            tint.a = alpha;
+            Color halo = tint;
+            halo.a *= .48f;
+            Color tip = flash ? new Color(1, .99f, .88f, alpha) : tint;
+            int count = flash ? budget.EffectBudget(3, 5, Fan.Length) : 3;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 axis = Fan[i];
+                axis.x *= hit.Facing;
+                if (vertical)
+                {
+                    // 鸦宴从上向下砸，仍保留少量向前的分量。
+                    axis = new Vector2((Fan[i].y + Fan[i].x * .32f) * hit.Facing, -Fan[i].x);
+                }
+                // 主光束长而尖，侧边碎光长短交错。后半段离开中心后只保留渐暗的光丝。
+                float start = .036f + travel * .87f;
+                float length = (.57f - travel * .48f) * hit.Reach * (i == 0 ? 1 : (i % 2 == 0 ? .68f : .83f));
+                Vector2 origin = hit.Center + axis * (start * hit.Reach);
+                float width = (i == 0 ? .052f : .031f) * hit.Reach * (1 - t);
+                Spear(mesh, origin, axis, length, width * 2.2f, halo, halo);
+                Spear(mesh, origin, axis, length, width, tint, tip);
+            }
+            // 白芯只占第一拍的前半段。关闪光时只保留低亮度的方向提示。
+            if (flash && t < .5f)
+            {
+                float core = hit.Reach * .43f * (1 - t * 2);
+                Vector2 axis = new Vector2(hit.Facing, .16f);
+                Vector2 cross = new Vector2(-.16f * hit.Facing, 1);
+                Spear(mesh, hit.Center - axis * (.35f * core), axis, core, core * .13f, tip, tip);
+                Spear(mesh, hit.Center - cross * (.23f * core), cross, core * .78f, core * .095f, tip, tip);
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            ContactMask |= 1 << (int)hit.Kind;
+#endif
+        }
+
+        /// <summary>用五个顶点绘制亮脊和渐隐边缘。色彩从脊线向两侧衰减，复用原画布材质。</summary>
+        private static void Spear(VertexHelper mesh, Vector2 origin, Vector2 axis, float length, float width, Color baseColor, Color tip)
+        {
+            int start = mesh.currentVertCount;
+            Vector2 shoulder = origin + axis * (length * .28f);
+            Vector2 normal = new Vector2(-axis.y, axis.x) * width;
+            UIVertex vertex = UIVertex.simpleVert;
+            vertex.uv1 = new Vector4(.5f, .5f, 1, 0);
+            Color edge = baseColor;
+            edge.a = 0;
+            vertex.color = edge;
+            vertex.position = origin;
+            mesh.AddVert(vertex);
+            vertex.position = shoulder + normal;
+            mesh.AddVert(vertex);
+            vertex.position = shoulder - normal;
+            mesh.AddVert(vertex);
+            vertex.position = origin + axis * length;
+            mesh.AddVert(vertex);
+            // 亮心偏向爆点，四角透明，叠在技能原画上仍能看清动作轮廓。
+            vertex.position = shoulder;
+            vertex.color = Color.Lerp(baseColor, tip, .6f);
+            mesh.AddVert(vertex);
+            mesh.AddTriangle(start, start + 1, start + 4);
+            mesh.AddTriangle(start + 1, start + 3, start + 4);
+            mesh.AddTriangle(start + 3, start + 2, start + 4);
+            mesh.AddTriangle(start + 2, start, start + 4);
+        }
+
         // 以声音第二重瞬态为基准再释放一圈碎光。大招沿纵向贯穿，掠羽引爆沿切线迸发。
         private void DrawImpact(VertexHelper mesh, ref Burst burst)
         {
@@ -417,16 +599,19 @@ namespace RevGame.View
             float size = burst.Diameter;
             float span = size * (1 - .76f * (1 - t) * (1 - t));
             float alpha = (1 - t) * (1 - t);
-            Quad(mesh, Glyph.Wave, burst.Center, span, span, t * 52, t, 1 - t, Color.white);
+            RevVisualOptions budget = GameDisplaySettings.Budget;
+            bool flash = budget.Enabled(RevVisualMute.Flash);
+            Quad(mesh, Glyph.Wave, burst.Center, span, span, t * 52, t, (1 - t) * (flash ? 1 : .45f), Color.white);
             Quad(mesh, Glyph.Star, burst.Center, size, size * .64f, -18, t, alpha * alpha, Color.white);
-            if (burst.Echo > 0 && elapsed >= burst.Echo)
+            if (flash && burst.Echo > 0 && elapsed >= burst.Echo)
             {
                 float echo = (elapsed - burst.Echo) / (burst.Duration - burst.Echo);
                 float diameter = size * Mathf.Sqrt(echo);
                 Quad(mesh, Glyph.Circle, burst.Center, diameter, diameter, -110 * echo, echo, 1 - echo, Lime);
                 Quad(mesh, Glyph.Star, burst.Center, size * 1.4f, 185, burst.Vertical ? 90 : 13 * burst.Facing, echo, 1 - echo * 2, Lime);
             }
-            int rays = burst.Echo > 0 ? 16 : 9;
+            // 定向火花已承担首拍，高档仍保留第二拍的射线，低档减少透明叠绘。
+            int rays = flash ? budget.EffectBudget(2, 4, burst.Echo > 0 ? 10 : 6) : 0;
             for (int i = 0; i < rays; i++)
             {
                 float angle = i * 137.51f;
@@ -443,7 +628,7 @@ namespace RevGame.View
         private static void Quad(VertexHelper mesh, Glyph glyph, Vector2 center, float width, float height, float degrees,
             float phase, float alpha, Color tint)
         {
-            if (alpha <= 0 || width == 0)
+            if (alpha <= 0 || width == 0 || (glyph == Glyph.Star && !GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash)))
             {
                 return;
             }

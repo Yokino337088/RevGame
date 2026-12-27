@@ -65,7 +65,7 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>局域网页使用自身发现会话。其他页面通过同一被动端口接收，等待过场结束再显示。</summary>
+        /// <summary>局域网页自己接收。跨页弹窗只读来邀票据的玩法和昵称，过场中或票据变更时撤下旧窗。</summary>
         private void PollLanReception()
         {
             if (_disposed || _joiningLan != null || _acceptingLan)
@@ -80,7 +80,8 @@ namespace RevGame.Flow
                 return;
             }
             var service = _lanService ??= RevServices.GetRequired<PvpService>();
-            if (service.Lan is { IsDiscovering: true, IsConnected: false })
+            // 连接后原端口还会广播忙碌名片。不能再用新身份宣告空闲，否则别人会看到同一人两次。
+            if (service.Lan is { IsDiscovering: true })
             {
                 CloseLanPrompt();
                 service.StopLobbyLan();
@@ -114,14 +115,18 @@ namespace RevGame.Flow
             }
             _shownInvitation = invite;
             string name = invite.Name.Replace('<', '＜').Replace('>', '＞');
+            bool duel = invite.DuelInvitation;
+            string title = "来自 " + name + (duel ? " 的决斗邀请" : " 的围棋邀请");
+            string destination = duel ? "进入决斗选角" : "进入九路围棋对局";
             string message = Screen == GameScreen.Home || Screen == GameScreen.LevelSelect
-                ? "接受后进入九路围棋对局" : "接受后将离开当前玩法，进入九路围棋对局";
-            _lanPrompt = new GameConfirmation(name + " 邀请你下棋", message, "接受", "暂不接受",
+                ? "接受后直接" + destination : "接受后将离开当前玩法，" + destination;
+            _lanPrompt = new GameConfirmation(title, message, duel ? "接受决斗" : "接受对局", "暂不接受",
                 () => ReplyGlobalInvitation(invite, true), () => ReplyGlobalInvitation(invite, false),
                 () => ReplyGlobalInvitation(invite, false),
                 new GameMessageBoxLayout(panelSize: new Vector2(1096, 551), confirmPosition: new Vector2(205, -143),
                     cancelPosition: new Vector2(-205, -143), titleArea: new Rect(.05f, .62f, .90f, .18f),
-                    portrait: new GamePortraitReference { Atlas = "UIBattle", SpriteName = "MatchInvite" }, lanInvite: true));
+                    portrait: new GamePortraitReference { Atlas = "UIBattle", SpriteName = "MatchInvite" },
+                    lanInvite: true, duelInvite: duel));
         }
 
         /// <summary>点击时再推进一次网络，先处理发送端撤回和超时，只有明确接受才离开当前页面。</summary>

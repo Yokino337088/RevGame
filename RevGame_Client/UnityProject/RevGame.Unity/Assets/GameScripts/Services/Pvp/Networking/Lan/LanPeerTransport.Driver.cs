@@ -298,9 +298,13 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>复位连接。</summary>
+        /// <summary>回收本轮票据、可靠连接和待发消息，保留搜索偏好，允许继续邀请。</summary>
         private void ResetConnection(string status, bool notify)
         {
+            if (!IsHost && !_disposed && _ticket != null)
+            {
+                RememberClosedInvitation(_ticket);
+            }
             if (_driver.IsCreated)
             {
                 if (_connection.IsCreated)

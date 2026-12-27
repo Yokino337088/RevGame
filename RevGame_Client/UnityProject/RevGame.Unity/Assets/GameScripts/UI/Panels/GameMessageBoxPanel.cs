@@ -98,7 +98,7 @@ namespace RevGame.UI
                 Data.Layout, Data.Portrait, levels);
         }
 
-        /// <summary>先按共用契约摆放原按钮，再按当前请求选择是否绘制章节横幅。</summary>
+        /// <summary>先恢复通用排版，再按本次请求选择章节横幅或对应玩法的邀请样式。</summary>
         private void RenderRequest(string title, string message, string primary, string secondary, bool twoButtons,
             GameMessageBoxLayout layout, Sprite portrait, LevelSelectPanel levels)
         {
@@ -132,16 +132,17 @@ namespace RevGame.UI
                 ShowDialogArt(layout.Quit, twoButtons);
                 if (layout.LanInvite)
                 {
-                    ShowLanInvite(portrait);
+                    ShowLanInvite(portrait, layout.DuelInvite);
                 }
             }
         }
 
-        /// <summary>共用围棋邀请底图和矢量按钮，正文置于金线之上。旧包缺图时保留通用矢量卡。</summary>
-        private void ShowLanInvite(Sprite paper)
+        /// <summary>决斗用栗色标题和暖色卡面，围棋恢复青绿和原图。旧包缺图时仍可凭标题辨别玩法。</summary>
+        private void ShowLanInvite(Sprite paper, bool duel)
         {
             SetArea(_message.rectTransform, new Rect(.06f, .465f, .88f, .14f));
-            _message.color = new Color32(22, 68, 61, 255);
+            _title.color = duel ? new Color32(139, 56, 25, 255) : new Color32(22, 68, 61, 255);
+            _message.color = duel ? new Color32(107, 64, 38, 255) : _title.color;
             _message.resizeTextMaxSize = 30;
             if (paper != null)
             {
@@ -149,7 +150,7 @@ namespace RevGame.UI
                 var image = _card.GetComponent<Image>();
                 image.overrideSprite = paper;
                 image.type = Image.Type.Simple;
-                image.color = Color.white;
+                image.color = duel ? new Color32(255, 235, 208, 255) : Color.white;
             }
         }
 

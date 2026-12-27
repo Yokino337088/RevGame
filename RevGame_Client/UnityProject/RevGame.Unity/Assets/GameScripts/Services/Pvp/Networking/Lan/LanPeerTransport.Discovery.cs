@@ -12,6 +12,8 @@ namespace RevGame.Pvp.Networking
     {
         /// <summary>只在本地链路使用的补充发现组。保留原 IPv4 广播，供组播不可用的网络和旧客户端发现。</summary>
         private static readonly IPAddress DiscoveryGroup = IPAddress.Parse("239.255.77.77");
+        /// <summary>决斗使用独立消息类型。旧客户端不认识该类型，只会忽略，不能误弹普通围棋邀请。</summary>
+        private const string DuelInviteKind = "duel-invite";
         /// <summary>本会话是否成功加入发现组，失败时继续使用原局域网广播。</summary>
         private bool _multicastAvailable;
         /// <summary>仅在所有本地网络宣告路线都失败时返回提示，某一张虚拟网卡失败不会掩盖成功路线。</summary>
@@ -47,6 +49,8 @@ namespace RevGame.Pvp.Networking
             public bool busy;
             /// <summary>空闲宣告只通知设备存在。旧客户端省略该字段，按原有查询处理。</summary>
             public bool announceOnly;
+            /// <summary>只声明能识别独立决斗票据，具体规则指纹等建立可靠连接后再核对。</summary>
+            public bool supportsDuelInvitation;
         }
 
         /// <summary>尝试加入本地组播。TTL 为一跳，失败时保留广播发现，不影响监听与邀请。</summary>
@@ -119,7 +123,7 @@ namespace RevGame.Pvp.Networking
             _broadcasts.Add(new IPEndPoint(address, _options.DiscoveryPort));
         }
 
-        /// <summary>返回对战会话的生成消息包结果。</summary>
+        /// <summary>本机可同时接收两类邀请。名片标明支持决斗，玩家此刻的搜索模式只影响发出的邀请类型。</summary>
         private DiscoveryPacket MakePacket(string kind, string target, string ticket)
         {
             return new DiscoveryPacket
@@ -136,6 +140,7 @@ namespace RevGame.Pvp.Networking
                 controlPort = LocalControlPort,
                 transportPort = _transportPort,
                 ticket = ticket,
+                supportsDuelInvitation = true,
                 busy = _expectedPeer != null || IsConnected
             };
         }
@@ -246,7 +251,7 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>向主动查询者单独回复。主动搜索端也回应空闲宣告，两个空闲端不会彼此追发。</summary>
+        /// <summary>先确认来源，再区分发现、约棋、决斗和撤回。主动搜索端也回应空闲宣告，两个空闲端不会彼此追发。</summary>
         private void HandleDatagram(DiscoveryPacket packet, IPEndPoint remote)
         {
             if (packet == null || packet.magic != Magic || packet.version != ProtocolVersion || packet.id == LocalId ||
@@ -286,7 +291,7 @@ namespace RevGame.Pvp.Networking
             string remoteAddress = remote.Address.ToString();
             bool matchesInvitation = _expectedPeer != null && !_expectedPeer.ViaBridge && _expectedPeer.Id == packet.id &&
                 _expectedPeer.Address == remoteAddress && _expectedPeer.ControlPort == remote.Port;
-            if (packet.kind == "invite")
+            if (packet.kind == "invite" || packet.kind == DuelInviteKind)
             {
                 if (matchesInvitation)
                 {
@@ -308,6 +313,11 @@ namespace RevGame.Pvp.Networking
             }
             if (!matchesInvitation || packet.ticket != _ticket)
             {
+                // UDP 撤回可能比邀请先到。只登记刚才发现过的来源，不能打断当前正在办理的另一张票据。
+                if (packet.kind == "cancel" && _observedEndpoints.ContainsKey((packet.id, remote.Address, remote.Port)))
+                {
+                    RememberClosedInvitation(packet.ticket);
+                }
                 return;
             }
             if (packet.kind == "accept" && IsHost && !IsConnected && !_acceptedInvitation)
@@ -362,13 +372,16 @@ namespace RevGame.Pvp.Networking
             string name = SanitizeName(packet.name);
             string deviceName = SanitizeName(packet.deviceName);
             string deviceModel = SanitizeName(packet.deviceModel);
-            bool changed = peer.Name != name || peer.DeviceName != deviceName || peer.DeviceModel != deviceModel || peer.Address != address || peer.ControlPort != remote.Port || peer.Busy != packet.busy;
+            bool changed = peer.Name != name || peer.DeviceName != deviceName || peer.DeviceModel != deviceModel ||
+                peer.Address != address || peer.ControlPort != remote.Port || peer.Busy != packet.busy ||
+                peer.SupportsDuelInvitation != packet.supportsDuelInvitation;
             peer.Name = name;
             peer.DeviceName = deviceName;
             peer.DeviceModel = deviceModel;
             peer.Address = address;
             peer.ControlPort = remote.Port;
             peer.Busy = packet.busy;
+            peer.SupportsDuelInvitation = packet.supportsDuelInvitation;
             peer.SeenAt = now;
             if (changed)
             {
@@ -398,21 +411,54 @@ namespace RevGame.Pvp.Networking
             }
         }
 
-        /// <summary>保存来访邀请并按票据处理重发。只有原生直连需要临时端口，两条路线均需核对票据。</summary>
+        /// <summary>按最早失效顺序收回票据。仅在邀请控制包到达时查询，不给游戏逐帧路径增加扫描。</summary>
+        private bool IsClosedInvitation(string ticket)
+        {
+            double now = Now;
+            while (_closedInvitations.Count > 0 && _closedInvitations.Peek().Until <= now)
+            {
+                _closedInvitations.Dequeue();
+            }
+            foreach (var item in _closedInvitations)
+            {
+                if (item.Ticket == ticket)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>拒绝、超时和撤回都保护一个邀请周期，最多保留与可见设备数相同的记录。</summary>
+        private void RememberClosedInvitation(string ticket)
+        {
+            if (IsClosedInvitation(ticket))
+            {
+                return;
+            }
+            if (_closedInvitations.Count >= MaxPeers)
+            {
+                _closedInvitations.Dequeue();
+            }
+            _closedInvitations.Enqueue((ticket, Now + _options.InvitationTimeoutSeconds));
+        }
+
+        /// <summary>保存来访邀请并按玩法和票据处理重发。只有原生直连需要临时端口，两条路线均需核对票据。</summary>
         private void HandleInvitation(DiscoveryPacket packet, LanPeerInfo peer)
         {
             if (!peer.ViaBridge && (packet.transportPort < 1 || packet.transportPort > 65535))
             {
                 return;
             }
-            if (packet.ticket == _rejectedTicket && Now < _rejectedUntil)
+            bool duel = packet.kind == DuelInviteKind;
+            if (IsClosedInvitation(packet.ticket) || (duel && !peer.SupportsDuelInvitation))
             {
                 SendControl("decline", peer, packet.ticket);
                 return;
             }
             if (_expectedPeer != null)
             {
-                if (_ticket == packet.ticket && _expectedPeer.Id == peer.Id &&
+                if (!IsHost && _ticket == packet.ticket && DuelInvitation == duel && _expectedPeer.Id == peer.Id &&
                     _expectedPeer.Address == peer.Address && _expectedPeer.ControlPort == peer.ControlPort)
                 {
                     if (_acceptedInvitation || IsConnected)
@@ -421,21 +467,27 @@ namespace RevGame.Pvp.Networking
                     }
                     return;
                 }
+                // 另一轮邀约可能先于旧票撤回来。已回忙碌的票不能在旧票清理后因重发而重新弹窗。
+                if (packet.ticket != _ticket)
+                {
+                    RememberClosedInvitation(packet.ticket);
+                }
                 SendControl("busy", peer, packet.ticket);
                 return;
             }
             // 保存邀请时的地址副本：后续另一网卡广播更新列表，不能悄悄更改已获玩家同意的目标端点。
             _expectedPeer = CopyPeer(peer);
+            _expectedPeer.DuelInvitation = duel;
             IncomingInvitation = _expectedPeer;
             IsHost = false;
             _ticket = packet.ticket;
             _transportPort = packet.transportPort;
             _deadline = Now + _options.InvitationTimeoutSeconds;
-            Status = peer.Name + " 邀请你进行九路围棋对局";
+            Status = peer.Name + (duel ? " 邀请你决斗" : " 邀请你进行九路围棋对局");
             Changed?.Invoke();
         }
 
-        /// <summary>复制对端。</summary>
+        /// <summary>复制设备身份、发现路线及能力。邀请玩法由本轮发件或收件单独冻结。</summary>
         private static LanPeerInfo CopyPeer(LanPeerInfo peer)
         {
             return new LanPeerInfo
@@ -448,6 +500,7 @@ namespace RevGame.Pvp.Networking
                 Address = peer.Address,
                 ControlPort = peer.ControlPort,
                 Busy = peer.Busy,
+                SupportsDuelInvitation = peer.SupportsDuelInvitation,
                 SeenAt = peer.SeenAt
             };
         }

@@ -85,9 +85,9 @@ namespace RevGame.Pvp
             }
         }
 
-        // 等不到权威也可收尾：不无限占住正在预加载的引擎队列。
+        // 局域网没有断线重连。对方中途退出或内核准备失败时立即退场，服务器对局仍保留原本的恢复期限。
         internal bool DuelPreparationFailed =>
-            DuelError.Length != 0 || DuelPrep?.phase == DuelPrepPhase.Cancelled ||
+            DuelError.Length != 0 || DuelPrep?.phase == DuelPrepPhase.Cancelled || (Mode == PvpConnectionMode.Lan && !Connected) ||
             (_prepAbort && _clock.ElapsedMilliseconds - _prepAbortAt > 1200) ||
             ((DuelPrep == null || DuelPrep.phase != DuelPrepPhase.Released) &&
                 _clock.ElapsedMilliseconds - _prepStageStarted > DuelPreparation.StageTimeoutMs + DuelConfig.PickDurationMs);

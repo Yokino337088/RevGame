@@ -1,4 +1,3 @@
-using DG.Tweening;
 using RevGame.Flow;
 using RevGame.Pvp;
 using RevGame.Pvp.Duel;
@@ -156,7 +155,7 @@ namespace RevGame.View
             service.StartServer(service.Endpoint, service.Nickname);
         }
 
-        // 场景退出或组件被禁用时，和失焦一样清除未发送按键与预测轨迹。
+        /// <summary>场景退出或组件停用时归还角色颜色，清掉未发送输入和本次接触的表现计时。</summary>
         private void OnDisable()
         {
             RevEvent.RemoveAllByOwner(this);
@@ -166,6 +165,7 @@ namespace RevGame.View
             }
             _eclipse = 0;
             _networkSpellFraction = 0;
+            ResetContact();
             ClearHeldControls();
         }
 
@@ -321,6 +321,11 @@ namespace RevGame.View
                 }
             }
             bool newFrame = _seenFrame != view.Frame;
+            // 重连建立新基线时丢弃旧定格。基线上的命中已被服务消费，不能跨断点补播。
+            if (view.Frame < _seenFrame || (display.Baseline > _seenFrame && display.Baseline > 0))
+            {
+                ResetContact();
+            }
             // 起手和接触首次落屏必须看到对应原画，不能让网络坐标插值提前跳过关键帧。
             if (networked)
             {
@@ -344,6 +349,9 @@ namespace RevGame.View
                 _firstDrawFacing = firstFacing;
                 _secondDrawFacing = secondFacing;
             }
+            // 固定接触姿态时仍读取本帧输入、确认事件和血量，施法轨迹跟随最终的角色绘制点。
+            bool holdFirst = _firstContact.Sample(First, view.FirstAction, view.FirstStun, view.FirstHealth, ref firstPosition);
+            bool holdSecond = _secondContact.Sample(Second, view.SecondAction, view.SecondStun, view.SecondHealth, ref secondPosition);
             PaintActor(First, firstPosition, _firstDrawFacing);
             PaintActor(Second, secondPosition, _secondDrawFacing);
             Effects.Present(view, phases, firstPosition, secondPosition);
@@ -360,9 +368,9 @@ namespace RevGame.View
             int firstPose = _previewPose != 0 && service.MySide == GoSide.Black ? _previewPose : view.FirstAction;
             int secondPose = _previewPose != 0 && service.MySide == GoSide.White ? _previewPose : view.SecondAction;
             FirstAnimator.Paint(view.FirstHealth, firstAltitude, firstPose, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
-                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction);
+                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst);
             SecondAnimator.Paint(view.SecondHealth, secondAltitude, secondPose, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
-                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction);
+                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             FirstAnimator.ObserveSprite(First.sprite);
             SecondAnimator.ObserveSprite(Second.sprite);
@@ -579,7 +587,7 @@ namespace RevGame.View
             return fraction;
         }
 
-        // 追帧只补已确认的打击；技能起手只在当前仍可见时播放，爆点跟随实际显示坐标。
+        /// <summary>追帧只补已确认的打击。起手只在当前仍可见时播放，爆点跟随实际显示坐标。</summary>
         private void PaintDuelEvents(DuelSnapshot view, DuelSnapshot previous, bool current, Vector2 first, Vector2 second, Vector2 phases)
         {
             CameraRig.ObserveBounds(view.FirstX, view.SecondX);
@@ -593,25 +601,9 @@ namespace RevGame.View
                 Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second,
                     DuelConfig.ActionRange(true, view.SecondAction) * ArenaScale, view.SecondAge + phases.y);
             }
-            float impact = 0;
-            if (view.FirstHit != 0)
+            if (view.FirstHit != 0 || view.SecondHit != 0)
             {
-                // 同帧对打可能已打断出招者。前一帧仍持有命中的动作编号。
-                int action = view.FirstAction != 0 ? view.FirstAction : Mathf.Max(1, previous.FirstAction);
-                Effects.Hit(0, action, view.FirstFacing, second, action == 4 && previous.SecondMark > 1 && view.SecondMark == 0);
-                Flash(Second, action);
-                impact = ImpactStrength(action);
-            }
-            if (view.SecondHit != 0)
-            {
-                int action = view.SecondAction != 0 ? view.SecondAction : Mathf.Max(1, previous.SecondAction);
-                Effects.Hit(1, action, view.SecondFacing, first, action == 4 && previous.FirstMark > 1 && view.FirstMark == 0);
-                Flash(First, action);
-                impact = Mathf.Max(impact, ImpactStrength(action));
-            }
-            if (impact > 0)
-            {
-                CameraRig.Kick(impact);
+                BeginContact(view, previous, first, second, current);
             }
         }
 
@@ -630,19 +622,5 @@ namespace RevGame.View
             }
         }
 
-        // 同帧互击只取更重的一次震动。距离单位是擂台设计像素。
-        private static float ImpactStrength(int action)
-        {
-            return action == 3 ? 13f : action is 2 or 4 ? 7f : 3f;
-        }
-
-        // 命中时做一次受击着色，旧 Tween 先取消，避免重复叠加。
-        private void Flash(Image image, int action)
-        {
-            image.DOKill();
-            float strength = ImpactStrength(action) / 13f;
-            image.color = Color.Lerp(new Color(1, .77f, .68f), new Color(1, .41f, .37f), strength);
-            image.DOColor(Color.white, Mathf.Lerp(.11f, .23f, strength)).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
-        }
     }
 }

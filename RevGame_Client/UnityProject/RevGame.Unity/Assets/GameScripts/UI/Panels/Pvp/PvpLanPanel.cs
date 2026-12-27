@@ -7,12 +7,18 @@ using UnityEngine.UI;
 
 namespace RevGame.Pvp
 {
-    /// <summary>局域网发现页，用稳定设备标识驱动可见行，邀请由服务提交。</summary>
+    /// <summary>局域网发现页。围棋和决斗各自发起搜索，列表与邀请按钮只展示服务确认的本轮模式。</summary>
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "PvpMenu", Mask = RevUIMaskMode.None)]
     public sealed partial class PvpLanPanel : RevUIPanel
     {
         /// <summary>竖向行距，与预制体上下留白一并计入，单位为 UI 本地坐标。</summary>
         private const float RowHeight = 119;
+        /// <summary>决斗邀请沿用同一组暖杏底色和深栗色字，围棋保持原有青绿。</summary>
+        internal static readonly Color DuelPaper = new Color32(255, 211, 173, 255);
+        /// <summary>设备昵称、决斗按钮和来邀正文使用同一深色，浅底下依旧清晰。</summary>
+        internal static readonly Color32 DuelInk = new Color32(126, 55, 29, 255);
+        /// <summary>从棋友昵称区沿用的青绿色正文，用于池化行从决斗切回围棋。</summary>
+        internal static readonly Color32 GoInk = new Color32(18, 63, 61, 255);
         /// <summary>设备列表为空时显示的飞信，不拦截输入。</summary>
         [RevBind("background")] private Image _mail;
         /// <summary>当前允许接收邀请时的开信封。</summary>
@@ -35,6 +41,8 @@ namespace RevGame.Pvp
         [RevBind("presence/label")] private Text _presenceLabel;
         /// <summary>使用平台的发现通道，网页通过同网桥接入。</summary>
         [RevBind("search")] private Button _searchButton;
+        /// <summary>面板装配时复用同页搜索按钮并单独接线，关闭复用时不再追加监听。</summary>
+        private Button _duelSearchButton;
         /// <summary>空闲宣告与接收邀请的按钮，只在支持发现的平台可用。</summary>
         [RevBind("presence")] private Button _presenceButton;
         /// <summary>本次页面显示的空闲接收授权，成功打开原生发现或收到网页登记回执后才保存。</summary>
@@ -47,6 +55,10 @@ namespace RevGame.Pvp
         private string _shownSearchStatus;
         /// <summary>上一帧显示的底层网络错误，只有变化才改状态文字。</summary>
         private string _shownLanError;
+        /// <summary>即使重新搜索后人数没有变化，也要更新模式和提示色。</summary>
+        private bool _shownDuel;
+        /// <summary>发出邀请未获回应时，提示玩家切换搜索会撤回。</summary>
+        private bool _shownPending;
         /// <summary>实际使用的竖向滚动容器。</summary>
         [RevBind("scroll")] private ScrollRect _scroll;
         /// <summary>保持隐藏的现有行预制原型。</summary>
@@ -65,38 +77,91 @@ namespace RevGame.Pvp
             public readonly string Model;
             /// <summary>展示用地址。</summary>
             public readonly string Address;
-            /// <summary>对局中的设备不能邀请。</summary>
-            public readonly bool Busy;
+            /// <summary>绑定时的邀请模式，不能用点击瞬间的新模式解释旧按钮。</summary>
+            public readonly bool Duel;
+            /// <summary>不可邀请的具体原因。为空表示可向该玩家发送当前模式的邀请。</summary>
+            public readonly string BlockedReason;
+            /// <summary>忙碌、等待对方和版本不支持的设备都没有发送入口。</summary>
+            public bool Busy => BlockedReason != null;
 
             /// <summary>一次复制值，用于列表跨帧保持相同的显示和邀请身份。</summary>
-            public PeerRow(string id, string name, string device, string model, string address, bool busy)
+            public PeerRow(string id, string name, string device, string model, string address, bool duel, string blockedReason)
             {
                 Id = id;
                 Name = name;
                 Device = device;
                 Model = model;
                 Address = address;
-                Busy = busy;
+                Duel = duel;
+                BlockedReason = blockedReason;
             }
 
             /// <summary>同一组可见字段无变化时不重新绑定。</summary>
             public bool Equals(PeerRow other)
             {
                 return Id == other.Id && Name == other.Name && Device == other.Device
-                    && Model == other.Model && Address == other.Address && Busy == other.Busy;
+                    && Model == other.Model && Address == other.Address && Duel == other.Duel && BlockedReason == other.BlockedReason;
             }
         }
 
         /// <summary>权威设备发现和邀请服务。</summary>
         private PvpService Service => RevServices.GetRequired<PvpService>();
 
-        /// <summary>复用项目现有的安全区和滚动模板。</summary>
+        /// <summary>先完成双入口装配，再由原有安全区和点击反馈接管全部按钮。</summary>
         protected override void OnBindView()
         {
-            RevGame.UI.ButtonFeedback.Attach(transform, "search", "presence", "back");
+            BindSearchButtons();
+            RevGame.UI.ButtonFeedback.Attach(transform, "search", "duelSearch", "presence", "back");
             RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             _template.gameObject.SetActive(false);
-            _searchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
+            _searchButton.interactable = _duelSearchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
+        }
+
+        /// <summary>昵称与接收开关放左列，两种邀请在右列等宽排列，沿用原面板已加载的底板、图标和字库。</summary>
+        private void BindSearchButtons()
+        {
+            Text goTitle = _searchButton.transform.Find("label").GetComponent<Text>();
+            goTitle.text = "围棋 · 搜索同网设备";
+            // 让预制体的自动字号同时检查高度。最长昵称与状态合并时不能挤到第一条设备行。
+            _state.verticalOverflow = VerticalWrapMode.Truncate;
+            _duelSearchButton = Instantiate(_searchButton, transform, false);
+            _duelSearchButton.name = "duelSearch";
+            // 原按钮已经由框架绑定围棋搜索，复制后须使用独立事件，避免一次点击触发两轮搜索。
+            _duelSearchButton.onClick = new Button.ButtonClickedEvent();
+            _duelSearchButton.onClick.AddListener(SearchDuel);
+            Text title = _duelSearchButton.transform.Find("label").GetComponent<Text>();
+            title.text = "决斗模式邀请";
+            var duel = (RectTransform)_duelSearchButton.transform;
+            var search = (RectTransform)_searchButton.transform;
+            var presence = (RectTransform)_presenceButton.transform;
+            Transform indicator = presence.Find("westSwitch");
+            if (indicator == null)
+            {
+                // 旧版面板的第二行右边是状态文字，兼容时把新入口放在底部返回按钮旁。
+                duel.anchoredPosition = new Vector2(search.anchoredPosition.x, ((RectTransform)transform.Find("back")).anchoredPosition.y);
+                return;
+            }
+
+            // 两列沿用原来的昵称和搜索宽度，列表的视口与空状态插画保持不动。
+            goTitle.rectTransform.anchoredPosition = new Vector2(32, 3);
+            duel.anchoredPosition = new Vector2(search.anchoredPosition.x, presence.anchoredPosition.y);
+            var nickname = (RectTransform)_nickname.transform;
+            presence.anchoredPosition = new Vector2(nickname.anchoredPosition.x, presence.anchoredPosition.y);
+            presence.sizeDelta = new Vector2(nickname.sizeDelta.x, presence.sizeDelta.y);
+            var envelope = presence.Find("westIcon").GetComponent<Image>();
+            envelope.rectTransform.anchoredPosition = new Vector2(-204, 4);
+            ((RectTransform)indicator).anchoredPosition = new Vector2(186, 4);
+            _presenceLabel.rectTransform.anchoredPosition = new Vector2(-18, 4);
+            _presenceLabel.rectTransform.sizeDelta = new Vector2(296, 62);
+            _presenceLabel.resizeTextMaxSize = 29;
+            _presenceLabel.verticalOverflow = VerticalWrapMode.Truncate;
+            _presenceLabel.alignment = TextAnchor.MiddleCenter;
+
+            // 浅色按钮和信封都来自同一张对战图集，运行时只改实例颜色。
+            _duelSearchButton.image.sprite = transform.Find("back").GetComponent<Image>().sprite;
+            _duelSearchButton.image.color = DuelPaper;
+            _duelSearchButton.transform.Find("westIcon").GetComponent<Image>().sprite = envelope.sprite;
+            title.color = DuelInk;
         }
 
         /// <summary>准备这次打开的列表。发布后由导航接管邀请控件挂载。</summary>
@@ -132,14 +197,35 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>按玩家操作开始主动查询，网页由浏览器提示本地网络权限。</summary>
+        /// <summary>原有搜索入口始终重新查询围棋棋友，包括从决斗切回时。</summary>
         [RevButtonClick("search")]
         private void Search()
         {
-            if (LanPeerTransport.SupportsDiscovery)
+            RestartSearch(false);
+        }
+
+        /// <summary>独立按钮只发起决斗搜索，发现阶段不创建房间。</summary>
+        private void SearchDuel()
+        {
+            RestartSearch(true);
+        }
+
+        /// <summary>重复搜索和模式切换共用服务的撤回、重新发现流程，同帧撤下失效设备行。</summary>
+        private void RestartSearch(bool duel)
+        {
+            if (!LanPeerTransport.SupportsDiscovery || Service.Lan?.CanSearch == false)
+            {
+                return;
+            }
+            if (duel)
+            {
+                Service.StartLanDuel(_nickname.text);
+            }
+            else
             {
                 Service.StartLan(_nickname.text);
             }
+            RefreshView();
         }
 
         /// <summary>页面交接完成后启用接收；若从大厅转交了邀请，沿用原来处理该邀请的监听。</summary>
@@ -186,7 +272,7 @@ namespace RevGame.Pvp
             RefreshView();
         }
 
-        /// <summary>切换授权后一次更新按钮文案。</summary>
+        /// <summary>开关本身表达授权状态，文字只说明它控制的功能。旧面板没有开关时保留动作提示。</summary>
         private void RefreshPresenceLabel()
         {
             if (_presenceLabel != null)
@@ -196,6 +282,7 @@ namespace RevGame.Pvp
                 target.sprite = _presenceAllowed && !_waitingForBridge ? presenceOn : presenceOff;
                 _presenceLabel.text = !LanPeerTransport.SupportsDiscovery ? "当前平台不支持同网发现"
                     : _waitingForBridge ? "取消连接局域网桥"
+                    : indicator != null ? "跨界面接收邀请"
                     : _presenceAllowed ? "关闭跨界面接收邀请" : "允许在各界面接收邀请";
             }
         }
@@ -208,7 +295,7 @@ namespace RevGame.Pvp
             RevUI.Get<PvpPanel>()?.ShowDestination("Entry");
         }
 
-        /// <summary>更新快照和提示。网络同值通知不重新分配列表，也不重复写控件。</summary>
+        /// <summary>只读当前发现会话。等待回信时可重新搜索，已收到邀请或正在握手时锁住模式。</summary>
         protected override void OnRefreshView()
         {
             if (_devices == null)
@@ -238,7 +325,13 @@ namespace RevGame.Pvp
                 }
                 RefreshPresenceLabel();
             }
-            IReadOnlyList<LanPeerInfo> peers = lan?.IsSearching == true ? lan.Peers : null;
+            bool canSearch = LanPeerTransport.SupportsDiscovery && lan?.CanSearch != false;
+            _searchButton.interactable = _duelSearchButton.interactable = _presenceButton.interactable = canSearch;
+            // 搜索围棋时也能收到决斗邀请。接受后收起原列表，握手提示只认双方确认的票据。
+            bool joining = lan != null && !lan.CanSearch && lan.IncomingInvitation == null;
+            bool duel = joining ? lan.DuelInvitation : lan?.SearchDuel == true;
+            bool pending = lan?.PendingOutgoingInvitation == true;
+            IReadOnlyList<LanPeerInfo> peers = !joining && lan?.IsSearching == true ? lan.Peers : null;
             int count = peers?.Count ?? 0;
             _mail.enabled = count == 0;
             // 设备行和待机插画共用同一片空间，列表出现时把提示移到上沿。
@@ -249,58 +342,118 @@ namespace RevGame.Pvp
             }
             string searchStatus = lan == null ? null : Service.Status;
             string networkError = lan == null || string.IsNullOrEmpty(lan.AnnouncementError) ? lan?.LastError : lan.AnnouncementError;
-            if (_shownPeerCount != count || _shownSearchStatus != searchStatus || _shownLanError != networkError)
+            if (_shownPeerCount != count || _shownSearchStatus != searchStatus || _shownLanError != networkError
+                || _shownDuel != duel || _shownPending != pending)
             {
                 string text = !LanPeerTransport.SupportsDiscovery ? "当前平台不支持同网发现"
-                    : lan == null ? "点击搜索查看同网设备，或开启空闲接收邀请。"
+                    : lan == null ? "选择围棋或决斗，搜索同网棋友"
+                    : pending ? searchStatus + "\n重新搜索将撤回本次邀请"
+                    : joining ? (duel ? "决斗对局" : "九路围棋") + "\n" + searchStatus
                     : count == 0 ? searchStatus
-                    : "已发现 " + count + " 台设备 · 点击发送邀请\n" + searchStatus;
-                if (LanPeerTransport.SupportsDiscovery && count == 0)
+                    : (duel ? "决斗邀请" : "围棋邀请") + " · 已发现 " + count + " 台设备\n" + searchStatus;
+                if (LanPeerTransport.SupportsDiscovery && count == 0 && !pending && !joining)
                 {
-                    text += "\n" + (string.IsNullOrEmpty(networkError) ? LanPeerTransport.DiscoveryHint : networkError);
+                    string hint = string.IsNullOrEmpty(networkError) ? LanPeerTransport.DiscoveryHint : networkError;
+                    if (hint != text)
+                    {
+                        text += "\n" + hint;
+                    }
                 }
+                _state.color = duel ? DuelInk : GoInk;
                 _state.text = text;
                 _shownPeerCount = count;
                 _shownSearchStatus = searchStatus;
                 _shownLanError = networkError;
+                _shownDuel = duel;
+                _shownPending = pending;
             }
+            // 状态刷新频率高于名片变化，仅实际展示数据变化时分配新快照。
             bool changed = count != _snapshot.Length;
             for (int i = 0; !changed && i < count; i++)
             {
-                changed = !CopyPeer(peers[i]).Equals(_snapshot[i]);
+                changed = !CopyPeer(lan, peers[i]).Equals(_snapshot[i]);
             }
             if (changed)
             {
                 var snapshot = new PeerRow[count];
                 for (int i = 0; i < count; i++)
                 {
-                    snapshot[i] = CopyPeer(peers[i]);
+                    snapshot[i] = CopyPeer(lan, peers[i]);
                 }
                 _snapshot = snapshot;
                 _devices.SetItems(_snapshot);
             }
         }
 
-        /// <summary>冻结单行可见内容，时间戳变化不触发重绑。</summary>
-        private static PeerRow CopyPeer(LanPeerInfo peer)
+        /// <summary>把模式和发送资格一起冻结。旧版仍可下棋，决斗入口提示对方更新。</summary>
+        private static PeerRow CopyPeer(LanPeerTransport lan, LanPeerInfo peer)
         {
-            return new PeerRow(peer.Id, peer.Name, peer.DeviceName, peer.DeviceModel, peer.Address, peer.Busy);
+            string blocked = lan.PendingPeerId == peer.Id ? "等待回应"
+                : lan.SearchDuel && !peer.SupportsDuelInvitation ? "对方需更新"
+                : peer.Busy ? "忙碌"
+                : lan.PendingOutgoingInvitation || !lan.CanSearch ? "暂不可邀" : null;
+            return new PeerRow(peer.Id, peer.Name, peer.DeviceName, peer.DeviceModel, peer.Address, lan.SearchDuel, blocked);
         }
 
-        /// <summary>用现有行控件落屏，点击处理仅在本代身份仍有效时提交。</summary>
+        /// <summary>用同一套颜色和文字绘制正式设备行与编辑器示例，绑定时覆盖回收前的全部显示值。</summary>
+        private Button PaintPeer(RectTransform root, PeerRow peer)
+        {
+            Button button = root.GetComponent<Button>();
+            // 暖色底板自带深色按钮区。复用行每次完整写回颜色，避免围棋设备残留决斗配色。
+            button.image.sprite = peer.Busy || peer.Duel ? peerBusy : peerReady;
+            button.image.color = peer.Duel ? DuelPaper : Color.white;
+            Text nickname = root.Find("name").GetComponent<Text>();
+            nickname.color = peer.Duel ? DuelInk : GoInk;
+            nickname.text = peer.Name;
+            Text detail = root.Find("detail").GetComponent<Text>();
+            detail.color = peer.Duel ? new Color32(111, 71, 49, 255) : new Color32(74, 111, 103, 255);
+            detail.text = peer.Device + "  /  " + peer.Model + "    " + peer.Address;
+            Text action = root.Find("action").GetComponent<Text>();
+            action.text = peer.BlockedReason ?? (peer.Duel ? "邀请决斗" : "邀请下棋");
+            // 禁用时底图会自动变浅，深色字仍能看清“等待回应”和“对方需更新”。
+            action.color = peer.Busy ? Color.black : Color.white;
+            button.interactable = !peer.Busy;
+            return button;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>仅供编辑器离屏副本展示双入口及示例设备。复用正式排版和行样式，不读玩家授权或打开端口。</summary>
+        public void PreviewInvitations(string mode)
+        {
+            _searchButton = transform.Find("search").GetComponent<Button>();
+            _presenceButton = transform.Find("presence").GetComponent<Button>();
+            _presenceLabel = transform.Find("presence/label").GetComponent<Text>();
+            _nickname = transform.Find("nickname").GetComponent<InputField>();
+            _state = transform.Find("state").GetComponent<Text>();
+            _template = (RectTransform)transform.Find("scroll/viewport/content/item");
+            BindSearchButtons();
+            RefreshPresenceLabel();
+            bool listed = mode == "duel" || mode == "go";
+            _template.gameObject.SetActive(listed);
+            if (!listed)
+            {
+                _state.text = "选择围棋或决斗，搜索同网棋友\n" + LanPeerTransport.DiscoveryHint;
+                return;
+            }
+            // 测试数据只写临时实例，卡片上的示例地址不参与实际邀请。
+            transform.Find("background").GetComponent<Image>().enabled = false;
+            bool duel = mode == "duel";
+            _state.color = duel ? DuelInk : GoInk;
+            _state.rectTransform.anchoredPosition = new Vector2(0, -7);
+            _state.rectTransform.sizeDelta = new Vector2(997, 90);
+            _state.text = duel ? "决斗邀请 · 已发现 1 台设备" : "围棋邀请 · 已发现 1 台设备";
+            PaintPeer(_template, new PeerRow("preview", "小满", "棋友", "Android", "192.168.1.8", duel, null));
+        }
+#endif
+
+        /// <summary>绑定虚拟行，点击时复核行版本和玩法，回收时解除该次监听。</summary>
         private Action BindPeer(RevUIVirtualRow row, PeerRow peer)
         {
             RectTransform root = row.Root;
             root.name = "device" + row.Index;
-            Button button = root.GetComponent<Button>();
-            button.image.sprite = peer.Busy ? peerBusy : peerReady;
-            root.Find("name").GetComponent<Text>().text = peer.Name;
-            root.Find("detail").GetComponent<Text>().text = peer.Device + "  /  " + peer.Model + "    " + peer.Address;
-            Text action = root.Find("action").GetComponent<Text>();
-            action.text = peer.Busy ? "忙碌" : "点击邀请";
-            action.color = Color.white;
-            button.interactable = !peer.Busy;
+            Button button = PaintPeer(root, peer);
             int version = row.BindingVersion;
+            // 滚动复用同一按钮时，旧绑定的回调不得向原先的玩家发送邀请。
             UnityEngine.Events.UnityAction listener = () =>
             {
                 if (row.IsCurrent(version) && !peer.Busy)
@@ -312,10 +465,17 @@ namespace RevGame.Pvp
                         return;
                     }
 #endif
-                    Service.Invite(peer.Id);
+                    // 回调排队时玩家可能已经换了搜索模式，不能把已看见的邀请改成另一种。
+                    LanPeerTransport lan = Service.Lan;
+                    if (lan?.IsSearching == true && lan.SearchDuel == peer.Duel && lan.CanSearch && !lan.PendingOutgoingInvitation)
+                    {
+                        Service.Invite(peer.Id);
+                        RefreshView();
+                    }
                 }
             };
             button.onClick.AddListener(listener);
+            // 虚拟列表在行退场或换人时调用，保持每个可见按钮只有一份订阅。
             return () =>
             {
                 if (button != null)
@@ -332,9 +492,13 @@ namespace RevGame.Pvp
             ReleaseList();
         }
 
-        /// <summary>根节点直接退出时也对称取消所有行和刷新任务。</summary>
+        /// <summary>面板销毁时解绑动态按钮。普通关窗会复用按钮，只需要收回行和刷新任务。</summary>
         protected override void OnRelease()
         {
+            if (_duelSearchButton != null)
+            {
+                _duelSearchButton.onClick.RemoveListener(SearchDuel);
+            }
             ReleaseList();
         }
 
@@ -379,12 +543,13 @@ namespace RevGame.Pvp
             });
         }
 
-        /// <summary>暴露逻辑行数、实际实例和顶部身份，不读取场外硬编码的数据。</summary>
+        /// <summary>读回真实滚动行、搜索模式及首行的文字、颜色和可点击状态，供双端验收识别切换残留。</summary>
         public object ScrollStateForCheck()
         {
             int first = _devices?.FirstVisibleIndex ?? -1;
             RevUIVirtualRow row = null;
             _devices?.TryGetRow(first, out row);
+            Button firstButton = row?.Root.GetComponent<Button>();
             RevUIVirtualRow target = null;
             _devices?.TryGetRow(first + 1, out target);
             return new Dictionary<string, object>
@@ -397,20 +562,25 @@ namespace RevGame.Pvp
                 ["position"] = _scroll.verticalNormalizedPosition,
                 ["first"] = first,
                 ["firstKey"] = row?.Key ?? string.Empty,
+                ["duelSearch"] = _shownDuel,
+                ["state"] = _state.text,
+                ["firstAction"] = row?.Root.Find("action").GetComponent<Text>().text ?? string.Empty,
+                ["firstInvitable"] = firstButton != null && firstButton.IsInteractable(),
+                ["firstColor"] = firstButton == null ? string.Empty : ColorUtility.ToHtmlStringRGB(firstButton.image.color),
                 ["clickQuery"] = target == null ? string.Empty : "PvpLanPanel/scroll/viewport/content/" + target.Root.name,
                 ["clickKey"] = target?.Key ?? string.Empty,
                 ["clicked"] = _fixtureClicked
             };
         }
 
-        /// <summary>加载可复现的千条显示数据，实际邀请分支只记录点击键。</summary>
+        /// <summary>加载一千条可邀请的围棋测试行，实际邀请分支只记录点击键。</summary>
         internal void LoadListFixture()
         {
             _fixtureClicked = string.Empty;
             _fixtureRows = new PeerRow[1000];
             for (int i = 0; i < _fixtureRows.Length; i++)
             {
-                _fixtureRows[i] = new PeerRow("peer-" + i, "棋友 " + i, "测试设备", "观察组", "loopback", false);
+                _fixtureRows[i] = new PeerRow("peer-" + i, "棋友 " + i, "测试设备", "观察组", "loopback", false, null);
             }
             _devices.SetItems(_fixtureRows);
         }

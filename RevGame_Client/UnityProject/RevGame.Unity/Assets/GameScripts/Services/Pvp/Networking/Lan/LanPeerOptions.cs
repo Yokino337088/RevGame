@@ -52,6 +52,18 @@ namespace RevGame.Pvp.Networking
         public int ControlPort { get; internal set; }
         /// <summary>跟踪对战会话的忙碌是否成立。</summary>
         public bool Busy { get; internal set; }
+        /// <summary>设备在发现名片中明确声明能处理独立决斗邀请，旧端未声明时只可约棋。</summary>
+        public bool SupportsDuelInvitation
+        {
+            get;
+            internal set;
+        }
+        /// <summary>仅在冻结的邀请副本上记录本次约战类型，普通设备行不受对方搜索偏好影响。</summary>
+        public bool DuelInvitation
+        {
+            get;
+            internal set;
+        }
         /// <summary>对战会话用来判定已见时刻的时间点。</summary>
         internal double SeenAt;
         /// <summary>当前展示路线已经给本机发过定向回复，普通广播仅在换路或过期时替代它。</summary>

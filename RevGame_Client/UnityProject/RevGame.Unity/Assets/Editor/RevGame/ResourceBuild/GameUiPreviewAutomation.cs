@@ -81,7 +81,7 @@ namespace RevGame.Editor
             public string prefab;
             public string output;
             public bool plain;
-            // 仅在棋盘离屏副本上显示指定的局内状态，原预制体仍由业务控制显隐。
+            // 棋盘用 challenge 或 scoring，局域网用 go 或 duel 显示对应示例行，留空看初始布局。
             public string boardState;
             /// <summary>仅大厅预览使用，展示额外的网页入口和未读示例。</summary>
             public bool lobbyExtras;
@@ -114,7 +114,7 @@ namespace RevGame.Editor
             return PreviewType.GetMethod("Audit").Invoke(null, null);
         }
 
-        /// <summary>普通预览保留设计分辨率与编辑器补图选项。</summary>
+        /// <summary>离屏预览保留设计分辨率。局域网可用 boardState 选择围棋或决斗示例，不启动联机。</summary>
         [RevAutomationAction("game.ui.preview-capture", Environment = "edit", Keys = new[] { "prefab", "output", "plain", "boardState", "lobbyExtras", "quit", "chapterProgress", "entryChapter", "entryRound" }, Description = "离屏渲染 UI 预制体；plain=true 看原图，boardState 可选 challenge 或 scoring，lobbyExtras=true 看网页入口和未读点，chapterProgress=true 看部分通关，entryChapter=1 和 entryRound=0 看入场确认")]
         public static object Capture(RevAutomationRequest request)
         {
@@ -128,6 +128,10 @@ namespace RevGame.Editor
             else if (!args.plain && args.prefab == GameResourceBuild.ChapterSelectPrefab)
             {
                 prepare = levels => PreviewType.GetMethod("PrepareChapters").Invoke(null, new object[] { levels, args.chapterProgress, args.entryChapter, args.entryRound });
+            }
+            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/Menu/PvpLanPanel.prefab")
+            {
+                prepare = lan => PreviewType.GetMethod("PrepareLan").Invoke(null, new object[] { lan, args.boardState });
             }
             else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab" &&
                 (args.boardState == "challenge" || args.boardState == "scoring"))

@@ -1,11 +1,12 @@
 using RevGame.Pvp.Duel;
+using RevGame.Services;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    // 决斗场景拥有四个复用特效层。动作开始与命中分别消费已确认事件，回滚不重播音效和粒子。
+    /// <summary>决斗场景复用四层手绘特效、双席命中画布与限量声道。只从已确认事件起播，回滚不补放。</summary>
     public sealed class DuelStrikeEffects : MonoBehaviour
     {
         // 黑方的出招图层，诊断读取 enabled 确认它实际播放。
@@ -24,7 +25,7 @@ namespace RevGame.View
         public AudioClip[] YayaCastSounds;
         // 两席共用五种命中声，前三槽沿用普攻、鸦袭和鸦宴，后两槽分别是横扫和引爆。
         public AudioClip[] YayaImpactSounds;
-        // 场景唯一的二维声源。退出场景即释放，音量读取 Revolution 门面。
+        // 场景预置的二维声源。只叠一层重音，两席起手与命中主声复用它的混音组。
         public AudioSource Speaker;
         // 已序列化的短效模板，随内置决斗场景加载，池中所有实例共享一份材质。
         public DuelArenaFxGraphic ParticlePrefab;
@@ -84,6 +85,10 @@ namespace RevGame.View
         internal int ImpactSoundMaskForCheck { get; private set; }
         // 实际提交的五个命中音槽位，区分掠羽普通命中和引爆。
         internal int HitClipsForCheck { get; private set; }
+        /// <summary>网格实际提交的低扫、二段踢、旋踢、普通法术、鸦宴及引爆各占一位。</summary>
+        internal int ContactMaskForCheck => _magic == null ? 0 : _magic.ContactMask;
+        /// <summary>本局确实交给额外声源的命中层次数，不含空挥、静音和互击抑制的重复声。</summary>
+        internal int LayeredHitsForCheck { get; private set; }
 #endif
 
         // 单个表现事件的播放参数，值类型随图层复用。
@@ -130,9 +135,13 @@ namespace RevGame.View
             public DuelArenaFxGraphic.Shape Shape;
         }
 
-        // 只在进场时找一次四个网格修改器，并预留一组可立即取用的粒子。
+        /// <summary>进场准备四个网格修改器、双席声道和短效池，第一击不再临时创建声源或请求加载片段。</summary>
         internal void Prepare(Transform firstActor)
         {
+            if (_reveal != null)
+            {
+                return;
+            }
             _reveal = new[]
             {
                 First.GetComponent<DuelCastReveal>(), Second.GetComponent<DuelCastReveal>(),
@@ -141,13 +150,13 @@ namespace RevGame.View
             var layer = new GameObject("RavenMagic", typeof(RectTransform), typeof(CanvasRenderer), typeof(DuelRavenGraphic));
             _magic = layer.GetComponent<DuelRavenGraphic>();
             _magic.Initialize(First, firstActor);
+            // 部分腿法关闭了导入时预载。只预热本场景已持有的短音，不另开资源请求。
+            WarmClips(YayaCastSounds);
+            WarmClips(YayaImpactSounds);
             for (int i = 0; i < _castVoices.Length; i++)
             {
-                AudioSource voice = Speaker.gameObject.AddComponent<AudioSource>();
-                voice.playOnAwake = false;
-                voice.spatialBlend = 0;
-                voice.outputAudioMixerGroup = Speaker.outputAudioMixerGroup;
-                _castVoices[i] = voice;
+                _castVoices[i] = CreateVoice();
+                _hitVoices[i] = CreateVoice();
             }
             _poolReady = true;
             for (int index = 0; index < _particles.Length; index++)
@@ -161,8 +170,36 @@ namespace RevGame.View
             }
         }
 
-        // 每席独占一个起手声源，追帧时可从对应采样点播放，命中声仍由公共声源叠加。
+        // 每席独占一个起手声源，追帧时可从对应采样点播放。
         private readonly AudioSource[] _castVoices = new AudioSource[2];
+        /// <summary>每席保留一个主撞击声源，连段替换尾音，互击可分别调低两边的音量。</summary>
+        private readonly AudioSource[] _hitVoices = new AudioSource[2];
+        /// <summary>按席位记录上次撞击的非缩放时刻，互击去重不依赖音频线程是否已开始播放。</summary>
+        private readonly float[] _lastHitAt = { float.NegativeInfinity, float.NegativeInfinity };
+        /// <summary>互击时保留更重的一层，避免总是由先处理的黑方决定声音。</summary>
+        private int _accentPriority;
+
+        /// <summary>只载入场景已绑定而尚未读取的短音数据，片段寿命跟随现有擂台资源租约。</summary>
+        private static void WarmClips(AudioClip[] clips)
+        {
+            foreach (AudioClip clip in clips)
+            {
+                if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+                {
+                    clip.LoadAudioData();
+                }
+            }
+        }
+
+        /// <summary>进场时创建一次，继承场景混音组。声源附在擂台根上，离场随根销毁。</summary>
+        private AudioSource CreateVoice()
+        {
+            AudioSource voice = Speaker.gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 0;
+            voice.outputAudioMixerGroup = Speaker.outputAudioMixerGroup;
+            return voice;
+        }
 
         // 每席按起始帧消费一次权威起手。同角色共用素材，播放状态和去重各自独立。
         public void Observe(int seat, int action, int startFrame, int facing, Vector2 position, float reach, float age = 0)
@@ -188,7 +225,7 @@ namespace RevGame.View
             }
             // 法术起手给命中瞬态留余量，空挥也能听到出招。
             AudioClip clip = YayaCastSounds[action - 1];
-            bool audible = spell ? PlayCast(seat, clip, age * DuelActionTiming.Step) : Play(clip, .57f);
+            bool audible = PlayCast(seat, clip, age * DuelActionTiming.Step, spell ? .44f : .48f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             int bit = 1 << (action - 1);
             CastMaskForCheck |= bit;
@@ -244,22 +281,18 @@ namespace RevGame.View
             return DuelConfig.ActionHitFrame(action) * DuelConfig.FrameMs / 1000f;
         }
 
-        // 命中由原生结算后落屏。两席用鸦鸦的高度、序列和音色，各自播放到对手身上。
+        /// <summary>只消费原生确认的命中，画布和主撞击声使用同一事件，普通腿法额外叠手绘序列。</summary>
         public void Hit(int seat, int action, int facing, Vector2 target, bool detonated)
         {
             int tier = Tier(action);
-            if (DuelRavenGraphic.IsSpell(action))
+            Vector2 point = _magic.Impact(seat, action, facing, target, detonated);
+            if (!DuelRavenGraphic.IsSpell(action))
             {
-                _magic.Impact(seat, action, facing, target, detonated);
+                KickImpact(seat, action, facing, point);
             }
-            else
-            {
-                KickImpact(seat, action, facing, target);
-            }
-            // 只有权威命中才触发撞击。引爆音已包含横扫声，避免同时叠两份低频。
+            // 引爆音包含横扫，保留独立槽位，不能把横扫和引爆同时当成主声。
             int sound = action switch { 4 when detonated => 4, 4 => 3, _ => tier };
-            float gain = sound switch { 0 => .75f, 2 or 4 => .91f, _ => .84f };
-            bool audible = Play(YayaImpactSounds[sound], gain);
+            bool audible = PlayImpact(seat, action, sound);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             ImpactsForCheck++;
             if (audible)
@@ -274,19 +307,15 @@ namespace RevGame.View
 #endif
         }
 
-        // 用脚部高度定位命中闪光和由擂台池管理的短拖尾。
-        private void KickImpact(int seat, int action, int facing, Vector2 target)
+        /// <summary>三段腿法的冲击环逐步变大，沿攻击方向的尖刺交给同一画布绘制，避免每根火花各借一个对象。</summary>
+        private void KickImpact(int seat, int action, int facing, Vector2 origin)
         {
-            Vector2 origin = target + new Vector2(0, action == 1 ? -90 : 18);
+            float size = action switch { 1 => 226, 5 => 272, _ => 336 };
             Begin(seat == 0 ? FirstImpact : SecondImpact, _reveal[seat + 2], ref _impacts[seat],
-                YayaImpactSequences[action - 1].Frames, origin, Vector2.one * 294, .25f, facing, true, YayaTint, impact: true);
-            SpawnRing(origin, Vector2.one * 330, YayaTint, .25f);
-            for (int index = 0; index < 4; index++)
+                YayaImpactSequences[action - 1].Frames, origin, Vector2.one * size, .25f, facing, true, YayaTint, impact: true);
+            if (GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash))
             {
-                float angle = Mathf.Lerp(-.88f, .95f, index / 3f);
-                Vector2 direction = new Vector2(facing * Mathf.Cos(angle), Mathf.Sin(angle));
-                SpawnParticle(origin, direction * (440 + index * 39), new Vector2(54 + index * 6, 24), YayaTint,
-                    .19f + .017f * index, DuelArenaFxGraphic.Shape.Streak);
+                SpawnRing(origin, Vector2.one * (size * 1.13f), YayaTint, .25f);
             }
         }
 
@@ -305,7 +334,7 @@ namespace RevGame.View
                 Frames = frames, Impact = impact, Radial = radial, Facing = facing, Energy = energy
             };
             layer.sprite = frames[0];
-            layer.color = new Color(1, 1, 1, impact ? 1 : 0);
+            layer.color = new Color(1, 1, 1, impact ? ImpactOpacity : 0);
             layer.rectTransform.anchoredPosition = position;
             layer.rectTransform.sizeDelta = size * (impact ? .66f : .40f);
             layer.rectTransform.localScale = new Vector3(facing < 0 ? -1 : 1, 1, 1);
@@ -313,31 +342,87 @@ namespace RevGame.View
             reveal.Paint(impact ? .73f : 0, radial);
         }
 
-        // PCM 已在场景中预载。跨过整段起手就跳过，不在命中之后补播一次完整的蓄力。
-        private bool PlayCast(int seat, AudioClip clip, float elapsed)
+        /// <summary>关闪光后保留低亮度的接触位置提示，首帧和随后更新使用同一透明度。</summary>
+        private static float ImpactOpacity => GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash) ? 1 : .36f;
+
+        /// <summary>二维声源沿用项目开关、总音量和音效分组，零音量不提交无声的重音。</summary>
+        private static float EffectsVolume => RevSound.Enabled && !RevSound.Mute
+            ? RevSound.MasterVolume * RevSound.GetVolume(RevSoundKind.Sfx) : 0;
+
+        /// <summary>按实际动作年龄播放起手音。追帧跨过整段起手就跳过，不能在命中后补播蓄力。</summary>
+        private bool PlayCast(int seat, AudioClip clip, float elapsed, float gain)
         {
             var voice = _castVoices[seat];
             voice.Stop();
-            if (!RevSound.Enabled || RevSound.Mute || clip == null || elapsed >= clip.length)
+            float volume = EffectsVolume;
+            if (volume <= 0 || clip == null || elapsed >= clip.length)
             {
                 return false;
             }
             voice.clip = clip;
-            voice.volume = .5f * RevSound.MasterVolume * RevSound.GetVolume(RevSoundKind.Sfx);
+            voice.volume = gain * volume;
             voice.timeSamples = Mathf.Min(clip.samples - 1, Mathf.RoundToInt(elapsed * clip.frequency));
             voice.Play();
             return true;
         }
 
-        // 内置场景的短音效直接从已序列化片段播放，统一使用项目音量与静音开关。
-        private bool Play(AudioClip clip, float volume)
+        /// <summary>用短促主声标记接触点，较重的命中再补一层。每席只留一个主声，两席共用一个附加声源。</summary>
+        private bool PlayImpact(int seat, int action, int sound)
         {
-            if (!RevSound.Enabled || RevSound.Mute || clip == null)
+            float volume = EffectsVolume;
+            AudioClip clip = YayaImpactSounds[sound];
+            if (volume <= 0 || clip == null)
             {
                 return false;
             }
-            Speaker.PlayOneShot(clip, volume * RevSound.MasterVolume * RevSound.GetVolume(RevSoundKind.Sfx));
+            // 把破风的尾音往后压。互击时两份相同波形可能同相叠加，两边一起减半，只留一个重音。
+            _castVoices[seat].volume *= .28f;
+            AudioSource other = _hitVoices[1 - seat];
+            bool clash = Time.unscaledTime - _lastHitAt[1 - seat] < .08f;
+            _lastHitAt[seat] = Time.unscaledTime;
+            if (clash || other.isPlaying)
+            {
+                other.volume *= clash ? .5f : .25f;
+            }
+            // 三段腿法由快到沉。法术保留原速，确保引爆和鸦宴的第二个瞬态与第二圈特效对齐。
+            float pitch = action switch { 1 => 1.12f, 5 => .99f, 6 => .86f, _ => 1f };
+            float gain = action switch { 1 => .78f, 5 => .77f, 6 => .81f, 3 => .84f, _ => .79f };
+            StrikeVoice(_hitVoices[seat], clip, pitch, volume * gain * (clash ? .5f : 1));
+            int priority = action switch { 1 => 0, 5 => 1, 6 => 2, 2 => 3, 3 => 6, 4 when sound == 4 => 5, _ => 4 };
+            if (clash && _accentPriority >= priority)
+            {
+                return true;
+            }
+
+            // 第一段只响干脆的一声。后两踢借羽片的高频起音，法术则用降调短踢填补低频。
+            _accentPriority = priority;
+            if (action == 1)
+            {
+                Speaker.Stop();
+                return true;
+            }
+            bool kick = sound == 0;
+            AudioClip accent = YayaImpactSounds[kick ? 1 : 0];
+            if (accent != null)
+            {
+                float accentPitch = kick ? 1.34f : sound is 2 or 4 ? .76f : .92f;
+                float accentGain = action switch { 5 => .13f, 6 => .21f, 3 => .18f, 4 when sound == 4 => .23f, _ => .15f };
+                StrikeVoice(Speaker, accent, accentPitch, volume * accentGain);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                LayeredHitsForCheck++;
+#endif
+            }
             return true;
+        }
+
+        /// <summary>替换单个声道的旧尾音，从样本起点重播，音高仅影响这个声道。</summary>
+        private static void StrikeVoice(AudioSource voice, AudioClip clip, float pitch, float volume)
+        {
+            voice.Stop();
+            voice.clip = clip;
+            voice.pitch = pitch;
+            voice.volume = volume;
+            voice.Play();
         }
 
         // 每帧推进独立的起手/命中层与粒子租约。逻辑事件只在确认帧进入 Observe 和 Hit。
@@ -400,7 +485,7 @@ namespace RevGame.View
             {
                 layer.sprite = sprite;
             }
-            layer.color = new Color(1, 1, 1, appear * dissipate);
+            layer.color = new Color(1, 1, 1, appear * dissipate * (effect.Impact ? ImpactOpacity : 1));
             reveal.Paint(effect.Impact ? Mathf.Lerp(.73f, 1, progress) : appear, effect.Radial);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             if (effect.Impact)
@@ -459,19 +544,49 @@ namespace RevGame.View
             _particles[_particleCount] = default;
         }
 
-        // 场景卸载或组件停用时，先收回所有租约。
+        /// <summary>场景卸载或组件停用时停止所有在播声道、清掉命中画布，最后归还粒子租约。</summary>
         private void OnDisable()
         {
-            foreach (var voice in _castVoices)
+            if (Speaker != null)
             {
-                if (voice != null)
+                Speaker.Stop();
+            }
+            for (int i = 0; i < _castVoices.Length; i++)
+            {
+                _lastHitAt[i] = float.NegativeInfinity;
+                if (_castVoices[i] != null)
                 {
-                    voice.Stop();
+                    _castVoices[i].Stop();
                 }
+                if (_hitVoices[i] != null)
+                {
+                    _hitVoices[i].Stop();
+                }
+            }
+            if (_magic != null)
+            {
+                _magic.ClearEffects();
+            }
+            if (_reveal != null)
+            {
+                // 停用当前组件时可能仍显示场景根，让四层手绘特效和程序画布一起消失。
+                HideLayer(First);
+                HideLayer(Second);
+                HideLayer(FirstImpact);
+                HideLayer(SecondImpact);
             }
             while (_particleCount > 0)
             {
                 ReturnParticle(_particleCount - 1);
+            }
+        }
+
+        /// <summary>卸载时特效子物体可能已先销毁，只关闭仍存活的图层。</summary>
+        private static void HideLayer(Image layer)
+        {
+            if (layer != null)
+            {
+                layer.enabled = false;
             }
         }
 

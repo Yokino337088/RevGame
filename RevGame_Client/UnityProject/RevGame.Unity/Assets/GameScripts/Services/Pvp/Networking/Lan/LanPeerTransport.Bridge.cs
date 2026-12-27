@@ -154,6 +154,7 @@ namespace RevGame.Pvp.Networking
                     name = _name,
                     deviceModel = Application.platform == RuntimePlatform.Android ? "Android" : "Windows",
                     announceOnly = _listenOnly,
+                    supportsDuelInvitation = true,
                     busy = _expectedPeer != null
                 };
                 if (!channel.Send(_utf8.GetBytes(JsonUtility.ToJson(hello))))
@@ -227,7 +228,7 @@ namespace RevGame.Pvp.Networking
                 return;
             }
 
-            if (packet.kind == "invite")
+            if (packet.kind == "invite" || packet.kind == DuelInviteKind)
             {
                 LanPeerInfo caller = _peers.Find(item => item.ViaBridge && item.Id == packet.id);
                 if (caller != null && Now - caller.SeenAt <= _options.PeerExpirySeconds)
@@ -277,7 +278,8 @@ namespace RevGame.Pvp.Networking
             }
             peer.SeenAt = Now;
             string name = SanitizeName(packet.name);
-            if (peer.Name == name && peer.Busy == packet.busy && peer.DeviceModel == packet.deviceModel)
+            if (peer.Name == name && peer.Busy == packet.busy && peer.DeviceModel == packet.deviceModel &&
+                peer.SupportsDuelInvitation == packet.supportsDuelInvitation)
             {
                 return;
             }
@@ -285,6 +287,7 @@ namespace RevGame.Pvp.Networking
             peer.DeviceName = SanitizeName(packet.deviceName);
             peer.DeviceModel = SanitizeName(packet.deviceModel);
             peer.Busy = packet.busy;
+            peer.SupportsDuelInvitation = packet.supportsDuelInvitation;
             Changed?.Invoke();
         }
 

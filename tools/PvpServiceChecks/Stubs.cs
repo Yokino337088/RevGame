@@ -354,6 +354,8 @@ namespace RevGame.Pvp.Networking
         internal bool CanPrefetchDuel => IsConnected;
         /// <summary>纯规则宿主没有网页桥会话，始终按本地路径展示。</summary>
         public bool UsesBridge => false;
+        /// <summary>离线桩不创建联机票据，独立决斗通过双端传输夹具验收。</summary>
+        public bool DuelInvitation => false;
         /// <summary>离线测试没有 UDP 发现通道，始终处于未开启状态。</summary>
         public bool IsDiscovering => false;
         /// <summary>离线桩没有 UDP 数据，始终没有收到邀请。</summary>
@@ -363,15 +365,20 @@ namespace RevGame.Pvp.Networking
         {
         }
         /// <summary>离线桩只保留方法签名，真实主动搜索和被动接收在 Unity 联机回归测试。</summary>
-        public bool StartDiscovery(string name, out string reason, bool listenOnly = false, bool resumeListener = false)
+        public bool StartDiscovery(string name, out string reason, bool listenOnly = false, bool resumeListener = false, bool duel = false)
         {
             reason = "stub";
             return false;
         }
         /// <summary>沿用离线发现的拒绝回执，供服务层搜索入口链接。</summary>
-        internal bool StartSearching(string displayName, out string reason)
+        internal bool StartSearching(string displayName, out string reason, bool duel = false)
         {
-            return StartDiscovery(displayName, out reason);
+            return StartDiscovery(displayName, out reason, duel: duel);
+        }
+        /// <summary>离线桩没有实际端口，仅保留握手失败回调的接口。</summary>
+        internal void RejectHandshake(string reason)
+        {
+            Disconnected?.Invoke(reason);
         }
         public bool Invite(string id, out string reason)
         {
