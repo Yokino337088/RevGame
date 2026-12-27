@@ -125,6 +125,13 @@ namespace RevGame.Editor
             {
                 prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home, args.lobbyExtras, args.quit });
             }
+            else if (!args.plain && args.boardState == "reading" &&
+                (args.prefab == "Assets/GameRes/UI/Panel/YayaMemories/YayaMemoryBookPanel.prefab" ||
+                args.prefab == "Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourcePanel.prefab"))
+            {
+                // 只有明确查看阅读页时才隐藏封面，默认预览保持原状。
+                prepare = book => PreviewType.GetMethod("PrepareReadingPage").Invoke(null, new object[] { book });
+            }
             else if (!args.plain && (args.prefab == "Assets/GameRes/UI/Panel/PreparePanel.prefab" ||
                 args.prefab == "Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab"))
             {

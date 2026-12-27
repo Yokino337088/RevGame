@@ -194,6 +194,21 @@ namespace RevGame.Editor
             root.GetComponent<RevGame.Pvp.DuelPrepPanelBase>().FitPreparationFrames();
         }
 
+        /// <summary>仅在离屏副本折去封面，观察书页导航和附加按钮，不触发翻页或外部链接。</summary>
+        public static void PrepareReadingPage(GameObject root)
+        {
+            root.transform.Find("Cover").gameObject.SetActive(false);
+            root.transform.Find("CoverTitle").gameObject.SetActive(false);
+            if (root.TryGetComponent<YayaMemoryBookPanel>(out var memories))
+            {
+                memories.PreviewBookPlates();
+                return;
+            }
+            root.transform.Find("Sponsor")?.gameObject.SetActive(false);
+            root.transform.Find("Pages/Author").gameObject.SetActive(false);
+            root.transform.Find("Pages/Overview").gameObject.SetActive(true);
+        }
+
         /// <summary>离屏副本仅复用正式按钮排版，不启动战斗。无尽暂停页与三选一互斥显示。</summary>
         public static void PrepareBattleButtons(GameObject root)
         {

@@ -146,7 +146,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>小图标保留设计尺寸，长条按切片边距延展中段，其余图形保留透明外沿和阴影。</summary>
+        /// <summary>小图标保留设计尺寸，整幅入口图等比居中，长条按切片边距延展中段。</summary>
         private void PopulatePicture(VertexHelper vh)
         {
             vh.Clear();
@@ -168,8 +168,9 @@ namespace RevGame.UI
                 area.y = -original.y * .5f;
                 area.height = original.y;
             }
-            // 选章返回键包含箭头。两端按高度等比显示，箭头与圆角一起保留在左侧。
-            if (_style == Style.Back)
+            // 大厅入口把圆章、箭头和边框烘在同一张图上。按最终布局等比适配，不改变文字和点击框。
+            if (_style is Style.Back or Style.Campaign or Style.Hourglass or Style.Match or Style.Exit or Style.Source
+                or Style.Album or Style.Cottage or Style.Opening or Style.Tutorial or Style.Switch or Style.Close)
             {
                 float scale = Mathf.Min(area.width / original.x, area.height / original.y);
                 area = new Rect(-original * (.5f * scale), original * scale);

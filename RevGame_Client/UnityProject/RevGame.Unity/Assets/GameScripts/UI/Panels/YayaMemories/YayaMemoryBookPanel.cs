@@ -118,19 +118,43 @@ namespace RevGame.UI
         /// <summary>插画播放的实时起点，后续用当前时间与它的差值驱动场景。</summary>
         private float _clockStart;
 
-        /// <summary>绑定原有纸面与插画材质，并让开合层沿用同一安全区域。</summary>
-        protected override void OnBindView()
+        /// <summary>锁页挑战沿用翻页图案，只有中段随长文案伸展。提示条同样保持两端圆角。</summary>
+        private void BindBookPlates()
         {
-            ButtonFeedback.Attach(transform, "btnPrevious", "btnNext", "btnClose");
+            AgentButtonCaps.Fit(transform.Find("Notice/Fill"), .55f);
             _challenge = Instantiate(_nextButton, _nextButton.transform.parent, false);
             _challenge.name = "btnChallenge";
             var challengeRect = (RectTransform)_challenge.transform;
             challengeRect.anchorMin = challengeRect.anchorMax = new Vector2(.5f, .405f);
             challengeRect.anchoredPosition = Vector2.zero;
             challengeRect.sizeDelta = new Vector2(310f, 70f);
+            AgentButtonCaps.Fit(challengeRect, .58f);
+            // 原翻页键只容纳三个字。加宽文字区，左侧图标仍单独绘制。
+            var label = _challenge.GetComponentInChildren<Text>(true).rectTransform;
+            label.sizeDelta = new Vector2(216, label.sizeDelta.y);
             _challenge.onClick = new Button.ButtonClickedEvent();
             _challenge.onClick.AddListener(ChallengeChapter);
             _challenge.gameObject.SetActive(false);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>只在离屏书页上展示锁页入口和短提示，不读取进度或加载章节插画。</summary>
+        public void PreviewBookPlates()
+        {
+            _nextButton = transform.Find("btnNext").GetComponent<Button>();
+            BindBookPlates();
+            _challenge.GetComponentInChildren<Text>(true).text = "去挑战第 2 章";
+            _challenge.gameObject.SetActive(true);
+            transform.Find("Notice").gameObject.SetActive(true);
+            transform.Find("Notice/Label").GetComponent<Text>().text = "通关后解锁这一页回忆";
+        }
+#endif
+
+        /// <summary>先装配书页控件再接入按压反馈，避免挑战按钮继承翻页按钮的网格动画。</summary>
+        protected override void OnBindView()
+        {
+            BindBookPlates();
+            ButtonFeedback.Attach(transform, "btnPrevious", "btnNext", "btnClose", "btnChallenge");
             _paperMaterial = new Material(_paper.material);
             _coverMaterial = new Material(_cover.material);
             _sceneMaterial = new Material(sceneTemplate);
