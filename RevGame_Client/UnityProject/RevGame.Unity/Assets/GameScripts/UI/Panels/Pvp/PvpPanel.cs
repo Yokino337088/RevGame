@@ -104,6 +104,8 @@ namespace RevGame.Pvp
         /// <summary>邀请、数子与败局按钮随父节点变化，保留底板圆角。挑战按钮含棋子图案，整图等比适配。</summary>
         private void FitActionButtons()
         {
+            // 数子卡原画四角过圆，改用同一张图的直边和中央装饰拼成矩形，按钮仍独立绘制。
+            transform.Find("scoring").gameObject.AddComponent<PvpScoreFrame>();
             PvpRoundedSprite.Fit(transform.Find("invite/accept").GetComponent<Image>());
             PvpRoundedSprite.Fit(transform.Find("invite/decline").GetComponent<Image>());
             PvpRoundedSprite.Fit(transform.Find("defeat/closeDefeat").GetComponent<Image>());
