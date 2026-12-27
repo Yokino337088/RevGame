@@ -59,10 +59,17 @@ namespace RevGame.Flow
         /// <summary>上次拒绝/失败的人话原因；按钮与GM均读取它，成功交割后清空。</summary>
         public string LastError { get; private set; } = string.Empty;
 
-        /// <summary>创建游戏流程并设置供场景流程使用的初始值。</summary>
+        /// <summary>全局流程唯一持有版本与下载方案，设置和 GM 对同一份清单操作。</summary>
+        public GameUpdates Updates
+        {
+            get;
+        }
+
+        /// <summary>创建流程和更新会话，注册场景状态。此时还不访问资源或网络。</summary>
         public GameFlow()
         {
-            //这里是直接遍历注册状态
+            Updates = new GameUpdates(this);
+            // 这里只登记状态，首屏加载成功之前不提交更新确认。
             foreach (GameScreen screen in Enum.GetValues(typeof(GameScreen)))
             {
                 _states.Add(screen, new FlowState(this, screen));
@@ -86,6 +93,7 @@ namespace RevGame.Flow
 
             if (!_disposed && string.IsNullOrEmpty(LastError))
             {
+                Updates.ConfirmMenu();
                 StartLanReception();
                 // 大厅交割完成后只检查一次。隔离会话不能读取玩家的真实凭据。
                 if (!TryResumeColdDuel())
@@ -249,6 +257,7 @@ namespace RevGame.Flow
         public void Dispose()
         {
             _disposed = true;
+            Updates.Dispose();
             StopLanReception();
             ++_duelTransition;
             DismissBattleExitConfirmation();

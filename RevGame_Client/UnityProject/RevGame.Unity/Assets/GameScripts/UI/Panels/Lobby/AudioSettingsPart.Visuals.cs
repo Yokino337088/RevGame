@@ -65,7 +65,9 @@ namespace RevGame.UI
             title.color = DarkInk;
             title.fontSize = 43;
             Draw(_card, Ink.Stones, -480, 326, 72, 70);
-            bool lite = (Application.isEditor || RevBundleGroups.Enabled) && HostPanel is HomePanel;
+            // Full 与 Lite 都需要检查代码版本，局内设置和 WebGL 保留原有两页。
+            bool lite = HostPanel is HomePanel && (Application.isEditor || RevBundleGroups.Enabled ||
+                Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.Android);
             _choices[0] = Pick(_card, "tabGeneral", "声音与通用", lite ? -161 : -73, 326, lite ? 174 : 222, 68, () => SelectPage(false));
             _choices[1] = Pick(_card, "tabVisual", "画面与特效", lite ? 20 : 173, 326, lite ? 174 : 222, 68, () => SelectPage(true));
             if (lite)
@@ -325,7 +327,7 @@ namespace RevGame.UI
                 if (downloads)
                 {
 #if UNITY_EDITOR
-                    if (!RevBundleGroups.Enabled)
+                    if (!RevBundleGroups.Enabled && !_updatePage.gameObject.activeSelf)
                     {
                         GameDownloads.StartEditor(GameDownloads.DefaultPlatform, false);
                     }

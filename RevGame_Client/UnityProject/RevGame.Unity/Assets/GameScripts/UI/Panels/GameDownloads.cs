@@ -12,6 +12,8 @@ namespace RevGame.UI
     {
         /// <summary>包含等待玩家选择的阶段，避免多次点击重复弹窗。</summary>
         private static bool _opening;
+        /// <summary>版本更新与分包确认互斥，不能同时开启两个指向同一缓存的任务。</summary>
+        internal static bool Managing => _opening;
         /// <summary>设置窗口从管理和修复返回后重读实际文件。</summary>
         public static event Action Changed;
 
@@ -55,6 +57,10 @@ namespace RevGame.UI
         /// <summary>已验收的组直接进入，冷启动静默恢复已验记录，只在实际下载时显示进度。</summary>
         public static async RevTask<bool> RequireAsync(string group)
         {
+            if (RevServices.GetRequired<GameFlow>().Updates.Busy)
+            {
+                return false;
+            }
             if (!RevBundleGroups.Enabled)
             {
                 return true;
@@ -202,19 +208,33 @@ namespace RevGame.UI
             {
                 return RevBundleGroups.Status();
             }
-            if (_opening || flow.Screen != GameScreen.Home || flow.IsTransitioning)
+            if (_opening || flow.Updates.Busy || flow.Screen != GameScreen.Home || flow.IsTransitioning)
             {
                 const string message = "请返回空闲大厅后管理资源";
                 new GameConfirmation("资源管理", message, null, "关闭");
                 return message;
             }
-            new GameConfirmation("资源管理", RevBundleGroups.Status(), "下载与更新", "清理资源",
-                () => new GameConfirmation("可选资源", "下载修复当前版本，或检查并下载新版全部可选资源。", "下载修复", "更新全部",
-                    () => RequireAsync(null).Forget(), () => UpdateAsync().Forget()), () =>
+            // 接入联合版本后不再允许旧按钮单独提交一份资源目录。
+            new GameConfirmation("资源管理", RevBundleGroups.Status(), flow.Updates.Enabled ? "下载修复" : "下载与更新", "清理资源",
+                () =>
                 {
+                    if (flow.Updates.Enabled)
+                    {
+                        RequireAsync(null).Forget();
+                        return;
+                    }
+                    new GameConfirmation("可选资源", "下载修复当前版本，或检查并下载新版全部可选资源。", "下载修复", "更新全部",
+                        () => RequireAsync(null).Forget(), () => UpdateAsync().Forget());
+                }, () =>
+                {
+                    if (!flow.Updates.CanClear)
+                    {
+                        new GameConfirmation("资源管理", "先取消待更新或恢复内置资源版本，再清理可选资源。", null, "关闭");
+                        return;
+                    }
                     new GameConfirmation("清理可选资源", "下次进入相关玩法时需要重新下载。", "确认清理", "取消", () =>
                     {
-                        if (!_opening && flow.Screen == GameScreen.Home && !flow.IsTransitioning)
+                        if (!_opening && flow.Updates.CanClear && flow.Screen == GameScreen.Home && !flow.IsTransitioning)
                         {
                             try
                             {

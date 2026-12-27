@@ -202,6 +202,7 @@ namespace RevGame.UI
         {
             if (_downloadPage != null)
             {
+                BindUpdates();
                 GameDownloads.Changed += RefreshDownloads;
                 SelectPage(false);
             }
@@ -374,6 +375,7 @@ namespace RevGame.UI
         /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
+            UnbindUpdates();
             GameDownloads.Changed -= RefreshDownloads;
             _cancelDownload = true;
             if (_visual != null)

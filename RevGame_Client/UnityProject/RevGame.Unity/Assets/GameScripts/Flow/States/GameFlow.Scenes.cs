@@ -211,7 +211,7 @@ namespace RevGame.Flow
                     return true;
                 }
 #endif
-                return _chapterDownloadPending || IsBossIntroPlaying || IsBossVictoryPlaying || IsChapterPassageActive || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
+                return Updates.Busy || _chapterDownloadPending || IsBossIntroPlaying || IsBossVictoryPlaying || IsChapterPassageActive || IsAudioSettingsVisible || IsStoryPlaying || IsGalPlaying
                     || IsTransitioning || _loading != null || !MenuReady || _battleExitConfirmation?.IsOpen == true || _campaignChoice?.IsOpen == true
                     || (Screen == GameScreen.Battle && _activePresentation != null && !_activePresentation.IsChapterBackgroundReady);
             }
@@ -366,6 +366,10 @@ namespace RevGame.Flow
                         }
                         // 等 Android 离线缓存接管内置包后再挂载可选资源，网页由 Pages 直接交付。
                         await RevBundleGroups.InitializePlayerAsync();
+                        ThrowIfDisposed();
+                        // 配套代码和可选资源只从同一版本恢复。读业务表以后不能再更换规则。
+                        await Updates.InitializeAsync();
+                        ThrowIfDisposed();
                         await LoadStartupDataAsync();
                     }
                     await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(

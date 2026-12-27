@@ -1,0 +1,379 @@
+using System;
+using System.IO;
+using System.Text;
+using RevGame.Core;
+using Revolution;
+using UnityEngine;
+
+namespace RevGame.Flow
+{
+    /// <summary>
+    /// 当前 GameFlow 唯一拥有的版本管理器。用户界面与 GM 走同一入口，下载只在空闲大厅进行。
+    /// 更新资料来自签过名的版本目录。本轮下载完成不改正在运行的逻辑，下一次成功进入大厅再确认。
+    /// </summary>
+    public sealed partial class GameUpdates : IDisposable
+    {
+        /// <summary>线上清单只允许这一个可信仓库，实际文件必须绑定完整提交号。</summary>
+        private const string Origin = "https://raw.githubusercontent.com/Yokino337088/RevGame/";
+        /// <summary>创建自己的流程。关闭或过场时终止未完成的请求。</summary>
+        private readonly GameFlow _owner;
+        /// <summary>启动时完成本地恢复的联合下载器，缺少基线时保持空。</summary>
+        private RevPatchDelivery _delivery;
+        /// <summary>只在启动、确认和预览切换时刷新，避免按进度重复深拷贝整个方法表。</summary>
+        private RevPatchRelease _installed;
+        /// <summary>同一基础包内宿主摘要不变。</summary>
+        private RevPatchRelease _baseline;
+        /// <summary>仅持有最新检查得到的显示副本，不能用它构造下载请求。</summary>
+        private RevPatchRelease _target;
+        /// <summary>只有最近一次成功检查的方案可供用户下载，不能从 UI 重建请求。</summary>
+        private RevPatchUpdate _plan;
+        /// <summary>关闭面板或手动取消后折返同步触发点，等待框架收回网络句柄。</summary>
+        private bool _cancel;
+        /// <summary>宿主释放后拒绝回调、提示和状态写入。</summary>
+        private bool _disposed;
+        /// <summary>手动检查结果、进度和可恢复错误的简短描述。</summary>
+        private string _message = "点击检查更新，比较游戏逻辑和资源版本。";
+        /// <summary>仅当百分比发生变化才刷新显示，避免每收到一段数据就重建文字。</summary>
+        private int _lastPercent = -1;
+        /// <summary>界面打开后订阅，隐藏和销毁时退订。不会自动开始下载。</summary>
+        public event Action Changed;
+
+        /// <summary>有完整内置身份和公钥才可以联网。未接入的普通编辑器仍可使用独立分包预览。</summary>
+        public bool Enabled => _delivery != null;
+        /// <summary>从接单到 finally 释放保持独占，禁止把本次网络请求带入一场战斗。</summary>
+        public bool Busy { get; private set; }
+        /// <summary>有整版等待重启，玩家仍可取消这次更新。</summary>
+        public bool Pending => _delivery?.Pending == true;
+        /// <summary>只有上一个版本仍有有效引用时才提供回退按钮。</summary>
+        public bool CanRollback => _delivery?.CanRollback == true;
+        /// <summary>是否可以恢复到 APK 或 Windows 程序内置的代码与资源。</summary>
+        public bool CanRestore => Enabled && !_delivery.IsBuiltin && !Busy && !Pending && !_delivery.IsTrial;
+        /// <summary>是否持有可下载的检查结果，包括无需网络传输、只需切换版本的情况。</summary>
+        public bool CanDownload => _plan?.Available == true && !Pending && !Busy;
+        /// <summary>已经切换到外部资源版本时，普通清理不能将路由意外改回出厂版。</summary>
+        public bool CanClear => !Busy && !Pending && (!Enabled || _installed.resourceVersion == _baseline.resourceVersion);
+        /// <summary>仅提供纯文本，不让远端说明成为 Unity 富文本标签。</summary>
+        public string Message => Plain(_message);
+        /// <summary>保留最近的本机提交记录，供设置页查看更新与自动恢复原因。</summary>
+        public string History => string.IsNullOrEmpty(_delivery?.History) ? "暂无更新记录。" : Plain(_delivery.History);
+        /// <summary>检查结果的逻辑、资源、合计缺失量；没有真正下载时也能预先了解用量。</summary>
+        public string Sizes => _plan == null || !_plan.Available ? string.Empty :
+            $"逻辑 {Bytes(_plan.CodeBytes)}    资源 {Bytes(_plan.ResourceBytes)}    共 {Bytes(_plan.TotalBytes)}";
+        /// <summary>实际客户端版本和宿主短摘要。后者能区分产品版本没有提升但接口不再兼容的包。</summary>
+        public string Host => Enabled ? Application.version + "  ·  " + Short(_baseline.host) + "  ·  " +
+            (_baseline.channel == "preview" ? "测试版" : "正式版") : Application.version + "  ·  内置";
+        /// <summary>当前和将要安装的代码指纹；相同则不重复展示箭头。</summary>
+        public string Logic => Versions(_installed?.codeVersion, _plan != null ? _target?.codeVersion : null);
+        /// <summary>当前和即将使用的资源指纹，可在纯代码更新时确认资源没有变化。</summary>
+        public string Resources => Versions(_installed?.resourceVersion, _plan != null ? _target?.resourceVersion : null);
+
+        /// <summary>一个流程只构造一份，界面关闭不会丢失已验证的更新方案。</summary>
+        internal GameUpdates(GameFlow owner)
+        {
+            _owner = owner;
+        }
+
+        /// <summary>在首次读业务表前恢复本机版本。恢复失败仍能从内置版离线进入游戏。</summary>
+        internal async RevTask InitializeAsync()
+        {
+            if (_delivery != null)
+            {
+                return;
+            }
+            RevPatchCatalog.RegisterAll();
+            if (Application.isEditor || Application.platform == RuntimePlatform.WebGLPlayer)
+            {
+                _message = "编辑态只预览资源。请使用带更新基线的电脑或安卓客户端。";
+                return;
+            }
+            string platform = Application.platform == RuntimePlatform.Android ? "Android" : "PC";
+#if REV_AUTOMATION
+            const string channel = "preview";
+#else
+            const string channel = "release";
+#endif
+            try
+            {
+                _delivery = await RevPatchPlayer.OpenAsync(Origin + $"game-assets/{platform}/updates/{channel}/latest.json",
+                    Origin + "{commit}/" + platform + "/patches/", () => _disposed);
+                _installed = _delivery?.Current;
+                _baseline = _delivery?.Builtin;
+                if (_delivery != null && !string.IsNullOrEmpty(_delivery.LastError))
+                {
+                    _message = _delivery.LastError;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                // 旧式整包或只读存储不可用时退回离线玩法，不采信任意下载地址。
+                RevPatch.Reset();
+                RevBundleGroups.RestoreBuiltin();
+                _message = error.Message;
+                RevLog.Warn("已保留内置游戏版本。" + error.Message, "RevPatch");
+            }
+        }
+
+        /// <summary>只有首次可用菜单成功交付后才结束启动试用，失败保留中断记录供下次恢复。</summary>
+        internal void ConfirmMenu()
+        {
+            if (_disposed || _delivery?.IsTrial != true || !_owner.MenuReady)
+            {
+                return;
+            }
+            try
+            {
+                _installed = _delivery.Current;
+                _delivery.ConfirmReady();
+                _message = "已启用新版本。";
+            }
+            catch (Exception error)
+            {
+                _message = "无法保存版本确认，下次启动将恢复上个版本。";
+                RevLog.Warn(error.Message, "RevPatch");
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>设置弹层本身也会阻塞一般操作，因此单独核对大厅、场景、剧情和另一个下载任务。</summary>
+        private bool Ready => !_disposed && _owner.Screen == GameScreen.Home && !_owner.IsTransitioning &&
+            _owner.MenuReady && !_owner.IsStoryPlaying && !_owner.IsGalPlaying;
+
+        /// <summary>统一拒绝重复提交，正在收尾时也必须等到上一个请求真正完成。</summary>
+        private bool Available()
+        {
+            return Ready && Enabled && !Busy && !RevBundleGroups.Busy && !UI.GameDownloads.Managing;
+        }
+
+        /// <summary>只有主动点击或 GM 请求才会获取 GitHub 指针。再次检查会废弃旧方案。</summary>
+        public string Check()
+        {
+            return Begin(false, null);
+        }
+
+        /// <summary>下载仅能消费本次检查保存的原对象。下载后的提示明确需要重启。</summary>
+        public string Download()
+        {
+            return Begin(true, null);
+        }
+
+        /// <summary>先检查资格再同步占用本轮操作，接单和完成通过不同状态呈现。</summary>
+        private string Begin(bool download, string preview)
+        {
+            if (!Available() || Pending || _delivery.IsTrial)
+            {
+                return Refuse();
+            }
+            if (download && !CanDownload)
+            {
+                return "请先检查更新并核对下载量。";
+            }
+            Busy = true;
+            _cancel = false;
+            _lastPercent = -1;
+            if (!download)
+            {
+                _plan = null;
+            }
+            _message = download ? "正在准备下载…" : "正在检查游戏逻辑和资源…";
+            ExecuteAsync(download, preview).Forget();
+            Changed?.Invoke();
+            return Status();
+        }
+
+        /// <summary>持有方案、取消信号与进度直到下载器退出。任何非成功结果都不发布待启用指针。</summary>
+        private async RevTask ExecuteAsync(bool download, string preview)
+        {
+            try
+            {
+                bool Stop() => _cancel || !Ready;
+                if (download)
+                {
+                    await _delivery.DownloadAsync(_plan, Progress, Stop);
+                    _message = "更新就绪，请退出并重新打开游戏。";
+                }
+                else
+                {
+                    var plan = preview == null ? await _delivery.CheckAsync(Stop) : await _delivery.CheckPreviewAsync(preview, Stop);
+                    if (Stop())
+                    {
+                        throw new OperationCanceledException();
+                    }
+                    _target = plan.Target;
+                    _plan = plan;
+                    _message = plan.Available ? $"发现更新，{plan.ChangedMethods} 条逻辑有变化。{_target.notes}" : "已是最新版本。";
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                _message = "已取消，已完成的文件和有效断点会保留。";
+            }
+            catch (Exception error)
+            {
+                _plan = null;
+                _message = Explain(error);
+                RevLog.Warn(error.Message, "RevPatch");
+            }
+            finally
+            {
+                Busy = false;
+                if (!_disposed)
+                {
+                    Changed?.Invoke();
+                }
+            }
+        }
+
+        /// <summary>进度数字只反映文件传输，确认整版可用前不显示更新成功。</summary>
+        private void Progress(long done, long total)
+        {
+            int percent = total <= 0 ? 100 : (int)Math.Min(100L, 100L * done / total);
+            if (_disposed || _cancel || percent == _lastPercent)
+            {
+                return;
+            }
+            _lastPercent = percent;
+            _message = percent == 100 ? "正在验证本次更新…" : $"正在下载  {percent}%    {Bytes(done)} / {Bytes(total)}";
+            Changed?.Invoke();
+        }
+
+        /// <summary>取消正在进行的任务，不删除已下载内容，也不撤销已提交的历史版本。</summary>
+        public string Cancel()
+        {
+            if (Busy)
+            {
+                _cancel = true;
+                _message = "正在停止下载…";
+                Changed?.Invoke();
+            }
+            return Status();
+        }
+
+        /// <summary>撤销尚未重启的版本，当前游戏仍使用已确认的版本。</summary>
+        public string CancelPending()
+        {
+            return Schedule(() => _delivery.CancelPending(), "已取消待启用版本。");
+        }
+
+        /// <summary>退回之前成功运行过的整体版本，防重放批次不会降低。</summary>
+        public string Rollback()
+        {
+            return Schedule(() => _delivery.Rollback(), "已安排回退，重启游戏后生效。");
+        }
+
+        /// <summary>切换到安装包自带规则和资源，保留玩家存档。</summary>
+        public string RestoreBuiltin()
+        {
+            return Schedule(() => _delivery.RestoreBuiltin(), "已安排恢复内置版本，重启游戏后生效。");
+        }
+
+        /// <summary>不同恢复选择共用安全门禁和错误呈现，不允许在战斗中切换版本。</summary>
+        private string Schedule(Action change, string success)
+        {
+            if (!Available())
+            {
+                return Refuse();
+            }
+            try
+            {
+                change();
+                _plan = null;
+                _message = success;
+            }
+            catch (Exception error)
+            {
+                _message = Explain(error);
+            }
+            Changed?.Invoke();
+            return Status();
+        }
+
+        /// <summary>拒绝并发时保留原任务进度。空闲时把缺少的条件显示在当前页。</summary>
+        private string Refuse()
+        {
+            if (!Enabled || Busy || _disposed)
+            {
+                return Status();
+            }
+            _message = Pending ? "已安排更新，请重启游戏或取消本次更新。" : "请在空闲大厅操作，等待其它下载结束。";
+            Changed?.Invoke();
+            return Status();
+        }
+
+        /// <summary>不把服务器 URL、签名正文和原始系统异常直接交给玩家。</summary>
+        private static string Explain(Exception error)
+        {
+            if (UI.GameDownloads.IsBudgetDenied(error))
+            {
+                return "本月资源下载额度不足，已安装版本可以继续使用。";
+            }
+            if (error is InvalidDataException || error is InvalidOperationException)
+            {
+                return error.Message;
+            }
+            if (error is UnauthorizedAccessException)
+            {
+                return "无法写入更新目录，请检查目录权限。";
+            }
+            return "更新未完成，请检查网络和剩余空间后重试。";
+        }
+
+        /// <summary>显示清单中实际方法数和更新状态，异步 GM 通过该入口读回最终结果。</summary>
+        public string Status()
+        {
+            return $"enabled={Enabled} busy={Busy} pending={Pending} trial={_delivery?.IsTrial == true} canDownload={CanDownload} " +
+                $"客户端={Host} 逻辑={Logic} 资源={Resources} {Sizes} {Message}";
+        }
+
+        /// <summary>只对已注册的本地方法列出签名、执行路径和单文件大小。</summary>
+        public string List()
+        {
+            if (!Enabled)
+            {
+                return RevPatch.Status();
+            }
+            var result = new StringBuilder();
+            foreach (var file in _installed.files)
+            {
+                result.Append(RevPatch.Details(file.id)).Append(' ').Append(file.size).AppendLine(" B");
+            }
+            return result.ToString();
+        }
+
+        /// <summary>给活动版和远端显示独立指纹，省去相同版本的重复文字。</summary>
+        private static string Versions(string local, string remote)
+        {
+            return string.IsNullOrEmpty(local) ? "内置" : Short(local) +
+                (string.IsNullOrEmpty(remote) || remote == local ? string.Empty : "  →  " + Short(remote));
+        }
+
+        /// <summary>界面留八位供辨认，实际匹配始终使用完整摘要。</summary>
+        private static string Short(string value)
+        {
+            return value.Substring(0, 8);
+        }
+
+        /// <summary>按十进制显示大小，小补丁不舍入成零。</summary>
+        private static string Bytes(long value)
+        {
+            return value < 1000 ? value + " B" : value < 1000000 ? $"{value / 1000f:F1} KB" : $"{value / 1000000f:F2} MB";
+        }
+
+        /// <summary>更新说明和历史按纯文本展示，禁止注入富文本样式。</summary>
+        private static string Plain(string text)
+        {
+            return (text ?? string.Empty).Replace('<', '〈').Replace('>', '〉');
+        }
+
+        /// <summary>停止本实例的工作。后续异步回执只释放它自己的对象。</summary>
+        public void Dispose()
+        {
+            _disposed = true;
+            _cancel = true;
+            Changed = null;
+        }
+    }
+}

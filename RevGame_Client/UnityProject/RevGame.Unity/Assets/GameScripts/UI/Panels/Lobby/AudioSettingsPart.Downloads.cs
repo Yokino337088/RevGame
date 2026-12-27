@@ -58,13 +58,25 @@ namespace RevGame.UI
         /// <summary>页内分组选择按钮。</summary>
         private SettingsInk _modes, _chapters;
 
-        /// <summary>按玩法和章节切换列表，统一显示整个客户端的下载总量。</summary>
+        /// <summary>按玩法和章节切换列表，退出版本页后恢复本机分包统计。</summary>
         private void SelectDownloads(bool chapters)
         {
+            if (_updates?.Busy == true)
+            {
+                return;
+            }
+            if (_updatePage != null)
+            {
+                SetUpdatesVisible(false);
+            }
             _modeList.gameObject.SetActive(!chapters);
             _chapterList.gameObject.SetActive(chapters);
             TintChoice(_modes, !chapters);
             TintChoice(_chapters, chapters);
+            if (_updates != null)
+            {
+                RefreshDownloads();
+            }
         }
         /// <summary>模式对应的行控件。</summary>
         private DownloadRow[] _packRows;
@@ -80,14 +92,19 @@ namespace RevGame.UI
         /// <summary>复用原设置卡、轨道与按钮，仅替换图标。</summary>
         private void BuildDownloads()
         {
-            _downloadTab = Pick(_card, "tabDownloads", "资源下载", 201, 326, 174, 68, () => SelectPage(false, true));
+            _downloadTab = Pick(_card, "tabDownloads", "资源与更新", 201, 326, 174, 68, () => SelectPage(false, true));
             _downloadTab.GetComponentInChildren<Text>().fontSize = 25;
             _downloadPage = Node(_card, "downloads", 0, 0, 1100, 800);
+            if (!Application.isEditor && !RevBundleGroups.Enabled)
+            {
+                BuildUpdates(false);
+                return;
+            }
             _modeList = Node(_downloadPage, "modes", 0, 0, 1050, 580);
             _chapterList = Node(_downloadPage, "chapters", 0, 0, 1050, 580);
             _modes = Pick(_downloadPage, "modePacks", "玩法资源", -414, 223, 200, 54, () => SelectDownloads(false));
             _chapters = Pick(_downloadPage, "chapterPacks", "远征章节", -199, 223, 200, 54, () => SelectDownloads(true));
-            _totalLabel = Label(_downloadPage, "", 240, 224, 540, 46, 25, JadeInk, TextAnchor.MiddleRight);
+            _totalLabel = Label(_downloadPage, "", 316, 224, 392, 46, 22, JadeInk, TextAnchor.MiddleRight);
             _packRows = new DownloadRow[Packs.Length];
             for (int i = 0; i < Packs.Length; i++)
             {
@@ -113,12 +130,13 @@ namespace RevGame.UI
                 item.Done = Draw(row, Ink.DownloadDone, 330, 0, 14, 14);
             }
             SelectDownloads(false);
-            Label(_downloadPage, "第一章已内置，备战时预取下一章", -284, -342, 454, 46, 24, DarkInk, TextAnchor.MiddleLeft);
+            _packHint = Label(_downloadPage, "第一章已内置，备战时预取下一章", -284, -342, 454, 46, 24, DarkInk, TextAnchor.MiddleLeft);
             _managePacks = Pick(_downloadPage, "managePacks", "资源管理", 130, -342, 210, 64, () => GameDownloads.Manage());
             _allPacks = Pick(_downloadPage, "allPacks", "全部下载", 386, -342, 244, 64, () => StartPack(Packs.Length));
             _allPacks.Configure(Ink.Gold);
             _allPacks.GetComponentInChildren<Text>().rectTransform.anchoredPosition = new Vector2(21, 0);
             Draw(_allPacks.transform, Ink.DownloadArrow, -65, 0, 12, 12).color = DarkInk;
+            BuildUpdates(true);
         }
 
         /// <summary>切页和操作完成时更新资源行。清单等待期间保持与可下载状态相同的箭头和文字间距。</summary>
@@ -126,6 +144,12 @@ namespace RevGame.UI
         {
             if (_downloadPage == null || !_downloadPage.gameObject.activeSelf)
             {
+                return;
+            }
+            _updateTab.GetComponent<Button>().interactable = _downloadIndex < 0;
+            if (_updatePage.gameObject.activeSelf)
+            {
+                RefreshUpdatePage();
                 return;
             }
 #if UNITY_EDITOR
@@ -212,6 +236,10 @@ namespace RevGame.UI
         /// <summary>重复点击当前下载按钮表示取消，其余入口等待本次完成。</summary>
         private void StartPack(int index)
         {
+            if (_updates?.Busy == true)
+            {
+                return;
+            }
 #if UNITY_EDITOR
             if (!RevBundleGroups.Enabled)
             {
