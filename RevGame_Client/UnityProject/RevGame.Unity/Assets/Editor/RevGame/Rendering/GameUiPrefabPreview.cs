@@ -188,6 +188,12 @@ namespace RevGame.Editor
             root.GetComponent<RevGame.Pvp.PvpLanPanel>().PreviewInvitations(mode);
         }
 
+        /// <summary>调用正式的棋盘按钮排版，邀请示例只在离屏副本上显示。</summary>
+        public static void PrepareBoardButtons(GameObject root, bool invitation)
+        {
+            root.GetComponent<RevGame.Pvp.PvpPanel>().PreviewActionButtons(invitation);
+        }
+
         /// <summary>在离屏副本中读取项目真实六章标题，示例状态只影响本次预览。</summary>
         public static void PrepareChapters(GameObject root, bool progress, int entryChapter, int entryRound)
         {

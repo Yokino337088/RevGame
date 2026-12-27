@@ -138,8 +138,8 @@ namespace RevGame.Pvp
             Button local = transform.Find("local").GetComponent<Button>();
             Button computer = transform.Find("computer").GetComponent<Button>();
             Button back = transform.Find("back").GetComponent<Button>();
-            PvpTutorialControls.Button("tutorialBeginner", computer, popup, "跟鸦鸦学", .25f, .43f, .75f, .56f, OpenTutorial);
-            PvpTutorialControls.Button("tutorialExpert", local, popup, "直接选对战方式", .25f, .28f, .75f, .41f, ChooseExpert);
+            PvpTutorialControls.Button("tutorialBeginner", computer, popup, "跟鸦鸦学", .25f, .43f, .75f, .56f, OpenTutorial, illustrated: true);
+            PvpTutorialControls.Button("tutorialExpert", local, popup, "直接选对战方式", .25f, .28f, .75f, .41f, ChooseExpert, illustrated: true);
             PvpTutorialControls.Button("tutorialLater", back, popup, "返回大厅", .37f, .13f, .63f, .24f, Back);
             // 询问卡较窄，复用横牌时把单行文案限制在两侧插画之间。
             foreach (Text label in popup.GetComponentsInChildren<Text>(true))

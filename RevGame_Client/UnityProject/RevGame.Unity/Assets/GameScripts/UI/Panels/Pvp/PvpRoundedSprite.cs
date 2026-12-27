@@ -5,8 +5,18 @@ using UnityEngine.UI;
 namespace RevGame.Pvp
 {
     /// <summary>按高度等比缩放圆角，仅调整中间段的宽度，复用图集原图。</summary>
+    [ExecuteAlways]
     internal sealed class PvpRoundedSprite : BaseMeshEffect
     {
+        /// <summary>只给普通圆角底板补上横向分段。克隆按钮可能已带本组件，九宫格则交给 Image 自己绘制。</summary>
+        internal static void Fit(Image image)
+        {
+            if (image != null && image.type == Image.Type.Simple && !image.TryGetComponent<PvpRoundedSprite>(out _))
+            {
+                image.gameObject.AddComponent<PvpRoundedSprite>();
+            }
+        }
+
         /// <summary>以三段重建图形，保留原图两端的圆角、描边和下沿。</summary>
         public override void ModifyMesh(VertexHelper mesh)
         {

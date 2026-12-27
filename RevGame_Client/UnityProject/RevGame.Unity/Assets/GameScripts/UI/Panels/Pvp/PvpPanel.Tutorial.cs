@@ -520,13 +520,21 @@ namespace RevGame.Pvp
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
-        /// <summary>复制现有按钮的美术并明确换成教学事件，避免触发原对局动作。</summary>
+        /// <summary>复制教学、结算及回放操作。文字按钮保护圆角，带整幅插画的横牌按原比例显示。</summary>
         internal static Button Button(string name, Button source, Transform parent, string caption,
-            float x0, float y0, float x1, float y1, Action click)
+            float x0, float y0, float x1, float y1, Action click, bool illustrated = false)
         {
             Button button = UnityEngine.Object.Instantiate(source, parent, false);
             button.name = name;
             SetRect((RectTransform)button.transform, x0, y0, x1, y1);
+            if (illustrated)
+            {
+                button.image.preserveAspect = true;
+            }
+            else
+            {
+                PvpRoundedSprite.Fit(button.image);
+            }
             button.interactable = true;
             button.onClick = new Button.ButtonClickedEvent();
             button.onClick.AddListener(() => click());

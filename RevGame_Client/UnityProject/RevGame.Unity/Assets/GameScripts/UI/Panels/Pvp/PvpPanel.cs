@@ -75,6 +75,7 @@ namespace RevGame.Pvp
         /// <summary>绑定结果底色和联机邀请小窗，再读取设计坐标和全屏背景路径。</summary>
         protected override void OnBindView()
         {
+            FitActionButtons();
             RevGame.UI.ButtonFeedback.Attach(transform, "controls/pass", "controls/resign", "controls/hint", "controls/toggleHints",
                 "scoring/resume", "result/replayPrevious", "result/replayNext", "result/replayExit", "result/newGame",
                 "controls/back", "controls/agentSettings", "controls/agent");
@@ -99,6 +100,34 @@ namespace RevGame.Pvp
                 TopAnchorPaths, BottomAnchorPaths, "outcomeBackdrop", "defeat/backdrop",
                 "themeOverlay/" + GameMobileLayout.ViewportVeil, "invite/" + GameMobileLayout.ViewportVeil);
         }
+
+        /// <summary>邀请、数子与败局按钮随父节点变化，保留底板圆角。挑战按钮含棋子图案，整图等比适配。</summary>
+        private void FitActionButtons()
+        {
+            PvpRoundedSprite.Fit(transform.Find("invite/accept").GetComponent<Image>());
+            PvpRoundedSprite.Fit(transform.Find("invite/decline").GetComponent<Image>());
+            PvpRoundedSprite.Fit(transform.Find("defeat/closeDefeat").GetComponent<Image>());
+            PvpRoundedSprite.Fit(transform.Find("scoring/resume").GetComponent<Image>());
+            PvpRoundedSprite.Fit(transform.Find("scoring/confirmScore").GetComponent<Image>());
+            transform.Find("controls/DuelChallenge").GetComponent<Image>().preserveAspect = true;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>在离屏副本上复用正式按钮与邀请卡排版，不建立实际对局。</summary>
+        public void PreviewActionButtons(bool invitation)
+        {
+            FitActionButtons();
+            if (invitation)
+            {
+                Transform dialog = transform.Find("invite");
+                Text label = dialog.Find("text").GetComponent<Text>();
+                BindDialogCard(dialog.gameObject, label, dialogCardSprite);
+                label.text = "来自 小满 的围棋邀请";
+                dialog.gameObject.SetActive(true);
+                dialog.SetAsLastSibling();
+            }
+        }
+#endif
 
         /// <summary>在小窗的正文和按钮后放置新版卡片，框外由全屏透明面拦截对棋盘的点击。</summary>
         private static void BindDialogCard(GameObject dialog, Text label, Sprite paper)
@@ -148,6 +177,7 @@ namespace RevGame.Pvp
         private void BindDuelTestButton()
         {
             _duelTestButton = Instantiate(_resign, _resign.transform.parent);
+            PvpRoundedSprite.Fit(_duelTestButton.image);
             _duelTestButton.name = "DuelTest";
             _duelTestButton.onClick = new Button.ButtonClickedEvent();
             _duelTestButton.onClick.AddListener(TestDuelFromPanel);

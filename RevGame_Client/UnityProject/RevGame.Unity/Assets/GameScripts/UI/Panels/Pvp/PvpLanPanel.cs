@@ -148,6 +148,8 @@ namespace RevGame.Pvp
             var nickname = (RectTransform)_nickname.transform;
             presence.anchoredPosition = new Vector2(nickname.anchoredPosition.x, presence.anchoredPosition.y);
             presence.sizeDelta = new Vector2(nickname.sizeDelta.x, presence.sizeDelta.y);
+            // 原底板由整行缩到半行时也要保持两端圆角，开关与信封仍按各自尺寸显示。
+            PvpRoundedSprite.Fit(_presenceButton.image);
             var envelope = presence.Find("westIcon").GetComponent<Image>();
             envelope.rectTransform.anchoredPosition = new Vector2(-204, 4);
             ((RectTransform)indicator).anchoredPosition = new Vector2(186, 4);

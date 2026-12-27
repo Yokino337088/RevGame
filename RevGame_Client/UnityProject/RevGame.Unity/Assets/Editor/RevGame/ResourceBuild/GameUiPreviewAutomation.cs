@@ -134,13 +134,14 @@ namespace RevGame.Editor
                 prepare = lan => PreviewType.GetMethod("PrepareLan").Invoke(null, new object[] { lan, args.boardState });
             }
             else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/PvpPanel.prefab" &&
-                (args.boardState == "challenge" || args.boardState == "scoring"))
+                (args.boardState == "challenge" || args.boardState == "scoring" || args.boardState == "invite"))
             {
                 // 两种状态互斥。这里不启动对局，也不修改真实房间的挑战资格或数子结果。
                 prepare = board =>
                 {
                     bool scoring = args.boardState == "scoring";
-                    board.transform.Find("controls/DuelChallenge").gameObject.SetActive(!scoring);
+                    PreviewType.GetMethod("PrepareBoardButtons").Invoke(null, new object[] { board, args.boardState == "invite" });
+                    board.transform.Find("controls/DuelChallenge").gameObject.SetActive(args.boardState == "challenge");
                     board.transform.Find("scoring").gameObject.SetActive(scoring);
                 };
             }
