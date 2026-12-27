@@ -72,9 +72,17 @@ namespace RevGame.UI
                 return false;
             }
         }
-        /// <summary>绑定设计框、卡槽和按钮文字，后续刷新复用同一组节点。</summary>
+        /// <summary>准备和刷新共用侧栏宽度，保留两端圆角和短高光。编辑器也能在离屏副本上应用此排版。</summary>
+        public void FitPreparationButtons()
+        {
+            AgentButtonCaps.Fit(transform.Find("btnReady"), .55f);
+            AgentButtonCaps.Fit(transform.Find("btnRefresh"), .55f);
+        }
+
+        /// <summary>先保护按钮端帽，再装配按压反馈、设计框和卡槽，后续刷新复用同一组节点。</summary>
         protected override void OnBindView()
         {
+            FitPreparationButtons();
             ButtonFeedback.Attach(transform, "btnReady", "btnRefresh", "btnEye", "btnSkip");
             // 左侧课题提示靠上，右侧准备按钮靠下。手牌跟随棋盘设计框。
             GameMobileLayout.EnableBoardFrame(transform, leftNodes: null, rightNodes: null,

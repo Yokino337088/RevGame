@@ -194,6 +194,19 @@ namespace RevGame.Editor
             root.GetComponent<RevGame.Pvp.DuelPrepPanelBase>().FitPreparationFrames();
         }
 
+        /// <summary>离屏副本仅复用正式按钮排版，不启动战斗。无尽暂停页与三选一互斥显示。</summary>
+        public static void PrepareBattleButtons(GameObject root)
+        {
+            if (root.TryGetComponent<PreparePanel>(out var prepare))
+            {
+                prepare.FitPreparationButtons();
+                return;
+            }
+            root.GetComponent<RevGame.Endless.EndlessHudPanel>().FitChoiceButtons();
+            root.transform.Find("pauseMenu")?.gameObject.SetActive(false);
+            root.transform.Find("modal").gameObject.SetActive(true);
+        }
+
         /// <summary>离屏教学询问复用正式动态底板和控件，不开启教学流程。</summary>
         public static void PrepareTutorialChoice(GameObject root)
         {

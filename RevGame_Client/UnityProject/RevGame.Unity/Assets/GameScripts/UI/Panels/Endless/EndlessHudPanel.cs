@@ -199,9 +199,25 @@ namespace RevGame.Endless
         {
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .15f, onDone, owner: this);
         }
-        /// <summary>绑定安全区、经验白棋、手牌和两套弹层。旧资源包未提供暂停插画时保留原来的暂停入口。</summary>
+        /// <summary>三条候选与短重抽键共用带星标的底图。两端各保护原图 128 像素，暂停页的独立插画不参与。</summary>
+        public void FitChoiceButtons()
+        {
+            Transform choices = transform.Find("modal");
+            if (choices == null)
+            {
+                return;
+            }
+            const float ends = 128f / 200f;
+            RevGame.UI.AgentButtonCaps.Fit(choices.Find("choice0"), ends);
+            RevGame.UI.AgentButtonCaps.Fit(choices.Find("choice1"), ends);
+            RevGame.UI.AgentButtonCaps.Fit(choices.Find("choice2"), ends);
+            RevGame.UI.AgentButtonCaps.Fit(choices.Find("reroll"), ends);
+        }
+
+        /// <summary>在弹层注册按压动画前修正底图，再绑定安全区、经验白棋和手牌。</summary>
         protected override void OnBindView()
         {
+            FitChoiceButtons();
             RevGame.UI.ButtonFeedback.Attach(transform, "start", "pause");
             _xpStone = transform.Find("xpTrack/xpStone") as RectTransform;
             // 顶部状态和底部手牌分别使用对应安全边缘，中间棋盘与弹窗按设计框布局。

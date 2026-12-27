@@ -168,6 +168,17 @@ namespace RevGame.UI
                 area.y = -original.y * .5f;
                 area.height = original.y;
             }
+            // 选章返回键包含箭头。两端按高度等比显示，箭头与圆角一起保留在左侧。
+            if (_style == Style.Back)
+            {
+                float scale = Mathf.Min(area.width / original.x, area.height / original.y);
+                area = new Rect(-original * (.5f * scale), original * scale);
+            }
+            // 普通确认卡的金边和山景留在边缘。退出插画有整幅夕阳，保持其原有独立布局。
+            if (_style == Style.Dialog && !_selected && original.x >= 100 && original.y >= 100)
+            {
+                border = new Vector4(32, 48, 32, 32);
+            }
             // 延展按钮中段时保留左侧星标，避免选中状态的小星被拉成长条。
             if (_style == Style.Choice)
             {

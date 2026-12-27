@@ -125,6 +125,12 @@ namespace RevGame.Editor
             {
                 prepare = home => PreviewType.GetMethod("PrepareHome").Invoke(null, new object[] { home, args.lobbyExtras, args.quit });
             }
+            else if (!args.plain && (args.prefab == "Assets/GameRes/UI/Panel/PreparePanel.prefab" ||
+                args.prefab == "Assets/GameRes/UI/Panel/Endless/EndlessHudPanel.prefab"))
+            {
+                // 原始预制体仍可通过 plain 查看，默认呈现实际分段后的底图。
+                prepare = root => PreviewType.GetMethod("PrepareBattleButtons").Invoke(null, new object[] { root });
+            }
             else if (!args.plain && args.prefab == GameResourceBuild.ChapterSelectPrefab)
             {
                 prepare = levels => PreviewType.GetMethod("PrepareChapters").Invoke(null, new object[] { levels, args.chapterProgress, args.entryChapter, args.entryRound });
