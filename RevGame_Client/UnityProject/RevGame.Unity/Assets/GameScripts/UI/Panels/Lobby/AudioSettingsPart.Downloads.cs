@@ -121,7 +121,7 @@ namespace RevGame.UI
             Draw(_allPacks.transform, Ink.DownloadArrow, -65, 0, 12, 12).color = DarkInk;
         }
 
-        /// <summary>只在切页、操作结束和管理窗口回执时读本地文件。</summary>
+        /// <summary>切页和操作完成时更新资源行。清单等待期间保持与可下载状态相同的箭头和文字间距。</summary>
         private void RefreshDownloads()
         {
             if (_downloadPage == null || !_downloadPage.gameObject.activeSelf)
@@ -138,6 +138,7 @@ namespace RevGame.UI
                     entry.Size.text = "—";
                     entry.Action.enabled = true;
                     entry.Caption.text = "下载";
+                    entry.Caption.rectTransform.anchoredPosition = new Vector2(24, 0);
                     entry.Arrow.gameObject.SetActive(true);
                     entry.Action.GetComponent<Button>().interactable = false;
                     entry.Track.gameObject.SetActive(false);

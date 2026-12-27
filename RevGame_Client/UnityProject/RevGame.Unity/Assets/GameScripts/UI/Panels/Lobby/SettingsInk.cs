@@ -180,11 +180,17 @@ namespace RevGame.UI
             {
                 border = new Vector4(32, 48, 32, 32);
             }
-            // 延展按钮中段时保留左侧星标，避免选中状态的小星被拉成长条。
+            // 星标处于按钮左侧中线，纵向切片会压扁它。上下整幅等比缩放，仅左右之间的直边改变宽度。
+            Vector4 displayBorder = border;
             if (_style == Style.Choice)
             {
-                border.x = 44;
-                border.y = border.w = 22;
+                border = new Vector4(44, 0, 37, 0);
+                displayBorder = border * (area.height / original.y);
+            }
+            else if (_style == Style.Paper)
+            {
+                // 设置行原图的内圆角接近短行高度的三分之一。保留所有源边距，等比收紧四角与下沿。
+                displayBorder = border * .70f;
             }
             Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(sprite);
             bool sliced = border != Vector4.zero;
@@ -193,8 +199,8 @@ namespace RevGame.UI
             {
                 for (int col = 0; col < count; col++)
                 {
-                    float x = SlicePosition(col, count, area.width, border.x, border.z);
-                    float y = SlicePosition(row, count, area.height, border.y, border.w);
+                    float x = SlicePosition(col, count, area.width, displayBorder.x, displayBorder.z);
+                    float y = SlicePosition(row, count, area.height, displayBorder.y, displayBorder.w);
                     float u = SlicePosition(col, count, original.x, border.x, border.z) / original.x;
                     float v = SlicePosition(row, count, original.y, border.y, border.w) / original.y;
                     int i = vh.currentVertCount;
