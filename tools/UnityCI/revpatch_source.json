@@ -25,7 +25,9 @@
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/RevPatchVerifier.cs": "315807e43f870b4ec330aabc975f14e2dd0551028891581bdfe9956e71d18537",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/RevPatchVerifier.cs.meta": "ea27d35cda7e89b05c941755e90aed5d32468cc5a10986237274e28303d1fa5c",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery.meta": "4ebe653cce7728f67c1a604d958774e3ecf2e8a9c7b4ad250d1da7f1007cf338",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs": "793391e3d2b105ac5259c6ea3c71d3e13e427407373f8e19ed0a0bada7582443",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Cache.cs": "79531453e7fcd6678e973f7419e6fb48f899b66a5b320a84975cfea0b6d3baf9",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Cache.cs.meta": "61cc13ba42430f0083c3b12697b9566aef83eec7d8b5c540cbbf21cff7266392",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs": "6bfe779a9c9a7e6efcda81da577770b0a939066c6bd4e0d4b009476c35df9af8",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs.meta": "7876f9856b9fdda566271b3005ca9f07b11c0cf5101d467c7752ed7595580981",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs": "1cb15e5341854b669140c459f87ab5aef1da18c22fa72b7d4aae1decab974230",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs.meta": "5392699b3b3eeaa8cfcbaef4093f92a4edbd9f0e703e66f989223af5f637ba47",
@@ -62,5 +64,5 @@
     "tools/Revolution.PatchCompiler/TemplateWriter.cs": "db638d58a284a47d9ca6621035cfffdf1262685ce903d1378bf03b9eefee17f9",
     "tools/Revolution.PatchCompiler/global.json": "1fdeb1b73953b98c28deda19adc5fea29f21712fe925ec208457eff1c093b107"
   },
-  "source": "b3a2a77e22237cbd17a3d70026f24cc20b2ce49b"
+  "source": "639a96ad5415ef03af5ccc5f257ec250d1e5e68c"
 }

@@ -7,6 +7,16 @@ namespace Revolution
     /// <summary>按一次检查、一次提交串联代码和资源下载。手动检查不会自动下载任何业务对象。</summary>
     public sealed partial class RevPatchDelivery
     {
+        /// <summary>
+        /// 新的联合版可以使用和安装包相同的资源内容。Lite 在上一版新装过的章节仍需准备，不能直接跳过。
+        /// 只有本机和目标都在内置资源上时，才可以只检查方法。主动回退走历史快照，不在这里访问网络。
+        /// </summary>
+        private bool NeedsResourcePlan(RevPatchRelease target)
+        {
+            return target.resourceVersion != _trust.Builtin.resourceVersion ||
+                (RevBundleGroups.UsesCatalogV2 && target.resourceVersion != _current.resourceVersion);
+        }
+
         /// <summary>只查宿主固定的线上地址，返回可显示的版本差异和预计下载量。调用方决定是否继续。</summary>
         public RevTask<RevPatchUpdate> CheckAsync(Func<bool> cancel = null)
         {
@@ -66,7 +76,7 @@ namespace Revolution
                 long codeBytes = 0;
                 if (available)
                 {
-                    if (target.resourceVersion != _trust.Builtin.resourceVersion)
+                    if (NeedsResourcePlan(target))
                     {
                         resources = await RevBundleGroups.PlanUpdateDetailsAsync(target.resources, target.resourceVersion, cancel);
                     }
@@ -149,7 +159,7 @@ namespace Revolution
                 RevPatchTransfer.CheckCancel(cancel);
 
                 // 目标已内置时无需读取外部资源信封。其余情况必须让资源模块单独验签，不能只信代码发布者。
-                if (target.resourceVersion != _trust.Builtin.resourceVersion)
+                if (NeedsResourcePlan(target))
                 {
                     long planned = await RevBundleGroups.PlanUpdateAsync(target.resources, target.resourceVersion, cancel);
                     if (planned > update.ResourceBytes)

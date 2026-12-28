@@ -270,6 +270,9 @@ namespace Revolution
             }
             if (_updateBase.schema == 2)
             {
+                RequireCatalogWindow();
+                // 候选试装时原来的可选文件可能已被移除，不能把首次检查的旧路径直接挂回。
+                RefreshRoutes(_updateBase, _updateBase.Installed);
                 PublishCatalog(_updateBase);
                 return;
             }
@@ -305,7 +308,8 @@ namespace Revolution
             var plan = new UpdatePlan();
             await RevOfflineBundles.DiskAsync(() =>
             {
-                plan.Target = ReadUpdate(resources, version);
+                // 发布端可能恢复到与安装包一致的资源。仍要把当前已装组补到基线版本，不能丢掉这些选择。
+                plan.Target = UsesCatalogV2 && version == _updateBase.version ? _updateBase : ReadUpdate(resources, version);
                 if (plan.Target.schema == 2)
                 {
                     CollectCatalogChanges(plan);

@@ -347,6 +347,11 @@ namespace Revolution
         {
             if (Routes.TryGetValue(name, out string path))
             {
+                // 只在首次实际取得物理包路径时核对文件属性。已丢失或变动的缓存不能交给 Unity。
+                if (_activeV2 != null && !IsVerified(path, _activeV2.Catalog.Files[name]))
+                {
+                    throw new InvalidDataException("当前版本文件已变化，请在大厅修复资源 " + name);
+                }
                 return path;
             }
             // 平台主包只供引擎完成引导，真实业务包的完整依赖已经来自本次快照。
@@ -355,7 +360,18 @@ namespace Revolution
             {
                 throw new InvalidDataException("当前资源目录尚未准备好该包 " + name);
             }
-            return _previous?.Invoke(name);
+            return BuiltinPath(name);
+        }
+
+        /// <summary>Android 首启离线缓存如果在核对后被清走，仍可让加载器回到安装包中相同内容的原始来源。</summary>
+        private static string BuiltinPath(string name)
+        {
+            string path = _previous?.Invoke(name);
+            if (_activeV2 != null && !string.IsNullOrEmpty(path) && Path.IsPathRooted(path) && !File.Exists(path))
+            {
+                return null;
+            }
+            return path;
         }
 
         /// <summary>按内容复用历史缓存，禁止将远端逻辑路径直接拼入本机目录。</summary>
@@ -384,9 +400,13 @@ namespace Revolution
         public static long TotalBytes(string group)
         {
             long total = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var file in Select(group))
             {
-                total += file.size;
+                if (seen.Add(file.sha256))
+                {
+                    total = checked(total + file.size);
+                }
             }
             return total;
         }
@@ -442,6 +462,11 @@ namespace Revolution
         /// <summary>只有当前目录已挂载且文件未变化时，玩法入口才能直接使用整组资源。</summary>
         public static bool IsGroupReady(string group)
         {
+            if (_activeV2 != null && (string.IsNullOrEmpty(group)
+                ? _activeV2.Installed.Count != _activeV2.Catalog.Groups.Count : !_activeV2.Installed.Contains(group)))
+            {
+                return false;
+            }
             bool found = false;
             foreach (var file in Select(group))
             {
@@ -461,25 +486,45 @@ namespace Revolution
         /// <summary>用文件长度与写入时间识别缓存失效，跨组共享文件复用首次校验结果。</summary>
         private static bool IsVerified(string path, RevBundleFile file)
         {
-            var info = new FileInfo(path);
-            return file.verifiedTicks != 0 && info.Exists && info.Length == file.size &&
-                info.LastWriteTimeUtc.Ticks == file.verifiedTicks;
+            try
+            {
+                var info = new FileInfo(path);
+                return file.verifiedTicks != 0 && info.Exists && info.Length == file.size &&
+                    info.LastWriteTimeUtc.Ticks == file.verifiedTicks;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                // 文件被清理或无法读取时只报告缺损，玩法入口重新检查后再放行。
+                return false;
+            }
         }
 
-        /// <summary>预估未下载的字节数，实际启用前还要检查内容摘要。</summary>
+        /// <summary>V2 经摘要去重后只计算未验证的真实缺口。等长损坏也不能伪装成无需下载。</summary>
         public static long MissingBytes(string group)
         {
             long remaining = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var file in Select(group))
             {
-                if (_activeV2 != null && UsesBuiltin(file))
+                if ((_activeV2 != null && UsesBuiltin(file)) || !seen.Add(file.sha256))
                 {
                     continue;
                 }
-                var local = new FileInfo(Local(file));
-                if (!local.Exists || local.Length != file.size)
+                string path = Local(file);
+                if (_activeV2 != null)
                 {
-                    remaining += file.size;
+                    if (!HasVerification(path, file))
+                    {
+                        remaining = checked(remaining + file.size);
+                    }
+                }
+                else
+                {
+                    var local = new FileInfo(path);
+                    if (!local.Exists || local.Length != file.size)
+                    {
+                        remaining = checked(remaining + file.size);
+                    }
                 }
             }
             return remaining;
@@ -490,7 +535,8 @@ namespace Revolution
         {
             if (!Enabled)
             {
-                return "完整资源已内置";
+                return _activeV2 != null && !ReferenceEquals(_activeV2, _builtin)
+                    ? "完整包，当前资源 " + _activeV2.version.Substring(0, 8) : "完整资源已内置";
             }
             long total = TotalBytes(null);
             return $"已下载 {(total - MissingBytes(null)) / 1000000f:F1} / {total / 1000000f:F1} MB";
@@ -552,7 +598,42 @@ namespace Revolution
             }
         }
 
-        /// <summary>摘要已包含在文件名中。只对旧缓存或发生变化的文件重新计算 SHA-256。</summary>
+        /// <summary>旧版保留时间戳格式。V2 额外绑定文件身份和长度，不能把另一份同长度文件的记录直接挪来使用。</summary>
+        private static string VerificationStamp(RevBundleFile file, long ticks)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            return file.dependencies == null ? ticks.ToString(culture)
+                : "RVAB2 " + file.sha256 + " " + file.size.ToString(culture) + " " + ticks.ToString(culture);
+        }
+
+        /// <summary>只接受当前内容对应的有限长度校验记录。删除、截断或改动的记录要求下次常规校验重新计算摘要。</summary>
+        private static bool HasStamp(string path, RevBundleFile file, long ticks)
+        {
+            var receipt = new FileInfo(path + ".verified");
+            return receipt.Exists && receipt.Length <= 256 && (receipt.Attributes & FileAttributes.ReparsePoint) == 0
+                && File.ReadAllText(receipt.FullName) == VerificationStamp(file, ticks);
+        }
+
+        /// <summary>面板与诊断只看可复用的验证证据，不在主线程计算文件摘要或激活任何路由。</summary>
+        private static bool HasVerification(string path, RevBundleFile file)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length != file.size)
+                {
+                    return false;
+                }
+                long ticks = info.LastWriteTimeUtc.Ticks;
+                return (ticks != 0 && file.verifiedTicks == ticks) || HasStamp(path, file, ticks);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>按文件身份复用摘要记录。只对旧缓存、未通过验证或发生变化的文件重新计算 SHA-256。</summary>
         private static bool ReuseOrVerify(string path, RevBundleFile file)
         {
             var info = new FileInfo(path);
@@ -562,14 +643,14 @@ namespace Revolution
                 return false;
             }
             long ticks = info.LastWriteTimeUtc.Ticks;
-            if (file.verifiedTicks == ticks)
+            if (ticks != 0 && file.verifiedTicks == ticks)
             {
                 return true;
             }
             file.verifiedTicks = 0;
             try
             {
-                if (File.Exists(path + ".verified") && File.ReadAllText(path + ".verified") == ticks.ToString())
+                if (HasStamp(path, file, ticks))
                 {
                     file.verifiedTicks = ticks;
                     return true;
@@ -593,7 +674,7 @@ namespace Revolution
             file.verifiedTicks = ticks;
             try
             {
-                File.WriteAllText(path + ".verified", ticks.ToString());
+                File.WriteAllText(path + ".verified", VerificationStamp(file, ticks));
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
@@ -634,6 +715,7 @@ namespace Revolution
             var hashes = new HashSet<string>();
             pending.RemoveAll(file => !hashes.Add(file.sha256));
             pending.Sort((left, right) => right.size.CompareTo(left.size));
+            CheckDownloadSpace(pending);
             long bytes = 0;
             foreach (var item in pending)
             {
@@ -669,7 +751,7 @@ namespace Revolution
                     failure ??= error;
                 }
             }
-            var workers = new RevTask[Math.Min(3, pending.Count)];
+            var workers = new RevTask[Math.Min(RevBundleStorage.ParallelFiles, pending.Count)];
             for (int i = 0; i < workers.Length; i++)
             {
                 workers[i] = Worker();

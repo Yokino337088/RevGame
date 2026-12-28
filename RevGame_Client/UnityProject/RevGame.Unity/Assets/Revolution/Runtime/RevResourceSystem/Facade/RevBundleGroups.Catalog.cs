@@ -13,6 +13,15 @@ namespace Revolution
     /// <summary>在冷启动窗口发布整版资源目录，之后只允许补齐该版本已声明的可选文件。</summary>
     public static partial class RevBundleGroups
     {
+        /// <summary>是否已经完成整版 V2 目录装配，供联合更新识别“恢复内置资源也要保留已安装组”的情况。</summary>
+        public static bool UsesCatalogV2
+        {
+            get
+            {
+                return _activeV2 != null;
+            }
+        }
+
         /// <summary>Full 不启用玩法下载页，但同样需要当前 V2 目录的地址、依赖与本地差异包。</summary>
         private static Delivery _activeV2;
         /// <summary>资源策略已经拿到映射引用时关闭整版切换窗口。新会话由资源引导统一复位。</summary>
@@ -125,7 +134,8 @@ namespace Revolution
             Busy = true;
             try
             {
-                _folder = Path.GetFullPath(folder);
+                // 旧包的清理只认根目录的哈希文件，V2 使用子目录，双方都不能误删另一代的离线内容。
+                _folder = Path.GetFullPath(Path.Combine(folder, "v2"));
                 await RevOfflineBundles.DiskAsync(() =>
                 {
                     BuildCatalog(plan, platform, null, true);
@@ -160,8 +170,8 @@ namespace Revolution
 
             BuildCatalog(plan, platform, null, false);
             _folder = platform == "PC" && !Application.isEditor
-                ? Path.Combine(Path.GetDirectoryName(Application.dataPath), "HotUpdate", "PC")
-                : Path.Combine(Application.persistentDataPath, "HotUpdate", platform);
+                ? Path.Combine(Path.GetDirectoryName(Application.dataPath), "HotUpdate", "PC", "v2")
+                : Path.Combine(Application.persistentDataPath, "HotUpdate", platform, "v2");
             _updateFull = true;
             _builtin = _updateBase = plan;
             _previous = RevABLoader.BundlePathResolver;
@@ -234,20 +244,28 @@ namespace Revolution
         private static HashSet<string> ReadGroups(Delivery plan)
         {
             string path = GroupRecord(plan);
-            var info = new FileInfo(path);
-            if (!info.Exists || info.Length > 8192)
+            try
             {
-                return null;
-            }
-            var installed = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string name in File.ReadAllLines(path))
-            {
-                if (!plan.Catalog.Groups.Contains(name) || !installed.Add(name))
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length > 8192 || (info.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
                     return null;
                 }
+                var installed = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string name in File.ReadAllLines(path))
+                {
+                    if (!plan.Catalog.Groups.Contains(name) || !installed.Add(name))
+                    {
+                        return null;
+                    }
+                }
+                return installed;
             }
-            return installed;
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                // 安装记录不可靠时按整组实际验证。清理路径则保守保护该版本的全部文件。
+                return null;
+            }
         }
 
         /// <summary>文件先完整落地，再替换单个版本的组记录。中断不会导致其他已启用版本失去自己的选择。</summary>
@@ -278,7 +296,16 @@ namespace Revolution
                 {
                     continue;
                 }
-                if (!ReuseOrVerify(Local(file), file))
+                bool valid;
+                try
+                {
+                    valid = ReuseOrVerify(Local(file), file);
+                }
+                catch (Exception error) when (!full && file.groups.Length != 0 && (error is IOException || error is UnauthorizedAccessException))
+                {
+                    valid = false;
+                }
+                if (!valid)
                 {
                     if (full || file.groups.Length == 0)
                     {
@@ -287,6 +314,14 @@ namespace Revolution
                     ready.ExceptWith(file.groups);
                 }
             }
+            plan.Mounted = MakeRoutes(plan, baseline, full, ready);
+            // 当前 V2 目录缺少明确记录时，只有完整且通过验证的组才可恢复为已装。
+            plan.Installed = requested ?? ready;
+        }
+
+        /// <summary>只把已完成组和必需核心加入新路由。未变化的内置文件由原离线加载器接手。</summary>
+        private static Dictionary<string, string> MakeRoutes(Delivery plan, Delivery baseline, bool full, HashSet<string> ready)
+        {
             var mounted = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var file in plan.files)
             {
@@ -295,9 +330,34 @@ namespace Revolution
                     mounted.Add(file.name, Local(file));
                 }
             }
-            plan.Mounted = mounted;
-            // 旧版没有显式记录。只有整组成员均出现在本机且已验证时，才把该组继承为已安装。
-            plan.Installed = requested ?? ready;
+            return mounted;
+        }
+
+        /// <summary>冷启动退回内置与手动移除可选组时，按当前文件记录重新核对。只读属性，不在主线程重算大包摘要。</summary>
+        private static void RefreshRoutes(Delivery plan, HashSet<string> installed)
+        {
+            var ready = new HashSet<string>(installed, StringComparer.Ordinal);
+            foreach (var file in plan.files)
+            {
+                if (!Required(file, _updateFull, ready) || UsesBuiltin(file))
+                {
+                    continue;
+                }
+                if (!IsVerified(Local(file), file))
+                {
+                    if (_updateFull || file.groups.Length == 0)
+                    {
+                        throw new InvalidDataException("当前核心文件已变化，请修复后重试 " + file.name);
+                    }
+                    ready.ExceptWith(file.groups);
+                }
+            }
+            plan.Mounted = MakeRoutes(plan, _builtin, _updateFull, ready);
+            plan.Installed = installed;
+            if (ReferenceEquals(plan, _activeV2))
+            {
+                Routes = plan.Mounted;
+            }
         }
 
         /// <summary>V2 玩法下载仅覆盖有问题的文件，组中最后一项也验证成功后才记录已安装并开放本版本路由。</summary>
@@ -305,6 +365,8 @@ namespace Revolution
         {
             var plan = _activeV2;
             var missing = new List<RevBundleFile>();
+            // 入口看见零缺口时只能做本地登记，不允许检查与提交之间的磁盘变化触发意外下载。
+            long approved = MissingBytes(group);
             long bytes = 0;
             await RevOfflineBundles.DiskAsync(() =>
             {
@@ -319,6 +381,10 @@ namespace Revolution
                 }
             });
             CheckCancel(cancel);
+            if (bytes > approved)
+            {
+                throw new InvalidDataException("本地文件已变化，请重新检查分包下载量");
+            }
             await FetchBatchAsync(plan.root, missing, bytes, progress, cancel);
             CheckCancel(cancel);
             var installed = new HashSet<string>(plan.Installed, StringComparer.Ordinal);
