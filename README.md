@@ -2,7 +2,9 @@
 # 实践是检验真理的唯一标准
 ### 认识从实践始，经过实践得到了理论的认识，还须再回到实践去
 
-[**🎮 在浏览器试玩围棋大作战**](https://yokino337088.github.io/RevGame/)
+[**🎮 在浏览器试玩围棋大作战**](https://yokino337088.github.io/RevGame/) · [**📥 下载安卓 / Windows 客户端**](https://github.com/Yokino337088/RevGame/releases) · [完整包和精简包怎么选](#player-download) · [在游戏里更新](#player-update)
+
+**想离线畅玩选 Full，想先玩第一章选 Lite。** 两种包都能在大厅手动检查更新。游戏启动时只恢复本机版本，不会要求你先连上 GitHub 才能进入已安装的本地内容。
 
 ### 🌐 网页和 Windows、安卓在同一局域网下联机
 
@@ -66,6 +68,64 @@
 | ♟️ **六章远征** | 从序章和教学进入 9 × 9 棋盘，布置不同棋子，经历自动交火、助阵、Boss、结算和奖励。 [远征玩法](RevGame_Client/策划案/玩法拓展策划案.html) |
 | 👾 **无尽模式** | 面对持续敌潮，在选址、守点与升级之间作取舍。大量敌人的移动、显示和回收也用来验证框架在长时间压力下的表现。 [无尽模式策划案](RevGame_Client/策划案/无尽模式策划案_棋阵幸存者_2026-11-01.html) |
 | 🤝 **九路围棋与决斗** | 本地人机用九路围棋规则推进，对局可以进入选角和原生决斗。🌐 仓库内的联机实现包含棋力匹配、房间分配、断线恢复和服务端确认决斗帧，部署依赖对应服务器。 [对战玩法](RevGame_Client/策划案/九路围棋PvP策划案_2026-10-26.html) · [WebGL 人机与决斗验证](https://github.com/Yokino337088/RevGame/wiki/%E6%9E%84%E5%BB%BA-WebGL%E5%8E%9F%E7%94%9F%E6%8F%92%E4%BB%B6%E4%B8%8EPInvoke) · [联机部署与压测](RevGame_Server/RevGame.Server/Config/README.md) |
+
+<a name="player-download"></a>
+
+## 📥 安卓和 Windows 该下载哪个包？
+
+打开 [RevGame 发布页](https://github.com/Yokino337088/RevGame/releases)，展开对应版本的 **Assets（下载附件）**。普通玩家选文件名带 `release` 的正式包。`test` 是带自动化调试入口的测试包，使用单独的更新渠道。只想先体验一下，也可以[直接在浏览器里玩](https://yokino337088.github.io/RevGame/)，网页版无需安装下面的客户端。
+
+| 你想怎么玩 | Full 完整包 | Lite 精简包 |
+|---|---|---|
+| 适合谁 | 网络不稳定、准备出门，或想一次装齐所有玩法 | 想先试试、节省首次下载量或只玩部分玩法 |
+| 第一次安装 | 已包含全部游戏资源，安装文件较大 | 已包含启动、大厅、第一章和必要的公共资源 |
+| 后续章节与其他玩法 | 本地资源已备好，可以直接进入已解锁的内容 | 按需下载，装好后可重复使用 |
+| 有新版本时 | 只补本机缺少的变化文件 | 更新核心内容与已装玩法，未装的玩法以后再下 |
+
+**不知道选哪个？** 如果你经常连不上 GitHub，建议趁网络好时下载 **Full**。如果你只想先玩第一章，**Lite** 就够了。两种包使用同一套玩法规则，下载资源不会跳过剧情进度或解锁条件。在线匹配等联网功能仍需网络。
+
+| 设备 | 完整包文件名 | 精简包文件名 | 怎么打开 |
+|---|---|---|---|
+| 安卓 | `RevGame-android-release-Full.apk` | `RevGame-android-release-Lite.apk` | 下载安装对应的 APK，首次打开时等待本地资源准备完成 |
+| Windows | `RevGame-windows-release-Full.zip` | `RevGame-windows-release-Lite.zip` | 将整个 ZIP 解压到可写目录，保留同目录下的文件和文件夹，运行 `RevGame.exe` |
+
+### 🧩 Lite 怎样补齐想玩的内容？
+
+在大厅打开 **设置 → 资源与更新**。想玩无尽模式、围棋与决斗、鸦鸦回忆、小屋剧情或查看项目开源内容，就去 **玩法资源**。准备继续远征，就去 **远征章节** 下载第二章到第六章中需要的章节。也可以在进入对应玩法时按提示准备资源。
+
+例如，明天要在路上玩第二章，今晚连上 Wi-Fi，先把第二章下载好即可。想一次备齐所有玩法，点 **全部下载**。多个玩法共用的文件会复用。**“全部下载”补齐当前版本的内容，“检查更新”才会查询有没有新版。**
+
+<a name="player-update"></a>
+
+## 🔄 怎样在游戏里更新资源和玩法规则？
+
+**RevPatch 是 Revolution 自研的轻量级代码热更新框架。** 对玩家来说，更新一张大厅背景、替换第一章音乐，或调整无尽模式新局的起手牌顺序，都可以通过同一个入口完成。只要改动与已安装的客户端兼容，就不用重新下载整个 APK 或 Windows 压缩包。
+
+> **旧版玩家先看这里。** 正式加载画面、大厅、第一章、公共 UI 图集等核心资源的在线更新需要支持 **V2** 的基础客户端。[这批早期 Full 和 Lite 安装包](https://github.com/Yokino337088/RevGame/releases/tag/revgame-bundle-52133006795)使用旧版更新机制。请在[发布页](https://github.com/Yokino337088/RevGame/releases)查看版本说明，选择已支持 V2 的客户端。仅凭 Full 或 Lite 字样无法判断更新能力。旧版不能通过游戏内补丁自行升级为 V2。
+
+### 🖱️ 在空闲大厅完成四步
+
+1. **打开版本页**。进入 **设置 → 资源与更新 → 版本更新**。打开页面只展示本机信息，想继续玩可以直接关闭。
+2. **点击“检查更新”**。这时才联网查询。发现新版后，点 **更新明细**，查看游戏逻辑、核心资源和已装玩法各需要下载多少。网络不好可以取消，稍后再试。
+3. **点击“立即更新”并确认**。下载时可以取消，保留的有效文件和断点可供后续复用。下载期间仍使用当前版本。
+4. **退出并重新打开游戏**。看到“更新就绪，请退出并重新打开游戏”后，完整退出再启动。等大厅可以操作，再到 **更新记录** 查看结果。下载完成后、重启前改变主意，可以点 **取消待更新**。
+
+📦 **增量更新能省多少流量？** 假设这次只换了大厅图集和第四章音乐。Full 会补齐这两部分中缺少的新文件。你的 Lite 如果还没装第四章，这次只需更新大厅图集，等以后下载第四章时再取配套音乐。图片可能和其他按钮打在同一个资源包里，实际下载量以页面显示为准。
+
+🃏 **代码更新什么时候看得见？** 如果这次调整的是无尽模式的起手牌，重启后要去选阵预览或开一局新游戏。继续旧存档不会重新发牌。新增底层功能或遇到不兼容的版本时，仍需按提示到发布页安装新客户端。
+
+### 🛟 下载中断、图片缺失或想恢复旧版怎么办？
+
+| 遇到的情况 | 可以这样处理 |
+|---|---|
+| 连不上 GitHub，检查或下载失败 | 取消并继续玩已安装的内容，网络恢复后重新检查。检查失败时还无法判断有没有新版 |
+| 更新提示为 0 B | 所需文件可能都已缓存，仍需按提示确认和重启，才能切换到目标版本 |
+| 已装内容缺图或资源损坏 | 在 **版本更新 → 资源维护** 点 **检查修复**。先在本机核对，再看 **修复明细**，点 **确认修复** 才下载缺损的更新文件 |
+| 想腾出空间 | **清理历史** 用于回收无需保留的旧缓存。Lite 还可以点 **清理可选**，以后再进入相关玩法可能需要重新下载 |
+| 新版体验有问题 | 有上一稳定版时选 **回退版本**，也可以选 **恢复内置**，按提示重启。恢复内置会保留玩家存档 |
+| 更新后连大厅也打不开 | 试用未确认就中断，下次启动会尝试恢复稳定版。如果出现独立启动救援界面，点 **恢复内置版本**，退出后重新打开游戏 |
+
+📖 [图解手动更新与资源维护](https://github.com/Yokino337088/RevGame/wiki/增量热更新V2-手动更新与资源维护) · [为什么检查成功后下载仍可能失败](https://github.com/Yokino337088/RevGame/wiki/增量热更新V2-Cloudflare是什么与一次真实下载) · [RevPatch 增量热更新完整教程](https://github.com/Yokino337088/RevGame/wiki/增量热更新)
 
 <a name="ai-automation"></a>
 
@@ -352,7 +412,7 @@ python $revMcp --project $gameProject discover
 | 装什么 | 从哪里拿 |
 | --- | --- |
 | 🔌 **Revolution 测试台**（Android 8.0 或以上） | 仓库的 `RevGame_Client/UnityProject/Revolution.Android/Android_APP/dist/Revolution-Android-Test-Companion.apk`。把这个文件传到手机，点开按 Android 系统提示安装。 [仓库里的测试台 APK](RevGame_Client/UnityProject/Revolution.Android/Android_APP/dist/Revolution-Android-Test-Companion.apk) |
-| 🎮 **围棋大作战测试包** | 打开 RevGame Releases，展开对应版本的下载附件（Assets），选 **`RevGame-android-test.apk`**。这份游戏包带 AI 测试入口。维护者也可以从仓库的 Android 测试包流水线构建对应提交。 [下载游戏测试包](https://github.com/Yokino337088/RevGame/releases) · [Android 测试包流水线](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-test-android.yml) |
+| 🎮 **围棋大作战测试包** | 打开 RevGame Releases，展开对应版本的下载附件（Assets），选 **`RevGame-android-test-Full.apk`** 或 **`RevGame-android-test-Lite.apk`**。这份游戏包带 AI 测试入口。维护者也可以从仓库的 Android 测试包流水线构建对应提交。 [下载游戏测试包](https://github.com/Yokino337088/RevGame/releases) · [Android 测试包流水线](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-test-android.yml) |
 
 1. 🖥️ **电脑开接线服务。** 让电脑和手机连同一局域网。Windows 打开 `RevGame/RevGame_Client/UnityProject/Revolution.Android/Android_APP`，双击 **`start-test-service.cmd`**，保持窗口开着。首次运行可能会安装脚本的 Python 依赖。窗口会显示电脑的局域网地址、端口和配对提示。从仓库根目录也可以运行下面这一行。
 
