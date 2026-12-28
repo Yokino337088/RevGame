@@ -8,7 +8,7 @@ using UnityEngine.Networking;
 
 namespace Revolution
 {
-    /// <summary>读取发行包内的可选资源清单。内置资源仍由 RevAB 和 Android 离线缓存负责。</summary>
+    /// <summary>管理手动下载的可选资源和已验证的联合更新目录。V2 在首次装配前同时确定映射、依赖和来源。</summary>
     public static partial class RevBundleGroups
     {
         /// <summary>只读取 BuildManifest 中的分包字段，完整包没有该字段。</summary>
@@ -23,9 +23,15 @@ namespace Revolution
         [Serializable]
         private sealed class Delivery
         {
+            /// <summary>旧目录省略版本或声明 1。V2 是全量目录，只能随联合版本激活。</summary>
+            public int schema;
+            /// <summary>V2 目标平台，必须匹配实际安装包。</summary>
+            public string platform;
+            /// <summary>V2 当前完整 RVMP 映射副本的 Base64，和文件清单一起由资源密钥签名。</summary>
+            public string map;
             /// <summary>不可变目录摘要。</summary>
             public string version;
-            /// <summary>主包、资源映射及依赖图的联合摘要。</summary>
+            /// <summary>V1 冻结原有依赖及文件结构，V2 绑定稳定的宿主能力和组名约定。</summary>
             public string compatibility;
             /// <summary>随安装包交付的 RSA 模数。</summary>
             public string modulus;
@@ -35,8 +41,14 @@ namespace Revolution
             public long generation;
             /// <summary>精确提交的 HTTPS 目录。</summary>
             public string root;
-            /// <summary>已从安装包剥离的文件。</summary>
-            public Entry[] files;
+            /// <summary>V1 只含可选文件，V2 为按物理包名升序排列的全部文件。</summary>
+            public RevBundleFile[] files;
+            /// <summary>只在本机通过完整检查后构建，绝不从网络反序列化运行时状态。</summary>
+            [NonSerialized] internal RevBundleCatalog Catalog;
+            /// <summary>曾经整组下载完成的入口。缺损时保留安装意图供手动修复，不代表当前可直接进入。</summary>
+            [NonSerialized] internal HashSet<string> Installed;
+            /// <summary>本次启动核对通过的本地文件，完整组以外的散件不能接入加载器。</summary>
+            [NonSerialized] internal Dictionary<string, string> Mounted;
         }
 
         /// <summary>签名覆盖原始清单字节，先验签再解析任何下载地址。</summary>
@@ -54,24 +66,8 @@ namespace Revolution
         /// <summary>手动更新后保存到安装目录，下一次启动才允许切换。</summary>
         private static string Receipt => Path.Combine(_folder, "active.json");
 
-        /// <summary>每个物理文件只存一份，可被多个入口引用。</summary>
-        [Serializable]
-        private sealed class Entry
-        {
-            /// <summary>Unity 主清单中的逻辑包名。</summary>
-            public string name;
-            /// <summary>文件内容摘要，同时用作安全文件名。</summary>
-            public string sha256;
-            /// <summary>原始下载字节数。</summary>
-            public long size;
-            /// <summary>需要此包的入口列表。</summary>
-            public string[] groups;
-            /// <summary>当前目录中通过摘要校验的文件时间，只在本次运行中有效。</summary>
-            [NonSerialized] public long verifiedTicks;
-        }
-
         /// <summary>只有整组通过复核才写入主线程路由。</summary>
-        private static readonly Dictionary<string, string> Routes = new Dictionary<string, string>();
+        private static Dictionary<string, string> Routes = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>空表示完整发行或编辑器。</summary>
         private static Delivery _delivery;
         /// <summary>平台指定的本地目录。</summary>
@@ -80,8 +76,8 @@ namespace Revolution
         private static Func<string, string> _previous;
         /// <summary>同一时刻只允许一个进度窗口拥有临时文件。</summary>
         public static bool Busy { get; private set; }
-        /// <summary>是否包含可下载内容。</summary>
-        public static bool Enabled => _delivery?.files?.Length > 0;
+        /// <summary>完整包不显示玩法下载页，V2 的核心条目不计入客户端可选择下载的资源。</summary>
+        public static bool Enabled => _delivery != null && (_delivery.Catalog != null ? _delivery.Catalog.Groups.Count > 0 : _delivery.files?.Length > 0);
 
         /// <summary>由框架决定可写目录，Windows 仅使用可执行文件旁边的 HotUpdate 目录。</summary>
         public static async RevTask InitializePlayerAsync()
@@ -99,7 +95,7 @@ namespace Revolution
         /// <summary>在离线缓存准备后安装一次。完整包不建立下载目录，也不访问网络。</summary>
         public static async RevTask InitializeAsync(string platform, string folder)
         {
-            if (Enabled || Application.isEditor || Application.platform == RuntimePlatform.WebGLPlayer)
+            if (_builtin != null || Application.isEditor || Application.platform == RuntimePlatform.WebGLPlayer)
             {
                 return;
             }
@@ -124,6 +120,15 @@ namespace Revolution
                 json = File.ReadAllText(path);
             }
             var plan = JsonUtility.FromJson<Manifest>(json)?.delivery;
+            if (plan?.schema == 2)
+            {
+                await InitializeLiteCatalogAsync(plan, platform, folder);
+                return;
+            }
+            if (plan != null && (plan.schema < 0 || plan.schema > 1))
+            {
+                throw new InvalidDataException("不支持的内置资源目录版本");
+            }
             if (plan?.files == null || plan.files.Length == 0)
             {
                 return;
@@ -163,18 +168,24 @@ namespace Revolution
             RevABLoader.BundlePathResolver = Resolve;
         }
 
-        /// <summary>只允许替换已知分组的内容，不允许远端增加文件名或改变依赖关系。</summary>
+        /// <summary>以安装包内资源公钥验签。V1 保持旧的同名目录，V2 验证全部地址的访问范围及依赖图。</summary>
         private static Delivery Verify(string json)
         {
             var plan = ReadSigned(json, _builtin.modulus);
-            if (plan.compatibility != _builtin.compatibility || plan.files.Length != _builtin.files.Length)
+            if (_builtin.schema == 2)
+            {
+                BuildCatalog(plan, _builtin.platform, _builtin, true);
+                return plan;
+            }
+            if (plan == null || plan.schema < 0 || plan.schema > 1 || plan.compatibility != _builtin.compatibility
+                || plan.files == null || plan.files.Length != _builtin.files.Length)
             {
                 throw new InvalidDataException("核心资源已更新，请安装新版客户端");
             }
             for (int i = 0; i < plan.files.Length; i++)
             {
-                Entry item = plan.files[i];
-                if (item.name != _builtin.files[i].name || !RevOfflineBundles.IsHash(item.sha256) || item.size <= 0)
+                RevBundleFile item = plan.files[i];
+                if (item == null || item.name != _builtin.files[i].name || !RevOfflineBundles.IsHash(item.sha256) || item.size <= 0)
                 {
                     throw new InvalidDataException("资源目录不兼容");
                 }
@@ -186,7 +197,15 @@ namespace Revolution
         /// <summary>先验原始字节签名，再读取清单，编辑器和玩家共用相同的信任检查。</summary>
         private static Delivery ReadSigned(string json, string modulus)
         {
+            if (string.IsNullOrEmpty(json) || json.Length > 2 * 1024 * 1024)
+            {
+                throw new InvalidDataException("资源清单为空或超过容量限制");
+            }
             var envelope = JsonUtility.FromJson<Envelope>(json);
+            if (string.IsNullOrEmpty(envelope?.payload) || string.IsNullOrEmpty(envelope.signature))
+            {
+                throw new InvalidDataException("资源签名信封不完整");
+            }
             byte[] bytes = Convert.FromBase64String(envelope.payload);
             using var rsa = RSA.Create();
             rsa.ImportParameters(new RSAParameters
@@ -262,6 +281,10 @@ namespace Revolution
         /// <summary>只有设置页主动请求才访问最新索引。旧路由持续有效，重启后启用新版本。</summary>
         public static async RevTask<bool> UpdateAsync(Action<long, long> progress, Func<bool> cancel)
         {
+            if (_builtin?.schema == 2)
+            {
+                throw new InvalidOperationException("请通过资源与代码联合更新检查版本");
+            }
             if (!Enabled || Busy)
             {
                 return false;
@@ -282,7 +305,7 @@ namespace Revolution
                     return false;
                 }
                 long total = 0;
-                var pending = new List<Entry>();
+                var pending = new List<RevBundleFile>();
                 await RevOfflineBundles.DiskAsync(() =>
                 {
                     foreach (var file in next.files)
@@ -319,20 +342,30 @@ namespace Revolution
             }
         }
 
-        /// <summary>查不到分包时回到启动阶段安装的解析器。</summary>
+        /// <summary>V2 只允许复用内容相同的安装包来源。未就绪的新版文件不能混读旧包或触发隐式下载。</summary>
         private static string Resolve(string name)
         {
-            return Routes.TryGetValue(name, out string path) ? path : _previous?.Invoke(name);
+            if (Routes.TryGetValue(name, out string path))
+            {
+                return path;
+            }
+            // 平台主包只供引擎完成引导，真实业务包的完整依赖已经来自本次快照。
+            if (_activeV2 != null && name != _activeV2.platform
+                && (!_activeV2.Catalog.Files.TryGetValue(name, out var file) || !UsesBuiltin(file)))
+            {
+                throw new InvalidDataException("当前资源目录尚未准备好该包 " + name);
+            }
+            return _previous?.Invoke(name);
         }
 
         /// <summary>按内容复用历史缓存，禁止将远端逻辑路径直接拼入本机目录。</summary>
-        private static string Local(Entry file)
+        private static string Local(RevBundleFile file)
         {
             return Path.Combine(_folder, file.sha256 + ".ab");
         }
 
         /// <summary>空组名代表所有可选文件。</summary>
-        private static IEnumerable<Entry> Select(string group)
+        private static IEnumerable<RevBundleFile> Select(string group)
         {
             if (!Enabled)
             {
@@ -340,7 +373,7 @@ namespace Revolution
             }
             foreach (var file in _delivery.files)
             {
-                if (string.IsNullOrEmpty(group) || Array.IndexOf(file.groups, group) >= 0)
+                if (file.groups.Length != 0 && (string.IsNullOrEmpty(group) || Array.IndexOf(file.groups, group) >= 0))
                 {
                     yield return file;
                 }
@@ -362,12 +395,16 @@ namespace Revolution
         /// <summary>编辑器预览只使用独立目录，不挂载下载文件，也不改变原工程的加载器。</summary>
         public static void PreviewGroups(string json)
         {
-            if (Busy)
+            if (Busy || _activeV2 != null)
             {
                 throw new InvalidOperationException("请先结束下载");
             }
             EndPreview();
             var plan = JsonUtility.FromJson<Manifest>(json).delivery;
+            if (plan == null || plan.schema < 0 || plan.schema > 1)
+            {
+                throw new InvalidOperationException("独立分包预览只接受旧版可选目录");
+            }
             foreach (var file in plan.files)
             {
                 if (!RevOfflineBundles.IsHash(file.sha256))
@@ -409,6 +446,10 @@ namespace Revolution
             foreach (var file in Select(group))
             {
                 found = true;
+                if (_activeV2 != null && UsesBuiltin(file))
+                {
+                    continue;
+                }
                 if (!Routes.TryGetValue(file.name, out string path) || path != Local(file) || !IsVerified(path, file))
                 {
                     return false;
@@ -418,7 +459,7 @@ namespace Revolution
         }
 
         /// <summary>用文件长度与写入时间识别缓存失效，跨组共享文件复用首次校验结果。</summary>
-        private static bool IsVerified(string path, Entry file)
+        private static bool IsVerified(string path, RevBundleFile file)
         {
             var info = new FileInfo(path);
             return file.verifiedTicks != 0 && info.Exists && info.Length == file.size &&
@@ -431,6 +472,10 @@ namespace Revolution
             long remaining = 0;
             foreach (var file in Select(group))
             {
+                if (_activeV2 != null && UsesBuiltin(file))
+                {
+                    continue;
+                }
                 var local = new FileInfo(Local(file));
                 if (!local.Exists || local.Length != file.size)
                 {
@@ -447,11 +492,7 @@ namespace Revolution
             {
                 return "完整资源已内置";
             }
-            long total = 0;
-            foreach (var file in _delivery.files)
-            {
-                total += file.size;
-            }
+            long total = TotalBytes(null);
             return $"已下载 {(total - MissingBytes(null)) / 1000000f:F1} / {total / 1000000f:F1} MB";
         }
 
@@ -469,12 +510,17 @@ namespace Revolution
             Busy = true;
             try
             {
-                var entries = new List<Entry>(Select(group));
+                var entries = new List<RevBundleFile>(Select(group));
                 if (entries.Count == 0)
                 {
                     throw new ArgumentException("未知资源组 " + group);
                 }
-                var pending = new List<Entry>();
+                if (_activeV2 != null)
+                {
+                    await EnsureCatalogGroupAsync(group, entries, progress, cancel);
+                    return;
+                }
+                var pending = new List<RevBundleFile>();
                 long total = 0;
                 await RevOfflineBundles.DiskAsync(() =>
                 {
@@ -507,7 +553,7 @@ namespace Revolution
         }
 
         /// <summary>摘要已包含在文件名中。只对旧缓存或发生变化的文件重新计算 SHA-256。</summary>
-        private static bool ReuseOrVerify(string path, Entry file)
+        private static bool ReuseOrVerify(string path, RevBundleFile file)
         {
             var info = new FileInfo(path);
             if (!info.Exists || info.Length != file.size)
@@ -542,7 +588,7 @@ namespace Revolution
         }
 
         /// <summary>只在摘要通过后记录写入时间，记录写入失败时本次运行仍可复用。</summary>
-        private static void RememberVerified(string path, Entry file, long ticks)
+        private static void RememberVerified(string path, RevBundleFile file, long ticks)
         {
             file.verifiedTicks = ticks;
             try
@@ -556,7 +602,7 @@ namespace Revolution
         }
 
         /// <summary>在后台线程按流校验，避免把大包读进托管堆。</summary>
-        private static bool Valid(string path, Entry file)
+        private static bool Valid(string path, RevBundleFile file)
         {
             return File.Exists(path) && new FileInfo(path).Length == file.size &&
                 RevOfflineBundles.ComputeHash(path) == file.sha256;
@@ -578,7 +624,7 @@ namespace Revolution
         }
 
         /// <summary>同一摘要只写一次。三个请求共享队列，大包优先，避免最后只剩大包独占慢连接。</summary>
-        private static async RevTask FetchBatchAsync(string root, List<Entry> pending, long total, Action<long, long> progress, Func<bool> cancel)
+        private static async RevTask FetchBatchAsync(string root, List<RevBundleFile> pending, long total, Action<long, long> progress, Func<bool> cancel)
         {
             if (pending.Count == 0)
             {
@@ -650,7 +696,7 @@ namespace Revolution
         }
 
         /// <summary>合并已确认起点的临时段。中途退出后从已落盘长度继续，重复合并时跳过已写部分。</summary>
-        private static bool CommitSegment(string final, Entry file, long start)
+        private static bool CommitSegment(string final, RevBundleFile file, long start)
         {
             string part = final + ".part";
             string segment = part + ".range";
@@ -691,7 +737,7 @@ namespace Revolution
         }
 
         /// <summary>传输没有总时限。只有无字节进展时重连，掉线后持续退避，玩家取消时保留已收到的内容。</summary>
-        private static async RevTask FetchAsync(string root, Entry file, Action<long> progress, Func<bool> cancel)
+        private static async RevTask FetchAsync(string root, RevBundleFile file, Action<long> progress, Func<bool> cancel)
         {
             string final = Local(file);
             string part = final + ".part";
@@ -830,6 +876,10 @@ namespace Revolution
         /// <summary>只清理本模块按摘要命名的文件。调用方必须先离开相关玩法。</summary>
         public static void Clear()
         {
+            if (_activeV2 != null)
+            {
+                throw new InvalidOperationException("V2 目录清理需要先保护核心和可回退版本");
+            }
             if (Busy || !Enabled || !Directory.Exists(_folder))
             {
                 return;

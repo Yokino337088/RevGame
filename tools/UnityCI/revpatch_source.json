@@ -25,11 +25,11 @@
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/RevPatchVerifier.cs": "315807e43f870b4ec330aabc975f14e2dd0551028891581bdfe9956e71d18537",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core/RevPatchVerifier.cs.meta": "ea27d35cda7e89b05c941755e90aed5d32468cc5a10986237274e28303d1fa5c",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery.meta": "4ebe653cce7728f67c1a604d958774e3ecf2e8a9c7b4ad250d1da7f1007cf338",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs": "9c1a9bd6462ce920a906e2d021103b517cfedf6bccca3b7a07c78354de89f94b",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs": "793391e3d2b105ac5259c6ea3c71d3e13e427407373f8e19ed0a0bada7582443",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.Update.cs.meta": "7876f9856b9fdda566271b3005ca9f07b11c0cf5101d467c7752ed7595580981",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs": "b372285c0489846fdff880ad7d03212da07c336eb05acf01ed524a4e4e456316",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs": "1cb15e5341854b669140c459f87ab5aef1da18c22fa72b7d4aae1decab974230",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDelivery.cs.meta": "5392699b3b3eeaa8cfcbaef4093f92a4edbd9f0e703e66f989223af5f637ba47",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDeliveryConfig.cs": "cab7c19af931d70e2b2a8838d65eb6070e1bd82a165162ae4fdc7bd0c166c7e2",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDeliveryConfig.cs": "c77ce4cc103ac1a9bb5cd9d87690eb4566ea4dfce87aab2313526d566414fd48",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchDeliveryConfig.cs.meta": "c777edcfd383995e0a6bd2276620a3e0cff5db5180a2c0020905f99caf55cbfe",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchStore.cs": "1f622c3717b153676fc66bfee1d270b9cbce9f09432faa77b32fec35294e1a19",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchStore.cs.meta": "e3a8c39a7b93965207ab24b2d131f864ecc055ba5c88a5632d62056903ebb6c5",
@@ -39,7 +39,7 @@
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Delivery/RevPatchTrust.cs.meta": "ced4599ba859912da837e9bff1fb333d4e64fa19330e1373b223c79fc9f54d62",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/RevPatchPerformance.cs": "95235ec1a5304d54bffa6b066731558ccffeb87cdd360c61db206bad15479704",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/RevPatchPerformance.cs.meta": "dd82cffbaa29c484dc42584304272b9459efa69fd280eea71d606ff09cf3ba55",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/RevPatchPlayer.cs": "2bd4d2622d13c471bdf332bce55f3464278aa0cdaf2186b0b92cde128d02493a",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/RevPatchPlayer.cs": "3add617d5a4597aa7b48e4a954a2a4a5753d78a6d3e79d1e75b196e954fca384",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/RevPatchPlayer.cs.meta": "b3e002c02fc203d5b3881bc3959860e26206bd214a2862c6068eb9f7121001f0",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Revolution.Patch.Runtime.asmdef": "9dc1b8201262430a66de99399ad7af945ca7e7181c25f2a4b5516cc30501f78e",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Revolution.Patch.Runtime.asmdef.meta": "2f2232f67ce8fa49b977fb8d3a6e5aede9c6b88460ada54e2040da6f99282d2c",
@@ -62,5 +62,5 @@
     "tools/Revolution.PatchCompiler/TemplateWriter.cs": "db638d58a284a47d9ca6621035cfffdf1262685ce903d1378bf03b9eefee17f9",
     "tools/Revolution.PatchCompiler/global.json": "1fdeb1b73953b98c28deda19adc5fea29f21712fe925ec208457eff1c093b107"
   },
-  "source": "f97fd9af77dd2575c2f64b0822607608933296c8"
+  "source": "b3a2a77e22237cbd17a3d70026f24cc20b2ce49b"
 }

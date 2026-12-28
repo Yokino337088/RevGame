@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Revolution
 {
@@ -114,14 +115,27 @@ namespace Revolution
         /// <summary>确认下载时显示的合计字节数，内容已缓存时可能为零。</summary>
         public long TotalBytes => checked(CodeBytes + ResourceBytes);
 
+        /// <summary>核心覆盖需要的新字节，完整包与精简包都必须准备。</summary>
+        public long CoreBytes { get; }
+        /// <summary>已安装的可选内容所缺的字节。精简包未安装的组不占用这笔预算。</summary>
+        public long InstalledBytes { get; }
+        /// <summary>相对当前版本有变化的方法，包括恢复为内置实现的方法。</summary>
+        public IReadOnlyList<string> ChangedIds { get; }
+        /// <summary>资源明细仅供显示，不能由界面修改授权范围。</summary>
+        public IReadOnlyList<RevBundleChange> Changes { get; }
+
         /// <summary>只从验签成功、资源兼容且未被取消的计划构造，保留本次检查时的差量。</summary>
-        internal RevPatchUpdate(RevPatchDocument document, bool available, int changedMethods, long codeBytes, long resourceBytes)
+        internal RevPatchUpdate(RevPatchDocument document, bool available, List<string> changed, long codeBytes, RevBundleUpdatePlan resources)
         {
             Document = document;
             Available = available;
-            ChangedMethods = changedMethods;
+            ChangedIds = changed.AsReadOnly();
+            ChangedMethods = changed.Count;
             CodeBytes = codeBytes;
-            ResourceBytes = resourceBytes;
+            ResourceBytes = resources?.Bytes ?? 0;
+            CoreBytes = resources?.CoreBytes ?? 0;
+            InstalledBytes = resources?.InstalledBytes ?? 0;
+            Changes = Array.AsReadOnly(resources?.Changes ?? Array.Empty<RevBundleChange>());
         }
     }
 

@@ -80,7 +80,7 @@ internal static class PatchGuard
         {
             "RevPatchable" => path == Definition && token.Parent?.Parent is AttributeSyntax,
             "RevPatchCatalog" => path == Service && member == "RegisterAll",
-            "RevPatchPlayer" => path == Service && member == "OpenAsync",
+            "RevPatchPlayer" => path == Service && member == "PrepareLocalAsync",
             "RevPatchPerformance" => path == Diagnostics && member == "Compare",
             "RevPatchDelivery" or "RevPatchRelease" or "RevPatchUpdate" => path == Service,
             "RevPatch" => (path == Service && member is "Reset" or "Status" or "Details") ||

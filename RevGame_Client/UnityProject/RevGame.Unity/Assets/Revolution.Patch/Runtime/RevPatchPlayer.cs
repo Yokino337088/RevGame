@@ -32,7 +32,46 @@ namespace Revolution
         /// 宿主先注册所有生成桥，再准备离线包与 RevBundleGroups。确保在第一次读业务表之前等待本方法。
         /// 此入口只读随包文件与已经验签的本地缓存，不请求网络；Editor、WebGL 不读原生发布目录。
         /// </summary>
-        public static async RevTask<RevPatchDelivery> OpenAsync(string latest, string rootTemplate, Func<bool> cancel = null)
+        public static RevTask<RevPatchDelivery> OpenAsync(string latest, string rootTemplate, Func<bool> cancel = null)
+        {
+            return OpenLocalAsync(latest, rootTemplate, false, cancel);
+        }
+
+        /// <summary>
+        /// 原生 Player 的冷启动入口。在 RevInitialize.Initialize 之前调用，且不能在此之前打开依赖 AB 的加载页。
+        /// 宿主提供编译进客户端的注册函数与固定发布地址。这里只打开安装包、离线转码缓存和本地版本指针，
+        /// 发布地址仅存入会话供玩家以后手动检查，首次安装和网络不可用时都不向其发请求。
+        /// </summary>
+        public static async RevTask<RevPatchDelivery> PrepareLocalAsync(Action register, string latest, string rootTemplate,
+            bool rescue = false, Action<float> progress = null, RevCancellationToken token = null)
+        {
+            if (register == null)
+            {
+                throw new ArgumentNullException(nameof(register));
+            }
+            if (RevInitialize.IsInitialized)
+            {
+                throw new InvalidOperationException("请在初始化资源策略前确定本次启动的资源版本。");
+            }
+            token?.ThrowIfCancelled();
+            register();
+            if (Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.WindowsPlayer)
+            {
+                return null;
+            }
+            // Android 的原包解析器必须位于更新覆盖层下面。完整包与精简包都从同一顺序安装。
+            if (Application.platform == RuntimePlatform.Android)
+            {
+                await RevOfflineBundles.PrepareAndroidAsync(progress, token);
+                token?.ThrowIfCancelled();
+            }
+            await RevBundleGroups.InitializePlayerAsync();
+            token?.ThrowIfCancelled();
+            return await OpenLocalAsync(latest, rootTemplate, rescue, () => token?.IsCancelled == true);
+        }
+
+        /// <summary>资源基线由已安装程序提供。只有宿主明确指定的本地救援才放弃挂起版本。</summary>
+        private static async RevTask<RevPatchDelivery> OpenLocalAsync(string latest, string rootTemplate, bool rescue, Func<bool> cancel)
         {
             string platform = Application.platform == RuntimePlatform.Android ? "Android" :
                 Application.platform == RuntimePlatform.WindowsPlayer ? "PC" : null;
@@ -83,7 +122,7 @@ namespace Revolution
 #endif
             var delivery = new RevPatchDelivery(config);
             RevBundleGroups.ConfigureUpdates(text, platform, local.baseline.resourceVersion);
-            await delivery.InitializeAsync(cancel);
+            await delivery.InitializeLocalAsync(rescue, cancel);
             return delivery;
         }
     }

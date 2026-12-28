@@ -51,29 +51,29 @@ namespace Revolution
                 });
                 RevPatchTransfer.CheckCancel(cancel);
                 var target = document.Release;
-                int changed = 0;
+                var changed = new List<string>();
                 for (int i = 0; i < target.files.Length; i++)
                 {
                     if (target.files[i].sha256 != _current.files[i].sha256)
                     {
-                        changed++;
+                        changed.Add(target.files[i].id);
                     }
                 }
 
                 // 比较的是整版内容。退回某个内置方法也属于有效的更新，即使没有一个文件需要下载。
-                bool available = changed > 0 || target.resourceVersion != _current.resourceVersion;
-                long resourceBytes = 0;
+                bool available = changed.Count > 0 || target.resourceVersion != _current.resourceVersion;
+                RevBundleUpdatePlan resources = null;
                 long codeBytes = 0;
                 if (available)
                 {
                     if (target.resourceVersion != _trust.Builtin.resourceVersion)
                     {
-                        resourceBytes = await RevBundleGroups.PlanUpdateAsync(target.resources, target.resourceVersion, cancel);
+                        resources = await RevBundleGroups.PlanUpdateDetailsAsync(target.resources, target.resourceVersion, cancel);
                     }
                     await RevPatchStore.Background(() => codeBytes = FindMissing(target, null));
                     RevPatchTransfer.CheckCancel(cancel);
                 }
-                _checked = new RevPatchUpdate(document, available, changed, codeBytes, resourceBytes);
+                _checked = new RevPatchUpdate(document, available, changed, codeBytes, resources);
                 return _checked;
             }
             catch (Exception exception)
@@ -157,7 +157,7 @@ namespace Revolution
                         throw new IOException("已安装资源发生变化，请重新检查下载量");
                     }
                     await RevBundleGroups.StageUpdateAsync(target.resources, target.resourceVersion,
-                        (done, size) => progress?.Invoke(completed + done, checked(completed + size)), cancel);
+                        (done, size) => progress?.Invoke(completed + done, checked(completed + size)), cancel, update.ResourceBytes);
                     total = checked(completed + planned);
                 }
 

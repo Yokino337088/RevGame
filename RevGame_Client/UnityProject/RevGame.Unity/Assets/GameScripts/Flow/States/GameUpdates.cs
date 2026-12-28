@@ -77,53 +77,66 @@ namespace RevGame.Flow
             _owner = owner;
         }
 
-        /// <summary>在首次读业务表前恢复本机版本。恢复失败仍能从内置版离线进入游戏。</summary>
-        internal async RevTask InitializeAsync()
+        /// <summary>编辑器使用独立分包预览，网页沿用 Pages。两个入口都不检查线上版本。</summary>
+        internal void InitializeOffline()
         {
-            if (_delivery != null)
-            {
-                return;
-            }
             RevPatchCatalog.RegisterAll();
-            if (Application.isEditor || Application.platform == RuntimePlatform.WebGLPlayer)
+            _message = "编辑态与网页不使用原生更新。请使用带更新基线的电脑或安卓客户端。";
+        }
+
+        /// <summary>启动宿主只负责传递会话的所有权，不能借此调用检查、下载或切换接口。</summary>
+        internal sealed class LocalStartup
+        {
+            /// <summary>本机恢复成功后只交给一个 GameFlow。</summary>
+            private RevPatchDelivery _prepared;
+
+            /// <summary>把已经准备好的本机版本临时交给启动流程保管。</summary>
+            internal LocalStartup(RevPatchDelivery prepared)
             {
-                _message = "编辑态只预览资源。请使用带更新基线的电脑或安卓客户端。";
-                return;
+                _prepared = prepared;
             }
+
+            /// <summary>只允许转交一次，避免多个 UI 共享可重复安装的凭据。</summary>
+            internal void Attach(GameUpdates owner)
+            {
+                owner.AttachLocal(_prepared);
+                _prepared = null;
+            }
+        }
+
+        /// <summary>只向首包和本机目录读取数据。远端地址只交给会话保存，等玩家点“检查更新”才使用。</summary>
+        internal static async RevTask<LocalStartup> PrepareLocalAsync(bool rescue, Action<float> progress, RevCancellationToken token)
+        {
             string platform = Application.platform == RuntimePlatform.Android ? "Android" : "PC";
 #if REV_AUTOMATION
             const string channel = "preview";
 #else
             const string channel = "release";
 #endif
-            try
+            var prepared = await RevPatchPlayer.PrepareLocalAsync(RevPatchCatalog.RegisterAll,
+                Origin + $"game-assets/{platform}/updates/v2/{channel}/latest.json",
+                Origin + "{commit}/" + platform + "/patches/", rescue, progress, token);
+            return new LocalStartup(prepared);
+        }
+
+        /// <summary>宿主把本地会话交给唯一的业务流程。设置窗口只借用它，不能导致重复装配。</summary>
+        private void AttachLocal(RevPatchDelivery delivery)
+        {
+            if (_delivery != null || _disposed)
             {
-                _delivery = await RevPatchPlayer.OpenAsync(Origin + $"game-assets/{platform}/updates/{channel}/latest.json",
-                    Origin + "{commit}/" + platform + "/patches/", () => _disposed);
-                _installed = _delivery?.Current;
-                _baseline = _delivery?.Builtin;
-                // 若上次下载完成时被退出，启动接手的局域网版本也不能自动转为永久版本。
-                LiveTrial = _delivery?.IsPreviewTrial == true;
-                if (LiveTrial)
-                {
-                    _message = "本次是局域网试用版本。确认后保留，未确认退出将回退。";
-                }
-                if (_delivery != null && !string.IsNullOrEmpty(_delivery.LastError))
-                {
-                    _message = _delivery.LastError;
-                }
+                throw new InvalidOperationException("更新会话已经装配或退出");
             }
-            catch (OperationCanceledException)
+            _delivery = delivery ?? throw new ArgumentNullException(nameof(delivery));
+            _installed = delivery.Current;
+            _baseline = delivery.Builtin;
+            LiveTrial = delivery.IsPreviewTrial;
+            if (LiveTrial)
             {
-                throw;
+                _message = "本次是局域网试用版本。确认后保留，未确认退出将回退。";
             }
-            catch (Exception error)
+            if (!string.IsNullOrEmpty(delivery.LastError))
             {
-                // 旧式整包或只读存储不可用时退回离线玩法，不采信任意下载地址。
-                RevPatch.Reset();
-                RevBundleGroups.RestoreBuiltin();
-                _message = error.Message;
-                RevLog.Warn("已保留内置游戏版本。" + error.Message, "RevPatch");
+                _message = delivery.LastError;
             }
         }
 

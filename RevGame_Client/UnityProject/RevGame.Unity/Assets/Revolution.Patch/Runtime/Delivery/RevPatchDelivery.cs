@@ -67,7 +67,13 @@ namespace Revolution
         /// 磁盘记录损坏时保留错误供设置页诊断，基础包仍能离线启动。
         /// 宿主主动取消时，先等本轮读写结束，再将试运行还原为待启用，允许重新初始化。
         /// </summary>
-        public async RevTask InitializeAsync(Func<bool> cancel = null)
+        public RevTask InitializeAsync(Func<bool> cancel = null)
+        {
+            return InitializeLocalAsync(false, cancel);
+        }
+
+        /// <summary>只读本机签名目录。玩家从独立引导页请求救援时，在装配任何 AB 之前放弃候选并保留批次下限。</summary>
+        public async RevTask InitializeLocalAsync(bool rescue, Func<bool> cancel = null)
         {
             if (_initialized || Busy || RevBundleGroups.Busy)
             {
@@ -79,6 +85,25 @@ namespace Revolution
             try
             {
                 _journal = _store.Load();
+                if (rescue)
+                {
+                    // 即使正式大厅自身损坏，也不需要加载大厅或访问远端才能回到内置版本。
+                    var saved = _journal.Copy();
+                    if (IsTrial)
+                    {
+                        saved.rejected = saved.trial;
+                    }
+                    if (saved.active != RevPatchStore.BuiltinKey)
+                    {
+                        saved.previous = saved.active;
+                    }
+                    saved.pending = null;
+                    saved.trial = null;
+                    saved.active = RevPatchStore.BuiltinKey;
+                    ActivateBuiltin();
+                    Commit(saved, "玩家从启动页恢复内置资源和规则");
+                    return;
+                }
                 if (IsTrial)
                 {
                     RejectTrial("上次试运行未到达大厅，已撤销待确认版本");

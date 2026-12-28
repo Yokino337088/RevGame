@@ -21,6 +21,12 @@ namespace RevGame.Bootstrap
         //作者原话：这个状态变量代表是否已经初始化过了，防止重复初始化
         private bool _ownsServices;
 
+        /// <summary>首次原生启动的本地恢复任务，只由全局启动宿主取消。</summary>
+        private readonly RevCancellationTokenSource _bootLifetime = new RevCancellationTokenSource();
+
+        /// <summary>安装包里直接编译的最小安全遮罩，不需要业务 AB、场景引用或网络。</summary>
+        private GameStartupGuard _guard;
+
         //作者原话：这个状态变量代表是否已经被释放掉了
         private bool _released;
         /// <summary>只复用当前宿主登记的设备策略，读热状态上限无需逐帧访问原生服务。</summary>
@@ -40,8 +46,21 @@ namespace RevGame.Bootstrap
                 return;
             }
             _instance = this;
-            _ownsServices = true;
             DontDestroyOnLoad(gameObject);
+            if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.WindowsPlayer)
+            {
+                // 不允许正式 UI、图集回调或资源策略提前读到另一版的首包。
+                _guard = gameObject.AddComponent<GameStartupGuard>();
+                return;
+            }
+            InstallServices();
+            RevServices.GetRequired<GameFlow>().Updates.InitializeOffline();
+        }
+
+        /// <summary>原生平台在本机版本决定以后才建立地址索引。编辑器和网页沿用原有同步入口。</summary>
+        private void InstallServices()
+        {
+            _ownsServices = true;
 #if UNITY_EDITOR
             // 配置资产负责持久化；此赋值防止域重载后编辑器延迟同步晚于场景 Awake。
             RevEditorResPolicy.ResRoot = "Assets/GameRes/";
@@ -225,7 +244,7 @@ namespace RevGame.Bootstrap
         /// <summary>启动读表与首页交接。在流程登记自身动作后补齐开发态 GM 指令。</summary>
         private async void Start()
         {
-            if (!_ownsServices)
+            if (_instance != this)
             {
                 return;
             }
@@ -238,7 +257,23 @@ namespace RevGame.Bootstrap
                 {
                     return;
                 }
-                RevTask startup = RevServices.GetRequired<GameFlow>().StartAsync();
+                if (_guard != null)
+                {
+                    // 只查本地。这里不访问 GitHub，不检查远端版本，更不能等待网络后才进游戏。
+                    bool rescue = _guard.Requested;
+                    GameUpdates.LocalStartup delivery = await GameUpdates.PrepareLocalAsync(rescue, _guard.Progress, _bootLifetime.Token);
+                    if (_released)
+                    {
+                        return;
+                    }
+                    _guard.Accepted();
+                    InstallServices();
+                    var first = RevServices.GetRequired<GameFlow>();
+                    delivery.Attach(first.Updates);
+                    first.FirstCoverReady = _guard.Dismiss;
+                }
+                var flow = RevServices.GetRequired<GameFlow>();
+                RevTask startup = flow.StartAsync();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 // StartAsync 的同步阶段先登记续篇和场景交接，再等待首屏。此时全部项目动作才可用于补 GM。
                 if (_diagnosticsEnabled)
@@ -247,9 +282,25 @@ namespace RevGame.Bootstrap
                 }
 #endif
                 await startup;
+                if (_guard != null && !_released)
+                {
+                    if (string.IsNullOrEmpty(flow.LastError) && flow.MenuReady)
+                    {
+                        Destroy(_guard);
+                    }
+                    else
+                    {
+                        _guard.Failed();
+                    }
+                }
             }
             catch (System.Exception error)
             {
+                if (_released)
+                {
+                    return;
+                }
+                _guard?.Failed();
                 RevLog.Exception(error, "游戏启动失败：请检查过场面板与资源配置", "RevGame");
             }
         }
@@ -283,11 +334,17 @@ namespace RevGame.Bootstrap
         private void OnDestroy()
         {
             // 重复启动器没有注册过服务，绝不能在销毁时注销真正的全局宿主。
-            if (!_ownsServices)
+            if (_instance != this)
             {
                 return;
             }
             _released = true;
+            _bootLifetime.Cancel();
+            if (!_ownsServices)
+            {
+                _instance = null;
+                return;
+            }
 #if UNITY_EDITOR
             RevGame.Core.OpeningTrace.Reset();
 #endif

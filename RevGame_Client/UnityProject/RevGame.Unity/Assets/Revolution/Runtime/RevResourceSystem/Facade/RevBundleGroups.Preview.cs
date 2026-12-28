@@ -48,7 +48,7 @@ namespace Revolution
         private static Delivery PreviewCatalog(string text, string modulus, string source, string platform)
         {
             var plan = ReadSigned(text, modulus);
-            if (!RevOfflineBundles.IsHash(plan.version) || plan.files == null || plan.files.Length == 0 ||
+            if (plan == null || plan.schema < 0 || plan.schema > 1 || !RevOfflineBundles.IsHash(plan.version) || plan.files == null || plan.files.Length == 0 ||
                 !plan.root.StartsWith(source, StringComparison.Ordinal) ||
                 !plan.root.EndsWith("/" + platform + "/bundles/", StringComparison.Ordinal))
             {
@@ -71,7 +71,7 @@ namespace Revolution
         /// <summary>自动模式允许断网时使用之前验签的清单，强制联网检查必须拿到真实响应。</summary>
         public static async RevTask<string> OpenPreviewAsync(string source, string platform, string modulus, bool requireNetwork)
         {
-            if (Busy || (platform != "PC" && platform != "Android"))
+            if (Busy || _activeV2 != null || (platform != "PC" && platform != "Android"))
             {
                 throw new InvalidOperationException("请等待当前任务结束，平台只支持 PC 或 Android");
             }

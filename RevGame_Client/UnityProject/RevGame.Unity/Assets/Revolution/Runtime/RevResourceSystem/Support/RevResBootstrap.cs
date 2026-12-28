@@ -100,6 +100,8 @@ namespace Revolution
             RevAsyncLoadPump.ResetForNewSession();
             RevResManager.ResetForNewSession();
             RevResourceBackends.Reset();
+            // 关闭域重载时也清除上一局的分包索引、联合基线和加载路由。
+            RevBundleGroups.ResetSession();
 
             // 委托可能捕获旧场景对象。当前会话可以在 RevInitialize 的资源装配回调中重新安装自己的解析器。
             ResMapOverride = null;
@@ -147,6 +149,8 @@ namespace Revolution
                 RevResManager.RegisterPolicy(new RevResourcesResPolicy());
             }
             RevResourceBackends.ActiveId = backendId;
+            // 策略持有刚才取得的映射快照，之后不能只覆盖依赖或部分物理路由来热切目录。
+            RevBundleGroups.MarkResourcesInitialized();
         }
 
         /// <summary>在没有活跃资源租约或在途读取的交接点刷新后端。</summary>

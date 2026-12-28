@@ -260,6 +260,9 @@ namespace RevGame.Flow
         private SceneResourceWarmup _activeWarmup;
         /// <summary>本次打开的全局遮挡实例，由RevUI持有；成功关闭后清null，失败时保留返回按钮。</summary>
         private LoadingPanel _loading;
+
+        /// <summary>第一次正式加载遮罩可见时，释放启动层的显示权。后续关卡不保留启动宿主引用。</summary>
+        internal Action FirstCoverReady;
         /// <summary>仅常用菜单图集。UIBattle含共用木板，因此大厅也依赖它；备用大图不主动加载。</summary>
         private static readonly string[] MenuAtlases = { "UIMenus", "UIBattle" };
         /// <summary>战斗实际用到的图集白名单，入场先准备，离场由图集服务释放战斗专用租约。</summary>
@@ -336,6 +339,9 @@ namespace RevGame.Flow
                     // 过场由流程持有，目标业务域提交时旧域不能收走遮挡。
                     RevScope.Detach(_loading);
                     _loading.ResetCover();
+                    var ready = FirstCoverReady;
+                    FirstCoverReady = null;
+                    ready?.Invoke();
                     Report(0.02f, covering);
                     await RevTask.Yield();
                 },
@@ -358,18 +364,7 @@ namespace RevGame.Flow
                     }
                     if (!_startupComplete)
                     {
-                        // 加载遮罩与其依赖保持原格式。只在首次读表前准备本地缓存，开战后不再转码。
-                        if (Application.platform == RuntimePlatform.Android)
-                        {
-                            await RevOfflineBundles.PrepareAndroidAsync(ReportOfflineProgress, _flowCancellation.Token);
-                            ThrowIfDisposed();
-                        }
-                        // 等 Android 离线缓存接管内置包后再挂载可选资源，网页由 Pages 直接交付。
-                        await RevBundleGroups.InitializePlayerAsync();
-                        ThrowIfDisposed();
-                        // 配套代码和可选资源只从同一版本恢复。读业务表以后不能再更换规则。
-                        await Updates.InitializeAsync();
-                        ThrowIfDisposed();
+                        // 进入首个正式加载页以前已经装配核心包、图集、资源映射和代码。这里仅加载当前版数据。
                         await LoadStartupDataAsync();
                     }
                     await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(
@@ -574,12 +569,6 @@ namespace RevGame.Flow
             ThrowIfDisposed();
             _startupComplete = true;
         }
-        /// <summary>转码进度占用首屏遮罩和首次预载之间的区间，百分比表示已准备的包数占比。</summary>
-        private void ReportOfflineProgress(float value)
-        {
-            Report(Mathf.Lerp(.02f, .15f, value), $"正在准备本地资源 {Mathf.RoundToInt(value * 100)}%");
-        }
-
         /// <summary>声明冷启动配置依赖，框架处理跨帧等待、缺项和失败回收。</summary>
         private async RevTask LoadGameConfigAsync()
         {

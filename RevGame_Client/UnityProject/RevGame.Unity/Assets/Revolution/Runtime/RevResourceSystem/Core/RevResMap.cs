@@ -21,11 +21,21 @@ namespace Revolution
         /// <summary>严格校验三列表并归并包名。版本发布方可在建表时同时限制允许引用的包。</summary>
         public static RevResMap Parse(string text, Predicate<string> isKnownBundle = null)
         {
+            return ParseLimited(text, isKnownBundle, int.MaxValue);
+        }
+
+        /// <summary>联合更新按声明上限逐行建表，拒绝小压缩文件展开成大量微小记录后才报告超限。</summary>
+        internal static RevResMap ParseLimited(string text, Predicate<string> isKnownBundle, int maxEntries)
+        {
             var entries = new Dictionary<string, RevABAddress>(StringComparer.Ordinal);
             // 包名通常由大量资源共用，归并表只在构造时存在。每行资源名已解析，直接交给地址。
             var bundles = new Dictionary<string, string>(StringComparer.Ordinal);
             RevResMapCodec.ReadRows(text, (path, bundle, asset, line) =>
             {
+                if (entries.Count >= maxEntries)
+                {
+                    throw RevResMapCodec.InvalidRow(line, "映射条目超过当前目录容量");
+                }
                 if (isKnownBundle != null && !isKnownBundle(bundle))
                 {
                     throw RevResMapCodec.InvalidRow(line, "映射指向清单外的包 " + bundle);
@@ -37,6 +47,22 @@ namespace Revolution
                 }
             });
             return new RevResMap(entries);
+        }
+
+        /// <summary>按旧客户端认识的逻辑路径逐项核对。新包可换物理文件，但原入口必须继续取得相应地址。</summary>
+        internal void RequireCoverage(RevResMap next, Func<string, string, bool> keepsAccess)
+        {
+            foreach (var pair in _entries)
+            {
+                if (!next.TryGetAddress(pair.Key, out RevABAddress replacement))
+                {
+                    throw new System.IO.InvalidDataException("新版资源缺少内置逻辑路径 " + pair.Key);
+                }
+                if (!keepsAccess(pair.Value.BundleName, replacement.BundleName))
+                {
+                    throw new System.IO.InvalidDataException("新版资源缩小了原有入口的访问范围 " + pair.Key);
+                }
+            }
         }
 
         /// <summary>由结构化清单直接建立索引。地址规则与文本映射相同，避免转换成文本再拆分。</summary>
