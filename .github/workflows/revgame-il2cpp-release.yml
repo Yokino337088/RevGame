@@ -119,6 +119,9 @@ jobs:
           dotnet-version: '8.0.x'
       - name: 核对并编译 RevPatch 规则
         run: python -B tools/UnityCI/revpatch.py build --player --out "$env:RUNNER_TEMP/revpatch"
+      - name: 使用公开材料核对 Lite V2 签名
+        if: matrix.mode == 'Lite'
+        run: python -m pip install cryptography==46.0.5
       # 校验授权字段以及目标平台要求的签名材料。
       - name: 检查授权和签名配置
         # 以下变量只供这个步骤及其启动的程序读取。

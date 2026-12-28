@@ -418,7 +418,7 @@ def release(target, editor, output, package_mode="Full", patch_folder=None):
             import resource_groups
             # 临时目录在 finally 删除，切换过程中失败也必须先归还原包。
             cleanup.callback(resource_groups.restore, streaming, scratch)
-            expected = resource_groups.stage(streaming, scratch, platform)
+            expected = resource_groups.stage(streaming, scratch, platform, patch_folder=patch_folder)
         if patch_folder is not None:
             import revpatch
             cleanup.callback(revpatch.restore_player, scratch)

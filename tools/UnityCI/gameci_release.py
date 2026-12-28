@@ -79,7 +79,7 @@ def prepare(build_target, platform, offline=False, package_mode="Full", patch_fo
     if package_mode == "Lite":
         import resource_groups
         inventory["originalFiles"] = expected
-        expected = resource_groups.stage(streaming, STASH, platform)
+        expected = resource_groups.stage(streaming, STASH, platform, preview=test_package, patch_folder=patch_folder)
         inventory["files"] = expected
     if patch_folder is not None:
         import revpatch

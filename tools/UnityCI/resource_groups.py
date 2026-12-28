@@ -1,7 +1,6 @@
 """在已校验的原包上计算 Lite 闭包。发布使用独立 Git 索引，绝不切换开发工作区。"""
 import argparse
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,9 +9,11 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 import release
+import resource_catalog as v2
 
 
 # 发行与 RevPolicy 使用同一份分组声明，新增未归组的包不能静默进入 Lite。
@@ -22,6 +23,8 @@ RAW = "https://raw.githubusercontent.com/Yokino337088/RevGame"
 # 玩家下载前经预算服务取得一次性跳转，原件仍在不可变的 game-assets 提交中。
 LITE_GATE = "https://revgame-quota-yokino.pages.dev/lite/"
 TARGETS = {"PC": "StandaloneWindows64", "Android": "Android"}
+# V1 资源、更新清单与固定提交永不改写。新客户端只检查 V2 命名空间。
+UPDATES = "updates/v2"
 
 
 def bundle_root(commit, platform, version):
@@ -33,41 +36,33 @@ def bundle_root(commit, platform, version):
 
 
 def encode(value):
-    """固定字段顺序和换行，跨平台计算同一内容地址。"""
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
+    """保留旧发布工具的公开入口，所有 V2 文件统一使用同一确定性编码。"""
+    return v2.encode(value)
 
 
 def catalog(folder):
-    """主清单提供平台无关的依赖名。决斗需在匹配前装好，归入围棋组。"""
+    """从平台主清单的直接依赖计算 Core 与各可选入口的完整范围。"""
+    import release_asset_bundles as ab
     platform = folder.name
+    assets = folder.parent.parent
     doc, _ = release.bundle_manifest_inventory(folder.parent, TARGETS[platform], platform)
     rows = {row["name"]: row for row in doc["bundles"]}
-    deps = {}
-    for line in (folder / (platform + ".manifest")).read_text(encoding="utf-8-sig").splitlines():
-        field, _, value = line.strip().partition(": ")
-        if field == "Name":
-            current = value
-            deps[current] = set()
-        elif field.startswith("Dependency_"):
-            deps[current].add(value)
-    if set(deps) != set(rows) or any(not re.fullmatch("[a-z0-9_-]+", name) for name in rows):
-        raise ValueError("主清单与原包名不一致")
+    if len(rows) != len(doc["bundles"]) or doc.get(ab.GENERATED_FIELD) != ab.generated_digest(assets):
+        raise ValueError("V2 包名重复，或映射/路径常量与这批 AB 不一致")
+    graph = v2.dependencies(folder, rows)
+    reachable = v2.closures(graph)
 
     def closure(roots):
-        """传递依赖只计算一次，缺包时立即阻止发行。"""
-        todo = list(roots)
-        result = set()
-        while todo:
-            key = todo.pop()
-            if key not in result:
-                result.add(key)
-                todo.extend(deps[key] - result)
+        """把根和所有传递依赖合并，避免重复加载共享 AB。"""
+        result = set(roots)
+        for name in roots:
+            result.update(reachable[name])
         return result
 
     groups = {key: {name for name in rows if name.startswith(prefix)} for key, prefix in ROOTS.items()}
-    core = closure(set(rows).difference(*groups.values()))
-    # 共享内容也须明确登记。发现公共包把可选依赖拖回时应先查实际引用链。
-    unexpected = core - set(OWNERSHIP["core"])
+    optional_names = set().union(*groups.values())
+    core = closure(set(rows) - optional_names)
+    unexpected = (core - set(OWNERSHIP["core"])) | (core & optional_names)
     if unexpected:
         raise ValueError(f"{platform} 未登记首包或可选包回流：{sorted(unexpected)}")
     if not {"ui_loading", "font_cjk"}.issubset(core):
@@ -77,14 +72,15 @@ def catalog(folder):
     for name in sorted(rows):
         row = rows[name]
         files.append(dict(name=name, size=row["size"], sha256=row["sha256"],
-                          groups=[key for key, members in optional.items() if name in members]))
+                          groups=sorted(key for key, members in optional.items() if name in members),
+                          dependencies=sorted(graph[name])))
+    plan = dict(schema=2, platform=platform, files=files, map=v2.map_bytes(assets),
+                compatibility=v2.compatibility(platform, ROOTS))
+    v2.validate(plan, ROOTS)
+    v2.path_constants(assets)
     for key in groups:
         print(platform, key, sum(item["size"] for item in files if key in item["groups"]))
-    # 同一组必须保持依赖、资源映射和核心包相同，避免旧主清单解释新版依赖。
-    contract = [platform, doc["revGameGeneratedSha256"], {k: sorted(v) for k, v in deps.items()},
-                [row for row in files if not row["groups"]], [(row["name"], row["groups"]) for row in files]]
-    return {"schema": 1, "platform": platform, "files": files,
-            "compatibility": hashlib.sha256(encode(contract)).hexdigest()}
+    return plan
 
 
 def public_key():
@@ -112,159 +108,283 @@ def sign(payload, key, expected_modulus=None):
     return encode(envelope)
 
 
+def detached(payload, key):
+    """固定提交中的目录和预算许可都提供独立签名，Worker 用内置资源公钥验原始字节。"""
+    envelope = json.loads(sign(json.loads(payload), key))
+    if base64.b64decode(envelope["payload"], validate=True) != payload:
+        raise ValueError("签名目录编码发生变化")
+    return envelope["signature"].encode("ascii")
+
+
+def builtin(plan, delivery=None):
+    """Full 仅使用已验本地清单；Lite 额外保留已签版本绑定的下载根。两个包型都携带全体条目。"""
+    v2.validate(plan, ROOTS)
+    version = v2.digest(encode(plan))
+    if delivery is None:
+        delivery = dict(plan, version=version, generation=0, root="")
+    elif (delivery.get("version") != version or not all(delivery.get(key) == value for key, value in plan.items())
+          or set(delivery) != set(plan) | {"root", "version", "generation"}):
+        raise ValueError("Lite 交付清单与同版全量安装目录不符")
+    return dict(delivery, modulus=public_key(), latest=f"{RAW}/game-assets/{plan['platform']}/{UPDATES}/resources.json")
+
+
+def update_notes(old, current):
+    """计算本批代码差异和升级原因，下载大小另由各个设备根据自身缓存估算。"""
+    before = {item["id"]: item["sha256"] for item in old.get("files", [])}
+    changed = [row for row in current["files"] if before.get(row["id"]) != row["sha256"]]
+    upgrade = bool(old) and any(old.get(k) != current[k] for k in ("host", "contract", "compatibility"))
+    notes = "基础程序或接口已变化，请安装新版客户端。" if upgrade else ""
+    if old.get("resourceVersion") != current["resourceVersion"]:
+        notes += "游戏资源已更新。"
+    notes += f"本次涉及 {len(changed)} 个逻辑方法。"
+    if changed:
+        notes += " " + "、".join(item["id"] for item in changed[:12])
+    return notes, changed, upgrade
+
+
 def publish(revpatch_folder=None):
-    """代码和资源共用一个写入者。先生成不可变内容提交，再一次性更新两端新旧索引。"""
+    """保留所有 V1 文件，先形成 V2 不可变内容，再一次快进发布资源、测试和正式联合指针。"""
     import revpatch
-    key_material = os.environ.pop("REVGAME_ASSET_SIGNATURE_KEY")
+
+    asset_key = os.environ.pop("REVGAME_ASSET_SIGNATURE_KEY", "")
     patch_key = os.environ.pop("REVGAME_PATCH_SIGNATURE_KEY", "")
-    if revpatch_folder is not None and not patch_key.strip():
-        # 不得用资源私钥代签代码。旧客户端仍可下载资源，已签发的联合版本保持原状。
-        print("::warning::缺少 REVGAME_PATCH_SIGNATURE_KEY，仅发布旧版资源清单，保留原联合更新版本。")
-    build = revpatch.read_build(revpatch_folder) if revpatch_folder is not None and patch_key.strip() else None
-    base = release.PROJECT / "Assets/StreamingAssets"
+    if revpatch_folder is None or not asset_key.strip() or not patch_key.strip():
+        raise ValueError("V2 必须由同一提交的补丁、资源及两把独立密钥共同签发，原 V1 / V2 保持不动")
+    build = revpatch.read_build(revpatch_folder)
+    assets = release.PROJECT / "Assets"
+    base = assets / "StreamingAssets"
+    constants = v2.path_constants(assets)
+    key_id = v2.digest(revpatch.modulus().encode("ascii"))
+    source = revpatch.source_id()
+    published = max(time.time_ns() // 1_000_000, revpatch.commit_generation() + 1)
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
 
         def git(*args, data=None):
-            """通过标准输入传递清单和提交说明，使用检出自带的 Git 凭据。"""
+            """使用专用索引，不切换宿主检出；子进程不能继承已取出的私钥。"""
             return subprocess.run(["git", "-c", "core.sparseCheckout=false", *args], input=data, stdout=subprocess.PIPE,
                                   check=True, env=env).stdout.decode().strip()
 
-        ref = "refs/heads/game-assets"
-        parent = git("ls-remote", "origin", ref).split()
+        branch = "refs/heads/game-assets"
+        parent = git("ls-remote", "origin", branch).split()
         if parent:
-            git("fetch", "--no-tags", "--depth=1", "origin", ref)
+            git("fetch", "--no-tags", "--depth=1", "origin", branch)
             git("read-tree", parent[0])
         else:
             git("read-tree", "--empty")
-        known = set(git("ls-files").splitlines())
-        # 避免将不是本轮资源的旧文件带入最新树，旧提交仍为已发行客户端保留。
-        current = set()
-        if not build:
-            current.update(name for name in known if re.match(r"^(PC|Android)/(patches|updates)/", name))
+        # 从完整旧树继续，永不执行按“本次清单”删除旧对象的操作。V1 固定地址和指针保留原字节。
+        known = {}
+        for line in git("ls-files", "--stage").splitlines():
+            meta, name = line.split("\t", 1)
+            known[name] = meta.split()[1]
 
         def put(path, data):
-            """新包按字节写入，不经过检出换行转换或 LFS。"""
+            """复核已存在的对象；除 V2 指针与契约外，任何同名内容都不允许被覆盖。"""
             oid = git("hash-object", "-w", "--stdin", data=data)
+            if path in known:
+                if known[path] == oid:
+                    return
+                if not any(path.startswith(f"{platform}/{UPDATES}/") for platform in TARGETS):
+                    raise ValueError("拒绝覆盖已发布的旧文件或不可变对象 " + path)
             git("update-index", "--add", "--cacheinfo", "100644", oid, path)
 
-        # 即使本次没有更换 AB，下载入口首次上线或迁移也要重新签发两端目录。
-        current.add("lite-gate.txt")
-        put("lite-gate.txt", LITE_GATE.encode("ascii"))
+        def previous(path):
+            """只从签发前的固定父提交取上一次内容，不跟随任何移动分支。"""
+            return git("show", f"{parent[0]}:{path}").encode("utf-8")
+
+        if "lite-gate.txt" not in known:
+            put("lite-gate.txt", LITE_GATE.encode("ascii"))
         plans = {}
-        previous = {}
         needs_index = False
         for platform, target in TARGETS.items():
             release.bundle_inventory(base, target, platform)
             folder = base / platform
             plan = catalog(folder)
-            for item in plan["files"]:
-                key = platform + "/bundles/" + item["sha256"] + ".ab"
-                current.add(key)
-                if key not in known:
-                    put(key, (folder / item["name"]).read_bytes())
+            v2.validate(plan, ROOTS)
             payload = encode(plan)
-            version = hashlib.sha256(payload).hexdigest()
-            current.update((f"{platform}/manifests/{version}.json", f"{platform}/latest.json"))
-            put(f"{platform}/manifests/{version}.json", payload)
-            plans[platform] = (version, plan)
-            if build:
-                # 即使没有一份 .rvp 变化，宿主或契约变更也必须产生新版客户端提示。
-                catalog_key = f"{platform}/patches/catalog.json"
-                # 还要记录本次被联合签发的资源版。若此前因缺代码密钥只发布过资源，恢复密钥后也能补签。
-                patch_catalog = dict(host=revpatch.host_id(platform, build.compiler_host, build.contract),
-                                     keyId=revpatch.sha(revpatch.modulus().encode("ascii")),
-                                     contract=build.contract, codeVersion=build.code_version, files=build.files,
-                                     resourceVersion=version, compatibility=plan["compatibility"])
-                current.add(catalog_key)
-                put(catalog_key, encode(patch_catalog))
-                if catalog_key in known:
-                    previous[platform] = json.loads(git("show", f"{parent[0]}:{catalog_key}"))
-                for digest, blob in build.objects.items():
-                    key = f"{platform}/patches/{digest}.rvp"
-                    current.add(key)
-                    # 方法文件很小，每次都取本次已验证的字节，避免只凭同名文件复用错误对象。
-                    put(key, blob)
-                for channel in revpatch.CHANNELS:
-                    key = f"{platform}/updates/{channel}/latest.json"
-                    current.add(key)
-                    needs_index |= key not in known
-        for stale in known - current:
-            git("update-index", "--force-remove", "--", stale)
+            version = v2.digest(payload)
+            permission = v2.grant(plan, version)
+            permit = v2.digest(permission)
+            host = revpatch.host_id(platform, build.compiler_host, build.contract)
+            prefix = f"{platform}/{UPDATES}"
+            catalog_key = f"{prefix}/catalog.json"
+            old = json.loads(previous(catalog_key)) if catalog_key in known else {}
+            # 按宿主隔离历史承诺。另一宿主发布过后再回到本宿主，也不得删掉其已公开地址。
+            history = f"{prefix}/hosts/{host}.json"
+            protected = dict(schema=2, platform=platform, host=host, resourceVersion=version, constants=constants)
+            if old.get("host") == host and history not in known:
+                raise ValueError("同宿主缺少历史地址承诺，禁止把更新误当成首次签发")
+            if history in known:
+                supported = v2.verify_envelope(previous(history), public_key())
+                if (supported["schema"] != 2 or supported["host"] != host or supported["platform"] != platform
+                        or not v2.DIGEST.fullmatch(supported["resourceVersion"])):
+                    raise ValueError("V2 上次签发的宿主承诺与本平台不符")
+                if any(constants.get(k) != value for k, value in supported["constants"].items()):
+                    raise ValueError("原有路径常量不能删除、改名或改值，需要新基础客户端")
+                old_version = supported["resourceVersion"]
+                archived = previous(f"{platform}/manifests/{old_version}.json")
+                if v2.digest(archived) != old_version:
+                    raise ValueError("历史 V2 安装目录完整性错误")
+                v2.check_upgrade(json.loads(archived), plan, ROOTS)
+            contract = sign(protected, asset_key)
+            if len(contract) > v2.MAX_SIGNED:
+                raise ValueError("V2 路径常量承诺超出签发上限")
+            put(history, contract)
+            # 同一平台的每个文件都必须在内容提交里真实存在，旧版已有文件也比较实际字节。
+            for item in plan["files"]:
+                data = (folder / item["name"]).read_bytes()
+                if len(data) != item["size"] or v2.digest(data) != item["sha256"]:
+                    raise ValueError("签发前 AB 已改变 " + item["name"])
+                put(f"{platform}/bundles/{item['sha256']}.ab", data)
+            for digest, data in ((version, payload), (permit, permission)):
+                put(f"{platform}/manifests/{digest}.json", data)
+                put(f"{platform}/manifests/{digest}.sig", detached(data, asset_key))
+            for digest, blob in build.objects.items():
+                put(f"{platform}/patches/{digest}.rvp", blob)
+            current = dict(host=host, keyId=key_id, contract=build.contract, codeVersion=build.code_version,
+                           files=build.files, resourceVersion=version, compatibility=plan["compatibility"])
+            put(catalog_key, encode(current))
+            needs_index |= f"{prefix}/resources.json" not in known
+            for channel in revpatch.CHANNELS:
+                key = f"{prefix}/{channel}/latest.json"
+                needs_index |= key not in known
+                if key in known and old.get("keyId") == key_id:
+                    stamp = revpatch.published_generation(json.loads(previous(key)), platform, channel)
+                    published = max(published, stamp + 1)
+            plans[platform] = (plan, version, permit, old, current)
+
         tree = git("write-tree")
         if parent and not needs_index and tree == git("rev-parse", parent[0] + "^{tree}"):
-            print("资源与本次可发布的逻辑没有变化", parent[0])
+            print("两端 V2 目录和内容未改变，保留原发布批次", parent[0])
             return
-        source = git("rev-parse", "HEAD")
-        commit = git("commit-tree", tree, *(["-p", parent[0]] if parent else []),
-                     data=("Publish bundles and patches " + source + "\n").encode())
-        # 内容提交和签名索引提交一起推送，客户端读取的 URL 指向不可变的父提交。
-        generation = int(git("show", "-s", "--format=%ct", commit))
-        if build:
-            # 老资源清单使用秒，联合清单使用毫秒。签名版本不依赖源码提交说明或主分支移动。
-            published = max(time.time_ns() // 1_000_000, revpatch.commit_generation() + 1)
-            for platform in plans:
-                for channel in revpatch.CHANNELS:
-                    key = f"{platform}/updates/{channel}/latest.json"
-                    if (key in known and previous.get(platform, {}).get("keyId") ==
-                            revpatch.sha(revpatch.modulus().encode("ascii"))):
-                        # 换信任根后由新客户端独立计数。旧密钥下的批次不能支配新签名目录。
-                        old = json.loads(git("show", f"{parent[0]}:{key}"))
-                        published = max(published, revpatch.published_generation(old, platform, channel) + 1)
-        for platform, (version, plan) in plans.items():
-            delivery = dict(version=version, compatibility=plan["compatibility"], generation=generation,
-                            files=[item for item in plan["files"] if item["groups"]],
-                            root=bundle_root(commit, platform, version))
-            resource_index = sign(delivery, key_material)
-            put(f"{platform}/latest.json", resource_index)
-            if build:
-                old = previous.get(platform, {})
-                before = {row["id"]: row["sha256"] for row in old.get("files", [])}
-                changed = [item for item in build.files if before.get(item["id"]) != item["sha256"]]
-                # 选择可读的变更方法名。拒绝将不受限制的提交说明直接当游戏富文本。
-                host = revpatch.host_id(platform, build.compiler_host, build.contract)
-                needs_player = bool(old) and (old["host"] != host or old["contract"] != build.contract
-                                               or old.get("compatibility") != plan["compatibility"])
-                notes = "客户端或基础资源变化，旧版需要安装新客户端。" if needs_player else ""
-                if version != old.get("resourceVersion"):
-                    notes += "游戏资源已更新。"
-                notes += f"本次涉及 {len(changed)} 个逻辑方法。"
-                if changed:
-                    notes += " " + "、".join(item["id"] for item in changed[:12])
-                if needs_player:
-                    print(f"::notice::{platform} 包含原生代码或接口修改，旧客户端需要升级，禁止单独激活补丁。")
-                for channel in revpatch.CHANNELS:
-                    snapshot = build.manifest(platform, channel, published, version, resource_index.decode("utf-8"),
-                                              f"{RAW}/{commit}/{platform}/patches/", notes)
-                    put(f"{platform}/updates/{channel}/latest.json", revpatch.signed_index(snapshot, patch_key))
-                summary = (f"{platform} · {'需新版客户端' if needs_player else '兼容主机按需更新'} · "
-                           f"相对上一批新增或改变 {len(changed)} 个方法 / {sum(x['size'] for x in changed)} 字节，"
-                           f"宿主 {host}，逻辑 {build.code_version}，资源 {version}")
-                print(summary)
-                if os.environ.get("GITHUB_STEP_SUMMARY"):
-                    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
-                        print(f"- {summary}", file=report)
-        commit = git("commit-tree", git("write-tree"), "-p", commit, data=b"Sign resource catalogs\n")
-        if build and git("ls-remote", "--exit-code", "origin", "refs/heads/main").split()[0] != source:
-            raise RuntimeError("main 已前进，禁止将过时的逻辑清单发布到 game-assets")
-        git("push", "origin", commit + ":" + ref)
-        print(commit)
+        content = git("commit-tree", tree, *(["-p", parent[0]] if parent else []),
+                      data=f"Publish V2 objects {source}\n".encode())
+        for platform, (plan, version, permit, old, current) in plans.items():
+            # 资源版本与下载许可分别寻址。预算服务的授权字段绝不进入玩家分组信息。
+            delivery = dict(plan, version=version, generation=published, root=bundle_root(content, platform, permit))
+            resource_index = sign(delivery, asset_key)
+            if len(resource_index) > v2.MAX_SIGNED:
+                raise ValueError("V2 资源信封超过 2 MiB")
+            prefix = f"{platform}/{UPDATES}"
+            put(f"{prefix}/resources.json", resource_index)
+            notes, changed, upgrade = update_notes(old, current)
+            for channel in revpatch.CHANNELS:
+                snapshot = build.manifest(platform, channel, published, version, resource_index.decode("utf-8"),
+                                          f"{RAW}/{content}/{platform}/patches/", notes)
+                # 按最终的双层 Base64 实际字节数拦截超限，不只比较压缩前的对象大小。
+                put(f"{prefix}/{channel}/latest.json", revpatch.signed_index(snapshot, patch_key))
+            summary = (f"{platform} V2 · {'需新版客户端' if upgrade else '兼容宿主可增量更新'} · "
+                       f"本批变化方法 {len(changed)} 个 / {sum(x['size'] for x in changed)} 字节，"
+                       f"逻辑 {build.code_version}，资源 {version}，下载许可 {permit}，内容提交 {content}")
+            print(summary)
+            if os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+                    print(f"- {summary}", file=report)
+        signed = git("commit-tree", git("write-tree"), "-p", content, data=b"Sign PC and Android V2 catalogs\n")
+        if git("ls-remote", "--exit-code", "origin", "refs/heads/main").split()[0] != source:
+            raise RuntimeError("main 已前进，拒绝发布过时版本")
+        git("push", "origin", signed + ":" + branch)
+        print("V2 已签发", signed)
 
 
-def stage(streaming, stash, platform):
-    """出包前核对远端同版清单，固定提交和每个可下载文件的 SHA。"""
+def published_commit():
+    """只在开始时发现一次发布提交，后续读回不再追随移动的 game-assets 分支。"""
+    ref = subprocess.check_output(["git", "ls-remote", "--exit-code", "origin", "refs/heads/game-assets"], text=True)
+    commit = ref.split()[0] if ref.split() else ""
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("V2 资源分支提交身份无效")
+    return commit
+
+
+def read_published(commit, platform, key, limit=v2.MAX_SIGNED):
+    """只读取固定仓库的目录、签名和小型补丁，绝不从此工具直连下载需预算许可的 AB。"""
+    if (not re.fullmatch("[0-9a-f]{40}", commit) or platform not in TARGETS
+            or not re.fullmatch(r"updates/v2/(?:resources\.json|(?:preview|release)/latest\.json)"
+                                r"|manifests/[0-9a-f]{64}\.(?:json|sig)|patches/[0-9a-f]{64}\.rvp", key)):
+        raise ValueError("V2 回读只能访问本仓库固定提交的已知清单或代码对象")
+    url = f"{RAW}/{commit}/{platform}/{key}"
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=25) as response:
+                if response.geturl() != url:
+                    raise ValueError("V2 固定地址意外重定向")
+                data = response.read(limit + 1)
+                if not 0 < len(data) <= limit:
+                    raise ValueError(f"V2 回读文件为空或超限 {key}")
+                return data
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if attempt == 3 or (isinstance(error, urllib.error.HTTPError) and
+                                error.code not in (404, 408, 429, 500, 502, 503, 504)):
+                raise
+            # 新提交在 Raw 节点短时不可达时仅重试相同地址，避免跨批次拼接。
+            time.sleep(2 ** attempt)
+
+
+def published_delivery(commit, plan, channels, build, verify_objects=False):
+    """校验远端资源与代码互认、许可独立签名、平台和原生入口身份。任何不一致均停止出包。"""
+    import revpatch
+
+    v2.validate(plan, ROOTS)
+    platform = plan["platform"]
+    payload = encode(plan)
+    version = v2.digest(payload)
+    grant = v2.grant(plan, version)
+    permit = v2.digest(grant)
+    resources = read_published(commit, platform, f"{UPDATES}/resources.json")
+    delivery = v2.verify_envelope(resources, public_key())
+    expected = builtin(plan, delivery)
+    match = re.fullmatch(re.escape(LITE_GATE + permit) + r"/([0-9a-f]{40})/" + platform + r"/bundles/", delivery["root"])
+    if not match or type(delivery["generation"]) is not int or not 0 < delivery["generation"] < 2 ** 63 - 1:
+        raise ValueError(f"{platform} V2 下载根未绑定本次预算许可或批次不合法")
+    origin = match[1]
+    for digest, data in ((version, payload), (permit, grant)):
+        remote = read_published(origin, platform, f"manifests/{digest}.json", len(data))
+        signature = read_published(origin, platform, f"manifests/{digest}.sig", 1024)
+        v2.verify_signature(remote, signature, public_key())
+        if remote != data:
+            raise ValueError(f"{platform} V2 安装目录或下载许可与实际内容不一致")
+    for channel in channels:
+        if channel not in revpatch.CHANNELS:
+            raise ValueError("V2 未知发布渠道")
+        index = read_published(commit, platform, f"{UPDATES}/{channel}/latest.json")
+        snapshot = v2.verify_envelope(index, revpatch.modulus())
+        if (snapshot["schema"] != 1 or snapshot["platform"] != platform or snapshot["channel"] != channel
+                or snapshot["generation"] != delivery["generation"] or snapshot["resourceVersion"] != version
+                or snapshot["resources"].encode("utf-8") != resources
+                or snapshot["root"] != f"{RAW}/{origin}/{platform}/patches/"
+                or not re.fullmatch("[0-9a-f]{40}", snapshot["source"])):
+            raise ValueError(f"{platform} {channel} 联合清单与资源清单不匹配")
+        if build and (snapshot["contract"] != build.contract or snapshot["codeVersion"] != build.code_version
+                      or snapshot["files"] != build.files
+                      or snapshot["host"] != revpatch.host_id(platform, build.compiler_host, build.contract)):
+            raise ValueError(f"{platform} {channel} 签发版本与实际程序不匹配，请等待同版 V2 发布完成")
+    if verify_objects and build:
+        for digest, data in build.objects.items():
+            if read_published(origin, platform, f"patches/{digest}.rvp", len(data)) != data:
+                raise ValueError(f"{platform} 远端逻辑对象与构建不符 {digest}")
+    print(f"{platform} 已核对 V2 目录、下载许可与 {','.join(channels)} 双签清单，签发 {commit}，内容 {origin}")
+    return expected
+
+
+def verify_published(folder):
+    """在无签名密钥的后续步骤固定本次结果，复验双端两渠道和小型逻辑对象可达。"""
+    import revpatch
+
+    build = revpatch.read_build(folder)
+    commit = published_commit()
+    for platform in TARGETS:
+        plan = catalog(release.PROJECT / "Assets/StreamingAssets" / platform)
+        published_delivery(commit, plan, revpatch.CHANNELS, build, verify_objects=True)
+
+
+def stage(streaming, stash, platform, preview=False, patch_folder=None):
+    """Lite 先比对固定提交下的对应渠道，再只剥离可选 AB，BuildManifest.delivery 保留全量 V2 目录。"""
+    import revpatch
+
     selected = streaming / platform
     plan = catalog(selected)
-    payload = encode(plan)
-    version = hashlib.sha256(payload).hexdigest()
-    # 公开仓库的 Player 作业不持有写权限，也无需在构建机持久化令牌。
-    commit = subprocess.check_output(["git", "ls-remote", "origin", "refs/heads/game-assets"], text=True).split()[0]
-    if not re.fullmatch("[0-9a-f]{40}", commit):
-        raise ValueError("资源分支版本无效")
-    root = f"{RAW}/{commit}/{platform}"
-    with urllib.request.urlopen(f"{root}/manifests/{version}.json", timeout=60) as response:
-        if response.read() != payload:
-            raise ValueError("远端资源清单与当前发行源码不一致")
+    build = revpatch.read_build(patch_folder) if patch_folder is not None else None
+    delivery = published_delivery(published_commit(), plan, ("preview" if preview else "release",), build)
     work = stash / "lite"
     saved = work / platform
     work.mkdir()
@@ -272,22 +392,16 @@ def stage(streaming, stash, platform):
     shutil.copytree(selected, candidate)
     manifest = candidate / "BuildManifest.json"
     doc = json.loads(manifest.read_text(encoding="utf-8-sig"))
-    optional = [item for item in plan["files"] if item["groups"]]
-    names = {item["name"] for item in optional}
+    names = {item["name"] for item in plan["files"] if item["groups"]}
     for name in names:
         for suffix in ("", ".meta", ".manifest", ".manifest.meta"):
             (candidate / (name + suffix)).unlink(missing_ok=True)
     doc["bundles"] = [row for row in doc["bundles"] if row["name"] not in names]
-    with urllib.request.urlopen(root + "/latest.json", timeout=60) as response:
-        envelope = json.load(response)
-    signed = json.loads(base64.b64decode(envelope["payload"]))
-    if signed["version"] != version or signed["files"] != optional or signed["compatibility"] != plan["compatibility"]:
-        raise ValueError("远端签名目录与本次 Lite 分包不符")
-    doc["delivery"] = dict(version=version, root=bundle_root(commit, platform, version), files=optional,
-                           generation=signed["generation"],
-                           compatibility=plan["compatibility"], modulus=public_key(),
-                           latest=f"{RAW}/game-assets/{platform}/latest.json")
-    manifest.write_bytes(encode(doc))
+    doc["delivery"] = delivery
+    data = encode(doc)
+    if len(data) > v2.MAX_SIGNED:
+        raise ValueError("V2 Lite 内置 BuildManifest 超过 2 MiB")
+    manifest.write_bytes(data)
     selected.rename(saved)
     candidate.rename(selected)
     return release.bundle_inventory(streaming, TARGETS[platform], platform)
@@ -352,12 +466,17 @@ if __name__ == "__main__":
     parser.add_argument("--audit", choices=("Full", "Lite", "Both"))
     parser.add_argument("--platform", choices=tuple(TARGETS), help="只核对本次实际重建的平台，云端默认合验 PC 和 Android")
     parser.add_argument("--revpatch", type=Path, help="经同一提交的检查通过且已编译的补丁目录")
+    parser.add_argument("--verify-published", action="store_true", help="只读回 V2 双端两渠道，不写入资源分支")
     args = parser.parse_args()
     if args.platform and not args.audit:
         parser.error("--platform 只可用于审计")
+    if args.verify_published and not args.revpatch:
+        parser.error("回读 V2 需要同版 --revpatch")
     if args.revpatch and args.audit:
         parser.error("只读资源审计不签发补丁")
-    if args.audit:
+    if args.verify_published:
+        verify_published(args.revpatch)
+    elif args.audit:
         audit(args.audit, args.platform)
     else:
         publish(args.revpatch)

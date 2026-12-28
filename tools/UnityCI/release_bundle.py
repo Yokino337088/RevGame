@@ -90,7 +90,7 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None):
         raise ValueError("客户端资源包型或分包版本与构建回执不匹配")
     # 只有原生 Player 按 Full/Lite 分类。总出包需把代码身份同对应附件一起交给复验者。
     baseline = report.get("revPatch")
-    if mode and (not isinstance(baseline, dict) or baseline.get("source") != sha
+    if mode and (not isinstance(baseline, dict) or baseline.get("source") != sha or baseline.get("resourceSchema") != 2
                  or baseline.get("platform") != ("PC" if platform == "windows" else "Android")
                  or baseline.get("channel") != ("preview" if test else "release")
                  or baseline.get("resourceVersion") != report.get("resourceVersion")

@@ -16,8 +16,10 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 import release
 import release_checks
+import resource_catalog as v2
 import resource_groups as groups
 import revpatch
+from test_catalog_v2 import packed_map, write_paths
 
 
 def test_key():
@@ -66,6 +68,7 @@ class PatchPublication(unittest.TestCase):
         self.enterContext(patch.multiple(release, REPO=self.repo, PROJECT=self.project))
         self.enterContext(patch.object(groups, "public_key", return_value=self.asset))
         self.enterContext(patch.object(groups, "catalog", side_effect=self.catalog))
+        self.enterContext(patch.object(groups, "ROOTS", {"Endless": ("card",)}))
         self.enterContext(patch.object(release, "bundle_inventory", return_value={}))
         self.git("init", "-b", "main")
         self.git("config", "user.name", "Fixture")
@@ -84,12 +87,14 @@ class PatchPublication(unittest.TestCase):
                    for name in ("Endless.Level", "UI.Ratio")]
         allowlist.write_bytes(groups.encode(dict(schema=1, rules=entries)))
         (self.project / "Assets/Resources").mkdir(parents=True)
+        write_paths(self.project / "Assets", ["Sample"])
         (self.repo / revpatch.RULES).mkdir(parents=True)
         (self.repo / revpatch.BRIDGE).write_text("GeneratedBridge()", encoding="utf-8")
         self.bundles = self.project / "Assets/StreamingAssets"
         for platform in groups.TARGETS:
             (self.bundles / platform).mkdir(parents=True)
             (self.bundles / platform / "card").write_bytes(b"UnityFS-data")
+            (self.bundles / platform / "font").write_bytes(b"UnityFS-core")
         self.out = self.root / "compiled"
         self.out.mkdir()
         self.make_build(b"v1")
@@ -99,10 +104,14 @@ class PatchPublication(unittest.TestCase):
         return subprocess.check_output(["git", *args], cwd=self.repo)
 
     def catalog(self, folder):
-        """使用真实 AB 字节摘要并固定依赖签名，隔离 Unity 构建自有的验证逻辑。"""
-        contents = (folder / "card").read_bytes()
-        row = dict(name="card", size=len(contents), groups=["Endless"], sha256=revpatch.sha(contents))
-        return dict(schema=1, platform=folder.name, compatibility="e" * 64, files=[row])
+        """生成一个有 Core 和可选项的 V2 目录，两个安装包的原生入口都能访问相同的字典。"""
+        files = []
+        for name in ("card", "font"):
+            data = (folder / name).read_bytes()
+            files.append(dict(name=name, size=len(data), groups=["Endless"] if name == "card" else [],
+                              sha256=revpatch.sha(data), dependencies=["font"] if name == "card" else []))
+        return dict(schema=2, platform=folder.name, compatibility=v2.compatibility(folder.name, groups.ROOTS),
+                    map=packed_map("Sample/Card|card|Hero\nSample/Title|font|Font\n"), files=files)
 
     def make_build(self, body):
         """模拟同一次编译有两份方法，只有第一份随规则版本变化。"""
@@ -133,18 +142,120 @@ class PatchPublication(unittest.TestCase):
 
     def snapshot(self, commit, platform="PC", channel="preview"):
         """读取双签名快照，逐项核实不可变地址确实存在且内容与摘要一致。"""
-        path = f"{platform}/updates/{channel}/latest.json"
+        path = f"{platform}/updates/v2/{channel}/latest.json"
         doc = decode_signed(self.git("show", f"{commit}:{path}"), self.logic)
         self.assertEqual((doc["platform"], doc["channel"]), (platform, channel))
         assets = decode_signed(doc["resources"], self.asset)
         self.assertEqual(assets["version"], doc["resourceVersion"])
-        self.assertEqual(json.loads(doc["resources"]), json.loads(self.git("show", f"{commit}:{platform}/latest.json")))
+        self.assertEqual(json.loads(doc["resources"]),
+                         json.loads(self.git("show", f"{commit}:{platform}/updates/v2/resources.json")))
+        self.assertEqual(assets["schema"], 2)
+        self.assertEqual(assets["files"][1]["groups"], [])
         revision = doc["root"].split("/")[-4]
         self.assertIn("/" + revision + "/", assets["root"])
+        permission = assets["root"].split("/")[-5]
+        self.assertNotEqual(permission, doc["resourceVersion"])
+        root = f"{revision}:{platform}/manifests/"
+        for digest in (permission, doc["resourceVersion"]):
+            payload = self.git("show", root + digest + ".json")
+            self.assertEqual(revpatch.sha(payload), digest)
+            v2.verify_signature(payload, self.git("show", root + digest + ".sig"), self.asset)
+        grant = json.loads(self.git("show", root + permission + ".json"))
+        self.assertEqual(grant["resourceVersion"], doc["resourceVersion"])
+        self.assertEqual(grant["purpose"], "download")
+        self.assertTrue(any("Core" in row["groups"] for row in grant["files"]))
         for item in doc["files"]:
             raw = self.git("show", f"{revision}:{platform}/patches/{item['sha256']}.rvp")
             self.assertEqual((len(raw), revpatch.sha(raw)), (item["size"], item["sha256"]))
         return doc
+
+    def read_remote(self, commit, platform, key, limit=v2.MAX_SIGNED):
+        """只用隔离仓库记录模拟 GitHub Raw 的固定提交响应，执行真实签名复验。"""
+        data = self.git("show", f"{commit}:{platform}/{key}")
+        self.assertLessEqual(len(data), limit)
+        return data
+
+    def test_frozen_v1_and_signed_v2_readback(self):
+        """V2 首发及后续换版不得覆盖任何 V1 指针、目录或文件。两平台两渠道均完整回读。"""
+        legacy = {}
+        for platform in groups.TARGETS:
+            for key in ("latest.json", "patches/catalog.json", "updates/preview/latest.json", "updates/release/latest.json",
+                        "manifests/" + "0" * 64 + ".json", "bundles/" + "1" * 64 + ".ab"):
+                name = platform + "/" + key
+                value = ("frozen " + name).encode()
+                path = self.repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(value)
+                legacy[name] = value
+        self.make_build(b"v1")
+        self.git("push", "origin", "HEAD:refs/heads/game-assets")
+        self.publish()
+        self.make_build(b"v2")
+        written = self.publish()
+        for name, value in legacy.items():
+            self.assertEqual(self.git("show", f"{written}:{name}"), value)
+        with patch.object(groups, "read_published", side_effect=self.read_remote):
+            groups.verify_published(self.out)
+
+    def test_lite_checks_exact_channel_and_rejects_wrong_permission(self):
+        """不能拿正式包回执给测试包，下载许可缺签或错签时也不能剥离 APK 内资源。"""
+        commit = self.publish()
+        plan = self.catalog(self.bundles / "Android")
+        build = revpatch.read_build(self.out)
+
+        def channel_mismatch(revision, platform, key, limit=v2.MAX_SIGNED):
+            """只替换更新渠道，保证这仍然是一份有效的签名。"""
+            return self.read_remote(revision, platform, key.replace("/preview/", "/release/"), limit)
+
+        def broken_permission(revision, platform, key, limit=v2.MAX_SIGNED):
+            """精确破坏预算许可的签名，不修改安装目录和签名内容。"""
+            permit = v2.digest(v2.grant(plan, v2.digest(groups.encode(plan))))
+            if key.endswith(permit + ".sig"):
+                return base64.b64encode(bytes(256))
+            return self.read_remote(revision, platform, key, limit)
+
+        for invalid in (channel_mismatch, broken_permission):
+            with patch.object(groups, "read_published", side_effect=invalid), self.assertRaises(ValueError):
+                groups.published_delivery(commit, plan, ("preview",), build)
+
+    def test_core_update_and_new_paths_keep_binary_identity(self):
+        """地图数据、合法生成常量和核心 AB 仅影响资源版本，常量删改及脚本注入必须失败。"""
+        original = self.snapshot(self.publish())
+        assets = self.project / "Assets"
+        for path in (v2.PACKED_MAP, v2.READABLE_MAP, v2.PACKED_MAP + ".meta", v2.READABLE_MAP + ".meta",
+                     v2.CONSTANTS + ".meta", "GameRes.meta", "GameShader.meta", "StreamingAssets.meta",
+                     "StreamingAssets/PC/PC.manifest", "StreamingAssets/PC/PC.manifest.meta"):
+            target = assets / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"stand-in for a newly generated resource")
+        write_paths(assets, ["Sample", "Sample/New"])
+        (self.bundles / "PC/font").write_bytes(b"another core")
+        self.make_build(b"v1")
+        current = self.snapshot(self.publish())
+        self.assertEqual(original["host"], current["host"])
+        self.assertNotEqual(original["resourceVersion"], current["resourceVersion"])
+        write_paths(assets, ["Sample"])
+        self.make_build(b"v1")
+        with self.assertRaisesRegex(ValueError, "路径常量"):
+            self.publish()
+        with (assets / v2.CONSTANTS).open("a", encoding="utf-8") as stream:
+            stream.write("public class Foreign {}\n")
+        with self.assertRaisesRegex(ValueError, "RevResPath"):
+            revpatch.host_id("PC", "a" * 64, "b" * 64)
+
+    def test_native_changes_always_require_a_new_host(self):
+        """普通脚本、原生导入信息、声音根和敏感代码不因 V2 的生成物例外而漏检。"""
+        before = revpatch.host_id("PC", "a" * 64, "b" * 64)
+        for name in ("GameScripts/Core/Actor.cs", "GameScripts/Core/Actor.cs.meta",
+                     "Revolution/Runtime/RevSoundSystem/Generated/RevSoundPath.cs",
+                     "GameRes/Injected.cs", "Plugins/RevGameCore/x86_64/RevGameCore.dll.meta"):
+            path = self.project / "Assets" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"changed executable or importer")
+            self.make_build(b"v1")
+            current = revpatch.host_id("PC", "a" * 64, "b" * 64)
+            self.assertNotEqual(current, before, name)
+            before = current
 
     def test_incremental_and_mixed_host(self):
         """检查不重复发版、单个方法变化、旧版保留以及混合提交的强制宿主隔离。"""
@@ -186,12 +297,14 @@ class PatchPublication(unittest.TestCase):
             revpatch.read_build(self.out)
 
     def test_resource_only_then_restore_signing(self):
-        """代码私钥缺失时保留上次联合版本，补回私钥后同样的源树仍能正确补签。"""
+        """代码私钥缺失时一律拒签。恢复密钥后再整体发布当前资源和上一版未变的逻辑。"""
         first = self.snapshot(self.publish())
         (self.bundles / "PC/card").write_bytes(b"updated texture")
         self.make_build(b"v1")
-        kept = self.publish(enabled=False)
-        old = decode_signed(self.git("show", f"{kept}:PC/updates/preview/latest.json"), self.logic)
+        with self.assertRaisesRegex(ValueError, "两把独立密钥"):
+            self.publish(enabled=False)
+        kept = groups.published_commit()
+        old = decode_signed(self.git("show", f"{kept}:PC/updates/v2/preview/latest.json"), self.logic)
         self.assertEqual(first, old)
         new = self.snapshot(self.publish())
         self.assertNotEqual(first["resourceVersion"], new["resourceVersion"])
@@ -214,7 +327,7 @@ class PatchPublication(unittest.TestCase):
         """拒绝错平台、错发布渠道或被修改的旧批次，不能让不可信数据改变递增规则。"""
         from cryptography.exceptions import InvalidSignature
         commit = self.publish()
-        entry = json.loads(self.git("show", f"{commit}:PC/updates/preview/latest.json"))
+        entry = json.loads(self.git("show", f"{commit}:PC/updates/v2/preview/latest.json"))
         with self.assertRaisesRegex(ValueError, "渠道"):
             revpatch.published_generation(entry, "PC", "release")
         with self.assertRaisesRegex(ValueError, "平台"):
@@ -277,9 +390,10 @@ class PatchPublication(unittest.TestCase):
         collision.unlink()
         for platform in groups.TARGETS:
             plan = self.catalog(self.bundles / platform)
-            delivery = dict(version=revpatch.sha(groups.encode(plan)), root="https://example.invalid/bundles/")
-            (self.bundles / platform / "BuildManifest.json").write_bytes(groups.encode(dict(delivery=delivery)))
+            delivery = dict(groups.builtin(plan), generation=1, root="https://example.invalid/bundles/")
             for lite in (True, False):
+                manifest = dict(delivery=delivery) if lite else {}
+                (self.bundles / platform / "BuildManifest.json").write_bytes(groups.encode(manifest))
                 for preview in (True, False):
                     receipt = revpatch.stage_player(self.out, self.root, platform, lite, preview)
                     path = self.project / revpatch.BASE
@@ -289,6 +403,9 @@ class PatchPublication(unittest.TestCase):
                     self.assertEqual(doc["lanModulus"], self.lan if preview else "")
                     self.assertEqual(doc["baseline"]["resourceVersion"], delivery["version"])
                     self.assertEqual(doc["delivery"]["root"], delivery["root"] if lite else "")
+                    self.assertEqual(doc["delivery"]["files"], plan["files"])
+                    self.assertEqual(doc["delivery"]["map"], plan["map"])
+                    self.assertEqual(receipt["resourceSchema"], 2)
                     revpatch.verify_player(self.root, receipt)
                     revpatch.restore_player(self.root)
                     self.assertFalse(path.exists())

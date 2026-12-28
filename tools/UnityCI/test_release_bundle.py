@@ -156,7 +156,7 @@ class BundleReleaseTests(unittest.TestCase):
                     report = path / "rev-build.json"
                     metadata = json.loads(report.read_text(encoding="utf-8"))
                     metadata.update(packageMode=mode, resourceVersion="a" * 64,
-                                    revPatch=dict(source=COMMIT, sha256="b" * 64, host="c" * 64, contract="d" * 64,
+                                    revPatch=dict(source=COMMIT, resourceSchema=2, sha256="b" * 64, host="c" * 64, contract="d" * 64,
                                                   resourceVersion="a" * 64, codeVersion="e" * 64, aotSha256="f" * 64,
                                                   platform="PC" if platform == "windows" else "Android",
                                                   channel="preview" if label else "release"))

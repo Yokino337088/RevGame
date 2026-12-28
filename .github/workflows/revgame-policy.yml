@@ -167,6 +167,10 @@ jobs:
         with:
           # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
           dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v6
+        if: steps.scope.outputs.patch == 'true'
+        with:
+          node-version: '22'
       # 编译输入和调用桥来自同一检出。测试只用临时 RSA 密钥与隔离的本地 Git 远端。
       - name: 编译 RevPatch 并回归拒绝混发、签名和增量发布
         if: steps.scope.outputs.patch == 'true'
@@ -174,7 +178,12 @@ jobs:
           set -euo pipefail
           python -m pip install cryptography==46.0.5 pyflakes==3.4.0
           # 名称遮蔽等问题不一定是语法错误，在调用带签名的发布步骤前先检查。
-          python -B -m pyflakes tools/UnityCI/{gameci_cache,gameci_release,policy_scope,release,release_bundle,resource_groups,revpatch,revpatch_preview,test_release_bundle,test_release_checkout,test_revpatch}.py tools/RevPolicy/{revpatch_guard,test_patch_guard}.py
+          python -B -m pyflakes tools/UnityCI/{gameci_cache,gameci_release,policy_scope,release,release_bundle,resource_groups,resource_catalog,revpatch,revpatch_preview,test_catalog_v2,test_release_bundle,test_release_checkout,test_release_offline,test_revpatch}.py tools/RevPolicy/{revpatch_guard,test_patch_guard}.py
+          # V2 同时验证旧入口、核心资源、增量映射、两种包型及预算许可，不触发游戏构建。
+          python -B -m unittest discover -s tools/UnityCI -p 'test_catalog_v2.py'
+          python -B -m unittest discover -s tools/UnityCI -p 'test_release_offline.py'
+          python -B -m unittest discover -s tools/UnityCI -p 'test_release_bundle.py'
+          node --test tools/WebGLPreview/quota/test-manifest.mjs
           python -B -m unittest discover -s tools/RevPolicy -p 'test_patch_guard.py'
           # --player 仅额外生成随包编译的静态规则模板，不调用 Unity 或产出游戏包。
           python -B tools/UnityCI/revpatch.py build --player --out "$RUNNER_TEMP/revpatch-policy"

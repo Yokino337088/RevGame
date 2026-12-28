@@ -266,6 +266,9 @@ jobs:
         if: "!inputs.import_only && inputs.platform != 'webgl'"
         shell: bash
         run: python -B tools/UnityCI/revpatch.py build --player --out "$RUNNER_TEMP/revpatch"
+      - name: 准备 Lite 同版目录和分包下载许可的公钥校验
+        if: "!inputs.import_only && inputs.platform != 'webgl' && matrix.mode == 'Lite'"
+        run: python -m pip install cryptography==46.0.5
 
       # 校验选定平台的已提交 AB，在本轮工作区准备独立目标。
       - name: 核对已提交 AB 并隔离其它平台资源

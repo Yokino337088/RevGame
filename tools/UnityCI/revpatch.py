@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 import release
 import resource_groups as groups
+import resource_catalog as v2
 
 
 # 只有这个独立目录里的受限方法体可单独更新，RPC、宿主、场景和外部插件均属于基包。
@@ -94,7 +95,11 @@ def host_id(platform, compiler_host, contract):
     if platform not in groups.TARGETS:
         raise ValueError("RevPatch 仅签发 PC 和 Android 目录")
     policy = json.loads((release.REPO / ALLOWLIST).read_text(encoding="utf-8-sig"))
-    digest = hashlib.sha256(groups.encode([1, platform, compiler_host, contract, modulus(), groups.public_key(), policy]))
+    # 对 V2 另建客户端代际。验证真实目录常量后，仅将三份受控生成数据移出宿主指纹。
+    # 资源映射的 .meta 随其受控原件，RevSoundPath、方法桥、普通脚本及导入配置仍影响宿主。
+    v2.path_constants(release.PROJECT / "Assets")
+    digest = hashlib.sha256(groups.encode([2, platform, compiler_host, contract, modulus(), groups.public_key(),
+                                           policy, v2.compatibility(platform, groups.ROOTS)]))
     paths = (PROJECT + "/Assets", PROJECT + "/Packages", PROJECT + "/ProjectSettings",
              PROJECT + "/csc.rsp", "tools/UnityCI/RevGameGameCiRelease.cs", ALLOWLIST)
     # 用 Git 对象和排序，消除 Windows 检出换行、大小写比较及 sparse checkout 的差异。
@@ -105,7 +110,13 @@ def host_id(platform, compiler_host, contract):
         if path.startswith(RULES + "/") and path.lower().endswith(".cs"):
             continue
         asset = path.removeprefix(PROJECT + "/Assets/")
-        if asset.startswith(("GameRes/", "GameShader/", "StreamingAssets/", "WebGLTemplates/", "Screenshots/")):
+        original = asset.removesuffix(".meta")
+        if original in v2.RESOURCE_DATA:
+            continue
+        # 目录自身的 GameRes.meta 和所有平台 .manifest/.meta 同属资源。绝不按后缀全局豁免 .meta。
+        native = original.lower().endswith((".cs", ".asmdef", ".asmref", ".rsp", ".dll", ".winmd",
+                                             ".so", ".aar", ".jar", ".java", ".kt", ".cpp", ".h", ".a"))
+        if not native and original.partition("/")[0] in ("GameRes", "GameShader", "StreamingAssets", "WebGLTemplates", "Screenshots"):
             continue
         if asset.startswith("Plugins/RevGameCore/WebGL/"):
             continue
@@ -258,11 +269,14 @@ def stage_player(folder, stash, platform, lite, preview):
     if lite:
         # 这里位于 Lite 剥离之后、离线压缩之前，复用刚刚校验并写入的固定资源目录。
         delivery = json.loads((selected / "BuildManifest.json").read_text(encoding="utf-8-sig"))["delivery"]
+        # Lite 剥离的只是物理 AB。首包仍要能对照所有 Core 和可选包的依赖与摘要。
+        plan = {key: delivery[key] for key in ("schema", "platform", "compatibility", "map", "files")}
+        signed = {key: value for key, value in delivery.items() if key not in ("modulus", "latest")}
+        if (plan["platform"] != platform or delivery != groups.builtin(plan, signed)
+                or not signed["root"] or signed["generation"] <= 0):
+            raise ValueError("Lite 资源和 RevPatch 必须携带同一份 V2 全目录")
     else:
-        plan = groups.catalog(selected)
-        delivery = dict(version=sha(groups.encode(plan)), compatibility=plan["compatibility"],
-                        files=[row for row in plan["files"] if row["groups"]], modulus=groups.public_key(),
-                        generation=0, root="", latest=f"{groups.RAW}/game-assets/{platform}/latest.json")
+        delivery = groups.builtin(groups.catalog(selected))
     baseline = build.manifest(platform, "", commit_generation(), delivery["version"], "", "", "")
     raw = groups.encode(dict(modulus=modulus(), lanModulus=modulus(True) if preview else "",
                              baseline=baseline, delivery=delivery))
@@ -270,7 +284,7 @@ def stage_player(folder, stash, platform, lite, preview):
         raise ValueError("RevPatch 内置清单过大")
     token = dict(sha256=sha(raw), aotSha256=sha(build.aot), source=build.source,
                  host=baseline["host"], contract=build.contract,
-                 platform=platform, channel="preview" if preview else "release",
+                 platform=platform, channel="preview" if preview else "release", resourceSchema=2,
                  codeVersion=build.code_version, resourceVersion=baseline["resourceVersion"])
     # 先留清理凭证。哪怕文件生成过程中断，也只会清理此次作业创建的文件。
     with receipt.open("xb") as stream:
@@ -292,6 +306,15 @@ def verify_player(stash, expected):
             or sha(file_bytes(aot.parent, aot.name)) != expected["aotSha256"]
             or file_bytes(aot.parent, aot.name + ".meta") != AOT_META):
         raise ValueError("Player 构建期间内置的 RevPatch 公钥、基线或 AOT 代码已改变")
+    # 核对 Android 离线转换后真正交付的 BuildManifest，不能误把压缩后哈希塞进原始下载目录。
+    metadata = json.loads(base.read_bytes())
+    manifest = release.PROJECT / "Assets/StreamingAssets" / expected["platform"] / "BuildManifest.json"
+    if not 0 < manifest.stat().st_size <= v2.MAX_SIGNED or expected["resourceSchema"] != 2:
+        raise ValueError("V2 Player 目录过大或元数据协议错误")
+    shipped = json.loads(manifest.read_bytes())
+    if ("delivery" in shipped and shipped["delivery"] != metadata["delivery"]) or (
+            "delivery" not in shipped and metadata["delivery"]["root"]):
+        raise ValueError("V2 交付与安装包基线不一致")
 
 
 def restore_player(stash):

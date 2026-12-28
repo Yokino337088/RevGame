@@ -1,8 +1,5 @@
 """Actions 离线分发回归，隔离目录、模拟签名包的成员和清单，无需启动 Unity。"""
 
-import base64
-import hashlib
-import io
 import json
 import resource_groups
 from pathlib import Path
@@ -16,6 +13,8 @@ import zlib
 import gameci_release
 import offline_delivery
 import release
+import resource_catalog as v2
+from test_catalog_v2 import packed_map
 
 
 class OfflineDeliveryTests(unittest.TestCase):
@@ -75,21 +74,22 @@ class OfflineDeliveryTests(unittest.TestCase):
     def test_lite_before_offline_and_restore(self):
         """模拟签名目录的网络读取，确认剥离顺序、保留主包和失败收尾。"""
         source = json.loads((self.folder / "BuildManifest.json").read_bytes())
-        item = next(row for row in source["bundles"] if row["name"] == "arena")
-        optional = dict(name="arena", size=item["size"], sha256=item["sha256"], groups=["Endless"])
-        plan = dict(compatibility="b" * 64, files=[optional])
-        raw = resource_groups.encode(plan)
-        signed = dict(version=hashlib.sha256(raw).hexdigest(), files=[optional],
-                      compatibility=plan["compatibility"], generation=1)
-        envelope = json.dumps({"payload": base64.b64encode(resource_groups.encode(signed)).decode()}).encode()
+        files = [dict(name=row["name"], size=row["size"], sha256=row["sha256"],
+                      groups=["Endless"] if row["name"] == "arena" else [],
+                      dependencies=["font"] if row["name"] == "ui_loading" else [])
+                 for row in sorted(source["bundles"], key=lambda item: item["name"])]
+        plan = dict(schema=2, platform="Android", compatibility=v2.compatibility("Android", ["Endless"]),
+                    map=packed_map("UI/Start|ui_loading|start\nCombat/Area|arena|arena\n"), files=files)
+        # 签名由 test_revpatch 的隔离 Git 发布回归验证，这里验证物理剥离与离线转换不丢元数据。
+        delivery = dict(plan, version=v2.digest(resource_groups.encode(plan)), generation=1)
         with patch.object(resource_groups, "catalog", return_value=plan), \
-             patch.object(resource_groups.subprocess, "check_output", return_value="a" * 40), \
-             patch.object(resource_groups.urllib.request, "urlopen", side_effect=[io.BytesIO(raw), io.BytesIO(envelope)]):
+             patch.object(resource_groups, "published_commit", return_value="a" * 40), \
+             patch.object(resource_groups, "published_delivery", return_value=delivery):
             gameci_release.prepare("Android", "Android", offline=True, package_mode="Lite")
         self.assertFalse((self.folder / "arena").exists())
         self.assertTrue((self.folder / "Android").exists())
         self.assertTrue((self.folder / "ui_loading").exists())
-        self.assertEqual(json.loads((self.folder / "BuildManifest.json").read_bytes())["delivery"]["files"], [optional])
+        self.assertEqual(json.loads((self.folder / "BuildManifest.json").read_bytes())["delivery"], delivery)
         gameci_release.restore()
         self.assertEqual(self.before, release.bundle_inventory(self.streaming, "Android", "Android"))
 

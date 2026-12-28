@@ -18,9 +18,17 @@ py -3.13 -B tools/UnityCI/revpatch.py build --out "$out"
 ```
 
 - [规范检查](../../.github/workflows/revgame-policy.yml) 比对候选桥和入库的 `GameRulesPatch.g.cs`。修改方法签名时用同版 [Revolution.PatchCompiler](../Revolution.PatchCompiler) 生成新桥并修正调用方。
-- [联合发布](../../.github/workflows/revgame-asset-bundles.yml) 使用已有 `game-assets` 写入入口。`REVGAME_ASSET_SIGNATURE_KEY` 只签资源，`REVGAME_PATCH_SIGNATURE_KEY` 只签代码和配套资源的联合目录。两者都是受信任发布步骤的独立 RSA PEM 私钥，与 `asset_public_key.txt`、`patch_public_key.txt` 中的 Base64 公钥模数配对。禁止把私钥放进源码、构建产物或客户端。未配置代码密钥时保留上一批联合清单，原资源发布继续工作。
-- 设备根据平台检查 `{PC,Android}/updates/{preview,release}/latest.json`。测试包还带 `patch_lan_public_key.txt` 对应的独立预览公钥。预览私钥只留在本机，支持经 `revpatch.py lan --key-file -` 的标准输入传入，不给正式包或云端签名步骤。
+- [联合发布](../../.github/workflows/revgame-asset-bundles.yml) 使用已有 `game-assets` 写入入口。`REVGAME_ASSET_SIGNATURE_KEY` 只签资源、地址承诺和下载许可，`REVGAME_PATCH_SIGNATURE_KEY` 只签代码和配套资源的联合目录。两者都是受信任发布步骤的独立 RSA PEM 私钥，与 `asset_public_key.txt`、`patch_public_key.txt` 中的 Base64 公钥模数配对。禁止把私钥放进源码、构建产物或客户端。缺少任意一把时整批停止，保留原有发布目录。
+- 首次使用 V2 要安装配套基础客户端。设备按平台检查 `{PC,Android}/updates/v2/{preview,release}/latest.json`。测试包还带 `patch_lan_public_key.txt` 对应的独立预览公钥。本机代码预览沿用原局域网路径 `/{平台}/updates/preview/latest.json`，只能供同宿主、同资源版的测试包使用。预览私钥只留在本机，支持经 `revpatch.py lan --key-file -` 的标准输入传入，不给正式包或云端签名步骤。
 - 两条原生出包入口在独立检出中执行 `build --player`，注入 `RevPatchBase.json` 和 `GameRulesAot.g.cs`，复核并清理临时文件。总发布在 `release-manifest.json` 的 `revPatch` 字段记录源码、宿主、逻辑、资源和 AOT 摘要。缺回执时查同一提交的规范检查和 Unity 脚本编译状态，发版不依赖额外的检查服务。
+
+## V2 同版资源与代码
+
+外层 RevPatch 联合信封仍用 schema 1，内层的 `resources` 是一份已经独立签名的原始资源信封，平台独立入口为 `updates/v2/resources.json`。资源载荷 schema 2 保存完整的 `files` 和原版 `ResMapPacked.bytes` 的 Base64。每个文件显式列出排序、去重的直接依赖及入口组。Core 用 `groups=[]` 表示，Lite 只剥离可选物理文件，不能删掉 Core 元数据。Full 无需联网构建基础资源目录，Android 在生成 V2 基线后照常执行离线压缩。旧 `latest.json`、`updates/{preview,release}/latest.json` 及它们引用的旧对象原样保留。
+
+1. 发布浓缩为一个快进写入。自动补齐 AB 后验证两平台的完整映射、所有文件和组依赖，拒绝不受控制的可选资源回流，再生成不可变内容提交。固定到同一提交的资源、下载许可、代码与两条渠道清单一起签发。发布后无密钥回读四份联合目录、两平台的安装清单、下载许可及所有小型补丁。不会通过直接申请 AB 来消耗玩家额度。
+2. 同一宿主允许更新核心 AB 内容、增加逻辑名、新增和重排物理包与依赖。每个旧逻辑名要继续可访问，Core 不得缩到可选组，原来多组可用的内容不能丢失任一组。路径常量只允许合规的生成字符串和新字段，旧常量的名称和值逐项保护。五项代码白名单、运行时代码、固定声音根目录与插件仍属于客户端身份。变更宿主、协议、组名或方法签名需要新版基础客户端。
+3. 安装清单的 `version` 与 `root` 中的许可摘要分别标识安装内容和下载资格。两者都有同提交的签名和摘要，不能互换。Full 与 Lite 主动更新都按原生额度申请缺失的业务 AB，参见[预算入口](../WebGLPreview/quota/README.md)。地图压缩文件最大 384 KiB，解压后最大 8 MiB，最终联合签名信封最大 2 MiB。达到任一上限都会拒签。
 
 ## 构建授权与正式签名
 

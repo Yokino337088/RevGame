@@ -15,7 +15,8 @@ PROJECT = release.PROJECT.relative_to(release.REPO).as_posix()
 # 资源校验会解压映射并比较所有公共路径常量，缺一项都无法复用旧包。
 PUBLIC = [f"{PROJECT}/Assets/{relative}" for relative in ab.GENERATED]
 # 两个原生 Player 与签名作业都要从同一输入重新生成桥，规避只在本地能找到编译器的情况。
-PATCH = ["tools/UnityCI/revpatch.py", "tools/UnityCI/patch_public_key.txt", "tools/UnityCI/patch_lan_public_key.txt",
+PATCH = ["tools/UnityCI/revpatch.py", "tools/UnityCI/resource_catalog.py",
+         "tools/UnityCI/patch_public_key.txt", "tools/UnityCI/patch_lan_public_key.txt",
          "tools/Revolution.PatchCompiler/global.json", f"{PROJECT}/Assets/GameScripts/Core/GameRulesPatch.g.cs"]
 # 两个 Windows 原生库检查入口共用构建回执和三份实际产物。
 NATIVE = [native_windows.RECEIPT, *native_windows.PRODUCTS, "tools/UnityCI/native_windows.py"]
@@ -83,7 +84,9 @@ INPUTS = {
     ],
     # 门禁本身会读取章节主清单、网页模板、技能和各条流水线的依赖。
     ("policy", "revgame-policy"): [
-        *PATCH, ".agents/plugins/marketplace.json", ".codex/skills/revolution.lock.json",
+        *PATCH, "tools/WebGLPreview/quota/worker.mjs", "tools/WebGLPreview/quota/manifest.mjs",
+        "tools/WebGLPreview/quota/test-manifest.mjs", "tools/UnityCI/test_catalog_v2.py",
+        ".agents/plugins/marketplace.json", ".codex/skills/revolution.lock.json",
         ".codex/rev-policy.json", ".githooks/pre-commit", "AGENTS.md",
         "tools/RevPolicy/check.py", "tools/UnityCI/test_release_checkout.py",
         f"{PROJECT}/Assets/WebGLTemplates/RevGameFullscreen/index.html",

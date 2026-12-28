@@ -1,3 +1,7 @@
+import { permittedFiles } from "./manifest.mjs";
+
+// 仅信任随 Worker 发布的资源公钥，CI 与 tools/UnityCI/asset_public_key.txt 对照。
+const assetModulus = "oenh+zV8atVWZkq5PeuQyNwWidL+45qNA2nu4DDs4SaQukzKKOmD7mHRLUvAwM7bHfbIbViERlr9jd2RB2nG9Rwqcs0D8IN//kipNKbPU7lmxpf9MgrHHEp7GLhj5qwehNMssA/aEHTCbSCGiODJuNqACdO5nGjqCVfAcfYBX9tUjRBkd6+aHGa437uPsGZRl+uhN5+dMRjTfCN3TGJd+iaT7ZQcXrBE8VTDe49zhv0idF1eEwVzeEuvWhImw661kK18qGjwjh1bJUfUyHRW/L7Pbp1dwd3J/3px+dTH6S7GHzEk6z5/gOA2nNNB8H9B3E+AyqTXC/AKD2wF65L4ADsIOIBJNhBa9c9J8qK++zMyG4dTvVfIdhiT550cc1eGZAyz4K+63l6GKk/CVxzRH0XLw6C+cUqVI+N0396Sb0ExA9AZZ7WEXyNZnL6dj3ePQb25UIiC3pzYlPLriCLkANEtRUTZgVe2JX0Lg85Ro5+G4N8Vm613EhkH5uDWuODH";
 // 网页与原生分包使用独立月度预算。大文件由 GitHub 交付，服务只读取清单。
 const site = "https://yokino337088.github.io";
 const limit = 70_000_000_000;
@@ -201,8 +205,17 @@ export class PagesBudget
         return this.catalogs.get(address);
     }
 
-    // 清单字节必须匹配签名目录指定的版本。内置文件不允许走分包入口。
+    // 一次许可只访问固定提交的已知文件。V1 仍限可选包，V2 核心文件必须有专用签名许可。
     async readNative(address, version)
+    {
+        const platform = address.slice(raw.length + 1).split("/")[1];
+        const bytes = await this.catalogBytes(address, 1048576);
+        const proof = () => this.catalogBytes(address.replace(/\.json$/, ".sig"), 1024);
+        return permittedFiles(bytes, version, platform, proof, assetModulus);
+    }
+
+    // 回源只读取清单或小型签名，不传递玩家地址、请求头和下载目标。
+    async catalogBytes(address, maximum)
     {
         // 固定提交在 Raw 边缘节点暂时不可用时，分支同名清单也必须通过下方完整摘要校验。
         const controller = new AbortController();
@@ -223,23 +236,27 @@ export class PagesBudget
                 "Accept": "application/vnd.github.raw+json", "User-Agent": "RevGame-Lite-Catalog"
             } }).catch(() => null);
         }
-        clearTimeout(timeout);
-        if (!response)
+        try
         {
-            throw new Error("catalog-network");
+            if (!response)
+            {
+                throw new Error("catalog-network");
+            }
+            if (!response.ok || Number(response.headers.get("content-length")) > maximum)
+            {
+                throw new Error("catalog-" + response.status);
+            }
+            const bytes = await response.arrayBuffer();
+            if (bytes.byteLength === 0 || bytes.byteLength > maximum)
+            {
+                throw new Error("catalog-size");
+            }
+            return bytes;
         }
-        if (!response.ok || Number(response.headers.get("content-length")) > 1048576)
+        finally
         {
-            throw new Error("catalog-" + response.status);
+            clearTimeout(timeout);
         }
-        const bytes = await response.arrayBuffer();
-        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-        if (Array.from(digest, b => b.toString(16).padStart(2, "0")).join("") !== version)
-        {
-            throw new Error("catalog-digest");
-        }
-        const plan = JSON.parse(new TextDecoder().decode(bytes));
-        return new Map(plan.files.filter(item => item.groups.length).map(item => [item.sha256, item.size]));
     }
 
     // 发布时生成，不从客户端接受下载 URL。
