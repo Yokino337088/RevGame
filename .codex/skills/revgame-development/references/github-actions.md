@@ -4,6 +4,12 @@
 
 从任务改动的文件和当前目标提交出发。查对应 YAML 的 `on`、`paths`、`if`、`needs` 和 `uses`，再读实际失败的 job、step、退出码与日志。验收记录使用完整 SHA。先看失败发生在依赖、编译、配置加载、规则断言、Unity 导入还是验包，后续被跳过的步骤单独核对。
 
+## 原生资源与代码联合发布 V2
+
+Android、PC 的 Full/Lite 共用已提交的原始 AB。普通游戏包仍由用户手动选择游戏构建工作流，Both 才会产出同平台两种包。不要用预热或规则检查冒充 Player。代码或资源输入经 main 规范路由触发资源发布，双签通过才可切换 V2 入口。核对 tools/UnityCI/resource_catalog.py、resource_groups.py、revpatch.py 与 gameci_release.py 的同版状态。
+
+新客户端手动查 game-assets/{PC|Android}/updates/v2/{preview|release}/latest.json，资源单独签名在 updates/v2/resources.json。V1 入口继续保留。核对平台、渠道、宿主、规则约定与源 AB，检查 URL 固定的下载许可、原始文件与发布先后关系。Cloudflare 限流和月度预算同时覆盖核心与可选资源。普通内容更新不需要重新部署 Worker，修改验证逻辑才同步网关。首次业务读取前只能使用本机签名目录，不能因 GitHub 不可达而阻止离线进入。
+
 ## 改远征规则或排查离线回归
 
 日常运行 RevPolicy，资源归属由实际改动触发。主分支规范通过后，按整次推送的文件差异分别发送 `revgame-input-assets`、`revgame-input-native` 和 `revgame-input-warm`，只启动需要的下游工作流。普通业务 C# 仍编译，单改运行时脚本或平台 AB 成品时跳过三端预热。源资源、编辑器、插件或导入环境同时变化时保留预热。`tools/UnityCI/policy_scope.py` 按各测试工程引用的源码和输入选择任务。Ubuntu 的 `offline-rules` 分别选择远征或围棋规则，Windows 的 `duel-prediction` 和 `pvp-service` 独立运行。手动运行[规范检查](../../../../.github/workflows/revgame-policy.yml)覆盖全部规则、弱网模拟及配套工具。真实 KCP 和三通道弱网对照分别在各自工作流手动启动。

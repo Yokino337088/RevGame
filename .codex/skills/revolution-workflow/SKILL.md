@@ -5,6 +5,10 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 
 # Revolution 技能联动
 
+## 原生资源目录 V2 与手动检查
+
+原生 PC/Android 启动只恢复本机，禁止自动查询版本或下载。玩家在空闲大厅手动检查、确认才传输。Core 始终内置且能兼容覆盖，Lite 只补已安装组。 先读[核心覆盖、启动顺序与回退](../revolution-revpatch/references/catalog-v2.md)。安装范围和可更新范围分别判断。不能把可替换的美术表现当成扩展代码白名单的理由。
+
 ## 最高执行规范
 
 **新业务默认原生 C#。性能敏感路径一律禁止接入 RevPatch。** 仅考虑频繁改动、低频触发、无副作用且已在项目清单登记的规则。先查调用上界和状态提交点，未列或不确定时保留原生。涉及补丁时读 [RevPatch](../revolution-revpatch/SKILL.md)。
@@ -46,7 +50,7 @@ description: 根据自然语言为 Revolution Unity 与 RevGame 任务选用并�
 
 | 用户想做的事 | 对应技能与下阶段 |
 | --- | --- |
-| RevPatch 逻辑热更新、规则编译、补丁发布、预览与回滚 | 读 [RevPatch](../revolution-revpatch/SKILL.md)，核对方法编号、调用场景和项目允许清单。纯资源更新沿原有资源流程 |
+| RevPatch 逻辑热更新、规则编译、补丁发布、预览与回滚 | 读 [RevPatch](../revolution-revpatch/SKILL.md)，核对方法编号、调用场景和项目允许清单。核心或已装资源更新另读 [V2 目录](../revolution-revpatch/references/catalog-v2.md) |
 | 加玩法、UI、场景交接、存档、服务和运行时数据 | 按 [框架最高开发规范](../revolution-framework/SKILL.md#最高开发规范) 先列用例，实施时交付测试接口及调用这些接口的 GM 指令。Unity 制作用编辑器技能，用户委托本地玩家路径验收时用 AI 自动化技能 |
 | 摆场景、绑组件、改 Prefab、导表、编译或打包 | 用 [Unity 编辑器](../revolution-unity-editor/SKILL.md) 和 RevCLI。原生 AB 的资源归属配合框架分包专题。进入 Play 后按项目的测试通道 |
 | 效果穿帮、做 Shader、处理材质、贴图、图集或粉屏 | 先读 [技术美术](../revolution-ta/SKILL.md)。实际导入或构建用编辑器技能，涉及慢帧再加载性能技能 |

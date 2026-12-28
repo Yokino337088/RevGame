@@ -2,6 +2,12 @@
 
 RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Client/UnityProject/RevGame.Unity`。业务使用框架公开门面，异步用 `RevTask`，资源用逻辑路径。`Assets/Revolution` 是导出快照，框架修改回 Revolution 源仓库。
 
+## 开工先分清手动更新与本机启动
+
+**PC 和 Android 的版本检查只由玩家手动发起。** 初始化不连 GitHub、不自动查版本、不强制更新。先加载本机可用版，进入可操作大厅才确认普通试运行。设置中的检查、看明细和确认下载分开，普通更新重启生效。Lite 可选玩法仍在需要时单独准备，不能借玩法下载悄悄切换版本。
+
+V2 允许 Full 和 Lite 覆盖正式 Loading、大厅、第一章、公共图集等核心 AB。最小启动保障、代码能力和信任材料随客户端。资源可换不放开任何业务代码。参考[资源目录 V2](.codex/skills/revolution-revpatch/references/catalog-v2.md)和[项目交付清单](.codex/skills/revgame-development/references/resource-groups.md)。
+
 ## 每次开工先判定逻辑能否热更新
 
 **性能敏感代码绝对禁止热更新。未列默认原生 C#。** 先查真实触发点、上游最坏调用频次、状态归属和失败回退。只有开发中频繁调整、运行时低频触发、无副作用、命中指定 ID 与调用方法的业务决策才允许 RevPatch。模板命中、低耗时、零分配、仅测试或改成间接调用都不例外。改业务代码或流程前看[项目范围](.codex/skills/revgame-development/references/revpatch.md)、[RevPatch 开发技能](.codex/skills/revolution-revpatch/SKILL.md)和[机器白名单](tools/RevPolicy/revpatch_allowlist.json)。
