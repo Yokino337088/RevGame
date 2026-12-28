@@ -133,7 +133,7 @@ def update_notes(old, current):
     before = {item["id"]: item["sha256"] for item in old.get("files", [])}
     changed = [row for row in current["files"] if before.get(row["id"]) != row["sha256"]]
     upgrade = bool(old) and any(old.get(k) != current[k] for k in ("host", "contract", "compatibility"))
-    notes = "基础程序或接口已变化，请安装新版客户端。" if upgrade else ""
+    notes = "基础程序或接口已变化，请安装新客户端。" if upgrade else ""
     if old.get("resourceVersion") != current["resourceVersion"]:
         notes += "游戏资源已更新。"
     notes += f"本次涉及 {len(changed)} 个逻辑方法。"
