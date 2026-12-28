@@ -1,4 +1,4 @@
-# 仅在 Windows 预热容器执行。Unity 偶尔会在初次扫描时跳过有合法 GUID 的脚本。
+# 在 Windows 预热和 Player 构建容器中执行。Unity 偶尔会在初次扫描时跳过有合法 GUID 的脚本。
 # 只复核日志点名的文件，不生成 GUID，不改写任何脚本或元数据内容。
 function Get-RevWarmScriptMetadata([string]$LogPath, [string]$ProjectRoot) {
     $pattern = 'The \.meta file (Assets/[^\r\n]+?\.cs\.meta) does not have a valid GUID and its corresponding Asset file will be ignored'

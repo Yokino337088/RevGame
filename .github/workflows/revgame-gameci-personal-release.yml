@@ -516,8 +516,9 @@ jobs:
           $config | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $template -Encoding utf8NoBOM
           Write-Output 'Windows 构建与预热的 Unity 许可证本地连接等待上限设为 180 秒。'
 
-      - name: 为 Windows 预热启用脚本元数据复核
-        if: inputs.platform == 'windows' && inputs.import_only && steps.warm-cache.outputs.skip != 'true'
+      # 正式包、测试包和预热都可能遇到 Windows 容器首次扫描漏脚本。仅对磁盘 GUID 合法的条目复扫一次。
+      - name: 为 Windows 导入和 Player 构建复核脚本元数据
+        if: inputs.platform == 'windows' && steps.warm-cache.outputs.skip != 'true'
         shell: pwsh
         run: |
           # 容器将此目录挂载到 C:/steps。只替换启动段，保留原参数、退出码处理和许可证回收。
@@ -527,7 +528,7 @@ jobs:
           $end = $source.IndexOf('# Display results')
           $stop = $source.LastIndexOf('      break')
           if ($start -lt 0 -or $end -le $start -or $stop -le $end -or !$source.Contains('"-logfile", "-"')) {
-            throw 'GameCI Windows 启动段已变化，请核对预热脚本。'
+            throw 'GameCI Windows 启动段已变化，请核对 Windows 启动脚本。'
           }
           $hook = Get-Content -LiteralPath tools/UnityCI/windows-warm-import.ps1 -Raw
           $patched = $source.Substring(0, $start) + $hook + "`n" + $source.Substring($end, $stop - $end).TrimEnd()
@@ -584,7 +585,7 @@ jobs:
           # 向 GameCI 提供该 Android 私钥的签名口令。
           androidKeyaliasPass: ${{ inputs.platform == 'android' && !inputs.import_only && secrets.REVGAME_ANDROID_KEY_PASS || '' }}
 
-      # Windows 始终使用调整过授权等待的本地 Action，只有预热才替换启动段。
+      # Windows 共用带授权等待和脚本元数据复核的本地 Action。
       - name: ${{ inputs.import_only && '验证 Windows Unity 导入并预热缓存' || '激活 Windows 个人版并使用现有 AB 构建 Player' }}
         if: inputs.platform == 'windows' && steps.warm-cache.outputs.skip != 'true'
         uses: ./.gameci-unity-builder

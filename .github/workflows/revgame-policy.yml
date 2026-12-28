@@ -127,8 +127,7 @@ jobs:
         # 运行 UnityCI 中发布和验包相关测试，覆盖出包前置工具。
         run: python -B -m unittest discover -s tools/UnityCI -p 'test_release*.py'
       # 用模拟编辑器日志验证预热重试次数与真实退出码，不启动 Unity。
-      - name: 检查 Windows 包源临时故障恢复
-        if: github.event_name == 'workflow_dispatch' && inputs.target == 'full'
+      - name: 检查 Windows 构建的脚本漏导入恢复与真实错误传播
         shell: pwsh
         run: ./tools/UnityCI/test-windows-warm-import.ps1
       # 验证 Pages 版生成器的试玩及隔离入口契约。
