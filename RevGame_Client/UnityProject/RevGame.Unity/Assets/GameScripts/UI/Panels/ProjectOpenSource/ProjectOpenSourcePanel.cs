@@ -120,7 +120,8 @@ namespace RevGame.UI
             _coverMaterial = new Material(_cover.material);
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
-            _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("Navigation/btnClose").GetComponent<Button>(), CloseSelf);
+            // 项目书没有照片定位依赖，整幅书景可随屏幕拉伸，正文和导航仍使用安全设计框。
+            _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("Navigation/btnClose").GetComponent<Button>(), CloseSelf, stretchArtwork: true);
             // 从配置中间附近的标点分栏，保留原文；两栏共用同一滚动内容，长文仍可阅读。
             string message = configuration.AuthorMessage ?? "";
             int cut = message.Length / 2;

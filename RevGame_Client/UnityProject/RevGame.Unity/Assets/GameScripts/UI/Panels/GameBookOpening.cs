@@ -92,7 +92,7 @@ namespace RevGame.UI
         internal bool Folded { get; private set; }
 
         /// <summary>贴着原纸面的安全区装配绘制层。叶片位于阅读内容之上、原封面之下。</summary>
-        internal GameBookOpening(RawImage paper, RawImage cover, CanvasGroup title, Button close, Action exit)
+        internal GameBookOpening(RawImage paper, RawImage cover, CanvasGroup title, Button close, Action exit, bool stretchArtwork = false)
         {
             _cover = cover;
             _title = title;
@@ -134,8 +134,7 @@ namespace RevGame.UI
             rect.sizeDelta = reference.sizeDelta;
             rect.anchoredPosition3D = reference.anchoredPosition3D;
             rect.SetSiblingIndex(cover.transform.GetSiblingIndex());
-            // 封面和纸面已烘焙山景。让开合时露出的原背景也留在同一安全框内，
-            // 仅将纯色衬底铺满屏幕，避免宽屏两侧再次出现缩放不同的山景。
+            // 衬底放在最下层，用于透明区域和过场。开源书的四层画面必须一起延伸，避免侧边露出第二幅山景。
             var matte = new GameObject("BookMatte", typeof(RectTransform), typeof(Image));
             matte.layer = parent.gameObject.layer;
             _matte = matte.transform;
@@ -144,7 +143,16 @@ namespace RevGame.UI
             var fill = matte.GetComponent<Image>();
             fill.color = new Color32(19, 59, 55, 255);
             fill.raycastTarget = _backdrop.GetComponent<RawImage>().raycastTarget;
-            GameMobileLayout.EnableSafePanel(parent, matte.name);
+            if (stretchArtwork)
+            {
+                // 只对底色应用常规背景策略。书景节点仅反算整屏锚点，保留完整 UV，翻页网格和手势共用纸面边界。
+                GameMobileLayout.EnableFramedPanel(parent, new[] { matte.name }, _backdrop.name, paper.name, cover.name, surface.name);
+            }
+            else
+            {
+                // 回忆书的相片与纸面有固定对位，继续使用原来的安全框。
+                GameMobileLayout.EnableSafePanel(parent, matte.name);
+            }
             _leaves.Bind(paper.texture);
 
             _cover.material.SetFloat(Tilt, 0f);
