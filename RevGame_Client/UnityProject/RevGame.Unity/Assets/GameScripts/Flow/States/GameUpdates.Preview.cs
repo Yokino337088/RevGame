@@ -31,11 +31,8 @@ namespace RevGame.Flow
             }
             // Host 和端口经过规范化，框架随后还会限制地址所属网段并核对所有文件同源。
             string index = $"http://{address}:{port}/{_baseline.platform}/updates/preview/latest.json";
-            ++OperationId;
-            Busy = true;
-            _cancel = false;
-            _plan = null;
-            _lastPercent = -1;
+            StartRequest("preview");
+            DropPlan();
             _message = "正在检查签名预览版本…";
             PreviewAsync(index).Forget();
             Changed?.Invoke();
@@ -53,6 +50,7 @@ namespace RevGame.Flow
                 var update = await _delivery.CheckPreviewAsync(index, Stop);
                 if (!update.Available)
                 {
+                    _outcome = "current";
                     _message = "局域网和当前规则内容相同。";
                     return;
                 }
@@ -60,14 +58,17 @@ namespace RevGame.Flow
                 await _delivery.ActivatePreviewAsync(Safe);
                 LiveTrial = true;
                 _installed = _delivery.Current;
+                _outcome = "trial";
                 _message = "预览已启用。重新打开界面或新开一局查看效果，确认预览后保留，未确认退出将回退。";
             }
             catch (OperationCanceledException)
             {
+                _outcome = Pending ? "pending" : "cancelled";
                 _message = Pending ? "预览已下载，未切换。可取消待更新或重启试用。" : "已取消本次预览。";
             }
             catch (Exception error)
             {
+                _outcome = "failed";
                 _message = Explain(error);
                 RevLog.Warn(error.Message, "RevPatch");
             }

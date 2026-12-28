@@ -131,7 +131,7 @@ namespace RevGame.UI
             }
             SelectDownloads(false);
             _packHint = Label(_downloadPage, "第一章已内置，备战时预取下一章", -284, -342, 454, 46, 24, DarkInk, TextAnchor.MiddleLeft);
-            _managePacks = Pick(_downloadPage, "managePacks", "资源管理", 130, -342, 210, 64, () => GameDownloads.Manage());
+            _managePacks = Pick(_downloadPage, "managePacks", "资源管理", 130, -342, 210, 64, OpenPackManager);
             _allPacks = Pick(_downloadPage, "allPacks", "全部下载", 386, -342, 244, 64, () => StartPack(Packs.Length));
             _allPacks.Configure(Ink.Gold);
             _allPacks.GetComponentInChildren<Text>().rectTransform.anchoredPosition = new Vector2(21, 0);

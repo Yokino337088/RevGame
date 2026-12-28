@@ -7,67 +7,74 @@ using Ink = RevGame.UI.SettingsInk.Style;
 
 namespace RevGame.UI
 {
-    /// <summary>大厅设置的第三个资源分页，沿用设置卡片原有的字体、按钮、描边和布局坐标。</summary>
+    /// <summary>大厅设置的版本页。沿用设置卡片的字体、美术和安全区，完整包和精简包使用同一个更新会话。</summary>
     public abstract partial class AudioSettingsPart
     {
-        /// <summary>仅在打开期间订阅流程拥有的更新会话，关闭不销毁已验证的方案。</summary>
+        /// <summary>仅在窗口打开期间订阅游戏流程，关闭时归还事件并取消本页发起的任务。</summary>
         private GameUpdates _updates;
-        /// <summary>版本与历史共用这一页，完整包无需显示玩法下载列表。</summary>
+        /// <summary>本页发起的操作编号，离场时不能取消后来由 GM 发起的另一轮任务。</summary>
+        private int _ownedOperation = -1;
+        /// <summary>同一次传输只在开始和结束时重排按钮，百分比变化不重新计算整页资源状态。</summary>
+        private int _progressOperation = -1;
+        /// <summary>版本与历史共用这个资源分页，完整包无需创建玩法列表。</summary>
         private RectTransform _updatePage;
-        /// <summary>资源分页选择器，新版完整包只有一个版本入口。</summary>
+        /// <summary>版本信息和缓存统计共用的三行正文，翻阅明细时隐藏。</summary>
+        private RectTransform _updateBody;
+        /// <summary>资源分页中的版本选择按钮。</summary>
         private SettingsInk _updateTab;
         /// <summary>精简包玩法与章节共用的页尾提示，版本页不显示。</summary>
         private Text _packHint;
-        /// <summary>安装包版本与宿主摘要。</summary>
+        /// <summary>版本和维护复用这三个标题，顺序与下方三个取值一致。</summary>
+        private readonly Text[] _versionTitles = new Text[3];
+        /// <summary>安装包身份，维护时显示资源缓存的磁盘占用。</summary>
         private Text _clientVersion;
-        /// <summary>当前和远端规则版本，只有发生变化才显示箭头。</summary>
+        /// <summary>当前和远端规则版本，维护时显示包含在缓存中的断点。</summary>
         private Text _logicVersion;
-        /// <summary>当前和远端资源版本。</summary>
+        /// <summary>当前和远端资源版本，维护时显示可回收的历史缓存。</summary>
         private Text _resourceVersion;
-        /// <summary>显示签名更新说明、失败原因或版本历史。</summary>
+        /// <summary>展示状态摘要，不解释变更说明中的富文本标记。</summary>
         private Text _updateNote;
-        /// <summary>显示两类文件的缺失量或记录页码。</summary>
+        /// <summary>稳定的两行预算，分开显示核心、已装玩法、逻辑和总量。</summary>
         private Text _updateSize;
-        /// <summary>检查、下载、取消由同一主按钮按实际状态切换。</summary>
+        /// <summary>版本与资源维护互相切换，点击后才读取本地缓存统计。</summary>
+        private SettingsInk _maintenanceAction;
+        /// <summary>当前是否在资源维护页面，进入明细时保留原来的返回位置。</summary>
+        private bool _maintaining;
+        /// <summary>版本页检查或下载，维护页修复，读取期间返回，任务执行中可取消。</summary>
         private SettingsInk _updateAction;
-        /// <summary>进入与退出更新记录。</summary>
+        /// <summary>版本页查看记录，已有修复方案时重新核验，阅读页回到第一页。</summary>
         private SettingsInk _historyAction;
-        /// <summary>普通模式回退，记录模式显示上一页。</summary>
+        /// <summary>版本页回退，维护页重新统计，阅读页翻到上一页。</summary>
         private SettingsInk _rollbackAction;
-        /// <summary>普通模式恢复内置，记录模式显示下一页。</summary>
+        /// <summary>版本页恢复内置，维护页清理历史，阅读页翻到下一页。</summary>
         private SettingsInk _restoreAction;
-        /// <summary>历史记录每次展示三行，负数表示在查看当前更新。</summary>
-        private int _historyIndex = -1;
-        /// <summary>整份更新说明和历史记录都按三行一页显示，避免长说明在小屏上被截断。</summary>
-        private string[] _readingLines = Array.Empty<string>();
-        /// <summary>当前翻阅的是说明还是历史。</summary>
-        private bool _readingNotes;
-        /// <summary>操作序号变化时丢弃旧说明，避免读着旧版本却确认新版本。</summary>
-        private int _readingRequest;
-        /// <summary>查看完整更新说明的入口，不与玩法列表总量同时出现。</summary>
+        /// <summary>查看本次更新或修复的完整包名和实际缺口。</summary>
         private SettingsInk _detailAction;
-        /// <summary>可重新获取版本，避免长时间停留后只能下载陈旧的方案。</summary>
+        /// <summary>重新获取远端计划，精简包维护时用来卸下可选文件。</summary>
         private SettingsInk _checkAgain;
-        /// <summary>本页主动打开的二次确认。离场时撤销，防止问题框在下一页提交旧操作。</summary>
+        /// <summary>本页主动打开的二次确认。离场时撤销，防止关闭窗口后再提交旧操作。</summary>
         private GameConfirmation _updatePrompt;
 
-        /// <summary>创建卡片时只布置静态控件。完整包直接进入版本页，精简包仍默认保留玩法资源。</summary>
+        /// <summary>只装配本地控件。完整包直接进入版本页，精简包仍默认保留玩法资源。</summary>
         private void BuildUpdates(bool packs)
         {
             _updateTab = Pick(_downloadPage, "versionTab", "版本更新", packs ? 10 : -414, 223, 192, 54, ShowUpdates);
             _updatePage = Node(_downloadPage, "updatePanel", 0, 0, 1080, 790);
-            _checkAgain = Pick(_updatePage, "recheck", "重新检查", 207, 223, 162, 54, () => _updates.Check());
-            _detailAction = Pick(_updatePage, "updateNotes", "查看说明", 409, 223, 190, 54, () => ReadVersionText(true));
-            _clientVersion = VersionRow("客户端", 150);
-            _logicVersion = VersionRow("游戏逻辑", 65);
-            _resourceVersion = VersionRow("游戏资源", -20);
-            Draw(_updatePage, Ink.Paper, 0, -172, 1038, 198);
-            _updateNote = Label(_updatePage, "", 0, -145, 954, 120, 24, DarkInk, TextAnchor.MiddleLeft);
+            _checkAgain = Pick(_updatePage, "recheck", "重新检查", 207, 223, 162, 54, RecheckVersion);
+            _detailAction = Pick(_updatePage, "updateNotes", "更新明细", 409, 223, 190, 54, ReadUpdateDetails);
+            _updateBody = Node(_updatePage, "versionBody", 0, 0, 1080, 790);
+            _clientVersion = VersionRow(0, 150);
+            _logicVersion = VersionRow(1, 65);
+            _resourceVersion = VersionRow(2, -20);
+            _maintenanceAction = Pick(_updateBody, "resourceTools", "资源维护", 397, 150, 192, 52, ToggleMaintenance);
+            Draw(_updateBody, Ink.Paper, 0, -172, 1038, 198);
+            _updateNote = Label(_updateBody, "", 0, -130, 954, 92, 23, DarkInk, TextAnchor.MiddleLeft);
             _updateNote.supportRichText = false;
             _updateNote.horizontalOverflow = HorizontalWrapMode.Wrap;
             _updateNote.verticalOverflow = VerticalWrapMode.Truncate;
-            _updateSize = Label(_updatePage, "", 0, -232, 964, 46, 23, JadeInk, TextAnchor.MiddleRight);
-            _historyAction = Pick(_updatePage, "versionHistory", "更新记录", -393, -342, 224, 64, ToggleHistory);
+            _updateSize = Label(_updateBody, "", 0, -222, 954, 74, 23, JadeInk, TextAnchor.MiddleRight);
+            _updateSize.supportRichText = false;
+            _historyAction = Pick(_updatePage, "versionHistory", "更新记录", -393, -342, 224, 64, OpenVersionHistory);
             _rollbackAction = Pick(_updatePage, "rollback", "回退版本", -145, -342, 224, 64, RollbackVersion);
             _restoreAction = Pick(_updatePage, "restoreBuiltin", "恢复内置", 103, -342, 224, 64, RestoreVersion);
             _updateAction = Pick(_updatePage, "checkVersion", "检查更新", 374, -342, 262, 64, UpdateVersion);
@@ -75,36 +82,65 @@ namespace RevGame.UI
             SetUpdatesVisible(!packs);
         }
 
-        /// <summary>版本行左侧名称保持对齐，右侧展示实际摘要，未查询时不伪造远端版本。</summary>
-        private Text VersionRow(string title, float y)
+        /// <summary>首行给资源维护按钮留位，版本过长时只缩小文字，不能覆盖标题或按钮。</summary>
+        private Text VersionRow(int index, float y)
         {
-            Draw(_updatePage, Ink.Paper, 0, y, 1038, 74);
-            Label(_updatePage, title, -287, y, 370, 54, 28, DarkInk, TextAnchor.MiddleLeft);
-            return Label(_updatePage, "", 166, y, 610, 54, 25, JadeInk, TextAnchor.MiddleRight);
+            Draw(_updateBody, Ink.Paper, 0, y, 1038, 74);
+            _versionTitles[index] = Label(_updateBody, "", -335, y, 274, 54, 27, DarkInk, TextAnchor.MiddleLeft);
+            var value = Label(_updateBody, "", index == 0 ? 47 : 144, y, index == 0 ? 454 : 654, 54, 25, JadeInk, TextAnchor.MiddleRight);
+            value.supportRichText = false;
+            value.resizeTextForBestFit = true;
+            value.resizeTextMinSize = 19;
+            value.resizeTextMaxSize = 25;
+            return value;
         }
 
-        /// <summary>打开设置后按当前宿主重新订阅，避免同一面板池化后持有过期流程。</summary>
+        /// <summary>绑定当前宿主。每次重开回到版本信息，不用旧窗口的页码和确认对象。</summary>
         private void BindUpdates()
         {
             _updates = RevServices.GetRequired<GameFlow>().Updates;
-            _updates.Changed += RefreshDownloads;
-            _historyIndex = -1;
+            _updates.Changed += RefreshVersionNotice;
+            _ownedOperation = -1;
+            _progressOperation = -1;
+            _maintaining = false;
+            CloseVersionReader();
         }
 
-        /// <summary>关闭设置先解绑通知再停止网络。已完成的待启用版本不会因面板关闭而删除。</summary>
+        /// <summary>离场先撤销提问和订阅，再按请求编号取消自己的工作。待启用的完整版本由流程保留。</summary>
         private void UnbindUpdates()
         {
             _updatePrompt?.Dispose();
             _updatePrompt = null;
+            CloseVersionReader();
             if (_updates != null)
             {
-                _updates.Changed -= RefreshDownloads;
-                if (_updates.Busy)
+                _updates.Changed -= RefreshVersionNotice;
+                if (_ownedOperation == _updates.OperationId && _updates.Busy)
                 {
                     _updates.Cancel();
                 }
                 _updates = null;
             }
+            _ownedOperation = -1;
+        }
+
+        /// <summary>连续进度回调只修改当前可见的提示，防止重复遍历其他玩法文件或深拷贝目录。</summary>
+        private void RefreshVersionNotice()
+        {
+            if (_updates == null || _downloadPage == null || !_downloadPage.gameObject.activeSelf)
+            {
+                return;
+            }
+            if (_updates.Busy && !_updates.Finishing && _progressOperation == _updates.OperationId)
+            {
+                if (_updatePage.gameObject.activeSelf)
+                {
+                    _updateNote.text = _updates.Maintaining ? _updates.MaintenanceNote : _updates.Message;
+                }
+                return;
+            }
+            _progressOperation = _updates.Busy ? _updates.OperationId : -1;
+            RefreshDownloads();
         }
 
         /// <summary>版本页不遮盖玩法列表。切回列表时原按钮恢复，下载状态由原逻辑重新绘制。</summary>
@@ -129,19 +165,70 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>玩法包尚在写入时不能抢占文件。用户仍可在对应行取消下载。</summary>
+        /// <summary>只在页面还持有流程时提交，记录本页实际发起的任务编号，拒绝的请求不能接管其他任务。</summary>
+        private void SubmitVersionAction(Action<GameUpdates> action)
+        {
+            var owner = _updates;
+            if (owner == null || !IsOpened)
+            {
+                return;
+            }
+            int previous = owner.OperationId;
+            action(owner);
+            if (owner.OperationId != previous)
+            {
+                _ownedOperation = owner.OperationId;
+            }
+        }
+
+        /// <summary>精简包的资源管理与版本页共用维护入口。编辑器保留原有的分包预览操作。</summary>
+        private void OpenPackManager()
+        {
+            if (Application.isEditor || _updates?.Enabled != true)
+            {
+                GameDownloads.Manage();
+                return;
+            }
+            if (_downloadIndex < 0 && !_updates.Busy)
+            {
+                ShowUpdates();
+                ToggleMaintenance();
+            }
+        }
+
+        /// <summary>正在下载玩法资源时保留对应行上的取消入口，不能切到版本操作。</summary>
         private void ShowUpdates()
         {
-            if (_downloadIndex >= 0)
+            if (_downloadIndex >= 0 || _updates == null || _updates.Busy)
             {
                 return;
             }
             SetUpdatesVisible(true);
-            _historyIndex = -1;
+            _maintaining = false;
+            CloseVersionReader();
             RefreshDownloads();
         }
 
-        /// <summary>按钮文字和可点击性始终从同一个本地状态绘制。</summary>
+        /// <summary>打开维护页只统计本机文件，不自动修复或下载。回到版本页时保留尚未消费的合法更新计划。</summary>
+        private void ToggleMaintenance()
+        {
+            if (_updates == null || _updates.Busy)
+            {
+                return;
+            }
+            if (_maintaining)
+            {
+                _maintaining = false;
+            }
+            else if (_updates.CanInspectCache)
+            {
+                _maintaining = true;
+                SubmitVersionAction(updates => updates.InspectCache());
+            }
+            RefreshUpdatePage();
+        }
+
+        /// <summary>按钮文字和可点击性从同一状态绘制，不根据最后一次点击猜测操作结果。</summary>
         private static void VersionButton(SettingsInk button, string title, bool enabled)
         {
             button.GetComponentInChildren<Text>(true).text = title;
@@ -155,9 +242,6 @@ namespace RevGame.UI
             {
                 return;
             }
-            _clientVersion.text = _updates.Host;
-            _logicVersion.text = _updates.Logic;
-            _resourceVersion.text = _updates.Resources;
             if (_modes != null)
             {
                 _modes.GetComponent<Button>().interactable = !_updates.Busy;
@@ -165,27 +249,46 @@ namespace RevGame.UI
             }
             if (_readingRequest != _updates.OperationId)
             {
-                _historyIndex = -1;
+                CloseVersionReader();
             }
-            bool history = _historyIndex >= 0;
-            _checkAgain.gameObject.SetActive(!history && _updates.CanDownload);
-            _detailAction.gameObject.SetActive(!history && !_updates.Busy && _updates.Message.Length > 0);
-            VersionButton(_historyAction, history ? "返回版本" : "更新记录", !_updates.Busy);
-            if (history)
+            if (_updates.Busy)
             {
-                var lines = _readingLines;
-                int pages = Math.Max(1, (lines.Length + 2) / 3);
-                _historyIndex = Mathf.Clamp(_historyIndex, 0, pages - 1);
-                int start = _historyIndex * 3;
-                _updateNote.text = string.Join("\n", lines, start, Math.Min(3, lines.Length - start));
-                _updateSize.text = (_readingNotes ? "更新说明" : "更新记录") + $"    {_historyIndex + 1} / {pages}";
-                VersionButton(_rollbackAction, "上一页", _historyIndex > 0);
-                VersionButton(_restoreAction, "下一页", _historyIndex + 1 < pages);
-                VersionButton(_updateAction, "返回", true);
-                return;
+                _maintaining = _updates.Maintaining;
             }
+            bool reading = _readingPage >= 0;
+            _updateBody.gameObject.SetActive(!reading);
+            _checkAgain.gameObject.SetActive(!reading && !_updates.Busy &&
+                (_maintaining ? RevBundleGroups.Enabled : _updates.CanDownload));
+            _detailAction.gameObject.SetActive(!reading && !_updates.Busy);
+            if (reading)
+            {
+                RefreshVersionReader();
+            }
+            else if (_maintaining)
+            {
+                RefreshMaintenance();
+            }
+            else
+            {
+                RefreshVersionOverview();
+            }
+        }
+
+        /// <summary>显示签名计划的实际大小。只要有内容变更，零字节候选也必须给出明确的启用按钮。</summary>
+        private void RefreshVersionOverview()
+        {
+            _versionTitles[0].text = "客户端";
+            _versionTitles[1].text = "游戏逻辑";
+            _versionTitles[2].text = "游戏资源";
+            _clientVersion.text = _updates.Host;
+            _logicVersion.text = _updates.Logic;
+            _resourceVersion.text = _updates.Resources;
             _updateNote.text = _updates.Message;
             _updateSize.text = _updates.Sizes;
+            VersionButton(_maintenanceAction, "资源维护", _updates.CanInspectCache);
+            VersionButton(_historyAction, "更新记录", !_updates.Busy);
+            VersionButton(_detailAction, _updates.HasChanges ? "更新明细" : "查看说明", true);
+            VersionButton(_checkAgain, "重新检查", _updates.CanDownload);
             VersionButton(_rollbackAction, "回退版本", _updates.CanRollback);
             VersionButton(_restoreAction, "恢复内置", _updates.CanRestore);
             string title = _updates.Busy ? "取消" : _updates.LiveTrial ? "确认预览" : _updates.Pending ? "取消待更新" :
@@ -193,45 +296,28 @@ namespace RevGame.UI
             VersionButton(_updateAction, title, _updates.Enabled);
         }
 
-        /// <summary>在同一张卡片展示本地更新历史，没有网络费用。</summary>
-        private void ToggleHistory()
+        /// <summary>断点已经计入缓存总计，不把它加到可清理大小里。维护阶段仍使用原主按钮停止操作。</summary>
+        private void RefreshMaintenance()
         {
-            if (_historyIndex < 0)
-            {
-                ReadVersionText(false);
-                return;
-            }
-            _historyIndex = -1;
-            _readingLines = Array.Empty<string>();
-            RefreshUpdatePage();
+            _versionTitles[0].text = "资源缓存";
+            _versionTitles[1].text = "其中断点";
+            _versionTitles[2].text = "可清理历史";
+            _clientVersion.text = _updates.CacheSize;
+            _logicVersion.text = _updates.PartialSize;
+            _resourceVersion.text = _updates.ReclaimableSize;
+            _updateNote.text = _updates.MaintenanceNote;
+            _updateSize.text = _updates.RepairSizes;
+            VersionButton(_maintenanceAction, "返回版本", !_updates.Busy);
+            VersionButton(_historyAction, _updates.CanRepair ? "重新核验" : "更新记录", !_updates.Busy);
+            VersionButton(_detailAction, _updates.HasRepairPlan ? "修复明细" : "查看说明", true);
+            VersionButton(_checkAgain, "清理可选", _updates.CanClear);
+            VersionButton(_rollbackAction, "重新统计", _updates.CanInspectCache);
+            VersionButton(_restoreAction, "清理历史", _updates.CanTrim);
+            string title = _updates.Finishing ? "收尾中" : _updates.Busy ? "取消" : _updates.CanRepair ? "确认修复" : "检查修复";
+            VersionButton(_updateAction, title, !_updates.Finishing && (_updates.Busy || _updates.CanMaintain));
         }
 
-        /// <summary>先按换行、再按完整文字元素切段，中文和组合字符不会在翻页时从中间断开。</summary>
-        private void ReadVersionText(bool notes)
-        {
-            if (_updates == null || _updates.Busy)
-            {
-                return;
-            }
-            _readingNotes = notes;
-            _readingRequest = _updates.OperationId;
-            string text = notes ? _updates.Message : _updates.History;
-            var rows = new System.Collections.Generic.List<string>();
-            foreach (var line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                int[] starts = System.Globalization.StringInfo.ParseCombiningCharacters(line);
-                for (int index = 0; index < starts.Length; index += 32)
-                {
-                    int end = index + 32 < starts.Length ? starts[index + 32] : line.Length;
-                    rows.Add(line.Substring(starts[index], end - starts[index]));
-                }
-            }
-            _readingLines = rows.ToArray();
-            _historyIndex = 0;
-            RefreshUpdatePage();
-        }
-
-        /// <summary>危险操作绑定到提问时的会话，迟到的选择不能带到下次开窗。</summary>
+        /// <summary>窗口和操作序号必须都相同，才能按玩家刚刚看到的版本与下载量提交。</summary>
         private void ConfirmVersion(string title, string body, Action<GameUpdates> submit)
         {
             var current = _updates;
@@ -242,52 +328,106 @@ namespace RevGame.UI
             int request = current.OperationId;
             _updatePrompt = new GameConfirmation(title, body, "确定", "取消", () =>
             {
-                if (this != null && IsOpened && ReferenceEquals(current, _updates))
+                if (this == null || !IsOpened || !ReferenceEquals(current, _updates))
                 {
-                    if (current.OperationId != request)
-                    {
-                        new GameConfirmation("版本已变化", "刚才的操作没有执行，请重新核对当前版本。", null, "关闭");
-                        return;
-                    }
-                    submit(current);
+                    return;
                 }
+                if (current.OperationId != request)
+                {
+                    new GameConfirmation("版本已变化", "刚才的操作没有执行，请重新核对当前版本。", null, "关闭");
+                    return;
+                }
+                SubmitVersionAction(submit);
             });
         }
 
-        /// <summary>记录页翻页，普通页提示回退范围，存档不随版本回滚。</summary>
+        /// <summary>版本页重新检查会替换原先的方案。维护页只在精简包上允许主动卸下可选内容。</summary>
+        private void RecheckVersion()
+        {
+            if (_maintaining)
+            {
+                ConfirmVersion("清理可选资源", "保留核心、回退版本和续传数据。\n下次进入相关玩法可能需要重新下载。", updates => updates.ClearOptional());
+                return;
+            }
+            SubmitVersionAction(updates => updates.Check());
+        }
+
+        /// <summary>阅读时回到第一页，已有修复计划时允许重新核验，其余时候查看历史。</summary>
+        private void OpenVersionHistory()
+        {
+            if (_readingPage >= 0)
+            {
+                _readingPage = 0;
+                RefreshUpdatePage();
+            }
+            else if (_maintaining && _updates.CanRepair)
+            {
+                SubmitVersionAction(updates => updates.CheckRepair());
+            }
+            else
+            {
+                OpenVersionReader("更新记录", _updates.History);
+            }
+        }
+
+        /// <summary>阅读时翻页，维护时重新统计资源，普通版本页明确回退范围并保留所有存档。</summary>
         private void RollbackVersion()
         {
-            if (_historyIndex >= 0)
+            if (_readingPage >= 0)
             {
-                _historyIndex = Math.Max(0, _historyIndex - 1);
+                _readingPage = Math.Max(0, _readingPage - 1);
                 RefreshUpdatePage();
-                return;
             }
-            ConfirmVersion("回退版本", "下次启动使用上一个可用版本，保留玩家存档。", updates => updates.Rollback());
+            else if (_maintaining)
+            {
+                SubmitVersionAction(updates => updates.InspectCache());
+            }
+            else
+            {
+                ConfirmVersion("回退版本", "下次启动使用上一个可用版本，保留玩家存档。", updates => updates.Rollback());
+            }
         }
 
-        /// <summary>恢复安装包内的原始逻辑与资源，不清除已下载的独立缓存。</summary>
+        /// <summary>清理历史只释放无人引用的旧包。恢复内置只切换版本，不删除独立缓存。</summary>
         private void RestoreVersion()
         {
-            if (_historyIndex >= 0)
+            if (_readingPage >= 0)
             {
-                ++_historyIndex;
+                ++_readingPage;
                 RefreshUpdatePage();
-                return;
             }
-            ConfirmVersion("恢复内置", "下次启动使用安装包内的版本，保留玩家存档。", updates => updates.RestoreBuiltin());
+            else if (_maintaining)
+            {
+                ConfirmVersion("清理历史缓存", $"预计可清理 {_updates.ReclaimableSize}。\n保留当前版、上个版本和续传数据。", updates => updates.ClearHistoryCache());
+            }
+            else
+            {
+                ConfirmVersion("恢复内置", "下次启动使用安装包内的版本，保留玩家存档。", updates => updates.RestoreBuiltin());
+            }
         }
 
-        /// <summary>先检查，再展示本机缺口，玩家明确选择后才下载。收尾期间只发取消信号。</summary>
+        /// <summary>检查修复仅读本机，玩家再次确认才补缺口。普通检查与更新同样需要两次独立提交。</summary>
         private void UpdateVersion()
         {
-            if (_historyIndex >= 0)
+            if (_readingPage >= 0)
             {
-                ToggleHistory();
+                CloseVersionReader();
+                RefreshUpdatePage();
             }
             else if (_updates.Busy)
             {
                 _updates.Cancel();
+            }
+            else if (_maintaining)
+            {
+                if (_updates.CanRepair)
+                {
+                    ConfirmVersion("修复当前资源", _updates.RepairSizes + "\n只下载当前版本缺少的资源。", updates => updates.RepairInstalled());
+                }
+                else
+                {
+                    SubmitVersionAction(updates => updates.CheckRepair());
+                }
             }
             else if (_updates.LiveTrial)
             {
@@ -303,7 +443,7 @@ namespace RevGame.UI
             }
             else
             {
-                _updates.Check();
+                SubmitVersionAction(updates => updates.Check());
             }
         }
     }

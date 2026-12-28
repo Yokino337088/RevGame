@@ -200,7 +200,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>管理只允许在空闲大厅执行，防止误删使用中的对局文件。</summary>
+        /// <summary>管理只允许在空闲大厅执行。原生精简包通过当前版本会话清理，编辑器继续使用独立预览目录。</summary>
         public static string Manage()
         {
             var flow = RevServices.GetRequired<GameFlow>();
@@ -214,10 +214,10 @@ namespace RevGame.UI
                 new GameConfirmation("资源管理", message, null, "关闭");
                 return message;
             }
-            // 接入联合版本后不再允许旧按钮单独提交一份资源目录。
-            // 新原生客户端即使基线读取失败，也不允许退回到只按资源清单提交的旧版更新通道。
+            // 原生客户端的“全部下载”要明确说明会补齐整个可选范围。只修复已装内容请走版本页的本机核验。
             bool joint = !Application.isEditor || flow.Updates.Enabled;
-            new GameConfirmation("资源管理", RevBundleGroups.Status(), joint ? "下载修复" : "下载与更新", "清理资源",
+            string explanation = joint ? "\n只检查已装内容，请使用版本更新中的资源维护。" : string.Empty;
+            new GameConfirmation("资源管理", RevBundleGroups.Status() + explanation, joint ? "全部下载" : "下载与更新", "清理资源",
                 () =>
                 {
                     if (joint)
@@ -231,13 +231,22 @@ namespace RevGame.UI
                 {
                     if (!flow.Updates.CanClear)
                     {
-                        new GameConfirmation("资源管理", "先取消待更新或恢复内置资源版本，再清理可选资源。", null, "关闭");
+                        new GameConfirmation("资源管理", "请先处理待更新或试用版本，再清理可选资源。", null, "关闭");
                         return;
                     }
-                    new GameConfirmation("清理可选资源", "下次进入相关玩法时需要重新下载。", "确认清理", "取消", () =>
+                    int operation = flow.Updates.OperationId;
+                    string clearText = joint ? "保留核心和回退版本，下次进入相关玩法可能需要重新下载。" : "下次进入相关玩法时需要重新下载。";
+                    new GameConfirmation("清理可选资源", clearText, "确认清理", "取消", () =>
                     {
-                        if (!_opening && flow.Updates.CanClear && flow.Screen == GameScreen.Home && !flow.IsTransitioning)
+                        if (!_opening && operation == flow.Updates.OperationId && flow.Updates.CanClear &&
+                            flow.Screen == GameScreen.Home && !flow.IsTransitioning)
                         {
+                            if (!Application.isEditor)
+                            {
+                                // 不能让旧版清空入口绕过活动版、回退版和续传文件的保护。
+                                flow.Updates.ClearOptional();
+                                return;
+                            }
                             try
                             {
                                 RevBundleGroups.Clear();

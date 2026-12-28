@@ -164,12 +164,59 @@ namespace Revolution
             return plan;
         }
 
+        /// <summary>
+        /// 玩家明确点击检查修复时才从磁盘重新读内容。普通启动、进玩法和检查更新继续复用下载收据。
+        /// 逐个流式读取已装对象，回到主线程轮询取消，不能在后台访问 Unity 界面。
+        /// </summary>
+        private static async RevTask InspectInstalledAsync(Func<bool> cancel)
+        {
+            var plan = _activeV2;
+            var checkedFiles = new Dictionary<string, long>(StringComparer.Ordinal);
+            foreach (var file in plan.files)
+            {
+                CheckCancel(cancel);
+                if (UsesBuiltin(file) || !Required(file, _updateFull, plan.Installed))
+                {
+                    continue;
+                }
+                if (checkedFiles.TryGetValue(file.sha256, out long ticks))
+                {
+                    file.verifiedTicks = ticks;
+                    continue;
+                }
+                // 即使长度和时间没有改变，显式修复也要发现内容错误。保留原文件，真正下载仍需确认。
+                string path = Local(file);
+                await RevOfflineBundles.DiskAsync(() =>
+                {
+                    var info = new FileInfo(path);
+                    long before = info.Exists ? info.LastWriteTimeUtc.Ticks : 0;
+                    if (before != 0 && Valid(path, file))
+                    {
+                        info.Refresh();
+                        if (info.Exists && info.Length == file.size && info.LastWriteTimeUtc.Ticks == before)
+                        {
+                            RememberVerified(path, file, before);
+                            return;
+                        }
+                    }
+                    file.verifiedTicks = 0;
+                    // 必须先使旧收据失效，否则确认时重新报价可能再次接受同长度、同时间的坏包。
+                    if (File.Exists(path + ".verified"))
+                    {
+                        File.Delete(path + ".verified");
+                    }
+                });
+                checkedFiles.Add(file.sha256, file.verifiedTicks);
+            }
+        }
+
         /// <summary>只做本机检查，缺损的可写覆盖文件才会列入修复计划。未变的安装包本体受原平台保护。</summary>
         public static async RevTask<RevBundleUpdatePlan> PlanRepairAsync(Func<bool> cancel)
         {
             BeginCatalogOperation();
             try
             {
+                await InspectInstalledAsync(cancel);
                 var plan = await BuildRepairPlanAsync(cancel);
                 return plan.Describe();
             }

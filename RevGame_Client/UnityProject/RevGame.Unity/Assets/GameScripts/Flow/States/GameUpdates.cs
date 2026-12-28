@@ -40,29 +40,42 @@ namespace RevGame.Flow
 
         /// <summary>有完整内置身份和公钥才可以联网。未接入的普通编辑器仍可使用独立分包预览。</summary>
         public bool Enabled => _delivery != null;
-        /// <summary>从接单到 finally 释放保持独占，禁止把本次网络请求带入一场战斗。</summary>
-        public bool Busy { get; private set; }
+        /// <summary>从接单到 finally 释放保持独占，禁止把网络请求或缓存清理带入一场战斗。</summary>
+        public bool Busy
+        {
+            get;
+            private set;
+        }
         /// <summary>每次重新检查、下载或安排版本操作都改变序号，用来拒绝旧弹窗确认新方案。</summary>
-        public int OperationId { get; private set; }
+        public int OperationId
+        {
+            get;
+            private set;
+        }
         /// <summary>只有本机签发并在安全点主动启用的即时预览需要玩家确认，不随第一次返回大厅自动保留。</summary>
-        public bool LiveTrial { get; private set; }
+        public bool LiveTrial
+        {
+            get;
+            private set;
+        }
         /// <summary>有整版等待重启，玩家仍可取消这次更新。</summary>
         public bool Pending => _delivery?.Pending == true;
         /// <summary>只有上一个版本仍有有效引用时才提供回退按钮。</summary>
-        public bool CanRollback => _delivery?.CanRollback == true;
+        public bool CanRollback => !Busy && _delivery?.CanRollback == true;
         /// <summary>是否可以恢复到 APK 或 Windows 程序内置的代码与资源。</summary>
         public bool CanRestore => Enabled && !_delivery.IsBuiltin && !Busy && !Pending && !_delivery.IsTrial;
         /// <summary>是否持有可下载的检查结果，包括无需网络传输、只需切换版本的情况。</summary>
-        public bool CanDownload => _plan?.Available == true && !Pending && !Busy;
-        /// <summary>已经切换到外部资源版本时，普通清理不能将路由意外改回出厂版。</summary>
-        public bool CanClear => !Busy && !Pending && (!Enabled || _installed.resourceVersion == _baseline.resourceVersion);
+        public bool CanDownload => _plan?.Available == true && CanMaintain;
+        /// <summary>只有精简包能卸下可选内容。联合目录必须由持有回退记录的更新会话负责清理。</summary>
+        public bool CanClear => RevBundleGroups.Enabled && !Busy && !Pending &&
+            (Application.isEditor || _delivery?.IsTrial == false);
         /// <summary>仅提供纯文本，不让远端说明成为 Unity 富文本标签。</summary>
         public string Message => Plain(_message);
         /// <summary>保留最近的本机提交记录，供设置页查看更新与自动恢复原因。</summary>
         public string History => string.IsNullOrEmpty(_delivery?.History) ? "暂无更新记录。" : Plain(_delivery.History);
-        /// <summary>检查结果的逻辑、资源、合计缺失量；没有真正下载时也能预先了解用量。</summary>
+        /// <summary>四项都来自这次已验签的计划。核心与已安装玩法分开，未安装组不会计入下载量。</summary>
         public string Sizes => _plan == null || !_plan.Available ? string.Empty :
-            $"逻辑 {Bytes(_plan.CodeBytes)}    资源 {Bytes(_plan.ResourceBytes)}    共 {Bytes(_plan.TotalBytes)}";
+            Breakdown(_plan.CoreBytes, _plan.InstalledBytes, _plan.CodeBytes, _plan.TotalBytes);
         /// <summary>实际客户端版本和宿主短摘要。后者能区分产品版本没有提升但接口不再兼容的包。</summary>
         public string Host => Enabled ? Application.version + "  ·  " + Short(_baseline.host) + "  ·  " +
             (_baseline.channel == "preview" ? "测试版" : "正式版") : Application.version + "  ·  内置";
@@ -150,11 +163,15 @@ namespace RevGame.Flow
             try
             {
                 _installed = _delivery.Current;
+                _maintenance = ResourceWork.None;
+                _job = _delivery.IsPreviewTrial ? "preview-confirm" : "confirm";
                 _delivery.ConfirmReady();
+                _outcome = "completed";
                 _message = "已启用新版本。";
             }
             catch (Exception error)
             {
+                _outcome = "failed";
                 _message = "无法保存版本确认，下次启动将恢复上个版本。";
                 RevLog.Warn(error.Message, "RevPatch");
             }
@@ -213,13 +230,14 @@ namespace RevGame.Flow
             {
                 return "请先检查更新并核对下载量。";
             }
-            ++OperationId;
-            Busy = true;
-            _cancel = false;
-            _lastPercent = -1;
+            StartRequest(download ? "download" : "check");
             if (!download)
             {
-                _plan = null;
+                DropPlan();
+            }
+            else
+            {
+                ForgetCacheStats();
             }
             _message = download ? "正在准备下载…" : "正在检查游戏逻辑和资源…";
             ExecuteAsync(download).Forget();
@@ -236,6 +254,7 @@ namespace RevGame.Flow
                 if (download)
                 {
                     await _delivery.DownloadAsync(_plan, Progress, Stop);
+                    _outcome = "pending";
                     _message = "更新就绪，请退出并重新打开游戏。";
                 }
                 else
@@ -247,16 +266,19 @@ namespace RevGame.Flow
                     }
                     _target = plan.Target;
                     _plan = plan;
-                    _message = plan.Available ? $"发现更新，{plan.ChangedMethods} 条逻辑有变化。{_target.notes}" : "已是最新版本。";
+                    _outcome = plan.Available ? "available" : "current";
+                    _message = plan.Available ? UpdateSummary() : "已是最新版本。";
                 }
             }
             catch (OperationCanceledException)
             {
-                _message = "已取消，已完成的文件和有效断点会保留。";
+                _outcome = "cancelled";
+                _message = download ? "下载已取消，已完成的文件和有效断点会保留。" : "已取消检查，当前版本没有改变。";
             }
             catch (Exception error)
             {
-                _plan = null;
+                DropPlan();
+                _outcome = "failed";
                 _message = Explain(error);
                 RevLog.Warn(error.Message, "RevPatch");
             }
@@ -273,23 +295,24 @@ namespace RevGame.Flow
         /// <summary>进度数字只反映文件传输，确认整版可用前不显示更新成功。</summary>
         private void Progress(long done, long total)
         {
-            int percent = total <= 0 ? 100 : (int)Math.Min(100L, 100L * done / total);
+            int percent = total <= 0 ? 100 : Mathf.Clamp((int)(100d * done / total), 0, 100);
             if (_disposed || _cancel || percent == _lastPercent)
             {
                 return;
             }
             _lastPercent = percent;
-            _message = percent == 100 ? "正在验证本次更新…" : $"正在下载  {percent}%    {Bytes(done)} / {Bytes(total)}";
+            string text = percent == 100 ? "正在核对文件，请稍候…" : $"正在下载  {percent}%    {Bytes(done)} / {Bytes(total)}";
+            SetProgressMessage(text);
             Changed?.Invoke();
         }
 
         /// <summary>取消正在进行的任务，不删除已下载内容，也不撤销已提交的历史版本。</summary>
         public string Cancel()
         {
-            if (Busy)
+            if (Busy && !_finishing)
             {
                 _cancel = true;
-                _message = "正在停止下载…";
+                SetProgressMessage("正在停止，请等待本次操作结束…");
                 Changed?.Invoke();
             }
             return Status();
@@ -298,23 +321,23 @@ namespace RevGame.Flow
         /// <summary>撤销尚未重启的版本，当前游戏仍使用已确认的版本。</summary>
         public string CancelPending()
         {
-            return Schedule(() => _delivery.CancelPending(), "已取消待启用版本。");
+            return Schedule("discard", () => _delivery.CancelPending(), "已取消待启用版本。");
         }
 
         /// <summary>退回之前成功运行过的整体版本，防重放批次不会降低。</summary>
         public string Rollback()
         {
-            return Schedule(() => _delivery.Rollback(), "已安排回退，重启游戏后生效。");
+            return Schedule("rollback", () => _delivery.Rollback(), "已安排回退，重启游戏后生效。");
         }
 
         /// <summary>切换到安装包自带规则和资源，保留玩家存档。</summary>
         public string RestoreBuiltin()
         {
-            return Schedule(() => _delivery.RestoreBuiltin(), "已安排恢复内置版本，重启游戏后生效。");
+            return Schedule("builtin", () => _delivery.RestoreBuiltin(), "已安排恢复内置版本，重启游戏后生效。");
         }
 
         /// <summary>不同恢复选择共用安全门禁和错误呈现，不允许在战斗中切换版本。</summary>
-        private string Schedule(Action change, string success)
+        private string Schedule(string action, Action change, string success)
         {
             if (!Available())
             {
@@ -323,12 +346,17 @@ namespace RevGame.Flow
             try
             {
                 ++OperationId;
+                _job = action;
+                _maintenance = ResourceWork.None;
                 change();
-                _plan = null;
+                DropPlan();
+                ForgetCacheStats();
+                _outcome = Pending ? "pending" : "completed";
                 _message = success;
             }
             catch (Exception error)
             {
+                _outcome = "failed";
                 _message = Explain(error);
             }
             Changed?.Invoke();
@@ -342,7 +370,10 @@ namespace RevGame.Flow
             {
                 return Status();
             }
-            _message = Pending ? "已安排更新，请重启游戏或取消本次更新。" : "请在空闲大厅操作，等待其它下载结束。";
+            _maintenance = ResourceWork.None;
+            _message = Pending ? "已安排更新，请重启游戏或取消本次更新。" :
+                _delivery.IsTrial ? "试用版本尚未确认，请先确认或重新打开游戏。" : "请在空闲大厅操作，等待其它下载结束。";
+            _maintenanceNote = _message;
             Changed?.Invoke();
             return Status();
         }
@@ -354,6 +385,14 @@ namespace RevGame.Flow
             {
                 return "本月资源下载额度不足，已安装版本可以继续使用。";
             }
+            if (error is IOException && error.Message.EndsWith(" HTTP=410", StringComparison.Ordinal))
+            {
+                return "本次资源暂时无法下载，请稍后重新检查。当前版本仍可使用。";
+            }
+            if (error is FormatException || error is System.Security.Cryptography.CryptographicException)
+            {
+                return "更新清单或签名不可用，请稍后重试。已安装的版本不会被替换。";
+            }
             if (error is InvalidDataException || error is InvalidOperationException)
             {
                 return error.Message;
@@ -362,14 +401,18 @@ namespace RevGame.Flow
             {
                 return "无法写入更新目录，请检查目录权限。";
             }
+            if (error is IOException && error.Message.Contains("重新检查"))
+            {
+                return "本地文件发生变化，请重新检查并确认需要下载的大小。";
+            }
             return "更新未完成，请检查网络和剩余空间后重试。";
         }
 
-        /// <summary>显示清单中实际方法数和更新状态，异步 GM 通过该入口读回最终结果。</summary>
+        /// <summary>显示当前操作、真实缺失字节和终态，跨帧指令应等 busy=False 后再读 outcome。</summary>
         public string Status()
         {
             return $"enabled={Enabled} operation={OperationId} livePreview={LiveTrial} busy={Busy} pending={Pending} trial={_delivery?.IsTrial == true} canDownload={CanDownload} " +
-                $"客户端={Host} 逻辑={Logic} 资源={Resources} {Sizes} {Message}";
+                $"job={_job} outcome={_outcome} 客户端={Host} 逻辑={Logic} 资源={Resources} {StatusDetails()}";
         }
 
         /// <summary>只对已注册的本地方法列出签名、执行路径和单文件大小。</summary>
@@ -400,10 +443,15 @@ namespace RevGame.Flow
             return value.Substring(0, 8);
         }
 
-        /// <summary>按十进制显示大小，小补丁不舍入成零。</summary>
+        /// <summary>界面按十进制显示大小，小补丁不舍入成零，未知统计量不冒充没有文件。</summary>
         private static string Bytes(long value)
         {
-            return value < 1000 ? value + " B" : value < 1000000 ? $"{value / 1000f:F1} KB" : $"{value / 1000000f:F2} MB";
+            if (value < 0)
+            {
+                return "—";
+            }
+            return value < 1000 ? value + " B" : value < 1000000 ? $"{value / 1000d:F1} KB" :
+                value < 1000000000 ? $"{value / 1000000d:F2} MB" : $"{value / 1000000000d:F2} GB";
         }
 
         /// <summary>更新说明和历史按纯文本展示，禁止注入富文本样式。</summary>

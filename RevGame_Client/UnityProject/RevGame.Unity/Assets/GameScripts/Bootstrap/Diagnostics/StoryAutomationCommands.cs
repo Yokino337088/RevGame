@@ -305,6 +305,8 @@ namespace RevGame.Bootstrap
                 ["menuReady"] = flow.MenuReady,
                 ["menuLease"] = flow.MenuLease,
                 ["menuOpenCount"] = flow.MenuOpenCount,
+                // 自动化轮询只取当前版本会话的内存快照，文件详情由玩家主动执行的诊断指令查询。
+                ["updates"] = flow.Updates.Snapshot(),
                 ["isolated"] = RevServices.GetRequired<StoryProgress>().IsIsolated,
                 ["frame"] = Time.frameCount,
                 ["simulationSeconds"] = Time.timeAsDouble,
