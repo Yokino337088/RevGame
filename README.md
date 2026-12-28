@@ -24,7 +24,7 @@
 
 🎲 RevGame 是用 Unity 制作的围棋主题游戏，也是 Revolution 框架的实际业务验证工程。项目把玩法、跨平台交付和自动化验收放在同一条开发流程里。📚 想先玩可以直接打开上面的试玩页，想看实现和实测可以从 Wiki 进入。 [RevGame Wiki](https://github.com/Yokino337088/RevGame/wiki)
 
-[🤖 看 Revolution 的 AI 自动化工作流](#ai-automation) · [📊 性能优化实战](#performance-practice) · [☁️ 了解 GitHub Actions 流水线](#github-actions) · [🧰 技术广度](#technical-breadth) · [📘 新手学习路线](https://github.com/Yokino337088/RevGame/wiki/%E6%96%B0%E6%89%8B%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF-%E4%BB%8E%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%90%BD%E5%AD%90%E5%88%B0%E4%BA%A4%E4%BB%98%E4%B8%80%E9%A1%B9%E6%94%B9%E5%8A%A8) · [🏁 本地上手](#getting-started)
+[🧭 为什么自研 RevPatch，没接入 HybridCLR](#revpatch-choice) · [🤖 看 Revolution 的 AI 自动化工作流](#ai-automation) · [📊 性能优化实战](#performance-practice) · [☁️ 了解 GitHub Actions 流水线](#github-actions) · [🧰 技术广度](#technical-breadth) · [📘 新手学习路线](https://github.com/Yokino337088/RevGame/wiki/%E6%96%B0%E6%89%8B%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF-%E4%BB%8E%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%90%BD%E5%AD%90%E5%88%B0%E4%BA%A4%E4%BB%98%E4%B8%80%E9%A1%B9%E6%94%B9%E5%8A%A8) · [🏁 本地上手](#getting-started)
 
 📜 **项目使用许可。** RevGame 依本许可发布的原创内容仅供非商业学习。🖊️ 商用须事先获得相关权利人的书面授权。✍️ 二次创作须注明原作者 **Yokino337088** 和原仓库地址，并保留所用内容已有的署名。 [查看完整许可](LICENSE)
 
@@ -126,6 +126,35 @@
 | 更新后连大厅也打不开 | 试用未确认就中断，下次启动会尝试恢复稳定版。如果出现独立启动救援界面，点 **恢复内置版本**，退出后重新打开游戏 |
 
 📖 [图解手动更新与资源维护](https://github.com/Yokino337088/RevGame/wiki/增量热更新V2-手动更新与资源维护) · [为什么检查成功后下载仍可能失败](https://github.com/Yokino337088/RevGame/wiki/增量热更新V2-Cloudflare是什么与一次真实下载) · [RevPatch 增量热更新完整教程](https://github.com/Yokino337088/RevGame/wiki/增量热更新)
+
+<a name="revpatch-choice"></a>
+
+## 🧭 同样能热更新 C#，我为什么为 RevGame 自研 RevPatch，没接入 HybridCLR？
+
+我在电脑上改完无尽模式的起手牌规则，最想做的就是拿起手机，看看选阵页和新开一局拿到的三张牌是否一致。过去，哪怕只改一个判断，也要重新构建 APK、安装、进入游戏。要是体验不对，改完还得再来一遍。
+
+**我想缩短这段试错时间，也想控制为了几条规则需要长期维护多少东西。** RevGame 已经能按需下载资源，Revolution 也有现成的资源加载系统。我不想再为这几处判断引入一套第三方代码热更运行时，围绕它调整程序集划分、构建和裁剪流程，再跟进 Unity 升级时的版本适配。于是我在 Revolution 里做了 RevPatch，让小幅规则改动也能和资源一起发布、验证和回退。
+
+### 🃏 用一手牌看清两种做法
+
+假设只想让「炎环」阵容先拿盾牌。游戏原本就知道该发哪三张牌，也认识这三张牌的六种排列。**留给补丁的问题只有一个，给定阵容，这次选哪种顺序？**
+
+| 需要作的决定 | RevGame 现在用的 RevPatch | 如果采用 HybridCLR 社区版的常规方案 |
+|---|---|---|
+| 第一次出包前准备什么 | 给排列规则登记固定入口，保留原生实现和受限执行器 | 接入扩展后的 IL2CPP 运行时，划分随包编译的主程序和可更新的业务模块 |
+| 这次改动怎样到手机上 | 把变化的方法编译成 `.rvp` 指令文件，已有入口读取新答案 | 重新编译包含这条规则的热更新程序集（DLL），由客户端加载新模块 |
+| 下次需求扩大怎么办 | 可以继续改已登记的判断。增加入口或组件类型需要更新基础包 | 在基础包能力和依赖允许时，可以在热更新模块里增加业务类、页面交互和活动流程 |
+
+在 [RevGame 的实际发牌代码](RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Endless/EndlessService.cs#L141-L155)里，规则返回 `2`，宿主就把盾牌放第一张、主牌放第二张。返回 `9` 这样的无效编号，游戏会沿用默认顺序。选阵预览和新局共用这个入口，续局仍读存档。验收时还得切到「弩雨」看一眼，因为只看炎环，连“所有阵容都把盾牌排第一”的错误也能通过。
+
+### ⚖️ 这套轻量方案省了什么，又要自己承担什么？
+
+RevGame 只开放[五项低频业务判断](tools/RevPolicy/revpatch_allowlist.json)，包括选关推荐、章末劣势判断、眼位石候选筛选、起手牌排列和章前对白筛选。构建工具提前把支持的 C# 翻译成有限指令，手机上的规则只接收数值或布尔值，算完交回一个结果。发牌、奖励发放、写存档都由原生游戏负责，**逐帧战斗、渲染和其他性能敏感代码一律不进补丁**。
+
+代价是我得自己维护规则编译器、验证器、执行器和旧版本兼容测试。如果需求只是在三个阵容间填三个固定数字，已有配置表能表达就直接用表。如果以后要每周上线一套带新按钮、倒计时和独立交互的选牌活动，我会优先重新评估 HybridCLR。那时复用成熟的程序集热更能力，可能比不断扩充自研规则语言更划算。
+
+- 🎮 [RevGame 选型课 · RevPatch 和 HybridCLR 怎样选](https://github.com/Yokino337088/RevGame/wiki/增量热更新选型-RevPatch和HybridCLR怎样选)　拿起手牌和新活动两份需求，判断自己的项目值得维护哪套方案。
+- 🔬 [Revolution 原理课 · RevPatch 与 HybridCLR 怎样执行同一段 C#](https://github.com/Yokino337088/Revolution/wiki/增量热更新选型-RevPatch与HybridCLR怎样执行同一段CSharp)　对照编译产物和运行时源码，跟着同一个条件判断走完两条执行路径。
 
 <a name="ai-automation"></a>
 
