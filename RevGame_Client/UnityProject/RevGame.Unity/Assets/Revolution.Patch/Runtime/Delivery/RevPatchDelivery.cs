@@ -72,6 +72,24 @@ namespace Revolution
             return InitializeLocalAsync(false, cancel);
         }
 
+        /// <summary>
+        /// 首屏已按内置版本打开时只接入后续手动更新。即使探测后磁盘上出现新指针，也不能在这里试装、回滚或写盘。
+        /// </summary>
+        internal void AttachInstalled()
+        {
+            if (_initialized || Busy || RevBundleGroups.Busy)
+            {
+                throw new InvalidOperationException("内置更新会话只能登记一次");
+            }
+            var current = _store.Load();
+            if (current.active != RevPatchStore.BuiltinKey || !string.IsNullOrEmpty(current.pending) || !string.IsNullOrEmpty(current.trial))
+            {
+                throw new InvalidOperationException("本地记录需要冷启动恢复，已保持当前内置版本");
+            }
+            _journal = current;
+            _initialized = true;
+        }
+
         /// <summary>只读本机签名目录。玩家从独立引导页请求救援时，在装配任何 AB 之前放弃候选并保留批次下限。</summary>
         public async RevTask InitializeLocalAsync(bool rescue, Func<bool> cancel = null)
         {

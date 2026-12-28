@@ -19,6 +19,9 @@ namespace RevGame.View
     /// </summary>
     public sealed class GameSpriteAtlasService : IDisposable
     {
+        /// <summary>只在原生首场景加载到服务装配之间暂存 Unity 的一次性回调。此时还不能读取任何版本的 AB。</summary>
+        private static List<KeyValuePair<string, Action<SpriteAtlas>>> _startupRequests;
+
         /// <summary>图集像素绑定修订号；弹道缓存只在此号变化后重读UV/纹理，避免逐发原生查询。</summary>
         public static int BindingVersion
         {
@@ -58,13 +61,63 @@ namespace RevGame.View
                 Name = name;
             }
         }
-        /// <summary>框架初始化后注册。不要用静态永久事件，否则反复Play会累积监听和加载次数。</summary>
+        /// <summary>场景里的 Sprite 可能在 Awake 之前就要图集。先订阅，延后读取，已有更新也不会混用两版像素。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ListenBeforeScene()
+        {
+            if (Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.WindowsPlayer)
+            {
+                return;
+            }
+            _startupRequests = new List<KeyValuePair<string, Action<SpriteAtlas>>>();
+            SpriteAtlasManager.atlasRequested += QueueStartupRequest;
+            Application.quitting += StopStartupListener;
+        }
+
+        /// <summary>同一个标签可对应多个等待绑定的对象。保留每个回调，由正式服务合并物理加载。</summary>
+        private static void QueueStartupRequest(string tag, Action<SpriteAtlas> register)
+        {
+            _startupRequests?.Add(new KeyValuePair<string, Action<SpriteAtlas>>(tag, register));
+        }
+
+        /// <summary>正式服务接手或在恢复期间退出时注销临时监听，释放所有临时回调。</summary>
+        public static void StopStartupListener()
+        {
+            if (_startupRequests == null)
+            {
+                return;
+            }
+            SpriteAtlasManager.atlasRequested -= QueueStartupRequest;
+            Application.quitting -= StopStartupListener;
+            _startupRequests = null;
+        }
+
+        /// <summary>资源策略就绪后一次接手首场景请求。只在正式服务内创建可释放的图集租约。</summary>
         public GameSpriteAtlasService()
         {
             BindingVersion++;
             SpriteAtlasManager.atlasRegistered += OnAtlasRegistered;
             SpriteAtlasManager.atlasRequested += OnAtlasRequested;
             RevEvent.AddEventListener<GameScreen>(Events.ScreenChanged, OnScreenChanged, owner: this);
+            var pending = _startupRequests;
+            if (pending == null)
+            {
+                return;
+            }
+            StopStartupListener();
+            try
+            {
+                foreach (var request in pending)
+                {
+                    OnAtlasRequested(request.Key, request.Value);
+                }
+            }
+            catch
+            {
+                // 构造未完成，容器还拿不到本实例。必须自己退订并归还此前已发出的租约。
+                Dispose();
+                throw;
+            }
         }
         /// <summary>在图集已登记回调中更新场景表现相关状态。</summary>
         private static void OnAtlasRegistered(SpriteAtlas atlas)

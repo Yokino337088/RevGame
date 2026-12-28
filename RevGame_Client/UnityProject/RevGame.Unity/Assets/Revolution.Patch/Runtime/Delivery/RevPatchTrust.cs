@@ -66,9 +66,12 @@ namespace Revolution
             }
             Builtin = config.Builtin.Snapshot();
             VerifyCatalog(Builtin, true);
-            if (Builtin.contract != RevPatch.Contract)
+            string registered = RevPatch.Contract;
+            if (Builtin.contract != registered)
             {
-                throw new InvalidDataException("安装包内的补丁方法注册表与基线不一致");
+                // 短摘要定位渠道或生成桥错配。不要用安装清单反向补注册方法，也不能跳过校验。
+                throw new InvalidDataException("补丁注册表与安装基线不一致。预期 " + Builtin.files.Length + " 项 " +
+                    Builtin.contract.Substring(0, 12) + "，实际 " + registered.Substring(0, 12) + "。" + RevPatch.Status());
             }
             _publicKey = DecodeKey(config.PublicKey);
             Latest = config.Latest;

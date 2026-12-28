@@ -1,5 +1,5 @@
 // ============================================================
-// RevBundleGroups.Catalog.cs —— V2 必须在首次建立资源策略前确定映射、依赖和整版本地来源。
+// RevBundleGroups.Catalog.cs —— V2 整版切换必须早于首次资源策略。内置首屏已打开时只能补登记同版分包。
 // 位置：Assets/Revolution/Runtime/RevResourceSystem/Facade
 // 不允许在业务已经读到旧映射之后，只替换路径或依赖。候选校验和网络下载不会改变本次加载器。
 // ============================================================
@@ -27,10 +27,14 @@ namespace Revolution
         /// <summary>资源策略已经拿到映射引用时关闭整版切换窗口。新会话由资源引导统一复位。</summary>
         private static bool _resourcesInitialized;
 
+        /// <summary>已用随包映射打开首屏。整个会话都不能再替换地址、依赖或挂载外部版本。</summary>
+        private static bool _installedOnly;
+
         /// <summary>资源系统开始新会话前清除旧的安装基线和路由，不接触持久缓存和可回退版本。</summary>
         internal static void ResetSession()
         {
             _resourcesInitialized = false;
+            _installedOnly = false;
             Busy = false;
             _activeV2 = null;
             _updateBase = null;
@@ -46,6 +50,60 @@ namespace Revolution
         internal static void MarkResourcesInitialized()
         {
             _resourcesInitialized = true;
+        }
+
+        /// <summary>
+        /// 宿主已用安装包打开 Loading，接下来只登记该安装包的可选组及更新基线。
+        /// 这个选择不可撤销。后续下载仍能准备候选，但只能等下一次冷启动才可装配。
+        /// </summary>
+        public static void LockInstalledCatalog()
+        {
+            if (!_resourcesInitialized || _installedOnly || Busy || _builtin != null || _activeV2 != null ||
+                RevResBootstrap.ResolvedResMapSnapshot != null || RevResBootstrap.ResMapSnapshot != null ||
+                RevResBootstrap.ResMapOverride != null || RevABLoader.DependenciesOverride != null)
+            {
+                throw new InvalidOperationException("只有首次使用随包资源策略后才能登记同版分包");
+            }
+            _installedOnly = true;
+        }
+
+        /// <summary>本地联合版本装配抛错时只撤销本模块安装的钩子。已有资源策略或下载任务时绝不改写路由。</summary>
+        public static void AbortLocalStartup()
+        {
+            if (_resourcesInitialized || Busy)
+            {
+                throw new InvalidOperationException("已有资源在使用，无法撤销启动装配");
+            }
+            if (RevABLoader.BundlePathResolver == Resolve)
+            {
+                // 如果已准备 Android LZ4 缓存，保留下层解析器供内置首屏继续读取。
+                RevABLoader.BundlePathResolver = _previous;
+            }
+            if (RevABLoader.DependenciesOverride == CurrentDependencies)
+            {
+                RevABLoader.DependenciesOverride = null;
+            }
+            if (RevResBootstrap.ResolvedResMapSnapshot == CurrentMap)
+            {
+                RevResBootstrap.ResolvedResMapSnapshot = null;
+            }
+            ResetSession();
+        }
+
+        /// <summary>只给来自安装包的首次登记放行。签名候选始终走下面的整版窗口检查。</summary>
+        private static void RequireInstallWindow()
+        {
+            if (!_installedOnly)
+            {
+                RequireCatalogWindow();
+                return;
+            }
+            if (!_resourcesInitialized || (_updateBase != null && _activeV2 != null) ||
+                RevResBootstrap.ResolvedResMapSnapshot != null || RevResBootstrap.ResMapSnapshot != null ||
+                RevResBootstrap.ResMapOverride != null || RevABLoader.DependenciesOverride != null)
+            {
+                throw new InvalidOperationException("当前不能重新登记内置分包");
+            }
         }
 
         /// <summary>独立热更扩展如果已接管映射或依赖，本模块不能擅自覆盖，也不能偷偷混用不同版本。</summary>
@@ -126,7 +184,7 @@ namespace Revolution
         /// <summary>读取 Lite 内置完整目录并恢复整组缓存。只使用本机文件，绝不读取旧独立更新的 active.json。</summary>
         private static async RevTask InitializeLiteCatalogAsync(Delivery plan, string platform, string folder)
         {
-            RequireCatalogWindow();
+            RequireInstallWindow();
             if (Busy || string.IsNullOrEmpty(plan.modulus))
             {
                 throw new InvalidOperationException("分包初始化被占用或缺少资源信任根");
@@ -141,7 +199,7 @@ namespace Revolution
                     BuildCatalog(plan, platform, null, true);
                     InspectCatalog(plan, plan, false);
                 });
-                RequireCatalogWindow();
+                RequireInstallWindow();
                 _updateFull = false;
                 _builtin = plan;
                 _previous = RevABLoader.BundlePathResolver;
@@ -156,7 +214,7 @@ namespace Revolution
         /// <summary>正式交付配置来自安装包。Full 只在有外部差异时使用可写目录，未变文件仍走离线缓存和首包。</summary>
         private static void ConfigureCatalog(Delivery plan, string platform)
         {
-            RequireCatalogWindow();
+            RequireInstallWindow();
             if (_builtin != null)
             {
                 if (_builtin.Catalog == null || _builtin.platform != platform || !SameCatalog(_builtin, plan))
@@ -180,13 +238,33 @@ namespace Revolution
             PublishCatalog(plan);
         }
 
-        /// <summary>所有检查均已完成，主线程同步接入地图、依赖和路径。背后只有当前版本的一份只读索引。</summary>
+        /// <summary>完整挂载一次交接三张表。内置首屏已打开时，只登记安装包自身的可选文件位置。</summary>
         private static void PublishCatalog(Delivery plan)
         {
-            RequireCatalogWindow();
+            if (_installedOnly)
+            {
+                RequireInstallWindow();
+                if (plan == null || !ReferenceEquals(plan, _builtin) || _activeV2 != null)
+                {
+                    throw new InvalidOperationException("首屏打开后不得更换资源版本");
+                }
+            }
+            else
+            {
+                RequireCatalogWindow();
+            }
             _activeV2 = plan;
             _delivery = _updateFull ? null : plan;
             Routes = plan.Mounted;
+            if (_installedOnly)
+            {
+                // 不碰首屏持有的 ResMap 和 Unity 主清单。Full 没有按需包，连路径也不必接管。
+                if (!_updateFull)
+                {
+                    RevABLoader.BundlePathResolver = Resolve;
+                }
+                return;
+            }
             RevABLoader.BundlePathResolver = Resolve;
             RevABLoader.DependenciesOverride = CurrentDependencies;
             RevResBootstrap.ResolvedResMapSnapshot = CurrentMap;

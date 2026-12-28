@@ -97,7 +97,19 @@ namespace Revolution
         internal RevPatchStore(string cacheRoot, RevPatchTrust trust)
         {
             _trust = trust;
-            var basis = trust.Builtin;
+            _root = Scope(cacheRoot, trust.Builtin);
+            _journal = Path.Combine(_root, "current.json");
+        }
+
+        /// <summary>只探测本安装版本的事务指针。旧 APK 或另一渠道留下的目录不能拖慢本版的正常首屏。</summary>
+        internal static bool HasJournal(string cacheRoot, RevPatchRelease basis)
+        {
+            return File.Exists(Path.Combine(Scope(cacheRoot, basis), "current.json"));
+        }
+
+        /// <summary>探测与实际打开必须使用相同的宿主指纹。只接受安装包内的身份，不采信外部文件提供的路径。</summary>
+        private static string Scope(string cacheRoot, RevPatchRelease basis)
+        {
             if (string.IsNullOrWhiteSpace(cacheRoot))
             {
                 cacheRoot = Path.Combine(Application.persistentDataPath, "RevPatch");
@@ -108,8 +120,7 @@ namespace Revolution
             }
             string fingerprint = basis.host + basis.contract + basis.codeVersion + basis.resourceVersion;
             string scope = RevPatchTrust.Digest(Encoding.ASCII.GetBytes(fingerprint));
-            _root = Path.Combine(Path.GetFullPath(cacheRoot), basis.platform, basis.channel, scope);
-            _journal = Path.Combine(_root, "current.json");
+            return Path.Combine(Path.GetFullPath(cacheRoot), basis.platform, basis.channel, scope);
         }
 
         /// <summary>没有补丁时不创建目录，也不会因此要求联网或写权限。</summary>

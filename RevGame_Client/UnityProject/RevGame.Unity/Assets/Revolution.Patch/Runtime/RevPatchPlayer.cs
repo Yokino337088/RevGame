@@ -38,23 +38,75 @@ namespace Revolution
         }
 
         /// <summary>
-        /// 原生 Player 的冷启动入口。在 RevInitialize.Initialize 之前调用，且不能在此之前打开依赖 AB 的加载页。
-        /// 宿主提供编译进客户端的注册函数与固定发布地址。这里只打开安装包、离线转码缓存和本地版本指针，
-        /// 发布地址仅存入会话供玩家以后手动检查，首次安装和网络不可用时都不向其发请求。
+        /// 只判定是否需要抢在首屏前恢复本机版本。首次安装连更新基线都不读，旧安装目录不代表本版有补丁。
+        /// 这里只选择时机；外部记录仍要经过完整的冷启动校验，绝不凭文件存在就启用它。
+        /// </summary>
+        public static bool RequiresLocalRestore()
+        {
+            string platform = Application.platform == RuntimePlatform.Android ? "Android" :
+                Application.platform == RuntimePlatform.WindowsPlayer ? "PC" : null;
+            if (platform == null)
+            {
+                return false;
+            }
+            TextAsset asset = null;
+            try
+            {
+                string root = Path.Combine(Application.persistentDataPath, "RevPatch");
+                if (!Directory.Exists(Path.Combine(root, platform, Channel)))
+                {
+                    return false;
+                }
+                asset = Resources.Load<TextAsset>("RevPatchBase");
+                var basis = asset == null ? null : JsonUtility.FromJson<PlayerBase>(asset.text)?.baseline;
+                if (basis == null || basis.platform != platform)
+                {
+                    return false;
+                }
+                basis.channel = Channel;
+                return RevPatchStore.HasJournal(root, basis);
+            }
+            catch (Exception error)
+            {
+                RevLog.Warn("无法探测本地更新，优先使用内置首屏。" + error.Message, "RevPatch");
+                return false;
+            }
+            finally
+            {
+                if (asset != null)
+                {
+                    Resources.UnloadAsset(asset);
+                }
+            }
+        }
+
+        /// <summary>早期探测与真正挂载均只使用编译期渠道。</summary>
+#if REV_AUTOMATION
+        private const string Channel = "preview";
+#else
+        private const string Channel = "release";
+#endif
+
+        /// <summary>
+        /// 有本机事务的原生 Player 必须在 RevInitialize 之前调用。没有事务时可先打开内置 Loading，再登记同版分包。
+        /// 后一种调用只能启用手动更新服务，不能热切版本。两种路径都只读本机，不向发布地址发请求。
         /// </summary>
         public static async RevTask<RevPatchDelivery> PrepareLocalAsync(Action register, string latest, string rootTemplate,
-            bool rescue = false, Action<float> progress = null, RevCancellationToken token = null)
+            bool rescue = false, Action<float> progress = null, RevCancellationToken token = null, bool installedOnly = false)
         {
             if (register == null)
             {
                 throw new ArgumentNullException(nameof(register));
             }
-            if (RevInitialize.IsInitialized)
+            if (installedOnly != RevInitialize.IsInitialized || (installedOnly && rescue))
             {
-                throw new InvalidOperationException("请在初始化资源策略前确定本次启动的资源版本。");
+                throw new InvalidOperationException("恢复联合版本必须早于资源初始化，内置登记只能在初始化之后");
             }
             token?.ThrowIfCancelled();
-            register();
+            if (!installedOnly)
+            {
+                register();
+            }
             if (Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.WindowsPlayer)
             {
                 return null;
@@ -65,13 +117,32 @@ namespace Revolution
                 await RevOfflineBundles.PrepareAndroidAsync(progress, token);
                 token?.ThrowIfCancelled();
             }
-            await RevBundleGroups.InitializePlayerAsync();
-            token?.ThrowIfCancelled();
-            return await OpenLocalAsync(latest, rootTemplate, rescue, () => token?.IsCancelled == true);
+            if (installedOnly)
+            {
+                // Loading 已经持有内置资源时，绝不替换它的映射和依赖。分包先于补丁会话，后者坏了仍能按需下载。
+                RevBundleGroups.LockInstalledCatalog();
+                await RevBundleGroups.InitializePlayerAsync();
+                token?.ThrowIfCancelled();
+                register();
+                return await OpenLocalAsync(latest, rootTemplate, false, () => token?.IsCancelled == true, true);
+            }
+            try
+            {
+                await RevBundleGroups.InitializePlayerAsync();
+                token?.ThrowIfCancelled();
+                return await OpenLocalAsync(latest, rootTemplate, rescue, () => token?.IsCancelled == true);
+            }
+            catch
+            {
+                // 还没有资源句柄，撤掉半装配的目录与补丁，调用方才能安全打开内置 Loading。
+                RevPatch.Reset();
+                RevBundleGroups.AbortLocalStartup();
+                throw;
+            }
         }
 
         /// <summary>资源基线由已安装程序提供。只有宿主明确指定的本地救援才放弃挂起版本。</summary>
-        private static async RevTask<RevPatchDelivery> OpenLocalAsync(string latest, string rootTemplate, bool rescue, Func<bool> cancel)
+        private static async RevTask<RevPatchDelivery> OpenLocalAsync(string latest, string rootTemplate, bool rescue, Func<bool> cancel, bool installedOnly = false)
         {
             string platform = Application.platform == RuntimePlatform.Android ? "Android" :
                 Application.platform == RuntimePlatform.WindowsPlayer ? "PC" : null;
@@ -114,15 +185,20 @@ namespace Revolution
                 Latest = latest,
                 RootTemplate = rootTemplate
             };
+            local.baseline.channel = Channel;
 #if REV_AUTOMATION
-            local.baseline.channel = "preview";
             config.PreviewKey = local.lanModulus;
-#else
-            local.baseline.channel = "release";
 #endif
             var delivery = new RevPatchDelivery(config);
             RevBundleGroups.ConfigureUpdates(text, platform, local.baseline.resourceVersion);
-            await delivery.InitializeLocalAsync(rescue, cancel);
+            if (installedOnly)
+            {
+                delivery.AttachInstalled();
+            }
+            else
+            {
+                await delivery.InitializeLocalAsync(rescue, cancel);
+            }
             return delivery;
         }
     }

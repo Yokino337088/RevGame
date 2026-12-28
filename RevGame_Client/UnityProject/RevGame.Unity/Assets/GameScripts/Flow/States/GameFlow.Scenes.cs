@@ -261,8 +261,12 @@ namespace RevGame.Flow
         /// <summary>本次打开的全局遮挡实例，由RevUI持有；成功关闭后清null，失败时保留返回按钮。</summary>
         private LoadingPanel _loading;
 
-        /// <summary>第一次正式加载遮罩可见时，释放启动层的显示权。后续关卡不保留启动宿主引用。</summary>
-        internal Action FirstCoverReady;
+        /// <summary>交接成功时只置位一次。开场剧情、断线重连和后续操作都不会推翻已经成功的大厅交接。</summary>
+        internal bool FirstMenuDelivered { get; private set; }
+        /// <summary>交接回调保留首个失败的原始异常，以便加载页自身打不开时仍可显示真实类型和原因。</summary>
+        internal Exception FirstMenuError { get; private set; }
+        /// <summary>正常 Loading 自带失败提示与重试入口，启动宿主不得再用另一层错误页覆盖它。</summary>
+        internal bool HasLoadingCover => _loading != null;
         /// <summary>仅常用菜单图集。UIBattle含共用木板，因此大厅也依赖它；备用大图不主动加载。</summary>
         private static readonly string[] MenuAtlases = { "UIMenus", "UIBattle" };
         /// <summary>战斗实际用到的图集白名单，入场先准备，离场由图集服务释放战斗专用租约。</summary>
@@ -339,9 +343,6 @@ namespace RevGame.Flow
                     // 过场由流程持有，目标业务域提交时旧域不能收走遮挡。
                     RevScope.Detach(_loading);
                     _loading.ResetCover();
-                    var ready = FirstCoverReady;
-                    FirstCoverReady = null;
-                    ready?.Invoke();
                     Report(0.02f, covering);
                     await RevTask.Yield();
                 },
@@ -364,7 +365,9 @@ namespace RevGame.Flow
                     }
                     if (!_startupComplete)
                     {
-                        // 进入首个正式加载页以前已经装配核心包、图集、资源映射和代码。这里仅加载当前版数据。
+                        // 先呈现原来的 Loading，再准备 Android 离线缓存。已有本机更新时此前已整版恢复，这里不会重复装配。
+                        await Updates.PrepareAfterCoverAsync(ReportOfflineProgress, _flowCancellation.Token);
+                        ThrowIfDisposed();
                         await LoadStartupDataAsync();
                     }
                     await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(
@@ -485,7 +488,11 @@ namespace RevGame.Flow
                     if (failure.Status != RevSceneHandoffStatus.Cancelled)
                     {
                         // 保留遮挡，玩家按返回按钮再提交独立的回退请求，原失败 ID 保持可查。
-                        LastError = "加载失败：" + failure.Error.Message;
+                        if (!FirstMenuDelivered)
+                        {
+                            FirstMenuError = failure.Error;
+                        }
+                        LastError = GameUpdates.DescribeFailure("加载失败 · " + failure.Handoff.Stage, failure.Error);
                         RevLog.Exception(failure.Error, "场景交接失败，保留遮挡并提供返回入口", "RevGame");
                         _loading?.SetData(new LoadingPanel.ProgressData(LoadProgress, LoadStep, LastError));
                     }
@@ -519,6 +526,8 @@ namespace RevGame.Flow
                         // 首次进大厅和错误遮罩后的重试走同一确认点。局域网试用必须由玩家另行确认。
                         if (target == GameScreen.Home)
                         {
+                            FirstMenuDelivered = true;
+                            FirstMenuError = null;
                             Updates.ConfirmMenu();
                         }
                         if (target == GameScreen.Home && _battleHandoff != null)
@@ -569,6 +578,12 @@ namespace RevGame.Flow
             ThrowIfDisposed();
             _startupComplete = true;
         }
+        /// <summary>沿用原版 Loading 的进度区间。只反映本地转换，绝不启动版本查询或下载。</summary>
+        private void ReportOfflineProgress(float value)
+        {
+            Report(Mathf.Lerp(.02f, .15f, value), $"正在准备本地资源 {Mathf.RoundToInt(value * 100)}%");
+        }
+
         /// <summary>声明冷启动配置依赖，框架处理跨帧等待、缺项和失败回收。</summary>
         private async RevTask LoadGameConfigAsync()
         {

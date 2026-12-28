@@ -6,7 +6,7 @@ RevGame 用真实业务验证 Revolution 框架。Unity 工程为 `RevGame_Clien
 
 **PC 和 Android 的版本检查只由玩家手动发起。** 初始化不连 GitHub、不自动查版本、不强制更新。先加载本机可用版，进入可操作大厅才确认普通试运行。设置中的检查、看明细和确认下载分开，普通更新重启生效。Lite 可选玩法仍在需要时单独准备，不能借玩法下载悄悄切换版本。
 
-V2 允许 Full 和 Lite 覆盖正式 Loading、大厅、第一章、公共图集等核心 AB。最小启动保障、代码能力和信任材料随客户端。资源可换不放开任何业务代码。参考[资源目录 V2](.codex/skills/revolution-revpatch/references/catalog-v2.md)和[项目交付清单](.codex/skills/revgame-development/references/resource-groups.md)。
+V2 允许 Full 和 Lite 覆盖正式 Loading、大厅、第一章、公共图集等核心 AB。原生首装先开内置 Loading，再准备同版分包与更新服务。本机已有版本记录才需要在资源初始化前恢复，启动和打开设置均禁止自动查远端。保留首个失败的阶段、类型与原因。最小启动保障、代码能力和信任材料随客户端。资源可换不放开任何业务代码。参考[资源目录 V2](.codex/skills/revolution-revpatch/references/catalog-v2.md)和[项目交付清单](.codex/skills/revgame-development/references/resource-groups.md)。
 
 ## 每次开工先判定逻辑能否热更新
 

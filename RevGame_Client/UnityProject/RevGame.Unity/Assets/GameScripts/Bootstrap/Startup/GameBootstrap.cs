@@ -24,8 +24,14 @@ namespace RevGame.Bootstrap
         /// <summary>首次原生启动的本地恢复任务，只由全局启动宿主取消。</summary>
         private readonly RevCancellationTokenSource _bootLifetime = new RevCancellationTokenSource();
 
-        /// <summary>安装包里直接编译的最小安全遮罩，不需要业务 AB、场景引用或网络。</summary>
-        private GameStartupGuard _guard;
+        /// <summary>只有当前安装版本的本机记录需要冷恢复；没有记录时沿用最初的 Awake 装配顺序。</summary>
+        private bool _restoreBeforeLoading;
+
+        /// <summary>Awake 失败时仍要回收已注册的服务，但 Start 不能再次进入半初始化的流程。</summary>
+        private bool _startupReady;
+
+        /// <summary>只有可安装的原生 Player 才有联合版本。编辑器和网页保持各自的启动入口。</summary>
+        private static bool NativePlayer => Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.WindowsPlayer;
 
         //作者原话：这个状态变量代表是否已经被释放掉了
         private bool _released;
@@ -47,14 +53,26 @@ namespace RevGame.Bootstrap
             }
             _instance = this;
             DontDestroyOnLoad(gameObject);
-            if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.WindowsPlayer)
+            _restoreBeforeLoading = NativePlayer && GameUpdates.RequiresLocalRestore;
+            if (_restoreBeforeLoading)
             {
-                // 不允许正式 UI、图集回调或资源策略提前读到另一版的首包。
-                _guard = gameObject.AddComponent<GameStartupGuard>();
+                // 确实有待恢复的本机记录才推迟资源策略。绝不在已打开的首屏上切换映射。
                 return;
             }
-            InstallServices();
-            RevServices.GetRequired<GameFlow>().Updates.InitializeOffline();
+            try
+            {
+                // 和原版相同，场景组件 Start 前就有服务与图集回调。离线转码在真实 Loading 内完成。
+                InstallServices();
+                if (!NativePlayer)
+                {
+                    RevServices.GetRequired<GameFlow>().Updates.InitializeOffline();
+                }
+                _startupReady = true;
+            }
+            catch (System.Exception error)
+            {
+                ShowStartupFailure(null, "服务初始化", error);
+            }
         }
 
         /// <summary>原生平台在本机版本决定以后才建立地址索引。编辑器和网页沿用原有同步入口。</summary>
@@ -241,13 +259,30 @@ namespace RevGame.Bootstrap
             public bool deepEconomy;
         }
 #endif
-        /// <summary>启动读表与首页交接。在流程登记自身动作后补齐开发态 GM 指令。</summary>
-        private async void Start()
+        /// <summary>只在真正无法交付首屏时使用独立提示。内置版已有原生 Loading 的重试入口时，保留它和具体错误。</summary>
+        private void ShowStartupFailure(GameFlow flow, string stage, System.Exception error)
         {
-            if (_instance != this)
+            RevLog.Exception(error, "游戏启动失败，阶段=" + stage, "RevGame");
+            if (!NativePlayer || _released || flow?.FirstMenuDelivered == true)
             {
                 return;
             }
+            bool canRestore = flow?.Updates.UsingExternal == true;
+            if (canRestore || flow?.HasLoadingCover != true)
+            {
+                gameObject.AddComponent<GameStartupGuard>().Show(GameUpdates.DescribeFailure(stage, error), canRestore);
+            }
+        }
+
+        /// <summary>启动读表与首页交接。在流程登记自身动作后补齐开发态 GM 指令。</summary>
+        private async void Start()
+        {
+            if (_instance != this || (!_restoreBeforeLoading && !_startupReady))
+            {
+                return;
+            }
+            GameFlow flow = null;
+            string stage = "本机版本恢复";
             try
             {
                 // 让场景表现先订阅 ScreenChanged，避免表已缓存时同步完成而漏掉首页事件。
@@ -257,22 +292,39 @@ namespace RevGame.Bootstrap
                 {
                     return;
                 }
-                if (_guard != null)
+                GameUpdates.LocalStartup delivery = null;
+                System.Exception restoreError = null;
+                if (_restoreBeforeLoading)
                 {
-                    // 只查本地。这里不访问 GitHub，不检查远端版本，更不能等待网络后才进游戏。
-                    bool rescue = _guard.Requested;
-                    GameUpdates.LocalStartup delivery = await GameUpdates.PrepareLocalAsync(rescue, _guard.Progress, _bootLifetime.Token);
+                    try
+                    {
+                        delivery = await GameUpdates.PrepareLocalAsync(GameStartupGuard.Requested, _bootLifetime.Token);
+                    }
+                    catch (System.Exception error) when (!_released && !_bootLifetime.Token.IsCancelled)
+                    {
+                        // 框架在抛出前已经撤销未完成的挂载。此刻还没创建资源策略，可安全回到 APK 自带内容。
+                        restoreError = error;
+                        RevLog.Warn("更新恢复失败，继续打开内置 Loading。" + error, "RevGame");
+                    }
                     if (_released)
                     {
                         return;
                     }
-                    _guard.Accepted();
+                    stage = "服务初始化";
                     InstallServices();
-                    var first = RevServices.GetRequired<GameFlow>();
-                    delivery.Attach(first.Updates);
-                    first.FirstCoverReady = _guard.Dismiss;
+                    _startupReady = true;
                 }
-                var flow = RevServices.GetRequired<GameFlow>();
+                flow = RevServices.GetRequired<GameFlow>();
+                delivery?.Attach(flow.Updates);
+                if (restoreError != null)
+                {
+                    flow.Updates.RecordStartupError("本机版本恢复", restoreError);
+                }
+                if (NativePlayer && (!_restoreBeforeLoading || delivery != null))
+                {
+                    GameStartupGuard.Accepted();
+                }
+                stage = "加载界面与大厅";
                 RevTask startup = flow.StartAsync();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 // StartAsync 的同步阶段先登记续篇和场景交接，再等待首屏。此时全部项目动作才可用于补 GM。
@@ -282,16 +334,10 @@ namespace RevGame.Bootstrap
                 }
 #endif
                 await startup;
-                if (_guard != null && !_released)
+                if (!_released && !flow.FirstMenuDelivered)
                 {
-                    if (string.IsNullOrEmpty(flow.LastError) && flow.MenuReady)
-                    {
-                        Destroy(_guard);
-                    }
-                    else
-                    {
-                        _guard.Failed();
-                    }
+                    string reason = string.IsNullOrEmpty(flow.LastError) ? "首次大厅交接未完成" : flow.LastError;
+                    ShowStartupFailure(flow, stage, flow.FirstMenuError ?? new System.InvalidOperationException(reason));
                 }
             }
             catch (System.Exception error)
@@ -300,14 +346,13 @@ namespace RevGame.Bootstrap
                 {
                     return;
                 }
-                _guard?.Failed();
-                RevLog.Exception(error, "游戏启动失败：请检查过场面板与资源配置", "RevGame");
+                ShowStartupFailure(flow, stage, error);
             }
         }
         /// <summary>宿主比玩法更早更新，按未缩放帧长为当前帧所有可延后工作共同开窗。</summary>
         private void Update()
         {
-            if (!_ownsServices || _released)
+            if (!_startupReady || _released)
             {
                 return;
             }
@@ -324,7 +369,7 @@ namespace RevGame.Bootstrap
         /// <summary>所有 Update 申报结束后只推进本帧仍有效的草稿。视图的真实回执、动画和固定步都沿原路径执行。</summary>
         private void LateUpdate()
         {
-            if (_ownsServices && !_released)
+            if (_startupReady && !_released)
             {
                 RevFrameScheduler.Shared.Dispatch(Time.frameCount);
             }
@@ -340,6 +385,7 @@ namespace RevGame.Bootstrap
             }
             _released = true;
             _bootLifetime.Cancel();
+            View.GameSpriteAtlasService.StopStartupListener();
             if (!_ownsServices)
             {
                 _instance = null;

@@ -18,6 +18,8 @@ namespace RevGame.Flow
             return new Dictionary<string, object>
             {
                 ["enabled"] = Enabled,
+                ["startup"] = StartupMode,
+                ["startupError"] = StartupError,
                 ["operation"] = OperationId,
                 ["job"] = _job,
                 ["outcome"] = _outcome,

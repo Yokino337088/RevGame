@@ -90,10 +90,45 @@ namespace RevGame.Flow
             _owner = owner;
         }
 
+        /// <summary>只有本机持有当前安装和渠道的版本记录，才需要在资源策略建立前恢复。</summary>
+        internal static bool RequiresLocalRestore => RevPatchPlayer.RequiresLocalRestore();
+
+        /// <summary>仅在真正启用了外部版本时提供恢复内置按钮，避免引导首次安装玩家反复重启。</summary>
+        internal bool UsingExternal => _delivery != null && !_delivery.IsBuiltin;
+
+        /// <summary>记录真实启动路径。GM 与自动化可区分正常内置启动、冷恢复和更新不可用的离线启动。</summary>
+        internal string StartupMode { get; private set; } = "offline";
+
+        /// <summary>保存本次启动的首个异常，后面手动检查或再次失败都不能冲掉最早的排错线索。</summary>
+        internal string StartupError { get; private set; } = string.Empty;
+
+        /// <summary>启动界面和设置页使用同一条可复制的原因。只取原始类型和消息，完整调用栈留在本机日志。</summary>
+        internal static string DescribeFailure(string stage, Exception error)
+        {
+            Exception cause = error.GetBaseException();
+            return Plain(stage + " · " + cause.GetType().Name + " · " + cause.Message);
+        }
+
+        /// <summary>冷恢复失败后，即使随后成功登记了内置分包，也在本次版本说明里保留原始异常。</summary>
+        internal void RecordStartupError(string stage, Exception error)
+        {
+            if (string.IsNullOrEmpty(StartupError))
+            {
+                StartupError = DescribeFailure(stage, error);
+            }
+            _message = "已沿用内置版。" + StartupError;
+        }
+
+        /// <summary>委托先进入宿主的真实方法，再直接调用生成桥。IL2CPP 不必靠空委托间接触发类型初始化。</summary>
+        private static void RegisterBuiltinRules()
+        {
+            RevPatchCatalog.RegisterAll();
+        }
+
         /// <summary>编辑器使用独立分包预览，网页沿用 Pages。两个入口都不检查线上版本。</summary>
         internal void InitializeOffline()
         {
-            RevPatchCatalog.RegisterAll();
+            RegisterBuiltinRules();
             _message = "编辑态与网页不使用原生更新。请使用带更新基线的电脑或安卓客户端。";
         }
 
@@ -117,8 +152,35 @@ namespace RevGame.Flow
             }
         }
 
-        /// <summary>只向首包和本机目录读取数据。远端地址只交给会话保存，等玩家点“检查更新”才使用。</summary>
-        internal static async RevTask<LocalStartup> PrepareLocalAsync(bool rescue, Action<float> progress, RevCancellationToken token)
+        /// <summary>
+        /// 内置首屏先取得真实 Loading，再做离线转码、分包和设置页登记。已冷恢复的会话无需重复准备。
+        /// 设置页不能用时仍允许加载随包内容。退出取消必须交给上层，不能误判成离线降级后继续进大厅。
+        /// </summary>
+        internal async RevTask PrepareAfterCoverAsync(Action<float> progress, RevCancellationToken token)
+        {
+            if (_delivery != null || StartupMode != "offline" ||
+                (Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.WindowsPlayer))
+            {
+                return;
+            }
+            try
+            {
+                var prepared = await PrepareLocalAsync(false, token, progress, installedOnly: true);
+                token.ThrowIfCancelled();
+                prepared.Attach(this);
+                StartupMode = "builtin";
+            }
+            catch (Exception error) when (!token.IsCancelled && !_disposed)
+            {
+                StartupMode = "fallback";
+                RecordStartupError("内置更新登记", error);
+                RevLog.Warn("内置 Loading 已就绪，更新登记失败，继续加载本地内容。" + error, "RevGame");
+            }
+        }
+
+        /// <summary>只向首包和本机目录读取数据。只登记内置版时，框架会拒绝在已打开的首屏上切换版本。</summary>
+        internal static async RevTask<LocalStartup> PrepareLocalAsync(bool rescue, RevCancellationToken token,
+            Action<float> progress = null, bool installedOnly = false)
         {
             string platform = Application.platform == RuntimePlatform.Android ? "Android" : "PC";
 #if REV_AUTOMATION
@@ -126,9 +188,9 @@ namespace RevGame.Flow
 #else
             const string channel = "release";
 #endif
-            var prepared = await RevPatchPlayer.PrepareLocalAsync(RevPatchCatalog.RegisterAll,
+            var prepared = await RevPatchPlayer.PrepareLocalAsync(RegisterBuiltinRules,
                 Origin + $"game-assets/{platform}/updates/v2/{channel}/latest.json",
-                Origin + "{commit}/" + platform + "/patches/", rescue, progress, token);
+                Origin + "{commit}/" + platform + "/patches/", rescue, progress, token, installedOnly);
             return new LocalStartup(prepared);
         }
 
@@ -139,9 +201,15 @@ namespace RevGame.Flow
             {
                 throw new InvalidOperationException("更新会话已经装配或退出");
             }
-            _delivery = delivery ?? throw new ArgumentNullException(nameof(delivery));
+            // 快照都准备好再公布会话，设置页不能拿到一半的版本数据。
+            if (delivery == null)
+            {
+                throw new ArgumentNullException(nameof(delivery));
+            }
             _installed = delivery.Current;
             _baseline = delivery.Builtin;
+            _delivery = delivery;
+            StartupMode = "restore";
             LiveTrial = delivery.IsPreviewTrial;
             if (LiveTrial)
             {
@@ -412,7 +480,8 @@ namespace RevGame.Flow
         public string Status()
         {
             return $"enabled={Enabled} operation={OperationId} livePreview={LiveTrial} busy={Busy} pending={Pending} trial={_delivery?.IsTrial == true} canDownload={CanDownload} " +
-                $"job={_job} outcome={_outcome} 客户端={Host} 逻辑={Logic} 资源={Resources} {StatusDetails()}";
+                $"job={_job} outcome={_outcome} startup={StartupMode} 客户端={Host} 逻辑={Logic} 资源={Resources} {StatusDetails()}" +
+                (string.IsNullOrEmpty(StartupError) ? string.Empty : "\n启动诊断 " + StartupError);
         }
 
         /// <summary>只对已注册的本地方法列出签名、执行路径和单文件大小。</summary>

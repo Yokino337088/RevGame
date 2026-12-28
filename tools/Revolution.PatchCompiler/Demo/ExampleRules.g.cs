@@ -5,25 +5,53 @@ namespace Revolution
     /// <summary>由宿主在首次检查补丁之前登记方法清单，避免未使用的规则漏注册。</summary>
     public static partial class RevPatchCatalog
     {
-        /// <summary>Demo.ExperienceNeeded 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot0 = RevPatch.Register("Demo.ExperienceNeeded", "int(int,int,int,int)");
-        /// <summary>Demo.IntroScale 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot1 = RevPatch.Register("Demo.IntroScale", "float(bool)");
-        /// <summary>Demo.PanelBorder 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot2 = RevPatch.Register("Demo.PanelBorder", "float(float)");
-        /// <summary>Demo.Points 的直达入口，下标随本次生成结果使用。</summary>
-        internal static readonly RevPatchSlot Slot3 = RevPatch.Register("Demo.Points", "int(int,int,bool,float)");
+        /// <summary>全部方法与模板都完成后才置位，重复启动不会分配新的方法槽。</summary>
+        private static volatile bool _registered;
+        /// <summary>Demo.ExperienceNeeded 的直达入口，只有生成目录可以赋值。</summary>
+        internal static RevPatchSlot Slot0
+        {
+            get;
+            private set;
+        }
+        /// <summary>Demo.IntroScale 的直达入口，只有生成目录可以赋值。</summary>
+        internal static RevPatchSlot Slot1
+        {
+            get;
+            private set;
+        }
+        /// <summary>Demo.PanelBorder 的直达入口，只有生成目录可以赋值。</summary>
+        internal static RevPatchSlot Slot2
+        {
+            get;
+            private set;
+        }
+        /// <summary>Demo.Points 的直达入口，只有生成目录可以赋值。</summary>
+        internal static RevPatchSlot Slot3
+        {
+            get;
+            private set;
+        }
         /// <summary>基础包构建可选生成模板表，没有此文件时编译器会消去本调用。</summary>
         static partial void BindTemplates();
-        /// <summary>显式类型初始化保证首次调用 RegisterAll 前全部静态槽都已登记。</summary>
+        /// <summary>宿主直接使用原生规则桥时也能取得全部槽，不依赖先打开更新界面。</summary>
         static RevPatchCatalog()
         {
-            BindTemplates();
+            RegisterAll();
         }
 
-        /// <summary>此调用触发一次类型初始化。重复进入大厅仍沿用相同的槽。</summary>
+        /// <summary>直接调用与委托调用都显式登记整张表，模板只能绑定到已登记的槽。</summary>
         public static void RegisterAll()
         {
+            if (_registered)
+            {
+                return;
+            }
+            Slot0 = RevPatch.Register("Demo.ExperienceNeeded", "int(int,int,int,int)");
+            Slot1 = RevPatch.Register("Demo.IntroScale", "float(bool)");
+            Slot2 = RevPatch.Register("Demo.PanelBorder", "float(float)");
+            Slot3 = RevPatch.Register("Demo.Points", "int(int,int,bool,float)");
+            BindTemplates();
+            _registered = true;
         }
     }
 }

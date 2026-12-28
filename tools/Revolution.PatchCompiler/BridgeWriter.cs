@@ -23,25 +23,42 @@ namespace Revolution.PatchCompiler
             text.AppendLine("    /// <summary>由宿主在首次检查补丁之前登记方法清单，避免未使用的规则漏注册。</summary>");
             text.AppendLine("    public static partial class RevPatchCatalog");
             text.AppendLine("    {");
+            text.AppendLine("        /// <summary>全部方法与模板都完成后才置位，重复启动不会分配新的方法槽。</summary>");
+            text.AppendLine("        private static volatile bool _registered;");
             for (int i = 0; i < methods.Length; i++)
             {
                 var rule = methods[i];
-                text.AppendLine($"        /// <summary>{rule.Id} 的直达入口，下标随本次生成结果使用。</summary>");
-                text.AppendLine($"        internal static readonly RevPatchSlot Slot{i} = RevPatch.Register(\"{rule.Id}\", \"{rule.Signature}\");");
+                text.AppendLine($"        /// <summary>{rule.Id} 的直达入口，只有生成目录可以赋值。</summary>");
+                text.AppendLine($"        internal static RevPatchSlot Slot{i}");
+                text.AppendLine("        {");
+                text.AppendLine("            get;");
+                text.AppendLine("            private set;");
+                text.AppendLine("        }");
             }
 
-            // 显式静态构造可防止 beforefieldinit 延迟注册，调用 RegisterAll 即确保整组槽已经建立。
+            // 不能用空委托间接触发静态构造。IL2CPP 可直接调用方法地址，注册必须是方法体本身的可观察行为。
             text.AppendLine("        /// <summary>基础包构建可选生成模板表，没有此文件时编译器会消去本调用。</summary>");
             text.AppendLine("        static partial void BindTemplates();");
-            text.AppendLine("        /// <summary>显式类型初始化保证首次调用 RegisterAll 前全部静态槽都已登记。</summary>");
+            text.AppendLine("        /// <summary>宿主直接使用原生规则桥时也能取得全部槽，不依赖先打开更新界面。</summary>");
             text.AppendLine("        static RevPatchCatalog()");
             text.AppendLine("        {");
-            text.AppendLine("            BindTemplates();");
+            text.AppendLine("            RegisterAll();");
             text.AppendLine("        }");
             text.AppendLine();
-            text.AppendLine("        /// <summary>此调用触发一次类型初始化。重复进入大厅仍沿用相同的槽。</summary>");
+            text.AppendLine("        /// <summary>直接调用与委托调用都显式登记整张表，模板只能绑定到已登记的槽。</summary>");
             text.AppendLine("        public static void RegisterAll()");
             text.AppendLine("        {");
+            text.AppendLine("            if (_registered)");
+            text.AppendLine("            {");
+            text.AppendLine("                return;");
+            text.AppendLine("            }");
+            for (int i = 0; i < methods.Length; i++)
+            {
+                var rule = methods[i];
+                text.AppendLine($"            Slot{i} = RevPatch.Register(\"{rule.Id}\", \"{rule.Signature}\");");
+            }
+            text.AppendLine("            BindTemplates();");
+            text.AppendLine("            _registered = true;");
             text.AppendLine("        }");
             text.AppendLine("    }");
             text.AppendLine("}");

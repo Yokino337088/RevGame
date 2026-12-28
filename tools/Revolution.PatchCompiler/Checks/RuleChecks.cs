@@ -40,6 +40,14 @@ namespace Revolution.PatchCompiler
         {
             var old = Showcase.Build(false);
             var newer = Showcase.Build(true);
+            // 桌面 CLR 会帮空方法触发类型初始化，必须额外检查生成源码，防止 IL2CPP 再次退回空委托。
+            int entry = old.Bridge.IndexOf("public static void RegisterAll()", StringComparison.Ordinal);
+            int bind = old.Bridge.IndexOf("BindTemplates();", entry, StringComparison.Ordinal);
+            foreach (var rule in old.Input.Rules.Values)
+            {
+                int slot = old.Bridge.IndexOf($"RevPatch.Register(\"{rule.Id}\", \"{rule.Signature}\")", entry, StringComparison.Ordinal);
+                Check(slot > entry && slot < bind, "注册委托必须在绑定模板前显式登记 " + rule.Id);
+            }
             Check(old.Input.Contract == newer.Input.Contract && old.Input.Contract == RevPatch.Contract, "设备和离线签名摘要不同");
             Check(old.Input.Host == newer.Input.Host && old.Bridge == newer.Bridge, "方法体变化误触发升级基础包");
             Check(old.Bridge == File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Demo", "ExampleRules.g.cs")).ReplaceLineEndings("\n"), "调用桥没有重新生成");
@@ -233,7 +241,12 @@ namespace Revolution.PatchCompiler
         /// <summary>云端入口执行完毕后撤销活动版本和计数，确保演示工具后续调用不受污染。</summary>
         internal static void Run()
         {
+            // 模拟 Player 将方法组交给异步引导。首次走委托，随后再直调，两个入口必须看到同一份完整契约。
+            Action register = RevPatchCatalog.RegisterAll;
+            register();
+            string first = RevPatch.Contract;
             RevPatchCatalog.RegisterAll();
+            Check(first == RevPatch.Contract, "委托和直接注册的契约不一致");
             RevPatch.CollectMetrics = true;
             try
             {

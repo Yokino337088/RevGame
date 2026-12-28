@@ -330,7 +330,9 @@ namespace RevGame.Flow
             }
             if (!HasChanges)
             {
-                return Message + "\n检查更新只查签名清单，确认后才下载。"
+                string diagnostic = string.IsNullOrEmpty(StartupError) || Message.Contains(StartupError)
+                    ? string.Empty : "\n启动诊断 " + StartupError;
+                return Message + diagnostic + "\n检查更新只查签名清单，确认后才下载。"
                     + "\n核心包含正式加载画面、大厅和第一章。"
                     + "\n已装玩法只补需要的文件，未安装的内容仍按需下载。"
                     + "\n新版本在下次启动时启用。";
