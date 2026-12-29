@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="674" height="60" viewBox="0 0 674 60" stroke-linejoin="round" stroke-linecap="round">
+<title>AmberFill</title>
+<defs>
+<linearGradient id="peach" x2="0%" y2="100%"><stop offset="0" stop-color="#fff4c2" stop-opacity="1"/><stop offset="0.25" stop-color="#ffcb73" stop-opacity="1"/><stop offset="0.5" stop-color="#ff9a59" stop-opacity="1"/><stop offset="0.75" stop-color="#c6554e" stop-opacity="1"/><stop offset="1" stop-color="#ffac63" stop-opacity="1"/></linearGradient>
+</defs>
+<g transform="translate(0 0) scale(1 2)" opacity="1">
+<path d="M0 0 H674 L654 30 H0Z" fill="url(#peach)" opacity="1" /><path d="M12 3 H665" fill="none" opacity="0.76" stroke="#fffdeb" stroke-width="2" />
+</g>
+
+</svg>

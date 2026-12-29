@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="272" height="272" viewBox="0 0 272 272" stroke-linejoin="round" stroke-linecap="round">
+<title>Glow</title>
+<defs>
+
+</defs>
+<g transform="translate(136 136) " opacity="1">
+<ellipse cx="0" cy="0" rx="136" ry="136" fill="#ffffff" opacity="0.025" /><ellipse cx="0" cy="0" rx="111" ry="111" fill="none" opacity="0.94" stroke="#fff" stroke-width="2.5" stroke-dasharray="44 9 5 5 100 14"/><g transform="translate(72 -83) rotate(0) scale(16)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff" opacity="1" />
+</g>
+
+</g>
+
+</svg>

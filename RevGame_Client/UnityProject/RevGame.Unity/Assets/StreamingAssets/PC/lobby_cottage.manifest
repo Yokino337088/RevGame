@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1959844045
+CRC: 3831421261
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 5709efb5af1a94db75760c7e016ba59e
+    Hash: fc4d6860a4ff08b2ebdaa6ad5d850e67
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 5709efb5af1a94db75760c7e016ba59e
+    Hash: fc4d6860a4ff08b2ebdaa6ad5d850e67
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -25,4 +25,4 @@ Assets:
 - Assets/GameRes/Lobby/MagicCottage.png
 - Assets/GameRes/Lobby/MagicCottageNatureMask.png
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

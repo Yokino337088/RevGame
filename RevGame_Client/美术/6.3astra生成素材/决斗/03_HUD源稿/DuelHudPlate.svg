@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="814" height="110" viewBox="0 0 814 110" stroke-linejoin="round" stroke-linecap="round">
+<title>DuelHudPlate</title>
+<defs>
+<linearGradient id="night" x2="0%" y2="100%"><stop offset="0" stop-color="#233756" stop-opacity="1"/><stop offset="0.5" stop-color="#0a1623" stop-opacity="1"/><stop offset="1" stop-color="#132738" stop-opacity="1"/></linearGradient>
+<linearGradient id="met" x2="100%" y2="100%"><stop offset="0" stop-color="#a16c38" stop-opacity="1"/><stop offset="0.25" stop-color="#ffe9ad" stop-opacity="1"/><stop offset="0.5" stop-color="#f0bb6a" stop-opacity="1"/><stop offset="0.75" stop-color="#fff6d2" stop-opacity="1"/><stop offset="1" stop-color="#bc8139" stop-opacity="1"/></linearGradient>
+</defs>
+<g transform="translate(-80 -20) " opacity="1">
+<path d="M87 35 H768 L844 52 L890 66 L844 112 H91Z" fill="#071325" opacity="0.8" /><path d="M97 61 H879 L845 101 H97Z" fill="url(#night)" opacity="1" stroke="#0b1726" stroke-width="6" paint-order="stroke"/><path d="M99 59 H884 L846 103 H123" fill="none" opacity="1" stroke="url(#met)" stroke-width="2.7" /><path d="M150 66 H864 L839 96 H150Z" fill="#0e1623" opacity="1" /><path d="M126 106 H808 L785 125 H129Z" fill="#0a1524" opacity="0.85" /><path d="M155 123 H785 L801 108" fill="none" opacity="0.72" stroke="#f4d79b" stroke-width="1" /><path d="M154 51 L167 26 H174 M251 47 H543" fill="none" opacity="0.55" stroke="#f4d79b" stroke-width="1" /><path d="M806 38 L855 55 L808 51 L763 35Z" fill="url(#met)" opacity="1" /><path d="M787 32 L842 47" fill="none" opacity="1" stroke="#fff9df" stroke-width="1.6" />
+</g>
+
+</svg>

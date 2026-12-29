@@ -1,17 +1,99 @@
+using DG.Tweening;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    // 战斗按键在触点按下时提交一次意图，返回大厅等菜单按钮继续使用普通 Button。
+    /// <summary>战斗按键在触点按下时提交一次意图。缩放和能量提示只作用于子层，不改变圆形触点范围。</summary>
     public sealed class DuelPressButton : Button
     {
-        // 按下时先进入 UGUI 按压状态，再给决斗输入缓冲一次边沿。
+        /// <summary>图标、按压高光和标题一起随绘制层缩放。</summary>
+        private RectTransform _art;
+        /// <summary>技能冷色图案，能量不足时压低亮度。</summary>
+        private Image _icon;
+        /// <summary>触点或键盘提交后高亮的内圈。</summary>
+        private Image _ring;
+        /// <summary>剩余能量相对于本招消耗的弧线，只在技能按钮存在。</summary>
+        private Image _charge;
+        /// <summary>大招可用、掠羽可破印时显示的外圈。</summary>
+        private Image _glow;
+        /// <summary>绑定时预热，销毁时解除，连按只重新启动当前按钮的补间。</summary>
+        private Tween _press;
+        /// <summary>连按开始时所处的绘制倍率。</summary>
+        private float _startScale;
+        /// <summary>同一帧的指针与输入回执共用一次视觉反馈。</summary>
+        private int _lastFrame = -1;
+
+        /// <summary>HUD 初次绑定时一次性读取预制体，不在响应输入时查找组件。</summary>
+        internal void Prepare()
+        {
+            _art = (RectTransform)transform.Find("Art");
+            _icon = _art.Find("Icon").GetComponent<Image>();
+            _ring = _art.Find("Ring").GetComponent<Image>();
+            _charge = _art.Find("Charge")?.GetComponent<Image>();
+            _glow = _art.Find("Glow")?.GetComponent<Image>();
+            _press = DOVirtual.Float(0, 1, .14f, DrawPress).SetEase(Ease.Linear).SetUpdate(true).SetAutoKill(false).Pause();
+        }
+
+        /// <summary>能量不足仍可提交意图，由原生缓冲和输入回执明确告知未能出招的原因。</summary>
+        internal void SetEnergy(int energy, int cost, bool accent)
+        {
+            bool ready = energy >= cost;
+            _icon.color = ready ? Color.white : new Color32(106, 124, 146, 255);
+            _charge.fillAmount = ready ? 0 : energy / (float)cost;
+            _glow.enabled = ready && accent;
+        }
+
+        /// <summary>从当前状态接续按压反馈，键盘与触控只改变同一个绘制层。</summary>
+        internal void Pulse()
+        {
+            if (_press == null || !isActiveAndEnabled || _lastFrame == Time.frameCount)
+            {
+                return;
+            }
+            _lastFrame = Time.frameCount;
+            _startScale = _art.localScale.x;
+            _press.Restart();
+        }
+
+        /// <summary>短按轻缩到九成，内圈随回弹逐渐消失。</summary>
+        private void DrawPress(float t)
+        {
+            float scale = t < .25f ? Mathf.SmoothStep(_startScale, .91f, t * 4) :
+                Mathf.SmoothStep(.91f, 1, Mathf.InverseLerp(.25f, 1, t));
+            _art.localScale = Vector3.one * scale;
+            _ring.enabled = t < 1;
+            _ring.canvasRenderer.SetAlpha(1 - t);
+        }
+
+        /// <summary>进入回放、结算或临时隐藏按钮时停止并回到未按下姿势。</summary>
+        protected override void OnDisable()
+        {
+            if (_press != null)
+            {
+                _press.Pause();
+                _art.localScale = Vector3.one;
+                _ring.enabled = false;
+                _lastFrame = -1;
+            }
+            base.OnDisable();
+        }
+
+        /// <summary>按钮随 HUD 实例销毁后释放预热补间，防止残留场景节点。</summary>
+        protected override void OnDestroy()
+        {
+            _press?.Kill();
+            base.OnDestroy();
+        }
+
+        /// <summary>按下时进入按压状态，再给决斗输入缓冲一次边沿。</summary>
         public override void OnPointerDown(PointerEventData eventData)
         {
             base.OnPointerDown(eventData);
             if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable())
             {
+                Pulse();
                 onClick.Invoke();
             }
         }

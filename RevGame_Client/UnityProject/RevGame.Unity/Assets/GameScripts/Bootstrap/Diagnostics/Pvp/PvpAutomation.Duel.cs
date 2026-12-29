@@ -117,6 +117,12 @@ namespace RevGame.Pvp
         private static void RegisterDuelAutomation()
         {
             RegisterDuelHudAutomation();
+#if UNITY_EDITOR
+            RevRuntimeAutomation.Register("pvp.duel-arcade-record", "记录隔离 UTP 对局的真实六连，仅在鸦印准备完成后调用", Empty,
+                _ => StartArcadeCheck(prepare: false, record: true), owner: Owner);
+            RevRuntimeAutomation.Register("pvp.duel-arcade-record-state", "读取本轮六连录制的状态与证据路径", Empty,
+                _ => DuelRecordingState(), readOnly: true, owner: Owner);
+#endif
             RevGM.Register("围棋对战/决斗帧同步状态", "读取联机收帧、缺口、原生执行和显示进度", _ => FormatDuelSyncState());
             RevRuntimeAutomation.Register("pvp.duel-sync-state", "只读当前决斗接收窗口和显示进度", Empty,
                 _ => ReadDuelSyncState(), readOnly: true, owner: Owner);
@@ -169,7 +175,7 @@ namespace RevGame.Pvp
             {
                 var state = Service.DuelSnapshot;
                 var view = UnityEngine.Object.FindObjectOfType<RevGame.View.PvpDuelView>();
-                return new Dictionary<string, object> { ["scene"] = RevScene.CurrentName, ["transitioning"] = Flow.IsTransitioning,
+                var result = new Dictionary<string, object> { ["scene"] = RevScene.CurrentName, ["transitioning"] = Flow.IsTransitioning,
                     ["eligible"] = Service.CanChallengeDuel, ["ready"] = Service.DuelBothReady, ["frame"] = state.Frame,
                     ["fighting"] = state.Frame >= 5, ["result"] = state.Result, ["hash"] = state.Hash, ["error"] = Service.DuelError,
                     ["resultBackdropFillsScreen"] = BlackBackdropFillsScreen(view?.HudPanel?.transform, "ResultBackdrop"),
@@ -234,11 +240,14 @@ namespace RevGame.Pvp
                     ["strikeVisible"] = view != null && (view.Effects.First.enabled || view.Effects.Second.enabled || view.Effects.HasMagicForCheck),
                     ["firstHealth"] = state.FirstHealth, ["secondHealth"] = state.SecondHealth,
                     ["firstHit"] = state.FirstHit, ["secondHit"] = state.SecondHit };
+                // 单独读 HUD 真正消费的命中与残影，避免只凭原生扣血推断玩家看到了反馈。
+                view?.HudPanel?.AppendImpactEvidence(result);
+                return result;
             }, readOnly: true, owner: Owner);
         }
 
-        // 只允许本轮可见测试夹具接收自动指针，普通真人房间不会被诊断命令控制。
-        private static object StartArcadeCheck(bool prepare)
+        /// <summary>自动指针和可选录制共用可见回环局的资格、准备阶段与同一套出招入口。</summary>
+        private static object StartArcadeCheck(bool prepare, bool record = false)
         {
             var view = UnityEngine.Object.FindObjectOfType<PvpDuelView>();
             if (view == null || _lanGameCheck == null || !_lanGameCheck.OwnsVisibleDuel(Service) ||
@@ -247,6 +256,21 @@ namespace RevGame.Pvp
             {
                 return Result(false, "请先进入隔离的可见 UTP 决斗并完成相应准备。");
             }
+#if UNITY_EDITOR
+            if (_recording != null && _recording.Running)
+            {
+                return Result(false, "上一段六连还在采集或保存。");
+            }
+            if (record)
+            {
+                if (Screen.width != 1920 || Screen.height != 1080)
+                {
+                    return Result(false, "六连录制需要 1920×1080 的 Game View。");
+                }
+                _recording = new DuelRecording();
+                RevMono.StartCoroutine(_recording.Capture(view));
+            }
+#endif
             _arcadeStage = prepare ? "approach" : "combo";
             _arcadeError = "";
             RunArcadeCheck(view, prepare).Forget();
@@ -267,7 +291,9 @@ namespace RevGame.Pvp
                     _arcadeMarked = false;
                     _arcadeDetonated = false;
                     PressDuelHudButton(stick, pointer, .72f);
-                    await WaitForDuelControl(id, () => service.DuelSnapshot.SecondX - service.DuelSnapshot.FirstX <= 910, "接近训练对手");
+                    // 刚进入低扫的有效距离就松手，给后面四段原生前冲留出站位。
+                    int reach = DuelConfig.ActionRange(true, 1);
+                    await WaitForDuelControl(id, () => service.DuelSnapshot.SecondX - service.DuelSnapshot.FirstX <= reach, "接近训练对手");
                     ExecuteEvents.Execute(stick, pointer, ExecuteEvents.pointerUpHandler);
                     await WaitForDuelControl(id, () => service.DuelSnapshot.FirstEnergy >= 92, "连招能量");
                     _arcadePan = Mathf.Abs(view.CameraRig.Fighters.anchoredPosition.x);

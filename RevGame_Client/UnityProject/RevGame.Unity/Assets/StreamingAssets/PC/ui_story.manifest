@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1329982848
+CRC: 189703279
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 52f272b8e7565532087f59577b93aa3a
+    Hash: 4bab4705565686da089fcb208358bbd0
   TypeTreeHash:
     serializedVersion: 2
     Hash: 78442aa45650801750878943ee13b8ca
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 52f272b8e7565532087f59577b93aa3a
+    Hash: 4bab4705565686da089fcb208358bbd0
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -67,6 +67,6 @@ Assets:
 - Assets/GameRes/UI/Panel/Story/TutorialPanel.prefab
 - Assets/GameRes/UI/Panel/Story/StoryPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui

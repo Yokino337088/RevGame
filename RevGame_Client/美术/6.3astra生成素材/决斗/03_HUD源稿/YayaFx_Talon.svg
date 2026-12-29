@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="264" height="264" viewBox="0 0 264 264" stroke-linejoin="round" stroke-linecap="round">
+<title>YayaFx_Talon</title>
+<defs>
+<linearGradient id="met" x2="100%" y2="100%"><stop offset="0" stop-color="#a16c38" stop-opacity="1"/><stop offset="0.25" stop-color="#ffe9ad" stop-opacity="1"/><stop offset="0.5" stop-color="#f0bb6a" stop-opacity="1"/><stop offset="0.75" stop-color="#fff6d2" stop-opacity="1"/><stop offset="1" stop-color="#bc8139" stop-opacity="1"/></linearGradient>
+<radialGradient id="btnMint"><stop offset="0" stop-color="#23bdbd" stop-opacity="1"/><stop offset="0.3333333333333333" stop-color="#156880" stop-opacity="1"/><stop offset="0.6666666666666666" stop-color="#10263e" stop-opacity="1"/><stop offset="1" stop-color="#09152d" stop-opacity="1"/></radialGradient>
+<radialGradient id="ice"><stop offset="0" stop-color="#e7ffff" stop-opacity="1"/><stop offset=".16" stop-color="#62ffee" stop-opacity=".8"/><stop offset=".32" stop-color="#24f9ff" stop-opacity=".41"/><stop offset=".59" stop-color="#198deb" stop-opacity=".18"/><stop offset="1" stop-color="#4aaaff" stop-opacity="0"/></radialGradient>
+<linearGradient id="quill" x2="100%" y2="100%"><stop offset="0" stop-color="#091730" stop-opacity="1"/><stop offset="0.3333333333333333" stop-color="#303456" stop-opacity="1"/><stop offset="0.6666666666666666" stop-color="#171b37" stop-opacity="1"/><stop offset="1" stop-color="#090f24" stop-opacity="1"/></linearGradient>
+<linearGradient id="cobalt" x2="100%" y2="100%"><stop offset="0" stop-color="#171332" stop-opacity="1"/><stop offset="0.3333333333333333" stop-color="#265281" stop-opacity="1"/><stop offset="0.6666666666666666" stop-color="#38c6d1" stop-opacity="1"/><stop offset="1" stop-color="#c8fff5" stop-opacity="1"/></linearGradient>
+<g id="swift"><path d="M0 1 Q-16 -17 -28 -20 Q-55 -23 -86 -52 Q-81 -31 -62 -19 L-78 -26 Q-66 -8 -46 -6 L-61 -6 Q-43 5 -21 4 L-8 12 L-24 26 L-14 24 L-23 35 L-2 27 L10 16 Q32 16 41 5 L58 4 L47 -1 Q42 -16 26 -11 L15 -9 Q18 -32 45 -47 Q69 -58 90 -83 Q65 -75 31 -70 Q-4 -64 -14 -34 Q-11 -19 0 1Z" fill="url(#quill)" opacity="1" stroke="#aaffff" stroke-width="1.4" paint-order="stroke"/><path d="M-7 -14 Q-11 -48 21 -61 L78 -77 Q29 -49 17 -41 L1 -14 L8 -36Z" fill="url(#cobalt)" opacity="1" /><path d="M-9 -3 Q-45 -12 -79 -44 Q-57 -31 -27 -27Z" fill="#5388a6" opacity="1" /><path d="M-3 1 Q-2 -28 23 -51 L57 -66 M11 -9 Q-1 -28 19 -41 M-54 -14 Q-32 -4 -15 -2 M-16 27 L8 13" fill="none" opacity="1" stroke="#f4d79b" stroke-width="1.9" /><path d="M17 5 L31 -5 L49 0 L29 0Z" fill="#0c0d24" opacity="1" /><path d="M30 -5 L41 -6 L35 -2Z" fill="#fff79a" opacity="1" /></g>
+</defs>
+<g transform="translate(132 132) scale(1.2)" opacity="1">
+<ellipse cx="0" cy="0" rx="100" ry="100" fill="#0b1424" opacity="0.83" /><ellipse cx="0" cy="0" rx="97" ry="97" fill="none" opacity="1" stroke="url(#met)" stroke-width="2.6" /><ellipse cx="0" cy="0" rx="90" ry="90" fill="none" opacity="0.85" stroke="#74ffe8" stroke-width="1.5" /><ellipse cx="0" cy="0" rx="86" ry="86" fill="url(#btnMint)" opacity="0.96" /><path d="M-83 19 A85 85 0 0 1 82 -23 Q10 -68 -83 19" fill="#fff9df" opacity="0.11" /><path d="M-79 -35 A86 86 0 0 1 56 -65" fill="none" opacity="0.77" stroke="#fff9df" stroke-width="2.3" /><path d="M-60 62 A87 87 0 0 0 60 62" fill="none" opacity="0.8" stroke="#74ffe8" stroke-width="3" /><g transform="translate(0 0) rotate(12)" opacity="1">
+<ellipse cx="0" cy="-62" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(49)" opacity="1">
+<ellipse cx="0" cy="-65" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(86)" opacity="1">
+<ellipse cx="0" cy="-68" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(123)" opacity="1">
+<ellipse cx="0" cy="-71" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(160)" opacity="1">
+<ellipse cx="0" cy="-74" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(197)" opacity="1">
+<ellipse cx="0" cy="-62" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(234)" opacity="1">
+<ellipse cx="0" cy="-65" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(271)" opacity="1">
+<ellipse cx="0" cy="-68" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(308)" opacity="1">
+<ellipse cx="0" cy="-71" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(345)" opacity="1">
+<ellipse cx="0" cy="-74" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(382)" opacity="1">
+<ellipse cx="0" cy="-62" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(419)" opacity="1">
+<ellipse cx="0" cy="-65" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(456)" opacity="1">
+<ellipse cx="0" cy="-68" rx="1" ry="1.1" fill="#74ffe8" opacity="0.55" />
+</g>
+
+<g transform="translate(0 0) rotate(493)" opacity="1">
+<ellipse cx="0" cy="-71" rx="2" ry="2.1" fill="#74ffe8" opacity="0.55" />
+</g>
+<g transform="translate(0 -14) scale(1.18)" opacity="1">
+<ellipse cx="-2" cy="-3" rx="49" ry="47" fill="url(#ice)" opacity="0.85" /><use xlink:href="#swift" transform="translate(-4 6) rotate(-13) scale(.62)" opacity="1"/><path d="M-50 29 Q-27 28 41 -12 Q-4 30 -50 29" fill="#d9fff4" opacity="1" /><path d="M-37 39 L11 22" fill="none" opacity="1" stroke="#83ffe9" stroke-width="2.7" /><g transform="translate(38 -13) rotate(0) scale(14)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff9df" opacity="1" />
+</g>
+
+</g>
+<g transform="translate(0 0) rotate(0)" opacity="1">
+<path d="M-35 -91 Q-8 -98 0 -108 Q8 -98 35 -91 L0 -97Z" fill="url(#met)" opacity="1" /><path d="M-6 -96 L0 -104 L6 -96 L0 -90Z" fill="#74ffe8" opacity="1" />
+</g>
+
+<g transform="translate(0 0) rotate(180)" opacity="1">
+<path d="M-35 -91 Q-8 -98 0 -108 Q8 -98 35 -91 L0 -97Z" fill="url(#met)" opacity="1" /><path d="M-6 -96 L0 -104 L6 -96 L0 -90Z" fill="#74ffe8" opacity="1" />
+</g>
+
+</g>
+
+</svg>

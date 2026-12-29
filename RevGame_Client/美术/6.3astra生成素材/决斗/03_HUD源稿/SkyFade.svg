@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="8" height="236" viewBox="0 0 8 236" stroke-linejoin="round" stroke-linecap="round">
+<title>SkyFade</title>
+<defs>
+<linearGradient id="fadeT" x2="0%" y2="100%"><stop offset="0" stop-color="#061228" stop-opacity=".91"/><stop offset="0.5" stop-color="#071b33" stop-opacity=".64"/><stop offset="1" stop-color="#07172b" stop-opacity="0"/></linearGradient>
+</defs>
+<rect x="0" y="0" width="8" height="236" rx="0" fill="url(#fadeT)" opacity="1" />
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="180" height="156" viewBox="0 0 180 156" stroke-linejoin="round" stroke-linecap="round">
+<title>PortraitFrame</title>
+<defs>
+<linearGradient id="night" x2="0%" y2="100%"><stop offset="0" stop-color="#233756" stop-opacity="1"/><stop offset="0.5" stop-color="#0a1623" stop-opacity="1"/><stop offset="1" stop-color="#132738" stop-opacity="1"/></linearGradient>
+<linearGradient id="met" x2="100%" y2="100%"><stop offset="0" stop-color="#a16c38" stop-opacity="1"/><stop offset="0.25" stop-color="#ffe9ad" stop-opacity="1"/><stop offset="0.5" stop-color="#f0bb6a" stop-opacity="1"/><stop offset="0.75" stop-color="#fff6d2" stop-opacity="1"/><stop offset="1" stop-color="#bc8139" stop-opacity="1"/></linearGradient>
+</defs>
+<g transform="translate(-16 0) " opacity="1">
+<path d="M40 57 Q31 40 22 28 L61 42 L127 9 L192 22 L144 59 L110 130 L34 145 L51 120Z" fill="url(#night)" opacity="0.94" stroke="#eed390" stroke-width="1.5" paint-order="stroke"/><ellipse cx="102" cy="83" rx="64" ry="64" fill="url(#night)" opacity="1" /><ellipse cx="102" cy="83" rx="61" ry="61" fill="none" opacity="1" stroke="url(#met)" stroke-width="3" /><ellipse cx="102" cy="83" rx="55" ry="55" fill="none" opacity="1" stroke="#fff9df" stroke-width="1.8" /><path d="M30 115 L71 132 L55 134 L92 143 Q48 146 30 115" fill="url(#met)" opacity="1" /><g transform="translate(103 144) rotate(0) scale(12)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff9df" opacity="1" />
+</g>
+<g transform="translate(51 44) rotate(0) scale(8)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff9df" opacity="1" />
+</g>
+
+</g>
+
+</svg>

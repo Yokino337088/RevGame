@@ -60,13 +60,13 @@ namespace RevGame.Editor
             }
         }
 
-        /// <summary>结算返回按钮复用局内奶白底图，不影响同名的局内按钮。</summary>
+        /// <summary>结算返回和回放键共用决斗深色金边底板，标题统一采用浅色。</summary>
         internal static void StyleResultBack(Transform result)
         {
             var image = result.Find("Back").GetComponent<Image>();
             ApplyPlainPlate(image, "PvpDuelHud/Controls/DuelHudIvory");
             image.type = Image.Type.Sliced;
-            DarkText(result, "Back/label");
+            result.Find("Back/label").GetComponent<Text>().color = new Color32(255, 249, 223, 255);
         }
 
         /// <summary>仅替换回忆和小屋气泡，邀请框沿用大厅自己的资源。</summary>

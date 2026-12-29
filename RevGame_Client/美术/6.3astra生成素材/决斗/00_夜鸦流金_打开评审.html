@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜鸦流金 · 决斗评审</title>
+<style>
+:root{color-scheme:dark;--paper:#fff6de;--gold:#ebc584;--line:#3b4659;--dim:#b5c0cf;--jade:#a2f8e8}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 20% 0,#1b3547,transparent 57%),#080f20;color:var(--paper);font:15px/1.56 "Microsoft YaHei",sans-serif}
+main{max-width:1540px;width:95%;margin:0 auto;padding:22px 0}
+header,.tools,.actions,.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:17px}
+h1,h2,p{margin:0}
+h1,h2{font-family:"Noto Serif SC",serif;letter-spacing:.07em}
+h1{font-size:clamp(26px,2.4vw,40px)}
+h1 span{font:500 14px "Microsoft YaHei";color:var(--gold);margin-left:20px}
+h2{font-size:26px}
+button,a{font:inherit;text-decoration:none;color:var(--paper);cursor:pointer;border:1px solid var(--line);background:#162338;padding:9px 14px;border-radius:9px}
+button:hover,a:hover,button:focus-visible{border-color:var(--gold);color:var(--gold)}
+button[aria-pressed=true],.play{background:#f2d39d;border-color:#f2d39d;color:#0c1b2c;font-weight:bold}
+#stage{display:grid;grid-template-columns:minmax(0,1fr) 306px;gap:15px;align-items:start}
+figure{margin:0;border-radius:13px;border:1px solid var(--line);overflow:hidden;background:#080e1b}
+figure a{display:block;padding:0;background:#081528;border:0}
+#picture{width:100%;display:block;max-height:76vh;object-fit:contain}
+figcaption{display:flex;align-items:center;gap:9px;padding:10px 14px;color:var(--dim);font-size:13px;flex-wrap:wrap}
+figcaption a{padding:5px 10px;color:var(--jade);background:#142033}
+figcaption span{margin-right:auto}
+aside{display:grid;gap:9px}
+article{background:#101e32;border:1px solid var(--line);border-radius:14px;padding:18px 17px}
+article p{margin:10px 0 14px;color:var(--dim);font-size:14px}
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+nav button{font-size:14px;padding:8px 6px}
+#clips{display:flex;flex-wrap:wrap;gap:5px}
+#clips button{color:var(--jade);font-size:14px;padding:8px 11px}
+.heading{color:var(--gold);font:14px Bahnschrift,monospace}
+.heading h2{color:var(--paper)}
+footer{margin-top:16px;border-top:1px solid var(--line);padding-top:13px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+footer p{font-size:13px}
+audio{height:37px;width:min(440px,100%)}
+#now{color:var(--jade);font-size:15px}
+@media(max-width:940px){#stage{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}h1 span{font-size:12px;margin-left:11px}#picture{max-height:none}}
+@media(max-width:620px){aside{grid-template-columns:1fr}nav{grid-template-columns:repeat(3,1fr)}.tools{gap:6px}button,a{font-size:13px;padding:8px}.heading h2{font-size:22px}article{padding:13px}footer{margin-top:10px}header{margin-bottom:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>夜鸦流金<span>决斗 / HUD 与技能评审</span></h1>
+<div class="tools">
+<button class="play" id="combo">▶　实速六连</button>
+<button id="dry">空挥对照</button>
+<button id="singles">逐招试听</button>
+<button id="mute">停止</button></div></header>
+<div id="stage">
+<figure>
+<a id="png" target="_blank"><img id="picture" alt="决斗设计稿"></a>
+<figcaption><span id="size"></span><a id="full" target="_blank">查看大图</a><a id="source" target="_blank">SVG 源稿</a></figcaption>
+</figure>
+<aside>
+<article><div class="heading"><h2 id="title"></h2><span id="timing"></span></div>
+<p id="tip"></p><div id="clips"></div></article>
+<nav id="shots" aria-label="招式与界面"></nav>
+</aside>
+</div>
+<footer>
+<div><div id="now">点选招式，可单听起手与命中</div>
+<p>整页合成设计稿 · 技能时间从各招起手计算 · 六连按最早衔接时刻切换分镜 · 方向键翻页</p></div>
+<audio id="player" controls preload="none"></audio>
+</footer>
+</main>
+<script>
+// 一张分镜对应一组原画、一份 SVG 和可选的独立试听段落。
+const shots=[
+['触屏常态','01_月翎对决_触屏常态','HUD','上方对称显示生命、能量与席位。下方左移右攻，局中留给角色和技能。'],
+['低扫','09_踏金_低扫','150 ms','鞋底擦地，亮芯在脚踝，短响收住第一拍。','03_低扫'],
+['二段踢','10_踏金_二段踢','150 ms','扇形双弧向前合拢，胸腹受击，撞击音多一层皮革拍声。','04_二段踢'],
+['旋踢','02_踏金_旋踢','200 ms','收腿带起金羽，脚跟挑到肩颈。把三段普攻最厚的重音留给这一脚。此页含键盘提示。','05_旋踢'],
+['鸦袭','08_鸦袭_施印','200 ms','细羽沿手指方向飞出，青色鸦眼亮起。短促的晶体声提示施印。','06_鸦袭'],
+['掠羽无印','11_掠羽_无印','250 ms','一条青色羽刃快速切过，单次命中 18 点。对照破印版的第二声。','09_掠羽无印'],
+['掠羽破印','04_掠羽_破印','250 ms','切开鸦印，紫晶碎片在约 57 ms 后迸出。一次命中合计 28 点。','07_掠羽破印'],
+['鸦宴','03_鸦宴_月蚀','350 ms','双翼收势，响指后约 50 ms 下砸，地面金环与第二拍相隔主撞击约 92 ms。','08_鸦宴'],
+['腿法分镜','05_招式分镜_腿法与鸦袭','分镜','对照脚踝、胸腹、肩颈三处落点和施印的青色反馈。'],
+['技能分镜','06_招式分镜_掠羽与鸦宴','分镜','上排对照有印与无印，下排展示响指和俯冲两个时刻。'],
+['操作与状态','07_战斗界面_操作与状态','HUD','按下、能量不足、连击、重连和结算操作。终结重音只供击倒时选用。','10_终结重音']
+];
+const $=id=>document.getElementById(id);
+const player=$('player');
+let selected=-1,sequence=null,tick=0;
+const loaded=shots.map(shot=>{
+ const image=new Image();
+ image.src='01_设计稿/'+shot[1]+'.png';
+ return image;
+});
+// 选择画面时同步试听按钮和文件链接。
+function select(index)
+{
+ if(selected===index)return;
+ selected=index;
+ const [label,file,time,tip,clip]=shots[index];
+ $('picture').src=loaded[index].src;
+ $('picture').alt=label+'合成稿';
+ $('title').textContent=label;
+ $('timing').textContent=time;
+ $('tip').textContent=tip;
+ $('size').textContent=(index>=8?'2400 × 1620':'1920 × 1080')+'　/　'+file.slice(3);
+ $('source').href='01_设计稿/'+file+'.svg';
+ $('png').href=$('full').href=loaded[index].src;
+ [...$('shots').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index?'true':'false'));
+ $('clips').replaceChildren();
+ if(!clip)return;
+ const events=index===10?[['终结重音',clip]]:[['整招',clip],['起手','起手_'+(index===5||index===6?'掠羽':label)],['命中','命中_'+label]];
+ for(const [name,key] of events)
+ {
+  const b=document.createElement('button');
+  b.textContent='▶ '+name;
+  b.onclick=()=>play(key);
+  $('clips').appendChild(b);
+ }
+}
+// 只在实速串联时用音频播放头切换静止稿，拖动播放器也能同步定位。
+function sample()
+{
+ if(!sequence)return;
+ const time=player.currentTime*1000;
+ let index=0;
+ for(const [ms,shot] of sequence)
+ {
+  if(time>=ms)index=shot;
+ }
+ select(index);
+}
+function frame()
+{
+ sample();
+ if(sequence&&!player.paused)tick=requestAnimationFrame(frame);
+}
+function stop()
+{
+ sequence=null;
+ player.pause();
+ player.currentTime=0;
+ cancelAnimationFrame(tick);
+ $('now').textContent='已停止';
+}
+function play(key,schedule=null)
+{
+ stop();
+ sequence=schedule;
+ player.src='02_音效试听/'+key+'.wav';
+ $('now').textContent='试听　·　'+key.replace(/^\d+_/,'').replace('_',' / ');
+ player.play().catch(err=>{
+  if(err.name!=='AbortError')$('now').textContent='请检查音效试听目录，或用本地浏览器打开本页';
+ });
+}
+player.onplay=()=>{cancelAnimationFrame(tick);frame()};
+player.onseeked=sample;
+player.onpause=()=>cancelAnimationFrame(tick);
+$('combo').onclick=()=>play('00_六连实速',[[150,1],[350,2],[600,3],[850,4],[1150,6],[1550,7]]);
+$('dry').onclick=()=>{select(0);play('01_空挥对照')};
+$('singles').onclick=()=>play('02_逐招试听',[[0,1],[635,2],[1345,3],[2250,4],[3110,6],[4195,7],[5704,5],[6524,10]]);
+$('mute').onclick=stop;
+shots.forEach((row,i)=>{
+ const btn=document.createElement('button');
+ btn.textContent=row[0];
+ btn.onclick=()=>{stop();select(i)};
+ $('shots').appendChild(btn);
+});
+document.addEventListener('keydown',event=>{
+ if(event.target===player || !['ArrowLeft','ArrowRight'].includes(event.key))return;
+ event.preventDefault();
+ stop();
+ select((selected+shots.length+(event.key==='ArrowRight'?1:-1))%shots.length);
+});
+select(7);
+</script>
+</body></html>

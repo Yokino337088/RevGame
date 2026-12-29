@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    /// <summary>双人镜头只平移舞台的横轴。画布尺寸决定固定比例，RevUI 不随舞台移动。</summary>
+    /// <summary>双人镜头跟随确认坐标横移，命中时叠加短促二维冲击。画布比例和操作区独立。</summary>
     public sealed class DuelCameraRig : MonoBehaviour
     {
         // 决斗舞台的全屏矩形，轴心与角色锚点一致。
@@ -36,10 +36,8 @@ namespace RevGame.View
         private float _impactStart;
         /// <summary>根据招式确定的衰减时长，零表示无震动。</summary>
         private float _impactSeconds;
-        /// <summary>峰值振幅，单位为设计像素，小于背景预留的二十像素。</summary>
-        private float _impactForce;
-        /// <summary>出招者朝向。同强度互击为零，仅保留纵向冲击。</summary>
-        private int _impactFacing;
+        /// <summary>沿来力方向的峰值位移，单位设计像素。两轴均小于背景预留边距。</summary>
+        private Vector2 _impactOffset;
         // 第一次采样直接取开局位置，避免从编辑器构图突然划过场地。
         private bool _initialized;
         // 两席上一次碰到的边界，0 为场内；持续顶住时不会每帧触发。
@@ -87,14 +85,30 @@ namespace RevGame.View
             return x <= -DuelConfig.ArenaExtent ? -1 : x >= DuelConfig.ArenaExtent ? 1 : 0;
         }
 
-        /// <summary>由确认命中触发，轻击短收，重击多留一段衰减。传零或关闭震动时当场取消。</summary>
-        internal void Kick(float pixels, int facing)
+        /// <summary>同帧互击居中。重击主拍期间拒绝较弱的镜头抢占，轻扫与空挥不重置震动。</summary>
+        internal void Kick(Vector2 impulse, int facing, float seconds)
         {
-            _impactForce = pixels;
-            _impactFacing = facing;
-            _impactStart = Time.unscaledTime;
-            _impactSeconds = pixels > 0 && GameDisplaySettings.Budget.Enabled(RevVisualMute.Shake)
-                ? .081f + pixels * .008f : 0;
+            if (seconds <= 0 || !GameDisplaySettings.Budget.Enabled(RevVisualMute.Shake))
+            {
+                return;
+            }
+            float now = Time.unscaledTime;
+            if (now - _impactStart < _impactSeconds * .6f && impulse.sqrMagnitude < _impactOffset.sqrMagnitude)
+            {
+                return;
+            }
+            _impactStart = now;
+            _impactSeconds = seconds;
+            _impactOffset = facing == 0
+                ? new Vector2(0, -impulse.magnitude * .7f)
+                : new Vector2(impulse.x * facing, impulse.y);
+        }
+
+        /// <summary>换局或重连取消尚未播完的镜头，不干预双方跟随速度。</summary>
+        internal void ResetKick()
+        {
+            _impactSeconds = 0;
+            _impactOffset = Vector2.zero;
         }
 
         /// <summary>以两席确认坐标构图，方向冲击只叠加在舞台，HUD、触屏坐标和相机跟随速度保持独立。</summary>
@@ -139,10 +153,10 @@ namespace RevGame.View
                 }
                 else
                 {
-                    // 先沿发力方向推，随后反弹并衰减。互击不让镜头偏向某一席。
-                    float pulse = Mathf.Cos(phase * Mathf.PI * 3) * (1 - phase) * (1 - phase) * _impactForce;
-                    position.x += pulse * _impactFacing;
-                    position.y -= pulse * (_impactFacing == 0 ? .7f : .32f);
+                    // 轻击只做一次回弹，重击增加快速余震。鸦宴沿纵向复位，地面第二拍不再推镜。
+                    float cycles = _impactSeconds < .1f ? 1.7f : 3f;
+                    float pulse = Mathf.Cos(phase * Mathf.PI * cycles) * (1 - phase) * (1 - phase);
+                    position += _impactOffset * pulse;
                 }
             }
             if (Fighters.anchoredPosition != position)

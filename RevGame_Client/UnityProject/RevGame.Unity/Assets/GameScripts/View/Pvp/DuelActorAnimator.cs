@@ -208,11 +208,11 @@ namespace RevGame.View
         // 同一招从本机预演切换到权威起手时沿用现有姿态，不能每个网络帧重启一次。
         private bool _previewing;
 
-        /// <summary>按当前快照选姿态。接触停顿只固定采样图片，不延长规则硬直或阻挡切换到下一招。</summary>
+        /// <summary>按当前快照选姿态。hitTime 非负时直接使用本次受力采样，击倒先表现失衡再落地。</summary>
         public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction,
-            int jumpSpriteIndex = -1, bool previewing = false, bool holdContact = false)
+            int jumpSpriteIndex = -1, bool previewing = false, bool holdContact = false, float hitTime = -1)
         {
-            Pose next = health == 0 ? Pose.Down : stun > 0 ? Pose.Hit : action switch
+            Pose next = health == 0 && hitTime < 0 ? Pose.Down : stun > 0 || hitTime >= 0 ? Pose.Hit : action switch
             {
                 1 => Pose.Attack1,
                 2 => Pose.Attack2,
@@ -247,7 +247,11 @@ namespace RevGame.View
             _attackStart = attackStart;
             _paintedHealth = health;
             _machine.UpdateState(Time.unscaledDeltaTime);
-            // 攻击方定在实际接触原画，受击方立刻切到受击或倒地首图。逻辑年龄与动作实例编号始终使用真值。
+            // 两席复用同一确认时刻。受方松开定姿后按绝对年龄采样，攻方在取消时可以立刻换招。
+            if (hitTime >= 0)
+            {
+                _poseSeconds = hitTime;
+            }
             if (holdContact && attackStart >= 0)
             {
                 age = DuelConfig.ActionHitFrame(action);

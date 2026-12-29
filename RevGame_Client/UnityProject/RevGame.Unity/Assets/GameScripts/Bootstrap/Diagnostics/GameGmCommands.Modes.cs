@@ -194,6 +194,10 @@ namespace RevGame.Bootstrap
             // 隔离训练局通过同一组正式 HUD 输入，验证施印、横扫和引爆。
             RegisterAction("围棋对战/鸦印准备", "接近隔离训练对手并蓄能", "pvp.duel-arcade-prepare");
             RegisterAction("围棋对战/鸦印连招", "依次点击三段普攻、鸦袭、掠羽和鸦宴", "pvp.duel-arcade-combo");
+#if UNITY_EDITOR
+            RegisterAction("围棋对战/鸦印录制", "在已准备的隔离局点击六连并采集 1920×1080 实际画面", "pvp.duel-arcade-record");
+            RegisterAction("围棋对战/鸦印录制状态", "读取实际采帧数、时间轴目录和录制错误", "pvp.duel-arcade-record-state");
+#endif
             RegisterAction("围棋对战/鸦印结果", "读取落地、标记和额外伤害结果", "pvp.duel-arcade-state");
             RegisterAction("围棋对战/决斗状态", "查看选角、就绪、帧同步和决斗状态", "pvp.duel-state");
         }

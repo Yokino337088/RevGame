@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="8" height="367" viewBox="0 0 8 367" stroke-linejoin="round" stroke-linecap="round">
+<title>GroundFade</title>
+<defs>
+<linearGradient id="fadeB" x2="0%" y2="100%"><stop offset="0" stop-color="#0a1225" stop-opacity="0"/><stop offset="0.5" stop-color="#06182a" stop-opacity=".16"/><stop offset="1" stop-color="#061023" stop-opacity=".72"/></linearGradient>
+</defs>
+<rect x="0" y="0" width="8" height="367" rx="0" fill="url(#fadeB)" opacity="1" />
+</svg>

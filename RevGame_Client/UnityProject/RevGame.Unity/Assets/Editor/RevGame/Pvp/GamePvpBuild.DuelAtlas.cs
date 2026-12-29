@@ -18,9 +18,12 @@ namespace RevGame.Editor
         private const string DuelFighterAtlasPath = DuelAnimationFolder + "/DuelFighters.spriteatlasv2";
         private const int DuelFighterAtlasPageSize = 2048;
 
+        /// <summary>擂台装配回执，包含画面绑定和本机 Game View 的音频监听条件。</summary>
         [Serializable]
         public sealed class DuelFighterAtlasResult
         {
+            /// <summary>Game View 静音会影响录制回读，验收仅报告该值，尊重开发者的音频设置。</summary>
+            public bool editorAudioMuted;
             public string atlasPath;
             public string buildTarget;
             public bool includeInBuild;
@@ -74,6 +77,7 @@ namespace RevGame.Editor
             AssetDatabase.SaveAssets();
             return new DuelFighterAtlasResult
             {
+                editorAudioMuted = EditorUtility.audioMasterMute,
                 atlasPath = DuelFighterAtlasPath,
                 buildTarget = target.ToString(),
                 includeInBuild = ((SpriteAtlasImporter)AssetImporter.GetAtPath(DuelFighterAtlasPath)).includeInBuild,
@@ -162,6 +166,7 @@ namespace RevGame.Editor
         }
 
         // 只读打开决斗场景，核对两席绑定相同的鸦鸦换帧表、材质和音效，结束后恢复原场景。
+        /// <summary>比对场景实际持有的两席动作、声音表、羽刃材质和术式图，校验后恢复进入时的场景。</summary>
         private static Sprite[] ValidateDuelSceneAnimationSlices(Sprite[][] yaya)
         {
             Scene prior = SceneManager.GetActiveScene();
@@ -185,6 +190,8 @@ namespace RevGame.Editor
                 if (!effects.YayaCastSounds.SequenceEqual(YayaCastAudio.Select(LoadYayaDuelAudio)) ||
                     !effects.YayaImpactSounds.SequenceEqual(YayaImpactAudio.Select(LoadYayaDuelAudio)) ||
                     AssetDatabase.GetAssetPath(material) != YayaDuelMaterial || !material.shader.isSupported ||
+                    !material.HasProperty("_NightRaven") ||
+                    AssetDatabase.GetAssetPath(material.GetTexture("_NightRaven")) != DuelArt + "NightRaven.png" ||
                     effects.FirstImpact.material != material || effects.Second.material != material ||
                     effects.SecondImpact.material != material ||
                     view.CameraRig.Backdrop.sprite != LoadArcadeSprite("SunlitTownArena") ||

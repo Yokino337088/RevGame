@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="248" height="248" viewBox="0 0 248 248" stroke-linejoin="round" stroke-linecap="round">
+<title>StickBase</title>
+<defs>
+<radialGradient id="glass"><stop offset="0" stop-color="#2d5164" stop-opacity=".82"/><stop offset="0.5" stop-color="#102239" stop-opacity=".89"/><stop offset="1" stop-color="#071525" stop-opacity=".95"/></radialGradient>
+</defs>
+<g transform="translate(124 124) " opacity="1">
+<ellipse cx="0" cy="0" rx="124" ry="124" fill="url(#glass)" opacity="0.44" /><ellipse cx="0" cy="0" rx="122" ry="122" fill="none" opacity="0.58" stroke="#fff7db" stroke-width="2" /><ellipse cx="0" cy="0" rx="112" ry="112" fill="none" opacity="0.41" stroke="#a7fff5" stroke-width="1" /><g transform="translate(0 0) rotate(0)" opacity="1">
+<path d="M68 -94 A116 116 0 0 1 68 94" fill="none" opacity="0.8" stroke="#83ffe9" stroke-width="3" /><path d="M77 -17 L102 0 L77 17 L85 0Z" fill="#fff9df" opacity="1" /><path d="M64 -10 L79 0 L64 10 L69 0Z" fill="#fff9df" opacity="0.54" />
+</g>
+
+<g transform="translate(0 0) rotate(180)" opacity="1">
+<path d="M68 -94 A116 116 0 0 1 68 94" fill="none" opacity="0.8" stroke="#f4d79b" stroke-width="3" /><path d="M77 -17 L102 0 L77 17 L85 0Z" fill="#fff9df" opacity="1" /><path d="M64 -10 L79 0 L64 10 L69 0Z" fill="#fff9df" opacity="0.54" />
+</g>
+</g>
+</svg>

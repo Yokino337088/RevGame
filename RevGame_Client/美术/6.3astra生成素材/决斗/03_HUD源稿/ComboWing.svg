@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="388" height="200" viewBox="0 0 388 200" stroke-linejoin="round" stroke-linecap="round">
+<title>ComboWing</title>
+<defs>
+<radialGradient id="shadow"><stop offset="0" stop-color="#0b0d23" stop-opacity=".83"/><stop offset="0.5" stop-color="#081026" stop-opacity=".36"/><stop offset="1" stop-color="#10132a" stop-opacity="0"/></radialGradient>
+<linearGradient id="quill" x2="100%" y2="100%"><stop offset="0" stop-color="#091730" stop-opacity="1"/><stop offset="0.3333333333333333" stop-color="#303456" stop-opacity="1"/><stop offset="0.6666666666666666" stop-color="#171b37" stop-opacity="1"/><stop offset="1" stop-color="#090f24" stop-opacity="1"/></linearGradient>
+<linearGradient id="sword" x2="100%" y2="0%"><stop offset="0" stop-color="#4e2369" stop-opacity="0"/><stop offset="0.25" stop-color="#d24769" stop-opacity=".32"/><stop offset="0.5" stop-color="#ff8831" stop-opacity=".8"/><stop offset="0.75" stop-color="#feca48" stop-opacity="1"/><stop offset="1" stop-color="#fffde5" stop-opacity="1"/></linearGradient>
+<g id="plume"><path d="M-4 0 Q7 -19 28 -21 L22 -15 Q44 -28 67 -17 L58 -14 Q79 -14 100 -25 C87 -1 60 14 45 14 L52 8 Q23 19 -4 0" fill="url(#quill)" opacity="1" stroke="#639dc1" stroke-width=".84"/><path d="M-2 0 Q34 0 96 -22 Q63 4 24 8Z" fill="#639dc1" opacity="0.48" /><path d="M-17 4 Q38 -6 87 -18" fill="none" opacity="1" stroke="#f4d79b" stroke-width="1.3" /><path d="M15 -6 Q37 -22 56 -18 Q44 -16 15 -6" fill="#f4d79b" opacity="0.63" /><path d="M9 6 Q36 18 61 2 M73 -3 L98 -24" fill="none" opacity="1" stroke="#f4d79b" stroke-width="0.9" /></g>
+</defs>
+<g transform="translate(-78 -189) " opacity="1">
+<g transform="translate(272 289) rotate(-6)" opacity="1">
+<ellipse cx="0" cy="0" rx="190" ry="91" fill="url(#shadow)" opacity="1" /><path d="M-152 32 L120 1 L90 13 L157 6 L40 28 L90 26 L-106 50Z" fill="url(#quill)" opacity="0.85" /><path d="M-139 24 L111 -8 L-53 24Z" fill="url(#sword)" opacity="1" /><use xlink:href="#plume" transform="translate(-116 7) rotate(-128) scale(.72)" opacity="1"/><g transform="translate(77 -16) rotate(0) scale(14)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff9df" opacity="1" />
+</g>
+<g transform="translate(101 -28) rotate(0) scale(5)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#f4d79b" opacity="1" />
+</g>
+
+</g>
+
+</g>
+
+</svg>

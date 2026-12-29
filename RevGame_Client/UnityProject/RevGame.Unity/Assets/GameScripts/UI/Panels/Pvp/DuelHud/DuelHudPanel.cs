@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DG.Tweening;
 using RevGame.Pvp;
 using RevGame.Pvp.Duel;
@@ -31,6 +32,14 @@ namespace RevGame.UI
     {
         // 两席共用专用图集中的待机、专注、微笑、受击、倒地差分，GameFlow 持有图集租约。
         [SerializeField] internal Sprite[] YayaPortraits;
+        /// <summary>决斗画布共用的席位箭头，角色层沿用本面板持有的图集租约。</summary>
+        [SerializeField] internal Sprite SeatFrame;
+        /// <summary>黑方刚受伤时停留在真实血条之后的白色残影。</summary>
+        [RevBind("BlackHealth/Loss")] private Image _firstLoss;
+        /// <summary>白方血条的独立残影，互击时和黑方同时更新。</summary>
+        [RevBind("WhiteHealth/Loss")] private Image _secondLoss;
+        /// <summary>击倒字标占用原有结算等待期，不延迟状态提交。</summary>
+        [RevBind("Knockout")] private Image _knockout;
         // 两侧仪表分别填充；美术层级由预制体定义。
         [RevBind("BlackHealth/Fill")] private Image _firstHealth;
         /// <summary>预制体中 WhiteHealth/Fill 对应的第二生命节点，由面板在绑定阶段取得。</summary>
@@ -48,9 +57,9 @@ namespace RevGame.UI
         /// <summary>预制体中 WhiteName 的文字控件，用来显示第二名称。</summary>
         [RevBind("WhiteName")] internal Text SecondName;
         /// <summary>预制体中 BlackCombo 的文字控件，用来显示首次连击。</summary>
-        [RevBind("BlackCombo")] private Text _firstCombo;
+        [RevBind("BlackCombo/Count")] private Text _firstCombo;
         /// <summary>预制体中 WhiteCombo 的文字控件，用来显示第二连击。</summary>
-        [RevBind("WhiteCombo")] private Text _secondCombo;
+        [RevBind("WhiteCombo/Count")] private Text _secondCombo;
         /// <summary>预制体中 Clock 的文字控件，用来显示计时。</summary>
         [RevBind("Clock")] internal Text Clock;
         /// <summary>预制体中 Banner 的文字控件，用来显示横幅。</summary>
@@ -58,23 +67,23 @@ namespace RevGame.UI
         /// <summary>预制体中 InputFeedback 的文字控件，用来显示输入反馈。</summary>
         [RevBind("InputFeedback")] internal Text InputFeedback;
         // 两席头像使用固定朝向，战斗按当前表情替换 Sprite。
-        [RevBind("BlackPortrait")] internal Image FirstPortrait;
+        [RevBind("BlackPortrait/Face")] internal Image FirstPortrait;
         /// <summary>预制体中 WhitePortrait 对应的第二立绘节点，由面板在绑定阶段取得。</summary>
-        [RevBind("WhitePortrait")] internal Image SecondPortrait;
+        [RevBind("WhitePortrait/Face")] internal Image SecondPortrait;
         // 桌面显示键位说明，移动端隐藏。
         [RevBind("KeyboardGuide")] internal GameObject KeyboardGuide;
         // UI 测试复用实际控件发送指针，玩家回调由特性注册。
         [RevBind("MoveStick")] internal DuelMoveStick MoveStick;
         /// <summary>预制体中 Jump 对应的跳转按钮，面板绑定时装配。</summary>
-        [RevBind("Jump")] internal Button Jump;
+        [RevBind("Jump")] internal DuelPressButton Jump;
         /// <summary>预制体中 Jab 对应的戳刺按钮，面板绑定时装配。</summary>
-        [RevBind("Jab")] internal Button Jab;
+        [RevBind("Jab")] internal DuelPressButton Jab;
         /// <summary>预制体中 Skill 对应的技能按钮，面板绑定时装配。</summary>
-        [RevBind("Skill")] internal Button Skill;
+        [RevBind("Skill")] internal DuelPressButton Skill;
         /// <summary>预制体中 SkillTwo 对应的技能两按钮，面板绑定时装配。</summary>
-        [RevBind("SkillTwo")] internal Button SkillTwo;
+        [RevBind("SkillTwo")] internal DuelPressButton SkillTwo;
         /// <summary>预制体中 Ultimate 对应的终极技按钮，面板绑定时装配。</summary>
-        [RevBind("Ultimate")] internal Button Ultimate;
+        [RevBind("Ultimate")] internal DuelPressButton Ultimate;
         /// <summary>预制体中 Reconnect 对应的重连按钮，面板绑定时装配。</summary>
         [RevBind("Reconnect")] private Button _reconnect;
         // 结算是同一 HUD 中最上层的全屏页，胜负共用回大厅按钮。
@@ -91,8 +100,14 @@ namespace RevGame.UI
         private PvpDuelView _owner;
         // 仪表只看上一份已落屏数值，帧号变化不会重建相同的血条、能量和文字网格。
         private DuelSnapshot _painted;
-        /// <summary>标记是否具备已绘制。</summary>
+        /// <summary>第一张有效快照只初始化仪表，不能将读档前的血量差当成新命中。</summary>
         private bool _hasPainted;
+        /// <summary>黑方两条预热的动画，由本次 HUD 绑定创建并在关页释放。</summary>
+        private SeatFeedback _black;
+        /// <summary>白方残影和连击动画，单独维护以支持同帧互击。</summary>
+        private SeatFeedback _white;
+        /// <summary>仅在一方最后一次扣血归零时播放，退出和重连清理。</summary>
+        private Tween _finish;
         /// <summary>对战界面读取的结果可见，由当前实例提供。</summary>
         internal bool ResultVisible => _result != null && _result.gameObject.activeSelf;
         // 首次确认名称或名称改变时更新对应标签。
@@ -101,6 +116,14 @@ namespace RevGame.UI
         /// <summary>将全屏黑底移到结算淡入组下方，再绑定回放按钮、横屏安全框和键盘图例。</summary>
         protected override void OnBindView()
         {
+            Jump.Prepare();
+            Jab.Prepare();
+            Skill.Prepare();
+            SkillTwo.Prepare();
+            Ultimate.Prepare();
+            _black = new SeatFeedback(_firstLoss, _firstCombo);
+            _white = new SeatFeedback(_secondLoss, _secondCombo);
+            _finish = DOVirtual.Float(0, 1, .54f, PaintFinish).SetEase(Ease.Linear).SetUpdate(true).SetAutoKill(false).Pause();
             ButtonFeedback.Attach(transform, "Back", "Reconnect");
             GameMobileLayout.UseBlackBackdrop(_resultBackdrop);
             _resultBackdrop.gameObject.SetActive(false);
@@ -126,15 +149,21 @@ namespace RevGame.UI
                 return;
             }
             DuelSnapshot frame = Data.Frame;
+            // 首屏、倒退和较大跨度的恢复只重新对准当前快照，不补播跨断点的连击与残影。
+            bool reset = !_hasPainted || frame.Frame < _painted.Frame || frame.Frame - _painted.Frame > 4;
+            if (reset)
+            {
+                ResetFeedback();
+            }
+            bool fresh = !reset && frame.Frame > _painted.Frame;
+            // 一张画面可能跨过命中帧，最后一帧的瞬时 Hit 已清空。用已提交的扣血与连击变化保留反馈。
             if (!_hasPainted || frame.FirstHealth != _painted.FirstHealth)
             {
-                _firstHealth.fillAmount = Mathf.Clamp01(frame.FirstHealth / (float)DuelConfig.Health);
-                _firstHp.text = frame.FirstHealth.ToString();
+                _black.PaintHealth(_firstHealth, _firstHp, frame.FirstHealth, fresh);
             }
             if (!_hasPainted || frame.SecondHealth != _painted.SecondHealth)
             {
-                _secondHealth.fillAmount = Mathf.Clamp01(frame.SecondHealth / (float)DuelConfig.Health);
-                _secondHp.text = frame.SecondHealth.ToString();
+                _white.PaintHealth(_secondHealth, _secondHp, frame.SecondHealth, fresh);
             }
             if (!_hasPainted || frame.FirstEnergy != _painted.FirstEnergy)
             {
@@ -144,13 +173,24 @@ namespace RevGame.UI
             {
                 _secondEnergy.fillAmount = Mathf.Clamp01(frame.SecondEnergy / (float)DuelConfig.Energy);
             }
-            if (!_hasPainted || frame.FirstCombo != _painted.FirstCombo)
+            if (reset || frame.FirstCombo != _painted.FirstCombo)
             {
-                PaintCombo(_firstCombo, frame.FirstCombo);
+                _black.PaintCombo(frame.FirstCombo, fresh && frame.FirstCombo > _painted.FirstCombo);
             }
-            if (!_hasPainted || frame.SecondCombo != _painted.SecondCombo)
+            if (reset || frame.SecondCombo != _painted.SecondCombo)
             {
-                PaintCombo(_secondCombo, frame.SecondCombo);
+                _white.PaintCombo(frame.SecondCombo, fresh && frame.SecondCombo > _painted.SecondCombo);
+            }
+            PaintAbilities(frame, Data.Seat);
+            if (fresh && _painted.Result == 0 && (frame.Result == 1 || frame.Result == 2) &&
+                ((frame.FirstHealth == 0 && _painted.FirstHealth > 0) || (frame.SecondHealth == 0 && _painted.SecondHealth > 0)))
+            {
+                _knockout.gameObject.SetActive(true);
+                PaintFinish(0);
+                _finish.Restart();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                _knockoutCount++;
+#endif
             }
             if (!_hasPainted || (DuelConfig.FrameLimit != 0 && frame.Frame != _painted.Frame))
             {
@@ -163,8 +203,8 @@ namespace RevGame.UI
             if (_names != names)
             {
                 _names = names;
-                FirstName.text = "鸦鸦  /  " + Data.BlackName;
-                SecondName.text = Data.WhiteName + "  /  鸦鸦";
+                FirstName.text = "鸦鸦  /  " + Data.BlackName + "  ·  黑方";
+                SecondName.text = Data.WhiteName + "  ·  白方  /  鸦鸦";
             }
             PaintPortrait(FirstPortrait, Data.BlackExpression);
             PaintPortrait(SecondPortrait, Data.WhiteExpression);
@@ -187,6 +227,7 @@ namespace RevGame.UI
                 return;
             }
             bool draw = result == 3;
+            ResetFeedback();
             _draw.SetActive(draw);
             _victory.SetActive(!draw && result == (int)seat);
             _defeat.SetActive(!draw && result != (int)seat);
@@ -214,12 +255,206 @@ namespace RevGame.UI
             }
         }
 
-        // 空挥只走动作序列；只有权威命中数大于一才出现 HIT。
-        private static void PaintCombo(Text label, int hits)
+        /// <summary>只刷新本端资源状态。对方带印且能量足够时，掠羽外圈亮起提示可以破印。</summary>
+        private void PaintAbilities(DuelSnapshot frame, GoSide side)
         {
-            if (hits > 1 || label.text.Length != 0)
+            bool black = side == GoSide.Black;
+            int energy = black ? frame.FirstEnergy : frame.SecondEnergy;
+            bool marked = (black ? frame.SecondMark : frame.FirstMark) > 0;
+            Skill.SetEnergy(energy, DuelConfig.SkillCost, false);
+            SkillTwo.SetEnergy(energy, DuelConfig.SkillTwoCost, marked);
+            Ultimate.SetEnergy(energy, DuelConfig.UltimateCost, true);
+        }
+
+        /// <summary>键盘与真实触控共用按下反馈。只影响绘制层，不替代原生输入许可与缓冲。</summary>
+        internal void PulseAction(int action)
+        {
+            DuelPressButton button = action switch
             {
-                label.text = hits > 1 ? hits + " HIT" : "";
+                0 => Jump,
+                1 => Jab,
+                2 => Skill,
+                3 => Ultimate,
+                4 => SkillTwo,
+                _ => null
+            };
+            button?.Pulse();
+        }
+
+        /// <summary>在既有结算间隔的后半段显示 KO。前段留给倒地，最后轻微隐去以交接结算。</summary>
+        private void PaintFinish(float t)
+        {
+            float land = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.49f, .66f, t));
+            _knockout.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.34f, 1, land);
+            _knockout.canvasRenderer.SetAlpha(land * (1 - Mathf.InverseLerp(.92f, 1, t)));
+        }
+
+        /// <summary>重连或回退后强制按首屏规则读取下一张快照，短跨度重连也不触发补播。</summary>
+        internal void ResetPlaybackFeedback()
+        {
+            _hasPainted = false;
+        }
+
+        /// <summary>断点只清本地补间。首帧继续从快照读真实血量和连击。</summary>
+        private void ResetFeedback()
+        {
+            _black.Reset(_firstHealth.fillAmount);
+            _white.Reset(_secondHealth.fillAmount);
+            _finish.Pause();
+            _knockout.gameObject.SetActive(false);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>本局实际触发的击倒次数，不含超时与平局。</summary>
+        private int _knockoutCount;
+
+        /// <summary>供现有决斗状态指令读取已绘制的反馈。两方计数汇总，互击各计一次。</summary>
+        internal void AppendImpactEvidence(Dictionary<string, object> result)
+        {
+            result["hudHitCount"] = _black.Hits + _white.Hits;
+            result["ghostCount"] = _black.Ghosts + _white.Ghosts;
+            result["hudComboPeak"] = Mathf.Max(_black.Peak, _white.Peak);
+            result["knockoutCount"] = _knockoutCount;
+        }
+#endif
+
+        /// <summary>每席绑定一次血量残影和连击弹动。命中只重启预热的 DOTween，双席互不覆盖。</summary>
+        private sealed class SeatFeedback
+        {
+            /// <summary>正常生命与连击数都落在固定范围内，绑定时预热数字字符串。</summary>
+            private static readonly string[] Numbers = CreateNumbers();
+            /// <summary>真血下方的延迟层，当前显示的缺口也是下一击的起点。</summary>
+            private readonly Image _loss;
+            /// <summary>连段内已经确认的有效命中次数。</summary>
+            private readonly Text _count;
+            /// <summary>包含数字、HIT 与羽片底板的整组画面。</summary>
+            private readonly RectTransform _combo;
+            /// <summary>血量缺口的跟随补间，按非缩放时间推进。</summary>
+            private readonly Tween _drain;
+            /// <summary>下次连击从当前倍率再次弹起。</summary>
+            private readonly Tween _pulse;
+            /// <summary>本次残影开始位置，单位为血条长度的比例。</summary>
+            private float _start;
+            /// <summary>本次残影最终追到的生命比例。</summary>
+            private float _target;
+            /// <summary>上一次连击尚未结束时采样的画面倍率。</summary>
+            private float _scale;
+            /// <summary>本次弹动峰值，三踢收尾与第六击单独强调。</summary>
+            private float _peakScale;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            /// <summary>本席经历的有效扣血次数，排除读档跳变。</summary>
+            internal int Hits { get; private set; }
+            /// <summary>命中时确实出现受损区间的次数。</summary>
+            internal int Ghosts { get; private set; }
+            /// <summary>本席在该场已绘制的最大连段数。</summary>
+            internal int Peak { get; private set; }
+#endif
+
+            /// <summary>绑定预制体的画面，所有补间每局创建一次，关页统一释放。</summary>
+            internal SeatFeedback(Image loss, Text count)
+            {
+                _loss = loss;
+                _count = count;
+                _combo = (RectTransform)count.transform.parent;
+                _drain = DOVirtual.Float(0, 1, .24f, Drain).SetEase(Ease.Linear).SetUpdate(true).SetAutoKill(false).Pause();
+                _pulse = DOVirtual.Float(0, 1, .19f, Bounce).SetEase(Ease.Linear).SetUpdate(true).SetAutoKill(false).Pause();
+            }
+
+            /// <summary>预先构造 0 到满血的数字。开发态免伤可能生成更长连段，显示时另行处理。</summary>
+            private static string[] CreateNumbers()
+            {
+                var values = new string[DuelConfig.Health + 1];
+                for (int i = 0; i < values.Length; i++)
+                {
+                    values[i] = i.ToString();
+                }
+                return values;
+            }
+
+            /// <summary>真实血量和文本当帧更新。旧残影尚未追平时，从屏幕已有位置连续收缩。</summary>
+            internal void PaintHealth(Image health, Text value, int points, bool fresh)
+            {
+                _target = Mathf.Clamp01(points / (float)DuelConfig.Health);
+                _start = Mathf.Max(health.fillAmount, _loss.fillAmount);
+                bool damage = fresh && _target < health.fillAmount;
+                health.fillAmount = _target;
+                value.text = Numbers[Mathf.Clamp(points, 0, DuelConfig.Health)];
+                if (damage)
+                {
+                    _loss.fillAmount = _start;
+                    _drain.Restart();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                    Hits++;
+                    if (_loss.fillAmount > health.fillAmount && _loss.isActiveAndEnabled)
+                    {
+                        Ghosts++;
+                    }
+#endif
+                }
+                else
+                {
+                    _drain.Pause();
+                    _loss.fillAmount = _target;
+                }
+            }
+
+            /// <summary>保留前约六十毫秒的浅色缺口，再适度加速追平，始终不侵入真血范围。</summary>
+            private void Drain(float t)
+            {
+                _loss.fillAmount = Mathf.SmoothStep(_start, _target, Mathf.InverseLerp(.25f, 1, t));
+            }
+
+            /// <summary>只有权威连击达到两段才显示。断点恢复仅重建数值，避免无故弹动。</summary>
+            internal void PaintCombo(int hits, bool hit)
+            {
+                _combo.gameObject.SetActive(hits >= 2);
+                if (hits < 2)
+                {
+                    _pulse.Pause();
+                    _combo.localScale = Vector3.one;
+                    return;
+                }
+                _count.text = hits < Numbers.Length ? Numbers[hits] : hits.ToString();
+                _count.color = hits switch
+                {
+                    4 => new Color32(121, 255, 231, 255),
+                    5 => new Color32(233, 165, 255, 255),
+                    _ => new Color32(255, 217, 140, 255)
+                };
+                if (hit)
+                {
+                    _scale = _combo.localScale.x;
+                    _peakScale = hits == 3 || hits == 6 ? 1.24f : 1.13f;
+                    _pulse.Restart();
+                }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                Peak = Mathf.Max(Peak, hits);
+#endif
+            }
+
+            /// <summary>快速弹出后平滑收尾，下一段可随时从当前倍率接管。</summary>
+            private void Bounce(float t)
+            {
+                float scale = t < .24f ? Mathf.SmoothStep(_scale, _peakScale, t / .24f) :
+                    Mathf.SmoothStep(_peakScale, 1, Mathf.InverseLerp(.24f, 1, t));
+                _combo.localScale = Vector3.one * scale;
+            }
+
+            /// <summary>重连或结算时丢弃上一段未完成的反馈。</summary>
+            internal void Reset(float health)
+            {
+                _drain.Pause();
+                _pulse.Pause();
+                _loss.fillAmount = health;
+                _combo.localScale = Vector3.one;
+            }
+
+            /// <summary>面板为离场销毁模式，关页后彻底断开补间和视图。</summary>
+            internal void Release()
+            {
+                _drain.Kill();
+                _pulse.Kill();
             }
         }
 
@@ -291,6 +526,9 @@ namespace RevGame.UI
         {
             _owner?.ClearHeldControls();
             _owner = null;
+            _black?.Release();
+            _white?.Release();
+            _finish?.Kill();
             _result.DOKill();
         }
     }

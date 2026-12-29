@@ -67,6 +67,7 @@
 | 直接约战和切回围棋 | 局域网页用 `围棋对战/决斗模式邀请 棋友甲`、`围棋对战/附近设备`、`围棋对战/邀请设备 1`，对端 `围棋对战/处理邀请 true` | 选择模式只搜索。通过 `围棋对战/状态` 核对发起方 `lanSearchDuel`、对端 `incomingDuel`，接受后双方 `duelId` 相同且非空，`hasGoBoard=false`。未接受时用 `围棋对战/搜索设备 棋友甲` 撤回并重搜围棋，等新行出现再邀请。拒绝用 `围棋对战/处理邀请 false`，主动撤回用 `围棋对战/取消邀请`，离场用 `围棋对战/返回大厅`。网页跨端决斗须使用新版桥。 |
 | 双端决斗直达与清理 | 空闲 PvP 菜单用 `围棋对战/决斗邀请回归`，轮询 `围棋对战/决斗邀请回归状态` | 均无参数。隔离双端依次决斗、围棋、决斗重搜，拒绝后重邀，检查没有创建棋盘、两席选角、就绪、首次命中和同帧指纹。等 `complete`、`passed`、`cleaned` 均为真。提前停止用 `测试/围棋/pvp.test-cleanup`。 |
 | 决斗打击反馈 | 新开本地人机决斗后用 `测试/决斗/pvp.duel-arena-check`、`测试/决斗/pvp.duel-arena-state`。可见回环双端局用 `围棋对战/鸦印准备`、`围棋对战/鸦印连招`、`围棋对战/鸦印结果` | 均无参数。空挥不触发命中。可见回环从空闲 PvP 菜单经 `测试/决斗/pvp.duel-prediction-view-check` 建立，完成选角并等待就绪。准备状态为 `ready` 后连招。用 `围棋对战/决斗状态` 分别核对 `contactActions` 和 `contactMask` 均为 63，音效开启时再查 `layeredHits`。结束用 `测试/围棋/pvp.test-cleanup` 和 `围棋对战/返回大厅`。 |
+| 决斗六连动图 | Editor 在上述可见回环局准备到 `ready` 后，执行 `围棋对战/鸦印录制`，轮询 `围棋对战/鸦印录制状态`，均无参数 | 进入 Play 前用项目 RevCLI 的 `editor.wiki-view` 准备 1920×1080。录制命令本身会点击六招。等 `stage=passed` 且 `pending=0`，核对 `围棋对战/鸦印结果` 的 `detonated` 及 `围棋对战/决斗状态` 的 `hudComboPeak=6`、`secondHealth=193`。返回的 `directory` 下有编号 PNG 和实采时间轴 `frames.json`，由 RevMCP 的 `wiki.gif` 编码。沿上行清理后退出 Play，恢复原 Game View。 |
 | 异步任务是否结束或取消 | GM `测试/跨帧状态`、`测试/取消跨帧` | 收到接单回执后等 `done=true`，再核对 `success` 和 `result` |
 | 结束测试回大厅 | GM `RevGame/返回主界面` | `{}`。流程接单后等 `game.snapshot` 的 `screen=Home` 且 `ready=true` |
 

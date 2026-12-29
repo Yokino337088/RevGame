@@ -185,11 +185,48 @@ namespace RevGame.Editor
             return new DuelStrikeEffects.FrameSequence { Frames = frames };
         }
 
-        // 新建和升级共用同一入口，两席共享鸦鸦的出招素材，背景仍由擂台配置装配。
+        /// <summary>生成与升级擂台时，为两席共用的技能材质、动作和背景绑定正式素材。</summary>
         private static void BindDuelPresentation(PvpDuelView view)
         {
             BindDuelYayaPresentation(view);
+            BindNightRaven(view.Effects.First.material);
             ApplyDuelBackdrop(view.CameraRig.Backdrop);
+        }
+
+        /// <summary>夜鸦流金的 16 层术式图由 Shader 独立取 UV，纹理随擂台材质进入 Pvp，避免再放入角色 Sprite 图集。</summary>
+        private static void BindNightRaven(Material material)
+        {
+            const string path = DuelArt + "NightRaven.png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null || !material.HasProperty("_NightRaven"))
+            {
+                throw new InvalidOperationException("缺少夜鸦流金术式图或材质采样槽：" + path);
+            }
+            // 四列四行各自留有透明边，关闭缩小层阻止末级 Mipmap 把相邻图元的颜色混合到一起。
+            if (importer.textureType != TextureImporterType.Default || importer.mipmapEnabled ||
+                !importer.sRGBTexture || !importer.alphaIsTransparency || importer.wrapMode != TextureWrapMode.Clamp ||
+                importer.maxTextureSize != 2048 || importer.isReadable)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.mipmapEnabled = false;
+                importer.sRGBTexture = true;
+                importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.maxTextureSize = 2048;
+                importer.isReadable = false;
+                importer.SaveAndReimport();
+            }
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture == null || texture.width != 2048 || texture.height != 2048)
+            {
+                throw new InvalidOperationException("夜鸦流金术式图需按 2048 × 2048 导入：" + path);
+            }
+            if (material.GetTexture("_NightRaven") != texture)
+            {
+                material.SetTexture("_NightRaven", texture);
+                EditorUtility.SetDirty(material);
+                AssetDatabase.SaveAssetIfDirty(material);
+            }
         }
 
         // 复用角色层锚点来对齐舞台坐标，特效初始禁用且不拦截触摸。

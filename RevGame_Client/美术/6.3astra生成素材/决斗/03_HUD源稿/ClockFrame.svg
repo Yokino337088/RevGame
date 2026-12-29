@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="228" height="150" viewBox="0 0 228 150" stroke-linejoin="round" stroke-linecap="round">
+<title>ClockFrame</title>
+<defs>
+<radialGradient id="shadow"><stop offset="0" stop-color="#0b0d23" stop-opacity=".83"/><stop offset="0.5" stop-color="#081026" stop-opacity=".36"/><stop offset="1" stop-color="#10132a" stop-opacity="0"/></radialGradient>
+<linearGradient id="night" x2="0%" y2="100%"><stop offset="0" stop-color="#233756" stop-opacity="1"/><stop offset="0.5" stop-color="#0a1623" stop-opacity="1"/><stop offset="1" stop-color="#132738" stop-opacity="1"/></linearGradient>
+<linearGradient id="gold" x2="0%" y2="100%"><stop offset="0" stop-color="#fffae2" stop-opacity="1"/><stop offset="0.25" stop-color="#f5cf82" stop-opacity="1"/><stop offset="0.5" stop-color="#aa6b31" stop-opacity="1"/><stop offset="0.75" stop-color="#fce6a1" stop-opacity="1"/><stop offset="1" stop-color="#ae743a" stop-opacity="1"/></linearGradient>
+<linearGradient id="met" x2="100%" y2="100%"><stop offset="0" stop-color="#a16c38" stop-opacity="1"/><stop offset="0.25" stop-color="#ffe9ad" stop-opacity="1"/><stop offset="0.5" stop-color="#f0bb6a" stop-opacity="1"/><stop offset="0.75" stop-color="#fff6d2" stop-opacity="1"/><stop offset="1" stop-color="#bc8139" stop-opacity="1"/></linearGradient>
+</defs>
+<g transform="translate(-846 0) " opacity="1">
+<g transform="translate(960 74) " opacity="1">
+<ellipse cx="0" cy="0" rx="114" ry="94" fill="url(#shadow)" opacity="0.72" /><path d="M-107 -41 L-60 -37 L-45 -44 L0 -55 L45 -44 L60 -37 L107 -41 L53 1 L0 66 L-53 1Z" fill="url(#night)" opacity="0.95" stroke="#daa966" stroke-width="2" paint-order="stroke"/><ellipse cx="0" cy="-2" rx="53" ry="53" fill="none" opacity="1" stroke="url(#gold)" stroke-width="2" /><ellipse cx="0" cy="-2" rx="45" ry="45" fill="none" opacity="0.52" stroke="#f4d79b" stroke-width="1" /><g transform="translate(0 50) rotate(0) scale(14)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#f4d79b" opacity="1" />
+</g>
+<g transform="translate(0 -54) rotate(0) scale(9)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff9df" opacity="1" />
+</g>
+<g transform="translate(0 0) scale(-1 1)" opacity="1">
+<path d="M54 -30 L95 -36 L54 -10Z M54 -4 L83 -20 L46 17Z" fill="url(#met)" opacity="1" />
+</g>
+<g transform="translate(0 0) scale(1 1)" opacity="1">
+<path d="M54 -30 L95 -36 L54 -10Z M54 -4 L83 -20 L46 17Z" fill="url(#met)" opacity="1" />
+</g>
+
+</g>
+
+</g>
+
+</svg>

@@ -9,8 +9,16 @@ namespace RevGame.View
         // 逻辑步对应的秒数，声音追帧和动画导出共用。
         public const float Step = DuelConfig.FrameMs / 1000f;
 
-        // 响指瞬态在 302 毫秒，取最接近的 60 Hz 画面落点 300 毫秒，避免推迟整帧。
+        /// <summary>响指在起手后 300 毫秒，下一逻辑步再落下群鸦。</summary>
         public const float SnapSeconds = .300f;
+
+        /// <summary>受击序列每秒 30 张。轻击从收肩图开始，重击定住抬头图，松开约 15 毫秒切到后仰图。</summary>
+        internal static float HitPoseTime(float hold, float elapsed)
+        {
+            const float hitRate = 30f;
+            float start = hold >= .04f ? 3f / hitRate - .015f : 1f / hitRate;
+            return start + Mathf.Max(0, elapsed - hold);
+        }
 
         // 飞鸦第二次振翅、横扫破风、鸦宴响指分别对应起手音轨中的特征时刻。
         public static float ReleaseSeconds(int action)
@@ -43,10 +51,10 @@ namespace RevGame.View
             return open * (1 - close);
         }
 
-        // 给场景底图的顶点染色，保留远景层次和双方人物的原色。
+        /// <summary>常态给城镇罩一层淡青，蓄势时收暗到月蚀底色。角色、羽光和操作区独立着色。</summary>
         public static Color ArenaTint(float eclipse)
         {
-            return Color.Lerp(Color.white, new Color(.32f, .47f, .52f), eclipse);
+            return Color.Lerp(new Color(.85f, .87f, .90f), new Color(.22f, .29f, .42f), eclipse);
         }
 
         // 只消除浮点舍入引起的一帧误差。帧内上限 .999 仍确保未确认时到不了接触图。

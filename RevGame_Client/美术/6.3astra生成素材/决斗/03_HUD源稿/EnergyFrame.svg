@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="636" height="40" viewBox="0 0 636 40" stroke-linejoin="round" stroke-linecap="round">
+<title>EnergyFrame</title>
+<defs>
+<linearGradient id="bluebar" x2="0%" y2="100%"><stop offset="0" stop-color="#fff6c1" stop-opacity="1"/><stop offset="0.5" stop-color="#ffd074" stop-opacity="1"/><stop offset="1" stop-color="#e79937" stop-opacity="1"/></linearGradient>
+</defs>
+<path d="M0 0 H636 L628 36 H0Z" fill="url(#bluebar)" opacity="1" />
+</svg>

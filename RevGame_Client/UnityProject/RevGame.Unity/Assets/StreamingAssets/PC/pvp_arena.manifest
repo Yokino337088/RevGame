@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3585488330
+CRC: 435976389
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 91d0fc9257a2687c08d903437e845694
+    Hash: dd24b04b593757c56a5de67224703c9a
   TypeTreeHash:
     serializedVersion: 2
     Hash: e22bb644f6d17c755039684c9be8c752
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 91d0fc9257a2687c08d903437e845694
+    Hash: dd24b04b593757c56a5de67224703c9a
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -45,5 +45,5 @@ Assets:
 - Assets/GameRes/Pvp/PvpBoardView.prefab
 - Assets/GameRes/Material/Pvp/Board/JingYuPair.png
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/background_temple_shared
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_boardstatus
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/background_temple_shared

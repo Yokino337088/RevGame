@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="140" height="140" viewBox="0 0 140 140" stroke-linejoin="round" stroke-linecap="round">
+<title>StickKnob</title>
+<defs>
+<radialGradient id="shadow"><stop offset="0" stop-color="#0b0d23" stop-opacity=".83"/><stop offset="0.5" stop-color="#081026" stop-opacity=".36"/><stop offset="1" stop-color="#10132a" stop-opacity="0"/></radialGradient>
+<linearGradient id="night" x2="0%" y2="100%"><stop offset="0" stop-color="#233756" stop-opacity="1"/><stop offset="0.5" stop-color="#0a1623" stop-opacity="1"/><stop offset="1" stop-color="#132738" stop-opacity="1"/></linearGradient>
+<linearGradient id="met" x2="100%" y2="100%"><stop offset="0" stop-color="#a16c38" stop-opacity="1"/><stop offset="0.25" stop-color="#ffe9ad" stop-opacity="1"/><stop offset="0.5" stop-color="#f0bb6a" stop-opacity="1"/><stop offset="0.75" stop-color="#fff6d2" stop-opacity="1"/><stop offset="1" stop-color="#bc8139" stop-opacity="1"/></linearGradient>
+<radialGradient id="btnJade"><stop offset="0" stop-color="#2b8f88" stop-opacity="1"/><stop offset="0.5" stop-color="#24495f" stop-opacity="1"/><stop offset="1" stop-color="#0c2138" stop-opacity="1"/></radialGradient>
+</defs>
+<g transform="translate(70 70) " opacity="1">
+<g transform="translate(0 0) " opacity="1">
+<ellipse cx="0" cy="6" rx="70" ry="70" fill="url(#shadow)" opacity="1" /><ellipse cx="0" cy="0" rx="55" ry="55" fill="url(#night)" opacity="1" /><ellipse cx="0" cy="0" rx="53" ry="53" fill="none" opacity="1" stroke="url(#met)" stroke-width="3" /><ellipse cx="0" cy="0" rx="46" ry="46" fill="url(#btnJade)" opacity="1" /><ellipse cx="0" cy="0" rx="43" ry="43" fill="none" opacity="0.6" stroke="#83ffe9" stroke-width="1.5" /><g transform="translate(0 0) rotate(0) scale(19)" opacity="1">
+<path d="M0 -1 Q.065 -.09 .7 0 Q.065 .07 0 1 Q-.04 .07 -.7 0 Q-.065 -.09 0 -1" fill="#fff9df" opacity="1" />
+</g>
+<path d="M-38 0 L-16 -4 L-9 0 L-16 4Z M38 0 L16 -4 L9 0 L16 4Z" fill="#f4d79b" opacity="1" />
+</g>
+
+
+</g>
+
+</svg>

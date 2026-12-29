@@ -744,9 +744,12 @@ namespace RevGame.Pvp
             };
         }
 
-        /// <summary>停止局域网游戏检查。</summary>
+        /// <summary>在释放端点之前撤销本夹具的采帧许可，避免下一局的画面混入证据。</summary>
         private static void StopLanGameCheck()
         {
+#if UNITY_EDITOR
+            _recording?.Cancel();
+#endif
             RevMono.RemoveAllOf(GameCheckOwner);
             _gameCheckRunning = false;
             _lanGameCheck?.Dispose();

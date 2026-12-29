@@ -102,12 +102,13 @@ namespace RevGame.View
         internal int LastHudActionForCheck { get; private set; }
 #endif
 
-        // 场景激活后绑定 HUD、生成席位徽记并预热特效，GameFlow 确认可画后才提交 Ready。
+        /// <summary>场景激活后绑定 HUD、席位徽记和底图色调，预热特效后才提交就绪。</summary>
         internal void AttachHud(DuelHudPanel hud)
         {
             HudPanel = hud;
             hud.Attach(this);
             BuildMirrorBadges();
+            CameraRig.Backdrop.color = DuelActionTiming.ArenaTint(0);
             Effects.Prepare(First.transform);
         }
 
@@ -159,7 +160,7 @@ namespace RevGame.View
         private void OnDisable()
         {
             RevEvent.RemoveAllByOwner(this);
-            if (_eclipse > 0 && CameraRig != null && CameraRig.Backdrop != null)
+            if (CameraRig != null && CameraRig.Backdrop != null)
             {
                 CameraRig.Backdrop.color = Color.white;
             }
@@ -241,9 +242,14 @@ namespace RevGame.View
             _clickedJump = false;
         }
 
-        // 及时说明按键被接收或受什么条件限制。具体出招和命中仍等权威帧。
+        /// <summary>键盘和触屏共享按下反馈，具体出招、能量与命中仍由权威帧确认。</summary>
         private void ShowInputFeedback(PvpService service, int action, bool jump)
         {
+            HudPanel?.PulseAction(action);
+            if (jump && action != 0)
+            {
+                HudPanel?.PulseAction(0);
+            }
             DuelSnapshot state = service.DuelSnapshot;
             bool black = service.MySide == GoSide.Black;
             string name = DuelHudPanel.ActionCaption(action);
@@ -325,6 +331,14 @@ namespace RevGame.View
             if (view.Frame < _seenFrame || (display.Baseline > _seenFrame && display.Baseline > 0))
             {
                 ResetContact();
+                HudPanel.ResetPlaybackFeedback();
+            }
+            // 镜头已取得确认坐标。贴身校正只作用于本次显示副本，人物与所有爆点沿用同一组位置。
+            bool closeContact = SeparateDuelPoses(ref view, ref firstPosition, ref secondPosition);
+            if (closeContact)
+            {
+                firstFacing = view.FirstFacing;
+                secondFacing = view.SecondFacing;
             }
             // 起手和接触首次落屏必须看到对应原画，不能让网络坐标插值提前跳过关键帧。
             if (networked)
@@ -339,19 +353,21 @@ namespace RevGame.View
                 int firstEvent = display.Baseline > 0 ? Mathf.Max(_seenFrame + 1, display.Baseline + 1) : _seenFrame + 1;
                 for (int frame = Mathf.Max(firstEvent, view.Frame - 3); frame <= view.Frame; frame++)
                 {
-                    PaintDuelEvents(display.Get(frame), frame > display.Baseline ? display.Get(frame - 1) : default,
+                    PaintDuelEvents(frame == view.Frame ? view : display.Get(frame), frame > display.Baseline ? display.Get(frame - 1) : default,
                         frame == view.Frame, firstPosition, secondPosition, phases);
                 }
                 _seenFrame = view.Frame;
             }
-            if (Mathf.Abs(confirmedFirstX - confirmedSecondX) >= FacingHoldDistance)
+            if (closeContact || Mathf.Abs(confirmedFirstX - confirmedSecondX) >= FacingHoldDistance)
             {
                 _firstDrawFacing = firstFacing;
                 _secondDrawFacing = secondFacing;
             }
             // 固定接触姿态时仍读取本帧输入、确认事件和血量，施法轨迹跟随最终的角色绘制点。
-            bool holdFirst = _firstContact.Sample(First, view.FirstAction, view.FirstStun, view.FirstHealth, ref firstPosition);
-            bool holdSecond = _secondContact.Sample(Second, view.SecondAction, view.SecondStun, view.SecondHealth, ref secondPosition);
+            bool holdFirst = _firstContact.Sample(First, _firstDrawFacing, view.FirstAction, view.FirstStun, view.FirstHealth,
+                ref firstPosition, out float firstHitTime);
+            bool holdSecond = _secondContact.Sample(Second, _secondDrawFacing, view.SecondAction, view.SecondStun, view.SecondHealth,
+                ref secondPosition, out float secondHitTime);
             PaintActor(First, firstPosition, _firstDrawFacing);
             PaintActor(Second, secondPosition, _secondDrawFacing);
             Effects.Present(view, phases, firstPosition, secondPosition);
@@ -362,15 +378,15 @@ namespace RevGame.View
                 _eclipse = Mathf.MoveTowards(_eclipse, shade, Time.unscaledDeltaTime * 8);
                 CameraRig.Backdrop.color = DuelActionTiming.ArenaTint(_eclipse);
             }
-            PaintMirrorBadges();
+            PaintMirrorBadges(view.FirstMark, view.SecondMark);
             CameraRig.Paint(confirmedFirstX, confirmedSecondX, Time.unscaledDeltaTime);
             // 只替换角色起手姿态，命中特效、镜头、扣血和技能阶段仍读取权威快照。
             int firstPose = _previewPose != 0 && service.MySide == GoSide.Black ? _previewPose : view.FirstAction;
             int secondPose = _previewPose != 0 && service.MySide == GoSide.White ? _previewPose : view.SecondAction;
             FirstAnimator.Paint(view.FirstHealth, firstAltitude, firstPose, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
-                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst);
+                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst, firstHitTime);
             SecondAnimator.Paint(view.SecondHealth, secondAltitude, secondPose, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
-                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond);
+                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond, secondHitTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             FirstAnimator.ObserveSprite(First.sprite);
             SecondAnimator.ObserveSprite(Second.sprite);
@@ -591,15 +607,10 @@ namespace RevGame.View
         private void PaintDuelEvents(DuelSnapshot view, DuelSnapshot previous, bool current, Vector2 first, Vector2 second, Vector2 phases)
         {
             CameraRig.ObserveBounds(view.FirstX, view.SecondX);
-            if (current || !DuelRavenGraphic.IsSpell(view.FirstAction))
+            if (current)
             {
-                Effects.Observe(0, view.FirstAction, view.Frame - view.FirstAge, view.FirstFacing, first,
-                    DuelConfig.ActionRange(true, view.FirstAction) * ArenaScale, view.FirstAge + phases.x);
-            }
-            if (current || !DuelRavenGraphic.IsSpell(view.SecondAction))
-            {
-                Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second,
-                    DuelConfig.ActionRange(true, view.SecondAction) * ArenaScale, view.SecondAge + phases.y);
+                Effects.Observe(0, view.FirstAction, view.Frame - view.FirstAge, view.FirstFacing, first, view.FirstAge + phases.x);
+                Effects.Observe(1, view.SecondAction, view.Frame - view.SecondAge, view.SecondFacing, second, view.SecondAge + phases.y);
             }
             if (view.FirstHit != 0 || view.SecondHit != 0)
             {

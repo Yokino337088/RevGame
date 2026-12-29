@@ -27,10 +27,13 @@ namespace RevGame.Editor
         private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 8, 20, 0, 10, 2, 4, 0 };
         // 按动作号保留普攻贴图，三个空槽由程序化羽刃和鸦群绘制。
         private static readonly string[] YayaCastArt = { "Toe", null, null, null, "Kick", "Spin" };
-        // 音效按逻辑动作号或冲击等级排列，由场景唯一的声源播放。
+        /// <summary>从一号到六号动作各有一条独立的起手音，两席共用录音。</summary>
         private static readonly string[] YayaCastAudio = { "LowKick", "Raven", "Flock", "Talon", "SnapKick", "SpinKick" };
-        // 命中音槽位与 DuelStrikeEffects.Hit 对齐，横扫和引爆各占一槽。
-        private static readonly string[] YayaImpactAudio = { "KickImpact", "FeatherImpact", "FlockImpact", "TalonImpact", "MarkBreak" };
+        /// <summary>前五槽兼容早期擂台，追加二段、旋踢与击倒重音。顺序与 DuelStrikeEffects.Hit 对齐。</summary>
+        private static readonly string[] YayaImpactAudio =
+        {
+            "KickImpact", "FeatherImpact", "FlockImpact", "TalonImpact", "MarkBreak", "SnapImpact", "SpinImpact", "Finisher"
+        };
         // 直接从用户差分图取样。顺序与两席 HUD 的表情索引对应。
         private static readonly int[] YayaPortraitExpressions = { 28, 23, 2, 19, 22 };
         // 两席特效共用一份场景材质，每帧只修改顶点颜色和位置。
@@ -95,17 +98,18 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("缺少鸦鸦决斗音效：" + name);
         }
 
-        // 只在装配时设置短音导入参数，图集检查仍可只读核对绑定。
+        /// <summary>装配时一次性预载短音，保留双声道和采样点，命中帧无需解码或额外读取。</summary>
         private static void ConfigureSpellAudio()
         {
-            foreach (string name in new[] { "Raven", "Talon", "Flock", "FeatherImpact", "TalonImpact", "MarkBreak", "FlockImpact" })
+            foreach (string name in YayaCastAudio.Concat(YayaImpactAudio))
             {
                 string path = $"{YayaArt}Audio/Yaya_{name}.wav";
                 var importer = (AudioImporter)AssetImporter.GetAtPath(path);
                 var settings = importer.defaultSampleSettings;
                 if (settings.compressionFormat != AudioCompressionFormat.PCM || !settings.preloadAudioData ||
-                    settings.loadType != AudioClipLoadType.DecompressOnLoad)
+                    settings.loadType != AudioClipLoadType.DecompressOnLoad || importer.forceToMono)
                 {
+                    importer.forceToMono = false;
                     settings.compressionFormat = AudioCompressionFormat.PCM;
                     settings.loadType = AudioClipLoadType.DecompressOnLoad;
                     settings.preloadAudioData = true;

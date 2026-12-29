@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="192" height="192" viewBox="0 0 192 192" stroke-linejoin="round" stroke-linecap="round">
+<title>Disc</title>
+<defs>
+<radialGradient id="shadow"><stop offset="0" stop-color="#0b0d23" stop-opacity=".83"/><stop offset="0.5" stop-color="#081026" stop-opacity=".36"/><stop offset="1" stop-color="#10132a" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="96" cy="102" rx="96" ry="89" fill="url(#shadow)" opacity="0.89" />
+</svg>

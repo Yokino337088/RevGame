@@ -217,7 +217,7 @@ namespace RevGame.UI
             layout.ActivateLayout();
         }
 
-        /// <summary>决斗控件使用安全区边缘，结算黑底延伸到完整视口。</summary>
+        /// <summary>决斗仪表与触点锚定安全区，顶部和底部渐变及结算黑底延伸至完整视口。</summary>
         internal static void EnableDuelHud(RectTransform hud)
         {
             EnableBoardFrame(hud,
@@ -225,12 +225,12 @@ namespace RevGame.UI
                 new[] { "Jab", "Skill", "SkillTwo", "Ultimate" },
                 new[]
                 {
-                    "ClockPlate", "Clock", "Back", "Reconnect", "Banner",
+                    "ClockPlate", "Clock", "Back", "Reconnect", "Banner", "BlackPlate", "WhitePlate",
                     "BlackName", "BlackHealth", "BlackHp", "BlackEnergy", "BlackCombo", "BlackPortraitFrame", "BlackPortrait", "BlackPortraitBadge",
                     "WhiteName", "WhiteHealth", "WhiteHp", "WhiteEnergy", "WhiteCombo", "WhitePortraitFrame", "WhitePortrait", "WhitePortraitBadge"
                 },
                 new[] { "MoveStick", "Jump", "Jab", "Skill", "SkillTwo", "Ultimate", "KeyboardGuide", "InputFeedback" },
-                "ResultBackdrop");
+                "ResultBackdrop", "StageShade");
         }
 
         /// <summary>将指定背景或引导节点还原为覆盖父画布。</summary>

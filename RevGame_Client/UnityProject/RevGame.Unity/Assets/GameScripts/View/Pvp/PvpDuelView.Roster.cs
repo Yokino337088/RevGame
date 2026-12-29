@@ -3,40 +3,43 @@ using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    // 决斗双方共用鸦鸦美术，此处只建立和更新两席的辨认标记。
+    /// <summary>决斗双方共用鸦鸦原画，席位箭头随各自绘制点更新，避开头顶的鸦印。</summary>
     public sealed partial class PvpDuelView
     {
-        // 黑方席位徽记，随决斗场景销毁。
+        /// <summary>黑方席位徽记，随决斗场景销毁。</summary>
         private RectTransform _blackBadge;
-        // 白方席位徽记，随决斗场景销毁。
+        /// <summary>白方席位徽记，随决斗场景销毁。</summary>
         private RectTransform _whiteBadge;
-        // 跟随角色上方的设计像素偏移，与美术画布绑定。
-        private static readonly Vector2 BadgeOffset = new Vector2(0, 190);
+        /// <summary>正常席位箭头的中心高度，单位为舞台设计像素。</summary>
+        private const float BadgeHeight = 200;
+        /// <summary>鸦眼位于角色上方两百像素，箭头让出印记半径和自身下沿。</summary>
+        private const float MarkedBadgeHeight = 288;
 
-        // HUD 字体就绪后建立席位徽记。两席的角色和特效已由场景装配。
+        /// <summary>跟随 HUD 租约使用专用席位底图，文字颜色与双方生命条一致。</summary>
         private void BuildMirrorBadges()
         {
-            _blackBadge = BuildMirrorBadge(First, "1P · 黑方", HudPanel.KeyboardGuide.GetComponent<Image>().sprite, new Color32(255, 250, 233, 255));
-            _whiteBadge = BuildMirrorBadge(Second, "2P · 白方", HudPanel.transform.Find("Back").GetComponent<Image>().sprite, new Color32(23, 63, 60, 255));
+            _blackBadge = BuildMirrorBadge(First, "1P", new Color32(145, 255, 235, 255));
+            _whiteBadge = BuildMirrorBadge(Second, "2P", new Color32(255, 218, 151, 255));
         }
 
-        // 复用本场 HUD 图集的青玉和米白底板，仍随角色移动，避免对文字做镜像。
-        private RectTransform BuildMirrorBadge(Image actor, string label, Sprite plate, Color color)
+        /// <summary>将铭牌放在角色的同级，保留舞台镜头运动和正向排版。</summary>
+        private RectTransform BuildMirrorBadge(Image actor, string label, Color color)
         {
             var node = new GameObject(label, typeof(RectTransform), typeof(Image));
             var badge = (RectTransform)node.transform;
             badge.SetParent(actor.transform.parent, false);
             badge.anchorMin = actor.rectTransform.anchorMin;
             badge.anchorMax = actor.rectTransform.anchorMax;
-            badge.sizeDelta = new Vector2(178, 53);
+            badge.sizeDelta = new Vector2(80, 48);
             var background = node.GetComponent<Image>();
-            background.sprite = plate;
+            background.sprite = HudPanel.SeatFrame;
             background.raycastTarget = false;
             var text = new GameObject("Seat", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             text.rectTransform.SetParent(badge, false);
             text.rectTransform.sizeDelta = badge.sizeDelta;
+            text.rectTransform.anchoredPosition = Vector2.up * 7;
             text.font = HudPanel.FirstName.font;
-            text.fontSize = 24;
+            text.fontSize = 19;
             text.fontStyle = FontStyle.Bold;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = color;
@@ -45,18 +48,20 @@ namespace RevGame.View
             return badge;
         }
 
-        // 徽记直接跟随角色绘制坐标，文字保持正向，绑定前跳过更新。
-        private void PaintMirrorBadges()
+        /// <summary>近身接触时将两枚箭头向外分开。任一方带印且贴身时，两枚箭头一起让出鸦眼位置。</summary>
+        private void PaintMirrorBadges(int firstMark, int secondMark)
         {
             if (_blackBadge == null)
             {
                 return;
             }
-            _blackBadge.anchoredPosition = First.rectTransform.anchoredPosition + BadgeOffset;
-            // 两席贴身时错开标签，避免同一横坐标下文字重叠。
-            float separation = Mathf.Abs(First.rectTransform.anchoredPosition.x - Second.rectTransform.anchoredPosition.x);
-            float rise = Mathf.InverseLerp(180, 40, separation) * 58;
-            _whiteBadge.anchoredPosition = Second.rectTransform.anchoredPosition + BadgeOffset + new Vector2(0, rise);
+            Vector2 first = First.rectTransform.anchoredPosition;
+            Vector2 second = Second.rectTransform.anchoredPosition;
+            float separation = Mathf.Abs(first.x - second.x);
+            float shift = Mathf.Max(0, 84 - separation) * .5f * (first.x > second.x ? -1 : 1);
+            bool close = separation < 96 && (firstMark > 0 || secondMark > 0);
+            _blackBadge.anchoredPosition = first + new Vector2(-shift, close || firstMark > 0 ? MarkedBadgeHeight : BadgeHeight);
+            _whiteBadge.anchoredPosition = second + new Vector2(shift, close || secondMark > 0 ? MarkedBadgeHeight : BadgeHeight);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

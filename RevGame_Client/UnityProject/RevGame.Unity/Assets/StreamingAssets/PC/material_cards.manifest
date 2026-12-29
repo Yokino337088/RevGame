@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3406249906
+CRC: 3086642485
 Hashes:
   AssetFileHash:
     serializedVersion: 2
@@ -20,4 +20,4 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Material/Cards/CardGleam.mat
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders
+- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/shared_shaders

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="66" viewBox="0 0 880 66" stroke-linejoin="round" stroke-linecap="round">
+<title>DuelHudJade</title>
+<defs>
+<linearGradient id="haloLine" x2="100%" y2="0%"><stop offset="0" stop-color="#d2974b" stop-opacity="0"/><stop offset="0.25" stop-color="#ffd683" stop-opacity="1"/><stop offset="0.5" stop-color="#fff5d7" stop-opacity="1"/><stop offset="0.75" stop-color="#ecc174" stop-opacity="1"/><stop offset="1" stop-color="#fff9d2" stop-opacity="0"/></linearGradient>
+</defs>
+<g transform="translate(440 33) " opacity="1">
+<path d="M-433 0 L-401 -29 H401 L433 0 L401 29 H-401Z" fill="#091728" opacity="0.8" /><path d="M-403 -29 H403 M-403 29 H403" fill="none" opacity="1" stroke="url(#haloLine)" stroke-width="1.5" />
+</g>
+
+</svg>
