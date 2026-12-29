@@ -280,7 +280,7 @@ namespace RevGame.Editor
             return clips;
         }
 
-        // 待机末帧补到循环结束前一个采样点，Unity 会把最后一个采样间隔计入片段长度。
+        /// <summary>按各姿态取样规则导出精灵关键帧。待机要补足循环时长，鸦宴归位后由片段保持抱臂。</summary>
         private static ObjectReferenceKeyframe[] BuildDuelClipKeys(string pose, Sprite[] frames, float frameRate)
         {
             if (pose == "Idle")
@@ -294,19 +294,22 @@ namespace RevGame.Editor
                 idle[frames.Length] = new ObjectReferenceKeyframe { time = (YayaIdleEnds.Last() - 1) / frameRate, value = frames.Last() };
                 return idle;
             }
-            // 技能曲线与运行时共用命中前后两段时间轴，最后一张占满收势。
+            // 鸦宴由落指稿决定归位时刻，另外两招保持原有的整段收势时长。
             if (pose is "Attack2" or "Attack3" or "Attack4")
             {
                 int action = pose[6] - '0';
                 int contact = YayaContactKeys[Array.IndexOf(DuelPoses, pose)];
-                var skill = new ObjectReferenceKeyframe[frames.Length + 1];
+                var skill = new ObjectReferenceKeyframe[frames.Length + (action == 3 ? 0 : 1)];
                 for (int i = 0; i < frames.Length; i++)
                 {
                     float seconds = DuelActionTiming.KeySeconds(action, i, contact, frames.Length);
                     skill[i] = new ObjectReferenceKeyframe { time = seconds, value = frames[i] };
                 }
-                float end = DuelActionTiming.KeySeconds(action, frames.Length, contact, frames.Length);
-                skill[frames.Length] = new ObjectReferenceKeyframe { time = end - 1 / frameRate, value = frames.Last() };
+                if (action != 3)
+                {
+                    float end = DuelActionTiming.KeySeconds(action, frames.Length, contact, frames.Length);
+                    skill[frames.Length] = new ObjectReferenceKeyframe { time = end - 1 / frameRate, value = frames.Last() };
+                }
                 return skill;
             }
             bool loop = pose == "Run";

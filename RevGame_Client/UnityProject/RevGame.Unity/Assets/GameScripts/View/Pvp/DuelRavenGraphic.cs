@@ -288,6 +288,18 @@ namespace RevGame.View
             _flockTime[seat] = seconds;
         }
 
+        /// <summary>只在当前动作是鸦宴时返回表现秒数。落令后与地环共用本次撞击的播放进度，空挥沿用动作时钟。</summary>
+        internal float FlockPoseTime(int seat)
+        {
+            if ((seat == 0 ? _state.FirstAction : _state.SecondAction) != 3)
+            {
+                return -1;
+            }
+            ref Burst hit = ref _bursts[seat];
+            return hit.Action == 3 && _castTime[seat] >= DuelActionTiming.FlockHitSeconds
+                ? DuelActionTiming.FlockHitSeconds + hit.Age : _castTime[seat];
+        }
+
         /// <summary>只在主声源与本击匹配时跟随音频。换声、静音和掉帧后回落到原始时钟，不能让上一段重新播一遍。</summary>
         private void SampleClock(int seat, int action, int age, float fraction)
         {
@@ -306,7 +318,7 @@ namespace RevGame.View
             float sample = _impactAge[seat];
             float next = sample >= 0 && Mathf.Abs(sinceHit - sample) <= .065f ? sample : sinceHit;
             hit.Age = Mathf.Max(hit.Age, next);
-            if (hit.Age >= (hit.Action == 3 ? .46f : hit.Broken ? .34f : .28f))
+            if (hit.Age >= (hit.Action == 3 ? DuelActionTiming.FlockEcho + DuelActionTiming.FlockRingSeconds : hit.Broken ? .34f : .28f))
             {
                 hit = default;
             }
@@ -562,11 +574,13 @@ namespace RevGame.View
         {
             Vector2 origin = _centers[seat];
             var caster = new CanvasPose(mesh, origin, facing);
+            float swoop = Mathf.SmoothStep(0, 1, travel);
             if (foreground)
             {
                 if (seconds >= DuelActionTiming.SnapSeconds && travel < 1 && GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash))
                 {
-                    caster.Draw(Snap, 1 - travel);
+                    // 指尖锚点来自落指第十三张原画。出指时亮芯随手弹开，落令时让位给目标处的白芯。
+                    caster.Draw(Snap, 1 - swoop, -23, 20, 1 + .23f * swoop);
 #if UNITY_EDITOR
                     if (seat == 0 && _snapActionStart != _state.Frame - _state.FirstAge)
                     {
@@ -578,9 +592,8 @@ namespace RevGame.View
                 return;
             }
 
-            float open = Mathf.SmoothStep(0, 1, seconds / .25f);
+            float open = Mathf.SmoothStep(0, 1, seconds / .220f);
             float alpha = open * fade;
-            float swoop = Mathf.SmoothStep(0, 1, travel);
             float distance = (SpellEnd(3, seat, facing).x - origin.x) * facing;
             float moon = Mathf.Lerp(.71f, .86f, swoop);
             caster.Draw(Eclipse, alpha, (distance - 151) * swoop, -95 - 62 * swoop, moon * open, 34 * (1 - open));
@@ -622,14 +635,19 @@ namespace RevGame.View
         /// <summary>月蚀和双翼保持在命中构图，经过落地回响后分层收翼、转盘、散鸦。</summary>
         private static void DrawEclipse(in CanvasPose pose, float age)
         {
-            float phase = Mathf.InverseLerp(DuelActionTiming.FlockEcho, .43f, age);
+            float sinceEcho = age - DuelActionTiming.FlockEcho;
+            float phase = Mathf.Clamp01(sinceEcho / .245f);
             float alpha = 1 - Mathf.SmoothStep(0, 1, phase);
-            float shrink = 1 - phase * .47f;
-            pose.Draw(Eclipse, alpha, -151, -157 - 25 * phase, .86f * shrink, -31 * phase);
-            pose.Draw(Wing, alpha, -389, -47, .78f * shrink, -7 - phase * 43);
-            pose.Draw(Wing, alpha, -392, -47, .68f * shrink, -12 + phase * 43, -1);
-            float fall = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(DuelActionTiming.FlockEcho, .32f, age));
-            DrawDive(pose, alpha * (1 - fall), 1, fall);
+            float shrink = 1 - phase * .38f;
+            pose.Draw(Eclipse, alpha, -151, -157 - 18 * phase, .86f * shrink, -32 * phase);
+            pose.Draw(Wing, alpha, -389, -47, .78f * shrink, -7 - phase * 42);
+            pose.Draw(Wing, alpha, -392, -47, .68f * shrink, -12 + phase * 42, -1);
+            // 鸦群先于月轮离场，回腕时角色轮廓已经清楚。
+            if (sinceEcho < .174f)
+            {
+                float fall = Mathf.SmoothStep(0, 1, sinceEcho / .174f);
+                DrawDive(pose, 1 - fall, 1, fall);
+            }
         }
 
         /// <summary>两半印在原稿位置先显形，第二声瞬态沿刀口弹开。紫晶按同样的锚点外抛，随后受重力下坠。</summary>
@@ -681,13 +699,13 @@ namespace RevGame.View
             }
             else if (foreground)
             {
-                float echo = Mathf.InverseLerp(DuelActionTiming.FlockEcho, .46f, age);
+                float echo = Mathf.Clamp01((age - DuelActionTiming.FlockEcho) / DuelActionTiming.FlockRingSeconds);
                 float swell = age < DuelActionTiming.FlockEcho ? 0 : .13f + .87f * echo * (2 - echo);
                 float ring = 1 - Mathf.SmoothStep(0, 1, echo);
                 // 主击的金轮保持原图尺寸，到达声轨第二拍时再向两边扩张并推出羽片。
                 pose.Draw(Wave, ring, stretch: 1 + .53f * swell);
                 pose.Draw(WaveMotes, ring, 0, -73 * swell, 1 + .19f * swell);
-                float shine = light * (1 - Mathf.InverseLerp(DuelActionTiming.FlockEcho, .245f, age));
+                float shine = light * (1 - Mathf.SmoothStep(0, 1, (age - DuelActionTiming.FlockEcho) / .125f));
                 pose.Draw(FlockHit, shine, scale: 1 + .52f * swell);
             }
             else

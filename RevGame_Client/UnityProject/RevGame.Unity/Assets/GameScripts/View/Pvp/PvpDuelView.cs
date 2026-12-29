@@ -384,8 +384,10 @@ namespace RevGame.View
                 }
             }
             Effects.Present(view, phases, firstPosition, secondPosition);
-            float shade = Mathf.Max(DuelActionTiming.Eclipse(view.FirstAction, view.FirstAge, phases.x),
-                DuelActionTiming.Eclipse(view.SecondAction, view.SecondAge, phases.y));
+            // 响指到地环消退都使用刚刚提交给特效的同一份时刻，避免角色、背景分别读到不同的声音块。
+            float firstFlock = Effects.FlockTime(0);
+            float secondFlock = Effects.FlockTime(1);
+            float shade = Mathf.Max(DuelActionTiming.Eclipse(firstFlock), DuelActionTiming.Eclipse(secondFlock));
             if (shade > 0 || _eclipse > 0)
             {
                 _eclipse = Mathf.MoveTowards(_eclipse, shade, Time.unscaledDeltaTime * 8);
@@ -397,9 +399,9 @@ namespace RevGame.View
             int firstPose = _previewPose != 0 && service.MySide == GoSide.Black ? _previewPose : view.FirstAction;
             int secondPose = _previewPose != 0 && service.MySide == GoSide.White ? _previewPose : view.SecondAction;
             FirstAnimator.Paint(view.FirstHealth, firstAltitude, firstPose, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
-                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst, firstHitTime, Effects.FlockTime(0));
+                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst, firstHitTime, firstFlock);
             SecondAnimator.Paint(view.SecondHealth, secondAltitude, secondPose, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
-                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond, secondHitTime, Effects.FlockTime(1));
+                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond, secondHitTime, secondFlock);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             FirstAnimator.ObserveSprite(First.sprite);
             SecondAnimator.ObserveSprite(Second.sprite);

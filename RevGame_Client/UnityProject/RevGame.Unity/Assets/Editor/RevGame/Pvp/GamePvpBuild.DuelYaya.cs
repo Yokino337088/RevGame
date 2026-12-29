@@ -17,14 +17,20 @@ namespace RevGame.Editor
         {
             "Idle", "Run", "Jump", "LowKick", "Raven", "Flock", "Down", "Talon", "Kick", "Spin", "Hit"
         };
-        // 目录中的原画数。三招的相邻原画之间各有一张 a 后缀过渡帧。
-        private static readonly int[] YayaFrameCounts = { 12, 12, 4, 4, 12, 18, 1, 12, 4, 8, 12 };
+        /// <summary>落指稿按动作顺序复用十六张原帧，中间插入出指、落令、震羽、卸力、回腕五张新绘原画。</summary>
+        private static readonly string[] YayaFlockOrder =
+        {
+            "00", "01", "02", "03", "04", "05", "06", "07", "07a", "08", "08a", "09", "10",
+            "Flick", "Drop", "Echo", "Release", "Return", "15", "16", "17"
+        };
+        // 按姿态记录原画数。鸦袭和掠羽在相邻原画之间另有一张 a 后缀过渡帧。
+        private static readonly int[] YayaFrameCounts = { 12, 12, 4, 4, 12, YayaFlockOrder.Length, 1, 12, 4, 8, 12 };
         // 待机按百分之一秒记录累计结束点。站姿留足呼吸时间，眨眼快速闭合，笑容缓慢收回。
         private static readonly int[] YayaIdleEnds = { 30, 58, 85, 91, 98, 106, 148, 162, 180, 194, 212, 240 };
         // 04～07 是插在原来的四张图之间的过渡。保持原图名称和资源引用，02 仍是接触姿势。
         private static readonly int[] YayaHighKickFrameOrder = { 0, 4, 1, 5, 2, 6, 3, 7 };
-        // 零基接触帧分别对齐伸指、响指、横扫和腿法的原生命中年龄。
-        private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 8, 20, 0, 10, 2, 4, 0 };
+        // 零基接触帧分别对齐伸指、落令、横扫和腿法的原生命中年龄。
+        private static readonly int[] YayaContactKeys = { 0, 0, 0, 2, 8, DuelActionTiming.FlockContactIndex, 0, 10, 2, 4, 0 };
         // 按动作号保留普攻贴图，三个空槽由程序化羽刃和鸦群绘制。
         private static readonly string[] YayaCastArt = { "Toe", null, null, null, "Kick", "Spin" };
         /// <summary>从一号到六号动作各有一条独立的起手音，两席共用录音。</summary>
@@ -51,10 +57,10 @@ namespace RevGame.Editor
 
         // 鸦鸦的十二张跑步图以 24 帧每秒播放，左右两步合计半秒。
         // 待机以百分之一秒定位非等距关键帧。跳跃的四个姿势覆盖原生起落时段。
-        // 受击每秒三十张，前半段快速后仰和卸力，十二张在 0.4 秒内回到抱臂姿态。
+        // 鸦宴采用毫秒刻度保存非等距关键帧，受击每秒三十张，在 0.4 秒内回到抱臂姿态。
         private static int DuelClipFrameRate(string pose)
         {
-            return pose switch { "Idle" => 100, "Run" => 24, "Jump" => 7, "Hit" => 30, "Attack2" or "Attack3" or "Attack4" => 100, _ => 15 };
+            return pose switch { "Idle" => 100, "Run" => 24, "Jump" => 7, "Hit" => 30, "Attack3" => 1000, "Attack2" or "Attack4" => 100, _ => 15 };
         }
 
         // 读取一个鸦鸦姿态的有序切片，腿法末尾按需要补回起势图。
@@ -62,13 +68,17 @@ namespace RevGame.Editor
         {
             int index = Array.IndexOf(DuelPoses, pose);
             string folder = YayaPoseFolders[index];
+            if (pose == "Attack3")
+            {
+                return YayaFlockOrder.Select(key => LoadDuelSpriteAtPath($"{YayaArt}{folder}/Yaya_{folder}_{key}.png")).ToArray();
+            }
             var order = Enumerable.Range(0, YayaFrameCounts[index]);
             if (pose == "Attack6")
             {
                 order = YayaHighKickFrameOrder;
             }
             // 保留原画文件和 GUID，重建时把补间放回相邻原画之间。
-            if (pose is "Attack2" or "Attack3" or "Attack4")
+            if (pose is "Attack2" or "Attack4")
             {
                 var skill = new Sprite[2 * YayaFrameCounts[index] - 1];
                 for (int i = 0; i < skill.Length; i++)

@@ -17,6 +17,18 @@ namespace RevGame.View
         internal const float MarkEcho = 2500f / SampleRate;
         /// <summary>鸦宴地面金环与第二道冲击音的起点，单位秒。</summary>
         internal const float FlockEcho = 4057f / SampleRate;
+        /// <summary>鸦宴在权威第七步落令。只读取规则，不由动画触发命中。</summary>
+        internal static readonly float FlockHitSeconds = DuelConfig.ActionHitFrame(3) * Step;
+        /// <summary>落令图在落指序列中的零基位置，由两个席位和编辑器片段共用。</summary>
+        public const int FlockContactIndex = 14;
+        /// <summary>鸦宴回响后的地环余光时长，单位秒。地环消失时擂台恢复日光。</summary>
+        internal const float FlockRingSeconds = .286f;
+        /// <summary>落指稿每张原画的起始秒数。响指和震羽沿用原声采样点，归位后保持抱臂直到规则允许换招。</summary>
+        private static readonly float[] FlockKeys =
+        {
+            0, .033f, .058f, .075f, .092f, .108f, .133f, .175f, .200f, .225f, .250f, .267f,
+            SnapSeconds, .325f, FlockHitSeconds, FlockHitSeconds + FlockEcho, .500f, .550f, .583f, .617f, .650f
+        };
         /// <summary>静音、音频设备暂停及编辑器预览时的表现时钟。当前渲染帧内所有调用读到同一个值。</summary>
         internal static float ImpactNow => Time.unscaledTime;
 
@@ -46,16 +58,22 @@ namespace RevGame.View
             return age + Mathf.Clamp(fraction, 0, .999f);
         }
 
-        // 鸦宴蓄力时压低擂台亮度，按动作秒数回到日光。只影响背景，双方施法取更深的一次。
+        /// <summary>没有实播声音的编辑器预览按逻辑年龄采样月蚀。</summary>
         public static float Eclipse(int action, int age, float fraction)
         {
-            if (action != 3)
+            return action == 3 ? Eclipse(Age(age, fraction) * Step) : 0;
+        }
+
+        /// <summary>按鸦宴表现秒数调暗背景，负值表示该席未施法。双席施法由调用方取较深的一次。</summary>
+        internal static float Eclipse(float time)
+        {
+            if (time <= 0)
             {
                 return 0;
             }
-            float time = Age(age, fraction) * Step;
-            float open = Mathf.SmoothStep(0, 1, time / .21f);
-            float close = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.39f, .79f, time));
+            float open = Mathf.SmoothStep(0, 1, time / .230f);
+            float end = FlockHitSeconds + FlockEcho + FlockRingSeconds;
+            float close = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(end - .280f, end, time));
             return open * (1 - close);
         }
 
@@ -65,9 +83,29 @@ namespace RevGame.View
             return Color.Lerp(new Color(.85f, .87f, .90f), new Color(.22f, .29f, .42f), eclipse);
         }
 
-        // 只消除浮点舍入引起的一帧误差。帧内上限 .999 仍确保未确认时到不了接触图。
+        /// <summary>按逻辑年龄选原画。落指版按原画时间表取样，旧序列与其他招式继续按接触位置分段。</summary>
         public static int SpriteIndex(int action, float age, int contact, int count)
         {
+            if (action == 3 && contact == FlockContactIndex && count == FlockKeys.Length)
+            {
+                // 找最后一张已经开始的图。只留浮点换算余量，远小于等包时保留的 50 微秒。
+                float time = age * Step + .000001f;
+                int first = 0;
+                int end = count;
+                while (first + 1 < end)
+                {
+                    int mid = (first + end) / 2;
+                    if (FlockKeys[mid] <= time)
+                    {
+                        first = mid;
+                    }
+                    else
+                    {
+                        end = mid;
+                    }
+                }
+                return first;
+            }
             float sample = Sample(action, age, contact, count);
             return Mathf.Clamp(Mathf.FloorToInt(sample + .00001f), 0, count - 1);
         }
@@ -90,9 +128,13 @@ namespace RevGame.View
             return contact + (age - hit) * (count - contact) / recovery;
         }
 
-        // 编辑器反向求每张图的起点，保证 Legacy 片段与实机换帧共用关键时刻。
+        /// <summary>给编辑器导出每张图的起点。鸦宴直接读实机时间表，其余按命中和收势反算。</summary>
         public static float KeySeconds(int action, int index, int contact, int count)
         {
+            if (action == 3 && contact == FlockContactIndex && count == FlockKeys.Length && index < count)
+            {
+                return FlockKeys[index];
+            }
             float hit = DuelConfig.ActionHitFrame(action) * Step;
             if (index < contact)
             {

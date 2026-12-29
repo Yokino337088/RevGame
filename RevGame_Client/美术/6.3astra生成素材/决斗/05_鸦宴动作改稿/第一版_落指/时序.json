@@ -1,0 +1,183 @@
+{
+  "width": 640,
+  "height": 640,
+  "anchor": [
+    320,
+    589
+  ],
+  "originalVisualMs": 1050,
+  "poseSettledMs": 650,
+  "sampleRate": 44100,
+  "hitSample": 15435,
+  "echoOffsetSamples": 4057,
+  "frames": [
+    {
+      "index": 1,
+      "pose": "抱臂",
+      "ms": 0,
+      "sample": 0,
+      "key": "00",
+      "file": "01_000ms_抱臂.png"
+    },
+    {
+      "index": 2,
+      "pose": "松手",
+      "ms": 33,
+      "sample": 1455,
+      "key": "01",
+      "file": "02_033ms_松手.png"
+    },
+    {
+      "index": 3,
+      "pose": "蓄力",
+      "ms": 58,
+      "sample": 2558,
+      "key": "02",
+      "file": "03_058ms_蓄力.png"
+    },
+    {
+      "index": 4,
+      "pose": "起翼",
+      "ms": 75,
+      "sample": 3308,
+      "key": "03",
+      "file": "04_075ms_起翼.png"
+    },
+    {
+      "index": 5,
+      "pose": "伸展",
+      "ms": 92,
+      "sample": 4057,
+      "key": "04",
+      "file": "05_092ms_伸展.png"
+    },
+    {
+      "index": 6,
+      "pose": "扬臂",
+      "ms": 108,
+      "sample": 4763,
+      "key": "05",
+      "file": "06_108ms_扬臂.png"
+    },
+    {
+      "index": 7,
+      "pose": "展翼",
+      "ms": 133,
+      "sample": 5865,
+      "key": "06",
+      "file": "07_133ms_展翼.png"
+    },
+    {
+      "index": 8,
+      "pose": "卸肩",
+      "ms": 175,
+      "sample": 7718,
+      "key": "07",
+      "file": "08_175ms_卸肩.png"
+    },
+    {
+      "index": 9,
+      "pose": "收肘",
+      "ms": 200,
+      "sample": 8820,
+      "key": "07a",
+      "file": "09_200ms_收肘.png"
+    },
+    {
+      "index": 10,
+      "pose": "提腕",
+      "ms": 225,
+      "sample": 9923,
+      "key": "08",
+      "file": "10_225ms_提腕.png"
+    },
+    {
+      "index": 11,
+      "pose": "捻指",
+      "ms": 250,
+      "sample": 11025,
+      "key": "08a",
+      "file": "11_250ms_捻指.png"
+    },
+    {
+      "index": 12,
+      "pose": "蓄指",
+      "ms": 267,
+      "sample": 11775,
+      "key": "09",
+      "file": "12_267ms_蓄指.png"
+    },
+    {
+      "index": 13,
+      "pose": "响指",
+      "ms": 300,
+      "sample": 13230,
+      "key": "10",
+      "file": "13_300ms_响指.png"
+    },
+    {
+      "index": 14,
+      "pose": "出指",
+      "ms": 325,
+      "sample": 14333,
+      "key": "A",
+      "file": "14_325ms_出指.png"
+    },
+    {
+      "index": 15,
+      "pose": "落令",
+      "ms": 350,
+      "sample": 15435,
+      "key": "B",
+      "file": "15_350ms_落令.png"
+    },
+    {
+      "index": 16,
+      "pose": "震羽",
+      "ms": 441.9955,
+      "sample": 19492,
+      "key": "C",
+      "file": "16_442ms_震羽.png"
+    },
+    {
+      "index": 17,
+      "pose": "卸力",
+      "ms": 500,
+      "sample": 22050,
+      "key": "D",
+      "file": "17_500ms_卸力.png"
+    },
+    {
+      "index": 18,
+      "pose": "回腕",
+      "ms": 550,
+      "sample": 24255,
+      "key": "E",
+      "file": "18_550ms_回腕.png"
+    },
+    {
+      "index": 19,
+      "pose": "收肘",
+      "ms": 583,
+      "sample": 25710,
+      "key": "15",
+      "file": "19_583ms_收肘.png"
+    },
+    {
+      "index": 20,
+      "pose": "交臂",
+      "ms": 617,
+      "sample": 27210,
+      "key": "16",
+      "file": "20_617ms_交臂.png"
+    },
+    {
+      "index": 21,
+      "pose": "归位",
+      "ms": 650,
+      "sample": 28665,
+      "key": "17",
+      "file": "21_650ms_归位.png"
+    }
+  ]
+}

@@ -125,7 +125,7 @@ namespace RevGame.Editor
             }
         }
 
-        // 校验鸦鸦片段的采样率和关键帧，确保落屏顺序与制作配方一致。
+        /// <summary>装配图集前比对片段、实机换图和判伤边界。任一关键帧错位时拒绝继续打包。</summary>
         private static void ValidateDuelClipFrames(AnimationClip clip, Sprite[] frames, string clipPath, string pose)
         {
             var binding = EditorCurveBinding.PPtrCurve("", typeof(Image), "m_Sprite");
@@ -148,6 +148,27 @@ namespace RevGame.Editor
                     DuelActionTiming.SpriteIndex(action, hit, contact, frames.Length) != contact)
                 {
                     throw new InvalidOperationException("技能命中点与动作切片不同步：" + clipPath);
+                }
+                if (action == 3)
+                {
+                    // 从保存后的曲线回读每个换帧点，核对前一个声音采样仍在上一张，最后一张在剩余后摇内不重播。
+                    for (int i = 0; i < keys.Length; i++)
+                    {
+                        float now = keys[i].time / DuelActionTiming.Step;
+                        float prior = (keys[i].time - 1f / 44100) / DuelActionTiming.Step;
+                        if (DuelActionTiming.SpriteIndex(action, now, contact, frames.Length) != i ||
+                            (i > 0 && DuelActionTiming.SpriteIndex(action, prior, contact, frames.Length) != i - 1))
+                        {
+                            throw new InvalidOperationException($"鸦宴第 {i + 1} 张切换时间与片段不符：{clipPath}");
+                        }
+                    }
+                    int recovery = RevGame.Pvp.Duel.DuelConfig.ActionDuration(action);
+                    if (!Mathf.Approximately(keys[contact - 2].time, DuelActionTiming.SnapSeconds) ||
+                        !Mathf.Approximately(keys[^1].time, .650f) ||
+                        DuelActionTiming.SpriteIndex(action, recovery, contact, frames.Length) != frames.Length - 1)
+                    {
+                        throw new InvalidOperationException("鸦宴响指或抱臂归位时刻异常：" + clipPath);
+                    }
                 }
             }
             bool loop = pose == "Idle" || pose == "Run";

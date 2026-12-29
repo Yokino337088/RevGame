@@ -208,7 +208,7 @@ namespace RevGame.View
         // 同一招从本机预演切换到权威起手时沿用现有姿态，不能每个网络帧重启一次。
         private bool _previewing;
 
-        /// <summary>按当前快照选姿态。hitTime 给出受力采样；flockTime 只在蓄势期对齐实播的响指。</summary>
+        /// <summary>按当前快照选姿态。hitTime 给出受力采样，flockTime 对齐鸦宴的响指、落令和震羽。</summary>
         public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction,
             int jumpSpriteIndex = -1, bool previewing = false, bool holdContact = false, float hitTime = -1, float flockTime = -1)
         {
@@ -377,7 +377,7 @@ namespace RevGame.View
             _hasPainted = false;
         }
 
-        /// <summary>响指前按声源样本选择手指姿势，首个接触图仍须等待权威帧。其他攻击按逻辑年龄插值。</summary>
+        /// <summary>鸦宴跟随技能画布的本帧时刻，响指和震羽各与一次声峰对齐。其余攻击按逻辑年龄插值。</summary>
         private void PaintSpriteFrame(int action, int age, float frameFraction, int jumpSpriteIndex, float flockTime)
         {
             if (_playingFrames == null || _playingFrames.Length == 0)
@@ -389,7 +389,7 @@ namespace RevGame.View
             if (action > 0)
             {
                 float elapsed = DuelRavenGraphic.IsSpell(action) ? DuelActionTiming.Age(age, frameFraction) : age + frameFraction;
-                if (action == 3 && flockTime >= 0 && age < DuelConfig.ActionHitFrame(action))
+                if (action == 3 && flockTime >= 0)
                 {
                     elapsed = flockTime / DuelActionTiming.Step;
                 }

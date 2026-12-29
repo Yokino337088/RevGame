@@ -159,16 +159,14 @@ namespace RevGame.View
         private readonly AudioSource[] _castVoices = new AudioSource[2];
         /// <summary>每席保留一个主撞击声源，连段替换尾音，互击可分别调低两边的音量。</summary>
         private readonly AudioSource[] _hitVoices = new AudioSource[2];
-        /// <summary>每席独立保存本次鸦宴已播放到的秒数，非蓄势或无可用声音取负一。</summary>
-        private readonly float[] _flockTimes = { -1, -1 };
         /// <summary>本次命中是否实际启动主声源，静音时不把旧声道当成本次时钟。</summary>
         private readonly bool[] _audibleHits = new bool[2];
         /// <summary>主撞击声开始时锁定该片段的回响点，接段切换起手时继续使用原值。</summary>
         private readonly float[] _echoTime = new float[2];
-        /// <summary>给技能网格与角色响指姿势提供相同的本帧播放头。</summary>
+        /// <summary>在 Present 后取回两层技能网格使用的鸦宴时刻，供角色和背景共用。</summary>
         internal float FlockTime(int seat)
         {
-            return _flockTimes[seat];
+            return _magic.FlockPoseTime(seat);
         }
         /// <summary>按席位记录上次撞击的非缩放时刻，互击去重不依赖音频线程是否已开始播放。</summary>
         private readonly float[] _lastHitAt = { float.NegativeInfinity, float.NegativeInfinity };
@@ -260,7 +258,7 @@ namespace RevGame.View
             Image cast = seat == 0 ? First : Second;
             AudioSource voice = _castVoices[seat];
             float seconds = age * DuelActionTiming.Step;
-            _flockTimes[seat] = -1;
+            float flockTime = -1;
             if (action == 0 || stun > 0 || health == 0)
             {
                 cast.enabled = false;
@@ -273,7 +271,7 @@ namespace RevGame.View
             {
                 // 响指和姿态读取同一个样本。等包时最多到接触前一刻，不把命中图或伤害提前显示。
                 float played = VoicePosition(voice, seconds, DuelActionTiming.SnapSeconds);
-                _flockTimes[seat] = Mathf.Min(played, (DuelConfig.ActionHitFrame(3) - .001f) * DuelActionTiming.Step);
+                flockTime = Mathf.Min(played, (DuelConfig.ActionHitFrame(3) - .001f) * DuelActionTiming.Step);
             }
             else if (cast.enabled)
             {
@@ -292,7 +290,7 @@ namespace RevGame.View
                     voice.volume = CastGain * EffectsVolume * Mathf.Lerp(.52f, 1, untilHit / .038f);
                 }
             }
-            _magic.SetFlockTime(seat, _flockTimes[seat]);
+            _magic.SetFlockTime(seat, flockTime);
             float elapsed = DuelActionTiming.ImpactNow - _lastHitAt[seat];
             float playedHit = -1;
             if (_audibleHits[seat] && elapsed < .47f)
@@ -615,7 +613,6 @@ namespace RevGame.View
                 _lastHitAt[i] = float.NegativeInfinity;
                 _audibleHits[i] = false;
                 _echoTime[i] = 0;
-                _flockTimes[i] = -1;
                 if (_castVoices[i] != null)
                 {
                     _castVoices[i].Stop();
