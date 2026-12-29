@@ -103,7 +103,7 @@ source "$1" "$2"
 
 
 class BundleReleaseTests(unittest.TestCase):
-    """构造六份客户端和两份服务端附件，使用与正式工作流一致的相对目录。"""
+    """构造八份客户端和两份服务端附件，使用与正式工作流一致的相对目录。"""
 
     def setUp(self):
         """在隔离目录装配最小输入。夹具绕开签名和 Unity 构建，聚焦总发布阶段。"""
@@ -119,7 +119,11 @@ class BundleReleaseTests(unittest.TestCase):
                           "automation": test or platform == "webgl", "frameTiming": test}
                 self.write(f"{artifact}/rev-build.json", json.dumps(report).encode())
                 if platform == "android":
-                    self.write(f"{artifact}/RevGame.apk")
+                    flavor = "test" if test else "release"
+                    for bits in ("32bit", "64bit"):
+                        folder = artifact.replace("android", f"android-{bits}")
+                        shutil.copytree(self.root / artifact, self.root / folder)
+                        self.write(f"{folder}/RevGame-android-{flavor}-{bits}.apk")
                 elif platform == "windows":
                     self.write(f"{artifact}/RevGame.exe")
                     self.write(f"{artifact}/GameAssembly.dll")
@@ -147,12 +151,15 @@ class BundleReleaseTests(unittest.TestCase):
 
     def test_both_keeps_one_webgl_pair(self):
         """正式与测试各两种资源包，网页和服务端只随总发布收集一次。"""
-        for platform in ("windows", "android"):
+        for platform in ("windows", "android-32bit", "android-64bit"):
             for label in ("", "-test"):
                 original = self.root / f"RevGame-gameci-{platform}{label}-il2cpp-{COMMIT}"
                 for mode in ("Full", "Lite"):
                     path = self.root / f"RevGame-gameci-{platform}-{mode}{label}-il2cpp-{COMMIT}"
                     shutil.copytree(original, path)
+                    if platform.startswith("android-"):
+                        apk = next(path.glob("*.apk"))
+                        apk.rename(path / apk.name.replace("32bit", f"{mode}-32bit").replace("64bit", f"{mode}-64bit"))
                     report = path / "rev-build.json"
                     metadata = json.loads(report.read_text(encoding="utf-8"))
                     metadata.update(packageMode=mode, resourceVersion="a" * 64,
@@ -163,29 +170,33 @@ class BundleReleaseTests(unittest.TestCase):
                     report.write_text(json.dumps(metadata), encoding="utf-8")
         prepare(self.root, self.output, COMMIT, "https://github.com/owner/repo/actions/runs/1", self.native, "Both")
         records = json.loads((self.output / "release-manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(records["packages"]), 13)
-        self.assertEqual(sum(bool(row.get("revPatch")) for row in records["packages"]), 8)
+        self.assertEqual(len(records["packages"]), 17)
+        self.assertEqual(sum(bool(row.get("revPatch")) for row in records["packages"]), 12)
         self.assertEqual(len(list(self.output.glob("RevGame-webgl-*.zip"))), 2)
-        self.assertEqual(len(list(self.output.glob("RevGame-android-*.apk"))), 4)
+        self.assertEqual(len(list(self.output.glob("RevGame-android-*.apk"))), 8)
+        for bits in ("32bit", "64bit"):
+            for mode in ("Full", "Lite"):
+                for flavor in ("release", "test"):
+                    self.assertTrue((self.output / f"RevGame-android-{flavor}-{mode}-{bits}.apk").is_file())
 
     def test_composes_all_platforms(self):
         """九份包和两份校验数据齐备，压缩包可从约定位置打开。"""
         self.prepare()
         records = json.loads((self.output / "release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(records["sourceCommit"], COMMIT)
-        self.assertEqual(len(records["packages"]), 9)
-        self.assertEqual(len(list(self.output.iterdir())), 12)
+        self.assertEqual(len(records["packages"]), 11)
+        self.assertEqual(len(list(self.output.iterdir())), 14)
         with ZipFile(self.output / "RevGame-LAN-Bridge-win-x64.zip") as archive:
             self.assertEqual(archive.namelist(), ["RevGameLanBridge.exe"])
             self.assertEqual(archive.read("RevGameLanBridge.exe"), b"bridge")
         with ZipFile(self.output / "RevGame-webgl-test.zip") as archive:
             self.assertIn("RevGame/index.html", archive.namelist())
-        self.assertEqual((self.output / "RevGame-android-release.apk").read_bytes(), b"fixture bytes")
+        self.assertEqual((self.output / "RevGame-android-release-64bit.apk").read_bytes(), b"fixture bytes")
 
     def test_missing_package(self):
         """缺任何一个平台的任一包型就停止发布准备。"""
-        (self.root / f"RevGame-gameci-android-test-il2cpp-{COMMIT}/RevGame.apk").unlink()
-        with self.assertRaisesRegex(ValueError, "缺少 RevGame.apk"):
+        (self.root / f"RevGame-gameci-android-32bit-test-il2cpp-{COMMIT}/RevGame-android-test-32bit.apk").unlink()
+        with self.assertRaisesRegex(ValueError, "缺少 RevGame-android-test-32bit.apk"):
             self.prepare()
 
     def test_wrong_role(self):

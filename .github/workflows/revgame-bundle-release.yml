@@ -96,6 +96,7 @@ jobs:
     with:
       # 将矩阵当前项的平台传给共享构建。
       platform: ${{ matrix.platform }}
+      android_arch: Both
       package_mode: ${{ inputs.package_mode }}
       # 走正式包校验与命名，使用该流程要求的正式产物标识。
       test_package: false
@@ -159,6 +160,7 @@ jobs:
     with:
       # 将矩阵当前项的平台传给共享构建。
       platform: ${{ matrix.platform }}
+      android_arch: Both
       package_mode: ${{ inputs.package_mode }}
       # 启用测试包标记，让运行时验证能够发现所需的 Revolution 能力。
       test_package: true

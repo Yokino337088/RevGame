@@ -142,7 +142,7 @@ def android_tools():
     raise ValueError("Android SDK 缺少同版本可执行的 aapt 和 apksigner，请检查 Runner 的 build-tools。")
 
 
-def verify(target, build_target, platform, test_package=False, *, apk_only=False):
+def verify(target, build_target, platform, test_package=False, *, apk_only=False, arch="64bit"):
     """核验实包与构建回执。仅交付 APK 时只读取回执，供 Runner 完成同样的校验。"""
     streaming = streaming_root()
     release.assert_selected_streaming(streaming, platform)
@@ -205,7 +205,7 @@ def verify(target, build_target, platform, test_package=False, *, apk_only=False
             raise ValueError("WebGL 入口缺少生成独立 Pages 测试页的模板标记。")
     else:
         apk = output / "RevGame.apk"
-        release.check_android(apk, expected)
+        release.check_android(apk, expected, {"32bit": "armeabi-v7a", "64bit": "arm64-v8a"}[arch])
         tools = android_tools()
         # 从最终 APK 读取实际桌面名称和应用 ID，校验构建阶段设置确实进入产物。
         badging = release.run_tool([str(tools / "aapt"), "dump", "badging", str(apk)],
@@ -246,6 +246,7 @@ def main():
     parser.add_argument("--revpatch", type=Path, help="只在原生 Player 出包时挂载同一提交生成的补丁基线")
     parser.add_argument("--package-mode", choices=("Full", "Lite"), default="Full")
     parser.add_argument("--offline", action="store_true", help="仅 Android 手动出包启用完整离线封装")
+    parser.add_argument("--arch", choices=("native", "32bit", "64bit"), default="64bit")
     parser.add_argument("--apk-only", action="store_true", help="独立 Android 验包只读构建回执")
     args = parser.parse_args()
     if args.apk_only and (args.operation != "verify" or args.target != "android"):
@@ -263,7 +264,7 @@ def main():
             parser.error("原生 Player 需提供同版 --revpatch，并按实际渠道指定 --test-package")
         prepare(build_target, platform, args.offline, args.package_mode, args.revpatch, args.test_package)
     elif args.operation == "verify":
-        verify(args.target, build_target, platform, args.test_package, apk_only=args.apk_only)
+        verify(args.target, build_target, platform, args.test_package, apk_only=args.apk_only, arch=args.arch)
     else:
         restore()
 

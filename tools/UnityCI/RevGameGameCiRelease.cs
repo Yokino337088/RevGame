@@ -72,7 +72,7 @@ namespace RevGame.Editor
                 return;
             }
 
-            // 沿用正式 ARM64 APK 的平台设置，GameCI 将签名参数传给当前进程。
+            // 沿用正式 APK 的平台设置，GameCI 将签名参数传给当前进程。
             string project = Path.GetDirectoryName(Application.dataPath);
             string name = ReadArgument("-androidKeystoreName");
             if (name != "revgame-gameci-release.keystore")
@@ -90,7 +90,8 @@ namespace RevGame.Editor
                 File.WriteAllBytes(key, Convert.FromBase64String(encoded));
             }
             Environment.SetEnvironmentVariable("ANDROID_KEYSTORE_BASE64", null);
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.targetArchitectures = Environment.GetCommandLineArgs().Contains("-revGameCiArmV7")
+                ? AndroidArchitecture.ARMv7 : AndroidArchitecture.ARM64;
             // 国际版 2022.3.15f1 的枚举没有 API 33 的成员名，Unity 设置保存的是 API 数值。
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33;
             PlayerSettings.Android.forceInternetPermission = true;

@@ -126,6 +126,14 @@ class ReleaseTests(unittest.TestCase):
                 package.writestr("lib/arm64-v8a/" + library, b"so")
             package.writestr("assets/Android/Android", ab_bytes)
         release.check_android(apk, expected)
+        with self.assertRaisesRegex(ValueError, "armeabi-v7a"):
+            release.check_android(apk, expected, "armeabi-v7a")
+        arm32 = self.project / "32bit.apk"
+        with ZipFile(arm32, "w") as package:
+            for library in ("libil2cpp.so", "libunity.so", "libRevGameCore.so"):
+                package.writestr("lib/armeabi-v7a/" + library, b"so")
+            package.writestr("assets/Android/Android", ab_bytes)
+        release.check_android(arm32, expected, "armeabi-v7a")
         with ZipFile(apk, "a") as package:
             package.writestr("assets/PC/PC", b"foreign")
         with self.assertRaisesRegex(ValueError, "混入非目标平台资源"):

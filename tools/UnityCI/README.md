@@ -1,6 +1,6 @@
 # RevGame IL2CPP 正式包
 
-出包按用户当次要求从 GitHub Actions 手动运行。普通提交继续触发 RevGame 规范检查。成功后从对应运行的 **Artifacts** 领取完整的 Windows x64 游戏目录或 Android ARM64 APK。项目在出包前提交与所选代码版本配套的 AB（游戏资源包）。 [RevGame 规范检查](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-policy.yml)
+出包按用户当次要求从 GitHub Actions 手动运行。普通提交继续触发 RevGame 规范检查。成功后从对应运行的 **Artifacts** 领取完整的 Windows x64 游戏目录或 Android APK。安卓正式包和测试包的 android_arch 可选 64bit（默认）、32bit 或 Both（分开生成），与 Full / Lite 独立。一键发布固定包含两种位数，按手机系统位数选择对应 APK。项目在出包前提交与所选代码版本配套的 AB（游戏资源包）。 [RevGame 规范检查](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-policy.yml)
 
 拥有仓库写权限的成员可在 **Actions → 对应的出包工作流 → Run workflow** 选择 `main` 手动运行。执行时沿用仓库已配置的 Unity 授权和目标平台签名。 [GitHub 手动运行权限](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
@@ -59,7 +59,7 @@ Windows 只读 Unity 授权。正式签名放在 Android 专属步骤，签名�
 
 在 Actions 中手动运行 **RevGame 规范检查**，选择 `main` 和 `editor`。该任务用 GitHub 标准 Ubuntu 托管 runner 和国际版 `2022.3.15f1` 导入工程。通过条件是 Unity 完成脚本编译并实际加载启动场景，随后生成本轮回执。通过后才进入 Windows IL2CPP 和 Android 正式签名适配。 [验证工作流](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-policy.yml)
 
-导入验证通过后，按需求单独打开 **RevGame GameCI Windows 手动出包** 或 **RevGame GameCI Android 手动出包**，从 `main` 运行。Windows 在标准托管 Windows runner 构建，ARM64 Android 在标准托管 Ubuntu runner 构建。Android 沿用上文的四项签名 Secrets，验包读取成品中的应用 ID `com.Tangmen.RevGame`、桌面名称「围棋大作战」和公开证书指纹。 [Windows 出包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-windows.yml) · [Android 出包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-android.yml)
+导入验证通过后，按需求单独打开 **RevGame GameCI Windows 手动出包** 或 **RevGame GameCI Android 手动出包**，从 `main` 运行。Windows 在标准托管 Windows runner 构建，Android 在标准托管 Ubuntu runner 构建。Android 沿用上文的四项签名 Secrets，验包读取成品中的应用 ID `com.Tangmen.RevGame`、桌面名称「围棋大作战」和公开证书指纹。 [Windows 出包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-windows.yml) · [Android 出包](https://github.com/Yokino337088/RevGame/actions/workflows/revgame-gameci-personal-android.yml)
 
 两个入口分别校验本轮提交里的目标 AB，记录摘要后才启动 Unity。构建完成再比对检出和实际成品，成功后从对应该平台的 Artifacts 下载。`Library` 是 Unity 的导入缓存，首次检出出现缓存提示时会执行完整导入。 [Unity 导入缓存说明](https://docs.unity3d.com/2022.3/Documentation/Manual/AssetDatabaseCustomizingWorkflow.html)
 

@@ -71,11 +71,11 @@ def require_core(binary, expected):
         raise ValueError(f"Windows 包的决斗内核与当前提交不一致：{binary}")
 
 
-def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None):
+def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None, arch=""):
     """检查 IL2CPP 构建报告和包型。Android 上传 APK，其它客户端保留成品目录结构。"""
     flavor = "test" if test else "release"
     suffix = "-" + mode if mode else ""
-    artifact = artifacts / f"RevGame-gameci-{platform}{suffix}{'-test' if test else ''}-il2cpp-{sha}"
+    artifact = artifacts / f"RevGame-gameci-{platform}{arch}{suffix}{'-test' if test else ''}-il2cpp-{sha}"
     require_files(artifact, "rev-build.json")
     report = json.loads((artifact / "rev-build.json").read_text(encoding="utf-8-sig"))
     automation = test or platform == "webgl"
@@ -99,9 +99,9 @@ def client_asset(artifacts, output, sha, platform, test, dll_hash, mode=None):
         raise ValueError(f"{artifact.name} 的 RevPatch 版本与本次出包不符")
     name = f"RevGame-{platform}-{flavor}{suffix}"
     if platform == "android":
-        require_files(artifact, "RevGame.apk")
-        destination = output / (name + ".apk")
-        shutil.copyfile(artifact / "RevGame.apk", destination)
+        destination = output / (name + arch + ".apk")
+        require_files(artifact, destination.name)
+        shutil.copyfile(artifact / destination.name, destination)
     else:
         if platform == "windows":
             core = "RevGame_Data/Plugins/x86_64/RevGameCore.dll"
@@ -140,8 +140,9 @@ def prepare(artifacts, output, sha, run_url, native, package_mode=None):
     output.mkdir()
     dll_hash = native["files"][PLUGIN]
     modes = ["Full", "Lite"] if package_mode == "Both" else [package_mode]
-    packages = [client_asset(artifacts, output, sha, platform, test, dll_hash, mode)
+    packages = [client_asset(artifacts, output, sha, platform, test, dll_hash, mode, arch)
                 for platform in TARGETS for test in (False, True)
+                for arch in (("-64bit", "-32bit") if platform == "android" else ("",))
                 for mode in ([None] if platform == "webgl" else modes)]
     if package_mode:
         # 各平台有独立资源与宿主，同一提交的纯 C# 方法签名和字节码却必须完全相同。
@@ -180,7 +181,8 @@ def prepare(artifacts, output, sha, run_url, native, package_mode=None):
     if package_mode:
         notes.extend(["", "Full 内置全部资源，适合离线安装。Lite 内置大厅、主线与远征第一章，第二至六章可在设置下载，备战时自动预取下一章。",
                       "Windows 请解压到有写权限的目录，可选资源存放在游戏目录的 HotUpdate/PC 下。"])
-    notes.extend(["", "Windows 客户端解压后运行 RevGame.exe。Android 下载对应的 APK。",
+    notes.extend(["", "Windows 客户端解压后运行 RevGame.exe。",
+                  "Android 请按手机运行的系统位数选择 APK。32 位系统选 32bit（ARMv7），64 位系统选 64bit（ARM64）。即使处理器支持 64 位，运行 32 位系统也要选 32bit。普通玩家请选择 release，test 仅供测试。",
                   "WebGL 解压后从 HTTP 静态服务启动 RevGame/index.html。",
                   "网页局域网联机请解压 RevGame-LAN-Bridge-win-x64.zip，在同网一台 Windows 电脑上运行 RevGameLanBridge.exe，保持窗口打开，按提示打开网页链接。",
                   "服务端解压后，在目录中运行 Main.exe --m Release --pid 1 或 ./Main --m Release --pid 1。",

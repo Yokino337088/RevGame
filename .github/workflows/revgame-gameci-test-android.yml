@@ -7,6 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       # 两种客户端共用同一份已验资源，网页固定沿用 Pages 包。
+      android_arch:
+        description: Android 系统位数（Both 分别生成两个 APK）
+        type: choice
+        required: true
+        default: 64bit
+        options: [64bit, 32bit, Both]
       package_mode:
         description: Full 全资源离线版 / Lite 按需下载版 / Both 同时出两版
         type: choice
@@ -30,6 +36,7 @@ jobs:
       package_mode: ${{ inputs.package_mode }}
       # 把共享 GameCI 出包或预热的目标固定为 android。
       platform: android
+      android_arch: ${{ inputs.android_arch }}
       android_apk_only: true
       # 启用测试包标记，让运行时验证能够发现所需的 Revolution 能力。
       test_package: true

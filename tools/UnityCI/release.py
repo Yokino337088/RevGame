@@ -245,14 +245,14 @@ def check_webgl(output, expected, product_name):
             raise ValueError(f"WebGL Player 内资源摘要不一致 {key}")
 
 
-def check_android(apk, expected):
-    """读取 APK 的实际 ZIP 成员，核对 ARM64 IL2CPP 与 Android AB。"""
+def check_android(apk, expected, abi="arm64-v8a"):
+    """读取 APK 的实际 ZIP 成员，核对指定 ABI 的 IL2CPP 与 Android AB。"""
     with ZipFile(apk) as package:
         names = [info.filename for info in package.infolist() if not info.is_dir()]
         native = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
-        libs = {f"lib/arm64-v8a/{name}" for name in ("libil2cpp.so", "libunity.so", "libRevGameCore.so")}
-        if native != {"arm64-v8a"} or not libs.issubset(names):
-            raise ValueError("APK 必须包含 ARM64 IL2CPP、Unity 和决斗原生库")
+        libs = {f"lib/{abi}/{name}" for name in ("libil2cpp.so", "libunity.so", "libRevGameCore.so")}
+        if native != {abi} or not libs.issubset(names):
+            raise ValueError(f"APK 必须包含且仅包含 {abi} 的 IL2CPP、Unity 和决斗原生库")
         for key, name in check_packaged_paths(names, "assets/", "Android", expected).items():
             with package.open(name) as stream:
                 if sha256(stream) != expected[key]:
