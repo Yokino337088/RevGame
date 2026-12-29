@@ -11,106 +11,184 @@ namespace RevGame.View
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class DuelRavenGraphic : MaskableGraphic
     {
-        // 编号 2 至 17 从左至右、从上至下对应夜鸦流金 4×4 术式图；0 和 1 留给普攻扫光。
-        private enum Glyph
+        /// <summary>整张纹理与审批稿坐标之间的映射。前四项为原图裁切框，后四项是 480 角色画布下相对锚点的分层范围。</summary>
+        private readonly struct Slice
         {
-            // 细长的带羽轴碎羽。
-            Feather = 2,
-            // 振翅飞鸦。
-            Bird,
-            // 横扫的双层弧刃。
-            Slash,
-            // 带倒计时的鸦眼印记。
-            Seal,
-            // 外扩冲击环。
-            Wave,
-            // 四向星芒。
-            Star,
-            // 锥形流光，兼作飞行尾迹和命中放射线。
-            Ribbon,
-            // 带羽形刻度的翡翠法阵。
-            Circle,
-            /// <summary>星轨和月蚀的底图，绘制在角色背后。</summary>
-            Moon,
-            /// <summary>左翼原画，另一侧沿水平轴镜像。</summary>
-            Wing,
-            /// <summary>破印后半枚鸦眼，两半分开后独立旋转。</summary>
-            HalfSeal,
-            /// <summary>紫晶碎片，在引爆第二拍飞散。</summary>
-            Crystal,
-            /// <summary>仅击碎印记时出现的紫色刀光。</summary>
-            Break,
-            /// <summary>鸦宴俯冲的青蓝色长尾。</summary>
-            Fall,
-            /// <summary>法术命中时展开的星形闪芯。</summary>
-            Flare,
-            /// <summary>旋踢后随脚跟带出的短金羽。</summary>
-            Ember
+            /// <summary>归一化纹理左上角到右下角，Unity 的 UV 原点在左下。</summary>
+            internal readonly Vector4 Uv;
+            /// <summary>以稿件左上为原点的局部像素范围，允许负偏移。</summary>
+            internal readonly Rect Bounds;
+
+            /// <summary>独立纹理尺寸为 4096×2048，透明边界已在拆层时计入，不受角色图集重排影响。</summary>
+            internal Slice(int x, int y, int width, int height, int left, int top, int w, int h)
+            {
+                Uv = new Vector4(x / 4096f, 1 - y / 2048f, (x + width) / 4096f, 1 - (y + height) / 2048f);
+                Bounds = new Rect(left, top, w, h);
+            }
         }
 
-        // 每个受击点在命中后独立衰减，出招被取消也能播完命中。
+        // 分层名与美术源稿 NightRaven.svg 的组名一一对应，原稿在剪裁前后共享同一局部坐标。
+        /// <summary>鸦袭背后的两条青色光弧。</summary>
+        private static readonly Slice RavenWind = new Slice(2468, 324, 676, 308, -450, -165, 466, 211);
+        /// <summary>飞鸦下方指向爆点的前景尾迹。</summary>
+        private static readonly Slice RavenTail = new Slice(3404, 796, 536, 172, -354, -88, 369, 117);
+        /// <summary>鸦袭起势的羽屑。</summary>
+        private static readonly Slice RavenMotes = new Slice(3288, 984, 152, 240, -335, -149, 165, 260);
+        /// <summary>鸦袭的白芯和定向碎羽。</summary>
+        private static readonly Slice RavenHit = new Slice(3404, 388, 416, 364, -126, -122, 285, 250);
+        /// <summary>鸦印的竖瞳和外环。</summary>
+        private static readonly Slice Eye = new Slice(3140, 1544, 304, 260, -66, -57, 132, 114);
+        /// <summary>鸦袭和鸦宴共用的飞鸦。</summary>
+        private static readonly Slice Bird = new Slice(3568, 1544, 428, 292, -91, -88, 186, 128);
+        /// <summary>普通掠羽的青色背光。</summary>
+        private static readonly Slice JadeMist = new Slice(3568, 1844, 232, 152, -317, -204, 634, 408);
+        /// <summary>普通掠羽的后景双刃。</summary>
+        private static readonly Slice JadeSweep = new Slice(4, 1616, 1092, 352, -470, -117, 753, 242);
+        /// <summary>普通掠羽的细白锋面。</summary>
+        private static readonly Slice JadeEdge = new Slice(1828, 1120, 860, 312, -326, -97, 592, 214);
+        /// <summary>普通掠羽的接触星。</summary>
+        private static readonly Slice JadeStar = new Slice(2656, 1440, 476, 392, -131, -129, 277, 229);
+        /// <summary>普通掠羽的碎屑。</summary>
+        private static readonly Slice JadeSparks = new Slice(3152, 388, 172, 228, 120, -165, 180, 237);
+        /// <summary>掠羽消耗印记时的紫色背光。</summary>
+        private static readonly Slice VioletMist = new Slice(3808, 1844, 232, 152, -317, -204, 634, 408);
+        /// <summary>破印后的紫色后景双刃。</summary>
+        private static readonly Slice VioletSweep = new Slice(1104, 1592, 1092, 352, -470, -117, 753, 242);
+        /// <summary>破印的前景锋面。</summary>
+        private static readonly Slice VioletEdge = new Slice(2452, 4, 860, 312, -326, -97, 592, 214);
+        /// <summary>破印接触星。</summary>
+        private static readonly Slice VioletStar = new Slice(1828, 604, 632, 508, -186, -161, 368, 297);
+        /// <summary>破印的裂纹与亮片。</summary>
+        private static readonly Slice VioletSparks = new Slice(2916, 640, 480, 336, -205, -150, 506, 351);
+        /// <summary>沿原稿布局爆散的紫晶。</summary>
+        private static readonly Slice Shards = new Slice(1812, 4, 632, 592, -223, -216, 464, 435);
+        /// <summary>破印后右半眼，镜像后绘制左半。</summary>
+        private static readonly Slice BrokenEye = new Slice(3828, 388, 264, 400, -9, -87, 115, 174);
+        /// <summary>破印眼球后的光晕。</summary>
+        private static readonly Slice EyeLight = new Slice(3288, 1232, 160, 136, -138, -119, 276, 238);
+        /// <summary>带刻度的星盘与月蚀。</summary>
+        private static readonly Slice Eclipse = new Slice(4, 4, 944, 868, -398, -366, 796, 732);
+        /// <summary>展开的左翼，右侧以肩为轴镜像。</summary>
+        private static readonly Slice Wing = new Slice(4, 880, 1072, 728, -491, -312, 648, 439);
+        /// <summary>群鸦俯冲时交错的尾迹。</summary>
+        private static readonly Slice Rain = new Slice(1084, 1056, 736, 528, -366, -455, 656, 472);
+        /// <summary>主鸦俯冲时的光柱。</summary>
+        private static readonly Slice Plunge = new Slice(1084, 4, 720, 1044, -241, -544, 497, 719);
+        /// <summary>从高空随主鸦落下的羽片。</summary>
+        private static readonly Slice FlockMotes = new Slice(3320, 4, 624, 376, -330, -435, 640, 388);
+        /// <summary>主击接触后亮起的脚下金环。</summary>
+        private static readonly Slice Wave = new Slice(2656, 1840, 904, 160, -312, 148, 623, 110);
+        /// <summary>地面余波上方的轻羽。</summary>
+        private static readonly Slice WaveMotes = new Slice(2468, 640, 440, 464, -249, -125, 451, 478);
+        /// <summary>鸦宴的命中星芒与竖向光柱。</summary>
+        private static readonly Slice FlockHit = new Slice(2204, 1440, 444, 528, -156, -177, 305, 362);
+        /// <summary>飘散的墨羽。</summary>
+        private static readonly Slice Plume = new Slice(1104, 1952, 196, 76, -22, -30, 127, 49);
+        /// <summary>飘散的流金羽片。</summary>
+        private static readonly Slice Ember = new Slice(1308, 1952, 196, 76, -22, -30, 127, 49);
+        /// <summary>响指前脚下的蓄力盘。</summary>
+        private static readonly Slice Dais = new Slice(3140, 1380, 936, 156, -410, 131, 820, 134);
+        /// <summary>响指时间点才点亮的掌心光。</summary>
+        private static readonly Slice Snap = new Slice(4004, 1544, 80, 104, 15, -141, 34, 44);
+        /// <summary>响指时两翼之间的金色浮尘。</summary>
+        private static readonly Slice WingDust = new Slice(2696, 1112, 584, 260, -384, -196, 784, 347);
+
+        /// <summary>一次绘制共享一个坐标系。镜像与旋转围绕稿件锚点进行，前后景的透明裁边不会移动接触位置。</summary>
+        private readonly struct CanvasPose
+        {
+            /// <summary>本次 UGUI 合批使用的网格，只在提交期间借用。</summary>
+            private readonly VertexHelper _mesh;
+            /// <summary>演员中心或命中图层的擂台锚点，单位设计像素。</summary>
+            private readonly Vector2 _origin;
+            /// <summary>出招方向为正一或负一，反向出招同时镜像位置和刀刃。</summary>
+            private readonly int _facing;
+
+            /// <summary>以当前确定的方向和锚点建立局部坐标。</summary>
+            internal CanvasPose(VertexHelper mesh, Vector2 origin, int facing)
+            {
+                _mesh = mesh;
+                _origin = origin;
+                _facing = facing;
+            }
+
+            /// <summary>按 SVG 的向下正轴和顺时针角度排布一个图层，转到 Unity 时只在这里翻转纵轴。倒计时仅用于鸦眼。</summary>
+            internal void Draw(in Slice slice, float alpha, float x = 0, float y = 0, float scale = 1, float angle = 0,
+                float stretch = 1, float countdown = -1)
+            {
+                if (alpha <= 0 || scale <= 0 || stretch == 0)
+                {
+                    return;
+                }
+                float rad = angle * Mathf.Deg2Rad;
+                float cos = Mathf.Cos(rad);
+                float sin = Mathf.Sin(rad);
+                Vector2 right = new Vector2(_facing * cos, -sin) * (scale * stretch);
+                Vector2 down = new Vector2(-_facing * sin, -cos) * scale;
+                Rect rect = slice.Bounds;
+                Vector2 pivot = _origin + new Vector2(_facing * x, -y);
+                Vector2 topLeft = pivot + right * rect.x + down * rect.y;
+                Vector2 width = right * rect.width;
+                Vector2 height = down * rect.height;
+                int first = _mesh.currentVertCount;
+                UIVertex vertex = UIVertex.simpleVert;
+                vertex.color = new Color(1, 1, 1, Mathf.Clamp01(alpha));
+                for (int i = 0; i < 4; i++)
+                {
+                    bool far = i == 1 || i == 2;
+                    bool bottom = i >= 2;
+                    vertex.position = topLeft + (far ? width : Vector2.zero) + (bottom ? height : Vector2.zero);
+                    vertex.uv0 = new Vector2(far ? slice.Uv.z : slice.Uv.x, bottom ? slice.Uv.w : slice.Uv.y);
+                    vertex.uv1 = new Vector4(far ? 1 : 0, bottom ? 0 : 1, countdown, countdown < 0 ? 2 : 3);
+                    _mesh.AddVert(vertex);
+                }
+                _mesh.AddTriangle(first, first + 1, first + 2);
+                _mesh.AddTriangle(first + 2, first + 3, first);
+            }
+        }
+
+        /// <summary>按座位保存一段已确认的法术。取消接段可以截断起手，命中的二拍仍按原来的锚点和时钟收尾。</summary>
         private struct Burst
         {
-            // 擂台坐标中的命中位置。
-            public Vector2 Center;
-            // 真实时间起点，单位秒。
-            public float Start;
-            // 归零代表这次冲击已结束。
-            public float Duration;
-            // 引爆和大招扩大环形冲击。
-            public float Diameter;
-            // 第二重冲击的延迟秒数，普通命中为零。
-            public float Echo;
-            // 用于区分鸦宴的纵向光柱和掠羽的切线。
-            public bool Vertical;
-            // 本次命中方向，后续换边不再改变切线。
-            public int Facing;
+            /// <summary>当帧接触位置，后续不跟随新动作漂移。</summary>
+            internal Vector2 Center;
+            /// <summary>原生动作编号，零代表当前没有余波。</summary>
+            internal int Action;
+            /// <summary>接触时朝向，后续换边不改变已生成的图形。</summary>
+            internal int Facing;
+            /// <summary>掠羽是否真正消耗了鸦印。</summary>
+            internal bool Broken;
+            /// <summary>主撞击触发时钟，用于静音和声源切换时继续收尾。</summary>
+            internal float Started;
+            /// <summary>两个画布共用的本帧播放进度，单位秒。</summary>
+            internal float Age;
+#if UNITY_EDITOR
+            /// <summary>是否已经将主白芯真正写入网格。</summary>
+            internal bool HitPainted;
+            /// <summary>是否已经绘制本次回响，用于记录首帧。</summary>
+            internal bool EchoPainted;
+#endif
         }
 
-        /// <summary>命中首拍的短促火花。与持续更久的鸦术余波分开，接腿法时不会切掉上一拍的引爆。</summary>
-        private struct Contact
-        {
-            /// <summary>命中当帧的接触点，单位为镜头缩放前的擂台像素。</summary>
-            public Vector2 Center;
-            /// <summary>命中时出招者朝向，左右分别为 -1、1，换边后仍沿原来方向迸射。</summary>
-            public int Facing;
-            /// <summary>确认命中时的本地非缩放时刻，单位秒。</summary>
-            public float Start;
-            /// <summary>火花最长散开距离，单位为擂台像素。零表示本席没有活跃火花。</summary>
-            public float Reach;
-            /// <summary>按低扫、二段踢、旋踢、普通法术、鸦宴和引爆区分形状与配色。</summary>
-            public ContactKind Kind;
-        }
-
-        /// <summary>枚举下标同时对应已提交的命中特效掩码位，便于在同一局分辨六种反馈。</summary>
-        private enum ContactKind
-        {
-            /// <summary>轻快的第一段低扫。</summary>
-            Low,
-            /// <summary>第二段正踢。</summary>
-            Kick,
-            /// <summary>第三段旋踢收招。</summary>
-            Spin,
-            /// <summary>鸦袭及没有引爆的掠羽。</summary>
-            Spell,
-            /// <summary>鸦宴的纵向重击。</summary>
-            Flock,
-            /// <summary>掠羽击碎鸦印。</summary>
-            Detonation
-        }
-
-        /// <summary>先放向前的三根主刺，再按预算补斜刺。向量长度也决定行程，固定扇形不消耗随机数。</summary>
-        private static readonly Vector2[] Fan =
-        {
-            new Vector2(1f, .12f), new Vector2(.59f, .69f), new Vector2(.66f, -.43f),
-            new Vector2(.12f, -.59f), new Vector2(-.26f, .51f), new Vector2(.77f, .39f),
-            new Vector2(.23f, .86f), new Vector2(-.36f, -.27f)
-        };
-
-        /// <summary>每席只显示最近一次确认的命中，两席互击时各有自己的起点和朝向。</summary>
-        private readonly Contact[] _contacts = new Contact[2];
-        // 按出招席位保存两个可同时出现的法术余波。
+        /// <summary>每席仅保留一次真实命中，互击时两份互不覆盖。</summary>
         private readonly Burst[] _bursts = new Burst[2];
+        /// <summary>最新主声源样本换算的播放秒数，无主声源时为负值。</summary>
+        private readonly float[] _impactAge = { -1, -1 };
+        /// <summary>鸦宴起手音的播放位置，失效时回落到动作时钟。</summary>
+        private readonly float[] _flockTime = { -1, -1 };
+        /// <summary>本帧两席技能视觉年龄，由 Present 提前对齐一次。</summary>
+        private readonly float[] _castTime = new float[2];
+#if UNITY_EDITOR
+        /// <summary>当前记录的响指所对应的新局内动作起始帧，防止一次响指多次写入。</summary>
+        private int _snapActionStart = -1;
+        /// <summary>黑方最新响指图层写入前景的渲染帧。</summary>
+        internal int SnapFrameForCapture { get; private set; }
+        /// <summary>黑方最新破印回响写入后景的渲染帧。</summary>
+        internal int MarkEchoFrameForCapture { get; private set; }
+        /// <summary>黑方最新落地金圈回响写入前景的渲染帧。</summary>
+        internal int FlockEchoFrameForCapture { get; private set; }
+        /// <summary>黑方最新法术主白芯写入网格的渲染帧。</summary>
+        internal int SpellHitFrameForCapture { get; private set; }
+#endif
         // 原生粒子一次读取到固定缓冲，限制透明过绘量。
         private readonly ParticleSystem.Particle[] _shards = new ParticleSystem.Particle[96];
         // 只借用 Unity 的粒子模拟，关闭三维渲染以适配覆盖式画布。
@@ -119,8 +197,6 @@ namespace RevGame.View
         private DuelWingGraphic _wingLayer;
         // 本帧最终落屏的权威动作与印记。
         private DuelSnapshot _state;
-        // 与两席角色换图共用的逻辑帧小数部分。
-        private Vector2 _fraction;
         // 镜头变换前的两个角色中心。
         private readonly Vector2[] _centers = new Vector2[2];
         // 上一帧是否有内容，结束后再清空一次网格。
@@ -170,14 +246,14 @@ namespace RevGame.View
         }
 
 #if UNITY_EDITOR
-        // 离屏逐帧重放实际粒子与爆点，切换动作时清空上一招。每次采样按真实时间增量推进。
+        /// <summary>离屏预览使用传入的固定秒数驱动两层画布，切换动作后重置上次的命中与音频时钟。</summary>
         public void Preview(DuelSnapshot state, float half, float fraction, float seconds)
         {
             int action = state.FirstAction;
             if (seconds == 0)
             {
                 _bursts[0] = default;
-                _contacts[0] = default;
+                _impactAge[0] = -1;
                 _system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 _system.Play();
                 Scatter(Vector2.left * half + new Vector2(54, 62), 1, action == 3 ? 7 : 4, false);
@@ -193,24 +269,61 @@ namespace RevGame.View
                 {
                     Impact(0, action, 1, Vector2.right * half, action == 4);
                 }
-                _bursts[0].Start = Time.unscaledTime - sinceHit;
-                _contacts[0].Start = Time.unscaledTime - sinceHit;
+                _bursts[0].Started = DuelActionTiming.ImpactNow - sinceHit;
+                SetImpactAge(0, Mathf.Max(0, sinceHit));
             }
             Present(state, new Vector2(fraction, 0), Vector2.left * half, Vector2.right * half);
         }
 #endif
 
-        // 按当前显示坐标绘制鸦印，预测只会改变图形位置，不改变标记归属。
+        /// <summary>传入当前席主撞击已播放的秒数。静音、停播或换声道时用负值撤回。</summary>
+        internal void SetImpactAge(int seat, float age)
+        {
+            _impactAge[seat] = age;
+        }
+
+        /// <summary>同步鸦宴起手的音频播放头，让掌心亮芯在响指样本出现的渲染帧展开。</summary>
+        internal void SetFlockTime(int seat, float seconds)
+        {
+            _flockTime[seat] = seconds;
+        }
+
+        /// <summary>只在主声源与本击匹配时跟随音频。换声、静音和掉帧后回落到原始时钟，不能让上一段重新播一遍。</summary>
+        private void SampleClock(int seat, int action, int age, float fraction)
+        {
+            float elapsed = DuelActionTiming.Age(age, fraction) * DuelActionTiming.Step;
+            float clock = action == 3 && _flockTime[seat] >= 0 ? _flockTime[seat] : elapsed;
+            // 声卡按块推进时可能从 294 直接跳到 319 毫秒，首次越过响指仍完整显示一次对称的蓄力稿。
+            bool snap = action == 3 && _castTime[seat] < DuelActionTiming.SnapSeconds &&
+                clock >= DuelActionTiming.SnapSeconds && age < DuelConfig.ActionHitFrame(3);
+            _castTime[seat] = snap ? DuelActionTiming.SnapSeconds : clock;
+            ref Burst hit = ref _bursts[seat];
+            if (hit.Action == 0)
+            {
+                return;
+            }
+            float sinceHit = Mathf.Max(0, DuelActionTiming.ImpactNow - hit.Started);
+            float sample = _impactAge[seat];
+            float next = sample >= 0 && Mathf.Abs(sinceHit - sample) <= .065f ? sample : sinceHit;
+            hit.Age = Mathf.Max(hit.Age, next);
+            if (hit.Age >= (hit.Action == 3 ? .46f : hit.Broken ? .34f : .28f))
+            {
+                hit = default;
+            }
+        }
+
+        /// <summary>两席的出招和回响使用同一批快照与时间样本，前后画布在下一次重建时读取它们。</summary>
         internal void Present(DuelSnapshot state, Vector2 fraction, Vector2 first, Vector2 second)
         {
             _state = state;
-            _wingLayer.Present(state.FirstAction == 3 || state.SecondAction == 3);
-            _fraction = fraction;
             _centers[0] = first;
             _centers[1] = second;
-            bool active = IsSpell(state.FirstAction) || IsSpell(state.SecondAction) ||
-                state.FirstMark > 0 || state.SecondMark > 0 || _bursts[0].Duration > 0 ||
-                _bursts[1].Duration > 0 || _contacts[0].Reach > 0 || _contacts[1].Reach > 0 || _system.particleCount > 0;
+            SampleClock(0, state.FirstAction, state.FirstAge, fraction.x);
+            SampleClock(1, state.SecondAction, state.SecondAge, fraction.y);
+            bool hasSpell = IsSpell(state.FirstAction) || IsSpell(state.SecondAction) ||
+                _bursts[0].Action != 0 || _bursts[1].Action != 0;
+            _wingLayer.Present(hasSpell || _system.particleCount > 0);
+            bool active = hasSpell || state.FirstMark > 0 || state.SecondMark > 0;
             if (active || _visible)
             {
                 SetVerticesDirty();
@@ -221,7 +334,13 @@ namespace RevGame.View
         /// <summary>擂台停用时清掉双席火花、法术和碎羽，避免短暂隐藏后仍有上一局的冲击残留。</summary>
         internal void ClearEffects()
         {
-            _contacts[0] = _contacts[1] = default;
+            _impactAge[0] = _impactAge[1] = -1;
+            _flockTime[0] = _flockTime[1] = -1;
+            _castTime[0] = _castTime[1] = 0;
+#if UNITY_EDITOR
+            SnapFrameForCapture = MarkEchoFrameForCapture = FlockEchoFrameForCapture = SpellHitFrameForCapture = 0;
+            _snapActionStart = -1;
+#endif
             _bursts[0] = _bursts[1] = default;
             _visible = false;
             if (_system != null)
@@ -266,43 +385,38 @@ namespace RevGame.View
 #endif
         }
 
-        /// <summary>仅接收确认过的命中。返回接触位置让手绘腿法与火花对齐，法术另外保留第二拍波纹。</summary>
+        /// <summary>将 480 像素原稿的攻击锚点换算为相对于目标中心的位置，正反两席按同一规则镜像。</summary>
+        internal static Vector2 TouchPoint(int action, int facing, Vector2 target)
+        {
+            Vector2 offset = action switch
+            {
+                1 => new Vector2(-41, -170),
+                5 => new Vector2(-51, 35),
+                6 => new Vector2(10, 89),
+                2 => new Vector2(-27, 27),
+                4 => new Vector2(-22, 20),
+                _ => new Vector2(-22, 2)
+            };
+            return target + new Vector2(offset.x * facing, offset.y);
+        }
+
+        /// <summary>只登记确认的法术，腿法前景由命中精灵负责。空挥和提前取消不会生成白芯、印记碎裂或落地回响。</summary>
         internal Vector2 Impact(int seat, int action, int facing, Vector2 target, bool detonated)
         {
-            bool spell = IsSpell(action);
             Vector2 point = TouchPoint(action, facing, target);
-            // 接触瞬间沿攻击方向打开扇形，按收招力度拉开行程，不改变受击者的实际坐标。
-            (ContactKind kind, float reach) = action switch
+            if (IsSpell(action))
             {
-                1 => (ContactKind.Low, 124f),
-                5 => (ContactKind.Kick, 152f),
-                6 => (ContactKind.Spin, 196f),
-                3 => (ContactKind.Flock, 286f),
-                4 when detonated => (ContactKind.Detonation, 254f),
-                _ => (ContactKind.Spell, 202f)
-            };
-            _contacts[seat] = new Contact
-            {
-                Center = point, Start = Time.unscaledTime, Facing = facing, Reach = reach, Kind = kind
-            };
-            if (!spell)
-            {
-                return point;
+                _bursts[seat] = new Burst
+                {
+                    Center = point, Action = action, Facing = facing, Broken = detonated, Started = DuelActionTiming.ImpactNow
+                };
+                _impactAge[seat] = -1;
+                Scatter(point, facing, detonated || action == 3 ? 17 : 9, true);
             }
-            bool heavy = detonated || action == 3;
-            _bursts[seat] = new Burst
-            {
-                Center = point, Start = Time.unscaledTime, Duration = heavy ? .46f : .3f,
-                Diameter = detonated ? 486 : action == 3 ? 560 : 305,
-                // 鸦印碎裂和鸦宴次重击分别对应音轨第 2500 和 4057 个采样点。
-                Echo = detonated ? 2500f / 44100 : action == 3 ? 4057f / 44100 : 0,
-                Vertical = action == 3, Facing = facing
-            };
-            Scatter(point, facing, heavy ? 27 : 13, true);
             return point;
         }
 
-        /// <summary>一次写完两席特效和所有存活粒子，坐标均为设计像素。印记最后提交以免被冲击覆盖。</summary>
+        /// <summary>前景在角色、起手弧光与后景之后提交。印记放在最上层，避免直达掠羽时被余波盖住。</summary>
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
@@ -313,363 +427,39 @@ namespace RevGame.View
             {
                 return;
             }
-            DrawSpell(mesh, 0, _state.FirstAction, _state.FirstAge, _state.FirstFacing);
-            DrawSpell(mesh, 1, _state.SecondAction, _state.SecondAge, _state.SecondFacing);
+            DrawSeat(mesh, 0, _state.FirstAction, _state.FirstFacing, true);
+            DrawSeat(mesh, 1, _state.SecondAction, _state.SecondFacing, true);
+            DrawSeal(mesh, 0, _state.FirstMark);
+            DrawSeal(mesh, 1, _state.SecondMark);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            HasGeometry = mesh.currentVertCount > 0;
+#endif
+        }
+
+        /// <summary>背后的翼扇、月轮、尾迹、印记和碎屑随同一时钟采样，所有装饰都放在角色后面。</summary>
+        internal void DrawWings(VertexHelper mesh)
+        {
+            DrawSeat(mesh, 0, _state.FirstAction, _state.FirstFacing, false);
+            DrawSeat(mesh, 1, _state.SecondAction, _state.SecondFacing, false);
+            // 主击停留时只保留原稿的羽屑，额外的模拟羽片从余波开始参与绘制。
+            if ((_bursts[0].Action != 0 && _bursts[0].Age < .097f) ||
+                (_bursts[1].Action != 0 && _bursts[1].Age < .097f))
+            {
+                return;
+            }
             int count = _system.GetParticles(_shards);
             for (int i = 0; i < count; i++)
             {
                 ref ParticleSystem.Particle shard = ref _shards[i];
                 float life = shard.remainingLifetime / shard.startLifetime;
-                float width = shard.startSize * (.6f + .4f * life);
-                Quad(mesh, Glyph.Feather, shard.position, width, width * .37f, shard.rotation, life, life, shard.startColor);
-            }
-            // 在羽片之上画白色亮芯，避免碎羽刚发射时糊成一个黑点。
-            for (int i = 0; i < 2; i++)
-            {
-                DrawImpact(mesh, ref _bursts[i]);
-            }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            // 下方的物理打击火花不计入旧的法术可见标志。
-            HasGeometry = mesh.currentVertCount > 0 || ((_state.FirstMark > 0 || _state.SecondMark > 0) && _state.Result == 0);
-#endif
-            DrawContact(mesh, ref _contacts[0], _centers[0]);
-            DrawContact(mesh, ref _contacts[1], _centers[1]);
-            // 鸦印持续时间影响接招判断，始终压在短促装饰之上。
-            DrawSeal(mesh, 0, _state.FirstMark);
-            DrawSeal(mesh, 1, _state.SecondMark);
-        }
-
-        /// <summary>以确认的招式年龄计算展开、发射和收尾。贴脸时手腕可越过对手，飞鸦仍从发力侧向外掠过。</summary>
-        private void DrawSpell(VertexHelper mesh, int seat, int action, int age, int facing)
-        {
-            if (!IsSpell(action))
-            {
-                return;
-            }
-            float seconds = DuelActionTiming.Age(age, _fraction[seat]) * DuelActionTiming.Step;
-            float contact = DuelConfig.ActionHitFrame(action) * DuelActionTiming.Step;
-            float release = DuelActionTiming.ReleaseSeconds(action);
-            float phase = seconds / contact;
-            float fly = Mathf.InverseLerp(release, contact, seconds);
-            float fade = Mathf.Clamp01(1 - (seconds - contact) / (action == 3 ? .32f : .15f));
-            if (fade <= 0)
-            {
-                return;
-            }
-
-            Vector2 origin = _centers[seat];
-            Vector2 delta = _centers[1 - seat] - origin;
-            Vector2 end = SpellEnd(action, seat, facing);
-            if (action == 3)
-            {
-                DrawFlock(mesh, origin, end, facing, phase, fly, fade);
-                return;
-            }
-            float charge = Mathf.SmoothStep(0, 1, seconds / release);
-            Vector2 hand = action == 2 ? new Vector2(19 + 74 * fly, 74 + 20 * charge) :
-                new Vector2(Mathf.Lerp(8, 148, fly * fly), 10 + 20 * fly);
-            hand.x *= facing;
-            hand += origin;
-            Quad(mesh, Glyph.Star, hand, 96, 96, 65 * phase, phase, charge * (1 - .6f * fly) * fade, Color.white);
-            if (action == 2)
-            {
-                Vector2 start = origin + new Vector2(19 * facing, 94);
-                // 近身时适当抬高飞行弧，俯冲到肩下再隐去。远距离则拉长漂亮的双弧尾迹。
-                float span = charge * Mathf.Lerp(88, 187, Mathf.Clamp01(delta.magnitude / 300));
-                Vector2 bird = Vector2.Lerp(start, end, fly) + Vector2.up * (216 * fly * (1 - fly));
-                float alpha = fade * Mathf.Clamp01((1.23f - phase) * 4.35f);
-                Ribbon(mesh, start, bird, 160, phase, alpha);
-                Quad(mesh, Glyph.Bird, bird, span * facing, span * .74f, (14 - 46 * fly) * facing, fly, alpha, Color.white);
-                Quad(mesh, Glyph.Star, bird + new Vector2(facing * span * .17f, span * .05f), 53, 44, 10, fly, alpha, Color.white);
-                return;
-            }
-
-            // 掠羽先出青色主刃。只有确实击碎鸦印的那一刻才换成紫色冲击，空挥无法提前暴露结果。
-            float sweep = Mathf.SmoothStep(0, 1, fly);
-            float extent = Mathf.Max(198, (end.x - origin.x) * facing + 99);
-            Vector2 center = Vector2.Lerp(origin, end, .63f * sweep);
-            float width = (extent + 177) * sweep;
-            float angle = facing * Mathf.Lerp(-23, 4, sweep);
-            Quad(mesh, Glyph.Slash, center, facing * width, 205, angle, phase, fly * fade, Color.white);
-            int chips = GameDisplaySettings.Budget.EffectBudget(2, 4, 8);
-            for (int k = 0; k < chips; k++)
-            {
-                float t = Mathf.Repeat(phase * 1.45f + k * .37f, 1);
-                Vector2 chip = origin + new Vector2(facing * t * extent, -34 + t * 65 + 22 * (k % 5 - 2));
-                Quad(mesh, Glyph.Feather, chip, facing * (26 + k * 4), 18, facing * (60 - k * 11 + phase * 45), phase,
-                    fly * fade * 4 * t * (1 - t), Color.white);
+                // 原稿首帧由矢量层还原，稍后才从同一位置散出额外浮羽，以免挡住白芯或破印。
+                float opacity = .72f * life * Mathf.Clamp01((1 - life) * 5 - .8f);
+                var fleck = new CanvasPose(mesh, shard.position, 1);
+                fleck.Draw(i % 5 == 0 ? Ember : Plume, opacity, scale: shard.startSize / 127, angle: -shard.rotation);
             }
         }
 
-        /// <summary>将双股尾迹起点固定在手腕，末端接到飞鸦。飞行距离不足时只留鸟形。</summary>
-        private static void Ribbon(VertexHelper mesh, Vector2 start, Vector2 end, float depth, float phase, float opacity)
-        {
-            Vector2 delta = end - start;
-            float length = delta.magnitude;
-            if (length > 10)
-            {
-                Quad(mesh, Glyph.Ribbon, (start + end) * .5f, length, depth, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg,
-                    phase, opacity * Mathf.Clamp01(length / 90), Color.white);
-            }
-        }
-
-        /// <summary>把鸦宴法阵、羽翼与俯冲流光排在角色背后。两席同时施法时只保留一轮月蚀。</summary>
-        internal void DrawWings(VertexHelper mesh)
-        {
-            if (_state.FirstAction == 3)
-            {
-                DrawWingPair(mesh, 0, _state.FirstFacing, DuelActionTiming.Age(_state.FirstAge, _fraction.x), true);
-            }
-            if (_state.SecondAction == 3)
-            {
-                DrawWingPair(mesh, 1, _state.SecondFacing, DuelActionTiming.Age(_state.SecondAge, _fraction.y), _state.FirstAction != 3);
-            }
-        }
-
-        /// <summary>双翼以肩胛为转轴，先展开后翻折。星盘在背后逆向旋转，响指时沿竖向放下两条能量束。</summary>
-        private void DrawWingPair(VertexHelper mesh, int seat, int facing, float age, bool showMoon)
-        {
-            float phase = age / DuelConfig.ActionHitFrame(3);
-            if (phase >= 1.94f)
-            {
-                return;
-            }
-            Vector2 origin = _centers[seat];
-            float open = Mathf.SmoothStep(0, 1, phase * 1.68f);
-            float fade = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(1.02f, 1.94f, phase));
-            float opacity = open * fade;
-            float lift = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.62f, 1, phase));
-            Vector2 moon = Vector2.Lerp(origin, _centers[1 - seat], .48f) + Vector2.up * (114 + lift * 49);
-            if (showMoon)
-            {
-                float size = Mathf.Lerp(290, 603, open);
-                Quad(mesh, Glyph.Moon, moon, size, size, 11 - phase * 13, phase, opacity, Color.white);
-                Quad(mesh, Glyph.Circle, moon, size * .86f, size * .86f, phase * 42, phase, opacity * .8f, Color.white);
-            }
-
-            Vector2 shoulder = origin + Vector2.up * 55;
-            Quad(mesh, Glyph.Circle, origin - Vector2.up * 202, 716 * open, 118 * open, 0, phase, opacity, Color.white);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float span = open * (1 - .28f * lift);
-                float degrees = side * (-48 * (1 - open) + 8 * Mathf.Sin(phase * 5) + lift * 13);
-                float rad = degrees * Mathf.Deg2Rad;
-                Vector2 axis = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-                Vector2 normal = new Vector2(-axis.y, axis.x);
-                Vector2 center = shoulder + axis * (side * 214 * span) + normal * (77 * open);
-                Quad(mesh, Glyph.Wing, center, -side * span * 522, 500 * open, degrees, phase, opacity, Color.white);
-                Vector2 tip = shoulder + axis * (side * 323 * span) + normal * (177 * open);
-                Quad(mesh, Glyph.Star, tip, 74, 74, degrees, phase, opacity * (1 - lift), Color.white);
-            }
-            float dive = Mathf.InverseLerp(.84f, 1.04f, phase);
-            if (dive > 0 && phase < 1.63f)
-            {
-                // 保持和前景同样的高度判定，未命中时落在招式自然终点。
-                Vector2 end = SpellEnd(3, seat, facing);
-                float height = Mathf.Lerp(334, 654, dive);
-                Vector2 column = end + Vector2.up * (636 - height * .5f);
-                Quad(mesh, Glyph.Fall, column, facing * 430, height, 0, phase,
-                    dive * Mathf.Clamp01((1.63f - phase) * 2), Color.white);
-            }
-        }
-
-        /// <summary>响指后依次俯冲。后排鸦比首只迟约 92 毫秒到达，配合音轨回响，飞行结束立即让出受击轮廓。</summary>
-        private static void DrawFlock(VertexHelper mesh, Vector2 origin, Vector2 end, int facing, float phase, float snap, float fade)
-        {
-            Vector2 palm = origin + new Vector2(37 * facing, 104);
-            float snapPhase = DuelActionTiming.SnapSeconds / (DuelConfig.ActionHitFrame(3) * DuelActionTiming.Step);
-            float flash = Mathf.Clamp01(1 - Mathf.Abs(phase - snapPhase) * 9);
-            Quad(mesh, Glyph.Star, palm, 112, 112, 36, phase, flash, Color.white);
-            int birds = GameDisplaySettings.Budget.EffectBudget(3, 5, 8);
-            for (int k = 0; k < birds; k++)
-            {
-                float offset = k / (birds - 1f);
-                float approach = Mathf.InverseLerp(.29f + .3f * offset, snapPhase, phase);
-                float dive = Mathf.InverseLerp(snapPhase, 1 + .263f * offset, phase);
-                float orbit = k * 2.4f + Mathf.Min(phase, snapPhase) * 1.35f;
-                float spread = Mathf.Cos(orbit) * (237 + 24 * (k % 3));
-                Vector2 start = end + new Vector2(spread * facing, 274 + 87 * Mathf.Sin(orbit) + 27 * (k % 2));
-                Vector2 center = Vector2.Lerp(start, end, dive) + Vector2.up * (113 * dive * (1 - dive));
-                float span = (k == 1 ? 191 : 77 + k % 4 * 14) * (.6f + .4f * approach);
-                int direction = Mathf.Cos(k * 2.4f + 1.35f * snapPhase) * facing > 0 ? -1 : 1;
-                float alpha = fade * Mathf.Clamp01(approach * 4) * Mathf.Clamp01((1 - dive) * 6);
-                if (k % 3 == 0)
-                {
-                    Ribbon(mesh, start, center, 41, phase + k, alpha * snap);
-                }
-                Quad(mesh, Glyph.Bird, center, direction * span, span * .74f, -direction * (30 + 54 * dive), dive + k * .21f,
-                    alpha, Color.white);
-            }
-        }
-
-        /// <summary>保留鸦眼的真实剩余进度。席位徽记在有印时额外上移，不和半径 46 像素的印记重叠。</summary>
-        private void DrawSeal(VertexHelper mesh, int seat, int remaining)
-        {
-            if (remaining > 0 && _state.Result == 0)
-            {
-                float t = remaining / (float)DuelConfig.RavenMarkFrames;
-                Vector2 center = _centers[seat] + Vector2.up * 200;
-                float size = 80 + 12 * Mathf.Clamp01(1 - (1 - t) * 15);
-                Quad(mesh, Glyph.Seal, center, size, size, 0, t, 1, Color.white);
-            }
-        }
-
-        /// <summary>只有已确认的腿法会延伸金刃。靴尖已经碰到身体时只显示原画，离得远时用短弧接到真实爆点。</summary>
-        private static void DrawKickEdge(VertexHelper mesh, in Contact hit, Vector2 attacker, float age, bool flash)
-        {
-            float progress = age / .082f;
-            if (progress >= 1 || hit.Kind > ContactKind.Spin)
-            {
-                return;
-            }
-            // 480 像素角色框内三张接触原画的靴尖位置，左右翻转和角色本体共用同一锚点。
-            Vector2 foot = hit.Kind switch
-            {
-                ContactKind.Low => new Vector2(202, -171),
-                ContactKind.Kick => new Vector2(160, 36),
-                _ => new Vector2(107, 115)
-            };
-            foot.x *= hit.Facing;
-            foot += attacker;
-            Vector2 delta = hit.Center - foot;
-            if (delta.x * hit.Facing <= 10 || delta.sqrMagnitude > 270 * 270)
-            {
-                return;
-            }
-            // 刃身先贯通，随后从脚边向命中点收束。复用本层的渐隐网格，避免额外纹理和短命对象。
-            float length = delta.magnitude;
-            Vector2 axis = delta / length;
-            Vector2 normal = new Vector2(-axis.y, axis.x) * hit.Facing;
-            float opacity = (1 - progress) * (flash ? 1 : .54f);
-            Vector2 end = hit.Center + axis * 11;
-            float span = length * (1 - progress * progress) + 32;
-            float width = Mathf.Min(24, length * .18f);
-            var orange = new Color(1, .45f, .08f, opacity);
-            var light = new Color(1, .93f, .53f, opacity);
-            Spear(mesh, end, -axis, span, width, orange, orange);
-            Spear(mesh, end, -axis, span, 5, light, light);
-            Spear(mesh, end + normal * 6, -axis + normal * .09f, span * .84f, 2.7f, orange, light);
-        }
-
-        /// <summary>先连接腿法落点，再沿发力方向甩开火花。攻击者位置来自本次画布采样，受击位置锁在确认帧。</summary>
-        private void DrawContact(VertexHelper mesh, ref Contact hit, Vector2 attacker)
-        {
-            if (hit.Reach <= 0)
-            {
-                return;
-            }
-            // 低扫的火花约 135 毫秒收干净，重击约 210 毫秒，避免下一次连段被长尾盖住。
-            float age = Mathf.Max(0, Time.unscaledTime - hit.Start);
-            float t = age / (.08f + hit.Reach * .00045f);
-            if (t >= 1)
-            {
-                hit = default;
-                return;
-            }
-            RevVisualOptions budget = GameDisplaySettings.Budget;
-            bool flash = budget.Enabled(RevVisualMute.Flash);
-            bool vertical = hit.Kind == ContactKind.Flock;
-            DrawKickEdge(mesh, hit, attacker, age, flash);
-            // 腿法用暖金，普通鸦术用青绿，鸦印炸裂时穿插紫色。收窄侧向光束，避免挡住受击方的脸。
-            Color tint = hit.Kind switch
-            {
-                ContactKind.Detonation => new Color(.86f, .32f, 1),
-                ContactKind.Spell or ContactKind.Flock => new Color(.12f, .95f, .91f),
-                _ => new Color(1, .34f, .06f)
-            };
-            float travel = t * (2 - t);
-            float alpha = (1 - t) * (flash ? 1 : .5f);
-            tint.a = alpha;
-            Color halo = tint;
-            halo.a *= .48f;
-            Color tip = flash ? new Color(1, .99f, .88f, alpha) : tint;
-            int count = flash ? budget.EffectBudget(3, 5, Fan.Length) : 3;
-            for (int i = 0; i < count; i++)
-            {
-                Vector2 axis = Fan[i];
-                axis.x *= hit.Facing;
-                if (vertical)
-                {
-                    // 鸦宴从上向下砸，仍保留少量向前的分量。
-                    axis = new Vector2((Fan[i].y + Fan[i].x * .32f) * hit.Facing, -Fan[i].x);
-                }
-                // 主光束长而尖，侧边碎光长短交错。后半段离开中心后只保留渐暗的光丝。
-                if (hit.Kind == ContactKind.Spin)
-                {
-                    // 上挑火花沿靴尖方向扬起，两侧墨羽跟随金色主刃散开。
-                    axis = new Vector2((axis.x - axis.y * hit.Facing) * .7f, (axis.y + axis.x * hit.Facing) * .7f);
-                    if (i < 3)
-                    {
-                        float widthPx = hit.Reach * (.19f + .07f * i) * (1 - t);
-                        Quad(mesh, i == 1 ? Glyph.Ember : Glyph.Feather, hit.Center + axis * (36 + travel * hit.Reach),
-                            hit.Facing * widthPx, widthPx * .42f, (33 + i * 58 + t * 97) * hit.Facing, t, alpha, Color.white);
-                    }
-                }
-                float start = .036f + travel * .87f;
-                float length = (.57f - travel * .48f) * hit.Reach * (i == 0 ? 1 : (i % 2 == 0 ? .68f : .83f));
-                Vector2 origin = hit.Center + axis * (start * hit.Reach);
-                float width = (i == 0 ? .052f : .031f) * hit.Reach * (1 - t);
-                Spear(mesh, origin, axis, length, width * 2.2f, halo, halo);
-                Spear(mesh, origin, axis, length, width, tint, tip);
-            }
-            // 白芯只占第一拍的前半段。关闪光时只保留低亮度的方向提示。
-            if (flash && t < .5f)
-            {
-                float core = hit.Reach * .43f * (1 - t * 2);
-                Vector2 axis = new Vector2(hit.Facing, .16f);
-                Vector2 cross = new Vector2(-.16f * hit.Facing, 1);
-                Spear(mesh, hit.Center - axis * (.35f * core), axis, core, core * .13f, tip, tip);
-                Spear(mesh, hit.Center - cross * (.23f * core), cross, core * .78f, core * .095f, tip, tip);
-            }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            ContactMask |= 1 << (int)hit.Kind;
-#endif
-        }
-
-        /// <summary>用五个顶点绘制亮脊和渐隐边缘。色彩从脊线向两侧衰减，复用原画布材质。</summary>
-        private static void Spear(VertexHelper mesh, Vector2 origin, Vector2 axis, float length, float width, Color baseColor, Color tip)
-        {
-            int start = mesh.currentVertCount;
-            Vector2 shoulder = origin + axis * (length * .28f);
-            Vector2 normal = new Vector2(-axis.y, axis.x) * width;
-            UIVertex vertex = UIVertex.simpleVert;
-            vertex.uv1 = new Vector4(.5f, .5f, 1, 0);
-            Color edge = baseColor;
-            edge.a = 0;
-            vertex.color = edge;
-            vertex.position = origin;
-            mesh.AddVert(vertex);
-            vertex.position = shoulder + normal;
-            mesh.AddVert(vertex);
-            vertex.position = shoulder - normal;
-            mesh.AddVert(vertex);
-            vertex.position = origin + axis * length;
-            mesh.AddVert(vertex);
-            // 亮心偏向爆点，四角透明，叠在技能原画上仍能看清动作轮廓。
-            vertex.position = shoulder;
-            vertex.color = Color.Lerp(baseColor, tip, .6f);
-            mesh.AddVert(vertex);
-            mesh.AddTriangle(start, start + 1, start + 4);
-            mesh.AddTriangle(start + 1, start + 3, start + 4);
-            mesh.AddTriangle(start + 3, start + 2, start + 4);
-            mesh.AddTriangle(start + 2, start, start + 4);
-        }
-
-        /// <summary>飞羽与掠羽的落点绕开脸，普通腿法按脚踝、胸腹、肩颈各自的受力位置选点。</summary>
-        private static Vector2 TouchPoint(int action, int facing, Vector2 target)
-        {
-            Vector2 offset = action switch
-            {
-                1 => new Vector2(-37 * facing, -157),
-                5 => new Vector2(-32 * facing, 35),
-                6 => new Vector2(7 * facing, 89),
-                3 => new Vector2(-18 * facing, 2),
-                _ => new Vector2(-26 * facing, 26)
-            };
-            return target + offset;
-        }
-
-        /// <summary>当对手越过高度或横向边界时，视觉轨迹落在招式的最大距离；只用于展示，实际命中仍由原生返回。</summary>
+        /// <summary>根据当前可见角色位置选取法术落点。空挥使用最大行程，命中后由保存下来的真实爆点接管。</summary>
         private Vector2 SpellEnd(int action, int seat, int facing)
         {
             Vector2 origin = _centers[seat];
@@ -679,120 +469,259 @@ namespace RevGame.View
             return aligned ? TouchPoint(action, facing, _centers[1 - seat]) : origin + new Vector2(reach * facing, 26);
         }
 
-        /// <summary>命中只生成一份余波。普通法术扩散，带印横扫在第二拍裂成两半，鸦宴在第二拍落下脚底金轮。</summary>
-        private static void PaintEcho(VertexHelper mesh, ref Burst burst, float elapsed, float t)
+        /// <summary>只有当前施法尚未交给命中图层时才画起手。前一招已确认的回响可以和下一招蓄力同帧出现。</summary>
+        private void DrawSeat(VertexHelper mesh, int seat, int action, int facing, bool foreground)
         {
-            float phase = Mathf.Clamp01((elapsed - burst.Echo) / (burst.Duration - burst.Echo));
-            float move = phase * (2 - phase);
-            float opacity = (1 - phase) * (1 - phase);
-            float size = burst.Diameter * (.24f + .76f * move);
-            int facing = burst.Facing;
-            if (burst.Vertical)
+            ref Burst hit = ref _bursts[seat];
+            if (hit.Action != 0)
             {
-                Vector2 foot = burst.Center + new Vector2(18 * facing, -204);
-                Quad(mesh, Glyph.Circle, foot, size, size * .2f, 0, phase, opacity, Color.white);
-                Quad(mesh, Glyph.Wave, foot, size * 1.06f, size * .26f, 0, phase, opacity, Color.white);
-                Quad(mesh, Glyph.Fall, burst.Center + Vector2.up * (52 - move * 65), 174, 548, 0, phase,
-                    opacity * .55f, Color.white);
+                var atHit = new CanvasPose(mesh, hit.Center, hit.Facing);
+                DrawHit(atHit, seat, ref hit, foreground);
+            }
+            if (!IsSpell(action) || hit.Action == action)
+            {
                 return;
             }
-            // 第二拍才分离印记。紫色碎片独立外抛，短刀光在碎片之前消退。
+
+            float seconds = _castTime[seat];
+            float contact = DuelConfig.ActionHitFrame(action) * DuelActionTiming.Step;
+            float fade = Mathf.Clamp01(1 - (seconds - contact) / .11f);
+            if (fade <= 0)
+            {
+                return;
+            }
+            Vector2 origin = _centers[seat];
+            Vector2 end = SpellEnd(action, seat, facing);
+            var pose = new CanvasPose(mesh, end, facing);
+            float travel = Mathf.InverseLerp(DuelActionTiming.ReleaseSeconds(action), contact, seconds);
+            float charge = Mathf.SmoothStep(0, 1, seconds / DuelActionTiming.ReleaseSeconds(action));
+            if (action == 3)
+            {
+                DrawSummon(mesh, seat, facing, pose, seconds, travel, fade, foreground);
+            }
+            else
+            {
+                // 在手与目标之间推进笔锋。预判期间只有轨迹，命中后的星芒与切口另由 DrawHit 提交。
+                float distance = Mathf.Max(115, (end.x - origin.x) * facing);
+                float width = distance / (action == 2 ? 445f : 298f);
+                float dx = -distance * (1 - travel);
+                float y = (end.y - origin.y) * (1 - travel);
+                if (action == 2)
+                {
+                    DrawRaven(pose, foreground, charge * fade, dx, y - 64 * (1 - travel), width, travel);
+                }
+                else
+                {
+                    DrawTalon(pose, foreground, false, charge * fade, dx, y, width * (.22f * charge + .78f * travel), 15 * (1 - travel));
+                }
+            }
+        }
+
+        /// <summary>眼印在最上层按真实剩余逻辑帧显示，竖瞳按原图呈现，外圈独立倒计时。</summary>
+        private void DrawSeal(VertexHelper mesh, int seat, int remaining)
+        {
+            if (remaining <= 0 || _state.Result != 0)
+            {
+                return;
+            }
+            var pose = new CanvasPose(mesh, _centers[seat], 1);
+            pose.Draw(Eye, 1, 8, -199, countdown: remaining / (float)DuelConfig.RavenMarkFrames);
+        }
+
+        /// <summary>飞鸦在破风前沿扇翼。靠近接触时停在设计稿相对坐标 (-161,-33)，细尾和亮芯沿着手指到目标的轴线铺开。</summary>
+        private static void DrawRaven(in CanvasPose pose, bool foreground, float alpha, float x, float y, float width, float flight)
+        {
+            if (!foreground)
+            {
+                pose.Draw(RavenWind, alpha, x, y, stretch: width * flight);
+                pose.Draw(RavenMotes, alpha * flight, x, y, stretch: width);
+                return;
+            }
+            float lift = Mathf.Sin(flight * Mathf.PI);
+            pose.Draw(Bird, alpha, x - 161 * width * flight, y - 33 - 58 * lift, .49f + .55f * flight,
+                18 - 38 * lift, 1 + .12f * lift);
+            pose.Draw(RavenTail, alpha * flight, x, y, stretch: width * flight);
+        }
+
+        /// <summary>青刃和紫刃使用各自的原稿笔触。主轨迹在身后，白色锋面独立从掌心前方扫过。</summary>
+        private static void DrawTalon(in CanvasPose pose, bool foreground, bool broken, float alpha, float x, float y, float width, float angle)
+        {
+            if (foreground)
+            {
+                pose.Draw(broken ? VioletEdge : JadeEdge, alpha, x, y, angle: angle, stretch: width);
+            }
+            else
+            {
+                pose.Draw(broken ? VioletMist : JadeMist, alpha, x, y, stretch: width);
+                pose.Draw(broken ? VioletSweep : JadeSweep, alpha, x, y, angle: angle, stretch: width);
+            }
+        }
+
+        /// <summary>以肩为轴扇开双翼。300 毫秒保留对称轮廓，响指后 50 毫秒内将月轮和羽翼转到落击位置。</summary>
+        private void DrawSummon(VertexHelper mesh, int seat, int facing, in CanvasPose pose, float seconds, float travel, float fade, bool foreground)
+        {
+            Vector2 origin = _centers[seat];
+            var caster = new CanvasPose(mesh, origin, facing);
+            if (foreground)
+            {
+                if (seconds >= DuelActionTiming.SnapSeconds && travel < 1 && GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash))
+                {
+                    caster.Draw(Snap, 1 - travel);
+#if UNITY_EDITOR
+                    if (seat == 0 && _snapActionStart != _state.Frame - _state.FirstAge)
+                    {
+                        SnapFrameForCapture = Time.frameCount;
+                        _snapActionStart = _state.Frame - _state.FirstAge;
+                    }
+#endif
+                }
+                return;
+            }
+
+            float open = Mathf.SmoothStep(0, 1, seconds / .25f);
+            float alpha = open * fade;
+            float swoop = Mathf.SmoothStep(0, 1, travel);
+            float distance = (SpellEnd(3, seat, facing).x - origin.x) * facing;
+            float moon = Mathf.Lerp(.71f, .86f, swoop);
+            caster.Draw(Eclipse, alpha, (distance - 151) * swoop, -95 - 62 * swoop, moon * open, 34 * (1 - open));
+            caster.Draw(Dais, alpha * (1 - swoop), stretch: open);
+            caster.Draw(WingDust, alpha * (1 - swoop), stretch: open);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector2 split = burst.Center + new Vector2(side * (52 + 103 * move), side * 52 * move * facing);
-                Quad(mesh, Glyph.HalfSeal, split, side * 122, 178, side * (12 + move * 49), phase, opacity, Color.white);
+                bool left = side < 0;
+                float height = Mathf.Lerp(.89f, left ? .78f : .68f, swoop);
+                float span = Mathf.Lerp(1, height, swoop) * open;
+                float tilt = (left ? -7 : -12) * swoop + side * 58 * (1 - open);
+                caster.Draw(Wing, alpha, (distance - (left ? 389 : 392)) * swoop, -47, height, tilt, -side * span / height);
             }
-            Quad(mesh, Glyph.Break, burst.Center, facing * (440 + 227 * t), 222, facing * 3, t,
-                Mathf.Clamp01(1 - t * 2.3f), Color.white);
-            if (elapsed >= burst.Echo)
+            if (swoop > 0)
             {
-                int shards = GameDisplaySettings.Budget.EffectBudget(4, 9, 17);
-                for (int i = 0; i < shards; i++)
-                {
-                    float angle = i * 2.4f;
-                    Vector2 axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                    Vector2 point = burst.Center + axis * (42 + (124 + 26 * (i % 5)) * move);
-                    point.y -= 69 * phase * phase;
-                    float span = (17 + 9 * (i % 4)) * (1 - phase * .54f);
-                    Quad(mesh, Glyph.Crystal, point, span, span * .78f, i * 41 + 183 * phase, phase, opacity, Color.white);
-                }
+                DrawDive(pose, alpha * swoop, swoop, 0);
             }
         }
 
-        /// <summary>将初次亮芯、碎光、二次扩散依次投影到同一网格。低档和关闪光时收掉扫白，留下施印结果与碎裂轮廓。</summary>
-        private void DrawImpact(VertexHelper mesh, ref Burst burst)
+        /// <summary>以原稿七只鸦的间距、扇角和三档大小构图。领鸦独立俯冲，侧翼按预算向两侧对称裁减。</summary>
+        private static void DrawDive(in CanvasPose pose, float alpha, float approach, float fall)
         {
-            if (burst.Duration <= 0)
+            float rise = -211 * (1 - approach);
+            pose.Draw(Rain, alpha, 0, rise + 92 * fall, 1 - .2f * fall);
+            int radius = GameDisplaySettings.Budget.EffectBudget(1, 2, 3);
+            for (int k = 3 - radius; k <= 3 + radius; k++)
             {
-                return;
+                float dx = -226 + k * 67;
+                float dy = -312 + Mathf.Abs(3 - k) * 57;
+                float position = 1 - fall * (.62f + .045f * k);
+                float angle = 65 + 12 * k + rise * .09f + fall * (3 - k) * 4;
+                pose.Draw(Bird, alpha, dx * position, dy * position + rise, .46f + .21f * (k % 3), angle);
             }
-            float elapsed = Mathf.Max(0, Time.unscaledTime - burst.Start);
-            float t = Mathf.Clamp01(elapsed / burst.Duration);
-            if (t >= 1)
+            pose.Draw(Plunge, alpha, 0, rise * .9f + fall * 67, 1 - fall * .12f);
+            pose.Draw(Bird, alpha, -35 + fall * 29, -187 + rise + 145 * fall, 1.39f, 98 + 9 * fall);
+            pose.Draw(FlockMotes, alpha, 0, rise + 92 * fall, 1 + .16f * fall);
+        }
+
+        /// <summary>月蚀和双翼保持在命中构图，经过落地回响后分层收翼、转盘、散鸦。</summary>
+        private static void DrawEclipse(in CanvasPose pose, float age)
+        {
+            float phase = Mathf.InverseLerp(DuelActionTiming.FlockEcho, .43f, age);
+            float alpha = 1 - Mathf.SmoothStep(0, 1, phase);
+            float shrink = 1 - phase * .47f;
+            pose.Draw(Eclipse, alpha, -151, -157 - 25 * phase, .86f * shrink, -31 * phase);
+            pose.Draw(Wing, alpha, -389, -47, .78f * shrink, -7 - phase * 43);
+            pose.Draw(Wing, alpha, -392, -47, .68f * shrink, -12 + phase * 43, -1);
+            float fall = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(DuelActionTiming.FlockEcho, .32f, age));
+            DrawDive(pose, alpha * (1 - fall), 1, fall);
+        }
+
+        /// <summary>两半印在原稿位置先显形，第二声瞬态沿刀口弹开。紫晶按同样的锚点外抛，随后受重力下坠。</summary>
+        private static void DrawFracture(in CanvasPose pose, float age, float alpha)
+        {
+            float phase = Mathf.InverseLerp(DuelActionTiming.MarkEcho, .32f, age);
+            float split = age < DuelActionTiming.MarkEcho ? 0 : .08f + .92f * phase * (2 - phase);
+            pose.Draw(Shards, alpha, 0, 114 * phase * phase, 1 + split * .54f, 13 * phase);
+            pose.Draw(EyeLight, alpha, 36, -28, 1.32f);
+            for (int side = -1; side <= 1; side += 2)
             {
-                burst.Duration = 0;
-                return;
+                // 原稿半印的局部位移 (28, -12) 经 1.32 倍缩放、顺时针 -18 度旋转后的投影。
+                float x = 36 + side * (30.256f + 96 * split);
+                float y = -28 - side * (26.486f + 51 * split);
+                pose.Draw(BrokenEye, alpha, x, y, 1.32f, -18 + side * (15 + split * 36), side);
             }
-            float size = burst.Diameter;
-            float span = size * (1 - .76f * (1 - t) * (1 - t));
-            float alpha = (1 - t) * (1 - t);
-            RevVisualOptions budget = GameDisplaySettings.Budget;
-            bool flash = budget.Enabled(RevVisualMute.Flash);
-            bool broken = !burst.Vertical && burst.Echo > 0;
-            if (!broken)
+        }
+
+        /// <summary>仅横扫碎印和鸦宴有第二次瞬态。首次提交使用完整接触稿，二拍只延伸该击的亮芯、碎片或地环。</summary>
+        private void DrawHit(in CanvasPose pose, int seat, ref Burst hit, bool foreground)
+        {
+            float age = hit.Age;
+            bool flash = GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash);
+            float light = flash ? 1 : .34f;
+            float t = Mathf.InverseLerp(.052f, hit.Broken ? .31f : .235f, age);
+            float alpha = 1 - Mathf.SmoothStep(0, 1, t);
+            float flight = 1 - (1 - t) * (1 - t);
+            float core = light * (1 - Mathf.InverseLerp(.052f, .171f, age));
+            if (hit.Action == 2)
             {
-                Quad(mesh, Glyph.Wave, burst.Center, span, span, t * 52, t, alpha * (flash ? .78f : .35f), Color.white);
-                if (flash)
+                DrawRaven(pose, foreground, alpha, 52 * flight, 27 * flight, 1 - .15f * flight, 1);
+                if (foreground)
                 {
-                    Quad(mesh, Glyph.Flare, burst.Center, size * .71f * burst.Facing, size * .57f,
-                        burst.Vertical ? -90 : 10, t, alpha * alpha, Color.white);
+                    pose.Draw(RavenHit, core, scale: 1 + flight * .3f);
                 }
             }
-            if (burst.Echo > 0 && (broken || elapsed >= burst.Echo))
+            else if (hit.Action == 4)
             {
-                PaintEcho(mesh, ref burst, elapsed, t);
+                DrawTalon(pose, foreground, hit.Broken, alpha, 88 * flight, -31 * flight, 1 + flight * .16f, -4 * flight);
+                if (foreground)
+                {
+                    pose.Draw(hit.Broken ? VioletSparks : JadeSparks, alpha, scale: 1 + .5f * flight);
+                    pose.Draw(hit.Broken ? VioletStar : JadeStar, core, scale: 1 + .28f * flight);
+                }
+                else if (hit.Broken)
+                {
+                    DrawFracture(pose, age, alpha);
+                }
             }
-
-            int rays = flash ? budget.EffectBudget(2, 4, burst.Echo > 0 ? 8 : 5) : 0;
-            for (int i = 0; i < rays; i++)
+            else if (foreground)
             {
-                float angle = i * 137.51f;
-                Vector2 axis = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
-                float length = (.14f + .035f * (i % 5)) * size * (1 - t);
-                Quad(mesh, broken ? Glyph.Crystal : Glyph.Feather, burst.Center + axis * (span * .43f),
-                    length, 12 + i % 4 * 5, angle, t, alpha, Color.white);
+                float echo = Mathf.InverseLerp(DuelActionTiming.FlockEcho, .46f, age);
+                float swell = age < DuelActionTiming.FlockEcho ? 0 : .13f + .87f * echo * (2 - echo);
+                float ring = 1 - Mathf.SmoothStep(0, 1, echo);
+                // 主击的金轮保持原图尺寸，到达声轨第二拍时再向两边扩张并推出羽片。
+                pose.Draw(Wave, ring, stretch: 1 + .53f * swell);
+                pose.Draw(WaveMotes, ring, 0, -73 * swell, 1 + .19f * swell);
+                float shine = light * (1 - Mathf.InverseLerp(DuelActionTiming.FlockEcho, .245f, age));
+                pose.Draw(FlockHit, shine, scale: 1 + .52f * swell);
+            }
+            else
+            {
+                DrawEclipse(pose, age);
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            ImpactStages |= 1 << Mathf.Min(4, (int)(t * 5));
+            if (foreground && core > 0)
+            {
+                int bit = hit.Broken ? 5 : hit.Action == 3 ? 4 : 3;
+                ContactMask |= 1 << bit;
+            }
+            ImpactStages |= 1 << Mathf.Min(4, (int)(age / .05f));
 #endif
-        }
-
-        /// <summary>用有符号宽度镜像局部 UV。术式格号与进度通过 UV1 传给共享材质，关闪光跳过发光星。</summary>
-        private static void Quad(VertexHelper mesh, Glyph glyph, Vector2 center, float width, float height, float degrees,
-            float phase, float alpha, Color tint)
-        {
-            if (alpha <= 0 || width == 0 || (glyph == Glyph.Star && !GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash)))
+#if UNITY_EDITOR
+            if (seat == 0 && foreground && !hit.HitPainted && core > 0)
             {
-                return;
+                hit.HitPainted = true;
+                SpellHitFrameForCapture = Time.frameCount;
             }
-            int start = mesh.currentVertCount;
-            float radians = degrees * Mathf.Deg2Rad;
-            Vector2 axis = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
-            Vector2 right = axis * (width * .5f);
-            Vector2 up = new Vector2(-axis.y, axis.x) * (height * .5f);
-            UIVertex v = UIVertex.simpleVert;
-            tint.a = Mathf.Clamp01(alpha);
-            v.color = tint;
-            for (int i = 0; i < 4; i++)
+            if (seat == 0 && !hit.EchoPainted)
             {
-                float u = i >= 2 ? 1 : 0;
-                float y = i == 1 || i == 2 ? 1 : 0;
-                v.position = center + right * (2 * u - 1) + up * (2 * y - 1);
-                v.uv1 = new Vector4(u, y, phase, (int)glyph);
-                mesh.AddVert(v);
+                if (!foreground && hit.Broken && age >= DuelActionTiming.MarkEcho && alpha > 0)
+                {
+                    hit.EchoPainted = true;
+                    MarkEchoFrameForCapture = Time.frameCount;
+                }
+                else if (foreground && hit.Action == 3 && age >= DuelActionTiming.FlockEcho)
+                {
+                    hit.EchoPainted = true;
+                    FlockEchoFrameForCapture = Time.frameCount;
+                }
             }
-            mesh.AddTriangle(start, start + 1, start + 2);
-            mesh.AddTriangle(start + 2, start + 3, start);
+#endif
         }
     }
 }

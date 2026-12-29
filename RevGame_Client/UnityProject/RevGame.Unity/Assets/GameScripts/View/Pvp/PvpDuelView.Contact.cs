@@ -13,8 +13,16 @@ namespace RevGame.View
         private ContactMotion _firstContact;
         /// <summary>白方独立保存反应，互击时两席都能受击。</summary>
         private ContactMotion _secondContact;
-        /// <summary>近身两席的有符号展示间距补偿，交叉或恢复移动时平滑收回。</summary>
-        private float _poseSpread;
+        /// <summary>待机画布为 544 像素，角色原始画框为 480。</summary>
+        private const float IdleScale = 544f / 480;
+        /// <summary>当前取景，供快速接招时连续过渡。</summary>
+        private Shot _shot = new Shot { Scale = IdleScale };
+        /// <summary>当前招式的起始构图，插值只从此值计算一次。</summary>
+        private Shot _shotFrom;
+        /// <summary>带席位符号的招式编号，黑方为正。</summary>
+        private int _shotAction;
+        /// <summary>本招的起始逻辑帧，同一动作重复出手时也需要重新取景。</summary>
+        private int _shotFrame;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>实际交给两席的最近一次停顿时长，单位为毫秒。追帧补播不延长动作。</summary>
@@ -23,30 +31,86 @@ namespace RevGame.View
         internal int ContactActionsForCheck { get; private set; }
 #endif
 
-        /// <summary>同高度贴身交锋时留出半个肩宽。朝向死区内延续上一拍左右顺序，只修改这一帧的显示副本。</summary>
-        private bool SeparateDuelPoses(ref DuelSnapshot view, ref Vector2 first, ref Vector2 second)
+        /// <summary>给两席和技能共用的取景状态。距离用 480 像素原画框计，倍率相对标准横屏。</summary>
+        private struct Shot
         {
-            const float spread = 84f;
+            /// <summary>0 沿用走位，1 到达接触构图。中间按招式年龄插值。</summary>
+            public float Weight;
+            /// <summary>左右演员在原稿中的锚点间距。</summary>
+            public float Gap;
+            /// <summary>角色和所有术式在同一帧使用的显示倍率。</summary>
+            public float Scale;
+        }
+
+        /// <summary>从原稿实测的六个接触间距。每个值都和本招的靴尖、手掌或施法轨迹成对。</summary>
+        private static float ArtworkGap(int action)
+        {
+            return action switch
+            {
+                1 => 244,
+                5 => 210,
+                6 => 84,
+                2 => 472,
+                4 => 320,
+                3 => 436,
+                _ => 0
+            };
+        }
+
+        /// <summary>近身交锋沿动作时间轴取景。双方自由走位、跳躲和超出攻击距离的空挥沿用原位置。</summary>
+        private bool SeparateDuelPoses(ref DuelSnapshot view, Vector2 phases, ref Vector2 first, ref Vector2 second)
+        {
             float distance = Mathf.Abs(view.SecondX - view.FirstX) * ArenaScale;
-            bool engaged = distance < spread && Mathf.Abs(first.y - second.y) <= 67 &&
-                (view.FirstAction != 0 || view.SecondAction != 0 || view.FirstStun != 0 || view.SecondStun != 0);
+            bool level = Mathf.Abs(first.y - second.y) <= 67;
+            bool engaged = level && (view.FirstAction != 0 || view.SecondAction != 0 || view.FirstStun != 0 || view.SecondStun != 0);
             if (engaged && distance < FacingHoldDistance && _firstDrawFacing == -_secondDrawFacing)
             {
                 view.FirstFacing = _firstDrawFacing;
                 view.SecondFacing = _secondDrawFacing;
             }
-            float gap = second.x - first.x;
-            float target = engaged ? view.FirstFacing * spread - gap : 0;
-            _poseSpread = Mathf.MoveTowards(_poseSpread, target, 1300 * Time.unscaledDeltaTime);
-            if (_poseSpread != 0)
+
+            // 两边同时出手时维持原间距，单边出手才指定主构图。即便没有命中也绝不自行发出爆点。
+            bool black = view.FirstAction != 0;
+            int action = black ? view.FirstAction : view.SecondAction;
+            bool solo = black != (view.SecondAction != 0);
+            int age = black ? view.FirstAge : view.SecondAge;
+            bool landed = black ? view.FirstHit != 0 || view.SecondStun > 0 : view.SecondHit != 0 || view.FirstStun > 0;
+            int key = black ? action : -action;
+            int start = view.Frame - age;
+            if (solo && (key != _shotAction || start != _shotFrame))
             {
-                // 在结界旁把剩余空间交给靠内一席，越过头顶或恢复走位时迅速还原。
-                float half = (gap + _poseSpread) * .5f;
-                float limit = Mathf.Max(0, DuelConfig.ArenaExtent * ArenaScale - Mathf.Abs(half));
-                float center = Mathf.Clamp((first.x + second.x) * .5f, -limit, limit);
-                first.x = center - half;
-                second.x = center + half;
+                _shotFrom = _shot;
+                _shotFrame = start;
+                _shotAction = key;
             }
+            if (level && solo && distance <= DuelConfig.ActionRange(true, action) * ArenaScale &&
+                (age < DuelConfig.ActionHitFrame(action) || landed))
+            {
+                float elapsed = age + (black ? phases.x : phases.y);
+                // 起手从上一招的实际取景接续。响指需要在落击前一逻辑帧完成展翼。
+                int contact = DuelConfig.ActionHitFrame(action);
+                float approach = Mathf.SmoothStep(0, 1, elapsed / (action == 3 ? contact - 1 : contact));
+                float desired = ArtworkGap(action);
+                _shot.Gap = Mathf.Lerp(_shotFrom.Weight > 0 ? _shotFrom.Gap : desired, desired, approach);
+                _shot.Weight = Mathf.Lerp(_shotFrom.Weight, 1, approach);
+                _shot.Scale = Mathf.Lerp(_shotFrom.Scale, action == 3 ? 1.17f : 1.24f, approach);
+                // 让末招第二拍先完整展开。单招收势期间回到走位构图，取消接段则由下一招接管。
+                float release = Mathf.InverseLerp(contact + (action == 3 ? 4 : 2), DuelConfig.ActionDuration(action), elapsed);
+                _shot.Weight *= 1 - Mathf.SmoothStep(0, 1, release);
+            }
+            else
+            {
+                _shot.Weight = Mathf.MoveTowards(_shot.Weight, 0, 8 * Time.unscaledDeltaTime);
+            }
+
+            CameraRig.FrameActors(_shot.Weight, Mathf.Lerp(IdleScale, _shot.Scale, _shot.Weight), ref first, ref second);
+            float gap = second.x - first.x;
+            float side = view.FirstFacing;
+            float neutral = engaged && Mathf.Abs(gap) < 84 ? side * 84 : gap;
+            float half = Mathf.Lerp(neutral, side * _shot.Gap, _shot.Weight) * .5f;
+            float center = (first.x + second.x) * .5f;
+            first.x = center - half;
+            second.x = center + half;
             return engaged;
         }
 
@@ -138,8 +202,8 @@ namespace RevGame.View
                     float limit = DuelConfig.ArenaExtent * ArenaScale;
                     position += _recoil * recoil;
                     position.x = Mathf.Clamp(position.x, -limit, limit);
-                    float tint = GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash)
-                        ? (.23f + Mathf.Abs(_recoil.x) * .012f) * Mathf.Clamp01(1 - age / .095f) : 0;
+                    // 接触原画保留自身肤色，卸力时再轻微染暖，避免给破印和鸦宴的冷光叠一层橙。
+                    float tint = GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash) ? recoil * .14f : 0;
                     image.color = Color.Lerp(Color.white, new Color(1, .65f, .32f), tint);
                 }
                 return age < _hold;
@@ -223,7 +287,8 @@ namespace RevGame.View
         private void ResetContact()
         {
             _firstContact = _secondContact = default;
-            _poseSpread = 0;
+            _shot = new Shot { Scale = IdleScale };
+            _shotAction = 0;
             if (First != null && Second != null)
             {
                 First.color = Second.color = Color.white;

@@ -36,6 +36,9 @@ namespace RevGame.Pvp
             /// <summary>时间和原帧号来自同一个帧末，与输出序号一一对应。</summary>
             private readonly Timeline _timeline = new Timeline();
 
+            /// <summary>以动画器实际出招的起始逻辑帧去重，隔离房间只录制黑方六连。</summary>
+            private int _observedStart = -1;
+
             /// <summary>复用主监听器最近一小段输出，核对播放器实际有声。只保留各帧峰值。</summary>
             private readonly float[] _samples = new float[2048];
 
@@ -44,6 +47,9 @@ namespace RevGame.Pvp
 
             /// <summary>本轮主撞击声道的峰值。与总线分开采样，避免把背景声当作真实命中音。</summary>
             private float _impactPeak;
+
+            /// <summary>六连完成后、返回大厅前的活跃监听器数，区分换场时的提示与战斗中的重复监听。</summary>
+            private int _activeListeners;
 
             /// <summary>绑定原工程忽略目录，调用方不能指定路径或覆盖旧录制。</summary>
             private readonly string _directory = Path.GetFullPath(Path.Combine(
@@ -62,6 +68,12 @@ namespace RevGame.Pvp
             [Serializable]
             private sealed class Timeline
             {
+                /// <summary>录制时设备混音采样率。与素材采样率独立，供核对 DSP 块长。</summary>
+                public int outputSampleRate;
+                /// <summary>音频一次混合的输出样本数，游标和 DSP 可能按块更新。</summary>
+                public int dspBufferSamples;
+                /// <summary>输出缓冲块数，记录设备配置，不拿它直接抵扣声画差。</summary>
+                public int dspBufferCount;
                 /// <summary>相对首张截图的墙钟毫秒，不根据预期帧率补值。</summary>
                 public List<int> timestampsMs = new List<int>(120);
                 /// <summary>实际渲染帧号，用于排查漏帧。</summary>
@@ -72,6 +84,92 @@ namespace RevGame.Pvp
                 public List<float> peaks = new List<float>(120);
                 /// <summary>同一帧黑方撞击声道的输出峰值，尚未出招时为零。</summary>
                 public List<float> impactPeaks = new List<float>(120);
+                /// <summary>与 PNG 一一对应的角色、画面比例和坐标。</summary>
+                public List<Framing> framing = new List<Framing>(120);
+                /// <summary>包含未保存为截图的真实渲染帧，避免 30 Hz 截图上限掩盖关键时刻。</summary>
+                public List<RenderSync> renderSync = new List<RenderSync>(512);
+                /// <summary>按首次观察时间记录动作和特效，预留六次起手、六次命中、三次特殊瞬态。</summary>
+                public List<Cue> cues = new List<Cue>(16);
+            }
+
+            /// <summary>与 PNG 序号配对的两席真实绘制状态。只记值和原画名，不持有场景对象。</summary>
+            [Serializable]
+            private struct Framing
+            {
+                /// <summary>黑方角色在擂台内的绘制锚点，单位为舞台设计像素。</summary>
+                public Vector2 firstLocal;
+                /// <summary>白方角色在擂台内的绘制锚点。</summary>
+                public Vector2 secondLocal;
+                /// <summary>黑方角色中心在截图中的像素坐标，原点在左下。</summary>
+                public Vector2 firstScreen;
+                /// <summary>白方角色中心在截图中的像素坐标，原点在左下。</summary>
+                public Vector2 secondScreen;
+                /// <summary>本帧镜头实际使用的舞台比例。</summary>
+                public float presentationScale;
+                /// <summary>黑方此时显示的原画资源名。</summary>
+                public string firstSprite;
+                /// <summary>白方此时显示的原画资源名。</summary>
+                public string secondSprite;
+            }
+
+            /// <summary>每个帧末采样一次。截图按原有上限取舍时仍保留短暂声画触点。</summary>
+            [Serializable]
+            private struct RenderSync
+            {
+                /// <summary>Unity 游戏画面帧号，与 sourceFrames 使用同一坐标。</summary>
+                public int frame;
+                /// <summary>距录制起点的实际毫秒，读取在回读像素和编码前。</summary>
+                public double ms;
+                /// <summary>同一帧末音频引擎时钟，单位为秒。</summary>
+                public double dsp;
+                /// <summary>黑方起手声源最近一次开始播放或计划起播的 DSP 秒。</summary>
+                public double castStartDsp;
+                /// <summary>黑方命中声源最近一次开始播放或计划起播的 DSP 秒。</summary>
+                public double impactStartDsp;
+                /// <summary>起手片段当前位置。未播放返回负数，不把停止当作第零个采样。</summary>
+                public int castSample;
+                /// <summary>命中片段当前位置。未播放返回负数。</summary>
+                public int impactSample;
+            }
+
+            /// <summary>以实际画面首帧为锚点，分别给出发声请求及播放器游标的证据。正差值表示画面晚于声音。</summary>
+            [Serializable]
+            private struct Cue
+            {
+                /// <summary>起手、命中、响指、破印回响或落地回响。</summary>
+                public string kind;
+                /// <summary>真实动作编号，按黑方实际出手和命中分别取值。</summary>
+                public int action;
+                /// <summary>首次可见原画或实际提交效果网格的渲染帧。</summary>
+                public int frame;
+                /// <summary>相对第一张录制画面的毫秒。</summary>
+                public double ms;
+                /// <summary>本次画面帧末的 DSP 时刻。</summary>
+                public double dsp;
+                /// <summary>本段播放对应的请求或计划起播时刻。</summary>
+                public double startDsp;
+                /// <summary>实际提交至播放器的音频名。</summary>
+                public string clip;
+                /// <summary>片段导入后的每秒采样数。</summary>
+                public int frequency;
+                /// <summary>主声道播放速率，用于还原样点与 DSP 时间的映射。</summary>
+                public float pitch;
+                /// <summary>起播时实际跳过的采样数。</summary>
+                public int seek;
+                /// <summary>目标瞬态在实际片段采样率下的位置。</summary>
+                public int targetSample;
+                /// <summary>画面帧末的实测播放位置，负值表示声源没有播放。</summary>
+                public int sample;
+                /// <summary>已确认本次请求与有效片段对应时为真。</summary>
+                public bool dspValid;
+                /// <summary>画面相对请求预计瞬态的毫秒差，须先检查 dspValid。</summary>
+                public double dspDeltaMs;
+                /// <summary>声道游标已经实际推进，可估计播放器时间差。</summary>
+                public bool cursorValid;
+                /// <summary>可用采样所在渲染帧，便于核对首帧尚未推进时借用的同段后继观测。</summary>
+                public int cursorFrame;
+                /// <summary>游标换算的画面偏差，不含扬声器、屏幕及系统输出链路延迟。</summary>
+                public double cursorDeltaMs;
             }
 
             /// <summary>只读回执将业务阶段和写盘结果分开，避免刚打完六击就读到尚未生成的文件。</summary>
@@ -82,7 +180,9 @@ namespace RevGame.Pvp
                     ["stage"] = Running ? "recording" : _error == null ? "passed" : "failed",
                     ["error"] = _error ?? "", ["directory"] = _directory,
                     ["frames"] = _timeline.sourceFrames.Count, ["pending"] = Volatile.Read(ref _pending),
-                    ["audioPeak"] = _peak, ["impactPeak"] = _impactPeak, ["listenerVolume"] = AudioListener.volume
+                    ["renderFrames"] = _timeline.renderSync.Count, ["cueCount"] = _timeline.cues.Count,
+                    ["audioPeak"] = _peak, ["impactPeak"] = _impactPeak, ["listenerVolume"] = AudioListener.volume,
+                    ["activeListeners"] = _activeListeners
                 };
             }
 
@@ -100,6 +200,8 @@ namespace RevGame.Pvp
             /// <summary>从首个渲染帧录到末击余波消散。整个过程只采样，不修改游戏时钟、帧率和输入。</summary>
             internal IEnumerator Capture(PvpDuelView view)
             {
+                _timeline.outputSampleRate = AudioSettings.outputSampleRate;
+                AudioSettings.GetDSPBufferSize(out _timeline.dspBufferSamples, out _timeline.dspBufferCount);
                 var end = new WaitForEndOfFrame();
                 double start = -1;
                 double stop = double.PositiveInfinity;
@@ -137,15 +239,16 @@ namespace RevGame.Pvp
                         {
                             break;
                         }
-                        if (now < next)
-                        {
-                            continue;
-                        }
-                        // 以实际时间表为准。落后一帧时不重复采当前画面追赶目标采样点。
-                        next = Math.Max(now + .020, start + (_timeline.sourceFrames.Count + 1) / 30d);
                         try
                         {
-                            CaptureFrame(screen, view.Effects, (int)Math.Round((now - start) * 1000));
+                            SampleTiming(view, (now - start) * 1000);
+                            if (now < next)
+                            {
+                                continue;
+                            }
+                            // 以实际时间表为准。落后一帧时不重复采当前画面追赶目标采样点。
+                            next = Math.Max(now + .020, start + (_timeline.sourceFrames.Count + 1) / 30d);
+                            CaptureFrame(screen, view, (int)Math.Round((now - start) * 1000));
                         }
                         catch (Exception error)
                         {
@@ -166,6 +269,15 @@ namespace RevGame.Pvp
                 {
                     if (Running && _error == null)
                     {
+                        // 只在录制结束后查询一次，采帧窗口内不做场景遍历。
+                        foreach (AudioListener listener in UnityEngine.Object.FindObjectsOfType<AudioListener>())
+                        {
+                            if (listener.isActiveAndEnabled)
+                            {
+                                _activeListeners++;
+                            }
+                        }
+                        ResolveCursors();
                         File.WriteAllText(Path.Combine(_directory, "frames.json"), JsonUtility.ToJson(_timeline));
                     }
                 }
@@ -180,8 +292,110 @@ namespace RevGame.Pvp
                 }
             }
 
+            /// <summary>在截图节流前观察实际绘制结果，频繁路径仅追加值类型；不触发额外相机绘制。</summary>
+            private void SampleTiming(PvpDuelView view, double elapsedMs)
+            {
+                DuelStrikeEffects effects = view.Effects;
+                AudioSource cast = effects.CastVoiceForCapture;
+                AudioSource impact = effects.ImpactVoiceForCapture;
+                var tick = new RenderSync
+                {
+                    frame = Time.frameCount, ms = elapsedMs, dsp = AudioSettings.dspTime,
+                    castStartDsp = effects.CastDspForCapture,
+                    impactStartDsp = effects.ImpactDspForCapture,
+                    castSample = cast != null && cast.isPlaying ? cast.timeSamples : -1,
+                    impactSample = impact != null && impact.isPlaying ? impact.timeSamples : -1
+                };
+                _timeline.renderSync.Add(tick);
+
+                // 过渡首图可能完全透明。只有真实起手被确认且原画已可见时才记一次。
+                int start = view.FirstAnimator.LastObservedAttackStart;
+                var presented = view.HudPanel?.Data?.Frame ?? default;
+                if (start >= 0 && start != _observedStart && presented.FirstAction > 0 &&
+                    presented.FirstAction == effects.CastActionForCapture && presented.Frame - presented.FirstAge == start &&
+                    view.First.isActiveAndEnabled && view.First.sprite != null && view.First.canvasRenderer.GetAlpha() > 0)
+                {
+                    _observedStart = start;
+                    AddCue("cast", effects.CastActionForCapture, tick, cast, effects.CastSeekForCapture, 0, true);
+                }
+                if (effects.KickImpactFrameForCapture == tick.frame || effects.SpellHitFrameForCapture == tick.frame)
+                {
+                    AddCue("impact", effects.ImpactActionForCapture, tick, impact, effects.ImpactSeekForCapture, 0, false);
+                }
+                // 这里只认网格写入者给出的首帧；录制器不使用理论动作年龄生成事件。
+                if (effects.SnapFrameForCapture == tick.frame)
+                {
+                    AddCue("snap", 3, tick, cast, effects.CastSeekForCapture, DuelActionTiming.SnapSeconds, true);
+                }
+                if (effects.MarkEchoFrameForCapture == tick.frame)
+                {
+                    AddCue("markEcho", 4, tick, impact, effects.ImpactSeekForCapture, DuelActionTiming.MarkEcho, false);
+                }
+                if (effects.FlockEchoFrameForCapture == tick.frame)
+                {
+                    AddCue("flockEcho", 3, tick, impact, effects.ImpactSeekForCapture, DuelActionTiming.FlockEcho, false);
+                }
+            }
+
+            /// <summary>保留音频请求原值。原始音轨以 44.1 kHz 制作，目标样本按导入后的频率折算。</summary>
+            private void AddCue(string kind, int action, RenderSync tick, AudioSource voice, int seek, double sourceSeconds, bool isCast)
+            {
+                AudioClip clip = voice != null && seek >= 0 ? voice.clip : null;
+                var cue = new Cue
+                {
+                    kind = kind, action = action, frame = tick.frame, ms = tick.ms, dsp = tick.dsp,
+                    startDsp = isCast ? tick.castStartDsp : tick.impactStartDsp,
+                    sample = isCast ? tick.castSample : tick.impactSample,
+                    seek = seek, clip = clip != null ? clip.name : "",
+                    frequency = clip != null ? clip.frequency : 0,
+                    pitch = voice != null ? voice.pitch : 0
+                };
+                cue.targetSample = (int)Math.Round(sourceSeconds * cue.frequency);
+                cue.dspValid = cue.startDsp > 0 && cue.frequency > 0 && cue.pitch > 0;
+                if (cue.dspValid)
+                {
+                    cue.dspDeltaMs = 1000 * (cue.dsp - cue.startDsp - (cue.targetSample - cue.seek) / (cue.frequency * (double)cue.pitch));
+                }
+                _timeline.cues.Add(cue);
+            }
+
+            /// <summary>录制结束后再配对播放器。起播帧未推进时只查同一次起播的后继样本，换声或未播直接保留无效标志。</summary>
+            private void ResolveCursors()
+            {
+                for (int i = 0; i < _timeline.cues.Count; i++)
+                {
+                    Cue cue = _timeline.cues[i];
+                    if (!cue.dspValid)
+                    {
+                        continue;
+                    }
+                    bool cast = cue.kind == "cast" || cue.kind == "snap";
+                    foreach (RenderSync tick in _timeline.renderSync)
+                    {
+                        if (tick.frame < cue.frame)
+                        {
+                            continue;
+                        }
+                        if ((cast ? tick.castStartDsp : tick.impactStartDsp) != cue.startDsp)
+                        {
+                            break;
+                        }
+                        int sample = cast ? tick.castSample : tick.impactSample;
+                        if (sample <= cue.seek)
+                        {
+                            continue;
+                        }
+                        cue.cursorValid = true;
+                        cue.cursorFrame = tick.frame;
+                        cue.cursorDeltaMs = 1000 * (cue.dsp - tick.dsp + (sample - cue.targetSample) / (cue.frequency * (double)cue.pitch));
+                        _timeline.cues[i] = cue;
+                        break;
+                    }
+                }
+            }
+
             /// <summary>帧末读取屏幕，排除无显示意义的透明通道。为这张图保留唯一编号，独立压缩不会重排时间轴。</summary>
-            private void CaptureFrame(Texture2D screen, DuelStrikeEffects effects, int milliseconds)
+            private void CaptureFrame(Texture2D screen, PvpDuelView view, int milliseconds)
             {
                 if (Volatile.Read(ref _pending) >= MaxPending)
                 {
@@ -199,6 +413,18 @@ namespace RevGame.Pvp
                     pixels = new byte[raw.Length];
                 }
                 raw.CopyTo(pixels);
+                DuelStrikeEffects effects = view.Effects;
+                RectTransform first = view.First.rectTransform;
+                RectTransform second = view.Second.rectTransform;
+                _timeline.framing.Add(new Framing
+                {
+                    firstLocal = first.anchoredPosition, secondLocal = second.anchoredPosition,
+                    firstScreen = RectTransformUtility.WorldToScreenPoint(null, first.position),
+                    secondScreen = RectTransformUtility.WorldToScreenPoint(null, second.position),
+                    presentationScale = view.CameraRig.PresentationScale,
+                    firstSprite = view.First.sprite != null ? view.First.sprite.name : "",
+                    secondSprite = view.Second.sprite != null ? view.Second.sprite.name : ""
+                });
                 _timeline.sourceFrames.Add(Time.frameCount);
                 _timeline.timestampsMs.Add(milliseconds);
                 _timeline.contacts.Add(effects.ImpactsForCheck);

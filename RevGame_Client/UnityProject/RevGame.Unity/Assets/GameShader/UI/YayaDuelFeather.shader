@@ -3,7 +3,7 @@ Shader "RevGame/UI/Yaya Duel Feather"
     Properties
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
-        // 独立的 4×4 透明纹理，随擂台材质加载。普通腿法继续使用角色 Sprite 图集。
+        // 原稿独立装箱的透明纹理，随擂台材质加载。普通腿法继续使用角色 Sprite 图集。
         _NightRaven ("Night Raven Layers", 2D) = "black" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _StencilComp ("Stencil Comparison", Float) = 8
@@ -80,37 +80,21 @@ Shader "RevGame/UI/Yaya Duel Feather"
                 return output;
             }
 
-            // 每个编号对应夜鸦流金原稿中的一个独立图层，UV 原点按 Unity 从左下开始。
-            // 先在单格内做展翅和掠光，再换算到整张图，避免波动跨入相邻图层。
-            half4 RavenMagic(float4 data, half4 tint)
+            // 前后景共享一份装箱图。UV0 已是实际裁切位置，UV1 的局部坐标只在鸦印倒计时中使用。
+            half4 RavenMagic(Varyings input)
             {
-                float kind = data.w;
-                float phase = data.z;
-                float2 uv = data.xy;
-                if (kind > 2.5 && kind < 3.5)
+                half4 art = tex2D(_NightRaven, input.uv);
+                if (input.reveal.w > 2.5)
                 {
-                    // 翼尖的振幅大于鸟喙，主轮廓仍跟随投射方向。
-                    uv.y += (uv.y - .45) * (.16 + .15 * sin(phase * 12)) * abs(uv.x - .54) * 2;
-                }
-                float index = floor(kind + .5) - 2;
-                float2 cell = float2(fmod(index, 4), 3 - floor(index * .25));
-                half4 art = tex2D(_NightRaven, (cell + clamp(uv, .004, .996)) * .25);
-                // 亮度只推动高光与金线，给黑羽和镂空处留下对比。每次饰物只采样一次。
-                half edge = max(art.g, art.b);
-                half light = saturate(1 - 8 * abs(uv.x + uv.y * .28 - frac(phase * .83) * 1.65 + .12));
-                if (kind > 4.5 && kind < 5.5)
-                {
-                    // 竖瞳和眼白始终完整。外圈从顶部顺时针减少，使用真实剩余时长。
-                    float2 delta = data.xy - .5;
+                    float2 delta = input.reveal.xy - .5;
                     float arc = frac(atan2(delta.x, delta.y + .00001) * .159155 + 1);
-                    half ring = 1 - smoothstep(.009, .024, abs(length(delta) - .438));
-                    half active = ring * step(arc, phase);
-                    art.rgb = lerp(art.rgb, half3(.62, 1, .87), active);
-                    art.a = max(art.a, active);
-                    light = 0;
+                    half rim = 1 - smoothstep(.006, .018, abs(length(delta) - .465));
+                    half progress = rim * step(arc, input.reveal.z);
+                    art.rgb = lerp(art.rgb, half3(.62, 1, .87), progress);
+                    art.a = max(art.a, progress);
                 }
-                art.a *= tint.a;
-                art.rgb *= (1 + edge * light * .47h) * tint.rgb * art.a;
+                art *= input.color;
+                art.rgb *= art.a;
                 return art;
             }
 
@@ -121,14 +105,15 @@ Shader "RevGame/UI/Yaya Duel Feather"
                 UNITY_BRANCH
                 if (input.reveal.w > 1.5)
                 {
-                    half4 magic = RavenMagic(input.reveal, input.color);
+                    half4 magic = RavenMagic(input);
                     #ifdef UNITY_UI_CLIP_RECT
                     magic *= UnityGet2DClipping(input.local, _ClipRect);
                     #endif
                     return magic;
                 }
                 half4 color = (tex2D(_MainTex, input.uv) + _TextureSampleAdd) * input.color;
-                half2 sweepMask = DuelStrikeReveal(input.reveal);
+                // 负值表示已绘好的命中原画，完整保留透明度和主白芯，不重复加光。
+                half2 sweepMask = input.reveal.w < -.5 ? half2(1, 0) : DuelStrikeReveal(input.reveal);
                 color.a *= sweepMask.x;
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(input.local, _ClipRect);
@@ -136,6 +121,11 @@ Shader "RevGame/UI/Yaya Duel Feather"
                 #ifdef UNITY_UI_ALPHACLIP
                 clip(color.a - 0.001h);
                 #endif
+                if (input.reveal.w < -.5)
+                {
+                    color.rgb *= color.a;
+                    return color;
+                }
                 half glow = saturate((color.g - color.b) * 2.5h) * smoothstep(0.16h, 0.7h, color.g);
                 half pulse = .28h + .74h * DuelStrikeCurrent(input.reveal, _Time.y);
                 color.rgb = (color.rgb + half3(0.86h, 0.44h, 0.10h) * glow * pulse

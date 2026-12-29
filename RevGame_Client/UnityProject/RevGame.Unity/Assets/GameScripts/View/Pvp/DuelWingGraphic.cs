@@ -3,14 +3,14 @@ using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    /// <summary>鸦宴专用后景层。羽翼和地面法阵排在两名角色背后，前景粒子仍使用同一时钟。</summary>
+    /// <summary>决斗技能后景层。飞鸦尾迹、双刃、紫晶、羽翼与月蚀排在双方背后，前景共用当前帧时钟。</summary>
     [ExecuteAlways]
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class DuelWingGraphic : MaskableGraphic
     {
         // 双席共用的施法数据来源，与舞台一同创建和回收。
         private DuelRavenGraphic _owner;
-        // 两席都结束鸦宴后只需清空一次。
+        // 双席的法术和余羽都结束时只清空一次。
         private bool _visible;
 
         // 在角色之前插入，复用前景的坐标和材质。
@@ -27,7 +27,7 @@ namespace RevGame.View
             rectTransform.sizeDelta = owner.rectTransform.sizeDelta;
         }
 
-        // 仅在羽翼可见或刚消失时重交网格。
+        // 仅在法术图层活跃或刚消失时重交网格。
         internal void Present(bool visible)
         {
             if (_visible || visible)
@@ -37,7 +37,7 @@ namespace RevGame.View
             _visible = visible;
         }
 
-        // 每个画布周期按相同的角色锚点绘制两席羽翼。
+        // 每个画布周期按相同的角色锚点绘制两席后景。
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();

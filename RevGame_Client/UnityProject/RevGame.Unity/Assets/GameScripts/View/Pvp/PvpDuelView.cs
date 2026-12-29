@@ -51,8 +51,8 @@ namespace RevGame.View
         public DuelCameraRig CameraRig;
         // 最近一次消费命中或招式事件的帧号，避免同一快照重复播放。
         private int _seenFrame = -1;
-        // 网络位移在收包当帧已经向前插值，技能从零开始，只推进到下一条确认之前。
-        private float _networkSpellFraction;
+        /// <summary>所有招式共用的帧内进度。收包当帧从零开始，避免平移插值提前放出接触原画。</summary>
+        private float _networkActionFraction;
         // 鸦宴被打断后按表现秒淡出背景压暗，避免切回白昼时闪屏。
         private float _eclipse;
         // 终局保留最后一次命中和倒地的表现时间。时钟只驱动结算遮挡，不影响逻辑结果。
@@ -107,9 +107,11 @@ namespace RevGame.View
         {
             HudPanel = hud;
             hud.Attach(this);
-            BuildMirrorBadges();
+            CameraRig.BindStage(First, Second, Effects);
             CameraRig.Backdrop.color = DuelActionTiming.ArenaTint(0);
             Effects.Prepare(First.transform);
+            // 席位箭头最后创建，俯冲墨羽不会盖住玩家归属。
+            BuildMirrorBadges();
         }
 
         /// <summary>使用实战的场景表现与 HUD，播放域独立回收原生实例。</summary>
@@ -165,7 +167,7 @@ namespace RevGame.View
                 CameraRig.Backdrop.color = Color.white;
             }
             _eclipse = 0;
-            _networkSpellFraction = 0;
+            _networkActionFraction = 0;
             ResetContact();
             ClearHeldControls();
         }
@@ -333,20 +335,20 @@ namespace RevGame.View
                 ResetContact();
                 HudPanel.ResetPlaybackFeedback();
             }
-            // 镜头已取得确认坐标。贴身校正只作用于本次显示副本，人物与所有爆点沿用同一组位置。
-            bool closeContact = SeparateDuelPoses(ref view, ref firstPosition, ref secondPosition);
+            // 起手和接触首次落屏必须看到对应原画，不能让网络坐标插值提前跳过关键帧。
+            if (networked)
+            {
+                _networkActionFraction = newFrame ? 0 : Mathf.Min(.999f, _networkActionFraction + Time.unscaledDeltaTime / DuelActionTiming.Step);
+            }
+            Vector2 phases = new Vector2(SkillFraction(view.FirstAction, view.FirstAge, fraction, newFrame, networked),
+                SkillFraction(view.SecondAction, view.SecondAge, fraction, newFrame, networked));
+            // 在分发命中之前固定本帧取景。角色、后景羽翼、前景火花都从同一套坐标出发。
+            bool closeContact = SeparateDuelPoses(ref view, phases, ref firstPosition, ref secondPosition);
             if (closeContact)
             {
                 firstFacing = view.FirstFacing;
                 secondFacing = view.SecondFacing;
             }
-            // 起手和接触首次落屏必须看到对应原画，不能让网络坐标插值提前跳过关键帧。
-            if (networked)
-            {
-                _networkSpellFraction = newFrame ? 0 : Mathf.Min(.999f, _networkSpellFraction + Time.unscaledDeltaTime / DuelActionTiming.Step);
-            }
-            Vector2 phases = new Vector2(SkillFraction(view.FirstAction, view.FirstAge, fraction, newFrame, networked),
-                SkillFraction(view.SecondAction, view.SecondAge, fraction, newFrame, networked));
             if (newFrame)
             {
                 // 正常跨帧时依序消费特效；重连或长停顿后只保留最近四帧的短时表现。
@@ -370,6 +372,17 @@ namespace RevGame.View
                 ref secondPosition, out float secondHitTime);
             PaintActor(First, firstPosition, _firstDrawFacing);
             PaintActor(Second, secondPosition, _secondDrawFacing);
+            // 原画合成顺序是后景、受击方、出招方、亮芯。只交换相邻的两席，确保近身时靴尖可见。
+            if ((view.FirstAction != 0) != (view.SecondAction != 0))
+            {
+                Transform attacker = view.FirstAction != 0 ? First.transform : Second.transform;
+                Transform defender = view.FirstAction != 0 ? Second.transform : First.transform;
+                int front = defender.GetSiblingIndex();
+                if (attacker.GetSiblingIndex() < front)
+                {
+                    attacker.SetSiblingIndex(front);
+                }
+            }
             Effects.Present(view, phases, firstPosition, secondPosition);
             float shade = Mathf.Max(DuelActionTiming.Eclipse(view.FirstAction, view.FirstAge, phases.x),
                 DuelActionTiming.Eclipse(view.SecondAction, view.SecondAge, phases.y));
@@ -384,9 +397,9 @@ namespace RevGame.View
             int firstPose = _previewPose != 0 && service.MySide == GoSide.Black ? _previewPose : view.FirstAction;
             int secondPose = _previewPose != 0 && service.MySide == GoSide.White ? _previewPose : view.SecondAction;
             FirstAnimator.Paint(view.FirstHealth, firstAltitude, firstPose, view.FirstStun, firstMove != 0, view.Frame, view.FirstAge, phases.x,
-                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst, firstHitTime);
+                SampleYayaJumpPose(0, firstAltitude), firstPose != view.FirstAction, holdFirst, firstHitTime, Effects.FlockTime(0));
             SecondAnimator.Paint(view.SecondHealth, secondAltitude, secondPose, view.SecondStun, secondMove != 0, view.Frame, view.SecondAge, phases.y,
-                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond, secondHitTime);
+                SampleYayaJumpPose(1, secondAltitude), secondPose != view.SecondAction, holdSecond, secondHitTime, Effects.FlockTime(1));
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             FirstAnimator.ObserveSprite(First.sprite);
             SecondAnimator.ObserveSprite(Second.sprite);
@@ -585,16 +598,16 @@ namespace RevGame.View
 #endif
         }
 
-        // 帧内进度由角色、声源和技能画布共享，每席独立卡住首次起手和命中。
+        /// <summary>帧内进度由人物、构图、声音和特效共享，追帧仍要从实际起手图或接触图开始。</summary>
         private float SkillFraction(int action, int age, float fraction, bool newFrame, bool networked)
         {
-            if (!DuelRavenGraphic.IsSpell(action))
+            if (action == 0)
             {
                 return fraction;
             }
             if (networked)
             {
-                return _networkSpellFraction;
+                return _networkActionFraction;
             }
             if (newFrame && (age == 0 || age == DuelConfig.ActionHitFrame(action)))
             {

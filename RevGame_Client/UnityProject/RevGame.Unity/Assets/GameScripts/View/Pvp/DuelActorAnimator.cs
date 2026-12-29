@@ -208,9 +208,9 @@ namespace RevGame.View
         // 同一招从本机预演切换到权威起手时沿用现有姿态，不能每个网络帧重启一次。
         private bool _previewing;
 
-        /// <summary>按当前快照选姿态。hitTime 非负时直接使用本次受力采样，击倒先表现失衡再落地。</summary>
+        /// <summary>按当前快照选姿态。hitTime 给出受力采样；flockTime 只在蓄势期对齐实播的响指。</summary>
         public void Paint(int health, int altitude, int action, int stun, bool moving, int frame, int age, float frameFraction,
-            int jumpSpriteIndex = -1, bool previewing = false, bool holdContact = false, float hitTime = -1)
+            int jumpSpriteIndex = -1, bool previewing = false, bool holdContact = false, float hitTime = -1, float flockTime = -1)
         {
             Pose next = health == 0 && hitTime < 0 ? Pose.Down : stun > 0 || hitTime >= 0 ? Pose.Hit : action switch
             {
@@ -257,7 +257,7 @@ namespace RevGame.View
                 age = DuelConfig.ActionHitFrame(action);
                 frameFraction = 0;
             }
-            PaintSpriteFrame(attackStart >= 0 ? action : 0, age, frameFraction, jumpSpriteIndex);
+            PaintSpriteFrame(attackStart >= 0 ? action : 0, age, frameFraction, jumpSpriteIndex, flockTime);
             PaintPoseFade();
             if (!holdContact)
             {
@@ -301,7 +301,7 @@ namespace RevGame.View
             _outgoingImage.enabled = false;
         }
 
-        // 只在权威姿态或动作实例切换时采样旧画面。过渡中再次切换，沿用当时更清楚的图层。
+        /// <summary>只在姿态或动作实例切换时采样旧画面，连续切换沿用当时更清楚的图层。</summary>
         private void BeginPoseFade(Pose destination)
         {
             if (destination == Pose.Hit || destination == Pose.Down)
@@ -332,8 +332,9 @@ namespace RevGame.View
                 _ => .065f
             };
             _outgoingImage.enabled = true;
-            // 起手第一张就给新图一小段可见时间，避免淡入吞掉短促的第一张补间。
-            _fadeStarted = Time.unscaledTime - (destination is Pose.Attack2 or Pose.Attack3 or Pose.Attack4 ? .008f : 0);
+            // 六招起手首帧均有可见底色，与起手音同帧出现；后续仍按原画和确认年龄选帧。
+            bool attack = destination is Pose.Attack1 or Pose.Attack2 or Pose.Attack3 or Pose.Attack4 or Pose.Attack5 or Pose.Attack6;
+            _fadeStarted = Time.unscaledTime - (attack ? _fadeSeconds * .25f : 0);
         }
 
         // 用渲染时钟交叠两个图层。逻辑帧照常驱动动作年龄，受击颜色仍由 View 控制。
@@ -376,8 +377,8 @@ namespace RevGame.View
             _hasPainted = false;
         }
 
-        // 攻击按逻辑年龄插值。待机直接显示美术过渡帧，避免每次换图时两层同时变透明。
-        private void PaintSpriteFrame(int action, int age, float frameFraction, int jumpSpriteIndex)
+        /// <summary>响指前按声源样本选择手指姿势，首个接触图仍须等待权威帧。其他攻击按逻辑年龄插值。</summary>
+        private void PaintSpriteFrame(int action, int age, float frameFraction, int jumpSpriteIndex, float flockTime)
         {
             if (_playingFrames == null || _playingFrames.Length == 0)
             {
@@ -388,6 +389,10 @@ namespace RevGame.View
             if (action > 0)
             {
                 float elapsed = DuelRavenGraphic.IsSpell(action) ? DuelActionTiming.Age(age, frameFraction) : age + frameFraction;
+                if (action == 3 && flockTime >= 0 && age < DuelConfig.ActionHitFrame(action))
+                {
+                    elapsed = flockTime / DuelActionTiming.Step;
+                }
                 sample = DuelActionTiming.SpriteIndex(action, elapsed, _contactIndex, _playingFrames.Length);
             }
             else if (_machine.CurrentStateType == Pose.Jump && jumpSpriteIndex >= 0)

@@ -10,10 +10,6 @@ namespace RevGame.View
         private RectTransform _blackBadge;
         /// <summary>白方席位徽记，随决斗场景销毁。</summary>
         private RectTransform _whiteBadge;
-        /// <summary>正常席位箭头的中心高度，单位为舞台设计像素。</summary>
-        private const float BadgeHeight = 200;
-        /// <summary>鸦眼位于角色上方两百像素，箭头让出印记半径和自身下沿。</summary>
-        private const float MarkedBadgeHeight = 288;
 
         /// <summary>跟随 HUD 租约使用专用席位底图，文字颜色与双方生命条一致。</summary>
         private void BuildMirrorBadges()
@@ -48,7 +44,7 @@ namespace RevGame.View
             return badge;
         }
 
-        /// <summary>近身接触时将两枚箭头向外分开。任一方带印且贴身时，两枚箭头一起让出鸦眼位置。</summary>
+        /// <summary>标记跟随各自动作锚点，维持屏幕字号。近景让开旋踢的火花和鸦宴俯冲线。</summary>
         private void PaintMirrorBadges(int firstMark, int secondMark)
         {
             if (_blackBadge == null)
@@ -57,11 +53,32 @@ namespace RevGame.View
             }
             Vector2 first = First.rectTransform.anchoredPosition;
             Vector2 second = Second.rectTransform.anchoredPosition;
+            float scale = CameraRig.PresentationScale;
+            float side = first.x <= second.x ? 1 : -1;
             float separation = Mathf.Abs(first.x - second.x);
-            float shift = Mathf.Max(0, 84 - separation) * .5f * (first.x > second.x ? -1 : 1);
+            float shift = Mathf.Max(0, 84 / scale - separation) * .5f;
             bool close = separation < 96 && (firstMark > 0 || secondMark > 0);
-            _blackBadge.anchoredPosition = first + new Vector2(-shift, close || firstMark > 0 ? MarkedBadgeHeight : BadgeHeight);
-            _whiteBadge.anchoredPosition = second + new Vector2(shift, close || secondMark > 0 ? MarkedBadgeHeight : BadgeHeight);
+            bool firstAttacks = _shotAction > 0;
+            float reach = Mathf.Abs(_shotAction) == 3 ? 156 : 88;
+            // 取景层会改变比例，铭牌保留设计稿的 80×48 画布。带印一席再上移，避免盖住鸦眼。
+            Vector3 size = new Vector3(1 / scale, 1 / scale, 1);
+            _blackBadge.localScale = _whiteBadge.localScale = size;
+            _blackBadge.anchoredPosition = first + Offset(firstAttacks, close || firstMark > 0, -side);
+            _whiteBadge.anchoredPosition = second + Offset(!firstAttacks, close || secondMark > 0, side);
+
+            // 这里的位移是相对画稿主角中心的偏移，反向出手时按所在一侧镜像。
+            Vector2 Offset(bool attacker, bool marked, float direction)
+            {
+                float x = Mathf.Max(shift, _shot.Weight * (attacker ? 27 : reach) / scale);
+                float artScale = Mathf.Abs(_shotAction) == 3 ? 1.17f : 1.24f;
+                float badgeHeight = (835 - (attacker ? 361 : 323)) / artScale - 204;
+                float y = Mathf.Lerp(190, badgeHeight, _shot.Weight);
+                if (marked)
+                {
+                    y = Mathf.Max(270, y);
+                }
+                return new Vector2(direction * x, y);
+            }
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION

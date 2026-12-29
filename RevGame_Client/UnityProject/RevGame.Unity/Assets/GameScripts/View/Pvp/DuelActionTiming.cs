@@ -9,8 +9,16 @@ namespace RevGame.View
         // 逻辑步对应的秒数，声音追帧和动画导出共用。
         public const float Step = DuelConfig.FrameMs / 1000f;
 
-        /// <summary>响指在起手后 300 毫秒，下一逻辑步再落下群鸦。</summary>
-        public const float SnapSeconds = .300f;
+        /// <summary>原音均为 44.1 kHz，按母带采样点标记。同一时刻只换算一次，不把参考点取整到逻辑帧。</summary>
+        private const float SampleRate = 44100f;
+        /// <summary>鸦宴在第 13230 个采样处响指，下一逻辑步才允许命中。</summary>
+        public const float SnapSeconds = 13230f / SampleRate;
+        /// <summary>掠羽切开鸦印后第二道碎晶的起音时刻，单位秒。</summary>
+        internal const float MarkEcho = 2500f / SampleRate;
+        /// <summary>鸦宴地面金环与第二道冲击音的起点，单位秒。</summary>
+        internal const float FlockEcho = 4057f / SampleRate;
+        /// <summary>静音、音频设备暂停及编辑器预览时的表现时钟。当前渲染帧内所有调用读到同一个值。</summary>
+        internal static float ImpactNow => Time.unscaledTime;
 
         /// <summary>受击序列每秒 30 张。轻击从收肩图开始，重击定住抬头图，松开约 15 毫秒切到后仰图。</summary>
         internal static float HitPoseTime(float hold, float elapsed)

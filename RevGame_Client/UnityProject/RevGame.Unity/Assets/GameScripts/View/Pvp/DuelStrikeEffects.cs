@@ -31,6 +31,8 @@ namespace RevGame.View
         public DuelArenaFxGraphic ParticlePrefab;
         // 角色层之上的程序化技能画布，两席共用一份材质和粒子池。
         private DuelRavenGraphic _magic;
+        /// <summary>音频设备一次混音的半个块时长，用来在播放器可读的相邻采样块之间择近对齐。</summary>
+        private float _halfBlock;
         // 两席起手及两席命中的四组网格参数，每组更新自己的出场进度。
         private DuelCastReveal[] _reveal;
         // 每个序列的首尾都留在同一透明画布；角色、技能和受击使用各自的美术节拍。
@@ -75,14 +77,38 @@ namespace RevGame.View
         internal int ImpactSoundMaskForCheck { get; private set; }
         /// <summary>非终结的七种主声独立占位，用于分辨三段普攻和有印、无印的实际播放。</summary>
         internal int HitClipsForCheck { get; private set; }
-        /// <summary>网格实际提交的低扫、二段踢、旋踢、普通法术、鸦宴及引爆各占一位。</summary>
-        internal int ContactMaskForCheck => _magic == null ? 0 : _magic.ContactMask;
+        /// <summary>腿法统计前景网格，法术统计技能画布，合并后六种实际接触仍各占一位。</summary>
+        internal int ContactMaskForCheck => _reveal == null ? 0 : _reveal[2].ContactMask | _reveal[3].ContactMask | _magic.ContactMask;
         /// <summary>本局确实交给额外声源的命中层次数，不含空挥、静音和互击抑制的重复声。</summary>
         internal int LayeredHitsForCheck { get; private set; }
 
 #if UNITY_EDITOR
         /// <summary>六连录制只读黑方的主撞击声源，便于区分片段播放与编辑器总输出静音。</summary>
         internal AudioSource ImpactVoiceForCapture => _hitVoices[0];
+        /// <summary>黑方起手声源，录制时用其实际游标核对象征性的响指。</summary>
+        internal AudioSource CastVoiceForCapture => _castVoices[0];
+        /// <summary>黑方最近一次提交起手声时的 DSP 秒数。</summary>
+        internal double CastDspForCapture { get; private set; }
+        /// <summary>黑方最近一次提交命中声时的 DSP 秒数。</summary>
+        internal double ImpactDspForCapture { get; private set; }
+        /// <summary>首帧追赶时实际跳过的起手采样数。</summary>
+        internal int CastSeekForCapture { get; private set; }
+        /// <summary>撞击从首样本开始，和起手偏移分开记录。</summary>
+        internal int ImpactSeekForCapture { get; private set; }
+        /// <summary>最近一次黑方起手动作编号。连招时可能已与刚命中的动作不同。</summary>
+        internal int CastActionForCapture { get; private set; }
+        /// <summary>最近一次黑方实际命中的动作编号，录制端用它配对主声道。</summary>
+        internal int ImpactActionForCapture { get; private set; }
+        /// <summary>黑方腿法首帧原画真正出网格的帧号。</summary>
+        internal int KickImpactFrameForCapture => _reveal == null ? -1 : _reveal[2].ContactFrame;
+        /// <summary>技能画布绘制响指特效的帧号。</summary>
+        internal int SnapFrameForCapture => _magic == null ? -1 : _magic.SnapFrameForCapture;
+        /// <summary>技能画布绘制破印第二拍的帧号。</summary>
+        internal int MarkEchoFrameForCapture => _magic == null ? -1 : _magic.MarkEchoFrameForCapture;
+        /// <summary>技能画布绘制鸦宴第二拍的帧号。</summary>
+        internal int FlockEchoFrameForCapture => _magic == null ? -1 : _magic.FlockEchoFrameForCapture;
+        /// <summary>技能画布首次绘制命中层的帧号。</summary>
+        internal int SpellHitFrameForCapture => _magic == null ? -1 : _magic.SpellHitFrameForCapture;
 #endif
 #endif
 
@@ -93,9 +119,7 @@ namespace RevGame.View
             public float Start;
             /// <summary>挥动对齐的原生接触秒数，零表示命中层。</summary>
             public float Contact;
-            /// <summary>图像所占的擂台像素尺寸。</summary>
-            public Vector2 Size;
-            /// <summary>起手为角色相对偏移，命中为已经确认的触点。</summary>
+            /// <summary>起手为相对角色的偏移，命中为前景原画中心的擂台坐标。</summary>
             public Vector2 Offset;
             /// <summary>预先绑定的五张原画。</summary>
             public Sprite[] Frames;
@@ -116,6 +140,8 @@ namespace RevGame.View
             var layer = new GameObject("RavenMagic", typeof(RectTransform), typeof(CanvasRenderer), typeof(DuelRavenGraphic));
             _magic = layer.GetComponent<DuelRavenGraphic>();
             _magic.Initialize(First, firstActor);
+            AudioSettings.GetDSPBufferSize(out int samples, out _);
+            _halfBlock = Mathf.Min(.012f, .5f * samples / Mathf.Max(1, AudioSettings.outputSampleRate));
             // 也兼容旧分包未预载的腿法短音，只读本场景已经持有的片段。
             WarmClips(YayaCastSounds);
             WarmClips(YayaImpactSounds);
@@ -133,6 +159,17 @@ namespace RevGame.View
         private readonly AudioSource[] _castVoices = new AudioSource[2];
         /// <summary>每席保留一个主撞击声源，连段替换尾音，互击可分别调低两边的音量。</summary>
         private readonly AudioSource[] _hitVoices = new AudioSource[2];
+        /// <summary>每席独立保存本次鸦宴已播放到的秒数，非蓄势或无可用声音取负一。</summary>
+        private readonly float[] _flockTimes = { -1, -1 };
+        /// <summary>本次命中是否实际启动主声源，静音时不把旧声道当成本次时钟。</summary>
+        private readonly bool[] _audibleHits = new bool[2];
+        /// <summary>主撞击声开始时锁定该片段的回响点，接段切换起手时继续使用原值。</summary>
+        private readonly float[] _echoTime = new float[2];
+        /// <summary>给技能网格与角色响指姿势提供相同的本帧播放头。</summary>
+        internal float FlockTime(int seat)
+        {
+            return _flockTimes[seat];
+        }
         /// <summary>按席位记录上次撞击的非缩放时刻，互击去重不依赖音频线程是否已开始播放。</summary>
         private readonly float[] _lastHitAt = { float.NegativeInfinity, float.NegativeInfinity };
         /// <summary>互击时保留更重的一层，避免总是由先处理的黑方决定声音。</summary>
@@ -185,6 +222,12 @@ namespace RevGame.View
             // 原始片段已经分别调好轻重，保持整套试听的比例，并为互击和重音预留余量。
             AudioClip clip = YayaCastSounds[action - 1];
             bool audible = PlayCast(seat, clip, age * DuelActionTiming.Step);
+#if UNITY_EDITOR
+            if (seat == 0)
+            {
+                CastActionForCapture = action;
+            }
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             int bit = 1 << (action - 1);
             CastMaskForCheck |= bit;
@@ -216,6 +259,8 @@ namespace RevGame.View
         {
             Image cast = seat == 0 ? First : Second;
             AudioSource voice = _castVoices[seat];
+            float seconds = age * DuelActionTiming.Step;
+            _flockTimes[seat] = -1;
             if (action == 0 || stun > 0 || health == 0)
             {
                 cast.enabled = false;
@@ -224,13 +269,19 @@ namespace RevGame.View
                     voice.Stop();
                 }
             }
+            else if (action == 3 && age < DuelConfig.ActionHitFrame(3))
+            {
+                // 响指和姿态读取同一个样本。等包时最多到接触前一刻，不把命中图或伤害提前显示。
+                float played = VoicePosition(voice, seconds, DuelActionTiming.SnapSeconds);
+                _flockTimes[seat] = Mathf.Min(played, (DuelConfig.ActionHitFrame(3) - .001f) * DuelActionTiming.Step);
+            }
             else if (cast.enabled)
             {
                 // 只改变展示位置，转身与前冲跟随原画，五张轨迹图与角色共享权威动作年龄。
                 ref Effect effect = ref _casts[seat];
                 cast.rectTransform.anchoredPosition = position + new Vector2(facing * effect.Offset.x, effect.Offset.y);
                 cast.rectTransform.localScale = new Vector3(facing, 1, 1);
-                Paint(cast, _reveal[seat], effect, age * DuelActionTiming.Step);
+                Paint(cast, effect, seconds);
             }
             // 最后一小段破风缓收，空挥也保留余音。响指已在原音内收束，不再二次削弱。
             if (action != 0 && action != 3 && voice.isPlaying)
@@ -241,12 +292,42 @@ namespace RevGame.View
                     voice.volume = CastGain * EffectsVolume * Mathf.Lerp(.52f, 1, untilHit / .038f);
                 }
             }
+            _magic.SetFlockTime(seat, _flockTimes[seat]);
+            float elapsed = DuelActionTiming.ImpactNow - _lastHitAt[seat];
+            float playedHit = -1;
+            if (_audibleHits[seat] && elapsed < .47f)
+            {
+                playedHit = VoicePosition(_hitVoices[seat], elapsed, _echoTime[seat]);
+            }
+            _magic.SetImpactAge(seat, playedHit);
             Image impact = seat == 0 ? FirstImpact : SecondImpact;
             if (impact.enabled)
             {
                 ref Effect effect = ref _impacts[seat];
-                Paint(impact, _reveal[seat + 2], effect, Time.unscaledTime - effect.Start);
+                float localAge = DuelActionTiming.ImpactNow - effect.Start;
+                Paint(impact, effect, playedHit >= 0 && effect.Start == _lastHitAt[seat] ? playedHit : localAge);
             }
+        }
+
+        /// <summary>主击由确认帧直接发声。只有片段内的响指和回响按声音块校准，设备停播或漂移则回落到动作时间。</summary>
+        private float VoicePosition(AudioSource source, float expected, float marker)
+        {
+            if (!source.isPlaying || source.clip == null)
+            {
+                return -1;
+            }
+            float played = source.timeSamples / (float)source.clip.frequency;
+            if (Mathf.Abs(expected - played) > .065f)
+            {
+                return -1;
+            }
+            // 例如 48 kHz、1024 样本的设备会从 298.67 ms 一步跳到 320 ms。
+            // 用已经起播的音源选最近的块。若再等上一帧锁存的游戏时钟，长帧期间会白白多等一个音频块。
+            if (marker > played && marker - played <= _halfBlock)
+            {
+                return marker;
+            }
+            return played;
         }
 
         /// <summary>相对锚点来自三张接触原画的脚跟，位移由 PresentSeat 统一继承，避免叠加二次飞行。</summary>
@@ -254,15 +335,9 @@ namespace RevGame.View
         {
             Vector2 offset = action switch
             {
-                1 => new Vector2(21, -140),
-                5 => new Vector2(-12, 38),
-                _ => new Vector2(-70, -23)
-            };
-            Vector2 size = action switch
-            {
-                1 => new Vector2(460, 200),
-                5 => new Vector2(520, 262),
-                _ => new Vector2(560, 590)
+                1 => new Vector2(55, -150),
+                5 => new Vector2(43, 49),
+                _ => new Vector2(32, -56)
             };
             float contact = DuelConfig.ActionHitFrame(action) * DuelActionTiming.Step;
             Image layer = seat == 0 ? First : Second;
@@ -271,7 +346,7 @@ namespace RevGame.View
                 layer.enabled = false;
                 return;
             }
-            Begin(layer, ref _casts[seat], YayaCastSequences[action - 1].Frames, offset, size, facing, contact);
+            Begin(layer, ref _casts[seat], YayaCastSequences[action - 1].Frames, offset, facing, contact);
         }
 
         /// <summary>只消费原生确认的命中，画布和主撞击声使用同一事件，普通腿法额外叠手绘序列。</summary>
@@ -292,6 +367,14 @@ namespace RevGame.View
                 _ => tier
             };
             bool audible = PlayImpact(seat, action, sound, current);
+            _audibleHits[seat] = audible && current;
+            _echoTime[seat] = detonated ? DuelActionTiming.MarkEcho : action == 3 ? DuelActionTiming.FlockEcho : 0;
+#if UNITY_EDITOR
+            if (seat == 0)
+            {
+                ImpactActionForCapture = action;
+            }
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             ImpactsForCheck++;
             if (audible)
@@ -306,13 +389,21 @@ namespace RevGame.View
 #endif
         }
 
-        /// <summary>三段命中只在真实接触点播短亮芯，外围羽刃与火星由同一个短效画布绘制。</summary>
+        /// <summary>命中后才开启原画前景，脚踝、胸腹和肩线分别使用定稿亮芯到切片中心的偏移。</summary>
         private void KickImpact(int seat, int action, int facing, Vector2 origin)
         {
-            float size = action switch { 1 => 150, 5 => 192, _ => 240 };
+            Vector2 offset = action switch
+            {
+                1 => new Vector2(-47 * facing, 14),
+                5 => new Vector2(-15 * facing, 4),
+                _ => new Vector2(16 * facing, -35)
+            };
             Image layer = seat == 0 ? FirstImpact : SecondImpact;
-            Begin(layer, ref _impacts[seat], YayaImpactSequences[action - 1].Frames, origin, Vector2.one * size, facing, 0);
-            layer.rectTransform.anchoredPosition = origin;
+            Begin(layer, ref _impacts[seat], YayaImpactSequences[action - 1].Frames, origin + offset, facing, 0);
+            layer.rectTransform.anchoredPosition = origin + offset;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _reveal[seat + 2].ObserveContact(action);
+#endif
         }
 
         // 将六种动作映射为普攻、技能、大招三级强度。普攻段位共享冲击级别，起手仍各有音色。
@@ -322,12 +413,13 @@ namespace RevGame.View
         }
 
         /// <summary>复用场景已有图层，下一次 Present 会在同一帧根据采样点设置图片和亮度。</summary>
-        private static void Begin(Image layer, ref Effect effect, Sprite[] frames, Vector2 offset, Vector2 size, int facing, float contact)
+        private static void Begin(Image layer, ref Effect effect, Sprite[] frames, Vector2 offset, int facing, float contact)
         {
             effect = new Effect
             {
-                Start = Time.unscaledTime, Contact = contact, Size = size, Offset = offset, Frames = frames
+                Start = DuelActionTiming.ImpactNow, Contact = contact, Offset = offset, Frames = frames
             };
+            layer.rectTransform.sizeDelta = frames[0].rect.size;
             layer.rectTransform.localScale = new Vector3(facing, 1, 1);
             layer.enabled = true;
         }
@@ -348,6 +440,13 @@ namespace RevGame.View
             var voice = _castVoices[seat];
             voice.Stop();
             float volume = EffectsVolume;
+#if UNITY_EDITOR
+            if (seat == 0)
+            {
+                CastDspForCapture = 0;
+                CastSeekForCapture = -1;
+            }
+#endif
             if (volume <= 0 || clip == null || elapsed >= clip.length)
             {
                 return false;
@@ -355,6 +454,13 @@ namespace RevGame.View
             voice.clip = clip;
             voice.volume = CastGain * volume;
             voice.timeSamples = Mathf.Min(clip.samples - 1, Mathf.RoundToInt(elapsed * clip.frequency));
+#if UNITY_EDITOR
+            if (seat == 0)
+            {
+                CastSeekForCapture = voice.timeSamples;
+                CastDspForCapture = AudioSettings.dspTime;
+            }
+#endif
             voice.Play();
             return true;
         }
@@ -364,6 +470,13 @@ namespace RevGame.View
         {
             float volume = EffectsVolume;
             AudioClip clip = YayaImpactSounds[sound];
+#if UNITY_EDITOR
+            if (seat == 0)
+            {
+                ImpactDspForCapture = 0;
+                ImpactSeekForCapture = -1;
+            }
+#endif
             if (volume <= 0 || clip == null)
             {
                 return false;
@@ -374,10 +487,10 @@ namespace RevGame.View
                 _castVoices[seat].volume *= .16f;
             }
             AudioSource other = _hitVoices[1 - seat];
-            bool clash = Time.unscaledTime - _lastHitAt[1 - seat] < .08f;
+            bool clash = DuelActionTiming.ImpactNow - _lastHitAt[1 - seat] < .08f;
             if (current)
             {
-                _lastHitAt[seat] = Time.unscaledTime;
+                _lastHitAt[seat] = DuelActionTiming.ImpactNow;
             }
             if (clash || other.isPlaying)
             {
@@ -430,17 +543,25 @@ namespace RevGame.View
         }
 
         /// <summary>替换单个声道的旧尾音，从样本起点重播，音高仅影响这个声道。</summary>
-        private static void StrikeVoice(AudioSource voice, AudioClip clip, float pitch, float volume)
+        private void StrikeVoice(AudioSource voice, AudioClip clip, float pitch, float volume)
         {
             voice.Stop();
             voice.clip = clip;
             voice.pitch = pitch;
             voice.volume = volume;
+            voice.timeSamples = 0;
+#if UNITY_EDITOR
+            if (voice == _hitVoices[0])
+            {
+                ImpactSeekForCapture = voice.timeSamples;
+                ImpactDspForCapture = AudioSettings.dspTime;
+            }
+#endif
             voice.Play();
         }
 
-        /// <summary>挥击在权威接触点展开到足尺。命中层 180 ms 内从中心亮芯扩出并退场。</summary>
-        private void Paint(Image layer, DuelCastReveal reveal, in Effect effect, float age)
+        /// <summary>挥动后景在出脚末尾展开至定稿，前景仅在确认命中时起播。两层各自携带动画和透明度。</summary>
+        private void Paint(Image layer, in Effect effect, float age)
         {
             bool impact = effect.Contact == 0;
             float duration = impact ? .18f : effect.Contact + .13f;
@@ -450,23 +571,18 @@ namespace RevGame.View
                 return;
             }
 
-            // 轨迹中间一帧是设计稿落点。前后各两张图分别跟随出招与散开节奏。
-            float progress = Mathf.Clamp01(age / duration);
-            float approach = impact ? 1 : Mathf.Clamp01(age / effect.Contact);
-            float release = impact ? progress : Mathf.Clamp01((age - effect.Contact) / .13f);
-            float appear = impact ? 1 : Mathf.SmoothStep(0, 1, approach);
-            float fade = 1 - Mathf.SmoothStep(0, 1, release);
-            float size = impact ? Mathf.Lerp(.72f, 1.08f, 1 - (1 - progress) * (1 - progress)) : Mathf.Lerp(.82f, 1f, appear);
-            layer.rectTransform.sizeDelta = effect.Size * size;
-            float framePhase = impact ? progress : approach * .4f + release * .6f;
-            int frame = Mathf.Min((int)(framePhase * effect.Frames.Length), effect.Frames.Length - 1);
+            // 前景第零张和后景第三张合起来即审批图。保留首拍约 36 ms，碎羽沿已烘焙的独立轨迹离散。
+            float approach = impact ? 1 : Mathf.Clamp01((age + .016f) / effect.Contact);
+            float release = Mathf.Clamp01((age - effect.Contact) / (duration - effect.Contact));
+            float alpha = Mathf.SmoothStep(0, 1, approach) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.2f, 1, release)));
+            float index = impact ? release * 5 : approach * 2 + release * 3;
+            int frame = Mathf.Min((int)index, effect.Frames.Length - 1);
             Sprite sprite = effect.Frames[frame];
             if (layer.sprite != sprite)
             {
                 layer.sprite = sprite;
             }
-            layer.color = new Color(1, 1, 1, appear * fade * (impact ? ImpactOpacity : 1));
-            reveal.Paint(impact ? Mathf.Lerp(.73f, 1, progress) : appear, impact);
+            layer.color = new Color(1, 1, 1, alpha * (impact ? ImpactOpacity : 1));
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             if (impact)
             {
@@ -484,6 +600,11 @@ namespace RevGame.View
         /// <summary>回放跳转和重连基线重置后允许从新起手帧开始，丢弃上一段的声画尾巴。</summary>
         internal void ResetPlayback()
         {
+#if UNITY_EDITOR
+            CastDspForCapture = ImpactDspForCapture = 0;
+            CastActionForCapture = ImpactActionForCapture = 0;
+            CastSeekForCapture = ImpactSeekForCapture = -1;
+#endif
             if (Speaker != null)
             {
                 Speaker.Stop();
@@ -492,6 +613,9 @@ namespace RevGame.View
             {
                 _lastStart[i] = -1;
                 _lastHitAt[i] = float.NegativeInfinity;
+                _audibleHits[i] = false;
+                _echoTime[i] = 0;
+                _flockTimes[i] = -1;
                 if (_castVoices[i] != null)
                 {
                     _castVoices[i].Stop();

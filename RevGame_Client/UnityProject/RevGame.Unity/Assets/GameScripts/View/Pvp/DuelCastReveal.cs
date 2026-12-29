@@ -3,37 +3,47 @@ using UnityEngine.UI;
 
 namespace RevGame.View
 {
-    /// <summary>为技能图片补上局部 UV 和出场进度。图集 UV 仍由 Image 生成，旋转或重打包后也能正确采样。</summary>
+    /// <summary>区分擂台原色序列帧与程序技能画布，图集 UV 始终沿用 Image 的打包结果。</summary>
     public sealed class DuelCastReveal : BaseMeshEffect
     {
-        // X/Y 由顶点坐标填写。Z 为从 0 到 1 的展开进度，W 区分推进与环形扩张。
-        private Vector4 _settings = new Vector4(0, 0, 1, 0);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>已生成真实顶点的腿法接触类型。低扫、二踢、旋踢分别占最低三位。</summary>
+        internal int ContactMask { get; private set; }
+        /// <summary>本次接触的首批顶点提交帧号，供录制端对比音频输出。</summary>
+        internal int ContactFrame { get; private set; } = -1;
+        /// <summary>只在首次绘制有效网格后转入已显示掩码；被取消的图片没有记录。</summary>
+        private int _pendingMask;
 
-        /// <summary>每层保留自己的时间和形状，所有起手和命中仍复用角色材质。</summary>
-        internal void Paint(float reveal, bool radial)
+        /// <summary>每次确实命中后等待新图层出网格，空挥不调用。</summary>
+        internal void ObserveContact(int action)
         {
-            _settings.z = reveal;
-            _settings.w = radial ? 1 : 0;
+            _pendingMask = action switch { 1 => 1, 5 => 2, 6 => 4, _ => 0 };
             graphic.SetVerticesDirty();
         }
+#endif
 
-        /// <summary>每张效果图只更新 Quad 顶点，Shader 用这组数据扫出轮廓而不裁错图集边缘。</summary>
+        /// <summary>腿法前后层已有完整光效，把材质切到原色分支，保留 Image 生成的实际图集 UV。</summary>
         public override void ModifyMesh(VertexHelper mesh)
         {
-            if (!IsActive())
+            if (!IsActive() || mesh.currentVertCount == 0)
             {
                 return;
             }
-            Rect rect = graphic.rectTransform.rect;
             var vertex = UIVertex.simpleVert;
             for (int index = 0; index < mesh.currentVertCount; index++)
             {
                 mesh.PopulateUIVertex(ref vertex, index);
-                _settings.x = Mathf.InverseLerp(rect.xMin, rect.xMax, vertex.position.x);
-                _settings.y = Mathf.InverseLerp(rect.yMin, rect.yMax, vertex.position.y);
-                vertex.uv1 = _settings;
+                vertex.uv1 = new Vector4(0, 0, 1, -1);
                 mesh.SetUIVertex(vertex, index);
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            if (_pendingMask != 0)
+            {
+                ContactMask |= _pendingMask;
+                ContactFrame = Time.frameCount;
+                _pendingMask = 0;
+            }
+#endif
         }
     }
 }

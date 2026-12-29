@@ -19,8 +19,8 @@ namespace RevGame.Editor
         private const string DuelArt = "Assets/GameRes/Art/Pvp/Duel/";
         // 决斗当前的角色、招式特效和场景背景从此目录装配。
         private const string ArcadeArt = DuelArt + "Arcade/";
-        // 普通腿法复用轻击图片，三个技能由程序图元处理命中。
-        private static readonly string[] ImpactArt = { "Light", null, null, null, "Light", "Light" };
+        /// <summary>三脚分别绑定脚踝、胸腹、肩线的审批稿前景，三个法术使用独立技能画布。</summary>
+        private static readonly string[] ImpactArt = { "Light", null, null, null, "Kick", "Spin" };
         // 与 DuelActorAnimator 的 Pose 顺序对应。制作片段和绑定图片都使用同一张表。
         private static readonly string[] DuelPoses = { "Idle", "Run", "Jump", "Attack1", "Attack2", "Attack3", "Down",
             "Attack4", "Attack5", "Attack6", "Hit" };
@@ -193,7 +193,7 @@ namespace RevGame.Editor
             ApplyDuelBackdrop(view.CameraRig.Backdrop);
         }
 
-        /// <summary>夜鸦流金的 16 层术式图由 Shader 独立取 UV，纹理随擂台材质进入 Pvp，避免再放入角色 Sprite 图集。</summary>
+        /// <summary>夜鸦流金的 32 层术式图由 Shader 独立取 UV，纹理随擂台材质进入 Pvp，避免再放入角色 Sprite 图集。</summary>
         private static void BindNightRaven(Material material)
         {
             const string path = DuelArt + "NightRaven.png";
@@ -202,24 +202,24 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("缺少夜鸦流金术式图或材质采样槽：" + path);
             }
-            // 四列四行各自留有透明边，关闭缩小层阻止末级 Mipmap 把相邻图元的颜色混合到一起。
+            // 不同大小的原稿按透明边界装箱，关闭缩小层阻止末级 Mipmap 把相邻图元的颜色混合到一起。
             if (importer.textureType != TextureImporterType.Default || importer.mipmapEnabled ||
                 !importer.sRGBTexture || !importer.alphaIsTransparency || importer.wrapMode != TextureWrapMode.Clamp ||
-                importer.maxTextureSize != 2048 || importer.isReadable)
+                importer.maxTextureSize != 4096 || importer.isReadable)
             {
                 importer.textureType = TextureImporterType.Default;
                 importer.mipmapEnabled = false;
                 importer.sRGBTexture = true;
                 importer.alphaIsTransparency = true;
                 importer.wrapMode = TextureWrapMode.Clamp;
-                importer.maxTextureSize = 2048;
+                importer.maxTextureSize = 4096;
                 importer.isReadable = false;
                 importer.SaveAndReimport();
             }
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (texture == null || texture.width != 2048 || texture.height != 2048)
+            if (texture == null || texture.width != 4096 || texture.height != 2048)
             {
-                throw new InvalidOperationException("夜鸦流金术式图需按 2048 × 2048 导入：" + path);
+                throw new InvalidOperationException("夜鸦流金术式图需按 4096 × 2048 导入：" + path);
             }
             if (material.GetTexture("_NightRaven") != texture)
             {

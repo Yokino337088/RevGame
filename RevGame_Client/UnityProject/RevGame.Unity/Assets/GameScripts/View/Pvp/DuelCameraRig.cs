@@ -22,6 +22,14 @@ namespace RevGame.View
         public const float FloorRatio = .25f;
         // 背景和角色共用同一舞台偏移，避免改变战斗坐标。
         private float _stageY;
+        /// <summary>角色与技能的共同取景层。缩放以脚底为基准，不移动结界、全景、HUD 或按钮。</summary>
+        private RectTransform _castLayer;
+        /// <summary>越接近接触点，双人构图越靠近画幅中心。只用于原生判伤之后的显示。</summary>
+        private float _framing;
+        /// <summary>本次渲染取样的中点，含本机平移插值。只在取景层补偿，镜头跟随仍读取确认坐标。</summary>
+        private float _drawCenter;
+        /// <summary>原画一像素占多少个画布单位，供席位徽记和实拍测量共用。</summary>
+        internal float PresentationScale { get; private set; } = 1;
         // 结界扫亮、扩散和回落共占用的表现秒数。
         private const float WardSeconds = .58f;
         // 相机中心是相对舞台原点的设计像素；速度状态由 SmoothDamp 连续积累。
@@ -55,6 +63,51 @@ namespace RevGame.View
         /// <summary>读取当前右侧触摸适用检查，由所属对象在状态变化时更新。</summary>
         internal int RightTouchesForCheck { get; private set; }
 #endif
+
+        /// <summary>仅在擂台创建时调用一次。把原有角色与出招图放入同一坐标系，再由双翼和爆点各自选择前后顺序。</summary>
+        internal void BindStage(Image first, Image second, DuelStrikeEffects effects)
+        {
+            if (_castLayer != null)
+            {
+                return;
+            }
+            _castLayer = new GameObject("DuelChoreography", typeof(RectTransform)).GetComponent<RectTransform>();
+            _castLayer.SetParent(Fighters, false);
+            _castLayer.anchorMin = _castLayer.anchorMax = Fighters.pivot;
+            _castLayer.sizeDelta = Vector2.zero;
+            first.transform.SetParent(_castLayer, false);
+            second.transform.SetParent(_castLayer, false);
+            effects.First.transform.SetParent(_castLayer, false);
+            effects.Second.transform.SetParent(_castLayer, false);
+            effects.FirstImpact.transform.SetParent(_castLayer, false);
+            effects.SecondImpact.transform.SetParent(_castLayer, false);
+        }
+
+        /// <summary>从待机画幅平滑过渡到原稿近景。位置先按原舞台比例换算，普通移动和跳跃的屏幕距离不受近景倍率影响。</summary>
+        internal void FrameActors(float focus, float magnification, ref Vector2 first, ref Vector2 second)
+        {
+            Vector2 viewport = Fighters.rect.size;
+            if (viewport.x < 1 || viewport.y < 1 || _castLayer == null)
+            {
+                return;
+            }
+            if (_backdropSprite != Backdrop.sprite || _viewport != viewport)
+            {
+                FitBackdrop(viewport, Backdrop.sprite);
+            }
+            _framing = focus;
+            _drawCenter = (first.x + second.x) * .5f;
+            // 以 1920 × 1080、480 像素的原画框为基准。窄画幅保护双人横向空间，超宽屏保护头顶与脚下。
+            float fit = Mathf.Min(1, Mathf.Min(viewport.x / 1500f, viewport.y / 1080f));
+            PresentationScale = magnification * fit;
+            float ratio = PresentationScale / _scale;
+            if (_castLayer.localScale.x != ratio)
+            {
+                _castLayer.localScale = new Vector3(ratio, ratio, 1);
+            }
+            first /= ratio;
+            second /= ratio;
+        }
 
         /// <summary>按权威横坐标识别从场内碰到左右边界的事件，传入单位为千分格。</summary>
         internal void ObserveBounds(int firstX, int secondX)
@@ -109,6 +162,7 @@ namespace RevGame.View
         {
             _impactSeconds = 0;
             _impactOffset = Vector2.zero;
+            _framing = 0;
         }
 
         /// <summary>以两席确认坐标构图，方向冲击只叠加在舞台，HUD、触屏坐标和相机跟随速度保持独立。</summary>
@@ -144,6 +198,7 @@ namespace RevGame.View
             desiredCenter = Mathf.Clamp(desiredCenter, minCenter, maxCenter);
             _center = Mathf.Clamp(Mathf.SmoothDamp(_center, desiredCenter, ref _centerSpeed, .35f, 580, dt), minCenter, maxCenter);
             Vector2 position = new Vector2(-_center * _scale, _stageY);
+            Vector2 pinned = Vector2.zero;
             if (_impactSeconds > 0)
             {
                 float phase = (Time.unscaledTime - _impactStart) / _impactSeconds;
@@ -156,7 +211,22 @@ namespace RevGame.View
                     // 轻击只做一次回弹，重击增加快速余震。鸦宴沿纵向复位，地面第二拍不再推镜。
                     float cycles = _impactSeconds < .1f ? 1.7f : 3f;
                     float pulse = Mathf.Cos(phase * Mathf.PI * cycles) * (1 - phase) * (1 - phase);
-                    position += _impactOffset * pulse;
+                    Vector2 kick = _impactOffset * pulse;
+                    position += kick;
+                    // 地面在命中首拍立即响应；近景的身体和爆点一起定住约两张 60 Hz 画面，再接回剩余回弹。
+                    float elapsed = Time.unscaledTime - _impactStart;
+                    pinned = kick * (_framing * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.033f, .055f, elapsed))));
+                }
+            }
+            if (_castLayer != null)
+            {
+                // 设计稿脚跟位于 835/1080，距离原画中心 204 个设计像素。脚底锚定后，倍率变化不产生腾空。
+                float floor = viewport.y * (245f / 1080f);
+                float y = floor + 204 * PresentationScale - viewport.y * Fighters.pivot.y - _stageY;
+                Vector2 offset = new Vector2((_center - _drawCenter) * _framing, y / _scale) - pinned / _scale;
+                if (_castLayer.anchoredPosition != offset)
+                {
+                    _castLayer.anchoredPosition = offset;
                 }
             }
             if (Fighters.anchoredPosition != position)
