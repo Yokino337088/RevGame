@@ -21,6 +21,8 @@ namespace RevGame.Editor
             Scene preview = EditorSceneManager.NewPreviewScene();
             RenderTexture previous = RenderTexture.active;
             bool asyncShader = ShaderUtil.allowAsyncCompilation;
+            // 离屏逐帧取样只写预览副本，避免把最后一帧月蚀保存进正式材质。
+            Material terrace = null;
             var target = RenderTexture.GetTemporary(1060, 620, 24);
             var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             try
@@ -46,6 +48,8 @@ namespace RevGame.Editor
                 rect.pivot = new Vector2(.5f, .425f);
                 // 采用正式场景的晴天底图，检查亮背景上的羽刃、鸦印和粒子对比度。
                 Image backdrop = BuildDuelBackdrop(rect);
+                terrace = new Material(backdrop.material) { hideFlags = HideFlags.HideAndDontSave };
+                backdrop.material = terrace;
                 Image actor = AddFighter("Caster", rect, 0);
                 Image enemy = AddFighter("Target", rect, 0);
                 enemy.rectTransform.localScale = new Vector3(-1, 1, 1);
@@ -82,7 +86,10 @@ namespace RevGame.Editor
                             SecondMark = action == 4 && age < hit ? 48 - age :
                                 action == 2 && age >= hit ? DuelConfig.RavenMarkFrames - age + hit : 0
                         };
-                        backdrop.color = DuelActionTiming.ArenaTint(DuelActionTiming.Eclipse(action, age, fraction));
+                        float clock = sample / 60f;
+                        float ring = clock - hit * DuelActionTiming.Step - 4057f / 44100;
+                        float echo = action == 3 && ring >= 0 ? 1 - Mathf.SmoothStep(0, 1, ring / .21f) : 0;
+                        terrace.SetVector("_SunPhase", new Vector4(1.85f + clock, DuelActionTiming.Eclipse(action, age, fraction), echo, 0));
                         magic.Preview(state, half, fraction, sample / 60f);
                         Canvas.ForceUpdateCanvases();
                         magic.Rebuild(CanvasUpdate.PreRender);
@@ -111,6 +118,10 @@ namespace RevGame.Editor
                 RenderTexture.active = previous;
                 ShaderUtil.allowAsyncCompilation = asyncShader;
                 EditorSceneManager.ClosePreviewScene(preview);
+                if (terrace != null)
+                {
+                    Object.DestroyImmediate(terrace);
+                }
                 RenderTexture.ReleaseTemporary(target);
                 Object.DestroyImmediate(pixels);
             }

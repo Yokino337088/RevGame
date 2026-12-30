@@ -113,7 +113,7 @@ namespace RevGame.Editor
             }
         }
 
-        // 确保动画素材按单 Sprite、关闭 Mipmap 的设置导入。
+        /// <summary>角色按单图关闭多级纹理。广场独占整张原画，保留多级纹理让远山和屋顶按景深柔化。</summary>
         private static void ImportDuelSprites()
         {
             // 补间帧集中导入，等全部写好后再重建一次角色图集。
@@ -124,24 +124,25 @@ namespace RevGame.Editor
                 {
                     string path = AssetDatabase.GUIDToAssetPath(guid);
                     var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                // 全景在横向跟随时需要覆盖整个擂台，保留细小的屋瓦和石栏纹理。
-                if (path == ArcadeArt + "SunlitTownArena.png" && importer.maxTextureSize != 4096)
-                {
-                    importer.maxTextureSize = 4096;
-                    importer.SaveAndReimport();
-                }
+                    bool terrace = path == ArcadeArt + "SunlitTownArena.png";
                     bool fighter = path.StartsWith(YayaArt, StringComparison.Ordinal) && YayaPoseFolders.Contains(path.Split('/')[^2]);
                     bool changeCompression = fighter && importer.textureCompression != TextureImporterCompression.Uncompressed;
                     if (changeCompression)
                     {
                         importer.textureCompression = TextureImporterCompression.Uncompressed;
                     }
-                    if (changeCompression || importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled ||
+                    if (changeCompression || importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled != terrace ||
+                        (terrace && (importer.maxTextureSize != 4096 || importer.filterMode != FilterMode.Trilinear)) ||
                         importer.npotScale != TextureImporterNPOTScale.None)
                     {
                         importer.textureType = TextureImporterType.Sprite;
                         importer.spriteImportMode = SpriteImportMode.Single;
-                        importer.mipmapEnabled = false;
+                        importer.mipmapEnabled = terrace;
+                        if (terrace)
+                        {
+                            importer.maxTextureSize = 4096;
+                            importer.filterMode = FilterMode.Trilinear;
+                        }
                         importer.npotScale = TextureImporterNPOTScale.None;
                         importer.alphaIsTransparency = true;
                         importer.wrapMode = TextureWrapMode.Clamp;

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: BoxingRingBackdrop
-  m_Shader: {fileID: 4800000, guid: 2cec418f2f8f2d841a51c078a52e707e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 2961b14f5461f3d4e8f05fbcfb0fc18a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,9 +27,16 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Zones:
+        m_Texture: {fileID: 2800000, guid: 891cab78cd883aa4389e9adb2c8763f0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Strength: 1
-    - _Style: 0
-    m_Colors: []
+    - _Wind: 1
+    m_Colors:
+    - _Feet: {r: 660, g: 1260, b: 0, a: 0}
+    - _Ground: {r: 1215, g: 705, b: 835, a: 1920}
+    - _KickLight: {r: 0, g: 0, b: 0, a: 0}
+    - _SunPhase: {r: 1.85, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []

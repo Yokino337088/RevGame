@@ -27,10 +27,16 @@ namespace RevGame.Pvp
         /// <summary>每次请求独享目录与帧表。主线程在帧末读像素，压缩与写盘不阻塞封帧和输入。</summary>
         private sealed class DuelRecording
         {
-            /// <summary>限制最坏情况下待编码的 RGB 副本总量，磁盘太慢时停止采集。</summary>
-            private const int MaxPending = 20;
+            /// <summary>最多四份在途像素，慢盘来不及写时及时报错。每份是一个完整的 RGB24 画面。</summary>
+            private const int MaxPending = 4;
 
-            /// <summary>编码完成后复用的定长帧，离场时只保留回执。</summary>
+            /// <summary>每张 1920 × 1080 帧的 RGB 字节数，用序号定位独立区间。</summary>
+            private const int FrameBytes = 1920 * 1080 * 3;
+
+            /// <summary>仅录制期间存在的原始像素缓冲文件，关闭最后一个句柄时自动删除，取消或失败也不留副本。</summary>
+            private FileStream _staging;
+
+            /// <summary>原始帧暂存后立即归还数组，把大块分配移到操作开始前。</summary>
             private readonly ConcurrentQueue<byte[]> _buffers = new ConcurrentQueue<byte[]>();
 
             /// <summary>时间和原帧号来自同一个帧末，与输出序号一一对应。</summary>
@@ -55,7 +61,7 @@ namespace RevGame.Pvp
             private readonly string _directory = Path.GetFullPath(Path.Combine(
                 "../../../.codex/work/duel-six", Guid.NewGuid().ToString("N")));
 
-            /// <summary>未完成的编码数量。只有归零后才能交付这轮帧表。</summary>
+            /// <summary>尚未完成的暂存或编码任务数。只有归零后才能交付这轮帧表和关闭临时文件。</summary>
             private int _pending;
 
             /// <summary>首个错误由发生故障的线程写入，主线程据此终止采集。</summary>
@@ -130,6 +136,12 @@ namespace RevGame.Pvp
                 public int castSample;
                 /// <summary>命中片段当前位置。未播放返回负数。</summary>
                 public int impactSample;
+                /// <summary>当前角色和法术共同使用的鸦宴秒数。其它动作返回负值。</summary>
+                public float flockSeconds;
+                /// <summary>帧末从本局背景材质读回的月蚀深度。</summary>
+                public float night;
+                /// <summary>帧末黑方确认命中后地环投在石面上的光量。</summary>
+                public float groundEcho;
             }
 
             /// <summary>以实际画面首帧为锚点，分别给出发声请求及播放器游标的证据。正差值表示画面晚于声音。</summary>
@@ -194,6 +206,7 @@ namespace RevGame.Pvp
                     Interlocked.CompareExchange(ref _error, "六连录制已取消。", null);
                     Running = false;
                     _buffers.Clear();
+                    CloseStaging();
                 }
             }
 
@@ -209,6 +222,11 @@ namespace RevGame.Pvp
                 var screen = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
                 try
                 {
+                    // 六连尚未提交输入。先分配有界队列，避免落击首帧临时扩容。
+                    for (int i = 0; i < MaxPending; i++)
+                    {
+                        _buffers.Enqueue(new byte[FrameBytes]);
+                    }
                     while (Running && Volatile.Read(ref _error) == null)
                     {
                         yield return end;
@@ -242,12 +260,16 @@ namespace RevGame.Pvp
                         try
                         {
                             SampleTiming(view, (now - start) * 1000);
-                            if (now < next)
+                            // 短暂响指、落令和地环首帧也要入片，避免录制节流遗漏实际已显示的瞬态。
+                            bool key = view.Effects.SnapFrameForCapture == Time.frameCount ||
+                                view.Effects.SpellHitFrameForCapture == Time.frameCount ||
+                                view.Effects.FlockEchoFrameForCapture == Time.frameCount;
+                            if (now < next && !key)
                             {
                                 continue;
                             }
                             // 以实际时间表为准。落后一帧时不重复采当前画面追赶目标采样点。
-                            next = Math.Max(now + .020, start + (_timeline.sourceFrames.Count + 1) / 30d);
+                            next = Math.Max(now + .020, start + (Math.Floor((now - start) * 30) + 1) / 30d);
                             CaptureFrame(screen, view, (int)Math.Round((now - start) * 1000));
                         }
                         catch (Exception error)
@@ -259,11 +281,30 @@ namespace RevGame.Pvp
                 finally
                 {
                     UnityEngine.Object.Destroy(screen);
+                    if (!Running || _error != null)
+                    {
+                        CloseStaging();
+                    }
                 }
 
                 while (Running && Volatile.Read(ref _pending) > 0)
                 {
                     yield return null;
+                }
+                // 所有读屏结束后才压缩 PNG。录制窗口内不会有编码器连续分配数百 MB 的托管数组。
+                if (Running && _error == null)
+                {
+                    int count = _timeline.sourceFrames.Count;
+                    Interlocked.Increment(ref _pending);
+                    if (!ThreadPool.QueueUserWorkItem(_ => EncodeFrames(count)))
+                    {
+                        _error = "无法派发六连帧编码。";
+                        Interlocked.Decrement(ref _pending);
+                    }
+                    while (Running && Volatile.Read(ref _pending) > 0)
+                    {
+                        yield return null;
+                    }
                 }
                 try
                 {
@@ -287,6 +328,7 @@ namespace RevGame.Pvp
                 }
                 finally
                 {
+                    CloseStaging();
                     _buffers.Clear();
                     Running = false;
                 }
@@ -298,9 +340,11 @@ namespace RevGame.Pvp
                 DuelStrikeEffects effects = view.Effects;
                 AudioSource cast = effects.CastVoiceForCapture;
                 AudioSource impact = effects.ImpactVoiceForCapture;
+                Vector4 phase = view.CameraRig.TerraceForCheck;
                 var tick = new RenderSync
                 {
                     frame = Time.frameCount, ms = elapsedMs, dsp = AudioSettings.dspTime,
+                    flockSeconds = effects.FlockTime(0), night = phase.y, groundEcho = phase.z,
                     castStartDsp = effects.CastDspForCapture,
                     impactStartDsp = effects.ImpactDspForCapture,
                     castSample = cast != null && cast.isPlaying ? cast.timeSamples : -1,
@@ -394,7 +438,7 @@ namespace RevGame.Pvp
                 }
             }
 
-            /// <summary>帧末读取屏幕，排除无显示意义的透明通道。为这张图保留唯一编号，独立压缩不会重排时间轴。</summary>
+            /// <summary>帧末读取屏幕并锁定时间和序号。后台暂存不同的文件区间，即使线程顺序变化也不会打乱时间轴。</summary>
             private void CaptureFrame(Texture2D screen, PvpDuelView view, int milliseconds)
             {
                 if (Volatile.Read(ref _pending) >= MaxPending)
@@ -405,12 +449,14 @@ namespace RevGame.Pvp
                 if (index == 0)
                 {
                     Directory.CreateDirectory(_directory);
+                    _staging = new FileStream(Path.Combine(_directory, "capture.tmp"), FileMode.CreateNew,
+                        FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
                 }
                 screen.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0, false);
                 var raw = screen.GetRawTextureData<byte>();
                 if (!_buffers.TryDequeue(out byte[] pixels))
                 {
-                    pixels = new byte[raw.Length];
+                    throw new IOException("六连截图缓冲尚未归还。");
                 }
                 raw.CopyTo(pixels);
                 DuelStrikeEffects effects = view.Effects;
@@ -442,10 +488,10 @@ namespace RevGame.Pvp
                 _impactPeak = Mathf.Max(_impactPeak, impact);
                 _timeline.impactPeaks.Add(impact);
                 Interlocked.Increment(ref _pending);
-                if (!ThreadPool.QueueUserWorkItem(_ => WriteFrame(index, pixels)))
+                if (!ThreadPool.QueueUserWorkItem(_ => StageFrame(index, pixels)))
                 {
                     Interlocked.Decrement(ref _pending);
-                    throw new IOException("无法派发截图编码。");
+                    throw new IOException("无法暂存截图。");
                 }
             }
 
@@ -460,13 +506,20 @@ namespace RevGame.Pvp
                 return peak;
             }
 
-            /// <summary>后台仅使用线程安全的数组编码 API，写完 PNG 才解除这一帧的占用。</summary>
-            private void WriteFrame(int index, byte[] pixels)
+            /// <summary>后台仅写入本帧的固定区间并归还数组。独立录制实例之间不共享文件或锁。</summary>
+            private void StageFrame(int index, byte[] pixels)
             {
                 try
                 {
-                    byte[] png = ImageConversion.EncodeArrayToPNG(pixels, GraphicsFormat.R8G8B8_UNorm, 1920, 1080);
-                    File.WriteAllBytes(Path.Combine(_directory, $"frame_{index:D3}.png"), png);
+                    FileStream file = Volatile.Read(ref _staging);
+                    if (file != null)
+                    {
+                        lock (file)
+                        {
+                            file.Position = (long)index * FrameBytes;
+                            file.Write(pixels, 0, FrameBytes);
+                        }
+                    }
                 }
                 catch (Exception error)
                 {
@@ -478,7 +531,62 @@ namespace RevGame.Pvp
                     {
                         _buffers.Enqueue(pixels);
                     }
-                    Interlocked.Decrement(ref _pending);
+                    FinishWork();
+                }
+            }
+
+            /// <summary>录完后串行取回原始帧，沿用线程安全的无损编码。录制被取消或磁盘数据不完整时停止交付。</summary>
+            private void EncodeFrames(int count)
+            {
+                try
+                {
+                    FileStream file = Volatile.Read(ref _staging);
+                    if (file == null || !_buffers.TryDequeue(out byte[] pixels))
+                    {
+                        throw new IOException("没有可用的六连录制数据。");
+                    }
+                    file.Position = 0;
+                    for (int i = 0; i < count && Volatile.Read(ref _error) == null; i++)
+                    {
+                        int offset = 0;
+                        while (offset < FrameBytes)
+                        {
+                            int read = file.Read(pixels, offset, FrameBytes - offset);
+                            if (read == 0)
+                            {
+                                throw new EndOfStreamException("六连录制帧不完整。");
+                            }
+                            offset += read;
+                        }
+                        byte[] png = ImageConversion.EncodeArrayToPNG(pixels, GraphicsFormat.R8G8B8_UNorm, 1920, 1080);
+                        File.WriteAllBytes(Path.Combine(_directory, $"frame_{i:D3}.png"), png);
+                    }
+                }
+                catch (Exception error)
+                {
+                    Interlocked.CompareExchange(ref _error, error.Message, null);
+                }
+                finally
+                {
+                    FinishWork();
+                }
+            }
+
+            /// <summary>取消可能发生在磁盘写入途中，最后的后台任务负责完成清理。</summary>
+            private void FinishWork()
+            {
+                if (Interlocked.Decrement(ref _pending) == 0 && Volatile.Read(ref _error) != null)
+                {
+                    CloseStaging();
+                }
+            }
+
+            /// <summary>录制结束、取消或失败共用同一个幂等关闭入口，避免原始帧留在机器上。</summary>
+            private void CloseStaging()
+            {
+                if (Volatile.Read(ref _pending) == 0)
+                {
+                    Interlocked.Exchange(ref _staging, null)?.Dispose();
                 }
             }
         }

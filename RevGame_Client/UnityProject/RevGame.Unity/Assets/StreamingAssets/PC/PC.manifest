@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 2150762132
+CRC: 917526267
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -481,8 +481,7 @@ AssetBundleManifest:
       Dependencies: {}
     Info_125:
       Name: pvp_duel_arena
-      Dependencies:
-        Dependency_0: pvp_arena
+      Dependencies: {}
     Info_126:
       Name: atlas_pvpmenu
       Dependencies: {}

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace RevGame.View
 {
     /// <summary>双人镜头跟随确认坐标横移，命中时叠加短促二维冲击。画布比例和操作区独立。</summary>
-    public sealed class DuelCameraRig : MonoBehaviour
+    public sealed partial class DuelCameraRig : MonoBehaviour
     {
         // 决斗舞台的全屏矩形，轴心与角色锚点一致。
         public RectTransform Fighters;
@@ -67,6 +67,7 @@ namespace RevGame.View
         /// <summary>仅在擂台创建时调用一次。把原有角色与出招图放入同一坐标系，再由双翼和爆点各自选择前后顺序。</summary>
         internal void BindStage(Image first, Image second, DuelStrikeEffects effects)
         {
+            BindTerrace();
             if (_castLayer != null)
             {
                 return;
@@ -160,6 +161,7 @@ namespace RevGame.View
         /// <summary>换局或重连取消尚未播完的镜头，不干预双方跟随速度。</summary>
         internal void ResetKick()
         {
+            ResetTerrace();
             _impactSeconds = 0;
             _impactOffset = Vector2.zero;
             _framing = 0;

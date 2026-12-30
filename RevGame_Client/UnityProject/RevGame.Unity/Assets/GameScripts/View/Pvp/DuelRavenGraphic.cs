@@ -177,6 +177,8 @@ namespace RevGame.View
         private readonly float[] _flockTime = { -1, -1 };
         /// <summary>本帧两席技能视觉年龄，由 Present 提前对齐一次。</summary>
         private readonly float[] _castTime = new float[2];
+        /// <summary>每席当前鸦宴的起手帧。匹配同一次施法才允许沿用上帧进度，回放跳转和换招时清空。</summary>
+        private readonly int[] _flockStart = { -1, -1 };
 #if UNITY_EDITOR
         /// <summary>当前记录的响指所对应的新局内动作起始帧，防止一次响指多次写入。</summary>
         private int _snapActionStart = -1;
@@ -295,9 +297,19 @@ namespace RevGame.View
             {
                 return -1;
             }
+            return _castTime[seat];
+        }
+
+        /// <summary>读取本席实际落击点和地环余光。只读命中网格使用的年龄，空挥或未到第二个瞬态时没有地面反光。</summary>
+        internal float RingLight(int seat, out float center)
+        {
             ref Burst hit = ref _bursts[seat];
-            return hit.Action == 3 && _castTime[seat] >= DuelActionTiming.FlockHitSeconds
-                ? DuelActionTiming.FlockHitSeconds + hit.Age : _castTime[seat];
+            center = hit.Center.x;
+            if (hit.Action != 3 || hit.Age < DuelActionTiming.FlockEcho)
+            {
+                return 0;
+            }
+            return 1 - Mathf.SmoothStep(0, 1, (hit.Age - DuelActionTiming.FlockEcho) / .210f);
         }
 
         /// <summary>只在主声源与本击匹配时跟随音频。换声、静音和掉帧后回落到原始时钟，不能让上一段重新播一遍。</summary>
@@ -305,10 +317,13 @@ namespace RevGame.View
         {
             float elapsed = DuelActionTiming.Age(age, fraction) * DuelActionTiming.Step;
             float clock = action == 3 && _flockTime[seat] >= 0 ? _flockTime[seat] : elapsed;
+            int start = action == 3 ? _state.Frame - age : -1;
+            float previous = action == 3 && _flockStart[seat] == start ? _castTime[seat] : 0;
+            _flockStart[seat] = start;
             // 声卡按块推进时可能从 294 直接跳到 319 毫秒，首次越过响指仍完整显示一次对称的蓄力稿。
-            bool snap = action == 3 && _castTime[seat] < DuelActionTiming.SnapSeconds &&
+            bool snap = action == 3 && previous < DuelActionTiming.SnapSeconds &&
                 clock >= DuelActionTiming.SnapSeconds && age < DuelConfig.ActionHitFrame(3);
-            _castTime[seat] = snap ? DuelActionTiming.SnapSeconds : clock;
+            _castTime[seat] = snap ? DuelActionTiming.SnapSeconds : Mathf.Max(previous, clock);
             ref Burst hit = ref _bursts[seat];
             if (hit.Action == 0)
             {
@@ -318,6 +333,11 @@ namespace RevGame.View
             float sample = _impactAge[seat];
             float next = sample >= 0 && Mathf.Abs(sinceHit - sample) <= .065f ? sample : sinceHit;
             hit.Age = Mathf.Max(hit.Age, next);
+            // 地环终帧也先提交时刻再释放。切回网络插值时即使快照慢了一步，也不能把刚复明的城镇再压暗。
+            if (action == 3 && hit.Action == 3 && age >= DuelConfig.ActionHitFrame(3))
+            {
+                _castTime[seat] = Mathf.Max(previous, DuelActionTiming.FlockHitSeconds + hit.Age);
+            }
             if (hit.Age >= (hit.Action == 3 ? DuelActionTiming.FlockEcho + DuelActionTiming.FlockRingSeconds : hit.Broken ? .34f : .28f))
             {
                 hit = default;
@@ -349,6 +369,7 @@ namespace RevGame.View
             _impactAge[0] = _impactAge[1] = -1;
             _flockTime[0] = _flockTime[1] = -1;
             _castTime[0] = _castTime[1] = 0;
+            _flockStart[0] = _flockStart[1] = -1;
 #if UNITY_EDITOR
             SnapFrameForCapture = MarkEchoFrameForCapture = FlockEchoFrameForCapture = SpellHitFrameForCapture = 0;
             _snapActionStart = -1;

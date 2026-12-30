@@ -1,0 +1,182 @@
+#version 300 es
+// 飞瀑广场 · 斜照 | 审稿用 WebGL2 片元程序。画稿左上为零点，几何位置按 2500 × 1000 标记。
+precision highp float;
+in vec2 screen;
+uniform sampler2D town;
+uniform sampler2D zones;
+uniform vec4 phase; // 环境秒、月蚀、第二声回响、暖色接触光
+uniform vec4 view;  // 镜头偏移、分屏横坐标、日光权重、环境动效权重
+uniform vec4 feet;  // 两个脚跟横坐标、脚跟高度、投影开关
+out vec4 pixel;
+float sat(float v){return clamp(v,0.,1.);}
+float sq(float v){return v*v;}
+float bell(float v){return exp2(-v*v);}
+float soft(vec2 v){return exp2(-dot(v,v));}
+float glow(vec2 p,vec2 origin,vec2 radii){return soft((p-origin)/radii);}
+float noise21(vec2 p){
+    vec3 a=fract(p.xyx*vec3(.1415,.1379,.1176));
+    a+=dot(a,a.yzx+33.71);
+    return fract((a.x+a.y)*a.z);
+}
+float star(vec2 d,float rad){
+    vec2 q=abs(d)/rad;
+    float blade=max(bell(q.x*28.)*bell(q.y*1.35),bell(q.y*28.)*bell(q.x*1.6));
+    return blade+soft(q*7.)*.7+soft(q*2.9)*.25;
+}
+// 左侧对照按仓库原有 ArenaFlow 和 BoxingLights 公式复现。画布顶点着色和贴图压缩在浏览器与设备间会有差异。
+vec3 current(vec2 tc,float t,float level){
+    vec2 uv=vec2(tc.x,1.-tc.y);
+    float flags=smoothstep(.57,.78,uv.y)*(1.-smoothstep(.92,1.,uv.y));
+    float ripples=sin(uv.x*43.+uv.y*13.-t*1.62)+.4*sin(uv.x*87.-t*2.8);
+    vec2 flow=uv+vec2(ripples*.003,sin(uv.x*49.+t*1.4)*.005)*flags;
+    vec3 art=textureLod(town,vec2(flow.x,1.-flow.y),.85).rgb;
+    float sky=smoothstep(.46,.83,uv.y);
+    float mist=smoothstep(.26,.90,.5+.5*sin(uv.x*24.-uv.y*11.+sin(uv.y*16.-t*.5)*1.5-t*.65));
+    float shafts=pow(.5+.5*sin(uv.x*41.+uv.y*16.-t*.35),4.);
+    vec2 delta=(vec2(abs(uv.x-.5),uv.y)-vec2(.327,.36))*vec2(1.7778,1.);
+    float pillars=1.-smoothstep(0.,.17,length(delta));
+    float wave=.38+.62*pow(.5+.5*sin(uv.y*25.-t*2.5),3.);
+    vec2 grid=uv*vec2(92.,28.)-t*vec2(2.1,1.4);
+    float seed=fract(sin(dot(floor(grid),vec2(27.31,41.17)))*13758.545);
+    float mote=(1.-smoothstep(.035,.15,length(fract(grid)-vec2(.21+.57*seed,.52))))*step(.82,seed);
+    float dust=mote*smoothstep(.19,.34,uv.y)*(1.-smoothstep(.53,.74,uv.y));
+    vec3 light=sky*(mist*.42+shafts*.32)*vec3(.30,.22,.10)+pillars*wave*vec3(.065,.42,.32)+dust*sat(art.r*1.15)*vec3(.58,.39,.13);
+    vec3 c=sqrt(max(vec3(0),1.-(1.-art*art)*(1.-light)));
+    return c*mix(vec3(.85,.87,.90),vec3(.22,.29,.42),level);
+}
+// 光束从原画的太阳出发，保留明暗不等的宽窄，房屋、屋檐和近景遮挡光束。
+float sunshine(vec2 p,float t) {
+    vec2 d=p-vec2(817,145);
+    float k=d.x/max(14.,d.y);
+    float w=sin(t*.48)*.041;
+    float broad=.48*bell((k-.64+w)*3.)+.72*bell((k+.22-w)*6.);
+    float slim=.55*bell((k-.33-w)*17.)+.33*bell((k-1.39+w)*9.)+.39*bell((k+.43+w)*23.);
+    float hair=.36*bell((k-.985-w)*45.)+.25*bell((k-.391-w)*47.)+.29*bell((k+.135-w)*53.);
+    return (broad+slim+hair)*smoothstep(0.,68.,d.y)*(1.-smoothstep(210.,590.,d.y));
+}
+// 瀑帘和潭口分别计算。沿纵向推进亮暗纹，底图和地砖的坐标始终不变。
+vec3 cataracts(vec2 p,float t,float m,float night,float detail){
+    float riverX=p.x<1290.?1179.:1416.;
+    float h=p.y-352.;
+    float u=p.x-riverX+h*(p.x<1290.?.066:.108);
+    float streak=sin(h*.135+u*.21-t*6.+sin(.345*u)*1.65)+.45*sin(h*.167+u*.26-t*9.);
+    float stria=.6+.18*sin(.8*u+sin(.15*u)*4.)+.17*sin(2.83*u+sin(h*.03));
+    float drift=sin(.014*p.x+sin(h*.054)+t*.63);
+    float mist=glow(p,vec2(riverX-4.,481.+drift*5.),vec2(102,31));
+    vec3 tint=mix(vec3(.53,.86,1.),vec3(.12,.74,.87),night);
+    return tint*((.044+.050*stria+detail*.044*streak)*m*(1.-smoothstep(61.,121.,h))+mist*(.083+.028*drift)*detail);
+}
+// 晶体的扫描亮线只在晶面内移动。两边错相，保留原画折面与金座轮廓。
+vec3 crystal(vec2 p,float t,float m,float night){
+    bool left=p.x<1250.;
+    vec2 q=p-vec2(left?429.:2067.,280.);
+    float v=t*.98+(left?.4:2.8);
+    float pulse=.5+.5*sin(v);
+    float sweep=bell((q.y+q.x*.6+88.*sin(v*.7))/9.);
+    vec3 c=vec3(.09,.85,.93)*(.13+pulse*.10)*soft(q/vec2(64,86));
+    c+=vec3(.45,1.,.94)*m*(.056+pulse*.067+sweep*.22+bell(q.y*.38)*.13);
+    vec2 tip=left?vec2(-30.,-8.):vec2(24.,-19.);
+    c+=vec3(.95,1.,.98)*star(q-tip,16.+15.*pulse)*(.12+.58*pow(pulse,5.));
+    return c*mix(1.,.69,night);
+}
+// 日照与月蚀的光分别在近景石面和人物脚下止住，不用屏幕坐标给整张图染色。
+vec3 terrace(vec2 uv,vec2 p,float t,float night,float echo,float gain,float detail){
+    vec4 map=textureLod(zones,uv,0.);
+    float z=map.r, nearField=smoothstep(.43,.72,z), sky=1.-smoothstep(.035,.18,z);
+    float wall=smoothstep(.64,.70,z)*(1.-smoothstep(.74,.83,z));
+    float tiles=smoothstep(.87,.99,z),ridge=1.-smoothstep(.22,.39,z);
+    float center=glow(p,vec2(1250,582),vec2(595,221));
+    float sun=glow(p,vec2(817,141),vec2(258,178));
+    float hot=glow(p,vec2(817,141),vec2(84,62));
+    float border=smoothstep(460.,1010.,abs(p.x-1250.));
+    // 远景通过 mip 预滤去重复细节，栏杆和地面保留油画笔触。
+    float lod=1.+1.12*(1.-nearField)+.58*center+.34*night;
+    float city=glow(p,vec2(1300.,228.),vec2(230.,176.));
+    lod-=city*.57;
+    lod=mix(lod,1.15,max(map.g,tiles));
+    vec3 raw=textureLod(town,uv,lod).rgb;
+    float y=dot(raw,vec3(.243,.676,.081));
+    vec3 base=mix(vec3(y),raw,1.16-.40*center-.08*wall);
+    vec3 day=base*vec3(.97,.97,1.02);
+    // 雪山受光面偏杏色，远山阴面偏青蓝。将城镇的暗部收在一块，防止小窗与金发争亮。
+    day=mix(day,vec3(.41,.68,.87),.20*ridge*(1.-sky));
+    day=mix(day,vec3(.33,.55,.71),.12*(1.-nearField)*smoothstep(220.,520.,p.y));
+    day=day*(1.-.31*center-.20*border-.088*nearField);
+    day+=vec3(.09,.115,.155)*center*(1.-y);
+    day=mix(day,day*vec3(.81,.91,1.10)+vec3(.008,.019,.05),wall*.79);
+    day=mix(day,day*vec3(.79,.88,1.03)+vec3(.022,.038,.068),border);
+    float haze=glow(p,vec2(1220.,469.),vec2(460.,56.))*(1.-nearField);
+    day+=haze*vec3(.06,.105,.12);
+    float shaft=sunshine(p,t)*(1.-.81*nearField)*(1.-.62*center);
+    vec3 light=vec3(1.,.686,.326);
+    // 在高光里压缩增益，留出云的暖灰笔触，太阳只在云隙露出小面积亮芯。
+    float room=1.-.86*smoothstep(.36,.95,y);
+    day+=gain*light*(sun*.226*room+hot*.093+shaft*.24*max(.65,room));
+    day+=vec3(.014,-.016,-.042)*sun;
+    day+=vec3(.12,.076,.018)*city*smoothstep(.6,.99,y);
+    day-=vec3(.040,.038,.029)*center;
+    day+=vec3(.056,.021,-.014)*smoothstep(.54,1.,y)*(1.-center)*gain;
+    vec3 shoulder=max(day-vec3(.837),vec3(0.));
+    day=min(day,vec3(.837))+.18*shoulder/(.17+shoulder);
+    // 楼顶、山脊与瀑布错开亮度，夜面保留实体结构。小窗只在月蚀深处点亮。
+    vec3 moon=mix(vec3(.029,.042,.119),vec3(.186,.313,.500),y);
+    moon+=vec3(.025,.031,.058)*(1.-z)+vec3(.035,.050,.10)*sky;
+    moon+=vec3(.01,.077,.105)*haze+vec3(.057,.067,.113)*sun;
+    moon*=1.-.44*center-.25*border-.098*nearField;
+    moon+=vec3(.018,.028,.036)*wall+city*vec3(.042,.054,.09)*smoothstep(.48,.96,y);
+    moon+=vec3(.19,.28,.48)*(raw-vec3(y))*.54;
+    moon+=vec3(.88,.59,.25)*map.b*(.72-.38*center);
+    moon+=sky*vec3(.11,.16,.21)*glow(p,vec2(1461,167),vec2(449,153));
+    vec3 c=mix(day,moon,night);
+    if(p.y<562.){
+        float mask=map.g*smoothstep(950.,1110.,p.x)*(1.-smoothstep(1480.,1580.,p.x));
+        c+=cataracts(p,t,mask,night,detail);
+        c+=crystal(p,t,map.g*(1.-step(350.,p.y)),night);
+    }
+    if(tiles>0.){
+        // 树影投在边砖。固定罗盘和砖缝，枝影可随风滑动一小段。
+        vec2 wind=vec2(9.*sin(t*.72+p.y*.021)+5.*cos(p.x*.028-t*.5),6.*cos(t*.83+p.x*.023));
+        float tree=textureLod(zones,uv+wind/vec2(2500.,1000.),0.).a;
+        float sunPatch=glow(p,vec2(1020.+.62*(p.y-806.),796.),vec2(624.,165.));
+        float softEdge=smoothstep(308.,1030.,abs(p.x-1250.));
+        float cloud=sin(p.x*.0104-p.y*.024+t*.37+sin(p.x*.015+t*.26));
+        float lightMask=sat(.20+sunPatch*.776-.29*softEdge+.125*cloud-.53*tree*softEdge);
+        vec3 stone=mix(vec3(y),raw,.86);
+        vec3 cool=stone*vec3(.53,.585,.737)+vec3(.004,.019,.065);
+        vec3 warm=stone*vec3(1.033,.947,.836)+vec3(.052,.013,.004);
+        vec3 tile=mix(cool,warm,lightMask*gain);
+        tile*=1.-.31*smoothstep(844.,991.,p.y);
+        vec3 darkTile=(vec3(.05,.073,.145)+y*vec3(.116,.19,.27))*(.77+.15*sunPatch);
+        darkTile+=vec3(.00,.086,.087)*echo*glow(p,vec2(1507.,777.),vec2(285.,54.));
+        vec3 floorColor=mix(tile,darkTile,night);
+        // 沿既有铜嵌边选取局部漫反射和两段掠光，地环不会再画一圈技能提示。
+        vec2 r=(p-vec2(1251.,829.))/vec2(557.-.295*(829.-p.y),91.);
+        float u=length(r);
+        float rim=bell((u-1.002)*92.)+.55*bell((u-.894)*132.);
+        float glint=bell((r.x-.56*sin(t*.61)-.14*r.y)*5.)+.2*bell((r.x+.87)*13.);
+        floorColor+=rim*(.22+.49*glint)*mix(vec3(.72,.49,.21),vec3(.14,.37,.49),night);
+        floorColor+=vec3(.075,.033,-.004)*sunPatch*sq(y)*(1.-night);
+        c=mix(c,floorColor,tiles);
+    }
+    // 半透明边角保护触控区，与游戏 HUD 的淡出分开。光只绘在角色之后。
+    c*=1.-.15*smoothstep(.6,1.07,length((screen-.5)*vec2(1.6,1.5)));
+    vec2 px=screen*vec2(1920.,1080.);
+    // 旋踢时仅在金弧下压低石面亮度，保留落脚点的反光。
+    c*=1.-phase.w*glow(px,vec2(841.,874.),vec2(421.,137.))*.29;
+    c+=vec3(.97,.47,.132)*phase.w*glow(px,vec2(1049.,829.),vec2(113.,15.))*.24;
+    float dx=min(abs(px.x-feet.x),abs(px.x-feet.y));
+    float dy=px.y-feet.z;
+    float contact=soft(vec2(dx,dy-1.)/vec2(78.,7.5));
+    float spread=soft(vec2(dx,dy-1.)/vec2(132.,17.));
+    c*=1.-vec3( .62,.66,.59)*feet.w*(.58*contact+.42*spread);
+    return clamp(c,0.,1.);
+}
+// 两套着色取完全相同的取景与状态。只给分界右侧使用新方案。
+void main(){
+    vec2 uv=vec2(.5+((screen.x-.5)*1920.+view.x)/2346.6,(screen.y*1080.+66.)/1168.);
+    vec2 coord=uv*vec2(2500.,1000.);
+    vec3 c;
+    if(screen.x<view.y) c=current(uv,phase.x,phase.y);
+    else c=terrace(uv,coord,phase.x,phase.y,phase.z,view.z,view.w);
+    pixel=vec4(c,1.);
+}

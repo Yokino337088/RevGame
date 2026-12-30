@@ -223,6 +223,8 @@ namespace RevGame.Pvp
                     ["firstOptions"] = state.FirstOptions, ["firstStun"] = state.FirstStun, ["secondStun"] = state.SecondStun,
                     ["cameraZoom"] = view != null ? view.CameraRig.Fighters.localScale.x : 0,
                     ["cameraPan"] = view != null ? view.CameraRig.Fighters.anchoredPosition.x : 0,
+                    ["terraceReady"] = view != null && view.CameraRig.TerraceReadyForCheck,
+                    ["terraceNight"] = view != null ? view.CameraRig.TerraceForCheck.y : 0,
                     ["castMask"] = view != null ? view.Effects.CastMaskForCheck : 0,
                     ["soundMask"] = view != null ? view.Effects.SoundMaskForCheck : 0,
                     ["impactCount"] = view != null ? view.Effects.ImpactsForCheck : 0,

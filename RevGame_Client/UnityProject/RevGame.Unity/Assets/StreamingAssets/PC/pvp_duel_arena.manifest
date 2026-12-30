@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4150679794
+CRC: 2928042487
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: ebfc64d40d8257797ee12c740175beb0
+    Hash: 6e5aa91e92da5140f67a8762cb184f86
   TypeTreeHash:
     serializedVersion: 2
     Hash: 14dfbfa3e8ce7430a628503769d20dfc
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: ebfc64d40d8257797ee12c740175beb0
+    Hash: 6e5aa91e92da5140f67a8762cb184f86
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -69,6 +69,6 @@ Assets:
 - Assets/GameShader/Pvp/PvpDuelArenaEnergy.shader
 - Assets/GameRes/Pvp/DuelArenaView.prefab
 - Assets/GameShader/UI/YayaDuelFeather.shader
+- Assets/GameShader/Pvp/DuelTerrace.shader
 - Assets/GameShader/Pvp/PvpDuelStrike.shader
-Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/pvp_arena
+Dependencies: []

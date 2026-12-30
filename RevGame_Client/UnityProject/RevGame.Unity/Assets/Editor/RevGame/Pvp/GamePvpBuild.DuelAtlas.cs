@@ -216,6 +216,10 @@ namespace RevGame.Editor
                     effects.FirstImpact.material != material || effects.Second.material != material ||
                     effects.SecondImpact.material != material ||
                     view.CameraRig.Backdrop.sprite != LoadArcadeSprite("SunlitTownArena") ||
+                    view.CameraRig.Backdrop.sprite.texture.mipmapCount <= 1 ||
+                    AssetDatabase.GetAssetPath(view.CameraRig.Backdrop.material.shader) != TerraceShader ||
+                    AssetDatabase.GetAssetPath(view.CameraRig.Backdrop.material.GetTexture("_Zones")) != TerraceZones ||
+                    ShaderUtil.ShaderHasError(view.CameraRig.Backdrop.material.shader) ||
                     !effects.ParticlePrefab.material.shader.isSupported ||
                     view.GetComponentsInChildren<Button>(true).Length != 0)
                 {

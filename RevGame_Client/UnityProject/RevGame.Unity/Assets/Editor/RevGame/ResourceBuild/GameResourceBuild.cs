@@ -29,6 +29,7 @@ namespace RevGame.Editor
             desired[pvp + "PvpGoBoard.shader"] = "pvp_arena";
             desired[pvp + "PvpDuelStrike.shader"] = "pvp_duel_arena";
             desired[pvp + "PvpDuelArenaEnergy.shader"] = "pvp_duel_arena";
+            desired[pvp + "DuelTerrace.shader"] = DuelDelivery.Bundle;
             desired["Assets/GameShader/UI/YayaDuelFeather.shader"] = "pvp_duel_arena";
             desired["Assets/GameShader/UI/DuelPreparationRift.shader"] = "ui_pvp_duelprep";
             desired["Assets/GameShader/UI/DuelPreparationSigil.shader"] = "ui_pvp_duelprep";

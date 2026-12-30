@@ -168,6 +168,12 @@ namespace RevGame.View
         {
             return _magic.FlockPoseTime(seat);
         }
+
+        /// <summary>在 Present 之后传递地环画布上的落点与本帧亮度，避免背景另起计时。</summary>
+        internal float RingLight(int seat, out float center)
+        {
+            return _magic.RingLight(seat, out center);
+        }
         /// <summary>按席位记录上次撞击的非缩放时刻，互击去重不依赖音频线程是否已开始播放。</summary>
         private readonly float[] _lastHitAt = { float.NegativeInfinity, float.NegativeInfinity };
         /// <summary>互击时保留更重的一层，避免总是由先处理的黑方决定声音。</summary>

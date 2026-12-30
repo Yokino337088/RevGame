@@ -17,6 +17,10 @@ namespace RevGame.View
         /// <summary>卸载场景时归还专属资源。</summary>
         private void OnDestroy()
         {
+            if (CameraRig != null)
+            {
+                CameraRig.ReleaseTerrace();
+            }
             ArenaLease?.Dispose();
             ArenaLease = null;
         }
@@ -53,8 +57,6 @@ namespace RevGame.View
         private int _seenFrame = -1;
         /// <summary>所有招式共用的帧内进度。收包当帧从零开始，避免平移插值提前放出接触原画。</summary>
         private float _networkActionFraction;
-        // 鸦宴被打断后按表现秒淡出背景压暗，避免切回白昼时闪屏。
-        private float _eclipse;
         // 终局保留最后一次命中和倒地的表现时间。时钟只驱动结算遮挡，不影响逻辑结果。
         private double _resultAt;
         // HUD 点按后的招式编号，由下一次输入采样取走。
@@ -108,7 +110,6 @@ namespace RevGame.View
             HudPanel = hud;
             hud.Attach(this);
             CameraRig.BindStage(First, Second, Effects);
-            CameraRig.Backdrop.color = DuelActionTiming.ArenaTint(0);
             Effects.Prepare(First.transform);
             // 席位箭头最后创建，俯冲墨羽不会盖住玩家归属。
             BuildMirrorBadges();
@@ -166,7 +167,6 @@ namespace RevGame.View
             {
                 CameraRig.Backdrop.color = Color.white;
             }
-            _eclipse = 0;
             _networkActionFraction = 0;
             ResetContact();
             ClearHeldControls();
@@ -387,14 +387,10 @@ namespace RevGame.View
             // 响指到地环消退都使用刚刚提交给特效的同一份时刻，避免角色、背景分别读到不同的声音块。
             float firstFlock = Effects.FlockTime(0);
             float secondFlock = Effects.FlockTime(1);
-            float shade = Mathf.Max(DuelActionTiming.Eclipse(firstFlock), DuelActionTiming.Eclipse(secondFlock));
-            if (shade > 0 || _eclipse > 0)
-            {
-                _eclipse = Mathf.MoveTowards(_eclipse, shade, Time.unscaledDeltaTime * 8);
-                CameraRig.Backdrop.color = DuelActionTiming.ArenaTint(_eclipse);
-            }
             PaintMirrorBadges(view.FirstMark, view.SecondMark);
             CameraRig.Paint(confirmedFirstX, confirmedSecondX, Time.unscaledDeltaTime);
+            // 镜头先确定本帧的取景和震动，再把双脚与落点换算到背景的屏幕坐标。
+            CameraRig.PaintTerrace(view, Effects, firstPosition, secondPosition, phases, firstFlock, secondFlock);
             // 只替换角色起手姿态，命中特效、镜头、扣血和技能阶段仍读取权威快照。
             int firstPose = _previewPose != 0 && service.MySide == GoSide.Black ? _previewPose : view.FirstAction;
             int secondPose = _previewPose != 0 && service.MySide == GoSide.White ? _previewPose : view.SecondAction;
