@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3857190822
+CRC: 2708693238
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -291,8 +291,7 @@ AssetBundleManifest:
       Dependencies: {}
     Info_79:
       Name: pvp_duel_arena
-      Dependencies:
-        Dependency_0: pvp_arena
+      Dependencies: {}
     Info_80:
       Name: audio_bgm_endless_endless02_surf
       Dependencies: {}

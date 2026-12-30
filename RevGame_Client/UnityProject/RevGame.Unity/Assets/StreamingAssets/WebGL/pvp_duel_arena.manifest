@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4283868557
+CRC: 835160401
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6d7ecbf632f34dddea25621c0beeeee1
+    Hash: 0fa34a9bb3cf9ceaa12a945196a243e6
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 614c913089590364b22fb580803b844f
+    Hash: ff257cd409bca798864069bfc2ad7a6a
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6d7ecbf632f34dddea25621c0beeeee1
+    Hash: 0fa34a9bb3cf9ceaa12a945196a243e6
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -33,17 +33,17 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 7e17d1b15be24e43967ee4ea5a96e020, type: 3}
+  Script: {fileID: 11500000, guid: 92e9154976955b747a978b44b4759a37, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 9dbe2fe393d11704e84ccaf5a05e09c8, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 1a27b7101d28d394891ade9b7b31dace, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 92e9154976955b747a978b44b4759a37, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 9d269eb0109439f48b52fe469796ebee, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 0e2513ba7ceee844f875d91036e5ab56, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 7e17d1b15be24e43967ee4ea5a96e020, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 213
@@ -69,6 +69,6 @@ Assets:
 - Assets/GameShader/Pvp/PvpDuelArenaEnergy.shader
 - Assets/GameRes/Pvp/DuelArenaView.prefab
 - Assets/GameShader/UI/YayaDuelFeather.shader
+- Assets/GameShader/Pvp/DuelTerrace.shader
 - Assets/GameShader/Pvp/PvpDuelStrike.shader
-Dependencies:
-- /github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/WebGL/pvp_arena
+Dependencies: []

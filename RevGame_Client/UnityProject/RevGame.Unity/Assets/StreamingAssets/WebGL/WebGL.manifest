@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1016825747
+CRC: 1832417283
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -248,8 +248,7 @@ AssetBundleManifest:
         Dependency_1: background_temple_shared
     Info_70:
       Name: pvp_duel_arena
-      Dependencies:
-        Dependency_0: pvp_arena
+      Dependencies: {}
     Info_71:
       Name: atlas_cottagegardenatlas
       Dependencies: {}
