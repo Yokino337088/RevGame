@@ -31,7 +31,9 @@ namespace RevGame.Editor
                 string key = System.IO.Path.GetFileNameWithoutExtension(path);
                 Vector4 border = key switch
                 {
-                    "DuelHudIvory" => Vector4.one * 32,
+                    "DuelHudIvory" => new Vector4(27, 0, 27, 0),
+                    "MeterFill" or "HealthFrame" or "AmberFill" => new Vector4(16, 0, 16, 0),
+                    "EnergyFrame" => new Vector4(6, 0, 6, 0),
                     "Keycap" => Vector4.one * 10,
                     _ => Vector4.zero
                 };
@@ -96,6 +98,7 @@ namespace RevGame.Editor
                 var panel = root.gameObject.AddComponent<DuelHudPanel>();
                 using var data = new SerializedObject(panel);
                 data.FindProperty("SeatFrame").objectReferenceValue = LoadHudSprite("SeatFrame");
+                data.FindProperty("PeachSeat").objectReferenceValue = LoadHudSprite("FeatherSeat");
                 SerializedProperty portraits = data.FindProperty("YayaPortraits");
                 portraits.arraySize = YayaPortraitExpressions.Length;
                 for (int index = 0; index < YayaPortraitExpressions.Length; index++)
@@ -207,8 +210,8 @@ namespace RevGame.Editor
             HudImage(Rect("Ground", shade, 0, 0, 1, .34f), "GroundFade");
             BuildHudSeat(hud, false);
             BuildHudSeat(hud, true);
-            HudImage(HudBox("ClockPlate", hud, 846, 930, 228, 150), "ClockFrame");
-            HudText("Clock", hud, "∞", 908, 958, 104, 98, 58);
+            HudImage(HudBox("ClockPlate", hud, 830, 930, 260, 150), "ClockFrame");
+            HudText("Clock", hud, "∞", 908, 958, 104, 98, 58).enabled = false;
             HudText("Banner", hud, "", 425, 814, 1070, 92, 40);
             HudImage(HudBox("Knockout", hud, 658, 556, 604, 242), "Knockout").gameObject.SetActive(false);
         }
@@ -219,23 +222,23 @@ namespace RevGame.Editor
             string prefix = white ? "White" : "Black";
             Color accent = white ? new Color32(255, 188, 117, 255) : new Color32(131, 255, 233, 255);
             Vector3 facing = new Vector3(white ? -1 : 1, 1, 1);
-            HudImage(HudBox(prefix + "Plate", hud, white ? 1026 : 80, 950, 814, 110), "DuelHudPlate")
+            HudImage(HudBox(prefix + "Plate", hud, white ? 1020 : 40, 936, 860, 138), white ? "FeatherPeach" : "DuelHudPlate")
                 .rectTransform.localScale = facing;
 
             // 损失层在真实生命下方，先更新真值再让露出的浅色残段追上。镜像父节点统一两侧的填充原点。
-            RectTransform health = HudBox(prefix + "Health", hud, white ? 1102 : 144, 984, 674, 30);
+            RectTransform health = HudBox(prefix + "Health", hud, white ? 1084 : 151, 984, 685, 30);
             health.localScale = facing;
             AddMeterFill(health, "Loss", "HealthFrame");
             AddMeterFill(health, "Fill", white ? "AmberFill" : "MeterFill");
-            RectTransform energy = HudBox(prefix + "Energy", hud, white ? 1137 : 147, 960, 636, 10);
+            RectTransform energy = HudBox(prefix + "Energy", hud, white ? 1115 : 157, 964, 648, 12);
             energy.localScale = facing;
             AddMeterFill(energy, "Fill", "EnergyFrame");
-            HudImage(Rect("Segments", health, 0, -28f / 30f, 1, 1), "Dividers");
+            HudImage(Rect("Segments", health, 0, -22f / 30f, 1, 1), "Dividers");
 
             // 头像沿用表情表。仅用一层圆形模板裁去原图四角，圆框与头部左右装饰共享镜像。
-            HudImage(HudBox(prefix + "PortraitFrame", hud, white ? 1724 : 16, 924, 180, 156), "PortraitFrame")
+            HudImage(HudBox(prefix + "PortraitFrame", hud, white ? 1727 : 13, 920, 180, 160), white ? "FeatherPortrait" : "PortraitFrame")
                 .rectTransform.localScale = facing;
-            RectTransform portrait = HudBox(prefix + "Portrait", hud, white ? 1763 : 47, 942, 110, 110);
+            RectTransform portrait = HudBox(prefix + "Portrait", hud, white ? 1761 : 47, 944, 112, 112);
             portrait.localScale = facing;
             HudImage(portrait, "PortraitMask").color = white ? new Color32(163, 97, 90, 255) : new Color32(57, 130, 125, 255);
             portrait.gameObject.AddComponent<Mask>();
@@ -243,37 +246,37 @@ namespace RevGame.Editor
             face.sprite = LoadYayaDuelPortrait(YayaPortraitExpressions[0]);
             face.raycastTarget = false;
 
-            // 斜角标的背景单独镜像，数字始终放在正向排版的父节点内。
-            RectTransform badge = HudBox(prefix + "PortraitBadge", hud, white ? 1680 : 172, 1028, 68, 32);
-            Image tag = HudImage(Rect("Tag", badge, 0, 0, 1, 1), "PlayerTag");
-            tag.rectTransform.localScale = facing;
-            tag.color = accent;
-            Text seat = Label("Seat", badge, white ? "2P" : "1P", 0, 0, 1, 1, 21);
-            seat.color = new Color32(10, 25, 41, 255);
+            // 两席的文字正向排版，长昵称先缩放，棋子和生命数字不受影响。
+            RectTransform badge = HudBox(prefix + "PortraitBadge", hud, white ? 1681 : 182, 1019, 57, 28);
+            Text seat = Label("Seat", badge, white ? "2P" : "1P", 0, 0, 1, 1, 19);
+            seat.color = HudLight;
             seat.fontStyle = FontStyle.Bold;
-            Text player = HudText(prefix + "Name", hud, "鸦鸦", white ? 1170 : 250, 1023, 500, 44, 24,
+            Text player = HudText(prefix + "Name", hud, "鸦鸦", white ? 1400 : 253, 1015, 267, 38, 24,
                 white ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
             player.supportRichText = false;
             player.resizeTextForBestFit = true;
             player.resizeTextMinSize = 16;
             player.resizeTextMaxSize = 24;
-            HudText(prefix + "Hp", hud, DuelConfig.Health.ToString(), white ? 1126 : 680, 979, 114, 40, 26,
-                white ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
+            HudImage(HudBox(prefix + "Stone", hud, white ? 1365 : 533, 1023, 22, 22), white ? "FeatherStone" : "PlayerTag");
+            Text faction = Label("Side", badge, white ? "白方" : "黑方", white ? -6.72f : 6.72f, 0, white ? -5.72f : 7.72f, 1, 20);
+            faction.color = new Color32(61, 91, 79, 255);
+            HudText(prefix + "Hp", hud, DuelConfig.Health.ToString(), white ? 1085 : 747, 1005, 88, 58, 29);
 
             // 连击底板和数字一起弹出，不覆盖可按的重连或操作区。
-            RectTransform combo = HudBox(prefix + "Combo", hud, white ? 1454 : 78, 691, 388, 200);
+            RectTransform combo = HudBox(prefix + "Combo", hud, white ? 1525 : 95, 697, 300, 180);
             HudImage(combo, "ComboWing");
             Text count = Label("Count", combo, "", .095f, .23f, .445f, .845f, 96);
             count.alignment = TextAnchor.MiddleRight;
             count.color = new Color32(255, 217, 140, 255);
             Text hit = Label("Hit", combo, "HIT", .45f, .25f, .9f, .79f, 55);
             hit.alignment = TextAnchor.MiddleLeft;
+            hit.color = new Color32(24, 115, 100, 255);
             foreach (Text label in new[] { count, hit })
             {
                 label.fontStyle = FontStyle.BoldAndItalic;
                 label.rectTransform.localRotation = Quaternion.Euler(0, 0, 6);
                 Outline outline = label.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color32(12, 20, 37, 255);
+                outline.effectColor = label == hit ? HudLight : new Color32(31, 78, 70, 255);
                 outline.effectDistance = new Vector2(2, -2);
             }
             combo.gameObject.SetActive(false);
@@ -283,7 +286,7 @@ namespace RevGame.Editor
         private static void AddMeterFill(Transform parent, string name, string sprite)
         {
             Image fill = HudImage(Rect(name, parent, 0, 0, 1, 1), sprite);
-            fill.type = Image.Type.Filled;
+            fill.type = Image.Type.Sliced;
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = (int)Image.OriginHorizontal.Left;
         }
@@ -306,7 +309,7 @@ namespace RevGame.Editor
             MakeHudLink(hud, "Back", "返回大厅", 40);
             MakeHudLink(hud, "Reconnect", "重连", 206).gameObject.SetActive(false);
 
-            RectTransform guide = HudBox("KeyboardGuide", hud, 520, 35, 880, 66);
+            RectTransform guide = HudBox("KeyboardGuide", hud, 520, 34, 880, 66);
             HudImage(guide, "DuelHudJade");
             AddKeycap(guide, "A D", "移动", 67, 53);
             AddKeycap(guide, "SPACE", "跳跃", 205, 74);
@@ -314,7 +317,8 @@ namespace RevGame.Editor
             AddKeycap(guide, "K", "鸦袭", 487, 32);
             AddKeycap(guide, "L", "掠羽", 599, 32);
             AddKeycap(guide, "I", "鸦宴", 711, 32);
-            HudText("InputFeedback", hud, "", 460, 107, 960, 51, 26);
+            HudImage(HudBox("FeedbackPlate", hud, 850, 111, 220, 50), "DuelHudIvory").enabled = false;
+            HudText("InputFeedback", hud, "", 480, 110, 960, 51, 22);
         }
 
         /// <summary>桌面键位和说明独立排版，键帽只在中段拉伸。</summary>
@@ -322,8 +326,8 @@ namespace RevGame.Editor
         {
             RectTransform cap = HudBox(key, guide, x, 16, width, 34, 880, 66);
             HudImage(cap, "Keycap");
-            Label("Key", cap, key, 0, 0, 1, 1, 18).fontStyle = FontStyle.Bold;
-            Label("Action", cap, caption, 1 + 8f / width, 0, 1 + 56f / width, 1, 19);
+            Label("Key", cap, key, 0, 0, 1, 1, 18).color = PrepInk;
+            Label("Action", cap, caption, 1 + 8f / width, 0, 1 + 56f / width, 1, 19).color = PrepInk;
         }
 
         /// <summary>圆形底板只负责触点。图标、可用光圈、能量环和按下高光按层合成。</summary>
@@ -331,26 +335,36 @@ namespace RevGame.Editor
         {
             RectTransform rect = HudBox(name, hud, centerX - diameter * .5f, centerY - diameter * .5f, diameter, diameter);
             Image disc = HudImage(rect, "Disc", true);
+            disc.color = Color.clear;
             rect.gameObject.AddComponent<DuelCircleHitArea>();
             RectTransform art = Rect("Art", rect, 0, 0, 1, 1);
-            HudImage(Rect("Icon", art, -.05f, -.05f, 1.05f, 1.05f), glyph);
+            HudImage(Rect("Icon", art, -.0625f, -.0625f, 1.0625f, 1.0625f), glyph);
             if (name is "Skill" or "SkillTwo" or "Ultimate")
             {
                 Color color = name == "Ultimate" ? new Color32(227, 176, 255, 255) : new Color32(124, 243, 255, 255);
-                Image charge = HudImage(Rect("Charge", art, .02f, .02f, .98f, .98f), "Charge");
+                Image rest = HudImage(Rect("Rest", art, -.0625f, -.0625f, 1.0625f, 1.0625f),
+                    name == "Ultimate" ? "FeatherRest3" : name == "SkillTwo" ? "FeatherRest2" : "FeatherRest");
+                rest.enabled = false;
+                Image charge = HudImage(Rect("Charge", art, 0, 0, 1, 1), "Charge");
                 charge.type = Image.Type.Filled;
                 charge.fillMethod = Image.FillMethod.Radial360;
                 charge.fillOrigin = (int)Image.Origin360.Top;
                 charge.fillAmount = 0;
-                charge.color = color;
+                charge.color = name == "Ultimate" ? new Color32(171, 120, 229, 255) :
+                    name == "SkillTwo" ? new Color32(82, 167, 209, 255) : new Color32(54, 174, 155, 255);
                 Image glow = HudImage(Rect("Glow", art, -.18f, -.18f, 1.18f, 1.18f), "Glow");
                 glow.color = color;
                 glow.enabled = false;
             }
             Text title = Label("Caption", art, caption, .06f, .1f, .94f, .41f, Mathf.RoundToInt(diameter * .165f));
-            title.color = HudLight;
+            title.color = name switch
+            {
+                "Ultimate" => new Color32(87, 56, 131, 255),
+                "SkillTwo" => new Color32(29, 81, 124, 255),
+                "Jab" => new Color32(133, 66, 30, 255),
+                _ => new Color32(16, 87, 73, 255)
+            };
             title.fontStyle = FontStyle.Bold;
-            title.gameObject.AddComponent<Outline>().effectColor = new Color32(10, 23, 41, 245);
             HudImage(Rect("Ring", art, -.04f, -.04f, 1.04f, 1.04f), "Ring").enabled = false;
             Button button = rect.gameObject.AddComponent<DuelPressButton>();
             button.targetGraphic = disc;
@@ -364,7 +378,7 @@ namespace RevGame.Editor
             RectTransform rect = HudBox(name, hud, x, 872, 150, 52);
             Image image = HudImage(rect, back ? "SmallFrame" : "DuelHudIvory", true);
             Text title = Label("Label", rect, label, back ? .28f : 0, 0, 1, 1, 21);
-            title.color = HudLight;
+            title.color = PrepInk;
             title.fontStyle = FontStyle.Bold;
             Button button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
@@ -384,10 +398,17 @@ namespace RevGame.Editor
             text.alignment = alignment;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             // 小号姓名与生命数字在浅色天空、血条和残影上都应可读。
-            if (name is "Clock" or "BlackName" or "WhiteName" or "BlackHp" or "WhiteHp")
+            if (name is "InputFeedback" or "Clock" or "BlackName" or "WhiteName" or "BlackHp" or "WhiteHp")
             {
                 text.fontStyle = FontStyle.Bold;
-                text.color = HudLight;
+                if (name is "BlackHp" or "WhiteHp")
+                {
+                    // 三位数沿用独立阅读区，避免字体行高或空白边距触发整行截断。
+                    text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    text.verticalOverflow = VerticalWrapMode.Overflow;
+                }
+                text.color = name == "WhiteHp" ? new Color32(162, 79, 57, 255) : PrepInk;
+                return text;
             }
             var outline = text.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0, 0, 0, .88f);

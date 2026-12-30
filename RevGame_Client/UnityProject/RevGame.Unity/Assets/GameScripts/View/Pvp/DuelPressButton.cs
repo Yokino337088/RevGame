@@ -12,6 +12,14 @@ namespace RevGame.View
         private RectTransform _art;
         /// <summary>技能冷色图案，能量不足时压低亮度。</summary>
         private Image _icon;
+        /// <summary>能量不足时使用独立低饱和原画，不给整个按钮乘黑。</summary>
+        private Image _rest;
+        /// <summary>键盘提示与按钮共用同一个回弹时钟。</summary>
+        private Image _key;
+        /// <summary>按下时给键帽上的字母补足对比度。</summary>
+        private Text _letter;
+        /// <summary>松开后恢复预制体上的原始字色。</summary>
+        private Color _ink;
         /// <summary>触点或键盘提交后高亮的内圈。</summary>
         private Image _ring;
         /// <summary>剩余能量相对于本招消耗的弧线，只在技能按钮存在。</summary>
@@ -26,9 +34,13 @@ namespace RevGame.View
         private int _lastFrame = -1;
 
         /// <summary>HUD 初次绑定时一次性读取预制体，不在响应输入时查找组件。</summary>
-        internal void Prepare()
+        internal void Prepare(Transform key)
         {
+            _key = key.GetComponent<Image>();
+            _letter = key.Find("Key").GetComponent<Text>();
+            _ink = _letter.color;
             _art = (RectTransform)transform.Find("Art");
+            _rest = _art.Find("Rest")?.GetComponent<Image>();
             _icon = _art.Find("Icon").GetComponent<Image>();
             _ring = _art.Find("Ring").GetComponent<Image>();
             _charge = _art.Find("Charge")?.GetComponent<Image>();
@@ -40,7 +52,8 @@ namespace RevGame.View
         internal void SetEnergy(int energy, int cost, bool accent)
         {
             bool ready = energy >= cost;
-            _icon.color = ready ? Color.white : new Color32(106, 124, 146, 255);
+            _icon.enabled = ready;
+            _rest.enabled = !ready;
             _charge.fillAmount = ready ? 0 : energy / (float)cost;
             _glow.enabled = ready && accent;
         }
@@ -61,8 +74,12 @@ namespace RevGame.View
         private void DrawPress(float t)
         {
             float scale = t < .25f ? Mathf.SmoothStep(_startScale, .91f, t * 4) :
-                Mathf.SmoothStep(.91f, 1, Mathf.InverseLerp(.25f, 1, t));
+                t < .77f ? Mathf.SmoothStep(.91f, 1.015f, (t - .25f) / .52f) :
+                Mathf.SmoothStep(1.015f, 1, (t - .77f) / .23f);
             _art.localScale = Vector3.one * scale;
+            float glow = 1 - Mathf.SmoothStep(0, 1, t);
+            _key.color = Color.Lerp(Color.white, new Color(.09f, .48f, .44f), glow);
+            _letter.color = Color.Lerp(_ink, Color.white, glow);
             _ring.enabled = t < 1;
             _ring.canvasRenderer.SetAlpha(1 - t);
         }
@@ -73,8 +90,7 @@ namespace RevGame.View
             if (_press != null)
             {
                 _press.Pause();
-                _art.localScale = Vector3.one;
-                _ring.enabled = false;
+                DrawPress(1);
                 _lastFrame = -1;
             }
             base.OnDisable();

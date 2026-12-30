@@ -489,6 +489,13 @@ Art/UI/PvpDuelHud/Controls/DuelHudIvory|atlas_duelhud|DuelHudIvory
 Art/UI/PvpDuelHud/Controls/DuelHudJade|atlas_duelhud|DuelHudJade
 Art/UI/PvpDuelHud/Controls/DuelHudPlate|atlas_duelhud|DuelHudPlate
 Art/UI/PvpDuelHud/Controls/EnergyFrame|atlas_duelhud|EnergyFrame
+Art/UI/PvpDuelHud/Controls/FeatherPeach|atlas_duelhud|FeatherPeach
+Art/UI/PvpDuelHud/Controls/FeatherPortrait|atlas_duelhud|FeatherPortrait
+Art/UI/PvpDuelHud/Controls/FeatherRest|atlas_duelhud|FeatherRest
+Art/UI/PvpDuelHud/Controls/FeatherRest2|atlas_duelhud|FeatherRest2
+Art/UI/PvpDuelHud/Controls/FeatherRest3|atlas_duelhud|FeatherRest3
+Art/UI/PvpDuelHud/Controls/FeatherSeat|atlas_duelhud|FeatherSeat
+Art/UI/PvpDuelHud/Controls/FeatherStone|atlas_duelhud|FeatherStone
 Art/UI/PvpDuelHud/Controls/Glow|atlas_duelhud|Glow
 Art/UI/PvpDuelHud/Controls/GroundFade|atlas_duelhud|GroundFade
 Art/UI/PvpDuelHud/Controls/HealthFrame|atlas_duelhud|HealthFrame

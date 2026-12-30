@@ -34,6 +34,10 @@ namespace RevGame.UI
         [SerializeField] internal Sprite[] YayaPortraits;
         /// <summary>决斗画布共用的席位箭头，角色层沿用本面板持有的图集租约。</summary>
         [SerializeField] internal Sprite SeatFrame;
+        /// <summary>白方的杏橙色头标，随当前 HUD 图集释放。</summary>
+        [SerializeField] internal Sprite PeachSeat;
+        /// <summary>输入提示为空时收起的奶白底板。</summary>
+        private Image _feedbackPlate;
         /// <summary>黑方刚受伤时停留在真实血条之后的白色残影。</summary>
         [RevBind("BlackHealth/Loss")] private Image _firstLoss;
         /// <summary>白方血条的独立残影，互击时和黑方同时更新。</summary>
@@ -116,13 +120,14 @@ namespace RevGame.UI
         /// <summary>将全屏黑底移到结算淡入组下方，再绑定回放按钮、横屏安全框和键盘图例。</summary>
         protected override void OnBindView()
         {
-            Jump.Prepare();
-            Jab.Prepare();
-            Skill.Prepare();
-            SkillTwo.Prepare();
-            Ultimate.Prepare();
-            _black = new SeatFeedback(_firstLoss, _firstCombo);
-            _white = new SeatFeedback(_secondLoss, _secondCombo);
+            _feedbackPlate = transform.Find("FeedbackPlate").GetComponent<Image>();
+            Jump.Prepare(KeyboardGuide.transform.Find("SPACE"));
+            Jab.Prepare(KeyboardGuide.transform.Find("J"));
+            Skill.Prepare(KeyboardGuide.transform.Find("K"));
+            SkillTwo.Prepare(KeyboardGuide.transform.Find("L"));
+            Ultimate.Prepare(KeyboardGuide.transform.Find("I"));
+            _black = new SeatFeedback(_firstHealth, _firstEnergy, _firstLoss, _firstCombo);
+            _white = new SeatFeedback(_secondHealth, _secondEnergy, _secondLoss, _secondCombo);
             _finish = DOVirtual.Float(0, 1, .54f, PaintFinish).SetEase(Ease.Linear).SetUpdate(true).SetAutoKill(false).Pause();
             ButtonFeedback.Attach(transform, "Back", "Reconnect");
             GameMobileLayout.UseBlackBackdrop(_resultBackdrop);
@@ -157,21 +162,21 @@ namespace RevGame.UI
             }
             bool fresh = !reset && frame.Frame > _painted.Frame;
             // 一张画面可能跨过命中帧，最后一帧的瞬时 Hit 已清空。用已提交的扣血与连击变化保留反馈。
-            if (!_hasPainted || frame.FirstHealth != _painted.FirstHealth)
+            if (reset || frame.FirstHealth != _painted.FirstHealth)
             {
                 _black.PaintHealth(_firstHealth, _firstHp, frame.FirstHealth, fresh);
             }
-            if (!_hasPainted || frame.SecondHealth != _painted.SecondHealth)
+            if (reset || frame.SecondHealth != _painted.SecondHealth)
             {
                 _white.PaintHealth(_secondHealth, _secondHp, frame.SecondHealth, fresh);
             }
-            if (!_hasPainted || frame.FirstEnergy != _painted.FirstEnergy)
+            if (reset || frame.FirstEnergy != _painted.FirstEnergy)
             {
-                _firstEnergy.fillAmount = Mathf.Clamp01(frame.FirstEnergy / (float)DuelConfig.Energy);
+                _black.PaintEnergy(frame.FirstEnergy, fresh);
             }
-            if (!_hasPainted || frame.SecondEnergy != _painted.SecondEnergy)
+            if (reset || frame.SecondEnergy != _painted.SecondEnergy)
             {
-                _secondEnergy.fillAmount = Mathf.Clamp01(frame.SecondEnergy / (float)DuelConfig.Energy);
+                _white.PaintEnergy(frame.SecondEnergy, fresh);
             }
             if (reset || frame.FirstCombo != _painted.FirstCombo)
             {
@@ -203,8 +208,8 @@ namespace RevGame.UI
             if (_names != names)
             {
                 _names = names;
-                FirstName.text = "鸦鸦  /  " + Data.BlackName + "  ·  黑方";
-                SecondName.text = Data.WhiteName + "  ·  白方  /  鸦鸦";
+                FirstName.text = Data.BlackName + "  ·  鸦鸦";
+                SecondName.text = "鸦鸦  ·  " + Data.WhiteName;
             }
             PaintPortrait(FirstPortrait, Data.BlackExpression);
             PaintPortrait(SecondPortrait, Data.WhiteExpression);
@@ -216,6 +221,11 @@ namespace RevGame.UI
             if (InputFeedback.text != Data.Feedback)
             {
                 InputFeedback.text = Data.Feedback;
+                _feedbackPlate.enabled = !string.IsNullOrEmpty(Data.Feedback);
+                if (_feedbackPlate.enabled)
+                {
+                    _feedbackPlate.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Clamp(InputFeedback.preferredWidth + 56, 200, 490));
+                }
             }
         }
 
@@ -331,6 +341,16 @@ namespace RevGame.UI
             private readonly RectTransform _combo;
             /// <summary>血量缺口的跟随补间，按非缩放时间推进。</summary>
             private readonly Tween _drain;
+            /// <summary>前景血条只负责视觉追随，不参与判定。</summary>
+            private readonly Image _life;
+            /// <summary>能量条与消耗判定分开，技能当帧就能使用。</summary>
+            private readonly Image _energy;
+            /// <summary>复用能量补间，每次变动从屏幕当前值接续。</summary>
+            private readonly Tween _flow;
+            /// <summary>本次能量变化的起点与目标比例。</summary>
+            private float _fromEnergy, _toEnergy;
+            /// <summary>命中瞬间可见的生命比例。</summary>
+            private float _fromLife;
             /// <summary>下次连击从当前倍率再次弹起。</summary>
             private readonly Tween _pulse;
             /// <summary>本次残影开始位置，单位为血条长度的比例。</summary>
@@ -352,8 +372,11 @@ namespace RevGame.UI
 #endif
 
             /// <summary>绑定预制体的画面，所有补间每局创建一次，关页统一释放。</summary>
-            internal SeatFeedback(Image loss, Text count)
+            internal SeatFeedback(Image life, Image energy, Image loss, Text count)
             {
+                _life = life;
+                _energy = energy;
+                _flow = DOVirtual.Float(0, 1, .14f, FlowEnergy).SetEase(Ease.OutQuad).SetUpdate(true).SetAutoKill(false).Pause();
                 _loss = loss;
                 _count = count;
                 _combo = (RectTransform)count.transform.parent;
@@ -372,21 +395,25 @@ namespace RevGame.UI
                 return values;
             }
 
-            /// <summary>真实血量和文本当帧更新。旧残影尚未追平时，从屏幕已有位置连续收缩。</summary>
+            /// <summary>读数当帧更新，前景用八十毫秒追上。旧残影尚未追平时，从屏幕已有位置连续收缩。</summary>
             internal void PaintHealth(Image health, Text value, int points, bool fresh)
             {
                 _target = Mathf.Clamp01(points / (float)DuelConfig.Health);
                 _start = Mathf.Max(health.fillAmount, _loss.fillAmount);
                 bool damage = fresh && _target < health.fillAmount;
-                health.fillAmount = _target;
+                _fromLife = health.fillAmount;
+                if (!damage)
+                {
+                    SetWidth(health, _target);
+                }
                 value.text = Numbers[Mathf.Clamp(points, 0, DuelConfig.Health)];
                 if (damage)
                 {
-                    _loss.fillAmount = _start;
+                    SetWidth(_loss, _start);
                     _drain.Restart();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                     Hits++;
-                    if (_loss.fillAmount > health.fillAmount && _loss.isActiveAndEnabled)
+                    if (_loss.fillAmount > _target && _loss.isActiveAndEnabled)
                     {
                         Ghosts++;
                     }
@@ -395,14 +422,45 @@ namespace RevGame.UI
                 else
                 {
                     _drain.Pause();
-                    _loss.fillAmount = _target;
+                    SetWidth(_loss, _target);
                 }
             }
 
             /// <summary>保留前约六十毫秒的浅色缺口，再适度加速追平，始终不侵入真血范围。</summary>
             private void Drain(float t)
             {
-                _loss.fillAmount = Mathf.SmoothStep(_start, _target, Mathf.InverseLerp(.25f, 1, t));
+                SetWidth(_life, Mathf.SmoothStep(_fromLife, _target, Mathf.Clamp01(t * 3)));
+                SetWidth(_loss, Mathf.SmoothStep(_start, _target, Mathf.InverseLerp(.25f, 1, t)));
+            }
+
+            /// <summary>改变九宫格的宽度保留圆头。零值时隐藏，防止端帽残留。</summary>
+            private static void SetWidth(Image bar, float amount)
+            {
+                bar.fillAmount = amount;
+                bar.enabled = amount > 0;
+                bar.rectTransform.anchorMax = new Vector2(amount, 1);
+            }
+
+            /// <summary>初次落屏和回放跳转立即对齐，连续回能从当前比例平滑衔接。</summary>
+            internal void PaintEnergy(int points, bool fresh)
+            {
+                _fromEnergy = _energy.fillAmount;
+                _toEnergy = Mathf.Clamp01(points / (float)DuelConfig.Energy);
+                if (fresh)
+                {
+                    _flow.Restart();
+                }
+                else
+                {
+                    _flow.Pause();
+                    SetWidth(_energy, _toEnergy);
+                }
+            }
+
+            /// <summary>用已缓动的进度取样，持续回复时不回弹。</summary>
+            private void FlowEnergy(float t)
+            {
+                SetWidth(_energy, Mathf.Lerp(_fromEnergy, _toEnergy, t));
             }
 
             /// <summary>只有权威连击达到两段才显示。断点恢复仅重建数值，避免无故弹动。</summary>
@@ -416,12 +474,7 @@ namespace RevGame.UI
                     return;
                 }
                 _count.text = hits < Numbers.Length ? Numbers[hits] : hits.ToString();
-                _count.color = hits switch
-                {
-                    4 => new Color32(121, 255, 231, 255),
-                    5 => new Color32(233, 165, 255, 255),
-                    _ => new Color32(255, 217, 140, 255)
-                };
+                _count.color = new Color32(255, 200, 104, 255);
                 if (hit)
                 {
                     _scale = _combo.localScale.x;
@@ -446,7 +499,8 @@ namespace RevGame.UI
             {
                 _drain.Pause();
                 _pulse.Pause();
-                _loss.fillAmount = health;
+                _flow.Pause();
+                SetWidth(_loss, health);
                 _combo.localScale = Vector3.one;
             }
 
@@ -454,6 +508,7 @@ namespace RevGame.UI
             internal void Release()
             {
                 _drain.Kill();
+                _flow.Kill();
                 _pulse.Kill();
             }
         }

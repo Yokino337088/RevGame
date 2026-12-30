@@ -226,10 +226,10 @@ namespace RevGame.UI
                 new[]
                 {
                     "ClockPlate", "Clock", "Back", "Reconnect", "Banner", "BlackPlate", "WhitePlate",
-                    "BlackName", "BlackHealth", "BlackHp", "BlackEnergy", "BlackCombo", "BlackPortraitFrame", "BlackPortrait", "BlackPortraitBadge",
+                    "BlackStone", "WhiteStone", "BlackName", "BlackHealth", "BlackHp", "BlackEnergy", "BlackCombo", "BlackPortraitFrame", "BlackPortrait", "BlackPortraitBadge",
                     "WhiteName", "WhiteHealth", "WhiteHp", "WhiteEnergy", "WhiteCombo", "WhitePortraitFrame", "WhitePortrait", "WhitePortraitBadge"
                 },
-                new[] { "MoveStick", "Jump", "Jab", "Skill", "SkillTwo", "Ultimate", "KeyboardGuide", "InputFeedback" },
+                new[] { "MoveStick", "Jump", "Jab", "Skill", "SkillTwo", "Ultimate", "KeyboardGuide", "InputFeedback", "FeedbackPlate" },
                 "ResultBackdrop", "StageShade");
         }
 
