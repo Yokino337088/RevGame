@@ -239,14 +239,18 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - name: 准备 Android SDK 命令行工具
+        uses: android-actions/setup-android@v3
       - name: 生成三端共用决斗规则并编译客户端候选
         shell: bash
         run: |
           candidate="$RUNNER_TEMP/revgame-native-clients"
           mkdir -p "$candidate/WebGL"
           python -B RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
-          sdkmanager --install "ndk;$DUEL_NDK_VERSION"
-          ndk="$ANDROID_SDK_ROOT/ndk/$DUEL_NDK_VERSION"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          sdkmanager --sdk_root="$sdk_root" --install "ndk;$DUEL_NDK_VERSION"
+          ndk="$sdk_root/ndk/$DUEL_NDK_VERSION"
           for spec in 'arm64-v8a 22' 'armeabi-v7a 22'; do
             read -r abi api <<< "$spec"
             build="$RUNNER_TEMP/revgame-$abi"
