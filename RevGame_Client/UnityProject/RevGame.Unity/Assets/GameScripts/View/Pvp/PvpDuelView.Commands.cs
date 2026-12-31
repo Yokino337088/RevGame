@@ -6,14 +6,14 @@ using UnityEngine;
 
 namespace RevGame.View
 {
-    /// <summary>技巧输入由当前实战视图采集，使用确认席位与服务时钟，把每次物理按下交给唯一提交点。</summary>
+    /// <summary>当前实战视图采集两种控制方案。共用下压入口，额外方向串只在技巧方案开放。</summary>
     public sealed partial class PvpDuelView
     {
-        // 技巧局进入时才分配的两路方向记录，随场景释放。
+        // 两种方案共用的两路方向记录，随实战场景释放。
         private DuelMotionRecognizer _commandMotion;
         // 绑定时捕获的服务，本视图不接管重开后的其它服务。
         private PvpService _commandService;
-        // 本视图接收输入的局号，回放或经典局为空。
+        // 本视图接收输入的局号，回放为空。
         private string _commandDuelId;
         // 重建同号对局也必须换视图，旧控件不允许继续提交。
         private int _commandDuelGeneration;
@@ -58,11 +58,11 @@ namespace RevGame.View
             Jump = 128
         }
 
-        /// <summary>HUD 就绪时仅给技巧局绑定二维输入，实际采样仍待双席就绪。</summary>
+        /// <summary>实战 HUD 绑定二维输入，实际采样仍待双席就绪。回放不接管物理设备。</summary>
         private void AttachCommandStick()
         {
             var service = IsReplay ? null : RevServices.Get<PvpService>();
-            if (HudPanel == null || service?.DuelUsesTechnique != true || _commandService != null)
+            if (HudPanel == null || service == null || service.DuelId.Length == 0 || _commandService != null)
             {
                 return;
             }
@@ -82,6 +82,11 @@ namespace RevGame.View
             _lastHeldCommandKeys = _releaseRequired;
             DuelMoveStick stick = HudPanel.MoveStick;
             stick.TechniqueMotion = true;
+            stick.GuideVisible = service.DuelUsesTechnique;
+            if (stick.GuideVisible)
+            {
+                stick.PrepareDirectionGuide();
+            }
             stick.MotionSampled += SampleCommandStick;
             stick.MotionInterrupted += ClearHeldControls;
             HudPanel.SetTechniqueButtons(true);
@@ -98,6 +103,7 @@ namespace RevGame.View
             {
                 DuelMoveStick stick = HudPanel.MoveStick;
                 stick.TechniqueMotion = false;
+                stick.GuideVisible = false;
                 stick.MotionSampled -= SampleCommandStick;
                 stick.MotionInterrupted -= ClearHeldControls;
                 HudPanel.SetTechniqueButtons(false);
@@ -105,10 +111,10 @@ namespace RevGame.View
             _commandService = null;
         }
 
-        /// <summary>当前活动视图只清理自己绑定的技巧局，经典视图继续沿用原清理路径。</summary>
+        /// <summary>当前活动视图只清理自己绑定的战斗输入。回放及正在交接的旧视图不参与。</summary>
         private bool CanClearViewInputs(PvpService service)
         {
-            return _commandDuelId == null ? !service.DuelUsesTechnique : OwnsCommandDuel(service);
+            return OwnsCommandDuel(service);
         }
 
         /// <summary>核对当前场景绑定的服务、局号、席位和副本代次，拒绝旧视图的访问。</summary>
@@ -152,7 +158,7 @@ namespace RevGame.View
                 ClearCommandFeedback();
             }
             snapshot = service.DuelSnapshot;
-            if (RevAppLifecycle.IsBackground || !service.CanCaptureDuelCommand(snapshot))
+            if (DuelInputIsBackground || !service.CanCaptureDuelCommand(snapshot))
             {
                 _commandMotion.Reset(release: true);
                 HudPanel.MoveStick.Release();
@@ -163,6 +169,9 @@ namespace RevGame.View
             TraceCommandReset(service, reason, snapshot.Frame);
             return true;
         }
+
+        /// <summary>编辑器焦点可能先恢复到 Game View。桌面和移动 Player 始终遵循框架前后台。</summary>
+        internal static bool DuelInputIsBackground => RevAppLifecycle.IsBackground && (!Application.isEditor || !Application.isFocused);
 
         /// <summary>在拖动事件到达时读二维方向。右手按键只看它之前实际收到的左杆样本。</summary>
         private void SampleCommandStick(Vector2 axes, bool newOwner)
@@ -181,7 +190,7 @@ namespace RevGame.View
             int x = ScaleCommandAxis(axes.x);
             int y = ScaleCommandAxis(axes.y);
             FeedCommandDirection(service, DuelInputSource.Touch, x, y, false, snapshot.Frame);
-            SetTechniqueMovement(service, _lastHeldCommandKeys);
+            SetCommandMovement(service, _lastHeldCommandKeys);
         }
 
         /// <summary>把已钳位的归一化浮点轴按对称规则转成千分之一半径。</summary>
@@ -192,21 +201,21 @@ namespace RevGame.View
         }
 
         /// <summary>保留原左右合并规则。只有键盘读出的真实方向或触点移动会更新各自的方向历史。</summary>
-        private void SetTechniqueMovement(PvpService service, CommandKeys held)
+        private void SetCommandMovement(PvpService service, CommandKeys held)
         {
             held &= ~_releaseRequired;
             int keyboard = ((held & CommandKeys.Right) != 0 ? 1 : 0) - ((held & CommandKeys.Left) != 0 ? 1 : 0);
             int movement = Mathf.Clamp(keyboard + HudPanel.MoveStick.Direction, -1, 1);
-            service.SetDuelInput(movement, 0);
+            service.SetDuelMovement(movement);
         }
 
-        /// <summary>技巧键盘批次先记录方向，再选一个攻击边沿。跳跃与该边沿同批时只用直按槽。</summary>
-        private void UpdateTechniqueInput(PvpService service, bool left, bool right)
+        /// <summary>键盘批次先记录方向，再选一个攻击边沿。跳跃同批时只用直按槽。</summary>
+        private void UpdateCommandInput(PvpService service, bool left, bool right)
         {
             CommandKeys held = ReadCommandKeys(left, right);
             if (!PrepareCommandInput(service, out DuelSnapshot snapshot))
             {
-                if (!RevAppLifecycle.IsBackground)
+                if (!DuelInputIsBackground)
                 {
                     _releaseRequired |= held;
                 }
@@ -222,7 +231,7 @@ namespace RevGame.View
             int x = ((right ? 1 : 0) - (left ? 1 : 0)) * DuelMotionRecognizer.AxisScale;
             int y = (available & CommandKeys.Down) == 0 ? 0 : -DuelMotionRecognizer.AxisScale;
             FeedCommandDirection(service, DuelInputSource.Keyboard, x, y, left && right, snapshot.Frame);
-            SetTechniqueMovement(service, held);
+            SetCommandMovement(service, held);
 
             bool jump = (_releaseRequired & CommandKeys.Jump) == 0 &&
                 (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow));
@@ -233,7 +242,7 @@ namespace RevGame.View
             ObserveCommandKey(service, KeyCode.I, CommandKeys.Feast, DuelPhysicalButton.Feast, ref attack, snapshot.Frame);
             if (attack != DuelPhysicalButton.None || jump)
             {
-                SubmitTechniquePress(service, DuelInputSource.Keyboard, attack, jump);
+                SubmitCommandPress(service, DuelInputSource.Keyboard, attack, jump);
             }
             else if (_feedbackSequence != 0 && service.DuelExpiredCommand == _feedbackSequence)
             {
@@ -293,7 +302,7 @@ namespace RevGame.View
         }
 
         /// <summary>键盘和触屏只在这里解析并提交一次。按钮指向即时回执，实际动作和命中仍走确认链。</summary>
-        private void SubmitTechniquePress(PvpService service, DuelInputSource source, DuelPhysicalButton button, bool jump)
+        private void SubmitCommandPress(PvpService service, DuelInputSource source, DuelPhysicalButton button, bool jump)
         {
             if (!PrepareCommandInput(service, out DuelSnapshot snapshot))
             {
@@ -305,7 +314,10 @@ namespace RevGame.View
             {
                 HudPanel.PulseAction(0);
             }
-            if (!_commandMotion.ResolvePress(source, button, jump, _commandMotion.NextSequence(), snapshot.Frame, out DuelResolvedPress press))
+            bool black = _commandSeat == GoSide.Black;
+            int secondKickStarted = PvpService.DuelSecondKickStart(snapshot, black);
+            if (!_commandMotion.ResolvePress(source, button, jump, _commandMotion.NextSequence(), snapshot.Frame,
+                out DuelResolvedPress press, service.DuelUsesTechnique, secondKickStarted))
             {
                 return;
             }
@@ -315,11 +327,12 @@ namespace RevGame.View
             }
             DuelCommandSubmission submission = service.TrySubmitDuelPress(press);
             int slot = (int)press.Slot;
-            if (slot != physical && submission != DuelCommandSubmission.Rejected && submission != DuelCommandSubmission.QueueFull)
+            if (slot != physical && (press.Rule is DuelMotionRule.M01 or DuelMotionRule.M02 or DuelMotionRule.M03) &&
+                submission != DuelCommandSubmission.Rejected && submission != DuelCommandSubmission.QueueFull)
             {
                 HudPanel.PulseAction(slot);
             }
-            ShowCommandFeedback(press, submission, snapshot, _commandSeat == GoSide.Black);
+            ShowCommandFeedback(press, submission, snapshot, black);
         }
 
         /// <summary>复用白羽 HUD 的短回执。能量读确认帧，提示与是否执行分别判断。</summary>
@@ -327,7 +340,9 @@ namespace RevGame.View
         {
             int slot = (int)press.Slot;
             int energy = black ? snapshot.FirstEnergy : snapshot.SecondEnergy;
-            int cost = slot == 2 ? DuelConfig.SkillCost : slot == 3 ? DuelConfig.UltimateCost : slot == 4 ? DuelConfig.SkillTwoCost : 0;
+            int actual = slot == DuelCorePipe.SinkKickRequest ? DuelCorePipe.SinkKickAction :
+                slot == DuelCorePipe.RisingFeatherRequest ? DuelCorePipe.RisingFeatherAction : slot;
+            int cost = actual == 0 ? 0 : DuelConfig.ActionCost(actual);
             string message = submission switch
             {
                 DuelCommandSubmission.LocalBuffered => "已缓冲",

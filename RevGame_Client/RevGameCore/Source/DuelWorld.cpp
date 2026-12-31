@@ -66,9 +66,8 @@ namespace RevGameCore
                 settings[chain] <= settings[offset + 2] || settings[chain] > settings[offset + 3] + 1 ||
                 settings[chain + 1] < 0 || settings[chain + 1] > 60 ||
                 settings[chain + 2] < 0 || settings[chain + 2] > settings[1] ||
-                // 一、二段普攻才可接普攻键，大招在持续期间禁止取消。
-                next < 0 || next > 15 || ((action != 1 && action != 5) && (next & 1) != 0) ||
-                (action == 3 && next != 0))
+                // 各动作只允许规则图声明的后继。新请求不能作为任意动作的取消入口。
+                next < 0 || (next & ~DuelAllowedFollowups[action - 1]) != 0)
             {
                 // 任一招配置非法就整局拒绝，避免规则部分生效。
                 return false;
@@ -98,7 +97,7 @@ namespace RevGameCore
         return true;
     }
 
-    // 先检查硬直与取消窗口。普攻续段只需要输入，技能取消仍需要前招命中。
+    // 先检查硬直、恢复和命中。快照发布的掩码描述下一帧，地面新招以当前确认高度为前置条件。
     int32_t DuelWorld::ActionOptions(const Fighter& fighter) const
     {
         // 硬直中、血量归零或对局结束时禁用全部招式输入。
@@ -107,11 +106,13 @@ namespace RevGameCore
             // 以全零掩码表示没有可用招式。
             return 0;
         }
-        // 空闲或招式走完时可申请任何一招，实际起手仍要检查能量。
+        // 空中继续保留旧招资格，沉踢和挑羽两个新槽只在地面启用。
+        const int groundedOnly = RequestBit(LowKickRequest) | RequestBit(RisingFeatherRequest);
+        const int groundMask = fighter.Y.RawValue() == 0 ? -1 : ~groundedOnly;
+        // 空闲或招式走完进入新连段。地面可独立起手挑羽，沉踢仍只从二段踢派生。
         if (fighter.Action == 0 || fighter.Age >= Config[AttackOffset(fighter.Action) + 3])
         {
-            // 低四位全为 1，表示四个玩家输入槽都可申请。
-            return 15;
+            return GroundedNeutralOptions & groundMask;
         }
         // 找到当前招式的连招规则。
         const int chain = ChainOffset(fighter.Action);
@@ -121,17 +122,22 @@ namespace RevGameCore
             // 窗口未到，保留旧动作继续推进。
             return 0;
         }
-        // 从规则允许的槽里扣掉本连段已用技能，避免技能循环取消。
-        const int32_t options = Config[chain + 3] & ~fighter.UsedSkills;
-        // 配置只允许一、二段设普攻槽。空挥时保留这一位，命中计数仍由伤害阶段推进。
-        constexpr int32_t jabSlot = 1 << 0;
-        // 命中后启用剩余允许项，空挥只留普攻接续。
-        return fighter.Landed ? options : options & jabSlot;
+        // 鸦袭位已用时也屏蔽挑羽。已用状态只保留原技能组，不保存挑羽请求位。
+        int usedOptions = fighter.UsedSkills;
+        if ((usedOptions & RequestBit(RavenRequest)) != 0)
+        {
+            usedOptions |= RequestBit(RisingFeatherRequest);
+        }
+        const int options = Config[chain + 3] & ~usedOptions & groundMask;
+        // 空挥后只留已配置的普攻接续，两个新分支都必须由真命中开启取消。
+        return fighter.Landed ? options : options & RequestBit(JabRequest);
     }
 
     // 只处理单个座位的意图与时钟。两席使用同一规则，伤害统一延后结算。
     void DuelWorld::MoveAndStart(Fighter& fighter, int32_t input)
     {
+        // 地面资格来自上一帧确认结果。保留原有先推进位移、再处理旧招式的时序。
+        const bool wasGrounded = fighter.Y.RawValue() == 0;
         // 跳跃用定步长整数积分。空中也推进重力，攻击硬直不会让角色悬停。
         // 用定点零作为地面高度和落地速度。
         const FixedPoint ground;
@@ -160,19 +166,32 @@ namespace RevGameCore
 
         // 先用上帧状态判断取消资格，再推进动作年龄。相同输入只在一个封口帧执行一次。
         // 从输入字取出招式槽，方向和跳跃位留给各自逻辑。
-        const int requested = ActionInput(input);
+        int requested = ActionInput(input);
+        // 同一封帧字带跳跃时也只压掉两个地面新招，不能拒绝整个连续帧。
+        if (requested >= LowKickRequest && (!wasGrounded || (input & JumpInput) != 0))
+        {
+            requested = 0;
+        }
         // 旧招年龄还没到总时长时，要么按许可取消，要么继续推进。
         const bool recovering = fighter.Action != 0 && fighter.Age < Config[AttackOffset(fighter.Action) + 3];
         // 普攻键始终发送同一个槽。接续段由当前动作决定，耗能读取实际要开始的段位。
         int nextAction = requested;
-        // 普攻一、二段尚未结束且再次按普攻时，尝试接续派生动作。
-        if (recovering && requested == 1 && (fighter.Action == 1 || fighter.Action == 5))
+        // 两个新请求先映射到各自的实际动作，不能落到相同编号的普攻派生段。
+        if (requested == LowKickRequest)
         {
-            // 槽 1 接到槽 5（二段），槽 5 接到槽 6（三段）。
-            nextAction = fighter.Action == 1 ? 5 : 6;
+            nextAction = LowKickAction;
+        }
+        else if (requested == RisingFeatherRequest)
+        {
+            nextAction = RisingFeatherAction;
+        }
+        else if (recovering && requested == JabRequest && (fighter.Action == JabRequest || fighter.Action == SecondJabAction))
+        {
+            // 同一个普攻请求可从一、二段各自接到下一段。
+            nextAction = fighter.Action == JabRequest ? SecondJabAction : ThirdJabAction;
         }
         // 玩家槽有许可且能量够支付实际段位，才接纳本次起手。
-        const bool starts = requested != 0 && (ActionOptions(fighter) & (1 << (requested - 1))) != 0 &&
+        const bool starts = requested != 0 && (ActionOptions(fighter) & RequestBit(requested)) != 0 &&
             fighter.Energy >= Config[AttackOffset(nextAction) + 4];
         // 没有合法新招时，继续尚未结束的原招。
         if (recovering && !starts)
@@ -223,12 +242,9 @@ namespace RevGameCore
         {
             // 用实际动作号查扣费，普攻派生段也有自己的配置。
             fighter.Energy -= Config[AttackOffset(action) + 4];
-            // 只记录技能一和技能二已用槽。
-            if (action == 2 || action == 4)
-            {
-                // 在原掩码上置位，保留本连段之前已经使用的技能。
-                fighter.UsedSkills |= 1 << (action - 1);
-            }
+            // 鸦袭和挑羽共享一次连段槽，掠羽继续单独占本来的位。
+            fighter.UsedSkills |= requested == RisingFeatherRequest ? RequestBit(RavenRequest) :
+                RequestBit(requested) & UsedSkillsMask;
         }
     }
 
@@ -408,7 +424,7 @@ namespace RevGameCore
             hash = Fnv1aWord(hash, fighter.Landed ? 1u : 0u);
             // 混入本连段里已经使用的技能槽。
             hash = Fnv1aWord(hash, static_cast<uint32_t>(fighter.UsedSkills));
-            // 连击最多六次，占低八位；鸦印放在高位，未施印时沿用原始对账字。
+            // 连击占低八位，鸦印从第八位起，二者沿用原对账字的位宽。
             const uint32_t comboAndMark = static_cast<uint32_t>(fighter.ComboHits) |
                 (static_cast<uint32_t>(fighter.Mark) << 8);
             hash = Fnv1aWord(hash, comboAndMark);

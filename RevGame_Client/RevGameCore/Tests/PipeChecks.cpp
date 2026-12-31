@@ -168,8 +168,14 @@ void CheckCheckpoint(const StartWords& settings)
     Check(GameCore_RestoreCheckpoint(target, initial.data(), int(initial.size()), first.data(), int(first.size())) == 1);
     // 输出基线的第一字应是 0。
     Check(ReadWord(first.data()) == 0);
-    // 开局指纹锁定 300 生命、双席距离配置、高位非零的种子和负坐标。
-    Check(ReadWord(first.data() + 64) == 0x06985823u);
+    // v11 开局指纹锁定 92 个规则字、高位非零的种子和两席初始状态。
+    Check(ReadWord(first.data() + 64) == 0x1b8cb7aeu);
+    // 生产存档是 schema 4 和 v11。旧 schema 即使补齐长度与校验也不得恢复。
+    Check(initial.size() == 520 && ReadWord(initial.data() + 4) == 4 && ReadWord(initial.data() + 8) == 11);
+    auto oldSchema = initial;
+    WriteWord(oldSchema.data() + 4, 3);
+    Recheck(oldSchema);
+    Check(GameCore_RestoreCheckpoint(target, oldSchema.data(), int(oldSchema.size()), second.data(), int(second.size())) == -1);
 
     // 复制开局字，准备造出一个不同对局。
     auto foreign = settings;
@@ -430,16 +436,16 @@ void CheckUnlimitedDuel(const StartWords& settings)
     GameCore_Destroy(recovered);
 }
 
-// 主动招式的距离用例包括黑白两席、四个可直接输入的招式及命中边界。
-// 在每项主动招式的距离上沿和外侧各打一轮。开招位移计入起始站位，命中仍由真实 FIFO 结算。
+// 黑白分别验证可中立起手的招式距离。开招位移计入站位，命中仍由真实 FIFO 结算。
 void CheckSeatReach(const StartWords& settings)
 {
     // 两名角色的横向范围独立配置，两边都要执行同一组边界条件。
     for (const Seat seat : SeatOrder)
     {
-        // 遍历可从输入编码直发的四个招式，派生段留给独立测试。
-        for (int action = 1; action <= MaxActionInput; ++action)
+        // 沉踢不是中立请求，二、三段也只能从普攻派生。挑羽请求和动作分别解析。
+        for (const int request : {1, 2, 3, 4, RisingFeatherRequest})
         {
+            const int action = request == RisingFeatherRequest ? RisingFeatherAction : request;
             // 取招式基础规则块的位置。
             const int attack = AttackOffset(action);
             // 跳过开局两字头，从对应席位读取横向命中上限。
@@ -479,7 +485,7 @@ void CheckSeatReach(const StartWords& settings)
                 for (int frame = 1; frame <= hitFrame; ++frame)
                 {
                     // 仅在起手帧发招；奇数距离时也让这一席朝远离对手的方向走一个原始单位。
-                    const int intent = frame == startFrame ? (action << 2) | (parity == 0 ? 0 : seat == Black ? 1 : 2) : 0;
+                    const int intent = frame == startFrame ? (request << 2) | (parity == 0 ? 0 : seat == Black ? 1 : 2) : 0;
                     // 生成连续的双席输入帧。
                     const auto packet = Encode(std::array<int32_t, 5>{WireVersion, 2, frame,
                         // 只给测试席位发送意图，对席始终保持空操作。
@@ -495,8 +501,9 @@ void CheckSeatReach(const StartWords& settings)
                     {
                         // 将当前横坐标作为累计位移的起点。
                         launchX = x;
-                        // 验证起手只包含用于修正奇偶的普通位移。
+                        // 验证起手只包含用于修正奇偶的普通位移，且动作号已与请求槽正确区分。
                         Check(std::abs(x) == config[2 + 4] + parity);
+                        Check(ReadSignedWord(frameOutput.data() + (5 + seat * 6) * 4) == action);
                     }
                     // 已起手且招式有前冲时，才检查两个相邻坐标。
                     if (frame > startFrame && lunge > 0)
@@ -685,6 +692,168 @@ void CheckWhiffCombo(const StartWords& settings)
     GameCore_Destroy(restored);
 }
 
+// 用生产 C ABI 封口一帧，读取完整快照，保证原生负例也推进合法输入帧。
+void StepDuel(void* core, int frame, int first, int second, DisplayBytes& output)
+{
+    const auto packet = Encode(std::array<int32_t, 5>{WireVersion, 2, frame, first, second});
+    Check(GameCore_Write(core, packet.data(), int(packet.size())) == 1);
+    Check(GameCore_Read(core, output.data(), int(output.size())) == int(output.size()));
+    Check(ReadSignedWord(output.data()) == frame);
+}
+
+// 单个动作的权威起手帧、封帧请求、执行动作与命中结果。与实际手势识别相互独立。
+struct BranchBeat
+{
+    // 提交一次请求的逻辑帧，后续无重复输入。
+    int start;
+    // 已封帧的请求槽，普攻前缀始终为 1。
+    int request;
+    // 生产快照应出现的动作号。
+    int action;
+    // 预先锁定的接触帧。
+    int hit;
+    // 此帧对对方完整结算的伤害值。
+    int damage;
+};
+
+// 两席逐帧运行同一条招式路线，从新招起手检查点复算完整后缀并并入跨平台回放指纹。
+template <std::size_t Size>
+uint32_t CheckBranch(const StartWords& settings, const std::array<BranchBeat, Size>& route,
+    int branchStart, int endHealth, int endMark, uint32_t fingerprint)
+{
+    // 按所有角色都选鸦鸦处理，把黑席范围换成相同配套值，镜像用例共用开局包。
+    auto config = settings;
+    for (int action = 1; action <= ActionCount; ++action)
+    {
+        config[2 + HitRangeOffset(Black, action)] = config[2 + HitRangeOffset(White, action)];
+    }
+    const auto start = Encode(config);
+    for (const Seat seat : SeatOrder)
+    {
+        auto core = GameCore_Create();
+        auto replay = GameCore_Create();
+        Check(GameCore_Write(core, start.data(), int(start.size())) == 1);
+        Check(GameCore_Write(replay, start.data(), int(start.size())) == 1);
+        DisplayBytes output{}, recovered{};
+        std::size_t next = 0, contact = 0;
+        const Seat target = Opponent(seat);
+        for (int frame = 1; frame <= route.back().hit; ++frame)
+        {
+            // 双席先相向走十帧，停在可命中的距离。路线按固定逻辑帧出招。
+            int black = frame <= 10 ? 2 : 0, white = frame <= 10 ? 1 : 0;
+            const bool casting = next < route.size() && route[next].start == frame;
+            if (casting)
+            {
+                (seat == Black ? black : white) = route[next].request << 2;
+            }
+            StepDuel(core, frame, black, white, output);
+            // 起手是新的实际动作，不能把沉踢槽 5 当二段踢或把挑羽槽 6 当旋踢。
+            if (casting)
+            {
+                Check(ReadSignedWord(output.data() + (5 + seat * 6) * 4) == route[next].action);
+                Check(ReadSignedWord(output.data() + (6 + seat * 6) * 4) == 0);
+                ++next;
+            }
+            // 受击席不出招，攻击席每招仅在指定接触帧结算一次真实命中。
+            const bool lands = contact < route.size() && route[contact].hit == frame;
+            Check(ReadSignedWord(output.data() + (14 + seat) * 4) == (lands ? route[contact].damage : 0));
+            Check(ReadSignedWord(output.data() + (14 + target) * 4) == 0);
+            if (lands)
+            {
+                // 沉踢命中后只能取消到掠羽。挑羽命中时仍须完成一帧才开放鸦宴。
+                if (route[contact].action == LowKickAction || route[contact].action == RisingFeatherAction)
+                {
+                    const int options = route[contact].action == LowKickAction ? RequestBit(SweepRequest) : 0;
+                    Check(ReadSignedWord(output.data() + (19 + seat) * 4) == options);
+                }
+                ++contact;
+                Check(ReadSignedWord(output.data() + (21 + seat) * 4) == int(contact));
+            }
+            if (frame == branchStart)
+            {
+                // 新动作龄为 0、尚未接触时恢复一次。检查从下一帧执行的位移、伤害与能量。
+                Checkpoint branch{};
+                Check(GameCore_SaveCheckpoint(core, branch.data(), int(branch.size())) == int(branch.size()));
+                Check(GameCore_RestoreCheckpoint(replay, branch.data(), int(branch.size()), recovered.data(),
+                    int(recovered.size())) == 1 && output == recovered);
+            }
+            else if (frame > branchStart)
+            {
+                StepDuel(replay, frame, black, white, recovered);
+                Check(output == recovered);
+            }
+            for (uint8_t byte : output)
+            {
+                fingerprint = Fnv1aByte(fingerprint, byte);
+            }
+        }
+        Check(next == route.size() && contact == route.size());
+        Check(ReadSignedWord(output.data() + (3 + target * 6) * 4) == endHealth);
+        Check(ReadSignedWord(output.data() + (25 + target) * 4) == endMark);
+        GameCore_Destroy(core);
+        GameCore_Destroy(replay);
+    }
+    return fingerprint;
+}
+
+// 主动覆盖 v11 的输入边界、旧分段不变及挑羽的地面与能量许可。
+void CheckBranchGates(const StartWords& settings)
+{
+    static_assert(WireVersion == 11 && ConfigWords == 92 && SnapshotWords == 27);
+    static_assert(ValidSeatInput(20) && ValidSeatInput(24) && ValidSeatInput(56));
+    static_assert(!ValidSeatInput(3) && !ValidSeatInput(28) && !ValidSeatInput(63));
+    const auto start = Encode(settings);
+    auto core = GameCore_Create();
+    DisplayBytes output{};
+    Check(GameCore_Write(core, start.data(), int(start.size())) == 1);
+    // 沉踢不能从中立起手。地面初始掩码只增加挑羽请求。
+    StepDuel(core, 1, LowKickRequest << 2, 0, output);
+    Check(ReadWord(output.data() + 5 * 4) == 0 && ReadWord(output.data() + 19 * 4) == GroundedNeutralOptions);
+    // 不移动时前两段都空挥。第二段开了 J 的窗口也不能接沉踢。
+    for (int frame = 2; frame <= 14; ++frame)
+    {
+        const int request = frame == 2 || frame == 6 ? JabRequest : frame == 10 ? LowKickRequest : 0;
+        StepDuel(core, frame, request << 2, 0, output);
+        if (frame == 10)
+        {
+            Check(ReadWord(output.data() + 5 * 4) == SecondJabAction);
+            Check(ReadWord(output.data() + 19 * 4) == RequestBit(JabRequest));
+        }
+    }
+    GameCore_Destroy(core);
+
+    // 分别验证刚够能量的独立起手、同字跳跃抑制以及之后的空中抑制。
+    for (int requestMode = 0; requestMode < 2; ++requestMode)
+    {
+        core = GameCore_Create();
+        Check(GameCore_Write(core, start.data(), int(start.size())) == 1);
+        for (int frame = 1; frame <= 22; ++frame)
+        {
+            const int input = frame < 20 ? 0 : (RisingFeatherRequest << 2) |
+                (frame == 21 && requestMode == 1 ? JumpInput : 0);
+            StepDuel(core, frame, input, 0, output);
+            if (frame == 20)
+            {
+                // 挑羽只按起手前能量判断。该帧恢复到 20，仍不能直接开始。
+                Check(ReadWord(output.data() + 5 * 4) == 0 && ReadWord(output.data() + 4 * 4) == 20);
+            }
+            if (frame >= 21)
+            {
+                const bool jump = requestMode == 1;
+                // 合法整帧即使不能出新招也照常推进，起跳、能量与后续空中状态保持正确。
+                Check(ReadWord(output.data() + 5 * 4) == (jump ? 0 : RisingFeatherAction));
+                Check(ReadWord(output.data() + 4 * 4) == uint32_t(jump ? frame : frame - 20));
+                Check((ReadWord(output.data() + 17 * 4) > 0) == jump);
+                if (jump)
+                {
+                    Check((ReadWord(output.data() + 19 * 4) & RequestBit(RisingFeatherRequest)) == 0);
+                }
+            }
+        }
+        GameCore_Destroy(core);
+    }
+}
+
 // 同帧给两席起跳输入，逐帧对比旧重力和初速。整段轨迹的高度翻倍，落地帧一致。
 void CheckDoubleJumpHeight(const StartWords& settings)
 {
@@ -766,14 +935,16 @@ int main()
     // 结束临时实例，后面使用回放固定规则。
     GameCore_Destroy(configuredWorld);
 
-    // 这组记录对应既有 128 帧回归的配置。协议字数变化时必须一起升级夹具。
+    // 固定 v11 版回归数据，使 128 帧已有路线及两条新路线可在跨平台发布时原样复算。
     constexpr int32_t replayRules[] = {
         // 先保留基础场地规则和前几项招式的固定数值。
         300, 4500, 140, 0, 1700, 100, 1, 12, 50, 9, 1568, 3, 8, 0, 15, 2520, 4, 12, 16, 32, 3360, 7, 20, 55,
         // 中间保留跳跃规则、后半招式与部分连招窗口。
         540, 68, 480, 18, 2016, 5, 14, 20, 10, 1680, 3, 8, 0, 13, 1859, 4, 11, 0, 4, 8, 0, 15, 5, 12, 420, 12,
-        // 末尾保留余下连招参数及白方六招的命中距离。
-        21, 16, 210, 0, 6, 13, 100, 6, 4, 9, 110, 15, 5, 11, 150, 14, 1523, 2856, 3528, 2296, 1635, 1770
+        // 原有字段保留，二段开放沉踢位，三段开放挑羽位。
+        21, 16, 210, 0, 6, 13, 100, 6, 4, 9, 110, 31, 5, 11, 150, 46, 1523, 2856, 3528, 2296, 1635, 1770,
+        // 新招按五个招式字、四个连段字和独立白席距离追加。
+        11, 1350, 3, 10, 0, 4, 9, 60, 8, 1350, 17, 1850, 3, 14, 20, 5, 11, 100, 4, 1850
     };
     // 如果生产配置增删字段，编译时提醒本夹具同步迁移。
     static_assert(sizeof(replayRules) / sizeof(replayRules[0]) == ConfigWords);
@@ -791,12 +962,14 @@ int main()
     settings[ConfigWords + 2] = 42;
     // 指定高 32 位补码位模式，覆盖大于有符号范围的高字。
     settings[ConfigWords + 3] = -123;
-    // 验证两席四个主动招式的距离边界。
+    // 验证两席可中立起手的五招距离边界。
     CheckSeatReach(settings);
     // 验证按普攻从内核接出的二、三段距离边界。
     CheckDerivedSeatReach(settings);
     // 验证空挥可续普攻、不可取消技能，以及该状态可恢复。
     CheckWhiffCombo(settings);
+    // 验证新请求在中立、空挥、跳跃或能量不足时按权威资格处理。
+    CheckBranchGates(settings);
     // 验证新版跳跃走势翻倍并与基准在同一帧落地。
     CheckDoubleJumpHeight(settings);
     // 验证保存、恢复、帧游标和重播一致性。
@@ -821,7 +994,12 @@ int main()
     invalid = Encode(invalidSettings);
     // 即使当前协议号正确，步长不匹配仍必须拒绝。
     Check(GameCore_Write(first, invalid.data(), int(invalid.size())) == -1);
-    // 两次错误后，第一个实例依然能够正常接纳合法开局。
+    // 错误相邻边使用位宽内的沉踢槽，开局仍须拒绝连招图越权。
+    invalidSettings = settings;
+    invalidSettings[2 + ChainOffset(1) + 3] |= RequestBit(LowKickRequest);
+    invalid = Encode(invalidSettings);
+    Check(GameCore_Write(first, invalid.data(), int(invalid.size())) == -1);
+    // 开局的所有负例都不占用实例，第一个实例依然可以接纳合法配置。
     Check(GameCore_Write(first, config.data(), int(config.size())) == 1);
     // 第二个实例以完全相同的规则和种子开局。
     Check(GameCore_Write(second, config.data(), int(config.size())) == 1);
@@ -873,7 +1051,7 @@ int main()
             // 高度的低两字节至少有一个非零，说明首帧已经离地。
             Check(left[68] != 0 || left[69] != 0);
             // 额外覆盖第一帧黑方起跳后的高度和隐藏垂直速度。
-            Check(ReadWord(left.data() + 64) == 0x63ada13fu);
+            Check(ReadWord(left.data() + 64) == 0x129d2f4au);
         }
     }
     // 消费队列后重发原封不动的第 129 帧，确认背压未占用编号。
@@ -943,6 +1121,17 @@ int main()
     GameCore_Destroy(duel);
     // 释放异种子镜像实例。
     GameCore_Destroy(mirror);
+    // 两条固定新路线均跑黑白镜像，每帧完整快照进入原有跨平台回放指纹。
+    const std::array<BranchBeat, 6> lowKick{{
+        {65, 1, 1, 68, 9}, {69, 1, 5, 72, 10}, {73, 5, 7, 76, 11},
+        {77, 4, 4, 82, 18}, {83, 2, 2, 87, 15}, {88, 3, 3, 95, 32}
+    }};
+    const std::array<BranchBeat, 5> risingFeather{{
+        {65, 1, 1, 68, 9}, {69, 1, 5, 72, 10}, {73, 1, 6, 77, 13},
+        {78, 6, 8, 81, 17}, {83, 3, 3, 90, 32}
+    }};
+    replayFingerprint = CheckBranch(settings, lowKick, 73, 205, 52, replayFingerprint);
+    replayFingerprint = CheckBranch(settings, risingFeather, 78, 219, 0, replayFingerprint);
     // 输出整个回放的 32 位指纹，供发布流水线对比不同平台。
     std::printf("RevGameCore replay fingerprint: %08x\n", static_cast<unsigned int>(replayFingerprint));
     // 输出全部原生检查通过的可读标记。

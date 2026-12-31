@@ -71,6 +71,18 @@ namespace RevGame.Pvp
             return false;
         }
 
+        /// <summary>原二段踢被打断、错过取消资格或已经换招后，消费失效的沉踢并让后续输入继续。</summary>
+        internal bool TryDiscardInterrupted(DuelSnapshot snapshot, bool black, out DuelResolvedPress press)
+        {
+            if (Count > 0 && !PvpService.DuelPressContextIsCurrent(snapshot, black, _entries[_head].Press))
+            {
+                press = Pop();
+                return true;
+            }
+            press = default;
+            return false;
+        }
+
         /// <summary>受击或离场丢弃未锁存的请求，当前帧的稳定意图归服务持有。</summary>
         internal void Clear()
         {

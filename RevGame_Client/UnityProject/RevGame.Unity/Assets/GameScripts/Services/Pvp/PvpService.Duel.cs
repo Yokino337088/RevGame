@@ -439,47 +439,7 @@ namespace RevGame.Pvp
         /// <summary>更新移动电平，并兼容直接提供线路攻击槽的调用者。权威推进时才执行。</summary>
         public void SetDuelInput(int direction, int action, bool jump = false)
         {
-            if (DuelUsesTechnique)
-            {
-                SetTechniqueDuelInput(DuelSnapshot, direction, action, jump);
-                return;
-            }
-            if (Mode != PvpConnectionMode.Local && !Connected)
-            {
-                if (Mode != PvpConnectionMode.Server || !CanResumeDuel)
-                {
-                    ClearDuelUnsealedInput();
-                }
-                return;
-            }
-            _duelDirection = direction < 0 ? 1 : direction > 0 ? 2 : 0;
-            DuelSnapshot snapshot = DuelSnapshot;
-            if (!DuelBothReady || snapshot.Result != 0)
-            {
-                return;
-            }
-            if (Mode != PvpConnectionMode.Local)
-            {
-                int buttons = (jump ? DuelCorePipe.Jump : 0) |
-                    (action >= 1 && action <= DuelCorePipe.MaxActionInput ? action << 2 : 0);
-                if (buttons != 0)
-                {
-                    EnqueueButton(buttons);
-                }
-                return;
-            }
-            if (jump)
-            {
-                BufferLocalDuelJump(snapshot);
-            }
-            if (action >= 1 && action <= DuelCorePipe.MaxActionInput)
-            {
-                _duelQueuedAction = action;
-                _duelActionLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, false);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-                DuelAttackExpiredAtFrameForCheck = 0;
-#endif
-            }
+            SetResolvedDuelInput(DuelSnapshot, direction, action, jump);
         }
 
         /// <summary>经典和技巧共用本机跳跃的落地缓冲。触点可早于原生允许起跳的时刻。</summary>
@@ -515,17 +475,14 @@ namespace RevGame.Pvp
             DuelInputs.ClearButtons();
             _duelDirection = 0;
             _duelQueuedAction = 0;
+            _duelClassicOriginFrame = 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _duelClassicPress = default;
+#endif
             _duelQueuedJump = false;
             _duelActionLastFrame = 0;
             _duelJumpLastFrame = 0;
-            if (DuelUsesTechnique)
-            {
-                _duelPrediction?.PauseMotion();
-            }
-            else
-            {
-                _duelPrediction?.Suspend();
-            }
+            _duelPrediction?.PauseMotion();
         }
 
         // 由场景在绘制前读取预测运动。失去有效锚点时返回 false，画面直接退回权威播放。
@@ -568,39 +525,38 @@ namespace RevGame.Pvp
             }
         }
 
-        // 触控回调立即保留点按，方向仍由 Update 采样，避免同一画面多次按下互相覆盖。
-        internal void QueueNetworkPress(int action)
-        {
-            if (Mode != PvpConnectionMode.Local && Connected && DuelBothReady && DuelSnapshot.Result == 0 &&
-                action >= 0 && action <= DuelCorePipe.MaxActionInput)
-            {
-                EnqueueButton(action == 0 ? DuelCorePipe.Jump : action << 2);
-            }
-        }
-
-        // 下一帧若会结束恢复期，就允许带上缓存的攻击意图。是否成功出招仍由原生内核决定。
-        private int TakeDuelAction(int nextFrame)
+        /// <summary>经典单槽等待原生选项。沉踢的二段踢上下文失效时立即丢弃，不转成普通攻击。</summary>
+        private int TakeDuelAction(DuelSnapshot snapshot, int nextFrame)
         {
             if (_duelQueuedAction == 0)
             {
                 return 0;
             }
-            if (nextFrame > _duelActionLastFrame)
+            bool black = MySide == GoSide.Black;
+            bool contextLost = _duelQueuedAction == DuelCorePipe.SinkKickRequest &&
+                (_duelClassicOriginFrame != DuelSecondKickStart(snapshot, black) ||
+                    !snapshot.CanKeepPendingAction(black, DuelCorePipe.SinkKickRequest));
+            if (contextLost || nextFrame > _duelActionLastFrame)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 DuelAttackExpiredAtFrameForCheck = nextFrame;
+                RecordDuelCommand(new DuelCommandRecord { Stage = DuelCommandStage.Expired, Press = _duelClassicPress, Frame = nextFrame });
+                _duelClassicPress = default;
 #endif
-                _duelQueuedAction = 0;
+                _duelQueuedAction = _duelClassicOriginFrame = 0;
                 return 0;
             }
-            DuelSnapshot snapshot = DuelSnapshot;
-            bool black = MySide == GoSide.Black;
             if (!snapshot.CanTakeAction(black, _duelQueuedAction))
             {
                 return 0;
             }
             int queued = _duelQueuedAction;
-            _duelQueuedAction = 0;
+            _duelQueuedAction = _duelClassicOriginFrame = 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            _duelLockedCommand = _duelClassicPress;
+            _duelClassicPress = default;
+            RecordDuelCommand(new DuelCommandRecord { Stage = DuelCommandStage.Locked, Press = _duelLockedCommand, Frame = nextFrame });
+#endif
             return queued;
         }
 
@@ -989,7 +945,7 @@ namespace RevGame.Pvp
             {
                 _duelPrediction?.RecordSent(request.inputFrame, input);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-                if (DuelUsesTechnique && (input & ~3) != 0)
+                if (DuelTracesCommands && (input & ~3) != 0)
                 {
                     RecordDuelCommand(new DuelCommandRecord { Stage = DuelCommandStage.Committed, Frame = DuelSnapshot.Frame,
                         Input = input, InputSequence = request.inputFrame });
@@ -1246,10 +1202,7 @@ namespace RevGame.Pvp
             {
                 _executedActions++;
             }
-            if (DuelUsesTechnique)
-            {
-                ObserveDuelCommandFrame(before, after, local & DuelCorePipe.InputMask);
-            }
+            ObserveDuelCommandFrame(before, after, local & DuelCorePipe.InputMask);
             DuelDisplay.Record(after, _duelPacing.JitterMs);
             DuelPreviousSnapshot = before;
             RecordDuelHashSample(before);
@@ -1482,7 +1435,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>开发态直达本机选角。可在新棋盘建好后为本次人机局选择技巧。</summary>
-        internal bool OpenComputerDuelSelection(bool technique = false)
+        internal bool OpenComputerDuelSelection(bool? technique = null)
         {
             // 禁止替换联机房间或正在准备的决斗，允许从旧指令遗留的双人棋盘恢复。
             if (_leaving || Mode != PvpConnectionMode.Local || Core == null || DuelId.Length != 0)
@@ -1490,7 +1443,7 @@ namespace RevGame.Pvp
                 return false;
             }
             StartComputer();
-            if (technique && !TryArmDuelTechnique())
+            if (technique.HasValue && !TryArmDuelTechnique(technique.Value))
             {
                 return false;
             }

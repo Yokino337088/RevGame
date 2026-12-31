@@ -3,22 +3,25 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 
-def build(editor: Path, output: Path) -> None:
-    """先验证同一静态库能在 Node 运行，再原子替换 Unity 使用的归档。"""
+def build(editor: Path, output: Path, fingerprint_file: Path | None = None) -> None:
+    """用给定 Unity 的工具同时构建和测试归档，按需向流水线输出回放指纹。"""
     # 从此脚本的位置找到原生源码，命令可从任意目录启动。
     core = Path(__file__).resolve().parent
     # 工具版本跟随目标 Unity 安装，确保归档能被同一版 WebGL Player 链接。
     toolchain = editor.resolve().parent / "Data/PlaybackEngines/WebGLSupport/BuildTools/Emscripten"
-    # 选用 Unity 自带的 Python 解释器来启动 Emscripten 脚本。
-    python = toolchain / "python/python.exe"
+    # Windows 使用 Unity 的 Python。Linux 编辑器可能随包提供 Python，否则沿用本进程的解释器。
+    bundled_python = toolchain / ("python/python.exe" if os.name == "nt" else "python/bin/python3")
+    python = bundled_python if bundled_python.is_file() else Path(sys.executable)
     # Emscripten 子目录提供 C++ 编译与静态归档入口。
     emscripten = toolchain / "emscripten"
     # Unity 配套的 Node 用于执行构建出的 wasm32 测试。
-    node = toolchain / "node/node.exe"
+    node = toolchain / ("node/node.exe" if os.name == "nt" else "node/node")
     # 由这份配置记录工具链内部依赖的位置。
     config = toolchain / ".emscripten"
     # 在产生任何输出前一次检查所有需要的文件。
@@ -27,6 +30,10 @@ def build(editor: Path, output: Path) -> None:
         if not tool.is_file():
             # 报错中保留缺失文件的具体路径，方便定位安装组件。
             raise FileNotFoundError(f"Unity WebGL 工具链缺少 {tool}")
+    # Unity 2022.3.15f1 使用 3.1.8 系列。归档采用该编辑器自身的 LLVM，保持 Player 链接契约。
+    version = (emscripten / "emscripten-version.txt").read_text(encoding="utf-8").strip().strip('"')
+    if not re.fullmatch(r"3\.1\.8(?:[-+.].*)?", version):
+        raise ValueError(f"当前决斗 WebGL 归档要求 Unity 配套的 Emscripten 3.1.8，实际为 {version}")
 
     # 子进程继承 Unity 配套工具配置。中文路径下用 UTF-8 读取 LLVM 输出。
     environment = {**os.environ, "EM_CONFIG": str(config), "PYTHONUTF8": "1"}
@@ -63,7 +70,12 @@ def build(editor: Path, output: Path) -> None:
                         "-s", "ENVIRONMENT=node", "-s", "SINGLE_FILE=1", "-o", str(probe)],
                        check=True, env=environment)
         # 先执行回归入口；进程异常退出即停止，目标原有归档不会被替换。
-        subprocess.run([str(node), str(probe)], check=True, env=environment)
+        run = subprocess.run([str(node), str(probe)], check=True, env=environment, capture_output=True,
+                             text=True, encoding="utf-8")
+        print(run.stdout, end="")
+        match = re.search(r"^RevGameCore replay fingerprint: ([0-9a-f]{8})$", run.stdout, re.MULTILINE)
+        if not match:
+            raise ValueError("WebGL 回归未输出原生回放指纹")
 
         # 检查通过后在目标文件系统原子发布，Unity 不会读到半个 .a。
         # 暂存建在最终输出同一文件系统，保证后续 replace 不跨盘。
@@ -74,6 +86,9 @@ def build(editor: Path, output: Path) -> None:
             ready.write_bytes(archive.read_bytes())
             # 暂存复制完成后原子替换目标文件，返回时 Unity 可见的是完整归档。
             ready.replace(output)
+        if fingerprint_file is not None:
+            # 文件仅供候选归档对账，内容来自实际执行的 wasm32 测试。
+            fingerprint_file.write_text(match[1] + "\n", encoding="utf-8", newline="\n")
     # 只在链接、测试和发布都成功之后报告最终输出路径。
     print(f"WebGL 决斗归档已构建并通过测试：{output}")
 
@@ -83,13 +98,15 @@ def main() -> None:
     # 命令帮助文字沿用模块开头的用途说明。
     parser = argparse.ArgumentParser(description=__doc__)
     # 要求指定实际的 Unity.exe，据此寻找同版本的 WebGL 支持。
-    parser.add_argument("--unity", type=Path, required=True, help="目标 Unity Editor 的 Unity.exe")
+    parser.add_argument("--unity", type=Path, required=True, help="目标 Unity Editor 的程序路径")
     # 归档输出必须由调用方明确指定。
     parser.add_argument("--output", type=Path, required=True, help="生成的 libRevGameCore.a 路径")
+    # Linux 流水线用此输出和同一提交的 Windows/Linux 原生算例核对。
+    parser.add_argument("--fingerprint", type=Path, help="写入 wasm32 实际回放指纹的文件")
     # 校验命令行中这两个必需参数是否给齐。
     arguments = parser.parse_args()
     # 解析成功才将路径交给实际构建流程。
-    build(arguments.unity, arguments.output)
+    build(arguments.unity, arguments.output, arguments.fingerprint)
 
 
 # 作为脚本执行才构建；作为模块导入时只定义入口。

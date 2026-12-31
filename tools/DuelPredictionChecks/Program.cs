@@ -38,6 +38,8 @@ internal static class Program
         CheckJournalOverflow();
         CheckComboBranches();
         CheckCommandComboFrames();
+        CheckBranchMailbox();
+        CheckDuelVersionBoundary();
         CheckRavenMark();
         CheckComputerCombo();
         CheckLocalCadence();
@@ -943,81 +945,230 @@ internal static class Program
         Console.WriteLine("DUEL_COMBO_PASS threeNormals, bothSkillOrders, ultimate, hitStun, threeWhiffs, checkpoint");
     }
 
-    /// <summary>固定 v10 的两条六连、席位镜像、逐帧回放和五处检查点。只通过受支持的封帧字提交。</summary>
+    /// <summary>用 v11 核心跑两条旧六连和两条新派生，逐帧校对双席镜像、录像与检查点。</summary>
     private static void CheckCommandComboFrames()
     {
-        Check(DuelConfig.CoreProtocol == 10 && !DuelCorePipe.ValidInput(20) && !DuelCorePipe.ValidInput(24) &&
-            !DuelCorePipe.ValidInput(DuelInputStream.Skip) && !DuelCorePipe.ValidInput(3),
-            "v10 仍拒绝新请求、跳过标记和冲突方向");
-        var checkpoints = new[] { 77, 82, 83, 88, 89 };
-        foreach (bool reverse in new[] { false, true })
+        Check(DuelConfig.CoreProtocol == 11 && DuelCorePipe.ValidInput(20) && DuelCorePipe.ValidInput(24) &&
+            DuelCorePipe.ValidInput(20 | DuelCorePipe.Jump) && DuelCorePipe.ValidInput(24 | DuelCorePipe.Jump) &&
+            !DuelCorePipe.ValidInput(28) && !DuelCorePipe.ValidInput(DuelInputStream.Skip) && !DuelCorePipe.ValidInput(3),
+            "v11 六位字新增 5/6，请求 7、传输跳过标记和冲突方向仍非法");
+        (string Id, int[] Starts, int[] Slots, int[] Actions, int[] Hits, int[] Damage, int Health, int Mark)[] routes =
         {
-            int[] starts = { 65, 69, 73, 78, reverse ? 84 : 83, 89 };
-            int[] words = { 4, 4, 4, reverse ? 16 : 8, reverse ? 8 : 16, 12 };
-            int[] actions = { 1, 5, 6, reverse ? 4 : 2, reverse ? 2 : 4, 3 };
-            int[] hits = { 68, 72, 77, reverse ? 83 : 82, 88, 96 };
-            int[] damage = { 9, 10, 13, reverse ? 18 : 15, reverse ? 15 : 28, 32 };
-            foreach (bool black in new[] { true, false })
+            (Id: "G01", Starts: new[] { 65, 69, 73, 78, 83, 89 }, Slots: new[] { 1, 1, 1, 2, 4, 3 },
+                Actions: new[] { 1, 5, 6, 2, 4, 3 }, Hits: new[] { 68, 72, 77, 82, 88, 96 },
+                Damage: new[] { 9, 10, 13, 15, 28, 32 }, Health: 193, Mark: 0),
+            (Id: "G02", Starts: new[] { 65, 69, 73, 78, 84, 89 }, Slots: new[] { 1, 1, 1, 4, 2, 3 },
+                Actions: new[] { 1, 5, 6, 4, 2, 3 }, Hits: new[] { 68, 72, 77, 83, 88, 96 },
+                Damage: new[] { 9, 10, 13, 18, 15, 32 }, Health: 203, Mark: 52),
+            (Id: "G03", Starts: new[] { 65, 69, 73, 77, 83, 88 }, Slots: new[] { 1, 1, 5, 4, 2, 3 },
+                Actions: new[] { 1, 5, 7, 4, 2, 3 }, Hits: new[] { 68, 72, 76, 82, 87, 95 },
+                Damage: new[] { 9, 10, 11, 18, 15, 32 }, Health: 205, Mark: 52),
+            (Id: "G04", Starts: new[] { 65, 69, 73, 78, 83 }, Slots: new[] { 1, 1, 1, 6, 3 },
+                Actions: new[] { 1, 5, 6, 8, 3 }, Hits: new[] { 68, 72, 77, 81, 90 },
+                Damage: new[] { 9, 10, 13, 17, 32 }, Health: 219, Mark: 0)
+        };
+        foreach (var route in routes)
+        {
+            CheckCommandComboRoute(route.Id + "-black", true, route.Starts, route.Slots, route.Actions, route.Hits,
+                route.Damage, route.Health, route.Mark);
+            CheckCommandComboRoute(route.Id + "-white", false, route.Starts, route.Slots, route.Actions, route.Hits,
+                route.Damage, route.Health, route.Mark);
+        }
+        Console.WriteLine("DUEL_COMMAND_V11_PASS G01-G04, both seats, exact hits, replay, five checkpoints");
+    }
+
+    /// <summary>逐步写合法输入。取消和防守方真实硬直均由核心确认，前一击命中只用于核算下一击间隔。</summary>
+    private static void CheckCommandComboRoute(string id, bool black, int[] starts, int[] slots, int[] actions,
+        int[] hits, int[] damage, int expectedHealth, int expectedMark)
+    {
+        using var core = new DuelCorePipe(id);
+        var checkpoints = new[] { 77, 82, 83, 88, 89 };
+        var log = new DuelReplayFrame[hits[^1]];
+        var saved = new byte[checkpoints.Length][];
+        int start = 0;
+        int hit = 0;
+        int nextCheckpoint = 0;
+        int previousHit = 0;
+        int previousStun = 0;
+        for (int frame = 1; frame <= log.Length; frame++)
+        {
+            bool starting = start < starts.Length && frame == starts[start];
+            int packed = frame <= 10 ? 2 | (1 << DuelCorePipe.InputBits) : 0;
+            if (starting)
             {
-                string id = $"duel-v10-command-{reverse}-{black}";
-                using var core = new DuelCorePipe(id);
-                var log = new DuelReplayFrame[96];
-                var saved = new byte[checkpoints.Length][];
-                int start = 0, hit = 0, nextCheckpoint = 0;
-                int previousHit = 0, previousStun = 0;
-                for (int frame = 1; frame <= log.Length; frame++)
-                {
-                    int packed = frame <= 10 ? 2 | (1 << DuelCorePipe.InputBits) : 0;
-                    if (start < starts.Length && frame == starts[start])
-                    {
-                        packed = words[start] << (black ? 0 : DuelCorePipe.InputBits);
-                    }
-                    core.Append(frame, packed);
-                    DuelSnapshot snapshot = core.Snapshot;
-                    log[frame - 1] = new DuelReplayFrame(packed, snapshot);
-                    int action = black ? snapshot.FirstAction : snapshot.SecondAction;
-                    if (start < starts.Length && frame == starts[start])
-                    {
-                        Check(action == actions[start] && (black ? snapshot.FirstAge : snapshot.SecondAge) == 0,
-                            $"{id} 第 {frame} 帧由请求字进入预期动作");
-                        start++;
-                    }
-                    int impact = black ? snapshot.FirstHit : snapshot.SecondHit;
-                    if (hit < hits.Length && frame == hits[hit])
-                    {
-                        Check(action == actions[hit] && impact == damage[hit], $"{id} 第 {frame} 帧的命中与伤害");
-                        Check(hit == 0 || frame <= previousHit + previousStun, $"{id} 下次命中仍在对手真实硬直内");
-                        previousHit = frame;
-                        previousStun = black ? snapshot.SecondStun : snapshot.FirstStun;
-                        hit++;
-                    }
-                    else
-                    {
-                        Check(impact == 0, $"{id} 无额外命中");
-                    }
-                    if (nextCheckpoint < checkpoints.Length && frame == checkpoints[nextCheckpoint])
-                    {
-                        saved[nextCheckpoint++] = core.SaveCheckpoint();
-                    }
-                }
-                DuelSnapshot end = core.Snapshot;
-                Check(start == 6 && hit == 6 && (black ? end.FirstCombo : end.SecondCombo) == 6 &&
-                    (black ? end.SecondHealth : end.FirstHealth) == (reverse ? 203 : 193) &&
-                    (black ? end.SecondMark : end.FirstMark) == (reverse ? 52 : 0), $"{id} 六连终帧");
-                var replay = DuelReplay.Deserialize(new DuelReplay(id, log, DuelRole.Yaya, DuelRole.Yaya).Serialize());
-                using var restored = new DuelCorePipe(id);
-                replay.ReplayInto(restored);
-                Check(restored.Snapshot.Hash == end.Hash, $"{id} 正常录像重演一致");
-                for (int i = 0; i < saved.Length; i++)
-                {
-                    Check(restored.TryRestoreCheckpoint(saved[i]) && restored.Snapshot.Frame == checkpoints[i],
-                        $"{id} 从第 {checkpoints[i]} 帧恢复");
-                    replay.ReplayInto(restored);
-                    Check(restored.Snapshot.Hash == end.Hash, $"{id} 恢复后逐帧指纹和两席命中一致");
-                }
+                packed = slots[start] << (2 + (black ? 0 : DuelCorePipe.InputBits));
+            }
+            core.Append(frame, packed);
+            DuelSnapshot snapshot = core.Snapshot;
+            log[frame - 1] = new DuelReplayFrame(packed, snapshot);
+            int action = black ? snapshot.FirstAction : snapshot.SecondAction;
+            if (starting)
+            {
+                Check(action == actions[start] && (black ? snapshot.FirstAge : snapshot.SecondAge) == 0,
+                    $"{id} 第 {frame} 帧由请求字进入预期动作");
+                start++;
+            }
+            int impact = black ? snapshot.FirstHit : snapshot.SecondHit;
+            if (hit < hits.Length && frame == hits[hit])
+            {
+                Check(action == actions[hit] && impact == damage[hit], $"{id} 第 {frame} 帧的命中与伤害");
+                Check(hit == 0 || frame <= previousHit + previousStun, $"{id} 下次命中仍在对手真实硬直内");
+                previousHit = frame;
+                previousStun = black ? snapshot.SecondStun : snapshot.FirstStun;
+                hit++;
+            }
+            else
+            {
+                Check(impact == 0, $"{id} 无额外命中");
+            }
+            if (nextCheckpoint < checkpoints.Length && frame == checkpoints[nextCheckpoint])
+            {
+                saved[nextCheckpoint++] = core.SaveCheckpoint();
             }
         }
-        Console.WriteLine("DUEL_COMMAND_V10_PASS G01, G02, both seats, exact hits, replay, five checkpoints");
+        DuelSnapshot end = core.Snapshot;
+        Check(start == starts.Length && hit == hits.Length && (black ? end.FirstCombo : end.SecondCombo) == hits.Length &&
+            (black ? end.SecondHealth : end.FirstHealth) == expectedHealth &&
+            (black ? end.SecondMark : end.FirstMark) == expectedMark, $"{id} 终帧伤害和印记");
+        var replay = DuelReplay.Deserialize(new DuelReplay(id, log, DuelRole.Yaya, DuelRole.Yaya).Serialize());
+        using var restored = new DuelCorePipe(id);
+        replay.ReplayInto(restored);
+        Check(restored.Snapshot.Hash == end.Hash, $"{id} 正常录像重演一致");
+        for (int i = 0; i < saved.Length; i++)
+        {
+            Check(restored.TryRestoreCheckpoint(saved[i]) && restored.Snapshot.Frame == checkpoints[i],
+                $"{id} 从第 {checkpoints[i]} 帧恢复");
+            replay.ReplayInto(restored);
+            Check(restored.Snapshot.Hash == end.Hash, $"{id} 恢复后逐帧指纹和两席命中一致");
+        }
+    }
+
+    /// <summary>用原生实际二段踢的快照验证网络邮箱、早按、悬空或空挥清理、预测与回执。</summary>
+    private static void CheckBranchMailbox()
+    {
+        const int sinkKick = DuelCorePipe.SinkKickRequest << 2;
+        const int risingFeather = DuelCorePipe.RisingFeatherRequest << 2;
+        using (var airborne = new DuelCorePipe("duel-v11-jump"))
+        {
+            airborne.Append(1, sinkKick);
+            Check(airborne.Snapshot.FirstAction == 0 && !airborne.Snapshot.CanTakeAction(true, DuelCorePipe.SinkKickRequest),
+                "中立沉踢可以经过线路但不能起手");
+            airborne.Append(2, risingFeather | DuelCorePipe.Jump);
+            Check(airborne.Snapshot.FirstY > 0 && airborne.Snapshot.FirstAction == 0,
+                "挑羽与跳跃同字时仅执行合法起跳");
+            airborne.Append(3, risingFeather);
+            Check(airborne.Snapshot.FirstAction == 0 &&
+                !airborne.Snapshot.CanTakeAction(true, DuelCorePipe.RisingFeatherRequest), "空中不能启动挑羽");
+        }
+
+        foreach (bool hits in new[] { true, false })
+        {
+            string id = hits ? "duel-v11-mailbox-hit" : "duel-v11-mailbox-whiff";
+            using var authority = new DuelAuthority(id);
+            using var replica = new DuelCorePipe(id);
+            using var prediction = new DuelPrediction(id, black: true);
+            ReadyBoth(authority);
+            var sender = new DuelInputStream();
+            var packet = new DuelRequest { operation = DuelAuthority.Input, fingerprint = DuelAuthority.NetworkFingerprint };
+            var sent = new List<int>();
+            for (int frame = 1; frame <= 73; frame++)
+            {
+                long now = frame * DuelConfig.FrameMs;
+                bool approach = hits && frame <= 10;
+                int buttons = frame == 65 || frame == 69 || (frame == 72 && !hits) ? 4 : frame == 70 ? sinkKick : 0;
+                if (buttons != 0)
+                {
+                    sender.Push(buttons, now - 1);
+                    sent.Add(buttons);
+                }
+                // 带方向戳和重发记录经过真正的有序邮箱。副本按实际六位字重演。
+                packet.afterFrame = replica.Snapshot.Frame;
+                int own = sender.Peek(now - 1) | (approach ? 2 : 0);
+                sender.PrepareLive(packet, own, now - 1);
+                var receipt = authority.Exchange(1, packet, now - 1);
+                Check(receipt.error.Length == 0, "真实权威接纳 v11 按钮与方向戳");
+                if (sender.Commit(packet.inputFrame, own & ~3, now - 1))
+                {
+                    prediction.RecordSent(packet.inputFrame, own & ~3);
+                }
+                if (approach)
+                {
+                    Exchange(authority, 2, DuelAuthority.Input, now - 1, authority.Frame, frame, 1);
+                }
+                authority.AdvanceNetwork(now);
+                DuelReply reply = Exchange(authority, 1, DuelAuthority.Read, now, replica.Snapshot.Frame);
+                Apply(replica, prediction, reply);
+                sender.Confirm(reply.inputAckSequence, now);
+                sender.ObserveReceipt(reply.receivedSequence);
+                Check(replica.Snapshot.Hash == authority.Snapshot.Hash && reply.frames.Length == 1,
+                    "每个实际封口帧和预测锚点同号确认");
+                if (frame is 70 or 71)
+                {
+                    Check(reply.pendingActionSequence == 3 && reply.pendingActionUntil == 73 && prediction.PendingCount == 1,
+                        "沉踢等待真实二段命中，回执保留原始截止帧");
+                }
+                if (frame == 72 && hits)
+                {
+                    Check(replica.Snapshot.FirstHit == 10 && replica.Snapshot.CanTakeAction(true, DuelCorePipe.SinkKickRequest),
+                        "原生二段踢命中后开放沉踢请求");
+                    Check(prediction.TrySample(0, 0, out _) && prediction.PreviewAction == DuelCorePipe.SinkKickAction,
+                        "预测用相同邮箱规则在下一帧启动沉踢");
+                }
+                if (frame == 73)
+                {
+                    Check(reply.pendingActionSequence == 0 && prediction.PendingCount == 0 &&
+                        DuelCorePipe.ReadActionInput(reply.frames[0]) == (hits ? DuelCorePipe.SinkKickRequest : 1) &&
+                        replica.Snapshot.FirstAction == (hits ? DuelCorePipe.SinkKickAction : 6),
+                        "命中直接派生沉踢，空挥清掉队首并接纳下一次普攻");
+                }
+            }
+            Check(sent.Count == (hits ? 3 : 4), "短路线向权威提交的按钮次数正确");
+        }
+        DuelInputMailbox box = default;
+        box.Stage(1, risingFeather | DuelCorePipe.Jump, 3);
+        var ready = new DuelSnapshot { Frame = 3, FirstHealth = 300, FirstOptions = DuelConfig.GroundedNeutralOptions };
+        Check(box.Take(ready, true) == DuelCorePipe.Jump && box.ActionSequence == 0 && box.Take(ready, true) == 0,
+            "跳跃与新招同字在邮箱只消费一次，绝不延后发动");
+    }
+
+    /// <summary>见证 v10 录像保持原格式且命中明确拒绝，旧指纹不能让权威推进请求或留下已接纳序号。</summary>
+    private static void CheckDuelVersionBoundary()
+    {
+        const int previousRules = 472509436;
+        int previousNetwork = previousRules ^ 0x78000000 ^ DuelConfig.PickDurationMs;
+        using var authority = new DuelAuthority("duel-v11-upgrade");
+        ReadyBoth(authority);
+        var denied = authority.Exchange(1, new DuelRequest
+        {
+            operation = DuelAuthority.Input, fingerprint = previousNetwork, inputFrame = 1, input = 24
+        }, 1);
+        Check(denied.error.Length != 0 && authority.Frame == 0, "旧网络指纹无权接管新版本权威");
+        authority.AdvanceNetwork(50);
+        var receipt = Exchange(authority, 1, DuelAuthority.Read, 50);
+        Check(receipt.inputAckSequence == 0 && receipt.frames[0] == 0, "拒绝输入未推进已接管序号");
+
+        byte[] original = authority.CaptureReplay().Serialize();
+        byte[] old = (byte[])original.Clone();
+        // 保留正确的 FNV 摘要，精确验证历史版本头触发的不兼容错误。
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(old.AsSpan(8, 4), 10);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(old.AsSpan(12, 4), previousRules);
+        uint checksum = 2166136261U;
+        for (int i = 0; i < old.Length - 4; i++)
+        {
+            checksum = unchecked((checksum ^ old[i]) * 16777619U);
+        }
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(old.AsSpan(old.Length - 4), checksum);
+        try
+        {
+            DuelReplay.Deserialize(old);
+            throw new InvalidOperationException("旧版录像不应当进入现行核心。");
+        }
+        catch (DuelReplayRulesMismatchException error)
+        {
+            Check(error.Message.Contains("v10", StringComparison.Ordinal) && error.Message.Contains("v11", StringComparison.Ordinal),
+                "完整旧档给出源版本和本机版本");
+        }
+        Check(DuelReplay.Deserialize(original).FrameCount == 1, "相同格式的 v11 录像正常载入");
     }
 
     // 以实战的原生权威和完整输入路径跑到终局，验证机器人出招、终局一致和回放材料。
@@ -1045,7 +1196,8 @@ internal static class Program
             }
         }
         Check(actions.Count > 7 && actions[0] == 1 && actions[1] == 5 && actions[2] == 2 && actions[3] == 3 &&
-            actions.Contains(4), "电脑确认普攻两段、技能一、大招，并在后续连招用到技能二");
+            actions.Contains(4) && actions.Contains(DuelCorePipe.SinkKickAction) && actions.Contains(DuelCorePipe.RisingFeatherAction),
+            "电脑保留前两轮旧连招，后续也经真实授权起手沉踢与挑羽");
         Check(authority.Snapshot.Result == 2 && authority.Snapshot.FirstHealth == 0, "300 生命的人机局仍能正常终局");
         Check(!authority.TrySealLocalFrame(0, 0, (authority.Frame + 1) * DuelConfig.FrameMs, out _), "终局之后停止封帧");
         Console.WriteLine("COMPUTER_DUEL " + authority.Frame + " frames, actions " + string.Join(",", actions));

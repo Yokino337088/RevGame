@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using RevGame.Flow;
 using RevGame.Pvp.Duel;
 using RevGame.Services;
+using RevGame.UI;
 using RevGame.View;
 using Revolution;
 using UnityEngine;
@@ -41,7 +42,7 @@ namespace RevGame.Pvp
             public string profile;
             // 默认 lan，可选 local 验证另一条真实服务提交路径。
             public string mode;
-            // A01 至 A26。
+            // A01 至 A26，或 B01 至 B10。
             public string caseId;
             // 白名单触点路线。
             public string route;
@@ -54,17 +55,17 @@ namespace RevGame.Pvp
         {
             const string profileSchema = "{\"type\":\"object\",\"required\":[\"profile\"],\"properties\":{\"profile\":{\"type\":\"string\",\"enum\":[\"classic\",\"technique\"]},\"mode\":{\"type\":\"string\",\"enum\":[\"lan\",\"local\"],\"default\":\"lan\"}}}";
             const string caseSchema = "{\"type\":\"object\",\"required\":[\"caseId\"],\"properties\":{\"caseId\":{\"type\":\"string\"}}}";
-            const string routeSchema = "{\"type\":\"object\",\"required\":[\"route\"],\"properties\":{\"route\":{\"type\":\"string\",\"enum\":[\"direct\",\"qcf\",\"qcb\",\"double\",\"six\",\"interrupt\"]}}}";
+            const string routeSchema = "{\"type\":\"object\",\"required\":[\"route\"],\"properties\":{\"route\":{\"type\":\"string\",\"enum\":[\"direct\",\"qcf\",\"qcb\",\"double\",\"six\",\"interrupt\",\"sink\",\"rising\",\"rising-long\"]}}}";
             const string traceSchema = "{\"type\":\"object\",\"properties\":{\"count\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":128,\"default\":32}}}";
             RevRuntimeAutomation.Register("pvp.duel-command-arm", "从隔离空闲对战页为一次可见训练局启动所选控制方案",
                 profileSchema, json => ArmDuelCommands(JsonUtility.FromJson<CommandArgs>(json)), owner: Owner);
-            RevRuntimeAutomation.Register("pvp.duel-command-case", "执行 A01 至 A26 的固定方向匹配样本，无业务副作用",
+            RevRuntimeAutomation.Register("pvp.duel-command-case", "执行 A01 至 A26 或 B01 至 B10 的固定方向匹配样本",
                 caseSchema, json => RunDuelCommandVector(JsonUtility.FromJson<CommandArgs>(json)?.caseId), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-command-touch", "用真实白羽摇杆和攻击按键验证指定路线，接单后查询状态",
                 routeSchema, json => StartDuelCommandTouch(JsonUtility.FromJson<CommandArgs>(json)?.route), owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-command-state", "只读本次训练方案、命中、两端同帧和清理状态",
                 Empty, _ => ReadDuelCommandState(), readOnly: true, owner: Owner);
-            RevRuntimeAutomation.Register("pvp.duel-command-trace", "只读当前隔离技巧局的方向、按钮、回执和权威帧",
+            RevRuntimeAutomation.Register("pvp.duel-command-trace", "只读当前隔离训练局的方向、按钮、回执和权威帧",
                 traceSchema, json => ReadDuelCommandTrace(JsonUtility.FromJson<CommandArgs>(json)?.count ?? 0), readOnly: true, owner: Owner);
             RevRuntimeAutomation.Register("pvp.duel-command-cleanup", "取消本次独占的触点和训练夹具，正常房间不会被关闭",
                 Empty, _ =>
@@ -104,9 +105,10 @@ namespace RevGame.Pvp
                 service.StartComputer();
                 if (!service.OpenComputerDuelSelection(technique))
                 {
+                    string failure = string.IsNullOrEmpty(service.DuelError) ? service.Status : service.DuelError;
                     service.LeaveRoom();
                     ClearDuelCommandCheck(stopRoom: false);
-                    return Result(false, "本机训练局未能建立。");
+                    return Result(false, "本机训练局未能建立：" + failure);
                 }
                 _commandLocalId = service.DuelId;
                 if (!service.TrySetDuelComputerAiPaused(true))
@@ -127,7 +129,7 @@ namespace RevGame.Pvp
                     return result;
                 }
                 _commandTestOwnsRoom = true;
-                if (technique && !service.TryArmDuelTechnique())
+                if (!service.TryArmDuelTechnique(technique))
                 {
                     ClearDuelCommandCheck(stopRoom: true);
                     return Result(false, "训练房间已开始，无法改写已冻结的方案。");
@@ -152,15 +154,15 @@ namespace RevGame.Pvp
         /// <summary>从真实训练局接纳单次触点流程。每条路线使用新对局，避免旧动作及印记污染断言。</summary>
         private static object StartDuelCommandTouch(string route)
         {
-            if (route is not ("direct" or "qcf" or "qcb" or "double" or "six" or "interrupt"))
+            if (route is not ("direct" or "qcf" or "qcb" or "double" or "six" or "interrupt" or "sink" or "rising" or "rising-long"))
             {
                 return Result(false, "未登记的决斗触控路线。");
             }
             var view = UnityEngine.Object.FindObjectOfType<PvpDuelView>();
             if (!_commandTestOwnsRoom || _commandStage != "armed" || !Ready(out _) || view == null || view.HudPanel == null ||
                 view.IsReplay || EventSystem.current == null || !OwnsDuelCommandRoom(Service) ||
-                RevAppLifecycle.IsBackground || !Service.DuelBothReady || Service.DuelSnapshot.Result != 0 ||
-                (route != "direct" && !Service.DuelUsesTechnique))
+                PvpDuelView.DuelInputIsBackground || !Service.DuelBothReady || Service.DuelSnapshot.Result != 0 ||
+                ((route is "qcf" or "qcb" or "double" or "six" or "rising-long") && !Service.DuelUsesTechnique))
             {
                 return Result(false, "请等待当前隔离训练局双席就绪，并为该路线启用匹配的控制方案。");
             }
@@ -180,21 +182,34 @@ namespace RevGame.Pvp
             var move = new PointerEventData(EventSystem.current) { pointerId = 1000 + 2 * runId };
             // 每轮使用独立指针号，旧协程的 finally 不会松开下一轮的手指。
             var attack = new PointerEventData(EventSystem.current) { pointerId = move.pointerId + 1 };
-            GameObject actionButton = route == "direct" ? view.HudPanel.Skill.gameObject : view.HudPanel.Jab.gameObject;
+            bool ravenButton = route is "direct" or "rising" or "rising-long";
+            GameObject actionButton = ravenButton ? view.HudPanel.Skill.gameObject : view.HudPanel.Jab.gameObject;
             try
             {
+                // Ready 与过场结束之间，最后一张遮罩或布局仍可能在这一渲染帧拦截射线。
+                await WaitForCommandCheck(service, runId, duelId, () => CanReachCommandStick(stick), "摇杆实际可接收触点");
                 if (service.DuelSnapshot.FirstHealth != DuelConfig.Health || service.DuelSnapshot.SecondHealth != DuelConfig.Health)
                 {
                     throw new InvalidOperationException("请在双方仍满血的独立训练局运行触控路线。");
                 }
                 await PrepareCommandTarget(service, runId, duelId, stick, move);
-                int expectedAction = route == "interrupt" ? 1 : route is "double" or "six" ? 3 : route == "qcb" ? 4 : 2;
+                int expectedAction = route switch
+                {
+                    "interrupt" => 1,
+                    "double" or "six" => 3,
+                    "qcb" => 4,
+                    "sink" => DuelCorePipe.SinkKickAction,
+                    "rising" or "rising-long" => DuelCorePipe.RisingFeatherAction,
+                    _ => 2
+                };
                 int expectedHealth = route switch
                 {
                     "interrupt" => 291,
                     "qcb" => 282,
                     "double" => 268,
                     "six" => 193,
+                    "sink" => 270,
+                    "rising" or "rising-long" => 283,
                     _ => 285
                 };
                 int start = service.DuelSnapshot.Frame;
@@ -205,17 +220,37 @@ namespace RevGame.Pvp
                     "qcb" => "M02",
                     "double" => "M03",
                     "six" => "M01,M02",
+                    "sink" => "B05",
+                    "rising" => "B06Down",
+                    "rising-long" => "B06",
                     _ => "Direct"
                 };
                 if (route == "six")
                 {
                     await RunDuelCommandSix(view, service, runId, duelId, stick, move, attack);
                 }
+                else if (route == "sink")
+                {
+                    // 二段踢已经实际起手时重新下压并提前按 J。头两次命中和沉踢分别由原生确认。
+                    ClickDuelHudButton(actionButton, attack);
+                    await WaitForCommandCheck(service, runId, duelId, () => service.DuelSnapshot.FirstCombo == 1, "低扫命中");
+                    ClickDuelHudButton(actionButton, attack);
+                    await WaitForCommandCheck(service, runId, duelId, () => service.DuelSnapshot.FirstAction == 5, "确认二段踢起手");
+                    await GestureDuelStick(view, service, runId, duelId, stick, move, "2");
+                    ClickDuelHudButton(actionButton, attack);
+                }
                 else
                 {
                     if (route != "direct")
                     {
-                        string path = route == "qcb" ? "214" : route == "double" ? "236236" : "236";
+                        string path = route switch
+                        {
+                            "qcb" => "214",
+                            "double" => "236236",
+                            "rising" => "2",
+                            "rising-long" => "623",
+                            _ => "236"
+                        };
                         await GestureDuelStick(view, service, runId, duelId, stick, move, path,
                             interrupt: route == "interrupt", holdLast: route == "qcf");
                     }
@@ -241,7 +276,7 @@ namespace RevGame.Pvp
                 }
                 ReleaseCommandStick(stick, move);
 
-                int hits = route == "six" ? 6 : 1;
+                int hits = route == "six" ? 6 : route == "sink" ? 3 : 1;
                 DuelSnapshot confirmed = default;
                 await WaitForCommandCheck(service, runId, duelId, () =>
                 {
@@ -255,7 +290,12 @@ namespace RevGame.Pvp
                 }, "确认动作和目标生命");
                 int hitFrame = confirmed.Frame - confirmed.FirstAge + DuelConfig.ActionHitFrame(expectedAction);
                 DuelSnapshot contact = service.DuelDisplay.Get(hitFrame);
-                int expectedDamage = route == "six" || route == "double" ? 32 : DuelConfig.Health - expectedHealth;
+                int expectedDamage = route switch
+                {
+                    "six" or "double" => 32,
+                    "sink" => 11,
+                    _ => DuelConfig.Health - expectedHealth
+                };
                 if (contact.FirstHit != expectedDamage || view.HudPressCountForCheck - hudBefore != hits)
                 {
                     throw new InvalidOperationException("权威接触伤害或真实按钮提交次数不一致。");
@@ -276,7 +316,16 @@ namespace RevGame.Pvp
                         throw new InvalidOperationException("双方同帧指纹、伤害或生命不一致。");
                     }
                 }
-                await WaitForCommandCheck(service, runId, duelId, () => view.Effects.ImpactsForCheck >= hits, "真实画面接触反馈");
+                int actionBit = 1 << (expectedAction - 1);
+                // 动作位与既有特效分类位使用不同编码。末击必须同时通过这两条实际表现证据。
+                int visualBit = expectedAction switch
+                {
+                    2 or 4 => 8,
+                    3 => 16,
+                    _ => actionBit
+                };
+                await WaitForCommandCheck(service, runId, duelId, () => view.Effects.ImpactsForCheck >= hits &&
+                    (view.ContactActionsForCheck & actionBit) != 0 && (view.Effects.ContactMaskForCheck & visualBit) != 0, "真实画面接触反馈");
                 int expectedMark = expectedAction == 2 ? DuelConfig.RavenMarkFrames : 0;
                 if (contact.SecondMark != expectedMark || service.DuelHashMismatchFrame != 0)
                 {
@@ -286,8 +335,9 @@ namespace RevGame.Pvp
                 CommandObserved["expected"] = expectedRules;
                 CommandObserved["actual"] = actualRules;
                 CommandObserved["action"] = expectedAction;
-                CommandObserved["slot"] = expectedAction;
-                CommandObserved["rawButton"] = route is "direct" or "six" ? route == "direct" ? "Raven" : "Feast" : "Jab";
+                CommandObserved["slot"] = expectedAction == DuelCorePipe.SinkKickAction ? DuelCorePipe.SinkKickRequest :
+                    expectedAction == DuelCorePipe.RisingFeatherAction ? DuelCorePipe.RisingFeatherRequest : expectedAction;
+                CommandObserved["rawButton"] = route == "six" ? "Feast" : ravenButton ? "Raven" : "Jab";
                 CommandObserved["frame"] = hitFrame;
                 CommandObserved["hit"] = contact.FirstHit;
                 CommandObserved["hash"] = contact.Hash;
@@ -316,6 +366,25 @@ namespace RevGame.Pvp
                     ExecuteEvents.Execute(actionButton, attack, ExecuteEvents.pointerUpHandler);
                 }
             }
+        }
+
+        /// <summary>仅在隔离触控用例的短等待阶段，从实际 EventSystem 检查左杆出场后能否接收指针。</summary>
+        private static bool CanReachCommandStick(GameObject stick)
+        {
+            if (stick == null || !stick.activeInHierarchy || EventSystem.current == null)
+            {
+                return false;
+            }
+            var rect = (RectTransform)stick.transform;
+            Canvas canvas = stick.GetComponentInParent<Canvas>().rootCanvas;
+            Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            return hits.Count > 0 && (hits[0].gameObject == stick || hits[0].gameObject.transform.IsChildOf(stick.transform));
         }
 
         /// <summary>用真实左杆把目标留在全套路射程内，等待蓄能。前进接近与攻击共用正常输入路径。</summary>
@@ -388,7 +457,7 @@ namespace RevGame.Pvp
         {
             if (!_commandTestOwnsRoom || _commandRunId != runId || _commandStage != "running" ||
                 service.DuelId != id || !service.DuelBothReady || service.DuelError.Length != 0 ||
-                RevAppLifecycle.IsBackground || !OwnsDuelCommandRoom(service) ||
+                PvpDuelView.DuelInputIsBackground || !OwnsDuelCommandRoom(service) ||
                 (service.Mode != PvpConnectionMode.Local && !service.Connected))
             {
                 throw new InvalidOperationException("当前隔离技巧局已结束或取消。");
@@ -421,13 +490,9 @@ namespace RevGame.Pvp
             }
         }
 
-        /// <summary>同时核对提交阶段和匹配次序。经典模式由真实按键次数及权威帧验收。</summary>
+        /// <summary>从隔离局记录核对提交和匹配顺序，经典短指令与技巧均走同一查询。</summary>
         private static string ReadCommandRules(PvpService service, int fromFrame, int expectedPresses)
         {
-            if (!service.DuelUsesTechnique)
-            {
-                return "Direct";
-            }
             int accepted = 0;
             var rules = new List<string>();
             foreach (DuelCommandRecord entry in service.DuelCommandsTrace.Read(DuelCommandTrace.Capacity))
@@ -493,14 +558,16 @@ namespace RevGame.Pvp
         {
             return new Dictionary<string, object>(CommandObserved) { ["stage"] = _commandStage, ["runId"] = _commandRunId,
                 ["profile"] = _commandProfile, ["ruleVersion"] = DuelMotionRecognizer.RuleVersion, ["error"] = _commandError,
-                ["mode"] = _commandMode, ["ownsRoom"] = _commandTestOwnsRoom, ["ready"] = OwnsDuelCommandRoom(Service) && Service.DuelBothReady };
+                ["mode"] = _commandMode, ["ownsRoom"] = _commandTestOwnsRoom,
+                ["ready"] = OwnsDuelCommandRoom(Service) && Service.DuelBothReady && !Flow.IsTransitioning &&
+                    RevUI.Get<DuelLoadingPanel>() == null && RevUI.Get<DuelSelectPanel>() == null };
         }
 
         /// <summary>只给当前隔离训练房间导出诊断，不暴露帐户、全局键盘或位置数据。</summary>
         private static object ReadDuelCommandTrace(int count)
         {
             if (!OwnsDuelCommandRoom(Service) ||
-                !Service.DuelUsesTechnique || count < 0 || count > DuelCommandTrace.Capacity)
+                !Service.DuelTracesCommands || count < 0 || count > DuelCommandTrace.Capacity)
             {
                 return Result(false, "仅当前隔离技巧局可查 1 至 128 项记录。");
             }

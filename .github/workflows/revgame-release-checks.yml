@@ -1,4 +1,4 @@
-# 正式出包复用此流程，核对指定源码提交的 DLL 及规范工作流回执。
+# 正式出包复用此流程，核对指定源码提交的三端原生库及规范工作流回执。
 name: RevGame 正式出包前核对 CI
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
@@ -40,9 +40,13 @@ jobs:
           sparse-checkout: |
             /tools/UnityCI/
             /RevGame_Client/RevGameCore/WindowsBuild.json
+            /RevGame_Client/RevGameCore/ClientBuild.json
             /RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/arm64-v8a/libRevGameCore.so
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/armeabi-v7a/libRevGameCore.so
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/WebGL/libRevGameCore.a
           # 按精确路径执行稀疏检出，包括逐个指定的文件。
           sparse-checkout-cone-mode: false
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
@@ -53,10 +57,9 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
-      # 确认打包所用的 Windows 原生库确实跟当前源码匹配。
-      - name: 确认当前提交已含匹配的 Windows 决斗库
-        # 按本轮使用的提交校验已入库 Windows DLL 和源输入摘要。
-        run: python -B tools/UnityCI/native_windows.py check
+      # 按本轮提交的 ABI、输入指纹、跨端回放和产物摘要校验各平台实际插件。
+      - name: 确认当前提交已含同版决斗原生库
+        run: python -B tools/UnityCI/native_clients.py check
       # 按当前提交的精确 SHA 核对规范及编译判定。
       - name: 核对同一提交的规范及编译或免编译回执
         # 以下变量只供这个步骤及其启动的程序读取。

@@ -14,8 +14,8 @@ public sealed class GoLobbyComponent : Entity
     public readonly Dictionary<string, GoPlayerEntity> Players = new(StringComparer.Ordinal);
     /// <summary>按房间编号保存大厅侧的席位和棋谱，房间释放时移出索引。</summary>
     public readonly Dictionary<string, GoRoomEntity> Rooms = new(StringComparer.Ordinal);
-    // 按场次与完整规则隔离。队列保留入队时间顺序，玩家节点用于常数时间退队。
-    public readonly Dictionary<(string Kind, string Rules), LinkedList<GoPlayerEntity>> Waiting = new();
+    /// <summary>按场次、围棋规则、当前决斗资格分桶。队列按入队顺序保存，旧客户端还能匹配围棋。</summary>
+    public readonly Dictionary<(string Kind, string Rules, bool CurrentDuel), LinkedList<GoPlayerEntity>> Waiting = new();
     // 键是 Battle 根场景 Address，值是本大厅已分配且尚未释放的房间数。
     public readonly Dictionary<long, int> WorkerLoads = new();
     // 同一个 Gate 更新周期内，每个 Battle 收一批来自不同房间的操作。
@@ -53,6 +53,8 @@ public sealed class GoPlayerEntity : Entity
     public long QueuedAt;
     /// <summary>在匹配链表中的节点，退队可直接摘除，避免遍历队列。</summary>
     public LinkedListNode<GoPlayerEntity>? WaitingNode;
+    /// <summary>入队时冻结的决斗池标志。重连变更资格时先离开原池。</summary>
+    public bool QueuedForCurrentDuel;
     /// <summary>当前限流窗口开始时的 UTC Unix 毫秒。</summary>
     public long LastRequestAt;
     /// <summary>当前限流窗口已计入的请求数，进入下一窗口时归零。</summary>

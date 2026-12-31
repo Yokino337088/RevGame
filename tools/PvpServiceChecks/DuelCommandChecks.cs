@@ -19,11 +19,17 @@ internal static class DuelCommandChecks
             Require(DuelCommandVectors.TryRun(id, out string expected, out string actual) && actual == expected,
                 $"{id} 预期 {expected}，实际 {actual}");
         }
+        for (int number = 1; number <= 10; number++)
+        {
+            string id = $"B{number:00}";
+            Require(DuelCommandVectors.TryRun(id, out string expected, out string actual) && actual == expected,
+                $"{id} 预期 {expected}，实际 {actual}");
+        }
         CheckDirections();
         CheckLocalQueue();
         CheckInputStream();
         CheckServiceLatch();
-        Console.WriteLine("DUEL_COMMAND_PASS A01-A26, quantization, device ownership, repeat, queue, v10 transport, local service");
+        Console.WriteLine("DUEL_COMMAND_PASS A01-A26, B01-B10, quantization, device ownership, repeat, queue, v11 transport, local service");
     }
 
     /// <summary>验证真实扇区边界、键盘冲突、事件重投和独立来源不会组成半串。</summary>
@@ -40,14 +46,17 @@ internal static class DuelCommandChecks
         Feed(motion, 20, 3, DuelInputSource.Keyboard);
         Feed(motion, 40, 6, DuelInputSource.Keyboard);
         Require(Press(motion, 50).Slot == DuelRequestSlot.Jab, "两设备的半串不能连接");
+        Feed(motion, 50, 5);
         Feed(motion, 51, 2);
         Feed(motion, 52, 3);
         Feed(opponent, 53, 6);
         Require(Press(opponent, 60).Slot == DuelRequestSlot.Jab, "两席的半串不能连接");
-        Feed(motion, 61, 6);
-        DuelResolvedPress first = Press(motion, 62);
+        // 键盘归中不会夺取仍在进行的触摸方向串，触摸再进入前方才能完成自己的手势。
+        Feed(motion, 61, 5, DuelInputSource.Keyboard);
+        Feed(motion, 62, 6);
+        DuelResolvedPress first = Press(motion, 63);
         Require(first.Slot == DuelRequestSlot.Raven && !motion.ResolvePress(DuelInputSource.Touch, DuelPhysicalButton.Jab,
-            false, first.Sequence, 0, out _) && Press(motion, 62).Slot == DuelRequestSlot.Jab,
+            false, first.Sequence, 0, out _) && Press(motion, 63).Slot == DuelRequestSlot.Jab,
             "重复采集号被拒绝，同毫秒独立按下有效");
 
         Feed(motion, 65, 2);
@@ -123,6 +132,18 @@ internal static class DuelCommandChecks
             !queue.TryTake(new DuelSnapshot { FirstOptions = 1 }, true, out _), "后继资格开也不可越过阻塞队首");
         queue.Clear();
         Require(queue.Count == 0, "队列硬清理");
+
+        // 已解析的沉踢绑定当前二段踢。原动作中断时丢弃，下一条正常攻击仍可移交。
+        var branch = new DuelResolvedPress(1, 1, 152, 0, 0, DuelInputSource.Touch, DuelInputSource.Touch,
+            DuelPhysicalButton.Jab, DuelRequestSlot.SinkKick, false, DuelMotionRule.B05, 150);
+        DuelSnapshot secondKick = new DuelSnapshot { Frame = 152, FirstAction = 5, FirstAge = 2, FirstHealth = 300 };
+        Require(queue.TryEnqueue(branch) && queue.TryEnqueue(Press(motion, 5, frame: 152)) &&
+            !queue.TryDiscardInterrupted(secondKick, true, out _), "有效二段踢的提前沉踢保留在本机队首");
+        secondKick.FirstAction = 0;
+        secondKick.FirstOptions = DuelConfig.GroundedNeutralOptions;
+        Require(queue.TryDiscardInterrupted(secondKick, true, out var discarded) && discarded.OriginFrame == 150 &&
+            queue.TryTake(secondKick, true, out var following) && following.Slot == DuelRequestSlot.Jab,
+            "二段踢上下文失效只移除派生请求");
     }
 
     /// <summary>两格限制只约束尚未编号的按钮，先清过期且不改已编号重发或经典调用者容量。</summary>
@@ -158,6 +179,18 @@ internal static class DuelCommandChecks
         service.StartComputer();
         Require(service.OpenComputerDuelSelection(), "经典局正常建立");
         Require(!service.DuelUsesTechnique, "新局默认经典");
+        bool earlier = PvpService.DuelTechniquePreference;
+        try
+        {
+            PvpService.SetDuelTechniquePreference(true);
+            Require(!service.DuelUsesTechnique, "进行中的局保持开局经典方案");
+            service.StartComputer();
+            Require(service.OpenComputerDuelSelection() && service.DuelUsesTechnique, "下一局使用玩家保存的方案");
+        }
+        finally
+        {
+            PvpService.SetDuelTechniquePreference(earlier);
+        }
         service.StartComputer();
         Require(service.OpenComputerDuelSelection(technique: true), "技巧局创建真实本机原生权威");
         Require(service.DuelUsesTechnique && !service.TryArmDuelTechnique(), "模式随本局冻结");

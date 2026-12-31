@@ -538,7 +538,7 @@ namespace RevGame.UI
             }
         }
 
-        // 将原生输入槽翻译为鸦鸦的按钮名称。动作 0 是独立的跳跃输入。
+        /// <summary>把请求槽翻译为当前回执名称。5、6 是派生请求，动作编号 7、8 单独由核心确认。</summary>
         internal static string ActionCaption(int action)
         {
             return action switch
@@ -547,6 +547,8 @@ namespace RevGame.UI
                 2 => "鸦袭",
                 3 => "鸦宴",
                 4 => "掠羽",
+                DuelCorePipe.SinkKickRequest => "沉踢",
+                DuelCorePipe.RisingFeatherRequest => "挑羽",
                 _ => "跳跃"
             };
         }

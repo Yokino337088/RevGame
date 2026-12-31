@@ -59,10 +59,6 @@ namespace RevGame.View
         private float _networkActionFraction;
         // 终局保留最后一次命中和倒地的表现时间。时钟只驱动结算遮挡，不影响逻辑结果。
         private double _resultAt;
-        // HUD 点按后的招式编号，由下一次输入采样取走。
-        private int _clickedAction;
-        // 待下一次 Update 消费的一次跳跃点按。
-        private bool _clickedJump;
         // 输入提示结束的本地非缩放时间。
         private float _inputFeedbackUntil;
         // 白方上一次用于选跳跃姿态的高度，单位为千分格。高度不变时沿用最近一次升降方向。
@@ -112,6 +108,8 @@ namespace RevGame.View
             hud.Attach(this);
             AttachCommandStick();
             CameraRig.BindStage(First, Second, Effects);
+            FirstAnimator.PrepareBranchPoses();
+            SecondAnimator.PrepareBranchPoses();
             Effects.Prepare(First.transform);
             // 席位箭头最后创建，俯冲墨羽不会盖住玩家归属。
             BuildMirrorBadges();
@@ -132,35 +130,18 @@ namespace RevGame.View
             AttachCommandStick();
         }
 
-        /// <summary>每次 HUD 按下走一个入口。技巧模式立刻解析，经典保留原本机和联机提交方式。</summary>
+        /// <summary>HUD 的每次按下只解析和提交一次。服务按开局方案决定缓冲，回放没有输入席。</summary>
         internal void QueueHudPress(DuelPhysicalButton button)
         {
             var service = IsReplay || !isActiveAndEnabled ? null : RevServices.Get<PvpService>();
-            if (service == null || (_commandDuelId != null && !OwnsCommandDuel(service)))
+            if (service == null || !OwnsCommandDuel(service))
             {
                 return;
             }
-            int action = (int)DuelMotionRecognizer.DirectSlot(button);
-            if (service.DuelUsesTechnique)
-            {
-                SubmitTechniquePress(service, DuelInputSource.Touch, button, button == DuelPhysicalButton.Jump);
-            }
-            else if (service.Mode != PvpConnectionMode.Local)
-            {
-                service.QueueNetworkPress(action);
-                ShowInputFeedback(service, action, action == 0);
-            }
-            else if (action == 0)
-            {
-                _clickedJump = true;
-            }
-            else
-            {
-                _clickedAction = action;
-            }
+            SubmitCommandPress(service, DuelInputSource.Touch, button, button == DuelPhysicalButton.Jump);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             HudPressCountForCheck++;
-            LastHudActionForCheck = action;
+            LastHudActionForCheck = (int)DuelMotionRecognizer.DirectSlot(button);
 #endif
         }
 
@@ -192,8 +173,6 @@ namespace RevGame.View
             {
                 HudPanel.MoveStick.Release();
             }
-            _clickedJump = false;
-            _clickedAction = 0;
             if (!IsReplay)
             {
                 var service = RevServices.Get<PvpService>();
@@ -258,28 +237,7 @@ namespace RevGame.View
             }
             bool left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
             bool right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
-            if (service.DuelUsesTechnique || _commandDuelId != null)
-            {
-                UpdateTechniqueInput(service, left, right);
-                return;
-            }
-            int keyboard = (right ? 1 : 0) - (left ? 1 : 0);
-            // 键盘和触控都输出同一种离散意图。反向同时按住时归中。
-            int direction = Mathf.Clamp(keyboard + HudPanel.MoveStick.Direction, -1, 1);
-            int action = Input.GetKeyDown(KeyCode.J) ? 1 : Input.GetKeyDown(KeyCode.K) ? 2 :
-                Input.GetKeyDown(KeyCode.L) ? 4 : Input.GetKeyDown(KeyCode.I) ? 3 : _clickedAction;
-            _clickedAction = 0;
-            bool jump = _clickedJump || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow);
-            service.SetDuelInput(direction, action, jump);
-            if (action != 0 || jump)
-            {
-                ShowInputFeedback(service, action, jump);
-            }
-            else
-            {
-                ExpireInputFeedback();
-            }
-            _clickedJump = false;
+            UpdateCommandInput(service, left, right);
         }
 
         /// <summary>两种控制模式共用非缩放的输入回执寿命。</summary>
@@ -290,48 +248,6 @@ namespace RevGame.View
                 _inputFeedbackUntil = 0;
                 _inputFeedback = "";
             }
-        }
-
-        /// <summary>键盘和触屏共享按下反馈，具体出招、能量与命中仍由权威帧确认。</summary>
-        private void ShowInputFeedback(PvpService service, int action, bool jump)
-        {
-            HudPanel?.PulseAction(action);
-            if (jump && action != 0)
-            {
-                HudPanel?.PulseAction(0);
-            }
-            DuelSnapshot state = service.DuelSnapshot;
-            bool black = service.MySide == GoSide.Black;
-            string name = DuelHudPanel.ActionCaption(action);
-            int energy = black ? state.FirstEnergy : state.SecondEnergy;
-            int cost = action == 2 ? DuelConfig.SkillCost : action == 3 ? DuelConfig.UltimateCost : action == 4 ? DuelConfig.SkillTwoCost : 0;
-            int stun = black ? state.FirstStun : state.SecondStun;
-            bool jumpBlocked = jump && ((black ? state.FirstY : state.SecondY) > 0 ||
-                (black ? state.FirstAction : state.SecondAction) != 0);
-            string message = "已输入";
-            if (state.Result != 0)
-            {
-                message = "对局已结束";
-            }
-            else if (!service.DuelBothReady || service.DuelError.Length != 0 ||
-                (service.Mode != PvpConnectionMode.Local && !service.Connected))
-            {
-                message = "等待对局就绪";
-            }
-            else if (energy < cost)
-            {
-                message = $"能量不足，需 {cost}";
-            }
-            else if (action == 0 && service.Mode != PvpConnectionMode.Local && (stun > 0 || jumpBlocked))
-            {
-                message = "暂不能起跳";
-            }
-            else if (stun > 0 || (action == 0 ? jumpBlocked : !state.CanTakeAction(black, action)))
-            {
-                message = "已缓冲";
-            }
-            _inputFeedback = name + "  ·  " + message;
-            _inputFeedbackUntil = Time.unscaledTime + .85f;
         }
 
         // 联机直接显示最新权威状态，离线按播放时钟取样。两条路径只共享只读的绘制坐标。
@@ -530,9 +446,10 @@ namespace RevGame.View
         // 腿法的第一张和收势沿用原画 02 号，蓄力和接触使用 23 号。跟随实际换图，受击和倒地优先。
         private static int YayaExpression(int action, int health, int stun, int altitude, bool moving, DuelActorAnimator animator)
         {
-            bool kicking = action is 1 or 5 or 6;
+            bool kicking = action is 1 or 5 or 6 or DuelCorePipe.SinkKickAction;
             bool relaxedKick = kicking && !animator.IsAttackFocusFrame;
-            bool playful = action is 2 or 3 or 4 || relaxedKick || (moving && action == 0 && altitude == 0);
+            bool playful = (action is 2 or 3 or 4 or DuelCorePipe.RisingFeatherAction) || relaxedKick ||
+                (moving && action == 0 && altitude == 0);
             return health == 0 ? 4 : stun > 0 ? 3 : playful ? 2 : action != 0 || altitude > 0 ? 1 : 0;
         }
 

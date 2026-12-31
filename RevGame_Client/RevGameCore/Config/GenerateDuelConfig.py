@@ -54,12 +54,23 @@ def pick_duration(workbook):
 folder = Path(__file__).resolve().parent
 # 选角时间由既有棋局 Excel 提供，路径相对于客户端目录。
 pick_ms = pick_duration(folder.parents[1] / "配置表/九路围棋配置.xlsx")
-# 决斗战斗数值从同目录 JSON 以 UTF-8 读取。
-data = json.loads((folder / "Duel.v1.json").read_text(encoding="utf-8"))
+# 当前构建的配置由此处唯一选定。Duel.v1.json 保留为旧规则资料。
+rules_file = "Duel.v2.json"
+# 决斗战斗数值从选定的 JSON 以 UTF-8 读取。
+data = json.loads((folder / rules_file).read_text(encoding="utf-8"))
 # 场地规则包含初始血量、边界、位移、能量和时限。
 arena = data["arena"]
 # 原生 FIFO 和联机握手共享这个协议版本。
 protocol = data["coreProtocol"]
+# v11 的线格式为六个请求、八个实际动作。升版时须随生成布局一起调整。
+if protocol != 11:
+    raise ValueError("决斗生成器当前支持 v11 的八动作布局")
+# 请求槽 1 到 6 由线格式接受，7 保留。动作号 5、6 仍是普攻派生段。
+max_request_slot = 6
+# 每项限制对应动作在命中后的合法后继。用不同于动作号的请求位表示。
+allowed_followups = (15, 12, 0, 6, 31, 46, 8, 4)
+# 站在地面且当前连段已经结束时，可发四个普通请求和挑羽。
+grounded_neutral_options = 15 | (1 << (max_request_slot - 1))
 # 鸦印参数同时生成到原生和托管端，并纳入联机规则指纹。
 mark = data["ravenMark"]
 if any(type(mark[key]) is not int or not 1 <= mark[key] <= 600 for key in ("frames", "bonus")):
@@ -97,51 +108,84 @@ jump_apex_height = ascent_frames * jump_speed - jump_gravity * ascent_frames * (
 # 顺序是小端配置包的契约。新增字段需要同时核对托管端协议与 C++ 消费位置。
 words = [arena[k] for k in ("health", "extent", "movePerFrame", "frameLimit", "spawnOffset",
                              "energy", "energyPerFrame", "energyPerHit", "frameMilliseconds")]
-# 顺序为普攻一段、技能一、大招、技能二、普攻二段、普攻三段。前 27 字保留场地和跳跃下标。
+# 依次为原有六动作、沉踢、挑羽。前 72 字保留 v10 的字段下标。
 attacks = data["attacks"]
-# 确认固定的六招布局，防止后续下标或生成的协议字数错位。
-assert len(attacks) == 6
-# 记住每个动作距离在原生包的下标，托管端选角后使用这些位置覆盖。
-hit_range_offsets = []
+# 鸦鸦所有动作的横向命中距离，仍可按所选角色覆盖任一席。
+yaya_ranges = data["yayaRanges"]
+if len(attacks) != len(allowed_followups):
+    raise ValueError("v11 决斗需要原有六动作、沉踢和挑羽")
+if len(yaya_ranges) != len(attacks) or any(type(r) is not int or not 1 <= r <= arena["extent"] * 2 for r in yaya_ranges):
+    raise ValueError("鸦鸦的每项动作距离必须是场地宽度以内的正整数")
+for action, (attack, allowed) in enumerate(zip(attacks, allowed_followups), 1):
+    if type(attack["next"]) is not int or attack["next"] < 0 or attack["next"] & ~allowed:
+        raise ValueError(f"第 {action} 个决斗动作包含禁止的后继请求")
+
+# 三组偏移由同一次打包得到。原生用它们索引，托管用席位距离下标覆盖选角配置。
+attack_offsets = []
+chain_offsets = []
+white_range_offsets = []
+
+
+def append_attack(attack):
+    """保存五字动作区和实际下标，第二字是该席的横向距离。"""
+    attack_offsets.append(len(words))
+    words.extend(attack[k] for k in ("damage", "range", "hitFrame", "duration", "cost"))
+
+
+def append_chain(attack):
+    """保存取消年龄、受击硬直、前移和后继请求位。"""
+    chain_offsets.append(len(words))
+    words.extend(attack[k] for k in ("cancelFrame", "stun", "advance", "next"))
+
+
+def append_white_range(distance):
+    """白方距离字仍在该动作的席位专属区，保留自身的物理下标。"""
+    white_range_offsets.append(len(words))
+    words.append(distance)
+
+
+# v10 布局固定有六个实际动作，v11 继续用同一组槽与字段位置。
+legacy_action_count = 6
 # 先写传统协议靠前的三个动作。
 for attack in attacks[:3]:
-    # 距离是五字招式块的第二字，记录未来的实际写入位置。
-    hit_range_offsets.append(len(words) + 1)
-    # 按原生 AttackOffset 使用的顺序附加基础属性。
-    words += [attack[k] for k in ("damage", "range", "hitFrame", "duration", "cost")]
+    append_attack(attack)
 # 按既有协议留出跳跃三字区，后面招式从下一字继续。
 words += [jump[k] for k in ("speed", "gravity", "hitHeight")]
 # 追加技能二和两段普攻派生动作。
-for attack in attacks[3:]:
-    # 同样记录这一段的距离下标，以便选择角色后覆盖。
-    hit_range_offsets.append(len(words) + 1)
-    # 保持五字布局与前三招完全一致。
-    words += [attack[k] for k in ("damage", "range", "hitFrame", "duration", "cost")]
-# 后续窗口的位 0～3 对应玩家四个输入槽。派生普攻段位只由原生世界选择。
-for attack in attacks:
-    # 每招附加四项连段规则，取消与硬直用帧，前冲用千分格。
-    words += [attack[k] for k in ("cancelFrame", "stun", "advance", "next")]
-# 生成的默认配置把鸦鸦距离放在白方槽。按动作号追加六字，保留原招式和跳跃下标。
-yaya_ranges = data["yayaRanges"]
-# 覆盖表必须每招恰好一项，范围不得大于场地全宽。
-if len(yaya_ranges) != len(attacks) or any(type(r) is not int or not 1 <= r <= arena["extent"] * 2 for r in yaya_ranges):
-    # 配置不合法时直接指出白方命中距离问题。
-    raise ValueError("鸦鸦的六项距离必须是场地宽度以内的正整数")
-# 记录白方距离块的起点，供两端以相同布局访问。
-yaya_range_offset = len(words)
-# 附加六个白方距离值，前面的规则下标保持原位。
-words += yaya_ranges
+for attack in attacks[3:legacy_action_count]:
+    append_attack(attack)
+# 原有连段区和白方距离位置保持固定，新增请求位照样填入本动作的后继掩码。
+for attack in attacks[:legacy_action_count]:
+    append_chain(attack)
+for distance in yaya_ranges[:legacy_action_count]:
+    append_white_range(distance)
+if len(words) != 72:
+    raise ValueError("v11 的旧动作区必须占 72 字")
+# 每个新动作使用紧凑十字块，先五项招式、再四项连段、最后白方距离。
+for attack, distance in zip(attacks[legacy_action_count:], yaya_ranges[legacy_action_count:]):
+    append_attack(attack)
+    append_chain(attack)
+    append_white_range(distance)
 # 编码前统一确认配置字都是原生可接受的非负有界整数。
-assert all(type(x) is int and 0 <= x <= 100000 for x in words)
+if len(words) != 92 or any(type(x) is not int or not 0 <= x <= 100000 for x in words):
+    raise ValueError("v11 决斗配置需要 92 个非负整数规则字")
 # 生成每个招式的 C# 时长分支，槽号从 1 开始。
 duration_cases = "\n".join(f'                {slot} => {attack["duration"]},'
                             for slot, attack in enumerate(attacks, 1))
 # 用相同顺序生成各招的命中年龄分支。
 hit_cases = "\n".join(f'                {slot} => {attack["hitFrame"]},'
                        for slot, attack in enumerate(attacks, 1))
+# 按实际动作号生成客户端可读的能量和取消年龄。
+cost_cases = "\n".join(f'                {slot} => {attack["cost"]},'
+                        for slot, attack in enumerate(attacks, 1))
+cancel_cases = "\n".join(f'                {slot} => {attack["cancelFrame"]},'
+                          for slot, attack in enumerate(attacks, 1))
 # 配对共用招式和白方距离，生成托管端按角色取范围的分支。
-range_cases = "\n".join(f'                {slot} => white ? {yaya_range} : {attack["range"]},'
-                         for slot, (attack, yaya_range) in enumerate(zip(attacks, yaya_ranges), 1))
+range_cases = "\n".join(
+    f'                {slot} => {yaya_range},' if yaya_range == attack["range"] else
+    f'                {slot} => yaya ? {yaya_range} : {attack["range"]},'
+    for slot, (attack, yaya_range) in enumerate(zip(attacks, yaya_ranges), 1)
+)
 # 同时把入场资格和战斗数值纳入指纹，防止两端只更新了一半。
 # 从约定的规则指纹初值开始。
 fingerprint = 2166136261
@@ -154,7 +198,7 @@ target = folder.parents[1] / "UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/
 # 让临时构建环境也能新建输出的父目录。
 target.parent.mkdir(parents=True, exist_ok=True)
 # 生成供托管 HUD、AI、选角和开局包调用的 C# 配置类。
-target.write_text(f"""// 由 RevGameCore/Config/GenerateDuelConfig.py 生成，请编辑 Duel.v1.json 后重新生成。
+target.write_text(f"""// 由 RevGameCore/Config/GenerateDuelConfig.py 生成，请编辑 {rules_file} 后重新生成。
 namespace RevGame.Pvp.Duel
 {{
     // 两端共用的生成配置。策划改 JSON 后重新生成，并让客户端和服务端一起使用新指纹。
@@ -162,6 +206,12 @@ namespace RevGame.Pvp.Duel
     {{
         // 原生 FIFO 协议版本，同时纳入联机决斗指纹。
         internal const int CoreProtocol = {protocol};
+        // 可从输入字读取的最大请求槽。它与实际动作的编号上限独立。
+        public const int MaxRequestSlot = {max_request_slot};
+        // 实际动作编号最大值，包含只能通过原生派生的动作。
+        public const int ActionCount = {len(attacks)};
+        // 刚开局的地面席位可申请四个普通槽和挑羽。
+        internal const int GroundedNeutralOptions = {grounded_neutral_options};
         // 鸦印有效逻辑帧数，重复命中时刷新。
         public const int RavenMarkFrames = {mark["frames"]};
         // 掠羽引爆时增加的伤害。
@@ -183,7 +233,7 @@ namespace RevGame.Pvp.Duel
         {{
             return action switch
             {{
-{range_cases.replace("white ?", "yaya ?")}
+{range_cases}
                 _ => 0
             }};
         }}
@@ -221,20 +271,38 @@ namespace RevGame.Pvp.Duel
                 _ => 0
             }};
         }}
+        // 按实际动作号查询起手所需的能量，未知编号返回零。
+        public static int ActionCost(int action)
+        {{
+            return action switch
+            {{
+{cost_cases}
+                _ => 0
+            }};
+        }}
+        // 按实际动作号查询开始接受取消的年龄。大于招式时长表示不可取消。
+        public static int ActionCancelFrame(int action)
+        {{
+            return action switch
+            {{
+{cancel_cases}
+                _ => 0
+            }};
+        }}
         // 两席握手比较的 31 位规则指纹。
         public const int Fingerprint = {fingerprint & 0x7fffffff};
         // 每局构造一份配置包内容，调用方可按小端协议写入本端实例。
         public static int[] CreateCoreWords(bool firstYaya = false, bool secondYaya = true)
         {{
             int[] result = {{ {", ".join(map(str, words))} }};
-            // 原生字节布局仍按座位。锁角后把对应角色的距离写进原座位槽，不改变 FIFO 或 DLL。
-{chr(10).join(f"            result[{offset}] = ActionRange(firstYaya, {i});" for i, offset in enumerate(hit_range_offsets, 1))}
-{chr(10).join(f"            result[{yaya_range_offset + i - 1}] = ActionRange(secondYaya, {i});" for i in range(1, 7))}
+            // 从同一组生成偏移覆盖两席距离。首段与追加招式的物理布局不同。
+{chr(10).join(f"            result[{offset + 1}] = ActionRange(firstYaya, {i});" for i, offset in enumerate(attack_offsets, 1))}
+{chr(10).join(f"            result[{offset}] = ActionRange(secondYaya, {i});" for i, offset in enumerate(white_range_offsets, 1))}
             return result;
         }}
     }}
 }}
-""", encoding="utf-8")
+""", encoding="utf-8", newline="\n")
 # C++ 头文件和托管配置一次生成，减少手工同步的风险。
 native_target = folder.parent / "Include/DuelProtocol.Generated.h"
 # 用同一批规则字输出原生协议常量和回归默认配置。
@@ -247,15 +315,27 @@ namespace RevGameCore
 {{
     // 开局和整帧包的协议版本。接入方按此校验，旧布局不会进入世界。
     constexpr int WireVersion = {protocol};
+    // 线格式允许的请求槽上限，与实际动作号分开。
+    constexpr int MaxActionInput = {max_request_slot};
+    // 含派生技能在内的实际动作数量，与配置偏移表同长。
+    constexpr int ActionCount = {len(attacks)};
+    // 规则允许的地面起手选择，空中由原生屏蔽挑羽。
+    constexpr int GroundedNeutralOptions = {grounded_neutral_options};
     // 鸦袭命中后保留的逻辑帧数。
     constexpr int RavenMarkFrames = {mark["frames"]};
     // 每次掠羽最多结算一次额外伤害。
     constexpr int RavenBonus = {mark["bonus"]};
     // 每个逻辑帧对应的真实毫秒数，开局配置须与这个固定步长一致。
     constexpr int FrameMilliseconds = {arena["frameMilliseconds"]};
-    // 白方六项距离从这里开始。默认用鸦鸦数据，宿主开局时按该席所选角色填值。
-    constexpr int YayaRangeOffset = {yaya_range_offset};
+    // 按动作号减一读取该招五字基础区的下标。
+    inline constexpr std::array<int, ActionCount> DuelAttackOffsets{{ {", ".join(map(str, attack_offsets))} }};
+    // 按动作号减一读取该招四字取消区的下标。
+    inline constexpr std::array<int, ActionCount> DuelChainOffsets{{ {", ".join(map(str, chain_offsets))} }};
+    // 按动作号减一读取白方命中距离的专有下标。
+    inline constexpr std::array<int, ActionCount> DuelWhiteRangeOffsets{{ {", ".join(map(str, white_range_offsets))} }};
+    // 每个动作可以声明的后继请求位。开局据此拒绝非法路由。
+    inline constexpr std::array<int32_t, ActionCount> DuelAllowedFollowups{{ {", ".join(map(str, allowed_followups))} }};
     // 原生回归与托管开局包共用的规则字，防止测试继续使用旧招式布局。
     inline constexpr std::array<int32_t, {len(words)}> DefaultDuelSettings{{ {", ".join(map(str, words))} }};
 }}
-""", encoding="utf-8")
+""", encoding="utf-8", newline="\n")

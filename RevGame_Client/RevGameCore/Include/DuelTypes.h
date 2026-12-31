@@ -29,14 +29,39 @@ namespace RevGameCore
     // 原生输出给宿主的值副本，跨 ABI 逐个整数写小端字节。
     using Snapshot = std::array<int32_t, SnapshotWords>;
 
-    // 六位意图分别携带方向、动作请求和跳跃。派生的 5/6 段普攻只能由内核选出。
+    // 六位意图分别携带方向、动作请求和跳跃。普攻派生动作 5/6 只能由内核从槽 1 选出。
     constexpr int InputMask = 63;
     // 单席输入的跳跃位。
     constexpr int JumpInput = 32;
-    // 外部输入的最大招式槽。内部动作 5/6 分别为第二、第三段普攻。
-    constexpr int MaxActionInput = 4;
-    // 包含两种派生普攻的动作总数。
-    constexpr int ActionCount = 6;
+    // 普攻请求，用于区分空挥后仍能使用的唯一取消位。
+    constexpr int JabRequest = 1;
+    // 鸦袭请求，在同一连段内与挑羽共享一次选择机会。
+    constexpr int RavenRequest = 2;
+    // 掠羽请求，已用状态继续单独保留。
+    constexpr int SweepRequest = 4;
+    // 沉踢请求，只能接在已命中的普攻二段后。
+    constexpr int LowKickRequest = 5;
+    // 挑羽请求，可独立起手或接在已命中的普攻三段后。
+    constexpr int RisingFeatherRequest = 6;
+    // 派生二段踢的实际动作号。
+    constexpr int SecondJabAction = 5;
+    // 派生旋踢的实际动作号。
+    constexpr int ThirdJabAction = 6;
+    // 沉踢的实际动作号，与请求槽 5 不同。
+    constexpr int LowKickAction = 7;
+    // 挑羽的实际动作号，与请求槽 6 不同。
+    constexpr int RisingFeatherAction = 8;
+
+    // 将已核对范围的请求槽转换为可用招式或已用技能的标记位。
+    constexpr int RequestBit(int request)
+    {
+        return 1 << (request - 1);
+    }
+
+    // 已用状态只存两种技能组的原始位，挑羽沿用鸦袭位。
+    constexpr int UsedSkillsMask = RequestBit(RavenRequest) | RequestBit(SweepRequest);
+    // 八个动作分布在多条互斥路线，任意连续取消路线最多命中六次。
+    constexpr int MaxComboHits = 6;
 
     // 解析方向后的三位招式槽。0 表示只移动或跳跃。
     constexpr int ActionInput(int input)
@@ -45,32 +70,31 @@ namespace RevGameCore
         return (input >> 2) & 7;
     }
 
-    // 两个方向同时按下和网络直接注入派生动作都不允许。
+    // 拒绝冲突方向和保留请求槽 7。实际起手条件由原生世界检查。
     constexpr bool ValidSeatInput(int input)
     {
         // 先限制到六位，方向不能同时为左和右，招式不能超出玩家输入槽。
         return input >= 0 && input <= InputMask && (input & 3) != 3 && ActionInput(input) <= MaxActionInput;
     }
 
-    // 查找动作 1 到 6 的五字配置块，里面依次存伤害、距离、命中年龄、总时长和耗能。
+    // 用经过校验的动作号找五字区，依次为伤害、距离、命中年龄、总时长和耗能。
     constexpr int AttackOffset(int action)
     {
-        // 槽 1 到 3 从下标 9 开始。中间留给跳跃参数，槽 4 到 6 从下标 27 继续。
-        return action <= 3 ? 9 + (action - 1) * 5 : 27 + (action - 4) * 5;
+        // 追加招式与原有动作的物理布局不同，使用生成器给出的真实下标。
+        return DuelAttackOffsets[action - 1];
     }
 
     // 黑方用招式表中的距离槽，白方用包尾的独立距离块。宿主在开局时按各席所选角色填值。
     constexpr int HitRangeOffset(Seat seat, int action)
     {
-        // 黑方用招式块的第二字，白方用追加范围块中同号动作的位置。
-        return seat == Black ? AttackOffset(action) + 1 : YayaRangeOffset + action - 1;
+        // 黑方用招式块的第二字，白方使用逐招生成的独立范围下标。
+        return seat == Black ? AttackOffset(action) + 1 : DuelWhiteRangeOffsets[action - 1];
     }
 
-    // 查找动作 1 到 6 的四字连招配置块，依次存取消年龄、受击硬直、前冲和后继槽掩码。
+    // 用经过校验的动作号找四字区，依次存取消年龄、受击硬直、前冲和后继槽掩码。
     constexpr int ChainOffset(int action)
     {
-        // 招式编号减一再乘以四字步长，最后加上连招表的起始下标 42。
-        return 42 + (action - 1) * 4;
+        return DuelChainOffsets[action - 1];
     }
 
     // 不限时使用 0。运行和检查点验收共用判定，避免同一帧在恢复时被误当作超时终局。
@@ -89,7 +113,7 @@ namespace RevGameCore
         int32_t Hp = 0;
         // 可用于出招的能量，单位为整数点。
         int32_t Energy = 0;
-        // 0 空闲，1 至 6 表示真实执行的动作，包括普攻派生段。
+        // 0 空闲，1 至 8 表示真实执行的动作，包括派生段和新动作。
         int32_t Action = 0;
         // 招式已经推进的逻辑帧数。
         int32_t Age = 0;
@@ -103,7 +127,7 @@ namespace RevGameCore
         int32_t Stun = 0;
         // 当前动作是否实际命中。技能提前取消需要命中，普攻续段可按配置空挥接续。
         bool Landed = false;
-        // 当前连段已启动的技能槽掩码，防止两种技能循环取消。
+        // 当前连段已启动的技能组掩码。鸦袭与挑羽共享槽 2 的位。
         int32_t UsedSkills = 0;
         // 当前连段已确认命中次数，供 HUD 与原生检查点读取。
         int32_t ComboHits = 0;

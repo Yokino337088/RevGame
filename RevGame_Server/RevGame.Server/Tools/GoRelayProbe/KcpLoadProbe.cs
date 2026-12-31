@@ -222,6 +222,10 @@ internal static partial class GoKcpLoadProbe
         {
             await RunExpansion(scene, endpoint);
         }
+        if (Environment.GetEnvironmentVariable("REVGO_VERIFY_DUEL_VERSION") == "1")
+        {
+            await CheckDuelMatchVersions(scene, endpoint);
+        }
         int players = ReadCount("REVGO_LOAD_PLAYERS", 1000);
         int buckets = ReadCount("REVGO_LOAD_BUCKETS", 100);
         int turns = ReadCount("REVGO_LOAD_TURNS", 30);
@@ -681,7 +685,56 @@ internal static partial class GoKcpLoadProbe
         return new { p50 = Percentile(samples, .50), p95 = Percentile(samples, .95), p99 = Percentile(samples, .99), max = samples[^1] };
     }
 
-    // 经两条实际 KCP 连接走到中局，再检查资格、就绪屏障、整帧双端对账与离场。
+    /// <summary>使用实际 KCP 验证新版与历史客户端分别入池。两组最终各自在正常围棋房配对并离场。</summary>
+    private static async FTask CheckDuelMatchVersions(Scene scene, string endpoint)
+    {
+        const string rules = "{\"komiHalfPoints\":15,\"reconnectWindowSeconds\":90,\"matchTimeoutSeconds\":60,\"duelVersionProbe\":true}";
+        var peers = new[]
+        {
+            Connect(scene, endpoint, rules, "rookie"), Connect(scene, endpoint, rules, "rookie"),
+            Connect(scene, endpoint, rules, "rookie"), Connect(scene, endpoint, rules, "rookie")
+        };
+        try
+        {
+            for (int i = 0; i < peers.Length; i++)
+            {
+                await WaitConnected(scene, peers[i]);
+                int fingerprint = i % 2 == 0 ? DuelAuthority.NetworkFingerprint : PreviousDuelFingerprint;
+                using var hello = await HelloRequest(peers[i], "", fingerprint);
+                Check(hello.ErrorCode == 0, "当前和历史客户端均能进入围棋大厅");
+                using var match = (G2C_GoMatchResponse)await peers[i].Session.Call(new C2G_GoMatchRequest());
+                Check(match.ErrorCode == 0 && match.State.Phase == (i < 2 ? "queued" : "playing"),
+                    "不同决斗版本分开等待，池内第二人加入后配对");
+            }
+            foreach (var peer in peers)
+            {
+                await ReadRoom(peer);
+            }
+            Check(peers[0].Room == peers[2].Room && peers[1].Room == peers[3].Room && peers[0].Room != peers[1].Room,
+                "按握手能力匹配，历史客户端仍能进行围棋");
+            foreach (var peer in peers)
+            {
+                using var leave = (G2C_GoLeaveResponse)await peer.Session.Call(new C2G_GoLeaveRequest());
+                Check(leave.ErrorCode == 0 && leave.State.RoomId == "", "版本探针逐席离场");
+            }
+            Console.WriteLine("GO_KCP_DUEL_VERSION_PASS v11-current, v10-board-only, separate matchmaking");
+        }
+        finally
+        {
+            foreach (var peer in peers)
+            {
+                if (!peer.IsDisposed)
+                {
+                    peer.Network.Dispose();
+                }
+            }
+        }
+    }
+
+    // 2026-12 的 v10 配置和选角窗。独立回归用这个原指纹模拟上一版握手。
+    private const int PreviousDuelFingerprint = 472509436 ^ 0x78000000 ^ 15000;
+
+    /// <summary>经真实 KCP 走到中局，验证挑战、版本隔离、就绪屏障、双端对账与离场。</summary>
     private static async FTask RunDuel(Scene scene, string endpoint)
     {
         const string rules = "{\"komiHalfPoints\":15,\"reconnectWindowSeconds\":90,\"matchTimeoutSeconds\":60}";
@@ -765,6 +818,20 @@ internal static partial class GoKcpLoadProbe
             using (var retry = await AskDuel(requester, force ? DuelAuthority.TestChallenge : DuelAuthority.Challenge))
             {
                 Check(retry.ErrorCode == 0 && retry.DuelId == duelId, "重复挑战沿用同一个权威决斗");
+            }
+            // 广播已建立决斗后，用独立旧版连接尝试接管真实黑席。原连接须继续持有房间。
+            var mismatched = Connect(scene, endpoint, rules, "rookie");
+            try
+            {
+                await WaitConnected(scene, mismatched);
+                using var denied = await HelloRequest(mismatched, black.Token, PreviousDuelFingerprint);
+                using var kept = await AskDuel(black, DuelAuthority.Read);
+                Check(denied.ErrorCode == 4 && kept.ErrorCode == 0 && kept.DuelId == duelId,
+                    "旧规则恢复被拒，原座位和权威仍可用");
+            }
+            finally
+            {
+                mismatched.Network.Dispose();
             }
             // 真实 KCP 验证双方可以选择相同角色；黑方加载到 100 不能替白方放行。
             using (var visible = await AskDuel(black, DuelAuthority.PrepVisible))
@@ -1099,9 +1166,18 @@ internal static partial class GoKcpLoadProbe
         Check(peer.Connected && !peer.Failed, "KCP握手未完成");
     }
 
+    /// <summary>正常探针的匿名握手。恢复成功后留存服务端本次令牌。</summary>
     private static async FTask Hello(GoLoadPeer peer, string token = "")
     {
-        using var result = (G2C_GoHelloResponse)await peer.Session.Call(new C2G_GoHelloRequest
+        using var result = await HelloRequest(peer, token, DuelAuthority.NetworkFingerprint);
+        Check(result.ErrorCode == 0 && !string.IsNullOrEmpty(result.Token), "匿名握手或恢复失败 " + result.ErrorCode);
+        peer.Token = result.Token;
+    }
+
+    /// <summary>发送实际外网握手。回归可传入上一版决斗指纹，调用方负责释放响应。</summary>
+    private static async FTask<G2C_GoHelloResponse> HelloRequest(GoLoadPeer peer, string token, int duelFingerprint)
+    {
+        return (G2C_GoHelloResponse)await peer.Session.Call(new C2G_GoHelloRequest
         {
             CoreVersion = GoCore.MatchProtocolVersion,
             Nickname = "并发探针",
@@ -1109,10 +1185,8 @@ internal static partial class GoKcpLoadProbe
             RulesJson = peer.Rules,
             ResumeToken = token,
             SupportsDelta = true,
-            DuelFingerprint = DuelAuthority.NetworkFingerprint
+            DuelFingerprint = duelFingerprint
         });
-        Check(result.ErrorCode == 0 && !string.IsNullOrEmpty(result.Token), "匿名握手或恢复失败 " + result.ErrorCode);
-        peer.Token = result.Token;
     }
 
     private static async FTask ReadRoom(GoLoadPeer peer)

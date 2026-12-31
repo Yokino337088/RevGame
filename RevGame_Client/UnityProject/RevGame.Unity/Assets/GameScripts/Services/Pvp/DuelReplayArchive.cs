@@ -107,36 +107,59 @@ namespace RevGame.Pvp.Duel
             return entries;
         }
 
-        /// <summary>按本地键读取，校验字段、版本、连续帧与终局指纹。实际执行仍由播放端逐帧对账。</summary>
+        /// <summary>按本地键读取、校验版本和终局指纹。主档及备份都无法播放时，保留已知的不兼容原因。</summary>
         public static DuelReplayArchive Load(string id)
         {
             string path = FilePath(id);
             // 限制磁盘输入后再交由框架尝试主档与备份。
             EnsureBoundedFile(path);
             EnsureBoundedFile(path + ".bak");
-            return RevFileSave.Read(path, text =>
+            DuelReplayRulesMismatchException mismatch = null;
+            try
             {
-                int newline = text.IndexOf('\n');
-                if (newline <= 0 || newline > HeaderLimit)
+                return RevFileSave.Read(path, text =>
                 {
-                    throw new InvalidDataException("决斗回放头无效");
-                }
-                DuelReplayInfo info = DecodeHeader(text.Substring(0, newline), id);
-                DuelReplay replay;
-                try
-                {
-                    replay = DuelReplay.Deserialize(Convert.FromBase64String(text.Substring(newline + 1)));
-                }
-                catch (FormatException error)
-                {
-                    throw new InvalidDataException("决斗回放帧体编码无效", error);
-                }
-                if (replay.FrameCount != info.frames || replay.LastHash != info.hash)
-                {
-                    throw new InvalidDataException("决斗回放与结算帧不匹配");
-                }
-                return new DuelReplayArchive(info, replay);
-            }, out _);
+                    try
+                    {
+                        return DecodeArchive(text, id);
+                    }
+                    catch (DuelReplayRulesMismatchException error)
+                    {
+                        mismatch ??= error;
+                        throw;
+                    }
+                }, out _);
+            }
+            catch (InvalidDataException) when (mismatch != null)
+            {
+                // 框架仍可尝试同版备份。仅在备份也不可用时，把旧录像的明确原因还给列表。
+                throw new InvalidDataException(mismatch.Message, mismatch);
+            }
+        }
+
+        /// <summary>验证完整存档的首行、帧字节及末帧是否对应同一次结算。</summary>
+        private static DuelReplayArchive DecodeArchive(string text, string id)
+        {
+            int newline = text.IndexOf('\n');
+            if (newline <= 0 || newline > HeaderLimit)
+            {
+                throw new InvalidDataException("决斗回放头无效");
+            }
+            DuelReplayInfo info = DecodeHeader(text.Substring(0, newline), id);
+            DuelReplay replay;
+            try
+            {
+                replay = DuelReplay.Deserialize(Convert.FromBase64String(text.Substring(newline + 1)));
+            }
+            catch (FormatException error)
+            {
+                throw new InvalidDataException("决斗回放帧体编码无效", error);
+            }
+            if (replay.FrameCount != info.frames || replay.LastHash != info.hash)
+            {
+                throw new InvalidDataException("决斗回放与结算帧不匹配");
+            }
+            return new DuelReplayArchive(info, replay);
         }
 
         /// <summary>路径只接受应用生成的 GUID，列表的展示文本不会参与路径拼接。</summary>

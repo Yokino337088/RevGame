@@ -21,7 +21,7 @@ namespace RevGame.View
         public FrameSequence[] YayaCastSequences;
         // 普攻命中序列与起手表索引一致，法术命中走程序画布。
         public FrameSequence[] YayaImpactSequences;
-        // 鸦鸦每段普攻和每种法术的起手短音效，按动作顺序排列。
+        // 六条原始起手音依次随擂台走。派生使用来源槽和各自的时间、音高，旧包也可直接装配。
         public AudioClip[] YayaCastSounds;
         /// <summary>前五槽是低扫、鸦袭、鸦宴、掠羽与破印，追加二踢、旋踢和独立终结重音。</summary>
         public AudioClip[] YayaImpactSounds;
@@ -37,6 +37,14 @@ namespace RevGame.View
         private DuelCastReveal[] _reveal;
         // 每个序列的首尾都留在同一透明画布；角色、技能和受击使用各自的美术节拍。
         public const int SequenceFrameCount = 5;
+        // 沉踢使用低扫破风，压低音高后保留暖厚的脚跟尾音。
+        private const int HeelCastSound = 0;
+        // 挑羽使用掠羽破风，加快原声去掉回扫的拖尾。
+        private const int FeatherCastSound = 3;
+        // 沉踢用低扫主撞击，比二踢轻短并保留近地低频。
+        private const int HeelImpactSound = 0;
+        // 挑羽借普通青刃的单拍碰撞，沿专属音高落在白芯上。
+        private const int FeatherImpactSound = 3;
 
         /// <summary>依次引用图集中已导入的透明 PNG，不在命中或出招时临时读取纹理。</summary>
         [System.Serializable]
@@ -77,7 +85,7 @@ namespace RevGame.View
         internal int ImpactSoundMaskForCheck { get; private set; }
         /// <summary>非终结的七种主声独立占位，用于分辨三段普攻和有印、无印的实际播放。</summary>
         internal int HitClipsForCheck { get; private set; }
-        /// <summary>腿法统计前景网格，法术统计技能画布，合并后六种实际接触仍各占一位。</summary>
+        /// <summary>原六种接触保留低六位。沉踢与挑羽分别在实际网格提交后置位 6、7。</summary>
         internal int ContactMaskForCheck => _reveal == null ? 0 : _reveal[2].ContactMask | _reveal[3].ContactMask | _magic.ContactMask;
         /// <summary>本局确实交给额外声源的命中层次数，不含空挥、静音和互击抑制的重复声。</summary>
         internal int LayeredHitsForCheck { get; private set; }
@@ -132,6 +140,7 @@ namespace RevGame.View
             {
                 return;
             }
+            ValidateBranchEffects();
             _reveal = new[]
             {
                 First.GetComponent<DuelCastReveal>(), Second.GetComponent<DuelCastReveal>(),
@@ -142,7 +151,7 @@ namespace RevGame.View
             _magic.Initialize(First, firstActor);
             AudioSettings.GetDSPBufferSize(out int samples, out _);
             _halfBlock = Mathf.Min(.012f, .5f * samples / Mathf.Max(1, AudioSettings.outputSampleRate));
-            // 也兼容旧分包未预载的腿法短音，只读本场景已经持有的片段。
+            // 也兼容旧分包未预载的短音，只读本擂台已经持有的片段。
             WarmClips(YayaCastSounds);
             WarmClips(YayaImpactSounds);
             for (int i = 0; i < _castVoices.Length; i++)
@@ -153,6 +162,30 @@ namespace RevGame.View
             // 金弧放在角色身后，接触时只让短亮芯与碎片在人物前方显现。
             First.transform.SetSiblingIndex(firstActor.GetSiblingIndex());
             Second.transform.SetSiblingIndex(firstActor.GetSiblingIndex());
+        }
+
+        /// <summary>新版使用现有擂台已经绑定的像素与录音。开局与编辑器打包前都检查两招所需引用。</summary>
+        public void ValidateBranchEffects()
+        {
+            Texture atlas = First != null && First.material != null && First.material.HasProperty("_NightRaven")
+                ? First.material.GetTexture("_NightRaven") : null;
+            if (atlas == null || atlas.width != 4096 || atlas.height != 2048)
+            {
+                throw new System.InvalidOperationException("决斗动作 7、8 需要现有的 4096 × 2048 夜鸦术式图。");
+            }
+            ValidateBranchClip(7, YayaCastSounds, HeelCastSound, "起手");
+            ValidateBranchClip(7, YayaImpactSounds, HeelImpactSound, "碰撞");
+            ValidateBranchClip(8, YayaCastSounds, FeatherCastSound, "起手");
+            ValidateBranchClip(8, YayaImpactSounds, FeatherImpactSound, "碰撞");
+        }
+
+        /// <summary>旧擂台仍使用同一录音表。缺少新招必需的录音时，在准备阶段报出动作和用途。</summary>
+        private static void ValidateBranchClip(int action, AudioClip[] clips, int index, string purpose)
+        {
+            if (clips == null || index >= clips.Length || clips[index] == null)
+            {
+                throw new System.InvalidOperationException($"决斗动作 {action} 缺少{purpose}声源（现有表第 {index + 1} 项）。");
+            }
         }
 
         // 每席独占一个起手声源，追帧时可从对应采样点播放。
@@ -204,17 +237,17 @@ namespace RevGame.View
         /// <summary>每席按起始帧消费一次起手。缺失或已经追过的破风不会在撞击之后响起。</summary>
         public void Observe(int seat, int action, int startFrame, int facing, Vector2 position, float age)
         {
-            if (action <= 0 || startFrame <= _lastStart[seat])
+            if (action <= 0 || action > DuelConfig.ActionCount || startFrame <= _lastStart[seat])
             {
                 return;
             }
             _lastStart[seat] = startFrame;
-            bool spell = DuelRavenGraphic.IsSpell(action);
-            if (spell)
+            if (DuelRavenGraphic.UsesProgrammedStrike(action))
             {
                 // 连招取消的前一段普攻及时收尾。法术本体逐帧跟随动作，起手粒子按事件只播一次。
                 (seat == 0 ? First : Second).enabled = false;
-                if (age < DuelConfig.ActionHitFrame(action))
+                // 沉踢和挑羽只走各自的确定路径，避免旧法术的碎片从手部飞出。
+                if (action <= 4 && age < DuelConfig.ActionHitFrame(action))
                 {
                     _magic.Scatter(position + new Vector2(54 * facing, 62), facing, action == 3 ? 7 : 4, false);
                 }
@@ -223,9 +256,11 @@ namespace RevGame.View
             {
                 CastKick(seat, action, facing, age);
             }
-            // 原始片段已经分别调好轻重，保持整套试听的比例，并为互击和重音预留余量。
-            AudioClip clip = YayaCastSounds[action - 1];
-            bool audible = PlayCast(seat, clip, age * DuelActionTiming.Step);
+            // 新派生的动作编号只在这里转为擂台已有的声源索引。画面与诊断仍记录真正的动作号。
+            int cast = action switch { 7 => HeelCastSound, 8 => FeatherCastSound, _ => action - 1 };
+            float pitch = action switch { 7 => .90f, 8 => 1.24f, _ => 1 };
+            AudioClip clip = YayaCastSounds[cast];
+            bool audible = PlayCast(seat, clip, age * DuelActionTiming.Step, pitch);
 #if UNITY_EDITOR
             if (seat == 0)
             {
@@ -353,21 +388,23 @@ namespace RevGame.View
             Begin(layer, ref _casts[seat], YayaCastSequences[action - 1].Frames, offset, facing, contact);
         }
 
-        /// <summary>只消费原生确认的命中，画布和主撞击声使用同一事件，普通腿法额外叠手绘序列。</summary>
+        /// <summary>只消费原生确认的命中。程序派生和腿法原画共用每席主撞击声，分别给出实际动作的证据。</summary>
         public void Hit(int seat, int action, int facing, Vector2 target, bool detonated, bool current)
         {
             int tier = Tier(action);
             Vector2 point = _magic.Impact(seat, action, facing, target, detonated);
-            if (!DuelRavenGraphic.IsSpell(action))
+            if (!DuelRavenGraphic.UsesProgrammedStrike(action))
             {
                 KickImpact(seat, action, facing, point);
             }
-            // 前五槽保持原语义。加载早期分包时二、三段回到低扫主声，不能越过已有数组长度。
+            // 旧数组保持原顺序，早期分包二、三段回到低扫主声。两个新招映射到已验证的录音。
             int sound = action switch
             {
                 4 => detonated ? 4 : 3,
                 5 when YayaImpactSounds.Length > 5 => 5,
                 6 when YayaImpactSounds.Length > 6 => 6,
+                7 => HeelImpactSound,
+                8 => FeatherImpactSound,
                 _ => tier
             };
             bool audible = PlayImpact(seat, action, sound, current);
@@ -410,10 +447,10 @@ namespace RevGame.View
 #endif
         }
 
-        // 将六种动作映射为普攻、技能、大招三级强度。普攻段位共享冲击级别，起手仍各有音色。
+        /// <summary>根据表现强度分为腿法、技能、大招三档。挑羽属于技能，沉踢留在腿法档。</summary>
         private static int Tier(int action)
         {
-            return action == 3 ? 2 : action == 2 || action == 4 ? 1 : 0;
+            return action == 3 ? 2 : action is 2 or 4 or 8 ? 1 : 0;
         }
 
         /// <summary>复用场景已有图层，下一次 Present 会在同一帧根据采样点设置图片和亮度。</summary>
@@ -438,8 +475,8 @@ namespace RevGame.View
         /// <summary>起手音归一增益，保留双席同时出招时的峰值空间。</summary>
         private const float CastGain = .85f;
 
-        /// <summary>按实际动作年龄播放起手音。追帧跨过整段起手就跳过，不能在命中后补播蓄力。</summary>
-        private bool PlayCast(int seat, AudioClip clip, float elapsed)
+        /// <summary>按动作年龄与音高播放起手音。追帧跨过该声源实际时长则跳过，避免追帧时重新播蓄力。</summary>
+        private bool PlayCast(int seat, AudioClip clip, float elapsed, float pitch)
         {
             var voice = _castVoices[seat];
             voice.Stop();
@@ -451,13 +488,15 @@ namespace RevGame.View
                 CastSeekForCapture = -1;
             }
 #endif
-            if (volume <= 0 || clip == null || elapsed >= clip.length)
+            float sourceTime = elapsed * pitch;
+            if (volume <= 0 || clip == null || sourceTime >= clip.length)
             {
                 return false;
             }
             voice.clip = clip;
+            voice.pitch = pitch;
             voice.volume = CastGain * volume;
-            voice.timeSamples = Mathf.Min(clip.samples - 1, Mathf.RoundToInt(elapsed * clip.frequency));
+            voice.timeSamples = Mathf.Min(clip.samples - 1, Mathf.RoundToInt(sourceTime * clip.frequency));
 #if UNITY_EDITOR
             if (seat == 0)
             {
@@ -501,10 +540,11 @@ namespace RevGame.View
                 other.volume *= clash ? .5f : .25f;
             }
 
-            // 每段都有独立的主体撞击，保持原速，让碎印和鸦宴的第二个瞬态对准第二圈光。
-            float gain = current ? .85f : .46f;
-            StrikeVoice(_hitVoices[seat], clip, 1, volume * gain * (clash ? .5f : 1));
-            int priority = action switch { 1 => 0, 5 => 1, 6 => 3, 2 => 2, 3 => 6, 4 when sound == 4 => 5, _ => 4 };
+            // 旧招使用录音原速，保持破印和鸦宴回响。只有两招的单拍主声略调音高。
+            float pitch = action switch { 7 => .84f, 8 => 1.23f, _ => 1 };
+            float gain = current ? action == 7 ? .75f : .85f : .46f;
+            StrikeVoice(_hitVoices[seat], clip, pitch, volume * gain * (clash ? .5f : 1));
+            int priority = action switch { 1 => 0, 5 or 7 => 1, 6 or 8 => 3, 2 => 2, 3 => 6, 4 when sound == 4 => 5, _ => 4 };
             if (!current || (clash && _accentPriority >= priority))
             {
                 return true;
@@ -517,13 +557,13 @@ namespace RevGame.View
                 Speaker.Stop();
                 return true;
             }
-            bool kick = action == 5 || action == 6;
+            bool kick = action is 5 or 6 or 7;
             AudioClip accent = YayaImpactSounds[kick ? 1 : 0];
             if (accent != null)
             {
-                float pitch = kick ? 1.28f : priority >= 5 ? .80f : .94f;
+                float accentPitch = kick ? 1.28f : priority >= 5 ? .80f : .94f;
                 float accentGain = priority >= 3 ? .094f : .05f;
-                StrikeVoice(Speaker, accent, pitch, volume * accentGain);
+                StrikeVoice(Speaker, accent, accentPitch, volume * accentGain);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 LayeredHitsForCheck++;
 #endif

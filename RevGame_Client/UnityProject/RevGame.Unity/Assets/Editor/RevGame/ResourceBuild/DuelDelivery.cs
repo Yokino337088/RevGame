@@ -30,10 +30,13 @@ namespace RevGame.Editor
                 return;
             }
             var root = scene.GetRootGameObjects().Single(item => item.name == "Duel");
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(Prefab) == null || AssetDatabase.GetImplicitAssetBundleName(Prefab) != Bundle)
+            var presentation = AssetDatabase.LoadAssetAtPath<GameObject>(Prefab);
+            if (presentation == null || AssetDatabase.GetImplicitAssetBundleName(Prefab) != Bundle)
             {
                 throw new BuildFailedException("请先运行 game.pvp.delivery 并重建资源包");
             }
+            // 资源编辑器程序集不引用运行时战斗。预置的只读检查由决斗制作配方登记。
+            ValidateDuelPresentation?.Invoke(presentation);
             UnityEngine.Object.DestroyImmediate(root);
         }
 
@@ -53,12 +56,16 @@ namespace RevGame.Editor
         public static void SavePresentation(Scene scene)
         {
             var root = scene.GetRootGameObjects().Single(item => item.name == "Duel");
+            ValidateDuelPresentation?.Invoke(root);
             if (PrefabUtility.SaveAsPrefabAsset(root, Prefab) == null)
             {
                 throw new InvalidOperationException("决斗表现导出失败");
             }
             GameResourceBuild.SetBundleIfChanged(AssetImporter.GetAtPath(Prefab), Bundle);
         }
+
+        /// <summary>由决斗制作配方装配的只读检查。生成预制体和玩家构建都在写入或剥离场景对象之前调用。</summary>
+        public static Action<GameObject> ValidateDuelPresentation { private get; set; }
 
         /// <summary>通过原工程场景导出，后续重制决斗时沿用同一 GUID。</summary>
         [RevAutomationAction("game.pvp.delivery", Environment = "edit", Keys = new string[0], Description = "拆分玩家对战图集和决斗场景资源")]

@@ -141,6 +141,7 @@ jobs:
           sparse-checkout: |
             RevGame_Client/UnityProject/RevGame.Unity
             RevGame_Client/UnityProject/Revolution.RevCLI/revautomation
+            RevGame_Client/RevGameCore
             tools/UnityCI
             tools/Revolution.PatchCompiler
             tools/RevPolicy
@@ -161,6 +162,10 @@ jobs:
         with:
           # 固定为工作流验包及规范工具所用的 Python 3.11。
           python-version: '3.11'
+      # 测试包与正式包均使用同提交的各平台内核，导入预热不阻塞云端原生库同步。
+      - name: 核对本轮提交的决斗原生库
+        if: '!inputs.import_only'
+        run: python -B tools/UnityCI/native_clients.py check
       # 安装运行 WebGL 模板转换或浏览器工具所需的 Node.js。
       - uses: actions/setup-node@v6
         # 只有 WebGL 的转换和校验需要安装 Node.js。

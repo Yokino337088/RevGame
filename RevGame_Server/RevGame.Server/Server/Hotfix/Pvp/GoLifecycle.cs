@@ -202,6 +202,7 @@ public sealed class GoPlayerEntityDestroySystem : DestroySystem<GoPlayerEntity>
         self.NextChatTick = 0;
         self.QueuedAt = 0;
         self.WaitingNode = null;
+        self.QueuedForCurrentDuel = false;
         self.LastRequestAt = 0;
         self.RequestCount = 0;
         self.Side = 0;

@@ -9,8 +9,8 @@ namespace RevGameCore
     {
         // 小端文件标记 RGCP，用于区分检查点、整帧包和录像文件。
         constexpr uint32_t CheckpointMagic = 0x50434752u;
-        // 检查点布局版本。与 FIFO 操作的 WireVersion 分开校验。
-        constexpr uint32_t CheckpointSchema = 3;
+        // v11 扩展了开局配置区，单席状态维持 13 字。独立保存检查点布局号。
+        constexpr uint32_t CheckpointSchema = 4;
         // 配置从字节 28 开始，之前依次是文件标记、格式版本、协议版本、帧号、胜负和两字种子。
         constexpr int ConfigOffset = 7 * 4;
         // 单席状态的字节数，包括普通快照未输出的垂直速度。
@@ -47,7 +47,7 @@ namespace RevGameCore
             return Fnv1aBytes(data, ChecksumOffset);
         }
 
-        // 八项原运动和技能状态后追加四项连招状态。恢复后可在同一帧判断后续取消。
+        // 八项原运动和技能状态后追加五项连招状态。恢复后可在同一帧判断后续取消。
         void WriteFighter(uint8_t* data, const Fighter& fighter)
         {
             // 先按文件协议排成定长整数数组。这里的顺序与下面的 ReadFighter 成对维护。
@@ -58,7 +58,7 @@ namespace RevGameCore
                 fighter.Age,          fighter.Facing, fighter.Y.RawValue(), fighter.VerticalSpeed.RawValue(),
                 // 最后写硬直和连段状态，布尔值编码为 0 或 1。
                 fighter.Stun, fighter.Landed ? 1 : 0, fighter.UsedSkills, fighter.ComboHits, fighter.Mark};
-            // 按下标依次序列化固定的十二个字段。
+            // 按下标依次序列化固定的十三个字段。
             for (std::size_t i = 0; i < values.size(); ++i)
             {
                 // 每个字段占四字节，有符号值保留原位模式。
@@ -134,12 +134,12 @@ namespace RevGameCore
         {
             // 横向位置用原始千分格检查是否仍在场地边界内。
             const int32_t x = fighter.X.RawValue();
-            // 基础值都要落在规则允许区间。掩码 10 只允许技能一和技能二的已用位。
+            // 基础值都要落在规则允许区间。挑羽使用鸦袭的位，检查点仍只接受两组技能位。
             if (x < -config[1] || x > config[1] || fighter.Hp < 0 || fighter.Hp > config[0] || fighter.Energy < 0 ||
                 fighter.Energy > config[5] || fighter.Action < 0 || fighter.Action > ActionCount || fighter.Age < 0 ||
-                fighter.Stun < 0 || fighter.Stun > 60 || (fighter.UsedSkills & ~10) != 0 ||
+                fighter.Stun < 0 || fighter.Stun > 60 || (fighter.UsedSkills & ~UsedSkillsMask) != 0 ||
                 fighter.Mark < 0 || fighter.Mark > RavenMarkFrames || (frame == 0 && fighter.Mark != 0) ||
-                fighter.ComboHits < 0 || fighter.ComboHits > ActionCount ||
+                fighter.ComboHits < 0 || fighter.ComboHits > MaxComboHits ||
                 (fighter.Facing != 1 && fighter.Facing != -1) || !ValidJump(fighter, config, frame))
             {
                 // 非法字段不进入后续状态推导，尤其不能用未校验的动作号索引配置。
@@ -161,8 +161,15 @@ namespace RevGameCore
                 // 动作年龄、命中标记和连段历史应随空闲一起清零。
                 return fighter.Age == 0 && !fighter.Landed && fighter.UsedSkills == 0 && fighter.ComboHits == 0;
             }
-            // 现在动作号已校验为 1 到 6，可以安全定位招式规则。
+            // 现在动作号已校验为 1 到 8，可以安全定位生成的招式区。
             const int attack = AttackOffset(fighter.Action);
+            // 两个新动作的起手与整个动作期间均保持贴地。挑羽起手时一定写入鸦袭组的已用位。
+            const bool groundedBranch = fighter.Action == LowKickAction || fighter.Action == RisingFeatherAction;
+            if ((groundedBranch && fighter.Y.RawValue() != 0) ||
+                (fighter.Action == RisingFeatherAction && (fighter.UsedSkills & RequestBit(RavenRequest)) == 0))
+            {
+                return false;
+            }
             // 活动招式不能同时处于硬直，且年龄必须在已执行帧数和该招总时长内。
             return fighter.Stun == 0 && fighter.Age < frame && fighter.Age <= config[attack + 3] &&
                 // 只有达到招式命中年龄且确实记录过连击，才允许存档声称当前招已命中。

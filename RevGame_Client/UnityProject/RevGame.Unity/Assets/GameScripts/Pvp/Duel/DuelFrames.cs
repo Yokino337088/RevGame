@@ -621,7 +621,7 @@ namespace RevGame.Pvp.Duel
         // 已收到、下一帧消费的跳跃边沿。
         private bool _jump;
 
-        // 接纳序号更新的一席输入。方向包不会抹掉之前收到、尚未封口的按钮边沿。
+        /// <summary>按新序号暂存本席意图。新招和跳跃若在同一输入字，消费跳跃，避免稍后补放同一招。</summary>
         public void Stage(int sequence, int packed, int frame)
         {
             if (sequence <= Sequence)
@@ -631,11 +631,12 @@ namespace RevGame.Pvp.Duel
             Sequence = sequence;
             RestoreDirection(packed & 3, frame);
             int action = DuelCorePipe.ReadActionInput(packed);
-            if (action != 0)
+            bool jump = (packed & DuelCorePipe.Jump) != 0;
+            if (action != 0 && !(jump && action >= DuelCorePipe.SinkKickRequest))
             {
                 RestoreAction(sequence, action, frame + HoldFrames);
             }
-            _jump |= (packed & DuelCorePipe.Jump) != 0;
+            _jump |= jump;
         }
 
         // 用最近一次确认的方向启动预测。与新输入一样只能保留短窗，等待本机新采样替换。
@@ -653,7 +654,17 @@ namespace RevGame.Pvp.Duel
             ActionUntil = untilFrame;
         }
 
-        // 根据步进前快照选择下一帧输入。跳跃消费一次，攻击只在原生恢复期结束或过期时移出邮箱。
+        /// <summary>在接纳队尾之前淘汰已失去上下文的沉踢，确保不会占着邮箱阻挡另一个合法请求。</summary>
+        internal void DiscardUnavailableSinkKick(DuelSnapshot before, bool black)
+        {
+            if (_action == DuelCorePipe.SinkKickRequest &&
+                (before.Frame >= ActionUntil || !before.CanKeepPendingAction(black, _action)))
+            {
+                RestoreAction(0, 0, 0);
+            }
+        }
+
+        /// <summary>根据步进前快照选择下帧输入。跳跃消费一次，攻击在资格开放、上下文失效或超期后移出。</summary>
         public int Take(DuelSnapshot before, bool black)
         {
             // 使用下一模拟帧判断方向是否还有效；跳跃是一次动作，写入该帧后就清除。
@@ -666,7 +677,7 @@ namespace RevGame.Pvp.Duel
             }
             if (_action != 0)
             {
-                if (next > ActionUntil)
+                if (next > ActionUntil || !before.CanKeepPendingAction(black, _action))
                 {
                     RestoreAction(0, 0, 0);
                 }

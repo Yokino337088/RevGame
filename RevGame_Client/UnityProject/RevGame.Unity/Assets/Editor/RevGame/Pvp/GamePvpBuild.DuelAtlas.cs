@@ -18,6 +18,26 @@ namespace RevGame.Editor
         private const string DuelFighterAtlasPath = DuelAnimationFolder + "/DuelFighters.spriteatlasv2";
         private const int DuelFighterAtlasPageSize = 2048;
 
+        /// <summary>编辑域加载时把项目决斗配方接入资源交付预检，避免资源程序集直接依赖运行时战斗。</summary>
+        [InitializeOnLoadMethod]
+        private static void RegisterDuelPresentationCheck()
+        {
+            DuelDelivery.ValidateDuelPresentation = ValidateBranchPresentation;
+        }
+
+        /// <summary>校验两席的派生原画和声画锚。预检在写入预制体或剥离制作场景之前执行。</summary>
+        private static void ValidateBranchPresentation(GameObject root)
+        {
+            var view = root.GetComponent<PvpDuelView>();
+            if (view == null || view.FirstAnimator == null || view.SecondAnimator == null || view.Effects == null)
+            {
+                throw new InvalidOperationException("决斗动作 7、8 缺少擂台的角色动画器或特效绑定。");
+            }
+            view.FirstAnimator.ValidateBranchPoseBindings();
+            view.SecondAnimator.ValidateBranchPoseBindings();
+            view.Effects.ValidateBranchEffects();
+        }
+
         /// <summary>擂台装配回执，包含画面绑定和本机 Game View 的音频监听条件。</summary>
         [Serializable]
         public sealed class DuelFighterAtlasResult
@@ -186,8 +206,7 @@ namespace RevGame.Editor
             }
         }
 
-        // 只读打开决斗场景，核对两席绑定相同的鸦鸦换帧表、材质和音效，结束后恢复原场景。
-        /// <summary>比对场景实际持有的两席动作、声音表、羽刃材质和术式图，校验后恢复进入时的场景。</summary>
+        /// <summary>核对制作场景两席的姿态、声音与图集引用。派生缺帧时报告动作编号，校验后恢复原场景。</summary>
         private static Sprite[] ValidateDuelSceneAnimationSlices(Sprite[][] yaya)
         {
             Scene prior = SceneManager.GetActiveScene();
@@ -206,6 +225,7 @@ namespace RevGame.Editor
                 PvpDuelView view = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<PvpDuelView>(true)).Single();
                 ValidateDuelActorAnimationSlices(view.FirstAnimator, yaya);
                 ValidateDuelActorAnimationSlices(view.SecondAnimator, yaya);
+                ValidateBranchPresentation(view.gameObject);
                 DuelStrikeEffects effects = view.Effects;
                 Material material = effects.First.material;
                 if (!effects.YayaCastSounds.SequenceEqual(YayaCastAudio.Select(LoadYayaDuelAudio)) ||

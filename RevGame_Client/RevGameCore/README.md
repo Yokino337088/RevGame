@@ -17,13 +17,13 @@ C++17 独立工程。参考 MiniGameCore 的 FrameWindow、CorePipeline 与战�
     py -3 RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
     cmake -S RevGame_Client/RevGameCore -B .codex/work/rev-duel-native -G "Visual Studio 17 2022" -A x64
     cmake --build .codex/work/rev-duel-native --config Release
-    ctest --test-dir .codex/work/rev-duel-native -C Release --output-on-failure
+    ctest --test-dir .codex/work/rev-duel-native -C Release --output-on-failure --no-tests=error
 
-把 Release 输出的 DLL 更新到 Unity 的 Assets/Plugins/RevGameCore/x86_64。Windows 服务端构建自动复制同一份 DLL。其它平台需要构建并部署相应的原生库。
+本机 CMake 可构建开发候选。项目常规回归和正式入库沿 `revgame-native-windows.yml`。该流程统一构建 Windows x64 DLL、Android ARM64 和 ARMv7 共享库以及 WebGL wasm32 归档。Windows、Linux 和 WebGL 的回放指纹通过对账后，机器人在同一次提交同步 Unity 插件及两份回执。手动触发 Player 出包前，仓库会校验这些插件与当前源码一致。
 
 WebGL 使用同一套 C++17 源码。运行 `BuildWebGL.py --unity <Unity.exe> --output <libRevGameCore.a>`，用目标 Editor 自带的 Emscripten 生成归档，内核回归通过后放到 Unity 的 `Assets/Plugins/RevGameCore/WebGL`。WebGL Player 通过 `DllImport("__Internal")` 使用静态 C ABI。见 [WebGL 原生插件与 P/Invoke 复盘](../文档/安卓构建踩坑报告/WebGL原生插件与PInvoke踩坑复盘_2026-11-21.html)。
 
-Unity 2022.3.15f1c1 的 Android Mono 测试包使用 ARMv7。用该 Unity 自带的 NDK 配置 `-DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-22 -DANDROID_STL=c++_static`，将 `libRevGameCore.so` 放入 `Assets/Plugins/Android/libs/armeabi-v7a`，再用 `game.pvp.android-duel-prepare` 装配导入设置。
+Android 使用 NDK r28.2 构建 ABI 为 `arm64-v8a` 和 `armeabi-v7a` 的两份 `libRevGameCore.so`。两者使用 API 22 和静态 C++ 标准库，ELF LOAD 段均按 16 KiB 对齐。Unity 现有导入设置按原 ABI 路径选择对应共享库。
 
 `game.pvp.duel-atlas` 核对 22 个角色动作片段和切片引用，并打包随内置场景交付的 Sprite Atlas V2。Android 出包前构建并发布 Android AB，将 `Assets/StreamingAssets/PC` 临时移出工程，再调用 `game.pvp.android-duel-player`。构建动作会检查 PC 资源已隔离。完成后将 PC 目录和原有 `.meta` 归还到原位。
 
@@ -35,7 +35,7 @@ Unity 自带 AGP 7.1.2 的本地测试包可用 Android API 32 组装。如果�
 
 内置决斗场景引用 `GameRes/Art/Pvp/Duel/Animations` 的动画和角色图集、`GameRes/Material/Pvp/DuelScene` 的材质及 `GameRes/Effects/Pvp/DuelScene` 的粒子预制体。选角、加载和战斗 HUD 通过 RevUI 打开，选角与加载共用的材质在 `GameRes/Material/UI/PvpDuelPrep`。HUD 与准备页各有资源包。
 
-数值改在 Config/Duel.v1.json，运行生成器后同步更新两端。配置指纹包括棋盘资格阈值、固定步长、两席的命中距离及跳跃参数。黑方绯焰读取六招的距离，白方鸦鸦读取追加的六项距离。Unity 的 game.pvp.duel-build 动作用实际编辑器 API 构建决斗场景。
+当前规则源为 `Config/Duel.v2.json`，`Duel.v1.json` 保留为上一版参照。运行生成器会同步更新原生头文件和托管配置。配置指纹包括棋盘资格阈值、固定步长、两席命中距离、跳跃参数和取消图。宿主在选角后将角色范围写入相应席位。前 72 字保留旧字段位置，沉踢和挑羽各追加五字基础、四字取消和一个白席距离。
 
 ## 帧流与生命周期
 
@@ -49,11 +49,13 @@ Unity 自带 AGP 7.1.2 的本地测试包可用 Android API 32 组装。如果�
 
 | 方向 | 字段，均为小端 32 位整数 |
 |---|---|
-| 开局输入 | 协议版本 10，操作 1，72 项配置，64 位种子的低字和高字 |
-| 整帧输入 | 协议版本 10，操作 2，从 1 开始的帧号，黑方意图，白方意图 |
+| 开局输入 | 协议版本 11，操作 1，92 项配置，64 位种子的低字和高字，共 384 字节 |
+| 整帧输入 | 协议版本 11，操作 2，从 1 开始的帧号，黑方意图，白方意图，共 20 字节 |
 | 帧输出 | 帧号、结果、两席状态、两侧命中伤害、世界指纹、两席跳跃高度、可用动作、连击、硬直和鸦印剩余帧数（共 27 字） |
 
-协议 10 保留原来的意图编码。鸦袭命中对方后施加 60 帧鸦印，重复施印刷新，掠羽命中消耗鸦印并额外造成 10 点伤害。掠羽沿当前高度和重力轨迹释放。低两位是方向，接下来三位是攻击槽，第六位是跳跃。玩家可发普攻、技能一、大招和技能二，0 为空意图。普攻二、三段由内核在取消窗口内派生，空挥也可接续。技能取消和连击数仍读取真实命中。绯焰、鸦鸦六个动作的横向命中距离均缩短至协议 8 的 70%，按千分格取整。可接续招式在命中后的首个逻辑帧开放取消。前冲按动作年龄计算整数缓入缓出曲线，在命中帧走完整段，受击打断时停止。受击硬直、已经使用的技能、连击数、跳跃高度和速度都参加指纹与检查点。队列写满返回背压，缓冲不足保留输出。客户端和服务端需要配套更新。旧版检查点与录像须用原协议和规则版本读取。
+每席意图保持六位。低两位是方向，随后三位是请求槽，第六位是跳跃。槽 1 经核心派生实际动作 1、5、6。槽 5 对应实际动作 7 沉踢，只在地面且二段踢命中后的窗口内启动，后续只可接掠羽。槽 6 对应实际动作 8 挑羽，可从地面中立起手，也可接在旋踢命中后，与鸦袭共享连段中的一次使用机会，后续只可接鸦宴。与跳跃同时提交时，核心按原规则处理跳跃与走位，并抑制两个地面请求。请求槽 7 和冲突方向仍在入队时拒绝。
+
+鸦袭命中后施加 60 帧鸦印。掠羽消耗鸦印并增加 10 点伤害，挑羽不改标记。技能取消和连击读取真实命中。前冲用定点的累计缓入缓出进度计算，命中帧走完整段，受击打断时停止。客户端与权威服务须使用同版核心和规则指纹。队列写满返回背压，读取空间不足时保留输出。
 
 ## 联机帧指纹对账
 
@@ -61,7 +63,7 @@ Unity 自带 AGP 7.1.2 的本地测试包可用 Android API 32 组装。如果�
 
 ## 检查点与逻辑录像
 
-- `DuelAuthority.SaveCheckpoint()` 导出最后一个已执行帧的原生世界。格式包含配置、种子、帧号、胜负、黑白完整状态和随机状态。保存、恢复都要求原生输入与输出 FIFO 已排空。恢复需要同局标识和配置，成功后从检查点的下一帧继续。恢复帧的命中属于旧事件，返回的显示基线将命中值清零。
+- `DuelAuthority.SaveCheckpoint()` 导出最后一个已执行帧的原生世界。v11 使用 schema 4 和 520 字节，每席仍为 13 字。保存、恢复要求原生输入与输出 FIFO 已排空。恢复需要同一局号、协议及配置，成功后从下一帧继续。显示基线将已经结算过的命中值清零。
 - `DuelAuthority.CaptureReplay()` 复制已执行的权威帧。录像包含对局 ID、协议与配置指纹、固定步长、显式帧号、两席输入和逐帧预期结果。通过 `DuelReplay.Serialize()` 与 `Deserialize()` 读写小端字节，调用方可选择保存位置。
 - 录像导入和导出以一小时的帧数为上限，以约束文件分配。活跃对局的权威历史继续保留，供延迟客户端补帧。
 - `DuelReplay.ReplayInto()` 在独立的原生实例里重放。从检查点续跑时先核对该帧指纹，再应用后续帧。播放复用已经录下来的电脑输入，逐帧比较世界指纹和命中。分歧时报告帧号，调用方应丢弃该播放实例。

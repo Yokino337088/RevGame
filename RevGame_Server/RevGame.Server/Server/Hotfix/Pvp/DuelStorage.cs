@@ -1,6 +1,7 @@
 using Fantasy.Entitas;
 using RevGame.Pvp.Duel;
 using System.Security.Cryptography;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -9,12 +10,13 @@ namespace Fantasy;
 // 按固定节点地址隔离持久目录，不把房间运行编号或套接字当作跨进程身份。
 internal static class DuelStorage
 {
-    // 部署时可指定持久卷。默认随运行服务的系统用户保存，独立于发布包路径。
+    /// <summary>持久卷按节点与当前决斗指纹划分。不同版本的房间和 WAL 不会接管、刷新或删除彼此的文件。</summary>
     internal static string DirectoryFor(long address)
     {
         string root = Environment.GetEnvironmentVariable("REVGO_DUEL_STATE_DIR") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RevGame", "Duels");
-        string folder = Path.Combine(root, address.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        string folder = Path.Combine(root, address.ToString(CultureInfo.InvariantCulture),
+            "rules-" + DuelAuthority.NetworkFingerprint.ToString("X8", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(folder);
         return folder;
     }

@@ -5,6 +5,16 @@ using System.Text;
 
 namespace RevGame.Pvp.Duel
 {
+    /// <summary>文件容器和摘要有效，但运行中的战斗版本无法执行其中的录像。</summary>
+    internal sealed class DuelReplayRulesMismatchException : IOException
+    {
+        /// <summary>提供保存版本与当前版本，供录像列表在保留原文件的同时显示原因。</summary>
+        internal DuelReplayRulesMismatchException(int savedProtocol)
+            : base($"录像的决斗版本或规则不兼容（录像 v{savedProtocol}，本机 v{DuelConfig.CoreProtocol}）。")
+        {
+        }
+    }
+
     // 单条录像记录来自已执行的权威帧。命中值是该帧的一次性输出。
     internal readonly struct DuelReplayFrame
     {
@@ -131,7 +141,7 @@ namespace RevGame.Pvp.Duel
             return output.ToArray();
         }
 
-        // 先验证格式、长度、顺序和输入范围，再构造可播放的录像。错误字节不会进入原生。
+        /// <summary>验证容器与摘要后拒绝不同战斗规则，再读取同版帧。版本不符的录像不会进入原生。</summary>
         public static DuelReplay Deserialize(byte[]? data)
         {
             if (data == null || data.Length < LegacyHeaderBytes + 1 + FooterBytes ||
@@ -143,12 +153,13 @@ namespace RevGame.Pvp.Duel
             using var reader = new BinaryReader(input);
             int magic = reader.ReadInt32();
             int version = reader.ReadInt32();
-            if (magic != Magic || (version != 1 && version != Version) ||
-                reader.ReadInt32() != DuelConfig.CoreProtocol || reader.ReadInt32() != DuelConfig.Fingerprint ||
-                reader.ReadInt32() != DuelConfig.FrameMs)
+            if (magic != Magic || (version != 1 && version != Version))
             {
-                throw new InvalidDataException("决斗录像版本或规则不匹配。");
+                throw new InvalidDataException("决斗录像格式版本不匹配。");
             }
+            int protocol = reader.ReadInt32();
+            int fingerprint = reader.ReadInt32();
+            int step = reader.ReadInt32();
             int idBytes = reader.ReadInt32();
             int frames = reader.ReadInt32();
             int header = version == 1 ? LegacyHeaderBytes : HeaderBytes;
@@ -169,6 +180,10 @@ namespace RevGame.Pvp.Duel
             if (reader.ReadUInt32() != Checksum(data, payloadBytes))
             {
                 throw new InvalidDataException("决斗录像校验失败。");
+            }
+            if (protocol != DuelConfig.CoreProtocol || fingerprint != DuelConfig.Fingerprint || step != DuelConfig.FrameMs)
+            {
+                throw new DuelReplayRulesMismatchException(protocol);
             }
             input.Position = header;
             string duelId;

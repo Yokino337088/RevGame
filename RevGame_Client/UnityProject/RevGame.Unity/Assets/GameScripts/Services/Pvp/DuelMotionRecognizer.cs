@@ -1,4 +1,5 @@
 using System;
+using RevGame.Pvp.Duel;
 
 namespace RevGame.Pvp
 {
@@ -42,7 +43,11 @@ namespace RevGame.Pvp
         // 鸦宴请求。
         Feast = 3,
         // 掠羽请求。
-        Sweep = 4
+        Sweep = 4,
+        // 二段踢命中后请求沉踢。
+        SinkKick = DuelCorePipe.SinkKickRequest,
+        // 中立或旋踢后请求挑羽。
+        RisingFeather = DuelCorePipe.RisingFeatherRequest
     }
 
     /// <summary>本机手势版本内的规则编号，诊断用编号不进入封帧。</summary>
@@ -55,7 +60,13 @@ namespace RevGame.Pvp
         // 214J。
         M02,
         // 236236J，包含规定的返回路径。
-        M03
+        M03,
+        // 二段踢确认起手后，重新输入下再按 J。
+        B05,
+        // 技巧模式的 623K。
+        B06,
+        // 两种模式共有的简化挑羽 2K。
+        B06Down
     }
 
     /// <summary>方向串的分隔与诊断原因。权限、能量和实际命中仍由业务观察。</summary>
@@ -150,10 +161,13 @@ namespace RevGame.Pvp
         internal readonly bool Jump;
         // 命中的手势编号或直按。
         internal readonly DuelMotionRule Rule;
+        // 沉踢所依附的二段踢起手帧。其它输入不使用此字段。
+        internal readonly int OriginFrame;
 
         /// <summary>构造一次可提交给服务的映射结果，同时保留原始按键供 HUD 和诊断使用。</summary>
         internal DuelResolvedPress(long sequence, long epoch, int frame, long timeMs, long startedMs, DuelInputSource source,
-            DuelInputSource directionSource, DuelPhysicalButton button, DuelRequestSlot slot, bool jump, DuelMotionRule rule)
+            DuelInputSource directionSource, DuelPhysicalButton button, DuelRequestSlot slot, bool jump, DuelMotionRule rule,
+            int originFrame = 0)
         {
             Sequence = sequence;
             Epoch = epoch;
@@ -166,6 +180,7 @@ namespace RevGame.Pvp
             Slot = slot;
             Jump = jump;
             Rule = rule;
+            OriginFrame = originFrame;
         }
     }
 
@@ -173,7 +188,7 @@ namespace RevGame.Pvp
     internal sealed class DuelMotionRecognizer
     {
         // 可查询的本机输入规则版本，与核心版本无关。
-        internal const int RuleVersion = 1;
+        internal const int RuleVersion = 2;
         // 每路最多保留的方向变化数。
         internal const int HistoryCapacity = 32;
         // 方向历史的时间上限，单位毫秒。
@@ -195,7 +210,7 @@ namespace RevGame.Pvp
         // 世界小键盘方向的中心。
         private const int Neutral = 5;
 
-        /// <summary>方向规则以预定义的数字串表达。所有规则由同一个普攻按下边沿触发。</summary>
+        /// <summary>方向规则由预定义方向串、收尾键及唯一的线路请求组成。</summary>
         private readonly struct Rule
         {
             // 固定诊断编号。
@@ -206,12 +221,14 @@ namespace RevGame.Pvp
             internal readonly string Path;
             // 唯一输出的现有请求槽。
             internal readonly DuelRequestSlot Slot;
+            // 直接比较物理收尾键，长短指令只在同一按键内竞争。
+            internal readonly DuelPhysicalButton Button;
 
             /// <summary>装配内置规则，构造时检查输入串和 v10 槽范围。</summary>
-            internal Rule(DuelMotionRule id, string path, int totalMs, DuelRequestSlot slot)
+            internal Rule(DuelMotionRule id, string path, int totalMs, DuelRequestSlot slot, DuelPhysicalButton button = DuelPhysicalButton.Jab)
             {
                 if (string.IsNullOrEmpty(path) || totalMs <= 0 || totalMs > HistoryMs ||
-                    (int)slot < 1 || (int)slot > 4 || id == DuelMotionRule.Direct)
+                    (int)slot < 1 || (int)slot > DuelCorePipe.MaxActionInput || id == DuelMotionRule.Direct)
                 {
                     throw new ArgumentException("决斗方向指令的路径、时间或请求槽无效。");
                 }
@@ -226,6 +243,7 @@ namespace RevGame.Pvp
                 TotalMs = totalMs;
                 Path = path;
                 Slot = slot;
+                Button = button;
             }
         }
 
@@ -235,8 +253,13 @@ namespace RevGame.Pvp
             new Rule(DuelMotionRule.M03, "236236", 520, DuelRequestSlot.Feast),
             new Rule(DuelMotionRule.M03, "2363236", 520, DuelRequestSlot.Feast),
             new Rule(DuelMotionRule.M01, "236", 300, DuelRequestSlot.Raven),
-            new Rule(DuelMotionRule.M02, "214", 300, DuelRequestSlot.Sweep)
+            new Rule(DuelMotionRule.M02, "214", 300, DuelRequestSlot.Sweep),
+            new Rule(DuelMotionRule.B06, "623", 320, DuelRequestSlot.RisingFeather, DuelPhysicalButton.Raven)
         };
+        // 两种控制方案均提供这两个明确的下压入口，使用相同的末键宽限。
+        private static readonly Rule SinkKick = new Rule(DuelMotionRule.B05, "2", 100, DuelRequestSlot.SinkKick);
+        // 短入口同样使用实际进入下方向的时间。
+        private static readonly Rule RisingFeatherDown = new Rule(DuelMotionRule.B06Down, "2", 100, DuelRequestSlot.RisingFeather, DuelPhysicalButton.Raven);
 
         /// <summary>启动时检查方向表。严格规则 ID 和路径唯一，M03 只容许一条同槽绕回。</summary>
         static DuelMotionRecognizer()
@@ -249,7 +272,7 @@ namespace RevGame.Pvp
                     Rule prior = Rules[earlier];
                     bool returnPath = current.Id == DuelMotionRule.M03 && current.Path == "2363236" &&
                         prior.Path == "236236" && current.Slot == prior.Slot && current.TotalMs == prior.TotalMs;
-                    if (current.Path == prior.Path || (current.Id == prior.Id && !returnPath))
+                    if ((current.Path == prior.Path && current.Button == prior.Button) || (current.Id == prior.Id && !returnPath))
                     {
                         throw new InvalidOperationException("决斗方向指令的编号或匹配路径重复。");
                     }
@@ -464,7 +487,7 @@ namespace RevGame.Pvp
 
         /// <summary>为一个新按下边沿选择唯一结果。包括直按、跳跃及队列拒绝在内，收尾后方向串都已消费。</summary>
         internal bool ResolvePress(DuelInputSource source, DuelPhysicalButton button, bool jump, long sequence, int frame,
-            out DuelResolvedPress press)
+            out DuelResolvedPress press, bool technique = true, int secondKickStarted = -1)
         {
             press = default;
             if (sequence <= _lastPress)
@@ -482,25 +505,52 @@ namespace RevGame.Pvp
             DuelMotionRule matched = DuelMotionRule.Direct;
             DuelInputSource directionSource = DuelInputSource.None;
             long startedMs = _lastMs;
-            if (!jump && button == DuelPhysicalButton.Jab && _active != DuelInputSource.None)
+            int originFrame = 0;
+            if (!jump && _active != DuelInputSource.None)
             {
                 History history = _active == DuelInputSource.Keyboard ? _keyboard : _touch;
                 history.DiscardBefore(_lastMs - HistoryMs);
+                if (TryResolveMotion(history, button, technique, secondKickStarted, out Rule rule, out startedMs))
+                {
+                    matched = rule.Id;
+                    slot = rule.Slot;
+                    directionSource = _active;
+                    originFrame = matched == DuelMotionRule.B05 ? secondKickStarted : 0;
+                }
+            }
+            press = new DuelResolvedPress(sequence, _epoch, frame, _lastMs, startedMs, source, directionSource, button, slot, jump, matched, originFrame);
+            Reset(release: false);
+            return true;
+        }
+
+        /// <summary>同一个收尾键先查技巧长串，再查两种方案共有的下压入口。</summary>
+        private bool TryResolveMotion(History history, DuelPhysicalButton button, bool technique, int secondKickStarted,
+            out Rule matched, out long start)
+        {
+            if (technique)
+            {
                 foreach (Rule rule in Rules)
                 {
-                    if (TryMatch(history, rule, out long start))
+                    if (rule.Button == button && TryMatch(history, rule, 0, out start))
                     {
-                        matched = rule.Id;
-                        slot = rule.Slot;
-                        startedMs = start;
-                        directionSource = _active;
-                        break;
+                        matched = rule;
+                        return true;
                     }
                 }
             }
-            press = new DuelResolvedPress(sequence, _epoch, frame, _lastMs, startedMs, source, directionSource, button, slot, jump, matched);
-            Reset(release: false);
-            return true;
+            if (button == DuelPhysicalButton.Jab && secondKickStarted >= 0 && TryMatch(history, SinkKick, secondKickStarted, out start))
+            {
+                matched = SinkKick;
+                return true;
+            }
+            if (button == DuelPhysicalButton.Raven && TryMatch(history, RisingFeatherDown, 0, out start))
+            {
+                matched = RisingFeatherDown;
+                return true;
+            }
+            matched = default;
+            start = _lastMs;
+            return false;
         }
 
         /// <summary>物理键到输入槽的唯一映射。跳跃单独编码，不占用攻击槽。</summary>
@@ -517,7 +567,7 @@ namespace RevGame.Pvp
         }
 
         /// <summary>从最新记录倒查一个连续后缀。仅允许短暂回中和双圈专用的返回斜向。</summary>
-        private bool TryMatch(History history, Rule rule, out long start)
+        private bool TryMatch(History history, Rule rule, int minimumFrame, out long start)
         {
             start = _lastMs;
             int index = 0;
@@ -572,7 +622,7 @@ namespace RevGame.Pvp
                 newer = older;
             }
             start = newer.TimeMs;
-            return _lastMs - start <= rule.TotalMs;
+            return newer.Frame >= minimumFrame && _lastMs - start <= rule.TotalMs;
         }
     }
 }

@@ -88,10 +88,12 @@ def patch_inputs():
 
 def delivery_inputs():
     """只对 main 推送分发构建工作流。原生库输入与 native_windows.py 共用一份定义。"""
+    import native_clients
     import native_windows
     from release_asset_bundles import ASSETS, GENERATED, RESOURCE_INPUTS
 
     yield "native", [*native_windows.INPUTS, *native_windows.PRODUCTS, native_windows.RECEIPT,
+                     *native_clients.BUILD_INPUTS, *native_clients.PRODUCTS, native_clients.RECEIPT,
                      "tools/UnityCI/native_windows.py"]
     # 成品、共享映射或下载分组改变时也须核验，不能只看源图。
     # 各类原生增量交付共用 game-assets 的单写者。是否需要构建 AB 仍由独立资源指纹决定。
@@ -141,7 +143,11 @@ def main():
             selected = base == "0" * 40 or changed(base, paths)
             print(f"{name}={str(selected).lower()}")
     for name, project in PROJECTS.items():
-        selected = event == "workflow_dispatch" or base == "0" * 40 or changed(base, inputs(project))
+        paths = list(inputs(project))
+        # 这两个宿主直接编译当前 native 确定性核心，任何源码改动也会选择它们。
+        if name in ("duel", "service"):
+            paths.append("RevGame_Client/RevGameCore")
+        selected = event == "workflow_dispatch" or base == "0" * 40 or changed(base, paths)
         print(f"{name}={str(selected).lower()}")
 
 

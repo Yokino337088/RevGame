@@ -307,7 +307,7 @@ namespace RevGame.Pvp.Duel
             return true;
         }
 
-        // 恢复完整状态，再按预计帧和上行顺序重演有限步。沙盒的伤害、命中和终局不会交给表现消费者。
+        /// <summary>从完整检查点按原上行次序重演，沿用封帧邮箱的等待和淘汰规则，画面只取运动。</summary>
         private void Rebuild()
         {
             if (!_sandbox.TryRestoreCheckpoint(_checkpoint, _checkpointBytes))
@@ -331,6 +331,8 @@ namespace RevGame.Pvp.Duel
             for (int step = 1; step <= _lead; step++)
             {
                 int frame = _anchor.Frame + step;
+                DuelSnapshot before = _sandbox.Snapshot;
+                local.DiscardUnavailableSinkKick(before, _black);
                 // 与权威的逐步消费顺序一致，不能在一次重演中用后一个招式覆盖前一个。
                 bool used = false;
                 while (pendingIndex < _count && Math.Min(limit, _pending[pendingIndex].Frame) <= frame)
@@ -372,7 +374,7 @@ namespace RevGame.Pvp.Duel
                 {
                     local.RestoreDirection(_preview & 3, frame - 1);
                 }
-                int own = local.Take(_sandbox.Snapshot, _black);
+                int own = local.Take(before, _black);
                 // 对端最后方向最多延续四步，出现受击或出招时不猜下一次移动。
                 bool interrupted = _black ? _anchor.SecondStun > 0 || _anchor.SecondAction != 0 :
                     _anchor.FirstStun > 0 || _anchor.FirstAction != 0;

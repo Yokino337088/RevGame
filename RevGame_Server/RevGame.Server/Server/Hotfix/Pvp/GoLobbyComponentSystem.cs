@@ -5,6 +5,7 @@ using Fantasy.Async;
 using Fantasy.Entitas;
 using Fantasy.Network;
 using RevGame.Pvp;
+using RevGame.Pvp.Duel;
 
 namespace Fantasy;
 
@@ -76,6 +77,7 @@ public static class GoLobbyComponentSystem
         // 有令牌时走恢复路径。校验失败交还客户端处理，避免旧局被当成新身份。
         // 只有明确申请且经过同房探测的在线换网才保留封帧状态，普通恢复一律重新就绪。
         bool preserve = false;
+        bool supportsCurrentDuel = request.DuelFingerprint == DuelAuthority.NetworkFingerprint;
         if (!string.IsNullOrEmpty(request.ResumeToken))
         {
             // 32 字节随机值以十六进制编码，合法长度固定为 64 字符。
@@ -94,9 +96,16 @@ public static class GoLobbyComponentSystem
                 reason = "恢复令牌已过期，请重新匹配。";
                 return 4;
             }
+            if (player.Room is { ClosedAt: 0 } active && (active.DuelOpening || active.DuelId.Length != 0) && !supportsCurrentDuel)
+            {
+                // 升降版不能接管仍断线可恢复的席位，也不能让下一次推送进入旧内核。
+                player = null;
+                reason = "原决斗的规则版本与此客户端不匹配。";
+                return 4;
+            }
             if (cold && (player.Room == null || player.Room.ClosedAt != 0 || player.Room.Finished ||
                 player.Room.DuelId != request.ResumeToken[67..] || player.Room.RoomId != player.Room.DuelId ||
-                request.DuelFingerprint != RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint))
+                !supportsCurrentDuel))
             {
                 player = null;
                 reason = "原决斗已经结束或协议不匹配。";
@@ -114,7 +123,7 @@ public static class GoLobbyComponentSystem
                 player.Connection is { IsDisposed: false } previousOwner && previousOwner.RuntimeId == proof.ProbeOwner &&
                 self.Player(previousOwner) == player && player.Room is { ClosedAt: 0, Finished: false } live &&
                 live.RuntimeId == proof.ProbeRoom && live.DuelId.Length > 0 &&
-                request.DuelFingerprint == RevGame.Pvp.Duel.DuelAuthority.NetworkFingerprint;
+                supportsCurrentDuel;
             // 恢复继续使用原来的规则和场次，防止中途更改配置导致双方棋谱分叉。
             if (player.RulesJson != request.RulesJson || player.MatchKind != request.MatchKind)
             {
@@ -125,6 +134,10 @@ public static class GoLobbyComponentSystem
         }
         if (player != null)
         {
+            if (player.WaitingNode != null && player.QueuedForCurrentDuel != supportsCurrentDuel)
+            {
+                self.RemoveFromQueue(player);
+            }
             // 磁盘只保存单向摘要，验证原房和规则后才用玩家出示的真实令牌重建在线索引。
             if (player.Token.StartsWith('#'))
             {
@@ -200,7 +213,7 @@ public static class GoLobbyComponentSystem
         return 0;
     }
 
-    /// <summary>处理入队或取消。无法立即匹配时保留队列节点，交给下一次入队或扫尾任务重试。</summary>
+    /// <summary>处理本客户端所属匹配池的入队和退出。没有对手时保留原节点等待重试。</summary>
     public static uint Match(this GoLobbyComponent self, GoPlayerEntity player, bool cancel, int localRating, out string reason)
     {
         reason = "";
@@ -223,8 +236,9 @@ public static class GoLobbyComponentSystem
             return 0;
         }
         self.RemoveFromQueue(player);
-        // 用场次和完整规则文本分隔队列，只有同一组的玩家可以互相匹配。
-        var key = (player.MatchKind, player.RulesJson);
+        // 只接受当前规则的决斗资格。其它指纹集中在围棋池，避免分配无限版本桶。
+        player.QueuedForCurrentDuel = player.Connection.SupportsCurrentDuel();
+        var key = (player.MatchKind, player.RulesJson, player.QueuedForCurrentDuel);
         if (!self.Waiting.TryGetValue(key, out var queue))
         {
             queue = new LinkedList<GoPlayerEntity>();
@@ -336,13 +350,14 @@ public static class GoLobbyComponentSystem
             if (queue.Count == 0)
             {
                 // 最后一位离开后清掉空队列，避免规则组合持续堆积。
-                self.Waiting.Remove((player.MatchKind, player.RulesJson));
+                self.Waiting.Remove((player.MatchKind, player.RulesJson, player.QueuedForCurrentDuel));
             }
         }
         // 链表引用、入队时间和本次排队分数一起清空。
         player.WaitingNode = null;
         player.QueuedAt = 0;
         player.QueuedRating = 0;
+        player.QueuedForCurrentDuel = false;
     }
 
     /// <summary>向仍在线的玩家推送退队状态和超时提示，客户端可以重新发起匹配。</summary>
@@ -569,7 +584,7 @@ public static class GoLobbyComponentSystem
         // 双方收到同一场对局的结果，分数增减按各自的座位方向返回。
         state.RatingFinalized = room.RatingFinalized;
         // 把权威决斗标识和两席兼容性附在围棋状态上，供入场和重连恢复。
-        state.DuelId = room.DuelId;
+        state.DuelId = player.Connection.SupportsCurrentDuel() ? room.DuelId : "";
         state.DuelAvailable = room.HasDuelPeers();
         state.RatingDelta = player.Side == (int)GoSide.Black ? room.BlackRatingDelta : -room.BlackRatingDelta;
         // 只对显式协商的新客户端发送当前一手。握手、重连、主动同步与旧客户端仍用完整棋谱。

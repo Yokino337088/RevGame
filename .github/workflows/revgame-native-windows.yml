@@ -1,4 +1,4 @@
-# 核对并更新 Unity 所用的 Windows x64 决斗 DLL，回写前比较 Windows 和 Linux 的原生回放。
+# 同步 Unity 使用的决斗原生库，回写前对账 Windows、Linux 和 WebGL 的固定回放。
 name: RevGame 决斗内核同步 Windows DLL
 
 # 声明这个流程可以通过哪些 GitHub 事件启动。
@@ -45,9 +45,13 @@ jobs:
           sparse-checkout: |
             /tools/UnityCI/
             /RevGame_Client/RevGameCore/WindowsBuild.json
+            /RevGame_Client/RevGameCore/ClientBuild.json
             /RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs
             /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/arm64-v8a/libRevGameCore.so
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/armeabi-v7a/libRevGameCore.so
+            /RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/WebGL/libRevGameCore.a
           # 按精确路径执行稀疏检出，包括逐个指定的文件。
           sparse-checkout-cone-mode: false
           # 检出结束后不持久保存 Git 凭据，步骤需要访问 API 时单独传令牌。
@@ -63,7 +67,12 @@ jobs:
         # 读取 C++ 源码与生成输入摘要，决定现有 DLL 是否需要重建。
         name: 扫描 C++、生成器和决斗配置摘要
         # 核对当前提交的原生决斗库与生成输入，输出是否需要同步。
-        run: python -B tools/UnityCI/native_windows.py scan
+        run: |
+          if python -B tools/UnityCI/native_clients.py check; then
+            printf 'needed=false\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'needed=true\n' >> "$GITHUB_OUTPUT"
+          fi
 
   # 生成 Windows x64 候选库，验证 C++ 测试和 C# 调用桥。
   windows:
@@ -95,8 +104,10 @@ jobs:
       - uses: actions/setup-dotnet@v5
         # 为当前 Action 传入下面的检出、缓存、版本或产物选项。
         with:
-          # 安装项目规范或原生决斗校验所需的 .NET 8 SDK。
-          dotnet-version: '8.0.x'
+          # 预测回归使用 .NET 8，服务与玩家预输入回归使用 .NET 10。
+          dotnet-version: |
+            8.0.x
+            10.0.x
       # 生成共享决斗配置，并让 CMake 与 C# 测试验证同一份 Windows 库。
       - name: 生成两端配置并执行 CMake 回归
         # 以下变量只供这个步骤及其启动的程序读取。
@@ -135,6 +146,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # 用同一份候选内核验证两端在弱网下的逐帧一致性。
           dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release -- --weak-network
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 玩家预输入、上下文淘汰和本机封帧也必须通过同一份候选 DLL。
+          dotnet run --project tools/PvpServiceChecks/PvpServiceChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # 准备候选 DLL、构建记录及 Windows 回放证据。
           python -B tools/UnityCI/native_windows.py stage (Join-Path $env:RUNNER_TEMP 'revgame-native-candidate') $dll (Join-Path $build 'Release/RevGameCoreChecks.exe')
@@ -208,12 +222,65 @@ jobs:
           # 产物保留三天，供随后验包、发布或问题复查。
           retention-days: 3
 
-  # 双端证据匹配才把 Windows 候选库与生成配置回写主分支。
+  # Android 只交付正式两种 ABI。WebGL 复用 GameCI 出包镜像中的编译器和 Node，不需要 Unity 授权。
+  clients:
+    name: 构建 Android 双 ABI 与验证 WebGL 原生回放
+    needs: detect
+    if: needs.detect.outputs.needed == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      WEBGL_EDITOR_IMAGE: unityci/editor@sha256:ddbda695dbb05dbc7fd7bc8f88a4da19846bb0c0f8d9921f459a95df76d1d600
+      DUEL_NDK_VERSION: 28.2.13676358
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: 生成三端共用决斗规则并编译客户端候选
+        shell: bash
+        run: |
+          candidate="$RUNNER_TEMP/revgame-native-clients"
+          mkdir -p "$candidate/WebGL"
+          python -B RevGame_Client/RevGameCore/Config/GenerateDuelConfig.py
+          sdkmanager --install "ndk;$DUEL_NDK_VERSION"
+          ndk="$ANDROID_SDK_ROOT/ndk/$DUEL_NDK_VERSION"
+          for spec in 'arm64-v8a 22' 'armeabi-v7a 22'; do
+            read -r abi api <<< "$spec"
+            build="$RUNNER_TEMP/revgame-$abi"
+            cmake -S RevGame_Client/RevGameCore -B "$build" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DCMAKE_BUILD_TYPE=Release -DANDROID_ABI="$abi" -DANDROID_PLATFORM="android-$api" \
+              -DANDROID_STL=c++_static -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
+            cmake --build "$build" --target RevGameCore --parallel
+            mkdir -p "$candidate/$abi"
+            cp "$build/libRevGameCore.so" "$candidate/$abi/"
+          done
+          # 用正式 WebGL 出包镜像实际链接 C ABI 并重放，回执从 Node 的输出读取。
+          docker run --rm --entrypoint /bin/bash -u "$(id -u):$(id -g)" \
+            -e HOME=/tmp -v "$GITHUB_WORKSPACE:/source:ro" -v "$candidate:/output" \
+            "$WEBGL_EDITOR_IMAGE" -ec '
+              python3 -B /source/RevGame_Client/RevGameCore/BuildWebGL.py \
+                --unity /opt/unity/Editor/Unity --output /output/WebGL/libRevGameCore.a \
+                --fingerprint /output/webgl-replay.txt
+            '
+          # 核对两份 ELF 的 ABI、16 KiB 对齐及 wasm32 归档后才写候选回执。
+          python -B tools/UnityCI/native_clients.py stage "$candidate" "$candidate/webgl-replay.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: RevGameCore-Clients-${{ github.sha }}
+          path: ${{ runner.temp }}/revgame-native-clients/
+          if-no-files-found: error
+          retention-days: 3
+
+  # 三端重放指纹一致才将所有客户端候选和生成配置一起回写主分支。
   sync:
     # 使用这个显示名在 Actions 作业列表与日志中识别当前阶段。
-    name: 将验证通过的 DLL 回写 main
-    # 等到 Windows 产物和 Linux 回放指纹都已经可供双端对照。
-    needs: [windows, linux]
+    name: 将验证通过的决斗库回写 main
+    # 等待四种客户端原生产物和 Linux 重演证据。
+    needs: [windows, linux, clients]
     # 在托管 Ubuntu Runner 上执行这一段 CI 工作。
     runs-on: ubuntu-latest
     # 为该作业设置 10 分钟的硬上限，超时后由 Actions 结束。
@@ -266,6 +333,10 @@ jobs:
           name: RevGameCore-Linux-Replay-${{ github.sha }}
           # 把 Linux 回放指纹与 Windows 候选分开存放，供同步前比较。
           path: ${{ runner.temp }}/linux
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: RevGameCore-Clients-${{ github.sha }}
+          path: ${{ runner.temp }}/clients
       # 双端证据通过后复核主分支，回写固定文件并通知后续检查。
       - name: 核对当前 main、提交固定文件并补跑新提交的常规 CI
         # 以下变量只供这个步骤及其启动的程序读取。
@@ -276,34 +347,35 @@ jobs:
           GH_REPO: ${{ github.repository }}
         # 在同一个 Shell 步骤中执行下面的命令，使局部变量和退出状态能够传递。
         run: |
-          # 先确认当前 main 中的 Windows DLL 是否已匹配。
-          if python -B tools/UnityCI/native_windows.py check; then
+          # 先核对已在 main 上的所有客户端原生库，避免相同候选重复回写。
+          if python -B tools/UnityCI/native_clients.py check; then
             # 失败步骤重跑时，先前的推送可能已成功。这时只补发同一提交的 CI 事件。
             previous_run=$(git log -1 --format='%(trailers:key=RevGameCore-Run,valueonly)')
             # 若匹配的 DLL 来自其它运行，本轮无需再次通知。
             if [[ "$previous_run" != "$GITHUB_RUN_ID" ]]; then
               # 在输出中说明 main 已包含符合预期的 DLL。
-              echo 'main 已有匹配当前源码的 Windows DLL。'
+              echo 'main 已有匹配当前源码的客户端决斗库。'
               # 既有匹配库且不需补发通知时直接结束。
               exit 0
             # 同一次运行已有回写提交时保留后面的补发路径。
             fi
-          # 当前入库 DLL 不匹配时安装经双端验证的候选。
+          # 任一库不匹配时安装同一提交构建的完整候选集合。
           else
-            # 安装前会重新以当前 main 核对真源和两个平台的录像。普通推送保护最后一步的并发更新。
+            # 安装前以当前 main 核对所有真源。Windows/Linux 和 Windows/WebGL 依次比对真实回放。
             python -B tools/UnityCI/native_windows.py install "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/linux/linux-replay.txt"
-            # 只暂存 Windows 构建清单和生成的 C++ 决斗协议头。
-            # 同时暂存 Unity 使用的同版 C# 决斗配置。
-            # 暂存 C# 桥实际加载的 Windows x64 DLL。
-            git add -- RevGame_Client/RevGameCore/WindowsBuild.json RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h \
+            python -B tools/UnityCI/native_clients.py install "$RUNNER_TEMP/clients" "$RUNNER_TEMP/candidate"
+            # 同一提交写入四份插件、两份回执和两端规则，保留现有 .meta。
+            git add -- RevGame_Client/RevGameCore/{WindowsBuild,ClientBuild}.json RevGame_Client/RevGameCore/Include/DuelProtocol.Generated.h \
               RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel/DuelConfig.Generated.cs \
-              RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll
+              RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll \
+              RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/WebGL/libRevGameCore.a \
+              RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/{arm64-v8a,armeabi-v7a}/libRevGameCore.so
             # 按项目规范验收即将回写的暂存文件。
             python -B tools/RevPolicy/check.py --staged
             # 以 GitHub Actions 机器人的身份生成同步提交。
             # 提交说明同时记录源码 SHA 和运行号，便于复验与重试。
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m '同步 Windows x64 决斗内核' -m "RevGameCore-Source: $GITHUB_SHA" -m "RevGameCore-Run: $GITHUB_RUN_ID"
+              commit -m '同步各客户端决斗内核' -m "RevGameCore-Source: $GITHUB_SHA" -m "RevGameCore-Run: $GITHUB_RUN_ID"
             # 按正常快进规则把回写结果推到 main。
             git push origin HEAD:refs/heads/main
           # 已完成安装推送或同轮重试识别后，进入通知步骤。
@@ -313,4 +385,4 @@ jobs:
           # 发送 revgame-native-synced 事件，让常规 CI 检查这个提交。
           gh api --method POST "repos/$GH_REPO/dispatches" -f event_type=revgame-native-synced -F "client_payload[sha]=$synced"
           # 在摘要标出 DLL 回写提交与已请求的检查。
-          printf 'Windows DLL 已同步至 `%s`，已请求常规 CI 检查该提交。\n' "$synced" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Windows、Android 和 WebGL 决斗库已同步至 `%s`，已请求常规 CI 检查。\n' "$synced" >> "$GITHUB_STEP_SUMMARY"

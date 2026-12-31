@@ -27,7 +27,7 @@ namespace RevGame.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>实际交给两席的最近一次停顿时长，单位为毫秒。追帧补播不延长动作。</summary>
         internal int ContactHoldMsForCheck { get; private set; }
-        /// <summary>触发过接触的动作位图。第零至第五位依次对应原生动作一至六。</summary>
+        /// <summary>触发过接触的动作位图。位号等于原生动作编号减一，旧招与两招派生独立记录。</summary>
         internal int ContactActionsForCheck { get; private set; }
 #endif
 
@@ -42,7 +42,7 @@ namespace RevGame.View
             public float Scale;
         }
 
-        /// <summary>从原稿实测的六个接触间距。每个值都和本招的靴尖、手掌或施法轨迹成对。</summary>
+        /// <summary>接触构图使用靴尖、手掌或术式锚点。沉踢复用低位伸腿，挑羽收近至肩掌距离。</summary>
         private static float ArtworkGap(int action)
         {
             return action switch
@@ -53,6 +53,8 @@ namespace RevGame.View
                 2 => 472,
                 4 => 320,
                 3 => 436,
+                7 => 248,
+                8 => 188,
                 _ => 0
             };
         }
@@ -264,7 +266,7 @@ namespace RevGame.View
 #endif
         }
 
-        /// <summary>按本次招式挑选攻、受、镜头的独立节奏。鸦袭在旋踢之后回落，掠羽破印才触发重切。</summary>
+        /// <summary>按权威动作挑选攻、受、镜头的节奏。沉踢短停且低，挑羽向上卸力，已有招式的节拍保持。</summary>
         private StrikeProfile Strike(int seat, int action, int facing, Vector2 target, bool detonated, bool current)
         {
             Effects.Hit(seat, action, facing, target, detonated, current);
@@ -275,6 +277,8 @@ namespace RevGame.View
             {
                 5 => new StrikeProfile(16, 24, new Vector2(6, 0), new Vector2(2, 0), 65),
                 6 => new StrikeProfile(33, 40, new Vector2(16, 7), new Vector2(6.4f, 4.8f), 122),
+                7 => new StrikeProfile(18, 26, new Vector2(8, -1), new Vector2(3.4f, -1.8f), 79),
+                8 => new StrikeProfile(24, 36, new Vector2(10, 9), new Vector2(4.2f, 4.6f), 108),
                 2 => new StrikeProfile(0, 24, new Vector2(4, 1), new Vector2(2, 0), 70),
                 4 when detonated => new StrikeProfile(33, 48, new Vector2(17, 3), new Vector2(10, 1), 128),
                 4 => new StrikeProfile(16, 30, new Vector2(9, 1), new Vector2(4, 0), 104),

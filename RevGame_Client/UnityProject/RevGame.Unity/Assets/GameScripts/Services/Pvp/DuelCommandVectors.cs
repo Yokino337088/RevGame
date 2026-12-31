@@ -16,14 +16,17 @@ namespace RevGame.Pvp
             internal readonly string Events;
             // 按攻击出现次序给出的请求槽数字。
             internal readonly string Expected;
+            // 经典只接受简化短指令，技巧额外检查完整方向串。
+            internal readonly bool Technique;
 
             /// <summary>固定输入事件与相应的请求槽，运行时不读取外部资料。</summary>
-            internal Case(string id, int facing, string events, string expected)
+            internal Case(string id, int facing, string events, string expected, bool technique = true)
             {
                 Id = id;
                 Facing = facing;
                 Events = events;
                 Expected = expected;
+                Technique = technique;
             }
         }
 
@@ -56,6 +59,16 @@ namespace RevGame.Pvp
             new Case("A24", 1, "02 305 763 956 118J", "1"),
             new Case("A25", 1, "0J 70J 140J 180K 205L 222I", "111243"),
             new Case("A26", 1, "02 1303 2006 240J", "2"),
+            new Case("B01", 1, "0S 12 101J", "5", false),
+            new Case("B02", 1, "02 1S 50J", "1"),
+            new Case("B03", -1, "02 100K", "6", false),
+            new Case("B04", 1, "06 602 1203 180K", "6"),
+            new Case("B05", -1, "04 602 1201 180K", "6"),
+            new Case("B06", 1, "06 602 1203 180K", "2", false),
+            new Case("B07", 1, "0S 12 102J", "1"),
+            new Case("B08", 1, "02 30F 50K", "2"),
+            new Case("B09", 1, "02 30K 50K", "62"),
+            new Case("B10", 1, "02 101K", "2")
         };
 
         /// <summary>只执行给定编号的固定向量。未知用例返回 false，已执行向量由调用者比较预期和结果。</summary>
@@ -75,11 +88,11 @@ namespace RevGame.Pvp
         }
 
         /// <summary>把文档中的小键盘世界方向转换成与真实摇杆相同的离散轴。</summary>
-        internal static bool FeedWorld(DuelMotionRecognizer motion, DuelInputSource source, int world)
+        internal static bool FeedWorld(DuelMotionRecognizer motion, DuelInputSource source, int world, int frame = 0)
         {
             int x = ((world - 1) % 3 - 1) * DuelMotionRecognizer.AxisScale;
             int y = ((world - 1) / 3 - 1) * DuelMotionRecognizer.AxisScale;
-            return motion.FeedDirection(source, x, y, false, 0, out _, out _);
+            return motion.FeedDirection(source, x, y, false, frame, out _, out _);
         }
 
         /// <summary>按输入表既定顺序同步时钟和朝向。事件同毫秒时由表中位置提供先后。</summary>
@@ -88,6 +101,8 @@ namespace RevGame.Pvp
             var motion = new DuelMotionRecognizer();
             int facing = test.Facing;
             long epoch = 1;
+            int confirmedFrame = 0;
+            int secondKickStarted = -1;
             string actual = "";
             foreach (string entry in test.Events.Split(' '))
             {
@@ -102,10 +117,15 @@ namespace RevGame.Pvp
                     epoch++;
                     motion.Reset(release: true);
                 }
+                else if (symbol == 'S')
+                {
+                    // 只改变采集上下文，之前已经按住的下方向保留它最初观察到的帧。
+                    secondKickStarted = ++confirmedFrame;
+                }
                 motion.Synchronize(epoch, facing, ms);
                 if (symbol >= '1' && symbol <= '9')
                 {
-                    FeedWorld(motion, DuelInputSource.Touch, symbol - '0');
+                    FeedWorld(motion, DuelInputSource.Touch, symbol - '0', confirmedFrame);
                     continue;
                 }
                 DuelPhysicalButton button = symbol switch
@@ -117,7 +137,7 @@ namespace RevGame.Pvp
                     _ => DuelPhysicalButton.None
                 };
                 if (button != DuelPhysicalButton.None && motion.ResolvePress(DuelInputSource.Keyboard, button, false,
-                    motion.NextSequence(), 0, out DuelResolvedPress press))
+                    motion.NextSequence(), confirmedFrame, out DuelResolvedPress press, test.Technique, secondKickStarted))
                 {
                     actual += (char)('0' + (int)press.Slot);
                 }

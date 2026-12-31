@@ -123,7 +123,7 @@ namespace RevGame.Pvp
         /// <summary>只在本局技巧模式记录。画面暂停和查询不会生成新的业务事件。</summary>
         internal void RecordDuelCommand(DuelCommandRecord entry)
         {
-            if (DuelUsesTechnique)
+            if (DuelTracesCommands)
             {
                 DuelCommandsTrace?.Add(entry);
             }
@@ -132,7 +132,7 @@ namespace RevGame.Pvp
         /// <summary>记录已通过原校验的水位。该结果表示接收或封口进度，实际起手需读确认动作。</summary>
         private void TraceDuelCommandReceipt(DuelReply reply, bool sealedReply)
         {
-            if (!DuelUsesTechnique)
+            if (!DuelTracesCommands)
             {
                 return;
             }

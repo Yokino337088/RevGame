@@ -17,6 +17,8 @@ namespace RevGame.Editor
 
         /// <summary>退出请求发出后的编辑器时钟秒数，留出时间让 RevCLI 领取回执；零表示没有待退出请求。</summary>
         private static double _exitAt;
+        // 原生插件已映射到进程内。开发者明确安装同版库后，可以在安全编辑态请求重启。
+        private static bool _nativeRestart;
 
         /// <summary>只读检查本工程的 Burst 标记和当前能否安全退出。编辑器仍在原会话。</summary>
         [RevAutomationAction("game.burst.restart-status", Environment = "edit", ReadOnly = true, Keys = new string[0],
@@ -44,7 +46,21 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("当前工程没有 Burst 重启标记，编辑器将保持打开。");
             }
 
-            string blocker = FindExitBlocker();
+            return ScheduleExit(nativeRestart: false);
+        }
+
+        /// <summary>替换决斗 DLL 后按正常退出流程释放旧映射。保留现场校验和迟到复核。</summary>
+        [RevAutomationAction("game.duel.native-exit-for-restart", Environment = "edit", Confirm = true, Keys = new string[0],
+            Description = "决斗原生库已更换时安全退出当前工程，随后由 RevCLI connect 重开")]
+        public static object ExitForDuelNativeRestart(RevAutomationRequest request)
+        {
+            return ScheduleExit(nativeRestart: true);
+        }
+
+        /// <summary>先确认没有未保存的 Unity 数据，再预约一次可由 CLI 收到回执的退出。</summary>
+        private static object ScheduleExit(bool nativeRestart)
+        {
+            string blocker = FindExitBlocker(allowAtlasPacking: nativeRestart);
             if (blocker.Length > 0)
             {
                 throw new InvalidOperationException("暂不能退出编辑器：" + blocker);
@@ -52,6 +68,7 @@ namespace RevGame.Editor
 
             if (_exitAt == 0)
             {
+                _nativeRestart = nativeRestart;
                 _exitAt = EditorApplication.timeSinceStartup + 1;
                 EditorApplication.update += ExitWhenReady;
             }
@@ -66,7 +83,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>找出会阻止安全退出的活动或未保存内容。空字符串代表本轮检查可以退出。</summary>
-        private static string FindExitBlocker()
+        private static string FindExitBlocker(bool allowAtlasPacking = false)
         {
             if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode ||
                 EditorApplication.isCompiling || EditorApplication.isUpdating || BuildPipeline.isBuildingPlayer)
@@ -98,6 +115,17 @@ namespace RevGame.Editor
                 }
 
                 string path = AssetDatabase.GetAssetPath(asset);
+                if (allowAtlasPacking && asset is UnityEngine.U2D.SpriteAtlas &&
+                    path == "Assets/GameRes/Art/Pvp/Duel/Animations/DuelFighters.spriteatlasv2")
+                {
+                    // Play 退出会把图集 V2 的打包对象标脏。先走 Unity 的正常保存检查，保留实际用户修改。
+                    AssetImporter importer = AssetImporter.GetAtPath(path);
+                    if (importer != null && EditorUtility.IsDirty(importer))
+                    {
+                        return "图集导入设置有未保存的改动：" + path;
+                    }
+                    continue;
+                }
                 if ((path.StartsWith("Assets/", StringComparison.Ordinal) ||
                     path.StartsWith("Packages/", StringComparison.Ordinal) ||
                     path.StartsWith("ProjectSettings/", StringComparison.Ordinal)) &&
@@ -120,13 +148,19 @@ namespace RevGame.Editor
 
             EditorApplication.update -= ExitWhenReady;
             _exitAt = 0;
-            string blocker = FindExitBlocker();
-            if (!HasRestartMarker() || blocker.Length > 0)
+            bool nativeRestart = _nativeRestart;
+            _nativeRestart = false;
+            string blocker = FindExitBlocker(allowAtlasPacking: nativeRestart);
+            if ((!nativeRestart && !HasRestartMarker()) || blocker.Length > 0)
             {
-                Debug.LogWarning("Burst 恢复已取消退出：" + (blocker.Length > 0 ? blocker : "重启标记已不存在"));
+                Debug.LogWarning("编辑器已取消退出：" + (blocker.Length > 0 ? blocker : "重启标记已不存在"));
                 return;
             }
 
+            if (nativeRestart && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return;
+            }
             EditorApplication.Exit(0);
         }
     }

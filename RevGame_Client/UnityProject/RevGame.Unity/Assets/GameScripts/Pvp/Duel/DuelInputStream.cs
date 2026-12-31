@@ -395,9 +395,10 @@ namespace RevGame.Pvp.Duel
             return true;
         }
 
-        // 同一帧可合并方向。遇到第二次点按或上一招仍在等待，保留它及其后续序号给下一帧。
+        /// <summary>先释放失去上下文的沉踢，再按原顺序接纳至多一个按钮字。合并方向时不会重放已确认输入。</summary>
         internal int Take(ref DuelInputMailbox mailbox, DuelSnapshot before, bool black)
         {
+            mailbox.DiscardUnavailableSinkKick(before, black);
             bool used = false;
             while (mailbox.Sequence < _received)
             {

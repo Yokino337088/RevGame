@@ -9,7 +9,7 @@ namespace RevGame.View
     [RequireComponent(typeof(Animation), typeof(Image))]
     public sealed class DuelActorAnimator : MonoBehaviour, RevIHeavyFSMOwner
     {
-        // 表现姿态槽：待机、跑动、腾空、三招式与倒地。名称对应场景里的 Legacy Clip。
+        // 原有姿态序号对应场景里的 Legacy Clip。新派生排在末尾，由已绑定的原画合成独立序列。
         private enum Pose
         {
             // 站立循环，没有移动和招式时使用。
@@ -33,7 +33,11 @@ namespace RevGame.View
             // 取消窗口内接续的普攻三段。
             Attack6,
             // 原生受击硬直期间的反应片段。
-            Hit
+            Hit,
+            // 沉踢，先从二踢的收膝接续，再压低脚跟伸腿和快速归位。
+            Attack7,
+            // 挑羽，从低肩蓄势走到抬掌，按本招年龄回到抱臂。
+            Attack8
         }
         // Unity 不能直接序列化交错数组，用一层对象保存每个姿态的帧序列。
         [System.Serializable]
@@ -45,8 +49,26 @@ namespace RevGame.View
             public int contactIndex;
         }
 
-        // 与 Pose 枚举一一对应，由决斗场景配方预先绑定。
+        // 原有姿态与 Pose.Idle 至 Pose.Hit 对应，由决斗场景配方预先绑定。
         [SerializeField] private SpriteSequence[] spriteSequences;
+        // 沉踢只持有已有图集的帧引用，开战前装配一次。
+        private SpriteSequence _heelFinish;
+        // 挑羽共用正式原画的肩线和回腕，不另读贴图。
+        private SpriteSequence _risingFeather;
+
+        // 一号脚的压低姿态衔接二踢收膝。下标 2 为贴地接触，收腿后归回站姿。
+        private static readonly (Pose pose, int frame)[] HeelFinishSources =
+        {
+            (Pose.Attack5, 3), (Pose.Attack1, 1), (Pose.Attack1, 2),
+            (Pose.Attack1, 3), (Pose.Attack5, 0), (Pose.Attack1, 0)
+        };
+        // 取掠羽原画中蓄肩、探手和回腕的关键张，另排挑羽的上扬时点。
+        private static readonly (Pose pose, int frame)[] RisingFeatherSources =
+        {
+            (Pose.Attack4, 2), (Pose.Attack4, 5), (Pose.Attack4, 8),
+            (Pose.Attack4, 11), (Pose.Attack4, 12), (Pose.Attack4, 14),
+            (Pose.Attack4, 16), (Pose.Attack4, 20), (Pose.Attack4, 22)
+        };
         // 有完整待机循环的角色才换图，其余角色保留第一张站姿。
         [SerializeField] private bool animateIdle;
         // 可选的待机帧结束时间，单位为从循环起点累计的秒数。为空时用动画片段的均匀采样率。
@@ -118,7 +140,8 @@ namespace RevGame.View
         // 跑动片段是否实际换图。
         public bool RunSpriteMotion => (_animatedPoses & (1 << (int)Pose.Run)) != 0;
         // 任一权威招式片段是否实际换图。
-        public bool AttackSpriteMotion => (_animatedPoses & ((7 << (int)Pose.Attack1) | (7 << (int)Pose.Attack4))) != 0;
+        public bool AttackSpriteMotion =>
+            (_animatedPoses & ((7 << (int)Pose.Attack1) | (7 << (int)Pose.Attack4) | (3 << (int)Pose.Attack7))) != 0;
         // 两张不同的受击图曾实际可见，供决斗状态快照检查。
         internal bool HitSpriteMotion => (_animatedPoses & (1 << (int)Pose.Hit)) != 0;
         // 最近观察到的招式起始逻辑帧。
@@ -190,7 +213,7 @@ namespace RevGame.View
             }
         }
 
-        // 注册场景配方里的姿态片段，从待机开始。
+        /// <summary>注册原有和派生姿态，从待机开始。正式开战前再预热派生序列。</summary>
         private void Awake()
         {
             _animation = GetComponent<Animation>();
@@ -220,6 +243,8 @@ namespace RevGame.View
                 4 => Pose.Attack4,
                 5 => Pose.Attack5,
                 6 => Pose.Attack6,
+                7 => Pose.Attack7,
+                8 => Pose.Attack8,
                 _ => altitude > 0 ? Pose.Jump : moving ? Pose.Run : Pose.Idle
             };
             if (next == Pose.Idle && _playingPose == Pose.Hit && _sampleRate > 0 &&
@@ -265,12 +290,12 @@ namespace RevGame.View
             }
         }
 
-        // 读取片段采样率。直接落屏的 UGUI Sprite 只由权威播放头驱动。
+        /// <summary>以确认的动作起始帧切换角色曲线。派生以独立时间表取样已经装配的帧引用。</summary>
         private void PlayPose(Pose pose, string clip)
         {
             BeginPoseFade(pose);
             // 两席共享预绑定的片段引用，采样时钟和当前姿态仍由各自的动画器持有。
-            AnimationClip asset = _animation.GetClip(clip);
+            AnimationClip asset = pose is Pose.Attack7 or Pose.Attack8 ? null : _animation.GetClip(clip);
             _sampleRate = asset == null ? 0 : asset.frameRate;
             if (_playingPose == Pose.Idle)
             {
@@ -279,10 +304,81 @@ namespace RevGame.View
             _playingPose = pose;
             _poseSeconds = pose == Pose.Idle ? _idleResumeSeconds : 0;
             int index = (int)pose;
-            SpriteSequence sequence = spriteSequences != null && index < spriteSequences.Length ? spriteSequences[index] : null;
+            SpriteSequence sequence = pose switch
+            {
+                Pose.Attack7 => _heelFinish,
+                Pose.Attack8 => _risingFeather,
+                _ => spriteSequences != null && index < spriteSequences.Length ? spriteSequences[index] : null
+            };
             _playingFrames = sequence?.frames;
             _contactIndex = sequence?.contactIndex ?? 0;
             _loop = pose == Pose.Run || (pose == Pose.Idle && animateIdle);
+        }
+
+        /// <summary>开局与回放挂载 HUD 时准备两个固定帧序列。保留擂台现有切片和图集引用。</summary>
+        internal void PrepareBranchPoses()
+        {
+            if (_heelFinish != null && _risingFeather != null)
+            {
+                return;
+            }
+            ValidateBranchPoseBindings();
+            _heelFinish = BuildBranchPose(HeelFinishSources, DuelActionTiming.HeelContactIndex);
+            _risingFeather = BuildBranchPose(RisingFeatherSources, DuelActionTiming.FeatherContactIndex);
+        }
+
+        /// <summary>复核两个新动作引用的原画。供开战和编辑器打包前调用，缺帧时报告具体动作与原画位置。</summary>
+        public void ValidateBranchPoseBindings()
+        {
+            ValidateBranchPose(7, HeelFinishSources, DuelActionTiming.HeelContactIndex);
+            ValidateBranchPose(8, RisingFeatherSources, DuelActionTiming.FeatherContactIndex);
+        }
+
+        /// <summary>逐张读现有场景引用，校准接触前最后一刻和权威接触帧的图序。</summary>
+        private void ValidateBranchPose(int action, (Pose pose, int frame)[] sources, int contact)
+        {
+            foreach (var source in sources)
+            {
+                if (BranchSourceFrame(source.pose, source.frame) == null)
+                {
+                    throw new System.InvalidOperationException($"决斗动作 {action} 缺少 {name} 的原画 {source.pose}/{source.frame}。");
+                }
+            }
+            int hit = DuelConfig.ActionHitFrame(action);
+            int duration = DuelConfig.ActionDuration(action);
+            if (hit <= 0 || duration <= hit ||
+                DuelActionTiming.SpriteIndex(action, hit - .001f, contact, sources.Length) != contact - 1 ||
+                DuelActionTiming.SpriteIndex(action, hit, contact, sources.Length) != contact)
+            {
+                throw new System.InvalidOperationException($"决斗动作 {action} 的接触原画与确认命中帧不一致。");
+            }
+            for (int frame = 0; frame < sources.Length; frame++)
+            {
+                float seconds = DuelActionTiming.KeySeconds(action, frame, contact, sources.Length);
+                if (DuelActionTiming.SpriteIndex(action, seconds / DuelActionTiming.Step, contact, sources.Length) != frame)
+                {
+                    throw new System.InvalidOperationException($"决斗动作 {action} 的第 {frame + 1} 张姿态时间重叠或倒退。");
+                }
+            }
+        }
+
+        /// <summary>按动作专用顺序复制已有 Sprite 引用，每席在装配时仅执行一次。</summary>
+        private SpriteSequence BuildBranchPose((Pose pose, int frame)[] sources, int contact)
+        {
+            var frames = new Sprite[sources.Length];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = BranchSourceFrame(sources[i].pose, sources[i].frame);
+            }
+            return new SpriteSequence { frames = frames, contactIndex = contact };
+        }
+
+        /// <summary>只访问原擂台绑定的序列。空槽、短序列和未绑定的 Sprite 都让预检失败。</summary>
+        private Sprite BranchSourceFrame(Pose pose, int frame)
+        {
+            int index = (int)pose;
+            Sprite[] frames = spriteSequences != null && index < spriteSequences.Length ? spriteSequences[index]?.frames : null;
+            return frames != null && frame < frames.Length ? frames[frame] : null;
         }
 
         // 旧图层是当前角色的表现子节点，随场景一起退出；关闭射线检测，避免覆盖 HUD 的触屏输入。
@@ -328,12 +424,14 @@ namespace RevGame.View
             {
                 Pose.Idle => .085f,
                 Pose.Run or Pose.Jump => .07f,
-                Pose.Attack2 or Pose.Attack3 or Pose.Attack4 => .032f,
+                Pose.Attack2 or Pose.Attack3 or Pose.Attack4 or Pose.Attack8 => .032f,
+                Pose.Attack7 => .036f,
                 _ => .065f
             };
             _outgoingImage.enabled = true;
-            // 六招起手首帧均有可见底色，与起手音同帧出现；后续仍按原画和确认年龄选帧。
-            bool attack = destination is Pose.Attack1 or Pose.Attack2 or Pose.Attack3 or Pose.Attack4 or Pose.Attack5 or Pose.Attack6;
+            // 起手首帧即有可见底色，与起手声同帧出现。后续仍按确认年龄选帧。
+            bool attack = destination is Pose.Attack1 or Pose.Attack2 or Pose.Attack3 or Pose.Attack4 or Pose.Attack5 or Pose.Attack6
+                or Pose.Attack7 or Pose.Attack8;
             _fadeStarted = Time.unscaledTime - (attack ? _fadeSeconds * .25f : 0);
         }
 
@@ -388,7 +486,7 @@ namespace RevGame.View
             float sample = SampleOrdinaryPose();
             if (action > 0)
             {
-                float elapsed = DuelRavenGraphic.IsSpell(action) ? DuelActionTiming.Age(age, frameFraction) : age + frameFraction;
+                float elapsed = DuelRavenGraphic.UsesProgrammedStrike(action) ? DuelActionTiming.Age(age, frameFraction) : age + frameFraction;
                 if (action == 3 && flockTime >= 0)
                 {
                     elapsed = flockTime / DuelActionTiming.Step;

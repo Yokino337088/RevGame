@@ -50,7 +50,7 @@ python tools/RevPolicy/check.py --staged
 | 要交付的内容 | 实际入口与验收 |
 | --- | --- |
 | 主分支或 PR 的代码和资产 | `revgame-policy.yml` 核对规范，并按改动选择离线规则、决斗预测及围棋服务。同一流程在编译输入变化时执行 GameCI 导入和 Unity 脚本编译。游戏测试仍走其对应入口。 [规范任务](../../../../.github/workflows/revgame-policy.yml) |
-| 决斗原生接口、协议或库 | `revgame-native-windows.yml` 检测源文件和提交中的清单，Windows 构建 DLL，Linux 验证同版原生代码，合格后回写 Windows 库并通知常规检查。 [原生工作流](../../../../.github/workflows/revgame-native-windows.yml) |
+| 决斗原生接口、协议或库 | `revgame-native-windows.yml` 构建 Windows DLL、Android 双 ABI 和 WebGL 归档。Windows、Linux 与 wasm32 回放一致后一起回写四份客户端库及回执，通知常规检查。 [原生工作流](../../../../.github/workflows/revgame-native-windows.yml) |
 | 源资源、图集或需要重建的 AB | 默认只验本机目标包，通过后与源码一起推送。`revgame-asset-bundles.yml` 验证已入库的包，只补建缺版目标，自动合验后回写。排查云端产物时核对 `RevGame-AB-Source`、公共映射及清单。 [三端 AB 工作流](../../../../.github/workflows/revgame-asset-bundles.yml) |
 | Revolution 运行库升级和跨 Unity 版本兼容 | `revgame-revolution-compatibility.yml` 从实际导入来源读取包和提交，调用固定版本的 Revolution 可复用兼容性工作流。检查版本矩阵的导入与编译结论。 [兼容性检查](../../../../.github/workflows/revgame-revolution-compatibility.yml) |
 | Android、Windows 或 WebGL 的 GameCI 测试包 | `revgame-gameci-test-android.yml`、`revgame-gameci-test-windows.yml`、`revgame-gameci-test-webgl.yml` 手动调用统一打包流程。看测试包身份、测试能力和实际产物。 [Android](../../../../.github/workflows/revgame-gameci-test-android.yml) · [Windows](../../../../.github/workflows/revgame-gameci-test-windows.yml) · [WebGL](../../../../.github/workflows/revgame-gameci-test-webgl.yml) |

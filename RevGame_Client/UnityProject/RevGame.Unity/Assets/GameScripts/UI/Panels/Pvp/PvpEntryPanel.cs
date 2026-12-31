@@ -16,6 +16,10 @@ namespace RevGame.Pvp
         [SerializeField] private Texture2D themeSheet;
         /// <summary>背景选择器与本面板同寿命，复用时只需收起窗口。</summary>
         private PvpThemePicker _themePicker;
+        // 复用现有对战入口的按钮样式，文字跟随本机下局控制方案。
+        private Text _duelControlsLabel;
+        // 说明和确认框随本入口销毁，离场时撤销迟到的选择回调。
+        private GameConfirmation _duelControlsDialog;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>只允许从当前可见入口检查或切换主题。</summary>
@@ -30,6 +34,8 @@ namespace RevGame.Pvp
         protected override void OnClose()
         {
             _themePicker?.Close();
+            _duelControlsDialog?.Dispose();
+            _duelControlsDialog = null;
         }
 
         /// <summary>晴昼原画铺满视口，横牌和教学询问保留在等比安全框里。</summary>
@@ -43,6 +49,7 @@ namespace RevGame.Pvp
                 _themePicker = new PvpThemePicker(transform, themeSheet);
             }
             BindTutorialChoice();
+            BindDuelControls();
             SetEntryTitle("server", PvpServerPanel.PageTitle, "在线匹配");
             SetEntryTitle("lan", "局域网联机", "同一 Wi-Fi");
             SetEntryTitle("computer", "本地人机", "离线练习");
@@ -51,6 +58,45 @@ namespace RevGame.Pvp
             {
                 "themeOverlay/" + GameMobileLayout.ViewportVeil, "screenBackground", "tutorialChoice/" + GameMobileLayout.ViewportVeil
             }, "westBorder");
+        }
+
+        /// <summary>用同一页的奶白返回横钮承载控制设置。与另一侧画境按钮对称，资源引用留在现有 Pvp 菜单。</summary>
+        private void BindDuelControls()
+        {
+            var template = transform.Find("back").GetComponent<Button>();
+            Button selector = PvpTutorialControls.Button("duelControls", template, transform, "",
+                .070f, .854f, .263f, .935f, OpenDuelControls);
+            selector.image.type = template.image.type;
+            selector.image.pixelsPerUnitMultiplier = template.image.pixelsPerUnitMultiplier;
+            _duelControlsLabel = selector.GetComponentInChildren<Text>(true);
+            _duelControlsLabel.fontSize = 26;
+            PvpTutorialControls.SetRect(_duelControlsLabel.rectTransform, .18f, .12f, .96f, .88f);
+            ButtonFeedback.Attach(selector);
+            Array.Resize(ref _menuContent, _menuContent.Length + 1);
+            _menuContent[_menuContent.Length - 1] = selector.gameObject;
+        }
+
+        /// <summary>玩家确认后才切换下局方案。两种方案都保留沉踢和挑羽的下压指令。</summary>
+        private void OpenDuelControls()
+        {
+            if (_entering || _duelControlsDialog?.IsOpen == true)
+            {
+                return;
+            }
+            bool next = !PvpService.DuelTechniquePreference;
+            const string commands = "下 + 普攻  沉踢（二段踢后）\n下 + 鸦袭  挑羽（近身或旋踢后）\n技巧模式可用 236J、214J、236236J、623K。";
+            _duelControlsDialog = new GameConfirmation("决斗操作", commands,
+                next ? "启用技巧" : "使用经典", "取消", () =>
+                {
+                    PvpService.SetDuelTechniquePreference(next);
+                    PaintDuelControls();
+                });
+        }
+
+        /// <summary>首次打开和确认选择后回读本机偏好。当前对局已经冻结的方案不受此处影响。</summary>
+        private void PaintDuelControls()
+        {
+            _duelControlsLabel.text = PvpService.DuelTechniquePreference ? "决斗操作 · 技巧" : "决斗操作 · 经典";
         }
 
         /// <summary>为常规菜单说明各模式需要的连接和设备，首次教学询问仍沿用自己的文字。</summary>
@@ -109,6 +155,7 @@ namespace RevGame.Pvp
         protected override void OnOpen()
         {
             _entering = false;
+            PaintDuelControls();
             var flow = RevServices.GetRequired<GameFlow>();
             ShowTutorialChoice(flow.Screen == GameScreen.Home && flow.ShouldPromptPvpTutorial);
         }

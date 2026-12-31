@@ -90,6 +90,14 @@ namespace RevGame.View
         private static readonly Slice Dais = new Slice(3140, 1380, 936, 156, -410, 131, 820, 134);
         /// <summary>响指时间点才点亮的掌心光。</summary>
         private static readonly Slice Snap = new Slice(4004, 1544, 80, 104, 15, -141, 34, 44);
+        /// <summary>复用掌心光的像素并重新居中，让沉踢接触的亮点贴在脚跟。</summary>
+        private static readonly Slice HeelSpark = new Slice(4004, 1544, 80, 104, -17, -22, 34, 44);
+        /// <summary>同图集的暖白不透明像素。以顶点颜色乘暖金后，画出沉踢的新弧线。</summary>
+        private const float HeelArcU = 4044.5f / 4096f;
+        /// <summary>暖白像素的纵向 UV，原稿从左上开始，Unity 从左下开始。</summary>
+        private const float HeelArcV = 1 - 1596.5f / 2048f;
+        /// <summary>最多八段固定四边形。低档不减掉表示方向所需的主轨迹。</summary>
+        private const int HeelArcSegments = 8;
         /// <summary>响指时两翼之间的金色浮尘。</summary>
         private static readonly Slice WingDust = new Slice(2696, 1112, 584, 260, -384, -196, 784, 347);
 
@@ -143,6 +151,50 @@ namespace RevGame.View
                 }
                 _mesh.AddTriangle(first, first + 1, first + 2);
                 _mesh.AddTriangle(first + 2, first + 3, first);
+            }
+
+            /// <summary>沿脚跟从水平推到画布下方。每段连续拼接，后侧薄、前沿亮，使用同一个材质批次。</summary>
+            internal void DrawHeelArc(Vector2 center, float length, float depth, float thickness, float opacity, float reach)
+            {
+                if (opacity <= 0 || reach <= 0)
+                {
+                    return;
+                }
+                Vector2 origin = _origin + new Vector2(_facing * center.x, center.y);
+                var vertex = UIVertex.simpleVert;
+                vertex.uv0 = new Vector2(HeelArcU, HeelArcV);
+                vertex.uv1 = new Vector4(0, 0, -1, 2);
+                Vector2 lastPoint = new Vector2(origin.x - _facing * length * .64f, origin.y + depth);
+                float lastWidth = 0;
+                float lastAlpha = 0;
+                for (int segment = 1; segment <= HeelArcSegments; segment++)
+                {
+                    float percent = segment / (float)HeelArcSegments;
+                    float t = percent * reach;
+                    float curve = 1 - t;
+                    var next = origin + new Vector2(_facing * length * (t - .64f), depth * curve * curve);
+                    // 用固定多项式收尖和淡出，避免热路径取三角函数或另建网格缓冲。
+                    float width = thickness * 4 * percent * (1 - percent);
+                    float alpha = opacity * Mathf.Clamp01(3 * percent) * (1 - .45f * percent);
+                    int first = _mesh.currentVertCount;
+                    vertex.position = lastPoint + Vector2.up * lastWidth;
+                    vertex.color = new Color(1, .83f, .48f, lastAlpha);
+                    _mesh.AddVert(vertex);
+                    vertex.position = next + Vector2.up * width;
+                    vertex.color = new Color(1, .83f, .48f, alpha);
+                    _mesh.AddVert(vertex);
+                    vertex.position = next - Vector2.up * width;
+                    vertex.color = new Color(.91f, .44f, .13f, alpha * .64f);
+                    _mesh.AddVert(vertex);
+                    vertex.position = lastPoint - Vector2.up * lastWidth;
+                    vertex.color = new Color(.91f, .44f, .13f, lastAlpha * .64f);
+                    _mesh.AddVert(vertex);
+                    _mesh.AddTriangle(first, first + 1, first + 2);
+                    _mesh.AddTriangle(first + 2, first + 3, first);
+                    lastPoint = next;
+                    lastWidth = width;
+                    lastAlpha = alpha;
+                }
             }
         }
 
@@ -338,7 +390,15 @@ namespace RevGame.View
             {
                 _castTime[seat] = Mathf.Max(previous, DuelActionTiming.FlockHitSeconds + hit.Age);
             }
-            if (hit.Age >= (hit.Action == 3 ? DuelActionTiming.FlockEcho + DuelActionTiming.FlockRingSeconds : hit.Broken ? .34f : .28f))
+            // 沉踢回到站姿前清掉贴地金弧。挑羽的亮芯也只给一拍，保留原有大招和破印的回响长度。
+            float lifetime = hit.Action switch
+            {
+                3 => DuelActionTiming.FlockEcho + DuelActionTiming.FlockRingSeconds,
+                7 => .17f,
+                8 => .205f,
+                _ => hit.Broken ? .34f : .28f
+            };
+            if (hit.Age >= lifetime)
             {
                 hit = default;
             }
@@ -352,10 +412,10 @@ namespace RevGame.View
             _centers[1] = second;
             SampleClock(0, state.FirstAction, state.FirstAge, fraction.x);
             SampleClock(1, state.SecondAction, state.SecondAge, fraction.y);
-            bool hasSpell = IsSpell(state.FirstAction) || IsSpell(state.SecondAction) ||
+            bool hasStrike = UsesProgrammedStrike(state.FirstAction) || UsesProgrammedStrike(state.SecondAction) ||
                 _bursts[0].Action != 0 || _bursts[1].Action != 0;
-            _wingLayer.Present(hasSpell || _system.particleCount > 0);
-            bool active = hasSpell || state.FirstMark > 0 || state.SecondMark > 0;
+            _wingLayer.Present(hasStrike || _system.particleCount > 0);
+            bool active = hasStrike || state.FirstMark > 0 || state.SecondMark > 0;
             if (active || _visible)
             {
                 SetVerticesDirty();
@@ -387,10 +447,10 @@ namespace RevGame.View
             SetVerticesDirty();
         }
 
-        // 逻辑槽 2、3、4 分别表示鸦袭、鸦宴和掠羽。
-        internal static bool IsSpell(int action)
+        /// <summary>以原生动作编号选择程序画布。旧三段腿法仍按已烘焙原画出网格。</summary>
+        internal static bool UsesProgrammedStrike(int action)
         {
-            return action is 2 or 3 or 4;
+            return action is 2 or 3 or 4 or 7 or 8;
         }
 
         /// <summary>沿施法方向喷出碎羽，普通档和低档减少装饰数量，保留出手方向和命中点。</summary>
@@ -428,23 +488,29 @@ namespace RevGame.View
                 6 => new Vector2(10, 89),
                 2 => new Vector2(-27, 27),
                 4 => new Vector2(-22, 20),
+                7 => new Vector2(-47, -179),
+                8 => new Vector2(-38, 38),
                 _ => new Vector2(-22, 2)
             };
             return target + new Vector2(offset.x * facing, offset.y);
         }
 
-        /// <summary>只登记确认的法术，腿法前景由命中精灵负责。空挥和提前取消不会生成白芯、印记碎裂或落地回响。</summary>
+        /// <summary>只登记权威确认的程序命中。空挥和提前取消不会生成沉踢亮点、挑羽白芯或原有法术回响。</summary>
         internal Vector2 Impact(int seat, int action, int facing, Vector2 target, bool detonated)
         {
             Vector2 point = TouchPoint(action, facing, target);
-            if (IsSpell(action))
+            if (UsesProgrammedStrike(action))
             {
                 _bursts[seat] = new Burst
                 {
                     Center = point, Action = action, Facing = facing, Broken = detonated, Started = DuelActionTiming.ImpactNow
                 };
                 _impactAge[seat] = -1;
-                Scatter(point, facing, detonated || action == 3 ? 17 : 9, true);
+                // 新派生都有短小的定向轨迹，使用图集上的少量碎屑，避免额外的随机散片遮住动作。
+                if (action != 7 && action != 8)
+                {
+                    Scatter(point, facing, detonated || action == 3 ? 17 : 9, true);
+                }
             }
             return point;
         }
@@ -502,7 +568,7 @@ namespace RevGame.View
             return aligned ? TouchPoint(action, facing, _centers[1 - seat]) : origin + new Vector2(reach * facing, 26);
         }
 
-        /// <summary>只有当前施法尚未交给命中图层时才画起手。前一招已确认的回响可以和下一招蓄力同帧出现。</summary>
+        /// <summary>当前动作尚未交接给本招命中图层时绘制起手，上一招的已确认余光可继续收尾。</summary>
         private void DrawSeat(VertexHelper mesh, int seat, int action, int facing, bool foreground)
         {
             ref Burst hit = ref _bursts[seat];
@@ -511,23 +577,31 @@ namespace RevGame.View
                 var atHit = new CanvasPose(mesh, hit.Center, hit.Facing);
                 DrawHit(atHit, seat, ref hit, foreground);
             }
-            if (!IsSpell(action) || hit.Action == action)
+            if (!UsesProgrammedStrike(action) || hit.Action == action)
             {
                 return;
             }
 
             float seconds = _castTime[seat];
             float contact = DuelConfig.ActionHitFrame(action) * DuelActionTiming.Step;
-            float fade = Mathf.Clamp01(1 - (seconds - contact) / .11f);
+            float tail = action is 7 or 8 ? .075f : .11f;
+            float fade = Mathf.Clamp01(1 - (seconds - contact) / tail);
             if (fade <= 0)
             {
                 return;
             }
             Vector2 origin = _centers[seat];
-            Vector2 end = SpellEnd(action, seat, facing);
-            var pose = new CanvasPose(mesh, end, facing);
             float travel = Mathf.InverseLerp(DuelActionTiming.ReleaseSeconds(action), contact, seconds);
             float charge = Mathf.SmoothStep(0, 1, seconds / DuelActionTiming.ReleaseSeconds(action));
+            if (action is 7 or 8)
+            {
+                // 起手轨迹锚定出招者。接触图等权威事件，空挥时沿自己的动作范围收掉。
+                var caster = new CanvasPose(mesh, origin, facing);
+                DrawBranchCast(caster, action, foreground, charge * fade, travel);
+                return;
+            }
+            Vector2 end = SpellEnd(action, seat, facing);
+            var pose = new CanvasPose(mesh, end, facing);
             if (action == 3)
             {
                 DrawSummon(mesh, seat, facing, pose, seconds, travel, fade, foreground);
@@ -588,6 +662,72 @@ namespace RevGame.View
                 pose.Draw(broken ? VioletMist : JadeMist, alpha, x, y, stretch: width);
                 pose.Draw(broken ? VioletSweep : JadeSweep, alpha, x, y, angle: angle, stretch: width);
             }
+        }
+
+        /// <summary>绘制两招各自的出手路径。背层为主轨迹，前层只留短轮廓，确认接触图另行绘制。</summary>
+        private static void DrawBranchCast(in CanvasPose pose, int action, bool foreground, float alpha, float travel)
+        {
+            float progress = Mathf.SmoothStep(0, 1, travel);
+            if (action == 7)
+            {
+                if (!foreground)
+                {
+                    var toe = new Vector2(126 + 49 * progress, -174 - 8 * progress);
+                    pose.DrawHeelArc(toe, 146, 41, 7.5f, alpha * .95f, .16f + .84f * progress);
+                }
+                return;
+            }
+
+            // 青羽从肩线斜向上挑。笔锋较掠羽短，抬升和旋转来自本招的逻辑年龄。
+            float x = 150 + 85 * progress;
+            float y = 25 - 103 * progress;
+            float angle = -12 - 35 * progress;
+            if (foreground)
+            {
+                pose.Draw(JadeEdge, alpha * .8f, x, y - 7, .51f, angle, .48f + .27f * progress);
+            }
+            else
+            {
+                pose.Draw(JadeSweep, alpha, x, y, .58f, angle, .55f + .28f * progress);
+                if (GameDisplaySettings.Budget.EffectBudget(0, 0, 1) > 0)
+                {
+                    pose.Draw(RavenMotes, alpha * .44f * progress, x + 9, y - 17, .46f, angle + 32);
+                }
+            }
+        }
+
+        /// <summary>确认接触后，沉踢只亮脚踝，挑羽白芯向上收束。低亮度档仍保留接触位置。</summary>
+        private static float DrawBranchHit(in CanvasPose pose, int action, bool foreground, float age, float light)
+        {
+            float progress = Mathf.Clamp01(age / (action == 7 ? .17f : .205f));
+            float alpha = 1 - Mathf.SmoothStep(0, 1, progress);
+            float core = light * (1 - Mathf.InverseLerp(.034f, .115f, age));
+            if (action == 7)
+            {
+                if (foreground)
+                {
+                    pose.Draw(HeelSpark, core, 16 * progress, 5 * progress, .80f + .26f * progress, 22);
+                    pose.Draw(Ember, alpha * .70f, 29 + 36 * progress, 16 + 19 * progress, .45f, 20 + 26 * progress);
+                }
+                else
+                {
+                    pose.DrawHeelArc(new Vector2(19 * progress, -5 - 13 * progress), 142, 32, 6.5f, alpha * .92f, 1);
+                }
+            }
+            else if (foreground)
+            {
+                pose.Draw(JadeEdge, alpha * .86f, 50 + 65 * progress, -10 - 72 * progress, .49f, -43, .60f);
+                pose.Draw(JadeStar, core, 15 * progress, -38 * progress, .56f + .19f * progress, -27, .85f);
+            }
+            else
+            {
+                pose.Draw(JadeSweep, alpha, 58 + 58 * progress, -60 * progress, .54f, -36, .6f);
+                if (GameDisplaySettings.Budget.EffectBudget(0, 1, 1) > 0)
+                {
+                    pose.Draw(JadeSparks, alpha * .78f, 14 * progress, -96 * progress, .58f, -42);
+                }
+            }
+            return core;
         }
 
         /// <summary>以肩为轴扇开双翼。300 毫秒保留对称轮廓，响指后 50 毫秒内将月轮和羽翼转到落击位置。</summary>
@@ -687,14 +827,58 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>仅横扫碎印和鸦宴有第二次瞬态。首次提交使用完整接触稿，二拍只延伸该击的亮芯、碎片或地环。</summary>
+        /// <summary>绘制已确认接触的亮芯，并记录实际进入前景网格的动作。破印与鸦宴仍有各自的回响。</summary>
         private void DrawHit(in CanvasPose pose, int seat, ref Burst hit, bool foreground)
         {
             float age = hit.Age;
             bool flash = GameDisplaySettings.Budget.Enabled(RevVisualMute.Flash);
             float light = flash ? 1 : .34f;
+            float core;
+            float alpha = 0;
+            if (hit.Action is 7 or 8)
+            {
+                core = DrawBranchHit(pose, hit.Action, foreground, age, light);
+            }
+            else
+            {
+                core = DrawSpellHit(pose, hit, foreground, age, light, out alpha);
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            if (foreground && core > 0)
+            {
+                // 原六种接触的位不移动。新派生占第六、第七位，供旧六连与新招各自验收。
+                int bit = hit.Action is 7 or 8 ? hit.Action - 1 : hit.Broken ? 5 : hit.Action == 3 ? 4 : 3;
+                ContactMask |= 1 << bit;
+            }
+            ImpactStages |= 1 << Mathf.Min(4, (int)(age / .05f));
+#endif
+#if UNITY_EDITOR
+            if (seat == 0 && foreground && !hit.HitPainted && core > 0)
+            {
+                hit.HitPainted = true;
+                SpellHitFrameForCapture = Time.frameCount;
+            }
+            if (seat == 0 && !hit.EchoPainted)
+            {
+                if (!foreground && hit.Broken && age >= DuelActionTiming.MarkEcho && alpha > 0)
+                {
+                    hit.EchoPainted = true;
+                    MarkEchoFrameForCapture = Time.frameCount;
+                }
+                else if (foreground && hit.Action == 3 && age >= DuelActionTiming.FlockEcho)
+                {
+                    hit.EchoPainted = true;
+                    FlockEchoFrameForCapture = Time.frameCount;
+                }
+            }
+#endif
+        }
+
+        /// <summary>原有三种术式保留首拍亮芯和回响顺序，返回实际埋入前景的亮芯强度供诊断使用。</summary>
+        private static float DrawSpellHit(in CanvasPose pose, in Burst hit, bool foreground, float age, float light, out float alpha)
+        {
             float t = Mathf.InverseLerp(.052f, hit.Broken ? .31f : .235f, age);
-            float alpha = 1 - Mathf.SmoothStep(0, 1, t);
+            alpha = 1 - Mathf.SmoothStep(0, 1, t);
             float flight = 1 - (1 - t) * (1 - t);
             float core = light * (1 - Mathf.InverseLerp(.052f, .171f, age));
             if (hit.Action == 2)
@@ -733,34 +917,7 @@ namespace RevGame.View
             {
                 DrawEclipse(pose, age);
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-            if (foreground && core > 0)
-            {
-                int bit = hit.Broken ? 5 : hit.Action == 3 ? 4 : 3;
-                ContactMask |= 1 << bit;
-            }
-            ImpactStages |= 1 << Mathf.Min(4, (int)(age / .05f));
-#endif
-#if UNITY_EDITOR
-            if (seat == 0 && foreground && !hit.HitPainted && core > 0)
-            {
-                hit.HitPainted = true;
-                SpellHitFrameForCapture = Time.frameCount;
-            }
-            if (seat == 0 && !hit.EchoPainted)
-            {
-                if (!foreground && hit.Broken && age >= DuelActionTiming.MarkEcho && alpha > 0)
-                {
-                    hit.EchoPainted = true;
-                    MarkEchoFrameForCapture = Time.frameCount;
-                }
-                else if (foreground && hit.Action == 3 && age >= DuelActionTiming.FlockEcho)
-                {
-                    hit.EchoPainted = true;
-                    FlockEchoFrameForCapture = Time.frameCount;
-                }
-            }
-#endif
+            return core;
         }
     }
 }

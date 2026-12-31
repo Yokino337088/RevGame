@@ -468,12 +468,13 @@ jobs:
   duel-prediction:
     needs: revgame-policy
     if: needs.revgame-policy.outputs.duel == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             tools/DuelPredictionChecks
+            RevGame_Client/RevGameCore
             RevGame_Server/RevGame.Server/Server/Entity/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Duel
@@ -483,6 +484,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: 编译当前提交的决斗核心
+        shell: pwsh
+        run: |
+          # 回归直接使用本提交的原生源码，等待跨平台校验的已提交 DLL 不作为测试输入。
+          $native = Join-Path $env:RUNNER_TEMP 'revgame-duel-native'
+          cmake -S RevGame_Client/RevGameCore -B $native -G 'Visual Studio 17 2022' -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build $native --config Release --target RevGameCore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath (Join-Path $native 'Release/RevGameCore.dll') -Destination 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/'
       - name: 双端弱网帧同步（延迟、抖动、丢包、重复和短时断网）
         if: github.event_name == 'workflow_dispatch' && inputs.target == 'full'
         run: dotnet run --project tools/DuelPredictionChecks/DuelPredictionChecks.csproj -c Release -- --weak-network
@@ -493,12 +504,13 @@ jobs:
   pvp-service:
     needs: revgame-policy
     if: needs.revgame-policy.outputs.service == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             tools/PvpServiceChecks
+            RevGame_Client/RevGameCore
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64
@@ -509,5 +521,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: 编译当前提交的决斗核心
+        shell: pwsh
+        run: |
+          # 服务夹具同时链接正式托管规则和同提交的原生库。
+          $native = Join-Path $env:RUNNER_TEMP 'revgame-pvp-native'
+          cmake -S RevGame_Client/RevGameCore -B $native -G 'Visual Studio 17 2022' -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build $native --config Release --target RevGameCore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath (Join-Path $native 'Release/RevGameCore.dll') -Destination 'RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/'
       - name: 围棋服务、决斗方向输入、读秒、棋力和 Agent 离线回归
         run: dotnet run --project tools/PvpServiceChecks/PvpServiceChecks.csproj -c Release

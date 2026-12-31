@@ -1,5 +1,6 @@
 #nullable enable annotations
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -28,7 +29,7 @@ namespace RevGame.Pvp.Duel
         public int FirstHealth;
         // 黑方当前能量点数，用于招式消耗和 HUD。
         public int FirstEnergy;
-        // 黑方当前已执行动作。5/6 是原生选出的普攻二段和三段。
+        // 黑方当前已执行动作。5/6 是普攻二段和三段，7/8 来自新请求 5/6。
         public int FirstAction;
         // 黑方当前招式已执行的逻辑帧数，出招首帧为 0。
         public int FirstAge;
@@ -46,7 +47,7 @@ namespace RevGame.Pvp.Duel
         public int SecondAge;
         // 白方面向，-1 左、1 右。
         public int SecondFacing;
-        // 黑方下一逻辑帧允许接纳的四个输入槽掩码。
+        // 黑方下一逻辑帧允许接纳的请求槽掩码，使用请求编号取位。
         public int FirstOptions;
         // 白方下一逻辑帧允许接纳的输入槽掩码。
         public int SecondOptions;
@@ -63,11 +64,31 @@ namespace RevGame.Pvp.Duel
         // 白方身上的鸦印剩余逻辑帧。
         public int SecondMark;
 
-        // 帧零也允许开招。沙盒和封帧器均读取同一掩码，避免托管层重复实现取消规则。
-        internal bool CanTakeAction(bool black, int action)
+        /// <summary>查看席位下一帧的请求槽资格。原生最终复核当帧的跳跃和能量。</summary>
+        internal bool CanTakeAction(bool black, int request)
         {
-            return action >= 1 && action <= DuelCorePipe.MaxActionInput &&
-                ((black ? FirstOptions : SecondOptions) & (1 << (action - 1))) != 0;
+            return request >= 1 && request <= DuelCorePipe.MaxActionInput &&
+                ((black ? FirstOptions : SecondOptions) & (1 << (request - 1))) != 0;
+        }
+
+        /// <summary>判断等待中的请求是否仍可能成立。沉踢只依附当前地面的二段踢，其它招式可按原期限等待。</summary>
+        internal bool CanKeepPendingAction(bool black, int request)
+        {
+            if (request != DuelCorePipe.SinkKickRequest)
+            {
+                return true;
+            }
+            const int secondKick = 5;
+            int action = black ? FirstAction : SecondAction;
+            int age = black ? FirstAge : SecondAge;
+            if (Result != 0 || action != secondKick || age >= DuelConfig.ActionDuration(secondKick) ||
+                (black ? FirstHealth <= 0 || FirstStun != 0 || FirstY != 0 : SecondHealth <= 0 || SecondStun != 0 || SecondY != 0))
+            {
+                return false;
+            }
+            // 在命中或取消点到来前保留早按。此后掩码仍未开放即已落空，尽快让出队首。
+            return age < DuelConfig.ActionHitFrame(secondKick) || age + 1 < DuelConfig.ActionCancelFrame(secondKick) ||
+                CanTakeAction(black, request);
         }
     }
 
@@ -75,11 +96,81 @@ namespace RevGame.Pvp.Duel
     public sealed class DuelCorePipe : IDisposable
     {
         // WebGL 静态链接同一 C ABI。编辑器即使切到 WebGL 目标也仍加载桌面库。
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if UNITY_EDITOR_WIN
+        // Windows Editor 直接从工程插件绑定 C ABI，Mono 的相对路径回退不参与。
+        private static readonly EditorNativeApi EditorNative = new EditorNativeApi();
+#elif UNITY_WEBGL && !UNITY_EDITOR
         private const string Library = "__Internal";
 #else
         // 桌面、Android 与服务端使用各自平台安装的动态库。
         private const string Library = "RevGameCore";
+#endif
+#if UNITY_EDITOR_WIN
+        /// <summary>Windows Editor 每次托管域初始化绑定工程内实际库的导出，之后复用同一组调用。</summary>
+        private sealed class EditorNativeApi
+        {
+            // 当前进程使用的库句柄，所有原生世界和终结器结束前保持有效。
+            private readonly IntPtr _library;
+            // 原生句柄的建立和释放仍由 SafeHandle 成对管理。
+            internal readonly CreateCore Create;
+            // 释放 SafeHandle 已接管的原生世界。
+            internal readonly DestroyCore Destroy;
+            // 发送一条版本化的开局或封帧数据。
+            internal readonly WriteCore Write;
+            // 取得完整帧输出，缓冲仍由托管实例持有。
+            internal readonly ReadCore Read;
+            // 保存当前世界并返回实际所需字节数。
+            internal readonly ReadCore Save;
+            // 验证和恢复同局检查点并写回基线。
+            internal readonly RestoreCore Restore;
+
+            /// <summary>通过 Windows 的绝对路径加载当前工程插件并一次核对全部六个入口。</summary>
+            internal EditorNativeApi()
+            {
+                string path = Path.Combine(UnityEngine.Application.dataPath, "Plugins/RevGameCore/x86_64/RevGameCore.dll");
+                _library = LoadLibraryW(path);
+                if (_library == IntPtr.Zero)
+                {
+                    throw new DllNotFoundException($"决斗原生库加载失败（Windows {Marshal.GetLastWin32Error()}）：{path}");
+                }
+                Create = Bind<CreateCore>("GameCore_Create");
+                Destroy = Bind<DestroyCore>("GameCore_Destroy");
+                Write = Bind<WriteCore>("GameCore_Write");
+                Read = Bind<ReadCore>("GameCore_Read");
+                Save = Bind<ReadCore>("GameCore_SaveCheckpoint");
+                Restore = Bind<RestoreCore>("GameCore_RestoreCheckpoint");
+            }
+
+            /// <summary>复用获知的模块句柄查导出。缺少符号时在开局前给出明确入口名。</summary>
+            private T Bind<T>(string name) where T : Delegate
+            {
+                IntPtr address = GetProcAddress(_library, name);
+                if (address == IntPtr.Zero)
+                {
+                    throw new EntryPointNotFoundException(name);
+                }
+                return Marshal.GetDelegateForFunctionPointer<T>(address);
+            }
+        }
+
+        // 以下签名与 RevGameCore 导出保持相同的 Cdecl、缓冲所有权和 SafeHandle 封送约定。
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr CreateCore();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void DestroyCore(IntPtr handle);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int WriteCore(Handle handle, byte[] buffer, int size);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int ReadCore(Handle handle, [Out] byte[]? buffer, int capacity);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int RestoreCore(Handle handle, byte[] buffer, int size, [Out] byte[] snapshot, int capacity);
+
+        /// <summary>明确读取 Windows DLL 的绝对路径。产物验证仍由实际 C ABI 握手完成。</summary>
+        [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        private static extern IntPtr LoadLibraryW(string path);
+        /// <summary>查询已经加载的模块的 C ABI 函数。</summary>
+        [DllImport("kernel32", CharSet = CharSet.Ansi, ExactSpelling = true)]
+        private static extern IntPtr GetProcAddress(IntPtr module, string name);
 #endif
         // 每席占六位：两位方向、三位招式、一位跳跃。
         public const int InputBits = 6;
@@ -87,8 +178,16 @@ namespace RevGame.Pvp.Duel
         public const int InputMask = (1 << InputBits) - 1;
         // 跳跃占第 5 位（从 0 数起），可与方向及招式同时存在。
         public const int Jump = 1 << 5;
-        // 玩家只发送四个输入槽，派生段 5/6 由原生世界选出。
-        public const int MaxActionInput = 4;
+        // 线上的有效请求上限与原生规则配置同步。
+        public const int MaxActionInput = DuelConfig.MaxRequestSlot;
+        // 在二段踢命中后的窗口申请沉踢。
+        public const int SinkKickRequest = 5;
+        // 在中立或旋踢命中后申请挑羽。
+        public const int RisingFeatherRequest = 6;
+        // 沉踢的实际原生动作号，用于展示和确认。
+        public const int SinkKickAction = 7;
+        // 挑羽的实际原生动作号，用于展示和确认。
+        public const int RisingFeatherAction = 8;
         // 完整帧第 12 位由本地测试权威设置。
         internal const int NoDamageFrame = 1 << (2 * InputBits);
         // 防止错误 DLL 返回超大长度。当前检查点为固定的小端数据包。
@@ -115,6 +214,43 @@ namespace RevGame.Pvp.Duel
                 return true;
             }
         }
+#if UNITY_EDITOR_WIN
+        /// <summary>Windows Editor 通过已经绑定的入口建立原生句柄。</summary>
+        private static IntPtr GameCore_Create()
+        {
+            return EditorNative.Create();
+        }
+
+        /// <summary>释放 Windows Editor 的原生世界。</summary>
+        private static void GameCore_Destroy(IntPtr handle)
+        {
+            EditorNative.Destroy(handle);
+        }
+
+        /// <summary>同步把已编码的开局或游戏帧写入 FIFO。</summary>
+        private static int GameCore_Write(Handle handle, byte[] buffer, int size)
+        {
+            return EditorNative.Write(handle, buffer, size);
+        }
+
+        /// <summary>把实际输出写入当前实例持有的缓冲。</summary>
+        private static int GameCore_Read(Handle handle, byte[] buffer, int size)
+        {
+            return EditorNative.Read(handle, buffer, size);
+        }
+
+        /// <summary>查询检查点大小或保存已执行世界。</summary>
+        private static int GameCore_SaveCheckpoint(Handle handle, byte[]? buffer, int capacity)
+        {
+            return EditorNative.Save(handle, buffer, capacity);
+        }
+
+        /// <summary>验证同局检查点后写回恢复帧的原生快照。</summary>
+        private static int GameCore_RestoreCheckpoint(Handle handle, byte[] buffer, int size, byte[] snapshot, int capacity)
+        {
+            return EditorNative.Restore(handle, buffer, size, snapshot, capacity);
+        }
+#else
         /// <summary>执行游戏核心创建，处理本次本模块操作。</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // C ABI 返回 void*。托管端显式接管所有权，避免依赖平台的 SafeHandle 返回值封送。
@@ -139,6 +275,7 @@ namespace RevGame.Pvp.Duel
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         // 校验同局检查点后一次提交，并写回恢复帧的显示基线。
         private static extern int GameCore_RestoreCheckpoint(Handle handle, byte[] buffer, int size, [Out] byte[] snapshot, int capacity);
+#endif
 
         // 开局身份，录像和恢复必须使用同一个 ID。
         public string DuelId { get; }
@@ -180,11 +317,11 @@ namespace RevGame.Pvp.Duel
             if (_handle.IsInvalid || GameCore_Write(_handle, start, start.Length) != 1)
             {
                 _handle.Dispose();
-                throw new InvalidOperationException("原生决斗配置校验失败。");
+                throw new InvalidOperationException($"原生决斗配置校验失败。此客户端需要 v{DuelConfig.CoreProtocol} 原生库。");
             }
             Snapshot = new DuelSnapshot { FirstX = -DuelConfig.SpawnOffset, SecondX = DuelConfig.SpawnOffset,
                 FirstHealth = DuelConfig.Health, SecondHealth = DuelConfig.Health, FirstFacing = 1, SecondFacing = -1,
-                FirstOptions = 15, SecondOptions = 15 };
+                FirstOptions = DuelConfig.GroundedNeutralOptions, SecondOptions = DuelConfig.GroundedNeutralOptions };
         }
 
         // 权威和回放副本从同一个对局 ID 派生种子。明确按 UTF-16 小端字节处理，避免本机哈希和编码差异。
@@ -206,7 +343,7 @@ namespace RevGame.Pvp.Duel
             return (packed >> 2) & 7;
         }
 
-        // 验证单席六位输入。两方向同时置位或发送派生普攻都属于无效输入。
+        /// <summary>验证单席的方向与请求编码。新招加跳跃仍是完整合法帧，由原生处理实际动作。</summary>
         public static bool ValidInput(int input)
         {
             return input >= 0 && input <= InputMask && (input & 3) != 3 && ReadActionInput(input) <= MaxActionInput;

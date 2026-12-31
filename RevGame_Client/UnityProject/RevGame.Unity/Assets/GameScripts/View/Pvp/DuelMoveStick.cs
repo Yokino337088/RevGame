@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace RevGame.View
 {
@@ -20,12 +21,54 @@ namespace RevGame.View
         private int? _owner;
         // 供决斗视图每帧采样的横向意图。
         public int Direction { get; private set; }
-        // 视图仅在技巧局订阅。轴值按半径归一，正常松手也送一次零轴。
+        // 实战视图订阅二维偏转。正常松手也送一次零轴。
         internal event Action<Vector2, bool> MotionSampled;
         // 触点被取消或控件禁用时告知视图清除旧方向串。
         internal event Action MotionInterrupted;
-        // 是否启用技巧局的二维圆帽表现，由当前视图管理。
+        // 实战两种方案都支持下压，回放和未绑定控件保留原水平表现。
         internal bool TechniqueMotion { get; set; }
+        // 当前方案是否允许显示下方三向刻度和短尾迹。
+        internal bool GuideVisible { get; set; }
+        // 左杆实际持有时显示的非交互引导层，跟随控件销毁。
+        private RectTransform _guide;
+        // 沿圆帽运动反向显示的一条短线，只在二维拖动时提交位置。
+        private RectTransform _guideTail;
+
+        /// <summary>用现有白羽色值生成三个小刻度与一条尾迹，不引用新增纹理，不介入触控射线。</summary>
+        internal void PrepareDirectionGuide()
+        {
+            if (_guide != null)
+            {
+                return;
+            }
+            _guide = (RectTransform)new GameObject("DirectionGuide", typeof(RectTransform)).transform;
+            _guide.SetParent(transform, false);
+            _guide.anchorMin = Vector2.zero;
+            _guide.anchorMax = Vector2.one;
+            _guide.offsetMin = _guide.offsetMax = Vector2.zero;
+            _guide.SetSiblingIndex(Knob.GetSiblingIndex());
+            AddGuideLine(new Vector2(.24f, .24f), -45, new Vector2(16, 4));
+            AddGuideLine(new Vector2(.5f, .16f), 0, new Vector2(16, 4));
+            AddGuideLine(new Vector2(.76f, .24f), 45, new Vector2(16, 4));
+            _guideTail = AddGuideLine(new Vector2(.5f, .5f), 0, new Vector2(4, 4));
+            _guideTail.GetComponent<Image>().color = new Color32(25, 103, 91, 112);
+            _guide.gameObject.SetActive(false);
+        }
+
+        /// <summary>按既有摇杆底座归一化位置放一个青绿刻度，圆形触点仍由原组件负责。</summary>
+        private RectTransform AddGuideLine(Vector2 anchor, float angle, Vector2 size)
+        {
+            var line = new GameObject("GuideLine", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)line.transform;
+            rect.SetParent(_guide, false);
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.sizeDelta = size;
+            rect.localRotation = Quaternion.Euler(0, 0, angle);
+            Image ink = line.GetComponent<Image>();
+            ink.color = new Color32(25, 103, 91, 185);
+            ink.raycastTarget = false;
+            return rect;
+        }
 
         // 首个左键或触摸触点获取摇杆。位置相对于固定圆心换算。
         public void OnPointerDown(PointerEventData eventData)
@@ -95,7 +138,30 @@ namespace RevGame.View
             float vertical = Mathf.Clamp((point.y - rect.rect.center.y) / radius, -1, 1);
             var axes = new Vector2(horizontal, vertical);
             Knob.anchoredPosition = Vector2.ClampMagnitude(axes, 1) * (radius * KnobTravel);
+            PaintDirectionGuide(Knob.anchoredPosition);
             MotionSampled?.Invoke(axes, acquired);
+        }
+
+        /// <summary>技巧拖动时只更新一条尾迹的矩形。归中及经典模式收起整组。</summary>
+        private void PaintDirectionGuide(Vector2 offset)
+        {
+            if (_guide == null)
+            {
+                return;
+            }
+            bool visible = GuideVisible && offset.sqrMagnitude > 36;
+            _guide.gameObject.SetActive(visible);
+            if (visible)
+            {
+                float length = offset.magnitude;
+                float cap = Knob.rect.width * .36f;
+                float trail = Mathf.Clamp(length - 24, 0, 30);
+                // 尾迹从圆帽边缘向中心延伸，避免完全被不透明圆帽盖住。
+                _guideTail.gameObject.SetActive(trail > 0);
+                _guideTail.anchoredPosition = offset / length * (length - cap - trail * .5f);
+                _guideTail.sizeDelta = new Vector2(trail, 4);
+                _guideTail.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg);
+            }
         }
 
         /// <summary>硬复位不留下尾键宽限。后续触点必须重新按下才能接管。</summary>
@@ -110,6 +176,7 @@ namespace RevGame.View
         {
             _owner = null;
             Direction = 0;
+            PaintDirectionGuide(Vector2.zero);
             if (Knob != null)
             {
                 Knob.anchoredPosition = Vector2.zero;

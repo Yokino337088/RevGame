@@ -100,6 +100,18 @@ jobs:
           # 把通过检查的 Linux 共享库拷进实际服务端部署目录。
           cp "$native/libRevGameCore.so" "$RUNNER_TEMP/revgame-server/"
 
+      - name: 构建 Windows 原生决斗库
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Windows 正式部署包与 Linux 一样从本批服务端源码取得原生规则。
+          $native = Join-Path $env:RUNNER_TEMP 'revgame-core-win'
+          cmake -S RevGame_Client/RevGameCore -B $native -G 'Visual Studio 17 2022' -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build $native --config Release --target RevGameCore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath (Join-Path $native 'Release/RevGameCore.dll') -Destination (Join-Path $env:RUNNER_TEMP 'revgame-server')
+
       # 用实际将上传的 Linux 归档重新解包，检查可执行位与部署布局。
       - name: 生成并重新解压 Linux 部署包
         # 只在 Linux 矩阵项执行这一平台特有的部署准备。
@@ -219,6 +231,8 @@ jobs:
           $env:REVGO_LOAD_DUEL_ROOMS = '1'
           # 先验证真实扩张、非法用时回滚，再进入原有围棋与决斗混合测试。
           $env:REVGO_VERIFY_EXPANSION_CLOCK = '1'
+          # 用 v11 和 v10 实际握手，验证不同战斗能力分池且旧端仍可配对围棋。
+          $env:REVGO_VERIFY_DUEL_VERSION = '1'
 
           # 设置服务端标准输出日志，后续从中读取就绪和监听证据。
           $stdout = Join-Path $env:RUNNER_TEMP 'revgame-server.stdout.log'

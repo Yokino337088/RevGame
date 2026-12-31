@@ -61,7 +61,7 @@ namespace RevGame.Pvp
         // 仅在冷启动已经取得权威边界后为真。
         internal bool ColdRestored { get; private set; }
 
-        // 启动大厅仅调用一次。无效、损坏或已换版的记录不得阻断正常启动。
+        /// <summary>启动大厅时读取当前规则的恢复凭据。先核对基本版本，再尝试解封同批次按钮日志。</summary>
         internal static ColdDuel ReadColdDuel()
         {
             try
@@ -72,11 +72,16 @@ namespace RevGame.Pvp
                     return null;
                 }
                 var data = JsonUtility.FromJson<ColdDuel>(json);
+                if (data == null || data.fingerprint != DuelAuthority.NetworkFingerprint)
+                {
+                    ClearColdSlot();
+                    return null;
+                }
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR)
                 RestoreButtons(data);
 #endif
                 long age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - data.saved;
-                if (age >= 0 && age <= 86400000 && data.fingerprint == DuelAuthority.NetworkFingerprint &&
+                if (age >= 0 && age <= 86400000 &&
                     data.token?.Length == 64 && !string.IsNullOrEmpty(data.room) && data.side is 1 or 2 &&
                     data.ids?.Length == DuelInputStream.Width && data.words?.Length == DuelInputStream.Width &&
                     data.until?.Length == DuelInputStream.Width && FantasyGoTransport.TryParseEndpoint(data.endpoint, out _, out _))

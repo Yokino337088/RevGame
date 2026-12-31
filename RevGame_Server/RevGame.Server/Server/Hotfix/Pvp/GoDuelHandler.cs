@@ -14,7 +14,7 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
         await Exchange(session, request, response);
     }
 
-    // 只有认证成功的实时数据报以及原 RPC 可以调用；两者共用同一个限流和席位检查。
+    /// <summary>实时数据报和可靠 RPC 共用已握手版本、身份、席位及限流门禁。辅链校验票据所属的主链。</summary>
     internal static async FTask Exchange(Session session, C2G_GoDuelRequest request, G2C_GoDuelResponse response)
     {
         var lobby = session.Scene.GetComponent<GoLobbyComponent>();
@@ -40,7 +40,8 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
         }
         var room = player?.Room;
         if (player == null || room == null || room.RoomId != key || room.ClosedAt != 0 ||
-            request.Fingerprint != DuelAuthority.NetworkFingerprint || !GoLobbyComponentSystem.RateAllowed(player))
+            request.Fingerprint != DuelAuthority.NetworkFingerprint || !owner.SupportsCurrentDuel() ||
+            !GoLobbyComponentSystem.RateAllowed(player))
         {
             response.ErrorCode = 30;
             response.Reason = "决斗房间、会话或规则版本无效。";
@@ -248,11 +249,17 @@ public sealed class C2G_GoDuelRequestHandler : MessageRPC<C2G_GoDuelRequest, G2C
 /// <summary>Gate 只读取认证与连接状态，连接变更以有序内网消息通知房间所有者。</summary>
 internal static class GoDuelRoomRules
 {
+    /// <summary>只有完成当前版本握手的活连接可以匹配新版决斗、发送新输入或接收已封帧。</summary>
+    internal static bool SupportsCurrentDuel(this Session? session)
+    {
+        return session is { IsDisposed: false } &&
+            session.GetComponent<GoSessionComponent>()?.DuelFingerprint == DuelAuthority.NetworkFingerprint;
+    }
+
     /// <summary>检查双方当前连接是否都支持这版决斗协议。</summary>
     public static bool HasDuelPeers(this GoRoomEntity room)
     {
-        return room.Black?.Connection?.GetComponent<GoSessionComponent>()?.DuelFingerprint == DuelAuthority.NetworkFingerprint &&
-            room.White?.Connection?.GetComponent<GoSessionComponent>()?.DuelFingerprint == DuelAuthority.NetworkFingerprint;
+        return room.Black?.Connection.SupportsCurrentDuel() == true && room.White?.Connection.SupportsCurrentDuel() == true;
     }
 
     /// <summary>推进已占座玩家的连接代际，并通知战斗节点清理上一条连接的待封输入。</summary>
@@ -286,7 +293,8 @@ public sealed class B2G_DuelPushHandler : Address<Scene, B2G_DuelPush>
             return;
         }
         var player = seat == 0 ? room.Black : room.White;
-        if (player?.Connection is { IsDisposed: false } connection && lobby.Player(connection) == player && player.Room == room)
+        if (player?.Connection is { } connection && connection.SupportsCurrentDuel() &&
+            lobby.Player(connection) == player && player.Room == room)
         {
             if (DuelGateway.Live?.Push(connection, message.Payload, message.SeatEpoch) != true)
             {

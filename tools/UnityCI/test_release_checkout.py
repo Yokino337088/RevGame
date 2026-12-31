@@ -4,6 +4,7 @@ from pathlib import Path, PurePosixPath
 import re
 import unittest
 
+import native_clients
 import native_windows
 import offline_delivery
 import release
@@ -18,8 +19,9 @@ PUBLIC = [f"{PROJECT}/Assets/{relative}" for relative in ab.GENERATED]
 PATCH = ["tools/UnityCI/revpatch.py", "tools/UnityCI/resource_catalog.py",
          "tools/UnityCI/patch_public_key.txt", "tools/UnityCI/patch_lan_public_key.txt",
          "tools/Revolution.PatchCompiler/global.json", f"{PROJECT}/Assets/GameScripts/Core/GameRulesPatch.g.cs"]
-# 两个 Windows 原生库检查入口共用构建回执和三份实际产物。
-NATIVE = [native_windows.RECEIPT, *native_windows.PRODUCTS, "tools/UnityCI/native_windows.py"]
+# 同步检测和正式出包共用两份构建回执、生成配置和各平台实际插件。
+NATIVE = [native_windows.RECEIPT, *native_windows.PRODUCTS, "tools/UnityCI/native_windows.py",
+          native_clients.RECEIPT, *native_clients.PRODUCTS, "tools/UnityCI/native_clients.py"]
 # 检出范围的变更应同时更新相应任务的实际输入，避免只在正式出包时暴露缺失。
 # 两个检出目录分别构建当前和历史服务端，共享规则路径必须同时存在。
 LINK = ["RevGame_Server/RevGame.Server/Server/Main/Main.csproj",
@@ -63,7 +65,7 @@ INPUTS = {
         "tools/UnityCI/gameci_cache.py", "tools/UnityCI/release.py",
         f"{PROJECT}/Packages/manifest.json", f"{PROJECT}/ProjectSettings/ProjectSettings.asset"],
     ("gameci-personal-release", "release"): [
-        *PUBLIC, *PATCH, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
+        *PUBLIC, *PATCH, *NATIVE, "tools/UnityCI/RevGameGameCiRelease.cs", "tools/UnityCI/windows-warm-import.ps1",
         "tools/UnityCI/release_asset_bundles.py", "tools/UnityCI/gameci_release.py",
         "tools/UnityCI/gameci_cache.py", "tools/UnityCI/compile_metrics.py",
         Path(offline_delivery.__file__).resolve().relative_to(release.REPO).as_posix(),
@@ -102,12 +104,14 @@ INPUTS = {
         f"{PROJECT}/Assets/Revolution/Runtime/RevTask/RevTask.cs",
         f"{PROJECT}/Assets/GameRes/Data/PieceConfig.txt", f"{PROJECT}/Assets/GameRes/Data/BalanceRule.txt"],
     ("policy", "duel-prediction"): [
+        "RevGame_Client/RevGameCore/CMakeLists.txt",
         "RevGame_Server/RevGame.Server/Server/Entity/Pvp/DuelJournal.cs",
         "tools/DuelPredictionChecks/DuelPredictionChecks.csproj", "tools/DuelPredictionChecks/Program.cs",
         f"{PROJECT}/Assets/GameScripts/Pvp/Core/GoCore.cs", f"{PROJECT}/Assets/GameScripts/Pvp/Duel/DuelFrames.cs",
         f"{PROJECT}/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll",
     ],
     ("policy", "pvp-service"): [
+        "RevGame_Client/RevGameCore/CMakeLists.txt",
         "tools/PvpServiceChecks/PvpServiceChecks.csproj", "tools/PvpServiceChecks/Stubs.cs",
         f"{PROJECT}/Assets/GameScripts/Pvp/Agent/PvpAgentSettingsStore.cs",
         f"{PROJECT}/Assets/GameScripts/Services/Pvp/PvpService.Duel.cs",
@@ -164,8 +168,9 @@ class CheckoutTests(unittest.TestCase):
                 for name in INPUTS[key]:
                     with self.subTest(workflow=key, path=name):
                         path = PurePosixPath(name)
-                        # 尚待补齐的平台可以暂缺清单；扫描器仍须能看到它的检出位置。
-                        if key != ("asset-bundles", "detect") or path.name != "BuildManifest.json":
+                        # 由云端回写生成的回执或资源清单可能尚待补齐，仍必须声明其检出位置。
+                        if not ((key == ("asset-bundles", "detect") and path.name == "BuildManifest.json")
+                                or name == native_clients.RECEIPT):
                             self.assertTrue((release.REPO / path).is_file())
                         self.assertTrue(any(path.is_relative_to(root) or
                                             (cone and root.is_relative_to(path.parent)) for root in roots))
