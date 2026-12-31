@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "sourceCommit": "3e8b5a701f6dc2ad06ffd7616b1c91b990b1c236",
-  "inputSha256": "84855c14d543a2295202aba9216707c1356de380335ff3be9f450dc5ce6a40a5",
+  "sourceCommit": "6fcb5021ec47f5b53005d37501d9c51e5e408cc9",
+  "inputSha256": "866ca96510d80ff726aee23af966d4e88ea833f81cc17526ce0d5c76ea5b04a5",
   "replayFingerprint": "76b62888",
   "files": {
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/arm64-v8a/libRevGameCore.so": "c7f4189f1bee4e72bfeda172134b0e3ce34ea8024f2a339d3c9b7d07e747e4bb",
-    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/armeabi-v7a/libRevGameCore.so": "346d0c02aa06e644a5adf44464e29c25bc036793a1e9b1ee513bebfeb5609628",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/arm64-v8a/libRevGameCore.so": "7aa039ec899f17679f9347a925f16568798af4239bd89d1b9379dc53028e7873",
+    "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/Android/libs/armeabi-v7a/libRevGameCore.so": "9cf36b1d9cda771ef3e05b1f6583a97cd1b948908c3039b8df00969de1e9c6a3",
     "RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/WebGL/libRevGameCore.a": "c149edcb42fc0bd4110c39f756c6e06ca5112637e8f95be011e8d811f5b18b99"
   }
 }
