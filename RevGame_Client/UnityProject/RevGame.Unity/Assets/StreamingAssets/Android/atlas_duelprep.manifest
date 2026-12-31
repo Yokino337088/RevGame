@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2522862292
+CRC: 1410488848
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 0a3f9d03079f12bf074be3aad62e1c51
+    Hash: 2a387123a78a40247c3439ad136298a6
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 0a3f9d03079f12bf074be3aad62e1c51
+    Hash: 2a387123a78a40247c3439ad136298a6
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -20,14 +20,24 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/GameRes/Art/UI/PvpDuelPrep/DuelVersus.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/PeachPending.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelAtrium.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelLoadTrack.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/PeachReady.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelMeter.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelYaya.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/LoadHeading.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/ExitPrep.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/PeachMeter.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/MintPending.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/TimerArc.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelTitleLine.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelPlate.png
 - Assets/GameRes/Atlases/DuelPrep.spriteatlasv2
+- Assets/GameRes/Art/UI/PvpDuelPrep/MintReady.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelButton.png
-- Assets/GameRes/Art/UI/PvpDuelPrep/DuelVersus.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/ReadyWait.png
+- Assets/GameRes/Art/UI/PvpDuelPrep/RoleInfo.png
 - Assets/GameRes/Art/UI/PvpDuelPrep/DuelSigil.png
 Dependencies: []
