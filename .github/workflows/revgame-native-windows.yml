@@ -258,6 +258,8 @@ jobs:
           test -n "$sdk_root"
           ndk="$sdk_root/ndk/$DUEL_NDK_VERSION"
           test -f "$ndk/build/cmake/android.toolchain.cmake"
+          strip="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          test -x "$strip"
           for spec in 'arm64-v8a 22' 'armeabi-v7a 22'; do
             read -r abi api <<< "$spec"
             build="$RUNNER_TEMP/revgame-$abi"
@@ -267,7 +269,8 @@ jobs:
               -DANDROID_STL=c++_static -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
             cmake --build "$build" --target RevGameCore --parallel
             mkdir -p "$candidate/$abi"
-            cp "$build/libRevGameCore.so" "$candidate/$abi/"
+            # 发布库保留动态导出和加载段，移除调试信息，保持双 ABI 插件体积。
+            "$strip" --strip-unneeded -o "$candidate/$abi/libRevGameCore.so" "$build/libRevGameCore.so"
           done
           # 用正式 WebGL 出包镜像实际链接 C ABI 并重放，回执从 Node 的输出读取。
           docker run --rm --entrypoint /bin/bash -u "$(id -u):$(id -g)" \
