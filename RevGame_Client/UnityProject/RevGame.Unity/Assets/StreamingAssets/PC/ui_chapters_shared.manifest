@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2871900945
+CRC: 93598
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 4490cd50a078a97e8cab44bf1312b398
+    Hash: 013b7f4454a896a7b3c73f484285117c
   TypeTreeHash:
     serializedVersion: 2
     Hash: 47a49a134a5b26e0d93b80daf3c897a9
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 4490cd50a078a97e8cab44bf1312b398
+    Hash: 013b7f4454a896a7b3c73f484285117c
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -94,10 +94,10 @@ Assets:
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 - Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui

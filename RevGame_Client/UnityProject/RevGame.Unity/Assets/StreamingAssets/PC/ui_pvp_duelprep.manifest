@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3362478698
+CRC: 861887081
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: a7a30a47d8390a0eaff2939db305071f
+    Hash: c22956edaefaf70a733f71aa79d847a7
   TypeTreeHash:
     serializedVersion: 2
     Hash: 2acdeeaece0fdb7c7ad82ca5382f9821
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: a7a30a47d8390a0eaff2939db305071f
+    Hash: c22956edaefaf70a733f71aa79d847a7
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -69,5 +69,5 @@ Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab
 - Assets/GameRes/Material/UI/PvpDuelPrep/DuelSigil.mat
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelprep
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelprep
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk

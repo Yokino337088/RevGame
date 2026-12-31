@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2350506074
+CRC: 4226094109
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6a13b004e3b1ccf7c53249df71104417
+    Hash: d13446b39e44497518104b79131bbafe
   TypeTreeHash:
     serializedVersion: 2
     Hash: 311d66bbb9f799180996f78aefc6a89f
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 6a13b004e3b1ccf7c53249df71104417
+    Hash: d13446b39e44497518104b79131bbafe
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -64,6 +64,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
-- G:/RevRoot/MyRevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
+- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
