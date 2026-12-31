@@ -3,3 +3,8 @@ RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/PC/*.manifest t
 RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/Android/*.manifest text eol=lf
 RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/WebGL/*.manifest text eol=lf
 RevGame_Client/UnityProject/RevGame.Unity/Assets/StreamingAssets/WebGL/BuildManifest.json -text
+
+# 将内嵌大图的美术评审页标为文档，避免图片数据计入仓库语言统计。
+/RevGame_Client/美术/6.3astra生成素材/决斗/01_设计稿/12_白羽_奶白HUD/00_白羽_打开评审.html linguist-documentation
+/RevGame_Client/美术/6.3astra生成素材/决斗/01_设计稿/13_白羽_选角与结算/00_白羽_打开评审.html linguist-documentation
+/RevGame_Client/美术/6.3astra生成素材/决斗/06_飞瀑广场_光影提案/00_斜照_打开评审.html linguist-documentation
