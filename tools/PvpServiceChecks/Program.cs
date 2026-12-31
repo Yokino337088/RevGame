@@ -44,6 +44,7 @@ internal static class Program
             return;
         }
         CheckQueueRecovery();
+        DuelCommandChecks.Run();
         await AgentChecks.Run();
         TacticalSearchChecks.Run();
         CheckButtonPersistence();

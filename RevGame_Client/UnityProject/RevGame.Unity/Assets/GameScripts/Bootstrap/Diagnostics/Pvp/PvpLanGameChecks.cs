@@ -104,6 +104,19 @@ namespace RevGame.Pvp
             return !_disposed && _visibleHost == service && service.DuelId.Length != 0;
         }
 
+        /// <summary>从隔离客端取同一逻辑帧，用于验证可见技巧局的封帧和命中共同结果。</summary>
+        internal bool TryReadVisibleOpponent(PvpService visible, int frame, out DuelSnapshot snapshot)
+        {
+            snapshot = default;
+            if (!OwnsVisibleDuel(visible) || _guest.DuelSnapshot.Frame < frame || _guest.DuelSnapshot.Frame - frame >= 32 ||
+                _guest.DuelDisplay.Baseline > frame || _guest.DuelId != visible.DuelId)
+            {
+                return false;
+            }
+            snapshot = _guest.DuelDisplay.Get(frame);
+            return true;
+        }
+
         /// <summary>创建隔离双端。普通决斗走棋局挑战，独立邀请先切换两次玩法验证列表重置。</summary>
         public PvpLanGameChecks(PvpConfig config, bool agents = false, bool longGame = false, bool duel = false, bool duelHashAudit = false, bool duelHashMismatch = false, bool duelTestEntry = false, bool analysis = false, PvpService visibleHost = null, bool manualPreparation = false, bool directInvite = false)
         {

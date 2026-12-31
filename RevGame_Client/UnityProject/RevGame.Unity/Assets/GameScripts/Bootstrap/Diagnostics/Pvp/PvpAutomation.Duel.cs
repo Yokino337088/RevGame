@@ -117,6 +117,7 @@ namespace RevGame.Pvp
         private static void RegisterDuelAutomation()
         {
             RegisterDuelHudAutomation();
+            RegisterDuelCommandAutomation();
 #if UNITY_EDITOR
             RevRuntimeAutomation.Register("pvp.duel-arcade-record", "记录隔离 UTP 对局的真实六连，仅在鸦印准备完成后调用", Empty,
                 _ => StartArcadeCheck(prepare: false, record: true), owner: Owner);

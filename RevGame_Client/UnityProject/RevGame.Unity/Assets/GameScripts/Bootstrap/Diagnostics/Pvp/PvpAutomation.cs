@@ -747,6 +747,7 @@ namespace RevGame.Pvp
         /// <summary>在释放端点之前撤销本夹具的采帧许可，避免下一局的画面混入证据。</summary>
         private static void StopLanGameCheck()
         {
+            ClearDuelCommandCheck(stopRoom: false);
 #if UNITY_EDITOR
             _recording?.Cancel();
 #endif

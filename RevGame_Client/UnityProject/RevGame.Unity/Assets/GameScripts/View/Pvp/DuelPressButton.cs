@@ -32,6 +32,12 @@ namespace RevGame.View
         private float _startScale;
         /// <summary>同一帧的指针与输入回执共用一次视觉反馈。</summary>
         private int _lastFrame = -1;
+        // 技巧控件记住真实按住的指针。十六个表项覆盖常见多点触屏和鼠标，无需在按下时扩容。
+        private int[] _techniquePointers;
+        // 当前指针表的有效项数，松开和硬中断会撤销占用。
+        private int _techniquePointerCount;
+        // 经典模式沿用原 Button 行为。技巧模式的 Submit 不重放物理按下。
+        private bool _techniqueInput;
 
         /// <summary>HUD 初次绑定时一次性读取预制体，不在响应输入时查找组件。</summary>
         internal void Prepare(Transform key)
@@ -87,6 +93,7 @@ namespace RevGame.View
         /// <summary>进入回放、结算或临时隐藏按钮时停止并回到未按下姿势。</summary>
         protected override void OnDisable()
         {
+            ClearTechniquePointers();
             if (_press != null)
             {
                 _press.Pause();
@@ -103,18 +110,71 @@ namespace RevGame.View
             base.OnDestroy();
         }
 
+        /// <summary>绑定本局控制方案。只在技巧控件首次绑定时准备固定指针表。</summary>
+        internal void SetTechniqueInput(bool enabled)
+        {
+            if (enabled)
+            {
+                _techniquePointers ??= new int[16];
+            }
+            _techniqueInput = enabled;
+            ClearTechniquePointers();
+        }
+
+        /// <summary>失焦、离场或断线时撤销本局按住记录，以便新触点重新按下。</summary>
+        internal void ClearTechniquePointers()
+        {
+            _techniquePointerCount = 0;
+        }
+
         /// <summary>按下时进入按压状态，再给决斗输入缓冲一次边沿。</summary>
         public override void OnPointerDown(PointerEventData eventData)
         {
             base.OnPointerDown(eventData);
-            if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable())
+            if (eventData.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable() &&
+                (!_techniqueInput || RegisterTechniquePointer(eventData.pointerId)))
             {
                 Pulse();
                 onClick.Invoke();
             }
         }
 
-        // 同一触点随后抬起时只恢复视觉状态，避免重复提交招式。
+        /// <summary>松手释放该触点。其它触点仍持有各自的真实按下记录。</summary>
+        public override void OnPointerUp(PointerEventData eventData)
+        {
+            base.OnPointerUp(eventData);
+            if (_techniqueInput && eventData.button == PointerEventData.InputButton.Left)
+            {
+                int index = System.Array.IndexOf(_techniquePointers, eventData.pointerId, 0, _techniquePointerCount);
+                if (index >= 0)
+                {
+                    _techniquePointers[index] = _techniquePointers[--_techniquePointerCount];
+                }
+            }
+        }
+
+        /// <summary>只接纳一次尚未松开的触点。不同指针即使同帧按同一个键也分别处理。</summary>
+        private bool RegisterTechniquePointer(int pointerId)
+        {
+            if (_techniquePointerCount == _techniquePointers.Length ||
+                System.Array.IndexOf(_techniquePointers, pointerId, 0, _techniquePointerCount) >= 0)
+            {
+                return false;
+            }
+            _techniquePointers[_techniquePointerCount++] = pointerId;
+            return true;
+        }
+
+        /// <summary>保留经典 Button 的键盘提交。技巧局只从正式的触点按下和决斗键盘采样取得边沿。</summary>
+        public override void OnSubmit(BaseEventData eventData)
+        {
+            if (!_techniqueInput)
+            {
+                base.OnSubmit(eventData);
+            }
+        }
+
+        /// <summary>松开后的 PointerClick 不再提交招式。</summary>
         public override void OnPointerClick(PointerEventData eventData)
         {
         }

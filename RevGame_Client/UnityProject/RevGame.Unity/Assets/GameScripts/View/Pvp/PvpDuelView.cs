@@ -107,8 +107,10 @@ namespace RevGame.View
         /// <summary>场景激活后绑定 HUD、席位徽记和底图色调，预热特效后才提交就绪。</summary>
         internal void AttachHud(DuelHudPanel hud)
         {
+            DetachCommandStick();
             HudPanel = hud;
             hud.Attach(this);
+            AttachCommandStick();
             CameraRig.BindStage(First, Second, Effects);
             Effects.Prepare(First.transform);
             // 席位箭头最后创建，俯冲墨羽不会盖住玩家归属。
@@ -127,13 +129,23 @@ namespace RevGame.View
         private void OnEnable()
         {
             RevEvent.AddEventListener(RevAppLifecycle.Paused, ClearHeldControls, owner: this);
+            AttachCommandStick();
         }
 
-        // 联机按回调先后逐次交给服务。人机仍在 Update 合并触控和键盘。
-        internal void QueueHudPress(int action)
+        /// <summary>每次 HUD 按下走一个入口。技巧模式立刻解析，经典保留原本机和联机提交方式。</summary>
+        internal void QueueHudPress(DuelPhysicalButton button)
         {
-            var service = IsReplay ? null : RevServices.Get<PvpService>();
-            if (service != null && service.Mode != PvpConnectionMode.Local)
+            var service = IsReplay || !isActiveAndEnabled ? null : RevServices.Get<PvpService>();
+            if (service == null || (_commandDuelId != null && !OwnsCommandDuel(service)))
+            {
+                return;
+            }
+            int action = (int)DuelMotionRecognizer.DirectSlot(button);
+            if (service.DuelUsesTechnique)
+            {
+                SubmitTechniquePress(service, DuelInputSource.Touch, button, button == DuelPhysicalButton.Jump);
+            }
+            else if (service.Mode != PvpConnectionMode.Local)
             {
                 service.QueueNetworkPress(action);
                 ShowInputFeedback(service, action, action == 0);
@@ -170,26 +182,48 @@ namespace RevGame.View
             _networkActionFraction = 0;
             ResetContact();
             ClearHeldControls();
+            DetachCommandStick();
         }
 
-        // 清除触控状态及本地预测。已发送的输入仍由权威处理，清理表现不会撤销它们。
+        /// <summary>硬中断玩家采集及未发送输入，保留服务已经交给权威或锁定在当前帧的输入。</summary>
         internal void ClearHeldControls()
         {
             if (HudPanel != null)
             {
-                HudPanel.MoveStick.ResetInput();
+                HudPanel.MoveStick.Release();
             }
             _clickedJump = false;
             _clickedAction = 0;
             if (!IsReplay)
             {
-                RevServices.Get<PvpService>()?.ClearDuelUnsealedInput();
+                var service = RevServices.Get<PvpService>();
+                if (service != null && CanClearViewInputs(service))
+                {
+                    service.ClearDuelUnsealedInput();
+                    _commandControlEpoch = service.DuelControlEpoch;
+                }
+            }
+            ClearCommandFeedback();
+        }
+
+        /// <summary>销毁 HUD 前解除其方向事件，旧面板回调不能触发下一局。</summary>
+        internal void DetachHud(DuelHudPanel hud)
+        {
+            if (HudPanel == hud)
+            {
+                ClearHeldControls();
+                DetachCommandStick();
+                HudPanel = null;
             }
         }
 
         // 交给统一 GameFlow 退房和换场景。
         internal void ReturnHome()
         {
+            if (_commandDuelId != null)
+            {
+                ClearHeldControls();
+            }
             RevServices.GetRequired<GameFlow>().ReturnHome();
         }
 
@@ -224,6 +258,11 @@ namespace RevGame.View
             }
             bool left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
             bool right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            if (service.DuelUsesTechnique || _commandDuelId != null)
+            {
+                UpdateTechniqueInput(service, left, right);
+                return;
+            }
             int keyboard = (right ? 1 : 0) - (left ? 1 : 0);
             // 键盘和触控都输出同一种离散意图。反向同时按住时归中。
             int direction = Mathf.Clamp(keyboard + HudPanel.MoveStick.Direction, -1, 1);
@@ -236,12 +275,21 @@ namespace RevGame.View
             {
                 ShowInputFeedback(service, action, jump);
             }
-            else if (_inputFeedbackUntil != 0 && Time.unscaledTime >= _inputFeedbackUntil)
+            else
+            {
+                ExpireInputFeedback();
+            }
+            _clickedJump = false;
+        }
+
+        /// <summary>两种控制模式共用非缩放的输入回执寿命。</summary>
+        private void ExpireInputFeedback()
+        {
+            if (_inputFeedbackUntil != 0 && Time.unscaledTime >= _inputFeedbackUntil)
             {
                 _inputFeedbackUntil = 0;
                 _inputFeedback = "";
             }
-            _clickedJump = false;
         }
 
         /// <summary>键盘和触屏共享按下反馈，具体出招、能量与命中仍由权威帧确认。</summary>

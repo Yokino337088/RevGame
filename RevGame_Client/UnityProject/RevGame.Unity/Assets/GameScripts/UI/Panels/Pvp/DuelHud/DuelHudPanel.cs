@@ -146,6 +146,26 @@ namespace RevGame.UI
             _owner = owner;
         }
 
+        /// <summary>当前局切换输入采集时同步五个动作按钮的触点门禁。</summary>
+        internal void SetTechniqueButtons(bool enabled)
+        {
+            Jump.SetTechniqueInput(enabled);
+            Jab.SetTechniqueInput(enabled);
+            Skill.SetTechniqueInput(enabled);
+            SkillTwo.SetTechniqueInput(enabled);
+            Ultimate.SetTechniqueInput(enabled);
+        }
+
+        /// <summary>硬中断时统一清理控件实际按住的指针。</summary>
+        internal void ClearTechniqueButtons()
+        {
+            Jump.ClearTechniquePointers();
+            Jab.ClearTechniquePointers();
+            Skill.ClearTechniquePointers();
+            SkillTwo.ClearTechniquePointers();
+            Ultimate.ClearTechniquePointers();
+        }
+
         /// <summary>只把视图交来的快照、表情及反馈落屏。</summary>
         protected override void OnRefreshView()
         {
@@ -535,35 +555,35 @@ namespace RevGame.UI
         [RevButtonClick("Jump")]
         private void OnJump()
         {
-            _owner?.QueueHudPress(0);
+            _owner?.QueueHudPress(DuelPhysicalButton.Jump);
         }
 
         // 普攻转交固定输入槽，二、三段由权威取消窗口决定。
         [RevButtonClick("Jab")]
         private void OnJab()
         {
-            _owner?.QueueHudPress(1);
+            _owner?.QueueHudPress(DuelPhysicalButton.Jab);
         }
 
         // 技能一转交固定输入槽。
         [RevButtonClick("Skill")]
         private void OnSkill()
         {
-            _owner?.QueueHudPress(2);
+            _owner?.QueueHudPress(DuelPhysicalButton.Raven);
         }
 
         // 技能二转交固定输入槽。
         [RevButtonClick("SkillTwo")]
         private void OnSkillTwo()
         {
-            _owner?.QueueHudPress(4);
+            _owner?.QueueHudPress(DuelPhysicalButton.Sweep);
         }
 
         // 大招转交固定输入槽。
         [RevButtonClick("Ultimate")]
         private void OnUltimate()
         {
-            _owner?.QueueHudPress(3);
+            _owner?.QueueHudPress(DuelPhysicalButton.Feast);
         }
 
         // 返回由 GameFlow 处理，并在过场遮住 HUD 后关闭面板。
@@ -584,7 +604,7 @@ namespace RevGame.UI
         /// <summary>离场前清掉未发送的手势和文字动效，框架负责销毁面板和解绑按钮。</summary>
         protected override void OnClose()
         {
-            _owner?.ClearHeldControls();
+            _owner?.DetachHud(this);
             _owner = null;
             _black?.Release();
             _white?.Release();

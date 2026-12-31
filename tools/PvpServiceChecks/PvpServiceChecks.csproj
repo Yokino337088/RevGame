@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <DefineConstants>$(DefineConstants);UNITY_STANDALONE_WIN</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_STANDALONE_WIN;REV_AUTOMATION</DefineConstants>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
@@ -12,6 +12,9 @@
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/PvpAgentSettingsStore.cs" />
     <!-- 自动纳入服务分部类，防止新增聊天等功能时离线编译漏掉实现。 -->
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/PvpService.*.cs" />
+    <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/DuelMotionRecognizer.cs" />
+    <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/DuelLocalPressQueue.cs" />
+    <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp/DuelCommandVectors.cs" />
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/GoPositionAnalysis.cs" />
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/PvpAgentSettings.cs" />
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp/Agent/GoAgentPosition.cs" />
@@ -25,5 +28,6 @@
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevTask/RevFrameScheduler.cs" Link="Revolution/RevFrameScheduler.cs" />
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevTask/RevCancellation.cs" Link="Revolution/RevCancellation.cs" />
     <Compile Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevSave/RevFileSave.cs" Link="Revolution/RevFileSave.cs" />
+    <None Include="../../RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64/RevGameCore.dll" Link="RevGameCore.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

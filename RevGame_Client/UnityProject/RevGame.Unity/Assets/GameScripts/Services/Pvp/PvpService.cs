@@ -1360,7 +1360,8 @@ namespace RevGame.Pvp
         {
             if (CanResumeDuel && Mode == PvpConnectionMode.Server)
             {
-                // 临时掉线保留未过期输入。断线中的方向不能沿用，重连后重新采样。
+                // 经典沿用原等待行为。技巧清未编号按钮与方向，已编号输入仍可恢复。
+                InterruptDuelCommandsForRecovery();
                 _duelDirection = 0;
                 _duelPrediction?.PauseMotion();
                 _duelRetryAt = _clock.ElapsedMilliseconds + (300L << Math.Min(3, _duelRetries));

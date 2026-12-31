@@ -37,6 +37,7 @@ internal static class Program
         CheckLongCatchUpAndReconnect();
         CheckJournalOverflow();
         CheckComboBranches();
+        CheckCommandComboFrames();
         CheckRavenMark();
         CheckComputerCombo();
         CheckLocalCadence();
@@ -919,6 +920,12 @@ internal static class Program
         WaitComboLink(restored, 3);
         StartComboStep(restored, 3, 3);
         Check(restored.Snapshot.FirstCombo == 5, "恢复同一开招窗口后可选择技能二接技能一");
+        for (int i = 0; i < DuelConfig.ActionHitFrame(3); i++)
+        {
+            restored.Append(restored.Snapshot.Frame + 1, 0);
+        }
+        Check(restored.Snapshot.FirstCombo == 6 && restored.Snapshot.SecondHealth == 203 && restored.Snapshot.SecondMark == 52,
+            "逆序六连完成后保留 52 帧鸦印，生命恰好 203");
 
         using var whiff = new DuelCorePipe("duel-combo-whiff");
         StartComboStep(whiff, 1, 1);
@@ -934,6 +941,83 @@ internal static class Program
         Check(whiff.Snapshot.FirstCombo == 0 && whiff.Snapshot.SecondHealth == DuelConfig.Health &&
             !whiff.Snapshot.CanTakeAction(true, 1), "三段空挥保持零命中且不能提前重新起手");
         Console.WriteLine("DUEL_COMBO_PASS threeNormals, bothSkillOrders, ultimate, hitStun, threeWhiffs, checkpoint");
+    }
+
+    /// <summary>固定 v10 的两条六连、席位镜像、逐帧回放和五处检查点。只通过受支持的封帧字提交。</summary>
+    private static void CheckCommandComboFrames()
+    {
+        Check(DuelConfig.CoreProtocol == 10 && !DuelCorePipe.ValidInput(20) && !DuelCorePipe.ValidInput(24) &&
+            !DuelCorePipe.ValidInput(DuelInputStream.Skip) && !DuelCorePipe.ValidInput(3),
+            "v10 仍拒绝新请求、跳过标记和冲突方向");
+        var checkpoints = new[] { 77, 82, 83, 88, 89 };
+        foreach (bool reverse in new[] { false, true })
+        {
+            int[] starts = { 65, 69, 73, 78, reverse ? 84 : 83, 89 };
+            int[] words = { 4, 4, 4, reverse ? 16 : 8, reverse ? 8 : 16, 12 };
+            int[] actions = { 1, 5, 6, reverse ? 4 : 2, reverse ? 2 : 4, 3 };
+            int[] hits = { 68, 72, 77, reverse ? 83 : 82, 88, 96 };
+            int[] damage = { 9, 10, 13, reverse ? 18 : 15, reverse ? 15 : 28, 32 };
+            foreach (bool black in new[] { true, false })
+            {
+                string id = $"duel-v10-command-{reverse}-{black}";
+                using var core = new DuelCorePipe(id);
+                var log = new DuelReplayFrame[96];
+                var saved = new byte[checkpoints.Length][];
+                int start = 0, hit = 0, nextCheckpoint = 0;
+                int previousHit = 0, previousStun = 0;
+                for (int frame = 1; frame <= log.Length; frame++)
+                {
+                    int packed = frame <= 10 ? 2 | (1 << DuelCorePipe.InputBits) : 0;
+                    if (start < starts.Length && frame == starts[start])
+                    {
+                        packed = words[start] << (black ? 0 : DuelCorePipe.InputBits);
+                    }
+                    core.Append(frame, packed);
+                    DuelSnapshot snapshot = core.Snapshot;
+                    log[frame - 1] = new DuelReplayFrame(packed, snapshot);
+                    int action = black ? snapshot.FirstAction : snapshot.SecondAction;
+                    if (start < starts.Length && frame == starts[start])
+                    {
+                        Check(action == actions[start] && (black ? snapshot.FirstAge : snapshot.SecondAge) == 0,
+                            $"{id} 第 {frame} 帧由请求字进入预期动作");
+                        start++;
+                    }
+                    int impact = black ? snapshot.FirstHit : snapshot.SecondHit;
+                    if (hit < hits.Length && frame == hits[hit])
+                    {
+                        Check(action == actions[hit] && impact == damage[hit], $"{id} 第 {frame} 帧的命中与伤害");
+                        Check(hit == 0 || frame <= previousHit + previousStun, $"{id} 下次命中仍在对手真实硬直内");
+                        previousHit = frame;
+                        previousStun = black ? snapshot.SecondStun : snapshot.FirstStun;
+                        hit++;
+                    }
+                    else
+                    {
+                        Check(impact == 0, $"{id} 无额外命中");
+                    }
+                    if (nextCheckpoint < checkpoints.Length && frame == checkpoints[nextCheckpoint])
+                    {
+                        saved[nextCheckpoint++] = core.SaveCheckpoint();
+                    }
+                }
+                DuelSnapshot end = core.Snapshot;
+                Check(start == 6 && hit == 6 && (black ? end.FirstCombo : end.SecondCombo) == 6 &&
+                    (black ? end.SecondHealth : end.FirstHealth) == (reverse ? 203 : 193) &&
+                    (black ? end.SecondMark : end.FirstMark) == (reverse ? 52 : 0), $"{id} 六连终帧");
+                var replay = DuelReplay.Deserialize(new DuelReplay(id, log, DuelRole.Yaya, DuelRole.Yaya).Serialize());
+                using var restored = new DuelCorePipe(id);
+                replay.ReplayInto(restored);
+                Check(restored.Snapshot.Hash == end.Hash, $"{id} 正常录像重演一致");
+                for (int i = 0; i < saved.Length; i++)
+                {
+                    Check(restored.TryRestoreCheckpoint(saved[i]) && restored.Snapshot.Frame == checkpoints[i],
+                        $"{id} 从第 {checkpoints[i]} 帧恢复");
+                    replay.ReplayInto(restored);
+                    Check(restored.Snapshot.Hash == end.Hash, $"{id} 恢复后逐帧指纹和两席命中一致");
+                }
+            }
+        }
+        Console.WriteLine("DUEL_COMMAND_V10_PASS G01, G02, both seats, exact hits, replay, five checkpoints");
     }
 
     // 以实战的原生权威和完整输入路径跑到终局，验证机器人出招、终局一致和回放材料。

@@ -111,6 +111,9 @@ namespace RevGame.Pvp
             _diskLag = lag;
             _pushCount++;
             DuelInputs.ObserveReceipt(reply.receivedSequence);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            TraceDuelCommandReceipt(reply, sealedReply: false);
+#endif
             if (reply.inputAckFrame == DuelSnapshot.Frame)
             {
                 // RPC 可能先交付了同一帧，此时只补充缺失的方向回执。
@@ -248,7 +251,7 @@ namespace RevGame.Pvp
         private int _duelIntentFrame;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         // 开发验收读取待发送输入、最近锁定的招式及过期帧，区分缓冲丢失与封帧失败。
-        internal int DuelQueuedAttackForCheck => _duelQueuedAction;
+        internal int DuelQueuedAttackForCheck => DuelUsesTechnique ? _duelCommands.HeadAction : _duelQueuedAction;
         /// <summary>沿用决斗意图作为当前决斗上次意图适用检查，从同一处读取该值。</summary>
         internal int DuelLastIntentForCheck => _duelIntent;
         /// <summary>读取当前决斗上次攻击意图帧适用检查，由所属对象在状态变化时更新。</summary>
@@ -398,7 +401,7 @@ namespace RevGame.Pvp
             }
         }
 
-        // 接受当前局标识并创建本端副本。重复通知不会重新创建。
+        /// <summary>创建本端副本并冻结本次控制方案。重复通知或热重连维持已创建的状态。</summary>
         private void ActivateDuel(string id)
         {
             if (string.IsNullOrEmpty(id) || DuelId.Length != 0)
@@ -410,6 +413,7 @@ namespace RevGame.Pvp
                 _duelPipe = new DuelCorePipe(id);
                 DuelDisplay.Record(_duelPipe.Snapshot);
                 DuelId = id;
+                OpenDuelCommandInput();
                 _prepStageStarted = _clock.ElapsedMilliseconds;
                 CancelAgent();
                 CancelHint();
@@ -432,9 +436,14 @@ namespace RevGame.Pvp
             _duelSceneReady = DuelId.Length != 0 && DuelPrep?.phase == DuelPrepPhase.Released;
         }
 
-        // 接收键盘或 HUD 采样，只缓存意图，不立即修改原生世界。
+        /// <summary>更新移动电平，并兼容直接提供线路攻击槽的调用者。权威推进时才执行。</summary>
         public void SetDuelInput(int direction, int action, bool jump = false)
         {
+            if (DuelUsesTechnique)
+            {
+                SetTechniqueDuelInput(DuelSnapshot, direction, action, jump);
+                return;
+            }
             if (Mode != PvpConnectionMode.Local && !Connected)
             {
                 if (Mode != PvpConnectionMode.Server || !CanResumeDuel)
@@ -461,9 +470,7 @@ namespace RevGame.Pvp
             }
             if (jump)
             {
-                // 触点可能位于两帧之间。本机可以等到允许起跳，联机由宿主按现有规则消费。
-                _duelQueuedJump = true;
-                _duelJumpLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, true);
+                BufferLocalDuelJump(snapshot);
             }
             if (action >= 1 && action <= DuelCorePipe.MaxActionInput)
             {
@@ -473,6 +480,13 @@ namespace RevGame.Pvp
                 DuelAttackExpiredAtFrameForCheck = 0;
 #endif
             }
+        }
+
+        /// <summary>经典和技巧共用本机跳跃的落地缓冲。触点可早于原生允许起跳的时刻。</summary>
+        private void BufferLocalDuelJump(DuelSnapshot snapshot)
+        {
+            _duelQueuedJump = true;
+            _duelJumpLastFrame = snapshot.Frame + DuelBufferFrames(snapshot, true);
         }
 
         // 按键记录由本机服务持有，只为暂时不可用的动作延长单个缓存槽。
@@ -494,16 +508,24 @@ namespace RevGame.Pvp
             return Math.Max(DuelAttackBufferFrames, Math.Min(LocalMaxInputBufferFrames, Math.Max(stun, recovery) + 1));
         }
 
-        // 失焦、掉线或退出时丢掉尚未锁定的按键和预测。已经上行的输入仍归权威决定，不会被本端撤销。
-        internal void ClearDuelUnsealedInput()
+        /// <summary>失焦、掉线或退出时清未编号、未锁存的输入。已上行的编号仍由权威处理。</summary>
+        internal void ClearDuelUnsealedInput(DuelCommandReason reason = DuelCommandReason.ControlsCleared)
         {
+            InvalidateDuelCommands(reason, releaseControls: true, clearLocalAttacks: true);
             DuelInputs.ClearButtons();
             _duelDirection = 0;
             _duelQueuedAction = 0;
             _duelQueuedJump = false;
             _duelActionLastFrame = 0;
             _duelJumpLastFrame = 0;
-            _duelPrediction?.Suspend();
+            if (DuelUsesTechnique)
+            {
+                _duelPrediction?.PauseMotion();
+            }
+            else
+            {
+                _duelPrediction?.Suspend();
+            }
         }
 
         // 由场景在绘制前读取预测运动。失去有效锚点时返回 false，画面直接退回权威播放。
@@ -616,7 +638,7 @@ namespace RevGame.Pvp
                 afterFrame = Mode == PvpConnectionMode.Local ? DuelSnapshot.Frame : _duelWindow.RequestAfter(DuelSnapshot.Frame) };
         }
 
-        // 由 PvP 业务宿主每帧轮询。联机走独立权威时钟，本地人机仍锁定两席下一帧的输入。
+        /// <summary>由 PvP 业务宿主每帧轮询。联机独立取帧，本机在当前目标帧首次锁存后才尝试封口。</summary>
         private void PollDuel()
         {
             if (!_duelSceneReady)
@@ -661,19 +683,7 @@ namespace RevGame.Pvp
             }
             // 本机已同时拥有两个座位的输入，直接交完整帧，免去每帧创建网络请求、回执和补帧数组。
             int next = snapshot.Frame + 1;
-            if (_duelIntentFrame != next)
-            {
-                _duelIntentFrame = next;
-                int action = TakeDuelAction(next);
-                _duelIntent = _duelDirection | (action << 2) | (TakeLocalDuelJump(snapshot, next) ? DuelCorePipe.Jump : 0);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-                if (action != 0)
-                {
-                    DuelLastAttackIntentForCheck = action;
-                    DuelLastAttackIntentFrameForCheck = next;
-                }
-#endif
-            }
+            LatchLocalDuelIntent(snapshot, next);
             try
             {
                 if (_duelAuthority.TrySealLocalFrame(_duelIntent, ComputerDuelInput(), now, out int packed))
@@ -698,9 +708,10 @@ namespace RevGame.Pvp
             }
         }
 
-        // 废弃旧链乱序槽和预测轨迹，保留已执行世界、录像、指纹队列和未确认输入。
+        /// <summary>恢复前清技巧物理输入与旧链乱序槽。已编号重发、世界、录像和指纹队列保留原进度。</summary>
         private void BeginDuelRecovery()
         {
+            InterruptDuelCommandsForRecovery();
             _duelRecovering = true;
             _resumePending = false;
             _archivePending = false;
@@ -826,7 +837,8 @@ namespace RevGame.Pvp
                 if (DuelBothReady && !finished && _server.PollRoute(_duelPacing.Blocked, snapshot.Frame))
                 {
                     _archivePending = false;
-                    // 暂停预测轨迹但保留尚未确认的日志。交接中采集的新按钮仍受各自期限约束。
+                    // 交接清除技巧局尚未编号的输入，编号和权威进度跟随原连接交接。
+                    InterruptDuelCommandsForRecovery();
                     _duelNextSend = 0;
                     _duelPrediction?.PauseMotion();
                     return;
@@ -976,6 +988,13 @@ namespace RevGame.Pvp
             if (operation == DuelAuthority.Input && DuelInputs.Commit(request.inputFrame, input, now))
             {
                 _duelPrediction?.RecordSent(request.inputFrame, input);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                if (DuelUsesTechnique && (input & ~3) != 0)
+                {
+                    RecordDuelCommand(new DuelCommandRecord { Stage = DuelCommandStage.Committed, Frame = DuelSnapshot.Frame,
+                        Input = input, InputSequence = request.inputFrame });
+                }
+#endif
             }
         }
 
@@ -1190,6 +1209,9 @@ namespace RevGame.Pvp
                 if (tail != null && tail.inputAckFrame > 0 && tail.inputAckFrame == DuelSnapshot.Frame)
                 {
                     DuelInputs.Confirm(tail.inputAckSequence, _clock.ElapsedMilliseconds);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                    TraceDuelCommandReceipt(tail, sealedReply: true);
+#endif
                 }
                 RebaseDuelPrediction(tail, current);
             }
@@ -1200,7 +1222,7 @@ namespace RevGame.Pvp
             }
         }
 
-        // 本地完整帧与联机补帧使用相同的执行和表现入口，确保 HUD 和录像消费同一条命令流。
+        /// <summary>应用一个连续权威帧，并把同一快照交给录像、输入中断观察与画面。实际结果只读核心。</summary>
         private void AcceptDuelFrame(int frame, int packed)
         {
             if ((packed & DuelCorePipe.NoDamageFrame) != 0 && (Mode != PvpConnectionMode.Local || !IsComputerGame))
@@ -1209,13 +1231,14 @@ namespace RevGame.Pvp
             }
             DuelSnapshot before = _duelPipe.Snapshot;
             _duelPipe.Append(frame, packed);
-            if (_duelPipe.Snapshot.Result != 0)
+            DuelSnapshot after = _duelPipe.Snapshot;
+            if (after.Result != 0)
             {
                 ForgetColdDuel();
             }
             if (frame <= DuelReplay.MaxRecordedFrames)
             {
-                _acceptedReplayFrames.Add(new DuelReplayFrame(packed, _duelPipe.Snapshot));
+                _acceptedReplayFrames.Add(new DuelReplayFrame(packed, after));
             }
             _duelLastPacked = packed;
             int local = MySide == GoSide.Black ? packed & DuelCorePipe.InputMask : packed >> DuelCorePipe.InputBits;
@@ -1223,7 +1246,11 @@ namespace RevGame.Pvp
             {
                 _executedActions++;
             }
-            DuelDisplay.Record(_duelPipe.Snapshot, _duelPacing.JitterMs);
+            if (DuelUsesTechnique)
+            {
+                ObserveDuelCommandFrame(before, after, local & DuelCorePipe.InputMask);
+            }
+            DuelDisplay.Record(after, _duelPacing.JitterMs);
             DuelPreviousSnapshot = before;
             RecordDuelHashSample(before);
         }
@@ -1338,7 +1365,7 @@ namespace RevGame.Pvp
             }
         }
 
-        // 离开或换连接时清空决斗状态，成对释放权威和本端副本。
+        /// <summary>离开或换局时清空本机模式、未封口输入和本次局号，成对释放权威与副本。</summary>
         private void ResetDuel()
         {
             _server?.CloseStream();
@@ -1388,6 +1415,7 @@ namespace RevGame.Pvp
             ResetDuelPreparation();
             _duelReadyMask = 0;
             ClearDuelUnsealedInput();
+            CloseDuelCommandInput();
             _duelIntent = 0;
             _duelIntentFrame = 0;
             DuelInputs = new DuelInputStream();
@@ -1409,11 +1437,12 @@ namespace RevGame.Pvp
         internal bool DuelRecoveryAvailableForCheck => Mode == PvpConnectionMode.Local && IsComputerGame &&
             _duelSceneReady && DuelBothReady && _duelAuthority != null;
 
-        // 本地人机可以在选角时预先停住白方，确保验收从首个逻辑帧取得固定输入。
+        /// <summary>本地人机可以在开始选角前预先停住白方，从首个逻辑帧提供固定训练对手。</summary>
         internal bool TrySetDuelComputerAiPaused(bool paused)
         {
             bool localComputer = Mode == PvpConnectionMode.Local && IsComputerGame && DuelId.Length != 0;
-            bool preparing = DuelPrep?.phase is DuelPrepPhase.Choosing or DuelPrepPhase.Loading;
+            bool preparing = !_duelSceneReady && (DuelPrep == null ||
+                DuelPrep.phase is DuelPrepPhase.Waiting or DuelPrepPhase.Choosing or DuelPrepPhase.Loading);
             if (!localComputer || (!preparing && !DuelRecoveryAvailableForCheck) || DuelError.Length != 0 || DuelSnapshot.Result != 0)
             {
                 return false;
@@ -1452,8 +1481,8 @@ namespace RevGame.Pvp
             return true;
         }
 
-        /// <summary>仅供 GM 直达选角。跳过劣势棋步，仍由本地权威创建电脑席位并驱动正式准备流程。</summary>
-        internal bool OpenComputerDuelSelection()
+        /// <summary>开发态直达本机选角。可在新棋盘建好后为本次人机局选择技巧。</summary>
+        internal bool OpenComputerDuelSelection(bool technique = false)
         {
             // 禁止替换联机房间或正在准备的决斗，允许从旧指令遗留的双人棋盘恢复。
             if (_leaving || Mode != PvpConnectionMode.Local || Core == null || DuelId.Length != 0)
@@ -1461,6 +1490,10 @@ namespace RevGame.Pvp
                 return false;
             }
             StartComputer();
+            if (technique && !TryArmDuelTechnique())
+            {
+                return false;
+            }
             return OpenOwnedDuel(false, DuelAuthority.TestChallenge);
         }
 

@@ -226,15 +226,16 @@ namespace RevGame.Pvp
         }
 #endif
 
-        // 输入回调先准备队首，网络轮询只检查完成状态。后续点按不会覆盖正在等待的序号。
-        private void EnqueueButton(int buttons)
+        /// <summary>真实接纳后才准备队首日志。技巧模式只缩小尚未编号的队列，后续点按保留队首。</summary>
+        private bool EnqueueButton(int buttons, int limit = DuelInputStream.Width)
         {
             long now = _clock.ElapsedMilliseconds;
-            DuelInputs.Push(buttons, now);
-            if (DuelInputs.Count == 1)
+            bool accepted = DuelInputs.TryPush(buttons, now, limit);
+            if (accepted && DuelInputs.Count == 1)
             {
                 PrepareButton(DuelInputs.Peek(now));
             }
+            return accepted;
         }
 
         // 换局只撤销未完成的发布资格，已写数据由批次标识隔离。

@@ -114,17 +114,24 @@ namespace RevGame.Pvp.Duel
         // 发送包中额外携带的历史字数量。
         internal int Copies { get; private set; }
 
-        // 按单调时间接纳按钮。队满保留前面的操作，不让新招式顶掉旧招式。
+        // 经典调用继续使用完整待发容量，按钮字与序号策略维持原契约。
         internal void Push(int buttons, long now)
         {
+            TryPush(buttons, now, _queue.Length);
+        }
+
+        /// <summary>先清过期，再按调用方容量接纳未编号按钮。已编号的发送窗口独立保留。</summary>
+        internal bool TryPush(int buttons, long now, int limit)
+        {
             Peek(now);
-            if (Count == _queue.Length)
+            if (Count >= Math.Min(limit, _queue.Length))
             {
                 Dropped++;
-                return;
+                return false;
             }
             _queue[(_head + Count) % _queue.Length] = (buttons, now + LifetimeMs);
             Count++;
+            return true;
         }
 
         // 只查看队首，背压期间仍按最初的采集时刻过期。

@@ -501,6 +501,7 @@ jobs:
             tools/PvpServiceChecks
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Pvp
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Services/Pvp
+            RevGame_Client/UnityProject/RevGame.Unity/Assets/Plugins/RevGameCore/x86_64
             RevGame_Client/UnityProject/RevGame.Unity/Assets/GameScripts/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution.Patch/Runtime/Core
             RevGame_Client/UnityProject/RevGame.Unity/Assets/Revolution/Runtime/RevTask
@@ -508,5 +509,5 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: 围棋服务、读秒、棋力和 Agent 离线回归
+      - name: 围棋服务、决斗方向输入、读秒、棋力和 Agent 离线回归
         run: dotnet run --project tools/PvpServiceChecks/PvpServiceChecks.csproj -c Release
