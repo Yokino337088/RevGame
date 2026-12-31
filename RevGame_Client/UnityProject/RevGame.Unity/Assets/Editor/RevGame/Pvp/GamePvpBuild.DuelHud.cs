@@ -125,6 +125,7 @@ namespace RevGame.Editor
         public static object UpdateDuelResultAssets()
         {
             _font = GameAssetBuilder.Font();
+            PrepareDuelHudSprites();
             GameObject root = PrefabUtility.LoadPrefabContents(DuelHudPrefabPath);
             try
             {
@@ -172,24 +173,50 @@ namespace RevGame.Editor
             result.gameObject.AddComponent<CanvasGroup>();
             Rect("Backdrop", result, 0, 0, 1, 1).gameObject.AddComponent<Image>().color = Color.black;
 
-            RectTransform victory = Rect("Victory", result, 0, 0, 1, 1);
-            MakeResultArt(victory, DuelVictoryArtPath, .13f, .055f, .53f, .945f);
-            HudText("Title", victory, "决斗胜利", 1010, 571, 805, 128, 82).color = new Color(1f, .75f, .37f);
-            Text line = HudText("Line", victory, "强者会得到本鸦的奖励", 1010, 473, 805, 80, 50);
-            line.horizontalOverflow = HorizontalWrapMode.Overflow;
-
-            RectTransform defeat = Rect("Defeat", result, 0, 0, 1, 1);
-            MakeResultArt(defeat, "Assets/GameRes/Art/UI/PvpDefeat/PvpDefeatArt.png", 0, 0, 1, 1);
-            HudText("Title", defeat, "决斗败北", 1240, 725, 585, 105, 64);
-            Text defeatLine = HudText("Line", defeat, "弱者就应该被本鸦踩在脚下狠狠地羞辱一番", 1240, 497, 585, 198, 44);
-            defeatLine.resizeTextForBestFit = true;
-            defeatLine.resizeTextMinSize = 25;
-            defeatLine.resizeTextMaxSize = 44;
-
-            HudText("Draw", result, "决斗平局", 560, 456, 800, 175, 82);
-            Button("Back", result, "返回大厅", .032f, .895f, .158f, .966f, 32);
-            GameCombatUiBuild.StyleResultBack(result);
+            // 用同一个全幅背景托住三套独立的角色与结算章。文字和徽章采用白羽矢量稿原尺寸。
+            HudImage(Rect("Hall", result, 0, 0, 1, 1), "FeatherHall");
+            string[] names = { "Victory", "Defeat", "Draw" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                RectTransform group = Rect(names[i], result, 0, 0, 1, 1);
+                HudImage(HudBox("Halo", group, 0, 0, 990, 1080), "Halo" + (i + 1));
+                if (i == 2)
+                {
+                    HudImage(HudBox("Art", group, 0, 0, 990, 1080), "DrawPair");
+                }
+                else
+                {
+                    float height = i == 0 ? 906 : 854;
+                    float x = i == 0 ? 503 : 494;
+                    float width = height * (i == 0 ? .75f : 16f / 9);
+                    float y = i == 0 ? 111 : 98;
+                    MakeResultArt(group, i == 0 ? DuelVictoryArtPath : "Assets/GameRes/Art/UI/PvpDefeat/PvpDefeatArt.png",
+                        (x - width / 2) / 1920, y / 1080, (x + width / 2) / 1920, (y + height) / 1080);
+                }
+                HudImage(HudBox("Panel", group, 904, 56, 962, 956), "EndPanel" + (i + 1));
+            }
+            EndButton(result, "Back", "FeatherHome", 1065, 322, 640, 134);
+            Button save = EndButton(result, "SaveDuelReplay", "FeatherSave", 1083, 214, 302, 110);
+            save.spriteState = new SpriteState { disabledSprite = LoadHudSprite("FeatherSaved") };
+            EndButton(result, "DuelReplays", "FeatherLibrary", 1385, 214, 302, 110);
+            Text status = Label("ReplayStatus", result, "", .552f, .164f, .89f, .223f, 25);
+            status.color = PrepInk;
+            status.resizeTextForBestFit = true;
+            status.resizeTextMinSize = 15;
+            status.resizeTextMaxSize = 25;
+            status.supportRichText = false;
+            status.raycastTarget = false;
             result.gameObject.SetActive(false);
+        }
+
+        /// <summary>将操作固定在结算章下方，按压仅影响本按钮的显示。</summary>
+        private static Button EndButton(Transform parent, string name, string art, int x, int y, int w, int h)
+        {
+            Image image = HudImage(HudBox(name, parent, x, y, w, h), art, true);
+            Button button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.SpriteSwap;
+            return button;
         }
 
         // 宽屏与安全区只改变画框，立绘始终按原图比例显示。

@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 132595629
+CRC: 3577086975
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 46fa31bd59b07ceefce9c4ebb762c03e
+    Hash: 561499261141631dda864d294044e5a2
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 46fa31bd59b07ceefce9c4ebb762c03e
+    Hash: 561499261141631dda864d294044e5a2
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -21,21 +21,30 @@ ClassTypes:
 SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/ComboWing.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/DrawPair.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Disc.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/AmberFill.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherHall.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_28.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Keycap.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherLibrary.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherRest2.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/DuelHudIvory.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherSaved.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Raven.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_19.png
 - Assets/GameRes/Art/UI/PvpDuelHud/DuelVictoryArt.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/SmallFrame.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/PortraitFrame.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/Halo2.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Glow.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/EndPanel1.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Talon.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/DuelHudJade.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherSave.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherSeat.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherHome.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/Halo1.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/StickBase.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Toe.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Jump.png
@@ -47,15 +56,18 @@ Assets:
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/SeatFrame.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_22.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Charge.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/Halo3.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/EnergyFrame.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/DuelHudPlate.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/FeatherRest3.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/GroundFade.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/EndPanel2.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/YayaFx_Flock.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/PlayerTag.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Portrait/Yaya_Portrait_23.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Knockout.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/ClockFrame.png
+- Assets/GameRes/Art/UI/PvpDuelHud/Controls/EndPanel3.png
 - Assets/GameRes/Atlases/DuelHud.spriteatlasv2
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/Ring.png
 - Assets/GameRes/Art/UI/PvpDuelHud/Controls/PortraitMask.png

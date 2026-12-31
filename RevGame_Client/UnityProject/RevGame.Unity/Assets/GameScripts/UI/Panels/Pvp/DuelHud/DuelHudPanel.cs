@@ -252,7 +252,12 @@ namespace RevGame.UI
             _result.alpha = 0;
             _resultBackdrop.gameObject.SetActive(true);
             _result.gameObject.SetActive(true);
-            _result.DOFade(1, .22f).SetUpdate(true).SetLink(gameObject);
+            // 先柔和显现立绘，再让右侧徽章落位。离场时按结算组停止整段动画。
+            Transform visible = draw ? _draw.transform : _victory.activeSelf ? _victory.transform : _defeat.transform;
+            var intro = DOTween.Sequence().SetTarget(_result).SetUpdate(true).SetLink(gameObject);
+            intro.Append(_result.DOFade(1, .26f).SetEase(Ease.OutCubic));
+            intro.Join(visible.Find("Art").DOScale(1, .46f).From(.93f).SetEase(Ease.OutCubic));
+            intro.Insert(.04f, visible.Find("Panel").DOScale(1, .38f).From(.965f).SetEase(Ease.OutBack, 1.1f));
         }
 
         // 只有差分变化才替换图片，角色落屏帧率不会反复触发 HUD 的图形重建。

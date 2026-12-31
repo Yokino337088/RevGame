@@ -30,6 +30,10 @@ namespace RevGame.Pvp
     {
         // 席位所属玩家，由权威席位信息刷新。
         public Text Player;
+        /// <summary>脚下状态牌，选角和加载共用。</summary>
+        public Image Plate;
+        /// <summary>权威确认后切换到本席的锁定图。</summary>
+        public Sprite Locked;
         // 准备或加载状态，跟随同一份权威快照。
         public Text Status;
         // 加载页的填充条，准备页留空。
@@ -46,13 +50,16 @@ namespace RevGame.Pvp
         // 将本席的权威锁定与加载进度写到席位卡，立绘和角色名由预制体固定装配。
         internal void Paint(string player, string seat, bool locked, int progress, bool own)
         {
-            Player.text = seat + "  /  " + (own ? "你" : ShortPlayerName(player));
-            Status.text = Meter != null ? (progress == 100 ? "鸦鸦 · 载入完成" : "鸦鸦 · 正在载入") : (locked ? "已锁定" : "待确认");
-            if (!_locked && locked)
+            Player.text = own ? "你" : ShortPlayerName(player);
+            if (Meter != null)
             {
-                Status.rectTransform.DOKill();
-                Status.rectTransform.localScale = Vector3.one;
-                Status.rectTransform.DOPunchScale(Vector3.one * .14f, .3f, 1, .6f).SetUpdate(true);
+                Status.text = progress == 100 ? "鸦鸦 · 载入完成" : "鸦鸦 · 正在载入";
+            }
+            else if (!_locked && locked)
+            {
+                Plate.sprite = Locked;
+                Plate.rectTransform.DOKill();
+                Plate.rectTransform.DOPunchScale(Vector3.one * .06f, .28f, 1, .6f).SetUpdate(true);
             }
             _locked = locked;
             if (Meter != null && _target != progress)
@@ -86,7 +93,7 @@ namespace RevGame.Pvp
         internal void Stop()
         {
             _fill?.Kill(false);
-            Status.rectTransform.DOKill();
+            Plate.rectTransform.DOKill();
         }
     }
 
@@ -111,18 +118,7 @@ namespace RevGame.Pvp
         {
             Accent.GetComponent<Image>().preserveAspect = true;
             // 保护四角各 48 个源像素，绘制时等比缩小到 26，避免在圆弧中间伸展直边。
-            PvpPanelFrame.Fit(transform.Find("layout/whiteSeat/seatBadge").GetComponent<Image>(), 48, 26);
-            PvpPanelFrame.Fit(transform.Find("layout/blackSeat/namePlate").GetComponent<Image>(), 48, 26);
-            PvpPanelFrame.Fit(transform.Find("layout/whiteSeat/namePlate").GetComponent<Image>(), 48, 26);
-            Transform card = transform.Find("layout/roster/yaya");
-            if (card != null)
-            {
-                PvpPanelFrame.Fit(card.GetComponent<Image>(), 48, 26);
-            }
-            else
-            {
-                PvpPanelFrame.Fit(transform.Find("layout/cancel").GetComponent<Image>(), 48, 26);
-            }
+            BlackSeat.Plate.preserveAspect = WhiteSeat.Plate.preserveAspect = true;
         }
 
         /// <summary>首次绑定时修正底板和倒计时，保留原有锚点和呼吸动画。</summary>
@@ -141,10 +137,15 @@ namespace RevGame.Pvp
             _fade?.Kill(false);
             _cover.alpha = 0;
             // 仅选角倒计时呼吸；载入页保持圆章与文字同心，淡入完成回调两页共用。
-            if (BlackSeat.Meter == null)
+            // 名牌与立绘整体轻升；只做正比例缩放，白方也使用原始朝向。
+            var intro = DOTween.Sequence().SetUpdate(true);
+            foreach (var seat in new[] { BlackSeat, WhiteSeat })
             {
-                _pulse = Accent.DOScale(1.065f, 1.25f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
+                var root = (RectTransform)seat.Player.transform.parent;
+                intro.Join(root.DOAnchorPos(Vector2.zero, .32f).From(Vector2.down * 24).SetEase(Ease.OutCubic));
             }
+            intro.Join(Accent.DOScale(1, .34f).From(.86f).SetEase(Ease.OutBack, 1.15f));
+            _pulse = intro;
             _fade = _cover.DOFade(1, .28f).SetEase(Ease.OutCubic).SetUpdate(true).OnComplete(() => onDone?.Invoke());
         }
 

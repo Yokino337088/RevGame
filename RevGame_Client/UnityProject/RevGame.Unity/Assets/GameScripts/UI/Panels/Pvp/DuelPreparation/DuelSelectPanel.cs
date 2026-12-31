@@ -15,6 +15,9 @@ namespace RevGame.Pvp
         [RevBind("layout/confirm")] private Button _confirm; // 确认本席已准备好使用鸦鸦。
         private int _paintedSeconds = -1; // 仅在数字跳变时触发一次提示动效。
 
+        /// <summary>剩余时间圆弧随权威秒数更新。</summary>
+        [RevBind("layout/arc")] private Image _arc;
+
         // 提交本席的鸦鸦确认。另一席独立确认后才进入加载。
         [RevButtonClick("layout/confirm")]
         private void Confirm()
@@ -36,6 +39,8 @@ namespace RevGame.Pvp
             _timer.text = choosing ? Data.Seconds.ToString("00") : "—";
             bool urgent = choosing && Data.Seconds <= 5;
             _timer.color = urgent ? new Color32(173, 52, 28, 255) : new Color32(18, 104, 94, 255);
+            _arc.fillAmount = choosing ? Mathf.Clamp01(Data.Seconds * 1000f / DuelConfig.PickDurationMs) : 0;
+            _arc.color = urgent ? new Color32(235, 132, 80, 255) : new Color32(55, 187, 155, 255);
             if (urgent && _paintedSeconds != Data.Seconds)
             {
                 _timer.rectTransform.DOKill();

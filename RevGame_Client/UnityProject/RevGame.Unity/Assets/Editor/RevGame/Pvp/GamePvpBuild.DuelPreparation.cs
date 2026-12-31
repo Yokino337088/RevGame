@@ -13,7 +13,7 @@ namespace RevGame.Editor
         private const string PrepArt = "Assets/GameRes/Art/UI/PvpDuelPrep/";
         private const string PrepPanels = "Assets/GameRes/UI/Panel/Pvp/DuelPrep";
         // 准备页两席共用的鸦鸦立绘尺寸，单位为 1920×1080 画布像素。
-        private const float SelectYayaPortraitSize = 648f;
+        private const float SelectYayaPortraitSize = 680f;
         // 浅色底板上的主文字使用深青色。
         private static readonly Color PrepInk = new Color32(23, 63, 60, 255);
         // 次级提示与数字使用玉绿色。
@@ -29,10 +29,10 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("请退出 Play 再制作决斗准备面板。");
             }
-            string[] names = { "DuelAtrium", "DuelYaya", "DuelPlate", "DuelButton", "DuelSigil", "DuelMeter", "DuelVersus", "DuelTitleLine", "DuelLoadTrack" };
+            string[] names = System.IO.Directory.GetFiles(PrepArt, "*.png");
             foreach (string name in names)
             {
-                ImportPrepSprite(name);
+                ImportPrepSprite(System.IO.Path.GetFileNameWithoutExtension(name));
             }
             if (!AssetDatabase.IsValidFolder(PrepPanels))
             {
@@ -55,8 +55,7 @@ namespace RevGame.Editor
             {
                 throw new InvalidOperationException("缺少决斗准备素材：" + path);
             }
-            Vector4 border = name is "DuelPlate" or "DuelButton" ? Vector4.one * 24 :
-                name is "DuelHudJade" or "DuelHudIvory" ? Vector4.one * 15 : Vector4.zero;
+            Vector4 border = Vector4.zero;
             int maxSize = name == "DuelYaya" ? 1024 : 2048;
             if (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single ||
                 importer.mipmapEnabled || importer.npotScale != TextureImporterNPOTScale.None || importer.spriteBorder != border ||
@@ -98,39 +97,30 @@ namespace RevGame.Editor
                     settings.FindProperty("backdrop").objectReferenceValue = background;
                     settings.ApplyModifiedPropertiesWithoutUndo();
                 }
-                if (loading)
-                {
-                    PrepImage(PrepAt("titleLine", layout, .5f, .90648f, 720, 48), "DuelTitleLine", Color.white);
-                }
-                PrepText(layout, "title", loading ? "决 斗 载 入" : "决 斗 准 备", .5f, .909f, 660, 96, 64, font, PrepInk);
-                RectTransform cancel = loading ? PrepAt("cancel", layout, 148f / 1920, 1006f / 1080, 200, 64)
-                    : PrepAt("cancel", layout, .1f, .92f, 154, 52);
-                PrepButton(cancel, loading);
-                PrepText(cancel, "text", loading ? "‹  退出准备" : "退出准备", .5f, .5f, loading ? 194 : 144, 46,
-                    loading ? 26 : 24, font, loading ? PrepInk : PrepLight);
+                // 白羽画稿按原始像素对齐，只有真实读数、席位状态与可按控件独立覆盖。
+                PrepImage(PrepAt("title", layout, .5f, 1 - 80f/1080, 716, 124), loading ? "LoadHeading" : "DuelTitleLine", Color.white);
+                PrepButton(PrepAt("cancel", layout, 152f/1920, 1 - 79f/1080, 248, 96), "ExitPrep");
                 panel.BlackSeat = BuildPrepSeat(layout, false, loading, font, yaya);
                 panel.WhiteSeat = BuildPrepSeat(layout, true, loading, font, yaya);
+                float promptY = 1 - (loading ? 717f : 798f)/1080;
+                PrepImage(PrepAt("promptPlate", layout, .5f, promptY, 450, 64), "DuelPlate", Color.white);
+                PrepText(layout, "prompt", "", .5f, promptY, 390, 50, 27, font, PrepInk);
                 if (loading)
                 {
-                    // 圆形 VS 和提示底板各自独立，不把文字烘焙到背景里。
-                    var sigil = PrepImage(PrepAt("versusSigil", layout, .5f, 584f / 1080, 248, 248), "DuelVersus", Color.white);
-                    panel.Accent = sigil.rectTransform;
-                    PrepText(layout, "versus", "VS", .5f, 588f / 1080, 220, 150, 96, font, PrepJade);
-                    PrepImage(PrepAt("promptPlate", layout, .5f, 232f / 1080, 446, 82), "DuelButton", Color.white, true);
-                    PrepText(layout, "prompt", "正在准备决斗", .5f, 234f / 1080, 424, 64, 34, font, PrepLight);
-                    PrepText(layout, "hint", "两席准备完成后，决斗才会开始", .5f, .125f, 700, 42, 25, font, PrepInk);
+                    panel.Accent = PrepAt("versusSigil", layout, .5f, 1 - 457f/1080, 534, 274);
+                    PrepImage(panel.Accent, "DuelVersus", Color.white);
+                    PrepText(layout, "hint", "两席准备完成后，决斗才会开始", .5f, 292f/1080, 600, 44, 23, font, PrepInk);
                 }
                 else
                 {
-                    var sigil = PrepImage(PrepAt("timerSigil", layout, .5f, .741f, 216, 154), "DuelSigil", Color.white);
-                    panel.Accent = sigil.rectTransform;
-                    PrepText(layout, "timer", "—", .5f, .742f, 176, 90, 66, font, PrepJade);
-                    RectTransform roster = PrepStretch("roster", layout);
-                    BuildPrepRoleCard(roster, font);
-                    PrepText(layout, "prompt", "等待双方进入准备页", .5f, .309f, 510, 44, 27, font, PrepInk);
-                    RectTransform confirm = PrepAt("confirm", layout, .5f, .203f, 342, 98);
-                    PrepButton(confirm);
-                    PrepText(confirm, "text", "确认参战", .5f, .5f, 284, 64, 35, font, PrepLight);
+                    panel.Accent = PrepAt("timerSigil", layout, .5f, 832f/1080, 400, 200);
+                    PrepImage(panel.Accent, "DuelSigil", Color.white);
+                    Image arc = PrepImage(PrepAt("arc", layout, .5f, 832f/1080, 150, 150), "TimerArc", PrepJade);
+                    arc.type = Image.Type.Filled;
+                    arc.fillOrigin = (int)Image.Origin360.Top;
+                    PrepText(layout, "timer", "—", .5f, 832f/1080, 160, 90, 64, font, PrepJade);
+                    PrepImage(PrepAt("yaya", PrepStretch("roster", layout), .5f, 539f/1080, 560, 430), "RoleInfo", Color.white);
+                    PrepButton(PrepAt("confirm", layout, .5f, 159f/1080, 426, 134), "DuelButton");
                 }
                 string path = PrepPanels + "/" + name + ".prefab";
                 if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
@@ -147,72 +137,45 @@ namespace RevGame.Editor
         // 两席都保留鸦鸦立绘的原始朝向，通过席位色和编号区别。加载页另外预留进度条。
         private static DuelPrepSeatView BuildPrepSeat(RectTransform layout, bool white, bool loading, Font font, Sprite sprite)
         {
-            // 两页共用同一组脚底位置，日月分居左右，倒计时区域保持留白。
-            float x = white ? .775f : .225f;
-            RectTransform seat = PrepAt(white ? "whiteSeat" : "blackSeat", layout, x, .5f, 540, 1000);
-            PrepImage(PrepAt("sigil", seat, .5f, .17f, 410, 68), "DuelSigil", Color.white);
-            RectTransform portraitRect = PrepAt("portrait", seat, .5f, .149f, 486, SelectYayaPortraitSize);
-            portraitRect.pivot = new Vector2(.5f, 0);
-            var portrait = portraitRect.gameObject.AddComponent<Image>();
+            // 两席均保留原画方向，只改变横坐标和铭牌颜色。
+            string tone = white ? "Peach" : "Mint";
+            RectTransform seat = PrepAt(white ? "whiteSeat" : "blackSeat", layout, white ? 1496f/1920 : 424f/1920, .5f, 520, 1080);
+            var portrait = PrepAt("portrait", seat, .5f, 538f/1080, 510, SelectYayaPortraitSize).gameObject.AddComponent<Image>();
             portrait.sprite = sprite;
-            portrait.preserveAspect = true;
             portrait.raycastTarget = false;
-            portraitRect.localScale = Vector3.one;
-            float badgeY = .855f;
-            PrepImage(PrepAt("seatBadge", seat, .5f, badgeY, 425, 68), white ? "DuelPlate" : "DuelButton", Color.white, true);
-            var player = PrepText(seat, "player", white ? "2P · 白方  /  白方棋友" : "1P · 黑方  /  你",
-                .5f, badgeY, 390, 48, loading ? 29 : 25, font, white ? PrepInk : PrepLight);
-            player.resizeTextForBestFit = true;
-            player.resizeTextMinSize = 16;
-            player.resizeTextMaxSize = loading ? 29 : 25;
-            // 加载页用单行状态铭牌，选角页仍保留上下两行。
-            RectTransform caption = PrepAt("namePlate", seat, .5f, loading ? .089f : .09f, 384, loading ? 83 : 92);
-            PrepImage(caption, "DuelPlate", Color.white, true);
-            if (!loading)
-            {
-                PrepText(caption, "roleName", "鸦鸦", .5f, .70f, 320, 45, 34, font, PrepInk);
-            }
-            var status = loading
-                ? PrepText(caption, "status", "鸦鸦 · 正在载入", .5f, .52f, 364, 56, 32, font, PrepInk)
-                : PrepText(caption, "status", "待确认", .5f, .27f, 350, 34, 23, font, PrepJade);
-            var view = new DuelPrepSeatView
-            {
-                Player = player, Status = status
-            };
+            var view = new DuelPrepSeatView();
+            view.Player = PrepText(seat, "player", "", .696f, 915f/1080, 176, 56, 30, font, PrepInk);
+            view.Player.resizeTextForBestFit = true;
+            view.Player.resizeTextMinSize = 16;
+            view.Player.resizeTextMaxSize = 30;
+            view.Plate = PrepImage(PrepAt("namePlate", seat, .5f, 124f/1080, 520, 130), loading ? "DuelLoadTrack" : tone + "Pending", Color.white);
             if (loading)
             {
-                PrepImage(PrepAt("track", seat, .5f, .0215f, 340, 23), "DuelLoadTrack", Color.white);
-                view.Meter = PrepImage(PrepAt("meter", seat, .5f, .0215f, 334, 17), "DuelMeter", Color.white);
+                view.Status = PrepText(seat, "status", "", .39f, 143f/1080, 286, 42, 25, font, PrepInk);
+                view.Percent = PrepText(seat, "percent", "0%", .783f, 143f/1080, 105, 40, 25, font, PrepInk);
+                view.Meter = PrepImage(PrepAt("progress", seat, .5f, 113.5f/1080, 405, 13), white ? "PeachMeter" : "DuelMeter", Color.white);
                 view.Meter.type = Image.Type.Filled;
                 view.Meter.fillMethod = Image.FillMethod.Horizontal;
                 view.Meter.fillAmount = 0;
-                view.Percent = PrepText(seat, "percent", "0%", .9111f, .021f, 100, 38, 25, font, PrepInk);
+            }
+            else
+            {
+                view.Locked = PrepSprite(tone + "Ready");
             }
             return view;
         }
 
-        // 居中展示唯一可用的角色，参战交由下方独立的确认按钮提交。
-        private static void BuildPrepRoleCard(RectTransform parent, Font font)
+        /// <summary>确认状态由服务决定，禁用时使用独立灰绿底板。</summary>
+        private static void PrepButton(RectTransform rect, string name)
         {
-            RectTransform card = PrepAt("yaya", parent, .5f, .505f, 438, 133);
-            PrepImage(card, "DuelPlate", Color.white, true);
-            var icon = PrepImage(PrepAt("icon", card, .187f, .51f, 150, 126), "DuelYaya", Color.white);
-            icon.preserveAspect = true;
-            PrepText(card, "name", "鸦鸦", .626f, .646f, 200, 56, 39, font, PrepInk);
-            PrepText(card, "style", "夜羽", .626f, .32f, 120, 34, 22, font, PrepJade);
-        }
-
-        // 按钮仅把背景设为射线目标，文字和图层不吞触点。
-        private static void PrepButton(RectTransform rect, bool light = false)
-        {
-            Image skin = PrepImage(rect, light ? "DuelPlate" : "DuelButton", Color.white, true, true);
-            Button button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = skin;
-            var colors = button.colors;
-            colors.highlightedColor = new Color(1f, .94f, .74f);
-            colors.pressedColor = new Color(.78f, .83f, .81f);
-            colors.disabledColor = new Color(.52f, .56f, .57f);
-            button.colors = colors;
+            Image image = PrepImage(rect, name, Color.white, false, true);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.SpriteSwap;
+            if (name == "DuelButton")
+            {
+                button.spriteState = new SpriteState { disabledSprite = PrepSprite("ReadyWait") };
+            }
         }
 
         // 唯一 Sprite 路径校验，缺图时不保存白色底板。

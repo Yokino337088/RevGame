@@ -185,6 +185,10 @@ namespace RevGame.Bootstrap
                 "pvp.duel-prediction-jump",
                 "pvp.duel-prediction-view-check",
                 "pvp.duel-prep-cancel",
+#if UNITY_EDITOR
+                "pvp.duel-pages-record",
+                "pvp.duel-pages-state",
+#endif
                 "pvp.duel-prep-lan",
                 "pvp.duel-prep-peer",
                 "pvp.duel-prep-state",
