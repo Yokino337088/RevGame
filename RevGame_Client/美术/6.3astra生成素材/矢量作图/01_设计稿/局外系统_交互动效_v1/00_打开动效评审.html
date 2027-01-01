@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>落子之间 · 围棋大作战 · 局外动效设计</title>
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<header id="mast">
+  <div class="mark"><svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+    <defs><linearGradient id="green" x2="1" y2="1"><stop stop-color="#aaf6db"/><stop offset="1" stop-color="#34bb99"/></linearGradient></defs>
+    <path fill="url(#green)" d="M2 25a21 21 0 0 1 33-18Q16 7 12 22T4 34Z"/><path fill="url(#green)" d="M5 36Q11 34 15 23T30 10Q39 8 44 18Q31 12 24 26T9 41Z"/>
+    <circle cx="34" cy="31" r="11" fill="#fff1c8"/><circle cx="31" cy="27" r="3" fill="white"/>
+    <path d="M42 0l1.6 5L48 7l-4.4 1.4L42 14l-2-5.6L36 7l4-2Z" fill="#ffce77"/>
+  </svg><div><h1>落子之间</h1><small>围棋大作战 · 局外动效</small></div></div>
+  <div id="platforms" class="segments" role="group" aria-label="交互平台"></div>
+  <div class="tools"><button id="compare" title="三端对照" aria-label="三端对照"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M9 5v14m6-14v14"/></svg><span>三端对照</span></button><button id="reduce" aria-pressed="false"><span>减弱动态</span><i></i></button><button id="guide" class="square" title="操作与设计说明" aria-label="操作与设计说明"></button></div>
+</header>
+<main>
+  <aside id="nav">
+    <div class="navhead"><b>场景目录</b><span id="total"></span><button id="find" title="搜索面板" aria-label="搜索面板"></button></div>
+    <input id="search" type="search" placeholder="搜索名称或类名" hidden aria-label="搜索场景">
+    <div id="library"></div>
+  </aside>
+  <section id="review">
+    <div id="crumbs">
+      <button id="mobileNav" class="square" aria-label="场景目录"></button>
+      <span id="section"></span><i> / </i><h2 id="name"></h2>
+      <div class="right"><button id="prev" class="square" aria-label="上一个场景" title="上一个场景"></button><span id="idx"></span><button id="next" class="square" aria-label="下一个场景" title="下一个场景"></button><button id="expand" class="square" aria-label="全屏预览" title="全屏预览"></button></div>
+    </div>
+    <div id="viewport">
+      <div id="stage" aria-label="游戏界面交互设计稿"></div>
+      <button id="exitFull" class="square" aria-label="退出全屏" title="退出全屏"></button>
+    </div>
+    <div class="transport">
+      <button id="cycle" class="primary"></button>
+      <div class="segments states"><button id="enter">打开</button><button id="leave">关闭</button></div>
+      <div class="scrub"><svg viewBox="0 0 420 38" preserveAspectRatio="none" id="plot" aria-hidden="true"></svg><input type="range" id="seek" min="0" max="1000" value="0" aria-label="开关动画进度"></div>
+      <output id="clock"></output>
+      <button id="speed" title="切换回放速度" aria-label="切换回放速度">1×</button>
+    </div>
+    <div id="tips"><span id="gesture"></span><span id="hint"></span><button id="spec">动效参数</button></div>
+  </section>
+</main>
+<dialog id="comparePanel">
+ <div class="duoHead"><div><small>同一操作 · 同一时钟</small><h2>三端手感对照</h2></div><button id="quitCompare" aria-label="关闭三端对照" class="square"></button></div>
+ <div id="compareViews"></div>
+ <div id="timing"><button id="duoPlay" class="primary"></button><input id="duoRange" type="range" min="0" max="3600" value="0" aria-label="同步演示时间"><output id="duoNow">0 ms</output><button id="duoRate">0.5×</button></div>
+ <p id="stepRead"></p>
+</dialog>
+<div id="shade" hidden></div>
+<dialog id="notes"><div id="notesBody"></div><button id="dismiss" class="square" aria-label="关闭说明"></button></dialog>
+<script src="art.js"></script>
+<script src="catalog.js"></script>
+<script src="scenes.js"></script>
+<script src="motion.js"></script>
+<script src="compare.js"></script>
+</body></html>

@@ -1,0 +1,6 @@
+# 仅将本设计目录内的离线预览脚本和样式标为文档。
+*.html linguist-documentation
+*.js linguist-documentation
+*.css linguist-documentation
+*.svg linguist-documentation
+*.cs.txt linguist-documentation

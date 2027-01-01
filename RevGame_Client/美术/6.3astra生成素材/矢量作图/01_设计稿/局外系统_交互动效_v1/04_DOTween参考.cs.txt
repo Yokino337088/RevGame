@@ -1,0 +1,207 @@
+// 评审附录，项目外的 DOTween 参考实现。未注册到 RevUI，不修改正式预制体。
+// 真实打开方把完成委托交给一条主轨。强制退出时终止轨道，沿宿主的清理路径收尾。
+using System;
+using DG.Tweening;
+
+namespace RevGame.MotionStudy
+{
+    /// <summary>一次只由一个面板或控件拥有的标量通道。所有时长均为毫秒。</summary>
+    public sealed class MotionChannel : IDisposable
+    {
+        /// <summary>插值用途。只有相对位移和图面缩放允许越过目标。</summary>
+        public enum Shape
+        {
+            /// <summary>弹性接近，保留上一个运动的切线。</summary>
+            Spring,
+            /// <summary>退场，末段安静停止。</summary>
+            Exit,
+            /// <summary>遮罩、透明度或减弱动态。</summary>
+            Fade
+        }
+
+        /// <summary>写入内部表现层，不能写安全区根或按钮命中框。</summary>
+        private readonly Action<float> _write;
+        /// <summary>当前时钟，只由这个通道停止。</summary>
+        private Tween _clock;
+        /// <summary>每次换向先增加代次，旧时钟即使迟到也不能提交。</summary>
+        private int _version;
+        /// <summary>最后一次落屏的位置。</summary>
+        private float _current;
+        /// <summary>每毫秒位移，供下一段接续。</summary>
+        private float _velocity;
+
+        /// <summary>持有一个属性的写入权，并记录当前实际显示值。</summary>
+        public MotionChannel(float current, Action<float> write)
+        {
+            _current = current;
+            _write = write ?? throw new ArgumentNullException(nameof(write));
+        }
+
+        /// <summary>和 motion.js 的 value 同式。u 是本段进度，tangent 是归一化初速。</summary>
+        public static float Evaluate(float u, float from, float to, float tangent, Shape shape, float damping)
+        {
+            if (u <= 0f)
+            {
+                return from;
+            }
+            if (u >= 1f)
+            {
+                return to;
+            }
+            if (shape == Shape.Fade)
+            {
+                return from + (to - from) * (u * u * (3f - 2f * u));
+            }
+            if (shape == Shape.Exit)
+            {
+                float tail = (1f - u) * (1f - u) * (1f - u);
+                return from + (to - from) * (1f - tail * (1f + 3f * u)) + tangent * u * tail;
+            }
+
+            // 归一化衰减率固定。改变阻尼只改变越过目标的幅度与频率。
+            double z = Math.Max(0.05, Math.Min(0.995, damping));
+            const double rate = 6.35;
+            double w = rate * Math.Sqrt(1.0 - z * z) / z;
+            double delta = from - to;
+            double s = Math.Max(0.0, Math.Min(1.0, (u - 0.78) / 0.22));
+            double fade = 1.0 - s * s * (3.0 - 2.0 * s);
+            double shapeAtU = delta * Math.Cos(w * u) + (tangent + rate * delta) / w * Math.Sin(w * u);
+            return to + (float)(Math.Exp(-rate * u) * shapeAtU * fade);
+        }
+
+        /// <summary>
+        /// 换向沿用最近一次实际显示值。面板开关交接时，旧请求的结算由原宿主负责。
+        /// 收到框架关闭动画选项或退域信号时，调用方选即时落位或 Dispose。
+        /// </summary>
+        public void Move(float end, float milliseconds, float damping, Shape shape, Action completed = null)
+        {
+            int version = ++_version;
+            _clock?.Kill(false);
+            _clock = null;
+            float start = _current;
+            float initial = Math.Max(-3f, Math.Min(3f, _velocity * milliseconds));
+            if (milliseconds <= 0f)
+            {
+                _current = end;
+                _velocity = 0f;
+                _write(end);
+                if (_version == version)
+                {
+                    completed?.Invoke();
+                }
+                return;
+            }
+
+            // 只让 DOTween 推进非缩放的线性时间。视觉轨道各自选择一次插值。
+            _clock = DOVirtual.Float(0f, 1f, milliseconds * 0.001f, u =>
+            {
+                if (_version != version)
+                {
+                    return;
+                }
+                _current = Evaluate(u, start, end, initial, shape, damping);
+                const float h = 0.0002f;
+                // 从同一条曲线取对称斜率，避免速度随屏幕刷新率而变化。
+                _velocity = u >= 1f ? 0f :
+                    (Evaluate(u + h, start, end, initial, shape, damping)
+                     - Evaluate(u - h, start, end, initial, shape, damping)) / (2f * h * milliseconds);
+                _write(_current);
+            }).SetEase(Ease.Linear).SetUpdate(true).SetRecyclable(false).OnComplete(() =>
+            {
+                // 完成委托可能同步打开下一个页面，先断开本次所有权。
+                if (_version != version)
+                {
+                    return;
+                }
+                _clock = null;
+                _velocity = 0f;
+                completed?.Invoke();
+            });
+        }
+
+        /// <summary>只撤销当前表现，不能让 Kill 触发购买、选章、联网或保存。</summary>
+        public void Dispose()
+        {
+            ++_version;
+            _clock?.Kill(false);
+            _clock = null;
+            _velocity = 0f;
+        }
+    }
+
+    /// <summary>示范应用三种设备的弹窗与控件。一个实例对应一张卡片和一枚独立图面。</summary>
+    public sealed class DialogExample : IDisposable
+    {
+        /// <summary>平台的顺序与评审页一致。</summary>
+        public enum Device
+        {
+            /// <summary>桌面鼠标和键盘。</summary>
+            Windows,
+            /// <summary>浏览器画布，按事件来源判断是否允许悬停。</summary>
+            WebGL,
+            /// <summary>原生触控。</summary>
+            Phone
+        }
+
+        /// <summary>每个根面板只拥有一条主位移时间线，避免双重回调。</summary>
+        private readonly MotionChannel _body;
+        /// <summary>遮罩透明度独立且不越界。</summary>
+        private readonly MotionChannel _veil;
+        /// <summary>按钮只动面层。</summary>
+        private readonly MotionChannel _face;
+        /// <summary>当前预设的阻尼。</summary>
+        private readonly float _z;
+        /// <summary>设备选择由宿主提供，构造过程不访问平台单例。</summary>
+        private readonly Device _device;
+
+        /// <summary>body 接收 0 到 1 的位置进度，允许轻微过冲。veil 为遮罩权重，face 为按钮缩放。</summary>
+        public DialogExample(Device device, Action<float> body, Action<float> veil, Action<float> face)
+        {
+            _device = device;
+            _z = device == Device.Windows ? .715f : device == Device.WebGL ? .825f : .64f;
+            _body = new MotionChannel(0f, body);
+            _veil = new MotionChannel(0f, veil);
+            _face = new MotionChannel(1f, face);
+        }
+
+        /// <summary>宿主先锁底层输入。同一个动作只把完成委托挂到主轨。</summary>
+        public void Transition(bool open, bool reduce, bool animationsEnabled, Action done)
+        {
+            float ms = _device == Device.Windows ? (open ? 302f : 165f)
+                : _device == Device.WebGL ? (open ? 224f : 136f) : (open ? 365f : 212f);
+            if (reduce)
+            {
+                ms = open ? 120f : 90f;
+            }
+            if (!animationsEnabled)
+            {
+                ms = 0f;
+            }
+            float next = open ? 1f : 0f;
+            // 减弱动态时宿主保持位移为零，只消费遮罩和内容透明度。
+            _veil.Move(next, ms, _z, MotionChannel.Shape.Fade);
+            _body.Move(next, ms, _z, reduce ? MotionChannel.Shape.Fade :
+                open ? MotionChannel.Shape.Spring : MotionChannel.Shape.Exit, done);
+        }
+
+        /// <summary>按下保持。松手、拖出或丢焦传入 down=false，取消时也把 hover 置为 false。</summary>
+        public void Contact(bool down, bool hover, bool touch, bool reduce, bool animationsEnabled)
+        {
+            bool win = _device == Device.Windows;
+            bool web = _device == Device.WebGL;
+            float ratio = win ? .966f : web ? .979f : .949f;
+            float rest = win && hover && !touch ? 1.019f : 1f;
+            float ms = down ? (win ? 74f : web ? 68f : 83f) : (win ? 258f : web ? 188f : 319f);
+            _face.Move(reduce || !animationsEnabled ? 1f : down ? ratio : rest,
+                reduce || !animationsEnabled ? 0f : ms, _z, down ? MotionChannel.Shape.Fade : MotionChannel.Shape.Spring);
+        }
+
+        /// <summary>禁用、回池和销毁均可调用，最终静态布局由宿主复位。</summary>
+        public void Dispose()
+        {
+            _body.Dispose();
+            _veil.Dispose();
+            _face.Dispose();
+        }
+    }
+}
