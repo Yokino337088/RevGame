@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 3060045427
+CRC: 3225859796
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 9aa1f434d6addfe6b6b46d383764bf44
+    Hash: 5d0a9d56b5cc6b720ee12f1d4545a1c4
   TypeTreeHash:
     serializedVersion: 2
     Hash: 033fafe2c9f6c610c3a734393882fd4c
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 9aa1f434d6addfe6b6b46d383764bf44
+    Hash: 5d0a9d56b5cc6b720ee12f1d4545a1c4
 HashAppended: 0
 ClassTypes:
 - Class: 28
@@ -46,6 +46,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchChatBlack.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Library.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Claude.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Border_Lan.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchWhite.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Field_768_active.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_ClockLow.png
@@ -85,6 +86,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Clock.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Btn_muted_246.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Border.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Border_Server.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Seat.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Icon_Auto.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchResult_Btn_Replay.png
@@ -192,6 +194,7 @@ Assets:
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchChatMeTag.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_BG_Observatory.png
 - Assets/GameRes/Art/UI/PvpMenu/PvpDuelChallenge.png
+- Assets/GameRes/Art/UI/PvpMenu/West/West_Decor_Border_Entry.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_Manual.png
 - Assets/GameRes/Art/UI/PvpMenu/GoHud/Go_Stone_White.png
 - Assets/GameRes/Art/UI/PvpMenu/West/West_Model_MatchDrawer.png
