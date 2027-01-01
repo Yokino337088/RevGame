@@ -93,6 +93,7 @@ namespace RevGame.UI
         /// <summary>卸掉旧页之前先禁用点击，防止同一帧的第二个手指操作上一页。</summary>
         private void ReleaseView()
         {
+            _contactTip = null;
             if (_sheet != null)
             {
                 _sheet.gameObject.SetActive(false);
@@ -146,14 +147,67 @@ namespace RevGame.UI
             }
             else if (Step == "end")
             {
-                Art(_sheet, "Closing", 765, 139, 1076, 812);
-                Hit(_sheet, "index", 871, 780, 391, 97);
-                Hit(_sheet, "home", 1311, 780, 424, 97);
+                ClosingView();
             }
             else
             {
                 ReadingView();
             }
+        }
+
+        /// <summary>本次结尾的复制反馈。换页时随控件解除引用。</summary>
+        private Text _contactTip;
+
+        /// <summary>原结尾图和按钮一起等比缩放，下方复用项目公开资料，无需下载开源书分包。</summary>
+        private void ClosingView()
+        {
+            var closing = Box(_sheet, "Recap", 818, 24, 1076, 812);
+            closing.localScale = Vector3.one * .9f;
+            Art(closing, "Closing", 0, 0, 1076, 812);
+            Hit(closing, "index", 106, 641, 391, 97);
+            Hit(closing, "home", 546, 641, 424, 97);
+
+            Art(_sheet, "Paper", 756, 762, 1094, 291);
+            Label(_sheet, "项目仓库", 813, 788, 206, 66, 34, Ink).alignment = TextAnchor.MiddleLeft;
+            Label(_sheet, ProjectOpenSourcePanel.RepositoryUrl, 813, 846, 972, 64, 36, Ink).alignment = TextAnchor.MiddleLeft;
+            Key(_sheet, "repository", "打开仓库", 1326, 786, 218, 72, true);
+            Key(_sheet, "copyRepository", "复制链接", 1560, 786, 225, 72);
+            Label(_sheet, "技术交流 QQ 群    " + ProjectOpenSourcePanel.GroupNumber, 813, 920, 700, 76, 38, Ink)
+                .alignment = TextAnchor.MiddleLeft;
+            Key(_sheet, "copyGroup", "复制群号", 1560, 920, 225, 78, true);
+            _contactTip = Label(_sheet, "", 1018, 788, 296, 66, 26, Ink);
+        }
+
+        /// <summary>外链与复制只响应结尾操作，保留页面和已完成的书签状态。</summary>
+        private bool TryContact(string action)
+        {
+            if (Step != "end" || Over.Length != 0)
+            {
+                return false;
+            }
+            if (action == "repository")
+            {
+                ProjectOpenSourcePanel.OpenRepositoryLink();
+                return true;
+            }
+            if (action != "copyRepository" && action != "copyGroup")
+            {
+                return false;
+            }
+            bool group = action == "copyGroup";
+            string value = group ? ProjectOpenSourcePanel.GroupNumber : ProjectOpenSourcePanel.RepositoryUrl;
+            // 部分平台限制剪贴板访问，失败时仍保留可供手动输入的地址和群号。
+            try
+            {
+                GUIUtility.systemCopyBuffer = value;
+                _contactTip.text = GUIUtility.systemCopyBuffer == value
+                    ? (group ? "已复制群号" : "已复制仓库链接") : "请手动复制";
+            }
+            catch (System.Exception)
+            {
+                _contactTip.text = "请手动复制";
+            }
+            return true;
         }
 
         /// <summary>角色保留完整透明画幅，最右侧发梢与对白区不相交。</summary>

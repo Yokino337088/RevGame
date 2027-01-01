@@ -445,6 +445,12 @@ namespace RevGame.UI
         [RevButtonClick("btnRepository")]
         private void OpenRepository()
         {
+            OpenRepositoryLink();
+        }
+
+        /// <summary>开源书与小屋结尾共用固定仓库地址和预览拦截，只有点按后才请求浏览器。</summary>
+        internal static void OpenRepositoryLink()
+        {
             OpenExternal(RepositoryUrl);
         }
 

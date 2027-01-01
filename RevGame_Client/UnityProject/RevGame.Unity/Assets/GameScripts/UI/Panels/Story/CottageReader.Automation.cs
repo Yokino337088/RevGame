@@ -55,6 +55,13 @@ namespace RevGame.UI
             state["automatic"] = Auto;
             state["saved"] = HasSave;
             state["turnDemo"] = TurnDemo;
+            // 状态查询不触发外链，也不读取系统剪贴板。
+            if (Step == "end" && Over.Length == 0)
+            {
+                state["repository"] = ProjectOpenSourcePanel.RepositoryUrl;
+                state["qqGroup"] = ProjectOpenSourcePanel.GroupNumber;
+                state["contactTip"] = _contactTip.text;
+            }
             state["reader"] = $"page={Num + 1}/{Page + 1}, count={Current.pages.Length}, bg={_backgroundName}, board={_boardName}, "
                 + $"auto={Auto}, saved={HasSave}, answer={Answer}, frame={TurnDemo}, device={Device}, heat={Heat}, "
                 + $"choice={Quality}/{Effects}, actual={ActiveQuality}/{ActiveEffects}, "

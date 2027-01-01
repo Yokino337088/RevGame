@@ -195,6 +195,11 @@ namespace RevGame.UI
                 return false;
             }
 
+            if (TryContact(action))
+            {
+                return true;
+            }
+
             // 实验只改变小屋示例。操作实验后停掉自动播放，以免读者还没看清就翻页。
             Position next = _position;
             if (TryExperiment(action))
