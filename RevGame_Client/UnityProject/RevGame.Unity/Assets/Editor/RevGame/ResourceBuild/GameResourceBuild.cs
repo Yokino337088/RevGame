@@ -48,6 +48,9 @@ namespace RevGame.Editor
 
         /// <summary>加载过场 RawImage 独立采样的完整原画，图集工具据此排除单张全幅背景。</summary>
         internal const string LoadingPortalBackdrop = "Assets/GameRes/Art/UI/Loading/LoadingPortalBackdrop.png";
+
+        /// <summary>供加载页制作配方和 AB 标记共用的晴川图层名称。</summary>
+        public static readonly IReadOnlyList<string> LoadingLayers = Array.AsReadOnly(new[] { "Mist", "River", "Shore", "Birch", "Flowers", "Light", "Wind", "Title" });
         /// <summary>沿用逻辑地址的选关预制体，单独分包。</summary>
         public const string ChapterSelectPrefab = "Assets/GameRes/UI/Panel/LevelSelectPanel.prefab";
         /// <summary>选关传送门的专用着色器路径。文件名与同包材质区分，供 AB 生成独立短名。</summary>
@@ -183,7 +186,8 @@ namespace RevGame.Editor
             {
                 return true;
             }
-            return path == PvpInkBoard || path == PvpThemeSheet || path == PvpInkLandscape || path == JingYuPair || path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
+            return path.StartsWith("Assets/GameRes/Art/UI/Loading/Kamchatka", StringComparison.Ordinal) ||
+                path == PvpInkBoard || path == PvpThemeSheet || path == PvpInkLandscape || path == JingYuPair || path == LoadingPortalBackdrop || path == ChapterSelectBackdrop || path == ChapterSelectMotionMask;
         }
 
         /// <summary>局部制作使用全量分包配置的同一份无尽背景清单，保留其他模块状态。</summary>
@@ -458,6 +462,10 @@ namespace RevGame.Editor
             // 专用材质、Shader 和原画与加载页同包，冷启动不必先拉入整个公共材质或图集。
             desired["Assets/GameShader/UI/LoadingPortalEffect.shader"] = "ui_loading";
             desired["Assets/GameRes/Material/UI/LoadingPortal.mat"] = "ui_loading";
+            foreach (string layer in LoadingLayers)
+            {
+                desired["Assets/GameRes/Art/UI/Loading/Kamchatka" + layer + ".png"] = "ui_loading";
+            }
             if (AssetImporter.GetAtPath(LoadingPortalBackdrop) != null)
             {
                 string[] loadingDependencies = AssetDatabase.GetDependencies("Assets/GameRes/UI/Panel/Loading/LoadingPanel.prefab", false);

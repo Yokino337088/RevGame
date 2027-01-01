@@ -42,7 +42,7 @@ namespace RevGame.Editor
             return RunRecipe("UpdateLoadingProgress");
         }
 
-        /// <summary>装配和保存新版背景，保留原漩涡和进度 UI。</summary>
+        /// <summary>装配晴川分层、标题和进度条，保留失败返回入口。</summary>
         [RevAutomationAction("game.loading.backdrop-art", Environment = "edit", Keys = new string[0], Description = "更新正式加载面板背景")]
         public static object UpdateBackdropArt(RevAutomationRequest request)
         {

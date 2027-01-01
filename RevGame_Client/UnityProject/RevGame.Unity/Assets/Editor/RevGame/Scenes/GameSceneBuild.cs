@@ -20,16 +20,16 @@ namespace RevGame.Editor
     {
         /// <summary>加载面板的正式预制体位置，局部换图和完整场景装配共用。</summary>
         private const string LoadingPanelPath = "Assets/GameRes/UI/Panel/Loading/LoadingPanel.prefab";
-        /// <summary>过场正式美术目录，保存进度条源图和传送门整图。</summary>
+        /// <summary>过场正式美术目录，保存进度条源图和晴川整图。</summary>
         private const string LoadingArtPath = "Assets/GameRes/Art/UI/Loading/";
         /// <summary>过场整图采样所用的共享材质路径，使用原画 UV 渲染动效。</summary>
         private const string LoadingPortalMaterialPath = "Assets/GameRes/Material/UI/LoadingPortal.mat";
         /// <summary>独立过场虹彩材质。共享奇术材质仍供其他页面复用原来的像素风格。</summary>
         private const string LoadingRainbowMaterialPath = "Assets/GameRes/Material/Background/LoadingRainbowBackdrop.mat";
-        /// <summary>预制体内保存传送门原画的独立背景图层名。</summary>
+        /// <summary>预制体内保存晴川原画的独立背景图层名。</summary>
         private const string PortalBackgroundName = "portalBackground";
         /// <summary>进度条在 1920×1080 设计画布上的宽度。</summary>
-        private const float LoadingTrackWidth = 760f;
+        private const float LoadingTrackWidth = 920f;
 
         /// <summary>依次制作加载面板、图集晚绑定组件与两个场景，编辑态执行。</summary>
         public static string Apply()
@@ -119,7 +119,7 @@ namespace RevGame.Editor
             SceneManager.MoveGameObjectToScene(root, scene);
             return root.AddComponent<T>();
         }
-        /// <summary>完整制作独立加载面板，保留已交付面板的背景选择。</summary>
+        /// <summary>完整制作独立加载面板，使用雨后晴川背景。</summary>
         private static void BuildLoadingPanel()
         {
             const string folder = "Assets/GameRes/UI/Panel/Loading";
@@ -164,14 +164,6 @@ namespace RevGame.Editor
                 button.gameObject.AddComponent<Button>().targetGraphic = button;
                 NewText(button.transform, "label", "返回大厅", font, 28, Vector2.zero, new Vector2(290f, 68f));
                 ConfigureLoadingProgress(root.transform);
-                LoadingPanel oldPanel = AssetDatabase.LoadAssetAtPath<GameObject>(LoadingPanelPath)?.GetComponent<LoadingPanel>();
-                if (oldPanel != null && oldPanel.transform.Find(PortalBackgroundName) != null)
-                {
-                    var oldOptions = new SerializedObject(oldPanel);
-                    var newOptions = new SerializedObject(root.GetComponent<LoadingPanel>());
-                    newOptions.FindProperty("usePortalBackdrop").boolValue = oldOptions.FindProperty("usePortalBackdrop").boolValue;
-                    newOptions.ApplyModifiedPropertiesWithoutUndo();
-                }
                 ConfigureLoadingBackdrop(root.transform);
                 PrefabUtility.SaveAsPrefabAsset(root, LoadingPanelPath);
                 AssetImporter.GetAtPath(folder).SetAssetBundleNameAndVariant("ui_loading", string.Empty);
@@ -179,20 +171,21 @@ namespace RevGame.Editor
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
-        /// <summary>局部写回加载背景，给虹彩图层绑定连续采样材质并保留已设定的背景选择。</summary>
+        /// <summary>局部写回加载背景，统一重建晴川图层和进度槽。</summary>
         public static string UpdateLoadingBackdrop()
         {
             GameObject root = PrefabUtility.LoadPrefabContents(LoadingPanelPath);
             try
             {
-                ConfigureLoadingBackdrop(root.transform, updatingExistingPrefab: true);
+                ConfigureLoadingProgress(root.transform);
+                ConfigureLoadingBackdrop(root.transform);
                 PrefabUtility.SaveAsPrefabAsset(root, LoadingPanelPath, out bool saved);
                 if (!saved)
                 {
                     throw new InvalidOperationException("加载背景保存失败：" + LoadingPanelPath);
                 }
                 AssetDatabase.SaveAssets();
-                return "加载背景已写回，连续虹彩和高清传送门可沿用原背景选择";
+                return "加载背景已写回，雨后晴川与溪流进度条，平台 " + EditorUserBuildSettings.activeBuildTarget;
             }
             finally
             {
@@ -223,8 +216,8 @@ namespace RevGame.Editor
             return material;
         }
 
-        /// <summary>装配连续虹彩与传送门原画，选中的背景负责拦截全屏点击。</summary>
-        private static void ConfigureLoadingBackdrop(Transform root, bool updatingExistingPrefab = false)
+        /// <summary>晴川原画拦截全屏点击，旧虹彩节点仅供回退。</summary>
+        private static void ConfigureLoadingBackdrop(Transform root)
         {
             string path = LoadingArtPath + "LoadingPortalBackdrop.png";
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -236,7 +229,44 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("加载背景缺少独立原画、共享动效材质或现有漩涡与面板");
             }
             rainbow.GetComponent<Image>().material = GetLoadingRainbowMaterial();
-            ConfigureLoadingBackdropImporter(importer);
+            ConfigureLoadingBackdropImporter(importer, false);
+            foreach (string layer in GameResourceBuild.LoadingLayers)
+            {
+                string source = LoadingArtPath + "Kamchatka" + layer + ".png";
+                ConfigureLoadingBackdropImporter((TextureImporter)AssetImporter.GetAtPath(source), layer == "Title");
+            }
+
+            // 平台导入会重新装载材质。等所有层导入完毕再统一绑定，避免首次装配丢失最早的雾层。
+            material = AssetDatabase.LoadAssetAtPath<Material>(LoadingPortalMaterialPath);
+            foreach (string layer in GameResourceBuild.LoadingLayers)
+            {
+                string source = LoadingArtPath + "Kamchatka" + layer + ".png";
+                Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(source);
+                if (texture == null || (layer != "Title" && !material.HasProperty("_" + layer)))
+                {
+                    throw new InvalidOperationException("晴川图层或材质属性缺失：" + source);
+                }
+                if (layer == "Title")
+                {
+                    Transform title = root.Find("sunriseTitle");
+                    if (title == null)
+                    {
+                        title = new GameObject("sunriseTitle", typeof(RectTransform), typeof(RawImage)).transform;
+                        title.SetParent(root, false);
+                    }
+                    RawImage logo = title.GetComponent<RawImage>();
+                    logo.texture = texture;
+                    logo.raycastTarget = false;
+                    Position(logo.rectTransform, new Vector2(0f, 402f), new Vector2(540f, 184f));
+                    root.Find("brand").gameObject.SetActive(false);
+                }
+                else
+                {
+                    material.SetTexture("_" + layer, texture);
+                }
+            }
+            material.SetVector("_Effects", Vector4.one);
+            EditorUtility.SetDirty(material);
             Texture2D artwork = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (artwork == null)
             {
@@ -257,7 +287,7 @@ namespace RevGame.Editor
                 portal = existing.GetComponent<RawImage>();
                 if (portal == null)
                 {
-                    throw new InvalidOperationException("传送门背景节点缺少 RawImage");
+                    throw new InvalidOperationException("晴川背景节点缺少 RawImage");
                 }
             }
             Stretch(portal.rectTransform);
@@ -269,40 +299,35 @@ namespace RevGame.Editor
             portal.raycastTarget = true;
             var options = new SerializedObject(panel);
             SerializedProperty selection = options.FindProperty("usePortalBackdrop");
-            // 更新没有传送门图层的旧预制体时，显式保存新版默认值。
-            if (updatingExistingPrefab && existing == null)
-            {
-                selection.boolValue = true;
-                options.ApplyModifiedPropertiesWithoutUndo();
-            }
-            bool showPortal = selection.boolValue;
-            portal.gameObject.SetActive(showPortal);
-            rainbow.gameObject.SetActive(!showPortal);
+            selection.boolValue = true;
+            options.ApplyModifiedPropertiesWithoutUndo();
+            portal.gameObject.SetActive(true);
+            rainbow.gameObject.SetActive(false);
         }
 
-        /// <summary>三端直接导入过场原画像素，保留渐变与传送门细线。已达标时跳过重导。</summary>
-        private static void ConfigureLoadingBackdropImporter(TextureImporter importer)
+        /// <summary>背景使用原图数值做 Shader 混合，标题走标准 UI 的 sRGB 采样。保留遮罩透明度。</summary>
+        private static void ConfigureLoadingBackdropImporter(TextureImporter importer, bool title)
         {
-            bool platformChanged = GameLobbyArtBuild.ApplyOriginalPixelSettings(importer, preserveAndroidArtwork: true);
-            if (importer.textureType == TextureImporterType.Default && importer.alphaSource == TextureImporterAlphaSource.None &&
-                !importer.alphaIsTransparency && !importer.mipmapEnabled && !importer.isReadable && importer.sRGBTexture &&
-                importer.npotScale == TextureImporterNPOTScale.None && importer.wrapMode == TextureWrapMode.Clamp &&
-                importer.filterMode == FilterMode.Bilinear && !platformChanged)
-            {
-                return;
-            }
-
-            // 全屏插画没有透明区，由 CanvasGroup 统一淡出。关掉 Mip 与 CPU 副本来控制过场纹理驻留。
+            string before = EditorJsonUtility.ToJson(importer);
             importer.textureType = TextureImporterType.Default;
-            importer.alphaSource = TextureImporterAlphaSource.None;
-            importer.alphaIsTransparency = false;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = title;
             importer.mipmapEnabled = false;
             importer.isReadable = false;
-            importer.sRGBTexture = true;
+            importer.sRGBTexture = title;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
-            importer.SaveAndReimport();
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.assetBundleName = "ui_loading";
+            foreach (string platform in new[] { "Standalone", "Android", "WebGL" })
+            {
+                importer.ClearPlatformTextureSettings(platform);
+            }
+            if (EditorJsonUtility.ToJson(importer) != before)
+            {
+                importer.SaveAndReimport();
+            }
         }
 
         /// <summary>只更新现有加载面板的进度条和百分比位置，保存原预制体并归还临时编辑实例。</summary>
@@ -344,9 +369,9 @@ namespace RevGame.Editor
                 throw new InvalidOperationException("加载进度条填充原画应完全位于底槽尺寸内");
             }
 
-            // 使用 768×90 设计坐标，导入缩放或二倍图都不改变各层之间的相对位置。
-            float scale = LoadingTrackWidth / 768f;
-            Vector2 trackSize = new Vector2(LoadingTrackWidth, 90f * scale);
+            // 槽口中心在画稿 (960,913)，左右各留 80 像素给岸草。
+            Vector2 trackSize = new Vector2(LoadingTrackWidth, 126f);
+            Position(track.rectTransform, new Vector2(0f, -373f), trackSize);
             track.sprite = trackSprite;
             track.color = Color.white;
             track.type = Image.Type.Simple;
@@ -365,9 +390,8 @@ namespace RevGame.Editor
             fill.fillAmount = 0f;
             fill.raycastTarget = false;
             Stretch(fill.rectTransform);
-            // 原稿左上角为原点，填充从上方 48 到 70，转换成 Unity 下边距是 20。
-            fill.rectTransform.offsetMin = new Vector2(42f, 20f) * scale;
-            fill.rectTransform.offsetMax = new Vector2(-42f, -48f) * scale;
+            fill.rectTransform.offsetMin = new Vector2(80f, 50f);
+            fill.rectTransform.offsetMax = new Vector2(-80f, -50f);
             slider.fillRect = fill.rectTransform;
             slider.direction = Slider.Direction.LeftToRight;
             slider.SetValueWithoutNotify(0f);
@@ -380,13 +404,27 @@ namespace RevGame.Editor
             cursor.SetAsLastSibling();
             cursor.anchorMin = cursor.anchorMax = Vector2.up;
             cursor.pivot = new Vector2(.5f, .5f);
-            cursor.sizeDelta = new Vector2(56f, 56f) * scale;
-            cursor.anchoredPosition = new Vector2(88f, -59f) * scale;
+            cursor.sizeDelta = new Vector2(104f, 88f);
+            cursor.anchoredPosition = new Vector2(80f, -63f);
 
-            // 百分比随新底槽高度向下留出间距，避免文字压到金边。
-            percent.anchoredPosition = new Vector2(percent.anchoredPosition.x,
-                track.rectTransform.anchoredPosition.y - trackSize.y / 2f - percent.sizeDelta.y / 2f - 12f);
+            Text message = root.Find("message").GetComponent<Text>();
+            message.fontSize = 33;
+            message.color = new Color32(255, 248, 221, 255);
+            message.alignment = TextAnchor.MiddleRight;
+            Position(message.rectTransform, new Vector2(-674f, -440f), new Vector2(1400f, 86f));
+            Text digits = percent.GetComponent<Text>();
+            digits.fontSize = 35;
+            digits.color = new Color32(255, 218, 118, 255);
+            digits.alignment = TextAnchor.MiddleLeft;
+            Position(percent, new Vector2(178f, -440f), new Vector2(160f, 60f));
+            Transform accent = root.Find("sunriseStar");
+            Image star = accent == null ? NewImage(root, "sunriseStar", digits.color) : accent.GetComponent<Image>();
+            Position(star.rectTransform, new Vector2(52f, -440f), new Vector2(8f, 8f));
+            star.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            star.rectTransform.localScale = Vector3.one;
+            Position((RectTransform)root.Find("btnReturn"), new Vector2(0f, -258f), new Vector2(290f, 68f));
         }
+
         /// <summary>所有UI/事件通知的Image统一接入。保留原Sprite、字体、材质和布局，只加生命周期适配组件。</summary>
         private static int BindAtlasImages()
         {

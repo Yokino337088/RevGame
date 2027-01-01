@@ -19,18 +19,48 @@ Material:
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses: []
-  m_LockedProperties:
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Birch:
+        m_Texture: {fileID: 2800000, guid: c4fd2960c04721f43bf86e35328afc15, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Flowers:
+        m_Texture: {fileID: 2800000, guid: 1799d3c3ebe87c34c97eba7cc4c9f4de, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Light:
+        m_Texture: {fileID: 2800000, guid: 53d617e3ee34bb74c8b7218caa0702bb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mist:
+        m_Texture: {fileID: 2800000, guid: 87719fe0efe3ade418fd2eae7b38bbdc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _River:
+        m_Texture: {fileID: 2800000, guid: 8075a4169cf508f4688b5f71b7b66846, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Shore:
+        m_Texture: {fileID: 2800000, guid: b3b45f1843db58546beb9d1c4aecebfd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wind:
+        m_Texture: {fileID: 2800000, guid: 12fc4d0d58375f44f9b85b28e8ec24ce, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _ColorMask: 15
     - _EffectStrength: 0.8
+    - _Motion: 1
+    - _Phase: 0
     - _Speed: 1
     - _Stencil: 0
     - _StencilComp: 8
@@ -40,6 +70,7 @@ Material:
     - _UseUIAlphaClip: 0
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Effects: {r: 1, g: 1, b: 1, a: 1}
     - _GoldLight: {r: 1, g: 0.68, b: 0.28, a: 1}
     - _TealLight: {r: 0.16, g: 0.88, b: 0.71, a: 1}
   m_BuildTextureStacks: []

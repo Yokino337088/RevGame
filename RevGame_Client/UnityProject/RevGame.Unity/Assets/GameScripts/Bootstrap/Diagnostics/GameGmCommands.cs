@@ -758,11 +758,48 @@ namespace RevGame.Bootstrap
             }
             return "ok:" + path;
         }
+        /// <summary>只在空闲大厅短暂展示真实加载面板，真实转场接管后不再关闭它。</summary>
+        private static async RevTask PreviewRiverAsync(GameFlow flow, int percent, int seconds)
+        {
+            LoadingPanel panel = await RevUI.OpenAsync<LoadingPanel>();
+            if (panel == null || flow.IsTransitioning)
+            {
+                return;
+            }
+            try
+            {
+                panel.ResetCover();
+                panel.SetData(new LoadingPanel.ProgressData(percent / 100f, "正在穿越迷雾…"));
+                double end = Time.realtimeSinceStartupAsDouble + seconds;
+                while (panel != null && !flow.IsTransitioning && Time.realtimeSinceStartupAsDouble < end)
+                {
+                    await RevTask.Yield();
+                }
+            }
+            finally
+            {
+                if (panel != null && !flow.IsTransitioning && RevUI.Get<LoadingPanel>() == panel)
+                {
+                    RevUI.Close<LoadingPanel>();
+                }
+            }
+        }
+
         /// <summary>注册我方操作。</summary>
         private static void RegisterPlayerActions()
         {
             RegisterCommand("RevGame/选择眼石", "与眼石按钮一致；再调用点格子完成落眼石", args => ClickPlayerButton("PreparePanel/btnEye"));
             RegisterCommand("RevGame/返回选关首页", "与选关页返回按钮一致", args => ClickPlayerButton("LevelSelectPanel/btnHome"));
+            RegisterCommand("RevGame/晴川预览", "大厅查看正式加载页，到时自动关闭", args =>
+            {
+                GameFlow flow = RevServices.GetRequired<GameFlow>();
+                if (flow.IsTransitioning || flow.Screen != GameScreen.Home || RevUI.Get<LoadingPanel>() != null)
+                {
+                    throw new RevGMUsageException("请在空闲大厅预览");
+                }
+                PreviewRiverAsync(flow, Mathf.Clamp(args.Int(0, 62), 0, 100), Mathf.Clamp(args.Int(1, 12), 1, 45)).Forget();
+                return "正在打开晴川加载页";
+            }, RevGMArg.Int("百分比", 62), RevGMArg.Int("秒数", 12));
             RegisterCommand("RevGame/故障返回", "与加载失败返回按钮一致", args => ClickPlayerButton("LoadingPanel/btnReturn"));
             RegisterCommand("RevGame/玩家对战", "与首页PvP按钮一致，目前只显示尚未开放提示", args => ClickPlayerButton("HomePanel/btnPvP"));
             RegisterCommand("RevGame/退出游戏", "与首页退出按钮一致；结束本次Play或Player", args => ClickPlayerButton("HomePanel/btnQuit"));

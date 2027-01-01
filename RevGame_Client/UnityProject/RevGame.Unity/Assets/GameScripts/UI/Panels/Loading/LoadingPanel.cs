@@ -54,9 +54,19 @@ namespace RevGame.UI
 
         /// <summary>LoadingPanel 专用图集标签，随这次过场单独加载与归还。</summary>
         private const string ProgressAtlasName = "UILoading";
-        /// <summary>预制体选择。默认使用传送门，取消勾选即可切回原彩虹漩涡。</summary>
-        [SerializeField, Tooltip("勾选使用新版传送门背景，取消勾选切回彩虹漩涡")]
+        /// <summary>预制体选择。默认使用晴川，取消勾选即可切回原彩虹漩涡。</summary>
+        [SerializeField, Tooltip("勾选使用新版晴川背景，取消勾选切回彩虹漩涡")]
         private bool usePortalBackdrop = true;
+        /// <summary>每个面板只创建一份计时材质，避免改动 AB 的共享材质。</summary>
+        private Material _river;
+        /// <summary>关掉背景动态时固定首帧，保持山水遮挡。</summary>
+        private static readonly int MotionId = Shader.PropertyToID("_Motion");
+        /// <summary>从本轮遮挡开始累计的相位参数。</summary>
+        private static readonly int PhaseId = Shader.PropertyToID("_Phase");
+        /// <summary>独立于战斗暂停的过场时钟起点。</summary>
+        private double _openedAt;
+        /// <summary>晴川稿独有的分隔星，旧版资源没有该节点。</summary>
+        private RectTransform _star;
         /// <summary>预制体的底槽图层，绑定后用于显示当前图集里的 Sprite。</summary>
         private Image _progressTrack;
         /// <summary>Slider 填充图层，按进度裁切一部分固定宽度的图。</summary>
@@ -80,6 +90,7 @@ namespace RevGame.UI
         {
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground", "portalBackground");
             _cover = GetComponent<CanvasGroup>();
+            _star = transform.Find("sunriseStar") as RectTransform;
             _progressTrack = _progress.GetComponent<Image>();
             _progressFill = _progress.fillRect.GetComponent<Image>();
             _progressStone = _progress.transform.Find("stone")?.GetComponent<Image>();
@@ -98,6 +109,28 @@ namespace RevGame.UI
             if (portal != null)
             {
                 portal.gameObject.SetActive(showPortal);
+                if (showPortal && _star != null && _river == null && portal.material.HasProperty(PhaseId))
+                {
+                    _river = new Material(portal.material);
+                    portal.material = _river;
+                    _openedAt = Time.unscaledTimeAsDouble;
+                    UpdateRiver();
+                }
+            }
+        }
+
+        /// <summary>同一非缩放时钟驱动云雾、晨光、水波、草木与彩虹。静态档只在切换时更新。</summary>
+        private void UpdateRiver()
+        {
+            bool moving = RevGame.Services.GameDisplaySettings.Budget.Enabled(RevVisualMute.Background);
+            if (moving)
+            {
+                _river.SetFloat(MotionId, 1f);
+                _river.SetFloat(PhaseId, (float)((Time.unscaledTimeAsDouble - _openedAt) % 12.0) * Mathf.PI / 6f);
+            }
+            else if (_river.GetFloat(MotionId) != 0f)
+            {
+                _river.SetFloat(MotionId, 0f);
             }
         }
 
@@ -174,6 +207,7 @@ namespace RevGame.UI
             _cover.blocksRaycasts = true;
             _cover.interactable = true;
             _btnReturn.gameObject.SetActive(false);
+            LayoutReadout();
         }
         /// <summary>消费流程快照。阶段与错误变更直接上屏，小批进度合并为这一帧的追赶目标。</summary>
         protected override void OnRefreshView()
@@ -193,11 +227,33 @@ namespace RevGame.UI
                 _btnReturn.gameObject.SetActive(failed);
             }
             _targetProgress = Mathf.Max(_targetProgress, Data.Progress);
+            LayoutReadout();
+        }
+
+        /// <summary>按实际字宽居中。错误信息独占两行，按钮仍可点击，长文案不会挤走数字。</summary>
+        private void LayoutReadout()
+        {
+            if (_star == null)
+            {
+                return;
+            }
+            bool failed = _btnReturn.gameObject.activeSelf;
+            _star.gameObject.SetActive(!failed);
+            _percent.enabled = !failed;
+            _message.alignment = failed ? TextAnchor.MiddleCenter : TextAnchor.MiddleRight;
+            float gap = (Mathf.Min(1400f, _message.preferredWidth) - _percent.preferredWidth) * .5f;
+            _message.rectTransform.anchoredPosition = new Vector2(failed ? 0f : gap - 730f, -440f);
+            _star.anchoredPosition = new Vector2(gap, -440f);
+            _percent.rectTransform.anchoredPosition = new Vector2(gap + 110f, -440f);
         }
 
         /// <summary>在绘制前用非缩放时间追赶已报告的进度，直到到达本轮目标。一次更新承接同帧的所有小批回报。</summary>
         private void LateUpdate()
         {
+            if (_river != null)
+            {
+                UpdateRiver();
+            }
             if (_displayed >= _targetProgress)
             {
                 return;
@@ -213,7 +269,12 @@ namespace RevGame.UI
         {
             _displayed = value;
             _progress.SetValueWithoutNotify(value);
-            if (_progressStone != null)
+            if (_progressStone != null && _star != null)
+            {
+                // 晴川稿的槽口从 580 到 1340，和填充前缘共用同一进度。
+                _progressStone.rectTransform.anchoredPosition = new Vector2(80f + 760f * value, -63f);
+            }
+            else if (_progressStone != null)
             {
                 // 以底槽左上角为原点跟随填充前缘，两端留出装饰空间，不让棋子压住边框。
                 float x = Mathf.Clamp(42f + 684f * value, 88f, 680f);
@@ -225,6 +286,7 @@ namespace RevGame.UI
             {
                 _displayedPercent = percent;
                 _percent.text = percent + "%";
+                LayoutReadout();
             }
         }
         /// <summary>先让进度条到100%，再淡出0.35秒；使用非缩放时间，暂停或慢动作不会卡死遮挡层。</summary>
@@ -264,6 +326,11 @@ namespace RevGame.UI
             GameWebBackgroundPixels.Set(GetInstanceID(), false);
             KillAnimations();
             ReleaseProgressArt();
+            if (_river != null)
+            {
+                Destroy(_river);
+                _river = null;
+            }
         }
         /// <summary>摘下当前图层引用，再销毁 Sprite 副本及归还租约；重复关闭安全。</summary>
         private void ReleaseProgressArt()

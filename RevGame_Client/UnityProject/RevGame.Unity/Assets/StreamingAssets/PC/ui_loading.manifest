@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2569290540
+CRC: 3322422624
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b10e791f7d760de7e153f751baf57211
+    Hash: 9f3e4ecdfff4d1c2101db393364ca9bc
   TypeTreeHash:
     serializedVersion: 2
     Hash: 3e8cad45452b4891534f5f37775f1dbd
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: b10e791f7d760de7e153f751baf57211
+    Hash: 9f3e4ecdfff4d1c2101db393364ca9bc
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -70,10 +70,18 @@ SerializeReferenceClassIdentifiers:
 - AssemblyName: UnityEngine.UI
   ClassName: UnityEngine.UI.SpriteState
 Assets:
+- Assets/GameRes/Art/UI/Loading/KamchatkaRiver.png
+- Assets/GameRes/Art/UI/Loading/KamchatkaFlowers.png
+- Assets/GameRes/Art/UI/Loading/KamchatkaShore.png
 - Assets/GameRes/Art/UI/Loading/LoadingPortalBackdrop.png
+- Assets/GameRes/Art/UI/Loading/KamchatkaLight.png
 - Assets/GameRes/Material/UI/LoadingPortal.mat
 - Assets/GameShader/UI/LoadingPortalEffect.shader
 - Assets/GameRes/UI/Panel/Loading/LoadingPanel.prefab
+- Assets/GameRes/Art/UI/Loading/KamchatkaWind.png
+- Assets/GameRes/Art/UI/Loading/KamchatkaMist.png
+- Assets/GameRes/Art/UI/Loading/KamchatkaTitle.png
+- Assets/GameRes/Art/UI/Loading/KamchatkaBirch.png
 Dependencies:
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiloading"
 - "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"

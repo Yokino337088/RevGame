@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" stroke-linecap="round" stroke-linejoin="round">
+<title>日光、虹带与湖流 · 分层矢量遮罩</title>
+<defs>
+<radialGradient id="rain-prism"><stop offset="0" stop-color="#bbb4fa" stop-opacity="0"/><stop offset="0.911" stop-color="#b9a6fd" stop-opacity="0"/><stop offset="0.926" stop-color="#bdacff" stop-opacity="0.35"/><stop offset="0.938" stop-color="#73caff" stop-opacity="0.35"/><stop offset="0.951" stop-color="#90eac6" stop-opacity="0.46"/><stop offset="0.963" stop-color="#fff7a0" stop-opacity="0.48"/><stop offset="0.974" stop-color="#ffd47f" stop-opacity="0.48"/><stop offset="0.984" stop-color="#ff9d82" stop-opacity="0.52"/><stop offset="1" stop-color="#ff957c" stop-opacity="0"/></radialGradient>
+<linearGradient id="arc-blend" x1="0" y1="0" x2="1" y2=".16"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.31" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="0.62" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.86" stop-color="#ffffff" stop-opacity="0.99"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.25"/></linearGradient>
+<mask id="arc-visibility" maskUnits="userSpaceOnUse" x="950" y="0" width="947" height="524"><rect x="950" y="0" width="947" height="524" fill="url(#arc-blend)"/>
+</mask><radialGradient id="ray-end"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.063" stop-color="#fff" stop-opacity="0"/><stop offset="0.104" stop-color="#fff" stop-opacity="0.71"/><stop offset="0.22" stop-color="#fff" stop-opacity="1"/><stop offset="0.41" stop-color="#fff" stop-opacity="0.86"/><stop offset="0.65" stop-color="#fff" stop-opacity="0.49"/><stop offset="0.97" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="length" x="0" y="0" width="534" height="534" maskUnits="userSpaceOnUse"><circle cx="266" cy="266" r="259" fill="url(#ray-end)"/>
+</mask><g id="daybeam"><g transform="rotate(0)">
+<path fill="#ffffff" opacity="0.18" d="M0 0 -36.37 -275 36.37 -275Z"/>
+<path fill="#ffffff" opacity="0.18" d="M0 0 -34.36 -275 34.36 -275Z"/>
+<path fill="#ffffff" opacity="0.17" d="M0 0 -32.35 -275 32.35 -275Z"/>
+<path fill="#ffffff" opacity="0.17" d="M0 0 -30.34 -275 30.34 -275Z"/>
+<path fill="#ffffff" opacity="0.16" d="M0 0 -28.32 -275 28.32 -275Z"/>
+<path fill="#ffffff" opacity="0.16" d="M0 0 -26.3 -275 26.3 -275Z"/>
+<path fill="#ffffff" opacity="0.15" d="M0 0 -24.29 -275 24.29 -275Z"/>
+<path fill="#ffffff" opacity="0.15" d="M0 0 -22.27 -275 22.27 -275Z"/>
+<path fill="#ffffff" opacity="0.14" d="M0 0 -20.25 -275 20.25 -275Z"/>
+<path fill="#ffffff" opacity="0.14" d="M0 0 -18.23 -275 18.23 -275Z"/>
+<path fill="#ffffff" opacity="0.13" d="M0 0 -16.2 -275 16.2 -275Z"/>
+<path fill="#ffffff" opacity="0.13" d="M0 0 -14.18 -275 14.18 -275Z"/>
+<path fill="#ffffff" opacity="0.12" d="M0 0 -12.16 -275 12.16 -275Z"/>
+<path fill="#ffffff" opacity="0.12" d="M0 0 -10.13 -275 10.13 -275Z"/>
+<path fill="#ffffff" opacity="0.11" d="M0 0 -8.1 -275 8.1 -275Z"/>
+<path fill="#ffffff" opacity="0.11" d="M0 0 -14.22 -275 14.22 -275Z"/>
+</g>
+<g transform="rotate(9.3)">
+<path fill="#ffffff" opacity="0.1" d="M0 0 -7.2 -275 7.2 -275Z"/>
+<path fill="#ffffff" opacity="0.09" d="M0 0 -6.8 -275 6.8 -275Z"/>
+<path fill="#ffffff" opacity="0.09" d="M0 0 -6.4 -275 6.4 -275Z"/>
+<path fill="#ffffff" opacity="0.09" d="M0 0 -6 -275 6 -275Z"/>
+<path fill="#ffffff" opacity="0.09" d="M0 0 -5.6 -275 5.6 -275Z"/>
+<path fill="#ffffff" opacity="0.08" d="M0 0 -5.2 -275 5.2 -275Z"/>
+<path fill="#ffffff" opacity="0.08" d="M0 0 -4.8 -275 4.8 -275Z"/>
+<path fill="#ffffff" opacity="0.08" d="M0 0 -4.4 -275 4.4 -275Z"/>
+<path fill="#ffffff" opacity="0.08" d="M0 0 -4 -275 4 -275Z"/>
+<path fill="#ffffff" opacity="0.07" d="M0 0 -3.6 -275 3.6 -275Z"/>
+<path fill="#ffffff" opacity="0.07" d="M0 0 -3.2 -275 3.2 -275Z"/>
+<path fill="#ffffff" opacity="0.07" d="M0 0 -2.8 -275 2.8 -275Z"/>
+<path fill="#ffffff" opacity="0.07" d="M0 0 -2.4 -275 2.4 -275Z"/>
+<path fill="#ffffff" opacity="0.06" d="M0 0 -2 -275 2 -275Z"/>
+<path fill="#ffffff" opacity="0.06" d="M0 0 -1.6 -275 1.6 -275Z"/>
+<path fill="#ffffff" opacity="0.09" d="M0 0 -3.17 -275 3.17 -275Z"/>
+</g>
+<g transform="rotate(12.6)">
+<path fill="#ffffff" opacity="0.04" d="M0 0 -2.26 -275 2.26 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -2.13 -275 2.13 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -2.01 -275 2.01 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.88 -275 1.88 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.75 -275 1.75 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.63 -275 1.63 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.5 -275 1.5 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.38 -275 1.38 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.25 -275 1.25 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.13 -275 1.13 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1 -275 1 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -0.88 -275 0.88 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -0.75 -275 0.75 -275Z"/>
+<path fill="#ffffff" opacity="0.02" d="M0 0 -0.63 -275 0.63 -275Z"/>
+<path fill="#ffffff" opacity="0.02" d="M0 0 -0.5 -275 0.5 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -1.06 -275 1.06 -275Z"/>
+</g>
+<g transform="rotate(23.8)">
+<path fill="#ffffff" opacity="0.04" d="M0 0 -17.75 -275 17.75 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -16.76 -275 16.76 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -15.78 -275 15.78 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -14.79 -275 14.79 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -13.81 -275 13.81 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -12.82 -275 12.82 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -11.84 -275 11.84 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -10.85 -275 10.85 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -9.86 -275 9.86 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -8.88 -275 8.88 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -7.89 -275 7.89 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -6.91 -275 6.91 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -5.92 -275 5.92 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -4.93 -275 4.93 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -3.95 -275 3.95 -275Z"/>
+<path fill="#ffffff" opacity="0.05" d="M0 0 -5.5 -275 5.5 -275Z"/>
+</g>
+<g transform="rotate(30.2)">
+<path fill="#ffffff" opacity="0.04" d="M0 0 -3.6 -275 3.6 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -3.4 -275 3.4 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -3.2 -275 3.2 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -3 -275 3 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -2.8 -275 2.8 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -2.6 -275 2.6 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -2.4 -275 2.4 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -2.2 -275 2.2 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -2 -275 2 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.8 -275 1.8 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.6 -275 1.6 -275Z"/>
+<path fill="#ffffff" opacity="0.03" d="M0 0 -1.4 -275 1.4 -275Z"/>
+<path fill="#ffffff" opacity="0.02" d="M0 0 -1.2 -275 1.2 -275Z"/>
+<path fill="#ffffff" opacity="0.02" d="M0 0 -1 -275 1 -275Z"/>
+<path fill="#ffffff" opacity="0.02" d="M0 0 -0.8 -275 0.8 -275Z"/>
+<path fill="#ffffff" opacity="0.04" d="M0 0 -1.51 -275 1.51 -275Z"/>
+</g>
+</g>
+<radialGradient id="corona"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.23" stop-color="#fff" stop-opacity="0"/><stop offset="0.326" stop-color="#fff" stop-opacity="0.25"/><stop offset="0.36" stop-color="#fff" stop-opacity="0.91"/><stop offset="0.413" stop-color="#fff" stop-opacity="0.52"/><stop offset="0.556" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.11"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="riverfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.18" stop-color="#fff" stop-opacity="0.35"/><stop offset="0.56" stop-color="#fff" stop-opacity="0.68"/><stop offset="1" stop-color="#fff" stop-opacity="0.94"/></linearGradient>
+<linearGradient id="deepwater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.045" stop-color="#fff" stop-opacity="0.43"/><stop offset="0.24" stop-color="#fff" stop-opacity="0.73"/><stop offset="0.56" stop-color="#fff" stop-opacity="1"/><stop offset="0.8" stop-color="#fff" stop-opacity="0.86"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<g inkscape:groupmode="layer" inkscape:label="01  放射晨光 · 每扇区三种笔触">
+<g mask="url(#length)">
+<use xlink:href="#daybeam" transform="translate(266 266)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(36)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(72)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(108)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(144)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(180)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(216)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(252)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(288)"/>
+<use xlink:href="#daybeam" transform="translate(266 266) rotate(324)"/>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="02  日晕 · 微亮内圈和弧光">
+<circle cx="739" cy="260" r="194" fill="url(#corona)"/>
+<g transform="translate(739 260) rotate(0) scale(1 1)">
+<path fill="#fff" opacity="0.64" d="M-78 0Q-78-62-16-77Q-74-57-78 0Z"/>
+<path fill="none" stroke="#fff" stroke-width="0.89" opacity="0.41" d="M-80 3Q-84-27-64-52M-59-59L-52-64"/>
+<path fill="#fff" opacity="0.47" d="M-91 1Q-89-27-80-43Q-88-21-91 1Z"/>
+</g>
+<g transform="translate(739 260) rotate(120) scale(1 1)">
+<path fill="#fff" opacity="0.64" d="M-78 0Q-78-62-16-77Q-74-57-78 0Z"/>
+<path fill="none" stroke="#fff" stroke-width="0.89" opacity="0.41" d="M-80 3Q-84-27-64-52M-59-59L-52-64"/>
+<path fill="#fff" opacity="0.47" d="M-91 1Q-89-27-80-43Q-88-21-91 1Z"/>
+</g>
+<g transform="translate(739 260) rotate(240) scale(1 1)">
+<path fill="#fff" opacity="0.64" d="M-78 0Q-78-62-16-77Q-74-57-78 0Z"/>
+<path fill="none" stroke="#fff" stroke-width="0.89" opacity="0.41" d="M-80 3Q-84-27-64-52M-59-59L-52-64"/>
+<path fill="#fff" opacity="0.47" d="M-91 1Q-89-27-80-43Q-88-21-91 1Z"/>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="03  水汽折射 · 独立彩虹">
+<g mask="url(#arc-visibility)">
+<circle cx="1070" cy="936" r="860" fill="url(#rain-prism)"/>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="04  雪水来向 · 远处弯流">
+<path fill="url(#riverfade)" d="M650 534Q750 537 777 540Q795 541 712 547Q617 554 685 555C774 556 1082 544 1126 567C1189 597 782 587 828 618L955 667 538 625C438 581 1023 579 1043 573C1055 564 753 565 659 559Q548 550 705 544Q766 541 650 534Z"/>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="05  河湾 · 浅边、深槽、近岸渐隐">
+<path fill="url(#deepwater)" d="M216 717Q283 680 424 673L563 634 755 613 1075 613 1261 629 1521 681 1539 700 1385 707 1488 743 1662 783 1769 814Q1564 947 1220 962L964 957 704 966Q468 925 153 838Z"/>
+</g>
+</svg>

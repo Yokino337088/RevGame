@@ -467,6 +467,14 @@ Art/UI/Journey/JourneyBook|atlas_uimenus|JourneyBook
 Art/UI/Journey/JourneyCard|atlas_uimenus|JourneyCard
 Art/UI/Journey/JourneyName|atlas_uimenus|JourneyName
 Art/UI/Journey/JourneySkip|atlas_uimenus|JourneySkip
+Art/UI/Loading/KamchatkaBirch|ui_loading|KamchatkaBirch
+Art/UI/Loading/KamchatkaFlowers|ui_loading|KamchatkaFlowers
+Art/UI/Loading/KamchatkaLight|ui_loading|KamchatkaLight
+Art/UI/Loading/KamchatkaMist|ui_loading|KamchatkaMist
+Art/UI/Loading/KamchatkaRiver|ui_loading|KamchatkaRiver
+Art/UI/Loading/KamchatkaShore|ui_loading|KamchatkaShore
+Art/UI/Loading/KamchatkaTitle|ui_loading|KamchatkaTitle
+Art/UI/Loading/KamchatkaWind|ui_loading|KamchatkaWind
 Art/UI/Loading/LoadingPortalBackdrop|ui_loading|LoadingPortalBackdrop
 Art/UI/Loading/LoadingProgressFill|atlas_uiloading|LoadingProgressFill
 Art/UI/Loading/LoadingProgressStone|atlas_uiloading|LoadingProgressStone
