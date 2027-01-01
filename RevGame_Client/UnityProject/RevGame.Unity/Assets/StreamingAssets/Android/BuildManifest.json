@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "Android",
-  "buildTime": "2027-01-01 09:16:44",
+  "buildTime": "2027-01-01 10:24:54",
   "integrityVersion": 1,
-  "mainSha256": "be98e8aabba1640a60beb66506d246cf0b56f5671c59f28900685b958ee9db42",
-  "mainManifestSha256": "e08bd7f85449962bd45c8fbe093c2f450cb24bd508ef4f23d223f0c2937628c9",
+  "mainSha256": "f63b9c828e7db22c40db926a400f21c053f02739b3fda6ee082a9b58dc25af05",
+  "mainManifestSha256": "b9f8041762b4c021a871b235a4966811d546aef25380b798eb4276ccf7bbc105",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -232,10 +232,10 @@
     },
     {
       "name": "atlas_pvpmenu",
-      "size": 2848020,
-      "hash": "5d0a9d56b5cc6b720ee12f1d4545a1c4",
-      "sha256": "c2af7e1278940cc923f098558ff5d2afd59e7733de39ec0ef4dc1fa200bbce55",
-      "manifestSha256": "119bef2325315388151254f7c286c89a3d39fbc364cbde7c2c4496421087e205"
+      "size": 3211190,
+      "hash": "b2835b32a205b47e403c65d560d05876",
+      "sha256": "5ebae7ed3fad1d3019c2abe21150fe67b8debcafc6b2c526a1169230693a913e",
+      "manifestSha256": "df4ee381ca428d0403bd30c5f88332b8b7e0f9c9fccd1029e21ff3795dadc598"
     },
     {
       "name": "atlas_townbakeryatlas",
@@ -823,7 +823,7 @@
       "size": 806824,
       "hash": "88444ac393e92a1c18891359268625c8",
       "sha256": "8d38bbdc6f030858971088567904156ef4c065326c660ee96c86056eae415ca2",
-      "manifestSha256": "959ab0038060247f03ad6bc8f3aa98e4320fd3611eb9cfe2c6134002b3948449"
+      "manifestSha256": "bed9a5ace8939ee8f73863eeee9206d06dfa63602d0b266c8851292a01e95ddb"
     },
     {
       "name": "ui_pvp",
@@ -931,6 +931,6 @@
       "manifestSha256": "d324bfe09f2f6c02920b510ce11cef730823201223ab213b262759319fdf0865"
     }
   ],
-  "revGameResourceInput": "fa559e324de658bb283169d7a77cafb38bb68320f5ebe95792f8d80c134d441b",
+  "revGameResourceInput": "fdd5342cba1a77dbb655e75c661c27cafa635890df0a9cd1989486b82d60e55b",
   "revGameGeneratedSha256": "ff64c8494848fe69f0bbbdb520eb2e8ebf0462ddce2359be288a797dc47eaaf0"
 }

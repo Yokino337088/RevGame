@@ -1,10 +1,10 @@
 {
   "version": "0.1.0",
   "platform": "WebGL",
-  "buildTime": "2027-01-01 09:14:44",
+  "buildTime": "2027-01-01 10:15:37",
   "integrityVersion": 1,
-  "mainSha256": "12c123bcd5e253f62b9ce6050374b5e059277b2b16a4418793ccc1e9b7c7947a",
-  "mainManifestSha256": "0e5d505b5302bd8cb3c8d10b3489201b58089c2181c31b775ba40448ee474590",
+  "mainSha256": "383f8f23a2c8c9655abc69db02db0e67d2c5f54d7c081485cc938852724ecafd",
+  "mainManifestSha256": "ba5c1be4e00a665e1e7a5c739405bb0af756c5a60675a7f88bea4ea93bca3331",
   "bundles": [
     {
       "name": "atlas_boardstatus",
@@ -232,10 +232,10 @@
     },
     {
       "name": "atlas_pvpmenu",
-      "size": 2502962,
-      "hash": "4adf570d237bd11b4fd8ccf77ea7933c",
-      "sha256": "f9f45f61daee0595ab3e0c80d0d9921f9b578f63cc03051234d7edb462f2c71a",
-      "manifestSha256": "89d290940184ddcfec27a1aeca64edbe28c0b923d4ae32b192809c2440d348b1"
+      "size": 2854079,
+      "hash": "1c0386a39a1c9b41cb27f6a6387b76f8",
+      "sha256": "dc193b5f76dc503502b3f016f40ab9959360691199760bcf602e3c1f58e4dac1",
+      "manifestSha256": "225578c5fb215929216bfcb4f7b3500a5c84003e7ff0214b45325355af1d9061"
     },
     {
       "name": "atlas_townbakeryatlas",
@@ -823,7 +823,7 @@
       "size": 601493,
       "hash": "564aa254f945aee3f2203a3f5e772eb3",
       "sha256": "68352dee5d2fbcf33383cff4b85cccfaf9849c4f169c9bd65129e10b969390a7",
-      "manifestSha256": "7302e32316a2bf46656ab3125f534d094a408e6bf6b040d4652b23b0d132d662"
+      "manifestSha256": "596cf057c97da8490182ea99ae1d0aa46e32286b54f356066a2b434a2ac16d41"
     },
     {
       "name": "ui_pvp",
@@ -931,6 +931,6 @@
       "manifestSha256": "6975ea356d3a258dcf00ba899ac498d287523b5b1e9dccb0334622e02003e813"
     }
   ],
-  "revGameResourceInput": "fa559e324de658bb283169d7a77cafb38bb68320f5ebe95792f8d80c134d441b",
+  "revGameResourceInput": "fdd5342cba1a77dbb655e75c661c27cafa635890df0a9cd1989486b82d60e55b",
   "revGameGeneratedSha256": "ff64c8494848fe69f0bbbdb520eb2e8ebf0462ddce2359be288a797dc47eaaf0"
 }
