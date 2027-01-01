@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1173427970
+CRC: 429355182
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -497,3 +497,6 @@ AssetBundleManifest:
         Dependency_1: atlas_combatframes
         Dependency_2: material_board
         Dependency_3: material_combat
+    Info_131:
+      Name: cottage_lecture
+      Dependencies: {}

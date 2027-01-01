@@ -1,0 +1,67 @@
+ManifestFileVersion: 0
+CRC: 2727228695
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: 2e331fc641694e8f071b73c0afaed862
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: deaf5b7fe83e1a31de382f7fed810e72
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 2e331fc641694e8f071b73c0afaed862
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 49
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/GameRes/CottageLecture/Board22.png
+- Assets/GameRes/CottageLecture/BaseGreen.png
+- Assets/GameRes/CottageLecture/Board26.png
+- Assets/GameRes/CottageLecture/Bg0.png
+- Assets/GameRes/CottageLecture/Board25.png
+- Assets/GameRes/CottageLecture/Talk.png
+- Assets/GameRes/CottageLecture/Board05.png
+- Assets/GameRes/CottageLecture/Book.json
+- Assets/GameRes/CottageLecture/Foot.png
+- Assets/GameRes/CottageLecture/OptionSheet.png
+- Assets/GameRes/CottageLecture/Frame1.png
+- Assets/GameRes/CottageLecture/Board15.png
+- Assets/GameRes/CottageLecture/Board14.png
+- Assets/GameRes/CottageLecture/Board19.png
+- Assets/GameRes/CottageLecture/JourneyCover.png
+- Assets/GameRes/CottageLecture/Board03.png
+- Assets/GameRes/CottageLecture/BaseCream.png
+- Assets/GameRes/CottageLecture/Contents.png
+- Assets/GameRes/CottageLecture/Bg3.png
+- Assets/GameRes/CottageLecture/Board27.png
+- Assets/GameRes/CottageLecture/Board02.png
+- Assets/GameRes/CottageLecture/Board00.png
+- Assets/GameRes/CottageLecture/Bg2.png
+- Assets/GameRes/CottageLecture/Board23.png
+- Assets/GameRes/CottageLecture/Board17.png
+- Assets/GameRes/CottageLecture/Bg1.png
+- Assets/GameRes/CottageLecture/Board06.png
+- Assets/GameRes/CottageLecture/Frame2.png
+- Assets/GameRes/CottageLecture/Frame0.png
+- Assets/GameRes/CottageLecture/Board08.png
+- Assets/GameRes/CottageLecture/Board21.png
+- Assets/GameRes/CottageLecture/Board16.png
+- Assets/GameRes/CottageLecture/Board20.png
+- Assets/GameRes/CottageLecture/Board04.png
+- Assets/GameRes/CottageLecture/Board24.png
+- Assets/GameRes/CottageLecture/Board07.png
+- Assets/GameRes/CottageLecture/Closing.png
+- Assets/GameRes/CottageLecture/Board12.png
+- Assets/GameRes/CottageLecture/Paper.png
+- Assets/GameRes/CottageLecture/Board11.png
+- Assets/GameRes/CottageLecture/OptionBase.png
+- Assets/GameRes/CottageLecture/Board18.png
+- Assets/GameRes/CottageLecture/Board10.png
+- Assets/GameRes/CottageLecture/Board13.png
+- Assets/GameRes/CottageLecture/Board01.png
+- Assets/GameRes/CottageLecture/Board09.png
+Dependencies: []

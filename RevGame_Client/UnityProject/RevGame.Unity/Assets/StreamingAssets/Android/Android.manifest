@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 3108728073
+CRC: 418993066
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -496,4 +496,7 @@ AssetBundleManifest:
         Dependency_2: material_combat
     Info_130:
       Name: audio_boss_chapter02
+      Dependencies: {}
+    Info_131:
+      Name: cottage_lecture
       Dependencies: {}
