@@ -13,22 +13,74 @@ namespace RevGame.Editor
     [InitializeOnLoad]
     public static class GameCombatUpgradeTools
     {
+        /// <summary>原离线工具约定的本地请求目录。</summary>
         private const string Root = "Library/RevGameCombatUpgrade";
+        /// <summary>只把请求文件是否存在交给后台；资源操作及工单消费仍在编辑器主线程。</summary>
+        private const string Request = Root + "/request.txt";
+        /// <summary>避免慢盘阻塞本帧，且最多只有一个并发探测。</summary>
+        private static int _checking;
+        /// <summary>缓存委托，避免每次空轮询重新创建。</summary>
+        private static readonly System.Threading.WaitCallback Check = CheckRequest;
+        /// <summary>只在后台发现文件后再唤醒主线程消费。</summary>
+        private static int _pending;
+        /// <summary>保留原来的半秒探测间距。</summary>
         private static double _nextPoll;
+
+        /// <summary>域重载后重新安装工单入口。</summary>
         static GameCombatUpgradeTools()
         {
             EditorApplication.update += Poll;
         }
+        /// <summary>后台只访问固定相对路径，不触碰 Unity 对象，文件丢失时等待下一轮。</summary>
+        private static void CheckRequest(object state)
+        {
+            try
+            {
+                if (File.Exists(Request))
+                {
+                    System.Threading.Interlocked.Exchange(ref _pending, 1);
+                }
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _checking, 0);
+            }
+        }
+
+        /// <summary>没有工单时只检查时钟和内存标志。编辑器的文件操作不能在后台线程调用。</summary>
         private static void Poll()
         {
-            if (EditorApplication.timeSinceStartup < _nextPoll || EditorApplication.isCompiling || EditorApplication.isUpdating)
+            double now = EditorApplication.timeSinceStartup;
+            if (now < _nextPoll && System.Threading.Volatile.Read(ref _pending) == 0)
             {
                 return;
             }
-            _nextPoll = EditorApplication.timeSinceStartup + .5;
-            string request = Root + "/request.txt";
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                return;
+            }
+            if (System.Threading.Interlocked.Exchange(ref _pending, 0) == 0)
+            {
+                _nextPoll = now + .5;
+                if (System.Threading.Interlocked.CompareExchange(ref _checking, 1, 0) == 0)
+                {
+                    if (!System.Threading.ThreadPool.QueueUserWorkItem(Check))
+                    {
+                        System.Threading.Interlocked.Exchange(ref _checking, 0);
+                    }
+                }
+                return;
+            }
+            string request = Request;
 
-            if (!File.Exists(request))
+#if UNITY_EDITOR_WIN
+            long start = Bootstrap.LobbyGapProbe.PollStart();
+#endif
+            bool exists = File.Exists(request);
+#if UNITY_EDITOR_WIN
+            Bootstrap.LobbyGapProbe.PollEnd(start, false);
+#endif
+            if (!exists)
             {
                 return;
             }

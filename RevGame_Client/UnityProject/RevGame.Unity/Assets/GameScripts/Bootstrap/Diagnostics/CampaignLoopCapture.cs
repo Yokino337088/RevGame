@@ -57,8 +57,10 @@ namespace RevGame.Bootstrap
         }
 
         /// <summary>在 Unity 主线程安装。保留原顺序与原函数，监测失败时不会提交不完整的循环树。</summary>
-        internal CampaignLoopCapture()
+        internal CampaignLoopCapture(Action begin = null, Action<int> end = null)
         {
+            _begin = begin;
+            _end = end;
             var loop = PlayerLoop.GetCurrentPlayerLoop();
             var children = loop.subSystemList ?? throw new InvalidOperationException("没有可测的 Unity 主循环");
             var next = new List<PlayerLoopSystem>(children.Length + 8) { Probe(MarkLoopBegin) };
@@ -110,6 +112,11 @@ namespace RevGame.Bootstrap
             loop.subSystemList = next.ToArray();
             PlayerLoop.SetPlayerLoop(loop);
         }
+
+        /// <summary>可选的循环入口观察者，远征原有采样不传。</summary>
+        private readonly Action _begin;
+        /// <summary>可选的循环出口观察者，附上本帧实际帧号。</summary>
+        private readonly Action<int> _end;
 
         /// <summary>在实际渲染子阶段旁记墙钟时间。找不到某个原生节点时，对应值保持零。</summary>
         private PlayerLoopSystem WrapPostLateUpdate(PlayerLoopSystem postLate)
@@ -173,6 +180,7 @@ namespace RevGame.Bootstrap
         {
             if (!_disposed)
             {
+                _begin?.Invoke();
                 _active = new LoopFrame { Frame = -1, LoopBegin = Stopwatch.GetTimestamp() };
             }
         }
@@ -216,6 +224,7 @@ namespace RevGame.Bootstrap
             }
             _active.LoopEnd = Stopwatch.GetTimestamp();
             _finished[_active.Frame & (Capacity - 1)] = _active;
+            _end?.Invoke(_active.Frame);
         }
 
         /// <summary>记录当前墙钟点。卸载后可能还有同帧回调，返回零表示无样本。</summary>

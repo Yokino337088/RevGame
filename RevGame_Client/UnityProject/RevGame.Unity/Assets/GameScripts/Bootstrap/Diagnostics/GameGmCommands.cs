@@ -611,6 +611,9 @@ namespace RevGame.Bootstrap
             ReleaseTestOperation();
             FrontMotionSample.Stop();
             FrontFrameTrace.Stop();
+#if UNITY_EDITOR_WIN
+            LobbyGapProbe.Stop();
+#endif
             FrontMotion.Preview = "auto";
             Pointer.Release(false);
             RevRuntimeAutomation.UnregisterAllOf(Registered);
@@ -793,6 +796,10 @@ namespace RevGame.Bootstrap
         {
             RegisterCommand("RevGame/选择眼石", "与眼石按钮一致；再调用点格子完成落眼石", args => ClickPlayerButton("PreparePanel/btnEye"));
             RegisterCommand("RevGame/返回选关首页", "与选关页返回按钮一致", args => ClickPlayerButton("LevelSelectPanel/btnHome"));
+#if UNITY_EDITOR_WIN
+            RegisterCommand("性能/大厅间隔", "Windows 编辑器测循环间隔，start、base、state、stop，默认 30 秒", args =>
+                LobbyGapProbe.Command(args.Str(0, "state"), args.Int(1, 30)), RevGMArg.Str("操作", "state"), RevGMArg.Int("秒数", 30));
+#endif
             RegisterCommand("性能/交互追踪", "start 记录实际交互，state 查询，stop 停止，prepared 查看菜单预备，最多 120 帧，单位毫秒", args =>
                 FrontFrameTrace.Command(args.Str(0, "state")), RevGMArg.Str("操作", "state"));
             RegisterCommand("性能/局外采样", "静置已打开的局外页，预热一次再重播六次，读取画布更新开销", args =>
