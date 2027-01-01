@@ -172,9 +172,10 @@ namespace RevGame.UI
             Label(_sheet, ProjectOpenSourcePanel.RepositoryUrl, 813, 846, 972, 64, 36, Ink).alignment = TextAnchor.MiddleLeft;
             Key(_sheet, "repository", "打开仓库", 1326, 786, 218, 72, true);
             Key(_sheet, "copyRepository", "复制链接", 1560, 786, 225, 72);
-            Label(_sheet, "技术交流 QQ 群    " + ProjectOpenSourcePanel.GroupNumber, 813, 920, 700, 76, 38, Ink)
+            Label(_sheet, "技术交流 QQ 群    " + ProjectOpenSourcePanel.GroupNumber, 813, 920, 495, 76, 36, Ink)
                 .alignment = TextAnchor.MiddleLeft;
-            Key(_sheet, "copyGroup", "复制群号", 1560, 920, 225, 78, true);
+            Key(_sheet, "joinGroup", "点击加群", 1326, 920, 218, 78, true);
+            Key(_sheet, "copyGroup", "复制群号", 1560, 920, 225, 78);
             _contactTip = Label(_sheet, "", 1018, 788, 296, 66, 26, Ink);
         }
 
@@ -188,6 +189,13 @@ namespace RevGame.UI
             if (action == "repository")
             {
                 ProjectOpenSourcePanel.OpenRepositoryLink();
+                return true;
+            }
+            if (action == "joinGroup")
+            {
+                // 系统不保证设备安装了 QQ，保留群号和手动搜索入口。
+                _contactTip.text = "未打开可复制群号";
+                ProjectOpenSourcePanel.OpenGroupCard();
                 return true;
             }
             if (action != "copyRepository" && action != "copyGroup")

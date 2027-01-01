@@ -473,6 +473,12 @@ namespace RevGame.UI
                 return;
             }
             ShowNotice("若 QQ 没有打开，可复制群号后在 QQ 中搜索");
+            OpenGroupCard();
+        }
+
+        /// <summary>小屋和开源书共用固定群名片，预览时沿用外链拦截，不额外加载开源书资源。</summary>
+        internal static void OpenGroupCard()
+        {
             OpenExternal(GroupCardUrl);
         }
 
