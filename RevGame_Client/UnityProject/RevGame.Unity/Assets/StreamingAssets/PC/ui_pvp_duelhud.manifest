@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 4226094109
+CRC: 2350506074
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: d13446b39e44497518104b79131bbafe
+    Hash: 1bfdc39809805d3e6fa17cf95b98c6bf
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 311d66bbb9f799180996f78aefc6a89f
+    Hash: dd44ded46dfdf673426649de4a1235db
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d13446b39e44497518104b79131bbafe
+    Hash: 1bfdc39809805d3e6fa17cf95b98c6bf
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -21,17 +21,17 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 5c613936a74b4e1399f188ebd4bd5bf8, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 60dd734684e9449f9ddcab55be290118, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: 242baf7c9a3f443d837348322dce77cb, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 60dd734684e9449f9ddcab55be290118, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 5c613936a74b4e1399f188ebd4bd5bf8, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1e09073abbaff3b48b03a66d13ebb2f0, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -64,6 +64,6 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/GameRes/UI/Panel/Pvp/DuelHud/DuelHudPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_duelhud"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_pvpdefeat"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"

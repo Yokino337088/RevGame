@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 93598
+CRC: 2871900945
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 013b7f4454a896a7b3c73f484285117c
+    Hash: c4890116d3e31124ff477bde9f6829e0
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 47a49a134a5b26e0d93b80daf3c897a9
+    Hash: 5e8ed066005f242de7b7e8c9c2c677c5
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 013b7f4454a896a7b3c73f484285117c
+    Hash: c4890116d3e31124ff477bde9f6829e0
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -41,8 +41,6 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: f5905d7344959e04384104fddd750e5f, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: f1ee153e3285058408401c4c121a6788, type: 3}
@@ -54,6 +52,8 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 7232ccd7868a55848bd78238ca285df4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 750d56387051c11468f052d11c1afd80, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -94,10 +94,10 @@ Assets:
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 - Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uibattle"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uichapterreward"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uimenus"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/config_piece_art"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_cards"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/material_ui"

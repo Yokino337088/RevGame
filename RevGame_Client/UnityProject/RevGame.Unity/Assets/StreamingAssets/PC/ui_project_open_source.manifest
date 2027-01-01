@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 990750297
+CRC: 458752089
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 41bd226cab2498fe2b3f3801c80d9bc7
+    Hash: 7128d4d4ca3e8ac0a54f0d491bbf659c
   TypeTreeHash:
     serializedVersion: 2
     Hash: 4700e99ac2a94f532dc6a7848e62e3c5
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 41bd226cab2498fe2b3f3801c80d9bc7
+    Hash: 7128d4d4ca3e8ac0a54f0d491bbf659c
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -77,7 +77,7 @@ Assets:
 - Assets/GameRes/UI/Panel/ProjectOpenSource/ProjectOpenSourceConfig.asset
 - Assets/GameRes/UI/Panel/YayaMemories/Book/WeChatSponsor.png
 Dependencies:
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiprojectopensource
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk
-- C:/github/workspace/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_book_shared
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiprojectopensource"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/atlas_uiyayamemories"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/font_cjk"
+- "D:/AAAAAAA\u738B\u8005\u8363\u8000\u9879\u76EE\u7EC4\u5DE5\u4F5C\u65E5\u5FD7/RevGame/RevGame_Client/UnityProject/RevGame.Unity/AssetBundles/PC/ui_book_shared"

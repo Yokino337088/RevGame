@@ -142,9 +142,10 @@ namespace RevGame.Editor
             {
                 prepare = levels => PreviewType.GetMethod("PrepareChapters").Invoke(null, new object[] { levels, args.chapterProgress, args.entryChapter, args.entryRound });
             }
-            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/Menu/PvpEntryPanel.prefab" && args.boardState == "tutorial")
+            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/Pvp/Menu/PvpEntryPanel.prefab")
             {
-                prepare = entry => PreviewType.GetMethod("PrepareTutorialChoice").Invoke(null, new object[] { entry });
+                string method = args.boardState == "tutorial" ? "PrepareTutorialChoice" : "PreparePvpEntry";
+                prepare = entry => PreviewType.GetMethod(method).Invoke(null, new object[] { entry });
             }
             else if (!args.plain && (args.prefab == "Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelSelectPanel.prefab" ||
                 args.prefab == "Assets/GameRes/UI/Panel/Pvp/DuelPrep/DuelLoadingPanel.prefab"))

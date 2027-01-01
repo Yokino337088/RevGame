@@ -628,6 +628,9 @@ Art/UI/PvpMenu/West/West_Button_vanilla_278|atlas_pvpmenu|West_Button_vanilla_27
 Art/UI/PvpMenu/West/West_Button_vanilla_302|atlas_pvpmenu|West_Button_vanilla_302
 Art/UI/PvpMenu/West/West_Button_vanilla_358|atlas_pvpmenu|West_Button_vanilla_358
 Art/UI/PvpMenu/West/West_Decor_Border|atlas_pvpmenu|West_Decor_Border
+Art/UI/PvpMenu/West/West_Decor_Border_Entry|atlas_pvpmenu|West_Decor_Border_Entry
+Art/UI/PvpMenu/West/West_Decor_Border_Lan|atlas_pvpmenu|West_Decor_Border_Lan
+Art/UI/PvpMenu/West/West_Decor_Border_Server|atlas_pvpmenu|West_Decor_Border_Server
 Art/UI/PvpMenu/West/West_Decor_Post|atlas_pvpmenu|West_Decor_Post
 Art/UI/PvpMenu/West/West_Decor_Rule|atlas_pvpmenu|West_Decor_Rule
 Art/UI/PvpMenu/West/West_Decor_Whale|atlas_pvpmenu|West_Decor_Whale

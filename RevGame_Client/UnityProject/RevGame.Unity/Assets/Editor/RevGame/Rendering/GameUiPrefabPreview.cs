@@ -182,6 +182,12 @@ namespace RevGame.Editor
             }
         }
 
+        /// <summary>在入口预览副本中补齐画境和决斗操作。</summary>
+        public static void PreparePvpEntry(GameObject root)
+        {
+            root.GetComponent<RevGame.Pvp.PvpEntryPanel>().PreviewMenuControls();
+        }
+
         /// <summary>只给预览场景里的局域网面板装配运行时双入口和设备行，不切换玩家实际搜索模式。</summary>
         public static void PrepareLan(GameObject root, string mode)
         {

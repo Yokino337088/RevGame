@@ -56,6 +56,41 @@ namespace RevGame.Editor
             return new Result { count = cache.Count };
         }
 
+        /// <summary>只重装三页风景和独立边框，避免完整菜单重制覆盖现有联机控件。</summary>
+        [RevAutomationAction("game.pvp.landscapes", Environment = "edit", Keys = new string[0], Description = "更新对战入口与联机页的背景及边框")]
+        public static object ImportLandscapes(RevAutomationRequest request)
+        {
+            string source = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../美术/6.3astra生成素材/矢量作图/03_PNG素材"));
+            var sources = new Dictionary<string, string>();
+            var cache = new Dictionary<string, Sprite>();
+            foreach (string page in new[] { "Entry", "Server", "Lan" })
+            {
+                string path = "Assets/GameRes/UI/Panel/Pvp/Menu/Pvp" + page + "Panel.prefab";
+                GameObject root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    string background = Menu.Background(page);
+                    string border = Menu.Border(page);
+                    sources[background] = Path.Combine(source, "01_背景", background + ".png");
+                    sources[border] = Path.Combine(source, "05_装饰", border + ".png");
+                    var menu = new Menu(root.transform, sources, cache);
+                    root.transform.Find("screenBackground").GetComponent<Image>().sprite = menu.Art(background);
+                    root.transform.Find("westBorder").GetComponent<Image>().sprite = menu.Art(border);
+                    if (PrefabUtility.SaveAsPrefabAsset(root, path) == null)
+                    {
+                        throw new InvalidOperationException(path);
+                    }
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+            GameSpriteAtlasBuild.ConfigurePvpEntryAtlas();
+            AssetDatabase.SaveAssets();
+            return new Result { count = cache.Count };
+        }
+
         /// <summary>从批准的模型管理源稿导入透明控件，通过预制体显式依赖加入现有战斗图集。</summary>
         [RevAutomationAction("game.pvp.library-art", Environment = "edit", Keys = new string[0], Description = "导入模型管理切片并更新 PvpMenu")]
         public static object LibraryArt(RevAutomationRequest request)
@@ -309,11 +344,23 @@ namespace RevGame.Editor
                 obj.ApplyModifiedPropertiesWithoutUndo();
             }
 
+            /// <summary>延用原图名称，保留已有背景的 GUID。</summary>
+            internal static string Background(string page)
+            {
+                return "BG_" + (page == "Entry" ? "Castle" : page == "Lan" ? "Valley" : page == "AgentSettings" ? "Library" : "Observatory");
+            }
+
+            /// <summary>模型设置继续使用书阁原框，其余页面各自引用对应景色的透明边框。</summary>
+            internal static string Border(string page)
+            {
+                return page == "AgentSettings" ? "Decor_Border" : "Decor_Border_" + page;
+            }
+
             /// <summary>背景按安全区覆盖，操作区和边框沿设计框等比缩放。</summary>
             public void Build(string page)
             {
                 bool entry = page=="Entry", lan=page=="Lan", agent=page=="AgentSettings";
-                var bg = Pic(root,"screenBackground","BG_"+(entry?"Castle":lan?"Valley":agent?"Library":"Observatory"),0,0,1920,1080);
+                var bg = Pic(root,"screenBackground",Background(page),0,0,1920,1080);
                 bg.transform.SetAsFirstSibling();
                 var plate = Pic(root,"background",lan?"Decor_Post":"Panel_1176x756",0,lan?72:-10,lan?828:1176,lan?188:756);
                 plate.enabled = !entry;
@@ -330,7 +377,7 @@ namespace RevGame.Editor
                 Place(trim,0,0,1920,1080);
                 Pic(trim,"westHeading","Heading_"+(entry?"Menu":agent?"Agent":lan?"LAN":"Server"),0,-469,1080,142).gameObject.SetActive(true);
                 root.Find("heading").GetComponent<Text>().enabled=false;
-                Pic(root,"westBorder","Decor_Border",0,0,1920,1080).transform.SetAsLastSibling();
+                Pic(root,"westBorder",Border(page),0,0,1920,1080).transform.SetAsLastSibling();
                 if (entry)
                 {
                     Label("subtitle",960,160,920,58,30,Soft);

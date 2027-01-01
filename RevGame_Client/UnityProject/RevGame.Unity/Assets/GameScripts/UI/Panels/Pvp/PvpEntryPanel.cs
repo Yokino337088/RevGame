@@ -60,17 +60,17 @@ namespace RevGame.Pvp
             }, "westBorder");
         }
 
-        /// <summary>用同一页的奶白返回横钮承载控制设置。与另一侧画境按钮对称，资源引用留在现有 Pvp 菜单。</summary>
+        /// <summary>复用奶白按钮的底板与圆角，隐藏副本中的返回箭头，文字在整块按钮内居中。</summary>
         private void BindDuelControls()
         {
             var template = transform.Find("back").GetComponent<Button>();
             Button selector = PvpTutorialControls.Button("duelControls", template, transform, "",
-                .070f, .854f, .263f, .935f, OpenDuelControls);
-            selector.image.type = template.image.type;
-            selector.image.pixelsPerUnitMultiplier = template.image.pixelsPerUnitMultiplier;
+                .070f, .846f, .240f, .935f, OpenDuelControls);
+            selector.transform.Find("westIcon")?.gameObject.SetActive(false);
             _duelControlsLabel = selector.GetComponentInChildren<Text>(true);
-            _duelControlsLabel.fontSize = 26;
-            PvpTutorialControls.SetRect(_duelControlsLabel.rectTransform, .18f, .12f, .96f, .88f);
+            _duelControlsLabel.alignment = TextAnchor.MiddleCenter;
+            _duelControlsLabel.fontSize = _duelControlsLabel.resizeTextMaxSize = 32;
+            PvpTutorialControls.SetRect(_duelControlsLabel.rectTransform, .06f, .12f, .94f, .94f);
             ButtonFeedback.Attach(selector);
             Array.Resize(ref _menuContent, _menuContent.Length + 1);
             _menuContent[_menuContent.Length - 1] = selector.gameObject;
@@ -213,6 +213,18 @@ namespace RevGame.Pvp
         }
 
 #if UNITY_EDITOR
+        /// <summary>为离屏预览补上运行时生成的两个入口，只读取当前操作偏好。</summary>
+        public void PreviewMenuControls()
+        {
+            BindTutorialChoice();
+            BindDuelControls();
+            PaintDuelControls();
+            if (themeSheet != null)
+            {
+                _themePicker = new PvpThemePicker(transform, themeSheet);
+            }
+        }
+
         /// <summary>编辑器只装配离屏教学卡，不读取或写入首次教学进度。</summary>
         public void PreviewTutorialChoice()
         {
