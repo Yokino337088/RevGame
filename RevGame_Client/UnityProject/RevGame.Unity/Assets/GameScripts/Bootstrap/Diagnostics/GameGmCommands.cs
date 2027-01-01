@@ -609,6 +609,7 @@ namespace RevGame.Bootstrap
         public static void UnregisterAll()
         {
             ReleaseTestOperation();
+            FrontMotionSample.Stop();
             FrontMotion.Preview = "auto";
             Pointer.Release(false);
             RevRuntimeAutomation.UnregisterAllOf(Registered);
@@ -791,6 +792,8 @@ namespace RevGame.Bootstrap
         {
             RegisterCommand("RevGame/选择眼石", "与眼石按钮一致；再调用点格子完成落眼石", args => ClickPlayerButton("PreparePanel/btnEye"));
             RegisterCommand("RevGame/返回选关首页", "与选关页返回按钮一致", args => ClickPlayerButton("LevelSelectPanel/btnHome"));
+            RegisterCommand("性能/局外采样", "静置已打开的局外页，预热一次再重播六次，读取画布更新开销", args =>
+                FrontMotionSample.Command(args.Str(0, "state")), RevGMArg.Str("页面", "state"));
             RegisterCommand("RevGame/局外动效", "查询动效或预览 windows、webgl、phone、reduce，auto 恢复设备", args =>
             {
                 string profile = args.Str(0, "state");
@@ -807,7 +810,7 @@ namespace RevGame.Bootstrap
                 var players = UnityEngine.Object.FindObjectsOfType<FrontMotionPlayer>();
                 int layers = players.Sum(item => item.ActiveLayers);
                 string live = FrontMotion.Reduced ? "reduce" : FrontMotion.Phone ? "phone" : FrontMotion.Web ? "webgl" : "windows";
-                return $"profile={live} enabled={FrontMotion.Enabled} layers={layers} open={FrontMotion.Duration("page", true):F3} close={FrontMotion.Duration("page", false):F3}";
+                return $"profile={live} enabled={FrontMotion.Enabled} layers={layers} meshes={FrontMotionMesh.InUse} idle={FrontMotionMesh.Idle} open={FrontMotion.Duration("page", true):F3} close={FrontMotion.Duration("page", false):F3}";
             }, RevGMArg.Str("模式", "state"));
             RegisterCommand("RevGame/晴川预览", "大厅查看正式加载页，到时自动关闭", args =>
             {

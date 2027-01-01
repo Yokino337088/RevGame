@@ -42,6 +42,12 @@ namespace RevGame.UI
             FrontMotion.Close(transform, "grid", onDone);
         }
 
+        /// <summary>归还本次选关里已经关闭并保留的设置实例。</summary>
+        protected override void OnClose()
+        {
+            AudioSettingsPart.ReleaseRetained(this);
+        }
+
         /// <summary>让传送门背景铺满视口，再绑定六个章节入口及各自独立的图片悬停动效。</summary>
         protected override void OnBindView()
         {

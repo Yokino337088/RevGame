@@ -37,12 +37,12 @@ namespace RevGame.UI
             internal bool Fixed;
 
             /// <summary>保留换向位置和速度，首轮按实际层次错峰。</summary>
-            internal void Begin(float duration, bool reverse, int order)
+            internal void Begin(float duration, bool reverse, float stagger, int order)
             {
                 From = Position;
                 FromAlpha = Alpha;
                 Tangent = Mathf.Clamp(Velocity * duration, -2.7f, 2.7f);
-                Delay = reverse || Fixed ? 0f : Mathf.Min(.32f, order * FrontMotion.Stagger / duration);
+                Delay = reverse || Fixed ? 0f : Mathf.Min(.32f, order * stagger / duration);
             }
 
             /// <summary>入场是阻尼弹簧，退出末段平稳减速，Alpha 单调接近目标。</summary>
@@ -76,6 +76,25 @@ namespace RevGame.UI
         private readonly List<FrontMotionInk> _inks = new List<FrontMotionInk>();
         /// <summary>同一根下的实际绘制组，标题、行和装饰分别采样。</summary>
         private readonly List<Layer> _layers = new List<Layer>();
+        /// <summary>只在原图重建时检查修改器顺序，复用列表，不在动画帧分配数组。</summary>
+        private readonly List<IMeshModifier> _modifiers = new List<IMeshModifier>();
+        /// <summary>已结束的图层只复用标量对象，不保留旧的控件引用。</summary>
+        private readonly Stack<Layer> _spare = new Stack<Layer>();
+        /// <summary>同一帧只提交最后一次采样。</summary>
+        private bool _pending;
+
+        /// <summary>后面还有描边、按钮图面等网格修改器时，必须保留整个 uGUI 顺序。</summary>
+        internal bool CanCache(Graphic target)
+        {
+            target.GetComponents(_modifiers);
+            bool last = _modifiers.Count != 0 && _modifiers[_modifiers.Count - 1] is FrontMotionInk;
+            _modifiers.Clear();
+            return last;
+        }
+
+        /// <summary>按真实根节点查找同组图形，避免每一行都从头遍历此前全部组。</summary>
+        private readonly Dictionary<RectTransform, Layer> _byRoot = new Dictionary<RectTransform, Layer>();
+
         /// <summary>当前实例的唯一时间线。</summary>
         private Tween _clock;
         /// <summary>当前开关的交付委托。反向时撤掉被接管的请求。</summary>
@@ -104,9 +123,15 @@ namespace RevGame.UI
                 Complete();
                 return;
             }
+            float stagger = FrontMotion.Stagger;
             foreach (Layer layer in _layers)
             {
-                layer.Begin(_duration, resume || !open, Order(layer.Pivot.name));
+                int order = resume || !open || layer.Fixed ? 0 : Order(layer.Pivot.name);
+                layer.Begin(_duration, resume || !open, stagger, order);
+            }
+            if (!resume)
+            {
+                Canvas.preWillRenderCanvases += Submit;
             }
             Draw(0f);
             _clock = DOVirtual.Float(0f, 1f, _duration, Draw).SetEase(Ease.Linear)
@@ -145,15 +170,17 @@ namespace RevGame.UI
         /// <summary>同一组只建立一条轨道。明确满幅背景、输入遮罩与遮挡页不进行几何缩放。</summary>
         private Layer GetLayer(RectTransform rect, string kind)
         {
-            foreach (Layer current in _layers)
+            if (_byRoot.TryGetValue(rect, out var current))
             {
-                if (current.Pivot == rect)
-                {
-                    return current;
-                }
+                return current;
             }
-            var layer = new Layer { Pivot = rect, Position = _entering ? 0f : 1f, Alpha = _entering ? 0f : 1f };
+            var layer = _spare.Count == 0 ? new Layer() : _spare.Pop();
+            layer.Pivot = rect;
+            layer.Position = layer.Alpha = _entering ? 0f : 1f;
+            layer.Velocity = layer.Shrink = 0f;
+            layer.Offset = Vector2.zero;
             _layers.Add(layer);
+            _byRoot.Add(rect, layer);
             string key = rect.name;
             layer.Fixed = FrontMotion.Reduced || kind == "cover" || key == "templeArt" || key == "screenBackground" ||
                 key == "westBorder" || key == "Backdrop" || key == "Background" || key == "veil" ||
@@ -246,6 +273,17 @@ namespace RevGame.UI
             {
                 layer.Sample(t, _entering);
             }
+            _pending = true;
+        }
+
+        /// <summary>同帧的调用合并到画布更新之前。正常内容变更仍由后续的 uGUI 重建覆盖快照。</summary>
+        private void Submit()
+        {
+            if (!_pending)
+            {
+                return;
+            }
+            _pending = false;
             foreach (FrontMotionInk ink in _inks)
             {
                 if (ink != null)
@@ -270,6 +308,8 @@ namespace RevGame.UI
             _clock?.Kill(false);
             _clock = null;
             _done = null;
+            _pending = false;
+            Canvas.preWillRenderCanvases -= Submit;
             foreach (FrontMotionInk ink in _inks)
             {
                 if (ink != null)
@@ -278,7 +318,13 @@ namespace RevGame.UI
                 }
             }
             _inks.Clear();
+            foreach (Layer layer in _layers)
+            {
+                layer.Pivot = null;
+                _spare.Push(layer);
+            }
             _layers.Clear();
+            _byRoot.Clear();
         }
 
         /// <summary>回池、退域或直接隐藏时不再允许旧回调关闭下一轮。</summary>

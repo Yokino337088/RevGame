@@ -66,10 +66,18 @@ namespace RevGame.Pvp
         private RectTransform _body;
         // 字段与预制体输入控件分离，保留密码框的平台实现。
         private InputField _name, _url, _search;
-        // 当前列表滚动区域。
-        private RectTransform _rows;
-        // 搜索结果对应的进度条。
-        private RectTransform _track;
+        /// <summary>可视区域固定为 336 像素，每行 85 像素。最多五个相交行，首尾各预留一个。</summary>
+        private const int ModelWindow = 7;
+        /// <summary>本页的滚动组件。切页前先解除旧回调。</summary>
+        private ScrollRect _modelScroll;
+        /// <summary>一次装配并随本页回收的标尺滑块。</summary>
+        private RectTransform _modelThumb;
+        /// <summary>筛选结果复用引用，不复制凭据或改动已勾选集合。</summary>
+        private readonly List<string> _matches = new List<string>();
+        /// <summary>可见行的重新绑定入口，跨一行滚动只替换离屏的那个槽。</summary>
+        private readonly Action<int>[] _bindRows = new Action<int>[ModelWindow];
+        /// <summary>上次绘制的窗口首行，像素级滚动只需更新标尺。</summary>
+        private int _firstModel = -1;
         // 搜索和刷新不改变勾选集合。
         private readonly List<string> _catalogNames = new List<string>();
         // 用户希望保存的模型。
@@ -262,6 +270,19 @@ namespace RevGame.Pvp
             _state.alignment = TextAnchor.MiddleCenter;
             _confirm = false;
             _pageTitle.text = $"<color=#FFF9DF>{first}</color><color=#FFD061>{last}</color>";
+            if (_modelScroll != null)
+            {
+                _modelScroll.onValueChanged.RemoveListener(ScrollModels);
+                _modelScroll = null;
+                _modelThumb = null;
+                _matches.Clear();
+                Array.Clear(_bindRows, 0, _bindRows.Length);
+            }
+            // 首屏服务商和模型行先在不可见的原容器里装配，避免每添加一个文字都注册一轮布局。
+            if (page == Page.Library || page == Page.Models)
+            {
+                _body.gameObject.SetActive(false);
+            }
             Clear(_body);
             int title = page == Page.Providers ? 1 : page == Page.Library ? 2 : page == Page.Models ? 3 : page == Page.Connection ? 5 : 0;
             _pageTitle.gameObject.SetActive(title == 0);
@@ -288,6 +309,7 @@ namespace RevGame.Pvp
         /// <summary>在新按钮与列表全部就绪后再绑定。首次模型库由宿主开场负责，筛选不重播列表。</summary>
         private void RevealPage()
         {
+            _body.gameObject.SetActive(true);
             if (!_changingPage)
             {
                 ButtonFeedback.AttachTree(_body);
@@ -701,96 +723,160 @@ namespace RevGame.Pvp
             Probe().Forget();
         }
 
-        /// <summary>筛选只影响显示，已勾选但不在目录中的手填模型仍可保存。</summary>
+        /// <summary>搜索时只更新匹配索引、内容高度和可见行，保留同一个裁切框、滚动条和点击监听。</summary>
         private void DrawModels()
         {
             if (_page != Page.Models)
             {
                 return;
             }
-            if (_rows != null)
-            {
-                _rows.gameObject.SetActive(false);
-                Destroy(_rows.gameObject);
-            }
             string query = _search.text.Trim();
-            var names = _catalogNames.Where(name => name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            var rows = ListArea(_body, -14, -137, 998, 336, names.Count * 85);
-            // 标尺跟随真实滚动量；筛选后重建时随列表一并释放。
-            if (_track != null)
+            _matches.Clear();
+            foreach (string name in _catalogNames)
             {
-                Destroy(_track.gameObject);
-            }
-            var track = MenuNode(_body, "scrollTrack", 502, -137, 8, 320);
-            _track = track;
-            Plate(track, new Color32(228,234,215,255), Color.clear, 4).raycastTarget = false;
-            float height = Mathf.Clamp(320f * 336 / rows.sizeDelta.y, 42, 320);
-            var thumb = MenuNode(track, "thumb", 0, (320 - height) * .5f, 8, height);
-            Plate(thumb, new Color32(119,183,165,255), Color.clear, 4).raycastTarget = false;
-            rows.parent.GetComponent<ScrollRect>().onValueChanged.AddListener(value =>
-            {
-                thumb.anchoredPosition = new Vector2(0, (Mathf.Clamp01(value.y) - .5f) * (320 - height));
-            });
-            _rows = (RectTransform)rows.parent;
-            _counter.text = $"已选 {_chosen.Count} 个";
-            for (int i = 0; i < names.Count; i++)
-            {
-                string model = names[i];
-                var image = Slice(rows, "Off", 0, Row(rows, 41 + i * 85), "option" + i, null);
-                image.raycastTarget = true;
-                var item = image.gameObject.AddComponent<Button>();
-                item.targetGraphic = image;
-                Label(item.transform, Face, model, -128, 0, 560);
-                var radio = MenuNode(item.transform, "default", 330, 0, 308, 68);
-                var hit = radio.gameObject.AddComponent<Image>();
-                hit.color = Color.clear;
-                var select = radio.gameObject.AddComponent<Button>();
-                select.targetGraphic = hit;
-                var mark = Slice(radio, "DefaultOff", -119, 0);
-                var caption = Label(radio, Face, "默认选用该模型", 20, 0, 220, 25);
-                // 以全局持久授权为单一状态来源，跨服务商也只能选一个。
-                bool Current()
+                if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    var active = Service.AgentSettings.Active;
-                    return Service.AgentSettings.Ready && active.GroupId == _draft.GroupId && active.model == model;
+                    _matches.Add(name);
                 }
-                select.onClick.AddListener(() =>
+            }
+
+            float total = Mathf.Max(336f, _matches.Count * 85f);
+            if (_modelScroll == null)
+            {
+                var content = ListArea(_body, -14, -137, 998, 336, total);
+                _modelScroll = content.parent.GetComponent<ScrollRect>();
+                var track = MenuNode(_body, "scrollTrack", 502, -137, 8, 320);
+                Plate(track, new Color32(228,234,215,255), Color.clear, 4).raycastTarget = false;
+                _modelThumb = MenuNode(track, "thumb", 0, 0, 8, 320);
+                Plate(_modelThumb, new Color32(119,183,165,255), Color.clear, 4).raycastTarget = false;
+                _modelScroll.onValueChanged.AddListener(ScrollModels);
+            }
+            _modelScroll.StopMovement();
+            _modelScroll.content.sizeDelta = new Vector2(998f, total);
+            _modelScroll.content.anchoredPosition = Vector2.zero;
+            _modelThumb.sizeDelta = new Vector2(8f, Mathf.Clamp(320f * 336 / total, 42, 320));
+            _counter.text = $"已选 {_chosen.Count} 个";
+            _firstModel = -1;
+            ScrollModels(Vector2.up);
+        }
+
+        /// <summary>只在可见窗口跨行时重新绑定，滚动过程中不反复构建或扫描所有模型。</summary>
+        private void ScrollModels(Vector2 value)
+        {
+            if (_modelScroll == null || _page != Page.Models)
+            {
+                return;
+            }
+            _modelThumb.anchoredPosition = new Vector2(0, (Mathf.Clamp01(value.y) - .5f) * (320 - _modelThumb.sizeDelta.y));
+            RectTransform rows = _modelScroll.content;
+            int first = Mathf.Clamp(Mathf.FloorToInt(rows.anchoredPosition.y / 85f) - 1, 0, Mathf.Max(0, _matches.Count - ModelWindow));
+            if (first == _firstModel)
+            {
+                return;
+            }
+            int previous = _firstModel;
+            _firstModel = first;
+            for (int i = first; i < first + ModelWindow; i++)
+            {
+                int slot = i % ModelWindow;
+                if (previous >= 0 && i >= previous && i < previous + ModelWindow)
                 {
-                    if (!Current())
-                    {
-                        Commit(false, model).Forget();
-                    }
-                });
-                // 只有勾选入库的模型才可设为默认。
-                void Paint()
+                    continue;
+                }
+                if (i < _matches.Count && _bindRows[slot] == null)
                 {
-                    bool selected = _chosen.Contains(model);
-                    image.sprite = Art(selected ? "On" : "Off");
-                    radio.gameObject.SetActive(selected);
-                    mark.sprite = Art(Current() ? "DefaultOn" : "DefaultOff");
-                    caption.color = Current() ? Green : new Color32(77,114,105,255);
-                    _counter.text = $"已选 {_chosen.Count} 个";
+                    _bindRows[slot] = CreateModelRow(rows, slot);
+                }
+                _bindRows[slot]?.Invoke(i);
+            }
+        }
+
+        /// <summary>每个池槽只建一次。回调读取当前绑定，换项前取消上一项的按压与焦点。</summary>
+        private Action<int> CreateModelRow(RectTransform rows, int slot)
+        {
+            string model = null;
+            var image = Slice(rows, "Off", 0, 0, "option" + slot);
+            image.raycastTarget = true;
+            var item = image.gameObject.AddComponent<Button>();
+            item.targetGraphic = image;
+            var label = Label(item.transform, Face, "", -128, 0, 560);
+            var radio = MenuNode(item.transform, "default", 330, 0, 308, 68);
+            var hit = radio.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var select = radio.gameObject.AddComponent<Button>();
+            select.targetGraphic = hit;
+            var mark = Slice(radio, "DefaultOff", -119, 0);
+            var caption = Label(radio, Face, "默认选用该模型", 20, 0, 220, 25);
+            ButtonFeedback.AttachFront(item);
+            ButtonFeedback.AttachFront(select);
+
+            // 默认模型按当前服务商和模型名共同判断。
+            bool Current()
+            {
+                var settings = Service.AgentSettings;
+                return settings.Ready && settings.Active.GroupId == _draft.GroupId && settings.Active.model == model;
+            }
+
+            // 重绑和勾选只重画受影响的一行。
+            void Paint()
+            {
+                bool selected = _chosen.Contains(model);
+                bool current = Current();
+                image.sprite = Art(selected ? "On" : "Off");
+                radio.gameObject.SetActive(selected);
+                mark.sprite = Art(current ? "DefaultOn" : "DefaultOff");
+                caption.color = current ? Green : new Color32(77,114,105,255);
+            }
+
+            select.onClick.AddListener(() =>
+            {
+                if (model != null && !Current())
+                {
+                    Commit(false, model).Forget();
+                }
+            });
+            item.onClick.AddListener(() =>
+            {
+                if (model == null || Service.AgentStorageBusy || Current())
+                {
+                    Notice("请先选择其他默认模型");
+                    return;
+                }
+                StopProbe();
+                _confirm = false;
+                if (!_chosen.Remove(model))
+                {
+                    _chosen.Add(model);
+                    _draft.model = model;
+                    Notice("可测试 " + model);
                 }
                 Paint();
-                item.onClick.AddListener(() =>
+                _counter.text = $"已选 {_chosen.Count} 个";
+            });
+
+            // 隐藏旧行会让 ButtonFeedback 取消尚未结束的指针，不能把松手交给新模型。
+            return index =>
+            {
+                string next = index < _matches.Count ? _matches[index] : null;
+                if (model != next)
                 {
-                    if (Service.AgentStorageBusy || Current())
+                    if (model != null)
                     {
-                        Notice("请先选择其他默认模型");
-                        return;
+                        item.gameObject.SetActive(false);
                     }
-                    StopProbe();
-                    _confirm = false;
-                    if (!_chosen.Remove(model))
-                    {
-                        _chosen.Add(model);
-                        _draft.model = model;
-                        Notice("可测试 " + model);
-                    }
-                    Paint();
-                });
-            }
-            ButtonFeedback.AttachTree(_rows);
+                    model = next;
+                }
+                if (model == null)
+                {
+                    item.gameObject.SetActive(false);
+                    return;
+                }
+                item.name = "option" + index;
+                label.text = model;
+                image.rectTransform.anchoredPosition = new Vector2(0, Row(rows, 41 + index * 85));
+                Paint();
+                item.gameObject.SetActive(true);
+            };
         }
 
         /// <summary>同一连接的选项一次性提交，保留仍在使用的模型标识。</summary>
@@ -861,7 +947,7 @@ namespace RevGame.Pvp
             }
             StopProbe();
             var lifetime = CaptureLifetime();
-            float offset = _rows != null ? _rows.GetComponent<ScrollRect>().verticalNormalizedPosition : 1;
+            float offset = _modelScroll != null ? _modelScroll.verticalNormalizedPosition : 1;
             bool saved = await Service.SaveProfiles(candidate);
             if (lifetime.IsCurrent)
             {
@@ -870,7 +956,8 @@ namespace RevGame.Pvp
                     _draft.providerId = Service.AgentSettings.Active.GroupId;
                     _existing = true;
                     DrawModels();
-                    _rows.GetComponent<ScrollRect>().verticalNormalizedPosition = offset;
+                    _modelScroll.verticalNormalizedPosition = offset;
+                    ScrollModels(Vector2.up * offset);
                     Notice("已保存默认模型 · " + makeDefault);
                     return;
                 }

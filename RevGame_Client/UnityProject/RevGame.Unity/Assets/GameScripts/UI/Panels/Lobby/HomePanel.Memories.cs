@@ -68,6 +68,7 @@ namespace RevGame.UI
         /// <summary>关闭大厅时先停止并释放主题曲，再清理提示及监听。被设置弹窗覆盖时保持播放。</summary>
         protected override void OnClose()
         {
+            AudioSettingsPart.ReleaseRetained(this);
             if (!_lobbyMusic.IsEmpty)
             {
                 _lobbyMusic.Stop();

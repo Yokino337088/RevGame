@@ -95,12 +95,18 @@ namespace RevGame.UI
         /// <summary>关闭和手动取消共用停止信号。</summary>
         private bool _cancelDownload;
 
-        /// <summary>复用原设置卡、轨道与按钮，仅替换图标。</summary>
+        /// <summary>首次打开声音页只装配入口和原挂点，保留子页在卡片中的顺序。</summary>
         private void BuildDownloads()
         {
             _downloadTab = Pick(_card, "tabDownloads", "资源与更新", 201, 326, 174, 68, () => SelectPage(false, true));
             _downloadTab.GetComponentInChildren<Text>().fontSize = 25;
             _downloadPage = Node(_card, "downloads", 0, 0, 1100, 800);
+            _downloadPage.gameObject.SetActive(false);
+        }
+
+        /// <summary>玩家首次进入资源页时才装配内容。装配期间保持隐藏，避免每建一个控件都触发布局。</summary>
+        private void BuildDownloadContent()
+        {
             if (!Application.isEditor && !RevBundleGroups.Enabled)
             {
                 BuildUpdates(false);
@@ -131,7 +137,7 @@ namespace RevGame.UI
                 item.Fill = Draw(row, Ink.Track, -176, -22, 382, 34);
                 item.Fill.Configure(Ink.Track, true);
                 item.Action = Pick(row, "download", "下载", 383, 0, 200, 66, () => StartPack(index));
-                item.Caption = item.Action.GetComponentInChildren<Text>();
+                item.Caption = item.Action.GetComponentInChildren<Text>(true);
                 item.Arrow = Draw(item.Action.transform, Ink.DownloadArrow, -47, 0, 16, 16);
                 item.Done = Draw(row, Ink.DownloadDone, 330, 0, 14, 14);
             }
@@ -140,7 +146,7 @@ namespace RevGame.UI
             _managePacks = Pick(_downloadPage, "managePacks", "资源管理", 130, -342, 210, 64, OpenPackManager);
             _allPacks = Pick(_downloadPage, "allPacks", "全部下载", 386, -342, 244, 64, () => StartPack(Packs.Length));
             _allPacks.Configure(Ink.Gold);
-            _allPacks.GetComponentInChildren<Text>().rectTransform.anchoredPosition = new Vector2(21, 0);
+            _allPacks.GetComponentInChildren<Text>(true).rectTransform.anchoredPosition = new Vector2(21, 0);
             Draw(_allPacks.transform, Ink.DownloadArrow, -65, 0, 12, 12).color = DarkInk;
             BuildUpdates(true);
         }

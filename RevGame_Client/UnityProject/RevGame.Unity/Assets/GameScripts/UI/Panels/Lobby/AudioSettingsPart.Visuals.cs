@@ -88,6 +88,17 @@ namespace RevGame.UI
             Draw(_card, Ink.Rule, 0, -301, 1036, 18);
 
             _visualPage = Node(_card, "visualPage", 0, 0, 1100, 800);
+            _visualPage.gameObject.SetActive(false);
+            _showSync = sync;
+            SelectPage(false);
+        }
+
+        /// <summary>沿用创建时的平台许可。正式窗口与编辑器原画预览共用同一份布局。</summary>
+        private bool _showSync;
+
+        /// <summary>只在用户选中画面页时创建档位和开关。随后切页只需激活已有控件。</summary>
+        private void BuildVisualContent(bool sync)
+        {
             _recommend = Label(_visualPage, "", -325, 214, 370, 48, 26, JadeInk, TextAnchor.MiddleLeft);
             _effective = Label(_visualPage, "", 179, 214, 655, 48, 26, DarkInk, TextAnchor.MiddleRight);
             AddLevelRow(false, 130);
@@ -104,7 +115,6 @@ namespace RevGame.UI
             _visualHint = Label(_visualPage, "", -164, -343, 692, 56, 23, DarkInk, TextAnchor.MiddleLeft);
             var reset = Pick(_visualPage, "btnResetVisual", "恢复自动推荐", 353, -341, 310, 61, ResetVisualChoices);
             reset.Configure(Ink.Gold);
-            SelectPage(false);
         }
 
         /// <summary>平台缺少窗口或同步选项时，把多出的空间分给两路音量和开关。</summary>
@@ -372,6 +382,16 @@ namespace RevGame.UI
         /// <summary>页签只更换内容，原面板遮罩和关闭动画持续有效。</summary>
         private void SelectPage(bool visual, bool downloads = false)
         {
+            if (visual && _recommend == null)
+            {
+                BuildVisualContent(_showSync);
+            }
+            if (downloads && _downloadPage != null && _updatePage == null)
+            {
+                BuildDownloadContent();
+                BindUpdates();
+                GameDownloads.Changed += RefreshDownloads;
+            }
             bool changed = visual != _visualPage.gameObject.activeSelf ||
                 downloads != (_downloadPage != null && _downloadPage.gameObject.activeSelf);
             if (_downloadPage != null)

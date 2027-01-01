@@ -49,20 +49,25 @@ namespace RevGame.UI
         /// <summary>弹簧按归一化进度采样。输入初速为单位时长内的位移，尾段平滑消除残余。</summary>
         internal static float Spring(float progress, float initialVelocity = 0f)
         {
-            if (progress <= 0f)
+            SpringPair(progress, out float curve, out float carry);
+            return curve + initialVelocity * carry;
+        }
+
+        /// <summary>同一次采样同时得出静止起步与惯性响应，按钮不再做两轮三角和指数计算。</summary>
+        internal static void SpringPair(float progress, out float curve, out float carry)
+        {
+            if (progress <= 0f || progress >= 1f)
             {
-                return 0f;
-            }
-            if (progress >= 1f)
-            {
-                return 1f;
+                curve = Mathf.Clamp01(progress);
+                carry = 0f;
+                return;
             }
             const float rate = 6.35f;
             float z = Damping;
             float w = rate * Mathf.Sqrt(1f - z * z) / z;
-            float tail = Mathf.SmoothStep(1f, 0f, (progress - .78f) / .22f);
-            return 1f + Mathf.Exp(-rate * progress) * tail *
-                (-Mathf.Cos(w * progress) + (initialVelocity - rate) / w * Mathf.Sin(w * progress));
+            float envelope = Mathf.Exp(-rate * progress) * Mathf.SmoothStep(1f, 0f, (progress - .78f) / .22f);
+            carry = envelope / w * Mathf.Sin(w * progress);
+            curve = 1f - envelope * Mathf.Cos(w * progress) - rate * carry;
         }
 
         /// <summary>按 Windows、WebGL、手机的顺序读取每对开关时长，单位为秒。</summary>

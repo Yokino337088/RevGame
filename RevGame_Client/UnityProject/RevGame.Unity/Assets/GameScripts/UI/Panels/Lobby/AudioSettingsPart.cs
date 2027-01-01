@@ -200,17 +200,18 @@ namespace RevGame.UI
         /// <summary>每次展开都读取最新设置，再用同一条时间线处理通用页、窗口行和遮罩。</summary>
         protected override void OnPartOpen()
         {
-            if (_downloadPage != null)
+            // 保留的实例只带回控件，重新读取当前值。切回通用页时不播放旧页的二次动画。
+            _rendered = null;
+            if (_retained)
             {
-                BindUpdates();
-                GameDownloads.Changed += RefreshDownloads;
+                _retained = false;
+                transform.SetAsLastSibling();
                 SelectPage(false);
             }
             _visual.Changed += DrawVisualState;
             _closing = false;
             _input.interactable = true;
             _tglCampaignStoryReplay.SetIsOnWithoutNotify(RevServices.GetRequired<StoryProgress>().ReplayCampaignChapters);
-            _rendered = null;
             _model = RevServices.GetRequired<GameAudioSettings>().Model;
             _subscription = _model.Subscribe(RenderSettings);
             if (_sldSfx != null)
@@ -320,12 +321,29 @@ namespace RevGame.UI
             FrontMotion.Close(transform, "dialog", FinishClose);
         }
 
-        /// <summary>收起结束后解除遮罩并归还本实例；宿主仍处于原来的页面。</summary>
+        /// <summary>只保留同一大厅或选关生命周期里的轻量设置页。进入资源页后仍按原路径销毁异步会话。</summary>
+        private bool _retained;
+
+        /// <summary>宿主退场时连同休眠的 Part 归还资源，避免下次打开宿主时被框架自动打开。</summary>
+        internal static void ReleaseRetained(RevUIPanel host)
+        {
+            AudioSettingsPart part = host.GetComponentInChildren<AudioSettingsPart>(true);
+            if (part != null && part._retained && !part.IsOpened && part.HostPanel == host)
+            {
+                part._retained = false;
+                // Destroy 延迟到帧末，先摘下已失活的旧对象，防止同帧重新打开宿主时误命中。
+                part.transform.SetParent(null, false);
+                part.ClosePart();
+            }
+        }
+
+        /// <summary>只缓存无下载与版本会话的实例。ClosePart(false) 仍会执行完整解绑、偏好保存与停表。</summary>
         private void FinishClose()
         {
             if (_closing && IsOpened)
             {
-                ClosePart();
+                _retained = _updatePage == null && (HostPanel is HomePanel || HostPanel is LevelSelectPanel);
+                ClosePart(destroy: !_retained);
             }
         }
 

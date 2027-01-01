@@ -52,6 +52,7 @@ namespace RevGame.Bootstrap
                 return;
             }
             _instance = this;
+            Application.lowMemory += RevGame.UI.FrontMotionMesh.Clear;
             DontDestroyOnLoad(gameObject);
             _restoreBeforeLoading = NativePlayer && GameUpdates.RequiresLocalRestore;
             if (_restoreBeforeLoading)
@@ -384,6 +385,8 @@ namespace RevGame.Bootstrap
                 return;
             }
             _released = true;
+            Application.lowMemory -= RevGame.UI.FrontMotionMesh.Clear;
+            RevGame.UI.FrontMotionMesh.Clear();
             _bootLifetime.Cancel();
             View.GameSpriteAtlasService.StopStartupListener();
             if (!_ownsServices)

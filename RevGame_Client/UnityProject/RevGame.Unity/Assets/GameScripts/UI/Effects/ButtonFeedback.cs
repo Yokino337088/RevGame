@@ -77,16 +77,26 @@ namespace RevGame.UI
             {
                 return;
             }
-            foreach (Button button in root.GetComponentsInChildren<Button>(true))
+            // 预制体的折叠页也要接管，但不为每次开关、搜索或切页分配临时按钮数组。
+            using (UnityEngine.Pool.ListPool<Button>.Get(out var buttons))
             {
-                AttachFront(button);
+                root.GetComponentsInChildren(true, buttons);
+                foreach (Button button in buttons)
+                {
+                    AttachFront(button);
+                }
             }
         }
 
         /// <summary>动态行可在创建时单独调用，已有反馈只升级一次。</summary>
         internal static void AttachFront(Button button)
         {
-            if (button != null && button.targetGraphic != null && button.targetGraphic.transform.IsChildOf(button.transform))
+            if (button == null || (button.TryGetComponent<ButtonFeedback>(out var installed) && installed._front))
+            {
+                return;
+            }
+            Graphic target = button.targetGraphic;
+            if (target != null && target.transform.IsChildOf(button.transform))
             {
                 Install(button, true);
             }
@@ -397,8 +407,7 @@ namespace RevGame.UI
             }
             else
             {
-                float curve = FrontMotion.Spring(t);
-                float carry = FrontMotion.Spring(t, 1f) - curve;
+                FrontMotion.SpringPair(t, out float curve, out float carry);
                 next = Vector3.LerpUnclamped(_start, _end, curve) + _tangent * carry;
                 next.z = Mathf.Lerp(_start.z, _end.z, smooth);
             }
