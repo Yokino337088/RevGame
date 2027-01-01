@@ -76,15 +76,158 @@ namespace RevGame.UI
         /// <summary>随宿主关闭立即归还设置预制体资源。重开宿主只显示它自己的页面。</summary>
         protected override bool ReleaseOnHostClose => true;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>实例首次激活时记录时间，前一段包含异步等候及克隆，不能视为纯磁盘耗时。</summary>
+        private void Awake()
+        {
+            FrontFrameTrace.Mark("awake");
+        }
+#endif
+
         /// <summary>设置卡和章节选项进入安全区，最上层透明输入面继续覆盖屏幕。</summary>
         protected override void OnBindView()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Settings.Bind");
+#endif
+            FrontFrameTrace.Mark("bind");
             // 先配置原有安全区与输入遮罩，动态控件装配完成后再统一绑定反馈。
             GameMobileLayout.StretchToParent((RectTransform)transform);
             transform.SetAsLastSibling();
             GameMobileLayout.EnableSafePanel(transform);
             GameMobileLayout.EnableRootCanvasInput(transform.Find("veil")?.GetComponent<Image>());
             _input = GetComponent<CanvasGroup>();
+            _preparing = RevServices.GetRequired<RevGame.Flow.GameFlow>().IsPreparingSettings(HostPanel);
+            if (!_preparing)
+            {
+                EnsureGeneralPage();
+            }
+        }
+
+        /// <summary>独立的装配阶段。每个阶段的节点和监听只创建一次，提前点击能接手未完成的阶段。</summary>
+        private enum AssemblyStep { Controls, Header, Audio, Ready }
+        /// <summary>下一步要构造的通用页内容。</summary>
+        private AssemblyStep _nextStep;
+        /// <summary>仅在预备的首次开关内生效，跳过真实订阅、动画及写盘。</summary>
+        private bool _preparing;
+
+        /// <summary>预备回调不对外发布。框架的同一 Part 在本帧绘制之前已失活，玩家看不到也点不到。</summary>
+        internal void FinishPreparation()
+        {
+            if (!_preparing || !IsOpened)
+            {
+                return;
+            }
+            _retained = true;
+            ClosePart(false);
+            _preparing = false;
+            AssembleHiddenAsync().Forget();
+        }
+
+        /// <summary>各步只写隐藏控件。失去宿主或玩家已接手时立即结束，不跨帧持有画布或资源句柄。</summary>
+        private async RevTask AssembleHiddenAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    await RevTask.Yield();
+                    if (this == null || !_retained || IsOpened || HostPanel == null || !HostPanel.IsOpened)
+                    {
+                        return;
+                    }
+                    FrontFrameTrace.BeginPreparation();
+                    if (_nextStep != AssemblyStep.Ready)
+                    {
+                        AssembleNext();
+                        FrontFrameTrace.EndPreparation("general");
+                    }
+                    else if (_visualStep != VisualStep.Ready)
+                    {
+                        AssembleVisualStep();
+                        FrontFrameTrace.EndPreparation("visual");
+                    }
+                    else
+                    {
+                        ButtonFeedback.AttachTree(transform);
+                        FrontFrameTrace.EndPreparation("feedback");
+                        break;
+                    }
+                }
+                // 把首次 AddComponent 分摊在不可见的帧中。这里只准备网格修改器，不借网格、不打开播放器。
+                using (UnityEngine.Pool.ListPool<Graphic>.Get(out var graphics))
+                {
+                    GetComponentsInChildren(true, graphics);
+                    const int Batch = 12;
+                    for (int first = 0; first < graphics.Count; first += Batch)
+                    {
+                        await RevTask.Yield();
+                        if (this == null || !_retained || IsOpened || HostPanel == null || !HostPanel.IsOpened)
+                        {
+                            return;
+                        }
+                        FrontFrameTrace.BeginPreparation();
+                        int end = Mathf.Min(first + Batch, graphics.Count);
+                        for (int i = first; i < end; ++i)
+                        {
+                            Graphic target = graphics[i];
+                            if (target != null && target.enabled && !target.TryGetComponent<FrontMotionInk>(out _))
+                            {
+                                target.gameObject.AddComponent<FrontMotionInk>();
+                            }
+                        }
+                        FrontFrameTrace.EndPreparation(end == graphics.Count ? "ready" : "ink");
+                    }
+                }
+            }
+            catch (System.Exception error)
+            {
+                // 不把装了一半的控件交给前台。释放自己，下次由正式入口按需创建。
+                if (this != null && _retained && !IsOpened)
+                {
+                    ReleaseRetained(HostPanel);
+                }
+                RevLog.Warn("已放弃设置预备实例 " + error.Message, "RevGame");
+            }
+        }
+
+        /// <summary>没有空闲帧或提前点击时，只补齐仍未完成的通用页，画面和下载页不阻塞本次操作。</summary>
+        private void EnsureGeneralPage()
+        {
+            while (_nextStep != AssemblyStep.Ready)
+            {
+                AssembleNext();
+            }
+        }
+
+        /// <summary>正常创建和后台装配共用一套顺序。只有整步成功后才推进。</summary>
+        private void AssembleNext()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Settings.Assemble");
+#endif
+            switch (_nextStep)
+            {
+                case AssemblyStep.Controls:
+                    BindGeneralControls();
+                    _nextStep = AssemblyStep.Header;
+                    break;
+                case AssemblyStep.Header:
+                    FrontFrameTrace.Mark("pages");
+                    BuildSettingsHeader(GameDisplaySettings.Visuals, _tglVerticalSync != null, GameDisplaySettings.Available);
+                    _nextStep = AssemblyStep.Audio;
+                    break;
+                case AssemblyStep.Audio:
+                    FinishSettingsPages(GameDisplaySettings.Available);
+                    _nextStep = AssemblyStep.Ready;
+                    FrontFrameTrace.Mark("bound");
+                    break;
+            }
+        }
+
+        /// <summary>挂载原来的窗口、章节与音量控件。实际显示时再订阅实时数值。</summary>
+        private void BindGeneralControls()
+        {
             _displayModes.SetActive(GameDisplaySettings.Available);
             BindCampaignStoryReplay();
             if (RevServices.GetRequired<GameDisplaySettings>().VerticalSyncAvailable)
@@ -97,7 +240,6 @@ namespace RevGame.UI
             {
                 BindSfxPreview();
             }
-            BuildSettingsPages(GameDisplaySettings.Visuals, _tglVerticalSync != null, GameDisplaySettings.Available);
         }
 
         /// <summary>用正式布局创建远征选项，再把本面板的保存回调接到复选框。</summary>
@@ -200,6 +342,15 @@ namespace RevGame.UI
         /// <summary>每次展开都读取最新设置，再用同一条时间线处理通用页、窗口行和遮罩。</summary>
         protected override void OnPartOpen()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Settings.Open");
+#endif
+            if (_preparing)
+            {
+                return;
+            }
+            FrontFrameTrace.Mark("open");
+            EnsureGeneralPage();
             // 保留的实例只带回控件，重新读取当前值。切回通用页时不播放旧页的二次动画。
             _rendered = null;
             if (_retained)
@@ -222,6 +373,7 @@ namespace RevGame.UI
 
             RevEvent.AddEventListener(GameDisplaySettings.ChangedEvent, RefreshDisplay, owner: this);
             RefreshDisplay();
+            FrontFrameTrace.Mark("motion");
             FrontMotion.Open(transform, "dialog", null);
         }
 
@@ -327,6 +479,10 @@ namespace RevGame.UI
         /// <summary>宿主退场时连同休眠的 Part 归还资源，避免下次打开宿主时被框架自动打开。</summary>
         internal static void ReleaseRetained(RevUIPanel host)
         {
+            if (host == null)
+            {
+                return;
+            }
             AudioSettingsPart part = host.GetComponentInChildren<AudioSettingsPart>(true);
             if (part != null && part._retained && !part.IsOpened && part.HostPanel == host)
             {
@@ -396,6 +552,14 @@ namespace RevGame.UI
         /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Settings.Close");
+#endif
+            if (_preparing)
+            {
+                return;
+            }
+            FrontFrameTrace.Mark("close");
             FrontMotion.Reset(transform);
             DetachDownloads();
             if (_visual != null)

@@ -36,6 +36,21 @@ namespace RevGame.UI
             /// <summary>满幅底图与遮罩不移动。</summary>
             internal bool Fixed;
 
+            /// <summary>本次渲染前统一换算的世界中心。首帧或真实布局变化仍使用最新矩形。</summary>
+            internal Vector3 WorldCenter;
+            /// <summary>本次渲染前的位移方向，按原父级缩放和旋转。</summary>
+            internal Vector3 WorldOffset;
+
+            /// <summary>同层按钮、图标和文字只计算一次父坐标，下一次提交若布局变化则重新计算。</summary>
+            internal void Project()
+            {
+                if (!Fixed && Pivot != null)
+                {
+                    WorldCenter = Pivot.TransformPoint(Pivot.rect.center);
+                    WorldOffset = Pivot.TransformVector(Offset);
+                }
+            }
+
             /// <summary>保留换向位置和速度，首轮按实际层次错峰。</summary>
             internal void Begin(float duration, bool reverse, float stagger, int order)
             {
@@ -283,7 +298,14 @@ namespace RevGame.UI
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Motion.Submit");
+#endif
             _pending = false;
+            foreach (Layer layer in _layers)
+            {
+                layer.Project();
+            }
             foreach (FrontMotionInk ink in _inks)
             {
                 if (ink != null)

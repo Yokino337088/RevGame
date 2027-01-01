@@ -12,7 +12,7 @@ namespace RevGame.UI
     /// <summary>普通浏览器的大厅入口资源准备。由首页打开时登记，租约归本次大厅域。</summary>
     public sealed partial class HomePanel
     {
-        /// <summary>设置 Part 预热后准备的两个独立入口，按对战、无尽的成本顺序执行。</summary>
+        /// <summary>普通浏览器的两个独立入口，按对战、无尽的成本顺序执行。</summary>
         private static readonly Type[] BrowserEntryPanels =
         {
             typeof(PvpEntryPanel),
@@ -42,7 +42,7 @@ namespace RevGame.UI
 #endif
         }
 
-        /// <summary>等大厅揭幕并开始可交互后，先预热设置 Part，再准备独立入口。退域后取消后续请求。</summary>
+        /// <summary>等大厅揭幕并开始可交互后，准备独立入口。退域后取消后续请求。</summary>
         private async RevTask WarmBrowserEntriesAsync(RevScopeHandle domain, GameFlow flow)
         {
             // OnOpen 发生在开场动画内。每次稍晚检查，给首帧、加载遮罩和玩家操作先让路。
@@ -61,11 +61,7 @@ namespace RevGame.UI
             }
             while (!CanWarmBrowserEntry(domain, flow));
 
-            // 设置 Part 与前台创建共用原资源键，场景域结束时归还浏览器预热租约。
-            RevUIPartMeta settings = RevUIPartMeta.Resolve(typeof(AudioSettingsPart));
-            await HoldBrowserEntryAsync(domain, settings.Root, settings.Name, typeof(GameObject), RevResGroup.UI);
-            await RevTask.Yield();
-
+            // 公共设置页已由 GamePresentation 与大厅并行准备，浏览器只需处理自己的独立入口。
             // 面板资源路径仍取各自元数据，与前台打开复用同一个缓存。
             foreach (Type panel in BrowserEntryPanels)
             {

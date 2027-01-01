@@ -99,7 +99,7 @@ namespace RevGame.UI
         private void BuildDownloads()
         {
             _downloadTab = Pick(_card, "tabDownloads", "资源与更新", 201, 326, 174, 68, () => SelectPage(false, true));
-            _downloadTab.GetComponentInChildren<Text>().fontSize = 25;
+            _downloadTab.GetComponentInChildren<Text>(true).fontSize = 25;
             _downloadPage = Node(_card, "downloads", 0, 0, 1100, 800);
             _downloadPage.gameObject.SetActive(false);
         }

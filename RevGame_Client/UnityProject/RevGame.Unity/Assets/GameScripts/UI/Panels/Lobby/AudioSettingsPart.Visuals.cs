@@ -44,7 +44,7 @@ namespace RevGame.UI
         private bool _hasDisplay;
 
         /// <summary>只在创建面板时搭建分页；不替换现有绑定，关闭时随原预制体释放。</summary>
-        private void BuildSettingsPages(RevVisualSettings visual, bool sync, bool windowModes)
+        private void BuildSettingsHeader(RevVisualSettings visual, bool sync, bool windowModes)
         {
             _visual = visual;
             _hasDisplay = sync || windowModes;
@@ -79,34 +79,71 @@ namespace RevGame.UI
             if (lite)
             {
                 title.fontSize = 40;
-                _choices[0].GetComponentInChildren<Text>().fontSize = 25;
-                _choices[1].GetComponentInChildren<Text>().fontSize = 25;
+                _choices[0].GetComponentInChildren<Text>(true).fontSize = 25;
+                _choices[1].GetComponentInChildren<Text>(true).fontSize = 25;
                 BuildDownloads();
             }
             Draw(_card, Ink.Rule, 0, 267, 1042, 16);
+            _showSync = sync;
+        }
+
+        /// <summary>标题和页签装配后单独安放音量控件与空白画面页，布局顺序保持不变。</summary>
+        private void FinishSettingsPages(bool windowModes)
+        {
             LayoutAudio(windowModes);
             Draw(_card, Ink.Rule, 0, -301, 1036, 18);
 
             _visualPage = Node(_card, "visualPage", 0, 0, 1100, 800);
             _visualPage.gameObject.SetActive(false);
-            _showSync = sync;
             SelectPage(false);
         }
 
         /// <summary>沿用创建时的平台许可。正式窗口与编辑器原画预览共用同一份布局。</summary>
         private bool _showSync;
 
-        /// <summary>只在用户选中画面页时创建档位和开关。随后切页只需激活已有控件。</summary>
-        private void BuildVisualContent(bool sync)
+        /// <summary>隐藏的画面页按行组装，切页时从已完成的行继续，不重建现有按钮。</summary>
+        private enum VisualStep { Quality, Effects, Upper, Lower, Footer, Ready }
+        /// <summary>本实例下一组待装配的画面选项。</summary>
+        private VisualStep _visualStep;
+
+        /// <summary>只创建固定控件。保持原顺序，推荐档位、选中态及设备保护在展示时刷新。</summary>
+        private void AssembleVisualStep()
         {
-            _recommend = Label(_visualPage, "", -325, 214, 370, 48, 26, JadeInk, TextAnchor.MiddleLeft);
-            _effective = Label(_visualPage, "", 179, 214, 655, 48, 26, DarkInk, TextAnchor.MiddleRight);
-            AddLevelRow(false, 130);
-            AddLevelRow(true, 36);
-            AddSwitch(0, -267, -72, Ink.Mountain);
-            AddSwitch(1, 267, -72, Ink.Number);
-            AddSwitch(2, -267, -164, Ink.Shake);
-            AddSwitch(3, 267, -164, Ink.Star);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Settings.VisualRow");
+#endif
+            switch (_visualStep)
+            {
+                case VisualStep.Quality:
+                    _recommend = Label(_visualPage, "", -325, 214, 370, 48, 26, JadeInk, TextAnchor.MiddleLeft);
+                    _effective = Label(_visualPage, "", 179, 214, 655, 48, 26, DarkInk, TextAnchor.MiddleRight);
+                    AddLevelRow(false, 130);
+                    _visualStep = VisualStep.Effects;
+                    break;
+                case VisualStep.Effects:
+                    AddLevelRow(true, 36);
+                    _visualStep = VisualStep.Upper;
+                    break;
+                case VisualStep.Upper:
+                    AddSwitch(0, -267, -72, Ink.Mountain);
+                    AddSwitch(1, 267, -72, Ink.Number);
+                    _visualStep = VisualStep.Lower;
+                    break;
+                case VisualStep.Lower:
+                    AddSwitch(2, -267, -164, Ink.Shake);
+                    AddSwitch(3, 267, -164, Ink.Star);
+                    _visualStep = VisualStep.Footer;
+                    break;
+                case VisualStep.Footer:
+                    FinishVisualPage(_showSync);
+                    _visualStep = VisualStep.Ready;
+                    break;
+            }
+        }
+
+        /// <summary>平台相关的同步行、帧率说明和重置入口保持原来的位置。</summary>
+        private void FinishVisualPage(bool sync)
+        {
             if (sync)
             {
                 AddSwitch(4, -267, -256, Ink.Sync);
@@ -382,9 +419,13 @@ namespace RevGame.UI
         /// <summary>页签只更换内容，原面板遮罩和关闭动画持续有效。</summary>
         private void SelectPage(bool visual, bool downloads = false)
         {
-            if (visual && _recommend == null)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Settings.Page");
+#endif
+            FrontFrameTrace.Mark("page");
+            while (visual && _visualStep != VisualStep.Ready)
             {
-                BuildVisualContent(_showSync);
+                AssembleVisualStep();
             }
             if (downloads && _downloadPage != null && _updatePage == null)
             {
@@ -430,6 +471,7 @@ namespace RevGame.UI
                     RevealSettings(_displayModes.transform, "tabs");
                 }
             }
+            FrontFrameTrace.Mark("selected");
         }
 
         /// <summary>设备保护只更新当前值，不移动玩家选择的高亮。</summary>
@@ -568,7 +610,8 @@ namespace RevGame.UI
                 }
                 _volumeText.text = "60%";
                 BindSfxPreview();
-                BuildSettingsPages(visual, sync, windowModes);
+                BuildSettingsHeader(visual, sync, windowModes);
+                FinishSettingsPages(windowModes);
             }
             SelectPage(showVisual);
         }

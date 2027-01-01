@@ -144,11 +144,15 @@ namespace RevGame.UI
         /// <summary>为原有根复用播放器。只在进场发现按钮，停用、无图形和全局关动画均同步收尾。</summary>
         private static void Play(Transform root, string kind, bool open, bool panel, Action done)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Motion.Play");
+#endif
             if (root == null || !root.gameObject.activeInHierarchy)
             {
                 done?.Invoke();
                 return;
             }
+            FrontFrameTrace.Mark("attach");
             if (open)
             {
                 ButtonFeedback.AttachTree(root);
@@ -163,7 +167,9 @@ namespace RevGame.UI
             {
                 player = root.gameObject.AddComponent<FrontMotionPlayer>();
             }
+            FrontFrameTrace.Mark("collect");
             player.Play(kind, open, panel, done);
+            FrontFrameTrace.Mark("started");
         }
     }
 }

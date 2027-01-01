@@ -103,20 +103,20 @@ namespace RevGame.UI
             _alpha = -1f;
             _offset = Vector3.zero;
             _scale = -1f;
-            UIVertex vertex = default;
-            for (int i = 0; i < _count; i++)
-            {
-                vertices.PopulateUIVertex(ref vertex, i);
-                Vector3 point = vertex.position;
-                _source[i] = new Vector4(point.x, point.y, point.z, vertex.color.a);
-                _colors[i] = vertex.color;
-            }
+        }
+
+        /// <summary>沿用首次投影已读到的原始顶点，不额外遍历文字、九宫格和描边。</summary>
+        internal void Remember(int index, in UIVertex vertex)
+        {
+            Vector3 point = vertex.position;
+            _source[index] = new Vector4(point.x, point.y, point.z, vertex.color.a);
+            _colors[index] = vertex.color;
         }
 
         /// <summary>沿用独立顶点流，静止的通道不重复写。只向本图形原有的 CanvasRenderer 提交。</summary>
         internal void Submit(CanvasRenderer renderer, float scale, Vector3 offset, float alpha)
         {
-            bool positions = _scale != scale || _offset != offset;
+            bool positions = _scale != scale || !_offset.Equals(offset);
             bool colors = _alpha != alpha;
             if (!positions && !colors)
             {

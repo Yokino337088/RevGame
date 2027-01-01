@@ -354,12 +354,16 @@ namespace RevGame.View
         private RevResLease _homeAsset;
         /// <summary>首次实际打开选关后才持有，未浏览过的玩家不额外占用。</summary>
         private RevResLease _levelsAsset;
+        /// <summary>大厅和选关共用的核心设置预制体。仅当前场景保留引用，不跨场景持有 UI 或业务会话。</summary>
+        private RevResLease _settingsAsset;
+        /// <summary>最后一次请求准备的宿主，内存告急时只释放其休眠实例。</summary>
+        private RevUIPanel _settingsHost;
         /// <summary>首次进入、内存压力或重绑时回到完整图集路径。</summary>
         private int _menuBinding = -1;
         /// <summary>低内存后本场景停止额外保留，避免回收和立刻重新申请。</summary>
         private bool _trimmed;
 
-        /// <summary>撤销场景额外的两份引用。面板自身仍持有的资源不会被提前回收。</summary>
+        /// <summary>撤销场景额外的菜单和设置引用。已打开的面板仍持有自己的资源。</summary>
         private void TrimMenuAssets()
         {
             _trimmed = true;
@@ -368,6 +372,58 @@ namespace RevGame.View
             _homeAsset = null;
             _levelsAsset?.Dispose();
             _levelsAsset = null;
+            _settingsAsset?.Dispose();
+            _settingsAsset = null;
+            if (_settingsHost != null)
+            {
+                AudioSettingsPart.ReleaseRetained(_settingsHost);
+            }
+            _settingsHost = null;
+        }
+
+        /// <summary>与大厅自身的装配和入场并行读取已有核心资源。预取失败不阻塞菜单，点击时仍走原创建入口。</summary>
+        private void PrefetchSettings()
+        {
+            if (lobbyScene == null || _trimmed || (_settingsAsset != null &&
+                (_settingsAsset.IsReady || _settingsAsset.Handle?.IsLoading == true)))
+            {
+                return;
+            }
+            _settingsAsset?.Dispose();
+            _settingsAsset = null;
+            try
+            {
+                RevUIPartMeta meta = RevUIPartMeta.Resolve(typeof(AudioSettingsPart));
+                _settingsAsset = RevResManager.LoadOwnedAsync(meta.Root, meta.Name, typeof(GameObject),
+                    nameof(GamePresentation), group: RevResGroup.UI);
+            }
+            catch (Exception error)
+            {
+                RevLog.Warn("设置预取已跳过 " + error.Message, "RevGame");
+            }
+        }
+
+        /// <summary>等待菜单交付和预制体就绪后再借宿主。业务遮挡、切页、内存压力或抢先点击都会取消预备。</summary>
+        private async RevTask PrepareSettingsAsync(GameScreen screen, int version)
+        {
+            // 让出宿主动画收尾帧，绝不把可选工作算作菜单就绪条件。
+            do
+            {
+                await RevTask.Yield();
+                if (_released || _trimmed || version != _screenVersion || _settingsAsset == null)
+                {
+                    return;
+                }
+            }
+            while (_settingsAsset.Handle?.IsLoading == true);
+            if (!_settingsAsset.IsReady)
+            {
+                _settingsAsset.Dispose();
+                _settingsAsset = null;
+                return;
+            }
+            _settingsHost = screen == GameScreen.Home ? (RevUIPanel)RevUI.Get<HomePanel>() : RevUI.Get<LevelSelectPanel>();
+            RevServices.Get<GameFlow>()?.PrepareAudioSettings(_settingsHost);
         }
 
         /// <summary>在成功交付后捕获当前实际使用的资源。缓存换代时只归还自己的旧句柄。</summary>
@@ -414,6 +470,7 @@ namespace RevGame.View
                 {
                     return;
                 }
+                PrefetchSettings();
                 if (lobbyScene != null)
                 {
                     await lobbyScene.PrepareAsync();
@@ -448,6 +505,10 @@ namespace RevGame.View
                     _menuBinding = GameSpriteAtlasService.BindingVersion;
                 }
                 _readyScreen = screen;
+                if (_settingsAsset != null && !_trimmed)
+                {
+                    PrepareSettingsAsync(screen, version).Forget();
+                }
             }
             catch (Exception error)
             {

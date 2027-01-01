@@ -19,6 +19,48 @@ namespace RevGame.Flow
         /// <summary>设置打开、收起或加载期间禁止新的场景和战斗操作。</summary>
         public bool IsAudioSettingsVisible => _audioSettingsOpening || (_audioSettingsPart != null && _audioSettingsPart.IsOpened);
 
+        /// <summary>准备请求与玩家请求共用 RevUI 的在途合并，同一时刻仅记录本代菜单宿主。</summary>
+        private RevUIPanel _preparingSettings;
+
+        /// <summary>前台点击优先。同一资源在途时由原请求直接打开，不在两次回调之间隐藏实例。</summary>
+        internal bool IsPreparingSettings(RevUIPanel host)
+        {
+            return !_audioSettingsOpening && host != null && _preparingSettings == host;
+        }
+
+        /// <summary>只给已就绪的大厅或选关准备一个未显示的 Part。不会设置遮挡或打开玩法下载。</summary>
+        internal void PrepareAudioSettings(RevUIPanel host)
+        {
+            if (_disposed || IsAudioSettingsVisible || host == null || !host.IsOpened ||
+                (host.IsCovered && !IsTransitioning) || (Screen != GameScreen.Home && Screen != GameScreen.LevelSelect) ||
+                host != GetAudioSettingsHost() || host.GetComponentInChildren<AudioSettingsPart>(true) != null)
+            {
+                return;
+            }
+            _preparingSettings = host;
+            try
+            {
+                FrontFrameTrace.BeginPreparation(true);
+                RevUIPart.Create<AudioSettingsPart>(host, part =>
+                {
+                    if (ReferenceEquals(_preparingSettings, host))
+                    {
+                        _preparingSettings = null;
+                    }
+                    if (part != null)
+                    {
+                        part.FinishPreparation();
+                    }
+                });
+                FrontFrameTrace.EndPreparation("request");
+            }
+            catch (Exception error)
+            {
+                _preparingSettings = null;
+                RevLog.Warn("设置准备已跳过 " + error.Message, "RevGame");
+            }
+        }
+
         /// <summary>首页、选关、战斗和 GM 使用同一入口。由当前可见页面承载设置。</summary>
         public bool OpenAudioSettings()
         {
@@ -36,6 +78,7 @@ namespace RevGame.Flow
             }
 
             _audioSettingsOpening = true;
+            FrontFrameTrace.Mark("request");
             try
             {
                 RevUIPart.Create<AudioSettingsPart>(host, part => FinishOpeningAudioSettings(host, part));
@@ -67,6 +110,7 @@ namespace RevGame.Flow
         /// <summary>只发布仍归当前页面的结果。宿主关闭时框架交付空值，解除流程门禁。</summary>
         private void FinishOpeningAudioSettings(RevUIPanel host, AudioSettingsPart part)
         {
+            FrontFrameTrace.Mark("delivered");
             _audioSettingsOpening = false;
             if (_disposed || host == null || !host.IsOpened || !ReferenceEquals(host, GetAudioSettingsHost()))
             {

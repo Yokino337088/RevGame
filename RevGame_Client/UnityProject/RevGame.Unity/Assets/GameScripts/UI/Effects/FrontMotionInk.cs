@@ -48,7 +48,7 @@ namespace RevGame.UI
             {
                 return;
             }
-            if (_surface != null)
+            if (_surface != null && _layer.Pivot != null)
             {
                 Projection(out float scale, out Vector3 translation);
                 _surface.Submit(graphic.canvasRenderer, scale, translation, _layer.Alpha);
@@ -66,12 +66,21 @@ namespace RevGame.UI
             {
                 return;
             }
-            ReturnMesh();
-            _layer = null;
             if (graphic != null && graphic.isActiveAndEnabled)
             {
-                graphic.SetVerticesDirty();
+                if (_surface != null)
+                {
+                    // CanvasRenderer 像接收 uGUI 共用工作网格一样接收数据副本，随后即可归还缓存。
+                    // 有文字或切片更新排在这一帧时，原有重建仍会照常覆盖这一份静止图。
+                    _surface.Submit(graphic.canvasRenderer, 1f, Vector3.zero, 1f);
+                }
+                else
+                {
+                    graphic.SetVerticesDirty();
+                }
             }
+            ReturnMesh();
+            _layer = null;
             _owner = null;
         }
 
@@ -86,9 +95,11 @@ namespace RevGame.UI
                 return;
             }
             RectTransform pivot = _layer.Pivot;
-            Vector3 local = (Vector3)_layer.Offset * rest + (Vector3)pivot.rect.center * (1f - scale);
-            translation = pivot == transform ? local : transform.InverseTransformPoint(pivot.TransformPoint(pivot.rect.center)) * (1f - scale)
-                + transform.InverseTransformVector(pivot.TransformVector(_layer.Offset)) * rest;
+            Transform node = transform;
+            translation = pivot == node
+                ? (Vector3)_layer.Offset * rest + (Vector3)pivot.rect.center * (1f - scale)
+                : node.InverseTransformPoint(_layer.WorldCenter) * (1f - scale)
+                    + node.InverseTransformVector(_layer.WorldOffset) * rest;
         }
 
         /// <summary>首次绘制和文字、图集、布局、按压等正常刷新时重取源数据。不得跳过排在本效果之后的修改器。</summary>
@@ -113,11 +124,14 @@ namespace RevGame.UI
                 ReturnMesh();
             }
             _fallback = _surface == null;
+            // 首次重建可能发生在布局更新之后，不能沿用提交之前的坐标。
+            _layer.Project();
             Projection(out float scale, out Vector3 translation);
             UIVertex vertex = default;
             for (int index = 0; index < vertices.currentVertCount; index++)
             {
                 vertices.PopulateUIVertex(ref vertex, index);
+                _surface?.Remember(index, in vertex);
                 vertex.position = vertex.position * scale + translation;
                 vertex.color.a = (byte)Mathf.RoundToInt(vertex.color.a * _layer.Alpha);
                 vertices.SetUIVertex(vertex, index);
