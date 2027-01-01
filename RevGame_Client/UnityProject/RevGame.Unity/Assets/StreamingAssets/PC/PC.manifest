@@ -1,5 +1,5 @@
 ManifestFileVersion: 0
-CRC: 1812358514
+CRC: 3728085461
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
@@ -496,4 +496,7 @@ AssetBundleManifest:
       Dependencies: {}
     Info_130:
       Name: ui_book_shared
+      Dependencies: {}
+    Info_131:
+      Name: cottage_lecture
       Dependencies: {}

@@ -12,6 +12,7 @@ using UnityEngine;
 
 namespace RevGame.Editor
 {
+    /// <summary>维护业务资源的分包规则和局部制作入口，将核对过的资源交给框架生成映射与发布包。</summary>
     public static class GameResourceBuild
     {
         /// <summary>按首次使用位置登记可选材质依赖和书页，两本书只共享阅读室和翻页效果。</summary>
@@ -106,9 +107,76 @@ namespace RevGame.Editor
         /// <summary>菜单和对局共用的固定 UV 控件合图，随两个面板进入 ui_pvp。</summary>
         public const string PvpThemeSheet = "Assets/GameRes/UI/Panel/Pvp/PvpTheme.png";
 
+        /// <summary>小屋讲解面板按图名取用的讲稿、场景和讲板，整组只在进入小屋后读取。</summary>
+        private const string LectureFolder = "CottageLecture";
+        /// <summary>独立于大厅小屋入口和既有表情图集，精简版跟随 Cottage 下载。</summary>
+        private const string LectureBundle = "cottage_lecture";
+        /// <summary>编辑器导入和图集排除使用同一目录，避免透明讲板被裁边或旋转。</summary>
+        private const string LectureRoot = "Assets/GameRes/" + LectureFolder;
+
+        /// <summary>局部重做小屋的纹理与分包标记，随后按当前平台验证映射，不重建其他模式的图集。</summary>
+        [RevAutomationAction("game.resources.cottage", Environment = "edit", Keys = new string[0],
+            Description = "配置小屋讲解贴图与分包，核对当前平台依赖并生成映射")]
+        public static object PrepareCottageLecture(RevAutomationRequest request)
+        {
+            GameResourceUsage.ValidateAssetLayout();
+            GameFontSubsetBuild.ValidateAssetBundleFont();
+            int count = ConfigureLectureTextures();
+            SetBundleIfChanged(AssetImporter.GetAtPath(LectureRoot), LectureBundle);
+            AssetDatabase.SaveAssets();
+            string report = ValidateAndGenerate(EditorUserBuildSettings.activeBuildTarget, removeUnusedNames: false);
+            return new RevAutomationActions.RevAutomationText($"小屋讲解 {count} 张图，{report}");
+        }
+
+        /// <summary>保持讲板的原始像素与透明边，只有不含文字的整幅背景使用块压缩。重复制作跳过未改变的图片。</summary>
+        private static int ConfigureLectureTextures()
+        {
+            if (AssetDatabase.LoadAssetAtPath<TextAsset>(LectureRoot + "/Book.json") == null)
+            {
+                throw new InvalidOperationException("小屋讲稿未导入：" + LectureRoot + "/Book.json");
+            }
+            string[] images = AssetDatabase.FindAssets("t:Texture2D", new[] { LectureRoot });
+            foreach (string guid in images)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter
+                    ?? throw new InvalidOperationException("小屋贴图导入失败：" + path);
+                string before = EditorJsonUtility.ToJson(importer);
+                bool background = Path.GetFileNameWithoutExtension(path).StartsWith("Bg", StringComparison.Ordinal);
+                // RawImage 直接使用纹理坐标。保持非二次幂尺寸，避免讲板细字和互动选框错位。
+                importer.textureType = TextureImporterType.Default;
+                importer.spriteImportMode = SpriteImportMode.None;
+                importer.sRGBTexture = true;
+                importer.alphaSource = background ? TextureImporterAlphaSource.None : TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency = !background;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.mipmapEnabled = false;
+                importer.isReadable = false;
+                importer.maxTextureSize = 2048;
+                importer.textureCompression = background ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
+                if (background)
+                {
+                    // 大幅渐变在电脑使用 BC7，安卓保持原生 RGB 压缩，避免额外常驻透明通道。
+                    importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.BC7 });
+                    importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ETC2_RGB4 });
+                }
+                if (EditorJsonUtility.ToJson(importer) != before)
+                {
+                    importer.SaveAndReimport();
+                }
+            }
+            return images.Length;
+        }
+
         /// <summary>全幅 UI、棋子、山水背景和棋盘光照贴图由对应资源包直接收集，保持完整采样坐标。</summary>
         internal static bool IsStandaloneTexture(string path)
         {
+            if (path.StartsWith(LectureRoot + "/", StringComparison.Ordinal))
+            {
+                return true;
+            }
             // 按世界坐标采样的光照图需要完整 UV，不能旋转、裁边或合并到 Sprite 图集。
             if (path.StartsWith("Assets/GameRes/Material/Board/Chapter", StringComparison.Ordinal) &&
                 path.EndsWith("_Frames.png", StringComparison.Ordinal))
@@ -187,8 +255,7 @@ namespace RevGame.Editor
             }
         }
 
-        // Data保持导表工具约定的根目录：它只放生成表；手工美术配置已独立到Config/Art。
-        // 配置由团队入库，下一次新增同类资源会自动继承所在目录的分包，不需要每个文件重新打标。
+        /// <summary>按目录继承的分包标记。Data 仅存导表结果，手工配置归 Config/Art，讲稿和讲板归小屋专属包。</summary>
         private static readonly string[,] Groups =
         {
             { "UI/Panel", "ui_chapters_shared" }, { "UI/Item", "ui_items" },
@@ -208,6 +275,7 @@ namespace RevGame.Editor
             { "Characters/Yaya", "character_yaya" },
             { "Characters/Yaya/Reaction", "yaya_reaction" }, { "Config/Yaya", "config_yaya" },
             { "Lobby", "lobby_cottage" },
+            { LectureFolder, LectureBundle },
             { "Fonts/CJK", "font_cjk" },
             { "Board", "battle_board" }, { "Pieces/Unit", "battle_units" },
             { "Pieces/Boss", "battle_boss" }, { "Config/Art", "config_piece_art" },
@@ -238,6 +306,7 @@ namespace RevGame.Editor
             GameResourceUsage.ValidateAssetLayout();
             // 资源制作约定随正式构建执行，防止旧导入菜单或重建预制体再次带回未压缩背景/旧字体。
             GameResourceCompressionBuild.Configure();
+            ConfigureLectureTextures();
             // 今天新增的数据场装配挂在既有构建总入口，确保菜单/自动化/重新构建都得到相同绑定和导入规则。
             GameBackgroundFieldBuild.Configure();
             GameLobbyArtBuild.Configure();

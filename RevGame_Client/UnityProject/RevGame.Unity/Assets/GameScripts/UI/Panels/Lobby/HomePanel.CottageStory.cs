@@ -81,11 +81,11 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>锁定时入口仍可点击，由大厅展示提示；只有剧情实际打开才清掉红点。</summary>
+        /// <summary>保留原有通关和预览许可，只有新的小屋讲稿首屏实际展示后才清掉红点。</summary>
         private void OpenCottageStory()
         {
             var flow = RevServices.GetRequired<GameFlow>();
-            if (_openingBook || flow.IsGameplayBlocked || flow.Screen != GameScreen.Home)
+            if (_openingBook || IsCovered || flow.IsGameplayBlocked || flow.Screen != GameScreen.Home)
             {
                 return;
             }
@@ -99,14 +99,14 @@ namespace RevGame.UI
             EnterCottageStoryAsync(flow, progress).Forget();
         }
 
-        /// <summary>执行进入小屋剧情，处理本次大厅操作。</summary>
+        /// <summary>小屋沿用独立场景和分包门禁。编辑器预览和隔离测试只保存会话内书签。</summary>
         private static async RevTask EnterCottageStoryAsync(GameFlow flow, YayaMemoryProgress progress)
         {
             RevGalOptions options = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             if (progress.IsCottageStoryPreviewOnly || RevServices.GetRequired<StoryProgress>().IsIsolated)
             {
-                options = GameFlow.CreateGalPreviewOptions(true);
+                options = GameFlow.CreateGalPreviewOptions(false);
             }
 #endif
             if (await flow.OpenGalAsync(GameFlow.CottageStoryPath, options))

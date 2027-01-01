@@ -146,6 +146,7 @@ namespace Revolution
         public const string Config_Boss = "Config/Boss/";
         public const string Config_Story = "Config/Story/";
         public const string Config_Yaya = "Config/Yaya/";
+        public const string CottageLecture = "CottageLecture/";
         public const string Data = "Data/";
         public const string Effects = "Effects/";
         public const string Effects_Combat = "Effects/Combat/";

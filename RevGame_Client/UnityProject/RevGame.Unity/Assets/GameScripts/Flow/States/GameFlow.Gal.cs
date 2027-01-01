@@ -15,21 +15,23 @@ namespace RevGame.Flow
     {
         /// <summary>独立剧情场景只留相机与监听器；剧情面板在场景交割后由 Gal 域装配。</summary>
         public const string GalSceneName = "GalScene";
-        /// <summary>查找小屋剧情路径时使用的固定键值。</summary>
-        internal const string CottageStoryPath = "Gal/Stories/yaya_days_together";
+        /// <summary>小屋入口只读取独立讲稿。旧路径保留给已登记的预览命令，不再加载旧续篇。</summary>
+        internal const string CottageStoryPath = CottageReader.ContentRoot + "/Book";
+        /// <summary>独立场景下的小屋阅读会话，随切场或取消请求一起关闭。</summary>
+        private CottageReader _cottage;
         /// <summary>请求贯穿切场景与首屏交付。取消后先还清资源，再返回大厅并解开过场锁。</summary>
         private RevCancellationTokenSource _galOpening;
         /// <summary>面板持有会话。流程只记归属，玩家自行关闭后剧情快照可立即回收。</summary>
         private WeakReference<RevGalSession> _galSession;
 
-        /// <summary>从开始加载起占用同一套玩法门禁。玩家关闭面板后会话释放，门禁自动恢复。</summary>
-        public bool IsGalPlaying => _galOpening != null || GetOwnedGalPanel() != null;
+        /// <summary>加载、阅读和普通 Gal 面板共用独立场景门禁，直到实际退出。</summary>
+        public bool IsGalPlaying => _galOpening != null || _cottage != null || GetOwnedGalPanel() != null;
 
         /// <summary>判断当前条件是否允许打开互动剧情。</summary>
         private bool CanOpenGal => !_disposed && (Screen == GameScreen.Home || Screen == GameScreen.LevelSelect)
             && !IsTutorialActive && !IsGameplayBlocked && !RevUI.IsOpen<RevGalPanel>();
 
-        /// <summary>从大厅或选关页进入独立场景；首屏媒体就绪且遮挡关闭后才返回 true。</summary>
+        /// <summary>从大厅或选关页进入独立场景。小屋读本与其他 Gal 剧情共用切场、取消和错误恢复，首屏揭幕后才算成功。</summary>
         public async RevTask<bool> OpenGalAsync(string storyPath, RevGalOptions options = null, string slot = null)
         {
             if (!CanOpenGal)
@@ -38,7 +40,8 @@ namespace RevGame.Flow
                 return false;
             }
             // 小屋独立下载必须在切场和预读剧情之前完成。
-            if (storyPath == CottageStoryPath && (!await RevGame.UI.GameDownloads.RequireAsync("Cottage") || !CanOpenGal))
+            bool cottage = storyPath == CottageStoryPath || storyPath == "Gal/Stories/yaya_days_together";
+            if (cottage && (!await RevGame.UI.GameDownloads.RequireAsync("Cottage") || !CanOpenGal))
             {
                 LastError = "小屋剧情尚未准备好";
                 return false;
@@ -74,41 +77,38 @@ namespace RevGame.Flow
                 CheckDevelopmentFailure("after-scene");
 #endif
                 Report(0.72f, "正在准备剧情画面…");
-                using var planScope = RevResManager.OpenScope();
-                RevGalDefinition portraitPlan = null;
-                if (string.Equals(storyPath, CottageStoryPath, StringComparison.Ordinal))
+                GalStoryPlayback playback = null;
+                if (cottage)
                 {
-                    // 预读与框架会话共用同一份 SO 请求。计划只看相邻对白，存档和实际推进仍由 Gal 会话决定。
-                    // 本次读剧情只为预生成显示计划，临时资源由 using 作用域立即归还。
-                    var storyHandle = RevResManager.LoadAsync("Gal/Stories", "yaya_days_together", typeof(RevGalStory), null, RevResGroup.UI, lifetime: RevResLifetime.Manual);
-                    planScope.Track(storyHandle);
-                    while (storyHandle.IsLoading)
-                    {
-                        await RevTask.Yield();
-                        ThrowIfDisposed();
-                        request.Token.ThrowIfCancelled();
-                    }
-                    portraitPlan = storyHandle.Get<RevGalStory>()?.Definition;
-                }
-                var panel = await RevGal.OpenAsync(storyPath, options, slot, request.Token);
-                _galSession = new WeakReference<RevGalSession>(panel.Data);
-                var playback = GalStoryPlayback.Attach(panel, () =>
-                {
-                    if (GetOwnedGalPanel() == panel)
-                    {
-                        ReturnHome();
-                    }
-                }, portraitPlan);
-                float deadline = Time.realtimeSinceStartup + 20f;
-                while (!playback.StageReady)
-                {
+                    // 下载门禁和场景交割都已完成。先登记所有者再等首屏，途中取消也能回收已借的图集。
+                    _cottage = CottageReader.Create(_loading.transform.parent, this, options?.UseDefaultStorage == false);
+                    await _cottage.PrepareAsync(request.Token);
                     ThrowIfDisposed();
                     request.Token.ThrowIfCancelled();
-                    if (GetOwnedGalPanel() != panel || Time.realtimeSinceStartup >= deadline)
+                }
+                else
+                {
+                    var panel = await RevGal.OpenAsync(storyPath, options, slot, request.Token);
+                    _galSession = new WeakReference<RevGalSession>(panel.Data);
+                    // 迟到的退出通知不得关闭其他故事。
+                    playback = GalStoryPlayback.Attach(panel, () =>
                     {
-                        throw new InvalidOperationException("剧情首屏画面没有完成加载");
+                        if (GetOwnedGalPanel() == panel)
+                        {
+                            ReturnHome();
+                        }
+                    }, null);
+                    float deadline = Time.realtimeSinceStartup + 20f;
+                    while (!playback.StageReady)
+                    {
+                        ThrowIfDisposed();
+                        request.Token.ThrowIfCancelled();
+                        if (GetOwnedGalPanel() != panel || Time.realtimeSinceStartup >= deadline)
+                        {
+                            throw new InvalidOperationException("剧情首屏画面没有完成加载");
+                        }
+                        await RevTask.Yield();
                     }
-                    await RevTask.Yield();
                 }
                 Report(1f, "故事已就绪");
                 await _loading.FadeOutAsync();
@@ -116,7 +116,7 @@ namespace RevGame.Flow
                 request.Token.ThrowIfCancelled();
                 RevUI.Close<LoadingPanel>();
                 _loading = null;
-                playback.BeginVisiblePlayback();
+                playback?.BeginVisiblePlayback();
                 LastError = string.Empty;
                 return true;
             }
@@ -177,9 +177,16 @@ namespace RevGame.Flow
             return Screen == GameScreen.Gal && !IsTransitioning && ReturnHome();
         }
 
-        /// <summary>只关闭本流程拥有的会话。另一个宿主换开的面板及其资源不归这次请求。</summary>
+        /// <summary>只关闭本流程拥有的会话。先摘掉小屋引用，回收期间无法再发出翻页请求。</summary>
         private void CloseOwnedGalPanel()
         {
+            var reader = _cottage;
+            _cottage = null;
+            if (reader != null)
+            {
+                reader.Close();
+                UnityEngine.Object.Destroy(reader.gameObject);
+            }
             var panel = GetOwnedGalPanel();
             _galSession = null;
             if (panel != null)
@@ -222,9 +229,25 @@ namespace RevGame.Flow
             return true;
         }
 
+        /// <summary>阅读、答题与退出都复用正式按钮分派，测试入口不改写玩家的讲稿或旧存档。</summary>
+        internal bool TryCottageAction(string action, string node)
+        {
+            return !IsTransitioning && _cottage != null && _cottage.TryActionForTest(action, node);
+        }
+
+        /// <summary>讲号和页码从一开始，越界或未准备完成时保持原位置。</summary>
+        internal bool TryCottagePage(int lesson, int page)
+        {
+            return !IsTransitioning && _cottage != null && _cottage.TryPageForTest(lesson, page);
+        }
+
         /// <summary>推进当前对白，支持核对节点 ID，防止迟到的测试请求推进下一句。</summary>
         internal bool TryAdvanceGalForTest(string expectedNode)
         {
+            if (_cottage != null)
+            {
+                return TryCottageAction("next", expectedNode);
+            }
             var playback = GetOwnedGalPanel()?.GetComponentInChildren<GalStoryPlayback>(true);
             return !IsTransitioning && playback != null && playback.AdvanceForTest(expectedNode);
         }
@@ -249,13 +272,13 @@ namespace RevGame.Flow
                 _ => new Dictionary<string, object> { ["closed"] = CloseGal() }, owner: this);
         }
 
-        /// <summary>返回场景流程的互动剧情自动化状态结果。</summary>
+        /// <summary>统一返回场景及过场状态。小屋另用真正显示的讲号、页号和互动选择填充当前页。</summary>
         internal Dictionary<string, object> GalAutomationState()
         {
             var panel = GetOwnedGalPanel();
             var playback = panel == null ? null : panel.GetComponentInChildren<GalStoryPlayback>(true);
             var frame = panel?.Data?.Frame;
-            return new Dictionary<string, object>
+            var state = new Dictionary<string, object>
             {
                 ["screen"] = Screen.ToString(),
                 ["scene"] = RevScene.CurrentName,
@@ -282,6 +305,11 @@ namespace RevGame.Flow
                 ["historyOpen"] = panel != null && panel.HistoryOpen,
                 ["error"] = LastError
             };
+            if (_cottage != null)
+            {
+                _cottage.DescribeForTest(state);
+            }
+            return state;
         }
 
         /// <summary>集中保存互动剧情打开参数所需的数据，供场景流程在入口或结果中传递。</summary>

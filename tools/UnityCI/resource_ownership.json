@@ -26,6 +26,7 @@
       "background_temple_shared"
     ],
     "Cottage": [
+      "cottage_lecture",
       "gal_story_yaya_days_together",
       "atlas_cottage",
       "atlas_galcottage",
@@ -168,6 +169,7 @@
       "GameShader/UI/Endless"
     ],
     "Cottage": [
+      "CottageLecture/",
       "Art/Characters/Yaya/Expressions/GalYaya_",
       "Art/Gal/",
       "Art/UI/Gal/",
@@ -221,6 +223,7 @@
       "endless_shaders"
     ],
     "Cottage": [
+      "cottage_lecture",
       "atlas_yayagalshared",
       "atlas_yayagalcottage",
       "gal_ui",
