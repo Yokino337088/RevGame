@@ -120,6 +120,10 @@ namespace RevGame.UI
         public void BeginVisiblePlayback()
         {
             _visible = true;
+            // 遮挡退完才显示对话框，不给全幅背景或打字时钟叠加转场。
+            Transform view = _panel.transform.Find("View");
+            ButtonFeedback.AttachTree(view);
+            FrontMotion.Enter(view.Find("Story/DialogueDock"), "talk");
             _firstSoundPending = _session.Frame.Kind == RevGalNodeKind.Line && _session.Options.CharactersPerSecond > 0;
             _view.enabled = true;
         }

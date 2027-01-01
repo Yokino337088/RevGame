@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using RevGame.Services;
 using Revolution;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Ink = RevGame.UI.SettingsInk.Style;
 
@@ -26,8 +28,12 @@ namespace RevGame.UI
         private readonly List<GameObject> _generalControls = new List<GameObject>();
         /// <summary>两个分页和两行档位按钮，绘制选择高亮。</summary>
         private readonly SettingsInk[] _choices = new SettingsInk[10];
+        /// <summary>质量和特效分别追踪实际选中的底色，不共用运动起点。</summary>
+        private readonly SettingsControlSpring[] _selectedLevel = new SettingsControlSpring[2];
         /// <summary>设置页滑动开关的封闭图形。</summary>
         private readonly SettingsInk[] _switches = new SettingsInk[5];
+        /// <summary>画面页首个快照不播放开关。后续只响应真正改变的选项。</summary>
+        private readonly bool?[] _drawnSwitches = new bool?[5];
         /// <summary>画面页整体显隐，保留按钮监听与布局。</summary>
         private RectTransform _visualPage;
         /// <summary>设备推荐、当前效果、交帧策略和注释。</summary>
@@ -218,13 +224,24 @@ namespace RevGame.UI
             Draw(rect, icon, 53 - width / 2, 0, 44, 44);
             StyleLabel(label, 238 - width / 2, 0, 280, 28, DarkInk, TextAnchor.MiddleLeft);
             float switchX = width / 2 - 84;
-            Draw(rect, Ink.Switch, switchX, 0, 90, 46);
+            var off = Draw(rect, Ink.Switch, switchX, 0, 90, 46);
             var on = Node(rect, "SwitchOn", switchX, 0, 90, 46).gameObject.AddComponent<SettingsInk>();
             on.Configure(Ink.Switch, true);
             toggle.targetGraphic = plate;
             toggle.toggleTransition = Toggle.ToggleTransition.None;
             toggle.graphic = on;
             on.canvasRenderer.SetAlpha(toggle.isOn ? 1 : 0);
+            if (Application.isPlaying)
+            {
+                // 两个图面随同一 Toggle 创建和销毁。快速反向时从原来仍在移动的珠心接手。
+                var offSpring = off.gameObject.AddComponent<SettingsControlSpring>();
+                var onSpring = on.gameObject.AddComponent<SettingsControlSpring>();
+                toggle.onValueChanged.AddListener(selected =>
+                {
+                    var current = selected ? onSpring : offSpring;
+                    current.Roll(selected, selected ? offSpring : onSpring);
+                });
+            }
         }
 
         /// <summary>两路声音沿用原 Slider 的拖动和裁剪，珠子中心与填充边缘共用行程。</summary>
@@ -266,6 +283,10 @@ namespace RevGame.UI
             var handle = Draw(slider.handleRect, Ink.Knob, 0, 0, 46, 46);
             slider.targetGraphic = handle;
             handle.raycastTarget = true;
+            if (Application.isPlaying)
+            {
+                slider.gameObject.AddComponent<SettingsGrip>().Bind(slider, handle, slider == _sldBgm ? (System.Action)StopVolumeTween : null);
+            }
         }
 
         /// <summary>每一行使用独立的取值和持久化回调。</summary>
@@ -277,13 +298,18 @@ namespace RevGame.UI
             for (int i = 0; i < 4; i++)
             {
                 int index = i;
-                _choices[(effects ? 6 : 2) + i] = Pick(_visualPage, (effects ? "effects" : "quality") + i,
+                int slot = (effects ? 6 : 2) + i;
+                _choices[slot] = Pick(_visualPage, (effects ? "effects" : "quality") + i,
                     (effects ? EffectNames : QualityNames)[i], -98 + 171 * i, y + 1, 156, 59, () =>
                     {
                         var choice = _visual.Choice;
                         var level = (RevVisualLevel)index;
                         _visual.Set(new RevVisualOptions(effects ? choice.Quality : level, effects ? level : choice.Effects, choice.Muted));
                     });
+                if (Application.isPlaying)
+                {
+                    _choices[slot].gameObject.AddComponent<SettingsControlSpring>();
+                }
             }
         }
 
@@ -298,6 +324,10 @@ namespace RevGame.UI
             Draw(plate.rectTransform, symbol, -198, 0, 42, 42);
             Label(plate.rectTransform, FeatureNames[index], -37, 0, 230, 60, 29, DarkInk, TextAnchor.MiddleLeft);
             _switches[index] = Draw(plate.rectTransform, Ink.Switch, 167, 0, 90, 46);
+            if (Application.isPlaying)
+            {
+                _switches[index].gameObject.AddComponent<SettingsControlSpring>();
+            }
             button.onClick.AddListener(() =>
             {
                 if (index == 4)
@@ -317,9 +347,33 @@ namespace RevGame.UI
             _visual.Set(default);
         }
 
+        /// <summary>设置回执只在可见状态下触发图内圆珠，不改动原图的位置、布局和点击区域。</summary>
+        private void DrawSwitch(int index, bool selected)
+        {
+            var face = _switches[index];
+            face.Configure(Ink.Switch, selected);
+            if (_drawnSwitches[index].HasValue && _drawnSwitches[index].Value != selected &&
+                face.TryGetComponent<SettingsControlSpring>(out var spring))
+            {
+                spring.Roll(selected, spring);
+            }
+            _drawnSwitches[index] = selected;
+        }
+
+        /// <summary>分页提交后只显露新内容。初次装配、离线预览和关窗中的通知不能再启动局部动效。</summary>
+        private void RevealSettings(Transform section, string kind)
+        {
+            if (section != null && section.gameObject.activeInHierarchy && IsOpened && !_closing && _rendered.HasValue)
+            {
+                FrontMotion.Enter(section, kind);
+            }
+        }
+
         /// <summary>页签只更换内容，原面板遮罩和关闭动画持续有效。</summary>
         private void SelectPage(bool visual, bool downloads = false)
         {
+            bool changed = visual != _visualPage.gameObject.activeSelf ||
+                downloads != (_downloadPage != null && _downloadPage.gameObject.activeSelf);
             if (_downloadPage != null)
             {
                 _downloadPage.gameObject.SetActive(downloads);
@@ -347,6 +401,15 @@ namespace RevGame.UI
             {
                 DrawVisualState(false);
             }
+            if (changed)
+            {
+                // 声音页保留散布在卡片下的原节点。用同一局部时钟覆盖全部行，避免为每个图标分配补间。
+                RevealSettings(downloads ? _downloadPage : visual ? _visualPage : _card, "tabs");
+                if (!visual && !downloads && _hasDisplay)
+                {
+                    RevealSettings(_displayModes.transform, "tabs");
+                }
+            }
         }
 
         /// <summary>设备保护只更新当前值，不移动玩家选择的高亮。</summary>
@@ -364,16 +427,33 @@ namespace RevGame.UI
             {
                 TintChoice(_choices[2 + i], (int)choice.Quality == i);
                 TintChoice(_choices[6 + i], (int)choice.Effects == i);
-                _switches[i].Configure(Ink.Switch, choice.Enabled((RevVisualMute)(1 << i)));
+                DrawSwitch(i, choice.Enabled((RevVisualMute)(1 << i)));
             }
+            FollowLevel(0, _choices[2 + (int)choice.Quality]);
+            FollowLevel(1, _choices[6 + (int)choice.Effects]);
             bool sync = _tglVerticalSync != null && _tglVerticalSync.isOn;
             if (_switches[4] != null)
             {
-                _switches[4].Configure(Ink.Switch, sync);
+                DrawSwitch(4, sync);
             }
             _cadence.text = sync ? "帧率策略    跟随显示器" : "帧率策略    最高可用";
             bool limited = choice.Quality > actual.Quality || choice.Effects > actual.Effects;
             _visualHint.text = limited ? "设备保护中，已保留你的设置" : "画面档位不限制帧率，技能预警始终保留";
+        }
+
+        /// <summary>只响应玩家所选档位改变。重画推荐值和设备临时保护时不重播。</summary>
+        private void FollowLevel(int row, SettingsInk selected)
+        {
+            if (!selected.TryGetComponent<SettingsControlSpring>(out var next))
+            {
+                return;
+            }
+            SettingsControlSpring previous = _selectedLevel[row];
+            if (previous != null && previous != next)
+            {
+                next.SlideFrom(previous);
+            }
+            _selectedLevel[row] = next;
         }
 
         /// <summary>深玉底与米色文字标记当前项，色弱玩家也能识别左侧星形。</summary>
@@ -473,5 +553,224 @@ namespace RevGame.UI
             SelectPage(showVisual);
         }
 #endif
+    }
+
+    /// <summary>只改变设置控件的图面，原 Slider 与 Toggle 继续持有输入、数值和命中区域。</summary>
+    [DisallowMultipleComponent]
+    internal sealed class SettingsControlSpring : BaseMeshEffect
+    {
+        /// <summary>同一图面只持有一段追赶。松手和再次点击都从当前绘制值接续。</summary>
+        private Tween _motion;
+        /// <summary>当前图面相对原图的变化量。滑杆表示比例增量，开关表示相对最终珠心的像素差。</summary>
+        private float _delta;
+        /// <summary>开关选中时使用右半张图中的圆珠，反之取左半张。</summary>
+        private bool _right;
+        /// <summary>开关移动的是图内圆珠，滑杆缩放整个握柄。</summary>
+        private bool _switch;
+        /// <summary>档位底板只沿横向接近新的选中位置，不移动文字和热区。</summary>
+        private bool _choice;
+        /// <summary>三端指针释放后的回稳时间，单位秒。</summary>
+        private static float ReleaseSeconds => FrontMotion.Web ? .188f : FrontMotion.Phone ? .319f : .258f;
+
+        /// <summary>按下只放大珠子。使用用户滑杆当前值，动画不参与数值插值。</summary>
+        internal void Grip(bool pressed)
+        {
+            Animate(_delta, pressed ? .14f : 0f, pressed);
+        }
+
+        /// <summary>连续选档时从上一枚底图当前位置接棒，限制行程以免覆盖相邻按钮文字。</summary>
+        internal void SlideFrom(SettingsControlSpring previous)
+        {
+            _choice = true;
+            float offset = previous.graphic.rectTransform.anchoredPosition.x + previous._delta - graphic.rectTransform.anchoredPosition.x;
+            previous.Restore();
+            float limit = FrontMotion.Web ? 11f : FrontMotion.Phone ? 26f : 19f;
+            Animate(Mathf.Clamp(offset, -limit, limit), 0f, false);
+        }
+
+        /// <summary>把开关切换前还在运动的圆珠位置换算到新图内。每一帧最多改动一个有效图面。</summary>
+        internal void Roll(bool right, SettingsControlSpring previous)
+        {
+            _switch = true;
+            _right = right;
+            float start = previous._delta + (right ? -44f : 44f);
+            if (previous != this)
+            {
+                previous.Restore();
+            }
+            Animate(start, 0f, false);
+        }
+
+        /// <summary>控制图面独占的非缩放时钟。禁用全局动效后直接恢复静止图。</summary>
+        private void Animate(float start, float end, bool pressing)
+        {
+            _motion?.Kill(false);
+            _motion = null;
+            if (!FrontMotion.Enabled || !isActiveAndEnabled)
+            {
+                Apply(0f);
+                return;
+            }
+            Apply(start);
+            _motion = DOVirtual.Float(0f, 1f, pressing ? .08f : ReleaseSeconds, progress =>
+            {
+                // 按下单调收紧，释放时才允许轻微过冲。最终显示使用美术原图。
+                float t = pressing ? Mathf.SmoothStep(0f, 1f, progress) : FrontMotion.Spring(progress);
+                Apply(Mathf.LerpUnclamped(start, end, t));
+            }).SetEase(Ease.Linear).SetUpdate(true).SetRecyclable(false);
+        }
+
+        /// <summary>图面关闭或指针丢失时，恢复静止尺寸而不改变选中状态。</summary>
+        internal void Restore()
+        {
+            _motion?.Kill(false);
+            _motion = null;
+            Apply(0f);
+        }
+
+        /// <summary>仅让正在运动的图面重新生成顶点。</summary>
+        private void Apply(float value)
+        {
+            _delta = value;
+            if (graphic != null)
+            {
+                graphic.SetVerticesDirty();
+            }
+        }
+
+        /// <summary>切到其他页、收起设置和销毁宿主共用此清理路径。</summary>
+        protected override void OnDisable()
+        {
+            Restore();
+            base.OnDisable();
+        }
+
+        /// <summary>只在短暂回弹期重绘。缺少原图时沿用旧包自带的网格，绝不改写控件矩形。</summary>
+        public override void ModifyMesh(VertexHelper mesh)
+        {
+            if (!IsActive() || Mathf.Approximately(_delta, 0f))
+            {
+                return;
+            }
+            if (!_switch)
+            {
+                UIVertex point = default;
+                for (int i = 0; i < mesh.currentVertCount; i++)
+                {
+                    mesh.PopulateUIVertex(ref point, i);
+                    point.position = _choice ? point.position + Vector3.right * _delta : point.position * (1f + _delta);
+                    mesh.SetUIVertex(point, i);
+                }
+                return;
+            }
+            // 开关图为 110×66，左右珠心分别在 33 和 77。抽取空轨一端作为另一端，再把圆珠贴回。
+            if (mesh.currentVertCount != 4 || !(graphic is SettingsInk face) || face.sprite == null)
+            {
+                return;
+            }
+            UIVertex a = default;
+            UIVertex b = default;
+            mesh.PopulateUIVertex(ref a, 0);
+            mesh.PopulateUIVertex(ref b, 3);
+            mesh.Clear();
+            if (_right)
+            {
+                Strip(mesh, a, b, 0, 55, 0, 55);
+                Strip(mesh, a, b, 55, 87, 54, 55);
+                Strip(mesh, a, b, 87, 110, 23, 0);
+            }
+            else
+            {
+                Strip(mesh, a, b, 0, 55, 110, 55);
+                Strip(mesh, a, b, 55, 110, 55, 110);
+            }
+            float x = _right ? 77f : 33f;
+            float center = Mathf.Clamp(x + _delta, 31f, 79f);
+            Strip(mesh, a, b, center - 21f, center + 21f, x - 21f, x + 21f);
+        }
+
+        /// <summary>按当前图集 UV 截取一列，目标和采样坐标都采用原稿像素，保留原图透明边。</summary>
+        private static void Strip(VertexHelper mesh, UIVertex a, UIVertex b, float left, float right, float u, float v)
+        {
+            float x0 = Mathf.Lerp(a.position.x, b.position.x, left / 110f);
+            float x1 = Mathf.Lerp(a.position.x, b.position.x, right / 110f);
+            float u0 = Mathf.Lerp(a.uv0.x, b.uv0.x, u / 110f);
+            float u1 = Mathf.Lerp(a.uv0.x, b.uv0.x, v / 110f);
+            int i = mesh.currentVertCount;
+            mesh.AddVert(new Vector3(x0, a.position.y), a.color, new Vector2(u0, a.uv0.y));
+            mesh.AddVert(new Vector3(x0, b.position.y), a.color, new Vector2(u0, b.uv0.y));
+            mesh.AddVert(new Vector3(x1, b.position.y), a.color, new Vector2(u1, b.uv0.y));
+            mesh.AddVert(new Vector3(x1, a.position.y), a.color, new Vector2(u1, a.uv0.y));
+            mesh.AddTriangle(i, i + 1, i + 2);
+            mesh.AddTriangle(i + 2, i + 3, i);
+        }
+    }
+
+    /// <summary>与 Slider 同节点观察第一根指针，不抢走原滑杆的拖拽和点击事件。</summary>
+    [DisallowMultipleComponent]
+    internal sealed class SettingsGrip : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        /// <summary>原控件负责可交互性判断。</summary>
+        private Slider _slider;
+        /// <summary>仅缩放握柄的可见顶点。</summary>
+        private SettingsControlSpring _handle;
+        /// <summary>手指按住握柄时立即停止外部值追赶，尚未拖动也要交还输入。</summary>
+        private System.Action _takeOver;
+        /// <summary>首个有效按下的指针，抬起和失焦后清空。</summary>
+        private int? _pointer;
+
+        /// <summary>只在设置页创建时装配一次，避免给握柄加指针处理器而截断 Slider 输入。</summary>
+        internal void Bind(Slider slider, SettingsInk handle, System.Action takeOver)
+        {
+            _takeOver = takeOver;
+            _slider = slider;
+            _handle = handle.gameObject.AddComponent<SettingsControlSpring>();
+        }
+
+        /// <summary>鼠标左键或手指按住时立即跟手，其他指针不覆盖所有者。</summary>
+        public void OnPointerDown(PointerEventData data)
+        {
+            if (!_pointer.HasValue && data.button == PointerEventData.InputButton.Left && _slider.IsInteractable())
+            {
+                _pointer = data.pointerId;
+                _takeOver?.Invoke();
+                _handle.Grip(true);
+            }
+        }
+
+        /// <summary>松手仅释放图面，滑杆值仍交给原来的音量模型。</summary>
+        public void OnPointerUp(PointerEventData data)
+        {
+            if (_pointer == data.pointerId)
+            {
+                _pointer = null;
+                _handle.Grip(false);
+            }
+        }
+
+        /// <summary>网页失焦、桌面切窗时可能丢失抬起事件。</summary>
+        private void OnApplicationFocus(bool focus)
+        {
+            if (!focus)
+            {
+                Release();
+            }
+        }
+
+        /// <summary>切页时不让旧指针影响下一次触摸。</summary>
+        private void OnDisable()
+        {
+            Release();
+        }
+
+        /// <summary>中断不派发音量回调。</summary>
+        private void Release()
+        {
+            _pointer = null;
+            if (_handle != null)
+            {
+                _handle.Restore();
+            }
+        }
     }
 }

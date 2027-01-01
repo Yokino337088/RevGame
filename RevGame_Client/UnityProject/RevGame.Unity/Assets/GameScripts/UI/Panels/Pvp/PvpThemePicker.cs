@@ -31,6 +31,8 @@ namespace RevGame.Pvp
         internal bool Visible => _overlay.gameObject.activeSelf;
         /// <summary>点选当帧仍拦截触摸抬起事件，防止同一次点击落子。</summary>
         private int _closedFrame = -1;
+        /// <summary>选择已提交时拦截重复点按，遮罩仍在，直至卡片完全退出。</summary>
+        private bool _retiring;
         /// <summary>棋盘输入在窗口关闭的下一帧恢复。</summary>
         internal bool BlocksBoard => Visible || _closedFrame == Time.frameCount;
 
@@ -48,15 +50,15 @@ namespace RevGame.Pvp
             _overlay = PvpTutorialControls.Rect("themeOverlay", parent, 0, 0, 1, 1);
             var veil = PvpTutorialControls.Rect(GameMobileLayout.ViewportVeil, _overlay, 0, 0, 1, 1);
             veil.gameObject.AddComponent<Image>().color = new Color32(10, 34, 34, 158);
-            Click(veil, Close);
+            Click(veil, Dismiss);
             if (battle)
             {
                 _settings = Picture("settings", _overlay, 0, 560, 624, 300, 0, 0);
                 Click(Picture("switchTheme", _settings, 638, 558, 364, 104, 0, -42), ShowChoices);
-                Hotspot(_settings, "close", 250, 90, 84, 84, Close);
+                Hotspot(_settings, "close", 250, 90, 84, 84, Dismiss);
             }
             _choices = Picture("choices", _overlay, 0, 0, 1152, 540, 0, 0);
-            Hotspot(_choices, "close", 509, 207, 84, 84, Close);
+            Hotspot(_choices, "close", 509, 207, 84, 84, Dismiss);
             Hotspot(_choices, "ink", -268, -32, 492, 346, () => Select(true));
             Hotspot(_choices, "temple", 268, -32, 492, 346, () => Select(false));
             _badge = Picture("current", _choices, 644, 686, 168, 66, 0, 101);
@@ -102,6 +104,7 @@ namespace RevGame.Pvp
         /// <summary>打开前将弹窗置于其他运行期 HUD 之上。</summary>
         private void Open()
         {
+            _retiring = false;
             _overlay.SetAsLastSibling();
             _overlay.gameObject.SetActive(true);
             if (_settings == null)
@@ -111,22 +114,40 @@ namespace RevGame.Pvp
             }
             _settings.gameObject.SetActive(true);
             _choices.gameObject.SetActive(false);
+            FrontMotion.Enter(_settings, "pop");
         }
 
         /// <summary>两处入口每次都按当前偏好定位角标。</summary>
         private void ShowChoices()
         {
+            if (_retiring)
+            {
+                return;
+            }
             if (_settings != null)
             {
                 _settings.gameObject.SetActive(false);
             }
             _badge.anchoredPosition = new Vector2(InkSelected ? -415 : 121, 101);
             _choices.gameObject.SetActive(true);
+            FrontMotion.Enter(_choices, "pop");
+        }
+
+        /// <summary>主动收起时只移动卡片，全幅遮罩和原菜单始终留在原位。</summary>
+        private void Dismiss()
+        {
+            if (!Visible || _retiring)
+            {
+                return;
+            }
+            _retiring = true;
+            FrontMotion.Exit(_choices.gameObject.activeSelf ? _choices : _settings, "pop", Close);
         }
 
         /// <summary>关闭时取消遮罩，避免面板再次显示时沿用上次弹窗。</summary>
         internal void Close()
         {
+            _retiring = false;
             if (Visible)
             {
                 _overlay.gameObject.SetActive(false);
@@ -137,7 +158,11 @@ namespace RevGame.Pvp
         /// <summary>按钮和 GM 共用提交入口，重复选择只收起面板。</summary>
         private void Select(bool ink)
         {
-            Close();
+            if (_retiring)
+            {
+                return;
+            }
+            Dismiss();
             if (ink == InkSelected)
             {
                 return;

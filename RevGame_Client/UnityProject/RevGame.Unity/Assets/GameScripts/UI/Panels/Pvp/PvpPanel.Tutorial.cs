@@ -169,6 +169,11 @@ namespace RevGame.Pvp
             _tutorialBubbleTop = top;
             _tutorialFrameHeight = root.rect.height;
             Set(_speech, LayoutTutorialDialogue(root, rect, top, _tutorialLine));
+            if (lessonChanged)
+            {
+                // 只改变本句的图面，不改变教学棋盘可点区域和提示计时。
+                RevGame.UI.FrontMotion.Enter(rect, "talk");
+            }
         }
 
         /// <summary>作答反馈出现在棋盘左侧的既有提示栏，随练习状态更新或消失。</summary>
@@ -190,6 +195,7 @@ namespace RevGame.Pvp
             var settings = _toastText.GetGenerationSettings(new Vector2(_toastText.rectTransform.rect.width, 0f));
             settings.verticalOverflow = VerticalWrapMode.Overflow;
             Set(_toastText, WrapTutorialPunctuation(feedback, _toastText.cachedTextGeneratorForLayout, settings));
+            RevGame.UI.FrontMotion.Enter(_toast.transform, "float");
         }
 
         /// <summary>读取顶部状态栏在面板设计坐标中的实际下边缘，气泡由这里向下排。</summary>
@@ -415,6 +421,8 @@ namespace RevGame.Pvp
                 return;
             }
             Show(_tutorialControls, false);
+            RevGame.UI.FrontMotion.Reset(_bubble.transform);
+            RevGame.UI.FrontMotion.Reset(_toast.transform);
             Show(_normalControls, true);
             _tutorialAdvanceAt = -1;
             _speech.resizeTextForBestFit = _regularSpeechBestFit;
@@ -540,6 +548,7 @@ namespace RevGame.Pvp
             button.onClick.AddListener(() => click());
             button.GetComponentInChildren<Text>(true).text = caption;
             button.gameObject.SetActive(true);
+            RevGame.UI.ButtonFeedback.AttachFront(button);
             return button;
         }
     }

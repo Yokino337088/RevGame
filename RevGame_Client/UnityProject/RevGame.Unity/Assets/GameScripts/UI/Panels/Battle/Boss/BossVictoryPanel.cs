@@ -1,4 +1,3 @@
-using DG.Tweening;
 using RevGame.Core;
 using Revolution;
 using UnityEngine;
@@ -14,10 +13,6 @@ namespace RevGame.UI
         [RevBind] private Text _headline;
         /// <summary>由面板绑定阶段填入的章节积分控件引用。</summary>
         [RevBind] private Text _chapterScore;
-        /// <summary>由面板绑定阶段填入的横幅控件引用。</summary>
-        [RevBind] private RectTransform _banner;
-        /// <summary>保存动画的动画引用，供远征战斗界面停止或替换本次播放。</summary>
-        private Sequence _animation;
         /// <summary>绑定预制体控件，在面板开始接收数据前完成事件和初始显示装配。</summary>
         protected override void OnBindView()
         {
@@ -33,40 +28,16 @@ namespace RevGame.UI
             _headline.text = "第 " + Data.Chapter + " 章 · BOSS 已击败！";
             _chapterScore.text = "本章总积分  " + Data.ChapterScore.ToString("N0");
         }
-        /// <summary>开始打开转场，在转场准备完成时通知面板框架。</summary>
+        /// <summary>只弹入胜利横幅，分数与胜利判定仍由原有流程提供。</summary>
         protected override void PlayOpenTransition(System.Action onDone)
         {
-            _banner.localScale = Vector3.one * .55f;
-            _animation = DOTween.Sequence().SetUpdate(true)
-                .Append(_banner.DOScale(1.06f, .27f).SetEase(Ease.OutBack));
-            if (RevGame.Services.GameDisplaySettings.Budget.Enabled(Revolution.RevVisualMute.Shake))
-            {
-                _animation.Append(_banner.DOShakeAnchorPos(.28f, new Vector2(13, 6), 12, 80, false, true));
-            }
-            else
-            {
-                _animation.AppendInterval(.28f);
-            }
-            _animation
-                .Append(_banner.DOScale(1f, .15f))
-                .OnComplete(() => { _animation = null; onDone(); });
+            FrontMotion.Open(transform, "banner", onDone);
         }
-        /// <summary>开始关闭转场，在可释放界面时通知面板框架。</summary>
+
+        /// <summary>沿上方淡出，倒计时和结算不参与弹簧计算。</summary>
         protected override void PlayCloseTransition(System.Action onDone)
         {
-            RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .2f, onDone, owner: this);
-        }
-        /// <summary>面板关闭时收尾本页持有的显示状态和监听。</summary>
-        protected override void OnClose()
-        {
-            _animation?.Kill(false);
-            _animation = null;
-        }
-        /// <summary>组件停用时撤销本次启用留下的状态。</summary>
-        private void OnDisable()
-        {
-            _animation?.Kill(false);
-            _animation = null;
+            FrontMotion.Close(transform, "banner", onDone);
         }
     }
 }

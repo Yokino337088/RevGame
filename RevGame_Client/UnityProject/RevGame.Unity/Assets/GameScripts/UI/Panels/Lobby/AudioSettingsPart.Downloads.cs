@@ -65,6 +65,8 @@ namespace RevGame.UI
             {
                 return;
             }
+            RectTransform active = chapters ? _chapterList : _modeList;
+            bool changed = !active.gameObject.activeSelf;
             if (_updatePage != null)
             {
                 SetUpdatesVisible(false);
@@ -76,6 +78,10 @@ namespace RevGame.UI
             if (_updates != null)
             {
                 RefreshDownloads();
+            }
+            if (changed)
+            {
+                RevealSettings(active, "list");
             }
         }
         /// <summary>模式对应的行控件。</summary>
@@ -195,7 +201,13 @@ namespace RevGame.UI
                 row.Action.GetComponent<Button>().interactable = !done && (_downloadIndex < 0 || active);
                 row.Action.enabled = !done;
                 row.Arrow.gameObject.SetActive(!done && !active);
+                bool completed = done && !row.Done.gameObject.activeSelf;
                 row.Done.gameObject.SetActive(done);
+                // 只有成功得到本机回执的那一行亮起，不在传输的每次进度通知中重播。
+                if (completed && size > 0)
+                {
+                    RevealSettings(row.Done.transform, "float");
+                }
                 row.Caption.text = done ? (size == 0 ? "已内置" : "已下载") : active ? "取消" : "下载";
                 row.Caption.rectTransform.anchoredPosition = new Vector2(active ? 0 : 24, 0);
                 row.Caption.color = done ? JadeInk : DarkInk;

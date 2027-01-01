@@ -1,3 +1,4 @@
+using RevGame.View;
 using Revolution;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -48,6 +49,22 @@ namespace RevGame.UI
         // 回池时恢复原卡片的绘制方式。
         private Image.Type _originalCardType;
 
+        /// <summary>当前请求交付的图集租约。队列可以先发布下一条，但旧立绘要保留到旧卡片消失。</summary>
+        private GamePortraitScope _visiblePortrait;
+
+        /// <summary>先按真实票据摆好立绘、选章横幅与按钮，避免复用实例入场时闪过上一张卡片。</summary>
+        protected override void PlayOpenTransition(System.Action onDone)
+        {
+            RefreshView();
+            FrontMotion.Open(transform, "dialog", onDone);
+        }
+
+        /// <summary>只收起当前实例。选项由原队列立即结案，动画完成不再提交选择。</summary>
+        protected override void PlayCloseTransition(System.Action onDone)
+        {
+            FrontMotion.Close(transform, "dialog", onDone);
+        }
+
         /// <summary>覆盖实际视口，并保留安全区内的卡片和原有按钮反馈。</summary>
         protected override void OnBindView()
         {
@@ -92,6 +109,13 @@ namespace RevGame.UI
             if (Data == null)
             {
                 return;
+            }
+            // 框架在转场结束后还会刷新一次，空移交不能覆盖刚取得的租约。
+            GamePortraitScope incoming = Data.TakePortraitScope();
+            if (incoming != null)
+            {
+                ReleaseVisiblePortrait();
+                _visiblePortrait = incoming;
             }
             var levels = Data.Layout.EntryChapter > 0 ? RevUI.Get<LevelSelectPanel>() : null;
             RenderRequest(Data.Title, Data.Message, Data.ConfirmLabel, Data.CancelLabel, Data.NeedsConfirmation,
@@ -237,6 +261,7 @@ namespace RevGame.UI
         /// <summary>返回栈关闭或退场时撤销当前票据，并让宿主继续使用原来的焦点。</summary>
         protected override void OnClose()
         {
+            FrontMotion.Reset(transform);
             GameObject selection = _events == null ? null : _events.currentSelectedGameObject;
             if (selection != null && selection.transform.IsChildOf(transform))
             {
@@ -247,7 +272,23 @@ namespace RevGame.UI
             _focusChapter = false;
             ClearChapter();
             SetPortrait(null, DefaultPortraitArea);
+            ReleaseVisiblePortrait();
             Data?.Dismiss();
+        }
+
+        /// <summary>提前销毁或候选页被撤销时也要停止局部动效并回收本实例的立绘。</summary>
+        protected override void OnRelease()
+        {
+            FrontMotion.Reset(transform);
+            ReleaseVisiblePortrait();
+        }
+
+        /// <summary>正常关闭和强制释放可以连续调用，先断开字段再归还 Sprite 副本。</summary>
+        private void ReleaseVisiblePortrait()
+        {
+            GamePortraitScope scope = _visiblePortrait;
+            _visiblePortrait = null;
+            scope?.Dispose();
         }
 
 #if UNITY_EDITOR

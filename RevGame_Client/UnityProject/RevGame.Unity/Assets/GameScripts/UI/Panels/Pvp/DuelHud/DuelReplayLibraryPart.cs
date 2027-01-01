@@ -19,6 +19,8 @@ namespace RevGame.UI
         public const float RowHeight = 142f;
         /// <summary>本次打开使用的虚拟列表，关闭时释放行与监听。</summary>
         private RevUIVirtualList<DuelReplayInfo> _rows;
+        /// <summary>退出动画期间保持整页输入面，阻止旧行再次请求播放。</summary>
+        private bool _retiring;
         /// <summary>档案图集只在本次打开时持有，等真实图集就绪后才显示纸面。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _archiveAtlas;
         /// <summary>原画覆盖整个画布，不受宿主菜单或结算页的安全边距限制。</summary>
@@ -59,6 +61,7 @@ namespace RevGame.UI
         /// <summary>先挡住宿主输入，等回放图集就绪后再同时显示背景和内容。</summary>
         protected override void OnPartOpen()
         {
+            _retiring = false;
             transform.SetAsLastSibling();
             _artwork.SetActive(false);
             _frame.SetActive(false);
@@ -83,6 +86,7 @@ namespace RevGame.UI
                 _artwork.SetActive(true);
                 _frame.SetActive(true);
                 OnPartRefresh();
+                FrontMotion.Enter(_frame.transform, "list");
             }
             catch (Exception error)
             {
@@ -137,6 +141,7 @@ namespace RevGame.UI
         private Action Bind(RevUIVirtualRow row, DuelReplayInfo item)
         {
             var button = row.Root.GetComponent<Button>();
+            ButtonFeedback.AttachFront(button);
             var date = new DateTime(item.endedUtc, DateTimeKind.Utc).ToLocalTime();
             var duration = TimeSpan.FromMilliseconds((long)item.frames * DuelConfig.FrameMs);
             button.GetComponentInChildren<Text>(true).text =
@@ -153,7 +158,7 @@ namespace RevGame.UI
             int binding = row.BindingVersion;
             UnityEngine.Events.UnityAction click = () =>
             {
-                if (row.IsCurrent(binding))
+                if (!_retiring && row.IsCurrent(binding))
                 {
                     Play(item.id);
                 }
@@ -191,11 +196,31 @@ namespace RevGame.UI
             _message.text = flow.LastError;
         }
 
-        /// <summary>圆形关闭按钮只回收本部件，玩家继续看到原菜单或结算。</summary>
+        /// <summary>圆形关闭按钮和返回键共享退场路径，宿主回收仍直接调用 ClosePart。</summary>
         [RevButtonClick("Close")]
-        private void Close()
+        internal void Dismiss()
         {
-            ClosePart();
+            if (_retiring || !IsOpened)
+            {
+                return;
+            }
+            if (!_frame.activeSelf)
+            {
+                ClosePart();
+                return;
+            }
+            _retiring = true;
+            _scroll.StopMovement();
+            FrontMotion.Exit(_frame.transform, "list", FinishDismiss);
+        }
+
+        /// <summary>仅回收仍属于本轮关闭的档案，提前关闭的部件不再提交。</summary>
+        private void FinishDismiss()
+        {
+            if (this != null && IsOpened && _retiring)
+            {
+                ClosePart();
+            }
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
@@ -265,6 +290,8 @@ namespace RevGame.UI
         /// <summary>关闭时先回收所有虚拟行，再归还档案图集。</summary>
         protected override void OnPartClose()
         {
+            _retiring = false;
+            FrontMotion.Reset(_frame.transform);
             _rows?.Dispose();
             _rows = null;
             _archiveAtlas?.Dispose();
@@ -274,7 +301,7 @@ namespace RevGame.UI
         /// <summary>返回优先关闭当前列表。</summary>
         protected override bool OnPartBack()
         {
-            ClosePart();
+            Dismiss();
             return true;
         }
     }

@@ -203,8 +203,14 @@ namespace RevGame.Pvp
                     card.GetComponent<Image>().color = duel ? PvpLanPanel.DuelPaper : Color.white;
                 }
             }
+            bool arriving = invitation != null && !_invite.activeSelf;
             _presentedInvitation = invitation;
             Show(_invite, invitation != null);
+            if (arriving)
+            {
+                // 过期时立即移除旧应答，不让退场补间延长邀请有效期。
+                FrontMotion.Open(_invite.transform, "dialog", null);
+            }
         }
 
         // Unity计时器回调的薄适配；演出失败不吞错，退出版本检查避免旧异步关闭新面板。

@@ -44,6 +44,16 @@ namespace RevGame.UI
         /// <summary>领取卡在退场中仍然可见，章间转场或独立对白会等待这段反馈结束。</summary>
         internal bool ShowingReceipt => _selected >= 0 && gameObject.activeInHierarchy && State != RevUIPanelState.Closed;
 
+        /// <summary>让本轮数据与可见控件在首帧就绪，再显露内部图面，避免先看到缓存的旧文字。</summary>
+        protected override void PlayOpenTransition(System.Action onDone)
+        {
+            onDone();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, "grid", null);
+            }
+        }
+
         /// <summary>奖励卡在安全框内落屏。每张卡分别布置奖励名称、影响范围和具体效果。</summary>
         protected override void OnBindView()
         {

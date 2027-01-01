@@ -269,15 +269,22 @@ namespace RevGame.UI
                     child.gameObject.SetActive(false);
                 }
             }
-            _result.alpha = 0;
+            _result.alpha = 1f;
             _resultBackdrop.gameObject.SetActive(true);
             _result.gameObject.SetActive(true);
-            // 先柔和显现立绘，再让右侧徽章落位。离场时按结算组停止整段动画。
-            Transform visible = draw ? _draw.transform : _victory.activeSelf ? _victory.transform : _defeat.transform;
-            var intro = DOTween.Sequence().SetTarget(_result).SetUpdate(true).SetLink(gameObject);
-            intro.Append(_result.DOFade(1, .26f).SetEase(Ease.OutCubic));
-            intro.Join(visible.Find("Art").DOScale(1, .46f).From(.93f).SetEase(Ease.OutCubic));
-            intro.Insert(.04f, visible.Find("Panel").DOScale(1, .38f).From(.965f).SetEase(Ease.OutBack, 1.1f));
+            // 只采集终局可见的立绘、成绩与行动按钮，纯黑底已独立，技能控件不参与。
+            FrontMotion.Open(_result.transform, "result", null);
+        }
+
+        /// <summary>只给已展示的终局工具播放退场。对战中断与普通 HUD 仍立即交接。</summary>
+        protected override void PlayCloseTransition(System.Action onDone)
+        {
+            if (ResultVisible)
+            {
+                FrontMotion.Close(_result.transform, "result", onDone);
+                return;
+            }
+            onDone?.Invoke();
         }
 
         // 只有差分变化才替换图片，角色落屏帧率不会反复触发 HUD 的图形重建。
@@ -611,7 +618,7 @@ namespace RevGame.UI
             _black?.Release();
             _white?.Release();
             _finish?.Kill();
-            _result.DOKill();
+            FrontMotion.Reset(_result.transform);
         }
     }
 }

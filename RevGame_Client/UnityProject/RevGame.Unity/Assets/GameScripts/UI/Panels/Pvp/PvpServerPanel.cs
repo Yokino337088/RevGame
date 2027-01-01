@@ -1,3 +1,4 @@
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -62,6 +63,22 @@ namespace RevGame.Pvp
         private bool _showingCancel;
         /// <summary>供对战界面执行业务操作和读取状态的服务引用。</summary>
         private PvpService Service { get { return RevServices.GetRequired<PvpService>(); } }
+        /// <summary>地址、握手状态与可用动作先落位，入场时不触发连接。</summary>
+        protected override void PlayOpenTransition(System.Action onDone)
+        {
+            onDone?.Invoke();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, "page", null);
+            }
+        }
+
+        /// <summary>离场时保留网络层已作出的取消或退出决定。</summary>
+        protected override void PlayCloseTransition(System.Action onDone)
+        {
+            FrontMotion.Close(transform, "page", onDone);
+        }
+
         /// <summary>回填上次握手成功的地址，玩家可修改后主动连接。</summary>
         protected override void OnOpen()
         {

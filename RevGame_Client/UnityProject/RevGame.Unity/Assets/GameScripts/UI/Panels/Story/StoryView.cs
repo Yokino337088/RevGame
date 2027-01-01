@@ -212,6 +212,7 @@ namespace RevGame.UI
             {
                 return;
             }
+            bool first = _version != frame.Version || _index < 0;
             StopTyping();
             _version = frame.Version;
             _index = frame.Index;
@@ -228,6 +229,11 @@ namespace RevGame.UI
             GuideFrame = frame.ExpressionIndex;
             _guide.preserveAspect = true;
             _guide.transform.SetAsLastSibling();
+            // 只在新篇章显露一次，不干扰第二次点击翻句、持续打字和全屏点击层。
+            if (first)
+            {
+                FrontMotion.Open(transform, "talk", null);
+            }
             _fullDialogue = line.Text;
             _dialogue.text = string.Empty;
             FitDialogue();

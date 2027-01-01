@@ -563,8 +563,14 @@ namespace RevGame.Pvp
             FitSpeechBelowModel();
             RefreshAnalysisHud(service, _battleVisible && playing);
             Set(_turn, service.ModelPaused ? service.AgentStatus : room.MissingCriticalState ? room.TurnText : _counting ? "终局 · 正在清点" : _settling ? "终局" : room.TurnText);
+            bool enterScore = !_scoring.activeSelf;
+            bool enterResult = !_result.activeSelf;
             Show(_scoring, _battleVisible && scoring);
             Show(_result, _battleVisible && finished && (_counting || !_settling));
+            if (enterScore && _scoring.activeSelf)
+            {
+                FrontMotion.Enter(_scoring.transform, "dialog");
+            }
             Show(_pass.gameObject, !service.ModelMatch && (playing || expanding));
             Set(_passLabel, room.PassLabel);
             Set(_confirmScoreLabel, room.ConfirmScoreLabel);
@@ -598,6 +604,11 @@ namespace RevGame.Pvp
             if (_result.activeSelf)
             {
                 RefreshScoreCard(service, replaying);
+                if (enterResult)
+                {
+                    // 首次清点才出现的底板与数字必须在构建后采集，后续刷新只更新数据。
+                    FrontMotion.Enter(_result.transform, _counting ? "dialog" : "result");
+                }
             }
         }
 

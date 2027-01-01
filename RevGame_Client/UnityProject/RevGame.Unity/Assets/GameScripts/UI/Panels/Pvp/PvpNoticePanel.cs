@@ -1,4 +1,4 @@
-using DG.Tweening;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,8 +20,8 @@ namespace RevGame.Pvp
         [RevBind("banner")] private RectTransform _banner;
         /// <summary>预制体中 banner/text 的文字控件，用来显示。</summary>
         [RevBind("banner/text")] private Text _text;
-        /// <summary>保存动作的动画引用，供对战界面停止或替换本次播放。</summary>
-        private Tween _motion;
+        /// <summary>同一条幅收到新文案时只换文字与寿命，不重复播放开场。</summary>
+        private bool _showing;
         /// <summary>跟踪对战界面的队列模式是否成立。</summary>
         private bool _queueMode;
         /// <summary>对战界面读取的可见消息，由当前实例提供。</summary>
@@ -58,22 +58,34 @@ namespace RevGame.Pvp
                 }
             });
         }
-        /// <summary>显示消息当前时刻。</summary>
+        /// <summary>持续显示时只续期，若正在收起则从当前画面接续入场。</summary>
         private void ShowMessageNow(string message, float seconds = 3f)
         {
             _queueMode = false;
             SetData(message);
-            _motion?.Kill(false);
             RevTimer.CancelAllOf(this);
-            _banner.anchoredPosition = new Vector2(0, 150);
-            _motion = _banner.DOAnchorPosY(-26, .38f).SetEase(Ease.OutCubic).SetUpdate(true);
+            if (!_showing)
+            {
+                _showing = true;
+                _banner.anchoredPosition = new Vector2(0, -26);
+                FrontMotion.Enter(_banner, "float");
+            }
             RevTimer.After(seconds, Hide, domain: RevTimeDomain.Unscaled, owner: this);
         }
         /// <summary>隐藏当前对战界面。</summary>
         private void Hide()
         {
-            _motion?.Kill(false);
-            _motion = _banner.DOAnchorPosY(150, .25f).SetEase(Ease.InCubic).SetUpdate(true).OnComplete(() => CloseSelf());
+            _showing = false;
+            FrontMotion.Exit(_banner, "float", FinishHide);
+        }
+
+        /// <summary>排队或下一条通知已复用当前面板时不再关闭。</summary>
+        private void FinishHide()
+        {
+            if (!_showing && IsOpened)
+            {
+                CloseSelf();
+            }
         }
         /// <summary>把当前面板数据同步到已经绑定的控件，供本帧显示。</summary>
         protected override void OnRefreshView()
@@ -84,8 +96,9 @@ namespace RevGame.Pvp
         protected override void OnClose()
         {
             _queueMode = false;
-            _motion?.Kill(false);
-            _motion = null;
+            _showing = false;
+            FrontMotion.Reset(_banner);
+            _banner.anchoredPosition = new Vector2(0, 150);
             RevTimer.CancelAllOf(this);
         }
     }

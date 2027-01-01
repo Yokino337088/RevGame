@@ -56,10 +56,24 @@ namespace RevGame.Pvp
         /// <summary>沿用生效入节点层级作为当前击败可见，从同一处读取该值。</summary>
         internal bool DefeatVisible => _defeat.activeInHierarchy;
 
-        /// <summary>关闭击败。</summary>
+        /// <summary>退场只回收本局的败北页，新的结算不会被旧回调隐藏。</summary>
         [RevButtonClick("closeDefeat")]
         private void CloseDefeat()
         {
+            if (!_defeatLeaving)
+            {
+                _defeatLeaving = true;
+                FrontMotion.Close(_defeat.transform, "result", FinishDefeat);
+            }
+        }
+
+        /// <summary>合并同一败北页的连续关闭。</summary>
+        private bool _defeatLeaving;
+
+        /// <summary>退场完成后恢复原本的计分操作。</summary>
+        private void FinishDefeat()
+        {
+            _defeatLeaving = false;
             Show(_defeat, false);
         }
         /// <summary>保存反馈版本，供对战界面读取；保存对话气泡版本，供对战界面读取；保存提示版本，供对战界面读取；保存移动光标，供对战界面读取；保存提子数，供对战界面读取；保存眼位版本，供对战界面读取。</summary>
@@ -264,6 +278,7 @@ namespace RevGame.Pvp
             _countTween?.Kill(false);
             _toastTween = _speechTween = _countTween = null;
             _lastPresented = _countCore = _shownDefeat = null;
+            _defeatLeaving = false;
             Show(_defeat, false);
             _moveCursor = _captures = _eyeVersion = 0;
             _feedbackVersion = _speechVersion = _hintVersion = 0;
@@ -360,6 +375,7 @@ namespace RevGame.Pvp
             {
                 _shownDefeat = core;
                 Show(_defeat, true);
+                FrontMotion.Open(_defeat.transform, "result", null);
             }
         }
 
@@ -726,10 +742,10 @@ namespace RevGame.Pvp
             RectTransform rect = _outcomeTitle.rectTransform;
             bool hasArt = _outcomeArt.enabled;
             PvpTutorialControls.SetRect(rect, hasArt ? .50f : .2f, .36f, hasArt ? .96f : .8f, .64f);
-            rect.localScale = Vector3.one * .25f;
+            rect.localScale = Vector3.one;
             _outcomeGroup.alpha = 0;
             _outcomeGroup.blocksRaycasts = showVictoryPage;
-            Sequence sequence = DOTween.Sequence().SetUpdate(true);
+            Sequence sequence = DOTween.Sequence().SetUpdate(true).SetRecyclable(false).SetLink(gameObject);
             _countTween = sequence;
             sequence.AppendCallback(() =>
             {
@@ -740,21 +756,26 @@ namespace RevGame.Pvp
                 _outcomeGroup.transform.SetAsLastSibling();
                 Show(_outcomeBackdrop, true);
                 Show(_outcomeGroup.gameObject, true);
+                FrontMotion.Enter(rect, "result");
                 if (core.EndReason != GoEndReason.Scored)
                 {
                     PlayMatchSound(ResultSound, .52f);
                 }
             });
-            sequence.Append(rect.DOScale(1f, .34f).SetEase(Ease.OutBack))
-                .Join(_outcomeGroup.DOFade(1f, .18f));
+            float reveal = FrontMotion.Enabled ? FrontMotion.Duration("result", true) : 0f;
+            sequence.Append(_outcomeGroup.DOFade(1f, reveal * .55f)).AppendInterval(reveal * .45f);
             if (showVictoryPage)
             {
-                sequence.AppendCallback(() => Show(_victoryActions, true));
+                // 成绩落稳后再交付操作，返回时不再次播放立绘与胜负提示。
+                sequence.AppendCallback(() =>
+                {
+                    Show(_victoryActions, true);
+                    FrontMotion.Enter(_victoryActions.transform, "panel");
+                });
                 return;
             }
             sequence.AppendInterval(OutcomeHoldSeconds)
-                .Append(rect.DOScale(.25f, .25f).SetEase(Ease.InBack))
-                .Join(_outcomeGroup.DOFade(0f, .23f))
+                .Append(_outcomeGroup.DOFade(0f, FrontMotion.Enabled ? FrontMotion.Duration("result", false) : 0f))
                 .OnComplete(FinishOutcome);
         }
 

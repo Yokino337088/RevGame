@@ -42,22 +42,16 @@ namespace RevGame.UI
         private GameConfirmation _modeError;
         /// <summary>大厅本次退出请求，立绘加载中用同一票据防连点，离场时撤销。</summary>
         private GameConfirmation _quitPrompt;
-        /// <summary>
-        /// 用框架的打开转场钩子播放“淡入 + 弹入”：透明度从 0 到 1，同时轻微缩放回弹到原大小。
-        /// 必须把 onDone 交给动画，框架收到完成通知后才会结束 Opening 并回调打开方。
-        /// </summary>
-        protected override void PlayOpenTransition(System.Action onDone)
+        /// <summary>保持舞台与点击位置不变，标题先落位，入口按正式顺序依次显露。</summary>
+        protected override void PlayOpenTransition(Action onDone)
         {
-            RevUIAnim.Play(this, RevUIAnimPreset.FadeIn, 0.1f, onDone, owner: this);
+            FrontMotion.Open(transform, "hall", onDone);
         }
 
-        /// <summary>
-        /// 用关闭转场钩子播放“淡出 + 弹出”：透明度渐隐并轻微缩小。
-        /// onDone 触发后框架才会关闭并回收面板，避免动画尚未播完就被隐藏。
-        /// </summary>
-        protected override void PlayCloseTransition(System.Action onDone)
+        /// <summary>同时收回入口，关闭回执只交给本次面板生命周期。</summary>
+        protected override void PlayCloseTransition(Action onDone)
         {
-            RevUIAnim.Play(this, RevUIAnimPreset.PopOut, 0.1f, onDone, owner: this);
+            FrontMotion.Close(transform, "hall", onDone);
         }
 
         /// <summary>先安排公共入口，再由浏览器扩展复制底部按钮，最后把大厅放入安全区。</summary>

@@ -94,7 +94,7 @@ namespace RevGame.Endless
             PaintPortal(0f);
             _portalClock = DOVirtual.Float(0f, 1f, CycleSeconds, PaintPortal)
                 .SetEase(Ease.Linear).SetLoops(-1, LoopType.Restart).SetUpdate(true).SetRecyclable(false);
-            RevUIAnim.Play(this, RevUIAnimPreset.PopIn, .3f, onDone, owner: this);
+            RevGame.UI.FrontMotion.Open(transform, "grid", onDone);
         }
 
         /// <summary>每帧只写一个浮点数，时间首尾在 Shader 内对应相同的麦浪。</summary>
@@ -139,10 +139,10 @@ namespace RevGame.Endless
         }
 #endif
 
-        /// <summary>弹窗关闭：弹出收起（六章设置面板同款），播完才真正隐藏。</summary>
+        /// <summary>阵容与操作区同时收回，麦田只淡出。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
-            RevUIAnim.Play(this, RevUIAnimPreset.PopOut, .12f, onDone, owner: this);
+            RevGame.UI.FrontMotion.Close(transform, "grid", onDone);
         }
         /// <summary>绑定棋阵光泽、续玩标题与全幅背景，关闭按钮跟随视口安全区的右上边缘。</summary>
         protected override void OnBindView()

@@ -32,12 +32,16 @@ namespace RevGame.Pvp
         private void RefreshSeats()
         {
             BeginPage(Page.Seats, "黑白模型", "对战");
-            ButtonAt("blackModel", SeatTitle("黑方", _blackChoice), 0, 200, 964, () => PickSeat(true));
-            ButtonAt("whiteModel", SeatTitle("白方", _whiteChoice), 0, 82, 964, () => PickSeat(false));
+            Button black = ButtonAt("blackModel", SeatTitle("黑方", _blackChoice), 0, 200, 964, () => PickSeat(true));
+            Button white = ButtonAt("whiteModel", SeatTitle("白方", _whiteChoice), 0, 82, 964, () => PickSeat(false));
             ButtonAt("swapModels", "交换黑白", -246, -28, 462, () =>
             {
                 (_blackChoice, _whiteChoice) = (_whiteChoice, _blackChoice);
-                RefreshSeats();
+                // 只切换两个已有标签，保留按下的按钮和两席各自的命中区。
+                black.GetComponentInChildren<Text>().text = SeatTitle("黑方", _blackChoice);
+                white.GetComponentInChildren<Text>().text = SeatTitle("白方", _whiteChoice);
+                RevGame.UI.FrontMotion.Enter(black.transform, "tabs");
+                RevGame.UI.FrontMotion.Enter(white.transform, "tabs");
             });
             ButtonAt("saveModels", "保存分席", 246, -28, 462, () => SaveSeats(false, false).Forget());
             ButtonAt("clearModels", "恢复默认托管", -246, -136, 462, () => SaveSeats(false, true).Forget());
@@ -46,6 +50,7 @@ namespace RevGame.Pvp
                 ButtonAt("startModels", "保存并开始自动对战", 246, -136, 462, () => SaveSeats(true, false).Forget(), true);
             }
             Notice("本地对战消耗双方额度。联机托管只调用己方模型。");
+            RevealPage();
         }
 
         /// <summary>只显示站点主机名，隐藏接口路径。</summary>
@@ -85,6 +90,7 @@ namespace RevGame.Pvp
                 AgentLibraryUI.ActionButton(rows, Face, "choice" + i, item.Title + "  ·  " + item.model + "  ·  " +
                     new Uri(item.url).Authority, 0, AgentLibraryUI.Row(rows, 48 + 100 * i), 998, 82, () => choose(item), item.id == selected);
             }
+            RevealPage();
         }
 
         /// <summary>先等待本机加密写入，再通过原菜单转场；离场后禁止发起新棋局。</summary>

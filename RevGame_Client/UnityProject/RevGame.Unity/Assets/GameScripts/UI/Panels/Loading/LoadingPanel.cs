@@ -89,6 +89,8 @@ namespace RevGame.UI
         protected override void OnBindView()
         {
             RevGame.UI.GameMobileLayout.EnableSafePanel(transform, "screenBackground", "portalBackground");
+            // 保持当帧全幅遮挡，只有失败返回键参与按钮反馈。
+            ButtonFeedback.AttachFront(_btnReturn);
             _cover = GetComponent<CanvasGroup>();
             _star = transform.Find("sunriseStar") as RectTransform;
             _progressTrack = _progress.GetComponent<Image>();

@@ -168,6 +168,8 @@ namespace RevGame.UI
         /// <summary>从上次阅读的位置打开。首张插画和入场并行，纸落稳后才允许翻页和提交已读。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
+            // 保留原有四页开合时间线与拖页阈值，只接管书页按钮的反馈。
+            ButtonFeedback.AttachTree(transform);
             StopAnimations();
             _phase = Phase.Opening;
             _clockStart = Time.unscaledTime;

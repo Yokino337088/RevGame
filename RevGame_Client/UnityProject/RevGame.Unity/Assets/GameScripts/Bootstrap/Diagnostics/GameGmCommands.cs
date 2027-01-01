@@ -609,6 +609,7 @@ namespace RevGame.Bootstrap
         public static void UnregisterAll()
         {
             ReleaseTestOperation();
+            FrontMotion.Preview = "auto";
             Pointer.Release(false);
             RevRuntimeAutomation.UnregisterAllOf(Registered);
             foreach (string name in Registered)
@@ -790,6 +791,24 @@ namespace RevGame.Bootstrap
         {
             RegisterCommand("RevGame/选择眼石", "与眼石按钮一致；再调用点格子完成落眼石", args => ClickPlayerButton("PreparePanel/btnEye"));
             RegisterCommand("RevGame/返回选关首页", "与选关页返回按钮一致", args => ClickPlayerButton("LevelSelectPanel/btnHome"));
+            RegisterCommand("RevGame/局外动效", "查询动效或预览 windows、webgl、phone、reduce，auto 恢复设备", args =>
+            {
+                string profile = args.Str(0, "state");
+                if (profile != "state")
+                {
+                    if (profile != "auto" && profile != "windows" && profile != "webgl" &&
+                        profile != "phone" && profile != "reduce")
+                    {
+                        throw new RevGMUsageException("可用参数 state / windows / webgl / phone / reduce / auto");
+                    }
+                    FrontMotion.Preview = profile;
+                }
+                // 只在显式查询时枚举，正式构建与动画帧不扫描整棵 UI 树。
+                var players = UnityEngine.Object.FindObjectsOfType<FrontMotionPlayer>();
+                int layers = players.Sum(item => item.ActiveLayers);
+                string live = FrontMotion.Reduced ? "reduce" : FrontMotion.Phone ? "phone" : FrontMotion.Web ? "webgl" : "windows";
+                return $"profile={live} enabled={FrontMotion.Enabled} layers={layers} open={FrontMotion.Duration("page", true):F3} close={FrontMotion.Duration("page", false):F3}";
+            }, RevGMArg.Str("模式", "state"));
             RegisterCommand("RevGame/晴川预览", "大厅查看正式加载页，到时自动关闭", args =>
             {
                 GameFlow flow = RevServices.GetRequired<GameFlow>();

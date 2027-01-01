@@ -286,7 +286,7 @@ namespace RevGame.UI
         {
             Apply(from);
             float seconds = Mathf.Abs(to - from) / PlaybackSpeed;
-            if (seconds <= .001f)
+            if (!FrontMotion.Enabled || FrontMotion.Reduced || seconds <= .001f)
             {
                 Apply(to);
                 Complete(onDone);

@@ -4,6 +4,7 @@ using System.Linq;
 using DG.Tweening;
 using UnityEngine.EventSystems;
 using RevGame.Pvp.Agent;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -87,6 +88,8 @@ namespace RevGame.Pvp
         private enum Page { Library, Providers, Connection, Models, Seats, SeatOptions }
         // 返回操作按当前页决定。
         private Page _page;
+        /// <summary>同页只替换内容和点击反馈。换页才展开正文，输入框与浏览器焦点保持原位。</summary>
+        private bool _changingPage;
         // 当前操作状态。
         private string _notice;
         // 连接测试、模型目录和本机目录请求。
@@ -252,6 +255,9 @@ namespace RevGame.Pvp
         {
             StopProbe();
             HidePassword();
+            _changingPage = _page != page;
+            FrontMotion.Reset(_body);
+            FrontMotion.Reset(_state.transform);
             _page = page;
             _state.alignment = TextAnchor.MiddleCenter;
             _confirm = false;
@@ -279,6 +285,19 @@ namespace RevGame.Pvp
             Notice("");
         }
 
+        /// <summary>在新按钮与列表全部就绪后再绑定。首次模型库由宿主开场负责，筛选不重播列表。</summary>
+        private void RevealPage()
+        {
+            if (!_changingPage)
+            {
+                ButtonFeedback.AttachTree(_body);
+                return;
+            }
+            _changingPage = false;
+            string kind = _page == Page.SeatOptions ? "sheet" : _page == Page.Models ? "list" : "route";
+            FrontMotion.Enter(_body, kind);
+        }
+
         /// <summary>页面按钮按设计坐标放置。</summary>
         private Button ButtonAt(string name, string title, float x, float y, float w, UnityEngine.Events.UnityAction click, bool primary = false)
         {
@@ -303,6 +322,7 @@ namespace RevGame.Pvp
             {
                 Emblem(_body, "DeepSeek", 0, 66, 1.2f);
                 ButtonAt("firstProvider", "添加第一个服务商", 0, -100, 400, Providers);
+                RevealPage();
                 return;
             }
             var active = settings.Active;
@@ -354,6 +374,7 @@ namespace RevGame.Pvp
                     left += width + 14;
                 }
             }
+            RevealPage();
         }
 
         /// <summary>默认模型可跨供应商选取。</summary>
@@ -386,6 +407,7 @@ namespace RevGame.Pvp
             Provider("中转站", "Relay", "Chat", "", 266, -17.5f);
             Provider("OpenAI", "OpenAI", "Responses", "https://api.openai.com/v1", -266, -205.5f);
             Provider("Claude", "Claude", "Claude", "https://api.anthropic.com/v1", 266, -205.5f);
+            RevealPage();
         }
 
         /// <summary>卡片文字、插图、装饰和背景均来自同一份矢量源稿。</summary>
@@ -491,15 +513,16 @@ namespace RevGame.Pvp
             _protocolLabel.alignment = TextAnchor.MiddleLeft;
             Place(_protocolLabel.transform, 0, 0, 704, 58);
             protocol.interactable = !_url.readOnly && !AgentProfile.IsTCodex(_draft.url);
+            Transform advancedAction;
             if (!_advanced)
             {
-                Slice(_body, "Advanced", 440, -298.5f, "advanced", RedrawAdvanced);
+                advancedAction = Slice(_body, "Advanced", 440, -298.5f, "advanced", RedrawAdvanced).transform;
                 Place(_state.transform, -190, -302, 620, 53);
                 _state.alignment = TextAnchor.MiddleLeft;
             }
             else
             {
-                ButtonAt("advanced", "收起设置", 390, 300, 229, RedrawAdvanced);
+                advancedAction = ButtonAt("advanced", "收起设置", 390, 300, 229, RedrawAdvanced).transform;
                 if (_existing)
                 {
                     ButtonAt("remove", "删除服务商", 136, 300, 225, () => Commit(true).Forget());
@@ -512,6 +535,12 @@ namespace RevGame.Pvp
                     }
                 });
             }
+            if (!_changingPage)
+            {
+                // 旧子节点到帧末才销毁，直接使用本次装配的按钮，避免对已隐藏的旧节点起动画。
+                FrontMotion.Enter(advancedAction, "tabs");
+            }
+            // 只重建本页已有字段，保留输入值和浏览器密钥处理。
             void RedrawAdvanced()
             {
                 Snapshot();
@@ -555,6 +584,7 @@ namespace RevGame.Pvp
             });
             _body.Find("manual").gameObject.SetActive(_advanced);
             Notice(_advanced ? "" : _draft.Local ? "本机网关使用本机登录，密钥留空" : "密钥仅在本机加密保存");
+            RevealPage();
         }
 
         /// <summary>读取表单前保留网页密码框的真实值。</summary>
@@ -632,6 +662,7 @@ namespace RevGame.Pvp
             Place(_state.transform, 0, -329, 922, 40);
             Notice("所有服务商共用一个默认模型，选中立即生效");
             DrawModels();
+            RevealPage();
         }
 
         /// <summary>搜索框也接收手动输入，避免增加第二个输入步骤。</summary>
@@ -759,6 +790,7 @@ namespace RevGame.Pvp
                     Paint();
                 });
             }
+            ButtonFeedback.AttachTree(_rows);
         }
 
         /// <summary>同一连接的选项一次性提交，保留仍在使用的模型标识。</summary>
@@ -772,6 +804,7 @@ namespace RevGame.Pvp
             {
                 _confirm = true;
                 Notice("再次点击将删除此连接及其全部模型");
+                FrontMotion.Enter(_state.transform, "dialog");
                 return;
             }
             if (!remove && _chosen.Count == 0)

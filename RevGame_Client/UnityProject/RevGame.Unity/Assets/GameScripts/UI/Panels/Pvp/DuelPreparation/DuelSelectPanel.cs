@@ -41,7 +41,7 @@ namespace RevGame.Pvp
             _timer.color = urgent ? new Color32(173, 52, 28, 255) : new Color32(18, 104, 94, 255);
             _arc.fillAmount = choosing ? Mathf.Clamp01(Data.Seconds * 1000f / DuelConfig.PickDurationMs) : 0;
             _arc.color = urgent ? new Color32(235, 132, 80, 255) : new Color32(55, 187, 155, 255);
-            if (urgent && _paintedSeconds != Data.Seconds)
+            if (urgent && _paintedSeconds != Data.Seconds && RevGame.UI.FrontMotion.Enabled)
             {
                 _timer.rectTransform.DOKill();
                 _timer.rectTransform.localScale = Vector3.one;

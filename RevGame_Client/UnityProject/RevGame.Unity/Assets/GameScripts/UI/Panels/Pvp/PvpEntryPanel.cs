@@ -21,6 +21,22 @@ namespace RevGame.Pvp
         // 说明和确认框随本入口销毁，离场时撤销迟到的选择回调。
         private GameConfirmation _duelControlsDialog;
 
+        /// <summary>先让框架按本次进度决定是否显示首次教学，再让可见控件入场。</summary>
+        protected override void PlayOpenTransition(Action onDone)
+        {
+            onDone?.Invoke();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, _tutorialChoice.activeSelf ? "dialog" : "page", null);
+            }
+        }
+
+        /// <summary>退出时保留底图和边框，教学与常规菜单各自沿用进入时的动作。</summary>
+        protected override void PlayCloseTransition(Action onDone)
+        {
+            FrontMotion.Close(transform, _tutorialChoice.activeSelf ? "dialog" : "page", onDone);
+        }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
         /// <summary>只允许从当前可见入口检查或切换主题。</summary>
         internal string ThemeControl(int command)
@@ -263,7 +279,9 @@ namespace RevGame.Pvp
                 return;
             }
             RevServices.GetRequired<GameFlow>().SkipPvpTutorial();
+            FrontMotion.Reset(transform);
             ShowTutorialChoice(false);
+            FrontMotion.Open(transform, "page", null);
         }
 
         /// <summary>将入口交给开场剧情，接单后关闭菜单。拒绝时保留原菜单供玩家重试。</summary>

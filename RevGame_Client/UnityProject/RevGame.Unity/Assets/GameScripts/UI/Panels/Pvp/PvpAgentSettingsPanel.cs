@@ -1,3 +1,4 @@
+using RevGame.UI;
 using Revolution;
 using UnityEngine.UI;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -78,6 +79,24 @@ namespace RevGame.Pvp
             }
 
             return !token.IsCancelled;
+        }
+
+        /// <summary>模型库由打开流程动态创建，首帧就绪后再逐层展开。</summary>
+        protected override void PlayOpenTransition(System.Action onDone)
+        {
+            onDone?.Invoke();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, "page", null);
+            }
+        }
+
+        /// <summary>先归还浏览器输入焦点。关闭期间已隐藏的密钥不参加离场。</summary>
+        protected override void PlayCloseTransition(System.Action onDone)
+        {
+            HidePassword();
+            StopProbe();
+            FrontMotion.Close(transform, "page", onDone);
         }
 
         /// <summary>局外入口始终先显示已保存的模型库。</summary>

@@ -79,7 +79,7 @@ namespace RevGame.UI
         /// <summary>设置卡和章节选项进入安全区，最上层透明输入面继续覆盖屏幕。</summary>
         protected override void OnBindView()
         {
-            // 新底图由子节点承载，按下效果直接使用按钮的 ColorTint，避免给旧图片装配动效。
+            // 先配置原有安全区与输入遮罩，动态控件装配完成后再统一绑定反馈。
             GameMobileLayout.StretchToParent((RectTransform)transform);
             transform.SetAsLastSibling();
             GameMobileLayout.EnableSafePanel(transform);
@@ -197,7 +197,7 @@ namespace RevGame.UI
             preview.onClick.AddListener(() => RevSound.Play("Place", volume: .35f));
         }
 
-        /// <summary>每次展开都读取最新设置，再接入本轮变更通知与淡入。</summary>
+        /// <summary>每次展开都读取最新设置，再用同一条时间线处理通用页、窗口行和遮罩。</summary>
         protected override void OnPartOpen()
         {
             if (_downloadPage != null)
@@ -221,7 +221,7 @@ namespace RevGame.UI
 
             RevEvent.AddEventListener(GameDisplaySettings.ChangedEvent, RefreshDisplay, owner: this);
             RefreshDisplay();
-            RevUIAnim.Play(this, RevUIAnimPreset.FadeIn, .12f, null, owner: this);
+            FrontMotion.Open(transform, "dialog", null);
         }
 
         /// <summary>把复选框的真实玩家输入写入当前会话的剧情偏好。</summary>
@@ -259,7 +259,7 @@ namespace RevGame.UI
             StopVolumeTween();
             if (!Mathf.Approximately(_sldBgm.value, volume))
             {
-                if (animate)
+                if (animate && FrontMotion.Enabled)
                 {
                     _volumeTween = DOTween.To(() => _sldBgm.value, _sldBgm.SetValueWithoutNotify, volume, VolumeTransitionSeconds)
                         .SetEase(Ease.OutCubic).SetUpdate(true).SetRecyclable(false);
@@ -317,13 +317,16 @@ namespace RevGame.UI
             }
             _closing = true;
             _input.interactable = false;
-            RevUIAnim.Play(_card, RevUIAnimPreset.PopOut, .1f, FinishClose, owner: this);
+            FrontMotion.Close(transform, "dialog", FinishClose);
         }
 
         /// <summary>收起结束后解除遮罩并归还本实例；宿主仍处于原来的页面。</summary>
         private void FinishClose()
         {
-            ClosePart();
+            if (_closing && IsOpened)
+            {
+                ClosePart();
+            }
         }
 
         /// <summary>设置在最上层时先关设置，重复按返回时等待当前关闭完成。</summary>
@@ -375,6 +378,7 @@ namespace RevGame.UI
         /// <summary>先停观察和交互，再保存声音及窗口偏好。随宿主退场也走同一收尾。</summary>
         protected override void OnPartClose()
         {
+            FrontMotion.Reset(transform);
             DetachDownloads();
             if (_visual != null)
             {
@@ -404,6 +408,7 @@ namespace RevGame.UI
         /// <summary>外部销毁时兜底断开下载、模型和缓动，随后交给框架归还资源租约。</summary>
         protected override void OnDestroy()
         {
+            FrontMotion.Reset(transform);
             DetachDownloads();
             if (_visual != null)
             {

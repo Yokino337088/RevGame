@@ -26,6 +26,22 @@ namespace RevGame.UI
         /// <summary>六章卡片的控件引用。较早资源包可以只有原标签，选关仍可操作。</summary>
         private (Button Button, Text Title, Image Preview, Text Status, ChapterPreviewHover Hover, SettingsInk Art)[] _chapters;
 
+        /// <summary>让本轮数据与可见控件在首帧就绪，再显露内部图面，避免先看到缓存的旧文字。</summary>
+        protected override void PlayOpenTransition(System.Action onDone)
+        {
+            onDone();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, "grid", null);
+            }
+        }
+
+        /// <summary>退场时保留原布局，由框架回收面板。</summary>
+        protected override void PlayCloseTransition(System.Action onDone)
+        {
+            FrontMotion.Close(transform, "grid", onDone);
+        }
+
         /// <summary>让传送门背景铺满视口，再绑定六个章节入口及各自独立的图片悬停动效。</summary>
         protected override void OnBindView()
         {

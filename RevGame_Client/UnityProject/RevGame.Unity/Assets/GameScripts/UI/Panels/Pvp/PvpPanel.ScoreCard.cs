@@ -186,6 +186,7 @@ namespace RevGame.Pvp
             int layout = replaying ? 2 : pair ? 1 : 0;
             if (_scoreLayout != layout)
             {
+                bool switchReplay = _scoreLayout == 2 || replaying;
                 _scoreLayout = layout;
                 if (replaying)
                 {
@@ -201,6 +202,14 @@ namespace RevGame.Pvp
                         ScoreButton(_replayExit, _replayExitLabel, "切换对战方式", 118.5f, 661, false);
                         ScoreButton(_newGame, _newGameLabel, "交换黑白再战", 303.5f, 661, false);
                     }
+                }
+                if (switchReplay)
+                {
+                    // 只在切换复盘与终局工具时进入，逐手推进不会重播成绩卡。
+                    RevGame.UI.FrontMotion.Enter(_previous.transform, "panel");
+                    RevGame.UI.FrontMotion.Enter(_next.transform, "panel");
+                    RevGame.UI.FrontMotion.Enter(_replayExit.transform, "panel");
+                    RevGame.UI.FrontMotion.Enter(_newGame.transform, "panel");
                 }
             }
             _previous.interactable = !_settling && service.ReplayStep != 0;

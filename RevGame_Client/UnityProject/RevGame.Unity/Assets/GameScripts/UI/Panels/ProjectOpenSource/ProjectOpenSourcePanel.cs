@@ -150,6 +150,8 @@ namespace RevGame.UI
         /// <summary>从封面和演出内页过渡到项目总览，纸落稳后才放行链接和阅读操作。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
+            // 保留原有四页开合时间线与拖页阈值，只接管书页按钮的反馈。
+            ButtonFeedback.AttachTree(transform);
             StopMotion();
             _phase = Phase.Opening;
             _page = 0;
@@ -430,7 +432,12 @@ namespace RevGame.UI
         {
             if (_phase == Phase.Idle && _page == 0)
             {
-                transform.Find("Sponsor")?.gameObject.SetActive(true);
+                Transform layer = transform.Find("Sponsor");
+                if (layer != null)
+                {
+                    layer.gameObject.SetActive(true);
+                    FrontMotion.Open(layer, "pop", null);
+                }
             }
         }
 
@@ -438,7 +445,18 @@ namespace RevGame.UI
         [RevButtonClick("btnCloseSponsor")]
         private void HideSponsor()
         {
-            transform.Find("Sponsor")?.gameObject.SetActive(false);
+            Transform layer = transform.Find("Sponsor");
+            if (layer != null && layer.gameObject.activeSelf)
+            {
+                if (IsOpened)
+                {
+                    FrontMotion.Close(layer, "pop", () => layer.gameObject.SetActive(false));
+                }
+                else
+                {
+                    layer.gameObject.SetActive(false);
+                }
+            }
         }
 
         /// <summary>请求打开项目仓库的完整链接，走统一外链入口。</summary>

@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using RevGame.Pvp.Duel;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -58,15 +59,21 @@ namespace RevGame.Pvp
             else if (!_locked && locked)
             {
                 Plate.sprite = Locked;
-                Plate.rectTransform.DOKill();
-                Plate.rectTransform.DOPunchScale(Vector3.one * .06f, .28f, 1, .6f).SetUpdate(true);
+                FrontMotion.Enter(Plate.transform, "tabs");
             }
             _locked = locked;
             if (Meter != null && _target != progress)
             {
                 _target = progress;
                 _fill?.Kill(false);
-                _fill = DOTween.To(() => Meter.fillAmount, SetFill, progress / 100f, .24f).SetEase(Ease.OutCubic).SetUpdate(true);
+                if (!FrontMotion.Enabled)
+                {
+                    SetFill(progress / 100f);
+                    return;
+                }
+                // 进度绝不使用回弹，避免数值超出权威进度。已结束的句柄也不能被别的 UI 借走。
+                _fill = DOTween.To(() => Meter.fillAmount, SetFill, progress / 100f, FrontMotion.Duration("cover", true))
+                    .SetEase(Ease.OutCubic).SetUpdate(true).SetRecyclable(false).SetLink(Meter.gameObject);
             }
         }
 
@@ -93,7 +100,8 @@ namespace RevGame.Pvp
         internal void Stop()
         {
             _fill?.Kill(false);
-            Plate.rectTransform.DOKill();
+            _fill = null;
+            FrontMotion.Reset(Plate.transform);
         }
     }
 
@@ -110,8 +118,8 @@ namespace RevGame.Pvp
         private CanvasGroup _cover;
         /// <summary>保存渐隐的动画引用，供对战界面停止或替换本次播放。</summary>
         private Tween _fade;
-        /// <summary>保存脉冲的动画引用，供对战界面停止或替换本次播放。</summary>
-        private Tween _pulse;
+        /// <summary>只给设计框内的双席、徽章与标题播放动效。底图和倒计时布局保持稳定。</summary>
+        private Transform _layout;
 
         /// <summary>选角与加载共用同一排版，编辑器离屏副本也可调用。白底原图的下沿弧线超出了默认切片。</summary>
         public void FitPreparationFrames()
@@ -129,37 +137,43 @@ namespace RevGame.Pvp
             BlackSeat.Player.supportRichText = false;
             WhiteSeat.Player.supportRichText = false;
             _cover = GetComponent<CanvasGroup>();
+            _layout = transform.Find("layout");
         }
 
-        // 淡入可见后才通知框架本面板真正打开，选角时间不会被入场动效占用。
+        /// <summary>首帧全幅遮挡。让框架先交付两席姓名和进度，再显示就位动画，权威倒计时不等动效。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
-            _fade?.Kill(false);
-            _cover.alpha = 0;
-            // 仅选角倒计时呼吸；载入页保持圆章与文字同心，淡入完成回调两页共用。
-            // 名牌与立绘整体轻升；只做正比例缩放，白方也使用原始朝向。
-            var intro = DOTween.Sequence().SetUpdate(true);
-            foreach (var seat in new[] { BlackSeat, WhiteSeat })
+            _cover.alpha = 1f;
+            onDone?.Invoke();
+            if (this != null && IsOpened)
             {
-                var root = (RectTransform)seat.Player.transform.parent;
-                intro.Join(root.DOAnchorPos(Vector2.zero, .32f).From(Vector2.down * 24).SetEase(Ease.OutCubic));
+                FrontMotion.Open(_layout, this is DuelLoadingPanel ? "cover" : "duet", null);
             }
-            intro.Join(Accent.DOScale(1, .34f).From(.86f).SetEase(Ease.OutBack, 1.15f));
-            _pulse = intro;
-            _fade = _cover.DOFade(1, .28f).SetEase(Ease.OutCubic).SetUpdate(true).OnComplete(() => onDone?.Invoke());
         }
 
-        // 退场仍完整遮挡旧场景，直到流程放行后才淡出。
+        /// <summary>选角双席同退，加载页只在流程放行后单调揭开整层，不再叠加位移。</summary>
         protected override void PlayCloseTransition(Action onDone)
         {
-            _fade?.Kill(false);
-            _fade = _cover.DOFade(0, .22f).SetUpdate(true).OnComplete(() => onDone?.Invoke());
+            if (this is DuelSelectPanel)
+            {
+                FrontMotion.Close(_layout, "duet", onDone);
+                return;
+            }
+            if (!FrontMotion.Enabled)
+            {
+                onDone?.Invoke();
+                return;
+            }
+            _fade = _cover.DOFade(0f, FrontMotion.Duration("cover", false)).SetEase(Ease.InOutSine)
+                .SetUpdate(true).SetRecyclable(false).SetLink(gameObject).OnComplete(() => onDone?.Invoke());
         }
 
         // 仅本页注册的动画随面板关闭。
         protected override void OnClose()
         {
-            _pulse?.Kill(false);
+            FrontMotion.Reset(_layout);
+            _fade?.Kill(false);
+            _fade = null;
             BlackSeat.Stop();
             WhiteSeat.Stop();
         }

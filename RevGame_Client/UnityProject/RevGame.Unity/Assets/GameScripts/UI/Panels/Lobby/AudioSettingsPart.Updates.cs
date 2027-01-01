@@ -203,10 +203,15 @@ namespace RevGame.UI
             {
                 return;
             }
+            bool changed = !_updatePage.gameObject.activeSelf || _maintaining || _readingPage >= 0;
             SetUpdatesVisible(true);
             _maintaining = false;
             CloseVersionReader();
             RefreshDownloads();
+            if (changed)
+            {
+                RevealSettings(_updatePage, "sheet");
+            }
         }
 
         /// <summary>打开维护页只统计本机文件，不自动修复或下载。回到版本页时保留尚未消费的合法更新计划。</summary>
@@ -216,6 +221,7 @@ namespace RevGame.UI
             {
                 return;
             }
+            bool before = _maintaining;
             if (_maintaining)
             {
                 _maintaining = false;
@@ -226,6 +232,10 @@ namespace RevGame.UI
                 SubmitVersionAction(updates => updates.InspectCache());
             }
             RefreshUpdatePage();
+            if (_maintaining != before)
+            {
+                RevealSettings(_updateBody, "route");
+            }
         }
 
         /// <summary>按钮文字和可点击性从同一状态绘制，不根据最后一次点击猜测操作结果。</summary>
@@ -413,6 +423,7 @@ namespace RevGame.UI
             {
                 CloseVersionReader();
                 RefreshUpdatePage();
+                RevealSettings(_updateBody, "route");
             }
             else if (_updates.Busy)
             {

@@ -183,12 +183,24 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>队列切换活动票据前撤销在途开窗或关掉当前窗体。</summary>
+        /// <summary>面板首次显示时接管已完成预热的立绘。只有实际显示的面板才能延长租约到退场末帧。</summary>
+        internal GamePortraitScope TakePortraitScope()
+        {
+            GamePortraitScope scope = _portraitScope;
+            _portraitScope = null;
+            return scope;
+        }
+
+        /// <summary>未交付的请求按类型撤销。旧窗口退场期间若已出现下一张卡片，不能按类型把它关闭。</summary>
         private void Hide(RevPopupRequest request)
         {
             try
             {
-                RevUI.Close<GameMessageBoxPanel>();
+                GameMessageBoxPanel panel = RevUI.Get<GameMessageBoxPanel>();
+                if (panel == null || ReferenceEquals(panel.Data, this))
+                {
+                    RevUI.Close<GameMessageBoxPanel>();
+                }
             }
             finally
             {
@@ -196,7 +208,7 @@ namespace RevGame.UI
             }
         }
 
-        /// <summary>窗口解绑图片后归还实际图集租约，未打开的请求也可以安全执行。</summary>
+        /// <summary>仅回收还在请求中的立绘。已交付部分由对应面板在关闭后释放。</summary>
         private void ReleasePortrait()
         {
             Portrait = null;

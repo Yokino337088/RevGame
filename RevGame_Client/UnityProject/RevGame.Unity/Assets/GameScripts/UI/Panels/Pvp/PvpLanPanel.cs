@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RevGame.Pvp.Networking;
+using RevGame.UI;
 using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
@@ -169,6 +170,23 @@ namespace RevGame.Pvp
             plate.gameObject.AddComponent<LanButtonCorners>();
             _duelSearchButton.transform.Find("westIcon").GetComponent<Image>().sprite = envelope.sprite;
             title.color = DuelInk;
+        }
+
+        /// <summary>只在首次交付列表时播放菜单入场，新发现的设备不重播全页。</summary>
+        protected override void PlayOpenTransition(Action onDone)
+        {
+            onDone?.Invoke();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, "page", null);
+            }
+        }
+
+        /// <summary>交接前停止列表惯性，保留真实搜索和取消状态。</summary>
+        protected override void PlayCloseTransition(Action onDone)
+        {
+            _scroll.StopMovement();
+            FrontMotion.Close(transform, "page", onDone);
         }
 
         /// <summary>准备这次打开的列表。发布后由导航接管邀请控件挂载。</summary>
@@ -459,6 +477,7 @@ namespace RevGame.Pvp
             RectTransform root = row.Root;
             root.name = "device" + row.Index;
             Button button = PaintPeer(root, peer);
+            ButtonFeedback.AttachFront(button);
             int version = row.BindingVersion;
             // 滚动复用同一按钮时，旧绑定的回调不得向原先的玩家发送邀请。
             UnityEngine.Events.UnityAction listener = () =>

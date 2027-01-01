@@ -44,6 +44,22 @@ namespace RevGame.UI
         /// <summary>复用结算按钮样式的退场入口，由本面板随预制体实例持有。</summary>
         private Button _btnHome;
 
+        /// <summary>让本轮数据与可见控件在首帧就绪，再显露内部图面，避免先看到缓存的旧文字。</summary>
+        protected override void PlayOpenTransition(System.Action onDone)
+        {
+            onDone();
+            if (this != null && IsOpened)
+            {
+                FrontMotion.Open(transform, "result", null);
+            }
+        }
+
+        /// <summary>退场时保留原布局，由框架回收面板。</summary>
+        protected override void PlayCloseTransition(System.Action onDone)
+        {
+            FrontMotion.Close(transform, "result", onDone);
+        }
+
         /// <summary>沿用已发布的结算卡，透明输入层拦住框外点击，卡内提供重试和退场。</summary>
         protected override void OnBindView()
         {

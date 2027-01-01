@@ -774,7 +774,7 @@ namespace RevGame.Endless
             _runModal.Present(title, left, middle, right,
                 reroll: run.phase == EndlessPhase.Upgrade && run.rerolls > 0,
                 canResume: run.phase == EndlessPhase.Paused,
-                screenShake: run.shake);
+                screenShake: run.shake, result: run.phase == EndlessPhase.Result);
         }
         /// <summary>暂停时显示已有祝福。第五项出现后在第三项后换行，避免分隔点或等级被单独挤到下一行。</summary>
         private string BuildSummary(EndlessRun run)

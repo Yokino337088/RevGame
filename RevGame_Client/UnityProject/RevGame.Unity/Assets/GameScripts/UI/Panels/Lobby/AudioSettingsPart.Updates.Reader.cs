@@ -26,6 +26,8 @@ namespace RevGame.UI
         private string[] _readingLines = Array.Empty<string>();
         /// <summary>当前页下标，负数表示不在阅读界面。</summary>
         private int _readingPage = -1;
+        /// <summary>实际落屏的页码。进度或状态重绘同一页时保持文字稳定。</summary>
+        private int _shownReaderPage = -1;
         /// <summary>阅读内容绑定的检查代次，新的版本操作不能沿用旧说明。</summary>
         private int _readingRequest;
 
@@ -82,6 +84,7 @@ namespace RevGame.UI
             _readingLines = rows.ToArray();
             _readerHeading.text = title;
             _readingPage = 0;
+            _shownReaderPage = -1;
             _versionReader.gameObject.SetActive(true);
             RefreshUpdatePage();
         }
@@ -121,6 +124,11 @@ namespace RevGame.UI
             VersionButton(_rollbackAction, "上一页", _readingPage > 0);
             VersionButton(_restoreAction, "下一页", _readingPage + 1 < pages);
             VersionButton(_updateAction, _maintaining ? "返回维护" : "返回版本", true);
+            if (_shownReaderPage != _readingPage)
+            {
+                _shownReaderPage = _readingPage;
+                RevealSettings(_versionReader, "list");
+            }
         }
 
         /// <summary>离开阅读或请求代次改变后立即撤销旧列表，隐藏的控件不会响应过时内容。</summary>

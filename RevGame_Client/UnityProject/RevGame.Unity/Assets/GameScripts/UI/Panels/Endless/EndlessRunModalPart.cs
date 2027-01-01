@@ -93,7 +93,7 @@ namespace RevGame.Endless
         }
 
         /// <summary>绘制 HUD 提交的阶段内容。暂停时在三键下方显示震屏状态，升级时按重抽资格显示辅助按钮。</summary>
-        public void Present(string title, string left, string middle, string right, bool reroll, bool canResume, bool screenShake)
+        public void Present(string title, string left, string middle, string right, bool reroll, bool canResume, bool screenShake, bool result = false)
         {
             bool wasVisible = IsVisible;
             IsVisible = true;
@@ -104,14 +104,17 @@ namespace RevGame.Endless
                 _inputSurface.transform.SetAsLastSibling();
                 transform.SetAsLastSibling();
                 _inputSurface.SetActive(true);
-                RevUIAnim.PopIn((RectTransform)transform, .32f, null, this);
+                if (!result)
+                {
+                    RevUIAnim.PopIn((RectTransform)transform, .32f, null, this);
+                }
             }
 
             // 先铺上内容并启用目标按钮，再开始各自的动画。空选项保持隐藏。
             _title.text = title;
-            PresentChoice(_left, _leftText, left, 0);
-            PresentChoice(_middle, _middleText, middle, 1);
-            PresentChoice(_right, _rightText, right, 2);
+            PresentChoice(_left, _leftText, left, 0, result);
+            PresentChoice(_middle, _middleText, middle, 1, result);
+            PresentChoice(_right, _rightText, right, 2, result);
             if (canResume)
             {
                 SetScreenShakeLabel(screenShake);
@@ -122,6 +125,10 @@ namespace RevGame.Endless
             }
             _secondary.SetActive(canResume || reroll);
             _close.SetActive(canResume);
+            if (result && !wasVisible)
+            {
+                FrontMotion.Open(transform, "result", null);
+            }
         }
 
         /// <summary>只在震屏状态变化时切换图标；没有滑块的旧版面板仍用文字指示状态。</summary>
@@ -144,7 +151,7 @@ namespace RevGame.Endless
         }
 
         /// <summary>一个选项只在有内容时参与显示和点击。动画间隔沿用原 HUD。</summary>
-        private static void PresentChoice(Button button, Text label, string text, int index)
+        private static void PresentChoice(Button button, Text label, string text, int index, bool result)
         {
             Transform target = button.transform;
             target.DOKill(false);
@@ -156,6 +163,12 @@ namespace RevGame.Endless
             }
             label.text = text;
             button.gameObject.SetActive(true);
+            if (result)
+            {
+                // 战绩由整卡统一显露，保存回执变化只换文字。
+                target.localScale = Vector3.one;
+                return;
+            }
             target.localScale = Vector3.zero;
             target.DOScale(1f, .3f).SetDelay(.08f + index * .07f).SetEase(Ease.OutBack).SetUpdate(true);
         }

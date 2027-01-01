@@ -51,6 +51,11 @@ namespace RevGame.UI
             {
                 _replayStatus.text = "保存失败：" + error.Message;
             }
+            finally
+            {
+                // 无论是等帧、失败或已写盘，只给状态文字一次局部反馈。
+                FrontMotion.Enter(_replayStatus.transform, "float");
+            }
         }
 
         /// <summary>打开与大厅共用的档案预制体，由结算 HUD 持有并回收。</summary>
@@ -67,7 +72,7 @@ namespace RevGame.UI
             {
                 return false;
             }
-            part.ClosePart();
+            part.Dismiss();
             return true;
         }
 
@@ -88,6 +93,7 @@ namespace RevGame.UI
             if (label != null)
             {
                 label.text = "退出回放";
+                FrontMotion.Enter(label.transform.parent, "panel");
             }
         }
     }

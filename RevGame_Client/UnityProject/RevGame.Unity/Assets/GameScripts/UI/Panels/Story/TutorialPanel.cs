@@ -87,7 +87,8 @@ namespace RevGame.UI
                 throw new InvalidOperationException("教学提示底图未随 UIMenus 图集就绪");
             }
             _hintBackground.overrideSprite = _hintSprite;
-            // 动画由共享Shader的时间驱动，不克隆材质，也不对原按钮做缩放或透明度动画。
+            FrontMotion.Enter(_hintBackground.transform, "talk");
+            // 焦点动画由共享Shader的时间驱动，不克隆材质，也不对原按钮做缩放或透明度动画。
             RevTimer.Every(0.1f, RefreshView, owner: this);
         }
         /// <summary>读取当前教学状态和目标。点错时换成当前操作提示，并保留真实目标高亮。</summary>

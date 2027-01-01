@@ -223,11 +223,24 @@ namespace RevGame.UI
                 {
                     return;
                 }
+                // 同页更新实验或自动阅读按钮时保持画面稳定，只为实际翻页和新浮层入场。
+                bool reveal = !_viewStarted || Step != next.Step || Over != next.Over ||
+                    Num != next.Lesson || Page != next.Slide;
                 _position = next;
                 _backgroundName = background;
                 _boardName = board;
                 _viewStarted = true;
                 Render();
+                if (reveal)
+                {
+                    string kind = Over == "index" || Over == "note" ? "sheet" :
+                        Over == "zoom" || Step == "end" ? "dialog" : Step == "home" ? "page" : "talk";
+                    FrontMotion.Enter(_sheet.transform, kind);
+                }
+                else
+                {
+                    ButtonFeedback.AttachTree(_sheet.transform);
+                }
 
                 // 独立预览画面不改变阅读进度，读到结尾时清掉旧书签。
                 if (Step == "read" && Over.Length == 0)
