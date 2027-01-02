@@ -308,6 +308,13 @@ namespace RevGame.Editor
             }
         }
 
+        /// <summary>只给离屏渲染副本装配奖励袋，保留编辑阶段原始预制体。</summary>
+        public static void PrepareRewardBags(GameObject root, string sample)
+        {
+            root.GetComponent<RewardPanel>().PreviewRewardBags(sample);
+        }
+
+        /// <summary>预制体编辑阶段维持原图标的非侵入式预览。</summary>
         private void ShowRewards()
         {
             var icons = new SerializedObject(_root.GetComponent<RewardPanel>()).FindProperty("rewardIcons");
@@ -378,8 +385,13 @@ namespace RevGame.Editor
             public int overlays, spriteOverrides;
         }
 
+        /// <summary>撤下预览层与临时精灵，并在相机释放前归还奖励材质。</summary>
         public void Dispose()
         {
+            if (_root != null && _root.TryGetComponent(out RewardPanel reward) && _root.transform.Find("RewardVista") != null)
+            {
+                reward.ReleaseRewardPreview();
+            }
             foreach (var (image, sprite) in _overrides)
             {
                 if (image != null && image.overrideSprite == sprite)

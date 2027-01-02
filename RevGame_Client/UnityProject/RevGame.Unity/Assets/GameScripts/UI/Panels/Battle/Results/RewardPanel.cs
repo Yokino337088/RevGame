@@ -3,6 +3,7 @@
 // 数据由服务在打开面板前确定；这里只读标题、说明和图标，点击只提交选项编号。
 // ============================================================
 using System;
+using DG.Tweening;
 using System.Collections.Generic;
 using RevGame.Data;
 using RevGame.Flow;
@@ -14,7 +15,7 @@ namespace RevGame.UI
 {
     /// <summary>奖励面板负责装配显示与按钮，业务状态从所属流程读取。</summary>
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose)]
-    public sealed class RewardPanel : RevUIPanel<RewardPanel.RewardData>
+    public sealed partial class RewardPanel : RevUIPanel<RewardPanel.RewardData>
     {
         /// <summary>集中保存奖励数据所需的数据，供远征战斗界面在入口或结果中传递。</summary>
         public sealed class RewardData
@@ -50,17 +51,31 @@ namespace RevGame.UI
             onDone();
             if (this != null && IsOpened)
             {
-                FrontMotion.Open(transform, "grid", null);
+                if (_bags == null)
+                {
+                    FrontMotion.Open(transform, "grid", null);
+                }
+                else
+                {
+                    _motion = DOVirtual.Float(0, 1, .54f, EnterBags).SetEase(Ease.Linear)
+                        .SetUpdate(true).SetRecyclable(false).OnComplete(() => _motion = null);
+                }
             }
         }
 
         /// <summary>奖励卡在安全框内落屏。每张卡分别布置奖励名称、影响范围和具体效果。</summary>
         protected override void OnBindView()
         {
-            ButtonFeedback.Attach(transform, "choice0", "choice1", "choice2");
             GameMobileLayout.SeparateViewportVeil(transform, showBackground: false);
-            GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
             _cards = new[] { BindCard(_choice0), BindCard(_choice1), BindCard(_choice2) };
+            if (rewardVista != null && rewardWrap != null && rewardTrim != null &&
+                rewardFoil != null && rewardFoil.shader.isSupported && rewardFoil.GetTexture("_Crests") != null)
+            {
+                BuildFoil();
+                return;
+            }
+            ButtonFeedback.Attach(transform, "choice0", "choice1", "choice2");
+            GameMobileLayout.EnableSafePanel(transform, GameMobileLayout.ViewportVeil);
         }
 
         /// <summary>复用预制体的图标和字体，独立摆放三行文字，长描述限制在卡片正文区。</summary>
@@ -128,6 +143,10 @@ namespace RevGame.UI
                     _ => "消耗道具"
                 };
                 card.Detail.text = reward.Description;
+                if (_bags != null)
+                {
+                    RefreshBag(i, reward);
+                }
             }
         }
 
@@ -146,12 +165,19 @@ namespace RevGame.UI
                 card.Icon.sprite = claimedIcon;
                 card.Icon.enabled = true;
             }
+            if (_bags != null)
+            {
+                OpenSeal(onDone);
+                return;
+            }
             RevUIAnim.Play(this, RevUIAnimPreset.FadeOut, .34f, onDone, owner: this);
         }
 
         /// <summary>退场完成或战斗域回收时，把领取反馈的生命周期交还给章节流程。</summary>
         protected override void OnClose()
         {
+            _motion?.Kill(false);
+            _motion = null;
             RevServices.Get<GameFlow>()?.ClearChapterRewardReceipt(this);
         }
 
@@ -186,7 +212,14 @@ namespace RevGame.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
-        /// <summary>读取实际奖励图标与标签，供剧情状态 GM 检查三张卡和领取反馈。</summary>
+        /// <summary>回读实际包装、三张图标与选择锁。只读状态不会推进对局。</summary>
+        internal string FoilStatus()
+        {
+            return _bags == null ? "fallback" : $"ready={IsOpened}, selected={_selected}, " +
+                $"crests={_bags[0].Crest}/{_bags[1].Crest}/{_bags[2].Crest}, receipt={ShowingReceipt}";
+        }
+
+        /// <summary>读取包装实际图标格或旧版精灵及标签，供剧情状态 GM 检查。</summary>
         internal object CardsForCheck()
         {
             var items = new object[_cards.Length];
@@ -195,7 +228,8 @@ namespace RevGame.UI
                 var card = _cards[i];
                 items[i] = new Dictionary<string, object>
                 {
-                    ["icon"] = card.Icon.isActiveAndEnabled && card.Icon.sprite != null ? card.Icon.sprite.name : "",
+                    ["icon"] = _bags != null ? "RewardCrests_" + _bags[i].Crest :
+                        card.Icon.isActiveAndEnabled && card.Icon.sprite != null ? card.Icon.sprite.name : "",
                     ["title"] = card.Title.text, ["scope"] = card.Scope.text
                 };
             }

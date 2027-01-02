@@ -198,6 +198,7 @@ namespace Revolution
         public const string UI_Panel_Pvp_DuelPrep = "UI/Panel/Pvp/DuelPrep/";
         public const string UI_Panel_Pvp_DuelReplay = "UI/Panel/Pvp/DuelReplay/";
         public const string UI_Panel_Pvp_Menu = "UI/Panel/Pvp/Menu/";
+        public const string UI_Panel_RewardFoil = "UI/Panel/RewardFoil/";
         public const string UI_Panel_Settings = "UI/Panel/Settings/";
         public const string UI_Panel_Story = "UI/Panel/Story/";
         public const string UI_Panel_Victory = "UI/Panel/Victory/";

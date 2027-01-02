@@ -502,6 +502,9 @@ namespace RevGame.Bootstrap
                     board.HideAttackRange();
                     return "攻击范围已收起，本次显示过 " + count + " 格";
                 });
+                // 诊断仅回读奖励面板；测试领取用原按钮点击命令，避免跳过下载或旧档确认。
+                RegisterCommand("远征/奖励袋状态", "查询当前奖励图案编号及领取锁", _ =>
+                    RevUI.Get<RewardPanel>()?.FoilStatus() ?? "closed");
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/选奖励", "选择0~2号奖励", args => BattleResult(Logic().ChooseReward(args.Int(0, 0))), RevGMArg.Int("选项"));
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/跳过", "最后一个普通回合未落牌时跳过换攻击强化，回合号见章回目录", args => BattleResult(Logic().SkipRound()));
                 RevGame.Bootstrap.GameGmCommands.RegisterCommand("RevGame/战斗事件", "战斗中按BattleEventKind编号触发事件，含攻击/防御/攻速/生命；受导表冷却与次数约束", args =>

@@ -173,6 +173,11 @@ namespace RevGame.Editor
                     board.transform.Find("scoring").gameObject.SetActive(scoring);
                 };
             }
+            else if (!args.plain && args.prefab == "Assets/GameRes/UI/Panel/RewardPanel.prefab")
+            {
+                // 新奖励袋必须在未连接的临时副本上重排原按钮。stone 和 receipt 分别预览长文案和开袋。
+                prepare = root => PreviewType.GetMethod("PrepareRewardBags").Invoke(null, new object[] { root, args.boardState });
+            }
             return CapturePrefab(args.prefab, args.output, 1920, 1080, args.plain, prepare);
         }
 
@@ -207,7 +212,7 @@ namespace RevGame.Editor
                 // 选关的悬停框会把图片挂到等大裁切节点下。离屏实例使用与运行时相同的普通克隆，
                 // 避免编辑器禁止调整已连接预制体的子层级。其他面板仍按原路径保留预制体连接。
                 GameObject instance;
-                if (!plain && path == GameResourceBuild.ChapterSelectPrefab)
+                if (!plain && (path == GameResourceBuild.ChapterSelectPrefab || path == "Assets/GameRes/UI/Panel/RewardPanel.prefab"))
                 {
                     instance = UnityEngine.Object.Instantiate(prefab, canvasObject.transform, false);
                 }

@@ -1119,6 +1119,7 @@ GameShader/UI/DuelPreparationRift|ui_pvp_duelprep|DuelPreparationRift
 GameShader/UI/DuelPreparationSigil|ui_pvp_duelprep|DuelPreparationSigil
 GameShader/UI/EndlessPortal|ui_endless|EndlessPortal
 GameShader/UI/LoadingPortalEffect|ui_loading|LoadingPortalEffect
+GameShader/UI/RewardFoilSurface|ui_chapters_shared|RewardFoilSurface
 GameShader/UI/SlimeTutorialHighlight|shared_shaders|SlimeTutorialHighlight
 GameShader/UI/YayaDuelFeather|pvp_duel_arena|YayaDuelFeather
 GameShader/YayaMemories/YayaBookPaper|ui_book_shared|YayaBookPaper
@@ -1228,6 +1229,7 @@ Material/UI/EndlessPortalBackdrop|ui_endless|EndlessPortalBackdrop
 Material/UI/LoadingPortal|ui_loading|LoadingPortal
 Material/UI/PvpDuelPrep/DuelRift|ui_pvp_duelprep|DuelRift
 Material/UI/PvpDuelPrep/DuelSigil|ui_pvp_duelprep|DuelSigil
+Material/UI/RewardFoil|ui_chapters_shared|RewardFoil
 Material/UI/SlimeTutorialCell|material_ui|SlimeTutorialCell
 Material/UI/SlimeTutorialHighlight|material_ui|SlimeTutorialHighlight
 Material/UI/SlimeTutorialHint|material_ui|SlimeTutorialHint
@@ -1266,6 +1268,10 @@ UI/Panel/Pvp/Menu/PvpNoticePanel|ui_pvp|PvpNoticePanel
 UI/Panel/Pvp/Menu/PvpServerPanel|ui_pvp|PvpServerPanel
 UI/Panel/Pvp/PvpPanel|ui_pvp|PvpPanel
 UI/Panel/Pvp/PvpTheme|ui_pvp|PvpTheme
+UI/Panel/RewardFoil/RewardCrests|ui_chapters_shared|RewardCrests
+UI/Panel/RewardFoil/RewardTrim|ui_chapters_shared|RewardTrim
+UI/Panel/RewardFoil/RewardVista|ui_chapters_shared|RewardVista
+UI/Panel/RewardFoil/RewardWrap|ui_chapters_shared|RewardWrap
 UI/Panel/RewardPanel|ui_chapters_shared|RewardPanel
 UI/Panel/Settings/AudioSettingsPanel|ui_settings|AudioSettingsPanel
 UI/Panel/SettlePanel|ui_chapters_shared|SettlePanel

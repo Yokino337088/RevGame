@@ -196,6 +196,10 @@ MonoBehaviour:
   - {fileID: -3888990286867711773, guid: 33b4baf944b8a0d4daa1e2b3cf5318ee, type: 3}
   - {fileID: -7071749593132268025, guid: 33b4baf944b8a0d4daa1e2b3cf5318ee, type: 3}
   claimedIcon: {fileID: 21300000, guid: 2986b6395eefdc54891a10ecc353291e, type: 3}
+  rewardVista: {fileID: 2800000, guid: df89cff5eb1abd241a1efda70d09d493, type: 3}
+  rewardWrap: {fileID: 2800000, guid: 1ce2a88e16190c0459fd9fc2934515dd, type: 3}
+  rewardTrim: {fileID: 2800000, guid: d47147709e27d6e45a0ca40f31f23add, type: 3}
+  rewardFoil: {fileID: 2100000, guid: a1ec8ba6f3ec1194a9906e07867ca9d9, type: 2}
 --- !u!114 &3077766233460506298
 MonoBehaviour:
   m_ObjectHideFlags: 0

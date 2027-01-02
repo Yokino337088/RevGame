@@ -176,7 +176,8 @@ namespace RevGame.Editor
         /// <summary>全幅 UI、棋子、山水背景和棋盘光照贴图由对应资源包直接收集，保持完整采样坐标。</summary>
         internal static bool IsStandaloneTexture(string path)
         {
-            if (path.StartsWith(LectureRoot + "/", StringComparison.Ordinal))
+            if (path.StartsWith(LectureRoot + "/", StringComparison.Ordinal) ||
+                path.StartsWith(GameRewardFoilBuild.Root, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -453,6 +454,9 @@ namespace RevGame.Editor
             }
             // 专属规则必须最后写入，否则公共 Shader 默认值会把它们带回首包。
             AssignOptionalBundles(desired);
+            // 第一章结束即需离线选奖，材质和着色器跟随面板，避免把纹理带入其他模块。
+            desired[GameRewardFoilBuild.ShaderPath] = GameRewardFoilBuild.Bundle;
+            desired[GameRewardFoilBuild.MaterialPath] = GameRewardFoilBuild.Bundle;
             // 选关专用 Shader 在共享规则之后覆盖标记，原画和遮罩也只随选关面板加载。
             foreach (string path in ChapterSelectAssets)
             {
@@ -560,7 +564,7 @@ namespace RevGame.Editor
         }
 
         /// <summary>检查实际图集归属、资源标记、目标 Shader 与依赖，再生成运行时映射和路径常量。</summary>
-        private static string ValidateAndGenerate(BuildTarget target, bool removeUnusedNames)
+        internal static string ValidateAndGenerate(BuildTarget target, bool removeUnusedNames)
         {
             string atlasReport = GameSpriteAtlasBuild.Validate();
             string usageReport = GameResourceUsage.Validate();

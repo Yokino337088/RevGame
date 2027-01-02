@@ -364,7 +364,7 @@ namespace RevGame.Editor
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
-        /// <summary>将四类专用图标和独立领取对勾写入奖励预制体。缺少原图时返回旧版装配入口。</summary>
+        /// <summary>将星箔袋与旧版回退图标一起装配到原奖励预制体。</summary>
         internal static bool ApplyReward(RewardPanel panel)
         {
             var icons = AssetDatabase.LoadAllAssetsAtPath(RewardIconPath).OfType<Sprite>()
@@ -382,6 +382,7 @@ namespace RevGame.Editor
                 values.GetArrayElementAtIndex(i).objectReferenceValue = icons[RewardSpriteNames[i]];
             }
             data.FindProperty("claimedIcon").objectReferenceValue = claimed;
+            GameRewardFoilBuild.Bind(data);
             data.ApplyModifiedPropertiesWithoutUndo();
             return true;
         }

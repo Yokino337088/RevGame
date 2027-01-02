@@ -1,20 +1,24 @@
 ManifestFileVersion: 0
-CRC: 2871900945
+CRC: 3556370129
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: c4890116d3e31124ff477bde9f6829e0
+    Hash: 6e43e1ef651e39a18b70f5212c2dd7ee
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 5e8ed066005f242de7b7e8c9c2c677c5
+    Hash: bfa108e14e926939a7dbeca954ab3f82
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: c4890116d3e31124ff477bde9f6829e0
+    Hash: 6e43e1ef651e39a18b70f5212c2dd7ee
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
   Script: {instanceID: 0}
 - Class: 114
   Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
@@ -89,8 +93,14 @@ SerializeReferenceClassIdentifiers:
   ClassName: UnityEngine.UI.SpriteState
 Assets:
 - Assets/GameRes/UI/Panel/RewardPanel.prefab
+- Assets/GameRes/UI/Panel/RewardFoil/RewardTrim.png
+- Assets/GameRes/UI/Panel/RewardFoil/RewardWrap.png
+- Assets/GameRes/UI/Panel/RewardFoil/RewardVista.png
+- Assets/GameShader/UI/RewardFoilSurface.shader
 - Assets/GameRes/UI/Panel/PreparePanel.prefab
 - Assets/GameRes/UI/Panel/BattleHudPanel.prefab
+- Assets/GameRes/UI/Panel/RewardFoil/RewardCrests.png
+- Assets/GameRes/Material/UI/RewardFoil.mat
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 - Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
