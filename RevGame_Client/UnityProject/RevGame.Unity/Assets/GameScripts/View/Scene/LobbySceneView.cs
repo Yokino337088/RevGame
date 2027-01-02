@@ -52,6 +52,8 @@ namespace RevGame.View
         private Rect _lastSafeArea;
         /// <summary>上次确认已完全遮住大厅的面板。页面停留期间直接复查这一项，避免重复搜索。</summary>
         private RevUIPanel _coveringPanel;
+        /// <summary>已确认被不透明弹层盖住的大厅。只在遮挡关系变化时改一次透明度。</summary>
+        private HomePanel _hiddenMenu;
         /// <summary>材质、图集和首帧都可画后为true，过场据此等待。</summary>
         public bool Ready
         {
@@ -170,19 +172,32 @@ namespace RevGame.View
                 _preparing = false;
             }
         }
-        /// <summary>在大厅相机剔除前刷新背景和角色。遮挡期间关闭两个渲染器和待机动画，保留已加载的资源。</summary>
+        /// <summary>相机剔除前同步场景与大厅控件。全屏页入场结束才停绘，退场第一帧就归还。</summary>
         internal void RefreshVisibility()
         {
             if (!Ready)
             {
                 return;
             }
-            if (!CoversLobby(_coveringPanel))
+            if (CoversLobby(_coveringPanel))
             {
-                _coveringPanel = FindCoveringPanel();
+                // 同一全屏页面落稳后，不再逐帧查菜单、读三个原生组件或重复写透明度。
+                return;
             }
-
+            _coveringPanel = FindCoveringPanel();
             bool visible = _coveringPanel == null;
+            if (visible)
+            {
+                RestoreMenu();
+            }
+            else if (_hiddenMenu == null && _coveringPanel.Layer == RevUILayer.Popup)
+            {
+                HomePanel menu = RevUI.Get<HomePanel>();
+                if (menu != null && menu.SuspendCoveredInk())
+                {
+                    _hiddenMenu = menu;
+                }
+            }
             if (cottageRenderer.enabled != visible)
             {
                 cottageRenderer.enabled = visible;
@@ -197,9 +212,24 @@ namespace RevGame.View
             }
         }
 
-        /// <summary>只认有全屏底图的页面，半透明设置和确认框本身不遮住大厅。</summary>
-        private static RevUIPanel FindCoveringPanel()
+        /// <summary>场景释放和遮挡撤销共用同一路径。面板已自行回池时允许重复归还。</summary>
+        private void RestoreMenu()
         {
+            if (_hiddenMenu != null)
+            {
+                _hiddenMenu.ResumeCoveredInk();
+                _hiddenMenu = null;
+            }
+        }
+
+        /// <summary>普通大厅先看图层栈，省掉每帧拼面板路径。多层叠放时保留原来的完整遮挡检查。</summary>
+        internal static RevUIPanel FindCoveringPanel()
+        {
+            if (RevUI.TopOf(RevUILayer.Normal) is HomePanel home && home.IsOpened &&
+                RevUI.TopOf(RevUILayer.Top) == null && RevUI.TopOf(RevUILayer.Popup) == null)
+            {
+                return null;
+            }
             RevUIPanel panel = RevUI.Get<LevelSelectPanel>();
             if (CoversLobby(panel))
             {
@@ -256,8 +286,8 @@ namespace RevGame.View
         /// <summary>可见时才计算原画和角色布局。隐藏期间改分辨率，恢复的第一帧按最新视口定位。</summary>
         public void FitCamera()
         {
-            if (lobbyCamera == null || cottageRenderer.sharedMaterial == null || yayaRenderer.sprite == null ||
-                (Application.isPlaying && (!Ready || !cottageRenderer.enabled)))
+            if ((Application.isPlaying && (!Ready || _coveringPanel != null || !cottageRenderer.enabled)) ||
+                lobbyCamera == null || cottageRenderer.sharedMaterial == null || yayaRenderer.sprite == null)
             {
                 return;
             }
@@ -430,6 +460,7 @@ namespace RevGame.View
         {
             // 先关闭场景就绪状态和正在使用资源的组件，再归还动画、背景材质和图集租约。
             Ready = false;
+            RestoreMenu();
             _coveringPanel = null;
             if (yayaAnimator != null)
             {

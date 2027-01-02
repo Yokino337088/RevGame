@@ -27,6 +27,10 @@ namespace RevGame.Bootstrap
         [DllImport("kernel32.dll")]
         private static extern bool GetThreadTimes(IntPtr thread, out long creation, out long exit, out long kernel, out long user);
 
+        /// <summary>取主线程累计的执行周期。和墙钟分开列示，不假设处理器频率恒定。</summary>
+        [DllImport("kernel32.dll")]
+        private static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+
         /// <summary>读取当前编辑器进程的内存计数。</summary>
         [DllImport("psapi.dll")]
         private static extern bool GetProcessMemoryInfo(IntPtr process, out Memory counters, int size);
@@ -77,6 +81,8 @@ namespace RevGame.Bootstrap
             internal Memory Memory;
             /// <summary>单调时钟和当前线程的实际执行时间。</summary>
             internal long Wall, Cpu;
+            /// <summary>主线程周期计数，读取失败时为零。</summary>
+            internal ulong Cycles;
             /// <summary>托管回收次数和框架资源淘汰计数。</summary>
             internal int Gc, Trim;
         }
@@ -88,6 +94,8 @@ namespace RevGame.Bootstrap
             internal int Frame, Faults;
             /// <summary>完整间隔、到编辑器回调的区间、主线程 CPU 和两类轮询耗时。</summary>
             internal double Wall, Editor, Cpu, Preview, Files, First, Pulse;
+            /// <summary>本间隔内主线程累计的百万周期，缺测记负一。</summary>
+            internal double MainCycles;
             /// <summary>工作集变化，单位 KB。</summary>
             internal long Change;
             /// <summary>该间隔开始的近似 Unix 毫秒，精确耗时仍用单调时钟。</summary>
@@ -96,12 +104,116 @@ namespace RevGame.Bootstrap
             internal int Gc, Trim;
         }
 
+        /// <summary>短时绘制对照的读数。只在开发者显式请求时临时恢复底层图元。</summary>
+        private static string _drawResult = "idle";
+        /// <summary>绘制对照不允许和长窗重叠，退出时用代次废弃旧回调。</summary>
+        private static int _drawVersion;
+        /// <summary>本轮借用的透明度，场景和面板本身优先决定是否还需要隐藏。</summary>
+        private static RevGame.UI.HomePanel _drawing;
+
+        /// <summary>在空闲大厅比较原路径查询与实际遮挡查询的分配。在全屏页后进行实际提交次数对照。</summary>
+        private static string CompareDraw()
+        {
+            var home = RevUI.Get<RevGame.UI.HomePanel>();
+            if (home == null || !home.IsOpened || _last?._loop != null || _drawing != null)
+            {
+                throw new RevGMUsageException("请先结束已有窗口，并在大厅或全屏入口落稳后执行");
+            }
+            if (home.SuspendedInk != null)
+            {
+                _drawing = home;
+                _drawResult = "pending";
+                CompareInkAsync(home, ++_drawVersion).Forget();
+                return _drawResult;
+            }
+            if (RevUI.TopOf(RevUILayer.Popup) != null || RevUI.TopOf(RevUILayer.Top) != null)
+            {
+                return "suspended=False draws=" + UnityStats.drawCalls;
+            }
+            MeasureLookup(false);
+            MeasureLookup(true);
+            return $"suspended=False draws={UnityStats.drawCalls} oldLookupBytes={MeasureLookup(false)} lookupBytes={MeasureLookup(true)}";
+        }
+
+        /// <summary>比较同一个空闲大厅下的每次查找，预热后只量当前线程分配。</summary>
+        private static long MeasureLookup(bool current)
+        {
+            const int count = 32;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < count; ++i)
+            {
+                if (current)
+                {
+                    RevGame.View.LobbySceneView.FindCoveringPanel();
+                }
+                else
+                {
+                    RevUI.Get<RevGame.UI.LevelSelectPanel>();
+                    RevUI.Get<RevGame.UI.LoadingPanel>();
+                    RevUI.TopOf(RevUILayer.Popup);
+                }
+            }
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / count;
+        }
+
+        /// <summary>同一全屏页后临时多画四帧大厅，不触碰输入或动画。遮挡变化时由面板接管恢复。</summary>
+        private static async RevTask CompareInkAsync(RevGame.UI.HomePanel home, int version)
+        {
+            var lifetime = home.CaptureLifetime();
+            var group = home.SuspendedInk;
+            try
+            {
+                int hidden = UnityStats.drawCalls;
+                int batches = UnityStats.batches;
+                group.alpha = 1f;
+                for (int i = 0; i < 4; ++i)
+                {
+                    await RevTaskScheduler.NextFrame();
+                    if (version != _drawVersion || !lifetime.IsCurrent || group == null || home.SuspendedInk != group)
+                    {
+                        return;
+                    }
+                }
+                _drawResult = $"suspended=True draws={UnityStats.drawCalls}->{hidden} batches={UnityStats.batches}->{batches}";
+            }
+            finally
+            {
+                if (version == _drawVersion)
+                {
+                    EndDraw();
+                }
+            }
+        }
+
+        /// <summary>只归还仍处在完整遮挡下的显示层，避免迟到的回调把返回后的大厅隐藏。</summary>
+        private static void EndDraw()
+        {
+            ++_drawVersion;
+            if (_drawing != null && _drawing.SuspendedInk is CanvasGroup group && group != null && group.alpha == 1f)
+            {
+                group.alpha = 0f;
+            }
+            _drawing = null;
+            if (_drawResult == "pending")
+            {
+                _drawResult = "cancelled";
+            }
+        }
+
         /// <summary>只观察真实大厅。重复启动不覆盖在途窗口。</summary>
         internal static string Command(string mode, int seconds)
         {
+            if (mode == "draw")
+            {
+                return CompareDraw();
+            }
+            if (mode == "result")
+            {
+                return _drawResult;
+            }
             if (mode == "start" || mode == "base")
             {
-                if (_last?._loop != null || seconds < 1 || seconds > 60 || !RevUI.IsOpen<RevGame.UI.HomePanel>())
+                if (_drawing != null || _last?._loop != null || seconds < 1 || seconds > 60 || !RevUI.IsOpen<RevGame.UI.HomePanel>())
                 {
                     throw new RevGMUsageException("请在大厅结束旧窗口，再指定 1 到 60 秒");
                 }
@@ -128,7 +240,7 @@ namespace RevGame.Bootstrap
             }
             else if (mode != "state")
             {
-                throw new RevGMUsageException("请使用 start、base、state 或 stop");
+                throw new RevGMUsageException("请使用 start、base、state、stop、draw 或 result");
             }
             return _last?.Report() ?? "idle";
         }
@@ -159,6 +271,7 @@ namespace RevGame.Bootstrap
         /// <summary>窗口结束、退 Play 或卸载 GM 时只移除自己的监听。</summary>
         internal static void Stop()
         {
+            EndDraw();
             if (_last?._loop == null)
             {
                 return;
@@ -220,6 +333,7 @@ namespace RevGame.Bootstrap
                 {
                     point.Cpu = kernel + user;
                 }
+                QueryThreadCycleTime(ThreadHandle, out point.Cycles);
                 GetProcessMemoryInfo(ProcessHandle, out point.Memory, MemorySize);
                 point.Gc = GC.CollectionCount(0);
                 point.Trim = RevResAutoUnloader.TotalTrimCount;
@@ -263,6 +377,7 @@ namespace RevGame.Bootstrap
                     now - Math.Max(_end.Wall, System.Threading.Interlocked.Read(ref _pulse)))) * Ms,
                 Editor = _editor >= _end.Wall ? (_editor - _end.Wall) * Ms : -1,
                 Cpu = _end.Cpu < 0 || next.Cpu < 0 ? -1 : (next.Cpu - _end.Cpu) / 10000d,
+                MainCycles = _end.Cycles > 0 && next.Cycles >= _end.Cycles ? (next.Cycles - _end.Cycles) / 1000000d : -1,
                 Change = ((long)next.Memory.Working.ToUInt64() - (long)_end.Memory.Working.ToUInt64()) / 1024,
                 Faults = memory ? (int)(next.Memory.Faults - _end.Memory.Faults) : -1,
                 Gc = next.Gc - _end.Gc, Trim = next.Trim - _end.Trim, Preview = _preview * Ms, Files = _files * Ms
@@ -278,13 +393,26 @@ namespace RevGame.Bootstrap
                 return $"active={_loop != null} count={_count}";
             }
             Array.Sort(_samples, 0, _count, Comparer);
-            int longGaps = 0;
+            int longGaps = 0, over100 = 0, over140 = 0, delayedPulse = 0;
             double preview = 0, files = 0;
             for (int i = 0; i < _count; i++)
             {
                 if (_samples[i].Wall >= 50)
                 {
                     ++longGaps;
+                    // 旁路线程也超过 30 毫秒未唤醒时单独计数。时间重合不能直接判定是哪一个线程在等待。
+                    if (_samples[i].Pulse >= 30)
+                    {
+                        ++delayedPulse;
+                    }
+                    if (_samples[i].Wall >= 100)
+                    {
+                        ++over100;
+                    }
+                    if (_samples[i].Wall >= 140)
+                    {
+                        ++over140;
+                    }
                 }
                 preview = Math.Max(preview, _samples[i].Preview);
                 files = Math.Max(files, _samples[i].Files);
@@ -294,15 +422,17 @@ namespace RevGame.Bootstrap
                 "count={0} base={1} over50={2} p50={3:F2} p95={4:F2} p99={5:F2} preview={6:F3} files={7:F3} readUs={8:F2}",
                 _count, _baseline, longGaps, _samples[_count / 2].Wall, _samples[_count / 20].Wall,
                 _samples[_count / 100].Wall, preview, files, _cost * Ms * 1000 / _count);
-            report.AppendFormat(CultureInfo.InvariantCulture, " maxReadMs={0:F2}\n", _readPeak * Ms);
-            report.AppendLine("frame gapMs editorIn editorOut mainCpu pulse faults deltaKB gc trim previewMs fileMs utcMs");
+            report.AppendFormat(CultureInfo.InvariantCulture,
+                " maxReadMs={0:F2} over100={1} over140={2} longWithPulse30={3}\n",
+                _readPeak * Ms, over100, over140, _baseline ? -1 : delayedPulse);
+            report.AppendLine("frame gapMs editorIn editorOut mainCpu pulse faults deltaKB gc trim previewMs fileMs utcMs mainMCycles");
             for (int i = 0; i < Math.Min(_count, 12); i++)
             {
                 Gap row = _samples[i];
                 report.AppendFormat(CultureInfo.InvariantCulture,
-                    "{0} {1:F2} {2:F2} {3:F2} {4:F2} {5:F2} {6} {7} {8} {9} {10:F2} {11:F2} {12}\n",
+                    "{0} {1:F2} {2:F2} {3:F2} {4:F2} {5:F2} {6} {7} {8} {9} {10:F2} {11:F2} {12} {13:F2}\n",
                     row.Frame, row.Wall, row.First, row.Editor, row.Cpu, row.Pulse,
-                    row.Faults, row.Change, row.Gc, row.Trim, row.Preview, row.Files, row.Start);
+                    row.Faults, row.Change, row.Gc, row.Trim, row.Preview, row.Files, row.Start, row.MainCycles);
             }
             return report.ToString();
         }

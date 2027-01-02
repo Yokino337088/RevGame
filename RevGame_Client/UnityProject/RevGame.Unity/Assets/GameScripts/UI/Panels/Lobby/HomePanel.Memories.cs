@@ -26,6 +26,44 @@ namespace RevGame.UI
         private Tween _memorySpeechTween;
         /// <summary>保存收藏大厅，供大厅读取。</summary>
         private LobbySceneView _memoryLobby;
+        /// <summary>只借用大厅根节点的显示透明度。输入、子控件生命周期和布局继续由框架持有。</summary>
+        private CanvasGroup _coveredInk;
+        /// <summary>只有本次实际提交过隐藏时才有权恢复。</summary>
+        private bool _inkSuspended;
+#if UNITY_EDITOR_WIN
+        /// <summary>仅供编辑器短时绘制对照读取本次遮挡的持有者。</summary>
+        internal CanvasGroup SuspendedInk => _inkSuspended ? _coveredInk : null;
+#endif
+
+        /// <summary>全屏背景已经落稳且框架已拦截大厅输入时，跳过被完全遮住的大厅图元。</summary>
+        internal bool SuspendCoveredInk()
+        {
+            if (!IsOpened || !IsCovered)
+            {
+                return false;
+            }
+            if (_coveredInk == null && !TryGetComponent(out _coveredInk))
+            {
+                _coveredInk = gameObject.AddComponent<CanvasGroup>();
+            }
+            if (_coveredInk.alpha != 1f)
+            {
+                return false;
+            }
+            _coveredInk.alpha = 0f;
+            _inkSuspended = true;
+            return true;
+        }
+
+        /// <summary>恢复本次隐藏的按钮和标题，不覆盖其他表现后来写入的淡入淡出。</summary>
+        internal void ResumeCoveredInk()
+        {
+            if (_inkSuspended && _coveredInk != null && _coveredInk.alpha == 0f)
+            {
+                _coveredInk.alpha = 1f;
+            }
+            _inkSuspended = false;
+        }
         /// <summary>保存播过未读，供大厅读取。</summary>
         private int _spokenUnread;
         /// <summary>跟踪大厅的开场书本是否成立。</summary>
@@ -53,12 +91,16 @@ namespace RevGame.UI
             _menuWarmup = new FrontPanelWarmup(this);
         }
 
-        /// <summary>在被遮挡回调中更新大厅相关状态。</summary>
+        /// <summary>遮挡恢复时立即还原显示。半透明设置和确认框只沿用原来的提示规则。</summary>
         protected override void OnCovered(bool covered)
         {
             if (covered)
             {
                 HideCottageStoryTip();
+            }
+            else
+            {
+                ResumeCoveredInk();
             }
             if (State == RevUIPanelState.Opened)
             {
@@ -69,6 +111,7 @@ namespace RevGame.UI
         /// <summary>关闭大厅时先停止并释放主题曲，再清理提示及监听。被设置弹窗覆盖时保持播放。</summary>
         protected override void OnClose()
         {
+            ResumeCoveredInk();
             _menuWarmup?.Dispose();
             _menuWarmup = null;
             AudioSettingsPart.ReleaseRetained(this);
