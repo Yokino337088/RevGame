@@ -12,6 +12,12 @@ namespace RevGame.Pvp
     [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "PvpMenu", Mask = RevUIMaskMode.None)]
     public sealed class PvpEntryPanel : RevUIPanel
     {
+        /// <summary>只在本次对战菜单持有模型库与回放的额外资源。</summary>
+        private FrontPanelWarmup _details;
+
+        /// <summary>只在回放预制体已到达时用于装配休眠 Part。提前点击会清除标记。</summary>
+        internal bool PreparingReplay { get; set; }
+
         /// <summary>面板随包持有的画境控件合图。</summary>
         [SerializeField] private Texture2D themeSheet;
         /// <summary>背景选择器与本面板同寿命，复用时只需收起窗口。</summary>
@@ -49,6 +55,9 @@ namespace RevGame.Pvp
         /// <summary>关闭菜单时收回背景选择浮层。</summary>
         protected override void OnClose()
         {
+            _details?.Dispose();
+            PreparingReplay = false;
+            _details = null;
             _themePicker?.Close();
             _duelControlsDialog?.Dispose();
             _duelControlsDialog = null;
@@ -171,6 +180,8 @@ namespace RevGame.Pvp
         protected override void OnOpen()
         {
             _entering = false;
+            _details?.Dispose();
+            _details = new FrontPanelWarmup(this);
             PaintDuelControls();
             var flow = RevServices.GetRequired<GameFlow>();
             ShowTutorialChoice(flow.Screen == GameScreen.Home && flow.ShouldPromptPvpTutorial);

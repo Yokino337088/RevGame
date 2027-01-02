@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace RevGame.UI
 {
     /// <summary>在同一本纸书中查看项目资料和作者正文。纸卷使用收藏书的原画与材质。</summary>
-    [RevUIPanel(RevResPath.UI_Panel + "ProjectOpenSource", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose)]
+    [RevUIPanel(RevResPath.UI_Panel + "ProjectOpenSource", RevUILayer.Popup, ExclusiveGroup = "LobbyBook", CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed partial class ProjectOpenSourcePanel : RevUIPanel, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         /// <summary>展示在项目总览上的简短仓库地址。</summary>
@@ -107,6 +107,17 @@ namespace RevGame.UI
         /// <summary>绑定书本材质、正文和只在开合期间绘制的纸页层。</summary>
         protected override void OnBindView()
         {
+            FrontFrameTrace.Mark("projectBind");
+        }
+
+        /// <summary>把原有绑定按依赖顺序放在不同帧。隐藏预备期间不发布赞助按钮或打开外部链接。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            await RevTask.Yield();
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
 #if UNITY_ANDROID || UNITY_EDITOR
             // 先创建按钮，再绑定点击反馈。正式桌面与网页版本沿用单个关闭按钮。
             BuildWeChatEntry();
@@ -122,6 +133,12 @@ namespace RevGame.UI
             _cover.material = _coverMaterial;
             // 项目书没有照片定位依赖，整幅书景可随屏幕拉伸，正文和导航仍使用安全设计框。
             _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("Navigation/btnClose").GetComponent<Button>(), CloseSelf, stretchArtwork: true);
+            FrontFrameTrace.Mark("projectCover");
+            await RevTask.Yield();
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
             // 从配置中间附近的标点分栏，保留原文；两栏共用同一滚动内容，长文仍可阅读。
             string message = configuration.AuthorMessage ?? "";
             int cut = message.Length / 2;
@@ -145,6 +162,9 @@ namespace RevGame.UI
             right.anchoredPosition = new Vector2(154,0);
             right.sizeDelta = new Vector2(692,0);
             _authorScroll.scrollSensitivity = 56f;
+            FrontFrameTrace.Mark("projectReady");
+            var home = RevUI.Get<HomePanel>();
+            return home != null && home.IsOpened && !home.IsCovered && !RevServices.GetRequired<RevGame.Flow.GameFlow>().IsGameplayBlocked;
         }
 
         /// <summary>从封面和演出内页过渡到项目总览，纸落稳后才放行链接和阅读操作。</summary>
@@ -156,6 +176,7 @@ namespace RevGame.UI
             _phase = Phase.Opening;
             _page = 0;
             ShowPage();
+            FrontFrameTrace.Mark("projectReveal");
             _opening.Play(() =>
             {
                 _phase = Phase.Idle;

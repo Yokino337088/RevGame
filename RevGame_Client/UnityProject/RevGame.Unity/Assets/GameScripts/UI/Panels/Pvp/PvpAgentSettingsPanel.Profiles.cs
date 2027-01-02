@@ -329,6 +329,16 @@ namespace RevGame.Pvp
         /// <summary>按稳定连接标识分组，保留现有授权的模型选择。</summary>
         private void Library()
         {
+            // 返回列表时本页已经发布，沿用同步刷新，避免留下半页可点击的旧项。
+            foreach (int completed in LibraryBatches())
+            {
+                continue;
+            }
+        }
+
+        /// <summary>首屏先生成公共栏，再按服务商逐批建行。只在隐藏的初次装配阶段让帧。</summary>
+        private IEnumerable<int> LibraryBatches()
+        {
             BeginPage(Page.Library, "我的", "模型库");
             _draft = null;
             _formats.Clear();
@@ -345,7 +355,7 @@ namespace RevGame.Pvp
                 Emblem(_body, "DeepSeek", 0, 66, 1.2f);
                 ButtonAt("firstProvider", "添加第一个服务商", 0, -100, 400, Providers);
                 RevealPage();
-                return;
+                yield break;
             }
             var active = settings.Active;
             var bar = Slice(_body, "ActiveBar", 0, 225, "activeModel", DefaultModels).transform;
@@ -354,6 +364,8 @@ namespace RevGame.Pvp
             Label(bar, Face, active.Title, 182, 0, 236, 25, false, Green);
             Label(bar, Face, "切换模型  ›", 411, 0, 160, 25, true, Green);
             var rows = ListArea(_body, 0, -70, 1056, 472, groups.Count * 158);
+            yield return 0;
+            double started = Time.realtimeSinceStartupAsDouble;
             for (int i = 0; i < groups.Count; i++)
             {
                 var entries = groups[i].ToList();
@@ -394,6 +406,12 @@ namespace RevGame.Pvp
                     });
                     Label(tag, Face, caption, selected ? 14 : 0, 0, width - (selected ? 45 : 14), 22, true, selected ? Paper : Green);
                     left += width + 14;
+                }
+                // 大目录也不能独占一帧。单张卡片是不可拆分的绑定单位。
+                if (i + 1 < groups.Count && ((i + 1) % 3 == 0 || Time.realtimeSinceStartupAsDouble - started >= .0015))
+                {
+                    yield return i + 1;
+                    started = Time.realtimeSinceStartupAsDouble;
                 }
             }
             RevealPage();

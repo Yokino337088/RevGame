@@ -38,9 +38,96 @@ namespace RevGame.UI
         /// <summary>宿主退场时连同预制体与美术引用一起归还。</summary>
         protected override bool ReleaseOnHostClose => true;
 
+        /// <summary>仅在同一个菜单下持有未读取任何文件的静态框架。</summary>
+        private bool _sleeping;
+
+        /// <summary>加载和列表装配分离，预备时不产生读档请求或可见输入层。</summary>
+        internal static void Prepare(PvpEntryPanel owner)
+        {
+            if (owner == null || !owner.IsOpened || owner.IsCovered || owner.FindPart<DuelReplayLibraryPart>() != null)
+            {
+                return;
+            }
+            owner.PreparingReplay = true;
+            Create<DuelReplayLibraryPart>(owner, owner.transform, part =>
+            {
+                if (owner != null)
+                {
+                    owner.PreparingReplay = false;
+                }
+                if (part != null && part._sleeping)
+                {
+                    part.ClosePart(false);
+                    part.PrepareRowsAsync().Forget();
+                }
+            });
+        }
+
+        /// <summary>在隐藏部件里按行预备可见区。空槽没有档案、文字或点击回调，真实打开必须先换绑。</summary>
+        private async RevTask PrepareRowsAsync()
+        {
+            try
+            {
+                int count = Mathf.Clamp(Mathf.CeilToInt(_scroll.viewport.rect.height / RowHeight) + 1, 1, 6);
+                for (int i = 1; i <= count; i++)
+                {
+                    await RevTask.Yield();
+                    if (this == null || !_sleeping || IsOpened || HostPanel == null || !HostPanel.IsOpened)
+                    {
+                        return;
+                    }
+                    EnsureRows();
+                    _rows.SetItems(new DuelReplayInfo[i]);
+                }
+            }
+            catch (Exception error)
+            {
+                _rows?.Dispose();
+                _rows = null;
+                RevLog.Warn("放弃回放行预备，改在打开时创建 " + error.Message, "Pvp");
+            }
+        }
+
+        /// <summary>复用相同的模板和列表，空槽的键为空，与实际的 GUID 不会相等。</summary>
+        private void EnsureRows()
+        {
+            _rows ??= new RevUIVirtualList<DuelReplayInfo>(_scroll, _template, RowHeight, item => item?.id, Bind);
+        }
+
+        /// <summary>宿主关闭前移除休眠节点，避免框架下次自动激活。真正打开的回放仍由原流程收尾。</summary>
+        internal static void ReleasePrepared(PvpEntryPanel owner)
+        {
+            var part = owner.FindPart<DuelReplayLibraryPart>();
+            if (part != null && part._sleeping && !part.IsOpened)
+            {
+                part._sleeping = false;
+                part._rows?.Dispose();
+                part._rows = null;
+                part.transform.SetParent(null, false);
+                part.ClosePart();
+            }
+        }
+
         /// <summary>需要时才加载档案预制体，宿主退场会撤销在途加载。</summary>
         internal static void Open(RevUIPanel owner)
         {
+            if (owner is PvpEntryPanel entry)
+            {
+                entry.PreparingReplay = false;
+            }
+            FrontFrameTrace.Mark("replayRequest");
+            CreateNextFrame(owner).Forget();
+        }
+
+        /// <summary>先给入口按压反馈一次提交机会，宿主已经退出时不再创建回放。</summary>
+        private static async RevTask CreateNextFrame(RevUIPanel owner)
+        {
+            var lifetime = owner.CaptureLifetime();
+            await RevTask.Yield();
+            if (!lifetime.IsCurrent || owner.IsCovered)
+            {
+                return;
+            }
             Create<DuelReplayLibraryPart>(owner, owner.transform, part =>
             {
                 if (part == null && owner != null && owner.IsOpened)
@@ -56,6 +143,7 @@ namespace RevGame.UI
             ButtonFeedback.Attach(transform, "SafeFrame/Card/Close");
             GameMobileLayout.EnableRootCanvasInput(GetComponent<Image>());
             _scroll.scrollSensitivity = RowHeight;
+            FrontFrameTrace.Mark("replayBind");
         }
 
         /// <summary>先挡住宿主输入，等回放图集就绪后再同时显示背景和内容。</summary>
@@ -65,7 +153,11 @@ namespace RevGame.UI
             transform.SetAsLastSibling();
             _artwork.SetActive(false);
             _frame.SetActive(false);
-            RevealArchiveAsync().Forget();
+            _sleeping = HostPanel is PvpEntryPanel entry && entry.PreparingReplay;
+            if (!_sleeping)
+            {
+                RevealArchiveAsync().Forget();
+            }
         }
 
         /// <summary>回放图集可绘制后再显示列表。用本次租约识别生命周期，关闭后的结果不会改写重开的档案。</summary>
@@ -76,6 +168,11 @@ namespace RevGame.UI
             {
                 var atlasService = RevServices.GetRequired<GameSpriteAtlasService>();
                 archiveAtlas = _archiveAtlas = atlasService.AcquireScopedAtlas("DuelReplay");
+                // 真实点击后才读档，和图集、背景的准备并行。外层仍然隐藏，读完前不会显示空槽。
+                _empty.SetActive(false);
+                _scroll.gameObject.SetActive(false);
+                _message.text = "正在读取回放…";
+                RefreshRowsAsync(++_readVersion).Forget();
                 await archiveAtlas.WaitReadyAsync();
                 // 即使图集命中缓存，也等框架本轮打开与首次刷新完成，再绘制一次列表。
                 await RevTask.Yield();
@@ -84,9 +181,15 @@ namespace RevGame.UI
                     return;
                 }
                 _artwork.SetActive(true);
+                FrontFrameTrace.Mark("replayArt");
+                await RevTask.Yield();
+                if (this == null || !IsOpened || _retiring || !ReferenceEquals(_archiveAtlas, archiveAtlas))
+                {
+                    return;
+                }
                 _frame.SetActive(true);
-                OnPartRefresh();
                 FrontMotion.Enter(_frame.transform, "list");
+                FrontFrameTrace.Mark("replayReveal");
             }
             catch (Exception error)
             {
@@ -99,19 +202,42 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>页面关闭、刷新或切换预览时拒绝旧的目录回执。</summary>
+        private int _readVersion;
+
         /// <summary>每次打开或刷新时读取最新目录，列表只创建视口需要的行。</summary>
         protected override void OnPartRefresh()
         {
-            if (!_frame.activeSelf)
+            if (_frame.activeSelf && !_retiring)
             {
-                return;
+                RefreshRowsAsync(++_readVersion).Forget();
             }
+        }
+
+        /// <summary>等待目录时允许返回，确认本次读取仍有效才发布。错误与空目录使用不同状态。</summary>
+        private async RevTask RefreshRowsAsync(int version)
+        {
+            // 既防切页也防止同一个列表较早的读档覆盖后一次刷新。
+            bool Current()
+            {
+                return this != null && IsOpened && !_retiring && _readVersion == version;
+            }
+
             try
             {
-                ShowRows(DuelReplayStore.List());
+                var items = await DuelReplayStore.ListAsync(Current);
+                if (Current() && items != null)
+                {
+                    ShowRows(items);
+                    FrontFrameTrace.Mark("replayRows");
+                }
             }
             catch (Exception error)
             {
+                if (!Current())
+                {
+                    return;
+                }
                 // 读取失败不能误导成尚未保存，也不能让上一次的按钮继续响应。
                 _empty.SetActive(false);
                 _scroll.gameObject.SetActive(false);
@@ -132,7 +258,7 @@ namespace RevGame.UI
                 _message.text = "";
                 return;
             }
-            _rows ??= new RevUIVirtualList<DuelReplayInfo>(_scroll, _template, RowHeight, item => item.id, Bind);
+            EnsureRows();
             _rows.SetItems(items);
             _message.text = $"共 {items.Count} 场  ·  点击对局查看回放";
         }
@@ -142,11 +268,11 @@ namespace RevGame.UI
         {
             var button = row.Root.GetComponent<Button>();
             ButtonFeedback.AttachFront(button);
-            var date = new DateTime(item.endedUtc, DateTimeKind.Utc).ToLocalTime();
-            var duration = TimeSpan.FromMilliseconds((long)item.frames * DuelConfig.FrameMs);
-            button.GetComponentInChildren<Text>(true).text =
-                date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "    " + item.Outcome + "    " +
-                duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) + "\n" +
+            if (item == null)
+            {
+                return null;
+            }
+            button.GetComponentInChildren<Text>(true).text = item.TimeLabel() + "\n" +
                 ReplayPlayerLabel(item.black, "黑方") + "    对阵    " + ReplayPlayerLabel(item.white, "白方");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             // 样例仅用于排版检查，未绑定点击，不会向 GameFlow 提交虚构的文件键。
@@ -247,6 +373,7 @@ namespace RevGame.UI
                     white = names[(i + 3) % names.Length]
                 });
             }
+            ++_readVersion;
             ShowRows(samples);
             return true;
         }
@@ -290,6 +417,7 @@ namespace RevGame.UI
         /// <summary>关闭时先回收所有虚拟行，再归还档案图集。</summary>
         protected override void OnPartClose()
         {
+            ++_readVersion;
             _retiring = false;
             FrontMotion.Reset(_frame.transform);
             _rows?.Dispose();

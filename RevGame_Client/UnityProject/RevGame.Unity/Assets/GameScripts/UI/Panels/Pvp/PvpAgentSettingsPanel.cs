@@ -11,31 +11,124 @@ using UnityEngine;
 namespace RevGame.Pvp
 {
     /// <summary>设置只装配和转发。网页使用原生密码输入，关闭时归还浏览器焦点及控件。</summary>
-    [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose, Mask = RevUIMaskMode.ClickBlock)]
+    [RevUIPanel("UI/Panel/Pvp/Menu", RevUILayer.Popup, ExclusiveGroup = "AgentLibrary", CacheMode = RevUICacheMode.DestroyOnClose, Mask = RevUIMaskMode.ClickBlock)]
     public sealed partial class PvpAgentSettingsPanel : RevUIPanel
     {
+        /// <summary>只预备模型库的静态结构，未收到真实点击前绝不读取玩家连接、发布面板或切换输入。</summary>
+        private sealed class Standby : System.IDisposable
+        {
+            /// <summary>当前菜单的一张未交割票据，取消精准匹配这一代请求。</summary>
+            internal RevUIOpenTicket Ticket;
+            /// <summary>准备完毕后挂起，不轮询，不让后台请求穿过发布边界。</summary>
+            internal readonly RevTaskCompletionSource<bool> Gate = RevTask<bool>.CreateSource();
+
+            /// <summary>仅当玩家点了同一张票据时交付。</summary>
+            internal void Complete(bool clicked)
+            {
+                if (_standby != this)
+                {
+                    return;
+                }
+                _standby = null;
+                RevTimer.CancelAllOf(this);
+                Gate.SetResult(clicked);
+            }
+
+            /// <summary>框架撤销或宿主退出时结束等待。</summary>
+            internal void Cancel()
+            {
+                Complete(false);
+            }
+
+            /// <summary>玩家已接管时不撤销真正的面板。过期的空窗不跨菜单保留。</summary>
+            public void Dispose()
+            {
+                if (_standby == this)
+                {
+                    if (Ticket != null && Ticket.Status == RevUIOpenStatus.Pending)
+                    {
+                        RevUI.CancelOpen(Ticket.Id);
+                    }
+                    Cancel();
+                }
+            }
+        }
+
+        /// <summary>同键只有一个框架候选。引用只持续到点击、失效或离开入口。</summary>
+        private static Standby _standby;
+        /// <summary>真实点击在途期间不再插入准备请求。</summary>
+        private static RevUIOpenTicket _requested;
+
+        /// <summary>把不可拆的实例化调度到入口空闲帧。框架的交割超时仍保持原值，预备只用其中六成。</summary>
+        internal static System.IDisposable PrepareShell()
+        {
+            if (_standby != null || _requested?.Status == RevUIOpenStatus.Pending || RevUI.IsOpen<PvpAgentSettingsPanel>())
+            {
+                return null;
+            }
+            var standby = _standby = new Standby();
+            try
+            {
+                standby.Ticket = RevUI.OpenTracked<PvpAgentSettingsPanel>(deferAssembly: true);
+                RevTimer.After(RevUISetting.HandoffTimeoutSeconds * .6f, standby.Dispose, domain: RevTimeDomain.Unscaled, owner: standby);
+                return standby;
+            }
+            catch
+            {
+                standby.Dispose();
+                throw;
+            }
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+        /// <summary>仅用于区分已缓存的资源、隐藏的候选与正式打开的面板。</summary>
+        internal static bool ShellPending => _standby?.Ticket?.Status == RevUIOpenStatus.Pending;
+#endif
+
         /// <summary>首次AB加载必须异步；迟到回调核对流程，离开PVP后不允许弹出设置。</summary>
         public static void OpenSettings()
+        {
+            OpenLibraryAsync().Forget();
+        }
+
+        /// <summary>即使预制体已驻留也让装配队列接手。入口换代时撤销未发布的候选，避免点返回后迟到。</summary>
+        private static async RevTask OpenLibraryAsync()
         {
             var flow = RevServices.GetRequired<RevGame.Flow.GameFlow>();
             var origin = flow.Screen;
             var entry = RevUI.Get<PvpEntryPanel>();
-            RevUI.Open<PvpAgentSettingsPanel>(panel =>
+            if (flow.IsTransitioning || (origin != RevGame.Core.GameScreen.Pvp &&
+                (origin != RevGame.Core.GameScreen.Home || entry == null || !entry.IsOpened)))
             {
-                if (panel == null)
+                return;
+            }
+            FrontFrameTrace.Mark("agentRequest");
+            if (_requested?.Status == RevUIOpenStatus.Pending)
+            {
+                return;
+            }
+            var ticket = _requested = RevUI.OpenTracked<PvpAgentSettingsPanel>(deferAssembly: true);
+            if (_standby != null)
+            {
+                _standby.Complete(ReferenceEquals(_standby.Ticket, ticket));
+            }
+            while (ticket.Status == RevUIOpenStatus.Pending)
+            {
+                if (flow.IsTransitioning || flow.Screen != origin || (origin == RevGame.Core.GameScreen.Home &&
+                    (entry == null || !entry.IsOpened || RevUI.Get<PvpEntryPanel>() != entry)))
                 {
-                    RevLog.Warn("Agent设置加载失败，请返回重试", "Pvp");
+                    RevUI.CancelOpen(ticket.Id);
                     return;
                 }
-                // 大厅的四选一菜单本来就先于PVP场景打开，不能把合法的Home入口当作迟到回调。
-                // 同时保留原屏幕和菜单实例校验：返回/切场景后不能弹出旧设置。
-                if (flow.IsTransitioning || flow.Screen != origin ||
-                    (origin == RevGame.Core.GameScreen.Home && (entry == null || !RevUI.IsOpen<PvpEntryPanel>() || RevUI.Get<PvpEntryPanel>() != entry)) ||
-                    (origin != RevGame.Core.GameScreen.Home && origin != RevGame.Core.GameScreen.Pvp))
-                {
-                    RevUI.Close<PvpAgentSettingsPanel>();
-                }
-            });
+                await RevTask.Yield();
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            FrontPanelWarmup.Record(ticket);
+#endif
+            if (ticket.Status == RevUIOpenStatus.Failed)
+            {
+                RevLog.Warn("Agent设置加载失败，请返回重试 " + ticket.Reason, "Pvp");
+            }
         }
 
         /// <summary>预制体中 key 对应的键节点，由面板在绑定阶段取得。</summary>
@@ -66,19 +159,56 @@ namespace RevGame.Pvp
             RevGame.UI.ButtonFeedback.Attach(transform, "enable", "disable", "back");
             RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             _key.contentType = InputField.ContentType.Password;
-            BuildProfiles();
+            FrontFrameTrace.Mark("agentBind");
         }
 
         /// <summary>等当前宿主的存储读取完成再填充控件，避免迟到的恢复结果覆盖玩家输入。</summary>
         protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
         {
+            await RevTask.Yield();
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
+            BuildProfiles();
+            FrontFrameTrace.Mark("agentFields");
+            var standby = _standby;
+            if (standby != null)
+            {
+                token.Register(standby.Cancel);
+                if (!await standby.Gate.Task || token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+            }
             var service = RevServices.GetRequired<PvpService>();
-            while (service.AgentStorageBusy && !token.IsCancelled)
+            do
             {
                 await RevTask.Yield();
             }
+            while (!token.IsCancelled && service.AgentStorageBusy);
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
 
-            return !token.IsCancelled;
+            // 原菜单保持可见。每一批都检查取消，所有文本、标签和监听齐备后再由框架一次性交接。
+            foreach (int completed in LibraryBatches())
+            {
+                await RevTask.Yield();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+            }
+            var entry = RevUI.Get<PvpEntryPanel>();
+            if (entry != null && (!entry.IsOpened || entry.IsCovered ||
+                entry.FindPart<DuelReplayLibraryPart>()?.IsOpened == true))
+            {
+                return false;
+            }
+            FrontFrameTrace.Mark("agentReady");
+            return true;
         }
 
         /// <summary>模型库由打开流程动态创建，首帧就绪后再逐层展开。</summary>
@@ -97,12 +227,6 @@ namespace RevGame.Pvp
             HidePassword();
             StopProbe();
             FrontMotion.Close(transform, "page", onDone);
-        }
-
-        /// <summary>局外入口始终先显示已保存的模型库。</summary>
-        protected override void OnOpen()
-        {
-            Library();
         }
 
         /// <summary>表单错误与网络进度只在当前页面显示。</summary>

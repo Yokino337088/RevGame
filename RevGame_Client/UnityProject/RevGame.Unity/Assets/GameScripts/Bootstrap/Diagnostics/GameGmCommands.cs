@@ -800,6 +800,8 @@ namespace RevGame.Bootstrap
             RegisterCommand("性能/大厅间隔", "Windows 编辑器测循环间隔，start、base、state、stop，默认 30 秒", args =>
                 LobbyGapProbe.Command(args.Str(0, "state"), args.Int(1, 30)), RevGMArg.Str("操作", "state"), RevGMArg.Int("秒数", 30));
 #endif
+            RegisterCommand("性能/面板分帧", "只读四个入口的预制体就绪状态和最近的开窗票据，各阶段单位为毫秒",
+                args => FrontPanelWarmup.State());
             RegisterCommand("性能/交互追踪", "start 记录实际交互，state 查询，stop 停止，prepared 查看菜单预备，最多 120 帧，单位毫秒", args =>
                 FrontFrameTrace.Command(args.Str(0, "state")), RevGMArg.Str("操作", "state"));
             RegisterCommand("性能/局外采样", "静置已打开的局外页，预热一次再重播六次，读取画布更新开销", args =>

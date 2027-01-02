@@ -36,6 +36,12 @@ namespace RevGame.UI
         /// <summary>只持有本次打开大厅的播放请求，避免迟到的关闭回调停止下一首曲目。</summary>
         private RevSoundHandle _lobbyMusic;
 
+        /// <summary>两本书各自持有预制体，公共书页只预取一次。</summary>
+        private FrontPanelWarmup _books;
+
+        /// <summary>玩家操作优先，切换模式和打开书本时不再启动另一项后台工作。</summary>
+        internal bool CanWarmBooks => !_openingBook && _loadingModeLabel == null && RevUI.TopOf(RevUILayer.Popup) == null;
+
         /// <summary>打开大厅时循环播放主题曲，并装配收藏提示与浏览器入口预热。</summary>
         protected override void OnOpen()
         {
@@ -50,6 +56,8 @@ namespace RevGame.UI
             RefreshMemoryEntry(true);
             RefreshCottageStoryEntry();
             QueueBrowserEntryWarmup();
+            _books?.Dispose();
+            _books = new FrontPanelWarmup(this);
         }
 
         /// <summary>在被遮挡回调中更新大厅相关状态。</summary>
@@ -68,6 +76,8 @@ namespace RevGame.UI
         /// <summary>关闭大厅时先停止并释放主题曲，再清理提示及监听。被设置弹窗覆盖时保持播放。</summary>
         protected override void OnClose()
         {
+            _books?.Dispose();
+            _books = null;
             AudioSettingsPart.ReleaseRetained(this);
             if (!_lobbyMusic.IsEmpty)
             {
@@ -119,6 +129,7 @@ namespace RevGame.UI
             {
                 return;
             }
+            FrontFrameTrace.Mark("bookRequest");
             _openingBook = true;
             HideMemorySpeech();
             try
@@ -129,12 +140,25 @@ namespace RevGame.UI
                 {
                     return;
                 }
-                await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(atlases);
+                if (this == null || !IsOpened || IsCovered || flow.Screen != GameScreen.Home)
+                {
+                    return;
+                }
+                var sprites = RevServices.GetRequired<GameSpriteAtlasService>();
+                if (!sprites.HasReadyAtlases(atlases, GameSpriteAtlasService.BindingVersion))
+                {
+                    await sprites.PreloadAsync(atlases);
+                }
+                FrontFrameTrace.Mark("bookAtlases");
                 if (this != null && State == RevUIPanelState.Opened && !IsCovered && !flow.IsGameplayBlocked && flow.Screen == GameScreen.Home)
                 {
-                    RevUIOpenTicket ticket = RevUI.OpenTracked<TBook>();
+                    RevUIOpenTicket ticket = RevUI.OpenTracked<TBook>(deferAssembly: true);
                     // 合书可能发生在打开交付前。正常返回只结束本次请求，真正的失败保留框架给出的原因。
-                    if (await ticket.WaitAsync() == RevUIOpenStatus.Failed)
+                    RevUIOpenStatus status = await ticket.WaitAsync();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                    FrontPanelWarmup.Record(ticket);
+#endif
+                    if (status == RevUIOpenStatus.Failed)
                     {
                         RevLog.Error(typeof(TBook).Name + " 打开失败：" + ticket.Reason, "RevGame");
                     }

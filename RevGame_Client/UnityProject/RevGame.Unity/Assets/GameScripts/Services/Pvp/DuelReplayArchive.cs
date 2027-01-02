@@ -32,6 +32,23 @@ namespace RevGame.Pvp.Duel
 
         /// <summary>从保存者视角换算胜负文案。</summary>
         public string Outcome => result == 3 ? "平局" : result == seat ? "胜利" : "落败";
+
+        /// <summary>本轮目录的显示缓存，绝不写入回放文件。滚出首屏的条目等真正显示时才格式化。</summary>
+        [NonSerialized] private string _timeLabel;
+
+        /// <summary>仅使用已校验的数字和固定格式，原生端可以在发布目录前算好本地时间。</summary>
+        internal string TimeLabel()
+        {
+            if (_timeLabel == null)
+            {
+                var date = new DateTime(endedUtc, DateTimeKind.Utc).ToLocalTime();
+                var duration = TimeSpan.FromMilliseconds((long)frames * DuelConfig.FrameMs);
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                _timeLabel = date.ToString("yyyy-MM-dd HH:mm", culture) + "    " + Outcome + "    " +
+                    duration.ToString(@"hh\:mm\:ss", culture);
+            }
+            return _timeLabel;
+        }
     }
 
     /// <summary>经过容器校验的回放和结算信息，交给独立播放实例。</summary>
@@ -76,35 +93,146 @@ namespace RevGame.Pvp.Duel
             });
         }
 
-        /// <summary>读取可显示的元数据，坏档跳过。新结算在最前面。</summary>
+        /// <summary>同步调用方与分帧入口共用相同的头部校验、备份回退和排序。</summary>
         public static List<DuelReplayInfo> List()
         {
-            var entries = new List<DuelReplayInfo>();
-            if (!Directory.Exists(DirectoryPath))
+            return ReadIndex(DirectoryPath, null);
+        }
+
+        /// <summary>路径在主线程取得。原生端在工作线程读目录和有限长度的首行，WebGL 使用分帧枚举。</summary>
+        internal static async RevTask<List<DuelReplayInfo>> ListAsync(Func<bool> current)
+        {
+            string folder = DirectoryPath;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            var read = new IndexRead();
+            if (System.Threading.ThreadPool.QueueUserWorkItem(read.Run, folder))
             {
-                return entries;
+                while (!read.Done)
+                {
+                    await RevTask.Yield();
+                    if (!current())
+                    {
+                        read.Cancelled = true;
+                        return null;
+                    }
+                }
+                if (read.Error != null)
+                {
+                    throw read.Error;
+                }
+                return read.Items;
             }
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string file in Directory.EnumerateFiles(DirectoryPath, "*" + Extension + "*"))
+#endif
+            var entries = new List<DuelReplayInfo>();
+            double start = Time.realtimeSinceStartupAsDouble;
+            foreach (var info in Headers(folder))
             {
-                string name = Path.GetFileName(file);
-                if (!name.EndsWith(Extension, StringComparison.Ordinal) && !name.EndsWith(Extension + ".bak", StringComparison.Ordinal))
+                if (info != null)
                 {
-                    continue;
+                    entries.Add(info);
                 }
-                string id = name.Substring(0, name.IndexOf('.'));
-                if (!Guid.TryParseExact(id, "N", out _) || !keys.Add(id))
+                if (Time.realtimeSinceStartupAsDouble - start >= .0015)
                 {
-                    continue;
+                    await RevTask.Yield();
+                    if (!current())
+                    {
+                        return null;
+                    }
+                    start = Time.realtimeSinceStartupAsDouble;
                 }
-                DuelReplayInfo info = TryReadHeader(FilePath(id), id) ?? TryReadHeader(FilePath(id) + ".bak", id);
+            }
+            Sort(entries);
+            return entries;
+        }
+
+        /// <summary>工作线程不访问面板和 Unity 对象，完成标志最后发布。取消只作用于本次读取。</summary>
+        private sealed class IndexRead
+        {
+            /// <summary>本轮关闭后不再继续读取下一条。</summary>
+            internal volatile bool Cancelled;
+            /// <summary>完成后主线程才允许读取结果和错误。</summary>
+            internal volatile bool Done;
+            /// <summary>通过校验的索引列表。</summary>
+            internal List<DuelReplayInfo> Items;
+            /// <summary>保留原始错误供主线程提示。</summary>
+            internal Exception Error;
+
+            /// <summary>仅解码纯数据类型的字符串首行，不解析帧体。</summary>
+            internal void Run(object folder)
+            {
+                try
+                {
+                    Items = ReadIndex((string)folder, this);
+                    if (Items != null)
+                    {
+                        // 只准备首屏和缓冲行，避免第一次时区初始化与列表克隆挤在一帧。
+                        for (int i = 0; i < Math.Min(Items.Count, 6) && !Cancelled; i++)
+                        {
+                            Items[i].TimeLabel();
+                        }
+                    }
+                }
+                catch (Exception error)
+                {
+                    Error = error;
+                }
+                finally
+                {
+                    Done = true;
+                }
+            }
+        }
+
+        /// <summary>读完所有有效文件再排序，取消时直接放弃临时列表。</summary>
+        private static List<DuelReplayInfo> ReadIndex(string folder, IndexRead read)
+        {
+            var entries = new List<DuelReplayInfo>();
+            foreach (var info in Headers(folder))
+            {
+                if (read != null && read.Cancelled)
+                {
+                    return null;
+                }
                 if (info != null)
                 {
                     entries.Add(info);
                 }
             }
-            entries.Sort((a, b) => b.endedUtc != a.endedUtc ? b.endedUtc.CompareTo(a.endedUtc) : string.CompareOrdinal(a.id, b.id));
+            Sort(entries);
             return entries;
+        }
+
+        /// <summary>新结算排在最前面，同刻结算按原键顺序显示。</summary>
+        private static void Sort(List<DuelReplayInfo> entries)
+        {
+            entries.Sort((a, b) => b.endedUtc != a.endedUtc ? b.endedUtc.CompareTo(a.endedUtc) : string.CompareOrdinal(a.id, b.id));
+        }
+
+        /// <summary>只有通过 GUID 检查的文件名才能构造路径。无效项也交还控制权，避免坏档目录吞掉帧预算。</summary>
+        private static IEnumerable<DuelReplayInfo> Headers(string folder)
+        {
+            if (!Directory.Exists(folder))
+            {
+                yield break;
+            }
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string file in Directory.EnumerateFiles(folder, "*" + Extension + "*"))
+            {
+                string name = Path.GetFileName(file);
+                if (!name.EndsWith(Extension, StringComparison.Ordinal) && !name.EndsWith(Extension + ".bak", StringComparison.Ordinal))
+                {
+                    yield return null;
+                    continue;
+                }
+                string id = name.Substring(0, name.IndexOf('.'));
+                if (!Guid.TryParseExact(id, "N", out _) || !keys.Add(id))
+                {
+                    yield return null;
+                    continue;
+                }
+                string path = Path.Combine(folder, id + Extension);
+                yield return TryReadHeader(path, id) ?? TryReadHeader(path + ".bak", id);
+            }
         }
 
         /// <summary>按本地键读取、校验版本和终局指纹。主档及备份都无法播放时，保留已知的不兼容原因。</summary>

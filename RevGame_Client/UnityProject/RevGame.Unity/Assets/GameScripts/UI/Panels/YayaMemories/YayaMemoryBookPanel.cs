@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace RevGame.UI
 {
     /// <summary>收藏书的打开、拖页、落页与关闭。资源、纸面材质和转场全部随面板回收。</summary>
-    [RevUIPanel("UI/Panel/YayaMemories", RevUILayer.Popup, CacheMode = RevUICacheMode.DestroyOnClose)]
+    [RevUIPanel("UI/Panel/YayaMemories", RevUILayer.Popup, ExclusiveGroup = "LobbyBook", CacheMode = RevUICacheMode.DestroyOnClose)]
     public sealed class YayaMemoryBookPanel : RevUIPanel, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         /// <summary>开收藏书前需要预热的主题图集。</summary>
@@ -155,6 +155,17 @@ namespace RevGame.UI
         {
             BindBookPlates();
             ButtonFeedback.Attach(transform, "btnPrevious", "btnNext", "btnClose", "btnChallenge");
+            FrontFrameTrace.Mark("memoryBind");
+        }
+
+        /// <summary>在框架的隐藏容器中分别装配材质和开书层。退场时只释放已经创建的对象。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            await RevTask.Yield();
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
             _paperMaterial = new Material(_paper.material);
             _coverMaterial = new Material(_cover.material);
             _sceneMaterial = new Material(sceneTemplate);
@@ -162,7 +173,16 @@ namespace RevGame.UI
             _paperMaterial.SetVector("_PhotoRect", PhotoRect);
             _paper.material = _paperMaterial;
             _cover.material = _coverMaterial;
+            FrontFrameTrace.Mark("memoryMaterials");
+            await RevTask.Yield();
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
             _opening = new GameBookOpening(_paper, _cover, _coverTitle, transform.Find("btnClose").GetComponent<Button>(), CloseSelf);
+            FrontFrameTrace.Mark("memoryReady");
+            var home = RevUI.Get<HomePanel>();
+            return home != null && home.IsOpened && !home.IsCovered && !RevServices.GetRequired<RevGame.Flow.GameFlow>().IsGameplayBlocked;
         }
 
         /// <summary>从上次阅读的位置打开。首张插画和入场并行，纸落稳后才允许翻页和提交已读。</summary>
@@ -180,6 +200,7 @@ namespace RevGame.UI
             SetNavigation();
             int version = ++_version;
             Page(_chapter);
+            FrontFrameTrace.Mark("memoryReveal");
             _opening.Play(() => FinishOpening(version, onDone).Forget());
         }
 
@@ -196,15 +217,9 @@ namespace RevGame.UI
             {
                 return;
             }
-            UpdatePaper();
-            ShowWords();
-            onDone();
-        }
-
-        /// <summary>整本书摊开并完成装配后提交第一张可读页。</summary>
-        protected override void OnOpen()
-        {
+            // 隐藏准备阶段不会标记已读。只有当前开书完成并且画面可读后才发布这一页。
             LandOnPage();
+            onDone();
         }
 
         /// <summary>失效待完成的开书请求，按当前位置逐张反向合页，并在关窗时统一回收插画。</summary>
