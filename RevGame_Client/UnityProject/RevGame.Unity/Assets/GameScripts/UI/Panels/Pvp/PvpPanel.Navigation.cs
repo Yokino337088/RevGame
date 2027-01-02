@@ -105,12 +105,15 @@ namespace RevGame.Pvp
 
             RevUIOpenTicket ticket = destination switch
             {
-                "Server" => RevUI.OpenTracked<PvpServerPanel>(),
+                "Server" => RevUI.OpenTracked<PvpServerPanel>(deferAssembly: true),
                 "Lan" => RevUI.OpenTracked<PvpLanPanel>(deferAssembly: true),
-                _ => RevUI.OpenTracked<PvpEntryPanel>()
+                _ => RevUI.OpenTracked<PvpEntryPanel>(deferAssembly: true)
             };
             MenuTicket = ticket;
             RevUIOpenStatus result = await ticket.WaitAsync();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            FrontPanelWarmup.Record(ticket);
+#endif
             if (!_opening || version != _menuVersion)
             {
                 return false;

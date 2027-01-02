@@ -94,14 +94,26 @@ namespace RevGame.Endless
         /// <summary>只读投影续玩槽。无档时描述为空，已结算时附带战绩；读取异常保留真实恢复入口。</summary>
         public (string Description, bool Settled) DescribeSavedRun(bool isolated)
         {
-            if (isolated ? string.IsNullOrEmpty(_isolatedSave) : !RevFileSave.Exists(SavePath))
+            var result = ReadSummary(SavePath, isolated, _isolatedSave, out string warning);
+            if (warning != null)
+            {
+                RevLog.Warn(warning, "RevGame");
+            }
+            return result;
+        }
+
+        /// <summary>只用调用方提供的路径和隔离槽快照。后台解码失败交还主线程报告，不改原存档。</summary>
+        private static (string Description, bool Settled) ReadSummary(string path, bool isolated, string isolatedSave, out string warning)
+        {
+            warning = null;
+            if (isolated ? string.IsNullOrEmpty(isolatedSave) : !RevFileSave.Exists(path))
             {
                 return (string.Empty, false);
             }
 
             try
             {
-                EndlessRun saved = isolated ? Decode(_isolatedSave) : RevFileSave.Read(SavePath, Decode, out _);
+                EndlessRun saved = isolated ? Decode(isolatedSave) : RevFileSave.Read(path, Decode, out _);
                 string formation = saved.formation switch
                 {
                     0 => "弩雨阵",
@@ -117,9 +129,92 @@ namespace RevGame.Endless
             }
             catch (Exception error)
             {
-                RevLog.Warn("无法读取旧续档摘要：" + error.Message, "RevGame");
+                warning = "无法读取旧续档摘要：" + error.Message;
                 return ("当前已有一份无尽续档。", false);
             }
+        }
+
+        /// <summary>入口只读任务，不持有 Unity 对象。写入和恢复仍走原服务路径。</summary>
+        private sealed class EntryRead
+        {
+            /// <summary>本次准备的存档与战绩文件路径。</summary>
+            internal string RunPath, RecordPath;
+            /// <summary>入口的文字与是否已经结算。</summary>
+            internal (string Description, bool Settled) Summary;
+            /// <summary>已有的本地战绩。</summary>
+            internal EndlessRecordBook Records;
+            /// <summary>读档告警交还主线程。</summary>
+            internal string Warning;
+            /// <summary>最后发布，读取方只消费完整结果。</summary>
+            internal volatile bool Done;
+
+            /// <summary>在后台使用原校验、备份回退和数据结构。失败时保留开始新局的能力。</summary>
+            internal void Read(object state)
+            {
+                try
+                {
+                    Summary = ReadSummary(RunPath, false, null, out Warning);
+                    ReadScores();
+                }
+                catch (Exception error)
+                {
+                    Warning = "无尽入口读取失败，原档保留：" + error.Message;
+                }
+                finally
+                {
+                    Done = true;
+                }
+            }
+
+            /// <summary>读取失败不能写回默认值。</summary>
+            internal void ReadScores()
+            {
+                try
+                {
+                    Records = ReadRecords(RecordPath, out _);
+                }
+                catch (Exception error)
+                {
+                    Warning += "无尽本地纪录读取失败，原档保留：" + error.Message;
+                }
+            }
+        }
+
+        /// <summary>玩家点开后才读取当前入口数据。隔离会话只读内存；无工作线程的平台把两次读取拆开。</summary>
+        public async RevTask<(string Description, bool Settled, EndlessRecordBook Records)> ReadEntryAsync(bool isolated, RevCancellationToken token)
+        {
+            var read = new EntryRead { RunPath = SavePath, RecordPath = Path.Combine(_saveDirectory, RecordFileName) };
+            if (isolated)
+            {
+                read.Summary = DescribeSavedRun(true);
+            }
+#if REV_ENDLESS_SAVE_WORKER
+            else if (ThreadPool.QueueUserWorkItem(read.Read))
+            {
+                while (!read.Done && !token.IsCancelled)
+                {
+                    await RevTask.Yield();
+                }
+            }
+#endif
+            else
+            {
+                read.Summary = DescribeSavedRun(false);
+                await RevTask.Yield();
+                if (!token.IsCancelled)
+                {
+                    read.ReadScores();
+                }
+            }
+            if (token.IsCancelled)
+            {
+                return default;
+            }
+            if (!string.IsNullOrEmpty(read.Warning))
+            {
+                RevLog.Warn(read.Warning, "RevGame");
+            }
+            return (read.Summary.Description, read.Summary.Settled, read.Records);
         }
 
         /// <summary>新局首屏已交付后解除写入门禁，并使用原子保存替换当前续玩槽。</summary>

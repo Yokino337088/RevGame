@@ -32,18 +32,28 @@ namespace RevGame.UI
         /// <summary>正文和按钮共用的项目字体。</summary>
         private Font ReaderFont => _fontLease.Handle.Get<Font>();
 
-        /// <summary>首屏准备与过场共用取消令牌。启动所有共用请求后才按顺序等待，失败由流程统一关页。</summary>
+        /// <summary>首屏准备与过场共用取消令牌。按批次预取共用资源，失败由流程统一关页。</summary>
         internal async RevTask PrepareAsync(RevCancellationToken token)
         {
             token.Register(Close);
             token.ThrowIfCancelled();
             using var book = RevResManager.LoadOwnedAsync(ContentRoot, "Book", typeof(TextAsset), nameof(CottageReader), group: RevResGroup.Scene);
             _fontLease = RevResManager.LoadOwnedAsync("Fonts/CJK", "NotoSansCJKsc-Bold", typeof(Font), nameof(CottageReader), group: RevResGroup.UI);
-            foreach (string name in StaticTextures)
-            {
-                RequestPicture(name);
-            }
+            FrontFrameTrace.Mark("cottageResources");
             RequestPicture("Bg0");
+            for (int i = 0; i < StaticTextures.Length; i++)
+            {
+                if (i % 3 == 0)
+                {
+                    await RevTask.Yield();
+                    token.ThrowIfCancelled();
+                    if (_closed)
+                    {
+                        throw new OperationCanceledException();
+                    }
+                }
+                RequestPicture(StaticTextures[i]);
+            }
             var service = RevServices.GetRequired<GameSpriteAtlasService>();
             foreach (int id in PortraitIds)
             {
@@ -66,10 +76,21 @@ namespace RevGame.UI
                 await lease.WaitReadyAsync();
                 token.ThrowIfCancelled();
             }
-            foreach (int id in PortraitIds)
+            for (int i = 0; i < PortraitIds.Length; ++i)
             {
+                if (i % 3 == 0)
+                {
+                    await RevTask.Yield();
+                    token.ThrowIfCancelled();
+                    if (_closed)
+                    {
+                        throw new OperationCanceledException();
+                    }
+                }
+                int id = PortraitIds[i];
                 _portraits.Add(id, _atlases[AtlasName(id)].GetPackedSprite(SpriteName(id)));
             }
+            FrontFrameTrace.Mark("cottagePortraits");
             if (!ResolveBookmark(out _, out _))
             {
                 _bookmark.Set(0);
@@ -230,7 +251,12 @@ namespace RevGame.UI
                 _backgroundName = background;
                 _boardName = board;
                 _viewStarted = true;
-                Render();
+                await RenderAsync(reveal);
+                if (_closed)
+                {
+                    return;
+                }
+                FrontFrameTrace.Mark("cottagePage");
                 if (reveal)
                 {
                     string kind = Over == "index" || Over == "note" ? "sheet" :

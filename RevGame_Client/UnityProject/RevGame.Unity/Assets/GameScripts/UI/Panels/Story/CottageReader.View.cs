@@ -1,3 +1,4 @@
+using Revolution;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -103,9 +104,9 @@ namespace RevGame.UI
         }
 
         /// <summary>按会话提交后的页面重画。背景、目录和放大模式互斥，不让遮挡下面的按钮生效。</summary>
-        private void Render()
+        private async RevTask RenderAsync(bool reveal)
         {
-            ReleaseView();
+            _contactTip = null;
             int bg = Over == "bare" ? Land : Over == "index" || Step == "home" || Step == "end" ? 0 : Current.bg;
             if (_scenery == null)
             {
@@ -114,12 +115,45 @@ namespace RevGame.UI
                 _scenery.raycastTarget = true;
                 GameMobileLayout.EnableSafePanel(transform, "Backdrop");
             }
-            _scenery.texture = Texture("Bg" + bg);
-            _scenery.color = Over == "bare" ? Color.white : new Color(.9f, .92f, .91f);
-            _sheet = Box(transform, "Page", 0, 0, 1920, 1080);
+            // 新控件装配期间保持旧页。中途退出时只清理候选，不越过读本会话的释放边界。
+            RectTransform previous = _sheet;
+            RectTransform candidate = Box(transform, "PreparingPage", 0, 0, 1920, 1080);
+            candidate.gameObject.SetActive(false);
+            _sheet = candidate;
+            try
+            {
+                await FillSheetAsync(reveal);
+                if (_closed)
+                {
+                    return;
+                }
+                _scenery.texture = Texture("Bg" + bg);
+                _scenery.color = Over == "bare" ? Color.white : new Color(.9f, .92f, .91f);
+                if (previous != null)
+                {
+                    previous.gameObject.SetActive(false);
+                    Destroy(previous.gameObject);
+                }
+                candidate.name = "Page";
+                candidate.gameObject.SetActive(true);
+            }
+            catch
+            {
+                if (candidate != null)
+                {
+                    Destroy(candidate.gameObject);
+                }
+                _sheet = previous;
+                throw;
+            }
+        }
+
+        /// <summary>只在进入新页面时拆帧，原页开关或实验的即时更新不插入等待。</summary>
+        private async RevTask FillSheetAsync(bool reveal)
+        {
             if (Over == "index")
             {
-                ContentsView();
+                await ContentsViewAsync();
                 return;
             }
             if (Over == "bare" || Over == "zoom")
@@ -137,6 +171,14 @@ namespace RevGame.UI
                 return;
             }
             DrawSpeaker();
+            if (reveal)
+            {
+                await RevTask.Yield();
+                if (_closed)
+                {
+                    return;
+                }
+            }
             if (Over == "note")
             {
                 Notebook();
@@ -151,7 +193,7 @@ namespace RevGame.UI
             }
             else
             {
-                ReadingView();
+                await ReadingViewAsync(reveal);
             }
         }
 
@@ -257,13 +299,22 @@ namespace RevGame.UI
         }
 
         /// <summary>三篇的项目数不同，按每列的首讲偏移计算按钮位置。</summary>
-        private void ContentsView()
+        private async RevTask ContentsViewAsync()
         {
             Art(_sheet, "Contents", 0, 0, 1920, 1080);
             KeyHit("home", 61);
             KeyHit("back", 1638);
             for (int i = 0; i < Lessons.Length; i++)
             {
+                // 目录按原来三列的边界分帧，按钮的原坐标和命中范围不变。
+                if (i == 4 || i == 11)
+                {
+                    await RevTask.Yield();
+                    if (_closed)
+                    {
+                        return;
+                    }
+                }
                 int column = i < 4 ? 0 : i < 11 ? 1 : 2;
                 int row = i - (i < 4 ? 0 : i < 11 ? 4 : 11);
                 Hit(_sheet, "go" + i, 110 + 600 * column, 377 + row * 85, 501, 71);
@@ -343,7 +394,7 @@ namespace RevGame.UI
         }
 
         /// <summary>讲解、题目、反馈共用翻页栏。开场先展示完整风景，不显示地点标签。</summary>
-        private void ReadingView()
+        private async RevTask ReadingViewAsync(bool reveal)
         {
             Key(_sheet, "home", "小屋", 705, 40, 175, 79);
             Key(_sheet, "index", "目录", 1231, 40, 181, 79);
@@ -361,6 +412,14 @@ namespace RevGame.UI
             else
             {
                 LectureBoard(false);
+            }
+            if (reveal)
+            {
+                await RevTask.Yield();
+                if (_closed)
+                {
+                    return;
+                }
             }
             Art(_sheet, "Talk", 699, 663, 1174, 384);
             Label(_sheet, $"第 {Num + 1:00} 讲", 1023, 706, 168, 54, 28, Ink);

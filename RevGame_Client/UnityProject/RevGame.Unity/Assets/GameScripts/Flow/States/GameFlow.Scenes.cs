@@ -21,6 +21,61 @@ namespace RevGame.Flow
     /// </summary>
     public sealed partial class GameFlow
     {
+        /// <summary>大厅与小屋、围棋菜单往返时，利用原来的遮挡分开目标激活与旧场景卸载。</summary>
+        private async RevTask SwitchMenuStageAsync(string scene, Action<float> progress, RevCancellationToken owner)
+        {
+            var previous = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            AudioListener listener = null;
+
+            // 激活门禁只确认交接状态。Unity 此时会暂停资源加载队列，不能在门禁里等图集或面板。
+            RevTask<bool> Activate(RevCancellationToken gate)
+            {
+                if (_disposed || owner.IsCancelled || gate.IsCancelled || _loading == null)
+                {
+                    return RevTask<bool>.FromResult(false);
+                }
+                FrontFrameTrace.Mark("sceneActivate");
+                return RevTask<bool>.FromResult(true);
+            }
+
+            // 等新场景真的启用监听器再交棒。门禁放行和激活之间仍有若干帧，不能提前停用旧监听器。
+            void OnLoaded(UnityEngine.SceneManagement.Scene loaded, UnityEngine.SceneManagement.LoadSceneMode mode)
+            {
+                if (mode != UnityEngine.SceneManagement.LoadSceneMode.Additive || loaded.name != scene ||
+                    !previous.isLoaded || listener != null)
+                {
+                    return;
+                }
+                foreach (var root in previous.GetRootGameObjects())
+                {
+                    var candidate = root.GetComponentInChildren<AudioListener>();
+                    if (candidate != null && candidate.isActiveAndEnabled)
+                    {
+                        listener = candidate;
+                        listener.enabled = false;
+                        break;
+                    }
+                }
+            }
+
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnLoaded;
+            try
+            {
+                FrontFrameTrace.Mark("sceneRequest");
+                await RevScene.LoadWithGateAsync(scene, progress, Activate, owner);
+                FrontFrameTrace.Mark("sceneReady");
+            }
+            finally
+            {
+                UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnLoaded;
+                // 成功时旧监听器已随旧场景归还。取消或激活失败时，原场景仍需正常出声。
+                if (listener != null && previous == UnityEngine.SceneManagement.SceneManager.GetActiveScene())
+                {
+                    listener.enabled = true;
+                }
+            }
+        }
+
         /// <summary>正式场景名；StartScene位于Build Settings第0位，教学和战斗都由同一流程切换。</summary>
         public const string StartSceneName = "StartScene";
         /// <summary>六章战斗使用的 Unity 场景名。</summary>
@@ -387,8 +442,20 @@ namespace RevGame.Flow
                     {
                         // 先归还旧战斗视图，域仍由业务提交后退出。失败期间保持过场遮挡。
                         UnityEngine.Object.FindObjectOfType<GamePresentation>()?.SuspendBattle();
-                        await RevScene.LoadAsync(handoff.TargetScene,
-                            value => Report(Mathf.Lerp(sceneLoadStart, sceneLoadEnd, value), "正在穿越迷雾…"));
+                        // 只调整局外菜单返厅。战斗、回放、教学和其他场景继续走原有流程。
+                        void ShowSceneProgress(float value)
+                        {
+                            Report(Mathf.Lerp(sceneLoadStart, sceneLoadEnd, value), "正在穿越迷雾…");
+                        }
+                        if (handoff.TargetScene == StartSceneName &&
+                            (RevScene.CurrentName == GalSceneName || RevScene.CurrentName == PvpSceneName))
+                        {
+                            await SwitchMenuStageAsync(handoff.TargetScene, ShowSceneProgress, _flowCancellation.Token);
+                        }
+                        else
+                        {
+                            await RevScene.LoadAsync(handoff.TargetScene, ShowSceneProgress);
+                        }
                         if (RevScene.CurrentName != handoff.TargetScene)
                         {
                             throw new InvalidOperationException("场景未完成交接：" + handoff.TargetScene + "，RevScene 状态=" + RevScene.State);

@@ -305,6 +305,11 @@ namespace RevGame.View
         /// <summary>状态机退出时先撤销本页等待者。随后关闭作用域会同步完成取消票据，早于下一次切页广播。</summary>
         internal void InvalidateMenu()
         {
+            // 大厅退域会立即释放本页预取。换页前由场景只接手已经预热完成的选关预制体。
+            if (_readyScreen == GameScreen.Home && !_released && lobbyScene != null && !_trimmed)
+            {
+                KeepMenuAsset<LevelSelectPanel>(ref _levelsAsset);
+            }
             ++_screenVersion;
             _readyScreen = GameScreen.Exit;
             _loadError = null;
@@ -352,7 +357,7 @@ namespace RevGame.View
         private static readonly string[] MenuAtlases = { "UIMenus", "UIBattle" };
         /// <summary>只保留预制体引用，不缓存打开过的界面实例。</summary>
         private RevResLease _homeAsset;
-        /// <summary>首次实际打开选关后才持有，未浏览过的玩家不额外占用。</summary>
+        /// <summary>离开大厅时接手已加载的选关预制体，首次未命中时由实际开窗补齐。</summary>
         private RevResLease _levelsAsset;
         /// <summary>大厅和选关共用的核心设置预制体。仅当前场景保留引用，不跨场景持有 UI 或业务会话。</summary>
         private RevResLease _settingsAsset;
@@ -470,6 +475,9 @@ namespace RevGame.View
                 {
                     return;
                 }
+                // 只在已有菜单请求时提前读取，和场景底图并行。首屏交付仍由正式开窗票据决定。
+                using var pendingMenu = screen == GameScreen.Home
+                    ? FrontPanelWarmup.BeginPrefab<HomePanel>() : FrontPanelWarmup.BeginPrefab<LevelSelectPanel>();
                 PrefetchSettings();
                 if (lobbyScene != null)
                 {
@@ -482,8 +490,11 @@ namespace RevGame.View
 
                 // 跟踪票据区分正常撤销和装配失败，避免把切页产生的空回调误报成缺包。
                 RevUIOpenTicket ticket = screen == GameScreen.Home
-                    ? RevUI.OpenTracked<HomePanel>() : RevUI.OpenTracked<LevelSelectPanel>();
+                    ? RevUI.OpenTracked<HomePanel>(deferAssembly: true) : RevUI.OpenTracked<LevelSelectPanel>(deferAssembly: true);
                 RevUIOpenStatus status = await ticket.WaitAsync();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+                FrontPanelWarmup.Record(ticket);
+#endif
                 if (_released || version != _screenVersion)
                 {
                     return;

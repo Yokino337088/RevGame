@@ -142,9 +142,12 @@ namespace RevGame.UI
         /// <summary>核对等待中的票据身份，防止退出后迟到的图片重新盖住已切换的画面。</summary>
         private async RevTask ShowAsync(RevPopupRequest request)
         {
+            FrontFrameTrace.Mark("dialogRequest");
+            using var pending = FrontPanelWarmup.BeginPrefab<GameMessageBoxPanel>();
             if (Layout.Portrait is GamePortraitReference reference)
             {
-                _portraitScope = new GamePortraitScope();
+                _portraitScope = Layout.Quit ? RevUI.Get<HomePanel>()?.TakeQuitPortrait() : null;
+                _portraitScope ??= new GamePortraitScope();
                 try
                 {
                     Sprite sprite = await _portraitScope.WarmAsync(reference);
@@ -168,13 +171,13 @@ namespace RevGame.UI
             }
             try
             {
-                RevUI.Open<GameMessageBoxPanel, GameConfirmation>(this, panel =>
+                FrontFrameTrace.Mark("dialogArt");
+                var ticket = RevUI.OpenTracked<GameMessageBoxPanel, GameConfirmation>(this, deferAssembly: true);
+                var panel = await FrontPanelWarmup.OpenAsync<GameMessageBoxPanel>(ticket);
+                if (panel == null && ReferenceEquals(request, _queue.Active))
                 {
-                    if (panel == null)
-                    {
-                        _queue.Cancel(request);
-                    }
-                });
+                    _queue.Cancel(request);
+                }
             }
             catch (Exception error)
             {

@@ -305,8 +305,10 @@ namespace RevGame.Flow
                 {
                     throw new InvalidOperationException("剧情背景与当前章节未交付：" + backgroundChapter);
                 }
+                using var storyPrefab = FrontPanelWarmup.BeginPrefab<StoryPanel>();
                 var portraits = new GamePortraitScope();
                 _storyPortraits = portraits;
+                double slice = UnityEngine.Time.realtimeSinceStartupAsDouble;
                 bool hasLegacy = false;
                 foreach (var line in _episode.Lines)
                 {
@@ -318,6 +320,12 @@ namespace RevGame.Flow
                     else
                     {
                         hasLegacy = true;
+                    }
+                    // 图集命中时单句也可能同步创建新切片，成批准备仍给过场和输入让帧。
+                    if (UnityEngine.Time.realtimeSinceStartupAsDouble - slice >= .0015)
+                    {
+                        await RevTask.Yield();
+                        slice = UnityEngine.Time.realtimeSinceStartupAsDouble;
                     }
                     if (_disposed || version != _storyVersion)
                     {
@@ -335,7 +343,8 @@ namespace RevGame.Flow
                 {
                     return;
                 }
-                var panel = await RevUI.OpenAsync<StoryPanel, StoryPanel.Frame>(StoryFrame());
+                var panel = await FrontPanelWarmup.OpenAsync<StoryPanel>(
+                    RevUI.OpenTracked<StoryPanel, StoryPanel.Frame>(StoryFrame(), deferAssembly: true));
 
                 if (_disposed || version != _storyVersion)
                 {

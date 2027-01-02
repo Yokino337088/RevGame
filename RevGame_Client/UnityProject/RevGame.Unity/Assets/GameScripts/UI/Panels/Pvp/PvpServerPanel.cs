@@ -23,7 +23,7 @@ namespace RevGame.Pvp
         /// <summary>首次装配时适配安全框，并更新旧资源包中的服务器输入控件。</summary>
         protected override void OnBindView()
         {
-            RevGame.UI.ButtonFeedback.Attach(transform, "connect", "match", "mode", "back");
+            FrontFrameTrace.Mark("serverBind");
             RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
             transform.Find("heading").GetComponent<Text>().text = PageTitle;
             _endpointLabel.text = ServerAddressLabel;
@@ -85,7 +85,20 @@ namespace RevGame.Pvp
             _nickname.text = string.IsNullOrEmpty(Service.Nickname) ? "棋友" : Service.Nickname;
             _addressError = null;
             _endpoint.SetTextWithoutNotify(Service.LastSuccessfulServerAddress);
+        }
+
+        /// <summary>旧页一直可用到地址、按钮反馈和首屏就绪。装配不会主动握手。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            await RevTask.Yield();
+            if (token.IsCancelled || this == null)
+            {
+                return false;
+            }
+            ButtonFeedback.Attach(transform, "connect", "match", "mode", "back");
             RevTimer.Every(.2f, RefreshView, domain: RevTimeDomain.Unscaled, owner: this);
+            FrontFrameTrace.Mark("serverReady");
+            return true;
         }
         /// <summary>根据同一份房间快照显示握手、取消与队列状态，并锁定在途请求的输入。</summary>
         protected override void OnRefreshView()

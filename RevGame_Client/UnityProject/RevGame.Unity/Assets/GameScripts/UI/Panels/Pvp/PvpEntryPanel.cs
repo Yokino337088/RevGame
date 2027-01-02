@@ -34,6 +34,8 @@ namespace RevGame.Pvp
             if (this != null && IsOpened)
             {
                 FrontMotion.Open(transform, _tutorialChoice.activeSelf ? "dialog" : "page", null);
+                _details?.Dispose();
+                _details = new FrontPanelWarmup(this);
             }
         }
 
@@ -68,11 +70,45 @@ namespace RevGame.Pvp
         {
             RevGame.UI.ButtonFeedback.Attach(transform, "local", "computer", "lan", "server", "agentSettings", "duelReplays",
                 "tutorialReplay", "back");
-            // 兼容本机仍缓存旧面板的过渡期，缺少合图时隐藏入口。
-            if (themeSheet != null)
+            FrontFrameTrace.Mark("pvpBind");
+        }
+
+        /// <summary>沿用框架隐藏容器。先装画境选择，再装教学与决斗控件；缓存重开只刷新选择。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            if (_tutorialChoice == null)
             {
-                _themePicker = new PvpThemePicker(transform, themeSheet);
+                await RevTask.Yield();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+                if (themeSheet != null)
+                {
+                    _themePicker = new PvpThemePicker(transform, themeSheet);
+                }
+                FrontFrameTrace.Mark("pvpTheme");
+                await RevTask.Yield();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+                BindMenu();
             }
+            var flow = RevServices.GetRequired<GameFlow>();
+            if (flow.Screen == GameScreen.Home && (flow.IsGameplayBlocked || !RevUI.IsOpen<HomePanel>()))
+            {
+                return false;
+            }
+            PaintDuelControls();
+            ShowTutorialChoice(flow.Screen == GameScreen.Home && flow.ShouldPromptPvpTutorial);
+            FrontFrameTrace.Mark("pvpReady");
+            return true;
+        }
+
+        /// <summary>依照原节点顺序挂载交互，所有入口齐备后再统一处理安全区。</summary>
+        private void BindMenu()
+        {
             BindTutorialChoice();
             BindDuelControls();
             SetEntryTitle("server", PvpServerPanel.PageTitle, "在线匹配");
@@ -176,15 +212,10 @@ namespace RevGame.Pvp
             Enter("Local");
         }
 
-        /// <summary>只在大厅打开对战入口时询问首次玩家。</summary>
+        /// <summary>每次启用仅重置输入锁，教学显示等候首屏装配。</summary>
         protected override void OnOpen()
         {
             _entering = false;
-            _details?.Dispose();
-            _details = new FrontPanelWarmup(this);
-            PaintDuelControls();
-            var flow = RevServices.GetRequired<GameFlow>();
-            ShowTutorialChoice(flow.Screen == GameScreen.Home && flow.ShouldPromptPvpTutorial);
         }
 
         /// <summary>装配首次教学询问卡及其透明输入面，登记随切换隐藏的普通菜单内容。</summary>
@@ -322,6 +353,7 @@ namespace RevGame.Pvp
             {
                 return;
             }
+            FrontFrameTrace.Mark("destination");
             var flow = RevServices.GetRequired<GameFlow>();
             if (flow.Screen == GameScreen.Pvp)
             {

@@ -375,6 +375,10 @@ namespace RevGame.UI
             RefreshDisplay();
             FrontFrameTrace.Mark("motion");
             FrontMotion.Open(transform, "dialog", null);
+            if (_downloadPage != null && _updatePage == null)
+            {
+                PrepareDownloadPageAsync(++_downloadBuildVersion).Forget();
+            }
         }
 
         /// <summary>把复选框的真实玩家输入写入当前会话的剧情偏好。</summary>
@@ -498,7 +502,7 @@ namespace RevGame.UI
         {
             if (_closing && IsOpened)
             {
-                _retained = _updatePage == null && (HostPanel is HomePanel || HostPanel is LevelSelectPanel);
+                _retained = _updates == null && (HostPanel is HomePanel || HostPanel is LevelSelectPanel);
                 ClosePart(destroy: !_retained);
             }
         }
@@ -559,6 +563,8 @@ namespace RevGame.UI
             {
                 return;
             }
+            ++_downloadBuildVersion;
+            _showAfterBuild = false;
             FrontFrameTrace.Mark("close");
             FrontMotion.Reset(transform);
             DetachDownloads();
@@ -610,6 +616,8 @@ namespace RevGame.UI
                 _sldSfx.onValueChanged.RemoveListener(OnSfx);
             }
             StopVolumeTween();
+            _downloadBuilder?.Dispose();
+            _downloadBuilder = null;
             base.OnDestroy();
         }
     }

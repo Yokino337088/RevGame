@@ -55,6 +55,7 @@ namespace RevGame.UI
         /// <summary>先按真实票据摆好立绘、选章横幅与按钮，避免复用实例入场时闪过上一张卡片。</summary>
         protected override void PlayOpenTransition(System.Action onDone)
         {
+            FrontFrameTrace.Mark("dialogLayout");
             RefreshView();
             FrontMotion.Open(transform, "dialog", onDone);
         }

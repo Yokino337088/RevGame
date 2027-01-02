@@ -118,6 +118,7 @@ namespace RevGame.UI
             {
                 return;
             }
+            FrontFrameTrace.Mark(entry == _endlessEntry ? "endlessRequest" : "pvpRequest");
             int version = ++_modeRequestVersion;
             _loadingModeLabel = entry.GetComponentInChildren<Text>(true);
             _loadingModeTitle = _loadingModeLabel.text;
@@ -131,7 +132,13 @@ namespace RevGame.UI
                     return;
                 }
                 // 图集像素交付后才创建菜单。玩家可能已去了选关或设置，旧请求此时直接收尾。
-                await RevServices.GetRequired<GameSpriteAtlasService>().PreloadAsync(atlases);
+                using var prefab = FrontPanelWarmup.BeginPrefab<TPanel>();
+                var service = RevServices.GetRequired<GameSpriteAtlasService>();
+                if (!service.HasReadyAtlases(atlases, GameSpriteAtlasService.BindingVersion))
+                {
+                    await service.PreloadAsync(atlases);
+                }
+                FrontFrameTrace.Mark("modeAtlases");
                 if (version != _modeRequestVersion || !CanPresentModeEntry(flow))
                 {
                     return;
@@ -144,7 +151,8 @@ namespace RevGame.UI
                         return;
                     }
                 }
-                TPanel panel = await RevUI.OpenAsync<TPanel>();
+                var ticket = RevUI.OpenTracked<TPanel>(deferAssembly: true);
+                TPanel panel = await FrontPanelWarmup.OpenAsync<TPanel>(ticket);
                 if (panel == null && version == _modeRequestVersion && CanPresentModeEntry(flow))
                 {
                     throw new InvalidOperationException("入口面板未能打开");

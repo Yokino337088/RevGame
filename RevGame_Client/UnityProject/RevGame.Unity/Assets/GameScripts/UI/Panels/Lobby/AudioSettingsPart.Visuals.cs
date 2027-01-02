@@ -427,9 +427,13 @@ namespace RevGame.UI
             {
                 AssembleVisualStep();
             }
-            if (downloads && _downloadPage != null && _updatePage == null)
+            _showAfterBuild = downloads && _downloadPage != null && _updatePage == null;
+            if (_showAfterBuild)
             {
-                BuildDownloadContent();
+                return;
+            }
+            if (downloads && _downloadPage != null && _updates == null)
+            {
                 BindUpdates();
                 GameDownloads.Changed += RefreshDownloads;
             }

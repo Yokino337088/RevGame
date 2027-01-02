@@ -431,6 +431,7 @@ namespace RevGame.Pvp
             _matchPortraits = portraits;
             // PvP 只预载台词表和默认站姿用到的表情；策划新增表情仍由同一个目录校验编号。
             bool legacy = false;
+            double portraitStart = Time.realtimeSinceStartupAsDouble;
             foreach (int id in RevDataTableManager.Get<PvpYayaLineTable>().All.Select(row => row.Expression).Append(26).Distinct())
             {
                 var entry = portraitCatalog.Find(id);
@@ -441,6 +442,11 @@ namespace RevGame.Pvp
                 else
                 {
                     legacy = true;
+                }
+                if (Time.realtimeSinceStartupAsDouble - portraitStart >= .0015)
+                {
+                    await RevTask.Yield();
+                    portraitStart = Time.realtimeSinceStartupAsDouble;
                 }
                 if (!_opening || version != _leaseVersion)
                 {
@@ -458,6 +464,7 @@ namespace RevGame.Pvp
             {
                 throw new OperationCanceledException("九路围棋立绘加载已取消");
             }
+            FrontFrameTrace.Mark("pvpPortraits");
             _idlePortrait = GetMatchPortrait(26);
             _portrait.sprite = _idlePortrait;
             bool returned = false;
@@ -488,6 +495,12 @@ namespace RevGame.Pvp
             if (!_opening || version != _leaseVersion || _board == null || !_board.Ready)
             {
                 throw new InvalidOperationException("九路围棋棋盘未就绪或本次进入已取消。");
+            }
+            // 棋盘实例交付和首屏装饰分开提交，仍由原场景遮挡到内容全部可用。
+            await RevTask.Yield();
+            if (!_opening || version != _leaseVersion || _board == null)
+            {
+                throw new OperationCanceledException("九路围棋首屏已撤销");
             }
             _board.BindEyeFrames(eyeAtlas);
             BindAnalysisSkin(agentAtlas);

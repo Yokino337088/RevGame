@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using RevGame.Core;
+using RevGame.Data;
 using RevGame.Flow;
+using RevGame.Endless;
 using RevGame.Pvp;
 using RevGame.Services;
 using RevGame.View;
@@ -17,11 +19,30 @@ namespace RevGame.UI
         /// <summary>每次打开创建独立持有者，退场时同步中止。</summary>
         private RevUIPanel _owner;
         /// <summary>同时只允许一项在途。即使请求尚未完成，也只归还自己的那份引用。</summary>
-        private readonly List<RevResLease> _assets = new List<RevResLease>(5);
+        private readonly List<RevResLease> _assets = new List<RevResLease>(12);
         /// <summary>后台准备的回放图集与打开中的列表各自持有引用。</summary>
         private GameSpriteAtlasService.ScopedAtlasLease _archive;
         /// <summary>只控制尚未由玩家接管的模型库候选。</summary>
         private IDisposable _shell;
+        /// <summary>大厅退出确认需要的表情，实际打开后把租约交给确认框。</summary>
+        private GamePortraitScope _quit;
+        /// <summary>原生端仅在首次可用时填充可淘汰缓存，返回大厅后不再把刚退出的对战包拉回。</summary>
+        private static bool _entryPrimed;
+
+        /// <summary>兼容编辑器不开域重载的连续两轮 Play。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSession()
+        {
+            _entryPrimed = false;
+        }
+
+        /// <summary>只转交确实取到的表情；在途点击继续通过图集服务合并。</summary>
+        internal GamePortraitScope TakeQuitPortrait()
+        {
+            var result = _quit;
+            _quit = null;
+            return result;
+        }
 
         /// <summary>绑定当前宿主；设置页首屏和菜单入场优先。</summary>
         internal FrontPanelWarmup(RevUIPanel owner)
@@ -35,6 +56,8 @@ namespace RevGame.UI
         public void Dispose()
         {
             Application.lowMemory -= Dispose;
+            _quit?.Dispose();
+            _quit = null;
             _shell?.Dispose();
             _shell = null;
             if (_owner is PvpEntryPanel menu && menu != null)
@@ -69,8 +92,7 @@ namespace RevGame.UI
                     return false;
                 }
                 if (!_owner.IsCovered && !flow.IsGameplayBlocked && !flow.Updates.Busy && !RevBundleGroups.Busy &&
-                    (_owner is HomePanel home ? home.CanWarmBooks && flow.Screen == GameScreen.Home :
-                        RevUI.TopOf(RevUILayer.Popup) == _owner && _owner.FindPart<DuelReplayLibraryPart>() == null))
+                    CanPrepare(flow))
                 {
                     return true;
                 }
@@ -79,7 +101,84 @@ namespace RevGame.UI
             return false;
         }
 
-        /// <summary>优先共享书页资源或当前对战的模型库，下一项等上一项交付后另起一帧。</summary>
+        /// <summary>前台操作优先。大厅不能直接打开网络页，相关资源等到对战入口再借。</summary>
+        private bool CanPrepare(GameFlow flow)
+        {
+            if (_owner is HomePanel home)
+            {
+                return flow.Screen == GameScreen.Home && home.CanWarmEntries;
+            }
+            if (_owner is LevelSelectPanel)
+            {
+                return flow.Screen == GameScreen.LevelSelect && RevUI.TopOf(RevUILayer.Popup) == null;
+            }
+            return RevUI.TopOf(RevUILayer.Popup) == _owner && _owner.FindPart<DuelReplayLibraryPart>() == null;
+        }
+
+        /// <summary>每个请求独占一次调度。优先准备进入选关、弹窗和已安装玩法的首屏，不加载战斗资产。</summary>
+        private async RevTask WarmLobbyAsync()
+        {
+            await PrefabAsync<LevelSelectPanel>();
+            if (await NextAsync())
+            {
+                await PrefabAsync<GameMessageBoxPanel>();
+            }
+            if (await NextAsync() && HomePanel.QuitLayout.Portrait is GamePortraitReference portrait)
+            {
+                var scope = new GamePortraitScope();
+                try
+                {
+                    await scope.WarmAsync(portrait);
+                    if (_owner != null)
+                    {
+                        _quit = scope;
+                        scope = null;
+                    }
+                }
+                finally
+                {
+                    scope?.Dispose();
+                }
+            }
+            if (await NextAsync() && Available("Endless"))
+            {
+                await HoldAsync(RevResPath.Atlases, "EndlessMenu", typeof(SpriteAtlas), RevResGroup.Scene);
+                if (await NextAsync() && Available("Endless"))
+                {
+                    await PrefabAsync<EndlessEntryPanel>();
+                }
+                if (await NextAsync() && Available("Endless") && !RevDataTableManager.IsLoaded<EndlessFormationTable>())
+                {
+                    // 只借正式开局表的原文件，解析与注册仍由真正的入口负责。
+                    var table = new EndlessFormationTable();
+                    await HoldAsync(table.ResourceRoot, table.ResourceName, typeof(TextAsset), RevResGroup.Config);
+                }
+                if (await NextAsync() && Available("Endless"))
+                {
+                    await HoldAsync(RevResPath.Atlases, "PieceFrames", typeof(SpriteAtlas), RevResGroup.Scene);
+                }
+            }
+            if (await NextAsync() && Available("Pvp"))
+            {
+                await HoldAsync(RevResPath.Atlases, "PvpMenu", typeof(SpriteAtlas), RevResGroup.Scene);
+                if (HomePanel.WarmBrowserEntry && await NextAsync() && Available("Pvp"))
+                {
+                    await PrefabAsync<PvpEntryPanel>();
+                }
+                else if (!_entryPrimed && await NextAsync() && Available("Pvp"))
+                {
+                    // 完成便还掉临时引用，沿用框架自身的空闲冷却，不在大厅常驻对战菜单。
+                    using var entry = BeginPrefab<PvpEntryPanel>();
+                    while (_owner != null && entry != null && entry.Handle.IsLoading)
+                    {
+                        await RevTask.Yield();
+                    }
+                    _entryPrimed = entry?.IsReady == true;
+                }
+            }
+        }
+
+        /// <summary>每个宿主独立准备下一层。按钮、监听和业务请求不会随预制体加载而创建。</summary>
         private async RevTask RunAsync()
         {
             try
@@ -89,8 +188,26 @@ namespace RevGame.UI
                 {
                     return;
                 }
+                if (_owner is LevelSelectPanel)
+                {
+                    await PrefabAsync<GameMessageBoxPanel>();
+                    if (await NextAsync())
+                    {
+                        await PrefabAsync<StoryPanel>();
+                    }
+                    if (await NextAsync())
+                    {
+                        await PrefabAsync<TutorialPanel>();
+                    }
+                    return;
+                }
                 if (_owner is HomePanel)
                 {
+                    await WarmLobbyAsync();
+                    if (!await NextAsync())
+                    {
+                        return;
+                    }
                     bool memories = Available("Memories");
                     bool project = Available("ProjectBook");
                     if (memories || project)
@@ -109,10 +226,33 @@ namespace RevGame.UI
                             await PrefabAsync<ProjectOpenSourcePanel>();
                         }
                     }
+                    // 小屋只读已获准的本地讲稿和首屏，不改变书签或访问标记。
+                    if (await NextAsync() && Available("Cottage") &&
+                        RevServices.GetRequired<YayaMemoryProgress>().IsCottageStoryUnlocked)
+                    {
+                        await HoldAsync(CottageReader.ContentRoot, "Book", typeof(TextAsset), RevResGroup.Scene);
+                        if (await NextAsync() && Available("Cottage"))
+                        {
+                            await HoldAsync(CottageReader.ContentRoot, "JourneyCover", typeof(Texture2D), RevResGroup.Scene);
+                        }
+                    }
                     return;
                 }
                 if (Available("Pvp"))
                 {
+                    // 只在大厅打开的四选一入口预热两个子菜单，进入对战域后由该域的实例池负责。
+                    if (RevServices.GetRequired<GameFlow>().Screen == GameScreen.Home)
+                    {
+                        await PrefabAsync<PvpServerPanel>();
+                        if (await NextAsync() && Available("Pvp"))
+                        {
+                            await PrefabAsync<PvpLanPanel>();
+                        }
+                        if (!await NextAsync() || !Available("Pvp"))
+                        {
+                            return;
+                        }
+                    }
                     await HoldAsync(RevResPath.Atlases, "PvpAgent", typeof(SpriteAtlas), RevResGroup.Scene);
                     if (await NextAsync() && Available("Pvp"))
                     {
@@ -148,6 +288,26 @@ namespace RevGame.UI
                     Dispose();
                 }
             }
+        }
+
+        /// <summary>玩家已通过许可后，与图集或过场并行取目标预制体。正式请求有自己的资源引用。</summary>
+        internal static RevResLease BeginPrefab<T>() where T : RevUIPanel
+        {
+            if (!RevUIPanelMeta.TryResolve(typeof(T), out RevUIPanelMeta meta, out _))
+            {
+                return null;
+            }
+            return RevResManager.LoadOwnedAsync(meta.Root, meta.Name, typeof(GameObject), nameof(FrontPanelWarmup), group: RevResGroup.UI);
+        }
+
+        /// <summary>通过正常票据开窗，缓存命中时也遵守框架装配预算。</summary>
+        internal static async RevTask<T> OpenAsync<T>(RevUIOpenTicket ticket) where T : RevUIPanel
+        {
+            var status = await ticket.WaitAsync();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
+            Record(ticket);
+#endif
+            return status == RevUIOpenStatus.Succeeded ? RevUI.Get<T>() : null;
         }
 
         /// <summary>路径由现有面板登记决定，和 RevUI 创建请求合并读包。</summary>
@@ -200,7 +360,9 @@ namespace RevGame.UI
             var replay = RevUIPartMeta.Resolve(typeof(DuelReplayLibraryPart));
             var entry = RevUI.Get<PvpEntryPanel>();
             var part = entry != null ? entry.FindPart<DuelReplayLibraryPart>() : null;
-            return $"agentPending={PvpAgentSettingsPanel.ShellPending} replayPrepared={part != null && !part.IsOpened} " +
+            return $"levels={Ready<LevelSelectPanel>()} endless={Ready<EndlessEntryPanel>()} dialog={Ready<GameMessageBoxPanel>()} " +
+                $"entry={Ready<PvpEntryPanel>()} server={Ready<PvpServerPanel>()} lan={Ready<PvpLanPanel>()} story={Ready<StoryPanel>()} " +
+                $"agentPending={PvpAgentSettingsPanel.ShellPending} replayPrepared={part != null && !part.IsOpened} " +
                 $"memories={Ready<YayaMemoryBookPanel>()} project={Ready<ProjectOpenSourcePanel>()} " +
                 $"agent={Ready<PvpAgentSettingsPanel>()} replay={RevResManager.Get(replay.Root, replay.Name).IsLoaded} last={_last}";
         }

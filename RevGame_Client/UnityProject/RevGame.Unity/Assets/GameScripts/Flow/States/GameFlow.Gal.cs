@@ -63,8 +63,8 @@ namespace RevGame.Flow
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
                 CheckDevelopmentFailure("before-scene");
 #endif
-                // 先卸载大厅及它的场景音频，再打开剧情面板，避免两边音乐同时播放。
-                await RevScene.LoadAsync(GalSceneName, p => Report(0.1f + 0.55f * p, "正在前往故事场景…"));
+                // 只在遮挡下转换相机。旧音频和宿主退出后才能创建新读本，取消沿用本轮的令牌。
+                await SwitchMenuStageAsync(GalSceneName, p => Report(0.1f + 0.55f * p, "正在前往故事场景…"), request.Token);
                 ThrowIfDisposed();
                 if (RevScene.CurrentName != GalSceneName || RevScene.State != RevSceneLoadState.Done)
                 {

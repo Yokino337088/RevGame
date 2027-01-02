@@ -111,11 +111,8 @@ namespace RevGame.Pvp
         /// <summary>先完成双入口装配，再由原有安全区和点击反馈接管全部按钮。</summary>
         protected override void OnBindView()
         {
-            BindSearchButtons();
-            RevGame.UI.ButtonFeedback.Attach(transform, "search", "duelSearch", "presence", "back");
-            RevGame.UI.GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
+            FrontFrameTrace.Mark("lanBind");
             _template.gameObject.SetActive(false);
-            _searchButton.interactable = _duelSearchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
         }
 
         /// <summary>昵称与接收开关放左列，两种邀请在右列等宽排列，沿用原面板已加载的底板、图标和字库。</summary>
@@ -189,8 +186,8 @@ namespace RevGame.Pvp
             FrontMotion.Close(transform, "page", onDone);
         }
 
-        /// <summary>准备这次打开的列表。发布后由导航接管邀请控件挂载。</summary>
-        protected override void OnOpen()
+        /// <summary>只在实际选中 LAN 页时读取接收许可，不在预热或候选取消时启用监听。</summary>
+        private void PrepareList()
         {
             _shownPeerCount = -1;
             _shownSearchStatus = null;
@@ -207,10 +204,25 @@ namespace RevGame.Pvp
         protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
         {
             await RevTaskScheduler.NextFrame();
-            if (token.IsCancelled || _devices == null)
+            if (token.IsCancelled || this == null)
             {
                 return false;
             }
+            if (_duelSearchButton == null)
+            {
+                BindSearchButtons();
+                ButtonFeedback.Attach(transform, "search", "duelSearch", "presence", "back");
+                GameMobileLayout.EnableFramedPanel(transform, new[] { "screenBackground" }, "westBorder");
+                _searchButton.interactable = _duelSearchButton.interactable = _presenceButton.interactable = LanPeerTransport.SupportsDiscovery;
+                await RevTaskScheduler.NextFrame();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+            }
+            PrepareList();
+            RefreshView();
+            FrontFrameTrace.Mark("lanReady");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || REV_AUTOMATION
             if (_rejectNextFirstScreen)
             {

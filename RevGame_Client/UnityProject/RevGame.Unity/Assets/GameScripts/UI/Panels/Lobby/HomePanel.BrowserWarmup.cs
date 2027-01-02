@@ -1,108 +1,34 @@
-using System;
-using RevGame.Core;
-using RevGame.Endless;
-using RevGame.Flow;
-using RevGame.Pvp;
+using RevGame.View;
 using Revolution;
-using UnityEngine;
-using UnityEngine.U2D;
 
 namespace RevGame.UI
 {
-    /// <summary>普通浏览器的大厅入口资源准备。由首页打开时登记，租约归本次大厅域。</summary>
+    /// <summary>原浏览器预热也交给菜单队列，避免与其他平台的同键预取重复。</summary>
     public sealed partial class HomePanel
     {
-        /// <summary>普通浏览器的两个独立入口，按对战、无尽的成本顺序执行。</summary>
-        private static readonly Type[] BrowserEntryPanels =
+        /// <summary>按本轮大厅生命周期预取入口和书页，切换宿主后释放。</summary>
+        private FrontPanelWarmup _menuWarmup;
+
+        /// <summary>玩家操作优先，切换模式、确认或打开书本时不再启动另一项后台工作。</summary>
+        internal bool CanWarmEntries => !_openingBook && _loadingModeLabel == null &&
+            _quitPrompt?.IsOpen != true && _modeError?.IsOpen != true && RevUI.TopOf(RevUILayer.Popup) == null;
+
+        /// <summary>从当前尚未退出的大厅转交告别立绘，正常确认时序不变。</summary>
+        internal GamePortraitScope TakeQuitPortrait()
         {
-            typeof(PvpEntryPanel),
-            typeof(EndlessEntryPanel)
-        };
+            return _menuWarmup?.TakeQuitPortrait();
+        }
 
-        /// <summary>同一个大厅域已经发过的预热任务，面板重开时只启动下一代域的任务。</summary>
-        private RevScopeHandle _browserWarmupDomain;
-
-        /// <summary>大厅装配时登记浏览器入口准备。前台加载继续使用 Part 和面板各自的元数据。</summary>
-        private void QueueBrowserEntryWarmup()
+        /// <summary>普通浏览器保留入口引用，其他平台只短暂预取一次。</summary>
+        internal static bool WarmBrowserEntry
         {
-#if !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
-            if (Application.platform != RuntimePlatform.WebGLPlayer)
+            get
             {
-                return;
-            }
-
-            RevScopeHandle domain = RevScope.Get(GameDomain.Lobby);
-            if (domain == null || !domain.IsOpen || ReferenceEquals(domain, _browserWarmupDomain))
-            {
-                return;
-            }
-
-            _browserWarmupDomain = domain;
-            WarmBrowserEntriesAsync(domain, RevServices.GetRequired<GameFlow>()).Forget();
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME
+                return true;
+#else
+                return false;
 #endif
-        }
-
-        /// <summary>等大厅揭幕并开始可交互后，准备独立入口。退域后取消后续请求。</summary>
-        private async RevTask WarmBrowserEntriesAsync(RevScopeHandle domain, GameFlow flow)
-        {
-            // OnOpen 发生在开场动画内。每次稍晚检查，给首帧、加载遮罩和玩家操作先让路。
-            double readyDeadline = Time.realtimeSinceStartupAsDouble + 6;
-            do
-            {
-                await RevTask.Delay(250);
-                if (!domain.IsOpen || this == null || flow.Screen != GameScreen.Home)
-                {
-                    return;
-                }
-                if (Time.realtimeSinceStartupAsDouble >= readyDeadline)
-                {
-                    return;
-                }
-            }
-            while (!CanWarmBrowserEntry(domain, flow));
-
-            // 公共设置页已由 GamePresentation 与大厅并行准备，浏览器只需处理自己的独立入口。
-            // 面板资源路径仍取各自元数据，与前台打开复用同一个缓存。
-            foreach (Type panel in BrowserEntryPanels)
-            {
-                if (!CanWarmBrowserEntry(domain, flow))
-                {
-                    return;
-                }
-                if (RevUIPanelMeta.TryResolve(panel, out RevUIPanelMeta meta, out _))
-                {
-                    await HoldBrowserEntryAsync(domain, meta.Root, meta.Name, typeof(GameObject), RevResGroup.UI);
-                    await RevTask.Yield();
-                }
-            }
-
-            // 无尽入口还会显式等待图集对象。先借一份普通资源租约，真正打开时再由图集服务注册像素。
-            if (CanWarmBrowserEntry(domain, flow))
-            {
-                await HoldBrowserEntryAsync(domain, RevResPath.Atlases, "EndlessMenu", typeof(SpriteAtlas), RevResGroup.Scene);
-            }
-        }
-
-        /// <summary>只有首页可交互且没有覆盖或前台流程时，才允许发出下一项可选请求。</summary>
-        private bool CanWarmBrowserEntry(RevScopeHandle domain, GameFlow flow)
-        {
-            return domain.IsOpen && this != null && State == RevUIPanelState.Opened
-                && !IsCovered && flow.Screen == GameScreen.Home && !flow.IsGameplayBlocked;
-        }
-
-        /// <summary>为本代大厅保留一份资源。成功留到退域，失败提前归还，供正式入口再次尝试。</summary>
-        private static async RevTask HoldBrowserEntryAsync(RevScopeHandle domain, string root, string name, Type type, RevResGroup group)
-        {
-            // 先登记在途租约再让帧。离开时由原域归还，前台若已合并同一请求仍持有自己的引用。
-            RevResLease lease = domain.Own(RevResManager.LoadOwnedAsync(root, name, type, nameof(HomePanel), group: group));
-            while (domain.IsOpen && lease.Handle.IsLoading)
-            {
-                await RevTask.Yield();
-            }
-
-            if (domain.IsOpen && !lease.Handle.IsLoaded && domain.Disown(lease))
-            {
-                lease.Dispose();
             }
         }
     }

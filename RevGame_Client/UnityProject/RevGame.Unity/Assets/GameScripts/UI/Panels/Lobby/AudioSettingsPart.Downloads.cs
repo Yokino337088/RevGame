@@ -104,13 +104,49 @@ namespace RevGame.UI
             _downloadPage.gameObject.SetActive(false);
         }
 
-        /// <summary>玩家首次进入资源页时才装配内容。装配期间保持隐藏，避免每建一个控件都触发布局。</summary>
-        private void BuildDownloadContent()
+        /// <summary>当前装配任务的代次。关闭或重开后旧任务不能改动选中页。</summary>
+        private int _downloadBuildVersion;
+        /// <summary>玩家提前点击时等最后一行准备好再一次显示，中途切到别的页就放弃显示。</summary>
+        private bool _showAfterBuild;
+        /// <summary>关闭时可以暂停静态控件创建，复用设置实例时从下一行继续。</summary>
+        private System.Collections.Generic.IEnumerator<int> _downloadBuilder;
+
+        /// <summary>设置真实展开后才准备本地节点，不启动目录访问、版本检查或下载会话。</summary>
+        private async RevTask PrepareDownloadPageAsync(int version)
+        {
+            float afterEntry = Time.unscaledTime + .4f;
+            while (this != null && IsOpened && !_closing && version == _downloadBuildVersion && _updatePage == null)
+            {
+                await RevTask.Yield();
+                if (this == null || !IsOpened || _closing || version != _downloadBuildVersion)
+                {
+                    return;
+                }
+                if (!_showAfterBuild && Time.unscaledTime < afterEntry)
+                {
+                    continue;
+                }
+                _downloadBuilder ??= BuildDownloadContent().GetEnumerator();
+                if (!_downloadBuilder.MoveNext())
+                {
+                    _downloadBuilder.Dispose();
+                    _downloadBuilder = null;
+                    if (_showAfterBuild)
+                    {
+                        SelectPage(false, true);
+                    }
+                    return;
+                }
+            }
+        }
+
+        /// <summary>资源页始终在隐藏状态装配，每帧至多两行。回调与实际读取都留给真实的页签选择。</summary>
+        private System.Collections.Generic.IEnumerable<int> BuildDownloadContent()
         {
             if (!Application.isEditor && !RevBundleGroups.Enabled)
             {
                 BuildUpdates(false);
-                return;
+                yield break;
             }
             _modeList = Node(_downloadPage, "modes", 0, 0, 1050, 580);
             _chapterList = Node(_downloadPage, "chapters", 0, 0, 1050, 580);
@@ -140,6 +176,10 @@ namespace RevGame.UI
                 item.Caption = item.Action.GetComponentInChildren<Text>(true);
                 item.Arrow = Draw(item.Action.transform, Ink.DownloadArrow, -47, 0, 16, 16);
                 item.Done = Draw(row, Ink.DownloadDone, 330, 0, 14, 14);
+                if (i % 2 == 1)
+                {
+                    yield return i;
+                }
             }
             SelectDownloads(false);
             _packHint = Label(_downloadPage, "第一章已内置，备战时预取下一章", -284, -342, 454, 46, 24, DarkInk, TextAnchor.MiddleLeft);
@@ -148,6 +188,7 @@ namespace RevGame.UI
             _allPacks.Configure(Ink.Gold);
             _allPacks.GetComponentInChildren<Text>(true).rectTransform.anchoredPosition = new Vector2(21, 0);
             Draw(_allPacks.transform, Ink.DownloadArrow, -65, 0, 12, 12).color = DarkInk;
+            yield return Packs.Length;
             BuildUpdates(true);
         }
 

@@ -17,7 +17,7 @@ namespace RevGame.Endless
     /// 入口继续未完成的局，或在大厅内查看已结算战绩。
     /// 打开与关闭沿用框架弹窗动画，阵型卡按选择状态平滑抬升并显出金边。
     /// </summary>
-    [RevUIPanel("UI/Panel/Endless", RevUILayer.Popup)]
+    [RevUIPanel("UI/Panel/Endless", RevUILayer.Popup, ExclusiveGroup = "EndlessEntry")]
     public sealed class EndlessEntryPanel : RevUIPanel
     {
         /// <summary>入口固定普通难度：难度选择对第一次玩的人没有意义。</summary>
@@ -84,9 +84,7 @@ namespace RevGame.Endless
         /// <summary>本轮快照先落屏，再开始弹入，让动画中可见的按钮已经对应当前续档。</summary>
         protected override void PlayOpenTransition(Action onDone)
         {
-            ReadEntrySnapshot();
-            ApplySelection(1f);
-            RefreshView();
+            FrontFrameTrace.Mark("endlessReveal");
             // 从真正露出面板时起算，后台预热的时间不能吃掉金色麦田的开场。
             ReleasePortal();
             _portalPaint = RevShader.OwnMaterial(_portalTemplate);
@@ -159,34 +157,59 @@ namespace RevGame.Endless
                 _formationPreview.resizeTextMinSize = 19;
                 _formationPreview.resizeTextMaxSize = _formationPreview.fontSize;
             }
+            FrontFrameTrace.Mark("endlessBind");
+        }
+
+        /// <summary>每轮入场都等到本次存档结果就绪，避免缓存状态提前落屏。</summary>
+        private bool _ready;
+
+        /// <summary>读档与装配并行。每帧最多创建一张牌的光泽与交互，不改选中时钟和点击矩形。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            var snapshot = RevServices.GetRequired<EndlessService>().ReadEntryAsync(Isolated, token);
+            _shownFormation = -1;
             for (int i = 0; i < _formations.Length; i++)
             {
+                if (_formations[i] != null)
+                {
+                    continue;
+                }
+                await RevTask.Yield();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
                 var tile = transform.Find("formation" + i);
                 // 确认选阵和悬停是两个独立的状态。指针离开时，已经选中的牌仍保持抬升。
                 _formations[i] = CardFoilInteraction.Attach(tile.GetComponent<Button>(), tile.GetComponent<Image>(),
                     tile.Find("icon").GetComponent<Image>(), tile.Find("selection").GetComponent<Image>());
             }
-        }
-        /// <summary>为每次进场读取当前续档与战绩；隔离会话只看到自己的内存续玩槽。</summary>
-        private void ReadEntrySnapshot()
-        {
-            _shownFormation = -1;
-            bool isolated = Isolated;
-            _savedRun = RevServices.GetRequired<EndlessService>().DescribeSavedRun(isolated);
-            try
+            var data = await snapshot;
+            if (token.IsCancelled || this == null)
             {
-                _records = isolated ? null : EndlessService.ReadRecords();
+                return false;
             }
-            catch (Exception error)
+            var home = RevUI.Get<HomePanel>();
+            if (home == null || !home.IsOpened || home.IsCovered || RevServices.GetRequired<GameFlow>().IsGameplayBlocked)
             {
-                // 纪录读不出来不影响开局，原档也不动，只记日志。
-                _records = null;
-                RevLog.Warn("无尽本地纪录读取失败，原档保留：" + error.Message, "RevGame");
+                return false;
             }
+            _savedRun = (data.Description, data.Settled);
+            _records = data.Records;
+            _ready = true;
+            ApplySelection(1f);
+            RefreshView();
+            FrontFrameTrace.Mark("endlessReady");
+            return true;
         }
+
         /// <summary>文案跟随实际选择立即切换，牌面进度只交给选阵过渡，普通刷新不打断它。</summary>
         protected override void OnRefreshView()
         {
+            if (!_ready)
+            {
+                return;
+            }
             if (_formationPreview != null && _shownFormation != _formation)
             {
                 _description = DescribeFormation(_formation);
@@ -417,6 +440,7 @@ namespace RevGame.Endless
         protected override void OnClose()
         {
             ReleasePortal();
+            _ready = false;
             ReleaseSelection();
             _entryDialog?.Dispose();
             _entryDialog = null;

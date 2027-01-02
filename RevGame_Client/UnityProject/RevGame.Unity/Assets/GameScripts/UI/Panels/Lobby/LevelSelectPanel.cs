@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace RevGame.UI
 {
     /// <summary>关卡选择面板负责装配显示与按钮，业务状态从所属流程读取。</summary>
-    [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal)]
+    [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal, ExclusiveGroup = "ChapterGrid")]
     public sealed class LevelSelectPanel : RevUIPanel
     {
         /// <summary>由面板绑定阶段填入的大厅按钮控件引用。</summary>
@@ -33,6 +33,7 @@ namespace RevGame.UI
             if (this != null && IsOpened)
             {
                 FrontMotion.Open(transform, "grid", null);
+                _warmup = new FrontPanelWarmup(this);
             }
         }
 
@@ -45,6 +46,8 @@ namespace RevGame.UI
         /// <summary>归还本次选关里已经关闭并保留的设置实例。</summary>
         protected override void OnClose()
         {
+            _warmup?.Dispose();
+            _warmup = null;
             AudioSettingsPart.ReleaseRetained(this);
         }
 
@@ -53,15 +56,55 @@ namespace RevGame.UI
         {
             ButtonFeedback.Attach(transform, "btnHome", "btnSettings");
             GameMobileLayout.EnableSafePanel(transform, "screenBackground");
-            BindChapterCards();
+            FrontFrameTrace.Mark("levelBind");
         }
 
-        /// <summary>预览和正式面板共同装配。只读预制体中的六章位置、大小和图片，不重排网格。</summary>
-        private void BindChapterCards()
+        /// <summary>该实例的装饰和指针监听只创建一次。进度文案每次都由当前服务刷新。</summary>
+        private bool _cardsReady;
+        /// <summary>选关页持有的确认框、剧情和教学预制体。</summary>
+        private FrontPanelWarmup _warmup;
+
+        /// <summary>隐藏状态下每帧最多装配两张卡，六张齐备后再读取进度，避免中途看到半页。</summary>
+        protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
+        {
+            if (!_cardsReady)
+            {
+                await RevTask.Yield();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+                BeginChapterCards();
+                for (int first = 0; first < _chapters.Length; first += 2)
+                {
+                    if (first != 0)
+                    {
+                        await RevTask.Yield();
+                        if (token.IsCancelled || this == null)
+                        {
+                            return false;
+                        }
+                    }
+                    BindChapterCards(first, Mathf.Min(first + 2, _chapters.Length));
+                }
+                _cardsReady = true;
+                RefreshView();
+            }
+            FrontFrameTrace.Mark("levelReady");
+            return !token.IsCancelled;
+        }
+
+        /// <summary>先装配页头和导航，再建立与原章节顺序一致的引用表。</summary>
+        private void BeginChapterCards()
         {
             SettingsInk.DressChapterPage(transform, _hint);
             _chapters = new (Button, Text, Image, Text, ChapterPreviewHover, SettingsInk)[Core.Consts.ChapterCount];
-            for (int i = 0; i < _chapters.Length; i++)
+        }
+
+        /// <summary>预览和正式面板共用同一份装配方法，保留原坐标与章节顺序。</summary>
+        private void BindChapterCards(int first, int end)
+        {
+            for (int i = first; i < end; i++)
             {
                 Transform card = transform.Find("chapter" + (i + 1));
                 Image preview = card.Find("chapterPreview")?.GetComponent<Image>();
@@ -78,6 +121,10 @@ namespace RevGame.UI
         /// <summary>使用真实章名、解锁边界和已通关记录。首次可挑战的章节用金边提示。</summary>
         protected override void OnRefreshView()
         {
+            if (!_cardsReady)
+            {
+                return;
+            }
             int unlocked = RevServices.GetRequired<IBattleService>().UnlockedChapter;
             int cleared = RevServices.GetRequired<YayaMemoryProgress>().Cleared;
             var book = RevServices.GetRequired<GameFlow>().StoryContent;
@@ -118,7 +165,8 @@ namespace RevGame.UI
         public void PreviewChapterArt(StoryBook book, bool progress)
         {
             _hint = transform.Find("hint").GetComponent<Text>();
-            BindChapterCards();
+            BeginChapterCards();
+            BindChapterCards(0, _chapters.Length);
             RenderChapters(book, progress ? 3 : _chapters.Length, progress ? 3 : 0, 9);
         }
 #endif

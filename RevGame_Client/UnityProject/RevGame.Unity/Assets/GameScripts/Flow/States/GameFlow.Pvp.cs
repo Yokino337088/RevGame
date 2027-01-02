@@ -220,6 +220,8 @@ namespace RevGame.Flow
             RevResLease arena = null;
             try
             {
+                // 仅在权威对局已进入准备阶段时取选角资源，绝不预先提交角色或启动倒计时。
+                using var selectPrefab = FrontPanelWarmup.BeginPrefab<DuelSelectPanel>();
                 atlas = RevServices.GetRequired<GameSpriteAtlasService>().AcquireScopedAtlas("DuelPrep");
                 await atlas.WaitReadyAsync();
                 if (!Preparing())
@@ -229,7 +231,8 @@ namespace RevGame.Flow
                 ThrowIfDisposed();
                 // 收掉旧棋盘的面板、弹窗与通知，保留 PvP 域的连接和权威准备时钟。
                 RevUI.Close<PvpPanel>();
-                var select = await RevUI.OpenAsync<DuelSelectPanel, DuelPrepViewData>(DuelViewData(service));
+                var select = await FrontPanelWarmup.OpenAsync<DuelSelectPanel>(
+                    RevUI.OpenTracked<DuelSelectPanel, DuelPrepViewData>(DuelViewData(service), deferAssembly: true));
                 if (!Preparing())
                 {
                     return;
@@ -241,6 +244,7 @@ namespace RevGame.Flow
                 _duelPreparationPanel = select;
                 _duelPainted = default;
                 service.ShowDuelSelection();
+                using var loadingPrefab = FrontPanelWarmup.BeginPrefab<DuelLoadingPanel>();
                 while (Preparing() &&
                     (service.DuelPrep == null || service.DuelPrep.phase <= DuelPrepPhase.Choosing))
                 {
@@ -250,7 +254,8 @@ namespace RevGame.Flow
                 {
                     return;
                 }
-                var loading = await RevUI.OpenAsync<DuelLoadingPanel, DuelPrepViewData>(DuelViewData(service));
+                var loading = await FrontPanelWarmup.OpenAsync<DuelLoadingPanel>(
+                    RevUI.OpenTracked<DuelLoadingPanel, DuelPrepViewData>(DuelViewData(service), deferAssembly: true));
                 if (!Preparing())
                 {
                     return;
@@ -510,7 +515,12 @@ namespace RevGame.Flow
             RevScope.Detach(_loading);
             _loading.ResetCover();
             Report(.05f, duelInvite ? "正在准备局域网决斗…" : "正在铺开九路棋盘…");
+            // 同一正式许可后预取，跨过大厅退场后仍持有目的页。不预先握手或创建发现会话。
+            using var boardPrefab = FrontPanelWarmup.BeginPrefab<PvpPanel>();
             await RevDataTableManager.LoadAsync<PvpRuleTable>();
+            ThrowIfDisposed();
+            using var destinationPrefab = PvpDestination == "Server" ? FrontPanelWarmup.BeginPrefab<PvpServerPanel>() :
+                PvpDestination == "Lan" ? FrontPanelWarmup.BeginPrefab<PvpLanPanel>() : null;
             await RevDataTableManager.LoadAsync<PvpYayaLineTable>();
             ColdDuel startup = _startupDuel;
             _startupDuel = null;
@@ -537,8 +547,8 @@ namespace RevGame.Flow
             }
             try
             {
-                await RevScene.LoadAsync(PvpSceneName, p => Report(.2f + p * .5f,
-                    duelInvite ? "正在连接决斗对手…" : "正在进入象牙白棋盘…"));
+                await SwitchMenuStageAsync(PvpSceneName, p => Report(.2f + p * .5f,
+                    duelInvite ? "正在连接决斗对手…" : "正在进入象牙白棋盘…"), _flowCancellation.Token);
             }
             finally
             {
@@ -552,7 +562,12 @@ namespace RevGame.Flow
             }
             _activePresentation = null;
             Change(GameScreen.Pvp);
-            PvpPanel panel = await RevUI.OpenAsync<PvpPanel>();
+            PvpPanel panel = await FrontPanelWarmup.OpenAsync<PvpPanel>(RevUI.OpenTracked<PvpPanel>(deferAssembly: true));
+            ThrowIfDisposed();
+            if (panel == null)
+            {
+                throw new InvalidOperationException("九路围棋面板未交付");
+            }
             await panel.PrepareAsync();
             // 等棋盘和界面都装配好再分配练习盘，玩家中途退出时没有正式房间需要退。
             if (PvpDestination == "Tutorial" && !service.StartTutorial(FinishPvpTutorial))
