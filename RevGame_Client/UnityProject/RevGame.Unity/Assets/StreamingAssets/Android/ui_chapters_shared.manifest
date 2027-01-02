@@ -1,20 +1,24 @@
 ManifestFileVersion: 0
-CRC: 2669677826
+CRC: 598134511
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: f7ac31f114b024dbb7cae81f2a47746b
+    Hash: 62806257fbb57437ba09a44e00c25402
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 95f7adc90b63714a22af1dd93efa1f34
+    Hash: c94442246ea75574eeecd10f6d490fcc
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: f7ac31f114b024dbb7cae81f2a47746b
+    Hash: 62806257fbb57437ba09a44e00c25402
 HashAppended: 0
 ClassTypes:
 - Class: 1
   Script: {instanceID: 0}
 - Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
   Script: {instanceID: 0}
 - Class: 114
   Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
@@ -27,13 +31,9 @@ ClassTypes:
 - Class: 114
   Script: {fileID: 11500000, guid: 07261afc6188a1f40b851010fb9aa08c, type: 3}
 - Class: 114
-  Script: {fileID: 11500000, guid: c552ca81965007048a205c908218b5f6, type: 3}
-- Class: 114
   Script: {fileID: 11500000, guid: fe4a54b6d2b680346b33192ae373e8d1, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: d0e8a47f1afd5e24cb7c52d4b0021244, type: 3}
-- Class: 114
-  Script: {fileID: 11500000, guid: 1d88382080c34054f964938f56696a98, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: fb06450cbc3a70d44b1a87c12252b9b4, type: 3}
 - Class: 114
@@ -54,6 +54,10 @@ ClassTypes:
   Script: {fileID: 11500000, guid: 7232ccd7868a55848bd78238ca285df4, type: 3}
 - Class: 114
   Script: {fileID: 11500000, guid: b9f822b17c065a6448ccd43517b5396e, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: c552ca81965007048a205c908218b5f6, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 1d88382080c34054f964938f56696a98, type: 3}
 - Class: 115
   Script: {instanceID: 0}
 - Class: 128
@@ -89,8 +93,14 @@ SerializeReferenceClassIdentifiers:
   ClassName: UnityEngine.UI.SpriteState
 Assets:
 - Assets/GameRes/UI/Panel/RewardPanel.prefab
+- Assets/GameRes/UI/Panel/RewardFoil/RewardTrim.png
+- Assets/GameRes/UI/Panel/RewardFoil/RewardWrap.png
+- Assets/GameRes/UI/Panel/RewardFoil/RewardVista.png
+- Assets/GameShader/UI/RewardFoilSurface.shader
 - Assets/GameRes/UI/Panel/PreparePanel.prefab
 - Assets/GameRes/UI/Panel/BattleHudPanel.prefab
+- Assets/GameRes/UI/Panel/RewardFoil/RewardCrests.png
+- Assets/GameRes/Material/UI/RewardFoil.mat
 - Assets/GameRes/UI/Panel/SettlePanel.prefab
 - Assets/GameRes/UI/Panel/GameMessageBoxPanel.prefab
 Dependencies:
