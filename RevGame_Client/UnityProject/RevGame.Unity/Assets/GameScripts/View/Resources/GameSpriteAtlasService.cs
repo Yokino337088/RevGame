@@ -329,6 +329,34 @@ namespace RevGame.View
             return true;
         }
 
+        /// <summary>无尽入口已预取的图集合并交给服务，等一次画布刷新。只要有冷资源，仍走逐项预载。</summary>
+        public async RevTask PrepareEntryAtlasesAsync(string[] names)
+        {
+            if (HasReadyAtlases(names, BindingVersion))
+            {
+                return;
+            }
+            foreach (string name in names)
+            {
+                if (_disposed || !_known.Contains(name) || !(RevResManager.Get(RevResPath.Atlases, name).Content is SpriteAtlas))
+                {
+                    await PreloadAsync(names);
+                    return;
+                }
+            }
+
+            // 预取层只持有资源，实际图集租约仍由 Request 取得。未命中时不能仅凭资源名放行。
+            foreach (string name in names)
+            {
+                Request(name, null);
+            }
+            await RevTaskScheduler.NextFrame();
+            if (!HasReadyAtlases(names, BindingVersion))
+            {
+                await PreloadAsync(names);
+            }
+        }
+
         /// <summary>冷加载和绑定换代仍逐项等待图集与引擎刷新，保留原来的首帧屏障。</summary>
 
         public async RevTask PreloadAsync(string[] names, RevSceneHandoffResources trace = null, Action<float> progress = null)

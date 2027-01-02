@@ -124,6 +124,24 @@ namespace RevGame.UI
             AssembleHiddenAsync().Forget();
         }
 
+        /// <summary>选关的后台控件准备遇到慢帧就退让。最多等三帧，持续低帧率下仍会取得进展。</summary>
+        private async RevTask NextHiddenBatchAsync()
+        {
+            await RevTaskScheduler.NextFrame();
+            if (this == null || !(HostPanel is LevelSelectPanel))
+            {
+                return;
+            }
+            for (int skipped = 0; skipped < 3 && _retained && !IsOpened && Time.unscaledDeltaTime > .018f; ++skipped)
+            {
+                await RevTaskScheduler.NextFrame();
+                if (this == null)
+                {
+                    return;
+                }
+            }
+        }
+
         /// <summary>各步只写隐藏控件。失去宿主或玩家已接手时立即结束，不跨帧持有画布或资源句柄。</summary>
         private async RevTask AssembleHiddenAsync()
         {
@@ -131,7 +149,7 @@ namespace RevGame.UI
             {
                 while (true)
                 {
-                    await RevTask.Yield();
+                    await NextHiddenBatchAsync();
                     if (this == null || !_retained || IsOpened || HostPanel == null || !HostPanel.IsOpened)
                     {
                         return;
@@ -158,16 +176,16 @@ namespace RevGame.UI
                 using (UnityEngine.Pool.ListPool<Graphic>.Get(out var graphics))
                 {
                     GetComponentsInChildren(true, graphics);
-                    const int Batch = 12;
-                    for (int first = 0; first < graphics.Count; first += Batch)
+                    int batch = HostPanel is LevelSelectPanel ? 6 : 12;
+                    for (int first = 0; first < graphics.Count; first += batch)
                     {
-                        await RevTask.Yield();
+                        await NextHiddenBatchAsync();
                         if (this == null || !_retained || IsOpened || HostPanel == null || !HostPanel.IsOpened)
                         {
                             return;
                         }
                         FrontFrameTrace.BeginPreparation();
-                        int end = Mathf.Min(first + Batch, graphics.Count);
+                        int end = Mathf.Min(first + batch, graphics.Count);
                         for (int i = first; i < end; ++i)
                         {
                             Graphic target = graphics[i];

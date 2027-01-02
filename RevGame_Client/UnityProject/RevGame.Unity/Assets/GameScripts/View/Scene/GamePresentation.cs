@@ -428,6 +428,19 @@ namespace RevGame.View
                 return;
             }
             _settingsHost = screen == GameScreen.Home ? (RevUIPanel)RevUI.Get<HomePanel>() : RevUI.Get<LevelSelectPanel>();
+            if (screen == GameScreen.LevelSelect && _settingsHost != null &&
+                _settingsHost.TryGetComponent<FrontMotionPlayer>(out var opening))
+            {
+                // 选关在动画开始前就交付了菜单。等本轮演出结束再建设置，真实点击仍可直接走原请求。
+                while (opening != null && opening.ActiveLayers != 0)
+                {
+                    await RevTaskScheduler.NextFrame();
+                    if (_released || _trimmed || version != _screenVersion || _settingsHost == null || !_settingsHost.IsOpened)
+                    {
+                        return;
+                    }
+                }
+            }
             RevServices.Get<GameFlow>()?.PrepareAudioSettings(_settingsHost);
         }
 

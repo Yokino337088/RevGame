@@ -131,7 +131,7 @@ namespace RevGame.UI
             _duration = FrontMotion.Duration(kind, open);
             if (!resume)
             {
-                Collect(kind, panel);
+                Collect(kind, panel, transform);
             }
             if (_layers.Count == 0 || _duration <= 0f)
             {
@@ -153,13 +153,39 @@ namespace RevGame.UI
                 .SetUpdate(true).SetRecyclable(false).OnComplete(Complete);
         }
 
-        /// <summary>以正式面板的一级子节点分组。局部切页只使用宿主指定的子树。</summary>
-        private void Collect(string kind, bool panel)
+        /// <summary>在 RevUI 隐藏容器中准备已定型的子树。此处不创建时钟，位置和透明度保持原入场起点。</summary>
+        internal static void PrepareGrid(Transform root, Transform branch)
         {
-            GetComponentsInChildren(false, _graphics);
+            if (branch == null || !FrontMotion.Enabled || !branch.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+            if (!root.TryGetComponent<FrontMotionPlayer>(out var player))
+            {
+                player = root.gameObject.AddComponent<FrontMotionPlayer>();
+            }
+            if (player._clock != null)
+            {
+                return;
+            }
+            player._entering = true;
+            player.Collect("grid", true, branch);
+        }
+
+        /// <summary>仍按根节点下的一级子树分组，分批遍历不改变错峰顺序。发布时补齐新增或刚激活的图形。</summary>
+        private void Collect(string kind, bool panel, Transform branch)
+        {
+            branch.GetComponentsInChildren(false, _graphics);
             foreach (Graphic graphic in _graphics)
             {
                 if (!graphic.isActiveAndEnabled)
+                {
+                    continue;
+                }
+                // 章节透明预览面只接收射线，不需要为透明四边形占用网格或每帧提交。
+                if (kind == "grid" && graphic.color.a == 0f && graphic.canvasRenderer.cullTransparentMesh &&
+                    (graphic.TryGetComponent<ChapterPreviewHover>(out _) ||
+                    (graphic.TryGetComponent<Button>(out var button) && button.targetGraphic != graphic)))
                 {
                     continue;
                 }
@@ -175,6 +201,10 @@ namespace RevGame.UI
                 if (!graphic.TryGetComponent<FrontMotionInk>(out var ink))
                 {
                     ink = graphic.gameObject.AddComponent<FrontMotionInk>();
+                }
+                else if (ink.BelongsTo(this))
+                {
+                    continue;
                 }
                 ink.Bind(this, GetLayer(rect, kind));
                 _inks.Add(ink);

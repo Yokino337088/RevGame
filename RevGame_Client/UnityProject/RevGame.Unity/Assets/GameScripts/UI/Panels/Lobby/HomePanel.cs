@@ -17,6 +17,9 @@ namespace RevGame.UI
     [RevUIPanel(RevResPath.UI_Panel, RevUILayer.Normal)]
     public sealed partial class HomePanel : RevUIPanel
     {
+        /// <summary>候选只归本次大厅。宿主退场后不允许后来者接管旧的隐藏对象。</summary>
+        internal FrontPanelWarmup EntryWarmup => _menuWarmup;
+
         /// <summary>选阵页显示局内木牌与三枚主力棋子，打开前让底图和棋子的原图集都完成绑定。</summary>
         private static readonly string[] EndlessEntryAtlases = { "UIBattle", "UIMenus", "EndlessMenu", "PieceFrames" };
         /// <summary>围棋入口依赖的公共 UI 图集。</summary>
@@ -134,7 +137,11 @@ namespace RevGame.UI
                 // 图集像素交付后才创建菜单。玩家可能已去了选关或设置，旧请求此时直接收尾。
                 using var prefab = FrontPanelWarmup.BeginPrefab<TPanel>();
                 var service = RevServices.GetRequired<GameSpriteAtlasService>();
-                if (!service.HasReadyAtlases(atlases, GameSpriteAtlasService.BindingVersion))
+                if (entry == _endlessEntry)
+                {
+                    await service.PrepareEntryAtlasesAsync(atlases);
+                }
+                else if (!service.HasReadyAtlases(atlases, GameSpriteAtlasService.BindingVersion))
                 {
                     await service.PreloadAsync(atlases);
                 }
@@ -152,6 +159,7 @@ namespace RevGame.UI
                     }
                 }
                 var ticket = RevUI.OpenTracked<TPanel>(deferAssembly: true);
+                _menuWarmup?.ClaimGrid(ticket);
                 TPanel panel = await FrontPanelWarmup.OpenAsync<TPanel>(ticket);
                 if (panel == null && version == _modeRequestVersion && CanPresentModeEntry(flow))
                 {

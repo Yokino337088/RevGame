@@ -86,10 +86,6 @@ namespace RevGame.Endless
         {
             FrontFrameTrace.Mark("endlessReveal");
             // 从真正露出面板时起算，后台预热的时间不能吃掉金色麦田的开场。
-            ReleasePortal();
-            _portalPaint = RevShader.OwnMaterial(_portalTemplate);
-            _portal.material = _portalPaint.Material;
-            PaintPortal(0f);
             _portalClock = DOVirtual.Float(0f, 1f, CycleSeconds, PaintPortal)
                 .SetEase(Ease.Linear).SetLoops(-1, LoopType.Restart).SetUpdate(true).SetRecyclable(false);
             RevGame.UI.FrontMotion.Open(transform, "grid", onDone);
@@ -166,23 +162,68 @@ namespace RevGame.Endless
         /// <summary>读档与装配并行。每帧最多创建一张牌的光泽与交互，不改选中时钟和点击矩形。</summary>
         protected override async RevTask<bool> PrepareFirstScreenAsync(RevCancellationToken token)
         {
-            var snapshot = RevServices.GetRequired<EndlessService>().ReadEntryAsync(Isolated, token);
+            var lobby = RevUI.Get<HomePanel>();
+            var standby = lobby != null ? lobby.EntryWarmup : null;
+            bool reserved = standby?.ReservingGrid == true;
+            // 预备只建立表现。没有预备窗口时沿用原本并行读档的路径。
+            var snapshot = reserved ? default : ReadSnapshot(token);
             _shownFormation = -1;
+            // 独立材质在隐藏阶段完成初始化；背景循环仍只在真正露出时启动。
+            ReleasePortal();
+            _portalPaint = RevShader.OwnMaterial(_portalTemplate);
+            _portal.material = _portalPaint.Material;
+            PaintPortal(0f);
+            FrontMotionPlayer.PrepareGrid(transform, _portal.transform);
             for (int i = 0; i < _formations.Length; i++)
             {
                 if (_formations[i] != null)
                 {
                     continue;
                 }
-                await RevTask.Yield();
+                await RevTaskScheduler.NextFrame();
                 if (token.IsCancelled || this == null)
                 {
                     return false;
                 }
+                FrontFrameTrace.Mark("cardBegin");
                 var tile = transform.Find("formation" + i);
                 // 确认选阵和悬停是两个独立的状态。指针离开时，已经选中的牌仍保持抬升。
                 _formations[i] = CardFoilInteraction.Attach(tile.GetComponent<Button>(), tile.GetComponent<Image>(),
                     tile.Find("icon").GetComponent<Image>(), tile.Find("selection").GetComponent<Image>());
+                _formations[i].SetSelection(i == _formation ? 1f : 0f);
+                FrontMotionPlayer.PrepareGrid(transform, tile);
+                FrontFrameTrace.Mark("cardEnd");
+                if (i == 0)
+                {
+                    // 避免最后一张牌、动态字号和整页动效在交割时集中更新。
+                    if (reserved)
+                    {
+                        PrepareFirstLabels();
+                    }
+                    else
+                    {
+                        UpdateFormationCopy();
+                    }
+                    FrontMotionPlayer.PrepareGrid(transform, _formationPreview != null ? _formationPreview.transform : null);
+                    FrontMotionPlayer.PrepareGrid(transform, transform.Find("handRow"));
+                    FrontMotionPlayer.PrepareGrid(transform, transform.Find("tipRow"));
+                }
+            }
+            if (reserved)
+            {
+                // 先让最后一张牌在隐藏画布生成网格，等待期间归还共享缓冲，不能占住其他窗口的预算。
+                await RevTaskScheduler.NextFrame();
+                if (token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+                FrontMotion.Reset(transform);
+                if (!await standby.WaitForClick(token) || token.IsCancelled || this == null)
+                {
+                    return false;
+                }
+                snapshot = ReadSnapshot(token);
+                UpdateFormationCopy();
             }
             var data = await snapshot;
             if (token.IsCancelled || this == null)
@@ -194,13 +235,44 @@ namespace RevGame.Endless
             {
                 return false;
             }
+            FrontFrameTrace.Mark("entryData");
             _savedRun = (data.Description, data.Settled);
             _records = data.Records;
             _ready = true;
             ApplySelection(1f);
+            FrontFrameTrace.Mark("entrySelected");
             RefreshView();
             FrontFrameTrace.Mark("endlessReady");
-            return true;
+            // 等本轮排版真正提交过一次，再开始淡入。取消期间仍归还本轮材质和借用网格。
+            await RevTaskScheduler.NextFrame();
+            return !token.IsCancelled && this != null && home != null && home.IsOpened && !home.IsCovered &&
+                !RevServices.GetRequired<GameFlow>().IsGameplayBlocked;
+        }
+
+        /// <summary>只在玩家请求已接单时读取当前存档，不复用上一轮的记录。</summary>
+        private static RevTask<(string Description, bool Settled, EndlessRecordBook Records)> ReadSnapshot(RevCancellationToken token)
+        {
+            FrontFrameTrace.Mark("entryRead");
+            return RevServices.GetRequired<EndlessService>().ReadEntryAsync(Isolated, token);
+        }
+
+        /// <summary>在原控件上使用真实尺寸排字。首行和提示仅作字形准备，交割前必定以本次业务结果覆盖。</summary>
+        private void PrepareFirstLabels()
+        {
+            if (_formationPreview == null)
+            {
+                return;
+            }
+            _formationPreview.text = FrontPanelWarmup.FormationGlyphs();
+            if (transform.Find("tipRow") is Transform tip)
+            {
+                tip.GetComponent<Text>().text = FirstWaveTips[0];
+            }
+            if (_best.font != null && _best.font.dynamic)
+            {
+                int size = Mathf.Max(1, Mathf.RoundToInt(_best.fontSize * _best.pixelsPerUnit));
+                _best.font.RequestCharactersInTexture("最高战绩 0123456789", size, _best.fontStyle);
+            }
         }
 
         /// <summary>文案跟随实际选择立即切换，牌面进度只交给选阵过渡，普通刷新不打断它。</summary>
@@ -210,24 +282,10 @@ namespace RevGame.Endless
             {
                 return;
             }
-            if (_formationPreview != null && _shownFormation != _formation)
-            {
-                _description = DescribeFormation(_formation);
-                var hand = transform.Find("handRow");
-                if (hand != null)
-                {
-                    // 每次换阵只更新一次三行，列名由新版预制体持有。
-                    var rows = _description.Split('\n');
-                    _formationPreview.text = rows[0].Replace("开局棋子  ", "");
-                    hand.GetComponent<Text>().text = rows.Length > 1 ? rows[1].Replace("起手手牌  ", "") : "";
-                    transform.Find("tipRow").GetComponent<Text>().text = rows.Length > 2 ? rows[2].Replace("首波打法  ", "") : "";
-                }
-                else
-                {
-                    _formationPreview.text = _description;
-                }
-                _shownFormation = _formation;
-            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Grid.EndlessRefresh");
+#endif
+            UpdateFormationCopy();
             bool hasSave = !string.IsNullOrEmpty(_savedRun.Description);
             if (_resume.activeSelf != hasSave)
             {
@@ -256,6 +314,33 @@ namespace RevGame.Endless
             }
         }
 
+        /// <summary>只在真实打开或选择变化时生成说明，预热字形不执行开局顺序规则。</summary>
+        private void UpdateFormationCopy()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Grid.FormationCopy");
+#endif
+            if (_formationPreview != null && _shownFormation != _formation)
+            {
+                _description = DescribeFormation(_formation);
+                FrontFrameTrace.Mark("entryDescription");
+                var hand = transform.Find("handRow");
+                if (hand != null)
+                {
+                    // 每次换阵只更新一次三行，列名由新版预制体持有。
+                    var rows = _description.Split('\n');
+                    _formationPreview.text = rows[0].Replace("开局棋子  ", "");
+                    hand.GetComponent<Text>().text = rows.Length > 1 ? rows[1].Replace("起手手牌  ", "") : "";
+                    transform.Find("tipRow").GetComponent<Text>().text = rows.Length > 2 ? rows[2].Replace("首波打法  ", "") : "";
+                }
+                else
+                {
+                    _formationPreview.text = _description;
+                }
+                _shownFormation = _formation;
+            }
+        }
+
         /// <summary>按正式开局表统计已上盘棋种。眼位石单列，并从实际开局规则取手牌。</summary>
         private static string DescribeFormation(int formation)
         {
@@ -264,6 +349,23 @@ namespace RevGame.Endless
             {
                 return "棋阵资料未加载";
             }
+            var text = FormationPieces(table, formation);
+            var hand = EndlessService.OpeningHand(formation);
+            text.Append("\n起手手牌  ").Append(PieceCatalog.Get(hand.Primary, StarTier.One).DisplayName)
+                .Append(" · ").Append(PieceCatalog.Get(hand.Guard, StarTier.One).DisplayName)
+                .Append(" · ").Append(PieceCatalog.Get(hand.Ranged, StarTier.One).DisplayName);
+            return text.Append("\n首波打法  ").Append(FirstWaveTips[formation]).ToString();
+        }
+
+        /// <summary>预备阶段只取棋阵里已有的棋子名和首波提示，不查玩家档案、不预判手牌顺序。</summary>
+        internal static string FirstFormationGlyphs(EndlessFormationTable table)
+        {
+            return FormationPieces(table, 0).ToString().Replace("开局棋子  ", "");
+        }
+
+        /// <summary>从同一份配置生成上盘棋子行，字形预取与点击后的实际说明共用这段格式化。</summary>
+        private static StringBuilder FormationPieces(EndlessFormationTable table, int formation)
+        {
             var counts = new Dictionary<PieceKind, int>();
             int stones = 0;
             foreach (EndlessFormation row in table.All)
@@ -301,11 +403,7 @@ namespace RevGame.Endless
                 }
                 text.Append("眼位石×").Append(stones);
             }
-            var hand = EndlessService.OpeningHand(formation);
-            text.Append("\n起手手牌  ").Append(PieceCatalog.Get(hand.Primary, StarTier.One).DisplayName)
-                .Append(" · ").Append(PieceCatalog.Get(hand.Guard, StarTier.One).DisplayName)
-                .Append(" · ").Append(PieceCatalog.Get(hand.Ranged, StarTier.One).DisplayName);
-            return text.Append("\n首波打法  ").Append(FirstWaveTips[formation]).ToString();
+            return text;
         }
         /// <summary>从本地纪录里找普通难度的最高分。</summary>
         private long BestScore()

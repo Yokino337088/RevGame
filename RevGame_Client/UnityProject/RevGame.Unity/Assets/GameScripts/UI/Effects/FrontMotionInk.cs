@@ -31,6 +31,12 @@ namespace RevGame.UI
             base.OnDisable();
         }
 
+        /// <summary>复用同一播放器在隐藏阶段取得的源顶点，不为正式入场再要求一次排字。</summary>
+        internal bool BelongsTo(FrontMotionPlayer owner)
+        {
+            return _owner == owner && _layer != null;
+        }
+
         /// <summary>绑定当前图形的表现层，不增加 UI 节点。</summary>
         internal void Bind(FrontMotionPlayer owner, FrontMotionPlayer.Layer layer)
         {

@@ -69,7 +69,7 @@ namespace RevGame.UI
         {
             if (!_cardsReady)
             {
-                await RevTask.Yield();
+                await RevTaskScheduler.NextFrame();
                 if (token.IsCancelled || this == null)
                 {
                     return false;
@@ -79,13 +79,20 @@ namespace RevGame.UI
                 {
                     if (first != 0)
                     {
-                        await RevTask.Yield();
+                        await RevTaskScheduler.NextFrame();
                         if (token.IsCancelled || this == null)
                         {
                             return false;
                         }
                     }
-                    BindChapterCards(first, Mathf.Min(first + 2, _chapters.Length));
+                    int end = Mathf.Min(first + 2, _chapters.Length);
+                    BindChapterCards(first, end);
+                    for (int index = first; index < end; ++index)
+                    {
+                        // 卡片的遮罩和层级固定之后再预备；实际进度只在最后一次刷新时读取。
+                        FrontMotionPlayer.PrepareGrid(transform, _chapters[index].Button.transform);
+                    }
+                    FrontFrameTrace.Mark("chapterBatch");
                 }
                 _cardsReady = true;
                 RefreshView();
@@ -104,6 +111,9 @@ namespace RevGame.UI
         /// <summary>预览和正式面板共用同一份装配方法，保留原坐标与章节顺序。</summary>
         private void BindChapterCards(int first, int end)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Grid.ChapterCards");
+#endif
             for (int i = first; i < end; i++)
             {
                 Transform card = transform.Find("chapter" + (i + 1));
@@ -125,6 +135,9 @@ namespace RevGame.UI
             {
                 return;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || (UNITY_WEBGL && REV_AUTOMATION && !UNITY_WEIXINMINIGAME && !UNITY_BYTEDANCE_MINIGAME && !UNITY_BYTEDANCEMINIGAME)
+            using var budget = Revolution.RevFrameBudget.Measure(Revolution.RevFramePhase.RenderPreparation, "RevGame.UI.Grid.ChapterRefresh");
+#endif
             int unlocked = RevServices.GetRequired<IBattleService>().UnlockedChapter;
             int cleared = RevServices.GetRequired<YayaMemoryProgress>().Cleared;
             var book = RevServices.GetRequired<GameFlow>().StoryContent;

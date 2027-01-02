@@ -56,6 +56,7 @@ namespace RevGame.UI
         public void Dispose()
         {
             Application.lowMemory -= Dispose;
+            DropCandidate();
             _quit?.Dispose();
             _quit = null;
             _shell?.Dispose();
@@ -106,7 +107,7 @@ namespace RevGame.UI
         {
             if (_owner is HomePanel home)
             {
-                return flow.Screen == GameScreen.Home && home.CanWarmEntries;
+                return flow.Screen == GameScreen.Home && home.CanWarmEntries && (!PendingGrid || _gridWaiting);
             }
             if (_owner is LevelSelectPanel)
             {
@@ -157,6 +158,19 @@ namespace RevGame.UI
                 {
                     await HoldAsync(RevResPath.Atlases, "PieceFrames", typeof(SpriteAtlas), RevResGroup.Scene);
                 }
+                if (await NextAsync() && Available("Endless"))
+                {
+                    // 初次装配只在大厅有余量时发起。连续慢帧则本次不抢预备额度，点击仍可走正常入口。
+                    for (int wait = 0; wait < 8 && Time.unscaledDeltaTime > .040f; ++wait)
+                    {
+                        await RevTaskScheduler.NextFrame();
+                    }
+                    if (_owner != null && _owner.IsOpened && !_owner.IsCovered && Time.unscaledDeltaTime <= .040f &&
+                        RevServices.Get<GameFlow>()?.IsGameplayBlocked == false && Available("Endless"))
+                    {
+                        ReserveGrid();
+                    }
+                }
             }
             if (await NextAsync() && Available("Pvp"))
             {
@@ -178,12 +192,111 @@ namespace RevGame.UI
             }
         }
 
+        /// <summary>只在已安装的无尽入口读取首行排版素材。临时解析不注册表，不改变正式配置缓存寿命。</summary>
+        internal static string FormationGlyphs()
+        {
+            var table = RevDataTableManager.Get<EndlessFormationTable>();
+            if (table == null)
+            {
+                table = new EndlessFormationTable();
+                var data = RevResManager.Get(table.ResourceRoot, table.ResourceName).Content as TextAsset;
+                if (data == null || table.LoadText(data.text, out int errors) == 0 || errors != 0)
+                {
+                    return string.Empty;
+                }
+            }
+            return EndlessEntryPanel.FirstFormationGlyphs(table);
+        }
+
+        /// <summary>仅当前大厅可领取的隐藏网格。加载票据本身不发布控件，也不读档。</summary>
+        private RevUIOpenTicket _gridTicket;
+        /// <summary>实点交接或取消时才唤醒，等待期间不轮询。</summary>
+        private RevTaskCompletionSource<bool> _gridGate;
+        /// <summary>真正挂起后才能安排下一组可选预取，避免和隐藏卡片抢首帧。</summary>
+        private bool _gridWaiting;
+
+        /// <summary>只在资源已就绪且首屏空闲时预建一次。玩家已在点击时沿用前台路径。</summary>
+        private void ReserveGrid()
+        {
+            if (_owner is not HomePanel home || !home.CanWarmEntries || RevUI.IsOpen<EndlessEntryPanel>() ||
+                !RevUIPanelMeta.TryResolve(typeof(EndlessEntryPanel), out var meta, out _) ||
+                !RevResManager.Get(meta.Root, meta.Name).IsLoaded)
+            {
+                return;
+            }
+            _gridGate = RevTask<bool>.CreateSource();
+            _gridTicket = RevUI.OpenTracked<EndlessEntryPanel>(deferAssembly: true);
+            RevTimer.After(RevUISetting.HandoffTimeoutSeconds * .6f, DropCandidate,
+                domain: RevTimeDomain.Unscaled, owner: this);
+        }
+
+        /// <summary>缓存实例可能在 OpenTracked 返回票据前就进入准备，必须先认领等待源。</summary>
+        internal bool ReservingGrid => _gridGate != null;
+
+        /// <summary>只等待属于当前菜单的候选。正常冷开或玩家已提前领取时不等待。</summary>
+        internal bool PendingGrid => _gridGate != null && _gridTicket?.Status == RevUIOpenStatus.Pending;
+
+        /// <summary>隐藏实例已完成静态部分，在这一步之后才允许读档、刷新推荐与启动动画。</summary>
+        internal RevTask<bool> WaitForClick(RevCancellationToken token)
+        {
+            if (!PendingGrid)
+            {
+                return RevTask<bool>.FromResult(!token.IsCancelled && _owner != null);
+            }
+            var gate = _gridGate;
+            _gridWaiting = true;
+            FrontFrameTrace.Mark("gridStandby");
+            token.Register(RejectGrid);
+            return gate.Task;
+        }
+
+        /// <summary>同键前台打开复用在途票据，不等待超时，也不把等待玩家的时间算入点击耗时。</summary>
+        internal void ClaimGrid(RevUIOpenTicket ticket)
+        {
+            if (_gridGate != null && ReferenceEquals(ticket, _gridTicket))
+            {
+                FinishGrid(true);
+            }
+        }
+
+        /// <summary>框架主动取消时解除等待者，绝不发送第二个开窗请求。</summary>
+        private void RejectGrid()
+        {
+            FinishGrid(false);
+        }
+
+        /// <summary>只撤销自己仍持有的票据。清空所有权后再让续体恢复。</summary>
+        private void FinishGrid(bool clicked)
+        {
+            var gate = _gridGate;
+            if (gate == null)
+            {
+                return;
+            }
+            _gridGate = null;
+            _gridTicket = null;
+            _gridWaiting = false;
+            RevTimer.CancelAllOf(this);
+            gate.SetResult(clicked);
+        }
+
+        /// <summary>退出、内存压力或候选到期时释放，已接管的前台面板继续走自身生命周期。</summary>
+        private void DropCandidate()
+        {
+            if (PendingGrid)
+            {
+                RevUI.CancelOpen(_gridTicket.Id);
+            }
+            RejectGrid();
+        }
+
         /// <summary>每个宿主独立准备下一层。按钮、监听和业务请求不会随预制体加载而创建。</summary>
         private async RevTask RunAsync()
         {
             try
             {
-                await RevTask.Delay(450);
+                // 选关入场后先让设置页完成首批准备，避免两个后台队列在同一帧开始。
+                await RevTask.Delay(_owner is LevelSelectPanel ? 850 : 450);
                 if (!await NextAsync())
                 {
                     return;
@@ -360,7 +473,8 @@ namespace RevGame.UI
             var replay = RevUIPartMeta.Resolve(typeof(DuelReplayLibraryPart));
             var entry = RevUI.Get<PvpEntryPanel>();
             var part = entry != null ? entry.FindPart<DuelReplayLibraryPart>() : null;
-            return $"levels={Ready<LevelSelectPanel>()} endless={Ready<EndlessEntryPanel>()} dialog={Ready<GameMessageBoxPanel>()} " +
+            var lobby = RevUI.Get<HomePanel>();
+            return $"gridPending={lobby != null && lobby.EntryWarmup?.PendingGrid == true} gridReady={lobby != null && lobby.EntryWarmup?._gridWaiting == true} levels={Ready<LevelSelectPanel>()} endless={Ready<EndlessEntryPanel>()} dialog={Ready<GameMessageBoxPanel>()} " +
                 $"entry={Ready<PvpEntryPanel>()} server={Ready<PvpServerPanel>()} lan={Ready<PvpLanPanel>()} story={Ready<StoryPanel>()} " +
                 $"agentPending={PvpAgentSettingsPanel.ShellPending} replayPrepared={part != null && !part.IsOpened} " +
                 $"memories={Ready<YayaMemoryBookPanel>()} project={Ready<ProjectOpenSourcePanel>()} " +

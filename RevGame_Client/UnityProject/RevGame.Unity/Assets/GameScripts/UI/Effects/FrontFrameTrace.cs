@@ -44,6 +44,9 @@ namespace RevGame.UI
         /// <summary>窗口内回收次数，仅表示发生次数，不换算暂停时长。</summary>
         private static int _collections;
 
+        /// <summary>窗口内动态字库纹理发生重建的次数，不代表单个字形的请求数量。</summary>
+        private static int _fontChanges;
+
         /// <summary>最近一次预备从实际克隆开始的同步开销。每步独立计时，不累计跨帧等待。</summary>
         private static long _prepareBegin, _prepareTicks, _preparePeak;
         /// <summary>最大同步步骤的名称与最后完成的步骤。只使用固定的短标签。</summary>
@@ -63,10 +66,11 @@ namespace RevGame.UI
             if (mode == "start")
             {
                 Stop();
-                _count = _frames = _collections = 0;
+                _fontChanges = _count = _frames = _collections = 0;
                 _initialGc = GC.CollectionCount(0);
                 _active = true;
                 Mark("start");
+                Font.textureRebuilt += FontChanged;
                 Canvas.preWillRenderCanvases += Before;
                 Canvas.willRenderCanvases += After;
                 return "armed";
@@ -80,6 +84,15 @@ namespace RevGame.UI
                 throw new RevGMUsageException("请使用 start、state、stop 或 prepared");
             }
             return Describe();
+        }
+
+        /// <summary>只打前四个时间点，留出业务标记的容量。退出观察时解除监听。</summary>
+        private static void FontChanged(Font font)
+        {
+            if (++_fontChanges <= 4)
+            {
+                Mark("fontRebuilt");
+            }
         }
 
         /// <summary>只记录同一帧首段，和真实业务标记共用帧号及 Stopwatch 计时基准。</summary>
@@ -113,6 +126,7 @@ namespace RevGame.UI
             _active = false;
             _start = 0;
             _collections = GC.CollectionCount(0) - _initialGc;
+            Font.textureRebuilt -= FontChanged;
             Canvas.preWillRenderCanvases -= Before;
             Canvas.willRenderCanvases -= After;
         }
@@ -127,7 +141,7 @@ namespace RevGame.UI
             double ms = 1000d / Stopwatch.Frequency;
             long origin = Marks[0].tick;
             int gc = _active ? GC.CollectionCount(0) - _initialGc : _collections;
-            var result = new StringBuilder($"active={_active} frames={_frames} gc={gc}");
+            var result = new StringBuilder($"active={_active} frames={_frames} gc={gc} fontRebuilds={_fontChanges}");
             for (int i = 0; i < _count; ++i)
             {
                 var mark = Marks[i];
